@@ -75,11 +75,13 @@ Prévenir avant de perdre des points :
   (aujourd'hui, main vide = fin du tour directe, issue privée 25 et `docs/raccourcis.md`, touche Fin), pour montrer la ligne
   de C9. Sans dépense possible, la main vide finit toujours le tour directement (`empty_hand_opens_end_turn_when_healing_left`).
   Test de session : le libellé du bouton (« Finir le tour… » avec points de suspension) suit la même règle.
-- **C12** — Héros voisin des Rôdeurs défiés, 1 point et une Blessure en main : l'infobulle d'« Engager le combat » ajoute
-  « Vos 1 point(s) de soin seront perdus en entrant en combat. » (`start_combat_warns_of_unspent_healing`) — MKUE p. 11, 3.d.
+- **C12** — Héros voisin des Rôdeurs, 1 point et une Blessure en main : l'infobulle de « Défier » ajoute « Vos 1 point(s) de
+  soin seront perdus en entrant en combat. » ; une fois l'ennemi défié, celle d'« Engager le combat » ne l'a pas
+  (`challenge_warns_of_unspent_healing`) — MKUE p. 11, 3.d. Corrigé au codage (Q5) : après Défier, le moteur n'autorise plus
+  que Défier ou Engager (Compendium, *Combat* Q1), aucun soin n'est légal, et la ligne n'apparaîtrait jamais sur Engager.
 - **C13** — Même ligne dans l'infobulle d'« Incendier » (monastère) et d'« Entrer » (site d'aventure), après la ligne des points
-  perdus existante (`burn.lost_points`, `adventure.lost_points`) ; pas dans celle d'« Interagir » ni de « Défier », qui ne
-  lancent pas de combat (`site_buttons_warn_of_unspent_healing`).
+  perdus existante (`burn.lost_points`, `adventure.lost_points`) ; pas dans celle d'« Interagir », qui ne lance pas de combat
+  (`site_buttons_warn_of_unspent_healing`).
 
 ## Cas limites et refus
 
@@ -126,7 +128,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   les cache : à corriger au codage).
 - **Panneau de droite** : plus de boutons de soin ; « Soin : n » reste à la suite des points (C8).
 - **Bandeau de fin du tour** : ligne `healing.lost_at_end_turn`, sous les lignes de repos (C9 à C11).
-- **Infobulles du plateau** : ligne `healing.lost_in_combat` sur « Engager le combat », « Incendier », « Entrer » (C12, C13).
+- **Infobulles du plateau** : ligne `healing.lost_in_combat` sur « Défier », « Incendier », « Entrer » (C12, C13).
 - **Placement** des boutons et de la ligne : vérification à l'œil.
 
 **Parties préparées** (existantes, rien à ajouter) :
@@ -134,8 +136,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 - `soins` (Blessure ×3, Tranquillité, Rage, sur le village) : jouer Tranquillité (Soin 1) ; « Jeter (1) » sur les trois
   Blessures ; ouvrir « Finir le tour… » : la ligne de perte ; Échap, jeter une Blessure : boutons et ligne disparaissent.
 - `unites` (Golems gardiens blessés, niveau 2 ; cristal vert ; voisin des Rôdeurs) : Tranquillité de base (Soin 1) : « Soigner
-  (2) » grisé sur les Golems ; défier les Rôdeurs : la ligne de perte dans l'infobulle d'« Engager le combat » ; retour en
-  arrière, Tranquillité renforcée (Soin 2) : « Soigner (2) » actif. Sa ligne de `docs/verification-manuelle.md` est mise à
+  (2) » grisé sur les Golems ; retour en arrière, Tranquillité renforcée (Soin 2) : « Soigner (2) » actif, et la ligne de
+  perte dans l'infobulle de « Défier » sur les Rôdeurs (Q5). Sa ligne de `docs/verification-manuelle.md` est mise à
   jour (« Soigner Golems gardiens (2) » devient « Soigner (2) » sur la tuile).
 
 ### Raccourcis clavier
@@ -171,6 +173,9 @@ Validées par Mathieu le 2026-12-01, sur les propositions de la rédaction :
 - **Q2 — Quand prévenir** : seulement si une dépense est encore possible (un `SpendHealing` légal).
 - **Q3 — Panneau de droite** : ses boutons de soin disparaissent ; « Soin : n » reste.
 - **Q4 — Unité trop chère** : « Soigner (n) » grisé, infobulle « n points de soin nécessaires ».
+- **Q5 — Avertissement avant un combat contre un ennemi défié** (au codage, 2026-12-01) : sur « Défier », dernier moment où
+  les points se dépensent, et non sur « Engager le combat » (C12). Proposé par le fil d'implémentation, en attente de
+  Mathieu.
 
 ## Questions ouvertes
 
