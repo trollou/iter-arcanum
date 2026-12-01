@@ -376,7 +376,7 @@ fn empty_hand_opens_end_turn_when_healing_left() {
 }
 
 // C12 — MKUE p. 11, 3.d : les points sont perdus en entrant en combat. Après Défier, plus aucun
-// soin n'est légal (Compendium, *Combat* Q1) : la ligne est sur Défier, pas sur Engager.
+// soin n'est légal (Compendium, *Combat* Q1) : Défier prévient, Engager rappelle la perte (Q5).
 #[test]
 fn challenge_warns_of_unspent_healing() {
     let catalog = french();
@@ -405,6 +405,7 @@ fn challenge_warns_of_unspent_healing() {
         [
             "À combattre : Rôdeurs (orques maraudeurs)",
             "Engager le combat",
+            LOST_IN_COMBAT,
         ]
     );
 }
