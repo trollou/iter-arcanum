@@ -1,6 +1,6 @@
 # #23 — Ergonomie du soin
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-01)
 - Issue : #23 (milestone v0.2.0, Effort Medium : spec codée en un fil)
 - Dépend de : spec 034 (Soin X, jeter une Blessure), spec 042 (réserve de points de soin, unités blessées, `SpendHealing`),
   spec 041 (soins achetés), spec 016 (mode fin du tour), spec 073 (cartes et unités en tuiles), spec 075 (actions du plateau
@@ -160,18 +160,18 @@ Cherchés par leurs usages (`grep -rn '\.healing\b\|player_buttons\|healing_butt
   sur la carte jouée (spec 042, 057).
 - Les soins achetés au village et au monastère (spec 041) : le bouton d'achat reste dans le menu du site ; les points achetés
   profitent des nouveaux boutons.
-- Une confirmation modale avant de perdre les points : voir Q1.
+- Une confirmation modale avant de perdre les points : écartée (Q1).
+
+## Décisions
+
+Validées par Mathieu le 2026-12-01, sur les propositions de la rédaction :
+
+- **Q1 — Forme de l'avertissement** : une ligne dans le bandeau de fin du tour et dans l'infobulle des boutons qui lancent un
+  combat, sans question Oui / Non ni clic de plus.
+- **Q2 — Quand prévenir** : seulement si une dépense est encore possible (un `SpendHealing` légal).
+- **Q3 — Panneau de droite** : ses boutons de soin disparaissent ; « Soin : n » reste.
+- **Q4 — Unité trop chère** : « Soigner (n) » grisé, infobulle « n points de soin nécessaires ».
 
 ## Questions ouvertes
 
-- **Q1 — Forme de l'avertissement.** L'issue propose « une question de confirmation avant de les perdre ». Proposé : une
-  **ligne d'avertissement** dans ce qui est déjà une étape de confirmation (le bandeau de fin du tour, qui demande déjà
-  « Finir le tour ») et dans l'infobulle des boutons qui lancent un combat, comme les points de mouvement perdus
-  (`adventure.lost_points`), sans clic de plus. Autre choix : une vraie question « Perdre vos points de soin ? Oui / Non »
-  avant la fin du tour et avant le combat.
-- **Q2 — Quand prévenir.** Proposé : seulement si une dépense est encore possible (Blessure en main, ou unité blessée dont le
-  niveau ne dépasse pas les points). Autre choix : dès qu'il reste un point, même inutilisable.
-- **Q3 — Panneau de droite.** Proposé : retirer ses boutons « Jeter une Blessure (1) » et « Soigner … (n) », garder « Soin : n ».
-  Autre choix : garder les deux endroits.
-- **Q4 — Unité trop chère.** Proposé : « Soigner (n) » grisé avec l'infobulle « n points de soin nécessaires » dès qu'il y a des
-  points. Autre choix : pas de bouton du tout tant que les points ne suffisent pas.
+Aucune.
