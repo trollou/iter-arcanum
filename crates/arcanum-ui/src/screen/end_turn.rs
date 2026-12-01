@@ -173,7 +173,7 @@ pub(super) fn end_turn_prompt(
         glade: glade_menu(view, discard, reclaim, glade, catalog),
         forced_withdrawal,
         steady_tempo,
-        healing_lost: None,
+        healing_lost: super::healing::lost_at_end_turn(view, legal_actions, catalog),
     }
 }
 

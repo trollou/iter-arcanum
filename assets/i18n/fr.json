@@ -1493,7 +1493,12 @@
   "healing": {
     "points": "Soin : {points}",
     "wound": "Jeter une Blessure (1)",
-    "unit": "Soigner {name} ({cost})"
+    "unit": "Soigner {name} ({cost})",
+    "throw_away": "Jeter (1)",
+    "heal_unit": "Soigner ({cost})",
+    "short": "{cost} points de soin nécessaires",
+    "lost_at_end_turn": "Il vous reste {points} point(s) de soin : ils seront perdus à la fin du tour.",
+    "lost_in_combat": "Vos {points} point(s) de soin seront perdus en entrant en combat."
   },
   "offers": {
     "title": "Offres",

@@ -888,8 +888,14 @@ impl GameSession {
             Command::OpenEndTurn => {
                 if self.can_end_turn() {
                     self.mode = ScreenMode::EndingTurn(EndTurnChoice::default());
-                    // Main vide : rien à défausser, le tour se finit tout de suite (issue privée 25).
-                    if self.view().hand.is_empty() {
+                    // Main vide : rien à défausser, le tour se finit tout de suite (issue privée 25),
+                    // sauf s'il reste des points de soin à dépenser : le bandeau le dit (spec #23,
+                    // C11).
+                    let healing_left = self
+                        .legal_actions()
+                        .iter()
+                        .any(|action| matches!(action, Action::SpendHealing { .. }));
+                    if self.view().hand.is_empty() && !healing_left {
                         self.command(Command::ConfirmEndTurn);
                     }
                 }

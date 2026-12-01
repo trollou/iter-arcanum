@@ -96,11 +96,8 @@ impl IterArcanumApp {
                 clicked = button(self, ui, tactic_button).or(clicked);
             }
         }
-        // Spec 075, C32 : les soins hors combat, sous les points ; les actions du lieu sont sur
-        // le plateau.
-        for healing in &screen.healing {
-            clicked = button(self, ui, healing).or(clicked);
-        }
+        // Spec 075, C32 : les actions du lieu sont sur le plateau ; spec #23 : les soins sur les
+        // cartes et les unités.
         for line in [&screen.fame_pending, &screen.keep_hand_limit]
             .into_iter()
             .flatten()
