@@ -1233,7 +1233,7 @@
     "title": "Combat",
     "show_board": "Show the map",
     "back": "Back to combat",
-    "target": "target",
+    "target": "Target",
     "needed_armor": "Total armor needed: {sum}",
     "history": {
       "count": "In this combat ({count})",

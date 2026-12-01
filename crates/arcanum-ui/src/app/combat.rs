@@ -1,6 +1,6 @@
 //! Écran de combat (spec 031) : phases, cartes d'ennemis, attaque ou parade en cours.
 
-use super::widgets::shortcut_button;
+use super::widgets::{shortcut_button, toggle_button};
 use eframe::egui::{self, Color32, Frame, Sense, Stroke, Vec2, vec2};
 
 use super::board::{paint_figure_base, standing_image_rect};
@@ -261,10 +261,7 @@ impl IterArcanumApp {
                             self.marked_label(ui, line, egui::RichText::new);
                         }
                         if let Some(toggle) = &enemy.target {
-                            let mut checked = toggle.checked;
-                            if ui.checkbox(&mut checked, &toggle.label).changed() {
-                                clicked = Some(toggle.command);
-                            }
+                            clicked = toggle_button(ui, toggle).or(clicked);
                         }
                         if let Some(button) = &enemy.block
                             && shortcut_button(

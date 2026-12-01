@@ -1233,7 +1233,7 @@
     "title": "Combat",
     "show_board": "Voir le plateau",
     "back": "Retour au combat",
-    "target": "cible",
+    "target": "Cibler",
     "needed_armor": "Il faut la somme des armures : {sum}",
     "history": {
       "count": "Dans ce combat ({count})",
