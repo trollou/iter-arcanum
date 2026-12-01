@@ -69,6 +69,14 @@ pub(super) fn units_section(
                     disband: line
                         .disband
                         .clone()
+                        // MAQUETTE #23 : « Soigner (n) » sur l'unité blessée.
+                        .or_else(|| {
+                            legal_actions.iter().position(|a| matches!(a, Action::SpendHealing { on: HealingTarget::Unit(u) } if *u == owned.card)).map(|index| Button {
+                                label: format!("Soigner ({})", owned.card.unit.definition().level),
+                                command: Command::Play(index),
+                                shortcut: None,
+                            })
+                        })
                         .or_else(|| {
                             banner.and_then(|card| {
                                 assign_button(card, owned.card, legal_actions, catalog)

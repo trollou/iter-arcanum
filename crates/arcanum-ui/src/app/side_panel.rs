@@ -98,9 +98,7 @@ impl IterArcanumApp {
         }
         // Spec 075, C32 : les soins hors combat, sous les points ; les actions du lieu sont sur
         // le plateau.
-        for healing in &screen.healing {
-            clicked = button(self, ui, healing).or(clicked);
-        }
+        // MAQUETTE #23 : plus de boutons de soin dans le panneau.
         for line in [&screen.fame_pending, &screen.keep_hand_limit]
             .into_iter()
             .flatten()

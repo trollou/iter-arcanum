@@ -121,6 +121,23 @@ pub(super) fn hand_card(
         Vec::new()
     };
     plays.extend(unit_plays.iter().cloned());
+    // MAQUETTE #23 : « Jeter (1) » sur chaque Blessure.
+    if choice.is_none() && card.card().is_wound() {
+        if let Some(index) = legal_actions.iter().position(|a| {
+            matches!(
+                a,
+                Action::SpendHealing {
+                    on: arcanum_core::HealingTarget::Wound
+                }
+            )
+        }) {
+            plays.push(Button {
+                label: "Jeter (1)".into(),
+                command: Command::Play(index),
+                shortcut: None,
+            });
+        }
+    }
     // Spec 073 : en mode choix, « Défausser » remplace les boutons d'effet.
     let (basic_effects, strong_effects) = match choice {
         None => live_effects(card, view, legal_actions, catalog),

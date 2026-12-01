@@ -139,8 +139,20 @@ pub(super) fn end_turn_prompt(
         .iter()
         .any(|action| matches!(action, Action::EndTurn { .. }));
     let has_wounds = view.hand.iter().any(|card| card.card().is_wound());
+    // MAQUETTE #23 : la ligne de perte des points de soin.
+    let healing_left = legal_actions
+        .iter()
+        .any(|a| matches!(a, Action::SpendHealing { .. }));
     EndTurnPrompt {
-        text: catalog.text(text),
+        text: if healing_left {
+            format!(
+                "{}\nIl vous reste {} point(s) de soin : ils seront perdus à la fin du tour.",
+                catalog.text(text),
+                view.healing_points
+            )
+        } else {
+            catalog.text(text)
+        },
         draw: if count == 0 {
             catalog.text("end_turn.draw_none")
         } else {
