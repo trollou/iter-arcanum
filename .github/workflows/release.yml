@@ -46,7 +46,7 @@ jobs:
         run: echo "version=$(scripts/controler-version.sh "$TAG")" >> "$GITHUB_OUTPUT"
       # E2 (D5) : licences, interdits, sources et avis de sécurité, bloquants.
       # v2.1.4 : cargo-deny 0.22.1, la version de l'essai de la spec.
-      - uses: EmbarkStudios/cargo-deny-action@81891abc19297b21343b15ef67dc61e4aea74fda
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
         with:
           command: check
           rust-version: stable
