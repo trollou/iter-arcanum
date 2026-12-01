@@ -178,6 +178,7 @@ fn unit_line(
         }),
         illustration: crate::unit_illustration(unit),
         effects: unit_effects(owned, view, legal_actions, catalog),
+        heal: None,
     }
 }
 

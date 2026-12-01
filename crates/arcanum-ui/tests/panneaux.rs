@@ -4,9 +4,8 @@
 //! *Play Area*).
 
 use arcanum_core::{
-    Action, AttackKind, BasicAction, BasicColor, CardId, CardPlay, Effect, Element, Event,
-    GameState, HealingTarget, ManaColor, SidewaysEffect, Unit, UnitCard, apply, legal_actions,
-    view,
+    Action, AttackKind, BasicAction, BasicColor, CardId, CardPlay, Element, Event, GameState,
+    ManaColor, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -752,9 +751,10 @@ fn deck_and_discard_line() {
 }
 
 // Spec 075, C32 (remplace la section Ici de la spec 073, C25 : issue privée 169) : les actions du
-// lieu passent sur le plateau ; seuls les boutons de soin hors combat restent, sous les points.
+// lieu passent sur le plateau. Les boutons de soin passent sur les cartes (spec #23, C8 :
+// `ergonomie_du_soin.rs`).
 #[test]
-fn healing_buttons_follow_the_points() {
+fn site_actions_sit_on_the_board() {
     let catalog = french();
     let village = Units {
         placed: vec![(prowlers(), ORCS_2)],
@@ -764,34 +764,6 @@ fn healing_buttons_follow_the_points() {
     // Interagir, piller et défier sont sur le plateau, pas dans le panneau.
     let screen = screen_of(&village, &catalog);
     assert_eq!(screen.board_actions.len(), 3);
-    assert!(screen.player_buttons().is_empty());
-    let state = Units {
-        hand: vec![wound(1), card(March, 1)],
-        ..Units::default()
-    }
-    .state();
-    let state = apply(
-        state,
-        &Event::CardPlayed {
-            player: SOLO,
-            card: card(March, 1),
-            play: CardPlay::Sideways(SidewaysEffect::Move),
-            effect: Effect::Heal(2),
-        },
-    );
-    let screen = screen_of(&state, &catalog);
-    assert_eq!(
-        screen.player_buttons(),
-        [(
-            "Jeter une Blessure (1)",
-            &Command::Play(index_of(
-                &state,
-                &Action::SpendHealing {
-                    on: HealingTarget::Wound
-                }
-            ))
-        )]
-    );
 }
 
 // Spec 073 C26 — spec 025 : les jetons dépensés restent visibles jusqu'à la fin du tour.

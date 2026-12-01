@@ -554,6 +554,18 @@ pub struct HandCard {
     pub strong_heading: String,
     /// Spec #11 : les pastilles de ce titre, la couleur de la carte (puis le noir pour un sort).
     pub strong_colors: Vec<ManaColor>,
+    /// Spec #23 : « Jeter (1) » en haut à droite d'une Blessure, avec des points de soin, en mode
+    /// normal (C1, C2, C7).
+    pub heal: Option<HealingButton>,
+}
+
+/// Bouton de soin sur une carte ou une unité (spec #23) : grisé (sans commande) quand les points
+/// ne suffisent pas, l'action ou la raison en infobulle.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HealingButton {
+    pub label: String,
+    pub command: Option<Command>,
+    pub tooltip: String,
 }
 
 /// Le texte complet d'une carte de la main, montré par son bouton « i » (spec #11).
@@ -677,6 +689,9 @@ pub struct EndTurnPrompt {
     /// « Garder Temporisation sous le deck », cochée d'office, quand garder est légal (spec 052,
     /// C39, C40 ; Q5).
     pub steady_tempo: Option<DiscardToggle>,
+    /// « Il vous reste 1 point(s) de soin : … », quand une dépense est encore possible (spec #23,
+    /// C9, C10).
+    pub healing_lost: Option<String>,
 }
 
 /// La ligne de la clairière en mode fin du tour : de la main, de la défausse, ne pas jeter
@@ -899,6 +914,8 @@ pub struct UnitLine {
     /// Spec 073 : un bouton d'effet par option de chaque capacité, avec la pastille du mana
     /// qu'elle coûte ; une capacité pas encore codée garde un bouton texte grisé.
     pub effects: Vec<EffectButton>,
+    /// Spec #23 : « Soigner (2) » en haut à droite d'une unité blessée, en mode normal (C3 à C5).
+    pub heal: Option<HealingButton>,
 }
 
 /// Bouton d'achat pendant l'interaction (spec 041) : grisé (sans commande) quand l'influence ne

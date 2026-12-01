@@ -3,8 +3,7 @@
 use arcanum_core::UndoStatus;
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardPlay, DamageTarget, Effect, Enemy, Event, GameEndReason,
-    GameState, HealingTarget, ManaPayment, SidewaysEffect, Site, Unit, UnitCard, apply,
-    final_score, legal_actions, view,
+    GameState, ManaPayment, Site, Unit, UnitCard, apply, final_score, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -473,51 +472,7 @@ fn combat_screen_assigns_damage() {
     );
 }
 
-// C43 — spec 042, *Interface*.
-#[test]
-fn panel_offers_healing() {
-    let catalog = french();
-    let state = Units {
-        hand: vec![wound(1), card(March, 1)],
-        owned: vec![guardsmen()],
-        ..Units::default()
-    }
-    .state();
-    let state = wounded(state, guardsmen(), 1);
-    let state = apply(
-        state,
-        &Event::CardPlayed {
-            player: SOLO,
-            card: card(March, 1),
-            play: CardPlay::Sideways(SidewaysEffect::Move),
-            effect: Effect::Heal(2),
-        },
-    );
-    let screen = screen_of(&state, &catalog);
-    // Spec 071, C3 : icônes, lues par leur texte de repli ; le Soin reste en texte.
-    assert_eq!(
-        screen.points.fallback_text(),
-        "Mouvement 0 · Influence 0 · Soin : 2"
-    );
-    let heal = |on| Action::SpendHealing { on };
-    assert_eq!(
-        screen
-            .healing
-            .iter()
-            .map(|button| (button.label.as_str(), button.command))
-            .collect::<Vec<_>>(),
-        [
-            (
-                "Jeter une Blessure (1)",
-                Command::Play(index_of(&state, &heal(HealingTarget::Wound)))
-            ),
-            (
-                "Soigner Gardes d'Utem (2)",
-                Command::Play(index_of(&state, &heal(HealingTarget::Unit(guardsmen()))))
-            ),
-        ]
-    );
-}
+// C43 (spec 042) : remplacé par la spec #23, C1 et C3 (`ergonomie_du_soin.rs`).
 
 // C44 — MKUE p. 15.
 #[test]
