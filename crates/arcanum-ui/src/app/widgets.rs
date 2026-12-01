@@ -3,7 +3,7 @@
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
 
 use super::{CHOICE_STROKE, SWATCH_STROKE};
-use crate::{Command, ReclaimMenu, SourceDie, SourceLine, StrongButton, hover_text};
+use crate::{Command, DiscardToggle, ReclaimMenu, SourceDie, SourceLine, StrongButton, hover_text};
 use arcanum_core::{BasicColor, ManaColor};
 use arcanum_i18n::Catalog;
 
@@ -276,6 +276,16 @@ pub(super) fn card_color(color: BasicColor) -> Color32 {
         BasicColor::White => Color32::from_rgb(0xEC, 0xE9, 0xE1),
         BasicColor::Green => Color32::from_rgb(0x3E, 0x8E, 0x41),
     }
+}
+
+/// Une sélection (défausser une carte, cibler une unité ou un ennemi) : un bouton encadré avec sa
+/// case dedans, sur fond de sélection une fois cochée (issue #22 : la case seule se voyait mal).
+/// Rend la commande de bascule au clic.
+pub(super) fn toggle_button(ui: &mut egui::Ui, toggle: &DiscardToggle) -> Option<Command> {
+    let mark = if toggle.checked { "☑" } else { "☐" };
+    ui.add(egui::Button::new(format!("{mark} {}", toggle.label)).selected(toggle.checked))
+        .clicked()
+        .then_some(toggle.command)
 }
 
 /// Un bouton de l'écran, sa touche en infobulle (« Raccourci : Entrée », spec 071).

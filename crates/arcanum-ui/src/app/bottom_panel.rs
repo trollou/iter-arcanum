@@ -8,7 +8,9 @@ use eframe::egui::{
 };
 
 use super::icons::{icon_size, icon_tooltip, marked_label};
-use super::widgets::{mana_color, reclaim_menu, rich_text, shortcut_button, strong_button};
+use super::widgets::{
+    mana_color, reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button,
+};
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
     CARD_GAP, CARD_HEIGHT, CARD_WIDTH, Command, DiscardWindow, EffectButton, EffectFace,
@@ -304,11 +306,11 @@ impl IterArcanumApp {
     ) -> Option<Command> {
         let mut clicked = None;
         ui.spacing_mut().item_spacing.y = 3.0;
-        // L'encart de côté, ou la case « Défausser » en fin du tour (issue privée 282), se pose d'abord à
+        // L'encart de côté, ou le bouton « Défausser » en fin du tour (issue privée 282), se pose d'abord à
         // droite : le nom, tronqué au besoin, prend la place qui reste à gauche.
         let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
         // Issue #69 : les boutons du mode choix (« Défausser », « Détruire ») se posent en haut à
-        // droite, comme la case « Défausser » de la fin du tour et « Prendre » des fenêtres.
+        // droite, comme le bouton « Défausser » de la fin du tour et « Prendre » des fenêtres.
         let choosing = card.basic_effects.is_empty()
             && card.strong_effects.is_empty()
             && card.unit_plays.is_empty()
@@ -329,10 +331,7 @@ impl IterArcanumApp {
                     .or(clicked);
             }
             if let Some(toggle) = &card.discard_toggle {
-                let mut checked = toggle.checked;
-                if ui.checkbox(&mut checked, &toggle.label).changed() {
-                    clicked = Some(toggle.command);
-                }
+                clicked = toggle_button(ui, toggle).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 if let Some(color) = card.color {
@@ -453,7 +452,7 @@ impl IterArcanumApp {
     fn unit_tile(&mut self, ui: &mut egui::Ui, line: &UnitLine) -> Option<Command> {
         let mut clicked = None;
         ui.spacing_mut().item_spacing.y = 3.0;
-        // Issue #69 : « Renvoyer » et la case « cible » en haut à droite, comme sur une carte.
+        // Issue #69 : « Renvoyer » et le bouton « Cibler » en haut à droite, comme sur une carte.
         let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
         ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
             if let Some(button) = &line.disband
@@ -464,10 +463,7 @@ impl IterArcanumApp {
             }
             // Issue privée 258 : l'unité visée par le sort en cours se coche.
             if let Some(toggle) = &line.spell_target {
-                let mut checked = toggle.checked;
-                if ui.checkbox(&mut checked, &toggle.label).changed() {
-                    clicked = Some(toggle.command);
-                }
+                clicked = toggle_button(ui, toggle).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).truncate());

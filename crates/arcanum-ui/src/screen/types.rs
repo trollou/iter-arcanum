@@ -646,7 +646,7 @@ pub struct ManaPrompt {
     pub cancel: Button,
 }
 
-/// Case à cocher d'une carte en mode fin du tour.
+/// Sélection à bascule (défausser une carte, cibler une unité ou un ennemi), bouton avec sa case (issue #22).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DiscardToggle {
     pub label: String,

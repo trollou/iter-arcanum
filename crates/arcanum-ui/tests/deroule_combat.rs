@@ -495,8 +495,9 @@ fn target_selection_declares_the_attack() {
     let attack = screen.attack.as_ref().expect("Attaquer");
     assert_eq!(attack.label, "Attaquer");
     assert_eq!(attack.command, None);
-    let toggle = screen.enemies[1].target.as_ref().expect("case cible");
-    assert_eq!(toggle.label, "cible");
+    let toggle = screen.enemies[1].target.as_ref().expect("bouton Cibler");
+    // Issue #22 : un bouton à bascule, nommé par un verbe comme « Défausser ».
+    assert_eq!(toggle.label, "Cibler");
     assert!(!toggle.checked);
     assert_eq!(toggle.command, Command::ToggleTarget(foe(&state, PLAIN_SW)));
 
