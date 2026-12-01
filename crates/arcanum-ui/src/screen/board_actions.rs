@@ -110,6 +110,8 @@ pub(super) fn board_action_buttons(
                             .iter()
                             .cloned()
                             .chain([catalog.text("combat.start")])
+                            // Spec #23, Q5 : le rappel de la perte des points de soin.
+                            .chain(super::healing::points_lost_in_combat(view, catalog))
                             .collect(),
                     });
                 }

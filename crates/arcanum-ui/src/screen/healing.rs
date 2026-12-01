@@ -85,13 +85,21 @@ pub(super) fn lost_at_end_turn(
 }
 
 /// « Vos 1 point(s) de soin seront perdus en entrant en combat. », dans l'infobulle des boutons
-/// qui lancent un combat (C12, C13).
+/// qui mènent au combat, quand une dépense est encore possible (C12, C13).
 pub(super) fn lost_in_combat(
     view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
 ) -> Option<String> {
-    spendable(legal_actions).then(|| {
+    spendable(legal_actions)
+        .then(|| points_lost_in_combat(view, catalog))
+        .flatten()
+}
+
+/// La même ligne sur « Engager le combat », dès qu'il reste des points : après Défier, plus aucun
+/// soin n'est légal (Compendium, *Combat* Q1), la ligne rappelle la perte (C12, Q5).
+pub(super) fn points_lost_in_combat(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    (view.healing_points > 0).then(|| {
         catalog.format(
             "healing.lost_in_combat",
             &[("points", &view.healing_points.to_string())],

@@ -76,9 +76,10 @@ Prévenir avant de perdre des points :
   de C9. Sans dépense possible, la main vide finit toujours le tour directement (`empty_hand_opens_end_turn_when_healing_left`).
   Test de session : le libellé du bouton (« Finir le tour… » avec points de suspension) suit la même règle.
 - **C12** — Héros voisin des Rôdeurs, 1 point et une Blessure en main : l'infobulle de « Défier » ajoute « Vos 1 point(s) de
-  soin seront perdus en entrant en combat. » ; une fois l'ennemi défié, celle d'« Engager le combat » ne l'a pas
-  (`challenge_warns_of_unspent_healing`) — MKUE p. 11, 3.d. Corrigé au codage (Q5) : après Défier, le moteur n'autorise plus
-  que Défier ou Engager (Compendium, *Combat* Q1), aucun soin n'est légal, et la ligne n'apparaîtrait jamais sur Engager.
+  soin seront perdus en entrant en combat. » ; une fois l'ennemi défié, celle d'« Engager le combat » la rappelle dès qu'il
+  reste des points (`challenge_warns_of_unspent_healing`) — MKUE p. 11, 3.d. Corrigé au codage (Q5) : après Défier, le
+  moteur n'autorise plus que Défier ou Engager (Compendium, *Combat* Q1), aucun soin n'est légal, et la ligne, soumise à Q2,
+  n'apparaîtrait jamais sur Engager.
 - **C13** — Même ligne dans l'infobulle d'« Incendier » (monastère) et d'« Entrer » (site d'aventure), après la ligne des points
   perdus existante (`burn.lost_points`, `adventure.lost_points`) ; pas dans celle d'« Interagir », qui ne lance pas de combat
   (`site_buttons_warn_of_unspent_healing`).
@@ -128,7 +129,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   les cache : à corriger au codage).
 - **Panneau de droite** : plus de boutons de soin ; « Soin : n » reste à la suite des points (C8).
 - **Bandeau de fin du tour** : ligne `healing.lost_at_end_turn`, sous les lignes de repos (C9 à C11).
-- **Infobulles du plateau** : ligne `healing.lost_in_combat` sur « Défier », « Incendier », « Entrer » (C12, C13).
+- **Infobulles du plateau** : ligne `healing.lost_in_combat` sur « Défier », « Incendier », « Entrer » quand une dépense est
+  possible, et sur « Engager le combat » dès qu'il reste des points (C12, C13, Q5).
 - **Placement** des boutons et de la ligne : vérification à l'œil.
 
 **Parties préparées** (existantes, rien à ajouter) :
@@ -173,9 +175,9 @@ Validées par Mathieu le 2026-12-01, sur les propositions de la rédaction :
 - **Q2 — Quand prévenir** : seulement si une dépense est encore possible (un `SpendHealing` légal).
 - **Q3 — Panneau de droite** : ses boutons de soin disparaissent ; « Soin : n » reste.
 - **Q4 — Unité trop chère** : « Soigner (n) » grisé, infobulle « n points de soin nécessaires ».
-- **Q5 — Avertissement avant un combat contre un ennemi défié** (au codage, 2026-12-01) : sur « Défier », dernier moment où
-  les points se dépensent, et non sur « Engager le combat » (C12). Proposé par le fil d'implémentation, en attente de
-  Mathieu.
+- **Q5 — Avertissement avant un combat contre un ennemi défié** (Mathieu, 2026-12-01, au codage) : sur les deux. « Défier »
+  prévient tant qu'une dépense est possible (dernier moment où les points se dépensent) ; « Engager le combat » rappelle la
+  perte dès qu'il reste des points, même inutilisables (exception à Q2) (C12).
 
 ## Questions ouvertes
 
