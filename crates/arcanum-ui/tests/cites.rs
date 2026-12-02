@@ -1,16 +1,17 @@
-//! Scénarios de la spec 062 côté affichage (Cités) : C37 à C41.
+//! Scénarios de la spec 062 côté affichage (Cités) : C37 à C41 ; spec #28 (monstres multiples) :
+//! C1 à C4.
 
 use arcanum_core::{
-    Action, CardId, CommonCard, CommonDeck, Enemy, EnemyToken, Event, GameState, Hex, Offer,
-    Scenario, TileId, UndoStatus, Unit, UnitCard, legal_actions, view,
+    Action, CardId, CommonCard, CommonDeck, Enemy, EnemyColor, EnemyToken, Event, GameState, Hex,
+    Offer, Scenario, TileId, UndoStatus, Unit, UnitCard, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    BoardCamera, BoardScreen, CombatChoice, Command, EndTurnChoice, GameScreen, OverlayKind,
-    ScreenMode, ScreenPhase, board_screen, combat_screen, game_screen, hex_center,
-    repository_assets_dir,
+    BoardCamera, BoardScreen, CombatChoice, Command, EndTurnChoice, FOG_IMAGE, GameScreen, Overlay,
+    OverlayKind, ScreenMode, ScreenPhase, board_screen, combat_screen, enemy_color, figure_image,
+    game_screen, hex_center, point_to_hex, repository_assets_dir,
 };
-use eframe::egui::{Pos2, Rect, pos2, vec2};
+use eframe::egui::{Color32, Pos2, Rect, pos2, vec2};
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -635,4 +636,141 @@ fn city_conquest_in_turn_facts() {
         "{:?}",
         screen.turn_facts
     );
+}
+
+// --- Défenseurs sur le plateau (spec #28) ---
+
+fn city_camera() -> BoardCamera {
+    BoardCamera {
+        center: hex_center(CITY),
+        zoom: 40.0,
+    }
+}
+
+/// Les éléments `Defender` de la case `hex`, dans l'ordre du plateau.
+fn defenders_on(state: &GameState, hex: Hex) -> Vec<Overlay> {
+    let seen = view(state, SOLO);
+    board_screen(
+        &board_input(&seen, &[], city_camera(), area(), None),
+        &french(),
+    )
+    .overlays
+    .into_iter()
+    .filter(|overlay| overlay.hex == hex && overlay.kind == OverlayKind::Defender)
+    .collect()
+}
+
+/// Les pieds vont de gauche à droite, sans se confondre.
+fn left_to_right(defenders: &[Overlay]) -> bool {
+    defenders
+        .windows(2)
+        .all(|pair| pair[0].foot.x < pair[1].foot.x)
+}
+
+/// Les défenseurs triés de gauche à droite (le plateau les range de l'arrière vers l'avant).
+fn by_foot(mut defenders: Vec<Overlay>) -> Vec<Overlay> {
+    defenders.sort_by(|a, b| a.foot.x.total_cmp(&b.foot.x));
+    defenders
+}
+
+/// Cité bleue niveau 10 : Gardes, Mages de glace, Mages de feu, Glaceurs, Canonniers.
+fn five_defenders() -> City {
+    City {
+        level: 10,
+        defenders: vec![
+            guardsmen(),
+            token(Enemy::IceMages, 1),
+            token(Enemy::FireMages, 1),
+            token(Enemy::Freezers, 1),
+            token(Enemy::Gunners, 1),
+        ],
+        ..City::default()
+    }
+}
+
+// Spec #28, C1 — Un brouillard par défenseur face cachée, à la couleur de sa pile, de gauche à
+// droite (MKUE p. 7, 5.g).
+#[test]
+fn every_face_down_city_defender_stands_in_fog() {
+    let defenders = by_foot(defenders_on(&City::default().state(), CITY));
+    let colors = [EnemyColor::Violet, EnemyColor::Violet, EnemyColor::White];
+    assert_eq!(defenders.len(), colors.len(), "{defenders:?}");
+    assert!(left_to_right(&defenders));
+    for (defender, color) in defenders.iter().zip(colors) {
+        assert_eq!(defender.image, FOG_IMAGE);
+        assert_eq!(defender.tint, enemy_color(color));
+        assert_eq!(defender.base, Some(enemy_color(color)));
+    }
+}
+
+// Spec #28, C2 — Retournés : la figurine de chacun, sans teinte, sur le socle de sa pile (MKUE
+// p. 7, 5.g ; spec 062).
+#[test]
+fn every_revealed_city_defender_stands() {
+    let state = City {
+        face_up: true,
+        ..City::default()
+    }
+    .state();
+    let defenders = by_foot(defenders_on(&state, CITY));
+    let expected = [
+        (Enemy::IceMages, EnemyColor::Violet),
+        (Enemy::FireMages, EnemyColor::Violet),
+        (Enemy::Freezers, EnemyColor::White),
+    ];
+    assert_eq!(defenders.len(), expected.len(), "{defenders:?}");
+    assert!(left_to_right(&defenders));
+    for (defender, (enemy, color)) in defenders.iter().zip(expected) {
+        assert_eq!(defender.image, figure_image(enemy));
+        assert_eq!(defender.tint, Color32::WHITE);
+        assert_eq!(defender.base, Some(enemy_color(color)));
+    }
+}
+
+// Spec #28, C3 — Cinq défenseurs tiennent dans la case de la cité, plus petits que trois (MKUE p. 7,
+// 5.g, cité niveau 10).
+#[test]
+fn five_city_defenders_fit_on_their_hex() {
+    let five = defenders_on(&five_defenders().state(), CITY);
+    assert_eq!(five.len(), 5, "{five:?}");
+    let camera = city_camera();
+    for defender in &five {
+        assert_eq!(
+            point_to_hex(camera.to_board(area(), defender.foot)),
+            CITY,
+            "{:?}",
+            defender.foot
+        );
+    }
+    let three = defenders_on(&City::default().state(), CITY);
+    let height = |overlays: &[Overlay]| overlays.first().map(|overlay| overlay.rect.height());
+    assert!(height(&five) < height(&three), "{five:?} {three:?}");
+}
+
+// Spec #28, C4 — Un seul défenseur restant (après un assaut repoussé, spec 062) : la place du
+// défenseur seul, celle de la forteresse.
+#[test]
+fn single_city_defender_stands_left_of_the_site() {
+    let state = City {
+        defenders: vec![token(Enemy::Freezers, 1)],
+        face_up: true,
+        ..City::default()
+    }
+    .state();
+    let [defender] = defenders_on(&state, CITY)
+        .try_into()
+        .expect("un seul défenseur");
+    let keep_state = Fortified::default().state();
+    let seen = view(&keep_state, SOLO);
+    let camera = BoardCamera {
+        center: hex_center(KEEP),
+        zoom: 40.0,
+    };
+    let keep = board_screen(&board_input(&seen, &[], camera, area(), None), &french())
+        .overlays
+        .into_iter()
+        .find(|overlay| overlay.hex == KEEP && overlay.kind == OverlayKind::Defender)
+        .expect("défenseur de la forteresse");
+    // Même place par rapport au centre de sa case, chacune au centre de l'écran.
+    assert_eq!(defender.rect, keep.rect);
 }

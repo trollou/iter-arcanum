@@ -1477,6 +1477,8 @@ pub struct City {
     pub defenders: Vec<EnemyToken>,
     pub face_up: bool,
     pub placed: Vec<(EnemyToken, Hex)>,
+    /// Niveau de la cité, que dit son infobulle (spec #28 : 10 pour la cité à cinq défenseurs).
+    pub level: u8,
 }
 
 impl Default for City {
@@ -1496,6 +1498,7 @@ impl Default for City {
             defenders: blue_defenders(),
             face_up: false,
             placed: Vec::new(),
+            level: 5,
         }
     }
 }
@@ -1527,7 +1530,7 @@ impl City {
         events.push(Event::CityPlaced {
             hex: CITY,
             color: city_color(self.tile),
-            level: 5,
+            level: self.level,
         });
         events.extend(
             self.defenders

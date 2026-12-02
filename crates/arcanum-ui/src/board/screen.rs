@@ -43,6 +43,12 @@ const PAIR_DX: f32 = 0.3;
 const PAIR_SIZE: Vec2 = vec2(0.5, 0.67);
 /// Le défenseur, plus petit, à gauche du site (spec 043, C35).
 const DEFENDER: (Vec2, Vec2) = (vec2(-0.5, 0.25), vec2(0.45, 0.6));
+/// Spec #28 : l'arc des défenseurs d'une cité, pieds de x = −0,6 à +0,6, y = 0,25 aux bouts et
+/// 0,45 au milieu ; à 4 et 5 défenseurs, des figurines réduites.
+const ARC_HALF_WIDTH: f32 = 0.6;
+const ARC_ENDS_Y: f32 = 0.25;
+const ARC_BULGE: f32 = 0.2;
+const DEFENDERS_REDUCED: Vec2 = vec2(0.38, 0.5);
 /// Le drapeau du héros, à gauche du site, à la place du défenseur qu'un site conquis n'a plus :
 /// à droite, la figurine restée sur le site le cachait (issue privée 292).
 const FLAG: (Vec2, Vec2) = (vec2(-0.5, 0.25), vec2(0.38, 0.38));
@@ -503,20 +509,17 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 ));
             }
             // Spec 043 : le défenseur, plus petit, à gauche du site, qui reste visible ; face
-            // cachée, un brouillard à la couleur de sa pile (spec 075, C18).
-            let defender = match face_down_color(input, hex) {
-                Some(color) => Some((FOG_IMAGE, color, enemy_color(color))),
-                None => first_token(input, hex)
-                    .filter(|_| fortified)
-                    .map(|token| (figure_image(token.enemy()), token.color(), Color32::WHITE)),
-            };
-            if let Some((image, color, tint)) = defender {
+            // cachée, un brouillard à la couleur de sa pile (spec 075, C18). Spec #28 : tous les
+            // défenseurs d'une cité, en arc devant le site.
+            let defenders = defenders_of(input, hex, fortified);
+            let count = defenders.len();
+            for (place, (image, color, tint)) in defenders.into_iter().enumerate() {
                 overlays.push(Overlay {
                     tint,
                     ..Overlay::enemy(
                         hex,
                         OverlayKind::Defender,
-                        standing(hex, DEFENDER),
+                        standing(hex, defender_place(place, count)),
                         image,
                         color,
                     )
@@ -598,7 +601,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 continue;
             }
             let rect = if is_fortified_site(input, hex) {
-                standing(hex, DEFENDER)
+                standing(hex, defender_place(enemy.place, enemy.of))
             } else if (adventure_site(input, hex).is_some() || is_ruins(input, hex)) && enemy.of > 1
             {
                 let dx = if enemy.place == 0 { -PAIR_DX } else { PAIR_DX };
@@ -1813,6 +1816,51 @@ fn mana_key(color: BasicColor) -> &'static str {
         BasicColor::White => "mana.white",
         BasicColor::Green => "mana.green",
     }
+}
+
+/// Les défenseurs que le plateau dessine sur cette case, dans l'ordre de la vue : image, couleur
+/// de la pile et teinte. Face cachée, un brouillard par défenseur (spec 043, spec #28) ; retournés,
+/// la figurine de chacun, sur un site fortifié seulement.
+fn defenders_of(
+    input: &BoardInput<'_>,
+    hex: Hex,
+    fortified: bool,
+) -> Vec<(ImageId, EnemyColor, Color32)> {
+    match input.face_down_defenders.get(&hex) {
+        Some(colors) if !colors.is_empty() => colors
+            .iter()
+            .map(|&color| (FOG_IMAGE, color, enemy_color(color)))
+            .collect(),
+        _ if fortified => input
+            .enemy_tokens
+            .get(&hex)
+            .map(|tokens| {
+                tokens
+                    .iter()
+                    .map(|token| (figure_image(token.enemy()), token.color(), Color32::WHITE))
+                    .collect()
+            })
+            .unwrap_or_default(),
+        _ => Vec::new(),
+    }
+}
+
+/// La place du défenseur `place` parmi les `count` de sa case (spec #28) : seul, à gauche du site
+/// (`DEFENDER`) ; à plusieurs, en arc devant le site, de gauche à droite, le milieu plus en avant,
+/// réduits à partir de 4 pour tenir dans la case.
+fn defender_place(place: usize, count: usize) -> (Vec2, Vec2) {
+    if count <= 1 {
+        return DEFENDER;
+    }
+    let size = if count <= 3 {
+        DEFENDER.1
+    } else {
+        DEFENDERS_REDUCED
+    };
+    let t = place as f32 / (count - 1) as f32;
+    let x = -ARC_HALF_WIDTH + 2.0 * ARC_HALF_WIDTH * t;
+    let bulge = 1.0 - (x / ARC_HALF_WIDTH).powi(2);
+    (vec2(x, ARC_ENDS_Y + ARC_BULGE * bulge), size)
 }
 
 /// La couleur du premier défenseur face cachée de cette case (spec 043 ; une cité en a plusieurs,

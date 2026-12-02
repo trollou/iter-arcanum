@@ -4,7 +4,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use arcanum_core::{EnemyToken, Event, Hex, LoggedEvent, PlayerId, PlayerView};
+use arcanum_core::{EnemyColor, EnemyToken, Event, Hex, LoggedEvent, PlayerId, PlayerView};
 
 use crate::DepartingEnemy;
 
@@ -13,32 +13,58 @@ use crate::DepartingEnemy;
 #[derive(Clone, Debug, Default)]
 struct BoardEnemies {
     tokens: BTreeMap<Hex, Vec<EnemyToken>>,
-    face_down: BTreeSet<Hex>,
+    /// La couleur de chaque défenseur face cachée, dans l'ordre de la vue (spec #28).
+    face_down: BTreeMap<Hex, Vec<EnemyColor>>,
 }
 
 impl BoardEnemies {
     fn of(view: &PlayerView) -> Self {
         Self {
             tokens: view.enemy_tokens.clone(),
-            face_down: view.face_down_defenders.keys().copied().collect(),
+            face_down: view.face_down_defenders.clone(),
         }
     }
 
-    /// La place du jeton `token` de `hex` sur le plateau d'avant le combat, s'il y était.
-    fn departing(&self, hex: Hex, token: EnemyToken) -> Option<DepartingEnemy> {
+    /// Les places des ennemis vaincus `defeated` (chacun avec sa case) sur le plateau d'avant le
+    /// combat, s'ils y étaient.
+    fn departures(
+        &self,
+        defeated: impl IntoIterator<Item = (Hex, EnemyToken)>,
+    ) -> Vec<DepartingEnemy> {
+        // Spec #28, C8 : les brouillards déjà pris par un autre vaincu du même combat.
+        let mut taken: BTreeSet<(Hex, usize)> = BTreeSet::new();
+        defeated
+            .into_iter()
+            .filter_map(|(hex, token)| {
+                let (place, of) = self.place_of(hex, token, &taken)?;
+                taken.insert((hex, place));
+                Some(DepartingEnemy {
+                    hex,
+                    token,
+                    place,
+                    of,
+                })
+            })
+            .collect()
+    }
+
+    /// La place de `token` parmi les ennemis de `hex`, et leur nombre. Face cachée, le premier
+    /// brouillard de sa couleur encore libre : les brouillards d'une couleur se ressemblent, il
+    /// s'efface sous l'un d'eux (spec #5, Q ; spec #28, C8).
+    fn place_of(
+        &self,
+        hex: Hex,
+        token: EnemyToken,
+        taken: &BTreeSet<(Hex, usize)>,
+    ) -> Option<(usize, usize)> {
         let tokens = self.tokens.get(&hex).map_or(&[][..], Vec::as_slice);
-        let (place, of) = match tokens.iter().position(|shown| *shown == token) {
-            Some(place) => (place, tokens.len()),
-            // Q : un défenseur face cachée s'efface sous sa figure retournée (Règles, « Où »).
-            None if self.face_down.contains(&hex) => (0, 1),
-            None => return None,
-        };
-        Some(DepartingEnemy {
-            hex,
-            token,
-            place,
-            of,
-        })
+        if let Some(place) = tokens.iter().position(|shown| *shown == token) {
+            return Some((place, tokens.len()));
+        }
+        let colors = self.face_down.get(&hex)?;
+        let place = (0..colors.len())
+            .find(|&place| colors[place] == token.color() && !taken.contains(&(hex, place)))?;
+        Some((place, colors.len()))
     }
 }
 
@@ -120,12 +146,10 @@ impl DepartureTracker {
                 }
                 _ => Vec::new(),
             });
-        let departing: Vec<DepartingEnemy> = defeated
-            .filter_map(|token| {
-                let (hex, _) = fought.iter().find(|(_, fought)| *fought == token)?;
-                board.departing(*hex, token)
-            })
-            .collect();
+        let departing = board.departures(defeated.filter_map(|token| {
+            let (hex, _) = fought.iter().find(|(_, fought)| *fought == token)?;
+            Some((*hex, token))
+        }));
         if !departing.is_empty() {
             self.count += 1;
             self.last = Some((self.count, departing));
@@ -141,5 +165,63 @@ impl DepartureTracker {
         if self.combat.as_ref().is_some_and(|(start, _)| *start >= len) {
             self.combat = None;
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use arcanum_core::Enemy;
+
+    use super::*;
+
+    /// La cité bleue niveau 5 de l'arène (spec #28).
+    const CITY: Hex = Hex::new(4, -5);
+
+    fn ice_mages() -> EnemyToken {
+        EnemyToken::new(Enemy::IceMages, 1)
+    }
+
+    fn fire_mages() -> EnemyToken {
+        EnemyToken::new(Enemy::FireMages, 1)
+    }
+
+    fn freezers() -> EnemyToken {
+        EnemyToken::new(Enemy::Freezers, 1)
+    }
+
+    fn places(board: &BoardEnemies, defeated: &[EnemyToken]) -> Vec<(usize, usize)> {
+        board
+            .departures(defeated.iter().map(|&token| (CITY, token)))
+            .iter()
+            .map(|enemy| (enemy.place, enemy.of))
+            .collect()
+    }
+
+    // Spec #28, C7 — Défenseurs retournés : les Glaceurs vaincus partent de leur place, 2 sur 3.
+    #[test]
+    fn revealed_city_defender_departs_from_its_place() {
+        let board = BoardEnemies {
+            tokens: BTreeMap::from([(CITY, vec![ice_mages(), fire_mages(), freezers()])]),
+            face_down: BTreeMap::new(),
+        };
+        assert_eq!(places(&board, &[freezers()]), [(2, 3)]);
+    }
+
+    // Spec #28, C8 — Face cachée avant le combat : chacun prend le premier brouillard de sa couleur
+    // qu'aucun autre vaincu n'a pris.
+    #[test]
+    fn face_down_city_defenders_depart_from_their_fog() {
+        let board = BoardEnemies {
+            tokens: BTreeMap::new(),
+            face_down: BTreeMap::from([(
+                CITY,
+                vec![EnemyColor::Violet, EnemyColor::Violet, EnemyColor::White],
+            )]),
+        };
+        assert_eq!(
+            places(&board, &[ice_mages(), fire_mages()]),
+            [(0, 3), (1, 3)]
+        );
+        assert_eq!(places(&board, &[freezers()]), [(2, 3)]);
     }
 }
