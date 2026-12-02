@@ -13,6 +13,10 @@ const CURRENT_PHASE: Color32 = Color32::from_rgb(0x4D, 0x8B, 0xE0);
 const DONE_PHASE: Color32 = Color32::from_rgb(0x5A, 0xA0, 0x5A);
 const ENEMY_CARD_WIDTH: f32 = 340.0;
 const ENEMY_TOKEN_SIZE: f32 = 72.0;
+const ENGAGED_STROKE: Stroke = Stroke {
+    width: 3.0,
+    color: CHOICE_STROKE,
+};
 
 impl IterArcanumApp {
     /// Écran de combat (spec 031) : phases, cartes d'ennemis, attaque ou parade en cours ; la
@@ -107,9 +111,19 @@ impl IterArcanumApp {
                             });
                     }
                     ui.add_space(8.0);
-                    ui.horizontal_wrapped(|ui| {
+                    // Issue #119 : un cadre ne dit pas sa largeur avant d'être posé, et la rangée
+                    // ne passait jamais à la ligne. Réserver la largeur de la carte, cadre compris,
+                    // laisse la rangée renvoyer à la ligne les cartes qui ne tiennent pas.
+                    let card_width = ENEMY_CARD_WIDTH
+                        + enemy_card_frame(ui, ENGAGED_STROKE).total_margin().sum().x;
+                    // Alignées en haut : une carte plus haute ne décale pas ses voisines.
+                    let row = egui::Layout::left_to_right(egui::Align::TOP).with_main_wrap(true);
+                    ui.with_layout(row, |ui| {
                         for enemy in &combat.enemies {
-                            if let Some(command) = self.enemy_card(ui, enemy) {
+                            let card = ui.allocate_ui(vec2(card_width, 0.0), |ui| {
+                                self.enemy_card(ui, enemy)
+                            });
+                            if let Some(command) = card.inner {
                                 clicked = Some(command);
                             }
                         }
@@ -220,12 +234,12 @@ impl IterArcanumApp {
     fn enemy_card(&mut self, ui: &mut egui::Ui, enemy: &EnemyCard) -> Option<Command> {
         let mut clicked = None;
         let stroke = if enemy.engaged {
-            Stroke::new(3.0, CHOICE_STROKE)
+            ENGAGED_STROKE
         } else {
             Stroke::new(1.0, SWATCH_STROKE)
         };
         // Dans la rangée des ennemis : la carte se lit de haut en bas.
-        Frame::group(ui.style()).stroke(stroke).show(ui, |ui| {
+        enemy_card_frame(ui, stroke).show(ui, |ui| {
             ui.vertical(|ui| {
                 ui.set_width(ENEMY_CARD_WIDTH);
                 ui.horizontal_top(|ui| {
@@ -292,6 +306,11 @@ impl IterArcanumApp {
         });
         clicked
     }
+}
+
+/// Cadre d'une carte d'ennemi : le trait épais marque l'ennemi engagé.
+fn enemy_card_frame(ui: &egui::Ui, stroke: Stroke) -> Frame {
+    Frame::group(ui.style()).stroke(stroke)
 }
 
 /// Coche d'une phase faite, de la hauteur du texte.
