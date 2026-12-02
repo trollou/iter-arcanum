@@ -162,8 +162,8 @@ Idée de Mathieu (2026-12-02) : **les quatre héros face à une armée de quelqu
   **`gemini-3-pro-image`** (≈ 0,13 $ l'image), au lieu de `gemini-3.1-flash-lite-image` des cartes.
 - **Héros reconnaissables** : les quatre portraits `assets/images/hero-art/*.png` passés en images de référence, comme pour
   les cartes de héros (spec #9).
-- **Monstres décrits en mots génériques**, d'après nos ennemis (`enemies.ron`) : un dragon de feu (`FireDragon`), un
-  dragon de glace (`IceDragon`), un minotaure (`Minotaur`), une gorgone (`Medusa`) et des golems (`Golems`) ; jamais par le
+- **Monstres décrits en mots génériques**, d'après nos ennemis (`enemies.ron`) : un seul dragon, de feu (`FireDragon`),
+  un mage de feu (`FireMages`), un minotaure (`Minotaur`), une gorgone (`Medusa`) et des golems (`Golems`) ; jamais par le
   nom ni l'apparence d'une figurine ou d'une carte officielle (Q7).
 - **Format** : paysage large (16:9 ou 21:9), en 2K, réduit pour le site à 1920 px de large et ≤ 400 Ko en JPEG ou WebP
   (`site/images/banner.jpg`, C2 avec cette limite). Elle sert aussi d'image de partage (`og:image`).
@@ -210,5 +210,5 @@ Aucun.
   Autre option : pas de billet avant la v0.2.0, la section blog dit « First post with version 0.2.0 ».
 - **Q6 — Licence des textes du site.** Proposé : CC BY-SA 4.0 comme `assets/`, dit dans le pied de page et dans `NOTICE`
   (une ligne « `site/` : same licence as `assets/` »), sans nouveau fichier de licence.
-- **Q7 — Monstres de l'illustration.** Proposé : dragon de feu, dragon de glace, minotaure, gorgone et golems, décrits
-  en mots génériques. En préfères-tu d'autres, ou une cité d'une couleur précise ?
+- **Q7 — Monstres de l'illustration.** Mathieu (2026-12-02) : un seul dragon, et un des mages du jeu. Proposé : dragon
+  de feu, mage de feu, minotaure, gorgone et golems, décrits en mots génériques. Reste : une couleur de cité imposée ?
