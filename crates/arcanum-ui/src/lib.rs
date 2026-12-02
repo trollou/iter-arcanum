@@ -112,7 +112,8 @@ pub use preferences::{
     choose_config_dir, launch_preferences, preferences_window, user_config_dir, volume_value_label,
 };
 pub use saves::{
-    SAVE_DIR_ENV_VAR, choose_saves_dir, display_date, save_stem, saved_at, user_data_dir,
+    SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, choose_saves_dir, choose_scores_dir, display_date,
+    save_stem, saved_at, user_data_dir,
 };
 pub use screen::{
     AbilityButton, ActionButton, AltarWindow, AnnouncePrompt, ArtifactPlay, BannerTag,

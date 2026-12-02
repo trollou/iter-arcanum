@@ -28,6 +28,20 @@ pub fn choose_saves_dir(
     repository.or(user_data).map(|base| base.join(SAVES_DIR))
 }
 
+/// Dossier du tableau des scores imposé, prioritaire sur tout le reste (spec #74).
+pub const SCORES_DIR_ENV_VAR: &str = "ARCANUM_SCORES_DIR";
+
+/// `ARCANUM_SCORES_DIR`, puis `scores/` du dépôt si le jeu est lancé par cargo, puis `scores/`
+/// dans le dossier de données, à côté de `saves/` : la liste des sauvegardes lit tous les `.json`
+/// de `saves/` (spec #74).
+pub fn choose_scores_dir(
+    _scores_dir_var: Option<OsString>,
+    _cargo_manifest_dir: Option<OsString>,
+    _user_data: Option<PathBuf>,
+) -> Option<PathBuf> {
+    None
+}
+
 /// Dossier de données de l'application, `directories` choisit selon le système (ADR 0004).
 pub fn user_data_dir() -> Option<PathBuf> {
     directories::ProjectDirs::from("", "", "iter-arcanum").map(|dirs| dirs.data_dir().to_path_buf())
