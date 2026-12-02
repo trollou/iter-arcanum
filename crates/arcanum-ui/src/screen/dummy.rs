@@ -47,8 +47,13 @@ pub const PILE_CELL_MIN_VISIBLE: f32 = 3.0;
 /// Le pas entre deux cases des barres pour `cards` cartes (deck et défausse ensemble, pour que les
 /// deux barres restent alignées) dans `width` points : 14 points, ou juste assez moins pour tenir,
 /// les cases se superposant ; jamais moins de 3 points (L1).
-pub fn pile_cell_step(_cards: usize, _width: f32) -> f32 {
-    PILE_CELL_WIDTH + PILE_CELL_GAP
+pub fn pile_cell_step(cards: usize, width: f32) -> f32 {
+    let natural = PILE_CELL_WIDTH + PILE_CELL_GAP;
+    if cards < 2 {
+        return natural;
+    }
+    let fitting = (width - PILE_CELL_WIDTH) / (cards - 1) as f32;
+    fitting.clamp(PILE_CELL_MIN_VISIBLE, natural)
 }
 
 /// Cartes normales d'un tour du fantôme ; les suivantes sont en plus (MKUE p. 15).
