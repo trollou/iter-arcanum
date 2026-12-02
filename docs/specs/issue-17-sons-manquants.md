@@ -60,7 +60,7 @@ effets existants, sauf `Click`, qui passe en dernier.
 | `TurnEnd` | `TurnEnded` du joueur | page qui se tourne, discret | Q3 : muet quand `RoundEnded` suit dans la même image : la fin de manche n'a que le coq ou le hibou (Q2). |
 | `Heal` | `WoundsHealed`, `UnitHealed` | carillon doux, souffle apaisé | Soin du héros (Blessures de la main) ou d'une unité, quelle que soit sa source (carte, achat de soin au village, Q5). `HealingBought` seul ne sonne pas : il achète des points, le soin suit. |
 | `Recruit` (existant) | + `AdvancedActionBought`, `SpellBought`, `ArtifactBought` | pièces (son en place) | Q6 (tranchée) : même son que le recrutement, pour tout achat avec de l'influence. Une carte **gagnée** sans achat (`OfferCardGained`, récompense) reste muette. |
-| `Burn` | `MonasteryBurned`, `VillagePlundered` | flammes qui prennent | Q7 : un seul son pour les deux. Monastère : à la victoire sur son gardien (`MonasteryBurned`), pas au début (`MonasteryBurnStarted`, déjà suivi de `CombatStart`). |
+| `Burn` | `MonasteryBurned`, `VillagePlundered` | cris de personnes (flammes à la rédaction, changé à l'écoute) | Q7 : un seul son pour les deux. Monastère : à la victoire sur son gardien (`MonasteryBurned`), pas au début (`MonasteryBurnStarted`, déjà suivi de `CombatStart`). |
 | `Click` | aucun : un bouton cliqué dans l'écran | clic de bois ou de parchemin, très court | Q4. Vient d'arcanum-ui, pas d'un événement (détail plus bas). |
 
 **Les clics (Q4)** : arcanum-ui signale au directeur chaque clic de bouton (`Button::clicked()` d'egui) de l'image ;
@@ -170,7 +170,8 @@ Validées par Mathieu le 2026-12-02 (Q2 et Q6 reformulées par lui, les autres p
 - **Q5 — Soin** : héros et unités, quelle que soit la source ; l'achat seul de points de soin ne sonne pas.
 - **Q6 — Achat** : le son du recrutement d'une unité (pièces) est joué aussi à l'achat avec de l'influence d'une
   action avancée, d'un sort ou d'un artefact.
-- **Q7 — Village pillé et monastère incendié** : un seul son, `Burn` (flammes) ; pas de `Plunder`.
+- **Q7 — Village pillé et monastère incendié** : un seul son, `Burn` ; pas de `Plunder`. À l'écoute (2026-12-02), Mathieu a
+  préféré des cris de personnes aux flammes.
 - **Q8 — Combat de cité** : une musique `CityCombat` pour l'assaut de toute cité, quelle que soit sa couleur.
 - **Q9 — Sons voulus** : les descriptions des tables servent de cahier des charges à la planche d'écoute ; s'y ajoutent
   des remplaçants pour `LevelUp` (gain de niveau trop long et monotone).
