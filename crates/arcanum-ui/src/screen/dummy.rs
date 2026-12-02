@@ -19,13 +19,20 @@ pub struct DummyFlip {
 
 /// Les cartes du dernier tour pas encore passées à `time` : la carte k (de 1 à n) passe à
 /// `(k − 1) × DUMMY_FLIP_SECONDS` ; aucune sans animations (C7, C10).
-pub fn dummy_flip_pending(_flip: Option<DummyFlip>, _time: f64, _animations: bool) -> usize {
-    0
+pub fn dummy_flip_pending(flip: Option<DummyFlip>, time: f64, animations: bool) -> usize {
+    let Some(flip) = flip.filter(|_| animations) else {
+        return 0;
+    };
+    let elapsed = (time - flip.started).max(0.0);
+    // Troncature voulue : le nombre d'intervalles entiers écoulés.
+    let passed = (elapsed / DUMMY_FLIP_SECONDS) as usize + 1;
+    flip.cards.saturating_sub(passed)
 }
 
 /// Le retournement demande une image suivante tant qu'il dure (C11).
-pub fn dummy_flip_animated(_flip: Option<DummyFlip>, _time: f64, _animations: bool) -> bool {
-    false
+pub fn dummy_flip_animated(flip: Option<DummyFlip>, time: f64, animations: bool) -> bool {
+    flip.filter(|_| animations)
+        .is_some_and(|flip| time - flip.started < flip.cards as f64 * DUMMY_FLIP_SECONDS)
 }
 
 /// La section « Joueur fantôme » (C37), absente sans fantôme.
@@ -38,9 +45,15 @@ pub(super) fn dummy_section(view: &PlayerView, catalog: &Catalog) -> Option<Dumm
 pub fn dummy_section_at(
     view: &PlayerView,
     catalog: &Catalog,
-    _pending: usize,
+    pending: usize,
 ) -> Option<DummySection> {
-    let dummy = view.dummy.as_ref()?;
+    let mut shown = view.dummy.clone()?;
+    // Les cartes pas encore passées restent au deck ; jamais plus que le dernier tour.
+    let pending = pending.min(shown.last_turn.len());
+    shown.deck_size += pending;
+    shown.discard.truncate(shown.discard.len() - pending);
+    shown.last_turn.truncate(shown.last_turn.len() - pending);
+    let dummy = &shown;
     let count = |key: &str, count: usize| catalog.format(key, &[("count", &count.to_string())]);
     Some(DummySection {
         portrait: HeroPortrait {
