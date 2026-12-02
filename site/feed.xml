@@ -5,8 +5,15 @@
   <id>https://trollou.github.io/iter-arcanum/</id>
   <link href="https://trollou.github.io/iter-arcanum/"/>
   <link rel="self" href="https://trollou.github.io/iter-arcanum/feed.xml"/>
-  <updated>2026-11-26T00:00:00Z</updated>
+  <updated>2026-12-02T00:00:00Z</updated>
   <author><name>Iter Arcanum</name></author>
+  <entry>
+    <title>Iter Arcanum 0.2.0</title>
+    <id>https://trollou.github.io/iter-arcanum/blog/v0.2.0.html</id>
+    <link href="https://trollou.github.io/iter-arcanum/blog/v0.2.0.html"/>
+    <updated>2026-12-02T00:00:00Z</updated>
+    <summary>A scoreboard, readable cards and enemy abilities, easier healing, and your 0.1.0 saves still load.</summary>
+  </entry>
   <entry>
     <title>Iter Arcanum 0.1.0</title>
     <id>https://trollou.github.io/iter-arcanum/blog/v0.1.0.html</id>
