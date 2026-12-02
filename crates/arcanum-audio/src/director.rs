@@ -65,8 +65,9 @@ impl AudioDirector {
                     fade,
                 });
             }
-            if self.ambience != situation.ambience() {
-                self.ambience = situation.ambience();
+            let ambience = situation.ambience(self.ambience);
+            if self.ambience != ambience {
+                self.ambience = ambience;
                 commands.push(AudioCommand::Ambience {
                     ambience: self.ambience,
                     fade,
@@ -76,6 +77,10 @@ impl AudioDirector {
         commands.extend(self.cues(situation, events));
         commands
     }
+
+    /// Un bouton cliqué à la souris (spec #17, Q4) : `Click` à la prochaine image, sauf effet de
+    /// jeu dans la même image.
+    pub fn clicked(&mut self) {}
 
     /// Les effets d'une image : chacun une fois (les pas, un par case), quatre au plus dans
     /// l'ordre de la table (C13 à C15).
@@ -162,10 +167,10 @@ pub fn fade(from: Option<SoundSituation>, to: SoundSituation) -> Fade {
     use SoundSituation::{Combat, Exploration, GameOver, Title};
     match (from, to) {
         (None, Title) => Fade::millis(0, 1000),
-        (Some(Title), Exploration(_)) => Fade::millis(1500, 1500),
-        (Some(Exploration(_)), Combat(_)) => Fade::millis(500, 0),
-        (Some(Combat(_)), Exploration(_)) => Fade::millis(2000, 3000),
-        (Some(Exploration(_)), Exploration(_)) => Fade::millis(4000, 4000),
+        (Some(Title), Exploration(..)) => Fade::millis(1500, 1500),
+        (Some(Exploration(..)), Combat(..)) => Fade::millis(500, 0),
+        (Some(Combat(..)), Exploration(..)) => Fade::millis(2000, 3000),
+        (Some(Exploration(..)), Exploration(..)) => Fade::millis(4000, 4000),
         (_, GameOver(..)) => Fade::millis(3000, 0),
         _ => Fade::millis(1000, 1000),
     }

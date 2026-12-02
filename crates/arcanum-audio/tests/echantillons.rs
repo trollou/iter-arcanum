@@ -3,7 +3,8 @@
 use std::time::Duration;
 
 use arcanum_audio::{
-    Ambience, AudioCommand, AudioDirector, Cue, Fade, Music, Outcome, SoundCategory, SoundSituation,
+    Ambience, AudioCommand, AudioDirector, Cue, Fade, Landscape, Music, Outcome, SoundCategory,
+    SoundSituation,
 };
 use arcanum_core::TimeOfDay::Day;
 
@@ -33,7 +34,7 @@ fn preview_uses_current_sound_or_a_sample() {
     );
 
     // La musique de la situation sert d'échantillon : rien à ajouter, rien à arrêter.
-    let mut exploring = director_in(SoundSituation::Exploration(Day));
+    let mut exploring = director_in(SoundSituation::Exploration(Day, Some(Landscape::Open)));
     assert_eq!(exploring.preview(Some(SoundCategory::Music)), vec![]);
     assert_eq!(exploring.preview(None), vec![]);
 
@@ -56,7 +57,7 @@ fn preview_uses_current_sound_or_a_sample() {
 
     // Effets et volume général : l'effet d'essai, rejoué tant qu'on tient le curseur.
     for category in [SoundCategory::Effects, SoundCategory::Master] {
-        let mut director = director_in(SoundSituation::Exploration(Day));
+        let mut director = director_in(SoundSituation::Exploration(Day, Some(Landscape::Open)));
         assert_eq!(
             director.preview(Some(category)),
             vec![AudioCommand::StartCueLoop(Cue::Preview)],

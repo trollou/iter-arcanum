@@ -2,7 +2,7 @@
 //! la vue et dans l'écran, jamais dans les événements : elle se rattrape d'elle-même après un
 //! retour en arrière, un chargement ou une nouvelle partie.
 
-use arcanum_audio::{Outcome, SoundSituation};
+use arcanum_audio::{Battle, Outcome, SoundSituation};
 use arcanum_core::{GameEndReason, PlayerView, ScenarioId};
 
 /// La situation d'une partie vue par le joueur ; `title` : écran de lancement ou de nouvelle
@@ -18,10 +18,17 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool) -> SoundSituation {
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
     } else if view.combat.as_ref().is_some_and(|combat| !combat.ended) {
-        SoundSituation::Combat(time)
+        SoundSituation::Combat(time, None, Battle::Field)
     } else {
-        SoundSituation::Exploration(time)
+        SoundSituation::Exploration(time, None)
     }
+}
+
+/// Spec #17 (Q4) : les boutons cliqués dans une image, lus dans les sorties d'egui. Ni les
+/// raccourcis clavier, ni le survol, ni les cases du plateau, qui ne sont pas des boutons.
+pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
+    let _ = events;
+    0
 }
 
 /// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28).

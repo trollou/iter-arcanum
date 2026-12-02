@@ -133,4 +133,4 @@ pub use screen::{
     dummy_discard_window, effect_text, game_screen, offers_window, offers_window_in,
 };
 pub use session::{GameSession, Shortcut};
-pub use sound::{game_outcome, situation_of};
+pub use sound::{button_clicks, game_outcome, situation_of};

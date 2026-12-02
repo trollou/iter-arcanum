@@ -7,13 +7,15 @@ mod support;
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
 mod arene;
 
-use arcanum_audio::{Outcome, SoundSituation};
+use arcanum_audio::{Battle, Landscape, Outcome, SoundSituation};
 use arcanum_core::{
     Action, CardPlay, Event, GameEndReason, PlayerEvent, PlayerId, Scenario, ScenarioId, TimeOfDay,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{SaveGame, save_auto};
-use arcanum_ui::{ClientSession, Command, GameSession, game_outcome, repository_assets_dir};
+use arcanum_ui::{
+    ClientSession, Command, GameSession, button_clicks, game_outcome, repository_assets_dir,
+};
 use arene::{ORCS_2, PLAIN_W, Sandbox, prowlers};
 use support::{first_reconnaissance_config, past_tactic_choice, session_of, started_session};
 
@@ -183,14 +185,14 @@ fn situation_follows_the_screen() {
     client = new_game();
     assert_eq!(
         client.sound_situation(),
-        SoundSituation::Exploration(TimeOfDay::Day)
+        SoundSituation::Exploration(TimeOfDay::Day, Some(Landscape::Open))
     );
     client.command(Command::OpenNewGame);
     assert_eq!(client.sound_situation(), SoundSituation::Title);
     let night = sandbox_with(TimeOfDay::Night, vec![]);
     assert_eq!(
         night.sound_situation(),
-        SoundSituation::Exploration(TimeOfDay::Night)
+        SoundSituation::Exploration(TimeOfDay::Night, Some(Landscape::Open))
     );
 }
 
@@ -204,7 +206,7 @@ fn situation_in_combat_and_after_game_end() {
     let mut client = sandbox_with(TimeOfDay::Night, vec![combat]);
     assert_eq!(
         client.sound_situation(),
-        SoundSituation::Combat(TimeOfDay::Night)
+        SoundSituation::Combat(TimeOfDay::Night, Some(Landscape::Open), Battle::Field)
     );
     let toggle = client
         .game()
@@ -215,7 +217,7 @@ fn situation_in_combat_and_after_game_end() {
     client.command(toggle);
     assert_eq!(
         client.sound_situation(),
-        SoundSituation::Combat(TimeOfDay::Night)
+        SoundSituation::Combat(TimeOfDay::Night, Some(Landscape::Open), Battle::Field)
     );
 
     let ended = Event::GameEnded {
@@ -242,7 +244,7 @@ fn situation_returns_to_exploration_once_combat_ended() {
     let client = sandbox_with(TimeOfDay::Night, vec![started, ended]);
     assert_eq!(
         client.sound_situation(),
-        SoundSituation::Exploration(TimeOfDay::Night)
+        SoundSituation::Exploration(TimeOfDay::Night, Some(Landscape::Open))
     );
 }
 
@@ -278,6 +280,116 @@ fn game_over_tells_victory_or_defeat() {
         client.sound_situation(),
         SoundSituation::GameOver(TimeOfDay::Day, Defeat)
     );
+}
+
+// --- Spec #17 : paysage et assaut d'une cité ---
+
+/// Forêt de la tuile de départ (`docs/reference/bac-a-sable.md`).
+const START_FOREST: arcanum_core::Hex = arcanum_core::Hex::new(1, -1);
+
+#[test]
+fn forest_ambience_by_day() {
+    // Spec #17, C12 et C13 : le paysage de la case du héros ; une seule ambiance la nuit.
+    for time in [TimeOfDay::Day, TimeOfDay::Night] {
+        let events = Sandbox {
+            figure: Some(START_FOREST),
+            time,
+            ..Sandbox::default()
+        }
+        .events();
+        let situation = ClientSession::launch(None)
+            .with_game(session_of(events))
+            .sound_situation();
+        assert_eq!(
+            situation,
+            SoundSituation::Exploration(time, Some(Landscape::Forest))
+        );
+        let ambience = match time {
+            TimeOfDay::Day => arcanum_audio::Ambience::Forest,
+            TimeOfDay::Night => arcanum_audio::Ambience::Night,
+        };
+        assert_eq!(situation.ambience(None), Some(ambience));
+    }
+}
+
+/// Joue l'action légale égale à `wanted`.
+fn play_exactly(client: &mut ClientSession, wanted: &Action) {
+    play_where(client, |action| action == wanted);
+}
+
+#[test]
+fn city_assault_plays_city_music() {
+    // Spec #17, C16 et C17 : l'assaut d'une cité (spec 062) a sa musique ; revenir en arrière
+    // avant l'assaut ramène celle de l'exploration.
+    let decor = arene::City {
+        figure: arene::NEAR_CITY,
+        face_up: true,
+        ..arene::City::default()
+    };
+    let mut client = ClientSession::launch(None).with_game(session_of(decor.events()));
+    play_exactly(
+        &mut client,
+        &arene::basic(arene::card(arcanum_core::BasicAction::March, 1)),
+    );
+    play_exactly(&mut client, &Action::MoveHero { to: arene::CITY });
+    play_exactly(&mut client, &Action::StartCombat);
+    let situation = client.sound_situation();
+    assert!(
+        matches!(
+            situation,
+            SoundSituation::Combat(TimeOfDay::Day, _, Battle::CityAssault)
+        ),
+        "{situation:?}"
+    );
+    assert_eq!(situation.music(), Some(arcanum_audio::Music::CityCombat));
+    client.command(Command::Undo);
+    client.run_frame();
+    assert!(
+        matches!(
+            client.sound_situation(),
+            SoundSituation::Exploration(TimeOfDay::Day, _)
+        ),
+        "{:?}",
+        client.sound_situation()
+    );
+}
+
+#[test]
+fn field_combat_is_not_a_city_assault() {
+    // Spec #17, C15 : un combat hors cité garde la musique de combat.
+    let combat = Event::CombatStarted {
+        player: PlayerId::SOLO,
+        enemies: vec![(ORCS_2, prowlers())],
+    };
+    let situation = sandbox_with(TimeOfDay::Day, vec![combat]).sound_situation();
+    assert_eq!(
+        situation,
+        SoundSituation::Combat(TimeOfDay::Day, Some(Landscape::Open), Battle::Field)
+    );
+    assert_eq!(situation.music(), Some(arcanum_audio::Music::Combat));
+}
+
+// --- Spec #17 : clics de bouton (C8, C11) ---
+
+#[test]
+fn click_sounds() {
+    // Spec #17, C8 et C9 : chaque bouton cliqué de l'image est compté, rien d'autre.
+    use egui::output::OutputEvent;
+    use egui::{Role, WidgetInfo};
+    let button = || WidgetInfo::labeled(Role::Button, true, "Fin du tour");
+    let events = [
+        OutputEvent::Clicked(button()),
+        OutputEvent::Clicked(button()),
+        OutputEvent::FocusGained(button()),
+        OutputEvent::Clicked(WidgetInfo::labeled(Role::Slider, true, "Volume")),
+    ];
+    assert_eq!(button_clicks(&events), 2);
+}
+
+#[test]
+fn keyboard_shortcut_gives_no_click() {
+    // Spec #17, C11 : un raccourci clavier ne passe par aucun bouton, egui ne sort rien.
+    assert_eq!(button_clicks(&[]), 0);
 }
 
 // --- Volumes ---

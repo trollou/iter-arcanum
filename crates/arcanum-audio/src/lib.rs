@@ -12,7 +12,7 @@ mod player;
 
 use std::time::Duration;
 
-use arcanum_core::TimeOfDay;
+use arcanum_core::{Terrain, TimeOfDay};
 
 pub use bank::{SOUNDS_DIR, SoundBank};
 pub use director::{AudioDirector, fade};
@@ -28,10 +28,18 @@ pub enum Music {
     Day,
     Night,
     Combat,
+    /// L'assaut d'une cité, quelle que soit sa couleur (spec #17, Q8).
+    CityCombat,
 }
 
 impl Music {
-    pub const ALL: [Music; 4] = [Music::Title, Music::Day, Music::Night, Music::Combat];
+    pub const ALL: [Music; 5] = [
+        Music::Title,
+        Music::Day,
+        Music::Night,
+        Music::Combat,
+        Music::CityCombat,
+    ];
 
     /// Nom du fichier, sans extension, dans `music/`.
     pub fn file_stem(self) -> &'static str {
@@ -40,6 +48,7 @@ impl Music {
             Music::Day => "day",
             Music::Night => "night",
             Music::Combat => "combat",
+            Music::CityCombat => "city_combat",
         }
     }
 }
@@ -47,18 +56,32 @@ impl Music {
 /// Fond sonore en boucle sous la musique.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum Ambience {
+    /// Le jour en plaines et collines (spec #17, Q1).
     Day,
     Night,
+    Forest,
+    Swamp,
+    /// Désert et désolation.
+    Arid,
 }
 
 impl Ambience {
-    pub const ALL: [Ambience; 2] = [Ambience::Day, Ambience::Night];
+    pub const ALL: [Ambience; 5] = [
+        Ambience::Day,
+        Ambience::Night,
+        Ambience::Forest,
+        Ambience::Swamp,
+        Ambience::Arid,
+    ];
 
     /// Nom du fichier, sans extension, dans `ambience/`.
     pub fn file_stem(self) -> &'static str {
         match self {
             Ambience::Day => "day",
             Ambience::Night => "night",
+            Ambience::Forest => "forest",
+            Ambience::Swamp => "swamp",
+            Ambience::Arid => "arid",
         }
     }
 
@@ -94,10 +117,15 @@ pub enum Cue {
     Victory,
     Defeat,
     Preview,
+    TurnEnd,
+    Heal,
+    Burn,
+    /// Un bouton cliqué : en dernier, effacé par tout effet de jeu de la même image (spec #17, Q4).
+    Click,
 }
 
 impl Cue {
-    pub const ALL: [Cue; 19] = [
+    pub const ALL: [Cue; 23] = [
         Cue::Rooster,
         Cue::Owl,
         Cue::Footstep,
@@ -117,6 +145,10 @@ impl Cue {
         Cue::Victory,
         Cue::Defeat,
         Cue::Preview,
+        Cue::TurnEnd,
+        Cue::Heal,
+        Cue::Burn,
+        Cue::Click,
     ];
 
     /// Nom du fichier, sans extension ni numéro de variante, dans `effects/` (snake_case).
@@ -141,6 +173,10 @@ impl Cue {
             Cue::Victory => "victory",
             Cue::Defeat => "defeat",
             Cue::Preview => "preview",
+            Cue::TurnEnd => "turn_end",
+            Cue::Heal => "heal",
+            Cue::Burn => "burn",
+            Cue::Click => "click",
         }
     }
 }
@@ -161,13 +197,41 @@ pub enum Outcome {
     Defeat,
 }
 
-/// Ce que l'écran montre, pour choisir musique et ambiance.
+/// Les terrains groupés par ambiance de jour (spec #17, Q1).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Landscape {
+    /// Plaines et collines.
+    Open,
+    Forest,
+    Swamp,
+    /// Désert et désolation.
+    Arid,
+}
+
+impl Landscape {
+    /// Le groupe d'un terrain ; aucun pour un terrain qui ne porte le héros qu'en vol (lac,
+    /// montagne, mer) : l'ambiance d'avant reste.
+    pub fn of(terrain: Terrain) -> Option<Landscape> {
+        let _ = terrain;
+        todo!()
+    }
+}
+
+/// Un combat ordinaire, ou l'assaut d'une cité (spec #17, Q8).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Battle {
+    Field,
+    CityAssault,
+}
+
+/// Ce que l'écran montre, pour choisir musique et ambiance. Le paysage est celui de la case du
+/// héros (`None` : sans groupe, ou sans héros sur le plateau).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SoundSituation {
     /// Écran de lancement, ou écran de nouvelle partie ouvert en cours de partie.
     Title,
-    Exploration(TimeOfDay),
-    Combat(TimeOfDay),
+    Exploration(TimeOfDay, Option<Landscape>),
+    Combat(TimeOfDay, Option<Landscape>, Battle),
     GameOver(TimeOfDay, Outcome),
 }
 
@@ -176,19 +240,21 @@ impl SoundSituation {
     pub fn music(self) -> Option<Music> {
         match self {
             SoundSituation::Title => Some(Music::Title),
-            SoundSituation::Exploration(TimeOfDay::Day) => Some(Music::Day),
-            SoundSituation::Exploration(TimeOfDay::Night) => Some(Music::Night),
-            SoundSituation::Combat(_) => Some(Music::Combat),
+            SoundSituation::Exploration(TimeOfDay::Day, _) => Some(Music::Day),
+            SoundSituation::Exploration(TimeOfDay::Night, _) => Some(Music::Night),
+            SoundSituation::Combat(..) => Some(Music::Combat),
             SoundSituation::GameOver(..) => None,
         }
     }
 
-    /// L'ambiance de la situation : celle du moment, sauf sur l'écran de lancement (Q5).
-    pub fn ambience(self) -> Option<Ambience> {
+    /// L'ambiance de la situation, `current` celle qui joue : celle du moment, sauf sur l'écran
+    /// de lancement (spec 081, Q5) ; de jour, celle du paysage du héros (spec #17, Q1).
+    pub fn ambience(self, current: Option<Ambience>) -> Option<Ambience> {
+        let _ = current;
         match self {
             SoundSituation::Title => None,
-            SoundSituation::Exploration(time)
-            | SoundSituation::Combat(time)
+            SoundSituation::Exploration(time, _)
+            | SoundSituation::Combat(time, ..)
             | SoundSituation::GameOver(time, _) => Some(Ambience::of(time)),
         }
     }
