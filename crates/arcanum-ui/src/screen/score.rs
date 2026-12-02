@@ -170,11 +170,7 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
             command: Command::OpenNewGame,
             shortcut: None,
         },
-        scores: Button {
-            label: String::new(),
-            command: Command::OpenScores,
-            shortcut: None,
-        },
+        scores: super::scores_button(catalog),
     })
 }
 

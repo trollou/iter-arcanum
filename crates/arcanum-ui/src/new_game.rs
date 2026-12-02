@@ -396,7 +396,9 @@ pub fn new_game_screen(
             shortcut: shortcut_label(Shortcut::Preferences, catalog),
             ..button("preferences.button", Command::OpenPreferences)
         }),
-        scores: None,
+        // Spec #74, C18 : au lancement, à côté de « Préférences… ».
+        scores: matches!(context, NewGameContext::Launch { .. })
+            .then(|| crate::screen::scores_button(catalog)),
     }
 }
 

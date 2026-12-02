@@ -600,6 +600,8 @@ impl ClientSession {
             // Spec 080 : Échap ferme la fenêtre des préférences avant toute autre (C22).
             (false, Shortcut::Cancel) if self.preferences_open => Some(Command::ClosePreferences),
             (false, Shortcut::Cancel) if self.about_open => Some(Command::CloseAbout),
+            // Spec #74 C25 : le tableau des scores, par-dessus la partie ou le lancement.
+            (false, Shortcut::Cancel) if self.scores.is_open() => Some(Command::CloseScores),
             (false, _) => None,
         };
         if let Some(command) = window {
