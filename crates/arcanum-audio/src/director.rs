@@ -94,8 +94,8 @@ impl AudioDirector {
     /// l'ordre de la table (C13 à C15).
     fn cues(&mut self, situation: SoundSituation, events: &[PlayerEvent]) -> Vec<AudioCommand> {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
-        for cue in events.iter().filter_map(|event| cue_of(event, situation)) {
-            *heard.entry(cue).or_default() += 1;
+        for (cue, count) in events.iter().filter_map(|event| cue_of(event, situation)) {
+            *heard.entry(cue).or_default() += count;
         }
         // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).
         if events
@@ -114,13 +114,18 @@ impl AudioDirector {
         }
         let mut commands = Vec::new();
         for (cue, count) in heard.into_iter().take(MAX_CUES_PER_FRAME) {
-            let repeats = if cue == Cue::Footstep { count } else { 1 };
+            // Les pas suivent le trajet ; les glissements, les cartes du fantôme (spec #21, C13).
+            let (repeats, interval) = match cue {
+                Cue::Footstep => (count, self.step_interval),
+                Cue::CardSlide => (count, CARD_SLIDE_INTERVAL),
+                _ => (1, Duration::ZERO),
+            };
             for step in 0..repeats {
                 let plays = self.plays.entry(cue).or_default();
                 commands.push(AudioCommand::Cue {
                     cue,
                     nth: *plays,
-                    delay: self.step_interval * step as u32,
+                    delay: interval * step as u32,
                 });
                 *plays += 1;
             }
