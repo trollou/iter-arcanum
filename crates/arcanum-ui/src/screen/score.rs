@@ -2,7 +2,8 @@
 //! fin avec le décompte final.
 
 use arcanum_core::{
-    Achievement, ConquestLine, ConquestScore, GameEndReason, LastTurn, PlayerView, ScenarioEnd,
+    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerView,
+    ScenarioEnd,
 };
 use arcanum_i18n::Catalog;
 
@@ -95,12 +96,11 @@ pub(super) fn end_message(reason: GameEndReason, catalog: &Catalog) -> String {
     }
 }
 
-/// La fenêtre de fin, quand la partie est terminée et que le scénario a un décompte.
-pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<ScoreWindow> {
-    let score = view.final_score?;
-    let reason = view.game_end?;
+/// Les lignes du décompte : gloire, les six Hauts Faits, puis les lignes de conquête s'il y en a.
+/// Reprises par l'infobulle du tableau des scores (spec #74, C21).
+pub(crate) fn score_lines(score: &FinalScore, catalog: &Catalog) -> Vec<String> {
     let points = |achievement| score.points(achievement).to_string();
-    let lines = std::iter::once(catalog.format("score.fame", &[("fame", &score.fame.to_string())]))
+    std::iter::once(catalog.format("score.fame", &[("fame", &score.fame.to_string())]))
         .chain(Achievement::ALL.into_iter().map(|achievement| {
             let key = match achievement {
                 Achievement::Knowledge => "score.knowledge",
@@ -127,7 +127,14 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
                 .iter()
                 .flat_map(|conquest| conquest_lines(conquest, catalog)),
         )
-        .collect();
+        .collect()
+}
+
+/// La fenêtre de fin, quand la partie est terminée et que le scénario a un décompte.
+pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<ScoreWindow> {
+    let score = view.final_score?;
+    let reason = view.game_end?;
+    let lines = score_lines(&score, catalog);
     Some(ScoreWindow {
         title: catalog.text("score.title"),
         reason: catalog.text(match reason {
