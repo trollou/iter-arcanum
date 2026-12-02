@@ -1,6 +1,6 @@
 # #21 — Joueur fantôme lisible
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-02)
 - Issue : #21 (milestone v0.2.0)
 - Dépend de : spec 061 (joueur fantôme), spec 073 (fenêtre de la défausse), spec #5 (préférence « Animations »), spec 081
   et spec #17 (sons)
@@ -105,9 +105,13 @@ plus pour ses 2 cristaux verts : Endurance (bleu), Promesse (blanc) (`basic_acti
 
 ## Cas limites et refus
 
-- **L1** — Deck à 21 cartes (Conquête en solitaire, manche 6 : 16 + 5 actions avancées, spec 064) : les deux barres tiennent
-  dans la largeur du panneau ; les cases rétrécissent (même largeur pour les deux barres, calculée sur deck + défausse) au lieu
-  de passer à la ligne (vérification à l'œil, partie préparée `fantome-tempo`).
+- **L1** — Beaucoup de cartes (Conquête en solitaire, manche 6 : 16 + 5 actions avancées = 21, spec 064 ; ou plus dans un
+  scénario futur) : les barres ne débordent jamais à droite du panneau. Les cases gardent leur taille et **se superposent**,
+  chacune posée sur la précédente, la plus récente au-dessus, comme des cartes en éventail ; le pas entre deux cases diminue
+  juste assez pour tenir, et chaque case garde une bande visible d'au moins 3 points (son infobulle se déclenche sur cette
+  bande). Même pas pour les deux barres, calculé sur deck + défausse, pour qu'elles restent alignées
+  (`dummy_pile_cells_fit_panel_width`, sur la fonction qui place les cases ; vu à l'œil avec `conquete-echouee`) — retour de
+  Mathieu du 2026-12-02.
 - **L2** — Dernière carte retournée alors qu'il en faudrait plus (spec 061, L1) : seules les cartes retournées sont marquées ;
   rien de plus.
 - **L3** — Tour du fantôme pendant qu'une fenêtre est ouverte (fenêtre du niveau pair à la fin du tour) : le retournement se
@@ -149,8 +153,8 @@ Section « Joueur fantôme » du panneau de droite (maquette, colonne B) :
   « Défausse : n carte(s) » disparaît.
 - **Dernier tour encadré** : les 3 premières cases du dernier tour cerclées de blanc, celles en plus de rouge (C2, C3 ;
   `DummyView::last_turn`). Le cadre reste jusqu'au tour suivant du fantôme ou au mélange de la nouvelle manche.
-- **Alignement** : les cases des deux barres commencent au même endroit et ont la même largeur, au plus 11 points, moins si
-  deck + défausse ne tiennent pas (L1 ; vérification à l'œil).
+- **Alignement** : les cases des deux barres commencent au même endroit, font 11 points de large avec 3 points d'écart, et se
+  superposent quand deck + défausse ne tiennent pas dans la largeur (L1).
 - **Retournement** : une case quitte la droite du deck et apparaît à droite de la défausse toutes les 250 ms, comptes compris
   (C7 à C11) ; un son de carte qui glisse par carte (C13).
 - **Inchangé** : portrait, titre, tactique, cristaux, compétences cachées, ligne « Dernier tour », annonce en orange (spec 061,
@@ -184,12 +188,14 @@ Lecteurs de `DummySection::deck` et `DummySection::discard` (retirés ou changé
 (`crates/arcanum-ui/tests/joueur_fantome.rs`), qui lisent « Deck : 11 carte(s) » et « Défausse : 5 carte(s) ». La commande
 `Command::OpenDummyDiscard` reste. Le test des licences des sons (spec 081, `check_licenses`) exige une ligne par fichier de `assets/sounds/` : 4 lignes de plus.
 
+## Décisions
+
+- **Q1 — Couleurs des cases** (Mathieu, 2026-12-02) : colonne B de la maquette. Défausse aux couleurs des cartes, deck en dos
+  de carte, dernier tour cerclé de blanc (3 cartes) puis de rouge (cartes en plus).
+- **Q2 — Clic sur la défausse** (Mathieu, 2026-12-02) : toute la barre ouvre la fenêtre de la défausse ; infobulle par case
+  avec le nom de la carte.
+- **Débordement** (Mathieu, 2026-12-02) : beaucoup de cartes ne débordent pas à droite, les cases se superposent (L1).
+
 ## Questions ouvertes
 
-- **Q1 — Couleurs des cases.** L'issue propose deck et défausse en deux couleurs, et le dernier tour en jaune (3 cartes)
-  puis rouge (en plus) : colonne A de la maquette. Je recommande la colonne B : la défausse aux couleurs des cartes (on voit
-  que la 3e carte est verte, donc pourquoi il en a retourné 2 de plus), le deck en dos de carte, et le dernier tour **cerclé**
-  de blanc puis de rouge. A ou B ?
-- **Q2 — Clic sur la défausse.** L'issue demande des cases cliquables qui ouvrent la fenêtre actuelle, « à challenger ». Les
-  cases font 11 points de large : je propose la barre entière comme une seule zone de clic, et une infobulle par case avec le
-  nom de la carte, ce qui suffit souvent sans ouvrir la fenêtre. D'accord ?
+Aucune.
