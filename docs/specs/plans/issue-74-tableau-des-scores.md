@@ -1,6 +1,6 @@
 # Plan de développement — spec #74 Tableau des scores
 
-- Statut : fil 1 terminé (2026-12-02), étapes 1 à 5 poussées ; le fil 2 reprend à l'étape 6.
+- Statut : fait (2026-12-02) : fil 1, étapes 1 à 5 ; fil 2, étapes 6 à 11.
 - Spec : [`issue-74-tableau-des-scores.md`](../issue-74-tableau-des-scores.md). Branche : `feature/74-tableau-des-scores`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 

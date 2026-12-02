@@ -27,6 +27,8 @@ pub(super) fn scores_window(
         .collapsible(false)
         .resizable(true)
         .open(&mut open)
+        // Au-dessus de l'écran de lancement et de la fenêtre de fin, comme « À propos ».
+        .order(egui::Order::Foreground)
         .default_size(vec2(max_width.min(900.0), max_height.min(520.0)))
         .max_width(max_width)
         .max_height(max_height)
@@ -63,16 +65,18 @@ fn table(ui: &mut egui::Ui, window: &ScoresWindow) -> Option<Command> {
         .resizable(true)
         .cell_layout(egui::Layout::left_to_right(egui::Align::Center))
         .columns(Column::auto().at_least(90.0), window.columns.len())
+        // La fenêtre garde sa taille quand un filtre retire des lignes.
+        .auto_shrink(false)
         .min_scrolled_height(0.0)
         .max_scroll_height(body_height)
         .header(HEADER_HEIGHT, |mut row| {
             for header in &window.columns {
                 row.col(|ui| {
                     ui.vertical(|ui| {
-                        if ui
-                            .button(egui::RichText::new(&header.label).strong())
-                            .clicked()
-                        {
+                        // Sur une ligne : un libellé coupé décalerait la liste de sa colonne.
+                        let label = egui::Button::new(egui::RichText::new(&header.label).strong())
+                            .wrap_mode(egui::TextWrapMode::Extend);
+                        if ui.add(label).clicked() {
                             clicked = Some(header.sort);
                         }
                         let selected = header
@@ -82,6 +86,7 @@ fn table(ui: &mut egui::Ui, window: &ScoresWindow) -> Option<Command> {
                             .unwrap_or_default();
                         egui::ComboBox::from_id_salt(("filtre-des-scores", header.column))
                             .selected_text(selected)
+                            .wrap_mode(egui::TextWrapMode::Extend)
                             .show_ui(ui, |ui| {
                                 for (index, option) in header.filter_options.iter().enumerate() {
                                     if ui
