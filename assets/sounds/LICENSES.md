@@ -17,6 +17,10 @@ Windows par la SignPath Foundation exclut tout composant non libre (spec #70, Q5
 | `effects/footstep_1.ogg` | RPG Audio : footstep00 | Kenney | https://kenney.nl/assets/rpg-audio | CC0 | Mono, qualité 4 |
 | `effects/footstep_2.ogg` | RPG Audio : footstep01 | Kenney | https://kenney.nl/assets/rpg-audio | CC0 | Mono, qualité 4 |
 | `effects/footstep_3.ogg` | RPG Audio : footstep02 | Kenney | https://kenney.nl/assets/rpg-audio | CC0 | Mono, qualité 4 |
+| `effects/card_slide_1.ogg` | Casino Audio : card-slide-1 | Kenney | https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips | CC0 | Mono, compressé et remonté (environ −16 à −21 LUFS), Ogg Vorbis qualité 4 (spec #21) |
+| `effects/card_slide_2.ogg` | Casino Audio : card-slide-2 | Kenney | https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips | CC0 | Mono, compressé et remonté (environ −16 à −21 LUFS), Ogg Vorbis qualité 4 (spec #21) |
+| `effects/card_slide_3.ogg` | Casino Audio : card-slide-3 | Kenney | https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips | CC0 | Mono, compressé et remonté (environ −16 à −21 LUFS), Ogg Vorbis qualité 4 (spec #21) |
+| `effects/card_slide_4.ogg` | Casino Audio : card-slide-4 | Kenney | https://opengameart.org/content/54-casino-sound-effects-cards-dice-chips | CC0 | Mono, compressé et remonté (environ −16 à −21 LUFS), Ogg Vorbis qualité 4 (spec #21) |
 | `effects/tile_revealed.ogg` | Opening and Closing a Map Sounds : snd_use_map | Spring Spring | https://opengameart.org/content/opening-and-closing-a-map-sounds | CC0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/block.ogg` | 20 Sword Sound Effects : sword_clash.1 | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | Mono, qualité 4 |
 | `effects/miss.ogg` | Swishes Sound Pack : swish-1 | artisticdude | https://opengameart.org/content/swishes-sound-pack | CC0 | Mono, Ogg Vorbis qualité 4 |

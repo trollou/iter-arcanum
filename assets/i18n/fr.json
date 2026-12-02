@@ -2157,8 +2157,10 @@
   },
   "dummy": {
     "title": "Joueur fantôme : {hero}",
-    "deck": "Deck : {count} carte(s)",
-    "discard": "Défausse : {count} carte(s)",
+    "deck_pile": "Deck ({count})",
+    "discard_pile": "Défausse ({count})",
+    "deck_hint": "Cartes face cachée : leur ordre reste secret.",
+    "discard_hint": "Cliquer pour voir sa défausse.",
     "discard_title": "Défausse du joueur fantôme",
     "crystals": "Cristaux",
     "crystal_count": "{color} : {count}",

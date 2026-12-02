@@ -1179,16 +1179,49 @@ pub struct DummySection {
     pub title: String,
     /// « Tactique : 2 Faux départ », une fois tirée.
     pub tactic: Option<String>,
-    /// « Deck : 11 carte(s) », en évidence (MKUE p. 15, *Note 1*).
-    pub deck: String,
-    /// « Défausse : 5 carte(s) », qui ouvre la fenêtre de sa défausse ; grisé sans carte (C38).
-    pub discard: PurchaseButton,
+    /// « Deck (11) » et une case par carte, en dos de carte (MKUE p. 15, *Note 1* ; spec #21, C1).
+    pub deck: DummyPile,
+    /// « Défausse (5) » et une case par carte, à sa couleur ; toute la barre ouvre la fenêtre de
+    /// sa défausse (spec 061, C38 ; spec #21, C6).
+    pub discard: DummyPile,
     pub crystals: DummyCrystals,
     pub skills: String,
     /// « Dernier tour : Rage, Célérité, Marche ».
     pub last_turn: String,
     /// « A annoncé la fin de la manche : c'est votre dernier tour. », en orange (C40).
     pub announced: Option<String>,
+}
+
+/// Spec #21 : le deck ou la défausse du fantôme, une case par carte.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DummyPile {
+    /// « Deck (11) », « Défausse (5) ».
+    pub label: String,
+    /// De la plus ancienne à la plus récente, à droite.
+    pub cells: Vec<PileCell>,
+    /// Le clic sur la barre : la fenêtre de la défausse, quand elle a des cartes (C6).
+    pub command: Option<Command>,
+}
+
+/// Spec #21 : une carte du deck ou de la défausse du fantôme.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PileCell {
+    /// La couleur de la carte ; aucune pour un dos de carte (deck).
+    pub color: Option<BasicColor>,
+    pub mark: CellMark,
+    /// Le nom de la carte et l'aide de la barre.
+    pub tooltip: String,
+}
+
+/// Spec #21 : le cadre d'une case, selon le dernier tour du fantôme (C2, C3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CellMark {
+    /// Pas du dernier tour.
+    None,
+    /// Une des 3 cartes du dernier tour : cerclée de blanc.
+    Turn,
+    /// Une carte en plus, gagnée par ses cristaux : cerclée de rouge.
+    Extra,
 }
 
 /// Spec 061 : les cristaux du fantôme, l'icône colorée de l'inventaire une fois par cristal, rangés

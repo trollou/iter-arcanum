@@ -156,7 +156,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md) |
+| Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md), [#21](../specs/issue-21-joueur-fantome-lisible.md) (affichage) |
 | Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
 | Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |

@@ -713,6 +713,46 @@ fn dummy_announcing() -> Vec<Event> {
     )
 }
 
+/// Spec #21 : `dummy_decor`, le deck du fantôme posé pour un tour visible : il a déjà retourné
+/// Détermination, Menace, Tranquillité (Goldyx n'a pas Concentration) ; son deck commence par Rage,
+/// Célérité, Marche (verte : 2 de plus pour ses 2 cristaux verts), Endurance, Promesse. Le joueur
+/// prend Lève-tôt et joue en premier, début du tour 1.
+fn dummy_tempo() -> Vec<Event> {
+    let mut deck = dummy_deck(arcanum_core::Hero::Goldyx);
+    let order = [
+        Determination,
+        Threaten,
+        Tranquility,
+        Rage,
+        Swiftness,
+        March,
+        Stamina,
+        Promise,
+    ];
+    for (place, action) in order.into_iter().enumerate() {
+        let found = deck[place..]
+            .iter()
+            .position(|card| card.card() == arcanum_core::DeedCard::Basic(action))
+            .expect("carte du deck de départ");
+        deck.swap(place, place + found);
+    }
+    let mut events = dummy_decor();
+    for event in &mut events {
+        if let Event::DummySetUp { deck: set_up, .. } = event {
+            set_up.clone_from(&deck);
+        }
+    }
+    events.push(Event::DummyTurnPlayed {
+        cards: deck[..3].to_vec(),
+    });
+    then_played(
+        events,
+        &[Action::ChooseTactic {
+            tactic: arcanum_core::Tactic::EarlyBird,
+        }],
+    )
+}
+
 /// Un tour de remplissage : la première carte jouée de côté, puis la première fin de tour.
 fn filler_turn(state: &GameState) -> GameState {
     let card = state
@@ -2545,6 +2585,26 @@ fn prepared() -> Vec<Prepared> {
                 .map(|color| dummy.crystals(color))
                 .sum();
                 assert_eq!(crystals, 4);
+            },
+        },
+        Prepared {
+            // Spec #21 : le fantôme a joué un tour de 3 cartes ; finir le tour lui fait retourner
+            // Rage, Célérité, Marche, puis Endurance et Promesse en plus (5 glissements).
+            name: "fantome-tempo",
+            rngs: None,
+            events: dummy_tempo(),
+            check: |runner| {
+                let state = runner.state().clone();
+                let dummy = state.dummy().expect("le fantôme");
+                assert_eq!((dummy.deck().len(), dummy.last_turn().len()), (13, 3));
+                let state = filler_turn(&state);
+                let dummy = state.dummy().expect("le fantôme");
+                let turn: Vec<_> = dummy.last_turn().iter().map(|card| card.card()).collect();
+                assert_eq!(
+                    turn,
+                    [Rage, Swiftness, March, Stamina, Promise].map(arcanum_core::DeedCard::Basic)
+                );
+                assert_eq!(dummy.deck().len(), 8);
             },
         },
         Prepared {

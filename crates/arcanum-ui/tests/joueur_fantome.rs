@@ -11,9 +11,12 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
-    ClientSession, Command, DummyOption, GameScreen, NewGameScreen, NewGameSheet, NewGameStep,
-    OptionsSheet, ScreenMode, ScreenPhase, Shortcut, dummy_discard_window, game_screen,
-    repository_assets_dir, scenario_sheet, sheet_keys_of_scenario,
+    CellMark, ClientSession, Command, DUMMY_FLIP_SECONDS, DummyFlip, DummyOption, DummyPile,
+    DummySection, GameScreen, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, ScreenMode, ScreenPhase, Shortcut,
+    animation_repaint, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
+    dummy_section_at, game_screen, pile_cell_step, repository_assets_dir, scenario_sheet,
+    sheet_keys_of_scenario,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -22,7 +25,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::session_of;
+use support::{play, session_of};
 
 use arcanum_core::BasicAction::{
     Concentration, Determination, Improvisation, March, Promise, Rage, Stamina, Swiftness,
@@ -100,6 +103,11 @@ fn dummy_deck() -> Vec<CardId> {
 /// Première reconnaissance avec fantôme : Tovak sur une plaine, la tactique de jour à choisir ;
 /// deck du joueur vide ; le fantôme Goldyx (cristaux vert, vert, bleu), deux compétences dans sa pile.
 fn decor() -> Vec<Event> {
+    decor_with(dummy_deck())
+}
+
+/// Le décor commun, le fantôme avec le deck `dummy_deck`.
+fn decor_with(dummy_deck: Vec<CardId>) -> Vec<Event> {
     let hand = vec![card(March, 1), card(Rage, 1)];
     let mut events = Sandbox {
         scenario: Scenario::first_reconnaissance(),
@@ -124,7 +132,7 @@ fn decor() -> Vec<Event> {
         hero: Hero::Goldyx,
         crystals: vec![BasicColor::Green, BasicColor::Green, BasicColor::Blue],
         skills: vec![Skill::FreezingPower, Skill::PotionMaking],
-        deck: dummy_deck(),
+        deck: dummy_deck,
     });
     events
 }
@@ -160,8 +168,9 @@ fn dummy_panel_lines() {
     assert_eq!(section.portrait.name, "Goldyx");
     assert_eq!(section.title, "Joueur fantôme : Goldyx");
     assert_eq!(section.tactic.as_deref(), Some("Tactique : 2 Faux départ"));
-    assert_eq!(section.deck, "Deck : 11 carte(s)");
-    assert_eq!(section.discard.label, "Défausse : 5 carte(s)");
+    // Spec #21 : le deck et la défausse en barres (dummy_piles_show_one_cell_per_card).
+    assert_eq!(section.deck.label, "Deck (11)");
+    assert_eq!(section.discard.label, "Défausse (5)");
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     // Retour de Mathieu : l'icône colorée de l'inventaire, une par cristal, à la suite, rangées par
     // couleur, sans emplacement vide.
@@ -195,8 +204,9 @@ fn dummy_panel_before_its_first_turn() {
     let section = screen_of(&events, &catalog)
         .dummy
         .expect("la section du fantôme");
-    assert_eq!(section.deck, "Deck : 16 carte(s)");
-    assert_eq!(section.discard.label, "Défausse : 0 carte(s)");
+    // Spec #21 : le deck et la défausse en barres (dummy_piles_before_its_first_turn).
+    assert_eq!(section.deck.label, "Deck (16)");
+    assert_eq!(section.discard.label, "Défausse (0)");
     assert_eq!(section.discard.command, None);
     assert_eq!(section.last_turn, "Dernier tour : aucune carte");
 }
@@ -319,6 +329,187 @@ fn dummy_announcement_line() {
         Some("A annoncé la fin de la manche : c'est votre dernier tour.")
     );
     assert!(!has_announce(&screen));
+}
+
+// --- Spec #21 : barres du deck et de la défausse ---
+
+fn dummy_section(events: &[Event]) -> DummySection {
+    screen_of(events, &french())
+        .dummy
+        .expect("la section du fantôme")
+}
+
+fn colors(pile: &DummyPile) -> Vec<Option<BasicColor>> {
+    pile.cells.iter().map(|cell| cell.color).collect()
+}
+
+fn marks(pile: &DummyPile) -> Vec<CellMark> {
+    pile.cells.iter().map(|cell| cell.mark).collect()
+}
+
+// Spec #21, C1 (spec 061, C31) : une case par carte ; le deck en dos de carte, la défausse dans
+// son ordre, chaque case à la couleur de sa carte.
+#[test]
+fn dummy_piles_show_one_cell_per_card() {
+    let section = dummy_section(&dummy_played_first());
+    assert_eq!(section.deck.label, "Deck (11)");
+    assert_eq!(colors(&section.deck), vec![None; 11]);
+    assert_eq!(section.deck.command, None);
+    assert_eq!(section.discard.label, "Défausse (5)");
+    use BasicColor::{Blue, Green, Red, White};
+    assert_eq!(
+        colors(&section.discard),
+        [Red, White, Green, Blue, White].map(Some)
+    );
+}
+
+// Spec #21, C2 — MKUE p. 15 : les 3 cartes du dernier tour, puis celles en plus.
+#[test]
+fn last_turn_cells_mark_extra_cards() {
+    let section = dummy_section(&dummy_played_first());
+    use CellMark::{Extra, Turn};
+    assert_eq!(marks(&section.discard), [Turn, Turn, Turn, Extra, Extra]);
+    assert!(
+        marks(&section.deck)
+            .iter()
+            .all(|&mark| mark == CellMark::None)
+    );
+}
+
+// Spec #21, C3 : un nouveau tour du fantôme ; seules ses cartes restent marquées.
+#[test]
+fn only_last_turn_cells_are_marked() {
+    let mut events = dummy_played_first();
+    events.push(Event::DummyTurnPlayed {
+        cards: vec![
+            card(Concentration, 101),
+            card(Determination, 101),
+            card(Threaten, 101),
+        ],
+    });
+    let section = dummy_section(&events);
+    use CellMark::{None, Turn};
+    assert_eq!(
+        marks(&section.discard),
+        [None, None, None, None, None, Turn, Turn, Turn]
+    );
+}
+
+// Spec #21, C4 : avant son premier tour, le deck entier et aucune défausse.
+#[test]
+fn dummy_piles_before_its_first_turn() {
+    let section = dummy_section(&then(
+        decor(),
+        Action::ChooseTactic {
+            tactic: Tactic::EarlyBird,
+        },
+    ));
+    assert_eq!(section.deck.label, "Deck (16)");
+    assert_eq!(section.deck.cells.len(), 16);
+    assert_eq!(section.discard.label, "Défausse (0)");
+    assert!(section.discard.cells.is_empty());
+    assert_eq!(section.discard.command, None);
+}
+
+// Spec #21, C5 (spec 061, C24) : après le mélange de la nouvelle manche, plus de défausse ni de
+// marque.
+#[test]
+fn dummy_piles_after_reshuffle() {
+    let mut events = dummy_played_first();
+    let mut order = dummy_deck();
+    order.push(card(Rage, 103));
+    events.push(Event::DummyDeckShuffled { order });
+    let section = dummy_section(&events);
+    assert_eq!(section.deck.cells.len(), 17);
+    assert!(section.discard.cells.is_empty());
+    assert!(
+        marks(&section.deck)
+            .iter()
+            .all(|&mark| mark == CellMark::None)
+    );
+}
+
+// Spec #21, C6 (Q2) : chaque case de la défausse nomme sa carte ; la barre ouvre la fenêtre.
+#[test]
+fn discard_cells_name_their_card() {
+    let section = dummy_section(&dummy_played_first());
+    let tooltips: Vec<&str> = section
+        .discard
+        .cells
+        .iter()
+        .map(|cell| cell.tooltip.as_str())
+        .collect();
+    assert_eq!(tooltips[0], "Rage\nCliquer pour voir sa défausse.");
+    assert_eq!(tooltips[4], "Promesse\nCliquer pour voir sa défausse.");
+    assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
+    assert_eq!(
+        section.deck.cells[0].tooltip,
+        "Cartes face cachée : leur ordre reste secret."
+    );
+}
+
+// --- Spec #21 : relevé du tour du fantôme par la session ---
+
+fn planning() -> Action {
+    Action::ChooseTactic {
+        tactic: Tactic::Planning,
+    }
+}
+
+/// Finit le tour du joueur : sa première fin de tour légale.
+#[track_caller]
+fn end_turn(session: &mut arcanum_ui::GameSession) {
+    let action = session
+        .legal_actions()
+        .iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .cloned()
+        .expect("fin du tour légale");
+    play(session, &action);
+}
+
+// Spec #21, C8 : la session relève chaque tour du fantôme, avec le nombre de cartes retournées.
+#[test]
+fn session_reports_each_dummy_turn() {
+    let mut session = session_of(decor());
+    assert_eq!(session.last_dummy_turn(), None);
+    play(&mut session, &planning());
+    let (first, cards) = session.last_dummy_turn().expect("le tour du fantôme");
+    assert_eq!(cards, 5);
+    end_turn(&mut session);
+    let (second, _) = session.last_dummy_turn().expect("son tour suivant");
+    assert_ne!(first, second);
+}
+
+// Spec #21, C9 : une partie chargée n'a pas de retournement en cours.
+#[test]
+fn dummy_flip_is_dropped_on_load() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = session_of(decor()).with_saves_dir(Some(dir.path().to_path_buf()));
+    play(&mut session, &planning());
+    assert!(session.last_dummy_turn().is_some());
+    session.command(Command::Save);
+    session.command(Command::OpenLoad);
+    session.command(Command::Load(0));
+    session.run_frame();
+    assert_eq!(session.last_dummy_turn(), None);
+}
+
+// Spec #21, C12 : le fantôme qui annonce la fin de la manche ne retourne rien.
+#[test]
+fn announcement_flips_nothing() {
+    let mut session = session_of(decor_with(Vec::new()));
+    play(&mut session, &planning());
+    assert!(
+        session
+            .runner()
+            .log()
+            .entries()
+            .iter()
+            .any(|entry| entry.event == Event::DummyAnnouncedEndOfRound),
+        "décor : le fantôme annonce"
+    );
+    assert_eq!(session.last_dummy_turn(), None);
 }
 
 // --- Écran de nouvelle partie ---
@@ -551,4 +742,93 @@ fn first_reconnaissance_sheet_mentions_dummy() {
         !sheet_keys_of_scenario(ScenarioId::FirstReconnaissance)
             .contains(&"scenario.first_reconnaissance.missing".to_owned())
     );
+}
+
+// --- Spec #21 : débordement des barres ---
+
+// Spec #21, L1 : les cases gardent leur taille ; au-delà de la largeur, elles se superposent,
+// chacune gardant une bande visible d'au moins 3 points.
+#[test]
+fn dummy_pile_cells_fit_panel_width() {
+    let width = 200.0;
+    let span = |cards: usize| PILE_CELL_WIDTH + (cards - 1) as f32 * pile_cell_step(cards, width);
+    assert_eq!(pile_cell_step(5, width), PILE_CELL_WIDTH + PILE_CELL_GAP);
+    assert!(span(5) <= width);
+    for cards in [16, 21, 40] {
+        let step = pile_cell_step(cards, width);
+        assert!(
+            span(cards) <= width + 0.01,
+            "{cards} cartes : {}",
+            span(cards)
+        );
+        assert!(step >= PILE_CELL_MIN_VISIBLE, "{cards} cartes : pas {step}");
+        assert!(step < PILE_CELL_WIDTH + PILE_CELL_GAP, "{cards} cartes");
+    }
+    // Trop de cartes : la bande minimale l'emporte.
+    assert_eq!(pile_cell_step(200, width), PILE_CELL_MIN_VISIBLE);
+}
+
+// --- Spec #21 : retournement animé ---
+
+/// Le temps des animations au relevé du tour (arbitraire).
+const STARTED: f64 = 10.0;
+
+fn flip() -> Option<DummyFlip> {
+    Some(DummyFlip {
+        cards: 5,
+        started: STARTED,
+    })
+}
+
+/// La section de l'exemple commun, `elapsed` secondes après le relevé du tour.
+fn section_after(elapsed: f64, animations: bool) -> DummySection {
+    let state = state_of(&dummy_played_first());
+    let pending = dummy_flip_pending(flip(), STARTED + elapsed, animations);
+    dummy_section_at(&view(&state, SOLO), &french(), pending).expect("la section du fantôme")
+}
+
+// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt ;
+// la ligne « Dernier tour » ne nomme que les cartes passées.
+#[test]
+fn dummy_flip_moves_one_card_per_interval() {
+    assert_eq!(DUMMY_FLIP_SECONDS, 0.25);
+    for (elapsed, deck, discard) in [(0.0, 15, 1), (0.5, 13, 3), (1.0, 11, 5), (3.0, 11, 5)] {
+        let section = section_after(elapsed, true);
+        assert_eq!(
+            section.deck.label,
+            format!("Deck ({deck})"),
+            "à {elapsed} s"
+        );
+        assert_eq!(section.deck.cells.len(), deck, "à {elapsed} s");
+        assert_eq!(section.discard.label, format!("Défausse ({discard})"));
+        assert_eq!(section.discard.cells.len(), discard, "à {elapsed} s");
+    }
+    assert_eq!(
+        section_after(0.5, true).last_turn,
+        "Dernier tour : Rage, Célérité, Marche"
+    );
+    assert_eq!(
+        section_after(1.0, true),
+        dummy_section(&dummy_played_first())
+    );
+}
+
+// Spec #21, C10 : animations décochées, l'état final aussitôt.
+#[test]
+fn no_dummy_flip_when_disabled() {
+    assert_eq!(
+        section_after(0.0, false),
+        dummy_section(&dummy_played_first())
+    );
+    assert!(!dummy_flip_animated(flip(), STARTED, false));
+}
+
+// Spec #21, C11 : une image suivante tant que le retournement dure, plus après.
+#[test]
+fn dummy_flip_requests_repaints_until_done() {
+    assert!(dummy_flip_animated(flip(), STARTED + 0.1, true));
+    assert!(animation_repaint(dummy_flip_animated(flip(), STARTED + 0.1, true), true).is_some());
+    let done = STARTED + 5.0 * DUMMY_FLIP_SECONDS;
+    assert!(!dummy_flip_animated(flip(), done, true));
+    assert!(!dummy_flip_animated(None, STARTED, true));
 }

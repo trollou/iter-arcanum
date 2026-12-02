@@ -14,10 +14,11 @@ use eframe::egui::{
 };
 
 use crate::{
-    BOARD_BACKGROUND, BoardCamera, ClientSession, Illustration, IllustrationIndex, ImageId,
-    ImageLoad, ImagePaint, ImageWarnings, KEY_BINDINGS, KeyModifier, SourceLine, WALK_STEP_SECONDS,
-    WindowRequest, button_clicks, catalog_or_empty, illustration_paint, image_paint, image_uri,
-    svg_size,
+    BOARD_BACKGROUND, BoardCamera, ClientSession, DummyFlip, Illustration, IllustrationIndex,
+    ImageId, ImageLoad, ImagePaint, ImageWarnings, KEY_BINDINGS, KeyModifier, SourceLine,
+    WALK_STEP_SECONDS, WindowRequest, animation_repaint, animation_time, button_clicks,
+    catalog_or_empty, dummy_flip_animated, dummy_flip_pending, dummy_section_at,
+    illustration_paint, image_paint, image_uri, svg_size,
 };
 
 /// Fixe le thème sombre, celui pour lequel le jeu est dessiné, quel que soit celui du système :
@@ -73,6 +74,8 @@ pub struct IterArcanumApp {
     walk_start: Option<(u64, f64)>,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
     departure_start: Option<(u64, f64)>,
+    /// Spec #21 : le dernier tour du fantôme vu et l'instant où son retournement a commencé.
+    dummy_flip_start: Option<(u64, f64)>,
     /// Issue #50 : facteur de ralenti des animations du plateau, 1 par défaut.
     animation_scale: f64,
     /// Dossiers des ressources candidats : le catalogue d'une autre langue y est relu (spec 080).
@@ -104,6 +107,7 @@ impl IterArcanumApp {
             illustrations,
             walk_start: None,
             departure_start: None,
+            dummy_flip_start: None,
             animation_scale: 1.0,
             assets_candidates: Vec::new(),
             audio: Box::new(SilentPlayer),
@@ -389,9 +393,30 @@ impl IterArcanumApp {
         };
         let combat = game.combat_screen(&self.catalog);
         // Calculé une fois par image, pour les panneaux, le plateau et le bandeau (issues privées 204 et 212).
-        let Some(game_screen) = self.client.game_screen(&self.catalog) else {
+        let Some(mut game_screen) = self.client.game_screen(&self.catalog) else {
             return;
         };
+        // Spec #21 : pendant le retournement, les cartes pas encore passées restent au deck.
+        let time = animation_time(ctx.input(|input| input.time), self.animation_scale);
+        let flip = game.last_dummy_turn().map(|(id, cards)| {
+            let started = match self.dummy_flip_start {
+                Some((known, started)) if known == id => started,
+                _ => {
+                    self.dummy_flip_start = Some((id, time));
+                    time
+                }
+            };
+            DummyFlip { cards, started }
+        });
+        let animations = self.client.preferences().animations;
+        let pending = dummy_flip_pending(flip, time, animations);
+        if pending > 0 {
+            game_screen.dummy = dummy_section_at(&game.view(), &self.catalog, pending);
+        }
+        let flipping = dummy_flip_animated(flip, time, animations);
+        if let Some(delay) = animation_repaint(flipping, ctx.input(|input| input.focused)) {
+            ctx.request_repaint_after(delay);
+        }
         self.menu_bar_panel(ui, Some(&game_screen.source));
         // Spec 073 : le panneau du bas sur toute la largeur, le panneau de droite au-dessus.
         egui::Panel::bottom("bottom_panel")

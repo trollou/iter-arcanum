@@ -15,7 +15,7 @@ use std::time::Duration;
 use arcanum_core::{Terrain, TimeOfDay};
 
 pub use bank::{SOUNDS_DIR, SoundBank};
-pub use director::{AudioDirector, fade};
+pub use director::{AudioDirector, CARD_SLIDE_INTERVAL, fade};
 pub use licenses::{
     FREE_LICENSES, LICENSES_FILE, LicenseReport, NON_COMMERCIAL_LICENSES, check_licenses,
 };
@@ -101,6 +101,8 @@ pub enum Cue {
     Rooster,
     Owl,
     Footstep,
+    /// Une carte retournée par le joueur fantôme, une par carte (spec #21, C13).
+    CardSlide,
     TileRevealed,
     CombatStart,
     Block,
@@ -125,10 +127,11 @@ pub enum Cue {
 }
 
 impl Cue {
-    pub const ALL: [Cue; 23] = [
+    pub const ALL: [Cue; 24] = [
         Cue::Rooster,
         Cue::Owl,
         Cue::Footstep,
+        Cue::CardSlide,
         Cue::TileRevealed,
         Cue::CombatStart,
         Cue::Block,
@@ -157,6 +160,7 @@ impl Cue {
             Cue::Rooster => "rooster",
             Cue::Owl => "owl",
             Cue::Footstep => "footstep",
+            Cue::CardSlide => "card_slide",
             Cue::TileRevealed => "tile_revealed",
             Cue::CombatStart => "combat_start",
             Cue::Block => "block",

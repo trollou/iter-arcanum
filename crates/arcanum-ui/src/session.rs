@@ -17,6 +17,7 @@ use arcanum_persistance::{
 use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
+use crate::dummy_turn::DummyTurnTracker;
 use crate::{
     CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice, DiscardWindow,
     EndTurnChoice, FrameOutcome, GameScreen, HumanHandle, LoadWindow, ManaChoice, MenuBar,
@@ -112,6 +113,8 @@ pub struct GameSession {
     walk_count: u64,
     /// Spec #5 : la dernière disparition des ennemis vaincus.
     departure: DepartureTracker,
+    /// Spec #21 : le dernier tour du joueur fantôme.
+    dummy_turn: DummyTurnTracker,
     /// Change quand le journal est réécrit (retour en arrière, partie chargée) : le son ne
     /// rejoue pas les événements d'avant (spec 081, C7, C8).
     log_epoch: u64,
@@ -156,6 +159,7 @@ impl GameSession {
             walk: None,
             walk_count: 0,
             departure: DepartureTracker::from_log_len(runner_len),
+            dummy_turn: DummyTurnTracker::from_log_len(runner_len),
             log_epoch: 0,
             game_id,
             played: Duration::ZERO,
@@ -285,6 +289,7 @@ impl GameSession {
         };
         self.record_walk();
         self.departure.scan(self.runner.log().entries());
+        self.dummy_turn.scan(self.runner.log().entries());
         self.autosave();
         self.record_score();
         again
@@ -432,6 +437,7 @@ impl GameSession {
                 self.walk = None;
                 self.walk_log_from = None;
                 self.departure = DepartureTracker::from_log_len(self.runner.log().len());
+                self.dummy_turn = DummyTurnTracker::from_log_len(self.runner.log().len());
             }
             Err(error) => {
                 log::error!(
@@ -687,6 +693,7 @@ impl GameSession {
                     self.walk = None;
                     self.walk_log_from = None;
                     self.departure.undone(self.runner.log().len());
+                    self.dummy_turn.undone(self.runner.log().len());
                 }
             }
             Command::Save => {
@@ -1332,6 +1339,13 @@ impl GameSession {
     /// arrière, un chargement ou une nouvelle partie (C5, C7).
     pub fn last_departure(&self) -> Option<(u64, &[DepartingEnemy])> {
         self.departure.last()
+    }
+
+    /// Le dernier tour du joueur fantôme (spec #21, C8) : un numéro qui change à chaque tour, et le
+    /// nombre de cartes retournées. Absent après un retour en arrière, un chargement ou une
+    /// nouvelle partie (C9).
+    pub fn last_dummy_turn(&self) -> Option<(u64, usize)> {
+        self.dummy_turn.last()
     }
 
     /// Le plateau de jeu propose déplacements et explorations, sauf en mode fin du tour et une

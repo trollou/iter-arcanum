@@ -6,6 +6,7 @@ use super::widgets::shortcut_button;
 use eframe::egui::{self, Color32, Sense, Vec2};
 
 use super::board::standing_image_rect;
+use super::widgets::card_color;
 use super::widgets::color_swatch;
 use super::windows::{
     altar_window, card_choice_window, crystal_window, level_choice_window, meditation_window,
@@ -14,7 +15,8 @@ use super::windows::{
 };
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
-    CardChoiceWindow, Command, DummySection, GameScreen, HeroPortrait, ImageId, ImagePaint,
+    CardChoiceWindow, CellMark, Command, DummyPile, DummySection, GameScreen, HeroPortrait,
+    ImageId, ImagePaint, PILE_CELL_WIDTH, pile_cell_step,
 };
 
 /// Portrait du héros dans le panneau (spec 065).
@@ -23,6 +25,100 @@ const PORTRAIT_SIZE: f32 = 48.0;
 const ANNOUNCEMENT: Color32 = Color32::from_rgb(0xF0, 0x8C, 0x2A);
 /// Portrait du héros du fantôme, plus petit (spec 061).
 const DUMMY_PORTRAIT_SIZE: f32 = 32.0;
+
+/// Hauteur des cases des barres du fantôme (spec #21).
+const PILE_CELL_HEIGHT: f32 = 16.0;
+/// Dos de carte des cases du deck du fantôme (spec #21, Q1 : brun).
+const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
+/// Cadre des 3 cartes du dernier tour du fantôme, puis de celles en plus (spec #21, C2).
+const LAST_TURN_RING: Color32 = Color32::WHITE;
+const EXTRA_RING: Color32 = Color32::from_rgb(0xE5, 0x39, 0x35);
+
+/// Spec #21 : le deck et la défausse du fantôme, deux barres alignées d'une case par carte ; les
+/// cases se superposent quand elles ne tiennent pas (L1). Rend la commande de la défausse cliquée.
+fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Option<Command> {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    let strong = ui.visuals().strong_text_color();
+    let labels = [deck, discard].map(|pile| {
+        ui.painter()
+            .layout_no_wrap(pile.label.clone(), font.clone(), strong)
+    });
+    let label_width = labels
+        .iter()
+        .map(|galley| galley.size().x)
+        .fold(0.0, f32::max)
+        + ui.spacing().item_spacing.x;
+    let row_height = PILE_CELL_HEIGHT.max(labels[0].size().y);
+    let cells_width = ui.available_width() - label_width;
+    let step = pile_cell_step(deck.cells.len() + discard.cells.len(), cells_width);
+    let mut clicked = None;
+    for (pile, galley) in [deck, discard].into_iter().zip(labels) {
+        let sense = if pile.command.is_some() {
+            Sense::click()
+        } else {
+            Sense::hover()
+        };
+        let (rect, response) =
+            ui.allocate_exact_size(Vec2::new(ui.available_width(), row_height), sense);
+        let painter = ui.painter_at(rect.expand(2.0));
+        painter.galley(
+            egui::pos2(rect.left(), rect.center().y - galley.size().y / 2.0),
+            galley,
+            strong,
+        );
+        let left = rect.left() + label_width;
+        let cell_rect = |index: usize| {
+            egui::Rect::from_min_size(
+                egui::pos2(
+                    left + index as f32 * step,
+                    rect.center().y - PILE_CELL_HEIGHT / 2.0,
+                ),
+                Vec2::new(PILE_CELL_WIDTH, PILE_CELL_HEIGHT),
+            )
+        };
+        // La plus récente au-dessus, comme des cartes en éventail (L1).
+        for (index, cell) in pile.cells.iter().enumerate() {
+            let cell_rect = cell_rect(index);
+            let fill = cell.color.map_or(CARD_BACK, card_color);
+            painter.rect_filled(cell_rect, 2.0, fill);
+            // Un liseré sombre sépare la case de son cadre : un cadre blanc reste visible
+            // autour d'une carte blanche, un rouge autour d'une rouge.
+            let edge = egui::Stroke::new(1.0, Color32::from_black_alpha(200));
+            painter.rect_stroke(cell_rect, 2.0, edge, egui::StrokeKind::Inside);
+            let ring = match cell.mark {
+                CellMark::None => None,
+                CellMark::Turn => Some(LAST_TURN_RING),
+                CellMark::Extra => Some(EXTRA_RING),
+            };
+            if let Some(ring) = ring {
+                painter.rect_stroke(
+                    cell_rect,
+                    2.0,
+                    egui::Stroke::new(1.5, ring),
+                    egui::StrokeKind::Outside,
+                );
+            }
+        }
+        // Infobulle de la case sous le pointeur : sa bande visible, ou toute la dernière (C6).
+        let hovered = response.hover_pos().and_then(|pointer| {
+            let index = ((pointer.x - left) / step).floor();
+            (index >= 0.0)
+                .then(|| (index as usize).min(pile.cells.len().saturating_sub(1)))
+                .filter(|&index| cell_rect(index).contains(pointer))
+        });
+        let response = match hovered.and_then(|index| pile.cells.get(index)) {
+            Some(cell) => response.on_hover_text(&cell.tooltip),
+            None => response,
+        };
+        if pile.command.is_some() {
+            let response = response.on_hover_cursor(egui::CursorIcon::PointingHand);
+            if response.clicked() {
+                clicked = pile.command;
+            }
+        }
+    }
+    clicked
+}
 
 /// Bandeaux du haut du panneau : progression des cités (spec 064, C28), dernier tour (spec 063),
 /// niveaux gagnés (spec 035), nouvelle manche et ordre du tour (spec 061, C39).
@@ -371,16 +467,9 @@ impl IterArcanumApp {
                 }
             });
         });
-        ui.horizontal(|ui| {
-            ui.strong(&dummy.deck);
-            let discard = &dummy.discard;
-            if ui
-                .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
-                .clicked()
-            {
-                clicked = discard.command;
-            }
-        });
+        if let Some(command) = dummy_piles(ui, &dummy.deck, &dummy.discard) {
+            clicked = Some(command);
+        }
         self.dummy_crystals(ui, &dummy.crystals);
         for line in [&dummy.skills, &dummy.last_turn] {
             ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
