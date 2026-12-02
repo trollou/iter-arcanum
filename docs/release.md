@@ -36,10 +36,12 @@ En local (Linux, fil cloud) : `cargo build -p arcanum-ui --release`, puis
    puis `-rc.2`, etc.
 3. Tag final : `git tag vX.Y.0 && git push origin vX.Y.0`. **Approuver la demande de signature** dans SignPath (lien
    dans le journal du job Windows, voir Signature Windows), puis vérifier sur Windows 11 avec Smart App Control que l'exe
-   de l'archive du brouillon se lance et que ses propriétés montrent la signature. La release est créée en **brouillon** : écrire le résumé en
-   tête des notes générées, puis « Publish release ». Les notes listent les PR fusionnées depuis la release finale
-   précédente (le workflow supprime d'abord les pre-releases `-rc.N` de la version, pas leurs tags), rangées par label de
-   PR en « Changements », « Corrections de bugs » et « Outillage et documentation » (`.github/release.yml`, issue #64).
+   de l'archive du brouillon se lance et que ses propriétés montrent la signature. La release est créée en **brouillon** : écrire le résumé **en
+   anglais** en tête des notes générées, puis « Publish release ». Les notes listent les PR fusionnées depuis la release
+   finale précédente (le workflow supprime d'abord les pre-releases `-rc.N` de la version, pas leurs tags), rangées par
+   label de PR en « Changes », « Bug fixes » et « Tooling and documentation » (`.github/release.yml`, issue #64). Elles
+   sont en anglais (issue #81) : une entrée par PR, son titre, écrit en anglais (`docs/issues.md`, Labels) ; relire la
+   liste du brouillon et corriger dans la PR tout titre resté en français avant de publier.
 4. **Billet du blog** (spec #112) : le fil de livraison propose, dans une PR à part, `site/blog/vX.Y.0.html` (titre
    « Iter Arcanum X.Y.0 », date, trois à six nouveautés pour le joueur tirées des notes de version et des specs
    fusionnées, une capture si la version change ce qu'on voit, lien vers `releases/tag/vX.Y.0`), en copiant le billet

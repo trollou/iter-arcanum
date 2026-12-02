@@ -96,7 +96,11 @@ Chaque **PR** porte, dès sa création, un label de catégorie qui la range dans
 | `outillage` | tout le reste : doc, README, CI, scripts, méthode, CLAUDE.md, référence qualité |
 
 Les labels de Dependabot (`dependencies`, `rust`, `github_actions`) ne servent qu'à ses PR ; `dependencies` les range en
-« Outillage et documentation ». Une issue en double ou abandonnée
+« Tooling and documentation ».
+
+Le **titre d'une PR est en anglais** (issue #81) : c'est sa ligne dans les notes de version, que lit le joueur. Il dit ce
+qui change pour lui, sans numéro de spec ni d'issue (GitHub ajoute le lien), ex. `Show the full effect text in button
+tooltips`. La description, les commits et les labels restent en français. Une issue en double ou abandonnée
 se ferme avec le motif de GitHub (`duplicate`, `not planned`), pas par un label.
 
 ## Points ouverts
