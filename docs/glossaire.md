@@ -452,6 +452,16 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Langue des préférences | `Preferences::language` | `None` = langue du système ; sinon un code (`fr`, `en`). |
 | Animations (préférence) | `Preferences::animations` | Case de la section Affichage qui permet les animations du plateau (spec #5) ; cochée par défaut. |
 
+### Tableau des scores (spec #74)
+
+| Français | Code | Sens |
+|---|---|---|
+| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur de chaque partie. |
+| Fichier des scores | `scores.json` | Fichier JSON du tableau, dans le dossier des scores (`ARCANUM_SCORES_DIR`, `scores/` du dépôt lancé par cargo, sinon du dossier de données). |
+| Partie inscrite | `ScoreRecord` | Ce que le fichier garde d'une partie terminée. |
+| Identifiant de partie | `GameId` | Texte tiré à la nouvelle partie, écrit dans ses sauvegardes ; une partie ne s'inscrit qu'une fois. |
+| Temps de jeu | `played_seconds` | Secondes passées dans la partie, fenêtre active, jusqu'à sa fin. |
+
 ### Audio (spec 081)
 
 | Français | Code | Sens |
