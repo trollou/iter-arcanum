@@ -12,6 +12,9 @@ use crate::{Ambience, AudioCommand, Cue, Fade, Music, SoundCategory, SoundSituat
 /// Effets différents joués au plus par image (C15).
 const MAX_CUES_PER_FRAME: usize = 4;
 
+/// Écart entre deux cartes retournées par le joueur fantôme, son et animation (spec #21, C7, C13).
+pub const CARD_SLIDE_INTERVAL: Duration = Duration::from_millis(250);
+
 /// Fondu de sortie d'un échantillon, au lâcher du curseur.
 const PREVIEW_FADE_OUT_MS: u64 = 500;
 

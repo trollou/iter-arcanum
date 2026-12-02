@@ -551,3 +551,57 @@ fn level_up_still_plays_level_up() {
     assert_eq!(cue_names(EXPLORATION, &[gained]), vec![Cue::LevelUp]);
     assert_eq!(Cue::LevelUp.file_stem(), "level_up");
 }
+
+// --- Spec #21 : les cartes retournées par le joueur fantôme ---
+
+/// Le tour du fantôme qui retourne `count` cartes (Rage n° 101, 102…).
+fn dummy_turn(count: u16) -> PlayerEvent {
+    PlayerEvent::DummyTurnPlayed {
+        cards: (101..101 + count)
+            .map(|copy| CardId::new(DeedCard::Basic(BasicAction::Rage), copy))
+            .collect(),
+    }
+}
+
+#[test]
+fn dummy_turn_slides_one_card_each() {
+    // Spec #21, C13 : un glissement par carte, espacés comme le retournement à l'écran.
+    let mut director = director();
+    let slides: Vec<(Cue, usize, Duration)> = (0..5)
+        .map(|nth| (Cue::CardSlide, nth, Duration::from_millis(250) * nth as u32))
+        .collect();
+    assert_eq!(cues(&director.update(EXPLORATION, &[dummy_turn(5)])), slides);
+}
+
+#[test]
+fn turn_end_and_card_slides_together() {
+    // Spec #21, C15 : la fin du tour et les glissements dans la même image ; les glissements
+    // comptent pour un effet dans le plafond de quatre.
+    let events = [
+        turn_ended(SOLO),
+        PlayerEvent::LevelGained {
+            player: SOLO,
+            level: 2,
+        },
+        wounds_taken(),
+        dummy_turn(5),
+    ];
+    let heard = cue_names(EXPLORATION, &events);
+    assert_eq!(heard.len(), 8, "{heard:?}");
+    for cue in [Cue::TurnEnd, Cue::LevelUp, Cue::Wound] {
+        assert_eq!(heard.iter().filter(|&&heard| heard == cue).count(), 1);
+    }
+    assert_eq!(
+        heard.iter().filter(|&&cue| cue == Cue::CardSlide).count(),
+        5
+    );
+}
+
+#[test]
+fn dummy_announcement_slides_no_card() {
+    // Spec #21, C12 : l'annonce de la fin de la manche ne retourne aucune carte.
+    assert_eq!(
+        cue_names(EXPLORATION, &[PlayerEvent::DummyAnnouncedEndOfRound]),
+        Vec::<Cue>::new()
+    );
+}
