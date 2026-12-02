@@ -10,7 +10,7 @@
 
 It runs on **Windows**, **Linux** and **macOS**, in **English** or **French** (your system language by default). **Menu > Preferences…** (**Ctrl+,**) changes the language, full screen and sound volumes.
 
-This is a work in progress, at its first public version (0.1.0): two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
+This is a work in progress, at version 0.2.0: two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
 
 > Unofficial, free and non-commercial fan project, not affiliated with or endorsed by WizKids or any publisher of Mage Knight. It contains no official artwork from the game. See [NOTICE](NOTICE).
 
