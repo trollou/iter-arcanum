@@ -319,6 +319,21 @@ fn freezers_blocked_by_ice_resistance_only() {
     }
 }
 
+// Issue #118
+#[test]
+fn freezers_cannot_target_enemy_being_blocked() {
+    // MKUE p. 9, *Block Phase* 3 et 6 : la parade déclarée se valide ; un ennemi qui n'attaque
+    // plus ne pourrait plus l'être et bloquerait le combat.
+    let state = Decor {
+        placed: vec![(prowlers(), ORCS_2), (wolf_riders(), ORCS_2)],
+        owned: vec![freezers()],
+        ..Decor::default()
+    }
+    .fighting();
+    let state = done(&to_block_phase(&state), declare_block(prowlers()));
+    assert_eq!(enemy_targets(&state, freezers()), vec![wolf_riders()]);
+}
+
 // Spec 053 C3
 #[test]
 fn boosted_card_keeps_its_color() {
