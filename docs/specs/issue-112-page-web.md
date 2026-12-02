@@ -78,7 +78,7 @@ Dans l'ordre :
    portent la version (`iter-arcanum-X.Y.Z-windows-x86_64.zip`), le lien changerait à chaque release.
 3. **Avertissement** « Early version: rules knowledge required », repris du README.
 4. **Ce qu'on fait dans le jeu** : 4 à 6 puces tirées de « What you can do today » du README.
-5. **Captures** : quatre captures en anglais (Q4), chacune avec une légende d'une ligne.
+5. **Captures** : deux captures en anglais, le plateau et un combat (Q4), chacune avec une légende d'une ligne.
 6. **Derniers billets** : les trois plus récents (titre, date, une phrase), et un lien vers le blog.
 7. **Pied de page** : avertissement de non-affiliation repris du README (« Unofficial, free and non-commercial fan
    project… inspired by the Mage Knight board game… »), lien vers `NOTICE`, licences, liens vers le dépôt, les releases
@@ -144,14 +144,17 @@ sans dépendance nouvelle : lecture de texte et recherche de motifs). Le rendu s
 ## Captures
 
 Prises par le fil d'implémentation avec `scripts/verif-manuelle.sh` en anglais (`ARCANUM_VERIF_LANGUE=en`), 1280 × 800,
-recadrées et converties en JPEG ou WebP sous 300 Ko (C2). Proposition (Q4) :
+recadrées et converties en JPEG ou WebP sous 300 Ko (C2). Deux captures seulement (Mathieu, 2026-12-02, Q4) :
 
 | Capture | Ce qu'elle montre | Départ |
 |---|---|---|
-| `map.jpg` | le plateau en début de partie, héros, tuiles révélées, Source | nouvelle partie, scénario « Solo Conquest » |
-| `combat.jpg` | un combat contre plusieurs ennemis, icônes de capacités | partie préparée `combat-deux-ennemis` |
-| `cards.jpg` | la main avec le texte des cartes et leurs illustrations, un texte de carte ouvert | `combat-deux-ennemis`, avant le combat (Marche, Promesse, Concentration, Rage) |
-| `city.jpg` | l'assaut d'une cité ou le tableau des scores | partie préparée `cite-cinq-defenseurs` ou `scores-remplis` |
+| `map.jpg` | le plateau en cours de partie : un héros de niveau élevé, avec des unités, proche d'une cité | nouvelle partie préparée `vitrine-plateau` |
+| `combat.jpg` | l'écran de combat contre deux monstres, icônes de capacités | partie préparée `combat-deux-ennemis`, les deux défiés |
+
+`vitrine-plateau` est ajoutée par le fil d'implémentation (`crates/arcanum-persistance/tests/parties_preparees.rs` et
+`docs/verification-manuelle.md`), en état posé : plusieurs tuiles révélées, héros de niveau 7 ou plus (compétences
+acquises, cristaux), trois unités recrutées, figurine voisine d'une cité encore à conquérir. Niveau, unités et cité
+exacts choisis au codage, d'après le contenu (`content/*.ron`) : seul le rendu compte.
 
 ## Illustration du bandeau
 
@@ -203,7 +206,7 @@ Aucun.
   langage de gabarits de plus. Avec un billet par version, la main suffit ; Jekyll se reprendra si le blog grossit.
 - **Q3 — Flux Atom.** Proposé : oui, `feed.xml` écrit à la main (une entrée par billet, vérifiée par C6). Sinon, pas de
   flux : on suit les versions par les releases GitHub (« Watch > Releases »).
-- **Q4 — Captures.** Les quatre du tableau « Captures » te conviennent-elles, ou en préfères-tu d'autres ?
+- **Q4 — Captures.** Tranché (Mathieu, 2026-12-02) : le plateau (héros de niveau élevé, unités, cité proche) et un combat à deux monstres.
 - **Q5 — Premier billet.** L'issue place le blog dans « Contenu attendu » mais aussi dans « Hors périmètre » (« Site
   multipage, blog ») : je lis le second comme antérieur à l'ajout de la section blog, donc le blog est dans le périmètre.
   Proposé : le site ouvre avec un billet « v0.1.0 » (première version publique), puis #73 écrit celui de la v0.2.0.
