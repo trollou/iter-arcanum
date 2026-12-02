@@ -23,7 +23,7 @@ Windows par la SignPath Foundation exclut tout composant non libre (spec #70, Q5
 | `effects/wound.ogg` | 11 male human pain/death sounds : pain1 | Michel Baradari (publié par qubodup) | https://opengameart.org/content/11-male-human-paindeath-sounds | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/combat_end.ogg` | Fantasy Sound Effects Library : Jingle_Achievement_00 | Little Robot Sound Factory | https://opengameart.org/content/fantasy-sound-effects-library | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/conquest.ogg` | Classic fanfare lick | fvcalderan | https://opengameart.org/content/classic-fanfare-lick | CC0 | Mono, qualité 4 |
-| `effects/level_up.ogg` | LevelUp Sound Atmospheric | copyc4t (publié par qubodup) | https://opengameart.org/content/levelup-sound-atmospheric | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
+| `effects/level_up.ogg` | Level up sound effects : orchestra | bart | https://opengameart.org/content/level-up-sound-effects | CC BY 3.0 | Mono, +6 dB (environ −16 LUFS), Ogg Vorbis qualité 4 (spec #17) |
 | `effects/recruit.ogg` | RPG Audio : handleCoins | Kenney | https://kenney.nl/assets/rpg-audio | CC0 | Mono, qualité 4 |
 | `effects/knocked_out.ogg` | 11 male human pain/death sounds : die1 | Michel Baradari (publié par qubodup) | https://opengameart.org/content/11-male-human-paindeath-sounds | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/last_turn.ogg` | Church Bell | qubodup | https://opengameart.org/content/church-bell | CC BY-SA 3.0 | Mono, Ogg Vorbis qualité 4 |
@@ -35,3 +35,13 @@ Windows par la SignPath Foundation exclut tout composant non libre (spec #70, Q5
 | `effects/enemy_defeated.ogg` | 15 monster grunt/pain/death sounds : deathb | Michel Baradari (publié par qubodup) | https://opengameart.org/content/15-monster-gruntpaindeath-sounds | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/spell.ogg` | 8 Magic Attacks : 25_Wind_01 | leohpaz | https://opengameart.org/content/8-magic-attacks | CC BY 4.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/combat_start.ogg` | Fantasy Weapons and Apparel SFX Library : sword-knife-clash-06 | Vehicle | https://opengameart.org/content/fantasy-weapons-and-apparel-sfx-library | CC0 | Mono, Ogg Vorbis qualité 4 |
+| `effects/turn_end_1.ogg` | Page Flips : page_flip_01 | Wandering Door Games | https://opengameart.org/content/page-flips | CC BY-SA 4.0 | Mono, crête ramenée à −6 dB, Ogg Vorbis qualité 4 |
+| `effects/turn_end_2.ogg` | Page Flips : page_flip_02 | Wandering Door Games | https://opengameart.org/content/page-flips | CC BY-SA 4.0 | Mono, crête ramenée à −6 dB, Ogg Vorbis qualité 4 |
+| `effects/heal.ogg` | 8 Heals and Buffs SFX : 02_Heal_02 | leohpaz | https://opengameart.org/content/8-heals-and-buffs-sfx | CC BY 4.0 | Mono, environ −16 LUFS, Ogg Vorbis qualité 4 |
+| `effects/click_1.ogg` | 51 UI sound effects : switch2 | Kenney | https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks | CC0 | Mono, crête ramenée à −8 dB, Ogg Vorbis qualité 4 |
+| `effects/click_2.ogg` | 51 UI sound effects : switch7 | Kenney | https://opengameart.org/content/51-ui-sound-effects-buttons-switches-and-clicks | CC0 | Mono, crête ramenée à −8 dB, Ogg Vorbis qualité 4 |
+| `ambience/forest.ogg` | Forest Ambience | TinyWorlds | https://opengameart.org/content/forest-ambience | CC0 | Ramené à environ −25 LUFS, Ogg Vorbis qualité 4 |
+| `ambience/swamp.ogg` | Nature Ambient Pack Vol 1 : Swamp | JC Sounds | https://opengameart.org/content/jc-sounds-nature-ambient-pack-vol-1 | CC BY 4.0 | Ramené à environ −25 LUFS, Ogg Vorbis qualité 4 |
+| `ambience/arid.ogg` | Nature Ambient Pack Vol 1 : Desert Wind | JC Sounds | https://opengameart.org/content/jc-sounds-nature-ambient-pack-vol-1 | CC BY 4.0 | Ramené à environ −25 LUFS, Ogg Vorbis qualité 4 |
+| `music/city_combat.ogg` | Determined Pursuit (epic orchestra loop) | Emma_MA | https://opengameart.org/content/determined-pursuit-epic-orchestra-loop | CC0 | Converti en Ogg Vorbis (qualité 4) |
+| `effects/burn.ogg` | Female screams : 2 et 3 ; Aargh! (male screams) : aargh3 et aargh6 | congusbongus | https://opengameart.org/content/female-screams ; https://opengameart.org/content/aargh-male-screams | CC BY 3.0 | Mélange des quatre cris décalés (0 ; 0,25 ; 0,7 ; 1,1 s), fondu de sortie, mono, environ −16 LUFS, Ogg Vorbis qualité 4 |

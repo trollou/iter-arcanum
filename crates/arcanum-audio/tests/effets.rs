@@ -3,17 +3,17 @@
 
 use std::time::Duration;
 
-use arcanum_audio::{AudioCommand, AudioDirector, Cue, Outcome, SoundSituation};
+use arcanum_audio::{AudioCommand, AudioDirector, Cue, Landscape, Outcome, SoundSituation};
 use arcanum_core::TimeOfDay::{Day, Night};
 use arcanum_core::{
-    BasicAction, CardId, CardPlay, DeedCard, Effect, Enemy, EnemyToken, GameConfig, GameEndReason,
-    Hero, Hex, PlayerEvent, PlayerId, Scenario, SidewaysEffect, Spell, TileId, TilePosition, Unit,
-    UnitCard,
+    BasicAction, CardId, CardPlay, CommonCard, DeedCard, Effect, Enemy, EnemyToken, GameConfig,
+    GameEndReason, Hero, Hex, Offer, PlayerEvent, PlayerId, Scenario, SidewaysEffect, Spell,
+    TileId, TilePosition, Unit, UnitCard,
 };
 
 const STEP: Duration = Duration::from_millis(150);
 const SOLO: PlayerId = PlayerId::SOLO;
-const EXPLORATION: SoundSituation = SoundSituation::Exploration(Day);
+const EXPLORATION: SoundSituation = SoundSituation::Exploration(Day, Some(Landscape::Open));
 
 /// Le directeur déjà en exploration de jour : seules les commandes d'effets restent à voir.
 fn director() -> AudioDirector {
@@ -373,4 +373,181 @@ fn game_ended_plays_victory_or_defeat() {
             "{situation:?}"
         );
     }
+}
+
+// --- Spec #17 : sons manquants (C1 à C7) ---
+
+fn spell_card() -> CardId {
+    CardId::new(DeedCard::Spell(Spell::Demolish), 1)
+}
+
+fn turn_ended(player: PlayerId) -> PlayerEvent {
+    PlayerEvent::TurnEnded { player }
+}
+
+fn unit_healed() -> PlayerEvent {
+    PlayerEvent::UnitHealed {
+        player: SOLO,
+        unit: unit(),
+        cost: 1,
+    }
+}
+
+#[test]
+fn turn_end_sounds() {
+    // Spec #17, C1
+    assert_eq!(
+        cue_names(EXPLORATION, &[turn_ended(SOLO)]),
+        vec![Cue::TurnEnd]
+    );
+}
+
+#[test]
+fn round_end_only_owl() {
+    // Spec #17, C2 (Q2) : la fin de manche n'a que le hibou, la fin de tour se tait.
+    let events = [
+        turn_ended(SOLO),
+        PlayerEvent::RoundEnded { round: 1 },
+        PlayerEvent::RoundStarted {
+            round: 2,
+            time_of_day: Night,
+        },
+    ];
+    assert_eq!(cue_names(EXPLORATION, &events), vec![Cue::Owl]);
+}
+
+#[test]
+fn healing_sounds() {
+    // Spec #17, C3 (Q5) : héros ou unité, quelle que soit la source ; l'achat seul se tait.
+    let healed = PlayerEvent::WoundsHealed {
+        player: SOLO,
+        wounds: vec![wound()],
+    };
+    assert_eq!(cue_names(EXPLORATION, &[healed]), vec![Cue::Heal]);
+    assert_eq!(cue_names(EXPLORATION, &[unit_healed()]), vec![Cue::Heal]);
+    let bought = PlayerEvent::HealingBought {
+        player: SOLO,
+        cost: 3,
+    };
+    assert_eq!(cue_names(EXPLORATION, &[bought]), vec![]);
+}
+
+#[test]
+fn buying_sounds_like_recruiting() {
+    // Spec #17, C4 (Q6) : tout achat avec de l'influence sonne comme un recrutement.
+    let purchases = [
+        PlayerEvent::SpellBought {
+            player: SOLO,
+            card: spell_card(),
+            cost: 7,
+        },
+        PlayerEvent::AdvancedActionBought {
+            player: SOLO,
+            card: spell_card(),
+            cost: 6,
+        },
+        PlayerEvent::ArtifactBought {
+            player: SOLO,
+            cost: 12,
+        },
+    ];
+    for event in purchases {
+        assert_eq!(
+            cue_names(EXPLORATION, std::slice::from_ref(&event)),
+            vec![Cue::Recruit],
+            "{event:?}"
+        );
+    }
+    // Une carte gagnée sans achat (récompense) reste muette.
+    let gained = PlayerEvent::OfferCardGained {
+        player: SOLO,
+        offer: Offer::Spells,
+        card: CommonCard::Deed(spell_card()),
+        to: Default::default(),
+    };
+    assert_eq!(cue_names(EXPLORATION, &[gained]), vec![]);
+}
+
+#[test]
+fn burning_and_plundering_sound() {
+    // Spec #17, C5 (Q7) : un seul son de flammes, à la victoire sur le gardien du monastère.
+    let burned = PlayerEvent::MonasteryBurned {
+        player: SOLO,
+        hex: hex(),
+    };
+    let plundered = PlayerEvent::VillagePlundered { player: SOLO };
+    let started = PlayerEvent::MonasteryBurnStarted {
+        player: SOLO,
+        hex: hex(),
+    };
+    assert_eq!(cue_names(EXPLORATION, &[burned]), vec![Cue::Burn]);
+    assert_eq!(cue_names(EXPLORATION, &[plundered]), vec![Cue::Burn]);
+    assert_eq!(cue_names(EXPLORATION, &[started]), vec![]);
+}
+
+#[test]
+fn two_unit_heals_give_one_heal() {
+    // Spec #17, C6 : un même effet une fois par image (spec 081, C13).
+    let events = [unit_healed(), unit_healed()];
+    assert_eq!(cue_names(EXPLORATION, &events), vec![Cue::Heal]);
+}
+
+#[test]
+fn other_players_turn_end_is_silent() {
+    // Spec #17, C7 : le fantôme ne fait pas de bruit (spec 081, C17).
+    assert_eq!(cue_names(EXPLORATION, &[turn_ended(PlayerId(1))]), vec![]);
+}
+
+// --- Spec #17 : clics (C8 à C11) ---
+
+/// Les effets d'une image après `clicks` clics de bouton.
+fn cue_names_after_clicks(clicks: usize, events: &[PlayerEvent]) -> Vec<Cue> {
+    let mut director = director();
+    for _ in 0..clicks {
+        director.clicked();
+    }
+    cues(&director.update(EXPLORATION, events))
+        .into_iter()
+        .map(|(cue, _, _)| cue)
+        .collect()
+}
+
+#[test]
+fn click_sounds() {
+    // Spec #17, C8 et C9 : un `Click` par image, quel que soit le nombre de clics.
+    assert_eq!(cue_names_after_clicks(1, &[]), vec![Cue::Click]);
+    assert_eq!(cue_names_after_clicks(2, &[]), vec![Cue::Click]);
+}
+
+#[test]
+fn click_yields_to_game_effect() {
+    // Spec #17, C10 : « Recruter » cliqué ne donne que les pièces.
+    let recruited = PlayerEvent::UnitRecruited {
+        player: SOLO,
+        unit: unit(),
+        cost: 4,
+    };
+    assert_eq!(cue_names_after_clicks(1, &[recruited]), vec![Cue::Recruit]);
+}
+
+#[test]
+fn click_is_heard_once() {
+    // Spec #17, C8 : le clic signalé sonne à l'image qui suit, pas aux suivantes ; sans clic
+    // (un raccourci clavier, C11), rien.
+    let mut director = director();
+    director.clicked();
+    director.update(EXPLORATION, &[]);
+    assert_eq!(cues(&director.update(EXPLORATION, &[])), vec![]);
+    assert_eq!(cue_names_after_clicks(0, &[]), vec![]);
+}
+
+#[test]
+fn level_up_still_plays_level_up() {
+    // Spec #17, C18 : seul le fichier change, sous le même nom.
+    let gained = PlayerEvent::LevelGained {
+        player: SOLO,
+        level: 3,
+    };
+    assert_eq!(cue_names(EXPLORATION, &[gained]), vec![Cue::LevelUp]);
+    assert_eq!(Cue::LevelUp.file_stem(), "level_up");
 }

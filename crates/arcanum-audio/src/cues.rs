@@ -42,7 +42,16 @@ pub(crate) fn cue_of(event: &PlayerEvent, situation: SoundSituation) -> Option<C
         E::SiteConquered { player, .. } => (Some(*player), Cue::Conquest),
         E::CityConquered { leader, .. } => (Some(*leader), Cue::Conquest),
         E::LevelGained { player, .. } => (Some(*player), Cue::LevelUp),
-        E::UnitRecruited { player, .. } => (Some(*player), Cue::Recruit),
+        // Tout achat avec de l'influence sonne comme un recrutement (spec #17, Q6).
+        E::UnitRecruited { player, .. }
+        | E::AdvancedActionBought { player, .. }
+        | E::SpellBought { player, .. }
+        | E::ArtifactBought { player, .. } => (Some(*player), Cue::Recruit),
+        E::TurnEnded { player } => (Some(*player), Cue::TurnEnd),
+        E::WoundsHealed { player, .. } | E::UnitHealed { player, .. } => (Some(*player), Cue::Heal),
+        E::MonasteryBurned { player, .. } | E::VillagePlundered { player } => {
+            (Some(*player), Cue::Burn)
+        }
         E::KnockedOut { player, .. } => (Some(*player), Cue::KnockedOut),
         E::LastTurnAnnounced { player } => (Some(*player), Cue::LastTurn),
         E::GameEnded { .. } => (

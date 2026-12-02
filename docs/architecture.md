@@ -233,8 +233,8 @@ Le son écoute la partie et ne décide rien (spec 081, ADR 0010). Règles : `.cl
 
 | Module | Contenu |
 |---|---|
-| `lib.rs` | Types : `Music`, `Ambience`, `Cue` (les dix-neuf effets, `Cue::ALL` dans l'ordre de priorité), `SoundCategory`, `SoundSituation` (`Title`, `Exploration`, `Combat`, `GameOver` avec `Outcome`), `Fade`, `AudioCommand`. |
-| `director.rs` | `AudioDirector` (pur, testé) : `update(situation, &[PlayerEvent])` rend les ordres d'une image (musique et ambiance à chaque changement de situation, fondus de `fade(depuis, vers)` ; effets une fois par image, les pas un par case espacés de `step_interval`, quatre au plus) ; `preview(catégorie)` (échantillon du curseur tenu) ; `set_volume`. |
+| `lib.rs` | Types : `Music` (`CityCombat` pour l'assaut d'une cité, spec #17), `Ambience` (jour par paysage : `Day` des plaines et collines, `Forest`, `Swamp`, `Arid` ; une seule `Night`), `Cue` (les vingt-trois effets, `Cue::ALL` dans l'ordre de priorité, `Click` en dernier), `SoundCategory`, `Landscape` (`Landscape::of(terrain)`, aucun pour lac, montagne et mer), `Battle` (`Field`, `CityAssault`), `SoundSituation` (`Title`, `Exploration(moment, paysage)`, `Combat(moment, paysage, combat)`, `GameOver` avec `Outcome` ; `ambience(en cours)` garde l'ambiance de jour en place sans paysage), `Fade`, `AudioCommand`. |
+| `director.rs` | `AudioDirector` (pur, testé) : `update(situation, &[PlayerEvent])` rend les ordres d'une image (musique et ambiance à chaque changement de situation, fondus de `fade(depuis, vers)` ; effets une fois par image, les pas un par case espacés de `step_interval`, quatre au plus ; `TurnEnd` tu quand `RoundEnded` est dans l'image ; `clicked()` signale un bouton cliqué, `Click` à l'image suivante sauf autre effet, spec #17) ; `preview(catégorie)` (échantillon du curseur tenu) ; `set_volume`. |
 | `cues.rs` | `cue_of(événement, situation)` : la table des effets de la spec (joueur `SOLO` seul, sauf `GameEnded`). |
 | `bank.rs` | `SoundBank::scan(dossier)` : `music/`, `ambience/`, `effects/` (variantes `_N`, à tour de rôle par le `nth` du directeur) ; un fichier manquant n'est pas une erreur (un `warn` par effet). |
 | `licenses.rs` | `check_licenses` : chaque `.ogg` de `assets/sounds/` a sa ligne dans `LICENSES.md`, licence permise (`FREE_LICENSES` ; `NON_COMMERCIAL_LICENSES` refusées avec leur nom, spec #70). |
@@ -242,7 +242,8 @@ Le son écoute la partie et ne décide rien (spec 081, ADR 0010). Règles : `.cl
 
 Branchement dans arcanum-ui : `ClientSession::take_heard_events` (événements filtrés pour `SOLO`, apparus depuis l'appel d'avant ;
 rien après un retour en arrière ou un chargement) et `sound_situation` (`sound.rs`) ; `IterArcanumApp::logic` appelle
-`director.update` après `run_frame` et passe les ordres au lecteur. Volumes : `Command::SetVolume` (pendant le glissé) et
+`director.update` après `run_frame` et passe les ordres au lecteur ; `IterArcanumApp::ui` compte les boutons cliqués
+de l'image dans les sorties d'egui (`button_clicks`, `OutputEvent::Clicked` d'un `Role::Button`) et appelle `director.clicked()` (spec #17). Volumes : `Command::SetVolume` (pendant le glissé) et
 `SaveVolumes` (au lâcher, ou 1 s après le dernier changement au clavier), demandes `WindowRequest::Volumes` et `Preview`.
 
 ### Recette : ajouter un effet sonore

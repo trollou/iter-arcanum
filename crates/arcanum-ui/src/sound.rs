@@ -2,8 +2,8 @@
 //! la vue et dans l'écran, jamais dans les événements : elle se rattrape d'elle-même après un
 //! retour en arrière, un chargement ou une nouvelle partie.
 
-use arcanum_audio::{Outcome, SoundSituation};
-use arcanum_core::{GameEndReason, PlayerView, ScenarioId};
+use arcanum_audio::{Battle, Landscape, Outcome, SoundSituation};
+use arcanum_core::{Feature, GameEndReason, PlayerView, ScenarioId, Site};
 
 /// La situation d'une partie vue par le joueur ; `title` : écran de lancement ou de nouvelle
 /// partie par-dessus.
@@ -12,16 +12,35 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool) -> SoundSituation {
         return SoundSituation::Title;
     };
     let time = view.time_of_day;
+    // La case du héros : son paysage (spec #17, Q1) ; une cité pendant le combat, c'est l'assaut
+    // (le héros y entre, spec 062).
+    let space = view.figure.and_then(|hex| view.map.space(hex));
+    let landscape = space.and_then(|space| Landscape::of(space.terrain));
     if let Some(reason) = view.game_end {
         let scenario = view.scenario.as_ref().map(|scenario| scenario.id());
         SoundSituation::GameOver(time, game_outcome(scenario, reason))
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
     } else if view.combat.as_ref().is_some_and(|combat| !combat.ended) {
-        SoundSituation::Combat(time)
+        let battle = match space.and_then(|space| space.feature) {
+            Some(Feature::Site(Site::City(_))) => Battle::CityAssault,
+            _ => Battle::Field,
+        };
+        SoundSituation::Combat(time, landscape, battle)
     } else {
-        SoundSituation::Exploration(time)
+        SoundSituation::Exploration(time, landscape)
     }
+}
+
+/// Spec #17 (Q4) : les boutons cliqués dans une image, lus dans les sorties d'egui. Ni les
+/// raccourcis clavier, ni le survol, ni les cases du plateau, qui ne sont pas des boutons.
+pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
+    events
+        .iter()
+        .filter(|event| {
+            matches!(event, egui::output::OutputEvent::Clicked(info) if info.role == egui::Role::Button)
+        })
+        .count()
 }
 
 /// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28).

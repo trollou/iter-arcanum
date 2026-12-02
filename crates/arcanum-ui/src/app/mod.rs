@@ -16,7 +16,8 @@ use eframe::egui::{
 use crate::{
     BOARD_BACKGROUND, BoardCamera, ClientSession, Illustration, IllustrationIndex, ImageId,
     ImageLoad, ImagePaint, ImageWarnings, KEY_BINDINGS, KeyModifier, SourceLine, WALK_STEP_SECONDS,
-    WindowRequest, catalog_or_empty, illustration_paint, image_paint, image_uri, svg_size,
+    WindowRequest, button_clicks, catalog_or_empty, illustration_paint, image_paint, image_uri,
+    svg_size,
 };
 
 /// Fixe le thème sombre, celui pour lequel le jeu est dessiné, quel que soit celui du système :
@@ -325,6 +326,11 @@ impl eframe::App for IterArcanumApp {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
         }
         self.screen(ui);
+        // Spec #17 (Q4) : les boutons cliqués de l'image sonnent à la suivante, avec les
+        // événements qu'ils ont produits.
+        if ctx.output(|output| button_clicks(&output.events)) > 0 {
+            self.director.clicked();
+        }
         // Les demandes de la session, transmises à la fenêtre (C11 à C13).
         for request in self.client.take_window_requests() {
             match request {
