@@ -107,6 +107,17 @@ fn our_images_are_accepted() {
     );
 }
 
+// C1 — Spec #112 : les images du site (captures, bandeau) sont des nôtres, comme celles de assets/.
+#[test]
+fn site_images_are_allowed() {
+    assert_eq!(
+        forbidden_file_reasons("site/images/map.jpg", 250_000),
+        Vec::<&str>::new()
+    );
+    assert!(!forbidden_file_reasons("site/notes.pdf", 10_000).is_empty());
+    assert!(!forbidden_file_reasons("site/scan.jpg", 10_000).is_empty());
+}
+
 #[test]
 fn large_file_is_refused() {
     assert!(!forbidden_file_reasons("assets/sounds/music/long.ogg", MAX_SIZE + 1).is_empty());
