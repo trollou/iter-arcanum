@@ -464,7 +464,7 @@ fn defeated_enemy_space_shows_plain_terrain() {
             .iter()
             .all(|overlay| !(overlay.hex == ORCS_2 && overlay.kind == OverlayKind::Rampaging))
     );
-    assert_eq!(screen.hover_lines[..2], ["Tuile de campagne 2", "Colline"]);
+    assert_eq!(screen.hover_lines[..1], ["Colline"]);
     assert!(
         screen
             .hover_lines

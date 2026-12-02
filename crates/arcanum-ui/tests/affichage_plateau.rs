@@ -456,7 +456,7 @@ fn every_board_image_exists() {
 
 // --- Survol ---
 
-// Spec 011, C23.
+// Spec 011, C23 ; issue #113 : le site et son terrain sur une ligne, sans la tuile.
 #[test]
 fn hovering_portal_lists_its_content() {
     let demo = demo_board();
@@ -466,12 +466,7 @@ fn hovering_portal_lists_its_content() {
     assert_eq!(screen.hovered.map(|hovered| hovered.hex), Some(Hex::ORIGIN));
     assert_eq!(
         screen.hover_lines,
-        vec![
-            "Tuile de départ (face A)",
-            "Plaine",
-            "Portail",
-            "Votre héros"
-        ]
+        vec!["Portail en plaine", "Votre héros"]
     );
 }
 
@@ -484,7 +479,7 @@ fn hovering_a_mine_names_its_color() {
     let (screen, _) = demo_screen(Some(hex_on_screen(&camera, hex)));
     assert_eq!(
         screen.hover_lines,
-        vec!["Tuile royaume 8", "Colline", "Mine rouge"]
+        vec!["Mine rouge sur une colline"]
     );
 }
 
