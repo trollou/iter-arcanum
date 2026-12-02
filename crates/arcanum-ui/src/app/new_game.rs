@@ -7,7 +7,7 @@ use eframe::egui::{
 };
 
 use super::IterArcanumApp;
-use super::widgets::card_color;
+use super::widgets::{card_color, styled_rich_text};
 use crate::{
     Button, Command, HeroSheet, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
     SEED_MAX_CHARS, ScenarioSheet, SheetSection, hover_text,
@@ -226,6 +226,7 @@ impl IterArcanumApp {
                         .color(GOLD),
                 );
                 ui.add_space(6.0);
+                let catalog = &self.catalog;
                 ui.columns(sheet.own_cards.len().max(1), |columns| {
                     for (ui, card) in columns.iter_mut().zip(&sheet.own_cards) {
                         let response = Frame::NONE
@@ -255,9 +256,9 @@ impl IterArcanumApp {
                                         );
                                     });
                                     ui.add_space(6.0);
-                                    effect_block(ui, &card.basic_title, &card.basic);
+                                    effect_block(ui, &card.basic_title, &card.basic, catalog);
                                     ui.add_space(6.0);
-                                    effect_block(ui, &card.strong_title, &card.strong);
+                                    effect_block(ui, &card.strong_title, &card.strong, catalog);
                                 });
                             })
                             .response;
@@ -632,29 +633,21 @@ fn section(ui: &mut egui::Ui, section: &SheetSection) {
 }
 
 /// Un effet de carte propre : titre en petites capitales, puis le texte.
-fn effect_block(ui: &mut egui::Ui, title: &str, text: &str) {
+fn effect_block(ui: &mut egui::Ui, title: &str, text: &str, catalog: &Catalog) {
     ui.label(
         RichText::new(title.to_uppercase())
             .size(12.0)
             .strong()
             .color(CAPTION),
     );
-    ui.add(egui::Label::new(RichText::new(text).size(15.0).color(BODY)).wrap());
+    let text = effect_text(ui.style(), text, catalog);
+    ui.add(egui::Label::new(text).wrap());
 }
 
 /// Le texte d'un effet de carte propre : mots de couleur colorés comme ailleurs (`rich_text`),
 /// le reste à la taille et dans la couleur de la fiche (issue #151).
 fn effect_text(style: &egui::Style, text: &str, catalog: &Catalog) -> egui::text::LayoutJob {
-    // Squelette : le comportement fautif d'avant (texte brut), pour un rouge sur assertion.
-    let _ = catalog;
-    let mut job = egui::text::LayoutJob::default();
-    RichText::new(text).size(15.0).color(BODY).append_to(
-        &mut job,
-        style,
-        egui::FontSelection::Default,
-        egui::Align::Center,
-    );
-    job
+    styled_rich_text(style, text, catalog, 15.0, BODY)
 }
 
 #[cfg(test)]
