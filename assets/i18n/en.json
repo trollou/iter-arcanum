@@ -61,7 +61,6 @@
         "gain": "End your turn here: +1 {color} crystal",
         "full": "You already have 3 crystals of this color: nothing to gain here."
       },
-      "enemy_space": "Space occupied by a rampaging enemy",
       "provokes": "Provokes: {enemies}",
       "assault": "⚔ Assault: Reputation −1, mandatory combat",
       "defender_fortified": "[[fortified]]Fortified defender: siege only at range",
@@ -93,7 +92,8 @@
         "offer_green": "Buy Advanced Actions here: 6 Influence",
         "hand_limit": "End your turn here or next to it: Hand limit +1, +2 for the Leader"
       },
-      "core_on_coastline": "No core tile on the coastline: explore a space further inland"
+      "core_on_coastline": "No core tile on the coastline: explore a space further inland",
+      "site_on_terrain": "{site} {location}"
     },
     "action": {
       "challenge": "Challenge",
@@ -105,39 +105,42 @@
       "tribute": "Tribute"
     }
   },
-  "tile": {
-    "starting_a": "Starting tile (side A)",
-    "starting_b": "Starting tile (side B)",
-    "countryside": "Countryside tile {number}",
-    "core": "Core tile {number}"
-  },
   "terrain": {
     "plains": {
-      "name": "Plains"
+      "name": "Plains",
+      "location": "on the plains"
     },
     "hills": {
-      "name": "Hills"
+      "name": "Hills",
+      "location": "on the hills"
     },
     "forest": {
-      "name": "Forest"
+      "name": "Forest",
+      "location": "in the forest"
     },
     "wasteland": {
-      "name": "Wasteland"
+      "name": "Wasteland",
+      "location": "in the wasteland"
     },
     "desert": {
-      "name": "Desert"
+      "name": "Desert",
+      "location": "in the desert"
     },
     "swamp": {
-      "name": "Swamp"
+      "name": "Swamp",
+      "location": "in the swamp"
     },
     "lake": {
-      "name": "Lake"
+      "name": "Lake",
+      "location": "on a lake"
     },
     "mountain": {
-      "name": "Mountain"
+      "name": "Mountain",
+      "location": "in the mountains"
     },
     "sea": {
-      "name": "Coast"
+      "name": "Coast",
+      "location": "on the coast"
     }
   },
   "site": {
@@ -298,9 +301,8 @@
       "white": "city"
     },
     "token": "{name} ({group})",
-    "values": "armor {armor}, attack {attack}, fame {fame}",
+    "values": "[[armor]]{armor} {attack} [[fame]]{fame}",
     "description": "{token}: {values}",
-    "summon": "summon",
     "abilities": "Abilities: {list}",
     "resistances": "Resistances: {list}",
     "ability": {
@@ -316,7 +318,19 @@
       "ice": "ice",
       "cold_fire": "cold fire"
     },
-    "face_down": "face-down defender ({group})"
+    "face_down": "face-down defender ({group})",
+    "attack": {
+      "physical": "[[attack]]{value}",
+      "fire": "[[fire_attack]]{value}",
+      "ice": "[[ice_attack]]{value}",
+      "cold_fire": "[[cold_fire_attack]]{value}",
+      "summon": "[[summon]]summon"
+    },
+    "resistance": {
+      "physical": "[[physical_resistance]]physical",
+      "fire": "[[fire_resistance]]fire",
+      "ice": "[[ice_resistance]]ice"
+    }
   },
   "scenario": {
     "sandbox": {

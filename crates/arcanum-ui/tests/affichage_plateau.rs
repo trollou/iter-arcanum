@@ -464,10 +464,7 @@ fn hovering_portal_lists_its_content() {
     let cursor = hex_on_screen(&camera, Hex::ORIGIN);
     let (screen, _) = demo_screen(Some(cursor));
     assert_eq!(screen.hovered.map(|hovered| hovered.hex), Some(Hex::ORIGIN));
-    assert_eq!(
-        screen.hover_lines,
-        vec!["Portail en plaine", "Votre héros"]
-    );
+    assert_eq!(screen.hover_lines, vec!["Portail en plaine", "Votre héros"]);
 }
 
 // Spec 011, C25.
@@ -477,10 +474,7 @@ fn hovering_a_mine_names_its_color() {
     let camera = BoardCamera::initial(&demo.map, area());
     let hex = demo_hex(TileId::Core(8), Some(Direction::NE));
     let (screen, _) = demo_screen(Some(hex_on_screen(&camera, hex)));
-    assert_eq!(
-        screen.hover_lines,
-        vec!["Mine rouge sur une colline"]
-    );
+    assert_eq!(screen.hover_lines, vec!["Mine rouge sur une colline"]);
 }
 
 // Spec 037, C3 (remplace la spec 011, C26) : rien à décrire, donc pas d'infobulle.

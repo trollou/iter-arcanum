@@ -380,7 +380,12 @@ fn board_shows_burned_monastery() {
             .iter()
             .any(|overlay| overlay.kind == OverlayKind::Flag)
     );
-    assert!(before.hover_lines.contains(&"Monastère".to_string()));
+    assert!(
+        before
+            .hover_lines
+            .iter()
+            .any(|line| line == "Monastère en plaine")
+    );
     let after = board(&burned(intact), Some(MONASTERY), &catalog);
     let shields: Vec<_> = after
         .overlays
@@ -392,11 +397,16 @@ fn board_shows_burned_monastery() {
     assert!(
         after
             .hover_lines
-            .contains(&"Monastère incendié".to_string()),
+            .contains(&"Monastère incendié en plaine".to_string()),
         "{:?}",
         after.hover_lines
     );
-    assert!(!after.hover_lines.contains(&"Monastère".to_string()));
+    assert!(
+        !after
+            .hover_lines
+            .iter()
+            .any(|line| line == "Monastère en plaine")
+    );
 }
 
 // --- Récompense ---

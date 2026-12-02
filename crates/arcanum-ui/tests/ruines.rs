@@ -273,7 +273,7 @@ fn hover_describes_ruins() {
     let lines = |ruins: Ruins| hover(&ruins.state(), RUINS, &catalog);
 
     let altar = lines(Ruins::default());
-    assert!(altar.contains(&"Ruines".to_string()), "{altar:?}");
+    assert!(altar.contains(&"Ruines en forêt".to_string()), "{altar:?}");
     assert!(
         altar.contains(&"Autel : offrande de 3 mana <blue>bleu</blue> pour 7 Gloire".to_string())
     );
@@ -516,7 +516,9 @@ fn fulfilled_ruins_show_a_flag() {
         && overlay.kind == OverlayKind::Flag
         && overlay.image == flag_image(hero)));
     assert!(
-        screen.hover_lines.contains(&"Ruines conquises".to_string()),
+        screen
+            .hover_lines
+            .contains(&"Ruines conquises en forêt".to_string()),
         "{:?}",
         screen.hover_lines
     );

@@ -196,7 +196,7 @@ pub enum ValuePiece {
 /// Les noms des repères d'icône `[[nom]]` d'un libellé, et leur icône : capacités des ennemis
 /// (spec #27, Q3 et Q4), puis points des textes de cartes, nommés comme leurs clés `effect.*`
 /// (spec #68, Q2).
-pub const ICON_MARKERS: [(&str, Icon); 26] = [
+pub const ICON_MARKERS: [(&str, Icon); 29] = [
     ("fortified", Icon::Ability(EnemyAbility::Fortified)),
     ("swift", Icon::Ability(EnemyAbility::Swift)),
     ("brutal", Icon::Ability(EnemyAbility::Brutal)),
@@ -256,6 +256,13 @@ pub const ICON_MARKERS: [(&str, Icon); 26] = [
     ("fire_block", Icon::Block(Element::Fire)),
     ("ice_block", Icon::Block(Element::Ice)),
     ("cold_fire_block", Icon::Block(Element::ColdFire)),
+    // Issue #113 : les résistances d'un ennemi dans l'infobulle du plateau.
+    (
+        "physical_resistance",
+        Icon::Resistance(Resistance::Physical),
+    ),
+    ("fire_resistance", Icon::Resistance(Resistance::Fire)),
+    ("ice_resistance", Icon::Resistance(Resistance::Ice)),
 ];
 
 const fn attack_marker(kind: AttackKind, element: Element) -> Icon {

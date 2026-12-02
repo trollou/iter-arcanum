@@ -1483,27 +1483,31 @@ fn hover_lines(
     content: SpaceContent,
     catalog: &Catalog,
 ) -> Vec<String> {
-    let position = TilePosition::containing(hex);
     let mut lines = vec![];
-    if let Some((_, tile)) = input.map.tiles().find(|(placed, _)| *placed == position) {
-        lines.push(tile_name(tile, catalog));
-    }
-    lines.push(catalog.text(terrain_key(content.terrain)));
+    // Issue #113 : ni la tuile, ni le terrain seul quand un site le précise (« Portail en plaine »).
+    let terrain = catalog.text(terrain_key(content.terrain));
     // Un défenseur n'est pas un ennemi errant : le site reste nommé (spec 043).
     let token = first_token(input, hex);
     let rampaging = token.filter(|_| !holds_site_tokens(input, hex));
     if let Some(token) = rampaging {
         // Le jeton remplace le symbole imprimé (spec 030, C23).
+        lines.push(terrain);
         lines.extend(token_lines(token, catalog));
     } else if let Some(city) = input.cities.get(&hex) {
         // Spec 062, Q3 : tout ce qui concerne une cité se lit dans son infobulle (C37).
-        lines.extend(city_tooltip_lines(input, hex, city, catalog));
+        lines.extend(city_tooltip_lines(
+            input,
+            hex,
+            city,
+            content.terrain,
+            catalog,
+        ));
     } else if let Some(feature) = content
         .feature
         .filter(|feature| printed_feature_shown(*feature))
     {
         let marked = input.shields.contains_key(&hex);
-        lines.push(match feature {
+        let site = match feature {
             // Spec 045, Q6 : une ruine marquée d'un Bouclier est conquise (drapeau à l'écran).
             Feature::Site(Site::Ruins) if marked => catalog.text("site.conquered.ruins"),
             // Spec 044 : un site d'aventure marqué d'un Bouclier est conquis.
@@ -1517,7 +1521,8 @@ fn hover_lines(
             Feature::Site(Site::Keep) if marked => catalog.text("site.conquered.keep"),
             Feature::Site(Site::MageTower) if marked => catalog.text("site.conquered.mage_tower"),
             _ => catalog.text(feature_key(feature)),
-        });
+        };
+        lines.push(site_on_terrain(&site, content.terrain, catalog));
         if feature == Feature::Site(Site::Ruins) {
             lines.extend(ruin_lines(input, hex, catalog));
         } else if let Some(site) = adventure_site(input, hex) {
@@ -1532,6 +1537,8 @@ fn hover_lines(
         } else if let Some(token) = token {
             lines.extend(token_lines(token, catalog));
         }
+    } else {
+        lines.push(terrain);
     }
     // MKUE p. 11, 4.b : finir le tour sur une mine rapporte un cristal, sauf couleur pleine.
     if let (Some(inventory), Some(color)) = (input.inventory, mine_color(input.map, hex)) {
@@ -1547,9 +1554,8 @@ fn hover_lines(
     if input.figure == Some(hex) {
         lines.push(catalog.text("board.hover.hero"));
     }
-    if rampaging.is_some() {
-        lines.push(catalog.text("board.hover.enemy_space"));
-    } else if let Some(movement) = input.movement {
+    // Issue #113 : une case d'ennemi errant se reconnaît au jeton, sans ligne de plus.
+    if let Some(movement) = input.movement.filter(|_| rampaging.is_none()) {
         lines.extend(move_lines(input, routes, movement, hex, content, catalog));
     }
     lines
@@ -1562,16 +1568,15 @@ fn city_tooltip_lines(
     input: &BoardInput<'_>,
     hex: Hex,
     city: &CityState,
+    terrain: Terrain,
     catalog: &Catalog,
 ) -> Vec<String> {
     let color = city.color;
+    let name = catalog.text(feature_key(Feature::Site(Site::City(color))));
     let mut lines = vec![catalog.format(
         "board.hover.city.level",
         &[
-            (
-                "city",
-                &catalog.text(feature_key(Feature::Site(Site::City(color)))),
-            ),
+            ("city", &site_on_terrain(&name, terrain, catalog)),
             ("level", &city.level.to_string()),
         ],
     )];
@@ -1739,14 +1744,29 @@ fn move_lines(
     lines
 }
 
-fn tile_name(tile: TileId, catalog: &Catalog) -> String {
-    match tile {
-        TileId::StartingA => catalog.text("tile.starting_a"),
-        TileId::StartingB => catalog.text("tile.starting_b"),
-        TileId::Countryside(number) => {
-            catalog.format("tile.countryside", &[("number", &number.to_string())])
-        }
-        TileId::Core(number) => catalog.format("tile.core", &[("number", &number.to_string())]),
+/// « Portail en plaine » : un site et son terrain sur une ligne (issue #113).
+fn site_on_terrain(site: &str, terrain: Terrain, catalog: &Catalog) -> String {
+    catalog.format(
+        "board.hover.site_on_terrain",
+        &[
+            ("site", site),
+            ("location", &catalog.text(location_key(terrain))),
+        ],
+    )
+}
+
+/// « en plaine », « sur une colline » : le terrain derrière le nom d'un site (issue #113).
+fn location_key(terrain: Terrain) -> &'static str {
+    match terrain {
+        Terrain::Plains => "terrain.plains.location",
+        Terrain::Hills => "terrain.hills.location",
+        Terrain::Forest => "terrain.forest.location",
+        Terrain::Wasteland => "terrain.wasteland.location",
+        Terrain::Desert => "terrain.desert.location",
+        Terrain::Swamp => "terrain.swamp.location",
+        Terrain::Lake => "terrain.lake.location",
+        Terrain::Mountain => "terrain.mountain.location",
+        Terrain::Sea => "terrain.sea.location",
     }
 }
 

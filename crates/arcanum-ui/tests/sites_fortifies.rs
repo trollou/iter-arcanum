@@ -186,7 +186,10 @@ fn hover_describes_fortified_sites() {
         &catalog,
     );
     let lines = &hidden.hover_lines;
-    assert!(lines.contains(&"Forteresse".to_string()), "{lines:?}");
+    assert!(
+        lines.contains(&"Forteresse sur une colline".to_string()),
+        "{lines:?}"
+    );
     assert!(
         lines.contains(&"défenseur face cachée (gardes de forteresse)".to_string()),
         "{lines:?}"
@@ -252,10 +255,13 @@ fn hover_describes_fortified_sites() {
     let screen = board(&conquered, Some(KEEP), &catalog);
     let lines = &screen.hover_lines;
     assert!(
-        lines.contains(&"Forteresse conquise".to_string()),
+        lines.contains(&"Forteresse conquise sur une colline".to_string()),
         "{lines:?}"
     );
-    assert!(!lines.contains(&"Forteresse".to_string()), "{lines:?}");
+    assert!(
+        !lines.contains(&"Forteresse sur une colline".to_string()),
+        "{lines:?}"
+    );
     assert!(!lines.contains(&assault), "{lines:?}");
     assert!(
         lines.contains(&"Coût de déplacement : 3".to_string()),

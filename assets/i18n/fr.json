@@ -61,7 +61,6 @@
         "gain": "Finir le tour ici : +1 cristal {color}",
         "full": "Vous avez déjà 3 cristaux de cette couleur : rien à gagner ici."
       },
-      "enemy_space": "Case occupée par un ennemi errant",
       "provokes": "Provoque : {enemies}",
       "assault": "⚔ Assaut : Réputation −1, combat obligatoire",
       "defender_fortified": "Défenseur [[fortified]]fortifié : siège seulement à distance",
@@ -93,7 +92,8 @@
         "offer_green": "On y achète des actions avancées : 6 Influence",
         "hand_limit": "Finir le tour ici ou à côté : limite de main +1, +2 pour le Seigneur"
       },
-      "core_on_coastline": "Pas de tuile royaume sur la côte : explorez un emplacement plus à l'intérieur"
+      "core_on_coastline": "Pas de tuile royaume sur la côte : explorez un emplacement plus à l'intérieur",
+      "site_on_terrain": "{site} {location}"
     },
     "action": {
       "challenge": "Défier",
@@ -105,39 +105,42 @@
       "tribute": "Offrande"
     }
   },
-  "tile": {
-    "starting_a": "Tuile de départ (face A)",
-    "starting_b": "Tuile de départ (face B)",
-    "countryside": "Tuile de campagne {number}",
-    "core": "Tuile royaume {number}"
-  },
   "terrain": {
     "plains": {
-      "name": "Plaine"
+      "name": "Plaine",
+      "location": "en plaine"
     },
     "hills": {
-      "name": "Colline"
+      "name": "Colline",
+      "location": "sur une colline"
     },
     "forest": {
-      "name": "Forêt"
+      "name": "Forêt",
+      "location": "en forêt"
     },
     "wasteland": {
-      "name": "Terre désolée"
+      "name": "Terre désolée",
+      "location": "en terre désolée"
     },
     "desert": {
-      "name": "Désert"
+      "name": "Désert",
+      "location": "dans le désert"
     },
     "swamp": {
-      "name": "Marais"
+      "name": "Marais",
+      "location": "dans les marais"
     },
     "lake": {
-      "name": "Lac"
+      "name": "Lac",
+      "location": "sur un lac"
     },
     "mountain": {
-      "name": "Montagne"
+      "name": "Montagne",
+      "location": "en montagne"
     },
     "sea": {
-      "name": "Littoral"
+      "name": "Littoral",
+      "location": "sur le littoral"
     }
   },
   "site": {
@@ -298,9 +301,8 @@
       "white": "cité"
     },
     "token": "{name} ({group})",
-    "values": "armure {armor}, attaque {attack}, gloire {fame}",
+    "values": "[[armor]]{armor} {attack} [[fame]]{fame}",
     "description": "{token} : {values}",
-    "summon": "invocation",
     "abilities": "Capacités : {list}",
     "resistances": "Résistances : {list}",
     "ability": {
@@ -316,7 +318,19 @@
       "ice": "glace",
       "cold_fire": "feu glacé"
     },
-    "face_down": "défenseur face cachée ({group})"
+    "face_down": "défenseur face cachée ({group})",
+    "attack": {
+      "physical": "[[attack]]{value}",
+      "fire": "[[fire_attack]]{value}",
+      "ice": "[[ice_attack]]{value}",
+      "cold_fire": "[[cold_fire_attack]]{value}",
+      "summon": "[[summon]]invocation"
+    },
+    "resistance": {
+      "physical": "[[physical_resistance]]physique",
+      "fire": "[[fire_resistance]]feu",
+      "ice": "[[ice_resistance]]glace"
+    }
   },
   "scenario": {
     "sandbox": {
