@@ -1609,9 +1609,12 @@ pub(crate) fn unit_enemy_targets(combat: &Combat, kinds: &[ModifierKind]) -> Vec
         .filter(|enemy| !unfortified_only || enemy.fortification() == 0)
         .filter(|enemy| match combat.phase {
             CombatPhase::RangedAndSiege | CombatPhase::Block if stops_attack => {
+                // Issue #118 : pas l'ennemi d'une parade déclarée, qui ne pourrait plus se valider.
                 !enemy.blocked
                     && !enemy.block_failed
                     && !enemy.does_not_attack()
+                    && !matches!(&combat.in_progress,
+                        Some(InProgress::Block { target, .. }) if *target == enemy.token)
                     && (combat.phase == CombatPhase::RangedAndSiege
                         || (enemy.summoned.is_none()
                             && (attack_value(enemy.token).is_some() || combat.summons_held)))
