@@ -309,29 +309,34 @@ pub(super) fn tactic_prompt(
     })
 }
 
-/// Préparation : les cartes du deck (C30).
+/// Préparation : les cartes du deck (C30), lisibles et prises par « Prendre » comme dans les
+/// autres fenêtres de choix (issue #114).
 pub(super) fn preparation_window(
     view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
-) -> Option<PreparationWindow> {
+) -> Option<CardChoiceWindow> {
     if view.preparation_choice.is_empty() {
         return None;
     }
-    Some(PreparationWindow {
+    Some(CardChoiceWindow {
         title: catalog.text("tactic.preparation_prompt"),
         cards: view
             .preparation_choice
             .iter()
             .filter_map(|&card| {
                 let index = index_of(legal_actions, &Action::PrepareCard { card })?;
-                Some(Button {
-                    label: card_name(card, catalog),
-                    command: Command::Play(index),
-                    shortcut: None,
+                Some(OfferCardView {
+                    take: Some(Button {
+                        label: catalog.text("offers.take"),
+                        command: Command::Play(index),
+                        shortcut: None,
+                    }),
+                    ..super::hand::window_card(card, catalog)
                 })
             })
             .collect(),
+        close: None,
     })
 }
 

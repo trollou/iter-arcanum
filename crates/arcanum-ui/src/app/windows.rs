@@ -12,9 +12,9 @@ use super::window_cards::{card_rows, level_card_rows, natural_width, window_limi
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
     AboutWindow, AltarWindow, Button, CARD_GAP, CardChoiceWindow, Command, CrystalChoice,
-    LevelChoiceWindow, MeditationWindow, OffersWindow, PreferencesWindow, PreparationWindow,
-    ReclaimWindow, ScoreWindow, SkillOffer, TacticCard, TacticDecision, TacticWindow, TokenChoice,
-    row_width, volume_value_label,
+    LevelChoiceWindow, MeditationWindow, OffersWindow, PreferencesWindow, ReclaimWindow,
+    ScoreWindow, SkillOffer, TacticCard, TacticDecision, TacticWindow, TokenChoice, row_width,
+    volume_value_label,
 };
 
 /// Largeur à réserver pour que le titre d'une fenêtre ne soit pas tronqué : egui ne le fait pas
@@ -700,30 +700,6 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
             .on_hover_cursor(egui::CursorIcon::PointingHand);
     }
     response.clicked().then_some(card.select).flatten()
-}
-
-/// Préparation (spec 060, C30) : les cartes du deck, une par bouton.
-pub(super) fn preparation_window(
-    ctx: &egui::Context,
-    window: &PreparationWindow,
-) -> Option<Command> {
-    let mut clicked = None;
-    egui::Window::new(&window.title)
-        .id(egui::Id::unique("preparation_window"))
-        .min_width(title_min_width(ctx, &window.title))
-        .collapsible(false)
-        .resizable(false)
-        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
-        .show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                for card in &window.cards {
-                    if ui.button(&card.label).clicked() {
-                        clicked = Some(card.command);
-                    }
-                }
-            });
-        });
-    clicked
 }
 
 /// Provisions avant le tour, Longue Nuit pendant la pioche (spec 060) : le texte et deux boutons.
