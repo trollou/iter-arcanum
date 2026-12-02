@@ -1,6 +1,6 @@
 //! Outils partagés des tests d'arcanum-ui : entrée du plateau de jeu construite d'un bloc (issue privée 51),
-//! plateau de démonstration de la spec 011, et comparaison des boutons sur leur libellé et leur
-//! commande (issue privée 157).
+//! plateau de démonstration de la spec 011, comparaison des boutons sur leur libellé et leur
+//! commande (issue privée 157), et parties du bac à sable construites par événements (issue #120).
 
 // Module inclus par plusieurs crates de test : chacune n'en utilise qu'une partie.
 #![allow(dead_code)]
@@ -10,9 +10,10 @@ pub mod logs;
 use std::collections::BTreeMap;
 
 use arcanum_core::{
-    Action, EnemyColor, EnemyToken, Event, EventLog, GameConfig, GameRunner, Hero, Hex, Map,
-    MapShape, PlayerId, PlayerView, RngPositions, RuinToken, Scenario, Tactic, TileId,
-    TilePosition,
+    Action, BasicAction, CardId, CardPlay, DeedCard, EnemyColor, EnemyToken, Event, EventLog,
+    GameConfig, GameRunner, GameState, Hero, Hex, Map, MapShape, PlayerId, PlayerView,
+    RngPositions, RuinToken, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply, decide,
+    legal_actions,
 };
 use arcanum_i18n::Catalog;
 use arcanum_ui::{
@@ -346,4 +347,128 @@ pub fn ctrl(key: &str) -> String {
         "Ctrl"
     };
     format!("{modifier}+{key}")
+}
+
+/// Configuration du bac à sable : graine 0, Arythea.
+pub fn sandbox_config() -> GameConfig {
+    GameConfig {
+        seed: 0,
+        scenario: Scenario::sandbox(),
+        hero: Hero::Arythea,
+        dummy_hero: Default::default(),
+    }
+}
+
+/// Partie du bac à sable dont la main est exactement `hand`, le deck d'Arythea derrière. Les
+/// Blessures y sont mises par le deck : l'événement qui les donne arrive avec la phase
+/// d'assignation des dégâts.
+pub fn with_hand(hand: &[CardId]) -> GameState {
+    let mut order = hand.to_vec();
+    order.extend(
+        Hero::Arythea
+            .starting_deck()
+            .into_iter()
+            .filter(|card| !hand.contains(card)),
+    );
+    let mut events = vec![
+        Event::GameStarted {
+            config: sandbox_config(),
+        },
+        Event::DeckShuffled {
+            player: PlayerId::SOLO,
+            order,
+        },
+    ];
+    events.extend(hand.iter().map(|&card| Event::CardDrawn {
+        player: PlayerId::SOLO,
+        card,
+    }));
+    events.iter().fold(GameState::default(), apply)
+}
+
+/// Tuiles du bac à sable à la mise en place : départ A, campagne 1 en B, campagne 2 en A.
+pub fn sandbox_tiles() -> Vec<(TileId, TilePosition)> {
+    vec![
+        (TileId::StartingA, TilePosition::ORIGIN),
+        (TileId::Countryside(1), TilePosition::from_lattice(0, 1)),
+        (TileId::Countryside(2), TilePosition::from_lattice(1, 0)),
+    ]
+}
+
+/// Partie construite par événements, figurine sur `figure`, `hand` en main, puis `played`
+/// joués pour leur effet de base (ou de côté pour Mouvement s'ils n'en ont pas de jouable).
+pub fn state_with(
+    tiles: &[(TileId, TilePosition)],
+    figure: Hex,
+    hand: &[CardId],
+    played: &[CardId],
+) -> GameState {
+    let mut order = hand.to_vec();
+    order.extend(
+        Hero::Arythea
+            .starting_deck()
+            .into_iter()
+            .filter(|card| !hand.contains(card)),
+    );
+    let mut events = vec![Event::GameStarted {
+        config: sandbox_config(),
+    }];
+    events.extend(
+        tiles
+            .iter()
+            .map(|&(tile, position)| Event::TilePlaced { tile, position }),
+    );
+    events.extend([
+        Event::HeroFigurePlaced {
+            player: PlayerId::SOLO,
+            hex: figure,
+        },
+        Event::DeckShuffled {
+            player: PlayerId::SOLO,
+            order,
+        },
+    ]);
+    events.extend(hand.iter().map(|&card| Event::CardDrawn {
+        player: PlayerId::SOLO,
+        card,
+    }));
+    let mut state = events.iter().fold(GameState::default(), apply);
+    for &card in played {
+        let basic = Action::PlayCard {
+            card,
+            play: CardPlay::Basic {
+                die: None,
+                gain: None,
+                with: None,
+                option: 0,
+                discard: None,
+                mana: None,
+            },
+        };
+        let sideways = Action::PlayCard {
+            card,
+            play: CardPlay::Sideways(SidewaysEffect::Move),
+        };
+        let action = if legal_actions(&state, PlayerId::SOLO).contains(&basic) {
+            basic
+        } else {
+            sideways
+        };
+        state = decide(
+            &state,
+            PlayerId::SOLO,
+            &action,
+            &mut sandbox_config().rngs(),
+        )
+        .expect("action légale")
+        .iter()
+        .fold(state, apply);
+    }
+    state
+}
+
+/// Bac à sable, figurine sur le portail, Marche jouée : 2 points de mouvement.
+pub fn two_points() -> GameState {
+    let march = CardId::new(DeedCard::Basic(BasicAction::March), 1);
+    state_with(&sandbox_tiles(), Hex::ORIGIN, &[march], &[march])
 }
