@@ -7,11 +7,12 @@ use eframe::egui::{
 };
 
 use super::IterArcanumApp;
-use super::widgets::card_color;
+use super::widgets::{card_color, styled_rich_text};
 use crate::{
     Button, Command, HeroSheet, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
     SEED_MAX_CHARS, ScenarioSheet, SheetSection, hover_text,
 };
+use arcanum_i18n::Catalog;
 
 const PAGE: Color32 = Color32::from_rgb(0x1B, 0x1C, 0x1F);
 const SHEET: Color32 = Color32::from_rgb(0x24, 0x26, 0x2B);
@@ -225,6 +226,7 @@ impl IterArcanumApp {
                         .color(GOLD),
                 );
                 ui.add_space(6.0);
+                let catalog = &self.catalog;
                 ui.columns(sheet.own_cards.len().max(1), |columns| {
                     for (ui, card) in columns.iter_mut().zip(&sheet.own_cards) {
                         let response = Frame::NONE
@@ -254,9 +256,9 @@ impl IterArcanumApp {
                                         );
                                     });
                                     ui.add_space(6.0);
-                                    effect_block(ui, &card.basic_title, &card.basic);
+                                    effect_block(ui, &card.basic_title, &card.basic, catalog);
                                     ui.add_space(6.0);
-                                    effect_block(ui, &card.strong_title, &card.strong);
+                                    effect_block(ui, &card.strong_title, &card.strong, catalog);
                                 });
                             })
                             .response;
@@ -631,12 +633,72 @@ fn section(ui: &mut egui::Ui, section: &SheetSection) {
 }
 
 /// Un effet de carte propre : titre en petites capitales, puis le texte.
-fn effect_block(ui: &mut egui::Ui, title: &str, text: &str) {
+fn effect_block(ui: &mut egui::Ui, title: &str, text: &str, catalog: &Catalog) {
     ui.label(
         RichText::new(title.to_uppercase())
             .size(12.0)
             .strong()
             .color(CAPTION),
     );
-    ui.add(egui::Label::new(RichText::new(text).size(15.0).color(BODY)).wrap());
+    let text = effect_text(ui.style(), text, catalog);
+    ui.add(egui::Label::new(text).wrap());
+}
+
+/// Le texte d'un effet de carte propre : mots de couleur colorés comme ailleurs (`rich_text`),
+/// le reste à la taille et dans la couleur de la fiche (issue #151).
+fn effect_text(style: &egui::Style, text: &str, catalog: &Catalog) -> egui::text::LayoutJob {
+    styled_rich_text(style, text, catalog, 15.0, BODY)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::ManaColor;
+
+    fn empty_catalog() -> Catalog {
+        Catalog::from_json_str(arcanum_i18n::Language("fr".into()), "{}").expect("catalogue vide")
+    }
+
+    // Issue #151 : la fiche du héros affichait « <black>noir</black> » au lieu du mot coloré.
+    #[test]
+    fn own_card_effect_hides_color_tags() {
+        let job = effect_text(
+            &egui::Style::default(),
+            "S'il est <black>noir</black>, il donne un mana.",
+            &empty_catalog(),
+        );
+        assert_eq!(job.text, "S'il est noir, il donne un mana.");
+    }
+
+    #[test]
+    fn own_card_effect_colors_the_tagged_word_and_keeps_sheet_style() {
+        let job = effect_text(
+            &egui::Style::default(),
+            "S'il est <black>noir</black>, il donne un mana.",
+            &empty_catalog(),
+        );
+        let colors: Vec<(&str, Color32, f32)> = job
+            .sections
+            .iter()
+            .map(|section| {
+                (
+                    &job.text[section.byte_range.start.0..section.byte_range.end.0],
+                    section.format.color,
+                    section.format.font_id.size,
+                )
+            })
+            .collect();
+        assert_eq!(
+            colors,
+            [
+                ("S'il est ", BODY, 15.0),
+                (
+                    "noir",
+                    super::super::widgets::mana_text_color(ManaColor::Black),
+                    15.0
+                ),
+                (", il donne un mana.", BODY, 15.0),
+            ]
+        );
+    }
 }

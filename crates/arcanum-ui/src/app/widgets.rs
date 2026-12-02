@@ -268,6 +268,30 @@ pub(super) fn rich_text(style: &egui::Style, text: &str, catalog: &Catalog) -> e
     job.into()
 }
 
+/// Comme `rich_text`, mais tout le texte à la taille `size` et, hors mots de couleur, dans la
+/// couleur `color` : pour un texte mis en forme hors du thème (fiche du héros, issue #151).
+pub(super) fn styled_rich_text(
+    style: &egui::Style,
+    text: &str,
+    catalog: &Catalog,
+    size: f32,
+    color: Color32,
+) -> egui::text::LayoutJob {
+    let mut job = egui::text::LayoutJob::default();
+    for (text, mana) in crate::colored_text(text, catalog) {
+        let piece = egui::RichText::new(text)
+            .size(size)
+            .color(mana.map_or(color, mana_text_color));
+        piece.append_to(
+            &mut job,
+            style,
+            egui::FontSelection::Default,
+            egui::Align::Center,
+        );
+    }
+    job
+}
+
 /// Couleurs provisoires des cartes (spec 013).
 pub(super) fn card_color(color: BasicColor) -> Color32 {
     match color {
