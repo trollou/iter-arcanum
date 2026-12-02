@@ -125,14 +125,14 @@ pub use screen::{
     EffectButton, EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, GainChoice,
     GameScreen, GladeMenu, GladeOption, HandCard, HealingButton, HeroPortrait, IconLine,
     InProgressPanel, InventoryLine, LevelCard, LevelChoiceWindow, ManaChoice, ManaPrompt,
-    MeditationCard, MeditationWindow, OfferCardView, OfferColumn, OffersWindow, PhaseStep,
-    PileCell, PlayedLine, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, ScoreColumn,
-    ScoreHeader, ScoreRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
-    SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie,
-    SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow,
-    TokenButton, TokenChoice, TokenLine, TokenView, UnitLine, UnitsSection, combat_screen,
-    discard_window, dummy_discard_window, effect_text, game_screen, offers_window,
-    offers_window_in,
+    MeditationCard, MeditationWindow, OfferCardView, OfferColumn, OffersWindow, PILE_CELL_GAP,
+    PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PhaseStep, PileCell, PlayedLine, PurchaseButton,
+    ReclaimLine, ReclaimMenu, ReclaimWindow, ScoreColumn, ScoreHeader, ScoreRow, ScoreWindow,
+    ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, SiteMenu, SkillChoice,
+    SkillLine, SkillOffer, SkillsSection, SourceDie, SourceLine, StepState, StrongButton,
+    TacticCard, TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine,
+    TokenView, UnitLine, UnitsSection, combat_screen, discard_window, dummy_discard_window,
+    effect_text, game_screen, offers_window, offers_window_in, pile_cell_step,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, game_outcome, situation_of};

@@ -37,6 +37,20 @@ pub(super) fn dummy_section(view: &PlayerView, catalog: &Catalog) -> Option<Dumm
     })
 }
 
+/// Largeur d'une case des barres du fantôme, en points (spec #21, Interface).
+pub const PILE_CELL_WIDTH: f32 = 11.0;
+/// Écart entre deux cases quand elles tiennent toutes.
+pub const PILE_CELL_GAP: f32 = 3.0;
+/// Bande visible d'une case recouverte par la suivante, au moins (L1).
+pub const PILE_CELL_MIN_VISIBLE: f32 = 3.0;
+
+/// Le pas entre deux cases des barres pour `cards` cartes (deck et défausse ensemble, pour que les
+/// deux barres restent alignées) dans `width` points : 14 points, ou juste assez moins pour tenir,
+/// les cases se superposant ; jamais moins de 3 points (L1).
+pub fn pile_cell_step(_cards: usize, _width: f32) -> f32 {
+    PILE_CELL_WIDTH + PILE_CELL_GAP
+}
+
 /// Cartes normales d'un tour du fantôme ; les suivantes sont en plus (MKUE p. 15).
 const DUMMY_TURN_CARDS: usize = 3;
 

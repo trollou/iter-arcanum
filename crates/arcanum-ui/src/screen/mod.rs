@@ -55,8 +55,10 @@ use board_actions::board_action_buttons;
 use boost::*;
 use choices::*;
 pub use combat::*;
-pub use dummy::dummy_discard_window;
 use dummy::*;
+pub use dummy::{
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, dummy_discard_window, pile_cell_step,
+};
 use effects::*;
 use end_turn::*;
 use enemies::provoked_banner;

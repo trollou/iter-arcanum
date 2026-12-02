@@ -12,9 +12,9 @@ use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
     CellMark, ClientSession, Command, DummyOption, DummyPile, DummySection, GameScreen,
-    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, ScreenMode, ScreenPhase, Shortcut,
-    dummy_discard_window, game_screen, repository_assets_dir, scenario_sheet,
-    sheet_keys_of_scenario,
+    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE,
+    PILE_CELL_WIDTH, ScreenMode, ScreenPhase, Shortcut, dummy_discard_window, game_screen,
+    pile_cell_step, repository_assets_dir, scenario_sheet, sheet_keys_of_scenario,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -740,4 +740,28 @@ fn first_reconnaissance_sheet_mentions_dummy() {
         !sheet_keys_of_scenario(ScenarioId::FirstReconnaissance)
             .contains(&"scenario.first_reconnaissance.missing".to_owned())
     );
+}
+
+// --- Spec #21 : débordement des barres ---
+
+// Spec #21, L1 : les cases gardent leur taille ; au-delà de la largeur, elles se superposent,
+// chacune gardant une bande visible d'au moins 3 points.
+#[test]
+fn dummy_pile_cells_fit_panel_width() {
+    let width = 200.0;
+    let span = |cards: usize| PILE_CELL_WIDTH + (cards - 1) as f32 * pile_cell_step(cards, width);
+    assert_eq!(pile_cell_step(5, width), PILE_CELL_WIDTH + PILE_CELL_GAP);
+    assert!(span(5) <= width);
+    for cards in [16, 21, 40] {
+        let step = pile_cell_step(cards, width);
+        assert!(
+            span(cards) <= width + 0.01,
+            "{cards} cartes : {}",
+            span(cards)
+        );
+        assert!(step >= PILE_CELL_MIN_VISIBLE, "{cards} cartes : pas {step}");
+        assert!(step < PILE_CELL_WIDTH + PILE_CELL_GAP, "{cards} cartes");
+    }
+    // Trop de cartes : la bande minimale l'emporte.
+    assert_eq!(pile_cell_step(200, width), PILE_CELL_MIN_VISIBLE);
 }
