@@ -593,3 +593,59 @@ fn provoking_step_can_be_taken_back() {
     assert!(runner.state().enemies_to_fight(SOLO).is_empty());
     assert_eq!(runner.state().move_points(SOLO), 4);
 }
+
+// --- Engagement sans clic inutile (issue #117) ---
+
+/// Le numéro de décision du premier événement du journal qui vérifie `matches`.
+fn decision_of(runner: &arcanum_core::GameRunner, matches: fn(&Event) -> bool) -> Option<u64> {
+    runner
+        .log()
+        .entries()
+        .iter()
+        .find(|entry| matches(&entry.event))
+        .map(|entry| entry.decision)
+}
+
+// Issue #117 — Compendium, *Combat* Q1 : sans ennemi à défier, « Engager le combat » serait la
+// seule action légale ; le combat s'engage dans la décision du pas qui provoque, et se reprend
+// avec lui (MKUE p. 5, Reverting).
+#[test]
+fn provoking_step_engages_combat_at_once() {
+    let (mut runner, puppet) = runner(setup(&[], VILLAGE, &sandbox_tokens()));
+    play(&mut runner, &puppet, basic(card(March, 1)));
+    play(&mut runner, &puppet, basic(card(March, 2)));
+    let before = runner.state().clone();
+
+    play(&mut runner, &puppet, step(PLAIN_W));
+    assert!(runner.state().combat(SOLO).is_some());
+    let moved = decision_of(&runner, |event| matches!(event, Event::HeroMoved { .. }));
+    let started = decision_of(&runner, |event| {
+        matches!(event, Event::CombatStarted { .. })
+    });
+    assert!(started.is_some());
+    assert_eq!(started, moved);
+
+    assert_eq!(runner.undo(), Ok(()));
+    assert_eq!(runner.state(), &before);
+}
+
+// Issue #117 — MKUE p. 6, 6.c : défier le seul ennemi voisin engage le combat d'un coup.
+#[test]
+fn challenging_the_last_enemy_engages_combat_at_once() {
+    let (mut runner, puppet) = runner(setup(&[], VILLAGE, &sandbox_tokens()));
+    play(&mut runner, &puppet, challenge(ORCS_2));
+    assert!(runner.state().combat(SOLO).is_some());
+}
+
+// Issue #117 — MKUE p. 8, 1.d : un autre ennemi reste à défier, le joueur choisit encore.
+#[test]
+fn another_enemy_to_challenge_keeps_the_choice() {
+    let mut tokens = sandbox_tokens();
+    tokens.push((token(Enemy::Prowlers, 2), PLAIN_SW));
+    let (mut runner, puppet) = runner(setup(&[], VILLAGE, &tokens));
+    play(&mut runner, &puppet, challenge(ORCS_2));
+    assert!(runner.state().combat(SOLO).is_none());
+    let legal = legal_actions(runner.state(), SOLO);
+    assert!(legal.contains(&challenge(PLAIN_SW)), "{legal:?}");
+    assert!(legal.contains(&Action::StartCombat), "{legal:?}");
+}
