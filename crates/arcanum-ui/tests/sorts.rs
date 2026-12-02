@@ -290,12 +290,11 @@ fn tremor_chooses_its_enemy_and_names_its_options() {
         picks: CastPicks::default(),
     };
     assert_eq!(basic[0].command, Some(Command::ChooseCast(target)));
-    // Issue #107 : chaque option dit qui elle vise, un ennemi ou tous.
-    assert_eq!(basic[0].tooltip, "Jouer : Un ennemi : Armure −3 (min. 1)");
-    assert_eq!(
-        basic[1].tooltip,
-        "Jouer : Tous les ennemis : Armure −2 (min. 1)"
-    );
+    // Issue #107 : chaque option dit qui elle vise, un ennemi ou tous, sur son bouton ; issue
+    // #115 : l'infobulle, qui répétait le bouton, donne le texte complet de l'effet.
+    let full = format!("Jouer : {}", catalog.text("card.tremor.basic_text"));
+    assert_eq!(basic[0].tooltip, full);
+    assert_eq!(basic[1].tooltip, full);
     // L'option « tous » ne vise personne : un seul paiement, le sort se lance.
     assert!(matches!(basic[1].command, Some(Command::Play(_))));
     let labels = cast_labels(&state, target, &catalog);

@@ -228,10 +228,17 @@ fn paid_option_face_omits_payment() {
         red.face,
         EffectFace::Text("un sort <red>rouge</red> de l'offre".into())
     );
-    // Puis, à la ligne, la raison du grisé (pas de mana bleu).
+    // Issue #115 : l'infobulle d'un bouton à texte donne le texte complet de l'effet (elle
+    // répétait le bouton), puis, à la ligne, la raison du grisé (pas de mana rouge).
     assert_eq!(
         red.tooltip.lines().next(),
-        Some("Renforcer : Payer <red>rouge</red> : un sort <red>rouge</red> de l'offre")
+        Some(
+            format!(
+                "Renforcer : {}",
+                full_text(advanced(AdvancedAction::MagicTalent), true, &catalog)
+            )
+            .as_str()
+        )
     );
 }
 
@@ -289,7 +296,11 @@ fn artifact_face_shows_full_text() {
 
 /// Le texte complet de l'effet, celui du « i » (spec #68).
 fn full_text(card: CardId, strong: bool, catalog: &Catalog) -> String {
-    let group = card.card().label_key().trim_end_matches(".name").to_string();
+    let group = card
+        .card()
+        .label_key()
+        .trim_end_matches(".name")
+        .to_string();
     let part = if strong { "strong_text" } else { "basic_text" };
     catalog.text(&format!("{group}.{part}"))
 }

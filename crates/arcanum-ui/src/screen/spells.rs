@@ -533,9 +533,13 @@ pub(super) fn spell_effects(
                     (None, true) => None,
                     (None, false) => Some(ManaColor::Basic(definition.color)),
                 };
-                let mut tooltip = catalog.format(
+                let mut tooltip = super::text::effect_tooltip(
+                    card,
+                    strong,
+                    &face,
                     if strong { "play.strong" } else { "play.basic" },
-                    &[("effect", &label)],
+                    &label,
+                    catalog,
                 );
                 let mut command = None;
                 if let (Some(view), Some(legal_actions)) = (view, legal_actions) {
