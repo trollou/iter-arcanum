@@ -164,6 +164,11 @@ impl GameSession {
         self
     }
 
+    /// Dossier du tableau des scores (spec #74) ; sans dossier, rien ne s'inscrit.
+    pub fn with_scores_dir(self, _dir: Option<PathBuf>) -> Self {
+        self
+    }
+
     /// Partie reprise d'une sauvegarde (spec 024), pour « Continuer » et « Charger… » de l'écran
     /// de nouvelle partie (spec 065).
     pub fn from_save(path: &Path) -> Result<Self, LoadError> {

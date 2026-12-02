@@ -1171,6 +1171,9 @@
     "failed": "Could not save (see the logs).",
     "auto_failed": "Autosave failed (see the logs)."
   },
+  "scores": {
+    "not_recorded": "Score not recorded (see the logs)."
+  },
   "load": {
     "button": "Load…",
     "hint": "Load a game",

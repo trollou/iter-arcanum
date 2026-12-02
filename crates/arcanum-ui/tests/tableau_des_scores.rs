@@ -3,17 +3,24 @@
 //! Aucune règle du livret ici : chaque test cite le cas de la spec.
 
 use std::ffi::OsString;
-use std::path::PathBuf;
+use std::fs;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use arcanum_core::{BasicAction, Event, GameConfig, Hero, Scenario};
+use arcanum_core::{Action, BasicAction, Event, GameConfig, Hero, Scenario, ScenarioId};
+use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::load;
-use arcanum_ui::{ClientSession, Command, GameSession, choose_scores_dir};
+use arcanum_persistance::scores::{self, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer};
+use arcanum_ui::{
+    ClientSession, Command, GameSession, choose_scores_dir, repository_assets_dir, saved_at,
+};
 use jiff::ZonedDateTime;
 use jiff::civil::date;
 use jiff::tz::TimeZone;
+use log::Level;
 
 mod support;
+use support::logs::logged;
 use support::{play, session_of};
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -165,4 +172,181 @@ fn client_passes_play_time_to_game() {
     client.advance_play_time(Duration::from_secs(90), true);
     client.advance_play_time(MINUTE, false);
     assert_eq!(client.game().expect("partie").played_seconds(), 90);
+}
+
+// --- Inscription ---
+
+fn french() -> Catalog {
+    Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("fr".into()),
+    )
+    .expect("fr.json du dépôt")
+}
+
+/// Une partie préparée du dépôt (`scripts/parties/`, `docs/verification-manuelle.md`).
+fn prepared(name: &str) -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/parties")
+        .join(format!("{name}.json"))
+}
+
+/// La partie préparée `name`, avec un dossier des scores et des sauvegardes, horloge fixée.
+fn loaded(name: &str, dir: &Path) -> GameSession {
+    let mut session = GameSession::from_save(&prepared(name))
+        .expect("partie préparée")
+        .with_saves_dir(Some(dir.join("saves")))
+        .with_scores_dir(Some(dir.join("scores")))
+        .with_clock(fixed_clock);
+    session.run_frame();
+    session
+}
+
+fn recorded(dir: &Path) -> Vec<ScoreRecord> {
+    scores::load(&dir.join("scores").join(SCORES_FILE))
+        .expect("fichier des scores")
+        .games
+}
+
+fn end_turn(session: &mut GameSession) {
+    let action = session
+        .legal_actions()
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    play(session, &action);
+}
+
+#[test]
+fn finished_game_is_recorded() {
+    // Spec #74 C13 : Conquête en solitaire au dernier tour, fantôme Goldyx ; finir le tour finit
+    // la partie, qui s'inscrit avec le temps de jeu donné et la date de l'horloge.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = loaded("conquete-echouee", dir.path());
+    assert!(recorded(dir.path()).is_empty(), "pas encore finie");
+    session.advance_play_time(Duration::from_secs(300), true);
+    end_turn(&mut session);
+    let view = session.view();
+    let score = view.final_score.expect("décompte final");
+
+    assert_eq!(
+        recorded(dir.path()),
+        vec![ScoreRecord {
+            game_id: session.game_id().clone(),
+            ended_at: saved_at(&fixed_clock()),
+            scenario: ScenarioId::SoloConquest,
+            played_seconds: 300,
+            dummy_hero: Some(Hero::Goldyx),
+            outcome: Some(Outcome::Failed),
+            players: vec![ScoreRecordPlayer {
+                hero: Hero::Arythea,
+                rank: 1,
+                total: score.total(),
+                score,
+            }],
+        }]
+    );
+}
+
+#[test]
+fn accomplished_conquest_is_recorded_as_accomplished() {
+    // Spec #74 C13 : la mission accomplie, d'après `ConquestScore::all_conquered` ; une partie
+    // chargée déjà finie s'inscrit par le même chemin.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    loaded("conquete-accomplie", dir.path());
+    let games = recorded(dir.path());
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].outcome, Some(Outcome::Accomplished));
+}
+
+#[test]
+fn first_reconnaissance_has_no_outcome() {
+    // Spec #74 C14
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    loaded("fin-de-partie", dir.path());
+    let games = recorded(dir.path());
+    assert_eq!(games.len(), 1);
+    assert_eq!(games[0].scenario, ScenarioId::FirstReconnaissance);
+    assert_eq!(games[0].outcome, None);
+}
+
+#[test]
+fn reloaded_game_is_not_recorded_twice() {
+    // Spec #74 C15
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = loaded("conquete-echouee", dir.path());
+    let before_end = session.save_copy().expect("sauvegarde d'avant la fin");
+    end_turn(&mut session);
+    assert_eq!(recorded(dir.path()).len(), 1);
+
+    // Partie finie, sauvegardée, rechargée : rien ne s'ajoute.
+    let after_end = session.save_copy().expect("sauvegarde d'après la fin");
+    let path = dir.path().join("saves").join(format!("{after_end}.json"));
+    let mut reloaded = GameSession::from_save(&path)
+        .expect("partie chargée")
+        .with_scores_dir(Some(dir.path().join("scores")));
+    reloaded.run_frame();
+    assert_eq!(recorded(dir.path()).len(), 1);
+
+    // Sauvegarde d'avant la fin, rechargée par « Charger… » (même liste que la fenêtre) et finie
+    // de nouveau : rien non plus.
+    session.command(Command::OpenLoad);
+    let entries = arcanum_persistance::list(&dir.path().join("saves"));
+    let index = entries
+        .iter()
+        .position(|entry| entry.path.file_stem().and_then(|s| s.to_str()) == Some(&before_end))
+        .expect("sauvegarde d'avant la fin listée");
+    session.command(Command::Load(index));
+    session.run_frame();
+    assert!(!session.is_finished(), "rechargée avant la fin");
+    end_turn(&mut session);
+    assert!(session.is_finished());
+    assert_eq!(recorded(dir.path()).len(), 1);
+}
+
+#[test]
+fn sandbox_is_not_recorded() {
+    // Spec #74 C16 (Q1) : le bac à sable n'a pas de décompte.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut events = sandbox_events();
+    events.push(Event::GameEnded {
+        reason: arcanum_core::GameEndReason::LastRound,
+    });
+    let mut session = session_of(events).with_scores_dir(Some(dir.path().join("scores")));
+    session.run_frame();
+    assert!(session.is_finished());
+    assert!(!dir.path().join("scores").exists());
+}
+
+#[test]
+fn score_write_failure_shows_notice() {
+    // Spec #74 C17 : un fichier à la place du dossier des scores.
+    logged(Level::Error); // installe la capture avant l'écriture
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    fs::write(dir.path().join("scores"), "un fichier").expect("fichier");
+    let session = loaded("fin-de-partie", dir.path());
+    assert!(session.is_finished());
+    assert_eq!(
+        session.menu_bar(&french()).notice.as_deref(),
+        Some("Score non enregistré (voir les logs).")
+    );
+    assert!(
+        logged(Level::Error)
+            .iter()
+            .any(|line| line.contains("scores")),
+        "{:?}",
+        logged(Level::Error)
+    );
+}
+
+#[test]
+fn client_gives_scores_dir_to_game() {
+    // Spec #74 : le dossier des scores choisi au lancement suit la partie.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = GameSession::from_save(&prepared("fin-de-partie")).expect("partie préparée");
+    let mut client = ClientSession::launch(None)
+        .with_scores_dir(Some(dir.path().join("scores")))
+        .with_game(game);
+    client.run_frame();
+    assert_eq!(recorded(dir.path()).len(), 1);
 }

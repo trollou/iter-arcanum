@@ -1171,6 +1171,9 @@
     "failed": "Sauvegarde impossible (voir les logs).",
     "auto_failed": "Sauvegarde automatique impossible (voir les logs)."
   },
+  "scores": {
+    "not_recorded": "Score non enregistré (voir les logs)."
+  },
   "load": {
     "button": "Charger…",
     "hint": "Charger une partie",

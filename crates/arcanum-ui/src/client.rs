@@ -294,6 +294,11 @@ impl ClientSession {
         self
     }
 
+    /// Spec #74 : le dossier du tableau des scores, donné à chaque partie.
+    pub fn with_scores_dir(self, _dir: Option<PathBuf>) -> Self {
+        self
+    }
+
     /// Spec #74 : le temps passé depuis l'image précédente, pour le temps de jeu de la partie.
     pub fn advance_play_time(&mut self, elapsed: std::time::Duration, focused: bool) {
         if let Some(game) = self.game.as_mut() {
