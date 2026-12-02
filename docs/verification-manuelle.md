@@ -42,7 +42,7 @@ coordonnée à relever (issue privée 294). Les sauvegardes faites ensuite (Ctrl
 
 | Nom | Situation au chargement |
 |---|---|
-| `combat-deux-ennemis` | Bac à sable, Arythea, jour, début du tour. Figurine sur la plaine (2, −2), voisine des Rôdeurs (3, −3) et des Creuseurs (3, −2) : défier l'un, l'autre ou les deux, puis engager le combat. Main : Marche ×2, Promesse, Concentration, Rage. Source : vert, rouge, bleu, blanc. |
+| `combat-deux-ennemis` | Bac à sable, Arythea, jour, début du tour. Figurine sur la plaine (2, −2), voisine des Rôdeurs (3, −3) et des Creuseurs (3, −2) : défier l'un, l'autre ou les deux (épées croisées au-dessus de l'ennemi), puis engager le combat (les mêmes épées, devenues rouges). Main : Marche ×2, Promesse, Concentration, Rage. Source : vert, rouge, bleu, blanc. |
 | `combat-elements` | Même départ, figurine sur la plaine (2, −2), voisine des Cogneurs (3, −3, résistance physique) et des Dragons de glace (3, −2, attaque de glace 6) : éléments et résistances (spec 032). Main : Polyvalence, Rage, Détermination, Endurance, Marche. Un cristal rouge et un bleu. |
 | `combat-capacites` | Même départ, figurine sur la plaine (2, −2), voisine des Invocateurs orques (3, −3 ; la pile marron commence par un Minotaure, brutal) et des Chevaucheurs de loups (3, −3, vifs) : capacités des ennemis (spec 033). Main : Détermination, Rage, Marche, Endurance, Célérité. Un cristal bleu. |
 | `main-blessures` | Même départ, figurine sur le village (2, −3), loin des ennemis. Main : Blessure ×2, Marche, Promesse, Rage. |
