@@ -7,12 +7,15 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use arcanum_core::{Action, BasicAction, Event, GameConfig, Hero, Scenario, ScenarioId};
+use arcanum_core::{
+    Action, BasicAction, ConquestScore, Event, FinalScore, GameConfig, Hero, Scenario, ScenarioId,
+};
 use arcanum_i18n::{Catalog, Language};
-use arcanum_persistance::load;
 use arcanum_persistance::scores::{self, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer};
+use arcanum_persistance::{GameId, load};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, choose_scores_dir, repository_assets_dir, saved_at,
+    ClientSession, Command, GameSession, ScoreColumn, ScoreHeader, ScoresWindow, choose_scores_dir,
+    repository_assets_dir, saved_at,
 };
 use jiff::ZonedDateTime;
 use jiff::civil::date;
@@ -349,4 +352,442 @@ fn client_gives_scores_dir_to_game() {
         .with_game(game);
     client.run_frame();
     assert_eq!(recorded(dir.path()).len(), 1);
+}
+
+// --- La fenêtre ---
+
+fn english() -> Catalog {
+    Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("en".into()),
+    )
+    .expect("en.json du dépôt")
+}
+
+fn final_score(fame: u32, conquest: Option<ConquestScore>) -> FinalScore {
+    FinalScore {
+        fame,
+        crystals: 4,
+        wounds: 2,
+        advanced_actions: 1,
+        spells: 1,
+        unit_levels: 3,
+        artifacts: 0,
+        shields: 1,
+        adventure_shields: 0,
+        conquest,
+    }
+}
+
+fn conquest(all_conquered: bool) -> ConquestScore {
+    ConquestScore {
+        conquered: if all_conquered { 2 } else { 1 },
+        cities: 2,
+        unplayed_rounds: 1,
+        dummy_deck: 3,
+        round_announced: false,
+        all_conquered,
+    }
+}
+
+/// Trois parties : dates, scénarios, héros, fantômes et résultats différents. Le tri par texte
+/// et le tri par valeur diffèrent pour le Score (« 95 » après « 187 ») et la Durée (« 10 h 05 »
+/// avant « 12 min »).
+fn three_games() -> Vec<ScoreRecord> {
+    let record = |id: &str, ended_at: &str, scenario, seconds, dummy, outcome, hero, total| {
+        let conquest = match outcome {
+            Some(Outcome::Accomplished) => Some(conquest(true)),
+            Some(Outcome::Failed) => Some(conquest(false)),
+            None => None,
+        };
+        ScoreRecord {
+            game_id: GameId(id.to_owned()),
+            ended_at: ended_at.to_owned(),
+            scenario,
+            played_seconds: seconds,
+            dummy_hero: dummy,
+            outcome,
+            players: vec![ScoreRecordPlayer {
+                hero,
+                rank: 1,
+                total,
+                score: final_score(120, conquest),
+            }],
+        }
+    };
+    vec![
+        record(
+            "a",
+            "2026-11-30T20:00:00+01:00",
+            ScenarioId::SoloConquest,
+            9420,
+            Some(Hero::Goldyx),
+            Some(Outcome::Accomplished),
+            Hero::Tovak,
+            187,
+        ),
+        record(
+            "b",
+            "2026-12-01T10:05:00+01:00",
+            ScenarioId::FirstReconnaissance,
+            720,
+            None,
+            None,
+            Hero::Arythea,
+            95,
+        ),
+        record(
+            "c",
+            "2025-06-10T18:00:00+02:00",
+            ScenarioId::SoloConquest,
+            36300,
+            Some(Hero::Norowas),
+            Some(Outcome::Failed),
+            Hero::Goldyx,
+            150,
+        ),
+    ]
+}
+
+/// Le lancement, avec un dossier des scores garni de `games`, horloge fixée au 2026-12-01.
+fn client_with(dir: &Path, games: &[ScoreRecord]) -> ClientSession {
+    let path = dir.join("scores").join(SCORES_FILE);
+    for game in games {
+        scores::append(&path, game).expect("partie inscrite");
+    }
+    ClientSession::launch(None)
+        .with_scores_dir(Some(dir.join("scores")))
+        .with_clock(fixed_clock)
+}
+
+fn opened(client: &mut ClientSession, catalog: &Catalog) -> ScoresWindow {
+    if client.scores_window(catalog).is_none() {
+        client.command(Command::OpenScores);
+    }
+    client
+        .scores_window(catalog)
+        .expect("tableau des scores ouvert")
+}
+
+fn column(window: &ScoresWindow, column: ScoreColumn) -> Vec<String> {
+    let index = ScoreColumn::ALL
+        .iter()
+        .position(|c| *c == column)
+        .expect("colonne");
+    window
+        .rows
+        .iter()
+        .map(|row| row.cells[index].clone())
+        .collect()
+}
+
+fn header(window: &ScoresWindow, column: ScoreColumn) -> &ScoreHeader {
+    window
+        .columns
+        .iter()
+        .find(|header| header.column == column)
+        .expect("en-tête")
+}
+
+#[test]
+fn scores_window_lists_games_newest_first() {
+    // Spec #74 C19 : une ligne par joueur humain, colonnes dans l'ordre, date décroissante.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    let window = opened(&mut client, &catalog);
+    assert_eq!(window.title, "Tableau des scores");
+    let headers: Vec<&str> = window.columns.iter().map(|h| h.label.as_str()).collect();
+    assert_eq!(
+        headers,
+        [
+            "Date ▼",
+            "Scénario",
+            "Héros",
+            "Joueur fantôme",
+            "Résultat",
+            "Score",
+            "Durée"
+        ]
+    );
+    let columns: Vec<ScoreColumn> = window.columns.iter().map(|h| h.column).collect();
+    assert_eq!(columns, ScoreColumn::ALL);
+    assert_eq!(column(&window, ScoreColumn::Score), ["95", "187", "150"]);
+    assert_eq!(window.message, None);
+}
+
+#[test]
+fn score_cells_text() {
+    // Spec #74 C20 ; L3 : la ligne ne garde que des identifiants, retraduits dans la langue
+    // affichée.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    let window = opened(&mut client, &catalog);
+    let conquest = catalog.text(ScenarioId::SoloConquest.label_key());
+    let reconnaissance = catalog.text(ScenarioId::FirstReconnaissance.label_key());
+    assert_eq!(
+        window.rows[0].cells,
+        [
+            "2026-12-01 10:05",
+            reconnaissance.as_str(),
+            "Arythea",
+            "—",
+            "Terminée",
+            "95",
+            "12 min"
+        ]
+    );
+    assert_eq!(
+        window.rows[1].cells,
+        [
+            "2026-11-30 20:00",
+            conquest.as_str(),
+            "Tovak",
+            "Goldyx",
+            "Mission accomplie",
+            "187",
+            "2 h 37"
+        ]
+    );
+    assert_eq!(column(&window, ScoreColumn::Result)[2], "Mission échouée");
+    assert_eq!(column(&window, ScoreColumn::Duration)[2], "10 h 05");
+
+    let english = client.scores_window(&english()).expect("ouvert");
+    assert_eq!(
+        column(&english, ScoreColumn::Result),
+        ["Finished", "Mission accomplished", "Mission failed"]
+    );
+    assert_eq!(english.columns[6].label, "Time played");
+}
+
+#[test]
+fn score_tooltip_repeats_final_score() {
+    // Spec #74 C21 : mêmes lignes que la fenêtre de fin de la partie.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = GameSession::from_save(&prepared("conquete-accomplie")).expect("partie préparée");
+    let mut client = ClientSession::launch(None)
+        .with_scores_dir(Some(dir.path().join("scores")))
+        .with_clock(fixed_clock)
+        .with_game(game);
+    client.run_frame();
+    let end = client
+        .game_screen(&catalog)
+        .and_then(|screen| screen.score_window)
+        .expect("fenêtre de fin");
+    let window = opened(&mut client, &catalog);
+    assert_eq!(window.rows.len(), 1);
+    assert_eq!(window.rows[0].tooltip, end.lines);
+}
+
+#[test]
+fn sorting_by_each_column() {
+    // Spec #74 C22 : croissant au premier clic, décroissant au second ; Score, Durée et Date par
+    // valeur, les autres par texte.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    let sort = |client: &mut ClientSession, column: ScoreColumn| {
+        let command = header(&opened(client, &catalog), column).sort;
+        assert_eq!(command, Command::SortScores(column));
+        client.command(command);
+        opened(client, &catalog)
+    };
+
+    let window = sort(&mut client, ScoreColumn::Score);
+    assert_eq!(column(&window, ScoreColumn::Score), ["95", "150", "187"]);
+    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ▲");
+    assert_eq!(header(&window, ScoreColumn::Date).label, "Date");
+    let window = sort(&mut client, ScoreColumn::Score);
+    assert_eq!(column(&window, ScoreColumn::Score), ["187", "150", "95"]);
+    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ▼");
+
+    let window = sort(&mut client, ScoreColumn::Duration);
+    assert_eq!(
+        column(&window, ScoreColumn::Duration),
+        ["12 min", "2 h 37", "10 h 05"]
+    );
+    let window = sort(&mut client, ScoreColumn::Date);
+    assert_eq!(column(&window, ScoreColumn::Score), ["150", "187", "95"]);
+    let window = sort(&mut client, ScoreColumn::Hero);
+    assert_eq!(
+        column(&window, ScoreColumn::Hero),
+        ["Arythea", "Goldyx", "Tovak"]
+    );
+    let window = sort(&mut client, ScoreColumn::Result);
+    assert_eq!(
+        column(&window, ScoreColumn::Result),
+        ["Mission accomplie", "Mission échouée", "Terminée"]
+    );
+}
+
+#[test]
+fn filters_combine() {
+    // Spec #74 C23 (Q3) : listes de valeurs présentes, ou de périodes et de seuils ; les filtres
+    // se cumulent.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    let window = opened(&mut client, &catalog);
+    let conquest = catalog.text(ScenarioId::SoloConquest.label_key());
+    let reconnaissance = catalog.text(ScenarioId::FirstReconnaissance.label_key());
+    let mut expected_scenarios = vec![conquest.clone(), reconnaissance.clone()];
+    expected_scenarios.sort();
+    let options = |column| header(&window, column).filter_options.clone();
+    assert_eq!(
+        options(ScoreColumn::Scenario),
+        [vec!["Tous".to_owned()], expected_scenarios.clone()].concat()
+    );
+    assert_eq!(
+        options(ScoreColumn::Hero),
+        ["Tous", "Arythea", "Goldyx", "Tovak"]
+    );
+    assert_eq!(
+        options(ScoreColumn::Dummy),
+        ["Tous", "Goldyx", "Norowas", "—"]
+    );
+    assert_eq!(
+        options(ScoreColumn::Result),
+        ["Tous", "Mission accomplie", "Mission échouée", "Terminée"]
+    );
+    assert_eq!(
+        options(ScoreColumn::Date),
+        [
+            "Toutes",
+            "7 derniers jours",
+            "30 derniers jours",
+            "Cette année"
+        ]
+    );
+    assert_eq!(
+        options(ScoreColumn::Score),
+        ["Tous", "100 et plus", "150 et plus", "200 et plus"]
+    );
+    assert_eq!(
+        options(ScoreColumn::Duration),
+        ["Tous", "1 h et plus", "2 h et plus", "3 h et plus"]
+    );
+    assert!(window.columns.iter().all(|h| h.filter_selected == 0));
+
+    // Conquête en solitaire : A et C.
+    let scenario_option = 1 + expected_scenarios
+        .iter()
+        .position(|name| *name == conquest)
+        .expect("conquête");
+    client.command(header(&window, ScoreColumn::Scenario).filter_command(scenario_option));
+    let window = opened(&mut client, &catalog);
+    assert_eq!(column(&window, ScoreColumn::Score), ["187", "150"]);
+    assert_eq!(
+        header(&window, ScoreColumn::Scenario).filter_selected,
+        scenario_option
+    );
+    // Et 30 derniers jours : A seule.
+    client.command(Command::FilterScores(ScoreColumn::Date, Some(1)));
+    let window = opened(&mut client, &catalog);
+    assert_eq!(column(&window, ScoreColumn::Score), ["187"]);
+    // Cette année et 1 h et plus, scénario remis à « Tous » : A seule (B dure 12 min).
+    client.command(Command::FilterScores(ScoreColumn::Scenario, None));
+    client.command(Command::FilterScores(ScoreColumn::Date, Some(2)));
+    client.command(Command::FilterScores(ScoreColumn::Duration, Some(0)));
+    assert_eq!(
+        column(&opened(&mut client, &catalog), ScoreColumn::Score),
+        ["187"]
+    );
+    // Toutes les dates, 3 h et plus : C ; sans fantôme (« — ») : aucune.
+    client.command(Command::FilterScores(ScoreColumn::Date, None));
+    client.command(Command::FilterScores(ScoreColumn::Duration, Some(2)));
+    assert_eq!(
+        column(&opened(&mut client, &catalog), ScoreColumn::Score),
+        ["150"]
+    );
+    client.command(Command::FilterScores(ScoreColumn::Duration, None));
+    client.command(Command::FilterScores(ScoreColumn::Dummy, Some(2)));
+    assert_eq!(
+        column(&opened(&mut client, &catalog), ScoreColumn::Score),
+        ["95"]
+    );
+    // 7 derniers jours : A et B.
+    client.command(Command::FilterScores(ScoreColumn::Dummy, None));
+    client.command(Command::FilterScores(ScoreColumn::Date, Some(0)));
+    assert_eq!(
+        column(&opened(&mut client, &catalog), ScoreColumn::Score),
+        ["95", "187"]
+    );
+}
+
+#[test]
+fn empty_scores_window_shows_message() {
+    // Spec #74 C24
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &[]);
+    let window = opened(&mut client, &catalog);
+    assert!(window.rows.is_empty());
+    assert_eq!(
+        window.message.as_deref(),
+        Some("Aucune partie terminée pour l'instant.")
+    );
+
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    client.command(Command::OpenScores);
+    client.command(Command::FilterScores(ScoreColumn::Score, Some(2)));
+    let window = opened(&mut client, &catalog);
+    assert!(window.rows.is_empty());
+    assert_eq!(
+        window.message.as_deref(),
+        Some("Aucune partie ne correspond aux filtres.")
+    );
+}
+
+#[test]
+fn unreadable_scores_file_shows_message() {
+    // Spec #74 L2 : le fichier n'est pas réécrit (C5).
+    logged(Level::Error);
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join("scores").join(SCORES_FILE);
+    fs::create_dir_all(dir.path().join("scores")).expect("dossier");
+    fs::write(&path, "pas du JSON").expect("fichier");
+    let mut client = client_with(dir.path(), &[]);
+    let window = opened(&mut client, &catalog);
+    assert!(window.rows.is_empty());
+    assert_eq!(
+        window.message.as_deref(),
+        Some("Tableau des scores illisible.")
+    );
+    assert_eq!(fs::read_to_string(&path).expect("fichier"), "pas du JSON");
+    assert!(
+        logged(Level::Error)
+            .iter()
+            .any(|line| line.contains("scores")),
+        "{:?}",
+        logged(Level::Error)
+    );
+}
+
+#[test]
+fn open_scores_window_shows_new_game() {
+    // Spec #74 L1 : la fenêtre ouverte se relit quand la partie en cours s'inscrit.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = GameSession::from_save(&prepared("conquete-echouee")).expect("partie préparée");
+    let mut client = ClientSession::launch(None)
+        .with_scores_dir(Some(dir.path().join("scores")))
+        .with_clock(fixed_clock)
+        .with_game(game);
+    client.run_frame();
+    assert!(opened(&mut client, &catalog).rows.is_empty());
+    let index = client
+        .game()
+        .expect("partie")
+        .legal_actions()
+        .iter()
+        .position(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    client.command(Command::Play(index));
+    client.run_frame();
+    assert!(client.game().expect("partie").is_finished());
+    assert_eq!(opened(&mut client, &catalog).rows.len(), 1);
 }

@@ -1172,6 +1172,7 @@
     "auto_failed": "Autosave failed (see the logs)."
   },
   "scores": {
+    "close": "Close",
     "button": "Scoreboard…",
     "title": "Scoreboard",
     "column": {

@@ -766,6 +766,10 @@ impl GameSession {
             | Command::ClosePreferences
             | Command::OpenAbout
             | Command::CloseAbout
+            | Command::OpenScores
+            | Command::CloseScores
+            | Command::SortScores(_)
+            | Command::FilterScores(..)
             | Command::SetLanguage(_)
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)

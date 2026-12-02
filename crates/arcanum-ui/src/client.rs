@@ -9,15 +9,17 @@ use arcanum_audio::{SoundCategory, SoundSituation};
 use arcanum_core::{GameConfig, Hero, PlayerEvent, PlayerId, ScenarioId, filter_event};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::preferences::{Preferences, Volumes, save as save_preferences_file};
+use arcanum_persistance::scores::SCORES_FILE;
 use arcanum_persistance::{SaveEntry, SaveError, SaveSummary, list, load, save};
 use jiff::ZonedDateTime;
 
 use crate::new_game::{SEED_MAX_CHARS, dummy_hero, form_config, form_of};
+use crate::screen::ScoresBrowser;
 use crate::{
     Button, Command, GameScreen, GameSession, LanguageChoices, LoadWindow, MenuBar, MenuState,
-    NewGameContext, NewGameForm, NewGameScreen, NewGameStep, Notice, PreferencesWindow, Shortcut,
-    load_window_screen, new_game_screen, parse_seed, preferences_window, save_stem, shortcut_label,
-    situation_of,
+    NewGameContext, NewGameForm, NewGameScreen, NewGameStep, Notice, PreferencesWindow,
+    ScoresWindow, Shortcut, load_window_screen, new_game_screen, parse_seed, preferences_window,
+    save_stem, shortcut_label, situation_of,
 };
 
 /// Graine d'une partie au hasard : les 64 bits de poids faible des nanosecondes de l'horloge
@@ -111,6 +113,8 @@ pub struct ClientSession {
     about_open: bool,
     /// Le dernier enregistrement des préférences a échoué (C21).
     preferences_not_saved: bool,
+    /// Spec #74 : le tableau des scores, son tri et ses filtres.
+    scores: ScoresBrowser,
     /// Spec 081 : les événements déjà entendus, et si la partie suivante s'entend depuis son
     /// début (partie neuve) plutôt que depuis la fin de son journal (partie chargée).
     heard: HeardCursor,
@@ -156,6 +160,7 @@ impl ClientSession {
             preferences_open: false,
             about_open: false,
             preferences_not_saved: false,
+            scores: ScoresBrowser::default(),
             heard: HeardCursor::default(),
             hear_from_start: false,
             previewing: None,
@@ -205,10 +210,35 @@ impl ClientSession {
         self.about_open.then(|| crate::about_window(catalog))
     }
 
+    /// Spec #74 : la fenêtre du tableau des scores, si elle est ouverte.
+    pub fn scores_window(&self, catalog: &Catalog) -> Option<ScoresWindow> {
+        self.scores.window(catalog, &(self.clock)())
+    }
+
+    /// Le fichier des scores, s'il y a un dossier des scores.
+    fn scores_path(&self) -> Option<PathBuf> {
+        self.scores_dir.as_ref().map(|dir| dir.join(SCORES_FILE))
+    }
+
+    /// Commandes du tableau des scores ; `true` si traitée.
+    fn scores_command(&mut self, command: Command) -> bool {
+        match command {
+            Command::OpenScores => {
+                let path = self.scores_path();
+                self.scores.toggle(path.as_deref());
+            }
+            Command::CloseScores => self.scores.close(),
+            Command::SortScores(column) => self.scores.sort_by(column),
+            Command::FilterScores(column, choice) => self.scores.filter(column, choice),
+            _ => return false,
+        }
+        true
+    }
+
     /// L'une des deux fenêtres de la session (préférences, « À propos ») est ouverte : la partie
     /// et l'écran de lancement n'agissent pas (spec 080 L4, spec #33 C6).
     fn dialog_open(&self) -> bool {
-        self.preferences_open || self.about_open
+        self.preferences_open || self.about_open || self.scores.is_open()
     }
 
     /// Commandes de la fenêtre des préférences ; `true` si traitée.
@@ -413,7 +443,7 @@ impl ClientSession {
             }
             return true;
         }
-        if self.preferences_command(command) {
+        if self.preferences_command(command) || self.scores_command(command) {
             return true;
         }
         match command {

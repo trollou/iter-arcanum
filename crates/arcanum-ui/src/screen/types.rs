@@ -185,6 +185,13 @@ pub enum Command {
     /// Fenêtre « À propos » (spec #33) : l'ouvrir (ou la fermer), la fermer.
     OpenAbout,
     CloseAbout,
+    /// Spec #74 : le tableau des scores. L'ouvrir (le relire) ou le fermer ; le fermer ; trier sur
+    /// une colonne (inverse le sens sur la colonne déjà triée) ; filtrer une colonne sur la
+    /// valeur n° i de sa liste, `None` pour toutes.
+    OpenScores,
+    CloseScores,
+    SortScores(ScoreColumn),
+    FilterScores(ScoreColumn, Option<usize>),
     /// Choisir la langue des préférences : sa place dans la liste des langues disponibles, `None`
     /// pour la langue du système. Une place et non la `Language`, pour que `Command` reste `Copy`.
     SetLanguage(Option<usize>),

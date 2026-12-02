@@ -1172,6 +1172,7 @@
     "auto_failed": "Sauvegarde automatique impossible (voir les logs)."
   },
   "scores": {
+    "close": "Fermer",
     "button": "Tableau des scores…",
     "title": "Tableau des scores",
     "column": {
