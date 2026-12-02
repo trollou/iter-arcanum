@@ -519,6 +519,40 @@ pub(super) fn full_text_keys(card: CardId) -> Option<(String, String)> {
     ))
 }
 
+/// Le texte complet d'un effet de la carte, de base ou renforcé, celui du « i » (spec #68) ;
+/// `None` pour une carte sans texte écrit.
+pub(super) fn full_effect_text(card: CardId, strong: bool, catalog: &Catalog) -> Option<String> {
+    let (basic, strong_key) = full_text_keys(card)?;
+    let key = if strong { strong_key } else { basic };
+    catalog
+        .parameters(&key)
+        .is_some()
+        .then(|| catalog.text(&key))
+}
+
+/// L'infobulle d'un bouton d'effet (issue #115) : un bouton à texte dit déjà son libellé, son
+/// infobulle donne le texte complet de l'effet ; un bouton à icône garde « Jouer : Attaque 2 ».
+pub(super) fn effect_tooltip(
+    card: CardId,
+    strong: bool,
+    face: &EffectFace,
+    key: &str,
+    label: &str,
+    catalog: &Catalog,
+) -> String {
+    let full = match face {
+        EffectFace::Text(_) => full_effect_text(card, strong, catalog),
+        _ => None,
+    };
+    match full {
+        Some(full) => catalog.format(
+            if strong { "play.strong" } else { "play.basic" },
+            &[("effect", &full)],
+        ),
+        None => catalog.format(key, &[("effect", label)]),
+    }
+}
+
 /// Le libellé de bouton du texte écrit d'une carte (spec #68, Modèle) : `basic_label` ou
 /// `strong_label` quand la carte en a un, sinon son texte complet ; `None` pour une carte sans
 /// texte écrit propre (action de base, Blessure).

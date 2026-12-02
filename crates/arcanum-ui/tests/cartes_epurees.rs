@@ -228,10 +228,17 @@ fn paid_option_face_omits_payment() {
         red.face,
         EffectFace::Text("un sort <red>rouge</red> de l'offre".into())
     );
-    // Puis, à la ligne, la raison du grisé (pas de mana bleu).
+    // Issue #115 : l'infobulle d'un bouton à texte donne le texte complet de l'effet (elle
+    // répétait le bouton), puis, à la ligne, la raison du grisé (pas de mana rouge).
     assert_eq!(
         red.tooltip.lines().next(),
-        Some("Renforcer : Payer <red>rouge</red> : un sort <red>rouge</red> de l'offre")
+        Some(
+            format!(
+                "Renforcer : {}",
+                full_text(advanced(AdvancedAction::MagicTalent), true, &catalog)
+            )
+            .as_str()
+        )
     );
 }
 
@@ -283,4 +290,59 @@ fn artifact_face_shows_full_text() {
     let ring = held_alone(artifact(Artifact::RubyRing), &catalog);
     assert_eq!(ring.effect, catalog.text("card.ruby_ring.basic_text"));
     assert_eq!(ring.strong_text, catalog.text("card.ruby_ring.strong_text"));
+}
+
+// --- Issue #115 : infobulle d'un bouton d'effet à texte ---
+
+/// Le texte complet de l'effet, celui du « i » (spec #68).
+fn full_text(card: CardId, strong: bool, catalog: &Catalog) -> String {
+    let group = card
+        .card()
+        .label_key()
+        .trim_end_matches(".name")
+        .to_string();
+    let part = if strong { "strong_text" } else { "basic_text" };
+    catalog.text(&format!("{group}.{part}"))
+}
+
+// Issue #115
+#[test]
+fn text_effect_button_tooltip_gives_full_effect_text() {
+    // Affichage seulement (rappel : MKUE p. 4, 3.a à 3.d).
+    let catalog = french();
+    let cards = AdvancedAction::ALL
+        .map(|action| CardId::new(DeedCard::Advanced(action), 1))
+        .into_iter()
+        .chain(Spell::ALL.map(spell));
+    let mut checked = 0;
+    for card in cards {
+        let held = held_alone(card, &catalog);
+        for (strong, buttons) in [(false, &held.basic_effects), (true, &held.strong_effects)] {
+            for button in buttons {
+                let EffectFace::Text(face) = &button.face else {
+                    continue;
+                };
+                let first = button.tooltip.lines().next().unwrap_or_default();
+                let full = full_text(card, strong, &catalog);
+                if *face == full {
+                    continue;
+                }
+                assert!(
+                    first.contains(&full),
+                    "{card:?} renforcé {strong} : « {first} » ne dit pas « {full} »"
+                );
+                checked += 1;
+            }
+        }
+    }
+    assert!(checked > 10, "{checked} boutons à texte vérifiés seulement");
+}
+
+// Issue #115
+#[test]
+fn icon_effect_button_tooltip_names_its_option() {
+    // Un bouton à icône garde « Jouer : Attaque 2 » : l'infobulle dit l'option.
+    let catalog = french();
+    let held = held_alone(card(Rage, 1), &catalog);
+    assert_eq!(held.basic_effects[0].tooltip, "Jouer : Attaque 2");
 }

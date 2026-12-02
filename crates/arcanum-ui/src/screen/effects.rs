@@ -92,20 +92,36 @@ pub(super) fn idle_effects(
         for (option, effect) in (0u8..).zip(options) {
             // Spec 053 : le mana de l'option (Magie pure) ou celui de l'effet (Cristallisation).
             let mana = definition.basic.option_mana(option);
+            let face = face(*effect, false);
             let tooltip = match (mana, cost) {
-                (Some(_), _) => effect_text(*effect, catalog),
+                // Issue #115 : une option payante à texte dit aussi le texte complet.
+                (Some(_), _) => match (&face, full_effect_text(card, false, catalog)) {
+                    (EffectFace::Text(_), Some(full)) => {
+                        catalog.format("play.basic", &[("effect", &full)])
+                    }
+                    _ => effect_text(*effect, catalog),
+                },
                 // Spec 056 : la carte à détruire se choisit comme celle à défausser (fil écran).
-                (None, Cost::DiscardAnotherCard | Cost::DestroyActionCard) => catalog.format(
+                (None, Cost::DiscardAnotherCard | Cost::DestroyActionCard) => effect_tooltip(
+                    card,
+                    false,
+                    &face,
                     "play.basic_discarding",
-                    &[("effect", &text(*effect, false))],
+                    &text(*effect, false),
+                    catalog,
                 ),
-                (None, Cost::None) => {
-                    catalog.format("play.basic", &[("effect", &text(*effect, false))])
-                }
+                (None, Cost::None) => effect_tooltip(
+                    card,
+                    false,
+                    &face,
+                    "play.basic",
+                    &text(*effect, false),
+                    catalog,
+                ),
             };
             let button = EffectButton {
                 condition: None,
-                face: face(*effect, false),
+                face,
                 mark: view.and_then(|view| halved_mark(*effect, view, catalog)),
                 color: mana.map(ManaColor::Basic),
                 command: None,
@@ -126,15 +142,17 @@ pub(super) fn idle_effects(
             Cost::DiscardAnotherCard | Cost::DestroyActionCard => "play.strong_discarding",
         };
         strong.extend((0u8..).zip(options).map(|(option, effect)| {
+            let face = face(*effect, true);
+            let tooltip = effect_tooltip(card, true, &face, key, &text(*effect, true), catalog);
             EffectButton {
                 condition: None,
-                face: face(*effect, true),
+                face,
                 mark: view.and_then(|view| halved_mark(*effect, view, catalog)),
                 // Spec #11 C8, C10 : seul le mana en plus de l'option (Magie pure) ; le titre du bloc
                 // porte la couleur de la carte.
                 color: definition.strong.option_mana(option).map(ManaColor::Basic),
                 command: None,
-                tooltip: catalog.format(key, &[("effect", &text(*effect, true))]),
+                tooltip,
             }
         }));
     }
