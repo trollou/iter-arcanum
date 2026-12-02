@@ -100,7 +100,7 @@ impl Achievement {
 
 /// Le décompte final d'un joueur : ce qu'il compte, pas les points, qui s'en déduisent. Ce que le
 /// jeu ne connaît pas encore (bannières) vaut 0.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct FinalScore {
     pub fame: u32,
     /// Cristaux de l'inventaire, toutes couleurs confondues.
@@ -127,7 +127,7 @@ pub struct FinalScore {
 
 /// La partie « conquête » du décompte (MKUE p. 19, *Scoring* ; carte de score, *Co-op and Solo
 /// Scenarios* ; spec 064) : ce qu'elle compte, les points s'en déduisent.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ConquestScore {
     /// Cités conquises.
     pub conquered: u32,

@@ -13,8 +13,12 @@ use arcanum_core::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
+mod game_id;
 pub mod migration;
 pub mod preferences;
+pub mod scores;
+
+pub use game_id::GameId;
 
 use migration::Formats;
 
