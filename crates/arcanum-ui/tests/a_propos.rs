@@ -135,10 +135,12 @@ fn menu_lists_about_after_preferences() {
     let bar = sandbox().menu_bar(&french());
     let lines = menu_lines(&bar);
     assert_eq!(
-        lines[lines.len() - 4..].to_vec(),
+        lines[lines.len() - 5..].to_vec(),
         [
             line("Préférences…", Some(ctrl(","))),
             line("À propos…", None),
+            // Spec #74 C18
+            line("Tableau des scores…", None),
             None,
             line("Quitter", Some(ctrl("Q"))),
         ]

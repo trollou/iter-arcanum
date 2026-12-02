@@ -14,8 +14,8 @@ use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::scores::{self, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer};
 use arcanum_persistance::{GameId, load};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, ScoreColumn, ScoreHeader, ScoresWindow, choose_scores_dir,
-    repository_assets_dir, saved_at,
+    ClientSession, Command, GameSession, MenuItem, ScoreColumn, ScoreHeader, ScoresWindow,
+    Shortcut, choose_scores_dir, repository_assets_dir, saved_at,
 };
 use jiff::ZonedDateTime;
 use jiff::civil::date;
@@ -791,4 +791,85 @@ fn open_scores_window_shows_new_game() {
     client.run_frame();
     assert!(client.game().expect("partie").is_finished());
     assert_eq!(opened(&mut client, &catalog).rows.len(), 1);
+}
+
+// --- L'accès ---
+
+#[test]
+fn scores_window_is_reachable() {
+    // Spec #74 C18 : le Menu, l'écran de lancement et la fenêtre de fin.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+
+    // Écran de lancement : à côté de « Préférences… ».
+    let mut client = client_with(dir.path(), &three_games());
+    let button = client
+        .new_game_screen(&catalog)
+        .expect("écran de lancement")
+        .scores
+        .expect("bouton du lancement");
+    assert_eq!(button.label, "Tableau des scores…");
+    assert_eq!(button.command, Command::OpenScores);
+    assert_eq!(button.shortcut, None);
+    client.command(button.command);
+    assert_eq!(
+        client.scores_window(&catalog).expect("ouvert").rows.len(),
+        3
+    );
+    // Le second clic la referme ; l'écran de lancement reste.
+    client.command(button.command);
+    assert!(client.scores_window(&catalog).is_none());
+    assert!(client.new_game_screen(&catalog).is_some());
+
+    // Fenêtre de fin : à côté de « Nouvelle partie… ».
+    let game = GameSession::from_save(&prepared("fin-de-partie")).expect("partie préparée");
+    let mut client = ClientSession::launch(None)
+        .with_scores_dir(Some(dir.path().join("scores")))
+        .with_clock(fixed_clock)
+        .with_game(game);
+    client.run_frame();
+    let end = client
+        .game_screen(&catalog)
+        .and_then(|screen| screen.score_window)
+        .expect("fenêtre de fin");
+    assert_eq!(end.scores.label, "Tableau des scores…");
+    client.command(end.scores.command);
+    assert_eq!(
+        client.scores_window(&catalog).expect("ouvert").rows.len(),
+        4
+    );
+
+    // Menu : après « À propos… », toujours actif, sans touche.
+    let bar = client.menu_bar(&catalog).expect("barre de menu");
+    let entries: Vec<_> = bar
+        .items
+        .iter()
+        .filter_map(|item| match item {
+            MenuItem::Entry(entry) => Some(entry),
+            MenuItem::Separator => None,
+        })
+        .collect();
+    let about = entries
+        .iter()
+        .position(|entry| entry.command == Command::OpenAbout)
+        .expect("À propos…");
+    let scores = entries[about + 1];
+    assert_eq!(scores.label, "Tableau des scores…");
+    assert_eq!(scores.command, Command::OpenScores);
+    assert!(scores.enabled);
+    assert_eq!(scores.shortcut, None);
+    client.command(Command::CloseScores);
+    assert!(client.scores_window(&catalog).is_none());
+}
+
+#[test]
+fn escape_closes_scores_window() {
+    // Spec #74 C25 : Échap ferme le tableau, pas l'écran de lancement derrière.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = client_with(dir.path(), &three_games());
+    client.command(Command::OpenScores);
+    client.shortcut(Shortcut::Cancel);
+    assert!(client.scores_window(&catalog).is_none());
+    assert!(client.new_game_screen(&catalog).is_some());
 }

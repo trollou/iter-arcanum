@@ -24,6 +24,8 @@ pub struct ScoreWindow {
     pub close: Button,
     /// « Nouvelle partie… » : ouvre la fenêtre de nouvelle partie (spec 065).
     pub new_game: Button,
+    /// « Tableau des scores… », à côté de « Nouvelle partie… » (spec #74, C18).
+    pub scores: Button,
 }
 
 /// Bandeau du tour de la révélation : « Cité révélée : après ce tour, encore un dernier tour. »
@@ -166,6 +168,11 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
         new_game: Button {
             label: catalog.text("new_game.button"),
             command: Command::OpenNewGame,
+            shortcut: None,
+        },
+        scores: Button {
+            label: String::new(),
+            command: Command::OpenScores,
             shortcut: None,
         },
     })
