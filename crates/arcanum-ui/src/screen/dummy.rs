@@ -28,19 +28,31 @@ pub(super) fn dummy_section(view: &PlayerView, catalog: &Catalog) -> Option<Dumm
                 ],
             )
         }),
-        deck: count("dummy.deck", dummy.deck_size),
-        discard: PurchaseButton {
-            card: None,
-            label: count("dummy.discard", dummy.discard.len()),
-            command: (!dummy.discard.is_empty()).then_some(Command::OpenDummyDiscard),
-            tooltip: None,
-            shortcut: None,
-        },
+        deck: deck_pile(dummy, catalog),
+        discard: discard_pile(dummy, catalog),
         crystals: dummy_crystals(dummy, catalog),
         skills: count("dummy.skills", dummy.skill_count),
         last_turn: last_turn_text(dummy, catalog),
         announced: dummy.announced.then(|| catalog.text("dummy.announced")),
     })
+}
+
+/// Son deck : une case par carte, en dos de carte (spec #21, C1).
+fn deck_pile(_dummy: &DummyView, _catalog: &Catalog) -> DummyPile {
+    DummyPile {
+        label: String::new(),
+        cells: Vec::new(),
+        command: None,
+    }
+}
+
+/// Sa défausse : une case par carte, à sa couleur, le dernier tour marqué (spec #21, C1 à C6).
+fn discard_pile(_dummy: &DummyView, _catalog: &Catalog) -> DummyPile {
+    DummyPile {
+        label: String::new(),
+        cells: Vec::new(),
+        command: None,
+    }
 }
 
 /// Ses cristaux (retour de Mathieu) : l'icône de l'inventaire, une par cristal, rangées par

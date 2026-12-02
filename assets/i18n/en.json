@@ -2157,8 +2157,10 @@
   },
   "dummy": {
     "title": "Dummy player: {hero}",
-    "deck": "Deck: {count} card(s)",
-    "discard": "Discard pile: {count} card(s)",
+    "deck_pile": "Deck ({count})",
+    "discard_pile": "Discard ({count})",
+    "deck_hint": "Face-down cards: their order stays secret.",
+    "discard_hint": "Click to see their discard pile.",
     "discard_title": "Dummy player's discard pile",
     "crystals": "Crystals",
     "crystal_count": "{color}: {count}",

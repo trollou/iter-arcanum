@@ -121,7 +121,7 @@ pub use screen::{
     BoardActionButton, BoardActionKind, BoostChoice, Button, CardChoiceWindow, CardInfo,
     CastChoice, CastDestination, CastPicks, Clock, CombatChoice, CombatScreen, Command,
     CrystalButton, CrystalChoice, CrystalGroup, DamageGroup, DestinationChoice, DiscardChoice,
-    DiscardPrompt, DiscardToggle, DiscardWindow, DummyCrystals, DummySection, EffectButton,
+    DiscardPrompt, DiscardToggle, DiscardWindow, DummyCrystals, DummyPile, DummySection, CellMark, PileCell, EffectButton,
     EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, GainChoice, GameScreen,
     GladeMenu, GladeOption, HandCard, HealingButton, HeroPortrait, IconLine, InProgressPanel,
     InventoryLine, LevelCard, LevelChoiceWindow, ManaChoice, ManaPrompt, MeditationCard,

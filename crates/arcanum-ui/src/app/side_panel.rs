@@ -371,16 +371,14 @@ impl IterArcanumApp {
                 }
             });
         });
-        ui.horizontal(|ui| {
-            ui.strong(&dummy.deck);
-            let discard = &dummy.discard;
-            if ui
-                .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
-                .clicked()
-            {
-                clicked = discard.command;
-            }
-        });
+        ui.strong(&dummy.deck.label);
+        let discard = &dummy.discard;
+        if ui
+            .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
+            .clicked()
+        {
+            clicked = discard.command;
+        }
         self.dummy_crystals(ui, &dummy.crystals);
         for line in [&dummy.skills, &dummy.last_turn] {
             ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
