@@ -340,7 +340,7 @@ partie »), `score.reason.last_round` (« La dernière manche est jouée. »), `
 | `scenario.solo_conquest.name` | — | Conquête en solitaire | Solo Conquest |
 | `scenario.solo_conquest.tagline` | — | Le scénario solo de référence | The reference solo scenario |
 | `scenario.solo_conquest.flavor` | — | Vous êtes seul, mais le Conseil compte toujours sur vous : trouvez les deux cités de la région et prenez-les d'assaut avant la fin de la troisième nuit. | You are on your own, yet the Council still counts on you: find the two cities of the land and storm them before the third night is over. |
-| `scenario.solo_conquest.length` | — | 6 manches : Jour, Nuit, Jour, Nuit, Jour, Nuit | 6 rounds: Day, Night, Day, Night, Day, Night |
+| `scenario.solo_conquest.length` | — | 6 manches (3 jours et 3 nuits) | 6 rounds (3 days and 3 nights) |
 | `scenario.solo_conquest.players` | — | Solo | Solo |
 | `scenario.solo_conquest.kind` | — | Conquête | Conquest |
 | `scenario.solo_conquest.objective` | — | Trouver et conquérir les deux cités : la première révélée est de niveau 5, la seconde de niveau 8.\nToutes conquises, la mission est accomplie. | Find and conquer both cities: the first one revealed is level 5, the second one level 8.\nWith both conquered, the mission is accomplished. |

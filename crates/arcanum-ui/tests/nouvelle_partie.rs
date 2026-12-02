@@ -237,7 +237,7 @@ fn first_reconnaissance_sheet() {
     assert_eq!(
         facts,
         [
-            ("Durée", "4 manches : Jour, Nuit, Jour, Nuit"),
+            ("Durée", "4 manches (2 jours et 2 nuits)"),
             ("Joueurs", "Solo"),
             ("Type", "Entraînement"),
         ]

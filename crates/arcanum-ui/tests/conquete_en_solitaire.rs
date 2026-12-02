@@ -89,11 +89,7 @@ fn new_game_lists_solo_conquest() {
     let facts: Vec<&str> = sheet.facts.iter().map(|fact| fact.value.as_str()).collect();
     assert_eq!(
         facts,
-        [
-            "6 manches : Jour, Nuit, Jour, Nuit, Jour, Nuit",
-            "Solo",
-            "Conquête"
-        ]
+        ["6 manches (3 jours et 3 nuits)", "Solo", "Conquête"]
     );
     let sections: Vec<Vec<String>> = sheet
         .sections
