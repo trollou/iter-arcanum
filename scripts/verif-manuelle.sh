@@ -89,8 +89,9 @@ demarrer() {
   # Toute la sous-commande est redirigée et `exec` remplace le sous-shell par le jeu : rien ne garde
   # la sortie du script ouverte (sinon `demarrer | tail` ne rend jamais la main) et le PID noté est
   # bien celui du jeu (sinon `arreter` ne tue que le sous-shell).
+  # Spec #74 : le tableau des scores hors du dépôt, sauf dossier posé par l'appelant.
   (cd "$RACINE" && ARCANUM_LOG_DIR="$ETAT/logs" ARCANUM_CONFIG_DIR="$config" LIBGL_ALWAYS_SOFTWARE=1 \
-    ARCANUM_ANIMATION_SCALE="$RALENTI" \
+    ARCANUM_ANIMATION_SCALE="$RALENTI" ARCANUM_SCORES_DIR="${ARCANUM_SCORES_DIR:-$ETAT/scores}" \
     exec "$RACINE/target/debug/iter-arcanum" --lang "$LANGUE") >"$ETAT/jeu.log" 2>&1 </dev/null &
   echo $! >"$ETAT/jeu.pid"
   local fenetre=""

@@ -85,6 +85,8 @@ pub struct ClientSession {
     launch_load: Option<Vec<SaveEntry>>,
     autosave: Option<Autosave>,
     saves_dir: Option<PathBuf>,
+    /// Dossier du tableau des scores (spec #74), donné à chaque partie.
+    scores_dir: Option<PathBuf>,
     clock: fn() -> ZonedDateTime,
     seed_source: fn() -> u64,
     /// Change à chaque partie lancée ou chargée : l'application recadre alors le plateau de jeu.
@@ -140,6 +142,7 @@ impl ClientSession {
             launch_load: None,
             autosave,
             saves_dir,
+            scores_dir: None,
             clock: ZonedDateTime::now,
             seed_source: clock_seed,
             generation: 0,
@@ -295,7 +298,8 @@ impl ClientSession {
     }
 
     /// Spec #74 : le dossier du tableau des scores, donné à chaque partie.
-    pub fn with_scores_dir(self, _dir: Option<PathBuf>) -> Self {
+    pub fn with_scores_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.scores_dir = dir;
         self
     }
 
@@ -760,6 +764,7 @@ impl ClientSession {
     fn set_game(&mut self, game: GameSession) {
         self.game = Some(
             game.with_saves_dir(self.saves_dir.clone())
+                .with_scores_dir(self.scores_dir.clone())
                 .with_clock(self.clock),
         );
         self.form = None;

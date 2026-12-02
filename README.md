@@ -121,6 +121,7 @@ The window's menu lists these shortcuts too.
 - A loaded game resumes exactly where you left it, even in the middle of a combat.
 - **Ctrl+Z** undoes decision by decision, back to the "point of no return": once you have revealed a tile or the turn has started, you can't go back further.
 - Saves go in a `saves` subfolder of your user data folder; when launched from the repository with `cargo run`, the game writes to the repository's `saves/` folder. The `ARCANUM_SAVE_DIR` environment variable picks another folder.
+- Finished games are recorded in `scores/scores.json`, next to `saves/` (the repository's `scores/` folder with `cargo run`). The `ARCANUM_SCORES_DIR` environment variable picks another folder.
 - The game is under development: a save made before version 0.1.0 may not load. From version 0.1.0 on, saves are meant to keep loading in later versions.
 
 ## Troubleshooting

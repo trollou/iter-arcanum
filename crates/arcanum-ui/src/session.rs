@@ -8,6 +8,9 @@ use arcanum_core::{
     InProgress, PlayerId, PlayerView, UndoStatus, view,
 };
 use arcanum_i18n::Catalog;
+use arcanum_persistance::scores::{
+    Appended, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, append,
+};
 use arcanum_persistance::{
     GameId, LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto,
 };
@@ -116,6 +119,11 @@ pub struct GameSession {
     game_id: GameId,
     /// Spec #74 : le temps passé dans la partie, fenêtre active, jusqu'à sa fin.
     played: Duration,
+    /// Spec #74 : dossier du tableau des scores ; sans dossier, rien ne s'inscrit.
+    scores_dir: Option<PathBuf>,
+    /// Spec #74 : la fin de cette partie a été portée au tableau (ou l'a été déjà) dans cette
+    /// session ; remis à faux au chargement.
+    score_recorded: bool,
 }
 
 impl GameSession {
@@ -151,6 +159,8 @@ impl GameSession {
             log_epoch: 0,
             game_id,
             played: Duration::ZERO,
+            scores_dir: None,
+            score_recorded: false,
         }
     }
 
@@ -165,7 +175,8 @@ impl GameSession {
     }
 
     /// Dossier du tableau des scores (spec #74) ; sans dossier, rien ne s'inscrit.
-    pub fn with_scores_dir(self, _dir: Option<PathBuf>) -> Self {
+    pub fn with_scores_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.scores_dir = dir;
         self
     }
 
@@ -249,6 +260,7 @@ impl GameSession {
     /// Avance pendant une image ; `true` s'il faut redemander une image.
     pub fn run_frame(&mut self) -> bool {
         if self.phase != Phase::Playing {
+            self.record_score();
             return false;
         }
         let state = self.runner.state();
@@ -269,7 +281,46 @@ impl GameSession {
         self.record_walk();
         self.departure.scan(self.runner.log().entries());
         self.autosave();
+        self.record_score();
         again
+    }
+
+    /// Spec #74 : la partie finie avec un décompte s'inscrit au tableau des scores, une fois. Une
+    /// partie déjà inscrite (même identifiant) n'ajoute rien.
+    fn record_score(&mut self) {
+        if self.score_recorded {
+            return;
+        }
+        let Some(dir) = self.scores_dir.clone() else {
+            return;
+        };
+        let ended_at = saved_at(&(self.clock)());
+        let Some(record) =
+            score_record(&self.view(), &self.game_id, ended_at, self.played_seconds())
+        else {
+            return;
+        };
+        self.score_recorded = true;
+        let path = dir.join(SCORES_FILE);
+        match append(&path, &record) {
+            Ok(Appended::Added) => {
+                log::info!(
+                    "partie {} inscrite au tableau des scores",
+                    record.game_id.as_str()
+                );
+            }
+            Ok(Appended::AlreadyRecorded) => log::info!(
+                "partie {} déjà inscrite au tableau des scores",
+                record.game_id.as_str()
+            ),
+            Err(error) => {
+                log::error!(
+                    "inscription au tableau des scores impossible ({}) : {error}",
+                    path.display()
+                );
+                self.notice = Some(Notice::ScoreNotRecorded);
+            }
+        }
     }
 
     /// Relève les pas de la figurine joués depuis le dernier `Play` (spec 075, C35).
@@ -367,6 +418,7 @@ impl GameSession {
                 self.human = resumed.human;
                 self.game_id = resumed.game_id;
                 self.played = Duration::from_secs(resumed.played_seconds);
+                self.score_recorded = false;
                 self.phase = Phase::Playing;
                 self.mode = ScreenMode::Normal;
                 self.notice = None;
@@ -1281,6 +1333,40 @@ impl GameSession {
 }
 
 /// Relit une sauvegarde et reprend sa partie avec un joueur humain neuf.
+/// La ligne du tableau des scores d'une partie finie avec un décompte (spec #74) ; `None` sinon
+/// (bac à sable, Q1). Seul le joueur humain de ce poste a une ligne (Q5), première place en solo.
+fn score_record(
+    view: &PlayerView,
+    game_id: &GameId,
+    ended_at: String,
+    played_seconds: u64,
+) -> Option<ScoreRecord> {
+    view.game_end?;
+    let score = view.final_score?;
+    let scenario = view.scenario.as_ref()?.id();
+    let hero = view.hero?;
+    Some(ScoreRecord {
+        game_id: game_id.clone(),
+        ended_at,
+        scenario,
+        played_seconds,
+        dummy_hero: view.dummy.as_ref().map(|dummy| dummy.hero),
+        outcome: score.conquest.map(|conquest| {
+            if conquest.all_conquered {
+                Outcome::Accomplished
+            } else {
+                Outcome::Failed
+            }
+        }),
+        players: vec![ScoreRecordPlayer {
+            hero,
+            rank: 1,
+            total: score.total(),
+            score,
+        }],
+    })
+}
+
 /// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
 struct Resumed {
     runner: GameRunner,
