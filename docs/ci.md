@@ -6,7 +6,7 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux, Windows et macOS (`macos-latest`, Apple Silicon ; spec #7). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux, Windows et macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, dont les runners manquent souvent : jobs annulés après 15 min sans runner, issue #139). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
 doc seule (issue #72) : attendre trois OS pour une ligne de README ne sert à rien.
@@ -35,7 +35,7 @@ doc seule (issue #72) : attendre trois OS pour une ligne de README ne sert à ri
 ## Capture macOS
 
 `.github/workflows/capture-macos.yml` ne tourne jamais tout seul : onglet Actions, « Capture macOS », « Run workflow »,
-choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-latest`, règle la langue
+choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-15`, règle la langue
 préférée du runner, lance le jeu comme un jeu déployé (sans `cargo`, sans `--lang` ni variable de dossier), prend une
 capture d'écran au bout de 20 s et publie en artefact `capture-macos-<langue>` : `ecran.png`, les logs de
 `~/Library/Logs/iter-arcanum/` (langue détectée, dossiers) et la liste de `~/Library/Application Support/iter-arcanum/`.
