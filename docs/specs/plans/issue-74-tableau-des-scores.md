@@ -1,6 +1,6 @@
 # Plan de développement — spec #74 Tableau des scores
 
-- Statut : brouillon (fil 1, 2026-12-02).
+- Statut : fil 1 terminé (2026-12-02), étapes 1 à 5 poussées ; le fil 2 reprend à l'étape 6.
 - Spec : [`issue-74-tableau-des-scores.md`](../issue-74-tableau-des-scores.md). Branche : `feature/74-tableau-des-scores`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 
@@ -34,6 +34,24 @@ Aucun champ de vue à ajouter.
 | 9 | Accès : élément du Menu, bouton de l'écran de lancement et de la fenêtre de fin ; Échap ; tests existants touchés | C18, C25 | élément absent, Échap sans effet | `menu_bar.rs`, `new_game.rs`, `screen/score.rs`, `client.rs`, tests de la spec | non | fil principal |
 | 10 | Dessin egui (`TableBuilder`, listes déroulantes, infobulle), « ▲ » et « ▼ » gardés par un test de police | — (vérification à l'œil) ; test de police | glyphe absent | `app/windows.rs` ou nouveau `app/scores.rs` | non | fil principal |
 | 11 | Parties préparées `scores-remplis` et `conquete-fin`, `ARCANUM_SCORES_DIR` dans `verif-manuelle.sh`, captures ; docs (glossaire, architecture, vérification manuelle, index par notion) | — | — | `scripts/`, `docs/` | captures : oui | Sonnet |
+
+## Où le fil 1 s'arrête
+
+Étapes 1 à 5 faites, `scripts/verifier.sh` vert. Ce que le fil 2 trouve en place :
+
+- `arcanum_persistance::scores` : `ScoreTable` (`games`, `unreadable`), `ScoreRecord`, `ScoreRecordPlayer`, `Outcome`,
+  `load(path)` (fichier absent = table vide), `append(path, record)` → `Appended`, `SCORES_FILE`.
+- `arcanum_persistance::GameId` ; `SaveGame::with_game`, `SaveGame::game_id()` (`legacy-…` sans identifiant),
+  `SaveGame::played_seconds` (pas écrit à 0 : les parties préparées n'ont pas changé).
+- `arcanum_ui::choose_scores_dir`, `SCORES_DIR_ENV_VAR` ; `main.rs` le passe à `ClientSession::with_scores_dir`, qui le
+  donne à chaque partie (`GameSession::with_scores_dir`). `scripts/verif-manuelle.sh` pose `ARCANUM_SCORES_DIR` sur
+  `$ETAT/scores` sauf valeur de l'appelant (à garnir pour `scores-remplis`) ; `essai-lancement.sh` aussi.
+- `GameSession` : `game_id()`, `played_seconds()`, `advance_play_time` (appelé par `IterArcanumApp::count_play_time`),
+  inscription dans `run_frame` (`record_score`, fonction pure `score_record`), `Notice::ScoreNotRecorded` et la seule
+  clé `scores.not_recorded` dans `fr.json` et `en.json` (groupe `scores` à compléter à l'étape 7).
+- Tests : `arcanum-persistance/tests/scores.rs` (C1 à C5), `sauvegarde.rs` (C7), `temoins.rs` (C8),
+  `arcanum-ui/tests/tableau_des_scores.rs` (C6, C7 côté session, C9 à C17), à compléter par C18 à C25.
+- L1 (fenêtre ouverte relue à l'inscription) : à brancher sur `record_score` à l'étape 8.
 
 ## Risques repérés
 
