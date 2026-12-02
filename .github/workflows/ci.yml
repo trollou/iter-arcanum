@@ -55,8 +55,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-latest : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7).
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        # macos-15 : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Épinglé plutôt que
+        # macos-latest (macos-26), dont les runners manquent souvent (issue #139).
+        os: [ubuntu-latest, windows-latest, macos-15]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7

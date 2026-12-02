@@ -76,7 +76,7 @@ jobs:
             cibles: x86_64-unknown-linux-gnu
           # D7 : binaire universel, assemblé par lipo dans empaqueter.sh.
           - os: macos
-            runner: macos-latest
+            runner: macos-15
             cibles: aarch64-apple-darwin,x86_64-apple-darwin
     runs-on: ${{ matrix.runner }}
     env:
