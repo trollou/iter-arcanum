@@ -250,15 +250,6 @@ pub(super) fn bottom_buttons(
 }
 
 impl GameScreen {
-    /// Les boutons du joueur, sous la ligne des points : les soins hors combat (spec 075, C32),
-    /// par leur libellé et leur commande.
-    pub fn player_buttons(&self) -> Vec<(&str, &Command)> {
-        self.healing
-            .iter()
-            .map(|button| (button.label.as_str(), &button.command))
-            .collect()
-    }
-
     /// Vrai si une récompense ou un événement du tour s'affiche sous « Ce tour » (C29).
     pub(super) fn has_pending_lines(&self) -> bool {
         [

@@ -1,6 +1,6 @@
 //! Unités du panneau latéral : la zone, leurs capacités, le recrutement et les soins (spec 042).
 
-use arcanum_core::{HealingTarget, Offer, OwnedUnit, UnitAbility};
+use arcanum_core::{Offer, OwnedUnit, UnitAbility};
 
 use super::offers::roman;
 use super::*;
@@ -84,6 +84,12 @@ pub(super) fn units_section(
                             )
                         }),
                     banner: banner_tag(owned, catalog),
+                    // Spec #23 : « Soigner (n) », en mode normal seulement (C7).
+                    heal: matches!(mode, ScreenMode::Normal)
+                        .then(|| {
+                            super::healing::unit_heal_button(owned, view, legal_actions, catalog)
+                        })
+                        .flatten(),
                     banner_uses: if matches!(mode, ScreenMode::Normal) {
                         banner_uses(owned.card, legal_actions, catalog)
                     } else {
@@ -178,6 +184,7 @@ fn unit_line(
         }),
         illustration: crate::unit_illustration(unit),
         effects: unit_effects(owned, view, legal_actions, catalog),
+        heal: None,
     }
 }
 
@@ -499,34 +506,6 @@ pub(super) fn disband_prompt(
                 shortcut: shortcut_label(Shortcut::Cancel, catalog),
             },
         })
-}
-
-/// « Jeter une Blessure (1) », « Soigner Gardes d'Utem (2) » : les dépenses de soin légales.
-pub(super) fn healing_buttons(legal_actions: &[Action], catalog: &Catalog) -> Vec<Button> {
-    legal_actions
-        .iter()
-        .enumerate()
-        .filter_map(|(index, action)| {
-            let Action::SpendHealing { on } = action else {
-                return None;
-            };
-            let label = match on {
-                HealingTarget::Wound => catalog.text("healing.wound"),
-                HealingTarget::Unit(unit) => catalog.format(
-                    "healing.unit",
-                    &[
-                        ("name", &catalog.text(unit.unit.label_key())),
-                        ("cost", &unit.unit.definition().level.to_string()),
-                    ],
-                ),
-            };
-            Some(Button {
-                label,
-                command: Command::Play(index),
-                shortcut: None,
-            })
-        })
-        .collect()
 }
 
 /// « Soin : 2 », à la suite des points du tour quand il y en a (spec 042, Q1).

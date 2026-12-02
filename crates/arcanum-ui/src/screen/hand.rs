@@ -280,6 +280,7 @@ pub(super) fn idle_card(card: CardId, catalog: &Catalog) -> HandCard {
         show_text: card.card().is_artifact(),
         strong_heading: strong_heading(card, catalog),
         strong_colors: strong_colors(card),
+        heal: None,
     }
 }
 

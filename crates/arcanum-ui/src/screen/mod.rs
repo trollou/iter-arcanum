@@ -25,6 +25,7 @@ mod end_turn;
 mod enemies;
 mod gain;
 mod hand;
+mod healing;
 mod interaction;
 mod level;
 mod mana;
@@ -239,8 +240,6 @@ pub struct GameScreen {
     pub level_choice: Option<LevelChoiceWindow>,
     /// Bandeau du choix d'une capacité d'unité : option, mana ou unité visée (spec 042).
     pub unit_prompt: Option<ManaPrompt>,
-    /// « Jeter une Blessure (1) », « Soigner Gardes d'Utem (2) », hors combat (spec 042).
-    pub healing: Vec<Button>,
     /// « Niveau 3 », sous le nom du héros (spec 073, C23).
     pub player_level: String,
     /// L'icône Gloire et « 2 / 15 », ou « 2 » seul au niveau 10 (C23).
@@ -483,7 +482,13 @@ pub fn game_screen(
                 None => idle_card(card, catalog),
             },
             (None, None) if frozen || set_choice.is_some() => idle_card(card, catalog),
-            (None, None) => hand_card(card, view, legal_actions, choice, catalog),
+            // Spec #23 : « Jeter (1) » sur une Blessure, en mode normal seulement (C7).
+            (None, None) => HandCard {
+                heal: matches!(mode, ScreenMode::Normal)
+                    .then(|| healing::throw_away_button(card, legal_actions, catalog))
+                    .flatten(),
+                ..hand_card(card, view, legal_actions, choice, catalog)
+            },
         })
         .collect();
     let end_turn_prompt =
@@ -499,8 +504,9 @@ pub fn game_screen(
         .map(|index| announce_prompt(view, index, confirming, catalog));
     let end_turn =
         (can_end_turn && busy_card.is_none() && ending.is_none() && !frozen).then(|| Button {
-            // Main vide : pas de choix à venir, donc pas de points de suspension (issue privée 25).
-            label: if view.hand.is_empty() {
+            // Main vide : pas de choix à venir, donc pas de points de suspension (issue privée 25),
+            // sauf s'il reste des points de soin à dépenser (spec #23, C11).
+            label: if view.hand.is_empty() && !healing::spendable(legal_actions) {
                 catalog.text("end_turn.confirm")
             } else {
                 catalog.text("end_turn.button")
@@ -757,7 +763,6 @@ pub fn game_screen(
         skills: skills_section(view, legal_actions, catalog),
         level_choice: level_choice_window(view, legal_actions, mode, catalog),
         unit_prompt: unit_prompt(view, legal_actions, mode, catalog),
-        healing: healing_buttons(legal_actions, catalog),
         player_level: player_level(view, catalog),
         player_fame: player_fame(view, catalog),
         discard_button: discard_button(view, catalog),

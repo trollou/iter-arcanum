@@ -333,6 +333,10 @@ impl IterArcanumApp {
             if let Some(toggle) = &card.discard_toggle {
                 clicked = toggle_button(ui, toggle).or(clicked);
             }
+            // Spec #23 : « Jeter (1) » sur une Blessure.
+            if let Some(heal) = &card.heal {
+                clicked = healing_button(ui, heal, &self.catalog).or(clicked);
+            }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 if let Some(color) = card.color {
                     mana_swatch(ui, ManaColor::Basic(color));
@@ -460,6 +464,10 @@ impl IterArcanumApp {
                     .clicked()
             {
                 clicked = Some(button.command);
+            }
+            // Spec #23 : « Soigner (n) » sur une unité blessée, grisé s'il manque des points.
+            if let Some(heal) = &line.heal {
+                clicked = healing_button(ui, heal, &self.catalog).or(clicked);
             }
             // Issue privée 258 : l'unité visée par le sort en cours se coche.
             if let Some(toggle) = &line.spell_target {
@@ -814,6 +822,8 @@ impl IterArcanumApp {
                     &prompt.forced_withdrawal,
                     &prompt.must_discard,
                     &prompt.no_rest,
+                    // Spec #23, C9 : les points de soin encore utiles, perdus à la fin du tour.
+                    &prompt.healing_lost,
                 ]
                 .into_iter()
                 .flatten()
@@ -1018,4 +1028,19 @@ pub(super) fn bottom_hint(
     catalog: &arcanum_i18n::Catalog,
 ) -> String {
     hover_text(tooltip, shortcut, catalog).unwrap_or_default()
+}
+
+/// Un bouton de soin (spec #23) : grisé sans commande, l'action ou le coût en infobulle.
+fn healing_button(
+    ui: &mut egui::Ui,
+    heal: &crate::HealingButton,
+    catalog: &arcanum_i18n::Catalog,
+) -> Option<Command> {
+    let text = rich_text(ui.style(), &heal.label, catalog);
+    ui.add_enabled(heal.command.is_some(), egui::Button::new(text))
+        .on_hover_text(&heal.tooltip)
+        .on_disabled_hover_text(&heal.tooltip)
+        .clicked()
+        .then_some(heal.command)
+        .flatten()
 }

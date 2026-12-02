@@ -1493,7 +1493,12 @@
   "healing": {
     "points": "Healing: {points}",
     "wound": "Throw away a Wound (1)",
-    "unit": "Heal {name} ({cost})"
+    "unit": "Heal {name} ({cost})",
+    "throw_away": "Throw away (1)",
+    "heal_unit": "Heal ({cost})",
+    "short": "{cost} Healing points needed",
+    "lost_at_end_turn": "You have {points} Healing point(s) left: they will be lost at the end of the turn.",
+    "lost_in_combat": "Your {points} Healing point(s) will be lost when entering combat."
   },
   "offers": {
     "title": "Offers",

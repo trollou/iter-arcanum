@@ -18,6 +18,8 @@ pub(super) fn board_action_buttons(
     catalog: &Catalog,
 ) -> Vec<BoardActionButton> {
     let mut buttons = Vec::new();
+    // Spec #23, C12, C13 : les points de soin encore utiles, perdus en entrant en combat.
+    let healing_lost = super::healing::lost_in_combat(view, legal_actions, catalog);
     if let Some(hex) = view.figure {
         // Pendant l'interaction, le bouton bulle replie ou déplie le menu du site (C30).
         if let Some(menu) = screen
@@ -35,6 +37,7 @@ pub(super) fn board_action_buttons(
         }
         let mut site = |kind, button: Option<&Button>, warning: &Option<String>| {
             if let Some(button) = button {
+                let combat = matches!(kind, BoardActionKind::Burn | BoardActionKind::Enter);
                 buttons.push(BoardActionButton {
                     hex,
                     kind,
@@ -42,7 +45,10 @@ pub(super) fn board_action_buttons(
                     command: Some(button.command),
                     tooltip: tooltip(
                         &button.label,
-                        [warning.as_deref()],
+                        [
+                            warning.as_deref(),
+                            healing_lost.as_deref().filter(|_| combat),
+                        ],
                         button.shortcut.as_deref(),
                         catalog,
                     ),
@@ -82,7 +88,13 @@ pub(super) fn board_action_buttons(
                     kind: BoardActionKind::Challenge,
                     label: catalog.text(label_key(BoardActionKind::Challenge)),
                     command: Some(Command::Play(index)),
-                    tooltip: vec![catalog.format("combat.challenge", &[("enemy", &names)])],
+                    // Spec #23, C12 : après Défier, plus aucun soin n'est légal (Compendium,
+                    // *Combat* Q1) ; c'est le dernier moment pour dépenser les points.
+                    tooltip: std::iter::once(
+                        catalog.format("combat.challenge", &[("enemy", &names)]),
+                    )
+                    .chain(healing_lost.iter().cloned())
+                    .collect(),
                 });
             }
             Action::StartCombat => {
@@ -98,6 +110,8 @@ pub(super) fn board_action_buttons(
                             .iter()
                             .cloned()
                             .chain([catalog.text("combat.start")])
+                            // Spec #23, Q5 : le rappel de la perte des points de soin.
+                            .chain(super::healing::points_lost_in_combat(view, catalog))
                             .collect(),
                     });
                 }
