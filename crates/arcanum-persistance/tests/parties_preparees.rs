@@ -2237,6 +2237,48 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Maquette #28 : cité bleue avec cinq défenseurs face cachée, figurine voisine.
+            name: "maquette-28-cinq-caches",
+            rngs: None,
+            events: {
+                let events = City {
+                    defenders: vec![
+                        guardsmen(),
+                        EnemyToken::new(arcanum_core::Enemy::IceMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::FireMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Freezers, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Gunners, 1),
+                    ],
+                    ..City::default()
+                }
+                .events();
+                turn_start(events)
+            },
+            check: |_| {},
+        },
+        Prepared {
+            // Maquette #28 : la même, défenseurs retournés.
+            name: "maquette-28-cinq-retournes",
+            rngs: None,
+            events: {
+                let events = City {
+                    figure: NEAR_CITY,
+                    defenders: vec![
+                        guardsmen(),
+                        EnemyToken::new(arcanum_core::Enemy::IceMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::FireMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Freezers, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Gunners, 1),
+                    ],
+                    face_up: true,
+                    ..City::default()
+                }
+                .events();
+                turn_start(events)
+            },
+            check: |_| {},
+        },
+        Prepared {
             // Spec 062 : cité blanche conquise ; interagir (+3 des Boucliers), recruter les
             // Bûcherons, ajouter une unité d'élite ; finir le tour : limite de main 7.
             name: "cite-blanche-conquise",

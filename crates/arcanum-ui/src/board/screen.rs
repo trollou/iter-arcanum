@@ -504,19 +504,33 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
             }
             // Spec 043 : le défenseur, plus petit, à gauche du site, qui reste visible ; face
             // cachée, un brouillard à la couleur de sa pile (spec 075, C18).
-            let defender = match face_down_color(input, hex) {
-                Some(color) => Some((FOG_IMAGE, color, enemy_color(color))),
-                None => first_token(input, hex)
-                    .filter(|_| fortified)
-                    .map(|token| (figure_image(token.enemy()), token.color(), Color32::WHITE)),
-            };
-            if let Some((image, color, tint)) = defender {
+            // Maquette #28 : tous les défenseurs, en arc devant le site, de gauche à droite.
+            let defenders: Vec<(ImageId, EnemyColor, Color32)> =
+                match input.face_down_defenders.get(&hex) {
+                    Some(colors) if !colors.is_empty() => colors
+                        .iter()
+                        .map(|&color| (FOG_IMAGE, color, enemy_color(color)))
+                        .collect(),
+                    _ if fortified => input
+                        .enemy_tokens
+                        .get(&hex)
+                        .map(|tokens| {
+                            tokens
+                                .iter()
+                                .map(|t| (figure_image(t.enemy()), t.color(), Color32::WHITE))
+                                .collect()
+                        })
+                        .unwrap_or_default(),
+                    _ => Vec::new(),
+                };
+            let count = defenders.len();
+            for (place, (image, color, tint)) in defenders.into_iter().enumerate() {
                 overlays.push(Overlay {
                     tint,
                     ..Overlay::enemy(
                         hex,
                         OverlayKind::Defender,
-                        standing(hex, DEFENDER),
+                        standing(hex, defender_place(place, count)),
                         image,
                         color,
                     )
@@ -598,7 +612,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 continue;
             }
             let rect = if is_fortified_site(input, hex) {
-                standing(hex, DEFENDER)
+                standing(hex, defender_place(enemy.place, enemy.of))
             } else if (adventure_site(input, hex).is_some() || is_ruins(input, hex)) && enemy.of > 1
             {
                 let dx = if enemy.place == 0 { -PAIR_DX } else { PAIR_DX };
@@ -1817,6 +1831,22 @@ fn mana_key(color: BasicColor) -> &'static str {
 
 /// La couleur du premier défenseur face cachée de cette case (spec 043 ; une cité en a plusieurs,
 /// spec 062).
+/// Maquette #28 : place du défenseur `place` parmi `count`, en arc devant le site.
+fn defender_place(place: usize, count: usize) -> (Vec2, Vec2) {
+    if count <= 1 {
+        return DEFENDER;
+    }
+    let size = if count <= 3 {
+        DEFENDER.1
+    } else {
+        vec2(0.38, 0.5)
+    };
+    let t = place as f32 / (count - 1) as f32;
+    let x = -0.6 + 1.2 * t;
+    let y = 0.25 + 0.2 * (1.0 - (x / 0.6) * (x / 0.6));
+    (vec2(x, y), size)
+}
+
 fn face_down_color(input: &BoardInput, hex: Hex) -> Option<EnemyColor> {
     input
         .face_down_defenders
