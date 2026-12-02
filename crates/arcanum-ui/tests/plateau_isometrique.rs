@@ -21,8 +21,8 @@ use eframe::egui::{Color32, Pos2, Rect, pos2, vec2};
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
 mod arene;
 use arene::{
-    Adventure, DUNGEON, Fortified, KEEP, MAGE_TOWER, ORCS_2, SOLO, SPAWNING_GROUNDS, Units,
-    VILLAGE, challenge, done, gargoyle, guardsmen, minotaur, prowlers,
+    Adventure, City, DUNGEON, Fortified, KEEP, MAGE_TOWER, ORCS_2, SOLO, SPAWNING_GROUNDS, Units,
+    VILLAGE, challenge, done, gargoyle, guardsmen, minotaur, prowlers, token,
 };
 
 mod support;
@@ -422,7 +422,8 @@ fn kinds_on(screen: &BoardScreen, hex: Hex) -> Vec<OverlayKind> {
 }
 
 /// Les écrans qui ont le plus d'éléments debout : le plateau de démonstration, les sites fortifiés
-/// (défenseurs face cachée), la forteresse conquise avec la figurine (drapeau), le village.
+/// (défenseurs face cachée), la forteresse conquise avec la figurine (drapeau), le village, la cité
+/// à cinq défenseurs (spec #28, C3).
 fn screens_with_standing_elements() -> Vec<(BoardScreen, BoardCamera)> {
     let own_keep = Fortified {
         figure: KEEP,
@@ -441,7 +442,24 @@ fn screens_with_standing_elements() -> Vec<(BoardScreen, BoardCamera)> {
             arena_screen(&Units::default().state(), None),
             arena_camera(),
         ),
+        (arena_screen(&five_defenders_city(), None), arena_camera()),
     ]
+}
+
+/// La cité bleue niveau 10 et ses cinq défenseurs face cachée (spec #28, C3).
+fn five_defenders_city() -> GameState {
+    City {
+        level: 10,
+        defenders: vec![
+            guardsmen(),
+            token(Enemy::IceMages, 1),
+            token(Enemy::FireMages, 1),
+            token(Enemy::Freezers, 1),
+            token(Enemy::Gunners, 1),
+        ],
+        ..City::default()
+    }
+    .state()
 }
 
 // Spec 075, C13.

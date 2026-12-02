@@ -1,8 +1,10 @@
 //! Scénarios de la spec #5 (disparition des monstres vaincus) : la disparition relevée par la
 //! session à la fin d'un combat. Aucune règle du livret ici : chaque test cite le cas de la spec ;
-//! les combats suivent les règles des specs 031, 043 et 044.
+//! les combats suivent les règles des specs 031, 043 et 044. Spec #28 : C9.
 
-use arcanum_core::{Action, BasicAction, EnemyToken, GameState, Hex, PlayerView, legal_actions};
+use arcanum_core::{
+    Action, BasicAction, Enemy, EnemyToken, GameState, Hex, PlayerView, legal_actions, view,
+};
 use arcanum_ui::{
     BoardCamera, BoardDeparture, BoardInput, BoardScreen, Command, DEPARTURE_SECONDS,
     DepartingEnemy, GameSession, HeroWalk, Overlay, OverlayKind, animation_repaint,
@@ -14,8 +16,8 @@ use eframe::egui::{Rect, pos2, vec2};
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
 mod arene;
 use arene::{
-    Adventure, DUNGEON, Fortified, KEEP, NEAR_KEEP, ORCS_2, PLAIN_W, SOLO, Units, basic, card,
-    challenge, declare, diggers, minotaur, option, prowlers, sideways_attack, token,
+    Adventure, CITY, City, DUNGEON, Fortified, KEEP, NEAR_KEEP, ORCS_2, PLAIN_W, SOLO, Units,
+    basic, card, challenge, declare, diggers, minotaur, option, prowlers, sideways_attack, token,
 };
 
 mod support;
@@ -516,4 +518,53 @@ fn slowed_departure_lasts_scale_times_longer() {
         )
         .is_empty()
     );
+}
+
+// Spec #28, C9 — Un défenseur de cité vaincu (place 2 sur 3) s'efface là où le plateau d'avant le
+// combat dessinait le troisième défenseur.
+#[test]
+fn departing_city_defender_starts_where_it_stood() {
+    let state = City {
+        face_up: true,
+        ..City::default()
+    }
+    .state();
+    let before = view(&state, SOLO);
+    let camera = BoardCamera {
+        center: hex_center(CITY),
+        zoom: 60.0,
+    };
+    let board = |seen: &PlayerView, enemies: &[DepartingEnemy]| {
+        board_screen(
+            &BoardInput {
+                time: STARTED,
+                departure: Some(BoardDeparture {
+                    enemies,
+                    started: STARTED,
+                }),
+                animations: true,
+                ..board_input(seen, &[], camera, area(), None)
+            },
+            &french(),
+        )
+    };
+    let mut stood: Vec<Overlay> = of_kind(&board(&before, &[]), OverlayKind::Defender);
+    stood.sort_by(|a, b| a.foot.x.total_cmp(&b.foot.x));
+    assert_eq!(stood.len(), 3, "{stood:?}");
+    let third = stood[2].clone();
+    let freezers = token(Enemy::Freezers, 1);
+    let mut after = before.clone();
+    if let Some(tokens) = after.enemy_tokens.get_mut(&CITY) {
+        tokens.retain(|shown| *shown != freezers);
+    }
+    let enemies = [DepartingEnemy {
+        place: 2,
+        of: 3,
+        ..departing(CITY, freezers)
+    }];
+    let [departing] = of_kind(&board(&after, &enemies), OverlayKind::Departing)
+        .try_into()
+        .expect("les Glaceurs s'effacent");
+    assert_eq!(departing.rect, third.rect);
+    assert_eq!(departing.foot, third.foot);
 }
