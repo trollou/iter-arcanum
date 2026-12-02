@@ -632,8 +632,9 @@ fn filters_combine() {
     let window = opened(&mut client, &catalog);
     let conquest = catalog.text(ScenarioId::SoloConquest.label_key());
     let reconnaissance = catalog.text(ScenarioId::FirstReconnaissance.label_key());
-    let mut expected_scenarios = vec![conquest.clone(), reconnaissance.clone()];
-    expected_scenarios.sort();
+    // Valeurs présentes dans l'ordre des identifiants (`ScenarioId::ALL`, `Hero::ALL`), sans
+    // fantôme et « Terminée » en dernier : le même ordre dans toutes les langues.
+    let expected_scenarios = vec![reconnaissance.clone(), conquest.clone()];
     let options = |column| header(&window, column).filter_options.clone();
     assert_eq!(
         options(ScoreColumn::Scenario),

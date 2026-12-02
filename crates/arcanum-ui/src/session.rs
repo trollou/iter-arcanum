@@ -224,6 +224,11 @@ impl GameSession {
         started_config(&self.runner)
     }
 
+    /// Spec #74 : la partie a tenté son inscription au tableau des scores.
+    pub fn score_recorded(&self) -> bool {
+        self.score_recorded
+    }
+
     /// Partie terminée (spec 063), ou fin des manches.
     pub fn is_finished(&self) -> bool {
         self.phase == Phase::Finished || self.runner.state().game_end().is_some()

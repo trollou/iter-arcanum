@@ -238,7 +238,7 @@ impl ClientSession {
     /// L'une des deux fenêtres de la session (préférences, « À propos ») est ouverte : la partie
     /// et l'écran de lancement n'agissent pas (spec 080 L4, spec #33 C6).
     fn dialog_open(&self) -> bool {
-        self.preferences_open || self.about_open || self.scores.is_open()
+        self.preferences_open || self.about_open
     }
 
     /// Commandes de la fenêtre des préférences ; `true` si traitée.
@@ -551,7 +551,17 @@ impl ClientSession {
 
     /// Avance la partie en cours pendant une image ; `true` s'il faut redemander une image.
     pub fn run_frame(&mut self) -> bool {
-        self.game.as_mut().is_some_and(GameSession::run_frame)
+        let Some(game) = self.game.as_mut() else {
+            return false;
+        };
+        let recorded = game.score_recorded();
+        let again = game.run_frame();
+        // L1 : la fenêtre ouverte montre la partie qui vient de s'inscrire.
+        if !recorded && game.score_recorded() && self.scores.is_open() {
+            let path = self.scores_path();
+            self.scores.reload(path.as_deref());
+        }
+        again
     }
 
     pub fn command(&mut self, command: Command) {
