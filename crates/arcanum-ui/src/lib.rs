@@ -9,6 +9,7 @@ mod client;
 mod controls;
 mod departure;
 mod desktop_entry;
+mod dummy_turn;
 mod enemy_text;
 mod frame;
 mod human;

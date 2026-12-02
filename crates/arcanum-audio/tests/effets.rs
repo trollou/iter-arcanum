@@ -570,7 +570,10 @@ fn dummy_turn_slides_one_card_each() {
     let slides: Vec<(Cue, usize, Duration)> = (0..5)
         .map(|nth| (Cue::CardSlide, nth, Duration::from_millis(250) * nth as u32))
         .collect();
-    assert_eq!(cues(&director.update(EXPLORATION, &[dummy_turn(5)])), slides);
+    assert_eq!(
+        cues(&director.update(EXPLORATION, &[dummy_turn(5)])),
+        slides
+    );
 }
 
 #[test]
