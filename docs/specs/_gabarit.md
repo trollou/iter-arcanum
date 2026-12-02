@@ -110,8 +110,11 @@ Avant de passer la spec « à valider », vérifier que chaque libellé proposé
 - **Pas de clé fille sous un libellé.** Dans `assets/i18n/*.json`, une clé est soit un libellé (texte), soit un groupe (objet) :
   si `reward.die` est un libellé, `reward.die.spell` est impossible. Écrire la variante à côté, `reward.die_spell`.
 - **Pas de caractère hors des polices du jeu** : celles d'egui par défaut, emojis monochromes compris (spec 043). Un symbole ou
-  un emoji n'est proposé qu'après l'avoir vu s'afficher, et un test garde la police qui le dessine
-  (`default_fonts_draw_crossed_swords`) ; sinon des mots ou la ponctuation courante (« → » s'affiche comme un carré, spec 044).
+  un emoji n'est proposé qu'après l'avoir vu s'afficher, et un test garde la police qui le dessine ; sinon des mots ou la
+  ponctuation courante (« → » s'affiche comme un carré, spec 044). **La vérification se fait à la rédaction, jamais renvoyée à
+  l'implémentation** (bilan de la spec #74 : « ▲ » et « ▼ », absents, ont été vus au fil d'écran). Elle tient en un test,
+  sur le modèle de `default_fonts_draw_sort_arrows` (`crates/arcanum-ui/tests/tableau_des_scores.rs`) : un
+  `egui::Context` par défaut, une image, puis `fonts.has_glyphs(&FontId::proportional(14.0), "…")`.
 - **Un libellé réutilisé est cité par sa clé exacte et sa valeur dans `assets/i18n/fr.json`**, relues à la rédaction (issue privée 127),
   pour vérifier que la valeur convient là où on la place. **Si elle a un paramètre**, écrire aussi le texte obtenu en fr et en en
   avec la valeur prévue du paramètre (`site.conquered.adventure` avec `{site}` = « Ruines » donne « Ruines conquis ») : l'accord en
