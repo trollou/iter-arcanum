@@ -129,11 +129,11 @@ fn city_tooltip_lines() {
     let hidden = hover(&City::default().state(), &catalog);
     assert_eq!(
         hidden.first().map(String::as_str),
-        Some("Tuile royaume 6"),
+        Some("Cité bleue en plaine, niveau 5"),
         "{hidden:?}"
     );
     for line in [
-        "Cité bleue, niveau 5",
+        "Cité bleue en plaine, niveau 5",
         "Défenseurs face cachée : tour de mage, tour de mage, cité",
         "Bonus des défenseurs : attaque de glace ou de feu +2, de feu glacé +1",
         "On y achète des sorts : 7 Influence et un mana",
@@ -213,7 +213,7 @@ fn city_tooltip_lines() {
     ));
     let lines = hover(&conquered, &catalog);
     for line in [
-        "Cité blanche, niveau 5",
+        "Cité blanche en plaine, niveau 5",
         "Vos Boucliers : 3",
         "Conquise : vous en êtes le Seigneur",
         "On y recrute toutes les unités ; unité d'élite ajoutée à l'offre pour 2 Influence",
@@ -304,7 +304,7 @@ fn closed_city_tooltip() {
         has(&lines, "Cité : ni conquise ni visitée dans ce scénario"),
         "{lines:?}"
     );
-    assert!(has(&lines, "Cité bleue"), "{lines:?}");
+    assert!(has(&lines, "Cité bleue en plaine"), "{lines:?}");
     assert!(
         !lines.iter().any(|line| line.contains("niveau")),
         "{lines:?}"

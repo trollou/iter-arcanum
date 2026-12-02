@@ -463,7 +463,7 @@ fn conquered_adventure_sites_show_a_flag() {
 fn hover_describes_adventure_sites() {
     let catalog = french();
     let lines = hover(&Adventure::default().state(), DUNGEON, &catalog);
-    assert!(lines.contains(&"Donjon".to_string()), "{lines:?}");
+    assert!(lines.contains(&"Donjon en plaine".to_string()), "{lines:?}");
     assert!(
         lines.contains(
             &"Entrer : combat, récompense : un sort (dé or ou noir) ou un artefact".into()
@@ -476,19 +476,28 @@ fn hover_describes_adventure_sites() {
     }
     .state();
     let lines = hover(&conquered, DUNGEON, &catalog);
-    assert!(lines.contains(&"Donjon conquis".to_string()), "{lines:?}");
+    assert!(
+        lines.contains(&"Donjon conquis en plaine".to_string()),
+        "{lines:?}"
+    );
     assert!(
         lines.contains(&"Entrer : combat, récompense : la gloire seulement".into()),
         "{lines:?}"
     );
     let lines = hover(&conquered, MONSTER_DEN, &catalog);
-    assert!(lines.contains(&"Antre conquis".to_string()), "{lines:?}");
+    assert!(
+        lines.contains(&"Antre conquis sur une colline".to_string()),
+        "{lines:?}"
+    );
     assert!(
         !lines.iter().any(|line| line.starts_with("Entrer")),
         "{lines:?}"
     );
     let lines = hover(&den_with_gargoyle(NEAR_DEN).state(), MONSTER_DEN, &catalog);
-    assert!(lines.contains(&"Antre".to_string()), "{lines:?}");
+    assert!(
+        lines.contains(&"Antre sur une colline".to_string()),
+        "{lines:?}"
+    );
     assert!(
         lines.contains(&"Vous y attendent : Gargouille (donjon)".to_string()),
         "{lines:?}"

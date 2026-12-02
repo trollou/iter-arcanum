@@ -178,7 +178,8 @@ fn panel(state: &GameState, catalog: &Catalog) -> arcanum_ui::GameScreen {
     )
 }
 
-// C23 — MKUE p. 7, 4.b
+// C23 — MKUE p. 7, 4.b ; issue #113 : valeurs et résistances en icônes, ni tuile ni « case
+// occupée ».
 #[test]
 fn hover_describes_the_enemy_token() {
     let catalog = french();
@@ -186,41 +187,38 @@ fn hover_describes_the_enemy_token() {
     assert_eq!(
         screen.hover_lines,
         [
-            "Tuile de campagne 2",
             "Colline",
-            "Rôdeurs (orques maraudeurs) : armure 3, attaque 4, gloire 2",
-            "Case occupée par un ennemi errant",
+            "Rôdeurs (orques maraudeurs) : [[armor]]3 [[attack]]4 [[fame]]2",
         ]
     );
 
     let screen = board(&at_the_village(), Some(ORCS_1), &catalog);
     assert_eq!(
-        screen.hover_lines[2..],
+        screen.hover_lines[1..],
         [
-            "Cogneurs (orques maraudeurs) : armure 3, attaque 4, gloire 4",
+            "Cogneurs (orques maraudeurs) : [[armor]]3 [[attack]]4 [[fame]]4",
             "Capacités : [[brutal]]brutal",
-            "Résistances : physique",
-            "Case occupée par un ennemi errant",
+            "Résistances : [[physical_resistance]]physique",
         ]
     );
 }
 
-// C23 : l'attaque s'écrit avec son élément, ou « invocation ».
+// C23 : l'attaque s'écrit avec son élément, ou « invocation » ; issue #113 : en icônes.
 #[test]
 fn attack_is_written_with_its_element() {
     let catalog = french();
     let line = |enemy| token_lines(EnemyToken::new(enemy, 1), &catalog)[0].clone();
     assert_eq!(
         line(Enemy::HighDragon),
-        "Dragons supérieurs (draconien) : armure 9, attaque feu glacé 6, gloire 9"
+        "Dragons supérieurs (draconien) : [[armor]]9 [[cold_fire_attack]]6 [[fame]]9"
     );
     assert_eq!(
         line(Enemy::FireDragon),
-        "Dragons de feu (draconien) : armure 7, attaque feu 9, gloire 8"
+        "Dragons de feu (draconien) : [[armor]]7 [[fire_attack]]9 [[fame]]8"
     );
     assert_eq!(
         line(Enemy::OrcSummoners),
-        "Invocateurs orques (orques maraudeurs) : armure 4, attaque invocation, gloire 4"
+        "Invocateurs orques (orques maraudeurs) : [[armor]]4 [[summon]]invocation [[fame]]4"
     );
 }
 

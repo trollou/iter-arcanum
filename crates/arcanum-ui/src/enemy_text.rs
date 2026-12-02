@@ -45,14 +45,15 @@ pub fn token_lines(token: EnemyToken, catalog: &Catalog) -> Vec<String> {
         let resistances: Vec<String> = definition
             .resistances
             .iter()
-            .map(|resistance| catalog.text(resistance_key(*resistance)))
+            .map(|resistance| catalog.text(marked_resistance_key(*resistance)))
             .collect();
         lines.push(catalog.format("enemy.resistances", &[("list", &join(&resistances))]));
     }
     lines
 }
 
-/// « armure 3, attaque 4, gloire 2 » (spec 030 ; carte d'ennemi de l'écran de combat, spec 031).
+/// « [[armor]]3 [[attack]]4 [[fame]]2 » : les valeurs en icônes, comme au combat (spec 030 ;
+/// issue #113).
 pub fn token_values(token: EnemyToken, catalog: &Catalog) -> String {
     let definition = token.enemy().definition();
     catalog.format(
@@ -65,15 +66,15 @@ pub fn token_values(token: EnemyToken, catalog: &Catalog) -> String {
     )
 }
 
-/// « 4 », « feu 6 », « feu glacé 6 » ou « invocation » : l'élément physique ne s'écrit pas.
+/// L'attaque derrière l'icône de son élément, ou l'icône Invocation devant son mot (spec #27, C19).
 fn attack_text(attack: EnemyAttack, catalog: &Catalog) -> String {
-    let with = |key: &str, value: u8| format!("{} {value}", catalog.text(key));
+    let with = |key: &str, value: u8| catalog.format(key, &[("value", &value.to_string())]);
     match attack {
-        EnemyAttack::Physical(value) => value.to_string(),
-        EnemyAttack::Fire(value) => with("enemy.element.fire", value),
-        EnemyAttack::Ice(value) => with("enemy.element.ice", value),
-        EnemyAttack::ColdFire(value) => with("enemy.element.cold_fire", value),
-        EnemyAttack::Summon => catalog.text("enemy.summon"),
+        EnemyAttack::Physical(value) => with("enemy.attack.physical", value),
+        EnemyAttack::Fire(value) => with("enemy.attack.fire", value),
+        EnemyAttack::Ice(value) => with("enemy.attack.ice", value),
+        EnemyAttack::ColdFire(value) => with("enemy.attack.cold_fire", value),
+        EnemyAttack::Summon => catalog.text("enemy.attack.summon"),
     }
 }
 
@@ -92,6 +93,15 @@ pub(crate) fn resistance_key(resistance: Resistance) -> &'static str {
         Resistance::Physical => "enemy.element.physical",
         Resistance::Fire => "enemy.element.fire",
         Resistance::Ice => "enemy.element.ice",
+    }
+}
+
+/// Une résistance précédée de son icône (issue #113).
+fn marked_resistance_key(resistance: Resistance) -> &'static str {
+    match resistance {
+        Resistance::Physical => "enemy.resistance.physical",
+        Resistance::Fire => "enemy.resistance.fire",
+        Resistance::Ice => "enemy.resistance.ice",
     }
 }
 

@@ -153,7 +153,7 @@ fn hovering_a_mine_tells_what_it_gives() {
     let lines = hover(&state, mine_of(&state), &catalog);
     let site = lines
         .iter()
-        .position(|line| line == "Mine verte")
+        .position(|line| line.starts_with("Mine verte "))
         .expect("le nom du site");
     assert_eq!(
         lines[site + 1],
@@ -164,7 +164,7 @@ fn hovering_a_mine_tells_what_it_gives() {
     let lines = hover(&full, mine_of(&full), &catalog);
     let site = lines
         .iter()
-        .position(|line| line == "Mine verte")
+        .position(|line| line.starts_with("Mine verte "))
         .expect("le nom du site");
     assert_eq!(
         lines[site + 1],
