@@ -11,7 +11,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use arcanum_core::*;
-use arcanum_persistance::{SaveGame, SaveSummary, SavedEvent};
+use arcanum_persistance::{GameId, SaveGame, SaveSummary, SavedEvent};
 use serde_reflection::{
     ContainerFormat, Format, Named, Registry, Samples, Tracer, TracerConfig, VariantFormat,
 };
@@ -38,6 +38,8 @@ fn sample() -> SaveGame {
                 turn: 1,
             },
         }],
+        game_id: Some(GameId("0f3a9c".to_string())),
+        played_seconds: 60,
     }
 }
 

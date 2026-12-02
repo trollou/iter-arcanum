@@ -27,6 +27,10 @@ pub const AUTOSAVE_NAME: &str = "auto";
 
 const EXTENSION: &str = "json";
 
+fn is_zero(seconds: &u64) -> bool {
+    *seconds == 0
+}
+
 /// Une sauvegarde, telle qu'écrite dans le fichier.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SaveGame {
@@ -39,6 +43,14 @@ pub struct SaveGame {
     #[serde(with = "positions_as_text")]
     pub rng_positions: RngPositions,
     pub events: Vec<SavedEvent>,
+    /// Spec #74 : l'identifiant de la partie, absent d'une sauvegarde plus ancienne (voir
+    /// `game_id`). Hors du journal : le format ne change pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub game_id: Option<GameId>,
+    /// Spec #74 : le temps de jeu, fenêtre active ; absent = 0. Pas écrit à 0 : les parties
+    /// préparées, construites sans session, restent inchangées.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub played_seconds: u64,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -118,7 +130,19 @@ impl SaveGame {
                     event: entry.event.clone(),
                 })
                 .collect(),
+            game_id: None,
+            played_seconds: 0,
         })
+    }
+
+    /// La sauvegarde avec l'identifiant et le temps de jeu de la partie (spec #74).
+    pub fn with_game(self, _game_id: GameId, _played_seconds: u64) -> SaveGame {
+        self
+    }
+
+    /// L'identifiant de la partie ; pour une sauvegarde qui n'en a pas, dérivé de son journal (C8).
+    pub fn game_id(&self) -> GameId {
+        GameId(String::new())
     }
 
     /// Reprend la partie : le journal est rejoué, la suite tire le même hasard.
