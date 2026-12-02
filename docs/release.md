@@ -154,7 +154,7 @@ Une fois admis par la fondation :
 |---|---|
 | MFA sur GitHub | à vérifier |
 | Règle de branche sur `main` (PR obligatoire, pas de `push --force`) | à vérifier |
-| Demande d'admission sur `signpath.org/apply` (après la fusion de la spec #70 : la politique doit être en ligne) | à faire |
+| Demande d'admission sur `signpath.org/apply` | refusée le 2026-12-02 (projet pas assez connu), suite dans l'issue #147 |
 | Réglages SignPath, secret et variable du dépôt (ci-dessus) | après l'admission |
 | Essai à blanc signé `test-signing` | après les réglages |
 | Approuver la demande de chaque tag final | à chaque release |
