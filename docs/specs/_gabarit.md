@@ -148,7 +148,9 @@ situation de départ et ce qu'on y vérifie. **Chaque situation à montrer s'att
 légales, en avançant** : un retour en arrière ne remonte pas avant le début du tour, donc une partie ne sert pas deux moments
 séparés par une fin de tour ou par une étape irréversible (révélation, dé lancé, tactique prise). Sinon, prévoir une partie par
 moment (issue privée 332, bilan de la spec 060 : « manche 3 avec Vol de mana pris » supposait de revenir sur la prise de la tactique,
-coupée en `tactiques-manche-3` et `tactiques-de-vole`).
+coupée en `tactiques-manche-3` et `tactiques-de-vole`). **Les cartes posées dans une partie préparée ou un exemple
+existent pour ce héros** : vérifier ses deux cartes propres, qui remplacent deux cartes du deck standard (`content/heroes.ron`, `docs/reference/decks-de-depart.md`)
+avant de les citer (bilan de la spec #21 : Goldyx n'a pas Concentration, remplacée par sa carte propre).
 
 ### Raccourcis clavier
 
