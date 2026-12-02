@@ -149,7 +149,7 @@ recadrées et converties en JPEG ou WebP sous 300 Ko (C2). Deux captures seuleme
 | Capture | Ce qu'elle montre | Départ |
 |---|---|---|
 | `map.jpg` | le plateau en cours de partie : un héros de niveau élevé, avec des unités, proche d'une cité | nouvelle partie préparée `vitrine-plateau` |
-| `combat.jpg` | l'écran de combat contre deux monstres, icônes de capacités | partie préparée `combat-deux-ennemis`, les deux défiés |
+| `combat.jpg` | l'écran de combat contre deux monstres, icônes de capacités | partie préparée `combat-deux-ennemis`, les deux défiés, phase de parade (plus parlante que la phase à distance, vide) |
 
 `vitrine-plateau` est ajoutée par le fil d'implémentation (`crates/arcanum-persistance/tests/parties_preparees.rs` et
 `docs/verification-manuelle.md`), en état posé : plusieurs tuiles révélées, héros de niveau 7 ou plus (compétences
@@ -172,7 +172,10 @@ Idée de Mathieu (2026-12-02) : **les quatre héros face à une armée de quelqu
   (`site/images/banner.jpg`, C2 avec cette limite). Elle sert aussi d'image de partage (`og:image`).
 - **Choix** : trois candidats par essai, deux essais au plus (≈ 0,80 $) ; planche montrée à Mathieu, qui choisit. Prompt et
   réglages gardés dans `scripts/illustrations/` comme pour les autres illustrations ; le PNG d'origine est versionné dans
-  `assets/images/site/` (licence CC BY-SA comme `assets/`), la version réduite dans `site/images/`.
+  `assets/images/website/` (licence CC BY-SA comme `assets/`), la version réduite dans `site/images/`.
+- **Écarts du codage** (signalés dans la PR) : `assets/images/site/` porte déjà les sites du plateau (spec 075), d'où
+  `assets/images/website/` ; le rendu 2K (3168 px, 5,9 Mo) dépasse les 5 Mo du garde-fou, d'où un original ramené à
+  2560 px (4 Mo). Candidat 2 retenu par Mathieu (2026-12-02), sur trois d'un seul essai.
 
 ## Libellés (i18n)
 

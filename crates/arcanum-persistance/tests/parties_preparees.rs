@@ -976,6 +976,64 @@ fn conquest_failed() -> Vec<Event> {
     events
 }
 
+/// La plaine N-E de la tuile de la cité blanche, voisine de la cité.
+const VITRINE_FIGURE: Hex = Hex::new(5, -6);
+
+/// Spec #112 : vitrine de la page web. Conquête en solitaire, Arythea niveau 7 (50 de gloire), trois
+/// compétences, trois unités et trois cristaux ; la cité blanche (royaume 7) en A + B, défenses face
+/// cachée, et trois tuiles de campagne autour (3 en 2A, 4 en 2B, 5 en 2A + B) ; figurine voisine de
+/// la cité, au début du tour ; la forteresse, les terres de reproduction et le lac S-E de la tuile de
+/// cité gardés (Gardes, Minotaure, dragon de feu).
+fn vitrine_plateau() -> Vec<Event> {
+    use arcanum_core::Skill;
+    let owned = [Skill::DarkPaths, Skill::BurningPower, Skill::Invocation];
+    let mut events = City {
+        scenario: Scenario::solo_conquest().without_dummy(),
+        tile: TileId::Core(7),
+        figure: VITRINE_FIGURE,
+        hand: conquest_hand(),
+        placed: vec![
+            (guardsmen(), Hex::new(3, -5)),
+            (token(arcanum_core::Enemy::Minotaur, 1), Hex::new(4, -6)),
+            (token(arcanum_core::Enemy::FireDragon, 1), Hex::new(4, -4)),
+        ],
+        ..City::default()
+    }
+    .events();
+    events.extend(
+        [(3, (2, 0)), (4, (0, 2)), (5, (2, 1))].map(|(tile, (i, j))| Event::TileRevealed {
+            tile: TileId::Countryside(tile),
+            position: TilePosition::from_lattice(i, j),
+        }),
+    );
+    events.extend(settled_progress(50, 7));
+    events.extend(city_offers(
+        &[
+            UnitCard::new(Unit::UtemSwordsmen, 1),
+            UnitCard::new(Unit::FireMages, 1),
+            UnitCard::new(Unit::GuardianGolems, 1),
+        ],
+        &[UnitCard::new(Unit::Herbalists, 1)],
+    ));
+    events.push(Event::SkillPileShuffled {
+        player: SOLO,
+        order: Skill::ALL
+            .into_iter()
+            .filter(|skill| skill.hero() == arcanum_core::Hero::Arythea && !owned.contains(skill))
+            .collect(),
+    });
+    events.extend(owned.map(|skill| Event::SkillGained {
+        player: SOLO,
+        skill,
+    }));
+    events.extend(crystals(&[
+        BasicColor::Red,
+        BasicColor::Red,
+        BasicColor::White,
+    ]));
+    turn_start(events)
+}
+
 fn prepared() -> Vec<Prepared> {
     vec![
         Prepared {
@@ -2235,6 +2293,19 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(state.figure(SOLO), Some(NEAR_WHITE_CITY));
                 assert!(!state.is_face_down(CITY));
                 assert_eq!(state.city(CITY).map(|city| city.level), Some(5));
+            },
+        },
+        Prepared {
+            // Spec #112 : la capture `map.jpg` de la page web.
+            name: "vitrine-plateau",
+            rngs: None,
+            events: vitrine_plateau(),
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!((state.fame(SOLO), state.level(SOLO)), (50, 7));
+                assert_eq!(state.units(SOLO).len(), 3);
+                assert_eq!(state.skills(SOLO).len(), 3);
+                assert_eq!(state.figure(SOLO), Some(VITRINE_FIGURE));
             },
         },
         Prepared {

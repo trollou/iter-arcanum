@@ -40,7 +40,14 @@ En local (Linux, fil cloud) : `cargo build -p arcanum-ui --release`, puis
    tête des notes générées, puis « Publish release ». Les notes listent les PR fusionnées depuis la release finale
    précédente (le workflow supprime d'abord les pre-releases `-rc.N` de la version, pas leurs tags), rangées par label de
    PR en « Changements », « Corrections de bugs » et « Outillage et documentation » (`.github/release.yml`, issue #64).
-4. Par une PR : `version = "X.Y+1.0-dev"` (D2). Un tag posé sur une version `-dev` est refusé. La même PR garde les
+4. **Billet du blog** (spec #112) : le fil de livraison propose, dans une PR à part, `site/blog/vX.Y.0.html` (titre
+   « Iter Arcanum X.Y.0 », date, trois à six nouveautés pour le joueur tirées des notes de version et des specs
+   fusionnées, une capture si la version change ce qu'on voit, lien vers `releases/tag/vX.Y.0`), en copiant le billet
+   précédent ; il l'ajoute en tête de `site/blog/index.html`, des « News » de `site/index.html` (trois derniers billets
+   seulement) et de `site/feed.xml` (nouvelle entrée et `<updated>`). Le test `every_post_is_listed` vérifie les listes.
+   Mathieu relit et fusionne. Les captures `site/images/` ne se refont que si l'aspect du jeu change nettement ; le
+   signaler à Mathieu.
+5. Par une PR : `version = "X.Y+1.0-dev"` (D2). Un tag posé sur une version `-dev` est refusé. La même PR garde les
    sauvegardes de la version publiée (voir ci-dessous).
 
 ## Garder les sauvegardes d'une version publiée
@@ -70,6 +77,7 @@ Un correctif `X.Y.Z+1` compte comme une version publiée s'il change le format ;
 2. Le correctif est d'abord fusionné dans `main` (PR habituelle), puis repris par `git cherry-pick` sur `release/X.Y`,
    avec `version = "X.Y.Z+1"` dans `Cargo.toml`.
 3. Tag sur `release/X.Y` : `vX.Y.Z+1-rc.1` si besoin, puis `vX.Y.Z+1`, comme ci-dessus.
+4. Pas de billet obligatoire : un billet court seulement si le correctif change ce que voit le joueur (spec #112, L2).
 
 Le workflow ne vérifie pas la branche d'un tag (spec #33, L3) : ne tagger que `main` ou `release/X.Y`.
 

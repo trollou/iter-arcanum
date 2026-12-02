@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>Iter Arcanum</title>
+  <subtitle>One post per release of Iter Arcanum.</subtitle>
+  <id>https://trollou.github.io/iter-arcanum/</id>
+  <link href="https://trollou.github.io/iter-arcanum/"/>
+  <link rel="self" href="https://trollou.github.io/iter-arcanum/feed.xml"/>
+  <updated>2026-11-26T00:00:00Z</updated>
+  <author><name>Iter Arcanum</name></author>
+  <entry>
+    <title>Iter Arcanum 0.1.0</title>
+    <id>https://trollou.github.io/iter-arcanum/blog/v0.1.0.html</id>
+    <link href="https://trollou.github.io/iter-arcanum/blog/v0.1.0.html"/>
+    <updated>2026-11-26T00:00:00Z</updated>
+    <summary>The first public version: two solo scenarios, four heroes and every card of the base game.</summary>
+  </entry>
+</feed>
