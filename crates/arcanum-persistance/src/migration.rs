@@ -14,7 +14,7 @@ pub type Migration = fn(Value) -> Result<Value, String>;
 /// release (`docs/release.md`).
 pub const OLDEST_SUPPORTED_FORMAT: u16 = 1;
 
-/// Format de la dernière version publiée (v0.1.0). Ne change qu'à la release.
+/// Format de la dernière version publiée (v0.2.0, inchangé depuis v0.1.0). Ne change qu'à la release.
 pub const PREVIOUS_RELEASE_FORMAT: u16 = 1;
 
 /// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT` ; vide tant qu'aucun
