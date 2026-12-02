@@ -90,7 +90,7 @@ fn new_game_lists_solo_conquest() {
     assert_eq!(
         facts,
         [
-            "6 manches : Jour, Nuit, Jour, Nuit, Jour, Nuit",
+            "6 manches (3 jours et 3 nuits)",
             "Solo",
             "Conquête"
         ]
