@@ -1,6 +1,6 @@
 # #17 — Sons manquants
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-02)
 - Issue : #17 (milestone v0.2.0)
 - Dépend de : spec 081 (Audio), spec #70 (licences des sons)
 - Livret : aucune règle de jeu ; les événements sonorisés renvoient à leur spec (041 village et monastère, 042 soin des
@@ -38,7 +38,7 @@ cité, assaut. Aucun terme nouveau.
 
 Rien de nouveau dans l'état de la partie. Dans arcanum-audio :
 
-- `Cue` gagne `TurnEnd`, `Click`, `Heal`, `Burn` (et `Plunder` si Q7 les sépare). Pas de `RoundEnd` : le coq ou le
+- `Cue` gagne `TurnEnd`, `Click`, `Heal`, `Burn`. Pas de `RoundEnd` : le coq ou le
   hibou marque déjà la fin de la manche (Q2). L'achat **réutilise**
   `Recruit` (« idem recrutement », Q6) : pas de fichier nouveau.
 - `Music` gagne `CityCombat` (`music/city_combat.ogg`).
@@ -60,7 +60,7 @@ effets existants, sauf `Click`, qui passe en dernier.
 | `TurnEnd` | `TurnEnded` du joueur | page qui se tourne, discret | Q3 : muet quand `RoundEnded` suit dans la même image : la fin de manche n'a que le coq ou le hibou (Q2). |
 | `Heal` | `WoundsHealed`, `UnitHealed` | carillon doux, souffle apaisé | Soin du héros (Blessures de la main) ou d'une unité, quelle que soit sa source (carte, achat de soin au village, Q5). `HealingBought` seul ne sonne pas : il achète des points, le soin suit. |
 | `Recruit` (existant) | + `AdvancedActionBought`, `SpellBought`, `ArtifactBought` | pièces (son en place) | Q6 (tranchée) : même son que le recrutement, pour tout achat avec de l'influence. Une carte **gagnée** sans achat (`OfferCardGained`, récompense) reste muette. |
-| `Burn` | `MonasteryBurned`, `VillagePlundered` | flammes qui prennent | Q7 : un seul son pour les deux, ou deux. Monastère : à la victoire sur son gardien (`MonasteryBurned`), pas au début (`MonasteryBurnStarted`, déjà suivi de `CombatStart`). |
+| `Burn` | `MonasteryBurned`, `VillagePlundered` | flammes qui prennent | Q7 : un seul son pour les deux. Monastère : à la victoire sur son gardien (`MonasteryBurned`), pas au début (`MonasteryBurnStarted`, déjà suivi de `CombatStart`). |
 | `Click` | aucun : un bouton cliqué dans l'écran | clic de bois ou de parchemin, très court | Q4. Vient d'arcanum-ui, pas d'un événement (détail plus bas). |
 
 **Les clics (Q4)** : arcanum-ui signale au directeur chaque clic de bouton (`Button::clicked()` d'egui) de l'image ;
@@ -105,7 +105,7 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses). Tests da
 - **C3** — `WoundsHealed` donne `Heal` ; `UnitHealed` aussi ; `HealingBought` seul ne donne rien (`healing_sounds`).
 - **C4** — `SpellBought`, `AdvancedActionBought` et `ArtifactBought` donnent `Recruit` ; `OfferCardGained` ne donne
   rien (`buying_sounds_like_recruiting`).
-- **C5** — `MonasteryBurned` donne `Burn` ; `VillagePlundered` aussi (ou `Plunder`, selon Q7) ;
+- **C5** — `MonasteryBurned` donne `Burn` ; `VillagePlundered` aussi (Q7) ;
   `MonasteryBurnStarted` ne donne rien (`burning_and_plundering_sound`).
 - **C6** — Comme aujourd'hui (spec 081, C13), un même effet une fois par image : deux `UnitHealed` dans la même image
   donnent un seul `Heal`.
@@ -155,26 +155,23 @@ recherche et complète la liste dans la PR.
 - Une musique par couleur de cité, ou par type de site (donjon, tombeau) : une seule musique de cité (Q8).
 - Une ambiance de nuit par terrain (Q1, sauf réponse contraire).
 
-## Questions ouvertes
+## Décisions
 
-- **Q1 — « Ambiance différente par tuile »** : je lis « selon le **terrain** de la case du héros » (une tuile mélange
-  plusieurs terrains). Proposé : quatre ambiances de jour (plaines et collines = l'actuelle, forêt, marais, désert et
-  désolation), une seule la nuit (l'actuelle). Autres lectures : une ambiance par **type de tuile** (campagne / cœur),
-  ou aussi des variantes de nuit (huit fichiers au lieu de quatre).
-- **Q2 — Fin de manche** : tranchée (Mathieu, 2026-12-02) : pas de son propre, l'enchaînement avec le coq ou le
-  hibou ne serait pas beau ; le coq ou le hibou marque la fin de manche, et la fin de tour se tait ce tour-là.
-- **Q3 — Fin de tour** : un son discret à chaque fin de tour ; muet quand la manche se ferme dans la même image.
-  D'accord ?
-- **Q4 — Clics** : tous les boutons (y compris menus, fenêtres et écran de lancement), à la souris seulement, effacé
-  par un effet de jeu dans la même image. Ou seulement les boutons d'action de la partie ?
-- **Q5 — Soin** : héros et unités, quelle que soit la source ; pas de son au seul achat de points de soin. D'accord ?
-- **Q6 — Achat** : tranchée (Mathieu, 2026-12-02) : le son du recrutement d'une unité (pièces) est joué aussi à
-  l'achat avec de l'influence d'une action avancée, d'un sort ou d'un artefact.
-- **Q7 — Village pillé et monastère incendié** : un seul son (flammes) pour les deux, ou deux (pillage : cris et
-  bris ; incendie : flammes) ?
-- **Q8 — Combat de cité** : une musique propre à l'assaut d'une cité, quelle que soit sa couleur. D'accord ?
-- **Q9 — Sons voulus** : les descriptions des tables ci-dessus (sablier, page tournée, carillon, pièces, flammes, clic
-  de bois ; forêt, marais, vent sec ; musique de siège plus martiale que `combat.ogg`) te conviennent-elles, pour
-  préparer la planche d'écoute ?
-- **Q10 — Effort** : l'issue est notée Low (fil d'issue), mais elle change le directeur, la situation sonore et
-  arcanum-ui, et demande au moins une planche d'écoute : je la passe en **Medium** (spec en un fil d'implémentation).
+Validées par Mathieu le 2026-12-02 (Q2 et Q6 reformulées par lui, les autres propositions acceptées telles quelles).
+
+- **Q1 — Ambiance** : selon le terrain de la case du héros. Quatre ambiances de jour (plaines et collines =
+  l'actuelle `Day`, forêt `Forest`, marais `Swamp`, désert et désolation `Arid`), une seule la nuit (`Night`). Case
+  sans ambiance (vol au-dessus d'un lac) : on garde celle d'avant.
+- **Q2 — Fin de manche** : pas de son propre, l'enchaînement avec le coq ou le hibou ne serait pas beau ; le coq ou le
+  hibou marque la fin de manche, et la fin de tour se tait ce tour-là.
+- **Q3 — Fin de tour** : un son discret à chaque fin de tour, muet quand la manche se ferme dans la même image.
+- **Q4 — Clics** : tous les boutons (menus, fenêtres et écran de lancement compris), à la souris seulement, effacé par
+  un effet de jeu de la même image.
+- **Q5 — Soin** : héros et unités, quelle que soit la source ; l'achat seul de points de soin ne sonne pas.
+- **Q6 — Achat** : le son du recrutement d'une unité (pièces) est joué aussi à l'achat avec de l'influence d'une
+  action avancée, d'un sort ou d'un artefact.
+- **Q7 — Village pillé et monastère incendié** : un seul son, `Burn` (flammes) ; pas de `Plunder`.
+- **Q8 — Combat de cité** : une musique `CityCombat` pour l'assaut de toute cité, quelle que soit sa couleur.
+- **Q9 — Sons voulus** : les descriptions des tables servent de cahier des charges à la planche d'écoute ; s'y ajoutent
+  des remplaçants pour `LevelUp` (gain de niveau trop long et monotone).
+- **Q10 — Effort** : Medium, implémentation en un fil.
