@@ -38,7 +38,8 @@ cité, assaut. Aucun terme nouveau.
 
 Rien de nouveau dans l'état de la partie. Dans arcanum-audio :
 
-- `Cue` gagne `TurnEnd`, `RoundEnd`, `Click`, `Heal`, `Burn` (et `Plunder` si Q7 les sépare). L'achat **réutilise**
+- `Cue` gagne `TurnEnd`, `Click`, `Heal`, `Burn` (et `Plunder` si Q7 les sépare). Pas de `RoundEnd` : le coq ou le
+  hibou marque déjà la fin de la manche (Q2). L'achat **réutilise**
   `Recruit` (« idem recrutement », Q6) : pas de fichier nouveau.
 - `Music` gagne `CityCombat` (`music/city_combat.ogg`).
 - `Ambience` gagne une ambiance par groupe de terrains (Q1), par exemple `Forest`, `Swamp`, `Arid` ; `Day` reste celle
@@ -56,10 +57,9 @@ effets existants, sauf `Click`, qui passe en dernier.
 
 | Effet (`Cue`) | Événement | Son voulu (Q9) | Remarque |
 |---|---|---|---|
-| `RoundEnd` | `RoundEnded` | sablier retourné, ou court gong | Q2 : le coq ou le hibou (`RoundStarted`, même image) part après lui. |
-| `TurnEnd` | `TurnEnded` du joueur | page qui se tourne, discret | Q3 : muet quand `RoundEnded` suit dans la même image (le tour qui ferme la manche ne sonne qu'une fois). |
+| `TurnEnd` | `TurnEnded` du joueur | page qui se tourne, discret | Q3 : muet quand `RoundEnded` suit dans la même image : la fin de manche n'a que le coq ou le hibou (Q2). |
 | `Heal` | `WoundsHealed`, `UnitHealed` | carillon doux, souffle apaisé | Soin du héros (Blessures de la main) ou d'une unité, quelle que soit sa source (carte, achat de soin au village, Q5). `HealingBought` seul ne sonne pas : il achète des points, le soin suit. |
-| `Recruit` (existant) | + `AdvancedActionBought`, `SpellBought`, `ArtifactBought` | pièces (son en place) | Q6 : même son que le recrutement. Une carte **gagnée** sans achat (`OfferCardGained`, récompense) reste muette. |
+| `Recruit` (existant) | + `AdvancedActionBought`, `SpellBought`, `ArtifactBought` | pièces (son en place) | Q6 (tranchée) : même son que le recrutement, pour tout achat avec de l'influence. Une carte **gagnée** sans achat (`OfferCardGained`, récompense) reste muette. |
 | `Burn` | `MonasteryBurned`, `VillagePlundered` | flammes qui prennent | Q7 : un seul son pour les deux, ou deux. Monastère : à la victoire sur son gardien (`MonasteryBurned`), pas au début (`MonasteryBurnStarted`, déjà suivi de `CombatStart`). |
 | `Click` | aucun : un bouton cliqué dans l'écran | clic de bois ou de parchemin, très court | Q4. Vient d'arcanum-ui, pas d'un événement (détail plus bas). |
 
@@ -68,6 +68,10 @@ le directeur joue `Click` une fois par image au plus, dans la catégorie Effets 
 boutons (plateau, combat, fenêtres, menus, écran de lancement), pas les raccourcis clavier, pas le survol ni les cases
 du plateau. Un clic qui produit un autre effet dans la même image (Recruter → `Recruit`) ne donne que l'autre effet,
 pour ne pas empiler deux sons sur un même geste.
+
+**Gain de niveau revu** (Mathieu, 2026-12-02) : `effects/level_up.ogg` (« LevelUp Sound Atmospheric ») est trop long
+et trop monotone. La planche d'écoute propose des remplaçants pour `LevelUp` (même événement `LevelGained`) : courts
+(2 s au plus), montants, avec du relief (arpège ou fanfare brève), distincts de `Conquest`. Seul le fichier change.
 
 ## Musique et ambiance
 
@@ -96,8 +100,8 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses). Tests da
 **Effets (arcanum-audio, `cue_of` et directeur)**
 
 - **C1** — `TurnEnded { player: SOLO }` seul dans une image donne `TurnEnd` (`turn_end_sounds`).
-- **C2** — `TurnEnded`, `RoundEnded` puis `RoundStarted { Night }` dans la même image donnent `RoundEnd` puis `Owl`,
-  sans `TurnEnd` ; `Owl` part avec un délai égal à la durée prévue pour `RoundEnd` (Q2) (`round_end_then_owl`).
+- **C2** — `TurnEnded`, `RoundEnded` puis `RoundStarted { Night }` dans la même image ne donnent que `Owl`, sans
+  `TurnEnd` (Q2) (`round_end_only_owl`).
 - **C3** — `WoundsHealed` donne `Heal` ; `UnitHealed` aussi ; `HealingBought` seul ne donne rien (`healing_sounds`).
 - **C4** — `SpellBought`, `AdvancedActionBought` et `ArtifactBought` donnent `Recruit` ; `OfferCardGained` ne donne
   rien (`buying_sounds_like_recruiting`).
@@ -130,7 +134,10 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses). Tests da
 
 **Fichiers et licences**
 
-- **C18** — Comme aujourd'hui (`every_cue_has_a_sound_within_budget`, `every_sound_has_a_permitted_license`) : chaque
+- **C18** — `LevelGained` donne toujours `LevelUp` (spec 081) ; le fichier remplacé garde le nom `level_up.ogg` et sa
+  ligne de `LICENSES.md` change.
+
+- **C19** — Comme aujourd'hui (`every_cue_has_a_sound_within_budget`, `every_sound_has_a_permitted_license`) : chaque
   effet, musique et ambiance nouveau a son fichier, sa ligne dans `LICENSES.md`, et le dossier reste sous 20 Mo.
 
 ### Tests existants touchés
@@ -154,16 +161,15 @@ recherche et complète la liste dans la PR.
   plusieurs terrains). Proposé : quatre ambiances de jour (plaines et collines = l'actuelle, forêt, marais, désert et
   désolation), une seule la nuit (l'actuelle). Autres lectures : une ambiance par **type de tuile** (campagne / cœur),
   ou aussi des variantes de nuit (huit fichiers au lieu de quatre).
-- **Q2 — Fin de manche et coq/hibou** : `RoundEnded` et `RoundStarted` tombent dans la même image. Proposé : le son de
-  fin de manche, puis le coq ou le hibou juste après (délai réglé à l'oreille). Autre choix : pas de son propre, le
-  coq ou le hibou suffit (mais l'issue le demande).
+- **Q2 — Fin de manche** : tranchée (Mathieu, 2026-12-02) : pas de son propre, l'enchaînement avec le coq ou le
+  hibou ne serait pas beau ; le coq ou le hibou marque la fin de manche, et la fin de tour se tait ce tour-là.
 - **Q3 — Fin de tour** : un son discret à chaque fin de tour ; muet quand la manche se ferme dans la même image.
   D'accord ?
 - **Q4 — Clics** : tous les boutons (y compris menus, fenêtres et écran de lancement), à la souris seulement, effacé
   par un effet de jeu dans la même image. Ou seulement les boutons d'action de la partie ?
 - **Q5 — Soin** : héros et unités, quelle que soit la source ; pas de son au seul achat de points de soin. D'accord ?
-- **Q6 — Achat** : « idem recrutement » lu comme **le même son** que le recrutement (pièces), pour action avancée, sort
-  et artefact achetés ; une carte gagnée en récompense reste muette. Ou un son d'achat distinct ?
+- **Q6 — Achat** : tranchée (Mathieu, 2026-12-02) : le son du recrutement d'une unité (pièces) est joué aussi à
+  l'achat avec de l'influence d'une action avancée, d'un sort ou d'un artefact.
 - **Q7 — Village pillé et monastère incendié** : un seul son (flammes) pour les deux, ou deux (pillage : cris et
   bris ; incendie : flammes) ?
 - **Q8 — Combat de cité** : une musique propre à l'assaut d'une cité, quelle que soit sa couleur. D'accord ?
