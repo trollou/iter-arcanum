@@ -458,7 +458,6 @@ fn enemy_modifiers_follow_combat_undo_and_reload() {
     };
     let (mut runner, puppet) = runner(decor.events());
     play(&mut runner, &puppet, challenge(ORCS_2));
-    play(&mut runner, &puppet, Action::StartCombat);
     play(
         &mut runner,
         &puppet,

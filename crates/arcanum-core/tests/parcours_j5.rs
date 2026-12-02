@@ -1250,7 +1250,6 @@ fn lake(j: &mut J5) {
         player: SOLO,
         enemy: LAKE_ORCS,
     }));
-    fight.extend(j.play(Action::StartCombat));
     fight.extend(j.play(Action::NextCombatPhase));
     fight.extend(j.play(Action::NextCombatPhase));
     while let Some(action) = j.legal().into_iter().find(|action| {

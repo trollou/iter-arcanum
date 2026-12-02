@@ -1197,7 +1197,6 @@ fn filtered_log_hides_reshuffled_order() {
 fn whole_combat(swiftness: CardId) -> Vec<Action> {
     vec![
         challenge(ORCS_2),
-        Action::StartCombat,
         Action::NextCombatPhase,
         Action::NextCombatPhase,
         declare(&[prowlers()]),

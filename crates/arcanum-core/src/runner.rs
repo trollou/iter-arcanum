@@ -1,8 +1,8 @@
 use thiserror::Error;
 
 use crate::{
-    ActionError, DecisionLog, DecisionRecord, Event, EventLog, GameConfig, GameRngs, GameState,
-    LoggedEvent, Player, PlayerId, RngPositions, apply, decide, legal_actions, new_game,
+    Action, ActionError, DecisionLog, DecisionRecord, Event, EventLog, GameConfig, GameRngs,
+    GameState, LoggedEvent, Player, PlayerId, RngPositions, apply, decide, legal_actions, new_game,
     pending_decision, view,
 };
 
@@ -200,6 +200,7 @@ impl GameRunner {
 
         ::log::debug!("le joueur {player:?} choisit {action:?}");
         let events = decide(&self.state, player, action, &mut self.rngs)?;
+        let events = with_forced_engagement(&self.state, player, events, &mut self.rngs);
         self.record(events);
         self.decisions.push(DecisionRecord {
             player,
@@ -295,5 +296,42 @@ impl GameRunner {
 
     pub fn decision_log(&self) -> &DecisionLog {
         &self.decisions
+    }
+}
+
+/// Issue #117 : quand la décision ne laisse au même joueur que « Engager le combat » (Compendium,
+/// *Combat* Q1 : rien d'autre avant l'engagement, et plus personne à défier), le combat s'engage
+/// dans cette décision et se reprend avec elle. Sauf si l'engagement révèle un défenseur face
+/// cachée : ce clic reste le dernier moment pour revenir en arrière (MKUE p. 5, Reverting).
+fn with_forced_engagement(
+    state: &GameState,
+    player: PlayerId,
+    mut events: Vec<Event>,
+    rngs: &mut GameRngs,
+) -> Vec<Event> {
+    // Seuls ces événements donnent des ennemis à combattre : pas de simulation pour les autres.
+    let engages = events.iter().any(|event| {
+        matches!(
+            event,
+            Event::EnemiesProvoked { .. }
+                | Event::AssaultStarted { .. }
+                | Event::EnemyChallenged { .. }
+        )
+    });
+    if !engages {
+        return events;
+    }
+    let after = events.iter().fold(state.clone(), apply);
+    if pending_decision(&after).map(|decision| decision.player) != Some(player)
+        || legal_actions(&after, player) != [Action::StartCombat]
+    {
+        return events;
+    }
+    match decide(&after, player, &Action::StartCombat, rngs) {
+        Ok(engagement) if !engagement.iter().any(Event::blocks_undo) => {
+            events.extend(engagement);
+            events
+        }
+        _ => events,
     }
 }

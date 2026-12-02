@@ -1518,3 +1518,48 @@ fn conqueror_counts_keeps_and_towers() {
     let score = arcanum_core::final_score(&state, SOLO);
     assert_eq!(score.points(arcanum_core::Achievement::Conqueror), 4);
 }
+
+// --- Engagement sans clic inutile (issue #117) ---
+
+/// La tour de mage seule (aucun ennemi errant), Mages de feu face visible ou non, figurine sur le
+/// désert voisin ; Marche, Marche et Endurance jouées par `puppet` (Mouvement 6).
+fn lone_tower(time: TimeOfDay, face_up: bool) -> (arcanum_core::GameRunner, Puppet) {
+    let (mut runner, puppet) = runner(
+        Fortified {
+            figure: Hex::new(2, -7),
+            time,
+            keep: None,
+            tower: Some((fire_mages(), face_up)),
+            placed: Vec::new(),
+            ..Fortified::default()
+        }
+        .events(),
+    );
+    for played in [card(March, 1), card(March, 2), card(Stamina, 1)] {
+        play(&mut runner, &puppet, basic(played));
+    }
+    (runner, puppet)
+}
+
+// Issue #117 — MKUE p. 8, 1.a et 2 : un assaut sans ennemi à défier engage le combat d'un coup.
+#[test]
+fn assault_with_nothing_to_challenge_engages_at_once() {
+    let (mut runner, puppet) = lone_tower(TimeOfDay::Day, true);
+    play(&mut runner, &puppet, move_to(MAGE_TOWER));
+    assert!(runner.state().combat(SOLO).is_some());
+}
+
+// Issue #117 — MKUE p. 5, Reverting : de nuit, l'engagement retournerait le défenseur ; le clic
+// « Engager le combat » reste, dernier moment pour reprendre l'assaut.
+#[test]
+fn night_assault_waits_before_revealing_the_defender() {
+    let (mut runner, puppet) = lone_tower(TimeOfDay::Night, false);
+    play(&mut runner, &puppet, move_to(MAGE_TOWER));
+    assert!(runner.state().combat(SOLO).is_none());
+    assert!(runner.state().is_face_down(MAGE_TOWER));
+    assert_eq!(
+        arcanum_core::legal_actions(runner.state(), SOLO),
+        vec![Action::StartCombat]
+    );
+    assert_eq!(runner.undo_status(), arcanum_core::UndoStatus::Possible);
+}

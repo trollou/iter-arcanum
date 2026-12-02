@@ -470,7 +470,6 @@ fn wolf_session() -> GameSession {
     .events();
     let mut session = session_of(events);
     play(&mut session, &Action::Challenge { enemy: ORCS_2 });
-    play(&mut session, &Action::StartCombat);
     play(&mut session, &Action::NextCombatPhase);
     session
 }
@@ -566,7 +565,6 @@ fn attack_session() -> GameSession {
     let events = arena_events(VILLAGE, &fight_hand(), &[(prowlers(), ORCS_2)], &[]);
     let mut session = session_of(events);
     play(&mut session, &Action::Challenge { enemy: ORCS_2 });
-    play(&mut session, &Action::StartCombat);
     play(&mut session, &Action::NextCombatPhase);
     play(&mut session, &Action::NextCombatPhase);
     play(&mut session, &declare(&[prowlers()]));

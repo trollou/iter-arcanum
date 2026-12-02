@@ -682,7 +682,6 @@ fn wings_of_night_session() -> arcanum_ui::GameSession {
     events.push(black_token());
     let mut session = session_of(events);
     support::play(&mut session, &challenge(ORCS_2));
-    support::play(&mut session, &Action::StartCombat);
     support::play(&mut session, &basic(card(March, 1)));
     assert_eq!(session.view().move_points, 2);
     session

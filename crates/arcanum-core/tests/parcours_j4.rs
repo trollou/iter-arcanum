@@ -385,13 +385,16 @@ fn conquer(parcours: &mut Parcours, unit: UnitCard) -> CardId {
         player: SOLO,
         change: -1,
     }));
-    let events = parcours.play(Action::StartCombat);
-    // De nuit, le défenseur se retourne à l'engagement (spec 043, C17) : C5 se vérifie là.
-    if !parcours.view().face_down_defenders.is_empty() {
+    // De nuit, le défenseur se retourne à l'engagement (spec 043, C17) : C5 se vérifie là. Sinon,
+    // le combat s'engage avec le pas (issue #117).
+    if parcours.view().face_down_defenders.contains_key(&KEEP) {
+        let events = parcours.play(Action::StartCombat);
         assert!(has(&events, |e| matches!(
             e,
             Event::EnemyTokenRevealed { hex, .. } if *hex == KEEP
         )));
+    } else {
+        assert!(has(&events, |e| matches!(e, Event::CombatStarted { .. })));
     }
     let defender = combat(&parcours.view()).enemies[0].clone();
     assert_eq!(defender.hex, KEEP);

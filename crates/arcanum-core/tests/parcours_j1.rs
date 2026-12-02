@@ -321,6 +321,8 @@ fn third_turn(parcours: &mut Parcours) -> bool {
     // Spec 031 : ce pas longe les orques imprimés de la tuile 2, provoqués (spec 030) ; le combat
     // est obligatoire, mené sans attaque ni parade avant de finir le tour.
     assert!(has(&events, |e| matches!(e, Event::EnemiesProvoked { .. })));
+    // Issue #117 : rien d'autre à défier, le combat s'engage avec le pas.
+    assert!(has(&events, |e| matches!(e, Event::CombatStarted { .. })));
     let events = fight_without_cards(parcours);
     // MKUE p. 9, *Assign Damage Phase* 5.b : une Mégère maudite (attaque 3) non parée donne deux
     // Blessures (armure 2, MKUE p. 3), qui arrivent dans la main.
@@ -366,10 +368,10 @@ fn third_turn(parcours: &mut Parcours) -> bool {
     finish_turn(parcours, Vec::new())
 }
 
-/// Engage le combat et passe ses phases sans jouer de carte, jusqu'à le terminer (spec 031).
+/// Passe les phases du combat, engagé avec la provocation (issue #117), sans jouer de carte,
+/// jusqu'à le terminer (spec 031).
 fn fight_without_cards(parcours: &mut Parcours) -> Vec<Event> {
     [
-        Action::StartCombat,
         Action::NextCombatPhase,
         Action::NextCombatPhase,
         Action::EndCombat,
