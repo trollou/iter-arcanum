@@ -69,7 +69,8 @@ PR fusionnée sur main qui touche site/ ──► pages.yml ──► https://tr
 
 Dans l'ordre :
 
-1. **Bandeau** : nom du jeu, accroche d'une ligne, illustration d'un héros (`assets/images/hero-art/*.png`, réduite).
+1. **Bandeau** : nom du jeu, accroche d'une ligne, sur une illustration générée pour le site (voir « Illustration du
+   bandeau »).
    Accroche proposée : « A solo deck-building adventure on a hex map, for Windows, Linux and macOS. »
 2. **Bouton de téléchargement** vers `https://github.com/trollou/iter-arcanum/releases/latest` (lien stable : GitHub
    redirige vers la dernière release, la page ne porte aucun numéro de version). Sous le bouton, une ligne : quelle archive
@@ -118,7 +119,7 @@ sans dépendance nouvelle : lecture de texte et recherche de motifs). Le rendu s
 
 - **C1** — Garde-fou : les images de `site/images/` sont acceptées, au même titre que `assets/` et `docs/specs/images/`
   (`site_images_are_allowed`). Le reste de `depot_public.rs` s'applique au site (aucun PDF, rien de plus de 5 Mo).
-- **C2** — Chaque capture de `site/images/` fait au plus 300 Ko (`site_images_stay_small`) : chaque remplacement reste
+- **C2** — Chaque capture de `site/images/` fait au plus 300 Ko (400 Ko pour l'illustration du bandeau) (`site_images_stay_small`) : chaque remplacement reste
   dans l'historique public pour toujours.
 - **C3** — La page d'accueil a un lien vers `https://github.com/trollou/iter-arcanum/releases/latest` et aucun lien
   vers une archive versionnée (`download_points_to_latest_release`).
@@ -151,6 +152,24 @@ recadrées et converties en JPEG ou WebP sous 300 Ko (C2). Proposition (Q4) :
 | `combat.jpg` | un combat contre plusieurs ennemis, icônes de capacités | partie préparée `combat-deux-ennemis` |
 | `cards.jpg` | la main avec le texte des cartes et leurs illustrations, un texte de carte ouvert | `combat-deux-ennemis`, avant le combat (Marche, Promesse, Concentration, Rage) |
 | `city.jpg` | l'assaut d'une cité ou le tableau des scores | partie préparée `cite-cinq-defenseurs` ou `scores-remplis` |
+
+## Illustration du bandeau
+
+Idée de Mathieu (2026-12-02) : **les quatre héros face à une armée de quelques monstres épiques, une cité en arrière-plan.**
+
+- **Générée avec Gemini** selon l'ADR 0009 (aucun nom du jeu dans le prompt, rien de repris d'une image officielle, clé
+  `GEMINI_API_KEY` avec parcimonie) par `scripts/illustrations.py`, avec un modèle de bonne qualité :
+  **`gemini-3-pro-image`** (≈ 0,13 $ l'image), au lieu de `gemini-3.1-flash-lite-image` des cartes.
+- **Héros reconnaissables** : les quatre portraits `assets/images/hero-art/*.png` passés en images de référence, comme pour
+  les cartes de héros (spec #9).
+- **Monstres décrits en mots génériques**, d'après nos ennemis (`enemies.ron`) : un dragon de feu (`FireDragon`), un
+  dragon de glace (`IceDragon`), un minotaure (`Minotaur`), une gorgone (`Medusa`) et des golems (`Golems`) ; jamais par le
+  nom ni l'apparence d'une figurine ou d'une carte officielle (Q7).
+- **Format** : paysage large (16:9 ou 21:9), en 2K, réduit pour le site à 1920 px de large et ≤ 400 Ko en JPEG ou WebP
+  (`site/images/banner.jpg`, C2 avec cette limite). Elle sert aussi d'image de partage (`og:image`).
+- **Choix** : trois candidats par essai, deux essais au plus (≈ 0,80 $) ; planche montrée à Mathieu, qui choisit. Prompt et
+  réglages gardés dans `scripts/illustrations/` comme pour les autres illustrations ; le PNG d'origine est versionné dans
+  `assets/images/site/` (licence CC BY-SA comme `assets/`), la version réduite dans `site/images/`.
 
 ## Libellés (i18n)
 
@@ -191,3 +210,5 @@ Aucun.
   Autre option : pas de billet avant la v0.2.0, la section blog dit « First post with version 0.2.0 ».
 - **Q6 — Licence des textes du site.** Proposé : CC BY-SA 4.0 comme `assets/`, dit dans le pied de page et dans `NOTICE`
   (une ligne « `site/` : same licence as `assets/` »), sans nouveau fichier de licence.
+- **Q7 — Monstres de l'illustration.** Proposé : dragon de feu, dragon de glace, minotaure, gorgone et golems, décrits
+  en mots génériques. En préfères-tu d'autres, ou une cité d'une couleur précise ?
