@@ -11,7 +11,7 @@ use std::path::PathBuf;
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, EnemyToken, Event, EventLog, GameConfig,
     GameEndReason, GameRngs, GameRunner, GameState, Hex, RngPositions, Scenario, ScenarioId,
-    TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions, new_game,
+    TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions, new_game, view,
 };
 use arcanum_persistance::scores::{self, Outcome, ScoreRecord, ScoreRecordPlayer};
 use arcanum_persistance::{GameId, SaveGame, load, save};
@@ -2235,6 +2235,35 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(state.figure(SOLO), Some(NEAR_WHITE_CITY));
                 assert!(!state.is_face_down(CITY));
                 assert_eq!(state.city(CITY).map(|city| city.level), Some(5));
+            },
+        },
+        Prepared {
+            // Spec #28 : jour, cité bleue niveau 10 et ses cinq défenseurs face cachée (Gardes,
+            // Mages de glace, Mages de feu, Glaceurs, Canonniers), figurine au village, à deux pas.
+            name: "cite-cinq-defenseurs",
+            rngs: None,
+            events: {
+                let events = City {
+                    figure: VILLAGE,
+                    level: 10,
+                    defenders: vec![
+                        guardsmen(),
+                        EnemyToken::new(arcanum_core::Enemy::IceMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::FireMages, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Freezers, 1),
+                        EnemyToken::new(arcanum_core::Enemy::Gunners, 1),
+                    ],
+                    ..City::default()
+                }
+                .events();
+                turn_start(events)
+            },
+            check: |runner| {
+                let state = runner.state();
+                assert!(state.is_face_down(CITY));
+                assert_eq!(state.figure(SOLO), Some(VILLAGE));
+                assert_eq!(state.city(CITY).map(|city| city.level), Some(10));
+                assert_eq!(view(state, SOLO).face_down_defenders[&CITY].len(), 5);
             },
         },
         Prepared {

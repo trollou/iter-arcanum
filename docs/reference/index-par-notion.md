@@ -150,7 +150,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Réputation perdue (assaut, monastère brûlé) ou gagnée (ennemis errants) | p. 8 *Combat with Enemies*, 1.a et 1.c ; p. 10 *Combat Outcomes*, 2.a | [040](../specs/040-interaction-et-reputation.md) (ennemis errants, Menace, Nobles manières), [041](../specs/041-villages-et-monasteres.md) (monastère incendié), [043](../specs/043-sites-fortifies.md) (assaut) |
 | Offres d'actions avancées et de sorts : renouvellement | p. 4, 2.d et 2.e ; p. 5 *"Gain" Effects*, 3 | [050](../specs/050-offres-et-cartes-gagnees.md) |
 | Sites (règles détaillées de chaque site) | Cartes de description, hors livret : `cartes/sites-et-cites.md` | [041](../specs/041-villages-et-monasteres.md) (village, monastère), [043](../specs/043-sites-fortifies.md) à [045](../specs/045-ruines.md) |
-| Cités (niveaux, cartes de cité) | p. 18 *City Levels* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md) |
+| Cités (niveaux, cartes de cité) | p. 18 *City Levels* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md), [#28](../specs/issue-28-monstres-multiples.md) (tous les défenseurs sur le plateau) |
 
 ## Solo et scénarios
 
