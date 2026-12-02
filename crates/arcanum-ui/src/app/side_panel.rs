@@ -81,12 +81,23 @@ fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Opti
             let cell_rect = cell_rect(index);
             let fill = cell.color.map_or(CARD_BACK, card_color);
             painter.rect_filled(cell_rect, 2.0, fill);
+            // Un liseré sombre sépare la case de son cadre : un cadre blanc reste visible
+            // autour d'une carte blanche, un rouge autour d'une rouge.
+            let edge = egui::Stroke::new(1.0, Color32::from_black_alpha(200));
+            painter.rect_stroke(cell_rect, 2.0, edge, egui::StrokeKind::Inside);
             let ring = match cell.mark {
-                CellMark::None => egui::Stroke::new(1.0, Color32::from_black_alpha(160)),
-                CellMark::Turn => egui::Stroke::new(2.0, LAST_TURN_RING),
-                CellMark::Extra => egui::Stroke::new(2.0, EXTRA_RING),
+                CellMark::None => None,
+                CellMark::Turn => Some(LAST_TURN_RING),
+                CellMark::Extra => Some(EXTRA_RING),
             };
-            painter.rect_stroke(cell_rect, 2.0, ring, egui::StrokeKind::Inside);
+            if let Some(ring) = ring {
+                painter.rect_stroke(
+                    cell_rect,
+                    2.0,
+                    egui::Stroke::new(1.5, ring),
+                    egui::StrokeKind::Outside,
+                );
+            }
         }
         // Infobulle de la case sous le pointeur : sa bande visible, ou toute la dernière (C6).
         let hovered = response.hover_pos().and_then(|pointer| {
