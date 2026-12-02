@@ -33,6 +33,8 @@ pub struct AudioDirector {
     /// Lectures de chaque effet depuis le lancement, pour tourner entre ses variantes (C16).
     plays: BTreeMap<Cue, usize>,
     preview: Option<Preview>,
+    /// Un bouton cliqué depuis la dernière image (spec #17, Q4).
+    clicked: bool,
 }
 
 impl AudioDirector {
@@ -45,6 +47,7 @@ impl AudioDirector {
             ambience: None,
             plays: BTreeMap::new(),
             preview: None,
+            clicked: false,
         }
     }
 
@@ -80,7 +83,9 @@ impl AudioDirector {
 
     /// Un bouton cliqué à la souris (spec #17, Q4) : `Click` à la prochaine image, sauf effet de
     /// jeu dans la même image.
-    pub fn clicked(&mut self) {}
+    pub fn clicked(&mut self) {
+        self.clicked = true;
+    }
 
     /// Les effets d'une image : chacun une fois (les pas, un par case), quatre au plus dans
     /// l'ordre de la table (C13 à C15).
@@ -88,6 +93,17 @@ impl AudioDirector {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
         for cue in events.iter().filter_map(|event| cue_of(event, situation)) {
             *heard.entry(cue).or_default() += 1;
+        }
+        // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).
+        if events
+            .iter()
+            .any(|event| matches!(event, PlayerEvent::RoundEnded { .. }))
+        {
+            heard.remove(&Cue::TurnEnd);
+        }
+        // Un clic qui produit un effet de jeu ne donne que cet effet (spec #17, Q4).
+        if std::mem::take(&mut self.clicked) && heard.is_empty() {
+            heard.insert(Cue::Click, 1);
         }
         if heard.len() > MAX_CUES_PER_FRAME {
             let left: Vec<Cue> = heard.keys().skip(MAX_CUES_PER_FRAME).copied().collect();
@@ -170,6 +186,10 @@ pub fn fade(from: Option<SoundSituation>, to: SoundSituation) -> Fade {
         (Some(Title), Exploration(..)) => Fade::millis(1500, 1500),
         (Some(Exploration(..)), Combat(..)) => Fade::millis(500, 0),
         (Some(Combat(..)), Exploration(..)) => Fade::millis(2000, 3000),
+        // Même moment, autre paysage : l'ambiance seule change (spec #17).
+        (Some(Exploration(before, _)), Exploration(after, _)) if before == after => {
+            Fade::millis(2000, 2000)
+        }
         (Some(Exploration(..)), Exploration(..)) => Fade::millis(4000, 4000),
         (_, GameOver(..)) => Fade::millis(3000, 0),
         _ => Fade::millis(1000, 1000),

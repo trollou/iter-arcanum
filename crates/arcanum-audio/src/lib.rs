@@ -212,8 +212,23 @@ impl Landscape {
     /// Le groupe d'un terrain ; aucun pour un terrain qui ne porte le héros qu'en vol (lac,
     /// montagne, mer) : l'ambiance d'avant reste.
     pub fn of(terrain: Terrain) -> Option<Landscape> {
-        let _ = terrain;
-        todo!()
+        match terrain {
+            Terrain::Plains | Terrain::Hills => Some(Landscape::Open),
+            Terrain::Forest => Some(Landscape::Forest),
+            Terrain::Swamp => Some(Landscape::Swamp),
+            Terrain::Desert | Terrain::Wasteland => Some(Landscape::Arid),
+            Terrain::Lake | Terrain::Mountain | Terrain::Sea => None,
+        }
+    }
+
+    /// L'ambiance de jour du paysage.
+    pub fn ambience(self) -> Ambience {
+        match self {
+            Landscape::Open => Ambience::Day,
+            Landscape::Forest => Ambience::Forest,
+            Landscape::Swamp => Ambience::Swamp,
+            Landscape::Arid => Ambience::Arid,
+        }
     }
 }
 
@@ -242,7 +257,8 @@ impl SoundSituation {
             SoundSituation::Title => Some(Music::Title),
             SoundSituation::Exploration(TimeOfDay::Day, _) => Some(Music::Day),
             SoundSituation::Exploration(TimeOfDay::Night, _) => Some(Music::Night),
-            SoundSituation::Combat(..) => Some(Music::Combat),
+            SoundSituation::Combat(_, _, Battle::Field) => Some(Music::Combat),
+            SoundSituation::Combat(_, _, Battle::CityAssault) => Some(Music::CityCombat),
             SoundSituation::GameOver(..) => None,
         }
     }
@@ -250,13 +266,21 @@ impl SoundSituation {
     /// L'ambiance de la situation, `current` celle qui joue : celle du moment, sauf sur l'écran
     /// de lancement (spec 081, Q5) ; de jour, celle du paysage du héros (spec #17, Q1).
     pub fn ambience(self, current: Option<Ambience>) -> Option<Ambience> {
-        let _ = current;
-        match self {
-            SoundSituation::Title => None,
-            SoundSituation::Exploration(time, _)
-            | SoundSituation::Combat(time, ..)
-            | SoundSituation::GameOver(time, _) => Some(Ambience::of(time)),
+        let (time, landscape) = match self {
+            SoundSituation::Title => return None,
+            SoundSituation::Exploration(time, landscape)
+            | SoundSituation::Combat(time, landscape, _) => (time, landscape),
+            SoundSituation::GameOver(time, _) => (time, None),
+        };
+        if time == TimeOfDay::Night {
+            return Some(Ambience::Night);
         }
+        // Sans paysage (vol au-dessus d'un lac, fin de partie), l'ambiance de jour en place reste.
+        Some(match (landscape, current) {
+            (Some(landscape), _) => landscape.ambience(),
+            (None, Some(current)) if current != Ambience::Night => current,
+            (None, _) => Ambience::Day,
+        })
     }
 }
 
