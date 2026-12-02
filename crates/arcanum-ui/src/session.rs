@@ -1334,6 +1334,13 @@ impl GameSession {
         self.departure.last()
     }
 
+    /// Le dernier tour du joueur fantôme (spec #21, C8) : un numéro qui change à chaque tour, et le
+    /// nombre de cartes retournées. Absent après un retour en arrière, un chargement ou une
+    /// nouvelle partie (C9).
+    pub fn last_dummy_turn(&self) -> Option<(u64, usize)> {
+        None
+    }
+
     /// Le plateau de jeu propose déplacements et explorations, sauf en mode fin du tour et une
     /// fois la partie finie (issue #15).
     pub fn board_shows_moves(&self) -> bool {

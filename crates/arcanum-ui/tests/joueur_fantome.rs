@@ -22,7 +22,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::session_of;
+use support::{play, session_of};
 
 use arcanum_core::BasicAction::{
     Concentration, Determination, Improvisation, March, Promise, Rage, Stamina, Swiftness,
@@ -100,6 +100,11 @@ fn dummy_deck() -> Vec<CardId> {
 /// Première reconnaissance avec fantôme : Tovak sur une plaine, la tactique de jour à choisir ;
 /// deck du joueur vide ; le fantôme Goldyx (cristaux vert, vert, bleu), deux compétences dans sa pile.
 fn decor() -> Vec<Event> {
+    decor_with(dummy_deck())
+}
+
+/// Le décor commun, le fantôme avec le deck `dummy_deck`.
+fn decor_with(dummy_deck: Vec<CardId>) -> Vec<Event> {
     let hand = vec![card(March, 1), card(Rage, 1)];
     let mut events = Sandbox {
         scenario: Scenario::first_reconnaissance(),
@@ -124,7 +129,7 @@ fn decor() -> Vec<Event> {
         hero: Hero::Goldyx,
         crystals: vec![BasicColor::Green, BasicColor::Green, BasicColor::Blue],
         skills: vec![Skill::FreezingPower, Skill::PotionMaking],
-        deck: dummy_deck(),
+        deck: dummy_deck,
     });
     events
 }
@@ -319,6 +324,70 @@ fn dummy_announcement_line() {
         Some("A annoncé la fin de la manche : c'est votre dernier tour.")
     );
     assert!(!has_announce(&screen));
+}
+
+// --- Spec #21 : relevé du tour du fantôme par la session ---
+
+fn planning() -> Action {
+    Action::ChooseTactic {
+        tactic: Tactic::Planning,
+    }
+}
+
+/// Finit le tour du joueur : sa première fin de tour légale.
+#[track_caller]
+fn end_turn(session: &mut arcanum_ui::GameSession) {
+    let action = session
+        .legal_actions()
+        .iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .cloned()
+        .expect("fin du tour légale");
+    play(session, &action);
+}
+
+// Spec #21, C8 : la session relève chaque tour du fantôme, avec le nombre de cartes retournées.
+#[test]
+fn session_reports_each_dummy_turn() {
+    let mut session = session_of(decor());
+    assert_eq!(session.last_dummy_turn(), None);
+    play(&mut session, &planning());
+    let (first, cards) = session.last_dummy_turn().expect("le tour du fantôme");
+    assert_eq!(cards, 5);
+    end_turn(&mut session);
+    let (second, _) = session.last_dummy_turn().expect("son tour suivant");
+    assert_ne!(first, second);
+}
+
+// Spec #21, C9 : une partie chargée n'a pas de retournement en cours.
+#[test]
+fn dummy_flip_is_dropped_on_load() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = session_of(decor()).with_saves_dir(Some(dir.path().to_path_buf()));
+    play(&mut session, &planning());
+    assert!(session.last_dummy_turn().is_some());
+    session.command(Command::Save);
+    session.command(Command::OpenLoad);
+    session.command(Command::Load(0));
+    session.run_frame();
+    assert_eq!(session.last_dummy_turn(), None);
+}
+
+// Spec #21, C12 : le fantôme qui annonce la fin de la manche ne retourne rien.
+#[test]
+fn announcement_flips_nothing() {
+    let mut session = session_of(decor_with(Vec::new()));
+    play(&mut session, &planning());
+    assert!(
+        session
+            .runner()
+            .log()
+            .entries()
+            .iter()
+            .any(|entry| entry.event == Event::DummyAnnouncedEndOfRound),
+        "décor : le fantôme annonce"
+    );
+    assert_eq!(session.last_dummy_turn(), None);
 }
 
 // --- Écran de nouvelle partie ---
