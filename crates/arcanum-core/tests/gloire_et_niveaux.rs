@@ -335,7 +335,6 @@ fn level_up_follows_undo_rules() {
     let (mut runner, puppet) = runner(events);
     for action in [
         challenge(ORCS_2),
-        Action::StartCombat,
         declare(&[prowlers()]),
         strong(swiftness, WHITE_DIE),
         Action::ResolveAttack,

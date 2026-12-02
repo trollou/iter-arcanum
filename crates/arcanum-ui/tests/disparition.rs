@@ -64,11 +64,19 @@ fn attack(
 }
 
 /// L'arène : le héros au village, les Rôdeurs voisins en (3, −3) ; défiés et vaincus avec Rage et
+/// « Engager le combat », s'il reste à cliquer : sans autre ennemi à défier, le combat est déjà
+/// engagé (issue #117).
+fn engage(session: &mut GameSession) {
+    if session.legal_actions().contains(&Action::StartCombat) {
+        play(session, &Action::StartCombat);
+    }
+}
+
 /// Marche, combat fini.
 fn prowlers_beaten(decor: Units) -> GameSession {
     let mut session = session_of(decor.events());
     play(&mut session, &challenge(ORCS_2));
-    play(&mut session, &Action::StartCombat);
+    engage(&mut session);
     to_attack(&mut session);
     attack(&mut session, &[prowlers()], 1, &[(March, 1)]);
     play(&mut session, &Action::EndCombat);
@@ -106,7 +114,6 @@ fn only_defeated_enemies_depart() {
     let mut session = session_of(decor.events());
     play(&mut session, &challenge(ORCS_2));
     play(&mut session, &challenge(next_to_village));
-    play(&mut session, &Action::StartCombat);
     to_attack(&mut session);
     attack(&mut session, &[prowlers()], 1, &[(March, 1)]);
     play(&mut session, &Action::EndCombat);
@@ -220,7 +227,7 @@ fn no_departure_without_defeat() {
     assert!(departure(&session).is_some());
     end_turn(&mut session);
     play(&mut session, &challenge(PLAIN_W));
-    play(&mut session, &Action::StartCombat);
+    engage(&mut session);
     to_attack(&mut session);
     play(&mut session, &Action::EndCombat);
     assert_eq!(departure(&session), None);
@@ -233,7 +240,7 @@ fn each_combat_has_its_own_departure() {
     let (first, _) = departure(&session).expect("première disparition");
     end_turn(&mut session);
     play(&mut session, &challenge(PLAIN_W));
-    play(&mut session, &Action::StartCombat);
+    engage(&mut session);
     to_attack(&mut session);
     let second_prowlers = token(arcanum_core::Enemy::Prowlers, 2);
     attack(&mut session, &[second_prowlers], 2, &[(March, 2)]);

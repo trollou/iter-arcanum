@@ -823,7 +823,6 @@ fn destroyed_enemy_follows_undo_and_reload() {
     };
     let (mut runner, puppet) = runner(decor.events());
     play(&mut runner, &puppet, challenge(ORCS_2));
-    play(&mut runner, &puppet, Action::StartCombat);
     play(&mut runner, &puppet, Action::NextCombatPhase);
     play(&mut runner, &puppet, Action::NextCombatPhase);
     let fame = runner.state().fame(SOLO);

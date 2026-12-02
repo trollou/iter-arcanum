@@ -381,8 +381,9 @@ fn first_combat(parcours: &mut Parcours) {
         player: support::SOLO,
         enemies: vec![ORCS_2],
     }));
+    // Issue #117 : rien d'autre à défier, le combat s'engage avec le pas.
+    assert!(has(&events, |e| matches!(e, Event::CombatStarted { .. })));
     let legal = parcours.legal();
-    assert!(legal.contains(&Action::StartCombat));
     assert!(
         !legal
             .iter()
@@ -396,7 +397,6 @@ fn first_combat(parcours: &mut Parcours) {
     );
 
     // C3 — MKUE p. 9, *Ranged and Siege Attack Phase* ; spec 031 (C8).
-    parcours.play(Action::StartCombat);
     assert_eq!(combat(&parcours.view()).phase, CombatPhase::RangedAndSiege);
     assert!(card_plays(parcours).iter().all(|(_, _, _, e)| !matches!(
         e,
@@ -472,7 +472,6 @@ fn second_combat_block(parcours: &mut Parcours, healed: bool) {
         player: support::SOLO,
         enemy: ORCS_1,
     }));
-    parcours.play(Action::StartCombat);
     parcours.play(Action::NextCombatPhase);
 
     // C10 — MKUE p. 9, *Block Phase* ; specs 031 (C12, C18), 033 (C1).

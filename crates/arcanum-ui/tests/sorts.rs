@@ -594,7 +594,6 @@ fn single_payment_cast_from_offer_closes_offers_window() {
         extra,
     ));
     play(&mut session, &challenge(ORCS_2));
-    play(&mut session, &Action::StartCombat);
     let talent_play = session
         .legal_actions()
         .into_iter()

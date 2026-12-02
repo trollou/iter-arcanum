@@ -121,7 +121,6 @@ fn banners_follow_reload_and_undo() {
     let (events, _) = decor();
     let (mut game, puppet) = runner(events);
     play(&mut game, &puppet, challenge(ORCS_2));
-    play(&mut game, &puppet, Action::StartCombat);
     play(&mut game, &puppet, declare(&[diggers()]));
     play(
         &mut game,

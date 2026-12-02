@@ -538,7 +538,6 @@ fn banner_of_fear_strong_ticks_enemies() {
     };
     let mut session = support::session_of(decor.events());
     support::play(&mut session, &challenge(ORCS_2));
-    support::play(&mut session, &Action::StartCombat);
     let none = ArtifactChoices::default();
     session.command(Command::ChooseArtifact(ArtifactPlay {
         card: fear,

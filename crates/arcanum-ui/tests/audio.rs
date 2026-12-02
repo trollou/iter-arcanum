@@ -332,7 +332,6 @@ fn city_assault_plays_city_music() {
         &arene::basic(arene::card(arcanum_core::BasicAction::March, 1)),
     );
     play_exactly(&mut client, &Action::MoveHero { to: arene::CITY });
-    play_exactly(&mut client, &Action::StartCombat);
     let situation = client.sound_situation();
     assert!(
         matches!(
