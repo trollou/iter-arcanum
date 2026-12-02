@@ -11,10 +11,12 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
-    CellMark, ClientSession, Command, DummyOption, DummyPile, DummySection, GameScreen,
-    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE,
-    PILE_CELL_WIDTH, ScreenMode, ScreenPhase, Shortcut, dummy_discard_window, game_screen,
-    pile_cell_step, repository_assets_dir, scenario_sheet, sheet_keys_of_scenario,
+    CellMark, ClientSession, Command, DUMMY_FLIP_SECONDS, DummyFlip, DummyOption, DummyPile,
+    DummySection, GameScreen, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, ScreenMode, ScreenPhase, Shortcut,
+    animation_repaint, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
+    dummy_section_at, game_screen, pile_cell_step, repository_assets_dir, scenario_sheet,
+    sheet_keys_of_scenario,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -764,4 +766,69 @@ fn dummy_pile_cells_fit_panel_width() {
     }
     // Trop de cartes : la bande minimale l'emporte.
     assert_eq!(pile_cell_step(200, width), PILE_CELL_MIN_VISIBLE);
+}
+
+// --- Spec #21 : retournement animé ---
+
+/// Le temps des animations au relevé du tour (arbitraire).
+const STARTED: f64 = 10.0;
+
+fn flip() -> Option<DummyFlip> {
+    Some(DummyFlip {
+        cards: 5,
+        started: STARTED,
+    })
+}
+
+/// La section de l'exemple commun, `elapsed` secondes après le relevé du tour.
+fn section_after(elapsed: f64, animations: bool) -> DummySection {
+    let state = state_of(&dummy_played_first());
+    let pending = dummy_flip_pending(flip(), STARTED + elapsed, animations);
+    dummy_section_at(&view(&state, SOLO), &french(), pending).expect("la section du fantôme")
+}
+
+// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt ;
+// la ligne « Dernier tour » ne nomme que les cartes passées.
+#[test]
+fn dummy_flip_moves_one_card_per_interval() {
+    assert_eq!(DUMMY_FLIP_SECONDS, 0.25);
+    for (elapsed, deck, discard) in [(0.0, 15, 1), (0.5, 13, 3), (1.0, 11, 5), (3.0, 11, 5)] {
+        let section = section_after(elapsed, true);
+        assert_eq!(
+            section.deck.label,
+            format!("Deck ({deck})"),
+            "à {elapsed} s"
+        );
+        assert_eq!(section.deck.cells.len(), deck, "à {elapsed} s");
+        assert_eq!(section.discard.label, format!("Défausse ({discard})"));
+        assert_eq!(section.discard.cells.len(), discard, "à {elapsed} s");
+    }
+    assert_eq!(
+        section_after(0.5, true).last_turn,
+        "Dernier tour : Rage, Célérité, Marche"
+    );
+    assert_eq!(
+        section_after(1.0, true),
+        dummy_section(&dummy_played_first())
+    );
+}
+
+// Spec #21, C10 : animations décochées, l'état final aussitôt.
+#[test]
+fn no_dummy_flip_when_disabled() {
+    assert_eq!(
+        section_after(0.0, false),
+        dummy_section(&dummy_played_first())
+    );
+    assert!(!dummy_flip_animated(flip(), STARTED, false));
+}
+
+// Spec #21, C11 : une image suivante tant que le retournement dure, plus après.
+#[test]
+fn dummy_flip_requests_repaints_until_done() {
+    assert!(dummy_flip_animated(flip(), STARTED + 0.1, true));
+    assert!(animation_repaint(dummy_flip_animated(flip(), STARTED + 0.1, true), true).is_some());
+    let done = STARTED + 5.0 * DUMMY_FLIP_SECONDS;
+    assert!(!dummy_flip_animated(flip(), done, true));
+    assert!(!dummy_flip_animated(None, STARTED, true));
 }

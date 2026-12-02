@@ -57,7 +57,9 @@ use choices::*;
 pub use combat::*;
 use dummy::*;
 pub use dummy::{
-    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, dummy_discard_window, pile_cell_step,
+    DUMMY_FLIP_SECONDS, DummyFlip, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH,
+    dummy_discard_window, dummy_flip_animated, dummy_flip_pending, dummy_section_at,
+    pile_cell_step,
 };
 use effects::*;
 use end_turn::*;

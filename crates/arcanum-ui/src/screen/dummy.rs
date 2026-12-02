@@ -5,8 +5,41 @@ use arcanum_core::{DummyView, RoundOrder};
 
 use super::*;
 
+/// Écart entre deux cartes retournées par le fantôme, en secondes : celui du son (spec #21, C7).
+pub const DUMMY_FLIP_SECONDS: f64 = arcanum_audio::CARD_SLIDE_INTERVAL.as_secs_f64();
+
+/// Spec #21 : le retournement en cours des cartes du dernier tour du fantôme, relevé par la session.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DummyFlip {
+    /// Les cartes retournées.
+    pub cards: usize,
+    /// Le temps des animations à sa première image.
+    pub started: f64,
+}
+
+/// Les cartes du dernier tour pas encore passées à `time` : la carte k (de 1 à n) passe à
+/// `(k − 1) × DUMMY_FLIP_SECONDS` ; aucune sans animations (C7, C10).
+pub fn dummy_flip_pending(_flip: Option<DummyFlip>, _time: f64, _animations: bool) -> usize {
+    0
+}
+
+/// Le retournement demande une image suivante tant qu'il dure (C11).
+pub fn dummy_flip_animated(_flip: Option<DummyFlip>, _time: f64, _animations: bool) -> bool {
+    false
+}
+
 /// La section « Joueur fantôme » (C37), absente sans fantôme.
 pub(super) fn dummy_section(view: &PlayerView, catalog: &Catalog) -> Option<DummySection> {
+    dummy_section_at(view, catalog, 0)
+}
+
+/// La section pendant un retournement : les `pending` dernières cartes du dernier tour encore
+/// au deck (spec #21, C7).
+pub fn dummy_section_at(
+    view: &PlayerView,
+    catalog: &Catalog,
+    _pending: usize,
+) -> Option<DummySection> {
     let dummy = view.dummy.as_ref()?;
     let count = |key: &str, count: usize| catalog.format(key, &[("count", &count.to_string())]);
     Some(DummySection {
