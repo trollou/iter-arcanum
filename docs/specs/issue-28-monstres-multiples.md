@@ -1,6 +1,6 @@
 # #28 — Monstres multiples sur le plateau
 
-- Statut : à valider
+- Statut : validée le 2026-12-02 (Q1 à Q3 tranchées par Mathieu : réponses proposées retenues)
 - Issue : #28 (milestone v0.2.0)
 - Dépend de : spec 043 (défenseurs, brouillard), 062 (cités), 075 (plateau isométrique, éléments debout), #5 (disparition
   des monstres vaincus), #14 (socle de catégorie) ; toutes implémentées
@@ -144,14 +144,16 @@ Aucun.
 - Plus de deux monstres sur un site d'aventure ou une ruine : aucun cas dans le jeu de base.
 - Les extensions (Volkare, cités d'autres scénarios) : hors périmètre du projet.
 
+## Décisions
+
+Mathieu, 2026-12-02 : réponses proposées retenues.
+
+- **Q1** — Disposition : arc devant le site, de gauche à droite, le milieu plus en avant ; figurines réduites à 4 et 5
+  défenseurs (maquette, captures `m28-cite-blanche-zoom.png`, `m28-maquette-28-cinq-caches-zoom.png`,
+  `m28-maquette-28-cinq-retournes-zoom.png`).
+- **Q2** — Le jeton de coût de l'assaut reste tel quel, même s'il couvre en partie les défenseurs de droite.
+- **Q3** — Partie préparée `cite-cinq-defenseurs` ajoutée (section Interface).
+
 ## Questions ouvertes
 
-- **Q1** — Disposition des défenseurs d'une cité. Proposé : **arc devant le site**, de gauche à droite, comme sur la
-  maquette (captures `m28-cite-blanche-zoom.png`, `m28-maquette-28-cinq-caches-zoom.png`,
-  `m28-maquette-28-cinq-retournes-zoom.png`). Autres possibles : un rang droit au pied du site ; la moitié de chaque côté
-  du site.
-- **Q2** — Le jeton de coût de l'assaut (rond « ✗ 2 », en bas à droite de la case) couvre en partie les défenseurs de
-  droite quand la case est atteignable (maquette). Proposé : **le laisser tel quel** (il est petit et disparaît hors de
-  portée ; l'infobulle nomme tous les défenseurs). Autre : décaler le jeton ou l'arc sur une cité.
-- **Q3** — Partie préparée `cite-cinq-defenseurs` : proposé **oui**, seul moyen de voir cinq défenseurs sans jouer jusqu'à
-  une cité de niveau 10.
+Aucune.
