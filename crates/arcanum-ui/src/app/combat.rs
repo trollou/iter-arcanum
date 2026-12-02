@@ -1,9 +1,9 @@
 //! Écran de combat (spec 031) : phases, cartes d'ennemis, attaque ou parade en cours.
 
 use super::widgets::{shortcut_button, toggle_button};
-use eframe::egui::{self, Color32, Frame, Sense, Stroke, Vec2, vec2};
+use eframe::egui::{self, Color32, Frame, Rect, Sense, Stroke, Vec2, vec2};
 
-use super::board::{paint_figure_base, standing_image_rect};
+use super::board::{figure_base_overhang, paint_figure_base, standing_image_rect};
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE, TILE_STROKE, full_uv};
 use crate::{CombatScreen, Command, EnemyCard, ImagePaint, StepState};
 
@@ -243,11 +243,17 @@ impl IterArcanumApp {
             ui.vertical(|ui| {
                 ui.set_width(ENEMY_CARD_WIDTH);
                 ui.horizontal_top(|ui| {
-                    let (rect, token) =
-                        ui.allocate_exact_size(Vec2::splat(ENEMY_TOKEN_SIZE), Sense::hover());
+                    // Issue #116 : la place du socle, qui dépasse sous le pied de la figurine,
+                    // pour qu'il ne déborde pas de la carte.
+                    let overhang = figure_base_overhang(ENEMY_TOKEN_SIZE);
+                    let (rect, token) = ui.allocate_exact_size(
+                        vec2(ENEMY_TOKEN_SIZE, ENEMY_TOKEN_SIZE + overhang),
+                        Sense::hover(),
+                    );
                     // Spec 070, C13 : la famille de l'ennemi au survol de sa figurine.
                     token.on_hover_text(&enemy.family);
-                    self.enemy_figure(ui, rect, enemy);
+                    let figure = Rect::from_min_size(rect.min, Vec2::splat(ENEMY_TOKEN_SIZE));
+                    self.enemy_figure(ui, figure, enemy);
                     ui.vertical(|ui| {
                         let name = egui::RichText::new(&enemy.name).strong();
                         ui.label(if enemy.defeated { name.weak() } else { name });
