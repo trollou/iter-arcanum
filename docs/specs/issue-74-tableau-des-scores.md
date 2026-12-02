@@ -209,7 +209,7 @@ Conquête en solitaire menées à leur fin, specs 063 et 064), le bac à sable d
 - **C21** — L'infobulle du score redonne le détail de la fenêtre de fin (gloire, Hauts Faits, lignes de conquête), mêmes
   textes que `ScoreWindow::lines` (`score_tooltip_repeats_final_score`).
 - **C22** — Trier sur Score : croissant, puis décroissant au second clic ; sur Durée et Date : par valeur, pas par texte ;
-  sur les autres colonnes : par texte affiché ; l'en-tête trié porte « ▲ » ou « ▼ » (`sorting_by_each_column`).
+  sur les autres colonnes : par texte affiché ; l'en-tête trié porte « ⏶ » ou « ⏷ » (`sorting_by_each_column`).
 - **C23** — Filtres : Scénario, Héros, Joueur fantôme et Résultat proposent « Tous » puis les valeurs présentes ; Date
   propose « Toutes », « 7 derniers jours », « 30 derniers jours », « Cette année » ; Score et Durée proposent « Tous » puis
   des seuils (« 100 et plus », « 150 et plus », « 200 et plus » ; « 1 h et plus », « 2 h et plus », « 3 h et plus »). Les
@@ -271,9 +271,10 @@ Nouvelles clés (groupe `scores`, absent de `fr.json` à la rédaction) :
 | `scores.unreadable` | Tableau des scores illisible. | The scoreboard file cannot be read. |
 | `scores.not_recorded` | Score non enregistré (voir les logs). | Score not recorded (see the logs). |
 
-`{minutes}` est écrit sur deux chiffres (« 2 h 07 »). « ▲ » et « ▼ » sont à voir s'afficher avec les polices d'egui avant
-l'implémentation, gardés par un test comme `default_fonts_draw_crossed_swords` ; sinon le sens se dit dans l'infobulle de
-l'en-tête.
+`{minutes}` est écrit sur deux chiffres (« 2 h 07 »). « ▲ » et « ▼ » manquent aux polices d'egui (vu à
+l'implémentation) : l'en-tête trié porte « ⏶ » ou « ⏷ », qu'egui emploie pour ses propres tableaux, gardés par le test
+`default_fonts_draw_sort_arrows`. « Fermer » du tableau : clé `scores.close` (« Fermer » / « Close »), ajoutée à
+l'implémentation.
 
 Clés réutilisées : `about.button` (« À propos… ») et `preferences.button` (« Préférences… ») pour placer l'élément ;
 `new_game.button` (« Nouvelle partie… ») dans la fenêtre de fin ; les libellés `score.*` du détail (C21) ; les noms des

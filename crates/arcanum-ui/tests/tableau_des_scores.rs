@@ -501,7 +501,7 @@ fn scores_window_lists_games_newest_first() {
     assert_eq!(
         headers,
         [
-            "Date ▼",
+            "Date ⏷",
             "Scénario",
             "Héros",
             "Joueur fantôme",
@@ -597,11 +597,11 @@ fn sorting_by_each_column() {
 
     let window = sort(&mut client, ScoreColumn::Score);
     assert_eq!(column(&window, ScoreColumn::Score), ["95", "150", "187"]);
-    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ▲");
+    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ⏶");
     assert_eq!(header(&window, ScoreColumn::Date).label, "Date");
     let window = sort(&mut client, ScoreColumn::Score);
     assert_eq!(column(&window, ScoreColumn::Score), ["187", "150", "95"]);
-    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ▼");
+    assert_eq!(header(&window, ScoreColumn::Score).label, "Score ⏷");
 
     let window = sort(&mut client, ScoreColumn::Duration);
     assert_eq!(
@@ -872,4 +872,16 @@ fn escape_closes_scores_window() {
     client.shortcut(Shortcut::Cancel);
     assert!(client.scores_window(&catalog).is_none());
     assert!(client.new_game_screen(&catalog).is_some());
+}
+
+// Spec #74, Libellés : la flèche de l'en-tête trié s'affiche avec les polices par défaut d'egui.
+// « ▲ » et « ▼ » n'y sont pas : « ⏶ » et « ⏷ », qu'egui emploie pour ses propres tableaux.
+#[test]
+fn default_fonts_draw_sort_arrows() {
+    use eframe::egui;
+    let ctx = egui::Context::default();
+    let mut output = ctx.run_pass(egui::RawInput::default(), |_| {});
+    output.textures_delta.clear();
+    let found = ctx.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(14.0), "⏶⏷"));
+    assert!(found);
 }

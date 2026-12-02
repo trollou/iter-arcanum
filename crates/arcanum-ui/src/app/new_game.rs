@@ -330,9 +330,14 @@ impl IterArcanumApp {
 
     fn footer(&mut self, ui: &mut egui::Ui, screen: &NewGameScreen, clicked: &mut Option<Command>) {
         ui.horizontal(|ui| {
-            for button in [&screen.continue_game, &screen.load, &screen.preferences]
-                .into_iter()
-                .flatten()
+            for button in [
+                &screen.continue_game,
+                &screen.load,
+                &screen.preferences,
+                &screen.scores,
+            ]
+            .into_iter()
+            .flatten()
             {
                 if self.page_button(ui, button, true, false).clicked() {
                     *clicked = Some(button.command);

@@ -34,6 +34,7 @@ mod combat;
 mod icons;
 mod menu_bar;
 mod new_game;
+mod scores;
 mod side_panel;
 mod widgets;
 mod window_cards;

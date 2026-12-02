@@ -54,7 +54,8 @@ pub struct ScoresWindow {
     pub close: Button,
 }
 
-/// L'en-tête d'une colonne : son libellé, « ▲ » ou « ▼ » si elle est triée (C22), et son filtre.
+/// L'en-tête d'une colonne : son libellé, « ⏶ » ou « ⏷ » si elle est triée (C22 ; « ▲ » et « ▼ »
+/// manquent aux polices d'egui), et son filtre.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScoreHeader {
     pub column: ScoreColumn,
@@ -283,8 +284,8 @@ impl ScoresBrowser {
         });
         let label = match (self.sort == column, self.ascending) {
             (false, _) => name,
-            (true, true) => format!("{name} ▲"),
-            (true, false) => format!("{name} ▼"),
+            (true, true) => format!("{name} ⏶"),
+            (true, false) => format!("{name} ⏷"),
         };
         let keys = self.filter_keys(column);
         let all = catalog.text(if column == ScoreColumn::Date {
