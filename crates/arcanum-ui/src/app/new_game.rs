@@ -12,6 +12,7 @@ use crate::{
     Button, Command, HeroSheet, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
     SEED_MAX_CHARS, ScenarioSheet, SheetSection, hover_text,
 };
+use arcanum_i18n::Catalog;
 
 const PAGE: Color32 = Color32::from_rgb(0x1B, 0x1C, 0x1F);
 const SHEET: Color32 = Color32::from_rgb(0x24, 0x26, 0x2B);
@@ -639,4 +640,72 @@ fn effect_block(ui: &mut egui::Ui, title: &str, text: &str) {
             .color(CAPTION),
     );
     ui.add(egui::Label::new(RichText::new(text).size(15.0).color(BODY)).wrap());
+}
+
+/// Le texte d'un effet de carte propre : mots de couleur colorés comme ailleurs (`rich_text`),
+/// le reste à la taille et dans la couleur de la fiche (issue #151).
+fn effect_text(style: &egui::Style, text: &str, catalog: &Catalog) -> egui::text::LayoutJob {
+    // Squelette : le comportement fautif d'avant (texte brut), pour un rouge sur assertion.
+    let _ = catalog;
+    let mut job = egui::text::LayoutJob::default();
+    RichText::new(text).size(15.0).color(BODY).append_to(
+        &mut job,
+        style,
+        egui::FontSelection::Default,
+        egui::Align::Center,
+    );
+    job
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::ManaColor;
+
+    fn empty_catalog() -> Catalog {
+        Catalog::from_json_str(arcanum_i18n::Language("fr".into()), "{}").expect("catalogue vide")
+    }
+
+    // Issue #151 : la fiche du héros affichait « <black>noir</black> » au lieu du mot coloré.
+    #[test]
+    fn own_card_effect_hides_color_tags() {
+        let job = effect_text(
+            &egui::Style::default(),
+            "S'il est <black>noir</black>, il donne un mana.",
+            &empty_catalog(),
+        );
+        assert_eq!(job.text, "S'il est noir, il donne un mana.");
+    }
+
+    #[test]
+    fn own_card_effect_colors_the_tagged_word_and_keeps_sheet_style() {
+        let job = effect_text(
+            &egui::Style::default(),
+            "S'il est <black>noir</black>, il donne un mana.",
+            &empty_catalog(),
+        );
+        let colors: Vec<(&str, Color32, f32)> = job
+            .sections
+            .iter()
+            .map(|section| {
+                (
+                    &job.text[section.byte_range.start.0..section.byte_range.end.0],
+                    section.format.color,
+                    section.format.font_id.size,
+                )
+            })
+            .collect();
+        assert_eq!(
+            colors,
+            [
+                ("S'il est ", BODY, 15.0),
+                (
+                    "noir",
+                    super::super::widgets::mana_text_color(ManaColor::Black),
+                    15.0
+                ),
+                (", il donne un mana.", BODY, 15.0),
+            ]
+        );
+    }
 }

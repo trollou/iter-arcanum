@@ -401,6 +401,21 @@ fn every_own_card_effect_is_written() {
     }
 }
 
+// Issue #151 : la fiche n'interprète les balises de couleur que dans les effets des cartes
+// propres ; la description et les puces du style n'en portent donc aucune.
+#[test]
+fn hero_description_and_style_carry_no_color_tag() {
+    for language in ["fr", "en"] {
+        let catalog = catalog(language);
+        for hero in Hero::ALL {
+            let sheet = hero_sheet(hero, &catalog);
+            for text in std::iter::once(&sheet.description).chain(&sheet.style.bullets) {
+                assert!(!text.contains('<'), "{language} {hero:?} {text}");
+            }
+        }
+    }
+}
+
 // Spec 078, C14 (écran) : graine invalide, volet ouvert qu'on ne peut refermer, « Commencer »
 // grisé sur les deux étapes.
 #[test]
