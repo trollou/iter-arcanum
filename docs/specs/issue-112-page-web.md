@@ -1,6 +1,6 @@
 # #112 — Page web de présentation du jeu
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-02 : Q1, Q2, Q3, Q5, Q6 comme proposé ; Q4 deux captures ; Q7 un dragon, un mage, cité blanche)
 - Issue : #112 (milestone v0.2.0)
 - Dépend de : spec #33 (release : archives, notes, `docs/release.md`), spec 082 (dépôt public, garde-fou `depot_public.rs`),
   issue #81 (notes de version en anglais)
@@ -195,7 +195,9 @@ Aucun.
 - Mesure d'audience, commentaires, formulaire : rien qui collecte une donnée ou appelle un service tiers.
 - Pages au-delà de l'accueil et du blog.
 
-## Questions ouvertes
+## Décisions (Mathieu, 2026-12-02)
+
+Toutes tranchées ; les propositions ci-dessous sont retenues sauf mention contraire.
 
 - **Q1 — Emplacement et publication.** Proposé : `site/` à la racine, publié par un workflow Actions (`pages.yml`).
   Autres options : `docs/` publié par GitHub (publierait nos documents internes), ou une branche `gh-pages` (historique à
