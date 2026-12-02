@@ -10,6 +10,7 @@ use jiff::fmt::strtime;
 pub const SAVE_DIR_ENV_VAR: &str = "ARCANUM_SAVE_DIR";
 
 const SAVES_DIR: &str = "saves";
+const SCORES_DIR: &str = "scores";
 
 /// `ARCANUM_SAVE_DIR`, puis `saves/` du dépôt si le jeu est lancé par cargo, puis `saves/` dans le
 /// dossier de données de l'utilisateur. Pure : l'appelant lit l'environnement.
@@ -18,14 +19,25 @@ pub fn choose_saves_dir(
     cargo_manifest_dir: Option<OsString>,
     user_data: Option<PathBuf>,
 ) -> Option<PathBuf> {
-    if let Some(dir) = save_dir_var.filter(|value| !value.is_empty()) {
+    choose_data_dir(SAVES_DIR, save_dir_var, cargo_manifest_dir, user_data)
+}
+
+/// Le dossier imposé s'il est posé et non vide, sinon `name` dans le dépôt (lancé par cargo) ou
+/// dans le dossier de données.
+fn choose_data_dir(
+    name: &str,
+    dir_var: Option<OsString>,
+    cargo_manifest_dir: Option<OsString>,
+    user_data: Option<PathBuf>,
+) -> Option<PathBuf> {
+    if let Some(dir) = dir_var.filter(|value| !value.is_empty()) {
         return Some(dir.into());
     }
     // `cargo run` définit CARGO_MANIFEST_DIR = <racine>/crates/arcanum-ui.
     let repository = cargo_manifest_dir
         .map(PathBuf::from)
         .and_then(|manifest| manifest.parent()?.parent().map(Path::to_path_buf));
-    repository.or(user_data).map(|base| base.join(SAVES_DIR))
+    repository.or(user_data).map(|base| base.join(name))
 }
 
 /// Dossier du tableau des scores imposé, prioritaire sur tout le reste (spec #74).
@@ -35,11 +47,11 @@ pub const SCORES_DIR_ENV_VAR: &str = "ARCANUM_SCORES_DIR";
 /// dans le dossier de données, à côté de `saves/` : la liste des sauvegardes lit tous les `.json`
 /// de `saves/` (spec #74).
 pub fn choose_scores_dir(
-    _scores_dir_var: Option<OsString>,
-    _cargo_manifest_dir: Option<OsString>,
-    _user_data: Option<PathBuf>,
+    scores_dir_var: Option<OsString>,
+    cargo_manifest_dir: Option<OsString>,
+    user_data: Option<PathBuf>,
 ) -> Option<PathBuf> {
-    None
+    choose_data_dir(SCORES_DIR, scores_dir_var, cargo_manifest_dir, user_data)
 }
 
 /// Dossier de données de l'application, `directories` choisit selon le système (ADR 0004).
