@@ -295,7 +295,11 @@ impl ClientSession {
     }
 
     /// Spec #74 : le temps passé depuis l'image précédente, pour le temps de jeu de la partie.
-    pub fn advance_play_time(&mut self, _elapsed: std::time::Duration, _focused: bool) {}
+    pub fn advance_play_time(&mut self, elapsed: std::time::Duration, focused: bool) {
+        if let Some(game) = self.game.as_mut() {
+            game.advance_play_time(elapsed, focused);
+        }
+    }
 
     pub fn game(&self) -> Option<&GameSession> {
         self.game.as_ref()

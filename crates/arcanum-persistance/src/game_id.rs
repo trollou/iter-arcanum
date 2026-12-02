@@ -15,6 +15,19 @@ impl GameId {
         &self.0
     }
 
+    /// Un identifiant neuf : 32 chiffres hexadécimaux tirés de l'horloge en nanosecondes, de la
+    /// graine et d'un compteur que l'appelant incrémente, pour que deux parties lancées à la même
+    /// heure d'horloge en aient deux (C9).
+    pub fn fresh(nanos: u128, seed: u64, counter: u64) -> GameId {
+        let mut bytes = Vec::with_capacity(32);
+        bytes.extend_from_slice(&nanos.to_le_bytes());
+        bytes.extend_from_slice(&counter.to_le_bytes());
+        let high = fnv1a(&bytes);
+        bytes.extend_from_slice(&seed.to_le_bytes());
+        let low = fnv1a(&bytes);
+        GameId(format!("{high:016x}{low:016x}"))
+    }
+
     /// L'identifiant d'une sauvegarde qui n'en a pas (v0.1.0) : l'empreinte de son journal. Le même
     /// fichier donne toujours le même ; deux parties distinctes, même de même graine, deux.
     pub fn legacy(events: &[SavedEvent]) -> GameId {

@@ -80,6 +80,8 @@ pub struct IterArcanumApp {
     director: AudioDirector,
     /// Spec 081 : instant où enregistrer un volume réglé au clavier (C21).
     volume_save_at: Option<f64>,
+    /// Spec #74 : l'heure d'egui et l'état de la fenêtre à l'image précédente, pour le temps de jeu.
+    play_clock: Option<(f64, bool)>,
 }
 
 impl IterArcanumApp {
@@ -105,6 +107,7 @@ impl IterArcanumApp {
             audio: Box::new(SilentPlayer),
             director: AudioDirector::new(std::time::Duration::from_secs_f64(WALK_STEP_SECONDS)),
             volume_save_at: None,
+            play_clock: None,
         }
     }
 
@@ -274,12 +277,30 @@ impl IterArcanumApp {
     }
 }
 
+impl IterArcanumApp {
+    /// Spec #74 (Q2) : l'intervalle depuis l'image précédente compte si la fenêtre était active à
+    /// ses deux bouts ; le retour au premier plan ne compte pas le temps passé en arrière-plan.
+    fn count_play_time(&mut self, ctx: &egui::Context) {
+        let (now, focused) = ctx.input(|input| {
+            let minimized = input.viewport().minimized.unwrap_or(false);
+            (input.time, input.focused && !minimized)
+        });
+        if let Some((before, was_focused)) = self.play_clock {
+            let elapsed = std::time::Duration::from_secs_f64((now - before).max(0.0));
+            self.client
+                .advance_play_time(elapsed, was_focused && focused);
+        }
+        self.play_clock = Some((now, focused));
+    }
+}
+
 fn full_uv() -> Rect {
     Rect::from_min_max(pos2(0.0, 0.0), Pos2::new(1.0, 1.0))
 }
 
 impl eframe::App for IterArcanumApp {
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.count_play_time(ctx);
         if self.client.run_frame() {
             ctx.request_repaint();
         }
