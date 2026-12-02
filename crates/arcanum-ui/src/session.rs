@@ -1241,9 +1241,10 @@ impl GameSession {
         self.departure.last()
     }
 
-    /// Le plateau de jeu propose déplacements et explorations, sauf en mode fin du tour.
+    /// Le plateau de jeu propose déplacements et explorations, sauf en mode fin du tour et une
+    /// fois la partie finie (issue #15).
     pub fn board_shows_moves(&self) -> bool {
-        !self.is_ending_turn()
+        !self.is_ending_turn() && !self.is_finished()
     }
 }
 

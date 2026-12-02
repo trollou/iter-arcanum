@@ -242,6 +242,13 @@ fn panel_announces_last_turn_after_conquest() {
 
 /// Conquête en solitaire, `conquered` cités conquises, puis la fin posée avec `reason`.
 fn ended(conquered: usize, reason: GameEndReason) -> GameState {
+    let mut events = cities_placed(conquered);
+    events.push(Event::GameEnded { reason });
+    state_of(&events)
+}
+
+/// Conquête en solitaire, figurine au village, deux cités dont `conquered` conquises.
+fn cities_placed(conquered: usize) -> Vec<Event> {
     let mut events = Sandbox {
         scenario: conquest().without_dummy(),
         figure: Some(VILLAGE),
@@ -259,8 +266,21 @@ fn ended(conquered: usize, reason: GameEndReason) -> GameState {
             events.push(Event::CityConquered { hex, leader: SOLO });
         }
     }
-    events.push(Event::GameEnded { reason });
-    state_of(&events)
+    events
+}
+
+// Issue #15 : partie finie, le plateau ne propose plus ni déplacement ni exploration.
+#[test]
+fn finished_game_hides_board_moves() {
+    let playing = session_of(cities_placed(2));
+    assert!(playing.board_shows_moves());
+    let mut events = cities_placed(2);
+    events.push(Event::GameEnded {
+        reason: GameEndReason::AllCitiesConquered,
+    });
+    let finished = session_of(events);
+    assert!(finished.is_finished());
+    assert!(!finished.board_shows_moves());
 }
 
 fn finished_screen(state: &GameState, score: Option<FinalScore>, catalog: &Catalog) -> GameScreen {
