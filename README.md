@@ -1,5 +1,7 @@
 # Iter Arcanum
 
+**Website: [trollou.github.io/iter-arcanum](https://trollou.github.io/iter-arcanum/)**
+
 > **⚠ Early version: rules knowledge required**
 >
 > Iter Arcanum does not teach the game yet. To play the current versions, you need to already know the rules of the *Mage Knight* board game, which inspired it. A learning tutorial is planned for a future release.

@@ -29,8 +29,10 @@ doc seule (issue #72) : attendre trois OS pour une ligne de README ne sert à ri
 - **Sur `main`, à chaque fusion**, les trois OS au complet ; c'est aussi ce passage qui enregistre le cache.
 - **À la main** (onglet Actions), sur les trois OS, au complet.
 - **Garde-fou du dépôt public** : `cargo test` comprend `crates/arcanum-core/tests/depot_public.rs`, qui
-  refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/` et
-  `docs/specs/images/`, fichier de plus de 5 Mo ; spec 082, C4 et C5).
+  refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/`,
+  `docs/specs/images/` et `site/images/`, fichier de plus de 5 Mo ; spec 082, C4 et C5 ; spec #112, C1).
+- **Une PR qui ne touche que le site** (`site/**`) lance la CI des trois OS : `crates/arcanum-core/tests/site.rs` lit
+  ses fichiers (liens, billets listés, poids des images ; spec #112).
 
 ## Capture macOS
 
@@ -40,6 +42,17 @@ préférée du runner, lance le jeu comme un jeu déployé (sans `cargo`, sans `
 capture d'écran au bout de 20 s et publie en artefact `capture-macos-<langue>` : `ecran.png`, les logs de
 `~/Library/Logs/iter-arcanum/` (langue détectée, dossiers) et la liste de `~/Library/Application Support/iter-arcanum/`.
 Si le runner refuse l'enregistrement de l'écran, la capture sort noire ; les logs restent probants (spec #7, Q3).
+
+## Page web
+
+`.github/workflows/pages.yml` publie le dossier `site/` tel quel sur GitHub Pages,
+`https://trollou.github.io/iter-arcanum/` (spec #112) : sur push sur `main` qui touche `site/**` ou `pages.yml`, et à la
+main (onglet Actions, « Pages »). Deux jobs, sans construction : `upload` (`actions/upload-pages-artifact`, dossier
+`site/`) puis `deploy` (`actions/deploy-pages`, droits `pages: write` et `id-token: write`, environnement
+`github-pages`). Actions épinglées par empreinte.
+
+**Réglage à faire une fois par Mathieu** : *Settings > Pages > Build and deployment > Source* = « GitHub Actions ». Un
+fil cloud ne peut pas le faire (API `pages` refusée par le proxy). Tant qu'il manque, `deploy` échoue.
 
 ## Release
 

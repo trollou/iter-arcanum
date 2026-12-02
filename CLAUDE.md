@@ -68,6 +68,7 @@ iter-arcanum/
 ├── assets/sounds/      # musiques, ambiances, effets en Ogg Vorbis ; licence de chaque fichier dans LICENSES.md
 ├── scripts/            # outils de développement (verifier.sh, vérification manuelle sous Xvfb, empaquetage)
 ├── packaging/          # modèles d'empaquetage des releases (Info.plist du paquet macOS)
+├── site/               # page web publiée sur GitHub Pages par pages.yml (HTML à la main, blog ; spec #112)
 ├── docs/
 │   ├── architecture.md # carte du code et recettes
 │   ├── issues-privees.md # titres des issues et PR du dépôt privé citées (« issue privée N »)

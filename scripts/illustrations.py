@@ -23,7 +23,10 @@ Depuis un fil cloud, viser un dossier qui lui survit (issue privée 171) :
 
 Familles : unit-art (units.json), card-art (cards.json), et heroes (heroes.json) : portraits des
 héros, dans assets/images/hero-art/ (affichés sur l'écran de nouvelle partie, spec 078) et donnés au
-générateur avec chaque carte qui porte un « hero », pour qu'il le dessine pareil partout.
+générateur avec chaque carte qui porte un « hero », pour qu'il le dessine pareil partout ; website
+(website.json) : illustration du bandeau de la page web (spec #112), avec son propre modèle, son format
+et les portraits de ses « heroes » en références, gardée en 2K dans assets/images/website/ et réduite
+en JPEG pour site/images/.
 """
 
 import argparse
@@ -44,7 +47,11 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "scripts" / "illustrations"
 ASSETS = ROOT / "assets" / "images"
 CANDIDATES = ROOT / "target" / "illustrations"  # remplacé par --sortie (main)
-FAMILIES = {"unit-art": "units.json", "card-art": "cards.json", "heroes": "heroes.json"}
+FAMILIES = {"unit-art": "units.json", "card-art": "cards.json", "heroes": "heroes.json", "website": "website.json"}
+SITE_IMAGES = ROOT / "site" / "images"
+WEBSITE_ORIGINAL_WIDTH = 2560  # version gardée dans assets/images/website/ (rendu 2K : 3168 px)
+WEBSITE_WIDTH = 1920  # bandeau du site réduit à cette largeur (spec #112)
+WEBSITE_MAX_BYTES = 400 * 1024  # limite du bandeau (spec #112, C2)
 BANNER = (404, 168)  # deux fois la bande de 202 × 84 points (spec #9)
 SQUARE = (256, 256)  # la Blessure, affichée en grand (spec 077), garde son format carré (spec #9)
 SQUARE_IDS = {"card-art": {"wound"}}
@@ -99,14 +106,16 @@ def size_for(family, id):
     """Format retenu d'une image : en bande, sauf la Blessure et les portraits (spec #9)."""
     if family == "heroes":
         return HERO_SIZE
+    if family == "website":
+        return None  # gardée à la taille rendue par le générateur
     if id in SQUARE_IDS.get(family, ()):
         return SQUARE
     return BANNER
 
 
 def is_square(family, id):
-    width, height = size_for(family, id)
-    return width == height
+    size = size_for(family, id)
+    return size is not None and size[0] == size[1]
 
 
 def prompt(family, id):
@@ -125,16 +134,18 @@ def prompt(family, id):
 
 def model_for(family, id):
     """Un seul modèle pour tout, cartes de héros comprises, avec leur portrait de référence (spec #9, Q1)."""
-    return style()["model"]
+    return descriptions(family).get(id, {}).get("generator") or style()["model"]
 
 
 def aspect_ratio(family, id):
     """Le générateur ne connaît pas 2,4:1 : 21:9 pour une bande, recadrée ensuite (spec #9)."""
-    return "1:1" if is_square(family, id) else style()["aspect_ratio"]
+    if is_square(family, id):
+        return "1:1"
+    return descriptions(family).get(id, {}).get("aspect_ratio") or style()["aspect_ratio"]
 
 
 def retained_path(family, id):
-    folder = ASSETS / ("hero-art" if family == "heroes" else family)
+    folder = ASSETS / {"heroes": "hero-art"}.get(family, family)
     return folder / f"{id}.png"
 
 
@@ -144,18 +155,19 @@ def retained(family, id):
     if not path.exists():
         return False
     with Image.open(path) as image:
-        return image.size == size_for(family, id)
+        return size_for(family, id) is None or image.size == size_for(family, id)
 
 
-def reference(family, id):
-    """Le portrait retenu du héros de la carte, s'il y en a un."""
-    hero = descriptions(family).get(id, {}).get("hero")
-    if not hero:
-        return None
-    path = retained_path("heroes", hero)
-    if not path.exists():
-        fail(f"portrait de référence absent : {shown(path)}")
-    return path
+def references(family, id):
+    """Les portraits retenus des héros de l'image : celui d'une carte de héros (« hero »), ou ceux
+    du bandeau du site (« heroes »)."""
+    value = descriptions(family).get(id, {})
+    heroes = value.get("heroes") or ([value["hero"]] if value.get("hero") else [])
+    paths = [retained_path("heroes", hero) for hero in heroes]
+    for path in paths:
+        if not path.exists():
+            fail(f"portrait de référence absent : {shown(path)}")
+    return paths
 
 
 def next_candidate(family, id):
@@ -210,12 +222,21 @@ def fit(image, size):
 
 def candidate_format(image, family, id):
     """Format d'un candidat : celui de l'image retenue, sans palette (spec #9)."""
+    if size_for(family, id) is None:
+        return image.convert("RGB")
     return fit(image, size_for(family, id))
 
 
 def retained_format(image, family, id):
     """Format d'une image retenue, réduite à une palette de COLORS couleurs ; un portrait de héros
-    garde toutes ses couleurs, vu en grand."""
+    garde toutes ses couleurs, vu en grand ; le bandeau du site est ramené à WEBSITE_ORIGINAL_WIDTH,
+    pour tenir sous les 5 Mo du garde-fou du dépôt public."""
+    if size_for(family, id) is None:
+        image = image.convert("RGB")
+        if image.width > WEBSITE_ORIGINAL_WIDTH:
+            height = image.height * WEBSITE_ORIGINAL_WIDTH // image.width
+            image = image.resize((WEBSITE_ORIGINAL_WIDTH, height), Image.LANCZOS)
+        return image
     image = fit(image, size_for(family, id))
     return image if family == "heroes" else image.quantize(COLORS)
 
@@ -229,17 +250,18 @@ def write_candidate(family, id, data):
 
 def request_body(family, id):
     """Requête d'une image : portrait de référence éventuel, prompt, format demandé."""
-    parts = [{"text": prompt(family, id)}]
-    image = reference(family, id)
-    if image:
-        data = base64.b64encode(image.read_bytes()).decode()
-        parts.insert(0, {"inlineData": {"mimeType": "image/png", "data": data}})
+    parts = [
+        {"inlineData": {"mimeType": "image/png", "data": base64.b64encode(path.read_bytes()).decode()}}
+        for path in references(family, id)
+    ]
+    parts.append({"text": prompt(family, id)})
+    image_config = {"aspectRatio": aspect_ratio(family, id)}
+    size = descriptions(family).get(id, {}).get("image_size")
+    if size:
+        image_config["imageSize"] = size
     return {
         "contents": [{"parts": parts}],
-        "generationConfig": {
-            "responseModalities": ["IMAGE"],
-            "imageConfig": {"aspectRatio": aspect_ratio(family, id)},
-        },
+        "generationConfig": {"responseModalities": ["IMAGE"], "imageConfig": image_config},
     }
 
 
@@ -320,8 +342,9 @@ def cmd_generer(args):
         print("rien à générer.")
         return
     price = s["usd_per_image_deferred"] if args.differe else s["usd_per_image"]
+    price = max(descriptions(args.famille).get(id, {}).get("usd_per_image", price) for id in jobs)
     mode = "en génération différée" if args.differe else "immédiats"
-    print(f"{len(jobs)} appels {mode} au modèle {s['model']}, environ {len(jobs) * price:.2f} $.")
+    print(f"{len(jobs)} appels {mode} au modèle {model_for(args.famille, jobs[0])}, environ {len(jobs) * price:.2f} $.")
     if args.differe:
         send_deferred(key, args.famille, jobs, len(jobs) * price)
         return
@@ -468,6 +491,22 @@ def cmd_retenir(args):
     entries[args.id]["date"] = datetime.date.today().isoformat()
     save_descriptions(args.famille, entries)
     print(f"{target.relative_to(ROOT)} retenue")
+    if args.famille == "website":
+        print(f"{shown(website_copy(target, args.id))} écrite pour le site")
+
+
+def website_copy(source, id):
+    """Version du site : 1920 px de large, JPEG sous WEBSITE_MAX_BYTES (spec #112, C2)."""
+    image = Image.open(source).convert("RGB")
+    if image.width > WEBSITE_WIDTH:
+        image = image.resize((WEBSITE_WIDTH, image.height * WEBSITE_WIDTH // image.width), Image.LANCZOS)
+    SITE_IMAGES.mkdir(parents=True, exist_ok=True)
+    target = SITE_IMAGES / f"{id}.jpg"
+    for quality in range(85, 40, -5):
+        image.save(target, "JPEG", quality=quality, optimize=True, progressive=True)
+        if target.stat().st_size <= WEBSITE_MAX_BYTES:
+            break
+    return target
 
 
 def main():

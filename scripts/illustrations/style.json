@@ -8,7 +8,8 @@
     "unit-art": "A wide panoramic banner illustration, about 2.4 times wider than tall, filling the whole image edge to edge. One clear subject, large and centered, fully inside the central area, readable at a small size; simple, uncluttered painted background; nothing important near the top or bottom edges.",
     "card-art": "A wide panoramic banner illustration, about 2.4 times wider than tall, filling the whole image edge to edge. One clear subject, large and centered, fully inside the central area, readable at a small size; simple, uncluttered painted background; nothing important near the top or bottom edges.",
     "square": "A square scene illustration filling the whole image edge to edge, dramatic composition, painted background.",
-    "heroes": "A full-body character reference portrait of a single hero, standing in a confident heroic pose, whole figure visible from head to feet, simple softly painted background."
+    "heroes": "A full-body character reference portrait of a single hero, standing in a confident heroic pose, whole figure visible from head to feet, simple softly painted background.",
+    "website": "A wide cinematic panoramic key art illustration for the banner of a game website, filling the whole image edge to edge, epic and dramatic. Keep the left third and the upper middle calmer and darker, so that a title can be laid over them later; the main action in the center and on the right."
   },
   "hero_reference": "The first image is the reference portrait of the main character: draw exactly the same character, with the same face, helmet, armor, clothing, colors and weapon, in the new scene below. Do not copy the reference's pose or background."
 }

@@ -1,0 +1,123 @@
+/* Page web d'Iter Arcanum (spec #112) : une feuille, sans framework, thème sombre proche du jeu. */
+:root {
+  --bg: #16181d;
+  --panel: #20232b;
+  --line: #333845;
+  --text: #e6e2d8;
+  --muted: #a8a39a;
+  --accent: #e0a040;
+  --accent-dark: #b87a22;
+  --warn-bg: #3a2c14;
+  --warn-line: #a7782c;
+  --width: 960px;
+}
+
+* { box-sizing: border-box; }
+
+html { background: var(--bg); }
+
+body {
+  margin: 0;
+  color: var(--text);
+  background: var(--bg);
+  font: 17px/1.6 system-ui, -apple-system, "Segoe UI", Ubuntu, Roboto, sans-serif;
+}
+
+a { color: var(--accent); }
+a:hover { color: #f3c070; }
+
+img { max-width: 100%; height: auto; display: block; }
+
+.wrap { max-width: var(--width); margin: 0 auto; padding: 0 16px; }
+
+/* Bandeau : l'illustration entière, fondue en bas dans le fond ; le titre dessous, qui mord sur le fondu. */
+.hero {
+  position: relative;
+  aspect-ratio: 21 / 9;
+  max-height: 72vh;
+  width: 100%;
+  background: #0c0d10 url("images/banner.jpg") center / cover no-repeat;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 55% 0 0 0;
+  background: linear-gradient(to bottom, rgba(22, 24, 29, 0) 0%, var(--bg) 100%);
+}
+.intro { position: relative; margin-top: -72px; }
+.intro h1 {
+  margin: 0;
+  font: 700 clamp(2.4rem, 7vw, 4rem)/1.1 Georgia, "Times New Roman", serif;
+  letter-spacing: 0.02em;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.8);
+}
+.intro .tagline {
+  margin: 8px 0 20px;
+  font-size: 1.2rem;
+}
+
+.button {
+  display: inline-block;
+  padding: 12px 26px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #1a1206;
+  font-weight: 700;
+  text-decoration: none;
+}
+.button:hover { background: #f0b450; color: #1a1206; }
+.download-help { margin: 10px 0 0; color: var(--muted); font-size: 0.92rem; }
+
+main { padding: 8px 0 40px; }
+section { margin: 40px 0; }
+h2 {
+  font: 700 1.6rem/1.2 Georgia, "Times New Roman", serif;
+  margin: 0 0 16px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+
+.warning {
+  margin: 32px 0 0;
+  padding: 14px 18px;
+  border: 1px solid var(--warn-line);
+  border-left-width: 5px;
+  border-radius: 4px;
+  background: var(--warn-bg);
+}
+.warning strong { color: #f3c070; }
+
+.features { padding-left: 1.2em; }
+.features li { margin: 6px 0; }
+
+figure { margin: 0 0 28px; }
+figure img { border: 1px solid var(--line); border-radius: 4px; }
+figcaption { margin-top: 8px; color: var(--muted); font-size: 0.95rem; }
+
+.posts { list-style: none; padding: 0; margin: 0; }
+.posts li { margin: 0 0 18px; }
+.posts a { font-weight: 700; font-size: 1.1rem; }
+.posts time, .post-date { color: var(--muted); font-size: 0.92rem; }
+.posts p { margin: 4px 0 0; }
+
+.site-nav { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.site-nav a { margin-right: 18px; text-decoration: none; }
+.site-nav .brand { font: 700 1.2rem Georgia, serif; color: var(--text); }
+
+article h1 { font: 700 2.2rem/1.2 Georgia, "Times New Roman", serif; margin: 32px 0 4px; }
+
+footer {
+  border-top: 1px solid var(--line);
+  padding: 24px 0 40px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+footer p { margin: 6px 0; }
+
+@media (max-width: 700px) {
+  body { font-size: 16px; }
+  .hero { aspect-ratio: 4 / 3; background-position: 40% center; }
+  .intro { margin-top: -40px; }
+  .intro .tagline { font-size: 1.05rem; }
+  section { margin: 28px 0; }
+}

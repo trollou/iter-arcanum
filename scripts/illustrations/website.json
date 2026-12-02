@@ -1,0 +1,17 @@
+{
+  "banner": {
+    "description": "Four heroes stand side by side in the foreground on a rocky hill, seen from slightly behind and to the side, facing an army of epic monsters charging across the plain below at dusk. The first four images are the reference portraits of the four heroes: draw exactly these four characters, with the same faces, helmets, armor, clothing, colors and weapons, each one recognizable, in new dynamic battle-ready poses. The monsters: a single huge red fire-breathing dragon in the sky, a robed fire mage hurling a ball of flame, a hulking bull-headed minotaur with a great axe, a serpent-haired gorgon with a snake-like lower body, and a few lumbering stone golems. In the background, on a far hill, a fortified city with tall white stone walls and white towers, lit by the low sun. Warm orange and red light from the fire against a deep blue evening sky.",
+    "heroes": [
+      "arythea",
+      "goldyx",
+      "norowas",
+      "tovak"
+    ],
+    "generator": "gemini-3-pro-image",
+    "aspect_ratio": "21:9",
+    "image_size": "2K",
+    "usd_per_image": 0.134,
+    "model": "gemini-3-pro-image",
+    "date": "2026-12-02"
+  }
+}

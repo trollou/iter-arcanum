@@ -18,6 +18,8 @@ Licenses
 - Visual assets and texts in assets/ (SVG drawn by us, generated illustrations,
   interface texts in assets/i18n/): Creative Commons Attribution-ShareAlike 4.0
   International (CC BY-SA 4.0). Full text in assets/LICENSE.
+- The website in site/ (pages, texts and images): same license as assets/,
+  CC BY-SA 4.0.
 - Sounds in assets/sounds/ (music, ambiences, sound effects) are NOT under
   CC BY-SA 4.0: each file keeps the license chosen by its author (CC0, CC BY,
   CC BY-SA, OGA-BY). assets/sounds/LICENSES.md gives, for every file, its title,
@@ -33,7 +35,8 @@ What these licenses do not cover
 - Names and values that come from the original game (card, hero, enemy and site
   names, card values) are used to describe and play the rules. We claim no
   rights on them and grant none.
-- The illustrations in assets/images/card-art/ and assets/images/unit-art/ were
+- The illustrations in assets/images/card-art/, assets/images/unit-art/ and
+  assets/images/website/ (with its reduced copy site/images/banner.jpg) were
   generated with an AI image model (Google Gemini) from text descriptions we
   wrote, without any official image given as input. They may not be protected
   by copyright in every country; where they are, CC BY-SA 4.0 applies. No

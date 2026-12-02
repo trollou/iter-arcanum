@@ -14,8 +14,9 @@ const MAX_SIZE: u64 = 5 * 1024 * 1024;
 /// Dossiers de matériel de tiers, refusés en entier.
 const THIRD_PARTY_FOLDERS: [&str; 2] = ["docs/regles/", "scripts/faq-compendium/"];
 
-/// Dossiers où vivent nos images matricielles (illustrations générées, captures et maquettes des specs).
-const IMAGE_FOLDERS: [&str; 2] = ["assets/", "docs/specs/images/"];
+/// Dossiers où vivent nos images matricielles (illustrations générées, captures et maquettes des specs,
+/// images de la page web : spec #112, C1).
+const IMAGE_FOLDERS: [&str; 3] = ["assets/", "docs/specs/images/", "site/images/"];
 
 const RASTER_EXTENSIONS: [&str; 8] = ["png", "jpg", "jpeg", "webp", "gif", "bmp", "tif", "tiff"];
 
@@ -36,7 +37,7 @@ fn forbidden_file_reasons(path: &str, size: u64) -> Vec<&'static str> {
     if RASTER_EXTENSIONS.contains(&extension.as_str())
         && !IMAGE_FOLDERS.iter().any(|f| path.starts_with(f))
     {
-        reasons.push("image matricielle hors de assets/ et docs/specs/images/");
+        reasons.push("image matricielle hors de assets/, docs/specs/images/ et site/images/");
     }
     if size > MAX_SIZE {
         reasons.push("fichier de plus de 5 Mo");
@@ -105,6 +106,17 @@ fn our_images_are_accepted() {
         forbidden_file_reasons("assets/images/icon/iter-arcanum.svg", 5_000),
         Vec::<&str>::new()
     );
+}
+
+// C1 — Spec #112 : les images du site (captures, bandeau) sont des nôtres, comme celles de assets/.
+#[test]
+fn site_images_are_allowed() {
+    assert_eq!(
+        forbidden_file_reasons("site/images/map.jpg", 250_000),
+        Vec::<&str>::new()
+    );
+    assert!(!forbidden_file_reasons("site/notes.pdf", 10_000).is_empty());
+    assert!(!forbidden_file_reasons("site/scan.jpg", 10_000).is_empty());
 }
 
 #[test]
