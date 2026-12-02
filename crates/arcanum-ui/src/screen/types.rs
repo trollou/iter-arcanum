@@ -221,15 +221,6 @@ pub enum Command {
     ToggleTacticDie(u8),
 }
 
-/// Fenêtre de la défausse (spec 073, C35) : ses cartes, la dernière défaussée en tête, sans
-/// bouton.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct DiscardWindow {
-    pub title: String,
-    pub cards: Vec<HandCard>,
-    pub close: Button,
-}
-
 /// Mode de l'écran : un état de l'UI, jamais du moteur, qui ne reçoit que l'action complète.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum ScreenMode {

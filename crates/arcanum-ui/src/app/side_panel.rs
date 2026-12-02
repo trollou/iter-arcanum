@@ -320,8 +320,18 @@ impl IterArcanumApp {
             }
         }
         // Spec 073 : la fenêtre de la défausse.
+        // Issue #153 : une fenêtre de choix de carte, sans « Prendre ».
         if let Some(window) = &discard {
-            self.discard_window(ui.ctx(), window, screen);
+            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
+            if let Some(command) = card_choice_window(
+                ui.ctx(),
+                window,
+                "discard_window",
+                &thumbnails,
+                &self.catalog,
+            ) {
+                clicked = Some(command);
+            }
         }
         // Spec 045 : la fenêtre de l'offrande à l'autel.
         if let Some(window) = &screen.altar_window

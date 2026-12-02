@@ -259,7 +259,14 @@ fn dummy_discard_window_lists_cards() {
         names,
         ["Promesse", "Endurance", "Marche", "Célérité", "Rage"]
     );
-    assert_eq!(window.close.command, Command::CloseDiscard);
+    // Issue #153 : les effets se lisent dans la fenêtre.
+    assert!(window.cards.iter().all(|card| card.lines.len() == 2
+        && card.lines.iter().all(|line| !line.is_empty())
+        && card.take.is_none()));
+    assert_eq!(
+        window.close.as_ref().map(|close| close.command),
+        Some(Command::CloseDiscard)
+    );
 
     let mut session = session_of(events);
     assert_eq!(session.discard_window(&catalog), None);
