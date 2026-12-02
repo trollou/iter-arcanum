@@ -11,9 +11,10 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
-    CellMark, ClientSession, Command, DummyOption, DummyPile, DummySection, GameScreen, NewGameScreen, NewGameSheet, NewGameStep,
-    OptionsSheet, ScreenMode, ScreenPhase, Shortcut, dummy_discard_window, game_screen,
-    repository_assets_dir, scenario_sheet, sheet_keys_of_scenario,
+    CellMark, ClientSession, Command, DummyOption, DummyPile, DummySection, GameScreen,
+    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, ScreenMode, ScreenPhase, Shortcut,
+    dummy_discard_window, game_screen, repository_assets_dir, scenario_sheet,
+    sheet_keys_of_scenario,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -366,7 +367,11 @@ fn last_turn_cells_mark_extra_cards() {
     let section = dummy_section(&dummy_played_first());
     use CellMark::{Extra, Turn};
     assert_eq!(marks(&section.discard), [Turn, Turn, Turn, Extra, Extra]);
-    assert!(marks(&section.deck).iter().all(|&mark| mark == CellMark::None));
+    assert!(
+        marks(&section.deck)
+            .iter()
+            .all(|&mark| mark == CellMark::None)
+    );
 }
 
 // Spec #21, C3 : un nouveau tour du fantôme ; seules ses cartes restent marquées.
@@ -415,7 +420,11 @@ fn dummy_piles_after_reshuffle() {
     let section = dummy_section(&events);
     assert_eq!(section.deck.cells.len(), 17);
     assert!(section.discard.cells.is_empty());
-    assert!(marks(&section.deck).iter().all(|&mark| mark == CellMark::None));
+    assert!(
+        marks(&section.deck)
+            .iter()
+            .all(|&mark| mark == CellMark::None)
+    );
 }
 
 // Spec #21, C6 (Q2) : chaque case de la défausse nomme sa carte ; la barre ouvre la fenêtre.

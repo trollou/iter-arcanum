@@ -37,22 +37,52 @@ pub(super) fn dummy_section(view: &PlayerView, catalog: &Catalog) -> Option<Dumm
     })
 }
 
+/// Cartes normales d'un tour du fantôme ; les suivantes sont en plus (MKUE p. 15).
+const DUMMY_TURN_CARDS: usize = 3;
+
 /// Son deck : une case par carte, en dos de carte (spec #21, C1).
-fn deck_pile(_dummy: &DummyView, _catalog: &Catalog) -> DummyPile {
+fn deck_pile(dummy: &DummyView, catalog: &Catalog) -> DummyPile {
+    let tooltip = catalog.text("dummy.deck_hint");
     DummyPile {
-        label: String::new(),
-        cells: Vec::new(),
+        label: pile_label("dummy.deck_pile", dummy.deck_size, catalog),
+        cells: (0..dummy.deck_size)
+            .map(|_| PileCell {
+                color: None,
+                mark: CellMark::None,
+                tooltip: tooltip.clone(),
+            })
+            .collect(),
         command: None,
     }
 }
 
 /// Sa défausse : une case par carte, à sa couleur, le dernier tour marqué (spec #21, C1 à C6).
-fn discard_pile(_dummy: &DummyView, _catalog: &Catalog) -> DummyPile {
+/// Le dernier tour est la fin de la défausse : le moteur y ajoute les cartes retournées.
+fn discard_pile(dummy: &DummyView, catalog: &Catalog) -> DummyPile {
+    let hint = catalog.text("dummy.discard_hint");
+    let turn_start = dummy.discard.len().saturating_sub(dummy.last_turn.len());
     DummyPile {
-        label: String::new(),
-        cells: Vec::new(),
-        command: None,
+        label: pile_label("dummy.discard_pile", dummy.discard.len(), catalog),
+        cells: dummy
+            .discard
+            .iter()
+            .enumerate()
+            .map(|(index, &card)| PileCell {
+                color: card.card().definition().map(|definition| definition.color),
+                mark: match index.checked_sub(turn_start) {
+                    None => CellMark::None,
+                    Some(rank) if rank < DUMMY_TURN_CARDS => CellMark::Turn,
+                    Some(_) => CellMark::Extra,
+                },
+                tooltip: format!("{}\n{hint}", card_name(card, catalog)),
+            })
+            .collect(),
+        command: (!dummy.discard.is_empty()).then_some(Command::OpenDummyDiscard),
     }
+}
+
+fn pile_label(key: &str, count: usize, catalog: &Catalog) -> String {
+    catalog.format(key, &[("count", &count.to_string())])
 }
 
 /// Ses cristaux (retour de Mathieu) : l'icône de l'inventaire, une par cristal, rangées par
