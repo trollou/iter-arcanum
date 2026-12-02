@@ -21,7 +21,9 @@ mod support;
 mod arene;
 use arene::*;
 
-use support::{board_input, combat_buttons, combat_labels, play, session_of, to_fight_banner};
+use support::{
+    board_input, combat_buttons, combat_labels, play, session_of, to_fight_banner, with_hand,
+};
 
 use BasicAction::*;
 
@@ -40,30 +42,6 @@ fn config() -> GameConfig {
         hero: Hero::Arythea,
         dummy_hero: Default::default(),
     }
-}
-
-/// Partie dont la main est exactement `hand`, le deck d'Arythea derrière. Les Blessures y sont
-/// mises par le deck : l'événement qui les donne arrive avec la phase d'assignation des dégâts.
-fn with_hand(hand: &[CardId]) -> GameState {
-    let mut order = hand.to_vec();
-    order.extend(
-        Hero::Arythea
-            .starting_deck()
-            .into_iter()
-            .filter(|card| !hand.contains(card)),
-    );
-    let mut events = vec![
-        Event::GameStarted { config: config() },
-        Event::DeckShuffled {
-            player: SOLO,
-            order,
-        },
-    ];
-    events.extend(
-        hand.iter()
-            .map(|&card| Event::CardDrawn { player: SOLO, card }),
-    );
-    events.iter().fold(GameState::default(), apply)
 }
 
 fn sideways(state: &GameState, held: CardId) -> GameState {

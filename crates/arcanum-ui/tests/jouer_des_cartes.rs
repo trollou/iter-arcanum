@@ -1,14 +1,18 @@
 //! Scénarios de la spec 013 côté affichage (main, menu de côté, choix de la défausse, zone de jeu).
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, Event, GameConfig, GameState,
-    Hero, PlayerId, Scenario, SidewaysEffect, apply, decide, legal_actions, view,
+    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, GameConfig, GameState, Hero,
+    PlayerId, Scenario, SidewaysEffect, apply, decide, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     Button, Command, DiscardChoice, GameScreen, GameSession, HandCard, ScreenMode, ScreenPhase,
     game_screen, repository_assets_dir,
 };
+
+mod support;
+
+use support::with_hand;
 
 const SOLO: PlayerId = PlayerId::SOLO;
 
@@ -33,31 +37,6 @@ fn config(seed: u64, hero: Hero) -> GameConfig {
         hero,
         dummy_hero: Default::default(),
     }
-}
-
-/// Partie dont la main est exactement `hand`.
-fn with_hand(hand: &[CardId]) -> GameState {
-    let mut order = hand.to_vec();
-    order.extend(
-        Hero::Arythea
-            .starting_deck()
-            .into_iter()
-            .filter(|card| !hand.contains(card)),
-    );
-    let mut events = vec![
-        Event::GameStarted {
-            config: config(0, Hero::Arythea),
-        },
-        Event::DeckShuffled {
-            player: SOLO,
-            order,
-        },
-    ];
-    events.extend(
-        hand.iter()
-            .map(|&card| Event::CardDrawn { player: SOLO, card }),
-    );
-    events.iter().fold(GameState::default(), apply)
 }
 
 fn play(state: &GameState, action: Action) -> GameState {

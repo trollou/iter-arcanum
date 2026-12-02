@@ -1,8 +1,8 @@
 //! Scénarios de la spec 014 côté affichage (jour, cases mises en évidence, survol, clic), sans fenêtre.
 
 use arcanum_core::{
-    Action, BasicAction, CardId, CardPlay, DeedCard, Event, GameConfig, GameState, Hero, Hex,
-    PlayerId, Scenario, SidewaysEffect, TileId, TilePosition, apply, decide, legal_actions, view,
+    Action, BasicAction, CardId, DeedCard, GameState, Hex, PlayerId, TileId, TilePosition,
+    legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -13,7 +13,7 @@ use eframe::egui::{Pos2, Rect, pos2, vec2};
 
 mod support;
 
-use support::board_input;
+use support::{board_input, sandbox_tiles, state_with, two_points};
 
 const SOLO: PlayerId = PlayerId::SOLO;
 
@@ -31,15 +31,6 @@ fn card(action: BasicAction, copy: u16) -> CardId {
     CardId::new(DeedCard::Basic(action), copy)
 }
 
-fn config() -> GameConfig {
-    GameConfig {
-        seed: 0,
-        scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
-        dummy_hero: Default::default(),
-    }
-}
-
 fn area() -> Rect {
     Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0))
 }
@@ -49,86 +40,6 @@ fn camera() -> BoardCamera {
         center: Pos2::ZERO,
         zoom: 30.0,
     }
-}
-
-/// Tuiles du bac à sable à la mise en place : départ A, campagne 1 en B, campagne 2 en A.
-fn sandbox_tiles() -> Vec<(TileId, TilePosition)> {
-    vec![
-        (TileId::StartingA, TilePosition::ORIGIN),
-        (TileId::Countryside(1), TilePosition::from_lattice(0, 1)),
-        (TileId::Countryside(2), TilePosition::from_lattice(1, 0)),
-    ]
-}
-
-/// Partie construite par événements, figurine sur `figure`, `hand` en main, puis `played`
-/// joués pour leur effet de base (ou de côté pour Mouvement s'ils n'en ont pas de jouable).
-fn state_with(
-    tiles: &[(TileId, TilePosition)],
-    figure: Hex,
-    hand: &[CardId],
-    played: &[CardId],
-) -> GameState {
-    let mut order = hand.to_vec();
-    order.extend(
-        Hero::Arythea
-            .starting_deck()
-            .into_iter()
-            .filter(|card| !hand.contains(card)),
-    );
-    let mut events = vec![Event::GameStarted { config: config() }];
-    events.extend(
-        tiles
-            .iter()
-            .map(|&(tile, position)| Event::TilePlaced { tile, position }),
-    );
-    events.extend([
-        Event::HeroFigurePlaced {
-            player: SOLO,
-            hex: figure,
-        },
-        Event::DeckShuffled {
-            player: SOLO,
-            order,
-        },
-    ]);
-    events.extend(
-        hand.iter()
-            .map(|&card| Event::CardDrawn { player: SOLO, card }),
-    );
-    let mut state = events.iter().fold(GameState::default(), apply);
-    for &card in played {
-        let basic = Action::PlayCard {
-            card,
-            play: CardPlay::Basic {
-                die: None,
-                gain: None,
-                with: None,
-                option: 0,
-                discard: None,
-                mana: None,
-            },
-        };
-        let sideways = Action::PlayCard {
-            card,
-            play: CardPlay::Sideways(SidewaysEffect::Move),
-        };
-        let action = if legal_actions(&state, SOLO).contains(&basic) {
-            basic
-        } else {
-            sideways
-        };
-        state = decide(&state, SOLO, &action, &mut config().rngs())
-            .expect("action légale")
-            .iter()
-            .fold(state, apply);
-    }
-    state
-}
-
-/// Bac à sable, figurine sur le portail, Marche jouée : 2 points de mouvement.
-fn two_points() -> GameState {
-    let march = card(March, 1);
-    state_with(&sandbox_tiles(), Hex::ORIGIN, &[march], &[march])
 }
 
 fn screen_at(
