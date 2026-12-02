@@ -9,8 +9,8 @@ use super::board::standing_image_rect;
 use super::widgets::color_swatch;
 use super::windows::{
     altar_window, card_choice_window, crystal_window, level_choice_window, meditation_window,
-    offers_window, preparation_window, reclaim_window, score_window, tactic_decision_window,
-    tactic_window, token_window,
+    offers_window, reclaim_window, score_window, tactic_decision_window, tactic_window,
+    token_window,
 };
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
@@ -258,10 +258,18 @@ impl IterArcanumApp {
         {
             clicked = Some(command);
         }
-        if let Some(window) = &screen.preparation
-            && let Some(command) = preparation_window(ui.ctx(), window)
-        {
-            clicked = Some(command);
+        // Issue #114 : Préparation, une fenêtre de choix de carte comme les récompenses.
+        if let Some(window) = &screen.preparation {
+            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
+            if let Some(command) = card_choice_window(
+                ui.ctx(),
+                window,
+                "preparation_window",
+                &thumbnails,
+                &self.catalog,
+            ) {
+                clicked = Some(command);
+            }
         }
         if let Some(window) = &screen.tactic_decision
             && let Some(command) = tactic_decision_window(ui.ctx(), window)

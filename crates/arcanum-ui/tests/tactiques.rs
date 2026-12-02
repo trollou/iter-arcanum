@@ -453,7 +453,8 @@ fn stolen_die_pays_in_the_mana_choice() {
     );
 }
 
-// Spec 060 C30 — Interface : Préparation, la fenêtre des cartes du deck.
+// Spec 060 C30 — Interface : Préparation, la fenêtre des cartes du deck ; issue #114 : chaque
+// carte s'y lit (nom et textes) et se prend par « Prendre », comme dans les autres choix de carte.
 #[test]
 fn preparation_lists_deck_cards() {
     let catalog = french();
@@ -475,14 +476,21 @@ fn preparation_lists_deck_cards() {
         .count();
     assert!(offered < deck.len());
     assert_eq!(window.cards.len(), offered);
+    let first = &window.cards[0];
+    let take = first.take.as_ref().expect("« Prendre » sur la carte");
+    assert_eq!(take.label, "Prendre");
     assert_eq!(
-        window.cards[0].command,
+        take.command,
         play(&events, &Action::PrepareCard { card: deck[0] })
     );
-    assert_eq!(
-        window.cards[0].label,
-        catalog.text(deck[0].card().label_key())
+    assert_eq!(first.name, catalog.text(deck[0].card().label_key()));
+    assert!(
+        first.lines.iter().any(|line| !line.is_empty()),
+        "les textes de la carte : {:?}",
+        first.lines
     );
+    // Un choix qu'on ne refuse pas : pas de bouton de fermeture.
+    assert_eq!(window.close, None);
 }
 
 // Spec 060 C20, C35 : Au bon moment, son bouton, puis le rappel et la tactique retournée.

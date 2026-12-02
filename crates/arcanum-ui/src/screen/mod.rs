@@ -276,7 +276,7 @@ pub struct GameScreen {
     /// Spec 060 : le bandeau de Faux départ, Vol de mana, Appel du mana ou Méditation nocturne.
     pub tactic_prompt: Option<AnnouncePrompt>,
     /// Spec 060 : la fenêtre de Préparation.
-    pub preparation: Option<PreparationWindow>,
+    pub preparation: Option<CardChoiceWindow>,
     /// Spec 060 : la fenêtre de Provisions ou de Longue Nuit.
     pub tactic_decision: Option<TacticDecision>,
     /// Spec 060 : la tactique du joueur, dans le panneau de droite.

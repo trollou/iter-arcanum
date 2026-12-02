@@ -1162,13 +1162,6 @@ pub struct TacticLine {
     pub buttons: Vec<Button>,
 }
 
-/// Préparation (spec 060, C30) : les cartes du deck, une par bouton.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct PreparationWindow {
-    pub title: String,
-    pub cards: Vec<Button>,
-}
-
 /// Fenêtre d'une décision de tactique : Provisions avant le tour, Longue Nuit pendant la pioche
 /// (spec 060, C24, C31 à C33).
 #[derive(Clone, Debug, PartialEq, Eq)]
