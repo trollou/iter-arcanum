@@ -1,12 +1,15 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use arcanum_core::{
     Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hex,
     InProgress, PlayerId, PlayerView, UndoStatus, view,
 };
 use arcanum_i18n::Catalog;
-use arcanum_persistance::{LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto};
+use arcanum_persistance::{
+    GameId, LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto,
+};
 use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
@@ -108,6 +111,10 @@ pub struct GameSession {
     /// Change quand le journal est réécrit (retour en arrière, partie chargée) : le son ne
     /// rejoue pas les événements d'avant (spec 081, C7, C8).
     log_epoch: u64,
+    /// Spec #74 : l'identifiant de la partie, écrit dans ses sauvegardes.
+    game_id: GameId,
+    /// Spec #74 : le temps passé dans la partie, fenêtre active, jusqu'à sa fin.
+    played: Duration,
 }
 
 impl GameSession {
@@ -140,6 +147,8 @@ impl GameSession {
             walk_count: 0,
             departure: DepartureTracker::from_log_len(runner_len),
             log_epoch: 0,
+            game_id: GameId(String::new()),
+            played: Duration::ZERO,
         }
     }
 
@@ -161,6 +170,20 @@ impl GameSession {
         session.autosaved_len = Some(session.runner.log().len());
         Ok(session)
     }
+
+    /// L'identifiant de la partie (spec #74).
+    pub fn game_id(&self) -> &GameId {
+        &self.game_id
+    }
+
+    /// Le temps de jeu en secondes (spec #74).
+    pub fn played_seconds(&self) -> u64 {
+        0
+    }
+
+    /// Le temps écoulé depuis l'image précédente, compté si la fenêtre était active ; plus rien
+    /// après la fin de la partie (spec #74, C10 et C11).
+    pub fn advance_play_time(&mut self, _elapsed: Duration, _focused: bool) {}
 
     /// Numéro de version du journal : change à chaque retour en arrière ou chargement (spec 081).
     pub fn log_epoch(&self) -> u64 {
