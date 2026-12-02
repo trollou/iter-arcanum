@@ -1530,7 +1530,7 @@ impl City {
         events.push(Event::CityPlaced {
             hex: CITY,
             color: city_color(self.tile),
-            level: 5,
+            level: self.level,
         });
         events.extend(
             self.defenders

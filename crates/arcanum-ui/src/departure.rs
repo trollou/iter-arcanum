@@ -2,7 +2,7 @@
 //! glissement de la figurine (spec 075, C35). Rien de caché : seulement des ennemis que le plateau
 //! montrait avant le combat et que le joueur a vaincus.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use arcanum_core::{EnemyColor, EnemyToken, Event, Hex, LoggedEvent, PlayerId, PlayerView};
 
@@ -25,32 +25,46 @@ impl BoardEnemies {
         }
     }
 
-    /// La place du jeton `token` de `hex` sur le plateau d'avant le combat, s'il y était.
-    fn departing(&self, hex: Hex, token: EnemyToken) -> Option<DepartingEnemy> {
-        let tokens = self.tokens.get(&hex).map_or(&[][..], Vec::as_slice);
-        let (place, of) = match tokens.iter().position(|shown| *shown == token) {
-            Some(place) => (place, tokens.len()),
-            // Q : un défenseur face cachée s'efface sous sa figure retournée (Règles, « Où »).
-            None if self.face_down.contains_key(&hex) => (0, 1),
-            None => return None,
-        };
-        Some(DepartingEnemy {
-            hex,
-            token,
-            place,
-            of,
-        })
-    }
-
-    /// Les places des ennemis vaincus `defeated` (chacun avec sa case) sur ce plateau.
+    /// Les places des ennemis vaincus `defeated` (chacun avec sa case) sur le plateau d'avant le
+    /// combat, s'ils y étaient.
     fn departures(
         &self,
         defeated: impl IntoIterator<Item = (Hex, EnemyToken)>,
     ) -> Vec<DepartingEnemy> {
+        // Spec #28, C8 : les brouillards déjà pris par un autre vaincu du même combat.
+        let mut taken: BTreeSet<(Hex, usize)> = BTreeSet::new();
         defeated
             .into_iter()
-            .filter_map(|(hex, token)| self.departing(hex, token))
+            .filter_map(|(hex, token)| {
+                let (place, of) = self.place_of(hex, token, &taken)?;
+                taken.insert((hex, place));
+                Some(DepartingEnemy {
+                    hex,
+                    token,
+                    place,
+                    of,
+                })
+            })
             .collect()
+    }
+
+    /// La place de `token` parmi les ennemis de `hex`, et leur nombre. Face cachée, le premier
+    /// brouillard de sa couleur encore libre : les brouillards d'une couleur se ressemblent, il
+    /// s'efface sous l'un d'eux (spec #5, Q ; spec #28, C8).
+    fn place_of(
+        &self,
+        hex: Hex,
+        token: EnemyToken,
+        taken: &BTreeSet<(Hex, usize)>,
+    ) -> Option<(usize, usize)> {
+        let tokens = self.tokens.get(&hex).map_or(&[][..], Vec::as_slice);
+        if let Some(place) = tokens.iter().position(|shown| *shown == token) {
+            return Some((place, tokens.len()));
+        }
+        let colors = self.face_down.get(&hex)?;
+        let place = (0..colors.len())
+            .find(|&place| colors[place] == token.color() && !taken.contains(&(hex, place)))?;
+        Some((place, colors.len()))
     }
 }
 
