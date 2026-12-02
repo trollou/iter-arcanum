@@ -285,10 +285,7 @@ pub(super) fn pile_window(
         cards: pile
             .iter()
             .rev()
-            .map(|&card| OfferCardView {
-                lines: Vec::new(),
-                ..super::hand::window_card(card, catalog)
-            })
+            .map(|&card| super::hand::window_card(card, catalog))
             .collect(),
         close: Some(Button {
             label: catalog.text("offers.close"),
