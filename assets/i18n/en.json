@@ -1172,6 +1172,39 @@
     "auto_failed": "Autosave failed (see the logs)."
   },
   "scores": {
+    "button": "Scoreboard…",
+    "title": "Scoreboard",
+    "column": {
+      "date": "Date",
+      "scenario": "Scenario",
+      "hero": "Hero",
+      "dummy": "Dummy player",
+      "result": "Result",
+      "score": "Score",
+      "duration": "Time played"
+    },
+    "result": {
+      "accomplished": "Mission accomplished",
+      "failed": "Mission failed",
+      "finished": "Finished"
+    },
+    "no_dummy": "—",
+    "duration": {
+      "hours": "{hours} h {minutes}",
+      "minutes": "{minutes} min"
+    },
+    "filter": {
+      "all": "All",
+      "all_dates": "All",
+      "last_7_days": "Last 7 days",
+      "last_30_days": "Last 30 days",
+      "this_year": "This year",
+      "score_at_least": "{score} or more",
+      "hours_at_least": "{hours} h or more"
+    },
+    "empty": "No finished game yet.",
+    "no_match": "No game matches the filters.",
+    "unreadable": "The scoreboard file cannot be read.",
     "not_recorded": "Score not recorded (see the logs)."
   },
   "load": {
