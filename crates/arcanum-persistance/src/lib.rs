@@ -136,13 +136,19 @@ impl SaveGame {
     }
 
     /// La sauvegarde avec l'identifiant et le temps de jeu de la partie (spec #74).
-    pub fn with_game(self, _game_id: GameId, _played_seconds: u64) -> SaveGame {
-        self
+    pub fn with_game(self, game_id: GameId, played_seconds: u64) -> SaveGame {
+        SaveGame {
+            game_id: Some(game_id),
+            played_seconds,
+            ..self
+        }
     }
 
     /// L'identifiant de la partie ; pour une sauvegarde qui n'en a pas, dérivé de son journal (C8).
     pub fn game_id(&self) -> GameId {
-        GameId(String::new())
+        self.game_id
+            .clone()
+            .unwrap_or_else(|| GameId::legacy(&self.events))
     }
 
     /// Reprend la partie : le journal est rejoué, la suite tire le même hasard.
