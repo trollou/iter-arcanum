@@ -296,8 +296,9 @@ dossier temporaire garni d'un fichier de démonstration :
 
 - `scores-remplis` : bac à sable en cours, fichier des scores de 12 parties (deux scénarios, quatre héros, avec et sans
   fantôme, accomplies et échouées). On y vérifie le tableau, le tri, les filtres et l'infobulle.
-- `conquete-fin` : Conquête en solitaire au dernier tour, fichier des scores vide ; finir le tour montre la fenêtre de fin,
-  dont le bouton ouvre le tableau avec la nouvelle ligne.
+- `conquete-echouee` (déjà là, spec 064 ; tient lieu de `conquete-fin`, prévue à la rédaction et identique) : Conquête en
+  solitaire au dernier tour, fichier des scores vide ; finir le tour montre la fenêtre de fin, dont le bouton ouvre le
+  tableau avec la nouvelle ligne.
 
 ### Raccourcis clavier
 

@@ -1,0 +1,381 @@
+{
+  "games": [
+    {
+      "dummy_hero": "Goldyx",
+      "ended_at": "2025-01-01T14:00:00+01:00",
+      "game_id": "demo-00",
+      "outcome": "Accomplished",
+      "played_seconds": 600,
+      "players": [
+        {
+          "hero": "Arythea",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 1,
+            "adventure_shields": 0,
+            "artifacts": 0,
+            "conquest": {
+              "all_conquered": true,
+              "cities": 2,
+              "conquered": 2,
+              "dummy_deck": 0,
+              "round_announced": true,
+              "unplayed_rounds": 1
+            },
+            "crystals": 0,
+            "fame": 40,
+            "shields": 1,
+            "spells": 0,
+            "unit_levels": 2,
+            "wounds": 0
+          },
+          "total": 110
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": null,
+      "ended_at": "2025-02-08T15:11:00+01:00",
+      "game_id": "demo-01",
+      "outcome": "Failed",
+      "played_seconds": 2050,
+      "players": [
+        {
+          "hero": "Goldyx",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 1,
+            "artifacts": 1,
+            "conquest": {
+              "all_conquered": false,
+              "cities": 2,
+              "conquered": 1,
+              "dummy_deck": 1,
+              "round_announced": false,
+              "unplayed_rounds": 0
+            },
+            "crystals": 1,
+            "fame": 53,
+            "shields": 2,
+            "spells": 1,
+            "unit_levels": 3,
+            "wounds": 1
+          },
+          "total": 76
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Tovak",
+      "ended_at": "2025-03-15T16:22:00+01:00",
+      "game_id": "demo-02",
+      "played_seconds": 3500,
+      "players": [
+        {
+          "hero": "Norowas",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 0,
+            "conquest": null,
+            "crystals": 2,
+            "fame": 66,
+            "shields": 3,
+            "spells": 0,
+            "unit_levels": 4,
+            "wounds": 2
+          },
+          "total": 80
+        }
+      ],
+      "scenario": "FirstReconnaissance"
+    },
+    {
+      "dummy_hero": "Arythea",
+      "ended_at": "2026-01-22T17:33:00+01:00",
+      "game_id": "demo-03",
+      "outcome": "Accomplished",
+      "played_seconds": 4950,
+      "players": [
+        {
+          "hero": "Tovak",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 1,
+            "adventure_shields": 0,
+            "artifacts": 1,
+            "conquest": {
+              "all_conquered": true,
+              "cities": 2,
+              "conquered": 2,
+              "dummy_deck": 3,
+              "round_announced": false,
+              "unplayed_rounds": 1
+            },
+            "crystals": 3,
+            "fame": 79,
+            "shields": 1,
+            "spells": 1,
+            "unit_levels": 5,
+            "wounds": 3
+          },
+          "total": 159
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Goldyx",
+      "ended_at": "2026-02-02T18:44:00+01:00",
+      "game_id": "demo-04",
+      "outcome": "Failed",
+      "played_seconds": 6400,
+      "players": [
+        {
+          "hero": "Arythea",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 1,
+            "artifacts": 0,
+            "conquest": {
+              "all_conquered": false,
+              "cities": 2,
+              "conquered": 1,
+              "dummy_deck": 4,
+              "round_announced": true,
+              "unplayed_rounds": 0
+            },
+            "crystals": 4,
+            "fame": 92,
+            "shields": 2,
+            "spells": 0,
+            "unit_levels": 6,
+            "wounds": 0
+          },
+          "total": 118
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": null,
+      "ended_at": "2026-03-09T19:55:00+01:00",
+      "game_id": "demo-05",
+      "played_seconds": 7850,
+      "players": [
+        {
+          "hero": "Goldyx",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 1,
+            "conquest": null,
+            "crystals": 5,
+            "fame": 105,
+            "shields": 3,
+            "spells": 1,
+            "unit_levels": 2,
+            "wounds": 1
+          },
+          "total": 124
+        }
+      ],
+      "scenario": "FirstReconnaissance"
+    },
+    {
+      "dummy_hero": "Tovak",
+      "ended_at": "2026-04-16T20:06:00+01:00",
+      "game_id": "demo-06",
+      "outcome": "Accomplished",
+      "played_seconds": 9300,
+      "players": [
+        {
+          "hero": "Norowas",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 1,
+            "adventure_shields": 0,
+            "artifacts": 0,
+            "conquest": {
+              "all_conquered": true,
+              "cities": 2,
+              "conquered": 2,
+              "dummy_deck": 1,
+              "round_announced": true,
+              "unplayed_rounds": 1
+            },
+            "crystals": 0,
+            "fame": 118,
+            "shields": 1,
+            "spells": 0,
+            "unit_levels": 3,
+            "wounds": 2
+          },
+          "total": 186
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Arythea",
+      "ended_at": "2026-05-23T21:17:00+01:00",
+      "game_id": "demo-07",
+      "outcome": "Failed",
+      "played_seconds": 10750,
+      "players": [
+        {
+          "hero": "Tovak",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 1,
+            "artifacts": 1,
+            "conquest": {
+              "all_conquered": false,
+              "cities": 2,
+              "conquered": 1,
+              "dummy_deck": 2,
+              "round_announced": false,
+              "unplayed_rounds": 0
+            },
+            "crystals": 1,
+            "fame": 131,
+            "shields": 2,
+            "spells": 1,
+            "unit_levels": 4,
+            "wounds": 3
+          },
+          "total": 151
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Goldyx",
+      "ended_at": "2026-06-03T14:28:00+01:00",
+      "game_id": "demo-08",
+      "played_seconds": 12200,
+      "players": [
+        {
+          "hero": "Arythea",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 0,
+            "conquest": null,
+            "crystals": 2,
+            "fame": 144,
+            "shields": 3,
+            "spells": 0,
+            "unit_levels": 5,
+            "wounds": 0
+          },
+          "total": 163
+        }
+      ],
+      "scenario": "FirstReconnaissance"
+    },
+    {
+      "dummy_hero": null,
+      "ended_at": "2026-07-10T15:39:00+01:00",
+      "game_id": "demo-09",
+      "outcome": "Accomplished",
+      "played_seconds": 13650,
+      "players": [
+        {
+          "hero": "Goldyx",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 1,
+            "adventure_shields": 0,
+            "artifacts": 1,
+            "conquest": {
+              "all_conquered": true,
+              "cities": 2,
+              "conquered": 2,
+              "dummy_deck": 4,
+              "round_announced": false,
+              "unplayed_rounds": 1
+            },
+            "crystals": 3,
+            "fame": 157,
+            "shields": 1,
+            "spells": 1,
+            "unit_levels": 6,
+            "wounds": 1
+          },
+          "total": 243
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Tovak",
+      "ended_at": "2026-08-17T16:50:00+01:00",
+      "game_id": "demo-10",
+      "outcome": "Failed",
+      "played_seconds": 15100,
+      "players": [
+        {
+          "hero": "Norowas",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 1,
+            "artifacts": 0,
+            "conquest": {
+              "all_conquered": false,
+              "cities": 2,
+              "conquered": 1,
+              "dummy_deck": 0,
+              "round_announced": true,
+              "unplayed_rounds": 0
+            },
+            "crystals": 4,
+            "fame": 170,
+            "shields": 2,
+            "spells": 0,
+            "unit_levels": 2,
+            "wounds": 2
+          },
+          "total": 188
+        }
+      ],
+      "scenario": "SoloConquest"
+    },
+    {
+      "dummy_hero": "Arythea",
+      "ended_at": "2026-09-24T17:01:00+01:00",
+      "game_id": "demo-11",
+      "played_seconds": 16550,
+      "players": [
+        {
+          "hero": "Tovak",
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 1,
+            "conquest": null,
+            "crystals": 5,
+            "fame": 183,
+            "shields": 3,
+            "spells": 1,
+            "unit_levels": 3,
+            "wounds": 3
+          },
+          "total": 199
+        }
+      ],
+      "scenario": "FirstReconnaissance"
+    }
+  ],
+  "version": 1
+}

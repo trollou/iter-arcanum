@@ -131,6 +131,15 @@ charger() {
   rm -rf "$dossier"
   mkdir -p "$dossier"
   cp "$parties/$1.json" "$dossier/"
+  # Spec #74 : un tableau des scores neuf, garni du fichier de démonstration de la partie s'il y
+  # en a un ; le dossier posé par l'appelant est gardé.
+  if [ -z "${ARCANUM_SCORES_DIR:-}" ]; then
+    rm -rf "$ETAT/scores"
+    if [ -f "$parties/scores/$1.json" ]; then
+      mkdir -p "$ETAT/scores"
+      cp "$parties/scores/$1.json" "$ETAT/scores/scores.json"
+    fi
+  fi
   # Exportée pour le seul lancement du jeu par `demarrer`.
   ARCANUM_SAVE_DIR="$dossier" demarrer
   xdotool key ctrl+o
