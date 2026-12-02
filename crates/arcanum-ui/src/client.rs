@@ -9,15 +9,17 @@ use arcanum_audio::{SoundCategory, SoundSituation};
 use arcanum_core::{GameConfig, Hero, PlayerEvent, PlayerId, ScenarioId, filter_event};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::preferences::{Preferences, Volumes, save as save_preferences_file};
+use arcanum_persistance::scores::SCORES_FILE;
 use arcanum_persistance::{SaveEntry, SaveError, SaveSummary, list, load, save};
 use jiff::ZonedDateTime;
 
 use crate::new_game::{SEED_MAX_CHARS, dummy_hero, form_config, form_of};
+use crate::screen::ScoresBrowser;
 use crate::{
     Button, Command, GameScreen, GameSession, LanguageChoices, LoadWindow, MenuBar, MenuState,
-    NewGameContext, NewGameForm, NewGameScreen, NewGameStep, Notice, PreferencesWindow, Shortcut,
-    load_window_screen, new_game_screen, parse_seed, preferences_window, save_stem, shortcut_label,
-    situation_of,
+    NewGameContext, NewGameForm, NewGameScreen, NewGameStep, Notice, PreferencesWindow,
+    ScoresWindow, Shortcut, load_window_screen, new_game_screen, parse_seed, preferences_window,
+    save_stem, shortcut_label, situation_of,
 };
 
 /// Graine d'une partie au hasard : les 64 bits de poids faible des nanosecondes de l'horloge
@@ -85,6 +87,8 @@ pub struct ClientSession {
     launch_load: Option<Vec<SaveEntry>>,
     autosave: Option<Autosave>,
     saves_dir: Option<PathBuf>,
+    /// Dossier du tableau des scores (spec #74), donné à chaque partie.
+    scores_dir: Option<PathBuf>,
     clock: fn() -> ZonedDateTime,
     seed_source: fn() -> u64,
     /// Change à chaque partie lancée ou chargée : l'application recadre alors le plateau de jeu.
@@ -109,6 +113,8 @@ pub struct ClientSession {
     about_open: bool,
     /// Le dernier enregistrement des préférences a échoué (C21).
     preferences_not_saved: bool,
+    /// Spec #74 : le tableau des scores, son tri et ses filtres.
+    scores: ScoresBrowser,
     /// Spec 081 : les événements déjà entendus, et si la partie suivante s'entend depuis son
     /// début (partie neuve) plutôt que depuis la fin de son journal (partie chargée).
     heard: HeardCursor,
@@ -140,6 +146,7 @@ impl ClientSession {
             launch_load: None,
             autosave,
             saves_dir,
+            scores_dir: None,
             clock: ZonedDateTime::now,
             seed_source: clock_seed,
             generation: 0,
@@ -153,6 +160,7 @@ impl ClientSession {
             preferences_open: false,
             about_open: false,
             preferences_not_saved: false,
+            scores: ScoresBrowser::default(),
             heard: HeardCursor::default(),
             hear_from_start: false,
             previewing: None,
@@ -200,6 +208,31 @@ impl ClientSession {
     /// La fenêtre « À propos », si elle est ouverte (spec #33, C4).
     pub fn about_window(&self, catalog: &Catalog) -> Option<crate::AboutWindow> {
         self.about_open.then(|| crate::about_window(catalog))
+    }
+
+    /// Spec #74 : la fenêtre du tableau des scores, si elle est ouverte.
+    pub fn scores_window(&self, catalog: &Catalog) -> Option<ScoresWindow> {
+        self.scores.window(catalog, &(self.clock)())
+    }
+
+    /// Le fichier des scores, s'il y a un dossier des scores.
+    fn scores_path(&self) -> Option<PathBuf> {
+        self.scores_dir.as_ref().map(|dir| dir.join(SCORES_FILE))
+    }
+
+    /// Commandes du tableau des scores ; `true` si traitée.
+    fn scores_command(&mut self, command: Command) -> bool {
+        match command {
+            Command::OpenScores => {
+                let path = self.scores_path();
+                self.scores.toggle(path.as_deref());
+            }
+            Command::CloseScores => self.scores.close(),
+            Command::SortScores(column) => self.scores.sort_by(column),
+            Command::FilterScores(column, choice) => self.scores.filter(column, choice),
+            _ => return false,
+        }
+        true
     }
 
     /// L'une des deux fenêtres de la session (préférences, « À propos ») est ouverte : la partie
@@ -292,6 +325,19 @@ impl ClientSession {
     pub fn with_game(mut self, game: GameSession) -> Self {
         self.set_game(game);
         self
+    }
+
+    /// Spec #74 : le dossier du tableau des scores, donné à chaque partie.
+    pub fn with_scores_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.scores_dir = dir;
+        self
+    }
+
+    /// Spec #74 : le temps passé depuis l'image précédente, pour le temps de jeu de la partie.
+    pub fn advance_play_time(&mut self, elapsed: std::time::Duration, focused: bool) {
+        if let Some(game) = self.game.as_mut() {
+            game.advance_play_time(elapsed, focused);
+        }
     }
 
     pub fn game(&self) -> Option<&GameSession> {
@@ -397,7 +443,7 @@ impl ClientSession {
             }
             return true;
         }
-        if self.preferences_command(command) {
+        if self.preferences_command(command) || self.scores_command(command) {
             return true;
         }
         match command {
@@ -505,7 +551,17 @@ impl ClientSession {
 
     /// Avance la partie en cours pendant une image ; `true` s'il faut redemander une image.
     pub fn run_frame(&mut self) -> bool {
-        self.game.as_mut().is_some_and(GameSession::run_frame)
+        let Some(game) = self.game.as_mut() else {
+            return false;
+        };
+        let recorded = game.score_recorded();
+        let again = game.run_frame();
+        // L1 : la fenêtre ouverte montre la partie qui vient de s'inscrire.
+        if !recorded && game.score_recorded() && self.scores.is_open() {
+            let path = self.scores_path();
+            self.scores.reload(path.as_deref());
+        }
+        again
     }
 
     pub fn command(&mut self, command: Command) {
@@ -544,6 +600,8 @@ impl ClientSession {
             // Spec 080 : Échap ferme la fenêtre des préférences avant toute autre (C22).
             (false, Shortcut::Cancel) if self.preferences_open => Some(Command::ClosePreferences),
             (false, Shortcut::Cancel) if self.about_open => Some(Command::CloseAbout),
+            // Spec #74 C25 : le tableau des scores, par-dessus la partie ou le lancement.
+            (false, Shortcut::Cancel) if self.scores.is_open() => Some(Command::CloseScores),
             (false, _) => None,
         };
         if let Some(command) = window {
@@ -748,6 +806,7 @@ impl ClientSession {
     fn set_game(&mut self, game: GameSession) {
         self.game = Some(
             game.with_saves_dir(self.saves_dir.clone())
+                .with_scores_dir(self.scores_dir.clone())
                 .with_clock(self.clock),
         );
         self.form = None;

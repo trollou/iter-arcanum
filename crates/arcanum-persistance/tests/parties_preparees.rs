@@ -13,7 +13,8 @@ use arcanum_core::{
     GameEndReason, GameRngs, GameRunner, GameState, Hex, RngPositions, Scenario, ScenarioId,
     TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions, new_game, view,
 };
-use arcanum_persistance::{SaveGame, load, save};
+use arcanum_persistance::scores::{self, Outcome, ScoreRecord, ScoreRecordPlayer};
+use arcanum_persistance::{GameId, SaveGame, load, save};
 
 // L'arène des tests de combat d'arcanum-core, partagée plutôt que recopiée (bilan de la spec 032).
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -2593,6 +2594,28 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Spec #74 : bac à sable en cours, avec le fichier des scores de démonstration
+            // (`scripts/parties/scores/scores-remplis.json`, 12 parties).
+            name: "scores-remplis",
+            rngs: None,
+            events: arena(
+                VILLAGE,
+                &[
+                    card(March, 1),
+                    card(March, 2),
+                    card(Stamina, 1),
+                    card(Rage, 1),
+                    card(Promise, 1),
+                ],
+                &[],
+            ),
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.figure(SOLO), Some(VILLAGE));
+                assert_eq!(state.game_end(), None);
+            },
+        },
+        Prepared {
             // Spec 064, C31 : dernier tour de la 6e manche, une cité conquise.
             name: "conquete-echouee",
             rngs: None,
@@ -2712,4 +2735,92 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+/// Spec #74 : le fichier des scores de `scores-remplis`, 12 parties (deux scénarios, quatre
+/// héros, avec et sans fantôme, accomplies et échouées), posé par `verif-manuelle.sh charger`.
+fn demo_scores() -> Vec<ScoreRecord> {
+    use arcanum_core::{ConquestScore, FinalScore, Hero};
+    let heroes = [Hero::Arythea, Hero::Goldyx, Hero::Norowas, Hero::Tovak];
+    (0..12u32)
+        .map(|i| {
+            let conquest_game = i % 3 != 2;
+            let accomplished = i % 3 == 0;
+            let hero = heroes[(i % 4) as usize];
+            let dummy = (i % 4 != 1).then(|| heroes[((i + 1) % 4) as usize]);
+            let conquest = conquest_game.then_some(ConquestScore {
+                conquered: if accomplished { 2 } else { 1 },
+                cities: 2,
+                unplayed_rounds: if accomplished { i % 3 + 1 } else { 0 },
+                dummy_deck: i % 5,
+                round_announced: i % 2 == 0,
+                all_conquered: accomplished,
+            });
+            let score = FinalScore {
+                fame: 40 + 13 * i,
+                crystals: i % 6,
+                wounds: i % 4,
+                advanced_actions: 1 + i % 3,
+                spells: i % 2,
+                unit_levels: 2 + i % 5,
+                artifacts: i % 2,
+                shields: 1 + i % 3,
+                adventure_shields: i % 3,
+                conquest,
+            };
+            ScoreRecord {
+                game_id: GameId(format!("demo-{i:02}")),
+                // Du plus ancien (2025) au plus récent (fin novembre 2026).
+                ended_at: format!(
+                    "{}-{:02}-{:02}T{:02}:{:02}:00+01:00",
+                    if i < 3 { 2025 } else { 2026 },
+                    1 + i - if i < 3 { 0 } else { 3 },
+                    1 + (i * 7) % 27,
+                    14 + i % 8,
+                    (i * 11) % 60,
+                ),
+                scenario: if conquest_game {
+                    ScenarioId::SoloConquest
+                } else {
+                    ScenarioId::FirstReconnaissance
+                },
+                played_seconds: 600 + u64::from(i) * 1450,
+                dummy_hero: dummy,
+                outcome: conquest_game.then_some(if accomplished {
+                    Outcome::Accomplished
+                } else {
+                    Outcome::Failed
+                }),
+                players: vec![ScoreRecordPlayer {
+                    hero,
+                    rank: 1,
+                    total: score.total(),
+                    score,
+                }],
+            }
+        })
+        .collect()
+}
+
+#[test]
+fn demo_scores_file_matches_its_construction() {
+    // Spec #74 : écrit par `scores::append`, comme le jeu.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let written = dir.path().join("scores.json");
+    for record in demo_scores() {
+        scores::append(&written, &record).expect("partie inscrite");
+    }
+    let expected = fs::read_to_string(&written).expect("relecture");
+    let path = parties_dir().join("scores").join("scores-remplis.json");
+    if std::env::var_os("ARCANUM_REGENERER_DOCS").is_some() {
+        fs::create_dir_all(path.parent().expect("dossier")).expect("dossier des scores");
+        fs::write(&path, &expected).expect("écriture du fichier des scores");
+        return;
+    }
+    let found =
+        fs::read_to_string(&path).unwrap_or_else(|_| panic!("{} absent : {HINT}", path.display()));
+    assert!(found == expected, "{} : {HINT}", path.display());
+    let table = scores::load(&path).expect("fichier lisible");
+    assert_eq!(table.games.len(), 12);
+    assert!(table.unreadable.is_empty());
 }

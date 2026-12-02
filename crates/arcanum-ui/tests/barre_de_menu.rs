@@ -94,6 +94,8 @@ fn menu_lists_commands_with_keys() {
             Some(("Préférences…", Some(ctrl(",").as_str()))),
             // Spec #33 C3
             Some(("À propos…", None)),
+            // Spec #74 C18
+            Some(("Tableau des scores…", None)),
             None,
             Some(("Quitter", Some(ctrl("Q").as_str()))),
         ]
@@ -110,6 +112,7 @@ fn menu_lists_commands_with_keys() {
             Command::ToggleFullscreen,
             Command::OpenPreferences,
             Command::OpenAbout,
+            Command::OpenScores,
             Command::Quit,
         ]
     );

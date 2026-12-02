@@ -112,7 +112,8 @@ pub use preferences::{
     choose_config_dir, launch_preferences, preferences_window, user_config_dir, volume_value_label,
 };
 pub use saves::{
-    SAVE_DIR_ENV_VAR, choose_saves_dir, display_date, save_stem, saved_at, user_data_dir,
+    SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, choose_saves_dir, choose_scores_dir, display_date,
+    save_stem, saved_at, user_data_dir,
 };
 pub use screen::{
     AbilityButton, ActionButton, AltarWindow, AnnouncePrompt, ArtifactPlay, BannerTag,
@@ -124,12 +125,13 @@ pub use screen::{
     GladeMenu, GladeOption, HandCard, HealingButton, HeroPortrait, IconLine, InProgressPanel,
     InventoryLine, LevelCard, LevelChoiceWindow, ManaChoice, ManaPrompt, MeditationCard,
     MeditationWindow, OfferCardView, OfferColumn, OffersWindow, PhaseStep, PlayedLine,
-    PreparationWindow, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, ScoreWindow,
-    ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, SiteMenu, SkillChoice, SkillLine,
-    SkillOffer, SkillsSection, SourceDie, SourceLine, StepState, StrongButton, TacticCard,
-    TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine, TokenView,
-    UnitLine, UnitsSection, combat_screen, discard_window, dummy_discard_window, effect_text,
-    game_screen, offers_window, offers_window_in,
+    PreparationWindow, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, ScoreColumn,
+    ScoreHeader, ScoreRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
+    SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie,
+    SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow,
+    TokenButton, TokenChoice, TokenLine, TokenView, UnitLine, UnitsSection, combat_screen,
+    discard_window, dummy_discard_window, effect_text, game_screen, offers_window,
+    offers_window_in,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{game_outcome, situation_of};

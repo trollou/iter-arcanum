@@ -7,9 +7,10 @@ use arcanum_audio::{AudioPlayer, KiraPlayer, SOUNDS_DIR, SilentPlayer, SoundBank
 use arcanum_persistance::preferences::PREFERENCES_FILE;
 use arcanum_ui::{
     ANIMATION_SCALE_ENV_VAR, ASSETS_ENV_VAR, CONFIG_DIR_ENV_VAR, ClientSession, IterArcanumApp,
-    LanguageChoices, SAVE_DIR_ENV_VAR, animation_scale, assets_candidates, choose_config_dir,
-    choose_saves_dir, find_assets_dir, init_logging, launch_catalog, launch_preferences,
-    system_language, user_config_dir, user_data_dir, viewport, window_icon,
+    LanguageChoices, SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, animation_scale, assets_candidates,
+    choose_config_dir, choose_saves_dir, choose_scores_dir, find_assets_dir, init_logging,
+    launch_catalog, launch_preferences, system_language, user_config_dir, user_data_dir, viewport,
+    window_icon,
 };
 
 fn main() -> eframe::Result {
@@ -70,9 +71,17 @@ fn main() -> eframe::Result {
         user_data_dir(),
     );
     log::info!("dossier des sauvegardes : {saves_dir:?}");
+    // Spec #74 : le tableau des scores, dans le même ordre, à côté des sauvegardes.
+    let scores_dir = choose_scores_dir(
+        std::env::var_os(SCORES_DIR_ENV_VAR),
+        std::env::var_os("CARGO_MANIFEST_DIR"),
+        user_data_dir(),
+    );
+    log::info!("dossier du tableau des scores : {scores_dir:?}");
     // Spec 065 : l'écran de nouvelle partie ; la graine est tirée au clic sur « Commencer ».
     let fullscreen_at_launch = preferences.fullscreen_at_launch;
     let client = ClientSession::launch(saves_dir)
+        .with_scores_dir(scores_dir)
         .with_preferences(preferences, preferences_path, languages)
         .with_audio_output(audio_output);
 

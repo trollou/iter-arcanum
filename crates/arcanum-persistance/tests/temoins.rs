@@ -114,3 +114,23 @@ fn migration_chain_matches_supported_versions() {
         );
     }
 }
+
+// Spec #74 C8 : une sauvegarde de v0.1.0, sans identifiant ni temps de jeu, se charge ; son
+// identifiant, dérivé du journal, est stable d'un chargement à l'autre et propre à la partie.
+#[test]
+fn legacy_save_gets_stable_game_id() {
+    let paths = witnesses("v0.1.0");
+    let first = load(&paths[0]).expect("témoin lu");
+    assert_eq!(first.played_seconds, 0);
+    assert!(
+        first.game_id().as_str().starts_with("legacy-"),
+        "{:?}",
+        first.game_id()
+    );
+    assert_eq!(
+        load(&paths[0]).expect("témoin relu").game_id(),
+        first.game_id()
+    );
+    let other = load(&paths[1]).expect("autre témoin lu");
+    assert_ne!(other.game_id(), first.game_id());
+}

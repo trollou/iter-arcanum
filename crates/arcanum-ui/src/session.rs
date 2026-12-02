@@ -1,12 +1,19 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arcanum_core::{
     Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hex,
     InProgress, PlayerId, PlayerView, UndoStatus, view,
 };
 use arcanum_i18n::Catalog;
-use arcanum_persistance::{LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto};
+use arcanum_persistance::scores::{
+    Appended, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, append,
+};
+use arcanum_persistance::{
+    GameId, LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto,
+};
 use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
@@ -108,6 +115,15 @@ pub struct GameSession {
     /// Change quand le journal est réécrit (retour en arrière, partie chargée) : le son ne
     /// rejoue pas les événements d'avant (spec 081, C7, C8).
     log_epoch: u64,
+    /// Spec #74 : l'identifiant de la partie, écrit dans ses sauvegardes.
+    game_id: GameId,
+    /// Spec #74 : le temps passé dans la partie, fenêtre active, jusqu'à sa fin.
+    played: Duration,
+    /// Spec #74 : dossier du tableau des scores ; sans dossier, rien ne s'inscrit.
+    scores_dir: Option<PathBuf>,
+    /// Spec #74 : la fin de cette partie a été portée au tableau (ou l'a été déjà) dans cette
+    /// session ; remis à faux au chargement.
+    score_recorded: bool,
 }
 
 impl GameSession {
@@ -119,6 +135,7 @@ impl GameSession {
 
     pub fn with_runner(runner: GameRunner, human: HumanHandle) -> Self {
         let runner_len = runner.log().len();
+        let game_id = fresh_game_id(&runner);
         Self {
             runner,
             human,
@@ -140,6 +157,10 @@ impl GameSession {
             walk_count: 0,
             departure: DepartureTracker::from_log_len(runner_len),
             log_epoch: 0,
+            game_id,
+            played: Duration::ZERO,
+            scores_dir: None,
+            score_recorded: false,
         }
     }
 
@@ -153,13 +174,39 @@ impl GameSession {
         self
     }
 
+    /// Dossier du tableau des scores (spec #74) ; sans dossier, rien ne s'inscrit.
+    pub fn with_scores_dir(mut self, dir: Option<PathBuf>) -> Self {
+        self.scores_dir = dir;
+        self
+    }
+
     /// Partie reprise d'une sauvegarde (spec 024), pour « Continuer » et « Charger… » de l'écran
     /// de nouvelle partie (spec 065).
     pub fn from_save(path: &Path) -> Result<Self, LoadError> {
-        let (runner, human) = resume(path)?;
-        let mut session = Self::with_runner(runner, human);
+        let resumed = resume(path)?;
+        let mut session = Self::with_runner(resumed.runner, resumed.human);
         session.autosaved_len = Some(session.runner.log().len());
+        session.game_id = resumed.game_id;
+        session.played = Duration::from_secs(resumed.played_seconds);
         Ok(session)
+    }
+
+    /// L'identifiant de la partie (spec #74).
+    pub fn game_id(&self) -> &GameId {
+        &self.game_id
+    }
+
+    /// Le temps de jeu en secondes (spec #74).
+    pub fn played_seconds(&self) -> u64 {
+        self.played.as_secs()
+    }
+
+    /// Le temps écoulé depuis l'image précédente, compté si la fenêtre était active ; plus rien
+    /// après la fin de la partie (spec #74, C10 et C11).
+    pub fn advance_play_time(&mut self, elapsed: Duration, focused: bool) {
+        if focused && !self.is_finished() {
+            self.played += elapsed;
+        }
     }
 
     /// Numéro de version du journal : change à chaque retour en arrière ou chargement (spec 081).
@@ -174,14 +221,12 @@ impl GameSession {
 
     /// Configuration de départ, lue dans `GameStarted` : jamais affichée (spec 002, la graine).
     pub fn config(&self) -> Option<GameConfig> {
-        self.runner
-            .log()
-            .entries()
-            .iter()
-            .find_map(|entry| match &entry.event {
-                Event::GameStarted { config } => Some(config.clone()),
-                _ => None,
-            })
+        started_config(&self.runner)
+    }
+
+    /// Spec #74 : la partie a tenté son inscription au tableau des scores.
+    pub fn score_recorded(&self) -> bool {
+        self.score_recorded
     }
 
     /// Partie terminée (spec 063), ou fin des manches.
@@ -220,6 +265,7 @@ impl GameSession {
     /// Avance pendant une image ; `true` s'il faut redemander une image.
     pub fn run_frame(&mut self) -> bool {
         if self.phase != Phase::Playing {
+            self.record_score();
             return false;
         }
         let state = self.runner.state();
@@ -240,7 +286,46 @@ impl GameSession {
         self.record_walk();
         self.departure.scan(self.runner.log().entries());
         self.autosave();
+        self.record_score();
         again
+    }
+
+    /// Spec #74 : la partie finie avec un décompte s'inscrit au tableau des scores, une fois. Une
+    /// partie déjà inscrite (même identifiant) n'ajoute rien.
+    fn record_score(&mut self) {
+        if self.score_recorded {
+            return;
+        }
+        let Some(dir) = self.scores_dir.clone() else {
+            return;
+        };
+        let ended_at = saved_at(&(self.clock)());
+        let Some(record) =
+            score_record(&self.view(), &self.game_id, ended_at, self.played_seconds())
+        else {
+            return;
+        };
+        self.score_recorded = true;
+        let path = dir.join(SCORES_FILE);
+        match append(&path, &record) {
+            Ok(Appended::Added) => {
+                log::info!(
+                    "partie {} inscrite au tableau des scores",
+                    record.game_id.as_str()
+                );
+            }
+            Ok(Appended::AlreadyRecorded) => log::info!(
+                "partie {} déjà inscrite au tableau des scores",
+                record.game_id.as_str()
+            ),
+            Err(error) => {
+                log::error!(
+                    "inscription au tableau des scores impossible ({}) : {error}",
+                    path.display()
+                );
+                self.notice = Some(Notice::ScoreNotRecorded);
+            }
+        }
     }
 
     /// Relève les pas de la figurine joués depuis le dernier `Play` (spec 075, C35).
@@ -306,7 +391,8 @@ impl GameSession {
         writer: impl Fn(&Path, &SaveGame) -> Result<PathBuf, SaveError>,
     ) -> Result<PathBuf, SaveError> {
         fs::create_dir_all(dir).map_err(|error| SaveError::Io(error.to_string()))?;
-        let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?;
+        let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?
+            .with_game(self.game_id.clone(), self.played_seconds());
         writer(dir, &game)
     }
 
@@ -329,12 +415,15 @@ impl GameSession {
             return;
         };
         match resume(&entry.path) {
-            Ok((runner, human)) => {
+            Ok(resumed) => {
                 log::info!("partie chargée : {}", entry.path.display());
-                self.autosaved_len = Some(runner.log().len());
-                self.runner = runner;
+                self.autosaved_len = Some(resumed.runner.log().len());
+                self.runner = resumed.runner;
                 self.log_epoch += 1;
-                self.human = human;
+                self.human = resumed.human;
+                self.game_id = resumed.game_id;
+                self.played = Duration::from_secs(resumed.played_seconds);
+                self.score_recorded = false;
                 self.phase = Phase::Playing;
                 self.mode = ScreenMode::Normal;
                 self.notice = None;
@@ -682,6 +771,10 @@ impl GameSession {
             | Command::ClosePreferences
             | Command::OpenAbout
             | Command::CloseAbout
+            | Command::OpenScores
+            | Command::CloseScores
+            | Command::SortScores(_)
+            | Command::FilterScores(..)
             | Command::SetLanguage(_)
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
@@ -1249,10 +1342,82 @@ impl GameSession {
 }
 
 /// Relit une sauvegarde et reprend sa partie avec un joueur humain neuf.
-fn resume(path: &Path) -> Result<(GameRunner, HumanHandle), LoadError> {
+/// La ligne du tableau des scores d'une partie finie avec un décompte (spec #74) ; `None` sinon
+/// (bac à sable, Q1). Seul le joueur humain de ce poste a une ligne (Q5), première place en solo.
+fn score_record(
+    view: &PlayerView,
+    game_id: &GameId,
+    ended_at: String,
+    played_seconds: u64,
+) -> Option<ScoreRecord> {
+    view.game_end?;
+    let score = view.final_score?;
+    let scenario = view.scenario.as_ref()?.id();
+    let hero = view.hero?;
+    Some(ScoreRecord {
+        game_id: game_id.clone(),
+        ended_at,
+        scenario,
+        played_seconds,
+        dummy_hero: view.dummy.as_ref().map(|dummy| dummy.hero),
+        outcome: score.conquest.map(|conquest| {
+            if conquest.all_conquered {
+                Outcome::Accomplished
+            } else {
+                Outcome::Failed
+            }
+        }),
+        players: vec![ScoreRecordPlayer {
+            hero,
+            rank: 1,
+            total: score.total(),
+            score,
+        }],
+    })
+}
+
+/// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
+struct Resumed {
+    runner: GameRunner,
+    human: HumanHandle,
+    game_id: GameId,
+    played_seconds: u64,
+}
+
+fn resume(path: &Path) -> Result<Resumed, LoadError> {
     let (player, human) = human_player();
-    let runner = load(path)?.resume(vec![Box::new(player)])?;
-    Ok((runner, human))
+    let game = load(path)?;
+    let game_id = game.game_id();
+    let played_seconds = game.played_seconds;
+    let runner = game.resume(vec![Box::new(player)])?;
+    Ok(Resumed {
+        runner,
+        human,
+        game_id,
+        played_seconds,
+    })
+}
+
+fn started_config(runner: &GameRunner) -> Option<GameConfig> {
+    runner
+        .log()
+        .entries()
+        .iter()
+        .find_map(|entry| match &entry.event {
+            Event::GameStarted { config } => Some(config.clone()),
+            _ => None,
+        })
+}
+
+/// Un identifiant neuf pour la partie de `runner` (spec #74, C9) : l'horloge, la graine, et un
+/// compteur du processus pour deux parties tirées dans la même nanoseconde.
+fn fresh_game_id(runner: &GameRunner) -> GameId {
+    static COUNTER: AtomicU64 = AtomicU64::new(0);
+    let nanos = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |elapsed| elapsed.as_nanos());
+    let seed = started_config(runner).map_or(0, |config| config.seed);
+    GameId::fresh(nanos, seed, COUNTER.fetch_add(1, Ordering::Relaxed))
 }
 
 fn file_stem(path: &Path) -> String {

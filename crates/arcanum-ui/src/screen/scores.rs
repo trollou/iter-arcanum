@@ -1,0 +1,427 @@
+//! Tableau des scores (spec #74) : la fenêtre calculée depuis le fichier des scores, son tri et
+//! ses filtres. Rien ici n'écrit le fichier : la session l'inscrit à la fin de la partie.
+
+use std::path::Path;
+
+use arcanum_core::{Hero, ScenarioId};
+use arcanum_i18n::Catalog;
+use arcanum_persistance::scores::{Outcome, ScoreRecord, ScoreRecordPlayer, ScoreTable, load};
+use jiff::{SignedDuration, Timestamp, ZonedDateTime};
+
+use super::{Button, Command, score_lines};
+use crate::display_date;
+
+/// Les colonnes du tableau, dans l'ordre affiché (C19).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum ScoreColumn {
+    Date,
+    Scenario,
+    Hero,
+    Dummy,
+    Result,
+    Score,
+    Duration,
+}
+
+impl ScoreColumn {
+    pub const ALL: [ScoreColumn; 7] = [
+        ScoreColumn::Date,
+        ScoreColumn::Scenario,
+        ScoreColumn::Hero,
+        ScoreColumn::Dummy,
+        ScoreColumn::Result,
+        ScoreColumn::Score,
+        ScoreColumn::Duration,
+    ];
+
+    fn index(self) -> usize {
+        self as usize
+    }
+}
+
+/// La fenêtre du tableau des scores, déjà traduite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScoresWindow {
+    /// « Tableau des scores ».
+    pub title: String,
+    /// Une colonne par `ScoreColumn::ALL`, dans cet ordre.
+    pub columns: Vec<ScoreHeader>,
+    /// Les lignes qui passent les filtres, triées.
+    pub rows: Vec<ScoreRow>,
+    /// À la place du tableau : aucune partie, aucune ligne filtrée, ou fichier illisible (C24, L2).
+    pub message: Option<String>,
+    /// « Fermer » (Échap, C25).
+    pub close: Button,
+}
+
+/// L'en-tête d'une colonne : son libellé, « ⏶ » ou « ⏷ » si elle est triée (C22 ; « ▲ » et « ▼ »
+/// manquent aux polices d'egui), et son filtre.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScoreHeader {
+    pub column: ScoreColumn,
+    pub label: String,
+    /// Le clic sur l'en-tête.
+    pub sort: Command,
+    /// Les choix de la liste déroulante : « Tous » (ou « Toutes ») d'abord (C23).
+    pub filter_options: Vec<String>,
+    /// La place du choix en cours dans `filter_options`.
+    pub filter_selected: usize,
+}
+
+impl ScoreHeader {
+    /// La commande du choix n° `option` de la liste déroulante.
+    pub fn filter_command(&self, option: usize) -> Command {
+        Command::FilterScores(self.column, option.checked_sub(1))
+    }
+}
+
+/// Une ligne : un joueur d'une partie.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScoreRow {
+    /// Le texte des cellules, dans l'ordre des colonnes (C20).
+    pub cells: Vec<String>,
+    /// L'infobulle du score : les lignes du décompte de la fenêtre de fin (C21).
+    pub tooltip: Vec<String>,
+}
+
+/// Une valeur de filtre : un identifiant, jamais un texte traduit (L3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum FilterKey {
+    Scenario(ScenarioId),
+    Hero(Hero),
+    Dummy(Option<Hero>),
+    Result(Option<Outcome>),
+    /// Date : depuis tant de jours ; `None` = cette année.
+    Since(Option<i64>),
+    /// Score ou durée (en heures) au moins égal.
+    AtLeast(u64),
+}
+
+/// Le tableau tel que la session le tient : le fichier lu, l'ouverture, le tri et les filtres, qui
+/// repartent des valeurs par défaut à chaque lancement.
+#[derive(Clone, Debug)]
+pub(crate) struct ScoresBrowser {
+    open: bool,
+    /// Le fichier lu à l'ouverture ; `Err` s'il est illisible (L2).
+    table: Result<ScoreTable, ()>,
+    sort: ScoreColumn,
+    ascending: bool,
+    filters: [Option<FilterKey>; 7],
+}
+
+impl Default for ScoresBrowser {
+    fn default() -> Self {
+        Self {
+            open: false,
+            table: Ok(ScoreTable::default()),
+            // C19 : par date décroissante.
+            sort: ScoreColumn::Date,
+            ascending: false,
+            filters: [None; 7],
+        }
+    }
+}
+
+impl ScoresBrowser {
+    pub(crate) fn is_open(&self) -> bool {
+        self.open
+    }
+
+    /// Ouvre la fenêtre (la ferme si elle l'est), en lisant le fichier.
+    pub(crate) fn toggle(&mut self, path: Option<&Path>) {
+        self.open = !self.open;
+        if self.open {
+            self.reload(path);
+        }
+    }
+
+    pub(crate) fn close(&mut self) {
+        self.open = false;
+    }
+
+    /// Relit le fichier : sans dossier des scores, le tableau est vide ; illisible, la fenêtre le
+    /// dit (L2) et le fichier reste tel quel.
+    pub(crate) fn reload(&mut self, path: Option<&Path>) {
+        self.table = match path.map(load) {
+            None => Ok(ScoreTable::default()),
+            Some(Ok(table)) => Ok(table),
+            Some(Err(error)) => {
+                log::error!("tableau des scores illisible : {error}");
+                Err(())
+            }
+        };
+    }
+
+    /// C22 : croissant au premier clic, puis inversé sur la colonne déjà triée.
+    pub(crate) fn sort_by(&mut self, column: ScoreColumn) {
+        if self.sort == column {
+            self.ascending = !self.ascending;
+        } else {
+            self.sort = column;
+            self.ascending = true;
+        }
+    }
+
+    /// C23 : la valeur n° `choice` de la liste de la colonne, `None` pour toutes.
+    pub(crate) fn filter(&mut self, column: ScoreColumn, choice: Option<usize>) {
+        let keys = self.filter_keys(column);
+        self.filters[column.index()] = choice.and_then(|i| keys.get(i).copied());
+    }
+
+    fn games(&self) -> &[ScoreRecord] {
+        self.table.as_ref().map_or(&[], |table| &table.games)
+    }
+
+    /// Les valeurs de la liste d'une colonne, sans « Tous » : présentes dans le tableau, dans
+    /// l'ordre des identifiants (le même dans toutes les langues), ou périodes et seuils fixes.
+    fn filter_keys(&self, column: ScoreColumn) -> Vec<FilterKey> {
+        let games = self.games();
+        let rows = || {
+            games
+                .iter()
+                .flat_map(|game| game.players.iter().map(move |p| (game, p)))
+        };
+        let present = |all: Vec<FilterKey>| -> Vec<FilterKey> {
+            all.into_iter()
+                .filter(|key| rows().any(|(game, player)| key.matches(column, game, player, None)))
+                .collect()
+        };
+        match column {
+            ScoreColumn::Date => vec![
+                FilterKey::Since(Some(7)),
+                FilterKey::Since(Some(30)),
+                FilterKey::Since(None),
+            ],
+            ScoreColumn::Scenario => present(ScenarioId::ALL.map(FilterKey::Scenario).to_vec()),
+            ScoreColumn::Hero => present(Hero::ALL.map(FilterKey::Hero).to_vec()),
+            ScoreColumn::Dummy => present(
+                Hero::ALL
+                    .map(|hero| FilterKey::Dummy(Some(hero)))
+                    .into_iter()
+                    .chain([FilterKey::Dummy(None)])
+                    .collect(),
+            ),
+            ScoreColumn::Result => present(vec![
+                FilterKey::Result(Some(Outcome::Accomplished)),
+                FilterKey::Result(Some(Outcome::Failed)),
+                FilterKey::Result(None),
+            ]),
+            ScoreColumn::Score => SCORE_THRESHOLDS.map(FilterKey::AtLeast).to_vec(),
+            ScoreColumn::Duration => HOUR_THRESHOLDS.map(FilterKey::AtLeast).to_vec(),
+        }
+    }
+
+    /// La fenêtre, si elle est ouverte ; `now` situe les filtres de date.
+    pub(crate) fn window(&self, catalog: &Catalog, now: &ZonedDateTime) -> Option<ScoresWindow> {
+        if !self.open {
+            return None;
+        }
+        let games = self.games();
+        let mut lines: Vec<(&ScoreRecord, &ScoreRecordPlayer, Vec<String>)> = games
+            .iter()
+            .flat_map(|game| game.players.iter().map(move |player| (game, player)))
+            .filter(|(game, player)| {
+                ScoreColumn::ALL.iter().all(|&column| {
+                    self.filters[column.index()]
+                        .is_none_or(|key| key.matches(column, game, player, Some(now)))
+                })
+            })
+            .map(|(game, player)| (game, player, cells(game, player, catalog)))
+            .collect();
+        // C19 : par date décroissante d'abord ; le tri demandé départage ensuite.
+        lines.sort_by_key(|(game, _, _)| std::cmp::Reverse(ended_at(game)));
+        let column = self.sort.index();
+        lines.sort_by(|(a, pa, ca), (b, pb, cb)| {
+            let order = match self.sort {
+                ScoreColumn::Date => ended_at(a).cmp(&ended_at(b)),
+                ScoreColumn::Score => pa.total.cmp(&pb.total),
+                ScoreColumn::Duration => a.played_seconds.cmp(&b.played_seconds),
+                _ => ca[column].cmp(&cb[column]),
+            };
+            if self.ascending {
+                order
+            } else {
+                order.reverse()
+            }
+        });
+        let message = match &self.table {
+            Err(()) => Some("scores.unreadable"),
+            Ok(table) if table.games.is_empty() => Some("scores.empty"),
+            Ok(_) if lines.is_empty() => Some("scores.no_match"),
+            Ok(_) => None,
+        };
+        Some(ScoresWindow {
+            title: catalog.text("scores.title"),
+            columns: ScoreColumn::ALL
+                .iter()
+                .map(|&column| self.header(column, catalog))
+                .collect(),
+            rows: lines
+                .into_iter()
+                .map(|(_, player, cells)| ScoreRow {
+                    cells,
+                    tooltip: score_lines(&player.score, catalog),
+                })
+                .collect(),
+            message: message.map(|key| catalog.text(key)),
+            close: Button {
+                label: catalog.text("scores.close"),
+                command: Command::CloseScores,
+                shortcut: crate::shortcut_label(crate::Shortcut::Cancel, catalog),
+            },
+        })
+    }
+
+    fn header(&self, column: ScoreColumn, catalog: &Catalog) -> ScoreHeader {
+        let name = catalog.text(match column {
+            ScoreColumn::Date => "scores.column.date",
+            ScoreColumn::Scenario => "scores.column.scenario",
+            ScoreColumn::Hero => "scores.column.hero",
+            ScoreColumn::Dummy => "scores.column.dummy",
+            ScoreColumn::Result => "scores.column.result",
+            ScoreColumn::Score => "scores.column.score",
+            ScoreColumn::Duration => "scores.column.duration",
+        });
+        let label = match (self.sort == column, self.ascending) {
+            (false, _) => name,
+            (true, true) => format!("{name} ⏶"),
+            (true, false) => format!("{name} ⏷"),
+        };
+        let keys = self.filter_keys(column);
+        let all = catalog.text(if column == ScoreColumn::Date {
+            "scores.filter.all_dates"
+        } else {
+            "scores.filter.all"
+        });
+        let filter_options = std::iter::once(all)
+            .chain(keys.iter().map(|key| key.label(column, catalog)))
+            .collect();
+        let filter_selected = self.filters[column.index()]
+            .and_then(|selected| keys.iter().position(|key| *key == selected))
+            .map_or(0, |index| index + 1);
+        ScoreHeader {
+            column,
+            label,
+            sort: Command::SortScores(column),
+            filter_options,
+            filter_selected,
+        }
+    }
+}
+
+/// Seuils des filtres du Score et de la Durée (en heures) (C23, Q3).
+const SCORE_THRESHOLDS: [u64; 3] = [100, 150, 200];
+const HOUR_THRESHOLDS: [u64; 3] = [1, 2, 3];
+
+impl FilterKey {
+    /// La ligne passe ce filtre de la colonne ; `now` situe les périodes (sans lui, une période
+    /// laisse tout passer : la liste des dates est fixe).
+    fn matches(
+        self,
+        column: ScoreColumn,
+        game: &ScoreRecord,
+        player: &ScoreRecordPlayer,
+        now: Option<&ZonedDateTime>,
+    ) -> bool {
+        match (column, self) {
+            (ScoreColumn::Scenario, FilterKey::Scenario(id)) => game.scenario == id,
+            (ScoreColumn::Hero, FilterKey::Hero(hero)) => player.hero == hero,
+            (ScoreColumn::Dummy, FilterKey::Dummy(dummy)) => game.dummy_hero == dummy,
+            (ScoreColumn::Result, FilterKey::Result(outcome)) => game.outcome == outcome,
+            (ScoreColumn::Date, FilterKey::Since(days)) => now.is_none_or(|now| {
+                ended_at(game).is_some_and(|ended| match days {
+                    Some(days) => ended >= now.timestamp() - SignedDuration::from_hours(24 * days),
+                    None => ended.to_zoned_datetime(now.time_zone().clone()).year() == now.year(),
+                })
+            }),
+            (ScoreColumn::Score, FilterKey::AtLeast(score)) => {
+                player.total >= i64::try_from(score).unwrap_or(i64::MAX)
+            }
+            (ScoreColumn::Duration, FilterKey::AtLeast(hours)) => {
+                game.played_seconds >= hours * 3600
+            }
+            _ => false,
+        }
+    }
+
+    fn label(self, column: ScoreColumn, catalog: &Catalog) -> String {
+        match self {
+            FilterKey::Scenario(id) => catalog.text(id.label_key()),
+            FilterKey::Hero(hero) => catalog.text(hero.label_key()),
+            FilterKey::Dummy(dummy) => dummy_text(dummy, catalog),
+            FilterKey::Result(outcome) => result_text(outcome, catalog),
+            FilterKey::Since(Some(7)) => catalog.text("scores.filter.last_7_days"),
+            FilterKey::Since(Some(_)) => catalog.text("scores.filter.last_30_days"),
+            FilterKey::Since(None) => catalog.text("scores.filter.this_year"),
+            FilterKey::AtLeast(value) if column == ScoreColumn::Duration => catalog.format(
+                "scores.filter.hours_at_least",
+                &[("hours", &value.to_string())],
+            ),
+            FilterKey::AtLeast(value) => catalog.format(
+                "scores.filter.score_at_least",
+                &[("score", &value.to_string())],
+            ),
+        }
+    }
+}
+
+/// La date de fin, lue du RFC 3339 écrit ; `None` si elle ne se lit pas.
+fn ended_at(game: &ScoreRecord) -> Option<Timestamp> {
+    game.ended_at.parse().ok()
+}
+
+/// Le texte des cellules d'une ligne, dans l'ordre de `ScoreColumn::ALL` (C20).
+fn cells(game: &ScoreRecord, player: &ScoreRecordPlayer, catalog: &Catalog) -> Vec<String> {
+    vec![
+        display_date(&game.ended_at),
+        catalog.text(game.scenario.label_key()),
+        catalog.text(player.hero.label_key()),
+        dummy_text(game.dummy_hero, catalog),
+        result_text(game.outcome, catalog),
+        player.total.to_string(),
+        duration_text(game.played_seconds, catalog),
+    ]
+}
+
+fn dummy_text(dummy: Option<Hero>, catalog: &Catalog) -> String {
+    dummy.map_or_else(
+        || catalog.text("scores.no_dummy"),
+        |hero| catalog.text(hero.label_key()),
+    )
+}
+
+fn result_text(outcome: Option<Outcome>, catalog: &Catalog) -> String {
+    catalog.text(match outcome {
+        Some(Outcome::Accomplished) => "scores.result.accomplished",
+        Some(Outcome::Failed) => "scores.result.failed",
+        None => "scores.result.finished",
+    })
+}
+
+/// « 2 h 07 », ou « 12 min » sous une heure.
+fn duration_text(seconds: u64, catalog: &Catalog) -> String {
+    let minutes = seconds / 60;
+    if minutes < 60 {
+        catalog.format(
+            "scores.duration.minutes",
+            &[("minutes", &minutes.to_string())],
+        )
+    } else {
+        catalog.format(
+            "scores.duration.hours",
+            &[
+                ("hours", &(minutes / 60).to_string()),
+                ("minutes", &format!("{:02}", minutes % 60)),
+            ],
+        )
+    }
+}
+
+/// Le bouton « Tableau des scores… » du lancement et de la fenêtre de fin (C18).
+pub(crate) fn scores_button(catalog: &Catalog) -> Button {
+    Button {
+        label: catalog.text("scores.button"),
+        command: Command::OpenScores,
+        shortcut: None,
+    }
+}

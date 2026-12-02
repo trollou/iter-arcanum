@@ -160,6 +160,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
 | Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
+| Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |
 | Autres scénarios | p. 19 à 22 | hors périmètre |
 | Variantes (enchères, plateau, Jour et Nuit, partie amicale, Rampage, combat interactif, deckbuilding) | p. 16 et 17 | hors périmètre |
 | Combat entre joueurs, assaut coopératif de cité, équipes | p. 12 et 13 ; p. 15 *Team Rules* | hors périmètre |

@@ -391,3 +391,17 @@ fn unknown_usage_in_save_is_refused() {
 
     assert!(matches!(load(&path), Err(LoadError::Invalid(_))));
 }
+
+// Spec #74 C7
+#[test]
+fn save_keeps_game_id_and_play_time() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let (runner, _) = played(9, 30);
+    let id = arcanum_persistance::GameId("0f3a9c0f3a9c0f3a9c0f3a9c0f3a9c0f".to_owned());
+    let game = saved(&runner).with_game(id.clone(), 9420);
+    let path = save(dir.path(), "partie", &game).expect("sauvegarde écrite");
+
+    let reloaded = load(&path).expect("sauvegarde lue");
+    assert_eq!(reloaded.game_id(), id);
+    assert_eq!(reloaded.played_seconds, 9420);
+}

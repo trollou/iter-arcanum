@@ -89,8 +89,9 @@ demarrer() {
   # Toute la sous-commande est redirigée et `exec` remplace le sous-shell par le jeu : rien ne garde
   # la sortie du script ouverte (sinon `demarrer | tail` ne rend jamais la main) et le PID noté est
   # bien celui du jeu (sinon `arreter` ne tue que le sous-shell).
+  # Spec #74 : le tableau des scores hors du dépôt, sauf dossier posé par l'appelant.
   (cd "$RACINE" && ARCANUM_LOG_DIR="$ETAT/logs" ARCANUM_CONFIG_DIR="$config" LIBGL_ALWAYS_SOFTWARE=1 \
-    ARCANUM_ANIMATION_SCALE="$RALENTI" \
+    ARCANUM_ANIMATION_SCALE="$RALENTI" ARCANUM_SCORES_DIR="${ARCANUM_SCORES_DIR:-$ETAT/scores}" \
     exec "$RACINE/target/debug/iter-arcanum" --lang "$LANGUE") >"$ETAT/jeu.log" 2>&1 </dev/null &
   echo $! >"$ETAT/jeu.pid"
   local fenetre=""
@@ -130,6 +131,15 @@ charger() {
   rm -rf "$dossier"
   mkdir -p "$dossier"
   cp "$parties/$1.json" "$dossier/"
+  # Spec #74 : un tableau des scores neuf, garni du fichier de démonstration de la partie s'il y
+  # en a un ; le dossier posé par l'appelant est gardé.
+  if [ -z "${ARCANUM_SCORES_DIR:-}" ]; then
+    rm -rf "$ETAT/scores"
+    if [ -f "$parties/scores/$1.json" ]; then
+      mkdir -p "$ETAT/scores"
+      cp "$parties/scores/$1.json" "$ETAT/scores/scores.json"
+    fi
+  fi
   # Exportée pour le seul lancement du jeu par `demarrer`.
   ARCANUM_SAVE_DIR="$dossier" demarrer
   xdotool key ctrl+o

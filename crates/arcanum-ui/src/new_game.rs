@@ -291,6 +291,8 @@ pub struct NewGameScreen {
     pub load: Option<Button>,
     /// « Préférences… », au lancement seulement, à côté de « Charger… » (spec 080, C23).
     pub preferences: Option<Button>,
+    /// « Tableau des scores… », au lancement seulement, à côté de « Préférences… » (spec #74, C18).
+    pub scores: Option<Button>,
 }
 
 pub fn new_game_screen(
@@ -394,6 +396,9 @@ pub fn new_game_screen(
             shortcut: shortcut_label(Shortcut::Preferences, catalog),
             ..button("preferences.button", Command::OpenPreferences)
         }),
+        // Spec #74, C18 : au lancement, à côté de « Préférences… ».
+        scores: matches!(context, NewGameContext::Launch { .. })
+            .then(|| crate::screen::scores_button(catalog)),
     }
 }
 

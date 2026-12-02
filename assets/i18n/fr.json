@@ -1171,6 +1171,43 @@
     "failed": "Sauvegarde impossible (voir les logs).",
     "auto_failed": "Sauvegarde automatique impossible (voir les logs)."
   },
+  "scores": {
+    "close": "Fermer",
+    "button": "Tableau des scores…",
+    "title": "Tableau des scores",
+    "column": {
+      "date": "Date",
+      "scenario": "Scénario",
+      "hero": "Héros",
+      "dummy": "Joueur fantôme",
+      "result": "Résultat",
+      "score": "Score",
+      "duration": "Durée"
+    },
+    "result": {
+      "accomplished": "Mission accomplie",
+      "failed": "Mission échouée",
+      "finished": "Terminée"
+    },
+    "no_dummy": "—",
+    "duration": {
+      "hours": "{hours} h {minutes}",
+      "minutes": "{minutes} min"
+    },
+    "filter": {
+      "all": "Tous",
+      "all_dates": "Toutes",
+      "last_7_days": "7 derniers jours",
+      "last_30_days": "30 derniers jours",
+      "this_year": "Cette année",
+      "score_at_least": "{score} et plus",
+      "hours_at_least": "{hours} h et plus"
+    },
+    "empty": "Aucune partie terminée pour l'instant.",
+    "no_match": "Aucune partie ne correspond aux filtres.",
+    "unreadable": "Tableau des scores illisible.",
+    "not_recorded": "Score non enregistré (voir les logs)."
+  },
   "load": {
     "button": "Charger…",
     "hint": "Charger une partie",

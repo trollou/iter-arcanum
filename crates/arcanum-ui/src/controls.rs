@@ -39,6 +39,8 @@ pub enum Notice {
     LoadFailed,
     /// La partie abandonnée pour une nouvelle a été sauvegardée sous ce nom (spec 065).
     PreviousSaved(String),
+    /// La partie finie n'a pas pu s'inscrire au tableau des scores (spec #74, C17).
+    ScoreNotRecorded,
 }
 
 /// `in_mode` : un mode de choix ou la fenêtre de chargement est ouvert (spec 024, L7).
@@ -98,6 +100,7 @@ pub fn controls_screen(
             Notice::PreviousSaved(name) => {
                 catalog.format("new_game.previous_saved", &[("name", name)])
             }
+            Notice::ScoreNotRecorded => catalog.text("scores.not_recorded"),
         }),
     }
 }

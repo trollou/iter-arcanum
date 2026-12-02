@@ -1,6 +1,7 @@
 /target
 /logs/
 /saves/
+/scores/
 /config/
 __pycache__/
 

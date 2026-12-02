@@ -275,8 +275,8 @@ fn bar_stays_during_combat() {
     let bar = support::bar_of(&view, &catalog);
     assert_eq!(bar.title, "Menu");
     // Spec 080 C13 : Préférences… et son séparateur ajoutés.
-    // Spec #33 : « À propos… » ajouté au Menu.
-    assert_eq!(bar.items.len(), 13);
+    // Spec #33 : « À propos… » ajouté au Menu ; spec #74 : « Tableau des scores… ».
+    assert_eq!(bar.items.len(), 14);
     // Spec 080 C14 : Préférences… reste actif en combat.
     assert!(bar.items.iter().any(|item| matches!(
         item,

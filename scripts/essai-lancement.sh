@@ -66,6 +66,7 @@ esac
     cd "$essai"
     env -u CARGO_MANIFEST_DIR -u ARCANUM_ASSETS_DIR \
         ARCANUM_LOG_DIR="$logs" ARCANUM_CONFIG_DIR="$essai/config" ARCANUM_SAVE_DIR="$essai/saves" \
+        ARCANUM_SCORES_DIR="$essai/scores" \
         "$exe" >"$essai/sortie.txt" 2>&1 &
     pid=$!
     for _ in $(seq 15); do

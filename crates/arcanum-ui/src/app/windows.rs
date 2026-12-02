@@ -1,5 +1,6 @@
-//! Fenêtres : chargement (spec 024), préférences (spec 080), « À propos » (spec #33) et fin de partie (spec 063) ; l'écran de nouvelle partie est
-//! dans `new_game.rs` (spec 078).
+//! Fenêtres : chargement (spec 024), préférences (spec 080), « À propos » (spec #33) et fin de
+//! partie (spec 063). Le tableau des scores (spec #74) est dans `scores.rs`, l'écran de nouvelle
+//! partie dans `new_game.rs` (spec 078).
 
 use super::widgets::{enabled_shortcut_button, shortcut_button};
 use eframe::egui::{self, Color32, Sense, TextStyle, Vec2, vec2};
@@ -91,6 +92,10 @@ impl IterArcanumApp {
         // Spec #33 : « À propos », exclusive des préférences (C7).
         if let Some(window) = self.client.about_window(&self.catalog) {
             clicked = about_window(ctx, &window, &self.catalog).or(clicked);
+        }
+        // Spec #74 : le tableau des scores, par-dessus la partie ou le lancement.
+        if let Some(window) = self.client.scores_window(&self.catalog) {
+            clicked = super::scores::scores_window(ctx, &window, &self.catalog).or(clicked);
         }
         if let Some(deadline) = self.volume_save_at {
             let now = ctx.input(|input| input.time);
@@ -339,6 +344,17 @@ pub(super) fn score_window(
                 .clicked()
                 {
                     clicked = Some(window.new_game.command);
+                }
+                // Spec #74 C18 : à côté de « Nouvelle partie… ».
+                if shortcut_button(
+                    ui,
+                    &window.scores.label,
+                    window.scores.shortcut.as_deref(),
+                    catalog,
+                )
+                .clicked()
+                {
+                    clicked = Some(window.scores.command);
                 }
             });
         });
