@@ -2458,6 +2458,27 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Issue #114 : manche de nuit, la fenêtre du choix de la tactique ouverte ; prendre
+            // Préparation ouvre la fenêtre des cartes du deck.
+            name: "tactiques-preparation",
+            rngs: None,
+            events: tactics_decor(arcanum_core::TimeOfDay::Night, tactics_hand()),
+            check: |runner| {
+                let state = runner.state();
+                let after = done(
+                    state,
+                    Action::ChooseTactic {
+                        tactic: arcanum_core::Tactic::Preparation,
+                    },
+                );
+                assert!(
+                    legal_actions(&after, SOLO)
+                        .iter()
+                        .any(|action| matches!(action, Action::PrepareCard { .. }))
+                );
+            },
+        },
+        Prepared {
             // Spec 060, Q5 : la pioche de fin de tour arrêtée, la fenêtre de Longue Nuit ouverte.
             name: "tactiques-longue-nuit",
             rngs: None,

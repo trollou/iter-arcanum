@@ -325,8 +325,15 @@ pub(super) fn preparation_window(
             .preparation_choice
             .iter()
             .filter_map(|&card| {
-                index_of(legal_actions, &Action::PrepareCard { card })?;
-                Some(super::hand::window_card(card, catalog))
+                let index = index_of(legal_actions, &Action::PrepareCard { card })?;
+                Some(OfferCardView {
+                    take: Some(Button {
+                        label: catalog.text("offers.take"),
+                        command: Command::Play(index),
+                        shortcut: None,
+                    }),
+                    ..super::hand::window_card(card, catalog)
+                })
             })
             .collect(),
         close: None,
