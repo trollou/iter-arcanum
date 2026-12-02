@@ -211,4 +211,4 @@ Aucun.
 - **Q6 — Licence des textes du site.** Proposé : CC BY-SA 4.0 comme `assets/`, dit dans le pied de page et dans `NOTICE`
   (une ligne « `site/` : same licence as `assets/` »), sans nouveau fichier de licence.
 - **Q7 — Monstres de l'illustration.** Mathieu (2026-12-02) : un seul dragon, et un des mages du jeu. Proposé : dragon
-  de feu, mage de feu, minotaure, gorgone et golems, décrits en mots génériques. Reste : une couleur de cité imposée ?
+  de feu, mage de feu, minotaure, gorgone et golems, décrits en mots génériques. Cité blanche (Mathieu, 2026-12-02) : une cité aux murs blancs, décrite en mots génériques.
