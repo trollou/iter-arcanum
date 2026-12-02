@@ -10,7 +10,7 @@
 
 It runs on **Windows**, **Linux** and **macOS**, in **English** or **French** (your system language by default). **Menu > Preferences…** (**Ctrl+,**) changes the language, full screen and sound volumes.
 
-This is a work in progress, at its first public version (0.1.0): two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
+This is a work in progress, at version 0.2.0: two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
 
 > Unofficial, free and non-commercial fan project, not affiliated with or endorsed by WizKids or any publisher of Mage Knight. It contains no official artwork from the game. See [NOTICE](NOTICE).
 
@@ -52,7 +52,7 @@ Download the archive for your system from the [latest release](https://github.co
 
 Keep the `assets/` folder next to the executable: the game reads its texts, images and sounds from it (on macOS, they are inside the application). Preferences, saves and logs go to your user folders (see below), never next to the executable, so you can replace the folder with a newer version without losing anything.
 
-**On Windows**, code signing by the SignPath Foundation is in progress (see [Code signing policy](#code-signing-policy)): until it is in place, the executable is not signed, so Windows warns you:
+**On Windows**, the executable is not signed yet (see [Code signing policy](#code-signing-policy)), so Windows warns you:
 
 - SmartScreen shows "Windows protected your PC". Click **More info**, then **Run anyway**.
 - On Windows 11, Smart App Control blocks unsigned applications, with no per-application exception. You can only run such a version by turning it off (**Windows Security > App & browser control > Smart App Control settings**); decide whether you accept that for your computer.
@@ -145,7 +145,7 @@ For development (method, architecture, tests), see [`CLAUDE.md`](CLAUDE.md).
 
 ## Code signing policy
 
-Our application to the SignPath Foundation is in progress: no release is signed yet. Once it is accepted:
+No release is signed yet: the SignPath Foundation asks for a better-known project before accepting it, and we will apply again. Once it is accepted:
 
 Free code signing provided by SignPath.io, certificate by SignPath Foundation.
 
