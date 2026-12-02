@@ -592,10 +592,20 @@ fn paint_base(painter: &egui::Painter, overlay: &Overlay, color: Color32, tint: 
     paint_figure_base(painter, overlay.foot, overlay.rect.width(), color * tint);
 }
 
+fn figure_base_radius(width: f32) -> Vec2 {
+    vec2(0.42, 0.42 * BOARD_TILT * 0.45) * width
+}
+
+/// Ce que le socle d'une figurine de cette largeur dépasse sous son pied, trait compris : la
+/// place à lui laisser sous la figurine d'une carte d'ennemi (issue #116).
+pub(super) fn figure_base_overhang(width: f32) -> f32 {
+    figure_base_radius(width).y * 0.6 + 1.5
+}
+
 /// Le disque d'un socle, aplati par l'inclinaison du plateau, pour une figurine de cette largeur
 /// posée sur ce pied ; repris sous la figurine des cartes d'ennemis (spec #14, C13).
 pub(super) fn paint_figure_base(painter: &egui::Painter, foot: Pos2, width: f32, fill: Color32) {
-    let radius = vec2(0.42, 0.42 * BOARD_TILT * 0.45) * width;
+    let radius = figure_base_radius(width);
     let center = foot - vec2(0.0, radius.y * 0.4);
     painter.add(egui::epaint::EllipseShape {
         center,
