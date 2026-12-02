@@ -456,7 +456,7 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur de chaque partie. |
+| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur humain de ce poste dans chaque partie. |
 | Fichier des scores | `scores.json` | Fichier JSON du tableau, dans le dossier des scores (`ARCANUM_SCORES_DIR`, `scores/` du dépôt lancé par cargo, sinon du dossier de données). |
 | Partie inscrite | `ScoreRecord` | Ce que le fichier garde d'une partie terminée. |
 | Identifiant de partie | `GameId` | Texte tiré à la nouvelle partie, écrit dans ses sauvegardes ; une partie ne s'inscrit qu'une fois. |

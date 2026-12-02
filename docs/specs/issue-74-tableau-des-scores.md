@@ -1,6 +1,6 @@
 # #74 — Tableau des scores
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-02 : Q1 à Q4 comme proposé, Q5 précisée)
 - Issue : #74 (milestone v0.2.0, Effort High : spec codée en deux fils, persistance et session puis écran)
 - Dépend de : spec 063 et 064 (fin de partie, décompte final, `FinalScore`), spec 024 (sauvegardes, `SaveGame`), spec #52
   (migration des sauvegardes), spec 080 (fichier tolérant, écriture sûre, dossiers), spec 074 (Menu), spec 078 (écran de
@@ -50,7 +50,7 @@ Termes ajoutés au glossaire (nouvelle section « Tableau des scores (spec #74) 
 
 | Français | Code | Sens |
 |---|---|---|
-| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur de chaque partie. |
+| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur humain de ce poste dans chaque partie. |
 | Fichier des scores | `scores.json` | Fichier JSON du tableau, dans le dossier des scores. |
 | Partie inscrite | `ScoreRecord` | Ce que le fichier garde d'une partie terminée. |
 | Identifiant de partie | `GameId` | Texte tiré à la nouvelle partie, écrit dans ses sauvegardes ; une partie ne s'inscrit qu'une fois. |
@@ -70,7 +70,7 @@ Termes ajoutés au glossaire (nouvelle section « Tableau des scores (spec #74) 
       "dummy_hero": "Goldyx",
       "outcome": "Accomplished",
       "players": [
-        { "hero": "Tovak", "human": true, "rank": 1, "total": 187, "score": { "fame": 120, "crystals": 4, "…": "…" } }
+        { "hero": "Tovak", "rank": 1, "total": 187, "score": { "fame": 120, "crystals": 4, "…": "…" } }
       ]
     }
   ]
@@ -81,7 +81,8 @@ Termes ajoutés au glossaire (nouvelle section « Tableau des scores (spec #74) 
   `scenario` (`ScenarioId`), `played_seconds`, `dummy_hero` (`Option<Hero>` : le héros du fantôme, `PlayerView::dummy`),
   `outcome` (`Accomplished` ou `Failed` pour un scénario de conquête, d'après `ConquestScore::all_conquered` comme la fenêtre
   de fin ; absent sinon), `players`.
-- **Un joueur** (`ScoreRecordPlayer`) : `hero`, `human` (toujours vrai en solo ; faux pour un futur joueur automatique),
+- **Un joueur** (`ScoreRecordPlayer`), **seulement les joueurs humains de ce poste** (Q5) : un joueur automatique ou un
+  futur joueur en réseau n'a pas de ligne, mais compte pour la place des autres. Champs : `hero`,
   `rank` (place à la fin, 1 en solo ; Epic #30 dira comment départager), `total` (le score final tel qu'affiché à la fin,
   gardé même si le calcul change plus tard) et `score` (le `FinalScore` complet, `conquest` compris, pour le détail).
   **Compétitif prévu dès maintenant** (Mathieu) : plusieurs joueurs par partie, chacun sa place et son score ; la spec ne
@@ -199,7 +200,7 @@ Conquête en solitaire menées à leur fin, specs 063 et 064), le bac à sable d
 - **C18** — Le Menu a un élément « Tableau des scores… » entre « À propos… » et le séparateur de Quitter, toujours actif,
   sans touche ; l'écran de lancement a un bouton du même libellé à côté de « Préférences… » ; la fenêtre de fin a un bouton
   « Tableau des scores… » à côté de « Nouvelle partie… » (`scores_window_is_reachable`).
-- **C19** — Trois parties inscrites (dates, scénarios et héros différents) : la fenêtre a une ligne par joueur de chaque
+- **C19** — Trois parties inscrites (dates, scénarios et héros différents) : la fenêtre a une ligne par joueur humain de chaque
   partie, colonnes dans l'ordre Date, Scénario, Héros, Joueur fantôme, Résultat, Score, Durée, triées par date décroissante
   (`scores_window_lists_games_newest_first`).
 - **C20** — Texte des cellules : date « 2026-12-01 21:14 » (`display_date`, spec 024), scénario et héros par leurs clés
@@ -303,18 +304,18 @@ Aucun (Q4). Échap ferme la fenêtre, comme les autres (C25).
 
 ## Hors périmètre
 
-- Colonnes et classement des parties à plusieurs joueurs : le format les prévoit (`players`, `rank`, `human`), l'écran les
+- Colonnes et classement des parties à plusieurs joueurs : le format les prévoit (`players`, `rank`), l'écran les
   montrera avec l'Epic #30.
 - Effacer, exporter ou partager le tableau.
 - Mettre en valeur la ligne de la partie qui vient de finir.
 
 ## Questions ouvertes
 
-- **Q1** — Le bac à sable n'a pas de décompte : proposé de ne pas l'inscrire. Ou l'inscrire sans score ?
-- **Q2** — Temps de jeu : proposé de ne compter que la fenêtre active (une partie laissée ouverte la nuit ne compte pas).
-  Ou tout le temps où la partie est ouverte ?
-- **Q3** — Filtres de Date, Score et Durée : proposé des listes de périodes et de seuils fixes (C23), plus simples à l'écran
-  que des champs « de … à … ». Ça convient ?
-- **Q4** — Pas de touche proposée pour ouvrir le tableau. En faut-il une (Ctrl+T, libre) ?
-- **Q5** — Une ligne par joueur de chaque partie (en compétitif, une partie à trois joueurs donnera trois lignes, chacune
-  avec sa place) : filtrer par héros montre alors les scores de ce héros. Ou une ligne par partie avec tous les joueurs ?
+Aucune. Décisions de Mathieu (2026-12-02) :
+
+- **Q1** — Le bac à sable, sans décompte, ne s'inscrit pas (C16).
+- **Q2** — Le temps de jeu ne compte que la fenêtre active (C10).
+- **Q3** — Filtres de Date, Score et Durée par listes fixes de périodes et de seuils (C23).
+- **Q4** — Pas de touche pour ouvrir le tableau.
+- **Q5** — Seuls les joueurs humains jouant sur ce poste sont inscrits, une ligne chacun : cela exclut à terme les joueurs
+  automatiques et les joueurs en réseau, et inclut les joueurs d'une partie compétitive ou coopérative sur le même poste.
