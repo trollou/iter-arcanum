@@ -23,6 +23,7 @@ use super::images::{
     feature_image, figure_image, flag_image, hero_color, hero_figure_image, relief_image,
     terrain_color, terrain_image,
 };
+use super::site_call::{call_progress, call_scale, is_site_button};
 
 /// Sous ce zoom, pictogrammes, jetons et figurine sont illisibles : on ne les dessine pas.
 pub const OVERLAY_MIN_ZOOM: f32 = 16.0;
@@ -396,6 +397,8 @@ pub struct BoardAction {
     pub button: BoardActionButton,
     pub center: Pos2,
     pub radius: f32,
+    /// Spec #101 : opacité du halo doré de l'appel, 0 sans appel.
+    pub halo: f32,
 }
 
 /// Direction de la voisine de l'autre côté de l'arête `k` (du sommet `k` au sommet `k + 1`).
@@ -800,7 +803,9 @@ pub fn animation_time(time: f64, scale: f64) -> f64 {
 /// (spec #5, C11), et animations permises (C14).
 pub fn board_animated(input: &BoardInput<'_>) -> bool {
     input.animations
-        && ((input.hero.is_some() && input.figure.is_some()) || departing(input).next().is_some())
+        && ((input.hero.is_some() && input.figure.is_some())
+            || departing(input).next().is_some()
+            || call_progress(input).is_some())
 }
 
 /// Les ennemis en train de s'effacer, chacun avec la part de sa hauteur et de son opacité qui
@@ -819,7 +824,7 @@ fn departing<'a>(input: &BoardInput<'a>) -> impl Iterator<Item = (&'a DepartingE
 
 /// Où est la figurine pendant son glissement, en unités du plateau (spec 075, C35) : entre deux
 /// cases du trajet ; `None` une fois arrivée, ou si le trajet ne mène pas à sa case (L6).
-fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
+pub(super) fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
     // C14 : sans animations, la figurine est aussitôt sur sa case.
     let walk = input.walk.filter(|_| input.animations)?;
     let figure = input.figure?;
@@ -924,6 +929,7 @@ fn place_actions(input: &BoardInput<'_>) -> Vec<BoardAction> {
         }
     }
     keep_inside(&mut rows);
+    let call = call_progress(input);
     let mut placed: Vec<usize> = vec![0; rows.len()];
     input
         .actions
@@ -937,10 +943,16 @@ fn place_actions(input: &BoardInput<'_>) -> Vec<BoardAction> {
             let place = placed[row];
             placed[row] += 1;
             let offset = (place as f32 - (count as f32 - 1.0) / 2.0) * spacing;
+            // Spec #101 : les boutons de site pulsent pendant l'appel, sans bouger de leur place.
+            let (scale, halo) = match call.filter(|_| is_site_button(button)) {
+                Some(progress) => (call_scale(progress), (1.0 - progress) as f32),
+                None => (1.0, 0.0),
+            };
             BoardAction {
                 button: button.clone(),
                 center: center + vec2(offset, 0.0),
-                radius,
+                radius: radius * scale,
+                halo,
             }
         })
         .collect()

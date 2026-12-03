@@ -145,7 +145,10 @@ fn site_buttons_settle_after_call() {
 fn challenge_button_is_not_called() {
     let catalog = french();
     let screen = board_at(CALLED + 0.25, true, &catalog);
-    assert!(radius_of(&screen, BoardActionKind::Interact) > RADIUS, "appel en cours");
+    assert!(
+        radius_of(&screen, BoardActionKind::Interact) > RADIUS,
+        "appel en cours"
+    );
     assert_eq!(radius_of(&screen, BoardActionKind::Challenge), RADIUS);
 }
 

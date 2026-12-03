@@ -27,5 +27,5 @@ pub use screen::{
     WALK_STEP_SECONDS, animation_repaint, animation_scale, animation_time, board_animated,
     board_screen,
 };
-pub use site_call::{SITE_CALL_SECONDS, SiteCall};
 pub(crate) use screen::{feature_key, terrain_key};
+pub use site_call::{SITE_CALL_SECONDS, SiteCall};

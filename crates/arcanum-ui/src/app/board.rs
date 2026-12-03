@@ -183,7 +183,7 @@ impl IterArcanumApp {
             .filter(|menu| menu.open)
             .map(|menu| menu.hex)
             .or(game_screen.site_prompt_hex);
-        let input = BoardInput {
+        let mut input = BoardInput {
             map,
             figure: view.figure,
             hero: view.hero,
@@ -223,6 +223,8 @@ impl IterArcanumApp {
             destinations: &game_screen.cast_destinations,
             site_call: None,
         };
+        // Spec #101 : l'appel commence quand des boutons de site apparaissent, figurine arrivée.
+        input.site_call = self.site_call.update(&input);
         let screen = board_screen(&input, &self.catalog);
         // L7 : au plus 30 images par seconde, et seulement avec le focus ; rien sans animations
         // (spec #5, C14).
@@ -435,6 +437,14 @@ impl IterArcanumApp {
         } else {
             (fill.gamma_multiply(0.6), COST_BADGE_DIMMED)
         };
+        // Spec #101 : le halo doré de l'appel, qui s'efface.
+        if action.halo > 0.0 {
+            painter.circle_stroke(
+                action.center,
+                action.radius + 4.0,
+                Stroke::new(3.0, CHOICE_STROKE.gamma_multiply(action.halo)),
+            );
+        }
         painter.circle(action.center, action.radius, fill, Stroke::new(2.0, stroke));
         let icon = Rect::from_center_size(action.center, Vec2::splat(action.radius * 1.35));
         match self.paint_of(
