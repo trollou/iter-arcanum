@@ -1493,6 +1493,8 @@ fn hover_lines(
         // Le jeton remplace le symbole imprimé (spec 030, C23).
         lines.push(terrain);
         lines.extend(token_lines(token, catalog));
+        // Issue #158 : on n'y entre pas ; il se provoque ou se défie depuis une voisine.
+        lines.push(catalog.text("board.hover.rampaging"));
     } else if let Some(city) = input.cities.get(&hex) {
         // Spec 062, Q3 : tout ce qui concerne une cité se lit dans son infobulle (C37).
         lines.extend(city_tooltip_lines(
