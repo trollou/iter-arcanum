@@ -18,7 +18,7 @@ use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
-use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialStep};
+use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep};
 use crate::{
     CardChoiceWindow, CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice,
     EndTurnChoice, FrameOutcome, GameScreen, HumanHandle, LoadWindow, ManaChoice, MenuBar,
@@ -254,6 +254,11 @@ impl GameSession {
         } else {
             self.runner.undo_status()
         }
+    }
+
+    /// Spec #156 : la bulle de l'étape en cours, `None` hors tutoriel.
+    pub fn tutorial_bubble(&self, _catalog: &Catalog) -> Option<TutorialBubble> {
+        None
     }
 
     /// Spec #156 : l'étape du tutoriel en cours, du script.

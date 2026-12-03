@@ -7,8 +7,8 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, NewGameScreen, NewGameSheet, NewGameStep, StepKind,
-    TUTORIAL_SCRIPT, repository_assets_dir,
+    ClientSession, Command, GameSession, MenuItem, NewGameScreen, NewGameSheet, NewGameStep,
+    Shortcut, StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialTarget, repository_assets_dir,
     tutorial_config,
 };
 
@@ -615,4 +615,162 @@ fn only_first_reconnaissance_has_a_tutorial() {
     assert!(screen.heroes.iter().all(|hero| hero.enabled));
     client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
     assert!(form_screen(&client).tutorial.expect("case").checked);
+}
+
+// ── Bulle, surlignage, Menu, Entrée ─────────────────────────────────────────────────────────
+
+fn english() -> Catalog {
+    Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("en".into()),
+    )
+    .expect("fichier de langue du dépôt")
+}
+
+fn bubble(session: &GameSession) -> TutorialBubble {
+    session.tutorial_bubble(&french()).expect("une bulle")
+}
+
+fn stamina(copy: u16) -> CardId {
+    CardId::new(DeedCard::Basic(Stamina), copy)
+}
+
+/// Interface : la bulle de B1 a l'avancement, le texte, « Suivant » (Entrée) et « Quitter le
+/// tutoriel », et aucune cible (bulle au centre).
+#[test]
+fn welcome_bubble_has_next_and_quit() {
+    let bubble = bubble(&tutorial_session());
+    assert_eq!(bubble.progress, "Tutoriel : 1/35");
+    assert!(
+        bubble.text.starts_with("Vous êtes un Mage Knight"),
+        "{}",
+        bubble.text
+    );
+    let next = bubble.next.expect("Suivant");
+    assert_eq!(next.label, "Suivant");
+    assert_eq!(next.command, Command::TutorialNext);
+    assert_eq!(next.shortcut.as_deref(), Some("Entrée"));
+    assert_eq!(bubble.quit.label, "Quitter le tutoriel");
+    assert_eq!(bubble.quit.command, Command::QuitTutorial);
+    assert_eq!(bubble.targets, []);
+}
+
+/// C18 : la dernière bulle a « Terminer le tutoriel ».
+#[test]
+fn last_bubble_finishes_the_tutorial() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    let bubble = bubble(&session);
+    assert_eq!(bubble.progress, "Tutoriel : 35/35");
+    assert_eq!(
+        bubble.next.map(|next| next.label).as_deref(),
+        Some("Terminer le tutoriel")
+    );
+    assert_eq!(bubble.targets, []);
+}
+
+/// Interface : une étape d'action n'a pas de « Suivant » ; en 1.3 la cible est la première
+/// Endurance, puis, la fenêtre du mana ouverte, le dé bleu (la seule action acceptée).
+#[test]
+fn mana_step_target_follows_the_window() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_3");
+    let first = bubble(&session);
+    assert_eq!(first.next, None);
+    assert_eq!(first.targets, [TutorialTarget::Card(stamina(2))]);
+    session.command(Command::ChooseMana {
+        card: stamina(2),
+        option: 0,
+        discard: None,
+    });
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::Play(0))]
+    );
+}
+
+/// Interface : en 1.5, l'autre Endurance, puis le village.
+#[test]
+fn move_step_target_goes_from_card_to_village() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_5");
+    assert_eq!(bubble(&session).targets, [TutorialTarget::Card(stamina(1))]);
+    play(&mut session, |action| is_card(action, Stamina));
+    assert_eq!(bubble(&session).targets, [TutorialTarget::Hex(hex(2, -3))]);
+}
+
+/// Interface : en fin de tour, « Finir le tour… », puis « Finir le tour » dans la fenêtre.
+#[test]
+fn end_turn_target_follows_the_window() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_10");
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::OpenEndTurn)]
+    );
+    session.command(Command::OpenEndTurn);
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::ConfirmEndTurn)]
+    );
+}
+
+/// Interface : chaque étape a une cible, sauf B1 et E1 (bulles au centre).
+#[test]
+fn every_step_but_welcome_and_end_has_a_target() {
+    let mut session = tutorial_session();
+    while let Some(step) = session.tutorial() {
+        let targets = bubble(&session).targets;
+        assert_eq!(
+            targets.is_empty(),
+            ["b1", "e1"].contains(&step.id),
+            "{} : {targets:?}",
+            step.id
+        );
+        if step.id == "e1" {
+            break;
+        }
+        follow(&mut session);
+    }
+}
+
+/// Libellés : chaque étape a son texte en français et en anglais.
+#[test]
+fn every_step_has_a_text_in_both_languages() {
+    for catalog in [french(), english()] {
+        for step in &TUTORIAL_SCRIPT {
+            let key = format!("tutorial.step.{}", step.id);
+            assert!(catalog.keys().contains(&key), "{key}");
+        }
+    }
+}
+
+/// Raccourcis : Entrée vaut « Suivant », puis « Terminer le tutoriel ».
+#[test]
+fn enter_follows_the_bubble() {
+    let mut session = tutorial_session();
+    session.shortcut(Shortcut::Confirm);
+    assert_eq!(step_id(&session), Some("t1"));
+    follow_to(&mut session, "e1");
+    session.shortcut(Shortcut::Confirm);
+    assert_eq!(session.tutorial_step(), None);
+}
+
+/// C19 : le Menu a « Quitter le tutoriel » pendant le tutoriel, et plus après.
+#[test]
+fn menu_quits_the_tutorial() {
+    let catalog = french();
+    let mut session = tutorial_session();
+    let quit = |session: &GameSession| {
+        session.menu_bar(&catalog).items.into_iter().find_map(|item| match item {
+            MenuItem::Entry(entry) if entry.command == Command::QuitTutorial => Some(entry),
+            _ => None,
+        })
+    };
+    let entry = quit(&session).expect("ligne du Menu");
+    assert_eq!(entry.label, "Quitter le tutoriel");
+    assert!(entry.enabled);
+    session.command(entry.command);
+    assert_eq!(quit(&session), None);
+    assert_eq!(session.tutorial_bubble(&catalog), None);
 }

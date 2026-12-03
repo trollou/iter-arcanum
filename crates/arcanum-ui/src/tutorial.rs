@@ -391,3 +391,41 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 35] = [
         kind: StepKind::Finish,
     },
 ];
+
+/// L'élément de l'écran que surligne une étape (spec #156, Interface) ; l'écran relève, en le
+/// dessinant, le rectangle de chaque élément qui correspond.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TutorialTarget {
+    /// Toute la main.
+    Hand,
+    /// Une carte de la main.
+    Card(arcanum_core::CardId),
+    /// L'avancement du tour (spec #159).
+    TurnProgress,
+    /// Une case du plateau (ennemi, site, emplacement à explorer).
+    Hex(Hex),
+    /// Une unité de la zone des unités.
+    Unit(Unit),
+    /// La barre des phases du combat.
+    CombatPhases,
+    /// Les compétences de la fenêtre du niveau pair.
+    LevelSkills,
+    /// L'offre d'actions avancées de la même fenêtre.
+    LevelOffer,
+    /// Un bouton, par sa commande (`Play(0)` : la seule action acceptée).
+    Button(crate::Command),
+}
+
+/// La bulle de l'étape en cours, déjà traduite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TutorialBubble {
+    /// « Tutoriel : 7/35 ».
+    pub progress: String,
+    pub text: String,
+    /// « Suivant » ou « Terminer le tutoriel » (touche Entrée) ; aucun pendant une action.
+    pub next: Option<crate::Button>,
+    /// « Quitter le tutoriel », toujours là.
+    pub quit: crate::Button,
+    /// Les éléments surlignés ; vide : bulle au centre.
+    pub targets: Vec<TutorialTarget>,
+}
