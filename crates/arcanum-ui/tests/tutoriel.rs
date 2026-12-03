@@ -718,6 +718,24 @@ fn end_turn_target_follows_the_window() {
     );
 }
 
+/// Interface, 2.16 : la compétence encadrée, la cible passe à l'offre, où « Prendre » la confirme.
+#[test]
+fn level_skill_target_moves_to_the_offer_once_framed() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s2_16");
+    assert_eq!(bubble(&session).targets, [TutorialTarget::LevelSkills]);
+    let skill = session
+        .legal_actions()
+        .iter()
+        .find_map(|action| match action {
+            Action::ChooseSkill { skill } => Some(*skill),
+            _ => None,
+        })
+        .expect("une compétence offerte");
+    session.command(Command::SelectSkill(skill));
+    assert_eq!(bubble(&session).targets, [TutorialTarget::LevelOffer]);
+}
+
 /// Interface : chaque étape a une cible, sauf B1 et E1 (bulles au centre).
 #[test]
 fn every_step_but_welcome_and_end_has_a_target() {
