@@ -182,19 +182,42 @@ pub(super) fn boost_hand_card(
                     options.push(target.option);
                 }
             }
+            // Spec #6 : Effet maximum choisit sa cible sans option, choisie à chaque répétition.
+            let repeat = match leading_effect(choice) {
+                Some(Effect::Repeat(times)) => {
+                    options.truncate(1);
+                    Some(catalog.format("maximal.pick", &[("times", &times.to_string())]))
+                }
+                _ => None,
+            };
             // Spec 073 (C19 bis) : dans le bloc renforcé, gratuites, bonus compris ; Effet maximum
             // de base, dans le bloc de base (spec 056).
             if !options.is_empty() {
                 let buttons = options
                     .into_iter()
                     .map(|option| {
-                        let boosted = boosted_effect(choice, card, option);
+                        let (face, tooltip) = match &repeat {
+                            Some(text) => (EffectFace::Text(text.clone()), text.clone()),
+                            None => (
+                                boosted_effect(choice, card, option).map_or_else(
+                                    || EffectFace::Text(String::new()),
+                                    |effect| effect_face(effect, catalog),
+                                ),
+                                catalog.format(
+                                    "concentration.button",
+                                    &[
+                                        ("card", &card_name(choice.card, catalog)),
+                                        (
+                                            "effect",
+                                            &boosted_effect_text(choice, card, option, catalog),
+                                        ),
+                                    ],
+                                ),
+                            ),
+                        };
                         EffectButton {
                             condition: None,
-                            face: boosted.map_or_else(
-                                || EffectFace::Text(String::new()),
-                                |effect| effect_face(effect, catalog),
-                            ),
+                            face,
                             mark: None,
                             color: None,
                             command: Some(boost_command(
@@ -206,16 +229,7 @@ pub(super) fn boost_hand_card(
                                     ..*choice
                                 },
                             )),
-                            tooltip: catalog.format(
-                                "concentration.button",
-                                &[
-                                    ("card", &card_name(choice.card, catalog)),
-                                    (
-                                        "effect",
-                                        &boosted_effect_text(choice, card, option, catalog),
-                                    ),
-                                ],
-                            ),
+                            tooltip,
                         }
                     })
                     .collect();

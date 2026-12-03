@@ -295,6 +295,53 @@ struct Prepared {
     check: fn(&GameRunner),
 }
 
+/// Spec #6 : Tovak sur la plaine à l'O du village, de jour, hors combat ; Effet maximum, Instinct,
+/// Concentration, Tranquillité, Marche et Endurance en main, le deck de départ derrière ; un
+/// cristal rouge.
+fn maximal_effect_decor() -> Vec<Event> {
+    let mut events = Sandbox {
+        hero: arcanum_core::Hero::Tovak,
+        figure: Some(PLAIN_W),
+        hand: vec![
+            advanced(arcanum_core::AdvancedAction::MaximalEffect),
+            card(Instinct, 1),
+            card(Concentration, 1),
+            card(Tranquility, 1),
+            card(March, 1),
+            card(Stamina, 1),
+        ],
+        ..Sandbox::default()
+    }
+    .events();
+    events.push(Event::CrystalGained {
+        player: SOLO,
+        color: BasicColor::Red,
+    });
+    turn_start(events)
+}
+
+/// Effet maximum renforcé se joue avec Concentration et avec Instinct.
+fn maximal_effect_check(runner: &GameRunner) {
+    use arcanum_core::CardPlay;
+    let maximal = advanced(arcanum_core::AdvancedAction::MaximalEffect);
+    let strong_targets: Vec<CardId> = legal_actions(runner.state(), SOLO)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::PlayCard {
+                card,
+                play:
+                    CardPlay::Strong {
+                        with: Some(target), ..
+                    },
+            } if card == maximal => Some(target.card),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(runner.state().hero(SOLO), Some(arcanum_core::Hero::Tovak));
+    assert!(strong_targets.contains(&card(Concentration, 1)));
+    assert!(strong_targets.contains(&card(Instinct, 1)));
+}
+
 /// Spec 044, issue privée 131 : la fenêtre de la couleur du cristal est longue à atteindre en jouant (deux
 /// monstres marron dans le même combat) ; la partie s'arrête donc juste devant. Sombre Terrier
 /// conquis ce tour (ses jetons vaincus), Marche jouée de côté, fin du tour lancée avec la graine 15 :
@@ -1966,6 +2013,22 @@ fn prepared() -> Vec<Prepared> {
                     CardPlay::Basic { discard: Some(destroyed), .. } if *destroyed == card(Rage, 1)
                 )));
             },
+        },
+        Prepared {
+            // Spec #6 : Tovak de jour, hors combat, Effet maximum avec Instinct, Concentration,
+            // Tranquillité, Marche, Endurance ; un cristal rouge pour Effet maximum renforcé.
+            name: "effet-maximum",
+            rngs: None,
+            events: maximal_effect_decor(),
+            check: maximal_effect_check,
+        },
+        Prepared {
+            // Spec #6 : même départ, pour Effet maximum renforcé avec Instinct (C1), une seule
+            // Effet maximum se jouant par partie.
+            name: "effet-maximum-instinct",
+            rngs: None,
+            events: maximal_effect_decor(),
+            check: maximal_effect_check,
         },
         Prepared {
             // Spec 054 : de nuit, assaut de la tour de mage défendue par des Mages de feu (combat

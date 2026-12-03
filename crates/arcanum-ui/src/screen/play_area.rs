@@ -329,7 +329,7 @@ pub(super) fn played_line(
     let card = card_name(played.card, catalog);
     // Spec 053 : une option sans points se nomme par le texte écrit de la carte.
     let strong = played.play.is_strong();
-    let effect = repeated_text(played, strong, catalog)
+    let effect = repeated_text(played.card, view, catalog)
         .unwrap_or_else(|| card_option_label(played.card, played.effect, strong, None, catalog));
     let text = match played.play {
         CardPlay::Sideways(_) | CardPlay::SidewaysSkill { .. } => catalog.format(
@@ -443,32 +443,6 @@ pub(super) fn played_line(
         text,
         tooltip: played_tooltip(played.card, catalog),
     })
-}
-
-/// Effet maximum : la cible détruite et l'effet obtenu, « Marche 3 fois (Mouvement 6), détruite »
-/// (issue privée 235) ; `None` pour toute autre carte.
-fn repeated_text(played: &PlayedCard, strong: bool, catalog: &Catalog) -> Option<String> {
-    let (CardPlay::Basic {
-        with: Some(target), ..
-    }
-    | CardPlay::Strong {
-        with: Some(target), ..
-    }) = played.play
-    else {
-        return None;
-    };
-    let Effect::Repeat(times) = played.effect else {
-        return None;
-    };
-    let effect = option_effect_of(target.card, target.option, strong)?.repeated(times);
-    Some(catalog.format(
-        "play_area.repeated",
-        &[
-            ("target", &card_name(target.card, catalog)),
-            ("times", &times.to_string()),
-            ("effect", &effect_text(effect, catalog)),
-        ],
-    ))
 }
 
 /// Le nom de la carte jouée, son effet de base et son effet renforcé (spec 073, C27).

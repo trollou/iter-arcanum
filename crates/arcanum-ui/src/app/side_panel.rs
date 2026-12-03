@@ -10,8 +10,8 @@ use super::widgets::card_color;
 use super::widgets::color_swatch;
 use super::windows::{
     altar_window, card_choice_window, crystal_window, level_choice_window, meditation_window,
-    offers_window, reclaim_window, score_window, tactic_decision_window, tactic_window,
-    token_window,
+    offers_window, reclaim_window, repetition_window, score_window, tactic_decision_window,
+    tactic_window, token_window,
 };
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
@@ -355,6 +355,12 @@ impl IterArcanumApp {
         // Spec 056 : le choix en attente de Rituel de sang renforcé.
         if let Some(window) = &screen.blood_ritual
             && let Some(command) = token_window(ui.ctx(), window, &self.catalog)
+        {
+            clicked = Some(command);
+        }
+        // Spec #6 : les répétitions de l'Effet maximum en cours.
+        if let Some(window) = &screen.repetition
+            && let Some(command) = repetition_window(ui.ctx(), window, &self.catalog)
         {
             clicked = Some(command);
         }
