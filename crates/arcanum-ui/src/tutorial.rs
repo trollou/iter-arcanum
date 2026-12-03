@@ -69,6 +69,8 @@ const VILLAGE: Hex = Hex::new(2, -3);
 const WOLF_RIDERS: Hex = Hex::new(3, -3);
 const MINE: Hex = Hex::new(4, -4);
 const NEW_TILE: Hex = Hex::new(4, -5);
+const PROWLERS: Hex = Hex::new(1, -4);
+const KEEP: Hex = Hex::new(5, -6);
 
 /// Le jeu de la carte `card` de la main, si l'action en est un.
 fn play_of(action: &Action, card: BasicAction) -> Option<&CardPlay> {
@@ -428,4 +430,62 @@ pub struct TutorialBubble {
     pub quit: crate::Button,
     /// Les éléments surlignés ; vide : bulle au centre.
     pub targets: Vec<TutorialTarget>,
+}
+
+/// La première carte `card` de la main.
+fn card_target(view: &PlayerView, card: BasicAction) -> Option<TutorialTarget> {
+    view.hand
+        .iter()
+        .find(|id| id.card() == DeedCard::Basic(card))
+        .map(|id| TutorialTarget::Card(*id))
+}
+
+/// Les cibles de l'étape `id` hors des fenêtres de choix (spec #156, tableau « Le script ») ;
+/// la session y substitue le bouton de la fenêtre ouverte.
+pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
+    use TutorialTarget::{Button, CombatPhases, Hand, Hex as At, LevelOffer, LevelSkills};
+    let accepted = Button(crate::Command::Play(0));
+    let cards = |cards: &[BasicAction]| -> Vec<TutorialTarget> {
+        cards
+            .iter()
+            .filter_map(|card| card_target(view, *card))
+            .collect()
+    };
+    let card_or = |card: BasicAction, then: TutorialTarget| {
+        vec![card_target(view, card).unwrap_or(then)]
+    };
+    match id {
+        "s1_1" => vec![Hand],
+        "s1_2" => vec![TutorialTarget::TurnProgress],
+        "s1_3" => cards(&[BasicAction::Stamina]),
+        "s1_4" => vec![At(WOLF_RIDERS), At(PROWLERS)],
+        "s1_5" => card_or(BasicAction::Stamina, At(VILLAGE)),
+        "s1_7" => cards(&[BasicAction::Threaten]),
+        "s1_8" => card_or(
+            BasicAction::Tranquility,
+            card_target(view, BasicAction::ManaDraw).unwrap_or(accepted),
+        ),
+        "s1_10" | "s2_15" | "s3_5" => vec![Button(crate::Command::OpenEndTurn)],
+        "s2_1" | "s2_8" => vec![TutorialTarget::Unit(Unit::Peasants)],
+        "s2_2" => vec![At(WOLF_RIDERS), accepted],
+        "s2_3" => vec![CombatPhases],
+        "s2_6" => cards(&[BasicAction::ColdToughness]),
+        "s2_7" | "s2_12" => cards(&[BasicAction::Rage]),
+        "s2_16" => vec![LevelSkills],
+        "s2_17" => vec![LevelOffer],
+        "s3_1" => [cards(&[BasicAction::March]), vec![At(NEW_TILE)]].concat(),
+        "s3_2" => vec![At(NEW_TILE)],
+        "s3_3" => vec![At(KEEP), At(MINE)],
+        "s3_4" => {
+            let left = cards(&[
+                BasicAction::March,
+                BasicAction::Swiftness,
+                BasicAction::Instinct,
+            ]);
+            if left.is_empty() { vec![At(MINE)] } else { left }
+        }
+        "b1" | "e1" => Vec::new(),
+        // t1, 1.6, 1.9 et les boutons du combat : la seule action acceptée.
+        _ => vec![accepted],
+    }
 }

@@ -699,11 +699,12 @@ fn move_step_target_goes_from_card_to_village() {
     assert_eq!(bubble(&session).targets, [TutorialTarget::Hex(hex(2, -3))]);
 }
 
-/// Interface : en fin de tour, « Finir le tour… », puis « Finir le tour » dans la fenêtre.
+/// Interface : en fin de tour, « Finir le tour… », puis « Finir le tour » dans la fenêtre (en
+/// 2.15 : en 1.10, la main est vide et le premier bouton finit le tour).
 #[test]
 fn end_turn_target_follows_the_window() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "s1_10");
+    follow_to(&mut session, "s2_15");
     assert_eq!(
         bubble(&session).targets,
         [TutorialTarget::Button(Command::OpenEndTurn)]

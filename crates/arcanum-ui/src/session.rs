@@ -18,7 +18,8 @@ use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
-use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep};
+use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep, TutorialTarget};
+use crate::{Button, MenuEntry, MenuItem, shortcut_label};
 use crate::{
     CardChoiceWindow, CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice,
     EndTurnChoice, FrameOutcome, GameScreen, HumanHandle, LoadWindow, ManaChoice, MenuBar,
@@ -257,8 +258,46 @@ impl GameSession {
     }
 
     /// Spec #156 : la bulle de l'étape en cours, `None` hors tutoriel.
-    pub fn tutorial_bubble(&self, _catalog: &Catalog) -> Option<TutorialBubble> {
-        None
+    pub fn tutorial_bubble(&self, catalog: &Catalog) -> Option<TutorialBubble> {
+        let index = self.tutorial?;
+        let step = TUTORIAL_SCRIPT.get(index)?;
+        let next = match step.kind {
+            StepKind::Next => Some("tutorial.next"),
+            StepKind::Finish => Some("tutorial.finish"),
+            StepKind::Action { .. } => None,
+        };
+        Some(TutorialBubble {
+            progress: catalog.format(
+                "tutorial.progress",
+                &[
+                    ("step", &(index + 1).to_string()),
+                    ("count", &TUTORIAL_SCRIPT.len().to_string()),
+                ],
+            ),
+            text: catalog.text(&format!("tutorial.step.{}", step.id)),
+            next: next.map(|key| Button {
+                label: catalog.text(key),
+                command: Command::TutorialNext,
+                shortcut: shortcut_label(Shortcut::Confirm, catalog),
+            }),
+            quit: Button {
+                label: catalog.text("tutorial.quit"),
+                command: Command::QuitTutorial,
+                shortcut: None,
+            },
+            targets: self.tutorial_targets(step),
+        })
+    }
+
+    /// Spec #156 : la cible suit la fenêtre de choix ouverte (le dé du mana, « Finir le tour »).
+    fn tutorial_targets(&self, step: &TutorialStep) -> Vec<TutorialTarget> {
+        match (&self.mode, step.kind) {
+            (_, StepKind::Next | StepKind::Finish) | (ScreenMode::Normal, _) => {
+                crate::tutorial::targets(step.id, &self.view())
+            }
+            (ScreenMode::EndingTurn(_), _) => vec![TutorialTarget::Button(Command::ConfirmEndTurn)],
+            _ => vec![TutorialTarget::Button(Command::Play(0))],
+        }
     }
 
     /// Spec #156 : l'étape du tutoriel en cours, du script.
@@ -549,7 +588,29 @@ impl GameSession {
     }
 
     pub(crate) fn menu_bar_with(&self, state: MenuState, catalog: &Catalog) -> MenuBar {
-        menu_bar(&self.view(), &self.controls(catalog), state, catalog)
+        let mut bar = menu_bar(&self.view(), &self.controls(catalog), state, catalog);
+        // Spec #156, C19 : « Quitter le tutoriel », après les commandes de la partie.
+        if self.tutorial.is_some() {
+            let at = bar
+                .items
+                .iter()
+                .position(|item| {
+                    matches!(item, MenuItem::Entry(entry) if entry.command == Command::OpenNewGame)
+                })
+                .map_or(bar.items.len(), |index| index + 1);
+            bar.items.insert(
+                at,
+                MenuItem::Entry(MenuEntry {
+                    label: catalog.text("tutorial.quit"),
+                    hint: None,
+                    shortcut: None,
+                    enabled: !state.new_game_open,
+                    checked: None,
+                    command: Command::QuitTutorial,
+                }),
+            );
+        }
+        bar
     }
 
     /// Fenêtre de chargement, si elle est ouverte.
@@ -1162,6 +1223,16 @@ impl GameSession {
         // Spec 063 : Échap ferme la fenêtre de fin, comme « Voir le plateau ».
         if shortcut == Shortcut::Cancel && !self.score_closed && self.view().final_score.is_some() {
             self.command(Command::CloseScore);
+            return;
+        }
+        // Spec #156 : Entrée vaut « Suivant » ou « Terminer le tutoriel » de la bulle.
+        if shortcut == Shortcut::Confirm
+            && matches!(
+                self.tutorial().map(|step| step.kind),
+                Some(StepKind::Next | StepKind::Finish)
+            )
+        {
+            self.command(Command::TutorialNext);
             return;
         }
         // Pendant une fenêtre de choix, Annuler, Enregistrer, Charger et Nouvelle partie gardent
