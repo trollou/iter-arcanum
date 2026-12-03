@@ -99,9 +99,17 @@ impl IterArcanumApp {
                                 texture,
                                 Vec2::splat(BUTTON_ICON),
                             ));
-                            match &button.mark {
-                                Some(mark) => egui::Button::image_and_text(image, mark.as_str()),
-                                None => egui::Button::image(image),
+                            // Issue #150 : la valeur d'une compétence, puis « ÷2 ».
+                            let text = [Some(button.value.as_str()), button.mark.as_deref()]
+                                .into_iter()
+                                .flatten()
+                                .filter(|text| !text.is_empty())
+                                .collect::<Vec<_>>()
+                                .join(" ");
+                            if text.is_empty() {
+                                egui::Button::image(image)
+                            } else {
+                                egui::Button::image_and_text(image, text)
                             }
                         }
                         None => egui::Button::new(button.label.as_str()),

@@ -119,7 +119,21 @@ fn offers_window_lists_the_three_offers() {
     // Une unité dit si elle est régulière, son coût et ses lieux de recrutement.
     let unit = &window.columns[2].cards[0];
     assert!(unit.lines.iter().any(|line| line.contains("Régulière")));
-    assert!(unit.lines.iter().any(|line| line.contains("Influence")));
+    // Issue #150 : le coût et l'armure avec leur icône.
+    assert!(
+        unit.lines
+            .iter()
+            .any(|line| line.starts_with("Coût : [[influence]]Influence ")),
+        "{:?}",
+        unit.lines
+    );
+    assert!(
+        unit.lines
+            .iter()
+            .any(|line| line.starts_with("[[armor]]Armure ")),
+        "{:?}",
+        unit.lines
+    );
 }
 
 // Choix de l'action avancée, la compétence du niveau déjà prise (partie sauvegardée entre les
