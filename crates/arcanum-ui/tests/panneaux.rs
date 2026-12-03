@@ -806,17 +806,19 @@ fn spent_tokens_shown() {
     );
 }
 
-// Spec 073 C27
+// Spec 073 C27, remplacé par la spec #98 C9 : le survol montre la carte entière (nom, effet de
+// base, effet renforcé), comme les fenêtres Offres, et non plus trois lignes de texte.
 #[test]
 fn played_card_tooltip() {
     let catalog = french();
     let march = card(March, 1);
     let state = done(&state_with(&[march]), option(march, 0));
     let screen = screen_of(&state, &catalog);
-    assert_eq!(
-        screen.play_area[0].tooltip,
-        "Marche\nMouvement 2\nRenforcé : Mouvement 4"
-    );
+    let whole = &screen.play_area[0].card_view;
+    assert_eq!(whole.name, "Marche");
+    assert_eq!(whole.lines.len(), 2);
+    assert!(whole.lines[0].contains("Mouvement 2"), "{:?}", whole.lines);
+    assert!(whole.lines[1].contains("Mouvement 4"), "{:?}", whole.lines);
 }
 
 /// Ces événements du joueur, appliqués dans l'ordre.

@@ -5,6 +5,7 @@ mod about;
 mod app;
 mod assets;
 mod board;
+mod card_flight;
 mod client;
 mod controls;
 mod departure;
@@ -52,6 +53,7 @@ pub use board::{
     hex_corners, illustration_paint, image_paint, image_uri, night_veil, point_to_hex,
     relief_image, svg_size, terrain_color, terrain_image, time_of_day_image,
 };
+pub use card_flight::{CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress};
 pub use client::{ClientSession, QuitWindow, WindowRequest, clock_seed};
 pub use controls::{
     ControlButton, Controls, LoadLine, LoadWindow, Notice, controls_screen, load_window_screen,
@@ -126,14 +128,14 @@ pub use screen::{
     GameScreen, GladeMenu, GladeOption, HandCard, HealingButton, HeroPortrait, IconLine,
     InProgressPanel, InventoryLine, LevelCard, LevelChoiceWindow, ManaChoice, ManaPrompt,
     MeditationCard, MeditationWindow, OfferCardView, OfferColumn, OffersWindow, PILE_CELL_GAP,
-    PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PhaseStep, PileCell, PlayedLine, PurchaseButton,
-    ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow, ScoreColumn, ScoreHeader, ScoreRow,
-    ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, SiteMenu,
-    SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie, SourceLine, StepState,
-    StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice,
-    TokenLine, TokenView, UnitLine, UnitsSection, combat_screen, discard_window,
-    dummy_discard_window, dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text,
-    game_screen, offers_window, offers_window_in, pile_cell_step,
+    PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PaidMana, PhaseStep, PileCell, PlayedLine,
+    PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow, ScoreColumn,
+    ScoreHeader, ScoreRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
+    SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie,
+    SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow,
+    TokenButton, TokenChoice, TokenLine, TokenView, UnitLine, UnitsSection, combat_screen,
+    discard_window, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
+    dummy_section_at, effect_text, game_screen, offers_window, offers_window_in, pile_cell_step,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, game_outcome, situation_of};

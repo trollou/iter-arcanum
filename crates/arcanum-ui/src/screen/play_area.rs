@@ -441,12 +441,32 @@ pub(super) fn played_line(
     Some(PlayedLine {
         color: card_color,
         text,
-        tooltip: played_tooltip(played.card, catalog),
+        card: played.card,
+        illustration: crate::Illustration {
+            family: crate::IllustrationFamily::Card,
+            id: "",
+        },
+        mana: paid_mana(played, view),
+        strong: false,
+        sideways: None,
+        card_view: OfferCardView {
+            name: String::new(),
+            color: None,
+            lines: Vec::new(),
+            take: None,
+            mark: None,
+            illustration: crate::Illustration {
+                family: crate::IllustrationFamily::Card,
+                id: "",
+            },
+            uses: Vec::new(),
+            strong_heading: String::new(),
+            strong_colors: Vec::new(),
+        },
     })
 }
 
-/// Le nom de la carte jouée, son effet de base et son effet renforcé (spec 073, C27).
-fn played_tooltip(card: CardId, catalog: &Catalog) -> String {
-    let (basic, strong) = card_effect_texts(card, catalog);
-    [card_name(card, catalog), basic, strong].join("\n")
+/// Le mana posé sur la carte jouée, dans l'ordre du paiement (spec #98, C2 à C7, C13 à C15).
+fn paid_mana(_played: &PlayedCard, _view: &PlayerView) -> Vec<(PaidMana, ManaColor)> {
+    Vec::new()
 }

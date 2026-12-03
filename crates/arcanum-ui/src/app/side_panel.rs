@@ -305,8 +305,7 @@ impl IterArcanumApp {
             ui.horizontal_top(|ui| {
                 color_swatch(ui, line.color);
                 let text = rich_text(ui.style(), &line.text, &self.catalog);
-                let tooltip = rich_text(ui.style(), &line.tooltip, &self.catalog);
-                ui.add(egui::Label::new(text).wrap()).on_hover_text(tooltip);
+                ui.add(egui::Label::new(text).wrap());
             });
         }
         if let Some(empty) = &screen.play_area_empty {
