@@ -76,7 +76,7 @@ pub(super) fn paint(
         .map(|rect| rect.expand(HALO).intersect(screen))
         .collect();
     let union = found.iter().copied().reduce(|a, b| a.union(b));
-    veil(ctx, screen, union);
+    veil(ctx, screen, &found);
     outline(ctx, &found, animations);
     let size: Vec2 = ctx
         .data(|data| data.get_temp(size_id()))
@@ -157,24 +157,20 @@ pub(super) fn paint(
     clicked
 }
 
-/// Le voile : tout l'écran assombri, fenêtres comprises, sauf autour des cibles.
-fn veil(ctx: &egui::Context, screen: Rect, hole: Option<Rect>) {
+/// Le voile : tout l'écran assombri, fenêtres comprises, sauf sur chaque cible.
+fn veil(ctx: &egui::Context, screen: Rect, holes: &[Rect]) {
     let painter = ctx.layer_painter(LayerId::new(Order::Foreground, Id::unique("tutorial_veil")));
     let shade = Color32::from_black_alpha(130);
-    let Some(hole) = hole else {
-        painter.rect_filled(screen, 0.0, shade);
-        return;
-    };
-    for band in [
-        Rect::from_min_max(screen.min, pos2(screen.max.x, hole.min.y)),
-        Rect::from_min_max(pos2(screen.min.x, hole.max.y), screen.max),
-        Rect::from_min_max(pos2(screen.min.x, hole.min.y), pos2(hole.min.x, hole.max.y)),
-        Rect::from_min_max(pos2(hole.max.x, hole.min.y), pos2(screen.max.x, hole.max.y)),
-    ] {
-        if band.is_positive() {
-            painter.rect_filled(band, 0.0, shade);
-        }
+    for band in veil_bands(screen, holes) {
+        painter.rect_filled(band, 0.0, shade);
     }
+}
+
+/// Les rectangles qui couvrent `screen` hors des trous, sans se chevaucher (un voile partiel
+/// deux fois peint serait plus sombre) : l'écran coupé en bandes horizontales aux bords des trous,
+/// chaque bande remplie entre les trous qui la traversent.
+fn veil_bands(screen: Rect, holes: &[Rect]) -> Vec<Rect> {
+    todo!("{screen:?} {holes:?}")
 }
 
 /// Le contour doré de 3 points, qui pulse doucement sauf si les animations sont coupées.
@@ -308,4 +304,36 @@ fn tip(side: Side, rect: Rect, target: Rect) -> Option<(Pos2, [Pos2; 2])> {
         ),
         Side::None => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area(rects: &[Rect]) -> f32 {
+        rects.iter().map(|rect| rect.area()).sum()
+    }
+
+    /// Spec #156 : deux cibles éloignées ne laissent pas découvert ce qui les sépare.
+    #[test]
+    fn veil_leaves_only_the_targets_uncovered() {
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0));
+        let card = Rect::from_min_size(pos2(60.0, 80.0), vec2(20.0, 20.0));
+        let tile = Rect::from_min_size(pos2(10.0, 0.0), vec2(30.0, 10.0));
+        let bands = veil_bands(screen, &[card, tile]);
+        assert_eq!(area(&bands), 10_000.0 - 400.0 - 300.0);
+        for band in &bands {
+            assert!(!band.intersects(card) && !band.intersects(tile), "{band:?}");
+        }
+    }
+
+    /// Des cibles qui se chevauchent ne laissent ni trou ni double voile.
+    #[test]
+    fn veil_handles_overlapping_targets() {
+        let screen = Rect::from_min_size(Pos2::ZERO, vec2(100.0, 100.0));
+        let a = Rect::from_min_size(pos2(10.0, 10.0), vec2(40.0, 40.0));
+        let b = Rect::from_min_size(pos2(30.0, 30.0), vec2(40.0, 40.0));
+        let bands = veil_bands(screen, &[a, b]);
+        assert_eq!(area(&bands), 10_000.0 - 1600.0 - 1600.0 + 400.0);
+    }
 }
