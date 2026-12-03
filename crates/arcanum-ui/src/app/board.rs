@@ -440,6 +440,12 @@ impl IterArcanumApp {
         pixels_per_point: f32,
     ) {
         let enabled = action.button.command.is_some();
+        // Spec #156 : Interagir, Défier, Explorer… visés par le tutoriel.
+        super::tutorial::mark_command(
+            ui.ctx(),
+            action.button.command,
+            Rect::from_center_size(action.center, Vec2::splat(action.radius * 2.0)),
+        );
         let fill = match action.button.kind {
             BoardActionKind::StartCombat => ACTION_FIGHT_FILL,
             _ => ACTION_FILL,
@@ -561,6 +567,11 @@ fn site_panel(
                                 }
                                 (None, None) => response,
                             };
+                            super::tutorial::mark_command(
+                                ui.ctx(),
+                                purchase.command,
+                                response.rect,
+                            );
                             if response.clicked() {
                                 clicked = purchase.command;
                             }
