@@ -23,6 +23,7 @@ mod dummy;
 mod effects;
 mod end_turn;
 mod enemies;
+mod fame_bar;
 mod gain;
 mod hand;
 mod healing;
@@ -65,6 +66,7 @@ pub use dummy::{
 use effects::*;
 use end_turn::*;
 use enemies::provoked_banner;
+pub use fame_bar::{FameBar, LevelRow};
 use gain::*;
 use hand::*;
 use interaction::*;
@@ -256,6 +258,8 @@ pub struct GameScreen {
     pub player_level: String,
     /// L'icône Gloire et « 2 / 15 », ou « 2 » seul au niveau 10 (C23).
     pub player_fame: crate::IconValue,
+    /// Spec #102 : la barre de Gloire sous le portrait, et la table des niveaux en infobulle.
+    pub fame_bar: FameBar,
     /// « Défausse : 2 carte(s) », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24).
     pub discard_button: PurchaseButton,
     /// Boutons d'action posés sur les cases du plateau (spec 075, C24 à C29).
@@ -778,6 +782,7 @@ pub fn game_screen(
         unit_prompt: unit_prompt(view, legal_actions, mode, catalog),
         player_level: player_level(view, catalog),
         player_fame: player_fame(view, catalog),
+        fame_bar: fame_bar::fame_bar(view, catalog),
         discard_button: discard_button(view, catalog),
         board_actions: Vec::new(),
         cast_destinations: cast_destinations(view, legal_actions, mode, catalog)

@@ -15,7 +15,7 @@ use super::windows::{
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
     AltarWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile, DummySection,
-    GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow, MeditationWindow,
+    FameBar, GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow, MeditationWindow,
     OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow, TacticDecision,
     TacticWindow, TokenChoice, pile_cell_step,
 };
@@ -25,6 +25,12 @@ const PORTRAIT_SIZE: f32 = 48.0;
 /// Orange de l'annonce de la fin de la manche par le fantôme (spec 061, retour de Mathieu).
 const ANNOUNCEMENT: Color32 = Color32::from_rgb(0xF0, 0x8C, 0x2A);
 /// Portrait du héros du fantôme, plus petit (spec 061).
+/// Barre de Gloire (spec #102) : fine, dorée ; blanc doré pour la Gloire déjà gagnée vers le
+/// niveau d'après quand une ligne est franchie pendant le tour (Q1, teinte jugée à l'œil).
+const FAME_BAR_HEIGHT: f32 = 10.0;
+const FAME_BAR_TRACK: Color32 = Color32::from_rgb(0x3A, 0x33, 0x24);
+const FAME_BAR_FILL: Color32 = Color32::from_rgb(0xD6, 0xAA, 0x3C);
+const FAME_BAR_PENDING: Color32 = Color32::from_rgb(0xFF, 0xF1, 0xC4);
 const DUMMY_PORTRAIT_SIZE: f32 = 32.0;
 
 /// Hauteur des cases des barres du fantôme (spec #21).
@@ -495,5 +501,42 @@ impl IterArcanumApp {
                 self.icon_value(ui, &screen.player_fame, true);
             });
         });
+        fame_bar(ui, &screen.fame_bar);
+    }
+}
+
+/// La barre de Gloire, la table des niveaux en infobulle, et la ligne du niveau suivant
+/// (spec #102).
+fn fame_bar(ui: &mut egui::Ui, bar: &FameBar) {
+    let width = ui.available_width();
+    let (rect, response) =
+        ui.allocate_exact_size(Vec2::new(width, FAME_BAR_HEIGHT), Sense::hover());
+    let painter = ui.painter();
+    let radius = FAME_BAR_HEIGHT / 2.0;
+    painter.rect_filled(rect, radius, FAME_BAR_TRACK);
+    let filled = |fraction: f32| {
+        egui::Rect::from_min_size(rect.min, Vec2::new(rect.width() * fraction, rect.height()))
+    };
+    if bar.pending {
+        // Le niveau de la fin du tour est acquis : barre pleine, puis le chemin vers le suivant.
+        painter.rect_filled(rect, radius, FAME_BAR_FILL);
+        if bar.fraction() > 0.0 {
+            painter.rect_filled(filled(bar.fraction()), radius, FAME_BAR_PENDING);
+        }
+    } else if bar.fraction() > 0.0 {
+        painter.rect_filled(filled(bar.fraction()), radius, FAME_BAR_FILL);
+    }
+    response.on_hover_ui(|ui| {
+        ui.strong(&bar.title);
+        for row in &bar.table {
+            if row.current {
+                ui.strong(format!("{} {}", row.text, bar.current_note));
+            } else {
+                ui.label(&row.text);
+            }
+        }
+    });
+    if let Some(next) = &bar.next_level {
+        ui.weak(next);
     }
 }
