@@ -6,11 +6,22 @@ use eframe::egui::{self, Color32, Sense, Vec2};
 
 use super::widgets::{source_line, source_width};
 use super::{IterArcanumApp, full_uv};
-use crate::{Clock, Command, ImagePaint, MenuBar, MenuItem, SourceLine, time_of_day_image};
+use crate::{
+    Clock, Command, ImagePaint, MenuBar, MenuItem, SourceLine, TurnProgress, TurnStep,
+    TurnStepState, time_of_day_image,
+};
 
 /// Couleurs de repli de l'icône du moment de la journée (spec 023).
 const CLOCK_DAY: Color32 = Color32::from_rgb(0xFF, 0xD5, 0x4A);
 const CLOCK_NIGHT: Color32 = Color32::from_rgb(0xC9, 0xD4, 0xF2);
+
+/// Couleurs des étapes du tour (spec #159, reprises de la maquette) : en cours, finie, à venir.
+const STEP_CURRENT: Color32 = Color32::from_rgb(0xF2, 0xB8, 0x3A);
+const STEP_DONE: Color32 = Color32::from_rgb(0x6F, 0xB5, 0x6F);
+const STEP_TODO: Color32 = Color32::from_rgb(0x9A, 0x9A, 0x9A);
+
+/// Place gardée pour le fil « Mouvement › Action » quand le nom du scénario est tronqué.
+const PROGRESS_WIDTH: f32 = 170.0;
 
 impl IterArcanumApp {
     /// La ligne de la barre ; rend la commande choisie dans le Menu ou le dé cliqué de la Source.
@@ -67,7 +78,12 @@ impl IterArcanumApp {
             });
             if let Some(scenario) = &bar.scenario {
                 let source = source.map_or(0.0, |source| source_width(ui, source, &self.catalog));
-                let right = notice_width + 260.0 + source;
+                let progress = if bar.turn_progress.is_some() {
+                    PROGRESS_WIDTH
+                } else {
+                    0.0
+                };
+                let right = notice_width + 260.0 + source + progress;
                 let width = (ui.available_width() - right).max(40.0);
                 ui.scope(|ui| {
                     ui.set_max_width(width);
@@ -77,6 +93,11 @@ impl IterArcanumApp {
             }
             self.clock_icon(ui, &bar.clock);
             ui.label(&bar.round);
+            // Spec #159 : où en est le tour, entre la manche et les pioches de tuiles.
+            if let Some(progress) = &bar.turn_progress {
+                ui.separator();
+                turn_progress(ui, progress);
+            }
             ui.separator();
             for deck in &bar.tile_decks {
                 self.icon_value(ui, deck, false);
@@ -121,4 +142,29 @@ impl IterArcanumApp {
         }
         response.on_hover_text(&clock.tooltip);
     }
+}
+
+/// Spec #159 : « Mouvement › Action », l'étape en cours soulignée, l'étape finie barrée ; une
+/// infobulle sur tout le fil.
+fn turn_progress(ui: &mut egui::Ui, progress: &TurnProgress) {
+    let step = |ui: &mut egui::Ui, step: &TurnStep| {
+        let text = egui::RichText::new(&step.label);
+        let text = match step.state {
+            TurnStepState::Current => text.color(STEP_CURRENT).strong().underline(),
+            TurnStepState::Done => text.color(STEP_DONE).strikethrough(),
+            TurnStepState::Todo => text.color(STEP_TODO),
+            TurnStepState::Unavailable => text.color(STEP_TODO).strikethrough(),
+        };
+        ui.label(text)
+    };
+    let response = ui
+        .scope(|ui| {
+            ui.spacing_mut().item_spacing.x = 4.0;
+            let movement = step(ui, &progress.movement);
+            let separator = ui.weak("›");
+            let action = step(ui, &progress.action);
+            movement.union(separator).union(action)
+        })
+        .inner;
+    response.on_hover_text(&progress.tooltip);
 }

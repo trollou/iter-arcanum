@@ -1751,6 +1751,17 @@
     "crystals_returned": "Cristaux rendus : {count}",
     "enemy_destroyed": "{enemy} détruit"
   },
+  "turn_progress": {
+    "movement": "Mouvement",
+    "action": "Action",
+    "movement_current": "Mouvement en cours",
+    "movement_done": "Mouvement terminé",
+    "action_todo": "Action à faire",
+    "action_current": "Action en cours",
+    "action_done": "Action faite",
+    "action_unavailable": "Pas d'action possible ce tour",
+    "rule": "Le mouvement vient avant l'action : commencer l'action (combat, interaction, site) termine le mouvement."
+  },
   "menu": {
     "title": "Menu",
     "round": "Manche {round}/{limit} (tour {number})",

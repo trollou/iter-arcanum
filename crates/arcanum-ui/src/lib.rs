@@ -100,7 +100,9 @@ pub use logging::{
     init_logging, install_panic_hook, is_enabled, macos_logs_dir, parse_level, prepare_log_file,
     rotate_log_files, startup_message, user_base_dir, user_logs_dir,
 };
-pub use menu_bar::{MenuBar, MenuEntry, MenuItem, MenuState, menu_bar};
+pub use menu_bar::{
+    MenuBar, MenuEntry, MenuItem, MenuState, TurnProgress, TurnStep, TurnStepState, menu_bar,
+};
 pub use new_game::{
     AdvancedPanel, DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed, NewGameContext,
     NewGameForm, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet,
