@@ -363,6 +363,9 @@ pub(in crate::engine) fn play_card_events(
             option: target.option,
             discard: target.discard,
             set_dice: target.set_dice,
+            with: None,
+            extra_mana: None,
+            gain: None,
         };
         let target_effect = target.card.effect(boosted).ok_or(ActionError::NotLegal)?;
         played_events(
@@ -393,6 +396,9 @@ pub(in crate::engine) fn play_card_events(
                 option: target.option,
                 discard: None,
                 set_dice: [None, None],
+                with: None,
+                extra_mana: None,
+                gain: None,
             },
             _ => CardPlay::Basic {
                 option: target.option,

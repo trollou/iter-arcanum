@@ -941,11 +941,24 @@ pub enum CardPlay {
         #[serde(default)]
         gain: Option<CardId>,
     },
-    /// Option `option` de l'effet renforcé, obtenue sans payer avec Concentration (spec 025).
+    /// Option `option` de l'effet renforcé, obtenue sans payer avec Concentration (spec 025), ou
+    /// répétée par Effet maximum renforcé (spec #6).
     Boosted {
         option: u8,
         discard: Option<CardId>,
         set_dice: [Option<DieSetting>; 2],
+        /// Répétition de Concentration renforcée par Effet maximum renforcé : la carte jouée
+        /// avec elle (spec #6).
+        #[serde(default)]
+        with: Option<BoostTarget>,
+        /// Le mana en plus d'une option qui en coûte un, payé à chaque répétition d'Effet
+        /// maximum renforcé (Magie pure, Mélodie du vent, Don pour la magie ; spec #6).
+        #[serde(default)]
+        extra_mana: Option<ManaPayment>,
+        /// La carte prise dans une offre (Entraînement, Don pour la magie), à chaque répétition
+        /// d'Effet maximum renforcé (spec #6).
+        #[serde(default)]
+        gain: Option<CardId>,
     },
     /// Un sort lancé (spec 054) : son effet de base payé du mana de sa couleur (`mana`), ou son
     /// effet renforcé, payé en plus d'un mana noir (`black`) ; le mana en plus de l'option

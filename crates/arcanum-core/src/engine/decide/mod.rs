@@ -34,6 +34,7 @@ pub fn decide(
     let events = match action {
         Action::PlayCard { .. }
         | Action::PlayCardOnUnit { .. }
+        | Action::PlayRepetition { .. }
         | Action::PlaceOnDeck { .. }
         | Action::LearnAdvancedAction { .. }
         | Action::SpendHealing { .. } => card_actions(state, player, action, rngs),

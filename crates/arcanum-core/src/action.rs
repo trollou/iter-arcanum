@@ -118,6 +118,13 @@ pub enum Action {
         /// Avec Charisme : le bonus ajouté à la capacité (spec 058).
         leadership: bool,
     },
+    /// Jouer une répétition de l'Effet maximum en cours (spec #6) : la cible jouée par `play`,
+    /// `CardPlay::Basic` (Effet maximum de base) ou `CardPlay::Boosted` (renforcé, sans payer),
+    /// avec ses compléments ; `unit` : l'unité rendue disponible (Rajeunissement, Régénération).
+    PlayRepetition {
+        play: CardPlay,
+        unit: Option<UnitCard>,
+    },
     /// Jouer une carte dont l'effet rend disponible l'unité `target` (Rajeunissement, spec 042).
     PlayCardOnUnit {
         card: CardId,

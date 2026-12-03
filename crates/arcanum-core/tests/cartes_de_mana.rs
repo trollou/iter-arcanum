@@ -169,6 +169,9 @@ fn boosted(option: u8, discard: Option<CardId>) -> CardPlay {
         option,
         discard,
         set_dice: [None, None],
+        with: None,
+        extra_mana: None,
+        gain: None,
     }
 }
 
@@ -1135,7 +1138,10 @@ fn concentration_bonus_only_for_points() {
                 CardPlay::Boosted {
                     option: 0,
                     discard: None,
-                    set_dice: set
+                    set_dice: set,
+                    with: None,
+                    extra_mana: None,
+                    gain: None,
                 },
                 Effect::SetDice { dice: 1, tokens: 2 }
             ),

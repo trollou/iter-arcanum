@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::{
-    Assault, BasicColor, CardId, Combat, CommonCard, CommonDeck, DICE_PER_TURN, DeedDeck,
+    Assault, BasicColor, CardId, Combat, CommonCard, CommonDeck, DICE_PER_TURN, DeedDeck, Effect,
     EnemyColor, EnemyToken, Feature, GameContent, GameEndReason, Hero, Hex, Interaction, Inventory,
     LastTurn, LevelToken, ManaColor, Map, Modifier, MoveRules, Offer, OwnedUnit, PlacedRuin,
     PlayedCard, PlayerId, Reputation, RuinToken, Scenario, Site, TileDeck, TimeOfDay, TurnFact,
@@ -187,6 +187,9 @@ pub(crate) struct PlayerState {
     pub(crate) turn_path: Vec<Hex>,
     /// Le choix en attente de Rituel de sang renforcé (spec 056).
     pub(crate) mana_choice: Option<ManaChoice>,
+    /// Les Effets maximum joués ce tour, le dernier en cours tant qu'il lui reste des répétitions
+    /// (spec #6) ; vidés avec la zone de jeu à la fin du tour.
+    pub(crate) maximal_effects: Vec<MaximalEffect>,
     /// Les cristaux dépensés ce tour, dans l'ordre (`CrystalUsed`), pour Maîtrise du cristal
     /// renforcée (spec 056) ; vidés à la fin du tour.
     pub(crate) crystals_spent: Vec<BasicColor>,
@@ -267,6 +270,40 @@ pub(crate) struct PlayerState {
 pub struct Meditation {
     pub cards: Vec<CardId>,
     pub pick: usize,
+}
+
+/// Un Effet maximum joué (spec #6) : sa cible, base ou renforcé, ses répétitions, et l'effet de
+/// chaque répétition jouée, dans l'ordre (pour la ligne de la zone de jeu).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MaximalEffect {
+    /// La carte Effet maximum.
+    pub card: CardId,
+    /// La carte répétée, hors de la main pendant les répétitions, puis détruite.
+    pub target: CardId,
+    pub strong: bool,
+    /// Les répétitions : 3 de base, 2 renforcé.
+    pub total: u8,
+    /// L'effet de chaque répétition jouée.
+    pub effects: Vec<Effect>,
+    /// Les répétitions perdues, devenues impossibles (Q1).
+    pub lost: u8,
+}
+
+impl MaximalEffect {
+    /// Vrai tant qu'il reste une répétition à jouer.
+    pub fn in_progress(&self) -> bool {
+        self.played() + self.lost < self.total
+    }
+
+    /// Les répétitions jouées.
+    pub fn played(&self) -> u8 {
+        u8::try_from(self.effects.len()).unwrap_or(u8::MAX)
+    }
+
+    /// La répétition à jouer, à partir de 1.
+    pub fn current(&self) -> u8 {
+        self.played().saturating_add(1)
+    }
 }
 
 /// Le choix en attente de Rituel de sang renforcé (spec 056) : les couleurs de jetons restant à
@@ -532,6 +569,21 @@ impl GameState {
     /// Effets en cours du joueur, dans l'ordre où ils ont été posés ; publics (spec 052).
     pub fn modifiers(&self, player: PlayerId) -> &[Modifier] {
         self.player(player).map_or(&[], |p| p.modifiers.as_slice())
+    }
+
+    /// L'Effet maximum en cours, public (spec #6).
+    pub fn maximal_effect(&self, player: PlayerId) -> Option<MaximalEffect> {
+        self.player(player)
+            .and_then(|p| p.maximal_effects.last())
+            .filter(|maximal| maximal.in_progress())
+            .cloned()
+    }
+
+    /// Les Effets maximum joués ce tour, finis compris, publics (spec #6).
+    pub fn maximal_effects(&self, player: PlayerId) -> Vec<MaximalEffect> {
+        self.player(player)
+            .map(|p| p.maximal_effects.clone())
+            .unwrap_or_default()
     }
 
     /// Le choix en attente de Rituel de sang renforcé, public (spec 056).
