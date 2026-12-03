@@ -13,9 +13,9 @@ use super::widgets::{
 };
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
-    CARD_GAP, CARD_HEIGHT, CARD_WIDTH, Command, DiscardWindow, EffectButton, EffectFace,
-    GameScreen, HandCard, SECTION_GAP, SKILLS_WIDTH, SkillsSection, UnitLine, band_uv,
-    bottom_section_widths, card_height, crystal_image, fan_layout, hover_text, row_width,
+    CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
+    SKILLS_WIDTH, SkillsSection, UnitLine, band_uv, bottom_section_widths, card_height,
+    crystal_image, fan_layout, hover_text, row_width,
 };
 use crate::{CardInfo, Icon};
 use arcanum_core::ManaColor;
@@ -860,58 +860,6 @@ impl IterArcanumApp {
             });
         }
         clicked
-    }
-
-    /// La fenêtre de la défausse (spec 073, C35) : ses cartes en rangée, sans bouton.
-    pub(super) fn discard_window(
-        &mut self,
-        ctx: &egui::Context,
-        window: &DiscardWindow,
-        screen: &GameScreen,
-    ) {
-        let mut clicked = None;
-        let sideways = screen.sideways_title.clone();
-        egui::Window::new(&window.title)
-            .id(Id::unique("discard_window"))
-            .collapsible(false)
-            // À la taille de ses cartes (issue privée 177) : sans `auto_sized`, egui donne à la
-            // fenêtre sa largeur par défaut, bien plus large qu'une carte seule.
-            .auto_sized()
-            .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
-            .show(ctx, |ui| {
-                let max_width = ctx.content_rect().width() * 0.8;
-                egui::ScrollArea::horizontal()
-                    .max_width(max_width)
-                    .show(ui, |ui| {
-                        ui.horizontal_top(|ui| {
-                            ui.spacing_mut().item_spacing.x = CARD_GAP;
-                            for card in &window.cards {
-                                card_frame().show(ui, |ui| {
-                                    let size = card_content_size();
-                                    ui.set_width(size.x);
-                                    ui.set_min_height(size.y);
-                                    ui.vertical(|ui| {
-                                        self.card_tile(ui, card, &sideways);
-                                    });
-                                });
-                            }
-                        });
-                    });
-                if shortcut_button(
-                    ui,
-                    &window.close.label,
-                    window.close.shortcut.as_deref(),
-                    &self.catalog,
-                )
-                .clicked()
-                {
-                    clicked = Some(window.close.command);
-                }
-            });
-        if let Some(command) = clicked {
-            self.client.command(command);
-            ctx.request_repaint();
-        }
     }
 }
 

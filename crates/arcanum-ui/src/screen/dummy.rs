@@ -220,7 +220,7 @@ pub(super) fn round_order_line(view: &PlayerView, catalog: &Catalog) -> Option<S
 
 /// La fenêtre de la défausse du fantôme (C38), comme celle du joueur (spec 073) : la dernière
 /// carte retournée en tête ; aucune fenêtre quand sa défausse est vide.
-pub fn dummy_discard_window(view: &PlayerView, catalog: &Catalog) -> Option<DiscardWindow> {
+pub fn dummy_discard_window(view: &PlayerView, catalog: &Catalog) -> Option<CardChoiceWindow> {
     let dummy = view.dummy.as_ref()?;
     pile_window(catalog.text("dummy.discard_title"), &dummy.discard, catalog)
 }

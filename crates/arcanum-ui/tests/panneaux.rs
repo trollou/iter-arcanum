@@ -1101,24 +1101,19 @@ fn discard_window_lists_cards() {
         .discard_window(&catalog)
         .expect("fenêtre de la défausse");
     assert_eq!(window.title, "Défausse");
-    let cards: Vec<CardId> = window.cards.iter().map(|card| card.card).collect();
-    let mut latest_first = discard.clone();
-    latest_first.reverse();
-    assert_eq!(cards, latest_first);
+    // L'ordre (la dernière défaussée en tête) est vérifié par `dummy_discard_window_lists_cards`.
+    assert_eq!(window.cards.len(), discard.len());
+    assert!(window.cards.iter().all(|card| !card.name.is_empty()));
+    // Issue #153 : les effets se lisent sans « i », comme dans les fenêtres de choix, et rien
+    // ne se prend.
     for card in &window.cards {
-        assert!(!card.name.is_empty());
-        assert!(!card.effect.is_empty());
-        assert!(!card.strong_text.is_empty());
-        assert!(card.plays.is_empty() && card.sideways.is_empty());
-        assert!(
-            card.basic_effects
-                .iter()
-                .chain(&card.strong_effects)
-                .all(|b| b.command.is_none())
-        );
+        assert_eq!(card.lines.len(), 2, "effets de base et renforcé : {card:?}");
+        assert!(card.lines.iter().all(|line| !line.is_empty()));
+        assert!(card.take.is_none() && card.uses.is_empty());
     }
+    let close = window.close.as_ref().expect("Fermer");
     assert_eq!(
-        (window.close.label.as_str(), window.close.command),
+        (close.label.as_str(), close.command),
         ("Fermer", Command::CloseDiscard)
     );
     session.command(Command::CloseDiscard);

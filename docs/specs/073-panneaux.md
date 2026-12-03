@@ -179,7 +179,7 @@ De haut en bas :
 
 ### Défausse consultable
 
-Le bouton « Défausse : 2 carte(s) » ouvre la **fenêtre de la défausse** (`DiscardWindow`) : ses cartes, la dernière
+Le bouton « Défausse : 2 carte(s) » ouvre la **fenêtre de la défausse** (`DiscardWindow` ; une `CardChoiceWindow` aux effets lisibles depuis l'issue #153) : ses cartes, la dernière
 défaussée en tête, chacune avec sa vignette, son nom, son effet de base et son effet renforcé, sans bouton. « Fermer » et
 Échap la ferment ; la touche D l'ouvre et la ferme. Défausse vide : le bouton est grisé. La fenêtre prend la largeur de ses
 cartes, jusqu'à 80 % de l'écran, puis défile (issue privée 177).

@@ -267,9 +267,10 @@ impl GameScreen {
     }
 }
 
-/// La fenêtre de la défausse (C35) : ses cartes, la dernière défaussée en tête, avec leurs effets
-/// mais sans bouton ; aucune fenêtre quand la défausse est vide (C36).
-pub fn discard_window(view: &PlayerView, catalog: &Catalog) -> Option<DiscardWindow> {
+/// La fenêtre de la défausse (C35) : ses cartes, la dernière défaussée en tête, lisibles comme
+/// dans les fenêtres de choix mais sans « Prendre » (issue #153) ; aucune fenêtre quand la
+/// défausse est vide (C36).
+pub fn discard_window(view: &PlayerView, catalog: &Catalog) -> Option<CardChoiceWindow> {
     pile_window(catalog.text("discard.title"), &view.discard, catalog)
 }
 
@@ -278,23 +279,19 @@ pub(super) fn pile_window(
     title: String,
     pile: &[CardId],
     catalog: &Catalog,
-) -> Option<DiscardWindow> {
-    (!pile.is_empty()).then(|| DiscardWindow {
+) -> Option<CardChoiceWindow> {
+    (!pile.is_empty()).then(|| CardChoiceWindow {
         title,
         cards: pile
             .iter()
             .rev()
-            .map(|&card| HandCard {
-                basic_effects: Vec::new(),
-                strong_effects: Vec::new(),
-                ..idle_card(card, catalog)
-            })
+            .map(|&card| super::hand::window_card(card, catalog))
             .collect(),
-        close: Button {
+        close: Some(Button {
             label: catalog.text("offers.close"),
             command: Command::CloseDiscard,
             shortcut: shortcut_label(Shortcut::Cancel, catalog),
-        },
+        }),
     })
 }
 

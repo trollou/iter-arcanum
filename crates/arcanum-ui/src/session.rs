@@ -19,7 +19,7 @@ use jiff::ZonedDateTime;
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
 use crate::{
-    CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice, DiscardWindow,
+    CardChoiceWindow, CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice,
     EndTurnChoice, FrameOutcome, GameScreen, HumanHandle, LoadWindow, ManaChoice, MenuBar,
     MenuState, Notice, OffersWindow, ScreenMode, ScreenPhase, SetDiceChoice, combat_screen,
     controls_screen, discard_window, dummy_discard_window, game_screen, human_player,
@@ -506,7 +506,7 @@ impl GameSession {
 
     /// La fenêtre de la défausse, quand elle est ouverte et que la défausse a des cartes
     /// (spec 073, C35, C36).
-    pub fn discard_window(&self, catalog: &Catalog) -> Option<DiscardWindow> {
+    pub fn discard_window(&self, catalog: &Catalog) -> Option<CardChoiceWindow> {
         if self.dummy_discard_open {
             return dummy_discard_window(&self.view(), catalog);
         }
