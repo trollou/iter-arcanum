@@ -796,7 +796,10 @@ fn tutorial_prepared_games_start_their_turn() {
     let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
-    for (name, step, turn) in [("tutoriel-tour-2", "s2_1", 2), ("tutoriel-tour-3", "s3_1", 3)] {
+    for (name, step, turn) in [
+        ("tutoriel-tour-2", "s2_1", 2),
+        ("tutoriel-tour-3", "s3_1", 3),
+    ] {
         follow_to(&mut session, step);
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
@@ -811,6 +814,30 @@ fn tutorial_prepared_games_start_their_turn() {
         });
         assert_eq!(step_id(&prepared), Some(step), "{name}");
         assert_eq!(prepared.view().turn, turn, "{name}");
-        assert_eq!(prepared.view(), session.view(), "{name} périmée : régénérer");
+        assert_eq!(
+            prepared.view(),
+            session.view(),
+            "{name} périmée : régénérer"
+        );
     }
+}
+
+/// C10 : l'écran se construit sur les actions filtrées : en 1.3, la fenêtre du mana n'offre que le
+/// dé bleu, et son bouton joue l'action acceptée.
+#[test]
+fn screen_offers_only_the_expected_payment() {
+    let catalog = french();
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_3");
+    session.command(Command::ChooseMana {
+        card: stamina(2),
+        option: 0,
+        discard: None,
+    });
+    let prompt = session.screen(&catalog).mana_prompt.expect("fenêtre du mana");
+    let payments: Vec<Command> = prompt.payments.iter().map(|button| button.command).collect();
+    assert_eq!(payments, [Command::Play(0)], "{:?}", prompt.payments);
+    session.command(Command::Play(0));
+    session.run_frame();
+    assert_eq!(step_id(&session), Some("s1_4"));
 }
