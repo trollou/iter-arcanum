@@ -792,13 +792,31 @@ pub struct Clock {
     pub tooltip: String,
 }
 
-/// Une carte de la zone de jeu.
+/// Une carte de la zone de jeu : sa ligne de texte (spec 073) et sa miniature (spec #98).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayedLine {
     pub color: BasicColor,
     pub text: String,
-    /// Le nom de la carte, son effet de base et son effet renforcé (spec 073, C27).
-    pub tooltip: String,
+    /// La carte, pour son vol depuis la main (spec #98, C10).
+    pub card: CardId,
+    pub illustration: crate::Illustration,
+    /// Le mana posé sur la carte, dans l'ordre du paiement (spec #98, C2 à C7, C13 à C15).
+    pub mana: Vec<(PaidMana, ManaColor)>,
+    /// Renforcée : le liseré doré (spec #98, C2).
+    pub strong: bool,
+    /// Jouée de côté, et pour quel effet : l'icône « jouée de côté » sur la miniature (spec #98, C8).
+    pub sideways: Option<SidewaysEffect>,
+    /// La carte entière, au survol, comme dans les fenêtres Offres (spec #98, C9).
+    pub card_view: OfferCardView,
+}
+
+/// D'où vient un mana posé sur une carte jouée (spec #98) : un carré pour un dé, un cristal pour
+/// un cristal comme pour un jeton (Q3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaidMana {
+    Die,
+    Crystal,
+    Token,
 }
 
 /// Bandeau du mode choix de la carte à défausser.
