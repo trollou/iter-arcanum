@@ -441,12 +441,81 @@ pub(super) fn played_line(
     Some(PlayedLine {
         color: card_color,
         text,
-        tooltip: played_tooltip(played.card, catalog),
+        card: played.card,
+        illustration: crate::card_illustration(played.card.card()),
+        mana: paid_mana(played, view),
+        strong: played.play.is_strong(),
+        sideways: match played.play {
+            CardPlay::Sideways(sideways) | CardPlay::SidewaysSkill { sideways, .. } => {
+                Some(sideways)
+            }
+            _ => None,
+        },
+        card_view: super::hand::window_card(played.card, catalog),
     })
 }
 
-/// Le nom de la carte jouée, son effet de base et son effet renforcé (spec 073, C27).
-fn played_tooltip(card: CardId, catalog: &Catalog) -> String {
-    let (basic, strong) = card_effect_texts(card, catalog);
-    [card_name(card, catalog), basic, strong].join("\n")
+/// Le mana posé sur la carte jouée, dans l'ordre du paiement (spec #98, C2 à C7, C13 à C15) :
+/// le mana de la carte (ou de l'option de base payante), puis le noir d'un sort renforcé.
+fn paid_mana(played: &PlayedCard, view: &PlayerView) -> Vec<(PaidMana, ManaColor)> {
+    let Some(card_color) = played.card.card().definition().map(|d| d.color) else {
+        return Vec::new();
+    };
+    let card_mana = ManaColor::Basic(card_color);
+    let payments = match played.play {
+        CardPlay::Strong { mana, .. } => vec![(mana, card_mana)],
+        // L'option payante se paie de sa couleur : « Payer rouge : cristal rouge » (spec 025).
+        CardPlay::Basic {
+            option,
+            mana: Some(mana),
+            ..
+        } => option_effect_of(played.card, option, false)
+            .and_then(Effect::mana_cost)
+            .map(|color| vec![(mana, ManaColor::Basic(color))])
+            .unwrap_or_default(),
+        CardPlay::Cast { mana, black, .. } => std::iter::once((mana, card_mana))
+            .chain(black.map(|black| (black, ManaColor::Black)))
+            .collect(),
+        _ => Vec::new(),
+    };
+    payments
+        .into_iter()
+        .filter_map(|(payment, color)| put_mana(payment, color, view))
+        .collect()
+}
+
+/// La pastille d'un mana payé de la couleur `paid` (spec #98, Q3) : la face du dé (C3, C13), le
+/// mana d'origine changé par Polarisation (C15) ; rien pour l'anneau, qui ne dépense rien (L4).
+fn put_mana(
+    payment: ManaPayment,
+    paid: ManaColor,
+    view: &PlayerView,
+) -> Option<(PaidMana, ManaColor)> {
+    // Le dé pris garde sa face jusqu'à la fin du tour, qui vide la zone de jeu.
+    let die = |die: u8| view.source.get(usize::from(die)).copied().unwrap_or(paid);
+    let stolen = || {
+        view.tactic
+            .as_ref()
+            .and_then(|tactic| tactic.stolen_die)
+            .map_or(paid, |(_, face)| face)
+    };
+    match payment {
+        ManaPayment::Die(index) => Some((PaidMana::Die, die(index))),
+        ManaPayment::StolenDie => Some((PaidMana::Die, stolen())),
+        ManaPayment::Crystal => Some((PaidMana::Crystal, paid)),
+        ManaPayment::Token | ManaPayment::Invocation(_) => Some((PaidMana::Token, paid)),
+        ManaPayment::Polarized { from, source } => Some((
+            match source {
+                arcanum_core::PolarSource::Die(_) | arcanum_core::PolarSource::StolenDie => {
+                    PaidMana::Die
+                }
+                arcanum_core::PolarSource::Crystal => PaidMana::Crystal,
+                arcanum_core::PolarSource::Token | arcanum_core::PolarSource::Invocation(_) => {
+                    PaidMana::Token
+                }
+            },
+            from,
+        )),
+        ManaPayment::Endless(_) => None,
+    }
 }

@@ -7,7 +7,6 @@ use eframe::egui::{self, Color32, Sense, Vec2};
 
 use super::board::standing_image_rect;
 use super::widgets::card_color;
-use super::widgets::color_swatch;
 use super::windows::{
     altar_window, card_choice_window, crystal_window, level_choice_window, meditation_window,
     offers_window, reclaim_window, repetition_window, score_window, tactic_decision_window,
@@ -306,15 +305,7 @@ impl IterArcanumApp {
         if let Some(tokens) = &screen.tokens {
             self.token_line(ui, tokens);
         }
-        for line in &screen.play_area {
-            // Ligne repliée : une ligne longue ne doit pas élargir le panneau.
-            ui.horizontal_top(|ui| {
-                color_swatch(ui, line.color);
-                let text = rich_text(ui.style(), &line.text, &self.catalog);
-                let tooltip = rich_text(ui.style(), &line.tooltip, &self.catalog);
-                ui.add(egui::Label::new(text).wrap()).on_hover_text(tooltip);
-            });
-        }
+        self.played_cards(ui, &screen.play_area);
         if let Some(empty) = &screen.play_area_empty {
             ui.weak(empty);
         }

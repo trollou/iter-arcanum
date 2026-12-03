@@ -5,6 +5,7 @@ mod about;
 mod app;
 mod assets;
 mod board;
+mod card_flight;
 mod client;
 mod controls;
 mod departure;
@@ -45,13 +46,14 @@ pub use board::{
     DEPARTURE_SECONDS, DepartingEnemy, EnemyAlert, ExploreGhost, FIT_ZOOM_OUT, FOG_IMAGE,
     FORBIDDEN_COLOR, FORBIDDEN_IMAGE, HeroWalk, HexDrawing, Hovered, ImageId, ImageLoad,
     ImagePaint, ImageWarnings, MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, MoveMark, OVERLAY_MIN_ZOOM,
-    Overlay, OverlayKind, RuinPip, RuinTokenMark, SLAB_DEPTH, STANDING_HEIGHT, Slab, TileOutline,
-    WALK_STEP_SECONDS, ZOOM_STEP, animation_repaint, animation_scale, animation_time,
-    board_action_image, board_animated, board_images, board_screen, enemy_color, feature_color,
-    feature_image, figure_image, flag_image, hero_color, hero_figure_image, hero_image, hex_center,
-    hex_corners, illustration_paint, image_paint, image_uri, night_veil, point_to_hex,
-    relief_image, svg_size, terrain_color, terrain_image, time_of_day_image,
+    Overlay, OverlayKind, RuinPip, RuinTokenMark, SITE_CALL_SECONDS, SLAB_DEPTH, STANDING_HEIGHT,
+    SiteCall, Slab, TileOutline, WALK_STEP_SECONDS, ZOOM_STEP, animation_repaint, animation_scale,
+    animation_time, board_action_image, board_animated, board_images, board_screen, enemy_color,
+    feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
+    hero_image, hex_center, hex_corners, illustration_paint, image_paint, image_uri, night_veil,
+    point_to_hex, relief_image, svg_size, terrain_color, terrain_image, time_of_day_image,
 };
+pub use card_flight::{CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress};
 pub use client::{ClientSession, QuitWindow, WindowRequest, clock_seed};
 pub use controls::{
     ControlButton, Controls, LoadLine, LoadWindow, Notice, controls_screen, load_window_screen,
@@ -128,13 +130,13 @@ pub use screen::{
     GainChoice, GameScreen, GladeMenu, GladeOption, HandCard, HealingButton, HeroPortrait,
     IconLine, InProgressPanel, InventoryLine, LevelCard, LevelChoiceWindow, LevelRow, ManaChoice,
     ManaPrompt, MeditationCard, MeditationWindow, OfferCardView, OfferColumn, OffersWindow,
-    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PhaseStep, PileCell, PlayedLine,
-    PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow, ScoreColumn,
-    ScoreHeader, ScoreRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
-    SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie,
-    SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow,
-    TokenButton, TokenChoice, TokenLine, TokenView, UnitLine, UnitsSection, combat_screen,
-    discard_window, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PaidMana, PhaseStep, PileCell,
+    PlayedLine, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow,
+    ScoreColumn, ScoreHeader, ScoreRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase,
+    SetDiceChoice, SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection,
+    SourceDie, SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine,
+    TacticWindow, TokenButton, TokenChoice, TokenLine, TokenView, UnitLine, UnitsSection,
+    combat_screen, discard_window, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
     dummy_section_at, effect_text, game_screen, offers_window, offers_window_in, pile_cell_step,
 };
 pub use session::{GameSession, Shortcut};

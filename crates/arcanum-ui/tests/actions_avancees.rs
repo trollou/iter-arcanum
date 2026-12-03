@@ -154,7 +154,7 @@ fn reduced_armor_shown_on_enemy_and_needed() {
     let combat = combat_of(&state, &catalog);
     assert_eq!(shown_armor(&combat, prowlers()), "1");
     assert!(
-        status_of(&combat, prowlers()).contains("Armure 1 (au lieu de 3)"),
+        status_of(&combat, prowlers()).contains("[[armor]]Armure 1 (au lieu de 3)"),
         "{:?}",
         status_of(&combat, prowlers())
     );
@@ -539,7 +539,7 @@ fn into_the_heat_modifiers_and_damage_to_hero_only() {
     assert_eq!(
         lines,
         vec![
-            "Au cœur du combat : unités : Attaque et Parade +2".to_string(),
+            "Au cœur du combat : unités : [[attack]]Attaque et [[block]]Parade +2".to_string(),
             "Au cœur du combat : pas de dégâts sur les unités".to_string(),
         ]
     );
