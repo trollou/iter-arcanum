@@ -29,6 +29,7 @@ mod healing;
 mod interaction;
 mod level;
 mod mana;
+mod maquette;
 mod maximal;
 mod meditation;
 mod offers;
@@ -256,6 +257,10 @@ pub struct GameScreen {
     pub player_level: String,
     /// L'icône Gloire et « 2 / 15 », ou « 2 » seul au niveau 10 (C23).
     pub player_fame: crate::IconValue,
+    /// MAQUETTE #102 : remplissage de la barre, ce que donne le niveau suivant, table des niveaux.
+    pub fame_progress: u16,
+    pub next_level_reward: Option<String>,
+    pub level_table: Vec<(String, bool)>,
     /// « Défausse : 2 carte(s) », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24).
     pub discard_button: PurchaseButton,
     /// Boutons d'action posés sur les cases du plateau (spec 075, C24 à C29).
@@ -778,6 +783,9 @@ pub fn game_screen(
         unit_prompt: unit_prompt(view, legal_actions, mode, catalog),
         player_level: player_level(view, catalog),
         player_fame: player_fame(view, catalog),
+        fame_progress: maquette::progress(view),
+        next_level_reward: maquette::next_reward(view),
+        level_table: maquette::table(view),
         discard_button: discard_button(view, catalog),
         board_actions: Vec::new(),
         cast_destinations: cast_destinations(view, legal_actions, mode, catalog)

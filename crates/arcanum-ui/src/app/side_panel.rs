@@ -504,5 +504,23 @@ impl IterArcanumApp {
                 self.icon_value(ui, &screen.player_fame, true);
             });
         });
+        // MAQUETTE #102 : barre de Gloire jusqu'au niveau suivant, table des niveaux en infobulle.
+        let bar = egui::ProgressBar::new(f32::from(screen.fame_progress) / 1000.0)
+            .desired_height(10.0)
+            .fill(egui::Color32::from_rgb(214, 170, 60));
+        let response = ui.add(bar);
+        response.on_hover_ui(|ui| {
+            ui.strong("Progression du héros");
+            for (line, current) in &screen.level_table {
+                if *current {
+                    ui.strong(format!("{line}  (niveau actuel)"));
+                } else {
+                    ui.label(line);
+                }
+            }
+        });
+        if let Some(next) = &screen.next_level_reward {
+            ui.weak(next);
+        }
     }
 }
