@@ -1350,7 +1350,18 @@
     "gained": "Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus",
     "gained_even": "Niveau {level} : une compétence et une action avancée gagnées",
     "hand_limit_keep": "Limite de main : {limit} (+{bonus} forteresse)",
-    "hand_limit_city": "Limite de main : {limit} (+{bonus} cité)"
+    "hand_limit_city": "Limite de main : {limit} (+{bonus} cité)",
+    "next": "Niveau {level} : {reward}",
+    "row": "Niveau {level} ({fame} Gloire) : {reward}",
+    "track_title": "Progression du héros",
+    "current": "(niveau actuel)",
+    "reward": {
+      "start": "armure {armor}, limite de main {hand_limit}, un jeton de commandement",
+      "armor": "armure {armor}",
+      "hand_limit": "limite de main {hand_limit}",
+      "command": "un jeton de commandement de plus",
+      "skill": "une compétence et une action avancée"
+    }
   },
   "new_game": {
     "title": "Nouvelle partie",

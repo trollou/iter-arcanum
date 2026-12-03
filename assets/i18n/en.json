@@ -1350,7 +1350,18 @@
     "gained": "Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token",
     "gained_even": "Level {level}: a Skill and an Advanced Action gained",
     "hand_limit_keep": "Hand limit: {limit} (+{bonus} keep)",
-    "hand_limit_city": "Hand limit: {limit} (+{bonus} city)"
+    "hand_limit_city": "Hand limit: {limit} (+{bonus} city)",
+    "next": "Level {level}: {reward}",
+    "row": "Level {level} ({fame} Fame): {reward}",
+    "track_title": "Hero progression",
+    "current": "(current level)",
+    "reward": {
+      "start": "armor {armor}, hand limit {hand_limit}, one Command token",
+      "armor": "armor {armor}",
+      "hand_limit": "hand limit {hand_limit}",
+      "command": "one more Command token",
+      "skill": "a Skill and an Advanced Action"
+    }
   },
   "new_game": {
     "title": "New game",
