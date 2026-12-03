@@ -193,7 +193,10 @@ fn maximal_effect_event(state: &mut GameState, event: &Event) {
                 && maximal.in_progress()
                 && maximal.target == *card
             {
-                maximal.effects.push(*effect);
+                maximal.effects.push(Repetition {
+                    boosted: None,
+                    effect: *effect,
+                });
                 apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
             }
         }

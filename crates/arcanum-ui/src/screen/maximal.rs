@@ -211,7 +211,15 @@ pub(super) fn repeated_text(card: CardId, view: &PlayerView, catalog: &Catalog) 
     let effects: Vec<String> = maximal
         .effects
         .iter()
-        .map(|&effect| card_option_label(maximal.target, effect, maximal.strong, None, catalog))
+        .map(|repetition| {
+            card_option_label(
+                maximal.target,
+                repetition.effect,
+                maximal.strong,
+                None,
+                catalog,
+            )
+        })
         .collect();
     // Pendant les répétitions : la répétition en cours, puis les effets déjà obtenus.
     if maximal.in_progress() {

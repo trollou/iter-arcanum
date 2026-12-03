@@ -5,8 +5,8 @@
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard,
     DieSetting, Effect, Element, EnemyToken, Event, GameState, ManaColor, ManaPayment,
-    MaximalEffect, ModifierKind, MoveCost, Offer, SpaceContent, Spell, Terrain, Unit, UnitCard,
-    apply, legal_actions, move_cost, view,
+    MaximalEffect, ModifierKind, MoveCost, Offer, Repetition, SpaceContent, Spell, Terrain, Unit,
+    UnitCard, apply, legal_actions, move_cost, view,
 };
 
 mod arene;
@@ -1083,9 +1083,56 @@ fn maximal_effect_play_area_line() {
             target: instinct,
             strong: true,
             total: 2,
-            effects: vec![Effect::Move(4), Effect::Influence(4)],
+            effects: vec![
+                Repetition {
+                    boosted: None,
+                    effect: Effect::Move(4),
+                },
+                Repetition {
+                    boosted: None,
+                    effect: Effect::Influence(4),
+                },
+            ],
             lost: 0,
         }]
+    );
+}
+
+// Issue #168 : une répétition de Concentration garde la carte renforcée et l'effet qu'elle a
+// donné (Marche renforcée +2 : Mouvement 6), pas le bonus de Concentration. MKUE p. 5,
+// *"Composite" Effects* 1.a ; Compendium S13.
+#[test]
+fn maximal_effect_concentration_keeps_boosted_cards() {
+    let concentration = card(Concentration, 1);
+    let (march, stamina) = (card(March, 1), card(Stamina, 1));
+    let state = Decor {
+        hand: vec![effect(), concentration, march, stamina],
+        ..Decor::default()
+    }
+    .state();
+    let state = done(
+        &state,
+        maximal(effect(), concentration, Some(ManaPayment::Die(RED_DIE))),
+    );
+    let state = done(&state, rep(boosted_play(0, Some(march), [None, None])));
+    let state = done(&state, rep(boosted_play(0, Some(stamina), [None, None])));
+    let effects: Vec<Repetition> = view(&state, SOLO)
+        .maximal_effects
+        .into_iter()
+        .flat_map(|maximal| maximal.effects)
+        .collect();
+    assert_eq!(
+        effects,
+        [
+            Repetition {
+                boosted: Some(march),
+                effect: Effect::Move(6),
+            },
+            Repetition {
+                boosted: Some(stamina),
+                effect: Effect::Move(6),
+            },
+        ]
     );
 }
 

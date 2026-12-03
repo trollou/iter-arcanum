@@ -283,10 +283,20 @@ pub struct MaximalEffect {
     pub strong: bool,
     /// Les répétitions : 3 de base, 2 renforcé.
     pub total: u8,
-    /// L'effet de chaque répétition jouée.
-    pub effects: Vec<Effect>,
+    /// Chaque répétition jouée, dans l'ordre.
+    pub effects: Vec<Repetition>,
     /// Les répétitions perdues, devenues impossibles (Q1).
     pub lost: u8,
+}
+
+/// Une répétition jouée de l'Effet maximum (spec #6, issue #168) : son effet, ou, pour une
+/// répétition de Concentration renforcée, la carte renforcée et l'effet qu'elle a donné (bonus
+/// compris), pour que la zone de jeu la nomme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Repetition {
+    /// La carte renforcée par la répétition de Concentration, sinon `None`.
+    pub boosted: Option<CardId>,
+    pub effect: Effect,
 }
 
 impl MaximalEffect {
