@@ -384,7 +384,11 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 35] = [
     act("s2_16", s2_16, None),
     act("s2_17", s2_17, Some(|view| view.turn >= 3)),
     act("s3_1", s3_1, Some(|view| view.move_points == 2)),
-    act("s3_2", s3_2, Some(|view| view.map.space(NEW_TILE).is_some())),
+    act(
+        "s3_2",
+        s3_2,
+        Some(|view| view.map.space(NEW_TILE).is_some()),
+    ),
     next("s3_3"),
     act("s3_4", s3_4, Some(|view| view.figure == Some(MINE))),
     act("s3_5", end_turn_keeping_cards, Some(|view| view.turn >= 4)),
@@ -451,9 +455,8 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
             .filter_map(|card| card_target(view, *card))
             .collect()
     };
-    let card_or = |card: BasicAction, then: TutorialTarget| {
-        vec![card_target(view, card).unwrap_or(then)]
-    };
+    let card_or =
+        |card: BasicAction, then: TutorialTarget| vec![card_target(view, card).unwrap_or(then)];
     match id {
         "s1_1" => vec![Hand],
         "s1_2" => vec![TutorialTarget::TurnProgress],
@@ -482,7 +485,11 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
                 BasicAction::Swiftness,
                 BasicAction::Instinct,
             ]);
-            if left.is_empty() { vec![At(MINE)] } else { left }
+            if left.is_empty() {
+                vec![At(MINE)]
+            } else {
+                left
+            }
         }
         "b1" | "e1" => Vec::new(),
         // t1, 1.6, 1.9 et les boutons du combat : la seule action acceptée.

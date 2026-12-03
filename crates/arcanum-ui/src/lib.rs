@@ -108,10 +108,10 @@ pub use menu_bar::{
 };
 pub use new_game::{
     AdvancedPanel, DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed, NewGameContext,
-    NewGameForm, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet, TutorialOption,
+    NewGameForm, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet,
     SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet, SheetFact, SheetSection, StartButton, StepTab,
-    dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed, scenario_sheet,
-    sheet_keys_of_hero, sheet_keys_of_scenario, tutorial_applies,
+    TutorialOption, dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed,
+    scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario, tutorial_applies,
 };
 pub use preferences::{
     CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow, VolumeSlider,

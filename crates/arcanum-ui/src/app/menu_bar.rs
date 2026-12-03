@@ -166,5 +166,7 @@ fn turn_progress(ui: &mut egui::Ui, progress: &TurnProgress) {
             movement.union(separator).union(action)
         })
         .inner;
+    // Spec #156, 1.2 : le fil visé par le tutoriel.
+    super::tutorial::mark(ui.ctx(), crate::TutorialTarget::TurnProgress, response.rect);
     response.on_hover_text(&progress.tooltip);
 }

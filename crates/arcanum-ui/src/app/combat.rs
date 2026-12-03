@@ -32,6 +32,7 @@ impl IterArcanumApp {
                     ui.horizontal_wrapped(|ui| {
                         ui.heading(&combat.title);
                         ui.add_space(12.0);
+                        let mut phases: Option<egui::Rect> = None;
                         for (index, step) in combat.phases.iter().enumerate() {
                             if index > 0 {
                                 ui.weak("›");
@@ -41,23 +42,37 @@ impl IterArcanumApp {
                                 check_mark(ui);
                             }
                             let text = egui::RichText::new(&step.label);
-                            ui.label(match step.state {
+                            let label = ui.label(match step.state {
                                 StepState::Current => text.strong().color(CURRENT_PHASE),
                                 StepState::Done => text,
                                 StepState::Upcoming => text.weak(),
                             });
+                            phases = Some(phases.map_or(label.rect, |rect| rect.union(label.rect)));
+                        }
+                        // Spec #156, 2.3 : la barre des phases visée par le tutoriel.
+                        if let Some(rect) = phases {
+                            super::tutorial::mark(
+                                ui.ctx(),
+                                crate::TutorialTarget::CombatPhases,
+                                rect,
+                            );
                         }
                         ui.add_space(12.0);
-                        if let Some(button) = &combat.phase_button
-                            && shortcut_button(
+                        if let Some(button) = &combat.phase_button {
+                            let response = shortcut_button(
                                 ui,
                                 &button.label,
                                 button.shortcut.as_deref(),
                                 &self.catalog,
-                            )
-                            .clicked()
-                        {
-                            clicked = Some(button.command);
+                            );
+                            super::tutorial::mark_command(
+                                ui.ctx(),
+                                Some(button.command),
+                                response.rect,
+                            );
+                            if response.clicked() {
+                                clicked = Some(button.command);
+                            }
                         }
                         if shortcut_button(
                             ui,
@@ -128,12 +143,15 @@ impl IterArcanumApp {
                             }
                         }
                     });
-                    if let Some(attack) = &combat.attack
-                        && ui
-                            .add_enabled(attack.command.is_some(), egui::Button::new(&attack.label))
-                            .clicked()
-                    {
-                        clicked = attack.command;
+                    if let Some(attack) = &combat.attack {
+                        let response = ui.add_enabled(
+                            attack.command.is_some(),
+                            egui::Button::new(&attack.label),
+                        );
+                        super::tutorial::mark_command(ui.ctx(), attack.command, response.rect);
+                        if response.clicked() {
+                            clicked = attack.command;
+                        }
                     }
                     if let Some(panel) = &combat.in_progress {
                         Frame::group(ui.style())
@@ -166,16 +184,21 @@ impl IterArcanumApp {
                                 {
                                     clicked = Some(button.command);
                                 }
-                                if let Some(button) = &panel.resolve
-                                    && shortcut_button(
+                                if let Some(button) = &panel.resolve {
+                                    let response = shortcut_button(
                                         ui,
                                         &button.label,
                                         button.shortcut.as_deref(),
                                         &self.catalog,
-                                    )
-                                    .clicked()
-                                {
-                                    clicked = Some(button.command);
+                                    );
+                                    super::tutorial::mark_command(
+                                        ui.ctx(),
+                                        Some(button.command),
+                                        response.rect,
+                                    );
+                                    if response.clicked() {
+                                        clicked = Some(button.command);
+                                    }
                                 }
                             });
                     }
@@ -283,16 +306,21 @@ impl IterArcanumApp {
                         if let Some(toggle) = &enemy.target {
                             clicked = toggle_button(ui, toggle).or(clicked);
                         }
-                        if let Some(button) = &enemy.block
-                            && shortcut_button(
+                        if let Some(button) = &enemy.block {
+                            let response = shortcut_button(
                                 ui,
                                 &button.label,
                                 button.shortcut.as_deref(),
                                 &self.catalog,
-                            )
-                            .clicked()
-                        {
-                            clicked = Some(button.command);
+                            );
+                            super::tutorial::mark_command(
+                                ui.ctx(),
+                                Some(button.command),
+                                response.rect,
+                            );
+                            if response.clicked() {
+                                clicked = Some(button.command);
+                            }
                         }
                     });
                 });

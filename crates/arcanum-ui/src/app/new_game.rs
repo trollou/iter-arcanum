@@ -204,8 +204,7 @@ impl IterArcanumApp {
                 );
             }
             if row.enabled {
-                let response =
-                    ui.interact(response.rect, response.id.with("row"), Sense::click());
+                let response = ui.interact(response.rect, response.id.with("row"), Sense::click());
                 if response.clicked() {
                     *clicked = Some(row.command);
                 }

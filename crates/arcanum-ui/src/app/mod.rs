@@ -39,6 +39,7 @@ mod new_game;
 mod played;
 mod scores;
 mod side_panel;
+mod tutorial;
 mod widgets;
 mod window_cards;
 mod windows;
@@ -405,6 +406,15 @@ impl IterArcanumApp {
         let Some(game) = self.client.game() else {
             return;
         };
+        // Spec #156 : la bulle de l'étape ; ses cibles se relèvent pendant le dessin.
+        let bubble = game.tutorial_bubble(&self.catalog);
+        tutorial::begin(
+            &ctx,
+            bubble
+                .as_ref()
+                .map(|bubble| bubble.targets.clone())
+                .unwrap_or_default(),
+        );
         let combat = game.combat_screen(&self.catalog);
         // Calculé une fois par image, pour les panneaux, le plateau et le bandeau (issues privées 204 et 212).
         let Some(mut game_screen) = self.client.game_screen(&self.catalog) else {
@@ -471,6 +481,13 @@ impl IterArcanumApp {
             .rect;
         self.choice_overlay(&ctx, central, &game_screen);
         self.windows(&ctx);
+        if let Some(bubble) = &bubble {
+            let animations = self.client.preferences().animations;
+            if let Some(command) = tutorial::paint(&ctx, bubble, animations, &self.catalog) {
+                self.client.command(command);
+                ctx.request_repaint();
+            }
+        }
     }
 }
 

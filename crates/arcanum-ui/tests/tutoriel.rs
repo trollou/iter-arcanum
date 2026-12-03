@@ -526,7 +526,9 @@ fn loading_a_save_takes_its_tutorial_step() {
 // ── Écran de nouvelle partie ────────────────────────────────────────────────────────────────
 
 fn form_screen(client: &ClientSession) -> NewGameScreen {
-    client.new_game_screen(&french()).expect("écran de nouvelle partie")
+    client
+        .new_game_screen(&french())
+        .expect("écran de nouvelle partie")
 }
 
 /// C2 : l'étape Scénario a une case « Tutoriel », cochée par défaut, avec son aide.
@@ -763,10 +765,14 @@ fn menu_quits_the_tutorial() {
     let catalog = french();
     let mut session = tutorial_session();
     let quit = |session: &GameSession| {
-        session.menu_bar(&catalog).items.into_iter().find_map(|item| match item {
-            MenuItem::Entry(entry) if entry.command == Command::QuitTutorial => Some(entry),
-            _ => None,
-        })
+        session
+            .menu_bar(&catalog)
+            .items
+            .into_iter()
+            .find_map(|item| match item {
+                MenuItem::Entry(entry) if entry.command == Command::QuitTutorial => Some(entry),
+                _ => None,
+            })
     };
     let entry = quit(&session).expect("ligne du Menu");
     assert_eq!(entry.label, "Quitter le tutoriel");
@@ -774,4 +780,37 @@ fn menu_quits_the_tutorial() {
     session.command(entry.command);
     assert_eq!(quit(&session), None);
     assert_eq!(session.tutorial_bubble(&catalog), None);
+}
+
+// ── Parties préparées ───────────────────────────────────────────────────────────────────────
+
+/// Interface : `tutoriel-tour-2` (étape 2.1) et `tutoriel-tour-3` (étape 3.1), les sauvegardes
+/// automatiques du début des tours 2 et 3, pour vérifier à l'œil sans rejouer le début. Régénérer
+/// avec `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel`.
+#[test]
+fn tutorial_prepared_games_start_their_turn() {
+    let parties = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties");
+    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    for (name, step, turn) in [("tutoriel-tour-2", "s2_1", 2), ("tutoriel-tour-3", "s3_1", 3)] {
+        follow_to(&mut session, step);
+        let auto = dir.path().join("auto.json");
+        let path = parties.join(format!("{name}.json"));
+        if regenerate {
+            std::fs::copy(&auto, &path).expect("partie préparée écrite");
+        }
+        let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
+            panic!(
+                "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
+                path.display()
+            )
+        });
+        assert_eq!(step_id(&prepared), Some(step), "{name}");
+        assert_eq!(prepared.view().turn, turn, "{name}");
+        assert_eq!(prepared.view(), session.view(), "{name} périmée : régénérer");
+    }
 }
