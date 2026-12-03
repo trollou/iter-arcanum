@@ -798,6 +798,21 @@ pub struct PlayedLine {
     pub text: String,
     /// Le nom de la carte, son effet de base et son effet renforcé (spec 073, C27).
     pub tooltip: String,
+    /// Maquette #98 : la carte, son illustration, le mana posé dessus, renforcée ou de côté.
+    pub card: CardId,
+    pub illustration: crate::Illustration,
+    pub mana: Option<(PaidMana, ManaColor)>,
+    pub strong: bool,
+    pub sideways: bool,
+    pub card_view: OfferCardView,
+}
+
+/// Maquette #98 : ce qui a payé le renforcé, posé sur la carte de la zone de jeu.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaidMana {
+    Die,
+    Crystal,
+    Token,
 }
 
 /// Bandeau du mode choix de la carte à défausser.

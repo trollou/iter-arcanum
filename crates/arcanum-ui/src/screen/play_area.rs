@@ -438,10 +438,36 @@ pub(super) fn played_line(
             }
         }
     };
+    let pip = |payment: ManaPayment| match payment {
+        ManaPayment::Die(die) => Some((
+            PaidMana::Die,
+            view.source
+                .get(usize::from(die))
+                .copied()
+                .unwrap_or(ManaColor::Basic(card_color)),
+        )),
+        ManaPayment::Crystal => Some((PaidMana::Crystal, ManaColor::Basic(card_color))),
+        ManaPayment::Token => Some((PaidMana::Token, ManaColor::Basic(card_color))),
+        _ => None,
+    };
+    let mana = match played.play {
+        CardPlay::Strong { mana, .. } => pip(mana),
+        CardPlay::Cast { mana, .. } => pip(mana),
+        _ => None,
+    };
     Some(PlayedLine {
         color: card_color,
         text,
         tooltip: played_tooltip(played.card, catalog),
+        card: played.card,
+        illustration: crate::card_illustration(played.card.card()),
+        mana,
+        strong: played.play.is_strong(),
+        sideways: matches!(
+            played.play,
+            CardPlay::Sideways(_) | CardPlay::SidewaysSkill { .. }
+        ),
+        card_view: super::hand::window_card(played.card, catalog),
     })
 }
 

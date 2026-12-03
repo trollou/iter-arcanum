@@ -129,8 +129,14 @@ impl IterArcanumApp {
                     ui.weak(empty);
                 } else {
                     let hand = &screen.hand;
+                    self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                     let command =
                         self.fan_row(ui, "hand_row", hand.len(), widths[1], |app, ui, i| {
+                            let top = ui.max_rect().min;
+                            app.hand_rects.push((
+                                hand[i].card,
+                                Rect::from_min_size(top, card_content_size()),
+                            ));
                             app.card_tile(ui, &hand[i], &screen.sideways_title)
                         });
                     clicked = clicked.or(command);
