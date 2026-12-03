@@ -109,6 +109,8 @@ pub struct HeroChoice {
     pub image: ImageId,
     pub fallback: Color32,
     pub selected: bool,
+    /// Spec #156, C4 : grisé quand le tutoriel impose Tovak.
+    pub enabled: bool,
     pub command: Command,
 }
 
@@ -218,6 +220,18 @@ pub struct DummyOption {
     /// Grisée quand la case est décochée.
     pub hero_enabled: bool,
     pub heroes: Vec<DummyHeroItem>,
+    /// Spec #156, C4 : « Imposé par le tutoriel. », case et liste grisées.
+    pub locked: Option<String>,
+}
+
+/// Spec #156 : la case « Tutoriel » de l'étape Scénario, sous la fiche de Première
+/// reconnaissance (C2, C7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TutorialOption {
+    pub label: String,
+    pub help: String,
+    pub checked: bool,
+    pub command: Command,
 }
 
 /// L'étape Options (spec 061) : la case du fantôme, ou « Pas d'option pour ce scénario. ».
@@ -274,6 +288,10 @@ pub struct NewGameScreen {
     pub scenarios: Vec<ScenarioChoice>,
     pub heroes: Vec<HeroChoice>,
     pub sheet: NewGameSheet,
+    /// Spec #156 : la case « Tutoriel », à l'étape Scénario de Première reconnaissance (C2, C7).
+    pub tutorial: Option<TutorialOption>,
+    /// Spec #156, C4 : « Le tutoriel se joue avec Tovak. », à l'étape Héros.
+    pub hero_locked: Option<String>,
     /// « Suivant : choisir le héros », à l'étape Scénario seulement (C6).
     pub next: Option<Button>,
     pub advanced: AdvancedPanel,
@@ -281,6 +299,8 @@ pub struct NewGameScreen {
     pub seed_hint: String,
     /// En rouge sous le champ quand la graine est invalide (C8).
     pub seed_invalid: Option<String>,
+    /// Spec #156, C4 : « Imposé par le tutoriel. », champ de la graine grisé.
+    pub seed_locked: Option<String>,
     /// En cours de partie non terminée : elle sera sauvegardée, puis remplacée.
     pub abandon_warning: Option<String>,
     /// Échec de la sauvegarde de la partie abandonnée (L2) ; rempli par la session.
@@ -313,6 +333,7 @@ pub fn new_game_screen(
             image: hero_image(hero),
             fallback: hero_color(hero),
             selected: form.hero == hero,
+            enabled: true,
             command: Command::ChooseHero(hero),
         })
         .collect();
@@ -374,6 +395,8 @@ pub fn new_game_screen(
             NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(form.hero, catalog)),
             NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
         },
+        tutorial: None,
+        hero_locked: None,
         next: (form.step == NewGameStep::Scenario).then(|| Button {
             label: catalog.text("new_game.next"),
             command: Command::ChooseStep(NewGameStep::Hero),
@@ -383,6 +406,7 @@ pub fn new_game_screen(
         seed_label: catalog.text("new_game.seed"),
         seed_hint: catalog.text("new_game.seed_hint"),
         seed_invalid: (!valid).then(|| catalog.text("new_game.seed_invalid")),
+        seed_locked: None,
         abandon_warning,
         notice: None,
         start: StartButton {
@@ -515,6 +539,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             hero_selected: label(current),
             hero_enabled: with_dummy(form),
             heroes,
+            locked: None,
         }),
         none: None,
     }

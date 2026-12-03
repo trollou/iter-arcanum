@@ -7,7 +7,8 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, StepKind, TUTORIAL_SCRIPT, repository_assets_dir,
+    ClientSession, Command, GameSession, NewGameScreen, NewGameSheet, NewGameStep, StepKind,
+    TUTORIAL_SCRIPT, repository_assets_dir,
     tutorial_config,
 };
 
@@ -243,7 +244,7 @@ fn next_bubble_blocks_every_action() {
     let mut session = tutorial_session();
     assert_eq!(step_id(&session), Some("b1"));
     assert_eq!(session.legal_actions(), []);
-    follow_to(&mut session, "1_1");
+    follow_to(&mut session, "s1_1");
     assert_eq!(session.legal_actions(), []);
 }
 
@@ -265,7 +266,7 @@ fn next_goes_from_welcome_to_tactic() {
 #[test]
 fn action_step_keeps_only_the_expected_action() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_3");
+    follow_to(&mut session, "s1_3");
     let legal = session.legal_actions();
     assert_eq!(legal.len(), 1, "{legal:?}");
     assert!(matches!(
@@ -285,7 +286,7 @@ fn action_step_keeps_only_the_expected_action() {
 #[test]
 fn move_step_accepts_route_or_the_steps() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_5");
+    follow_to(&mut session, "s1_5");
     let legal = session.legal_actions();
     assert!(
         legal.iter().all(|action| is_card(action, Stamina)),
@@ -312,10 +313,10 @@ fn move_step_accepts_route_or_the_steps() {
 #[test]
 fn step_advances_when_its_condition_holds() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_3");
+    follow_to(&mut session, "s1_3");
     play_index(&mut session, 0);
     assert_eq!(session.view().move_points, 4);
-    assert_eq!(step_id(&session), Some("1_4"));
+    assert_eq!(step_id(&session), Some("s1_4"));
 }
 
 /// C13 : en 3.4, Marche, Célérité et Instinct dans n'importe quel ordre, le déplacement une fois
@@ -323,7 +324,7 @@ fn step_advances_when_its_condition_holds() {
 #[test]
 fn continue_step_accepts_any_order() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "3_4");
+    follow_to(&mut session, "s3_4");
     let moves = |session: &GameSession| {
         session
             .legal_actions()
@@ -340,7 +341,7 @@ fn continue_step_accepts_any_order() {
     assert!(!moves(&session));
     play(&mut session, |action| is_card(action, March));
     assert!(moves(&session));
-    follow_to(&mut session, "3_5");
+    follow_to(&mut session, "s3_5");
     assert_eq!(session.view().figure, Some(hex(4, -4)));
 }
 
@@ -350,7 +351,7 @@ fn continue_step_accepts_any_order() {
 fn level_choice_is_free() {
     for choice in 0..2 {
         let mut session = tutorial_session();
-        follow_to(&mut session, "2_16");
+        follow_to(&mut session, "s2_16");
         let legal = session.legal_actions();
         assert_eq!(legal.len(), 2, "{legal:?}");
         assert!(
@@ -359,7 +360,7 @@ fn level_choice_is_free() {
                 .all(|a| matches!(a, Action::ChooseSkill { .. }))
         );
         play_index(&mut session, choice);
-        assert_eq!(step_id(&session), Some("2_17"));
+        assert_eq!(step_id(&session), Some("s2_17"));
         let legal = session.legal_actions();
         assert_eq!(legal.len(), 3, "{legal:?}");
         assert!(
@@ -377,7 +378,7 @@ fn level_choice_is_free() {
 #[test]
 fn end_turn_step_discards_nothing() {
     let mut session = tutorial_session();
-    for id in ["1_10", "2_15"] {
+    for id in ["s1_10", "s2_15"] {
         follow_to(&mut session, id);
         let legal = session.legal_actions();
         assert!(
@@ -392,21 +393,21 @@ fn end_turn_step_discards_nothing() {
 fn tutorial_disables_undo() {
     let catalog = french();
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_4");
+    follow_to(&mut session, "s1_4");
     assert!(!session.controls(&catalog).undo.enabled);
     session.command(Command::Undo);
     assert_eq!(session.view().move_points, 4);
-    assert_eq!(step_id(&session), Some("1_4"));
+    assert_eq!(step_id(&session), Some("s1_4"));
 }
 
 /// C16 : replier le menu du village sans rien y faire ne reprend pas l'interaction.
 #[test]
 fn tutorial_keeps_an_untouched_interaction() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_7");
+    follow_to(&mut session, "s1_7");
     session.command(Command::ToggleSiteMenu);
     assert!(session.view().interaction.is_some());
-    assert_eq!(step_id(&session), Some("1_7"));
+    assert_eq!(step_id(&session), Some("s1_7"));
 }
 
 /// C17 : les commandes qui ne changent pas la partie restent actives.
@@ -446,7 +447,7 @@ fn finishing_the_tutorial_frees_the_game() {
 #[test]
 fn quitting_the_tutorial_keeps_the_game() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "1_3");
+    follow_to(&mut session, "s1_3");
     let before = session.view();
     session.command(Command::QuitTutorial);
     assert_eq!(session.tutorial_step(), None);
@@ -471,7 +472,7 @@ fn script_has_thirty_five_steps() {
 fn tutorial_step_survives_save_and_load() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
-    follow_to(&mut session, "1_5");
+    follow_to(&mut session, "s1_5");
     session.command(Command::Save);
     let manual = std::fs::read_dir(dir.path())
         .expect("dossier")
@@ -479,16 +480,16 @@ fn tutorial_step_survives_save_and_load() {
         .find(|path| !path.ends_with("auto.json"))
         .expect("sauvegarde écrite");
     let reloaded = GameSession::from_save(&manual).expect("sauvegarde lue");
-    assert_eq!(step_id(&reloaded), Some("1_5"));
+    assert_eq!(step_id(&reloaded), Some("s1_5"));
     let legal = reloaded.legal_actions();
     assert!(
         legal.iter().all(|action| is_card(action, Stamina)),
         "{legal:?}"
     );
 
-    follow_to(&mut session, "2_1");
+    follow_to(&mut session, "s2_1");
     let auto = GameSession::from_save(&dir.path().join("auto.json")).expect("auto lue");
-    assert_eq!(step_id(&auto), Some("2_1"));
+    assert_eq!(step_id(&auto), Some("s2_1"));
     assert_eq!(auto.view().turn, 2);
 }
 
@@ -504,12 +505,12 @@ fn loading_a_save_takes_its_tutorial_step() {
     };
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
-    follow_to(&mut session, "1_3");
+    follow_to(&mut session, "s1_3");
     session.command(Command::Save);
-    follow_to(&mut session, "1_5");
+    follow_to(&mut session, "s1_5");
     session.command(Command::OpenLoad);
     session.command(Command::Load(manual(dir.path())));
-    assert_eq!(step_id(&session), Some("1_3"));
+    assert_eq!(step_id(&session), Some("s1_3"));
 
     let normal = tempfile::tempdir().expect("dossier temporaire");
     let mut free =
@@ -520,4 +521,98 @@ fn loading_a_save_takes_its_tutorial_step() {
     session.command(Command::OpenLoad);
     session.command(Command::Load(manual(normal.path())));
     assert_eq!(session.tutorial_step(), None);
+}
+
+// ── Écran de nouvelle partie ────────────────────────────────────────────────────────────────
+
+fn form_screen(client: &ClientSession) -> NewGameScreen {
+    client.new_game_screen(&french()).expect("écran de nouvelle partie")
+}
+
+/// C2 : l'étape Scénario a une case « Tutoriel », cochée par défaut, avec son aide.
+#[test]
+fn tutorial_checked_by_default() {
+    let screen = form_screen(&launch());
+    let tutorial = screen.tutorial.expect("case Tutoriel");
+    assert_eq!(tutorial.label, "Tutoriel");
+    assert!(tutorial.checked);
+    assert_eq!(tutorial.command, Command::ToggleTutorial);
+    assert_eq!(
+        tutorial.help,
+        "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours."
+    );
+}
+
+/// C4 : case cochée, Tovak choisi et les autres héros grisés, la graine et le fantôme figés.
+#[test]
+fn tutorial_locks_other_choices() {
+    let mut client = launch();
+    client.command(Command::ChooseStep(NewGameStep::Hero));
+    let screen = form_screen(&client);
+    let heroes: Vec<(Hero, bool, bool)> = screen
+        .heroes
+        .iter()
+        .map(|hero| (hero.hero, hero.selected, hero.enabled))
+        .collect();
+    assert!(heroes.contains(&(Hero::Tovak, true, true)), "{heroes:?}");
+    assert!(
+        heroes
+            .iter()
+            .filter(|(hero, ..)| *hero != Hero::Tovak)
+            .all(|(_, selected, enabled)| !selected && !enabled),
+        "{heroes:?}"
+    );
+    assert_eq!(
+        screen.hero_locked.as_deref(),
+        Some("Le tutoriel se joue avec Tovak.")
+    );
+    assert_eq!(
+        screen.seed_locked.as_deref(),
+        Some("Imposé par le tutoriel.")
+    );
+
+    client.command(Command::ChooseStep(NewGameStep::Options));
+    let screen = form_screen(&client);
+    let NewGameSheet::Options(options) = screen.sheet else {
+        panic!("étape Options");
+    };
+    let dummy = options.dummy.expect("case du fantôme");
+    assert!(!dummy.checked, "sans joueur fantôme");
+    assert!(!dummy.hero_enabled);
+    assert_eq!(dummy.locked.as_deref(), Some("Imposé par le tutoriel."));
+}
+
+/// C5 : case décochée, rien n'est figé.
+#[test]
+fn unchecked_tutorial_locks_nothing() {
+    let mut client = launch();
+    client.command(Command::ToggleTutorial);
+    let screen = form_screen(&client);
+    assert!(!screen.tutorial.expect("case").checked);
+    assert!(screen.heroes.iter().all(|hero| hero.enabled));
+    assert_eq!(screen.hero_locked, None);
+    assert_eq!(screen.seed_locked, None);
+}
+
+/// C6 : le récapitulatif nomme le tutoriel à la place du héros et du fantôme.
+#[test]
+fn recap_names_the_tutorial() {
+    let mut client = launch();
+    client.command(Command::ChooseHero(Hero::Goldyx));
+    assert_eq!(
+        form_screen(&client).recap,
+        "Première reconnaissance · Tovak · tutoriel"
+    );
+}
+
+/// C7 : la case n'existe que pour Première reconnaissance, et revient cochée.
+#[test]
+fn only_first_reconnaissance_has_a_tutorial() {
+    let mut client = launch();
+    client.command(Command::ChooseScenario(ScenarioId::SoloConquest));
+    let screen = form_screen(&client);
+    assert_eq!(screen.tutorial, None);
+    assert!(screen.heroes.iter().all(|hero| hero.enabled));
+    client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
+    assert!(form_screen(&client).tutorial.expect("case").checked);
 }
