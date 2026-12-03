@@ -462,3 +462,62 @@ fn script_has_thirty_five_steps() {
     assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
     assert_eq!(TUTORIAL_SCRIPT[34].id, "e1");
 }
+
+// ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────
+
+/// C20 : une sauvegarde pendant le tutoriel écrit l'étape ; la recharger reprend le tutoriel à
+/// cette étape, filtre compris. La sauvegarde automatique du tour 2 porte l'étape 2.1.
+#[test]
+fn tutorial_step_survives_save_and_load() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "1_5");
+    session.command(Command::Save);
+    let manual = std::fs::read_dir(dir.path())
+        .expect("dossier")
+        .map(|entry| entry.expect("entrée").path())
+        .find(|path| !path.ends_with("auto.json"))
+        .expect("sauvegarde écrite");
+    let reloaded = GameSession::from_save(&manual).expect("sauvegarde lue");
+    assert_eq!(step_id(&reloaded), Some("1_5"));
+    let legal = reloaded.legal_actions();
+    assert!(
+        legal.iter().all(|action| is_card(action, Stamina)),
+        "{legal:?}"
+    );
+
+    follow_to(&mut session, "2_1");
+    let auto = GameSession::from_save(&dir.path().join("auto.json")).expect("auto lue");
+    assert_eq!(step_id(&auto), Some("2_1"));
+    assert_eq!(auto.view().turn, 2);
+}
+
+/// C20 et L2 : « Charger… » pendant le tutoriel reprend l'étape de la sauvegarde, ou aucune pour
+/// une partie sans tutoriel.
+#[test]
+fn loading_a_save_takes_its_tutorial_step() {
+    let manual = |dir: &std::path::Path| {
+        arcanum_persistance::list(dir)
+            .iter()
+            .position(|entry| !entry.is_auto())
+            .expect("sauvegarde listée")
+    };
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "1_3");
+    session.command(Command::Save);
+    follow_to(&mut session, "1_5");
+    session.command(Command::OpenLoad);
+    session.command(Command::Load(manual(dir.path())));
+    assert_eq!(step_id(&session), Some("1_3"));
+
+    let normal = tempfile::tempdir().expect("dossier temporaire");
+    let mut free =
+        GameSession::new(tutorial_config()).with_saves_dir(Some(normal.path().to_path_buf()));
+    free.run_frame();
+    free.command(Command::Save);
+    let mut session = tutorial_session().with_saves_dir(Some(normal.path().to_path_buf()));
+    session.command(Command::OpenLoad);
+    session.command(Command::Load(manual(normal.path())));
+    assert_eq!(session.tutorial_step(), None);
+}
