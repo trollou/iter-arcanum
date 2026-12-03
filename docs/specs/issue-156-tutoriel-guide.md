@@ -1,8 +1,8 @@
 # #156 — Tutoriel guidé
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-03)
 - Issue : #156 (Epic #97 Tutoriel et aide aux règles en jeu, milestone v0.3.0)
-- Dépend de : spec 063 (Première reconnaissance), spec 078 et 061 (nouvelle partie en étapes, étape Options), spec #159
+- Dépend de : spec 063 (Première reconnaissance), spec 078 et 061 (nouvelle partie en étapes, étapes Scénario et Options), spec #159
   (avancement du tour, que le tutoriel montre sans le redéfinir), spec 024 (retour en arrière), spec 028 et #74 (sauvegarde)
 - Livret : MKUE p. 18 (*First Reconnaissance*) ; déroulé inspiré du *Game Walkthrough*, chapitres IV à VI (Walkthrough
   p. 7 à 13), textes réécrits
@@ -168,16 +168,19 @@ Tests de l'UI sur `GameSession` (pas d'egui), sauf mention.
   créée par l'écran de nouvelle partie avec « Tutoriel » coché, en ne jouant que l'action acceptée par chaque étape (et
   « Suivant »), on atteint E1 avec la figurine sur (4, −4), un cristal blanc, gloire 4, niveau 2, Paysans recrutés, tour 4.
   Il vérifie au passage les mesures de « Départ et préconditions » (main, Source, ennemis errants, offre d'unités).
-- **C2** — L'étape Options de Première reconnaissance a une case « Tutoriel », cochée par défaut (`tutorial_checked_by_default`).
+- **C2** — L'étape Scénario a une case « Tutoriel », sous la fiche de Première reconnaissance, cochée par défaut
+  (`tutorial_checked_by_default`).
 - **C3** — Case cochée : « Commencer » crée la partie Première reconnaissance, Tovak, graine 4, sans joueur fantôme, quel que soit
   le héros choisi, la graine saisie ou la case du fantôme (`tutorial_imposes_hero_seed_and_no_dummy`).
 - **C4** — Case cochée : l'étape Héros montre Tovak choisi, les autres héros grisés, et la ligne `new_game.tutorial_hero` ; la
-  graine (volet Avancé) et la case du joueur fantôme sont grisées avec `new_game.tutorial_locked` (`tutorial_locks_other_choices`).
+  graine (volet Avancé) et la case du joueur fantôme (étape Options) sont grisées avec `new_game.tutorial_locked`
+  (`tutorial_locks_other_choices`).
 - **C5** — Case décochée : tout redevient comme avant cette spec (héros, graine, fantôme du formulaire), sans tutoriel
   (`unchecked_tutorial_is_a_normal_game`).
 - **C6** — Le récapitulatif dit `new_game.recap_tutorial` (« Tovak · tutoriel ») à la place du héros et du fantôme
   (`recap_names_the_tutorial`).
-- **C7** — La case n'existe que pour Première reconnaissance (`only_first_reconnaissance_has_a_tutorial`).
+- **C7** — La case n'existe que pour Première reconnaissance : choisir un autre scénario la cache, revenir à Première
+  reconnaissance la remontre cochée (`only_first_reconnaissance_has_a_tutorial`).
 
 **Déroulé**
 
@@ -246,8 +249,8 @@ parade, `combat.attack` Attaquer, `combat.resolve_attack` Valider l'attaque, `co
 
 | Clé | fr | en |
 |---|---|---|
-| `new_game.options.tutorial` | Tutoriel | Tutorial |
-| `new_game.options.tutorial_help` | Une partie guidée pour apprendre le jeu, pendant les trois premiers tours. | A guided game to learn how to play, over the first three turns. |
+| `new_game.tutorial` | Tutoriel | Tutorial |
+| `new_game.tutorial_help` | Une partie guidée pour apprendre le jeu, pendant les trois premiers tours. | A guided game to learn how to play, over the first three turns. |
 | `new_game.tutorial_hero` | Le tutoriel se joue avec Tovak. | The tutorial is played with Tovak. |
 | `new_game.tutorial_locked` | Imposé par le tutoriel. | Set by the tutorial. |
 | `new_game.recap_tutorial` | {hero} · tutoriel | {hero} · tutorial |
@@ -306,8 +309,8 @@ Les noms anglais des cartes dans la colonne en sont relus dans `en.json` à l'im
 
 ## Interface
 
-- **Case « Tutoriel »** dans l'étape Options de Première reconnaissance, au-dessus de celle du joueur fantôme, cochée par
-  défaut, avec son aide (C2, C7). Cochée : Héros, graine et fantôme figés (C3, C4), récapitulatif (C6).
+- **Case « Tutoriel »** dans l'étape Scénario, sous la fiche de Première reconnaissance, cochée par défaut, avec son aide
+  (C2, C7) : le joueur la voit avant de choisir le héros, que le tutoriel impose (décision Q1). Cochée : Héros, graine et fantôme figés (C3, C4), récapitulatif (C6).
 - **Bulle** : un cadre clair à bord doré, d'environ 360 points de large, posé à côté de la cible avec une pointe vers elle, ou
   au centre de l'écran sans cible (B1, E1), sur un voile qui assombrit tout l'écran, fenêtres comprises ; en haut `tutorial.progress` (« Tutoriel : 7/35 »), le texte, puis à droite
   « Suivant » ou « Terminer le tutoriel » s'il y en a un, à gauche « Quitter le tutoriel » en lien discret (C8, C18, C19 ;
@@ -352,19 +355,20 @@ une fois, à l'œil, avec une capture, dans le fil d'écran.
 Cherchés là où c'est utilisé : `grep -rn 'fn legal_actions\|\.legal_actions()' crates/arcanum-ui` (le filtre passe par
 `GameSession::legal_actions`), `grep -rn 'NewGameForm {' crates` (un champ `tutorial` de plus au formulaire),
 `grep -rn 'SaveGame {' crates` (un champ de plus à la sauvegarde). À relever dans le plan d'implémentation, avant les tests
-rouges : chaque construction littérale de `NewGameForm` et de `SaveGame`, et les tests de l'étape Options qui la décrivent
-case par case (spec 061, C41). Le formulaire par défaut (`NewGameForm::default`, spec 078 C1) a le tutoriel coché : un test qui
+rouges : chaque construction littérale de `NewGameForm` et de `SaveGame`, et les tests des étapes Scénario et Options qui les
+décrivent case par case (spec 078, spec 061 C41). Le formulaire par défaut (`NewGameForm::default`, spec 078 C1) a le tutoriel coché : un test qui
 lance une partie depuis le formulaire par défaut en attend une partie libre, qu'il faudra décocher explicitement.
+
+## Décisions
+
+Mathieu, 2026-12-03 :
+
+- **Q1** — La case « Tutoriel » est sur l'étape Scénario, sous la fiche de Première reconnaissance, et non à l'étape Options :
+  le tutoriel imposant le héros, le joueur doit la voir avant de le choisir (C2, Interface).
+- **Q2** — Tovak, graine 4, sans joueur fantôme.
+- **Q3** — « Suivant » sur les bulles d'explication ; pas de bouton qui joue l'action à la place du joueur.
+- **Q4** — Trois tours guidés ; l'annonce de la fin de manche (deck vide) est laissée à #157.
 
 ## Questions ouvertes
 
-- **Q1 — Où mettre la case « Tutoriel »** : à l'étape Options comme le dit l'issue (proposé ; l'étape Héros montre alors Tovak
-  imposé, C4), ou sur l'étape Scénario, sous la fiche de Première reconnaissance, pour que le joueur la voie avant de choisir un
-  héros ?
-- **Q2 — Tovak et sans joueur fantôme** : Tovak parce que sa main de départ n'a que des cartes communes et que ses deux cartes
-  propres arrivent au tour 2, et sans fantôme comme le conseille déjà l'étape Options. D'accord ?
-- **Q3 — « Passer »** : l'issue prévoit « Passer » et « Quitter le tutoriel ». Proposé : « Suivant » sur les bulles
-  d'explication, et pas de bouton qui joue l'action à la place du joueur sur les étapes d'action (on apprend en cliquant).
-  Faut-il quand même un « Faire pour moi » ?
-- **Q4 — Trois tours** : le script s'arrête après le troisième tour (deck presque vide). Faut-il guider aussi l'annonce de fin
-  de manche (tour 4, deck vide) au lieu de la laisser à #157 ?
+Aucune.
