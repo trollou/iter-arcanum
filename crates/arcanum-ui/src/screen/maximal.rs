@@ -2,6 +2,7 @@
 //! répétition légale, et la ligne de la zone de jeu qui liste l'effet de chaque répétition.
 
 use super::*;
+use arcanum_core::Repetition;
 
 /// La fenêtre, présente tant que la vue a un Effet maximum en cours (`PlayerView::maximal_effect`)
 /// et qu'une répétition est légale : un choix en attente ouvert par une répétition (jetons de
@@ -200,6 +201,34 @@ fn setting_labels(settings: &[Option<DieSetting>; 2], catalog: &Catalog) -> Vec<
         .collect()
 }
 
+/// L'effet d'une répétition ; avec Concentration, la carte renforcée et son effet
+/// (« Marche : Mouvement 6 », issue #168).
+fn repetition_text(
+    maximal: &arcanum_core::MaximalEffect,
+    repetition: &Repetition,
+    catalog: &Catalog,
+) -> String {
+    match repetition.boosted {
+        Some(boosted) => catalog.format(
+            "play_area.line",
+            &[
+                ("card", &card_name(boosted, catalog)),
+                (
+                    "effect",
+                    &card_option_label(boosted, repetition.effect, true, None, catalog),
+                ),
+            ],
+        ),
+        None => card_option_label(
+            maximal.target,
+            repetition.effect,
+            maximal.strong,
+            None,
+            catalog,
+        ),
+    }
+}
+
 /// Effet maximum dans la zone de jeu (spec #6 C29, issue privée 235) : « Instinct 2 fois
 /// (Mouvement 4, Influence 4), détruite », puis les répétitions perdues (C14) ; `None` pour toute
 /// autre carte.
@@ -211,15 +240,7 @@ pub(super) fn repeated_text(card: CardId, view: &PlayerView, catalog: &Catalog) 
     let effects: Vec<String> = maximal
         .effects
         .iter()
-        .map(|repetition| {
-            card_option_label(
-                maximal.target,
-                repetition.effect,
-                maximal.strong,
-                None,
-                catalog,
-            )
-        })
+        .map(|repetition| repetition_text(maximal, repetition, catalog))
         .collect();
     // Pendant les répétitions : la répétition en cours, puis les effets déjà obtenus.
     if maximal.in_progress() {

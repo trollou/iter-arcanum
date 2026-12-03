@@ -1097,6 +1097,28 @@ pub struct BoostTarget {
     pub set_dice: [Option<DieSetting>; 2],
 }
 
+impl BoostTarget {
+    /// La carte jouée renforcée sans payer, avec ses propres choix (spec 025).
+    pub fn play(&self) -> CardPlay {
+        CardPlay::Boosted {
+            option: self.option,
+            discard: self.discard,
+            set_dice: self.set_dice,
+            with: None,
+            extra_mana: None,
+            gain: None,
+        }
+    }
+
+    /// L'effet de la carte ainsi renforcée, avec le `bonus` de Concentration ; `None` si l'option
+    /// n'existe pas.
+    pub fn boosted_effect(&self, bonus: u8) -> Option<Effect> {
+        self.card
+            .effect(self.play())
+            .map(|effect| effect.with_bonus(bonus))
+    }
+}
+
 /// Un dé de la Source mis sur une couleur de base (spec 025) : jamais l'or, ni le noir tant qu'il
 /// n'y a pas de sorts (Q4).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]

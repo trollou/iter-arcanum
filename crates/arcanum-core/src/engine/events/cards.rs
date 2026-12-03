@@ -369,23 +369,15 @@ pub(in crate::engine) fn play_card_events(
         Effect::Boost(bonus),
     ) = (play, effect)
     {
-        let boosted = CardPlay::Boosted {
-            option: target.option,
-            discard: target.discard,
-            set_dice: target.set_dice,
-            with: None,
-            extra_mana: None,
-            gain: None,
-        };
-        let target_effect = target.card.effect(boosted).ok_or(ActionError::NotLegal)?;
+        let target_effect = target.boosted_effect(bonus).ok_or(ActionError::NotLegal)?;
         played_events(
             &mut events,
             &mut inventory,
             p,
             player,
             target.card,
-            boosted,
-            target_effect.with_bonus(bonus),
+            target.play(),
+            target_effect,
             1,
         );
     }
