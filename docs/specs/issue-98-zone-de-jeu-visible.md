@@ -1,6 +1,6 @@
 # #98 — Zone de jeu plus visible
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-03)
 - Issue : #98 (Epic #96, milestone v0.3.0)
 - Dépend de : spec 073 (panneaux, zone de jeu, C26 à C27), spec #20 (la carte au survol d'un achat, `lone_card`), spec #5
   (case « Animations », `animation_time`, `ARCANUM_ANIMATION_SCALE`)
@@ -35,7 +35,7 @@ Termes nouveaux, à ajouter au glossaire (section Panneaux) avec la spec :
 | Français | Code | Sens |
 |---|---|---|
 | Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, avec l'icône de l'effet obtenu si elle est de côté. Distincte de la *Vignette* (64 × 64, spec 072). |
-| Mana posé | `PaidMana` (UI) | Pastille dessinée sur la miniature pour chaque mana qui a payé la carte : carré pour un dé, losange pour un cristal, rond pour un jeton, de la couleur du mana. |
+| Mana posé | `PaidMana` (UI) | Pastille dessinée sur la miniature pour chaque mana qui a payé la carte : carré pour un dé, symbole de cristal (losange) pour un cristal comme pour un jeton (Q3), de la couleur du mana. |
 | Vol de la carte | `CardFlight` (UI) | Animation courte de la carte jouée, de sa place dans la main à sa miniature. |
 
 Aucune donnée nouvelle dans l'état ni dans la vue. `PlayedLine` (écran) gagne : la carte (`card`), son illustration, les
@@ -81,6 +81,13 @@ Tous les cas sont des tests de `game_screen` (vue → écran), dans un fichier `
   magie, spec 054, ligne « (depuis l'offre) »), Effet maximum qui répète une carte de la main (spec #6, la carte répétée
   n'est pas une nouvelle ligne) (`card_not_from_hand_does_not_fly`).
 
+- **C13** — Vol de mana (tactique, spec 060) : Endurance (Stamina, bleue) renforcée par le dé bleu posé sur la tactique :
+  un mana posé, (dé, bleu), la face lue sur la tactique dans la vue (Q3) (`stolen_die_is_put_on_card`).
+- **C14** — Invocation (compétence d'Arythea, spec 058) : une Blessure défaussée donne un jeton rouge qui renforce Rage en
+  phase d'attaque : un mana posé, (jeton, rouge), la couleur payée (Q3) (`invocation_puts_token_on_card`).
+- **C15** — Polarisation (compétence d'Arythea, spec 058) : Rage renforcée par un cristal bleu payé comme rouge : un mana
+  posé, (cristal, bleu), le mana d'origine et non la couleur payée (Q3) (`polarized_mana_shows_its_origin`).
+
 ## Cas limites et refus
 
 - **L1** — Zone vide : « Aucune carte jouée » (`play_area.empty`), comme aujourd'hui (spec 073, ligne vide de `mod.rs`).
@@ -88,9 +95,8 @@ Tous les cas sont des tests de `game_screen` (vue → écran), dans un fichier `
   refait voler (`undo_then_replay_flies_again`).
 - **L3** — Deux cartes jouées en une seule action (Concentration renforcée et la carte qu'elle renforce, spec 025) : seule
   la dernière ligne vole ; l'autre est posée (vérification à l'œil, le cas est rare).
-- **L4** — Paiements sans dé, cristal ni jeton : mana illimité d'un anneau (spec 055), Invocation et Polarisation (spec 058),
-  dé volé par Vol de mana (spec 060), renforcé gratuit (Concentration, spec 025) : aucune pastille, la ligne garde son texte
-  (voir Q3).
+- **L4** — Mana illimité d'un anneau renforcé (spec 055) et renforcé gratuit (Concentration, spec 025) : rien n'est dépensé,
+  aucune pastille ; la ligne garde son texte (Q3).
 - **L5** — Une ligne longue se replie sous la miniature sans élargir le panneau (comme aujourd'hui, spec 073), vérification à
   l'œil.
 
@@ -116,7 +122,7 @@ Captures de la maquette dans les fichiers du projet (`captures/`) : avant `m98-a
 - **Liseré** de la couleur de la carte ; second liseré doré pour une carte renforcée (C2). Couleurs : vérification à l'œil.
 - **Carte de côté** : l'icône de l'effet obtenu au centre de la miniature, sur un disque sombre, au lieu du bandeau de la
   maquette (C8, Q1).
-- **Mana posé** en bas à droite de la miniature, une pastille par mana, côte à côte (C2 à C7, `PlayerView::play_area`,
+- **Mana posé** en bas à droite de la miniature, une pastille par mana, côte à côte (C2 à C7, C13 à C15, `PlayerView::play_area`,
   `PlayerView::source`).
 - **Survol** de la ligne (miniature et texte) : la carte entière, comme l'infobulle d'un achat (spec #20), sous le pointeur,
   par-dessus le panneau (C9, Q4 tranchée).
@@ -129,6 +135,8 @@ Parties préparées existantes, aucune nouvelle :
   puis défier, Concentration pour un jeton rouge et Rage renforcée par ce jeton en phase d'attaque (C5).
 - `combat-elements` (un cristal rouge) : Rage renforcée par le cristal en phase d'attaque (C4).
 - `sorts` (nuit, cristal de chaque couleur, jeton noir) : un sort renforcé, deux pastilles (C6).
+- `tactiques-de-vole` : Endurance renforcée par le dé bleu volé, une pastille de dé bleu (C13).
+- `competences-arythea` (Blessures, Rage, cristal bleu) : Invocation puis Polarisation sur Rage renforcée en combat (C14, C15).
 - Avec `ARCANUM_VERIF_RALENTI=10`, capture 0,4 s après le clic pour voir la carte en vol ; préférences, « Animations »
   décochée : plus de vol (C11).
 
@@ -150,8 +158,9 @@ Aucun.
   maquette.
 - **Q2** (Mathieu, 2026-12-03) : vol de 0,35 s, à essayer ainsi.
 - **Q4** (Mathieu, 2026-12-03) : la carte du survol s'affiche sur le panneau.
+- **Q3** (Mathieu, 2026-12-03) : pastille du mana réellement dépensé (dé volé, Invocation, Polarisation : C13 à C15),
+  rien pour l'anneau (L4). Deux symboles seulement : carré pour un dé, cristal pour un cristal comme pour un jeton.
 
 ## Questions ouvertes
 
-- **Q3** — Paiements de L4 (anneau, Invocation, Polarisation, dé volé) : sans pastille, ou une pastille du mana réellement
-  dépensé ? Détail demandé par Mathieu le 2026-12-03.
+Aucune.
