@@ -148,6 +148,16 @@ pub(super) fn hand_card(
     }
 }
 
+/// L'icône d'un effet de côté : Mouvement, Influence, Attaque ou Parade physiques.
+pub(super) fn sideways_icon(effect: SidewaysEffect) -> Icon {
+    match effect {
+        SidewaysEffect::Move => Icon::Move,
+        SidewaysEffect::Influence => Icon::Influence,
+        SidewaysEffect::Attack => crate::attack_icon(AttackKind::Melee, Element::Physical),
+        SidewaysEffect::Block => crate::block_icon(Element::Physical),
+    }
+}
+
 /// Le bouton-icône d'un effet de côté (spec 071, C14 à C16) : son icône, « ÷2 » quand il compte à
 /// moitié (spec 032), l'effet en infobulle.
 fn sideways_button(
@@ -156,12 +166,7 @@ fn sideways_button(
     view: &PlayerView,
     catalog: &Catalog,
 ) -> crate::IconButton {
-    let icon = match effect {
-        SidewaysEffect::Move => Icon::Move,
-        SidewaysEffect::Influence => Icon::Influence,
-        SidewaysEffect::Attack => crate::attack_icon(AttackKind::Melee, Element::Physical),
-        SidewaysEffect::Block => crate::block_icon(Element::Physical),
-    };
+    let icon = sideways_icon(effect);
     let label = marked_effect_text(effect.effect(), view, catalog);
     let halved = view
         .combat
