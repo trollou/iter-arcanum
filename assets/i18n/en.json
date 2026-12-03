@@ -61,6 +61,7 @@
         "gain": "End your turn here: +1 {color} crystal",
         "full": "You already have 3 crystals of this color: nothing to gain here."
       },
+      "rampaging": "You can't move here. It attacks if you move from one adjacent space to another; from an adjacent space, you can also challenge it.",
       "provokes": "Provokes: {enemies}",
       "assault": "⚔ Assault: Reputation −1, mandatory combat",
       "defender_fortified": "[[fortified]]Fortified defender: siege only at range",

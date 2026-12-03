@@ -61,6 +61,7 @@
         "gain": "Finir le tour ici : +1 cristal {color}",
         "full": "Vous avez déjà 3 cristaux de cette couleur : rien à gagner ici."
       },
+      "rampaging": "On n'entre pas ici. Il attaque si vous passez d'une case voisine à une autre ; depuis une case voisine, vous pouvez aussi le défier.",
       "provokes": "Provoque : {enemies}",
       "assault": "⚔ Assaut : Réputation −1, combat obligatoire",
       "defender_fortified": "Défenseur [[fortified]]fortifié : siège seulement à distance",
