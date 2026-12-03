@@ -77,6 +77,15 @@ impl IterArcanumApp {
             }
             self.clock_icon(ui, &bar.clock);
             ui.label(&bar.round);
+            if super::maquette_159::mode() == "barre"
+                && let Some(progress) = self
+                    .client
+                    .game()
+                    .and_then(|game| super::maquette_159::progress(&game.view()))
+            {
+                ui.separator();
+                super::maquette_159::bar(ui, progress);
+            }
             ui.separator();
             for deck in &bar.tile_decks {
                 self.icon_value(ui, deck, false);

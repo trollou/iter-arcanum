@@ -151,6 +151,14 @@ impl IterArcanumApp {
                 .clicked()
                 .then_some(button.command)
         };
+        if super::maquette_159::mode() == "panneau"
+            && let Some(progress) = self
+                .client
+                .game()
+                .and_then(|game| super::maquette_159::progress(&game.view()))
+        {
+            super::maquette_159::panel(ui, progress);
+        }
         banners(ui, screen);
         if let Some(message) = &screen.message {
             ui.strong(message);
@@ -283,6 +291,13 @@ impl IterArcanumApp {
         // Spec 073 : les boutons du bas restent visibles, le milieu défile.
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
             ui.add_space(6.0);
+            let pills = (super::maquette_159::mode() == "pastilles")
+                .then(|| {
+                    self.client
+                        .game()
+                        .and_then(|game| super::maquette_159::progress(&game.view()))
+                })
+                .flatten();
             ui.horizontal(|ui| {
                 for button in &screen.bottom_buttons {
                     // Spec #27, C21 : un bouton et son infobulle, sans repère d'icône.
@@ -304,6 +319,10 @@ impl IterArcanumApp {
                     }
                 }
             });
+            if let Some(progress) = pills {
+                ui.add_space(2.0);
+                super::maquette_159::pills(ui, progress);
+            }
             ui.separator();
             ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| {

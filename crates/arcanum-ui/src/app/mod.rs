@@ -34,6 +34,7 @@ mod board;
 mod bottom_panel;
 mod combat;
 mod icons;
+mod maquette_159;
 mod menu_bar;
 mod new_game;
 mod scores;

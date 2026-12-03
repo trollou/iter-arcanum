@@ -409,6 +409,20 @@ impl IterArcanumApp {
                 COST_BADGE_TEXT,
             );
         }
+        // MAQUETTE #159 (C) : médaillons à côté de la figurine du héros.
+        if super::maquette_159::mode() == "figurine"
+            && let Some(progress) = self
+                .client
+                .game()
+                .and_then(|game| super::maquette_159::progress(&game.view()))
+            && let Some(figure) = screen
+                .overlays
+                .iter()
+                .find(|overlay| overlay.kind == OverlayKind::Figure)
+        {
+            let anchor = pos2(figure.rect.right() + 4.0, figure.rect.center().y);
+            super::maquette_159::figure(&painter, anchor, figure.rect.width(), progress);
+        }
         // Boutons d'action, par-dessus tout, voile de nuit compris (spec 075, L8).
         for action in &screen.actions {
             self.paint_board_action(ui, &painter, action, pixels_per_point);
