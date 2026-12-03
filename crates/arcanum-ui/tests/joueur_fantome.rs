@@ -707,6 +707,8 @@ fn options_reset_to_defaults_for_next_game() {
     client.command(Command::ToggleDummy);
     start(&mut client);
     client.shortcut(Shortcut::NewGame);
+    // Spec #156 : le tutoriel revient coché lui aussi, et fige le fantôme ; on le décoche.
+    client.command(Command::ToggleTutorial);
     client.command(Command::ChooseStep(NewGameStep::Options));
     let screen = screen_at(&client, &catalog);
     assert!(dummy_option(&screen).checked);
