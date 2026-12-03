@@ -1,6 +1,6 @@
 # #101 — Actions des sites plus visibles
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-03)
 - Issue : #101 (Epic #96 Ergonomie, milestone v0.3.0)
 - Dépend de : spec 075 (boutons d'action sur les cases, essai d'animation), spec #5 (préférence « Animations »), spec #159
   (avancement du tour)
@@ -103,11 +103,13 @@ Aucun.
 - Explication de ce qu'on fait sur un site : tutoriel (#156, #157).
 - Son à l'arrivée sur un site (spec 081 : éventuelle issue à part).
 
-## Questions ouvertes
+## Décisions
 
-- **Q1** — Forme et durée : trois pulsations en 2 s, rayon +25 % et halo doré (proposé), ou une seule pulsation plus lente ?
-- **Q2** — Forme retenue : appel bref (proposé, rien de permanent), ou libellé permanent (« Interagir », « Piller »…) à côté
-  de l'icône ?
-- **Q3** — Quand appeler : à chaque fois que des boutons de site apparaissent ou s'ajoutent (proposé : arrivée, début du
-  tour, chargement, retour en arrière), ou seulement à l'arrivée par un déplacement ?
-- **Q4** — Animations décochées : rien (proposé), ou un halo fixe de 2 s sans mouvement ?
+Mathieu, 2026-12-03 : forme « appel bref » retenue parmi trois (appel bref, libellé permanent, fermer l'issue), et
+propositions acceptées telles quelles.
+
+- **Q1** — Trois pulsations en 2 s, rayon +25 % et halo doré.
+- **Q2** — Appel bref, rien de permanent ; pas de libellé à côté de l'icône.
+- **Q3** — Appel chaque fois que des boutons de site apparaissent ou s'ajoutent : arrivée, début du tour, chargement, retour
+  en arrière (C6, C9, L1, L3).
+- **Q4** — Animations décochées : aucun appel (C4).
