@@ -852,8 +852,15 @@ fn screen_offers_only_the_expected_payment() {
         option: 0,
         discard: None,
     });
-    let prompt = session.screen(&catalog).mana_prompt.expect("fenêtre du mana");
-    let payments: Vec<Command> = prompt.payments.iter().map(|button| button.command).collect();
+    let prompt = session
+        .screen(&catalog)
+        .mana_prompt
+        .expect("fenêtre du mana");
+    let payments: Vec<Command> = prompt
+        .payments
+        .iter()
+        .map(|button| button.command)
+        .collect();
     assert_eq!(payments, [Command::Play(0)], "{:?}", prompt.payments);
     session.command(Command::Play(0));
     session.run_frame();

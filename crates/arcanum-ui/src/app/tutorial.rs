@@ -170,7 +170,35 @@ fn veil(ctx: &egui::Context, screen: Rect, holes: &[Rect]) {
 /// deux fois peint serait plus sombre) : l'écran coupé en bandes horizontales aux bords des trous,
 /// chaque bande remplie entre les trous qui la traversent.
 fn veil_bands(screen: Rect, holes: &[Rect]) -> Vec<Rect> {
-    todo!("{screen:?} {holes:?}")
+    let mut edges: Vec<f32> = holes
+        .iter()
+        .flat_map(|hole| [hole.top(), hole.bottom()])
+        .chain([screen.top(), screen.bottom()])
+        .filter(|y| (screen.top()..=screen.bottom()).contains(y))
+        .collect();
+    edges.sort_by(f32::total_cmp);
+    edges.dedup();
+    let mut bands = Vec::new();
+    for pair in edges.windows(2) {
+        let (top, bottom) = (pair[0], pair[1]);
+        let mut crossing: Vec<(f32, f32)> = holes
+            .iter()
+            .filter(|hole| hole.top() < bottom && hole.bottom() > top)
+            .map(|hole| (hole.left(), hole.right()))
+            .collect();
+        crossing.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut x = screen.left();
+        for (left, right) in crossing
+            .into_iter()
+            .chain([(screen.right(), screen.right())])
+        {
+            if left > x {
+                bands.push(Rect::from_min_max(pos2(x, top), pos2(left, bottom)));
+            }
+            x = x.max(right);
+        }
+    }
+    bands
 }
 
 /// Le contour doré de 3 points, qui pulse doucement sauf si les animations sont coupées.
@@ -323,7 +351,10 @@ mod tests {
         let bands = veil_bands(screen, &[card, tile]);
         assert_eq!(area(&bands), 10_000.0 - 400.0 - 300.0);
         for band in &bands {
-            assert!(!band.intersects(card) && !band.intersects(tile), "{band:?}");
+            assert!(
+                !band.intersect(card).is_positive() && !band.intersect(tile).is_positive(),
+                "{band:?}"
+            );
         }
     }
 
