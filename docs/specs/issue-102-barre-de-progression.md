@@ -1,6 +1,6 @@
 # #102 — Barre de progression du héros
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-03)
 - Issue : #102 (Epic #96 Ergonomie, milestone v0.3.0)
 - Dépend de : spec 035 (gloire et niveaux), spec 073 (en-tête du joueur, C23), spec #20 (niveau pair)
 - Livret : MKUE p. 3 (*Fame and Reputation board*, *Player Area*) ; p. 11 (*End of the Turn* 6.a et 6.b)
@@ -163,22 +163,12 @@ Aucun : la barre se lit, elle ne fait rien.
 
 ## Questions ouvertes
 
-- **Q1 — Ligne franchie pendant le tour.** Le niveau ne change qu'à la fin du tour, mais la Gloire a déjà passé le seuil.
-  Aujourd'hui l'en-tête affiche alors « 26 / 24 ».
-  - A : la barre et « 26 / 35 » suivent le niveau que la Gloire atteint ; « Niveau 5 à la fin du tour » dit que ce n'est
-    pas encore acquis.
-  - B : la barre reste celle du niveau actuel, pleine, et « 26 / 24 » ne change pas jusqu'à la fin du tour.
-  - **C (retenue, Mathieu, 2026-12-03)** : la barre jaune du niveau actuel reste pleine, et une seconde barre, blanc doré,
-    s'y superpose depuis la gauche avec la Gloire déjà gagnée vers le niveau d'après (2 sur 11 dans C3) ; compteur
-    « 26 / 35 » et « Niveau 5 à la fin du tour » comme en A. Blanc doré plutôt que vert, couleur du mana vert ailleurs
-    dans le jeu ; teinte ajustée à l'œil au fil d'implémentation.
-- **Q2 — La table des dix niveaux.**
-  - **A (proposé)** : en infobulle de la barre, comme la maquette. Aucune place prise dans le panneau.
-  - B : dans une fenêtre ouverte par un clic sur la barre (plus visible, mais un bouton de plus).
-- **Q3 — La ligne du niveau suivant, toujours visible ?**
-  - **A (proposé)** : oui, sous la barre. C'est le constat de l'issue (« se voit peu ») ; une ligne de plus dans le panneau.
-  - B : seulement dans l'infobulle.
-- **Q4 — « Jeton de commandement » ou « emplacement d'unité ».** L'issue dit « emplacement d'unité », plus parlant pour un
-  joueur qui débute.
-  - **A (proposé)** : garder « jeton de commandement », le terme du glossaire et du reste du panneau.
-  - B : « une unité de plus » dans les seules lignes de la barre (le reste du jeu inchangé).
+Aucune. Décisions de Mathieu (2026-12-03) :
+
+- **Q1** — Ligne franchie pendant le tour : la barre jaune du niveau actuel reste pleine, et une seconde barre, blanc doré,
+  s'y superpose depuis la gauche avec la Gloire déjà gagnée vers le niveau d'après (2 sur 11 dans C3) ; compteur
+  « 26 / 35 » (au lieu de « 26 / 24 ») et « Niveau 5 à la fin du tour ». Proposition de Mathieu ; blanc doré plutôt que
+  vert, couleur du mana vert ailleurs dans le jeu, teinte ajustée à l'œil au fil d'implémentation.
+- **Q2** — La table des dix niveaux en infobulle de la barre, pas dans une fenêtre.
+- **Q3** — La ligne du niveau suivant toujours visible, sous la barre.
+- **Q4** — « Jeton de commandement », le terme du glossaire, pas « emplacement d'unité ».
