@@ -66,7 +66,6 @@ use effects::*;
 use end_turn::*;
 use enemies::provoked_banner;
 use gain::*;
-pub(crate) use hand::sideways_icon;
 use hand::*;
 use interaction::*;
 use level::*;

@@ -148,9 +148,8 @@ pub(super) fn hand_card(
     }
 }
 
-/// L'icône d'un effet de côté : sur son bouton en main (spec 071) et sur la miniature de la carte
-/// jouée de côté (spec #98, C8).
-pub(crate) fn sideways_icon(effect: SidewaysEffect) -> Icon {
+/// L'icône d'un effet de côté, sur son bouton en main (spec 071).
+fn sideways_icon(effect: SidewaysEffect) -> Icon {
     match effect {
         SidewaysEffect::Move => Icon::Move,
         SidewaysEffect::Influence => Icon::Influence,

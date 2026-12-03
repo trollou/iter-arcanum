@@ -803,7 +803,7 @@ pub struct PlayedLine {
     pub mana: Vec<(PaidMana, ManaColor)>,
     /// Renforcée : le liseré doré (spec #98, C2).
     pub strong: bool,
-    /// Jouée de côté : l'icône de l'effet obtenu sur la miniature (spec #98, C8).
+    /// Jouée de côté, et pour quel effet : l'icône « jouée de côté » sur la miniature (spec #98, C8).
     pub sideways: Option<SidewaysEffect>,
     /// La carte entière, au survol, comme dans les fenêtres Offres (spec #98, C9).
     pub card_view: OfferCardView,

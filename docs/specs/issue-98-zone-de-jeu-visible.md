@@ -22,8 +22,8 @@ l'issue sont hors périmètre (voir la fin).
 
 - **Zone de jeu** (MKUE p. 3, *Play Area* ; p. 4, 2) : la carte jouée va dans la zone de jeu jusqu'à la fin du tour. La
   spec n'en change que l'affichage.
-- **Carte de côté** (MKUE p. 4, 3.e) : montrée comme telle par l'icône de l'effet obtenu (Mouvement, Influence, Attaque,
-  Parade) posée sur la miniature, comme le dit déjà sa ligne « (de côté) » (Q1, Mathieu).
+- **Carte de côté** (MKUE p. 4, 3.e) : montrée comme telle par l'icône « jouée de côté » (`Icon::Sideways`, celle des boutons de
+  côté de la main, spec 071) posée sur la miniature ; l'effet obtenu reste dans sa ligne « (de côté) » (Q1, Mathieu).
 - **Mana pur** (MKUE p. 5, 1.a) : le dé pris dans la Source ou le jeton dépensé pour renforcer la carte est montré posé sur
   elle, comme sur la table. Le cristal aussi, bien qu'il retourne à la réserve : la ligne le dit déjà (« renforcée, cristal
   rouge »), la pastille le montre.
@@ -34,7 +34,7 @@ Termes nouveaux, à ajouter au glossaire (section Panneaux) avec la spec :
 
 | Français | Code | Sens |
 |---|---|---|
-| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, avec l'icône de l'effet obtenu si elle est de côté. Distincte de la *Vignette* (64 × 64, spec 072). |
+| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, avec l'icône « jouée de côté » si elle l'est. Distincte de la *Vignette* (64 × 64, spec 072). |
 | Mana posé | `PaidMana` (UI) | Pastille dessinée sur la miniature pour chaque mana qui a payé la carte : carré pour un dé, symbole de cristal (losange) pour un cristal comme pour un jeton (Q3), de la couleur du mana. |
 | Vol de la carte | `CardFlight` (UI) | Animation courte de la carte jouée, de sa place dans la main à sa miniature. |
 
@@ -67,8 +67,8 @@ Tous les cas sont des tests de `game_screen` (vue → écran), dans un fichier `
   et un jeton noir : deux manas posés, (cristal, rouge) puis (jeton, noir) (`spell_shows_its_color_then_black`).
 - **C7** — Cristallisation (Crystallize, bleue) de base, option « Payer rouge : cristal rouge » payée par le dé rouge : un mana
   posé, (dé, rouge) ; `strong` faux (`paid_basic_option_shows_its_mana`).
-- **C8** — Promesse (Promise, blanche) jouée de côté pour Mouvement 1 : effet de côté Mouvement (icône `Icon::Move`, celle
-  des boutons de côté de la main, spec 071), aucun mana posé (`sideways_card_shows_its_effect`).
+- **C8** — Promesse (Promise, blanche) jouée de côté pour Mouvement 1 : effet de côté Mouvement, dessiné par l'icône « jouée
+  de côté » (`Icon::Sideways`, spec 071 ; Q1), aucun mana posé (`sideways_card_shows_its_effect`).
 - **C9** — Survol : la carte entière de la miniature est celle des fenêtres Offres pour la même carte
   (`hand::window_card`) : nom, illustration, effet de base, effet renforcé. Remplace C27 de la spec 073 : le test
   `played_card_tooltip` de `panneaux.rs` est **modifié** (il lisait `tooltip`), pour comparer la carte du survol
@@ -120,7 +120,7 @@ Captures de la maquette dans les fichiers du projet (`captures/`) : avant `m98-a
 - **Miniature** devant chaque ligne de la zone de jeu (variante A, Q1 tranchée), 64 × 42, recadrée au centre comme la bande des
   cartes (spec #9), à la place de la pastille de couleur actuelle (C1, `PlayerView::play_area`).
 - **Liseré** de la couleur de la carte ; second liseré doré pour une carte renforcée (C2). Couleurs : vérification à l'œil.
-- **Carte de côté** : l'icône de l'effet obtenu au centre de la miniature, sur un disque sombre, au lieu du bandeau de la
+- **Carte de côté** : l'icône « jouée de côté » au centre de la miniature, sur un disque sombre, au lieu du bandeau de la
   maquette (C8, Q1).
 - **Mana posé** en bas à droite de la miniature, une pastille par mana, côte à côte (C2 à C7, C13 à C15, `PlayerView::play_area`,
   `PlayerView::source`).
@@ -154,7 +154,7 @@ Aucun.
 
 ## Décisions
 
-- **Q1** (Mathieu, 2026-12-03) : variante A. Une carte de côté montre l'icône de son effet plutôt que le bandeau de la
+- **Q1** (Mathieu, 2026-12-03) : variante A. Une carte de côté montre l'icône « jouée de côté » (précisé le 2026-12-03 : pas celle de l'effet obtenu) plutôt que le bandeau de la
   maquette.
 - **Q2** (Mathieu, 2026-12-03) : vol de 0,35 s, à essayer ainsi.
 - **Q4** (Mathieu, 2026-12-03) : la carte du survol s'affiche sur le panneau.

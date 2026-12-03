@@ -8,15 +8,14 @@ use eframe::egui::{
 use super::widgets::{card_color, mana_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::screen::sideways_icon;
-use crate::{PaidMana, PlayedLine, card_flight, flight_progress};
+use crate::{Icon, PaidMana, PlayedLine, card_flight, flight_progress};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
 /// Le second liseré d'une carte renforcée.
 const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
 const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
-/// L'icône de l'effet d'une carte de côté, au centre de la miniature (Q1).
+/// L'icône « jouée de côté », au centre de la miniature (Q1).
 const SIDEWAYS_ICON: f32 = 22.0;
 
 impl IterArcanumApp {
@@ -48,8 +47,9 @@ impl IterArcanumApp {
         let icons: Vec<Option<TextureId>> = lines
             .iter()
             .map(|line| {
-                let icon = sideways_icon(line.sideways?);
-                self.icon_texture(ui, icon.image(), SIDEWAYS_ICON)
+                line.sideways?;
+                // L'icône « jouée de côté » de la main (spec 071), pas celle de l'effet (Mathieu).
+                self.icon_texture(ui, Icon::Sideways.image(), SIDEWAYS_ICON)
             })
             .collect();
         let mut target = None;
@@ -118,7 +118,7 @@ impl IterArcanumApp {
 }
 
 /// La miniature : l'illustration, le liseré de la couleur de la carte, le liseré doré du
-/// renforcé, l'icône de l'effet de côté, et le mana posé en bas à droite.
+/// renforcé, l'icône « jouée de côté », et le mana posé en bas à droite.
 fn paint_thumbnail(
     painter: &egui::Painter,
     rect: Rect,
