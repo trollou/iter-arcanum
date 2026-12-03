@@ -117,12 +117,14 @@ fn files_in(dir: &Path) -> Vec<String> {
 
 // --- Écran en étapes (spec 078) ---
 
-/// Le formulaire par défaut, à l'étape `step`, avec `hero` et `scenario` cochés.
+/// Le formulaire par défaut, à l'étape `step`, avec `hero` et `scenario` cochés, sans le
+/// tutoriel (spec #156 : coché, il impose le héros et la graine).
 fn form_at(step: NewGameStep, hero: Hero, scenario: ScenarioId) -> NewGameForm {
     NewGameForm {
         hero,
         scenario,
         step,
+        tutorial: false,
         ..NewGameForm::default()
     }
 }
