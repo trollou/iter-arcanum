@@ -275,6 +275,9 @@ impl IterArcanumApp {
         }
         for hex in &screen.hexes {
             self.paint_hex(ui, &painter, hex, pixels_per_point, Color32::WHITE);
+            if hex.hex == arcanum_core::Hex::new(2, -3) && super::maquette_156::mode() == "1_5" {
+                super::maquette_156::record(ui.ctx(), hex.corners.to_vec());
+            }
             painter.add(Shape::closed_line(
                 hex.corners.to_vec(),
                 Stroke::new(1.0, HEX_STROKE),

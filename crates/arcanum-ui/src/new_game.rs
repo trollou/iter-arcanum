@@ -53,6 +53,21 @@ pub struct NewGameForm {
     pub dummy_hero: DummyHeroChoice,
 }
 
+impl NewGameForm {
+    /// MAQUETTE #156 : la partie du tutoriel.
+    fn maquette_156(self) -> Self {
+        if crate::app::maquette_156::mode().is_empty() {
+            return self;
+        }
+        Self {
+            hero: Hero::Tovak,
+            seed: "4".to_owned(),
+            dummy: false,
+            ..self
+        }
+    }
+}
+
 impl Default for NewGameForm {
     /// C1 : Arythea, Première reconnaissance, graine vide, étape Scénario, volet fermé.
     fn default() -> Self {
@@ -65,6 +80,7 @@ impl Default for NewGameForm {
             dummy: true,
             dummy_hero: DummyHeroChoice::Random,
         }
+        .maquette_156()
     }
 }
 

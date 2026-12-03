@@ -224,6 +224,9 @@ impl IterArcanumApp {
             } else {
                 let card =
                     Rect::from_min_size(rect.min + vec2(x, 0.0), vec2(CARD_WIDTH, CARD_HEIGHT));
+                if salt == "hand_row" && index == 0 && super::maquette_156::mode() == "1_3" {
+                    super::maquette_156::record_rect(ui.ctx(), card);
+                }
                 let mut child = ui.new_child(
                     UiBuilder::new()
                         .id_salt((salt, index))

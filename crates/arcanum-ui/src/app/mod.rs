@@ -34,6 +34,7 @@ mod board;
 mod bottom_panel;
 mod combat;
 mod icons;
+pub(crate) mod maquette_156;
 mod menu_bar;
 mod new_game;
 mod scores;
@@ -457,6 +458,7 @@ impl IterArcanumApp {
             .rect;
         self.choice_overlay(&ctx, central, &game_screen);
         self.windows(&ctx);
+        maquette_156::paint(&ctx);
     }
 }
 
