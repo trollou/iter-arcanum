@@ -54,7 +54,7 @@ Pas de donnée nouvelle dans l'état ni dans la vue. Un nouveau morceau d'écran
 
 - **niveau de la barre** : `pending_level` s'il y en a un, sinon `level` (Q1) ;
 - **niveau en attente** : vrai quand `pending_level` existe ; la barre est alors dessinée pleine en jaune (le niveau acquis à
-  la fin du tour), et le remplissage par-dessus, en vert (Q1, proposition de Mathieu du 2026-12-03) ;
+  la fin du tour), et le remplissage par-dessus, en blanc doré (Q1, Mathieu, 2026-12-03) ;
 - **remplissage** : Gloire gagnée depuis le seuil du niveau de la barre, sur l'écart jusqu'au seuil suivant (6 de Gloire au
   niveau 2 : 3 sur 5) ; pleine au niveau 10 ;
 - **niveau suivant** : la ligne « Niveau N : … », absente au niveau 10 ;
@@ -99,7 +99,7 @@ Tests existants : aucun ne change. Lecteurs de `player_fame` cherchés (`grep -r
 
 - **L1** — Deux lignes franchies au même tour (niveau 2, Gloire 16, niveau 4 à la fin du tour) : la barre est celle du
   niveau 4 (le plus haut atteint), la ligne dit le niveau 5. Couvert par la même fonction que C3, sans test à part.
-- **L2** — Gloire tout juste au seuil (niveau 2, Gloire 8) : barre du niveau 3, en attente ; jaune pleine, sans vert.
+- **L2** — Gloire tout juste au seuil (niveau 2, Gloire 8) : barre du niveau 3, en attente ; jaune pleine, sans blanc doré.
 - **L3** — Combat en cours : l'en-tête du joueur reste affiché (spec 073) ; la barre aussi, inchangée jusqu'à la victoire.
 
 ## Information cachée
@@ -136,8 +136,8 @@ Aucun caractère hors de la ponctuation courante.
 - **Barre de Gloire** : sous la ligne du portrait (nom, « Niveau 2 », « 6 / 8 » à droite), sur toute la largeur du panneau,
   fine (une dizaine de points de haut), dorée (C1 à C3 pour le remplissage ; couleur, hauteur et place : vérification à
   l'œil). Calculée depuis `PlayerView::fame`, `level`, `pending_level`.
-- **Ligne franchie pendant le tour** : la barre jaune pleine, et par-dessus, depuis la gauche, une barre verte de la Gloire
-  déjà gagnée vers le niveau d'après (C3 ; couleurs : vérification à l'œil).
+- **Ligne franchie pendant le tour** : la barre jaune pleine, et par-dessus, depuis la gauche, une barre blanc doré de la
+  Gloire déjà gagnée vers le niveau d'après (C3 ; teinte exacte : vérification à l'œil).
 - **Ligne du niveau suivant** : sous la barre, en texte atténué (C4 ; `PlayerView::level`, `pending_level`) (Q3).
 - **Infobulle de la barre** : `level.track_title` en titre, puis les dix lignes `level.row`, celle du niveau actuel en gras
   suivie de `level.current` (C5 ; `PlayerView::level`) (Q2).
@@ -168,9 +168,10 @@ Aucun : la barre se lit, elle ne fait rien.
   - A : la barre et « 26 / 35 » suivent le niveau que la Gloire atteint ; « Niveau 5 à la fin du tour » dit que ce n'est
     pas encore acquis.
   - B : la barre reste celle du niveau actuel, pleine, et « 26 / 24 » ne change pas jusqu'à la fin du tour.
-  - **C (proposition de Mathieu, 2026-12-03)** : la barre jaune du niveau actuel reste pleine, et une seconde barre, verte,
+  - **C (retenue, Mathieu, 2026-12-03)** : la barre jaune du niveau actuel reste pleine, et une seconde barre, blanc doré,
     s'y superpose depuis la gauche avec la Gloire déjà gagnée vers le niveau d'après (2 sur 11 dans C3) ; compteur
-    « 26 / 35 » et « Niveau 5 à la fin du tour » comme en A. Lecture retenue dans la spec, à confirmer.
+    « 26 / 35 » et « Niveau 5 à la fin du tour » comme en A. Blanc doré plutôt que vert, couleur du mana vert ailleurs
+    dans le jeu ; teinte ajustée à l'œil au fil d'implémentation.
 - **Q2 — La table des dix niveaux.**
   - **A (proposé)** : en infobulle de la barre, comme la maquette. Aucune place prise dans le panneau.
   - B : dans une fenêtre ouverte par un clic sur la barre (plus visible, mais un bouton de plus).
