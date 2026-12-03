@@ -34,7 +34,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | — |
 | Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | hors périmètre (multijoueur) |
 | Passer son tour (deck vide) | p. 6, 3 et 4 | 023 |
-| Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014, [#159](../specs/issue-159-avancement-du-tour.md) (avancement affiché) |
+| Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014, [#159](../specs/issue-159-avancement-du-tour.md) (avancement affiché), [#101](../specs/issue-101-actions-des-sites.md) (appel des boutons de site) |
 | Actions obligatoires (assaut, ennemi provoqué, autre joueur) | p. 6, 6.b | 030, [043](../specs/043-sites-fortifies.md) |
 | Points de mouvement et d'influence perdus au début de l'action | p. 6, 6.e | [040](../specs/040-interaction-et-reputation.md) |
 | Jouer ou défausser au moins une carte par tour | p. 6, 5.a | 016 |
