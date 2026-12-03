@@ -41,7 +41,11 @@ fn tutorial_imposes_hero_seed_and_no_dummy() {
     assert_eq!(config.hero, Hero::Tovak);
     assert_eq!(config.seed, 4);
     assert_eq!(config.scenario.id(), ScenarioId::FirstReconnaissance);
-    assert_eq!(config.scenario.dummy(), DummyRule::None, "sans joueur fantôme");
+    assert_eq!(
+        config.scenario.dummy(),
+        DummyRule::None,
+        "sans joueur fantôme"
+    );
     assert_eq!(game(&client).tutorial_step(), Some(0));
 }
 
@@ -65,7 +69,11 @@ fn unchecked_tutorial_is_a_normal_game() {
     let config = config(&client);
     assert_eq!(config.hero, Hero::Goldyx);
     assert_eq!(config.seed, 123);
-    assert_eq!(config.scenario.dummy(), DummyRule::Standard, "fantôme coché par défaut");
+    assert_eq!(
+        config.scenario.dummy(),
+        DummyRule::Standard,
+        "fantôme coché par défaut"
+    );
     assert_eq!(game(&client).tutorial_step(), None);
 }
 

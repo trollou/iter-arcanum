@@ -521,8 +521,11 @@ fn announcement_flips_nothing() {
 
 // --- Écran de nouvelle partie ---
 
+/// Spec #156 : tutoriel décoché, pour lancer la partie du formulaire.
 fn launch(dir: Option<&Path>) -> ClientSession {
-    ClientSession::launch(dir.map(Path::to_path_buf)).with_seed_source(|| 7)
+    let mut client = ClientSession::launch(dir.map(Path::to_path_buf)).with_seed_source(|| 7);
+    client.command(Command::ToggleTutorial);
+    client
 }
 
 fn screen_at(client: &ClientSession, catalog: &Catalog) -> NewGameScreen {

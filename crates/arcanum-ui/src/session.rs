@@ -127,6 +127,8 @@ pub struct GameSession {
     /// Spec #74 : la fin de cette partie a été portée au tableau (ou l'a été déjà) dans cette
     /// session ; remis à faux au chargement.
     score_recorded: bool,
+    /// Spec #156 : l'étape du tutoriel en cours, `None` hors tutoriel.
+    tutorial: Option<usize>,
 }
 
 impl GameSession {
@@ -165,7 +167,14 @@ impl GameSession {
             played: Duration::ZERO,
             scores_dir: None,
             score_recorded: false,
+            tutorial: None,
         }
+    }
+
+    /// Spec #156 : la partie se joue en tutoriel, depuis la première étape (C8).
+    pub fn with_tutorial(mut self) -> Self {
+        self.tutorial = Some(0);
+        self
     }
 
     pub fn with_saves_dir(mut self, dir: Option<PathBuf>) -> Self {
@@ -197,7 +206,7 @@ impl GameSession {
 
     /// Spec #156 : l'étape du tutoriel en cours, `None` hors tutoriel.
     pub fn tutorial_step(&self) -> Option<usize> {
-        None
+        self.tutorial
     }
 
     /// L'identifiant de la partie (spec #74).

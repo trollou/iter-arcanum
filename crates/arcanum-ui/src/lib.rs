@@ -28,6 +28,7 @@ mod saves;
 mod screen;
 mod session;
 mod sound;
+mod tutorial;
 
 pub use about::{
     AboutWindow, REPOSITORY_URL, SOUND_CREDITS_FILE, about_window, build_version_label,
@@ -137,3 +138,4 @@ pub use screen::{
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, game_outcome, situation_of};
+pub use tutorial::{TUTORIAL_HERO, TUTORIAL_SEED, tutorial_config};

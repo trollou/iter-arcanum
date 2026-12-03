@@ -58,10 +58,13 @@ fn clock_seed() -> u64 {
 
 const STEM: &str = "2026-10-30_14-00-00";
 
+/// Spec #156 : tutoriel décoché, pour lancer la partie du formulaire.
 fn launch(dir: Option<&Path>) -> ClientSession {
-    ClientSession::launch(dir.map(Path::to_path_buf))
+    let mut client = ClientSession::launch(dir.map(Path::to_path_buf))
         .with_clock(fixed_clock)
-        .with_seed_source(clock_seed)
+        .with_seed_source(clock_seed);
+    client.command(Command::ToggleTutorial);
+    client
 }
 
 fn game(client: &ClientSession) -> &GameSession {
@@ -899,6 +902,8 @@ fn end_window_offers_new_game() {
     let under = client.game_screen(&catalog).expect("partie");
     assert_eq!(under.score_window, None);
 
+    // Spec #156 : la fenêtre rouverte repart du formulaire par défaut, tutoriel coché.
+    client.command(Command::ToggleTutorial);
     client.command(Command::StartNewGame);
     assert_eq!(files_in(dir.path()), before);
     assert_eq!(config(&client).seed, clock_seed());

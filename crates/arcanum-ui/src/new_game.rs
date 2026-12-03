@@ -521,13 +521,17 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
 }
 
 /// Spec #156 : la partie du formulaire est un tutoriel (case cochée, Première reconnaissance).
-pub fn tutorial_applies(_form: &NewGameForm) -> bool {
-    false
+pub fn tutorial_applies(form: &NewGameForm) -> bool {
+    form.tutorial && form.scenario == ScenarioId::FirstReconnaissance
 }
 
 /// La configuration de la partie du formulaire : scénario sans fantôme si la case est décochée
 /// (spec 061, Q1), héros du fantôme choisi (Q2).
 pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
+    // Spec #156, C3 : le tutoriel impose sa partie.
+    if tutorial_applies(form) {
+        return crate::tutorial::tutorial_config();
+    }
     let scenario = Scenario::of(form.scenario);
     GameConfig {
         seed,

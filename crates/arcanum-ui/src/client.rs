@@ -13,7 +13,7 @@ use arcanum_persistance::scores::SCORES_FILE;
 use arcanum_persistance::{SaveEntry, SaveError, SaveSummary, list, load, save};
 use jiff::ZonedDateTime;
 
-use crate::new_game::{SEED_MAX_CHARS, dummy_hero, form_config, form_of};
+use crate::new_game::{SEED_MAX_CHARS, dummy_hero, form_config, form_of, tutorial_applies};
 use crate::screen::ScoresBrowser;
 use crate::{
     Button, Command, GameScreen, GameSession, LanguageChoices, LoadWindow, MenuBar, MenuState,
@@ -741,8 +741,12 @@ impl ClientSession {
         let Some(form) = self.form.clone() else {
             return;
         };
-        let Ok(seed) = parse_seed(&form.seed) else {
-            return;
+        // Spec #156, C3 : le tutoriel ignore la graine saisie.
+        let tutorial = tutorial_applies(&form);
+        let seed = match parse_seed(&form.seed) {
+            Ok(seed) => seed,
+            Err(_) if tutorial => None,
+            Err(_) => return,
         };
         let previous = match self.keep_previous_game() {
             Ok(previous) => previous,
@@ -754,6 +758,9 @@ impl ClientSession {
         };
         let config = form_config(&form, seed.unwrap_or_else(self.seed_source));
         let mut game = GameSession::new(config);
+        if tutorial {
+            game = game.with_tutorial();
+        }
         if let Some(name) = previous {
             game.set_notice(Notice::PreviousSaved(name));
         }
