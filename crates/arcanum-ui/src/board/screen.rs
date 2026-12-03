@@ -108,6 +108,8 @@ pub struct BoardInput<'a> {
     /// Arrivées d'un déplacement par effet payé (spec 057, issue privée 257) : en évidence, un clic y
     /// joue le sort ; vides hors de ce choix.
     pub destinations: &'a [CastDestination],
+    /// Spec #101 : début de l'appel des boutons de site, retenu par l'application (`SiteCall`).
+    pub site_call: Option<f64>,
 }
 
 /// Le trajet que vient de jouer la figurine, de sa case de départ à sa case d'arrivée, et

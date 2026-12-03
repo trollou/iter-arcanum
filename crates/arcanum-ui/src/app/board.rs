@@ -221,6 +221,7 @@ impl IterArcanumApp {
             departure,
             animations,
             destinations: &game_screen.cast_destinations,
+            site_call: None,
         };
         let screen = board_screen(&input, &self.catalog);
         // L7 : au plus 30 images par seconde, et seulement avec le focus ; rien sans animations

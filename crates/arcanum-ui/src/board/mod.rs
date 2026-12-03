@@ -5,6 +5,7 @@ mod camera;
 mod geometry;
 mod images;
 mod screen;
+mod site_call;
 
 pub use camera::{
     ARROW_SCROLL_SPEED, BOARD_TILT, BoardCamera, CameraBounds, DEFAULT_ZOOM, FIT_ZOOM_OUT,
@@ -26,4 +27,5 @@ pub use screen::{
     WALK_STEP_SECONDS, animation_repaint, animation_scale, animation_time, board_animated,
     board_screen,
 };
+pub use site_call::{SITE_CALL_SECONDS, SiteCall};
 pub(crate) use screen::{feature_key, terrain_key};
