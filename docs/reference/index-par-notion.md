@@ -51,7 +51,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Cumul des effets semblables | p. 4 *Deed Cards*, 4 | 013 |
 | Coût d'une carte : payer une mana, défausser ou écarter une autre carte | p. 4 *Deed Cards*, 6 | 013 |
 | Durée d'un effet (jusqu'à la fin du tour) | p. 5 *Effects*, 1.b | [052](../specs/052-moteur-d-effets.md) |
-| Effets composites (Concentration, Magic Talent…) | p. 5 *"Composite" Effects* | 025, [052](../specs/052-moteur-d-effets.md), [056](../specs/056-actions-avancees-mana.md) (Effet maximum), 092 (Effet maximum complet, à rédiger) |
+| Effets composites (Concentration, Magic Talent…) | p. 5 *"Composite" Effects* | 025, [052](../specs/052-moteur-d-effets.md), [056](../specs/056-actions-avancees-mana.md) (Effet maximum), [#6](../specs/issue-6-effet-maximum-complet.md) (Effet maximum complet) |
 | Effets « gagner » (jeton de mana, cristal, carte) | p. 5 *"Gain" Effects* | 021, 025, [050](../specs/050-offres-et-cartes-gagnees.md), [056](../specs/056-actions-avancees-mana.md) (carte gagnée dans la défausse ou la main) |
 | Défausser, détruire (throw away) | p. 5 *Discarding and Throwing Away* | 013, [073](../specs/073-panneaux.md) (défausse consultable), [056](../specs/056-actions-avancees-mana.md) (détruire une carte action) |
 | Défausse à la fin du tour et repioche jusqu'à la limite de main | p. 11 *End of the Turn*, 3 et 7 | 016, [035](../specs/035-gloire-et-niveaux.md) (limite du niveau) |

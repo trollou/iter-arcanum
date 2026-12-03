@@ -85,6 +85,9 @@ fn boosted() -> CardPlay {
         option: 0,
         discard: None,
         set_dice: [None, None],
+        with: None,
+        extra_mana: None,
+        gain: None,
     }
 }
 

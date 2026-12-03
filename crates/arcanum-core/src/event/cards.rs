@@ -18,6 +18,10 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::SteadyTempoKept { .. }
         // Spec 056 : publics, aucun hasard (la fin du tour est déjà un point de non-retour).
         | Event::CardDestroyed { .. }
+        // Spec #6 : publics, aucun hasard (une pioche ou une relance suit à part).
+        | Event::MaximalEffectStarted { .. }
+        | Event::RepetitionPlayed { .. }
+        | Event::RepetitionsLost { .. }
         | Event::DrawBonusUsed { .. }
         | Event::CardsPlacedOnDeck { .. }
         | Event::CardsReturnedToHand { .. }
@@ -75,6 +79,33 @@ pub(super) fn filter(event: &Event, viewer: PlayerId) -> PlayerEvent {
             player: *player,
             card: *card,
             from: *from,
+        },
+        // Spec #6 : publics, comme la carte jouée.
+        Event::MaximalEffectStarted {
+            player,
+            card,
+            target,
+            strong,
+        } => PlayerEvent::MaximalEffectStarted {
+            player: *player,
+            card: *card,
+            target: *target,
+            strong: *strong,
+        },
+        Event::RepetitionPlayed {
+            player,
+            card,
+            play,
+            effect,
+        } => PlayerEvent::RepetitionPlayed {
+            player: *player,
+            card: *card,
+            play: *play,
+            effect: *effect,
+        },
+        Event::RepetitionsLost { player, count } => PlayerEvent::RepetitionsLost {
+            player: *player,
+            count: *count,
         },
         Event::CardsReturnedToHand { player, cards } => PlayerEvent::CardsReturnedToHand {
             player: *player,

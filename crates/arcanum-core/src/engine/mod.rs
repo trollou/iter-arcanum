@@ -27,8 +27,8 @@ use crate::{
 };
 use crate::{
     CardDefinition, CardDestination, CastTargets, DeedCard, DestroyedFrom, EnemyModifierKind,
-    ManaChoice, Meditation, Modifier, ModifierDuration, ModifierKind, ModifierSource,
-    is_safe_space,
+    ManaChoice, MaximalEffect, Meditation, Modifier, ModifierDuration, ModifierKind,
+    ModifierSource, is_safe_space,
 };
 use crate::{
     CenterAdvantage, OwnedSkill, PolarSource, Skill, SkillEffect, SkillMana, SkillState,

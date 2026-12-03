@@ -20,6 +20,36 @@ pub(super) fn card_actions(
             });
             Ok(events)
         }
+        // Spec #6 : la répétition, puis les suivantes perdues si plus aucun enchaînement n'est
+        // possible (Q1) : la cible détruite.
+        Action::PlayRepetition { play, unit } => {
+            let mut events = repetition_play_events(state, player, play, *unit, rngs)?;
+            let ended = events.iter().any(|event| {
+                matches!(
+                    event,
+                    Event::CardDestroyed {
+                        from: DestroyedFrom::PlayArea,
+                        ..
+                    }
+                )
+            });
+            let after = events.iter().fold(state.clone(), apply);
+            if let Some(maximal) = after.maximal_effect(player)
+                && !ended
+                && !chain_possible(&after, player)
+            {
+                events.push(Event::RepetitionsLost {
+                    player,
+                    count: maximal.total - maximal.played() - maximal.lost,
+                });
+                events.push(Event::CardDestroyed {
+                    player,
+                    card: maximal.target,
+                    from: DestroyedFrom::PlayArea,
+                });
+            }
+            Ok(events)
+        }
         Action::PlaceOnDeck { top, order } => Ok(vec![Event::CardsPlacedOnDeck {
             player,
             top: *top,

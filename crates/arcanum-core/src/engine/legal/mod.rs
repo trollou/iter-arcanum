@@ -6,6 +6,7 @@ use super::*;
 mod artifacts;
 mod cards;
 mod mana;
+mod maximal;
 mod sites;
 mod skills;
 mod spells;
@@ -17,6 +18,7 @@ mod units;
 use artifacts::*;
 pub(super) use cards::*;
 pub(super) use mana::*;
+pub(super) use maximal::*;
 pub use sites::*;
 pub(super) use skills::*;
 pub use spells::*;
@@ -166,6 +168,11 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
                 })
             })
             .collect();
+    }
+    // Spec #6 : l'Effet maximum en cours, rien que ses répétitions (après le choix de Rituel de
+    // sang renforcé qu'une répétition ouvre).
+    if state.maximal_effect(player).is_some() {
+        return repetition_actions(state, player);
     }
     // Spec 044 : à la fin du tour, d'abord la couleur du cristal d'un dé or (Compendium, *End of
     // Turn* Q4), une couleur non pleine.
