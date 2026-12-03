@@ -19,16 +19,35 @@ pub struct CardFlight {
 /// carte entrée, si elle était dans la main à l'image d'avant (`hand_before`, sa place) et que
 /// les animations sont actives (spec #5).
 pub fn card_flight(
-    _played_before: &[CardId],
-    _played_now: &[CardId],
-    _hand_before: &[(CardId, Rect)],
-    _animations: bool,
-    _now: f64,
+    played_before: &[CardId],
+    played_now: &[CardId],
+    hand_before: &[(CardId, Rect)],
+    animations: bool,
+    now: f64,
 ) -> Option<CardFlight> {
-    todo!()
+    // Une carte de plus : la dernière ligne (L3, deux cartes en une action : seule la dernière
+    // vole). Une répétition d'Effet maximum n'ajoute pas de ligne (C12).
+    if !animations || played_now.len() <= played_before.len() {
+        return None;
+    }
+    let card = *played_now.last()?;
+    let &(_, from) = hand_before.iter().find(|(held, _)| *held == card)?;
+    Some(CardFlight {
+        card,
+        from,
+        start: now,
+    })
 }
 
 /// Où en est le vol à `now`, de 0 à 1, ralenti à l'arrivée ; `None` une fois arrivé.
-pub fn flight_progress(_flight: &CardFlight, _now: f64, _scale: f64) -> Option<f32> {
-    todo!()
+pub fn flight_progress(flight: &CardFlight, now: f64, scale: f64) -> Option<f32> {
+    let duration = CARD_FLIGHT_SECONDS * scale;
+    let elapsed = (now - flight.start).max(0.0);
+    // L'heure d'egui s'additionne en flottants : un millionième de seconde près.
+    if elapsed + 1e-6 >= duration {
+        return None;
+    }
+    // Ralenti à l'arrivée : cubique sortante.
+    let t = (elapsed / duration) as f32;
+    Some(1.0 - (1.0 - t).powi(3))
 }

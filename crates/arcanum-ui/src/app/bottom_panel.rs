@@ -125,12 +125,16 @@ impl IterArcanumApp {
             ui.vertical(|ui| {
                 ui.set_width(widths[1].max(EMPTY_UNITS_WIDTH));
                 ui.strong(&screen.hand_title);
+                // Spec #98 : la place de chaque carte, d'où partira son vol vers la zone de jeu.
+                self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                 if let Some(empty) = &screen.hand_empty {
                     ui.weak(empty);
                 } else {
                     let hand = &screen.hand;
                     let command =
                         self.fan_row(ui, "hand_row", hand.len(), widths[1], |app, ui, i| {
+                            let place = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                            app.hand_rects.push((hand[i].card, place));
                             app.card_tile(ui, &hand[i], &screen.sideways_title)
                         });
                     clicked = clicked.or(command);

@@ -36,6 +36,7 @@ mod combat;
 mod icons;
 mod menu_bar;
 mod new_game;
+mod played;
 mod scores;
 mod side_panel;
 mod widgets;
@@ -87,6 +88,12 @@ pub struct IterArcanumApp {
     volume_save_at: Option<f64>,
     /// Spec #74 : l'heure d'egui et l'état de la fenêtre à l'image précédente, pour le temps de jeu.
     play_clock: Option<(f64, bool)>,
+    /// Spec #98 : la place des cartes de la main à l'image précédente et à celle-ci, les cartes de
+    /// la zone de jeu déjà vues, et la carte en vol de la main vers la zone de jeu.
+    hand_rects_before: Vec<(arcanum_core::CardId, egui::Rect)>,
+    hand_rects: Vec<(arcanum_core::CardId, egui::Rect)>,
+    played_seen: Vec<arcanum_core::CardId>,
+    flight: Option<crate::CardFlight>,
 }
 
 impl IterArcanumApp {
@@ -114,6 +121,10 @@ impl IterArcanumApp {
             director: AudioDirector::new(std::time::Duration::from_secs_f64(WALK_STEP_SECONDS)),
             volume_save_at: None,
             play_clock: None,
+            hand_rects_before: Vec::new(),
+            hand_rects: Vec::new(),
+            played_seen: Vec::new(),
+            flight: None,
         }
     }
 

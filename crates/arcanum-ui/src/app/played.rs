@@ -1,0 +1,209 @@
+//! La zone de jeu en miniatures (spec #98) : la carte jouée, le mana posé dessus, la carte
+//! entière au survol, et son vol depuis la main.
+
+use eframe::egui::{
+    self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
+};
+
+use super::widgets::{card_color, mana_color, rich_text};
+use super::window_cards::lone_card;
+use super::{IterArcanumApp, Thumbnails};
+use crate::screen::sideways_icon;
+use crate::{PaidMana, PlayedLine, card_flight, flight_progress};
+
+/// La miniature, recadrée au centre comme la bande des cartes (spec #9).
+const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
+/// Le second liseré d'une carte renforcée.
+const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
+const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
+/// L'icône de l'effet d'une carte de côté, au centre de la miniature (Q1).
+const SIDEWAYS_ICON: f32 = 22.0;
+
+impl IterArcanumApp {
+    /// Les cartes de la zone de jeu, une ligne chacune : miniature puis texte replié.
+    pub(super) fn played_cards(&mut self, ui: &mut egui::Ui, lines: &[PlayedLine]) {
+        let thumbnails = self.thumbnails(ui.ctx(), lines.iter().map(|line| line.illustration));
+        let now = ui.ctx().input(|input| input.time);
+        let played: Vec<_> = lines.iter().map(|line| line.card).collect();
+        if played != self.played_seen {
+            let animations = self.client.preferences().animations;
+            let started = card_flight(
+                &self.played_seen,
+                &played,
+                &self.hand_rects_before,
+                animations,
+                now,
+            );
+            // Une carte reprise (spec 024) arrête le vol en cours.
+            self.flight = started.or(self.flight.filter(|flight| played.contains(&flight.card)));
+            self.played_seen = played;
+        }
+        let progress = self
+            .flight
+            .and_then(|flight| flight_progress(&flight, now, self.animation_scale));
+        if progress.is_none() {
+            self.flight = None;
+        }
+        let flying = self.flight.map(|flight| flight.card);
+        let icons: Vec<Option<TextureId>> = lines
+            .iter()
+            .map(|line| {
+                let icon = sideways_icon(line.sideways?);
+                self.icon_texture(ui, icon.image(), SIDEWAYS_ICON)
+            })
+            .collect();
+        let mut target = None;
+        for (line, icon) in lines.iter().zip(&icons) {
+            let hidden = flying == Some(line.card);
+            let rect = self.played_row(ui, line, *icon, hidden, &thumbnails);
+            if hidden {
+                target = Some(rect);
+            }
+        }
+        if let (Some(flight), Some(t), Some(to)) = (self.flight, progress, target)
+            && let Some((line, icon)) = lines
+                .iter()
+                .zip(&icons)
+                .find(|(line, _)| line.card == flight.card)
+        {
+            let lerp = |a: Pos2, b: Pos2| a + (b - a) * t;
+            let rect =
+                Rect::from_min_max(lerp(flight.from.min, to.min), lerp(flight.from.max, to.max));
+            // Au premier plan, par-dessus la main et les panneaux.
+            let painter = ui.ctx().layer_painter(egui::LayerId::new(
+                egui::Order::Tooltip,
+                egui::Id::unique("card_flight"),
+            ));
+            painter.rect_filled(rect.expand(3.0), 6.0, Color32::from_black_alpha(90));
+            paint_thumbnail(&painter, rect, line, *icon, &thumbnails);
+            ui.ctx().request_repaint();
+        }
+    }
+
+    /// Une ligne : la miniature (cachée pendant son vol), puis le texte ; la carte entière au
+    /// survol de l'une ou de l'autre (C9, Q4). Rend la place de la miniature.
+    fn played_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        line: &PlayedLine,
+        icon: Option<TextureId>,
+        hidden: bool,
+        thumbnails: &Thumbnails,
+    ) -> Rect {
+        let mut art = Rect::NOTHING;
+        // Ligne repliée : une ligne longue ne doit pas élargir le panneau (L5).
+        let row = ui
+            .horizontal_top(|ui| {
+                let (rect, _) = ui.allocate_exact_size(THUMBNAIL, Sense::hover());
+                art = rect;
+                if !hidden {
+                    paint_thumbnail(ui.painter(), rect, line, icon, thumbnails);
+                }
+                ui.vertical(|ui| {
+                    ui.add_space(4.0);
+                    let text = rich_text(ui.style(), &line.text, &self.catalog);
+                    ui.add(egui::Label::new(text).wrap());
+                });
+            })
+            .response;
+        let hover = ui.interact(
+            row.rect,
+            ui.scope_id().with(("played_card", line.card)),
+            Sense::hover(),
+        );
+        let catalog = &self.catalog;
+        hover.on_hover_ui(|ui| lone_card(ui, &line.card_view, thumbnails, catalog));
+        art
+    }
+}
+
+/// La miniature : l'illustration, le liseré de la couleur de la carte, le liseré doré du
+/// renforcé, l'icône de l'effet de côté, et le mana posé en bas à droite.
+fn paint_thumbnail(
+    painter: &egui::Painter,
+    rect: Rect,
+    line: &PlayedLine,
+    icon: Option<TextureId>,
+    thumbnails: &Thumbnails,
+) {
+    match thumbnails.get(&line.illustration) {
+        Some(texture) => {
+            let uv = crate::band_uv(rect.width(), rect.height(), texture.size.x, texture.size.y);
+            painter.image(
+                texture.id,
+                rect,
+                Rect::from_min_max(pos2(uv.left, uv.top), pos2(uv.right, uv.bottom)),
+                Color32::WHITE,
+            );
+        }
+        None => {
+            painter.rect_filled(rect, 4.0, Color32::from_gray(60));
+        }
+    }
+    painter.rect_stroke(
+        rect,
+        4.0,
+        Stroke::new(2.0, card_color(line.color)),
+        StrokeKind::Inside,
+    );
+    if line.strong {
+        painter.rect_stroke(
+            rect.expand(1.5),
+            5.0,
+            Stroke::new(1.5, STRONG_RING),
+            StrokeKind::Outside,
+        );
+    }
+    if let Some(icon) = icon {
+        painter.circle_filled(
+            rect.center(),
+            SIDEWAYS_ICON * 0.5 + 3.0,
+            Color32::from_black_alpha(170),
+        );
+        let place = Rect::from_center_size(rect.center(), Vec2::splat(SIDEWAYS_ICON));
+        painter.image(
+            icon,
+            place,
+            Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0)),
+            Color32::WHITE,
+        );
+    }
+    let size = (rect.height() * 0.36).clamp(10.0, 18.0);
+    for (index, &(kind, color)) in line.mana.iter().rev().enumerate() {
+        let offset = index as f32 * (size + 2.0);
+        let center = rect.right_bottom() - vec2(size * 0.5 + 3.0 + offset, size * 0.5 + 3.0);
+        paint_mana(painter, center, size, kind, color);
+    }
+}
+
+/// Une pastille : carré pour un dé, cristal pour un cristal comme pour un jeton (Q3).
+fn paint_mana(
+    painter: &egui::Painter,
+    center: Pos2,
+    size: f32,
+    kind: PaidMana,
+    color: arcanum_core::ManaColor,
+) {
+    let fill = mana_color(color);
+    let stroke = Stroke::new(1.5, PIP_STROKE);
+    match kind {
+        PaidMana::Die => {
+            let die = Rect::from_center_size(center, Vec2::splat(size));
+            painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
+            painter.circle_filled(center, size * 0.12, PIP_STROKE);
+        }
+        PaidMana::Crystal | PaidMana::Token => {
+            let (h, w) = (size * 0.6, size * 0.4);
+            painter.add(Shape::convex_polygon(
+                vec![
+                    center + vec2(0.0, -h),
+                    center + vec2(w, 0.0),
+                    center + vec2(0.0, h),
+                    center + vec2(-w, 0.0),
+                ],
+                fill,
+                stroke,
+            ));
+        }
+    }
+}
