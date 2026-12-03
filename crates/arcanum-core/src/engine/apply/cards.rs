@@ -102,52 +102,10 @@ pub(super) fn card_event(state: &mut GameState, event: &Event) {
                 }
             }
         }
-        // Spec #6 : la cible quitte la main ; ses répétitions attendent.
-        Event::MaximalEffectStarted {
-            player,
-            card,
-            target,
-            strong,
-        } => {
-            if let Some(p) = state.player_mut(*player)
-                && take_from_hand(&mut p.hand, *target)
-            {
-                p.maximal_effects.push(MaximalEffect {
-                    card: *card,
-                    target: *target,
-                    strong: *strong,
-                    total: repetitions(*card, *strong),
-                    effects: Vec::new(),
-                    lost: 0,
-                });
-            }
-        }
-        Event::RepetitionPlayed {
-            player,
-            card,
-            play,
-            effect,
-        } => {
-            let claimed_color = claimed_die(play)
-                .and_then(|die| state.source.get(usize::from(die)))
-                .copied();
-            let time_of_day = state.time_of_day;
-            if let Some(p) = state.player_mut(*player)
-                && let Some(maximal) = p.maximal_effects.last_mut()
-                && maximal.in_progress()
-                && maximal.target == *card
-            {
-                maximal.effects.push(*effect);
-                apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
-            }
-        }
-        Event::RepetitionsLost { player, count } => {
-            if let Some(p) = state.player_mut(*player)
-                && let Some(maximal) = p.maximal_effects.last_mut()
-            {
-                maximal.lost = maximal.lost.saturating_add(*count);
-            }
-        }
+        // Spec #6 : Effet maximum.
+        Event::MaximalEffectStarted { .. }
+        | Event::RepetitionPlayed { .. }
+        | Event::RepetitionsLost { .. } => maximal_effect_event(state, event),
         // Spec 057 : Distorsion temporelle.
         Event::CardsReturnedToHand { player, cards } => {
             if let Some(p) = state.player_mut(*player) {
@@ -191,6 +149,59 @@ pub(super) fn card_event(state: &mut GameState, event: &Event) {
             if let Some(p) = state.player_mut(*player) {
                 p.modifiers
                     .retain(|modifier| !matches!(modifier.kind, ModifierKind::DrawBonus(_)));
+            }
+        }
+        _ => {}
+    }
+}
+
+/// `apply_event` pour les événements d'Effet maximum (spec #6), à part pour alléger `card_event`.
+fn maximal_effect_event(state: &mut GameState, event: &Event) {
+    match event {
+        // La cible quitte la main ; ses répétitions attendent.
+        Event::MaximalEffectStarted {
+            player,
+            card,
+            target,
+            strong,
+        } => {
+            if let Some(p) = state.player_mut(*player)
+                && take_from_hand(&mut p.hand, *target)
+            {
+                p.maximal_effects.push(MaximalEffect {
+                    card: *card,
+                    target: *target,
+                    strong: *strong,
+                    total: repetitions(*card, *strong),
+                    effects: Vec::new(),
+                    lost: 0,
+                });
+            }
+        }
+        Event::RepetitionPlayed {
+            player,
+            card,
+            play,
+            effect,
+        } => {
+            let claimed_color = claimed_die(play)
+                .and_then(|die| state.source.get(usize::from(die)))
+                .copied();
+            let time_of_day = state.time_of_day;
+            if let Some(p) = state.player_mut(*player)
+                && let Some(maximal) = p.maximal_effects.last_mut()
+                && maximal.in_progress()
+                && maximal.target == *card
+            {
+                maximal.effects.push(*effect);
+                apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
+            }
+        }
+        Event::RepetitionsLost { player, count } => {
+            if let Some(p) = state.player_mut(*player)
+                && let Some(maximal) = p.maximal_effects.last_mut()
+            {
+                maximal.lost = maximal.lost.saturating_add(*count);
             }
         }
         _ => {}
