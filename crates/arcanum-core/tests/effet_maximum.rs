@@ -5,7 +5,7 @@
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard,
     DieSetting, Effect, Element, EnemyToken, Event, GameState, ManaColor, ManaPayment,
-    MaximalEffect, MoveCost, ModifierKind, Offer, SpaceContent, Spell, Terrain, Unit, UnitCard,
+    MaximalEffect, ModifierKind, MoveCost, Offer, SpaceContent, Spell, Terrain, Unit, UnitCard,
     apply, legal_actions, move_cost, view,
 };
 
@@ -77,11 +77,7 @@ fn base_play(
 
 /// Une répétition renforcée, sans payer : l'option, la carte jouée avec Concentration, les dés
 /// mis.
-fn boosted_play(
-    option: u8,
-    with: Option<CardId>,
-    set_dice: [Option<DieSetting>; 2],
-) -> CardPlay {
+fn boosted_play(option: u8, with: Option<CardId>, set_dice: [Option<DieSetting>; 2]) -> CardPlay {
     CardPlay::Boosted {
         option,
         discard: None,
@@ -255,10 +251,7 @@ fn maximal_effect_improvisation_block_phase() {
     );
     let mut state = state;
     for discarded in [march, rage, determination] {
-        state = done(
-            &state,
-            rep(base_play(3, Some(discarded), None, None, None)),
-        );
+        state = done(&state, rep(base_play(3, Some(discarded), None, None, None)));
     }
     assert_eq!(in_progress_points(&state), physical(9));
     for discarded in [march, rage, determination] {
@@ -296,6 +289,14 @@ fn maximal_effect_tranquility_mixed() {
     let state = done(&state, base(0));
     let state = done(&state, base(1));
     let state = done(&state, base(1));
+    // Le Soin se dépense une fois les répétitions jouées (spec 042, Q1).
+    assert_eq!(state.healing_points(SOLO), 1);
+    let state = done(
+        &state,
+        Action::SpendHealing {
+            on: arcanum_core::HealingTarget::Wound,
+        },
+    );
     assert_eq!(wounds_in_hand(&state), 0);
     assert_eq!(state.hand(SOLO), deck);
 }
@@ -381,14 +382,24 @@ fn maximal_effect_training_one_at_a_time() {
     let (rage, determination, march) = (card(Rage, 1), card(Determination, 1), card(March, 1));
     let state = Decor {
         hand: vec![effect(), training, rage, determination, march],
-        advanced: vec![advanced(FireBolt), advanced(IceShield), advanced(PathFinding)],
+        advanced: vec![
+            advanced(FireBolt),
+            advanced(IceShield),
+            advanced(PathFinding),
+        ],
         ..Decor::default()
     }
     .state();
     let state = done(&state, maximal(effect(), training, None));
     let state = done(
         &state,
-        rep(base_play(0, Some(rage), None, Some(advanced(FireBolt)), None)),
+        rep(base_play(
+            0,
+            Some(rage),
+            None,
+            Some(advanced(FireBolt)),
+            None,
+        )),
     );
     // L'offre renouvelée : Éclair de glace, le premier de la pioche, y entre.
     assert!(
@@ -408,7 +419,13 @@ fn maximal_effect_training_one_at_a_time() {
     let state = done(&state, ice_bolt);
     let state = done(
         &state,
-        rep(base_play(0, Some(march), None, Some(advanced(PathFinding)), None)),
+        rep(base_play(
+            0,
+            Some(march),
+            None,
+            Some(advanced(PathFinding)),
+            None,
+        )),
     );
     for gained in [FireBolt, IceBolt, PathFinding] {
         assert!(state.discard_pile(SOLO).contains(&advanced(gained)));
@@ -431,7 +448,13 @@ fn maximal_effect_pure_magic_pays_each() {
     for option in [0, 1, 0] {
         state = done(
             &state,
-            rep(base_play(option, None, Some(ManaPayment::Token), None, None)),
+            rep(base_play(
+                option,
+                None,
+                Some(ManaPayment::Token),
+                None,
+                None,
+            )),
         );
     }
     assert_eq!(state.move_points(SOLO), 8);
@@ -518,12 +541,17 @@ fn maximal_effect_concentration_chain() {
 fn maximal_effect_concentration_sees_draws() {
     let concentration = card(Concentration, 1);
     let tranquility = card(Tranquility, 1);
+    // Deux cartes qui servent hors combat sur le deck.
+    let drawn = vec![card(Stamina, 1), card(Promise, 1)];
     let state = Decor {
         hand: vec![effect(), concentration, tranquility, card(March, 1)],
+        extra: vec![Event::DeckReshuffled {
+            player: SOLO,
+            order: drawn.clone(),
+        }],
         ..Decor::default()
     }
     .state();
-    let drawn: Vec<CardId> = state.deck(SOLO)[..2].to_vec();
     let state = done(
         &state,
         maximal(effect(), concentration, Some(ManaPayment::Die(RED_DIE))),
@@ -554,12 +582,12 @@ fn maximal_effect_concentration_sees_draws() {
             _ => None,
         })
         .collect();
-    assert!(
-        drawn
-            .iter()
-            .any(|card| !card.card().is_wound() && boosted_cards.contains(card)),
-        "{drawn:?} {boosted_cards:?}"
-    );
+    for card in drawn {
+        assert!(
+            boosted_cards.contains(&card),
+            "{card:?} : {boosted_cards:?}"
+        );
+    }
 }
 
 // Spec #6 C14 : Compendium S9 ; Q1.
@@ -746,7 +774,7 @@ fn maximal_effect_same_rule_once() {
         feature: None,
     };
     assert_eq!(
-        move_cost(swamp, &state.move_rules(SOLO)),
+        move_cost(swamp, state.move_rules(SOLO)),
         MoveCost::Points(1)
     );
 }
@@ -898,7 +926,10 @@ fn maximal_effect_blood_ritual_three() {
     }
     assert_eq!(wounds_in_hand(&state), 3);
     assert_eq!(state.inventory(SOLO).crystals(BasicColor::Red), 3);
-    assert_eq!(state.mana_tokens(SOLO), [BLUE, ManaColor::Gold, ManaColor::Black]);
+    assert_eq!(
+        state.mana_tokens(SOLO),
+        [BLUE, ManaColor::Gold, ManaColor::Black]
+    );
 }
 
 // Spec #6 C25 : Compendium S26.
@@ -954,11 +985,9 @@ fn maximal_effect_mana_storm_one_by_one() {
     let mut state = done(&state, maximal(effect(), storm, None));
     for die in [GREEN_DIE, RED_DIE, BLUE_DIE] {
         let events = events_of(&state, &rep(base_play(0, None, None, None, Some(die))));
-        assert!(
-            events
-                .iter()
-                .any(|event| matches!(event, Event::DieRerolled { die: rerolled, .. } if *rerolled == die))
-        );
+        assert!(events.iter().any(
+            |event| matches!(event, Event::DieRerolled { die: rerolled, .. } if *rerolled == die)
+        ));
         state = events.iter().fold(state, apply);
     }
     let inventory = state.inventory(SOLO);
@@ -1002,7 +1031,9 @@ fn maximal_effect_in_progress() {
     assert_eq!(expected.current(), 1);
     assert!(!state.hand(SOLO).contains(&instinct));
     let state = done(&state, boosted(0));
-    let current = view(&state, SOLO).maximal_effect.map(|maximal| maximal.current());
+    let current = view(&state, SOLO)
+        .maximal_effect
+        .map(|maximal| maximal.current());
     assert_eq!(current, Some(2));
 }
 
@@ -1191,10 +1222,14 @@ fn maximal_effect_targets() {
         ..Decor::default()
     }
     .state();
-    assert!(effect_plays(&state, concentration).iter().all(|play| !matches!(
-        play,
-        CardPlay::Strong { with: Some(target), .. } if target.card == effect()
-    )));
+    assert!(
+        effect_plays(&state, concentration)
+            .iter()
+            .all(|play| !matches!(
+                play,
+                CardPlay::Strong { with: Some(target), .. } if target.card == effect()
+            ))
+    );
 }
 
 // --- Cas limites ---

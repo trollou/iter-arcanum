@@ -3,10 +3,9 @@
 //! `effet_maximum.rs` (spec #6).
 
 use arcanum_core::{
-    Action, AdvancedAction, BasicColor, BasicEffect, CardDestination, CardId,
-    CardPlay, CommonCard, DeedCard, DestroyedFrom, EnemyToken, Event, GameState, Hex,
-    ManaChoice, ManaColor, ManaPayment, Offer, Spell, TimeOfDay, TurnFact, apply, legal_actions,
-    view,
+    Action, AdvancedAction, BasicColor, BasicEffect, CardDestination, CardId, CardPlay, CommonCard,
+    DeedCard, DestroyedFrom, EnemyToken, Event, GameState, Hex, ManaChoice, ManaColor, ManaPayment,
+    Offer, Spell, TimeOfDay, TurnFact, apply, legal_actions, view,
 };
 
 mod arene;
