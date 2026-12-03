@@ -491,8 +491,10 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
                 left
             }
         }
+        // T1 : un clic encadre Lève-tôt, puis « Prendre » (la fenêtre de choix de la session).
+        "t1" => vec![Button(crate::Command::SelectTactic(Tactic::EarlyBird))],
         "b1" | "e1" => Vec::new(),
-        // t1, 1.6, 1.9 et les boutons du combat : la seule action acceptée.
+        // 1.6, 1.9 et les boutons du combat : la seule action acceptée.
         _ => vec![accepted],
     }
 }

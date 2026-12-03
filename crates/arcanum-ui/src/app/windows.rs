@@ -656,15 +656,15 @@ pub(super) fn tactic_window(
             }
             ui.add_space(4.0);
             ui.vertical_centered(|ui| {
-                if enabled_shortcut_button(
+                let take = enabled_shortcut_button(
                     ui,
                     window.take.command.is_some(),
                     &window.take.label,
                     window.take.shortcut.as_deref(),
                     catalog,
-                )
-                .clicked()
-                {
+                );
+                super::tutorial::mark_command(ui.ctx(), window.take.command, take.rect);
+                if take.clicked() {
                     clicked = window.take.command;
                 }
             });

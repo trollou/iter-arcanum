@@ -621,12 +621,11 @@ impl GameSession {
     }
 
     pub fn screen(&self, catalog: &Catalog) -> GameScreen {
-        let request = self.human.pending();
+        // Spec #156 : l'écran se construit sur les actions filtrées par le tutoriel.
+        let legal = self.legal_actions();
         let phase = match self.phase {
             Phase::Playing => ScreenPhase::Playing {
-                legal_actions: request
-                    .as_ref()
-                    .map_or(&[], |request| &request.legal_actions),
+                legal_actions: &legal,
             },
             Phase::Finished => ScreenPhase::Finished,
             Phase::Stopped => ScreenPhase::Stopped,
