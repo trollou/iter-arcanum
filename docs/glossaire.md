@@ -423,7 +423,7 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Chevauchement | `fan_layout` (UI) | Cartes d'une section posées l'une sur l'autre quand la place manque ; celle survolée s'affiche en entier et pousse les autres. |
 | Bouton d'effet | `EffectButton` (UI) | Bouton d'une option d'une carte ou d'une capacité d'unité : icône et valeur de l'effet (texte sans icône), grisé quand l'option n'est pas légale. |
 | Fait du tour | `TurnFact` | Ce que le tour a donné ou coûté au joueur (ennemis vaincus, gloire, carte ou unité gagnée, Blessures…), montré dans la zone de jeu jusqu'au début de son tour suivant. Pas un terme du livret. |
-| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, assombrie si elle est de côté (spec #98). Distincte de la *Vignette*. |
+| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, avec l'icône de l'effet obtenu si elle est de côté (spec #98). Distincte de la *Vignette*. |
 | Mana posé | `PaidMana` (UI) | Pastille dessinée sur la miniature pour chaque mana qui a payé la carte : carré pour un dé, losange pour un cristal, rond pour un jeton (spec #98). |
 | Vol de la carte | `CardFlight` (UI) | Animation courte de la carte jouée, de sa place dans la main à sa miniature dans la zone de jeu (spec #98). |
 

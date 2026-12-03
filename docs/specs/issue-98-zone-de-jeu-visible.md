@@ -22,8 +22,8 @@ l'issue sont hors périmètre (voir la fin).
 
 - **Zone de jeu** (MKUE p. 3, *Play Area* ; p. 4, 2) : la carte jouée va dans la zone de jeu jusqu'à la fin du tour. La
   spec n'en change que l'affichage.
-- **Carte de côté** (MKUE p. 4, 3.e) : montrée comme telle (miniature assombrie, barrée d'un bandeau), comme le dit déjà sa
-  ligne « (de côté) ».
+- **Carte de côté** (MKUE p. 4, 3.e) : montrée comme telle par l'icône de l'effet obtenu (Mouvement, Influence, Attaque,
+  Parade) posée sur la miniature, comme le dit déjà sa ligne « (de côté) » (Q1, Mathieu).
 - **Mana pur** (MKUE p. 5, 1.a) : le dé pris dans la Source ou le jeton dépensé pour renforcer la carte est montré posé sur
   elle, comme sur la table. Le cristal aussi, bien qu'il retourne à la réserve : la ligne le dit déjà (« renforcée, cristal
   rouge »), la pastille le montre.
@@ -34,12 +34,12 @@ Termes nouveaux, à ajouter au glossaire (section Panneaux) avec la spec :
 
 | Français | Code | Sens |
 |---|---|---|
-| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, assombrie si elle est de côté. Distincte de la *Vignette* (64 × 64, spec 072). |
+| Miniature de carte jouée | `PlayedLine` (UI) | Petite image de la carte dans la zone de jeu, liserée de sa couleur, d'un second liseré doré si elle est renforcée, avec l'icône de l'effet obtenu si elle est de côté. Distincte de la *Vignette* (64 × 64, spec 072). |
 | Mana posé | `PaidMana` (UI) | Pastille dessinée sur la miniature pour chaque mana qui a payé la carte : carré pour un dé, losange pour un cristal, rond pour un jeton, de la couleur du mana. |
 | Vol de la carte | `CardFlight` (UI) | Animation courte de la carte jouée, de sa place dans la main à sa miniature. |
 
 Aucune donnée nouvelle dans l'état ni dans la vue. `PlayedLine` (écran) gagne : la carte (`card`), son illustration, les
-manas posés (`Vec<(PaidMana, ManaColor)>`, dans l'ordre du paiement), `strong`, `sideways`, et la carte entière pour le survol
+manas posés (`Vec<(PaidMana, ManaColor)>`, dans l'ordre du paiement), `strong`, l'effet de côté (`Option<SidewaysEffect>`), et la carte entière pour le survol
 (`OfferCardView`, celle de `hand::window_card`, comme les fenêtres Offres de la spec #32). Son champ `tooltip` (spec 073, C27)
 disparaît : le survol montre la carte (C9).
 
@@ -53,7 +53,7 @@ Tous les cas sont des tests de `game_screen` (vue → écran), dans un fichier `
 à C12 (fonctions pures du vol, même fichier).
 
 - **C1** — Marche (basic_actions.ron, March, verte) jouée pour son effet de base : la ligne de la zone de jeu porte la carte,
-  l'illustration de Marche, `strong` et `sideways` faux, aucun mana posé ; son texte reste « Marche : Mouvement 2 » (spec 073,
+  l'illustration de Marche, `strong` faux, sans effet de côté, aucun mana posé ; son texte reste « Marche : Mouvement 2 » (spec 073,
   test existant de `jouer_des_cartes.rs` qui lit `play_area[0].color`) (`played_line_carries_card_and_illustration`).
 - **C2** — Marche renforcée par le dé vert de la Source : un mana posé, (dé, vert), `strong` vrai ; le texte reste
   « Marche (renforcée, dé vert) : Mouvement 4 » (`strong_with_die_puts_die_on_card`).
@@ -67,8 +67,8 @@ Tous les cas sont des tests de `game_screen` (vue → écran), dans un fichier `
   et un jeton noir : deux manas posés, (cristal, rouge) puis (jeton, noir) (`spell_shows_its_color_then_black`).
 - **C7** — Cristallisation (Crystallize, bleue) de base, option « Payer rouge : cristal rouge » payée par le dé rouge : un mana
   posé, (dé, rouge) ; `strong` faux (`paid_basic_option_shows_its_mana`).
-- **C8** — Promesse (Promise, blanche) jouée de côté pour Mouvement 1 : `sideways` vrai, aucun mana posé
-  (`sideways_card_is_marked`).
+- **C8** — Promesse (Promise, blanche) jouée de côté pour Mouvement 1 : effet de côté Mouvement (icône `Icon::Move`, celle
+  des boutons de côté de la main, spec 071), aucun mana posé (`sideways_card_shows_its_effect`).
 - **C9** — Survol : la carte entière de la miniature est celle des fenêtres Offres pour la même carte
   (`hand::window_card`) : nom, illustration, effet de base, effet renforcé. Remplace C27 de la spec 073 : le test
   `played_card_tooltip` de `panneaux.rs` est **modifié** (il lisait `tooltip`), pour comparer la carte du survol
@@ -111,13 +111,15 @@ Captures de la maquette dans les fichiers du projet (`captures/`) : avant `m98-a
 `m98-avant-survol.png` ; variante A `m98-a-main.png`, `m98-a-panneau.png`, `m98-a-survol.png` ; variante B
 `m98-b-panneau.png` ; vol `m98-vol.png` (ralenti 10).
 
-- **Miniature** devant chaque ligne de la zone de jeu (variante A, Q1), 64 × 42, recadrée au centre comme la bande des
+- **Miniature** devant chaque ligne de la zone de jeu (variante A, Q1 tranchée), 64 × 42, recadrée au centre comme la bande des
   cartes (spec #9), à la place de la pastille de couleur actuelle (C1, `PlayerView::play_area`).
-- **Liseré** de la couleur de la carte ; second liseré doré pour une carte renforcée (C2) ; assombrie et barrée d'un bandeau
-  sombre si elle est de côté (C8). Couleurs : vérification à l'œil.
+- **Liseré** de la couleur de la carte ; second liseré doré pour une carte renforcée (C2). Couleurs : vérification à l'œil.
+- **Carte de côté** : l'icône de l'effet obtenu au centre de la miniature, sur un disque sombre, au lieu du bandeau de la
+  maquette (C8, Q1).
 - **Mana posé** en bas à droite de la miniature, une pastille par mana, côte à côte (C2 à C7, `PlayerView::play_area`,
   `PlayerView::source`).
-- **Survol** de la ligne (miniature et texte) : la carte entière, comme l'infobulle d'un achat (spec #20) (C9).
+- **Survol** de la ligne (miniature et texte) : la carte entière, comme l'infobulle d'un achat (spec #20), sous le pointeur,
+  par-dessus le panneau (C9, Q4 tranchée).
 - **Vol** de la carte, au premier plan, de la main à la miniature, la miniature cachée pendant le vol (C10 à C12).
 - **Placement** : la zone de jeu reste dans le panneau de droite, à sa place ; vérification à l'œil.
 
@@ -142,13 +144,14 @@ Aucun.
 - Les cartes jouées en combat restent dans la même zone de jeu, à droite de l'écran de combat : rien de propre au combat.
 - Animation de la carte qui part de la zone de jeu à la défausse en fin de tour.
 
+## Décisions
+
+- **Q1** (Mathieu, 2026-12-03) : variante A. Une carte de côté montre l'icône de son effet plutôt que le bandeau de la
+  maquette.
+- **Q2** (Mathieu, 2026-12-03) : vol de 0,35 s, à essayer ainsi.
+- **Q4** (Mathieu, 2026-12-03) : la carte du survol s'affiche sur le panneau.
+
 ## Questions ouvertes
 
-- **Q1** — Variante A (miniature puis le texte de la ligne, `m98-a-panneau.png`) ou B (grille de petites cartes, trois par
-  rangée, le nom au-dessus, l'effet seulement au survol, `m98-b-panneau.png`) ? Proposition : **A**, qui garde l'effet lisible
-  sans survol ; B se voit mieux mais cache l'effet.
-- **Q2** — Durée du vol : 0,35 s, ralentissant à l'arrivée. Plus long se voit mieux mais retarde le joueur qui enchaîne.
-- **Q3** — Paiements de L4 (anneau, Invocation, Polarisation, dé volé) : sans pastille comme proposé, ou une pastille du
-  mana réellement dépensé (dé volé : un dé de sa face ; Polarisation : le mana d'origine) ?
-- **Q4** — Survol : la carte s'affiche sous le pointeur, par-dessus le panneau (`m98-a-survol.png`) ; faut-il plutôt la
-  poser à gauche du panneau, sur le plateau, pour ne pas cacher les lignes voisines ?
+- **Q3** — Paiements de L4 (anneau, Invocation, Polarisation, dé volé) : sans pastille, ou une pastille du mana réellement
+  dépensé ? Détail demandé par Mathieu le 2026-12-03.
