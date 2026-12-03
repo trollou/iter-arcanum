@@ -1,6 +1,6 @@
 # Plan de développement — spec #156 Tutoriel guidé
 
-- Statut : brouillon (fil 1, 2026-12-03).
+- Statut : réalisé (fils 1 et 2, 2026-12-03).
 - Spec : [`issue-156-tutoriel-guide.md`](../issue-156-tutoriel-guide.md). Branche : `feature/156-tutoriel-guide`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 

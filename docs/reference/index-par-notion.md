@@ -24,7 +24,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Déroulé d'une partie (vue d'ensemble), choix du scénario et du héros | p. 1 *Game Flow* ; résumé p. 23 *Game* | [065](../specs/065-nouvelle-partie.md) (nouvelle partie), [078](../specs/078-nouvelle-partie-en-etapes.md) (écran en étapes, fiches), *[#156](../specs/issue-156-tutoriel-guide.md) (tutoriel guidé)* |
+| Déroulé d'une partie (vue d'ensemble), choix du scénario et du héros | p. 1 *Game Flow* ; résumé p. 23 *Game* | [065](../specs/065-nouvelle-partie.md) (nouvelle partie), [078](../specs/078-nouvelle-partie-en-etapes.md) (écran en étapes, fiches), [#156](../specs/issue-156-tutoriel-guide.md) (tutoriel guidé) |
 | Mise en place, zones communes (Source, offres, pioche de tuiles, plateau de jeu) | p. 3 *Game Setup* ; illustration p. 2 | 012, 020 |
 | Zone du joueur (carte de héros, inventaire, jetons de niveau, deck, main de départ) | p. 3 *Player Area* | 012, 013 |
 | Manche de Jour ou de Nuit, préparation d'une nouvelle manche | p. 4, 1 et 2.a à 2.g ; résumé p. 23 *One Round* | 023, [035](../specs/035-gloire-et-niveaux.md) (pioche jusqu'à la limite du niveau) |

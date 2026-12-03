@@ -193,6 +193,7 @@ lire les entrées, appeler ces fonctions et dessiner.
 | `about.rs` | Fenêtre « À propos » (spec #33) : `version_label` et `short_commit` (« 0.1.0 (a1b2c3d) »), `about_window`, la fenêtre calculée sans egui (`AboutWindow` : version, licences, mention non officielle, lien `REPOSITORY_URL`, crédits des sons). `ClientSession` traite `OpenAbout` (bascule) et `CloseAbout` ; « À propos » et les préférences s'excluent, et l'une ou l'autre ouverte bloque la partie et l'écran de lancement comme les préférences (seuls Ctrl+, F11, Ctrl+Q et Échap agissent). Affichage dans `app/windows.rs`. |
 | `screen/scores.rs`, `app/scores.rs` | Tableau des scores (spec #74). Inscription : `GameSession::record_score` à la fin d'une partie qui a un décompte (`score_record`, une ligne par joueur humain du poste), une fois (`score_recorded`), `append` au fichier du dossier `with_scores_dir` (`choose_scores_dir`, `ARCANUM_SCORES_DIR`) ; échec : `Notice::ScoreNotRecorded`. La partie tient son `GameId` et son temps de jeu (`advance_play_time`, fenêtre active seulement, arrêté à la fin), écrits dans la sauvegarde. Fenêtre : `ScoresBrowser`, tenu par `ClientSession` (ouverture, fichier lu, tri et filtres de la session ; relu quand la partie ouverte s'inscrit, L1), rend `ScoresWindow` (`ScoreHeader` : libellé « ⏶ »/« ⏷ », `SortScores`, liste du filtre et `filter_command` → `FilterScores` ; `ScoreRow` : cellules et infobulle `score_lines`, partagée avec la fenêtre de fin). Filtres gardés en identifiants (`FilterKey`), jamais en texte traduit. Ni modale ni bloquante : la partie continue derrière ; Échap la ferme. Accès : Menu, bouton du lancement (`NewGameScreen::scores`) et de la fenêtre de fin (`ScoreWindow::scores`). Dessin : `app/scores.rs` (`egui_extras::TableBuilder`, filtre sous chaque en-tête). |
 | `desktop_entry.rs` | Sous Linux, `.desktop` et icône SVG du thème `hicolor` écrits au lancement dans le dossier des données (`install_desktop_entry`, appelé par `main.rs`), sans toucher à un `.desktop` sans la marque `DESKTOP_MARK` (spec 004, issue privée 315). |
+| `tutorial.rs`, `app/tutorial.rs` | Tutoriel guidé (spec #156). `tutorial.rs`, sans egui : `TUTORIAL_SCRIPT` (35 étapes `TutorialStep` : `id` = clé `tutorial.step.<id>`, `StepKind` Suivant, Action ou Fin, filtre des actions acceptées, condition d'avancée), `tutorial_config` (partie imposée), `TutorialTarget` et `targets(id, vue)` (ce que l'étape surligne). `GameSession` tient l'étape (sauvegardée, `SaveGame::tutorial`), filtre `legal_actions()` (l'écran et `Command::Play(i)` n'indexent que la liste filtrée), rend `tutorial_bubble` (texte, progression, Suivant ou Terminer, Quitter, cibles selon le mode d'écran) et l'entrée « Quitter le tutoriel » du Menu. `app/tutorial.rs` : `begin` au début de l'image, `mark`/`mark_command` aux endroits du dessin, `paint` à la fin (voile percé sur chaque cible, contour doré, bulle placée sans couvrir les cibles). |
 
 ### Recette : ajouter un élément aux panneaux
 
@@ -205,6 +206,13 @@ lire les entrées, appeler ces fonctions et dessiner.
 5. Quand un dessin change de place, retirer l'ancien champ : chaque champ de `GameScreen` est lu par `app/`, et un test lit ce
    que l'écran dessine, sinon il passe sans rien vérifier (issue privée 259 ; aides `end_turn_button`, `announce_button`,
    `combat_labels` de `tests/support/mod.rs`).
+
+### Recette : surligner un élément pour le tutoriel
+
+1. Variante de `TutorialTarget` (`tutorial.rs`) si l'élément n'est ni un bouton (`Button(Command)`), ni une carte, ni une case ;
+   l'étape qui le vise la rend dans `targets` (test : `every_step_but_welcome_and_end_has_a_target` et un test de la cible).
+2. Là où `app/` le dessine, `tutorial::mark(ctx, cible, rect)` (ou `mark_command` pour un bouton) : relevé seulement si
+   l'étape le vise ; le voile, le contour et la place de la bulle en découlent.
 
 ### Recette : ajouter une commande ou un raccourci
 
