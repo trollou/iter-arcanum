@@ -29,6 +29,7 @@ mod healing;
 mod interaction;
 mod level;
 mod mana;
+mod maximal;
 mod meditation;
 mod offers;
 mod panels;
@@ -69,6 +70,7 @@ use hand::*;
 use interaction::*;
 use level::*;
 use mana::*;
+use maximal::*;
 use meditation::*;
 pub use offers::{OfferCardView, OfferColumn, OffersWindow, offers_window, offers_window_in};
 pub(crate) use panels::choosing_card;
@@ -173,6 +175,8 @@ pub struct GameScreen {
     pub banner_reclaim: Option<ReclaimWindow>,
     /// Fenêtre du choix en attente de Rituel de sang renforcé (spec 056, C4, C5).
     pub blood_ritual: Option<TokenChoice>,
+    /// Fenêtre de répétition de l'Effet maximum en cours (spec #6, C27).
+    pub repetition: Option<RepetitionWindow>,
     /// Spec 057 : les cartes de Méditation qui attendent leur place.
     pub meditation: Option<MeditationWindow>,
     /// « Clairière magique : +1 jeton de mana or », au début du tour (spec 044, C48).
@@ -714,6 +718,7 @@ pub fn game_screen(
         crystal_choice: crystal_choice(view, legal_actions, catalog),
         banner_reclaim: reclaim_window(view, legal_actions, mode, catalog),
         blood_ritual: blood_ritual_window(view, legal_actions, catalog),
+        repetition: repetition_window(view, legal_actions, catalog),
         meditation: meditation_window(view, legal_actions, mode, catalog),
         glade_token: glade_token(view, message.is_none(), catalog),
         // Spec 045 : après une ruine conquise, une seule ligne pour toute la récompense du jeton.

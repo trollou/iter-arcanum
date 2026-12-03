@@ -191,6 +191,8 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         // MKUE p. 11, 3.b : dans l'ordre où les cartes ont été jouées.
         p.discard_pile
             .extend(p.play_area.drain(..).map(|played| played.card));
+        // Spec #6 : les Effets maximum du tour, avec la zone de jeu.
+        p.maximal_effects.clear();
         p.move_points = 0;
         p.influence_points = 0;
         p.interaction_influence = 0;

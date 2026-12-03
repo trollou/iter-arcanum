@@ -356,6 +356,9 @@ fn concentration_boosts_tranquility_without_bonus() {
             option: 0,
             discard: None,
             set_dice: [None, None],
+            with: None,
+            extra_mana: None,
+            gain: None,
         },
         effect: Effect::Heal(2),
     }));

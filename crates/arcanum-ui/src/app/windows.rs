@@ -13,8 +13,8 @@ use super::{IterArcanumApp, Thumbnails};
 use crate::{
     AboutWindow, AltarWindow, Button, CARD_GAP, CardChoiceWindow, Command, CrystalChoice,
     LevelChoiceWindow, MeditationWindow, OffersWindow, PreferencesWindow, ReclaimWindow,
-    ScoreWindow, SkillOffer, TacticCard, TacticDecision, TacticWindow, TokenChoice, row_width,
-    volume_value_label,
+    RepetitionWindow, ScoreWindow, SkillOffer, TacticCard, TacticDecision, TacticWindow,
+    TokenChoice, row_width, volume_value_label,
 };
 
 /// Largeur à réserver pour que le titre d'une fenêtre ne soit pas tronqué : egui ne le fait pas
@@ -516,6 +516,31 @@ pub(super) fn token_window(
                 }
             });
             for button in window.payments.iter().chain(&window.decline) {
+                if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog).clicked()
+                {
+                    clicked = Some(button.command);
+                }
+            }
+        });
+    clicked
+}
+
+/// La fenêtre de répétition de l'Effet maximum en cours (spec #6, C27) : un bouton par répétition,
+/// placée comme celle de Rituel de sang renforcé.
+pub(super) fn repetition_window(
+    ctx: &egui::Context,
+    window: &RepetitionWindow,
+    catalog: &Catalog,
+) -> Option<Command> {
+    let mut clicked = None;
+    egui::Window::new(&window.title)
+        .id(egui::Id::unique("repetition_window"))
+        .min_width(title_min_width(ctx, &window.title))
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            for button in &window.buttons {
                 if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog).clicked()
                 {
                     clicked = Some(button.command);

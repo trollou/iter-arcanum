@@ -181,6 +181,10 @@ pub struct PlayerView {
     /// Spec 056, public : le choix en attente de Rituel de sang renforcé (jetons restant à choisir,
     /// cristal proposé).
     pub mana_choice: Option<ManaChoice>,
+    /// Spec #6, public : l'Effet maximum en cours (cible, base ou renforcé, répétitions jouées et
+    /// total), et les Effets maximum joués ce tour, finis compris, pour la zone de jeu.
+    pub maximal_effect: Option<crate::MaximalEffect>,
+    pub maximal_effects: Vec<crate::MaximalEffect>,
     /// Spec 058, public : les avantages du centre de ce tour, l'Influence d'interaction (Fortune
     /// clinquante), plus de dé de la Source ce tour (Magie inutile à +3), l'unité sous le jeton
     /// de Loyauté sans faille.
@@ -458,6 +462,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         forced_withdrawal: forced_withdrawal_preview(state, player),
         after_withdrawal: None,
         mana_choice: state.mana_choice(player),
+        maximal_effect: state.maximal_effect(player),
+        maximal_effects: state.maximal_effects(player),
         crystals_to_return: state.crystals_to_return(player),
         kept_die: state.kept_die(player),
         skills: skill_views(state, player),

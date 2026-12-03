@@ -85,6 +85,9 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::SteadyTempoKept { .. }
         | Event::WoundThrownAway { .. }
         | Event::CardDestroyed { .. }
+        | Event::MaximalEffectStarted { .. }
+        | Event::RepetitionPlayed { .. }
+        | Event::RepetitionsLost { .. }
         | Event::CardsReturnedToHand { .. }
         | Event::CardSetAside { .. }
         | Event::DiscardPicked { .. }

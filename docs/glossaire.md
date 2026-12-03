@@ -560,6 +560,7 @@ Noms français : ceux des cartes françaises photographiées (`../mage-knight/do
 | Mana Storm | Tempête de mana | `AdvancedAction::ManaStorm` |
 | Ambush | Embuscade | `AdvancedAction::Ambush` |
 | Maximal Effect | Effet maximum | `AdvancedAction::MaximalEffect` |
+| (one of Maximal Effect's 2 or 3 copies) | Répétition (d'Effet maximum) | `RepetitionPlayed` (spec #6) |
 | Magic Talent | Don pour la magie | `AdvancedAction::MagicTalent` |
 | Learning | Apprentissage | `AdvancedAction::Learning` |
 | Training | Entraînement | `AdvancedAction::Training` |

@@ -1013,6 +1013,14 @@ pub struct TokenChoice {
     pub decline: Option<Button>,
 }
 
+/// Fenêtre de répétition de l'Effet maximum en cours (spec #6, C27) : « Instinct : répétition 1
+/// sur 2 », puis un bouton par répétition légale.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepetitionWindow {
+    pub title: String,
+    pub buttons: Vec<Button>,
+}
+
 /// La fenêtre de Méditation (spec 057) : les cartes en attente, puis « Sur le deck » et « Sous le
 /// deck » une fois l'ordre connu.
 #[derive(Clone, Debug, PartialEq, Eq)]

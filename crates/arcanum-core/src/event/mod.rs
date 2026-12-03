@@ -737,6 +737,27 @@ pub enum Event {
         card: CardId,
         from: DestroyedFrom,
     },
+    /// Effet maximum joué avec `target` (spec #6) : la cible quitte la main, ses répétitions (3 de
+    /// base, 2 renforcé) se jouent une par une.
+    MaximalEffectStarted {
+        player: PlayerId,
+        card: CardId,
+        target: CardId,
+        strong: bool,
+    },
+    /// Une répétition de l'Effet maximum en cours (spec #6) : la cible jouée par `play`, son
+    /// effet ajouté comme celui d'une carte jouée, sans la déplacer.
+    RepetitionPlayed {
+        player: PlayerId,
+        card: CardId,
+        play: CardPlay,
+        effect: Effect,
+    },
+    /// Les répétitions restantes, devenues impossibles, sont perdues (spec #6, Q1).
+    RepetitionsLost {
+        player: PlayerId,
+        count: u8,
+    },
     /// Le dé de la Source à cette position est relancé et y reste (Tempête de mana, spec 056).
     DieRerolled {
         die: u8,
@@ -965,6 +986,9 @@ impl Event {
             | Event::SteadyTempoKept { .. }
             | Event::WoundThrownAway { .. }
             | Event::CardDestroyed { .. }
+            | Event::MaximalEffectStarted { .. }
+            | Event::RepetitionPlayed { .. }
+            | Event::RepetitionsLost { .. }
             | Event::CardsReturnedToHand { .. }
             | Event::CardSetAside { .. }
             | Event::DiscardPicked { .. }
@@ -1724,6 +1748,27 @@ pub enum PlayerEvent {
         player: PlayerId,
         card: CardId,
         from: DestroyedFrom,
+    },
+    /// Effet maximum joué avec `target` (spec #6) : la cible quitte la main, ses répétitions (3 de
+    /// base, 2 renforcé) se jouent une par une.
+    MaximalEffectStarted {
+        player: PlayerId,
+        card: CardId,
+        target: CardId,
+        strong: bool,
+    },
+    /// Une répétition de l'Effet maximum en cours (spec #6) : la cible jouée par `play`, son
+    /// effet ajouté comme celui d'une carte jouée, sans la déplacer.
+    RepetitionPlayed {
+        player: PlayerId,
+        card: CardId,
+        play: CardPlay,
+        effect: Effect,
+    },
+    /// Les répétitions restantes, devenues impossibles, sont perdues (spec #6, Q1).
+    RepetitionsLost {
+        player: PlayerId,
+        count: u8,
     },
     /// Le dé de la Source à cette position est relancé et y reste (Tempête de mana, spec 056).
     DieRerolled {

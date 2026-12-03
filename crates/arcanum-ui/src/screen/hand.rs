@@ -454,7 +454,7 @@ fn ready_unit_buttons(
 }
 
 /// « Défausser », ou « Détruire » pour Décomposition (spec 056).
-fn pick_label(card: CardId, strong: bool, catalog: &Catalog) -> String {
+pub(super) fn pick_label(card: CardId, strong: bool, catalog: &Catalog) -> String {
     catalog.text(if destroys(card, strong) {
         "discard_choice.destroy"
     } else {

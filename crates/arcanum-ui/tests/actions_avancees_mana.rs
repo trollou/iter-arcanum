@@ -558,7 +558,8 @@ fn maximal_effect_chooses_target_in_hand() {
         .iter()
         .find(|button| button.command.is_some())
         .expect("Marche proposée");
-    assert!(target.fallback_text().contains('6'), "{target:?}");
+    // Spec #6 (test modifié) : la cible se choisit sans son option, choisie à chaque répétition.
+    assert_eq!(target.fallback_text(), "Répéter 3 fois");
     let action = Action::PlayCard {
         card: maximal,
         play: CardPlay::Basic {
@@ -610,7 +611,8 @@ fn strong_maximal_effect_doubles_strong_effect_of_target() {
         .iter()
         .find(|button| button.command.is_some())
         .expect("Marche proposée");
-    assert!(target.fallback_text().contains('8'), "{target:?}");
+    // Spec #6 (test modifié) : la cible se choisit sans son option.
+    assert_eq!(target.fallback_text(), "Répéter 2 fois");
 }
 
 // --- Étape 12 : Rituel de sang, Apprendre, effets en cours, faits du tour ---
@@ -851,17 +853,47 @@ fn maximal_on_march(strong: bool) -> GameState {
             die: None,
         }
     };
-    done(
+    let mut state = done(
         &state,
         Action::PlayCard {
             card: maximal,
             play,
         },
-    )
+    );
+    // Spec #6 (tests modifiés) : la Marche jouée répétition par répétition.
+    let repetition = if strong {
+        CardPlay::Boosted {
+            option: 0,
+            discard: None,
+            set_dice: [None, None],
+            with: None,
+            extra_mana: None,
+            gain: None,
+        }
+    } else {
+        CardPlay::Basic {
+            option: 0,
+            discard: None,
+            mana: None,
+            with: None,
+            gain: None,
+            die: None,
+        }
+    };
+    for _ in 0..if strong { 2 } else { 3 } {
+        state = done(
+            &state,
+            Action::PlayRepetition {
+                play: repetition,
+                unit: None,
+            },
+        );
+    }
+    state
 }
 
 // Issue privée 235 ; spec 056 C22 ; MKUE p. 5, *"Composite" Effects* 1.a et 1.b : la ligne d'Effet
-// maximum nomme la cible détruite et l'effet obtenu (Marche ×3 : Mouvement 6).
+// maximum nomme la cible détruite et l'effet de chaque répétition (spec #6 C29, test modifié).
 #[test]
 fn play_area_names_maximal_effect_target_and_effect() {
     let catalog = french();
@@ -871,7 +903,7 @@ fn play_area_names_maximal_effect_target_and_effect() {
     };
     assert_eq!(
         line.text,
-        "Effet maximum : Marche 3 fois (Mouvement 6), détruite"
+        "Effet maximum : Marche 3 fois (Mouvement 2, Mouvement 2, Mouvement 2), détruite"
     );
 }
 
@@ -882,7 +914,7 @@ fn play_area_names_strong_maximal_effect_target_and_effect() {
     let screen = screen_of(&maximal_on_march(true), &catalog);
     let line = &screen.play_area[0].text;
     assert!(
-        line.ends_with(": Marche 2 fois (Mouvement 8), détruite"),
+        line.ends_with(": Marche 2 fois (Mouvement 4, Mouvement 4), détruite"),
         "{line}"
     );
 }
