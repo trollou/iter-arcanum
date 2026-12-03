@@ -116,6 +116,12 @@ impl IterArcanumApp {
                     let units = &screen.units.units;
                     let command =
                         self.fan_row(ui, "units_row", units.len(), widths[0], |app, ui, i| {
+                            // Spec #156 : l'unité visée par le tutoriel.
+                            super::tutorial::mark(
+                                ui.ctx(),
+                                crate::TutorialTarget::Unit(units[i].card.unit),
+                                Rect::from_min_size(ui.max_rect().min, card_content_size()),
+                            );
                             app.unit_tile(ui, &units[i])
                         });
                     clicked = clicked.or(command);
@@ -138,6 +144,18 @@ impl IterArcanumApp {
                             app.card_tile(ui, &hand[i], &screen.sideways_title)
                         });
                     clicked = clicked.or(command);
+                    // Spec #156 : la main entière, ou une de ses cartes, visée par le tutoriel.
+                    for (card, rect) in &self.hand_rects {
+                        super::tutorial::mark(ui.ctx(), crate::TutorialTarget::Card(*card), *rect);
+                    }
+                    if let Some(all) = self
+                        .hand_rects
+                        .iter()
+                        .map(|(_, rect)| *rect)
+                        .reduce(|a, b| a.union(b))
+                    {
+                        super::tutorial::mark(ui.ctx(), crate::TutorialTarget::Hand, all);
+                    }
                 }
             });
             if let Some(skills) = &screen.skills {
@@ -322,9 +340,14 @@ impl IterArcanumApp {
         ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
             if choosing {
                 for button in &card.plays {
-                    if shortcut_button(ui, &button.label, button.shortcut.as_deref(), &self.catalog)
-                        .clicked()
-                    {
+                    let response = shortcut_button(
+                        ui,
+                        &button.label,
+                        button.shortcut.as_deref(),
+                        &self.catalog,
+                    );
+                    super::tutorial::mark_command(ui.ctx(), Some(button.command), response.rect);
+                    if response.clicked() {
                         clicked = Some(button.command);
                     }
                 }
@@ -679,6 +702,7 @@ impl IterArcanumApp {
             if let Some(condition) = &button.condition {
                 self.effect_condition(ui, condition);
             }
+            super::tutorial::mark_command(ui.ctx(), button.command, response.rect);
             response.clicked().then_some(button.command).flatten()
         })
         .inner
@@ -767,9 +791,14 @@ impl IterArcanumApp {
                 ui.horizontal_wrapped(|ui| {
                     marked_label(ui, &prompt.text, egui::RichText::new, &self.catalog);
                     for button in prompt.payments.iter().chain([&prompt.cancel]) {
-                        if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog)
-                            .clicked()
-                        {
+                        let response =
+                            shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog);
+                        super::tutorial::mark_command(
+                            ui.ctx(),
+                            Some(button.command),
+                            response.rect,
+                        );
+                        if response.clicked() {
                             clicked = Some(button.command);
                         }
                     }

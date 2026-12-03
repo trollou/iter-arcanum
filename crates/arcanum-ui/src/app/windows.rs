@@ -656,15 +656,15 @@ pub(super) fn tactic_window(
             }
             ui.add_space(4.0);
             ui.vertical_centered(|ui| {
-                if enabled_shortcut_button(
+                let take = enabled_shortcut_button(
                     ui,
                     window.take.command.is_some(),
                     &window.take.label,
                     window.take.shortcut.as_deref(),
                     catalog,
-                )
-                .clicked()
-                {
+                );
+                super::tutorial::mark_command(ui.ctx(), window.take.command, take.rect);
+                if take.clicked() {
                     clicked = window.take.command;
                 }
             });
@@ -719,6 +719,7 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
         })
         .response;
     let response = ui.interact(response.rect, response.id.with("tactic"), Sense::click());
+    super::tutorial::mark_command(ui.ctx(), card.select, response.rect);
     if card.select.is_some() {
         response
             .clone()
@@ -788,7 +789,7 @@ pub(super) fn level_choice_window(
                 .max_height(max_height)
                 .min_scrolled_height(max_height.min(LEVEL_WINDOW_HEIGHT))
                 .show(ui, |ui| {
-                    ui.horizontal_top(|ui| {
+                    let skills = ui.horizontal_top(|ui| {
                         if !window.revealed.is_empty() {
                             ui.vertical(|ui| {
                                 ui.strong(&window.revealed_title);
@@ -811,6 +812,13 @@ pub(super) fn level_choice_window(
                             });
                         }
                     });
+                    // Spec #156 : les compétences, puis l'offre, visées par le tutoriel.
+                    super::tutorial::mark(
+                        ui.ctx(),
+                        crate::TutorialTarget::LevelSkills,
+                        skills.response.rect,
+                    );
+                    let offer_top = ui.cursor().top();
                     if !window.advanced_actions.is_empty() {
                         ui.separator();
                         ui.horizontal(|ui| {
@@ -832,6 +840,11 @@ pub(super) fn level_choice_window(
                         ) {
                             clicked = Some(command);
                         }
+                        let offer = egui::Rect::from_min_max(
+                            egui::pos2(ui.min_rect().left(), offer_top),
+                            egui::pos2(ui.min_rect().right(), ui.cursor().top()),
+                        );
+                        super::tutorial::mark(ui.ctx(), crate::TutorialTarget::LevelOffer, offer);
                     }
                 });
         });

@@ -51,6 +51,8 @@ pub struct NewGameForm {
     pub dummy: bool,
     /// Spec 061, Q2 : le héros du fantôme, au hasard par défaut.
     pub dummy_hero: DummyHeroChoice,
+    /// Spec #156 : partie guidée de Première reconnaissance, cochée par défaut (C2).
+    pub tutorial: bool,
 }
 
 impl Default for NewGameForm {
@@ -64,6 +66,7 @@ impl Default for NewGameForm {
             advanced_open: false,
             dummy: true,
             dummy_hero: DummyHeroChoice::Random,
+            tutorial: true,
         }
     }
 }
@@ -106,6 +109,8 @@ pub struct HeroChoice {
     pub image: ImageId,
     pub fallback: Color32,
     pub selected: bool,
+    /// Spec #156, C4 : grisé quand le tutoriel impose Tovak.
+    pub enabled: bool,
     pub command: Command,
 }
 
@@ -215,6 +220,18 @@ pub struct DummyOption {
     /// Grisée quand la case est décochée.
     pub hero_enabled: bool,
     pub heroes: Vec<DummyHeroItem>,
+    /// Spec #156, C4 : « Imposé par le tutoriel. », case et liste grisées.
+    pub locked: Option<String>,
+}
+
+/// Spec #156 : la case « Tutoriel » de l'étape Scénario, sous la fiche de Première
+/// reconnaissance (C2, C7).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TutorialOption {
+    pub label: String,
+    pub help: String,
+    pub checked: bool,
+    pub command: Command,
 }
 
 /// L'étape Options (spec 061) : la case du fantôme, ou « Pas d'option pour ce scénario. ».
@@ -271,6 +288,10 @@ pub struct NewGameScreen {
     pub scenarios: Vec<ScenarioChoice>,
     pub heroes: Vec<HeroChoice>,
     pub sheet: NewGameSheet,
+    /// Spec #156 : la case « Tutoriel », à l'étape Scénario de Première reconnaissance (C2, C7).
+    pub tutorial: Option<TutorialOption>,
+    /// Spec #156, C4 : « Le tutoriel se joue avec Tovak. », à l'étape Héros.
+    pub hero_locked: Option<String>,
     /// « Suivant : choisir le héros », à l'étape Scénario seulement (C6).
     pub next: Option<Button>,
     pub advanced: AdvancedPanel,
@@ -278,6 +299,8 @@ pub struct NewGameScreen {
     pub seed_hint: String,
     /// En rouge sous le champ quand la graine est invalide (C8).
     pub seed_invalid: Option<String>,
+    /// Spec #156, C4 : « Imposé par le tutoriel. », champ de la graine grisé.
+    pub seed_locked: Option<String>,
     /// En cours de partie non terminée : elle sera sauvegardée, puis remplacée.
     pub abandon_warning: Option<String>,
     /// Échec de la sauvegarde de la partie abandonnée (L2) ; rempli par la session.
@@ -300,6 +323,9 @@ pub fn new_game_screen(
     context: &NewGameContext,
     catalog: &Catalog,
 ) -> NewGameScreen {
+    // Spec #156, C4 : le tutoriel impose Tovak, la graine et l'absence de fantôme.
+    let tutorial = tutorial_applies(form);
+    let locked = || tutorial.then(|| catalog.text("new_game.tutorial_locked"));
     let heroes = Hero::ALL
         .into_iter()
         .map(|hero| HeroChoice {
@@ -309,7 +335,8 @@ pub fn new_game_screen(
             portrait: hero_illustration(hero),
             image: hero_image(hero),
             fallback: hero_color(hero),
-            selected: form.hero == hero,
+            selected: shown_hero(form) == hero,
+            enabled: !tutorial || hero == crate::tutorial::TUTORIAL_HERO,
             command: Command::ChooseHero(hero),
         })
         .collect();
@@ -323,7 +350,7 @@ pub fn new_game_screen(
             command: Command::ChooseScenario(scenario),
         })
         .collect();
-    let valid = parse_seed(&form.seed).is_ok();
+    let valid = tutorial || parse_seed(&form.seed).is_ok();
     let button = |key: &str, command| Button {
         label: catalog.text(key),
         command,
@@ -368,9 +395,18 @@ pub fn new_game_screen(
         heroes,
         sheet: match form.step {
             NewGameStep::Scenario => NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog)),
-            NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(form.hero, catalog)),
+            NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(shown_hero(form), catalog)),
             NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
         },
+        tutorial: (form.step == NewGameStep::Scenario
+            && form.scenario == ScenarioId::FirstReconnaissance)
+            .then(|| TutorialOption {
+                label: catalog.text("new_game.tutorial"),
+                help: catalog.text("new_game.tutorial_help"),
+                checked: form.tutorial,
+                command: Command::ToggleTutorial,
+            }),
+        hero_locked: tutorial.then(|| catalog.text("new_game.tutorial_hero")),
         next: (form.step == NewGameStep::Scenario).then(|| Button {
             label: catalog.text("new_game.next"),
             command: Command::ChooseStep(NewGameStep::Hero),
@@ -380,6 +416,7 @@ pub fn new_game_screen(
         seed_label: catalog.text("new_game.seed"),
         seed_hint: catalog.text("new_game.seed_hint"),
         seed_invalid: (!valid).then(|| catalog.text("new_game.seed_invalid")),
+        seed_locked: locked(),
         abandon_warning,
         notice: None,
         start: StartButton {
@@ -424,6 +461,20 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
+    // Spec #156, C6 : « Première reconnaissance · Tovak · tutoriel ».
+    if tutorial_applies(form) {
+        let hero = catalog.format(
+            "new_game.recap_tutorial",
+            &[("hero", &catalog.text(shown_hero(form).label_key()))],
+        );
+        return catalog.format(
+            "new_game.recap_choice",
+            &[
+                ("scenario", &catalog.text(form.scenario.label_key())),
+                ("hero", &hero),
+            ],
+        );
+    }
     let base = catalog.format(
         "new_game.recap_choice",
         &[
@@ -457,6 +508,15 @@ fn has_dummy(scenario: ScenarioId) -> bool {
 /// Le fantôme est de la partie : case cochée, ou fantôme obligatoire (spec 064, Q3).
 fn with_dummy(form: &NewGameForm) -> bool {
     form.dummy || !Scenario::of(form.scenario).dummy_optional()
+}
+
+/// Le héros montré : Tovak pendant le tutoriel (spec #156, C4), sinon celui du formulaire.
+fn shown_hero(form: &NewGameForm) -> Hero {
+    if tutorial_applies(form) {
+        crate::tutorial::TUTORIAL_HERO
+    } else {
+        form.hero
+    }
 }
 
 /// Le héros du fantôme du formulaire, ramené à « Au hasard » s'il est celui du joueur (L10).
@@ -496,11 +556,12 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         })
         .collect();
     let required = !Scenario::of(form.scenario).dummy_optional();
+    let tutorial = tutorial_applies(form);
     OptionsSheet {
         dummy: Some(DummyOption {
             label: catalog.text("new_game.options.dummy"),
             required: required.then(|| catalog.text("new_game.options.dummy_required")),
-            checked: with_dummy(form),
+            checked: with_dummy(form) && !tutorial,
             command: Command::ToggleDummy,
             // L'aide d'habitude conseille de jouer sans lui : fausse quand il est obligatoire.
             help: catalog.text(if required {
@@ -510,16 +571,26 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             }),
             hero_label: catalog.text("new_game.options.dummy_hero"),
             hero_selected: label(current),
-            hero_enabled: with_dummy(form),
+            hero_enabled: with_dummy(form) && !tutorial,
             heroes,
+            locked: tutorial.then(|| catalog.text("new_game.tutorial_locked")),
         }),
         none: None,
     }
 }
 
+/// Spec #156 : la partie du formulaire est un tutoriel (case cochée, Première reconnaissance).
+pub fn tutorial_applies(form: &NewGameForm) -> bool {
+    form.tutorial && form.scenario == ScenarioId::FirstReconnaissance
+}
+
 /// La configuration de la partie du formulaire : scénario sans fantôme si la case est décochée
 /// (spec 061, Q1), héros du fantôme choisi (Q2).
 pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
+    // Spec #156, C3 : le tutoriel impose sa partie.
+    if tutorial_applies(form) {
+        return crate::tutorial::tutorial_config();
+    }
     let scenario = Scenario::of(form.scenario);
     GameConfig {
         seed,

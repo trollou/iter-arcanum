@@ -1407,7 +1407,12 @@
       "dummy_required": "Ce scénario se joue avec le joueur fantôme."
     },
     "recap_no_dummy": "sans joueur fantôme",
-    "recap_dummy_hero": "joueur fantôme : {hero}"
+    "recap_dummy_hero": "joueur fantôme : {hero}",
+    "tutorial": "Tutoriel",
+    "tutorial_help": "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours.",
+    "tutorial_hero": "Le tutoriel se joue avec Tovak.",
+    "tutorial_locked": "Imposé par le tutoriel.",
+    "recap_tutorial": "{hero} · tutoriel"
   },
   "panel": {
     "level": "Niveau {level}",
@@ -2216,5 +2221,48 @@
   "round_order": {
     "player_first": "Vous jouez en premier",
     "dummy_first": "Le joueur fantôme joue en premier"
+  },
+  "tutorial": {
+    "next": "Suivant",
+    "quit": "Quitter le tutoriel",
+    "finish": "Terminer le tutoriel",
+    "progress": "Tutoriel : {step}/{count}",
+    "step": {
+      "b1": "Vous êtes un Mage Knight envoyé en reconnaissance. Explorez la région jusqu'à trouver une cité, et gagnez de la gloire en chemin. Vous n'aurez pas à la conquérir cette fois-ci : cela viendra dans d'autres scénarios. La partie se joue en plusieurs manches, où le Jour et la Nuit alternent. Une manche est faite de plusieurs tours.",
+      "t1": "Au début de chaque manche, vous prenez une tactique : son numéro indique l'ordre de jeu des différents héros. Plus vous jouez tard, plus l'avantage accordé est important. Commençons avec la tactique la plus simple : Lève-tôt, sans effet.",
+      "s1_1": "Voici votre main : vous débutez au niveau 1 avec cinq cartes de votre deck. Chaque carte a un effet de base, et un effet renforcé si vous payez un mana de sa couleur. Toute carte peut aussi se jouer de côté, pour 1 Mouvement, Influence, Attaque ou Parade.",
+      "s1_2": "Un tour se joue dans cet ordre : d'abord le déplacement, puis une seule action (interagir ou combattre), enfin la fin du tour. Ce fil vous indique à quelle étape en est votre héros.",
+      "s1_3": "La gestion du mana est cruciale : elle vous permettra d'obtenir des effets plus puissants. Il existe quatre couleurs fondamentales (bleu, rouge, vert, blanc) ; les manas or et noir produisent des effets particuliers selon que vous êtes de Jour ou de Nuit. La Source est l'une des manières d'en obtenir : chaque tour, vous pouvez y prendre un dé pour obtenir un mana de sa couleur. Jouez Endurance renforcée avec le dé bleu pour obtenir Mouvement 4.",
+      "s1_4": "Ces créatures avec un halo vert à leurs pieds sont des ennemis errants. Ils vous attaquent si vous les provoquez : être sur une case voisine de l'un d'eux et vous déplacer sur une autre case voisine du même. Vous pouvez aussi les défier depuis une case voisine.",
+      "s1_5": "Jouez l'autre Endurance (Mouvement 2), puis allez au village. Chaque case coûte le prix de son terrain : 2 pour une plaine. Ce chemin évite les Chevaucheurs de loups.",
+      "s1_6": "Au village, votre action peut être d'interagir avec les habitants. Commencer l'action termine le déplacement : les points de mouvement restants sont perdus.",
+      "s1_7": "Jouez Menace : Influence 2. L'Influence achète ce que propose le site. La réputation acquise au fil de la partie vous donne un bonus ou un malus : débarrassez la région de ses monstres errants et les habitants vous en seront reconnaissants ; en revanche, si vous attaquez leurs lieux de vie, les forteresses ou les tours de mage, ils ne vous verront plus d'un si bon œil.",
+      "s1_8": "Jouez Tranquillité, puis Source de mana, de côté : Influence 1 chacune. Vous avez 4 Influence.",
+      "s1_9": "Recrutez les Paysans pour 4 Influence. Une unité se bat et agit à vos côtés, sous vos ordres. Mais elle n'a pas votre puissance légendaire et s'épuise plus vite que vous : vous ne pouvez vous servir de ses capacités qu'une fois par manche.",
+      "s1_10": "Finissez le tour. Les cartes jouées vont à la défausse, vous repiochez jusqu'à 5 cartes, et le dé pris retourne relancé dans la Source.",
+      "s2_1": "Vos Paysans sont prêts. Utiliser une capacité les engage jusqu'à la manche suivante.",
+      "s2_2": "Depuis une case voisine, vous pouvez défier un ennemi errant : c'est votre action du tour. Défiez les Chevaucheurs de loups.",
+      "s2_3": "Un combat se déroule en quatre phases.\n- Attaques à distance : éliminez l'ennemi pendant celle-ci pour ne lui laisser aucune chance de répliquer.\n- Parade : si vous ne parez pas son attaque, vous prendrez des dégâts.\n- Dégâts : si vous n'avez pas paré, répartissez les dégâts entre vous et vos unités ; votre armure détermine le nombre de Blessures que vous recevez.\n- Attaque : utilisez votre attaque pour venir à bout de l'ennemi.\nCertains ennemis ont des capacités spéciales et des résistances. Ces Chevaucheurs de loups sont vifs : nous verrons ce que cela change en phase de parade.",
+      "s2_4": "D'abord les attaques à distance. Célérité renforcée en donnerait 3, moins que leur armure 4 : passez à la phase de parade.",
+      "s2_5": "Parez leur attaque, sinon vous prendrez des Blessures. Ils sont vifs : il vous faut doubler la parade, 6 au lieu de 3.",
+      "s2_6": "Jouez Endurance givrée, l'une des deux cartes propres de Tovak : parade de glace 3. Elle est particulièrement utile contre une attaque de feu, mais elle pare aussi très bien une attaque physique.",
+      "s2_7": "Ajoutez une Rage en parade : 2 de plus.",
+      "s2_8": "Faites parer vos Paysans : 2 de plus, soit 7.",
+      "s2_9": "7 suffit : validez la parade.",
+      "s2_10": "L'attaque est parée, il n'y a pas de dégâts à prendre : passez à la phase d'attaque.",
+      "s2_11": "Attaquez les Chevaucheurs de loups.",
+      "s2_12": "Jouez l'autre Rage renforcée avec le dé rouge : Attaque 4, autant que leur armure.",
+      "s2_13": "Validez l'attaque. Un ennemi vaincu donne de la gloire ; un ennemi errant vaincu, aussi de la réputation.",
+      "s2_14": "Le combat est gagné : terminez-le.",
+      "s2_15": "Finissez le tour en gardant Célérité et Instinct : vous pourriez les défausser, mais elles serviront au prochain tour. Félicitations ! Avec 3 de gloire, vous passez au niveau 2 en fin de tour.",
+      "s2_16": "Au niveau 2, choisissez une compétence : un pouvoir propre à Tovak.",
+      "s2_17": "Et une action avancée de l'offre : elle rejoint le dessus de votre deck.",
+      "s3_1": "La carte s'agrandit en explorant : depuis une case au bord, une nouvelle tuile coûte 2 points de mouvement. Jouez Marche.",
+      "s3_2": "Révélez la tuile. Dans ce scénario uniquement, chaque tuile révélée donne 1 gloire.",
+      "s3_3": "Une forteresse, gardée par un ennemi caché, et une mine de cristal blanc. Les forteresses et les autres sites s'expliqueront quand vous les rencontrerez.",
+      "s3_4": "Vous pouvez continuer à vous déplacer après avoir exploré. Jouez Marche, Célérité et Instinct, puis allez à la mine : 2 pour la plaine du village, 3 pour la colline.",
+      "s3_5": "Le mana est une énergie volatile : inutilisé, il disparaît à la fin du tour. Sous certaines conditions, on peut cependant en récolter ou en stocker sous forme de cristaux. Finir le tour sur une mine donne un cristal de sa couleur, que vous gardez dans votre inventaire pour vous en servir au moment voulu. Attention : pas plus de 3 cristaux d'une même couleur fondamentale, et les manas or et noir ne se cristallisent jamais.",
+      "e1": "Vous connaissez l'essentiel. Votre deck est presque vide : quand il le sera, vous pourrez annoncer la fin de la manche. Les autres règles s'expliqueront quand elles se présenteront. Bonne reconnaissance !"
+    }
   }
 }

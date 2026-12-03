@@ -405,3 +405,21 @@ fn save_keeps_game_id_and_play_time() {
     assert_eq!(reloaded.game_id(), id);
     assert_eq!(reloaded.played_seconds, 9420);
 }
+
+// Spec #156 C21 : hors tutoriel, la sauvegarde n'a pas le champ ; sans le champ, pas de tutoriel.
+#[test]
+fn save_without_tutorial_has_no_field() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let (runner, _) = played(9, 30);
+    let path = save(dir.path(), "partie", &saved(&runner)).expect("sauvegarde écrite");
+    let text = fs::read_to_string(&path).expect("lue");
+    assert!(!text.contains("tutorial"), "{text}");
+    assert_eq!(load(&path).expect("lue").tutorial, None);
+
+    let game = SaveGame {
+        tutorial: Some(12),
+        ..saved(&runner)
+    };
+    let path = save(dir.path(), "tutoriel", &game).expect("sauvegarde écrite");
+    assert_eq!(load(&path).expect("lue").tutorial, Some(12));
+}

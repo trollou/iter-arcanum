@@ -29,6 +29,7 @@ mod saves;
 mod screen;
 mod session;
 mod sound;
+mod tutorial;
 
 pub use about::{
     AboutWindow, REPOSITORY_URL, SOUND_CREDITS_FILE, about_window, build_version_label,
@@ -109,8 +110,8 @@ pub use new_game::{
     AdvancedPanel, DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed, NewGameContext,
     NewGameForm, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet,
     SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet, SheetFact, SheetSection, StartButton, StepTab,
-    dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed, scenario_sheet,
-    sheet_keys_of_hero, sheet_keys_of_scenario,
+    TutorialOption, dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed,
+    scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario, tutorial_applies,
 };
 pub use preferences::{
     CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow, VolumeSlider,
@@ -141,3 +142,7 @@ pub use screen::{
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, game_outcome, situation_of};
+pub use tutorial::{
+    StepKind, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED, TutorialBubble, TutorialStep,
+    TutorialTarget, tutorial_config,
+};

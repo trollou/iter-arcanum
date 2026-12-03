@@ -1407,7 +1407,12 @@
       "dummy_required": "This scenario is played with the Dummy player."
     },
     "recap_no_dummy": "without Dummy player",
-    "recap_dummy_hero": "Dummy player: {hero}"
+    "recap_dummy_hero": "Dummy player: {hero}",
+    "tutorial": "Tutorial",
+    "tutorial_help": "A guided game to learn how to play, over the first three turns.",
+    "tutorial_hero": "The tutorial is played with Tovak.",
+    "tutorial_locked": "Set by the tutorial.",
+    "recap_tutorial": "{hero} · tutorial"
   },
   "panel": {
     "level": "Level {level}",
@@ -2216,5 +2221,48 @@
   "round_order": {
     "player_first": "You play first",
     "dummy_first": "The Dummy player plays first"
+  },
+  "tutorial": {
+    "next": "Next",
+    "quit": "Leave the tutorial",
+    "finish": "End the tutorial",
+    "progress": "Tutorial: {step}/{count}",
+    "step": {
+      "b1": "You are a Mage Knight sent on a reconnaissance mission. Explore the land until you find a city, and gain Fame along the way. You will not have to conquer it this time: that will come in other scenarios. The game is played over several rounds, alternating Day and Night. A round is made of several turns.",
+      "t1": "At the start of each round you take a Tactic: its number sets the order in which the heroes play. The later you play, the greater the advantage it gives. Let's start with the simplest Tactic: Early Bird, which has no effect.",
+      "s1_1": "This is your hand: you start at level 1 with five cards from your deck. Each card has a basic effect, and a stronger effect if you pay one mana of its color. Any card can also be played sideways for 1 Move, Influence, Attack or Block.",
+      "s1_2": "A turn goes in this order: first movement, then a single action (interact or fight), and finally the end of the turn. This line shows which step your hero has reached.",
+      "s1_3": "Managing mana is crucial: it lets you get more powerful effects. There are four basic colors (blue, red, green, white); gold and black mana have special effects depending on whether it is Day or Night. The Source is one way to get mana: each turn, you may take one die from it to get one mana of its color. Play Stamina's stronger effect with the blue die to get Move 4.",
+      "s1_4": "These creatures with a green halo at their feet are rampaging enemies. They attack you if you provoke them: moving from a space next to one of them to another space next to the same one. You can also challenge them from an adjacent space.",
+      "s1_5": "Play the other Stamina (Move 2), then go to the village. Each space costs its terrain's price: 2 for plains. This path avoids the Wolf Riders.",
+      "s1_6": "In the village your action can be to interact with the locals. Starting the action ends your movement: leftover Move points are lost.",
+      "s1_7": "Play Threaten: Influence 2. Influence buys what the site offers. The Reputation you earn during the game gives you a bonus or a penalty: rid the land of its rampaging monsters and the locals will be grateful; but if you attack their homes, keeps or mage towers, they will no longer look on you so kindly.",
+      "s1_8": "Play Tranquility, then Mana Draw, sideways: Influence 1 each. You have 4 Influence.",
+      "s1_9": "Recruit the Peasants for 4 Influence. A unit fights and acts at your side, under your orders. But it lacks your legendary power and tires faster than you: you can use its abilities only once per round.",
+      "s1_10": "End your turn. Played cards go to the discard pile, you draw back up to 5 cards, and the die you took is rerolled into the Source.",
+      "s2_1": "Your Peasants are ready. Using an ability spends them until the next round.",
+      "s2_2": "From an adjacent space you can challenge a rampaging enemy: that is your action for the turn. Challenge the Wolf Riders.",
+      "s2_3": "A combat has four phases.\n- Ranged attacks: defeat the enemy during this phase to leave it no chance to strike back.\n- Block: if you do not block its attack, you will take damage.\n- Damage: if you did not block, split the damage between you and your units; your armor sets how many Wounds you receive.\n- Attack: use your attack to defeat the enemy.\nSome enemies have special abilities and resistances. These Wolf Riders are swift: we will see what that changes in the block phase.",
+      "s2_4": "First come ranged attacks. Swiftness's stronger effect would give 3, less than their armor 4: go on to the block phase.",
+      "s2_5": "Block their attack, or you will take Wounds. They are swift: you need to double your block, 6 instead of 3.",
+      "s2_6": "Play Cold Toughness, one of Tovak's two own cards: Ice Block 3. It is especially useful against a fire attack, but it also blocks a physical attack very well.",
+      "s2_7": "Add a Rage as a block: 2 more.",
+      "s2_8": "Have your Peasants block: 2 more, 7 in all.",
+      "s2_9": "7 is enough: resolve the block.",
+      "s2_10": "The attack is blocked, there is no damage to take: go on to the attack phase.",
+      "s2_11": "Attack the Wolf Riders.",
+      "s2_12": "Play the other Rage's stronger effect with the red die: Attack 4, as much as their armor.",
+      "s2_13": "Resolve the attack. A defeated enemy gives Fame; a defeated rampaging enemy also gives Reputation.",
+      "s2_14": "The combat is won: end it.",
+      "s2_15": "End the turn keeping Swiftness and Instinct: you could discard them, but they will be useful next turn. Congratulations! With 3 Fame you reach level 2 at the end of the turn.",
+      "s2_16": "At level 2, choose a skill: a power of Tovak's own.",
+      "s2_17": "And an advanced action from the offer: it goes on top of your deck.",
+      "s3_1": "The map grows as you explore: from a space at its edge, a new tile costs 2 Move points. Play March.",
+      "s3_2": "Reveal the tile. In this scenario only, each revealed tile gives 1 Fame.",
+      "s3_3": "A keep, guarded by a hidden enemy, and a white crystal mine. Keeps and other sites will be explained when you meet them.",
+      "s3_4": "You can keep moving after exploring. Play March, Swiftness and Instinct, then go to the mine: 2 for the village's plains, 3 for the hills.",
+      "s3_5": "Mana is a volatile energy: unused, it vanishes at the end of the turn. Under some conditions, though, you can gather it or store it as crystals. Ending your turn on a mine gives a crystal of its color, which you keep in your inventory to use whenever you want. Beware: no more than 3 crystals of the same basic color, and gold and black mana can never be crystallized.",
+      "e1": "You know the essentials. Your deck is almost empty: once it is, you may announce the end of the round. Other rules will be explained as they come up. Good scouting!"
+    }
   }
 }

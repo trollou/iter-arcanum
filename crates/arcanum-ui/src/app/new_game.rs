@@ -10,7 +10,7 @@ use super::IterArcanumApp;
 use super::widgets::{card_color, styled_rich_text};
 use crate::{
     Button, Command, HeroSheet, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
-    SEED_MAX_CHARS, ScenarioSheet, SheetSection, hover_text,
+    SEED_MAX_CHARS, ScenarioSheet, SheetSection, TutorialOption, hover_text,
 };
 use arcanum_i18n::Catalog;
 
@@ -110,7 +110,14 @@ impl IterArcanumApp {
                         egui::ScrollArea::vertical()
                             .auto_shrink([false, false])
                             .show(ui, |ui| match &screen.sheet {
-                                NewGameSheet::Scenario(sheet) => scenario_sheet(ui, sheet),
+                                NewGameSheet::Scenario(sheet) => {
+                                    scenario_sheet(ui, sheet);
+                                    if let Some(tutorial) = &screen.tutorial {
+                                        ui.add_enabled_ui(enabled, |ui| {
+                                            tutorial_option(ui, tutorial, &mut clicked)
+                                        });
+                                    }
+                                }
                                 NewGameSheet::Hero(sheet) => self.hero_sheet(ui, sheet),
                                 NewGameSheet::Options(sheet) => options_help(ui, sheet),
                             });
@@ -137,6 +144,7 @@ impl IterArcanumApp {
                     selected: choice.selected,
                     accent: GOLD,
                     portrait: None,
+                    enabled: true,
                     command: choice.command,
                 })
                 .collect(),
@@ -149,6 +157,7 @@ impl IterArcanumApp {
                     selected: choice.selected,
                     accent: crate::hero_color(choice.hero),
                     portrait: Some((choice.portrait, choice.image, choice.fallback)),
+                    enabled: choice.enabled,
                     command: choice.command,
                 })
                 .collect(),
@@ -168,6 +177,9 @@ impl IterArcanumApp {
             let response = frame
                 .show(ui, |ui| {
                     ui.set_width(LIST_WIDTH - 32.0);
+                    if !row.enabled {
+                        ui.disable();
+                    }
                     ui.horizontal(|ui| {
                         if let Some((portrait, image, fallback)) = row.portrait {
                             let (rect, _) =
@@ -191,12 +203,20 @@ impl IterArcanumApp {
                     row.accent,
                 );
             }
-            let response = ui.interact(response.rect, response.id.with("row"), Sense::click());
-            if response.clicked() {
-                *clicked = Some(row.command);
+            if row.enabled {
+                let response = ui.interact(response.rect, response.id.with("row"), Sense::click());
+                if response.clicked() {
+                    *clicked = Some(row.command);
+                }
+                response.on_hover_cursor(egui::CursorIcon::PointingHand);
             }
-            response.on_hover_cursor(egui::CursorIcon::PointingHand);
             ui.add_space(6.0);
+        }
+        // Spec #156, C4 : « Le tutoriel se joue avec Tovak. » sous les héros.
+        if screen.step == NewGameStep::Hero
+            && let Some(locked) = &screen.hero_locked
+        {
+            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
         }
     }
 
@@ -310,7 +330,9 @@ impl IterArcanumApp {
         ui.horizontal(|ui| {
             ui.label(RichText::new(&screen.seed_label).size(15.0).color(BODY));
             let mut seed = self.client.seed_text().unwrap_or_default().to_string();
-            let response = ui.add(
+            // Spec #156, C4 : la graine est imposée par le tutoriel.
+            let response = ui.add_enabled(
+                screen.seed_locked.is_none(),
                 egui::TextEdit::singleline(&mut seed)
                     .char_limit(SEED_MAX_CHARS)
                     .font(egui::FontId::proportional(16.0))
@@ -323,7 +345,8 @@ impl IterArcanumApp {
             if response.lost_focus() && ui.input(|input| input.key_pressed(Key::Enter)) {
                 *clicked = Some(screen.start.command);
             }
-            ui.label(RichText::new(&screen.seed_hint).size(14.0).color(MUTED));
+            let hint = screen.seed_locked.as_ref().unwrap_or(&screen.seed_hint);
+            ui.label(RichText::new(hint).size(14.0).color(MUTED));
         });
         if let Some(invalid) = &screen.seed_invalid {
             ui.label(RichText::new(invalid).size(14.0).color(INVALID));
@@ -445,6 +468,8 @@ struct Row<'a> {
     selected: bool,
     accent: Color32,
     portrait: Option<(crate::Illustration, crate::ImageId, Color32)>,
+    /// Spec #156, C4 : héros grisé pendant le tutoriel.
+    enabled: bool,
     command: Command,
 }
 
@@ -521,16 +546,23 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     if let Some(required) = &dummy.required {
         ui.add(egui::Label::new(RichText::new(required).size(16.0).color(STRONG)).wrap());
     } else if ui
-        .checkbox(
-            &mut checked,
-            RichText::new(&dummy.label)
-                .size(18.0)
-                .strong()
-                .color(STRONG),
+        .add_enabled(
+            dummy.locked.is_none(),
+            egui::Checkbox::new(
+                &mut checked,
+                RichText::new(&dummy.label)
+                    .size(18.0)
+                    .strong()
+                    .color(STRONG),
+            ),
         )
         .changed()
     {
         *clicked = Some(dummy.command);
+    }
+    // Spec #156, C4 : « Imposé par le tutoriel. »
+    if let Some(locked) = &dummy.locked {
+        ui.label(RichText::new(locked).size(14.0).color(MUTED));
     }
     ui.add_space(12.0);
     ui.add_enabled_ui(dummy.hero_enabled, |ui| {
@@ -546,6 +578,27 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
                 }
             });
     });
+}
+
+/// Spec #156 : la case « Tutoriel » et son aide, sous la fiche de Première reconnaissance (C2).
+fn tutorial_option(ui: &mut egui::Ui, option: &TutorialOption, clicked: &mut Option<Command>) {
+    ui.add_space(20.0);
+    ui.separator();
+    ui.add_space(8.0);
+    let mut checked = option.checked;
+    if ui
+        .checkbox(
+            &mut checked,
+            RichText::new(&option.label)
+                .size(18.0)
+                .strong()
+                .color(STRONG),
+        )
+        .changed()
+    {
+        *clicked = Some(option.command);
+    }
+    ui.add(egui::Label::new(RichText::new(&option.help).size(15.0).color(BODY)).wrap());
 }
 
 /// L'étape Options à droite : ce que fait le fantôme (spec 061, Interface).

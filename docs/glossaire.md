@@ -398,6 +398,8 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Fiche du scénario, fiche du héros | `ScenarioSheet`, `HeroSheet` (UI) | Grande zone de droite d'une étape : ce que propose le scénario, ou ce que fait le héros et ses cartes propres (spec 078). |
 | Accroche | — (UI) | Ligne courte sous le nom d'un scénario ou d'un héros dans la liste de l'écran de nouvelle partie (spec 078). |
 | Conseil du Vide | — (texte) | *Council of the Void* (MKUE p. 22) : le pouvoir que servent les héros, cité dans leurs descriptions (spec 078). |
+| Tutoriel | `Tutorial` (UI) | Partie guidée de Première reconnaissance : héros, graine et options imposés, une bulle par étape, seule l'action attendue possible (spec #156). |
+| Étape du tutoriel | `TutorialStep` (UI) | Une bulle du tutoriel : explication seule (« Suivant ») ou action attendue, avec l'élément de l'écran surligné (spec #156). |
 | Rupture | — (texte) | *The Breaking* (walkthrough p. 20) : le cataclysme d'où naît le chaos du pays (spec 078). |
 | Mue | — (texte) | *The Surge* (walkthrough p. 20) : l'évolution qui fait de Goldyx le plus puissant des Draconides (spec 078). |
 | Neuvième Cercle | — (texte) | *Order of the Ninth Circle* (walkthrough p. 20) : l'ordre de mercenaires dirigé par Tovak (spec 078). |

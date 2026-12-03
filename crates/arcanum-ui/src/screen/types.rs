@@ -127,6 +127,12 @@ pub enum Command {
     ToggleAdvanced,
     /// Spec 061 : coche ou décoche le joueur fantôme.
     ToggleDummy,
+    /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
+    ToggleTutorial,
+    /// Spec #156 : « Suivant » d'une bulle, ou « Terminer le tutoriel » sur la dernière.
+    TutorialNext,
+    /// Spec #156 : « Quitter le tutoriel », à toute étape (C19).
+    QuitTutorial,
     /// Spec 061 : choisit le héros du fantôme.
     ChooseDummyHero(arcanum_core::DummyHeroChoice),
     /// « Commencer » : lancer la partie du formulaire.

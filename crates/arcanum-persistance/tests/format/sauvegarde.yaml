@@ -927,6 +927,7 @@ SaveGame:
   events: Vec<SavedEvent>
   game_id: Option<str>
   played_seconds: u64
+  tutorial: Option<u64>
 SaveSummary:
   saved_at: str
   scenario: ScenarioId
