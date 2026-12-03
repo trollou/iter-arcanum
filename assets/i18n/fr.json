@@ -1017,6 +1017,11 @@
     "destroy_prompt": "{card} : {effect}. Choisissez la carte à détruire.",
     "destroy": "Détruire"
   },
+  "maximal": {
+    "pick": "Répéter {times} fois",
+    "title": "{card} : répétition {current} sur {total}",
+    "lost": "{count} répétition(s) perdue(s)"
+  },
   "play_area": {
     "title": "Zone de jeu",
     "empty": "Aucune carte jouée",

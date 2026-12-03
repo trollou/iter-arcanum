@@ -262,6 +262,7 @@ Clé nouvelle (fr / en) :
 |---|---|---|
 | `maximal.title` | `{card} : répétition {current} sur {total}` | `{card}: repetition {current} of {total}` |
 | `maximal.lost` | `{count} répétition(s) perdue(s)` | `{count} repetition(s) lost` |
+| `maximal.pick` | `Répéter {times} fois` | `Repeat {times} times` |
 
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 
@@ -279,7 +280,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   `maximal.title`, un bouton par répétition légale, comme la fenêtre de Rituel de sang renforcé (C27). Le retour en arrière
   reste dans la barre (C28).
 - **Choix de la cible** : comme aujourd'hui (`concentration.maximal_prompt`), sans le choix de l'option, qui passe à la
-  fenêtre (C27).
+  fenêtre (C27) ; un seul bouton par cible, `maximal.pick` (ajouté par le fil écran : le bouton
+  ne peut plus nommer l'effet d'une option).
 - **Zone de jeu** : la ligne d'Effet maximum avec la liste des effets (C29, `play_area.repeated`), `maximal.lost` s'il y a lieu
   (C14).
 - **Placement** de la fenêtre : celui de la fenêtre de Rituel de sang (vérification à l'œil).

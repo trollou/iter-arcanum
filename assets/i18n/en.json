@@ -1017,6 +1017,11 @@
     "destroy_prompt": "{card}: {effect}. Choose the card to throw away.",
     "destroy": "Throw away"
   },
+  "maximal": {
+    "pick": "Repeat {times} times",
+    "title": "{card}: repetition {current} of {total}",
+    "lost": "{count} repetition(s) lost"
+  },
   "play_area": {
     "title": "Play area",
     "empty": "No card played",
