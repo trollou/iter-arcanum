@@ -11,9 +11,10 @@ pub(super) fn player_level(view: &PlayerView, catalog: &Catalog) -> String {
     catalog.format("panel.level", &[("level", &view.level.to_string())])
 }
 
-/// L'icône Gloire et « 2 / 15 », ou « 2 » seul au dernier niveau (C23).
+/// L'icône Gloire et « 2 / 15 », ou « 2 » seul au dernier niveau (C23) ; le seuil est celui qui
+/// suit le niveau de la barre de Gloire, celui de la fin du tour s'il y en a un (spec #102, C3).
 pub(super) fn player_fame(view: &PlayerView, catalog: &Catalog) -> crate::IconValue {
-    let value = match view.next_level_fame {
+    let value = match super::fame_bar::next_threshold(view) {
         Some(next) => catalog.format(
             "panel.fame",
             &[

@@ -136,7 +136,7 @@ fn city_tooltip_lines() {
         "Cité bleue en plaine, niveau 5",
         "Défenseurs face cachée : tour de mage, tour de mage, cité",
         "Bonus des défenseurs : attaque de glace ou de feu +2, de feu glacé +1",
-        "On y achète des sorts : 7 Influence et un mana",
+        "On y achète des sorts : 7 [[influence]]Influence et un mana",
         "Finir le tour ici ou à côté : limite de main +1, +2 pour le Seigneur",
     ] {
         assert!(has(&hidden, line), "{line} absent de {hidden:?}");
@@ -216,7 +216,7 @@ fn city_tooltip_lines() {
         "Cité blanche en plaine, niveau 5",
         "Vos Boucliers : 3",
         "Conquise : vous en êtes le Seigneur",
-        "On y recrute toutes les unités ; unité d'élite ajoutée à l'offre pour 2 Influence",
+        "On y recrute toutes les unités ; unité d'élite ajoutée à l'offre pour 2 [[influence]]Influence",
         "Finir le tour ici ou à côté : limite de main +1, +2 pour le Seigneur",
     ] {
         assert!(has(&lines, line), "{line} absent de {lines:?}");
@@ -231,10 +231,13 @@ fn city_tooltip_lines() {
     );
     // Les achats des cités rouge et verte.
     for (tile, offer) in [
-        (TileId::Core(8), "On y achète des artefacts : 12 Influence"),
+        (
+            TileId::Core(8),
+            "On y achète des artefacts : 12 [[influence]]Influence",
+        ),
         (
             TileId::Core(5),
-            "On y achète des actions avancées : 6 Influence",
+            "On y achète des actions avancées : 6 [[influence]]Influence",
         ),
     ] {
         let lines = hover(
@@ -362,7 +365,10 @@ fn combat_shows_city_bonus() {
     let white = city_combat(TileId::Core(7), white_defenders());
     let guards = enemy_card(&white, guardsmen(), &catalog);
     let status = guards.status.clone().unwrap_or_default();
-    assert!(status.contains("Armure 8 (au lieu de 7)"), "{status}");
+    assert!(
+        status.contains("[[armor]]Armure 8 (au lieu de 7)"),
+        "{status}"
+    );
 
     // Cité bleue : Mages de glace, attaque de glace 5 + 2 ; Glaceurs vifs, 2 × (3 + 2).
     let blue = to_block_phase(&city_combat(TileId::Core(6), blue_defenders()));

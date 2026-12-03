@@ -341,7 +341,7 @@ fn artifact_modifiers_in_play_area() {
     assert!(
         lines
             .iter()
-            .any(|line| line.contains("mana <red>rouge</red> et <black>noir</black> illimité ; Gloire +1 par sort <red>rouge</red>")),
+            .any(|line| line.contains("mana <red>rouge</red> et <black>noir</black> illimité ; [[fame]]Gloire +1 par sort <red>rouge</red>")),
         "{lines:?}"
     );
 }

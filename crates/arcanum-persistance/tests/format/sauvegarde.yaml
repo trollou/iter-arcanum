@@ -122,6 +122,9 @@ CardPlay:
       option: u8
       discard: Option<CardId>
       set_dice: Array<Option<DieSetting>, 2>
+      with: Option<BoostTarget>
+      extra_mana: Option<ManaPayment>
+      gain: Option<CardId>
   - Cast:
       option: u8
       mana: ManaPayment
@@ -744,6 +747,19 @@ Event:
       player: PlayerId
       card: CardId
       from: DestroyedFrom
+  - MaximalEffectStarted:
+      player: PlayerId
+      card: CardId
+      target: CardId
+      strong: bool
+  - RepetitionPlayed:
+      player: PlayerId
+      card: CardId
+      play: CardPlay
+      effect: Effect
+  - RepetitionsLost:
+      player: PlayerId
+      count: u8
   - DieRerolled:
       die: u8
       color: ManaColor

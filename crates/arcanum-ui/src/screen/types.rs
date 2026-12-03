@@ -520,7 +520,8 @@ pub struct HandCard {
     /// Boutons sous la carte : effet de base, ou « Défausser » en mode choix.
     pub plays: Vec<Button>,
     /// Un bouton-icône par effet de côté légal, dans l'ordre Mouvement, Influence, Attaque,
-    /// Parade (spec 071, C14) ; vide en mode choix.
+    /// Parade (spec 071, C14) ; en mode choix, seulement ceux d'une compétence, avec leur valeur
+    /// (issue #150).
     pub sideways: Vec<crate::IconButton>,
     /// Texte de l'effet renforcé : « Renforcé : Mouvement 4 » (spec 022).
     pub strong_effect: String,
@@ -797,13 +798,31 @@ pub struct Clock {
     pub tooltip: String,
 }
 
-/// Une carte de la zone de jeu.
+/// Une carte de la zone de jeu : sa ligne de texte (spec 073) et sa miniature (spec #98).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayedLine {
     pub color: BasicColor,
     pub text: String,
-    /// Le nom de la carte, son effet de base et son effet renforcé (spec 073, C27).
-    pub tooltip: String,
+    /// La carte, pour son vol depuis la main (spec #98, C10).
+    pub card: CardId,
+    pub illustration: crate::Illustration,
+    /// Le mana posé sur la carte, dans l'ordre du paiement (spec #98, C2 à C7, C13 à C15).
+    pub mana: Vec<(PaidMana, ManaColor)>,
+    /// Renforcée : le liseré doré (spec #98, C2).
+    pub strong: bool,
+    /// Jouée de côté, et pour quel effet : l'icône « jouée de côté » sur la miniature (spec #98, C8).
+    pub sideways: Option<SidewaysEffect>,
+    /// La carte entière, au survol, comme dans les fenêtres Offres (spec #98, C9).
+    pub card_view: OfferCardView,
+}
+
+/// D'où vient un mana posé sur une carte jouée (spec #98) : un carré pour un dé, un cristal pour
+/// un cristal comme pour un jeton (Q3).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PaidMana {
+    Die,
+    Crystal,
+    Token,
 }
 
 /// Bandeau du mode choix de la carte à défausser.
@@ -1017,6 +1036,14 @@ pub struct TokenChoice {
     pub payments: Vec<Button>,
     /// « Non merci », pendant le choix du cristal.
     pub decline: Option<Button>,
+}
+
+/// Fenêtre de répétition de l'Effet maximum en cours (spec #6, C27) : « Instinct : répétition 1
+/// sur 2 », puis un bouton par répétition légale.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RepetitionWindow {
+    pub title: String,
+    pub buttons: Vec<Button>,
 }
 
 /// La fenêtre de Méditation (spec 057) : les cartes en attente, puis « Sur le deck » et « Sous le

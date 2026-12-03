@@ -152,6 +152,7 @@ pub fn board_input<'a>(
         departure: None,
         animations: true,
         destinations: &[],
+        site_call: None,
     }
 }
 
@@ -196,6 +197,7 @@ pub fn map_input(
         departure: None,
         animations: true,
         destinations: &[],
+        site_call: None,
     }
 }
 

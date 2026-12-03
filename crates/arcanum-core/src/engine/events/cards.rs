@@ -130,7 +130,13 @@ pub(in crate::engine) fn play_card_events(
         }
     }
     // Spec 053 : le mana en plus de l'option renforcée, payé ensuite (Q3).
+    // Spec #6 : à chaque répétition d'Effet maximum renforcé (`Boosted`).
     if let CardPlay::Strong {
+        option,
+        extra_mana: Some(extra),
+        ..
+    }
+    | CardPlay::Boosted {
         option,
         extra_mana: Some(extra),
         ..
@@ -352,32 +358,30 @@ pub(in crate::engine) fn play_card_events(
         events.extend(top.map(|&card| Event::OfferCardDealt { offer, card }));
     }
     // Spec 025 : la carte jouée avec Concentration, renforcée sans payer, avec le bonus.
+    // Spec #6 : une répétition de Concentration renforcée (`Boosted`) aussi.
     if let (
         CardPlay::Strong {
+            with: Some(target), ..
+        }
+        | CardPlay::Boosted {
             with: Some(target), ..
         },
         Effect::Boost(bonus),
     ) = (play, effect)
     {
-        let boosted = CardPlay::Boosted {
-            option: target.option,
-            discard: target.discard,
-            set_dice: target.set_dice,
-        };
-        let target_effect = target.card.effect(boosted).ok_or(ActionError::NotLegal)?;
+        let target_effect = target.boosted_effect(bonus).ok_or(ActionError::NotLegal)?;
         played_events(
             &mut events,
             &mut inventory,
             p,
             player,
             target.card,
-            boosted,
-            target_effect.with_bonus(bonus),
+            target.play(),
+            target_effect,
             1,
         );
     }
-    // Spec 056 : la carte jouée avec Effet maximum, son option répétée sans payer, puis détruite
-    // (MKUE p. 5, *"Composite" Effects* 1.a et 1.b).
+    // Spec #6 : Effet maximum ouvre ses répétitions, jouées une par une ; la cible quitte la main.
     if let (
         CardPlay::Basic {
             with: Some(target), ..
@@ -385,42 +389,14 @@ pub(in crate::engine) fn play_card_events(
         | CardPlay::Strong {
             with: Some(target), ..
         },
-        Effect::Repeat(times),
+        Effect::Repeat(_),
     ) = (play, effect)
     {
-        let target_play = match play {
-            CardPlay::Strong { .. } => CardPlay::Boosted {
-                option: target.option,
-                discard: None,
-                set_dice: [None, None],
-            },
-            _ => CardPlay::Basic {
-                option: target.option,
-                discard: None,
-                mana: None,
-                with: None,
-                gain: None,
-                die: None,
-            },
-        };
-        let target_effect = target
-            .card
-            .effect(target_play)
-            .ok_or(ActionError::NotLegal)?;
-        played_events(
-            &mut events,
-            &mut inventory,
-            p,
+        events.push(Event::MaximalEffectStarted {
             player,
-            target.card,
-            target_play,
-            target_effect,
-            times,
-        );
-        events.push(Event::CardDestroyed {
-            player,
-            card: target.card,
-            from: DestroyedFrom::PlayArea,
+            card: *card,
+            target: target.card,
+            strong: play.is_strong(),
         });
     }
     // Spec 055 : les jetons des amulettes ; de nuit, l'Amulette du soleil révèle comme de jour les
@@ -547,6 +523,61 @@ pub(in crate::engine) fn play_card_events(
         events.push(Event::CardDestroyed {
             player,
             card: *card,
+            from: DestroyedFrom::PlayArea,
+        });
+    }
+    Ok(events)
+}
+
+/// L'état où la cible de l'Effet maximum en cours est en main, le temps de jouer une répétition
+/// comme la carte (spec #6).
+pub(in crate::engine) fn with_target_in_hand(
+    state: &GameState,
+    player: PlayerId,
+    target: CardId,
+) -> GameState {
+    let mut in_hand = state.clone();
+    if let Some(p) = in_hand.player_mut(player) {
+        p.hand.push(target);
+    }
+    in_hand
+}
+
+/// Les événements d'une répétition de l'Effet maximum en cours (spec #6) : ceux de la cible
+/// jouée par `play` (et l'unité rendue disponible), sa carte jouée devenant `RepetitionPlayed` ;
+/// à la dernière, la cible détruite.
+pub(in crate::engine) fn repetition_play_events(
+    state: &GameState,
+    player: PlayerId,
+    play: &CardPlay,
+    unit: Option<UnitCard>,
+    rngs: &mut GameRngs,
+) -> Result<Vec<Event>, ActionError> {
+    let maximal = state.maximal_effect(player).ok_or(ActionError::NotLegal)?;
+    let target = maximal.target;
+    let in_hand = with_target_in_hand(state, player, target);
+    let mut events = play_card_events(&in_hand, player, &target, play, rngs)?;
+    if let Some(unit) = unit {
+        events.push(Event::UnitReadied { player, unit });
+    }
+    for event in &mut events {
+        if let Event::CardPlayed {
+            card, play, effect, ..
+        } = event
+            && *card == target
+        {
+            *event = Event::RepetitionPlayed {
+                player,
+                card: target,
+                play: *play,
+                effect: *effect,
+            };
+        }
+    }
+    if maximal.played() + maximal.lost + 1 >= maximal.total {
+        events.push(Event::CardDestroyed {
+            player,
+            card: target,
             from: DestroyedFrom::PlayArea,
         });
     }

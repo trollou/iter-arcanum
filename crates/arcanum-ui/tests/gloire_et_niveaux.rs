@@ -187,3 +187,117 @@ fn combat_uses_level_armor_and_hand_limit() {
         Some("Assommé : 6 Blessures reçues dans ce combat.")
     );
 }
+
+// Spec #102 : barre de progression du héros.
+
+fn bar_at(fame: u32, level: u8) -> GameScreen {
+    let state = arena_at(VILLAGE, &[card(March, 1)], &[], fame, level);
+    screen_of(&state, &ScreenMode::Normal, &french())
+}
+
+// Spec #102 C1 — MKUE p. 3, piste de gloire : la barre va du seuil du niveau au seuil du suivant.
+#[test]
+fn fame_bar_fills_toward_next_level() {
+    let screen = bar_at(6, 2);
+    assert_eq!((screen.fame_bar.gained, screen.fame_bar.span), (3, 5));
+    assert!((screen.fame_bar.fraction() - 0.6).abs() < 1e-6);
+    assert!(!screen.fame_bar.pending);
+    assert_eq!(screen.player_fame.value, "6 / 8");
+}
+
+// Spec #102 C2 — Compendium, Miscellaneous S8 (9) : au niveau 10, barre pleine, pas de suivant.
+#[test]
+fn fame_bar_full_at_top_level() {
+    let screen = bar_at(104, 10);
+    assert_eq!(screen.fame_bar.fraction(), 1.0);
+    assert_eq!(screen.fame_bar.next_level, None);
+    assert_eq!(screen.player_fame.value, "104");
+}
+
+// Spec #102 C3 — MKUE p. 9, 5.b ; p. 11, 6 : une ligne franchie pendant le tour, la barre suit le
+// niveau de la fin du tour (Q1).
+#[test]
+fn fame_bar_follows_pending_level() {
+    let catalog = french();
+    let rage = card(Rage, 1);
+    let state = arena_at(VILLAGE, &[rage, card(March, 1), card(March, 2)], &[], 26, 4);
+    let state = done(&state, sideways(rage));
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    assert!(screen.fame_bar.pending);
+    assert_eq!((screen.fame_bar.gained, screen.fame_bar.span), (2, 11));
+    assert_eq!(screen.player_fame.value, "26 / 35");
+    assert_eq!(
+        screen.fame_bar.next_level.as_deref(),
+        Some("Niveau 6 : une compétence et une action avancée")
+    );
+    assert_eq!(
+        screen.fame_pending.as_deref(),
+        Some("Niveau 5 à la fin du tour")
+    );
+}
+
+// Spec #102 C4 — MKUE p. 11, 6.a et 6.b : ce que donne le niveau suivant.
+#[test]
+fn next_level_line_says_what_it_brings() {
+    let cases = [
+        (0, 1, "Niveau 2 : une compétence et une action avancée"),
+        (
+            6,
+            2,
+            "Niveau 3 : armure 3, un jeton de commandement de plus",
+        ),
+        (
+            16,
+            4,
+            "Niveau 5 : limite de main 6, un jeton de commandement de plus",
+        ),
+    ];
+    for (fame, level, expected) in cases {
+        let screen = bar_at(fame, level);
+        assert_eq!(screen.fame_bar.next_level.as_deref(), Some(expected));
+    }
+}
+
+// Spec #102 C5 — MKUE p. 3 ; p. 11, 6 : les dix niveaux, le niveau actuel marqué.
+#[test]
+fn level_table_lists_ten_levels_and_marks_current() {
+    let bar = bar_at(9, 3).fame_bar;
+    assert_eq!(bar.title, "Progression du héros");
+    assert_eq!(bar.current_note, "(niveau actuel)");
+    assert_eq!(bar.table.len(), 10);
+    let text = |level: usize| bar.table[level - 1].text.as_str();
+    assert_eq!(
+        text(1),
+        "Niveau 1 (0 Gloire) : armure 2, limite de main 5, un jeton de commandement"
+    );
+    assert_eq!(
+        text(3),
+        "Niveau 3 (8 Gloire) : armure 3, un jeton de commandement de plus"
+    );
+    assert_eq!(
+        text(9),
+        "Niveau 9 (80 Gloire) : limite de main 7, un jeton de commandement de plus"
+    );
+    assert_eq!(
+        text(10),
+        "Niveau 10 (99 Gloire) : une compétence et une action avancée"
+    );
+    let marked: Vec<usize> = (1..=10).filter(|&l| bar.table[l - 1].current).collect();
+    assert_eq!(marked, [3]);
+}
+
+// Spec #102 C6
+#[test]
+fn next_level_line_in_english() {
+    let english = Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("en".into()),
+    )
+    .expect("en.json du dépôt");
+    let state = arena_at(VILLAGE, &[card(March, 1)], &[], 6, 2);
+    let screen = screen_of(&state, &ScreenMode::Normal, &english);
+    assert_eq!(
+        screen.fame_bar.next_level.as_deref(),
+        Some("Level 3: armor 3, one more Command token")
+    );
+}

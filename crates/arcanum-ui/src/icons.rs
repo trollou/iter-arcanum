@@ -171,6 +171,9 @@ impl IconValue {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct IconButton {
     pub icon: Icon,
+    /// La valeur écrite après l'icône : vide pour une carte jouée de côté (1 point), « 2 » ou
+    /// « 3 / 4 » avec une compétence qui en change la valeur (issue #150).
+    pub value: String,
     /// Le texte de repli, sans fichier d'icône (L1) : « Mouvement 1 », « Attaque 1 ÷2 ».
     pub label: String,
     /// « ÷2 » quand l'effet compte à moitié (spec 032, C16).

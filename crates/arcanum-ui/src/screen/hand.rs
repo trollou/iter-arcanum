@@ -148,6 +148,16 @@ pub(super) fn hand_card(
     }
 }
 
+/// L'icône d'un effet de côté : Mouvement, Influence, Attaque ou Parade physiques.
+pub(super) fn sideways_icon(effect: SidewaysEffect) -> Icon {
+    match effect {
+        SidewaysEffect::Move => Icon::Move,
+        SidewaysEffect::Influence => Icon::Influence,
+        SidewaysEffect::Attack => crate::attack_icon(AttackKind::Melee, Element::Physical),
+        SidewaysEffect::Block => crate::block_icon(Element::Physical),
+    }
+}
+
 /// Le bouton-icône d'un effet de côté (spec 071, C14 à C16) : son icône, « ÷2 » quand il compte à
 /// moitié (spec 032), l'effet en infobulle.
 fn sideways_button(
@@ -156,12 +166,7 @@ fn sideways_button(
     view: &PlayerView,
     catalog: &Catalog,
 ) -> crate::IconButton {
-    let icon = match effect {
-        SidewaysEffect::Move => Icon::Move,
-        SidewaysEffect::Influence => Icon::Influence,
-        SidewaysEffect::Attack => crate::attack_icon(AttackKind::Melee, Element::Physical),
-        SidewaysEffect::Block => crate::block_icon(Element::Physical),
-    };
+    let icon = sideways_icon(effect);
     let label = marked_effect_text(effect.effect(), view, catalog);
     let halved = view
         .combat
@@ -171,6 +176,7 @@ fn sideways_button(
         == Some(Efficiency::Halved);
     crate::IconButton {
         icon,
+        value: String::new(),
         tooltip: catalog.format("play.sideways_effect", &[("effect", &label)]),
         label,
         mark: halved.then(|| catalog.text("combat.mark.halved")),
@@ -454,7 +460,7 @@ fn ready_unit_buttons(
 }
 
 /// « Défausser », ou « Détruire » pour Décomposition (spec 056).
-fn pick_label(card: CardId, strong: bool, catalog: &Catalog) -> String {
+pub(super) fn pick_label(card: CardId, strong: bool, catalog: &Catalog) -> String {
     catalog.text(if destroys(card, strong) {
         "discard_choice.destroy"
     } else {

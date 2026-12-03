@@ -207,9 +207,9 @@ fn modifier_lines_name_each_kind() {
     assert_eq!(
         lines(&state),
         [
-            "Agilité : 1 Mouvement en Attaque 1",
-            "Agilité : 2 Mouvement en Attaque à distance 1",
-            "Embuscade : prochaine carte : Attaque +1 ou Parade +2",
+            "Agilité : 1 [[move]]Mouvement en [[attack]]Attaque 1",
+            "Agilité : 2 [[move]]Mouvement en [[ranged_attack]]Attaque à distance 1",
+            "Embuscade : prochaine carte : [[attack]]Attaque +1 ou [[block]]Parade +2",
             "Temporisation : sous le deck à la fin du tour",
         ]
     );
@@ -217,7 +217,10 @@ fn modifier_lines_name_each_kind() {
     let diplomacy = advanced(Diplomacy);
     let state = on_village(&[diplomacy]).state();
     let state = done(&state, strong_option(diplomacy, WHITE_DIE, 0));
-    assert_eq!(lines(&state), ["Diplomatie : Influence en Parade de glace"]);
+    assert_eq!(
+        lines(&state),
+        ["Diplomatie : [[influence]]Influence en Parade de glace"]
+    );
     // Bûcherons.
     let foresters = UnitCard::new(Unit::Foresters, 1);
     let state = Units {

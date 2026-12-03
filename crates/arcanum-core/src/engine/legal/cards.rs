@@ -9,185 +9,9 @@ pub(super) fn card_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
-    let combat = match moment(p) {
-        Moment::Fighting(combat) => Some(combat),
-        Moment::Free | Moment::Engaging => None,
-    };
-    let playable =
-        |effect: Effect, modifiers: &[ModifierKind]| effect_playable(state, p, effect, modifiers);
-    // Spec 040 et issue privée 164 : la phase de mouvement finie, plus de mouvement de côté non plus ;
-    // spec 057 (Q4) : en combat, si Ailes de la nuit peut être lancé.
-    let fly = combat.is_some() && wings_of_night_castable(state, p);
-    let movement_over = movement_over(p.movement_ended, p.interaction.is_some()) && !fly;
     let mut actions = Vec::new();
-    let sideways_kinds: Vec<SidewaysEffect> = sideways_effects(combat, fly)
-        .into_iter()
-        .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
-        .collect();
-    // Les Blessures sont identiques : la première seule se propose (spec 058).
-    let first_wound = p.hand.iter().copied().find(|card| card.card().is_wound());
     for &card in &p.hand {
-        let play = |play| Action::PlayCard { card, play };
-        // Spec 058 : de côté avec une compétence (Q6, la carte porte la compétence).
-        if !card.card().is_wound() || Some(card) == first_wound {
-            actions.extend(
-                skill_sideways_plays(state, p, card, &sideways_kinds)
-                    .into_iter()
-                    .map(play),
-            );
-        }
-        // MKUE p. 4, 3.d : une Blessure ne se joue d'aucune façon, pas même de côté (sauf avec une
-        // compétence, spec 058).
-        if card.card().is_wound() {
-            continue;
-        }
-        // Spec 055 : un artefact, sans couleur, se joue pour son effet de base ou se détruit pour
-        // son effet renforcé, sans mana.
-        if let DeedCard::Artifact(artifact) = card.card() {
-            actions.extend(artifact_actions(state, card, artifact, p, playable));
-        }
-        // Spec 041 (C27) : un artefact se joue aussi de côté.
-        let Some(definition) = card.card().definition() else {
-            actions.extend(
-                sideways_effects(combat, fly)
-                    .into_iter()
-                    .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
-                    .map(|sideways| play(CardPlay::Sideways(sideways))),
-            );
-            continue;
-        };
-        // Spec 054 : un sort se lance, payé de sa couleur (et du noir, renforcé).
-        if card.card().is_spell() {
-            actions.extend(cast_actions(state, p, card, definition, false));
-            actions.extend(
-                sideways_effects(combat, fly)
-                    .into_iter()
-                    .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
-                    .map(|sideways| play(CardPlay::Sideways(sideways))),
-            );
-            continue;
-        }
-        // Spec 034 (Q3) : une carte de soin ne joue aucun effet en combat, seulement de côté.
-        let healing_in_combat = definition.healing && combat.is_some();
-        let playable = |effect: Effect, modifiers: &[ModifierKind]| {
-            !healing_in_combat && playable(effect, modifiers)
-        };
-        for (option, discard) in playable_options(definition.basic, card, &p.hand, playable) {
-            // Spec 056 : Effet maximum, avec chaque cible et son option répétable.
-            if let Some(Effect::Repeat(_)) = definition.basic.option(option) {
-                actions.extend(
-                    maximal_targets(p, card, false, combat.is_some(), playable)
-                        .into_iter()
-                        .map(|with| {
-                            play(CardPlay::Basic {
-                                option,
-                                discard,
-                                mana: None,
-                                with: Some(with),
-                                gain: None,
-                                die: None,
-                            })
-                        }),
-                );
-                continue;
-            }
-            // Spec 025 : une option qui coûte du mana, avec chaque paiement possible.
-            match definition.basic.option_mana(option) {
-                Some(color) => {
-                    actions.extend(mana_payments(state, p, color).into_iter().map(|mana| {
-                        play(CardPlay::Basic {
-                            option,
-                            discard,
-                            mana: Some(mana),
-                            with: None,
-                            gain: None,
-                            die: None,
-                        })
-                    }))
-                }
-                None => actions.push(play(CardPlay::Basic {
-                    option,
-                    discard,
-                    mana: None,
-                    with: None,
-                    gain: None,
-                    die: None,
-                })),
-            }
-        }
-        let payments = mana_payments(state, p, definition.color);
-        for (option, discard) in playable_options(definition.strong, card, &p.hand, playable) {
-            let effect = definition.strong.option(option);
-            for &mana in &payments {
-                // Spec 056 : Effet maximum renforcé, avec chaque cible et son option renforcée.
-                if let Some(Effect::Repeat(_)) = effect {
-                    let targets = maximal_targets(p, card, true, combat.is_some(), playable);
-                    actions.extend(targets.into_iter().map(|with| {
-                        play(CardPlay::Strong {
-                            extra_mana: None,
-                            gain: None,
-                            option,
-                            discard,
-                            mana,
-                            set_dice: [None, None],
-                            with: Some(with),
-                        })
-                    }));
-                    continue;
-                }
-                if let Some(Effect::Boost(_)) = effect {
-                    // Spec 025 : chaque carte jouable avec Concentration, et ses propres choix.
-                    let targets = boost_targets(state, p, card, mana, combat.is_some(), playable);
-                    actions.extend(targets.into_iter().map(|with| {
-                        play(CardPlay::Strong {
-                            extra_mana: None,
-                            gain: None,
-                            option,
-                            discard,
-                            mana,
-                            set_dice: [None, None],
-                            with: Some(with),
-                        })
-                    }));
-                    continue;
-                }
-                // Spec 053 : une option qui coûte un mana en plus, chaque façon de payer les deux.
-                if let Some(extra) = definition.strong.option_mana(option) {
-                    extra_mana_plays(
-                        &mut actions,
-                        state,
-                        p,
-                        card,
-                        option,
-                        discard,
-                        mana,
-                        definition.color,
-                        extra,
-                    );
-                    continue;
-                }
-                // Spec 025 : chaque dé libre (ou paire, dans l'ordre de la Source), hors celui qui
-                // paie, et chaque couleur de base.
-                for set_dice in dice_settings(state, p, mana, set_dice_count(effect)) {
-                    actions.push(play(CardPlay::Strong {
-                        extra_mana: None,
-                        gain: None,
-                        option,
-                        discard,
-                        mana,
-                        set_dice,
-                        with: None,
-                    }));
-                }
-            }
-        }
-        // MKUE p. 4, 3.e : de côté, ce que le moment permet.
-        actions.extend(
-            sideways_effects(combat, fly)
-                .into_iter()
-                .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
-                .map(|sideways| play(CardPlay::Sideways(sideways))),
-        );
+        actions.extend(one_card_actions(state, player, p, card, false));
     }
     // Spec 055 (MKUE p. 5, 8 ; Compendium, *Artifact Cards* S1) : une bannière de la main
     // s'assigne à toute unité, disponible ou épuisée, blessée ou non, à tout moment du tour.
@@ -216,6 +40,16 @@ pub(super) fn card_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
             }
         }
     }
+    with_choices(state, p, actions)
+}
+
+/// Chaque action de carte, avec chacun des choix que son effet demande (unité, dé, carte d'une
+/// offre, carte défaussée, arrivée, ennemis).
+pub(super) fn with_choices(
+    state: &GameState,
+    p: &PlayerState,
+    actions: Vec<Action>,
+) -> Vec<Action> {
     // Spec 042 : un effet qui rend disponible une unité se joue sur chaque unité qu'il peut viser,
     // et pas du tout sans cible.
     actions
@@ -401,6 +235,186 @@ pub(super) fn card_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
         .collect()
 }
 
+/// Les façons de jouer `card` de la main (spec 013) : ses options d'effet de base jouables, ses
+/// options d'effet renforcé avec chaque paiement possible (spec 022), puis de côté. Avec
+/// `free_strong`, l'effet renforcé ne se paie pas (`CardPlay::Boosted`) : une répétition d'Effet
+/// maximum renforcé (spec #6).
+pub(super) fn one_card_actions(
+    state: &GameState,
+    player: PlayerId,
+    p: &PlayerState,
+    card: CardId,
+    free_strong: bool,
+) -> Vec<Action> {
+    let combat = match moment(p) {
+        Moment::Fighting(combat) => Some(combat),
+        Moment::Free | Moment::Engaging => None,
+    };
+    let playable =
+        |effect: Effect, modifiers: &[ModifierKind]| effect_playable(state, p, effect, modifiers);
+    // Spec 040 et issue privée 164 : la phase de mouvement finie, plus de mouvement de côté non plus ;
+    // spec 057 (Q4) : en combat, si Ailes de la nuit peut être lancé.
+    let fly = combat.is_some() && wings_of_night_castable(state, p);
+    let movement_over = movement_over(p.movement_ended, p.interaction.is_some()) && !fly;
+    let mut actions = Vec::new();
+    let sideways_kinds: Vec<SidewaysEffect> = sideways_effects(combat, fly)
+        .into_iter()
+        .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
+        .collect();
+    // Les Blessures sont identiques : la première seule se propose (spec 058).
+    let first_wound = p.hand.iter().copied().find(|card| card.card().is_wound());
+    let play = |play| Action::PlayCard { card, play };
+    // Spec 058 : de côté avec une compétence (Q6, la carte porte la compétence).
+    if !card.card().is_wound() || Some(card) == first_wound {
+        actions.extend(
+            skill_sideways_plays(state, p, card, &sideways_kinds)
+                .into_iter()
+                .map(play),
+        );
+    }
+    // MKUE p. 4, 3.d : une Blessure ne se joue d'aucune façon, pas même de côté (sauf avec une
+    // compétence, spec 058).
+    if card.card().is_wound() {
+        return actions;
+    }
+    // Spec 055 : un artefact, sans couleur, se joue pour son effet de base ou se détruit pour
+    // son effet renforcé, sans mana.
+    if let DeedCard::Artifact(artifact) = card.card() {
+        actions.extend(artifact_actions(state, card, artifact, p, playable));
+    }
+    // Spec 041 (C27) : un artefact se joue aussi de côté.
+    let Some(definition) = card.card().definition() else {
+        actions.extend(
+            sideways_effects(combat, fly)
+                .into_iter()
+                .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
+                .map(|sideways| play(CardPlay::Sideways(sideways))),
+        );
+        return actions;
+    };
+    // Spec 054 : un sort se lance, payé de sa couleur (et du noir, renforcé).
+    if card.card().is_spell() {
+        actions.extend(cast_actions(state, p, card, definition, false));
+        actions.extend(
+            sideways_effects(combat, fly)
+                .into_iter()
+                .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
+                .map(|sideways| play(CardPlay::Sideways(sideways))),
+        );
+        return actions;
+    }
+    // Spec 034 (Q3) : une carte de soin ne joue aucun effet en combat, seulement de côté.
+    let healing_in_combat = definition.healing && combat.is_some();
+    let playable = |effect: Effect, modifiers: &[ModifierKind]| {
+        !healing_in_combat && playable(effect, modifiers)
+    };
+    for (option, discard) in playable_options(definition.basic, card, &p.hand, playable) {
+        // Spec #6 : Effet maximum, avec chaque cible dont toutes les répétitions sont possibles.
+        if let Some(Effect::Repeat(_)) = definition.basic.option(option) {
+            let play_with = |target| CardPlay::Basic {
+                option,
+                discard,
+                mana: None,
+                with: Some(maximal_target(target)),
+                gain: None,
+                die: None,
+            };
+            actions.extend(maximal_target_actions(state, player, p, card, play_with));
+            continue;
+        }
+        // Spec 025 : une option qui coûte du mana, avec chaque paiement possible.
+        match definition.basic.option_mana(option) {
+            Some(color) => actions.extend(mana_payments(state, p, color).into_iter().map(|mana| {
+                play(CardPlay::Basic {
+                    option,
+                    discard,
+                    mana: Some(mana),
+                    with: None,
+                    gain: None,
+                    die: None,
+                })
+            })),
+            None => actions.push(play(CardPlay::Basic {
+                option,
+                discard,
+                mana: None,
+                with: None,
+                gain: None,
+                die: None,
+            })),
+        }
+    }
+    // Spec #6 : une répétition d'Effet maximum renforcé ne paie pas l'effet renforcé.
+    let payments: Vec<Option<ManaPayment>> = if free_strong {
+        vec![None]
+    } else {
+        mana_payments(state, p, definition.color)
+            .into_iter()
+            .map(Some)
+            .collect()
+    };
+    for (option, discard) in playable_options(definition.strong, card, &p.hand, playable) {
+        let effect = definition.strong.option(option);
+        for &mana in &payments {
+            let strong = |set_dice, with, extra_mana| {
+                strong_play(option, discard, mana, set_dice, with, extra_mana)
+            };
+            // Spec #6 : Effet maximum renforcé, avec chaque cible.
+            if let Some(Effect::Repeat(_)) = effect {
+                let play_with = |target| strong([None, None], Some(maximal_target(target)), None);
+                actions.extend(maximal_target_actions(state, player, p, card, play_with));
+                continue;
+            }
+            if let Some(Effect::Boost(_)) = effect {
+                // Spec 025 : chaque carte jouable avec Concentration, et ses propres choix.
+                let targets = boost_targets(state, p, card, mana, combat.is_some(), playable);
+                actions.extend(
+                    targets
+                        .into_iter()
+                        .map(|with| play(strong([None, None], Some(with), None))),
+                );
+                continue;
+            }
+            // Spec 053 : une option qui coûte un mana en plus, chaque façon de payer les deux.
+            if let Some(extra) = definition.strong.option_mana(option) {
+                match mana {
+                    Some(mana) => extra_mana_plays(
+                        &mut actions,
+                        state,
+                        p,
+                        card,
+                        option,
+                        discard,
+                        mana,
+                        definition.color,
+                        extra,
+                    ),
+                    // Spec #6 : le mana en plus se paie à chaque répétition.
+                    None => actions.extend(
+                        mana_payments(state, p, extra)
+                            .into_iter()
+                            .map(|extra| play(strong([None, None], None, Some(extra)))),
+                    ),
+                }
+                continue;
+            }
+            // Spec 025 : chaque dé libre (ou paire, dans l'ordre de la Source), hors celui qui
+            // paie, et chaque couleur de base.
+            for set_dice in dice_settings(state, p, mana, set_dice_count(effect)) {
+                actions.push(play(strong(set_dice, None, None)));
+            }
+        }
+    }
+    // MKUE p. 4, 3.e : de côté, ce que le moment permet.
+    actions.extend(
+        sideways_effects(combat, fly)
+            .into_iter()
+            .filter(|sideways| !(movement_over && *sideways == SidewaysEffect::Move))
+            .map(|sideways| play(CardPlay::Sideways(sideways))),
+    );
+    actions
+}
+
 /// Vrai si l'option (effet et modificateurs posés) se joue maintenant : en combat selon sa phase
 /// (spec 031), sinon hors combat, sans mouvement pendant une interaction (spec 040) ; ou si l'un
 /// de ses modificateurs sert (spec 052).
@@ -475,54 +489,45 @@ fn set_dice_count(effect: Option<Effect>) -> usize {
     }
 }
 
-/// Les cibles d'Effet maximum (spec 056, Q1) dans l'ordre de la main : une autre carte action, avec
-/// chaque option (de base, ou renforcée si `strong`) répétable qui sert maintenant, sans
-/// modificateur, ni mana en plus, ni carte à défausser ou détruire.
-fn maximal_targets(
-    p: &PlayerState,
-    maximal: CardId,
-    strong: bool,
-    in_combat: bool,
-    playable: impl Fn(Effect, &[ModifierKind]) -> bool + Copy,
-) -> Vec<BoostTarget> {
-    let mut targets = Vec::new();
-    for &card in p.hand.iter().filter(|&&other| other != maximal) {
-        if !is_action_card(card) {
-            continue;
-        }
-        let Some(definition) = card.card().definition() else {
-            continue;
-        };
-        if definition.healing && in_combat {
-            continue;
-        }
-        let effect = if strong {
-            definition.strong
-        } else {
-            definition.basic
-        };
-        let BasicEffect::Options { options, cost, .. } = effect else {
-            continue;
-        };
-        if cost != Cost::None {
-            continue;
-        }
-        for (option, &points) in (0u8..).zip(options) {
-            if points.is_repeatable()
-                && effect.option_modifiers(option).is_empty()
-                && effect.option_mana(option).is_none()
-                && playable(points, &[])
-            {
-                targets.push(BoostTarget {
-                    card,
-                    option,
-                    discard: None,
-                    set_dice: [None, None],
-                });
-            }
-        }
+/// L'effet renforcé de l'option `option`, payé par `mana`, ou sans payer (`Boosted`) pour une
+/// répétition d'Effet maximum renforcé (spec #6).
+fn strong_play(
+    option: u8,
+    discard: Option<CardId>,
+    mana: Option<ManaPayment>,
+    set_dice: [Option<DieSetting>; 2],
+    with: Option<BoostTarget>,
+    extra_mana: Option<ManaPayment>,
+) -> CardPlay {
+    match mana {
+        Some(mana) => CardPlay::Strong {
+            option,
+            discard,
+            mana,
+            set_dice,
+            with,
+            extra_mana,
+            gain: None,
+        },
+        None => CardPlay::Boosted {
+            option,
+            discard,
+            set_dice,
+            with,
+            extra_mana,
+            gain: None,
+        },
     }
-    targets
+}
+
+/// La cible d'Effet maximum : son option se choisit à chaque répétition (spec #6).
+fn maximal_target(card: CardId) -> BoostTarget {
+    BoostTarget {
+        card,
+        option: 0,
+        discard: None,
+        set_dice: [None, None],
+    }
 }
 
 /// Les cartes jouables avec `concentration` renforcée payée par `mana`, dans l'ordre de la main,
@@ -531,7 +536,7 @@ fn boost_targets(
     state: &GameState,
     p: &PlayerState,
     concentration: CardId,
-    mana: ManaPayment,
+    mana: Option<ManaPayment>,
     in_combat: bool,
     playable: impl Fn(Effect, &[ModifierKind]) -> bool + Copy,
 ) -> Vec<BoostTarget> {
@@ -693,6 +698,22 @@ fn with_gain(play: CardPlay, gain: CardId) -> CardPlay {
             extra_mana,
             gain: Some(gain),
         },
+        // Spec #6 : une répétition d'Effet maximum renforcé.
+        CardPlay::Boosted {
+            option,
+            discard,
+            set_dice,
+            with,
+            extra_mana,
+            ..
+        } => CardPlay::Boosted {
+            option,
+            discard,
+            set_dice,
+            with,
+            extra_mana,
+            gain: Some(gain),
+        },
         other => other,
     }
 }
@@ -758,13 +779,12 @@ pub(super) fn play_discard(play: CardPlay) -> Option<CardId> {
 /// La carte prise dans une offre d'une façon de jouer (spec 056).
 pub(in crate::engine) fn play_gain(play: CardPlay) -> Option<CardId> {
     match play {
-        CardPlay::Basic { gain, .. } | CardPlay::Strong { gain, .. } => gain,
+        CardPlay::Basic { gain, .. }
+        | CardPlay::Strong { gain, .. }
+        | CardPlay::Boosted { gain, .. } => gain,
         // Spec 055 : le Livre de sagesse.
         CardPlay::Artifact { choices, .. } | CardPlay::ThrowAway { choices, .. } => choices.gain,
-        CardPlay::Boosted { .. }
-        | CardPlay::Sideways(_)
-        | CardPlay::SidewaysSkill { .. }
-        | CardPlay::Cast { .. } => None,
+        CardPlay::Sideways(_) | CardPlay::SidewaysSkill { .. } | CardPlay::Cast { .. } => None,
     }
 }
 
@@ -774,13 +794,13 @@ pub(in crate::engine) fn play_gain(play: CardPlay) -> Option<CardId> {
 fn dice_settings(
     state: &GameState,
     p: &PlayerState,
-    payment: ManaPayment,
+    payment: Option<ManaPayment>,
     count: usize,
 ) -> Vec<[Option<DieSetting>; 2]> {
     let free: Vec<u8> = (0u8..)
         .zip(&state.source)
         .map(|(die, _)| die)
-        .filter(|die| die_free(p, *die) && payment != ManaPayment::Die(*die))
+        .filter(|die| die_free(p, *die) && payment != Some(ManaPayment::Die(*die)))
         .collect();
     let settings = |die| BasicColor::ALL.map(|color| DieSetting { die, color });
     match count {

@@ -1,6 +1,6 @@
 # Index des règles par notion
 
-Pour trouver vite les paragraphes du livret qui traitent d'une notion, sans lire les 24 pages. Les chemins `livret/`, `faq/` et
+Pour trouver vite les paragraphes du livret qui traitent d'une notion, sans lire les 24 pages. Les chemins `livret/`, `walkthrough/`, `faq/` et
 `cartes/` de cette page partent de `../mage-knight/docs/regles/`, dans le dépôt privé voisin. Complète le sommaire par page de `livret/README.md`. Les termes sont ceux de `docs/glossaire.md` ; le terme anglais du livret est entre parenthèses quand il aide à
 chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
@@ -14,6 +14,9 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 - Quand le livret ne tranche pas, ou qu'une règle semble en contredire une autre : la FAQ officielle (`faq/README.md`, tableau
   « Ce qui sert déjà »), puis le compendium de BGG via le tableau **Compendium** en fin de page (mode d'emploi :
   `faq/compendium/README.md`). Une contradiction avec le livret devient une question ouverte pour Mathieu.
+- Le *Game Walkthrough* (`walkthrough/`, sommaire `walkthrough/README.md`) présente les règles dans l'ordre où on les rencontre en
+  jouant la Première reconnaissance : base du tutoriel guidé (Epic #97). Il explique sans faire foi ; le livret prime. Citer
+  `Walkthrough p. 8, Rampaging Enemies`.
 - Le texte des cartes, jetons et cartes de site (hors livret) est transcrit dans `cartes/` : y chercher au lieu d'ouvrir les
   scans (`grep -rn "Mana Draw" ../mage-knight/docs/regles/cartes/`).
 
@@ -31,7 +34,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | — |
 | Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | hors périmètre (multijoueur) |
 | Passer son tour (deck vide) | p. 6, 3 et 4 | 023 |
-| Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014 |
+| Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014, [#159](../specs/issue-159-avancement-du-tour.md) (avancement affiché), [#101](../specs/issue-101-actions-des-sites.md) (appel des boutons de site) |
 | Actions obligatoires (assaut, ennemi provoqué, autre joueur) | p. 6, 6.b | 030, [043](../specs/043-sites-fortifies.md) |
 | Points de mouvement et d'influence perdus au début de l'action | p. 6, 6.e | [040](../specs/040-interaction-et-reputation.md) |
 | Jouer ou défausser au moins une carte par tour | p. 6, 5.a | 016 |
@@ -46,12 +49,12 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Notion | Où | Spec |
 |---|---|---|
 | Cartes : actions de base et avancées, sorts, artefacts, blessures | p. 4 *Deed Cards*, 1 à 3 | 013 |
-| Effet de base, effet renforcé (payer la couleur) | p. 4 *Deed Cards*, 3.a à 3.c | 013, 022, [073](../specs/073-panneaux.md) (blocs séparés sur la carte), [#11](../specs/issue-11-cartes-en-main-epurees.md) (texte derrière « i », séparation « Renforcé » et son mana), [#32](../specs/issue-32-cartes-des-fenetres.md) (mêmes cartes dans les fenêtres Offres et de choix), [#20](../specs/issue-20-obtention-des-cartes.md) (fenêtres de choix, infobulle des achats), [#68](../specs/issue-68-texte-des-cartes.md) (texte complet en phrases, libellés de bouton, icônes dans le texte) |
+| Effet de base, effet renforcé (payer la couleur) | p. 4 *Deed Cards*, 3.a à 3.c | 013, 022, [073](../specs/073-panneaux.md) (blocs séparés sur la carte), [#11](../specs/issue-11-cartes-en-main-epurees.md) (texte derrière « i », séparation « Renforcé » et son mana), [#32](../specs/issue-32-cartes-des-fenetres.md) (mêmes cartes dans les fenêtres Offres et de choix), [#20](../specs/issue-20-obtention-des-cartes.md) (fenêtres de choix, infobulle des achats), [#68](../specs/issue-68-texte-des-cartes.md) (texte complet en phrases, libellés de bouton, icônes dans le texte), [#98](../specs/issue-98-zone-de-jeu-visible.md) (zone de jeu en miniatures, mana posé, vol de la carte) |
 | Jouer une carte de côté (Mouvement, Influence, Attaque, Parade 1) | p. 4 *Deed Cards*, 3.e ; p. 7, 2.c ; p. 8, 2.d ; p. 9 *Block Phase*, 4.b ; p. 10 *Attack Phase*, 1.b || 013, [071](../specs/071-icones-et-raccourcis.md) (boutons-icônes) |
 | Cumul des effets semblables | p. 4 *Deed Cards*, 4 | 013 |
 | Coût d'une carte : payer une mana, défausser ou écarter une autre carte | p. 4 *Deed Cards*, 6 | 013 |
 | Durée d'un effet (jusqu'à la fin du tour) | p. 5 *Effects*, 1.b | [052](../specs/052-moteur-d-effets.md) |
-| Effets composites (Concentration, Magic Talent…) | p. 5 *"Composite" Effects* | 025, [052](../specs/052-moteur-d-effets.md), [056](../specs/056-actions-avancees-mana.md) (Effet maximum), 092 (Effet maximum complet, à rédiger) |
+| Effets composites (Concentration, Magic Talent…) | p. 5 *"Composite" Effects* | 025, [052](../specs/052-moteur-d-effets.md), [056](../specs/056-actions-avancees-mana.md) (Effet maximum), [#6](../specs/issue-6-effet-maximum-complet.md) (Effet maximum complet) |
 | Effets « gagner » (jeton de mana, cristal, carte) | p. 5 *"Gain" Effects* | 021, 025, [050](../specs/050-offres-et-cartes-gagnees.md), [056](../specs/056-actions-avancees-mana.md) (carte gagnée dans la défausse ou la main) |
 | Défausser, détruire (throw away) | p. 5 *Discarding and Throwing Away* | 013, [073](../specs/073-panneaux.md) (défausse consultable), [056](../specs/056-actions-avancees-mana.md) (détruire une carte action) |
 | Défausse à la fin du tour et repioche jusqu'à la limite de main | p. 11 *End of the Turn*, 3 et 7 | 016, [035](../specs/035-gloire-et-niveaux.md) (limite du niveau) |
@@ -95,7 +98,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 | hors périmètre (multijoueur) |
-| Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules | [063](../specs/063-premiere-reconnaissance.md) |
+| Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
 
@@ -132,7 +135,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Soins (points de soin, coût par unité, villages et monastères) | p. 11 *Wounds and Healing*, 3 ; p. 8 *Interacting*, 4.b | [034](../specs/034-blessures-et-soins.md) (Soin X), [041](../specs/041-villages-et-monasteres.md) (soins achetés), [042](../specs/042-unites.md) (réserve de points de soin, unités), [#23](../specs/issue-23-ergonomie-du-soin.md) (boutons sur les cartes, avertissement de perte) |
 | Clairière magique | p. 11 *End of the Turn*, 4.a ; carte de site : `cartes/sites-et-cites.md` | [044](../specs/044-sites-d-aventure.md) |
 | Ruines : jetons de ruines, autel, ennemis, récompenses | p. 3 *Enemy and Ruin token piles* ; p. 10 *Combat Outcomes* 2.b, 3.c ; carte *Ancient Ruins* : `cartes/sites-et-cites.md` ; jetons : `cartes/ennemis.md` ; Compendium, *Miscellaneous* S6, S11, S16, *Movement* S8, *End of Round* S6 | [045](../specs/045-ruines.md) |
-| Gloire, piste de gloire, changement de niveau | p. 9 *Ranged and Siege Attack Phase*, 5.b ; p. 11 *End of the Turn*, 6 ; scan `misc/fame_board.jpg` ; Compendium, *End of Turn* S6, S7, *Miscellaneous* S8 | [035](../specs/035-gloire-et-niveaux.md) (compétences des niveaux pairs : [051](../specs/051-competences.md)) |
+| Gloire, piste de gloire, changement de niveau | p. 9 *Ranged and Siege Attack Phase*, 5.b ; p. 11 *End of the Turn*, 6 ; scan `misc/fame_board.jpg` ; Compendium, *End of Turn* S6, S7, *Miscellaneous* S8 | [035](../specs/035-gloire-et-niveaux.md) (compétences des niveaux pairs : [051](../specs/051-competences.md)), [#102](../specs/issue-102-barre-de-progression.md) (barre de progression) |
 | Niveau : armure, limite de main, jeton de commandement | p. 3 *Player Area* ; p. 11 *End of the Turn*, 6.a ; scans `misc/level_token_*.png` | [035](../specs/035-gloire-et-niveaux.md) |
 | Compétences : types, gain aux niveaux pairs, offre commune | p. 3 *Pile of Skill tokens* ; p. 4, 2.g ; p. 5 *Using Skills* ; p. 11 *End of the Turn*, 6.b ; texte : `cartes/heros-et-competences.md` ; FAQ p2, p3 ; Compendium, *Skill Tokens* | [051](../specs/051-competences.md) (mécanisme, premier lot), [058](../specs/058-competences-second-lot.md) (second lot), [#20](../specs/issue-20-obtention-des-cartes.md) (fenêtre du niveau pair) |
 | Compétences en solo (coopérative gardée, celles du joueur fantôme) | p. 15 *Skills in a Solo Game* ; Compendium, *Skill Tokens* S5 | [051](../specs/051-competences.md), [061](../specs/061-joueur-fantome.md) |
@@ -158,7 +161,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 |---|---|---|
 | Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md), [#21](../specs/issue-21-joueur-fantome-lisible.md) (affichage) |
 | Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
-| Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
+| Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* ; déroulé commenté : `walkthrough/` (p. 1-2, 13, 16, 18-19) | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |
 | Autres scénarios | p. 19 à 22 | hors périmètre |
