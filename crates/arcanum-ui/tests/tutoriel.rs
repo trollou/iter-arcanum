@@ -1,8 +1,17 @@
 //! Scénarios de la spec #156 (Tutoriel guidé) côté session, sans fenêtre : partie imposée,
 //! filtre des actions légales, avancée des étapes, sortie et sauvegarde.
 
-use arcanum_core::{DummyRule, GameConfig, Hero, ScenarioId};
-use arcanum_ui::{ClientSession, Command, GameSession};
+use arcanum_core::{
+    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DummyRule, Enemy, GameConfig,
+    Hero, Hex, ManaColor, ManaPayment, Offer, ScenarioId, Unit,
+};
+use arcanum_i18n::{Catalog, Language};
+use arcanum_ui::{
+    ClientSession, Command, GameSession, StepKind, TUTORIAL_SCRIPT, repository_assets_dir,
+    tutorial_config,
+};
+
+use BasicAction::*;
 
 /// Graine de l'horloge des tests : jamais celle du tutoriel.
 fn clock_seed() -> u64 {
@@ -94,4 +103,362 @@ fn tutorial_starts_on_welcome() {
     let mut client = launch();
     start(&mut client);
     assert_eq!(game(&client).tutorial_step(), Some(0));
+}
+
+// ── Déroulé ─────────────────────────────────────────────────────────────────────────────────
+
+fn french() -> Catalog {
+    Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("fr".into()),
+    )
+    .expect("fichier de langue du dépôt")
+}
+
+fn hex(q: i32, r: i32) -> Hex {
+    Hex::new(q, r)
+}
+
+/// Une partie de tutoriel neuve, à l'étape B1.
+fn tutorial_session() -> GameSession {
+    let mut session = GameSession::new(tutorial_config()).with_tutorial();
+    session.run_frame();
+    session
+}
+
+fn step_id(session: &GameSession) -> Option<&'static str> {
+    session.tutorial().map(|step| step.id)
+}
+
+fn is_card(action: &Action, card: BasicAction) -> bool {
+    matches!(action, Action::PlayCard { card: id, .. } if id.card() == DeedCard::Basic(card))
+}
+
+/// Joue l'action d'index `index` des actions légales (filtrées), puis laisse la partie avancer.
+fn play_index(session: &mut GameSession, index: usize) {
+    session.command(Command::Play(index));
+    session.run_frame();
+}
+
+/// Joue l'action légale qui satisfait `wanted`.
+#[track_caller]
+fn play(session: &mut GameSession, wanted: impl Fn(&Action) -> bool) {
+    let legal = session.legal_actions();
+    let index = legal
+        .iter()
+        .position(wanted)
+        .unwrap_or_else(|| panic!("action attendue absente de {legal:?}"));
+    play_index(session, index);
+}
+
+/// Un pas du joueur qui suit le tutoriel : « Suivant » sur une bulle, sinon une action acceptée
+/// (le trajet en un clic s'il est offert, sinon la première).
+fn follow(session: &mut GameSession) {
+    let Some(step) = session.tutorial() else {
+        panic!("hors tutoriel");
+    };
+    match step.kind {
+        StepKind::Next | StepKind::Finish => session.command(Command::TutorialNext),
+        StepKind::Action { .. } => {
+            let legal = session.legal_actions();
+            assert!(!legal.is_empty(), "étape {} sans action acceptée", step.id);
+            let index = legal
+                .iter()
+                .position(|action| matches!(action, Action::FollowRoute { .. }))
+                .unwrap_or(0);
+            play_index(session, index);
+        }
+    }
+}
+
+/// Suit le tutoriel jusqu'à l'étape `id`.
+#[track_caller]
+fn follow_to(session: &mut GameSession, id: &str) {
+    for _ in 0..200 {
+        if step_id(session) == Some(id) {
+            return;
+        }
+        follow(session);
+    }
+    panic!(
+        "étape {id} jamais atteinte (étape en cours : {:?})",
+        step_id(session)
+    );
+}
+
+/// C1 : en ne jouant que les actions acceptées, on atteint E1 sur la mine, avec un cristal blanc,
+/// gloire 4, niveau 2, les Paysans, au tour 4. Vérifie au passage les mesures de « Départ et
+/// préconditions » (MKUE p. 18, First Reconnaissance).
+#[test]
+fn tutorial_walkthrough_reaches_the_end() {
+    let mut session = tutorial_session();
+    let view = session.view();
+    let card = |card, copy| CardId::new(DeedCard::Basic(card), copy);
+    assert_eq!(
+        view.hand,
+        [
+            card(Stamina, 2),
+            card(Threaten, 1),
+            card(Stamina, 1),
+            card(ManaDraw, 1),
+            card(Tranquility, 1)
+        ]
+    );
+    assert_eq!(
+        view.source,
+        [
+            ManaColor::Basic(BasicColor::Blue),
+            ManaColor::Gold,
+            ManaColor::Basic(BasicColor::Red)
+        ]
+    );
+    let enemy_at = |hex| view.enemy_tokens.get(&hex).map(|tokens| tokens[0].enemy());
+    assert_eq!(enemy_at(hex(3, -3)), Some(Enemy::WolfRiders));
+    assert_eq!(enemy_at(hex(1, -4)), Some(Enemy::Prowlers));
+    let units_offer = view.offers.get(&Offer::Units).cloned().unwrap_or_default();
+    assert!(
+        units_offer.iter().any(
+            |unit| matches!(unit, arcanum_core::CommonCard::Unit(u) if u.unit == Unit::Peasants)
+        ),
+        "Paysans dans l'offre : {units_offer:?}"
+    );
+
+    follow_to(&mut session, "e1");
+    let view = session.view();
+    assert_eq!(view.figure, Some(hex(4, -4)));
+    assert_eq!(view.inventory.crystals(BasicColor::White), 1);
+    assert_eq!(view.fame, 4);
+    assert_eq!(view.level, 2);
+    assert!(
+        view.units
+            .iter()
+            .any(|unit| unit.card.unit == Unit::Peasants)
+    );
+    assert_eq!(view.turn, 4);
+}
+
+/// C9 : pendant une bulle « Suivant », aucune action n'est légale.
+#[test]
+fn next_bubble_blocks_every_action() {
+    let mut session = tutorial_session();
+    assert_eq!(step_id(&session), Some("b1"));
+    assert_eq!(session.legal_actions(), []);
+    follow_to(&mut session, "1_1");
+    assert_eq!(session.legal_actions(), []);
+}
+
+/// C8 : « Suivant » passe de B1 à T1.
+#[test]
+fn next_goes_from_welcome_to_tactic() {
+    let mut session = tutorial_session();
+    session.command(Command::TutorialNext);
+    assert_eq!(step_id(&session), Some("t1"));
+    assert_eq!(
+        session.legal_actions(),
+        [Action::ChooseTactic {
+            tactic: arcanum_core::Tactic::EarlyBird
+        }]
+    );
+}
+
+/// C10 : en 1.3, une seule action : Endurance (la première) renforcée par le dé bleu.
+#[test]
+fn action_step_keeps_only_the_expected_action() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_3");
+    let legal = session.legal_actions();
+    assert_eq!(legal.len(), 1, "{legal:?}");
+    assert!(matches!(
+        &legal[0],
+        Action::PlayCard {
+            card,
+            play: CardPlay::Strong {
+                mana: ManaPayment::Die(0),
+                ..
+            },
+        } if *card == CardId::new(DeedCard::Basic(Stamina), 2)
+    ));
+}
+
+/// C11 : en 1.5, l'autre Endurance d'abord ; puis le trajet en un clic ou le premier pas ; après
+/// le premier pas, seul le suivant.
+#[test]
+fn move_step_accepts_route_or_the_steps() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_5");
+    let legal = session.legal_actions();
+    assert!(
+        legal.iter().all(|action| is_card(action, Stamina)),
+        "{legal:?}"
+    );
+    play(&mut session, |action| is_card(action, Stamina));
+    let legal = session.legal_actions();
+    assert!(legal.contains(&Action::FollowRoute { to: hex(2, -3) }));
+    assert!(legal.contains(&Action::MoveHero { to: hex(0, -1) }));
+    assert!(
+        !legal.contains(&Action::MoveHero { to: hex(1, -1) }),
+        "forêt"
+    );
+    play(&mut session, |action| {
+        *action == Action::MoveHero { to: hex(0, -1) }
+    });
+    assert_eq!(
+        session.legal_actions(),
+        [Action::MoveHero { to: hex(1, -2) }]
+    );
+}
+
+/// C12 : l'étape avance seule quand sa condition devient vraie : 1.3 → 1.4.
+#[test]
+fn step_advances_when_its_condition_holds() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_3");
+    play_index(&mut session, 0);
+    assert_eq!(session.view().move_points, 4);
+    assert_eq!(step_id(&session), Some("1_4"));
+}
+
+/// C13 : en 3.4, Marche, Célérité et Instinct dans n'importe quel ordre, le déplacement une fois
+/// les trois jouées.
+#[test]
+fn continue_step_accepts_any_order() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "3_4");
+    let moves = |session: &GameSession| {
+        session
+            .legal_actions()
+            .iter()
+            .any(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
+    };
+    let legal = session.legal_actions();
+    for card in [March, Swiftness, Instinct] {
+        assert!(legal.iter().any(|action| is_card(action, card)), "{card:?}");
+    }
+    assert!(!moves(&session));
+    play(&mut session, |action| is_card(action, Instinct));
+    play(&mut session, |action| is_card(action, Swiftness));
+    assert!(!moves(&session));
+    play(&mut session, |action| is_card(action, March));
+    assert!(moves(&session));
+    follow_to(&mut session, "3_5");
+    assert_eq!(session.view().figure, Some(hex(4, -4)));
+}
+
+/// C14 : en 2.16 et 2.17, toute compétence et toute action avancée offertes ; le tour 3 se joue
+/// pareil.
+#[test]
+fn level_choice_is_free() {
+    for choice in 0..2 {
+        let mut session = tutorial_session();
+        follow_to(&mut session, "2_16");
+        let legal = session.legal_actions();
+        assert_eq!(legal.len(), 2, "{legal:?}");
+        assert!(
+            legal
+                .iter()
+                .all(|a| matches!(a, Action::ChooseSkill { .. }))
+        );
+        play_index(&mut session, choice);
+        assert_eq!(step_id(&session), Some("2_17"));
+        let legal = session.legal_actions();
+        assert_eq!(legal.len(), 3, "{legal:?}");
+        assert!(
+            legal
+                .iter()
+                .all(|a| matches!(a, Action::GainAdvancedAction { .. }))
+        );
+        play_index(&mut session, 2 - choice);
+        follow_to(&mut session, "e1");
+        assert_eq!(session.view().figure, Some(hex(4, -4)));
+    }
+}
+
+/// C15 : en 1.10 et 2.15, la seule fin de tour légale est sans défausse.
+#[test]
+fn end_turn_step_discards_nothing() {
+    let mut session = tutorial_session();
+    for id in ["1_10", "2_15"] {
+        follow_to(&mut session, id);
+        let legal = session.legal_actions();
+        assert!(
+            matches!(legal.as_slice(), [Action::EndTurn { discard, .. }] if discard.is_empty()),
+            "{id} : {legal:?}"
+        );
+    }
+}
+
+/// C16 : le retour en arrière est grisé et sans effet pendant le tutoriel.
+#[test]
+fn tutorial_disables_undo() {
+    let catalog = french();
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_4");
+    assert!(!session.controls(&catalog).undo.enabled);
+    session.command(Command::Undo);
+    assert_eq!(session.view().move_points, 4);
+    assert_eq!(step_id(&session), Some("1_4"));
+}
+
+/// C16 : replier le menu du village sans rien y faire ne reprend pas l'interaction.
+#[test]
+fn tutorial_keeps_an_untouched_interaction() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_7");
+    session.command(Command::ToggleSiteMenu);
+    assert!(session.view().interaction.is_some());
+    assert_eq!(step_id(&session), Some("1_7"));
+}
+
+/// C17 : les commandes qui ne changent pas la partie restent actives.
+#[test]
+fn tutorial_keeps_read_only_commands() {
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    session.command(Command::OpenOffers);
+    assert!(session.offers_window(&catalog).is_some());
+    session.command(Command::CloseOffers);
+    assert!(session.controls(&catalog).save.enabled);
+    session.command(Command::Save);
+    assert_eq!(std::fs::read_dir(dir.path()).expect("dossier").count(), 1);
+    assert_eq!(step_id(&session), Some("b1"));
+}
+
+// ── Fin et sortie ───────────────────────────────────────────────────────────────────────────
+
+/// C18 : « Terminer le tutoriel » sur E1 rend la partie libre, retour en arrière compris.
+#[test]
+fn finishing_the_tutorial_frees_the_game() {
+    let catalog = french();
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    assert_eq!(session.legal_actions(), []);
+    session.command(Command::TutorialNext);
+    assert_eq!(session.tutorial_step(), None);
+    let legal = session.legal_actions();
+    assert!(legal.iter().any(|a| is_card(a, Swiftness)), "{legal:?}");
+    assert!(legal.iter().any(|a| matches!(a, Action::EndTurn { .. })));
+    play(&mut session, |action| is_card(action, Swiftness));
+    assert!(session.controls(&catalog).undo.enabled);
+}
+
+/// C19 : « Quitter le tutoriel » à n'importe quelle étape : la partie continue où elle en est.
+#[test]
+fn quitting_the_tutorial_keeps_the_game() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "1_3");
+    let before = session.view();
+    session.command(Command::QuitTutorial);
+    assert_eq!(session.tutorial_step(), None);
+    assert_eq!(session.view(), before);
+    let legal = session.legal_actions();
+    assert!(legal.iter().any(|a| is_card(a, Threaten)), "{legal:?}");
+}
+
+/// Le script compte 35 étapes, de B1 à E1 (spec #156, Le script).
+#[test]
+fn script_has_thirty_five_steps() {
+    assert_eq!(TUTORIAL_SCRIPT.len(), 35);
+    assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
+    assert_eq!(TUTORIAL_SCRIPT[34].id, "e1");
 }

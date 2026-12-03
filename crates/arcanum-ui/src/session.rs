@@ -18,6 +18,7 @@ use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
+use crate::tutorial::{TUTORIAL_SCRIPT, TutorialStep};
 use crate::{
     CardChoiceWindow, CombatChoice, CombatScreen, Command, Controls, DepartingEnemy, DiscardChoice,
     EndTurnChoice, FrameOutcome, GameScreen, HumanHandle, LoadWindow, ManaChoice, MenuBar,
@@ -207,6 +208,11 @@ impl GameSession {
     /// Spec #156 : l'étape du tutoriel en cours, `None` hors tutoriel.
     pub fn tutorial_step(&self) -> Option<usize> {
         self.tutorial
+    }
+
+    /// Spec #156 : l'étape du tutoriel en cours, du script.
+    pub fn tutorial(&self) -> Option<&'static TutorialStep> {
+        self.tutorial.and_then(|step| TUTORIAL_SCRIPT.get(step))
     }
 
     /// L'identifiant de la partie (spec #74).
@@ -779,6 +785,8 @@ impl GameSession {
             | Command::ToggleAdvanced
             | Command::ToggleDummy
             | Command::ToggleTutorial
+            | Command::TutorialNext
+            | Command::QuitTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame
             | Command::CancelNewGame
