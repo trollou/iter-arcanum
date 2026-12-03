@@ -280,7 +280,7 @@ Textes des étapes (`tutorial.step.<étape>`), sans paramètre : tout est écrit
 | `2_1` | Vos Paysans sont prêts. Utiliser une capacité les engage jusqu'à la manche suivante. | Your Peasants are ready. Using an ability spends them until the next round. |
 | `2_2` | Depuis une case voisine, vous pouvez défier un ennemi errant : c'est votre action du tour. Défiez les Chevaucheurs de loups. | From an adjacent space you can challenge a rampaging enemy: that is your action for the turn. Challenge the Wolf Riders. |
 | `2_3` | Un combat a quatre phases : attaques à distance, parade, dégâts, attaque. Les Chevaucheurs ont armure 4, attaque 3, et sont vifs. | A combat has four phases: ranged attacks, block, damage, attack. The Wolf Riders have armor 4, attack 3, and are swift. |
-| `2_4` | Vous n'avez pas d'attaque à distance : passez à la phase de parade. | You have no ranged attack: go on to the block phase. |
+| `2_4` | D'abord les attaques à distance. Célérité renforcée en donnerait 3, moins que leur armure 4 : passez à la phase de parade. | First come ranged attacks. Swiftness's stronger effect would give 3, less than their armor 4: go on to the block phase. |
 | `2_5` | Parez leur attaque, sinon vous prendrez des Blessures. Ils sont vifs : il faut une parade double, 6 au lieu de 3. | Block their attack, or you will take Wounds. They are swift: you need twice the block, 6 instead of 3. |
 | `2_6` | Jouez Endurance givrée, l'une des deux cartes propres de Tovak : parade de glace 3. Elle pare pleinement une attaque physique. | Play Cold Toughness, one of Tovak's two own cards: Ice Block 3. It fully blocks a physical attack. |
 | `2_7` | Ajoutez une Rage en parade : 2 de plus. | Add a Rage as a block: 2 more. |
@@ -309,7 +309,7 @@ Les noms anglais des cartes dans la colonne en sont relus dans `en.json` à l'im
 - **Case « Tutoriel »** dans l'étape Options de Première reconnaissance, au-dessus de celle du joueur fantôme, cochée par
   défaut, avec son aide (C2, C7). Cochée : Héros, graine et fantôme figés (C3, C4), récapitulatif (C6).
 - **Bulle** : un cadre clair à bord doré, d'environ 360 points de large, posé à côté de la cible avec une pointe vers elle, ou
-  au centre de l'écran sans cible (B1, E1) ; en haut `tutorial.progress` (« Tutoriel : 7/35 »), le texte, puis à droite
+  au centre de l'écran sans cible (B1, E1), sur un voile qui assombrit tout l'écran, fenêtres comprises ; en haut `tutorial.progress` (« Tutoriel : 7/35 »), le texte, puis à droite
   « Suivant » ou « Terminer le tutoriel » s'il y en a un, à gauche « Quitter le tutoriel » en lien discret (C8, C18, C19 ;
   placement et aspect : vérification à l'œil).
 - **Surlignage** : un contour doré de 3 points, qui pulse doucement (sans animation si « Animations » est coupée), autour de la
@@ -323,7 +323,10 @@ Les noms anglais des cartes dans la colonne en sont relus dans `en.json` à l'im
 
 **Maquette** (branche `maquette/156-tutoriel-guide`, jamais fusionnée, `ARCANUM_MAQUETTE_156=<étape>` : bulle et surlignage
 dessinés en dur sur l'écran du jeu) : captures `captures/m156-1_3.png` (bulle à côté d'une carte de la main),
-`captures/m156-1_5.png` (case du plateau), `captures/m156-b1.png` (bulle centrée).
+`captures/m156-1_5.png` (case du plateau), `captures/m156-b1.png` (bulle centrée). Vu sur la maquette : la bulle de 1.5
+  cache les Chevaucheurs de loups qu'elle cite ; la bulle choisit son côté en évitant aussi les autres éléments que nomme
+  l'étape (vérification à l'œil). En 1.2, « Ce fil » suppose la mise en forme A de la spec #159 ; une autre forme changerait
+  ce mot.
 
 **Parties préparées** : `tutoriel-tour-2` (tutoriel à l'étape 2.1, sauvegardé au début du tour 2) et `tutoriel-tour-3` (à
 l'étape 3.1), pour vérifier à l'œil les bulles du combat et de l'exploration sans rejouer le tour 1. Chaque étape est vérifiée
