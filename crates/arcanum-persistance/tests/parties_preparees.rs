@@ -313,6 +313,16 @@ fn maximal_effect_decor() -> Vec<Event> {
         ..Sandbox::default()
     }
     .events();
+    // Le deck remélangé, Promesse et Marche dessus : Tranquillité renforcée les pioche, et leurs
+    // effets renforcés, qui servent hors combat, sont proposés en répétition 2 (C13).
+    let state = events.iter().fold(GameState::default(), apply);
+    let mut order = state.deck(SOLO).to_vec();
+    let on_top = [card(Promise, 1).card(), card(March, 1).card()];
+    order.sort_by_key(|deck_card| !on_top.contains(&deck_card.card()));
+    events.push(Event::DeckReshuffled {
+        player: SOLO,
+        order,
+    });
     events.push(Event::CrystalGained {
         player: SOLO,
         color: BasicColor::Red,

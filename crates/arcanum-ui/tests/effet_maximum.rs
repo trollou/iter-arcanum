@@ -326,3 +326,18 @@ fn play_area_says_lost_repetitions() {
         "{line}"
     );
 }
+
+// Spec #6 C29 : pendant les répétitions, la ligne dit la répétition en cours et les effets déjà
+// obtenus, sans « 0 fois () ».
+#[test]
+fn play_area_line_during_repetitions() {
+    let catalog = french();
+    let line = &screen_of(&on_instinct(), &catalog).play_area[0].text;
+    assert!(line.ends_with(": Instinct : répétition 1 sur 2"), "{line}");
+    let state = done(&on_instinct(), boosted(0, None));
+    let line = &screen_of(&state, &catalog).play_area[0].text;
+    assert!(
+        line.ends_with(": Instinct : répétition 2 sur 2 · Mouvement 4"),
+        "{line}"
+    );
+}

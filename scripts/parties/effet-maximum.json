@@ -685,6 +685,82 @@
     {
       "decision": 0,
       "event": {
+        "DeckReshuffled": {
+          "player": 0,
+          "order": [
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Promise"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "ColdToughness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
         "CrystalGained": {
           "player": 0,
           "color": "Red"

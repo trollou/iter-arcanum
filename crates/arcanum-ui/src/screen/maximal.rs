@@ -31,16 +31,21 @@ pub(super) fn repetition_window(
         return None;
     }
     Some(RepetitionWindow {
-        title: catalog.format(
-            "maximal.title",
-            &[
-                ("card", &card_name(maximal.target, catalog)),
-                ("current", &maximal.current().to_string()),
-                ("total", &maximal.total.to_string()),
-            ],
-        ),
+        title: repetition_title(maximal, catalog),
         buttons,
     })
+}
+
+/// « Instinct : répétition 1 sur 2 ».
+fn repetition_title(maximal: &arcanum_core::MaximalEffect, catalog: &Catalog) -> String {
+    catalog.format(
+        "maximal.title",
+        &[
+            ("card", &card_name(maximal.target, catalog)),
+            ("current", &maximal.current().to_string()),
+            ("total", &maximal.total.to_string()),
+        ],
+    )
 }
 
 /// Le bouton d'une répétition : l'effet de l'option, comme sur la carte en main, puis ses
@@ -208,6 +213,15 @@ pub(super) fn repeated_text(card: CardId, view: &PlayerView, catalog: &Catalog) 
         .iter()
         .map(|&effect| card_option_label(maximal.target, effect, maximal.strong, None, catalog))
         .collect();
+    // Pendant les répétitions : la répétition en cours, puis les effets déjà obtenus.
+    if maximal.in_progress() {
+        let title = repetition_title(maximal, catalog);
+        return Some(if effects.is_empty() {
+            title
+        } else {
+            format!("{title} · {}", effects.join(", "))
+        });
+    }
     let line = catalog.format(
         "play_area.repeated",
         &[
