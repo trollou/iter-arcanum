@@ -305,6 +305,28 @@ fn play_area_lists_each_repetition_effect() {
     );
 }
 
+// Issue #168 : avec Concentration, la ligne nomme chaque carte renforcée et l'effet obtenu, au lieu
+// du bonus de Concentration.
+#[test]
+fn play_area_names_cards_boosted_by_concentration() {
+    let catalog = french();
+    let (march, stamina) = (card(March, 1), card(Stamina, 1));
+    let state = decor(
+        vec![effect(), card(Concentration, 1), march, stamina],
+        Vec::new(),
+    );
+    let state = done(&state, maximal(card(Concentration, 1), true));
+    let state = done(&state, boosted(0, Some((march, 0))));
+    let state = done(&state, boosted(0, Some((stamina, 0))));
+    let line = &screen_of(&state, &catalog).play_area[0].text;
+    assert!(
+        line.ends_with(
+            ": Concentration 2 fois (Marche : Mouvement 6, Endurance : Mouvement 6), détruite"
+        ),
+        "{line}"
+    );
+}
+
 // Spec #6 C14 : une répétition perdue, nombre joué et `maximal.lost` à la suite de la ligne.
 #[test]
 fn play_area_says_lost_repetitions() {

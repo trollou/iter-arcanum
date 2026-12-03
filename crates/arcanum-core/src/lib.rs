@@ -105,7 +105,7 @@ pub use skill::{
     CenterAdvantage, CommonSkillView, OwnedSkill, Skill, SkillDefinition, SkillEffect, SkillOption,
     SkillState, SkillUsage, SkillView,
 };
-pub use state::{GameState, ManaChoice, MaximalEffect, Meditation};
+pub use state::{GameState, ManaChoice, MaximalEffect, Meditation, Repetition};
 pub use tactic::{
     Tactic, TacticOrder, TacticRemoval, TacticRule, TacticSlot, TacticState, TacticView,
 };

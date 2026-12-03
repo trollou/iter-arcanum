@@ -193,7 +193,7 @@ fn maximal_effect_event(state: &mut GameState, event: &Event) {
                 && maximal.in_progress()
                 && maximal.target == *card
             {
-                maximal.effects.push(*effect);
+                maximal.effects.push(repetition(play, effect));
                 apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
             }
         }
@@ -205,6 +205,28 @@ fn maximal_effect_event(state: &mut GameState, event: &Event) {
             }
         }
         _ => {}
+    }
+}
+
+/// Une répétition jouée (issue #168) : avec Concentration renforcée, la carte renforcée et l'effet
+/// qu'elle donne, calculé comme par le moteur, plutôt que le bonus de Concentration.
+fn repetition(play: &CardPlay, effect: &Effect) -> Repetition {
+    if let (
+        CardPlay::Boosted {
+            with: Some(target), ..
+        },
+        Effect::Boost(bonus),
+    ) = (play, effect)
+        && let Some(boosted) = target.boosted_effect(*bonus)
+    {
+        return Repetition {
+            boosted: Some(target.card),
+            effect: boosted,
+        };
+    }
+    Repetition {
+        boosted: None,
+        effect: *effect,
     }
 }
 
