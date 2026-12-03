@@ -149,6 +149,11 @@ impl SaveGame {
         }
     }
 
+    /// La sauvegarde avec l'étape du tutoriel en cours, ou sans (spec #156).
+    pub fn with_tutorial(self, tutorial: Option<usize>) -> SaveGame {
+        SaveGame { tutorial, ..self }
+    }
+
     /// L'identifiant de la partie ; pour une sauvegarde qui n'en a pas, dérivé de son journal (C8).
     pub fn game_id(&self) -> GameId {
         self.game_id

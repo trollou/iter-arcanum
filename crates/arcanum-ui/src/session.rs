@@ -205,6 +205,7 @@ impl GameSession {
         session.autosaved_len = Some(session.runner.log().len());
         session.game_id = resumed.game_id;
         session.played = Duration::from_secs(resumed.played_seconds);
+        session.tutorial = resumed.tutorial;
         Ok(session)
     }
 
@@ -464,7 +465,8 @@ impl GameSession {
     ) -> Result<PathBuf, SaveError> {
         fs::create_dir_all(dir).map_err(|error| SaveError::Io(error.to_string()))?;
         let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?
-            .with_game(self.game_id.clone(), self.played_seconds());
+            .with_game(self.game_id.clone(), self.played_seconds())
+            .with_tutorial(self.tutorial);
         writer(dir, &game)
     }
 
@@ -495,6 +497,9 @@ impl GameSession {
                 self.human = resumed.human;
                 self.game_id = resumed.game_id;
                 self.played = Duration::from_secs(resumed.played_seconds);
+                // Spec #156, L2 : le tutoriel suit sa partie.
+                self.tutorial = resumed.tutorial;
+                self.tutorial_played = false;
                 self.score_recorded = false;
                 self.phase = Phase::Playing;
                 self.mode = ScreenMode::Normal;
@@ -1498,6 +1503,7 @@ struct Resumed {
     human: HumanHandle,
     game_id: GameId,
     played_seconds: u64,
+    tutorial: Option<usize>,
 }
 
 fn resume(path: &Path) -> Result<Resumed, LoadError> {
@@ -1505,12 +1511,14 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
     let game = load(path)?;
     let game_id = game.game_id();
     let played_seconds = game.played_seconds;
+    let tutorial = game.tutorial;
     let runner = game.resume(vec![Box::new(player)])?;
     Ok(Resumed {
         runner,
         human,
         game_id,
         played_seconds,
+        tutorial,
     })
 }
 
