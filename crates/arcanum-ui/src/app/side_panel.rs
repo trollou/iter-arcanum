@@ -15,8 +15,10 @@ use super::windows::{
 };
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
-    CardChoiceWindow, CellMark, Command, DummyPile, DummySection, GameScreen, HeroPortrait,
-    ImageId, ImagePaint, PILE_CELL_WIDTH, pile_cell_step,
+    AltarWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile, DummySection,
+    GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow, MeditationWindow,
+    OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow, TacticDecision,
+    TacticWindow, TokenChoice, pile_cell_step,
 };
 
 /// Portrait du héros dans le panneau (spec 065).
@@ -139,6 +141,77 @@ fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
     for line in plain {
         ui.add(egui::Label::new(line).wrap());
     }
+}
+
+/// Une fenêtre du panneau latéral à afficher (issue #166).
+enum GameWindow<'a> {
+    Offers(&'a OffersWindow),
+    /// Une fenêtre de choix de carte et son identifiant egui.
+    CardChoice(&'a CardChoiceWindow, &'static str),
+    LevelChoice(&'a LevelChoiceWindow),
+    Altar(&'a AltarWindow),
+    Crystal(&'a CrystalChoice),
+    Reclaim(&'a ReclaimWindow),
+    Token(&'a TokenChoice),
+    Repetition(&'a RepetitionWindow),
+    Tactic(&'a TacticWindow),
+    TacticDecision(&'a TacticDecision),
+    Meditation(&'a MeditationWindow),
+    Score(&'a ScoreWindow),
+}
+
+/// Les fenêtres du panneau latéral, dans l'ordre d'affichage (issue #166).
+fn game_windows<'a>(
+    screen: &'a GameScreen,
+    offers: Option<&'a OffersWindow>,
+    discard: Option<&'a CardChoiceWindow>,
+) -> [Option<GameWindow<'a>>; 18] {
+    let card = |window: &'a Option<CardChoiceWindow>, id| {
+        window
+            .as_ref()
+            .map(|window| GameWindow::CardChoice(window, id))
+    };
+    [
+        // Spec 050 : la fenêtre Offres, ouverte d'office pendant le choix d'une action avancée.
+        offers.map(GameWindow::Offers),
+        // Spec 073, issue #153 : la défausse, une fenêtre de choix de carte sans « Prendre ».
+        discard.map(|window| GameWindow::CardChoice(window, "discard_window")),
+        // Spec 045 : l'offrande à l'autel.
+        screen.altar_window.as_ref().map(GameWindow::Altar),
+        // Spec 044 : la couleur du cristal d'un dé or, avant l'artefact.
+        screen.crystal_choice.as_ref().map(GameWindow::Crystal),
+        // Spec 055 : les bannières à reprendre à la fin de la manche.
+        screen.banner_reclaim.as_ref().map(GameWindow::Reclaim),
+        // Spec 056 : le choix en attente de Rituel de sang renforcé.
+        screen.blood_ritual.as_ref().map(GameWindow::Token),
+        // Spec #6 : les répétitions de l'Effet maximum en cours.
+        screen.repetition.as_ref().map(GameWindow::Repetition),
+        // Spec 060 : le choix de la tactique, Préparation, Provisions et Longue Nuit.
+        screen.tactic_choice.as_ref().map(GameWindow::Tactic),
+        // Issue #114 : Préparation, une fenêtre de choix de carte comme les récompenses.
+        card(&screen.preparation, "preparation_window"),
+        screen
+            .tactic_decision
+            .as_ref()
+            .map(GameWindow::TacticDecision),
+        // Spec 057 : les cartes de Méditation qui attendent leur place.
+        screen.meditation.as_ref().map(GameWindow::Meditation),
+        // Spec 041 : le choix de l'artefact, à la fin du tour.
+        card(&screen.artifact_choice, "card_choice_window"),
+        // Spec 043 : le choix du sort, comme celui de l'artefact, qui passe avant.
+        card(&screen.spell_choice, "spell_window").filter(|_| screen.artifact_choice.is_none()),
+        // Spec #20 : les choix des récompenses et des effets « gagner », une à la fois.
+        card(
+            &screen.advanced_action_reward,
+            "advanced_action_reward_window",
+        ),
+        card(&screen.unit_reward, "unit_reward_window"),
+        card(&screen.gain_choice, "gain_choice_window"),
+        // Spec #20 : le niveau pair, compétence et action avancée ensemble.
+        screen.level_choice.as_ref().map(GameWindow::LevelChoice),
+        // Spec 063 : la fenêtre de fin, centrée sur le plateau de jeu.
+        screen.score_window.as_ref().map(GameWindow::Score),
+    ]
 }
 
 impl IterArcanumApp {
@@ -311,153 +384,49 @@ impl IterArcanumApp {
                 });
             });
         });
-        // Spec 050 : la fenêtre Offres, ouverte d'office pendant le choix d'une action avancée.
-        if let Some(window) = &offers {
-            let illustrations = window.columns.iter().flat_map(|column| &column.cards);
-            let thumbnails = self.thumbnails(ui.ctx(), illustrations.map(|card| card.illustration));
-            if let Some(command) = offers_window(ui.ctx(), window, &thumbnails, &self.catalog) {
+        // Issue #166 : les fenêtres, dans l'ordre d'affichage ; la dernière cliquée l'emporte.
+        for window in game_windows(screen, offers.as_ref(), discard.as_ref())
+            .into_iter()
+            .flatten()
+        {
+            if let Some(command) = self.show_window(ui.ctx(), window) {
                 clicked = Some(command);
             }
-        }
-        // Spec 073 : la fenêtre de la défausse.
-        // Issue #153 : une fenêtre de choix de carte, sans « Prendre ».
-        if let Some(window) = &discard {
-            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
-            if let Some(command) = card_choice_window(
-                ui.ctx(),
-                window,
-                "discard_window",
-                &thumbnails,
-                &self.catalog,
-            ) {
-                clicked = Some(command);
-            }
-        }
-        // Spec 045 : la fenêtre de l'offrande à l'autel.
-        if let Some(window) = &screen.altar_window
-            && let Some(command) = altar_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Spec 063 : la fenêtre de fin, centrée sur le plateau de jeu.
-        // Spec 044 : la couleur du cristal d'un dé or, avant l'artefact.
-        if let Some(window) = &screen.crystal_choice
-            && let Some(command) = crystal_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Spec 055 : les bannières à reprendre à la fin de la manche.
-        if let Some(window) = &screen.banner_reclaim
-            && let Some(command) = reclaim_window(ui.ctx(), window)
-        {
-            clicked = Some(command);
-        }
-        // Spec 056 : le choix en attente de Rituel de sang renforcé.
-        if let Some(window) = &screen.blood_ritual
-            && let Some(command) = token_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Spec #6 : les répétitions de l'Effet maximum en cours.
-        if let Some(window) = &screen.repetition
-            && let Some(command) = repetition_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Spec 060 : le choix de la tactique, Préparation, Provisions et Longue Nuit.
-        if let Some(window) = &screen.tactic_choice
-            && let Some(command) = tactic_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Issue #114 : Préparation, une fenêtre de choix de carte comme les récompenses.
-        if let Some(window) = &screen.preparation {
-            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
-            if let Some(command) = card_choice_window(
-                ui.ctx(),
-                window,
-                "preparation_window",
-                &thumbnails,
-                &self.catalog,
-            ) {
-                clicked = Some(command);
-            }
-        }
-        if let Some(window) = &screen.tactic_decision
-            && let Some(command) = tactic_decision_window(ui.ctx(), window)
-        {
-            clicked = Some(command);
-        }
-        // Spec 057 : les cartes de Méditation qui attendent leur place.
-        if let Some(window) = &screen.meditation
-            && let Some(command) = meditation_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
-        }
-        // Spec 041 : la fenêtre du choix de l'artefact, à la fin du tour.
-        if let Some(window) = &screen.artifact_choice {
-            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
-            if let Some(command) = card_choice_window(
-                ui.ctx(),
-                window,
-                "card_choice_window",
-                &thumbnails,
-                &self.catalog,
-            ) {
-                clicked = Some(command);
-            }
-        }
-        // Spec 043 : la fenêtre du choix du sort, comme celle de l'artefact, qui passe avant.
-        if screen.artifact_choice.is_none()
-            && let Some(window) = &screen.spell_choice
-        {
-            let thumbnails = self.choice_thumbnails(ui.ctx(), window);
-            if let Some(command) =
-                card_choice_window(ui.ctx(), window, "spell_window", &thumbnails, &self.catalog)
-            {
-                clicked = Some(command);
-            }
-        }
-        // Spec #20 : les fenêtres de choix des récompenses et des effets « gagner », une à la fois.
-        for (window, id) in [
-            (
-                &screen.advanced_action_reward,
-                "advanced_action_reward_window",
-            ),
-            (&screen.unit_reward, "unit_reward_window"),
-            (&screen.gain_choice, "gain_choice_window"),
-        ] {
-            if let Some(window) = window {
-                let thumbnails = self.choice_thumbnails(ui.ctx(), window);
-                if let Some(command) =
-                    card_choice_window(ui.ctx(), window, id, &thumbnails, &self.catalog)
-                {
-                    clicked = Some(command);
-                }
-            }
-        }
-        // Spec #20 : la fenêtre du niveau pair, compétence et action avancée ensemble.
-        if let Some(window) = &screen.level_choice {
-            let thumbnails = self.thumbnails(
-                ui.ctx(),
-                window
-                    .advanced_actions
-                    .iter()
-                    .map(|shown| shown.card.illustration),
-            );
-            if let Some(command) = level_choice_window(ui.ctx(), window, &thumbnails, &self.catalog)
-            {
-                clicked = Some(command);
-            }
-        }
-        if let Some(window) = &screen.score_window
-            && let Some(command) = score_window(ui.ctx(), window, &self.catalog)
-        {
-            clicked = Some(command);
         }
         if let Some(command) = clicked {
             self.client.command(command);
             ui.ctx().request_repaint();
+        }
+    }
+
+    /// Affiche une fenêtre du panneau latéral et rend la commande cliquée (issue #166).
+    fn show_window(&mut self, ctx: &egui::Context, window: GameWindow) -> Option<Command> {
+        let catalog = &self.catalog;
+        match window {
+            GameWindow::Offers(window) => {
+                let illustrations = window.columns.iter().flat_map(|column| &column.cards);
+                let thumbnails = self.thumbnails(ctx, illustrations.map(|card| card.illustration));
+                offers_window(ctx, window, &thumbnails, &self.catalog)
+            }
+            GameWindow::CardChoice(window, id) => {
+                let thumbnails = self.choice_thumbnails(ctx, window);
+                card_choice_window(ctx, window, id, &thumbnails, &self.catalog)
+            }
+            GameWindow::LevelChoice(window) => {
+                let illustrations = window.advanced_actions.iter();
+                let thumbnails =
+                    self.thumbnails(ctx, illustrations.map(|shown| shown.card.illustration));
+                level_choice_window(ctx, window, &thumbnails, &self.catalog)
+            }
+            GameWindow::Altar(window) => altar_window(ctx, window, catalog),
+            GameWindow::Crystal(window) => crystal_window(ctx, window, catalog),
+            GameWindow::Reclaim(window) => reclaim_window(ctx, window),
+            GameWindow::Token(window) => token_window(ctx, window, catalog),
+            GameWindow::Repetition(window) => repetition_window(ctx, window, catalog),
+            GameWindow::Tactic(window) => tactic_window(ctx, window, catalog),
+            GameWindow::TacticDecision(window) => tactic_decision_window(ctx, window),
+            GameWindow::Meditation(window) => meditation_window(ctx, window, catalog),
+            GameWindow::Score(window) => score_window(ctx, window, catalog),
         }
     }
 
