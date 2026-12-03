@@ -106,7 +106,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 |---|---|---|
 | Déclencher un combat (assaut, site d'aventure, monastère, ennemi errant) ; défier | p. 8 *Combat with Enemies*, 1 ; p. 6, 6.c | 030, 031, [043](../specs/043-sites-fortifies.md), [044](../specs/044-sites-d-aventure.md) |
 | Un seul combat par tour, ennemis de plusieurs cases | p. 8 *Combat with Enemies*, 2 | 030, 031, [043](../specs/043-sites-fortifies.md) |
-| Les quatre phases | p. 8 *Combat with Enemies*, 3 et 4 ; résumé p. 23 *Combat with Enemies* | 031, [070](../specs/070-combat-et-offres.md) (écran de combat) |
+| Les quatre phases | p. 8 *Combat with Enemies*, 3 et 4 ; résumé p. 23 *Combat with Enemies* | 031, [070](../specs/070-combat-et-offres.md) (écran de combat), [#130](../specs/issue-130-ecran-de-combat.md) (barre d'étapes) |
 | Effets rouges ou bleus contre les résistances au Feu ou à la Glace | p. 8 *Combat with Enemies*, 5 ; FAQ p3 ; Compendium, *Combat* Q7, S33 | [053](../specs/053-actions-avancees.md) (règle générale), [054](../specs/054-sorts.md) (résistances perdues, détruire), [055](../specs/055-artefacts.md) |
 | Pas de soin pendant un combat | p. 8 *Combat with Enemies*, 6 ; p. 11 *Wounds and Healing*, 3.d | [034](../specs/034-blessures-et-soins.md) |
 | Phase d'attaque à distance et de siège, ennemis fortifiés | p. 9 *Ranged and Siege Attack Phase* | 031, 032 (siège), [043](../specs/043-sites-fortifies.md), [070](../specs/070-combat-et-offres.md) (cible seule cochée d'office, attaque insuffisante annulée) |
