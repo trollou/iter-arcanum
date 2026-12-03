@@ -1,7 +1,11 @@
 //! Tutoriel guidé (spec #156) : la partie imposée et le script des étapes, côté client. Le
 //! moteur n'en sait rien : la session filtre les actions légales et lit la vue.
 
-use arcanum_core::{Action, GameConfig, Hero, PlayerView, Scenario};
+use arcanum_core::{
+    Action, BasicAction, BasicColor, CardPlay, CombatPhase, DeedCard, Enemy, GameConfig, Hero, Hex,
+    InProgress, ManaColor, ManaPayment, PlayerView, Scenario, SidewaysEffect, Tactic, TilePosition,
+    Unit,
+};
 
 /// Q2 : graine choisie par l'essai de faisabilité (Paysans dans l'offre, Chevaucheurs de loups à
 /// côté du village).
@@ -58,46 +62,330 @@ const fn act(
     }
 }
 
-fn any(_: &PlayerView, _: &Action) -> bool {
-    true
+// Coordonnées : docs/reference/bac-a-sable.md ; actions relevées sur la graine 4 (spec #156,
+// Départ et préconditions).
+const PORTAL: Hex = Hex::new(0, 0);
+const VILLAGE: Hex = Hex::new(2, -3);
+const WOLF_RIDERS: Hex = Hex::new(3, -3);
+const MINE: Hex = Hex::new(4, -4);
+const NEW_TILE: Hex = Hex::new(4, -5);
+
+/// Le jeu de la carte `card` de la main, si l'action en est un.
+fn play_of(action: &Action, card: BasicAction) -> Option<&CardPlay> {
+    match action {
+        Action::PlayCard { card: id, play } if id.card() == DeedCard::Basic(card) => Some(play),
+        _ => None,
+    }
+}
+
+fn in_hand(view: &PlayerView, card: BasicAction) -> bool {
+    view.hand
+        .iter()
+        .any(|id| id.card() == DeedCard::Basic(card))
+}
+
+fn basic(action: &Action, card: BasicAction, wanted: u8) -> bool {
+    matches!(play_of(action, card), Some(CardPlay::Basic { option, mana: None, .. }) if *option == wanted)
+}
+
+/// L'effet renforcé de `card`, option 0, payé par le dé de la Source de couleur `color`.
+fn strong_with_die(
+    view: &PlayerView,
+    action: &Action,
+    card: BasicAction,
+    color: BasicColor,
+) -> bool {
+    let die = view
+        .source
+        .iter()
+        .position(|mana| *mana == ManaColor::Basic(color));
+    matches!(
+        play_of(action, card),
+        Some(CardPlay::Strong { option: 0, mana: ManaPayment::Die(paid), .. })
+            if die == Some(usize::from(*paid))
+    )
+}
+
+fn sideways_influence(action: &Action, card: BasicAction) -> bool {
+    matches!(
+        play_of(action, card),
+        Some(CardPlay::Sideways(SidewaysEffect::Influence))
+    )
+}
+
+/// Le trajet case par case `steps` depuis `from`, ou en un clic jusqu'à la dernière case.
+fn walk(view: &PlayerView, action: &Action, from: Hex, steps: &[Hex]) -> bool {
+    let Some(&target) = steps.last() else {
+        return false;
+    };
+    let at = view.figure;
+    if at == Some(from) && *action == (Action::FollowRoute { to: target }) {
+        return true;
+    }
+    let path = std::iter::once(from).chain(steps.iter().copied());
+    let next = path
+        .clone()
+        .zip(steps.iter())
+        .find(|(hex, _)| Some(*hex) == at)
+        .map(|(_, next)| *next);
+    next.is_some_and(|to| *action == Action::MoveHero { to })
+}
+
+fn end_turn_keeping_cards(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::EndTurn { discard, .. } if discard.is_empty())
+}
+
+fn block_points(view: &PlayerView) -> u32 {
+    match view
+        .combat
+        .as_ref()
+        .and_then(|combat| combat.in_progress.as_ref())
+    {
+        Some(InProgress::Block { points, .. }) => {
+            points.physical + points.fire + points.ice + points.cold_fire
+        }
+        _ => 0,
+    }
+}
+
+fn attack_points(view: &PlayerView) -> u32 {
+    match view
+        .combat
+        .as_ref()
+        .and_then(|combat| combat.in_progress.as_ref())
+    {
+        Some(InProgress::Attack { points, .. }) => {
+            points.physical + points.fire + points.ice + points.cold_fire
+        }
+        _ => 0,
+    }
+}
+
+fn in_block(view: &PlayerView) -> bool {
+    matches!(
+        view.combat
+            .as_ref()
+            .and_then(|combat| combat.in_progress.as_ref()),
+        Some(InProgress::Block { .. })
+    )
+}
+
+fn in_attack(view: &PlayerView) -> bool {
+    matches!(
+        view.combat
+            .as_ref()
+            .and_then(|combat| combat.in_progress.as_ref()),
+        Some(InProgress::Attack { .. })
+    )
+}
+
+fn combat_phase(view: &PlayerView) -> Option<CombatPhase> {
+    view.combat.as_ref().map(|combat| combat.phase)
+}
+
+fn is_wolf_riders(token: arcanum_core::EnemyToken) -> bool {
+    token.enemy() == Enemy::WolfRiders
+}
+
+fn t1(_: &PlayerView, action: &Action) -> bool {
+    *action
+        == (Action::ChooseTactic {
+            tactic: Tactic::EarlyBird,
+        })
+}
+
+/// 1.3 : la première Endurance de la main, renforcée par le dé bleu.
+fn s1_3(view: &PlayerView, action: &Action) -> bool {
+    let first = view
+        .hand
+        .iter()
+        .find(|id| id.card() == DeedCard::Basic(BasicAction::Stamina));
+    matches!(action, Action::PlayCard { card, .. } if Some(card) == first)
+        && strong_with_die(view, action, BasicAction::Stamina, BasicColor::Blue)
+}
+
+/// 1.5 : l'autre Endurance, puis le trajet par (0, −1) et (1, −2), qui évite les Chevaucheurs.
+fn s1_5(view: &PlayerView, action: &Action) -> bool {
+    if in_hand(view, BasicAction::Stamina) {
+        return basic(action, BasicAction::Stamina, 0);
+    }
+    walk(
+        view,
+        action,
+        PORTAL,
+        &[Hex::new(0, -1), Hex::new(1, -2), VILLAGE],
+    )
+}
+
+fn s1_6(_: &PlayerView, action: &Action) -> bool {
+    *action == Action::Interact
+}
+
+fn s1_7(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::Threaten, 0)
+}
+
+/// 1.8 : Tranquillité, puis Source de mana, de côté pour l'Influence.
+fn s1_8(view: &PlayerView, action: &Action) -> bool {
+    if in_hand(view, BasicAction::Tranquility) {
+        sideways_influence(action, BasicAction::Tranquility)
+    } else {
+        sideways_influence(action, BasicAction::ManaDraw)
+    }
+}
+
+fn s1_9(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::RecruitUnit { unit, .. } if unit.unit == Unit::Peasants)
+}
+
+fn s2_2(_: &PlayerView, action: &Action) -> bool {
+    *action == (Action::Challenge { enemy: WOLF_RIDERS })
+}
+
+fn next_phase(_: &PlayerView, action: &Action) -> bool {
+    *action == Action::NextCombatPhase
+}
+
+fn s2_5(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::DeclareBlock { target } if is_wolf_riders(*target))
+}
+
+/// 2.6 : Endurance givrée de base, option parade de glace 3.
+fn s2_6(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::ColdToughness, 1)
+}
+
+/// 2.7 : une Rage de base, option parade 2.
+fn s2_7(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::Rage, 1)
+}
+
+/// 2.8 : les Paysans, capacité « Attaque ou Parade 2 », option parade.
+fn s2_8(_: &PlayerView, action: &Action) -> bool {
+    matches!(
+        action,
+        Action::ActivateUnit { unit, ability: 0, option: 1, .. } if unit.unit == Unit::Peasants
+    )
+}
+
+fn s2_9(_: &PlayerView, action: &Action) -> bool {
+    *action == Action::ResolveBlock
+}
+
+fn s2_11(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::DeclareAttack { targets } if targets.iter().copied().all(is_wolf_riders))
+}
+
+fn s2_12(view: &PlayerView, action: &Action) -> bool {
+    strong_with_die(view, action, BasicAction::Rage, BasicColor::Red)
+}
+
+fn s2_13(_: &PlayerView, action: &Action) -> bool {
+    *action == Action::ResolveAttack
+}
+
+fn s2_14(_: &PlayerView, action: &Action) -> bool {
+    *action == Action::EndCombat
+}
+
+fn s2_16(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::ChooseSkill { .. })
+}
+
+fn s2_17(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::GainAdvancedAction { .. })
+}
+
+fn s3_1(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::March, 0)
+}
+
+fn s3_2(_: &PlayerView, action: &Action) -> bool {
+    matches!(action, Action::Explore { position } if TilePosition::from_center(NEW_TILE) == Some(*position))
+}
+
+/// 3.4 : Marche, Célérité et Instinct pour le Mouvement, dans n'importe quel ordre ; puis la
+/// mine par le village (3, −4).
+fn s3_4(view: &PlayerView, action: &Action) -> bool {
+    let cards = [
+        BasicAction::March,
+        BasicAction::Swiftness,
+        BasicAction::Instinct,
+    ];
+    if cards.iter().any(|card| in_hand(view, *card)) {
+        return cards.iter().any(|card| basic(action, *card, 0));
+    }
+    walk(view, action, VILLAGE, &[Hex::new(3, -4), MINE])
 }
 
 /// Le script du tutoriel, dans l'ordre (spec #156, tableau « Le script »).
 pub const TUTORIAL_SCRIPT: [TutorialStep; 35] = [
     next("b1"),
-    act("t1", any, None),
+    act("t1", t1, Some(|view| view.tactic_choice.is_empty())),
     next("1_1"),
     next("1_2"),
-    act("1_3", any, None),
+    act("1_3", s1_3, Some(|view| view.move_points == 4)),
     next("1_4"),
-    act("1_5", any, None),
-    act("1_6", any, None),
-    act("1_7", any, None),
-    act("1_8", any, None),
-    act("1_9", any, None),
-    act("1_10", any, None),
+    act("1_5", s1_5, Some(|view| view.figure == Some(VILLAGE))),
+    act("1_6", s1_6, Some(|view| view.interaction.is_some())),
+    act("1_7", s1_7, Some(|view| view.influence_points == 2)),
+    act("1_8", s1_8, Some(|view| view.influence_points == 4)),
+    act(
+        "1_9",
+        s1_9,
+        Some(|view| {
+            view.units
+                .iter()
+                .any(|unit| unit.card.unit == Unit::Peasants)
+        }),
+    ),
+    act("1_10", end_turn_keeping_cards, Some(|view| view.turn >= 2)),
     next("2_1"),
-    act("2_2", any, None),
+    act("2_2", s2_2, Some(|view| view.combat.is_some())),
     next("2_3"),
-    act("2_4", any, None),
-    act("2_5", any, None),
-    act("2_6", any, None),
-    act("2_7", any, None),
-    act("2_8", any, None),
-    act("2_9", any, None),
-    act("2_10", any, None),
-    act("2_11", any, None),
-    act("2_12", any, None),
-    act("2_13", any, None),
-    act("2_14", any, None),
-    act("2_15", any, None),
-    act("2_16", any, None),
-    act("2_17", any, None),
-    act("3_1", any, None),
-    act("3_2", any, None),
+    act(
+        "2_4",
+        next_phase,
+        Some(|view| combat_phase(view) == Some(CombatPhase::Block)),
+    ),
+    act("2_5", s2_5, Some(in_block)),
+    act("2_6", s2_6, None),
+    act("2_7", s2_7, None),
+    act("2_8", s2_8, Some(|view| block_points(view) == 7)),
+    act("2_9", s2_9, Some(|view| !in_block(view))),
+    act(
+        "2_10",
+        next_phase,
+        Some(|view| combat_phase(view) == Some(CombatPhase::Attack)),
+    ),
+    act("2_11", s2_11, Some(in_attack)),
+    act("2_12", s2_12, Some(|view| attack_points(view) == 4)),
+    act(
+        "2_13",
+        s2_13,
+        Some(|view| {
+            view.combat
+                .as_ref()
+                .is_some_and(|combat| combat.enemies.iter().all(|enemy| enemy.defeated))
+        }),
+    ),
+    act(
+        "2_14",
+        s2_14,
+        Some(|view| view.combat.as_ref().is_none_or(|combat| combat.ended)),
+    ),
+    act(
+        "2_15",
+        end_turn_keeping_cards,
+        Some(|view| !view.skill_choice.is_empty()),
+    ),
+    act("2_16", s2_16, None),
+    act("2_17", s2_17, Some(|view| view.turn >= 3)),
+    act("3_1", s3_1, Some(|view| view.move_points == 2)),
+    act("3_2", s3_2, Some(|view| view.map.space(NEW_TILE).is_some())),
     next("3_3"),
-    act("3_4", any, None),
-    act("3_5", any, None),
+    act("3_4", s3_4, Some(|view| view.figure == Some(MINE))),
+    act("3_5", end_turn_keeping_cards, Some(|view| view.turn >= 4)),
     TutorialStep {
         id: "e1",
         kind: StepKind::Finish,
