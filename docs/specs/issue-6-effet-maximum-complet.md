@@ -1,6 +1,6 @@
 # #6 — Effet maximum complet
 
-- Statut : à valider
+- Statut : validée par Mathieu le 2026-12-03 (Q1 à Q3 tranchées : propositions acceptées)
 - Issue : #6 (milestone v0.3.0) ; reprise de l'issue privée 231, ligne « 092 Effet maximum complet » de `PLAN.md` (archivé)
 - Dépend de : spec 056 (Effet maximum, Q1 et Q2), spec 025 (Concentration), spec 052 (moteur d'effets, effet utilisable),
   spec 053, spec 054 (Don pour la magie), spec 024 (retour en arrière) ; toutes implémentées
@@ -303,15 +303,17 @@ Aucun : les boutons de la fenêtre sont ceux d'un choix en attente, comme Rituel
 - L'interdiction d'Effet maximum quand des Blessures non piochées pourraient empêcher la suite (fin de Compendium S9) : les
   cartes à piocher ne comptent pas (Q1).
 
+## Décisions
+
+Mathieu, 2026-12-03 (« Ok avec les propositions ») :
+
+- **Q1** : Effet maximum se joue seulement s'il existe, au moment de le jouer, un enchaînement complet de répétitions sur
+  l'état connu (main, mana, unités, offres), sans compter les pioches à venir ; une répétition rendue impossible ensuite est
+  perdue (`RepetitionsLost`). Compendium S1, S9, S32.
+- **Q2** : les bonus chiffrés sans règle du compendium (Intimidation, Récit héroïque, Bouclier de glace, Chemins de traverse
+  et Mélodie du vent de base) s'additionnent, comme Embuscade (S15) et Au cœur du combat (S27).
+- **Q3** : Apprentissage ×n permet n achats dans le tour (analogie avec Coercition impitoyable, S25).
+
 ## Questions ouvertes
 
-- **Q1 — Effet maximum jouable si toutes les répétitions le sont ?** Compendium S1, S9, S32 : on ne joue pas la combinaison si
-  on ne peut pas la terminer. Proposition : exiger, au moment de jouer, un enchaînement complet possible sur l'état connu
-  (main, mana, unités, offres) sans compter les pioches à venir ; une répétition rendue impossible ensuite est perdue. Autre
-  lecture (position « orange » du compendium, O5) : jouable dès que la première répétition l'est, les suivantes perdues si
-  impossibles. **Défaut : la proposition.**
-- **Q2 — Bonus chiffrés sans règle du compendium** (Intimidation, Récit héroïque, Bouclier de glace, Chemins de traverse et
-  Mélodie du vent de base) : additionnés comme Embuscade (S15) et Au cœur du combat (S27). Autre lecture : comptés une fois.
-  **Défaut : additionnés.**
-- **Q3 — Apprentissage ×n** : n achats dans le tour (analogie avec Coercition impitoyable, S25), ou un seul. **Défaut : n
-  achats.**
+Aucune.
