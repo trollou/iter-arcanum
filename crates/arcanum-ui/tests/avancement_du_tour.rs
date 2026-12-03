@@ -236,7 +236,10 @@ fn default_fonts_draw_progress() {
     let progress = progress_of(&on_village()).expect("avancement");
     let text = format!(
         "{} › {} {}",
-        progress.movement.label, progress.action.label, progress.tooltip
+        progress.movement.label,
+        progress.action.label,
+        // Les retours à la ligne ne sont pas des glyphes.
+        progress.tooltip.replace('\n', " ")
     );
     let found = ctx.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(14.0), &text));
     assert!(found, "{text}");

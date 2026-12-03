@@ -1746,6 +1746,17 @@
     "crystals_returned": "Crystals returned: {count}",
     "enemy_destroyed": "{enemy} destroyed"
   },
+  "turn_progress": {
+    "movement": "Movement",
+    "action": "Action",
+    "movement_current": "Movement in progress",
+    "movement_done": "Movement over",
+    "action_todo": "Action to take",
+    "action_current": "Action in progress",
+    "action_done": "Action taken",
+    "action_unavailable": "No action possible this turn",
+    "rule": "Movement comes before your action: starting it (combat, interaction, site) ends your movement."
+  },
   "menu": {
     "title": "Menu",
     "round": "Round {round}/{limit} (turn {number})",
