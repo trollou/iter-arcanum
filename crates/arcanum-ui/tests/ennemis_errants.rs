@@ -189,6 +189,7 @@ fn hover_describes_the_enemy_token() {
         [
             "Colline",
             "Rôdeurs (orques maraudeurs) : [[armor]]3 [[attack]]4 [[fame]]2",
+            RAMPAGING_HINT_FR,
         ]
     );
 
@@ -199,7 +200,41 @@ fn hover_describes_the_enemy_token() {
             "Cogneurs (orques maraudeurs) : [[armor]]3 [[attack]]4 [[fame]]4",
             "Capacités : [[brutal]]brutal",
             "Résistances : [[physical_resistance]]physique",
+            RAMPAGING_HINT_FR,
         ]
+    );
+}
+
+const RAMPAGING_HINT_FR: &str = "On n'entre pas ici. Il attaque si vous passez d'une case voisine \
+     à une autre ; depuis une case voisine, vous pouvez aussi le défier.";
+
+// Issue #158 — MKUE p. 7, 3.c et p. 8, 4.e (provoquer) ; p. 8, 4.d (défier) : l'infobulle d'un
+// ennemi errant dit qu'on n'y entre pas, et comment on l'affronte.
+#[test]
+fn hover_explains_that_a_rampaging_enemy_is_not_entered() {
+    let state = at_the_village();
+    let screen = board(&state, Some(ORCS_2), &french());
+    assert_eq!(
+        screen.hover_lines.last().map(String::as_str),
+        Some(RAMPAGING_HINT_FR)
+    );
+
+    let screen = board(&state, Some(ORCS_2), &language("en"));
+    assert_eq!(
+        screen.hover_lines.last().map(String::as_str),
+        Some(
+            "You can't move here. It attacks if you move from one adjacent space to another; \
+             from an adjacent space, you can also challenge it."
+        )
+    );
+
+    // Une case sans ennemi errant n'a pas cette ligne.
+    let screen = board(&state, Some(PLAIN_W), &french());
+    assert!(
+        !screen
+            .hover_lines
+            .iter()
+            .any(|line| line == RAMPAGING_HINT_FR)
     );
 }
 
