@@ -296,6 +296,8 @@ impl GameSession {
                 crate::tutorial::targets(step.id, &self.view())
             }
             (ScreenMode::EndingTurn(_), _) => vec![TutorialTarget::Button(Command::ConfirmEndTurn)],
+            // 2.16 : la compétence encadrée, « Prendre » dans l'offre la confirme.
+            (ScreenMode::ChoosingLevelSkill(_), _) => vec![TutorialTarget::LevelOffer],
             _ => vec![TutorialTarget::Button(Command::Play(0))],
         }
     }
