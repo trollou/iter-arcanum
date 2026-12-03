@@ -51,6 +51,35 @@ pub struct MenuBar {
     pub tile_decks: Vec<IconValue>,
     /// Le message de la dernière sauvegarde ou du dernier chargement (C9).
     pub notice: Option<String>,
+    /// Spec #159 : « Mouvement › Action », absent hors d'un tour (tactiques, fin de partie).
+    pub turn_progress: Option<TurnProgress>,
+}
+
+/// L'état d'une étape du tour (spec #159).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TurnStepState {
+    /// À venir.
+    Todo,
+    Current,
+    Done,
+    /// Action impossible ce tour (main de Blessures, annonce de fin de manche).
+    Unavailable,
+}
+
+/// Une étape du fil : son libellé et son état.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnStep {
+    pub label: String,
+    pub state: TurnStepState,
+}
+
+/// L'avancement du tour (spec #159), lu dans la vue seule.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnProgress {
+    pub movement: TurnStep,
+    pub action: TurnStep,
+    /// Les deux états, une ligne vide, puis la règle (C12).
+    pub tooltip: String,
 }
 
 pub fn menu_bar(
@@ -167,7 +196,55 @@ pub fn menu_bar(
         },
         tile_decks: tile_decks(view, catalog),
         notice: controls.notice.clone(),
+        turn_progress: turn_progress(view, catalog),
     }
+}
+
+/// Spec #159 : l'avancement du tour, lu dans la vue seule ; rien hors d'un tour (C11).
+fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
+    if view.game_end.is_some() || !view.tactic_choice.is_empty() {
+        return None;
+    }
+    // Interaction ouverte jusqu'à la fin du tour (Q4), combat pas fini, ou ennemis qui l'attendent
+    // (défi, provocation).
+    let ongoing = view.interaction.is_some()
+        || view.combat.as_ref().is_some_and(|combat| !combat.ended)
+        || (view.combat.is_none() && !view.enemies_to_fight.is_empty());
+    let finished = view.combat.is_some() || view.adventure.is_some();
+    let (action, action_key) = if ongoing {
+        (TurnStepState::Current, "turn_progress.action_current")
+    } else if finished {
+        (TurnStepState::Done, "turn_progress.action_done")
+    } else if view.turn_action_taken {
+        (
+            TurnStepState::Unavailable,
+            "turn_progress.action_unavailable",
+        )
+    } else {
+        (TurnStepState::Todo, "turn_progress.action_todo")
+    };
+    // Une carte ou une unité peut encore donner du mouvement : en cours même à zéro point.
+    let (movement, movement_key) = if view.movement_ended || ongoing || finished {
+        (TurnStepState::Done, "turn_progress.movement_done")
+    } else {
+        (TurnStepState::Current, "turn_progress.movement_current")
+    };
+    Some(TurnProgress {
+        movement: TurnStep {
+            label: catalog.text("turn_progress.movement"),
+            state: movement,
+        },
+        action: TurnStep {
+            label: catalog.text("turn_progress.action"),
+            state: action,
+        },
+        tooltip: format!(
+            "{}\n{}\n\n{}",
+            catalog.text(movement_key),
+            catalog.text(action_key),
+            catalog.text("turn_progress.rule")
+        ),
+    })
 }
 
 /// Les deux pioches ; vides toutes deux, les tuiles écartées encore révélables (spec 015, C7).

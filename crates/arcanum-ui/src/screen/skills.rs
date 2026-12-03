@@ -302,15 +302,17 @@ fn cancel_button(catalog: &Catalog) -> Button {
     }
 }
 
-/// Une carte de la main pendant le choix de la carte : « Jouer de côté : Mouvement 2 », un bouton
-/// par effet de côté ; plusieurs manas possibles (Pouvoir universel) les font choisir ensuite.
+/// Une carte de la main pendant le choix de la carte : un bouton-icône par effet de côté, l'icône
+/// puis la valeur (« <Mouvement> 2 », « <Mouvement> 3 / 4 » ; issue #150), « Jouer de côté :
+/// Mouvement 2 » en infobulle ; plusieurs manas possibles (Pouvoir universel) les font choisir
+/// ensuite.
 pub(super) fn skill_hand_card(
     card: CardId,
     targeting: &SkillTargeting,
     legal_actions: &[Action],
     catalog: &Catalog,
 ) -> HandCard {
-    let mut plays: Vec<Button> = Vec::new();
+    let mut sideways_buttons: Vec<crate::IconButton> = Vec::new();
     if let SkillTargeting::Card(choice) = targeting {
         let found: Vec<SidewaysUse> = sideways_uses(legal_actions, choice.skill, choice.option)
             .into_iter()
@@ -334,15 +336,25 @@ pub(super) fn skill_hand_card(
                 .iter()
                 .map(|&effect| effect_text(effect, catalog))
                 .collect();
-            let effect = match texts.as_slice() {
+            let label = match texts.as_slice() {
                 [first, .., last] => {
                     catalog.format("effect.or", &[("first", first), ("second", last)])
                 }
                 [only] => only.clone(),
                 [] => String::new(),
             };
-            plays.push(Button {
-                label: catalog.format("play.sideways_effect", &[("effect", &effect)]),
+            let mut values: Vec<String> = effects
+                .iter()
+                .filter_map(|&effect| sideways_amount(effect))
+                .map(|amount| amount.to_string())
+                .collect();
+            values.dedup();
+            sideways_buttons.push(crate::IconButton {
+                icon: super::hand::sideways_icon(sideways),
+                value: values.join(" / "),
+                tooltip: catalog.format("play.sideways_effect", &[("effect", &label)]),
+                label,
+                mark: None,
                 command: match same.as_slice() {
                     [only] => Command::Play(only.index),
                     _ => Command::ChooseSkillTarget(SkillChoice {
@@ -350,17 +362,16 @@ pub(super) fn skill_hand_card(
                         ..*choice
                     }),
                 },
-                shortcut: None,
             });
         }
     }
     let idle = idle_card(card, catalog);
     // Spec 073 : en mode choix, les boutons de jeu remplacent les boutons d'effet.
-    if plays.is_empty() {
+    if sideways_buttons.is_empty() {
         return idle;
     }
     HandCard {
-        plays,
+        sideways: sideways_buttons,
         basic_effects: Vec::new(),
         strong_effects: Vec::new(),
         ..idle

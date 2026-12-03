@@ -514,7 +514,8 @@ pub struct HandCard {
     /// Boutons sous la carte : effet de base, ou « Défausser » en mode choix.
     pub plays: Vec<Button>,
     /// Un bouton-icône par effet de côté légal, dans l'ordre Mouvement, Influence, Attaque,
-    /// Parade (spec 071, C14) ; vide en mode choix.
+    /// Parade (spec 071, C14) ; en mode choix, seulement ceux d'une compétence, avec leur valeur
+    /// (issue #150).
     pub sideways: Vec<crate::IconButton>,
     /// Texte de l'effet renforcé : « Renforcé : Mouvement 4 » (spec 022).
     pub strong_effect: String,

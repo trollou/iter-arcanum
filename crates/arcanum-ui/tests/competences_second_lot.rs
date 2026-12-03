@@ -8,8 +8,8 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Command, GameScreen, HandCard, ManaChoice, ScreenMode, ScreenPhase, SkillChoice, SkillLine,
-    game_screen, repository_assets_dir,
+    Command, GameScreen, HandCard, Icon, ManaChoice, ScreenMode, ScreenPhase, SkillChoice,
+    SkillLine, game_screen, repository_assets_dir,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -421,10 +421,19 @@ fn hand_card(screen: &GameScreen, card: CardId) -> HandCard {
         .unwrap_or_else(|| panic!("{card:?} en main"))
 }
 
-fn plays(card: &HandCard) -> Vec<(&str, Command)> {
-    card.plays
+/// Issue #150 : les jeux de côté d'une compétence sont des boutons-icônes, l'icône de l'effet puis
+/// sa valeur (« <icône Mouvement> 2 »), l'effet complet en infobulle.
+fn plays(card: &HandCard) -> Vec<(Icon, &str, &str, Command)> {
+    card.sideways
         .iter()
-        .map(|button| (button.label.as_str(), button.command))
+        .map(|button| {
+            (
+                button.icon,
+                button.value.as_str(),
+                button.tooltip.as_str(),
+                button.command,
+            )
+        })
         .collect()
 }
 
@@ -467,17 +476,23 @@ fn sideways_skill_button_opens_card_choice() {
         plays(&hand_card(&screen, march())),
         [
             (
+                Icon::Move,
+                "2",
                 "Jouer de côté : Mouvement 2",
                 Command::Play(index(SidewaysEffect::Move))
             ),
             (
+                Icon::Influence,
+                "2",
                 "Jouer de côté : Influence 2",
                 Command::Play(index(SidewaysEffect::Influence))
             ),
         ]
     );
+    // Les boutons de texte « Jouer de côté : … » ont disparu.
+    assert!(hand_card(&screen, march()).plays.is_empty());
     // Une Blessure ne se joue pas avec Flexibilité.
-    assert!(hand_card(&screen, wound(1)).plays.is_empty());
+    assert!(hand_card(&screen, wound(1)).sideways.is_empty());
 }
 
 // C7 — Pouvoir universel : la carte, puis le mana dans le bandeau (fenêtre du mana).
@@ -506,12 +521,16 @@ fn universal_power_chooses_mana_after_card() {
         card: Some((march(), SidewaysEffect::Move)),
     };
     let move_play = card
-        .plays
+        .sideways
         .iter()
         .find(|button| button.command == Command::ChooseSkillTarget(chosen))
         .expect("Marche jouée de côté en Mouvement, mana à choisir");
     assert_eq!(
-        move_play.label,
+        (move_play.icon, move_play.value.as_str()),
+        (Icon::Move, "3 / 4")
+    );
+    assert_eq!(
+        move_play.tooltip,
         "Jouer de côté : Mouvement 3 ou Mouvement 4"
     );
     let screen = screen_of(&state, &ScreenMode::ChoosingSkillTarget(chosen), &catalog);
@@ -581,7 +600,9 @@ fn ritual_advantage_plays_wound_sideways() {
     assert!(
         wound_plays
             .iter()
-            .any(|(label, command)| *label == "Jouer de côté : Mouvement 3"
+            .any(|(icon, value, tooltip, command)| *icon == Icon::Move
+                && *value == "3"
+                && *tooltip == "Jouer de côté : Mouvement 3"
                 && *command
                     == Command::Play(index_of(
                         &next,
@@ -595,7 +616,7 @@ fn ritual_advantage_plays_wound_sideways() {
                     ))),
         "{wound_plays:?}"
     );
-    assert!(hand_card(&screen, rage()).plays.is_empty());
+    assert!(hand_card(&screen, rage()).sideways.is_empty());
 }
 
 // --- D, F, G. Cibles ---

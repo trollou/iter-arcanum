@@ -148,8 +148,8 @@ pub(super) fn hand_card(
     }
 }
 
-/// L'icône d'un effet de côté, sur son bouton en main (spec 071).
-fn sideways_icon(effect: SidewaysEffect) -> Icon {
+/// L'icône d'un effet de côté : Mouvement, Influence, Attaque ou Parade physiques.
+pub(super) fn sideways_icon(effect: SidewaysEffect) -> Icon {
     match effect {
         SidewaysEffect::Move => Icon::Move,
         SidewaysEffect::Influence => Icon::Influence,
@@ -176,6 +176,7 @@ fn sideways_button(
         == Some(Efficiency::Halved);
     crate::IconButton {
         icon,
+        value: String::new(),
         tooltip: catalog.format("play.sideways_effect", &[("effect", &label)]),
         label,
         mark: halved.then(|| catalog.text("combat.mark.halved")),

@@ -75,6 +75,8 @@ pub struct IterArcanumApp {
     walk_start: Option<(u64, f64)>,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
     departure_start: Option<(u64, f64)>,
+    /// Spec #101 : les boutons de site vus à l'image d'avant et le début de leur appel.
+    site_call: crate::SiteCall,
     /// Spec #21 : le dernier tour du fantôme vu et l'instant où son retournement a commencé.
     dummy_flip_start: Option<(u64, f64)>,
     /// Issue #50 : facteur de ralenti des animations du plateau, 1 par défaut.
@@ -114,6 +116,7 @@ impl IterArcanumApp {
             illustrations,
             walk_start: None,
             departure_start: None,
+            site_call: crate::SiteCall::default(),
             dummy_flip_start: None,
             animation_scale: 1.0,
             assets_candidates: Vec::new(),
