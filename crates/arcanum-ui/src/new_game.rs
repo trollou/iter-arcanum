@@ -51,6 +51,8 @@ pub struct NewGameForm {
     pub dummy: bool,
     /// Spec 061, Q2 : le héros du fantôme, au hasard par défaut.
     pub dummy_hero: DummyHeroChoice,
+    /// Spec #156 : partie guidée de Première reconnaissance, cochée par défaut (C2).
+    pub tutorial: bool,
 }
 
 impl Default for NewGameForm {
@@ -64,6 +66,7 @@ impl Default for NewGameForm {
             advanced_open: false,
             dummy: true,
             dummy_hero: DummyHeroChoice::Random,
+            tutorial: true,
         }
     }
 }
@@ -515,6 +518,11 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         }),
         none: None,
     }
+}
+
+/// Spec #156 : la partie du formulaire est un tutoriel (case cochée, Première reconnaissance).
+pub fn tutorial_applies(_form: &NewGameForm) -> bool {
+    false
 }
 
 /// La configuration de la partie du formulaire : scénario sans fantôme si la case est décochée

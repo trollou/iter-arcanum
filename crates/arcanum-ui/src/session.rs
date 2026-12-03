@@ -195,6 +195,11 @@ impl GameSession {
         Ok(session)
     }
 
+    /// Spec #156 : l'étape du tutoriel en cours, `None` hors tutoriel.
+    pub fn tutorial_step(&self) -> Option<usize> {
+        None
+    }
+
     /// L'identifiant de la partie (spec #74).
     pub fn game_id(&self) -> &GameId {
         &self.game_id
@@ -764,6 +769,7 @@ impl GameSession {
             | Command::ChooseStep(_)
             | Command::ToggleAdvanced
             | Command::ToggleDummy
+            | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame
             | Command::CancelNewGame

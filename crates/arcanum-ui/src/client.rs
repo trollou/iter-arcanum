@@ -670,6 +670,7 @@ impl ClientSession {
                 form.dummy_hero = dummy_hero(form);
             }
             Command::ToggleDummy => form.dummy = !form.dummy,
+            Command::ToggleTutorial => form.tutorial = !form.tutorial,
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => form.scenario = scenario,
             Command::ChooseStep(step) => form.step = step,
