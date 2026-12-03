@@ -1,6 +1,6 @@
 # Index des règles par notion
 
-Pour trouver vite les paragraphes du livret qui traitent d'une notion, sans lire les 24 pages. Les chemins `livret/`, `faq/` et
+Pour trouver vite les paragraphes du livret qui traitent d'une notion, sans lire les 24 pages. Les chemins `livret/`, `walkthrough/`, `faq/` et
 `cartes/` de cette page partent de `../mage-knight/docs/regles/`, dans le dépôt privé voisin. Complète le sommaire par page de `livret/README.md`. Les termes sont ceux de `docs/glossaire.md` ; le terme anglais du livret est entre parenthèses quand il aide à
 chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
@@ -14,6 +14,9 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 - Quand le livret ne tranche pas, ou qu'une règle semble en contredire une autre : la FAQ officielle (`faq/README.md`, tableau
   « Ce qui sert déjà »), puis le compendium de BGG via le tableau **Compendium** en fin de page (mode d'emploi :
   `faq/compendium/README.md`). Une contradiction avec le livret devient une question ouverte pour Mathieu.
+- Le *Game Walkthrough* (`walkthrough/`, sommaire `walkthrough/README.md`) présente les règles dans l'ordre où on les rencontre en
+  jouant la Première reconnaissance : base du tutoriel guidé (Epic #97). Il explique sans faire foi ; le livret prime. Citer
+  `Walkthrough p. 8, Rampaging Enemies`.
 - Le texte des cartes, jetons et cartes de site (hors livret) est transcrit dans `cartes/` : y chercher au lieu d'ouvrir les
   scans (`grep -rn "Mana Draw" ../mage-knight/docs/regles/cartes/`).
 
@@ -95,7 +98,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 | hors périmètre (multijoueur) |
-| Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules | [063](../specs/063-premiere-reconnaissance.md) |
+| Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
 
@@ -158,7 +161,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 |---|---|---|
 | Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md), [#21](../specs/issue-21-joueur-fantome-lisible.md) (affichage) |
 | Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
-| Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
+| Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* ; déroulé commenté : `walkthrough/` (p. 1-2, 13, 16, 18-19) | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |
 | Autres scénarios | p. 19 à 22 | hors périmètre |
