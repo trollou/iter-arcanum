@@ -171,6 +171,7 @@ fn sideways_button(
         == Some(Efficiency::Halved);
     crate::IconButton {
         icon,
+        value: String::new(),
         tooltip: catalog.format("play.sideways_effect", &[("effect", &label)]),
         label,
         mark: halved.then(|| catalog.text("combat.mark.halved")),
