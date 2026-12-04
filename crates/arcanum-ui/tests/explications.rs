@@ -4,7 +4,8 @@
 
 use arcanum_core::{
     Action, Artifact, BasicAction, BasicColor, CardId, CardPlay, DeedCard, EnemyToken, Event,
-    GameContent, Hex, Scenario, SidewaysEffect, Spell, TileId, TilePosition, TimeOfDay,
+    GameContent, Hex, Scenario, SidewaysEffect, Spell, TileId, TilePosition, TimeOfDay, Unit,
+    UnitCard,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{load, save};
@@ -120,7 +121,6 @@ const TWO_A: Hex = Hex::new(6, -4);
 const TWO_A_EAST: Hex = Hex::new(7, -4);
 const TWO_A_NORTH_EAST: Hex = Hex::new(7, -5);
 const TWO_A_WEST: Hex = Hex::new(5, -4);
-const TWO_A_SOUTH_WEST: Hex = Hex::new(5, -3);
 const TWO_A_SOUTH_EAST: Hex = Hex::new(6, -3);
 const GLADE: Hex = Hex::new(1, -3);
 
@@ -132,10 +132,11 @@ fn artifact() -> CardId {
     CardId::new(DeedCard::Artifact(Artifact::RubyRing), 1)
 }
 
-/// Combat engagé depuis la plaine (2, −2) contre l'ennemi de `enemy` : Rôdeurs (attaque 4) en
-/// (3, −3), Fouisseurs en (1, −2).
+/// Depuis la plaine (2, −2), des ennemis à défier : Rôdeurs (attaque 4) en (3, −3), Fouisseurs en
+/// (1, −2) ; avec les Paysans, pour que la phase des dégâts attende la répartition (sans unité,
+/// les dégâts vont au héros sans s'y arrêter).
 fn combat_events() -> Vec<Event> {
-    sandbox(|sandbox| {
+    let mut events = sandbox(|sandbox| {
         sandbox.figure = Some(PLAIN_W);
         sandbox.hand = vec![
             card(Rage, 1),
@@ -145,7 +146,9 @@ fn combat_events() -> Vec<Event> {
             card(Promise, 1),
         ];
         sandbox.placed = vec![(prowlers(), ORCS_2), (diggers(), PLAIN_SW)];
-    })
+    });
+    events.extend(unit_events(&[UnitCard::new(Unit::Peasants, 1)], &[]));
+    events
 }
 
 fn start_combat(session: &mut GameSession, enemy: Hex) {
@@ -299,11 +302,12 @@ fn each_situation_shows_its_explanation() {
             TWO_A_SOUTH_EAST,
             &["site_glade", "site_dungeon"],
         ),
+        // L'antre, à l'ouest, est voisin de la clairière de la tuile de campagne 2.
         (
             TileId::Countryside(6),
-            TWO_A_SOUTH_WEST,
-            TWO_A_SOUTH_WEST,
-            &["site_den"],
+            TWO_A_WEST,
+            TWO_A_WEST,
+            &["site_glade", "site_den"],
         ),
     ] {
         let mut session = explained(with_tile(tile, figure));
@@ -436,12 +440,14 @@ fn combat_explanations_follow_the_phase() {
     play(&mut session, &sideways_block(card(March, 1)));
     play(&mut session, &sideways_block(card(March, 2)));
     play(&mut session, &Action::ResolveBlock);
+    // Tout est paré : pas de phase des dégâts à expliquer.
     play(&mut session, &Action::NextCombatPhase);
-    assert_eq!(shown_in_order(&mut session), [""; 0], "tout est paré");
+    let mut shown = shown_in_order(&mut session);
     if session.legal_actions().contains(&Action::NextCombatPhase) {
         play(&mut session, &Action::NextCombatPhase);
+        shown.extend(shown_in_order(&mut session));
     }
-    assert_eq!(shown_in_order(&mut session), ["combat_attack"]);
+    assert_eq!(shown, ["combat_attack"]);
 
     // Combat suivant, au tour suivant : les Fouisseurs, non parés.
     play(&mut session, &Action::EndCombat);
@@ -482,14 +488,19 @@ fn site_explanation_when_next_to_it() {
 /// C11 : donjon et tombeau partagent `site_dungeon`, antre et Sombre Terrier `site_den`.
 #[test]
 fn dungeon_and_tomb_share_an_explanation() {
-    // Tuile royaume 1 : monastère au centre, tombeau au nord-est, Sombre Terrier à l'ouest.
+    // Tuile royaume 1 : monastère au centre, tombeau au nord-est, Sombre Terrier à l'ouest. Le
+    // tombeau donne la même explication que le donjon.
     let mut session = explained(with_tile(TileId::Core(1), TWO_A_NORTH_EAST));
     assert_eq!(
         shown_in_order(&mut session),
         ["site_monastery", "site_dungeon"]
     );
+    // Le Sombre Terrier est aussi voisin de la clairière de la tuile de campagne 2.
     let mut session = explained(with_tile(TileId::Core(1), TWO_A_WEST));
-    assert_eq!(shown_in_order(&mut session), ["site_monastery", "site_den"]);
+    assert_eq!(
+        shown_in_order(&mut session),
+        ["site_monastery", "site_glade", "site_den"]
+    );
 }
 
 // ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────
@@ -529,7 +540,7 @@ fn every_explanation_has_a_text_in_both_languages() {
     assert_eq!(EXPLANATIONS.len(), 19);
     for catalog in [french(), english()] {
         for key in ["tutorial.got_it", "tutorial.explanation_title"] {
-            assert!(catalog.keys().contains(&key.to_string()), "{key}");
+            assert!(catalog.keys().contains(key), "{key}");
         }
         for explanation in &EXPLANATIONS {
             let key = format!("tutorial.explain.{}", explanation.id);

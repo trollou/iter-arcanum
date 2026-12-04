@@ -436,8 +436,11 @@ fn finishing_the_tutorial_frees_the_game() {
     assert_eq!(session.legal_actions(), []);
     session.command(Command::TutorialNext);
     assert_eq!(session.tutorial_step(), None);
-    // Spec #157 : la première explication, `round_end`, vient aussitôt ; « Compris » libère.
+    // Spec #157 : la première explication, `round_end`, vient aussitôt, puis la clairière voisine
+    // de la mine ; « Compris » libère.
     assert_eq!(session.explanation(), Some("round_end"));
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), Some("site_glade"));
     session.command(Command::TutorialNext);
     let legal = session.legal_actions();
     assert!(legal.iter().any(|a| is_card(a, Swiftness)), "{legal:?}");
@@ -467,8 +470,8 @@ fn quitting_the_tutorial_skips_explanations() {
 }
 
 /// Spec #157, C2 : après « Terminer le tutoriel », au début du tour 4, le deck est vide :
-/// `round_end`, ciblant le bouton d'annonce ; puis, la fin de manche annoncée, `new_round` et
-/// `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
+/// `round_end`, ciblant le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
+/// la fin de manche annoncée, `new_round` et `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
 #[test]
 fn round_end_follows_the_tutorial() {
     let mut session = tutorial_session();
@@ -481,6 +484,9 @@ fn round_end_follows_the_tutorial() {
         bubble(&session).targets,
         [TutorialTarget::Button(Command::OpenAnnounce)]
     );
+    session.command(Command::TutorialNext);
+    // La mine (4, −4) est voisine de la clairière magique (4, −3).
+    assert_eq!(session.explanation(), Some("site_glade"));
     session.command(Command::TutorialNext);
     assert_eq!(session.explanation(), None);
     play(&mut session, |action| *action == Action::AnnounceEndOfRound);

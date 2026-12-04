@@ -129,7 +129,9 @@ Tests de l'UI sur `GameSession` (pas d'egui), dans `arcanum-ui/tests/explication
 - **C1** — « Terminer le tutoriel » sur E1 active les explications, vides ; « Quitter le tutoriel » pendant les tours
   guidés ne les active pas (`finishing_the_tutorial_starts_explanations`, `quitting_the_tutorial_skips_explanations`).
 - **C2** — Prolongement du parcours de la spec #156 (C1, Tovak, graine 4) : après « Terminer le tutoriel », la bulle
-  affichée est `round_end`, sa cible le bouton d'annonce ; « Compris », puis annoncer la fin de la manche : `new_round`, puis `night` (`round_end_follows_the_tutorial`, `tutoriel.rs`).
+  affichée est `round_end`, sa cible le bouton d'annonce ; « Compris », puis `site_glade` (la mine (4, −4) est voisine de
+  la clairière magique (4, −3), relevé à l'implémentation) ; « Compris », puis annoncer la fin de la manche : `new_round`,
+  puis `night` (`round_end_follows_the_tutorial`, `tutoriel.rs`).
 - **C3** — Une partie sans tutoriel (case décochée, ou sauvegarde d'avant cette spec) n'affiche aucune explication, même dans
   chaque situation du tableau (`no_explanation_outside_the_tutorial`).
 - **C4** — « Quitter le tutoriel » sur une explication : plus aucune explication dans la partie, et la sauvegarde n'a plus

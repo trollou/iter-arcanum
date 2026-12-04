@@ -2262,7 +2262,30 @@
       "s3_3": "A keep, guarded by a hidden enemy, and a white crystal mine. Keeps and other sites will be explained when you meet them.",
       "s3_4": "You can keep moving after exploring. Play March, Swiftness and Instinct, then go to the mine: 2 for the village's plains, 3 for the hills.",
       "s3_5": "Mana is a volatile energy: unused, it vanishes at the end of the turn. Under some conditions, though, you can gather it or store it as crystals. Ending your turn on a mine gives a crystal of its color, which you keep in your inventory to use whenever you want. Beware: no more than 3 crystals of the same basic color, and gold and black mana can never be crystallized.",
-      "e1": "You know the essentials. Your deck is almost empty: once it is, you may announce the end of the round. Other rules will be explained as they come up. Good scouting!"
+      "e1": "You know the essentials. From now on you play freely; each new situation will be explained the first time it comes up. Good scouting!"
+    },
+    "got_it": "Got it",
+    "explanation_title": "Tutorial: first time",
+    "explain": {
+      "round_end": "Your deck is empty. At the start of such a turn you may announce the end of the round instead of playing: the cards in your hand are shuffled back without being played. You may also play this turn with the cards you have left, and announce next turn.",
+      "new_round": "A new round: your deck is shuffled with your discard pile, your units are ready again, the Source is rerolled and the offers are refreshed. Choose a new Tactic for this round.",
+      "night": "It is Night. Forest costs 5 instead of 3, desert 3 instead of 5. Gold mana can no longer be used; black mana can: it pays for the stronger effect of spells, along with the spell's color. Black dice in the Source become usable, gold dice do not.",
+      "wound": "You are wounded: a Wound has come into your hand. It cannot be played and takes up room: do not let them pile up. You can get rid of them with a Heal effect that you produce or buy in a village or a monastery. Magical glades also let you get rid of a Wound. Finally, a rest turn (no movement and no action) lets you get rid of those cluttering your hand.",
+      "combat_ranged": "Ranged attack phase: only ranged and siege attacks count. An enemy defeated now does not attack you. You will sometimes meet fortified enemies: only siege attacks are then possible. A doubly fortified enemy cannot be targeted during this phase.\nNothing to do? Go on to the next phase.",
+      "combat_block": "Block phase: choose an enemy, play blocks at least equal to its attack, then resolve. An unblocked enemy deals you all of its damage: blocking part of an attack is useless, it is all or nothing.",
+      "combat_damage": "Damage phase: split the unblocked attack between your units and your hero. Each chunk equal to your armor gives you a Wound; a wounded unit cannot be used until healed.",
+      "combat_attack": "Attack phase: reach at least an enemy's armor value to defeat it and gain its Fame. You can also use your ranged or siege attacks during this phase.",
+      "odd_level": "Odd level: your armor or your hand limit goes up, and you gain a command token to lead one more unit.",
+      "spell": "A spell: its basic effect is paid with one mana of its color. Its stronger effect can only be cast at Night, adding one black mana.",
+      "artifact": "An artifact: its basic effect is played like a card. Its stronger effect is powerful, but the artifact is then destroyed.",
+      "site_monastery": "A monastery: interact there to buy Healing (2 Influence a point), to recruit, or to buy the advanced action it offers (6 Influence). You can also try to burn it down to steal the artifact it hides: it costs you 3 Reputation and you must win a combat against the monastery's guardian.",
+      "site_mage_tower": "A mage tower, defended by a hidden fortified enemy. Assaulting it costs 1 Reputation; once conquered it gives a spell, and you can then buy more there.",
+      "site_keep": "A keep, guarded by a hidden fortified enemy. Assaulting it costs 1 Reputation; once conquered, it raises your hand limit by 1 for each keep you own when you end your turn on or next to it.",
+      "site_glade": "A magical glade: at the start of your turn it gives one mana (gold by day, black at night); ending your turn on it lets you throw away a Wound from your hand or discard pile.",
+      "site_dungeon": "A dungeon or a tomb: you go in as your action for the turn, without your units, and the fight follows Night rules. Defeating the enemy earns a spell or an artifact (dungeon), or even both (tomb).",
+      "site_den": "A monster den or spawning grounds: entering, as your action for the turn, starts a combat against one random enemy (den) or two (spawning grounds). Once defeated, they give crystals, and an artifact at the spawning grounds.",
+      "site_ruins": "Ruins: you enter them as your action for the turn. Depending on their token, you find an altar (3 mana of its color for 7 Fame) or enemies to defeat for the reward shown.",
+      "city_revealed": "You have revealed the city: that is the goal of the reconnaissance. You play one last turn, then the game ends and your Fame is scored. In other scenarios, you will usually have to conquer the cities."
     }
   }
 }
