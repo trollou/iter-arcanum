@@ -23,6 +23,7 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Entrée | Finir le tour avec les cartes cochées | Partie, en mode fin du tour, si « Finir le tour » est actif | [016](specs/016-fin-du-tour.md) |
 | Entrée | Valider l'attaque ou la parade en cours | Partie, en combat, avec une attaque ou une parade en cours, hors mode choix ; sans effet si elle ne suffit pas (bouton « Annuler ») | [031](specs/031-deroule-combat.md), [070](specs/070-combat-et-offres.md) |
 | Entrée | « Suivant » ou « Terminer le tutoriel » de la bulle | Tutoriel, étape d'explication seule (sans action attendue) | [#156](specs/issue-156-tutoriel-guide.md) |
+| Entrée | « Compris » de la bulle | Explication à la première occurrence (aucune action légale sous la bulle) | [#157](specs/issue-157-explications-premiere-fois.md) |
 | Échap | Annuler l'attaque ou la parade en cours (retour en arrière jusqu'avant « Attaquer » ou « Parer ») | Partie, en combat, attaque ou parade insuffisante (bouton « Annuler »), hors mode choix | [070](specs/070-combat-et-offres.md) |
 | Échap | Quitter le mode fin du tour sans rien faire | Partie, en mode fin du tour | [016](specs/016-fin-du-tour.md) |
 | Échap | Annuler l'annonce de la fin de la manche | Partie, en confirmation de l'annonce | [023](specs/023-fin-de-manche.md) |

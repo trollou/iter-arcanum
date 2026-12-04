@@ -424,12 +424,18 @@ fn explanation_keeps_the_screen_but_not_its_commands() {
     let Some(TutorialTarget::Button(select)) = bubble(&session).targets.first().copied() else {
         panic!("une tactique surlignée");
     };
+    let taken = |session: &GameSession| {
+        session
+            .screen(&catalog)
+            .tactic_choice
+            .is_some_and(|window| window.take.command.is_some())
+    };
     session.command(select);
-    assert!(session.screen(&catalog).tactic_prompt.is_none());
+    assert!(!taken(&session), "rien d'encadré sous la bulle");
     got_it(&mut session);
     got_it(&mut session);
     session.command(select);
-    assert!(session.screen(&catalog).tactic_prompt.is_some());
+    assert!(taken(&session));
 }
 
 /// C7 : une explication comprise ne revient plus, même quand sa situation dure ou se représente.

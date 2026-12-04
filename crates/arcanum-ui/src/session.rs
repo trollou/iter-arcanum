@@ -215,6 +215,11 @@ impl GameSession {
     /// Spec #157 : sans explication affichée, la première de la liste, pas encore comprise, dont
     /// la situation est vraie. Rien sur l'écran de fin (L3).
     fn refresh_explanation(&mut self) {
+        // Partie chargée pas encore avancée : la recherche attend la décision (run_frame).
+        if self.human.pending().is_none() {
+            self.explanation_checked = None;
+            return;
+        }
         self.explanation_checked = Some(self.runner.log().len());
         if self.explanation.is_some() || self.phase != Phase::Playing {
             return;
@@ -736,7 +741,7 @@ impl GameSession {
 
     pub fn screen(&self, catalog: &Catalog) -> GameScreen {
         // Spec #156 : l'écran se construit sur les actions filtrées par le tutoriel.
-        let legal = self.legal_actions();
+        let legal = self.shown_actions();
         let phase = match self.phase {
             Phase::Playing => ScreenPhase::Playing {
                 legal_actions: &legal,
@@ -865,7 +870,7 @@ impl GameSession {
     /// L'écran de combat, pendant un combat (spec 031). Pendant le choix d'Ailes de la nuit, les
     /// cases « cible » sont celles du sort (issue privée 258).
     pub fn combat_screen(&self, catalog: &Catalog) -> Option<CombatScreen> {
-        let legal = self.legal_actions();
+        let legal = self.shown_actions();
         let mut screen = combat_screen(
             &self.view(),
             &legal,
@@ -908,6 +913,37 @@ impl GameSession {
         }
     }
 
+    /// Les actions dont l'écran se construit : sous une explication, celles du moteur, pour que la
+    /// cible soit dessinée comme après « Compris » ; ses boutons n'agissent pas (spec #157, C6).
+    fn shown_actions(&self) -> Vec<Action> {
+        if self.explanation.is_some() {
+            self.engine_legal_actions()
+        } else {
+            self.legal_actions()
+        }
+    }
+
+    /// Spec #157, C6 : sous une explication, seules la bulle et les commandes qui ne jouent pas
+    /// agissent (sauvegarde, chargement, consultation).
+    fn blocked_by_explanation(&self, command: Command) -> bool {
+        self.explanation.is_some()
+            && !matches!(
+                command,
+                Command::TutorialNext
+                    | Command::QuitTutorial
+                    | Command::Save
+                    | Command::OpenLoad
+                    | Command::Load(_)
+                    | Command::CloseLoad
+                    | Command::OpenOffers
+                    | Command::CloseOffers
+                    | Command::OpenDiscard
+                    | Command::CloseDiscard
+                    | Command::ToggleCombatBoard
+                    | Command::CloseScore
+            )
+    }
+
     /// Actions légales du moteur, sans le filtre du tutoriel.
     fn engine_legal_actions(&self) -> Vec<Action> {
         match (self.phase, self.human.pending()) {
@@ -926,6 +962,9 @@ impl GameSession {
         // Fenêtre de chargement ouverte : seuls ses propres boutons agissent (L7).
         if self.load_entries.is_some() && !matches!(command, Command::Load(_) | Command::CloseLoad)
         {
+            return;
+        }
+        if self.blocked_by_explanation(command) {
             return;
         }
         // Spec 075, C30 : le menu du site se rouvre à l'interaction suivante.

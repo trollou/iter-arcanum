@@ -919,3 +919,50 @@ fn screen_offers_only_the_expected_payment() {
     session.run_frame();
     assert_eq!(step_id(&session), Some("s1_4"));
 }
+
+/// Spec #157, Interface : `explications-fin-de-manche` (tutoriel fini, début du tour 4 :
+/// `round_end`) et `explications-nuit` (manche 2 de Nuit, choix de la tactique : `new_round` puis
+/// `night`), sauvegardées depuis la suite du tutoriel. Régénérer avec
+/// `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel`.
+#[test]
+fn explanation_prepared_games_follow_the_tutorial() {
+    let parties = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties");
+    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "e1");
+    session.command(Command::TutorialNext);
+    let mut check = |session: &mut GameSession, name: &str, shown: &str| {
+        let path = parties.join(format!("{name}.json"));
+        if regenerate {
+            session.command(Command::Save);
+            let saved = std::fs::read_dir(dir.path())
+                .expect("dossier")
+                .map(|entry| entry.expect("entrée").path())
+                .find(|path| !path.ends_with("auto.json"))
+                .expect("sauvegarde écrite");
+            std::fs::rename(&saved, &path).expect("partie préparée écrite");
+        }
+        let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
+            panic!(
+                "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
+                path.display()
+            )
+        });
+        prepared.run_frame();
+        assert_eq!(prepared.explanation(), Some(shown), "{name}");
+        assert_eq!(
+            prepared.view(),
+            session.view(),
+            "{name} périmée : régénérer"
+        );
+    };
+    check(&mut session, "explications-fin-de-manche", "round_end");
+    session.command(Command::TutorialNext);
+    session.command(Command::TutorialNext);
+    play(&mut session, |action| *action == Action::AnnounceEndOfRound);
+    check(&mut session, "explications-nuit", "new_round");
+}
