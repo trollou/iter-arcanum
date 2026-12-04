@@ -316,7 +316,7 @@ pub fn combat_screen(
     Some(CombatScreen {
         title: catalog.text("combat.title"),
         phases,
-        phase_hint: None,
+        phase_hint: current.map(|index| catalog.text(PHASE_HINT_KEYS[index])),
         phase_button,
         board_toggle: Button {
             label: catalog.text(if choice.viewing_board {
@@ -401,6 +401,12 @@ fn damage_groups(combat: &Combat, legal_actions: &[Action], catalog: &Catalog) -
         .collect()
 }
 
+const PHASE_HINT_KEYS: [&str; 4] = [
+    "combat.phase_hint.ranged",
+    "combat.phase_hint.block",
+    "combat.phase_hint.damage",
+    "combat.phase_hint.attack",
+];
 const PHASES: [CombatPhase; 4] = [
     CombatPhase::RangedAndSiege,
     CombatPhase::Block,
@@ -1127,8 +1133,12 @@ pub const MAX_PER_ROW: usize = 3;
 /// carte (cadre non compris) et taille de la figurine, pour `available` points de large.
 /// `margin` : le cadre d'une carte, `gap` : l'espace entre deux cartes.
 pub fn enemy_grid(available: f32, remaining: usize, margin: f32, gap: f32) -> (usize, f32, f32) {
-    let _ = (available, remaining, margin, gap);
-    todo!("spec #130")
+    let fit = (((available + gap) / (MIN_CARD_WIDTH + margin + gap)).floor() as usize).max(1);
+    let per_row = fit.min(MAX_PER_ROW).min(remaining.max(1));
+    let width =
+        ((available - gap * (per_row as f32 - 1.0)) / per_row as f32 - margin).min(MAX_CARD_WIDTH);
+    let token = (width * 0.34).clamp(72.0, 150.0);
+    (per_row, width, token)
 }
 
 #[cfg(test)]

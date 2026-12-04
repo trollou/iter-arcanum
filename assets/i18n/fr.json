@@ -1260,6 +1260,13 @@
       "damage": "Phase d'assignation des dégâts",
       "attack": "Phase d'attaque"
     },
+    "phase_hint": {
+      "ranged": "Choisissez les ennemis à attaquer à distance ou par siège, ou passez à la parade.",
+      "block": "Parez un ennemi avec des cartes de Parade, ou passez : ses attaques non parées blessent.",
+      "damage": "Répartissez les dégâts des attaques non parées entre le héros et ses unités.",
+      "attack": "Choisissez les ennemis à attaquer et jouez des cartes d'Attaque."
+    },
+    "defeated_row": "Vaincus :",
     "enemy": {
       "blocked": "paré",
       "defeated": "vaincu",
