@@ -935,7 +935,7 @@ fn explanation_prepared_games_follow_the_tutorial() {
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     follow_to(&mut session, "e1");
     session.command(Command::TutorialNext);
-    let mut check = |session: &mut GameSession, name: &str, shown: &str| {
+    let check = |session: &mut GameSession, name: &str, shown: &str| {
         let path = parties.join(format!("{name}.json"));
         if regenerate {
             session.command(Command::Save);
