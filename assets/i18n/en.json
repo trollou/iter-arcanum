@@ -1260,6 +1260,13 @@
       "damage": "Assign damage phase",
       "attack": "Attack phase"
     },
+    "phase_hint": {
+      "ranged": "Choose enemies to hit with ranged or siege attacks, or move on to blocking.",
+      "block": "Block an enemy with Block cards, or move on: unblocked attacks deal damage.",
+      "damage": "Assign damage from unblocked attacks to the hero and units.",
+      "attack": "Choose enemies to attack and play Attack cards."
+    },
+    "defeated_row": "Defeated:",
     "enemy": {
       "blocked": "blocked",
       "defeated": "defeated",

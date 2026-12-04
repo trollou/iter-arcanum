@@ -583,7 +583,40 @@ fn session_selects_targets_and_enter_resolves() {
     assert!(screen.enemies[0].defeated);
 }
 
-// Spec 031 C40
+// Spec #130 C1 — MKUE p. 8, 3.
+#[test]
+fn phase_hint_says_what_to_do_in_ranged_phase() {
+    let screen = shown(&fighting(), &french());
+    assert_eq!(
+        screen.phase_hint.as_deref(),
+        Some("Choisissez les ennemis à attaquer à distance ou par siège, ou passez à la parade.")
+    );
+}
+
+// Spec #130 C2 : la phase d'assignation est automatique ici, sans unité.
+#[test]
+fn each_phase_has_its_hint() {
+    let catalog = french();
+    let state = fighting();
+    let ranged = shown(&state, &catalog).phase_hint;
+    let state = done(&state, Action::NextCombatPhase);
+    let block = shown(&state, &catalog).phase_hint;
+    let state = done(&state, Action::NextCombatPhase);
+    let attack = shown(&state, &catalog).phase_hint;
+    assert_eq!(
+        block.as_deref(),
+        Some(
+            "Parez un ennemi avec des cartes de Parade, ou passez : ses attaques non parées blessent."
+        )
+    );
+    assert_eq!(
+        attack.as_deref(),
+        Some("Choisissez les ennemis à attaquer et jouez des cartes d'Attaque.")
+    );
+    assert!(ranged.is_some() && ranged != block && block != attack);
+}
+
+// Spec 031 C40, spec #130 C3
 #[test]
 fn every_combat_key_exists_in_french() {
     for code in ["fr", "en"] {
@@ -634,6 +667,15 @@ fn every_combat_key_exists_in_french() {
         compute(&state);
         compute(&prowlers_defeated());
         compute(&done(&prowlers_defeated(), Action::EndCombat));
+        for key in [
+            "combat.phase_hint.ranged",
+            "combat.phase_hint.block",
+            "combat.phase_hint.damage",
+            "combat.phase_hint.attack",
+            "combat.defeated_row",
+        ] {
+            catalog.text(key);
+        }
         assert_eq!(catalog.gaps(), vec![], "{code}");
     }
 }

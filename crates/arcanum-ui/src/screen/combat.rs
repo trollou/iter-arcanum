@@ -21,6 +21,8 @@ pub struct CombatScreen {
     pub title: String,
     /// Les quatre phases, dans l'ordre.
     pub phases: Vec<PhaseStep>,
+    /// La phrase de la phase en cours (spec #130), absente hors des quatre phases.
+    pub phase_hint: Option<String>,
     /// « Phase suivante » ou « Terminer le combat », quand l'action est légale.
     pub phase_button: Option<Button>,
     /// « Voir le plateau », ou « Retour au combat » quand le plateau est montré.
@@ -314,6 +316,7 @@ pub fn combat_screen(
     Some(CombatScreen {
         title: catalog.text("combat.title"),
         phases,
+        phase_hint: current.map(|index| catalog.text(PHASE_HINT_KEYS[index])),
         phase_button,
         board_toggle: Button {
             label: catalog.text(if choice.viewing_board {
@@ -398,6 +401,12 @@ fn damage_groups(combat: &Combat, legal_actions: &[Action], catalog: &Catalog) -
         .collect()
 }
 
+const PHASE_HINT_KEYS: [&str; 4] = [
+    "combat.phase_hint.ranged",
+    "combat.phase_hint.block",
+    "combat.phase_hint.damage",
+    "combat.phase_hint.attack",
+];
 const PHASES: [CombatPhase; 4] = [
     CombatPhase::RangedAndSiege,
     CombatPhase::Block,
@@ -1113,4 +1122,64 @@ fn calculation(
             ("full", &full.to_string()),
         ],
     ))
+}
+
+/// Largeur de carte (cadre non compris) mini et maxi, et cartes par rangée au plus (spec #130).
+pub const MIN_CARD_WIDTH: f32 = 340.0;
+pub const MAX_CARD_WIDTH: f32 = 520.0;
+pub const MAX_PER_ROW: usize = 3;
+
+/// Mise en page des cartes d'ennemis restants (spec #130) : cartes par rangée, largeur d'une
+/// carte (cadre non compris) et taille de la figurine, pour `available` points de large.
+/// `margin` : le cadre d'une carte, `gap` : l'espace entre deux cartes.
+pub fn enemy_grid(available: f32, remaining: usize, margin: f32, gap: f32) -> (usize, f32, f32) {
+    let fit = (((available + gap) / (MIN_CARD_WIDTH + margin + gap)).floor() as usize).max(1);
+    let per_row = fit.min(MAX_PER_ROW).min(remaining.max(1));
+    let width =
+        ((available - gap * (per_row as f32 - 1.0)) / per_row as f32 - margin).min(MAX_CARD_WIDTH);
+    let token = (width * 0.34).clamp(72.0, 150.0);
+    (per_row, width, token)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    // Cadre et espacement de la maquette : 2 × 8 + 2 et 8.
+    const MARGIN: f32 = 18.0;
+    const GAP: f32 = 8.0;
+
+    // Spec #130 C4
+    #[test]
+    fn five_enemies_fill_three_per_row() {
+        let (per_row, width, token) = enemy_grid(1228.0, 5, MARGIN, GAP);
+        assert_eq!(per_row, 3);
+        assert!((width - 390.0).abs() < 10.0, "{width}");
+        assert!((token - 130.0).abs() < 8.0, "{token}");
+    }
+
+    // Spec #130 C5
+    #[test]
+    fn two_enemies_share_the_row_up_to_the_cap() {
+        let (per_row, width, token) = enemy_grid(1228.0, 2, MARGIN, GAP);
+        assert_eq!(per_row, 2);
+        assert_eq!(width, MAX_CARD_WIDTH);
+        assert_eq!(token, 150.0);
+    }
+
+    // Spec #130 C6
+    #[test]
+    fn narrow_area_keeps_one_card_per_row() {
+        let (per_row, _, token) = enemy_grid(700.0, 5, MARGIN, GAP);
+        assert_eq!(per_row, 1);
+        assert!(token >= 72.0);
+    }
+
+    // Spec #130 C7
+    #[test]
+    fn no_enemy_left_keeps_a_valid_layout() {
+        let (per_row, width, token) = enemy_grid(1228.0, 0, MARGIN, GAP);
+        assert_eq!(per_row, 1);
+        assert!(width.is_finite() && token.is_finite());
+    }
 }
