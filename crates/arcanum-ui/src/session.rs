@@ -133,6 +133,10 @@ pub struct GameSession {
     tutorial: Option<usize>,
     /// Spec #156 : une action acceptée a été jouée à l'étape en cours (étape sans condition de fin).
     tutorial_played: bool,
+    /// Spec #157 : les explications déjà comprises ; `None` hors explications.
+    explanations: Option<Vec<&'static str>>,
+    /// Spec #157 : l'explication affichée, pas encore comprise.
+    explanation: Option<&'static str>,
 }
 
 impl GameSession {
@@ -173,6 +177,8 @@ impl GameSession {
             score_recorded: false,
             tutorial: None,
             tutorial_played: false,
+            explanations: None,
+            explanation: None,
         }
     }
 
@@ -180,6 +186,22 @@ impl GameSession {
     pub fn with_tutorial(mut self) -> Self {
         self.tutorial = Some(0);
         self
+    }
+
+    /// Spec #157 : les explications actives, aucune encore vue, comme après « Terminer le
+    /// tutoriel » (pour les tests et les parties préparées).
+    pub fn with_explanations(self) -> Self {
+        self
+    }
+
+    /// Spec #157 : les explications déjà comprises, `None` hors explications.
+    pub fn explanations(&self) -> Option<&[&'static str]> {
+        self.explanations.as_deref()
+    }
+
+    /// Spec #157 : l'explication affichée, pas encore comprise.
+    pub fn explanation(&self) -> Option<&'static str> {
+        self.explanation
     }
 
     pub fn with_saves_dir(mut self, dir: Option<PathBuf>) -> Self {

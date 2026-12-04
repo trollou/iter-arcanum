@@ -436,11 +436,58 @@ fn finishing_the_tutorial_frees_the_game() {
     assert_eq!(session.legal_actions(), []);
     session.command(Command::TutorialNext);
     assert_eq!(session.tutorial_step(), None);
+    // Spec #157 : la première explication, `round_end`, vient aussitôt ; « Compris » libère.
+    assert_eq!(session.explanation(), Some("round_end"));
+    session.command(Command::TutorialNext);
     let legal = session.legal_actions();
     assert!(legal.iter().any(|a| is_card(a, Swiftness)), "{legal:?}");
     assert!(legal.iter().any(|a| matches!(a, Action::EndTurn { .. })));
     play(&mut session, |action| is_card(action, Swiftness));
     assert!(session.controls(&catalog).undo.enabled);
+}
+
+/// Spec #157, C1 : « Terminer le tutoriel » active les explications, aucune encore comprise.
+#[test]
+fn finishing_the_tutorial_starts_explanations() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    assert_eq!(session.explanations(), None, "pas pendant les tours guidés");
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanations(), Some(&[][..]));
+}
+
+/// Spec #157, C1 : « Quitter le tutoriel » pendant les tours guidés coupe aussi les explications.
+#[test]
+fn quitting_the_tutorial_skips_explanations() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_3");
+    session.command(Command::QuitTutorial);
+    assert_eq!(session.explanations(), None);
+    assert_eq!(session.explanation(), None);
+}
+
+/// Spec #157, C2 : après « Terminer le tutoriel », au début du tour 4, le deck est vide :
+/// `round_end`, ciblant le bouton d'annonce ; puis, la fin de manche annoncée, `new_round` et
+/// `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
+#[test]
+fn round_end_follows_the_tutorial() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    session.command(Command::TutorialNext);
+    let view = session.view();
+    assert_eq!((view.turn, view.round, view.deck_size), (4, 1, 0));
+    assert_eq!(session.explanation(), Some("round_end"));
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::OpenAnnounce)]
+    );
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), None);
+    play(&mut session, |action| *action == Action::AnnounceEndOfRound);
+    assert_eq!(session.view().round, 2);
+    assert_eq!(session.explanation(), Some("new_round"));
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), Some("night"));
 }
 
 /// C19 : « Quitter le tutoriel » à n'importe quelle étape : la partie continue où elle en est.
