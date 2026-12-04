@@ -1,6 +1,6 @@
 # #130 — Écran de combat mieux occupé
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-04 ; décisions en fin de spec)
 - Issue : #130 (Epic #96 Ergonomie, milestone v0.3.0)
 - Dépend de : spec 031 (écran de combat, phases), spec 070 (cartes d'ennemis, historique « Dans ce combat »), spec #14
   (socle de la figurine), issue #119 (rangée qui passe à la ligne) ; toutes implémentées
@@ -45,8 +45,8 @@ Tests dans `crates/arcanum-ui/tests/deroule_combat.rs` (C1 à C3, C8, C9) et à 
 
 **Barre d'étapes**
 
-- **C1** — En phase d'attaque à distance, `phase_hint` vaut « Choisir les ennemis à attaquer à distance ou par siège, ou
-  passer à la parade. » (`phase_hint_says_what_to_do_in_ranged_phase`) — MKUE p. 8, 3.
+- **C1** — En phase d'attaque à distance, `phase_hint` vaut « Choisissez les ennemis à attaquer à distance ou par siège, ou
+  passez à la parade. » (`phase_hint_says_what_to_do_in_ranged_phase`) — MKUE p. 8, 3.
 - **C2** — À chaque phase sa phrase : parade, assignation des dégâts, attaque (`each_phase_has_its_hint`, sur le parcours
   de `fighting()` : deux `NextCombatPhase` mènent à l'attaque, la phase d'assignation étant automatique quand aucune
   unité ne peut prendre de dégâts ; la phrase d'assignation se vérifie par `every_combat_key_exists_in_french`, C3).
@@ -109,10 +109,10 @@ Nouvelles clés (groupe `combat`, à côté de `combat.phase`) :
 
 | Clé | fr | en |
 |---|---|---|
-| `combat.phase_hint.ranged` | Choisir les ennemis à attaquer à distance ou par siège, ou passer à la parade. | Choose enemies to hit with ranged or siege attacks, or move on to blocking. |
-| `combat.phase_hint.block` | Parer un ennemi avec des cartes de Parade, ou passer : ses attaques non parées blessent. | Block an enemy with Block cards, or move on: unblocked attacks deal damage. |
-| `combat.phase_hint.damage` | Répartir les dégâts des attaques non parées entre le héros et ses unités. | Assign damage from unblocked attacks to the hero and units. |
-| `combat.phase_hint.attack` | Choisir les ennemis à attaquer et jouer des cartes d'Attaque. | Choose enemies to attack and play Attack cards. |
+| `combat.phase_hint.ranged` | Choisissez les ennemis à attaquer à distance ou par siège, ou passez à la parade. | Choose enemies to hit with ranged or siege attacks, or move on to blocking. |
+| `combat.phase_hint.block` | Parez un ennemi avec des cartes de Parade, ou passez : ses attaques non parées blessent. | Block an enemy with Block cards, or move on: unblocked attacks deal damage. |
+| `combat.phase_hint.damage` | Répartissez les dégâts des attaques non parées entre le héros et ses unités. | Assign damage from unblocked attacks to the hero and units. |
+| `combat.phase_hint.attack` | Choisissez les ennemis à attaquer et jouez des cartes d'Attaque. | Choose enemies to attack and play Attack cards. |
 | `combat.defeated_row` | Vaincus : | Defeated: |
 
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `combat.phase.ranged` à `combat.phase.attack` (« Phase
@@ -157,14 +157,15 @@ Aucun.
   reprendre ou la masquer.
 - Les valeurs des cartes d'ennemis en plus grand (armure, attaque) : la maquette ne les a pas essayées.
 
+## Décisions (Mathieu, 2026-12-04)
+
+- **Q1** — Les quatre propositions de l'issue sont gardées (cartes à la largeur, panneau à place fixe, barre d'étapes,
+  vaincus en vignettes), comme dans la maquette.
+- **Q2** — Le panneau en cours est en bas de la zone (`bas`) : à droite, cinq défenseurs ne tiennent plus sans défiler à
+  1600×900 (`captures/m130-droite-cinq.png`, contre `captures/m130-bas-cinq.png`).
+- **Q3** — L'historique « Dans ce combat » d'un ennemi vaincu passe dans l'infobulle de sa vignette.
+- **Q4** — Les phrases des phases sont à l'impératif en français (tableau des libellés) ; l'anglais l'est déjà.
+
 ## Questions ouvertes
 
-- **Q1** — Garder les quatre propositions de l'issue (cartes à la largeur, panneau à place fixe, barre d'étapes,
-  vaincus en vignettes) ? Proposition : oui, les quatre, comme dans la maquette.
-- **Q2** — Panneau en cours en bas de la zone (`bas`) ou en colonne à droite des ennemis (`droite`) ? Proposition : en
-  bas. À droite, la colonne prend 340 points : les cartes passent à 2 par rangée et cinq défenseurs ne tiennent plus sans
-  défiler à 1600×900 (`captures/m130-droite-cinq.png`, contre `captures/m130-bas-cinq.png`). En bas, il reste du vide entre
-  les cartes et le panneau avec un ou deux ennemis (`captures/m130-bas-deux.png`), mais le panneau ne bouge plus.
-- **Q3** — L'historique « Dans ce combat » d'un ennemi vaincu : dans l'infobulle de sa vignette (proposition), ou perdu
-  une fois vaincu ? La ligne « Ce tour » du panneau de droite dit déjà la gloire gagnée.
-- **Q4** — Les phrases des phases (tableau des libellés) vous conviennent-elles ?
+Aucune.
