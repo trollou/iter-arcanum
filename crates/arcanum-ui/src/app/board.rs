@@ -107,6 +107,15 @@ impl IterArcanumApp {
             .camera
             .get_or_insert_with(|| BoardCamera::initial(map, area));
 
+        // Tuile nouvellement révélée : défilement minimal pour la voir en entier (issue #182).
+        let tiles: Vec<_> = map.tiles().map(|(position, _)| position).collect();
+        if !self.seen_tiles.is_empty() {
+            for position in tiles.iter().filter(|p| !self.seen_tiles.contains(p)) {
+                camera.reveal(area, &position.hexes());
+            }
+        }
+        self.seen_tiles = tiles;
+
         // Bornes de la caméra (spec 075, C5 à C7) : elles suivent le plateau et la zone.
         let bounds = CameraBounds::of(map, area);
         if self.recenter_requested || ui.input(|input| input.key_pressed(Key::Home)) {

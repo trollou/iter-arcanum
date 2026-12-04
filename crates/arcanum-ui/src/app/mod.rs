@@ -66,6 +66,8 @@ pub struct IterArcanumApp {
     catalog: Catalog,
     /// Calculé à la première image, quand la taille de la zone est connue.
     camera: Option<BoardCamera>,
+    /// Tuiles déjà posées à la dernière image, pour cadrer la nouvelle (issue #182).
+    seen_tiles: Vec<arcanum_core::TilePosition>,
     recenter_requested: bool,
     images_dir: Option<PathBuf>,
     image_warnings: ImageWarnings,
@@ -111,6 +113,7 @@ impl IterArcanumApp {
             client,
             catalog,
             camera: None,
+            seen_tiles: Vec::new(),
             recenter_requested: false,
             images_dir,
             image_warnings: ImageWarnings::default(),
