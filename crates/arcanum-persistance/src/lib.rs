@@ -57,7 +57,7 @@ pub struct SaveGame {
     pub tutorial: Option<usize>,
     /// Spec #157 : les explications du tutoriel déjà comprises, absentes hors explications. Hors
     /// du journal : le format des événements ne change pas.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub explained: Option<Vec<String>>,
 }
 
