@@ -401,6 +401,37 @@ fn explanation_blocks_actions_until_understood() {
     assert_ne!(session.view(), before, "retour en arrière rendu");
 }
 
+/// C6 et Interface : sous une explication, l'écran garde ses boutons (la cible est visible, comme
+/// après « Compris »), mais ils n'agissent pas.
+#[test]
+fn explanation_keeps_the_screen_but_not_its_commands() {
+    let catalog = french();
+    let mut session = explained(empty_deck());
+    assert_eq!(session.explanation(), Some("round_end"));
+    let screen = session.screen(&catalog);
+    assert!(
+        screen
+            .bottom_buttons
+            .iter()
+            .any(|button| button.command == Some(Command::OpenAnnounce)),
+        "bouton d'annonce affiché"
+    );
+    session.command(Command::OpenAnnounce);
+    assert!(session.screen(&catalog).round_end_confirm.is_none());
+
+    let mut session = explained(second_round_at_night());
+    assert_eq!(session.explanation(), Some("new_round"));
+    let Some(TutorialTarget::Button(select)) = bubble(&session).targets.first().copied() else {
+        panic!("une tactique surlignée");
+    };
+    session.command(select);
+    assert!(session.screen(&catalog).tactic_prompt.is_none());
+    got_it(&mut session);
+    got_it(&mut session);
+    session.command(select);
+    assert!(session.screen(&catalog).tactic_prompt.is_some());
+}
+
 /// C7 : une explication comprise ne revient plus, même quand sa situation dure ou se représente.
 #[test]
 fn explanation_comes_once() {
@@ -520,14 +551,16 @@ fn explained_survive_save_and_load() {
         .map(|entry| entry.expect("entrée").path())
         .find(|path| !path.ends_with("auto.json"))
         .expect("sauvegarde écrite");
-    let reloaded = GameSession::from_save(&path).expect("sauvegarde lue");
+    let mut reloaded = GameSession::from_save(&path).expect("sauvegarde lue");
+    reloaded.run_frame();
     assert_eq!(reloaded.explanations(), Some(&["new_round"][..]));
     assert_eq!(reloaded.explanation(), Some("night"));
 
     let game = load(&path).expect("lue");
     let game = game.with_explained(Some(vec!["night".into(), "inconnue".into()]));
     let path = save(dir.path(), "inconnue", &game).expect("écrite");
-    let reloaded = GameSession::from_save(&path).expect("sauvegarde lue");
+    let mut reloaded = GameSession::from_save(&path).expect("sauvegarde lue");
+    reloaded.run_frame();
     assert_eq!(reloaded.explanations(), Some(&["night"][..]));
     assert_eq!(reloaded.explanation(), Some("new_round"));
 }
@@ -547,4 +580,40 @@ fn every_explanation_has_a_text_in_both_languages() {
             assert!(catalog.keys().contains(&key), "{key}");
         }
     }
+}
+
+// ── Parties préparées ───────────────────────────────────────────────────────────────────────
+
+/// Interface : `explications-combat`, combat libre engagé contre les Rôdeurs avec les Paysans :
+/// `combat_ranged` à l'ouverture, puis les autres phases. Régénérer avec
+/// `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test explications`.
+#[test]
+fn combat_prepared_game_opens_on_ranged_phase() {
+    let path = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties")
+        .join("explications-combat.json");
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = explained(combat_events()).with_saves_dir(Some(dir.path().to_path_buf()));
+    start_combat(&mut session, ORCS_2);
+    if std::env::var_os("ARCANUM_REGENERER_DOCS").is_some() {
+        session.command(Command::Save);
+        let saved = std::fs::read_dir(dir.path())
+            .expect("dossier")
+            .map(|entry| entry.expect("entrée").path())
+            .find(|path| !path.ends_with("auto.json"))
+            .expect("sauvegarde écrite");
+        std::fs::rename(&saved, &path).expect("partie préparée écrite");
+    }
+    let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
+        panic!(
+            "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test explications)",
+            path.display()
+        )
+    });
+    // L1 : l'explication se cherche à la première image de la partie chargée.
+    prepared.run_frame();
+    assert_eq!(prepared.explanation(), Some("combat_ranged"));
+    assert_eq!(prepared.view(), session.view(), "périmée : régénérer");
 }
