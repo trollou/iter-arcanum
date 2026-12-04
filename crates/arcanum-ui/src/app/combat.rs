@@ -95,13 +95,13 @@ impl IterArcanumApp {
             }
             // Spec #156, 2.3 : la barre des phases visée par le tutoriel.
             if let Some(rect) = phases {
-                super::tutorial::mark(ui.ctx(), crate::TutorialTarget::CombatPhases, rect);
+                super::tutorial::mark(ui, crate::TutorialTarget::CombatPhases, rect);
             }
             ui.add_space(16.0);
             if let Some(button) = &combat.phase_button {
                 let response =
                     shortcut_button(ui, &button.label, button.shortcut.as_deref(), &self.catalog);
-                super::tutorial::mark_command(ui.ctx(), Some(button.command), response.rect);
+                super::tutorial::mark_command(ui, Some(button.command), response.rect);
                 if response.clicked() {
                     clicked = Some(button.command);
                 }
@@ -222,7 +222,7 @@ impl IterArcanumApp {
                 if let Some(attack) = &combat.attack {
                     let response =
                         ui.add_enabled(attack.command.is_some(), egui::Button::new(&attack.label));
-                    super::tutorial::mark_command(ui.ctx(), attack.command, response.rect);
+                    super::tutorial::mark_command(ui, attack.command, response.rect);
                     if response.clicked() {
                         clicked = attack.command;
                     }
@@ -260,7 +260,7 @@ impl IterArcanumApp {
                         button.shortcut.as_deref(),
                         &self.catalog,
                     );
-                    super::tutorial::mark_command(ui.ctx(), Some(button.command), response.rect);
+                    super::tutorial::mark_command(ui, Some(button.command), response.rect);
                     if response.clicked() {
                         clicked = Some(button.command);
                     }
@@ -377,11 +377,7 @@ impl IterArcanumApp {
                                 button.shortcut.as_deref(),
                                 &self.catalog,
                             );
-                            super::tutorial::mark_command(
-                                ui.ctx(),
-                                Some(button.command),
-                                response.rect,
-                            );
+                            super::tutorial::mark_command(ui, Some(button.command), response.rect);
                             if response.clicked() {
                                 clicked = Some(button.command);
                             }

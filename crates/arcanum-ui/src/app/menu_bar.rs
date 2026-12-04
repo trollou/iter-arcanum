@@ -107,7 +107,7 @@ impl IterArcanumApp {
                 ui.separator();
                 // Spec #157 : la Source, cible de l'explication de la Nuit.
                 let line = ui.scope(|ui| source_line(ui, source, &self.catalog));
-                super::tutorial::mark(ui.ctx(), crate::TutorialTarget::Source, line.response.rect);
+                super::tutorial::mark(ui, crate::TutorialTarget::Source, line.response.rect);
                 clicked = line.inner.or(clicked);
             }
             if let Some(notice) = &bar.notice {
@@ -170,6 +170,6 @@ fn turn_progress(ui: &mut egui::Ui, progress: &TurnProgress) {
         })
         .inner;
     // Spec #156, 1.2 : le fil visé par le tutoriel.
-    super::tutorial::mark(ui.ctx(), crate::TutorialTarget::TurnProgress, response.rect);
+    super::tutorial::mark(ui, crate::TutorialTarget::TurnProgress, response.rect);
     response.on_hover_text(&progress.tooltip);
 }

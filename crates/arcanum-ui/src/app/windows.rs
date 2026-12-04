@@ -663,7 +663,7 @@ pub(super) fn tactic_window(
                     window.take.shortcut.as_deref(),
                     catalog,
                 );
-                super::tutorial::mark_command(ui.ctx(), window.take.command, take.rect);
+                super::tutorial::mark_command(ui, window.take.command, take.rect);
                 if take.clicked() {
                     clicked = window.take.command;
                 }
@@ -719,7 +719,7 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
         })
         .response;
     let response = ui.interact(response.rect, response.id.with("tactic"), Sense::click());
-    super::tutorial::mark_command(ui.ctx(), card.select, response.rect);
+    super::tutorial::mark_command(ui, card.select, response.rect);
     if card.select.is_some() {
         response
             .clone()
@@ -814,7 +814,7 @@ pub(super) fn level_choice_window(
                     });
                     // Spec #156 : les compétences, puis l'offre, visées par le tutoriel.
                     super::tutorial::mark(
-                        ui.ctx(),
+                        ui,
                         crate::TutorialTarget::LevelSkills,
                         skills.response.rect,
                     );
@@ -844,7 +844,7 @@ pub(super) fn level_choice_window(
                             egui::pos2(ui.min_rect().left(), offer_top),
                             egui::pos2(ui.min_rect().right(), ui.cursor().top()),
                         );
-                        super::tutorial::mark(ui.ctx(), crate::TutorialTarget::LevelOffer, offer);
+                        super::tutorial::mark(ui, crate::TutorialTarget::LevelOffer, offer);
                     }
                 });
         });
