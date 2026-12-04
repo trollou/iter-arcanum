@@ -1,6 +1,6 @@
 # #157 — Explication à la première occurrence
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-04)
 - Issue : #157 (Epic #97 Tutoriel et aide aux règles en jeu, milestone v0.3.0)
 - Dépend de : spec #156 (tutoriel guidé : bulle, voile, surlignage, filtre des actions, sauvegarde de l'étape)
 - Livret : MKUE p. 4 à 11 (règles expliquées, voir Règles), p. 18 (*First Reconnaissance*, fin du scénario) ; cartes de site
@@ -262,12 +262,12 @@ qui attend une partie libre sans bulle après E1 : elle en aura une, `round_end`
 Mathieu, 2026-12-04 :
 
 - **Q1** — Les quatre explications de combat au premier combat libre (à distance, parade, dégâts s'il y en a, attaque).
+- **Q2** — « Quitter le tutoriel » pendant les tours guidés coupe aussi les explications : le joueur a choisi de partir (C1).
+- **Q3** — Les 19 explications du tableau, sans ajout ni retrait.
 - Textes de `wound`, des phases de combat, `site_monastery`, `site_keep`, `site_dungeon` et `city_revealed` réécrits
-  (revue de la PR #184).
+  (revue de la PR #184), traduits en anglais. Monastère incendié : 3 points de réputation, pas d'Influence (carte de site
+  *Monastery*, *Burning a Monastery*).
 
 ## Questions ouvertes
 
-- **Q2** — « Quitter le tutoriel » pendant les tours guidés coupe aussi les explications (proposé : le joueur a choisi de
-  partir), ou passe aux explications ?
-- **Q3** — La liste des 19 explications vous convient-elle (en ajouter, en retirer) ?  Les textes (fr, en) sont à relire comme
-  ceux de la spec #156.
+Aucune.
