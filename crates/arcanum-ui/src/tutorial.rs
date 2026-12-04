@@ -418,6 +418,8 @@ pub enum TutorialTarget {
     LevelSkills,
     /// L'offre d'actions avancées de la même fenêtre.
     LevelOffer,
+    /// La Source, dans la barre de menu (spec #157).
+    Source,
     /// Un bouton, par sa commande (`Play(0)` : la seule action acceptée).
     Button(crate::Command),
 }

@@ -436,11 +436,64 @@ fn finishing_the_tutorial_frees_the_game() {
     assert_eq!(session.legal_actions(), []);
     session.command(Command::TutorialNext);
     assert_eq!(session.tutorial_step(), None);
+    // Spec #157 : la première explication, `round_end`, vient aussitôt, puis la clairière voisine
+    // de la mine ; « Compris » libère.
+    assert_eq!(session.explanation(), Some("round_end"));
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), Some("site_glade"));
+    session.command(Command::TutorialNext);
     let legal = session.legal_actions();
     assert!(legal.iter().any(|a| is_card(a, Swiftness)), "{legal:?}");
     assert!(legal.iter().any(|a| matches!(a, Action::EndTurn { .. })));
     play(&mut session, |action| is_card(action, Swiftness));
     assert!(session.controls(&catalog).undo.enabled);
+}
+
+/// Spec #157, C1 : « Terminer le tutoriel » active les explications, aucune encore comprise.
+#[test]
+fn finishing_the_tutorial_starts_explanations() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    assert_eq!(session.explanations(), None, "pas pendant les tours guidés");
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanations(), Some(&[][..]));
+}
+
+/// Spec #157, C1 : « Quitter le tutoriel » pendant les tours guidés coupe aussi les explications.
+#[test]
+fn quitting_the_tutorial_skips_explanations() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_3");
+    session.command(Command::QuitTutorial);
+    assert_eq!(session.explanations(), None);
+    assert_eq!(session.explanation(), None);
+}
+
+/// Spec #157, C2 : après « Terminer le tutoriel », au début du tour 4, le deck est vide :
+/// `round_end`, ciblant le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
+/// la fin de manche annoncée, `new_round` et `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
+#[test]
+fn round_end_follows_the_tutorial() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    session.command(Command::TutorialNext);
+    let view = session.view();
+    assert_eq!((view.turn, view.round, view.deck_size), (4, 1, 0));
+    assert_eq!(session.explanation(), Some("round_end"));
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::OpenAnnounce)]
+    );
+    session.command(Command::TutorialNext);
+    // La mine (4, −4) est voisine de la clairière magique (4, −3).
+    assert_eq!(session.explanation(), Some("site_glade"));
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), None);
+    play(&mut session, |action| *action == Action::AnnounceEndOfRound);
+    assert_eq!(session.view().round, 2);
+    assert_eq!(session.explanation(), Some("new_round"));
+    session.command(Command::TutorialNext);
+    assert_eq!(session.explanation(), Some("night"));
 }
 
 /// C19 : « Quitter le tutoriel » à n'importe quelle étape : la partie continue où elle en est.
@@ -865,4 +918,51 @@ fn screen_offers_only_the_expected_payment() {
     session.command(Command::Play(0));
     session.run_frame();
     assert_eq!(step_id(&session), Some("s1_4"));
+}
+
+/// Spec #157, Interface : `explications-fin-de-manche` (tutoriel fini, début du tour 4 :
+/// `round_end`) et `explications-nuit` (manche 2 de Nuit, choix de la tactique : `new_round` puis
+/// `night`), sauvegardées depuis la suite du tutoriel. Régénérer avec
+/// `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel`.
+#[test]
+fn explanation_prepared_games_follow_the_tutorial() {
+    let parties = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties");
+    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "e1");
+    session.command(Command::TutorialNext);
+    let check = |session: &mut GameSession, name: &str, shown: &str| {
+        let path = parties.join(format!("{name}.json"));
+        if regenerate {
+            session.command(Command::Save);
+            let saved = std::fs::read_dir(dir.path())
+                .expect("dossier")
+                .map(|entry| entry.expect("entrée").path())
+                .find(|path| !path.ends_with("auto.json"))
+                .expect("sauvegarde écrite");
+            std::fs::rename(&saved, &path).expect("partie préparée écrite");
+        }
+        let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
+            panic!(
+                "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
+                path.display()
+            )
+        });
+        prepared.run_frame();
+        assert_eq!(prepared.explanation(), Some(shown), "{name}");
+        assert_eq!(
+            prepared.view(),
+            session.view(),
+            "{name} périmée : régénérer"
+        );
+    };
+    check(&mut session, "explications-fin-de-manche", "round_end");
+    session.command(Command::TutorialNext);
+    session.command(Command::TutorialNext);
+    play(&mut session, |action| *action == Action::AnnounceEndOfRound);
+    check(&mut session, "explications-nuit", "new_round");
 }

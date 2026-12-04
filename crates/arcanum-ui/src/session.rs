@@ -18,6 +18,7 @@ use jiff::ZonedDateTime;
 
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
+use crate::explanation::EXPLANATIONS;
 use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep, TutorialTarget};
 use crate::{Button, MenuEntry, MenuItem, shortcut_label};
 use crate::{
@@ -133,6 +134,12 @@ pub struct GameSession {
     tutorial: Option<usize>,
     /// Spec #156 : une action acceptée a été jouée à l'étape en cours (étape sans condition de fin).
     tutorial_played: bool,
+    /// Spec #157 : les explications déjà comprises ; `None` hors explications.
+    explanations: Option<Vec<&'static str>>,
+    /// Spec #157 : l'explication affichée, pas encore comprise.
+    explanation: Option<&'static str>,
+    /// Spec #157 : taille du journal à la dernière recherche d'explication.
+    explanation_checked: Option<usize>,
 }
 
 impl GameSession {
@@ -173,6 +180,9 @@ impl GameSession {
             score_recorded: false,
             tutorial: None,
             tutorial_played: false,
+            explanations: None,
+            explanation: None,
+            explanation_checked: None,
         }
     }
 
@@ -180,6 +190,78 @@ impl GameSession {
     pub fn with_tutorial(mut self) -> Self {
         self.tutorial = Some(0);
         self
+    }
+
+    /// Spec #157 : les explications actives, aucune encore vue, comme après « Terminer le
+    /// tutoriel » (pour les tests et les parties préparées).
+    pub fn with_explanations(mut self) -> Self {
+        self.start_explanations(Vec::new());
+        self
+    }
+
+    /// Spec #157 : active les explications, `seen` déjà comprises, et cherche la première.
+    fn start_explanations(&mut self, seen: Vec<&'static str>) {
+        self.explanations = Some(seen);
+        self.explanation = None;
+        self.refresh_explanation();
+    }
+
+    /// Spec #157 : coupe les explications (« Quitter le tutoriel »).
+    fn stop_explanations(&mut self) {
+        self.explanations = None;
+        self.explanation = None;
+    }
+
+    /// Spec #157 : sans explication affichée, la première de la liste, pas encore comprise, dont
+    /// la situation est vraie. Rien sur l'écran de fin (L3).
+    fn refresh_explanation(&mut self) {
+        // Partie chargée pas encore avancée : la recherche attend la décision (run_frame).
+        if self.human.pending().is_none() {
+            self.explanation_checked = None;
+            return;
+        }
+        self.explanation_checked = Some(self.runner.log().len());
+        if self.explanation.is_some() || self.phase != Phase::Playing {
+            return;
+        }
+        let Some(seen) = &self.explanations else {
+            return;
+        };
+        let view = self.view();
+        if view.game_end.is_some() {
+            return;
+        }
+        let legal = self.engine_legal_actions();
+        self.explanation = EXPLANATIONS
+            .iter()
+            .find(|explanation| {
+                !seen.contains(&explanation.id) && (explanation.applies)(&view, &legal)
+            })
+            .map(|explanation| explanation.id);
+    }
+
+    /// Spec #157 : « Compris » marque l'explication vue et cherche la suivante.
+    fn understand_explanation(&mut self) {
+        if let (Some(id), Some(seen)) = (self.explanation.take(), self.explanations.as_mut()) {
+            seen.push(id);
+        }
+        self.refresh_explanation();
+    }
+
+    /// Spec #156 et #157 : une bulle du tutoriel ou une explication guide le joueur : ni retour
+    /// en arrière, ni interaction reprise.
+    fn guided(&self) -> bool {
+        self.tutorial.is_some() || self.explanation.is_some()
+    }
+
+    /// Spec #157 : les explications déjà comprises, `None` hors explications.
+    pub fn explanations(&self) -> Option<&[&'static str]> {
+        self.explanations.as_deref()
+    }
+
+    /// Spec #157 : l'explication affichée, pas encore comprise.
+    pub fn explanation(&self) -> Option<&'static str> {
+        self.explanation
     }
 
     pub fn with_saves_dir(mut self, dir: Option<PathBuf>) -> Self {
@@ -207,6 +289,9 @@ impl GameSession {
         session.game_id = resumed.game_id;
         session.played = Duration::from_secs(resumed.played_seconds);
         session.tutorial = resumed.tutorial;
+        if let Some(seen) = resumed.explained {
+            session.start_explanations(seen);
+        }
         Ok(session)
     }
 
@@ -242,7 +327,12 @@ impl GameSession {
                 self.tutorial = self.tutorial.map(|step| step + 1);
                 self.advance_tutorial();
             }
-            Some(StepKind::Finish) => self.tutorial = None,
+            // Spec #157, C1 : les explications prennent le relais.
+            Some(StepKind::Finish) => {
+                self.tutorial = None;
+                self.start_explanations(Vec::new());
+            }
+            _ if self.explanation.is_some() => self.understand_explanation(),
             _ => {}
         }
     }
@@ -250,7 +340,7 @@ impl GameSession {
     /// Spec #156, C16 : pas de retour en arrière pendant le tutoriel ; les contrôles le grisent
     /// comme au début d'un tour.
     fn undo_status(&self) -> UndoStatus {
-        if self.tutorial.is_some() {
+        if self.guided() {
             UndoStatus::NothingSinceTurnStart
         } else {
             self.runner.undo_status()
@@ -259,6 +349,9 @@ impl GameSession {
 
     /// Spec #156 : la bulle de l'étape en cours, `None` hors tutoriel.
     pub fn tutorial_bubble(&self, catalog: &Catalog) -> Option<TutorialBubble> {
+        if let Some(id) = self.explanation {
+            return Some(self.explanation_bubble(id, catalog));
+        }
         let index = self.tutorial?;
         let step = TUTORIAL_SCRIPT.get(index)?;
         let next = match step.kind {
@@ -280,13 +373,24 @@ impl GameSession {
                 command: Command::TutorialNext,
                 shortcut: shortcut_label(Shortcut::Confirm, catalog),
             }),
-            quit: Button {
-                label: catalog.text("tutorial.quit"),
-                command: Command::QuitTutorial,
-                shortcut: None,
-            },
+            quit: quit_button(catalog),
             targets: self.tutorial_targets(step),
         })
+    }
+
+    /// Spec #157 : la bulle de l'explication `id`, avec « Compris ».
+    fn explanation_bubble(&self, id: &str, catalog: &Catalog) -> TutorialBubble {
+        TutorialBubble {
+            progress: catalog.text("tutorial.explanation_title"),
+            text: catalog.text(&format!("tutorial.explain.{id}")),
+            next: Some(Button {
+                label: catalog.text("tutorial.got_it"),
+                command: Command::TutorialNext,
+                shortcut: shortcut_label(Shortcut::Confirm, catalog),
+            }),
+            quit: quit_button(catalog),
+            targets: crate::explanation::targets(id, &self.view()),
+        }
     }
 
     /// Spec #156 : la cible suit la fenêtre de choix ouverte (le dé du mana, « Finir le tour »).
@@ -404,6 +508,9 @@ impl GameSession {
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
+        if self.explanation_checked != Some(self.runner.log().len()) {
+            self.refresh_explanation();
+        }
         self.autosave();
         self.record_score();
         again
@@ -512,7 +619,12 @@ impl GameSession {
         fs::create_dir_all(dir).map_err(|error| SaveError::Io(error.to_string()))?;
         let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?
             .with_game(self.game_id.clone(), self.played_seconds())
-            .with_tutorial(self.tutorial);
+            .with_tutorial(self.tutorial)
+            .with_explained(
+                self.explanations
+                    .as_ref()
+                    .map(|seen| seen.iter().map(|id| id.to_string()).collect()),
+            );
         writer(dir, &game)
     }
 
@@ -546,6 +658,7 @@ impl GameSession {
                 // Spec #156, L2 : le tutoriel suit sa partie.
                 self.tutorial = resumed.tutorial;
                 self.tutorial_played = false;
+                self.stop_explanations();
                 self.score_recorded = false;
                 self.phase = Phase::Playing;
                 self.mode = ScreenMode::Normal;
@@ -556,6 +669,9 @@ impl GameSession {
                 self.walk_log_from = None;
                 self.departure = DepartureTracker::from_log_len(self.runner.log().len());
                 self.dummy_turn = DummyTurnTracker::from_log_len(self.runner.log().len());
+                if let Some(seen) = resumed.explained {
+                    self.start_explanations(seen);
+                }
             }
             Err(error) => {
                 log::error!(
@@ -591,8 +707,9 @@ impl GameSession {
 
     pub(crate) fn menu_bar_with(&self, state: MenuState, catalog: &Catalog) -> MenuBar {
         let mut bar = menu_bar(&self.view(), &self.controls(catalog), state, catalog);
-        // Spec #156, C19 : « Quitter le tutoriel », après les commandes de la partie.
-        if self.tutorial.is_some() {
+        // Spec #156, C19 : « Quitter le tutoriel », après les commandes de la partie ; spec #157,
+        // C4 : tant que les explications sont actives.
+        if self.tutorial.is_some() || self.explanations.is_some() {
             let at = bar
                 .items
                 .iter()
@@ -624,7 +741,7 @@ impl GameSession {
 
     pub fn screen(&self, catalog: &Catalog) -> GameScreen {
         // Spec #156 : l'écran se construit sur les actions filtrées par le tutoriel.
-        let legal = self.legal_actions();
+        let legal = self.shown_actions();
         let phase = match self.phase {
             Phase::Playing => ScreenPhase::Playing {
                 legal_actions: &legal,
@@ -753,7 +870,7 @@ impl GameSession {
     /// L'écran de combat, pendant un combat (spec 031). Pendant le choix d'Ailes de la nuit, les
     /// cases « cible » sont celles du sort (issue privée 258).
     pub fn combat_screen(&self, catalog: &Catalog) -> Option<CombatScreen> {
-        let legal = self.legal_actions();
+        let legal = self.shown_actions();
         let mut screen = combat_screen(
             &self.view(),
             &legal,
@@ -778,6 +895,10 @@ impl GameSession {
     /// Actions légales offertes au joueur humain ; vide sans décision en attente. Pendant le
     /// tutoriel, seules celles qu'accepte l'étape en cours (spec #156, C9, C10).
     pub fn legal_actions(&self) -> Vec<Action> {
+        // Spec #157, C6 : rien sous une explication.
+        if self.explanation.is_some() {
+            return Vec::new();
+        }
         let legal = self.engine_legal_actions();
         match self.tutorial().map(|step| step.kind) {
             None => legal,
@@ -790,6 +911,37 @@ impl GameSession {
             }
             Some(StepKind::Next | StepKind::Finish) => Vec::new(),
         }
+    }
+
+    /// Les actions dont l'écran se construit : sous une explication, celles du moteur, pour que la
+    /// cible soit dessinée comme après « Compris » ; ses boutons n'agissent pas (spec #157, C6).
+    fn shown_actions(&self) -> Vec<Action> {
+        if self.explanation.is_some() {
+            self.engine_legal_actions()
+        } else {
+            self.legal_actions()
+        }
+    }
+
+    /// Spec #157, C6 : sous une explication, seules la bulle et les commandes qui ne jouent pas
+    /// agissent (sauvegarde, chargement, consultation).
+    fn blocked_by_explanation(&self, command: Command) -> bool {
+        self.explanation.is_some()
+            && !matches!(
+                command,
+                Command::TutorialNext
+                    | Command::QuitTutorial
+                    | Command::Save
+                    | Command::OpenLoad
+                    | Command::Load(_)
+                    | Command::CloseLoad
+                    | Command::OpenOffers
+                    | Command::CloseOffers
+                    | Command::OpenDiscard
+                    | Command::CloseDiscard
+                    | Command::ToggleCombatBoard
+                    | Command::CloseScore
+            )
     }
 
     /// Actions légales du moteur, sans le filtre du tutoriel.
@@ -810,6 +962,9 @@ impl GameSession {
         // Fenêtre de chargement ouverte : seuls ses propres boutons agissent (L7).
         if self.load_entries.is_some() && !matches!(command, Command::Load(_) | Command::CloseLoad)
         {
+            return;
+        }
+        if self.blocked_by_explanation(command) {
             return;
         }
         // Spec 075, C30 : le menu du site se rouvre à l'interaction suivante.
@@ -851,7 +1006,7 @@ impl GameSession {
                 self.human.submit(index);
             }
             Command::Undo => {
-                if !self.in_mode() && self.tutorial.is_none() && self.runner.undo().is_ok() {
+                if !self.in_mode() && !self.guided() && self.runner.undo().is_ok() {
                     self.log_epoch += 1;
                     self.phase = Phase::Playing;
                     self.notice = None;
@@ -898,7 +1053,7 @@ impl GameSession {
             Command::ToggleSiteMenu => {
                 // Spec #156, C16 : pendant le tutoriel, replier ne reprend pas l'interaction.
                 if !self.site_menu_folded
-                    && self.tutorial.is_none()
+                    && !self.guided()
                     && self.runner.cancel_untouched_interaction()
                 {
                     self.phase = Phase::Playing;
@@ -911,7 +1066,7 @@ impl GameSession {
                 self.combat.viewing_board = !self.combat.viewing_board;
             }
             // Spec 070 : revenir en arrière tant que la parade, ou l'attaque, est en cours.
-            Command::CancelBlock | Command::CancelAttack if self.tutorial.is_none() => {
+            Command::CancelBlock | Command::CancelAttack if !self.guided() => {
                 let block = command == Command::CancelBlock;
                 while self
                     .view()
@@ -928,7 +1083,10 @@ impl GameSession {
             }
             Command::CancelBlock | Command::CancelAttack => {}
             Command::TutorialNext => self.tutorial_next(),
-            Command::QuitTutorial => self.tutorial = None,
+            Command::QuitTutorial => {
+                self.tutorial = None;
+                self.stop_explanations();
+            }
             Command::CloseScore => self.score_closed = true,
             // Fenêtre de nouvelle partie : traitée par `ClientSession` (spec 065).
             Command::OpenNewGame
@@ -1228,10 +1386,11 @@ impl GameSession {
         }
         // Spec #156 : Entrée vaut « Suivant » ou « Terminer le tutoriel » de la bulle.
         if shortcut == Shortcut::Confirm
-            && matches!(
-                self.tutorial().map(|step| step.kind),
-                Some(StepKind::Next | StepKind::Finish)
-            )
+            && (self.explanation.is_some()
+                || matches!(
+                    self.tutorial().map(|step| step.kind),
+                    Some(StepKind::Next | StepKind::Finish)
+                ))
         {
             self.command(Command::TutorialNext);
             return;
@@ -1581,6 +1740,8 @@ struct Resumed {
     game_id: GameId,
     played_seconds: u64,
     tutorial: Option<usize>,
+    /// Spec #157 : les explications comprises, identifiants inconnus écartés (C13).
+    explained: Option<Vec<&'static str>>,
 }
 
 fn resume(path: &Path) -> Result<Resumed, LoadError> {
@@ -1589,6 +1750,11 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
     let game_id = game.game_id();
     let played_seconds = game.played_seconds;
     let tutorial = game.tutorial;
+    let explained = game.explained.as_ref().map(|ids| {
+        ids.iter()
+            .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
+            .collect()
+    });
     let runner = game.resume(vec![Box::new(player)])?;
     Ok(Resumed {
         runner,
@@ -1596,7 +1762,17 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
         game_id,
         played_seconds,
         tutorial,
+        explained,
     })
+}
+
+/// « Quitter le tutoriel » de la bulle (specs #156 et #157).
+fn quit_button(catalog: &Catalog) -> Button {
+    Button {
+        label: catalog.text("tutorial.quit"),
+        command: Command::QuitTutorial,
+        shortcut: None,
+    }
 }
 
 fn started_config(runner: &GameRunner) -> Option<GameConfig> {

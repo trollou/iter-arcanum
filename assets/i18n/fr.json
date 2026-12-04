@@ -2262,7 +2262,30 @@
       "s3_3": "Une forteresse, gardée par un ennemi caché, et une mine de cristal blanc. Les forteresses et les autres sites s'expliqueront quand vous les rencontrerez.",
       "s3_4": "Vous pouvez continuer à vous déplacer après avoir exploré. Jouez Marche, Célérité et Instinct, puis allez à la mine : 2 pour la plaine du village, 3 pour la colline.",
       "s3_5": "Le mana est une énergie volatile : inutilisé, il disparaît à la fin du tour. Sous certaines conditions, on peut cependant en récolter ou en stocker sous forme de cristaux. Finir le tour sur une mine donne un cristal de sa couleur, que vous gardez dans votre inventaire pour vous en servir au moment voulu. Attention : pas plus de 3 cristaux d'une même couleur fondamentale, et les manas or et noir ne se cristallisent jamais.",
-      "e1": "Vous connaissez l'essentiel. Votre deck est presque vide : quand il le sera, vous pourrez annoncer la fin de la manche. Les autres règles s'expliqueront quand elles se présenteront. Bonne reconnaissance !"
+      "e1": "Vous connaissez l'essentiel. La suite est libre ; chaque situation nouvelle vous sera expliquée la première fois. Bonne reconnaissance !"
+    },
+    "got_it": "Compris",
+    "explanation_title": "Tutoriel : première fois",
+    "explain": {
+      "round_end": "Votre deck est vide. Au début d'un tel tour, vous pouvez annoncer la fin de la manche au lieu de jouer : vos cartes en main sont remélangées sans être jouées. Vous pouvez aussi jouer ce tour avec les cartes qui vous restent, et annoncer au tour suivant.",
+      "new_round": "Nouvelle manche : votre deck est remélangé avec votre défausse, vos unités sont prêtes à nouveau, la Source est relancée et les offres renouvelées. Choisissez une nouvelle tactique pour cette manche.",
+      "night": "C'est la Nuit. La forêt coûte 5 au lieu de 3, le désert 3 au lieu de 5. Le mana or ne sert plus ; le mana noir, oui : il paie l'effet renforcé des sorts, avec la couleur du sort. Les dés noirs de la Source deviennent utilisables, les dés or non.",
+      "wound": "Vous êtes blessé : une Blessure est arrivée dans votre main. Elle ne se joue pas et occupe une place : ne les laissez pas s'accumuler. Vous pouvez vous en débarrasser grâce à un effet de Soin que vous produirez ou achèterez dans un village ou un monastère. Les clairières magiques permettent également de se débarrasser d'une Blessure. Enfin, un tour de repos (sans déplacement ni action) vous permettra également de vous débarrasser de celles qui encombrent votre main.",
+      "combat_ranged": "Phase des attaques à distance : seules les attaques à distance et de siège comptent. Un ennemi vaincu maintenant ne vous attaque pas. Vous rencontrerez parfois des ennemis fortifiés : seules les attaques de siège seront alors possibles. Si l'ennemi est doublement fortifié, il ne peut pas être ciblé pendant cette phase.\nRien à faire ? Passez à la phase suivante.",
+      "combat_block": "Phase de parade : choisissez un ennemi, jouez des parades au moins égales à son attaque, puis validez. Un ennemi non paré vous infligera l'intégralité de ses dégâts : parer partiellement une attaque ne sert donc à rien, c'est tout ou rien.",
+      "combat_damage": "Phase des dégâts : répartissez l'attaque non parée entre vos unités et votre héros. Chaque tranche égale à votre armure vous donne une Blessure ; une unité blessée ne sert plus avant d'être soignée.",
+      "combat_attack": "Phase d'attaque : atteignez au moins la valeur d'armure d'un ennemi pour le vaincre et gagner sa gloire. Vous pouvez aussi utiliser vos attaques à distance ou de siège pendant cette phase.",
+      "odd_level": "Niveau impair : votre armure ou votre limite de main augmente, et vous gagnez un jeton de commandement pour diriger une unité de plus.",
+      "spell": "Un sort : son effet de base se paie avec un mana de sa couleur. Son effet renforcé ne se lance que la Nuit, en ajoutant un mana noir.",
+      "artifact": "Un artefact : son effet de base se joue comme une carte. Son effet renforcé est puissant, mais l'artefact est alors détruit.",
+      "site_monastery": "Un monastère : on y interagit pour acheter du Soin (2 Influence le point), recruter, ou acheter l'action avancée qu'il propose (6 Influence). Vous pouvez aussi tenter de l'incendier pour voler l'artefact qu'il cache : il vous en coûtera 3 points de réputation et vous devrez remporter un combat contre le gardien du monastère.",
+      "site_mage_tower": "Une tour de mage, défendue par un ennemi caché et fortifié. L'assaillir coûte 1 de réputation ; conquise, elle donne un sort, puis on peut y en acheter.",
+      "site_keep": "Une forteresse, gardée par un ennemi caché et fortifié. L'assaillir coûte 1 de réputation ; conquise, elle augmente votre limite de main de 1 par forteresse possédée quand vous finissez votre tour dessus ou à côté.",
+      "site_glade": "Une clairière magique : au début de votre tour, elle donne un mana (or le jour, noir la nuit) ; finir le tour dessus permet de jeter une Blessure de la main ou de la défausse.",
+      "site_dungeon": "Un donjon ou un tombeau : on y entre comme action du tour, sans ses unités, et le combat s'y joue avec les règles de la Nuit. Vaincre l'ennemi rapporte un sort ou un artefact (donjon), voire les deux (tombeau).",
+      "site_den": "Un antre ou un Sombre Terrier : y entrer, comme action du tour, déclenche un combat contre un ennemi (antre) ou deux (Sombre Terrier) tirés au hasard. Vaincus, ils rapportent des cristaux, et un artefact au Sombre Terrier.",
+      "site_ruins": "Des ruines : on y entre comme action du tour. Selon leur jeton, on y trouve un autel (3 mana de sa couleur pour 7 gloire) ou des ennemis à vaincre pour la récompense indiquée.",
+      "city_revealed": "Vous avez révélé la cité : c'est le but de la reconnaissance. Vous jouez encore un dernier tour, puis la partie se termine et votre gloire est comptée. Dans d'autres scénarios, il faudra généralement conquérir les cités."
     }
   }
 }

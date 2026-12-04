@@ -12,6 +12,7 @@ mod departure;
 mod desktop_entry;
 mod dummy_turn;
 mod enemy_text;
+mod explanation;
 mod frame;
 mod human;
 mod icon;
@@ -64,6 +65,7 @@ pub use desktop_entry::{
     install_desktop_entry, theme_icon_path,
 };
 pub use enemy_text::{token_lines, token_name, token_names, token_values};
+pub use explanation::{EXPLANATIONS, Explanation};
 pub use frame::{FrameOutcome, FrameReport, MAX_STEPS_PER_FRAME, run_frame, run_frame_limited};
 pub use human::{HumanHandle, HumanPlayer, HumanRequest, human_player};
 pub use icon::{

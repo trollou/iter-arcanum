@@ -423,3 +423,20 @@ fn save_without_tutorial_has_no_field() {
     let path = save(dir.path(), "tutoriel", &game).expect("sauvegarde écrite");
     assert_eq!(load(&path).expect("lue").tutorial, Some(12));
 }
+
+// Spec #157 C13 : hors explications, la sauvegarde n'a pas le champ ; sans le champ, pas
+// d'explications ; avec, les identifiants reviennent tels quels.
+#[test]
+fn save_without_explanations_has_no_field() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let (runner, _) = played(9, 30);
+    let path = save(dir.path(), "partie", &saved(&runner)).expect("sauvegarde écrite");
+    let text = fs::read_to_string(&path).expect("lue");
+    assert!(!text.contains("explained"), "{text}");
+    assert_eq!(load(&path).expect("lue").explained, None);
+
+    let ids = vec!["round_end".to_string(), "night".to_string()];
+    let game = saved(&runner).with_explained(Some(ids.clone()));
+    let path = save(dir.path(), "explications", &game).expect("sauvegarde écrite");
+    assert_eq!(load(&path).expect("lue").explained, Some(ids));
+}
