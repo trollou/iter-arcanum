@@ -31,6 +31,9 @@ En local (Linux, fil cloud) : `cargo build -p arcanum-ui --release`, puis
 ## Faire une release `X.Y.0`
 
 1. Sur `main`, par une PR : `version = "X.Y.0"` dans `[workspace.package]` de `Cargo.toml` (au lieu de `X.Y.0-dev`, D2).
+   La même PR relit le **README** (en anglais) : la version (« at version X.Y.0 »), « What you can do today » et
+   « Getting started » pour les nouveautés de la version, et retire les avertissements devenus faux (ex. l'absence de
+   tutoriel, retirée à la v0.3.0).
 2. Tag de test : `git tag vX.Y.0-rc.1 && git push origin vX.Y.0-rc.1` sur le commit fusionné. La release est publiée
    aussitôt, marquée « pre-release » (D3). Télécharger les archives et les essayer ; un défaut se corrige par une PR,
    puis `-rc.2`, etc.
@@ -47,8 +50,12 @@ En local (Linux, fil cloud) : `cargo build -p arcanum-ui --release`, puis
    fusionnées, une capture si la version change ce qu'on voit, lien vers `releases/tag/vX.Y.0`), en copiant le billet
    précédent ; il l'ajoute en tête de `site/blog/index.html`, des « News » de `site/index.html` (trois derniers billets
    seulement) et de `site/feed.xml` (nouvelle entrée et `<updated>`). Le test `every_post_is_listed` vérifie les listes.
-   Mathieu relit et fusionne. Les captures `site/images/` ne se refont que si l'aspect du jeu change nettement ; le
-   signaler à Mathieu.
+   La même PR relit la **page d'accueil** (`site/index.html`) comme le README : accroche, liste des fonctionnalités,
+   avertissements devenus faux. Les captures `site/images/` (`map.jpg`, `combat.jpg`) se refont quand l'aspect du jeu
+   change, comme à la v0.3.0 : en anglais et en 1280 × 800 (`ARCANUM_VERIF_LANGUE=en ARCANUM_VERIF_TAILLE=1280x800
+   scripts/verif-manuelle.sh charger vitrine-plateau`, puis `combat-deux-ennemis`, les deux défiés, phase de parade ;
+   souris sur une zone vide du panneau de droite pour n'avoir aucune infobulle), converties en JPEG qualité 85 (moins de
+   300 Ko, spec #112, C2). Mathieu relit et fusionne.
 5. Par une PR : `version = "X.Y+1.0-dev"` (D2). Un tag posé sur une version `-dev` est refusé. La même PR garde les
    sauvegardes de la version publiée (voir ci-dessous).
 
