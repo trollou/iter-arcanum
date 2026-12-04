@@ -43,7 +43,15 @@ pub(super) fn begin(ctx: &egui::Context, targets: Vec<TutorialTarget>) {
 }
 
 /// Relève `rect` si l'étape vise `target`.
-pub(super) fn mark(ctx: &egui::Context, target: TutorialTarget, rect: Rect) {
+pub(super) fn mark(ui: &egui::Ui, target: TutorialTarget, rect: Rect) {
+    let ctx = ui.ctx();
+    // Une cible recouverte par une autre couche (fenêtre ouverte) ne se surligne pas : le clic irait à la fenêtre.
+    if ctx
+        .layer_id_at(rect.center())
+        .is_some_and(|layer| layer != ui.layer_id())
+    {
+        return;
+    }
     ctx.data_mut(|data| {
         let wanted: Vec<TutorialTarget> = data.get_temp(wanted_id()).unwrap_or_default();
         if wanted.contains(&target) {
@@ -54,9 +62,9 @@ pub(super) fn mark(ctx: &egui::Context, target: TutorialTarget, rect: Rect) {
 }
 
 /// Relève le rectangle d'un bouton par sa commande.
-pub(super) fn mark_command(ctx: &egui::Context, command: Option<Command>, rect: Rect) {
+pub(super) fn mark_command(ui: &egui::Ui, command: Option<Command>, rect: Rect) {
     if let Some(command) = command {
-        mark(ctx, TutorialTarget::Button(command), rect);
+        mark(ui, TutorialTarget::Button(command), rect);
     }
 }
 

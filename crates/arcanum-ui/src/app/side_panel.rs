@@ -369,7 +369,7 @@ impl IterArcanumApp {
                         .add_enabled(button.command.is_some(), egui::Button::new(label))
                         .on_hover_text(&hint)
                         .on_disabled_hover_text(&hint);
-                    super::tutorial::mark_command(ui.ctx(), button.command, response.rect);
+                    super::tutorial::mark_command(ui, button.command, response.rect);
                     if response.clicked() {
                         clicked = button.command;
                     }

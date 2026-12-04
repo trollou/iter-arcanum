@@ -289,7 +289,7 @@ impl IterArcanumApp {
             self.paint_hex(ui, &painter, hex, pixels_per_point, Color32::WHITE);
             // Spec #156 : une case visée par le tutoriel.
             super::tutorial::mark(
-                ui.ctx(),
+                ui,
                 crate::TutorialTarget::Hex(hex.hex),
                 Rect::from_points(&hex.corners),
             );
@@ -313,7 +313,7 @@ impl IterArcanumApp {
             paint_ghost_ground(&painter, ghost);
             let corners: Vec<Pos2> = ghost.hexes.iter().flatten().copied().collect();
             super::tutorial::mark(
-                ui.ctx(),
+                ui,
                 crate::TutorialTarget::Hex(ghost.position.center()),
                 Rect::from_points(&corners),
             );
@@ -451,7 +451,7 @@ impl IterArcanumApp {
         let enabled = action.button.command.is_some();
         // Spec #156 : Interagir, Défier, Explorer… visés par le tutoriel.
         super::tutorial::mark_command(
-            ui.ctx(),
+            ui,
             action.button.command,
             Rect::from_center_size(action.center, Vec2::splat(action.radius * 2.0)),
         );
@@ -576,11 +576,7 @@ fn site_panel(
                                 }
                                 (None, None) => response,
                             };
-                            super::tutorial::mark_command(
-                                ui.ctx(),
-                                purchase.command,
-                                response.rect,
-                            );
+                            super::tutorial::mark_command(ui, purchase.command, response.rect);
                             if response.clicked() {
                                 clicked = purchase.command;
                             }
@@ -607,7 +603,7 @@ fn site_panel(
                                     catalog,
                                 );
                                 super::tutorial::mark_command(
-                                    ui.ctx(),
+                                    ui,
                                     Some(button.command),
                                     response.rect,
                                 );
