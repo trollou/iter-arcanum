@@ -2,10 +2,6 @@
 
 **Website: [trollou.github.io/iter-arcanum](https://trollou.github.io/iter-arcanum/)**
 
-> **⚠ Early version: rules knowledge required**
->
-> Iter Arcanum does not teach the game yet. To play the current versions, you need to already know the rules of the *Mage Knight* board game, which inspired it. A learning tutorial is planned for a future release.
-
 *Iter Arcanum* (Latin for "the journey of the arcana") is a single-player desktop game **heavily inspired by the Mage Knight board game**. You play a hero who explores a realm, fights enemies, recruits units, conquers sites and grows stronger, turn after turn, by playing cards.
 
 It runs on **Windows**, **Linux** and **macOS**, in **English** or **French** (your system language by default). **Menu > Preferences…** (**Ctrl+,**) changes the language, full screen and sound volumes.
