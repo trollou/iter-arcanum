@@ -1,6 +1,6 @@
 //! Cadrage : quelle partie du plateau de jeu est visible et à quelle échelle (spec 011).
 
-use arcanum_core::Map;
+use arcanum_core::{Hex, Map};
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
 use super::geometry::{hex_center, hex_corners};
@@ -26,6 +26,8 @@ pub const FIT_ZOOM_OUT: f32 = 0.5;
 /// Hauteur d'un élément debout au-dessus du centre de sa case, en rayons de case, sans
 /// écrasement : le cadrage la laisse en haut (spec 075, C4).
 pub const STANDING_HEIGHT: f32 = 1.2;
+/// Marge laissée autour d'une tuile révélée, en points (issue #182).
+const REVEAL_MARGIN: f32 = 12.0;
 /// Marge du cadrage initial, de chaque côté.
 const FIT_MARGIN: f32 = 0.05;
 
@@ -156,6 +158,38 @@ impl BoardCamera {
         }
     }
 
+    /// Fait défiler le plateau juste assez pour que ces cases soient entièrement visibles, sans
+    /// changer le zoom ni bouger si elles le sont déjà (issue #182). Si elles débordent de la zone,
+    /// le bord haut et le bord gauche priment.
+    pub fn reveal(&mut self, area: Rect, hexes: &[Hex]) {
+        if hexes.is_empty() {
+            return;
+        }
+        let points: Vec<Pos2> = hexes
+            .iter()
+            .flat_map(|hex| hex_corners(*hex))
+            .map(|corner| self.to_screen(area, corner))
+            .collect();
+        let shown = Rect::from_points(&points);
+        // Le haut des éléments debout dépasse de la case (STANDING_HEIGHT rayons).
+        let top = shown.top() - STANDING_HEIGHT * self.zoom;
+        let area = area.shrink(REVEAL_MARGIN);
+        let shift = |low: f32, high: f32, area_low: f32, area_high: f32| {
+            if low < area_low {
+                area_low - low
+            } else if high > area_high {
+                (area_high - high).max(area_low - low)
+            } else {
+                0.0
+            }
+        };
+        let delta = vec2(
+            shift(shown.left(), shown.right(), area.left(), area.right()),
+            shift(top, shown.bottom(), area.top(), area.bottom()),
+        );
+        self.center -= self.screen_to_board_vec(delta);
+    }
+
     /// Le plateau suit le curseur.
     pub fn drag(&mut self, delta: Vec2) {
         self.center -= self.screen_to_board_vec(delta);
@@ -174,5 +208,40 @@ impl Default for BoardCamera {
             center: pos2(0.0, 0.0),
             zoom: DEFAULT_ZOOM,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn area() -> Rect {
+        Rect::from_min_size(pos2(0.0, 0.0), vec2(800.0, 600.0))
+    }
+
+    fn visible(camera: &BoardCamera, hex: Hex) -> bool {
+        hex_corners(hex)
+            .iter()
+            .all(|c| area().contains(camera.to_screen(area(), *c)))
+    }
+
+    // Issue #182 : une tuile hors de l'écran est ramenée entièrement dedans, sans zoom.
+    #[test]
+    fn reveal_scrolls_offscreen_hex_into_view() {
+        let mut camera = BoardCamera::default();
+        let hex = Hex::new(12, -3);
+        assert!(!visible(&camera, hex));
+        camera.reveal(area(), &[hex]);
+        assert!(visible(&camera, hex));
+        assert_eq!(camera.zoom, DEFAULT_ZOOM);
+    }
+
+    // Issue #182 : déjà visible, la caméra ne bouge pas.
+    #[test]
+    fn reveal_leaves_visible_hex_alone() {
+        let mut camera = BoardCamera::default();
+        let before = camera;
+        camera.reveal(area(), &[Hex::new(0, 0)]);
+        assert_eq!(camera, before);
     }
 }
