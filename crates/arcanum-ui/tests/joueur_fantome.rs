@@ -521,8 +521,11 @@ fn announcement_flips_nothing() {
 
 // --- Écran de nouvelle partie ---
 
+/// Spec #156 : tutoriel décoché, pour lancer la partie du formulaire.
 fn launch(dir: Option<&Path>) -> ClientSession {
-    ClientSession::launch(dir.map(Path::to_path_buf)).with_seed_source(|| 7)
+    let mut client = ClientSession::launch(dir.map(Path::to_path_buf)).with_seed_source(|| 7);
+    client.command(Command::ToggleTutorial);
+    client
 }
 
 fn screen_at(client: &ClientSession, catalog: &Catalog) -> NewGameScreen {
@@ -704,6 +707,8 @@ fn options_reset_to_defaults_for_next_game() {
     client.command(Command::ToggleDummy);
     start(&mut client);
     client.shortcut(Shortcut::NewGame);
+    // Spec #156 : le tutoriel revient coché lui aussi, et fige le fantôme ; on le décoche.
+    client.command(Command::ToggleTutorial);
     client.command(Command::ChooseStep(NewGameStep::Options));
     let screen = screen_at(&client, &catalog);
     assert!(dummy_option(&screen).checked);

@@ -51,6 +51,14 @@ pub struct SaveGame {
     /// préparées, construites sans session, restent inchangées.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub played_seconds: u64,
+    /// Spec #156 : l'étape du tutoriel en cours, absente hors tutoriel. Hors du journal : le
+    /// format des événements ne change pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tutorial: Option<usize>,
+    /// Spec #157 : les explications du tutoriel déjà comprises, absentes hors explications. Hors
+    /// du journal : le format des événements ne change pas.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub explained: Option<Vec<String>>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -132,6 +140,8 @@ impl SaveGame {
                 .collect(),
             game_id: None,
             played_seconds: 0,
+            tutorial: None,
+            explained: None,
         })
     }
 
@@ -142,6 +152,16 @@ impl SaveGame {
             played_seconds,
             ..self
         }
+    }
+
+    /// La sauvegarde avec l'étape du tutoriel en cours, ou sans (spec #156).
+    pub fn with_tutorial(self, tutorial: Option<usize>) -> SaveGame {
+        SaveGame { tutorial, ..self }
+    }
+
+    /// La sauvegarde avec les explications comprises, ou sans (spec #157).
+    pub fn with_explained(self, explained: Option<Vec<String>>) -> SaveGame {
+        SaveGame { explained, ..self }
     }
 
     /// L'identifiant de la partie ; pour une sauvegarde qui n'en a pas, dérivé de son journal (C8).

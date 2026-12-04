@@ -278,6 +278,12 @@ impl IterArcanumApp {
         }
         for hex in &screen.hexes {
             self.paint_hex(ui, &painter, hex, pixels_per_point, Color32::WHITE);
+            // Spec #156 : une case visée par le tutoriel.
+            super::tutorial::mark(
+                ui.ctx(),
+                crate::TutorialTarget::Hex(hex.hex),
+                Rect::from_points(&hex.corners),
+            );
             painter.add(Shape::closed_line(
                 hex.corners.to_vec(),
                 Stroke::new(1.0, HEX_STROKE),
@@ -296,6 +302,12 @@ impl IterArcanumApp {
         // Marques au sol, écrasées comme lui : fantômes, cases atteignables, trajet, survol.
         for ghost in &screen.explore_ghosts {
             paint_ghost_ground(&painter, ghost);
+            let corners: Vec<Pos2> = ghost.hexes.iter().flatten().copied().collect();
+            super::tutorial::mark(
+                ui.ctx(),
+                crate::TutorialTarget::Hex(ghost.position.center()),
+                Rect::from_points(&corners),
+            );
         }
         for mark in screen.move_marks.iter().filter(|mark| mark.reachable) {
             // Contour épais : un clic y agit, voisine ou lointaine (spec 036, Q2).
@@ -428,6 +440,12 @@ impl IterArcanumApp {
         pixels_per_point: f32,
     ) {
         let enabled = action.button.command.is_some();
+        // Spec #156 : Interagir, Défier, Explorer… visés par le tutoriel.
+        super::tutorial::mark_command(
+            ui.ctx(),
+            action.button.command,
+            Rect::from_center_size(action.center, Vec2::splat(action.radius * 2.0)),
+        );
         let fill = match action.button.kind {
             BoardActionKind::StartCombat => ACTION_FIGHT_FILL,
             _ => ACTION_FILL,
@@ -549,6 +567,11 @@ fn site_panel(
                                 }
                                 (None, None) => response,
                             };
+                            super::tutorial::mark_command(
+                                ui.ctx(),
+                                purchase.command,
+                                response.rect,
+                            );
                             if response.clicked() {
                                 clicked = purchase.command;
                             }
@@ -568,14 +591,18 @@ fn site_panel(
                         );
                         ui.horizontal_wrapped(|ui| {
                             for button in &prompt.buttons {
-                                if shortcut_button(
+                                let response = shortcut_button(
                                     ui,
                                     &button.label,
                                     button.shortcut.as_deref(),
                                     catalog,
-                                )
-                                .clicked()
-                                {
+                                );
+                                super::tutorial::mark_command(
+                                    ui.ctx(),
+                                    Some(button.command),
+                                    response.rect,
+                                );
+                                if response.clicked() {
                                     clicked = Some(button.command);
                                 }
                             }

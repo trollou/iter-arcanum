@@ -105,7 +105,10 @@ impl IterArcanumApp {
             // Spec #10, C6 : la Source après les pioches de tuiles (Q1, retour de Mathieu).
             if let Some(source) = source {
                 ui.separator();
-                clicked = source_line(ui, source, &self.catalog).or(clicked);
+                // Spec #157 : la Source, cible de l'explication de la Nuit.
+                let line = ui.scope(|ui| source_line(ui, source, &self.catalog));
+                super::tutorial::mark(ui.ctx(), crate::TutorialTarget::Source, line.response.rect);
+                clicked = line.inner.or(clicked);
             }
             if let Some(notice) = &bar.notice {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -166,5 +169,7 @@ fn turn_progress(ui: &mut egui::Ui, progress: &TurnProgress) {
             movement.union(separator).union(action)
         })
         .inner;
+    // Spec #156, 1.2 : le fil visé par le tutoriel.
+    super::tutorial::mark(ui.ctx(), crate::TutorialTarget::TurnProgress, response.rect);
     response.on_hover_text(&progress.tooltip);
 }

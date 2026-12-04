@@ -23,10 +23,12 @@ fn seed() -> u64 {
     7
 }
 
-/// Une partie neuve de Première reconnaissance, lancée depuis l'écran de lancement.
+/// Une partie neuve de Première reconnaissance, lancée depuis l'écran de lancement, sans
+/// tutoriel (spec #156).
 fn new_game() -> ClientSession {
     let mut client = ClientSession::launch(None).with_seed_source(seed);
     client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
+    client.command(Command::ToggleTutorial);
     client.command(Command::StartNewGame);
     client.run_frame();
     client

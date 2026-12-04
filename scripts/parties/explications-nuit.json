@@ -1,0 +1,2819 @@
+{
+  "version": 1,
+  "summary": {
+    "saved_at": "2026-12-04T20:30:00+00:00",
+    "scenario": "FirstReconnaissance",
+    "hero": "Tovak",
+    "round": 2,
+    "round_limit": 4,
+    "time_of_day": "Night",
+    "turn": 4
+  },
+  "rng_positions": {
+    "tiles": "3",
+    "source": "10",
+    "deck/0": "5",
+    "enemy_pile/green": "1",
+    "enemy_pile/grey": "1",
+    "enemy_pile/violet": "1",
+    "enemy_pile/brown": "1",
+    "enemy_pile/red": "1",
+    "enemy_pile/white": "1",
+    "common_deck/advanced_actions": "2",
+    "common_deck/spells": "5",
+    "common_deck/artifacts": "3",
+    "common_deck/regular_units": "4",
+    "ruin_pile": "1",
+    "skill_pile/0": "1"
+  },
+  "events": [
+    {
+      "decision": 0,
+      "event": {
+        "GameStarted": {
+          "config": {
+            "seed": 4,
+            "scenario": {
+              "id": "FirstReconnaissance",
+              "shape": "Wedge",
+              "tile_deck": {
+                "countryside": 8,
+                "countryside_order": "ByNumber",
+                "core_city": 1,
+                "core_non_city": 2
+              },
+              "rounds": 4,
+              "fame_per_tile": 1,
+              "end": "CityRevealed",
+              "scoring": "AchievementsWithoutTitles",
+              "elite_units": false,
+              "advanced_actions": "FirstSixteen",
+              "village_unit_at_setup": true,
+              "tactics": {
+                "Chosen": {
+                  "order": "PlayerFirst",
+                  "removal": "AllTaken"
+                }
+              },
+              "dummy": "None",
+              "cities": "Closed",
+              "spells": "All"
+            },
+            "hero": "Tovak",
+            "dummy_hero": "Random"
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "TilePlaced": {
+          "tile": "StartingA",
+          "position": {
+            "center": {
+              "q": 0,
+              "r": 0
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "TileDeckFormed": {
+          "order": [
+            {
+              "Countryside": 1
+            },
+            {
+              "Countryside": 2
+            },
+            {
+              "Countryside": 3
+            },
+            {
+              "Countryside": 4
+            },
+            {
+              "Countryside": 5
+            },
+            {
+              "Countryside": 6
+            },
+            {
+              "Countryside": 7
+            },
+            {
+              "Countryside": 8
+            },
+            {
+              "Core": 7
+            },
+            {
+              "Core": 1
+            },
+            {
+              "Core": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "TileRevealed": {
+          "tile": {
+            "Countryside": 1
+          },
+          "position": {
+            "center": {
+              "q": 1,
+              "r": -3
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "TileRevealed": {
+          "tile": {
+            "Countryside": 2
+          },
+          "position": {
+            "center": {
+              "q": 3,
+              "r": -2
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "HeroFigurePlaced": {
+          "player": 0,
+          "hex": {
+            "q": 0,
+            "r": 0
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "DeckShuffled": {
+          "player": 0,
+          "order": [
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Tranquility"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Instinct"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "ColdToughness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Concentration"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Promise"
+              },
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Stamina"
+            },
+            "copy": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Threaten"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Stamina"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "ManaDraw"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Tranquility"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "SourceRolled": {
+          "dice": [
+            {
+              "Basic": "Blue"
+            },
+            "Gold",
+            {
+              "Basic": "Red"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "Green",
+          "order": [
+            {
+              "enemy": "Prowlers",
+              "copy": 1
+            },
+            {
+              "enemy": "WolfRiders",
+              "copy": 1
+            },
+            {
+              "enemy": "OrcSummoners",
+              "copy": 2
+            },
+            {
+              "enemy": "OrcSummoners",
+              "copy": 1
+            },
+            {
+              "enemy": "Diggers",
+              "copy": 1
+            },
+            {
+              "enemy": "Prowlers",
+              "copy": 2
+            },
+            {
+              "enemy": "Diggers",
+              "copy": 2
+            },
+            {
+              "enemy": "CursedHags",
+              "copy": 1
+            },
+            {
+              "enemy": "WolfRiders",
+              "copy": 2
+            },
+            {
+              "enemy": "Ironclads",
+              "copy": 2
+            },
+            {
+              "enemy": "Ironclads",
+              "copy": 1
+            },
+            {
+              "enemy": "CursedHags",
+              "copy": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "Grey",
+          "order": [
+            {
+              "enemy": "Crossbowmen",
+              "copy": 1
+            },
+            {
+              "enemy": "Golems",
+              "copy": 2
+            },
+            {
+              "enemy": "Guardsmen",
+              "copy": 2
+            },
+            {
+              "enemy": "Golems",
+              "copy": 1
+            },
+            {
+              "enemy": "Crossbowmen",
+              "copy": 2
+            },
+            {
+              "enemy": "Guardsmen",
+              "copy": 3
+            },
+            {
+              "enemy": "Swordsmen",
+              "copy": 2
+            },
+            {
+              "enemy": "Guardsmen",
+              "copy": 1
+            },
+            {
+              "enemy": "Swordsmen",
+              "copy": 1
+            },
+            {
+              "enemy": "Crossbowmen",
+              "copy": 3
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "Violet",
+          "order": [
+            {
+              "enemy": "IceMages",
+              "copy": 2
+            },
+            {
+              "enemy": "Illusionists",
+              "copy": 2
+            },
+            {
+              "enemy": "IceGolems",
+              "copy": 1
+            },
+            {
+              "enemy": "Monks",
+              "copy": 1
+            },
+            {
+              "enemy": "FireGolems",
+              "copy": 1
+            },
+            {
+              "enemy": "Monks",
+              "copy": 2
+            },
+            {
+              "enemy": "FireMages",
+              "copy": 2
+            },
+            {
+              "enemy": "FireMages",
+              "copy": 1
+            },
+            {
+              "enemy": "IceMages",
+              "copy": 1
+            },
+            {
+              "enemy": "Illusionists",
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "Brown",
+          "order": [
+            {
+              "enemy": "Gargoyle",
+              "copy": 1
+            },
+            {
+              "enemy": "Medusa",
+              "copy": 1
+            },
+            {
+              "enemy": "Minotaur",
+              "copy": 2
+            },
+            {
+              "enemy": "Minotaur",
+              "copy": 1
+            },
+            {
+              "enemy": "Medusa",
+              "copy": 2
+            },
+            {
+              "enemy": "Werewolf",
+              "copy": 2
+            },
+            {
+              "enemy": "CryptWorm",
+              "copy": 1
+            },
+            {
+              "enemy": "Werewolf",
+              "copy": 1
+            },
+            {
+              "enemy": "CryptWorm",
+              "copy": 2
+            },
+            {
+              "enemy": "Gargoyle",
+              "copy": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "Red",
+          "order": [
+            {
+              "enemy": "SwampDragon",
+              "copy": 1
+            },
+            {
+              "enemy": "IceDragon",
+              "copy": 2
+            },
+            {
+              "enemy": "HighDragon",
+              "copy": 2
+            },
+            {
+              "enemy": "SwampDragon",
+              "copy": 2
+            },
+            {
+              "enemy": "FireDragon",
+              "copy": 2
+            },
+            {
+              "enemy": "HighDragon",
+              "copy": 1
+            },
+            {
+              "enemy": "FireDragon",
+              "copy": 1
+            },
+            {
+              "enemy": "IceDragon",
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyPileShuffled": {
+          "color": "White",
+          "order": [
+            {
+              "enemy": "AltemGuardsmen",
+              "copy": 2
+            },
+            {
+              "enemy": "Gunners",
+              "copy": 2
+            },
+            {
+              "enemy": "AltemGuardsmen",
+              "copy": 1
+            },
+            {
+              "enemy": "AltemMages",
+              "copy": 1
+            },
+            {
+              "enemy": "Freezers",
+              "copy": 3
+            },
+            {
+              "enemy": "Gunners",
+              "copy": 3
+            },
+            {
+              "enemy": "Freezers",
+              "copy": 1
+            },
+            {
+              "enemy": "Freezers",
+              "copy": 2
+            },
+            {
+              "enemy": "Gunners",
+              "copy": 1
+            },
+            {
+              "enemy": "AltemMages",
+              "copy": 2
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "RuinPileShuffled": {
+          "order": [
+            "RedAltar",
+            "GreyWhite",
+            "GreenRed",
+            "BrownRed",
+            "GreyBrown",
+            "GreenBrown",
+            "GreenGreen",
+            "BrownViolet",
+            "BlueAltar",
+            "GreenAltar",
+            "GreyViolet",
+            "WhiteAltar"
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyTokenPlaced": {
+          "token": {
+            "enemy": "Prowlers",
+            "copy": 1
+          },
+          "hex": {
+            "q": 1,
+            "r": -4
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "EnemyTokenPlaced": {
+          "token": {
+            "enemy": "WolfRiders",
+            "copy": 1
+          },
+          "hex": {
+            "q": 3,
+            "r": -3
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CommonDeckShuffled": {
+          "deck": "AdvancedActions",
+          "order": [
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "Regeneration"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "HeroicTale"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "CrushingBolt"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "BloodRage"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "SongOfWind"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "IceShield"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "RefreshingWalk"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "PureMagic"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "BloodRitual"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "Agility"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "IceBolt"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "FrostBridge"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "PathFinding"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "FireBolt"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "Intimidate"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Advanced": "SwiftBolt"
+                },
+                "copy": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CommonDeckShuffled": {
+          "deck": "Spells",
+          "order": [
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "WingsOfWind"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Fireball"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "ManaClaim"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "ManaBolt"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "BurningShield"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "MindRead"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Chill"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "EnergyFlow"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "CallToArms"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Restoration"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Whirlwind"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Meditation"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Demolish"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "ManaMeltdown"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "SpaceBending"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "FlameWall"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Tremor"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Snowstorm"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "Expose"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Spell": "UndergroundTravel"
+                },
+                "copy": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CommonDeckShuffled": {
+          "deck": "Artifacts",
+          "order": [
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "BannerOfProtection"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "AmuletOfDarkness"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "SapphireRing"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "BookOfWisdom"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "EmeraldRing"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "BannerOfFear"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "GoldenGrail"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "EndlessGemPouch"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "BannerOfCourage"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "RubyRing"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "EndlessBagOfGold"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "AmuletOfSun"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "BannerOfGlory"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "HornOfWrath"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "SwordOfJustice"
+                },
+                "copy": 1
+              }
+            },
+            {
+              "Deed": {
+                "card": {
+                  "Artifact": "DiamondRing"
+                },
+                "copy": 1
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CommonDeckShuffled": {
+          "deck": "RegularUnits",
+          "order": [
+            {
+              "Unit": {
+                "unit": "Peasants",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemGuardsmen",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Herbalists",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "SavageMonks",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Peasants",
+                "copy": 3
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Herbalists",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "RedCapeMonks",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Foresters",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemSwordsmen",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "GuardianGolems",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemCrossbowmen",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemGuardsmen",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "NorthernMonks",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Foresters",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Illusionists",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemSwordsmen",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "GuardianGolems",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "UtemCrossbowmen",
+                "copy": 1
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Illusionists",
+                "copy": 2
+              }
+            },
+            {
+              "Unit": {
+                "unit": "Peasants",
+                "copy": 2
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "Regeneration"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "HeroicTale"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "CrushingBolt"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Spells",
+          "card": {
+            "Deed": {
+              "card": {
+                "Spell": "WingsOfWind"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Spells",
+          "card": {
+            "Deed": {
+              "card": {
+                "Spell": "Fireball"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Spells",
+          "card": {
+            "Deed": {
+              "card": {
+                "Spell": "ManaClaim"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "Peasants",
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "UtemGuardsmen",
+              "copy": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "Herbalists",
+              "copy": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "SkillPileShuffled": {
+          "player": 0,
+          "order": [
+            "ColdSwordsmanship",
+            "MotivationTovak",
+            "DoubleTime",
+            "NightSharpshooting",
+            "IDontGiveADamn",
+            "ManaOverload",
+            "ShieldMastery",
+            "WhoNeedsMagic",
+            "IFeelNoPain",
+            "ResistanceBreak"
+          ]
+        }
+      }
+    },
+    {
+      "decision": 1,
+      "event": {
+        "TacticChosen": {
+          "player": 0,
+          "tactic": "EarlyBird"
+        }
+      }
+    },
+    {
+      "decision": 1,
+      "event": {
+        "TurnStarted": {
+          "player": 0,
+          "turn": 1
+        }
+      }
+    },
+    {
+      "decision": 2,
+      "event": {
+        "DieTaken": {
+          "player": 0,
+          "die": 0,
+          "color": {
+            "Basic": "Blue"
+          }
+        }
+      }
+    },
+    {
+      "decision": 2,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Stamina"
+            },
+            "copy": 2
+          },
+          "play": {
+            "Strong": {
+              "option": 0,
+              "discard": null,
+              "mana": {
+                "Die": 0
+              },
+              "set_dice": [
+                null,
+                null
+              ],
+              "with": null,
+              "extra_mana": null,
+              "gain": null
+            }
+          },
+          "effect": {
+            "Move": 4
+          }
+        }
+      }
+    },
+    {
+      "decision": 3,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Stamina"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Move": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 4,
+      "event": {
+        "HeroMoved": {
+          "player": 0,
+          "from": {
+            "q": 0,
+            "r": 0
+          },
+          "to": {
+            "q": 0,
+            "r": -1
+          },
+          "cost": 2
+        }
+      }
+    },
+    {
+      "decision": 4,
+      "event": {
+        "HeroMoved": {
+          "player": 0,
+          "from": {
+            "q": 0,
+            "r": -1
+          },
+          "to": {
+            "q": 1,
+            "r": -2
+          },
+          "cost": 2
+        }
+      }
+    },
+    {
+      "decision": 4,
+      "event": {
+        "HeroMoved": {
+          "player": 0,
+          "from": {
+            "q": 1,
+            "r": -2
+          },
+          "to": {
+            "q": 2,
+            "r": -3
+          },
+          "cost": 2
+        }
+      }
+    },
+    {
+      "decision": 5,
+      "event": {
+        "InteractionStarted": {
+          "player": 0,
+          "site": "Village",
+          "bonus": 0,
+          "city_shields": 0
+        }
+      }
+    },
+    {
+      "decision": 6,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Threaten"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Influence": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 7,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Tranquility"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Sideways": "Influence"
+          },
+          "effect": {
+            "Influence": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 8,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "ManaDraw"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Sideways": "Influence"
+          },
+          "effect": {
+            "Influence": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 9,
+      "event": {
+        "UnitRecruited": {
+          "player": 0,
+          "unit": {
+            "unit": "Peasants",
+            "copy": 1
+          },
+          "cost": 4
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "DieReturned": {
+          "player": 0,
+          "die": 0,
+          "color": {
+            "Basic": "White"
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "TurnEnded": {
+          "player": 0
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Rage"
+            },
+            "copy": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Swiftness"
+            },
+            "copy": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Instinct"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Rage"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "ColdToughness"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
+        "TurnStarted": {
+          "player": 0,
+          "turn": 2
+        }
+      }
+    },
+    {
+      "decision": 11,
+      "event": {
+        "EnemyChallenged": {
+          "player": 0,
+          "enemy": {
+            "q": 3,
+            "r": -3
+          }
+        }
+      }
+    },
+    {
+      "decision": 11,
+      "event": {
+        "CombatStarted": {
+          "player": 0,
+          "enemies": [
+            [
+              {
+                "q": 3,
+                "r": -3
+              },
+              {
+                "enemy": "WolfRiders",
+                "copy": 1
+              }
+            ]
+          ]
+        }
+      }
+    },
+    {
+      "decision": 12,
+      "event": {
+        "CombatPhaseStarted": {
+          "player": 0,
+          "phase": "Block"
+        }
+      }
+    },
+    {
+      "decision": 13,
+      "event": {
+        "BlockDeclared": {
+          "player": 0,
+          "target": {
+            "enemy": "WolfRiders",
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 14,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "ColdToughness"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Basic": {
+              "option": 1,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Block": {
+              "amount": 3,
+              "element": "Ice"
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 15,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Rage"
+            },
+            "copy": 2
+          },
+          "play": {
+            "Basic": {
+              "option": 1,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Block": {
+              "amount": 2,
+              "element": "Physical"
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 16,
+      "event": {
+        "UnitActivated": {
+          "player": 0,
+          "unit": {
+            "unit": "Peasants",
+            "copy": 1
+          },
+          "ability": 0,
+          "option": 1,
+          "effect": {
+            "Block": {
+              "amount": 2,
+              "element": "Physical"
+            }
+          },
+          "enemy": null
+        }
+      }
+    },
+    {
+      "decision": 17,
+      "event": {
+        "EnemyBlocked": {
+          "player": 0,
+          "enemy": {
+            "enemy": "WolfRiders",
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 18,
+      "event": {
+        "CombatPhaseStarted": {
+          "player": 0,
+          "phase": "Attack"
+        }
+      }
+    },
+    {
+      "decision": 19,
+      "event": {
+        "AttackDeclared": {
+          "player": 0,
+          "targets": [
+            {
+              "enemy": "WolfRiders",
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 20,
+      "event": {
+        "DieTaken": {
+          "player": 0,
+          "die": 2,
+          "color": {
+            "Basic": "Red"
+          }
+        }
+      }
+    },
+    {
+      "decision": 20,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Rage"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Strong": {
+              "option": 0,
+              "discard": null,
+              "mana": {
+                "Die": 2
+              },
+              "set_dice": [
+                null,
+                null
+              ],
+              "with": null,
+              "extra_mana": null,
+              "gain": null
+            }
+          },
+          "effect": {
+            "Attack": {
+              "amount": 4,
+              "element": "Physical",
+              "kind": "Melee"
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 21,
+      "event": {
+        "EnemiesDefeated": {
+          "player": 0,
+          "enemies": [
+            {
+              "enemy": "WolfRiders",
+              "copy": 1
+            }
+          ],
+          "fame": 3
+        }
+      }
+    },
+    {
+      "decision": 21,
+      "event": {
+        "ReputationChanged": {
+          "player": 0,
+          "change": 1
+        }
+      }
+    },
+    {
+      "decision": 22,
+      "event": {
+        "CombatEnded": {
+          "player": 0
+        }
+      }
+    },
+    {
+      "decision": 23,
+      "event": {
+        "DieReturned": {
+          "player": 0,
+          "die": 2,
+          "color": "Black"
+        }
+      }
+    },
+    {
+      "decision": 23,
+      "event": {
+        "TurnEnded": {
+          "player": 0
+        }
+      }
+    },
+    {
+      "decision": 23,
+      "event": {
+        "LevelGained": {
+          "player": 0,
+          "level": 2
+        }
+      }
+    },
+    {
+      "decision": 23,
+      "event": {
+        "SkillsRevealed": {
+          "player": 0,
+          "skills": [
+            "ColdSwordsmanship",
+            "MotivationTovak"
+          ]
+        }
+      }
+    },
+    {
+      "decision": 24,
+      "event": {
+        "SkillGained": {
+          "player": 0,
+          "skill": "ColdSwordsmanship"
+        }
+      }
+    },
+    {
+      "decision": 24,
+      "event": {
+        "SkillToCommonOffer": {
+          "skill": "MotivationTovak"
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "OfferCardGained": {
+          "player": 0,
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "CrushingBolt"
+              },
+              "copy": 1
+            }
+          },
+          "to": "DeckTop"
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "BloodRage"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Advanced": "CrushingBolt"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "March"
+            },
+            "copy": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "March"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 25,
+      "event": {
+        "TurnStarted": {
+          "player": 0,
+          "turn": 3
+        }
+      }
+    },
+    {
+      "decision": 26,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "March"
+            },
+            "copy": 2
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Move": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 27,
+      "event": {
+        "Explored": {
+          "player": 0,
+          "position": {
+            "center": {
+              "q": 4,
+              "r": -5
+            }
+          },
+          "cost": 2
+        }
+      }
+    },
+    {
+      "decision": 27,
+      "event": {
+        "TileRevealed": {
+          "tile": {
+            "Countryside": 3
+          },
+          "position": {
+            "center": {
+              "q": 4,
+              "r": -5
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 27,
+      "event": {
+        "DefenderPlaced": {
+          "token": {
+            "enemy": "Crossbowmen",
+            "copy": 1
+          },
+          "hex": {
+            "q": 5,
+            "r": -6
+          }
+        }
+      }
+    },
+    {
+      "decision": 27,
+      "event": {
+        "FameGained": {
+          "player": 0,
+          "fame": 1
+        }
+      }
+    },
+    {
+      "decision": 28,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Swiftness"
+            },
+            "copy": 2
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Move": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 29,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Instinct"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Move": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 30,
+      "event": {
+        "CardPlayed": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "March"
+            },
+            "copy": 1
+          },
+          "play": {
+            "Basic": {
+              "option": 0,
+              "discard": null,
+              "mana": null,
+              "with": null,
+              "gain": null,
+              "die": null
+            }
+          },
+          "effect": {
+            "Move": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 31,
+      "event": {
+        "HeroMoved": {
+          "player": 0,
+          "from": {
+            "q": 2,
+            "r": -3
+          },
+          "to": {
+            "q": 3,
+            "r": -4
+          },
+          "cost": 2
+        }
+      }
+    },
+    {
+      "decision": 31,
+      "event": {
+        "HeroMoved": {
+          "player": 0,
+          "from": {
+            "q": 3,
+            "r": -4
+          },
+          "to": {
+            "q": 4,
+            "r": -4
+          },
+          "cost": 3
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "TurnEnded": {
+          "player": 0
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "CrystalGained": {
+          "player": 0,
+          "color": "White"
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Crystallize"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Concentration"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Swiftness"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Promise"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 32,
+      "event": {
+        "TurnStarted": {
+          "player": 0,
+          "turn": 4
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "RoundEnded": {
+          "round": 1
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "TacticsRemoved": {
+          "tactics": [
+            "EarlyBird"
+          ]
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "RoundStarted": {
+          "round": 2,
+          "time_of_day": "Night"
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "SourceRolled": {
+          "dice": [
+            {
+              "Basic": "Blue"
+            },
+            "Gold",
+            {
+              "Basic": "Red"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardReturned": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "UtemGuardsmen",
+              "copy": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardReturned": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "Herbalists",
+              "copy": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "SavageMonks",
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "Peasants",
+              "copy": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Units",
+          "card": {
+            "Unit": {
+              "unit": "Herbalists",
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardReturned": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "Regeneration"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "AdvancedActions",
+          "card": {
+            "Deed": {
+              "card": {
+                "Advanced": "SongOfWind"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardReturned": {
+          "offer": "Spells",
+          "card": {
+            "Deed": {
+              "card": {
+                "Spell": "WingsOfWind"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "OfferCardDealt": {
+          "offer": "Spells",
+          "card": {
+            "Deed": {
+              "card": {
+                "Spell": "ManaBolt"
+              },
+              "copy": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "UnitsReadied": {
+          "player": 0
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "DeckShuffled": {
+          "player": 0,
+          "order": [
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Instinct"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "ColdToughness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Tranquility"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Advanced": "CrushingBolt"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 2
+            },
+            {
+              "card": {
+                "Basic": "Concentration"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Promise"
+              },
+              "copy": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Rage"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Swiftness"
+            },
+            "copy": 2
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Instinct"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Crystallize"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 33,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "ColdToughness"
+            },
+            "copy": 1
+          }
+        }
+      }
+    }
+  ],
+  "game_id": "238974ed9c4bf9fc7ca036392a94e8f8",
+  "explained": [
+    "round_end",
+    "site_glade"
+  ]
+}
