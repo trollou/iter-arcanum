@@ -2,20 +2,17 @@
 
 **Website: [trollou.github.io/iter-arcanum](https://trollou.github.io/iter-arcanum/)**
 
-> **⚠ Early version: rules knowledge required**
->
-> Iter Arcanum does not teach the game yet. To play the current versions, you need to already know the rules of the *Mage Knight* board game, which inspired it. A learning tutorial is planned for a future release.
-
 *Iter Arcanum* (Latin for "the journey of the arcana") is a single-player desktop game **heavily inspired by the Mage Knight board game**. You play a hero who explores a realm, fights enemies, recruits units, conquers sites and grows stronger, turn after turn, by playing cards.
 
 It runs on **Windows**, **Linux** and **macOS**, in **English** or **French** (your system language by default). **Menu > Preferences…** (**Ctrl+,**) changes the language, full screen and sound volumes.
 
-This is a work in progress, at version 0.2.0: two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
+This is a work in progress, at version 0.3.0: two scenarios of the base game are playable from start to finish, solo, with all the cards of the base game (see below).
 
 > Unofficial, free and non-commercial fan project, not affiliated with or endorsed by WizKids or any publisher of Mage Knight. It contains no official artwork from the game. See [NOTICE](NOTICE).
 
 ## What you can do today
 
+- **Learn as you play** with a guided tutorial of the first three turns of "First Reconnaissance", then short explanations the first time a situation comes up.
 - **Play a full solo game** of one of two scenarios of the base game: "First Reconnaissance" (explore until you discover a city, then play the final turn) or "Solo Conquest" (find and conquer the two cities of the region within six rounds), against the Ghost player who sets the pace, and get your final score.
 - **Pick your hero** among the four of the base game, and the scenario (or a training "sandbox" without enemies).
 - **Choose a tactic** at the start of each round, and gain **skills** as your hero levels up.
@@ -85,7 +82,7 @@ On macOS, keyboard shortcuts written « Ctrl+… » in this page use **Cmd** and
 
 ## Getting started
 
-At launch, the **New game** screen lets you choose the hero, the scenario and, optionally, a seed: the same seed gives the same game, so you can replay it. Leave it empty for a random game.
+At launch, the **New game** screen lets you choose the hero, the scenario and, optionally, a seed: the same seed gives the same game, so you can replay it. Leave it empty for a random game. New to the game? With "First Reconnaissance", keep the **Tutorial** option checked: it guides you through your first three turns, with Tovak.
 
 Then, each turn: play cards to get movement, influence, attack or block, move your hero, explore, fight, and end your turn to draw new cards.
 
