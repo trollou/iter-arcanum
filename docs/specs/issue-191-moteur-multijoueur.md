@@ -79,10 +79,10 @@ Haut Fait. **Nouveau terme** à ajouter au glossaire avant validation : *Title* 
 
 Données nouvelles ou changées dans l'état, en mots :
 
-- **Configuration** : les héros de tous les joueurs, dans l'ordre du choix (1 à 4, tous différents). Proposé
-  (Q1) : garder `GameConfig::hero` (le premier joueur) et ajouter `other_heroes`, vide par défaut
-  (`serde(default)`) : les 142 configurations écrites des tests et les sauvegardes d'avant restent valables
-  sans migration. Joueur fantôme seulement à un joueur.
+- **Configuration** : les héros de tous les joueurs, dans l'ordre du choix (1 à 4, tous différents),
+  dans une liste `GameConfig::heroes` qui remplace `hero` (Q1) ; le héros du joueur fantôme reste à part
+  (`dummy_hero`) : ce n'est pas un joueur (Compendium, *Setup* S1). Joueur fantôme seulement à un joueur.
+  Première migration de sauvegarde (spec #52) : `hero` devient `heroes: [hero]` dans `GameStarted`.
 - **Ordre du tour** : la liste des joueurs dans l'ordre de la manche (remplace, à plusieurs, le
   `RoundOrder` joueur/fantôme de la spec 061, qui reste pour le solo) et l'indice du joueur dont c'est le
   tour. `pending_decision` rend ce joueur, et non plus toujours `PlayerId::SOLO`.
@@ -194,7 +194,8 @@ Norowas (`Hero::ALL`).
 
 **Persistance**
 - **C29** — Une partie à 3 se sauvegarde et se recharge à l'identique (`arcanum-persistance/tests`).
-- **C30** — Une sauvegarde solo d'avant cette spec se recharge (témoins de format, spec #52).
+- **C30** — Une sauvegarde solo d'avant cette spec (format 1) se recharge par la migration : un seul
+  joueur, son héros, partie identique (témoins de format, spec #52).
 
 ### Départ et préconditions
 
@@ -207,7 +208,7 @@ la graine et le note dans la PR.
 
 ### Tests existants touchés
 
-- `GameConfig { … }` : 142 écritures dans 69 fichiers ; aucune ne change si Q1 est retenue.
+- `GameConfig { … }` : 142 écritures dans 69 fichiers, dont 129 `hero: Hero::X` à remplacer (Q1).
 - `RoundOrder::` (`joueur_fantome.rs`, `parcours_j6.rs`, `screen/dummy.rs`…), `TacticOrder::` et
   `TacticRemoval::` (`scenario.rs`, `conquete_en_solitaire.rs`, `premiere_reconnaissance.rs`) : le solo reste
   identique, les tests aussi.
@@ -265,9 +266,14 @@ Aucun.
 
 ## Questions ouvertes
 
-- **Q1 — Configuration.** Garder `hero` et ajouter `other_heroes` (vide par défaut) : aucun test réécrit,
-  pas de migration de sauvegarde. Ou remplacer par `heroes` (liste), plus propre, mais 142 écritures à
-  changer et une migration. **Proposé : `other_heroes`.**
+- **Q1 — Configuration.** Remplacer `hero` par une liste `heroes` (proposé), ou garder `hero` et ajouter
+  `other_heroes` ? Lecteurs de `config.hero` hors tests : 6 (`engine/mod.rs` ×4, `apply/map.rs`,
+  `new_game.rs`). Avec `heroes`, le compilateur les signale tous et chacun est revu pour N joueurs ; avec
+  `other_heroes`, ils compilent encore et restent « joueur 0 seulement » sans alerte (deck, compétences,
+  exclusion du héros du fantôme), et chaque boucle sur les joueurs doit recoller les deux champs. Coût de
+  `heroes` : 129 écritures `hero: Hero::X` des tests, remplacées mécaniquement, et la première migration
+  (la chaîne `MIGRATIONS` existe, vide : la spec #52 l'a préparée et testée sur faux format). Le solo
+  reste lisible par une aide `GameConfig::solo(seed, scenario, hero)`. **Proposé : `heroes`.**
 - **Q2 — Interactions entre joueurs.** Jouer la v0.4.0 sans compétences interactives ni sorts compétitifs
   (variantes *No Interactive Skills/Spells*, MKUE p. 16) et ouvrir une issue pour les ajouter plus tard ?
   Les ajouter demande de transcrire et coder 4 compétences et les effets « autres joueurs » de 4 sorts.
