@@ -45,8 +45,6 @@ pub struct NewGameForm {
     pub seed: String,
     /// Étape affichée (spec 078).
     pub step: NewGameStep,
-    /// Volet « Avancé » ouvert (spec 078, C13).
-    pub advanced_open: bool,
     /// Spec 061, Q1 : avec le joueur fantôme, si le scénario en a un.
     pub dummy: bool,
     /// Spec 061, Q2 : le héros du fantôme, au hasard par défaut.
@@ -56,14 +54,13 @@ pub struct NewGameForm {
 }
 
 impl Default for NewGameForm {
-    /// C1 : Arythea, Première reconnaissance, graine vide, étape Scénario, volet fermé.
+    /// C1 : Arythea, Première reconnaissance, graine vide, étape Scénario.
     fn default() -> Self {
         Self {
             hero: Hero::Arythea,
             scenario: ScenarioId::FirstReconnaissance,
             seed: String::new(),
             step: NewGameStep::Scenario,
-            advanced_open: false,
             dummy: true,
             dummy_hero: DummyHeroChoice::Random,
             tutorial: true,
@@ -250,17 +247,6 @@ pub enum NewGameSheet {
     Options(OptionsSheet),
 }
 
-/// Le volet « Avancé » (C13, C14).
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct AdvancedPanel {
-    pub open: bool,
-    /// « Avancé », ou « Avancé (graine saisie) » refermé sur une graine.
-    pub label: String,
-    /// Refermer est refusé tant que la graine est invalide (C14).
-    pub can_close: bool,
-    pub command: Command,
-}
-
 /// Bouton « Commencer », grisé si la graine est invalide.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StartButton {
@@ -294,7 +280,6 @@ pub struct NewGameScreen {
     pub hero_locked: Option<String>,
     /// « Suivant : choisir le héros », à l'étape Scénario seulement (C6).
     pub next: Option<Button>,
-    pub advanced: AdvancedPanel,
     pub seed_label: String,
     pub seed_hint: String,
     /// En rouge sous le champ quand la graine est invalide (C8).
@@ -412,7 +397,6 @@ pub fn new_game_screen(
             command: Command::ChooseStep(NewGameStep::Hero),
             shortcut: None,
         }),
-        advanced: advanced_panel(form, valid, catalog),
         seed_label: catalog.text("new_game.seed"),
         seed_hint: catalog.text("new_game.seed_hint"),
         seed_invalid: (!valid).then(|| catalog.text("new_game.seed_invalid")),
@@ -611,23 +595,6 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
         hero: config.hero,
         scenario: config.scenario.id(),
         ..NewGameForm::default()
-    }
-}
-
-/// Le volet « Avancé » : ouvert d'office tant que la graine est invalide (C14) ; refermé sur une
-/// graine, son libellé le dit (C13).
-fn advanced_panel(form: &NewGameForm, valid: bool, catalog: &Catalog) -> AdvancedPanel {
-    let open = form.advanced_open || !valid;
-    let filled = !open && !form.seed.trim().is_empty();
-    AdvancedPanel {
-        open,
-        label: catalog.text(if filled {
-            "new_game.advanced_filled"
-        } else {
-            "new_game.advanced"
-        }),
-        can_close: valid,
-        command: Command::ToggleAdvanced,
     }
 }
 

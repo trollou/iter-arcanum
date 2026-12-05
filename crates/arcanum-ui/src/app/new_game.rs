@@ -19,7 +19,6 @@ const SHEET: Color32 = Color32::from_rgb(0x24, 0x26, 0x2B);
 const BOX: Color32 = Color32::from_rgb(0x1D, 0x1F, 0x23);
 const BOX_STROKE: Color32 = Color32::from_rgb(0x30, 0x33, 0x3A);
 const ROW_SELECTED: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x32);
-const ADVANCED_BAND: Color32 = Color32::from_rgb(0x20, 0x22, 0x26);
 const RECAP_FILL: Color32 = Color32::from_rgb(0x26, 0x28, 0x2D);
 const GOLD: Color32 = Color32::from_rgb(0xE0, 0xB6, 0x4A);
 const ON_GOLD: Color32 = Color32::from_rgb(0x1B, 0x1C, 0x1F);
@@ -66,18 +65,6 @@ impl IterArcanumApp {
             .show(ui, |ui| {
                 ui.add_enabled_ui(enabled, |ui| self.footer(ui, screen, &mut clicked));
             });
-        if screen.advanced.open {
-            egui::Panel::bottom("new_game_advanced")
-                .resizable(false)
-                .frame(
-                    Frame::NONE
-                        .fill(ADVANCED_BAND)
-                        .inner_margin(Margin::symmetric(40, 14)),
-                )
-                .show(ui, |ui| {
-                    ui.add_enabled_ui(enabled, |ui| self.seed_band(ui, screen, &mut clicked));
-                });
-        }
         egui::Panel::left("new_game_list")
             .resizable(false)
             .exact_size(LIST_WIDTH + 40.0)
@@ -119,7 +106,13 @@ impl IterArcanumApp {
                                     }
                                 }
                                 NewGameSheet::Hero(sheet) => self.hero_sheet(ui, sheet),
-                                NewGameSheet::Options(sheet) => options_help(ui, sheet),
+                                NewGameSheet::Options(sheet) => {
+                                    options_help(ui, sheet);
+                                    ui.add_space(24.0);
+                                    ui.add_enabled_ui(enabled, |ui| {
+                                        self.seed_field(ui, screen, &mut clicked)
+                                    });
+                                }
                             });
                     });
             });
@@ -321,14 +314,19 @@ impl IterArcanumApp {
         }
     }
 
-    fn seed_band(
+    fn seed_field(
         &mut self,
         ui: &mut egui::Ui,
         screen: &NewGameScreen,
         clicked: &mut Option<Command>,
     ) {
-        ui.horizontal(|ui| {
-            ui.label(RichText::new(&screen.seed_label).size(15.0).color(BODY));
+        ui.vertical(|ui| {
+            ui.label(
+                RichText::new(&screen.seed_label)
+                    .size(17.0)
+                    .strong()
+                    .color(TITLE),
+            );
             let mut seed = self.client.seed_text().unwrap_or_default().to_string();
             // Spec #156, C4 : la graine est imposée par le tutoriel.
             let response = ui.add_enabled(
@@ -346,7 +344,7 @@ impl IterArcanumApp {
                 *clicked = Some(screen.start.command);
             }
             let hint = screen.seed_locked.as_ref().unwrap_or(&screen.seed_hint);
-            ui.label(RichText::new(hint).size(14.0).color(MUTED));
+            ui.add(egui::Label::new(RichText::new(hint).size(14.0).color(MUTED)).wrap());
         });
         if let Some(invalid) = &screen.seed_invalid {
             ui.label(RichText::new(invalid).size(14.0).color(INVALID));
@@ -372,12 +370,15 @@ impl IterArcanumApp {
                 if let Some(warning) = &screen.abandon_warning {
                     ui.label(RichText::new(warning).size(15.0).color(BODY));
                 }
+                if let Some(invalid) = &screen.seed_invalid {
+                    ui.label(RichText::new(invalid).size(15.0).color(INVALID));
+                }
                 if let Some(notice) = &screen.notice {
                     ui.label(RichText::new(notice).size(15.0).color(INVALID));
                 }
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                // De droite à gauche : Suivant, Commencer, Annuler, Avancé.
+                // De droite à gauche : Suivant, Commencer, Annuler.
                 if let Some(next) = &screen.next
                     && self.page_button(ui, next, true, true).clicked()
                 {
@@ -399,38 +400,6 @@ impl IterArcanumApp {
                     && self.page_button(ui, cancel, true, false).clicked()
                 {
                     *clicked = Some(cancel.command);
-                }
-                ui.add_space(12.0);
-                // L'en-tête repliable dessine sa flèche ; une place fixe le garde à droite.
-                let text_width = ui
-                    .painter()
-                    .layout_no_wrap(
-                        screen.advanced.label.clone(),
-                        egui::FontId::proportional(15.0),
-                        BODY,
-                    )
-                    .size()
-                    .x;
-                let spacing = ui.spacing();
-                let width = text_width + spacing.icon_width + spacing.icon_spacing + 16.0;
-                ui.add_space(8.0);
-                let header = ui
-                    .allocate_ui_with_layout(
-                        vec2(width, 24.0),
-                        egui::Layout::left_to_right(egui::Align::Center),
-                        |ui| {
-                            egui::CollapsingHeader::new(
-                                RichText::new(&screen.advanced.label).size(15.0).color(BODY),
-                            )
-                            .id_salt("new_game_advanced_header")
-                            .open(Some(screen.advanced.open))
-                            .show(ui, |_| {})
-                            .header_response
-                        },
-                    )
-                    .inner;
-                if header.clicked() && (!screen.advanced.open || screen.advanced.can_close) {
-                    *clicked = Some(screen.advanced.command);
                 }
             });
         });

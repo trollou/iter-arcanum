@@ -123,8 +123,6 @@ pub enum Command {
     ChooseScenario(arcanum_core::ScenarioId),
     /// Afficher cette étape de l'écran de nouvelle partie (spec 078) : onglet ou « Suivant ».
     ChooseStep(crate::NewGameStep),
-    /// Ouvrir ou refermer le volet « Avancé » (spec 078, C13).
-    ToggleAdvanced,
     /// Spec 061 : coche ou décoche le joueur fantôme.
     ToggleDummy,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).

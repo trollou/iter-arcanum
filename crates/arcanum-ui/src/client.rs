@@ -674,12 +674,6 @@ impl ClientSession {
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => form.scenario = scenario,
             Command::ChooseStep(step) => form.step = step,
-            // C14 : refermer le volet est refusé tant que la graine est invalide.
-            Command::ToggleAdvanced => {
-                if !form.advanced_open || parse_seed(&form.seed).is_ok() {
-                    form.advanced_open = !form.advanced_open;
-                }
-            }
             Command::StartNewGame => self.start(),
             // L3 : au lancement, il n'y a pas de partie où revenir.
             Command::CancelNewGame if self.game.is_some() => {
