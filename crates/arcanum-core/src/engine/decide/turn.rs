@@ -10,6 +10,15 @@ pub(super) fn turn_actions(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     match action {
+        // Spec #191 (MKUE p. 6, 3) : à plusieurs, l'annonce tient lieu de tour ; le suivant qui doit
+        // un dernier tour joue.
+        Action::AnnounceEndOfRound if state.is_multiplayer() => {
+            let announced = Event::EndOfRoundAnnounced { player };
+            let after = apply(state.clone(), &announced);
+            let mut events = vec![announced];
+            events.extend(next_turn(&after, player, state.turn + 1));
+            Ok(events)
+        }
         Action::AnnounceEndOfRound => Ok(announce_end_of_round(state)),
         // Spec 060 (MKUE p. 4, 3) : la prise ouvre le tour 1.
         Action::ChooseTactic { tactic } => Ok(choose_tactic_events(state, player, *tactic, rngs)),
@@ -46,10 +55,21 @@ pub(super) fn turn_actions(
         } => decide_end_turn(state, player, discard, reclaim, glade, steady_tempo, rngs),
         // Spec 055 (MKUE p. 5, 8.a) : la bannière déjà portée par l'unité va dans la défausse.
         Action::ReclaimBanners { banners } => {
-            let mut events = vec![Event::BannersReclaimed {
+            let reclaimed = Event::BannersReclaimed {
                 player,
                 banners: banners.clone(),
-            }];
+            };
+            // Spec #191 : à plusieurs, la nouvelle manche attend la reprise de chaque joueur.
+            if state.is_multiplayer() {
+                let after = apply(state.clone(), &reclaimed);
+                if after.players.iter().any(|p| p.banner_reclaim) {
+                    return Ok(vec![reclaimed]);
+                }
+                let mut events = vec![reclaimed];
+                events.extend(new_round_events(&after, player, rngs, &[]));
+                return Ok(events);
+            }
+            let mut events = vec![reclaimed];
             events.extend(new_round_events(state, player, rngs, banners));
             Ok(events)
         }

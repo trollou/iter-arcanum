@@ -102,21 +102,46 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
         .player(player)
         .and_then(|p| p.tactic.as_ref())
         .is_some_and(|tactic| tactic.right_moment);
-    let next = if right_moment {
-        player
-    } else {
-        next_in_order(state, player)
-    };
-    vec![Event::TurnStarted { player: next, turn }]
+    if right_moment {
+        return vec![Event::TurnStarted { player, turn }];
+    }
+    next_turn(state, player, turn)
 }
 
-/// Le joueur qui suit `player` dans l'ordre du tour, le premier après le dernier.
-fn next_in_order(state: &GameState, player: PlayerId) -> PlayerId {
-    let order = &state.turn_order;
-    order
-        .iter()
-        .position(|&id| id == player)
-        .and_then(|rank| order.get((rank + 1) % order.len()))
-        .copied()
-        .unwrap_or(player)
+/// Le tour suivant celui de `player` (MKUE p. 4, 4.a) : le suivant dans l'ordre du tour, ou, une
+/// fois la fin de la manche annoncée, le suivant qui doit encore son dernier tour de la manche
+/// (p. 6, 3), qui le passe s'il n'a plus ni main ni deck (3.d) ; une fois la fin de la partie
+/// annoncée, le suivant qui doit encore son dernier tour (p. 18). Plus personne : la manche finit,
+/// ou la partie.
+pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
+    let mut events = Vec::new();
+    let game_end_due = state.last_turn != LastTurn::NotAnnounced && state.round_announced.is_none();
+    for id in state.order_after(player) {
+        let due = if state.round_announced.is_some() {
+            state.round_turns_due.contains(&id)
+        } else if game_end_due {
+            state.last_turns_due.contains(&id)
+        } else {
+            true
+        };
+        if !due {
+            continue;
+        }
+        if state.round_announced.is_some()
+            && state.player(id).is_some_and(must_announce_end_of_round)
+        {
+            events.push(Event::TurnForfeited { player: id });
+            continue;
+        }
+        events.push(Event::TurnStarted { player: id, turn });
+        return events;
+    }
+    events.push(if state.round_announced.is_some() {
+        Event::RoundEnded { round: state.round }
+    } else {
+        Event::GameEnded {
+            reason: crate::game_end::last_turn_reason(state),
+        }
+    });
+    events
 }

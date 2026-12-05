@@ -40,6 +40,7 @@ pub(in crate::engine) fn unit_reward_actions(state: &GameState, p: &PlayerState)
 pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> bool {
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+        && state.round_announced.is_none()
         && state
             .player(player)
             .is_some_and(|p| p.deck.cards().is_empty() && p.play_area.is_empty())

@@ -116,6 +116,11 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
         Event::LastTurnAnnounced { .. } => {
             if state.last_turn == LastTurn::NotAnnounced {
                 state.last_turn = LastTurn::Next;
+                // Spec #191 (MKUE p. 18) : à plusieurs, chacun un dernier tour, à partir du suivant ;
+                // annoncée après la fin de la manche, la fin de partie suit celle-ci (p. 4, 4.d).
+                if state.is_multiplayer() && state.round_announced.is_none() {
+                    state.last_turns_due = state.order_after(state.active);
+                }
             }
         }
         Event::GameEnded { reason } => {

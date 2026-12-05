@@ -70,6 +70,14 @@ pub struct GameState {
     pub(crate) turn_order: Vec<PlayerId>,
     /// Spec #191 : le joueur dont c'est le tour, changé par `TurnStarted` et `ExtraTurnStarted`.
     pub(crate) active: PlayerId,
+    /// Spec #191 (MKUE p. 6, 3) : à plusieurs, qui a annoncé la fin de la manche, et les joueurs
+    /// qui doivent encore jouer leur dernier tour de la manche ; vidés par `RoundStarted`.
+    pub(crate) round_announced: Option<PlayerId>,
+    pub(crate) round_turns_due: Vec<PlayerId>,
+    /// Spec #191 (MKUE p. 18, *Scenario End*) : à plusieurs, les joueurs qui doivent encore jouer
+    /// leur dernier tour de la partie, dans l'ordre ; `last_turn` passe à `Current` quand le
+    /// dernier d'entre eux commence le sien. Vide si la fin de manche a été annoncée avant.
+    pub(crate) last_turns_due: Vec<PlayerId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -540,6 +548,20 @@ impl GameState {
     /// Spec #191 : l'ordre du tour à plusieurs, du premier au dernier ; public.
     pub fn turn_order(&self) -> &[PlayerId] {
         &self.turn_order
+    }
+
+    /// Spec #191 : les joueurs de `turn_order` à partir de celui qui suit `player`, `player` en
+    /// dernier.
+    pub(crate) fn order_after(&self, player: PlayerId) -> Vec<PlayerId> {
+        let rank = self
+            .turn_order
+            .iter()
+            .position(|&id| id == player)
+            .unwrap_or(0);
+        let (before, after) = self
+            .turn_order
+            .split_at((rank + 1).min(self.turn_order.len()));
+        after.iter().chain(before).copied().collect()
     }
 
     /// Spec #191 : plus d'un joueur réel.
