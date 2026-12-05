@@ -17,9 +17,26 @@ pub const OLDEST_SUPPORTED_FORMAT: u16 = 1;
 /// Format de la dernière version publiée (v0.2.0, inchangé depuis v0.1.0). Ne change qu'à la release.
 pub const PREVIOUS_RELEASE_FORMAT: u16 = 1;
 
-/// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT` ; vide tant qu'aucun
-/// changement incompatible n'a été fait.
-pub const MIGRATIONS: &[Migration] = &[];
+/// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT`.
+pub const MIGRATIONS: &[Migration] = &[heroes_list];
+
+/// Format 1 → 2 (spec #191, D1) : le héros de la configuration devient la liste des héros, d'un
+/// seul joueur, dans `GameStarted`.
+fn heroes_list(mut value: Value) -> Result<Value, String> {
+    let events = value
+        .get_mut("events")
+        .and_then(Value::as_array_mut)
+        .ok_or("journal absent")?;
+    for saved in events {
+        let Some(config) = saved.pointer_mut("/event/GameStarted/config") else {
+            continue;
+        };
+        let config = config.as_object_mut().ok_or("configuration illisible")?;
+        let hero = config.remove("hero").ok_or("héros absent")?;
+        config.insert("heroes".to_string(), Value::Array(vec![hero]));
+    }
+    Ok(value)
+}
 
 /// Les formats que `load` sait lire : les vrais (`Formats::SUPPORTED`), ou ceux d'un test.
 #[derive(Clone, Copy, Debug)]

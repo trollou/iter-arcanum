@@ -529,6 +529,12 @@ impl Scenario {
     }
 
     /// Spec 061 (Q1) : le même scénario sans joueur fantôme, l'option de la nouvelle partie.
+    /// Spec #191 : seule la Première reconnaissance se joue à plusieurs ; Conquête en solitaire et
+    /// le bac à sable (D4) restent à un joueur.
+    pub fn multiplayer(&self) -> bool {
+        self.id == ScenarioId::FirstReconnaissance
+    }
+
     pub fn without_dummy(self) -> Scenario {
         Scenario {
             dummy: DummyRule::None,

@@ -24,6 +24,9 @@ pub struct GameConfig {
     pub dummy_hero: DummyHeroChoice,
 }
 
+/// Le plus de joueurs d'une partie (MKUE p. 3, jeu de base).
+pub const MAX_PLAYERS: usize = 4;
+
 /// Refus d'une configuration incohérente (spec 061, L10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum ConfigError {
@@ -64,8 +67,28 @@ impl GameConfig {
 
     /// Vérifie la configuration avant de créer la partie (spec 061, L10).
     pub fn validate(&self) -> Result<(), ConfigError> {
+        // Spec #191 (L1) : de 1 à 4 joueurs, chacun son héros.
+        if !(1..=MAX_PLAYERS).contains(&self.heroes.len()) {
+            return Err(ConfigError::PlayerCount);
+        }
+        if self
+            .heroes
+            .iter()
+            .enumerate()
+            .any(|(i, hero)| self.heroes[..i].contains(hero))
+        {
+            return Err(ConfigError::DuplicateHero);
+        }
         if matches!(self.dummy_hero, DummyHeroChoice::Hero(h) if self.heroes.contains(&h)) {
             return Err(ConfigError::DummyHeroIsPlayerHero);
+        }
+        if self.heroes.len() > 1 {
+            if self.dummy_hero != DummyHeroChoice::Random {
+                return Err(ConfigError::DummyWithSeveralPlayers);
+            }
+            if !self.scenario.multiplayer() {
+                return Err(ConfigError::SoloScenario);
+            }
         }
         Ok(())
     }

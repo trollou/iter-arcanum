@@ -863,7 +863,7 @@ FinalScoring:
 GameConfig:
   seed: u64
   scenario: Scenario
-  hero: Hero
+  heroes: Vec<Hero>
   dummy_hero: DummyHeroChoice
 GameEndReason:
   - CityRevealed

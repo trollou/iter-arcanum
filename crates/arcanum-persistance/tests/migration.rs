@@ -37,12 +37,17 @@ const TEST_FORMATS: Formats = Formats {
     chain: CHAIN,
 };
 
-/// Une vraie sauvegarde (témoin de la v0.1.0), réécrite dans `dir` avec le format `version`.
+/// Une vraie sauvegarde (témoin de la v0.1.0), amenée à la forme courante par la vraie chaîne
+/// (spec #191 : sans elle, le témoin n'a plus la forme des types), réécrite dans `dir` avec le
+/// format `version`.
 fn save_with_version(dir: &Path, name: &str, version: u64) -> PathBuf {
     let witness = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/temoins/v0.1.0/agilite.json");
     let mut value: Value =
         serde_json::from_str(&fs::read_to_string(witness).expect("témoin lisible"))
             .expect("témoin en JSON");
+    for migration in arcanum_persistance::migration::MIGRATIONS {
+        value = migration(value).expect("témoin migré");
+    }
     value["version"] = Value::from(version);
     let path = dir.join(format!("{name}.json"));
     fs::write(&path, serde_json::to_string_pretty(&value).expect("JSON")).expect("écrite");
