@@ -1,6 +1,6 @@
 # #191 — Moteur : partie de 2 à 4 joueurs humains
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-05)
 - Issue : #191 (Epic #30, milestone v0.4.0)
 - Dépend de : spec 060 (tactiques), 061 (joueur fantôme, ordre du tour), 063 (Première reconnaissance), 051 (compétences), 052 (retraite forcée), 043 (forteresses)
 - Livret : MKUE p. 3, 4, 6, 7, 8, 11, 15, 16, 18
@@ -28,12 +28,12 @@ joueurs (#194) s'appuient sur ce moteur.
   plus 2 dés (`mana::source_size`, déjà écrit pour N) ; offre d'unités : joueurs plus 2 cartes, à la mise en
   place et à chaque nouvelle manche (MKUE p. 4, 2.c). Le joueur fantôme ne compte pas (Compendium, *Setup* S1).
 - **Compétences** (MKUE p. 3, *Pile of Skill tokens*) : en partie compétitive, la compétence interactive
-  coopérative est retirée ; la compétitive (Source Freeze…) n'est pas dans le contenu. Proposé : piles de
-  10 compétences, sans les interactives, comme la variante *No Interactive Skills* (MKUE p. 16 ; Q2).
+  coopérative est retirée ; la compétitive (Source Freeze…) n'est pas dans le contenu. Piles de
+  10 compétences, sans les interactives, comme la variante *No Interactive Skills* (MKUE p. 16 ; D2, issue #206).
   Au niveau pair, la compétence révélée non prise va dans l'offre commune (MKUE p. 11), qu'un autre joueur
   peut prendre ; pas de révélation du fantôme à plusieurs.
 - **Sorts compétitifs** : la Première reconnaissance les exclut déjà (`SpellSet`, spec 064) ; on garde
-  (MKUE p. 16, *No Interactive Spells* ; Q2).
+  (MKUE p. 16, *No Interactive Spells* ; D2, issue #206).
 - **Tactiques** (MKUE p. 4, 3) : chaque manche, le joueur à la plus faible Gloire choisit le premier, puis
   le suivant ; à égalité, celui qui est plus bas dans l'ordre du tour choisit d'abord (première manche : le
   dernier à avoir choisi son héros). Le nouvel ordre du tour suit les numéros des tactiques. Les tactiques
@@ -62,8 +62,8 @@ joueurs (#194) s'appuient sur ce moteur.
   est un assaut, Réputation −1. Propriétaire absent : un jeton gris tiré au hasard la défend, fortifié ;
   victoire : moitié de la Gloire (arrondi au-dessus), et le Bouclier du vainqueur remplace celui du
   propriétaire (le bonus de limite de main change de mains). Propriétaire présent : y entrer arrête le
-  déplacement et serait une attaque contre lui (p. 7, 8.a et 8.b), interdite ici ; proposé : entrée
-  refusée tant que le propriétaire y est (Q3).
+  déplacement et serait une attaque contre lui (p. 7, 8.a et 8.b), interdite ici ; entrée refusée
+  tant que le propriétaire y est (D3).
 - **Partagé** (MKUE p. 3) : plateau, piles de tuiles, d'ennemis et de ruines, offres, pioches communes,
   Source et dés pris (rendus en fin de tour, comme aujourd'hui), plateau Jour/Nuit, compteurs de manche.
 - **Score final** (MKUE p. 18, *Scoring* ; p. 15, *Standard Achievements Scoring*) : Hauts Faits **avec
@@ -80,7 +80,7 @@ Haut Fait. **Nouveau terme** à ajouter au glossaire avant validation : *Title* 
 Données nouvelles ou changées dans l'état, en mots :
 
 - **Configuration** : les héros de tous les joueurs, dans l'ordre du choix (1 à 4, tous différents),
-  dans une liste `GameConfig::heroes` qui remplace `hero` (Q1) ; le héros du joueur fantôme reste à part
+  dans une liste `GameConfig::heroes` qui remplace `hero` (D1) ; le héros du joueur fantôme reste à part
   (`dummy_hero`) : ce n'est pas un joueur (Compendium, *Setup* S1). Joueur fantôme seulement à un joueur.
   Première migration de sauvegarde (spec #52) : `hero` devient `heroes: [hero]` dans `GameStarted`.
 - **Ordre du tour** : la liste des joueurs dans l'ordre de la manche (remplace, à plusieurs, le
@@ -208,7 +208,7 @@ la graine et le note dans la PR.
 
 ### Tests existants touchés
 
-- `GameConfig { … }` : 142 écritures dans 69 fichiers, dont 129 `hero: Hero::X` à remplacer (Q1).
+- `GameConfig { … }` : 142 écritures dans 69 fichiers, dont 129 `hero: Hero::X` à remplacer (D1).
 - `RoundOrder::` (`joueur_fantome.rs`, `parcours_j6.rs`, `screen/dummy.rs`…), `TacticOrder::` et
   `TacticRemoval::` (`scenario.rs`, `conquete_en_solitaire.rs`, `premiere_reconnaissance.rs`) : le solo reste
   identique, les tests aussi.
@@ -220,13 +220,13 @@ la graine et le note dans la PR.
 
 - **L1** — Configuration refusée (`ConfigError`) : 0 ou plus de 4 héros, un héros pris deux fois, un joueur
   fantôme à plusieurs, Conquête en solitaire à plusieurs (`invalid_multiplayer_configs_refused`).
-- **L2** — Bac à sable : à un joueur seulement, comme aujourd'hui (proposé ; Q4).
+- **L2** — Bac à sable : à un joueur seulement, comme aujourd'hui (D4).
 - **L3** — Une action d'un joueur hors de son tour est refusée (`action_out_of_turn_refused`).
 - **L4** — Un choix de tactique hors de son rang est refusé (`tactic_out_of_order_refused`).
 - **L5** — Après son dernier tour de la manche, un joueur n'a plus d'action (MKUE p. 4, 4.e).
 - **L6** — Un pas vers la case d'un autre joueur qui provoque un ennemi errant est refusé
   (`provoking_move_onto_player_refused`) — MKUE p. 12, 1, note.
-- **L7** — Entrer dans la forteresse d'un autre joueur présent est refusé (Q3).
+- **L7** — Entrer dans la forteresse d'un autre joueur présent est refusé (D3).
 - **L8** — Deux joueurs finissent sur le portail : pas de retraite forcée (C18).
 
 ## Information cachée
@@ -260,26 +260,20 @@ Aucun.
 - Écran partagé, noms des joueurs, passage de la main : #192.
 - Blitz et Full Conquest (cités, portail, figurine sur la carte de cité) : #193.
 - Combat entre joueurs, jeton d'ordre du tour retourné (MKUE p. 6, 2 ; p. 12-13) : #194.
-- Compétences interactives compétitives et effets des sorts compétitifs sur les autres joueurs : issue à
-  ouvrir à la validation si Q2 est retenue.
+- Compétences interactives compétitives et effets des sorts compétitifs sur les autres joueurs : issue #206.
 - Jeu en équipe (MKUE p. 15, *Team Rules*), coopération (v0.5.0), IA (v0.6.0).
 
 ## Questions ouvertes
 
-- **Q1 — Configuration.** Remplacer `hero` par une liste `heroes` (proposé), ou garder `hero` et ajouter
-  `other_heroes` ? Lecteurs de `config.hero` hors tests : 6 (`engine/mod.rs` ×4, `apply/map.rs`,
-  `new_game.rs`). Avec `heroes`, le compilateur les signale tous et chacun est revu pour N joueurs ; avec
-  `other_heroes`, ils compilent encore et restent « joueur 0 seulement » sans alerte (deck, compétences,
-  exclusion du héros du fantôme), et chaque boucle sur les joueurs doit recoller les deux champs. Coût de
-  `heroes` : 129 écritures `hero: Hero::X` des tests, remplacées mécaniquement, et la première migration
-  (la chaîne `MIGRATIONS` existe, vide : la spec #52 l'a préparée et testée sur faux format). Le solo
-  reste lisible par une aide `GameConfig::solo(seed, scenario, hero)`. **Proposé : `heroes`.**
-- **Q2 — Interactions entre joueurs.** Jouer la v0.4.0 sans compétences interactives ni sorts compétitifs
-  (variantes *No Interactive Skills/Spells*, MKUE p. 16) et ouvrir une issue pour les ajouter plus tard ?
-  Les ajouter demande de transcrire et coder 4 compétences et les effets « autres joueurs » de 4 sorts.
-  **Proposé : sans, avec une issue réservée.**
-- **Q3 — Forteresse d'un autre joueur présent.** Sans combat entre joueurs, le livret n'a pas de règle
-  (8.e parle de finir son déplacement sur la case ; or entrer dans une forteresse l'arrête). Refuser
-  l'entrée (proposé), ou l'autoriser avec retraite forcée et sans assaut ? Le compendium (*Combat* S32)
-  ne tranche pas pour une forteresse.
-- **Q4 — Bac à sable.** Le laisser à un joueur (proposé), ou l'ouvrir à 2-4 pour les essais ?
+Aucune.
+
+## Décisions (Mathieu, 2026-12-05)
+
+- **D1 — Configuration** : une liste `GameConfig::heroes` remplace `hero`, avec l'aide `GameConfig::solo` ;
+  première migration de sauvegarde. Raison : une asymétrie `hero` + `other_heroes` laisserait les lecteurs
+  de `config.hero` compiler en « joueur 0 seulement » et multiplierait les cas à part dans les specs
+  suivantes ; l'économie de tokens à court terme ne la justifie pas.
+- **D2 — Interactions entre joueurs** : sans compétences interactives ni sorts compétitifs en v0.4.0
+  (MKUE p. 16) ; suite dans l'issue #206.
+- **D3 — Forteresse d'un autre joueur présent** : entrée refusée.
+- **D4 — Bac à sable** : reste à un joueur.
