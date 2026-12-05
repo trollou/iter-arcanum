@@ -143,7 +143,7 @@ pouvait pas gagner le combat, la fenêtre des cristaux n'a été vue que par les
   un effet de carte : `$S survoler x y` sur la carte, capturer, lire les coordonnées du bouton sur cette capture, puis `$S cliquer`
   dessus (le curseur reste sur la carte, la mise en page ne bouge plus). Si rien ne se passe, refaire une capture après le survol (issue privée 224).
 - **Lancement** : l'écran de nouvelle partie (spec 065), centré ; Entrée commence la partie cochée. Pour rejouer la même mise en
-  place, saisir une graine dans son champ.
+  place, saisir une graine dans son champ (étape Options).
 - **Partie différente à chaque lancement** : sans graine saisie, elle vient de l'horloge au clic sur « Commencer », la main et les tuiles changent. Relire une
   capture avant chaque clic plutôt que de rejouer des coordonnées d'un lancement précédent. La graine est écrite dans les logs. Pour une situation
   précise, partir d'une partie préparée (ci-dessus).

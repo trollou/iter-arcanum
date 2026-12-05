@@ -1093,7 +1093,6 @@ impl GameSession {
             | Command::ChooseHero(_)
             | Command::ChooseScenario(_)
             | Command::ChooseStep(_)
-            | Command::ToggleAdvanced
             | Command::ToggleDummy
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)

@@ -157,7 +157,6 @@ fn new_game_opens_on_scenario_step() {
     assert_eq!(form.scenario, ScenarioId::FirstReconnaissance);
     assert_eq!(form.seed, "");
     assert_eq!(form.step, NewGameStep::Scenario);
-    assert!(!form.advanced_open);
 
     let screen = launch(None).new_game_screen(&catalog).expect("écran");
     assert_eq!(screen.title, "Nouvelle partie");
@@ -192,8 +191,6 @@ fn new_game_opens_on_scenario_step() {
     assert_eq!(screen.recap, "Première reconnaissance · Arythea");
     assert!(screen.heroes[0].selected);
     assert!(screen.scenarios[0].selected);
-    assert!(!screen.advanced.open);
-    assert_eq!(screen.advanced.label, "Avancé");
     assert!(screen.start.enabled);
     assert_eq!(screen.seed_invalid, None);
     assert_eq!(scenario_sheet_of(&screen).name, "Première reconnaissance");
@@ -421,10 +418,10 @@ fn hero_description_and_style_carry_no_color_tag() {
     }
 }
 
-// Spec 078, C14 (écran) : graine invalide, volet ouvert qu'on ne peut refermer, « Commencer »
-// grisé sur les deux étapes.
+// Issue #177 (ex spec 078, C14) : graine invalide, message d'erreur et « Commencer » grisé sur
+// toutes les étapes.
 #[test]
-fn invalid_seed_keeps_advanced_open() {
+fn invalid_seed_disables_start_on_every_step() {
     let catalog = french();
     for step in NewGameStep::ALL {
         let form = NewGameForm {
@@ -432,9 +429,6 @@ fn invalid_seed_keeps_advanced_open() {
             ..form_at(step, Hero::Arythea, ScenarioId::FirstReconnaissance)
         };
         let screen = new_game_screen(&form, &launch_context(), &catalog);
-        assert!(screen.advanced.open, "{step:?}");
-        assert!(!screen.advanced.can_close, "{step:?}");
-        assert_eq!(screen.advanced.command, Command::ToggleAdvanced);
         assert_eq!(
             screen.seed_invalid,
             Some(catalog.text("new_game.seed_invalid"))
@@ -460,28 +454,6 @@ fn next_only_on_scenario_step() {
     let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
     // Spec 061 : une troisième étape, Options.
     assert_eq!(active, [false, true, false]);
-}
-
-// Spec 078, C13 (écran) : refermé sur une graine valide, le volet le dit.
-#[test]
-fn closed_advanced_label_tells_a_seed_is_entered() {
-    let catalog = french();
-    let open = NewGameForm {
-        seed: "42".into(),
-        advanced_open: true,
-        ..NewGameForm::default()
-    };
-    let screen = new_game_screen(&open, &launch_context(), &catalog);
-    assert!(screen.advanced.open);
-    assert!(screen.advanced.can_close);
-    assert_eq!(screen.advanced.label, "Avancé");
-    let closed = NewGameForm {
-        advanced_open: false,
-        ..open
-    };
-    let screen = new_game_screen(&closed, &launch_context(), &catalog);
-    assert!(!screen.advanced.open);
-    assert_eq!(screen.advanced.label, "Avancé (graine saisie)");
 }
 
 // Spec 078, C17.
@@ -747,9 +719,8 @@ fn new_game_window_prefills_current_choice() {
     // Spec 064, Q4 : le bac à sable est troisième.
     assert!(screen.scenarios[2].selected);
     assert_eq!(client.seed_text(), Some(""));
-    // Spec 078, C15 : étape Scénario, volet fermé, même après une visite de l'étape Héros.
+    // Spec 078, C15 : étape Scénario, même après une visite de l'étape Héros.
     assert_eq!(screen.step, NewGameStep::Scenario);
-    assert!(!screen.advanced.open);
     assert!(screen.cancel.is_some());
     assert!(screen.continue_game.is_none());
     assert!(screen.load.is_none());
@@ -760,12 +731,11 @@ fn new_game_window_prefills_current_choice() {
     assert_eq!(game(&client).view(), before);
 
     client.command(Command::ChooseStep(NewGameStep::Hero));
-    client.command(Command::ToggleAdvanced);
+    client.set_seed_text("7");
     client.command(Command::CancelNewGame);
     client.shortcut(Shortcut::NewGame);
     let screen = client.new_game_screen(&catalog).expect("fenêtre ouverte");
     assert_eq!(screen.step, NewGameStep::Scenario);
-    assert!(!screen.advanced.open);
 }
 
 // C12
@@ -1060,8 +1030,6 @@ fn every_new_game_key_exists_in_french() {
         "new_game.scenarios",
         "new_game.heroes",
         "new_game.next",
-        "new_game.advanced",
-        "new_game.advanced_filled",
         "new_game.fact_length",
         "new_game.fact_players",
         "new_game.fact_kind",
@@ -1203,7 +1171,6 @@ fn step_bar_switches_steps() {
     let catalog = french();
     let mut client = launch(None);
     client.command(Command::ChooseScenario(ScenarioId::Sandbox));
-    client.command(Command::ToggleAdvanced);
     client.set_seed_text("7");
     client.command(Command::ChooseStep(NewGameStep::Hero));
     let screen = client.new_game_screen(&catalog).expect("écran");
@@ -1217,7 +1184,6 @@ fn step_bar_switches_steps() {
     let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
     assert_eq!(active, [true, false, false]);
     assert_eq!(screen.recap, "Bac à sable · Norowas");
-    assert!(screen.advanced.open);
     assert_eq!(client.seed_text(), Some("7"));
     // L1 : un autre scénario ne change pas le héros.
     client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
@@ -1237,53 +1203,22 @@ fn start_from_scenario_step_uses_checked_hero() {
     assert_eq!(config.scenario.id(), ScenarioId::Sandbox);
 }
 
-// Spec 078, C13.
+// Issue #177 : la graine se saisit à l'étape Options et reste saisie quand on change d'étape.
 #[test]
-fn closed_advanced_keeps_the_seed() {
+fn seed_is_entered_on_options_step_and_kept() {
     let catalog = french();
     let mut client = launch(None);
+    client.command(Command::ChooseStep(NewGameStep::Options));
     let screen = client.new_game_screen(&catalog).expect("écran");
-    assert!(!screen.advanced.open);
-    client.command(screen.advanced.command);
-    let screen = client.new_game_screen(&catalog).expect("écran");
-    assert!(screen.advanced.open);
+    assert_eq!(screen.step, NewGameStep::Options);
     assert_eq!(screen.seed_label, catalog.text("new_game.seed"));
     assert_eq!(screen.seed_hint, catalog.text("new_game.seed_hint"));
     client.set_seed_text("42");
-    client.command(Command::ToggleAdvanced);
-    let screen = client.new_game_screen(&catalog).expect("écran");
-    assert!(!screen.advanced.open);
-    assert_eq!(screen.advanced.label, "Avancé (graine saisie)");
+    client.command(Command::ChooseStep(NewGameStep::Scenario));
     assert_eq!(client.seed_text(), Some("42"));
     client.command(Command::StartNewGame);
     client.run_frame();
     assert_eq!(config(&client).seed, 42);
-}
-
-// Spec 078, C14 : graine invalide, le volet ne se referme pas.
-#[test]
-fn invalid_seed_refuses_to_close_advanced() {
-    let catalog = french();
-    let mut client = launch(None);
-    client.command(Command::ToggleAdvanced);
-    client.set_seed_text("abc");
-    client.command(Command::ToggleAdvanced);
-    assert!(
-        client
-            .new_game_screen(&catalog)
-            .expect("écran")
-            .advanced
-            .open
-    );
-    // Corrigée, la graine laisse le volet tel que le joueur l'a laissé : ouvert.
-    client.set_seed_text("42");
-    assert!(
-        client
-            .new_game_screen(&catalog)
-            .expect("écran")
-            .advanced
-            .open
-    );
 }
 
 // Spec 078, C16 — Q1 : au lancement, les choix de la sauvegarde automatique lisible.

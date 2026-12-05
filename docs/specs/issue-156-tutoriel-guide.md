@@ -173,7 +173,7 @@ Tests de l'UI sur `GameSession` (pas d'egui), sauf mention.
 - **C3** — Case cochée : « Commencer » crée la partie Première reconnaissance, Tovak, graine 4, sans joueur fantôme, quel que soit
   le héros choisi, la graine saisie ou la case du fantôme (`tutorial_imposes_hero_seed_and_no_dummy`).
 - **C4** — Case cochée : l'étape Héros montre Tovak choisi, les autres héros grisés, et la ligne `new_game.tutorial_hero` ; la
-  graine (volet Avancé) et la case du joueur fantôme (étape Options) sont grisées avec `new_game.tutorial_locked`
+  graine (étape Options) et la case du joueur fantôme (étape Options) sont grisées avec `new_game.tutorial_locked`
   (`tutorial_locks_other_choices`).
 - **C5** — Case décochée : tout redevient comme avant cette spec (héros, graine, fantôme du formulaire), sans tutoriel
   (`unchecked_tutorial_is_a_normal_game`).
