@@ -2,8 +2,8 @@
 
 use arcanum_core::{
     Action, ActionError, CardPlay, ConfigError, DeedCard, DummyHeroChoice, Event, GameConfig,
-    GameRngs, GameState, Hero, Hex, Offer, PlayerId, Scenario, Tactic, apply, decide,
-    legal_actions, new_game, pending_decision,
+    GameEndReason, GameRngs, GameState, Hero, Hex, Offer, PlayerId, Scenario, Tactic, TimeOfDay,
+    apply, decide, legal_actions, new_game, pending_decision,
 };
 
 use Hero::*;
@@ -26,6 +26,18 @@ fn reco(heroes: &[Hero]) -> GameConfig {
     GameConfig {
         heroes: heroes.to_vec(),
         ..GameConfig::solo(7, Scenario::first_reconnaissance(), Arythea)
+    }
+}
+
+/// Les événements `expected` dans `events`, dans cet ordre, d'autres pouvant s'intercaler.
+#[track_caller]
+fn assert_events(events: &[Event], expected: &[Event]) {
+    let mut rest = events.iter();
+    for wanted in expected {
+        assert!(
+            rest.any(|event| event == wanted),
+            "{wanted:?} absent de {events:?}"
+        );
     }
 }
 
@@ -291,5 +303,145 @@ fn tactic_out_of_order_refused() {
             &mut GameRngs::new(0)
         ),
         Err(ActionError::WrongPlayer { player: A })
+    );
+}
+
+/// État posé : le deck de `player` passé dans sa main.
+fn empty_deck(state: &GameState, player: PlayerId) -> GameState {
+    let deck = state.deck(player).to_vec();
+    deck.into_iter().fold(state.clone(), |state, card| {
+        apply(state, &Event::CardDrawn { player, card })
+    })
+}
+
+/// État posé : ni main ni deck pour `player`, tout dans sa défausse.
+fn no_cards(state: &GameState, player: PlayerId) -> GameState {
+    let state = empty_deck(state, player);
+    let hand = state.hand(player).to_vec();
+    hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player, card })
+    })
+}
+
+/// Le joueur dont c'est le tour, deck vide, annonce la fin de la manche.
+fn announce(state: &GameState) -> GameState {
+    act(
+        &empty_deck(state, picker(state)),
+        Action::AnnounceEndOfRound,
+    )
+}
+
+// C11 — MKUE p. 6, 3 ; L5 (p. 4, 4.e). Ordre B, A, C : B annonce, A et C jouent un dernier tour.
+#[test]
+fn end_of_round_gives_each_other_player_one_last_turn() {
+    let (_, state) = three_players_in_play();
+    let state = announce(&state);
+    assert_eq!(picker(&state), A);
+    assert!(legal_actions(&state, B).is_empty());
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), C);
+    assert_eq!(state.round(), 1);
+    let state = end_turn(&state);
+    assert_eq!(state.round(), 2);
+    assert!(state.game_end().is_none());
+}
+
+// C12 — MKUE p. 6, 3.d.
+#[test]
+fn player_without_cards_forfeits_after_announcement() {
+    let (_, state) = three_players_in_play();
+    let state = no_cards(&state, A);
+    let events = events_of(&empty_deck(&state, B), &Action::AnnounceEndOfRound);
+    assert_events(
+        &events,
+        &[
+            Event::EndOfRoundAnnounced { player: B },
+            Event::TurnForfeited { player: A },
+        ],
+    );
+    assert!(matches!(
+        events.last(),
+        Some(Event::TurnStarted { player: C, .. })
+    ));
+}
+
+// C13 — MKUE p. 18, *Scenario End* : B révèle une cité ; A, C puis B jouent un dernier tour.
+#[test]
+fn city_reveal_gives_everyone_one_last_turn() {
+    let (_, state) = three_players_in_play();
+    let state = apply(state, &Event::LastTurnAnnounced { player: B });
+    let mut state = end_turn(&state);
+    for player in [A, C, B] {
+        assert_eq!(picker(&state), player);
+        state = end_turn(&state);
+    }
+    assert_eq!(state.game_end(), Some(GameEndReason::CityRevealed));
+    assert!(pending_decision(&state).is_none());
+}
+
+// C14 — MKUE p. 18 ; p. 4, 4.d : B annonce la fin de la manche, A révèle une cité pendant son
+// dernier tour ; la manche finit après C, et la partie avec elle.
+#[test]
+fn round_end_during_last_turns_ends_game() {
+    let (_, state) = three_players_in_play();
+    let state = announce(&state);
+    let state = apply(state, &Event::LastTurnAnnounced { player: A });
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), C);
+    let state = end_turn(&state);
+    assert_eq!(state.game_end(), Some(GameEndReason::CityRevealed));
+}
+
+// C15 — MKUE p. 18 ; p. 4, 5.a.
+#[test]
+fn three_rounds_end_multiplayer_game() {
+    let (_, state) = start(&[Arythea, Tovak]);
+    let state = apply(
+        state,
+        &Event::RoundStarted {
+            round: 3,
+            time_of_day: TimeOfDay::Day,
+        },
+    );
+    let state = choose(&state, &[EarlyBird, Planning]);
+    let state = announce(&state);
+    let state = end_turn(&state);
+    assert_eq!(state.game_end(), Some(GameEndReason::LastRound));
+}
+
+/// Finit la manche : le joueur dont c'est le tour annonce, les autres jouent leur dernier tour.
+fn finish_round(state: &GameState) -> GameState {
+    let round = state.round();
+    let mut state = announce(state);
+    while state.round() == round {
+        state = end_turn(&state);
+    }
+    state
+}
+
+fn offered(state: &GameState) -> Vec<Tactic> {
+    legal_actions(state, picker(state))
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::ChooseTactic { tactic } => Some(tactic),
+            _ => None,
+        })
+        .collect()
+}
+
+// C8 — MKUE p. 4, 2.f et 3.d : à plusieurs, aucune tactique n'est retirée ; toutes reviennent à
+// la manche suivante du même moment. C2 : la Source et l'offre d'unités gardent leur taille.
+#[test]
+fn untaken_tactic_returns_next_day() {
+    let (_, state) = three_players_in_play();
+    let state = finish_round(&state);
+    assert_eq!(offered(&state).len(), 6);
+    assert_eq!(state.source().len(), 5);
+    let state = choose(&state, &[FromTheDusk, LongNight, ManaSearch]);
+    let state = finish_round(&state);
+    assert_eq!(state.time_of_day(), TimeOfDay::Day);
+    assert_eq!(
+        offered(&state),
+        Tactic::of(TimeOfDay::Day).collect::<Vec<_>>()
     );
 }
