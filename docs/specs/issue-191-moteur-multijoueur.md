@@ -133,7 +133,7 @@ Norowas (`Hero::ALL`).
   (`first_reconnaissance_size_follows_player_count`) — MKUE p. 18. Le solo garde 8 tuiles et 4 manches
   (spec 063, test `premiere_reconnaissance` existant, inchangé).
 - **C4** — Chaque joueur a une pile de 10 compétences de son héros, sans compétence interactive
-  (`each_player_has_ten_skills_without_interactive`) — MKUE p. 3 ; p. 16 (Q2).
+  (`each_player_has_ten_skills_without_interactive`) — MKUE p. 3 ; p. 16 (D2).
 
 **Tactiques et ordre du tour**
 - **C5** — Première manche, 3 joueurs (Gloire 0) : le dernier à avoir choisi son héros choisit sa tactique
