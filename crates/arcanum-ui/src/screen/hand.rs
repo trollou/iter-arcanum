@@ -134,7 +134,21 @@ pub(super) fn hand_card(
     } else {
         (Vec::new(), Vec::new())
     };
+    // Issue #180 : en mode choix, la carte se lit comme dans l'offre (texte écrit), pas seulement
+    // derrière « i ».
+    let idle = idle_card(card, catalog);
+    let (effect, strong_text, show_text) = match (&choice, &idle.info) {
+        (Some(_), Some(info)) => (info.basic.clone(), info.strong.clone(), true),
+        _ => (
+            idle.effect.clone(),
+            idle.strong_text.clone(),
+            idle.show_text,
+        ),
+    };
     HandCard {
+        effect,
+        strong_text,
+        show_text,
         plays,
         sideways,
         strong_plays,
@@ -144,7 +158,7 @@ pub(super) fn hand_card(
         basic_effects,
         strong_effects,
         unit_plays,
-        ..idle_card(card, catalog)
+        ..idle
     }
 }
 
