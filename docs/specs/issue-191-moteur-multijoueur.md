@@ -29,7 +29,8 @@ joueurs (#194) s'appuient sur ce moteur.
   place et à chaque nouvelle manche (MKUE p. 4, 2.c). Le joueur fantôme ne compte pas (Compendium, *Setup* S1).
 - **Compétences** (MKUE p. 3, *Pile of Skill tokens*) : en partie compétitive, la compétence interactive
   coopérative est retirée ; la compétitive (Source Freeze…) n'est pas dans le contenu. Piles de
-  10 compétences, sans les interactives, comme la variante *No Interactive Skills* (MKUE p. 16 ; D2, issue #206).
+  9 compétences (11 jetons moins les deux interactives), comme la variante *No Interactive Skills* (MKUE p. 16 ;
+  D2, issue #206). Correction au fil de code : la spec validée disait 10, compte du solo qui garde la coopérative.
   Au niveau pair, la compétence révélée non prise va dans l'offre commune (MKUE p. 11), qu'un autre joueur
   peut prendre ; pas de révélation du fantôme à plusieurs.
 - **Sorts compétitifs** : la Première reconnaissance les exclut déjà (`SpellSet`, spec 064) ; on garde
@@ -132,8 +133,8 @@ Norowas (`Hero::ALL`).
 - **C3** — À 2, 3, 4 joueurs : pioche de 8, 9, 11 tuiles de campagne (plus les 3 royaume), 3 manches
   (`first_reconnaissance_size_follows_player_count`) — MKUE p. 18. Le solo garde 8 tuiles et 4 manches
   (spec 063, test `premiere_reconnaissance` existant, inchangé).
-- **C4** — Chaque joueur a une pile de 10 compétences de son héros, sans compétence interactive
-  (`each_player_has_ten_skills_without_interactive`) — MKUE p. 3 ; p. 16 (D2).
+- **C4** — Chaque joueur a une pile de 9 compétences de son héros, sans compétence interactive
+  (`each_player_has_nine_skills_without_interactive`) — MKUE p. 3 ; p. 16 (D2).
 
 **Tactiques et ordre du tour**
 - **C5** — Première manche, 3 joueurs (Gloire 0) : le dernier à avoir choisi son héros choisit sa tactique

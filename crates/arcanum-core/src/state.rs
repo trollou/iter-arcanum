@@ -532,6 +532,11 @@ impl GameState {
         })
     }
 
+    /// Spec #191 : l'ordre du tour à plusieurs, du premier au dernier ; public.
+    pub fn turn_order(&self) -> &[PlayerId] {
+        &[]
+    }
+
     /// Source : couleur de chaque dé, dans l'ordre du lancer ; publique.
     pub fn source(&self) -> &[ManaColor] {
         &self.source
