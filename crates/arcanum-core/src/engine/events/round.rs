@@ -47,7 +47,12 @@ pub(in crate::engine) fn end_of_round(
 fn removed_tactics(state: &GameState) -> Option<Event> {
     let rule = state.scenario.map(|scenario| scenario.tactics())?;
     let tactics: Vec<crate::Tactic> = match rule {
-        TacticRule::None => return None,
+        // Spec #191 (MKUE p. 4, 2.f) : à plusieurs, toutes reviennent.
+        TacticRule::None
+        | TacticRule::Chosen {
+            removal: TacticRemoval::NoneRemoved,
+            ..
+        } => return None,
         TacticRule::Chosen {
             removal: TacticRemoval::AllTaken,
             ..
@@ -119,8 +124,8 @@ pub(in crate::engine) fn new_round_events(
         );
     }
     events.push(Event::SourceRolled {
-        // Solo : un seul joueur réel, comme à la mise en place (MKUE p. 3).
-        dice: roll_source(source_size(1), rngs.rng(RngUsage::Source)),
+        // Les joueurs réels plus 2, comme à la mise en place (MKUE p. 3).
+        dice: roll_source(source_size(state.players.len()), rngs.rng(RngUsage::Source)),
     });
     events.extend(refreshed_offers(state));
     // MKUE p. 4, 2.g ; p. 5, 9 : les unités redeviennent disponibles (spec 042).
@@ -197,7 +202,7 @@ fn refreshed_offers(state: &GameState) -> Vec<Event> {
         .tiles()
         .any(|(_, tile)| matches!(tile, TileId::Core(_)));
     let elite = core_revealed && state.scenario.is_some_and(|s| s.elite_units());
-    for slot in 0..OFFER_SIZE {
+    for slot in 0..unit_offer_size(state.players.len()) {
         // Compendium, *Silver Units* S1 : on commence par une élite ; L2 : une régulière si la
         // pioche d'élite est vide.
         let wanted = if elite && slot % 2 == 0 {

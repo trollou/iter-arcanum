@@ -65,6 +65,9 @@ pub struct GameState {
     pub(crate) tactic_choice: bool,
     /// Le joueur fantôme, absent sans fantôme (spec 061).
     pub(crate) dummy: Option<crate::DummyState>,
+    /// Spec #191 : l'ordre du tour, du premier au dernier ; celui du choix des héros à la mise en
+    /// place, puis celui des tactiques (`RoundOrderSet`).
+    pub(crate) turn_order: Vec<PlayerId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -534,7 +537,12 @@ impl GameState {
 
     /// Spec #191 : l'ordre du tour à plusieurs, du premier au dernier ; public.
     pub fn turn_order(&self) -> &[PlayerId] {
-        &[]
+        &self.turn_order
+    }
+
+    /// Spec #191 : plus d'un joueur réel.
+    pub fn is_multiplayer(&self) -> bool {
+        self.players.len() > 1
     }
 
     /// Source : couleur de chaque dé, dans l'ordre du lancer ; publique.

@@ -6,14 +6,23 @@ use super::*;
 pub(super) fn map_event(state: &mut GameState, event: &Event) {
     match event {
         Event::GameStarted { config } => {
+            // Spec #191 : un joueur par héros, dans l'ordre du choix, qui est le premier ordre du
+            // tour (MKUE p. 3).
             *state = GameState {
-                players: vec![PlayerState {
-                    hero: config.hero(PlayerId::SOLO),
-                    // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
-                    level: 1,
-                    ..PlayerState::default()
-                }],
-                scenario: Some(config.scenario),
+                players: config
+                    .heroes
+                    .iter()
+                    .map(|&hero| PlayerState {
+                        hero: Some(hero),
+                        // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
+                        level: 1,
+                        ..PlayerState::default()
+                    })
+                    .collect(),
+                turn_order: (0..config.heroes.len())
+                    .filter_map(|i| u8::try_from(i).ok().map(PlayerId))
+                    .collect(),
+                scenario: Some(config.scenario.for_players(config.heroes.len())),
                 turn: 1,
                 round: 1,
                 ..GameState::default()

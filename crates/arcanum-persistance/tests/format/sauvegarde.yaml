@@ -860,6 +860,7 @@ FinalScoring:
   - None
   - AchievementsWithoutTitles
   - SoloConquest
+  - AchievementsWithTitles
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -1065,8 +1066,10 @@ Tactic:
   - SparingPower
 TacticOrder:
   - PlayerFirst
+  - LowestFame
 TacticRemoval:
   - AllTaken
+  - NoneRemoved
 TacticRule:
   - None
   - Chosen:

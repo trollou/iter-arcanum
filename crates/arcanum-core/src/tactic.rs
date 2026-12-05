@@ -108,6 +108,9 @@ pub enum TacticRule {
 pub enum TacticOrder {
     /// Le joueur d'abord, parmi toutes les restantes (MKUE p. 19, *Special Rules*).
     PlayerFirst,
+    /// À plusieurs, la plus faible Gloire d'abord ; à égalité, le plus bas dans l'ordre du tour
+    /// (MKUE p. 4, 3.a ; spec #191).
+    LowestFame,
 }
 
 /// Ce qui est retiré de la partie à la fin de la manche.
@@ -115,6 +118,9 @@ pub enum TacticOrder {
 pub enum TacticRemoval {
     /// Toutes les tactiques prises (MKUE p. 19, *Special Rules* ; Compendium, *Scenarios* Q8).
     AllTaken,
+    /// Aucune : toutes reviennent à la manche suivante du même moment (MKUE p. 4, 2.f et 3.d ;
+    /// spec #191).
+    NoneRemoved,
 }
 
 /// Une tactique de la manche telle que le choix la montre (remarque de Mathieu, grille 2 × 3).

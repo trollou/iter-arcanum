@@ -139,6 +139,9 @@ pub enum FinalScoring {
     AchievementsWithoutTitles,
     /// Les mêmes, plus les points des cités et du temps (MKUE p. 19, *Scoring* ; spec 064).
     SoloConquest,
+    /// La gloire et les Hauts Faits avec titres, à plusieurs (MKUE p. 18, *Scoring* ; p. 15 ;
+    /// spec #191).
+    AchievementsWithTitles,
 }
 
 /// Les sorts d'un scénario (spec 064).
@@ -533,6 +536,34 @@ impl Scenario {
     /// le bac à sable (D4) restent à un joueur.
     pub fn multiplayer(&self) -> bool {
         self.id == ScenarioId::FirstReconnaissance
+    }
+
+    /// Spec #191 : le scénario tel qu'il se joue à `players` joueurs. Première reconnaissance
+    /// (MKUE p. 18) : 8, 9 ou 11 tuiles de campagne à 2, 3 ou 4 joueurs, 3 manches, sans joueur
+    /// fantôme ; tactiques choisies par Gloire croissante et toutes reprises à chaque manche
+    /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
+    pub fn for_players(self, players: usize) -> Scenario {
+        if players <= 1 || !self.multiplayer() {
+            return self;
+        }
+        Scenario {
+            tile_deck: TileDeckRecipe {
+                countryside: match players {
+                    2 => 8,
+                    3 => 9,
+                    _ => 11,
+                },
+                ..self.tile_deck
+            },
+            rounds: 3,
+            dummy: DummyRule::None,
+            tactics: TacticRule::Chosen {
+                order: TacticOrder::LowestFame,
+                removal: TacticRemoval::NoneRemoved,
+            },
+            scoring: FinalScoring::AchievementsWithTitles,
+            ..self
+        }
     }
 
     pub fn without_dummy(self) -> Scenario {
