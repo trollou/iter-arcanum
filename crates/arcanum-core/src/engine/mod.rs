@@ -684,7 +684,11 @@ pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
     {
         return None;
     }
-    let player = PlayerId::SOLO;
+    let player = if state.is_multiplayer() {
+        multiplayer_decider(state)?
+    } else {
+        PlayerId::SOLO
+    };
     (!available_actions(state, player).is_empty()).then_some(PendingDecision {
         player,
         kind: DecisionKind::ChooseAction,

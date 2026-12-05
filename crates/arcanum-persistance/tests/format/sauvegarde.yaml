@@ -817,6 +817,14 @@ Event:
       player: PlayerId
   - RightMomentAnnounced:
       player: PlayerId
+  - RoundOrderSet:
+      order: Vec<PlayerId>
+  - TacticFollowUpDone:
+      player: PlayerId
+  - EndOfRoundAnnounced:
+      player: PlayerId
+  - TurnForfeited:
+      player: PlayerId
   - LongNightUsed:
       player: PlayerId
       cards: Vec<CardId>

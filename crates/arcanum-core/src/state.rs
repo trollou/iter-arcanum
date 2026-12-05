@@ -68,6 +68,8 @@ pub struct GameState {
     /// Spec #191 : l'ordre du tour, du premier au dernier ; celui du choix des héros à la mise en
     /// place, puis celui des tactiques (`RoundOrderSet`).
     pub(crate) turn_order: Vec<PlayerId>,
+    /// Spec #191 : le joueur dont c'est le tour, changé par `TurnStarted` et `ExtraTurnStarted`.
+    pub(crate) active: PlayerId,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

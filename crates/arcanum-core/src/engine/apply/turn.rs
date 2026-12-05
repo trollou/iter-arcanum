@@ -8,6 +8,7 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         Event::TurnEnded { player } => apply_turn_ended(state, player),
         Event::TurnStarted { player, turn } => {
             state.turn = *turn;
+            state.active = *player;
             // Spec 050 : un choix d'action avancée ne survit pas à la fin du tour.
             if let Some(p) = state.player_mut(*player) {
                 start_turn(p);
@@ -168,7 +169,16 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
             // Spec 060 (MKUE p. 4, 3) : le choix des tactiques ouvre la manche.
             state.tactic_choice = !offered_tactics(state).is_empty();
         }
+        Event::RoundOrderSet { order } => {
+            state.turn_order = order.clone();
+        }
+        Event::TacticFollowUpDone { player } => {
+            if let Some(p) = state.player_mut(*player) {
+                p.tactic_follow_up = false;
+            }
+        }
         Event::ExtraTurnStarted { player } => {
+            state.active = *player;
             if let Some(p) = state.player_mut(*player) {
                 start_turn(p);
                 p.extra_turn_pending = false;
