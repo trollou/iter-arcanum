@@ -17,7 +17,7 @@ pub fn tutorial_config() -> GameConfig {
     GameConfig {
         seed: TUTORIAL_SEED,
         scenario: Scenario::first_reconnaissance().without_dummy(),
-        hero: TUTORIAL_HERO,
+        heroes: vec![TUTORIAL_HERO],
         dummy_hero: Default::default(),
     }
 }

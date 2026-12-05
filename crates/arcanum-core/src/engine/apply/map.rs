@@ -8,7 +8,7 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
         Event::GameStarted { config } => {
             *state = GameState {
                 players: vec![PlayerState {
-                    hero: Some(config.hero),
+                    hero: config.hero(PlayerId::SOLO),
                     // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
                     level: 1,
                     ..PlayerState::default()

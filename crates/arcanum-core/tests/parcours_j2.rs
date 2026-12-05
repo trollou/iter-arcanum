@@ -29,7 +29,7 @@ fn config(seed: u64) -> GameConfig {
         seed,
         scenario: Scenario::sandbox(),
         // Le héros par défaut de l'écran de nouvelle partie (spec 065).
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

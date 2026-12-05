@@ -37,7 +37,7 @@ fn state_with(tile: TileId, crystals: &[(BasicColor, u8)]) -> GameState {
     let config = GameConfig {
         seed: 0,
         scenario: Scenario::sandbox(),
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
     };
     let mut events = vec![

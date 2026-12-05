@@ -83,7 +83,8 @@ pub enum DecisionKind {
 pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
     let shape = config.scenario.shape();
     let tile_order = config.scenario.form_tile_deck(rngs.rng(RngUsage::Tiles));
-    let mut deck_order = config.hero.starting_deck();
+    let hero = config.hero(PlayerId::SOLO).unwrap_or(Hero::Arythea);
+    let mut deck_order = hero.starting_deck();
     deck_order.shuffle(rngs.rng(RngUsage::Deck(PlayerId::SOLO)));
 
     let mut events = vec![
@@ -181,7 +182,7 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
     // la coopérative gardée et la compétitive retirée (Compendium, *Skill Tokens* S5).
     let mut skill_pile: Vec<Skill> = Skill::ALL
         .into_iter()
-        .filter(|skill| skill.hero() == config.hero)
+        .filter(|skill| skill.hero() == hero)
         .collect();
     skill_pile.shuffle(rngs.rng(RngUsage::SkillPile(PlayerId::SOLO)));
     events.push(Event::SkillPileShuffled {
@@ -201,11 +202,11 @@ fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
     let rng = rngs.rng(RngUsage::Dummy);
     let others: Vec<Hero> = Hero::ALL
         .into_iter()
-        .filter(|&hero| hero != config.hero)
+        .filter(|hero| !config.heroes.contains(hero))
         .collect();
     let hero = match config.dummy_hero {
         // `GameConfig::validate` refuse le héros du joueur (L10).
-        DummyHeroChoice::Hero(hero) if hero != config.hero => hero,
+        DummyHeroChoice::Hero(hero) if !config.heroes.contains(&hero) => hero,
         _ => *others.choose(rng)?,
     };
     // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo.

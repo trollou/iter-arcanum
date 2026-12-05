@@ -113,7 +113,7 @@ fn first_reconnaissance_matches_livret_solo_variant() {
         let config = GameConfig {
             seed: 7,
             scenario,
-            hero: Hero::Arythea,
+            heroes: vec![Hero::Arythea],
             dummy_hero: Default::default(),
         };
         new_game(&config, &mut config.rngs())
@@ -145,7 +145,7 @@ fn setup_tiles_give_no_fame() {
     let config = GameConfig {
         seed: 3,
         scenario: reco(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     };
     let events = new_game(&config, &mut config.rngs());

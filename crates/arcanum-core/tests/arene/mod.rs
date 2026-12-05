@@ -27,7 +27,7 @@ pub fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
     }
 }
@@ -156,7 +156,7 @@ pub fn diggers() -> EnemyToken {
 
 pub fn arythea_config() -> GameConfig {
     GameConfig {
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         ..config(0)
     }
 }
@@ -295,7 +295,7 @@ impl Sandbox {
             Event::GameStarted {
                 config: GameConfig {
                     scenario: self.scenario,
-                    hero: self.hero,
+                    heroes: vec![self.hero],
                     ..arythea_config()
                 },
             },

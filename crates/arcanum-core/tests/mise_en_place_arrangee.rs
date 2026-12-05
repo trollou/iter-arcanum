@@ -13,7 +13,7 @@ fn config() -> GameConfig {
     GameConfig {
         seed: 416,
         scenario: Scenario::first_reconnaissance().without_dummy(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

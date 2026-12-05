@@ -33,7 +33,7 @@ fn sandbox() -> GameState {
     let config = GameConfig {
         seed: 0,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     };
     let mut rng = config.rngs();
@@ -414,7 +414,7 @@ fn sandbox_setup_does_not_depend_on_seed() {
         let config = GameConfig {
             seed,
             scenario: Scenario::sandbox(),
-            hero: Hero::Arythea,
+            heroes: vec![Hero::Arythea],
             dummy_hero: Default::default(),
         };
         let mut rng = config.rngs();

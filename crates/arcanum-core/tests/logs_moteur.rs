@@ -55,7 +55,7 @@ fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

@@ -530,7 +530,7 @@ fn leak(text: String) -> &'static str {
 #[test]
 fn figure_overlay_is_the_hero_image() {
     let session = GameSession::new(GameConfig {
-        hero: Hero::Norowas,
+        heroes: vec![Hero::Norowas],
         ..first_reconnaissance_config(3)
     });
     let view = session.view();
@@ -555,7 +555,7 @@ fn figure_overlay_is_the_hero_image() {
 fn panel_shows_hero_portrait() {
     let catalog = french();
     let mut session = GameSession::new(GameConfig {
-        hero: Hero::Goldyx,
+        heroes: vec![Hero::Goldyx],
         ..first_reconnaissance_config(3)
     });
     session.run_frame();
@@ -577,7 +577,7 @@ fn start_uses_chosen_hero_and_scenario() {
 
     assert!(client.new_game_screen(&french()).is_none());
     let config = config(&client);
-    assert_eq!(config.hero, Hero::Goldyx);
+    assert_eq!(config.heroes, vec![Hero::Goldyx]);
     assert_eq!(config.scenario, Scenario::sandbox());
     assert_eq!(config.seed, clock_seed());
     let state = game(&client).runner().state();
@@ -775,7 +775,7 @@ fn abandoned_game_is_saved_first() {
     client.shortcut(Shortcut::Confirm);
     client.run_frame();
 
-    assert_eq!(config(&client).hero, Hero::Tovak);
+    assert_eq!(config(&client).heroes, vec![Hero::Tovak]);
     assert_eq!(
         game(&client).controls(&catalog).notice,
         Some(catalog.format("new_game.previous_saved", &[("name", STEM)]))
@@ -897,7 +897,7 @@ fn continue_loads_autosave() {
     let catalog = french();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut saved = GameSession::new(GameConfig {
-        hero: Hero::Goldyx,
+        heroes: vec![Hero::Goldyx],
         ..first_reconnaissance_config(9)
     });
     saved.run_frame();
@@ -949,7 +949,7 @@ fn load_from_new_game_screen() {
     let catalog = french();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut saved = GameSession::new(GameConfig {
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         ..first_reconnaissance_config(9)
     });
     saved.run_frame();
@@ -1075,7 +1075,7 @@ fn start_without_saves_dir() {
     client.shortcut(Shortcut::NewGame);
     client.command(Command::ChooseHero(Hero::Goldyx));
     client.command(Command::StartNewGame);
-    assert_eq!(config(&client).hero, Hero::Goldyx);
+    assert_eq!(config(&client).heroes, vec![Hero::Goldyx]);
 }
 
 // L2
@@ -1097,7 +1097,7 @@ fn failed_save_keeps_current_game() {
         .new_game_screen(&catalog)
         .expect("fenêtre restée ouverte");
     assert_eq!(screen.notice, Some(catalog.text("save.failed")));
-    assert_eq!(config(&client).hero, Hero::Arythea);
+    assert_eq!(config(&client).heroes, vec![Hero::Arythea]);
     assert_eq!(game(&client).view(), before);
 }
 
@@ -1199,7 +1199,7 @@ fn start_from_scenario_step_uses_checked_hero() {
     client.command(Command::StartNewGame);
     client.run_frame();
     let config = config(&client);
-    assert_eq!(config.hero, Hero::Arythea);
+    assert_eq!(config.heroes, vec![Hero::Arythea]);
     assert_eq!(config.scenario.id(), ScenarioId::Sandbox);
 }
 
@@ -1237,7 +1237,7 @@ fn launch_preselects_last_game() {
     };
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut saved = GameSession::new(GameConfig {
-        hero: Hero::Goldyx,
+        heroes: vec![Hero::Goldyx],
         scenario: Scenario::sandbox(),
         ..first_reconnaissance_config(9)
     });
