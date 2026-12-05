@@ -153,6 +153,30 @@ fn info_stays_in_choice_mode() {
     );
 }
 
+// Issue #180 : en mode « défausser », la main montre le texte écrit de chaque carte, comme dans
+// l'offre et le « i » ; hors mode choix, le corps reste sans texte (spec #11, Q1).
+#[test]
+fn discard_mode_shows_the_written_text_of_hand_cards() {
+    let catalog = french();
+    let rage = card(Rage, 1);
+    let improvisation = card(Improvisation, 1);
+    let state = state_with(&[improvisation, rage]);
+    let choosing = ScreenMode::ChoosingDiscard(DiscardChoice {
+        card: improvisation,
+        option: 0,
+    });
+    let in_choice = held(&screen_in(&state, &choosing, &catalog), rage);
+    assert!(in_choice.show_text);
+    assert_eq!(in_choice.effect, catalog.text("card.rage.basic_text"));
+    assert_eq!(in_choice.strong_text, catalog.text("card.rage.strong_text"));
+    let normal = held(&screen_in(&state, &ScreenMode::Normal, &catalog), rage);
+    assert!(!normal.show_text);
+    // Une Blessure reste sans texte.
+    let state = state_with(&[improvisation, wound(1)]);
+    let wound = held(&screen_in(&state, &choosing, &catalog), wound(1));
+    assert!(!wound.show_text);
+}
+
 // --- Titre du bloc renforcé ---
 
 // Spec #11 C7 : le titre et ses pastilles.
