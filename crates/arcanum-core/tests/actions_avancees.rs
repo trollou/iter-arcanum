@@ -298,25 +298,29 @@ fn ice_resistance_ignores_blue_effects() {
     );
 }
 
-// Spec 053 C2
+// Spec 053 C2, issue #127
 #[test]
-fn freezers_blocked_by_ice_resistance_only() {
-    // MKUE p. 8, 5.b ; Compendium, *Amotep Freezers* S1.
-    for (enemy, resisted) in [(ice_mages(), true), (fire_mages(), false)] {
-        let state = Decor {
-            placed: vec![(enemy, ORCS_2)],
-            owned: vec![freezers()],
-            ..Decor::default()
-        }
-        .fighting();
-        let state = done(
-            &state,
-            activate(freezers(), 1, 0, &[ManaPayment::Die(BLUE_DIE)], Some(enemy)),
-        );
-        let target = enemy_of(&state, enemy);
-        assert_eq!(target.modifiers.is_empty(), resisted, "{enemy:?}");
-        assert_eq!(target.does_not_attack(), !resisted, "{enemy:?}");
+fn freezers_cannot_target_ice_resistant_enemy() {
+    // MKUE p. 8, 5.b ; Compendium, *Amotep Freezers* S1 : l'effet bleu n'atteindrait pas l'ennemi
+    // résistant à la Glace ; on ne propose pas l'activation (issue #127).
+    let state = Decor {
+        placed: vec![(ice_mages(), ORCS_2), (fire_mages(), ORCS_2)],
+        owned: vec![freezers()],
+        ..Decor::default()
     }
+    .fighting();
+    assert_eq!(enemy_targets(&state, freezers()), vec![fire_mages()]);
+    let state = done(
+        &state,
+        activate(
+            freezers(),
+            1,
+            0,
+            &[ManaPayment::Die(BLUE_DIE)],
+            Some(fire_mages()),
+        ),
+    );
+    assert!(enemy_of(&state, fire_mages()).does_not_attack());
 }
 
 // Issue #118

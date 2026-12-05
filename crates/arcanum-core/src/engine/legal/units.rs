@@ -76,6 +76,14 @@ pub(super) fn unit_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
                     Moment::Fighting(combat) if on_enemy => {
                         unit_enemy_targets(combat, &choice.modifiers)
                             .into_iter()
+                            // Issue #127 : pas un ennemi que la couleur du mana n'atteint pas
+                            // (MKUE p. 8, 5.a et 5.b).
+                            .filter(|&token| match definition.mana {
+                                Some(ManaColor::Basic(color)) => combat
+                                    .enemy(token)
+                                    .is_some_and(|enemy| enemy.is_affected_by(Some(color))),
+                                _ => true,
+                            })
                             .map(Some)
                             .collect()
                     }
