@@ -2,8 +2,8 @@
 
 use arcanum_core::{
     Action, ActionError, CardPlay, ConfigError, DeedCard, DummyHeroChoice, Event, GameConfig,
-    GameEndReason, GameRngs, GameState, Hero, Hex, Offer, PlayerId, Scenario, Tactic, TimeOfDay,
-    apply, decide, legal_actions, new_game, pending_decision,
+    GameEndReason, GameRngs, GameState, Hero, Hex, ManaPayment, Offer, PlayerId, Scenario,
+    SidewaysEffect, Tactic, TimeOfDay, apply, decide, legal_actions, new_game, pending_decision,
 };
 
 use Hero::*;
@@ -444,4 +444,186 @@ fn untaken_tactic_returns_next_day() {
         offered(&state),
         Tactic::of(TimeOfDay::Day).collect::<Vec<_>>()
     );
+}
+
+const VILLAGE: Hex = Hex::new(2, -3);
+const PLAIN_NW: Hex = Hex::new(0, -1);
+const PLAIN_SW: Hex = Hex::new(0, -2);
+const PLAIN_SE: Hex = Hex::new(1, -2);
+const FOREST_W: Hex = Hex::new(0, -3);
+const GLADE: Hex = Hex::new(1, -3);
+
+/// Deux joueurs, tactiques 4 (B) et 1 (A) : A joue le premier.
+fn two_players_in_play() -> GameState {
+    let (_, state) = start(&[Arythea, Tovak]);
+    choose(&state, &[Planning, EarlyBird])
+}
+
+/// État posé : la figurine de `player` sur `to`.
+fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    let from = state.figure(player).expect("figurine");
+    apply(
+        state.clone(),
+        &Event::HeroMoved {
+            player,
+            from,
+            to,
+            cost: 0,
+        },
+    )
+}
+
+/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
+fn move_points(state: &GameState, count: usize) -> GameState {
+    let player = picker(state);
+    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(SidewaysEffect::Move),
+            },
+        )
+    })
+}
+
+// C16 — MKUE p. 7, 8.a.
+#[test]
+fn move_through_other_player() {
+    let state = placed(&two_players_in_play(), B, PLAIN_NW);
+    let state = move_points(&state, 4);
+    let state = act(&state, Action::MoveHero { to: PLAIN_NW });
+    let state = act(&state, Action::MoveHero { to: PLAIN_SW });
+    assert_eq!(state.figure(A), Some(PLAIN_SW));
+}
+
+// C17 — MKUE p. 7, 8.e ; p. 11, 2 ; Compendium, *Combat* S32 (c).
+#[test]
+fn stopping_on_other_player_forces_withdrawal() {
+    let state = placed(&two_players_in_play(), B, VILLAGE);
+    let state = placed(&state, A, PLAIN_SE);
+    let state = move_points(&state, 2);
+    let state = act(&state, Action::MoveHero { to: VILLAGE });
+    assert!(!legal_actions(&state, A).contains(&Action::Interact));
+    let end = legal_actions(&state, A)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    let events = events_of(&state, &end);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { player: A, .. }))
+    );
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.figure(A), Some(PLAIN_SE));
+}
+
+// C18, L8 — MKUE p. 7, 8.d.
+#[test]
+fn portal_holds_several_figures() {
+    let state = two_players_in_play();
+    assert_eq!(state.figure(B), Some(Hex::ORIGIN));
+    let end = legal_actions(&state, A)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    let events = events_of(&state, &end);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { .. }))
+    );
+}
+
+// L6 — MKUE p. 12, 1, note ; Compendium S32 (a) : de la forêt voisine des orques à la clairière,
+// voisine aussi, où est B.
+#[test]
+fn provoking_move_onto_player_refused() {
+    let state = placed(&two_players_in_play(), B, GLADE);
+    let state = placed(&state, A, FOREST_W);
+    let state = move_points(&state, 3);
+    assert_eq!(
+        decide(
+            &state,
+            A,
+            &Action::MoveHero { to: GLADE },
+            &mut GameRngs::new(0)
+        ),
+        Err(ActionError::NotLegal)
+    );
+}
+
+// C20 — MKUE p. 4 ; comme en solo (spec 020).
+#[test]
+fn source_die_returns_for_next_player() {
+    let state = two_players_in_play();
+    let with_die = legal_actions(&state, A).into_iter().find(|action| {
+        matches!(
+            action,
+            Action::PlayCard {
+                play: CardPlay::Strong {
+                    mana: ManaPayment::Die(_),
+                    ..
+                },
+                ..
+            }
+        )
+    });
+    let state = act(&state, with_die.expect("une carte payée par un dé"));
+    assert_eq!(state.dice_taken(A).len(), 1);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), B);
+    assert!(state.dice_taken(A).is_empty());
+    assert_eq!(state.source().len(), 4);
+}
+
+/// Le joueur dont c'est le tour gagne le niveau 2 et finit son tour ; ses choix de fin de tour
+/// sont faits par `pick` parmi les actions légales.
+fn level_two(state: &GameState, pick: impl Fn(&[Action]) -> Action) -> GameState {
+    let player = picker(state);
+    let state = apply(state.clone(), &Event::FameGained { player, fame: 3 });
+    let mut state = end_turn(&state);
+    while picker(&state) == player {
+        let legal = legal_actions(&state, player);
+        state = act(&state, pick(&legal));
+    }
+    state
+}
+
+fn first(legal: &[Action]) -> Action {
+    legal.first().cloned().expect("une action")
+}
+
+// C21 — MKUE p. 3.
+#[test]
+fn offers_are_shared() {
+    let state = two_players_in_play();
+    let offer = state.offer(Offer::AdvancedActions).to_vec();
+    let state = level_two(&state, first);
+    assert_eq!(picker(&state), B);
+    let after = state.offer(Offer::AdvancedActions);
+    assert_eq!(after.len(), 3);
+    assert_ne!(after, offer.as_slice());
+}
+
+// C22 — MKUE p. 11 : la compétence laissée par A va dans l'offre commune, B la prend.
+#[test]
+fn common_skill_offer_shared() {
+    let state = level_two(&two_players_in_play(), first);
+    let common = state.common_skills().to_vec();
+    assert_eq!(common.len(), 1);
+    assert_eq!(common[0].hero(), Arythea);
+    let state = level_two(&state, |legal| {
+        legal
+            .iter()
+            .find(
+                |action| matches!(action, Action::ChooseSkill { skill } if skill.hero() == Arythea),
+            )
+            .cloned()
+            .unwrap_or_else(|| first(legal))
+    });
+    assert!(state.skills(B).iter().any(|owned| owned.skill == common[0]));
+    assert!(!state.common_skills().contains(&common[0]));
 }
