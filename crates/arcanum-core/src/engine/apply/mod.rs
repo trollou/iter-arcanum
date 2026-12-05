@@ -119,6 +119,10 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::ManaSearchUsed { .. }
         | Event::DrawStopped { .. }
         | Event::RightMomentAnnounced { .. }
+        | Event::RoundOrderSet { .. }
+        | Event::TacticFollowUpDone { .. }
+        | Event::EndOfRoundAnnounced { .. }
+        | Event::TurnForfeited { .. }
         | Event::StolenDieUsed { .. }
         | Event::StolenDieReturned { .. }
         | Event::CardSearched { .. }

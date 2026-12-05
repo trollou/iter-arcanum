@@ -1,11 +1,13 @@
 //! Scénarios de la spec #191 : partie de 2 à 4 joueurs humains (Première reconnaissance).
 
 use arcanum_core::{
-    ConfigError, DeedCard, DummyHeroChoice, Event, GameConfig, GameState, Hero, Hex, Offer,
-    PlayerId, Scenario, apply, new_game,
+    Action, ActionError, CardPlay, ConfigError, DeedCard, DummyHeroChoice, Event, GameConfig,
+    GameRngs, GameState, Hero, Hex, Offer, PlayerId, Scenario, Tactic, apply, decide,
+    legal_actions, new_game, pending_decision,
 };
 
 use Hero::*;
+use Tactic::*;
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -25,6 +27,55 @@ fn reco(heroes: &[Hero]) -> GameConfig {
         heroes: heroes.to_vec(),
         ..GameConfig::solo(7, Scenario::first_reconnaissance(), Arythea)
     }
+}
+
+/// Le joueur qui doit choisir.
+fn picker(state: &GameState) -> PlayerId {
+    pending_decision(state).expect("une décision attend").player
+}
+
+fn events_of(state: &GameState, action: &Action) -> Vec<Event> {
+    decide(state, picker(state), action, &mut GameRngs::new(0))
+        .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"))
+}
+
+fn act(state: &GameState, action: Action) -> GameState {
+    events_of(state, &action).iter().fold(state.clone(), apply)
+}
+
+/// Le joueur qui doit choisir finit son tour : la première fin de tour légale, après des cartes
+/// jouées de côté tant qu'il n'y en a pas.
+fn end_turn(state: &GameState) -> GameState {
+    let mut state = state.clone();
+    loop {
+        let legal = legal_actions(&state, picker(&state));
+        if let Some(end) = legal
+            .iter()
+            .find(|action| matches!(action, Action::EndTurn { .. }))
+        {
+            return act(&state, end.clone());
+        }
+        let sideways = legal
+            .into_iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(_),
+                        ..
+                    }
+                )
+            })
+            .expect("une carte à jouer de côté");
+        state = act(&state, sideways);
+    }
+}
+
+/// Les tactiques prises dans l'ordre donné, par celui qui doit choisir.
+fn choose(state: &GameState, tactics: &[Tactic]) -> GameState {
+    tactics.iter().fold(state.clone(), |state, &tactic| {
+        act(&state, Action::ChooseTactic { tactic })
+    })
 }
 
 // L1 : 0 ou plus de 4 héros, un héros pris deux fois, un joueur fantôme à plusieurs, Conquête en
@@ -136,4 +187,109 @@ fn each_player_has_nine_skills_without_interactive() {
         assert!(pile.iter().all(|skill| skill.hero() == hero));
         assert!(pile.iter().all(|skill| !skill.definition().cooperative));
     }
+}
+
+// C5 — MKUE p. 4, 3.a : Gloire égale, le dernier à avoir choisi son héros choisit le premier.
+#[test]
+fn first_round_last_hero_picks_tactic_first() {
+    let (_, state) = start(&[Arythea, Tovak, Goldyx]);
+    assert_eq!(picker(&state), C);
+    let state = choose(&state, &[EarlyBird]);
+    assert_eq!(picker(&state), B);
+    let state = choose(&state, &[Planning]);
+    assert_eq!(picker(&state), A);
+}
+
+// C6 — MKUE p. 4, 3.a : la plus faible Gloire d'abord, l'égalité au plus bas dans l'ordre du tour.
+#[test]
+fn lowest_fame_picks_tactic_first() {
+    let (_, state) = start(&[Arythea, Tovak, Goldyx]);
+    let state = apply(state, &Event::FameGained { player: B, fame: 3 });
+    assert_eq!(picker(&state), C);
+    let state = choose(&state, &[EarlyBird]);
+    assert_eq!(picker(&state), A);
+    let state = choose(&state, &[Planning]);
+    assert_eq!(picker(&state), B);
+}
+
+/// Trois joueurs, tactiques 5 (C), 1 (B), 4 (A) : l'ordre du tour devient B, A, C.
+fn three_players_in_play() -> (Vec<Event>, GameState) {
+    let (_, state) = start(&[Arythea, Tovak, Goldyx]);
+    let state = choose(&state, &[GreatStart, EarlyBird]);
+    let events = events_of(&state, &Action::ChooseTactic { tactic: Planning });
+    let after = events.iter().fold(state, apply);
+    (events, after)
+}
+
+// C7 — MKUE p. 4, 3.c.
+#[test]
+fn round_order_follows_tactic_numbers() {
+    let (events, state) = three_players_in_play();
+    let order = vec![B, A, C];
+    assert!(events.contains(&Event::RoundOrderSet {
+        order: order.clone()
+    }));
+    assert_eq!(
+        events.last(),
+        Some(&Event::TurnStarted { player: B, turn: 1 })
+    );
+    assert_eq!(state.turn_order(), order);
+    assert_eq!(picker(&state), B);
+}
+
+// C9 — MKUE p. 4, 4.a.
+#[test]
+fn turns_follow_round_order_and_wrap() {
+    let (_, state) = three_players_in_play();
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), A);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), C);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), B);
+}
+
+// C10 — carte *The Right Moment* (Jour 6).
+#[test]
+fn right_moment_gives_extra_turn_then_order_resumes() {
+    let (_, state) = start(&[Arythea, Tovak]);
+    let state = choose(&state, &[TheRightMoment, EarlyBird]);
+    assert_eq!(state.turn_order(), [A, B]);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), B);
+    let state = act(&state, Action::AnnounceRightMoment);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), B);
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), A);
+}
+
+// L3.
+#[test]
+fn action_out_of_turn_refused() {
+    let (_, state) = three_players_in_play();
+    let action = legal_actions(&state, B)
+        .into_iter()
+        .next()
+        .expect("B a une action");
+    assert_eq!(
+        decide(&state, A, &action, &mut GameRngs::new(0)),
+        Err(ActionError::WrongPlayer { player: A })
+    );
+    assert!(legal_actions(&state, A).is_empty());
+}
+
+// L4.
+#[test]
+fn tactic_out_of_order_refused() {
+    let (_, state) = start(&[Arythea, Tovak, Goldyx]);
+    assert_eq!(
+        decide(
+            &state,
+            A,
+            &Action::ChooseTactic { tactic: EarlyBird },
+            &mut GameRngs::new(0)
+        ),
+        Err(ActionError::WrongPlayer { player: A })
+    );
 }

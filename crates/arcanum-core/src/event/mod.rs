@@ -858,6 +858,26 @@ pub enum Event {
     RightMomentAnnounced {
         player: PlayerId,
     },
+    /// Spec #191 (MKUE p. 4, 3.c) : à plusieurs, l'ordre du tour de la manche, fixé par les numéros
+    /// des tactiques une fois toutes prises.
+    RoundOrderSet {
+        order: Vec<PlayerId>,
+    },
+    /// Spec #191 : à plusieurs, le choix qui suit la prise de la tactique est fait, avant que les
+    /// autres choisissent la leur (le tour ne commence pas encore).
+    TacticFollowUpDone {
+        player: PlayerId,
+    },
+    /// Spec #191 (MKUE p. 6, 3) : à plusieurs, le joueur annonce la fin de la manche ; chaque
+    /// autre joueur joue un dernier tour.
+    EndOfRoundAnnounced {
+        player: PlayerId,
+    },
+    /// Spec #191 (MKUE p. 6, 3.d) : sans main ni deck après l'annonce d'un autre, le joueur passe
+    /// son dernier tour.
+    TurnForfeited {
+        player: PlayerId,
+    },
     /// Longue Nuit : ces cartes, tirées au hasard, passent de la défausse au deck, dans cet ordre ;
     /// la tactique est retournée (spec 060).
     LongNightUsed {
@@ -1020,6 +1040,10 @@ impl Event {
             | Event::ManaSearchUsed { .. }
             | Event::DrawStopped { .. }
             | Event::RightMomentAnnounced { .. }
+            | Event::RoundOrderSet { .. }
+            | Event::TacticFollowUpDone { .. }
+            | Event::EndOfRoundAnnounced { .. }
+            | Event::TurnForfeited { .. }
             | Event::StolenDieUsed { .. }
             | Event::StolenDieReturned { .. }
             | Event::CardSearched { .. }
@@ -1856,6 +1880,18 @@ pub enum PlayerEvent {
         player: PlayerId,
     },
     RightMomentAnnounced {
+        player: PlayerId,
+    },
+    RoundOrderSet {
+        order: Vec<PlayerId>,
+    },
+    TacticFollowUpDone {
+        player: PlayerId,
+    },
+    EndOfRoundAnnounced {
+        player: PlayerId,
+    },
+    TurnForfeited {
         player: PlayerId,
     },
     /// Les cartes remises, triées : leur ordre dans le deck reste caché.

@@ -21,6 +21,10 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         Event::DieStolen { .. } | Event::StolenDieUsed { .. } => false,
         Event::StolenDieReturned { .. } => true,
         Event::RightMomentAnnounced { .. } => false,
+        // Spec #191 : publics ; l'ordre suit les prises, l'annonce et le tour passé changent qui
+        // joue.
+        Event::RoundOrderSet { .. } | Event::TacticFollowUpDone { .. } => false,
+        Event::EndOfRoundAnnounced { .. } | Event::TurnForfeited { .. } => true,
         // Spec 060 : un tirage au hasard ; l'arrêt suit une pioche.
         Event::LongNightUsed { .. } => true,
         Event::DrawStopped { .. } => false,
@@ -62,6 +66,14 @@ pub(super) fn filter(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Event::RightMomentAnnounced { player } => {
             PlayerEvent::RightMomentAnnounced { player: *player }
         }
+        Event::RoundOrderSet { order } => PlayerEvent::RoundOrderSet {
+            order: order.clone(),
+        },
+        Event::TacticFollowUpDone { player } => PlayerEvent::TacticFollowUpDone { player: *player },
+        Event::EndOfRoundAnnounced { player } => {
+            PlayerEvent::EndOfRoundAnnounced { player: *player }
+        }
+        Event::TurnForfeited { player } => PlayerEvent::TurnForfeited { player: *player },
         Event::LongNightUsed { player, cards } => {
             let mut cards = cards.clone();
             cards.sort();
