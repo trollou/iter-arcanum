@@ -29,6 +29,16 @@ pub struct GameConfig {
 pub enum ConfigError {
     #[error("le joueur fantôme ne peut pas prendre le héros du joueur")]
     DummyHeroIsPlayerHero,
+    /// Spec #191 (L1) : de 1 à 4 héros.
+    #[error("une partie se joue de 1 à 4 joueurs")]
+    PlayerCount,
+    #[error("un héros ne peut être pris que par un seul joueur")]
+    DuplicateHero,
+    #[error("pas de joueur fantôme à plusieurs")]
+    DummyWithSeveralPlayers,
+    /// Conquête en solitaire et bac à sable (D4) restent à un joueur.
+    #[error("ce scénario se joue seul")]
+    SoloScenario,
 }
 
 impl GameConfig {

@@ -38,7 +38,7 @@ pub enum DestroyedFrom {
 
 /// Version du format des sauvegardes (journal compris). Change au plus une fois par version
 /// publiée, avec une migration (spec #52, `docs/architecture.md`, « Ajouter un événement »).
-pub const EVENT_FORMAT_VERSION: u16 = 1;
+pub const EVENT_FORMAT_VERSION: u16 = 2;
 
 /// Fait accompli, hasard déjà résolu.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
