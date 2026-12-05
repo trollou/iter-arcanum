@@ -69,6 +69,8 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | (Final) Scoring | Décompte final (FAQ p3) | `FinalScore` |
 | Achievement | Haut Fait (prise en main FR p. 19) | `Achievement` |
 | The Greatest Knowledge / Loot / Leader / Conqueror / Adventurer / Beating | Le Savant / Le Collectionneur / Le Commandant / Le Conquérant / L'Aventurier / La Victime (prise en main FR p. 19) | `Achievement::Knowledge` / `Loot` / `Leader` / `Conqueror` / `Adventurer` / `Beating` |
+| Title (Achievement bonus) | Titre (+3, +1 à égalité ; pas en solo) | `AchievementTitle` (spec #191) |
+| Winner | Vainqueur (victoire partagée à égalité) | `FinalScores::winners` (spec #191) |
 | Shield token | Jeton Bouclier (FAQ p3) | `GameState::shields` (spec 041) |
 | Combat reward | Récompense (de combat) | `PlayerState::artifact_rewards` (spec 041) |
 | Take an Artifact (reward) | Prendre un artefact (« Récompense : prenez un artefact ») | `Action::TakeArtifact`, `ArtifactsDrawn`, `ArtifactTaken`, `ArtifactReturned` (spec 041) |
