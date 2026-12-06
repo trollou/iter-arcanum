@@ -28,10 +28,10 @@ ron = "0.12"
 eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 # Spec 043 : seulement pour activer les emojis monochromes des polices par défaut (« ⚔ » de l'assaut) ;
 # même version que celle d'eframe, rien de plus à télécharger (accord de Mathieu, 2026-11-05).
-egui = { version = "0.37", default-features = false, features = ["default_fonts", "monochrome_emoji_fonts"] }
+egui = { version = "0.38", default-features = false, features = ["default_fonts", "monochrome_emoji_fonts"] }
 # Spec 011 : images SVG du plateau de jeu (resvg, Rust pur) chargées depuis le dossier des ressources.
 # Spec 072 : `image` pour les illustrations PNG des cartes et des unités (ADR 0009, Q2).
-egui_extras = { version = "0.37", default-features = false, features = ["svg", "file", "image"] }
+egui_extras = { version = "0.38", default-features = false, features = ["svg", "file", "image"] }
 # Spec 072 : décodeur PNG seul, pour le chargeur d'egui_extras et le test des illustrations (ADR 0009, Q2).
 image = { version = "0.25", default-features = false, features = ["png"] }
 # Spec 003 : façade de logs commune à toutes les crates.
