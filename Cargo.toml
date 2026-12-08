@@ -25,7 +25,7 @@ serde_json = "1"
 # Spec 029 : fichiers de contenu du jeu (cartes, decks, tuiles), embarqués dans arcanum-core.
 ron = "0.12"
 # Renderer glow (OpenGL) : le plus léger, Windows et Linux. Sans `persistence` (rôle d'arcanum-persistance).
-eframe = { version = "0.37", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
+eframe = { version = "0.38", default-features = false, features = ["default_fonts", "glow", "wayland", "x11"] }
 # Spec 043 : seulement pour activer les emojis monochromes des polices par défaut (« ⚔ » de l'assaut) ;
 # même version que celle d'eframe, rien de plus à télécharger (accord de Mathieu, 2026-11-05).
 egui = { version = "0.38", default-features = false, features = ["default_fonts", "monochrome_emoji_fonts"] }

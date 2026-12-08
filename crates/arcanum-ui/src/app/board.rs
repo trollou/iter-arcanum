@@ -386,7 +386,7 @@ impl IterArcanumApp {
                         .tex_manager()
                         .read()
                         .meta(texture)
-                        .map(|meta| meta.size);
+                        .map(|meta| meta.resolution);
                     let rect = standing_image_rect(standing, size);
                     let rect = Rect::from_min_max(
                         pos2(rect.left(), rect.bottom() - rect.height() * overlay.sink),
