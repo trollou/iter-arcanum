@@ -13,7 +13,7 @@ use arcanum_core::{
     Action, AttackKind, BasicAction, CardId, CardPlay, Combat, DeedCard, Effect, Event, EventLog,
     GameConfig, GameRunner, Hex, Offer, Placement, PlayerId, PlayerView, RecruitSite, RngPositions,
     SidewaysEffect, StepOutcome, Tactic, Terrain, TilePosition, TimeOfDay, UndoError, UnitCard,
-    free_positions_touching, legal_actions, placement, routes_avoiding, view,
+    free_positions_touching, legal_actions, pending_decision, placement, routes_avoiding, view,
 };
 
 pub const SOLO: PlayerId = PlayerId::SOLO;
@@ -91,6 +91,27 @@ impl Parcours {
         parcours
     }
 
+    /// Spec #191 (C28) : une partie à plusieurs, chaque joueur scripté par le même test ; la vue et
+    /// les actions légales sont celles du joueur qui doit choisir.
+    pub fn with_players(config: GameConfig) -> Self {
+        let (first, shared) = Self::player();
+        let mut players: Vec<Box<dyn arcanum_core::Player>> = vec![first];
+        for _ in 1..config.heroes.len() {
+            players.push(Box::new(ScriptedPlayer {
+                shared: Rc::clone(&shared),
+                legal: Vec::new(),
+            }));
+        }
+        let mut parcours = Self {
+            runner: GameRunner::new(config, players),
+            shared,
+            auto_tactics: true,
+            steps: None,
+        };
+        parcours.past_tactic_choice();
+        parcours
+    }
+
     /// Spec 060 : prend la tactique sans effet si son choix attend (Lève-tôt, Au crépuscule, ou une
     /// fois retirées Au bon moment, Appel du mana, qui n'agissent que si on s'en sert), pour que
     /// les parcours d'avant la spec jouent leurs tours comme avant.
@@ -102,15 +123,16 @@ impl Parcours {
             TimeOfDay::Day => [Tactic::EarlyBird, Tactic::TheRightMoment],
             TimeOfDay::Night => [Tactic::FromTheDusk, Tactic::ManaSearch],
         };
-        let legal = self.legal();
-        let tactic = tactics
+        // Spec #191 : à plusieurs, chacun choisit à son tour.
+        let mut events = Vec::new();
+        while let Some(action) = tactics
             .map(|tactic| Action::ChooseTactic { tactic })
             .into_iter()
-            .find(|action| legal.contains(action));
-        match tactic {
-            Some(action) => self.play(action),
-            None => Vec::new(),
+            .find(|action| self.legal().contains(action))
+        {
+            events.extend(self.play(action));
         }
+        events
     }
 
     /// Reprend une partie depuis une sauvegarde en mémoire (spec 028, Q2), avec un nouveau
@@ -158,12 +180,17 @@ impl Parcours {
         (self.runner.log().clone(), self.runner.rng_positions())
     }
 
+    /// Le joueur qui doit choisir ; en solo, toujours le joueur.
+    pub fn current(&self) -> PlayerId {
+        pending_decision(self.runner.state()).map_or(SOLO, |decision| decision.player)
+    }
+
     pub fn view(&self) -> PlayerView {
-        view(self.runner.state(), SOLO)
+        view(self.runner.state(), self.current())
     }
 
     pub fn legal(&self) -> Vec<Action> {
-        legal_actions(self.runner.state(), SOLO)
+        legal_actions(self.runner.state(), self.current())
     }
 
     /// Spec 069 : garder désormais chaque décision prise (`take_steps`).

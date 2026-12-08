@@ -40,6 +40,7 @@ pub(in crate::engine) fn unit_reward_actions(state: &GameState, p: &PlayerState)
 pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> bool {
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+        && state.round_announced.is_none()
         && state
             .player(player)
             .is_some_and(|p| p.deck.cards().is_empty() && p.play_area.is_empty())
@@ -177,7 +178,17 @@ pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Actio
 pub(crate) fn forced_withdrawal_path(state: &GameState, p: &PlayerState) -> Option<Vec<Hex>> {
     let figure = p.figure?;
     let conquered = state.conquered_sites();
-    let safe = |hex: Hex| is_safe_space(&state.map, hex, &conquered);
+    // Spec #191 (MKUE p. 7, 8.e) : la case d'un autre joueur n'est pas sûre.
+    let player = state
+        .players
+        .iter()
+        .position(|q| std::ptr::eq(q, p))
+        .and_then(|i| u8::try_from(i).ok())
+        .map(PlayerId);
+    let safe = |hex: Hex| {
+        is_safe_space(&state.map, hex, &conquered)
+            && !player.is_some_and(|player| other_player_on(state, player, hex))
+    };
     if safe(figure) {
         return None;
     }

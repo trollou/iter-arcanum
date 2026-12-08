@@ -32,7 +32,7 @@ fn with_source(dice: &[ManaColor]) -> GameState {
     let config = GameConfig {
         seed: 0,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     };
     [

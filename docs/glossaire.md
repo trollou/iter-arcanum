@@ -16,7 +16,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | From the Dusk, Long Night, Mana Search, Midnight Meditation, Preparation, Sparing Power | Au crépuscule, Longue Nuit, Appel du mana, Méditation nocturne, Préparation, Provisions (tactiques de Nuit 1 à 6, cartes FR) | `Tactic::FromTheDusk` … `Tactic::SparingPower` (spec 060) |
 | Remove (a Tactic) from the game | Retirer (une tactique) de la partie | `GameState::removed_tactics` (spec 060) |
 | Flip (a Tactic card) face down | Retourner (une tactique) | `TacticState::flipped` (spec 060) |
-| Round Order (token) | Ordre du tour | `GameState::round_order` (spec 061) |
+| Round Order (token) | Ordre du tour | `GameState::round_order` (spec 061), `GameState::turn_order` à plusieurs (spec #191) |
 | Dummy player's turn | Tour du fantôme | `Event::DummyTurnPlayed` (spec 061) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
@@ -69,6 +69,8 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | (Final) Scoring | Décompte final (FAQ p3) | `FinalScore` |
 | Achievement | Haut Fait (prise en main FR p. 19) | `Achievement` |
 | The Greatest Knowledge / Loot / Leader / Conqueror / Adventurer / Beating | Le Savant / Le Collectionneur / Le Commandant / Le Conquérant / L'Aventurier / La Victime (prise en main FR p. 19) | `Achievement::Knowledge` / `Loot` / `Leader` / `Conqueror` / `Adventurer` / `Beating` |
+| Title (Achievement bonus) | Titre (+3, +1 à égalité ; pas en solo) | `PlayerStanding::titles` (spec #191) |
+| Winner | Vainqueur (victoire partagée à égalité) | `Standings::winners` (spec #191) |
 | Shield token | Jeton Bouclier (FAQ p3) | `GameState::shields` (spec 041) |
 | Combat reward | Récompense (de combat) | `PlayerState::artifact_rewards` (spec 041) |
 | Take an Artifact (reward) | Prendre un artefact (« Récompense : prenez un artefact ») | `Action::TakeArtifact`, `ArtifactsDrawn`, `ArtifactTaken`, `ArtifactReturned` (spec 041) |

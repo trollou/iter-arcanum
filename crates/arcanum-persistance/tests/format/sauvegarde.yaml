@@ -817,6 +817,14 @@ Event:
       player: PlayerId
   - RightMomentAnnounced:
       player: PlayerId
+  - RoundOrderSet:
+      order: Vec<PlayerId>
+  - TacticFollowUpDone:
+      player: PlayerId
+  - EndOfRoundAnnounced:
+      player: PlayerId
+  - TurnForfeited:
+      player: PlayerId
   - LongNightUsed:
       player: PlayerId
       cards: Vec<CardId>
@@ -860,10 +868,11 @@ FinalScoring:
   - None
   - AchievementsWithoutTitles
   - SoloConquest
+  - AchievementsWithTitles
 GameConfig:
   seed: u64
   scenario: Scenario
-  hero: Hero
+  heroes: Vec<Hero>
   dummy_hero: DummyHeroChoice
 GameEndReason:
   - CityRevealed
@@ -1065,8 +1074,10 @@ Tactic:
   - SparingPower
 TacticOrder:
   - PlayerFirst
+  - LowestFame
 TacticRemoval:
   - AllTaken
+  - NoneRemoved
 TacticRule:
   - None
   - Chosen:

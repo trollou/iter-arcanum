@@ -62,7 +62,10 @@ fn hero_state(hero: Hero, hand: &[CardId]) -> GameState {
     );
     let events = [
         Event::GameStarted {
-            config: GameConfig { hero, ..config(0) },
+            config: GameConfig {
+                heroes: vec![hero],
+                ..config(0)
+            },
         },
         Event::TilePlaced {
             tile: arcanum_core::TileId::StartingA,
@@ -299,7 +302,7 @@ fn rejuvenate_is_a_healing_card() {
     );
     events[0] = Event::GameStarted {
         config: GameConfig {
-            hero: Hero::Norowas,
+            heroes: vec![Hero::Norowas],
             ..arythea_config()
         },
     };

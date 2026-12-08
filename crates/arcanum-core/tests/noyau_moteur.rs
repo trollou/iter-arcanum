@@ -17,7 +17,7 @@ fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }
@@ -386,7 +386,7 @@ fn out_of_range_choice_is_refused() {
 }
 
 // Journal : numéros de séquence (spec 000, « Actions et événements ») et de décision ; la version
-// du format est écrite une fois par sauvegarde, et reste 1 jusqu'à la fin du J6 (spec 024).
+// du format est écrite une fois par sauvegarde (spec 024) ; 2 depuis la spec #191 (D1).
 #[test]
 fn log_entries_carry_sequence_and_decision() {
     let mut log = EventLog::default();
@@ -398,5 +398,5 @@ fn log_entries_carry_sequence_and_decision() {
     assert_eq!(entries[0].sequence, 0);
     assert_eq!(entries[1].sequence, 1);
     assert!(entries.iter().all(|entry| entry.decision == 0));
-    assert_eq!(arcanum_core::EVENT_FORMAT_VERSION, 1);
+    assert_eq!(arcanum_core::EVENT_FORMAT_VERSION, 2);
 }

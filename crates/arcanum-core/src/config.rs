@@ -2,7 +2,7 @@ use rand_chacha::ChaCha8Rng;
 
 use thiserror::Error;
 
-use crate::{DummyHeroChoice, GameRngs, Hero, Scenario};
+use crate::{DummyHeroChoice, GameRngs, Hero, PlayerId, Scenario};
 
 /// Générateur du moteur : ChaCha8, même suite d'une plateforme à l'autre.
 pub type GameRng = ChaCha8Rng;
@@ -15,30 +15,80 @@ pub struct GameConfig {
     /// La valeur entière du scénario : une sauvegarde rejoue la même mise en place
     /// même si sa définition change plus tard.
     pub scenario: Scenario,
-    pub hero: Hero,
+    /// Spec #191 (D1) : les héros des joueurs, dans l'ordre du choix ; le joueur d'indice i est
+    /// `PlayerId(i)`. Le héros du joueur fantôme reste à part : ce n'est pas un joueur.
+    pub heroes: Vec<Hero>,
     /// Le héros du joueur fantôme, s'il y en a un (spec 061, Q2) ; absent d'une sauvegarde
     /// d'avant : au hasard.
     #[serde(default)]
     pub dummy_hero: DummyHeroChoice,
 }
 
+/// Le plus de joueurs d'une partie (MKUE p. 3, jeu de base).
+pub const MAX_PLAYERS: usize = 4;
+
 /// Refus d'une configuration incohérente (spec 061, L10).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
 pub enum ConfigError {
     #[error("le joueur fantôme ne peut pas prendre le héros du joueur")]
     DummyHeroIsPlayerHero,
+    /// Spec #191 (L1) : de 1 à 4 héros.
+    #[error("une partie se joue de 1 à 4 joueurs")]
+    PlayerCount,
+    #[error("un héros ne peut être pris que par un seul joueur")]
+    DuplicateHero,
+    #[error("pas de joueur fantôme à plusieurs")]
+    DummyWithSeveralPlayers,
+    /// Conquête en solitaire et bac à sable (D4) restent à un joueur.
+    #[error("ce scénario se joue seul")]
+    SoloScenario,
 }
 
 impl GameConfig {
+    /// La configuration d'une partie à un joueur (spec #191, D1).
+    pub fn solo(seed: u64, scenario: Scenario, hero: Hero) -> Self {
+        GameConfig {
+            seed,
+            scenario,
+            heroes: vec![hero],
+            dummy_hero: DummyHeroChoice::default(),
+        }
+    }
+
     /// Les générateurs de la partie, un par usage, dérivés de la graine (spec 038).
     pub fn rngs(&self) -> GameRngs {
         GameRngs::new(self.seed)
     }
 
+    /// Le héros du joueur `player`, s'il existe.
+    pub fn hero(&self, player: PlayerId) -> Option<Hero> {
+        self.heroes.get(usize::from(player.0)).copied()
+    }
+
     /// Vérifie la configuration avant de créer la partie (spec 061, L10).
     pub fn validate(&self) -> Result<(), ConfigError> {
-        if self.dummy_hero == DummyHeroChoice::Hero(self.hero) {
+        // Spec #191 (L1) : de 1 à 4 joueurs, chacun son héros.
+        if !(1..=MAX_PLAYERS).contains(&self.heroes.len()) {
+            return Err(ConfigError::PlayerCount);
+        }
+        if self
+            .heroes
+            .iter()
+            .enumerate()
+            .any(|(i, hero)| self.heroes[..i].contains(hero))
+        {
+            return Err(ConfigError::DuplicateHero);
+        }
+        if matches!(self.dummy_hero, DummyHeroChoice::Hero(h) if self.heroes.contains(&h)) {
             return Err(ConfigError::DummyHeroIsPlayerHero);
+        }
+        if self.heroes.len() > 1 {
+            if self.dummy_hero != DummyHeroChoice::Random {
+                return Err(ConfigError::DummyWithSeveralPlayers);
+            }
+            if !self.scenario.multiplayer() {
+                return Err(ConfigError::SoloScenario);
+            }
         }
         Ok(())
     }

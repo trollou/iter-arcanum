@@ -104,7 +104,12 @@ pub fn decide(
                 with_glade_token(
                     state,
                     player,
-                    with_round_end(state, player, with_dummy_turns(state, player, events), rngs),
+                    with_round_end(
+                        state,
+                        player,
+                        with_turn_order(state, player, with_dummy_turns(state, player, events)),
+                        rngs,
+                    ),
                 ),
             ),
         ),

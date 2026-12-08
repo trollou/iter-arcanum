@@ -52,7 +52,7 @@ fn config(seed: u64, scenario: Scenario) -> GameConfig {
     GameConfig {
         seed,
         scenario,
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
     }
 }
@@ -349,6 +349,10 @@ fn setup_events_come_in_order() {
                 Event::CardSearched { .. } => "CardSearched",
                 Event::DieStolen { .. } => "DieStolen",
                 Event::RightMomentAnnounced { .. } => "RightMomentAnnounced",
+                Event::RoundOrderSet { .. } => "RoundOrderSet",
+                Event::TacticFollowUpDone { .. } => "TacticFollowUpDone",
+                Event::EndOfRoundAnnounced { .. } => "EndOfRoundAnnounced",
+                Event::TurnForfeited { .. } => "TurnForfeited",
                 Event::LongNightUsed { .. } => "LongNightUsed",
                 Event::DrawStopped { .. } => "DrawStopped",
                 Event::ManaSearchUsed { .. } => "ManaSearchUsed",

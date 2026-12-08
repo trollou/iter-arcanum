@@ -42,7 +42,7 @@ fn config(seed: u64) -> GameConfig {
         seed,
         scenario: Scenario::sandbox(),
         // Le héros de la partie lancée par l'interface, comme la 028.
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

@@ -192,7 +192,7 @@ fn setup_monastery_adds_an_advanced_action() {
             let config = GameConfig {
                 seed,
                 scenario: shuffled_countryside(),
-                hero: Hero::Tovak,
+                heroes: vec![Hero::Tovak],
                 dummy_hero: Default::default(),
             };
             let events = new_game(&config, &mut config.rngs());

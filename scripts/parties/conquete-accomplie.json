@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "summary": {
     "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "SoloConquest",
@@ -70,7 +70,9 @@
               },
               "spells": "WithoutCompetitive"
             },
-            "hero": "Arythea",
+            "heroes": [
+              "Arythea"
+            ],
             "dummy_hero": "Random"
           }
         }

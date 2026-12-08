@@ -51,7 +51,13 @@ pub(super) fn unit_event(state: &mut GameState, event: &Event) {
         // Spec 055 (MKUE p. 5, 8.b) : les bannières reprises vont dans le deck par le mélange qui
         // suit ; toutes les bannières se remettent face visible.
         Event::BannersReclaimed { player, banners } => {
+            // Spec #191 : à plusieurs, les bannières reprises attendent le mélange de la nouvelle
+            // manche, qui suit la reprise du dernier joueur, avec les cartes écartées.
+            let multiplayer = state.is_multiplayer();
             if let Some(p) = state.player_mut(*player) {
+                if multiplayer {
+                    p.set_aside.extend(banners.iter().copied());
+                }
                 p.banner_reclaim = false;
                 for owned in &mut p.units {
                     owned.banner_flipped = false;

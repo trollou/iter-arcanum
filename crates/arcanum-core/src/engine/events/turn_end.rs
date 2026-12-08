@@ -180,10 +180,16 @@ pub(in crate::engine) fn with_glade_token(
     player: PlayerId,
     mut events: Vec<Event>,
 ) -> Vec<Event> {
-    if !matches!(events.last(), Some(Event::TurnStarted { player: started, .. } | Event::ExtraTurnStarted { player: started }) if *started == player)
-    {
-        return events;
-    }
+    // Spec #191 : à plusieurs, le tour qui commence est celui d'un autre que `player`.
+    let player = match events.last() {
+        Some(
+            Event::TurnStarted {
+                player: started, ..
+            }
+            | Event::ExtraTurnStarted { player: started },
+        ) if *started == player || state.is_multiplayer() => *started,
+        _ => return events,
+    };
     let after = events.iter().fold(state.clone(), apply);
     let Some(p) = after.player(player) else {
         return events;

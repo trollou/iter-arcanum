@@ -1669,7 +1669,7 @@ pub(crate) fn resolve_attack(
         .fold((0, 0), |(armor, fame), enemy| {
             (
                 armor + u32::from(enemy.effective_armor()),
-                fame + u32::from(enemy.token.enemy().definition().fame),
+                fame + defeat_fame(state, player, enemy.hex, enemy.token),
             )
         });
     if points < armor {
@@ -1682,6 +1682,22 @@ pub(crate) fn resolve_attack(
     }];
     events.extend(rampaging_reputation(state, player, combat, targets));
     Ok(events)
+}
+
+/// La gloire d'un ennemi vaincu ; spec #191 (carte *Keep*, *Other Player's Keeps*) : la moitié,
+/// arrondie au-dessus, pour le défenseur de la forteresse d'un autre joueur.
+pub(crate) fn defeat_fame(
+    state: &GameState,
+    player: PlayerId,
+    hex: Hex,
+    token: crate::EnemyToken,
+) -> u32 {
+    let fame = u32::from(token.enemy().definition().fame);
+    if state.others_keep(player, hex).is_some() {
+        fame.div_ceil(2)
+    } else {
+        fame
+    }
 }
 
 /// La réputation des ennemis errants vaincus ou détruits, d'après la case imprimée et non la
@@ -1711,6 +1727,18 @@ pub(crate) fn rampaging_reputation(
 pub(crate) fn apply_destroyed(state: &mut GameState, player: PlayerId, token: EnemyToken) {
     let mut discarded = None;
     let mut summoner = None;
+    let fames: Vec<(Hex, u32)> = state
+        .player(player)
+        .and_then(|p| p.combat.as_ref())
+        .map(|combat| {
+            combat
+                .enemies
+                .iter()
+                .filter(|enemy| enemy.token == token)
+                .map(|enemy| (enemy.hex, defeat_fame(state, player, enemy.hex, token)))
+                .collect()
+        })
+        .unwrap_or_default();
     if let Some(p) = state.player_mut(player)
         && let Some(combat) = p.combat.as_mut()
     {
@@ -1725,7 +1753,10 @@ pub(crate) fn apply_destroyed(state: &mut GameState, player: PlayerId, token: En
             enemy.defeated_in = Some(phase);
             combat.defeat_order.push(token);
             discarded = Some(enemy.hex);
-            p.fame += u32::from(token.enemy().definition().fame);
+            p.fame += fames
+                .iter()
+                .find(|(hex, _)| *hex == enemy.hex)
+                .map_or(0, |&(_, fame)| fame);
             if let Some(InProgress::Attack { targets, .. }) = &mut combat.in_progress {
                 targets.retain(|&target| target != token);
                 // Sans cible, l'attaque en cours n'a plus d'objet.

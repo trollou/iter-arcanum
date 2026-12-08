@@ -224,6 +224,37 @@ pub struct PlayerView {
     /// fantôme sans l'ordre de son deck ni de sa pile de compétences ; qui joue en premier.
     pub dummy: Option<DummyView>,
     pub round_order: Option<crate::RoundOrder>,
+    /// Spec #191 (C23), public : les autres joueurs, dans l'ordre du tour, sans leur main ni
+    /// l'ordre de leur deck ; l'ordre du tour et le joueur dont c'est le tour ou le choix.
+    pub opponents: Vec<OpponentView>,
+    pub turn_order: Vec<PlayerId>,
+    pub current_player: Option<PlayerId>,
+    /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
+    /// et les vainqueurs.
+    pub final_scores: Option<crate::Standings>,
+}
+
+/// Un autre joueur tel que le joueur le voit (spec #191, C23) : ce qui est sur la table, et le
+/// nombre de cartes de sa main, de son deck et de sa défausse.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpponentView {
+    pub player: PlayerId,
+    pub hero: Option<Hero>,
+    pub figure: Option<Hex>,
+    pub fame: u32,
+    pub level: u8,
+    pub reputation: Reputation,
+    /// Unités et leurs Blessures.
+    pub units: Vec<OwnedUnit>,
+    /// Cristaux.
+    pub inventory: Inventory,
+    pub skills: Vec<crate::OwnedSkill>,
+    pub tactic: Option<Tactic>,
+    pub hand_size: usize,
+    pub deck_size: usize,
+    pub discard_size: usize,
+    /// La fin de la manche annoncée, ce joueur a joué son dernier tour (MKUE p. 6, 3).
+    pub last_turn_played: bool,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -505,7 +536,47 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         preparation_choice: preparation_choice(state, player),
         dummy: state.dummy().map(dummy_view),
         round_order: state.round_order(),
+        opponents: opponents(state, player),
+        turn_order: state.turn_order().to_vec(),
+        current_player: pending_decision(state).map(|decision| decision.player),
+        final_scores: final_scores(state),
     }
+}
+
+/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
+fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
+    state
+        .turn_order()
+        .iter()
+        .filter(|&&other| other != player)
+        .map(|&other| OpponentView {
+            player: other,
+            hero: state.hero(other),
+            figure: state.figure(other),
+            fame: state.fame(other),
+            level: state.level(other),
+            reputation: state.reputation(other),
+            units: state.units(other).to_vec(),
+            inventory: state.inventory(other),
+            skills: state.skills(other).to_vec(),
+            tactic: state.tactic(other).map(|tactic| tactic.tactic),
+            hand_size: state.hand(other).len(),
+            deck_size: state.deck(other).len(),
+            discard_size: state.discard_pile(other).len(),
+            last_turn_played: state.last_turn_played(other),
+        })
+        .collect()
+}
+
+/// Spec #191 (C25, C26) : à plusieurs, le décompte de tous une fois la partie finie, si le
+/// scénario en a un.
+fn final_scores(state: &GameState) -> Option<crate::Standings> {
+    let scored = state.game_end().is_some()
+        && state.turn_order().len() > 1
+        && state
+            .scenario()
+            .is_some_and(|scenario| scenario.scoring() != FinalScoring::None);
+    scored.then(|| crate::final_standings(state))
 }
 
 /// Spec 060 (remarque de Mathieu, grille 2 × 3) : pendant le choix du joueur, les six tactiques

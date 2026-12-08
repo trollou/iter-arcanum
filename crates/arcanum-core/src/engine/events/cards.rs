@@ -244,7 +244,7 @@ pub(in crate::engine) fn play_card_events(
         events.extend(ruin_reveal(state, to));
         events.extend(reveals_next_to(state, reveal_time(state, player), to, &[]));
         if assault {
-            events.extend(assault_events(state, player, from, to));
+            events.extend(assault_events(state, player, from, to, rngs));
         }
     }
     // Spec 057 : Puits de mana, le dé gardé, puis trois jetons de sa couleur aussitôt.

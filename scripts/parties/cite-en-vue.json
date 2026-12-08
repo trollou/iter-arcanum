@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 2,
   "summary": {
     "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "FirstReconnaissance",
@@ -60,7 +60,9 @@
               "cities": "Closed",
               "spells": "All"
             },
-            "hero": "Arythea",
+            "heroes": [
+              "Arythea"
+            ],
             "dummy_hero": "Random"
           }
         }

@@ -65,6 +65,19 @@ pub struct GameState {
     pub(crate) tactic_choice: bool,
     /// Le joueur fantôme, absent sans fantôme (spec 061).
     pub(crate) dummy: Option<crate::DummyState>,
+    /// Spec #191 : l'ordre du tour, du premier au dernier ; celui du choix des héros à la mise en
+    /// place, puis celui des tactiques (`RoundOrderSet`).
+    pub(crate) turn_order: Vec<PlayerId>,
+    /// Spec #191 : le joueur dont c'est le tour, changé par `TurnStarted` et `ExtraTurnStarted`.
+    pub(crate) active: PlayerId,
+    /// Spec #191 (MKUE p. 6, 3) : à plusieurs, qui a annoncé la fin de la manche, et les joueurs
+    /// qui doivent encore jouer leur dernier tour de la manche ; vidés par `RoundStarted`.
+    pub(crate) round_announced: Option<PlayerId>,
+    pub(crate) round_turns_due: Vec<PlayerId>,
+    /// Spec #191 (MKUE p. 18, *Scenario End*) : à plusieurs, les joueurs qui doivent encore jouer
+    /// leur dernier tour de la partie, dans l'ordre ; `last_turn` passe à `Current` quand le
+    /// dernier d'entre eux commence le sien. Vide si la fin de manche a été annoncée avant.
+    pub(crate) last_turns_due: Vec<PlayerId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -530,6 +543,49 @@ impl GameState {
         } else {
             crate::RoundOrder::PlayerFirst
         })
+    }
+
+    /// Spec #191 : l'ordre du tour à plusieurs, du premier au dernier ; public.
+    pub fn turn_order(&self) -> &[PlayerId] {
+        &self.turn_order
+    }
+
+    /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
+    /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
+    pub fn last_turn_played(&self, player: PlayerId) -> bool {
+        let Some(announcer) = self.round_announced else {
+            return false;
+        };
+        player == announcer || (!self.round_turns_due.contains(&player) && player != self.active)
+    }
+
+    /// Spec #191 : les joueurs de `turn_order` à partir de celui qui suit `player`, `player` en
+    /// dernier.
+    pub(crate) fn order_after(&self, player: PlayerId) -> Vec<PlayerId> {
+        let rank = self
+            .turn_order
+            .iter()
+            .position(|&id| id == player)
+            .unwrap_or(0);
+        let (before, after) = self
+            .turn_order
+            .split_at((rank + 1).min(self.turn_order.len()));
+        after.iter().chain(before).copied().collect()
+    }
+
+    /// Spec #191 (carte *Keep*, *Other Player's Keeps*) : une forteresse dont le Bouclier est celui
+    /// d'un autre joueur que `player`, et ce joueur.
+    pub(crate) fn others_keep(&self, player: PlayerId, hex: Hex) -> Option<PlayerId> {
+        let owner = *self.shields.get(&hex)?;
+        (owner != player
+            && self.map.space(hex).and_then(|space| space.feature)
+                == Some(Feature::Site(Site::Keep)))
+        .then_some(owner)
+    }
+
+    /// Spec #191 : plus d'un joueur réel.
+    pub fn is_multiplayer(&self) -> bool {
+        self.players.len() > 1
     }
 
     /// Source : couleur de chaque dé, dans l'ordre du lancer ; publique.

@@ -325,3 +325,80 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         conquest: conquest_score(state),
     }
 }
+
+/// Spec #191 : le décompte d'un joueur à plusieurs, ses titres (Haut Fait et points) et son total.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerStanding {
+    pub player: PlayerId,
+    pub score: FinalScore,
+    pub titles: Vec<(Achievement, i64)>,
+    pub total: i64,
+}
+
+/// Spec #191 : le décompte de chaque joueur, dans l'ordre du tour, et les vainqueurs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Standings {
+    pub players: Vec<PlayerStanding>,
+    pub winners: Vec<PlayerId>,
+}
+
+/// Spec #191 (MKUE p. 18, *Scoring* ; p. 15) : le décompte final de chaque joueur.
+/// Titres (p. 15, *Standard Achievements Scoring*) : +3 au seul meilleur d'un Haut Fait, +1 à
+/// chacun des ex æquo, rien si le meilleur est à 0 ; La Victime, −3 au seul qui a le plus de
+/// Blessures, −1 aux ex æquo, rien sans Blessure. Vainqueurs : le plus grand total, ex æquo
+/// compris.
+pub fn final_standings(state: &GameState) -> Standings {
+    let scores: Vec<(PlayerId, FinalScore)> = state
+        .turn_order()
+        .iter()
+        .map(|&player| (player, final_score(state, player)))
+        .collect();
+    let mut players: Vec<PlayerStanding> = scores
+        .iter()
+        .map(|&(player, score)| PlayerStanding {
+            player,
+            score,
+            titles: Vec::new(),
+            total: score.total(),
+        })
+        .collect();
+    for achievement in Achievement::ALL {
+        let beating = achievement == Achievement::Beating;
+        // La Victime se compte en points négatifs : le « meilleur » est le plus bas.
+        let key = |score: &FinalScore| {
+            let points = score.points(achievement);
+            if beating { -points } else { points }
+        };
+        let best = scores
+            .iter()
+            .map(|(_, score)| key(score))
+            .max()
+            .unwrap_or(0);
+        if best <= 0 {
+            continue;
+        }
+        let holders = scores
+            .iter()
+            .filter(|(_, score)| key(score) == best)
+            .count();
+        let bonus = match (holders, beating) {
+            (1, false) => 3,
+            (_, false) => 1,
+            (1, true) => -3,
+            (_, true) => -1,
+        };
+        for (standing, (_, score)) in players.iter_mut().zip(&scores) {
+            if key(score) == best {
+                standing.titles.push((achievement, bonus));
+                standing.total += bonus;
+            }
+        }
+    }
+    let top = players.iter().map(|standing| standing.total).max();
+    let winners = players
+        .iter()
+        .filter(|standing| Some(standing.total) == top)
+        .map(|standing| standing.player)
+        .collect();
+    Standings { players, winners }
+}
