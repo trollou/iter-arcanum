@@ -1,6 +1,6 @@
 # #192 — Écran partagé : noms, passage de la main, joueurs dans l'ordre du tour
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-08)
 - Issue : #192 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #191 (moteur 2-4 joueurs), 078 (nouvelle partie en étapes), 073 (panneaux), 061 (joueur fantôme),
   063 (fenêtre de fin), #74 (tableau des scores), #52 (migration des sauvegardes)
@@ -50,7 +50,7 @@ Données nouvelles, en mots :
 - **Noms** : `GameConfig::player_names`, une liste de textes à la place des joueurs (même ordre que `heroes`),
   `#[serde(default)]`. Un nom vide ou absent s'affiche « Joueur 2 » (sa place, libellé traduit) : la
   sauvegarde ne fige pas une langue. Les noms n'entrent dans aucun tirage : même graine, mêmes héros, même
-  partie, quels que soient les noms. Raison de les mettre dans la configuration (D1 proposée) : ils voyagent
+  partie, quels que soient les noms. Raison de les mettre dans la configuration (D2) : ils voyagent
   avec `GameStarted`, donc avec la sauvegarde et le retour en arrière, sans champ à part ; le format 2 n'est
   pas encore publié (spec #52 : rien pour les versions de dev), aucune migration nouvelle.
 - **Vue** : `PlayerView::player_names` (public, tous les joueurs, indice = `PlayerId`) et
@@ -258,7 +258,7 @@ Nouvelles clés (fr ; en) :
 
 Textes obtenus : `hand_over.title` avec `{name}` = « Joueur 2 » donne « Joueur 2, à vous de jouer ». La
 tournure évite « Au tour de » + nom, qui demande l'élision (« Au tour d'Anne ») qu'un libellé ne sait pas faire
-(D3 proposée). `turn_order.announced` avec « Sam » : « Sam a annoncé la fin de la manche : c'est votre dernier
+(D3). `turn_order.announced` avec « Sam » : « Sam a annoncé la fin de la manche : c'est votre dernier
 tour. » `score.winner` avec `{player}` = `player.name_with_hero` (« Léa (Arythea) ») : « Victoire de Léa
 (Arythea) » ; en : « Léa (Arythea) wins ».
 
@@ -343,13 +343,14 @@ Plan de plus de 8 étapes, moteur et écran : deux fils successifs sur la branch
 
 ## Questions ouvertes
 
-- **Q1 — Disposition du panneau de droite.** Proposé : encarts courts de tous les joueurs en tête (ordre du
-  tour, liseré), section détaillée du joueur de l'écran dessous, toujours au même endroit. Autre lecture de
-  l'issue : la section détaillée elle-même à sa place dans l'ordre, les autres en encarts courts ; plus fidèle
-  aux jetons d'ordre, mais les points du tour descendent d'un tour à l'autre.
-- **Q2 — Noms dans la configuration** (D1 proposée, voir Modèle) plutôt qu'un champ de la sauvegarde.
-- **Q3 — Libellé du bandeau** : « Léa, à vous de jouer » plutôt que « Au tour de Léa » (élision, voir
-  Libellés).
-- **Q4 — Étape Joueurs à part** (4 étapes) plutôt que nombre et noms en tête de l'étape Héros ; en solo,
-  une étape de plus à traverser, mais « Commencer » marche depuis toutes les étapes.
-- **Q5 — Pendant le bandeau**, aucune action de jeu (proposé), ou seulement la main cachée et le reste jouable.
+Aucune.
+
+## Décisions (Mathieu, 2026-12-08 : propositions acceptées)
+
+- **D1 — Disposition du panneau de droite** (Q1) : encarts courts de tous les joueurs en tête, dans l'ordre du tour,
+  liseré sur le joueur de l'écran ; section détaillée du joueur de l'écran dessous, toujours au même endroit.
+- **D2 — Noms dans la configuration** (Q2) : `GameConfig::player_names`, portés par `GameStarted` ; pas de migration
+  nouvelle (format 2 pas encore publié).
+- **D3 — Libellé du bandeau** (Q3) : « Léa, à vous de jouer » (« {name}, your turn »), pour éviter l'élision.
+- **D4 — Étape Joueurs à part** (Q4) : quatre étapes, Scénario, Joueurs, Héros, Options.
+- **D5 — Pendant le bandeau** (Q5) : aucune action de jeu ; seuls la caméra du plateau, le Menu et « Voir ma main » agissent.
