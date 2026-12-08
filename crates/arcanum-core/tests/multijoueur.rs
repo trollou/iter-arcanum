@@ -1,10 +1,11 @@
 //! Scénarios de la spec #191 : partie de 2 à 4 joueurs humains (Première reconnaissance).
 
 use arcanum_core::{
-    Action, ActionError, CardPlay, CombatPhase, ConfigError, DeedCard, DummyHeroChoice, Enemy,
-    EnemyColor, EnemyToken, Event, GameConfig, GameEndReason, GameRngs, GameState, Hero, Hex,
-    ManaPayment, Offer, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition,
-    TimeOfDay, apply, decide, legal_actions, new_game, pending_decision,
+    Achievement, Action, ActionError, BasicColor, CardId, CardPlay, CombatPhase, ConfigError,
+    DeedCard, DummyHeroChoice, Enemy, EnemyColor, EnemyToken, Event, GameConfig, GameEndReason,
+    GameRngs, GameState, Hero, Hex, ManaPayment, Offer, PlayerId, Scenario, SidewaysEffect,
+    Standings, Tactic, TileId, TilePosition, TimeOfDay, apply, decide, final_standings,
+    legal_actions, new_game, pending_decision,
 };
 
 use Hero::*;
@@ -742,4 +743,89 @@ fn entering_present_owners_keep_refused() {
         ),
         Err(ActionError::NotLegal)
     );
+}
+
+/// État posé pour le décompte à trois : Gloire, cristaux, Boucliers et Blessures.
+fn scored(fame: [u32; 3]) -> GameState {
+    let (_, state) = start(&[Arythea, Tovak, Goldyx]);
+    let mut events = vec![
+        Event::TileRevealed {
+            tile: TileId::Countryside(3),
+            position: TilePosition::from_lattice(2, 0),
+        },
+        Event::TileRevealed {
+            tile: TileId::Countryside(4),
+            position: TilePosition::from_lattice(0, 2),
+        },
+    ];
+    for (player, fame) in [A, B, C].into_iter().zip(fame) {
+        if fame > 0 {
+            events.push(Event::FameGained { player, fame });
+        }
+    }
+    // Le Collectionneur : 4 cristaux pour A (2 points), 2 pour B (1 point).
+    for (player, count) in [(A, 4), (B, 2)] {
+        for _ in 0..count {
+            events.push(Event::CrystalGained {
+                player,
+                color: BasicColor::Blue,
+            });
+        }
+    }
+    // Le Conquérant : un Bouclier chacun pour B et C (forteresse, tour de mage).
+    events.push(Event::SiteConquered {
+        player: B,
+        hex: KEEP,
+    });
+    events.push(Event::SiteConquered {
+        player: C,
+        hex: Hex::new(2, -6),
+    });
+    // La Victime : une Blessure pour C.
+    events.push(Event::ForcedWithdrawal {
+        player: C,
+        path: vec![Hex::ORIGIN],
+        wounds: vec![CardId::new(DeedCard::Wound, 1)],
+    });
+    events.iter().fold(state, apply)
+}
+
+fn titles(standings: &Standings, player: PlayerId) -> Vec<(Achievement, i64)> {
+    standings
+        .players
+        .iter()
+        .find(|standing| standing.player == player)
+        .map(|standing| standing.titles.clone())
+        .expect("score du joueur")
+}
+
+// C25 — MKUE p. 15, *Standard Achievements Scoring*.
+#[test]
+fn achievements_with_titles() {
+    let standings = final_standings(&scored([0, 0, 0]));
+    assert_eq!(titles(&standings, A), [(Achievement::Loot, 3)]);
+    assert_eq!(titles(&standings, B), [(Achievement::Conqueror, 1)]);
+    assert_eq!(
+        titles(&standings, C),
+        [(Achievement::Conqueror, 1), (Achievement::Beating, -3)]
+    );
+    let total = |player: PlayerId| {
+        standings
+            .players
+            .iter()
+            .find(|standing| standing.player == player)
+            .map(|standing| standing.total)
+    };
+    // A : Collectionneur 2 + 3 ; B : Collectionneur 1, Conquérant 2 + 1 ; C : Conquérant 2 + 1,
+    // Victime −2 − 3.
+    assert_eq!(total(A), Some(5));
+    assert_eq!(total(B), Some(4));
+    assert_eq!(total(C), Some(-2));
+}
+
+// C26 — MKUE p. 18, *Scoring*.
+#[test]
+fn highest_fame_wins_ties_shared() {
+    assert_eq!(final_standings(&scored([0, 0, 0])).winners, [A]);
+    assert_eq!(final_standings(&scored([0, 1, 0])).winners, [A, B]);
 }

@@ -325,3 +325,27 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         conquest: conquest_score(state),
     }
 }
+
+/// Spec #191 : le décompte d'un joueur à plusieurs, ses titres (Haut Fait et points) et son total.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerStanding {
+    pub player: PlayerId,
+    pub score: FinalScore,
+    pub titles: Vec<(Achievement, i64)>,
+    pub total: i64,
+}
+
+/// Spec #191 : le décompte de chaque joueur, dans l'ordre du tour, et les vainqueurs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Standings {
+    pub players: Vec<PlayerStanding>,
+    pub winners: Vec<PlayerId>,
+}
+
+/// Spec #191 (MKUE p. 18, *Scoring* ; p. 15) : le décompte final de chaque joueur.
+pub fn final_standings(_state: &GameState) -> Standings {
+    Standings {
+        players: Vec::new(),
+        winners: Vec::new(),
+    }
+}
