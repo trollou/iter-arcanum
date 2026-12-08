@@ -95,19 +95,10 @@ impl NewGameForm {
 fn solo_lock(form: &NewGameForm) -> Option<&'static str> {
     if tutorial_applies(form) {
         Some("new_game.tutorial_locked")
-    } else if !multiplayer(form.scenario) {
+    } else if !Scenario::of(form.scenario).multiplayer() {
         Some("new_game.solo_only")
     } else {
         None
-    }
-}
-
-/// Spec #192 : seule Première reconnaissance se joue à plusieurs (bac à sable et Conquête en
-/// solitaire se jouent seuls).
-fn multiplayer(scenario: ScenarioId) -> bool {
-    match scenario {
-        ScenarioId::FirstReconnaissance => true,
-        ScenarioId::SoloConquest | ScenarioId::Sandbox => false,
     }
 }
 

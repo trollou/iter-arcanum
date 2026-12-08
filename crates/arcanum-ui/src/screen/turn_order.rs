@@ -136,7 +136,7 @@ pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option
     // MKUE p. 6, 3 : chaque autre joueur sait qu'il joue son dernier tour.
     let announced = view
         .round_announced_by
-        .filter(|announcer| several(view) && *announcer != view.player)
+        .filter(|announcer| several(view) && *announcer != view.player && view.game_end.is_none())
         .map(|announcer| {
             catalog.format(
                 "turn_order.announced",

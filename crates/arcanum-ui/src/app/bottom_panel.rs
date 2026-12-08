@@ -24,6 +24,9 @@ use arcanum_core::ManaColor;
 const SLIDE_SECONDS: f32 = 0.15;
 /// Largeur d'une section Unités vide : « Unités : 0/1 » et « Aucune unité ».
 const EMPTY_UNITS_WIDTH: f32 = 120.0;
+/// Spec #192 : la largeur du bandeau de passage, en cartes de la main, et son portrait.
+const HAND_OVER_CARDS: usize = 5;
+const HAND_OVER_PORTRAIT: f32 = 96.0;
 /// Icône d'un bouton d'effet, à la hauteur du texte d'un bouton.
 const EFFECT_ICON: f32 = 16.0;
 /// Marge horizontale d'un bouton d'effet, et écart entre sa pastille, « : » et le bouton.
@@ -93,9 +96,15 @@ impl IterArcanumApp {
         } else {
             row_width(screen.units.units.len())
         };
+        // Spec #192 : le bandeau de passage prend la place d'une main de cinq cartes.
+        let hand_cards = if screen.hand_over.is_some() {
+            HAND_OVER_CARDS
+        } else {
+            screen.hand.len()
+        };
         let widths = bottom_section_widths(
             units_width,
-            row_width(screen.hand.len()),
+            row_width(hand_cards),
             screen.skills.is_some(),
             ui.available_width(),
             ui.spacing().item_spacing.x,
@@ -133,7 +142,9 @@ impl IterArcanumApp {
                 ui.strong(&screen.hand_title);
                 // Spec #98 : la place de chaque carte, d'où partira son vol vers la zone de jeu.
                 self.hand_rects_before = std::mem::take(&mut self.hand_rects);
-                if let Some(empty) = &screen.hand_empty {
+                if let Some(hand_over) = &screen.hand_over {
+                    clicked = self.hand_over(ui, hand_over).or(clicked);
+                } else if let Some(empty) = &screen.hand_empty {
                     ui.weak(empty);
                 } else {
                     let hand = &screen.hand;
@@ -167,6 +178,42 @@ impl IterArcanumApp {
             self.client.command(command);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// Spec #192 (C17, C18) : à la place de la main, le portrait du héros, « Sam, à vous de
+    /// jouer » en grand, l'indication et « Voir ma main » (Entrée, Espace).
+    fn hand_over(&mut self, ui: &mut egui::Ui, hand_over: &crate::HandOver) -> Option<Command> {
+        let mut clicked = None;
+        ui.horizontal(|ui| {
+            if let Some(hero) = hand_over.hero {
+                let (rect, _) =
+                    ui.allocate_exact_size(egui::Vec2::splat(HAND_OVER_PORTRAIT), Sense::hover());
+                let image = crate::hero_figure_image(hero);
+                let pixels_per_point = ui.ctx().pixels_per_point();
+                match self.paint_of(ui, image, crate::hero_color(hero), rect, pixels_per_point) {
+                    crate::ImagePaint::Texture(texture) => {
+                        ui.painter()
+                            .image(texture, rect, super::full_uv(), Color32::WHITE);
+                    }
+                    crate::ImagePaint::Fallback(color) | crate::ImagePaint::Pending(color) => {
+                        ui.painter()
+                            .circle_filled(rect.center(), rect.width() / 2.0, color);
+                    }
+                }
+            }
+            ui.vertical(|ui| {
+                ui.label(egui::RichText::new(&hand_over.title).size(26.0).strong());
+                ui.label(&hand_over.hint);
+                ui.add_space(8.0);
+                let reveal = &hand_over.reveal;
+                let button = egui::Button::new(egui::RichText::new(&reveal.label).size(18.0));
+                let hint = bottom_hint(None, reveal.shortcut.as_deref(), &self.catalog);
+                if ui.add(button).on_hover_text(hint).clicked() {
+                    clicked = Some(reveal.command);
+                }
+            });
+        });
+        clicked
     }
 
     /// Une rangée de `n` cartes dans `width` points : chevauchement, survol et glissement
