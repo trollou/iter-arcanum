@@ -550,6 +550,15 @@ impl GameState {
         &self.turn_order
     }
 
+    /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
+    /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
+    pub fn last_turn_played(&self, player: PlayerId) -> bool {
+        let Some(announcer) = self.round_announced else {
+            return false;
+        };
+        player == announcer || (!self.round_turns_due.contains(&player) && player != self.active)
+    }
+
     /// Spec #191 : les joueurs de `turn_order` à partir de celui qui suit `player`, `player` en
     /// dernier.
     pub(crate) fn order_after(&self, player: PlayerId) -> Vec<PlayerId> {

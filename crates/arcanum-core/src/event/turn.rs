@@ -88,7 +88,7 @@ pub(super) fn filter(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Event::CardsShuffledIntoDeck { player, cards } => PlayerEvent::CardsShuffledIntoDeck {
             player: *player,
             count: cards.len(),
-            cards: Some(cards.clone()),
+            cards: (*player == viewer).then(|| cards.clone()),
         },
         Event::DrawStopped { player, missing } => PlayerEvent::DrawStopped {
             player: *player,

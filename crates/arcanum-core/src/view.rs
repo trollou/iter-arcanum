@@ -536,11 +536,47 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         preparation_choice: preparation_choice(state, player),
         dummy: state.dummy().map(dummy_view),
         round_order: state.round_order(),
-        opponents: Vec::new(),
-        turn_order: Vec::new(),
-        current_player: None,
-        final_scores: None,
+        opponents: opponents(state, player),
+        turn_order: state.turn_order().to_vec(),
+        current_player: pending_decision(state).map(|decision| decision.player),
+        final_scores: final_scores(state),
     }
+}
+
+/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
+fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
+    state
+        .turn_order()
+        .iter()
+        .filter(|&&other| other != player)
+        .map(|&other| OpponentView {
+            player: other,
+            hero: state.hero(other),
+            figure: state.figure(other),
+            fame: state.fame(other),
+            level: state.level(other),
+            reputation: state.reputation(other),
+            units: state.units(other).to_vec(),
+            inventory: state.inventory(other),
+            skills: state.skills(other).to_vec(),
+            tactic: state.tactic(other).map(|tactic| tactic.tactic),
+            hand_size: state.hand(other).len(),
+            deck_size: state.deck(other).len(),
+            discard_size: state.discard_pile(other).len(),
+            last_turn_played: state.last_turn_played(other),
+        })
+        .collect()
+}
+
+/// Spec #191 (C25, C26) : à plusieurs, le décompte de tous une fois la partie finie, si le
+/// scénario en a un.
+fn final_scores(state: &GameState) -> Option<crate::Standings> {
+    let scored = state.game_end().is_some()
+        && state.turn_order().len() > 1
+        && state
+            .scenario()
+            .is_some_and(|scenario| scenario.scoring() != FinalScoring::None);
+    scored.then(|| crate::final_standings(state))
 }
 
 /// Spec 060 (remarque de Mathieu, grille 2 × 3) : pendant le choix du joueur, les six tactiques
