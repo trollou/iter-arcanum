@@ -6,14 +6,23 @@ use super::*;
 pub(super) fn map_event(state: &mut GameState, event: &Event) {
     match event {
         Event::GameStarted { config } => {
+            // Spec #191 : un joueur par héros, dans l'ordre du choix, qui est le premier ordre du
+            // tour (MKUE p. 3).
             *state = GameState {
-                players: vec![PlayerState {
-                    hero: Some(config.hero),
-                    // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
-                    level: 1,
-                    ..PlayerState::default()
-                }],
-                scenario: Some(config.scenario),
+                players: config
+                    .heroes
+                    .iter()
+                    .map(|&hero| PlayerState {
+                        hero: Some(hero),
+                        // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
+                        level: 1,
+                        ..PlayerState::default()
+                    })
+                    .collect(),
+                turn_order: (0..config.heroes.len())
+                    .filter_map(|i| u8::try_from(i).ok().map(PlayerId))
+                    .collect(),
+                scenario: Some(config.scenario.for_players(config.heroes.len())),
                 turn: 1,
                 round: 1,
                 ..GameState::default()
@@ -107,6 +116,11 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
         Event::LastTurnAnnounced { .. } => {
             if state.last_turn == LastTurn::NotAnnounced {
                 state.last_turn = LastTurn::Next;
+                // Spec #191 (MKUE p. 18) : à plusieurs, chacun un dernier tour, à partir du suivant ;
+                // annoncée après la fin de la manche, la fin de partie suit celle-ci (p. 4, 4.d).
+                if state.is_multiplayer() && state.round_announced.is_none() {
+                    state.last_turns_due = state.order_after(state.active);
+                }
             }
         }
         Event::GameEnded { reason } => {

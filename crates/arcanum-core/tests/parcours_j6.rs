@@ -25,7 +25,7 @@ fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::solo_conquest(),
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero: DummyHeroChoice::Hero(Hero::Goldyx),
     }
 }

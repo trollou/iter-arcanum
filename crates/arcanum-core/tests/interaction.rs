@@ -190,7 +190,7 @@ fn reputation_starts_at_zero() {
         let config = GameConfig {
             seed: 3,
             scenario,
-            hero: Hero::Norowas,
+            heroes: vec![Hero::Norowas],
             dummy_hero: Default::default(),
         };
         let state = new_game(&config, &mut config.rngs())

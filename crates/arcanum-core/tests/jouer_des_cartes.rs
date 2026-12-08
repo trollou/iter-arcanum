@@ -25,7 +25,7 @@ fn config(seed: u64, hero: Hero) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero,
+        heroes: vec![hero],
         dummy_hero: Default::default(),
     }
 }

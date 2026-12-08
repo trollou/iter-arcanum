@@ -17,7 +17,7 @@ fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }
@@ -316,7 +316,10 @@ fn save_path_with_spaces_and_accents() {
     let path = save(&folder, "partie du soir", &game).expect("sauvegarde écrite");
     let text = fs::read_to_string(&path).expect("UTF-8 lisible");
 
-    assert!(text.contains("\"version\": 1"));
+    assert!(text.contains(&format!(
+        "\"version\": {}",
+        arcanum_core::EVENT_FORMAT_VERSION
+    )));
     assert_eq!(load(&path), Ok(game));
     assert_eq!(list(&folder).len(), 1);
 }

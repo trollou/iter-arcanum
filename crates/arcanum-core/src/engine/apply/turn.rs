@@ -8,6 +8,16 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         Event::TurnEnded { player } => apply_turn_ended(state, player),
         Event::TurnStarted { player, turn } => {
             state.turn = *turn;
+            state.active = *player;
+            state.round_turns_due.retain(|id| id != player);
+            // Spec #191 : à plusieurs, le dernier tour de la partie est celui du dernier joueur dû.
+            let due = state.last_turns_due.contains(player);
+            state.last_turns_due.retain(|id| id != player);
+            // Spec 063 : en solo, le tour qui suit l'annonce est le dernier.
+            let last = !state.is_multiplayer() || (due && state.last_turns_due.is_empty());
+            if last && state.last_turn == LastTurn::Next {
+                state.last_turn = LastTurn::Current;
+            }
             // Spec 050 : un choix d'action avancée ne survit pas à la fin du tour.
             if let Some(p) = state.player_mut(*player) {
                 start_turn(p);
@@ -16,10 +26,6 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
                 if let Some(tactic) = p.tactic.as_mut() {
                     tactic.right_moment = false;
                 }
-            }
-            // Spec 063 : le tour qui suit l'annonce est le dernier.
-            if state.last_turn == LastTurn::Next {
-                state.last_turn = LastTurn::Current;
             }
         }
         Event::TacticChosen { player, tactic } => {
@@ -152,6 +158,8 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         }
         Event::RoundStarted { round, time_of_day } => {
             state.round = *round;
+            state.round_announced = None;
+            state.round_turns_due.clear();
             state.time_of_day = *time_of_day;
             state.round_over = false;
             // Spec 051 : les compétences retournées face visible (MKUE p. 4, 2.g) ; Motivation
@@ -168,7 +176,30 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
             // Spec 060 (MKUE p. 4, 3) : le choix des tactiques ouvre la manche.
             state.tactic_choice = !offered_tactics(state).is_empty();
         }
+        Event::EndOfRoundAnnounced { player } => {
+            state.round_announced = Some(*player);
+            let mut due = state.order_after(*player);
+            due.retain(|id| id != player);
+            // MKUE p. 4, 4.d : la fin de partie annoncée d'abord garde ses derniers tours.
+            if state.last_turn != LastTurn::NotAnnounced {
+                due.retain(|id| state.last_turns_due.contains(id));
+            }
+            state.round_turns_due = due;
+        }
+        Event::TurnForfeited { player } => {
+            state.round_turns_due.retain(|id| id != player);
+            state.last_turns_due.retain(|id| id != player);
+        }
+        Event::RoundOrderSet { order } => {
+            state.turn_order = order.clone();
+        }
+        Event::TacticFollowUpDone { player } => {
+            if let Some(p) = state.player_mut(*player) {
+                p.tactic_follow_up = false;
+            }
+        }
         Event::ExtraTurnStarted { player } => {
+            state.active = *player;
             if let Some(p) = state.player_mut(*player) {
                 start_turn(p);
                 p.extra_turn_pending = false;

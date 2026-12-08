@@ -28,11 +28,13 @@ pub(in crate::engine) fn end_of_round(
     }
     // Spec 060 : le retrait ne compte que pour les manches suivantes.
     events.extend(removed_tactics(state));
-    let Some(p) = state.player(player) else {
-        return events;
-    };
-    // Spec 055 (Q2) : avec des bannières assignées, leur reprise se choisit avant le mélange.
-    if p.units.iter().any(|owned| owned.banner.is_some()) {
+    // Spec 055 (Q2) : avec des bannières assignées, leur reprise se choisit avant le mélange ;
+    // spec #191 : celles de chaque joueur.
+    if state
+        .players
+        .iter()
+        .any(|p| p.units.iter().any(|owned| owned.banner.is_some()))
+    {
         return events;
     }
     // La nouvelle manche se prépare sur l'état d'après le retrait des tactiques, comme après la
@@ -47,7 +49,12 @@ pub(in crate::engine) fn end_of_round(
 fn removed_tactics(state: &GameState) -> Option<Event> {
     let rule = state.scenario.map(|scenario| scenario.tactics())?;
     let tactics: Vec<crate::Tactic> = match rule {
-        TacticRule::None => return None,
+        // Spec #191 (MKUE p. 4, 2.f) : à plusieurs, toutes reviennent.
+        TacticRule::None
+        | TacticRule::Chosen {
+            removal: TacticRemoval::NoneRemoved,
+            ..
+        } => return None,
         TacticRule::Chosen {
             removal: TacticRemoval::AllTaken,
             ..
@@ -92,8 +99,14 @@ pub(in crate::engine) fn new_round_events(
     reclaimed: &[CardId],
 ) -> Vec<Event> {
     let mut events = Vec::new();
-    let Some(p) = state.player(player) else {
+    if state.player(player).is_none() {
         return events;
+    }
+    // Spec #191 : à plusieurs, chaque joueur, dans l'ordre du tour.
+    let players: Vec<PlayerId> = if state.is_multiplayer() {
+        state.turn_order.clone()
+    } else {
+        vec![player]
     };
     let time_of_day = state.time_of_day.flipped();
     events.push(Event::RoundStarted {
@@ -102,8 +115,9 @@ pub(in crate::engine) fn new_round_events(
     });
     // Spec 043 (Compendium, *End of Round* S6) : une manche de Jour retourne les défenseurs
     // voisins de la figurine.
-    if let Some(figure) = p.figure {
-        events.extend(reveals_next_to(state, time_of_day, figure, &[]));
+    for figure in players.iter().filter_map(|&id| state.player(id)?.figure) {
+        let revealed = reveals_next_to(state, time_of_day, figure, &events);
+        events.extend(revealed);
     }
     // Spec 045 (carte *Ancient Ruins*) : une manche de Jour retourne tous les jetons de ruines.
     if time_of_day == TimeOfDay::Day {
@@ -119,10 +133,42 @@ pub(in crate::engine) fn new_round_events(
         );
     }
     events.push(Event::SourceRolled {
-        // Solo : un seul joueur réel, comme à la mise en place (MKUE p. 3).
-        dice: roll_source(source_size(1), rngs.rng(RngUsage::Source)),
+        // Les joueurs réels plus 2, comme à la mise en place (MKUE p. 3).
+        dice: roll_source(source_size(state.players.len()), rngs.rng(RngUsage::Source)),
     });
     events.extend(refreshed_offers(state));
+    for &id in &players {
+        if let Some(p) = state.player(id) {
+            let reclaimed = if id == player { reclaimed } else { &[] };
+            events.extend(player_new_round(state, id, p, rngs, reclaimed));
+        }
+    }
+    // Spec 061 (MKUE p. 4, 2.g ; p. 15) : le fantôme reprend toutes ses cartes, l'action avancée
+    // ajoutée comprise, et les mélange.
+    let refreshed = events.iter().fold(state.clone(), apply);
+    if let Some(dummy) = refreshed.dummy.as_ref() {
+        let mut order: Vec<CardId> = dummy.deck.iter().chain(&dummy.discard).copied().collect();
+        order.shuffle(rngs.rng(RngUsage::Dummy));
+        events.push(Event::DummyDeckShuffled { order });
+    }
+    // Spec 060 : avec des tactiques à choisir, c'est la prise qui ouvre le tour 1.
+    let after = events.iter().fold(state.clone(), apply);
+    if !after.tactic_choice {
+        events.push(Event::TurnStarted { player, turn: 1 });
+    }
+    events
+}
+
+/// La nouvelle manche d'un joueur (MKUE p. 4, 2.g) : ses unités, puis son deck mélangé et sa
+/// main.
+fn player_new_round(
+    state: &GameState,
+    player: PlayerId,
+    p: &PlayerState,
+    rngs: &mut GameRngs,
+    reclaimed: &[CardId],
+) -> Vec<Event> {
+    let mut events = Vec::new();
     // MKUE p. 4, 2.g ; p. 5, 9 : les unités redeviennent disponibles (spec 042).
     if !p.units.is_empty() {
         events.push(Event::UnitsReadied { player });
@@ -154,19 +200,6 @@ pub(in crate::engine) fn new_round_events(
     if bonus_used {
         events.push(Event::DrawBonusUsed { player });
     }
-    // Spec 061 (MKUE p. 4, 2.g ; p. 15) : le fantôme reprend toutes ses cartes, l'action avancée
-    // ajoutée comprise, et les mélange.
-    let refreshed = events.iter().fold(state.clone(), apply);
-    if let Some(dummy) = refreshed.dummy.as_ref() {
-        let mut order: Vec<CardId> = dummy.deck.iter().chain(&dummy.discard).copied().collect();
-        order.shuffle(rngs.rng(RngUsage::Dummy));
-        events.push(Event::DummyDeckShuffled { order });
-    }
-    // Spec 060 : avec des tactiques à choisir, c'est la prise qui ouvre le tour 1.
-    let after = events.iter().fold(state.clone(), apply);
-    if !after.tactic_choice {
-        events.push(Event::TurnStarted { player, turn: 1 });
-    }
     events
 }
 
@@ -197,7 +230,7 @@ fn refreshed_offers(state: &GameState) -> Vec<Event> {
         .tiles()
         .any(|(_, tile)| matches!(tile, TileId::Core(_)));
     let elite = core_revealed && state.scenario.is_some_and(|s| s.elite_units());
-    for slot in 0..OFFER_SIZE {
+    for slot in 0..unit_offer_size(state.players.len()) {
         // Compendium, *Silver Units* S1 : on commence par une élite ; L2 : une régulière si la
         // pioche d'élite est vide.
         let wanted = if elite && slot % 2 == 0 {

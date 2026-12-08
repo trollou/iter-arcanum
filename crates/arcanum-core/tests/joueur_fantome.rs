@@ -27,7 +27,7 @@ fn reco_config(seed: u64, dummy_hero: DummyHeroChoice) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::first_reconnaissance(),
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero,
     }
 }

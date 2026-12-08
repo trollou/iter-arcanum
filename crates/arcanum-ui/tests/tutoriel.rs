@@ -48,7 +48,7 @@ fn tutorial_imposes_hero_seed_and_no_dummy() {
     client.set_seed_text("123");
     start(&mut client);
     let config = config(&client);
-    assert_eq!(config.hero, Hero::Tovak);
+    assert_eq!(config.heroes, vec![Hero::Tovak]);
     assert_eq!(config.seed, 4);
     assert_eq!(config.scenario.id(), ScenarioId::FirstReconnaissance);
     assert_eq!(
@@ -77,7 +77,7 @@ fn unchecked_tutorial_is_a_normal_game() {
     client.set_seed_text("123");
     start(&mut client);
     let config = config(&client);
-    assert_eq!(config.hero, Hero::Goldyx);
+    assert_eq!(config.heroes, vec![Hero::Goldyx]);
     assert_eq!(config.seed, 123);
     assert_eq!(
         config.scenario.dummy(),
@@ -94,7 +94,7 @@ fn other_scenario_has_no_tutorial() {
     client.command(Command::ChooseScenario(ScenarioId::SoloConquest));
     client.command(Command::ChooseHero(Hero::Goldyx));
     start(&mut client);
-    assert_eq!(config(&client).hero, Hero::Goldyx);
+    assert_eq!(config(&client).heroes, vec![Hero::Goldyx]);
     assert_eq!(game(&client).tutorial_step(), None);
 }
 

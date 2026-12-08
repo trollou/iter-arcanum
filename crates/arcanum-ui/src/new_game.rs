@@ -583,7 +583,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         } else {
             scenario.without_dummy()
         },
-        hero: form.hero,
+        heroes: vec![form.hero],
         dummy_hero: dummy_hero(form),
     }
 }
@@ -591,10 +591,11 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
 /// Le formulaire qui reprend le scénario et le héros d'une partie (spec 078, C11, C16) ; les
 /// options du fantôme repartent de leur défaut, case cochée et « Au hasard » (spec 061, C41).
 pub fn form_of(config: &GameConfig) -> NewGameForm {
+    let defaults = NewGameForm::default();
     NewGameForm {
-        hero: config.hero,
+        hero: config.heroes.first().copied().unwrap_or(defaults.hero),
         scenario: config.scenario.id(),
-        ..NewGameForm::default()
+        ..defaults
     }
 }
 

@@ -1525,7 +1525,7 @@ fn prepared() -> Vec<Prepared> {
                 .map(|event| match event {
                     Event::GameStarted { config } => Event::GameStarted {
                         config: GameConfig {
-                            hero: arcanum_core::Hero::Norowas,
+                            heroes: vec![arcanum_core::Hero::Norowas],
                             ..config
                         },
                     },

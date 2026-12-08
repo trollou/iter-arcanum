@@ -91,7 +91,7 @@ fn targets_of(session: &mut GameSession, id: &str) -> Vec<TutorialTarget> {
 
 /// Le deck de départ d'Arythea entier en main : deck vide au début du tour.
 fn empty_deck() -> Vec<Event> {
-    sandbox(|sandbox| sandbox.hand = arythea_config().hero.starting_deck())
+    sandbox(|sandbox| sandbox.hand = arythea_config().heroes[0].starting_deck())
 }
 
 /// Manche 2 de Nuit de Première reconnaissance, choix de la tactique ouvert.

@@ -2,7 +2,17 @@ use crate::{Artifact, CardPlay, DeedCard, Effect, GameContent, ModifierKind};
 
 /// Identifiant d'un joueur. Existe dès le solo pour ne pas le figer.
 #[derive(
-    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize,
+    Clone,
+    Copy,
+    Debug,
+    Default,
+    PartialEq,
+    Eq,
+    PartialOrd,
+    Ord,
+    Hash,
+    serde::Serialize,
+    serde::Deserialize,
 )]
 pub struct PlayerId(pub u8);
 

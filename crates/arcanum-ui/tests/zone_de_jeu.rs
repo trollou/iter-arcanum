@@ -48,7 +48,7 @@ fn state_of(hero: Hero, hand: &[CardId], dice: &[ManaColor]) -> GameState {
             config: GameConfig {
                 seed: 0,
                 scenario: Scenario::sandbox(),
-                hero,
+                heroes: vec![hero],
                 dummy_hero: Default::default(),
             },
         },

@@ -132,7 +132,7 @@ fn table() -> Vec<(PlayerEvent, Option<Cue>)> {
                 config: GameConfig {
                     seed: 1,
                     scenario: Scenario::first_reconnaissance(),
-                    hero: Hero::Arythea,
+                    heroes: vec![Hero::Arythea],
                     dummy_hero: Default::default(),
                 },
             },

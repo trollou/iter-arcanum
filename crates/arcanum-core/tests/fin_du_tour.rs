@@ -22,7 +22,7 @@ fn config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::sandbox(),
-        hero: Hero::Tovak,
+        heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
     }
 }

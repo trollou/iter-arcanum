@@ -80,7 +80,7 @@ pub fn first_reconnaissance_config(seed: u64) -> GameConfig {
     GameConfig {
         seed,
         scenario: Scenario::first_reconnaissance().without_dummy(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }
@@ -356,7 +356,7 @@ pub fn sandbox_config() -> GameConfig {
     GameConfig {
         seed: 0,
         scenario: Scenario::sandbox(),
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

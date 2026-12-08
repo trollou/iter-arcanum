@@ -44,7 +44,7 @@ fn config(seed: u64) -> GameConfig {
         seed,
         scenario: Scenario::first_reconnaissance().without_dummy(),
         // Le héros de la partie lancée par l'interface, comme les autres parcours.
-        hero: Hero::Arythea,
+        heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
     }
 }

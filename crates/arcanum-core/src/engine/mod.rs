@@ -80,11 +80,19 @@ pub enum DecisionKind {
 /// Événements de démarrage : la mise en place lit le scénario (spec 012) ; le hasard est
 /// résolu ici, une fois pour toutes, chaque tirage dans le générateur de son usage (spec 038).
 /// Le deck est celui du héros, puis on pioche jusqu'à la limite de main (spec 013).
+///
+/// Spec #191 : un héros par joueur, chacun avec son deck, sa main et sa pile de compétences, le
+/// scénario à la taille du nombre de joueurs.
 pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
-    let shape = config.scenario.shape();
-    let tile_order = config.scenario.form_tile_deck(rngs.rng(RngUsage::Tiles));
-    let mut deck_order = config.hero.starting_deck();
-    deck_order.shuffle(rngs.rng(RngUsage::Deck(PlayerId::SOLO)));
+    let players: Vec<(PlayerId, Hero)> = config
+        .heroes
+        .iter()
+        .enumerate()
+        .filter_map(|(i, &hero)| Some((PlayerId(u8::try_from(i).ok()?), hero)))
+        .collect();
+    let scenario = config.scenario.for_players(players.len());
+    let shape = scenario.shape();
+    let tile_order = scenario.form_tile_deck(rngs.rng(RngUsage::Tiles));
 
     let mut events = vec![
         Event::GameStarted {
@@ -109,30 +117,31 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
             .iter()
             .map(|&(tile, position)| Event::TileRevealed { tile, position }),
     );
-    events.extend([
-        // La figurine entre par le portail, au centre de la tuile de départ (MKUE p. 3, p. 7).
-        Event::HeroFigurePlaced {
-            player: PlayerId::SOLO,
-            hex: Hex::ORIGIN,
-        },
-        Event::DeckShuffled {
-            player: PlayerId::SOLO,
-            order: deck_order.clone(),
-        },
-    ]);
-    // MKUE p. 3 : 5 cartes en main, la limite de main au niveau 1.
-    events.extend(
-        deck_order
-            .into_iter()
-            .take(STARTING_HAND_LIMIT)
-            .map(|card| Event::CardDrawn {
-                player: PlayerId::SOLO,
-                card,
-            }),
-    );
-    // Spec 020. Solo : un seul joueur réel (MKUE p. 3).
+    for &(player, hero) in &players {
+        let mut deck_order = hero.starting_deck();
+        deck_order.shuffle(rngs.rng(RngUsage::Deck(player)));
+        events.extend([
+            // La figurine entre par le portail, au centre de la tuile de départ (MKUE p. 3, p. 7).
+            Event::HeroFigurePlaced {
+                player,
+                hex: Hex::ORIGIN,
+            },
+            Event::DeckShuffled {
+                player,
+                order: deck_order.clone(),
+            },
+        ]);
+        // MKUE p. 3 : 5 cartes en main, la limite de main au niveau 1.
+        events.extend(
+            deck_order
+                .into_iter()
+                .take(STARTING_HAND_LIMIT)
+                .map(|card| Event::CardDrawn { player, card }),
+        );
+    }
+    // Spec 020 : les joueurs réels plus 2 (MKUE p. 3).
     events.push(Event::SourceRolled {
-        dice: roll_source(source_size(1), rngs.rng(RngUsage::Source)),
+        dice: roll_source(source_size(players.len()), rngs.rng(RngUsage::Source)),
     });
     // Spec 030 : les piles d'ennemis (MKUE p. 3), puis les ennemis errants des tuiles déjà posées,
     // dans l'ordre de pose.
@@ -176,18 +185,22 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         events.extend(placed_ruins(tile, position, &mut ruin_pile, TimeOfDay::Day));
         monasteries += tile_monasteries(tile, position).len();
     }
-    events.extend(setup_offers(config.scenario, monasteries, rngs));
+    events.extend(setup_offers(scenario, players.len(), monasteries, rngs));
     // Spec 051 : la pile de compétences du héros (MKUE p. 3), avec son propre générateur ; en solo,
-    // la coopérative gardée et la compétitive retirée (Compendium, *Skill Tokens* S5).
-    let mut skill_pile: Vec<Skill> = Skill::ALL
-        .into_iter()
-        .filter(|skill| skill.hero() == config.hero)
-        .collect();
-    skill_pile.shuffle(rngs.rng(RngUsage::SkillPile(PlayerId::SOLO)));
-    events.push(Event::SkillPileShuffled {
-        player: PlayerId::SOLO,
-        order: skill_pile,
-    });
+    // la coopérative gardée et la compétitive retirée (Compendium, *Skill Tokens* S5) ; à
+    // plusieurs, sans les interactives (MKUE p. 16 ; spec #191, D2).
+    let solo = players.len() == 1;
+    for &(player, hero) in &players {
+        let mut skill_pile: Vec<Skill> = Skill::ALL
+            .into_iter()
+            .filter(|skill| skill.hero() == hero && (solo || !skill.definition().cooperative))
+            .collect();
+        skill_pile.shuffle(rngs.rng(RngUsage::SkillPile(player)));
+        events.push(Event::SkillPileShuffled {
+            player,
+            order: skill_pile,
+        });
+    }
     events.extend(dummy_setup(config, rngs));
     events
 }
@@ -195,17 +208,17 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
 /// Spec 061 (MKUE p. 15, *At the start of the game*) : le joueur fantôme, avec son propre
 /// générateur, dans l'ordre héros (au hasard seulement), compétences, deck ; rien sans fantôme.
 fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
-    if config.scenario.dummy() == DummyRule::None {
+    if config.scenario.for_players(config.heroes.len()).dummy() == DummyRule::None {
         return None;
     }
     let rng = rngs.rng(RngUsage::Dummy);
     let others: Vec<Hero> = Hero::ALL
         .into_iter()
-        .filter(|&hero| hero != config.hero)
+        .filter(|hero| !config.heroes.contains(hero))
         .collect();
     let hero = match config.dummy_hero {
         // `GameConfig::validate` refuse le héros du joueur (L10).
-        DummyHeroChoice::Hero(hero) if hero != config.hero => hero,
+        DummyHeroChoice::Hero(hero) if !config.heroes.contains(&hero) => hero,
         _ => *others.choose(rng)?,
     };
     // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo.
@@ -352,7 +365,12 @@ fn monastery_cards(deck: &[CommonCard], monasteries: usize) -> Vec<Event> {
 /// avec son générateur : actions avancées, sorts, artefacts, unités régulières, puis d'élite si
 /// le scénario les utilise ; puis 3 actions avancées, 3 sorts, 3 unités régulières, et une
 /// action avancée par monastère de la mise en place (Compendium, *Map Revealing* S1 ; spec 041).
-fn setup_offers(scenario: Scenario, monasteries: usize, rngs: &mut GameRngs) -> Vec<Event> {
+fn setup_offers(
+    scenario: Scenario,
+    players: usize,
+    monasteries: usize,
+    rngs: &mut GameRngs,
+) -> Vec<Event> {
     let mut events = Vec::new();
     let mut decks = BTreeMap::new();
     for deck in CommonDeck::ALL {
@@ -388,7 +406,12 @@ fn setup_offers(scenario: Scenario, monasteries: usize, rngs: &mut GameRngs) -> 
         (Offer::Units, CommonDeck::RegularUnits),
     ] {
         let pile = decks.entry(deck).or_default();
-        let dealt = OFFER_SIZE.min(pile.len());
+        let size = if offer == Offer::Units {
+            unit_offer_size(players)
+        } else {
+            OFFER_SIZE
+        };
+        let dealt = size.min(pile.len());
         events.extend(
             pile.drain(..dealt)
                 .map(|card| Event::OfferCardDealt { offer, card }),
@@ -402,6 +425,11 @@ fn setup_offers(scenario: Scenario, monasteries: usize, rngs: &mut GameRngs) -> 
 /// Trois cartes par offre en solo : unités, *actual players plus 2* (MKUE p. 3 ; Compendium,
 /// *Setup* S1).
 const OFFER_SIZE: usize = 3;
+
+/// Les unités de l'offre : les joueurs réels plus 2 (MKUE p. 3 ; p. 4, 2.c ; spec #191).
+fn unit_offer_size(players: usize) -> usize {
+    players + 2
+}
 
 fn is_village_unit(card: CommonCard) -> bool {
     card.unit().is_some_and(|unit| {
@@ -506,6 +534,21 @@ pub(crate) fn is_fortified_site(state: &GameState, hex: Hex) -> bool {
     )
 }
 
+/// Spec #191 (MKUE p. 7, 8.a à 8.e) : la figurine d'un autre joueur que `player` est sur cette
+/// case, hors du portail, qui en accueille plusieurs (8.d).
+pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    let portal = matches!(
+        state.map.space(hex).and_then(|space| space.feature),
+        Some(Feature::Site(Site::Portal))
+    );
+    !portal
+        && state
+            .players
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != usize::from(player.0) && p.figure == Some(hex))
+}
+
 /// Vrai si cette case porte une cité (spec 062).
 pub(crate) fn is_city(state: &GameState, hex: Hex) -> bool {
     matches!(
@@ -556,25 +599,64 @@ pub(crate) fn is_adventure_site(state: &GameState, hex: Hex) -> bool {
 
 /// Les forteresses et tours de mage du plateau de jeu, qu'un pas ou un trajet peut assaillir
 /// (spec 043).
-fn assault_targets(state: &GameState) -> Vec<Hex> {
+///
+/// Spec #191 : et les forteresses des autres joueurs, qu'un trajet ne traverse pas non plus.
+fn assault_targets(state: &GameState, player: PlayerId) -> Vec<Hex> {
     state
         .map
         .tiles()
         .flat_map(|(position, tile)| tile_sites(tile, position))
-        .filter(|&(hex, _)| is_assault_target(state, hex))
+        .filter(|&(hex, _)| {
+            is_assault_target(state, hex) || state.others_keep(player, hex).is_some()
+        })
         .map(|(hex, _)| hex)
         .collect()
+}
+
+/// Spec #191 : un pas vers cette case est un assaut, forteresse d'un autre joueur comprise.
+pub(crate) fn is_assault_for(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    is_assault_target(state, hex) || state.others_keep(player, hex).is_some()
+}
+
+/// Spec #191 (D3 ; MKUE p. 7, 8.a et 8.b) : la forteresse d'un autre joueur où il se trouve :
+/// y entrer serait l'attaquer, interdit ici.
+pub(crate) fn owner_in_keep(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    state
+        .others_keep(player, hex)
+        .is_some_and(|owner| state.figure(owner) == Some(hex))
 }
 
 /// L'assaut qui commence par le pas de `from` vers le site `site` (MKUE p. 7, 4.a ; spec 043) :
 /// Réputation −1 quelle que soit l'issue (Compendium, *Combat* Q16). Sans défenseur (plus aucun
 /// jeton à la révélation, L4), le site est conquis aussitôt.
-fn assault_events(state: &GameState, player: PlayerId, from: Hex, site: Hex) -> Vec<Event> {
-    let mut events = vec![
+///
+/// Spec #191 (carte *Keep*, *Other Player's Keeps*) : la forteresse d'un autre joueur, absent, est
+/// défendue par un jeton gris tiré au hasard, fortifié comme tout défenseur.
+fn assault_events(
+    state: &GameState,
+    player: PlayerId,
+    from: Hex,
+    site: Hex,
+    rngs: &mut GameRngs,
+) -> Vec<Event> {
+    let mut events = Vec::new();
+    let mut garrison = false;
+    if state.others_keep(player, site).is_some() {
+        let mut piles = state.enemy_piles.clone();
+        let mut discards = state.enemy_discards.clone();
+        let (drawn, token) = draw_enemy_token(EnemyColor::Grey, &mut piles, &mut discards, rngs);
+        events.extend(drawn);
+        if let Some(token) = token {
+            garrison = true;
+            events.push(Event::DefenderPlaced { token, hex: site });
+            events.push(Event::EnemyTokenRevealed { hex: site, token });
+        }
+    }
+    events.extend([
         Event::AssaultStarted { player, site, from },
         Event::ReputationChanged { player, change: -1 },
-    ];
-    if !state.has_enemy_token(site) {
+    ]);
+    if !garrison && !state.has_enemy_token(site) {
         // Spec 062 (L1) : une cité sans défenseur est conquise sans Bouclier.
         events.push(if state.city(site).is_some() {
             Event::CityConquered {
@@ -656,7 +738,11 @@ pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
     {
         return None;
     }
-    let player = PlayerId::SOLO;
+    let player = if state.is_multiplayer() {
+        multiplayer_decider(state)?
+    } else {
+        PlayerId::SOLO
+    };
     (!available_actions(state, player).is_empty()).then_some(PendingDecision {
         player,
         kind: DecisionKind::ChooseAction,
