@@ -696,7 +696,7 @@ fn assault_other_players_keep() {
         ],
     );
     let state = events.iter().fold(state, apply);
-    assert_eq!(state.keep_hand_bonus(B), 1);
+    assert_eq!(state.keep_hand_bonus(A), 0);
     let state = act(&state, Action::StartCombat);
     let state = apply(
         state,

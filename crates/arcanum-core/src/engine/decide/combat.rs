@@ -117,7 +117,9 @@ fn decide_end_combat(
             events.extend(crate::game_end::conquest_last_turn(state, player, &events));
         }
     } else if let Some(assault) = state.assault(player)
-        && !state.shields.contains_key(&assault.site)
+        // Spec #191 : la forteresse d'un autre joueur se prend aussi.
+        && (!state.shields.contains_key(&assault.site)
+            || state.others_keep(player, assault.site).is_some())
     {
         // Spec 043 : la fin d'un assaut, conquête ou retraite (MKUE p. 10, 2.c et 3.d).
         let defeated = state.combat(player).is_some_and(|combat| {

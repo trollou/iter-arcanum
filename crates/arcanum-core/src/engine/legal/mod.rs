@@ -475,6 +475,7 @@ pub(super) fn affordable_moves(state: &GameState, player: PlayerId) -> Vec<(Hex,
         .filter(|&to| {
             !other_player_on(state, player, to) || provoked(figure, to, &rampaging).is_empty()
         })
+        .filter(|&to| !owner_in_keep(state, player, to))
         .filter_map(|to| {
             let space = state.map.space(to)?;
             match move_cost(space, &rules) {
@@ -483,7 +484,7 @@ pub(super) fn affordable_moves(state: &GameState, player: PlayerId) -> Vec<(Hex,
                 // conquise, c'est une case ordinaire.
                 // Spec 062 : une cité en jeu, assaillie ou conquise ; jamais une cité fermée.
                 MoveCost::Fortified(cost)
-                    if (is_assault_target(state, to) || state.is_conquered(to))
+                    if (is_assault_for(state, player, to) || state.is_conquered(to))
                         && u32::from(cost) <= points =>
                 {
                     Some((to, cost))
@@ -507,7 +508,7 @@ pub(super) fn affordable_routes(state: &GameState, player: PlayerId) -> Vec<Rout
         return Vec::new();
     };
     let enemies = rampaging_enemies(state);
-    let assaults = assault_targets(state);
+    let assaults = assault_targets(state, player);
     let conquered = state.conquered_sites();
     routes_ending_in(
         &state.map,
@@ -519,6 +520,7 @@ pub(super) fn affordable_routes(state: &GameState, player: PlayerId) -> Vec<Rout
     )
     .into_iter()
     .filter(|route| route.steps.len() >= 2 && route.cost <= points)
+    .filter(|route| !owner_in_keep(state, player, route.to))
     .collect()
 }
 

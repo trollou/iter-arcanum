@@ -599,25 +599,64 @@ pub(crate) fn is_adventure_site(state: &GameState, hex: Hex) -> bool {
 
 /// Les forteresses et tours de mage du plateau de jeu, qu'un pas ou un trajet peut assaillir
 /// (spec 043).
-fn assault_targets(state: &GameState) -> Vec<Hex> {
+///
+/// Spec #191 : et les forteresses des autres joueurs, qu'un trajet ne traverse pas non plus.
+fn assault_targets(state: &GameState, player: PlayerId) -> Vec<Hex> {
     state
         .map
         .tiles()
         .flat_map(|(position, tile)| tile_sites(tile, position))
-        .filter(|&(hex, _)| is_assault_target(state, hex))
+        .filter(|&(hex, _)| {
+            is_assault_target(state, hex) || state.others_keep(player, hex).is_some()
+        })
         .map(|(hex, _)| hex)
         .collect()
+}
+
+/// Spec #191 : un pas vers cette case est un assaut, forteresse d'un autre joueur comprise.
+pub(crate) fn is_assault_for(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    is_assault_target(state, hex) || state.others_keep(player, hex).is_some()
+}
+
+/// Spec #191 (D3 ; MKUE p. 7, 8.a et 8.b) : la forteresse d'un autre joueur où il se trouve :
+/// y entrer serait l'attaquer, interdit ici.
+pub(crate) fn owner_in_keep(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    state
+        .others_keep(player, hex)
+        .is_some_and(|owner| state.figure(owner) == Some(hex))
 }
 
 /// L'assaut qui commence par le pas de `from` vers le site `site` (MKUE p. 7, 4.a ; spec 043) :
 /// Réputation −1 quelle que soit l'issue (Compendium, *Combat* Q16). Sans défenseur (plus aucun
 /// jeton à la révélation, L4), le site est conquis aussitôt.
-fn assault_events(state: &GameState, player: PlayerId, from: Hex, site: Hex) -> Vec<Event> {
-    let mut events = vec![
+///
+/// Spec #191 (carte *Keep*, *Other Player's Keeps*) : la forteresse d'un autre joueur, absent, est
+/// défendue par un jeton gris tiré au hasard, fortifié comme tout défenseur.
+fn assault_events(
+    state: &GameState,
+    player: PlayerId,
+    from: Hex,
+    site: Hex,
+    rngs: &mut GameRngs,
+) -> Vec<Event> {
+    let mut events = Vec::new();
+    let mut garrison = false;
+    if state.others_keep(player, site).is_some() {
+        let mut piles = state.enemy_piles.clone();
+        let mut discards = state.enemy_discards.clone();
+        let (drawn, token) = draw_enemy_token(EnemyColor::Grey, &mut piles, &mut discards, rngs);
+        events.extend(drawn);
+        if let Some(token) = token {
+            garrison = true;
+            events.push(Event::DefenderPlaced { token, hex: site });
+            events.push(Event::EnemyTokenRevealed { hex: site, token });
+        }
+    }
+    events.extend([
         Event::AssaultStarted { player, site, from },
         Event::ReputationChanged { player, change: -1 },
-    ];
-    if !state.has_enemy_token(site) {
+    ]);
+    if !garrison && !state.has_enemy_token(site) {
         // Spec 062 (L1) : une cité sans défenseur est conquise sans Bouclier.
         events.push(if state.city(site).is_some() {
             Event::CityConquered {

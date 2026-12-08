@@ -564,6 +564,16 @@ impl GameState {
         after.iter().chain(before).copied().collect()
     }
 
+    /// Spec #191 (carte *Keep*, *Other Player's Keeps*) : une forteresse dont le Bouclier est celui
+    /// d'un autre joueur que `player`, et ce joueur.
+    pub(crate) fn others_keep(&self, player: PlayerId, hex: Hex) -> Option<PlayerId> {
+        let owner = *self.shields.get(&hex)?;
+        (owner != player
+            && self.map.space(hex).and_then(|space| space.feature)
+                == Some(Feature::Site(Site::Keep)))
+        .then_some(owner)
+    }
+
     /// Spec #191 : plus d'un joueur réel.
     pub fn is_multiplayer(&self) -> bool {
         self.players.len() > 1

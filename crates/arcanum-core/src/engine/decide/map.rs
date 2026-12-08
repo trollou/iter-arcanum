@@ -10,7 +10,7 @@ pub(super) fn map_actions(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     match action {
-        Action::MoveHero { to } => decide_move_hero(state, player, to),
+        Action::MoveHero { to } => decide_move_hero(state, player, to, rngs),
         Action::FollowRoute { to } => {
             // MKUE p. 7, 3 : case par case, chaque pas paie la case où l'on entre (spec 036).
             let from = state.figure(player).ok_or(ActionError::NotLegal)?;
@@ -20,7 +20,7 @@ pub(super) fn map_actions(
                 .ok_or(ActionError::NotLegal)?;
             let mut previous = from;
             let mut events = Vec::new();
-            let assault = is_assault_target(state, route.to);
+            let assault = is_assault_for(state, player, route.to);
             let rules = state.move_rules(player);
             for &hex in &route.steps {
                 let space = state.map.space(hex).ok_or(ActionError::NotLegal)?;
@@ -57,7 +57,7 @@ pub(super) fn map_actions(
                     return Ok(events);
                 }
                 if assault && hex == route.to {
-                    events.extend(assault_events(state, player, previous, hex));
+                    events.extend(assault_events(state, player, previous, hex, rngs));
                 }
                 previous = hex;
             }
@@ -74,6 +74,7 @@ fn decide_move_hero(
     state: &GameState,
     player: PlayerId,
     to: &Hex,
+    rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     let from = state.figure(player).ok_or(ActionError::NotLegal)?;
     let (_, cost) = affordable_moves(state, player)
@@ -88,8 +89,8 @@ fn decide_move_hero(
     }];
     events.extend(ruin_reveal(state, *to));
     events.extend(reveals_next_to(state, reveal_time(state, player), *to, &[]));
-    if is_assault_target(state, *to) {
-        events.extend(assault_events(state, player, from, *to));
+    if is_assault_for(state, player, *to) {
+        events.extend(assault_events(state, player, from, *to, rngs));
     }
     // MKUE p. 7, 4.c : les ennemis voisins des deux cases sont provoqués (spec 030) ; aucun
     // avec Distorsion spatiale (spec 057).
