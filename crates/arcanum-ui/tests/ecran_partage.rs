@@ -729,6 +729,10 @@ fn announcer_named_to_others() {
     );
     view.round_announced_by = Some(SAM);
     assert_eq!(turn_order_of(&screen_of(&view, &catalog)).announced, None);
+    // Partie finie : plus de dernier tour à annoncer.
+    view.round_announced_by = Some(LEA);
+    view.game_end = Some(GameEndReason::LastRound);
+    assert_eq!(turn_order_of(&screen_of(&view, &catalog)).announced, None);
 }
 
 // C13 — MKUE p. 18 : la ligne du dernier tour de la partie vaut pour le joueur de l'écran ;
