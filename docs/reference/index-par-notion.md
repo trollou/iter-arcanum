@@ -28,7 +28,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Mise en place, zones communes (Source, offres, pioche de tuiles, plateau de jeu) | p. 3 *Game Setup* ; illustration p. 2 | 012, 020 |
 | Zone du joueur (carte de héros, inventaire, jetons de niveau, deck, main de départ) | p. 3 *Player Area* | 012, 013 |
 | Manche de Jour ou de Nuit, préparation d'une nouvelle manche | p. 4, 1 et 2.a à 2.g ; résumé p. 23 *One Round* | 023, [035](../specs/035-gloire-et-niveaux.md) (pioche jusqu'à la limite du niveau) |
-| Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md)) |
+| Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md) ; écran partagé, encarts dans l'ordre du tour : [#192](../specs/issue-192-ecran-partage.md)) |
 | Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) |
 | Fin de partie (conditions du scénario, limite de manches) | p. 4, 4.c, 4.d et 5 | [063](../specs/063-premiere-reconnaissance.md), [#191](../specs/issue-191-moteur-multijoueur.md) (dernier tour de chacun à plusieurs) |
 | Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | [#191](../specs/issue-191-moteur-multijoueur.md) (jouables au début de son propre tour seulement) |

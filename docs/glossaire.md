@@ -71,6 +71,10 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | The Greatest Knowledge / Loot / Leader / Conqueror / Adventurer / Beating | Le Savant / Le Collectionneur / Le Commandant / Le Conquérant / L'Aventurier / La Victime (prise en main FR p. 19) | `Achievement::Knowledge` / `Loot` / `Leader` / `Conqueror` / `Adventurer` / `Beating` |
 | Title (Achievement bonus) | Titre (+3, +1 à égalité ; pas en solo) | `PlayerStanding::titles` (spec #191) |
 | Winner | Vainqueur (victoire partagée à égalité) | `Standings::winners` (spec #191) |
+| (Hot seat) | Écran partagé : plusieurs humains à tour de rôle sur le même poste | spec #192 |
+| Player name | Nom du joueur (« Joueur 2 » par défaut) | `GameConfig::player_names` (spec #192) |
+| (Screen player) | Joueur de l'écran : celui dont c'est le tour ou le choix, dont l'écran montre la vue | `GameSession::screen_player` (spec #192) |
+| (Hand-over banner) | Bandeau de passage (« Léa, à vous de jouer », main cachée) | `HandOver` (spec #192) |
 | Shield token | Jeton Bouclier (FAQ p3) | `GameState::shields` (spec 041) |
 | Combat reward | Récompense (de combat) | `PlayerState::artifact_rewards` (spec 041) |
 | Take an Artifact (reward) | Prendre un artefact (« Récompense : prenez un artefact ») | `Action::TakeArtifact`, `ArtifactsDrawn`, `ArtifactTaken`, `ArtifactReturned` (spec 041) |
