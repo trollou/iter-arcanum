@@ -192,10 +192,13 @@ impl IterArcanumApp {
             .filter(|menu| menu.open)
             .map(|menu| menu.hex)
             .or(game_screen.site_prompt_hex);
+        // Spec #192 (C21) : les figurines, drapeaux et noms des autres joueurs.
+        let others = crate::board_players(&view, &self.catalog);
         let mut input = BoardInput {
             map,
             figure: view.figure,
             hero: view.hero,
+            others: &others,
             shape,
             camera: *camera,
             area,

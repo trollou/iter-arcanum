@@ -20,12 +20,33 @@ pub struct ScoreWindow {
     pub lines: Vec<String>,
     pub total: String,
     pub no_titles: String,
+    /// Spec #192 (C23) : « Victoire de Léa (Arythea) » ou « Victoire partagée : … », à plusieurs.
+    pub winner: Option<String>,
+    /// Spec #192 (C23) : le tableau du décompte, une colonne par joueur, à plusieurs.
+    pub table: Option<ScoreTable>,
     /// « Voir le plateau » : ferme la fenêtre.
     pub close: Button,
     /// « Nouvelle partie… » : ouvre la fenêtre de nouvelle partie (spec 065).
     pub new_game: Button,
     /// « Tableau des scores… », à côté de « Nouvelle partie… » (spec #74, C18).
     pub scores: Button,
+}
+
+/// Spec #192 (C23) : le décompte de chaque joueur, dans l'ordre des places.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScoreTable {
+    /// « Léa (Arythea) », une par colonne.
+    pub columns: Vec<String>,
+    /// Gloire, les six Hauts Faits, puis le total.
+    pub rows: Vec<ScoreTableRow>,
+}
+
+/// Une ligne du tableau : son titre et une case par joueur.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ScoreTableRow {
+    pub label: String,
+    /// « 3 », ou « 3 (titre +3) ».
+    pub cells: Vec<String>,
 }
 
 /// Bandeau du tour de la révélation : « Cité révélée : après ce tour, encore un dernier tour. »
@@ -159,6 +180,8 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
         } else {
             "score.no_titles"
         }),
+        winner: None,
+        table: None,
         close: Button {
             label: catalog.text("score.show_board"),
             command: Command::CloseScore,

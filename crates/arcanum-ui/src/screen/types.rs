@@ -900,6 +900,41 @@ pub struct HandOver {
     pub reveal: Button,
 }
 
+/// Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnOrderSection {
+    /// « Ordre du tour ».
+    pub title: String,
+    /// Un encart par joueur (et le fantôme en solo), dans l'ordre du tour.
+    pub cards: Vec<TurnOrderCard>,
+    /// « Sam a annoncé la fin de la manche : c'est votre dernier tour. », pour les autres.
+    pub announced: Option<String>,
+}
+
+/// Spec #192 : l'encart court d'un joueur, ou du joueur fantôme (`player` vide).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TurnOrderCard {
+    pub player: Option<arcanum_core::PlayerId>,
+    /// Sa petite figurine (spec 061, 075).
+    pub portrait: HeroPortrait,
+    /// « Léa · Arythea », le héros seul pour le joueur en solo, « Joueur fantôme : Goldyx ».
+    pub title: String,
+    /// « Tactique : 3 Planification », une fois prise.
+    pub tactic: Option<String>,
+    /// « Niveau 2 », pour un joueur.
+    pub level: Option<String>,
+    /// L'icône Gloire et sa valeur, pour un joueur.
+    pub fame: Option<crate::IconValue>,
+    /// « Réputation +1 », pour un joueur.
+    pub reputation: Option<String>,
+    /// « Main 5 · Deck 11 · Défausse 0 », pour un joueur.
+    pub cards: Option<String>,
+    /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
+    pub last_turn_played: Option<String>,
+    /// Le joueur de l'écran : liseré à la couleur d'accent.
+    pub current: bool,
+}
+
 /// Portrait du héros dans le panneau latéral (spec 065) : sa figurine (spec 075) et son nom.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct HeroPortrait {
@@ -1183,6 +1218,8 @@ pub struct TacticCard {
     pub selected: bool,
     /// Le clic qui l'encadre ; `None` si elle n'est pas proposée (prise par un autre joueur).
     pub select: Option<Command>,
+    /// Spec #192 (C19) : « Prise par Léa », quand un autre joueur l'a prise.
+    pub taken_by: Option<String>,
 }
 
 /// La tactique du joueur dans le panneau de droite (spec 060).

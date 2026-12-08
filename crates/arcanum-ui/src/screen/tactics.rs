@@ -47,6 +47,7 @@ pub(super) fn tactic_window(
                 text: tactic_text(tactic, catalog),
                 selected: selected.is_some_and(|(chosen, _)| chosen == tactic),
                 select: (slot == TacticSlot::Available).then_some(Command::SelectTactic(tactic)),
+                taken_by: None,
             }),
         };
     }

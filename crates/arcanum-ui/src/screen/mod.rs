@@ -35,6 +35,7 @@ mod meditation;
 mod offers;
 mod panels;
 mod play_area;
+mod players;
 mod ritual;
 mod ruins;
 mod score;
@@ -79,12 +80,13 @@ pub(crate) use panels::choosing_card;
 pub use panels::discard_window;
 use panels::*;
 use play_area::*;
+pub(crate) use players::{display_name, hero_of, player_name, several};
 use ritual::*;
 use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
-pub use score::ScoreWindow;
 pub(crate) use score::reopen_score_button;
 pub(crate) use score::score_lines;
+pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
 use score::{cities_progress, end_message, last_turn_line, last_turn_next, score_window};
 pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
 pub(crate) use scores::{ScoresBrowser, scores_button};
@@ -299,6 +301,8 @@ pub struct GameScreen {
     pub dummy: Option<DummySection>,
     /// Spec 061 : « Vous jouez en premier » ou « Le joueur fantôme joue en premier » (C39).
     pub round_order: Option<String>,
+    /// Spec #192 (C12, C14) : les encarts « Ordre du tour ».
+    pub turn_order: Option<TurnOrderSection>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -813,6 +817,7 @@ pub fn game_screen(
         tactic: tactic_line(view, legal_actions, catalog),
         dummy: dummy_section(view, catalog),
         round_order: round_order_line(view, catalog),
+        turn_order: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

@@ -4,7 +4,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arcanum_core::{
-    Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hero, Hex,
+    Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hex,
     InProgress, PlayerId, PlayerView, UndoStatus, pending_decision, view,
 };
 use arcanum_i18n::Catalog;
@@ -28,7 +28,7 @@ use crate::{
     controls_screen, discard_window, dummy_discard_window, game_screen, human_player,
     load_window_screen, menu_bar, offers_window_in, run_frame, save_stem, saved_at,
     screen::artifact_enemy_toggles, screen::cancel_command, screen::cast_enemy_toggles,
-    screen::reopen_score_button,
+    screen::display_name, screen::hero_of, screen::player_name, screen::reopen_score_button,
 };
 
 /// Raccourcis clavier de la fin du tour (spec 016), traduits depuis les touches par l'application.
@@ -72,6 +72,8 @@ pub enum Shortcut {
     /// ← et → : passer à l'étape précédente ou suivante de l'écran de nouvelle partie (spec 078).
     PreviousStep,
     NextStep,
+    /// Spec #192 (C18) : Espace, « Voir ma main » du bandeau de passage.
+    RevealHand,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1659,6 +1661,7 @@ impl GameSession {
                 | Shortcut::PreviousChoice
                 | Shortcut::NextChoice
                 | Shortcut::PreviousStep
+                | Shortcut::RevealHand
                 | Shortcut::NextStep,
                 _,
             ) => {}
@@ -1888,37 +1891,6 @@ fn hand_over_screen(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> c
             shortcut: crate::shortcut_label(Shortcut::Confirm, catalog),
         },
     }
-}
-
-/// Spec #192 (L4) : le nom saisi, ou « Joueur n » (sa place) s'il est vide.
-fn display_name(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> String {
-    let name = player_name(view, player).trim();
-    if name.is_empty() {
-        catalog.format(
-            "player.default_name",
-            &[("n", &(usize::from(player.0) + 1).to_string())],
-        )
-    } else {
-        name.to_string()
-    }
-}
-
-/// Spec #192 : le héros d'un joueur, lu dans la vue (le joueur de la vue ou un autre).
-fn hero_of(view: &PlayerView, player: PlayerId) -> Option<Hero> {
-    if player == view.player {
-        return view.hero;
-    }
-    view.opponents
-        .iter()
-        .find(|opponent| opponent.player == player)
-        .and_then(|opponent| opponent.hero)
-}
-
-/// Spec #192 : le nom saisi d'un joueur, vide s'il n'en a pas.
-fn player_name(view: &PlayerView, player: PlayerId) -> &str {
-    view.player_names
-        .get(usize::from(player.0))
-        .map_or("", String::as_str)
 }
 
 /// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).

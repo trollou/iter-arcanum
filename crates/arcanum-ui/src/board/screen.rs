@@ -63,12 +63,29 @@ const RUIN_TOKEN_FOOT: Vec2 = vec2(-0.55, 0.4);
 /// Rayon du jeton de coût, en rayons de case.
 const COST_BADGE_RADIUS: f32 = 0.28;
 
+/// Spec #192 (C21) : un autre joueur sur le plateau, sa figurine et son nom.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoardPlayer {
+    pub player: PlayerId,
+    pub hero: Hero,
+    pub figure: Option<Hex>,
+    /// « Sam (Tovak) », dans l'infobulle de sa case.
+    pub label: String,
+}
+
+/// Spec #192 (C21) : les autres joueurs de la vue, pour leurs figurines, drapeaux et infobulles.
+pub fn board_players(_view: &arcanum_core::PlayerView, _catalog: &Catalog) -> Vec<BoardPlayer> {
+    Vec::new()
+}
+
 /// Ce dont l'écran du plateau a besoin, sans egui.
 pub struct BoardInput<'a> {
     pub map: &'a Map,
     pub figure: Option<Hex>,
     /// Héros de la partie : son illustration sert de figurine (spec 065).
     pub hero: Option<Hero>,
+    /// Spec #192 (C21) : les autres joueurs ; vide en solo.
+    pub others: &'a [BoardPlayer],
     /// Forme du plateau de jeu : ce qui est hors forme et sans tuile est hachuré (spec 012).
     pub shape: MapShape,
     pub camera: BoardCamera,

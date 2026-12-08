@@ -16,13 +16,18 @@ use arcanum_core::{
     PlayerEvent, PlayerId, RngPositions, Scenario, SidewaysEffect, Tactic, TimeOfDay, new_game,
     view,
 };
+use arcanum_core::{LastTurn, RoundOrder};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::scores::{self, SCORES_FILE};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
-    NewGameStep, PlayerEntry, Shortcut, form_config, human_player, new_game_screen,
-    repository_assets_dir,
+    BoardCamera, BoardInput, BoardPlayer, BoardScreen, ClientSession, Command, GameScreen,
+    GameSession, KEY_BINDINGS, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
+    NewGameStep, OverlayKind, PlayerEntry, ScreenMode, ScreenPhase, Shortcut, TurnOrderSection,
+    board_players, board_screen, flag_image, form_config, game_screen, hero_figure_image,
+    hex_center, human_player, new_game_screen, repository_assets_dir,
 };
+use eframe::egui::{Rect, pos2, vec2};
+use std::collections::BTreeSet;
 
 use Hero::*;
 use support::{first_reconnaissance_config, play, started_session};
@@ -238,11 +243,16 @@ fn finished_three() -> GameSession {
     events.push(Event::GameEnded {
         reason: GameEndReason::LastRound,
     });
+    session_of_log(events, 3)
+}
+
+/// Une partie de `players` joueurs rejouée d'événements posés.
+fn session_of_log(events: Vec<Event>, players: usize) -> GameSession {
     let mut log = EventLog::default();
     for event in events {
         log.push(0, event);
     }
-    let (seats, humans): (Vec<_>, Vec<_>) = (0..3)
+    let (seats, humans): (Vec<_>, Vec<_>) = (0..players)
         .map(|_| {
             let (player, human) = human_player();
             (Box::new(player) as Box<dyn arcanum_core::Player>, human)
@@ -644,4 +654,476 @@ fn blank_name_uses_default() {
     session.run_frame();
     let hand_over = session.screen(&catalog).hand_over.expect("bandeau");
     assert_eq!(hand_over.title, "Joueur 2, à vous de jouer");
+}
+
+// --- Écran de partie (C12 à C15, C19, C21, L3) ---
+
+/// L'écran calculé depuis une vue posée (encarts, annonce, dernier tour).
+fn screen_of(view: &arcanum_core::PlayerView, catalog: &Catalog) -> GameScreen {
+    game_screen(
+        view,
+        ScreenPhase::Playing { legal_actions: &[] },
+        &ScreenMode::Normal,
+        catalog,
+    )
+}
+
+fn turn_order_of(screen: &GameScreen) -> &TurnOrderSection {
+    screen
+        .turn_order
+        .as_ref()
+        .expect("encarts « Ordre du tour »")
+}
+
+fn card_titles(screen: &GameScreen) -> Vec<(&str, bool)> {
+    turn_order_of(screen)
+        .cards
+        .iter()
+        .map(|card| (card.title.as_str(), card.current))
+        .collect()
+}
+
+// C12 — MKUE p. 4, 4.a : un encart par joueur dans l'ordre du tour, liseré sur le joueur de
+// l'écran ; « Dernier tour joué » pour qui l'a joué.
+#[test]
+fn turn_order_cards_follow_round_order() {
+    let catalog = french();
+    let mut session = in_play();
+    reveal(&mut session);
+    let screen = session.screen(&catalog);
+    let section = turn_order_of(&screen);
+    assert_eq!(section.title, "Ordre du tour");
+    assert_eq!(
+        card_titles(&screen),
+        [("Sam · Tovak", true), ("Léa · Arythea", false)]
+    );
+    let lea = &section.cards[1];
+    assert_eq!(lea.player, Some(LEA));
+    assert_eq!(lea.tactic.as_deref(), Some("Tactique : 4 Planification"));
+    assert_eq!(lea.level.as_deref(), Some("Niveau 1"));
+    assert_eq!(lea.reputation.as_deref(), Some("Réputation 0"));
+    assert_eq!(lea.cards.as_deref(), Some("Main 5 · Deck 11 · Défausse 0"));
+    assert_eq!(lea.last_turn_played, None);
+    assert_eq!(section.announced, None);
+    let mut view = session.view();
+    view.opponents[0].last_turn_played = true;
+    let screen = screen_of(&view, &catalog);
+    assert_eq!(
+        turn_order_of(&screen).cards[1].last_turn_played.as_deref(),
+        Some("Dernier tour joué")
+    );
+}
+
+// C12 — MKUE p. 6, 3 : la fin de manche annoncée par Sam est nommée aux autres.
+#[test]
+fn announcer_named_to_others() {
+    let catalog = french();
+    let session = in_play();
+    let mut view = session.view();
+    view.round_announced_by = Some(LEA);
+    assert_eq!(
+        turn_order_of(&screen_of(&view, &catalog))
+            .announced
+            .as_deref(),
+        Some("Léa a annoncé la fin de la manche : c'est votre dernier tour.")
+    );
+    view.round_announced_by = Some(SAM);
+    assert_eq!(turn_order_of(&screen_of(&view, &catalog)).announced, None);
+}
+
+// C13 — MKUE p. 18 : la ligne du dernier tour de la partie vaut pour le joueur de l'écran ;
+// jamais « joueur fantôme » à plusieurs.
+#[test]
+fn multiplayer_texts_never_mention_dummy() {
+    let catalog = french();
+    let mut session = in_play();
+    reveal(&mut session);
+    let mut view = session.view();
+    view.last_turn = LastTurn::Next;
+    let screen = screen_of(&view, &catalog);
+    assert_eq!(
+        screen.last_turn_next.as_deref(),
+        Some("Cité révélée : après ce tour, encore un dernier tour.")
+    );
+    let text = format!("{screen:?}").to_lowercase();
+    assert!(!text.contains("fantôme"), "{text}");
+    assert!(screen.turn_order.is_some());
+}
+
+// C14 : en solo avec fantôme, deux encarts dans l'ordre de la manche ; sans fantôme, aucun.
+#[test]
+fn solo_turn_order_cards() {
+    let catalog = french();
+    let config = GameConfig::solo(7, Scenario::first_reconnaissance(), Arythea);
+    let session = started_session(config);
+    let view = session.view();
+    let screen = session.screen(&catalog);
+    let titles = card_titles(&screen);
+    let player = ("Arythea", true);
+    let dummy_hero = view.dummy.as_ref().expect("fantôme").hero;
+    let dummy_title = format!("Joueur fantôme : {}", catalog.text(dummy_hero.label_key()));
+    let dummy = (dummy_title.as_str(), false);
+    match view.round_order.expect("ordre de la manche") {
+        RoundOrder::PlayerFirst => assert_eq!(titles, [player, dummy]),
+        RoundOrder::DummyFirst => assert_eq!(titles, [dummy, player]),
+    }
+    assert!(screen.dummy.is_some(), "section du fantôme inchangée");
+    assert_eq!(
+        turn_order_of(&screen).cards[0].player.is_none(),
+        titles[0] == dummy
+    );
+}
+
+#[test]
+fn solo_without_dummy_no_cards() {
+    let session = started_session(first_reconnaissance_config(7));
+    assert_eq!(session.screen(&french()).turn_order, None);
+}
+
+// C15 : à plusieurs, l'en-tête de la section détaillée nomme le joueur de l'écran.
+#[test]
+fn header_names_screen_player() {
+    let catalog = french();
+    let mut session = in_play();
+    reveal(&mut session);
+    let portrait = session.screen(&catalog).portrait.expect("en-tête");
+    assert_eq!(portrait.name, "Sam · Tovak");
+}
+
+// L3 : deux joueurs du même nom, distingués par le héros.
+#[test]
+fn same_names_allowed() {
+    let catalog = french();
+    let mut session = GameSession::new(config(&["Léa", "Léa"], &[Arythea, Tovak]));
+    session.run_frame();
+    take(&mut session, Tactic::EarlyBird);
+    take(&mut session, Tactic::Planning);
+    reveal(&mut session);
+    let screen = session.screen(&catalog);
+    assert_eq!(
+        card_titles(&screen),
+        [("Léa · Tovak", true), ("Léa · Arythea", false)]
+    );
+}
+
+// C19 — MKUE p. 4, 3 : le choix de la tactique attend « Voir ma main ».
+#[test]
+fn tactic_choice_behind_hand_over() {
+    let catalog = french();
+    let mut session = two_players();
+    let screen = session.screen(&catalog);
+    assert!(screen.hand_over.is_some());
+    assert_eq!(screen.tactic_choice, None);
+    reveal(&mut session);
+    assert!(session.screen(&catalog).tactic_choice.is_some());
+}
+
+// C19 : une tactique prise par un autre joueur porte « Prise par Sam ».
+#[test]
+fn tactic_taken_names_player() {
+    let catalog = french();
+    let mut session = two_players();
+    take(&mut session, Tactic::EarlyBird);
+    reveal(&mut session);
+    let window = session
+        .screen(&catalog)
+        .tactic_choice
+        .expect("choix de Léa");
+    let slots: Vec<(Tactic, Option<&str>)> = window
+        .slots
+        .iter()
+        .flatten()
+        .map(|card| (card.tactic, card.taken_by.as_deref()))
+        .collect();
+    assert!(slots.contains(&(Tactic::EarlyBird, Some("Prise par Sam"))));
+    assert!(slots.contains(&(Tactic::Planning, None)));
+}
+
+// C18 : Espace vaut « Voir ma main ».
+#[test]
+fn space_reveals_hand() {
+    let binding = KEY_BINDINGS
+        .iter()
+        .find(|binding| binding.key == eframe::egui::Key::Space);
+    assert_eq!(
+        binding.map(|binding| binding.shortcut),
+        Some(Shortcut::RevealHand)
+    );
+    let mut session = two_players();
+    session.shortcut(Shortcut::RevealHand);
+    session.run_frame();
+    assert_eq!(session.hand_over(), None);
+}
+
+fn board_of(
+    view: &arcanum_core::PlayerView,
+    others: &[BoardPlayer],
+    cursor: Option<Hex>,
+) -> BoardScreen {
+    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0));
+    let camera = BoardCamera::initial(&view.map, area);
+    let cursor = cursor.map(|hex| camera.to_screen(area, hex_center(hex)));
+    board_screen(
+        &BoardInput {
+            others,
+            ..support::board_input(view, &[], camera, area, cursor)
+        },
+        &french(),
+    )
+}
+
+// C21 : une figurine par joueur, côte à côte sur le portail.
+#[test]
+fn board_shows_every_figure() {
+    let mut session = in_play();
+    reveal(&mut session);
+    let view = session.view();
+    let others = board_players(&view, &french());
+    assert_eq!(others.len(), 1);
+    assert_eq!((others[0].player, others[0].hero), (LEA, Arythea));
+    assert_eq!(others[0].figure, view.figure, "tous deux au portail");
+    let board = board_of(&view, &others, None);
+    let figures: Vec<_> = board
+        .overlays
+        .iter()
+        .filter(|overlay| overlay.kind == OverlayKind::Figure)
+        .collect();
+    let images: BTreeSet<_> = figures.iter().map(|figure| figure.image).collect();
+    assert_eq!(
+        images,
+        BTreeSet::from([hero_figure_image(Tovak), hero_figure_image(Arythea)])
+    );
+    assert_ne!(
+        figures[0].rect.center(),
+        figures[1].rect.center(),
+        "côte à côte"
+    );
+}
+
+// C21 : le drapeau d'un site conquis est celui du héros de son propriétaire.
+#[test]
+fn flag_follows_owner() {
+    let mut session = in_play();
+    reveal(&mut session);
+    let mut view = session.view();
+    let hex = Hex::new(1, 0);
+    view.shields.insert(hex, LEA);
+    let others = board_players(&view, &french());
+    let board = board_of(&view, &others, None);
+    let flags: Vec<_> = board
+        .overlays
+        .iter()
+        .filter(|overlay| overlay.kind == OverlayKind::Flag)
+        .map(|overlay| overlay.image)
+        .collect();
+    assert_eq!(flags, [flag_image(Arythea)]);
+}
+
+// C21 : l'infobulle d'une case qui porte un autre joueur le nomme.
+#[test]
+fn hover_names_other_player() {
+    let mut session = in_play();
+    reveal(&mut session);
+    let view = session.view();
+    let portal = view.figure.expect("figure de Sam");
+    let others = board_players(&view, &french());
+    assert_eq!(others[0].label, "Léa (Arythea)");
+    let board = board_of(&view, &others, Some(portal));
+    assert!(
+        board.hover_lines.contains(&"Léa (Arythea)".to_string()),
+        "{:?}",
+        board.hover_lines
+    );
+}
+
+// --- Fin de partie (C23) ---
+
+// C23 — MKUE p. 15, p. 18 : le vainqueur, puis une colonne par joueur dans l'ordre des places.
+#[test]
+fn final_window_lists_every_player() {
+    let catalog = french();
+    let mut session = finished_three();
+    session.run_frame();
+    let window = session
+        .screen(&catalog)
+        .score_window
+        .expect("fenêtre de fin");
+    assert_eq!(
+        window.winner.as_deref(),
+        Some("Victoire partagée : Léa (Arythea), Sam (Tovak)")
+    );
+    let table = window.table.expect("tableau à plusieurs");
+    assert_eq!(
+        table.columns,
+        ["Léa (Arythea)", "Sam (Tovak)", "Max (Goldyx)"]
+    );
+    let labels: Vec<&str> = table.rows.iter().map(|row| row.label.as_str()).collect();
+    assert_eq!(
+        labels,
+        [
+            "Gloire",
+            "Le Savant",
+            "Le Collectionneur",
+            "Le Commandant",
+            "Le Conquérant",
+            "L'Aventurier",
+            "La Victime",
+            "Score final"
+        ]
+    );
+    assert_eq!(table.rows[0].cells, ["10", "10", "4"]);
+    let standings = session.view().final_scores.expect("décompte");
+    let total = |player| {
+        standings
+            .players
+            .iter()
+            .find(|standing| standing.player == player)
+            .map(|standing| standing.total.to_string())
+    };
+    let totals: Vec<Option<String>> = [LEA, SAM, MAX].map(total).into();
+    let cells: Vec<Option<String>> = table.rows[7].cells.iter().cloned().map(Some).collect();
+    assert_eq!(cells, totals);
+}
+
+// C23 : un titre se note à côté des points du Haut Fait.
+#[test]
+fn final_window_notes_titles() {
+    let catalog = french();
+    let config = config(&["Léa", "Sam"], &[Arythea, Tovak]);
+    let mut events = new_game(&config, &mut config.rngs());
+    for _ in 0..2 {
+        events.push(Event::CrystalGained {
+            player: SAM,
+            color: arcanum_core::BasicColor::Red,
+        });
+    }
+    events.push(Event::FameGained {
+        player: LEA,
+        fame: 5,
+    });
+    events.push(Event::TurnStarted {
+        player: SAM,
+        turn: 1,
+    });
+    events.push(Event::GameEnded {
+        reason: GameEndReason::LastRound,
+    });
+    let mut session = session_of_log(events, 2);
+    session.run_frame();
+    let window = session
+        .screen(&catalog)
+        .score_window
+        .expect("fenêtre de fin");
+    assert_eq!(window.winner.as_deref(), Some("Victoire de Léa (Arythea)"));
+    let table = window.table.expect("tableau");
+    assert_eq!(table.columns, ["Léa (Arythea)", "Sam (Tovak)"]);
+    assert_eq!(table.rows[2].cells, ["0", "1 (titre +3)"]);
+}
+
+// --- Parcours (C24) ---
+
+// C24 : nouvelle partie à deux par les commandes de l'écran, tactiques derrière les bandeaux, un
+// tour de chacun, sauvegarde, chargement sur le bandeau, puis « Voir ma main ».
+#[test]
+fn two_players_hand_over_round_trip() {
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = ClientSession::launch(Some(dir.path().to_path_buf())).with_seed_source(|| 7);
+    client.command(Command::ToggleTutorial);
+    client.command(Command::ChooseStep(NewGameStep::Players));
+    client.command(Command::SetPlayerCount(2));
+    client.set_player_name(0, "Léa");
+    client.set_player_name(1, "Sam");
+    client.command(Command::ChooseStep(NewGameStep::Hero));
+    client.command(Command::SelectPlayer(1));
+    client.command(Command::ChooseHero(Tovak));
+    client.command(Command::StartNewGame);
+    client.run_frame();
+    let game_screen = |client: &ClientSession| client.game_screen(&catalog).expect("partie");
+    // Sam, dernier choisi, prend sa tactique le premier (MKUE p. 4, 3.a).
+    let screen = game_screen(&client);
+    assert_eq!(
+        screen
+            .hand_over
+            .as_ref()
+            .map(|hand_over| hand_over.title.as_str()),
+        Some("Sam, à vous de jouer")
+    );
+    assert_eq!(screen.tactic_choice, None);
+    for (tactic, taken) in [
+        (Tactic::EarlyBird, None),
+        (Tactic::Planning, Some(Tactic::EarlyBird)),
+    ] {
+        client.command(Command::RevealHand);
+        client.run_frame();
+        let window = game_screen(&client)
+            .tactic_choice
+            .expect("choix de la tactique");
+        if let Some(taken) = taken {
+            let card = window
+                .slots
+                .iter()
+                .flatten()
+                .find(|card| card.tactic == taken);
+            assert_eq!(
+                card.and_then(|card| card.taken_by.as_deref()),
+                Some("Prise par Sam")
+            );
+        }
+        client.command(Command::SelectTactic(tactic));
+        client.command(window.take.command.expect("Prendre"));
+        client.run_frame();
+    }
+    // Un tour de chacun : Sam (Lève-tôt), puis Léa.
+    for (player, name) in [(SAM, "Sam"), (LEA, "Léa")] {
+        let screen = game_screen(&client);
+        let title = format!("{name}, à vous de jouer");
+        assert_eq!(
+            screen.hand_over.map(|hand_over| hand_over.title),
+            Some(title)
+        );
+        client.command(Command::RevealHand);
+        client.run_frame();
+        assert_eq!(client.screen_player(), player);
+        let screen = game_screen(&client);
+        let current: Vec<bool> = turn_order_of(&screen)
+            .cards
+            .iter()
+            .map(|card| card.current)
+            .collect();
+        assert_eq!(current.iter().filter(|current| **current).count(), 1);
+        let game = client.game().expect("partie");
+        let end = legal(game, |action| matches!(action, Action::EndTurn { .. }));
+        let index = game
+            .legal_actions()
+            .iter()
+            .position(|action| Some(action) == end.as_ref())
+            .expect("fin du tour légale");
+        client.command(Command::Play(index));
+        client.run_frame();
+        let game = client.game().expect("partie");
+        if let Some(end) = legal(game, |action| matches!(action, Action::EndTurn { .. })) {
+            let index = game
+                .legal_actions()
+                .iter()
+                .position(|action| *action == end);
+            client.command(Command::Play(index.expect("fin du tour")));
+            client.run_frame();
+        }
+    }
+    // Sauvegarde, chargement sur le bandeau de Sam, puis « Voir ma main ».
+    client.command(Command::Save);
+    client.run_frame();
+    let mut loaded = GameSession::from_save(&only_save(dir.path())).expect("partie chargée");
+    loaded.run_frame();
+    let hand_over = loaded
+        .screen(&catalog)
+        .hand_over
+        .expect("bandeau au chargement");
+    assert_eq!(hand_over.title, "Sam, à vous de jouer");
+    loaded.command(hand_over.reveal.command);
+    loaded.run_frame();
+    let screen = loaded.screen(&catalog);
+    assert!(screen.hand_over.is_none());
+    assert!(!screen.hand.is_empty());
 }
