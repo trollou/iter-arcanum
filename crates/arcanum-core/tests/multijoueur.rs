@@ -1,9 +1,10 @@
 //! Scénarios de la spec #191 : partie de 2 à 4 joueurs humains (Première reconnaissance).
 
 use arcanum_core::{
-    Action, ActionError, CardPlay, ConfigError, DeedCard, DummyHeroChoice, Event, GameConfig,
-    GameEndReason, GameRngs, GameState, Hero, Hex, ManaPayment, Offer, PlayerId, Scenario,
-    SidewaysEffect, Tactic, TimeOfDay, apply, decide, legal_actions, new_game, pending_decision,
+    Action, ActionError, CardPlay, CombatPhase, ConfigError, DeedCard, DummyHeroChoice, Enemy,
+    EnemyColor, EnemyToken, Event, GameConfig, GameEndReason, GameRngs, GameState, Hero, Hex,
+    ManaPayment, Offer, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition,
+    TimeOfDay, apply, decide, legal_actions, new_game, pending_decision,
 };
 
 use Hero::*;
@@ -626,4 +627,119 @@ fn common_skill_offer_shared() {
     });
     assert!(state.skills(B).iter().any(|owned| owned.skill == common[0]));
     assert!(!state.common_skills().contains(&common[0]));
+}
+
+/// La forteresse de la campagne 3 posée en 2A (voir `arene`), et la plaine voisine.
+const KEEP: Hex = Hex::new(7, -5);
+const NEAR_KEEP: Hex = Hex::new(6, -5);
+
+fn crossbowmen() -> EnemyToken {
+    EnemyToken::new(Enemy::Crossbowmen, 1)
+}
+
+/// État posé : la campagne 3 en 2A, sa forteresse conquise par B ; le dessus de la pile grise,
+/// les Arbalétriers ; A, deck en main, à côté de la forteresse.
+fn keep_of_b() -> GameState {
+    let state = two_players_in_play();
+    let events = [
+        Event::TileRevealed {
+            tile: TileId::Countryside(3),
+            position: TilePosition::from_lattice(2, 0),
+        },
+        Event::SiteConquered {
+            player: B,
+            hex: KEEP,
+        },
+        Event::EnemyPileShuffled {
+            color: EnemyColor::Grey,
+            order: vec![crossbowmen()],
+        },
+    ];
+    let state = events.iter().fold(state, apply);
+    empty_deck(&placed(&state, A, NEAR_KEEP), A)
+}
+
+fn sideways_attack(state: &GameState, count: usize) -> GameState {
+    let cards: Vec<_> = state.hand(A).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(SidewaysEffect::Attack),
+            },
+        )
+    })
+}
+
+// C19 — MKUE p. 8, 1.a ; carte *Keep*, *Other Player's Keeps*.
+#[test]
+fn assault_other_players_keep() {
+    let state = move_points(&keep_of_b(), 3);
+    let events = events_of(&state, &Action::MoveHero { to: KEEP });
+    assert_events(
+        &events,
+        &[
+            Event::DefenderPlaced {
+                token: crossbowmen(),
+                hex: KEEP,
+            },
+            Event::AssaultStarted {
+                player: A,
+                site: KEEP,
+                from: NEAR_KEEP,
+            },
+            Event::ReputationChanged {
+                player: A,
+                change: -1,
+            },
+        ],
+    );
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.keep_hand_bonus(B), 1);
+    let state = act(&state, Action::StartCombat);
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player: A,
+            phase: CombatPhase::Attack,
+        },
+    );
+    let state = act(
+        &state,
+        Action::DeclareAttack {
+            targets: vec![crossbowmen()],
+        },
+    );
+    let state = sideways_attack(&state, 4);
+    let events = events_of(&state, &Action::ResolveAttack);
+    assert_events(
+        &events,
+        &[Event::EnemiesDefeated {
+            player: A,
+            enemies: vec![crossbowmen()],
+            fame: 2,
+        }],
+    );
+    let state = events.iter().fold(state, apply);
+    let state = act(&state, Action::EndCombat);
+    assert_eq!(state.shields().get(&KEEP), Some(&A));
+    assert_eq!(state.keep_hand_bonus(A), 1);
+    assert_eq!(state.keep_hand_bonus(B), 0);
+}
+
+// L7 (D3) : B dans sa forteresse, A ne peut pas y entrer.
+#[test]
+fn entering_present_owners_keep_refused() {
+    let state = placed(&keep_of_b(), B, KEEP);
+    let state = move_points(&state, 3);
+    assert_eq!(
+        decide(
+            &state,
+            A,
+            &Action::MoveHero { to: KEEP },
+            &mut GameRngs::new(0)
+        ),
+        Err(ActionError::NotLegal)
+    );
 }
