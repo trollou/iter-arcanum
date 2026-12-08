@@ -354,6 +354,14 @@ impl ClientSession {
     }
 
     /// Saisie dans le champ de la graine, coupée à 20 caractères (L7).
+    /// Le formulaire de nouvelle partie, quand l'écran est ouvert.
+    pub fn form(&self) -> Option<&NewGameForm> {
+        self.form.as_ref()
+    }
+
+    /// Spec #192 : le champ du nom du joueur `index` (C10 : 20 caractères au plus).
+    pub fn set_player_name(&mut self, _index: usize, _text: &str) {}
+
     pub fn set_seed_text(&mut self, text: &str) {
         if let Some(form) = &mut self.form {
             form.seed = text.chars().take(SEED_MAX_CHARS).collect();
@@ -674,7 +682,9 @@ impl ClientSession {
         };
         match command {
             Command::ChooseHero(hero) => {
-                form.hero = hero;
+                if let Some(player) = form.players.get_mut(form.selected_player) {
+                    player.hero = hero;
+                }
                 // Spec 061, C41 : le héros du fantôme n'est jamais celui du joueur.
                 form.dummy_hero = dummy_hero(form);
             }
@@ -713,12 +723,14 @@ impl ClientSession {
                 }
             }
             NewGameStep::Hero => {
-                let index = Hero::ALL.iter().position(|h| *h == form.hero);
-                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i)) {
-                    form.hero = hero;
+                let index = Hero::ALL.iter().position(|h| *h == form.hero());
+                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i))
+                    && let Some(player) = form.players.get_mut(form.selected_player)
+                {
+                    player.hero = hero;
                 }
             }
-            NewGameStep::Options => {}
+            NewGameStep::Players | NewGameStep::Options => {}
         }
     }
 
@@ -840,14 +852,14 @@ fn readable_autosave(dir: &Path) -> Option<(PathBuf, SaveSummary, bool, Option<G
 /// L'étape d'avant ou d'après, sans boucler (C18).
 fn previous(step: NewGameStep) -> NewGameStep {
     match step {
-        NewGameStep::Scenario | NewGameStep::Hero => NewGameStep::Scenario,
+        NewGameStep::Scenario | NewGameStep::Players | NewGameStep::Hero => NewGameStep::Scenario,
         NewGameStep::Options => NewGameStep::Hero,
     }
 }
 
 fn next(step: NewGameStep) -> NewGameStep {
     match step {
-        NewGameStep::Scenario => NewGameStep::Hero,
+        NewGameStep::Scenario | NewGameStep::Players => NewGameStep::Hero,
         NewGameStep::Hero | NewGameStep::Options => NewGameStep::Options,
     }
 }

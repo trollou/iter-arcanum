@@ -119,6 +119,10 @@ pub enum Command {
     ReopenScore,
     /// « Nouvelle partie… » : ouvrir la fenêtre de nouvelle partie (spec 065).
     OpenNewGame,
+    /// Spec #192 : le nombre de joueurs de l'étape Joueurs (1 à 4).
+    SetPlayerCount(usize),
+    /// Spec #192 : l'étape Héros choisit le héros de ce joueur (indice dans le formulaire).
+    SelectPlayer(usize),
     /// Cocher ce héros dans la fenêtre de nouvelle partie.
     ChooseHero(arcanum_core::Hero),
     /// Cocher ce scénario.

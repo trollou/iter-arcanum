@@ -1,4 +1,5 @@
-//! Spec #192 : écran partagé, partie moteur et session (C5, C16 à C18, C20, C22, L5, L6). Une
+//! Spec #192 : écran partagé : nouvelle partie (C6 à C11, L1 à L4), écran de partie, fin de partie
+//! et session (C5, C16 à C18, C20, C22, L5, L6). Une
 //! partie à 2 ou 3 joueurs construite comme `GameSession::new` (graine fixe), ou rejouée d'un
 //! journal posé pour la fin de partie.
 
@@ -9,14 +10,19 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use arcanum_audio::{AudioCommand, AudioDirector, Cue, Landscape, SoundSituation};
+use arcanum_core::ScenarioId;
 use arcanum_core::{
-    Action, CardPlay, Event, EventLog, GameConfig, GameEndReason, GameRunner, Hero, Hex,
+    Action, CardPlay, DummyRule, Event, EventLog, GameConfig, GameEndReason, GameRunner, Hero, Hex,
     PlayerEvent, PlayerId, RngPositions, Scenario, SidewaysEffect, Tactic, TimeOfDay, new_game,
     view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::scores::{self, SCORES_FILE};
-use arcanum_ui::{Command, GameSession, Shortcut, human_player, repository_assets_dir};
+use arcanum_ui::{
+    ClientSession, Command, GameSession, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
+    NewGameStep, PlayerEntry, Shortcut, form_config, human_player, new_game_screen,
+    repository_assets_dir,
+};
 
 use Hero::*;
 use support::{first_reconnaissance_config, play, started_session};
@@ -351,4 +357,287 @@ fn walk_follows_screen_player() {
     play(&mut session, &step);
     let (_, path) = session.last_walk().expect("trajet de Sam");
     assert_eq!(path, [start, to]);
+}
+
+// --- Nouvelle partie (C6 à C11, L1, L2, L4) ---
+
+/// L'écran de lancement, tutoriel décoché (spec #156 : coché, il impose un joueur).
+fn launch() -> ClientSession {
+    let mut client = ClientSession::launch(None).with_seed_source(|| 7);
+    client.command(Command::ToggleTutorial);
+    client
+}
+
+fn form_screen(client: &ClientSession, catalog: &Catalog) -> NewGameScreen {
+    client
+        .new_game_screen(catalog)
+        .expect("écran de nouvelle partie")
+}
+
+fn heroes_of(client: &ClientSession) -> Vec<Hero> {
+    let form = client.form().expect("formulaire");
+    form.players.iter().map(|player| player.hero).collect()
+}
+
+/// Léa et Sam, à l'étape Héros.
+fn lea_and_sam() -> ClientSession {
+    let mut client = launch();
+    client.command(Command::SetPlayerCount(2));
+    client.set_player_name(0, "Léa");
+    client.set_player_name(1, "Sam");
+    client.command(Command::ChooseStep(NewGameStep::Hero));
+    client
+}
+
+fn form_with(names: &[&str], heroes: &[Hero]) -> NewGameForm {
+    NewGameForm {
+        players: names
+            .iter()
+            .zip(heroes)
+            .map(|(name, hero)| PlayerEntry {
+                name: name.to_string(),
+                hero: *hero,
+            })
+            .collect(),
+        tutorial: false,
+        ..NewGameForm::default()
+    }
+}
+
+fn launch_context() -> NewGameContext {
+    NewGameContext::Launch { autosave: None }
+}
+
+// C6 (D4) : Scénario, Joueurs, Héros, Options ; « Suivant » aux deux premières étapes.
+#[test]
+fn steps_include_players() {
+    let catalog = french();
+    let mut client = launch();
+    let screen = form_screen(&client, &catalog);
+    let labels: Vec<&str> = screen.steps.iter().map(|tab| tab.label.as_str()).collect();
+    assert_eq!(labels, ["Scénario", "Joueurs", "Héros", "Options"]);
+    let next = screen.next.expect("Suivant");
+    assert_eq!(next.label, "Suivant : les joueurs");
+    assert_eq!(next.command, Command::ChooseStep(NewGameStep::Players));
+    client.command(next.command);
+    let screen = form_screen(&client, &catalog);
+    assert_eq!(screen.step, NewGameStep::Players);
+    assert_eq!(screen.list_title, "Joueurs");
+    let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
+    assert_eq!(active, [false, true, false, false]);
+    let next = screen.next.expect("Suivant");
+    assert_eq!(next.label, "Suivant : choisir le héros");
+    assert_eq!(next.command, Command::ChooseStep(NewGameStep::Hero));
+    for step in [NewGameStep::Hero, NewGameStep::Options] {
+        client.command(Command::ChooseStep(step));
+        assert_eq!(form_screen(&client, &catalog).next, None, "{step:?}");
+    }
+    // ← / → passent par l'étape Joueurs.
+    client.shortcut(Shortcut::PreviousStep);
+    client.shortcut(Shortcut::PreviousStep);
+    assert_eq!(form_screen(&client, &catalog).step, NewGameStep::Players);
+    client.shortcut(Shortcut::NextStep);
+    assert_eq!(form_screen(&client, &catalog).step, NewGameStep::Hero);
+}
+
+// C7 : un joueur, nom vide en indication « Joueur 1 », Arythea.
+#[test]
+fn players_step_defaults_to_one() {
+    let catalog = french();
+    let mut client = launch();
+    assert_eq!(heroes_of(&client), [Arythea]);
+    client.command(Command::ChooseStep(NewGameStep::Players));
+    let players = form_screen(&client, &catalog)
+        .players
+        .expect("étape Joueurs");
+    assert_eq!(players.count_label, "Nombre de joueurs");
+    let counts: Vec<(&str, bool, bool)> = players
+        .counts
+        .iter()
+        .map(|count| (count.label.as_str(), count.selected, count.enabled))
+        .collect();
+    assert_eq!(
+        counts,
+        [
+            ("1", true, true),
+            ("2", false, true),
+            ("3", false, true),
+            ("4", false, true)
+        ]
+    );
+    assert_eq!(players.counts[2].command, Command::SetPlayerCount(3));
+    assert_eq!(players.locked, None);
+    let rows: Vec<(&str, &str, &str)> = players
+        .rows
+        .iter()
+        .map(|row| (row.label.as_str(), row.hint.as_str(), row.name.as_str()))
+        .collect();
+    assert_eq!(rows, [("Nom du joueur 1", "Joueur 1", "")]);
+}
+
+// C8 : une ligne ajoutée prend le premier héros libre de `Hero::ALL` ; moins de joueurs retire
+// la dernière ligne.
+#[test]
+fn player_count_adds_free_heroes() {
+    let mut client = launch();
+    client.command(Command::SetPlayerCount(3));
+    assert_eq!(heroes_of(&client), [Arythea, Tovak, Goldyx]);
+    client.command(Command::SetPlayerCount(2));
+    assert_eq!(heroes_of(&client), [Arythea, Tovak]);
+    client.command(Command::SetPlayerCount(1));
+    client.command(Command::ChooseHero(Tovak));
+    client.command(Command::SetPlayerCount(4));
+    assert_eq!(heroes_of(&client), [Tovak, Arythea, Goldyx, Norowas]);
+    client.command(Command::SetPlayerCount(5));
+    assert_eq!(heroes_of(&client).len(), 4, "4 joueurs au plus");
+}
+
+// C9 : une pastille par joueur, la sélectionnée reçoit le héros cliqué ; le héros d'un autre est
+// grisé, « Pris par Sam ». Touches 1 à 4 : sélectionner un joueur.
+#[test]
+fn hero_step_assigns_selected_player() {
+    let catalog = french();
+    let mut client = lea_and_sam();
+    let screen = form_screen(&client, &catalog);
+    let chips: Vec<(&str, bool)> = screen
+        .player_chips
+        .iter()
+        .map(|chip| (chip.label.as_str(), chip.selected))
+        .collect();
+    assert_eq!(chips, [("1 Léa : Arythea", true), ("2 Sam : Tovak", false)]);
+    assert_eq!(screen.player_chips[1].command, Command::SelectPlayer(1));
+    assert_eq!(screen.player_chips[1].shortcut.as_deref(), Some("2"));
+    let tovak = screen.heroes.iter().find(|choice| choice.hero == Tovak);
+    let tovak = tovak.expect("Tovak");
+    assert!(!tovak.enabled);
+    assert_eq!(tovak.tagline, "Pris par Sam");
+    client.command(Command::ChooseHero(Goldyx));
+    assert_eq!(heroes_of(&client), [Goldyx, Tovak]);
+    client.shortcut(Shortcut::Take(2));
+    let screen = form_screen(&client, &catalog);
+    assert!(screen.player_chips[1].selected);
+    let selected: Vec<Hero> = screen
+        .heroes
+        .iter()
+        .filter(|choice| choice.selected)
+        .map(|choice| choice.hero)
+        .collect();
+    assert_eq!(selected, [Tovak]);
+    let goldyx = screen.heroes.iter().find(|choice| choice.hero == Goldyx);
+    assert_eq!(goldyx.expect("Goldyx").tagline, "Pris par Léa");
+    client.command(Command::ChooseHero(Norowas));
+    assert_eq!(heroes_of(&client), [Goldyx, Norowas]);
+}
+
+// L2 : le héros d'un autre joueur ne se donne pas.
+#[test]
+fn taken_hero_not_assignable() {
+    let mut client = lea_and_sam();
+    client.command(Command::SelectPlayer(1));
+    client.command(Command::ChooseHero(Arythea));
+    assert_eq!(heroes_of(&client), [Arythea, Tovak]);
+    client.command(Command::SelectPlayer(5));
+    client.command(Command::ChooseHero(Goldyx));
+    assert_eq!(heroes_of(&client), [Arythea, Goldyx], "sélection inchangée");
+}
+
+// C10 : la configuration a les héros dans l'ordre des lignes, les noms sans espaces de bord et
+// coupés à 20 caractères, pas de joueur fantôme.
+#[test]
+fn form_config_multiplayer() {
+    let form = form_with(
+        &[" Léa ", "Sam", "Maximilien-Alexandre le Grand"],
+        &[Arythea, Tovak, Goldyx],
+    );
+    let config = form_config(&form, 5);
+    assert_eq!(config.heroes, [Arythea, Tovak, Goldyx]);
+    assert_eq!(config.player_names, ["Léa", "Sam", "Maximilien-Alexandre"]);
+    assert_eq!(config.scenario.dummy(), DummyRule::None);
+    assert_eq!(config.seed, 5);
+    let mut client = launch();
+    client.command(Command::SetPlayerCount(2));
+    client.set_player_name(1, "Maximilien-Alexandre le Grand");
+    let name = &client.form().expect("formulaire").players[1].name;
+    assert_eq!(name, "Maximilien-Alexandre");
+}
+
+// C11 : pas de fantôme à plusieurs ; récapitulatif « Première reconnaissance · 3 joueurs ».
+#[test]
+fn options_without_dummy_when_several() {
+    let catalog = french();
+    let form = NewGameForm {
+        step: NewGameStep::Options,
+        ..form_with(&["Léa", "Sam", "Max"], &[Arythea, Tovak, Goldyx])
+    };
+    let screen = new_game_screen(&form, &launch_context(), &catalog);
+    let NewGameSheet::Options(options) = &screen.sheet else {
+        panic!("étape Options attendue");
+    };
+    assert_eq!(options.dummy, None);
+    assert_eq!(
+        options.none.as_deref(),
+        Some("Pas de joueur fantôme à plusieurs.")
+    );
+    assert_eq!(screen.recap, "Première reconnaissance · 3 joueurs");
+}
+
+// L1 : bac à sable, Conquête en solitaire ou tutoriel : un joueur imposé ; les lignes saisies
+// reviennent avec Première reconnaissance sans tutoriel.
+#[test]
+fn solo_scenarios_lock_one_player() {
+    let catalog = french();
+    let mut client = launch();
+    client.command(Command::SetPlayerCount(3));
+    client.set_player_name(1, "Sam");
+    client.command(Command::ChooseStep(NewGameStep::Players));
+    for (scenario, tutorial, locked) in [
+        (ScenarioId::Sandbox, false, "Ce scénario se joue seul."),
+        (ScenarioId::SoloConquest, false, "Ce scénario se joue seul."),
+        (
+            ScenarioId::FirstReconnaissance,
+            true,
+            "Imposé par le tutoriel.",
+        ),
+    ] {
+        client.command(Command::ChooseScenario(scenario));
+        if tutorial {
+            client.command(Command::ToggleTutorial);
+        }
+        client.command(Command::SetPlayerCount(2));
+        let screen = form_screen(&client, &catalog);
+        let players = screen.players.expect("étape Joueurs");
+        assert_eq!(players.locked.as_deref(), Some(locked), "{scenario:?}");
+        assert!(players.counts.iter().all(|count| !count.enabled));
+        assert!(players.counts[0].selected);
+        assert_eq!(players.rows.len(), 1);
+        assert!(screen.player_chips.is_empty());
+        let form = client.form().expect("formulaire");
+        assert_eq!(form_config(form, 1).heroes.len(), 1);
+        if tutorial {
+            client.command(Command::ToggleTutorial);
+        }
+    }
+    client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
+    let players = form_screen(&client, &catalog)
+        .players
+        .expect("étape Joueurs");
+    assert_eq!(players.rows.len(), 3);
+    assert_eq!(players.rows[1].name, "Sam");
+}
+
+// L4 : un nom fait d'espaces est vide, donc « Joueur 2 » à l'affichage.
+#[test]
+fn blank_name_uses_default() {
+    let catalog = french();
+    let form = NewGameForm {
+        step: NewGameStep::Hero,
+        ..form_with(&["Léa", "   "], &[Arythea, Tovak])
+    };
+    let screen = new_game_screen(&form, &launch_context(), &catalog);
+    assert_eq!(screen.player_chips[1].label, "2 Joueur 2 : Tovak");
+    assert_eq!(form_config(&form, 1).player_names, ["Léa", ""]);
+    let mut session = GameSession::new(form_config(&form, 1));
+    session.run_frame();
+    let hand_over = session.screen(&catalog).hand_over.expect("bandeau");
+    assert_eq!(hand_over.title, "Joueur 2, à vous de jouer");
 }

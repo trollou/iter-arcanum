@@ -23,23 +23,52 @@ pub const SEED_MAX_CHARS: usize = 20;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NewGameStep {
     Scenario,
+    /// Spec #192 (D4) : le nombre de joueurs et leurs noms.
+    Players,
     Hero,
     /// Spec 061 : les options du scénario (le joueur fantôme).
     Options,
 }
 
 impl NewGameStep {
-    pub const ALL: [NewGameStep; 3] = [
+    pub const ALL: [NewGameStep; 4] = [
         NewGameStep::Scenario,
+        NewGameStep::Players,
         NewGameStep::Hero,
         NewGameStep::Options,
     ];
 }
 
+/// Spec #192 : le plus grand nombre de joueurs (MKUE p. 2 : 1 à 4).
+pub const MAX_PLAYERS: usize = 4;
+
+/// Spec #192 (C10) : un nom a 20 caractères au plus.
+pub const NAME_MAX_CHARS: usize = 20;
+
+/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerEntry {
+    pub name: String,
+    pub hero: Hero,
+}
+
+impl PlayerEntry {
+    /// Un joueur sans nom.
+    pub fn new(hero: Hero) -> Self {
+        Self {
+            name: String::new(),
+            hero,
+        }
+    }
+}
+
 /// Ce que le joueur a coché et saisi.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewGameForm {
-    pub hero: Hero,
+    /// Spec #192 : 1 à 4 joueurs, dans l'ordre du choix des héros (MKUE p. 3) ; au moins un.
+    pub players: Vec<PlayerEntry>,
+    /// Spec #192 : le joueur dont l'étape Héros choisit le héros.
+    pub selected_player: usize,
     pub scenario: ScenarioId,
     /// Texte du champ de la graine, tel que saisi.
     pub seed: String,
@@ -53,11 +82,22 @@ pub struct NewGameForm {
     pub tutorial: bool,
 }
 
+impl NewGameForm {
+    /// Le héros du joueur sélectionné : celui de l'étape Héros (le seul en solo).
+    pub fn hero(&self) -> Hero {
+        self.players
+            .get(self.selected_player)
+            .or(self.players.first())
+            .map_or(Hero::Arythea, |player| player.hero)
+    }
+}
+
 impl Default for NewGameForm {
     /// C1 : Arythea, Première reconnaissance, graine vide, étape Scénario.
     fn default() -> Self {
         Self {
-            hero: Hero::Arythea,
+            players: vec![PlayerEntry::new(Hero::Arythea)],
+            selected_player: 0,
             scenario: ScenarioId::FirstReconnaissance,
             seed: String::new(),
             step: NewGameStep::Scenario,
@@ -257,6 +297,49 @@ pub struct StartButton {
     pub shortcut: Option<String>,
 }
 
+/// Spec #192 : un bouton du nombre de joueurs, 1 à 4 (C7, C8, L1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerCountButton {
+    pub count: usize,
+    pub label: String,
+    pub selected: bool,
+    /// Grisé quand le scénario ou le tutoriel impose un joueur (L1).
+    pub enabled: bool,
+    pub command: Command,
+}
+
+/// Spec #192 : la ligne d'un joueur de l'étape Joueurs, « Nom du joueur 2 » et son champ.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerRow {
+    pub index: usize,
+    pub label: String,
+    /// « Joueur 2 », en indication dans le champ vide.
+    pub hint: String,
+    pub name: String,
+}
+
+/// Spec #192 : l'étape Joueurs (C7, C8, L1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayersStep {
+    /// « Nombre de joueurs ».
+    pub count_label: String,
+    pub counts: Vec<PlayerCountButton>,
+    /// « Ce scénario se joue seul. » ou « Imposé par le tutoriel. » (L1).
+    pub locked: Option<String>,
+    pub rows: Vec<PlayerRow>,
+}
+
+/// Spec #192 : la pastille d'un joueur à l'étape Héros, « 1 Léa : Arythea » (C9).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerChip {
+    pub label: String,
+    pub hero: Hero,
+    pub selected: bool,
+    pub command: Command,
+    /// « 1 » à « 4 ».
+    pub shortcut: Option<String>,
+}
+
 /// L'écran de nouvelle partie, déjà traduit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewGameScreen {
@@ -270,6 +353,10 @@ pub struct NewGameScreen {
     pub recap: String,
     /// « Scénarios » ou « Héros », selon l'étape.
     pub list_title: String,
+    /// Spec #192 : l'étape Joueurs, quand elle est affichée.
+    pub players: Option<PlayersStep>,
+    /// Spec #192 : les pastilles des joueurs à l'étape Héros, à plusieurs seulement (C9).
+    pub player_chips: Vec<PlayerChip>,
     /// Toujours calculées ; la liste de l'étape est dessinée.
     pub scenarios: Vec<ScenarioChoice>,
     pub heroes: Vec<HeroChoice>,
@@ -373,13 +460,18 @@ pub fn new_game_screen(
         recap: recap(form, catalog),
         list_title: catalog.text(match form.step {
             NewGameStep::Scenario => "new_game.scenarios",
+            NewGameStep::Players => "new_game.step_players",
             NewGameStep::Hero => "new_game.heroes",
             NewGameStep::Options => "new_game.step_options",
         }),
+        players: None,
+        player_chips: Vec::new(),
         scenarios,
         heroes,
         sheet: match form.step {
-            NewGameStep::Scenario => NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog)),
+            NewGameStep::Scenario | NewGameStep::Players => {
+                NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog))
+            }
             NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(shown_hero(form), catalog)),
             NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
         },
@@ -433,6 +525,7 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
             number,
             label: catalog.text(match step {
                 NewGameStep::Scenario => "new_game.scenario",
+                NewGameStep::Players => "new_game.step_players",
                 NewGameStep::Hero => "new_game.hero",
                 NewGameStep::Options => "new_game.step_options",
             }),
@@ -463,7 +556,7 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
         "new_game.recap_choice",
         &[
             ("scenario", &catalog.text(form.scenario.label_key())),
-            ("hero", &catalog.text(form.hero.label_key())),
+            ("hero", &catalog.text(form.hero().label_key())),
         ],
     );
     let extra = match (has_dummy(form.scenario), with_dummy(form), dummy_hero(form)) {
@@ -499,14 +592,14 @@ fn shown_hero(form: &NewGameForm) -> Hero {
     if tutorial_applies(form) {
         crate::tutorial::TUTORIAL_HERO
     } else {
-        form.hero
+        form.hero()
     }
 }
 
 /// Le héros du fantôme du formulaire, ramené à « Au hasard » s'il est celui du joueur (L10).
 pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
     match form.dummy_hero {
-        DummyHeroChoice::Hero(hero) if hero == form.hero => DummyHeroChoice::Random,
+        DummyHeroChoice::Hero(hero) if hero == form.hero() => DummyHeroChoice::Random,
         choice => choice,
     }
 }
@@ -529,7 +622,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         .chain(
             Hero::ALL
                 .into_iter()
-                .filter(|hero| *hero != form.hero)
+                .filter(|hero| *hero != form.hero())
                 .map(DummyHeroChoice::Hero),
         )
         .map(|choice| DummyHeroItem {
@@ -583,7 +676,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         } else {
             scenario.without_dummy()
         },
-        heroes: vec![form.hero],
+        heroes: vec![form.hero()],
         dummy_hero: dummy_hero(form),
         player_names: Vec::new(),
     }
@@ -594,7 +687,9 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
 pub fn form_of(config: &GameConfig) -> NewGameForm {
     let defaults = NewGameForm::default();
     NewGameForm {
-        hero: config.heroes.first().copied().unwrap_or(defaults.hero),
+        players: vec![PlayerEntry::new(
+            config.heroes.first().copied().unwrap_or(Hero::Arythea),
+        )],
         scenario: config.scenario.id(),
         ..defaults
     }

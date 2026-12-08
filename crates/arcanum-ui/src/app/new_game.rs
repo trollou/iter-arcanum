@@ -154,6 +154,8 @@ impl IterArcanumApp {
                     command: choice.command,
                 })
                 .collect(),
+            // Spec #192 : le nombre de joueurs et leurs noms.
+            NewGameStep::Players => return,
             // Spec 061 : la case du fantôme et la liste de son héros.
             NewGameStep::Options => {
                 if let NewGameSheet::Options(sheet) = &screen.sheet {

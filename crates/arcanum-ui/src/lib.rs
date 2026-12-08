@@ -109,11 +109,12 @@ pub use menu_bar::{
     MenuBar, MenuEntry, MenuItem, MenuState, TurnProgress, TurnStep, TurnStepState, menu_bar,
 };
 pub use new_game::{
-    DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed, NewGameContext, NewGameForm,
-    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet, SEED_MAX_CHARS,
-    ScenarioChoice, ScenarioSheet, SheetFact, SheetSection, StartButton, StepTab, TutorialOption,
-    dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed, scenario_sheet,
-    sheet_keys_of_hero, sheet_keys_of_scenario, tutorial_applies,
+    DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed, MAX_PLAYERS, NAME_MAX_CHARS,
+    NewGameContext, NewGameForm, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
+    OwnCardSheet, PlayerChip, PlayerCountButton, PlayerEntry, PlayerRow, PlayersStep,
+    SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet, SheetFact, SheetSection, StartButton, StepTab,
+    TutorialOption, dummy_hero, form_config, form_of, hero_sheet, new_game_screen, parse_seed,
+    scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario, tutorial_applies,
 };
 pub use preferences::{
     CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow, VolumeSlider,

@@ -351,7 +351,7 @@
       "tagline": "Conseillé pour une première partie",
       "flavor": "Une contrée inexplorée s'étend devant vous. Votre mission : la parcourir jusqu'à trouver sa capitale, et revenir avec toute la gloire et les trésors que vous saurez y gagner.",
       "length": "4 manches (2 jours et 2 nuits)",
-      "players": "Solo",
+      "players": "1 à 4",
       "kind": "Entraînement",
       "objective": "Explorer la région jusqu'à révéler une cité.\nGagner le plus de gloire possible en chemin.",
       "special_rules": "Chaque tuile révélée rapporte 1 gloire.\nLes cités ne peuvent être ni conquises ni visitées.\nTactiques : vous choisissez la vôtre en premier, le joueur fantôme tire la sienne parmi les autres ; les deux sont retirées de la partie à la fin de la manche.\nJoueur fantôme : il retourne des cartes de son deck à chaque tour et annonce la fin de la manche quand il est vide.",
@@ -402,7 +402,10 @@
     "unplayed_rounds": "Manches non jouées ({rounds}) : {points}",
     "dummy_deck": "Deck du joueur fantôme ({cards} carte(s)) : {points}",
     "round_not_announced": "Fin de manche non annoncée : {points}",
-    "no_titles_solo": "Solo : pas de bonus de titre."
+    "no_titles_solo": "Solo : pas de bonus de titre.",
+    "winner": "Victoire de {player}",
+    "shared_victory": "Victoire partagée : {players}",
+    "title_bonus": "{points} (titre {bonus})"
   },
   "card": {
     "info": "Texte de la carte",
@@ -1055,12 +1058,20 @@
     }
   },
   "player": {
-    "default_name": "Joueur {n}"
+    "default_name": "Joueur {n}",
+    "name_hero": "{name} · {hero}",
+    "name_with_hero": "{name} ({hero})"
   },
   "hand_over": {
     "title": "{name}, à vous de jouer",
     "reveal": "Voir ma main",
     "hint": "Votre main reste cachée jusque-là."
+  },
+  "turn_order": {
+    "title": "Ordre du tour",
+    "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
+    "last_turn_played": "Dernier tour joué",
+    "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour."
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
@@ -1417,7 +1428,8 @@
       "none": "Pas d'option pour ce scénario.",
       "dummy_hero": "Héros du joueur fantôme",
       "dummy_hero_random": "Au hasard",
-      "dummy_required": "Ce scénario se joue avec le joueur fantôme."
+      "dummy_required": "Ce scénario se joue avec le joueur fantôme.",
+      "no_dummy_several": "Pas de joueur fantôme à plusieurs."
     },
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",
@@ -1425,7 +1437,15 @@
     "tutorial_help": "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours.",
     "tutorial_hero": "Le tutoriel se joue avec Tovak.",
     "tutorial_locked": "Imposé par le tutoriel.",
-    "recap_tutorial": "{hero} · tutoriel"
+    "recap_tutorial": "{hero} · tutoriel",
+    "step_players": "Joueurs",
+    "next_players": "Suivant : les joueurs",
+    "player_count": "Nombre de joueurs",
+    "player_name": "Nom du joueur {n}",
+    "solo_only": "Ce scénario se joue seul.",
+    "recap_players": "{scenario} · {count} joueurs",
+    "hero_taken": "Pris par {name}",
+    "player_chip": "{n} {name} : {hero}"
   },
   "panel": {
     "level": "Niveau {level}",
@@ -2213,7 +2233,8 @@
     "stored": "Dessous : {count} carte(s)",
     "sparing_prompt": "Provisions ({count} carte(s) dessous) : avant ce tour",
     "sparing_store": "Poser la carte du dessus du deck",
-    "sparing_take": "Retourner et prendre {count} carte(s)"
+    "sparing_take": "Retourner et prendre {count} carte(s)",
+    "taken_by": "Prise par {name}"
   },
   "dummy": {
     "title": "Joueur fantôme : {hero}",

@@ -351,7 +351,7 @@
       "tagline": "Recommended for a first game",
       "flavor": "An unexplored land lies before you. Your mission: cross it until you find its capital, and come back with all the fame and treasure you can win along the way.",
       "length": "4 rounds (2 days and 2 nights)",
-      "players": "Solo",
+      "players": "1 to 4",
       "kind": "Training",
       "objective": "Explore the land until you reveal a city.\nGain as much Fame as you can on the way.",
       "special_rules": "Each revealed tile gives 1 Fame.\nCities can be neither conquered nor entered.\nTactics: you choose yours first, the Dummy player draws one among the others; both are removed from the game at the end of the Round.\nDummy player: it flips cards from its deck each turn and announces the End of the Round when it is empty.",
@@ -402,7 +402,10 @@
     "unplayed_rounds": "Unplayed rounds ({rounds}): {points}",
     "dummy_deck": "Dummy player's deck ({cards} card(s)): {points}",
     "round_not_announced": "End of Round not announced: {points}",
-    "no_titles_solo": "Solo: no title bonuses."
+    "no_titles_solo": "Solo: no title bonuses.",
+    "winner": "{player} wins",
+    "shared_victory": "Shared victory: {players}",
+    "title_bonus": "{points} (title {bonus})"
   },
   "card": {
     "info": "Card text",
@@ -1055,12 +1058,20 @@
     }
   },
   "player": {
-    "default_name": "Player {n}"
+    "default_name": "Player {n}",
+    "name_hero": "{name} · {hero}",
+    "name_with_hero": "{name} ({hero})"
   },
   "hand_over": {
     "title": "{name}, your turn",
     "reveal": "Show my hand",
     "hint": "Your hand stays hidden until then."
+  },
+  "turn_order": {
+    "title": "Turn order",
+    "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
+    "last_turn_played": "Last turn played",
+    "announced": "{name} announced the end of the round: this is your last turn."
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
@@ -1417,7 +1428,8 @@
       "none": "No option for this scenario.",
       "dummy_hero": "Dummy player's Hero",
       "dummy_hero_random": "Random",
-      "dummy_required": "This scenario is played with the Dummy player."
+      "dummy_required": "This scenario is played with the Dummy player.",
+      "no_dummy_several": "No dummy player with several players."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
@@ -1425,7 +1437,15 @@
     "tutorial_help": "A guided game to learn how to play, over the first three turns.",
     "tutorial_hero": "The tutorial is played with Tovak.",
     "tutorial_locked": "Set by the tutorial.",
-    "recap_tutorial": "{hero} · tutorial"
+    "recap_tutorial": "{hero} · tutorial",
+    "step_players": "Players",
+    "next_players": "Next: the players",
+    "player_count": "Number of players",
+    "player_name": "Player {n}'s name",
+    "solo_only": "This scenario is played alone.",
+    "recap_players": "{scenario} · {count} players",
+    "hero_taken": "Taken by {name}",
+    "player_chip": "{n} {name}: {hero}"
   },
   "panel": {
     "level": "Level {level}",
@@ -2213,7 +2233,8 @@
     "stored": "Under it: {count} card(s)",
     "sparing_prompt": "Sparing Power ({count} card(s) under it): before this turn",
     "sparing_store": "Put the top card of the deck here",
-    "sparing_take": "Flip and take {count} card(s)"
+    "sparing_take": "Flip and take {count} card(s)",
+    "taken_by": "Taken by {name}"
   },
   "dummy": {
     "title": "Dummy player: {hero}",

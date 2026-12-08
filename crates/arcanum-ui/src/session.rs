@@ -1179,6 +1179,8 @@ impl GameSession {
             // Fenêtre de nouvelle partie : traitée par `ClientSession` (spec 065).
             Command::OpenNewGame
             | Command::ChooseHero(_)
+            | Command::SetPlayerCount(_)
+            | Command::SelectPlayer(_)
             | Command::ChooseScenario(_)
             | Command::ChooseStep(_)
             | Command::ToggleDummy
