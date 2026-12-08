@@ -1143,6 +1143,12 @@ fn next_goes_to_hero_step() {
         .and_then(|screen| screen.next)
         .expect("Suivant");
     client.command(next.command);
+    // Spec #192 (C6) : l'étape Joueurs, puis son « Suivant » mène aux héros.
+    let next = client
+        .new_game_screen(&catalog)
+        .and_then(|screen| screen.next)
+        .expect("Suivant");
+    client.command(next.command);
     let screen = client.new_game_screen(&catalog).expect("écran");
     assert_eq!(screen.step, NewGameStep::Hero);
     assert_eq!(screen.next, None);
@@ -1284,6 +1290,8 @@ fn arrows_choose_and_switch_steps() {
     client.shortcut(Shortcut::PreviousChoice);
     assert_eq!(recap(&client), "Première reconnaissance · Arythea");
 
+    // Spec #192 (D4) : l'étape Joueurs avant Héros.
+    client.shortcut(Shortcut::NextStep);
     client.shortcut(Shortcut::NextStep);
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").step,
@@ -1307,6 +1315,7 @@ fn arrows_choose_and_switch_steps() {
         client.new_game_screen(&catalog).expect("écran").step,
         NewGameStep::Hero
     );
+    client.shortcut(Shortcut::PreviousStep);
     client.shortcut(Shortcut::PreviousStep);
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").step,

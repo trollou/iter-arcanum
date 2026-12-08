@@ -9,8 +9,9 @@ use eframe::egui::{
 use super::IterArcanumApp;
 use super::widgets::{card_color, styled_rich_text};
 use crate::{
-    Button, Command, HeroSheet, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
-    SEED_MAX_CHARS, ScenarioSheet, SheetSection, TutorialOption, hover_text,
+    Button, Command, HeroSheet, NAME_MAX_CHARS, NewGameScreen, NewGameSheet, NewGameStep,
+    OptionsSheet, PlayerChip, PlayersStep, SEED_MAX_CHARS, ScenarioSheet, SheetSection,
+    TutorialOption, hover_text,
 };
 use arcanum_i18n::Catalog;
 
@@ -141,21 +142,30 @@ impl IterArcanumApp {
                     command: choice.command,
                 })
                 .collect(),
-            NewGameStep::Hero => screen
-                .heroes
-                .iter()
-                .map(|choice| Row {
-                    name: &choice.name,
-                    tagline: &choice.tagline,
-                    selected: choice.selected,
-                    accent: crate::hero_color(choice.hero),
-                    portrait: Some((choice.portrait, choice.image, choice.fallback)),
-                    enabled: choice.enabled,
-                    command: choice.command,
-                })
-                .collect(),
+            NewGameStep::Hero => {
+                // Spec #192 (C9) : une pastille par joueur, au-dessus des héros.
+                player_chips(ui, &screen.player_chips, &self.catalog, clicked);
+                screen
+                    .heroes
+                    .iter()
+                    .map(|choice| Row {
+                        name: &choice.name,
+                        tagline: &choice.tagline,
+                        selected: choice.selected,
+                        accent: crate::hero_color(choice.hero),
+                        portrait: Some((choice.portrait, choice.image, choice.fallback)),
+                        enabled: choice.enabled,
+                        command: choice.command,
+                    })
+                    .collect()
+            }
             // Spec #192 : le nombre de joueurs et leurs noms.
-            NewGameStep::Players => return,
+            NewGameStep::Players => {
+                if let Some(players) = &screen.players {
+                    self.players_list(ui, players, clicked);
+                }
+                return;
+            }
             // Spec 061 : la case du fantôme et la liste de son héros.
             NewGameStep::Options => {
                 if let NewGameSheet::Options(sheet) = &screen.sheet {
@@ -212,6 +222,56 @@ impl IterArcanumApp {
             && let Some(locked) = &screen.hero_locked
         {
             ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+        }
+    }
+
+    /// Spec #192 (C7, C8, L1) : les boutons 1 à 4, puis le champ du nom de chaque joueur.
+    fn players_list(
+        &mut self,
+        ui: &mut egui::Ui,
+        players: &PlayersStep,
+        clicked: &mut Option<Command>,
+    ) {
+        ui.label(
+            RichText::new(&players.count_label)
+                .size(17.0)
+                .strong()
+                .color(TITLE),
+        );
+        ui.add_space(6.0);
+        ui.horizontal(|ui| {
+            for count in &players.counts {
+                let text = RichText::new(&count.label)
+                    .size(18.0)
+                    .strong()
+                    .color(if count.selected { ON_GOLD } else { STRONG });
+                let button = egui::Button::new(text)
+                    .min_size(vec2(48.0, 40.0))
+                    .corner_radius(CornerRadius::same(8))
+                    .fill(if count.selected { GOLD } else { ROW_SELECTED });
+                if ui.add_enabled(count.enabled, button).clicked() {
+                    *clicked = Some(count.command);
+                }
+            }
+        });
+        if let Some(locked) = &players.locked {
+            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+        }
+        ui.add_space(16.0);
+        for row in &players.rows {
+            ui.label(RichText::new(&row.label).size(14.0).color(CAPTION));
+            let mut name = row.name.clone();
+            let response = ui.add(
+                egui::TextEdit::singleline(&mut name)
+                    .char_limit(NAME_MAX_CHARS)
+                    .hint_text(&row.hint)
+                    .font(egui::FontId::proportional(16.0))
+                    .desired_width(LIST_WIDTH - 32.0),
+            );
+            if response.changed() {
+                self.client.set_player_name(row.index, &name);
+            }
+            ui.add_space(8.0);
         }
     }
 
@@ -549,6 +609,39 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
                 }
             });
     });
+}
+
+/// Spec #192 (C9) : les pastilles des joueurs, la sélectionnée en couleur d'accent.
+fn player_chips(
+    ui: &mut egui::Ui,
+    chips: &[PlayerChip],
+    catalog: &Catalog,
+    clicked: &mut Option<Command>,
+) {
+    if chips.is_empty() {
+        return;
+    }
+    ui.horizontal_wrapped(|ui| {
+        for chip in chips {
+            let accent = crate::hero_color(chip.hero);
+            let text = RichText::new(&chip.label)
+                .size(15.0)
+                .strong()
+                .color(if chip.selected { ON_GOLD } else { STRONG });
+            let button = egui::Button::new(text)
+                .corner_radius(CornerRadius::same(12))
+                .fill(if chip.selected { GOLD } else { ROW_SELECTED })
+                .stroke(Stroke::new(2.0, accent));
+            let response = ui.add(button);
+            if response.clicked() {
+                *clicked = Some(chip.command);
+            }
+            if let Some(text) = hover_text(None, chip.shortcut.as_deref(), catalog) {
+                response.on_hover_text(text);
+            }
+        }
+    });
+    ui.add_space(10.0);
 }
 
 /// Spec #156 : la case « Tutoriel » et son aide, sous la fiche de Première reconnaissance (C2).

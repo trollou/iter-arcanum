@@ -379,13 +379,16 @@ fn heroes_of(client: &ClientSession) -> Vec<Hero> {
     form.players.iter().map(|player| player.hero).collect()
 }
 
-/// Léa et Sam, à l'étape Héros.
+/// Léa (Arythea) et Sam, qui a pris Tovak, à l'étape Héros, Léa sélectionnée.
 fn lea_and_sam() -> ClientSession {
     let mut client = launch();
     client.command(Command::SetPlayerCount(2));
     client.set_player_name(0, "Léa");
     client.set_player_name(1, "Sam");
     client.command(Command::ChooseStep(NewGameStep::Hero));
+    client.command(Command::SelectPlayer(1));
+    client.command(Command::ChooseHero(Tovak));
+    client.command(Command::SelectPlayer(0));
     client
 }
 
@@ -480,14 +483,15 @@ fn players_step_defaults_to_one() {
 #[test]
 fn player_count_adds_free_heroes() {
     let mut client = launch();
+    // `Hero::ALL` : Arythea, Goldyx, Norowas, Tovak.
     client.command(Command::SetPlayerCount(3));
-    assert_eq!(heroes_of(&client), [Arythea, Tovak, Goldyx]);
+    assert_eq!(heroes_of(&client), [Arythea, Goldyx, Norowas]);
     client.command(Command::SetPlayerCount(2));
-    assert_eq!(heroes_of(&client), [Arythea, Tovak]);
+    assert_eq!(heroes_of(&client), [Arythea, Goldyx]);
     client.command(Command::SetPlayerCount(1));
-    client.command(Command::ChooseHero(Tovak));
+    client.command(Command::ChooseHero(Goldyx));
     client.command(Command::SetPlayerCount(4));
-    assert_eq!(heroes_of(&client), [Tovak, Arythea, Goldyx, Norowas]);
+    assert_eq!(heroes_of(&client), [Goldyx, Arythea, Norowas, Tovak]);
     client.command(Command::SetPlayerCount(5));
     assert_eq!(heroes_of(&client).len(), 4, "4 joueurs au plus");
 }
