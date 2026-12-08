@@ -232,6 +232,10 @@ pub struct PlayerView {
     /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
     /// et les vainqueurs.
     pub final_scores: Option<crate::Standings>,
+    /// Spec #192, public : le nom de chaque joueur (indice = `PlayerId`), vide s'il n'en a pas, et
+    /// qui a annoncé la fin de la manche en cours (MKUE p. 6, 3).
+    pub player_names: Vec<String>,
+    pub round_announced_by: Option<PlayerId>,
 }
 
 /// Un autre joueur tel que le joueur le voit (spec #191, C23) : ce qui est sur la table, et le
@@ -540,6 +544,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         turn_order: state.turn_order().to_vec(),
         current_player: pending_decision(state).map(|decision| decision.player),
         final_scores: final_scores(state),
+        player_names: Vec::new(),
+        round_announced_by: None,
     }
 }
 

@@ -959,3 +959,53 @@ fn filtered_events_hide_cards_shuffled_from_other_hand() {
         }
     );
 }
+
+// Spec #192 — écran partagé : noms des joueurs et annonce de la fin de manche dans la vue.
+
+fn named(heroes: &[Hero], names: &[&str]) -> GameConfig {
+    GameConfig {
+        player_names: names.iter().map(|name| name.to_string()).collect(),
+        ..reco(heroes)
+    }
+}
+
+fn started(config: &GameConfig) -> GameState {
+    new_game(config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply)
+}
+
+// Spec #192, C1 : chaque joueur voit les noms de tous, dans l'ordre des héros ; un nom absent
+// reste vide (l'écran affiche « Joueur n »).
+#[test]
+fn view_carries_player_names() {
+    let state = started(&named(&[Arythea, Tovak], &["Léa", "Sam"]));
+    for player in [A, B] {
+        assert_eq!(view(&state, player).player_names, ["Léa", "Sam"]);
+    }
+    let state = started(&named(&[Arythea, Tovak, Goldyx], &["Léa"]));
+    assert_eq!(view(&state, C).player_names, ["Léa", "", ""]);
+}
+
+// Spec #192, C2 : les noms n'entrent dans aucun tirage.
+#[test]
+fn names_do_not_change_setup() {
+    let with = named(&[Arythea, Tovak], &["Léa", "Sam"]);
+    let without = reco(&[Arythea, Tovak]);
+    let events = |config: &GameConfig| new_game(config, &mut config.rngs())[1..].to_vec();
+    assert_eq!(events(&with), events(&without));
+}
+
+// Spec #192, C3 — MKUE p. 6, 3 : B annonce la fin de la manche, A le sait ; la manche suivante
+// n'a plus d'annonce.
+#[test]
+fn view_names_round_announcer() {
+    let (_, state) = three_players_in_play();
+    assert_eq!(view(&state, A).round_announced_by, None);
+    let state = announce(&state);
+    assert_eq!(view(&state, A).round_announced_by, Some(B));
+    assert_eq!(view(&state, C).round_announced_by, Some(B));
+    let state = end_turn(&end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert_eq!(view(&state, A).round_announced_by, None);
+}
