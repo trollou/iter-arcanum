@@ -6,28 +6,7 @@ use super::*;
 pub(super) fn turn_event(state: &mut GameState, event: &Event) {
     match event {
         Event::TurnEnded { player } => apply_turn_ended(state, player),
-        Event::TurnStarted { player, turn } => {
-            state.turn = *turn;
-            state.active = *player;
-            state.round_turns_due.retain(|id| id != player);
-            // Spec #191 : à plusieurs, le dernier tour de la partie est celui du dernier joueur dû.
-            let due = state.last_turns_due.contains(player);
-            state.last_turns_due.retain(|id| id != player);
-            // Spec 063 : en solo, le tour qui suit l'annonce est le dernier.
-            let last = !state.is_multiplayer() || (due && state.last_turns_due.is_empty());
-            if last && state.last_turn == LastTurn::Next {
-                state.last_turn = LastTurn::Current;
-            }
-            // Spec 050 : un choix d'action avancée ne survit pas à la fin du tour.
-            if let Some(p) = state.player_mut(*player) {
-                start_turn(p);
-                p.extra_turn = false;
-                // Spec 060 : le tour de plus d'Au bon moment commence ; il survit à Distorsion (L7).
-                if let Some(tactic) = p.tactic.as_mut() {
-                    tactic.right_moment = false;
-                }
-            }
-        }
+        Event::TurnStarted { player, turn } => apply_turn_started(state, player, *turn),
         Event::TacticChosen { player, tactic } => {
             if let Some(p) = state.player_mut(*player) {
                 p.tactic = Some(crate::TacticState::new(*tactic));
@@ -132,60 +111,11 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         Event::TacticsRemoved { tactics } => {
             state.removed_tactics.extend(tactics.iter().copied());
         }
-        Event::RoundEnded { .. } => {
-            state.round_over = true;
-            // Annoncer la fin de la manche est une décision du tour : plus de bandeau (spec 035).
-            for p in &mut state.players {
-                p.levels_gained.clear();
-                // Spec 057 : Puits de mana finit avec la manche ; le dé gardé revient.
-                p.modifiers
-                    .retain(|modifier| modifier.duration != ModifierDuration::Round);
-                p.kept_die = None;
-                // Spec 055 (Q2) : le choix des bannières à reprendre attend.
-                p.banner_reclaim = p.units.iter().any(|owned| owned.banner.is_some());
-                // Spec 060 (MKUE p. 4, 2.f) : les tactiques sont reprises.
-                // Spec 060 (MKUE p. 4, 2.g) : les cartes sous Provisions rejoignent les autres.
-                if let Some(tactic) = p.tactic.as_mut() {
-                    p.discard_pile.append(&mut tactic.stored);
-                }
-                p.tactic = None;
-            }
-            // Spec 061 : la tactique du fantôme est reprise ; son annonce ne vaut que pour la manche.
-            if let Some(dummy) = state.dummy.as_mut() {
-                dummy.tactic = None;
-                dummy.announced = false;
-            }
-        }
+        Event::RoundEnded { .. } => apply_round_ended(state),
         Event::RoundStarted { round, time_of_day } => {
-            state.round = *round;
-            state.round_announced = None;
-            state.round_turns_due.clear();
-            state.time_of_day = *time_of_day;
-            state.round_over = false;
-            // Spec 051 : les compétences retournées face visible (MKUE p. 4, 2.g) ; Motivation
-            // de nouveau permise (Compendium, *Motivation* S5).
-            for p in &mut state.players {
-                for owned in &mut p.skills {
-                    owned.state = SkillState::Ready;
-                }
-                p.motivation_block = 0;
-                // Spec 058 (Compendium, *Skill Tokens* S4) : la fin de la manche efface les
-                // avantages du centre.
-                p.center_advantages.clear();
-            }
-            // Spec 060 (MKUE p. 4, 3) : le choix des tactiques ouvre la manche.
-            state.tactic_choice = !offered_tactics(state).is_empty();
+            apply_round_started(state, *round, *time_of_day)
         }
-        Event::EndOfRoundAnnounced { player } => {
-            state.round_announced = Some(*player);
-            let mut due = state.order_after(*player);
-            due.retain(|id| id != player);
-            // MKUE p. 4, 4.d : la fin de partie annoncée d'abord garde ses derniers tours.
-            if state.last_turn != LastTurn::NotAnnounced {
-                due.retain(|id| state.last_turns_due.contains(id));
-            }
-            state.round_turns_due = due;
-        }
+        Event::EndOfRoundAnnounced { player } => apply_round_announced(state, player),
         Event::TurnForfeited { player } => {
             state.round_turns_due.retain(|id| id != player);
             state.last_turns_due.retain(|id| id != player);
@@ -294,4 +224,84 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
             p.modifiers.push(calm_weather(CALM_ADVANTAGE));
         }
     }
+}
+
+fn apply_turn_started(state: &mut GameState, player: &PlayerId, turn: u32) {
+    state.turn = turn;
+    state.active = *player;
+    state.round_turns_due.retain(|id| id != player);
+    // Spec #191 : à plusieurs, le dernier tour de la partie est celui du dernier joueur dû.
+    let due = state.last_turns_due.contains(player);
+    state.last_turns_due.retain(|id| id != player);
+    // Spec 063 : en solo, le tour qui suit l'annonce est le dernier.
+    let last = !state.is_multiplayer() || (due && state.last_turns_due.is_empty());
+    if last && state.last_turn == LastTurn::Next {
+        state.last_turn = LastTurn::Current;
+    }
+    // Spec 050 : un choix d'action avancée ne survit pas à la fin du tour.
+    if let Some(p) = state.player_mut(*player) {
+        start_turn(p);
+        p.extra_turn = false;
+        // Spec 060 : le tour de plus d'Au bon moment commence ; il survit à Distorsion (L7).
+        if let Some(tactic) = p.tactic.as_mut() {
+            tactic.right_moment = false;
+        }
+    }
+}
+
+fn apply_round_ended(state: &mut GameState) {
+    state.round_over = true;
+    // Annoncer la fin de la manche est une décision du tour : plus de bandeau (spec 035).
+    for p in &mut state.players {
+        p.levels_gained.clear();
+        // Spec 057 : Puits de mana finit avec la manche ; le dé gardé revient.
+        p.modifiers
+            .retain(|modifier| modifier.duration != ModifierDuration::Round);
+        p.kept_die = None;
+        // Spec 055 (Q2) : le choix des bannières à reprendre attend.
+        p.banner_reclaim = p.units.iter().any(|owned| owned.banner.is_some());
+        // Spec 060 (MKUE p. 4, 2.f) : les tactiques sont reprises.
+        // Spec 060 (MKUE p. 4, 2.g) : les cartes sous Provisions rejoignent les autres.
+        if let Some(tactic) = p.tactic.as_mut() {
+            p.discard_pile.append(&mut tactic.stored);
+        }
+        p.tactic = None;
+    }
+    // Spec 061 : la tactique du fantôme est reprise ; son annonce ne vaut que pour la manche.
+    if let Some(dummy) = state.dummy.as_mut() {
+        dummy.tactic = None;
+        dummy.announced = false;
+    }
+}
+
+fn apply_round_started(state: &mut GameState, round: u32, time_of_day: TimeOfDay) {
+    state.round = round;
+    state.round_announced = None;
+    state.round_turns_due.clear();
+    state.time_of_day = time_of_day;
+    state.round_over = false;
+    // Spec 051 : les compétences retournées face visible (MKUE p. 4, 2.g) ; Motivation
+    // de nouveau permise (Compendium, *Motivation* S5).
+    for p in &mut state.players {
+        for owned in &mut p.skills {
+            owned.state = SkillState::Ready;
+        }
+        p.motivation_block = 0;
+        // Spec 058 (Compendium, *Skill Tokens* S4) : la fin de la manche efface les
+        // avantages du centre.
+        p.center_advantages.clear();
+    }
+    // Spec 060 (MKUE p. 4, 3) : le choix des tactiques ouvre la manche.
+    state.tactic_choice = !offered_tactics(state).is_empty();
+}
+
+fn apply_round_announced(state: &mut GameState, player: &PlayerId) {
+    state.round_announced = Some(*player);
+    let mut due = state.order_after(*player);
+    due.retain(|id| id != player);
+    // MKUE p. 4, 4.d : la fin de partie annoncée d'abord garde ses derniers tours.
+    if state.last_turn != LastTurn::NotAnnounced {
+        due.retain(|id| state.last_turns_due.contains(id));
+    }
+    state.round_turns_due = due;
 }
