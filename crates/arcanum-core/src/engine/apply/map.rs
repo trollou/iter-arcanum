@@ -22,6 +22,10 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                 turn_order: (0..config.heroes.len())
                     .filter_map(|i| u8::try_from(i).ok().map(PlayerId))
                     .collect(),
+                // Spec #192 : un nom par joueur, vide s'il manque.
+                player_names: (0..config.heroes.len())
+                    .map(|i| config.player_names.get(i).cloned().unwrap_or_default())
+                    .collect(),
                 scenario: Some(config.scenario.for_players(config.heroes.len())),
                 turn: 1,
                 round: 1,

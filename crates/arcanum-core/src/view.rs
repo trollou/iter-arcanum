@@ -544,8 +544,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         turn_order: state.turn_order().to_vec(),
         current_player: pending_decision(state).map(|decision| decision.player),
         final_scores: final_scores(state),
-        player_names: Vec::new(),
-        round_announced_by: None,
+        player_names: state.player_names().to_vec(),
+        round_announced_by: state.round_announced_by(),
     }
 }
 
