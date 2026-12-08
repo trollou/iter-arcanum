@@ -275,9 +275,13 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
         actions.extend(end_turn_actions(state, player));
         return actions;
     }
+    // Spec #191 (MKUE p. 7, 8.e) : sur la case d'un autre joueur, aucune action du site ni défi.
+    let shared = p
+        .figure
+        .is_some_and(|figure| other_player_on(state, player, figure));
     // Spec 041 (Q1) : le pillage, en tête, avant toute autre chose du tour.
     let mut actions = Vec::new();
-    if can_plunder(state, player) {
+    if !shared && can_plunder(state, player) {
         actions.push(Action::PlunderVillage);
     }
     actions.extend(card_actions(state, player));
@@ -302,18 +306,19 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
             .into_iter()
             .map(|position| Action::Explore { position }),
     );
-    if interaction_site(state, player).is_some() {
+    if !shared && interaction_site(state, player).is_some() {
         actions.push(Action::Interact);
     }
-    if burnable_monastery(state, player).is_some() {
+    if !shared && burnable_monastery(state, player).is_some() {
         actions.push(Action::BurnMonastery);
     }
-    if enterable_adventure_site(state, player).is_some() {
+    if !shared && enterable_adventure_site(state, player).is_some() {
         actions.push(Action::EnterAdventureSite);
     }
     // Spec 045 : l'offrande à l'autel, une action par paiement ; une ruine a un autel ou des
     // ennemis, jamais les deux.
-    if let Some((_, color)) = tribute_altar(state, player)
+    if !shared
+        && let Some((_, color)) = tribute_altar(state, player)
         && let Some(p) = state.player(player)
     {
         actions.extend(
@@ -322,7 +327,9 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
                 .map(|mana| Action::PayAltarTribute { mana }),
         );
     }
-    actions.extend(engaging_actions(state, player));
+    if !shared {
+        actions.extend(engaging_actions(state, player));
+    }
     actions.extend(keep_die_action(p));
     actions.extend(right_moment_action(p));
     actions.extend(long_night_action(p));
@@ -463,6 +470,11 @@ pub(super) fn affordable_moves(state: &GameState, player: PlayerId) -> Vec<(Hex,
         .into_iter()
         // MKUE p. 7, 4.b : pas d'entrée sur la case d'un ennemi errant (spec 030).
         .filter(|to| !rampaging.contains(to))
+        // Spec #191 (MKUE p. 12, 1, note ; Compendium, *Combat* S32 (a)) : pas de pas qui
+        // provoque vers la case d'un autre joueur.
+        .filter(|&to| {
+            !other_player_on(state, player, to) || provoked(figure, to, &rampaging).is_empty()
+        })
         .filter_map(|to| {
             let space = state.map.space(to)?;
             match move_cost(space, &rules) {

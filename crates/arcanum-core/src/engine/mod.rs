@@ -534,6 +534,21 @@ pub(crate) fn is_fortified_site(state: &GameState, hex: Hex) -> bool {
     )
 }
 
+/// Spec #191 (MKUE p. 7, 8.a à 8.e) : la figurine d'un autre joueur que `player` est sur cette
+/// case, hors du portail, qui en accueille plusieurs (8.d).
+pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    let portal = matches!(
+        state.map.space(hex).and_then(|space| space.feature),
+        Some(Feature::Site(Site::Portal))
+    );
+    !portal
+        && state
+            .players
+            .iter()
+            .enumerate()
+            .any(|(i, p)| i != usize::from(player.0) && p.figure == Some(hex))
+}
+
 /// Vrai si cette case porte une cité (spec 062).
 pub(crate) fn is_city(state: &GameState, hex: Hex) -> bool {
     matches!(
