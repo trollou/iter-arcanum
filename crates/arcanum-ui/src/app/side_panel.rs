@@ -477,7 +477,7 @@ impl IterArcanumApp {
                     .tex_manager()
                     .read()
                     .meta(texture)
-                    .map(|meta| meta.size);
+                    .map(|meta| meta.resolution);
                 let figure = standing_image_rect(rect, size);
                 ui.painter()
                     .image(texture, figure, full_uv(), Color32::WHITE);

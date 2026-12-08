@@ -45,14 +45,14 @@ pub fn render_icon(svg: &[u8], size: u32) -> Result<IconData, IconError> {
     let image = egui_extras::image::load_svg_bytes_with_size(svg, hint, &Default::default())
         .map_err(IconError::Svg)?;
     let rgba = image
-        .pixels
+        .pixels()
         .iter()
         .flat_map(|pixel| pixel.to_srgba_unmultiplied())
         .collect();
     Ok(IconData {
         rgba,
-        width: image.size[0] as u32,
-        height: image.size[1] as u32,
+        width: image.resolution()[0] as u32,
+        height: image.resolution()[1] as u32,
     })
 }
 
