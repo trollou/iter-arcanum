@@ -775,6 +775,8 @@ impl GameSession {
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
             screen.hand.clear();
+            // C19 : le choix de la tactique attend « Voir ma main ».
+            screen.tactic_choice = None;
             screen.hand_over = Some(hand_over_screen(&self.view(), player, catalog));
         }
         screen
@@ -1474,7 +1476,7 @@ impl GameSession {
         // Menu agissent encore.
         if self.hand_over().is_some() {
             match shortcut {
-                Shortcut::Confirm => self.command(Command::RevealHand),
+                Shortcut::Confirm | Shortcut::RevealHand => self.command(Command::RevealHand),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
                 _ => {}

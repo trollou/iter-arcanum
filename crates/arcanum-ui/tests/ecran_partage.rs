@@ -1071,7 +1071,10 @@ fn two_players_hand_over_round_trip() {
             );
         }
         client.command(Command::SelectTactic(tactic));
-        client.command(window.take.command.expect("Prendre"));
+        let take = game_screen(&client)
+            .tactic_choice
+            .map(|window| window.take.command);
+        client.command(take.flatten().expect("Prendre"));
         client.run_frame();
     }
     // Un tour de chacun : Sam (Lève-tôt), puis Léa.

@@ -47,7 +47,14 @@ pub(super) fn tactic_window(
                 text: tactic_text(tactic, catalog),
                 selected: selected.is_some_and(|(chosen, _)| chosen == tactic),
                 select: (slot == TacticSlot::Available).then_some(Command::SelectTactic(tactic)),
-                taken_by: None,
+                // Spec #192 (C19) : « Prise par Léa ».
+                taken_by: match slot {
+                    TacticSlot::Taken(player) if player != view.player => Some(catalog.format(
+                        "tactic.taken_by",
+                        &[("name", &super::display_name(view, player, catalog))],
+                    )),
+                    _ => None,
+                },
             }),
         };
     }

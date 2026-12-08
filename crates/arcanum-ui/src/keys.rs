@@ -51,7 +51,7 @@ const fn bind(key: Key, modifier: KeyModifier, shortcut: Shortcut) -> KeyBinding
 }
 
 /// Les touches du jeu (`docs/raccourcis.md`).
-pub const KEY_BINDINGS: [KeyBinding; 27] = [
+pub const KEY_BINDINGS: [KeyBinding; 28] = [
     // Spec 024 et 065 : Ctrl+Z, Ctrl+S, Ctrl+O, Ctrl+N.
     bind(Key::Z, KeyModifier::Ctrl, Shortcut::Undo),
     bind(Key::S, KeyModifier::Ctrl, Shortcut::Save),
@@ -87,6 +87,8 @@ pub const KEY_BINDINGS: [KeyBinding; 27] = [
     bind(Key::ArrowDown, KeyModifier::None, Shortcut::NextChoice),
     bind(Key::ArrowLeft, KeyModifier::None, Shortcut::PreviousStep),
     bind(Key::ArrowRight, KeyModifier::None, Shortcut::NextStep),
+    // Spec #192 : Espace, « Voir ma main » du bandeau de passage (Entrée aussi).
+    bind(Key::Space, KeyModifier::None, Shortcut::RevealHand),
 ];
 
 /// Le libellé d'une touche de la table : « Ctrl+Z » (« Cmd+Z » sous macOS), « Entrée », « O », « 2 ».

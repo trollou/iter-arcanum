@@ -2,8 +2,8 @@
 //! fin avec le décompte final.
 
 use arcanum_core::{
-    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerView,
-    ScenarioEnd,
+    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerStanding,
+    PlayerView, ScenarioEnd, Standings,
 };
 use arcanum_i18n::Catalog;
 
@@ -155,10 +155,126 @@ pub(crate) fn score_lines(score: &FinalScore, catalog: &Catalog) -> Vec<String> 
 
 /// La fenêtre de fin, quand la partie est terminée et que le scénario a un décompte.
 pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<ScoreWindow> {
+    // Spec #192 (C23) : à plusieurs, le vainqueur et le tableau de chacun.
+    if super::several(view)
+        && let (Some(standings), Some(reason)) = (&view.final_scores, view.game_end)
+        && let Some(first) = standings.players.first()
+    {
+        return Some(ScoreWindow {
+            winner: Some(winner_line(view, standings, catalog)),
+            table: Some(score_table(view, standings, catalog)),
+            lines: Vec::new(),
+            total: String::new(),
+            outcome: None,
+            ..solo_window(first.score, reason, catalog)
+        });
+    }
     let score = view.final_score?;
     let reason = view.game_end?;
+    Some(solo_window(score, reason, catalog))
+}
+
+/// Spec #192 (C23) : « Victoire de Léa (Arythea) », ou « Victoire partagée : … » à égalité.
+fn winner_line(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> String {
+    let names: Vec<String> = standings
+        .winners
+        .iter()
+        .map(|&player| super::name_with_hero(view, player, catalog))
+        .collect();
+    match names.as_slice() {
+        [one] => catalog.format("score.winner", &[("player", one)]),
+        _ => catalog.format("score.shared_victory", &[("players", &names.join(", "))]),
+    }
+}
+
+/// Le titre d'une ligne du décompte : son libellé sans ses parenthèses de compte ni ses points
+/// (« Le Collectionneur (…) : {points} » donne « Le Collectionneur »).
+fn row_label(line: &str) -> String {
+    line.split(['(', ':'])
+        .next()
+        .unwrap_or(line)
+        .trim()
+        .to_string()
+}
+
+/// Spec #192 (C23) : une colonne par joueur dans l'ordre des places (à égalité, l'ordre du tour) ;
+/// Gloire, les six Hauts Faits avec leur titre (MKUE p. 15), puis le total (MKUE p. 18).
+fn score_table(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> ScoreTable {
+    let mut players: Vec<&PlayerStanding> = standings.players.iter().collect();
+    players.sort_by_key(|standing| std::cmp::Reverse(standing.total));
+    // Les libellés seuls servent : les points de n'importe quel joueur conviennent.
+    let labels = players
+        .first()
+        .map(|standing| score_lines(&standing.score, catalog))
+        .unwrap_or_default();
+    let mut rows = vec![ScoreTableRow {
+        label: labels
+            .first()
+            .map(|line| row_label(line))
+            .unwrap_or_default(),
+        cells: players
+            .iter()
+            .map(|standing| standing.score.fame.to_string())
+            .collect(),
+    }];
+    rows.extend(Achievement::ALL.into_iter().zip(labels.iter().skip(1)).map(
+        |(achievement, label)| {
+            ScoreTableRow {
+                label: row_label(label),
+                cells: players
+                    .iter()
+                    .map(|standing| achievement_cell(standing, achievement, catalog))
+                    .collect(),
+            }
+        },
+    ));
+    rows.push(ScoreTableRow {
+        label: row_label(&catalog.text("score.total")),
+        cells: players
+            .iter()
+            .map(|standing| standing.total.to_string())
+            .collect(),
+    });
+    ScoreTable {
+        columns: players
+            .iter()
+            .map(|standing| super::name_with_hero(view, standing.player, catalog))
+            .collect(),
+        rows,
+    }
+}
+
+/// « 3 », ou « 3 (titre +3) » quand le joueur a le titre de ce Haut Fait.
+fn achievement_cell(
+    standing: &PlayerStanding,
+    achievement: Achievement,
+    catalog: &Catalog,
+) -> String {
+    let points = standing.score.points(achievement).to_string();
+    match standing
+        .titles
+        .iter()
+        .find(|(title, _)| *title == achievement)
+    {
+        Some((_, bonus)) => {
+            let bonus = if *bonus > 0 {
+                format!("+{bonus}")
+            } else {
+                format!("\u{2212}{}", bonus.unsigned_abs())
+            };
+            catalog.format(
+                "score.title_bonus",
+                &[("points", &points), ("bonus", &bonus)],
+            )
+        }
+        None => points,
+    }
+}
+
+/// La fenêtre de fin du solo (spec 063).
+fn solo_window(score: FinalScore, reason: GameEndReason, catalog: &Catalog) -> ScoreWindow {
     let lines = score_lines(&score, catalog);
-    Some(ScoreWindow {
+    ScoreWindow {
         title: catalog.text("score.title"),
         reason: catalog.text(match reason {
             GameEndReason::CityRevealed => "score.reason.city_revealed",
@@ -194,7 +310,7 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
             shortcut: None,
         },
         scores: super::scores_button(catalog),
-    })
+    }
 }
 
 /// Bouton « Score final » du panneau, quand la fenêtre de fin est fermée.

@@ -74,9 +74,32 @@ pub struct BoardPlayer {
 }
 
 /// Spec #192 (C21) : les autres joueurs de la vue, pour leurs figurines, drapeaux et infobulles.
-pub fn board_players(_view: &arcanum_core::PlayerView, _catalog: &Catalog) -> Vec<BoardPlayer> {
-    Vec::new()
+pub fn board_players(view: &arcanum_core::PlayerView, catalog: &Catalog) -> Vec<BoardPlayer> {
+    view.opponents
+        .iter()
+        .filter_map(|other| {
+            Some(BoardPlayer {
+                player: other.player,
+                hero: other.hero?,
+                figure: other.figure,
+                label: crate::screen::name_with_hero(view, other.player, catalog),
+            })
+        })
+        .collect()
 }
+
+/// Spec #192 (C21) : le héros du propriétaire d'un drapeau ; un autre joueur s'il en est un,
+/// sinon le joueur de la vue.
+fn owner_hero(input: &BoardInput<'_>, owner: Option<PlayerId>) -> Option<Hero> {
+    owner
+        .and_then(|owner| input.others.iter().find(|other| other.player == owner))
+        .map(|other| other.hero)
+        .or(input.hero)
+}
+
+/// Spec #192 (C21) : décalage vers la gauche de la `place`-ième figurine d'une case, pour que
+/// plusieurs figurines s'y tiennent côte à côte.
+const FIGURE_SPACING: f32 = 0.42;
 
 /// Ce dont l'écran du plateau a besoin, sans egui.
 pub struct BoardInput<'a> {
@@ -550,12 +573,18 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
             // Spec 043, C38b : le drapeau du héros (en solo, le seul à poser des Boucliers),
             // planté à gauche du site, hors de la figurine (issue privée 292).
             // Spec 062 : une cité conquise aussi.
+            // Spec #192 (C21) : le drapeau du héros de son propriétaire.
+            let owner = input
+                .shields
+                .get(&hex)
+                .copied()
+                .or_else(|| input.cities.get(&hex).and_then(|city| city.leader));
             if (input.shields.contains_key(&hex)
                 || input
                     .cities
                     .get(&hex)
                     .is_some_and(|city| city.is_conquered()))
-                && let Some(hero) = input.hero
+                && let Some(hero) = owner_hero(input, owner)
             {
                 overlays.push(Overlay::standing(
                     hex,
@@ -594,6 +623,24 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     rect,
                     hero_figure_image(hero),
                     hero_color(hero),
+                ));
+            }
+            // Spec #192 (C21) : les figurines des autres joueurs, à gauche de celle du joueur.
+            let mine = usize::from(input.figure == Some(hex) && input.hero.is_some());
+            for (index, other) in input
+                .others
+                .iter()
+                .filter(|other| other.figure == Some(hex))
+                .enumerate()
+            {
+                let place = (mine + index) as f32;
+                let foot = HERO.0 - vec2(FIGURE_SPACING * place, 0.0);
+                overlays.push(Overlay::standing(
+                    hex,
+                    OverlayKind::Figure,
+                    standing(hex, (foot, HERO.1)),
+                    hero_figure_image(other.hero),
+                    hero_color(other.hero),
                 ));
             }
             // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
@@ -1587,6 +1634,14 @@ fn hover_lines(
     if input.figure == Some(hex) {
         lines.push(catalog.text("board.hover.hero"));
     }
+    // Spec #192 (C21) : « Sam (Tovak) » pour chaque autre joueur sur la case.
+    lines.extend(
+        input
+            .others
+            .iter()
+            .filter(|other| other.figure == Some(hex))
+            .map(|other| other.label.clone()),
+    );
     // Issue #113 : une case d'ennemi errant se reconnaît au jeton, sans ligne de plus.
     if let Some(movement) = input.movement.filter(|_| rampaging.is_none()) {
         lines.extend(move_lines(input, routes, movement, hex, content, catalog));

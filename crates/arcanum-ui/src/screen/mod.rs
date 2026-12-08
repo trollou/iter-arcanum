@@ -47,6 +47,7 @@ mod source;
 mod spells;
 mod tactics;
 mod text;
+mod turn_order;
 mod types;
 mod units;
 
@@ -80,7 +81,9 @@ pub(crate) use panels::choosing_card;
 pub use panels::discard_window;
 use panels::*;
 use play_area::*;
-pub(crate) use players::{display_name, hero_of, player_name, several};
+pub(crate) use players::{
+    display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
+};
 use ritual::*;
 use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
@@ -100,6 +103,7 @@ use tactics::*;
 pub use text::effect_text;
 use text::*;
 pub(crate) use text::{card_effect_texts, card_strong_text};
+use turn_order::turn_order_section;
 pub use types::*;
 use units::*;
 
@@ -666,10 +670,11 @@ pub fn game_screen(
         hand_over: None,
         title: catalog.text("app.title"),
         // Spec 075 : la figurine debout du héros, comme sur le plateau (retour de Mathieu).
+        // Spec #192 (C15) : « Léa · Arythea » à plusieurs.
         portrait: view.hero.map(|hero| HeroPortrait {
             image: hero_figure_image(hero),
             fallback: hero_color(hero),
-            name: catalog.text(hero.label_key()),
+            name: name_and_hero(view, view.player, hero, catalog),
         }),
         last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
@@ -817,7 +822,7 @@ pub fn game_screen(
         tactic: tactic_line(view, legal_actions, catalog),
         dummy: dummy_section(view, catalog),
         round_order: round_order_line(view, catalog),
-        turn_order: None,
+        turn_order: turn_order_section(view, catalog),
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

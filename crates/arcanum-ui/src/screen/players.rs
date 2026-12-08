@@ -38,3 +38,35 @@ pub(crate) fn player_name(view: &PlayerView, player: PlayerId) -> &str {
         .get(usize::from(player.0))
         .map_or("", String::as_str)
 }
+
+/// Spec #192 (C15, L3) : « Léa · Arythea » à plusieurs, le héros seul en solo.
+pub(crate) fn name_and_hero(
+    view: &PlayerView,
+    player: PlayerId,
+    hero: Hero,
+    catalog: &Catalog,
+) -> String {
+    let hero = catalog.text(hero.label_key());
+    if !several(view) {
+        return hero;
+    }
+    catalog.format(
+        "player.name_hero",
+        &[
+            ("name", &display_name(view, player, catalog)),
+            ("hero", &hero),
+        ],
+    )
+}
+
+/// Spec #192 (C21, C23) : « Léa (Arythea) ».
+pub(crate) fn name_with_hero(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> String {
+    let name = display_name(view, player, catalog);
+    match hero_of(view, player) {
+        Some(hero) => catalog.format(
+            "player.name_with_hero",
+            &[("name", &name), ("hero", &catalog.text(hero.label_key()))],
+        ),
+        None => name,
+    }
+}
