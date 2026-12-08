@@ -585,6 +585,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         },
         heroes: vec![form.hero],
         dummy_hero: dummy_hero(form),
+        player_names: Vec::new(),
     }
 }
 

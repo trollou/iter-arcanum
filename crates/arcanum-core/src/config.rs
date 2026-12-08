@@ -22,6 +22,10 @@ pub struct GameConfig {
     /// d'avant : au hasard.
     #[serde(default)]
     pub dummy_hero: DummyHeroChoice,
+    /// Spec #192 (D2) : les noms des joueurs, dans l'ordre de `heroes` ; un nom vide ou absent
+    /// s'affiche « Joueur n ». Les noms n'entrent dans aucun tirage (C2).
+    #[serde(default)]
+    pub player_names: Vec<String>,
 }
 
 /// Le plus de joueurs d'une partie (MKUE p. 3, jeu de base).
@@ -52,6 +56,7 @@ impl GameConfig {
             scenario,
             heroes: vec![hero],
             dummy_hero: DummyHeroChoice::default(),
+            player_names: Vec::new(),
         }
     }
 

@@ -192,6 +192,7 @@ fn reputation_starts_at_zero() {
             scenario,
             heroes: vec![Hero::Norowas],
             dummy_hero: Default::default(),
+            player_names: Vec::new(),
         };
         let state = new_game(&config, &mut config.rngs())
             .iter()

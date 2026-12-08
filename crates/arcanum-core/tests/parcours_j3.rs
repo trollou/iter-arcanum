@@ -40,6 +40,7 @@ fn config(seed: u64) -> GameConfig {
         // Le héros de la partie lancée par l'interface, comme les 019 et 028.
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

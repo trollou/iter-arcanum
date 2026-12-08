@@ -31,6 +31,7 @@ fn config(seed: u64) -> GameConfig {
         // Le héros par défaut de l'écran de nouvelle partie (spec 065).
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

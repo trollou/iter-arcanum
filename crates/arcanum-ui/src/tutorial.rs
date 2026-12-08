@@ -19,6 +19,7 @@ pub fn tutorial_config() -> GameConfig {
         scenario: Scenario::first_reconnaissance().without_dummy(),
         heroes: vec![TUTORIAL_HERO],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

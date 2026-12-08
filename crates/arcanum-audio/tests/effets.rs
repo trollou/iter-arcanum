@@ -134,6 +134,7 @@ fn table() -> Vec<(PlayerEvent, Option<Cue>)> {
                     scenario: Scenario::first_reconnaissance(),
                     heroes: vec![Hero::Arythea],
                     dummy_hero: Default::default(),
+                    player_names: Vec::new(),
                 },
             },
             Some(Cue::Rooster),
