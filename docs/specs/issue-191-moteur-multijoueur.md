@@ -278,3 +278,5 @@ Aucune.
   (MKUE p. 16) ; suite dans l'issue #206.
 - **D3 — Forteresse d'un autre joueur présent** : entrée refusée.
 - **D4 — Bac à sable** : reste à un joueur.
+- **C4 corrigé** (Mathieu, 2026-12-08) : 9 compétences par joueur, et non 10 (11 jetons moins la coopérative
+  et la compétitive, D2).
