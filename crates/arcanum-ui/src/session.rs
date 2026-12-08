@@ -4,8 +4,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use arcanum_core::{
-    Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hex,
-    InProgress, PlayerId, PlayerView, UndoStatus, view,
+    Action, BasicColor, CardId, CardPlay, DieSetting, Event, GameConfig, GameRunner, Hero, Hex,
+    InProgress, PlayerId, PlayerView, UndoStatus, pending_decision, view,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{
@@ -84,7 +84,6 @@ enum Phase {
 /// Partie en cours vue par l'UI : la boucle, la poignée de l'humain et l'état d'avancement.
 pub struct GameSession {
     runner: GameRunner,
-    human: HumanHandle,
     /// Spec #192 : une poignée par joueur humain, indice = `PlayerId`.
     humans: Vec<HumanHandle>,
     /// Spec #192 : le dernier joueur qui a demandé sa main (« Voir ma main ») ; pas sauvegardé.
@@ -149,8 +148,9 @@ pub struct GameSession {
 impl GameSession {
     /// Partie solo avec le joueur humain.
     pub fn new(config: GameConfig) -> Self {
-        let (player, human) = human_player();
-        Self::with_runner(GameRunner::new(config, vec![Box::new(player)]), human)
+        // Spec #192 : un joueur humain par héros, dans l'ordre du choix.
+        let (seats, humans) = human_seats(config.heroes.len());
+        Self::with_runner_players(GameRunner::new(config, seats), humans)
     }
 
     pub fn with_runner(runner: GameRunner, human: HumanHandle) -> Self {
@@ -161,10 +161,8 @@ impl GameSession {
     pub fn with_runner_players(runner: GameRunner, humans: Vec<HumanHandle>) -> Self {
         let runner_len = runner.log().len();
         let game_id = fresh_game_id(&runner);
-        let human = humans[0].clone();
         Self {
             runner,
-            human,
             humans,
             revealed: None,
             phase: Phase::Playing,
@@ -228,7 +226,7 @@ impl GameSession {
     /// la situation est vraie. Rien sur l'écran de fin (L3).
     fn refresh_explanation(&mut self) {
         // Partie chargée pas encore avancée : la recherche attend la décision (run_frame).
-        if self.human.pending().is_none() {
+        if self.pending().is_none() {
             self.explanation_checked = None;
             return;
         }
@@ -296,7 +294,7 @@ impl GameSession {
     /// de nouvelle partie (spec 065).
     pub fn from_save(path: &Path) -> Result<Self, LoadError> {
         let resumed = resume(path)?;
-        let mut session = Self::with_runner(resumed.runner, resumed.human);
+        let mut session = Self::with_runner_players(resumed.runner, resumed.humans);
         session.autosaved_len = Some(session.runner.log().len());
         session.game_id = resumed.game_id;
         session.played = Duration::from_secs(resumed.played_seconds);
@@ -321,7 +319,7 @@ impl GameSession {
             };
             let finished = match done {
                 Some(done) => done(&self.view()),
-                None => self.tutorial_played && self.human.pending().is_some(),
+                None => self.tutorial_played && self.pending().is_some(),
             };
             if !finished {
                 return;
@@ -500,9 +498,11 @@ impl GameSession {
             self.record_score();
             return false;
         }
+        // Spec #192 (C22) : le trajet et la disparition des ennemis suivent le joueur de l'écran.
+        let player = self.screen_player();
         let state = self.runner.state();
         self.departure
-            .note_board(self.runner.log().len(), || view(state, PlayerId::SOLO));
+            .note_board(self.runner.log().len(), || view(state, player));
         let again = match run_frame(&mut self.runner).outcome {
             FrameOutcome::Waiting => false,
             FrameOutcome::StepLimitReached => true,
@@ -515,8 +515,8 @@ impl GameSession {
                 false
             }
         };
-        self.record_walk();
-        self.departure.scan(self.runner.log().entries());
+        self.record_walk(player);
+        self.departure.scan(self.runner.log().entries(), player);
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -567,7 +567,7 @@ impl GameSession {
     }
 
     /// Relève les pas de la figurine joués depuis le dernier `Play` (spec 075, C35).
-    fn record_walk(&mut self) {
+    fn record_walk(&mut self, walker: PlayerId) {
         let Some(from) = self.walk_log_from else {
             return;
         };
@@ -581,7 +581,7 @@ impl GameSession {
             if let Event::HeroMoved {
                 player, from, to, ..
             } = entry.event
-                && player == PlayerId::SOLO
+                && player == walker
             {
                 if path.is_empty() {
                     path.push(from);
@@ -664,7 +664,8 @@ impl GameSession {
                 self.autosaved_len = Some(resumed.runner.log().len());
                 self.runner = resumed.runner;
                 self.log_epoch += 1;
-                self.human = resumed.human;
+                self.humans = resumed.humans;
+                self.revealed = None;
                 self.game_id = resumed.game_id;
                 self.played = Duration::from_secs(resumed.played_seconds);
                 // Spec #156, L2 : le tutoriel suit sa partie.
@@ -768,6 +769,11 @@ impl GameSession {
         }
         if let Some(menu) = &mut screen.site_menu {
             menu.open = !self.site_menu_folded;
+        }
+        // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
+        if let Some(player) = self.hand_over() {
+            screen.hand.clear();
+            screen.hand_over = Some(hand_over_screen(&self.view(), player, catalog));
         }
         screen
     }
@@ -956,27 +962,80 @@ impl GameSession {
             )
     }
 
+    /// Spec #192 (C17, D5, L6) : pendant le bandeau de passage, seuls « Voir ma main » et le Menu
+    /// agissent (sauvegarder, charger, nouvelle partie, quitter, préférences, plateau).
+    fn blocked_by_hand_over(&self, command: Command) -> bool {
+        self.hand_over().is_some()
+            && !matches!(
+                command,
+                Command::RevealHand
+                    | Command::Save
+                    | Command::OpenLoad
+                    | Command::Load(_)
+                    | Command::CloseLoad
+                    | Command::OpenNewGame
+                    | Command::OpenAbout
+                    | Command::OpenPreferences
+                    | Command::OpenScores
+                    | Command::Quit
+                    | Command::Recenter
+                    | Command::ToggleFullscreen
+            )
+    }
+
     /// Actions légales du moteur, sans le filtre du tutoriel.
     fn engine_legal_actions(&self) -> Vec<Action> {
-        match (self.phase, self.human.pending()) {
+        if self.hand_over().is_some() {
+            return Vec::new();
+        }
+        match (self.phase, self.pending()) {
             (Phase::Playing, Some(request)) => request.legal_actions,
             _ => Vec::new(),
         }
     }
 
-    /// Spec #192 : le joueur dont l'écran montre la vue.
+    /// Spec #192 : le joueur dont l'écran montre la vue, celui dont c'est le tour ou le choix ; la
+    /// partie finie, celui du dernier tour (L5) ; en solo, `PlayerId::SOLO`.
     pub fn screen_player(&self) -> PlayerId {
-        PlayerId::SOLO
+        if let Some(decision) = pending_decision(self.runner.state()) {
+            return decision.player;
+        }
+        self.runner
+            .log()
+            .entries()
+            .iter()
+            .rev()
+            .find_map(|entry| match entry.event {
+                Event::TurnStarted { player, .. } => Some(player),
+                _ => None,
+            })
+            .unwrap_or(PlayerId::SOLO)
     }
 
-    /// Spec #192 : le joueur dont le bandeau de passage cache la main, s'il y en a un.
+    /// Spec #192 (C17, C20, L5) : à plusieurs, partie en cours, le joueur de l'écran tant qu'il n'a
+    /// pas demandé sa main.
     pub fn hand_over(&self) -> Option<PlayerId> {
-        None
+        let player = self.screen_player();
+        let shown = self.humans.len() > 1
+            && self.phase == Phase::Playing
+            && pending_decision(self.runner.state()).is_some()
+            && self.revealed != Some(player);
+        shown.then_some(player)
+    }
+
+    /// Spec #192 : la poignée du joueur de l'écran.
+    fn human(&self) -> Option<&HumanHandle> {
+        self.humans.get(usize::from(self.screen_player().0))
+    }
+
+    /// La demande en cours adressée au joueur de l'écran.
+    fn pending(&self) -> Option<crate::HumanRequest> {
+        self.human().and_then(HumanHandle::pending)
     }
 
     /// La vue du joueur humain, jamais l'état complet.
     pub fn view(&self) -> PlayerView {
-        view(self.runner.state(), PlayerId::SOLO)
+        view(self.runner.state(), self.screen_player())
     }
 
     /// Exécute le bouton cliqué.
@@ -986,7 +1045,7 @@ impl GameSession {
         {
             return;
         }
-        if self.blocked_by_explanation(command) {
+        if self.blocked_by_hand_over(command) || self.blocked_by_explanation(command) {
             return;
         }
         // Spec 075, C30 : le menu du site se rouvre à l'interaction suivante.
@@ -1025,7 +1084,9 @@ impl GameSession {
                 };
                 self.tutorial_played = self.tutorial.is_some();
                 self.walk_log_from = Some(self.runner.log().len());
-                self.human.submit(index);
+                if let Some(human) = self.human() {
+                    human.submit(index);
+                }
             }
             Command::Undo => {
                 if !self.in_mode() && !self.guided() && self.runner.undo().is_ok() {
@@ -1110,7 +1171,11 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
-            Command::RevealHand => {}
+            Command::RevealHand => {
+                if let Some(player) = self.hand_over() {
+                    self.revealed = Some(player);
+                }
+            }
             // Fenêtre de nouvelle partie : traitée par `ClientSession` (spec 065).
             Command::OpenNewGame
             | Command::ChooseHero(_)
@@ -1398,6 +1463,17 @@ impl GameSession {
         if self.load_entries.is_some() {
             if shortcut == Shortcut::Cancel {
                 self.command(Command::CloseLoad);
+            }
+            return;
+        }
+        // Spec #192 (C17, C18) : pendant le bandeau, Entrée montre la main ; seules les touches du
+        // Menu agissent encore.
+        if self.hand_over().is_some() {
+            match shortcut {
+                Shortcut::Confirm => self.command(Command::RevealHand),
+                Shortcut::Save => self.command(Command::Save),
+                Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                _ => {}
             }
             return;
         }
@@ -1720,9 +1796,9 @@ impl GameSession {
     }
 }
 
-/// Relit une sauvegarde et reprend sa partie avec un joueur humain neuf.
 /// La ligne du tableau des scores d'une partie finie avec un décompte (spec #74) ; `None` sinon
-/// (bac à sable, Q1). Seul le joueur humain de ce poste a une ligne (Q5), première place en solo.
+/// (bac à sable, Q1). Les joueurs humains de ce poste ont chacun une ligne (Q5), première place en
+/// solo ; à plusieurs, leur nom, leur total et leur place (spec #192, C5).
 fn score_record(
     view: &PlayerView,
     game_id: &GameId,
@@ -1730,8 +1806,19 @@ fn score_record(
     played_seconds: u64,
 ) -> Option<ScoreRecord> {
     view.game_end?;
-    let score = view.final_score?;
     let scenario = view.scenario.as_ref()?.id();
+    if let Some(standings) = &view.final_scores {
+        return Some(ScoreRecord {
+            game_id: game_id.clone(),
+            ended_at,
+            scenario,
+            played_seconds,
+            dummy_hero: None,
+            outcome: None,
+            players: standing_lines(view, standings),
+        });
+    }
+    let score = view.final_score?;
     let hero = view.hero?;
     Some(ScoreRecord {
         game_id: game_id.clone(),
@@ -1756,10 +1843,86 @@ fn score_record(
     })
 }
 
+/// Spec #192, C5 : une ligne par joueur, dans l'ordre du décompte ; sa place est 1 + le nombre de
+/// joueurs au total strictement plus grand.
+fn standing_lines(
+    view: &PlayerView,
+    standings: &arcanum_core::Standings,
+) -> Vec<ScoreRecordPlayer> {
+    standings
+        .players
+        .iter()
+        .filter_map(|standing| {
+            let hero = hero_of(view, standing.player)?;
+            let ahead = standings
+                .players
+                .iter()
+                .filter(|other| other.total > standing.total)
+                .count();
+            Some(ScoreRecordPlayer {
+                name: player_name(view, standing.player).to_string(),
+                hero,
+                rank: u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
+                total: standing.total,
+                score: standing.score,
+            })
+        })
+        .collect()
+}
+
+/// Spec #192 (C17, D3) : « Sam, à vous de jouer », et « Voir ma main » (Entrée).
+fn hand_over_screen(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> crate::HandOver {
+    crate::HandOver {
+        player,
+        hero: hero_of(view, player),
+        title: catalog.format(
+            "hand_over.title",
+            &[("name", &display_name(view, player, catalog))],
+        ),
+        hint: catalog.text("hand_over.hint"),
+        reveal: Button {
+            label: catalog.text("hand_over.reveal"),
+            command: Command::RevealHand,
+            shortcut: crate::shortcut_label(Shortcut::Confirm, catalog),
+        },
+    }
+}
+
+/// Spec #192 (L4) : le nom saisi, ou « Joueur n » (sa place) s'il est vide.
+fn display_name(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> String {
+    let name = player_name(view, player).trim();
+    if name.is_empty() {
+        catalog.format(
+            "player.default_name",
+            &[("n", &(usize::from(player.0) + 1).to_string())],
+        )
+    } else {
+        name.to_string()
+    }
+}
+
+/// Spec #192 : le héros d'un joueur, lu dans la vue (le joueur de la vue ou un autre).
+fn hero_of(view: &PlayerView, player: PlayerId) -> Option<Hero> {
+    if player == view.player {
+        return view.hero;
+    }
+    view.opponents
+        .iter()
+        .find(|opponent| opponent.player == player)
+        .and_then(|opponent| opponent.hero)
+}
+
+/// Spec #192 : le nom saisi d'un joueur, vide s'il n'en a pas.
+fn player_name(view: &PlayerView, player: PlayerId) -> &str {
+    view.player_names
+        .get(usize::from(player.0))
+        .map_or("", String::as_str)
+}
+
 /// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
 struct Resumed {
     runner: GameRunner,
-    human: HumanHandle,
+    humans: Vec<HumanHandle>,
     game_id: GameId,
     played_seconds: u64,
     tutorial: Option<usize>,
@@ -1768,8 +1931,9 @@ struct Resumed {
 }
 
 fn resume(path: &Path) -> Result<Resumed, LoadError> {
-    let (player, human) = human_player();
     let game = load(path)?;
+    // Spec #192 : un joueur humain par héros de la partie sauvegardée.
+    let (seats, humans) = human_seats(game.summary.heroes.len());
     let game_id = game.game_id();
     let played_seconds = game.played_seconds;
     let tutorial = game.tutorial;
@@ -1778,15 +1942,25 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
             .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
             .collect()
     });
-    let runner = game.resume(vec![Box::new(player)])?;
+    let runner = game.resume(seats)?;
     Ok(Resumed {
         runner,
-        human,
+        humans,
         game_id,
         played_seconds,
         tutorial,
         explained,
     })
+}
+
+/// Spec #192 : `count` joueurs humains, leurs moitiés `Player` pour la boucle et leurs poignées.
+fn human_seats(count: usize) -> (Vec<Box<dyn arcanum_core::Player>>, Vec<HumanHandle>) {
+    (0..count.max(1))
+        .map(|_| {
+            let (player, human) = human_player();
+            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
+        })
+        .unzip()
 }
 
 /// « Quitter le tutoriel » de la bulle (specs #156 et #157).

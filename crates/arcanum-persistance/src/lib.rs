@@ -115,15 +115,19 @@ impl SaveGame {
     pub fn from_runner(runner: &GameRunner, saved_at: &str) -> Result<SaveGame, SaveError> {
         let state = runner.state();
         let scenario = state.scenario().ok_or(SaveError::NotStarted)?;
-        let hero = state
-            .hero(arcanum_core::PlayerId::SOLO)
-            .ok_or(SaveError::NotStarted)?;
+        // Spec #192 : les héros de tous les joueurs, dans l'ordre du choix (indice = `PlayerId`).
+        let heroes: Vec<Hero> = (0..=u8::MAX)
+            .map_while(|i| state.hero(arcanum_core::PlayerId(i)))
+            .collect();
+        if heroes.is_empty() {
+            return Err(SaveError::NotStarted);
+        }
         Ok(SaveGame {
             version: EVENT_FORMAT_VERSION,
             summary: SaveSummary {
                 saved_at: saved_at.to_string(),
                 scenario: scenario.id(),
-                heroes: vec![hero],
+                heroes,
                 round: state.round(),
                 round_limit: scenario.rounds(),
                 time_of_day: state.time_of_day(),

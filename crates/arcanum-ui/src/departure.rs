@@ -109,14 +109,14 @@ impl DepartureTracker {
 
     /// Lit les entrées nouvelles du journal : un combat qui commence garde le plateau d'avant ; un
     /// combat qui finit donne la disparition (C1 à C6).
-    pub(crate) fn scan(&mut self, entries: &[LoggedEvent]) {
+    pub(crate) fn scan(&mut self, entries: &[LoggedEvent], fighter: PlayerId) {
         for index in self.scanned..entries.len() {
             match &entries[index].event {
-                Event::CombatStarted { player, .. } if *player == PlayerId::SOLO => {
+                Event::CombatStarted { player, .. } if *player == fighter => {
                     self.combat = self.board.as_ref().map(|(_, board)| (index, board.clone()));
                 }
-                Event::CombatEnded { player } if *player == PlayerId::SOLO => {
-                    self.finish(&entries[..index]);
+                Event::CombatEnded { player } if *player == fighter => {
+                    self.finish(&entries[..index], fighter);
                 }
                 _ => {}
             }
@@ -124,7 +124,7 @@ impl DepartureTracker {
         self.scanned = entries.len();
     }
 
-    fn finish(&mut self, entries: &[LoggedEvent]) {
+    fn finish(&mut self, entries: &[LoggedEvent], fighter: PlayerId) {
         self.last = None;
         let Some((start, board)) = self.combat.take() else {
             return;
@@ -140,8 +140,8 @@ impl DepartureTracker {
             .flat_map(|entry| match &entry.event {
                 Event::EnemiesDefeated {
                     player, enemies, ..
-                } if *player == PlayerId::SOLO => enemies.clone(),
-                Event::EnemyDestroyed { player, enemy } if *player == PlayerId::SOLO => {
+                } if *player == fighter => enemies.clone(),
+                Event::EnemyDestroyed { player, enemy } if *player == fighter => {
                     vec![*enemy]
                 }
                 _ => Vec::new(),

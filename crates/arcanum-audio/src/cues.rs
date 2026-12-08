@@ -4,10 +4,14 @@ use arcanum_core::{CardPlay, PlayerEvent, PlayerId, TimeOfDay};
 
 use crate::{Cue, Outcome, SoundSituation};
 
-/// L'effet d'un événement entendu par le joueur humain, s'il en a un, et combien de fois il compte
+/// L'effet d'un événement entendu par le joueur de l'écran (`listener`, spec #192, C22), s'il en a un, et combien de fois il compte
 /// (une fois, sauf les cartes retournées par le fantôme, spec #21, C13). `situation` porte l'issue
 /// de la partie pour le jingle de fin (C29).
-pub(crate) fn cue_of(event: &PlayerEvent, situation: SoundSituation) -> Option<(Cue, usize)> {
+pub(crate) fn cue_of(
+    event: &PlayerEvent,
+    situation: SoundSituation,
+    listener: PlayerId,
+) -> Option<(Cue, usize)> {
     use PlayerEvent as E;
     if let E::DummyTurnPlayed { cards } = event {
         return (!cards.is_empty()).then_some((Cue::CardSlide, cards.len()));
@@ -68,6 +72,6 @@ pub(crate) fn cue_of(event: &PlayerEvent, situation: SoundSituation) -> Option<(
         _ => return None,
     };
     player
-        .is_none_or(|player| player == PlayerId::SOLO)
+        .is_none_or(|player| player == listener)
         .then_some((cue, 1))
 }

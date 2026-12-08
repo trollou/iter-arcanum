@@ -518,6 +518,8 @@ impl ClientSession {
         let Some(game) = &self.game else {
             return Vec::new();
         };
+        // Spec #192 (C22) : filtrés pour le joueur de l'écran.
+        let listener = game.screen_player();
         let entries = game.runner().log().entries();
         let now = HeardCursor {
             generation: self.generation,
@@ -539,8 +541,15 @@ impl ClientSession {
         self.heard = now;
         entries[from..]
             .iter()
-            .map(|entry| filter_event(&entry.event, PlayerId::SOLO))
+            .map(|entry| filter_event(&entry.event, listener))
             .collect()
+    }
+
+    /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; `PlayerId::SOLO` sans partie.
+    pub fn screen_player(&self) -> PlayerId {
+        self.game
+            .as_ref()
+            .map_or(PlayerId::SOLO, GameSession::screen_player)
     }
 
     /// Spec 081 : la situation sonore de l'écran (C10, C11).
