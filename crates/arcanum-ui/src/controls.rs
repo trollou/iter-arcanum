@@ -139,7 +139,7 @@ pub fn load_window_screen(entries: &[SaveEntry], catalog: &Catalog) -> LoadWindo
                         &[
                             ("date", &date),
                             ("scenario", &catalog.text(summary.scenario.label_key())),
-                            ("hero", &catalog.text(summary.hero.label_key())),
+                            ("hero", &heroes_text(summary, catalog)),
                             ("line", &turn_line(summary, catalog)),
                         ],
                     ),
@@ -202,13 +202,23 @@ fn turn_line(summary: &SaveSummary, catalog: &Catalog) -> String {
 
 /// Résumé d'une sauvegarde sans sa date (spec 065, « Continuer ») : les champs de `load.entry`
 /// qui suivent la date, dans le même ordre.
+/// Spec #192 : les héros de la sauvegarde, joints par « , » (« Arythea, Tovak »).
+fn heroes_text(summary: &SaveSummary, catalog: &Catalog) -> String {
+    summary
+        .heroes
+        .iter()
+        .map(|hero| catalog.text(hero.label_key()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
 pub(crate) fn summary_without_date(summary: &SaveSummary, catalog: &Catalog) -> String {
     let entry = catalog.format(
         "load.entry",
         &[
             ("date", ""),
             ("scenario", &catalog.text(summary.scenario.label_key())),
-            ("hero", &catalog.text(summary.hero.label_key())),
+            ("hero", &heroes_text(summary, catalog)),
             ("line", &turn_line(summary, catalog)),
         ],
     );

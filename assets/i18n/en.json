@@ -1054,6 +1054,14 @@
       "night": "Night"
     }
   },
+  "player": {
+    "default_name": "Player {n}"
+  },
+  "hand_over": {
+    "title": "{name}, your turn",
+    "reveal": "Show my hand",
+    "hint": "Your hand stays hidden until then."
+  },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
     "extra": "Extra turn"

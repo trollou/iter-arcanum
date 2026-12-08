@@ -73,7 +73,8 @@ pub struct SaveSummary {
     /// Date et heure locales, RFC 3339, données par l'appelant (arcanum-persistance n'a pas d'horloge).
     pub saved_at: String,
     pub scenario: ScenarioId,
-    pub hero: Hero,
+    /// Spec #192 : les héros de tous les joueurs, dans l'ordre du choix.
+    pub heroes: Vec<Hero>,
     pub round: u32,
     pub round_limit: u8,
     pub time_of_day: TimeOfDay,
@@ -122,7 +123,7 @@ impl SaveGame {
             summary: SaveSummary {
                 saved_at: saved_at.to_string(),
                 scenario: scenario.id(),
-                hero,
+                heroes: vec![hero],
                 round: state.round(),
                 round_limit: scenario.rounds(),
                 time_of_day: state.time_of_day(),

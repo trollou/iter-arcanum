@@ -85,6 +85,10 @@ enum Phase {
 pub struct GameSession {
     runner: GameRunner,
     human: HumanHandle,
+    /// Spec #192 : une poignée par joueur humain, indice = `PlayerId`.
+    humans: Vec<HumanHandle>,
+    /// Spec #192 : le dernier joueur qui a demandé sa main (« Voir ma main ») ; pas sauvegardé.
+    revealed: Option<PlayerId>,
     phase: Phase,
     /// Mode choix de la carte à défausser (spec 013) ou fin du tour (spec 016), propre à l'écran.
     mode: ScreenMode,
@@ -150,11 +154,19 @@ impl GameSession {
     }
 
     pub fn with_runner(runner: GameRunner, human: HumanHandle) -> Self {
+        Self::with_runner_players(runner, vec![human])
+    }
+
+    /// Spec #192 : une partie dont chaque joueur a sa poignée humaine, dans l'ordre des héros.
+    pub fn with_runner_players(runner: GameRunner, humans: Vec<HumanHandle>) -> Self {
         let runner_len = runner.log().len();
         let game_id = fresh_game_id(&runner);
+        let human = humans[0].clone();
         Self {
             runner,
             human,
+            humans,
+            revealed: None,
             phase: Phase::Playing,
             mode: ScreenMode::Normal,
             combat: CombatChoice::default(),
@@ -952,6 +964,16 @@ impl GameSession {
         }
     }
 
+    /// Spec #192 : le joueur dont l'écran montre la vue.
+    pub fn screen_player(&self) -> PlayerId {
+        PlayerId::SOLO
+    }
+
+    /// Spec #192 : le joueur dont le bandeau de passage cache la main, s'il y en a un.
+    pub fn hand_over(&self) -> Option<PlayerId> {
+        None
+    }
+
     /// La vue du joueur humain, jamais l'état complet.
     pub fn view(&self) -> PlayerView {
         view(self.runner.state(), PlayerId::SOLO)
@@ -1088,6 +1110,7 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
+            Command::RevealHand => {}
             // Fenêtre de nouvelle partie : traitée par `ClientSession` (spec 065).
             Command::OpenNewGame
             | Command::ChooseHero(_)
@@ -1724,6 +1747,7 @@ fn score_record(
             }
         }),
         players: vec![ScoreRecordPlayer {
+            name: String::new(),
             hero,
             rank: 1,
             total: score.total(),

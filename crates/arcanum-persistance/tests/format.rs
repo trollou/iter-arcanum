@@ -24,7 +24,7 @@ fn sample() -> SaveGame {
         summary: SaveSummary {
             saved_at: "2026-01-01T00:00:00+00:00".to_string(),
             scenario: ScenarioId::Sandbox,
-            hero: Hero::Arythea,
+            heroes: vec![Hero::Arythea],
             round: 1,
             round_limit: 1,
             time_of_day: TimeOfDay::Day,

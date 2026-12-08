@@ -241,6 +241,8 @@ pub struct GameScreen {
     pub score_window: Option<ScoreWindow>,
     /// Bouton « Score final » qui rouvre la fenêtre de fin fermée ; rempli par la session.
     pub reopen_score: Option<Button>,
+    /// Spec #192 : le bandeau de passage, rempli par la session ; la main est alors vide.
+    pub hand_over: Option<HandOver>,
     /// En interaction : « Recruter : Gardes d'Utem (5) », un par unité de l'offre recrutable dans
     /// ce lieu (spec 042), grisé quand l'Influence manque (issue privée 341).
     pub recruit: Vec<PurchaseButton>,
@@ -657,6 +659,7 @@ pub fn game_screen(
     );
     let round_end_confirm = announce_prompt.clone().filter(|_| confirming);
     let mut screen = GameScreen {
+        hand_over: None,
         title: catalog.text("app.title"),
         // Spec 075 : la figurine debout du héros, comme sur le plateau (retour de Mathieu).
         portrait: view.hero.map(|hero| HeroPortrait {

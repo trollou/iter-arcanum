@@ -93,3 +93,28 @@ fn three_player_game_reloads_identically() {
     assert_eq!(reloaded.log(), straight.log());
     assert_eq!(reloaded.state(), straight.state());
 }
+
+// Spec #192, C4 : le résumé porte les trois héros dans l'ordre du choix ; les noms reviennent
+// avec la partie rechargée.
+#[test]
+fn summary_lists_all_heroes() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let config = GameConfig {
+        player_names: vec!["Léa".to_string(), "Sam".to_string(), "Max".to_string()],
+        ..config()
+    };
+    let mut original = GameRunner::new(config, seats(3));
+    advance(&mut original, 20);
+    let game =
+        SaveGame::from_runner(&original, "2026-12-08T22:00:00+01:00").expect("partie commencée");
+    assert_eq!(
+        game.summary.heroes,
+        [Hero::Arythea, Hero::Tovak, Hero::Goldyx]
+    );
+    let path = save(dir.path(), "partie", &game).expect("sauvegarde écrite");
+    let reloaded = load(&path)
+        .expect("sauvegarde lue")
+        .resume(seats(4))
+        .expect("partie reprise");
+    assert_eq!(reloaded.state().player_names(), ["Léa", "Sam", "Max"]);
+}

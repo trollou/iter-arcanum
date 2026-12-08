@@ -3017,6 +3017,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     Outcome::Failed
                 }),
                 players: vec![ScoreRecordPlayer {
+                    name: String::new(),
                     hero,
                     rank: 1,
                     total: score.total(),

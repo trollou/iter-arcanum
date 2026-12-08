@@ -782,7 +782,7 @@ fn abandoned_game_is_saved_first() {
     );
     let saved =
         arcanum_persistance::load(&dir.path().join(format!("{STEM}.json"))).expect("lisible");
-    assert_eq!(saved.summary.hero, Hero::Arythea);
+    assert_eq!(saved.summary.heroes, [Hero::Arythea]);
     assert_eq!(saved.events.len(), abandoned);
 }
 
@@ -1012,7 +1012,7 @@ fn autosave_is_kept_before_new_game() {
     let mut client = launch(Some(dir.path()));
     start(&mut client, Hero::Tovak, ScenarioId::Sandbox, "");
     let copy = arcanum_persistance::load(&dir.path().join(format!("{STEM}.json"))).expect("copie");
-    assert_eq!(copy.summary.hero, Hero::Arythea);
+    assert_eq!(copy.summary.heroes, [Hero::Arythea]);
     assert_eq!(list(dir.path()).len(), 2);
 }
 

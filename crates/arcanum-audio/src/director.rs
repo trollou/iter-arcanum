@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use arcanum_core::PlayerEvent;
+use arcanum_core::{PlayerEvent, PlayerId};
 
 use crate::cues::cue_of;
 use crate::{Ambience, AudioCommand, Cue, Fade, Music, SoundCategory, SoundSituation};
@@ -52,6 +52,11 @@ impl AudioDirector {
             preview: None,
             clicked: false,
         }
+    }
+
+    /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; seuls ses effets sonnent.
+    pub fn set_listener(&mut self, player: PlayerId) {
+        let _ = player;
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.

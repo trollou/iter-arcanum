@@ -1054,6 +1054,14 @@
       "night": "Nuit"
     }
   },
+  "player": {
+    "default_name": "Joueur {n}"
+  },
+  "hand_over": {
+    "title": "{name}, à vous de jouer",
+    "reveal": "Voir ma main",
+    "hint": "Votre main reste cachée jusque-là."
+  },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
     "extra": "Tour supplémentaire"

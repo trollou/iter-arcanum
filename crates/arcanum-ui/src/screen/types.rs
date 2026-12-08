@@ -113,6 +113,8 @@ pub enum Command {
     CancelAttack,
     /// « Voir le plateau » : fermer la fenêtre de fin (spec 063).
     CloseScore,
+    /// Spec #192 : « Voir ma main » du bandeau de passage.
+    RevealHand,
     /// « Score final » : rouvrir la fenêtre de fin.
     ReopenScore,
     /// « Nouvelle partie… » : ouvrir la fenêtre de nouvelle partie (spec 065).
@@ -881,6 +883,17 @@ pub struct InventoryLine {
     pub title: String,
     /// Une par couleur de base, dans l'ordre rouge, bleu, blanc, vert.
     pub groups: Vec<CrystalGroup>,
+}
+
+/// Spec #192 : le bandeau de passage, « Sam, à vous de jouer », qui cache la main du joueur de
+/// l'écran jusqu'à « Voir ma main ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HandOver {
+    pub player: arcanum_core::PlayerId,
+    pub hero: Option<arcanum_core::Hero>,
+    pub title: String,
+    pub hint: String,
+    pub reveal: Button,
 }
 
 /// Portrait du héros dans le panneau latéral (spec 065) : sa figurine (spec 075) et son nom.
