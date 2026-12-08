@@ -29,9 +29,9 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Zone du joueur (carte de héros, inventaire, jetons de niveau, deck, main de départ) | p. 3 *Player Area* | 012, 013 |
 | Manche de Jour ou de Nuit, préparation d'une nouvelle manche | p. 4, 1 et 2.a à 2.g ; résumé p. 23 *One Round* | 023, [035](../specs/035-gloire-et-niveaux.md) (pioche jusqu'à la limite du niveau) |
 | Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md)) |
-| Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023 |
-| Fin de partie (conditions du scénario, limite de manches) | p. 4, 4.c, 4.d et 5 | [063](../specs/063-premiere-reconnaissance.md) |
-| Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | — |
+| Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) |
+| Fin de partie (conditions du scénario, limite de manches) | p. 4, 4.c, 4.d et 5 | [063](../specs/063-premiere-reconnaissance.md), [#191](../specs/issue-191-moteur-multijoueur.md) (dernier tour de chacun à plusieurs) |
+| Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | [#191](../specs/issue-191-moteur-multijoueur.md) (jouables au début de son propre tour seulement) |
 | Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | hors périmètre (multijoueur) |
 | Passer son tour (deck vide) | p. 6, 3 et 4 | 023 |
 | Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014, [#159](../specs/issue-159-avancement-du-tour.md) (avancement affiché), [#101](../specs/issue-101-actions-des-sites.md) (appel des boutons de site) |
@@ -160,7 +160,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Notion | Où | Spec |
 |---|---|---|
 | Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md), [#21](../specs/issue-21-joueur-fantome-lisible.md) (affichage) |
-| Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
+| Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [#191](../specs/issue-191-moteur-multijoueur.md) (titres et vainqueurs à plusieurs), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
 | Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* ; déroulé commenté : `walkthrough/` (p. 1-2, 13, 16, 18-19) | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md), [#191](../specs/issue-191-moteur-multijoueur.md) (2 à 4 joueurs) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |

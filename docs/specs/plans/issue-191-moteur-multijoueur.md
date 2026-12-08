@@ -1,6 +1,6 @@
 # Plan de développement — spec #191 Moteur : partie de 2 à 4 joueurs humains
 
-- Statut : brouillon (fil 1, 2026-12-05).
+- Statut : réalisé (fil 1, 2026-12-05 à 2026-12-08 ; fil 2, 2026-12-08).
 - Spec : [`issue-191-moteur-multijoueur.md`](../issue-191-moteur-multijoueur.md). Branche : `feature/191-moteur-multijoueur`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 
