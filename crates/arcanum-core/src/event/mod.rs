@@ -1906,9 +1906,12 @@ pub enum PlayerEvent {
     ManaSearchUsed {
         player: PlayerId,
     },
+    /// Spec #191 (C24) : les cartes viennent de la main, cachées aux autres joueurs, qui n'en
+    /// voient que le nombre.
     CardsShuffledIntoDeck {
         player: PlayerId,
-        cards: Vec<CardId>,
+        count: usize,
+        cards: Option<Vec<CardId>>,
     },
     /// La carte posée reste cachée, au joueur compris (Q4).
     CardStored {

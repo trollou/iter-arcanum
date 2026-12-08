@@ -115,4 +115,4 @@ pub use unit::{
     UnitDefinition, UnitRank,
 };
 pub use view::ForcedWithdrawalPreview;
-pub use view::{DummyView, PlayerView, view};
+pub use view::{DummyView, OpponentView, PlayerView, view};

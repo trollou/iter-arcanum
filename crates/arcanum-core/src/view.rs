@@ -224,6 +224,37 @@ pub struct PlayerView {
     /// fantôme sans l'ordre de son deck ni de sa pile de compétences ; qui joue en premier.
     pub dummy: Option<DummyView>,
     pub round_order: Option<crate::RoundOrder>,
+    /// Spec #191 (C23), public : les autres joueurs, dans l'ordre du tour, sans leur main ni
+    /// l'ordre de leur deck ; l'ordre du tour et le joueur dont c'est le tour ou le choix.
+    pub opponents: Vec<OpponentView>,
+    pub turn_order: Vec<PlayerId>,
+    pub current_player: Option<PlayerId>,
+    /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
+    /// et les vainqueurs.
+    pub final_scores: Option<crate::Standings>,
+}
+
+/// Un autre joueur tel que le joueur le voit (spec #191, C23) : ce qui est sur la table, et le
+/// nombre de cartes de sa main, de son deck et de sa défausse.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OpponentView {
+    pub player: PlayerId,
+    pub hero: Option<Hero>,
+    pub figure: Option<Hex>,
+    pub fame: u32,
+    pub level: u8,
+    pub reputation: Reputation,
+    /// Unités et leurs Blessures.
+    pub units: Vec<OwnedUnit>,
+    /// Cristaux.
+    pub inventory: Inventory,
+    pub skills: Vec<crate::OwnedSkill>,
+    pub tactic: Option<Tactic>,
+    pub hand_size: usize,
+    pub deck_size: usize,
+    pub discard_size: usize,
+    /// La fin de la manche annoncée, ce joueur a joué son dernier tour (MKUE p. 6, 3).
+    pub last_turn_played: bool,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -505,6 +536,10 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         preparation_choice: preparation_choice(state, player),
         dummy: state.dummy().map(dummy_view),
         round_order: state.round_order(),
+        opponents: Vec::new(),
+        turn_order: Vec::new(),
+        current_player: None,
+        final_scores: None,
     }
 }
 

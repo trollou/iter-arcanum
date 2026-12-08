@@ -3,9 +3,9 @@
 use arcanum_core::{
     Achievement, Action, ActionError, BasicColor, CardId, CardPlay, CombatPhase, ConfigError,
     DeedCard, DummyHeroChoice, Enemy, EnemyColor, EnemyToken, Event, GameConfig, GameEndReason,
-    GameRngs, GameState, Hero, Hex, ManaPayment, Offer, PlayerId, Scenario, SidewaysEffect,
-    Standings, Tactic, TileId, TilePosition, TimeOfDay, apply, decide, final_standings,
-    legal_actions, new_game, pending_decision,
+    GameRngs, GameState, Hero, Hex, ManaPayment, Offer, PlayerEvent, PlayerId, Scenario,
+    SidewaysEffect, Standings, Tactic, TileId, TilePosition, TimeOfDay, apply, decide,
+    filter_event, final_standings, legal_actions, new_game, pending_decision, view,
 };
 
 use Hero::*;
@@ -828,4 +828,134 @@ fn achievements_with_titles() {
 fn highest_fame_wins_ties_shared() {
     assert_eq!(final_standings(&scored([0, 0, 0])).winners, [A]);
     assert_eq!(final_standings(&scored([0, 1, 0])).winners, [A, B]);
+}
+
+// C23 : la vue de A n'a de cartes en main que les siennes ; de B, seulement leur nombre (le résumé
+// d'un autre joueur n'a pas de champ pour sa main ni pour l'ordre de son deck).
+#[test]
+fn view_hides_other_hands() {
+    let (_, state) = start(&[Arythea, Tovak]);
+    let seen = view(&state, A);
+    assert_eq!(seen.hand, state.hand(A));
+    let b = seen
+        .opponents
+        .iter()
+        .find(|opponent| opponent.player == B)
+        .expect("B dans la vue de A");
+    assert_eq!(b.hand_size, 5);
+    assert_eq!(b.deck_size, 11);
+    assert_eq!(b.discard_size, 0);
+}
+
+// C23 : ce qui est sur la table pour chaque autre joueur, dans l'ordre du tour ; l'ordre du tour
+// et le joueur dont c'est le tour.
+#[test]
+fn view_shows_opponents() {
+    let (_, state) = three_players_in_play();
+    let state = [
+        Event::FameGained { player: B, fame: 4 },
+        Event::CrystalGained {
+            player: B,
+            color: BasicColor::Green,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    let seen = view(&state, A);
+    assert_eq!(seen.turn_order, [B, A, C]);
+    assert_eq!(seen.current_player, Some(B));
+    let others: Vec<PlayerId> = seen.opponents.iter().map(|other| other.player).collect();
+    assert_eq!(others, [B, C]);
+    let b = &seen.opponents[0];
+    assert_eq!(b.hero, Some(Tovak));
+    assert_eq!(b.figure, Some(Hex::ORIGIN));
+    assert_eq!(b.fame, 4);
+    assert_eq!(b.level, state.level(B));
+    assert_eq!(b.reputation, state.reputation(B));
+    assert_eq!(b.inventory.crystals(BasicColor::Green), 1);
+    assert_eq!(b.units, state.units(B));
+    assert_eq!(b.skills, state.skills(B));
+    assert_eq!(b.tactic, Some(EarlyBird));
+    assert_eq!(b.hand_size, state.hand(B).len());
+    assert!(!b.last_turn_played);
+    assert_eq!(seen.opponents[1].tactic, Some(GreatStart));
+    assert_eq!(seen.final_scores, None);
+}
+
+// C23 : la fin de manche annoncée par le joueur dont c'est le tour, il a joué son dernier tour
+// (MKUE p. 6, 3).
+#[test]
+fn view_shows_last_turn_played() {
+    let (_, state) = three_players_in_play();
+    let state = announce(&state);
+    let state = end_turn(&state);
+    let seen = view(&state, A);
+    let played: Vec<bool> = seen
+        .opponents
+        .iter()
+        .map(|other| other.last_turn_played)
+        .collect();
+    // B a annoncé ; C n'a pas encore joué son dernier tour.
+    assert_eq!(played, [true, false]);
+}
+
+// C25, C26 : la partie finie, chacun voit le décompte de tous et les vainqueurs.
+#[test]
+fn view_gives_final_scores_at_end() {
+    let (_, state) = start(&[Arythea, Tovak]);
+    let state = apply(
+        state,
+        &Event::RoundStarted {
+            round: 3,
+            time_of_day: TimeOfDay::Day,
+        },
+    );
+    let state = choose(&state, &[EarlyBird, Planning]);
+    let state = end_turn(&announce(&state));
+    assert!(state.game_end().is_some());
+    assert_eq!(view(&state, B).final_scores, Some(final_standings(&state)));
+}
+
+// C24 : les cartes piochées par A ne se voient pas dans les événements filtrés pour B.
+#[test]
+fn filtered_events_hide_other_draws() {
+    let (events, _) = start(&[Arythea, Tovak]);
+    let drawn: Vec<Option<CardId>> = events
+        .iter()
+        .filter_map(|event| match filter_event(event, B) {
+            PlayerEvent::CardDrawn { player: A, card } => Some(card),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(drawn, [None; 5]);
+}
+
+// C24 : les cartes que A remet de sa main dans son deck (Méditation de minuit) ne se voient pas de
+// B, seulement leur nombre.
+#[test]
+fn filtered_events_hide_cards_shuffled_from_other_hand() {
+    let cards = vec![
+        CardId::new(DeedCard::Wound, 1),
+        CardId::new(DeedCard::Wound, 2),
+    ];
+    let event = Event::CardsShuffledIntoDeck {
+        player: A,
+        cards: cards.clone(),
+    };
+    assert_eq!(
+        filter_event(&event, B),
+        PlayerEvent::CardsShuffledIntoDeck {
+            player: A,
+            count: 2,
+            cards: None
+        }
+    );
+    assert_eq!(
+        filter_event(&event, A),
+        PlayerEvent::CardsShuffledIntoDeck {
+            player: A,
+            count: 2,
+            cards: Some(cards)
+        }
+    );
 }
