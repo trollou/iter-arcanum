@@ -17,7 +17,7 @@ use crate::{
     AltarWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile, DummySection,
     FameBar, GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow, MeditationWindow,
     OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow, TacticDecision,
-    TacticWindow, TokenChoice, pile_cell_step,
+    TacticWindow, TokenChoice, TurnOrderSection, pile_cell_step,
 };
 
 /// Portrait du héros dans le panneau (spec 065).
@@ -32,6 +32,9 @@ const FAME_BAR_TRACK: Color32 = Color32::from_rgb(0x3A, 0x33, 0x24);
 const FAME_BAR_FILL: Color32 = Color32::from_rgb(0xD6, 0xAA, 0x3C);
 const FAME_BAR_PENDING: Color32 = Color32::from_rgb(0xFF, 0xF1, 0xC4);
 const DUMMY_PORTRAIT_SIZE: f32 = 32.0;
+/// Spec #192 : le liseré de l'encart du joueur de l'écran, 2 points à la couleur d'accent.
+const TURN_ORDER_RING: f32 = 2.0;
+const TURN_ORDER_ACCENT: Color32 = Color32::from_rgb(0xE0, 0xB6, 0x4A);
 
 /// Hauteur des cases des barres du fantôme (spec #21).
 const PILE_CELL_HEIGHT: f32 = 16.0;
@@ -235,6 +238,10 @@ impl IterArcanumApp {
         }
         if let Some(reopen) = &screen.reopen_score {
             clicked = button(self, ui, reopen).or(clicked);
+        }
+        // Spec #192 (C12, C14, D1) : les encarts « Ordre du tour », en tête du panneau.
+        if let Some(section) = &screen.turn_order {
+            self.turn_order(ui, section);
         }
         // Spec #10, C8 : la Source est dans la barre de menu ; un seul trait avant le joueur.
         ui.separator();
@@ -464,6 +471,64 @@ impl IterArcanumApp {
             );
         }
         clicked
+    }
+
+    /// Spec #192 : un encart court par joueur dans l'ordre du tour, liseré sur le joueur de l'écran ;
+    /// dessous, la fin de manche annoncée par un autre.
+    fn turn_order(&mut self, ui: &mut egui::Ui, section: &TurnOrderSection) {
+        ui.label(egui::RichText::new(&section.title).small().weak());
+        for card in &section.cards {
+            let stroke = if card.current {
+                egui::Stroke::new(TURN_ORDER_RING, TURN_ORDER_ACCENT)
+            } else {
+                egui::Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
+            };
+            egui::Frame::NONE
+                .stroke(stroke)
+                .corner_radius(egui::CornerRadius::same(6))
+                .inner_margin(egui::Margin::symmetric(6, 4))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        self.figure(
+                            ui,
+                            card.portrait.image,
+                            card.portrait.fallback,
+                            DUMMY_PORTRAIT_SIZE,
+                        );
+                        ui.vertical(|ui| {
+                            ui.strong(&card.title);
+                            if let Some(tactic) = &card.tactic {
+                                ui.label(tactic);
+                            }
+                            ui.horizontal_wrapped(|ui| {
+                                if let Some(level) = &card.level {
+                                    ui.label(level);
+                                }
+                                if let Some(fame) = &card.fame {
+                                    self.icon_value(ui, fame, false);
+                                }
+                                if let Some(reputation) = &card.reputation {
+                                    ui.label(reputation);
+                                }
+                            });
+                            if let Some(cards) = &card.cards {
+                                ui.small(cards);
+                            }
+                            if let Some(played) = &card.last_turn_played {
+                                ui.label(egui::RichText::new(played).color(ANNOUNCEMENT));
+                            }
+                        });
+                    });
+                });
+            ui.add_space(2.0);
+        }
+        if let Some(announced) = &section.announced {
+            ui.add(
+                egui::Label::new(egui::RichText::new(announced).strong().color(ANNOUNCEMENT))
+                    .wrap(),
+            );
+        }
     }
 
     /// Une figurine debout dans un carré de `size` points, ou un disque de sa couleur (spec 075).

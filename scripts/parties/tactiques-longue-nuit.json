@@ -3,7 +3,9 @@
   "summary": {
     "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "FirstReconnaissance",
-    "hero": "Tovak",
+    "heroes": [
+      "Tovak"
+    ],
     "round": 2,
     "round_limit": 4,
     "time_of_day": "Night",
@@ -63,7 +65,8 @@
             "heroes": [
               "Tovak"
             ],
-            "dummy_hero": "Random"
+            "dummy_hero": "Random",
+            "player_names": []
           }
         }
       }

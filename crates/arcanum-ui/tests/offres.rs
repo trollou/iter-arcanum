@@ -26,6 +26,7 @@ fn config() -> GameConfig {
         scenario: Scenario::sandbox(),
         heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

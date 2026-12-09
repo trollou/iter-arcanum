@@ -19,6 +19,7 @@ fn config(seed: u64) -> GameConfig {
         scenario: Scenario::sandbox(),
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 
@@ -181,7 +182,7 @@ fn summary_describes_game() {
 
     assert_eq!(summary.saved_at, "2026-10-27T18:00:00+01:00");
     assert_eq!(summary.scenario, ScenarioId::Sandbox);
-    assert_eq!(summary.hero, Hero::Arythea);
+    assert_eq!(summary.heroes, [Hero::Arythea]);
     assert_eq!(summary.round, runner.state().round());
     assert_eq!(summary.round_limit, 4);
     assert_eq!(summary.time_of_day, runner.state().time_of_day());

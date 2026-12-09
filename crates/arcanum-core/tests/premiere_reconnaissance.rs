@@ -115,6 +115,7 @@ fn first_reconnaissance_matches_livret_solo_variant() {
             scenario,
             heroes: vec![Hero::Arythea],
             dummy_hero: Default::default(),
+            player_names: Vec::new(),
         };
         new_game(&config, &mut config.rngs())
             .into_iter()
@@ -147,6 +148,7 @@ fn setup_tiles_give_no_fame() {
         scenario: reco(),
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     };
     let events = new_game(&config, &mut config.rngs());
     assert!(fame_events(&events).is_empty());

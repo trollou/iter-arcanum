@@ -28,8 +28,8 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Mise en place, zones communes (Source, offres, pioche de tuiles, plateau de jeu) | p. 3 *Game Setup* ; illustration p. 2 | 012, 020 |
 | Zone du joueur (carte de héros, inventaire, jetons de niveau, deck, main de départ) | p. 3 *Player Area* | 012, 013 |
 | Manche de Jour ou de Nuit, préparation d'une nouvelle manche | p. 4, 1 et 2.a à 2.g ; résumé p. 23 *One Round* | 023, [035](../specs/035-gloire-et-niveaux.md) (pioche jusqu'à la limite du niveau) |
-| Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md)) |
-| Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) |
+| Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md) ; écran partagé, encarts dans l'ordre du tour : [#192](../specs/issue-192-ecran-partage.md)) |
+| Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) ; [#192](../specs/issue-192-ecran-partage.md) (écran partagé : bandeau de passage, annonce nommée aux autres) |
 | Fin de partie (conditions du scénario, limite de manches) | p. 4, 4.c, 4.d et 5 | [063](../specs/063-premiere-reconnaissance.md), [#191](../specs/issue-191-moteur-multijoueur.md) (dernier tour de chacun à plusieurs) |
 | Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | [#191](../specs/issue-191-moteur-multijoueur.md) (jouables au début de son propre tour seulement) |
 | Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | hors périmètre (multijoueur) |
@@ -97,7 +97,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets qui modifient le déplacement (réduction de coût, téléportation) | p. 7, 7.a à 7.c | [052](../specs/052-moteur-d-effets.md), [057](../specs/057-sorts-deplacement-unites-mana.md) (déplacement par un effet, cases à 2 comme voisines) |
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
-| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs ; cité conquise : #193) |
+| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs ; cité conquise : #193) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
 | Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
@@ -160,7 +160,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Notion | Où | Spec |
 |---|---|---|
 | Joueur fantôme : mise en place, tour, nouvelle manche | p. 15 *Dummy Player* ; p. 4, 3.c (ordre du tour) ; p. 6, 3 ; Compendium, *Dummy Player* S1 à S3 | [061](../specs/061-joueur-fantome.md), [#21](../specs/issue-21-joueur-fantome-lisible.md) (affichage) |
-| Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [#191](../specs/issue-191-moteur-multijoueur.md) (titres et vainqueurs à plusieurs), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) |
+| Décompte standard des titres | p. 15 *Standard Achievements Scoring* ; carte de score : `cartes/sites-et-cites.md` | [063](../specs/063-premiere-reconnaissance.md) (sans les bonus de titre), [#191](../specs/issue-191-moteur-multijoueur.md) (titres et vainqueurs à plusieurs), [041](../specs/041-villages-et-monasteres.md) (artefacts, Boucliers des monastères) ; [#192](../specs/issue-192-ecran-partage.md) (fenêtre de fin à plusieurs) |
 | Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* ; déroulé commenté : `walkthrough/` (p. 1-2, 13, 16, 18-19) | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md), [#191](../specs/issue-191-moteur-multijoueur.md) (2 à 4 joueurs) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |

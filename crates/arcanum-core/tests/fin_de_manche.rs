@@ -21,6 +21,7 @@ fn config_with(scenario: Scenario, seed: u64) -> GameConfig {
         scenario,
         heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

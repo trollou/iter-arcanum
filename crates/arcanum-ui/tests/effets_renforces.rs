@@ -41,6 +41,7 @@ fn config(seed: u64, hero: Hero) -> GameConfig {
         scenario: Scenario::sandbox(),
         heroes: vec![hero],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

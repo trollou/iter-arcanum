@@ -318,11 +318,18 @@ pub(super) fn score_window(
                 ui.strong(outcome);
             }
             ui.add_space(8.0);
-            for line in &window.lines {
-                ui.label(line);
+            // Spec #192 (C23) : à plusieurs, le vainqueur et une colonne par joueur.
+            if let (Some(winner), Some(table)) = (&window.winner, &window.table) {
+                ui.heading(winner);
+                ui.add_space(6.0);
+                score_table(ui, table);
+            } else {
+                for line in &window.lines {
+                    ui.label(line);
+                }
+                ui.strong(&window.total);
+                ui.small(&window.no_titles);
             }
-            ui.strong(&window.total);
-            ui.small(&window.no_titles);
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 if shortcut_button(
                     ui,
@@ -359,6 +366,37 @@ pub(super) fn score_window(
             });
         });
     clicked
+}
+
+/// Spec #192 (C23) : le décompte de chaque joueur, une colonne par joueur ; il défile si besoin.
+fn score_table(ui: &mut egui::Ui, table: &crate::ScoreTable) {
+    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
+        egui::Grid::new("score_table")
+            .striped(true)
+            .spacing(vec2(16.0, 4.0))
+            .show(ui, |ui| {
+                ui.label("");
+                for column in &table.columns {
+                    ui.strong(column);
+                }
+                ui.end_row();
+                let last = table.rows.len().saturating_sub(1);
+                for (index, row) in table.rows.iter().enumerate() {
+                    if index == last {
+                        ui.strong(&row.label);
+                        for cell in &row.cells {
+                            ui.strong(cell);
+                        }
+                    } else {
+                        ui.label(&row.label);
+                        for cell in &row.cells {
+                            ui.label(cell);
+                        }
+                    }
+                    ui.end_row();
+                }
+            });
+    });
 }
 
 /// Fenêtre Offres (spec 050), centrée : les cartes de la main en rangées (spec #32) ; actions
@@ -715,6 +753,10 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
                 });
                 // Spec #68 : le texte réécrit, ses mots de couleur colorés.
                 super::icons::marked_label(ui, &card.text, egui::RichText::new, catalog);
+                // Spec #192 (C19) : « Prise par Léa ».
+                if let Some(taken) = &card.taken_by {
+                    ui.strong(taken);
+                }
             });
         })
         .response;

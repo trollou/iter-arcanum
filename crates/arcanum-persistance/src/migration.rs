@@ -21,8 +21,14 @@ pub const PREVIOUS_RELEASE_FORMAT: u16 = 1;
 pub const MIGRATIONS: &[Migration] = &[heroes_list];
 
 /// Format 1 → 2 (spec #191, D1) : le héros de la configuration devient la liste des héros, d'un
-/// seul joueur, dans `GameStarted`.
+/// seul joueur, dans `GameStarted` ; de même pour le résumé (spec #192, C4).
 fn heroes_list(mut value: Value) -> Result<Value, String> {
+    let summary = value
+        .get_mut("summary")
+        .and_then(Value::as_object_mut)
+        .ok_or("résumé absent")?;
+    let hero = summary.remove("hero").ok_or("héros du résumé absent")?;
+    summary.insert("heroes".to_string(), Value::Array(vec![hero]));
     let events = value
         .get_mut("events")
         .and_then(Value::as_array_mut)

@@ -35,7 +35,8 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Ctrl+N | Ouvrir l'écran de nouvelle partie, à l'étape Scénario | Partie (terminée comprise), hors mode choix | [065](specs/065-nouvelle-partie.md), [078](specs/078-nouvelle-partie-en-etapes.md) |
 | Entrée | Commencer la partie (jamais « Suivant ») | Écran de nouvelle partie ouvert, sur les deux étapes, graine valide, y compris depuis le champ de la graine | [065](specs/065-nouvelle-partie.md), [078](specs/078-nouvelle-partie-en-etapes.md) |
 | ↑ / ↓ | Cocher le scénario ou le héros précédent ou suivant de la liste, sans boucler | Écran de nouvelle partie ouvert, hors champ de saisie | [078](specs/078-nouvelle-partie-en-etapes.md) |
-| ← / → | Passer à l'étape d'avant ou d'après : Scénario, Héros, Options | Écran de nouvelle partie ouvert, hors champ de saisie | [078](specs/078-nouvelle-partie-en-etapes.md), [061](specs/061-joueur-fantome.md) |
+| ← / → | Passer à l'étape d'avant ou d'après : Scénario, Joueurs, Héros, Options | Écran de nouvelle partie ouvert, hors champ de saisie | [078](specs/078-nouvelle-partie-en-etapes.md), [061](specs/061-joueur-fantome.md), [#192](specs/issue-192-ecran-partage.md) |
+| 1 à 4 | Sélectionner le joueur dont on choisit le héros | Écran de nouvelle partie, étape Héros, à plusieurs, hors champ de saisie | [#192](specs/issue-192-ecran-partage.md) |
 | Échap | Fermer la fenêtre de nouvelle partie | Partie en cours, fenêtre de nouvelle partie ouverte (sans effet au lancement) | [065](specs/065-nouvelle-partie.md) |
 | O | Ouvrir ou fermer la fenêtre Offres (consultation) | Partie, hors mode choix et hors choix de carte (niveau pair, récompense, effet « gagner ») | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
 | Échap | Fermer la fenêtre Offres | Fenêtre Offres ouverte | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
@@ -59,6 +60,7 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Échap | Fermer la fenêtre de l'offrande | Fenêtre de l'offrande | [045](specs/045-ruines.md) |
 | 1, 2, 3 | Prendre la 1re, 2e, 3e unité de l'offre (sans jeton libre : choisir l'unité à renvoyer) | Choix de l'unité de récompense (après tous les autres choix de la fin du tour) | [045](specs/045-ruines.md) |
 | Échap | Revenir du choix de l'unité à renvoyer au choix de l'unité de récompense | Choix de l'unité à renvoyer pour une récompense | [045](specs/045-ruines.md) |
+| Entrée, Espace | « Voir ma main » du bandeau de passage ; pendant le bandeau, seules les touches du Menu (Ctrl+S, Ctrl+O, Ctrl+Q, F11, Ctrl+,) et du plateau agissent | Partie à plusieurs, bandeau de passage affiché | [#192](specs/issue-192-ecran-partage.md) |
 | Ctrl+Q | Quitter le jeu (confirmation si le tour a avancé depuis la sauvegarde automatique) | Toujours, lancement compris | [074](specs/074-barre-de-menu.md) |
 | Entrée | Quitter sans sauvegarder | Confirmation de Quitter ouverte | [074](specs/074-barre-de-menu.md) |
 | Échap | Annuler, rester dans la partie | Confirmation de Quitter ouverte | [074](specs/074-barre-de-menu.md) |

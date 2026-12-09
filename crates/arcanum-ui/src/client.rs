@@ -13,7 +13,10 @@ use arcanum_persistance::scores::SCORES_FILE;
 use arcanum_persistance::{SaveEntry, SaveError, SaveSummary, list, load, save};
 use jiff::ZonedDateTime;
 
-use crate::new_game::{SEED_MAX_CHARS, dummy_hero, form_config, form_of, tutorial_applies};
+use crate::new_game::{
+    MAX_PLAYERS, NAME_MAX_CHARS, PlayerEntry, SEED_MAX_CHARS, active_players, dummy_hero,
+    first_free_hero, form_config, form_of, hero_taken_by, selected_player, tutorial_applies,
+};
 use crate::screen::ScoresBrowser;
 use crate::{
     Button, Command, GameScreen, GameSession, LanguageChoices, LoadWindow, MenuBar, MenuState,
@@ -354,6 +357,22 @@ impl ClientSession {
     }
 
     /// Saisie dans le champ de la graine, coupée à 20 caractères (L7).
+    /// Le formulaire de nouvelle partie, quand l'écran est ouvert.
+    pub fn form(&self) -> Option<&NewGameForm> {
+        self.form.as_ref()
+    }
+
+    /// Spec #192 : le champ du nom du joueur `index` (C10 : 20 caractères au plus).
+    pub fn set_player_name(&mut self, index: usize, text: &str) {
+        if let Some(player) = self
+            .form
+            .as_mut()
+            .and_then(|form| form.players.get_mut(index))
+        {
+            player.name = text.chars().take(NAME_MAX_CHARS).collect();
+        }
+    }
+
     pub fn set_seed_text(&mut self, text: &str) {
         if let Some(form) = &mut self.form {
             form.seed = text.chars().take(SEED_MAX_CHARS).collect();
@@ -518,6 +537,8 @@ impl ClientSession {
         let Some(game) = &self.game else {
             return Vec::new();
         };
+        // Spec #192 (C22) : filtrés pour le joueur de l'écran.
+        let listener = game.screen_player();
         let entries = game.runner().log().entries();
         let now = HeardCursor {
             generation: self.generation,
@@ -539,8 +560,15 @@ impl ClientSession {
         self.heard = now;
         entries[from..]
             .iter()
-            .map(|entry| filter_event(&entry.event, PlayerId::SOLO))
+            .map(|entry| filter_event(&entry.event, listener))
             .collect()
+    }
+
+    /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; `PlayerId::SOLO` sans partie.
+    pub fn screen_player(&self) -> PlayerId {
+        self.game
+            .as_ref()
+            .map_or(PlayerId::SOLO, GameSession::screen_player)
     }
 
     /// Spec 081 : la situation sonore de l'écran (C10, C11).
@@ -627,6 +655,10 @@ impl ClientSession {
                 Shortcut::NextStep => self.form_command(Command::ChooseStep(next(step))),
                 Shortcut::Confirm => self.form_command(Command::StartNewGame),
                 Shortcut::Cancel => self.form_command(Command::CancelNewGame),
+                // Spec #192 (C9) : 1 à 4 sélectionnent le joueur de l'étape Héros.
+                Shortcut::Take(n) if step == NewGameStep::Hero => {
+                    self.form_command(Command::SelectPlayer(usize::from(n).saturating_sub(1)));
+                }
                 // Au lancement, Ctrl+O fait comme « Charger… » (spec 024).
                 Shortcut::OpenLoad => self.form_command(Command::OpenLoad),
                 _ => {}
@@ -665,9 +697,20 @@ impl ClientSession {
         };
         match command {
             Command::ChooseHero(hero) => {
-                form.hero = hero;
+                // Spec #192 (L2) : le héros d'un autre joueur ne se donne pas.
+                let selected = selected_player(form);
+                if hero_taken_by(form, hero, selected).is_some() {
+                    return;
+                }
+                if let Some(player) = form.players.get_mut(selected) {
+                    player.hero = hero;
+                }
                 // Spec 061, C41 : le héros du fantôme n'est jamais celui du joueur.
                 form.dummy_hero = dummy_hero(form);
+            }
+            Command::SetPlayerCount(count) => set_player_count(form, count),
+            Command::SelectPlayer(index) if index < active_players(form).len() => {
+                form.selected_player = index;
             }
             Command::ToggleDummy => form.dummy = !form.dummy,
             Command::ToggleTutorial => form.tutorial = !form.tutorial,
@@ -704,12 +747,17 @@ impl ClientSession {
                 }
             }
             NewGameStep::Hero => {
-                let index = Hero::ALL.iter().position(|h| *h == form.hero);
-                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i)) {
-                    form.hero = hero;
+                let index = Hero::ALL.iter().position(|h| *h == form.hero());
+                let selected = selected_player(form);
+                // Spec #192 (L2) : le héros d'un autre joueur ne se coche pas.
+                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i))
+                    && hero_taken_by(form, hero, selected).is_none()
+                    && let Some(player) = form.players.get_mut(selected)
+                {
+                    player.hero = hero;
                 }
             }
-            NewGameStep::Options => {}
+            NewGameStep::Players | NewGameStep::Options => {}
         }
     }
 
@@ -829,16 +877,34 @@ fn readable_autosave(dir: &Path) -> Option<(PathBuf, SaveSummary, bool, Option<G
 }
 
 /// L'étape d'avant ou d'après, sans boucler (C18).
+/// Spec #192 (C8, L1) : 1 à 4 lignes ; une ligne ajoutée prend le premier héros libre, la
+/// dernière s'en va quand on en retire une.
+fn set_player_count(form: &mut NewGameForm, count: usize) {
+    if !(1..=MAX_PLAYERS).contains(&count) || active_players(form).len() < form.players.len() {
+        return;
+    }
+    form.players.truncate(count);
+    while form.players.len() < count {
+        let Some(hero) = first_free_hero(&form.players) else {
+            return;
+        };
+        form.players.push(PlayerEntry::new(hero));
+    }
+    form.selected_player = form.selected_player.min(count - 1);
+}
+
 fn previous(step: NewGameStep) -> NewGameStep {
     match step {
-        NewGameStep::Scenario | NewGameStep::Hero => NewGameStep::Scenario,
+        NewGameStep::Scenario | NewGameStep::Players => NewGameStep::Scenario,
+        NewGameStep::Hero => NewGameStep::Players,
         NewGameStep::Options => NewGameStep::Hero,
     }
 }
 
 fn next(step: NewGameStep) -> NewGameStep {
     match step {
-        NewGameStep::Scenario => NewGameStep::Hero,
+        NewGameStep::Scenario => NewGameStep::Players,
+        NewGameStep::Players => NewGameStep::Hero,
         NewGameStep::Hero | NewGameStep::Options => NewGameStep::Options,
     }
 }

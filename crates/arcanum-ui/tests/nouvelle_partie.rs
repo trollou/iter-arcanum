@@ -13,9 +13,9 @@ use arcanum_persistance::{SaveGame, list, save_auto};
 use arcanum_ui::{
     BoardCamera, ClientSession, Command, GameSession, HeroSheet, IllustrationFamily,
     IllustrationIndex, ImageId, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
-    NewGameStep, OverlayKind, ScenarioSheet, Shortcut, board_images, board_screen, hero_color,
-    hero_illustration, hero_image, hero_sheet, human_player, known_illustrations, new_game_screen,
-    repository_assets_dir, sheet_keys_of_hero, sheet_keys_of_scenario,
+    NewGameStep, OverlayKind, PlayerEntry, ScenarioSheet, Shortcut, board_images, board_screen,
+    hero_color, hero_illustration, hero_image, hero_sheet, human_player, known_illustrations,
+    new_game_screen, repository_assets_dir, sheet_keys_of_hero, sheet_keys_of_scenario,
 };
 use eframe::egui::{Color32, Pos2, Rect, pos2, vec2};
 use jiff::ZonedDateTime;
@@ -121,7 +121,7 @@ fn files_in(dir: &Path) -> Vec<String> {
 /// tutoriel (spec #156 : coché, il impose le héros et la graine).
 fn form_at(step: NewGameStep, hero: Hero, scenario: ScenarioId) -> NewGameForm {
     NewGameForm {
-        hero,
+        players: vec![PlayerEntry::new(hero)],
         scenario,
         step,
         tutorial: false,
@@ -153,7 +153,7 @@ fn bullets(catalog: &Catalog, key: &str) -> Vec<String> {
 fn new_game_opens_on_scenario_step() {
     let catalog = french();
     let form = NewGameForm::default();
-    assert_eq!(form.hero, Hero::Arythea);
+    assert_eq!(form.hero(), Hero::Arythea);
     assert_eq!(form.scenario, ScenarioId::FirstReconnaissance);
     assert_eq!(form.seed, "");
     assert_eq!(form.step, NewGameStep::Scenario);
@@ -166,13 +166,14 @@ fn new_game_opens_on_scenario_step() {
         .iter()
         .map(|tab| (tab.number, tab.label.as_str(), tab.active))
         .collect();
-    // Spec 061 : l'étape Options suit Héros.
+    // Spec 061 : l'étape Options suit Héros ; spec #192 (D4) : l'étape Joueurs précède Héros.
     assert_eq!(
         tabs,
         [
             (1, "Scénario", true),
-            (2, "Héros", false),
-            (3, "Options", false)
+            (2, "Joueurs", false),
+            (3, "Héros", false),
+            (4, "Options", false)
         ]
     );
     assert_eq!(
@@ -183,6 +184,7 @@ fn new_game_opens_on_scenario_step() {
             .collect::<Vec<_>>(),
         [
             Command::ChooseStep(NewGameStep::Scenario),
+            Command::ChooseStep(NewGameStep::Players),
             Command::ChooseStep(NewGameStep::Hero),
             Command::ChooseStep(NewGameStep::Options)
         ]
@@ -240,7 +242,8 @@ fn first_reconnaissance_sheet() {
         facts,
         [
             ("Durée", "4 manches (2 jours et 2 nuits)"),
-            ("Joueurs", "Solo"),
+            // Spec #192 : 1 à 4 joueurs.
+            ("Joueurs", "1 à 4"),
             ("Type", "Entraînement"),
         ]
     );
@@ -435,25 +438,6 @@ fn invalid_seed_disables_start_on_every_step() {
         );
         assert!(!screen.start.enabled, "{step:?}");
     }
-}
-
-// Spec 078, C6 (écran) : « Suivant » à l'étape Scénario seulement.
-#[test]
-fn next_only_on_scenario_step() {
-    let screen = new_game_screen(&NewGameForm::default(), &launch_context(), &french());
-    let next = screen.next.expect("Suivant");
-    assert_eq!(next.label, "Suivant : choisir le héros");
-    assert_eq!(next.command, Command::ChooseStep(NewGameStep::Hero));
-    let form = form_at(
-        NewGameStep::Hero,
-        Hero::Arythea,
-        ScenarioId::FirstReconnaissance,
-    );
-    let screen = new_game_screen(&form, &launch_context(), &french());
-    assert_eq!(screen.next, None);
-    let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
-    // Spec 061 : une troisième étape, Options.
-    assert_eq!(active, [false, true, false]);
 }
 
 // Spec 078, C17.
@@ -782,7 +766,7 @@ fn abandoned_game_is_saved_first() {
     );
     let saved =
         arcanum_persistance::load(&dir.path().join(format!("{STEM}.json"))).expect("lisible");
-    assert_eq!(saved.summary.hero, Hero::Arythea);
+    assert_eq!(saved.summary.heroes, [Hero::Arythea]);
     assert_eq!(saved.events.len(), abandoned);
 }
 
@@ -1012,7 +996,7 @@ fn autosave_is_kept_before_new_game() {
     let mut client = launch(Some(dir.path()));
     start(&mut client, Hero::Tovak, ScenarioId::Sandbox, "");
     let copy = arcanum_persistance::load(&dir.path().join(format!("{STEM}.json"))).expect("copie");
-    assert_eq!(copy.summary.hero, Hero::Arythea);
+    assert_eq!(copy.summary.heroes, [Hero::Arythea]);
     assert_eq!(list(dir.path()).len(), 2);
 }
 
@@ -1159,6 +1143,12 @@ fn next_goes_to_hero_step() {
         .and_then(|screen| screen.next)
         .expect("Suivant");
     client.command(next.command);
+    // Spec #192 (C6) : l'étape Joueurs, puis son « Suivant » mène aux héros.
+    let next = client
+        .new_game_screen(&catalog)
+        .and_then(|screen| screen.next)
+        .expect("Suivant");
+    client.command(next.command);
     let screen = client.new_game_screen(&catalog).expect("écran");
     assert_eq!(screen.step, NewGameStep::Hero);
     assert_eq!(screen.next, None);
@@ -1182,7 +1172,7 @@ fn step_bar_switches_steps() {
     let screen = client.new_game_screen(&catalog).expect("écran");
     assert_eq!(screen.step, NewGameStep::Scenario);
     let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
-    assert_eq!(active, [true, false, false]);
+    assert_eq!(active, [true, false, false, false]);
     assert_eq!(screen.recap, "Bac à sable · Norowas");
     assert_eq!(client.seed_text(), Some("7"));
     // L1 : un autre scénario ne change pas le héros.
@@ -1300,6 +1290,8 @@ fn arrows_choose_and_switch_steps() {
     client.shortcut(Shortcut::PreviousChoice);
     assert_eq!(recap(&client), "Première reconnaissance · Arythea");
 
+    // Spec #192 (D4) : l'étape Joueurs avant Héros.
+    client.shortcut(Shortcut::NextStep);
     client.shortcut(Shortcut::NextStep);
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").step,
@@ -1323,6 +1315,7 @@ fn arrows_choose_and_switch_steps() {
         client.new_game_screen(&catalog).expect("écran").step,
         NewGameStep::Hero
     );
+    client.shortcut(Shortcut::PreviousStep);
     client.shortcut(Shortcut::PreviousStep);
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").step,

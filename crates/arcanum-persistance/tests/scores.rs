@@ -43,6 +43,7 @@ fn record(id: &str) -> ScoreRecord {
         dummy_hero: Some(Hero::Goldyx),
         outcome: Some(Outcome::Accomplished),
         players: vec![ScoreRecordPlayer {
+            name: String::new(),
             hero: Hero::Tovak,
             rank: 1,
             total: score.total(),

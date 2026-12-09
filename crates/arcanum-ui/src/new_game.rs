@@ -23,23 +23,52 @@ pub const SEED_MAX_CHARS: usize = 20;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NewGameStep {
     Scenario,
+    /// Spec #192 (D4) : le nombre de joueurs et leurs noms.
+    Players,
     Hero,
     /// Spec 061 : les options du scénario (le joueur fantôme).
     Options,
 }
 
 impl NewGameStep {
-    pub const ALL: [NewGameStep; 3] = [
+    pub const ALL: [NewGameStep; 4] = [
         NewGameStep::Scenario,
+        NewGameStep::Players,
         NewGameStep::Hero,
         NewGameStep::Options,
     ];
 }
 
+/// Spec #192 : le plus grand nombre de joueurs (MKUE p. 2 : 1 à 4).
+pub const MAX_PLAYERS: usize = 4;
+
+/// Spec #192 (C10) : un nom a 20 caractères au plus.
+pub const NAME_MAX_CHARS: usize = 20;
+
+/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerEntry {
+    pub name: String,
+    pub hero: Hero,
+}
+
+impl PlayerEntry {
+    /// Un joueur sans nom.
+    pub fn new(hero: Hero) -> Self {
+        Self {
+            name: String::new(),
+            hero,
+        }
+    }
+}
+
 /// Ce que le joueur a coché et saisi.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewGameForm {
-    pub hero: Hero,
+    /// Spec #192 : 1 à 4 joueurs, dans l'ordre du choix des héros (MKUE p. 3) ; au moins un.
+    pub players: Vec<PlayerEntry>,
+    /// Spec #192 : le joueur dont l'étape Héros choisit le héros.
+    pub selected_player: usize,
     pub scenario: ScenarioId,
     /// Texte du champ de la graine, tel que saisi.
     pub seed: String,
@@ -53,11 +82,86 @@ pub struct NewGameForm {
     pub tutorial: bool,
 }
 
+impl NewGameForm {
+    /// Le héros du joueur sélectionné : celui de l'étape Héros (le premier en solo).
+    pub fn hero(&self) -> Hero {
+        self.players
+            .get(selected_player(self))
+            .map_or(Hero::Arythea, |player| player.hero)
+    }
+}
+
+/// Spec #192 (L1) : le scénario ou le tutoriel impose un joueur ; la clé de la raison.
+fn solo_lock(form: &NewGameForm) -> Option<&'static str> {
+    if tutorial_applies(form) {
+        Some("new_game.tutorial_locked")
+    } else if !Scenario::of(form.scenario).multiplayer() {
+        Some("new_game.solo_only")
+    } else {
+        None
+    }
+}
+
+/// Spec #192 (L1) : les joueurs de la partie ; un seul quand il est imposé, les lignes saisies
+/// restant dans le formulaire.
+pub fn active_players(form: &NewGameForm) -> &[PlayerEntry] {
+    let count = if solo_lock(form).is_some() {
+        1
+    } else {
+        form.players.len()
+    };
+    &form.players[..count.min(form.players.len())]
+}
+
+/// Spec #192 : la partie du formulaire a plusieurs joueurs.
+fn several(form: &NewGameForm) -> bool {
+    active_players(form).len() > 1
+}
+
+/// Spec #192 : l'indice du joueur dont l'étape Héros choisit le héros, parmi les joueurs actifs.
+pub fn selected_player(form: &NewGameForm) -> usize {
+    form.selected_player
+        .min(active_players(form).len().saturating_sub(1))
+}
+
+/// Spec #192 (C9, L2) : le joueur actif, autre que `except`, qui a ce héros.
+pub fn hero_taken_by(form: &NewGameForm, hero: Hero, except: usize) -> Option<usize> {
+    active_players(form)
+        .iter()
+        .enumerate()
+        .find(|(index, player)| *index != except && player.hero == hero)
+        .map(|(index, _)| index)
+}
+
+/// Spec #192 (C8) : le premier héros de `Hero::ALL` qu'aucun joueur n'a.
+pub fn first_free_hero(players: &[PlayerEntry]) -> Option<Hero> {
+    Hero::ALL
+        .into_iter()
+        .find(|hero| players.iter().all(|player| player.hero != *hero))
+}
+
+/// Spec #192 (C10, L4) : le nom sans espaces de bord, coupé à 20 caractères ; vide s'il n'y a
+/// que des espaces.
+pub fn clean_name(name: &str) -> String {
+    name.trim().chars().take(NAME_MAX_CHARS).collect()
+}
+
+/// Spec #192 (L4) : le nom d'un joueur du formulaire, ou « Joueur n » s'il est vide.
+fn entry_name(index: usize, entry: &PlayerEntry, catalog: &Catalog) -> String {
+    let name = clean_name(&entry.name);
+    if name.is_empty() {
+        catalog.format("player.default_name", &[("n", &(index + 1).to_string())])
+    } else {
+        name
+    }
+}
+
 impl Default for NewGameForm {
     /// C1 : Arythea, Première reconnaissance, graine vide, étape Scénario.
     fn default() -> Self {
         Self {
-            hero: Hero::Arythea,
+            players: vec![PlayerEntry::new(Hero::Arythea)],
+            selected_player: 0,
             scenario: ScenarioId::FirstReconnaissance,
             seed: String::new(),
             step: NewGameStep::Scenario,
@@ -257,6 +361,49 @@ pub struct StartButton {
     pub shortcut: Option<String>,
 }
 
+/// Spec #192 : un bouton du nombre de joueurs, 1 à 4 (C7, C8, L1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerCountButton {
+    pub count: usize,
+    pub label: String,
+    pub selected: bool,
+    /// Grisé quand le scénario ou le tutoriel impose un joueur (L1).
+    pub enabled: bool,
+    pub command: Command,
+}
+
+/// Spec #192 : la ligne d'un joueur de l'étape Joueurs, « Nom du joueur 2 » et son champ.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerRow {
+    pub index: usize,
+    pub label: String,
+    /// « Joueur 2 », en indication dans le champ vide.
+    pub hint: String,
+    pub name: String,
+}
+
+/// Spec #192 : l'étape Joueurs (C7, C8, L1).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayersStep {
+    /// « Nombre de joueurs ».
+    pub count_label: String,
+    pub counts: Vec<PlayerCountButton>,
+    /// « Ce scénario se joue seul. » ou « Imposé par le tutoriel. » (L1).
+    pub locked: Option<String>,
+    pub rows: Vec<PlayerRow>,
+}
+
+/// Spec #192 : la pastille d'un joueur à l'étape Héros, « 1 Léa : Arythea » (C9).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PlayerChip {
+    pub label: String,
+    pub hero: Hero,
+    pub selected: bool,
+    pub command: Command,
+    /// « 1 » à « 4 ».
+    pub shortcut: Option<String>,
+}
+
 /// L'écran de nouvelle partie, déjà traduit.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct NewGameScreen {
@@ -270,6 +417,10 @@ pub struct NewGameScreen {
     pub recap: String,
     /// « Scénarios » ou « Héros », selon l'étape.
     pub list_title: String,
+    /// Spec #192 : l'étape Joueurs, quand elle est affichée.
+    pub players: Option<PlayersStep>,
+    /// Spec #192 : les pastilles des joueurs à l'étape Héros, à plusieurs seulement (C9).
+    pub player_chips: Vec<PlayerChip>,
     /// Toujours calculées ; la liste de l'étape est dessinée.
     pub scenarios: Vec<ScenarioChoice>,
     pub heroes: Vec<HeroChoice>,
@@ -311,18 +462,29 @@ pub fn new_game_screen(
     // Spec #156, C4 : le tutoriel impose Tovak, la graine et l'absence de fantôme.
     let tutorial = tutorial_applies(form);
     let locked = || tutorial.then(|| catalog.text("new_game.tutorial_locked"));
+    let selected = selected_player(form);
     let heroes = Hero::ALL
         .into_iter()
-        .map(|hero| HeroChoice {
-            hero,
-            name: catalog.text(hero.label_key()),
-            tagline: catalog.text(&sheet_key(hero.label_key(), "tagline")),
-            portrait: hero_illustration(hero),
-            image: hero_image(hero),
-            fallback: hero_color(hero),
-            selected: shown_hero(form) == hero,
-            enabled: !tutorial || hero == crate::tutorial::TUTORIAL_HERO,
-            command: Command::ChooseHero(hero),
+        .map(|hero| {
+            // Spec #192 (C9, L2) : le héros d'un autre joueur est grisé, « Pris par Sam ».
+            let taken = hero_taken_by(form, hero, selected);
+            HeroChoice {
+                hero,
+                name: catalog.text(hero.label_key()),
+                tagline: match taken {
+                    Some(index) => catalog.format(
+                        "new_game.hero_taken",
+                        &[("name", &entry_name(index, &form.players[index], catalog))],
+                    ),
+                    None => catalog.text(&sheet_key(hero.label_key(), "tagline")),
+                },
+                portrait: hero_illustration(hero),
+                image: hero_image(hero),
+                fallback: hero_color(hero),
+                selected: shown_hero(form) == hero,
+                enabled: (!tutorial || hero == crate::tutorial::TUTORIAL_HERO) && taken.is_none(),
+                command: Command::ChooseHero(hero),
+            }
         })
         .collect();
     let scenarios = ScenarioId::ALL
@@ -373,13 +535,22 @@ pub fn new_game_screen(
         recap: recap(form, catalog),
         list_title: catalog.text(match form.step {
             NewGameStep::Scenario => "new_game.scenarios",
+            NewGameStep::Players => "new_game.step_players",
             NewGameStep::Hero => "new_game.heroes",
             NewGameStep::Options => "new_game.step_options",
         }),
+        players: (form.step == NewGameStep::Players).then(|| players_step(form, catalog)),
+        player_chips: if form.step == NewGameStep::Hero && several(form) {
+            player_chips(form, catalog)
+        } else {
+            Vec::new()
+        },
         scenarios,
         heroes,
         sheet: match form.step {
-            NewGameStep::Scenario => NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog)),
+            NewGameStep::Scenario | NewGameStep::Players => {
+                NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog))
+            }
             NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(shown_hero(form), catalog)),
             NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
         },
@@ -392,9 +563,15 @@ pub fn new_game_screen(
                 command: Command::ToggleTutorial,
             }),
         hero_locked: tutorial.then(|| catalog.text("new_game.tutorial_hero")),
-        next: (form.step == NewGameStep::Scenario).then(|| Button {
-            label: catalog.text("new_game.next"),
-            command: Command::ChooseStep(NewGameStep::Hero),
+        // Spec #192 (C6) : « Suivant » aux étapes Scénario et Joueurs.
+        next: match form.step {
+            NewGameStep::Scenario => Some(("new_game.next_players", NewGameStep::Players)),
+            NewGameStep::Players => Some(("new_game.next", NewGameStep::Hero)),
+            NewGameStep::Hero | NewGameStep::Options => None,
+        }
+        .map(|(key, step)| Button {
+            label: catalog.text(key),
+            command: Command::ChooseStep(step),
             shortcut: None,
         }),
         seed_label: catalog.text("new_game.seed"),
@@ -423,6 +600,63 @@ pub fn new_game_screen(
     }
 }
 
+/// Spec #192 (C7, C8, L1) : le nombre de joueurs et une ligne par joueur.
+fn players_step(form: &NewGameForm, catalog: &Catalog) -> PlayersStep {
+    let lock = solo_lock(form);
+    let players = active_players(form);
+    PlayersStep {
+        count_label: catalog.text("new_game.player_count"),
+        counts: (1..=MAX_PLAYERS)
+            .map(|count| PlayerCountButton {
+                count,
+                label: count.to_string(),
+                selected: players.len() == count,
+                enabled: lock.is_none(),
+                command: Command::SetPlayerCount(count),
+            })
+            .collect(),
+        locked: lock.map(|key| catalog.text(key)),
+        rows: players
+            .iter()
+            .enumerate()
+            .map(|(index, player)| {
+                let n = (index + 1).to_string();
+                PlayerRow {
+                    index,
+                    label: catalog.format("new_game.player_name", &[("n", &n)]),
+                    hint: catalog.format("player.default_name", &[("n", &n)]),
+                    name: player.name.clone(),
+                }
+            })
+            .collect(),
+    }
+}
+
+/// Spec #192 (C9) : « 1 Léa : Arythea », une pastille par joueur, la sélectionnée en évidence.
+fn player_chips(form: &NewGameForm, catalog: &Catalog) -> Vec<PlayerChip> {
+    let selected = selected_player(form);
+    active_players(form)
+        .iter()
+        .enumerate()
+        .map(|(index, player)| PlayerChip {
+            label: catalog.format(
+                "new_game.player_chip",
+                &[
+                    ("n", &(index + 1).to_string()),
+                    ("name", &entry_name(index, player, catalog)),
+                    ("hero", &catalog.text(player.hero.label_key())),
+                ],
+            ),
+            hero: player.hero,
+            selected: index == selected,
+            command: Command::SelectPlayer(index),
+            shortcut: u8::try_from(index + 1)
+                .ok()
+                .and_then(|n| shortcut_label(Shortcut::Take(n), catalog)),
+        })
+        .collect()
+}
+
 /// La barre d'étapes : un onglet par étape, l'affichée active (C1, C7).
 fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
     NewGameStep::ALL
@@ -433,6 +667,7 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
             number,
             label: catalog.text(match step {
                 NewGameStep::Scenario => "new_game.scenario",
+                NewGameStep::Players => "new_game.step_players",
                 NewGameStep::Hero => "new_game.hero",
                 NewGameStep::Options => "new_game.step_options",
             }),
@@ -445,6 +680,16 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
+    // Spec #192 (C11) : « Première reconnaissance · 3 joueurs ».
+    if several(form) {
+        return catalog.format(
+            "new_game.recap_players",
+            &[
+                ("scenario", &catalog.text(form.scenario.label_key())),
+                ("count", &active_players(form).len().to_string()),
+            ],
+        );
+    }
     // Spec #156, C6 : « Première reconnaissance · Tovak · tutoriel ».
     if tutorial_applies(form) {
         let hero = catalog.format(
@@ -463,7 +708,7 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
         "new_game.recap_choice",
         &[
             ("scenario", &catalog.text(form.scenario.label_key())),
-            ("hero", &catalog.text(form.hero.label_key())),
+            ("hero", &catalog.text(form.hero().label_key())),
         ],
     );
     let extra = match (has_dummy(form.scenario), with_dummy(form), dummy_hero(form)) {
@@ -499,14 +744,14 @@ fn shown_hero(form: &NewGameForm) -> Hero {
     if tutorial_applies(form) {
         crate::tutorial::TUTORIAL_HERO
     } else {
-        form.hero
+        form.hero()
     }
 }
 
 /// Le héros du fantôme du formulaire, ramené à « Au hasard » s'il est celui du joueur (L10).
 pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
     match form.dummy_hero {
-        DummyHeroChoice::Hero(hero) if hero == form.hero => DummyHeroChoice::Random,
+        DummyHeroChoice::Hero(hero) if hero == form.hero() => DummyHeroChoice::Random,
         choice => choice,
     }
 }
@@ -514,6 +759,13 @@ pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
 /// L'étape Options (spec 061, C41) : la case du fantôme et la liste de son héros (« Au hasard »,
 /// puis les héros autres que celui du joueur, dans l'ordre de `Hero::ALL`).
 fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
+    // Spec #192 (C11) : pas de joueur fantôme à plusieurs.
+    if several(form) {
+        return OptionsSheet {
+            dummy: None,
+            none: Some(catalog.text("new_game.options.no_dummy_several")),
+        };
+    }
     if !has_dummy(form.scenario) {
         return OptionsSheet {
             dummy: None,
@@ -529,7 +781,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         .chain(
             Hero::ALL
                 .into_iter()
-                .filter(|hero| *hero != form.hero)
+                .filter(|hero| *hero != form.hero())
                 .map(DummyHeroChoice::Hero),
         )
         .map(|choice| DummyHeroItem {
@@ -576,15 +828,26 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         return crate::tutorial::tutorial_config();
     }
     let scenario = Scenario::of(form.scenario);
+    let players = active_players(form);
+    // Spec #192 (C10) : à plusieurs, les noms saisis et pas de joueur fantôme.
+    let several = players.len() > 1;
     GameConfig {
         seed,
-        scenario: if with_dummy(form) {
+        scenario: if with_dummy(form) && !several {
             scenario
         } else {
             scenario.without_dummy()
         },
-        heroes: vec![form.hero],
+        heroes: players.iter().map(|player| player.hero).collect(),
         dummy_hero: dummy_hero(form),
+        player_names: if several {
+            players
+                .iter()
+                .map(|player| clean_name(&player.name))
+                .collect()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -593,7 +856,20 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
 pub fn form_of(config: &GameConfig) -> NewGameForm {
     let defaults = NewGameForm::default();
     NewGameForm {
-        hero: config.heroes.first().copied().unwrap_or(defaults.hero),
+        // Spec #192 : les joueurs de la partie, leurs noms et leurs héros.
+        players: if config.heroes.is_empty() {
+            defaults.players.clone()
+        } else {
+            config
+                .heroes
+                .iter()
+                .enumerate()
+                .map(|(index, &hero)| PlayerEntry {
+                    name: config.player_names.get(index).cloned().unwrap_or_default(),
+                    hero,
+                })
+                .collect()
+        },
         scenario: config.scenario.id(),
         ..defaults
     }

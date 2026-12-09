@@ -874,6 +874,7 @@ GameConfig:
   scenario: Scenario
   heroes: Vec<Hero>
   dummy_hero: DummyHeroChoice
+  player_names: Vec<str>
 GameEndReason:
   - CityRevealed
   - LastRound
@@ -941,7 +942,7 @@ SaveGame:
 SaveSummary:
   saved_at: str
   scenario: ScenarioId
-  hero: Hero
+  heroes: Vec<Hero>
   round: u32
   round_limit: u8
   time_of_day: TimeOfDay

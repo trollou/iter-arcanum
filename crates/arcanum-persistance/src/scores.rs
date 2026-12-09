@@ -46,6 +46,9 @@ pub enum Outcome {
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ScoreRecordPlayer {
+    /// Spec #192 : le nom du joueur, vide en solo ou sans nom.
+    #[serde(default)]
+    pub name: String,
     pub hero: Hero,
     /// Place à la fin, 1 en solo.
     pub rank: u32,

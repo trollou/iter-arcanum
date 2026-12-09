@@ -1,0 +1,151 @@
+//! Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite ; un par
+//! joueur dans l'ordre du tour, ou le joueur et le fantôme en solo.
+
+use arcanum_core::{PlayerId, RoundOrder, Tactic};
+
+use super::*;
+
+/// « Tactique : 3 Planification » (spec 061, libellé du fantôme repris).
+fn tactic_text(tactic: Tactic, catalog: &Catalog) -> String {
+    catalog.format(
+        "dummy.tactic",
+        &[
+            ("number", &tactic.number().to_string()),
+            ("name", &tactic_name(tactic, catalog)),
+        ],
+    )
+}
+
+fn portrait_of(hero: arcanum_core::Hero, catalog: &Catalog) -> HeroPortrait {
+    HeroPortrait {
+        image: hero_figure_image(hero),
+        fallback: hero_color(hero),
+        name: catalog.text(hero.label_key()),
+    }
+}
+
+/// Les données d'un joueur, lues dans la vue : la sienne ou celle d'un autre.
+struct Shown {
+    hero: arcanum_core::Hero,
+    tactic: Option<Tactic>,
+    level: u8,
+    fame: u32,
+    reputation: i8,
+    hand: usize,
+    deck: usize,
+    discard: usize,
+    last_turn_played: bool,
+}
+
+fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
+    if player == view.player {
+        return Some(Shown {
+            hero: view.hero?,
+            tactic: view.tactic.as_ref().map(|tactic| tactic.tactic),
+            level: view.level,
+            fame: view.fame,
+            reputation: view.reputation.value(),
+            hand: view.hand.len(),
+            deck: view.deck_size,
+            discard: view.discard.len(),
+            last_turn_played: false,
+        });
+    }
+    let other = view
+        .opponents
+        .iter()
+        .find(|opponent| opponent.player == player)?;
+    Some(Shown {
+        hero: other.hero?,
+        tactic: other.tactic,
+        level: other.level,
+        fame: other.fame,
+        reputation: other.reputation.value(),
+        hand: other.hand_size,
+        deck: other.deck_size,
+        discard: other.discard_size,
+        last_turn_played: other.last_turn_played,
+    })
+}
+
+/// L'encart d'un joueur : « Léa · Arythea », tactique, niveau, Gloire, Réputation, cartes.
+fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<TurnOrderCard> {
+    let shown = shown(view, player)?;
+    Some(TurnOrderCard {
+        player: Some(player),
+        portrait: portrait_of(shown.hero, catalog),
+        title: name_and_hero(view, player, shown.hero, catalog),
+        tactic: shown.tactic.map(|tactic| tactic_text(tactic, catalog)),
+        level: Some(catalog.format("panel.level", &[("level", &shown.level.to_string())])),
+        fame: Some(icon_value(Icon::Fame, shown.fame.to_string(), catalog)),
+        reputation: Some(catalog.format(
+            "effect.reputation",
+            &[("amount", &signed(i32::from(shown.reputation)))],
+        )),
+        cards: Some(catalog.format(
+            "turn_order.cards",
+            &[
+                ("hand", &shown.hand.to_string()),
+                ("deck", &shown.deck.to_string()),
+                ("discard", &shown.discard.to_string()),
+            ],
+        )),
+        last_turn_played: shown
+            .last_turn_played
+            .then(|| catalog.text("turn_order.last_turn_played")),
+        current: player == view.player,
+    })
+}
+
+/// L'encart court du fantôme : son titre et sa tactique, le détail restant dans sa section.
+fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
+    let dummy = view.dummy.as_ref()?;
+    Some(TurnOrderCard {
+        player: None,
+        portrait: portrait_of(dummy.hero, catalog),
+        title: catalog.format(
+            "dummy.title",
+            &[("hero", &catalog.text(dummy.hero.label_key()))],
+        ),
+        tactic: dummy.tactic.map(|tactic| tactic_text(tactic, catalog)),
+        level: None,
+        fame: None,
+        reputation: None,
+        cards: None,
+        last_turn_played: None,
+        current: false,
+    })
+}
+
+/// Les encarts : à plusieurs, `turn_order` (MKUE p. 4, 4.a) ; en solo avec fantôme, l'ordre de
+/// la manche (spec 061) ; en solo sans fantôme, aucun.
+pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderSection> {
+    let cards: Vec<TurnOrderCard> = if several(view) {
+        view.turn_order
+            .iter()
+            .filter_map(|&player| player_card(view, player, catalog))
+            .collect()
+    } else {
+        let dummy = dummy_card(view, catalog)?;
+        let player = player_card(view, view.player, catalog)?;
+        match view.round_order {
+            Some(RoundOrder::DummyFirst) => vec![dummy, player],
+            Some(RoundOrder::PlayerFirst) | None => vec![player, dummy],
+        }
+    };
+    // MKUE p. 6, 3 : chaque autre joueur sait qu'il joue son dernier tour.
+    let announced = view
+        .round_announced_by
+        .filter(|announcer| several(view) && *announcer != view.player && view.game_end.is_none())
+        .map(|announcer| {
+            catalog.format(
+                "turn_order.announced",
+                &[("name", &display_name(view, announcer, catalog))],
+            )
+        });
+    Some(TurnOrderSection {
+        title: catalog.text("turn_order.title"),
+        cards,
+        announced,
+    })
+}

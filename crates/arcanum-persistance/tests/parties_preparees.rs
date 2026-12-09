@@ -10,8 +10,9 @@ use std::path::PathBuf;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, EnemyToken, Event, EventLog, GameConfig,
-    GameEndReason, GameRngs, GameRunner, GameState, Hex, RngPositions, Scenario, ScenarioId,
-    TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions, new_game, view,
+    GameEndReason, GameRngs, GameRunner, GameState, Hex, PlayerId, RngPositions, Scenario,
+    ScenarioId, TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions,
+    new_game, view,
 };
 use arcanum_persistance::scores::{self, Outcome, ScoreRecord, ScoreRecordPlayer};
 use arcanum_persistance::{GameId, SaveGame, load, save};
@@ -1129,6 +1130,118 @@ fn vitrine_plateau() -> Vec<Event> {
         BasicColor::White,
     ]));
     turn_start(events)
+}
+
+/// Spec #192 : Première reconnaissance à plusieurs, graine 7, juste après la mise en place ; les
+/// générateurs suivent, pour jouer la suite.
+fn shared_screen(names: &[&str], heroes: &[arcanum_core::Hero]) -> (Vec<Event>, GameRngs) {
+    let config = GameConfig {
+        heroes: heroes.to_vec(),
+        player_names: names.iter().map(|name| name.to_string()).collect(),
+        ..GameConfig::solo(7, Scenario::first_reconnaissance(), heroes[0])
+    };
+    let mut rngs = config.rngs();
+    let events = new_game(&config, &mut rngs);
+    (events, rngs)
+}
+
+/// Le joueur qui décide joue la première action légale que `wanted` retient.
+fn shared_play(events: &mut Vec<Event>, rngs: &mut GameRngs, wanted: impl Fn(&Action) -> bool) {
+    let state = events.iter().fold(GameState::default(), apply);
+    let player = view(&state, PlayerId(0))
+        .current_player
+        .expect("un joueur décide");
+    let action = legal_actions(&state, player)
+        .into_iter()
+        .find(|action| wanted(action))
+        .unwrap_or_else(|| panic!("aucune action voulue pour {player:?}"));
+    events.extend(decide(&state, player, &action, rngs).expect("action légale"));
+}
+
+fn shared_tactic(events: &mut Vec<Event>, rngs: &mut GameRngs, tactic: arcanum_core::Tactic) {
+    shared_play(events, rngs, |action| {
+        *action == Action::ChooseTactic { tactic }
+    });
+}
+
+const LEA: PlayerId = PlayerId(0);
+const SAM: PlayerId = PlayerId(1);
+
+/// Spec #192 : Léa (Arythea), Sam (Tovak), Max (Goldyx).
+fn three_players() -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    shared_screen(&["Léa", "Sam", "Max"], &[Arythea, Tovak, Goldyx])
+}
+
+/// Spec #192 : Max prend Départ flamboyant (5), Sam Planification (4), Léa Lève-tôt (1) ; Léa
+/// avance d'une case et finit son tour ; un Bouclier de Léa sur le village (2, −3), pour son
+/// drapeau. Le tour de Sam attend derrière son bandeau.
+fn shared_screen_turn() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = three_players();
+    for tactic in [GreatStart, Planning, EarlyBird] {
+        shared_tactic(&mut events, &mut rngs, tactic);
+    }
+    for _ in 0..4 {
+        let state = events.iter().fold(GameState::default(), apply);
+        let moves = legal_actions(&state, LEA)
+            .into_iter()
+            .any(|action| matches!(action, Action::MoveHero { .. }));
+        if moves {
+            break;
+        }
+        shared_play(&mut events, &mut rngs, |action| {
+            matches!(
+                action,
+                Action::PlayCard {
+                    play: arcanum_core::CardPlay::Sideways(arcanum_core::SidewaysEffect::Move),
+                    ..
+                }
+            )
+        });
+    }
+    shared_play(&mut events, &mut rngs, |action| {
+        matches!(action, Action::MoveHero { .. })
+    });
+    events.push(Event::SiteConquered {
+        player: LEA,
+        hex: Hex::new(2, -3),
+    });
+    shared_play(&mut events, &mut rngs, |action| {
+        matches!(action, Action::EndTurn { .. })
+    });
+    (events, rngs.positions())
+}
+
+/// Spec #192 : Léa (Arythea) et Sam (Tovak), 3e et dernière manche à deux (Jour) ; Sam prend
+/// Planification (4), Léa Lève-tôt (1) ; le deck de Léa vidé, elle annonce la fin de la manche : dernier tour de
+/// Sam, dont la fin termine la partie.
+fn shared_screen_end() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = shared_screen(&["Léa", "Sam"], &[Arythea, Tovak]);
+    // Comme `tactics_third_round` : la manche posée avant la figurine.
+    let at = events
+        .iter()
+        .position(|event| matches!(event, Event::HeroFigurePlaced { .. }))
+        .expect("la figurine posée");
+    events.insert(
+        at,
+        Event::RoundStarted {
+            round: 3,
+            time_of_day: arcanum_core::TimeOfDay::Day,
+        },
+    );
+    shared_tactic(&mut events, &mut rngs, Planning);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    let state = events.iter().fold(GameState::default(), apply);
+    for &card in state.deck(LEA) {
+        events.push(Event::CardDrawn { player: LEA, card });
+    }
+    shared_play(&mut events, &mut rngs, |action| {
+        *action == Action::AnnounceEndOfRound
+    });
+    (events, rngs.positions())
 }
 
 fn prepared() -> Vec<Prepared> {
@@ -2841,6 +2954,50 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Spec #192 : trois joueurs juste après la mise en place ; bandeau de Max, qui prend
+            // sa tactique le premier.
+            name: "ecran-partage-debut",
+            rngs: Some(three_players().1.positions()),
+            events: three_players().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.turn_order().len(), 3);
+                assert_eq!(view(state, LEA).current_player, Some(PlayerId(2)));
+            },
+        },
+        Prepared {
+            // Spec #192 : tactiques prises, premier tour de Léa joué ; bandeau de Sam, encarts
+            // Léa, Sam, Max, figurines voisines, drapeau de Léa.
+            name: "ecran-partage-tour",
+            rngs: Some(shared_screen_turn().1),
+            events: shared_screen_turn().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!(lea.current_player, Some(SAM));
+                assert_eq!(lea.turn_order, [LEA, SAM, PlayerId(2)]);
+                let sam = view(state, SAM);
+                let figure = sam.figure.expect("Sam au portail");
+                assert!(lea.figure.is_some_and(|hex| hex.is_adjacent(figure)));
+                assert_eq!(lea.shields.get(&Hex::new(2, -3)), Some(&LEA));
+            },
+        },
+        Prepared {
+            // Spec #192 : dernière manche, fin annoncée par Léa ; « Finir le tour » de Sam donne
+            // la fenêtre de fin à deux colonnes.
+            name: "ecran-partage-fin",
+            rngs: Some(shared_screen_end().1),
+            events: shared_screen_end().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.round(), 3);
+                let sam = view(state, SAM);
+                assert_eq!(sam.current_player, Some(SAM));
+                assert_eq!(sam.round_announced_by, Some(LEA));
+                assert_eq!(state.game_end(), None);
+            },
+        },
+        Prepared {
             // Spec 064, C31 : dernier tour de la 6e manche, une cité conquise.
             name: "conquete-echouee",
             rngs: None,
@@ -3017,6 +3174,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     Outcome::Failed
                 }),
                 players: vec![ScoreRecordPlayer {
+                    name: String::new(),
                     hero,
                     rank: 1,
                     total: score.total(),

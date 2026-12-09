@@ -166,6 +166,7 @@ impl IterArcanumApp {
     fn direct_sound(&mut self) {
         let events = self.client.take_heard_events();
         let situation = self.client.sound_situation();
+        self.director.set_listener(self.client.screen_player());
         for command in self.director.update(situation, &events) {
             self.audio.execute(&command);
         }

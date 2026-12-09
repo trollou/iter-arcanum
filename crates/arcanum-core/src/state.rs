@@ -78,6 +78,8 @@ pub struct GameState {
     /// leur dernier tour de la partie, dans l'ordre ; `last_turn` passe à `Current` quand le
     /// dernier d'entre eux commence le sien. Vide si la fin de manche a été annoncée avant.
     pub(crate) last_turns_due: Vec<PlayerId>,
+    /// Spec #192 : le nom de chaque joueur, vide s'il n'en a pas ; public.
+    pub(crate) player_names: Vec<String>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -543,6 +545,16 @@ impl GameState {
         } else {
             crate::RoundOrder::PlayerFirst
         })
+    }
+
+    /// Spec #192 : qui a annoncé la fin de la manche en cours ; public.
+    pub fn round_announced_by(&self) -> Option<PlayerId> {
+        self.round_announced
+    }
+
+    /// Spec #192 : le nom de chaque joueur (indice = `PlayerId`), vide s'il n'en a pas ; public.
+    pub fn player_names(&self) -> &[String] {
+        &self.player_names
     }
 
     /// Spec #191 : l'ordre du tour à plusieurs, du premier au dernier ; public.

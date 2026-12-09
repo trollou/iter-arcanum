@@ -35,6 +35,7 @@ mod meditation;
 mod offers;
 mod panels;
 mod play_area;
+mod players;
 mod ritual;
 mod ruins;
 mod score;
@@ -46,6 +47,7 @@ mod source;
 mod spells;
 mod tactics;
 mod text;
+mod turn_order;
 mod types;
 mod units;
 
@@ -79,12 +81,15 @@ pub(crate) use panels::choosing_card;
 pub use panels::discard_window;
 use panels::*;
 use play_area::*;
+pub(crate) use players::{
+    display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
+};
 use ritual::*;
 use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
-pub use score::ScoreWindow;
 pub(crate) use score::reopen_score_button;
 pub(crate) use score::score_lines;
+pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
 use score::{cities_progress, end_message, last_turn_line, last_turn_next, score_window};
 pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
 pub(crate) use scores::{ScoresBrowser, scores_button};
@@ -98,6 +103,7 @@ use tactics::*;
 pub use text::effect_text;
 use text::*;
 pub(crate) use text::{card_effect_texts, card_strong_text};
+use turn_order::turn_order_section;
 pub use types::*;
 use units::*;
 
@@ -241,6 +247,8 @@ pub struct GameScreen {
     pub score_window: Option<ScoreWindow>,
     /// Bouton « Score final » qui rouvre la fenêtre de fin fermée ; rempli par la session.
     pub reopen_score: Option<Button>,
+    /// Spec #192 : le bandeau de passage, rempli par la session ; la main est alors vide.
+    pub hand_over: Option<HandOver>,
     /// En interaction : « Recruter : Gardes d'Utem (5) », un par unité de l'offre recrutable dans
     /// ce lieu (spec 042), grisé quand l'Influence manque (issue privée 341).
     pub recruit: Vec<PurchaseButton>,
@@ -297,6 +305,8 @@ pub struct GameScreen {
     pub dummy: Option<DummySection>,
     /// Spec 061 : « Vous jouez en premier » ou « Le joueur fantôme joue en premier » (C39).
     pub round_order: Option<String>,
+    /// Spec #192 (C12, C14) : les encarts « Ordre du tour ».
+    pub turn_order: Option<TurnOrderSection>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -657,12 +667,14 @@ pub fn game_screen(
     );
     let round_end_confirm = announce_prompt.clone().filter(|_| confirming);
     let mut screen = GameScreen {
+        hand_over: None,
         title: catalog.text("app.title"),
         // Spec 075 : la figurine debout du héros, comme sur le plateau (retour de Mathieu).
+        // Spec #192 (C15) : « Léa · Arythea » à plusieurs.
         portrait: view.hero.map(|hero| HeroPortrait {
             image: hero_figure_image(hero),
             fallback: hero_color(hero),
-            name: catalog.text(hero.label_key()),
+            name: name_and_hero(view, view.player, hero, catalog),
         }),
         last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
@@ -810,6 +822,7 @@ pub fn game_screen(
         tactic: tactic_line(view, legal_actions, catalog),
         dummy: dummy_section(view, catalog),
         round_order: round_order_line(view, catalog),
+        turn_order: turn_order_section(view, catalog),
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

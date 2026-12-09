@@ -29,6 +29,7 @@ fn config(seed: u64) -> GameConfig {
         scenario: conquest(),
         heroes: vec![Hero::Arythea],
         dummy_hero: DummyHeroChoice::Random,
+        player_names: Vec::new(),
     }
 }
 

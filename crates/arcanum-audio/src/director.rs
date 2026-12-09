@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use arcanum_core::PlayerEvent;
+use arcanum_core::{PlayerEvent, PlayerId};
 
 use crate::cues::cue_of;
 use crate::{Ambience, AudioCommand, Cue, Fade, Music, SoundCategory, SoundSituation};
@@ -38,6 +38,8 @@ pub struct AudioDirector {
     preview: Option<Preview>,
     /// Un bouton cliqué depuis la dernière image (spec #17, Q4).
     clicked: bool,
+    /// Spec #192 (C22) : le joueur de l'écran, dont les effets sonnent.
+    listener: PlayerId,
 }
 
 impl AudioDirector {
@@ -51,7 +53,13 @@ impl AudioDirector {
             plays: BTreeMap::new(),
             preview: None,
             clicked: false,
+            listener: PlayerId::SOLO,
         }
+    }
+
+    /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; seuls ses effets sonnent.
+    pub fn set_listener(&mut self, player: PlayerId) {
+        self.listener = player;
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.
@@ -94,7 +102,10 @@ impl AudioDirector {
     /// l'ordre de la table (C13 à C15).
     fn cues(&mut self, situation: SoundSituation, events: &[PlayerEvent]) -> Vec<AudioCommand> {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
-        for (cue, count) in events.iter().filter_map(|event| cue_of(event, situation)) {
+        for (cue, count) in events
+            .iter()
+            .filter_map(|event| cue_of(event, situation, self.listener))
+        {
             *heard.entry(cue).or_default() += count;
         }
         // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).

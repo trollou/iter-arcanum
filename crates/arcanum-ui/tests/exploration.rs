@@ -45,6 +45,7 @@ fn config() -> GameConfig {
         scenario: Scenario::sandbox(),
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     }
 }
 

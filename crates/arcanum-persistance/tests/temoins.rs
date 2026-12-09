@@ -66,6 +66,13 @@ fn every_witness_loads_and_resumes() {
                 .unwrap_or_else(|error| panic!("{name} : {error}"));
             assert_eq!(resumed.summary, summary, "{name} : résumé rejoué");
             let state = runner.state();
+            // Spec #192, C4 : le héros du résumé devient la liste d'un héros, sans nom.
+            assert_eq!(
+                summary.heroes,
+                state.hero(PlayerId::SOLO).into_iter().collect::<Vec<_>>(),
+                "{name} : héros du résumé"
+            );
+            assert_eq!(state.player_names(), [""], "{name} : aucun nom");
             assert!(
                 state.game_end().is_some() || !legal_actions(state, PlayerId::SOLO).is_empty(),
                 "{name} : partie reprise bloquée"

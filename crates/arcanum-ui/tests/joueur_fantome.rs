@@ -576,8 +576,9 @@ fn options_step_toggles_dummy() {
         tabs,
         [
             (1, "Scénario".to_owned()),
-            (2, "Héros".to_owned()),
-            (3, "Options".to_owned())
+            (2, "Joueurs".to_owned()),
+            (3, "Héros".to_owned()),
+            (4, "Options".to_owned())
         ]
     );
     client.command(Command::ChooseStep(NewGameStep::Hero));

@@ -65,6 +65,7 @@ fn edge_session(saves_dir: Option<PathBuf>) -> GameSession {
         scenario: Scenario::sandbox(),
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
+        player_names: Vec::new(),
     };
     let hand = [
         card(BasicAction::March, 1),
