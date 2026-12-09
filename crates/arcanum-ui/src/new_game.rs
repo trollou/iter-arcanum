@@ -95,7 +95,7 @@ impl NewGameForm {
 fn solo_lock(form: &NewGameForm) -> Option<&'static str> {
     if tutorial_applies(form) {
         Some("new_game.tutorial_locked")
-    } else if !Scenario::of(form.scenario).multiplayer() {
+    } else if !Scenario::of(form.scenario).players().allows_several() {
         Some("new_game.solo_only")
     } else {
         None
@@ -894,7 +894,11 @@ const HERO_TEXTS: [&str; 3] = ["tagline", "description", "style"];
 /// depuis le joueur fantôme (spec 061, C42).
 fn has_missing_line(scenario: ScenarioId) -> bool {
     match scenario {
-        ScenarioId::FirstReconnaissance | ScenarioId::SoloConquest | ScenarioId::Sandbox => false,
+        ScenarioId::FirstReconnaissance
+        | ScenarioId::SoloConquest
+        | ScenarioId::BlitzConquest
+        | ScenarioId::FullConquest
+        | ScenarioId::Sandbox => false,
     }
 }
 
@@ -917,7 +921,7 @@ pub fn scenario_sheet(scenario: ScenarioId, catalog: &Catalog) -> ScenarioSheet 
 /// La fiche d'un scénario pour `several` joueurs (issue #217) : les scénarios qui se jouent à
 /// plusieurs ont leurs propres libellés pour les rubriques de `SEVERAL_FIELDS`.
 fn scenario_sheet_for(scenario: ScenarioId, several: bool, catalog: &Catalog) -> ScenarioSheet {
-    let several = several && Scenario::of(scenario).multiplayer();
+    let several = several && Scenario::of(scenario).players().allows_several();
     let key = |field: &str| {
         if several && SEVERAL_FIELDS.contains(&field) {
             sheet_key(scenario.label_key(), &format!("several_{field}"))

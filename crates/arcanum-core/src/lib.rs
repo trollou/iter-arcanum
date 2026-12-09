@@ -98,8 +98,8 @@ pub use rng::{GameRngs, RngPositions, RngUsage, UnknownRngUsage};
 pub use ruin::{PlacedRuin, RuinKind, RuinReward, RuinToken, RuinTokenDefinition};
 pub use runner::{GameRunner, ResumeError, RunnerError, StepOutcome, UndoError, UndoStatus};
 pub use scenario::{
-    CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape, Scenario,
-    ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
+    BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape,
+    PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
 pub use skill::{
     CenterAdvantage, CommonSkillView, OwnedSkill, Skill, SkillDefinition, SkillEffect, SkillOption,

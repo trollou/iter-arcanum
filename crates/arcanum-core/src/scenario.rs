@@ -15,14 +15,21 @@ pub enum ScenarioId {
     FirstReconnaissance,
     /// « Conquête en solitaire » (MKUE p. 19 ; spec 064).
     SoloConquest,
+    /// « Conquête éclair », de 2 à 4 joueurs (MKUE p. 19, *Blitz Conquest* ; spec #193).
+    BlitzConquest,
+    /// « Conquête totale », de 2 à 4 joueurs (MKUE p. 19, *Full Conquest* ; spec #193, D1).
+    FullConquest,
 }
 
 impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
-    pub const ALL: [ScenarioId; 3] = [
+    /// Spec #193 : les deux conquêtes à plusieurs avant le bac à sable.
+    pub const ALL: [ScenarioId; 5] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
+        ScenarioId::BlitzConquest,
+        ScenarioId::FullConquest,
         ScenarioId::Sandbox,
     ];
 
@@ -32,6 +39,8 @@ impl ScenarioId {
             ScenarioId::Sandbox => "scenario.sandbox.name",
             ScenarioId::FirstReconnaissance => "scenario.first_reconnaissance.name",
             ScenarioId::SoloConquest => "scenario.solo_conquest.name",
+            ScenarioId::BlitzConquest => "scenario.blitz_conquest.name",
+            ScenarioId::FullConquest => "scenario.full_conquest.name",
         }
     }
 }
@@ -142,6 +151,74 @@ pub enum FinalScoring {
     /// La gloire et les Hauts Faits avec titres, à plusieurs (MKUE p. 18, *Scoring* ; p. 15 ;
     /// spec #191).
     AchievementsWithTitles,
+    /// Les mêmes, plus les points de cités et le Conquérant de cités (MKUE p. 19, *Scoring* ;
+    /// spec #193).
+    CompetitiveConquest,
+}
+
+/// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PlayerCount {
+    /// Un seul joueur : Conquête en solitaire, bac à sable (spec #191, D4).
+    Solo,
+    /// De 2 à 4 : les conquêtes compétitives (MKUE p. 19).
+    Several,
+    /// De 1 à 4 : Première reconnaissance.
+    SoloOrSeveral,
+}
+
+impl PlayerCount {
+    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon).
+    pub fn allows(self, players: usize) -> bool {
+        match players {
+            1 => self.allows_solo(),
+            _ => self.allows_several(),
+        }
+    }
+
+    /// Vrai si le scénario se joue seul.
+    pub fn allows_solo(self) -> bool {
+        self != PlayerCount::Several
+    }
+
+    /// Vrai si le scénario se joue à plusieurs.
+    pub fn allows_several(self) -> bool {
+        self != PlayerCount::Solo
+    }
+}
+
+/// Spec #193 : le coup de pouce de Conquête éclair (MKUE p. 19, *Special Rules*), absent des
+/// autres scénarios ; absent d'une sauvegarde d'avant, aucun.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub enum BlitzRule {
+    #[default]
+    None,
+    /// 1 Gloire et Réputation +2 au départ, un dé et une unité de plus, Gloire de ligne.
+    Blitz,
+}
+
+impl BlitzRule {
+    /// La Gloire de chaque joueur à la mise en place.
+    pub fn starting_fame(self) -> u32 {
+        0
+    }
+
+    /// La Réputation de chaque joueur à la mise en place.
+    pub fn starting_reputation(self) -> i8 {
+        0
+    }
+
+    /// Dés de plus dans la Source et unités de plus dans l'offre (FAQ p1 ; Compendium, *Setup* S1).
+    pub fn extra(self) -> usize {
+        0
+    }
+
+    /// Chaque ligne franchie sur la piste de gloire donne 1 Gloire de plus.
+    pub fn line_fame(self) -> bool {
+        false
+    }
 }
 
 /// Les sorts d'un scénario (spec 064).
@@ -277,6 +354,9 @@ pub struct Scenario {
     /// Spec 064 : les sorts ; absents d'une sauvegarde d'avant, tous (C25).
     #[serde(default)]
     spells: SpellSet,
+    /// Spec #193 : le coup de pouce de Conquête éclair ; absent d'une sauvegarde d'avant, aucun.
+    #[serde(default)]
+    blitz: BlitzRule,
 }
 
 fn yes() -> bool {
@@ -350,6 +430,7 @@ impl Scenario {
             dummy: DummyRule::None,
             cities: CityRule::Closed,
             spells: SpellSet::All,
+            blitz: BlitzRule::None,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -384,6 +465,7 @@ impl Scenario {
                 count: 1,
             }),
             spells: SpellSet::All,
+            blitz: BlitzRule::None,
         }
     }
 
@@ -448,6 +530,24 @@ impl Scenario {
             }),
             // MKUE p. 19, *Cards and Skills*.
             spells: SpellSet::WithoutCompetitive,
+            blitz: BlitzRule::None,
+        }
+    }
+
+    /// « Conquête éclair » (MKUE p. 19 ; spec #193), telle qu'à 2 joueurs ; `for_players` la met
+    /// à la taille de la partie.
+    pub fn blitz_conquest() -> Scenario {
+        Scenario {
+            id: ScenarioId::BlitzConquest,
+            ..Scenario::solo_conquest()
+        }
+    }
+
+    /// « Conquête totale » (MKUE p. 19 ; spec #193, D1), telle qu'à 2 joueurs.
+    pub fn full_conquest() -> Scenario {
+        Scenario {
+            id: ScenarioId::FullConquest,
+            ..Scenario::solo_conquest()
         }
     }
 
@@ -457,6 +557,8 @@ impl Scenario {
             ScenarioId::Sandbox => Scenario::sandbox(),
             ScenarioId::FirstReconnaissance => Scenario::first_reconnaissance(),
             ScenarioId::SoloConquest => Scenario::solo_conquest(),
+            ScenarioId::BlitzConquest => Scenario::blitz_conquest(),
+            ScenarioId::FullConquest => Scenario::full_conquest(),
         }
     }
 
@@ -531,11 +633,18 @@ impl Scenario {
         self.dummy
     }
 
-    /// Spec 061 (Q1) : le même scénario sans joueur fantôme, l'option de la nouvelle partie.
-    /// Spec #191 : seule la Première reconnaissance se joue à plusieurs ; Conquête en solitaire et
-    /// le bac à sable (D4) restent à un joueur.
-    pub fn multiplayer(&self) -> bool {
-        self.id == ScenarioId::FirstReconnaissance
+    /// Spec #193 : le nombre de joueurs du scénario. Spec #191 : Conquête en solitaire et le bac
+    /// à sable (D4) restent à un joueur.
+    pub fn players(&self) -> PlayerCount {
+        match self.id {
+            ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
+            _ => PlayerCount::Solo,
+        }
+    }
+
+    /// Spec #193 : le coup de pouce de Conquête éclair.
+    pub fn blitz(&self) -> BlitzRule {
+        self.blitz
     }
 
     /// Spec #191 : le scénario tel qu'il se joue à `players` joueurs. Première reconnaissance
@@ -543,7 +652,7 @@ impl Scenario {
     /// fantôme ; tactiques choisies par Gloire croissante et toutes reprises à chaque manche
     /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
     pub fn for_players(self, players: usize) -> Scenario {
-        if players <= 1 || !self.multiplayer() {
+        if players <= 1 || !self.players().allows_several() {
             return self;
         }
         Scenario {
@@ -566,6 +675,7 @@ impl Scenario {
         }
     }
 
+    /// Spec 061 (Q1) : le même scénario sans joueur fantôme, l'option de la nouvelle partie.
     pub fn without_dummy(self) -> Scenario {
         Scenario {
             dummy: DummyRule::None,
