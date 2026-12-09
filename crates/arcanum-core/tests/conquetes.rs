@@ -10,10 +10,11 @@ use arcanum_core::{
     decide, legal_actions, new_game, pending_decision,
 };
 use arcanum_core::{BasicAction, Columns, GameContent, Reputation};
+use arcanum_core::{BasicColor, CityState, CombatPhase, EnemyColor, EnemyToken, GameEndReason, Hex};
 
 mod arene;
 use arene::{
-    ORCS_2, SOLO, Sandbox, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play, progress,
+    CITY, CITY_POSITION, NEAR_CITY, ORCS_2, SOLO, Sandbox, guardsmen, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play, progress,
     prowlers, runner, strong,
 };
 
@@ -21,7 +22,6 @@ use Hero::*;
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
-const C: PlayerId = PlayerId(2);
 
 const HEROES: [Hero; 4] = [Arythea, Tovak, Goldyx, Norowas];
 
@@ -345,7 +345,6 @@ fn conquest_refuses_one_player() {
         };
         assert!(dummy.validate().is_err());
     }
-    let _ = C;
 }
 
 // --- Gloire de ligne (Conquête éclair) ---
@@ -478,4 +477,329 @@ fn line_fame_follows_its_fame_on_undo() {
     assert_eq!(runner.state().fame(SOLO), 10);
     assert_eq!(runner.undo(), Ok(()));
     assert_eq!(runner.state().fame(SOLO), 7);
+}
+
+// --- Cités à plusieurs ---
+
+/// Les autres cités du scénario, posées hors du plateau de jeu : seul leur état compte.
+/// Les défenseurs d'une cité bleue de niveau 4 (`cities.ron`).
+const BLUE_GARRISON: [EnemyColor; 3] = [EnemyColor::Violet, EnemyColor::Violet, EnemyColor::White];
+
+const OTHER_CITIES: [Hex; 3] = [Hex::new(30, -30), Hex::new(32, -32), Hex::new(34, -34)];
+
+/// Conquête totale à `players`, tactiques choisies : la cité bleue (royaume 6) posée en A + B,
+/// un défenseur du dessus de chaque pile de `defenders` dessus face visible, les Boucliers `shields` dans l'ordre ; conquise par son
+/// Seigneur si `conquered` ; `others_conquered` autres cités conquises par le premier Bouclier.
+fn city_game(
+    players: usize,
+    defenders: &[EnemyColor],
+    shields: &[PlayerId],
+    conquered: bool,
+    others_conquered: usize,
+) -> GameState {
+    let (_, state) = start(Scenario::full_conquest(), players);
+    let state = choose_tactics(&state);
+    let mut events = vec![
+        Event::TileRevealed {
+            tile: TileId::Core(6),
+            position: CITY_POSITION,
+        },
+        Event::CityPlaced {
+            hex: CITY,
+            color: BasicColor::Blue,
+            level: 4,
+        },
+    ];
+    let mut state = events.drain(..).fold(state, |state, event| apply(state, &event));
+    for &color in defenders {
+        let token = state.enemy_pile(color)[0];
+        state = apply(state, &Event::DefenderPlaced { token, hex: CITY });
+        events.push(Event::EnemyTokenRevealed { hex: CITY, token });
+    }
+    events.extend(shields.iter().map(|&player| Event::CityShieldPlaced {
+        player,
+        hex: CITY,
+        enemy: guardsmen(),
+    }));
+    if conquered {
+        events.push(Event::CityConquered {
+            hex: CITY,
+            leader: CityState::leader_of(shields).expect("un Bouclier"),
+        });
+    }
+    for &hex in &OTHER_CITIES[..others_conquered] {
+        events.push(Event::CityPlaced {
+            hex,
+            color: BasicColor::Green,
+            level: 4,
+        });
+        events.push(Event::CityConquered {
+            hex,
+            leader: shields.first().copied().unwrap_or(A),
+        });
+    }
+    events.iter().fold(state, apply)
+}
+
+/// L'autre joueur, à deux.
+fn other(player: PlayerId) -> PlayerId {
+    if player == A { B } else { A }
+}
+
+/// État posé : la figurine de `player` sur `to`.
+fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    let from = state.figure(player).expect("figurine");
+    apply(
+        state.clone(),
+        &Event::HeroMoved {
+            player,
+            from,
+            to,
+            cost: 0,
+        },
+    )
+}
+
+/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
+fn move_points(state: &GameState, count: usize) -> GameState {
+    let player = picker(state);
+    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(arcanum_core::SidewaysEffect::Move),
+            },
+        )
+    })
+}
+
+/// Le joueur dont c'est le tour entre dans la cité depuis sa voisine.
+fn enter_city(state: &GameState) -> GameState {
+    let state = placed(state, picker(state), NEAR_CITY);
+    let state = move_points(&state, 3);
+    act(&state, Action::MoveHero { to: CITY })
+}
+
+/// Le joueur dont c'est le tour donne l'assaut à la cité, vainc tous ses défenseurs restants et
+/// finit le combat : les événements de la fin du combat, et l'état après eux.
+fn assault_all(state: &GameState) -> (Vec<Event>, GameState) {
+    let player = picker(state);
+    let state = act(&enter_city(state), Action::StartCombat);
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player,
+            phase: CombatPhase::Attack,
+        },
+    );
+    let defenders = state.enemy_tokens_at(CITY).to_vec();
+    let state = defenders.into_iter().fold(state, |state, token| {
+        apply(
+            state,
+            &Event::EnemiesDefeated {
+                player,
+                enemies: vec![token],
+                // Sans Gloire : pas de niveau ni de choix de compétence en fin de tour.
+                fame: 0,
+            },
+        )
+    });
+    let events = events_of(&state, &Action::EndCombat);
+    let state = events.iter().fold(state, apply);
+    (events, state)
+}
+
+fn shields_placed(events: &[Event], player: PlayerId) -> usize {
+    events
+        .iter()
+        .filter(|event| matches!(event, Event::CityShieldPlaced { player: p, .. } if *p == player))
+        .count()
+}
+
+// C12, L5 — MKUE p. 10, *City Assaults* 2.a ; Compendium, *Cities* S23. L'autre a vaincu un
+// défenseur et s'est retiré (1 Bouclier) ; le joueur affronte les deux restants.
+#[test]
+fn city_leader_is_most_shields() {
+    let (_, state) = start(Scenario::full_conquest(), 2);
+    let first = picker(&choose_tactics(&state));
+    let state = city_game(2, &BLUE_GARRISON[1..], &[other(first)], false, 0);
+    assert_eq!(picker(&state), first);
+    let remaining = state.enemy_tokens_at(CITY).to_vec();
+    assert_eq!(remaining.len(), 2);
+    let entered = act(&enter_city(&state), Action::StartCombat);
+    let fighting: Vec<EnemyToken> = entered
+        .combat(first)
+        .expect("combat")
+        .enemies
+        .iter()
+        .map(|enemy| enemy.token)
+        .collect();
+    assert_eq!(fighting, remaining);
+    let (events, state) = assault_all(&state);
+    assert_eq!(shields_placed(&events, first), 2);
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: first
+    }));
+    assert_eq!(
+        state.city(CITY).map(|city| city.shields.clone()),
+        Some(vec![other(first), first, first])
+    );
+}
+
+// C13 — MKUE p. 10, 2.a : à égalité, le premier Bouclier posé.
+#[test]
+fn city_leader_tie_goes_to_first_shield() {
+    let (_, state) = start(Scenario::full_conquest(), 2);
+    let first = picker(&choose_tactics(&state));
+    let state = city_game(2, &BLUE_GARRISON[2..], &[other(first)], false, 0);
+    let (events, _) = assault_all(&state);
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: other(first)
+    }));
+}
+
+/// La cité conquise, son Seigneur l'autre joueur debout dessus, `shields` Boucliers en plus pour
+/// le joueur dont c'est le tour.
+fn shared_city(shields: usize) -> (PlayerId, GameState) {
+    let (_, state) = start(Scenario::full_conquest(), 2);
+    let first = picker(&choose_tactics(&state));
+    let mut owners = vec![other(first); 2];
+    owners.extend(std::iter::repeat_n(first, shields));
+    let state = city_game(2, &[], &owners, true, 0);
+    (first, placed(&state, other(first), CITY))
+}
+
+// C14 — MKUE p. 7, 8.d : plusieurs figurines sur une cité conquise.
+#[test]
+fn conquered_city_hosts_several_heroes() {
+    let (first, state) = shared_city(0);
+    let state = enter_city(&state);
+    assert_eq!(state.figure(first), Some(CITY));
+    assert!(legal_actions(&state, first).contains(&Action::Interact));
+    let end = legal_actions(&state, first)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    let events = events_of(&state, &end);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { .. })),
+        "{events:?}"
+    );
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.figure(first), Some(CITY));
+}
+
+fn interaction_shields(state: &GameState) -> Option<u8> {
+    if !legal_actions(state, picker(state)).contains(&Action::Interact) {
+        return None;
+    }
+    events_of(state, &Action::Interact)
+        .iter()
+        .find_map(|event| match event {
+            Event::InteractionStarted { city_shields, .. } => Some(*city_shields),
+            _ => None,
+        })
+}
+
+// C15 — Compendium, *Cities* S19, S21.
+#[test]
+fn any_player_interacts_in_a_conquered_city() {
+    let (_, state) = shared_city(0);
+    assert_eq!(interaction_shields(&enter_city(&state)), Some(0));
+    let (_, state) = shared_city(1);
+    assert_eq!(interaction_shields(&enter_city(&state)), Some(1));
+}
+
+// C16 — carte de cité ; spec 062.
+#[test]
+fn city_hand_bonus_per_player() {
+    let (first, state) = shared_city(1);
+    let state = placed(&state, first, NEAR_CITY);
+    assert_eq!(state.city_hand_bonus(other(first)), 2);
+    assert_eq!(state.city_hand_bonus(first), 1);
+    let (first, state) = shared_city(0);
+    let state = placed(&state, first, NEAR_CITY);
+    assert_eq!(state.city_hand_bonus(first), 0);
+}
+
+// L4 — spec #191 : hors cité conquise et portail, la retraite forcée reste.
+#[test]
+fn ending_on_another_player_outside_a_city_withdraws() {
+    let (_, state) = start(Scenario::blitz_conquest(), 2);
+    let state = choose_tactics(&state);
+    let first = picker(&state);
+    let plain = Hex::new(1, 0);
+    let state = placed(&state, other(first), plain);
+    let state = move_points(&state, 2);
+    let state = act(&state, Action::MoveHero { to: plain });
+    let end = legal_actions(&state, first)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    assert!(
+        events_of(&state, &end)
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first))
+    );
+}
+
+// --- Fin du scénario ---
+
+// C17 — MKUE p. 19, *Scenario End* : la dernière cité conquise, chacun joue un dernier tour, le
+// conquérant compris, à partir du suivant.
+#[test]
+fn last_city_gives_everyone_one_last_turn() {
+    let (_, state) = start(Scenario::full_conquest(), 3);
+    let first = picker(&choose_tactics(&state));
+    let state = city_game(3, &BLUE_GARRISON[2..], &[], false, 2);
+    assert_eq!(picker(&state), first);
+    let (events, state) = assault_all(&state);
+    assert!(events.contains(&Event::LastTurnAnnounced { player: first }));
+    let mut state = end_turn(&state);
+    let mut last_turns = Vec::new();
+    while state.game_end().is_none() {
+        last_turns.push(picker(&state));
+        state = end_turn(&state);
+    }
+    assert_eq!(last_turns.len(), 3);
+    assert_eq!(last_turns.last(), Some(&first));
+    assert_eq!(state.game_end(), Some(GameEndReason::AllCitiesConquered));
+}
+
+// C18 — MKUE p. 19 : la manche finit pendant ces derniers tours, la partie avec elle.
+#[test]
+fn round_end_during_conquest_last_turns_ends_game() {
+    let state = city_game(3, &BLUE_GARRISON[2..], &[], false, 2);
+    let (_, state) = assault_all(&state);
+    let state = end_turn(&state);
+    let state = announce(&state);
+    let state = end_turn(&state);
+    let state = if state.game_end().is_none() {
+        end_turn(&state)
+    } else {
+        state
+    };
+    assert_eq!(state.game_end(), Some(GameEndReason::AllCitiesConquered));
+}
+
+// C19 — MKUE p. 4, 5.a : la 4e manche finie, une cité non conquise.
+#[test]
+fn blitz_ends_after_four_rounds() {
+    let (_, state) = start(Scenario::blitz_conquest(), 2);
+    let state = apply(
+        state,
+        &Event::RoundStarted {
+            // De jour pour les tactiques sans effet de `choose_tactics` ; seule la limite compte.
+            round: 4,
+            time_of_day: arcanum_core::TimeOfDay::Day,
+        },
+    );
+    let state = finish_round(&choose_tactics(&state));
+    assert_eq!(state.game_end(), Some(GameEndReason::LastRound));
 }
