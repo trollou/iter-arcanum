@@ -307,6 +307,7 @@ fn example_score() -> FinalScore {
             round_announced: false,
             all_conquered: true,
         }),
+        cities: None,
     }
 }
 

@@ -34,6 +34,7 @@ fn record(id: &str) -> ScoreRecord {
             round_announced: false,
             all_conquered: true,
         }),
+        cities: None,
     };
     ScoreRecord {
         game_id: GameId(id.to_owned()),

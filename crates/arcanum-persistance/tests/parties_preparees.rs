@@ -3149,6 +3149,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 shields: 1 + i % 3,
                 adventure_shields: i % 3,
                 conquest,
+                cities: None,
             };
             ScoreRecord {
                 game_id: GameId(format!("demo-{i:02}")),

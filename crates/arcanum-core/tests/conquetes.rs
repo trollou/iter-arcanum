@@ -2,6 +2,7 @@
 //! posé, comme `conquete_en_solitaire.rs` : la mise en place sur une graine fixe, le reste sur des
 //! états construits événement par événement.
 
+use arcanum_core::{Achievement, CityPoints, Standings, final_score, final_standings, view};
 use arcanum_core::{
     Action, AdvancedActionSet, CardPlay, CityLevels, CityRule, CommonCard, ConfigError,
     CountrysideOrder, DummyHeroChoice, DummyRule, Event, FinalScoring, GameConfig, GameRngs,
@@ -10,18 +11,21 @@ use arcanum_core::{
     decide, legal_actions, new_game, pending_decision,
 };
 use arcanum_core::{BasicAction, Columns, GameContent, Reputation};
-use arcanum_core::{BasicColor, CityState, CombatPhase, EnemyColor, EnemyToken, GameEndReason, Hex};
+use arcanum_core::{
+    BasicColor, CityState, CombatPhase, EnemyColor, EnemyToken, GameEndReason, Hex,
+};
 
 mod arene;
 use arene::{
-    CITY, CITY_POSITION, NEAR_CITY, ORCS_2, SOLO, Sandbox, guardsmen, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play, progress,
-    prowlers, runner, strong,
+    CITY, CITY_POSITION, NEAR_CITY, ORCS_2, SOLO, Sandbox, VILLAGE, WHITE_DIE, card, challenge,
+    declare, done, foe, guardsmen, play, progress, prowlers, runner, strong,
 };
 
 use Hero::*;
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
+const C: PlayerId = PlayerId(2);
 
 const HEROES: [Hero; 4] = [Arythea, Tovak, Goldyx, Norowas];
 
@@ -510,7 +514,9 @@ fn city_game(
             level: 4,
         },
     ];
-    let mut state = events.drain(..).fold(state, |state, event| apply(state, &event));
+    let mut state = events
+        .drain(..)
+        .fold(state, |state, event| apply(state, &event));
     for &color in defenders {
         let token = state.enemy_pile(color)[0];
         state = apply(state, &Event::DefenderPlaced { token, hex: CITY });
@@ -743,9 +749,9 @@ fn ending_on_another_player_outside_a_city_withdraws() {
         .find(|action| matches!(action, Action::EndTurn { .. }))
         .expect("finir le tour");
     assert!(
-        events_of(&state, &end)
-            .iter()
-            .any(|event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first))
+        events_of(&state, &end).iter().any(
+            |event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first)
+        )
     );
 }
 
@@ -802,4 +808,190 @@ fn blitz_ends_after_four_rounds() {
     );
     let state = finish_round(&choose_tactics(&state));
     assert_eq!(state.game_end(), Some(GameEndReason::LastRound));
+}
+
+// --- Décompte ---
+
+/// Une cité posée hors du plateau de jeu, ses Boucliers `shields` dans l'ordre, conquise si
+/// `conquered` (Seigneur : le plus de Boucliers, à égalité le premier).
+fn other_city(hex: Hex, shields: &[PlayerId], conquered: bool) -> Vec<Event> {
+    let mut events = vec![Event::CityPlaced {
+        hex,
+        color: BasicColor::Green,
+        level: 4,
+    }];
+    events.extend(shields.iter().map(|&player| Event::CityShieldPlaced {
+        player,
+        hex,
+        enemy: guardsmen(),
+    }));
+    if conquered {
+        events.push(Event::CityConquered {
+            hex,
+            leader: CityState::leader_of(shields).expect("un Bouclier"),
+        });
+    }
+    events
+}
+
+/// Conquête totale à 3, partie finie : la cité bleue conquise (Boucliers A, A, B ; Seigneur A),
+/// une deuxième, `second`, et la troisième révélée, non conquise, un Bouclier de B.
+fn scored(second: (&[PlayerId], bool)) -> GameState {
+    let state = city_game(3, &[], &[A, A, B], true, 0);
+    let mut events = other_city(OTHER_CITIES[0], second.0, second.1);
+    events.extend(other_city(OTHER_CITIES[1], &[B], false));
+    events.push(Event::GameEnded {
+        reason: GameEndReason::LastRound,
+    });
+    events.iter().fold(state, apply)
+}
+
+fn standing(standings: &Standings, player: PlayerId) -> &arcanum_core::PlayerStanding {
+    standings
+        .players
+        .iter()
+        .find(|standing| standing.player == player)
+        .expect("score du joueur")
+}
+
+// C20 — carte de score, *Conquest Scenarios* ; Compendium, *Final Scoring* S2.
+#[test]
+fn city_points_leader_and_contributors() {
+    let state = scored((&[A, A, A], true));
+    let points = |player| final_score(&state, player).cities;
+    assert_eq!(
+        points(A),
+        Some(CityPoints {
+            leader: 2,
+            contributor: 0
+        })
+    );
+    assert_eq!(
+        points(B),
+        Some(CityPoints {
+            leader: 0,
+            contributor: 1
+        })
+    );
+    assert_eq!(points(C), Some(CityPoints::default()));
+    assert_eq!(points(A).map(|cities| cities.points()), Some(14));
+    assert_eq!(points(B).map(|cities| cities.points()), Some(4));
+}
+
+// C21 — MKUE p. 19, *Scoring* ; D3.
+#[test]
+fn greatest_city_conqueror_bonus() {
+    let standings = final_standings(&scored((&[A, A, A], true)));
+    assert_eq!(standing(&standings, A).city_title, Some(5));
+    assert_eq!(standing(&standings, B).city_title, None);
+    // B Seigneur de la deuxième, contributeur de la bleue : 11 contre 11.
+    let standings = final_standings(&scored((&[B, B, A], true)));
+    assert_eq!(standing(&standings, A).city_title, Some(2));
+    assert_eq!(standing(&standings, B).city_title, Some(2));
+    assert_eq!(standing(&standings, C).city_title, None);
+    // Aucune cité conquise : personne.
+    let (_, state) = start(Scenario::full_conquest(), 3);
+    let state = apply(
+        state,
+        &Event::GameEnded {
+            reason: GameEndReason::LastRound,
+        },
+    );
+    let standings = final_standings(&state);
+    assert!(
+        standings
+            .players
+            .iter()
+            .all(|standing| standing.city_title.is_none())
+    );
+}
+
+// C22 — MKUE p. 15 : Le Conquérant ne compte que forteresses, tours et monastères.
+#[test]
+fn city_shields_stay_out_of_the_conqueror() {
+    let state = scored((&[A, A, A], true));
+    assert_eq!(final_score(&state, A).shields, 0);
+    assert_eq!(final_score(&state, A).points(Achievement::Conqueror), 0);
+}
+
+// C23 — MKUE p. 19 ; spec #191.
+#[test]
+fn competitive_conquest_total_and_outcome() {
+    let state = scored((&[A, A, A], true));
+    let standings = final_standings(&state);
+    let a = standing(&standings, A);
+    let achievements: i64 = Achievement::ALL
+        .into_iter()
+        .map(|achievement| a.score.points(achievement))
+        .sum();
+    let titles: i64 = a.titles.iter().map(|(_, bonus)| bonus).sum();
+    assert_eq!(
+        a.total,
+        i64::from(a.score.fame) + achievements + titles + 14 + 5
+    );
+    assert_eq!(standings.winners, [A]);
+    // Deux cités sur trois : mission échouée.
+    assert_eq!(standings.all_cities_conquered, Some(false));
+    let state = city_game(3, &[], &[A, A, B], true, 0);
+    let mut all = other_city(OTHER_CITIES[0], &[A], true);
+    all.extend(other_city(OTHER_CITIES[1], &[C], true));
+    all.push(Event::GameEnded {
+        reason: GameEndReason::AllCitiesConquered,
+    });
+    let state = all.iter().fold(state, apply);
+    assert_eq!(final_standings(&state).all_cities_conquered, Some(true));
+}
+
+// L3 — D2 : les points du décompte final ne donnent pas de Gloire de ligne.
+#[test]
+fn final_scoring_gives_no_line_fame() {
+    let (_, state) = start(Scenario::blitz_conquest(), 2);
+    let state = choose_tactics(&state);
+    // 14 Gloire : le Seigneur de la cité (7) et le Conquérant de cités (5) franchiraient 15 et 24.
+    let state = apply(
+        state,
+        &Event::FameGained {
+            player: A,
+            fame: 13,
+        },
+    );
+    let mut events = other_city(OTHER_CITIES[0], &[A], true);
+    events.push(Event::GameEnded {
+        reason: GameEndReason::LastRound,
+    });
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.fame(A), 14);
+    let standings = final_standings(&state);
+    let a = standing(&standings, A);
+    assert_eq!(a.score.fame, 14);
+    assert_eq!(a.city_title, Some(5));
+    let titles: i64 = a.titles.iter().map(|(_, bonus)| bonus).sum();
+    let achievements: i64 = Achievement::ALL
+        .into_iter()
+        .map(|achievement| a.score.points(achievement))
+        .sum();
+    assert_eq!(a.total, 14 + achievements + titles + 7 + 5);
+}
+
+// --- Vue ---
+
+// C24 — spec #191 : le décompte de tous dans la vue de chacun ; la progression commune.
+#[test]
+fn view_shows_city_points_for_everyone() {
+    let state = scored((&[A, A, A], true));
+    let seen = view(&state, B);
+    let standings = seen.final_scores.expect("décompte à plusieurs");
+    assert_eq!(
+        standing(&standings, A).score.cities,
+        Some(CityPoints {
+            leader: 2,
+            contributor: 0
+        })
+    );
+    assert_eq!(standing(&standings, A).city_title, Some(5));
+    assert_eq!(standings.all_cities_conquered, Some(false));
+    for player in [A, B, C] {
+        let progress = view(&state, player).conquest.expect("progression");
+        assert_eq!((progress.conquered, progress.cities), (2, 3));
+    }
 }

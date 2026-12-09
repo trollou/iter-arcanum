@@ -75,8 +75,9 @@ pub use exploration::{
     EXPLORE_COST, NextTile, Placement, free_positions_touching, next_tile, placement, removed_tiles,
 };
 pub use game_end::{
-    Achievement, ConquestLine, ConquestProgress, ConquestScore, FinalScore, GameEndReason,
-    LastTurn, PlayerStanding, Standings, conquest_progress, final_score, final_standings,
+    Achievement, CityPoints, ConquestLine, ConquestProgress, ConquestScore, FinalScore,
+    GameEndReason, LastTurn, PlayerStanding, Standings, conquest_progress, final_score,
+    final_standings,
 };
 pub use hero::{Hero, OwnCard};
 pub use ids::{CardId, PlayerId};
