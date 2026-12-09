@@ -525,6 +525,18 @@ impl GameState {
         self.last_turn
     }
 
+    /// Issue #223 (MKUE p. 18) : à plusieurs, `player` joue son dernier tour de la partie, en cours ;
+    /// public.
+    pub fn on_last_turn(&self, player: PlayerId) -> bool {
+        // Le joueur qui a annoncé reste dû jusqu'à son dernier tour : tant que `TurnStarted` ne
+        // l'a pas retiré de la liste, c'est encore le tour de l'annonce.
+        self.is_multiplayer()
+            && self.last_turn != LastTurn::NotAnnounced
+            && self.round_announced.is_none()
+            && player == self.active
+            && !self.last_turns_due.contains(&player)
+    }
+
     /// Raison de la fin de partie, une fois `GameEnded` appliqué ; publique (spec 063).
     pub fn game_end(&self) -> Option<GameEndReason> {
         self.game_end

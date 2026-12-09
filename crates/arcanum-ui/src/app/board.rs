@@ -199,6 +199,7 @@ impl IterArcanumApp {
             figure: view.figure,
             hero: view.hero,
             others: &others,
+            viewer: view.player,
             shape,
             camera: *camera,
             area,

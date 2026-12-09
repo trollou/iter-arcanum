@@ -134,6 +134,7 @@ pub fn board_input<'a>(
         figure: view.figure,
         hero: view.hero,
         others: &[],
+        viewer: view.player,
         shape: view
             .scenario
             .map_or(MapShape::Wedge, |scenario| scenario.shape()),
@@ -182,6 +183,7 @@ pub fn map_input(
         figure: None,
         hero: None,
         others: &[],
+        viewer: PlayerId(0),
         shape: MapShape::Wedge,
         camera,
         area,

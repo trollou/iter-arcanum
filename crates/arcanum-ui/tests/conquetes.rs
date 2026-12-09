@@ -10,9 +10,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, GameScreen, GameSession, NewGameScreen, NewGameSheet, NewGameStep,
-    ScreenMode, ScreenPhase, game_screen, human_player, repository_assets_dir,
-    sheet_keys_of_scenario,
+    BoardCamera, ClientSession, Command, GameScreen, GameSession, NewGameScreen, NewGameSheet,
+    NewGameStep, ScreenMode, ScreenPhase, board_players, board_screen, game_screen, hex_center,
+    human_player, repository_assets_dir, sheet_keys_of_scenario,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -401,4 +401,97 @@ fn conquest_last_turn_banners() {
         );
         assert_eq!(screen.last_turn_next, None);
     }
+}
+
+// Issue #223 — MKUE p. 10, *City Assaults* 2 : à plusieurs, l'infobulle d'une cité parle au
+// joueur de l'écran : ses Boucliers seuls, et le Seigneur par son nom quand ce n'est pas lui.
+#[test]
+fn shared_city_tooltip_speaks_to_the_viewer() {
+    let catalog = french();
+    let mut events = setup(Scenario::blitz_conquest(), 2);
+    events.push(Event::TurnStarted {
+        player: SAM,
+        turn: 1,
+    });
+    let state = events.iter().fold(GameState::default(), apply);
+    // La cité sur la case de Sam : une case du plateau, pour que l'infobulle existe.
+    let hex = view(&state, SAM).figure.expect("figurine de Sam");
+    let state = [
+        city(hex, BasicColor::Green, 3),
+        shield(LEA, hex),
+        shield(LEA, hex),
+        shield(LEA, hex),
+        Event::CityConquered { hex, leader: LEA },
+    ]
+    .iter()
+    .fold(state, apply);
+    let hover = |viewer: PlayerId| {
+        let seen = view(&state, viewer);
+        let area = eframe::egui::Rect::from_min_size(
+            eframe::egui::pos2(0.0, 0.0),
+            eframe::egui::vec2(1000.0, 700.0),
+        );
+        let camera = BoardCamera::initial(&seen.map, area);
+        let others = board_players(&seen, &catalog);
+        board_screen(
+            &arcanum_ui::BoardInput {
+                others: &others,
+                ..support::board_input(
+                    &seen,
+                    &[],
+                    camera,
+                    area,
+                    Some(camera.to_screen(area, hex_center(hex))),
+                )
+            },
+            &catalog,
+        )
+        .hover_lines
+    };
+    let sam = hover(SAM);
+    assert!(
+        !sam.iter().any(|line| line.starts_with("Vos Boucliers")),
+        "{sam:?}"
+    );
+    assert!(
+        !sam.iter().any(|line| line.contains("vous en êtes")),
+        "{sam:?}"
+    );
+    assert!(
+        sam.iter()
+            .any(|line| line == "Conquise : Léa (Arythea) en est le Seigneur"),
+        "{sam:?}"
+    );
+    let lea = hover(LEA);
+    assert!(lea.contains(&"Vos Boucliers : 3".to_string()), "{lea:?}");
+    assert!(
+        lea.contains(&"Conquise : vous en êtes le Seigneur".to_string()),
+        "{lea:?}"
+    );
+}
+
+// Issue #223 — MKUE p. 18 : à plusieurs, pendant son propre dernier tour, un joueur lit
+// « Dernier tour », même si d'autres jouent encore après lui ; avant, le bandeau d'annonce.
+#[test]
+fn own_last_turn_reads_last_turn() {
+    let catalog = french();
+    let state = apply(blitz_with(2), &Event::LastTurnAnnounced { player: LEA });
+    // Léa vient d'annoncer : ce n'est pas encore son dernier tour.
+    assert!(!view(&state, LEA).on_last_turn);
+    assert!(screen_of(&state, LEA, &catalog).last_turn_next.is_some());
+    // Sam joue son dernier tour, Léa jouera le sien ensuite.
+    let state = apply(
+        state,
+        &Event::TurnStarted {
+            player: SAM,
+            turn: 2,
+        },
+    );
+    let sam = screen_of(&state, SAM, &catalog);
+    assert_eq!(sam.last_turn.as_deref(), Some("Dernier tour"));
+    assert_eq!(sam.last_turn_next, None);
+    // Léa, qui attend, lit encore l'annonce.
+    let lea = screen_of(&state, LEA, &catalog);
+    assert_eq!(lea.last_turn, None);
+    assert!(lea.last_turn_next.is_some());
 }
