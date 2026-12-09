@@ -138,7 +138,6 @@ pub(super) fn end_turn_prompt(
     let can_end_turn = legal_actions
         .iter()
         .any(|action| matches!(action, Action::EndTurn { .. }));
-    let has_wounds = view.hand.iter().any(|card| card.card().is_wound());
     EndTurnPrompt {
         text: catalog.text(text),
         draw: if count == 0 {
@@ -169,7 +168,6 @@ pub(super) fn end_turn_prompt(
             shortcut: shortcut_label(Shortcut::Cancel, catalog),
         },
         reclaim: reclaim_menu(view, ending, legal_actions, catalog),
-        no_rest: (has_wounds && !view.can_rest).then(|| catalog.text("end_turn.no_rest")),
         glade: glade_menu(view, discard, reclaim, glade, catalog),
         forced_withdrawal,
         steady_tempo,

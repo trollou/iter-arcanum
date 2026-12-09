@@ -688,8 +688,6 @@ pub struct EndTurnPrompt {
     pub cancel: Button,
     /// Menu de reprise d'Euphorie cristalline, quand elle a été jouée (spec 025).
     pub reclaim: Option<ReclaimMenu>,
-    /// « Pas de repos… » : Blessures en main, repos interdit (spec 034).
-    pub no_rest: Option<String>,
     /// « Clairière magique : jeter une Blessure » et ses trois choix (spec 044, C47).
     pub glade: Option<GladeMenu>,
     /// « Retraite forcée : 1 case(s), 1 Blessure(s) en main », sur une case non sécurisée (spec

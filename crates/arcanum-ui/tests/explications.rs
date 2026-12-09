@@ -446,9 +446,12 @@ fn explanation_comes_once() {
     }));
     assert_eq!(session.explanation(), Some("wound"));
     got_it(&mut session);
+    // Spec #221 : `rest` suit `wound` au début du tour ; on la comprend aussi.
+    assert_eq!(session.explanation(), Some("rest"));
+    got_it(&mut session);
     play(&mut session, &basic(card(March, 1)));
     assert_eq!(session.explanation(), None);
-    assert_eq!(session.explanations(), Some(&["wound"][..]));
+    assert_eq!(session.explanations(), Some(&["wound", "rest"][..]));
 }
 
 /// C8 : début de la manche 2 de Nuit : `new_round`, puis `night`.
