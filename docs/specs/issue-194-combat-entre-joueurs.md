@@ -1,6 +1,6 @@
 # #194 — Combat entre joueurs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-09)
 - Issue : #194 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #191 (moteur à plusieurs), #192 (écran partagé, bandeau de passage), #193 (Conquête éclair et
   totale), 031 à 035 (combat, éléments, Blessures, assommé), 042 et 055 (unités, bannières), 043 (forteresses),
@@ -106,7 +106,7 @@ faible. La Première reconnaissance reste sans combat entre joueurs.
   combat (D1, issue #228). Ceux qui changent ses propres valeurs ou règles valent pour tout le combat (3). Le bonus d'Endurance
   givrée renforcée (+1 par capacité ou couleur de l'ennemi paré) compte 0 : Parade de glace 5.
 - **Après le combat** : le défenseur en défense complète joue ses effets spéciaux et de soin et finit son tour
-  (Q2) ; puis l'agresseur reprend son tour : effets spéciaux et de soin, fin du tour, sans autre action ni
+  (D2) ; puis l'agresseur reprend son tour : effets spéciaux et de soin, fin du tour, sans autre action ni
   déplacement (p. 7, 8.c).
 - **Retour en arrière** (MKUE p. 5, 2 : *another player reacting*) : l'attaque d'un joueur, et chaque fois que la
   décision passe à l'autre joueur, sont des points de non-retour. Chacun peut revenir en arrière dans sa propre
@@ -436,12 +436,13 @@ Entrée valide l'attaque ou la parade en cours dans la fenêtre de combat entre 
 
 ## Questions ouvertes
 
-- **Q2 — Qui finit d'abord après le combat** : le Compendium (*PvP* Q1, 4 et 5, usage de joueurs, non officiel)
-  fait jouer l'agresseur d'abord. Proposition : le défenseur en défense complète finit d'abord, puis l'agresseur,
-  dont la fin de tour passe la main au joueur suivant ; l'ordre ne change que l'accès aux dés de la Source rendus
-  (le défenseur rend le sien avant que l'agresseur finisse).
+Aucune.
 
 ## Décisions (Mathieu, 2026-12-09)
 
 - **D1 — Effets spéciaux contre un joueur** (ancienne Q1) : non jouables dans ce combat ; traités dans un fil à
   part, issue #228.
+- **D2 — Ordre de fin après le combat** (ancienne Q2) : le défenseur en défense complète finit son tour d'abord,
+  puis l'agresseur, dont la fin de tour passe la main au suivant. Raison : la fin de tour de l'agresseur garde son
+  enchaînement actuel ; pour les règles, chacun rend son dé avant le tour suivant (ordre du Compendium, *PvP* Q1,
+  4 et 5 : usage de joueurs, non officiel).
