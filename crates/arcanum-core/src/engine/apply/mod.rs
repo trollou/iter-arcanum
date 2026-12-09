@@ -64,6 +64,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::DuelPhaseEnded
         | Event::DuelBlockDeclared { .. }
         | Event::DuelDamageAssigned { .. }
+        | Event::DuelWoundsTaken { .. }
         | Event::ArtifactStolen { .. }
         | Event::PlayerPushedBack { .. }
         | Event::DuelDamageEnded { .. }

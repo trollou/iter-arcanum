@@ -70,6 +70,11 @@ pub enum Event {
         player: PlayerId,
     },
     DuelPhaseEnded,
+    /// Spec #194 : Blessures mises dans la main du héros par l'autre joueur (MKUE p. 12, 5.b).
+    DuelWoundsTaken {
+        player: PlayerId,
+        wounds: Vec<CardId>,
+    },
     DuelBlockDeclared {
         blocker: PlayerId,
         total: u32,
@@ -1045,6 +1050,7 @@ impl Event {
             | Event::DuelPhaseEnded
             | Event::DuelBlockDeclared { .. }
             | Event::DuelDamageAssigned { .. }
+            | Event::DuelWoundsTaken { .. }
             | Event::ArtifactStolen { .. }
             | Event::PlayerPushedBack { .. }
             | Event::DuelDamageEnded { .. }

@@ -354,6 +354,7 @@ fn setup_events_come_in_order() {
                 | Event::DuelPhaseEnded
                 | Event::DuelBlockDeclared { .. }
                 | Event::DuelDamageAssigned { .. }
+                | Event::DuelWoundsTaken { .. }
                 | Event::ArtifactStolen { .. }
                 | Event::PlayerPushedBack { .. }
                 | Event::DuelDamageEnded { .. }

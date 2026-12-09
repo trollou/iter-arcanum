@@ -18,6 +18,7 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::RoundOrderTokenFlippedBack { .. } => true,
         Event::RoundOrderTokenFlipped { .. }
         | Event::DuelDamageAssigned { .. }
+        | Event::DuelWoundsTaken { .. }
         | Event::ArtifactStolen { .. }
         | Event::PlayerPushedBack { .. } => false,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
@@ -27,6 +28,12 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
 
 /// L'événement tel que `viewer` a le droit de le voir (voir `filter_event`) : public.
 pub(super) fn filter(event: &Event, _viewer: PlayerId) -> PlayerEvent {
+    if let Event::DuelWoundsTaken { player, wounds } = event {
+        return PlayerEvent::DuelWoundsTaken {
+            player: *player,
+            wounds: wounds.clone(),
+        };
+    }
     match *event {
         Event::DuelStarted {
             aggressor,

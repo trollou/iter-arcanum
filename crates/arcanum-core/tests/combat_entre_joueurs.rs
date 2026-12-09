@@ -8,7 +8,7 @@ use arcanum_core::{
     decide, legal_actions, new_game, pending_decision,
 };
 use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
-use arcanum_core::{Unit, UnitCard};
+use arcanum_core::{DuelTarget, Unit, UnitCard};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -550,4 +550,160 @@ fn declare_needs_points_and_pass_none() {
     let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
     let state = played(&state, swiftness, true, 0);
     refused(&state, Action::PassDuelAttack);
+}
+
+// --- Dégâts ---
+
+fn assign(target: DuelTarget) -> Action {
+    Action::AssignDuelDamage { target }
+}
+
+fn wounds_in_hand(state: &GameState, player: PlayerId) -> usize {
+    state
+        .hand(player)
+        .iter()
+        .filter(|card| card.card().is_wound())
+        .count()
+}
+
+/// À distance, A pare l'Attaque à distance 3 de B avec `block` points de Détermination (0 ou 2) :
+/// B assigne les dégâts restants.
+fn b_hits_a(block: bool) -> GameState {
+    let mut state = b_ranged_three();
+    if block {
+        let (blocked, determination) = given(&state, A, BasicAction::Determination);
+        state = played(&blocked, determination, false, 1);
+    }
+    act(&state, Action::DeclareDuelBlock)
+}
+
+// C12 — MKUE p. 12, 5.b : autant que l'armure, une Blessure.
+#[test]
+fn damage_equal_to_armor_wounds_hero() {
+    let state = b_hits_a(true);
+    assert_eq!(picker(&state), B);
+    let before = wounds_in_hand(&state, A);
+    assert!(legal(&state).contains(&assign(DuelTarget::Hero)));
+    let state = act(&state, assign(DuelTarget::Hero));
+    assert_eq!(wounds_in_hand(&state, A), before + 1);
+    // Plus de dégâts : l'échange suivant, A attaque.
+    assert_eq!(picker(&state), A);
+}
+
+fn recruited(state: &GameState, player: PlayerId, unit: UnitCard) -> GameState {
+    apply(
+        state.clone(),
+        &Event::UnitRecruited {
+            player,
+            unit,
+            cost: 0,
+        },
+    )
+}
+
+/// En mêlée, A attaque B de 8 (Rage renforcée 4, Polyvalence 2, deux cartes de côté) ; B ne pare
+/// pas : A assigne 8 dégâts.
+fn a_melee_eight(state: GameState) -> GameState {
+    let state = act(&state, Action::PassDuelAttack);
+    let state = act(&state, Action::PassDuelAttack);
+    assert_eq!(picker(&state), A);
+    let state = token(&state, A, BasicColor::Red);
+    let (state, rage) = given(&state, A, BasicAction::Rage);
+    let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
+    let state = played(&state, rage, true, 0);
+    let mut state = played(&state, versatility, false, 0);
+    for _ in 0..2 {
+        let sideways = legal(&state)
+            .into_iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(SidewaysEffect::Attack),
+                        ..
+                    }
+                )
+            })
+            .expect("une carte de côté");
+        state = act(&state, sideways);
+    }
+    let state = act(&state, Action::DeclareDuelAttack);
+    act(&state, Action::DeclareDuelBlock)
+}
+
+// C20, L14 — MKUE p. 12, 5.a : unité résistante, armure doublée ; blessée, plus une cible.
+#[test]
+fn resistant_unit_needs_double_armor() {
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let state = recruited(&duel_on(PLAIN, true), B, golems);
+    let state = a_melee_eight(state);
+    assert_eq!(picker(&state), A);
+    let events = events_of(&state, &assign(DuelTarget::Unit(golems)));
+    assert!(events.contains(&Event::DuelDamageAssigned {
+        target: DuelTarget::Unit(golems),
+        cost: 6,
+    }));
+    assert!(events.contains(&Event::UnitWounded {
+        player: B,
+        unit: golems,
+        wounds: 1,
+    }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.duel().map(|duel| duel.damage), Some(2));
+    assert!(!legal(&state).contains(&assign(DuelTarget::Unit(golems))));
+    assert!(legal(&state).contains(&assign(DuelTarget::Hero)));
+}
+
+// C21 — MKUE p. 12, 5.b : le héros, autant de fois que voulu.
+#[test]
+fn hero_can_be_wounded_several_times() {
+    let mut state = a_melee_eight(duel_on(PLAIN, true));
+    let before = wounds_in_hand(&state, B);
+    for _ in 0..3 {
+        state = act(&state, assign(DuelTarget::Hero));
+    }
+    assert_eq!(wounds_in_hand(&state, B), before + 3);
+}
+
+// C22 — MKUE p. 12, 5.b ; spec 034 : assommé par les Blessures de tout le combat.
+#[test]
+fn knocked_out_in_duel() {
+    let state = a_melee_eight(duel_on(PLAIN, true));
+    // État posé : B (niveau 1, limite de main 5) a déjà reçu une Blessure dans ce combat.
+    let mut state = apply(
+        state,
+        &Event::DuelWoundsTaken {
+            player: B,
+            wounds: vec![CardId::new(DeedCard::Wound, 90)],
+        },
+    );
+    for _ in 0..3 {
+        let events = events_of(&state, &assign(DuelTarget::Hero));
+        assert!(
+            !events
+                .iter()
+                .any(|event| matches!(event, Event::KnockedOut { .. }))
+        );
+        state = events.iter().fold(state, apply);
+    }
+    let events = events_of(&state, &assign(DuelTarget::Hero));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::KnockedOut { player, .. } if *player == B))
+    );
+    let state = events.iter().fold(state, apply);
+    assert!(state.hand(B).iter().all(|card| card.card().is_wound()));
+}
+
+// C25 — MKUE p. 12, 5.c : les dégâts qu'on ne peut pas assigner sont perdus.
+#[test]
+fn unassigned_damage_is_lost() {
+    let state = b_hits_a(false);
+    let state = act(&state, assign(DuelTarget::Hero));
+    assert_eq!(state.duel().map(|duel| duel.damage), Some(1));
+    assert_eq!(picker(&state), B);
+    assert_eq!(legal(&state), vec![Action::EndDuelDamage]);
+    let events = events_of(&state, &Action::EndDuelDamage);
+    assert_eq!(events, vec![Event::DuelDamageEnded { lost: 1 }]);
 }
