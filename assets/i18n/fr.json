@@ -356,7 +356,11 @@
       "objective": "Explorer la région jusqu'à révéler une cité.\nGagner le plus de gloire possible en chemin.",
       "special_rules": "Chaque tuile révélée rapporte 1 gloire.\nLes cités ne peuvent être ni conquises ni visitées.\nTactiques : vous choisissez la vôtre en premier, le joueur fantôme tire la sienne parmi les autres ; les deux sont retirées de la partie à la fin de la manche.\nJoueur fantôme : il retourne des cartes de son deck à chaque tour et annonce la fin de la manche quand il est vide.",
       "game_end": "Une cité est révélée : vous finissez ce tour, puis jouez un dernier tour.\nSinon, la partie s'arrête à la fin de la 4e manche.",
-      "scoring": "Votre gloire, plus les Hauts Faits.\nPas de titres en solo."
+      "scoring": "Votre gloire, plus les Hauts Faits.\nPas de titres en solo.",
+      "several_length": "3 manches (2 jours et 1 nuit)",
+      "several_special_rules": "Chaque tuile révélée rapporte 1 gloire.\nLes cités ne peuvent être ni conquises ni visitées.\nTactiques : choisies par gloire croissante ; toutes sont reprises à chaque manche.",
+      "several_game_end": "Une cité est révélée : tous les joueurs, celui qui l'a révélée compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 3e manche.",
+      "several_scoring": "Gloire et Hauts Faits, avec les titres.\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
     "last_turn": "Dernier tour",

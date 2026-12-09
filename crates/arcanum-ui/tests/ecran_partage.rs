@@ -638,7 +638,10 @@ fn several_sheet_texts_exist_in_both_languages() {
         .expect("catalogue du dépôt");
         for key in arcanum_ui::sheet_keys_of_scenario_several(ScenarioId::FirstReconnaissance) {
             let text = catalog.text(&key);
-            assert!(!text.contains('⟦') && !text.trim().is_empty(), "{language} : {key}");
+            assert!(
+                !text.contains('⟦') && !text.trim().is_empty(),
+                "{language} : {key}"
+            );
         }
     }
 }

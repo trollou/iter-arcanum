@@ -356,7 +356,11 @@
       "objective": "Explore the land until you reveal a city.\nGain as much Fame as you can on the way.",
       "special_rules": "Each revealed tile gives 1 Fame.\nCities can be neither conquered nor entered.\nTactics: you choose yours first, the Dummy player draws one among the others; both are removed from the game at the end of the Round.\nDummy player: it flips cards from its deck each turn and announces the End of the Round when it is empty.",
       "game_end": "A city is revealed: finish this turn, then play one last turn.\nOtherwise, the game ends after the 4th round.",
-      "scoring": "Your Fame, plus the Achievements.\nNo titles in solo play."
+      "scoring": "Your Fame, plus the Achievements.\nNo titles in solo play.",
+      "several_length": "3 rounds (2 days and 1 night)",
+      "several_special_rules": "Each revealed tile gives 1 Fame.\nCities can be neither conquered nor entered.\nTactics: chosen by ascending Fame; all of them come back each Round.",
+      "several_game_end": "A city is revealed: all players, including whoever revealed it, play one last turn. If the Round ends during it, the game ends immediately.\nOtherwise, the game ends after the 3rd round.",
+      "several_scoring": "Fame and Achievements, with titles.\nMost Fame wins; if tied, the victory is shared."
     },
     "last_turn_next": "City revealed: one last turn after this one.",
     "last_turn": "Last turn",

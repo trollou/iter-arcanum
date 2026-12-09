@@ -549,7 +549,7 @@ pub fn new_game_screen(
         heroes,
         sheet: match form.step {
             NewGameStep::Scenario | NewGameStep::Players => {
-                NewGameSheet::Scenario(scenario_sheet(form.scenario, catalog))
+                NewGameSheet::Scenario(scenario_sheet_for(form.scenario, several(form), catalog))
             }
             NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(shown_hero(form), catalog)),
             NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
@@ -911,7 +911,20 @@ fn bullet_lines(text: &str) -> Vec<String> {
 
 /// La fiche d'un scénario (C3, C4).
 pub fn scenario_sheet(scenario: ScenarioId, catalog: &Catalog) -> ScenarioSheet {
-    let key = |field| sheet_key(scenario.label_key(), field);
+    scenario_sheet_for(scenario, false, catalog)
+}
+
+/// La fiche d'un scénario pour `several` joueurs (issue #217) : les scénarios qui se jouent à
+/// plusieurs ont leurs propres libellés pour les rubriques de `SEVERAL_FIELDS`.
+fn scenario_sheet_for(scenario: ScenarioId, several: bool, catalog: &Catalog) -> ScenarioSheet {
+    let several = several && Scenario::of(scenario).multiplayer();
+    let key = |field: &str| {
+        if several && SEVERAL_FIELDS.contains(&field) {
+            sheet_key(scenario.label_key(), &format!("several_{field}"))
+        } else {
+            sheet_key(scenario.label_key(), field)
+        }
+    };
     ScenarioSheet {
         name: catalog.text(scenario.label_key()),
         flavor: catalog.text(&key("flavor")),
@@ -1005,9 +1018,16 @@ pub fn sheet_keys_of_scenario(scenario: ScenarioId) -> Vec<String> {
 }
 
 /// Issue #217 : les clés de la fiche d'un scénario joué à plusieurs.
-pub fn sheet_keys_of_scenario_several(_scenario: ScenarioId) -> Vec<String> {
-    todo!()
+pub fn sheet_keys_of_scenario_several(scenario: ScenarioId) -> Vec<String> {
+    SEVERAL_FIELDS
+        .into_iter()
+        .map(|field| sheet_key(scenario.label_key(), &format!("several_{field}")))
+        .collect()
 }
+
+/// Issue #217 : les rubriques de la fiche qui changent à plusieurs (MKUE p. 18) ; les autres sont
+/// communes. Chacune a une clé sœur `several_<rubrique>`.
+const SEVERAL_FIELDS: [&str; 4] = ["length", "special_rules", "game_end", "scoring"];
 
 /// Les clés de fiche d'un héros (C17).
 pub fn sheet_keys_of_hero(hero: Hero) -> Vec<String> {
