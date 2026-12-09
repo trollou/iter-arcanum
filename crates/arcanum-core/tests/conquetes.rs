@@ -13,8 +13,8 @@ use arcanum_core::{BasicAction, Columns, GameContent, Reputation};
 
 mod arene;
 use arene::{
-    ORCS_2, SOLO, Sandbox, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play,
-    progress, prowlers, runner, strong,
+    ORCS_2, SOLO, Sandbox, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play, progress,
+    prowlers, runner, strong,
 };
 
 use Hero::*;

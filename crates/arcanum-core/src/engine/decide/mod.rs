@@ -95,20 +95,23 @@ pub fn decide(
             unit_actions(state, player, action, rngs)
         }
     }?;
-    Ok(with_grail(
+    Ok(with_line_fame(
         state,
-        with_turn_fame(
+        with_grail(
             state,
-            with_banner_losses(
+            with_turn_fame(
                 state,
-                with_glade_token(
+                with_banner_losses(
                     state,
-                    player,
-                    with_round_end(
+                    with_glade_token(
                         state,
                         player,
-                        with_turn_order(state, player, with_dummy_turns(state, player, events)),
-                        rngs,
+                        with_round_end(
+                            state,
+                            player,
+                            with_turn_order(state, player, with_dummy_turns(state, player, events)),
+                            rngs,
+                        ),
                     ),
                 ),
             ),

@@ -5,7 +5,7 @@ use super::*;
 /// `apply_event` pour les événements de ce thème ; les autres ne changent rien ici.
 pub(super) fn progression_event(state: &mut GameState, event: &Event) {
     match event {
-        Event::FameGained { player, fame } => {
+        Event::FameGained { player, fame } | Event::LineFameGained { player, fame } => {
             if let Some(p) = state.player_mut(*player) {
                 p.fame += fame;
             }

@@ -151,6 +151,45 @@ pub(in crate::engine) fn with_turn_fame(state: &GameState, events: Vec<Event>) -
     result
 }
 
+/// Spec #193 (MKUE p. 19, *Blitz Conquest*) : en Conquête éclair, juste après chaque événement
+/// qui fait franchir une ou plusieurs lignes de la piste de gloire, la Gloire de ligne. Calculée
+/// sur l'état après chaque événement, elle vaut pour toute source de Gloire.
+pub(in crate::engine) fn with_line_fame(state: &GameState, events: Vec<Event>) -> Vec<Event> {
+    if !state
+        .scenario
+        .is_some_and(|scenario| scenario.blitz().line_fame())
+    {
+        return events;
+    }
+    let track = GameContent::embedded().fame_track();
+    let fame = |state: &GameState| -> Vec<u32> { state.players.iter().map(|p| p.fame).collect() };
+    let mut current = state.clone();
+    let mut result = Vec::with_capacity(events.len());
+    for event in events {
+        let before = fame(&current);
+        current = apply(current, &event);
+        result.push(event);
+        let lines: Vec<Event> = before
+            .iter()
+            .zip(fame(&current))
+            .enumerate()
+            .filter_map(|(i, (&before, after))| {
+                let bonus = track.line_fame(before, after);
+                let player = PlayerId(u8::try_from(i).ok()?);
+                (bonus > 0).then_some(Event::LineFameGained {
+                    player,
+                    fame: bonus,
+                })
+            })
+            .collect();
+        for line in lines {
+            current = apply(current, &line);
+            result.push(line);
+        }
+    }
+    result
+}
+
 /// Spec 055 (MKUE p. 5, 8.a) : avant qu'une unité porteuse d'une bannière soit détruite ou
 /// renvoyée, sa bannière va dans la défausse.
 pub(in crate::engine) fn with_banner_losses(state: &GameState, events: Vec<Event>) -> Vec<Event> {
