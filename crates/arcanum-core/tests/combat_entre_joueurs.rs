@@ -7,6 +7,7 @@ use arcanum_core::{
     GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply,
     decide, legal_actions, new_game, pending_decision,
 };
+use arcanum_core::{Enemy, EnemyToken, ManaColor, Skill};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -256,4 +257,123 @@ fn entering_present_owners_keep_attacks_him() {
             .iter()
             .any(|action| matches!(action, Action::MoveHero { .. }))
     );
+}
+
+// --- Défense ---
+
+const VILLAGE: Hex = Hex::new(5, -3);
+const GLADE: Hex = Hex::new(0, -3);
+
+/// État posé : la campagne 3 révélée, B sur `hex`, A l'y rejoint et l'attaque.
+fn attacked_on(hex: Hex) -> GameState {
+    let state = keep_of_b();
+    let state = placed(&placed(&state, B, hex), A, hex);
+    act(&state, attack_b())
+}
+
+fn attend(full: bool) -> Action {
+    Action::AttendDuel { full }
+}
+
+fn gained(state: &GameState, player: PlayerId, skill: Skill) -> GameState {
+    apply(state.clone(), &Event::SkillGained { player, skill })
+}
+
+fn uses_skill(state: &GameState, skill: Skill) -> bool {
+    legal(state)
+        .iter()
+        .any(|action| matches!(action, Action::UseSkill { skill: used, .. } if *used == skill))
+}
+
+// C6, L6 — MKUE p. 12, 3 : les effets « avant votre tour », puis le choix.
+#[test]
+fn defender_may_plunder_before_choosing() {
+    let state = attacked_on(VILLAGE);
+    assert_eq!(picker(&state), B);
+    let legal_now = legal(&state);
+    assert!(legal_now.contains(&Action::PlunderVillage));
+    assert!(legal_now.contains(&attend(true)));
+    assert!(legal_now.contains(&attend(false)));
+    let state = act(&state, Action::PlunderVillage);
+    assert_eq!(picker(&state), B);
+    assert!(legal(&state).contains(&attend(true)));
+    let state = act(&state, attend(false));
+    assert!(!legal_actions(&state, B).contains(&Action::PlunderVillage));
+}
+
+// C7 — MKUE p. 12, 3.a : défense complète.
+#[test]
+fn full_defense_flips_token_and_allows_die_and_skills() {
+    let state = gained(&attacked_on(PLAIN), B, Skill::DaySharpshooting);
+    let events = events_of(&state, &attend(true));
+    assert!(events.contains(&Event::RoundOrderTokenFlipped { player: B }));
+    let state = events.iter().fold(state, apply);
+    assert!(state.round_order_flipped(B));
+    assert_eq!(picker(&state), B);
+    assert!(!state.source_dice_forbidden(B));
+    assert!(uses_skill(&state, Skill::DaySharpshooting));
+}
+
+// C8 — MKUE p. 12, 3.a : les effets du début du tour.
+#[test]
+fn full_defense_gets_glade_token() {
+    let state = attacked_on(GLADE);
+    let events = events_of(&state, &attend(true));
+    assert!(events.contains(&Event::ManaTokenGained {
+        player: B,
+        color: ManaColor::Gold,
+    }));
+    let events = events_of(&state, &attend(false));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ManaTokenGained { .. }))
+    );
+}
+
+// C9, L8 — MKUE p. 12, 3.b ; Compendium, *PvP* S3 : défense partielle.
+#[test]
+fn partial_defense_forbids_die_and_skills_but_motivation() {
+    let state = gained(&attacked_on(PLAIN), B, Skill::DaySharpshooting);
+    let state = gained(&state, B, Skill::MotivationNorowas);
+    let state = act(&state, attend(false));
+    assert!(!state.round_order_flipped(B));
+    assert_eq!(picker(&state), B);
+    assert!(state.source_dice_forbidden(B));
+    assert!(!uses_skill(&state, Skill::DaySharpshooting));
+    assert!(uses_skill(&state, Skill::MotivationNorowas));
+}
+
+// C10 — MKUE p. 12, 3 ; FAQ p2 : pas d'annonce de fin de manche pendant le combat.
+#[test]
+fn defender_cannot_announce_end_of_round() {
+    let state = attacked_on(PLAIN);
+    let deck = state.deck(B).to_vec();
+    let state = deck.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDrawn { player: B, card })
+    });
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    let state = act(&state, attend(false));
+    assert_eq!(picker(&state), B);
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// L7 — MKUE p. 12, note de 3.a : une main de Blessures seulement.
+#[test]
+fn full_defense_refused_with_only_wounds() {
+    let state = attacked_on(PLAIN);
+    let hand = state.hand(B).to_vec();
+    let state = hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player: B, card })
+    });
+    let state = apply(
+        state,
+        &Event::WoundsTaken {
+            player: B,
+            enemy: EnemyToken::new(Enemy::Prowlers, 1),
+            wounds: vec![CardId::new(DeedCard::Wound, 1)],
+        },
+    );
+    assert!(!legal(&state).contains(&attend(true)));
+    assert!(legal(&state).contains(&attend(false)));
 }
