@@ -1,6 +1,7 @@
 //! `decide` : combat entre joueurs (spec #194).
 
 use super::*;
+use crate::{Duel, DuelPhase, ElementPoints};
 
 /// Les événements d'une action de ce thème, déjà validée.
 pub(super) fn duel_actions(
@@ -36,6 +37,65 @@ pub(super) fn duel_actions(
             }
             Ok(events)
         }
+        // Compendium, *PvP* Q1, 3.a : l'attaque en cours, figée.
+        Action::DeclareDuelAttack => {
+            let points = match state
+                .combat(player)
+                .and_then(|combat| combat.in_progress.clone())
+            {
+                Some(crate::InProgress::Attack { points, .. }) => points,
+                _ => return Err(ActionError::NotLegal),
+            };
+            Ok(vec![Event::DuelAttackDeclared {
+                attacker: player,
+                points,
+            }])
+        }
+        // MKUE p. 12, 6 ; p. 13, 3 : deux passes de suite finissent la phase.
+        Action::PassDuelAttack => {
+            let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
+            let mut events = vec![Event::DuelPassed { player }];
+            if duel.passes >= 1 {
+                events.extend(match duel.phase {
+                    DuelPhase::Ranged => vec![Event::DuelPhaseEnded],
+                    DuelPhase::Melee => draw_events(state, duel),
+                });
+            }
+            Ok(events)
+        }
+        // MKUE p. 12, 4 ; p. 13, 1.d : la parade baisse l'attaque, le reste en dégâts.
+        Action::DeclareDuelBlock => {
+            let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
+            let block = state
+                .combat(player)
+                .and_then(crate::Combat::duel_block)
+                .unwrap_or_default();
+            let attack = duel.attack.map_or(0, |points| attack_total(&points));
+            Ok(vec![Event::DuelBlockDeclared {
+                blocker: player,
+                total: block.total,
+                reduction: block.reduction,
+                damage: attack.saturating_sub(block.reduction),
+            }])
+        }
+        // MKUE p. 12, 5.c : les dégâts non assignés sont perdus.
+        Action::EndDuelDamage => {
+            let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
+            Ok(vec![Event::DuelDamageEnded { lost: duel.damage }])
+        }
         _ => Ok(Vec::new()),
     }
+}
+
+/// La valeur d'une attaque contre un joueur : tous ses points, sans résistance.
+fn attack_total(points: &ElementPoints) -> u32 {
+    crate::Element::ALL
+        .into_iter()
+        .map(|element| points.get(element))
+        .sum()
+}
+
+/// MKUE p. 13, *Combat Outcome* 2.a : deux passes de suite en mêlée, nul.
+fn draw_events(_state: &GameState, _duel: &Duel) -> Vec<Event> {
+    vec![Event::DuelEnded { winner: None }]
 }
