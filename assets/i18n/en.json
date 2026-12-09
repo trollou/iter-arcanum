@@ -1816,6 +1816,7 @@
     "explored": "Tile revealed",
     "defeated": "{enemies} defeated: +{fame} Fame",
     "fame": "+{fame} Fame",
+    "line_fame": "Line Fame: +{fame}",
     "reputation": "Reputation {change}",
     "wounds": "{count} Wound(s) taken",
     "healed": "{count} Wound(s) healed",

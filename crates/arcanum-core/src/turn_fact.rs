@@ -14,6 +14,9 @@ pub enum TurnFact {
     EnemiesDefeated { enemies: Vec<EnemyToken>, fame: u32 },
     /// Gloire gagnée hors combat (`FameGained`).
     FameGained { fame: u32 },
+    /// Gloire de ligne : un point par ligne franchie sur la piste de gloire (`LineFameGained`,
+    /// issue #224).
+    LineFameGained { fame: u32 },
     /// Réputation changée, signée (`ReputationChanged`).
     ReputationChanged { change: i8 },
     /// Blessures reçues en main (`WoundsTaken`).

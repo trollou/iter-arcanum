@@ -1816,6 +1816,7 @@
     "explored": "Tuile révélée",
     "defeated": "{enemies} vaincu(s) : +{fame} Gloire",
     "fame": "+{fame} Gloire",
+    "line_fame": "Gloire de ligne : +{fame}",
     "reputation": "Réputation {change}",
     "wounds": "{count} Blessure(s) reçue(s)",
     "healed": "{count} Blessure(s) soignée(s)",
