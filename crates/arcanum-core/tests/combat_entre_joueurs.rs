@@ -8,7 +8,7 @@ use arcanum_core::{
     decide, legal_actions, new_game, pending_decision,
 };
 use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
-use arcanum_core::{DuelTarget, Unit, UnitCard};
+use arcanum_core::{CommonCard, DuelTarget, Offer, Unit, UnitCard};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -495,14 +495,7 @@ fn no_sideways_nor_melee_in_ranged_phase() {
 #[test]
 fn swift_block_counts_fully_at_range() {
     let guardsmen = UnitCard::new(Unit::UtemGuardsmen, 1);
-    let state = apply(
-        b_ranged_three(),
-        &Event::UnitRecruited {
-            player: A,
-            unit: guardsmen,
-            cost: 0,
-        },
-    );
+    let state = recruited(&b_ranged_three(), A, guardsmen);
     let activate = legal(&state)
         .into_iter()
         .find(|action| {
@@ -590,9 +583,17 @@ fn damage_equal_to_armor_wounds_hero() {
     assert_eq!(picker(&state), A);
 }
 
+/// État posé : l'unité mise dans l'offre, puis recrutée gratuitement.
 fn recruited(state: &GameState, player: PlayerId, unit: UnitCard) -> GameState {
-    apply(
+    let state = apply(
         state.clone(),
+        &Event::OfferCardDealt {
+            offer: Offer::Units,
+            card: CommonCard::Unit(unit),
+        },
+    );
+    apply(
+        state,
         &Event::UnitRecruited {
             player,
             unit,

@@ -1,7 +1,7 @@
 //! Combat entre joueurs (spec #194, MKUE p. 12 et 13) : l'état du combat, public, et ce qu'il
 //! en reste pour la vue jusqu'à la fin du tour de l'agresseur.
 
-use crate::{CardId, ElementPoints, Hex, PlayerId, UnitCard};
+use crate::{CardId, Element, ElementPoints, GameState, Hex, PlayerId, Resistance, UnitCard};
 
 /// Les deux phases du combat entre joueurs (MKUE p. 12, *Ranged and Siege Attacks* ; p. 13,
 /// *Melee Attacks*).
@@ -161,5 +161,51 @@ impl Duel {
     /// Vrai si ce joueur prend part au combat.
     pub fn involves(&self, player: PlayerId) -> bool {
         player == self.aggressor || player == self.defender
+    }
+}
+
+/// Spec #194 (MKUE p. 12, 5 ; p. 13, 2) : les cibles des dégâts de l'échange en cours et leur
+/// coût, dans l'ordre : le héros du pareur, ses unités non blessées dans l'ordre de sa zone.
+pub(crate) fn duel_targets(state: &GameState) -> Vec<(DuelTarget, u32)> {
+    let Some(duel) = state.duel.as_ref() else {
+        return Vec::new();
+    };
+    let blocker = duel.blocker();
+    let Some(p) = state.player(blocker) else {
+        return Vec::new();
+    };
+    let attack = duel.attack.unwrap_or_default();
+    // MKUE p. 12, 5.b : l'armure du héros, une Blessure.
+    let mut targets = vec![(DuelTarget::Hero, u32::from(state.armor(blocker)))];
+    // MKUE p. 12, 5.a ; p. 24, *Units* : une unité non blessée, armure doublée si elle résiste à
+    // un élément de l'attaque.
+    if !p.units_sit_out() {
+        for owned in p.units.iter().filter(|owned| owned.wounds == 0) {
+            let definition = owned.card.unit.definition();
+            let mut resistances = definition.resistances.clone();
+            resistances.extend_from_slice(crate::combat::banner_resistances(p, owned.card));
+            let armor = u32::from(definition.armor)
+                + u32::from(crate::combat::unit_armor_bonus(p, owned.card));
+            let resists = Element::ALL
+                .into_iter()
+                .filter(|&element| attack.get(element) > 0)
+                .any(|element| resists(&resistances, element));
+            targets.push((
+                DuelTarget::Unit(owned.card),
+                if resists { 2 * armor } else { armor },
+            ));
+        }
+    }
+    targets
+}
+
+fn resists(resistances: &[Resistance], element: Element) -> bool {
+    match element {
+        Element::Physical => resistances.contains(&Resistance::Physical),
+        Element::Fire => resistances.contains(&Resistance::Fire),
+        Element::Ice => resistances.contains(&Resistance::Ice),
+        Element::ColdFire => {
+            resistances.contains(&Resistance::Fire) && resistances.contains(&Resistance::Ice)
+        }
     }
 }

@@ -48,7 +48,16 @@ pub(super) fn duel_available_actions(
             actions.push(Action::DeclareDuelBlock);
             actions
         }
-        DuelStep::Damage => vec![Action::EndDuelDamage],
+        // MKUE p. 12, 5 et 5.c : une cible par coût au plus les dégâts restants, ou finir.
+        DuelStep::Damage => {
+            let mut actions: Vec<Action> = crate::duel::duel_targets(state)
+                .into_iter()
+                .filter(|&(_, cost)| cost <= duel.damage)
+                .map(|(target, _)| Action::AssignDuelDamage { target })
+                .collect();
+            actions.push(Action::EndDuelDamage);
+            actions
+        }
     }
 }
 

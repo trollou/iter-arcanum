@@ -104,6 +104,16 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             close_step(state, blocker);
             sync_combats(state);
         }
+        Event::DuelDamageAssigned { target, cost } => {
+            if let Some(duel) = state.duel.as_mut() {
+                duel.damage = duel.damage.saturating_sub(cost);
+                duel.history.push(DuelRecord::Damage { target, cost });
+                if duel.damage == 0 {
+                    next_exchange(duel);
+                }
+            }
+            sync_combats(state);
+        }
         Event::DuelDamageEnded { lost } => {
             if let Some(duel) = state.duel.as_mut() {
                 if lost > 0 {
@@ -127,6 +137,16 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             }
         }
         _ => {}
+    }
+    if let Event::DuelWoundsTaken { player, wounds } = event
+        && let Some(p) = state.player_mut(*player)
+    {
+        let count = u16::try_from(wounds.len()).unwrap_or(u16::MAX);
+        p.hand.extend(wounds.iter().copied());
+        p.wounds_given = p.wounds_given.saturating_add(count);
+        if let Some(combat) = p.combat.as_mut() {
+            combat.wounds_to_hand += u32::from(count);
+        }
     }
 }
 

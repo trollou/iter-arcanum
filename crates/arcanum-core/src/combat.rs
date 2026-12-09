@@ -2220,7 +2220,7 @@ pub(crate) fn carries(p: &PlayerState, unit: UnitCard, banner: crate::Artifact) 
 }
 
 /// Spec 055 (Bannière de protection) : les résistances au Feu et à la Glace de l'unité porteuse.
-fn banner_resistances(p: &PlayerState, unit: UnitCard) -> &'static [Resistance] {
+pub(crate) fn banner_resistances(p: &PlayerState, unit: UnitCard) -> &'static [Resistance] {
     if carries(p, unit, crate::Artifact::BannerOfProtection) {
         &[Resistance::Fire, Resistance::Ice]
     } else {

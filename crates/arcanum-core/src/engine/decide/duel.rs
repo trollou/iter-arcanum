@@ -1,7 +1,7 @@
 //! `decide` : combat entre joueurs (spec #194).
 
 use super::*;
-use crate::{Duel, DuelPhase, ElementPoints};
+use crate::{Duel, DuelPhase, DuelTarget, ElementPoints};
 
 /// Les événements d'une action de ce thème, déjà validée.
 pub(super) fn duel_actions(
@@ -78,6 +78,7 @@ pub(super) fn duel_actions(
                 damage: attack.saturating_sub(block.reduction),
             }])
         }
+        Action::AssignDuelDamage { target } => damage_events(state, target),
         // MKUE p. 12, 5.c : les dégâts non assignés sont perdus.
         Action::EndDuelDamage => {
             let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
@@ -98,4 +99,48 @@ fn attack_total(points: &ElementPoints) -> u32 {
 /// MKUE p. 13, *Combat Outcome* 2.a : deux passes de suite en mêlée, nul.
 fn draw_events(_state: &GameState, _duel: &Duel) -> Vec<Event> {
     vec![Event::DuelEnded { winner: None }]
+}
+
+/// Les dégâts assignés à `target` par l'attaquant (MKUE p. 12, 5 ; p. 13, 2).
+fn damage_events(state: &GameState, target: DuelTarget) -> Result<Vec<Event>, ActionError> {
+    let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
+    let blocker = duel.blocker();
+    let cost = crate::duel::duel_targets(state)
+        .into_iter()
+        .find_map(|(candidate, cost)| (candidate == target).then_some(cost))
+        .ok_or(ActionError::NotLegal)?;
+    let mut events = vec![Event::DuelDamageAssigned { target, cost }];
+    match target {
+        DuelTarget::Hero => {
+            let p = state.player(blocker).ok_or(ActionError::NotLegal)?;
+            let wound = CardId::new(DeedCard::Wound, p.wounds_given.saturating_add(1));
+            events.push(Event::DuelWoundsTaken {
+                player: blocker,
+                wounds: vec![wound],
+            });
+            // Spec 034 : assommé quand les Blessures de tout le combat atteignent la limite de
+            // main du jeton de niveau (MKUE p. 9, 5.c).
+            let combat = p.combat.as_ref();
+            let knocked_out = combat.is_some_and(|combat| combat.knocked_out);
+            let wounds = combat.map_or(0, |combat| combat.wounds_to_hand) + 1;
+            if !knocked_out && wounds >= u32::from(p.level_token().hand_limit) {
+                events.push(Event::KnockedOut {
+                    player: blocker,
+                    cards: p
+                        .hand
+                        .iter()
+                        .copied()
+                        .filter(|card| !card.card().is_wound())
+                        .collect(),
+                });
+            }
+        }
+        DuelTarget::Unit(unit) => events.push(Event::UnitWounded {
+            player: blocker,
+            unit,
+            wounds: 1,
+        }),
+        DuelTarget::Artifact(_) | DuelTarget::PushBack(_) => {}
+    }
+    Ok(events)
 }
