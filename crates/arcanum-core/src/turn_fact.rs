@@ -125,6 +125,9 @@ fn combat_fact(event: &Event) -> Option<(&PlayerId, TurnFact)> {
 fn gain_fact(event: &Event) -> Option<(&PlayerId, TurnFact)> {
     Some(match event {
         Event::FameGained { player, fame } => (player, TurnFact::FameGained { fame: *fame }),
+        Event::LineFameGained { player, fame } => {
+            (player, TurnFact::LineFameGained { fame: *fame })
+        }
         Event::ReputationChanged { player, change } => {
             (player, TurnFact::ReputationChanged { change: *change })
         }
