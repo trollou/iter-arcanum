@@ -6,6 +6,7 @@ use super::*;
 
 mod cards;
 mod combat;
+mod duel;
 mod dummy;
 mod mana;
 mod map;
@@ -16,6 +17,7 @@ mod units;
 
 use cards::*;
 use combat::*;
+use duel::*;
 use dummy::*;
 use mana::*;
 use map::*;
@@ -54,6 +56,19 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
 fn apply_event(mut state: GameState, event: &Event) -> GameState {
     // Aiguillage exhaustif : un nouvel événement doit être rangé dans un thème.
     match event {
+        Event::DuelStarted { .. }
+        | Event::DuelAttended { .. }
+        | Event::RoundOrderTokenFlipped { .. }
+        | Event::DuelAttackDeclared { .. }
+        | Event::DuelPassed { .. }
+        | Event::DuelPhaseEnded
+        | Event::DuelBlockDeclared { .. }
+        | Event::DuelDamageAssigned { .. }
+        | Event::ArtifactStolen { .. }
+        | Event::PlayerPushedBack { .. }
+        | Event::DuelDamageEnded { .. }
+        | Event::DuelEnded { .. }
+        | Event::RoundOrderTokenFlippedBack { .. } => duel_event(&mut state, event),
         Event::GameStarted { .. }
         | Event::TilePlaced { .. }
         | Event::TileDeckFormed { .. }

@@ -6,6 +6,7 @@ use super::*;
 
 mod cards;
 mod combat;
+mod duel;
 mod mana;
 mod map;
 mod progression;
@@ -15,6 +16,7 @@ mod units;
 
 use cards::*;
 use combat::*;
+use duel::*;
 use mana::*;
 use map::*;
 use progression::*;
@@ -32,6 +34,13 @@ pub fn decide(
     validate(state, player, action)?;
     // Aiguillage exhaustif : une nouvelle action doit être rangée dans un thème.
     let events = match action {
+        Action::AttackPlayer { .. }
+        | Action::AttendDuel { .. }
+        | Action::DeclareDuelAttack
+        | Action::PassDuelAttack
+        | Action::DeclareDuelBlock
+        | Action::AssignDuelDamage { .. }
+        | Action::EndDuelDamage => duel_actions(state, player, action, rngs),
         Action::PlayCard { .. }
         | Action::PlayCardOnUnit { .. }
         | Action::PlayRepetition { .. }

@@ -1,0 +1,165 @@
+//! Combat entre joueurs (spec #194, MKUE p. 12 et 13) : l'état du combat, public, et ce qu'il
+//! en reste pour la vue jusqu'à la fin du tour de l'agresseur.
+
+use crate::{CardId, ElementPoints, Hex, PlayerId, UnitCard};
+
+/// Les deux phases du combat entre joueurs (MKUE p. 12, *Ranged and Siege Attacks* ; p. 13,
+/// *Melee Attacks*).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum DuelPhase {
+    Ranged,
+    Melee,
+}
+
+/// L'étape d'un échange (Compendium, *PvP* Q1, 3.a à 3.c).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DuelStep {
+    /// Le défenseur choisit sa défense (MKUE p. 12, 3).
+    Attendance,
+    Attack,
+    Block,
+    Damage,
+}
+
+/// La défense choisie (MKUE p. 12, 3.a et 3.b).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Attendance {
+    Full,
+    Partial,
+}
+
+/// À quoi l'attaquant assigne des dégâts (MKUE p. 12, 5 ; p. 13, 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum DuelTarget {
+    /// Le héros du pareur : une Blessure en main.
+    Hero,
+    /// Une unité non blessée du pareur : une Blessure.
+    Unit(UnitCard),
+    /// En mêlée, voler cet artefact (défausse, zone de jeu, bannière d'une unité blessée).
+    Artifact(CardId),
+    /// En mêlée, repousser le pareur sur cette case voisine ; le combat finit.
+    PushBack(Hex),
+}
+
+/// La parade validée d'un échange (MKUE p. 12, 4).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DuelBlock {
+    /// Le total des parades : efficaces, plus la moitié des inefficaces.
+    pub total: u32,
+    /// La baisse de l'attaque : la moitié du total à distance, le total en mêlée.
+    pub reduction: u32,
+}
+
+/// Ce qui s'est passé dans le combat, pour l'écran (C41).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum DuelRecord {
+    Attended {
+        player: PlayerId,
+        full: bool,
+    },
+    Attack {
+        attacker: PlayerId,
+        phase: DuelPhase,
+        points: ElementPoints,
+    },
+    Pass {
+        player: PlayerId,
+    },
+    Block {
+        blocker: PlayerId,
+        total: u32,
+        reduction: u32,
+        damage: u32,
+    },
+    Damage {
+        target: DuelTarget,
+        cost: u32,
+    },
+    DamageLost {
+        lost: u32,
+    },
+    Ended {
+        winner: Option<PlayerId>,
+    },
+}
+
+/// Le combat entre joueurs en cours, ou fini dans ce tour (spec #194).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Duel {
+    pub aggressor: PlayerId,
+    pub defender: PlayerId,
+    /// La case du combat.
+    pub hex: Hex,
+    /// La case d'où l'agresseur a attaqué : la case d'avant dans son trajet (p. 13, 2.a).
+    pub from: Hex,
+    pub attendance: Option<Attendance>,
+    pub phase: DuelPhase,
+    /// Le joueur qui attaque dans l'échange en cours.
+    pub attacker: PlayerId,
+    pub step: DuelStep,
+    /// L'attaque validée de l'échange en cours, par élément.
+    pub attack: Option<ElementPoints>,
+    pub block: Option<DuelBlock>,
+    /// Les dégâts qui restent à assigner.
+    pub damage: u32,
+    /// Passes de suite dans la phase.
+    pub passes: u8,
+    pub history: Vec<DuelRecord>,
+    /// `Some` une fois fini : le vainqueur, ou `None` pour un nul.
+    pub outcome: Option<Option<PlayerId>>,
+    /// Le défenseur en défense complète a fini son tour (D2).
+    pub defender_done: bool,
+}
+
+impl Duel {
+    pub(crate) fn new(aggressor: PlayerId, defender: PlayerId, hex: Hex, from: Hex) -> Self {
+        Duel {
+            aggressor,
+            defender,
+            hex,
+            from,
+            attendance: None,
+            phase: DuelPhase::Ranged,
+            attacker: defender,
+            step: DuelStep::Attendance,
+            attack: None,
+            block: None,
+            damage: 0,
+            passes: 0,
+            history: Vec::new(),
+            outcome: None,
+            defender_done: false,
+        }
+    }
+
+    /// L'autre participant.
+    pub fn opponent(&self, player: PlayerId) -> PlayerId {
+        if player == self.aggressor {
+            self.defender
+        } else {
+            self.aggressor
+        }
+    }
+
+    /// Le pareur de l'échange en cours.
+    pub fn blocker(&self) -> PlayerId {
+        self.opponent(self.attacker)
+    }
+
+    /// Le joueur qui doit agir dans le combat ; `None` une fois fini.
+    pub fn actor(&self) -> Option<PlayerId> {
+        if self.outcome.is_some() {
+            return None;
+        }
+        Some(match self.step {
+            DuelStep::Attendance => self.defender,
+            DuelStep::Attack | DuelStep::Damage => self.attacker,
+            DuelStep::Block => self.blocker(),
+        })
+    }
+
+    /// Vrai si ce joueur prend part au combat.
+    pub fn involves(&self, player: PlayerId) -> bool {
+        player == self.aggressor || player == self.defender
+    }
+}

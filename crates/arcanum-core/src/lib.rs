@@ -11,6 +11,7 @@ mod config;
 mod content;
 mod crystal;
 mod deck;
+mod duel;
 mod dummy;
 mod enemy;
 mod engine;
@@ -60,6 +61,7 @@ pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};
 pub use crystal::{CRYSTAL_LIMIT, Inventory, mine_color};
 pub use deck::DeedDeck;
+pub use duel::{Attendance, Duel, DuelBlock, DuelPhase, DuelRecord, DuelStep, DuelTarget};
 pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder};
 pub use enemy::{
     Enemy, EnemyAbility, EnemyAttack, EnemyColor, EnemyDefinition, EnemyToken, Resistance,

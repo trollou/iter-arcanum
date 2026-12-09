@@ -345,6 +345,20 @@ fn setup_events_come_in_order() {
                 Event::LineFameGained { .. } => "LineFameGained",
                 Event::LastTurnAnnounced { .. } => "LastTurnAnnounced",
                 Event::GameEnded { .. } => "GameEnded",
+                // Spec #194 : jamais à la mise en place.
+                Event::DuelStarted { .. }
+                | Event::DuelAttended { .. }
+                | Event::RoundOrderTokenFlipped { .. }
+                | Event::DuelAttackDeclared { .. }
+                | Event::DuelPassed { .. }
+                | Event::DuelPhaseEnded
+                | Event::DuelBlockDeclared { .. }
+                | Event::DuelDamageAssigned { .. }
+                | Event::ArtifactStolen { .. }
+                | Event::PlayerPushedBack { .. }
+                | Event::DuelDamageEnded { .. }
+                | Event::DuelEnded { .. }
+                | Event::RoundOrderTokenFlippedBack { .. } => "Duel",
                 Event::TacticChosen { .. } => "TacticChosen",
                 Event::TacticsRemoved { .. } => "TacticsRemoved",
                 Event::DeckReshuffled { .. } => "DeckReshuffled",

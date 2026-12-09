@@ -80,11 +80,16 @@ pub struct GameState {
     pub(crate) last_turns_due: Vec<PlayerId>,
     /// Spec #192 : le nom de chaque joueur, vide s'il n'en a pas ; public.
     pub(crate) player_names: Vec<String>,
+    /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.
+    pub(crate) duel: Option<crate::Duel>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerState {
     pub(crate) hero: Option<Hero>,
+    /// Spec #194 (MKUE p. 12, 3.a) : jeton d'ordre du tour retourné par une défense complète ;
+    /// levé par son tour passé ou la fin de la manche.
+    pub(crate) round_order_flipped: bool,
     pub(crate) deck: DeedDeck,
     pub(crate) hand: Vec<CardId>,
     pub(crate) figure: Option<Hex>,
@@ -923,6 +928,16 @@ impl GameState {
     /// Offre, la première place en tête ; publique (spec 050).
     pub fn offer(&self, offer: Offer) -> &[CommonCard] {
         self.offers.get(&offer).map_or(&[], Vec::as_slice)
+    }
+
+    /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.
+    pub fn duel(&self) -> Option<&crate::Duel> {
+        self.duel.as_ref()
+    }
+
+    /// Spec #194 : le jeton d'ordre du tour de ce joueur est retourné (MKUE p. 12, 3.a).
+    pub fn round_order_flipped(&self, player: PlayerId) -> bool {
+        self.player(player).is_some_and(|p| p.round_order_flipped)
     }
 
     /// Réputation du héros, publique (spec 040).

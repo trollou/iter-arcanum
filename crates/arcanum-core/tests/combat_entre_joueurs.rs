@@ -1,0 +1,259 @@
+//! Scénarios de la spec #194 : combat entre joueurs en Conquête éclair et totale. Tests à état
+//! posé (ADR 0006) : Conquête éclair à 2, Arythea (A) puis Norowas (B), tactiques choisies ; les
+//! figurines, mains et unités sont posées par des événements, jamais ce qu'un cas vérifie.
+
+use arcanum_core::{
+    Action, ActionError, BasicAction, CardId, CardPlay, DeedCard, Event, GameConfig, GameRngs,
+    GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply,
+    decide, legal_actions, new_game, pending_decision,
+};
+
+const A: PlayerId = PlayerId(0);
+const B: PlayerId = PlayerId(1);
+
+/// Une plaine voisine du portail, et une autre plaine voisine des deux.
+const PLAIN: Hex = Hex::new(1, 0);
+const PORTAL: Hex = Hex::new(0, 0);
+
+const KEEP: Hex = Hex::new(7, -5);
+const NEAR_KEEP: Hex = Hex::new(6, -5);
+
+fn start(scenario: Scenario) -> GameState {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Norowas],
+        ..GameConfig::solo(7, scenario, Hero::Arythea)
+    };
+    let events = new_game(&config, &mut config.rngs());
+    let state = events.iter().fold(GameState::default(), apply);
+    choose_tactics(&state)
+}
+
+/// A prend Lève-tôt (1), B Planification (4) : A joue avant B.
+fn choose_tactics(state: &GameState) -> GameState {
+    let mut state = state.clone();
+    while pending_tactic(&state) {
+        let player = picker(&state);
+        let wanted = if player == A {
+            Tactic::EarlyBird
+        } else {
+            Tactic::Planning
+        };
+        state = act(&state, Action::ChooseTactic { tactic: wanted });
+    }
+    state
+}
+
+fn pending_tactic(state: &GameState) -> bool {
+    legal_actions(state, picker(state))
+        .iter()
+        .any(|action| matches!(action, Action::ChooseTactic { .. }))
+}
+
+/// Le joueur qui doit choisir.
+fn picker(state: &GameState) -> PlayerId {
+    pending_decision(state).expect("une décision attend").player
+}
+
+fn events_of(state: &GameState, action: &Action) -> Vec<Event> {
+    decide(state, picker(state), action, &mut GameRngs::new(0))
+        .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"))
+}
+
+fn act(state: &GameState, action: Action) -> GameState {
+    events_of(state, &action).iter().fold(state.clone(), apply)
+}
+
+#[allow(dead_code)]
+fn refused(state: &GameState, action: Action) {
+    assert_eq!(
+        decide(state, picker(state), &action, &mut GameRngs::new(0)),
+        Err(ActionError::NotLegal),
+        "{action:?} doit être refusée"
+    );
+}
+
+/// État posé : la figurine de `player` sur `to`.
+fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    let from = state.figure(player).expect("figurine");
+    apply(
+        state.clone(),
+        &Event::HeroMoved {
+            player,
+            from,
+            to,
+            cost: 0,
+        },
+    )
+}
+
+/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
+fn move_points(state: &GameState, count: usize) -> GameState {
+    let player = picker(state);
+    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(SidewaysEffect::Move),
+            },
+        )
+    })
+}
+
+fn legal(state: &GameState) -> Vec<Action> {
+    legal_actions(state, picker(state))
+}
+
+fn can_end_turn(state: &GameState) -> bool {
+    legal(state)
+        .iter()
+        .any(|action| matches!(action, Action::EndTurn { .. }))
+}
+
+fn attack_b() -> Action {
+    Action::AttackPlayer { defender: B }
+}
+
+/// P1 : B sur la plaine voisine du portail, A (au portail) y entre.
+fn a_on_b() -> GameState {
+    let state = start(Scenario::blitz_conquest());
+    assert_eq!(picker(&state), A);
+    let state = placed(&state, B, PLAIN);
+    let state = move_points(&state, 2);
+    act(&state, Action::MoveHero { to: PLAIN })
+}
+
+/// `card` posée dans la main de `player`, tirée de son deck s'il ne l'a pas déjà.
+#[allow(dead_code)]
+fn given(state: &GameState, player: PlayerId, action: BasicAction) -> (GameState, CardId) {
+    let card = DeedCard::Basic(action);
+    if let Some(&held) = state.hand(player).iter().find(|held| held.card() == card) {
+        return (state.clone(), held);
+    }
+    let drawn = *state
+        .deck(player)
+        .iter()
+        .find(|held| held.card() == card)
+        .unwrap_or_else(|| panic!("{action:?} dans le deck de {player:?}"));
+    (
+        apply(
+            state.clone(),
+            &Event::CardDrawn {
+                player,
+                card: drawn,
+            },
+        ),
+        drawn,
+    )
+}
+
+// --- Quand on peut attaquer ---
+
+// C1, L1 — MKUE p. 6, 6.b ; p. 12, 1.
+#[test]
+fn must_attack_player_on_his_space() {
+    let state = a_on_b();
+    assert!(legal(&state).contains(&attack_b()));
+    assert!(!can_end_turn(&state));
+}
+
+// C2 — MKUE p. 7, 8.a : on traverse librement.
+#[test]
+fn can_move_on_from_player() {
+    // La forêt voisine coûte 3 de jour.
+    let forest = Hex::new(1, -1);
+    let state = move_points(&a_on_b(), 3);
+    let state = act(&state, Action::MoveHero { to: forest });
+    assert!(can_end_turn(&state));
+    assert!(!legal(&state).contains(&attack_b()));
+}
+
+// C3 — MKUE p. 7, 8.c : attaquer met fin au déplacement ; la case de départ est la case d'avant.
+#[test]
+fn attack_starts_duel_and_ends_movement() {
+    let state = move_points(&a_on_b(), 1);
+    let events = events_of(&state, &attack_b());
+    assert_eq!(
+        events.first(),
+        Some(&Event::DuelStarted {
+            aggressor: A,
+            defender: B,
+            hex: PLAIN,
+            from: PORTAL,
+        })
+    );
+    let state = events.iter().fold(state, apply);
+    let duel = state.duel().expect("combat entre joueurs");
+    assert_eq!((duel.aggressor, duel.defender), (A, B));
+    assert!(!legal_actions(&state, A).iter().any(|action| matches!(
+        action,
+        Action::MoveHero { .. } | Action::AttackPlayer { .. }
+    )));
+}
+
+// C4 — MKUE p. 18 : Première reconnaissance, pas d'attaque ; retraite forcée.
+#[test]
+fn no_attack_in_first_reconnaissance() {
+    assert!(!Scenario::first_reconnaissance().player_combat());
+    assert!(Scenario::blitz_conquest().player_combat());
+    assert!(Scenario::full_conquest().player_combat());
+}
+
+// L2 — MKUE p. 12, 1.b et 1.c : après l'annonce de la fin de la manche, pas d'attaque.
+#[test]
+fn no_attack_after_end_of_round_announced() {
+    let state = start(Scenario::blitz_conquest());
+    let state = placed(&state, B, PLAIN);
+    let state = apply(state, &Event::EndOfRoundAnnounced { player: B });
+    let state = move_points(&state, 2);
+    let state = act(&state, Action::MoveHero { to: PLAIN });
+    assert!(!legal(&state).contains(&attack_b()));
+    assert!(can_end_turn(&state));
+}
+
+// L4 — spec #191 : sur le portail, plusieurs figurines, pas d'attaque.
+#[test]
+fn no_attack_on_portal() {
+    let state = start(Scenario::blitz_conquest());
+    assert_eq!(state.figure(B), Some(PORTAL));
+    assert!(!legal(&state).contains(&attack_b()));
+}
+
+/// La campagne 3 en 2A, sa forteresse conquise par B, B dedans ; A à côté, deck en main.
+fn keep_of_b() -> GameState {
+    let state = start(Scenario::blitz_conquest());
+    let events = [
+        Event::TileRevealed {
+            tile: TileId::Countryside(3),
+            position: TilePosition::from_lattice(2, 0),
+        },
+        Event::SiteConquered {
+            player: B,
+            hex: KEEP,
+        },
+    ];
+    let state = events.iter().fold(state, apply);
+    let state = placed(&placed(&state, A, NEAR_KEEP), B, KEEP);
+    let deck = state.deck(A).to_vec();
+    deck.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDrawn { player: A, card })
+    })
+}
+
+// C5 — MKUE p. 8, 1.a ; p. 7, 8.b : la forteresse de l'autre, présent.
+#[test]
+fn entering_present_owners_keep_attacks_him() {
+    let state = move_points(&keep_of_b(), 3);
+    let reputation = state.reputation(A).value();
+    let state = act(&state, Action::MoveHero { to: KEEP });
+    assert_eq!(state.figure(A), Some(KEEP));
+    assert_eq!(state.reputation(A).value(), reputation - 1);
+    assert!(legal(&state).contains(&attack_b()));
+    assert!(!can_end_turn(&state));
+    assert!(
+        !legal(&state)
+            .iter()
+            .any(|action| matches!(action, Action::MoveHero { .. }))
+    );
+}

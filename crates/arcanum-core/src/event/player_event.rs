@@ -5,6 +5,56 @@ use super::*;
 /// Un événement tel qu'un joueur a le droit de le voir.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlayerEvent {
+    // Spec #194 : combat entre joueurs.
+    DuelStarted {
+        aggressor: PlayerId,
+        defender: PlayerId,
+        hex: Hex,
+        from: Hex,
+    },
+    DuelAttended {
+        player: PlayerId,
+        full: bool,
+    },
+    RoundOrderTokenFlipped {
+        player: PlayerId,
+    },
+    DuelAttackDeclared {
+        attacker: PlayerId,
+        points: crate::ElementPoints,
+    },
+    DuelPassed {
+        player: PlayerId,
+    },
+    DuelPhaseEnded,
+    DuelBlockDeclared {
+        blocker: PlayerId,
+        total: u32,
+        reduction: u32,
+        damage: u32,
+    },
+    DuelDamageAssigned {
+        target: crate::DuelTarget,
+        cost: u32,
+    },
+    ArtifactStolen {
+        from: PlayerId,
+        to: PlayerId,
+        card: CardId,
+    },
+    PlayerPushedBack {
+        player: PlayerId,
+        to: Hex,
+    },
+    DuelDamageEnded {
+        lost: u32,
+    },
+    DuelEnded {
+        winner: Option<PlayerId>,
+    },
+    RoundOrderTokenFlippedBack {
+        player: PlayerId,
+    },
     GameStarted {
         config: GameConfig,
     },

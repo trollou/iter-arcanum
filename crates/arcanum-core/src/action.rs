@@ -16,6 +16,20 @@ pub enum WoundPile {
 /// Intention d'un joueur, à valider par le moteur.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
+    /// Spec #194 : attaquer le joueur dont la figurine est sur sa case (MKUE p. 12, 1).
+    AttackPlayer { defender: PlayerId },
+    /// Spec #194 : le défenseur choisit sa défense, complète ou partielle (MKUE p. 12, 3).
+    AttendDuel { full: bool },
+    /// Spec #194 : valider l'attaque en cours (Compendium, *PvP* Q1, 3.a).
+    DeclareDuelAttack,
+    /// Spec #194 : passer au lieu d'attaquer (MKUE p. 12, 6).
+    PassDuelAttack,
+    /// Spec #194 : valider sa parade, zéro permis (Compendium, *PvP* Q1, 3.b).
+    DeclareDuelBlock,
+    /// Spec #194 : assigner des dégâts à cette cible (MKUE p. 12, 5 ; p. 13, 2).
+    AssignDuelDamage { target: crate::DuelTarget },
+    /// Spec #194 : finir l'assignation, les dégâts restants perdus (MKUE p. 12, 5.c).
+    EndDuelDamage,
     /// Jouer une carte de sa main (spec 013).
     PlayCard { card: CardId, play: CardPlay },
     /// Déplacer sa figurine dans une case adjacente (spec 014).

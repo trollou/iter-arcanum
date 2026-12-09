@@ -328,7 +328,7 @@ pub fn attack_efficiency<'a>(
 }
 
 /// Les points d'une attaque ou d'une parade, par élément (spec 032).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ElementPoints {
     pub physical: u32,
     pub fire: u32,
