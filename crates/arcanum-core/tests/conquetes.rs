@@ -3,11 +3,11 @@
 //! états construits événement par événement.
 
 use arcanum_core::{
-    Action, AdvancedActionSet, CardPlay, CityLevels, CityRule, ConfigError, CountrysideOrder,
-    DummyHeroChoice, DummyRule, Event, FinalScoring, GameConfig, GameRngs, GameState, Hero,
-    MapShape, Offer, PlayerId, Scenario, ScenarioEnd, ScenarioId, SpellSet, Tactic, TacticOrder,
-    TacticRemoval, TacticRule, TileDeckRecipe, TileId, TileKind, apply, decide, legal_actions,
-    new_game, pending_decision,
+    Action, AdvancedActionSet, CardPlay, CityLevels, CityRule, CommonCard, ConfigError,
+    CountrysideOrder, DummyHeroChoice, DummyRule, Event, FinalScoring, GameConfig, GameRngs,
+    GameState, Hero, MapShape, Offer, PlayerId, Scenario, ScenarioEnd, ScenarioId, SpellSet,
+    Tactic, TacticOrder, TacticRemoval, TacticRule, TileDeckRecipe, TileId, TileKind, apply,
+    decide, legal_actions, new_game, pending_decision,
 };
 use arcanum_core::{Columns, Reputation};
 
@@ -48,13 +48,20 @@ fn act(state: &GameState, action: Action) -> GameState {
     events_of(state, &action).iter().fold(state.clone(), apply)
 }
 
-/// Chacun prend la première tactique offerte, dans l'ordre du choix.
+/// Chacun prend la première tactique offerte sans choix à faire ensuite, dans l'ordre du choix.
 fn choose_tactics(state: &GameState) -> GameState {
     let mut state = state.clone();
     while let Some(choice) = pending_decision(&state).and_then(|decision| {
         legal_actions(&state, decision.player)
             .into_iter()
-            .find(|action| matches!(action, Action::ChooseTactic { .. }))
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::ChooseTactic {
+                        tactic: Tactic::EarlyBird | Tactic::Planning | Tactic::GreatStart
+                    }
+                )
+            })
     }) {
         state = act(&state, choice);
     }
@@ -259,10 +266,19 @@ fn units_dealt(events: &[Event]) -> usize {
                 event,
                 Event::OfferCardDealt {
                     offer: Offer::Units,
-                    ..
+                    card: CommonCard::Unit(_),
                 }
             )
         })
+        .count()
+}
+
+/// Les unités de l'offre, sans l'action avancée d'un monastère (spec 041).
+fn units_offered(state: &GameState) -> usize {
+    state
+        .offer(Offer::Units)
+        .iter()
+        .filter(|card| matches!(card, CommonCard::Unit(_)))
         .count()
 }
 
@@ -279,7 +295,7 @@ fn blitz_adds_a_die_and_a_unit() {
         let state = finish_round(&choose_tactics(&state));
         assert_eq!(state.round(), 2);
         assert_eq!(state.source().len(), expected, "{:?}", scenario.id());
-        assert_eq!(state.offer(Offer::Units).len(), expected, "{:?}", scenario.id());
+        assert_eq!(units_offered(&state), expected, "{:?}", scenario.id());
     }
 }
 
@@ -323,5 +339,5 @@ fn conquest_refuses_one_player() {
         };
         assert!(dummy.validate().is_err());
     }
-    let _ = (C, Tactic::EarlyBird);
+    let _ = C;
 }

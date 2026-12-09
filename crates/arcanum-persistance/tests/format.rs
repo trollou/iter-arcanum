@@ -60,7 +60,7 @@ fn registry() -> Registry {
         .trace_value(&mut samples, &sample())
         .expect("traçage de la sauvegarde");
     trace_enums!(tracer, samples;
-        AdvancedAction, AdvancedActionSet, Artifact, AttackKind, BasicAction, BasicColor,
+        AdvancedAction, AdvancedActionSet, Artifact, AttackKind, BasicAction, BasicColor, BlitzRule,
         CardDestination, CardPlay, CityRule, Columns, CombatPhase, CommonCard, CommonDeck,
         CountrysideOrder, DeedCard, DestroyedFrom, DummyHeroChoice, DummyRule, Effect, Element,
         Enemy, EnemyColor, FinalScoring, GameEndReason, Hero, ManaColor, ManaPayment, MapShape,

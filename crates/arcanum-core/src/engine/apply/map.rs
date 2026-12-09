@@ -6,6 +6,8 @@ use super::*;
 pub(super) fn map_event(state: &mut GameState, event: &Event) {
     match event {
         Event::GameStarted { config } => {
+            // Spec #193 : en Conquête éclair, Gloire et Réputation de départ (MKUE p. 19).
+            let blitz = config.scenario.blitz();
             // Spec #191 : un joueur par héros, dans l'ordre du choix, qui est le premier ordre du
             // tour (MKUE p. 3).
             *state = GameState {
@@ -16,6 +18,8 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                         hero: Some(hero),
                         // MKUE p. 3 : le jeton de niveau 1-2 (spec 035).
                         level: 1,
+                        fame: blitz.starting_fame(),
+                        reputation: crate::Reputation::new(blitz.starting_reputation()),
                         ..PlayerState::default()
                     })
                     .collect(),

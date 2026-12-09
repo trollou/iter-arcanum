@@ -90,6 +90,9 @@ impl GameConfig {
         if matches!(self.dummy_hero, DummyHeroChoice::Hero(h) if self.heroes.contains(&h)) {
             return Err(ConfigError::DummyHeroIsPlayerHero);
         }
+        if self.heroes.len() == 1 && !self.scenario.players().allows_solo() {
+            return Err(ConfigError::NeedsSeveralPlayers);
+        }
         if self.heroes.len() > 1 {
             if self.dummy_hero != DummyHeroChoice::Random {
                 return Err(ConfigError::DummyWithSeveralPlayers);

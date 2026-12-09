@@ -24,12 +24,10 @@ pub enum ScenarioId {
 impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
-    /// Spec #193 : les deux conquêtes à plusieurs avant le bac à sable.
-    pub const ALL: [ScenarioId; 5] = [
+    /// Spec #193 : les deux conquêtes à plusieurs y entreront avec leur écran (C26, second fil).
+    pub const ALL: [ScenarioId; 3] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
-        ScenarioId::BlitzConquest,
-        ScenarioId::FullConquest,
         ScenarioId::Sandbox,
     ];
 
@@ -202,22 +200,31 @@ pub enum BlitzRule {
 impl BlitzRule {
     /// La Gloire de chaque joueur à la mise en place.
     pub fn starting_fame(self) -> u32 {
-        0
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 1,
+        }
     }
 
     /// La Réputation de chaque joueur à la mise en place.
     pub fn starting_reputation(self) -> i8 {
-        0
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 2,
+        }
     }
 
     /// Dés de plus dans la Source et unités de plus dans l'offre (FAQ p1 ; Compendium, *Setup* S1).
     pub fn extra(self) -> usize {
-        0
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 1,
+        }
     }
 
     /// Chaque ligne franchie sur la piste de gloire donne 1 Gloire de plus.
     pub fn line_fame(self) -> bool {
-        false
+        self == BlitzRule::Blitz
     }
 }
 
@@ -539,7 +546,22 @@ impl Scenario {
     pub fn blitz_conquest() -> Scenario {
         Scenario {
             id: ScenarioId::BlitzConquest,
-            ..Scenario::solo_conquest()
+            // MKUE p. 19, *Map* : 6 tuiles de campagne à 2 joueurs, une royaume de cité par
+            // joueur, une sans cité de moins.
+            tile_deck: TileDeckRecipe {
+                countryside: 6,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            // MKUE p. 19, *Cities* : toutes de niveau 3.
+            cities: CityRule::Levels(CityLevels {
+                levels: [3, 0, 0, 0],
+                count: 1,
+            }),
+            blitz: BlitzRule::Blitz,
+            ..Scenario::full_conquest()
         }
     }
 
@@ -547,6 +569,24 @@ impl Scenario {
     pub fn full_conquest() -> Scenario {
         Scenario {
             id: ScenarioId::FullConquest,
+            tile_deck: TileDeckRecipe {
+                countryside: 8,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            // MKUE p. 19, *Cities* : toutes de niveau 4.
+            cities: CityRule::Levels(CityLevels {
+                levels: [4, 0, 0, 0],
+                count: 1,
+            }),
+            // Spec #191 : tactiques par Gloire croissante, toutes reprises (MKUE p. 4, 3).
+            tactics: TacticRule::Chosen {
+                order: TacticOrder::LowestFame,
+                removal: TacticRemoval::NoneRemoved,
+            },
+            dummy: DummyRule::None,
+            scoring: FinalScoring::CompetitiveConquest,
             ..Scenario::solo_conquest()
         }
     }
@@ -638,7 +678,8 @@ impl Scenario {
     pub fn players(&self) -> PlayerCount {
         match self.id {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
-            _ => PlayerCount::Solo,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
         }
     }
 
@@ -651,27 +692,53 @@ impl Scenario {
     /// (MKUE p. 18) : 8, 9 ou 11 tuiles de campagne à 2, 3 ou 4 joueurs, 3 manches, sans joueur
     /// fantôme ; tactiques choisies par Gloire croissante et toutes reprises à chaque manche
     /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
+    ///
+    /// Spec #193 (MKUE p. 19, *Map*) : les conquêtes à plusieurs, une tuile royaume de cité par
+    /// joueur, une sans cité de moins ; en coin standard à 2 et 3, ouvert à 4.
     pub fn for_players(self, players: usize) -> Scenario {
         if players <= 1 || !self.players().allows_several() {
             return self;
         }
-        Scenario {
-            tile_deck: TileDeckRecipe {
-                countryside: match players {
-                    2 => 8,
-                    3 => 9,
-                    _ => 11,
+        let countryside = |two: u8, three: u8, four: u8| match players {
+            2 => two,
+            3 => three,
+            _ => four,
+        };
+        let conquest = |countryside: u8, columns: Columns| {
+            let open = players >= 4;
+            Scenario {
+                shape: if open {
+                    MapShape::Open(columns)
+                } else {
+                    MapShape::StandardWedge
                 },
-                ..self.tile_deck
+                tile_deck: TileDeckRecipe {
+                    countryside,
+                    // Invariant : de 2 à 4 joueurs.
+                    core_city: u8::try_from(players).unwrap_or(4),
+                    core_non_city: u8::try_from(players - 1).unwrap_or(3),
+                    ..self.tile_deck
+                },
+                ..self
+            }
+        };
+        match self.id {
+            ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
+            ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
+            _ => Scenario {
+                tile_deck: TileDeckRecipe {
+                    countryside: countryside(8, 9, 11),
+                    ..self.tile_deck
+                },
+                rounds: 3,
+                dummy: DummyRule::None,
+                tactics: TacticRule::Chosen {
+                    order: TacticOrder::LowestFame,
+                    removal: TacticRemoval::NoneRemoved,
+                },
+                scoring: FinalScoring::AchievementsWithTitles,
+                ..self
             },
-            rounds: 3,
-            dummy: DummyRule::None,
-            tactics: TacticRule::Chosen {
-                order: TacticOrder::LowestFame,
-                removal: TacticRemoval::NoneRemoved,
-            },
-            scoring: FinalScoring::AchievementsWithTitles,
-            ..self
         }
     }
 

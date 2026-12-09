@@ -70,7 +70,8 @@
                   "count": 2
                 }
               },
-              "spells": "WithoutCompetitive"
+              "spells": "WithoutCompetitive",
+              "blitz": "None"
             },
             "heroes": [
               "Arythea"

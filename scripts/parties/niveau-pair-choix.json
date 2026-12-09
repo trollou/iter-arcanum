@@ -60,7 +60,8 @@
               },
               "dummy": "Standard",
               "cities": "Closed",
-              "spells": "All"
+              "spells": "All",
+              "blitz": "None"
             },
             "heroes": [
               "Tovak"
