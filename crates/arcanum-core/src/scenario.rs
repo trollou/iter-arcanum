@@ -595,6 +595,8 @@ impl Scenario {
             },
             dummy: DummyRule::None,
             scoring: FinalScoring::CompetitiveConquest,
+            // Spec #194 : MKUE p. 19, rien ne l'interdit.
+            player_combat: true,
             ..Scenario::solo_conquest()
         }
     }

@@ -335,7 +335,12 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
     actions.extend(long_night_action(p));
     actions.extend(mana_search_actions(state, p));
     actions.extend(meditation_actions(p));
-    actions.extend(end_turn_actions(state, player));
+    // Spec #194 (MKUE p. 6, 6.b) : sur la case d'un autre, quand le combat est permis, l'attaquer
+    // ou repartir ; pas de fin du tour.
+    match attackable_player(state, player) {
+        Some(defender) => actions.push(Action::AttackPlayer { defender }),
+        None => actions.extend(end_turn_actions(state, player)),
+    }
     // Spec 023 : en dernier, pour que le joueur « premier choix » joue ses cartes avant.
     if can_announce_end_of_round(state, player) {
         actions.push(Action::AnnounceEndOfRound);
@@ -475,7 +480,9 @@ pub(super) fn affordable_moves(state: &GameState, player: PlayerId) -> Vec<(Hex,
         .filter(|&to| {
             !other_player_on(state, player, to) || provoked(figure, to, &rampaging).is_empty()
         })
-        .filter(|&to| !owner_in_keep(state, player, to))
+        .filter(|&to| {
+            !owner_in_keep(state, player, to) || attackable_owner_in_keep(state, player, to)
+        })
         .filter_map(|to| {
             let space = state.map.space(to)?;
             match move_cost(space, &rules) {
