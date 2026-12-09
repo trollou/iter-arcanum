@@ -87,15 +87,16 @@ Clés relues dans `assets/i18n/fr.json` (section `end_turn`, l. 1109 et 1119) :
 
 ## Interface
 
-- **Retraite forcée en évidence** (C1, `PlayerView::forced_withdrawal`) : sa ligne sort de la liste du bandeau et devient un
-  encadré rouge sombre à bord rouge, texte clair en gras, placé **en tête** du bandeau de fin du tour, avant le texte du
-  mode. Pas de symbole (polices du jeu). Aspect : vérification à l'œil, avec maquette en capture dans la PR avant de figer.
+- **Retraite forcée en évidence** (C1, `PlayerView::forced_withdrawal`) : sa ligne sort de la liste du bandeau et devient
+  un texte **rouge et gras**, placé **en tête** du bandeau de fin du tour, avant le texte du mode (décision de Mathieu,
+  2026-12-09 : pas d'encadré). Le rouge est choisi clair (vif, type `#FF6B6B`) pour contraster avec le gris sombre du fond du
+  bandeau ; contraste vérifié à l'œil sur capture dans la PR. Pas de symbole (polices du jeu).
 - **Fin de « Pas de repos »** (C3).
 - **Explication `rest`** : cible surlignée = le bouton « Fin du tour » (C4, C5, `PlayerView::hand`, `can_rest`).
 - **Partie préparée** `repos-blessures` : héros au départ de tour avec 2 Blessures en main et 3 cartes (état à créer avec les
   parties préparées existantes, `docs/verification-manuelle.md`) ; on y voit l'explication `rest`, puis, après un
   déplacement, l'absence de « Pas de repos ». Une seconde partie, `retraite-forcee` (lac atteint, pont de glace de la spec
-  052), montre l'encadré.
+  052), montre l'alerte.
 
 ### Raccourcis clavier
 
@@ -108,8 +109,5 @@ Aucun.
 
 ## Questions ouvertes
 
-1. Style de l'alerte : l'encadré rouge proposé te convient-il, ou préfères-tu un simple texte rouge en gras plus grand ?
-   (maquette en capture dans la PR dans les deux cas)
-2. `rest` s'affiche-t-elle dès le **début d'un tour** avec Blessures (proposé), ou seulement à l'ouverture de « Fin du
-   tour » (plus tard, mais plus près de la décision) ? Cette seconde option demande un déclencheur lié au mode fin du tour
-   et non à la vue seule.
+Aucune. Décisions de Mathieu (2026-12-09) : alerte en texte rouge et gras, sans encadré, bien contrastée sur le fond gris ;
+explication `rest` au **début du tour** (c'est le moment où l'on peut se reposer), pas à l'ouverture de « Fin du tour ».
