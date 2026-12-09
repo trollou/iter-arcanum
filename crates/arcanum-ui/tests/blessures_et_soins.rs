@@ -62,8 +62,6 @@ fn end_turn_mode_offers_wounds_when_resting() {
     for wound in [wound(1), wound(2)] {
         assert!(held(&screen, wound).discard_toggle.is_some(), "{wound:?}");
     }
-    let prompt = screen.end_turn_prompt.expect("bandeau");
-    assert_eq!(prompt.no_rest, None);
 
     let state = done(&state, basic(march));
     let state = done(&state, Action::MoveHero { to: Hex::new(1, 0) });
@@ -71,13 +69,19 @@ fn end_turn_mode_offers_wounds_when_resting() {
     for wound in [wound(1), wound(2)] {
         assert!(held(&screen, wound).discard_toggle.is_none(), "{wound:?}");
     }
-    let prompt = screen.end_turn_prompt.expect("bandeau");
-    assert_eq!(
-        prompt.no_rest.as_deref(),
-        Some(
-            "Pas de repos : vous vous êtes déplacé ou avez combattu ce tour, les Blessures restent en main."
+}
+
+// Spec #221 C3 : plus de message « Pas de repos » (MKUE p. 6, 7).
+#[test]
+fn no_rest_message_is_gone() {
+    for language in ["fr", "en"] {
+        let catalog = Catalog::load(
+            &repository_assets_dir().join("i18n"),
+            &Language(language.into()),
         )
-    );
+        .expect("catalogue du dépôt");
+        assert!(!catalog.keys().contains("end_turn.no_rest"), "{language}");
+    }
 }
 
 // Spec 034 C32

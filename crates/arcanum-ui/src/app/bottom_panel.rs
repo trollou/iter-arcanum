@@ -41,6 +41,8 @@ const ART_BAND_HEIGHT: f32 = 84.0;
 /// Côté de l'image d'une Blessure, seule sous son nom (spec 077).
 const WOUND_ART: f32 = 180.0;
 /// Fond d'une carte : opaque, pour cacher celle qu'elle couvre.
+/// Rouge clair de l'alerte de retraite forcée (spec #221).
+const WITHDRAWAL_ALERT: Color32 = Color32::from_rgb(0xFF, 0x6B, 0x6B);
 const CARD_FILL: Color32 = Color32::from_rgb(0x2A, 0x2B, 0x2F);
 /// Marge intérieure et bordure d'une carte : le contenu prend la place qui reste, pour que la
 /// carte tienne dans `CARD_WIDTH` × `CARD_HEIGHT` sans que son bord droit soit coupé.
@@ -889,15 +891,18 @@ impl IterArcanumApp {
         // Spec 016 : le texte du mode fin du tour ; ses boutons sont en bas du panneau de droite.
         if let Some(prompt) = &screen.end_turn_prompt {
             banner(ui, &mut |ui| {
+                // Spec #221 : la retraite forcée, en tête, en rouge clair et gras (lisible sur le
+                // gris du bandeau), sans encadré.
+                if let Some(line) = &prompt.forced_withdrawal {
+                    let alert = egui::RichText::new(line).strong().color(WITHDRAWAL_ALERT);
+                    ui.add(egui::Label::new(alert).wrap());
+                }
                 ui.horizontal_wrapped(|ui| {
                     marked_label(ui, &prompt.text, egui::RichText::new, &self.catalog);
                     ui.label(&prompt.draw);
                 });
-                // Spec 052, C26 : la retraite forcée vient avant tout le reste de la fin du tour.
                 for line in [
-                    &prompt.forced_withdrawal,
                     &prompt.must_discard,
-                    &prompt.no_rest,
                     // Spec #23, C9 : les points de soin encore utiles, perdus à la fin du tour.
                     &prompt.healing_lost,
                 ]

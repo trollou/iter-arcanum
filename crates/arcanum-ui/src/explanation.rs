@@ -53,6 +53,11 @@ fn wound(view: &PlayerView, _: &[Action]) -> bool {
     first_in_hand(view, is_wound).is_some()
 }
 
+/// Spec #221 : Blessure en main au début du tour, quand le Repos est encore possible.
+fn rest(view: &PlayerView, _: &[Action]) -> bool {
+    view.can_rest && first_in_hand(view, is_wound).is_some()
+}
+
 fn spell(view: &PlayerView, _: &[Action]) -> bool {
     first_in_hand(view, is_spell).is_some()
 }
@@ -194,11 +199,12 @@ fn city_revealed(view: &PlayerView, _: &[Action]) -> bool {
 }
 
 /// Les explications, dans l'ordre du tableau de la spec #157 : la première vraie s'affiche.
-pub const EXPLANATIONS: [Explanation; 19] = [
+pub const EXPLANATIONS: [Explanation; 20] = [
     explain("round_end", round_end),
     explain("new_round", new_round),
     explain("night", night),
     explain("wound", wound),
+    explain("rest", rest),
     explain("combat_ranged", combat_ranged),
     explain("combat_block", combat_block),
     explain("combat_damage", combat_damage),
@@ -237,6 +243,7 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
         }
         "night" => Some(TutorialTarget::Source),
         "wound" => card(is_wound),
+        "rest" => Some(TutorialTarget::Button(Command::OpenEndTurn)),
         "spell" => card(is_spell),
         "artifact" => card(is_artifact),
         "combat_ranged" | "combat_block" | "combat_damage" | "combat_attack" => {

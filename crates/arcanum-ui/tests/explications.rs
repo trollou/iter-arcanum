@@ -446,9 +446,12 @@ fn explanation_comes_once() {
     }));
     assert_eq!(session.explanation(), Some("wound"));
     got_it(&mut session);
+    // Spec #221 : `rest` suit `wound` au début du tour ; on la comprend aussi.
+    assert_eq!(session.explanation(), Some("rest"));
+    got_it(&mut session);
     play(&mut session, &basic(card(March, 1)));
     assert_eq!(session.explanation(), None);
-    assert_eq!(session.explanations(), Some(&["wound"][..]));
+    assert_eq!(session.explanations(), Some(&["wound", "rest"][..]));
 }
 
 /// C8 : début de la manche 2 de Nuit : `new_round`, puis `night`.
@@ -571,12 +574,70 @@ fn explained_survive_save_and_load() {
     assert_eq!(reloaded.explanation(), Some("new_round"));
 }
 
+// ── Repos (spec #221) ───────────────────────────────────────────────────────────────────────
+
+/// C4 : Blessure en main au début du tour (Repos possible) : `rest` vient après `wound`, sur le
+/// bouton « Fin du tour ». MKUE p. 6, 5 et 7.
+#[test]
+fn rest_explained_once_when_wound_and_can_rest() {
+    let mut session = explained(sandbox(|sandbox| {
+        sandbox.hand = vec![card(March, 1), wound(1)]
+    }));
+    assert_eq!(shown_in_order(&mut session), ["wound", "rest"]);
+    let mut session = explained(sandbox(|sandbox| {
+        sandbox.hand = vec![card(March, 1), wound(1)]
+    }));
+    assert_eq!(
+        targets_of(&mut session, "rest"),
+        [TutorialTarget::Button(Command::OpenEndTurn)]
+    );
+}
+
+/// C5 : tour entamé, le Repos n'est plus possible : pas d'explication `rest`. MKUE p. 6, 5.
+#[test]
+fn rest_waits_for_a_turn_start() {
+    let mut session = session_of(sandbox(|sandbox| {
+        sandbox.hand = vec![card(March, 1), wound(1)]
+    }));
+    play(&mut session, &basic(card(March, 1)));
+    play(&mut session, &Action::MoveHero { to: Hex::new(1, 0) });
+    let mut session = session.with_explanations();
+    assert_eq!(shown_in_order(&mut session), ["wound"]);
+}
+
+/// C6 : une fois comprise, `rest` ne revient pas ; hors explications, rien.
+#[test]
+fn rest_not_repeated() {
+    let mut session = explained(sandbox(|sandbox| {
+        sandbox.hand = vec![card(March, 1), wound(1)]
+    }));
+    assert_eq!(shown_in_order(&mut session), ["wound", "rest"]);
+    assert_eq!(session.explanation(), None);
+    let session = session_of(sandbox(|sandbox| {
+        sandbox.hand = vec![card(March, 1), wound(1)]
+    }));
+    assert_eq!(session.explanation(), None);
+}
+
+/// C7 : `wound` ne parle plus du Repos ; `rest` le fait, dans les deux langues.
+#[test]
+fn wound_explanation_no_longer_covers_rest() {
+    for catalog in [french(), english()] {
+        let wound = catalog.text("tutorial.explain.wound").to_lowercase();
+        assert!(
+            !wound.contains("repos") && !wound.contains("rest turn"),
+            "{wound}"
+        );
+        assert!(catalog.keys().contains("tutorial.explain.rest"));
+    }
+}
+
 // ── Libellés ────────────────────────────────────────────────────────────────────────────────
 
 /// Libellés : chaque explication a son texte en français et en anglais.
 #[test]
 fn every_explanation_has_a_text_in_both_languages() {
-    assert_eq!(EXPLANATIONS.len(), 19);
+    assert_eq!(EXPLANATIONS.len(), 20);
     for catalog in [french(), english()] {
         for key in ["tutorial.got_it", "tutorial.explanation_title"] {
             assert!(catalog.keys().contains(key), "{key}");
