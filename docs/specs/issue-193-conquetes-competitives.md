@@ -1,6 +1,6 @@
 # #193 — Scénarios compétitifs Conquête éclair et Conquête totale
 
-- Statut : à valider
+- Statut : à valider (questions tranchées le 2026-12-09)
 - Issue : #193 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #191 (moteur à plusieurs), #192 (écran partagé, fenêtre de fin à plusieurs), 062 (cités), 064
   (Conquête en solitaire, fin par conquête), 012 (formes du plateau), 035 (piste de gloire), 040 (réputation)
@@ -51,8 +51,8 @@ Hauts Faits avec titres et ses points de cités, et la plus grande Gloire l'empo
     il gagne 1 Gloire de plus. Une ligne est un seuil de niveau (`levels.ron` : 3, 8, 15, 24…, spec 035 ;
     Compendium, *Variants*, départ à un niveau supérieur : « add 1 Fame per level »). Le bonus vient aussitôt,
     dans le même enchaînement que la Gloire qui l'a provoqué ; deux lignes franchies d'un coup donnent 2. Le
-    passage de niveau reste en fin de tour (MKUE p. 11, 6), sur la Gloire bonus comprise. Chaînage et décompte
-    final : Q2 ;
+    passage de niveau reste en fin de tour (MKUE p. 11, 6), sur la Gloire bonus comprise. La Gloire de
+    ligne peut elle-même franchir une ligne, et le décompte final en donne aussi (*whenever* ; D2) ;
   - chaque joueur commence avec la Réputation +2, soit +1 à l'interaction (`reputation.ron`) ;
   - un dé de plus dans la Source et une unité de plus dans l'offre, à la mise en place et à chaque nouvelle
     manche (FAQ p1, *Combien de dés et Unités* : « un de plus si vous jouez le scénario Conquête Eclair » ;
@@ -79,7 +79,7 @@ Hauts Faits avec titres et ses points de cités, et la plus grande Gloire l'empo
   chaque autre joueur qui y a au moins un Bouclier. Les Boucliers sur une cité non conquise ne comptent pas
   (Compendium, *Final Scoring* S2), ni dans Le Conquérant (MKUE p. 15 : forteresses, tours, monastères).
   **Le Conquérant de cités** (*Greatest City Conqueror*) : +5 à celui qui marque le plus de points de cités,
-  +2 à chacun en cas d'égalité ; rien si personne n'en marque (Q3). Vainqueur : la plus grande Gloire finale,
+  +2 à chacun en cas d'égalité ; rien si personne n'en marque (D3). Vainqueur : la plus grande Gloire finale,
   égalité partagée (spec #191). « Mission accomplie » si toutes les cités sont conquises, sinon « échouée »
   (*If you conquered all the cities, your mission was successful*), sans effet sur le vainqueur.
 
@@ -91,7 +91,7 @@ Vainqueur. **Termes nouveaux**, ajoutés au glossaire par cette PR :
 | Livret EN | Français | Code |
 |---|---|---|
 | Blitz Conquest | Conquête éclair (FAQ p1) | `ScenarioId::BlitzConquest` |
-| Full Conquest | Conquête totale (Q1) | `ScenarioId::FullConquest` |
+| Full Conquest | Conquête totale (D1) | `ScenarioId::FullConquest` |
 | Greatest City Conqueror | Le Conquérant de cités | `PlayerStanding::city_title` |
 | Line (on the Fame track) | Ligne de la piste de gloire ; Gloire de ligne (le bonus éclair) | `Event::LineFameGained` |
 | City points (leader, contributor) | Points de cités (Seigneur, contributeur) | `CityPoints` |
@@ -155,7 +155,7 @@ mise en place sur une graine fixe.
   10 (`blitz_two_lines_give_two_fame`).
 - **C8** — Atteindre exactement un seuil compte comme franchir sa ligne : de 5 à 8 donne 9
   (`blitz_reaching_a_threshold_crosses_its_line`) — un seuil de `levels.ron` est la première case du niveau.
-- **C9** — Chaînage (Q2) : Léa a 7 Gloire, en gagne 7 : 14, ligne 8 franchie, +1 : 15, ligne 15 franchie, +1 :
+- **C9** — Chaînage (D2) : Léa a 7 Gloire, en gagne 7 : 14, ligne 8 franchie, +1 : 15, ligne 15 franchie, +1 :
   16 ; un seul événement `LineFameGained` de 2 (`blitz_line_fame_can_cross_a_line`).
 - **C10** — Conquête totale : aucune Gloire de ligne (`full_conquest_has_no_line_fame`).
 - **C11** — Une Gloire de ligne gagnée dans un combat se défait avec lui tant que le combat peut l'être : elle
@@ -197,7 +197,7 @@ mise en place sur une graine fixe.
   Scoring* S2.
 - **C21** — Le Conquérant de cités : Léa +5 ; si Sam était aussi Seigneur d'une cité et contributeur d'une autre
   (11 contre 11), +2 chacun ; si aucune cité n'est conquise, personne (`greatest_city_conqueror_bonus`) — MKUE
-  p. 19 ; Q3.
+  p. 19 ; D3.
 - **C22** — Les Boucliers des cités ne comptent pas dans Le Conquérant
   (`city_shields_stay_out_of_the_conqueror`) — MKUE p. 15 ; comme spec 064, test
   `city_shields_score_nothing_in_solo`.
@@ -246,7 +246,9 @@ mise en place sur une graine fixe.
   (`ConfigError::NeedsSeveralPlayers`) (`conquest_refuses_one_player`).
 - **L2** — Gloire de ligne au-delà du niveau 10 (99 Gloire) : plus de ligne, plus de bonus
   (`no_line_after_the_last_level`).
-- **L3** — La Gloire du décompte final ne donne pas de Gloire de ligne (Q2) (`final_scoring_gives_no_line_fame`).
+- **L3** — En Conquête éclair, la Gloire du décompte final (Hauts Faits, titres, points de cités) qui franchit une
+  ligne donne aussi 1 Gloire de ligne par ligne, comptée dans le total (D2) (`final_scoring_crosses_lines_too`).
+  La fenêtre de fin a alors une ligne « Gloire de ligne » (`score.line_fame`).
 - **L4** — Finir son déplacement sur un autre joueur hors cité conquise et portail : retraite forcée comme en
   spec #191 (`ending_on_another_player_outside_a_city_withdraws`).
 - **L5** — Une cité non conquise où un autre joueur a déjà échoué : y entrer reste un assaut contre les seuls
@@ -278,6 +280,7 @@ Clés nouvelles (fr / en) :
 | `scenario.full_conquest.*` | mêmes rubriques ; `length` « 6 manches (3 jours et 3 nuits) », `tagline` « La conquête complète, à plusieurs », `objective` niveau 4, `special_rules` sans les trois lignes éclair et « ouvert sur 5 colonnes à 4 », `game_end` « 6e manche » | same fields; « 6 rounds (3 days and 3 nights) », « The full conquest for 2 to 4 », level 4, no Blitz lines, « open map with 5 columns for 4 », « after round 6 » |
 | `new_game.several_only` | Ce scénario se joue de 2 à 4 joueurs. | This scenario is for 2 to 4 players. |
 | `score.city_points` | Cités (Seigneur de {leader}, contributeur de {contributor}) : {points} | Cities (leader of {leader}, contributor to {contributor}): {points} |
+| `score.line_fame` | Gloire de ligne (décompte) : {points} | Line fame (scoring): {points} |
 | `score.city_conqueror` | Le Conquérant de cités | Greatest City Conqueror |
 
 `score.city_points` avec `{leader}` = 2, `{contributor}` = 1, `{points}` = 18 : « Cités (Seigneur de 2,
@@ -331,11 +334,14 @@ Aucun.
 
 ## Questions ouvertes
 
-- **Q1 — Nom français de *Full Conquest*** : la FAQ française ne cite que « Conquête Eclair ». Je propose
-  « Conquête totale » (et « Conquête éclair », minuscule comme « Conquête en solitaire »). Autre nom en tête ?
-- **Q2 — Gloire de ligne** : je propose (a) que la Gloire de ligne puisse elle-même franchir une ligne (C9, lecture
-  littérale de *whenever*) et (b) qu'elle ne vienne qu'en cours de partie, pas au décompte final (L3), où plus
-  aucun niveau ne se gagne. D'accord ?
-- **Q3 — Conquérant de cités sans cité conquise** : la carte dit « +5, +2 +2… » sans exception à 0 ; je propose
-  de ne rien donner quand personne n'a de points de cités, comme les Hauts Faits (MKUE p. 15, *except if the tie
-  is between players who scored no Fame*). D'accord ?
+Aucune.
+
+## Décisions (Mathieu, 2026-12-09)
+
+- **D1 — Nom français** : « Conquête totale » pour *Full Conquest*, « Conquête éclair » pour *Blitz Conquest*
+  (FAQ p1).
+- **D2 — Gloire de ligne** : lecture littérale de *whenever you cross a line* (le livret n'exclut pas le
+  décompte) : la Gloire de ligne peut elle-même franchir une ligne (C9), et la Gloire du décompte final en
+  donne aussi (L3).
+- **D3 — Conquérant de cités** : aucun bonus quand personne n'a de points de cités, comme les Hauts Faits à
+  égalité à 0 (MKUE p. 15).
