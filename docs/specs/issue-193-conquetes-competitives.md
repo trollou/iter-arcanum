@@ -315,7 +315,7 @@ restent à conquérir. ») ; `score.reason.all_cities_conquered`, `score.reason.
 - `conquete-cite-partagee` : Conquête totale à 2, manche 3, Léa sur une cité bleue conquise (Seigneur Léa, un
   Bouclier de Sam), Sam à côté avec de quoi y entrer : il entre, les deux figurines se partagent la case, il
   interagit (+1 de Bouclier), la limite de main de chacun en fin de tour.
-- `conquete-derniere-cite` : Conquête éclair à 2, dernière cité verte niveau 3 dont il reste un défenseur,
+- `conquete-eclair-derniere-cite` (le nom `conquete-derniere-cite` était déjà pris par la Conquête en solitaire, spec 064) : Conquête éclair à 2, dernière cité verte niveau 3 dont il reste un défenseur,
   Léa voisine avec de quoi le vaincre, Gloire 13 : la victoire lui fait franchir la ligne 15 et donne 1 Gloire de ligne, le bandeau de
   dernier tour, le tour de Sam puis celui de Léa, la fenêtre de fin avec les lignes Cités et « Mission
   accomplie ! ». Défenseur et main choisis au fil d'implémentation et notés dans le tableau des parties.
