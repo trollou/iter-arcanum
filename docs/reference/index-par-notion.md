@@ -38,7 +38,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Actions obligatoires (assaut, ennemi provoqué, autre joueur) | p. 6, 6.b | 030, [043](../specs/043-sites-fortifies.md) |
 | Points de mouvement et d'influence perdus au début de l'action | p. 6, 6.e | [040](../specs/040-interaction-et-reputation.md) |
 | Jouer ou défausser au moins une carte par tour | p. 6, 5.a | 016 |
-| Repos (Standard Rest, Slow Recovery) | p. 6, 7 ; p. 11 *Wounds and Healing*, 1.b | 031 (repos prolongé), [034](../specs/034-blessures-et-soins.md) |
+| Repos (Standard Rest, Slow Recovery) | p. 6, 7 ; p. 11 *Wounds and Healing*, 1.b | 031 (repos prolongé), [034](../specs/034-blessures-et-soins.md), [#221](../specs/issue-221-message-fin-de-tour.md) |
 | Annoncer la fin de son tour, rendre les dés | p. 6, 8 | 016, 022 |
 | Fin du tour : ordre des étapes | p. 11 *End of the Turn*, 1 à 7 ; résumé p. 23 | 016 |
 | Retour en arrière (Reverting), points de non-retour | p. 5 *Reverting* 1, 2 et 2.a ; combat : p. 9 *Attack Phase*, 3.a | 024 |
