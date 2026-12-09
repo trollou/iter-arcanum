@@ -52,7 +52,8 @@ Hauts Faits avec titres et ses points de cités, et la plus grande Gloire l'empo
     Compendium, *Variants*, départ à un niveau supérieur : « add 1 Fame per level »). Le bonus vient aussitôt,
     dans le même enchaînement que la Gloire qui l'a provoqué ; deux lignes franchies d'un coup donnent 2. Le
     passage de niveau reste en fin de tour (MKUE p. 11, 6), sur la Gloire bonus comprise. La Gloire de
-    ligne peut elle-même franchir une ligne, et le décompte final en donne aussi (*whenever* ; D2) ;
+    ligne peut elle-même franchir une ligne ; elle reste dans la Gloire finale, mais les points du décompte
+    final n'en donnent pas (D2) ;
   - chaque joueur commence avec la Réputation +2, soit +1 à l'interaction (`reputation.ron`) ;
   - un dé de plus dans la Source et une unité de plus dans l'offre, à la mise en place et à chaque nouvelle
     manche (FAQ p1, *Combien de dés et Unités* : « un de plus si vous jouez le scénario Conquête Eclair » ;
@@ -246,9 +247,9 @@ mise en place sur une graine fixe.
   (`ConfigError::NeedsSeveralPlayers`) (`conquest_refuses_one_player`).
 - **L2** — Gloire de ligne au-delà du niveau 10 (99 Gloire) : plus de ligne, plus de bonus
   (`no_line_after_the_last_level`).
-- **L3** — En Conquête éclair, la Gloire du décompte final (Hauts Faits, titres, points de cités) qui franchit une
-  ligne donne aussi 1 Gloire de ligne par ligne, comptée dans le total (D2) (`final_scoring_crosses_lines_too`).
-  La fenêtre de fin a alors une ligne « Gloire de ligne » (`score.line_fame`).
+- **L3** — En Conquête éclair, les points du décompte final (Hauts Faits, titres, points de cités) ne donnent
+  pas de Gloire de ligne, même s'ils franchissent une ligne ; la Gloire de ligne gagnée pendant la partie est
+  dans la Gloire finale (D2) (`final_scoring_gives_no_line_fame`).
 - **L4** — Finir son déplacement sur un autre joueur hors cité conquise et portail : retraite forcée comme en
   spec #191 (`ending_on_another_player_outside_a_city_withdraws`).
 - **L5** — Une cité non conquise où un autre joueur a déjà échoué : y entrer reste un assaut contre les seuls
@@ -280,7 +281,6 @@ Clés nouvelles (fr / en) :
 | `scenario.full_conquest.*` | mêmes rubriques ; `length` « 6 manches (3 jours et 3 nuits) », `tagline` « La conquête complète, à plusieurs », `objective` niveau 4, `special_rules` sans les trois lignes éclair et « ouvert sur 5 colonnes à 4 », `game_end` « 6e manche » | same fields; « 6 rounds (3 days and 3 nights) », « The full conquest for 2 to 4 », level 4, no Blitz lines, « open map with 5 columns for 4 », « after round 6 » |
 | `new_game.several_only` | Ce scénario se joue de 2 à 4 joueurs. | This scenario is for 2 to 4 players. |
 | `score.city_points` | Cités (Seigneur de {leader}, contributeur de {contributor}) : {points} | Cities (leader of {leader}, contributor to {contributor}): {points} |
-| `score.line_fame` | Gloire de ligne (décompte) : {points} | Line fame (scoring): {points} |
 | `score.city_conqueror` | Le Conquérant de cités | Greatest City Conqueror |
 
 `score.city_points` avec `{leader}` = 2, `{contributor}` = 1, `{points}` = 18 : « Cités (Seigneur de 2,
@@ -340,8 +340,7 @@ Aucune.
 
 - **D1 — Nom français** : « Conquête totale » pour *Full Conquest*, « Conquête éclair » pour *Blitz Conquest*
   (FAQ p1).
-- **D2 — Gloire de ligne** : lecture littérale de *whenever you cross a line* (le livret n'exclut pas le
-  décompte) : la Gloire de ligne peut elle-même franchir une ligne (C9), et la Gloire du décompte final en
-  donne aussi (L3).
+- **D2 — Gloire de ligne** : gagnée pendant la partie, elle peut elle-même franchir une ligne (C9) et reste
+  dans la Gloire finale ; les points du décompte final (Hauts Faits, cités…) n'en donnent pas (L3).
 - **D3 — Conquérant de cités** : aucun bonus quand personne n'a de points de cités, comme les Hauts Faits à
   égalité à 0 (MKUE p. 15).
