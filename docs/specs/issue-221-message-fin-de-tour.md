@@ -1,6 +1,6 @@
 # #221 — Message de fin de tour : retraite forcée en évidence, Repos expliqué
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-09)
 - Issue : #221 (milestone v0.4.0)
 - Dépend de : spec 052 (retraite forcée annoncée), spec 034 (Repos), spec #157 (explications à la première occurrence)
 - Livret : MKUE p. 6, 5 et 7 (*Resting*), p. 11 (*End of the Turn*, retraite forcée : voir spec 052)
