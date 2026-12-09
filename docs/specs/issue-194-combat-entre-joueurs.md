@@ -103,7 +103,7 @@ faible. La Première reconnaissance reste sans combat entre joueurs.
   y pose son Bouclier à la place, comme pour une forteresse prise à un absent (`KeepTaken`, spec #191).
 - **Effets spéciaux** (p. 13, *Special Combat Effects*) : les effets qui visent un ennemi, l'empêchent
   d'attaquer, sautent la parade et les dégâts ou dépendent du nombre d'ennemis ne sont pas jouables dans ce
-  combat (Q1). Ceux qui changent ses propres valeurs ou règles valent pour tout le combat (3). Le bonus d'Endurance
+  combat (D1, issue #228). Ceux qui changent ses propres valeurs ou règles valent pour tout le combat (3). Le bonus d'Endurance
   givrée renforcée (+1 par capacité ou couleur de l'ennemi paré) compte 0 : Parade de glace 5.
 - **Après le combat** : le défenseur en défense complète joue ses effets spéciaux et de soin et finit son tour
   (Q2) ; puis l'agresseur reprend son tour : effets spéciaux et de soin, fin du tour, sans autre action ni
@@ -322,7 +322,7 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
 - **L7** — Défense complète avec une main de Blessures seulement : refusée.
 - **L8** — Défenseur partiel : dé de la Source, compétence autre que Motivation : refusés.
 - **L9** — Effet qui vise un ennemi, l'empêche d'attaquer, saute parade et dégâts ou compte les ennemis : pas
-  jouable (Q1).
+  jouable (D1, issue #228).
 - **L10** — Effet de soin ou carte de soin pendant le combat, ou après pour un défenseur partiel : refusé (p. 12,
   3.b ; Compendium, *PvP* Q1).
 - **L11** — Jouer une carte quand ce n'est pas son étape (pareur pendant l'attaque, attaquant pendant la parade) :
@@ -427,7 +427,7 @@ Entrée valide l'attaque ou la parade en cours dans la fenêtre de combat entre 
 ## Hors périmètre
 
 - Effets spéciaux qui visent un ennemi, l'annulent ou comptent les ennemis (p. 13, *Special Combat Effects* 2, 4,
-  5) : Q1.
+  5) : issue #228 (D1).
 - Combat entre joueurs en Première reconnaissance « si on s'est mis d'accord » (p. 18), variante p. 16.
 - Combat interactif (MKUE p. 17), compétences interactives et sorts compétitifs (issue #206), assaut coopératif
   de cité (p. 13 ; Epic #196), équipes (p. 15).
@@ -436,12 +436,12 @@ Entrée valide l'attaque ou la parade en cours dans la fenêtre de combat entre 
 
 ## Questions ouvertes
 
-- **Q1 — Effets spéciaux contre un joueur** (p. 13, *Special Combat Effects* 2, 4 et 5) : les effets qui visent un
-  ennemi (alors une unité non blessée de l'autre, « détruire » devenant « blesser »), l'empêchent d'attaquer,
-  sautent la parade et les dégâts ou comptent les ennemis demandent chacun son cas. Proposition : non jouables dans
-  ce combat en v0.4.0 (grisés, avec la raison), suite dans une issue `réservé`. Autre choix : les traiter ici,
-  ce qui ajoute un troisième fil d'implémentation.
 - **Q2 — Qui finit d'abord après le combat** : le Compendium (*PvP* Q1, 4 et 5, usage de joueurs, non officiel)
   fait jouer l'agresseur d'abord. Proposition : le défenseur en défense complète finit d'abord, puis l'agresseur,
   dont la fin de tour passe la main au joueur suivant ; l'ordre ne change que l'accès aux dés de la Source rendus
   (le défenseur rend le sien avant que l'agresseur finisse).
+
+## Décisions (Mathieu, 2026-12-09)
+
+- **D1 — Effets spéciaux contre un joueur** (ancienne Q1) : non jouables dans ce combat ; traités dans un fil à
+  part, issue #228.
