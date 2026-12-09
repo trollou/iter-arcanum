@@ -1706,15 +1706,27 @@ fn city_tooltip_lines(
             BasicColor::Green => "board.hover.city.bonus_green",
         }));
     }
-    // Solo : tous les Boucliers sont ceux du joueur, et il est le Seigneur d'une cité conquise.
-    if !city.shields.is_empty() {
-        lines.push(catalog.format(
-            "board.hover.city.shields",
-            &[("count", &city.shields.len().to_string())],
-        ));
+    // Les Boucliers du joueur de l'écran seulement ; le Seigneur est nommé quand ce n'est pas lui.
+    let own = city
+        .shields
+        .iter()
+        .filter(|&&owner| owner == input.viewer)
+        .count();
+    if own > 0 {
+        lines.push(catalog.format("board.hover.city.shields", &[("count", &own.to_string())]));
     }
-    if city.is_conquered() {
-        lines.push(catalog.text("board.hover.city.leader"));
+    match city.leader {
+        Some(leader) if leader == input.viewer => {
+            lines.push(catalog.text("board.hover.city.leader"));
+        }
+        Some(leader) => {
+            if let Some(other) = input.others.iter().find(|other| other.player == leader) {
+                lines.push(
+                    catalog.format("board.hover.city.leader_other", &[("leader", &other.label)]),
+                );
+            }
+        }
+        None => {}
     }
     lines.push(catalog.text(match color {
         BasicColor::White => "board.hover.city.offer_white",

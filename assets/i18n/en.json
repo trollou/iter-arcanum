@@ -87,6 +87,7 @@
         "bonus_green": "Defenders' bonus: [[poison]]Poison if their attack is physical",
         "shields": "Your Shields: {count}",
         "leader": "Conquered: you are its Leader",
+        "leader_other": "Conquered: {leader} is its Leader",
         "offer_white": "Recruit any Unit here; add an Elite Unit to the offer for 2 [[influence]]Influence",
         "offer_blue": "Buy Spells here: 7 [[influence]]Influence and one mana",
         "offer_red": "Buy Artifacts here: 12 [[influence]]Influence",

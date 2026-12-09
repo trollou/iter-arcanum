@@ -87,6 +87,7 @@
         "bonus_green": "Bonus des défenseurs : [[poison]]toxique si leur attaque est physique",
         "shields": "Vos Boucliers : {count}",
         "leader": "Conquise : vous en êtes le Seigneur",
+        "leader_other": "Conquise : {leader} en est le Seigneur",
         "offer_white": "On y recrute toutes les unités ; unité d'élite ajoutée à l'offre pour 2 [[influence]]Influence",
         "offer_blue": "On y achète des sorts : 7 [[influence]]Influence et un mana",
         "offer_red": "On y achète des artefacts : 12 [[influence]]Influence",

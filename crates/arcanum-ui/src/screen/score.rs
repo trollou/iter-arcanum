@@ -55,7 +55,7 @@ pub(super) fn last_turn_next(view: &PlayerView, catalog: &Catalog) -> Option<Str
     let conquest = view
         .scenario
         .is_some_and(|scenario| scenario.end() == ScenarioEnd::AllCitiesConquered);
-    (view.last_turn == LastTurn::Next && view.game_end.is_none()).then(|| {
+    (view.last_turn == LastTurn::Next && !view.on_last_turn && view.game_end.is_none()).then(|| {
         catalog.text(if conquest {
             "scenario.last_turn_next_conquest"
         } else {
@@ -105,7 +105,7 @@ fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
 
 /// Ligne « Dernier tour », sous la ligne de la manche, pendant le dernier tour.
 pub(super) fn last_turn_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    (view.last_turn == LastTurn::Current && view.game_end.is_none())
+    ((view.last_turn == LastTurn::Current || view.on_last_turn) && view.game_end.is_none())
         .then(|| catalog.text("scenario.last_turn"))
 }
 
