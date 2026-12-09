@@ -193,7 +193,11 @@ pub fn in_progress_points(state: &GameState) -> arcanum_core::ElementPoints {
         .combat(SOLO)
         .and_then(|combat| combat.in_progress.clone())
     {
-        Some(InProgress::Attack { points, .. } | InProgress::Block { points, .. }) => points,
+        Some(
+            InProgress::Attack { points, .. }
+            | InProgress::Block { points, .. }
+            | InProgress::DuelBlock { points, .. },
+        ) => points,
         None => panic!("aucune attaque ni parade en cours"),
     }
 }

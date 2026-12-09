@@ -946,7 +946,8 @@ fn in_progress_points(state: &GameState) -> arcanum_core::ElementPoints {
     {
         Some(
             arcanum_core::InProgress::Attack { points, .. }
-            | arcanum_core::InProgress::Block { points, .. },
+            | arcanum_core::InProgress::Block { points, .. }
+            | arcanum_core::InProgress::DuelBlock { points, .. },
         ) => points,
         None => panic!("ni attaque ni parade en cours"),
     }

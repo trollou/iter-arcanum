@@ -327,6 +327,24 @@ pub fn attack_efficiency<'a>(
     }
 }
 
+/// Spec #194 (MKUE p. 12, 4.a) : une parade de l'élément `block` est efficace si elle l'est
+/// contre au moins un élément de l'attaque `attack` ; contre une attaque sans point, efficace.
+pub fn duel_block_efficiency(attack: &ElementPoints, block: Element) -> Efficiency {
+    let elements: Vec<Element> = Element::ALL
+        .into_iter()
+        .filter(|&element| attack.get(element) > 0)
+        .collect();
+    if elements.is_empty()
+        || elements
+            .iter()
+            .any(|&element| block_efficiency(element, block) == Efficiency::Full)
+    {
+        Efficiency::Full
+    } else {
+        Efficiency::Halved
+    }
+}
+
 /// Les points d'une attaque ou d'une parade, par élément (spec 032).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ElementPoints {
@@ -346,7 +364,7 @@ impl ElementPoints {
         }
     }
 
-    fn add(&mut self, element: Element, amount: u32) {
+    pub(crate) fn add(&mut self, element: Element, amount: u32) {
         let points = match element {
             Element::Physical => &mut self.physical,
             Element::Fire => &mut self.fire,
@@ -387,6 +405,9 @@ pub enum InProgress {
         target: EnemyToken,
         points: ElementPoints,
     },
+    /// Spec #194 : la parade en cours contre l'attaque d'un autre joueur ; `swift` : les points
+    /// d'une parade « double contre Vif », comptés en entier à distance (MKUE p. 12, note de 4.c).
+    DuelBlock { points: ElementPoints, swift: u32 },
 }
 
 /// Ce qui s'est passé dans le combat, pour l'écran de combat (spec 031, C36 bis) : une attaque ou
@@ -490,6 +511,8 @@ pub struct DuelPart {
     /// À distance, seulement des attaques de siège : le pareur est le défenseur, fortifié
     /// (MKUE p. 12, 3.a).
     pub siege_only: bool,
+    /// La phase à distance : pas de carte de côté (MKUE p. 12, 3.b), la parade compte à moitié.
+    pub ranged: bool,
 }
 
 impl Combat {
@@ -524,8 +547,45 @@ impl Combat {
                 .enemies_at(std::slice::from_ref(target))
                 .find_map(CombatEnemy::attack_element)
                 .map(|attack| block_efficiency(attack, element)),
+            // Spec #194 (MKUE p. 12, 4.a) : efficace contre au moins un élément de l'attaque.
+            Some(InProgress::DuelBlock { .. }) => {
+                let opposing = self.duel.map(|part| part.opposing).unwrap_or_default();
+                Some(duel_block_efficiency(&opposing, element))
+            }
             None => None,
         }
+    }
+
+    /// Spec #194 : la parade en cours contre un autre joueur, et la baisse de son attaque :
+    /// la moitié du total à distance, sauf les parades « double contre Vif » (MKUE p. 12, 4.c et
+    /// sa note), le total en mêlée (p. 13, 1.d).
+    pub fn duel_block(&self) -> Option<crate::DuelBlock> {
+        let Some(InProgress::DuelBlock { points, swift }) = &self.in_progress else {
+            return None;
+        };
+        let efficiency = |element| self.efficiency_of(element).unwrap_or(Efficiency::Full);
+        let mut all = *points;
+        all.add(Element::Physical, *swift);
+        let total = all.total(efficiency);
+        let ranged = self.duel.is_some_and(|part| part.ranged);
+        let reduction = if ranged {
+            let whole = if efficiency(Element::Physical) == Efficiency::Full {
+                (*swift).min(total)
+            } else {
+                0
+            };
+            (total - whole) / 2 + whole
+        } else {
+            total
+        };
+        Some(crate::DuelBlock { total, reduction })
+    }
+
+    /// Spec #194 : ferme l'attaque ou la parade en cours d'un combat entre joueurs.
+    pub(crate) fn close_duel_step(&mut self) {
+        self.played.clear();
+        self.played_units.clear();
+        self.in_progress = None;
     }
 
     /// Comment compterait `effect` dans l'attaque ou la parade en cours : `None` si ce n'est pas
@@ -540,6 +600,15 @@ impl Combat {
                 self.efficiency_of(Element::Ice)
             }
             (Some(InProgress::Block { .. }), Effect::SwiftBlock(_)) => {
+                self.efficiency_of(Element::Physical)
+            }
+            (Some(InProgress::DuelBlock { .. }), Effect::Block { element, .. }) => {
+                self.efficiency_of(element)
+            }
+            (Some(InProgress::DuelBlock { .. }), Effect::IceBlockPerAbility(_)) => {
+                self.efficiency_of(Element::Ice)
+            }
+            (Some(InProgress::DuelBlock { .. }), Effect::SwiftBlock(_)) => {
                 self.efficiency_of(Element::Physical)
             }
             _ => None,
@@ -587,7 +656,12 @@ impl Combat {
     /// cours (ligne de calcul de l'écran).
     pub fn in_progress_split(&self) -> Option<(u32, u32)> {
         let points = match &self.in_progress {
-            Some(InProgress::Attack { points, .. } | InProgress::Block { points, .. }) => points,
+            Some(InProgress::Attack { points, .. } | InProgress::Block { points, .. }) => *points,
+            Some(InProgress::DuelBlock { points, swift }) => {
+                let mut all = *points;
+                all.add(Element::Physical, *swift);
+                all
+            }
             None => return None,
         };
         Some(points.split(|element| self.efficiency_of(element).unwrap_or(Efficiency::Full)))
@@ -746,6 +820,19 @@ impl Combat {
                 }
                 true
             }
+            (Some(InProgress::DuelBlock { points, .. }), Effect::Block { amount, element }) => {
+                points.add(element, u32::from(amount));
+                true
+            }
+            (Some(InProgress::DuelBlock { swift, .. }), Effect::SwiftBlock(amount)) => {
+                *swift += u32::from(amount);
+                true
+            }
+            // Spec #194 : le bonus d'Endurance givrée renforcée compte 0 contre un joueur.
+            (Some(InProgress::DuelBlock { points, .. }), Effect::IceBlockPerAbility(amount)) => {
+                points.add(Element::Ice, u32::from(amount));
+                true
+            }
             // Endurance givrée renforcée : le compte se fait sur le jeton qui attaque, la créature
             // invoquée pour un Invocateur (Compendium, *Cold Toughness* O4).
             (Some(InProgress::Block { .. }), Effect::IceBlockPerAbility(_)) => {
@@ -788,7 +875,7 @@ impl Combat {
                 points,
                 success,
             },
-            None => return,
+            Some(InProgress::DuelBlock { .. }) | None => return,
         };
         self.history.push(record);
     }
@@ -1309,6 +1396,20 @@ pub(crate) fn movement_over(movement_ended: bool, interacting: bool) -> bool {
 /// Vrai si l'effet se joue à ce moment du combat. Mouvement et Influence ne se jouent plus
 /// (MKUE p. 6, 6.e) ; le mana, toujours (MKUE p. 8, 6).
 pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
+    // Spec #194 (D1, issue #228) : contre un joueur, pas d'effet qui vise un ennemi, l'empêche
+    // d'attaquer ou compte les ennemis.
+    if combat.duel.is_some()
+        && matches!(
+            effect.resolved(),
+            Effect::DestroyEnemy
+                | Effect::DoesNotAttackPerMove
+                | Effect::CancelAttacks(_)
+                | Effect::AttackPerEnemy { .. }
+                | Effect::BlockPerEnemy { .. }
+        )
+    {
+        return false;
+    }
     match effect.resolved() {
         Effect::Move(_)
         | Effect::Influence(_)
@@ -1321,18 +1422,23 @@ pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
             (Some(InProgress::Attack { targets, .. }), CombatPhase::RangedAndSiege) => match kind {
                 AttackKind::Siege => true,
                 // Spec 043 : fortifié par sa capacité ou par son site.
-                AttackKind::Ranged => !combat
-                    .enemies_at(targets)
-                    .any(|enemy| enemy.fortification() > 0),
+                AttackKind::Ranged => {
+                    !combat
+                        .enemies_at(targets)
+                        .any(|enemy| enemy.fortification() > 0)
+                        // Spec #194 (MKUE p. 12, 3.a) : contre un défenseur fortifié.
+                        && !combat.duel.is_some_and(|part| part.siege_only)
+                }
                 AttackKind::Melee => false,
             },
             (Some(InProgress::Attack { .. }), CombatPhase::Attack) => true,
             _ => false,
         },
         // Parade : seulement dans une parade en cours (MKUE p. 9, *Block Phase* 10).
-        Effect::Block { .. } | Effect::IceBlockPerAbility(_) => {
-            matches!(combat.in_progress, Some(InProgress::Block { .. }))
-        }
+        Effect::Block { .. } | Effect::IceBlockPerAbility(_) => matches!(
+            combat.in_progress,
+            Some(InProgress::Block { .. } | InProgress::DuelBlock { .. })
+        ),
         Effect::GainToken(_)
         | Effect::GainCrystal(_)
         | Effect::PayForCrystal(_)
@@ -1343,7 +1449,10 @@ pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
         // Aucun soin en combat (MKUE p. 8, *Combat with Enemies* 6 ; spec 034).
         Effect::Heal(_) | Effect::DrawCards(_) => false,
         // Spec 042 : une parade, comme les autres.
-        Effect::SwiftBlock(_) => matches!(combat.in_progress, Some(InProgress::Block { .. })),
+        Effect::SwiftBlock(_) => matches!(
+            combat.in_progress,
+            Some(InProgress::Block { .. } | InProgress::DuelBlock { .. })
+        ),
         Effect::ReadyUnit(_) | Effect::TokenAndCrystal(_) | Effect::GainTokens(..) => false,
         // Spec 053 : le Mouvement de Marche revigorante se joue par une conversion
         // (`points_serve`) ; aucun soin, aucune Influence ; une option sans points, par ses
@@ -1514,6 +1623,12 @@ pub(crate) fn sideways_in_combat(combat: &Combat) -> Vec<SidewaysEffect> {
     match (&combat.in_progress, combat.phase) {
         (Some(InProgress::Attack { .. }), CombatPhase::Attack) => vec![SidewaysEffect::Attack],
         (Some(InProgress::Block { .. }), CombatPhase::Block) => vec![SidewaysEffect::Block],
+        // Spec #194 : de côté en mêlée seulement (MKUE p. 12, 3.b ; p. 13, 1.c).
+        (Some(InProgress::DuelBlock { .. }), CombatPhase::Block)
+            if combat.duel.is_some_and(|part| !part.ranged) =>
+        {
+            vec![SidewaysEffect::Block]
+        }
         _ => Vec::new(),
     }
 }
@@ -1654,6 +1769,8 @@ pub(crate) fn target_actions(combat: &Combat) -> Vec<Action> {
     match combat.in_progress {
         Some(InProgress::Attack { .. }) => vec![Action::ResolveAttack],
         Some(InProgress::Block { .. }) => vec![Action::ResolveBlock],
+        // Spec #194 : la parade contre un joueur se valide par `DeclareDuelBlock`.
+        Some(InProgress::DuelBlock { .. }) => Vec::new(),
         None => {
             let targets = attack_targets(combat);
             let mut actions: Vec<Action> = (1..=targets.len())

@@ -245,7 +245,8 @@ pub fn combat_screen(
     let engaged: Vec<EnemyToken> = match &combat.in_progress {
         Some(InProgress::Attack { targets, .. }) => targets.clone(),
         Some(InProgress::Block { target, .. }) => vec![*target],
-        None => Vec::new(),
+        // Spec #194 : l'écran du combat entre joueurs viendra au fil 2.
+        Some(InProgress::DuelBlock { .. }) | None => Vec::new(),
     };
     let enemies = combat
         .enemies
@@ -748,6 +749,7 @@ pub(crate) fn cancel_command(combat: &Combat, undo: UndoStatus) -> Option<Comman
             Command::CancelBlock,
             combat.enemy(*target).and_then(CombatEnemy::block_needed)?,
         ),
+        InProgress::DuelBlock { .. } => return None,
     };
     (combat.in_progress_total().unwrap_or(0) < needed).then_some(command)
 }
@@ -972,7 +974,7 @@ fn in_progress_panel(
                 ),
             })
         }
-        None => None,
+        Some(InProgress::DuelBlock { .. }) | None => None,
     }
 }
 

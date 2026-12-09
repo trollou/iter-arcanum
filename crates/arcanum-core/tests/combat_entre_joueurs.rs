@@ -7,7 +7,8 @@ use arcanum_core::{
     GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply,
     decide, legal_actions, new_game, pending_decision,
 };
-use arcanum_core::{Enemy, EnemyToken, ManaColor, Skill};
+use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
+use arcanum_core::{Unit, UnitCard};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -378,4 +379,175 @@ fn full_defense_refused_with_only_wounds() {
     );
     assert!(!legal(&state).contains(&attend(true)));
     assert!(legal(&state).contains(&attend(false)));
+}
+
+// --- Phase à distance ---
+
+/// A attaque B sur `hex` ; B choisit sa défense.
+fn duel_on(hex: Hex, full: bool) -> GameState {
+    act(&attacked_on(hex), attend(full))
+}
+
+fn token(state: &GameState, player: PlayerId, color: BasicColor) -> GameState {
+    apply(
+        state.clone(),
+        &Event::ManaTokenGained {
+            player,
+            color: ManaColor::Basic(color),
+        },
+    )
+}
+
+/// La carte `card` jouée par le joueur qui doit choisir, renforcée ou non, option `option`.
+fn play_card(state: &GameState, card: CardId, strong: bool, option: u8) -> Option<Action> {
+    legal(state).into_iter().find(|action| match action {
+        Action::PlayCard {
+            card: played,
+            play: CardPlay::Basic { option: o, .. },
+        } => !strong && *played == card && *o == option,
+        Action::PlayCard {
+            card: played,
+            play: CardPlay::Strong { option: o, .. },
+        } => strong && *played == card && *o == option,
+        _ => false,
+    })
+}
+
+fn played(state: &GameState, card: CardId, strong: bool, option: u8) -> GameState {
+    let action = play_card(state, card, strong, option)
+        .unwrap_or_else(|| panic!("{card:?} jouable ({strong}, {option})"));
+    act(state, action)
+}
+
+fn physical(amount: u32) -> ElementPoints {
+    ElementPoints {
+        physical: amount,
+        ..ElementPoints::default()
+    }
+}
+
+fn block_declared(events: &[Event]) -> Option<(u32, u32, u32)> {
+    events.iter().find_map(|event| match *event {
+        Event::DuelBlockDeclared {
+            total,
+            reduction,
+            damage,
+            ..
+        } => Some((total, reduction, damage)),
+        _ => None,
+    })
+}
+
+/// B (défenseur complet) attaque le premier avec Célérité renforcée (Attaque à distance 3), payée
+/// d'un jeton blanc, et valide.
+fn b_ranged_three() -> GameState {
+    let state = token(&duel_on(PLAIN, true), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    let events = events_of(&state, &Action::DeclareDuelAttack);
+    assert_eq!(
+        events.first(),
+        Some(&Event::DuelAttackDeclared {
+            attacker: B,
+            points: physical(3),
+        })
+    );
+    events.iter().fold(state, apply)
+}
+
+// C11 — MKUE p. 12, 4.c : à distance, la parade compte à moitié.
+#[test]
+fn ranged_block_counts_half() {
+    let state = b_ranged_three();
+    assert_eq!(picker(&state), A);
+    let (state, determination) = given(&state, A, BasicAction::Determination);
+    let state = played(&state, determination, false, 1);
+    let events = events_of(&state, &Action::DeclareDuelBlock);
+    assert_eq!(block_declared(&events), Some((2, 1, 2)));
+}
+
+fn sideways_play(state: &GameState) -> bool {
+    legal(state).iter().any(|action| {
+        matches!(
+            action,
+            Action::PlayCard {
+                play: CardPlay::Sideways(_),
+                ..
+            }
+        )
+    })
+}
+
+// C13, L11 — MKUE p. 12, 3.b : ni carte de côté ni attaque de mêlée à distance.
+#[test]
+fn no_sideways_nor_melee_in_ranged_phase() {
+    let state = duel_on(PLAIN, true);
+    assert_eq!(picker(&state), B);
+    assert!(legal_actions(&state, A).is_empty());
+    let (state, rage) = given(&state, B, BasicAction::Rage);
+    assert!(!sideways_play(&state));
+    assert_eq!(play_card(&state, rage, false, 0), None);
+    let state = b_ranged_three();
+    assert!(!sideways_play(&state));
+}
+
+// C14 — MKUE p. 12, note de 4.c : la parade « double contre Vif » compte en entier à distance.
+#[test]
+fn swift_block_counts_fully_at_range() {
+    let guardsmen = UnitCard::new(Unit::UtemGuardsmen, 1);
+    let state = apply(
+        b_ranged_three(),
+        &Event::UnitRecruited {
+            player: A,
+            unit: guardsmen,
+            cost: 0,
+        },
+    );
+    let activate = legal(&state)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit, ability: 1, .. } if *unit == guardsmen)
+        })
+        .expect("Parade des Gardes d'Utem");
+    let state = act(&state, activate);
+    let events = events_of(&state, &Action::DeclareDuelBlock);
+    assert_eq!(block_declared(&events), Some((4, 4, 0)));
+}
+
+// C15 — MKUE p. 12, 3.a : contre le défenseur fortifié, le siège seul.
+#[test]
+fn fortified_defender_only_siege_from_aggressor() {
+    let state = token(&duel_on(KEEP, true), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    assert!(play_card(&state, swiftness, true, 0).is_some());
+    let state = act(&state, Action::PassDuelAttack);
+    assert_eq!(picker(&state), A);
+    let state = token(&state, A, BasicColor::Red);
+    let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
+    assert_eq!(play_card(&state, versatility, true, 4), None);
+    assert!(play_card(&state, versatility, true, 5).is_some());
+}
+
+// C16 — MKUE p. 12, 6 ; p. 13, 1.a : deux passes, la mêlée, l'agresseur le premier.
+#[test]
+fn two_passes_end_ranged_phase() {
+    let state = act(&duel_on(PLAIN, true), Action::PassDuelAttack);
+    assert_eq!(picker(&state), A);
+    let events = events_of(&state, &Action::PassDuelAttack);
+    assert!(events.contains(&Event::DuelPhaseEnded));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(picker(&state), A);
+    let duel = state.duel().expect("combat entre joueurs");
+    assert_eq!((duel.phase, duel.attacker), (DuelPhase::Melee, A));
+}
+
+// L12 — valider une attaque à 0, passer avec une attaque en cours : refusés.
+#[test]
+fn declare_needs_points_and_pass_none() {
+    let state = duel_on(PLAIN, true);
+    refused(&state, Action::DeclareDuelAttack);
+    let state = token(&state, B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    refused(&state, Action::PassDuelAttack);
 }
