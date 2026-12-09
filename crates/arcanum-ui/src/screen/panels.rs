@@ -97,6 +97,9 @@ fn turn_fact_line(fact: &TurnFact, view: &PlayerView, catalog: &Catalog) -> Stri
         TurnFact::FameGained { fame } => {
             catalog.format("turn_fact.fame", &[("fame", &fame.to_string())])
         }
+        TurnFact::LineFameGained { fame } => {
+            catalog.format("turn_fact.line_fame", &[("fame", &fame.to_string())])
+        }
         TurnFact::ReputationChanged { change } => catalog.format(
             "turn_fact.reputation",
             &[("change", &signed(i32::from(*change)))],

@@ -383,6 +383,24 @@ fn rolled_dice_shown_this_turn() {
     );
 }
 
+// Issue #224 : la Gloire de ligne du tour figure dans « Ce tour ».
+#[test]
+fn line_fame_shows_in_turn_facts() {
+    let catalog = french();
+    let state = apply(
+        Decor::default().state(),
+        &Event::LineFameGained {
+            player: SOLO,
+            fame: 1,
+        },
+    );
+    let facts = screen_of(&state, &catalog).turn_facts;
+    assert!(
+        facts.contains(&"Gloire de ligne : +1".to_string()),
+        "{facts:?}"
+    );
+}
+
 // --- Étape 15 : choix des artefacts, mana illimité, fin de manche ---
 
 fn artifact_mode(card: CardId, strong: bool, picks: ArtifactChoices) -> ScreenMode {

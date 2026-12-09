@@ -192,6 +192,13 @@ fn each_listed_event_makes_a_fact() {
             TurnFact::FameGained { fame: 1 },
         ),
         (
+            Event::LineFameGained {
+                player: SOLO,
+                fame: 1,
+            },
+            TurnFact::LineFameGained { fame: 1 },
+        ),
+        (
             Event::ReputationChanged {
                 player: SOLO,
                 change: -1,
