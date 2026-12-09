@@ -336,6 +336,12 @@ pub enum Event {
         player: PlayerId,
         fame: u32,
     },
+    /// Spec #193 : en Conquête éclair, la Gloire de ligne, 1 par ligne de la piste de gloire
+    /// franchie par l'événement qui précède (MKUE p. 19, *Special Rules* ; D2).
+    LineFameGained {
+        player: PlayerId,
+        fame: u32,
+    },
     /// Une cité a été révélée : le tour qui suit celui-ci est le dernier (MKUE p. 18 ; spec 063).
     LastTurnAnnounced {
         player: PlayerId,
@@ -1128,6 +1134,7 @@ impl Event {
             | Event::AltarTributePaid { .. }
             | Event::AdvancedActionLearned { .. } => Theme::Sites,
             Event::FameGained { .. }
+            | Event::LineFameGained { .. }
             | Event::LevelGained { .. }
             | Event::ReputationChanged { .. }
             | Event::SkillsRevealed { .. }

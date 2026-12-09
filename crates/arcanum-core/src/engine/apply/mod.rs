@@ -204,6 +204,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::AltarTributePaid { .. }
         | Event::AdvancedActionLearned { .. } => site_event(&mut state, event),
         Event::FameGained { .. }
+        | Event::LineFameGained { .. }
         | Event::LevelGained { .. }
         | Event::ReputationChanged { .. }
         | Event::SkillsRevealed { .. }

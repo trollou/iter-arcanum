@@ -342,6 +342,7 @@ fn setup_events_come_in_order() {
                 Event::KnockedOut { .. } => "KnockedOut",
                 Event::LevelGained { .. } => "LevelGained",
                 Event::FameGained { .. } => "FameGained",
+                Event::LineFameGained { .. } => "LineFameGained",
                 Event::LastTurnAnnounced { .. } => "LastTurnAnnounced",
                 Event::GameEnded { .. } => "GameEnded",
                 Event::TacticChosen { .. } => "TacticChosen",

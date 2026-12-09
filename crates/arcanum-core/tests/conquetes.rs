@@ -9,7 +9,13 @@ use arcanum_core::{
     Tactic, TacticOrder, TacticRemoval, TacticRule, TileDeckRecipe, TileId, TileKind, apply,
     decide, legal_actions, new_game, pending_decision,
 };
-use arcanum_core::{Columns, Reputation};
+use arcanum_core::{BasicAction, Columns, GameContent, Reputation};
+
+mod arene;
+use arene::{
+    ORCS_2, SOLO, Sandbox, VILLAGE, WHITE_DIE, card, challenge, declare, done, foe, play,
+    progress, prowlers, runner, strong,
+};
 
 use Hero::*;
 
@@ -340,4 +346,136 @@ fn conquest_refuses_one_player() {
         assert!(dummy.validate().is_err());
     }
     let _ = C;
+}
+
+// --- Gloire de ligne (Conquête éclair) ---
+
+/// Bac à sable à un joueur dans `scenario` (Conquête éclair : 1 Gloire de départ), Gloire posée
+/// `fame` en plus et niveau `level` : les Rôdeurs (gloire 2) attendent près du village, Célérité
+/// renforcée en main pour les vaincre à distance.
+fn line_arena(scenario: Scenario, fame: u32, level: u8) -> Vec<Event> {
+    let hand = [
+        card(BasicAction::Swiftness, 1),
+        card(BasicAction::March, 1),
+        card(BasicAction::Rage, 1),
+    ];
+    let mut events = Sandbox {
+        scenario,
+        figure: Some(VILLAGE),
+        hand: hand.to_vec(),
+        placed: vec![(prowlers(), ORCS_2)],
+        ..Sandbox::default()
+    }
+    .events();
+    events.extend(progress(fame, level));
+    events
+}
+
+/// Les Rôdeurs défiés et vaincus : les événements de la résolution de l'attaque.
+fn defeat_prowlers(state: &GameState) -> (Vec<Event>, GameState) {
+    let state = done(state, challenge(ORCS_2));
+    let state = done(&state, Action::StartCombat);
+    let state = done(&state, declare(&[foe(&state, ORCS_2)]));
+    let state = done(&state, strong(card(BasicAction::Swiftness, 1), WHITE_DIE));
+    let events = arene::events_of(&state, &Action::ResolveAttack);
+    let state = events.iter().fold(state, apply);
+    (events, state)
+}
+
+fn line_fame_events(events: &[Event]) -> Vec<(PlayerId, u32)> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::LineFameGained { player, fame } => Some((*player, *fame)),
+            _ => None,
+        })
+        .collect()
+}
+
+// C6 — MKUE p. 19, *Special Rules* ; p. 11, 6. Les Rôdeurs (gloire 2) plutôt que les Gardes :
+// 7 + 2 = 9 franchit la ligne 8, + 1 = 10 ; le niveau 3 vient en fin de tour.
+#[test]
+fn blitz_line_gives_one_fame() {
+    let state = line_arena(Scenario::blitz_conquest(), 6, 2)
+        .iter()
+        .fold(GameState::default(), apply);
+    assert_eq!(state.fame(SOLO), 7);
+    let (events, state) = defeat_prowlers(&state);
+    let defeated = events
+        .iter()
+        .position(|event| matches!(event, Event::EnemiesDefeated { fame: 2, .. }))
+        .expect("Rôdeurs vaincus");
+    assert_eq!(
+        events.get(defeated + 1),
+        Some(&Event::LineFameGained {
+            player: SOLO,
+            fame: 1
+        })
+    );
+    assert_eq!(state.fame(SOLO), 10);
+    // Le passage de niveau reste en fin de tour.
+    assert_eq!(state.level(SOLO), 2);
+    let state = done(&state, Action::EndCombat);
+    let end = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    let state = done(&state, end);
+    assert_eq!(state.level(SOLO), 3);
+}
+
+// C7, C8, C9, L2 — MKUE p. 19 ; `levels.ron` : 3, 8, 15, 24… ; D2.
+#[test]
+fn blitz_two_lines_give_two_fame() {
+    let track = GameContent::embedded().fame_track();
+    assert_eq!(track.line_fame(2, 8), 2);
+}
+
+#[test]
+fn blitz_reaching_a_threshold_crosses_its_line() {
+    let track = GameContent::embedded().fame_track();
+    assert_eq!(track.line_fame(5, 8), 1);
+    assert_eq!(track.line_fame(5, 7), 0);
+}
+
+#[test]
+fn blitz_line_fame_can_cross_a_line() {
+    let track = GameContent::embedded().fame_track();
+    // 14 franchit 8 : 15, qui franchit 15 : 16.
+    assert_eq!(track.line_fame(7, 14), 2);
+}
+
+#[test]
+fn no_line_after_the_last_level() {
+    let track = GameContent::embedded().fame_track();
+    assert_eq!(track.line_fame(95, 99), 1);
+    assert_eq!(track.line_fame(99, 130), 0);
+}
+
+// C10 — MKUE p. 19 : la règle est propre à Conquête éclair.
+#[test]
+fn full_conquest_has_no_line_fame() {
+    let state = line_arena(Scenario::full_conquest(), 7, 2)
+        .iter()
+        .fold(GameState::default(), apply);
+    let (events, state) = defeat_prowlers(&state);
+    assert!(line_fame_events(&events).is_empty());
+    assert_eq!(state.fame(SOLO), 9);
+}
+
+// C11 — spec 024 : la Gloire de ligne se défait avec le combat qui l'a donnée.
+#[test]
+fn line_fame_follows_its_fame_on_undo() {
+    let (mut runner, puppet) = runner(line_arena(Scenario::blitz_conquest(), 6, 2));
+    for action in [
+        challenge(ORCS_2),
+        declare(&[prowlers()]),
+        strong(card(BasicAction::Swiftness, 1), WHITE_DIE),
+        Action::ResolveAttack,
+    ] {
+        play(&mut runner, &puppet, action);
+    }
+    assert_eq!(runner.state().fame(SOLO), 10);
+    assert_eq!(runner.undo(), Ok(()));
+    assert_eq!(runner.state().fame(SOLO), 7);
 }

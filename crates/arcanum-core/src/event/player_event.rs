@@ -247,6 +247,11 @@ pub enum PlayerEvent {
         player: PlayerId,
         fame: u32,
     },
+    /// Spec #193 : la Gloire de ligne de Conquête éclair, publique.
+    LineFameGained {
+        player: PlayerId,
+        fame: u32,
+    },
     /// Une cité a été révélée : le tour qui suit celui-ci est le dernier (MKUE p. 18 ; spec 063).
     LastTurnAnnounced {
         player: PlayerId,

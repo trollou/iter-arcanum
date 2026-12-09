@@ -73,6 +73,14 @@ impl FameTrack {
             .clamp(1, MAX_LEVEL)
     }
 
+    /// Spec #193 (MKUE p. 19, *Blitz Conquest*) : la Gloire de ligne quand la gloire passe de
+    /// `before` à `after`, 1 par ligne franchie ; atteindre un seuil franchit sa ligne (C8), la
+    /// Gloire de ligne peut en franchir une autre (C9, D2) ; aucune ligne après le niveau 10 (L2).
+    pub fn line_fame(&self, before: u32, after: u32) -> u32 {
+        let _ = (before, after);
+        0
+    }
+
     /// La gloire du niveau suivant ; aucune au niveau 10.
     pub fn next_threshold(&self, level: u8) -> Option<u32> {
         self.levels.get(usize::from(level)).map(|next| next.fame)
