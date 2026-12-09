@@ -1,6 +1,6 @@
 # #193 — Scénarios compétitifs Conquête éclair et Conquête totale
 
-- Statut : à valider (questions tranchées le 2026-12-09)
+- Statut : validée (Mathieu, 2026-12-09)
 - Issue : #193 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #191 (moteur à plusieurs), #192 (écran partagé, fenêtre de fin à plusieurs), 062 (cités), 064
   (Conquête en solitaire, fin par conquête), 012 (formes du plateau), 035 (piste de gloire), 040 (réputation)
@@ -336,7 +336,7 @@ Aucun.
 
 Aucune.
 
-## Décisions (Mathieu, 2026-12-09)
+## Décisions (Mathieu, 2026-12-09 ; spec validée le même jour)
 
 - **D1 — Nom français** : « Conquête totale » pour *Full Conquest*, « Conquête éclair » pour *Blitz Conquest*
   (FAQ p1).
