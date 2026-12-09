@@ -595,6 +595,54 @@ fn options_without_dummy_when_several() {
     assert_eq!(screen.recap, "Première reconnaissance · 3 joueurs");
 }
 
+// Issue #217 — MKUE p. 18 : à plusieurs, Première reconnaissance dure trois manches (2 jours et
+// 1 nuit), sans joueur fantôme ni solo « pas de titres » ; en solo, la fiche reste celle du solo.
+#[test]
+fn scenario_sheet_follows_player_count() {
+    let catalog = french();
+    let solo = new_game_screen(&NewGameForm::default(), &launch_context(), &catalog);
+    let NewGameSheet::Scenario(solo) = &solo.sheet else {
+        panic!("fiche du scénario attendue");
+    };
+    assert!(solo.facts[0].value.starts_with("4 manches"));
+
+    let form = NewGameForm {
+        step: NewGameStep::Players,
+        ..form_with(&["Léa", "Sam"], &[Arythea, Tovak])
+    };
+    let screen = new_game_screen(&form, &launch_context(), &catalog);
+    let NewGameSheet::Scenario(sheet) = &screen.sheet else {
+        panic!("fiche du scénario attendue");
+    };
+    assert_eq!(sheet.facts[0].value, "3 manches (2 jours et 1 nuit)");
+    let text: String = sheet
+        .sections
+        .iter()
+        .flat_map(|section| section.bullets.iter())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(!text.contains("fantôme"), "{text}");
+    assert!(!text.contains("4e manche"), "{text}");
+    assert!(!text.contains("Pas de titres"), "{text}");
+}
+
+// Issue #217 : les libellés « à plusieurs » existent dans les deux langues.
+#[test]
+fn several_sheet_texts_exist_in_both_languages() {
+    for language in ["fr", "en"] {
+        let catalog = Catalog::load(
+            &repository_assets_dir().join("i18n"),
+            &Language(language.into()),
+        )
+        .expect("catalogue du dépôt");
+        for key in arcanum_ui::sheet_keys_of_scenario_several(ScenarioId::FirstReconnaissance) {
+            let text = catalog.text(&key);
+            assert!(!text.contains('⟦') && !text.trim().is_empty(), "{language} : {key}");
+        }
+    }
+}
+
 // L1 : bac à sable, Conquête en solitaire ou tutoriel : un joueur imposé ; les lignes saisies
 // reviennent avec Première reconnaissance sans tutoriel.
 #[test]

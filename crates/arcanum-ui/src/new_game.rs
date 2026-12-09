@@ -1004,6 +1004,11 @@ pub fn sheet_keys_of_scenario(scenario: ScenarioId) -> Vec<String> {
         .collect()
 }
 
+/// Issue #217 : les clés de la fiche d'un scénario joué à plusieurs.
+pub fn sheet_keys_of_scenario_several(_scenario: ScenarioId) -> Vec<String> {
+    todo!()
+}
+
 /// Les clés de fiche d'un héros (C17).
 pub fn sheet_keys_of_hero(hero: Hero) -> Vec<String> {
     HERO_TEXTS
