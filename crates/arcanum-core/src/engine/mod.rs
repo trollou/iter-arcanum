@@ -545,7 +545,10 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(Site::Portal))
     );
+    // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
+    let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
     !portal
+        && !conquered_city
         && state
             .players
             .iter()
