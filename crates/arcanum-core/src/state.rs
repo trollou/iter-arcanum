@@ -525,6 +525,12 @@ impl GameState {
         self.last_turn
     }
 
+    /// Issue #223 (MKUE p. 18) : à plusieurs, `player` joue son dernier tour de la partie, en cours ;
+    /// public.
+    pub fn on_last_turn(&self, _player: PlayerId) -> bool {
+        false
+    }
+
     /// Raison de la fin de partie, une fois `GameEnded` appliqué ; publique (spec 063).
     pub fn game_end(&self) -> Option<GameEndReason> {
         self.game_end

@@ -109,6 +109,8 @@ pub struct BoardInput<'a> {
     pub hero: Option<Hero>,
     /// Spec #192 (C21) : les autres joueurs ; vide en solo.
     pub others: &'a [BoardPlayer],
+    /// Issue #223 : le joueur de l'écran, dont on dit les Boucliers et le titre de Seigneur.
+    pub viewer: PlayerId,
     /// Forme du plateau de jeu : ce qui est hors forme et sans tuile est hachuré (spec 012).
     pub shape: MapShape,
     pub camera: BoardCamera,

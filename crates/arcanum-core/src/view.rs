@@ -100,6 +100,8 @@ pub struct PlayerView {
     /// Spec 063, tout public : dernier tour, raison de la fin de partie, et le décompte final,
     /// donné seulement une fois la partie terminée et si le scénario en a un (C19).
     pub last_turn: LastTurn,
+    /// Issue #223 : à plusieurs, ce joueur est dans son propre dernier tour (`last_turn` est global).
+    pub on_last_turn: bool,
     pub game_end: Option<GameEndReason>,
     pub final_score: Option<FinalScore>,
     /// Spec 064 : cités conquises et cités du scénario, seulement pour Conquête en solitaire.
@@ -436,6 +438,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         pending_level: state.pending_level(player),
         levels_gained: state.levels_gained(player).to_vec(),
         last_turn: state.last_turn(),
+        on_last_turn: state.on_last_turn(player),
         game_end: state.game_end(),
         // Le décompte compte les Blessures du deck, caché : seulement quand plus rien ne se pioche.
         final_score: state
