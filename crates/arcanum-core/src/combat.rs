@@ -478,6 +478,18 @@ pub struct Combat {
     /// Au début de la phase de parade, l'invocation attend le choix de la Bannière de terreur
     /// (issue #8).
     pub summons_held: bool,
+    /// Spec #194 : la part de ce joueur dans un combat entre joueurs, sans ennemi.
+    pub duel: Option<DuelPart>,
+}
+
+/// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct DuelPart {
+    /// L'attaque validée de l'autre, contre laquelle il pare (MKUE p. 12, 4.a).
+    pub opposing: ElementPoints,
+    /// À distance, seulement des attaques de siège : le pareur est le défenseur, fortifié
+    /// (MKUE p. 12, 3.a).
+    pub siege_only: bool,
 }
 
 impl Combat {
@@ -621,6 +633,15 @@ impl Combat {
             defeat_order: Vec::new(),
             summons_held: false,
             on_block_success: Vec::new(),
+            duel: None,
+        }
+    }
+
+    /// Spec #194 : le combat d'un participant au combat entre joueurs, sans ennemi ni échange.
+    pub(crate) fn for_duel() -> Self {
+        Combat {
+            duel: Some(DuelPart::default()),
+            ..Combat::new(&[])
         }
     }
 

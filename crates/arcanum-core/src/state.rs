@@ -935,6 +935,15 @@ impl GameState {
         self.duel.as_ref()
     }
 
+    /// Spec #194 : ce joueur se défend, en défense partielle, dans le combat entre joueurs en cours.
+    pub(crate) fn partial_defender(&self, player: PlayerId) -> bool {
+        self.duel.as_ref().is_some_and(|duel| {
+            duel.defender == player
+                && duel.attendance == Some(crate::Attendance::Partial)
+                && duel.outcome.is_none()
+        })
+    }
+
     /// Spec #194 : le jeton d'ordre du tour de ce joueur est retourné (MKUE p. 12, 3.a).
     pub fn round_order_flipped(&self, player: PlayerId) -> bool {
         self.player(player).is_some_and(|p| p.round_order_flipped)

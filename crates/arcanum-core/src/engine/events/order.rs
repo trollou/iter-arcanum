@@ -24,6 +24,16 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
     if state.tactic_choice {
         return tactic_picker(state);
     }
+    // Spec #194 : pendant le combat entre joueurs, celui qui doit agir ; après, le défenseur en
+    // défense complète jusqu'à la fin de son tour (D2).
+    if let Some(duel) = &state.duel {
+        if let Some(actor) = duel.actor() {
+            return Some(actor);
+        }
+        if duel.attendance == Some(crate::Attendance::Full) && !duel.defender_done {
+            return Some(duel.defender);
+        }
+    }
     Some(state.active)
 }
 

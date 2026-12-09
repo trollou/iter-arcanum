@@ -264,10 +264,12 @@ fn entering_present_owners_keep_attacks_him() {
 const VILLAGE: Hex = Hex::new(5, -3);
 const GLADE: Hex = Hex::new(0, -3);
 
-/// État posé : la campagne 3 révélée, B sur `hex`, A l'y rejoint et l'attaque.
+/// État posé : la campagne 3 révélée, B sur `hex` (son tour d'avant fini là), A l'y rejoint et
+/// l'attaque.
 fn attacked_on(hex: Hex) -> GameState {
     let state = keep_of_b();
-    let state = placed(&placed(&state, B, hex), A, hex);
+    let state = apply(placed(&state, B, hex), &Event::TurnEnded { player: B });
+    let state = placed(&state, A, hex);
     act(&state, attack_b())
 }
 

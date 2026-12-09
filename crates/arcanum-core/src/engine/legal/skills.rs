@@ -29,6 +29,10 @@ pub(super) fn skill_actions(state: &GameState, player: PlayerId) -> Vec<Action> 
                     }),
             );
         }
+        // Spec #194 (MKUE p. 12, 3.b) : en défense partielle, Motivation seule.
+        if state.partial_defender(player) && !owned.skill.is_motivation() {
+            continue;
+        }
         if owned.state != SkillState::Ready
             || (definition.out_of_combat && in_combat)
             || (owned.skill.is_motivation() && p.motivation_block > 0)

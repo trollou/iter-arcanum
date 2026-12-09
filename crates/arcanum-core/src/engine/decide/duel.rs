@@ -27,6 +27,15 @@ pub(super) fn duel_actions(
                 from,
             }])
         }
+        // MKUE p. 12, 3.a : la défense complète retourne le jeton d'ordre du tour ; les effets du
+        // début du tour suivent (`with_glade_token`).
+        Action::AttendDuel { full } => {
+            let mut events = vec![Event::DuelAttended { player, full }];
+            if full {
+                events.push(Event::RoundOrderTokenFlipped { player });
+            }
+            Ok(events)
+        }
         _ => Ok(Vec::new()),
     }
 }
