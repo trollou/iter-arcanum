@@ -76,6 +76,9 @@ fn new_game_lists_solo_conquest() {
         [
             "Première reconnaissance",
             "Conquête en solitaire",
+            // Spec #193 (C26) : les deux conquêtes à plusieurs.
+            "Conquête éclair",
+            "Conquête totale",
             "Bac à sable"
         ]
     );

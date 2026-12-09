@@ -24,10 +24,12 @@ pub enum ScenarioId {
 impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
-    /// Spec #193 : les deux conquêtes à plusieurs y entreront avec leur écran (C26, second fil).
-    pub const ALL: [ScenarioId; 3] = [
+    /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
+    pub const ALL: [ScenarioId; 5] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
+        ScenarioId::BlitzConquest,
+        ScenarioId::FullConquest,
         ScenarioId::Sandbox,
     ];
 

@@ -17,7 +17,6 @@ use arcanum_ui::{
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
-#[allow(dead_code)]
 mod arene;
 
 use Hero::*;

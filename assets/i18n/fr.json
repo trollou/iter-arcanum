@@ -376,6 +376,30 @@
       "game_end": "Toutes les cités conquises : vous finissez ce tour, puis jouez un dernier tour, sans le joueur fantôme.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Votre gloire, plus les Hauts Faits (pas de titres en solo).\n+10 par cité conquise, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
+    "blitz_conquest": {
+      "name": "Conquête éclair",
+      "tagline": "Conquête en 4 manches, à plusieurs",
+      "flavor": "Deux jours et deux nuits pour prendre toutes les cités : le Conseil vous a donné plus de pouvoir, mais chacun joue pour sa propre gloire.",
+      "length": "4 manches (2 jours et 2 nuits)",
+      "players": "2 à 4",
+      "kind": "Compétitif",
+      "objective": "Trouver et conquérir toutes les cités, de niveau 3 (une par joueur).\nLe plus de gloire gagne.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
+      "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
+    },
+    "full_conquest": {
+      "name": "Conquête totale",
+      "tagline": "La conquête complète, à plusieurs",
+      "flavor": "Trois jours et trois nuits pour prendre toutes les cités du royaume : chacun pour soi, et la plus grande gloire au vainqueur.",
+      "length": "6 manches (3 jours et 3 nuits)",
+      "players": "2 à 4",
+      "kind": "Compétitif",
+      "objective": "Trouver et conquérir toutes les cités, de niveau 4 (une par joueur).\nLe plus de gloire gagne.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
+      "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
+    },
     "cities_progress": "Cités conquises : {conquered}/{total}",
     "last_turn_next_conquest": "Toutes les cités sont conquises : après ce tour, encore un dernier tour."
   },
@@ -409,7 +433,9 @@
     "no_titles_solo": "Solo : pas de bonus de titre.",
     "winner": "Victoire de {player}",
     "shared_victory": "Victoire partagée : {players}",
-    "title_bonus": "{points} (titre {bonus})"
+    "title_bonus": "{points} (titre {bonus})",
+    "city_points": "Cités (Seigneur de {leader}, contributeur de {contributor}) : {points}",
+    "city_conqueror": "Le Conquérant de cités"
   },
   "card": {
     "info": "Texte de la carte",
@@ -1447,6 +1473,7 @@
     "player_count": "Nombre de joueurs",
     "player_name": "Nom du joueur {n}",
     "solo_only": "Ce scénario se joue seul.",
+    "several_only": "Ce scénario se joue de 2 à 4 joueurs.",
     "recap_players": "{scenario} · {count} joueurs",
     "hero_taken": "Pris par {name}",
     "player_chip": "{n} {name} : {hero}"

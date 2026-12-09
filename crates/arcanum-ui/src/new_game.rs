@@ -3,7 +3,7 @@
 
 use arcanum_core::{
     BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule, GameConfig, Hero,
-    Scenario, ScenarioId,
+    PlayerCount, Scenario, ScenarioId,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -89,6 +89,11 @@ impl NewGameForm {
             .get(selected_player(self))
             .map_or(Hero::Arythea, |player| player.hero)
     }
+}
+
+/// Spec #193 (C26) : le scénario se joue de 2 à 4 joueurs ; le bouton « 1 » est grisé.
+pub(crate) fn several_only(form: &NewGameForm) -> bool {
+    !Scenario::of(form.scenario).players().allows_solo()
 }
 
 /// Spec #192 (L1) : le scénario ou le tutoriel impose un joueur ; la clé de la raison.
@@ -611,11 +616,13 @@ fn players_step(form: &NewGameForm, catalog: &Catalog) -> PlayersStep {
                 count,
                 label: count.to_string(),
                 selected: players.len() == count,
-                enabled: lock.is_none(),
+                enabled: lock.is_none() && !(count == 1 && several_only(form)),
                 command: Command::SetPlayerCount(count),
             })
             .collect(),
-        locked: lock.map(|key| catalog.text(key)),
+        locked: lock
+            .or(several_only(form).then_some("new_game.several_only"))
+            .map(|key| catalog.text(key)),
         rows: players
             .iter()
             .enumerate()
@@ -921,7 +928,8 @@ pub fn scenario_sheet(scenario: ScenarioId, catalog: &Catalog) -> ScenarioSheet 
 /// La fiche d'un scénario pour `several` joueurs (issue #217) : les scénarios qui se jouent à
 /// plusieurs ont leurs propres libellés pour les rubriques de `SEVERAL_FIELDS`.
 fn scenario_sheet_for(scenario: ScenarioId, several: bool, catalog: &Catalog) -> ScenarioSheet {
-    let several = several && Scenario::of(scenario).players().allows_several();
+    // Spec #193 (C27) : une variante `several_` seulement pour un scénario qui se joue aussi seul.
+    let several = several && Scenario::of(scenario).players() == PlayerCount::SoloOrSeveral;
     let key = |field: &str| {
         if several && SEVERAL_FIELDS.contains(&field) {
             sheet_key(scenario.label_key(), &format!("several_{field}"))
