@@ -1,13 +1,13 @@
 //! Scénarios de la spec 017 côté affichage (cases atteignables, tracé du trajet, survol), sans fenêtre.
 
 use arcanum_core::{
-    Action, BasicAction, CardId, CardPlay, DeedCard, GameState, Hex, PlayerId, SidewaysEffect,
-    apply, decide, legal_actions, view,
+    Action, BasicAction, CardId, CardPlay, DeedCard, GameState, Hero, Hex, PlayerId,
+    SidewaysEffect, apply, decide, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    BoardCamera, BoardInput, BoardScreen, Command, OVERLAY_MIN_ZOOM, board_screen, hex_center,
-    repository_assets_dir,
+    BoardCamera, BoardInput, BoardPlayer, BoardScreen, Command, OVERLAY_MIN_ZOOM, OverlayKind,
+    board_screen, hex_center, repository_assets_dir,
 };
 use eframe::egui::{Pos2, Rect, pos2, vec2};
 
@@ -329,4 +329,48 @@ fn every_route_key_exists_in_french() {
     english.format("board.hover.route", &[("steps", "2"), ("cost", "5")]);
     assert_eq!(catalog.gaps(), vec![]);
     assert_eq!(english.gaps(), vec![]);
+}
+
+// Issue #216 : la pastille de coût ne recouvre pas la figurine d'un autre joueur sur la case.
+#[test]
+fn cost_badge_leaves_other_players_figure_visible() {
+    let state = five_points();
+    let seen = view(&state, SOLO);
+    let legal = legal_actions(&state, SOLO);
+    let plain = screen_at(&state, camera(), None, &french());
+    let target = plain
+        .move_marks
+        .iter()
+        .find(|mark| mark.neighbor)
+        .expect("une voisine accessible")
+        .hex;
+    let others = [BoardPlayer {
+        player: PlayerId(1),
+        hero: Hero::Arythea,
+        figure: Some(target),
+        label: "Léa (Arythea)".into(),
+    }];
+    let screen = board_screen(
+        &BoardInput {
+            others: &others,
+            ..board_input(&seen, &legal, camera(), area(), None)
+        },
+        &french(),
+    );
+    let mark = screen
+        .move_marks
+        .iter()
+        .find(|mark| mark.hex == target)
+        .expect("pastille de la case");
+    let figure = screen
+        .overlays
+        .iter()
+        .find(|overlay| overlay.kind == OverlayKind::Figure && overlay.hex == target)
+        .expect("figurine de l'autre joueur");
+    let badge = Rect::from_center_size(mark.badge_center, vec2(2.0, 2.0) * mark.badge_radius);
+    assert!(
+        !badge.intersects(figure.rect),
+        "pastille {badge:?} sur la figurine {:?}",
+        figure.rect
+    );
 }

@@ -1449,6 +1449,17 @@ fn route_line(input: &BoardInput<'_>, routes: &[Route], hex: Hex) -> Vec<Pos2> {
         .collect()
 }
 
+/// Place de la pastille de coût dans sa case : en bas à droite, pour ne cacher ni le site ni la
+/// figurine ; sous les pieds si la case porte la figurine d'un autre joueur, qui occupe la droite
+/// et s'étend vers la gauche (spec #192, C21 ; issue #216).
+fn badge_offset(input: &BoardInput<'_>, hex: Hex) -> Vec2 {
+    if input.others.iter().any(|other| other.figure == Some(hex)) {
+        vec2(0.0, HERO.0.y + COST_BADGE_RADIUS + 0.03)
+    } else {
+        vec2(0.45, 0.35)
+    }
+}
+
 /// Jetons de coût : voisines accessibles d'abord, mises en évidence si jouables (spec 014), puis
 /// cases lointaines atteignables, avec le coût de leur trajet (spec 017).
 fn move_marks(
@@ -1475,8 +1486,7 @@ fn move_marks(
             provokes: neighbor && !provoked_tokens(input, hex).is_empty(),
             assault,
             corners: on_screen(hex),
-            // En bas à droite, pour ne cacher ni le site ni la figurine.
-            badge_center: center + vec2(0.45, 0.35) * camera.zoom,
+            badge_center: center + badge_offset(input, hex) * camera.zoom,
             badge_radius: COST_BADGE_RADIUS * camera.zoom,
         }
     };
