@@ -531,6 +531,9 @@ Event:
   - FameGained:
       player: PlayerId
       fame: u32
+  - LineFameGained:
+      player: PlayerId
+      fame: u32
   - LastTurnAnnounced:
       player: PlayerId
   - CommonDeckShuffled:
