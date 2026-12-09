@@ -62,6 +62,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Fame track | Piste de gloire | `FameTrack` (seuils des niveaux, spec 035) |
 | First Reconnaissance | Première reconnaissance | `ScenarioId::FirstReconnaissance` (spec 063) |
 | Solo Conquest | Conquête en solitaire | `ScenarioId::SoloConquest` (spec 064) |
+| Blitz Conquest | Conquête éclair (FAQ p1) | `ScenarioId::BlitzConquest` (spec #193) |
+| Full Conquest | Conquête totale | `ScenarioId::FullConquest` (spec #193) |
+| Greatest City Conqueror | Le Conquérant de cités (+5, +2 à égalité) | `PlayerStanding::city_title` (spec #193) |
+| City points (leader, contributor) | Points de cités (Seigneur, contributeur) | `CityPoints` (spec #193) |
+| Line (on the Fame track) ; extra Fame for crossing it (Blitz) | Ligne de la piste de gloire ; Gloire de ligne | `Event::LineFameGained` (spec #193) |
 | Scenario End | Fin du scénario | `ScenarioEnd` (`RoundLimit`, `CityRevealed`, `AllCitiesConquered`) |
 | (scenario) victorious / failed | Mission accomplie / échouée | partie « conquête » de `FinalScore` (spec 064) |
 | Unplayed Round | Manche non jouée | partie « conquête » de `FinalScore` (spec 064) |

@@ -97,7 +97,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets qui modifient le déplacement (réduction de coût, téléportation) | p. 7, 7.a à 7.c | [052](../specs/052-moteur-d-effets.md), [057](../specs/057-sorts-deplacement-unites-mana.md) (déplacement par un effet, cases à 2 comme voisines) |
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
-| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs ; cité conquise : #193) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
+| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs) ; [#193](../specs/issue-193-conquetes-competitives.md) (cité conquise à plusieurs) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
 | Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
@@ -166,6 +166,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md) |
 | Autres scénarios | p. 19 à 22 | hors périmètre |
 | Variantes (enchères, plateau, Jour et Nuit, partie amicale, Rampage, combat interactif, deckbuilding) | p. 16 et 17 | hors périmètre |
+| Conquête éclair, Conquête totale (scénarios compétitifs, Gloire de ligne, points de cités) | p. 19 *Full Conquest*, *Blitz Conquest* ; p. 14 *Map Shape* ; carte de score, *Conquest Scenarios* : `cartes/sites-et-cites.md` ; FAQ p1 ; Compendium, *Cities* S19 à S23, *Final Scoring* S2, S3, *Scenarios* O30 | [#193](../specs/issue-193-conquetes-competitives.md) |
 | Combat entre joueurs, assaut coopératif de cité, équipes | p. 12 et 13 ; p. 15 *Team Rules* | hors périmètre |
 
 ## Compendium (FAQ non officielle de BGG)
