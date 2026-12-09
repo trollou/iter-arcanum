@@ -215,8 +215,11 @@ fn scenario_list_shows_taglines() {
                 "Première reconnaissance",
                 "Conseillé pour une première partie"
             ),
-            // Spec 064, Q4 : Conquête en solitaire entre les deux.
+            // Spec 064, Q4 : Conquête en solitaire entre les deux ; spec #193 (C26) : les deux
+            // conquêtes à plusieurs avant le bac à sable.
             ("Conquête en solitaire", "Le scénario solo de référence"),
+            ("Conquête éclair", "Conquête en 4 manches, à plusieurs"),
+            ("Conquête totale", "La conquête complète, à plusieurs"),
             ("Bac à sable", "Essai libre, sans score"),
         ]
     );
@@ -293,8 +296,8 @@ fn choosing_a_scenario_updates_sheet_and_recap() {
     client.command(Command::ChooseScenario(ScenarioId::Sandbox));
     let screen = client.new_game_screen(&catalog).expect("écran");
     let selected: Vec<bool> = screen.scenarios.iter().map(|s| s.selected).collect();
-    // Spec 064, Q4 : trois scénarios.
-    assert_eq!(selected, [false, false, true]);
+    // Spec 064, Q4 : le bac à sable en dernier ; spec #193 (C26) : cinq scénarios.
+    assert_eq!(selected, [false, false, false, false, true]);
     assert_eq!(scenario_sheet_of(&screen).name, "Bac à sable");
     assert_eq!(screen.recap, "Bac à sable · Arythea");
     assert_eq!(screen.step, NewGameStep::Scenario);
@@ -700,8 +703,8 @@ fn new_game_window_prefills_current_choice() {
     client.shortcut(Shortcut::NewGame);
     let screen = client.new_game_screen(&catalog).expect("fenêtre ouverte");
     assert!(screen.heroes[2].selected);
-    // Spec 064, Q4 : le bac à sable est troisième.
-    assert!(screen.scenarios[2].selected);
+    // Spec 064, Q4 : le bac à sable est le dernier (spec #193, C26 : cinquième).
+    assert!(screen.scenarios[4].selected);
     assert_eq!(client.seed_text(), Some(""));
     // Spec 078, C15 : étape Scénario, même après une visite de l'étape Héros.
     assert_eq!(screen.step, NewGameStep::Scenario);
@@ -1276,19 +1279,32 @@ fn arrows_choose_and_switch_steps() {
     let catalog = french();
     let mut client = launch(None);
     let recap = |client: &ClientSession| client.new_game_screen(&catalog).expect("écran").recap;
-    // Spec 064, Q4 : Conquête en solitaire entre les deux.
-    client.shortcut(Shortcut::NextChoice);
-    assert_eq!(recap(&client), "Conquête en solitaire · Arythea");
-    client.shortcut(Shortcut::NextChoice);
-    assert_eq!(recap(&client), "Bac à sable · Arythea");
-    client.shortcut(Shortcut::NextChoice);
-    assert_eq!(recap(&client), "Bac à sable · Arythea");
-    client.shortcut(Shortcut::PreviousChoice);
-    assert_eq!(recap(&client), "Conquête en solitaire · Arythea");
-    client.shortcut(Shortcut::PreviousChoice);
-    assert_eq!(recap(&client), "Première reconnaissance · Arythea");
-    client.shortcut(Shortcut::PreviousChoice);
-    assert_eq!(recap(&client), "Première reconnaissance · Arythea");
+    // Spec 064, Q4 : Conquête en solitaire entre les deux ; spec #193 (C26) : les deux conquêtes
+    // à plusieurs ensuite, qui passent à deux joueurs.
+    let down = [
+        "Conquête en solitaire · Arythea",
+        "Conquête éclair · 2 joueurs",
+        "Conquête totale · 2 joueurs",
+        "Bac à sable · Arythea",
+        "Bac à sable · Arythea",
+    ];
+    for expected in down {
+        client.shortcut(Shortcut::NextChoice);
+        assert_eq!(recap(&client), expected);
+    }
+    let up = [
+        "Conquête totale · 2 joueurs",
+        "Conquête éclair · 2 joueurs",
+        "Conquête en solitaire · Arythea",
+        "Première reconnaissance · 2 joueurs",
+        "Première reconnaissance · 2 joueurs",
+    ];
+    for expected in up {
+        client.shortcut(Shortcut::PreviousChoice);
+        assert_eq!(recap(&client), expected);
+    }
+    // Retour à un joueur pour l'étape Héros.
+    client.command(Command::SetPlayerCount(1));
 
     // Spec #192 (D4) : l'étape Joueurs avant Héros.
     client.shortcut(Shortcut::NextStep);

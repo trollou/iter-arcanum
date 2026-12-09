@@ -15,14 +15,21 @@ pub enum ScenarioId {
     FirstReconnaissance,
     /// « Conquête en solitaire » (MKUE p. 19 ; spec 064).
     SoloConquest,
+    /// « Conquête éclair », de 2 à 4 joueurs (MKUE p. 19, *Blitz Conquest* ; spec #193).
+    BlitzConquest,
+    /// « Conquête totale », de 2 à 4 joueurs (MKUE p. 19, *Full Conquest* ; spec #193, D1).
+    FullConquest,
 }
 
 impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
-    pub const ALL: [ScenarioId; 3] = [
+    /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
+    pub const ALL: [ScenarioId; 5] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
+        ScenarioId::BlitzConquest,
+        ScenarioId::FullConquest,
         ScenarioId::Sandbox,
     ];
 
@@ -32,6 +39,8 @@ impl ScenarioId {
             ScenarioId::Sandbox => "scenario.sandbox.name",
             ScenarioId::FirstReconnaissance => "scenario.first_reconnaissance.name",
             ScenarioId::SoloConquest => "scenario.solo_conquest.name",
+            ScenarioId::BlitzConquest => "scenario.blitz_conquest.name",
+            ScenarioId::FullConquest => "scenario.full_conquest.name",
         }
     }
 }
@@ -142,6 +151,83 @@ pub enum FinalScoring {
     /// La gloire et les Hauts Faits avec titres, à plusieurs (MKUE p. 18, *Scoring* ; p. 15 ;
     /// spec #191).
     AchievementsWithTitles,
+    /// Les mêmes, plus les points de cités et le Conquérant de cités (MKUE p. 19, *Scoring* ;
+    /// spec #193).
+    CompetitiveConquest,
+}
+
+/// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum PlayerCount {
+    /// Un seul joueur : Conquête en solitaire, bac à sable (spec #191, D4).
+    Solo,
+    /// De 2 à 4 : les conquêtes compétitives (MKUE p. 19).
+    Several,
+    /// De 1 à 4 : Première reconnaissance.
+    SoloOrSeveral,
+}
+
+impl PlayerCount {
+    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon).
+    pub fn allows(self, players: usize) -> bool {
+        match players {
+            1 => self.allows_solo(),
+            _ => self.allows_several(),
+        }
+    }
+
+    /// Vrai si le scénario se joue seul.
+    pub fn allows_solo(self) -> bool {
+        self != PlayerCount::Several
+    }
+
+    /// Vrai si le scénario se joue à plusieurs.
+    pub fn allows_several(self) -> bool {
+        self != PlayerCount::Solo
+    }
+}
+
+/// Spec #193 : le coup de pouce de Conquête éclair (MKUE p. 19, *Special Rules*), absent des
+/// autres scénarios ; absent d'une sauvegarde d'avant, aucun.
+#[derive(
+    Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize,
+)]
+pub enum BlitzRule {
+    #[default]
+    None,
+    /// 1 Gloire et Réputation +2 au départ, un dé et une unité de plus, Gloire de ligne.
+    Blitz,
+}
+
+impl BlitzRule {
+    /// La Gloire de chaque joueur à la mise en place.
+    pub fn starting_fame(self) -> u32 {
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 1,
+        }
+    }
+
+    /// La Réputation de chaque joueur à la mise en place.
+    pub fn starting_reputation(self) -> i8 {
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 2,
+        }
+    }
+
+    /// Dés de plus dans la Source et unités de plus dans l'offre (FAQ p1 ; Compendium, *Setup* S1).
+    pub fn extra(self) -> usize {
+        match self {
+            BlitzRule::None => 0,
+            BlitzRule::Blitz => 1,
+        }
+    }
+
+    /// Chaque ligne franchie sur la piste de gloire donne 1 Gloire de plus.
+    pub fn line_fame(self) -> bool {
+        self == BlitzRule::Blitz
+    }
 }
 
 /// Les sorts d'un scénario (spec 064).
@@ -277,6 +363,9 @@ pub struct Scenario {
     /// Spec 064 : les sorts ; absents d'une sauvegarde d'avant, tous (C25).
     #[serde(default)]
     spells: SpellSet,
+    /// Spec #193 : le coup de pouce de Conquête éclair ; absent d'une sauvegarde d'avant, aucun.
+    #[serde(default)]
+    blitz: BlitzRule,
 }
 
 fn yes() -> bool {
@@ -350,6 +439,7 @@ impl Scenario {
             dummy: DummyRule::None,
             cities: CityRule::Closed,
             spells: SpellSet::All,
+            blitz: BlitzRule::None,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -384,6 +474,7 @@ impl Scenario {
                 count: 1,
             }),
             spells: SpellSet::All,
+            blitz: BlitzRule::None,
         }
     }
 
@@ -448,6 +539,57 @@ impl Scenario {
             }),
             // MKUE p. 19, *Cards and Skills*.
             spells: SpellSet::WithoutCompetitive,
+            blitz: BlitzRule::None,
+        }
+    }
+
+    /// « Conquête éclair » (MKUE p. 19 ; spec #193), telle qu'à 2 joueurs ; `for_players` la met
+    /// à la taille de la partie.
+    pub fn blitz_conquest() -> Scenario {
+        Scenario {
+            id: ScenarioId::BlitzConquest,
+            // MKUE p. 19, *Map* : 6 tuiles de campagne à 2 joueurs, une royaume de cité par
+            // joueur, une sans cité de moins.
+            tile_deck: TileDeckRecipe {
+                countryside: 6,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            // MKUE p. 19, *Cities* : toutes de niveau 3.
+            cities: CityRule::Levels(CityLevels {
+                levels: [3, 0, 0, 0],
+                count: 1,
+            }),
+            blitz: BlitzRule::Blitz,
+            ..Scenario::full_conquest()
+        }
+    }
+
+    /// « Conquête totale » (MKUE p. 19 ; spec #193, D1), telle qu'à 2 joueurs.
+    pub fn full_conquest() -> Scenario {
+        Scenario {
+            id: ScenarioId::FullConquest,
+            tile_deck: TileDeckRecipe {
+                countryside: 8,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            // MKUE p. 19, *Cities* : toutes de niveau 4.
+            cities: CityRule::Levels(CityLevels {
+                levels: [4, 0, 0, 0],
+                count: 1,
+            }),
+            // Spec #191 : tactiques par Gloire croissante, toutes reprises (MKUE p. 4, 3).
+            tactics: TacticRule::Chosen {
+                order: TacticOrder::LowestFame,
+                removal: TacticRemoval::NoneRemoved,
+            },
+            dummy: DummyRule::None,
+            scoring: FinalScoring::CompetitiveConquest,
+            ..Scenario::solo_conquest()
         }
     }
 
@@ -457,6 +599,8 @@ impl Scenario {
             ScenarioId::Sandbox => Scenario::sandbox(),
             ScenarioId::FirstReconnaissance => Scenario::first_reconnaissance(),
             ScenarioId::SoloConquest => Scenario::solo_conquest(),
+            ScenarioId::BlitzConquest => Scenario::blitz_conquest(),
+            ScenarioId::FullConquest => Scenario::full_conquest(),
         }
     }
 
@@ -531,41 +675,76 @@ impl Scenario {
         self.dummy
     }
 
-    /// Spec 061 (Q1) : le même scénario sans joueur fantôme, l'option de la nouvelle partie.
-    /// Spec #191 : seule la Première reconnaissance se joue à plusieurs ; Conquête en solitaire et
-    /// le bac à sable (D4) restent à un joueur.
-    pub fn multiplayer(&self) -> bool {
-        self.id == ScenarioId::FirstReconnaissance
+    /// Spec #193 : le nombre de joueurs du scénario. Spec #191 : Conquête en solitaire et le bac
+    /// à sable (D4) restent à un joueur.
+    pub fn players(&self) -> PlayerCount {
+        match self.id {
+            ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
+        }
+    }
+
+    /// Spec #193 : le coup de pouce de Conquête éclair.
+    pub fn blitz(&self) -> BlitzRule {
+        self.blitz
     }
 
     /// Spec #191 : le scénario tel qu'il se joue à `players` joueurs. Première reconnaissance
     /// (MKUE p. 18) : 8, 9 ou 11 tuiles de campagne à 2, 3 ou 4 joueurs, 3 manches, sans joueur
     /// fantôme ; tactiques choisies par Gloire croissante et toutes reprises à chaque manche
     /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
+    ///
+    /// Spec #193 (MKUE p. 19, *Map*) : les conquêtes à plusieurs, une tuile royaume de cité par
+    /// joueur, une sans cité de moins ; en coin standard à 2 et 3, ouvert à 4.
     pub fn for_players(self, players: usize) -> Scenario {
-        if players <= 1 || !self.multiplayer() {
+        if players <= 1 || !self.players().allows_several() {
             return self;
         }
-        Scenario {
-            tile_deck: TileDeckRecipe {
-                countryside: match players {
-                    2 => 8,
-                    3 => 9,
-                    _ => 11,
+        let countryside = |two: u8, three: u8, four: u8| match players {
+            2 => two,
+            3 => three,
+            _ => four,
+        };
+        let conquest = |countryside: u8, columns: Columns| {
+            let open = players >= 4;
+            Scenario {
+                shape: if open {
+                    MapShape::Open(columns)
+                } else {
+                    MapShape::StandardWedge
                 },
-                ..self.tile_deck
+                tile_deck: TileDeckRecipe {
+                    countryside,
+                    // Invariant : de 2 à 4 joueurs.
+                    core_city: u8::try_from(players).unwrap_or(4),
+                    core_non_city: u8::try_from(players - 1).unwrap_or(3),
+                    ..self.tile_deck
+                },
+                ..self
+            }
+        };
+        match self.id {
+            ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
+            ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
+            _ => Scenario {
+                tile_deck: TileDeckRecipe {
+                    countryside: countryside(8, 9, 11),
+                    ..self.tile_deck
+                },
+                rounds: 3,
+                dummy: DummyRule::None,
+                tactics: TacticRule::Chosen {
+                    order: TacticOrder::LowestFame,
+                    removal: TacticRemoval::NoneRemoved,
+                },
+                scoring: FinalScoring::AchievementsWithTitles,
+                ..self
             },
-            rounds: 3,
-            dummy: DummyRule::None,
-            tactics: TacticRule::Chosen {
-                order: TacticOrder::LowestFame,
-                removal: TacticRemoval::NoneRemoved,
-            },
-            scoring: FinalScoring::AchievementsWithTitles,
-            ..self
         }
     }
 
+    /// Spec 061 (Q1) : le même scénario sans joueur fantôme, l'option de la nouvelle partie.
     pub fn without_dummy(self) -> Scenario {
         Scenario {
             dummy: DummyRule::None,

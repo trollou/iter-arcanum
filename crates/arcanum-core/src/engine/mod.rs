@@ -139,9 +139,13 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
                 .map(|card| Event::CardDrawn { player, card }),
         );
     }
-    // Spec 020 : les joueurs réels plus 2 (MKUE p. 3).
+    // Spec 020 : les joueurs réels plus 2 (MKUE p. 3) ; spec #193 : un de plus en Conquête
+    // éclair.
     events.push(Event::SourceRolled {
-        dice: roll_source(source_size(players.len()), rngs.rng(RngUsage::Source)),
+        dice: roll_source(
+            source_size(players.len()) + scenario.blitz().extra(),
+            rngs.rng(RngUsage::Source),
+        ),
     });
     // Spec 030 : les piles d'ennemis (MKUE p. 3), puis les ennemis errants des tuiles déjà posées,
     // dans l'ordre de pose.
@@ -407,7 +411,7 @@ fn setup_offers(
     ] {
         let pile = decks.entry(deck).or_default();
         let size = if offer == Offer::Units {
-            unit_offer_size(players)
+            unit_offer_size(players) + scenario.blitz().extra()
         } else {
             OFFER_SIZE
         };
@@ -541,7 +545,10 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(Site::Portal))
     );
+    // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
+    let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
     !portal
+        && !conquered_city
         && state
             .players
             .iter()

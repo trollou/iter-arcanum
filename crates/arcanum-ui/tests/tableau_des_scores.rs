@@ -378,6 +378,7 @@ fn final_score(fame: u32, conquest: Option<ConquestScore>) -> FinalScore {
         shields: 1,
         adventure_shields: 0,
         conquest,
+        cities: None,
     }
 }
 

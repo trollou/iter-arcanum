@@ -14,6 +14,8 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // Spec 063 : publics, et `TileRevealed`, qui les précède, est déjà un point de
         // non-retour.
         | Event::FameGained { .. }
+        // Spec #193 : publique, elle suit l'événement de Gloire qui la provoque.
+        | Event::LineFameGained { .. }
         // Spec 051 : publics, aucun hasard.
         | Event::SkillGained { .. }
         | Event::SkillTakenFromCommonOffer { .. }
@@ -39,6 +41,11 @@ pub(super) fn filter(event: &Event, _viewer: PlayerId) -> PlayerEvent {
         },
         // Spec 063 : publics.
         Event::FameGained { player, fame } => PlayerEvent::FameGained {
+            player: *player,
+            fame: *fame,
+        },
+        // Spec #193 : publique.
+        Event::LineFameGained { player, fame } => PlayerEvent::LineFameGained {
             player: *player,
             fame: *fame,
         },

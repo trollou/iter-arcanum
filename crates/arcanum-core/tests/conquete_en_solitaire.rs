@@ -831,6 +831,7 @@ fn solo_conquest_score_example() {
         shields: 1,
         adventure_shields: 1,
         conquest: Some(conquest),
+        cities: None,
     };
     let achievements: Vec<i64> = Achievement::ALL
         .into_iter()

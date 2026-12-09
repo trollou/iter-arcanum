@@ -46,6 +46,9 @@ pub enum ConfigError {
     /// Conquête en solitaire et bac à sable (D4) restent à un joueur.
     #[error("ce scénario se joue seul")]
     SoloScenario,
+    /// Spec #193 (L1) : Conquête éclair et Conquête totale se jouent de 2 à 4.
+    #[error("ce scénario se joue de 2 à 4 joueurs")]
+    NeedsSeveralPlayers,
 }
 
 impl GameConfig {
@@ -87,11 +90,14 @@ impl GameConfig {
         if matches!(self.dummy_hero, DummyHeroChoice::Hero(h) if self.heroes.contains(&h)) {
             return Err(ConfigError::DummyHeroIsPlayerHero);
         }
+        if self.heroes.len() == 1 && !self.scenario.players().allows_solo() {
+            return Err(ConfigError::NeedsSeveralPlayers);
+        }
         if self.heroes.len() > 1 {
             if self.dummy_hero != DummyHeroChoice::Random {
                 return Err(ConfigError::DummyWithSeveralPlayers);
             }
-            if !self.scenario.multiplayer() {
+            if !self.scenario.players().allows_several() {
                 return Err(ConfigError::SoloScenario);
             }
         }

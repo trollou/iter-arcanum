@@ -123,6 +123,44 @@ pub struct FinalScore {
     /// Spec 064 : les points des cités et du temps, seulement pour le décompte de Conquête en
     /// solitaire.
     pub conquest: Option<ConquestScore>,
+    /// Spec #193 : les points de cités, seulement pour les conquêtes à plusieurs ; absents d'un
+    /// score d'avant, aucun.
+    #[serde(default)]
+    pub cities: Option<CityPoints>,
+}
+
+/// Spec #193 (MKUE p. 19, *Scoring* ; carte de score, *Conquest Scenarios*) : les cités conquises
+/// dont le joueur est Seigneur, et celles où il a au moins un Bouclier sans en être Seigneur.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct CityPoints {
+    pub leader: u32,
+    pub contributor: u32,
+}
+
+impl CityPoints {
+    /// 7 par cité dont il est Seigneur, 4 par cité où il a contribué.
+    pub fn points(&self) -> i64 {
+        7 * i64::from(self.leader) + 4 * i64::from(self.contributor)
+    }
+}
+
+/// Spec #193 : les points de cités du joueur, seulement pour le décompte des conquêtes à
+/// plusieurs ; les Boucliers d'une cité non conquise ne comptent pas (Compendium, *Final
+/// Scoring* S2).
+fn city_points(state: &GameState, player: PlayerId) -> Option<CityPoints> {
+    let scenario = state.scenario()?;
+    if scenario.scoring() != FinalScoring::CompetitiveConquest {
+        return None;
+    }
+    let mut points = CityPoints::default();
+    for city in state.cities().values().filter(|city| city.is_conquered()) {
+        if city.leader == Some(player) {
+            points.leader += 1;
+        } else if city.shields_of(player) > 0 {
+            points.contributor += 1;
+        }
+    }
+    Some(points)
 }
 
 /// La partie « conquête » du décompte (MKUE p. 19, *Scoring* ; carte de score, *Co-op and Solo
@@ -255,6 +293,7 @@ impl FinalScore {
     /// La gloire plus les points des six Hauts Faits, et ceux de la conquête ; peut être négatif.
     pub fn total(&self) -> i64 {
         self.conquest.map_or(0, |conquest| conquest.total())
+            + self.cities.map_or(0, |cities| cities.points())
             + i64::from(self.fame)
             + Achievement::ALL
                 .into_iter()
@@ -323,6 +362,7 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         // MKUE p. 15, *The Greatest Adventurer* : donjon, tombeau, antre, Sombre Terrier, ruines.
         adventure_shields: shields_on(Site::is_adventure),
         conquest: conquest_score(state),
+        cities: city_points(state, player),
     }
 }
 
@@ -332,6 +372,8 @@ pub struct PlayerStanding {
     pub player: PlayerId,
     pub score: FinalScore,
     pub titles: Vec<(Achievement, i64)>,
+    /// Spec #193 : le bonus du Conquérant de cités (+5 seul, +2 à égalité), s'il l'a.
+    pub city_title: Option<i64>,
     pub total: i64,
 }
 
@@ -340,6 +382,9 @@ pub struct PlayerStanding {
 pub struct Standings {
     pub players: Vec<PlayerStanding>,
     pub winners: Vec<PlayerId>,
+    /// Spec #193 : dans une conquête à plusieurs, vrai si toutes les cités du scénario sont
+    /// conquises (« Mission accomplie »), sans effet sur le vainqueur.
+    pub all_cities_conquered: Option<bool>,
 }
 
 /// Spec #191 (MKUE p. 18, *Scoring* ; p. 15) : le décompte final de chaque joueur.
@@ -359,6 +404,7 @@ pub fn final_standings(state: &GameState) -> Standings {
             player,
             score,
             titles: Vec::new(),
+            city_title: None,
             total: score.total(),
         })
         .collect();
@@ -394,11 +440,31 @@ pub fn final_standings(state: &GameState) -> Standings {
             }
         }
     }
+    // Spec #193 (MKUE p. 19, *Scoring*) : Le Conquérant de cités, +5 au seul qui a le plus de
+    // points de cités, +2 à chacun des ex æquo ; rien si personne n'en a (D3).
+    let city = |standing: &PlayerStanding| standing.score.cities.map_or(0, |c| c.points());
+    let best = players.iter().map(city).max().unwrap_or(0);
+    if best > 0 {
+        let holders = players.iter().filter(|s| city(s) == best).count();
+        let bonus = if holders == 1 { 5 } else { 2 };
+        for standing in players.iter_mut().filter(|s| city(s) == best) {
+            standing.city_title = Some(bonus);
+            standing.total += bonus;
+        }
+    }
     let top = players.iter().map(|standing| standing.total).max();
     let winners = players
         .iter()
         .filter(|standing| Some(standing.total) == top)
         .map(|standing| standing.player)
         .collect();
-    Standings { players, winners }
+    Standings {
+        players,
+        winners,
+        all_cities_conquered: state
+            .scenario()
+            .filter(|scenario| scenario.scoring() == FinalScoring::CompetitiveConquest)
+            .and_then(|_| conquest_progress(state))
+            .map(|progress| progress.conquered >= progress.cities),
+    }
 }

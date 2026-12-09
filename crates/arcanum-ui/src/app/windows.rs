@@ -368,35 +368,39 @@ pub(super) fn score_window(
     clicked
 }
 
-/// Spec #192 (C23) : le décompte de chaque joueur, une colonne par joueur ; il défile si besoin.
+/// Spec #192 (C23) : le décompte de chaque joueur, une colonne par joueur ; il défile en hauteur
+/// si besoin. Spec #193 (C28) : la fenêtre s'élargit à la ligne Cités, plus longue, au lieu de
+/// cacher les colonnes suivantes.
 fn score_table(ui: &mut egui::Ui, table: &crate::ScoreTable) {
-    egui::ScrollArea::both().max_height(360.0).show(ui, |ui| {
-        egui::Grid::new("score_table")
-            .striped(true)
-            .spacing(vec2(16.0, 4.0))
-            .show(ui, |ui| {
-                ui.label("");
-                for column in &table.columns {
-                    ui.strong(column);
-                }
-                ui.end_row();
-                let last = table.rows.len().saturating_sub(1);
-                for (index, row) in table.rows.iter().enumerate() {
-                    if index == last {
-                        ui.strong(&row.label);
-                        for cell in &row.cells {
-                            ui.strong(cell);
-                        }
-                    } else {
-                        ui.label(&row.label);
-                        for cell in &row.cells {
-                            ui.label(cell);
-                        }
+    egui::ScrollArea::vertical()
+        .max_height(360.0)
+        .show(ui, |ui| {
+            egui::Grid::new("score_table")
+                .striped(true)
+                .spacing(vec2(16.0, 4.0))
+                .show(ui, |ui| {
+                    ui.label("");
+                    for column in &table.columns {
+                        ui.strong(column);
                     }
                     ui.end_row();
-                }
-            });
-    });
+                    let last = table.rows.len().saturating_sub(1);
+                    for (index, row) in table.rows.iter().enumerate() {
+                        if index == last {
+                            ui.strong(&row.label);
+                            for cell in &row.cells {
+                                ui.strong(cell);
+                            }
+                        } else {
+                            ui.label(&row.label);
+                            for cell in &row.cells {
+                                ui.label(cell);
+                            }
+                        }
+                        ui.end_row();
+                    }
+                });
+        });
 }
 
 /// Fenêtre Offres (spec 050), centrée : les cartes de la main en rangées (spec #32) ; actions

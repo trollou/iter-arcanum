@@ -1135,10 +1135,19 @@ fn vitrine_plateau() -> Vec<Event> {
 /// Spec #192 : Première reconnaissance à plusieurs, graine 7, juste après la mise en place ; les
 /// générateurs suivent, pour jouer la suite.
 fn shared_screen(names: &[&str], heroes: &[arcanum_core::Hero]) -> (Vec<Event>, GameRngs) {
+    shared_setup(Scenario::first_reconnaissance(), names, heroes)
+}
+
+/// La mise en place de `scenario` à plusieurs, graine 7 ; les générateurs suivent.
+fn shared_setup(
+    scenario: Scenario,
+    names: &[&str],
+    heroes: &[arcanum_core::Hero],
+) -> (Vec<Event>, GameRngs) {
     let config = GameConfig {
         heroes: heroes.to_vec(),
         player_names: names.iter().map(|name| name.to_string()).collect(),
-        ..GameConfig::solo(7, Scenario::first_reconnaissance(), heroes[0])
+        ..GameConfig::solo(7, scenario, heroes[0])
     };
     let mut rngs = config.rngs();
     let events = new_game(&config, &mut rngs);
@@ -1242,6 +1251,218 @@ fn shared_screen_end() -> (Vec<Event>, RngPositions) {
         *action == Action::AnnounceEndOfRound
     });
     (events, rngs.positions())
+}
+
+/// Spec #193 : Conquête éclair à 4, Léa (Arythea), Sam (Tovak), Max (Goldyx), Zoé (Norowas).
+fn blitz_four() -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    shared_setup(
+        Scenario::blitz_conquest(),
+        &["Léa", "Sam", "Max", "Zoé"],
+        &[Arythea, Tovak, Goldyx, Norowas],
+    )
+}
+
+/// La main de `player` devient `hand` : en tête de son deck mélangé, puis tirée.
+fn with_hand(events: &mut [Event], player: PlayerId, hand: &[CardId]) {
+    let mut drawn = hand.iter();
+    for event in events.iter_mut() {
+        match event {
+            Event::DeckShuffled { player: p, order } if *p == player => {
+                let rest: Vec<CardId> = order
+                    .iter()
+                    .copied()
+                    .filter(|card| !hand.contains(card))
+                    .collect();
+                *order = hand.iter().copied().chain(rest).collect();
+            }
+            Event::CardDrawn { player: p, card } if *p == player => {
+                if let Some(&next) = drawn.next() {
+                    *card = next;
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// La manche `round` posée avant les figurines, comme `shared_screen_end`.
+fn shared_at_round(events: &mut Vec<Event>, round: u32, time_of_day: arcanum_core::TimeOfDay) {
+    let at = events
+        .iter()
+        .position(|event| matches!(event, Event::HeroFigurePlaced { .. }))
+        .expect("la figurine posée");
+    events.insert(at, Event::RoundStarted { round, time_of_day });
+}
+
+/// La cité de `tile` révélée en `position`, de niveau `level`, sur `hex`.
+fn shared_city(tile: TileId, position: TilePosition, hex: Hex, level: u8) -> Vec<Event> {
+    vec![
+        Event::TileRevealed { tile, position },
+        Event::CityPlaced {
+            hex,
+            color: city_color(tile),
+            level,
+        },
+    ]
+}
+
+/// Les Boucliers `shields` sur la cité `hex`, dans l'ordre, puis sa conquête par le Seigneur.
+fn city_shields(hex: Hex, shields: &[PlayerId], conquered: bool) -> Vec<Event> {
+    let mut events: Vec<Event> = shields
+        .iter()
+        .map(|&player| Event::CityShieldPlaced {
+            player,
+            hex,
+            enemy: guardsmen(),
+        })
+        .collect();
+    if conquered {
+        events.push(Event::CityConquered {
+            hex,
+            leader: arcanum_core::CityState::leader_of(shields).expect("un Bouclier"),
+        });
+    }
+    events
+}
+
+/// Chaque joueur prend sa tactique au choix : `first` prend Lève-tôt (1), l'autre Planification
+/// (4) ; `first` joue donc le premier.
+fn shared_tactics_with_first(events: &mut Vec<Event>, rngs: &mut GameRngs, first: PlayerId) {
+    use arcanum_core::Tactic::*;
+    for _ in 0..2 {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        shared_tactic(
+            events,
+            rngs,
+            if picker == first { EarlyBird } else { Planning },
+        );
+    }
+}
+
+/// Spec #193 : Conquête totale à 2, manche 3 (Jour) ; la cité bleue (royaume 6) en A + B
+/// conquise, Seigneur Léa (deux Boucliers), un Bouclier de Sam ; Léa sur la cité, Sam voisin
+/// (3, −4) avec deux Marches en main ; Sam joue le premier.
+fn shared_city_visit() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::full_conquest(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    with_hand(
+        &mut events,
+        SAM,
+        &[
+            card(March, 1),
+            card(March, 2),
+            card(Stamina, 1),
+            card(Rage, 1),
+            card(Determination, 1),
+        ],
+    );
+    shared_at_round(&mut events, 3, arcanum_core::TimeOfDay::Day);
+    events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 4));
+    events.extend(city_shields(CITY, &[LEA, LEA, SAM], true));
+    events.push(Event::HeroFigurePlaced {
+        player: LEA,
+        hex: CITY,
+    });
+    events.push(Event::HeroFigurePlaced {
+        player: SAM,
+        hex: NEAR_CITY,
+    });
+    shared_tactics_with_first(&mut events, &mut rngs, SAM);
+    (events, rngs.positions())
+}
+
+/// La cité verte de la dernière cité de Conquête éclair : (2, 1), à côté de A + B.
+const SECOND_CITY_POSITION: TilePosition = TilePosition::from_lattice(2, 1);
+const SECOND_CITY: Hex = Hex::new(7, -7);
+
+/// Spec #193 : Conquête éclair à 2, manche 3 (Jour) ; la cité bleue (royaume 6) en (2, 1)
+/// conquise par Sam ; la cité verte niveau 3 (royaume 5) en A + B, défendue par le seul Minotaure,
+/// face visible, un Bouclier de Léa dessus ; Léa voisine (3, −4), Gloire 13 et niveau 3, main de
+/// `conquete-derniere-cite`, un cristal bleu et un rouge ; Léa joue la première.
+fn blitz_last_city() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::blitz_conquest(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    with_hand(&mut events, LEA, &conquest_hand());
+    shared_at_round(&mut events, 3, arcanum_core::TimeOfDay::Day);
+    // Issue privée 296 : gloire et niveau posés avec leur fin de tour, avant les tactiques.
+    events.extend(settled_progress(12, 3));
+    events.extend(crystals(&[BasicColor::Blue, BasicColor::Red]));
+    events.extend(shared_city(
+        TileId::Core(6),
+        SECOND_CITY_POSITION,
+        SECOND_CITY,
+        3,
+    ));
+    events.extend(city_shields(SECOND_CITY, &[SAM], true));
+    events.extend(shared_city(TileId::Core(5), CITY_POSITION, CITY, 3));
+    // Le Minotaure en tête de la pile brune mélangée, d'où vient un défenseur.
+    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
+    for event in &mut events {
+        if let Event::EnemyPileShuffled { color, order } = event
+            && *color == minotaur.color()
+        {
+            order.retain(|token| *token != minotaur);
+            order.insert(0, minotaur);
+        }
+    }
+    events.push(Event::DefenderPlaced {
+        token: minotaur,
+        hex: CITY,
+    });
+    events.push(Event::EnemyTokenRevealed {
+        hex: CITY,
+        token: minotaur,
+    });
+    events.extend(city_shields(CITY, &[LEA], false));
+    events.push(Event::HeroFigurePlaced {
+        player: LEA,
+        hex: NEAR_CITY,
+    });
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    (events, rngs.positions())
+}
+
+/// La suite de `conquete-eclair-derniere-cite` : Marche, assaut, le Minotaure vaincu (posé en
+/// phase d'attaque), fin du combat ; les événements produits par les actions.
+fn blitz_last_city_won() -> (GameState, Vec<Event>) {
+    let (events, _) = blitz_last_city();
+    let mut state = events.iter().fold(GameState::default(), apply);
+    let mut produced = Vec::new();
+    let mut play = |state: &mut GameState, action: Action| {
+        let new = decide(state, LEA, &action, &mut GameRngs::new(0))
+            .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"));
+        *state = new.iter().fold(state.clone(), apply);
+        produced.extend(new);
+    };
+    play(&mut state, basic(card(March, 1)));
+    play(&mut state, Action::MoveHero { to: CITY });
+    play(&mut state, Action::StartCombat);
+    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
+    for event in [
+        Event::CombatPhaseStarted {
+            player: LEA,
+            phase: arcanum_core::CombatPhase::Attack,
+        },
+        Event::EnemiesDefeated {
+            player: LEA,
+            enemies: vec![minotaur],
+            fame: u32::from(minotaur.enemy().definition().fame),
+        },
+    ] {
+        state = apply(state, &event);
+    }
+    play(&mut state, Action::EndCombat);
+    (state, produced)
 }
 
 fn prepared() -> Vec<Prepared> {
@@ -3009,6 +3230,78 @@ fn prepared() -> Vec<Prepared> {
                 assert!(state.dummy().is_some_and(|dummy| dummy.deck().is_empty()));
             },
         },
+        Prepared {
+            // Spec #193 : Conquête éclair à 4 juste après la mise en place : plateau ouvert à 4
+            // colonnes, Source de 7 dés, 7 unités, Gloire 1 et Réputation +2.
+            name: "conquete-eclair-depart",
+            rngs: Some(blitz_four().1.positions()),
+            events: blitz_four().0,
+            check: |runner| {
+                let state = runner.state();
+                let scenario = state.scenario().expect("un scénario");
+                assert_eq!(scenario.id(), ScenarioId::BlitzConquest);
+                assert_eq!(
+                    scenario.shape(),
+                    arcanum_core::MapShape::Open(arcanum_core::Columns::Four)
+                );
+                // La tuile de départ et trois tuiles de campagne (MKUE p. 14).
+                assert_eq!(state.map().tiles().count(), 4);
+                assert_eq!(state.source().len(), 7);
+                let units = state
+                    .offer(arcanum_core::Offer::Units)
+                    .iter()
+                    .filter(|card| matches!(card, arcanum_core::CommonCard::Unit(_)))
+                    .count();
+                assert_eq!(units, 7);
+                for player in state.turn_order() {
+                    assert_eq!(state.fame(*player), 1);
+                    assert_eq!(state.reputation(*player), arcanum_core::Reputation::new(2));
+                }
+            },
+        },
+        Prepared {
+            // Spec #193 : Sam peut entrer dans la cité conquise où se tient Léa.
+            name: "conquete-cite-partagee",
+            rngs: Some(shared_city_visit().1),
+            events: shared_city_visit().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.round(), 3);
+                assert_eq!(view(state, LEA).current_player, Some(SAM));
+                assert_eq!(state.figure(LEA), Some(CITY));
+                assert_eq!(state.figure(SAM), Some(NEAR_CITY));
+                assert!(state.cities()[&CITY].is_conquered());
+                let march = basic(card(March, 1));
+                let marched = decide(state, SAM, &march, &mut GameRngs::new(0))
+                    .expect("Marche jouable")
+                    .iter()
+                    .fold(state.clone(), apply);
+                assert!(
+                    legal_actions(&marched, SAM).contains(&Action::MoveHero { to: CITY }),
+                    "Sam entre dans la cité"
+                );
+            },
+        },
+        Prepared {
+            // Spec #193 : la dernière cité de Conquête éclair ; la victoire donne 1 Gloire de
+            // ligne et le bandeau du dernier tour.
+            name: "conquete-eclair-derniere-cite",
+            rngs: Some(blitz_last_city().1),
+            events: blitz_last_city().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.fame(LEA), 13);
+                assert_eq!(state.pending_level(LEA), None);
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let progress = arcanum_core::conquest_progress(state).expect("la progression");
+                assert_eq!((progress.conquered, progress.cities), (1, 2));
+                // La victoire, posée, franchit la ligne 15 : la Gloire de ligne qu'elle donne en
+                // jouant se vérifie à l'œil (règle testée dans arcanum-core, spec #193 C6).
+                let (won, _) = blitz_last_city_won();
+                assert!(won.fame(LEA) >= 15, "{}", won.fame(LEA));
+                assert_eq!(won.last_turn(), arcanum_core::LastTurn::Next);
+            },
+        },
     ]
 }
 
@@ -3149,6 +3442,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 shields: 1 + i % 3,
                 adventure_shields: i % 3,
                 conquest,
+                cities: None,
             };
             ScoreRecord {
                 game_id: GameId(format!("demo-{i:02}")),

@@ -15,7 +15,8 @@ use jiff::ZonedDateTime;
 
 use crate::new_game::{
     MAX_PLAYERS, NAME_MAX_CHARS, PlayerEntry, SEED_MAX_CHARS, active_players, dummy_hero,
-    first_free_hero, form_config, form_of, hero_taken_by, selected_player, tutorial_applies,
+    first_free_hero, form_config, form_of, hero_taken_by, selected_player, several_only,
+    tutorial_applies,
 };
 use crate::screen::ScoresBrowser;
 use crate::{
@@ -715,7 +716,7 @@ impl ClientSession {
             Command::ToggleDummy => form.dummy = !form.dummy,
             Command::ToggleTutorial => form.tutorial = !form.tutorial,
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
-            Command::ChooseScenario(scenario) => form.scenario = scenario,
+            Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,
             Command::StartNewGame => self.start(),
             // L3 : au lancement, il n'y a pas de partie où revenir.
@@ -743,7 +744,7 @@ impl ClientSession {
             NewGameStep::Scenario => {
                 let index = ScenarioId::ALL.iter().position(|s| *s == form.scenario);
                 if let Some(&scenario) = neighbour(index).and_then(|i| ScenarioId::ALL.get(i)) {
-                    form.scenario = scenario;
+                    choose_scenario(form, scenario);
                 }
             }
             NewGameStep::Hero => {
@@ -879,8 +880,20 @@ fn readable_autosave(dir: &Path) -> Option<(PathBuf, SaveSummary, bool, Option<G
 /// L'étape d'avant ou d'après, sans boucler (C18).
 /// Spec #192 (C8, L1) : 1 à 4 lignes ; une ligne ajoutée prend le premier héros libre, la
 /// dernière s'en va quand on en retire une.
+/// Spec #193 (C26) : un scénario de 2 à 4 joueurs choisi seul passe à deux, le second avec le
+/// premier héros libre.
+fn choose_scenario(form: &mut NewGameForm, scenario: ScenarioId) {
+    form.scenario = scenario;
+    if several_only(form) && form.players.len() < 2 {
+        set_player_count(form, 2);
+    }
+}
+
 fn set_player_count(form: &mut NewGameForm, count: usize) {
-    if !(1..=MAX_PLAYERS).contains(&count) || active_players(form).len() < form.players.len() {
+    if !(1..=MAX_PLAYERS).contains(&count)
+        || active_players(form).len() < form.players.len()
+        || (count == 1 && several_only(form))
+    {
         return;
     }
     form.players.truncate(count);

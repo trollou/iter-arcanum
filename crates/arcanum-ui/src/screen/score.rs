@@ -165,7 +165,10 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
             table: Some(score_table(view, standings, catalog)),
             lines: Vec::new(),
             total: String::new(),
-            outcome: None,
+            // Spec #193 (C28) : l'issue de la mission, au-dessus du tableau.
+            outcome: standings
+                .all_cities_conquered
+                .map(|all| outcome_text(all, catalog)),
             ..solo_window(first.score, reason, catalog)
         });
     }
@@ -228,6 +231,19 @@ fn score_table(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> S
             }
         },
     ));
+    // Spec #193 (C28) : les points de cités sous les Hauts Faits, dans une conquête à plusieurs.
+    if players
+        .iter()
+        .any(|standing| standing.score.cities.is_some())
+    {
+        rows.push(ScoreTableRow {
+            label: row_label(&catalog.text("score.city_points")),
+            cells: players
+                .iter()
+                .map(|standing| city_cell(standing, catalog))
+                .collect(),
+        });
+    }
     rows.push(ScoreTableRow {
         label: row_label(&catalog.text("score.total")),
         cells: players
@@ -244,31 +260,68 @@ fn score_table(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> S
     }
 }
 
+/// « +3 » ou « −3 », le bonus d'un titre.
+fn signed(bonus: i64) -> String {
+    if bonus > 0 {
+        format!("+{bonus}")
+    } else {
+        format!("\u{2212}{}", bonus.unsigned_abs())
+    }
+}
+
+/// « 14 », ou « 14 (titre +5) » avec un titre.
+fn with_title(points: &str, bonus: Option<i64>, catalog: &Catalog) -> String {
+    match bonus {
+        Some(bonus) => catalog.format(
+            "score.title_bonus",
+            &[("points", points), ("bonus", &signed(bonus))],
+        ),
+        None => points.to_string(),
+    }
+}
+
+/// Spec #193 (C28) : « Seigneur de 2, contributeur de 0 : 14 (titre +5) », le libellé de la ligne
+/// sans son titre « Cités » ni les parenthèses de son détail.
+fn city_cell(standing: &PlayerStanding, catalog: &Catalog) -> String {
+    let cities = standing.score.cities.unwrap_or_default();
+    let points = with_title(&cities.points().to_string(), standing.city_title, catalog);
+    let line = catalog.format(
+        "score.city_points",
+        &[
+            ("leader", &cities.leader.to_string()),
+            ("contributor", &cities.contributor.to_string()),
+            ("points", &points),
+        ],
+    );
+    let detail = line.split_once('(').map_or(line.as_str(), |(_, rest)| rest);
+    detail.replacen(')', "", 1)
+}
+
 /// « 3 », ou « 3 (titre +3) » quand le joueur a le titre de ce Haut Fait.
 fn achievement_cell(
     standing: &PlayerStanding,
     achievement: Achievement,
     catalog: &Catalog,
 ) -> String {
-    let points = standing.score.points(achievement).to_string();
-    match standing
+    let bonus = standing
         .titles
         .iter()
         .find(|(title, _)| *title == achievement)
-    {
-        Some((_, bonus)) => {
-            let bonus = if *bonus > 0 {
-                format!("+{bonus}")
-            } else {
-                format!("\u{2212}{}", bonus.unsigned_abs())
-            };
-            catalog.format(
-                "score.title_bonus",
-                &[("points", &points), ("bonus", &bonus)],
-            )
-        }
-        None => points,
-    }
+        .map(|(_, bonus)| *bonus);
+    with_title(
+        &standing.score.points(achievement).to_string(),
+        bonus,
+        catalog,
+    )
+}
+
+/// « Mission accomplie ! » ou « Mission échouée… » (spec 064).
+fn outcome_text(all_conquered: bool, catalog: &Catalog) -> String {
+    catalog.text(if all_conquered {
+        "score.outcome.success"
+    } else {
+        "score.outcome.failure"
+    })
 }
 
 /// La fenêtre de fin du solo (spec 063).
@@ -281,13 +334,9 @@ fn solo_window(score: FinalScore, reason: GameEndReason, catalog: &Catalog) -> S
             GameEndReason::LastRound => "score.reason.last_round",
             GameEndReason::AllCitiesConquered => "score.reason.all_cities_conquered",
         }),
-        outcome: score.conquest.map(|conquest| {
-            catalog.text(if conquest.all_conquered {
-                "score.outcome.success"
-            } else {
-                "score.outcome.failure"
-            })
-        }),
+        outcome: score
+            .conquest
+            .map(|conquest| outcome_text(conquest.all_conquered, catalog)),
         lines,
         total: catalog.format("score.total", &[("score", &score.total().to_string())]),
         // « Variante solo » ne convient pas à Conquête en solitaire, qui n'en est pas une.

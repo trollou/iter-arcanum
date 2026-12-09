@@ -134,7 +134,11 @@ pub(in crate::engine) fn new_round_events(
     }
     events.push(Event::SourceRolled {
         // Les joueurs réels plus 2, comme à la mise en place (MKUE p. 3).
-        dice: roll_source(source_size(state.players.len()), rngs.rng(RngUsage::Source)),
+        // Spec #193 : un de plus en Conquête éclair (MKUE p. 19).
+        dice: roll_source(
+            source_size(state.players.len()) + blitz_extra(state),
+            rngs.rng(RngUsage::Source),
+        ),
     });
     events.extend(refreshed_offers(state));
     for &id in &players {
@@ -230,7 +234,7 @@ fn refreshed_offers(state: &GameState) -> Vec<Event> {
         .tiles()
         .any(|(_, tile)| matches!(tile, TileId::Core(_)));
     let elite = core_revealed && state.scenario.is_some_and(|s| s.elite_units());
-    for slot in 0..unit_offer_size(state.players.len()) {
+    for slot in 0..unit_offer_size(state.players.len()) + blitz_extra(state) {
         // Compendium, *Silver Units* S1 : on commence par une élite ; L2 : une régulière si la
         // pioche d'élite est vide.
         let wanted = if elite && slot % 2 == 0 {
@@ -440,4 +444,11 @@ pub(in crate::engine) fn meditation_events(
     );
     events.insert(1, Event::DeckReshuffled { player, order });
     Ok(events)
+}
+
+/// Spec #193 : le dé et l'unité de plus de Conquête éclair (MKUE p. 19 ; FAQ p1).
+fn blitz_extra(state: &GameState) -> usize {
+    state
+        .scenario
+        .map_or(0, |scenario| scenario.blitz().extra())
 }

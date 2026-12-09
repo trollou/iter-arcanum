@@ -84,6 +84,9 @@ BasicColor:
   - Blue
   - White
   - Green
+BlitzRule:
+  - None
+  - Blitz
 BoostTarget:
   card: CardId
   option: u8
@@ -528,6 +531,9 @@ Event:
   - FameGained:
       player: PlayerId
       fame: u32
+  - LineFameGained:
+      player: PlayerId
+      fame: u32
   - LastTurnAnnounced:
       player: PlayerId
   - CommonDeckShuffled:
@@ -869,6 +875,7 @@ FinalScoring:
   - AchievementsWithoutTitles
   - SoloConquest
   - AchievementsWithTitles
+  - CompetitiveConquest
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -965,6 +972,7 @@ Scenario:
   dummy: DummyRule
   cities: CityRule
   spells: SpellSet
+  blitz: BlitzRule
 ScenarioEnd:
   - RoundLimit
   - CityRevealed
@@ -973,6 +981,8 @@ ScenarioId:
   - Sandbox
   - FirstReconnaissance
   - SoloConquest
+  - BlitzConquest
+  - FullConquest
 SidewaysEffect:
   - Move
   - Influence
