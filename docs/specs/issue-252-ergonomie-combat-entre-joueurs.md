@@ -104,7 +104,9 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
 - **C2** — Le **bouton principal** du bandeau est le bouton de l'étape, celui de `DuelScreen::resolve` aujourd'hui
   (« Valider l'attaque », « Passer », « Valider la parade », « Ne pas parer ») ou, à l'assignation, « Terminer (n
   perdu(s)) » ; Entrée le déclenche, sauf « Terminer » tant qu'une cible reste abordable (perdre des dégâts se
-  choisit à la souris) (`action_banner_main_button_and_enter`). P4.
+  choisit à la souris) (`action_banner_main_button_and_enter`). Comme partout dans le jeu, la touche se dit dans
+  l'infobulle du bouton (« Entrée », `shortcut_button`, spec 071), pas dans son libellé ; la maquette l'écrivait dans le
+  bouton, à ne pas reprendre. P4.
 - **C3** — Tant que l'écran du combat entre joueurs est affiché (résultat compris, C25), le bouton « Finir le
   tour… » n'est pas dans le panneau de droite ; « Offres… » reste (`no_end_turn_button_on_duel_screen`). P5.
 - **C4** — « Passer » dit sa suite quand l'autre vient de passer (`DuelView::passes` = 1) : « Passer (fin des
