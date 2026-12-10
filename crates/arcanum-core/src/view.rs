@@ -1,7 +1,7 @@
 use std::collections::BTreeMap;
 
 use crate::city::CityState;
-use crate::combat::{PlayMoment, is_playable_now};
+use crate::combat::{PlayMoment, is_playable_now, spell_enemy_targets};
 use crate::engine::{after_forced_withdrawal, forced_withdrawal_path, wings_of_night_castable};
 use crate::exploration::removed_counts;
 use crate::{
@@ -406,6 +406,33 @@ impl PlayerView {
     /// (issue privée 111), pour que l'écran montre aussi les effets renforcés faute de mana.
     pub fn is_playable_now(&self, effect: Effect) -> bool {
         self.is_option_playable_now(effect, &[])
+    }
+
+    /// Les ennemis que viserait maintenant un sort de `color` dont l'option a ces points et pose ces
+    /// modificateurs (spec 054) : les cibles des actions légales, pour que l'écran dise pourquoi un
+    /// sort qui vise un ennemi reste grisé (issue #207). Vide hors combat et contre un joueur.
+    pub fn spell_targets(
+        &self,
+        effect: Effect,
+        modifiers: &[ModifierKind],
+        color: BasicColor,
+    ) -> Vec<EnemyToken> {
+        let Some(combat) = self
+            .combat
+            .as_ref()
+            .filter(|combat| !combat.ended && combat.duel.is_none())
+        else {
+            return Vec::new();
+        };
+        let kinds: Vec<crate::EnemyModifierKind> = modifiers
+            .iter()
+            .filter_map(|kind| match *kind {
+                ModifierKind::OnTargetEnemy(kind) => Some(kind),
+                ModifierKind::OnTargetEnemyByFortification { plain, .. } => Some(plain),
+                _ => None,
+            })
+            .collect();
+        spell_enemy_targets(combat, &kinds, effect == Effect::DestroyEnemy, color)
     }
 
     /// Vrai si l'offre d'unités a une unité (spec 057).
