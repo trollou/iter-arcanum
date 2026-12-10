@@ -335,7 +335,7 @@ fn flipped_line(
 #[test]
 fn turn_order_card_shows_flipped_token() {
     let state = duel_on(PLAIN, true);
-    let line = Some("Jeton retourné : passe son prochain tour".to_string());
+    let line = Some("Défense complète : passe son prochain tour".to_string());
     assert_eq!(flipped_line(&state, A, B), line);
     assert_eq!(flipped_line(&state, B, B), line);
     assert_eq!(flipped_line(&state, A, A), None);

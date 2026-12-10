@@ -94,6 +94,7 @@ pub(super) fn hand_over_screen(
             &[("name", &display_name(view, player, catalog))],
         ),
         hint: catalog.text("hand_over.hint"),
+        since: Vec::new(),
         reveal: Button {
             label: catalog.text("hand_over.reveal"),
             command: Command::RevealHand,

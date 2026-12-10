@@ -30,6 +30,7 @@ pub(super) fn player_fame(view: &PlayerView, catalog: &Catalog) -> crate::IconVa
 /// « Défausse : 2 carte(s) », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24, C36).
 pub(super) fn discard_button(view: &PlayerView, catalog: &Catalog) -> PurchaseButton {
     PurchaseButton {
+        primary: false,
         card: None,
         label: catalog.format(
             "discard.count",
@@ -187,6 +188,7 @@ pub(super) fn bottom_buttons(
     if let Some(prompt) = state.end_turn_prompt {
         return vec![
             PurchaseButton {
+                primary: false,
                 card: None,
                 label: prompt.cancel.label.clone(),
                 command: Some(prompt.cancel.command),
@@ -194,6 +196,7 @@ pub(super) fn bottom_buttons(
                 shortcut: shortcut_label(Shortcut::Cancel, catalog),
             },
             PurchaseButton {
+                primary: false,
                 card: None,
                 label: prompt.confirm.label.clone(),
                 command: prompt.confirm_enabled.then_some(prompt.confirm.command),
@@ -212,6 +215,7 @@ pub(super) fn bottom_buttons(
         None
     };
     let mut buttons = vec![PurchaseButton {
+        primary: false,
         card: None,
         label: catalog.text("offers.button"),
         command: offers_reason.is_none().then_some(Command::OpenOffers),
@@ -223,6 +227,7 @@ pub(super) fn bottom_buttons(
         && let Some(button) = prompt.buttons.first()
     {
         buttons.push(PurchaseButton {
+            primary: false,
             card: None,
             label: catalog.text("round.announce.button_short"),
             command: Some(button.command),
@@ -232,6 +237,7 @@ pub(super) fn bottom_buttons(
     }
     if let Some(button) = state.attack_player {
         buttons.push(PurchaseButton {
+            primary: false,
             card: None,
             label: button.label.clone(),
             command: Some(button.command),
@@ -246,6 +252,7 @@ pub(super) fn bottom_buttons(
     }
     buttons.push(match state.end_turn {
         Some(button) => PurchaseButton {
+            primary: false,
             card: None,
             label: button.label.clone(),
             command: Some(button.command),
@@ -253,6 +260,7 @@ pub(super) fn bottom_buttons(
             shortcut: button.shortcut.clone(),
         },
         None => PurchaseButton {
+            primary: false,
             card: None,
             label: catalog.text("end_turn.button"),
             command: None,

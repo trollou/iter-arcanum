@@ -899,6 +899,8 @@ pub struct HandOver {
     pub hero: Option<arcanum_core::Hero>,
     pub title: String,
     pub hint: String,
+    /// Spec #252 (C36) : les phrases d'historique du combat depuis le dernier coup du joueur.
+    pub since: Vec<String>,
     pub reveal: Button,
 }
 
@@ -1009,6 +1011,8 @@ pub struct PurchaseButton {
     pub card: Option<super::OfferCardView>,
     /// « E » pour l'offrande à l'autel (spec 071, C21) ; `None` sans touche.
     pub shortcut: Option<String>,
+    /// Spec #252 (C39) : mis en avant, comme le bouton principal d'une fenêtre.
+    pub primary: bool,
 }
 
 /// Fenêtre de choix (spec #20) : seulement les cartes à prendre maintenant, en cartes hors zone,

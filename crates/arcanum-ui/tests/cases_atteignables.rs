@@ -349,6 +349,7 @@ fn cost_badge_leaves_other_players_figure_visible() {
         hero: Hero::Arythea,
         figure: Some(target),
         label: "Léa (Arythea)".into(),
+        stop_warning: None,
     }];
     let screen = board_screen(
         &BoardInput {

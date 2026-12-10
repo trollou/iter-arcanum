@@ -71,6 +71,8 @@ pub struct BoardPlayer {
     pub figure: Option<Hex>,
     /// « Sam (Tovak) », dans l'infobulle de sa case.
     pub label: String,
+    /// Spec #252 (C38) : ce qu'un arrêt sur sa case entraîne, en Conquête ; `None` sinon.
+    pub stop_warning: Option<String>,
 }
 
 /// Spec #192 (C21) : les autres joueurs de la vue, pour leurs figurines, drapeaux et infobulles.
@@ -83,6 +85,7 @@ pub fn board_players(view: &arcanum_core::PlayerView, catalog: &Catalog) -> Vec<
                 hero: other.hero?,
                 figure: other.figure,
                 label: crate::screen::name_with_hero(view, other.player, catalog),
+                stop_warning: None,
             })
         })
         .collect()

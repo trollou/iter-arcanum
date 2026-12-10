@@ -1271,3 +1271,153 @@ fn result_blocks_game_actions() {
     assert_eq!(shown_result(&session), None);
     assert_eq!(session.runner().log().len(), before);
 }
+
+/// Le bandeau de passage montré par la session : sa consigne et son résumé.
+#[track_caller]
+fn hand_over_of(session: &GameSession) -> (String, Vec<String>) {
+    let hand_over = session
+        .screen(&french())
+        .hand_over
+        .expect("bandeau de passage");
+    (hand_over.hint, hand_over.since)
+}
+
+// C35, C37 — le bandeau de passage situe le joueur dans le combat : attaqué, puis la consigne de
+// son étape, puis le combat fini ; hors combat, inchangé.
+#[test]
+fn hand_over_situates_duel() {
+    let mut session = session_on_b();
+    assert_eq!(
+        hand_over_of(&session),
+        (french().text("hand_over.hint"), Vec::new()),
+        "C37 : hors combat"
+    );
+    reveal(&mut session);
+    play(&mut session, &attack_b());
+    assert_eq!(
+        hand_over_of(&session).0,
+        "Léa vous attaque : choisissez votre défense."
+    );
+    turn(&mut session, &attend(true));
+    turn(&mut session, &Action::PassDuelAttack);
+    assert_eq!(session.hand_over(), Some(A));
+    assert_eq!(
+        hand_over_of(&session).0,
+        "Combat contre Sam : attaquez à distance ou de siège, ou passez."
+    );
+    let mut session = session_drawn_by_a(true);
+    close_result(&mut session);
+    assert_eq!(session.hand_over(), Some(B));
+    assert_eq!(hand_over_of(&session).0, "Combat contre Léa : fini.");
+}
+
+// C36 — MKUE p. 13, 2 : Sam, après l'assignation de Léa qui lui passe la main, lit ce qui s'est
+// passé depuis son dernier coup (sa parade, nulle).
+#[test]
+fn hand_over_summarizes_since_last_move() {
+    let mut session = session_in_melee(true);
+    if session.hand_over().is_some() {
+        reveal(&mut session);
+    }
+    assert_eq!(session.screen_player(), A);
+    for _ in 0..3 {
+        let sideways = session
+            .legal_actions()
+            .into_iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(SidewaysEffect::Attack),
+                        ..
+                    }
+                )
+            })
+            .expect("une carte de côté");
+        play(&mut session, &sideways);
+    }
+    confirm(&mut session);
+    confirm(&mut session);
+    assert_eq!(session.screen_player(), A);
+    turn(&mut session, &assign(DuelTarget::Hero));
+    turn(&mut session, &Action::EndDuelDamage);
+    assert_eq!(session.hand_over(), Some(B));
+    assert_eq!(
+        hand_over_of(&session).1,
+        vec![
+            "Léa blesse Sam (2 dégâts) : 1 Blessure".to_string(),
+            "1 dégât(s) perdu(s)".to_string(),
+        ]
+    );
+}
+
+/// Les lignes de l'infobulle de `hex` pour le joueur dont c'est le tour, autres joueurs compris.
+fn hover_of(state: &GameState, hex: arcanum_core::Hex) -> Vec<String> {
+    use arcanum_ui::{BoardCamera, board_players, board_screen, hex_center};
+    use eframe::egui::{Pos2, Rect, pos2, vec2};
+    let player = arcanum_core::pending_decision(state)
+        .expect("une décision")
+        .player;
+    let seen = view(state, player);
+    let legal = legal_actions(state, player);
+    let catalog = french();
+    let others = board_players(&seen, &catalog);
+    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0));
+    let camera = BoardCamera {
+        center: Pos2::ZERO,
+        zoom: 30.0,
+    };
+    let cursor = Some(camera.to_screen(area, hex_center(hex)));
+    board_screen(
+        &arcanum_ui::BoardInput {
+            others: &others,
+            ..support::board_input(&seen, &legal, camera, area, cursor)
+        },
+        &catalog,
+    )
+    .hover_lines
+}
+
+// C38 — MKUE p. 18 et 19 : en Conquête, l'infobulle de la case de Sam prévient du combat, ou de
+// la retraite forcée si Sam passe son prochain tour ; en Première reconnaissance, rien.
+#[test]
+fn hover_warns_player_combat() {
+    let fight = "⚔ Combat contre Sam si vous vous arrêtez ici";
+    let skip = "Sam passe son prochain tour : retraite forcée si vous vous arrêtez ici";
+    let posed = |scenario: Scenario| {
+        let state = placed(&start(scenario), B, PLAIN);
+        move_points(&state, 2)
+    };
+    let state = posed(Scenario::blitz_conquest());
+    let lines = hover_of(&state, PLAIN);
+    assert!(lines.iter().any(|line| line == fight), "{lines:?}");
+    assert!(!lines.iter().any(|line| line == skip), "{lines:?}");
+    let flipped = arcanum_core::apply(
+        state.clone(),
+        &arcanum_core::Event::RoundOrderTokenFlipped { player: B },
+    );
+    let lines = hover_of(&flipped, PLAIN);
+    assert!(lines.iter().any(|line| line == skip), "{lines:?}");
+    assert!(!lines.iter().any(|line| line == fight), "{lines:?}");
+    let lines = hover_of(&posed(Scenario::first_reconnaissance()), PLAIN);
+    assert!(
+        !lines
+            .iter()
+            .any(|line| line.contains("si vous vous arrêtez ici")),
+        "{lines:?}"
+    );
+}
+
+// C39 — « Attaquer Sam » est le bouton mis en avant du panneau de droite, et lui seul.
+#[test]
+fn attack_player_button_is_primary() {
+    let buttons = screen_of(&a_on_b(), A).bottom_buttons;
+    let primary: Vec<&str> = buttons
+        .iter()
+        .filter(|button| button.primary)
+        .map(|button| button.label.as_str())
+        .collect();
+    assert_eq!(primary, vec!["Attaquer Sam"]);
+    let others = screen_of(&start(Scenario::blitz_conquest()), A).bottom_buttons;
+    assert!(others.iter().all(|button| !button.primary));
+}
