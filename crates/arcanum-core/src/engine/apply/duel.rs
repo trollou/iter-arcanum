@@ -68,6 +68,7 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             points,
             source,
         } => {
+            let strong = strong_source(state, player, source);
             if let Some(duel) = state.duel.as_mut() {
                 for contribution in &mut duel.contributions {
                     if contribution.unit == unit {
@@ -85,7 +86,7 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
                     unit,
                     points,
                     source,
-                    strong: false,
+                    strong,
                 });
             }
             // La parade en cours suit l'attaque baissée.
@@ -321,52 +322,76 @@ fn unit_affected(
     change: DuelUnitChange,
     source: ModifierSource,
 ) {
+    let strong = strong_source(state, owner, source);
     let Some(duel) = state.duel.as_mut() else {
         return;
     };
-    duel.history.push(DuelRecord::UnitAffected {
-        owner,
-        unit,
-        change,
-        source,
-        strong: false,
-        armor: 0,
-    });
-    if change == DuelUnitChange::Wounded {
-        return;
-    }
-    let index = match duel
-        .unit_changes
-        .iter()
-        .position(|changes| changes.owner == owner && changes.unit == unit)
-    {
-        Some(index) => index,
-        None => {
-            duel.unit_changes.push(crate::DuelUnitChanges {
-                owner,
-                unit,
-                armor_reduction: 0,
-                resistances_lost: false,
-                lost: Vec::new(),
-                fortification_lost: false,
-            });
-            duel.unit_changes.len() - 1
-        }
-    };
-    let changes = &mut duel.unit_changes[index];
-    match change {
-        DuelUnitChange::ArmorReduced(by) => {
-            changes.armor_reduction = changes.armor_reduction.saturating_add(by)
-        }
-        DuelUnitChange::ResistancesLost => changes.resistances_lost = true,
-        DuelUnitChange::ResistanceLost(resistance) => {
-            if !changes.lost.contains(&resistance) {
-                changes.lost.push(resistance);
+    if change != DuelUnitChange::Wounded {
+        let index = match duel
+            .unit_changes
+            .iter()
+            .position(|changes| changes.owner == owner && changes.unit == unit)
+        {
+            Some(index) => index,
+            None => {
+                duel.unit_changes.push(crate::DuelUnitChanges {
+                    owner,
+                    unit,
+                    armor_reduction: 0,
+                    resistances_lost: false,
+                    lost: Vec::new(),
+                    fortification_lost: false,
+                });
+                duel.unit_changes.len() - 1
             }
+        };
+        let changes = &mut duel.unit_changes[index];
+        match change {
+            DuelUnitChange::ArmorReduced(by) => {
+                changes.armor_reduction = changes.armor_reduction.saturating_add(by)
+            }
+            DuelUnitChange::ResistancesLost => changes.resistances_lost = true,
+            DuelUnitChange::ResistanceLost(resistance) => {
+                if !changes.lost.contains(&resistance) {
+                    changes.lost.push(resistance);
+                }
+            }
+            DuelUnitChange::FortificationLost => changes.fortification_lost = true,
+            DuelUnitChange::Wounded => {}
         }
-        DuelUnitChange::FortificationLost => changes.fortification_lost = true,
-        DuelUnitChange::Wounded => {}
     }
+    // L'armure après le changement, pour l'historique (C31).
+    let armor = crate::duel::unit_armor(state, owner, unit);
+    if let Some(duel) = state.duel.as_mut() {
+        duel.history.push(DuelRecord::UnitAffected {
+            owner,
+            unit,
+            change,
+            source,
+            strong,
+            armor,
+        });
+    }
+}
+
+/// Spec #228 (C31) : la carte source jouée renforcée par l'adversaire de `owner` (Tornade, Frisson
+/// fatal), lue dans sa zone de jeu, pour que l'historique la nomme.
+fn strong_source(state: &GameState, owner: PlayerId, source: ModifierSource) -> bool {
+    let ModifierSource::Card(card) = source else {
+        return false;
+    };
+    let Some(duel) = state.duel.as_ref() else {
+        return false;
+    };
+    let other = if owner == duel.aggressor {
+        duel.defender
+    } else {
+        duel.aggressor
+    };
+    state
+        .play_area(other)
+        .iter()
+        .any(|played| played.card == card && played.play.is_strong())
 }
 
 fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {

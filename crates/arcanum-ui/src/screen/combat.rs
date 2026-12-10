@@ -12,8 +12,6 @@ pub struct CombatChoice {
     /// Dans l'ordre où ils ont été cochés, par leur jeton (spec 044).
     pub targets: Vec<EnemyToken>,
     pub viewing_board: bool,
-    /// Spec #228 (C28) : les unités de l'autre joueur cochées comme cibles des effets.
-    pub duel_targets: Vec<UnitCard>,
 }
 
 /// L'écran de combat, déjà traduit.

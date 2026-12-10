@@ -98,6 +98,8 @@ pub struct GameSession {
     mode: ScreenMode,
     /// Ennemis cochés et « Voir le plateau » pendant le combat (spec 031).
     combat: CombatChoice,
+    /// Spec #228 (C28) : les unités de l'autre joueur cochées comme cibles des effets.
+    duel_targets: Vec<arcanum_core::UnitCard>,
     /// Dossier des sauvegardes (spec 024) ; sans dossier, sauvegarder échoue proprement.
     saves_dir: Option<PathBuf>,
     /// Horloge du nom et du résumé des sauvegardes ; fixée par les tests.
@@ -173,6 +175,7 @@ impl GameSession {
             phase: Phase::Playing,
             mode: ScreenMode::Normal,
             combat: CombatChoice::default(),
+            duel_targets: Vec::new(),
             saves_dir: None,
             clock: ZonedDateTime::now,
             notice: None,
@@ -767,7 +770,17 @@ impl GameSession {
             Phase::Finished => ScreenPhase::Finished,
             Phase::Stopped => ScreenPhase::Stopped,
         };
-        let mut screen = game_screen(&self.view(), phase, &self.mode, catalog);
+        let view = self.view();
+        let mut screen = game_screen(&view, phase, &self.mode, catalog);
+        // Spec #228 (C28) : les cibles cochées des effets.
+        if let Some(duel) = &mut screen.duel {
+            duel.effect_targets = crate::duel_effect_targets(
+                &view,
+                &self.legal_actions(),
+                &self.duel_targets,
+                catalog,
+            );
+        }
         // Spec 063 : fermée, la fenêtre de fin laisse le bouton qui la rouvre.
         if self.score_closed && screen.score_window.take().is_some() {
             screen.reopen_score = Some(reopen_score_button(catalog));
@@ -945,12 +958,15 @@ impl GameSession {
 
     /// Les actions dont l'écran se construit : sous une explication, celles du moteur, pour que la
     /// cible soit dessinée comme après « Compris » ; ses boutons n'agissent pas (spec #157, C6).
+    /// Spec #228 (C28) : une action contre les unités cochées s'y montre comme l'action qu'elle
+    /// enveloppe, à la même place.
     fn shown_actions(&self) -> Vec<Action> {
-        if self.explanation.is_some() {
+        let legal = if self.explanation.is_some() {
             self.engine_legal_actions()
         } else {
             self.legal_actions()
-        }
+        };
+        crate::duel_shown_actions(&legal, &self.duel_targets)
     }
 
     /// Spec #157, C6 : sous une explication, seules la bulle et les commandes qui ne jouent pas
@@ -1032,6 +1048,7 @@ impl GameSession {
                 }
                 self.mode = ScreenMode::Normal;
                 self.combat.targets.clear();
+                self.duel_targets.clear();
                 if matches!(self.notice, Some(Notice::Saved(_))) {
                     self.notice = None;
                 }
@@ -1053,6 +1070,7 @@ impl GameSession {
             Command::Undo => {
                 if !self.in_mode() && !self.guided() && self.runner.undo().is_ok() {
                     self.log_epoch += 1;
+                    self.duel_targets.clear();
                     self.phase = Phase::Playing;
                     self.notice = None;
                     // L6 : la figurine est aussitôt sur sa case.
@@ -1089,8 +1107,8 @@ impl GameSession {
                     choice.picks.enemies = toggled(choice.picks.enemies, enemy);
                 }
             }
-            // Spec #228 (C28) : skeleton.
-            Command::ToggleDuelTarget(_) => {}
+            // Spec #228 (C28) : les unités de l'autre joueur visées par les effets se cochent.
+            Command::ToggleDuelTarget(unit) => toggle(&mut self.duel_targets, unit),
             Command::ToggleCastUnit(unit) => {
                 if let ScreenMode::Casting(choice) = &mut self.mode {
                     choice.picks.units = toggled(choice.picks.units, unit);

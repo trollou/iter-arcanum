@@ -4,8 +4,8 @@
 use eframe::egui::{self, Color32, Frame};
 
 use super::IterArcanumApp;
-use super::widgets::{enabled_shortcut_button, shortcut_button};
-use crate::{Command, DuelFighter, DuelScreen};
+use super::widgets::{enabled_shortcut_button, shortcut_button, toggle_button};
+use crate::{Command, DiscardToggle, DuelFighter, DuelScreen, plain_text};
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
@@ -96,8 +96,37 @@ impl IterArcanumApp {
                 if let Some(attack) = &duel.attack {
                     ui.label(egui::RichText::new(attack).strong());
                 }
+                // Spec #228 (C30) : les parts annulées de l'attaque.
+                for line in &duel.cancelled {
+                    ui.label(egui::RichText::new(line).weak());
+                }
                 if !duel.cards.is_empty() {
                     ui.add(egui::Label::new(duel.cards.join(", ")).wrap());
+                }
+                // Spec #228 (C28) : les unités de l'autre que visent les effets, à cocher.
+                if !duel.effect_targets.is_empty() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(self.catalog.text("combat.target"));
+                        for toggle in &duel.effect_targets {
+                            let shown = DiscardToggle {
+                                // Le repère d'armure devient son nom : « (Armure 4) ».
+                                label: plain_text(
+                                    &toggle.label.replace(
+                                        "[[armor]]",
+                                        &format!(
+                                            "{} ",
+                                            self.catalog.text(crate::Icon::Armor.name_key())
+                                        ),
+                                    ),
+                                    &self.catalog,
+                                ),
+                                ..toggle.clone()
+                            };
+                            if let Some(command) = toggle_button(ui, &shown) {
+                                clicked = Some(command);
+                            }
+                        }
+                    });
                 }
                 if let Some(reduction) = &duel.reduction {
                     ui.label(reduction);
