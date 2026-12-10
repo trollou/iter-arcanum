@@ -35,8 +35,14 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool) -> SoundSituation {
 /// Issue #209 : l'issue du combat de la vue, pour le jingle de fin de combat ; une victoire sans
 /// combat ou sans ennemi (combat entre joueurs).
 pub fn combat_outcome(view: Option<&PlayerView>) -> Outcome {
-    let _ = view;
-    Outcome::Victory
+    let lost = view
+        .and_then(|view| view.combat.as_ref())
+        .is_some_and(|combat| combat.enemies.iter().any(|enemy| !enemy.defeated));
+    if lost {
+        Outcome::Defeat
+    } else {
+        Outcome::Victory
+    }
 }
 
 /// Spec #17 (Q4) : les boutons cliqués dans une image, lus dans les sorties d'egui. Ni les

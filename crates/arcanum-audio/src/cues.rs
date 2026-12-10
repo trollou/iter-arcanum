@@ -6,10 +6,11 @@ use crate::{Cue, Outcome, SoundSituation};
 
 /// L'effet d'un événement entendu par le joueur de l'écran (`listener`, spec #192, C22), s'il en a un, et combien de fois il compte
 /// (une fois, sauf les cartes retournées par le fantôme, spec #21, C13). `situation` porte l'issue
-/// de la partie pour le jingle de fin (C29).
+/// de la partie pour le jingle de fin (C29), `combat` celle du combat (issue #209).
 pub(crate) fn cue_of(
     event: &PlayerEvent,
     situation: SoundSituation,
+    combat: Outcome,
     listener: PlayerId,
 ) -> Option<(Cue, usize)> {
     use PlayerEvent as E;
@@ -38,7 +39,13 @@ pub(crate) fn cue_of(
         E::EnemiesDefeated { player, .. } | E::EnemyDestroyed { player, .. } => {
             (Some(*player), Cue::EnemyDefeated)
         }
-        E::CombatEnded { player } => (Some(*player), Cue::CombatEnd),
+        E::CombatEnded { player } => (
+            Some(*player),
+            match combat {
+                Outcome::Victory => Cue::CombatEnd,
+                Outcome::Defeat => Cue::CombatLost,
+            },
+        ),
         // Un sort joué de côté n'est pas lancé.
         E::CardPlayed {
             player, card, play, ..

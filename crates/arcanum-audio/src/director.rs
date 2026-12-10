@@ -113,7 +113,7 @@ impl AudioDirector {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
         for (cue, count) in events
             .iter()
-            .filter_map(|event| cue_of(event, situation, self.listener))
+            .filter_map(|event| cue_of(event, situation, self.combat, self.listener))
         {
             *heard.entry(cue).or_default() += count;
         }

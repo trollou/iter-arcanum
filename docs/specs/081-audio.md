@@ -136,7 +136,8 @@ arcanum-ui ──► arcanum-audio ──► arcanum-core
 | `Miss` (souffle dans le vide) | `AttackFailed`, `BlockFailed` | Attaque ou parade ratée. |
 | `Wound` (cri étouffé) | `WoundsTaken`, `WoundFromCard`, `UnitWounded` | Une seule fois par image, même si plusieurs ennemis blessent. |
 | `EnemyDefeated` (coup et chute) | `EnemiesDefeated`, `EnemyDestroyed` | |
-| `CombatEnd` (fin de combat) | `CombatEnded` | |
+| `CombatEnd` (fin de combat) | `CombatEnded`, tous les ennemis vaincus | |
+| `CombatLost` (échec en fin de combat, issue #209) | `CombatEnded`, un ennemi invaincu dans le combat de la vue | |
 | `Spell` (sort lancé) | `CardPlayed` dont la carte est un sort (`CardId::card().is_spell()`) | Effet de base ou renforcé, même son. |
 | `Conquest` (fanfare courte) | `SiteConquered`, `CityConquered` | |
 | `LevelUp` (fanfare de niveau) | `LevelGained` | |
