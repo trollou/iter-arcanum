@@ -160,7 +160,7 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
 - **C17** — Colonnes enrichies (`DuelFighter`), tout étant public : « Agresseur » pour l'agresseur, défense choisie
   pour le défenseur (« Défense
   complète », `duel.full` / `duel.partial`), Blessures reçues dans ce combat (« Blessures reçues : 1 », comptées dans l'historique), cartes en main
-  (« Main : 3 »), Gloire et niveau (« Gloire 1 · niveau 1 »), unités en texte normal avec blessure et résistances
+  (« Main : 3 »), Gloire et niveau avec l'icône de la Gloire, comme l'armure (« [[fame]]Gloire 1 · niveau 1 »), unités en texte normal avec blessure et résistances
   (`DuelUnitView::resistances`) (`fighter_columns_show_public_state`). P10.
 - **C18** — Une unité blessée dans le combat n'est plus une cible (moteur, spec #194) mais reste dans la colonne de
   son joueur, « Blessée (1) » (`wounded_unit_stays_in_column`).
@@ -192,7 +192,7 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
 ### Lot D : une vraie fin de combat (fil 4)
 
 - **C25** — Le combat fini, l'écran du combat montre, à la place de l'échange, le **panneau de résultat**
-  (`DuelScreen::result`) : titre « Léa l'emporte » ou « Nul », puis une ligne par conséquence : « Léa : +5 gloire »
+  (`DuelScreen::result`) : titre « Léa l'emporte » ou « Nul », puis une ligne par conséquence : « Léa : +5 [[fame]]Gloire »
   (absente à 0), « Léa : 1 Blessure reçue », « Sam : aucune Blessure », « Unité blessée : Golems gardiens (Sam) », « Artefact
   volé par Léa : Anneau de rubis », « Sam part sur la case voisine : Forêt » ou « Léa revient sur sa case de départ »
   (ou « Léa reste sur la case : retraite forcée à la fin du tour »), « Léa prend la forteresse de Sam » (case du combat qui est une forteresse,
@@ -324,7 +324,7 @@ Clés nouvelles (fr, en). « (s) » après un nombre, selon l'usage du projet.
 | `duel.fighter.aggressor` | Agresseur | Aggressor |
 | `duel.fighter.wounds` | Blessures reçues : {count} | Wounds taken: {count} |
 | `duel.fighter.hand` | Main : {count} | Hand: {count} |
-| `duel.fighter.fame` | Gloire {fame} · niveau {level} | Fame {fame} · level {level} |
+| `duel.fighter.fame` | [[fame]]Gloire {fame} · niveau {level} | [[fame]]Fame {fame} · level {level} |
 | `duel.history.attended_full` | {name} choisit la défense complète | {name} chooses full defense |
 | `duel.history.attended_partial` | {name} choisit la défense partielle | {name} chooses partial defense |
 | `duel.history.attack_ranged` | {name} attaque à distance : {points} | {name} attacks at range: {points} |
@@ -349,7 +349,7 @@ Clés nouvelles (fr, en). « (s) » après un nombre, selon l'usage du projet.
 | `duel.outcome.stay` | Nul : {name} reste sur la case, retraite forcée à la fin du tour | Draw: {name} stays on the space, forced withdrawal at the end of the turn |
 | `duel.result.win` | {name} l'emporte | {name} wins |
 | `duel.result.draw` | Nul | Draw |
-| `duel.result.fame` | {name} : +{fame} gloire | {name}: +{fame} fame |
+| `duel.result.fame` | {name} : +{fame} [[fame]]Gloire | {name}: +{fame} [[fame]]Fame |
 | `duel.result.wounds` | {name} : {count} Blessure(s) reçue(s) | {name}: {count} Wound(s) taken |
 | `duel.result.no_wound` | {name} : aucune Blessure | {name}: no Wound |
 | `duel.result.unit_wounded` | Unité blessée : {unit} ({name}) | Unit wounded: {unit} ({name}) |
