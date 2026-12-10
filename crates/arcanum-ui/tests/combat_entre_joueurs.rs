@@ -142,8 +142,6 @@ fn duel_window_title_and_step() {
     assert!(screen_of(&attacked_on(PLAIN), B).duel.is_none());
     let duel = duel_of(&state, B);
     assert_eq!(duel.title, "Combat contre Léa");
-    assert_eq!(duel.phase, "Attaques à distance et de siège");
-    assert_eq!(duel.step, "Sam attaque");
     assert_eq!(duel.fighters.len(), 2);
     assert_eq!(duel.fighters[0].title, "Léa · Arythea");
     assert_eq!(duel.fighters[1].title, "Sam · Norowas");
@@ -159,12 +157,6 @@ fn duel_window_title_and_step() {
         ),
         None
     );
-    assert_eq!(duel_of(&b_ranged_three(), A).step, "Léa pare");
-    assert_eq!(duel_of(&b_hits_a(true), B).step, "Sam assigne les dégâts");
-    let melee = melee(state);
-    let duel = duel_of(&melee, A);
-    assert_eq!(duel.phase, "Attaques de mêlée");
-    assert_eq!(duel.step, "Léa attaque");
 }
 
 // C38 — MKUE p. 12, 4.c ; p. 13, 1.d : l'attaque par élément, la parade et sa réduction.
@@ -173,7 +165,7 @@ fn duel_window_shows_reduction() {
     let state = duel_on(PLAIN, true);
     let duel = duel_of(&state, B);
     assert_eq!(duel.attack, None);
-    let pass = duel.resolve.expect("Passer");
+    let pass = main_button(&duel).expect("Passer");
     assert_eq!(pass.label, "Passer");
     assert_eq!(pass.command, command_of(&state, B, &Action::PassDuelAttack));
     // À distance : Attaque à distance 3, Parade 2 ÷ 2 = 1.
@@ -181,7 +173,7 @@ fn duel_window_shows_reduction() {
     let duel = duel_of(&state, A);
     assert_eq!(duel.attack.as_deref(), Some("Attaque à distance 3"));
     assert_eq!(
-        duel.resolve.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Ne pas parer")
     );
     let (state, determination) = given(&state, A, BasicAction::Determination);
@@ -189,7 +181,7 @@ fn duel_window_shows_reduction() {
     let duel = duel_of(&state, A);
     assert_eq!(duel.reduction.as_deref(), Some("Parade 2 ÷ 2 = 1"));
     assert_eq!(duel.cards, ["Détermination"]);
-    let resolve = duel.resolve.expect("Valider la parade");
+    let resolve = main_button(&duel).expect("Valider la parade");
     assert_eq!(resolve.label, "Valider la parade");
     assert_eq!(
         resolve.command,
@@ -202,7 +194,7 @@ fn duel_window_shows_reduction() {
     let duel = duel_of(&state, A);
     assert_eq!(duel.attack.as_deref(), Some("Attaque 4"));
     assert_eq!(
-        duel.resolve.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Valider l'attaque")
     );
     let state = act(&state, Action::DeclareDuelAttack);
@@ -212,6 +204,13 @@ fn duel_window_shows_reduction() {
         duel_of(&state, B).reduction.as_deref(),
         Some("Parade 2 = 2")
     );
+}
+
+/// Spec #252 (C2) : le bouton de l'étape, dans le bandeau d'action.
+fn main_button(duel: &arcanum_ui::DuelScreen) -> Option<arcanum_ui::Button> {
+    duel.action
+        .as_ref()
+        .and_then(|action| action.button.clone())
 }
 
 fn target_labels(duel: &arcanum_ui::DuelScreen) -> Vec<(String, bool)> {
@@ -236,7 +235,7 @@ fn duel_damage_buttons_with_cost() {
         duel.targets[0].command,
         Some(command_of(&state, B, &assign(DuelTarget::Hero)))
     );
-    let end = duel.end_damage.expect("Terminer");
+    let end = main_button(&duel).expect("Terminer");
     assert_eq!(end.label, "Terminer (3 perdu(s))");
     assert_eq!(end.command, command_of(&state, B, &Action::EndDuelDamage));
     let state = act(&state, assign(DuelTarget::Hero));
@@ -246,7 +245,7 @@ fn duel_damage_buttons_with_cost() {
         [("Blesser Léa (2)".to_string(), false)]
     );
     assert_eq!(
-        duel.end_damage.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Terminer (1 perdu(s))")
     );
     // En mêlée : unité résistante, vol d'un artefact, repousser.
@@ -259,18 +258,6 @@ fn duel_damage_buttons_with_cost() {
     let (_, state) = b_with_artifacts();
     let labels = target_labels(&duel_of(&state, A));
     assert!(labels.contains(&("Voler Anneau de rubis (5)".to_string(), true)));
-}
-
-// C40 — MKUE p. 12, 3.a : contre le défenseur fortifié, la ligne du siège seul.
-#[test]
-fn duel_siege_only_line() {
-    let state = duel_on(KEEP, true);
-    assert_eq!(duel_of(&state, B).siege_only, None);
-    let state = act(&state, Action::PassDuelAttack);
-    assert_eq!(
-        duel_of(&state, A).siege_only.as_deref(),
-        Some("Fortifié : seulement des attaques de siège")
-    );
 }
 
 // C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue.

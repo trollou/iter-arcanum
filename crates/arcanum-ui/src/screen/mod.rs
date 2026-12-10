@@ -61,7 +61,7 @@ use boost::*;
 use choices::*;
 pub use combat::*;
 pub use duel::{
-    AttendanceOption, AttendanceWindow, DuelFighter, DuelScreen, duel_effect_targets,
+    AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelScreen, duel_effect_targets,
     duel_shown_actions,
 };
 use duel::{attendance_window, duel_screen};

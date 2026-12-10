@@ -31,6 +31,12 @@ pub struct AttendanceOption {
 pub struct DuelScreen {
     /// « Combat contre Léa ».
     pub title: String,
+    /// Spec #252 (C5) : « Distance et siège › Mêlée › Issue », chacune faite, en cours ou à venir.
+    pub phases: Vec<PhaseStep>,
+    /// Spec #252 (C5) : « Léa a passé », tant que sa passe attend celle de l'autre.
+    pub passed: Option<String>,
+    /// Spec #252 (C1, C2, C7) : le bandeau d'action ; aucun une fois le combat fini.
+    pub action: Option<DuelAction>,
     /// « Attaques à distance et de siège » ou « Attaques de mêlée ».
     pub phase: String,
     /// « Léa attaque », « Sam pare », « Léa assigne les dégâts » ; vide une fois fini.
@@ -65,9 +71,23 @@ pub struct DuelScreen {
     pub knocked_out: Option<String>,
 }
 
+/// Spec #252 : le bandeau d'action, qui dit qui agit et quoi faire, avec le bouton de l'étape.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelAction {
+    /// « Sam : attaquez à distance ou de siège, ou passez. » (C1).
+    pub text: String,
+    /// Le bouton principal (C2, C4) ; Entrée le déclenche s'il porte une touche. Aucun si le
+    /// joueur de l'écran n'agit pas (L1).
+    pub button: Option<Button>,
+    /// L'étape a changé sans changer de joueur : le bandeau clignote (C7).
+    pub same_player: bool,
+}
+
 /// Une colonne : le joueur, son armure et ses unités.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DuelFighter {
+    /// Spec #252 (C6) : le joueur qui agit, colonne encadrée.
+    pub acting: bool,
     pub portrait: HeroPortrait,
     /// « Léa · Arythea ».
     pub title: String,
@@ -283,6 +303,9 @@ pub(super) fn duel_screen(
             "duel.title",
             &[("name", &display_name(view, opponent, catalog))],
         ),
+        phases: phase_bar(duel, catalog),
+        passed: passed_line(view, duel, catalog),
+        action: action_banner(view, duel, &actions, catalog),
         phase: catalog.text(match duel.phase {
             DuelPhase::Ranged => "duel.phase.ranged",
             DuelPhase::Melee => "duel.phase.melee",
@@ -325,6 +348,26 @@ pub(super) fn duel_screen(
             )
         }),
     })
+}
+
+/// Spec #252 (C5) : la barre des phases.
+fn phase_bar(_duel: &DuelView, _catalog: &Catalog) -> Vec<PhaseStep> {
+    Vec::new()
+}
+
+/// Spec #252 (C5) : « Léa a passé ».
+fn passed_line(_view: &PlayerView, _duel: &DuelView, _catalog: &Catalog) -> Option<String> {
+    None
+}
+
+/// Spec #252 (C1, C2, C4, C7) : le bandeau d'action.
+fn action_banner(
+    _view: &PlayerView,
+    _duel: &DuelView,
+    _actions: &Actions,
+    _catalog: &Catalog,
+) -> Option<DuelAction> {
+    None
 }
 
 const ELEMENTS: [Element; 4] = [
@@ -528,6 +571,7 @@ fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<Due
         (level_token(other.level).armor, other.units.as_slice())
     };
     Some(DuelFighter {
+        acting: false,
         portrait: HeroPortrait {
             image: hero_figure_image(hero),
             fallback: hero_color(hero),

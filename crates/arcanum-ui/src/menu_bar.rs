@@ -78,6 +78,9 @@ pub struct TurnStep {
 pub struct TurnProgress {
     pub movement: TurnStep,
     pub action: TurnStep,
+    /// Spec #252 (C8) : le défenseur d'un combat entre joueurs voit la seule étape « Défense »
+    /// au lieu de « Mouvement › Action ».
+    pub defense: Option<TurnStep>,
     /// Les deux états, une ligne vide, puis la règle (C12).
     pub tooltip: String,
 }
@@ -238,6 +241,7 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
             label: catalog.text("turn_progress.action"),
             state: action,
         },
+        defense: None,
         tooltip: format!(
             "{}\n{}\n\n{}",
             catalog.text(movement_key),

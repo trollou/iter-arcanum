@@ -12,6 +12,10 @@ use arcanum_ui::{TurnProgress, TurnStepState, repository_assets_dir};
 mod arene;
 use arene::*;
 
+// L'état posé du combat entre joueurs (spec #194), pour la barre du défenseur (spec #252, C8).
+#[path = "../../arcanum-core/tests/duel/mod.rs"]
+mod duel;
+
 mod support;
 use support::bar_of;
 
@@ -243,4 +247,36 @@ fn default_fonts_draw_progress() {
     );
     let found = ctx.fonts_mut(|fonts| fonts.has_glyphs(&egui::FontId::proportional(14.0), &text));
     assert!(found, "{text}");
+}
+
+/// L'étape « Défense » de `player`, et son infobulle.
+fn defense_of(state: &GameState, player: arcanum_core::PlayerId) -> Option<(String, String)> {
+    let progress = progress_of_view(&view(state, player)).expect("avancement du tour");
+    progress.defense.map(|step| (step.label, progress.tooltip))
+}
+
+// Spec #252, C8 — MKUE p. 12, 3.a : le défenseur voit la seule étape « Défense » pendant le
+// combat et, en défense complète, jusqu'à sa fin de tour ; l'agresseur garde « Mouvement › Action ».
+#[test]
+fn defender_turn_progress_shows_defense() {
+    use duel::{A, B, PLAIN, act, duel_on, melee};
+    let full = (
+        "Défense".to_string(),
+        "Vous vous défendez contre Léa : ce tour-ci ne compte pas comme votre tour.".to_string(),
+    );
+    let partial = (
+        "Défense".to_string(),
+        "Vous vous défendez contre Léa.".to_string(),
+    );
+    assert_eq!(defense_of(&duel_on(PLAIN, true), B), Some(full.clone()));
+    assert_eq!(defense_of(&duel_on(PLAIN, true), A), None);
+    assert_eq!(defense_of(&duel_on(PLAIN, false), B), Some(partial));
+    // Le combat fini (deux passes en mêlée) : la défense complète reste jusqu'à la fin du tour.
+    let drawn = |full: bool| {
+        let state = act(&melee(duel_on(PLAIN, full)), Action::PassDuelAttack);
+        act(&state, Action::PassDuelAttack)
+    };
+    assert_eq!(defense_of(&drawn(true), B), Some(full));
+    assert_eq!(defense_of(&drawn(false), B), None);
+    assert_eq!(defense_of(&drawn(true), A), None);
 }
