@@ -2410,12 +2410,29 @@
     },
     "cancelled": "{unit}: attack cancelled (−{points})",
     "history": {
-      "attack": "{name}: {cards}, {total}",
-      "block": "{name} blocks: {total}, {damage} left",
+      "attended_full": "{name} chooses full defense",
+      "attended_partial": "{name} chooses partial defense",
+      "attack_ranged": "{name} attacks at range: {points}",
+      "attack_melee": "{name} attacks: {points}",
+      "points": {
+        "physical": "{amount}",
+        "fire": "{amount} fire",
+        "ice": "{amount} ice",
+        "cold_fire": "{amount} cold fire"
+      },
       "pass": "{name} passes",
-      "wound": "{target}: 1 Wound",
-      "steal": "{name} steals {artifact}",
-      "push": "Pushed back: {name}",
+      "double_pass_ranged": "{first} and {second} pass: end of ranged attacks",
+      "double_pass_melee": "{first} and {second} pass: end of the combat, draw",
+      "no_block": "{name} does not block: {damage} damage",
+      "block_reduced": "{name} blocks {total}, counting as {reduction}: {damage} left",
+      "block_plain": "{name} blocks {total}: {damage} left",
+      "block_full": "{name} blocks {total}: attack fully blocked",
+      "block_full_reduced": "{name} blocks {total}, counting as {reduction}: attack fully blocked",
+      "wound_hero": "{name} wounds {other} ({cost} damage): 1 Wound",
+      "wound_unit": "{name} wounds one of {other}'s units: {unit} ({cost} damage)",
+      "steal": "{name} steals an artifact from {other}: {artifact} (5 damage)",
+      "push": "{name} pushes {other} back: {place} ({cost} damage)",
+      "lost": "{lost} damage lost",
       "unit_armor": "{card}: {unit}, Armor {armor}",
       "unit_resistances": "{card}: {unit}, no resistances",
       "unit_change": "{card}: {unit}, {change}",
@@ -2424,7 +2441,8 @@
     },
     "outcome": {
       "win": "{name} wins, +{fame} fame",
-      "draw": "Draw: {name} goes back to their starting space"
+      "draw": "Draw: {name} goes back to their starting space",
+      "stay": "Draw: {name} stays on the space, forced withdrawal at the end of the turn"
     },
     "action": {
       "named": "{name}: {action}",

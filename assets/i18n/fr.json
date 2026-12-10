@@ -2410,12 +2410,29 @@
     },
     "cancelled": "{unit} : attaque annulée (−{points})",
     "history": {
-      "attack": "{name} : {cards}, {total}",
-      "block": "{name} pare : {total}, reste {damage}",
+      "attended_full": "{name} choisit la défense complète",
+      "attended_partial": "{name} choisit la défense partielle",
+      "attack_ranged": "{name} attaque à distance : {points}",
+      "attack_melee": "{name} attaque : {points}",
+      "points": {
+        "physical": "{amount}",
+        "fire": "{amount} de feu",
+        "ice": "{amount} de glace",
+        "cold_fire": "{amount} de feu glacial"
+      },
       "pass": "{name} passe",
-      "wound": "{target} : 1 Blessure",
-      "steal": "{name} vole {artifact}",
-      "push": "Repoussé : {name}",
+      "double_pass_ranged": "{first} et {second} passent : fin des attaques à distance",
+      "double_pass_melee": "{first} et {second} passent : fin du combat, nul",
+      "no_block": "{name} ne pare pas : {damage} dégât(s)",
+      "block_reduced": "{name} pare {total}, qui compte pour {reduction} : reste {damage}",
+      "block_plain": "{name} pare {total} : reste {damage}",
+      "block_full": "{name} pare {total} : attaque entièrement parée",
+      "block_full_reduced": "{name} pare {total}, qui compte pour {reduction} : attaque entièrement parée",
+      "wound_hero": "{name} blesse {other} ({cost} dégâts) : 1 Blessure",
+      "wound_unit": "{name} blesse une unité de {other} : {unit} ({cost} dégâts)",
+      "steal": "{name} vole un artefact à {other} : {artifact} (5 dégâts)",
+      "push": "{name} repousse {other} : {place} ({cost} dégâts)",
+      "lost": "{lost} dégât(s) perdu(s)",
       "unit_armor": "{card} : {unit}, Armure {armor}",
       "unit_resistances": "{card} : {unit}, plus de résistances",
       "unit_change": "{card} : {unit}, {change}",
@@ -2424,7 +2441,8 @@
     },
     "outcome": {
       "win": "{name} l'emporte, +{fame} gloire",
-      "draw": "Nul : {name} revient sur sa case de départ"
+      "draw": "Nul : {name} revient sur sa case de départ",
+      "stay": "Nul : {name} reste sur la case, retraite forcée à la fin du tour"
     },
     "action": {
       "named": "{name} : {action}",

@@ -751,85 +751,223 @@ fn place_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> String {
     })
 }
 
-/// Spec #252 (C20 à C24) : l'historique par phase. Squelette : l'ancien format, sans titre.
-fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<HistorySection> {
-    vec![HistorySection {
-        title: String::new(),
-        lines: history_lines(view, duel, catalog),
-    }]
+/// Spec #252 (C20) : les sections de l'historique, dans l'ordre du combat.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum HistoryPart {
+    Ranged,
+    Melee,
+    Outcome,
 }
 
-/// L'historique du combat (C41) : l'attaquant de chaque échange nomme les vols, le pareur les
-/// Blessures et le repousser.
-fn history_lines(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<String> {
+impl HistoryPart {
+    fn title_key(self) -> &'static str {
+        match self {
+            Self::Ranged => "duel.phase.ranged",
+            Self::Melee => "duel.phase.melee",
+            Self::Outcome => "duel.phase.outcome",
+        }
+    }
+}
+
+/// Spec #252 (C20 à C24) : l'historique par phase, une phrase par enregistrement. La phase se
+/// déduit des passes (deux de suite à distance ouvrent la mêlée, MKUE p. 13, 1.a) ; l'attaquant
+/// de chaque échange inflige les dégâts à l'autre.
+fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<HistorySection> {
     let name = |player: PlayerId| display_name(view, player, catalog);
-    let other = |player: PlayerId| opponent_of(duel, player);
+    let mut parts: Vec<(HistoryPart, HistorySection)> = Vec::new();
+    let mut phase = HistoryPart::Ranged;
     let mut attacker = duel.defender;
-    duel.history
-        .iter()
-        .filter_map(|record| match *record {
+    // La passe qui attend celle de l'autre : son joueur et sa place dans l'historique.
+    let mut first_pass: Option<(PlayerId, usize, usize)> = None;
+    for record in &duel.history {
+        let (part, line) = match *record {
+            DuelRecord::Attended { player, full } => {
+                let key = if full {
+                    "duel.history.attended_full"
+                } else {
+                    "duel.history.attended_partial"
+                };
+                (phase, catalog.format(key, &[("name", &name(player))]))
+            }
             DuelRecord::Attack {
                 attacker: who,
-                phase,
+                phase: attack_phase,
                 points,
             } => {
                 attacker = who;
-                Some(catalog.format(
-                    "duel.history.attack",
-                    &[
-                        ("name", &name(who)),
-                        ("cards", &attack_text(points, phase, false, catalog)),
-                        ("total", &total(points).to_string()),
-                    ],
-                ))
+                first_pass = None;
+                let key = match attack_phase {
+                    DuelPhase::Ranged => "duel.history.attack_ranged",
+                    DuelPhase::Melee => {
+                        phase = HistoryPart::Melee;
+                        "duel.history.attack_melee"
+                    }
+                };
+                let points = history_points(points, catalog);
+                (
+                    phase,
+                    catalog.format(key, &[("name", &name(who)), ("points", &points)]),
+                )
             }
             DuelRecord::Pass { player } => {
-                attacker = other(player);
-                Some(catalog.format("duel.history.pass", &[("name", &name(player))]))
+                attacker = opponent_of(duel, player);
+                if let Some((first, section, line)) = first_pass.take() {
+                    // C23 : deux passes de suite, une seule ligne.
+                    let key = match phase {
+                        HistoryPart::Ranged => "duel.history.double_pass_ranged",
+                        _ => "duel.history.double_pass_melee",
+                    };
+                    parts[section].1.lines[line] =
+                        catalog.format(key, &[("first", &name(first)), ("second", &name(player))]);
+                    if phase == HistoryPart::Ranged {
+                        phase = HistoryPart::Melee;
+                    }
+                    continue;
+                }
+                let line = catalog.format("duel.history.pass", &[("name", &name(player))]);
+                push_line(&mut parts, phase, line, catalog);
+                let section = parts.len() - 1;
+                first_pass = Some((player, section, parts[section].1.lines.len() - 1));
+                continue;
             }
             DuelRecord::Block {
                 blocker,
                 total,
+                reduction,
                 damage,
-                ..
-            } => Some(catalog.format(
-                "duel.history.block",
-                &[
-                    ("name", &name(blocker)),
-                    ("total", &total.to_string()),
-                    ("damage", &damage.to_string()),
-                ],
-            )),
-            DuelRecord::Damage { target, .. } => Some(match target {
-                DuelTarget::Hero => {
-                    catalog.format("duel.history.wound", &[("target", &name(other(attacker)))])
-                }
-                DuelTarget::Unit(unit) => catalog.format(
-                    "duel.history.wound",
-                    &[("target", &catalog.text(unit.unit.label_key()))],
-                ),
-                DuelTarget::Artifact(card) => catalog.format(
-                    "duel.history.steal",
-                    &[
-                        ("name", &name(attacker)),
-                        ("artifact", &card_name(card, catalog)),
-                    ],
-                ),
-                DuelTarget::PushBack(_) => {
-                    catalog.format("duel.history.push", &[("name", &name(other(attacker)))])
-                }
-            }),
+            } => (
+                phase,
+                block_sentence(&name(blocker), total, reduction, damage, catalog),
+            ),
+            DuelRecord::Damage { target, cost } => (
+                phase,
+                damage_sentence(view, duel, attacker, target, cost, catalog),
+            ),
+            DuelRecord::DamageLost { lost } => (
+                phase,
+                catalog.format("duel.history.lost", &[("lost", &lost.to_string())]),
+            ),
             DuelRecord::UnitAffected { .. } | DuelRecord::ContributionCancelled { .. } => {
-                unit_record_line(record, catalog)
+                match unit_record_line(record, catalog) {
+                    Some(line) => (phase, line),
+                    None => continue,
+                }
             }
-            DuelRecord::Attended { .. }
-            | DuelRecord::DamageLost { .. }
-            | DuelRecord::Ended { .. } => None,
-        })
-        .collect()
+            DuelRecord::Ended { winner, .. } => (
+                HistoryPart::Outcome,
+                outcome_line(view, duel, winner, catalog),
+            ),
+        };
+        push_line(&mut parts, part, line, catalog);
+    }
+    parts.into_iter().map(|(_, section)| section).collect()
 }
 
-/// « Léa l'emporte, +5 gloire » ou « Nul : Léa revient sur sa case de départ » (C41).
+/// Ajoute `line` à la section `part`, ouverte par sa première ligne (C20).
+fn push_line(
+    parts: &mut Vec<(HistoryPart, HistorySection)>,
+    part: HistoryPart,
+    line: String,
+    catalog: &Catalog,
+) {
+    match parts.last_mut() {
+        Some((last, section)) if *last == part => section.lines.push(line),
+        _ => parts.push((
+            part,
+            HistorySection {
+                title: catalog.text(part.title_key()),
+                lines: vec![line],
+            },
+        )),
+    }
+}
+
+/// Les points d'une attaque, par élément : « 3 », « 2 de feu · 1 ».
+fn history_points(points: ElementPoints, catalog: &Catalog) -> String {
+    let parts: Vec<String> = ELEMENTS
+        .iter()
+        .filter(|&&element| points.get(element) > 0)
+        .map(|&element| {
+            let key = match element {
+                Element::Physical => "duel.history.points.physical",
+                Element::Fire => "duel.history.points.fire",
+                Element::Ice => "duel.history.points.ice",
+                Element::ColdFire => "duel.history.points.cold_fire",
+            };
+            catalog.format(key, &[("amount", &points.get(element).to_string())])
+        })
+        .collect();
+    if parts.is_empty() {
+        "0".to_string()
+    } else {
+        parts.join(" · ")
+    }
+}
+
+/// C21 : la phrase d'une parade, selon qu'elle est nulle, réduite (à distance, MKUE p. 13, 1.d)
+/// et entière.
+fn block_sentence(
+    blocker: &str,
+    total: u32,
+    reduction: u32,
+    damage: u32,
+    catalog: &Catalog,
+) -> String {
+    let key = match (total, damage, reduction < total) {
+        (0, _, _) => "duel.history.no_block",
+        (_, 0, true) => "duel.history.block_full_reduced",
+        (_, 0, false) => "duel.history.block_full",
+        (_, _, true) => "duel.history.block_reduced",
+        (_, _, false) => "duel.history.block_plain",
+    };
+    catalog.format(
+        key,
+        &[
+            ("name", blocker),
+            ("total", &total.to_string()),
+            ("reduction", &reduction.to_string()),
+            ("damage", &damage.to_string()),
+        ],
+    )
+}
+
+/// C21 : la phrase d'un dégât assigné par `attacker` à l'autre (MKUE p. 12, 5 ; p. 13, 2).
+fn damage_sentence(
+    view: &PlayerView,
+    duel: &DuelView,
+    attacker: PlayerId,
+    target: DuelTarget,
+    cost: u32,
+    catalog: &Catalog,
+) -> String {
+    let name = display_name(view, attacker, catalog);
+    let other = display_name(view, opponent_of(duel, attacker), catalog);
+    let cost = cost.to_string();
+    let mut args: Vec<(&str, &str)> = vec![("name", &name), ("other", &other), ("cost", &cost)];
+    let detail;
+    let key = match target {
+        DuelTarget::Hero => "duel.history.wound_hero",
+        DuelTarget::Unit(unit) => {
+            detail = catalog.text(unit.unit.label_key());
+            args.push(("unit", &detail));
+            "duel.history.wound_unit"
+        }
+        DuelTarget::Artifact(card) => {
+            detail = card_name(card, catalog);
+            args.push(("artifact", &detail));
+            "duel.history.steal"
+        }
+        DuelTarget::PushBack(hex) => {
+            detail = place_name(view, hex, catalog);
+            args.push(("place", &detail));
+            "duel.history.push"
+        }
+    };
+    catalog.format(key, &args)
+}
+
+/// « Léa l'emporte, +5 gloire » ou « Nul : Léa revient sur sa case de départ » (C41) ; « Nul :
+/// Léa reste sur la case, retraite forcée à la fin du tour » si elle n'a pas pu revenir (#252, C24).
 fn outcome_line(
     view: &PlayerView,
     duel: &DuelView,
@@ -854,10 +992,26 @@ fn outcome_line(
                 ],
             )
         }
-        None => catalog.format(
-            "duel.outcome.draw",
-            &[("name", &display_name(view, duel.aggressor, catalog))],
-        ),
+        // C24 : l'agresseur est revenu sur sa case de départ, ou reste sur la case du combat.
+        None => {
+            let figure = if duel.aggressor == view.player {
+                view.figure
+            } else {
+                view.opponents
+                    .iter()
+                    .find(|opponent| opponent.player == duel.aggressor)
+                    .and_then(|opponent| opponent.figure)
+            };
+            let key = if figure == Some(duel.hex) {
+                "duel.outcome.stay"
+            } else {
+                "duel.outcome.draw"
+            };
+            catalog.format(
+                key,
+                &[("name", &display_name(view, duel.aggressor, catalog))],
+            )
+        }
     }
 }
 
