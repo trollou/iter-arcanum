@@ -895,7 +895,7 @@ fn concentration_mode_lists_targets() {
     let prompt = screen.mana_prompt.expect("choix du mana");
     assert_eq!(
         prompt.text,
-        "Concentration renforcée : Effet renforcé d'une autre carte, gratuit, +2. Choisissez le mana \
+        "Concentration, effet renforcé : Effet renforcé d'une autre carte, gratuit, +2. Choisissez le mana \
          à payer."
     );
     assert_eq!(

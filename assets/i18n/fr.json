@@ -1181,7 +1181,7 @@
     }
   },
   "mana_choice": {
-    "prompt": "{card} renforcée : {effect}. Choisissez le mana à payer.",
+    "prompt": "{card}, effet renforcé : {effect}. Choisissez le mana à payer.",
     "die": "Dé {color}",
     "gold_die": "Dé <gold>or</gold> (vaut {color})",
     "crystal": "Cristal {color} ({count} sur {limit})",
