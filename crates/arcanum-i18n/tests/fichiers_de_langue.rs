@@ -93,3 +93,17 @@ fn all_languages_have_the_same_parameters() {
     }
     assert!(problems.is_empty(), "{}", problems.join("\n"));
 }
+
+// Issue #240 : le bandeau de paiement ne doit pas accorder « renforcée » au féminin
+// quel que soit le nom de la carte (Bouclier de glace, Marche…).
+#[test]
+fn mana_choice_prompt_does_not_agree_boosted_with_card_gender() {
+    let text = match std::fs::read_to_string(assets_dir().join("fr.json")) {
+        Ok(text) => text,
+        Err(error) => panic!("fr.json illisible : {error}"),
+    };
+    assert!(
+        !text.contains("\"{card} renforcée : {effect}"),
+        "le libellé accorde « renforcée » au féminin"
+    );
+}
