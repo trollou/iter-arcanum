@@ -954,3 +954,31 @@ fn view_shows_duel() {
     let state = act(&duel_on(KEEP, true), Action::PassDuelAttack);
     assert!(view(&state, A).duel.is_some_and(|duel| duel.siege_only));
 }
+
+// Issue #231 — MKUE p. 5, 3 : un dé de la Source pris par un joueur n'est plus dans la Source
+// pour les autres jusqu'à la fin de son tour (p. 11, 1), le défenseur d'un combat entre joueurs
+// compris : aucune action légale d'un autre joueur ne l'emploie.
+#[test]
+fn die_taken_by_other_player_is_not_offered() {
+    let state = start(Scenario::blitz_conquest());
+    let mentions = |state: &GameState, die: usize| {
+        let needle = format!("Die({die})");
+        legal(state)
+            .iter()
+            .any(|action| format!("{action:?}").contains(&needle))
+    };
+    let dice = state.source().len();
+    let usable: Vec<usize> = (0..dice).filter(|&die| mentions(&state, die)).collect();
+    assert!(!usable.is_empty(), "le test doit viser au moins un dé");
+    for die in usable {
+        let taken = apply(
+            state.clone(),
+            &Event::DieTaken {
+                player: B,
+                die: u8::try_from(die).unwrap(),
+                color: state.source()[die],
+            },
+        );
+        assert!(!mentions(&taken, die), "dé {die} pris par B encore offert à A");
+    }
+}
