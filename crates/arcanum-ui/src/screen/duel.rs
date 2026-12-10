@@ -483,9 +483,12 @@ fn history_lines(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<S
                     catalog.format("duel.history.push", &[("name", &name(other(attacker)))])
                 }
             }),
+            // Spec #228 : les lignes d'effet sur une unité viennent avec l'écran (fil 2, C31).
             DuelRecord::Attended { .. }
             | DuelRecord::DamageLost { .. }
-            | DuelRecord::Ended { .. } => None,
+            | DuelRecord::Ended { .. }
+            | DuelRecord::UnitAffected { .. }
+            | DuelRecord::ContributionCancelled { .. } => None,
         })
         .collect()
 }

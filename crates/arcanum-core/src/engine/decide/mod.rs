@@ -40,7 +40,8 @@ pub fn decide(
         | Action::PassDuelAttack
         | Action::DeclareDuelBlock
         | Action::AssignDuelDamage { .. }
-        | Action::EndDuelDamage => duel_actions(state, player, action, rngs),
+        | Action::EndDuelDamage
+        | Action::OnDuelUnits { .. } => duel_actions(state, player, action, rngs),
         Action::PlayCard { .. }
         | Action::PlayCardOnUnit { .. }
         | Action::PlayRepetition { .. }

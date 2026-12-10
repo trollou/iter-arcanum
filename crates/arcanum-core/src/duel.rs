@@ -1,7 +1,9 @@
 //! Combat entre joueurs (spec #194, MKUE p. 12 et 13) : l'état du combat, public, et ce qu'il
 //! en reste pour la vue jusqu'à la fin du tour de l'agresseur.
 
-use crate::{CardId, Element, ElementPoints, GameState, Hex, PlayerId, Resistance, UnitCard};
+use crate::{
+    CardId, Element, ElementPoints, GameState, Hex, ModifierSource, PlayerId, Resistance, UnitCard,
+};
 
 /// Les deux phases du combat entre joueurs (MKUE p. 12, *Ranged and Siege Attacks* ; p. 13,
 /// *Melee Attacks*).
@@ -78,6 +80,20 @@ pub enum DuelRecord {
     DamageLost {
         lost: u32,
     },
+    /// Spec #228 : un effet sur une unité de `owner` (MKUE p. 13, *Special Combat Effects* 2).
+    UnitAffected {
+        owner: PlayerId,
+        unit: UnitCard,
+        change: DuelUnitChange,
+        source: ModifierSource,
+    },
+    /// Spec #228 : la contribution d'une unité de `owner` retirée de l'attaque (p. 13, 4).
+    ContributionCancelled {
+        owner: PlayerId,
+        unit: UnitCard,
+        points: ElementPoints,
+        source: ModifierSource,
+    },
     /// Le vainqueur et sa Gloire (MKUE p. 13, *Combat Outcome* 1), ou un nul.
     Ended {
         winner: Option<PlayerId>,
@@ -111,6 +127,51 @@ pub struct Duel {
     pub outcome: Option<Option<PlayerId>>,
     /// Le défenseur en défense complète a fini son tour (D2).
     pub defender_done: bool,
+    /// Spec #228 : ce qui change les unités visées, jusqu'à la fin du combat (MKUE p. 13, 3).
+    pub unit_changes: Vec<DuelUnitChanges>,
+    /// Spec #228 : la part de chaque unité dans l'attaque validée de l'échange (p. 13, 4).
+    pub contributions: Vec<DuelContribution>,
+    /// Spec #228 (D4) : le mana payé par l'attaquant pour l'attaque validée de l'échange.
+    pub attack_mana: u32,
+    /// Spec #228 : l'unité que blessera la parade en cours si elle réussit (Bouclier explosif).
+    pub marked: Option<(UnitCard, ModifierSource)>,
+    /// Spec #228 (D3) : les fortifications du site ignorées pour le combat (Exposition de masse).
+    pub fortifications_lifted: bool,
+}
+
+/// Spec #228 : un changement d'une unité par un effet (MKUE p. 13, *Special Combat Effects* 2).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+pub enum DuelUnitChange {
+    /// L'armure baisse de tant, jamais sous 1 (2.d).
+    ArmorReduced(u8),
+    /// Plus aucune résistance.
+    ResistancesLost,
+    /// Plus cette résistance.
+    ResistanceLost(Resistance),
+    /// Plus fortifiée (Exposition).
+    FortificationLost,
+    /// Une Blessure, sans dégâts (2.c) : l'événement `UnitWounded` suit.
+    Wounded,
+}
+
+/// Spec #228 : les changements cumulés d'une unité de `owner` pour le combat.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelUnitChanges {
+    pub owner: PlayerId,
+    pub unit: UnitCard,
+    pub armor_reduction: u8,
+    pub resistances_lost: bool,
+    pub lost: Vec<Resistance>,
+    pub fortification_lost: bool,
+}
+
+/// Spec #228 : ce que l'activation d'une unité a ajouté à l'attaque, bonus compris, et si cette
+/// part est annulée (MKUE p. 13, 4).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DuelContribution {
+    pub unit: UnitCard,
+    pub points: ElementPoints,
+    pub cancelled: bool,
 }
 
 impl Duel {
@@ -131,6 +192,11 @@ impl Duel {
             history: Vec::new(),
             outcome: None,
             defender_done: false,
+            unit_changes: Vec::new(),
+            contributions: Vec::new(),
+            attack_mana: 0,
+            marked: None,
+            fortifications_lifted: false,
         }
     }
 

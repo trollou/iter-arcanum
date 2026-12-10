@@ -20,7 +20,11 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::DuelDamageAssigned { .. }
         | Event::DuelWoundsTaken { .. }
         | Event::ArtifactStolen { .. }
-        | Event::PlayerPushedBack { .. } => false,
+        | Event::PlayerPushedBack { .. }
+        | Event::DuelUnitAffected { .. }
+        | Event::DuelContributionCancelled { .. }
+        | Event::DuelUnitMarked { .. }
+        | Event::DuelFortificationsLifted { .. } => false,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème duel"),
     }
@@ -73,6 +77,40 @@ pub(super) fn filter(event: &Event, _viewer: PlayerId) -> PlayerEvent {
         Event::DuelEnded { winner } => PlayerEvent::DuelEnded { winner },
         Event::RoundOrderTokenFlippedBack { player } => {
             PlayerEvent::RoundOrderTokenFlippedBack { player }
+        }
+        Event::DuelUnitAffected {
+            player,
+            unit,
+            change,
+            source,
+        } => PlayerEvent::DuelUnitAffected {
+            player,
+            unit,
+            change,
+            source,
+        },
+        Event::DuelContributionCancelled {
+            player,
+            unit,
+            points,
+            source,
+        } => PlayerEvent::DuelContributionCancelled {
+            player,
+            unit,
+            points,
+            source,
+        },
+        Event::DuelUnitMarked {
+            player,
+            unit,
+            source,
+        } => PlayerEvent::DuelUnitMarked {
+            player,
+            unit,
+            source,
+        },
+        Event::DuelFortificationsLifted { player } => {
+            PlayerEvent::DuelFortificationsLifted { player }
         }
         // Invariant : `filter_event` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème duel"),

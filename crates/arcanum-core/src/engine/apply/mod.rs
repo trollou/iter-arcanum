@@ -72,7 +72,11 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::PlayerPushedBack { .. }
         | Event::DuelDamageEnded { .. }
         | Event::DuelEnded { .. }
-        | Event::RoundOrderTokenFlippedBack { .. } => duel_event(&mut state, event),
+        | Event::RoundOrderTokenFlippedBack { .. }
+        | Event::DuelUnitAffected { .. }
+        | Event::DuelContributionCancelled { .. }
+        | Event::DuelUnitMarked { .. }
+        | Event::DuelFortificationsLifted { .. } => duel_event(&mut state, event),
         Event::GameStarted { .. }
         | Event::TilePlaced { .. }
         | Event::TileDeckFormed { .. }

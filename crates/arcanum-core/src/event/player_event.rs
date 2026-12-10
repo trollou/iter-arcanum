@@ -60,6 +60,26 @@ pub enum PlayerEvent {
     RoundOrderTokenFlippedBack {
         player: PlayerId,
     },
+    DuelUnitAffected {
+        player: PlayerId,
+        unit: UnitCard,
+        change: crate::DuelUnitChange,
+        source: crate::ModifierSource,
+    },
+    DuelContributionCancelled {
+        player: PlayerId,
+        unit: UnitCard,
+        points: crate::ElementPoints,
+        source: crate::ModifierSource,
+    },
+    DuelUnitMarked {
+        player: PlayerId,
+        unit: UnitCard,
+        source: crate::ModifierSource,
+    },
+    DuelFortificationsLifted {
+        player: PlayerId,
+    },
     GameStarted {
         config: GameConfig,
     },
