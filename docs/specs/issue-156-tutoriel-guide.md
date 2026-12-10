@@ -45,7 +45,7 @@ chaque bulle renvoie (dans cette spec, pas à l'écran) à la règle du livret, 
   *Combat Example* avec ces mêmes Chevaucheurs de loups) : 2.3 à 2.14. Ces bulles remplacent la phrase « que faire » des phases
   de combat, écartée de l'écran permanent (Epic #97, Écarté).
 - **Gloire, réputation après un ennemi errant vaincu, niveau pair** (MKUE p. 10, *Combat Outcomes*, 2.a ; p. 11, *End of the
-  Turn*, 6.a et 6.b ; Walkthrough p. 17) : 2.13, 2.15 à 2.17.
+  Turn*, 6.a et 6.b ; Walkthrough p. 17) : 2.13, 2.15 et 2.16.
 - **Explorer, continuer à se déplacer après** (MKUE p. 7, 5 et 6 ; Walkthrough p. 8-9) : 3.1 à 3.4.
 - **Cristal d'une mine en fin de tour** (MKUE p. 11, *End of the Turn*, 4.b ; Walkthrough p. 13, *Crystal Mines*) : 3.3, 3.5.
 
@@ -141,8 +141,7 @@ textes sont dans Libellés. Coordonnées : `docs/reference/bac-a-sable.md`.
 | **2.13** Vaincre | « Valider l'attaque » | `ResolveAttack` | Chevaucheurs vaincus |
 | **2.14** Fin du combat | « Terminer le combat » | `EndCombat` | combat fermé |
 | **2.15** Garder ses cartes | « Finir le tour… », puis « Finir le tour » | `EndTurn` sans défausse (Célérité et Instinct gardées) | choix du niveau ouvert |
-| **2.16** Niveau 2 | les compétences de la fenêtre du niveau pair | n'importe quel `ChooseSkill` offert | — |
-| **2.17** Action avancée | l'offre de la même fenêtre | n'importe quel `GainAdvancedAction` offert | tour 3 |
+| **2.16** Niveau 2 | les compétences de la fenêtre du niveau pair, puis son offre | n'importe quel `ChooseSkill` offert, puis n'importe quel `GainAdvancedAction` offert (« Prendre » les envoie d'un clic ; 2.17 fondue dans 2.16, issue #248) | tour 3 |
 | **3.1** Explorer | l'emplacement à explorer, au nord-est du village | Marche de base | 2 points de mouvement |
 | **3.2** Révéler | le même emplacement | `Explore(A + B)` | tuile révélée |
 | **3.3** Nouvelle tuile | la forteresse (5, −6) et la mine (4, −4) | Suivant | — |
@@ -195,7 +194,7 @@ Tests de l'UI sur `GameSession` (pas d'egui), sauf mention.
   (`step_advances_when_its_condition_holds`).
 - **C13** — En 3.4, Marche, Célérité et Instinct se jouent dans n'importe quel ordre ; le déplacement n'est permis qu'une fois
   les trois jouées (`continue_step_accepts_any_order`).
-- **C14** — En 2.16 et 2.17, toute compétence et toute action avancée offertes sont acceptées ; le tour 3 se joue pareil
+- **C14** — En 2.16, toute compétence et toute action avancée offertes sont acceptées ; le tour 3 se joue pareil
   (`level_choice_is_free`, joué avec chacune des deux compétences).
 - **C15** — En 1.10 et 2.15, la seule fin de tour légale est sans défausse (`end_turn_step_discards_nothing`).
 - **C16** — Le retour en arrière est grisé et `Command::Undo` sans effet pendant le tutoriel (`tutorial_disables_undo`).
@@ -296,8 +295,7 @@ un saut de ligne dans le texte (`s2_3`) :
 | `s2_13` | Validez l'attaque. Un ennemi vaincu donne de la gloire ; un ennemi errant vaincu, aussi de la réputation. | Resolve the attack. A defeated enemy gives Fame; a defeated rampaging enemy also gives Reputation. |
 | `s2_14` | Le combat est gagné : terminez-le. | The combat is won: end it. |
 | `s2_15` | Finissez le tour en gardant Célérité et Instinct : vous pourriez les défausser, mais elles serviront au prochain tour. Félicitations ! Avec 3 de gloire, vous passez au niveau 2 en fin de tour. | End the turn keeping Swiftness and Instinct: you could discard them, but they will be useful next turn. Congratulations! With 3 Fame you reach level 2 at the end of the turn. |
-| `s2_16` | Au niveau 2, choisissez une compétence : un pouvoir propre à Tovak. | At level 2, choose a skill: a power of Tovak's own. |
-| `s2_17` | Et une action avancée de l'offre : elle rejoint le dessus de votre deck. | And an advanced action from the offer: it goes on top of your deck. |
+| `s2_16` | Au niveau 2, choisissez une compétence, un pouvoir propre à Tovak, puis une action avancée de l'offre : elle rejoint le dessus de votre deck. | At level 2, choose a skill, a power of Tovak's own, then an advanced action from the offer: it goes on top of your deck. |
 | `s3_1` | La carte s'agrandit en explorant : depuis une case au bord, une nouvelle tuile coûte 2 points de mouvement. Jouez Marche. | The map grows as you explore: from a space at its edge, a new tile costs 2 Move points. Play March. |
 | `s3_2` | Révélez la tuile. Dans ce scénario uniquement, chaque tuile révélée donne 1 gloire. | Reveal the tile. In this scenario only, each revealed tile gives 1 Fame. |
 | `s3_3` | Une forteresse, gardée par un ennemi caché, et une mine de cristal blanc. Les forteresses et les autres sites s'expliqueront quand vous les rencontrerez. | A keep, guarded by a hidden enemy, and a white crystal mine. Keeps and other sites will be explained when you meet them. |
@@ -313,7 +311,7 @@ Les noms anglais des cartes dans la colonne en sont relus dans `en.json` à l'im
 - **Case « Tutoriel »** dans l'étape Scénario, sous la fiche de Première reconnaissance, cochée par défaut, avec son aide
   (C2, C7) : le joueur la voit avant de choisir le héros, que le tutoriel impose (décision Q1). Cochée : Héros, graine et fantôme figés (C3, C4), récapitulatif (C6).
 - **Bulle** : un cadre clair à bord doré, d'environ 360 points de large, posé à côté de la cible avec une pointe vers elle, ou
-  au centre de l'écran sans cible (B1, E1), sur un voile qui assombrit tout l'écran, fenêtres comprises ; en haut `tutorial.progress` (« Tutoriel : 7/35 »), le texte, puis à droite
+  au centre de l'écran sans cible (B1, E1), sur un voile qui assombrit tout l'écran, fenêtres comprises ; en haut `tutorial.progress` (« Tutoriel : 7/34 »), le texte, puis à droite
   « Suivant » ou « Terminer le tutoriel » s'il y en a un, à gauche « Quitter le tutoriel » en lien discret (C8, C18, C19 ;
   placement et aspect : vérification à l'œil).
 - **Bulle longue** (1.3, 2.3, 3.5 : jusqu'à six lignes en liste) : la bulle grandit en hauteur et défile au-delà de la moitié
