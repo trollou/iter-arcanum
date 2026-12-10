@@ -80,7 +80,8 @@
                 }
               },
               "spells": "WithoutCompetitive",
-              "blitz": "Blitz"
+              "blitz": "Blitz",
+              "player_combat": true
             },
             "heroes": [
               "Arythea",

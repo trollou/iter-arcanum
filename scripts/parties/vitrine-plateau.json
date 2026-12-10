@@ -71,7 +71,8 @@
                 }
               },
               "spells": "WithoutCompetitive",
-              "blitz": "None"
+              "blitz": "None",
+              "player_combat": false
             },
             "heroes": [
               "Arythea"

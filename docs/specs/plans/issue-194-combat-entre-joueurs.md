@@ -1,6 +1,6 @@
 # Plan de développement — spec #194 Combat entre joueurs
 
-- Statut : fil 1 en cours (2026-12-09).
+- Statut : fil 1 terminé (étapes 1 à 8, 2026-12-10) ; fil 2 (étapes 9 à 13) à lancer.
 - Spec : [`issue-194-combat-entre-joueurs.md`](../issue-194-combat-entre-joueurs.md). Branche : `feature/194-combat-entre-joueurs`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 
@@ -56,7 +56,24 @@ et `OpponentView::round_order_flipped`, tous produits par l'étape 7 ; le bouton
 
 ## Où le fil 1 s'arrête
 
-À compléter par le fil 1 en fin d'étape 8 : ce que le fil 2 trouve en place.
+Ce que le fil 2 trouve en place (2026-12-10) :
+
+- **Moteur complet** pour C1 à C34 et L1 à L14 : actions `AttackPlayer`, `AttendDuel`, `DeclareDuelAttack`,
+  `PassDuelAttack`, `DeclareDuelBlock`, `AssignDuelDamage`, `EndDuelDamage` ; événements du thème `Duel`
+  (`event/duel.rs`) ; `GameState::duel()`, `round_order_flipped()`. Tests : `arcanum-core/tests/combat_entre_joueurs.rs`.
+- **Vue** : `PlayerView::duel` (`DuelView` : étape, phase, attaquant, attaque et blocage en cours avec leur détail
+  moitié / plein, cibles des dégâts avec coût et `affordable`, passes, historique, issue), `round_order_flipped`
+  dans `PlayerView` et `OpponentView`. L'écran n'a qu'à les lire.
+- **Écran** : rien encore. Seuls des bras vides `InProgress::DuelBlock` dans `arcanum-ui/src/screen/combat.rs`
+  (à remplir à l'étape 10). Aucun libellé `duel.*` dans `assets/i18n/`, aucune doc mise à jour (glossaire,
+  architecture, index par notion).
+- **Persistance** : format compatible (`EVENT_FORMAT_VERSION` inchangé, champ `Scenario::player_combat` avec
+  `serde(default)`), empreinte et parties préparées régénérées, test `arcanum-persistance/tests/combat_entre_joueurs.rs`
+  (sauvegarde rechargée en plein combat).
+- **Limites connues** (à confirmer au bilan, issue si réel) : le siège seul (`siege_only`) n'est calculé qu'au début
+  de chaque échange (une Démolition jouée en cours d'échange n'est pas reprise) ; le coût de repousser de nuit
+  n'a pas de test ; les modificateurs « pendant ce combat » d'un défenseur partiel ne sont pas retirés à la fin du
+  combat ; les dés de la Source pris par un autre joueur ne sont pas vérifiés (antérieur à la spec).
 
 ## Risques repérés
 
