@@ -5,20 +5,21 @@ mod support;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DuelTarget, Enemy, EnemyToken,
-    Event, EventLog, GameRngs, GameRunner, GameState, RngPositions, Scenario, SidewaysEffect,
-    UndoStatus, Unit, UnitCard, apply, decide, legal_actions, new_game, pending_decision, view,
+    Event, GameState, SidewaysEffect, UndoStatus, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     CombatChoice, Command, GameScreen, GameSession, ScreenMode, ScreenPhase, Shortcut,
-    combat_screen, game_screen, human_player, repository_assets_dir,
+    combat_screen, game_screen, repository_assets_dir,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
 #[path = "../../arcanum-core/tests/duel/mod.rs"]
 mod duel;
+mod partie_duel;
 
 use duel::*;
+use partie_duel::{reveal, session_on_b};
 use support::play;
 
 fn catalog(language: &str) -> Catalog {
@@ -336,88 +337,6 @@ fn turn_order_card_shows_flipped_token() {
     assert_eq!(flipped_line(&state, B, B), line);
     assert_eq!(flipped_line(&state, A, A), None);
     assert_eq!(flipped_line(&duel_on(PLAIN, false), A, B), None);
-}
-
-/// Un journal posé : la partie de `duel::start`, événement par événement.
-struct Script {
-    events: Vec<arcanum_core::Event>,
-    state: GameState,
-}
-
-impl Script {
-    fn new() -> Self {
-        let config = config(Scenario::blitz_conquest());
-        let events = new_game(&config, &mut config.rngs());
-        let state = events.iter().fold(GameState::default(), apply);
-        Script { events, state }
-    }
-
-    fn pose(&mut self, event: Event) {
-        self.state = apply(self.state.clone(), &event);
-        self.events.push(event);
-    }
-
-    fn act(&mut self, action: Action) {
-        let player = pending_decision(&self.state).expect("une décision").player;
-        let events = decide(&self.state, player, &action, &mut GameRngs::new(0))
-            .unwrap_or_else(|error| panic!("{action:?} : {error:?}"));
-        for event in events {
-            self.pose(event);
-        }
-    }
-}
-
-/// Léa a rejoint Sam sur la plaine : la session à l'écran partagé.
-fn session_on_b() -> GameSession {
-    let mut script = Script::new();
-    let target = choose_tactics(&script.state);
-    while script.state.tactic(A).is_none() || script.state.tactic(B).is_none() {
-        let player = pending_decision(&script.state).expect("tactique").player;
-        let tactic = target.tactic(player).expect("tactique posée").tactic;
-        script.act(Action::ChooseTactic { tactic });
-    }
-    let from = script.state.figure(B).expect("figurine");
-    script.pose(Event::HeroMoved {
-        player: B,
-        from,
-        to: PLAIN,
-        cost: 0,
-    });
-    let plays: Vec<Action> = legal_actions(&script.state, A)
-        .into_iter()
-        .filter(|action| {
-            matches!(
-                action,
-                Action::PlayCard {
-                    play: arcanum_core::CardPlay::Sideways(arcanum_core::SidewaysEffect::Move),
-                    ..
-                }
-            )
-        })
-        .collect();
-    for action in plays.into_iter().take(2) {
-        script.act(action);
-    }
-    script.act(Action::MoveHero { to: PLAIN });
-    let mut log = EventLog::default();
-    for event in script.events {
-        log.push(0, event);
-    }
-    let (seats, humans): (Vec<_>, Vec<_>) = (0..2)
-        .map(|_| {
-            let (player, human) = human_player();
-            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
-        })
-        .unzip();
-    let runner = GameRunner::resume(log, RngPositions::new(), seats).expect("journal valide");
-    let mut session = GameSession::with_runner_players(runner, humans);
-    session.run_frame();
-    session
-}
-
-fn reveal(session: &mut GameSession) {
-    session.command(Command::RevealHand);
-    session.run_frame();
 }
 
 fn end_turn(session: &mut GameSession) {
