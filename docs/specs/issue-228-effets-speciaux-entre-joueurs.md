@@ -1,6 +1,6 @@
 # #228 — Combat entre joueurs : effets spéciaux visant un ennemi
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-10)
 - Issue : #228 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #194 (combat entre joueurs, D1 et L9), 053 (unités qui visent un ennemi), 054 (sorts qui visent
   un ennemi, parade réussie), 055 (bannières), 057 (Ailes de la nuit), 058 (Botte secrète)
@@ -35,7 +35,7 @@ refusait toutes (L9).
 - **Durée** (3) : ce qui change une unité (armure, résistances, fortification) vaut jusqu'à la fin du combat entre
   joueurs, même pour un effet écrit « jusqu'à la fin du tour ».
 
-**Unité fortifiée** (Compendium, *Combat* S10, « by extension » ; Q1)
+**Unité fortifiée** (Compendium, *Combat* S10, « by extension » ; D1)
 
 - Une unité du défenseur est **fortifiée** quand le défenseur est sur un site fortifié et que les fortifications
   ne sont pas ignorées : exactement quand l'agresseur n'a que le siège à distance (`DuelPart::siege_only`, spec
@@ -56,7 +56,7 @@ refusait toutes (L9).
   parade en cours, plus 1 pour son héros. En attaquant, aucune parade n'est encore en cours : seules ses unités
   disponibles et non blessées, plus 1. Une unité de l'offre activée par Appel aux armes compte comme les autres.
 
-**Empêcher d'attaquer** (4 ; Q2)
+**Empêcher d'attaquer** (4 ; D2)
 
 - Ne se joue que dans sa propre étape de parade. On choisit une unité qui a contribué à l'attaque en cours ; sa
   contribution est retirée de l'attaque, par élément et par sorte ; elle reste épuisée. La part du héros (cartes,
@@ -74,7 +74,7 @@ sont codées dans leur version *Lost Legion*, « n'attaquent pas »). Hors péri
 | Effet | Code | Contre un joueur |
 |---|---|---|
 | Exposition (Attaque à distance 2 ; l'ennemi visé perd fortifications et résistances) | `OnTargetEnemy(LosesFortifications)`, `OnTargetEnemy(LosesResistances)` | une unité : plus fortifiée, plus de résistances |
-| Exposition de masse (Attaque à distance 3 ; les ennemis perdent leurs fortifications, ou leurs résistances) | `OnAllEnemies(…)` | toutes les unités ; l'option fortifications lève aussi le siège seul (Q3) |
+| Exposition de masse (Attaque à distance 3 ; les ennemis perdent leurs fortifications, ou leurs résistances) | `OnAllEnemies(…)` | toutes les unités ; l'option fortifications lève aussi le siège seul (D3) |
 | Secousse (un ennemi Armure −3, ou tous −2, min. 1) | `OnTargetEnemy` / `OnAllEnemies(ArmorReduction)` | une unité −3, ou toutes −2 |
 | Tremblement de terre (−3, ou −6 s'il est fortifié ; tous −2, ou −4 les fortifiés) | `…ByFortification` | « fortifié » selon la règle ci-dessus |
 | Démolition (fortifications des sites ignorées ; les ennemis Armure −1) | `IgnoreSiteFortifications`, `OnAllEnemies` | toutes les unités −1, sauf résistantes au Feu (rouge) |
@@ -88,7 +88,7 @@ sont codées dans leur version *Lost Legion*, « n'attaquent pas »). Hors péri
 | Bouclier ardent (Parade de feu 4 ; parade réussie : Attaque de feu 4 en phase d'attaque) | `DeferredAttack` | parade réussie (attaque à 0) : Attaque de feu 4 à ajouter à une de ses attaques de mêlée de ce combat (`UseDeferredAttack`) |
 | Bouclier explosif (Parade de feu 4 ; parade réussie : détruire l'ennemi paré) | `DestroyBlockedEnemy` | parade réussie : une Blessure à une unité qui a contribué, choisie en jouant le sort ; jamais une résistante au Feu |
 | Déluge de flammes (Attaque de feu 5 ou Parade de feu 7, +2 par ennemi affronté) | `AttackPerEnemy`, `BlockPerEnemy` | +2 par « ennemi » selon 2.f |
-| Endurance givrée renforcée (Parade de glace 5, +1 par capacité ou couleur de l'ennemi paré, **ou par mana dépensé par un adversaire pendant l'attaque**, version *Lost Legion*) | `IceBlockPerAbility` | +1 par mana payé par l'attaquant pour l'attaque parée (Q4) ; remplace le 0 de la spec #194 |
+| Endurance givrée renforcée (Parade de glace 5, +1 par capacité ou couleur de l'ennemi paré, **ou par mana dépensé par un adversaire pendant l'attaque**, version *Lost Legion*) | `IceBlockPerAbility` | +1 par mana payé par l'attaquant pour l'attaque parée (D4) ; remplace le 0 de la spec #194 |
 | Épée de justice renforcée (physique doublé en phase d'attaque ; les ennemis perdent la résistance physique ; Gloire +1 par ennemi vaincu) | `OnAllEnemies(LosesResistance(Physical))`, `FamePerEnemyDefeated` | toutes les unités perdent la résistance physique ; aucune Gloire (une unité blessée n'est pas vaincue) |
 | Bannière de peur, de base (épuiser l'unité qui la porte : annuler une attaque ennemie, Gloire +1) | `AssignBanner`, Bannière de peur | en parant : annule la contribution d'une unité, Gloire +1 |
 | Bannière de peur renforcée (jusqu'à 3 ennemis n'attaquent pas) | `CancelAttacks(3)` | en parant : annule jusqu'à 3 unités |
@@ -161,7 +161,7 @@ Fichier indicatif : `crates/arcanum-core/tests/effets_speciaux_entre_joueurs.rs`
   coût passe de 6 à 3 ; l'Attaque à distance 2 compte dans l'attaque en cours (`expose_removes_unit_resistances`) —
   p. 13, 2.
 - **C6** — Exposition de masse, option résistances : toutes les unités de B perdent leurs résistances ; option
-  fortifications, B dans sa forteresse : le siège seul est levé (`mass_expose_on_all_units`) — p. 13, 2 et 3 ; Q3.
+  fortifications, B dans sa forteresse : le siège seul est levé (`mass_expose_on_all_units`) — p. 13, 2 et 3 ; D3.
 - **C7** — Tornade en mêlée, dans l'étape d'attaque de A : les Arbalétriers reçoivent une Blessure, sans dégâts
   dépensés ; ils ne sont plus une cible de dégâts (`tornado_wounds_unit`) — p. 13, 2.c ; Compendium, *PvP* S9.
 - **C8** — Désintégration : une Blessure aux Paysans, les Arbalétriers 4 → 3, le Golem de feu ni visable ni réduit
@@ -178,9 +178,9 @@ Fichier indicatif : `crates/arcanum-core/tests/effets_speciaux_entre_joueurs.rs`
 
 - **C12** — B dans sa forteresse : Tremblement de terre sur ses Glaceurs d'Amotep (armure 6) : 6 → 1 (−6, min. 1) ;
   sur une plaine : 6 → 3 (−3) ; les unités de A, agresseur, ne sont jamais fortifiées (`earthquake_double_on_fortified_unit`) —
-  Compendium, *Combat* S10 ; Q1.
+  Compendium, *Combat* S10 ; D1.
 - **C13** — B dans sa forteresse : les Illusionnistes de A ne visent pas ses unités ; après une Démolition, si
-  (`illusionists_spare_fortified_units`) — Compendium, *Combat* S10 ; Q1.
+  (`illusionists_spare_fortified_units`) — Compendium, *Combat* S10 ; D1.
 
 ### Parade : l'ennemi paré (2.e)
 
@@ -205,7 +205,7 @@ Fichier indicatif : `crates/arcanum-core/tests/effets_speciaux_entre_joueurs.rs`
   p. 13, 2.f.
 - **C20** — Endurance givrée renforcée de B (carte de Tovak donnée par `CardDrawn`) contre une attaque de A payée
   de deux mana (Polyvalence renforcée par un jeton rouge, Golem de feu activé au mana rouge) : Parade de glace 5 + 2
-  = 7 (`cold_toughness_counts_attacker_mana`) — carte *Lost Legion* ; Q4.
+  = 7 (`cold_toughness_counts_attacker_mana`) — carte *Lost Legion* ; D4.
 
 ### Empêcher d'attaquer (4)
 
@@ -337,16 +337,23 @@ Aucun : le choix de la cible suit les boutons de la fenêtre, comme les cibles d
 
 ## Questions ouvertes
 
-- **Q1 — Unité fortifiée** : le livret ne dit pas quand une unité est fortifiée contre un joueur. Proposition : les
+Aucune.
+
+## Décisions (Mathieu, 2026-12-10)
+
+Toutes les propositions retenues. Le compendium confirme D1 (*Combat* S10) ; il ne dit rien de D2 à D4, lectures du
+livret (p. 13, 3 et 4) et de la carte *Lost Legion*.
+
+- **D1 (ancienne Q1) — Unité fortifiée** : le livret ne dit pas quand une unité est fortifiée contre un joueur. Proposition : les
   unités du défenseur sur un site fortifié, tant que les fortifications ne sont pas ignorées (même condition que le
   siège seul ; Compendium, *Combat* S10, qui protège ainsi les unités du défenseur des Illusionnistes). Autre option
   : aucune unité n'est jamais fortifiée (Tremblement de terre fait −3, Illusionnistes sans limite).
-- **Q2 — « Empêcher d'attaquer » seulement en parant** : le livret dit *may be played when you are blocking*.
+- **D2 (ancienne Q2) — « Empêcher d'attaquer » seulement en parant** : le livret dit *may be played when you are blocking*.
   Proposition : seulement dans sa propre étape de parade (sinon il n'y a pas d'attaque dont retirer une
   contribution). Frisson n'est donc jamais jouable en attaquant, même pour ôter la résistance au Feu.
-- **Q3 — Exposition de masse, option fortifications** : proposition : elle lève le siège seul comme la Démolition
+- **D3 (ancienne Q3) — Exposition de masse, option fortifications** : proposition : elle lève le siège seul comme la Démolition
   (règle 3 : *ignoring fortifications*) et rend les unités du défenseur non fortifiées. Autre option : elle ne touche
   que les unités.
-- **Q4 — Mana de l'attaque pour Endurance givrée** : proposition : chaque mana payé par l'attaquant pour les cartes,
+- **D4 (ancienne Q4) — Mana de l'attaque pour Endurance givrée** : proposition : chaque mana payé par l'attaquant pour les cartes,
   unités et compétences de l'attaque parée (jetons, dés, cristaux, mana des anneaux) ; le mana gagné sans être
   dépensé ne compte pas, ni celui de ses attaques précédentes.
