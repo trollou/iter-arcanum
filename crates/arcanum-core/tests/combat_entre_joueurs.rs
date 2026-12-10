@@ -2,153 +2,19 @@
 //! posé (ADR 0006) : Conquête éclair à 2, Arythea (A) puis Norowas (B), tactiques choisies ; les
 //! figurines, mains et unités sont posées par des événements, jamais ce qu'un cas vérifie.
 
+mod duel;
+
 use arcanum_core::{
-    Action, ActionError, BasicAction, CardId, CardPlay, DeedCard, Event, GameConfig, GameRngs,
-    GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply,
-    decide, legal_actions, new_game, pending_decision,
+    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DuelPhase, DuelStep, DuelTarget,
+    DuelTargetView, ElementPoints, Enemy, EnemyToken, Event, GameState, Hex, ManaColor, PlayerId,
+    Scenario, SidewaysEffect, Skill, Unit, UnitCard, apply, legal_actions, view,
 };
-use arcanum_core::{Artifact, CommonCard, DuelTarget, Offer, Unit, UnitCard};
-use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
-use arcanum_core::{DuelStep, DuelTargetView, view};
-
-const A: PlayerId = PlayerId(0);
-const B: PlayerId = PlayerId(1);
-
-/// Une plaine voisine du portail, et une autre plaine voisine des deux.
-const PLAIN: Hex = Hex::new(1, 0);
-const PORTAL: Hex = Hex::new(0, 0);
-
-const KEEP: Hex = Hex::new(7, -5);
-const NEAR_KEEP: Hex = Hex::new(6, -5);
-
-fn start(scenario: Scenario) -> GameState {
-    let config = GameConfig {
-        heroes: vec![Hero::Arythea, Hero::Norowas],
-        ..GameConfig::solo(7, scenario, Hero::Arythea)
-    };
-    let events = new_game(&config, &mut config.rngs());
-    let state = events.iter().fold(GameState::default(), apply);
-    choose_tactics(&state)
-}
-
-/// A prend Lève-tôt (1), B Planification (4) : A joue avant B.
-fn choose_tactics(state: &GameState) -> GameState {
-    let mut state = state.clone();
-    while pending_tactic(&state) {
-        let player = picker(&state);
-        let wanted = if player == A {
-            Tactic::EarlyBird
-        } else {
-            Tactic::Planning
-        };
-        state = act(&state, Action::ChooseTactic { tactic: wanted });
-    }
-    state
-}
-
-fn pending_tactic(state: &GameState) -> bool {
-    legal_actions(state, picker(state))
-        .iter()
-        .any(|action| matches!(action, Action::ChooseTactic { .. }))
-}
-
-/// Le joueur qui doit choisir.
-fn picker(state: &GameState) -> PlayerId {
-    pending_decision(state).expect("une décision attend").player
-}
-
-fn events_of(state: &GameState, action: &Action) -> Vec<Event> {
-    decide(state, picker(state), action, &mut GameRngs::new(0))
-        .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"))
-}
-
-fn act(state: &GameState, action: Action) -> GameState {
-    events_of(state, &action).iter().fold(state.clone(), apply)
-}
-
-#[allow(dead_code)]
-fn refused(state: &GameState, action: Action) {
-    assert_eq!(
-        decide(state, picker(state), &action, &mut GameRngs::new(0)),
-        Err(ActionError::NotLegal),
-        "{action:?} doit être refusée"
-    );
-}
-
-/// État posé : la figurine de `player` sur `to`.
-fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
-    let from = state.figure(player).expect("figurine");
-    apply(
-        state.clone(),
-        &Event::HeroMoved {
-            player,
-            from,
-            to,
-            cost: 0,
-        },
-    )
-}
-
-/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
-fn move_points(state: &GameState, count: usize) -> GameState {
-    let player = picker(state);
-    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
-    cards.into_iter().fold(state.clone(), |state, card| {
-        act(
-            &state,
-            Action::PlayCard {
-                card,
-                play: CardPlay::Sideways(SidewaysEffect::Move),
-            },
-        )
-    })
-}
-
-fn legal(state: &GameState) -> Vec<Action> {
-    legal_actions(state, picker(state))
-}
+use duel::*;
 
 fn can_end_turn(state: &GameState) -> bool {
     legal(state)
         .iter()
         .any(|action| matches!(action, Action::EndTurn { .. }))
-}
-
-fn attack_b() -> Action {
-    Action::AttackPlayer { defender: B }
-}
-
-/// P1 : B sur la plaine voisine du portail, A (au portail) y entre.
-fn a_on_b() -> GameState {
-    let state = start(Scenario::blitz_conquest());
-    assert_eq!(picker(&state), A);
-    let state = placed(&state, B, PLAIN);
-    let state = move_points(&state, 2);
-    act(&state, Action::MoveHero { to: PLAIN })
-}
-
-/// `card` posée dans la main de `player`, tirée de son deck s'il ne l'a pas déjà.
-#[allow(dead_code)]
-fn given(state: &GameState, player: PlayerId, action: BasicAction) -> (GameState, CardId) {
-    let card = DeedCard::Basic(action);
-    if let Some(&held) = state.hand(player).iter().find(|held| held.card() == card) {
-        return (state.clone(), held);
-    }
-    let drawn = *state
-        .deck(player)
-        .iter()
-        .find(|held| held.card() == card)
-        .unwrap_or_else(|| panic!("{action:?} dans le deck de {player:?}"));
-    (
-        apply(
-            state.clone(),
-            &Event::CardDrawn {
-                player,
-                card: drawn,
-            },
-        ),
-        drawn,
-    )
 }
 
 // --- Quand on peut attaquer ---
@@ -223,27 +89,6 @@ fn no_attack_on_portal() {
     assert!(!legal(&state).contains(&attack_b()));
 }
 
-/// La campagne 3 en 2A, sa forteresse conquise par B, B dedans ; A à côté, deck en main.
-fn keep_of_b() -> GameState {
-    let state = start(Scenario::blitz_conquest());
-    let events = [
-        Event::TileRevealed {
-            tile: TileId::Countryside(3),
-            position: TilePosition::from_lattice(2, 0),
-        },
-        Event::SiteConquered {
-            player: B,
-            hex: KEEP,
-        },
-    ];
-    let state = events.iter().fold(state, apply);
-    let state = placed(&placed(&state, A, NEAR_KEEP), B, KEEP);
-    let deck = state.deck(A).to_vec();
-    deck.into_iter().fold(state, |state, card| {
-        apply(state, &Event::CardDrawn { player: A, card })
-    })
-}
-
 // C5 — MKUE p. 8, 1.a ; p. 7, 8.b : la forteresse de l'autre, présent.
 #[test]
 fn entering_present_owners_keep_attacks_him() {
@@ -262,22 +107,6 @@ fn entering_present_owners_keep_attacks_him() {
 }
 
 // --- Défense ---
-
-const VILLAGE: Hex = Hex::new(5, -3);
-const GLADE: Hex = Hex::new(0, -3);
-
-/// État posé : la campagne 3 révélée, B sur `hex` (son tour d'avant fini là), A l'y rejoint et
-/// l'attaque.
-fn attacked_on(hex: Hex) -> GameState {
-    let state = keep_of_b();
-    let state = apply(placed(&state, B, hex), &Event::TurnEnded { player: B });
-    let state = placed(&state, A, hex);
-    act(&state, attack_b())
-}
-
-fn attend(full: bool) -> Action {
-    Action::AttendDuel { full }
-}
 
 fn gained(state: &GameState, player: PlayerId, skill: Skill) -> GameState {
     apply(state.clone(), &Event::SkillGained { player, skill })
@@ -384,49 +213,6 @@ fn full_defense_refused_with_only_wounds() {
 
 // --- Phase à distance ---
 
-/// A attaque B sur `hex` ; B choisit sa défense.
-fn duel_on(hex: Hex, full: bool) -> GameState {
-    act(&attacked_on(hex), attend(full))
-}
-
-fn token(state: &GameState, player: PlayerId, color: BasicColor) -> GameState {
-    apply(
-        state.clone(),
-        &Event::ManaTokenGained {
-            player,
-            color: ManaColor::Basic(color),
-        },
-    )
-}
-
-/// La carte `card` jouée par le joueur qui doit choisir, renforcée ou non, option `option`.
-fn play_card(state: &GameState, card: CardId, strong: bool, option: u8) -> Option<Action> {
-    legal(state).into_iter().find(|action| match action {
-        Action::PlayCard {
-            card: played,
-            play: CardPlay::Basic { option: o, .. },
-        } => !strong && *played == card && *o == option,
-        Action::PlayCard {
-            card: played,
-            play: CardPlay::Strong { option: o, .. },
-        } => strong && *played == card && *o == option,
-        _ => false,
-    })
-}
-
-fn played(state: &GameState, card: CardId, strong: bool, option: u8) -> GameState {
-    let action = play_card(state, card, strong, option)
-        .unwrap_or_else(|| panic!("{card:?} jouable ({strong}, {option})"));
-    act(state, action)
-}
-
-fn physical(amount: u32) -> ElementPoints {
-    ElementPoints {
-        physical: amount,
-        ..ElementPoints::default()
-    }
-}
-
 fn block_declared(events: &[Event]) -> Option<(u32, u32, u32)> {
     events.iter().find_map(|event| match *event {
         Event::DuelBlockDeclared {
@@ -437,23 +223,6 @@ fn block_declared(events: &[Event]) -> Option<(u32, u32, u32)> {
         } => Some((total, reduction, damage)),
         _ => None,
     })
-}
-
-/// B (défenseur complet) attaque le premier avec Célérité renforcée (Attaque à distance 3), payée
-/// d'un jeton blanc, et valide.
-fn b_ranged_three() -> GameState {
-    let state = token(&duel_on(PLAIN, true), B, BasicColor::White);
-    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
-    let state = played(&state, swiftness, true, 0);
-    let events = events_of(&state, &Action::DeclareDuelAttack);
-    assert_eq!(
-        events.first(),
-        Some(&Event::DuelAttackDeclared {
-            attacker: B,
-            points: physical(3),
-        })
-    );
-    events.iter().fold(state, apply)
 }
 
 // C11 — MKUE p. 12, 4.c : à distance, la parade compte à moitié.
@@ -548,27 +317,12 @@ fn declare_needs_points_and_pass_none() {
 
 // --- Dégâts ---
 
-fn assign(target: DuelTarget) -> Action {
-    Action::AssignDuelDamage { target }
-}
-
 fn wounds_in_hand(state: &GameState, player: PlayerId) -> usize {
     state
         .hand(player)
         .iter()
         .filter(|card| card.card().is_wound())
         .count()
-}
-
-/// À distance, A pare l'Attaque à distance 3 de B avec `block` points de Détermination (0 ou 2) :
-/// B assigne les dégâts restants.
-fn b_hits_a(block: bool) -> GameState {
-    let mut state = b_ranged_three();
-    if block {
-        let (blocked, determination) = given(&state, A, BasicAction::Determination);
-        state = played(&blocked, determination, false, 1);
-    }
-    act(&state, Action::DeclareDuelBlock)
 }
 
 // C12 — MKUE p. 12, 5.b : autant que l'armure, une Blessure.
@@ -582,64 +336,6 @@ fn damage_equal_to_armor_wounds_hero() {
     assert_eq!(wounds_in_hand(&state, A), before + 1);
     // Plus de dégâts : l'échange suivant, A attaque.
     assert_eq!(picker(&state), A);
-}
-
-/// État posé : l'unité mise sur le dessus de sa pioche, dans l'offre, puis recrutée gratuitement.
-fn recruited(state: &GameState, player: PlayerId, unit: UnitCard) -> GameState {
-    let card = CommonCard::Unit(unit);
-    let deck = card.deck();
-    let mut order: Vec<CommonCard> = state.common_deck(deck).to_vec();
-    order.retain(|other| *other != card);
-    order.insert(0, card);
-    [
-        Event::CommonDeckShuffled { deck, order },
-        Event::OfferCardDealt {
-            offer: Offer::Units,
-            card,
-        },
-        Event::UnitRecruited {
-            player,
-            unit,
-            cost: 0,
-        },
-    ]
-    .iter()
-    .fold(state.clone(), apply)
-}
-
-/// En mêlée, A attaque B de 8 (Rage renforcée 4, Polyvalence 2, deux cartes de côté) ; B ne pare
-/// pas : A assigne 8 dégâts.
-fn a_melee_eight(state: GameState) -> GameState {
-    a_melee(state, 2)
-}
-
-/// En mêlée, A attaque B de 6 plus `sideways` cartes de côté ; B ne pare pas.
-fn a_melee(state: GameState, sideways: usize) -> GameState {
-    let state = act(&state, Action::PassDuelAttack);
-    let state = act(&state, Action::PassDuelAttack);
-    assert_eq!(picker(&state), A);
-    let state = token(&state, A, BasicColor::Red);
-    let (state, rage) = given(&state, A, BasicAction::Rage);
-    let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
-    let state = played(&state, rage, true, 0);
-    let mut state = played(&state, versatility, false, 0);
-    for _ in 0..sideways {
-        let sideways = legal(&state)
-            .into_iter()
-            .find(|action| {
-                matches!(
-                    action,
-                    Action::PlayCard {
-                        play: CardPlay::Sideways(SidewaysEffect::Attack),
-                        ..
-                    }
-                )
-            })
-            .expect("une carte de côté");
-        state = act(&state, sideways);
-    }
-    let state = act(&state, Action::DeclareDuelAttack);
-    act(&state, Action::DeclareDuelBlock)
 }
 
 // C20, L14 — MKUE p. 12, 5.a : unité résistante, armure doublée ; blessée, plus une cible.
@@ -720,12 +416,6 @@ fn unassigned_damage_is_lost() {
 }
 
 // --- Phase de mêlée ---
-
-/// La mêlée commence, A attaque (deux passes à distance).
-fn melee(state: GameState) -> GameState {
-    let state = act(&state, Action::PassDuelAttack);
-    act(&state, Action::PassDuelAttack)
-}
 
 fn sideways_attack(state: &GameState) -> GameState {
     let sideways = legal(state)
@@ -815,43 +505,6 @@ fn block_efficient_against_one_element() {
     );
 }
 
-fn ruby_ring() -> CardId {
-    CardId::new(DeedCard::Artifact(Artifact::RubyRing), 1)
-}
-
-fn banner() -> CardId {
-    CardId::new(DeedCard::Artifact(Artifact::BannerOfProtection), 1)
-}
-
-/// État posé : l'Anneau de rubis dans la défausse de B, la Bannière de protection sur ses
-/// Paysans (armure 3 + 1) ; A attaque de 9 en mêlée.
-fn b_with_artifacts() -> (UnitCard, GameState) {
-    let peasants = UnitCard::new(Unit::Peasants, 1);
-    let state = recruited(&duel_on(PLAIN, true), B, peasants);
-    let state = [
-        Event::CardDrawn {
-            player: B,
-            card: ruby_ring(),
-        },
-        Event::CardDiscarded {
-            player: B,
-            card: ruby_ring(),
-        },
-        Event::CardDrawn {
-            player: B,
-            card: banner(),
-        },
-        Event::BannerAssigned {
-            player: B,
-            card: banner(),
-            unit: peasants,
-        },
-    ]
-    .iter()
-    .fold(state, apply);
-    (peasants, a_melee(state, 3))
-}
-
 // C23 — MKUE p. 13, 2.a : voler un artefact pour 5.
 #[test]
 fn steal_artifact_for_five() {
@@ -919,17 +572,6 @@ fn push_back_costs_unmodified_move() {
 
 // --- Issue et après ---
 
-/// État posé : la Gloire et le niveau de `player`.
-fn progressed(state: &GameState, player: PlayerId, fame: u32, level: u8) -> GameState {
-    let mut events = vec![Event::EnemiesDefeated {
-        player,
-        enemies: Vec::new(),
-        fame,
-    }];
-    events.extend((2..=level).map(|level| Event::LevelGained { player, level }));
-    events.iter().fold(state.clone(), apply)
-}
-
 fn fame_gained(events: &[Event], player: PlayerId) -> u32 {
     events
         .iter()
@@ -962,13 +604,6 @@ fn draw(state: GameState) -> Vec<Event> {
     let state = act(&melee(state), Action::PassDuelAttack);
     assert_eq!(picker(&state), B);
     events_of(&state, &Action::PassDuelAttack)
-}
-
-fn end_turn(state: &GameState) -> Action {
-    legal(state)
-        .into_iter()
-        .find(|action| matches!(action, Action::EndTurn { .. }))
-        .expect("finir le tour")
 }
 
 // C27 — MKUE p. 13, 2.a : nul, l'agresseur revient sur sa case de départ.
