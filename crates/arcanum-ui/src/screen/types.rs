@@ -106,6 +106,8 @@ pub enum Command {
     ChooseReclaimed(arcanum_core::Picks<CardId>),
     /// « Voir le plateau » ou « Retour au combat » (spec 031).
     ToggleCombatBoard,
+    /// Spec #252 (C26) : « Continuer » du panneau de résultat du combat entre joueurs.
+    CloseDuelResult,
     /// Le bouton bulle pendant une interaction : replier ou déplier le menu du site (spec 075,
     /// C30).
     ToggleSiteMenu,

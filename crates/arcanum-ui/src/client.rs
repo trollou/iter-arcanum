@@ -575,7 +575,7 @@ impl ClientSession {
     /// Spec 081 : la situation sonore de l'écran (C10, C11).
     pub fn sound_situation(&self) -> SoundSituation {
         let view = self.game.as_ref().map(GameSession::view);
-        situation_of(view.as_ref(), self.form.is_some())
+        situation_of(view.as_ref(), self.form.is_some(), false)
     }
 
     /// Issue #209 : l'issue du combat de la vue, pour le jingle de fin de combat.

@@ -1016,6 +1016,17 @@ impl GameSession {
         self.human().and_then(HumanHandle::pending)
     }
 
+    /// Spec #252 (C34) : plusieurs humains devant le même écran.
+    pub fn shared_screen(&self) -> bool {
+        false
+    }
+
+    /// Spec #252 (C32) : l'écran du combat entre joueurs est affiché, panneau de résultat et
+    /// bandeau de passage compris.
+    pub fn duel_screen_shown(&self) -> bool {
+        false
+    }
+
     /// La vue du joueur humain, jamais l'état complet.
     pub fn view(&self) -> PlayerView {
         view(self.runner.state(), self.screen_player())
@@ -1132,6 +1143,7 @@ impl GameSession {
                     self.site_menu_folded = !self.site_menu_folded;
                 }
             }
+            Command::CloseDuelResult => {}
             Command::ToggleCombatBoard => {
                 self.combat.viewing_board = !self.combat.viewing_board;
             }

@@ -68,6 +68,16 @@ pub struct DuelScreen {
     pub outcome: Option<String>,
     /// « Assommé : 5 Blessures reçues dans ce combat. », pour le joueur de l'écran.
     pub knocked_out: Option<String>,
+    /// Spec #252 (C25) : le panneau de résultat, à la place de l'échange, une fois fini.
+    pub result: Option<DuelResult>,
+}
+
+/// Spec #252 (C25) : « Léa l'emporte » ou « Nul », une ligne par conséquence, et « Continuer ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelResult {
+    pub title: String,
+    pub lines: Vec<String>,
+    pub button: Button,
 }
 
 /// Spec #252 (C20) : une section de l'historique, « Attaques de mêlée » et ses phrases.
@@ -568,6 +578,7 @@ pub(super) fn duel_screen(
         outcome: duel
             .outcome
             .map(|winner| outcome_line(view, duel, winner, catalog)),
+        result: None,
         knocked_out: own.filter(|combat| combat.knocked_out).map(|_| {
             catalog.format(
                 "combat.knocked_out",

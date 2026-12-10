@@ -7,7 +7,8 @@ use arcanum_core::{Feature, GameEndReason, PlayerView, ScenarioId, Site};
 
 /// La situation d'une partie vue par le joueur ; `title` : écran de lancement ou de nouvelle
 /// partie par-dessus.
-pub fn situation_of(view: Option<&PlayerView>, title: bool) -> SoundSituation {
+/// Spec #252 (C32) : `duel`, l'écran du combat entre joueurs est affiché.
+pub fn situation_of(view: Option<&PlayerView>, title: bool, _duel: bool) -> SoundSituation {
     let Some(view) = view.filter(|_| !title) else {
         return SoundSituation::Title;
     };

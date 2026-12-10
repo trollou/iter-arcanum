@@ -398,9 +398,15 @@ fn hand_over_between_duel_steps() {
     assert_eq!(session.hand_over(), Some(A));
     reveal(&mut session);
     play(&mut session, &Action::PassDuelAttack);
-    // Sam (défense complète) finit son tour, puis Léa.
+    // Spec #252 (C26, C27) : Léa voit d'abord le résultat, puis Sam (défense complète) le voit
+    // après son bandeau, et finit son tour, puis Léa.
+    assert_eq!(session.hand_over(), None);
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
     assert_eq!(session.hand_over(), Some(B));
     reveal(&mut session);
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
     end_turn(&mut session);
     assert_eq!(session.hand_over(), Some(A));
     reveal(&mut session);

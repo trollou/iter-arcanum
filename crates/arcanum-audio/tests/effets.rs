@@ -631,3 +631,30 @@ fn dummy_announcement_slides_no_card() {
         Vec::<Cue>::new()
     );
 }
+
+// --- Spec #252 : fin du combat entre joueurs (C33) ---
+
+#[test]
+fn duel_end_jingle() {
+    // Décision Q3 : à l'écran partagé, victoire s'il y a un vainqueur, échec pour un nul ; un seul
+    // humain devant l'écran : victoire s'il a gagné, échec sinon.
+    let (a, b) = (PlayerId(0), PlayerId(1));
+    let cases = [
+        (true, a, Some(b), Cue::CombatEnd),
+        (true, a, None, Cue::CombatLost),
+        (false, a, Some(a), Cue::CombatEnd),
+        (false, a, Some(b), Cue::CombatLost),
+        (false, a, None, Cue::CombatLost),
+    ];
+    for (shared, listener, winner, expected) in cases {
+        let mut director = director();
+        director.set_shared_screen(shared);
+        director.set_listener(listener);
+        let ended = PlayerEvent::DuelEnded { winner };
+        let heard: Vec<Cue> = cues(&director.update(EXPLORATION, std::slice::from_ref(&ended)))
+            .into_iter()
+            .map(|(cue, _, _)| cue)
+            .collect();
+        assert_eq!(heard, vec![expected], "{shared} {winner:?}");
+    }
+}

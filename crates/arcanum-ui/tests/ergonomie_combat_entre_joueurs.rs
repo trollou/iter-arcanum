@@ -4,14 +4,15 @@
 
 mod support;
 
+use arcanum_audio::SoundSituation;
 use arcanum_core::{
-    Action, BasicAction, BasicColor, DuelTarget, GameState, PlayerId, Unit, UnitCard,
-    legal_actions, view,
+    Action, BasicAction, BasicColor, CardPlay, DuelTarget, GameRunner, GameState, PlayerId,
+    Scenario, SidewaysEffect, Unit, UnitCard, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Command, DuelAction, DuelScreen, GameScreen, ScreenMode, ScreenPhase, Shortcut, StepState,
-    game_screen, repository_assets_dir,
+    Command, DuelAction, DuelResult, DuelScreen, GameScreen, GameSession, ScreenMode, ScreenPhase,
+    Shortcut, StepState, game_screen, human_player, repository_assets_dir, situation_of,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
@@ -846,4 +847,428 @@ fn history_opens_and_closes() {
             ])
         );
     }
+}
+
+// --- Lot D : une vraie fin de combat ---
+
+/// Le panneau de résultat de `player`, le combat fini.
+#[track_caller]
+fn result_of(state: &GameState, player: PlayerId) -> DuelResult {
+    duel_of(state, player).result.expect("panneau de résultat")
+}
+
+/// Le combat mené jusqu'au nul : Léa ou Sam finit d'assigner, puis chacun passe.
+fn finished(mut state: GameState) -> GameState {
+    while view(&state, A).duel.and_then(|duel| duel.outcome).is_none() {
+        let action = if legal(&state).contains(&Action::EndDuelDamage) {
+            Action::EndDuelDamage
+        } else {
+            Action::PassDuelAttack
+        };
+        state = act(&state, action);
+    }
+    state
+}
+
+// C25 — MKUE p. 13, *Combat Outcome* : le panneau de résultat, son titre, une ligne par
+// conséquence, « Continuer » (Entrée) ; l'historique reste dessous.
+#[test]
+fn result_panel_lines() {
+    // Sam (niveau 3) repoussé par Léa (niveau 1) sur le portail : 5 Gloire.
+    let state = a_melee_eight(progressed(&duel_on(PLAIN, true), B, 10, 3));
+    let state = act(&state, assign(DuelTarget::PushBack(PORTAL)));
+    let result = result_of(&state, A);
+    assert_eq!(result.title, "Léa l'emporte");
+    assert_eq!(
+        result.lines,
+        [
+            "Léa : +5 [[fame]]Gloire",
+            "Léa : aucune Blessure",
+            "Sam : aucune Blessure",
+            "Sam part sur la case voisine : Portail",
+        ]
+    );
+    assert_eq!(result.button.label, "Continuer");
+    assert_eq!(result.button.command, Command::CloseDuelResult);
+    assert_eq!(result.button.shortcut, enter());
+    assert!(!duel_of(&state, A).history.is_empty());
+    assert_eq!(result_of(&state, B), result);
+    // Léa blessée à distance, puis nul : pas de Gloire, Léa revient sur sa case de départ.
+    let state = finished(act(&b_hits_a(true), assign(DuelTarget::Hero)));
+    let result = result_of(&state, B);
+    assert_eq!(result.title, "Nul");
+    assert_eq!(
+        result.lines,
+        [
+            "Léa : 1 Blessure reçue",
+            "Sam : aucune Blessure",
+            "Léa revient sur sa case de départ",
+        ]
+    );
+    // Vol d'un artefact et unité blessée, puis nul ; Léa encore sur la case (état posé).
+    let (peasants, state) = b_with_artifacts();
+    let state = act(&state, assign(DuelTarget::Artifact(ruby_ring())));
+    let state = act(&state, assign(DuelTarget::Unit(peasants)));
+    let state = placed(&finished(state), A, PLAIN);
+    assert_eq!(
+        result_of(&state, A).lines,
+        [
+            "Léa : aucune Blessure",
+            "Sam : aucune Blessure",
+            "Unité blessée : Paysans (Sam)",
+            "Artefact volé par Léa : Anneau de rubis",
+            "Léa reste sur la case : retraite forcée à la fin du tour",
+        ]
+    );
+    // Compendium, *PvP* S6 : Sam repoussé de sa forteresse, Léa la prend.
+    let state = a_melee_eight(duel_on(KEEP, true));
+    let push = legal(&state)
+        .into_iter()
+        .find(|action| {
+            matches!(
+                action,
+                Action::AssignDuelDamage {
+                    target: DuelTarget::PushBack(_)
+                }
+            )
+        })
+        .expect("repousser");
+    let lines = result_of(&act(&state, push), A).lines;
+    assert_eq!(
+        lines.last().map(String::as_str),
+        Some("Léa prend la forteresse de Sam")
+    );
+    // Combat en cours : pas de panneau.
+    assert_eq!(duel_of(&duel_on(PLAIN, true), A).result, None);
+}
+
+/// Joue `wanted` pour le joueur de l'écran, après « Voir ma main » s'il le faut.
+#[track_caller]
+fn turn(session: &mut GameSession, wanted: &Action) {
+    if session.hand_over().is_some() {
+        reveal(session);
+    }
+    play(session, wanted);
+}
+
+/// Entrée pour le joueur de l'écran, après « Voir ma main » s'il le faut.
+fn confirm(session: &mut GameSession) {
+    if session.hand_over().is_some() {
+        reveal(session);
+    }
+    session.shortcut(Shortcut::Confirm);
+    session.run_frame();
+}
+
+/// La session jusqu'à la mêlée : Léa attaque Sam, défense `full`, deux passes à distance.
+fn session_in_melee(full: bool) -> GameSession {
+    let mut session = session_on_b();
+    turn(&mut session, &attack_b());
+    turn(&mut session, &attend(full));
+    turn(&mut session, &Action::PassDuelAttack);
+    turn(&mut session, &Action::PassDuelAttack);
+    session
+}
+
+/// Le combat fini par un nul dont Léa joue la seconde passe : en mêlée, Léa attaque d'une carte
+/// de côté, Sam ne pare pas, Léa laisse le dégât, Sam passe, puis Léa.
+fn session_drawn_by_a(full: bool) -> GameSession {
+    let mut session = session_in_melee(full);
+    if session.hand_over().is_some() {
+        reveal(&mut session);
+    }
+    let sideways = session
+        .legal_actions()
+        .into_iter()
+        .find(|action| {
+            matches!(
+                action,
+                Action::PlayCard {
+                    play: CardPlay::Sideways(SidewaysEffect::Attack),
+                    ..
+                }
+            )
+        })
+        .expect("une carte de côté");
+    play(&mut session, &sideways);
+    confirm(&mut session);
+    confirm(&mut session);
+    turn(&mut session, &Action::EndDuelDamage);
+    turn(&mut session, &Action::PassDuelAttack);
+    turn(&mut session, &Action::PassDuelAttack);
+    session
+}
+
+/// Le combat fini par un nul dont Sam joue la seconde passe : Léa passe en mêlée, puis Sam.
+fn session_drawn_by_b(full: bool) -> GameSession {
+    let mut session = session_in_melee(full);
+    turn(&mut session, &Action::PassDuelAttack);
+    turn(&mut session, &Action::PassDuelAttack);
+    session
+}
+
+/// Le titre du panneau de résultat montré par la session, s'il y en a un.
+fn shown_result(session: &GameSession) -> Option<String> {
+    session
+        .screen(&french())
+        .duel
+        .and_then(|duel| duel.result)
+        .map(|result| result.title)
+}
+
+fn close_result(session: &mut GameSession) {
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
+}
+
+// C26, C27 — MKUE p. 13, *Combat Outcome* 2.a : Léa, qui joue la seconde passe, voit le résultat
+// aussitôt, sans bandeau ; Sam, qui joue ensuite (défense complète), après son bandeau.
+#[test]
+fn last_mover_sees_result_first() {
+    let mut session = session_drawn_by_a(true);
+    assert_eq!(session.screen_player(), A);
+    assert_eq!(session.hand_over(), None);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(shown_result(&session), None);
+    assert_eq!(session.hand_over(), Some(B));
+}
+
+// C27 — Sam voit le panneau à son tour, après « Voir ma main » ; « Continuer » lui rend le
+// plateau.
+#[test]
+fn other_player_sees_result_after_hand_over() {
+    let mut session = session_drawn_by_a(true);
+    close_result(&mut session);
+    reveal(&mut session);
+    assert_eq!(session.screen_player(), B);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(session.screen(&french()).duel, None);
+    assert_eq!(session.hand_over(), None);
+}
+
+// C28 — l'autre joueur, qui ne joue pas ensuite, voit le panneau au prochain passage de l'écran,
+// même le combat fermé dans le moteur.
+#[test]
+fn result_waits_for_other_player() {
+    // Défense partielle, seconde passe de Léa : Léa continue son tour, Sam verra plus tard.
+    let mut session = session_drawn_by_a(false);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(session.screen_player(), A);
+    assert_eq!(session.hand_over(), None);
+    assert_eq!(session.screen(&french()).duel, None);
+    finish_turn(&mut session);
+    assert_eq!(session.hand_over(), Some(B));
+    reveal(&mut session);
+    assert_eq!(session.view().duel, None, "combat fermé dans le moteur");
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(session.screen(&french()).duel, None);
+    // Défense complète, seconde passe de Sam : Sam voit le panneau, finit son tour, puis Léa.
+    let mut session = session_drawn_by_b(true);
+    assert_eq!(session.screen_player(), B);
+    assert_eq!(session.hand_over(), None);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(session.screen_player(), B);
+    assert_eq!(shown_result(&session), None);
+    finish_turn(&mut session);
+    assert_eq!(session.hand_over(), Some(A));
+    reveal(&mut session);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    close_result(&mut session);
+    assert_eq!(shown_result(&session), None);
+}
+
+/// « Finir le tour » pour le joueur de l'écran.
+#[track_caller]
+fn finish_turn(session: &mut GameSession) {
+    if session.hand_over().is_some() {
+        reveal(session);
+    }
+    let action = session
+        .legal_actions()
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    play(session, &action);
+}
+
+// C29 — chacun voit le panneau une fois, même si la vue garde le combat fini.
+#[test]
+fn result_seen_once() {
+    let mut session = session_drawn_by_a(false);
+    close_result(&mut session);
+    assert!(session.view().duel.is_some(), "le combat reste dans la vue");
+    assert_eq!(shown_result(&session), None);
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
+    assert_eq!(shown_result(&session), None);
+}
+
+// C30, C3 — « Continuer » rend le plateau, et « Finir le tour… » revient ; pendant le panneau,
+// pas de « Finir le tour… ».
+#[test]
+fn continue_returns_to_board() {
+    let catalog = french();
+    let end_turn = catalog.text("end_turn.button");
+    let labels = |session: &GameSession| -> Vec<String> {
+        session
+            .screen(&catalog)
+            .bottom_buttons
+            .into_iter()
+            .map(|button| button.label)
+            .collect()
+    };
+    let mut session = session_drawn_by_a(false);
+    assert!(session.screen(&catalog).duel.is_some());
+    assert!(!labels(&session).contains(&end_turn));
+    close_result(&mut session);
+    let screen = session.screen(&catalog);
+    assert_eq!(screen.duel, None);
+    assert_eq!(screen.duel_aftermath, None);
+    assert!(labels(&session).contains(&end_turn));
+    // Panneau du combat fini dans la vue de Sam (pur) : pas de « Finir le tour… » non plus.
+    let state = finished(duel_on(PLAIN, true));
+    let buttons: Vec<String> = screen_of(&state, B)
+        .bottom_buttons
+        .into_iter()
+        .map(|button| button.label)
+        .collect();
+    assert!(!buttons.contains(&end_turn), "{buttons:?}");
+}
+
+const AFTERMATH: &str = "Défense finie : vos soins et effets spéciaux, puis Finir le tour";
+
+// C31 — MKUE p. 12, 3.a : après « Continuer », le défenseur en défense complète est guidé vers
+// ses soins et sa fin de tour ; l'agresseur, rien.
+#[test]
+fn full_defender_guided_after_result() {
+    let mut session = session_drawn_by_a(true);
+    assert_eq!(session.screen(&french()).duel_aftermath, None);
+    close_result(&mut session);
+    reveal(&mut session);
+    close_result(&mut session);
+    assert_eq!(session.screen_player(), B);
+    assert_eq!(
+        session.screen(&french()).duel_aftermath.as_deref(),
+        Some(AFTERMATH)
+    );
+    finish_turn(&mut session);
+    reveal(&mut session);
+    assert_eq!(session.screen_player(), A);
+    assert_eq!(session.screen(&french()).duel_aftermath, None);
+    // Défense partielle : pas de guidage.
+    let mut session = session_drawn_by_b(false);
+    close_result(&mut session);
+    if session.hand_over().is_some() {
+        reveal(&mut session);
+    }
+    if shown_result(&session).is_some() {
+        close_result(&mut session);
+    }
+    assert_eq!(session.screen(&french()).duel_aftermath, None);
+}
+
+// C32 — la musique de combat tant que l'écran du combat est affiché, panneau de résultat et
+// bandeau de passage compris ; l'exploration après « Continuer ».
+#[test]
+fn duel_music_lasts_until_continue() {
+    let situation = |session: &GameSession| {
+        situation_of(Some(&session.view()), false, session.duel_screen_shown())
+    };
+    let combat = |session: &GameSession| matches!(situation(session), SoundSituation::Combat(..));
+    let session = session_in_melee(true);
+    assert!(combat(&session));
+    let mut session = session_drawn_by_a(true);
+    assert!(combat(&session), "panneau de Léa");
+    close_result(&mut session);
+    assert!(
+        combat(&session),
+        "bandeau de Sam, qui n'a pas vu le résultat"
+    );
+    reveal(&mut session);
+    assert!(combat(&session), "panneau de Sam");
+    close_result(&mut session);
+    assert!(matches!(
+        situation(&session),
+        SoundSituation::Exploration(..)
+    ));
+}
+
+// C34 — le directeur du son reçoit l'écran partagé : plusieurs humains.
+#[test]
+fn shared_screen_counts_humans() {
+    assert!(session_on_b().shared_screen());
+    let config = config(Scenario::blitz_conquest());
+    let solo = arcanum_core::GameConfig {
+        heroes: config.heroes[..1].to_vec(),
+        ..config
+    };
+    let (player, human) = human_player();
+    let runner = GameRunner::new(solo, vec![Box::new(player)]);
+    assert!(!GameSession::with_runner_players(runner, vec![human]).shared_screen());
+}
+
+// L2 — spec 024 : le retour en arrière qui rouvre le combat oublie le résultat.
+#[test]
+fn undo_before_end_forgets_result() {
+    let mut session = session_drawn_by_a(false);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    session.command(Command::Undo);
+    session.run_frame();
+    let duel = session.screen(&french()).duel.expect("écran du combat");
+    assert_eq!(duel.result, None);
+    assert!(duel.action.is_some(), "l'échange revient");
+}
+
+// L3 — la mémoire n'est pas sauvegardée : chargée avec le combat fini dans la vue, la partie
+// remontre le panneau au joueur de l'écran.
+#[test]
+fn load_shows_result_again_while_duel_in_view() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = session_drawn_by_a(false).with_saves_dir(Some(dir.path().to_path_buf()));
+    close_result(&mut session);
+    session.command(Command::Save);
+    let save = std::fs::read_dir(dir.path())
+        .expect("dossier des sauvegardes")
+        .map(|entry| entry.expect("entrée").path())
+        .find(|path| path.file_stem().is_some_and(|stem| stem != "auto"))
+        .expect("une sauvegarde");
+    let mut loaded = GameSession::from_save(&save).expect("partie chargée");
+    loaded.run_frame();
+    reveal(&mut loaded);
+    assert_eq!(loaded.screen_player(), A);
+    assert_eq!(shown_result(&loaded).as_deref(), Some("Nul"));
+    close_result(&mut loaded);
+    assert_eq!(shown_result(&loaded), None);
+}
+
+// L4 — pendant le panneau, la main ne se joue pas ; Entrée vaut « Continuer », « Voir le
+// plateau » agit.
+#[test]
+fn result_blocks_game_actions() {
+    let mut session = session_drawn_by_a(false);
+    let before = session.runner().log().len();
+    let index = session
+        .legal_actions()
+        .iter()
+        .position(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour est légal");
+    session.command(Command::Play(index));
+    session.run_frame();
+    assert_eq!(session.runner().log().len(), before);
+    session.command(Command::ToggleCombatBoard);
+    assert!(
+        session
+            .screen(&french())
+            .duel
+            .is_some_and(|duel| duel.viewing_board)
+    );
+    session.shortcut(Shortcut::Confirm);
+    session.run_frame();
+    assert_eq!(shown_result(&session), None);
+    assert_eq!(session.runner().log().len(), before);
 }

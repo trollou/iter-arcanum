@@ -65,6 +65,10 @@ impl AudioDirector {
         self.listener = player;
     }
 
+    /// Spec #252 (C34) : plusieurs humains devant l'écran, pour le jingle de fin d'un combat
+    /// entre joueurs.
+    pub fn set_shared_screen(&mut self, _shared: bool) {}
+
     /// Issue #209 : l'issue du combat de l'écran, lue dans la vue à chaque image : tous les
     /// ennemis vaincus ou non.
     pub fn set_combat_outcome(&mut self, outcome: Outcome) {
