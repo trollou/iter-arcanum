@@ -225,7 +225,7 @@ fn apply_unit_activated(
         let effect = with_attack_changes(
             &p.modifiers,
             p.combat.as_ref(),
-            with_glory_banner(p, *unit, with_unit_bonus(&p.modifiers, *effect)),
+            crate::combat::unit_effect_bonus(&p.units, &p.modifiers, *unit, *effect),
         );
         if let Some(combat) = p.combat.as_mut() {
             combat.unit_activated = true;
@@ -249,64 +249,5 @@ fn apply_unit_activated(
             };
             combat.pose_on_enemy(*target, &modifiers, source, color);
         }
-    }
-}
-
-fn with_glory_banner(p: &PlayerState, unit: UnitCard, effect: Effect) -> Effect {
-    if !glory_banner(p, unit) {
-        return effect;
-    }
-    match effect {
-        Effect::Attack {
-            amount,
-            element,
-            kind,
-        } => Effect::Attack {
-            amount: amount.saturating_add(1),
-            element,
-            kind,
-        },
-        Effect::Block { amount, element } => Effect::Block {
-            amount: amount.saturating_add(1),
-            element,
-        },
-        Effect::SwiftBlock(amount) => Effect::SwiftBlock(amount.saturating_add(1)),
-        other => other,
-    }
-}
-
-/// L'effet d'une capacité d'unité avec le bonus d'Au cœur du combat : une Attaque ou une Parade,
-/// de tout genre et de tout élément ; rien sur les autres effets (FAQ p2 ; spec 053).
-fn with_unit_bonus(modifiers: &[Modifier], effect: Effect) -> Effect {
-    let (attack, block) = modifiers
-        .iter()
-        .fold((0u8, 0u8), |(attack, block), modifier| {
-            match modifier.kind {
-                ModifierKind::UnitBonus {
-                    attack: more_attack,
-                    block: more_block,
-                } => (
-                    attack.saturating_add(more_attack),
-                    block.saturating_add(more_block),
-                ),
-                _ => (attack, block),
-            }
-        });
-    match effect {
-        Effect::Attack {
-            amount,
-            element,
-            kind,
-        } => Effect::Attack {
-            amount: amount.saturating_add(attack),
-            element,
-            kind,
-        },
-        Effect::Block { amount, element } => Effect::Block {
-            amount: amount.saturating_add(block),
-            element,
-        },
-        Effect::SwiftBlock(amount) => Effect::SwiftBlock(amount.saturating_add(block)),
-        other => other,
     }
 }

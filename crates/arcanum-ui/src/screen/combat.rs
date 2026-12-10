@@ -344,7 +344,7 @@ pub fn combat_screen(
                 &[("limit", &view.hand_limit.to_string())],
             )
         }),
-        damage: damage_groups(combat, legal_actions, catalog),
+        damage: damage_groups(view, combat, legal_actions, catalog),
         // Spec 041 : le combat d'un incendie se fait sans les unités.
         // Spec 041 et 044 : sans les unités pendant un incendie, au donjon et au tombeau.
         units_excluded: (view.burning.is_some() || night_site)
@@ -356,7 +356,12 @@ pub fn combat_screen(
 /// Les blocs de l'assignation des dégâts : un par ennemi qu'une action légale vise, dans l'ordre
 /// du combat, avec ses dégâts restants et un bouton par destination (MKUE p. 9, *Assign Damage
 /// Phase* ; spec 042).
-fn damage_groups(combat: &Combat, legal_actions: &[Action], catalog: &Catalog) -> Vec<DamageGroup> {
+fn damage_groups(
+    view: &PlayerView,
+    combat: &Combat,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Vec<DamageGroup> {
     combat
         .enemies
         .iter()
@@ -377,7 +382,8 @@ fn damage_groups(combat: &Combat, legal_actions: &[Action], catalog: &Catalog) -
                             "damage.to_unit",
                             &[
                                 ("name", &catalog.text(unit.unit.label_key())),
-                                ("armor", &unit.unit.definition().armor.to_string()),
+                                // Issue #208 : bannière comprise.
+                                ("armor", &view.unit_armor(*unit).to_string()),
                             ],
                         ),
                     };

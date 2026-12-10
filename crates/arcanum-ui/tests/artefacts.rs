@@ -891,7 +891,8 @@ fn unit_shows_glory_banner_bonus() {
             unit: golems,
         },
     );
-    let state = done(&to_block_phase(&state), declare_block(prowlers()));
+    let blocks = to_block_phase(&state);
+    let state = done(&blocks, declare_block(prowlers()));
     let line = unit_line(&screen_of(&state, &catalog), golems);
     assert_eq!(line.armor.value, "4");
     assert_eq!(line.abilities[0].label, "Attaque ou Parade 2 (+1)");
@@ -914,4 +915,22 @@ fn unit_shows_glory_banner_bonus() {
         .map(|button| button.label.as_str())
         .collect();
     assert_eq!(labels, vec!["Parade 3"]);
+    // L'assignation des dégâts nomme aussi l'Armure bonifiée.
+    let state = done(&blocks, Action::NextCombatPhase);
+    let damage = arcanum_ui::combat_screen(
+        &view(&state, SOLO),
+        &legal_actions(&state, SOLO),
+        &arcanum_ui::CombatChoice::default(),
+        arcanum_core::UndoStatus::Possible,
+        &catalog,
+    )
+    .expect("combat")
+    .damage;
+    assert!(
+        damage
+            .iter()
+            .flat_map(|group| &group.buttons)
+            .any(|button| button.label == "Sur Golems gardiens (armure 4)"),
+        "{damage:?}"
+    );
 }

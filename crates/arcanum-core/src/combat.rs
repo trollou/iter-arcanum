@@ -2222,13 +2222,22 @@ pub(crate) fn unit_absorbs(
 /// Spec 055 (Bannière de gloire) : l'Armure de plus de cette unité, par la bannière qu'elle porte
 /// et par la bannière renforcée.
 pub(crate) fn unit_armor_bonus(p: &PlayerState, unit: UnitCard) -> u8 {
+    armor_bonus(&p.units, &p.modifiers, unit)
+}
+
+/// `unit_armor_bonus` sur les unités et modificateurs d'un joueur, aussi lus par la vue (issue #208).
+pub(crate) fn armor_bonus(
+    units: &[crate::OwnedUnit],
+    modifiers: &[Modifier],
+    unit: UnitCard,
+) -> u8 {
     let banner = [
         crate::Artifact::BannerOfGlory,
         crate::Artifact::BannerOfProtection,
     ]
     .into_iter()
-    .any(|banner| carries(p, unit, banner));
-    p.modifiers
+    .any(|banner| carried(units, unit, banner));
+    modifiers
         .iter()
         .fold(u8::from(banner), |bonus, modifier| match modifier.kind {
             ModifierKind::UnitArmorBonus(more) => bonus.saturating_add(more),
@@ -2236,9 +2245,57 @@ pub(crate) fn unit_armor_bonus(p: &PlayerState, unit: UnitCard) -> u8 {
         })
 }
 
+/// L'effet d'une capacité d'unité avec ses bonus : +1 par la Bannière de gloire qu'elle porte
+/// (spec 055 ; Compendium, *Miscellaneous* S12) et ceux du tour (Au cœur du combat, bannière
+/// renforcée ; FAQ p2, spec 053) ; une Attaque ou une Parade seulement. Aussi lu par la vue (issue
+/// #208).
+pub(crate) fn unit_effect_bonus(
+    units: &[crate::OwnedUnit],
+    modifiers: &[Modifier],
+    unit: UnitCard,
+    effect: Effect,
+) -> Effect {
+    let banner = u8::from(carried(units, unit, crate::Artifact::BannerOfGlory));
+    let (attack, block) =
+        modifiers.iter().fold(
+            (banner, banner),
+            |(attack, block), modifier| match modifier.kind {
+                ModifierKind::UnitBonus {
+                    attack: more_attack,
+                    block: more_block,
+                } => (
+                    attack.saturating_add(more_attack),
+                    block.saturating_add(more_block),
+                ),
+                _ => (attack, block),
+            },
+        );
+    match effect {
+        Effect::Attack {
+            amount,
+            element,
+            kind,
+        } => Effect::Attack {
+            amount: amount.saturating_add(attack),
+            element,
+            kind,
+        },
+        Effect::Block { amount, element } => Effect::Block {
+            amount: amount.saturating_add(block),
+            element,
+        },
+        Effect::SwiftBlock(amount) => Effect::SwiftBlock(amount.saturating_add(block)),
+        other => other,
+    }
+}
+
 /// Vrai si l'unité porte cette bannière (spec 055).
 pub(crate) fn carries(p: &PlayerState, unit: UnitCard, banner: crate::Artifact) -> bool {
-    p.units.iter().any(|owned| {
+    carried(&p.units, unit, banner)
+}
+
+fn carried(units: &[crate::OwnedUnit], unit: UnitCard, banner: crate::Artifact) -> bool {
+    units.iter().any(|owned| {
         owned.card == unit
             && owned
                 .banner

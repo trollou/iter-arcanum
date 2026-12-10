@@ -149,7 +149,12 @@ fn unit_line(
                 ("level", roman(definition.level)),
             ],
         ),
-        armor: icon_value(Icon::Armor, definition.armor.to_string(), catalog),
+        // Issue #208 : l'Armure qui compte, bannière comprise.
+        armor: icon_value(
+            Icon::Armor,
+            view.unit_armor(owned.card).to_string(),
+            catalog,
+        ),
         resistances: definition
             .resistances
             .iter()
@@ -232,6 +237,14 @@ fn ability_button(
                 _ => false,
             })
     });
+    // Issue #208 : le bonus de la Bannière de gloire ou du tour, ajouté au texte imprimé.
+    let label = match ability_bonus(view, unit, printed) {
+        Some(bonus) => catalog.format(
+            "units.bonus",
+            &[("ability", &label), ("bonus", &bonus.to_string())],
+        ),
+        None => label,
+    };
     let label = if halved {
         format!("{label} {}", catalog.text("combat.mark.halved"))
     } else {
@@ -242,6 +255,30 @@ fn ability_button(
         command,
         tooltip: None,
     }
+}
+
+/// Les points d'une Attaque ou d'une Parade ; `None` pour les autres effets.
+fn attack_or_block_points(effect: Effect) -> Option<u8> {
+    match effect {
+        Effect::Attack { amount, .. }
+        | Effect::Block { amount, .. }
+        | Effect::SwiftBlock(amount) => Some(amount),
+        _ => None,
+    }
+}
+
+/// Issue #208 : le plus grand bonus que l'unité ajoute aux options de la capacité, s'il y en a un.
+fn ability_bonus(view: &PlayerView, unit: UnitCard, printed: &UnitAbility) -> Option<u8> {
+    printed
+        .options()
+        .iter()
+        .filter_map(|option| {
+            let base = attack_or_block_points(option.effect)?;
+            let boosted = attack_or_block_points(view.unit_effect(unit, option.effect))?;
+            Some(boosted.saturating_sub(base))
+        })
+        .max()
+        .filter(|&bonus| bonus > 0)
 }
 
 /// Le bandeau du choix d'une capacité : un bouton par activation légale, nommée par son effet,
@@ -285,14 +322,18 @@ pub(super) fn unit_prompt(
         // Spec 053 : une option sans points est déjà nommée par le bandeau (la capacité).
         let mut parts = Vec::new();
         let phase = view.combat.as_ref().map(|combat| combat.phase);
+        // Issue #208 : les valeurs que le moteur comptera, bonus de l'unité compris.
         match arcanum_core::leadership_effect(chosen.effect, phase).filter(|_| *leadership) {
             // Spec 058 : « Avec Charisme : Parade 5 », distinct de l'activation sans Charisme.
             Some(effect) => parts.push(catalog.format(
                 "skill.with_leadership",
-                &[("effect", &effect_text(effect, catalog))],
+                &[(
+                    "effect",
+                    &effect_text(view.unit_effect(unit, effect), catalog),
+                )],
             )),
             None if chosen.effect != Effect::Nothing => {
-                parts.push(effect_text(chosen.effect, catalog));
+                parts.push(effect_text(view.unit_effect(unit, chosen.effect), catalog));
             }
             None => {}
         }
