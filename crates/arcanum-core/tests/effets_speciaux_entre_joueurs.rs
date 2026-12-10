@@ -640,7 +640,7 @@ fn chill_cancels_and_changes_unit() {
     );
     // La parade (0) contre Célérité, puis la mêlée : A attaque de Feu, le Golem coûte 4.
     let state = act(&events.iter().fold(state, apply), Action::DeclareDuelBlock);
-    let state = act(&state, assign(DuelTarget::Hero));
+    let state = act(&act(&state, assign(DuelTarget::Hero)), Action::EndDuelDamage);
     let state = melee(state);
     let state = token(&state, A, BasicColor::Red);
     let (state, versatility) = given(&state, A, arcanum_core::BasicAction::BattleVersatility);

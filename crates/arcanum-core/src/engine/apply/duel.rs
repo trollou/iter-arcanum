@@ -62,6 +62,34 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             change,
             source,
         } => unit_affected(state, player, unit, change, source),
+        Event::DuelContributionCancelled {
+            player,
+            unit,
+            points,
+            source,
+        } => {
+            if let Some(duel) = state.duel.as_mut() {
+                for contribution in &mut duel.contributions {
+                    if contribution.unit == unit {
+                        contribution.cancelled = true;
+                    }
+                }
+                if let Some(attack) = duel.attack.as_mut() {
+                    for element in crate::Element::ALL {
+                        let left = attack.get(element).saturating_sub(points.get(element));
+                        *attack = with_element(*attack, element, left);
+                    }
+                }
+                duel.history.push(DuelRecord::ContributionCancelled {
+                    owner: player,
+                    unit,
+                    points,
+                    source,
+                });
+            }
+            // La parade en cours suit l'attaque baissée.
+            sync_combats(state);
+        }
         Event::DuelFortificationsLifted { .. } => {
             if let Some(duel) = state.duel.as_mut() {
                 duel.fortifications_lifted = true;
@@ -104,7 +132,27 @@ fn attended(state: &mut GameState, player: PlayerId, full: bool) {
 }
 
 fn attack_declared(state: &mut GameState, attacker: PlayerId, points: crate::ElementPoints) {
+    // Spec #228 (MKUE p. 13, 4) : la part de chaque unité dans l'attaque validée.
+    let mut contributions: Vec<crate::DuelContribution> = Vec::new();
+    for &(unit, added) in state
+        .combat(attacker)
+        .map_or(&[][..], |combat| combat.unit_points.as_slice())
+    {
+        match contributions.iter_mut().find(|known| known.unit == unit) {
+            Some(known) => {
+                for element in crate::Element::ALL {
+                    known.points.add(element, added.get(element));
+                }
+            }
+            None => contributions.push(crate::DuelContribution {
+                unit,
+                points: added,
+                cancelled: false,
+            }),
+        }
+    }
     if let Some(duel) = state.duel.as_mut() {
+        duel.contributions = contributions;
         let phase = duel.phase;
         duel.attack = Some(points);
         duel.step = DuelStep::Block;
@@ -297,6 +345,8 @@ fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {
 
 /// L'échange suivant : l'autre joueur attaque (MKUE p. 12, *Ranged and Siege Attacks* 1).
 fn next_exchange(duel: &mut Duel) {
+    duel.contributions.clear();
+    duel.marked = None;
     duel.attacker = duel.opponent(duel.attacker);
     duel.step = DuelStep::Attack;
     duel.attack = None;
@@ -390,4 +440,19 @@ fn sync_combats(state: &mut GameState) {
             }
         }
     }
+}
+
+/// `points` avec `value` pour cet élément.
+fn with_element(
+    mut points: crate::ElementPoints,
+    element: crate::Element,
+    value: u32,
+) -> crate::ElementPoints {
+    match element {
+        crate::Element::Physical => points.physical = value,
+        crate::Element::Fire => points.fire = value,
+        crate::Element::Ice => points.ice = value,
+        crate::Element::ColdFire => points.cold_fire = value,
+    }
+    points
 }

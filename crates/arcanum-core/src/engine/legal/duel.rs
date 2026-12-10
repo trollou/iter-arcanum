@@ -127,9 +127,19 @@ fn against_units(state: &GameState, player: PlayerId, duel: &Duel, action: Actio
     }
     choices
         .into_iter()
-        .map(|units| Action::OnDuelUnits {
-            action: Box::new(action.clone()),
-            units,
+        .map(|units| {
+            // Ailes de la nuit : le Mouvement payé selon le nombre d'unités (spec 057).
+            let inner = match (&action, effect.pick) {
+                (Action::PlayCard { card, play }, Pick::Wings) => Action::PlayCard {
+                    card: *card,
+                    play: with_units(*play, &units),
+                },
+                _ => action.clone(),
+            };
+            Action::OnDuelUnits {
+                action: Box::new(inner),
+                units,
+            }
         })
         .collect()
 }

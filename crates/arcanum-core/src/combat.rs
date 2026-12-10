@@ -501,6 +501,8 @@ pub struct Combat {
     pub summons_held: bool,
     /// Spec #194 : la part de ce joueur dans un combat entre joueurs, sans ennemi.
     pub duel: Option<DuelPart>,
+    /// Spec #228 : ce que chaque unité activée a ajouté à l'attaque en cours, bonus compris.
+    pub unit_points: Vec<(UnitCard, ElementPoints)>,
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
@@ -585,6 +587,7 @@ impl Combat {
     pub(crate) fn close_duel_step(&mut self) {
         self.played.clear();
         self.played_units.clear();
+        self.unit_points.clear();
         self.in_progress = None;
     }
 
@@ -708,6 +711,7 @@ impl Combat {
             summons_held: false,
             on_block_success: Vec::new(),
             duel: None,
+            unit_points: Vec::new(),
         }
     }
 
@@ -770,8 +774,27 @@ impl Combat {
 
     /// Ajoute les points d'une capacité d'unité, comme ceux d'une carte (spec 042).
     pub(crate) fn add_unit_points(&mut self, unit: UnitCard, effect: Effect) {
+        let before = self.attack_points();
         if self.add(effect) {
             self.played_units.push(unit);
+        }
+        // Spec #228 : la contribution de l'unité, telle que l'attaque l'a comptée.
+        if let (Some(before), Some(after)) = (before, self.attack_points()) {
+            let mut points = ElementPoints::default();
+            for element in Element::ALL {
+                points.add(element, after.get(element) - before.get(element));
+            }
+            if points != ElementPoints::default() {
+                self.unit_points.push((unit, points));
+            }
+        }
+    }
+
+    /// Les points de l'attaque en cours.
+    fn attack_points(&self) -> Option<ElementPoints> {
+        match &self.in_progress {
+            Some(InProgress::Attack { points, .. }) => Some(*points),
+            _ => None,
         }
     }
 

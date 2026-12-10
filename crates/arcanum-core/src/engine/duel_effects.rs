@@ -363,6 +363,20 @@ pub(super) fn unit_effect_events(
     let mut events = Vec::new();
     let source = effect.source;
     for &unit in units {
+        // MKUE p. 13, 4 : sa contribution retirée de l'attaque, par élément.
+        if effect.cancel
+            && let Some(contribution) = duel
+                .contributions
+                .iter()
+                .find(|contribution| contribution.unit == unit && !contribution.cancelled)
+        {
+            events.push(Event::DuelContributionCancelled {
+                player: owner,
+                unit,
+                points: contribution.points,
+                source,
+            });
+        }
         for change in &effect.on_picked {
             events.extend(change_event(state, duel, owner, unit, *change, source));
         }

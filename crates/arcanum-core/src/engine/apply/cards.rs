@@ -431,9 +431,10 @@ fn apply_played_effect(
     if effect == Effect::DoesNotAttackPerMove
         && let CardPlay::Cast { targets, .. } = play
     {
-        p.move_points = p
-            .move_points
-            .saturating_sub(wings_of_night_cost(targets.enemies.len()));
+        p.move_points = p.move_points.saturating_sub(wings_of_night_cost(
+            // Spec #228 : contre un joueur, ses unités visées.
+            targets.enemies.len().max(targets.units.len()),
+        ));
         if let Some(combat) = p.combat.as_mut() {
             for enemy in targets.enemies.iter() {
                 combat.pose_spell(
