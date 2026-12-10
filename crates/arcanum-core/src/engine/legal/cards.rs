@@ -77,7 +77,7 @@ pub(super) fn with_choices(
                 // mis ce tour.
                 Some(Effect::CrystalFromDie) => (0u8..)
                     .zip(&state.source)
-                    .filter(|&(die, face)| face.is_basic() && die_free(p, die))
+                    .filter(|&(die, face)| face.is_basic() && die_free(state, p, die))
                     .map(|(die, _)| Action::PlayCard {
                         card,
                         play: with_die(play, die),
@@ -170,7 +170,7 @@ pub(super) fn with_choices(
                         .zip(&state.source)
                         .filter(|&(die, face)| {
                             face.is_basic()
-                                && die_free(p, die)
+                                && die_free(state, p, die)
                                 && !paid.contains(&Some(ManaPayment::Die(die)))
                         })
                         .map(|(die, _)| Action::PlayCard {
@@ -800,7 +800,7 @@ fn dice_settings(
     let free: Vec<u8> = (0u8..)
         .zip(&state.source)
         .map(|(die, _)| die)
-        .filter(|die| die_free(p, *die) && payment != Some(ManaPayment::Die(*die)))
+        .filter(|die| die_free(state, p, *die) && payment != Some(ManaPayment::Die(*die)))
         .collect();
     let settings = |die| BasicColor::ALL.map(|color| DieSetting { die, color });
     match count {

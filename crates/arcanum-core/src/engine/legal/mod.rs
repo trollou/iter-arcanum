@@ -564,7 +564,7 @@ fn mana_search_actions(state: &GameState, p: &PlayerState) -> Vec<Action> {
     }
     let dice: Vec<u8> = (0..state.source.len())
         .filter_map(|die| u8::try_from(die).ok())
-        .filter(|&die| die_free(p, die))
+        .filter(|&die| die_free(state, p, die))
         .collect();
     let gold = |die: &u8| state.source.get(usize::from(*die)) == Some(&ManaColor::Gold);
     let golds = dice.iter().filter(|die| gold(die)).count();
