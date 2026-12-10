@@ -16,7 +16,7 @@
   l'écran se réécrit avec les libellés et les tests.
 - Implémentation en **cinq fils** successifs sur la même branche, un lot par fil (décision Q5 du plan) :
   **fil 1** lot A (C1 à C9) ; **fil 2** lot B (C10 à C19) ; **fil 3** lot C (C20 à C24) ; **fil 4** lot D (C25 à C34) ;
-  **fil 5** lot E (C35 à C39), partie préparée `duel-nul`, vérification à l'œil de tout le combat, docs, PR prête.
+  **fil 5** lot E (C35 à C40), partie préparée `duel-nul`, vérification à l'œil de tout le combat, docs, PR prête.
   Chaque fil écrit ses tests rouges, son code, passe `scripts/verifier.sh`, capture son lot (`verif-manuelle.sh`) et
   pousse ; seul le fil 5 passe la PR « prête ».
 
@@ -246,6 +246,10 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
   (`hover_warns_player_combat`). P1.
 - **C39** — Le bouton « Attaquer Sam » du panneau de droite est mis en avant (`PurchaseButton::primary`), comme le
   bouton principal d'une fenêtre (`attack_player_button_is_primary`). P1.
+- **C40** — Encart de l'ordre du tour d'un joueur qui passera son prochain tour (spec #194, C42) : « Jeton retourné :
+  passe son prochain tour » devient « Défense complète : passe son prochain tour » (`turn_order.flipped` réécrite ; le
+  jeton d'ordre du tour n'existe pas à l'écran) (`turn_order_card_shows_flipped_token`, attente modifiée). Remarque de
+  Mathieu sur la maquette.
 
 ### Tests existants touchés
 
@@ -253,7 +257,7 @@ Cherchés à la rédaction dans `crates/*/tests` et `crates/*/src` (lecteurs des
 
 - `combat_entre_joueurs.rs` : `duel_window_title_and_step` (lit `step`, retiré : C1), `duel_window_shows_reduction`
   (« Parade 2 ÷ 2 = 1 », « Parade 2 = 2 » : C10), `duel_damage_buttons_with_cost` (`targets` et leurs libellés : C12,
-  C13), `duel_siege_only_line` (`siege_only`, retiré : C1), `duel_history_lines` (phrases et sections : C20 à C24 ;
+  C13), `turn_order_card_shows_flipped_token` (nouveau libellé : C40), `duel_siege_only_line` (`siege_only`, retiré : C1), `duel_history_lines` (phrases et sections : C20 à C24 ;
   « Léa l'emporte, +5 gloire » passe dans le panneau et la section « Issue »), `hand_over_between_duel_steps` (après la
   seconde passe de Léa, Léa voit d'abord le résultat : C26, C27 ; fil 4).
 - `effets_entre_joueurs.rs` : `duel_history_names_unit_effects` (historique en sections : C20), `duel_units_show_changes`
@@ -369,6 +373,7 @@ Clés nouvelles (fr, en). « (s) » après un nombre, selon l'usage du projet.
 | `turn_progress.defense` | Défense | Defense |
 | `turn_progress.defense_full_tip` | Vous vous défendez contre {name} : ce tour-ci ne compte pas comme votre tour. | You are defending against {name}: this turn does not count as your turn. |
 | `turn_progress.defense_partial_tip` | Vous vous défendez contre {name}. | You are defending against {name}. |
+| `turn_order.flipped` (réécrite) | Défense complète : passe son prochain tour | Full defense: skips their next turn |
 | `board.hover.player_combat` | ⚔ Combat contre {name} si vous vous arrêtez ici | ⚔ Fight against {name} if you stop here |
 | `board.hover.player_skipped` | {name} passe son prochain tour : retraite forcée si vous vous arrêtez ici | {name} skips their next turn: forced withdrawal if you stop here |
 
