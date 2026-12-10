@@ -2386,13 +2386,23 @@
     "steal": "Voler {artifact} (5)",
     "push": "Repousser : {terrain} ({cost})",
     "end_damage": "Terminer ({left} perdu(s))",
+    "effect_target": "{unit} de {name} ([[armor]]{armor})",
+    "unit": {
+      "no_physical_resistance": "plus de résistance physique"
+    },
+    "cancelled": "{unit} : attaque annulée (−{points})",
     "history": {
       "attack": "{name} : {cards}, {total}",
       "block": "{name} pare : {total}, reste {damage}",
       "pass": "{name} passe",
       "wound": "{target} : 1 Blessure",
       "steal": "{name} vole {artifact}",
-      "push": "Repoussé : {name}"
+      "push": "Repoussé : {name}",
+      "unit_armor": "{card} : {unit}, Armure {armor}",
+      "unit_resistances": "{card} : {unit}, plus de résistances",
+      "unit_change": "{card} : {unit}, {change}",
+      "unit_cancelled": "{card} : {unit}, attaque annulée (−{points})",
+      "unit_wounded": "{card} : {unit}, 1 Blessure"
     },
     "outcome": {
       "win": "{name} l'emporte, +{fame} gloire",

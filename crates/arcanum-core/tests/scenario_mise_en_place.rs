@@ -359,7 +359,11 @@ fn setup_events_come_in_order() {
                 | Event::PlayerPushedBack { .. }
                 | Event::DuelDamageEnded { .. }
                 | Event::DuelEnded { .. }
-                | Event::RoundOrderTokenFlippedBack { .. } => "Duel",
+                | Event::RoundOrderTokenFlippedBack { .. }
+                | Event::DuelUnitAffected { .. }
+                | Event::DuelContributionCancelled { .. }
+                | Event::DuelUnitMarked { .. }
+                | Event::DuelFortificationsLifted { .. } => "Duel",
                 Event::TacticChosen { .. } => "TacticChosen",
                 Event::TacticsRemoved { .. } => "TacticsRemoved",
                 Event::DeckReshuffled { .. } => "DeckReshuffled",

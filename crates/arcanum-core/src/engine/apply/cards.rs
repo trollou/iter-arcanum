@@ -368,7 +368,10 @@ fn apply_played_effect(
     // Spec 054 : ce que posera la parade en cours si elle réussit (Bouclier ardent et
     // explosif).
     if let Some(combat) = p.combat.as_mut()
-        && matches!(combat.in_progress, Some(crate::InProgress::Block { .. }))
+        && matches!(
+            combat.in_progress,
+            Some(crate::InProgress::Block { .. } | crate::InProgress::DuelBlock { .. })
+        )
     {
         combat.on_block_success.extend(
             card.modifiers(*play)
@@ -431,9 +434,10 @@ fn apply_played_effect(
     if effect == Effect::DoesNotAttackPerMove
         && let CardPlay::Cast { targets, .. } = play
     {
-        p.move_points = p
-            .move_points
-            .saturating_sub(wings_of_night_cost(targets.enemies.len()));
+        p.move_points = p.move_points.saturating_sub(wings_of_night_cost(
+            // Spec #228 : contre un joueur, ses unités visées.
+            targets.enemies.len().max(targets.units.len()),
+        ));
         if let Some(combat) = p.combat.as_mut() {
             for enemy in targets.enemies.iter() {
                 combat.pose_spell(

@@ -167,7 +167,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Autres scénarios | p. 19 à 22 | hors périmètre |
 | Variantes (enchères, plateau, Jour et Nuit, partie amicale, Rampage, combat interactif, deckbuilding) | p. 16 et 17 | hors périmètre |
 | Conquête éclair, Conquête totale (scénarios compétitifs, Gloire de ligne, points de cités) | p. 19 *Full Conquest*, *Blitz Conquest* ; p. 14 *Map Shape* ; carte de score, *Conquest Scenarios* : `cartes/sites-et-cites.md` ; FAQ p1 ; Compendium, *Cities* S19 à S23, *Final Scoring* S2, S3, *Scenarios* O30 | [#193](../specs/issue-193-conquetes-competitives.md) |
-| Combat entre joueurs | p. 12 et 13 ; p. 6, 2 (jeton retourné) ; Compendium, `08-pvp.md` | [#194](../specs/issue-194-combat-entre-joueurs.md) |
+| Combat entre joueurs | p. 12 et 13 ; p. 6, 2 (jeton retourné) ; Compendium, `08-pvp.md` | [#194](../specs/issue-194-combat-entre-joueurs.md) ; [#228](../specs/issue-228-effets-speciaux-entre-joueurs.md) (effets spéciaux : p. 13, *Special Combat Effects*) |
 | Assaut coopératif de cité, équipes | p. 13 ; p. 15 *Team Rules* | hors périmètre |
 
 ## Compendium (FAQ non officielle de BGG)

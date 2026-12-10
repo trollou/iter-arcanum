@@ -1477,6 +1477,17 @@ fn duel_setup(
     sam: Hex,
     decor: impl FnOnce(&GameState) -> Vec<Event>,
 ) -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Tactic::{EarlyBird, Planning};
+    duel_setup_with(lea, sam, decor, [EarlyBird, Planning])
+}
+
+/// `duel_setup`, Léa prenant `tactics[0]` et Sam `tactics[1]` (de nuit, spec #228).
+fn duel_setup_with(
+    lea: Hex,
+    sam: Hex,
+    decor: impl FnOnce(&GameState) -> Vec<Event>,
+    tactics: [arcanum_core::Tactic; 2],
+) -> (Vec<Event>, GameRngs) {
     use arcanum_core::Hero::*;
     let (mut events, mut rngs) = shared_setup(
         Scenario::blitz_conquest(),
@@ -1512,8 +1523,156 @@ fn duel_setup(
     }
     let state = events.iter().fold(GameState::default(), apply);
     events.extend(decor(&state));
-    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    for _ in 0..2 {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        let tactic = if picker == LEA {
+            tactics[0]
+        } else {
+            tactics[1]
+        };
+        shared_tactic(&mut events, &mut rngs, tactic);
+    }
     (events, rngs)
+}
+
+/// Spec #228 : les unités de `player` recrutées depuis l'offre, une à une (paquet mélangé pour
+/// la mettre en tête, carte de l'offre, recrutement gratuit).
+fn recruited_units(state: &GameState, player: PlayerId, units: &[UnitCard]) -> Vec<Event> {
+    let mut state = state.clone();
+    let mut events = Vec::new();
+    for &unit in units {
+        let card = arcanum_core::CommonCard::Unit(unit);
+        let deck = card.deck();
+        let mut order: Vec<_> = state.common_deck(deck).to_vec();
+        order.retain(|other| *other != card);
+        order.insert(0, card);
+        for event in [
+            Event::CommonDeckShuffled { deck, order },
+            Event::OfferCardDealt {
+                offer: arcanum_core::Offer::Units,
+                card,
+            },
+            Event::UnitRecruited {
+                player,
+                unit,
+                cost: 0,
+            },
+        ] {
+            state = apply(state, &event);
+            events.push(event);
+        }
+    }
+    events
+}
+
+/// Le combat engagé (Léa entre sur la plaine de Sam, défense `full`), puis des passes jusqu'à
+/// l'attaque de Léa en `phase`.
+fn duel_until_lea_attacks(
+    events: &mut Vec<Event>,
+    rngs: &mut GameRngs,
+    full: bool,
+    phase: arcanum_core::DuelPhase,
+) {
+    duel_basic(events, rngs, card(March, 1));
+    duel_action(events, rngs, Action::MoveHero { to: DUEL_PLAIN });
+    duel_action(events, rngs, Action::AttackPlayer { defender: SAM });
+    duel_action(events, rngs, Action::AttendDuel { full });
+    loop {
+        let state = events.iter().fold(GameState::default(), apply);
+        let duel = state.duel().expect("combat entre joueurs");
+        if duel.phase == phase && duel.attacker == LEA {
+            return;
+        }
+        duel_action(events, rngs, Action::PassDuelAttack);
+    }
+}
+
+fn spell_card(spell: arcanum_core::Spell) -> CardId {
+    CardId::new(arcanum_core::DeedCard::Spell(spell), 1)
+}
+
+/// `duel-effets-unites` : de nuit (manche 2), Sam a les Paysans et les Arbalétriers d'Utem ;
+/// défense partielle, deux passes à distance ; en mêlée, Léa attaque avec Secousse et Tourbillon
+/// en main, un jeton vert, un blanc et un noir (Tornade).
+fn duel_unit_effects() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::{FromTheDusk, LongNight};
+    let units = [
+        UnitCard::new(Unit::Peasants, 1),
+        UnitCard::new(Unit::UtemCrossbowmen, 1),
+    ];
+    let (mut events, mut rngs) = duel_setup_with(
+        Hex::new(0, 0),
+        DUEL_PLAIN,
+        |state| {
+            let night = Event::RoundStarted {
+                round: 2,
+                time_of_day: arcanum_core::TimeOfDay::Night,
+            };
+            let mut events = recruited_units(&apply(state.clone(), &night), SAM, &units);
+            events.insert(0, night);
+            for spell in [arcanum_core::Spell::Tremor, arcanum_core::Spell::Whirlwind] {
+                events.push(Event::CardDrawn {
+                    player: LEA,
+                    card: spell_card(spell),
+                });
+            }
+            events
+        },
+        [FromTheDusk, LongNight],
+    );
+    duel_until_lea_attacks(
+        &mut events,
+        &mut rngs,
+        false,
+        arcanum_core::DuelPhase::Melee,
+    );
+    events.push(token_for(LEA, BasicColor::Green));
+    events.push(token_for(LEA, BasicColor::White));
+    events.push(Event::ManaTokenGained {
+        player: LEA,
+        color: arcanum_core::ManaColor::Black,
+    });
+    (events, rngs.positions())
+}
+
+/// `duel-annuler-unite` : Sam a les Arbalétriers d'Utem ; défense complète, Sam attaque à distance
+/// avec Célérité renforcée (3) et ses Arbalétriers (2) ; Léa pare, avec Tourbillon et Bouclier de
+/// glace en main, un jeton blanc et un bleu.
+fn duel_cancel_unit() -> (Vec<Event>, RngPositions) {
+    let crossbowmen = UnitCard::new(Unit::UtemCrossbowmen, 1);
+    let (mut events, mut rngs) = duel_setup(Hex::new(0, 0), DUEL_PLAIN, |state| {
+        let mut events = recruited_units(state, SAM, &[crossbowmen]);
+        for card in [
+            spell_card(arcanum_core::Spell::Whirlwind),
+            CardId::new(
+                arcanum_core::DeedCard::Advanced(arcanum_core::AdvancedAction::IceShield),
+                1,
+            ),
+        ] {
+            events.push(Event::CardDrawn { player: LEA, card });
+        }
+        events
+    });
+    duel_engaged(&mut events, &mut rngs);
+    events.push(token_for(SAM, BasicColor::White));
+    let swiftness = card(Swiftness, 1);
+    shared_play(&mut events, &mut rngs, |action| match action {
+        Action::PlayCard {
+            card: played,
+            play: arcanum_core::CardPlay::Strong { option: 0, .. },
+        } => *played == swiftness,
+        _ => false,
+    });
+    shared_play(
+        &mut events,
+        &mut rngs,
+        |action| matches!(action, Action::ActivateUnit { unit, ability: 1, .. } if *unit == crossbowmen),
+    );
+    duel_action(&mut events, &mut rngs, Action::DeclareDuelAttack);
+    events.push(token_for(LEA, BasicColor::White));
+    events.push(token_for(LEA, BasicColor::Blue));
+    (events, rngs.positions())
 }
 
 /// Le joueur qui décide joue `card` de base, d'option 0.
@@ -3537,6 +3696,40 @@ fn prepared() -> Vec<Prepared> {
                 let duel = state.duel().expect("combat entre joueurs");
                 assert_eq!(duel.phase, arcanum_core::DuelPhase::Melee);
                 assert_eq!(duel.damage, 8);
+            },
+        },
+        Prepared {
+            // Spec #228 (C28, C29, C31) : en mêlée, Léa vise les unités de Sam.
+            name: "duel-effets-unites",
+            rngs: Some(duel_unit_effects().1),
+            events: duel_unit_effects().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let duel = state.duel().expect("combat entre joueurs");
+                assert_eq!(duel.phase, arcanum_core::DuelPhase::Melee);
+                assert!(
+                    legal_actions(state, LEA)
+                        .iter()
+                        .any(|action| matches!(action, Action::OnDuelUnits { .. }))
+                );
+            },
+        },
+        Prepared {
+            // Spec #228 (C29, C30) : Léa pare l'attaque de Sam et de ses Arbalétriers.
+            name: "duel-annuler-unite",
+            rngs: Some(duel_cancel_unit().1),
+            events: duel_cancel_unit().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let duel = state.duel().expect("combat entre joueurs");
+                assert_eq!(duel.contributions.len(), 1);
+                assert!(
+                    legal_actions(state, LEA)
+                        .iter()
+                        .any(|action| matches!(action, Action::OnDuelUnits { .. }))
+                );
             },
         },
         Prepared {

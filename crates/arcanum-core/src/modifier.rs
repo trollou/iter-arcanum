@@ -312,7 +312,7 @@ pub enum ConvertedPoints {
 }
 
 /// D'où vient un modificateur ; porte la couleur de l'effet pour les résistances (spec 053).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum ModifierSource {
     Card(CardId),
     Unit(UnitCard),

@@ -103,6 +103,33 @@ pub enum Event {
     RoundOrderTokenFlippedBack {
         player: PlayerId,
     },
+    /// Spec #228 : un effet sur l'unité `unit` du joueur `player`, pour le combat entre joueurs
+    /// (MKUE p. 13, *Special Combat Effects* 2 et 3).
+    DuelUnitAffected {
+        player: PlayerId,
+        unit: UnitCard,
+        change: crate::DuelUnitChange,
+        source: crate::ModifierSource,
+    },
+    /// Spec #228 : la contribution de l'unité `unit` du joueur `player` retirée de l'attaque en
+    /// cours (p. 13, 4).
+    DuelContributionCancelled {
+        player: PlayerId,
+        unit: UnitCard,
+        points: crate::ElementPoints,
+        source: crate::ModifierSource,
+    },
+    /// Spec #228 : l'unité qui contribue à l'attaque parée, blessée si la parade réussit
+    /// (Bouclier explosif, p. 13, 2.e).
+    DuelUnitMarked {
+        player: PlayerId,
+        unit: UnitCard,
+        source: crate::ModifierSource,
+    },
+    /// Spec #228 (D3) : les fortifications du site du défenseur ignorées pour le combat.
+    DuelFortificationsLifted {
+        player: PlayerId,
+    },
     GameStarted {
         config: GameConfig,
     },
@@ -1055,7 +1082,11 @@ impl Event {
             | Event::PlayerPushedBack { .. }
             | Event::DuelDamageEnded { .. }
             | Event::DuelEnded { .. }
-            | Event::RoundOrderTokenFlippedBack { .. } => Theme::Duel,
+            | Event::RoundOrderTokenFlippedBack { .. }
+            | Event::DuelUnitAffected { .. }
+            | Event::DuelContributionCancelled { .. }
+            | Event::DuelUnitMarked { .. }
+            | Event::DuelFortificationsLifted { .. } => Theme::Duel,
             Event::GameStarted { .. }
             | Event::TilePlaced { .. }
             | Event::TileDeckFormed { .. }

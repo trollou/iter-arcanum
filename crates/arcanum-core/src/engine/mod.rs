@@ -43,11 +43,13 @@ use crate::{
 
 mod apply;
 mod decide;
+mod duel_effects;
 mod events;
 mod legal;
 
 // Les sous-modules partagent leurs fonctions `pub(super)` par ces imports (`use super::*`).
 use apply::*;
+use duel_effects::*;
 use events::*;
 use legal::*;
 

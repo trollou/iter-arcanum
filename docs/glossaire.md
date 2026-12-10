@@ -270,6 +270,8 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Steal (an Artifact) | Voler (un artefact) | `ArtifactStolen` (spec #194) |
 | Force (a player) to retreat | Repousser | `PlayerPushedBack` (spec #194) |
 | Draw (Player vs. Player combat) | Nul | `DuelEnded { winner: None }` (spec #194) |
+| Unit contributing to the attack (Player vs. Player combat) | Contribution d'une unité | `DuelContribution`, `Duel::contributions` (spec #228) |
+| Fortified Unit (Player vs. Player combat) | Unité fortifiée (unité du défenseur sur un site fortifié) | `unit_fortified` (`engine/duel_effects.rs`, spec #228) |
 | Reveal (an enemy token) | Révéler, retourner | `EnemyTokenRevealed` (spec 043) |
 | City level | Niveau de la cité | `CityState::level` (spec 062) |
 | City card (bonus, interaction) | Carte de cité ; bonus de la cité | `CityState::color` (spec 062) |

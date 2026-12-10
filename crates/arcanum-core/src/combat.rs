@@ -501,6 +501,10 @@ pub struct Combat {
     pub summons_held: bool,
     /// Spec #194 : la part de ce joueur dans un combat entre joueurs, sans ennemi.
     pub duel: Option<DuelPart>,
+    /// Spec #228 : ce que chaque unité activée a ajouté à l'attaque en cours, bonus compris.
+    pub unit_points: Vec<(UnitCard, ElementPoints)>,
+    /// Spec #228 (D4) : le mana payé pour l'attaque en cours d'un combat entre joueurs.
+    pub attack_mana: u32,
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
@@ -513,6 +517,10 @@ pub struct DuelPart {
     pub siege_only: bool,
     /// La phase à distance : pas de carte de côté (MKUE p. 12, 3.b), la parade compte à moitié.
     pub ranged: bool,
+    /// Spec #228 (MKUE p. 13, 2.f) : les « ennemis » affrontés, unités de l'autre et son héros.
+    pub opponents: usize,
+    /// Spec #228 (D4) : le mana payé par l'autre pour l'attaque qu'il pare.
+    pub attack_mana: u32,
 }
 
 impl Combat {
@@ -520,6 +528,9 @@ impl Combat {
     /// vaincus avant la phase en cours (vaincus pendant celle-ci compris) ; la créature invoquée
     /// n'est pas un jeton du combat.
     pub fn enemies_faced(&self) -> usize {
+        if let Some(part) = self.duel {
+            return part.opponents;
+        }
         self.enemies
             .iter()
             .filter(|enemy| !enemy.defeated || enemy.defeated_in == Some(self.phase))
@@ -585,6 +596,8 @@ impl Combat {
     pub(crate) fn close_duel_step(&mut self) {
         self.played.clear();
         self.played_units.clear();
+        self.unit_points.clear();
+        self.attack_mana = 0;
         self.in_progress = None;
     }
 
@@ -618,6 +631,10 @@ impl Combat {
     /// Le bonus d'Endurance givrée renforcée contre l'ennemi de la parade en cours : le jeton qui
     /// attaque, la créature invoquée pour un Invocateur (spec 033) ; `None` hors parade.
     pub fn block_bonus(&self) -> Option<u8> {
+        // Spec #228 (D4) : contre un joueur, le mana payé pour son attaque.
+        if let (Some(InProgress::DuelBlock { .. }), Some(part)) = (&self.in_progress, self.duel) {
+            return Some(u8::try_from(part.attack_mana).unwrap_or(u8::MAX));
+        }
         let Some(InProgress::Block { target, .. }) = &self.in_progress else {
             return None;
         };
@@ -708,6 +725,8 @@ impl Combat {
             summons_held: false,
             on_block_success: Vec::new(),
             duel: None,
+            unit_points: Vec::new(),
+            attack_mana: 0,
         }
     }
 
@@ -770,8 +789,27 @@ impl Combat {
 
     /// Ajoute les points d'une capacité d'unité, comme ceux d'une carte (spec 042).
     pub(crate) fn add_unit_points(&mut self, unit: UnitCard, effect: Effect) {
+        let before = self.attack_points();
         if self.add(effect) {
             self.played_units.push(unit);
+        }
+        // Spec #228 : la contribution de l'unité, telle que l'attaque l'a comptée.
+        if let (Some(before), Some(after)) = (before, self.attack_points()) {
+            let mut points = ElementPoints::default();
+            for element in Element::ALL {
+                points.add(element, after.get(element) - before.get(element));
+            }
+            if points != ElementPoints::default() {
+                self.unit_points.push((unit, points));
+            }
+        }
+    }
+
+    /// Les points de l'attaque en cours.
+    fn attack_points(&self) -> Option<ElementPoints> {
+        match &self.in_progress {
+            Some(InProgress::Attack { points, .. }) => Some(*points),
+            _ => None,
         }
     }
 
@@ -828,9 +866,12 @@ impl Combat {
                 *swift += u32::from(amount);
                 true
             }
-            // Spec #194 : le bonus d'Endurance givrée renforcée compte 0 contre un joueur.
-            (Some(InProgress::DuelBlock { points, .. }), Effect::IceBlockPerAbility(amount)) => {
-                points.add(Element::Ice, u32::from(amount));
+            // Spec #228 (D4) : Endurance givrée renforcée, +1 par mana payé par l'attaquant.
+            (Some(InProgress::DuelBlock { .. }), Effect::IceBlockPerAbility(_)) => {
+                let amount = self.counted_points(effect).unwrap_or(0);
+                if let Some(InProgress::DuelBlock { points, .. }) = &mut self.in_progress {
+                    points.add(Element::Ice, amount);
+                }
                 true
             }
             // Endurance givrée renforcée : le compte se fait sur le jeton qui attaque, la créature
@@ -1260,7 +1301,7 @@ impl PlayMoment<'_> {
 /// Vrai si un modificateur d'ennemi de cette sorte sert dans cette phase (spec 054) : « n'attaque
 /// pas » avant les dégâts (Tourbillon, Frisson), l'armure réduite dans toute phase (*Tremor* S2),
 /// fortifications et résistances perdues quand une attaque se déclare (Exposition).
-fn enemy_kind_serves(kind: EnemyModifierKind, phase: CombatPhase) -> bool {
+pub(crate) fn enemy_kind_serves(kind: EnemyModifierKind, phase: CombatPhase) -> bool {
     match kind {
         EnemyModifierKind::DoesNotAttack => {
             matches!(phase, CombatPhase::RangedAndSiege | CombatPhase::Block)
@@ -1396,20 +1437,6 @@ pub(crate) fn movement_over(movement_ended: bool, interacting: bool) -> bool {
 /// Vrai si l'effet se joue à ce moment du combat. Mouvement et Influence ne se jouent plus
 /// (MKUE p. 6, 6.e) ; le mana, toujours (MKUE p. 8, 6).
 pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
-    // Spec #194 (D1, issue #228) : contre un joueur, pas d'effet qui vise un ennemi, l'empêche
-    // d'attaquer ou compte les ennemis.
-    if combat.duel.is_some()
-        && matches!(
-            effect.resolved(),
-            Effect::DestroyEnemy
-                | Effect::DoesNotAttackPerMove
-                | Effect::CancelAttacks(_)
-                | Effect::AttackPerEnemy { .. }
-                | Effect::BlockPerEnemy { .. }
-        )
-    {
-        return false;
-    }
     match effect.resolved() {
         Effect::Move(_)
         | Effect::Influence(_)

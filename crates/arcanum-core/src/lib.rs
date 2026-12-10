@@ -61,7 +61,10 @@ pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};
 pub use crystal::{CRYSTAL_LIMIT, Inventory, mine_color};
 pub use deck::DeedDeck;
-pub use duel::{Attendance, Duel, DuelBlock, DuelPhase, DuelRecord, DuelStep, DuelTarget};
+pub use duel::{
+    Attendance, Duel, DuelBlock, DuelContribution, DuelPhase, DuelRecord, DuelStep, DuelTarget,
+    DuelUnitChange, DuelUnitChanges,
+};
 pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder};
 pub use enemy::{
     Enemy, EnemyAbility, EnemyAttack, EnemyColor, EnemyDefinition, EnemyToken, Resistance,
@@ -119,5 +122,6 @@ pub use unit::{
 };
 pub use view::ForcedWithdrawalPreview;
 pub use view::{
-    DuelBlockView, DuelTargetView, DuelView, DummyView, OpponentView, PlayerView, view,
+    DuelBlockView, DuelTargetView, DuelUnitView, DuelView, DummyView, OpponentView, PlayerView,
+    view,
 };

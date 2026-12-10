@@ -30,6 +30,13 @@ pub enum Action {
     AssignDuelDamage { target: crate::DuelTarget },
     /// Spec #194 : finir l'assignation, les dégâts restants perdus (MKUE p. 12, 5.c).
     EndDuelDamage,
+    /// Spec #228 : `action` (carte, capacité d'unité, compétence, bannière), sans ennemi visé,
+    /// jouée contre ces unités de l'autre joueur dans le combat entre joueurs (MKUE p. 13,
+    /// *Special Combat Effects* 2).
+    OnDuelUnits {
+        action: Box<Action>,
+        units: Vec<UnitCard>,
+    },
     /// Jouer une carte de sa main (spec 013).
     PlayCard { card: CardId, play: CardPlay },
     /// Déplacer sa figurine dans une case adjacente (spec 014).

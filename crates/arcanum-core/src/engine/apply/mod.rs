@@ -38,6 +38,7 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     // Spec 073 : le fait du tour suit l'événement, seulement s'il a changé l'état (un événement
     // sans objet ne change rien) ; spec 055 : un dé d'artefact lancé, même sans rien changer (Cor
     // de colère), pour un joueur de la partie.
+    count_duel_mana(&mut state, event);
     let Some((player, fact)) = turn_fact(event) else {
         let mut state = apply_event(state, event);
         refresh_siege_only(&mut state);
@@ -72,7 +73,11 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::PlayerPushedBack { .. }
         | Event::DuelDamageEnded { .. }
         | Event::DuelEnded { .. }
-        | Event::RoundOrderTokenFlippedBack { .. } => duel_event(&mut state, event),
+        | Event::RoundOrderTokenFlippedBack { .. }
+        | Event::DuelUnitAffected { .. }
+        | Event::DuelContributionCancelled { .. }
+        | Event::DuelUnitMarked { .. }
+        | Event::DuelFortificationsLifted { .. } => duel_event(&mut state, event),
         Event::GameStarted { .. }
         | Event::TilePlaced { .. }
         | Event::TileDeckFormed { .. }

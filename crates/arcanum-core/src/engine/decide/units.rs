@@ -18,9 +18,11 @@ pub(super) fn unit_actions(
                 unit: *unit,
                 enemy: *enemy,
             }];
-            events.push(match enemy {
-                Some(_) => Event::FameGained { player, fame: 1 },
-                None => Event::UnitReadied {
+            // Spec #228 : la Bannière de peur contre un joueur n'a pas d'ennemi visé.
+            let fear = enemy.is_some() || carries_fear(state, player, *unit);
+            events.push(match fear {
+                true => Event::FameGained { player, fame: 1 },
+                false => Event::UnitReadied {
                     player,
                     unit: *unit,
                 },

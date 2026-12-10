@@ -273,6 +273,25 @@ pub struct DuelView {
     pub history: Vec<crate::DuelRecord>,
     /// Une fois fini : le vainqueur, ou `None` pour un nul.
     pub outcome: Option<Option<PlayerId>>,
+    /// Spec #228 (C27) : les unités des deux joueurs, avec leurs changements dans le combat.
+    pub units: Vec<DuelUnitView>,
+    /// Spec #228 (C27) : la part de chaque unité dans l'attaque validée, et si elle est annulée.
+    pub contributions: Vec<crate::DuelContribution>,
+}
+
+/// Spec #228 (C27) : une unité d'un participant, telle que le combat la compte.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelUnitView {
+    pub owner: PlayerId,
+    pub unit: crate::UnitCard,
+    /// L'armure qui compte : bannière comprise, réduite, jamais sous 1 (MKUE p. 13, 2.d).
+    pub armor: u32,
+    /// L'armure sans réduction, bannière comprise.
+    pub printed_armor: u32,
+    /// Les résistances qui comptent : bannière comprise, moins celles perdues.
+    pub resistances: Vec<crate::Resistance>,
+    /// Les changements du combat (armure réduite, résistances et fortification perdues).
+    pub changes: Option<crate::DuelUnitChanges>,
 }
 
 /// Spec #194 : la parade en cours contre un joueur (C38).
@@ -659,7 +678,29 @@ fn duel_view(state: &GameState) -> Option<DuelView> {
         passes: duel.passes,
         history: duel.history.clone(),
         outcome: duel.outcome,
+        units: duel_units(state, duel),
+        contributions: duel.contributions.clone(),
     })
+}
+
+/// Spec #228 (C27) : les unités des deux participants, dans l'ordre de leur zone.
+fn duel_units(state: &GameState, duel: &crate::Duel) -> Vec<DuelUnitView> {
+    [duel.aggressor, duel.defender]
+        .into_iter()
+        .flat_map(|owner| {
+            state.units(owner).iter().map(move |owned| DuelUnitView {
+                owner,
+                unit: owned.card,
+                armor: crate::duel::unit_armor(state, owner, owned.card),
+                printed_armor: u32::from(owned.card.unit.definition().armor)
+                    + state.player(owner).map_or(0, |p| {
+                        u32::from(crate::combat::unit_armor_bonus(p, owned.card))
+                    }),
+                resistances: crate::duel::unit_resistances(state, owner, owned.card),
+                changes: crate::duel::unit_changes(state, owner, owned.card).cloned(),
+            })
+        })
+        .collect()
 }
 
 /// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.

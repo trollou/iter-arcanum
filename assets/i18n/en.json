@@ -2386,13 +2386,23 @@
     "steal": "Steal {artifact} (5)",
     "push": "Push back: {terrain} ({cost})",
     "end_damage": "Finish ({left} lost)",
+    "effect_target": "{name}'s {unit} ([[armor]]{armor})",
+    "unit": {
+      "no_physical_resistance": "no physical resistance"
+    },
+    "cancelled": "{unit}: attack cancelled (−{points})",
     "history": {
       "attack": "{name}: {cards}, {total}",
       "block": "{name} blocks: {total}, {damage} left",
       "pass": "{name} passes",
       "wound": "{target}: 1 Wound",
       "steal": "{name} steals {artifact}",
-      "push": "Pushed back: {name}"
+      "push": "Pushed back: {name}",
+      "unit_armor": "{card}: {unit}, Armor {armor}",
+      "unit_resistances": "{card}: {unit}, no resistances",
+      "unit_change": "{card}: {unit}, {change}",
+      "unit_cancelled": "{card}: {unit}, attack cancelled (−{points})",
+      "unit_wounded": "{card}: {unit}, 1 Wound"
     },
     "outcome": {
       "win": "{name} wins, +{fame} fame",

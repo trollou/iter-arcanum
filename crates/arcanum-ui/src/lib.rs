@@ -144,8 +144,9 @@ pub use screen::{
     SkillLine, SkillOffer, SkillsSection, SourceDie, SourceLine, StepState, StrongButton,
     TacticCard, TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine,
     TokenView, TurnOrderCard, TurnOrderSection, UnitLine, UnitsSection, combat_screen,
-    discard_window, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
-    dummy_section_at, effect_text, game_screen, offers_window, offers_window_in, pile_cell_step,
+    discard_window, duel_effect_targets, duel_shown_actions, dummy_discard_window,
+    dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text, game_screen,
+    offers_window, offers_window_in, pile_cell_step,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, game_outcome, situation_of};

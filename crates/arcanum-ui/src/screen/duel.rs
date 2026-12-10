@@ -4,7 +4,8 @@
 
 use super::*;
 use arcanum_core::{
-    DuelPhase, DuelRecord, DuelStep, DuelTarget, DuelView, ElementPoints, PlayerId,
+    DuelPhase, DuelRecord, DuelStep, DuelTarget, DuelUnitChange, DuelView, ElementPoints,
+    ModifierSource, PlayerId, Resistance,
 };
 
 /// Le choix de défense du défenseur (C36) : « Léa vous attaque », le pillage s'il est légal, et
@@ -52,6 +53,10 @@ pub struct DuelScreen {
     pub end_damage: Option<Button>,
     /// « Valider l'attaque », « Passer », « Valider la parade » ou « Ne pas parer ».
     pub resolve: Option<Button>,
+    /// Spec #228 (C28) : une case par unité de l'autre qu'un effet peut viser, avec son armure.
+    pub effect_targets: Vec<DiscardToggle>,
+    /// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) ».
+    pub cancelled: Vec<String>,
     /// L'historique, une ligne par attaque, passe, parade et dégât (C41).
     pub history: Vec<String>,
     /// « Léa l'emporte, +5 gloire » ou « Nul : … », une fois fini (C41).
@@ -132,11 +137,7 @@ impl Actions<'_> {
 
 /// Le joueur qui pare : l'adversaire de l'attaquant.
 fn blocker_of(duel: &DuelView) -> PlayerId {
-    if duel.attacker == duel.aggressor {
-        duel.defender
-    } else {
-        duel.aggressor
-    }
+    opponent_of(duel, duel.attacker)
 }
 
 /// Le bouton qui valide l'étape : attaque ou passe, parade ou « ne pas parer ».
@@ -274,11 +275,7 @@ pub(super) fn duel_screen(
         legal: legal_actions,
         catalog,
     };
-    let opponent = if view.player == duel.aggressor {
-        duel.defender
-    } else {
-        duel.aggressor
-    };
+    let opponent = opponent_of(duel, view.player);
     let assigning = duel.step == DuelStep::Damage && duel.outcome.is_none();
     let own = view.combat.as_ref().filter(|combat| combat.duel.is_some());
     Some(DuelScreen {
@@ -315,6 +312,8 @@ pub(super) fn duel_screen(
                 shortcut: None,
             }),
         resolve: resolve_button(duel, &actions, catalog),
+        effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
+        cancelled: cancelled_lines(duel, catalog),
         history: history_lines(view, duel, catalog),
         outcome: duel
             .outcome
@@ -421,13 +420,7 @@ fn place_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> String {
 /// Blessures et le repousser.
 fn history_lines(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<String> {
     let name = |player: PlayerId| display_name(view, player, catalog);
-    let other = |player: PlayerId| {
-        if player == duel.aggressor {
-            duel.defender
-        } else {
-            duel.aggressor
-        }
-    };
+    let other = |player: PlayerId| opponent_of(duel, player);
     let mut attacker = duel.defender;
     duel.history
         .iter()
@@ -483,6 +476,9 @@ fn history_lines(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<S
                     catalog.format("duel.history.push", &[("name", &name(other(attacker)))])
                 }
             }),
+            DuelRecord::UnitAffected { .. } | DuelRecord::ContributionCancelled { .. } => {
+                unit_record_line(record, catalog)
+            }
             DuelRecord::Attended { .. }
             | DuelRecord::DamageLost { .. }
             | DuelRecord::Ended { .. } => None,
@@ -542,13 +538,13 @@ fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<Due
         units: units
             .iter()
             .map(|owned| {
-                let mut parts = vec![
-                    catalog.text(owned.card.unit.label_key()),
-                    catalog.format(
-                        "unit.armor",
-                        &[("armor", &owned.card.unit.definition().armor.to_string())],
-                    ),
-                ];
+                let seen = view.duel.as_ref().and_then(|duel| {
+                    duel.units
+                        .iter()
+                        .find(|seen| seen.owner == player && seen.unit == owned.card)
+                });
+                let mut parts = vec![catalog.text(owned.card.unit.label_key())];
+                parts.extend(unit_state(owned.card, seen, catalog));
                 if owned.wounds > 0 {
                     parts.push(
                         catalog.format("units.wounded", &[("wounds", &owned.wounds.to_string())]),
@@ -558,4 +554,201 @@ fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<Due
             })
             .collect(),
     })
+}
+
+/// Spec #228 (C28) : une case par unité de l'autre que vise au moins une action légale, avec son
+/// armure, cochée si elle est dans `selected`.
+pub fn duel_effect_targets(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    selected: &[UnitCard],
+    catalog: &Catalog,
+) -> Vec<DiscardToggle> {
+    let Some(duel) = view.duel.as_ref() else {
+        return Vec::new();
+    };
+    let mut units: Vec<UnitCard> = Vec::new();
+    for action in legal_actions {
+        if let Action::OnDuelUnits { units: aimed, .. } = action {
+            for unit in aimed {
+                if !units.contains(unit) {
+                    units.push(*unit);
+                }
+            }
+        }
+    }
+    let other = opponent_of(duel, view.player);
+    duel.units
+        .iter()
+        .filter(|seen| seen.owner == other && units.contains(&seen.unit))
+        .map(|seen| DiscardToggle {
+            label: catalog.format(
+                "duel.effect_target",
+                &[
+                    ("unit", &catalog.text(seen.unit.unit.label_key())),
+                    ("name", &display_name(view, other, catalog)),
+                    ("armor", &seen.armor.to_string()),
+                ],
+            ),
+            checked: selected.contains(&seen.unit),
+            command: Command::ToggleDuelTarget(seen.unit),
+        })
+        .collect()
+}
+
+/// Spec #228 (C28) : les actions dont l'écran se construit, aux mêmes places que `legal_actions` :
+/// une action contre exactement les unités cochées devient l'action qu'elle enveloppe, pour que
+/// la main, les unités et les compétences la proposent ; `Command::Play` garde sa place.
+pub fn duel_shown_actions(legal_actions: &[Action], selected: &[UnitCard]) -> Vec<Action> {
+    legal_actions
+        .iter()
+        .map(|action| match action {
+            Action::OnDuelUnits { action, units }
+                if !selected.is_empty()
+                    && units.len() == selected.len()
+                    && units.iter().all(|unit| selected.contains(unit)) =>
+            {
+                (**action).clone()
+            }
+            _ => action.clone(),
+        })
+        .collect()
+}
+
+/// L'adversaire de `player` dans le combat.
+fn opponent_of(duel: &DuelView, player: PlayerId) -> PlayerId {
+    if player == duel.aggressor {
+        duel.defender
+    } else {
+        duel.aggressor
+    }
+}
+
+/// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) », par part annulée.
+fn cancelled_lines(duel: &DuelView, catalog: &Catalog) -> Vec<String> {
+    duel.contributions
+        .iter()
+        .filter(|contribution| contribution.cancelled)
+        .map(|contribution| {
+            catalog.format(
+                "duel.cancelled",
+                &[
+                    ("unit", &catalog.text(contribution.unit.unit.label_key())),
+                    ("points", &total(contribution.points).to_string()),
+                ],
+            )
+        })
+        .collect()
+}
+
+/// Spec #228 (C31) : le nom de l'effet source, renforcé s'il l'a été (Tornade, Frisson fatal).
+fn source_name(source: ModifierSource, strong: bool, catalog: &Catalog) -> String {
+    match source {
+        ModifierSource::Card(card) => super::spells::spell_name(card, strong, catalog),
+        ModifierSource::Unit(unit) => catalog.text(unit.unit.label_key()),
+        ModifierSource::Skill(skill) => catalog.text(&skill.label_key()),
+    }
+}
+
+/// Spec #228 (C29) : le texte d'une résistance perdue.
+fn lost_resistance(resistance: Resistance, catalog: &Catalog) -> String {
+    catalog.text(match resistance {
+        Resistance::Fire => "combat.enemy.no_fire_resistance",
+        Resistance::Physical => "duel.unit.no_physical_resistance",
+        Resistance::Ice => "combat.enemy.no_resistances",
+    })
+}
+
+/// Spec #228 (C31) : la ligne d'historique d'un effet sur une unité.
+fn unit_record_line(record: &DuelRecord, catalog: &Catalog) -> Option<String> {
+    match *record {
+        DuelRecord::UnitAffected {
+            unit,
+            change,
+            source,
+            strong,
+            armor,
+            ..
+        } => {
+            let (key, extra) = match change {
+                DuelUnitChange::ArmorReduced(_) => ("duel.history.unit_armor", armor.to_string()),
+                DuelUnitChange::ResistancesLost => ("duel.history.unit_resistances", String::new()),
+                DuelUnitChange::ResistanceLost(resistance) => (
+                    "duel.history.unit_change",
+                    lost_resistance(resistance, catalog),
+                ),
+                DuelUnitChange::FortificationLost => (
+                    "duel.history.unit_change",
+                    catalog.text("combat.enemy.no_fortification"),
+                ),
+                DuelUnitChange::Wounded => ("duel.history.unit_wounded", String::new()),
+            };
+            Some(catalog.format(
+                key,
+                &[
+                    ("card", &source_name(source, strong, catalog)),
+                    ("unit", &catalog.text(unit.unit.label_key())),
+                    ("armor", &extra),
+                    ("change", &extra),
+                ],
+            ))
+        }
+        DuelRecord::ContributionCancelled {
+            unit,
+            points,
+            source,
+            strong,
+            ..
+        } => Some(catalog.format(
+            "duel.history.unit_cancelled",
+            &[
+                ("card", &source_name(source, strong, catalog)),
+                ("unit", &catalog.text(unit.unit.label_key())),
+                ("points", &total(points).to_string()),
+            ],
+        )),
+        _ => None,
+    }
+}
+
+/// Spec #228 (C29) : l'armure d'une unité, réduite « Armure 1 (au lieu de 4) », puis ses
+/// résistances et sa fortification perdues dans le combat.
+fn unit_state(
+    unit: UnitCard,
+    seen: Option<&arcanum_core::DuelUnitView>,
+    catalog: &Catalog,
+) -> Vec<String> {
+    let Some(seen) = seen else {
+        return vec![catalog.format(
+            "unit.armor",
+            &[("armor", &unit.unit.definition().armor.to_string())],
+        )];
+    };
+    let mut parts = vec![if seen.armor < seen.printed_armor {
+        catalog.format(
+            "combat.enemy.armor_reduced",
+            &[
+                ("armor", &seen.armor.to_string()),
+                ("printed", &seen.printed_armor.to_string()),
+            ],
+        )
+    } else {
+        catalog.format("unit.armor", &[("armor", &seen.armor.to_string())])
+    }];
+    if let Some(changes) = &seen.changes {
+        if changes.resistances_lost {
+            parts.push(catalog.text("combat.enemy.no_resistances"));
+        } else {
+            parts.extend(
+                changes
+                    .lost
+                    .iter()
+                    .map(|&resistance| lost_resistance(resistance, catalog)),
+            );
+        }
+        if changes.fortification_lost {
+            parts.push(catalog.text("combat.enemy.no_fortification"));
+        }
+    }
+    parts
 }

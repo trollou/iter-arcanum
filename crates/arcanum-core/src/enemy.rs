@@ -202,7 +202,9 @@ pub enum EnemyAbility {
 }
 
 /// Résistances d'un ennemi (MKUE p. 24, *Defensive* ; spec 032).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[derive(
+    Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize,
+)]
 pub enum Resistance {
     Physical,
     Fire,

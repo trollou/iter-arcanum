@@ -44,6 +44,13 @@ pub(super) fn unit_event(state: &mut GameState, event: &Event) {
                             );
                         }
                     }
+                    // Spec #228 : la Bannière de peur contre un joueur, sans ennemi visé.
+                    None if owned.banner.is_some_and(|banner| {
+                        banner.card() == DeedCard::Artifact(Artifact::BannerOfFear)
+                    }) =>
+                    {
+                        owned.ready = false
+                    }
                     None => owned.banner_flipped = true,
                 }
             }

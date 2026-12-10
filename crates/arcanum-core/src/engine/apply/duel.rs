@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::{
-    Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, InProgress, ModifierDuration,
+    Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, DuelUnitChange, InProgress,
+    ModifierDuration,
 };
 
 /// `apply_event` pour les événements de ce thème.
@@ -55,6 +56,52 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         }
         Event::DuelEnded { winner } => ended(state, winner),
         Event::DuelWoundsTaken { player, ref wounds } => wounds_taken(state, player, wounds),
+        Event::DuelUnitAffected {
+            player,
+            unit,
+            change,
+            source,
+        } => unit_affected(state, player, unit, change, source),
+        Event::DuelContributionCancelled {
+            player,
+            unit,
+            points,
+            source,
+        } => {
+            let strong = strong_source(state, player, source);
+            if let Some(duel) = state.duel.as_mut() {
+                for contribution in &mut duel.contributions {
+                    if contribution.unit == unit {
+                        contribution.cancelled = true;
+                    }
+                }
+                if let Some(attack) = duel.attack.as_mut() {
+                    for element in crate::Element::ALL {
+                        let left = attack.get(element).saturating_sub(points.get(element));
+                        *attack = with_element(*attack, element, left);
+                    }
+                }
+                duel.history.push(DuelRecord::ContributionCancelled {
+                    owner: player,
+                    unit,
+                    points,
+                    source,
+                    strong,
+                });
+            }
+            // La parade en cours suit l'attaque baissée.
+            sync_combats(state);
+        }
+        Event::DuelUnitMarked { unit, source, .. } => {
+            if let Some(duel) = state.duel.as_mut() {
+                duel.marked = Some((unit, source));
+            }
+        }
+        Event::DuelFortificationsLifted { .. } => {
+            if let Some(duel) = state.duel.as_mut() {
+                duel.fortifications_lifted = true;
+            }
+        }
         _ => {}
     }
 }
@@ -92,7 +139,31 @@ fn attended(state: &mut GameState, player: PlayerId, full: bool) {
 }
 
 fn attack_declared(state: &mut GameState, attacker: PlayerId, points: crate::ElementPoints) {
+    // Spec #228 (MKUE p. 13, 4) : la part de chaque unité dans l'attaque validée.
+    let mut contributions: Vec<crate::DuelContribution> = Vec::new();
+    for &(unit, added) in state
+        .combat(attacker)
+        .map_or(&[][..], |combat| combat.unit_points.as_slice())
+    {
+        match contributions.iter_mut().find(|known| known.unit == unit) {
+            Some(known) => {
+                for element in crate::Element::ALL {
+                    known.points.add(element, added.get(element));
+                }
+            }
+            None => contributions.push(crate::DuelContribution {
+                unit,
+                points: added,
+                cancelled: false,
+            }),
+        }
+    }
+    let mana = state
+        .combat(attacker)
+        .map_or(0, |combat| combat.attack_mana);
     if let Some(duel) = state.duel.as_mut() {
+        duel.contributions = contributions;
+        duel.attack_mana = mana;
         let phase = duel.phase;
         duel.attack = Some(points);
         duel.step = DuelStep::Block;
@@ -135,6 +206,31 @@ fn block_declared(
     reduction: u32,
     damage: u32,
 ) {
+    // Spec #228 (MKUE p. 13, 2.e) : la parade réussie ramène l'attaque à 0 ; une attaque toute
+    // annulée ne compte pas (Compendium, *Banner of Fear* Q1).
+    let success = damage == 0
+        && state
+            .duel
+            .as_ref()
+            .and_then(|duel| duel.attack)
+            .is_some_and(|attack| crate::Element::ALL.into_iter().any(|e| attack.get(e) > 0));
+    if let Some(p) = state.player_mut(blocker)
+        && let Some(combat) = p.combat.as_mut()
+    {
+        let pending = std::mem::take(&mut combat.on_block_success);
+        if success {
+            p.modifiers.extend(
+                pending
+                    .into_iter()
+                    .filter(|(kind, _)| matches!(kind, ModifierKind::DeferredAttack { .. }))
+                    .map(|(kind, source)| crate::Modifier {
+                        kind,
+                        source,
+                        duration: ModifierDuration::Combat,
+                    }),
+            );
+        }
+    }
     if let Some(duel) = state.duel.as_mut() {
         duel.block = Some(crate::DuelBlock { total, reduction });
         duel.damage = damage;
@@ -192,6 +288,8 @@ fn ended(state: &mut GameState, winner: Option<PlayerId>) {
     };
     duel.outcome = Some(winner);
     duel.history.push(DuelRecord::Ended { winner, fame });
+    // Spec #228 (MKUE p. 13, 3) : les changements des unités s'effacent à la fin du combat.
+    duel.unit_changes.clear();
     let players = [duel.aggressor, duel.defender];
     let partial = duel.attendance == Some(Attendance::Partial);
     let defender = duel.defender;
@@ -216,6 +314,86 @@ fn ended(state: &mut GameState, winner: Option<PlayerId>) {
     }
 }
 
+/// Spec #228 (MKUE p. 13, 2 et 3) : le changement d'une unité, jusqu'à la fin du combat.
+fn unit_affected(
+    state: &mut GameState,
+    owner: PlayerId,
+    unit: UnitCard,
+    change: DuelUnitChange,
+    source: ModifierSource,
+) {
+    let strong = strong_source(state, owner, source);
+    let Some(duel) = state.duel.as_mut() else {
+        return;
+    };
+    if change != DuelUnitChange::Wounded {
+        let index = match duel
+            .unit_changes
+            .iter()
+            .position(|changes| changes.owner == owner && changes.unit == unit)
+        {
+            Some(index) => index,
+            None => {
+                duel.unit_changes.push(crate::DuelUnitChanges {
+                    owner,
+                    unit,
+                    armor_reduction: 0,
+                    resistances_lost: false,
+                    lost: Vec::new(),
+                    fortification_lost: false,
+                });
+                duel.unit_changes.len() - 1
+            }
+        };
+        let changes = &mut duel.unit_changes[index];
+        match change {
+            DuelUnitChange::ArmorReduced(by) => {
+                changes.armor_reduction = changes.armor_reduction.saturating_add(by)
+            }
+            DuelUnitChange::ResistancesLost => changes.resistances_lost = true,
+            DuelUnitChange::ResistanceLost(resistance) => {
+                if !changes.lost.contains(&resistance) {
+                    changes.lost.push(resistance);
+                }
+            }
+            DuelUnitChange::FortificationLost => changes.fortification_lost = true,
+            DuelUnitChange::Wounded => {}
+        }
+    }
+    // L'armure après le changement, pour l'historique (C31).
+    let armor = crate::duel::unit_armor(state, owner, unit);
+    if let Some(duel) = state.duel.as_mut() {
+        duel.history.push(DuelRecord::UnitAffected {
+            owner,
+            unit,
+            change,
+            source,
+            strong,
+            armor,
+        });
+    }
+}
+
+/// Spec #228 (C31) : la carte source jouée renforcée par l'adversaire de `owner` (Tornade, Frisson
+/// fatal), lue dans sa zone de jeu, pour que l'historique la nomme.
+fn strong_source(state: &GameState, owner: PlayerId, source: ModifierSource) -> bool {
+    let ModifierSource::Card(card) = source else {
+        return false;
+    };
+    let Some(duel) = state.duel.as_ref() else {
+        return false;
+    };
+    let other = if owner == duel.aggressor {
+        duel.defender
+    } else {
+        duel.aggressor
+    };
+    state
+        .play_area(other)
+        .iter()
+        .any(|played| played.card == card && played.play.is_strong())
+}
+
 fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {
     if let Some(p) = state.player_mut(player) {
         let count = u16::try_from(wounds.len()).unwrap_or(u16::MAX);
@@ -229,6 +407,9 @@ fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {
 
 /// L'échange suivant : l'autre joueur attaque (MKUE p. 12, *Ranged and Siege Attacks* 1).
 fn next_exchange(duel: &mut Duel) {
+    duel.contributions.clear();
+    duel.attack_mana = 0;
+    duel.marked = None;
     duel.attacker = duel.opponent(duel.attacker);
     duel.step = DuelStep::Attack;
     duel.attack = None;
@@ -255,6 +436,8 @@ fn duel_siege_only(state: &GameState, duel: &Duel) -> bool {
         && duel.blocker() == duel.defender
         && is_fortified_site(state, duel.hex)
         && !ignores
+        // Spec #228 (D3) : Exposition de masse.
+        && !duel.fortifications_lifted
 }
 
 /// Suit les modificateurs posés en cours d'échange (une Démolition, issue #230) : seul le
@@ -268,13 +451,59 @@ pub(super) fn refresh_siege_only(state: &mut GameState) {
     }
     let siege_only = duel_siege_only(state, &duel);
     for player in [duel.aggressor, duel.defender] {
+        let opponents = opponents(state, &duel, player);
         if let Some(part) = state
             .player_mut(player)
             .and_then(|p| p.combat.as_mut())
             .and_then(|combat| combat.duel.as_mut())
         {
             part.siege_only = siege_only && player == duel.attacker;
+            part.opponents = opponents;
+            part.attack_mana = duel.attack_mana;
         }
+    }
+}
+
+/// Spec #228 (MKUE p. 13, 2.f ; Compendium, *Call to Arms* S12) : les « ennemis » de `player` :
+/// les unités de l'autre disponibles et non blessées, plus celles qui contribuent à l'attaque en
+/// cours, plus son héros.
+fn opponents(state: &GameState, duel: &Duel, player: PlayerId) -> usize {
+    let mut units: Vec<UnitCard> = state
+        .player(duel.opponent(player))
+        .filter(|p| !p.units_sit_out())
+        .map(|p| {
+            p.units
+                .iter()
+                .filter(|owned| owned.ready && owned.wounds == 0)
+                .map(|owned| owned.card)
+                .collect()
+        })
+        .unwrap_or_default();
+    if player == duel.blocker() && duel.step == DuelStep::Block {
+        for contribution in duel.contributions.iter().filter(|known| !known.cancelled) {
+            if !units.contains(&contribution.unit) {
+                units.push(contribution.unit);
+            }
+        }
+    }
+    units.len() + 1
+}
+
+/// Spec #228 (D4) : un mana payé par `player` pendant son attaque en cours contre un joueur.
+pub(super) fn count_duel_mana(state: &mut GameState, event: &Event) {
+    let player = match *event {
+        Event::DieTaken { player, .. }
+        | Event::CrystalUsed { player, .. }
+        | Event::ManaTokenUsed { player, .. }
+        | Event::EndlessManaUsed { player, .. }
+        | Event::StolenDieUsed { player } => player,
+        _ => return,
+    };
+    if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut())
+        && combat.duel.is_some()
+        && matches!(combat.in_progress, Some(InProgress::Attack { .. }))
+    {
+        combat.attack_mana += 1;
     }
 }
 
@@ -290,6 +519,7 @@ fn sync_combats(state: &mut GameState) {
     let ranged = duel.phase == DuelPhase::Ranged;
     let siege_only = duel_siege_only(state, &duel);
     for player in [duel.aggressor, duel.defender] {
+        let opponents = opponents(state, &duel, player);
         let Some(p) = state.player_mut(player) else {
             continue;
         };
@@ -298,6 +528,8 @@ fn sync_combats(state: &mut GameState) {
             opposing: duel.attack.unwrap_or_default(),
             siege_only: siege_only && player == duel.attacker,
             ranged,
+            opponents,
+            attack_mana: duel.attack_mana,
         });
         let attacking = duel.step == DuelStep::Attack && player == duel.attacker;
         let blocking = duel.step == DuelStep::Block && player == duel.blocker();
@@ -320,4 +552,19 @@ fn sync_combats(state: &mut GameState) {
             }
         }
     }
+}
+
+/// `points` avec `value` pour cet élément.
+fn with_element(
+    mut points: crate::ElementPoints,
+    element: crate::Element,
+    value: u32,
+) -> crate::ElementPoints {
+    match element {
+        crate::Element::Physical => points.physical = value,
+        crate::Element::Fire => points.fire = value,
+        crate::Element::Ice => points.ice = value,
+        crate::Element::ColdFire => points.cold_fire = value,
+    }
+    points
 }

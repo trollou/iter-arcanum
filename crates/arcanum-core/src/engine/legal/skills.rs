@@ -190,6 +190,8 @@ fn skill_targets(
         // Compendium, *Resistance Break* S2, S3 : un ennemi pas vaincu, avec des résistances qui
         // comptent maintenant.
         Effect::ResistanceBreak => Some(match moment(p) {
+            // Spec #228 : contre un joueur, ses unités par `Action::OnDuelUnits`.
+            Moment::Fighting(combat) if combat.duel.is_some() => vec![None],
             Moment::Fighting(combat) => combat
                 .enemies
                 .iter()

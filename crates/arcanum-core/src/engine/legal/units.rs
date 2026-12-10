@@ -73,6 +73,8 @@ pub(super) fn unit_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
                     .iter()
                     .any(|kind| kind.on_enemy().is_some());
                 let enemies: Vec<Option<EnemyToken>> = match moment(p) {
+                    // Spec #228 : contre un joueur, ses unités par `Action::OnDuelUnits`.
+                    Moment::Fighting(combat) if on_enemy && combat.duel.is_some() => vec![None],
                     Moment::Fighting(combat) if on_enemy => {
                         unit_enemy_targets(combat, &choice.modifiers)
                             .into_iter()
