@@ -55,7 +55,7 @@ pub use cards::{AdvancedAction, Artifact, Spell};
 pub use city::CityState;
 pub use combat::{
     Assault, Combat, CombatEnemy, CombatPhase, CombatRecord, DuelPart, Efficiency, ElementPoints,
-    InProgress, attack_efficiency, block_efficiency, cold_toughness_bonus,
+    InProgress, attack_efficiency, block_efficiency, cold_toughness_bonus, duel_block_efficiency,
 };
 pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};

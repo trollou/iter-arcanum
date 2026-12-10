@@ -7,8 +7,8 @@ use arcanum_core::{
     GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply,
     decide, legal_actions, new_game, pending_decision,
 };
+use arcanum_core::{Artifact, CommonCard, DuelTarget, Offer, Unit, UnitCard};
 use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
-use arcanum_core::{CommonCard, DuelTarget, Offer, Unit, UnitCard};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -605,6 +605,11 @@ fn recruited(state: &GameState, player: PlayerId, unit: UnitCard) -> GameState {
 /// En mêlée, A attaque B de 8 (Rage renforcée 4, Polyvalence 2, deux cartes de côté) ; B ne pare
 /// pas : A assigne 8 dégâts.
 fn a_melee_eight(state: GameState) -> GameState {
+    a_melee(state, 2)
+}
+
+/// En mêlée, A attaque B de 6 plus `sideways` cartes de côté ; B ne pare pas.
+fn a_melee(state: GameState, sideways: usize) -> GameState {
     let state = act(&state, Action::PassDuelAttack);
     let state = act(&state, Action::PassDuelAttack);
     assert_eq!(picker(&state), A);
@@ -613,7 +618,7 @@ fn a_melee_eight(state: GameState) -> GameState {
     let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
     let state = played(&state, rage, true, 0);
     let mut state = played(&state, versatility, false, 0);
-    for _ in 0..2 {
+    for _ in 0..sideways {
         let sideways = legal(&state)
             .into_iter()
             .find(|action| {
@@ -707,4 +712,202 @@ fn unassigned_damage_is_lost() {
     assert_eq!(legal(&state), vec![Action::EndDuelDamage]);
     let events = events_of(&state, &Action::EndDuelDamage);
     assert_eq!(events, vec![Event::DuelDamageEnded { lost: 1 }]);
+}
+
+// --- Phase de mêlée ---
+
+/// La mêlée commence, A attaque (deux passes à distance).
+fn melee(state: GameState) -> GameState {
+    let state = act(&state, Action::PassDuelAttack);
+    act(&state, Action::PassDuelAttack)
+}
+
+fn sideways_attack(state: &GameState) -> GameState {
+    let sideways = legal(state)
+        .into_iter()
+        .find(|action| {
+            matches!(
+                action,
+                Action::PlayCard {
+                    play: CardPlay::Sideways(SidewaysEffect::Attack),
+                    ..
+                }
+            )
+        })
+        .expect("une carte de côté");
+    act(state, sideways)
+}
+
+// C17 — MKUE p. 13, 1.c : de côté, Attaque physique 1.
+#[test]
+fn sideways_adds_physical_one_in_melee() {
+    let state = sideways_attack(&melee(duel_on(PLAIN, true)));
+    let events = events_of(&state, &Action::DeclareDuelAttack);
+    assert_eq!(
+        events.first(),
+        Some(&Event::DuelAttackDeclared {
+            attacker: A,
+            points: physical(1),
+        })
+    );
+}
+
+/// En mêlée, A attaque B de Polyvalence renforcée (Attaque de feu 3), payée d'un jeton rouge.
+fn a_fire_three(state: GameState) -> GameState {
+    let state = token(&melee(state), A, BasicColor::Red);
+    let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
+    let state = played(&state, versatility, true, 2);
+    act(&state, Action::DeclareDuelAttack)
+}
+
+// C18 — MKUE p. 13, 1.d ; p. 12, 4.a : en mêlée, la parade compte en entier, l'efficacité aussi.
+#[test]
+fn melee_block_counts_fully() {
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let state = recruited(&duel_on(PLAIN, true), B, golems);
+    let state = a_fire_three(token(&state, B, BasicColor::Blue));
+    assert_eq!(picker(&state), B);
+    let ice = legal(&state)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if *unit == golems)
+        })
+        .expect("Parade de glace 4 des Golems");
+    let events = events_of(&act(&state, ice), &Action::DeclareDuelBlock);
+    assert_eq!(block_declared(&events), Some((4, 4, 0)));
+    // Rage et Détermination de base : Parade physique 4, inefficace contre le feu.
+    let (state, rage) = given(&state, B, BasicAction::Rage);
+    let (state, determination) = given(&state, B, BasicAction::Determination);
+    let state = played(&played(&state, rage, false, 1), determination, false, 1);
+    let events = events_of(&state, &Action::DeclareDuelBlock);
+    assert_eq!(block_declared(&events), Some((2, 2, 1)));
+}
+
+// C19 — MKUE p. 12, 4.a ; Compendium, *PvP* S11 : efficace contre un des éléments suffit.
+#[test]
+fn block_efficient_against_one_element() {
+    use arcanum_core::{Efficiency, Element, duel_block_efficiency};
+    let attack = ElementPoints {
+        fire: 3,
+        physical: 2,
+        ..ElementPoints::default()
+    };
+    assert_eq!(
+        duel_block_efficiency(&attack, Element::Ice),
+        Efficiency::Full
+    );
+    assert_eq!(
+        duel_block_efficiency(&attack, Element::Fire),
+        Efficiency::Full
+    );
+    let fire = ElementPoints {
+        fire: 3,
+        ..ElementPoints::default()
+    };
+    assert_eq!(
+        duel_block_efficiency(&fire, Element::Fire),
+        Efficiency::Halved
+    );
+}
+
+fn ruby_ring() -> CardId {
+    CardId::new(DeedCard::Artifact(Artifact::RubyRing), 1)
+}
+
+fn banner() -> CardId {
+    CardId::new(DeedCard::Artifact(Artifact::BannerOfProtection), 1)
+}
+
+/// État posé : l'Anneau de rubis dans la défausse de B, la Bannière de protection sur ses
+/// Paysans (armure 3 + 1) ; A attaque de 9 en mêlée.
+fn b_with_artifacts() -> (UnitCard, GameState) {
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = recruited(&duel_on(PLAIN, true), B, peasants);
+    let state = [
+        Event::CardDrawn {
+            player: B,
+            card: ruby_ring(),
+        },
+        Event::CardDiscarded {
+            player: B,
+            card: ruby_ring(),
+        },
+        Event::CardDrawn {
+            player: B,
+            card: banner(),
+        },
+        Event::BannerAssigned {
+            player: B,
+            card: banner(),
+            unit: peasants,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    (peasants, a_melee(state, 3))
+}
+
+// C23 — MKUE p. 13, 2.a : voler un artefact pour 5.
+#[test]
+fn steal_artifact_for_five() {
+    let (peasants, state) = b_with_artifacts();
+    assert_eq!(state.duel().map(|duel| duel.damage), Some(9));
+    // La bannière d'une unité non blessée ne se vole pas.
+    assert!(!legal(&state).contains(&assign(DuelTarget::Artifact(banner()))));
+    let events = events_of(&state, &assign(DuelTarget::Artifact(ruby_ring())));
+    assert!(events.contains(&Event::DuelDamageAssigned {
+        target: DuelTarget::Artifact(ruby_ring()),
+        cost: 5,
+    }));
+    assert!(events.contains(&Event::ArtifactStolen {
+        from: B,
+        to: A,
+        card: ruby_ring(),
+    }));
+    let stolen = events.iter().fold(state.clone(), apply);
+    assert!(stolen.discard_pile(A).contains(&ruby_ring()));
+    assert!(!stolen.discard_pile(B).contains(&ruby_ring()));
+    // Les Paysans blessés par cette attaque (4) : leur bannière se vole (5).
+    let state = act(&state, assign(DuelTarget::Unit(peasants)));
+    let events = events_of(&state, &assign(DuelTarget::Artifact(banner())));
+    assert!(events.contains(&Event::ArtifactStolen {
+        from: B,
+        to: A,
+        card: banner(),
+    }));
+    let state = events.iter().fold(state, apply);
+    assert!(state.discard_pile(A).contains(&banner()));
+}
+
+// C24, L13 — MKUE p. 13, 2.b : repousser, le coût du terrain sans modificateur.
+#[test]
+fn push_back_costs_unmodified_move() {
+    let state = a_melee_eight(duel_on(PLAIN, true));
+    let forest = Hex::new(1, -1);
+    let legal_now = legal(&state);
+    assert!(legal_now.contains(&assign(DuelTarget::PushBack(forest))));
+    assert!(legal_now.contains(&assign(DuelTarget::PushBack(PORTAL))));
+    // Forteresse non conquise, mer : pas de repousser.
+    assert!(!legal_now.contains(&assign(DuelTarget::PushBack(Hex::new(2, -1)))));
+    assert!(!legal_now.contains(&assign(DuelTarget::PushBack(Hex::new(0, 1)))));
+    let events = events_of(&state, &assign(DuelTarget::PushBack(forest)));
+    assert!(events.contains(&Event::DuelDamageAssigned {
+        target: DuelTarget::PushBack(forest),
+        cost: 3,
+    }));
+    assert!(events.contains(&Event::PlayerPushedBack {
+        player: B,
+        to: forest,
+    }));
+    assert!(events.contains(&Event::DuelEnded { winner: Some(A) }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.figure(B), Some(forest));
+    // À distance, ni vol ni repousser.
+    let state = b_hits_a(false);
+    assert!(!legal(&state).iter().any(|action| matches!(
+        action,
+        Action::AssignDuelDamage {
+            target: DuelTarget::Artifact(_) | DuelTarget::PushBack(_)
+        }
+    )));
 }
