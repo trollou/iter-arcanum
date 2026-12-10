@@ -217,13 +217,22 @@ fn duel_attack_shows_cancelled_part() {
 // --- C31 : l'historique ---
 
 // C31 — MKUE p. 13, 2, 2.c et 4 : une ligne par effet sur une unité, l'effet renforcé nommé.
+/// Spec #252 (C20) : les phrases de l'historique, sections mises bout à bout.
+fn history_lines(state: &GameState, player: PlayerId) -> Vec<String> {
+    duel_of(state, player)
+        .history
+        .into_iter()
+        .flat_map(|section| section.lines)
+        .collect()
+}
+
 #[test]
 fn duel_history_names_unit_effects() {
     let (state, crossbowmen) = tremor_state();
     let tremor = against(&state, spell(Spell::Tremor), false, 0, &[crossbowmen]).expect("Secousse");
     let state = act(&state, tremor);
     assert_eq!(
-        duel_of(&state, B).history.last().map(String::as_str),
+        history_lines(&state, B).last().map(String::as_str),
         Some("Secousse : Arbalétriers d'Utem, Armure 1")
     );
     // Tourbillon, vu par l'un et l'autre.
@@ -233,7 +242,7 @@ fn duel_history_names_unit_effects() {
     let state = act(&state, whirlwind);
     for player in [A, B] {
         assert_eq!(
-            duel_of(&state, player).history.last().map(String::as_str),
+            history_lines(&state, player).last().map(String::as_str),
             Some("Tourbillon : Arbalétriers d'Utem, attaque annulée (−2)")
         );
     }
@@ -253,8 +262,7 @@ fn duel_history_names_unit_effects() {
     let state = act(&state, tornado);
     for player in [A, B] {
         assert!(
-            duel_of(&state, player)
-                .history
+            history_lines(&state, player)
                 .contains(&"Tornade : Arbalétriers d'Utem, 1 Blessure".to_string())
         );
     }
@@ -265,7 +273,7 @@ fn duel_history_names_unit_effects() {
     let state = token(&drawn(&state, A, spell(Spell::Chill)), A, BasicColor::Blue);
     let chill = against(&state, spell(Spell::Chill), false, 0, &[fire_golems]).expect("Frisson");
     let state = act(&state, chill);
-    let history = duel_of(&state, B).history;
+    let history = history_lines(&state, B);
     assert!(history.contains(&"Frisson : Golem de feu, attaque annulée (−4)".to_string()));
     assert!(history.contains(&"Frisson : Golem de feu, plus de résistance au Feu".to_string()));
 }

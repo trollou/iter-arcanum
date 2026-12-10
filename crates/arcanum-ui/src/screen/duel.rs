@@ -62,12 +62,19 @@ pub struct DuelScreen {
     pub effect_targets: Vec<DiscardToggle>,
     /// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) ».
     pub cancelled: Vec<String>,
-    /// L'historique, une ligne par attaque, passe, parade et dégât (C41).
-    pub history: Vec<String>,
+    /// Spec #252 (C20 à C24) : l'historique par phase, une phrase par enregistrement.
+    pub history: Vec<HistorySection>,
     /// « Léa l'emporte, +5 gloire » ou « Nul : … », une fois fini (C41).
     pub outcome: Option<String>,
     /// « Assommé : 5 Blessures reçues dans ce combat. », pour le joueur de l'écran.
     pub knocked_out: Option<String>,
+}
+
+/// Spec #252 (C20) : une section de l'historique, « Attaques de mêlée » et ses phrases.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HistorySection {
+    pub title: String,
+    pub lines: Vec<String>,
 }
 
 /// Spec #252 : le bandeau d'action, qui dit qui agit et quoi faire, avec le bouton de l'étape.
@@ -557,7 +564,7 @@ pub(super) fn duel_screen(
             .collect(),
         effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
         cancelled: cancelled_lines(duel, catalog),
-        history: history_lines(view, duel, catalog),
+        history: history_sections(view, duel, catalog),
         outcome: duel
             .outcome
             .map(|winner| outcome_line(view, duel, winner, catalog)),
@@ -742,6 +749,14 @@ fn place_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> String {
             None => crate::board::terrain_key(space.terrain),
         })
     })
+}
+
+/// Spec #252 (C20 à C24) : l'historique par phase. Squelette : l'ancien format, sans titre.
+fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<HistorySection> {
+    vec![HistorySection {
+        title: String::new(),
+        lines: history_lines(view, duel, catalog),
+    }]
 }
 
 /// L'historique du combat (C41) : l'attaquant de chaque échange nomme les vols, le pareur les

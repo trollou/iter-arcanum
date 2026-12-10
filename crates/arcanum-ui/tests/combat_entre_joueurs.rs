@@ -263,36 +263,49 @@ fn duel_damage_buttons_with_cost() {
     assert!(labels.contains(&("Anneau de rubis : voler · 5".to_string(), true)));
 }
 
-// C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue.
+/// Spec #252 (C20) : les phrases de l'historique vues par `player`, sections mises bout à bout.
+fn history_lines(state: &GameState, player: arcanum_core::PlayerId) -> Vec<String> {
+    duel_of(state, player)
+        .history
+        .into_iter()
+        .flat_map(|section| section.lines)
+        .collect()
+}
+
+// C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue ;
+// phrases de la spec #252 (C21 à C24).
 #[test]
 fn duel_history_lines() {
     let state = act(&b_hits_a(true), assign(DuelTarget::Hero));
     assert_eq!(
-        duel_of(&state, A).history,
+        history_lines(&state, A),
         [
-            "Sam : Attaque à distance 3, 3",
-            "Léa pare : 2, reste 2",
-            "Léa : 1 Blessure",
+            "Sam choisit la défense complète",
+            "Sam attaque à distance : 3",
+            "Léa pare 2, qui compte pour 1 : reste 2",
+            "Sam blesse Léa (2 dégâts) : 1 Blessure",
         ]
     );
     let state = act(&duel_on(PLAIN, true), Action::PassDuelAttack);
-    assert_eq!(duel_of(&state, A).history, ["Sam passe"]);
+    assert_eq!(
+        history_lines(&state, A).last().map(String::as_str),
+        Some("Sam passe")
+    );
     let (_, state) = b_with_artifacts();
     let state = act(&state, assign(DuelTarget::Artifact(ruby_ring())));
     assert!(
-        duel_of(&state, A)
-            .history
-            .contains(&"Léa vole Anneau de rubis".to_string())
+        history_lines(&state, A)
+            .contains(&"Léa vole un artefact à Sam : Anneau de rubis (5 dégâts)".to_string())
     );
     // Sam (niveau 3) repoussé par Léa (niveau 1) : 5 Gloire.
     let state = a_melee_eight(progressed(&duel_on(PLAIN, true), B, 10, 3));
     let state = act(&state, assign(DuelTarget::PushBack(PORTAL)));
     let duel = duel_of(&state, A);
-    assert_eq!(
-        duel.history.last().map(String::as_str),
-        Some("Repoussé : Sam")
-    );
     assert_eq!(duel.outcome.as_deref(), Some("Léa l'emporte, +5 gloire"));
+    assert_eq!(
+        history_lines(&state, A).last().map(String::as_str),
+        Some("Léa l'emporte, +5 gloire")
+    );
     // Deux passes en mêlée : nul.
     let state = act(&melee(duel_on(PLAIN, true)), Action::PassDuelAttack);
     let state = act(&state, Action::PassDuelAttack);

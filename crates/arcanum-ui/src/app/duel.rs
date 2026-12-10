@@ -279,9 +279,16 @@ impl IterArcanumApp {
                     ui.separator();
                     egui::ScrollArea::vertical()
                         .id_salt("duel_history")
+                        .stick_to_bottom(true)
                         .show(ui, |ui| {
-                            for line in &duel.history {
-                                ui.label(line);
+                            for section in &duel.history {
+                                if !section.title.is_empty() {
+                                    ui.add_space(4.0);
+                                    ui.label(egui::RichText::new(&section.title).strong());
+                                }
+                                for line in &section.lines {
+                                    ui.label(format!("   {line}"));
+                                }
                             }
                         });
                 }

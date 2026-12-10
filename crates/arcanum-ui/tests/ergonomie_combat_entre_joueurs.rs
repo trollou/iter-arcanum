@@ -646,3 +646,204 @@ fn no_stealable_artifacts_in_columns() {
         }
     }
 }
+
+// --- Lot C : historique par phase, en phrases ---
+
+/// Les sections de l'historique vues par `player` : titre et phrases.
+fn history_of(state: &GameState, player: PlayerId) -> Vec<(String, Vec<String>)> {
+    duel_of(state, player)
+        .history
+        .into_iter()
+        .map(|section| (section.title, section.lines))
+        .collect()
+}
+
+/// Les phrases de l'historique vues par Léa, sections mises bout à bout.
+fn lines_of(state: &GameState) -> Vec<String> {
+    history_of(state, A)
+        .into_iter()
+        .flat_map(|(_, lines)| lines)
+        .collect()
+}
+
+fn titles_of(state: &GameState) -> Vec<String> {
+    history_of(state, A)
+        .into_iter()
+        .map(|(title, _)| title)
+        .collect()
+}
+
+const RANGED: &str = "Attaques à distance et de siège";
+const MELEE: &str = "Attaques de mêlée";
+
+// C20 — MKUE p. 13, 1 : une section par phase, ouverte par sa première ligne ; deux passes de
+// suite à distance ouvrent la mêlée.
+#[test]
+fn history_by_phase() {
+    assert_eq!(titles_of(&duel_on(PLAIN, true)), [RANGED]);
+    let state = a_melee_eight(duel_on(PLAIN, true));
+    for player in [A, B] {
+        assert_eq!(
+            history_of(&state, player),
+            [
+                (
+                    RANGED.to_string(),
+                    vec![
+                        "Sam choisit la défense complète".to_string(),
+                        "Sam et Léa passent : fin des attaques à distance".to_string(),
+                    ]
+                ),
+                (
+                    MELEE.to_string(),
+                    vec![
+                        "Léa attaque : 8".to_string(),
+                        "Sam ne pare pas : 8 dégât(s)".to_string(),
+                    ]
+                ),
+            ]
+        );
+    }
+}
+
+// C21 — MKUE p. 12, 4 et 5 ; p. 13, 1 et 2 : une phrase par enregistrement, sans doublon.
+#[test]
+fn history_sentences() {
+    let state = act(&b_hits_a(true), assign(DuelTarget::Hero));
+    assert_eq!(
+        lines_of(&state),
+        [
+            "Sam choisit la défense complète",
+            "Sam attaque à distance : 3",
+            "Léa pare 2, qui compte pour 1 : reste 2",
+            "Sam blesse Léa (2 dégâts) : 1 Blessure",
+        ]
+    );
+    assert_eq!(
+        lines_of(&b_hits_a(false)).last().map(String::as_str),
+        Some("Léa ne pare pas : 3 dégât(s)")
+    );
+    // En mêlée, sans réduction : parade partielle, puis entière.
+    let state = act(
+        &b_blocks_two(&a_attacks_in_melee(true)),
+        Action::DeclareDuelBlock,
+    );
+    assert_eq!(
+        lines_of(&state).last().map(String::as_str),
+        Some("Sam pare 2 : reste 2")
+    );
+    let state = act(
+        &b_blocks_two(&a_attacks_in_melee(false)),
+        Action::DeclareDuelBlock,
+    );
+    assert_eq!(
+        lines_of(&state).last().map(String::as_str),
+        Some("Sam pare 2 : attaque entièrement parée")
+    );
+    let (_, state) = b_with_artifacts();
+    let state = act(&state, assign(DuelTarget::Artifact(ruby_ring())));
+    assert!(
+        lines_of(&state)
+            .contains(&"Léa vole un artefact à Sam : Anneau de rubis (5 dégâts)".to_string())
+    );
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let state = act(&golems_state(), assign(DuelTarget::Unit(golems)));
+    assert!(
+        lines_of(&state)
+            .contains(&"Léa blesse une unité de Sam : Golems gardiens (6 dégâts)".to_string())
+    );
+    let state = act(&golems_state(), assign(DuelTarget::PushBack(PORTAL)));
+    assert!(lines_of(&state).contains(&"Léa repousse Sam : Portail (2 dégâts)".to_string()));
+}
+
+// C22 — MKUE p. 12, 5 : les dégâts non assignés sont perdus, et l'historique le dit.
+#[test]
+fn history_shows_lost_damage() {
+    let state = act(&b_hits_a(false), assign(DuelTarget::Hero));
+    let state = act(&state, Action::EndDuelDamage);
+    let lines = lines_of(&state);
+    assert_eq!(
+        lines[lines.len() - 2..],
+        [
+            "Sam blesse Léa (2 dégâts) : 1 Blessure",
+            "1 dégât(s) perdu(s)"
+        ]
+    );
+}
+
+// C23 — MKUE p. 13, 1.a et *Combat Outcome* 2.a : deux passes de suite font une ligne ; une
+// passe suivie d'une attaque reste seule.
+#[test]
+fn history_merges_double_pass() {
+    assert_eq!(
+        lines_of(&melee(duel_on(PLAIN, true)))
+            .last()
+            .map(String::as_str),
+        Some("Sam et Léa passent : fin des attaques à distance")
+    );
+    let state = drawn(duel_on(PLAIN, true));
+    let history = history_of(&state, A);
+    assert_eq!(history[1].0, MELEE);
+    assert_eq!(
+        history[1].1,
+        ["Léa et Sam passent : fin du combat, nul".to_string()]
+    );
+    // Sam passe, puis Léa attaque à distance.
+    let state = act(&duel_on(PLAIN, true), Action::PassDuelAttack);
+    let state = token(&state, A, BasicColor::White);
+    let (state, swiftness) = given(&state, A, BasicAction::Swiftness);
+    let state = act(
+        &played(&state, swiftness, true, 0),
+        Action::DeclareDuelAttack,
+    );
+    assert_eq!(
+        history_of(&state, B),
+        [(
+            RANGED.to_string(),
+            vec![
+                "Sam choisit la défense complète".to_string(),
+                "Sam passe".to_string(),
+                "Léa attaque à distance : 3".to_string(),
+            ]
+        )]
+    );
+}
+
+// C24 — MKUE p. 12, 3 ; p. 13, *Combat Outcome* : le choix de défense ouvre l'historique, l'issue
+// le clôt.
+#[test]
+fn history_opens_and_closes() {
+    assert_eq!(
+        lines_of(&duel_on(PLAIN, false)),
+        ["Sam choisit la défense partielle"]
+    );
+    let state = act(&golems_state(), assign(DuelTarget::PushBack(PORTAL)));
+    let history = history_of(&state, B);
+    assert_eq!(
+        history.last(),
+        Some(&(
+            "Issue".to_string(),
+            vec!["Léa l'emporte, +5 gloire".to_string()]
+        ))
+    );
+    // Nul : Léa est revenue sur sa case de départ.
+    let state = drawn(duel_on(PLAIN, true));
+    assert_eq!(
+        history_of(&state, B).last(),
+        Some(&(
+            "Issue".to_string(),
+            vec!["Nul : Léa revient sur sa case de départ".to_string()]
+        ))
+    );
+    // Nul, Léa encore sur la case du combat (état posé) : retraite forcée à la fin du tour.
+    let state = placed(&state, A, PLAIN);
+    for player in [A, B] {
+        assert_eq!(
+            history_of(&state, player)
+                .last()
+                .map(|(_, lines)| lines.clone()),
+            Some(vec![
+                "Nul : Léa reste sur la case, retraite forcée à la fin du tour".to_string()
+            ])
+        );
+    }
+}
