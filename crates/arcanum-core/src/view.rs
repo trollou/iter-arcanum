@@ -678,9 +678,29 @@ fn duel_view(state: &GameState) -> Option<DuelView> {
         passes: duel.passes,
         history: duel.history.clone(),
         outcome: duel.outcome,
-        units: Vec::new(),
-        contributions: Vec::new(),
+        units: duel_units(state, duel),
+        contributions: duel.contributions.clone(),
     })
+}
+
+/// Spec #228 (C27) : les unités des deux participants, dans l'ordre de leur zone.
+fn duel_units(state: &GameState, duel: &crate::Duel) -> Vec<DuelUnitView> {
+    [duel.aggressor, duel.defender]
+        .into_iter()
+        .flat_map(|owner| {
+            state.units(owner).iter().map(move |owned| DuelUnitView {
+                owner,
+                unit: owned.card,
+                armor: crate::duel::unit_armor(state, owner, owned.card),
+                printed_armor: u32::from(owned.card.unit.definition().armor)
+                    + state.player(owner).map_or(0, |p| {
+                        u32::from(crate::combat::unit_armor_bonus(p, owned.card))
+                    }),
+                resistances: crate::duel::unit_resistances(state, owner, owned.card),
+                changes: crate::duel::unit_changes(state, owner, owned.card).cloned(),
+            })
+        })
+        .collect()
 }
 
 /// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.

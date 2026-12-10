@@ -194,6 +194,12 @@ DuelTarget:
   - Unit: UnitCard
   - Artifact: CardId
   - PushBack: Hex
+DuelUnitChange:
+  - ArmorReduced: u8
+  - ResistancesLost
+  - ResistanceLost: Resistance
+  - FortificationLost
+  - Wounded
 DummyHeroChoice:
   - Random
   - Hero: Hero
@@ -417,6 +423,22 @@ Event:
   - DuelEnded:
       winner: Option<PlayerId>
   - RoundOrderTokenFlippedBack:
+      player: PlayerId
+  - DuelUnitAffected:
+      player: PlayerId
+      unit: UnitCard
+      change: DuelUnitChange
+      source: ModifierSource
+  - DuelContributionCancelled:
+      player: PlayerId
+      unit: UnitCard
+      points: ElementPoints
+      source: ModifierSource
+  - DuelUnitMarked:
+      player: PlayerId
+      unit: UnitCard
+      source: ModifierSource
+  - DuelFortificationsLifted:
       player: PlayerId
   - GameStarted:
       config: GameConfig
@@ -965,6 +987,10 @@ MapShape:
   - Wedge
   - StandardWedge
   - Open: Columns
+ModifierSource:
+  - Card: CardId
+  - Unit: UnitCard
+  - Skill: Skill
 Offer:
   - AdvancedActions
   - Spells
@@ -977,6 +1003,10 @@ PolarSource:
   - Token
   - Invocation: CardId
   - StolenDie
+Resistance:
+  - Physical
+  - Fire
+  - Ice
 RuinToken:
   - GreenAltar
   - BlueAltar
