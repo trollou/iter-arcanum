@@ -604,13 +604,62 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         player_names: state.player_names().to_vec(),
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
-        round_order_flipped: false,
+        round_order_flipped: state.round_order_flipped(player),
     }
 }
 
 /// Spec #194 (C34) : le combat entre joueurs, public.
-fn duel_view(_state: &GameState) -> Option<DuelView> {
-    None
+fn duel_view(state: &GameState) -> Option<DuelView> {
+    let duel = state.duel()?;
+    let attacker_combat = state.combat(duel.attacker);
+    let blocker_combat = state.combat(duel.blocker());
+    let attack_in_progress = match attacker_combat.and_then(|combat| combat.in_progress.as_ref()) {
+        Some(crate::InProgress::Attack { points, .. }) => Some(*points),
+        _ => None,
+    };
+    let block_in_progress = blocker_combat.and_then(|combat| {
+        let block = combat.duel_block()?;
+        let (halved, full) = combat.in_progress_split()?;
+        Some(DuelBlockView {
+            halved,
+            full,
+            total: block.total,
+            reduction: block.reduction,
+        })
+    });
+    let targets = if duel.step == crate::DuelStep::Damage && duel.outcome.is_none() {
+        crate::duel::duel_targets(state)
+            .into_iter()
+            .map(|(target, cost)| DuelTargetView {
+                target,
+                cost,
+                affordable: cost <= duel.damage,
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    Some(DuelView {
+        aggressor: duel.aggressor,
+        defender: duel.defender,
+        hex: duel.hex,
+        attendance: duel.attendance,
+        phase: duel.phase,
+        step: duel.step,
+        attacker: duel.attacker,
+        attack_in_progress,
+        attack: duel.attack,
+        siege_only: attacker_combat
+            .and_then(|combat| combat.duel)
+            .is_some_and(|part| part.siege_only),
+        block_in_progress,
+        block: duel.block,
+        damage: duel.damage,
+        targets,
+        passes: duel.passes,
+        history: duel.history.clone(),
+        outcome: duel.outcome,
+    })
 }
 
 /// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
@@ -634,7 +683,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             deck_size: state.deck(other).len(),
             discard_size: state.discard_pile(other).len(),
             last_turn_played: state.last_turn_played(other),
-            round_order_flipped: false,
+            round_order_flipped: state.round_order_flipped(other),
         })
         .collect()
 }
