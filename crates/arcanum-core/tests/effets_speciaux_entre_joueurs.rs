@@ -897,3 +897,132 @@ fn illusionists_spare_fortified_units() {
                 && units == &[crossbowmen]
     )));
 }
+
+// --- Parade : l'ennemi paré (MKUE p. 13, 2.e) ---
+
+/// B, défenseur complet, attaque le premier à distance avec ces unités seules (mana rouge
+/// donné), puis valide ; A pare.
+fn b_units_ranged(state: GameState, units: &[(UnitCard, u8)]) -> GameState {
+    let mut state = state;
+    for &(unit, ability) in units {
+        state = activate(&token(&state, B, BasicColor::Red), unit, ability);
+    }
+    let state = act(&state, Action::DeclareDuelAttack);
+    assert_eq!(picker(&state), A);
+    state
+}
+
+fn ice_shield() -> CardId {
+    CardId::new(
+        DeedCard::Advanced(arcanum_core::AdvancedAction::IceShield),
+        1,
+    )
+}
+
+fn armor_reduction(state: &GameState, owner: PlayerId, unit: UnitCard) -> u8 {
+    state
+        .duel()
+        .and_then(|duel| {
+            duel.unit_changes
+                .iter()
+                .find(|changes| changes.owner == owner && changes.unit == unit)
+                .map(|changes| changes.armor_reduction)
+        })
+        .unwrap_or(0)
+}
+
+// C14 — MKUE p. 13, 2.e : Bouclier de glace renforcé, −3 à une unité qui a contribué.
+#[test]
+fn ice_shield_lowers_contributing_unit() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let state = b_ranged_with(state, &[(crossbowmen, 1)]);
+    let state = token(&drawn(&state, A, ice_shield()), A, BasicColor::Blue);
+    assert_eq!(plain(&state, ice_shield(), true, 0), None);
+    let shield = against(&state, ice_shield(), true, 0, &[crossbowmen]).expect("Bouclier de glace");
+    let state = act(&state, shield);
+    assert_eq!(armor_reduction(&state, B, crossbowmen), 3);
+    let state = act(&state, Action::DeclareDuelBlock);
+    assert_eq!(armor_reduction(&state, B, crossbowmen), 3);
+}
+
+// C15 — MKUE p. 13, 2.e : sans unité dans l'attaque, la Parade de glace 3 seule.
+#[test]
+fn ice_shield_without_unit_only_blocks() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let state = b_ranged_with(state, &[]);
+    let state = token(&drawn(&state, A, ice_shield()), A, BasicColor::Blue);
+    assert!(targeted_units(&state).is_empty());
+    let shield = plain(&state, ice_shield(), true, 0).expect("Bouclier de glace, parade");
+    let events = events_of(&state, &shield);
+    assert!(affected(&events, crossbowmen).is_empty());
+    let state = events.iter().fold(state, apply);
+    let block = view(&state, A).duel.and_then(|duel| duel.block_in_progress);
+    assert_eq!(block.map(|block| block.total), Some(3));
+}
+
+// C16, L9 — MKUE p. 13, 2.e : Bouclier explosif, une Blessure si la parade ramène l'attaque à 0.
+#[test]
+fn exploding_shield_needs_attack_to_zero() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let shield = spell(Spell::BurningShield);
+    let block = |state: GameState| {
+        let state = black(&token(&drawn(&state, A, shield), A, BasicColor::Red), A);
+        let explode = against(&state, shield, true, 0, &[crossbowmen]).expect("Bouclier explosif");
+        events_of(&act(&state, explode), &Action::DeclareDuelBlock)
+    };
+    let wounded = Event::UnitWounded {
+        player: B,
+        unit: crossbowmen,
+        wounds: 1,
+    };
+    let state = with_units(&night_duel_on(PLAIN), B, &[crossbowmen]);
+    let events = block(b_units_ranged(state.clone(), &[(crossbowmen, 1)]));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::DuelBlockDeclared { damage: 0, .. }))
+    );
+    assert!(events.contains(&wounded));
+    let events = block(b_ranged_with(state, &[(crossbowmen, 1)]));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::DuelBlockDeclared { damage: 3, .. }))
+    );
+    assert!(!events.contains(&wounded));
+}
+
+// C17, L9 — MKUE p. 13, 2.e ; Compendium, *PvP* S9 : Bouclier ardent, l'Attaque de feu 4 en
+// mêlée ; perdue si le combat finit avant.
+#[test]
+fn burning_shield_deferred_attack_in_melee() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let shield = spell(Spell::BurningShield);
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let state = b_units_ranged(state, &[(crossbowmen, 1)]);
+    let state = token(&drawn(&state, A, shield), A, BasicColor::Red);
+    let burning = plain(&state, shield, false, 0).expect("Bouclier ardent");
+    let state = act(&act(&state, burning), Action::DeclareDuelBlock);
+    // A attaque à distance : pas encore.
+    assert_eq!(picker(&state), A);
+    assert!(!legal(&state).contains(&Action::UseDeferredAttack));
+    let state = melee(state);
+    assert_eq!(picker(&state), A);
+    let used = act(&state, Action::UseDeferredAttack);
+    assert_eq!(
+        view(&used, A).duel.and_then(|duel| duel.attack_in_progress),
+        Some(arcanum_core::ElementPoints {
+            fire: 4,
+            ..Default::default()
+        })
+    );
+    // Deux passes en mêlée : le combat finit, l'attaque différée est perdue.
+    let state = act(&act(&state, Action::PassDuelAttack), Action::PassDuelAttack);
+    assert!(state.duel().is_some_and(|duel| duel.outcome.is_some()));
+    assert!(!state.modifiers(A).iter().any(|modifier| matches!(
+        modifier.kind,
+        arcanum_core::ModifierKind::DeferredAttack { .. }
+    )));
+}
