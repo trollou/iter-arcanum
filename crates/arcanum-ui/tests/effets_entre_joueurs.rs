@@ -269,3 +269,31 @@ fn duel_history_names_unit_effects() {
     assert!(history.contains(&"Frisson : Golem de feu, attaque annulée (−4)".to_string()));
     assert!(history.contains(&"Frisson : Golem de feu, plus de résistance au Feu".to_string()));
 }
+
+// Issue #239 — un effet grisé faute d'unité cochée dit de cocher une unité, pas qu'il manque du
+// mana (le joueur a son jeton blanc) ; une fois la case cochée, le bouton se joue.
+#[test]
+fn duel_unticked_effect_tooltip_asks_to_tick_a_unit() {
+    let (state, crossbowmen) = whirlwind_state();
+    let whirlwind = spell(Spell::Whirlwind);
+    let tooltip_of = |selected: &[UnitCard]| {
+        let screen = screen_with(&state, A, selected, &ScreenMode::Normal);
+        let hand = screen
+            .hand
+            .iter()
+            .find(|hand| hand.card == whirlwind)
+            .expect("Tourbillon en main");
+        let button = hand.basic_effects.first().expect("l'effet de base");
+        (button.command, button.tooltip.clone())
+    };
+    let (command, tooltip) = tooltip_of(&[]);
+    assert_eq!(command, None);
+    assert!(
+        tooltip.contains("Cochez une unité de Sam dans Cibler"),
+        "{tooltip}"
+    );
+    assert!(!tooltip.contains("mana"), "{tooltip}");
+    let (command, tooltip) = tooltip_of(&[crossbowmen]);
+    assert!(command.is_some());
+    assert!(!tooltip.contains("Cochez"), "{tooltip}");
+}
