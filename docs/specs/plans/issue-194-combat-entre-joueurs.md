@@ -1,6 +1,6 @@
 # Plan de développement — spec #194 Combat entre joueurs
 
-- Statut : fil 1 terminé (étapes 1 à 8, 2026-12-10) ; fil 2 (étapes 9 à 13) à lancer.
+- Statut : fil 1 terminé (étapes 1 à 8, 2026-12-10) ; fil 2 terminé (étapes 9 à 13, 2026-12-10).
 - Spec : [`issue-194-combat-entre-joueurs.md`](../issue-194-combat-entre-joueurs.md). Branche : `feature/194-combat-entre-joueurs`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
 

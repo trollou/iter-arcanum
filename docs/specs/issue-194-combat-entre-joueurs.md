@@ -1,6 +1,6 @@
 # #194 — Combat entre joueurs
 
-- Statut : validée (Mathieu, 2026-12-09)
+- Statut : validée (Mathieu, 2026-12-09), implémentée (2026-12-10, deux fils)
 - Issue : #194 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #191 (moteur à plusieurs), #192 (écran partagé, bandeau de passage), #193 (Conquête éclair et
   totale), 031 à 035 (combat, éléments, Blessures, assommé), 042 et 055 (unités, bannières), 043 (forteresses),
@@ -446,3 +446,15 @@ Aucune.
   puis l'agresseur, dont la fin de tour passe la main au suivant. Raison : la fin de tour de l'agresseur garde son
   enchaînement actuel ; pour les règles, chacun rend son dé avant le tour suivant (ordre du Compendium, *PvP* Q1,
   4 et 5 : usage de joueurs, non officiel).
+
+## Vérification manuelle (fil 2, 2026-12-10)
+
+Parties préparées `duel-attaque`, `duel-distance`, `duel-melee`, `duel-forteresse` (`docs/verification-manuelle.md`), captures
+`i194-*` dans les fichiers du projet : bouton « Attaquer Sam » (C35), fenêtre « Léa vous attaque » (C36), fenêtre du combat
+avec phase, étape, « Parade 2 ÷ 2 = 1 », cibles et « Terminer (2 perdu(s)) » (C37 à C39), ligne du siège seul (C40), historique
+et « Léa l'emporte, +0 gloire » (C41), « Jeton retourné » dans l'encart (C42), bandeau de passage à chaque changement (C43).
+
+Écarts de l'implémentation, sans changement de comportement : `DuelRecord::Ended` porte la Gloire du vainqueur, pour la ligne
+de l'issue (la vue n'en avait pas) ; l'attaque de l'historique se nomme par ses éléments (« Sam : Attaque à distance 3, 3 ») :
+`DuelRecord::Attack` ne garde pas les cartes jouées ; une fois le combat fini, l'étape laisse place à l'issue.
+
