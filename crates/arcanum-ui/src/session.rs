@@ -1089,6 +1089,8 @@ impl GameSession {
                     choice.picks.enemies = toggled(choice.picks.enemies, enemy);
                 }
             }
+            // Spec #228 (C28) : skeleton.
+            Command::ToggleDuelTarget(_) => {}
             Command::ToggleCastUnit(unit) => {
                 if let ScreenMode::Casting(choice) = &mut self.mode {
                     choice.picks.units = toggled(choice.picks.units, unit);

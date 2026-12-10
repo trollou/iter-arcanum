@@ -86,6 +86,10 @@ pub enum DuelRecord {
         unit: UnitCard,
         change: DuelUnitChange,
         source: ModifierSource,
+        /// L'effet renforcé de la carte source (Tornade, Frisson fatal), pour le nommer.
+        strong: bool,
+        /// L'armure de l'unité après ce changement (C31).
+        armor: u32,
     },
     /// Spec #228 : la contribution d'une unité de `owner` retirée de l'attaque (p. 13, 4).
     ContributionCancelled {
@@ -93,6 +97,8 @@ pub enum DuelRecord {
         unit: UnitCard,
         points: ElementPoints,
         source: ModifierSource,
+        /// L'effet renforcé de la carte source (Frisson fatal), pour le nommer.
+        strong: bool,
     },
     /// Le vainqueur et sa Gloire (MKUE p. 13, *Combat Outcome* 1), ou un nul.
     Ended {

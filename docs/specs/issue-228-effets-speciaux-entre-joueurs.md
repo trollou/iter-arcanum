@@ -299,6 +299,7 @@ Nouvelles clés (groupe `duel`) :
 | `duel.cancelled` | {unit} : attaque annulée (−{points}) | {unit}: attack cancelled (−{points}) |
 | `duel.history.unit_armor` | {card} : {unit}, Armure {armor} | {card}: {unit}, Armor {armor} |
 | `duel.history.unit_resistances` | {card} : {unit}, plus de résistances | {card}: {unit}, no resistances |
+| `duel.history.unit_change` (`{change}` : `combat.enemy.no_fire_resistance`, `duel.unit.no_physical_resistance`, `combat.enemy.no_fortification` ; ajout du fil 2) | {card} : {unit}, {change} | {card}: {unit}, {change} |
 | `duel.history.unit_cancelled` | {card} : {unit}, attaque annulée (−{points}) | {card}: {unit}, attack cancelled (−{points}) |
 | `duel.history.unit_wounded` | {card} : {unit}, 1 Blessure | {card}: {unit}, 1 Wound |
 

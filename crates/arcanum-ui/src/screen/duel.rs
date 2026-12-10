@@ -52,6 +52,10 @@ pub struct DuelScreen {
     pub end_damage: Option<Button>,
     /// « Valider l'attaque », « Passer », « Valider la parade » ou « Ne pas parer ».
     pub resolve: Option<Button>,
+    /// Spec #228 (C28) : une case par unité de l'autre qu'un effet peut viser, avec son armure.
+    pub effect_targets: Vec<DiscardToggle>,
+    /// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) ».
+    pub cancelled: Vec<String>,
     /// L'historique, une ligne par attaque, passe, parade et dégât (C41).
     pub history: Vec<String>,
     /// « Léa l'emporte, +5 gloire » ou « Nul : … », une fois fini (C41).
@@ -315,6 +319,8 @@ pub(super) fn duel_screen(
                 shortcut: None,
             }),
         resolve: resolve_button(duel, &actions, catalog),
+        effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
+        cancelled: Vec::new(),
         history: history_lines(view, duel, catalog),
         outcome: duel
             .outcome
@@ -561,4 +567,22 @@ fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<Due
             })
             .collect(),
     })
+}
+
+/// Spec #228 (C28) : une case par unité de l'autre que vise au moins une action légale, cochée si
+/// elle est dans `selected`.
+pub fn duel_effect_targets(
+    _view: &PlayerView,
+    _legal_actions: &[Action],
+    _selected: &[UnitCard],
+    _catalog: &Catalog,
+) -> Vec<DiscardToggle> {
+    Vec::new()
+}
+
+/// Spec #228 (C28) : les actions dont l'écran se construit, aux mêmes places que `legal_actions` :
+/// une action contre exactement les unités cochées devient l'action qu'elle enveloppe, pour que
+/// la main, les unités et les compétences la proposent ; `Command::Play` garde sa place.
+pub fn duel_shown_actions(legal_actions: &[Action], _selected: &[UnitCard]) -> Vec<Action> {
+    legal_actions.to_vec()
 }

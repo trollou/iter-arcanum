@@ -85,6 +85,7 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
                     unit,
                     points,
                     source,
+                    strong: false,
                 });
             }
             // La parade en cours suit l'attaque baissée.
@@ -328,6 +329,8 @@ fn unit_affected(
         unit,
         change,
         source,
+        strong: false,
+        armor: 0,
     });
     if change == DuelUnitChange::Wounded {
         return;

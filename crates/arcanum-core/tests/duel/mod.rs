@@ -392,3 +392,5 @@ pub fn end_turn(state: &GameState) -> Action {
         .find(|action| matches!(action, Action::EndTurn { .. }))
         .expect("finir le tour")
 }
+
+pub mod effets;

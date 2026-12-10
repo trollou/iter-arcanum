@@ -95,6 +95,8 @@ pub enum Command {
     /// Cocher ou décocher une unité visée par le sort en cours (Renaissance, Flux d'énergie,
     /// issue privée 258).
     ToggleCastUnit(UnitCard),
+    /// Spec #228 (C28) : cocher ou décocher une unité de l'autre joueur, cible des effets.
+    ToggleDuelTarget(UnitCard),
     /// Passer à cette étape du choix d'un artefact joué (spec 055) : cartes à défausser, ennemis
     /// visés et couleurs cochés jusqu'ici.
     ChooseArtifact(ArtifactPlay),
