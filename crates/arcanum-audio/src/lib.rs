@@ -110,6 +110,8 @@ pub enum Cue {
     Wound,
     EnemyDefeated,
     CombatEnd,
+    /// Un combat fini sans que tous les ennemis soient vaincus (issue #209).
+    CombatLost,
     Spell,
     Conquest,
     LevelUp,
@@ -127,7 +129,7 @@ pub enum Cue {
 }
 
 impl Cue {
-    pub const ALL: [Cue; 24] = [
+    pub const ALL: [Cue; 25] = [
         Cue::Rooster,
         Cue::Owl,
         Cue::Footstep,
@@ -139,6 +141,7 @@ impl Cue {
         Cue::Wound,
         Cue::EnemyDefeated,
         Cue::CombatEnd,
+        Cue::CombatLost,
         Cue::Spell,
         Cue::Conquest,
         Cue::LevelUp,
@@ -168,6 +171,7 @@ impl Cue {
             Cue::Wound => "wound",
             Cue::EnemyDefeated => "enemy_defeated",
             Cue::CombatEnd => "combat_end",
+            Cue::CombatLost => "combat_lost",
             Cue::Spell => "spell",
             Cue::Conquest => "conquest",
             Cue::LevelUp => "level_up",

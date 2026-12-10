@@ -7,7 +7,7 @@ use std::time::Duration;
 use arcanum_core::{PlayerEvent, PlayerId};
 
 use crate::cues::cue_of;
-use crate::{Ambience, AudioCommand, Cue, Fade, Music, SoundCategory, SoundSituation};
+use crate::{Ambience, AudioCommand, Cue, Fade, Music, Outcome, SoundCategory, SoundSituation};
 
 /// Effets différents joués au plus par image (C15).
 const MAX_CUES_PER_FRAME: usize = 4;
@@ -40,6 +40,8 @@ pub struct AudioDirector {
     clicked: bool,
     /// Spec #192 (C22) : le joueur de l'écran, dont les effets sonnent.
     listener: PlayerId,
+    /// Issue #209 : l'issue du combat de l'écran, pour le jingle de fin de combat.
+    combat: Outcome,
 }
 
 impl AudioDirector {
@@ -54,12 +56,19 @@ impl AudioDirector {
             preview: None,
             clicked: false,
             listener: PlayerId::SOLO,
+            combat: Outcome::Victory,
         }
     }
 
     /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; seuls ses effets sonnent.
     pub fn set_listener(&mut self, player: PlayerId) {
         self.listener = player;
+    }
+
+    /// Issue #209 : l'issue du combat de l'écran, lue dans la vue à chaque image : tous les
+    /// ennemis vaincus ou non.
+    pub fn set_combat_outcome(&mut self, outcome: Outcome) {
+        self.combat = outcome;
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.
@@ -104,7 +113,7 @@ impl AudioDirector {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
         for (cue, count) in events
             .iter()
-            .filter_map(|event| cue_of(event, situation, self.listener))
+            .filter_map(|event| cue_of(event, situation, self.combat, self.listener))
         {
             *heard.entry(cue).or_default() += count;
         }
