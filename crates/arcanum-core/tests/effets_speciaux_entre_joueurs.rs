@@ -1026,3 +1026,81 @@ fn burning_shield_deferred_attack_in_melee() {
         arcanum_core::ModifierKind::DeferredAttack { .. }
     )));
 }
+
+// --- Nombre d'ennemis (MKUE p. 13, 2.f) ---
+
+// C18 — MKUE p. 13, 2.f : en attaquant, les unités disponibles de l'autre, plus son héros.
+#[test]
+fn flame_wave_counts_units_and_hero_when_attacking() {
+    let peasants = unit(Unit::Peasants);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&night_duel_on(PLAIN), B, &[peasants, crossbowmen]);
+    let state = melee(state);
+    let state = black(
+        &token(
+            &drawn(&state, A, spell(Spell::FlameWall)),
+            A,
+            BasicColor::Red,
+        ),
+        A,
+    );
+    let wave = plain(&state, spell(Spell::FlameWall), true, 0).expect("Déluge de flammes");
+    let state = act(&state, wave);
+    assert_eq!(
+        view(&state, A)
+            .duel
+            .and_then(|duel| duel.attack_in_progress),
+        Some(arcanum_core::ElementPoints {
+            fire: 11,
+            ..Default::default()
+        })
+    );
+}
+
+// C19 — MKUE p. 13, 2.f : en parant, les unités qui contribuent comptent ; une blessée, non.
+#[test]
+fn flame_wave_counts_contributing_units_when_blocking() {
+    let peasants = unit(Unit::Peasants);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let golems = unit(Unit::GuardianGolems);
+    let state = with_units(&night_duel_on(PLAIN), B, &[peasants, crossbowmen, golems]);
+    let state = apply(
+        state,
+        &Event::UnitWounded {
+            player: B,
+            unit: golems,
+            wounds: 1,
+        },
+    );
+    let state = b_units_ranged(state, &[(crossbowmen, 1)]);
+    let state = black(
+        &token(
+            &drawn(&state, A, spell(Spell::FlameWall)),
+            A,
+            BasicColor::Red,
+        ),
+        A,
+    );
+    let wave = plain(&state, spell(Spell::FlameWall), true, 1).expect("Déluge de flammes");
+    let state = act(&state, wave);
+    let block = view(&state, A).duel.and_then(|duel| duel.block_in_progress);
+    assert_eq!(block.map(|block| block.total), Some(13));
+}
+
+// C20 — carte *Lost Legion* ; D4 : Endurance givrée renforcée, +1 par mana payé par l'attaquant.
+#[test]
+fn cold_toughness_counts_attacker_mana() {
+    let fire_golems = unit(Unit::FireGolems);
+    let toughness = CardId::new(DeedCard::Basic(arcanum_core::BasicAction::ColdToughness), 1);
+    let state = with_units(&duel_on(PLAIN, true), A, &[fire_golems]);
+    let state = token(&melee(state), A, BasicColor::Red);
+    let (state, versatility) = given(&state, A, arcanum_core::BasicAction::BattleVersatility);
+    let state = played(&state, versatility, true, 0);
+    let state = activate(&token(&state, A, BasicColor::Red), fire_golems, 1);
+    let state = act(&state, Action::DeclareDuelAttack);
+    assert_eq!(picker(&state), B);
+    let state = token(&drawn(&state, B, toughness), B, BasicColor::Blue);
+    let state = played(&state, toughness, true, 0);
+    let block = view(&state, B).duel.and_then(|duel| duel.block_in_progress);
+    assert_eq!(block.map(|block| block.total), Some(7));
+}
