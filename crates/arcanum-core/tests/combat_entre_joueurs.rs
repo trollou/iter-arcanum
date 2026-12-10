@@ -915,3 +915,197 @@ fn push_back_costs_unmodified_move() {
         }
     )));
 }
+
+// --- Issue et après ---
+
+/// État posé : la Gloire et le niveau de `player`.
+fn progressed(state: &GameState, player: PlayerId, fame: u32, level: u8) -> GameState {
+    let mut events = vec![Event::EnemiesDefeated {
+        player,
+        enemies: Vec::new(),
+        fame,
+    }];
+    events.extend((2..=level).map(|level| Event::LevelGained { player, level }));
+    events.iter().fold(state.clone(), apply)
+}
+
+fn fame_gained(events: &[Event], player: PlayerId) -> u32 {
+    events
+        .iter()
+        .filter_map(|event| match *event {
+            Event::FameGained { player: p, fame } if p == player => Some(fame),
+            _ => None,
+        })
+        .sum()
+}
+
+/// A repousse B dans sa case d'origine (le portail).
+fn push_b(state: &GameState) -> Vec<Event> {
+    events_of(state, &assign(DuelTarget::PushBack(PORTAL)))
+}
+
+// C26 — MKUE p. 13, *Combat Outcome* 1.a à 1.c.
+#[test]
+fn winner_fame_by_level_and_fame() {
+    let state = progressed(&duel_on(PLAIN, true), B, 10, 3);
+    assert_eq!((state.level(A), state.level(B)), (1, 3));
+    assert_eq!(fame_gained(&push_b(&a_melee_eight(state)), A), 5);
+    let state = progressed(&duel_on(PLAIN, true), B, 2, 1);
+    assert_eq!(fame_gained(&push_b(&a_melee_eight(state)), A), 1);
+    let state = progressed(&duel_on(PLAIN, true), A, 2, 1);
+    assert_eq!(fame_gained(&push_b(&a_melee_eight(state)), A), 0);
+}
+
+/// La mêlée, puis deux passes : nul.
+fn draw(state: GameState) -> Vec<Event> {
+    let state = act(&melee(state), Action::PassDuelAttack);
+    assert_eq!(picker(&state), B);
+    events_of(&state, &Action::PassDuelAttack)
+}
+
+fn end_turn(state: &GameState) -> Action {
+    legal(state)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour")
+}
+
+// C27 — MKUE p. 13, 2.a : nul, l'agresseur revient sur sa case de départ.
+#[test]
+fn draw_sends_aggressor_back() {
+    let state = duel_on(PLAIN, false);
+    let events = draw(state.clone());
+    assert!(events.contains(&Event::DuelEnded { winner: None }));
+    assert_eq!(fame_gained(&events, A) + fame_gained(&events, B), 0);
+    assert!(events.contains(&Event::HeroWithdrew {
+        player: A,
+        from: PLAIN,
+        to: NEAR_KEEP,
+    }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.figure(A), Some(NEAR_KEEP));
+    assert_eq!(picker(&state), A);
+    let events = events_of(&state, &end_turn(&state));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { .. }))
+    );
+}
+
+// C28 — Compendium, *PvP* S6 : B repoussé de sa forteresse, A la prend.
+#[test]
+fn aggressor_takes_keep_when_owner_pushed() {
+    let state = a_melee_eight(duel_on(KEEP, true));
+    assert_eq!(state.keep_hand_bonus(B), 1);
+    let push = legal(&state)
+        .into_iter()
+        .find(|action| {
+            matches!(
+                action,
+                Action::AssignDuelDamage {
+                    target: DuelTarget::PushBack(_)
+                }
+            )
+        })
+        .expect("repousser");
+    let state = act(&state, push);
+    assert_eq!(state.shields().get(&KEEP), Some(&A));
+    assert_eq!(state.keep_hand_bonus(A), 1);
+    assert_eq!(state.keep_hand_bonus(B), 0);
+}
+
+// C29, C31, D2 — MKUE p. 12, 3.a ; p. 6, 2 : le défenseur complet finit son tour, puis
+// l'agresseur ; le tour de B est passé.
+#[test]
+fn full_defender_ends_turn_then_aggressor() {
+    let state = duel_on(PLAIN, true);
+    let state = draw(state.clone()).iter().fold(state, apply);
+    assert_eq!(picker(&state), B);
+    // Après le combat, ses cartes de soin.
+    let state = apply(
+        state,
+        &Event::DuelWoundsTaken {
+            player: B,
+            wounds: vec![CardId::new(DeedCard::Wound, 90)],
+        },
+    );
+    let (state, rejuvenate) = given(&state, B, BasicAction::Rejuvenate);
+    assert!(play_card(&state, rejuvenate, false, 0).is_some());
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    let events = events_of(&state, &end_turn(&state));
+    assert!(events.contains(&Event::TurnEnded { player: B }));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::TurnStarted { .. }))
+    );
+    let state = events.iter().fold(state, apply);
+    assert!(state.hand(B).len() >= 5);
+    assert_eq!(picker(&state), A);
+    let events = events_of(&state, &end_turn(&state));
+    assert!(events.contains(&Event::RoundOrderTokenFlippedBack { player: B }));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::TurnStarted { player, .. } if *player == B))
+    );
+    let state = events.iter().fold(state, apply);
+    assert!(!state.round_order_flipped(B));
+    assert_eq!(picker(&state), A);
+    assert!(state.duel().is_none());
+}
+
+// C30 — MKUE p. 12, 3.b : la défense partielle s'arrête au combat, la zone de jeu reste.
+#[test]
+fn partial_defender_keeps_play_area_until_next_turn() {
+    let state = token(&duel_on(PLAIN, false), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    let state = act(&state, Action::DeclareDuelAttack);
+    let state = act(&state, Action::DeclareDuelBlock);
+    let state = act(&state, assign(DuelTarget::Hero));
+    let state = act(&state, Action::EndDuelDamage);
+    // A attaque, passe ; B passe : la mêlée ; deux passes : nul.
+    let state = act(&state, Action::PassDuelAttack);
+    let state = act(&state, Action::PassDuelAttack);
+    let state = draw_from_melee(state);
+    assert_eq!(picker(&state), A);
+    let in_play = |state: &GameState| {
+        state
+            .play_area(B)
+            .iter()
+            .any(|played| played.card == swiftness)
+    };
+    assert!(in_play(&state));
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert!(in_play(&state));
+    let state = act(&state, end_turn(&state));
+    assert!(!in_play(&state));
+    assert!(state.discard_pile(B).contains(&swiftness));
+}
+
+fn draw_from_melee(state: GameState) -> GameState {
+    let state = act(&state, Action::PassDuelAttack);
+    act(&state, Action::PassDuelAttack)
+}
+
+// C32, L3 — MKUE p. 12, 1.d ; p. 7, 8.e : jeton retourné, pas d'attaque, retraite forcée.
+#[test]
+fn flipped_defender_cannot_be_attacked() {
+    let state = start(Scenario::blitz_conquest());
+    let state = apply(
+        placed(&state, B, PLAIN),
+        &Event::RoundOrderTokenFlipped { player: B },
+    );
+    let state = move_points(&state, 2);
+    let state = act(&state, Action::MoveHero { to: PLAIN });
+    assert!(!legal(&state).contains(&attack_b()));
+    let events = events_of(&state, &end_turn(&state));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == A))
+    );
+}
