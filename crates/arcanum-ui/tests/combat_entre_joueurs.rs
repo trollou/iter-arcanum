@@ -168,7 +168,7 @@ fn duel_window_shows_reduction() {
     let pass = main_button(&duel).expect("Passer");
     assert_eq!(pass.label, "Passer");
     assert_eq!(pass.command, command_of(&state, B, &Action::PassDuelAttack));
-    // À distance : Attaque à distance 3, Parade 2 ÷ 2 = 1.
+    // À distance : Attaque à distance 3, parade 2 comptée pour 1 (spec #252, C10).
     let state = b_ranged_three();
     let duel = duel_of(&state, A);
     assert_eq!(duel.attack.as_deref(), Some("Attaque à distance 3"));
@@ -179,7 +179,10 @@ fn duel_window_shows_reduction() {
     let (state, determination) = given(&state, A, BasicAction::Determination);
     let state = played(&state, determination, false, 1);
     let duel = duel_of(&state, A);
-    assert_eq!(duel.reduction.as_deref(), Some("Parade 2 ÷ 2 = 1"));
+    assert_eq!(
+        duel.reduction.as_deref(),
+        Some("Votre parade 2 compte pour 1 : l'attaque passe de 3 à 2.")
+    );
     assert_eq!(duel.cards, ["Détermination"]);
     let resolve = main_button(&duel).expect("Valider la parade");
     assert_eq!(resolve.label, "Valider la parade");
@@ -187,7 +190,7 @@ fn duel_window_shows_reduction() {
         resolve.command,
         command_of(&state, A, &Action::DeclareDuelBlock)
     );
-    // En mêlée : Attaque 4 (Rage renforcée), Parade 2 = 2.
+    // En mêlée : Attaque 4 (Rage renforcée), parade 2 (spec #252, C10).
     let state = token(&melee(duel_on(PLAIN, true)), A, BasicColor::Red);
     let (state, rage) = given(&state, A, BasicAction::Rage);
     let state = played(&state, rage, true, 0);
@@ -202,7 +205,7 @@ fn duel_window_shows_reduction() {
     let state = played(&state, determination, false, 1);
     assert_eq!(
         duel_of(&state, B).reduction.as_deref(),
-        Some("Parade 2 = 2")
+        Some("Votre parade 2 : l'attaque passe de 4 à 2.")
     );
 }
 
@@ -229,7 +232,7 @@ fn duel_damage_buttons_with_cost() {
     assert_eq!(duel.damage_left.as_deref(), Some("Dégâts à assigner : 3"));
     assert_eq!(
         target_labels(&duel),
-        [("Blesser Léa (2)".to_string(), true)]
+        [("Léa (héros) : 1 Blessure · 2".to_string(), true)]
     );
     assert_eq!(
         duel.targets[0].command,
@@ -242,7 +245,7 @@ fn duel_damage_buttons_with_cost() {
     let duel = duel_of(&state, B);
     assert_eq!(
         target_labels(&duel),
-        [("Blesser Léa (2)".to_string(), false)]
+        [("Léa (héros) : 1 Blessure · 2".to_string(), false)]
     );
     assert_eq!(
         main_button(&duel).map(|button| button.label).as_deref(),
@@ -252,12 +255,12 @@ fn duel_damage_buttons_with_cost() {
     let golems = UnitCard::new(Unit::GuardianGolems, 1);
     let state = a_melee_eight(recruited(&duel_on(PLAIN, true), B, golems));
     let labels = target_labels(&duel_of(&state, A));
-    assert!(labels.contains(&("Blesser Sam (2)".to_string(), true)));
-    assert!(labels.contains(&("Blesser Golems gardiens (6)".to_string(), true)));
-    assert!(labels.contains(&("Repousser : Forêt (3)".to_string(), true)));
+    assert!(labels.contains(&("Sam (héros) : 1 Blessure · 2".to_string(), true)));
+    assert!(labels.contains(&("Golems gardiens : 1 Blessure · 6".to_string(), true)));
+    assert!(labels.contains(&("Repousser : Forêt · 3".to_string(), true)));
     let (_, state) = b_with_artifacts();
     let labels = target_labels(&duel_of(&state, A));
-    assert!(labels.contains(&("Voler Anneau de rubis (5)".to_string(), true)));
+    assert!(labels.contains(&("Anneau de rubis : voler · 5".to_string(), true)));
 }
 
 // C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue.

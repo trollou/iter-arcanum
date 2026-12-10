@@ -277,6 +277,9 @@ pub struct DuelView {
     pub units: Vec<DuelUnitView>,
     /// Spec #228 (C27) : la part de chaque unité dans l'attaque validée, et si elle est annulée.
     pub contributions: Vec<crate::DuelContribution>,
+    /// Spec #252 (C15) : la Gloire que gagnerait l'attaquant de l'échange en l'emportant, publique
+    /// comme les Gloires et niveaux dont elle se déduit ; 0 hors de l'assignation des dégâts.
+    pub win_fame: u32,
 }
 
 /// Spec #228 (C27) : une unité d'un participant, telle que le combat la compte.
@@ -726,6 +729,7 @@ fn duel_view(state: &GameState) -> Option<DuelView> {
         outcome: duel.outcome,
         units: duel_units(state, duel),
         contributions: duel.contributions.clone(),
+        win_fame: 0,
     })
 }
 

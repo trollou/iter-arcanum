@@ -62,8 +62,8 @@ use choices::*;
 pub use combat::*;
 pub(crate) use duel::duel_main_action;
 pub use duel::{
-    AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelScreen, duel_effect_targets,
-    duel_shown_actions,
+    AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelScreen, DuelTargetRow,
+    duel_effect_targets, duel_shown_actions,
 };
 use duel::{attendance_window, duel_screen};
 use dummy::*;

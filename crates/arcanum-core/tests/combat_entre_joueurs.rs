@@ -672,6 +672,18 @@ fn winner_fame_by_level_and_fame() {
     assert_eq!(fame_gained(&push_b(&a_melee_eight(state)), A), 0);
 }
 
+// Spec #252, C15 — MKUE p. 13, *Combat Outcome* 1 : la vue donne la Gloire de la victoire avant
+// le repousser, à l'assignation seulement.
+#[test]
+fn view_shows_win_fame() {
+    let win_fame = |state: &GameState| view(state, A).duel.expect("combat").win_fame;
+    let state = a_melee_eight(progressed(&duel_on(PLAIN, true), B, 10, 3));
+    assert_eq!(win_fame(&state), 5);
+    assert_eq!(view(&state, B).duel.expect("combat").win_fame, 5);
+    assert_eq!(win_fame(&a_melee_eight(duel_on(PLAIN, true))), 0);
+    assert_eq!(win_fame(&progressed(&duel_on(PLAIN, true), B, 10, 3)), 0);
+}
+
 /// La mêlée, puis deux passes : nul.
 fn draw(state: GameState) -> Vec<Event> {
     let state = act(&melee(state), Action::PassDuelAttack);

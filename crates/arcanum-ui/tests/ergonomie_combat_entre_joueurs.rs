@@ -4,7 +4,10 @@
 
 mod support;
 
-use arcanum_core::{Action, BasicAction, DuelTarget, GameState, PlayerId, legal_actions, view};
+use arcanum_core::{
+    Action, BasicAction, BasicColor, DuelTarget, GameState, PlayerId, Unit, UnitCard,
+    legal_actions, view,
+};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     Command, DuelAction, DuelScreen, GameScreen, ScreenMode, ScreenPhase, Shortcut, StepState,
@@ -332,4 +335,304 @@ fn same_player_step_flagged() {
     let action = action_of(&state, B);
     assert_eq!(action.text, "Sam : attaquez, ou passez.");
     assert!(action.same_player);
+}
+
+// --- Lot B : conséquences annoncées avant de valider ---
+
+/// En mêlée, Léa attaque Sam de 2 (Rage) ou de 4 (Rage renforcée), validée.
+fn a_attacks_in_melee(strong: bool) -> GameState {
+    let state = token(&melee(duel_on(PLAIN, true)), A, BasicColor::Red);
+    let (state, rage) = given(&state, A, BasicAction::Rage);
+    let state = played(&state, rage, strong, 0);
+    act(&state, Action::DeclareDuelAttack)
+}
+
+/// Sam pare de 2 (Détermination), sans valider.
+fn b_blocks_two(state: &GameState) -> GameState {
+    let (state, determination) = given(state, B, BasicAction::Determination);
+    played(&state, determination, false, 1)
+}
+
+// C10 — MKUE p. 12, 4.c ; p. 13, 1.d : la ligne de réduction dit ce qui reste de l'attaque, au
+// pareur seulement.
+#[test]
+fn block_line_tells_remaining_attack() {
+    let state = b_ranged_three();
+    assert_eq!(duel_of(&state, A).reduction, None);
+    let (state, determination) = given(&state, A, BasicAction::Determination);
+    let state = played(&state, determination, false, 1);
+    assert_eq!(
+        duel_of(&state, A).reduction.as_deref(),
+        Some("Votre parade 2 compte pour 1 : l'attaque passe de 3 à 2.")
+    );
+    assert_eq!(duel_of(&state, B).reduction, None);
+    let state = b_blocks_two(&a_attacks_in_melee(true));
+    assert_eq!(
+        duel_of(&state, B).reduction.as_deref(),
+        Some("Votre parade 2 : l'attaque passe de 4 à 2.")
+    );
+    let state = b_blocks_two(&a_attacks_in_melee(false));
+    assert_eq!(
+        duel_of(&state, B).reduction.as_deref(),
+        Some("Votre parade 2 : attaque entièrement parée.")
+    );
+    // Parade validée : la ligne passe dans l'historique.
+    assert_eq!(duel_of(&b_hits_a(true), B).reduction, None);
+}
+
+// C11 — MKUE p. 12, 5 ; p. 13, 2 : ce que l'autre pourra faire des dégâts restants ; Blessures =
+// dégâts ÷ armure, arrondi en dessous.
+#[test]
+fn block_outcome_line() {
+    let state = b_ranged_three();
+    assert_eq!(
+        duel_of(&state, A).block_outcome,
+        [
+            "Si vous validez : 3 dégât(s) ; Sam pourra vous infliger jusqu'à 1 Blessure(s) (armure 2)."
+        ]
+    );
+    assert_eq!(duel_of(&state, B).block_outcome, Vec::<String>::new());
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = recruited(&b_ranged_three(), A, peasants);
+    assert_eq!(
+        duel_of(&state, A).block_outcome,
+        [
+            "Si vous validez : 3 dégât(s) ; Sam pourra vous infliger jusqu'à 1 Blessure(s) (armure 2), ou blesser une de vos unités."
+        ]
+    );
+    let state = a_attacks_in_melee(true);
+    assert_eq!(
+        duel_of(&state, B).block_outcome,
+        [
+            "Si vous validez : 4 dégât(s) ; Léa pourra vous infliger jusqu'à 2 Blessure(s) (armure 2).",
+            "En mêlée, Léa pourra aussi vous repousser ou voler un de vos artefacts (5)."
+        ]
+    );
+    let state = b_blocks_two(&a_attacks_in_melee(false));
+    assert_eq!(
+        duel_of(&state, B).block_outcome,
+        ["Si vous validez : aucun dégât."]
+    );
+}
+
+fn row_labels(duel: &DuelScreen) -> Vec<&str> {
+    duel.targets.iter().map(|row| row.label.as_str()).collect()
+}
+
+/// Les lignes : libellé, commande, « fait ».
+fn rows(duel: &DuelScreen) -> Vec<(&str, bool, Option<&str>)> {
+    duel.targets
+        .iter()
+        .map(|row| {
+            (
+                row.label.as_str(),
+                row.command.is_some(),
+                row.done.as_deref(),
+            )
+        })
+        .collect()
+}
+
+// C12 — MKUE p. 13, 2 : la liste des cibles est fixe ; une cible prise dans l'échange reste à sa
+// place, grisée, avec « fait » ; le héros reste actif tant que les dégâts suffisent.
+#[test]
+fn targets_stay_in_place() {
+    let (peasants, state) = b_with_artifacts();
+    let before = duel_of(&state, A);
+    assert_eq!(
+        before.targets[0].command,
+        Some(command_of(&state, A, &assign(DuelTarget::Hero)))
+    );
+    let state = act(&state, assign(DuelTarget::Artifact(ruby_ring())));
+    let after = duel_of(&state, A);
+    assert_eq!(row_labels(&after), row_labels(&before));
+    let ring = after
+        .targets
+        .iter()
+        .find(|row| row.label.starts_with("Anneau de rubis"))
+        .expect("ligne de l'anneau");
+    assert_eq!((ring.command, ring.done.as_deref()), (None, Some("fait")));
+    // 4 dégâts restants : Sam (2) et les Paysans (4) restent actifs.
+    let shown = rows(&after);
+    assert_eq!(shown[0], ("Sam (héros) : 1 Blessure · 2", true, None));
+    assert_eq!(shown[1], ("Paysans : 1 Blessure · 4", true, None));
+    let state = act(&state, assign(DuelTarget::Unit(peasants)));
+    let last = duel_of(&state, A);
+    let shown = rows(&last);
+    assert_eq!(shown[1], ("Paysans : 1 Blessure · 4", false, Some("fait")));
+    // Plus aucun dégât : le héros est grisé, sans « fait ».
+    assert_eq!(shown[0], ("Sam (héros) : 1 Blessure · 2", false, None));
+}
+
+/// Sam a recruté des Golems gardiens (résistance physique), Gloire 10 et niveau 3 (armure 3) ;
+/// Léa assigne 8 dégâts en mêlée.
+fn golems_state() -> GameState {
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let state = recruited(&duel_on(PLAIN, true), B, golems);
+    a_melee_eight(progressed(&state, B, 10, 3))
+}
+
+// C13 — les libellés des lignes, dans l'ordre héros, unités, artefacts, repousser ; le lieu est
+// le site, sinon le terrain.
+#[test]
+fn target_row_labels() {
+    assert_eq!(
+        row_labels(&duel_of(&golems_state(), A)),
+        [
+            "Sam (héros) : 1 Blessure · 3",
+            "Golems gardiens : 1 Blessure · 6",
+            "Repousser : Forêt · 3",
+            "Repousser : Portail · 2",
+        ]
+    );
+    let (_, state) = b_with_artifacts();
+    assert!(row_labels(&duel_of(&state, A)).contains(&"Anneau de rubis : voler · 5"));
+    assert_eq!(
+        row_labels(&duel_of(&b_hits_a(false), B)),
+        ["Léa (héros) : 1 Blessure · 2"]
+    );
+}
+
+// C14, C15 — MKUE p. 13, 2 et *Combat Outcome* 1 : l'effet de chaque ligne ; la carte de
+// l'artefact au survol.
+#[test]
+fn target_row_effects() {
+    let duel = duel_of(&golems_state(), A);
+    let effects: Vec<&str> = duel.targets.iter().map(|row| row.effect.as_str()).collect();
+    assert_eq!(
+        effects,
+        [
+            "3 dégâts par Blessure (armure 3).",
+            "Armure 3, doublée : elle résiste à l'élément de l'attaque.",
+            "Sam va sur la case voisine : Forêt. Le combat finit : vous l'emportez, +5 gloire.",
+            "Sam va sur la case voisine : Portail. Le combat finit : vous l'emportez, +5 gloire.",
+        ]
+    );
+    assert!(duel.targets.iter().all(|row| row.card.is_none()));
+    let (_, state) = b_with_artifacts();
+    let duel = duel_of(&state, A);
+    let peasants = duel
+        .targets
+        .iter()
+        .find(|row| row.label.starts_with("Paysans"))
+        .expect("ligne des Paysans");
+    assert_eq!(peasants.effect, "Armure 4.");
+    let ring = duel
+        .targets
+        .iter()
+        .find(|row| row.label.starts_with("Anneau de rubis"))
+        .expect("ligne de l'anneau");
+    assert_eq!(ring.effect, "Volé : la carte passe dans votre défausse.");
+    assert_eq!(ring.card, Some(ruby_ring()));
+}
+
+// C16 — « Voir le plateau » montre le plateau, « Retour au combat » y revient ; les cases où
+// repousser sont en évidence.
+#[test]
+fn duel_board_toggle_and_push_hexes() {
+    let duel = duel_of(&a_melee_eight(duel_on(PLAIN, true)), A);
+    assert_eq!(duel.board_toggle.label, "Voir le plateau");
+    assert_eq!(duel.board_toggle.command, Command::ToggleCombatBoard);
+    assert!(!duel.viewing_board);
+    let mut hexes = duel.push_hexes.clone();
+    hexes.sort_by_key(|hex| (hex.q, hex.r));
+    assert_eq!(hexes, [PORTAL, arcanum_core::Hex::new(1, -1)]);
+    assert!(duel_of(&b_hits_a(false), B).push_hexes.is_empty());
+    // À l'écran partagé, Sam a choisi sa défense.
+    let mut session = session_on_b();
+    reveal(&mut session);
+    play(&mut session, &attack_b());
+    reveal(&mut session);
+    play(&mut session, &attend(true));
+    let catalog = french();
+    session.command(Command::ToggleCombatBoard);
+    let duel = session.screen(&catalog).duel.expect("écran du combat");
+    assert!(duel.viewing_board);
+    assert_eq!(duel.board_toggle.label, "Retour au combat");
+    session.command(Command::ToggleCombatBoard);
+    assert!(!session.screen(&catalog).duel.expect("écran").viewing_board);
+}
+
+// C17 — les colonnes disent tout ce qui est public : rôle, Blessures reçues, main, Gloire et
+// niveau, unités avec leurs résistances.
+#[test]
+fn fighter_columns_show_public_state() {
+    let state = act(&b_hits_a(false), assign(DuelTarget::Hero));
+    let duel = duel_of(&state, A);
+    let column = |index: usize| {
+        let fighter = &duel.fighters[index];
+        [
+            fighter.role.clone(),
+            fighter.wounds.clone(),
+            fighter.hand.clone(),
+            fighter.fame.clone(),
+        ]
+    };
+    assert_eq!(
+        column(0),
+        [
+            "Agresseur".to_string(),
+            "Blessures reçues : 1".to_string(),
+            format!("Main : {}", state.hand(A).len()),
+            "[[fame]]Gloire 0 · niveau 1".to_string(),
+        ]
+    );
+    assert_eq!(
+        column(1),
+        [
+            "Défense complète".to_string(),
+            "Blessures reçues : 0".to_string(),
+            format!("Main : {}", state.hand(B).len()),
+            "[[fame]]Gloire 0 · niveau 1".to_string(),
+        ]
+    );
+    let state = progressed(&duel_on(PLAIN, false), B, 10, 3);
+    let duel = duel_of(&state, A);
+    assert_eq!(duel.fighters[1].role, "Défense partielle");
+    assert_eq!(duel.fighters[1].fame, "[[fame]]Gloire 10 · niveau 3");
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let state = recruited(&duel_on(PLAIN, true), B, golems);
+    assert_eq!(
+        duel_of(&state, A).fighters[1].units,
+        ["Golems gardiens · [[armor]]Armure 3 · Résistances : physique"]
+    );
+}
+
+// C18 — MKUE p. 13, 2 : une unité blessée dans le combat reste dans la colonne de son joueur.
+#[test]
+fn wounded_unit_stays_in_column() {
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = recruited(&b_ranged_three(), A, peasants);
+    let state = act(&state, Action::DeclareDuelBlock);
+    let state = act(&state, assign(DuelTarget::Unit(peasants)));
+    for player in [A, B] {
+        assert_eq!(
+            duel_of(&state, player).fighters[0].units,
+            ["Paysans · [[armor]]Armure 3 · Blessée (1)"]
+        );
+    }
+}
+
+// C19 — décision Q6 : les artefacts volables ne sont que dans la liste des cibles.
+#[test]
+fn no_stealable_artifacts_in_columns() {
+    let (_, state) = b_with_artifacts();
+    for player in [A, B] {
+        for fighter in duel_of(&state, player).fighters {
+            let lines = [
+                fighter.title,
+                fighter.armor,
+                fighter.role,
+                fighter.wounds,
+                fighter.hand,
+                fighter.fame,
+            ]
+            .into_iter()
+            .chain(fighter.units);
+            for line in lines {
+                assert!(!line.contains("Anneau de rubis"), "{line}");
+                assert!(!line.contains("Bannière"), "{line}");
+            }
+        }
+    }
 }

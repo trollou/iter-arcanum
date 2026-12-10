@@ -43,12 +43,21 @@ pub struct DuelScreen {
     pub attack: Option<String>,
     /// Les cartes et unités de l'attaque ou de la parade en cours.
     pub cards: Vec<String>,
-    /// « Parade 5 ÷ 2 = 2 » à distance, « Parade 5 = 5 » en mêlée (C38).
+    /// Spec #252 (C10) : « Votre parade 2 compte pour 1 : l'attaque passe de 3 à 2. », pour le
+    /// pareur pendant la parade.
     pub reduction: Option<String>,
+    /// Spec #252 (C11) : ce que l'autre pourra faire des dégâts restants, une ou deux lignes.
+    pub block_outcome: Vec<String>,
     /// « Dégâts à assigner : 3 », à l'assignation (C39).
     pub damage_left: Option<String>,
-    /// Un bouton par cible, avec son coût ; grisé s'il dépasse les dégâts restants (C39).
-    pub targets: Vec<ActionButton>,
+    /// Spec #252 (C12 à C14) : la liste fixe des cibles, une ligne par cible.
+    pub targets: Vec<DuelTargetRow>,
+    /// Spec #252 (C16) : « Voir le plateau », ou « Retour au combat » quand le plateau est montré.
+    pub board_toggle: Button,
+    /// Le plateau est montré à la place de l'écran du combat (C16).
+    pub viewing_board: bool,
+    /// Les cases où repousser, en évidence sur le plateau sans être cliquables (C16).
+    pub push_hexes: Vec<Hex>,
     /// Spec #228 (C28) : une case par unité de l'autre qu'un effet peut viser, avec son armure.
     pub effect_targets: Vec<DiscardToggle>,
     /// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) ».
@@ -73,6 +82,21 @@ pub struct DuelAction {
     pub same_player: bool,
 }
 
+/// Spec #252 (C12 à C14) : une cible des dégâts, à sa place dans la liste fixe.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelTargetRow {
+    /// « Léa (héros) : 1 Blessure · 2 » (C13).
+    pub label: String,
+    /// « 2 dégâts par Blessure (armure 2). », à droite du bouton et en infobulle (C14).
+    pub effect: String,
+    /// Aucune si la cible n'est pas abordable, ou déjà prise dans l'échange.
+    pub command: Option<Command>,
+    /// Prise dans l'échange : grisée, avec « fait » (C12).
+    pub done: Option<String>,
+    /// La carte de l'artefact, montrée au survol (C14).
+    pub card: Option<CardId>,
+}
+
 /// Une colonne : le joueur, son armure et ses unités.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DuelFighter {
@@ -83,6 +107,14 @@ pub struct DuelFighter {
     pub title: String,
     /// « [[armor]]Armure 2 ».
     pub armor: String,
+    /// Spec #252 (C17) : « Agresseur », ou la défense choisie : « Défense complète ».
+    pub role: String,
+    /// « Blessures reçues : 1 », dans ce combat (C17).
+    pub wounds: String,
+    /// « Main : 3 » (C17).
+    pub hand: String,
+    /// « [[fame]]Gloire 1 · niveau 1 » (C17).
+    pub fame: String,
     /// « Golems gardiens · [[armor]]Armure 3 · Blessée (1) ».
     pub units: Vec<String>,
 }
@@ -279,11 +311,14 @@ fn target_buttons(
     duel: &DuelView,
     actions: &Actions,
     catalog: &Catalog,
-) -> Vec<ActionButton> {
+) -> Vec<DuelTargetRow> {
     let blocker = blocker_of(duel);
     duel.targets
         .iter()
-        .map(|target| ActionButton {
+        .map(|target| DuelTargetRow {
+            effect: String::new(),
+            done: None,
+            card: None,
             label: target_label(view, blocker, target.target, target.cost, catalog),
             command: actions
                 .position(&Action::AssignDuelDamage {
@@ -347,6 +382,7 @@ pub(super) fn duel_screen(
         attack: attack_line(duel, catalog),
         cards: played_names(own, catalog),
         reduction: reduction_line(duel, catalog),
+        block_outcome: Vec::new(),
         damage_left: assigning
             .then(|| catalog.format("duel.damage_left", &[("damage", &duel.damage.to_string())])),
         targets: if assigning {
@@ -354,6 +390,13 @@ pub(super) fn duel_screen(
         } else {
             Vec::new()
         },
+        board_toggle: Button {
+            label: catalog.text("combat.show_board"),
+            command: Command::ToggleCombatBoard,
+            shortcut: None,
+        },
+        viewing_board: false,
+        push_hexes: Vec::new(),
         effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
         cancelled: cancelled_lines(duel, catalog),
         history: history_lines(view, duel, catalog),
@@ -670,6 +713,10 @@ fn fighter(
         },
         title: name_and_hero(view, player, hero, catalog),
         armor: catalog.format("unit.armor", &[("armor", &armor.to_string())]),
+        role: String::new(),
+        wounds: String::new(),
+        hand: String::new(),
+        fame: String::new(),
         units: units
             .iter()
             .map(|owned| {
