@@ -130,6 +130,14 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
                 p.discard_pile.push(card);
             }
         }
+        // MKUE p. 6, 2 : le tour passé, le jeton remis face visible.
+        Event::RoundOrderTokenFlippedBack { player } => {
+            if let Some(p) = state.player_mut(player) {
+                p.round_order_flipped = false;
+            }
+            state.round_turns_due.retain(|id| *id != player);
+            state.last_turns_due.retain(|id| *id != player);
+        }
         Event::PlayerPushedBack { player, to } => {
             if let Some(p) = state.player_mut(player) {
                 p.figure = Some(to);
@@ -149,11 +157,20 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
                 duel.outcome = Some(winner);
                 duel.history.push(DuelRecord::Ended { winner });
                 let players = [duel.aggressor, duel.defender];
+                let partial = duel.attendance == Some(Attendance::Partial);
+                let defender = duel.defender;
                 for player in players {
                     close_step(state, player);
                     if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut()) {
                         combat.ended = true;
                     }
+                }
+                // MKUE p. 12, 3.b : la défense partielle s'arrête là ; ses cartes jouées restent
+                // dans sa zone de jeu jusqu'à la fin de son prochain tour.
+                if partial && let Some(p) = state.player_mut(defender) {
+                    p.combat = None;
+                    p.movement_ended = false;
+                    p.source_dice_forbidden = false;
                 }
             }
         }

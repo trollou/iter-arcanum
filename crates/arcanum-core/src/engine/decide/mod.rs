@@ -104,6 +104,16 @@ pub fn decide(
             unit_actions(state, player, action, rngs)
         }
     }?;
+    // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
+    // commencer le tour suivant.
+    let events = if state.ends_defender_turn(player) {
+        events
+            .into_iter()
+            .filter(|event| !matches!(event, Event::TurnStarted { .. }))
+            .collect()
+    } else {
+        events
+    };
     Ok(with_line_fame(
         state,
         with_grail(

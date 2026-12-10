@@ -96,9 +96,23 @@ fn attack_total(points: &ElementPoints) -> u32 {
         .sum()
 }
 
-/// MKUE p. 13, *Combat Outcome* 2.a : deux passes de suite en mêlée, nul.
-fn draw_events(_state: &GameState, _duel: &Duel) -> Vec<Event> {
-    vec![Event::DuelEnded { winner: None }]
+/// MKUE p. 13, *Combat Outcome* 2.a : deux passes de suite en mêlée, nul. L'agresseur revient sur
+/// la case d'où il a attaqué si elle est sécurisée ; sinon, la retraite forcée de fin de tour.
+fn draw_events(state: &GameState, duel: &Duel) -> Vec<Event> {
+    let mut events = vec![Event::DuelEnded { winner: None }];
+    let conquered = state.conquered_sites();
+    let free = !state
+        .players
+        .iter()
+        .any(|other| other.figure == Some(duel.from));
+    if duel.from != duel.hex && free && is_safe_space(&state.map, duel.from, &conquered) {
+        events.push(Event::HeroWithdrew {
+            player: duel.aggressor,
+            from: duel.hex,
+            to: duel.from,
+        });
+    }
+    events
 }
 
 /// Les dégâts assignés à `target` par l'attaquant (MKUE p. 12, 5 ; p. 13, 2).
@@ -157,9 +171,38 @@ fn damage_events(state: &GameState, target: DuelTarget) -> Result<Vec<Event>, Ac
     Ok(events)
 }
 
-/// Le combat fini par la victoire de `winner` (MKUE p. 13, *Combat Outcome*).
-fn won_events(_state: &GameState, _duel: &Duel, winner: PlayerId) -> Vec<Event> {
-    vec![Event::DuelEnded {
+/// Le combat fini par la victoire de `winner` (MKUE p. 13, *Combat Outcome*) : sa Gloire, et la
+/// forteresse du perdant repoussé prise par l'agresseur (Compendium, *PvP* S6).
+fn won_events(state: &GameState, duel: &Duel, winner: PlayerId) -> Vec<Event> {
+    let loser = duel.opponent(winner);
+    let mut events = vec![Event::DuelEnded {
         winner: Some(winner),
-    }]
+    }];
+    let fame = winner_fame(state, winner, loser);
+    if fame > 0 {
+        events.push(Event::FameGained {
+            player: winner,
+            fame,
+        });
+    }
+    if winner == duel.aggressor && state.others_keep(winner, duel.hex) == Some(loser) {
+        events.push(Event::SiteConquered {
+            player: winner,
+            hex: duel.hex,
+        });
+    }
+    events
+}
+
+/// MKUE p. 13, *Combat Outcome* 1.a à 1.c : 1 plus 2 par niveau de moins que le perdant ; à
+/// niveau égal, 1 avec moins de Gloire ; sinon rien.
+fn winner_fame(state: &GameState, winner: PlayerId, loser: PlayerId) -> u32 {
+    let (level, other) = (state.level(winner), state.level(loser));
+    if level < other {
+        1 + 2 * u32::from(other - level)
+    } else if level == other && state.fame(winner) < state.fame(loser) {
+        1
+    } else {
+        0
+    }
 }

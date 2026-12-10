@@ -395,6 +395,18 @@ impl PlayerState {
 
     /// Vrai si les unités ne participent pas au combat en cours : incendie d'un monastère
     /// (spec 041), donjon ou tombeau (spec 044).
+    /// Un choix de la fin du tour attend (cristal, artefact, sort, compétence, action avancée,
+    /// unité) : spec #194, le défenseur complet les fait avant de rendre la main.
+    pub(crate) fn turn_end_choice_pending(&self) -> bool {
+        self.crystal_choices > 0
+            || self.pouch_choices > 0
+            || !self.drawn_artifacts.is_empty()
+            || self.spell_choices > 0
+            || !self.skill_choice.is_empty()
+            || self.advanced_action_choices > self.skill_choices
+            || self.unit_choices > 0
+    }
+
     pub(crate) fn units_sit_out(&self) -> bool {
         self.burning.is_some() || self.night_adventure
     }
@@ -941,6 +953,16 @@ impl GameState {
             duel.defender == player
                 && duel.attendance == Some(crate::Attendance::Partial)
                 && duel.outcome.is_none()
+        })
+    }
+
+    /// Spec #194 (D2) : ce joueur, défenseur en défense complète, finit le tour qu'il joue
+    /// pendant celui de l'agresseur.
+    pub(crate) fn ends_defender_turn(&self, player: PlayerId) -> bool {
+        self.duel.as_ref().is_some_and(|duel| {
+            duel.defender == player
+                && duel.attendance == Some(crate::Attendance::Full)
+                && player != self.active
         })
     }
 
