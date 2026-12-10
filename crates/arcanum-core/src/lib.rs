@@ -122,5 +122,6 @@ pub use unit::{
 };
 pub use view::ForcedWithdrawalPreview;
 pub use view::{
-    DuelBlockView, DuelTargetView, DuelView, DummyView, OpponentView, PlayerView, view,
+    DuelBlockView, DuelTargetView, DuelUnitView, DuelView, DummyView, OpponentView, PlayerView,
+    view,
 };

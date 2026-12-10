@@ -1104,3 +1104,51 @@ fn cold_toughness_counts_attacker_mana() {
     let block = view(&state, B).duel.and_then(|duel| duel.block_in_progress);
     assert_eq!(block.map(|block| block.total), Some(7));
 }
+
+// --- Vue ---
+
+// C27 — information publique : l'armure réduite des unités, la part annulée de l'attaque, le
+// coût des cibles.
+#[test]
+fn view_shows_unit_changes() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let state = b_ranged_with(state, &[(crossbowmen, 1)]);
+    let state = token(
+        &drawn(&state, A, spell(Spell::Whirlwind)),
+        A,
+        BasicColor::White,
+    );
+    let state = token(
+        &drawn(&state, A, spell(Spell::Tremor)),
+        A,
+        BasicColor::Green,
+    );
+    let whirlwind =
+        against(&state, spell(Spell::Whirlwind), false, 0, &[crossbowmen]).expect("Tourbillon");
+    let state = act(&state, whirlwind);
+    let tremor = against(&state, spell(Spell::Tremor), false, 0, &[crossbowmen])
+        .expect("Secousse en parant");
+    let state = act(&state, tremor);
+    for player in [A, B] {
+        let duel = view(&state, player).duel.expect("le combat");
+        let seen = duel
+            .units
+            .iter()
+            .find(|seen| seen.owner == B && seen.unit == crossbowmen)
+            .expect("les Arbalétriers de B");
+        assert_eq!((seen.armor, seen.printed_armor), (1, 4));
+        assert_eq!(
+            seen.changes.as_ref().map(|changes| changes.armor_reduction),
+            Some(3)
+        );
+        assert_eq!(
+            duel.contributions,
+            vec![arcanum_core::DuelContribution {
+                unit: crossbowmen,
+                points: physical(2),
+                cancelled: true,
+            }]
+        );
+    }
+}

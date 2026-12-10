@@ -273,6 +273,25 @@ pub struct DuelView {
     pub history: Vec<crate::DuelRecord>,
     /// Une fois fini : le vainqueur, ou `None` pour un nul.
     pub outcome: Option<Option<PlayerId>>,
+    /// Spec #228 (C27) : les unités des deux joueurs, avec leurs changements dans le combat.
+    pub units: Vec<DuelUnitView>,
+    /// Spec #228 (C27) : la part de chaque unité dans l'attaque validée, et si elle est annulée.
+    pub contributions: Vec<crate::DuelContribution>,
+}
+
+/// Spec #228 (C27) : une unité d'un participant, telle que le combat la compte.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelUnitView {
+    pub owner: PlayerId,
+    pub unit: crate::UnitCard,
+    /// L'armure qui compte : bannière comprise, réduite, jamais sous 1 (MKUE p. 13, 2.d).
+    pub armor: u32,
+    /// L'armure sans réduction, bannière comprise.
+    pub printed_armor: u32,
+    /// Les résistances qui comptent : bannière comprise, moins celles perdues.
+    pub resistances: Vec<crate::Resistance>,
+    /// Les changements du combat (armure réduite, résistances et fortification perdues).
+    pub changes: Option<crate::DuelUnitChanges>,
 }
 
 /// Spec #194 : la parade en cours contre un joueur (C38).
@@ -659,6 +678,8 @@ fn duel_view(state: &GameState) -> Option<DuelView> {
         passes: duel.passes,
         history: duel.history.clone(),
         outcome: duel.outcome,
+        units: Vec::new(),
+        contributions: Vec::new(),
     })
 }
 
