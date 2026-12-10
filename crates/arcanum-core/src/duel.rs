@@ -196,8 +196,50 @@ pub(crate) fn duel_targets(state: &GameState) -> Vec<(DuelTarget, u32)> {
             ));
         }
     }
+    if duel.phase == DuelPhase::Melee {
+        // MKUE p. 13, 2.a : un artefact de la défausse, de la zone de jeu, ou la bannière d'une
+        // unité blessée, même par cette attaque.
+        let is_artifact = |card: &CardId| matches!(card.card(), crate::DeedCard::Artifact(_));
+        let artifacts = p
+            .discard_pile
+            .iter()
+            .chain(p.play_area.iter().map(|played| &played.card))
+            .copied()
+            .filter(is_artifact)
+            .chain(
+                p.units
+                    .iter()
+                    .filter(|owned| owned.wounds > 0)
+                    .filter_map(|owned| owned.banner),
+            );
+        targets.extend(artifacts.map(|card| (DuelTarget::Artifact(card), STEAL_COST)));
+        // MKUE p. 13, 2.b : une case voisine sécurisée, libre de tout autre joueur, accessible,
+        // au coût de son terrain sans modificateur, au moment de la journée.
+        let conquered = state.conquered_sites();
+        let rampaging = crate::engine::rampaging_enemies(state);
+        for hex in duel.hex.neighbors() {
+            let Some(space) = state.map.space(hex) else {
+                continue;
+            };
+            let occupied = state.players.iter().any(|other| other.figure == Some(hex));
+            if occupied
+                || rampaging.contains(&hex)
+                || !crate::is_safe_space(&state.map, hex, &conquered)
+            {
+                continue;
+            }
+            let cost = match crate::move_cost(space, state.time_of_day) {
+                crate::MoveCost::Points(cost) | crate::MoveCost::Fortified(cost) => cost,
+                crate::MoveCost::Inaccessible => continue,
+            };
+            targets.push((DuelTarget::PushBack(hex), u32::from(cost)));
+        }
+    }
     targets
 }
+
+/// MKUE p. 13, 2.a : voler un artefact coûte 5 dégâts.
+pub const STEAL_COST: u32 = 5;
 
 fn resists(resistances: &[Resistance], element: Element) -> bool {
     match element {

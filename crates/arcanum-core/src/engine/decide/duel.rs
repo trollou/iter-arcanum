@@ -140,7 +140,26 @@ fn damage_events(state: &GameState, target: DuelTarget) -> Result<Vec<Event>, Ac
             unit,
             wounds: 1,
         }),
-        DuelTarget::Artifact(_) | DuelTarget::PushBack(_) => {}
+        DuelTarget::Artifact(card) => events.push(Event::ArtifactStolen {
+            from: blocker,
+            to: duel.attacker,
+            card,
+        }),
+        // MKUE p. 13, 2.b : repoussé sans provoquer, le combat finit.
+        DuelTarget::PushBack(to) => {
+            events.push(Event::PlayerPushedBack {
+                player: blocker,
+                to,
+            });
+            events.extend(won_events(state, duel, duel.attacker));
+        }
     }
     Ok(events)
+}
+
+/// Le combat fini par la victoire de `winner` (MKUE p. 13, *Combat Outcome*).
+fn won_events(_state: &GameState, _duel: &Duel, winner: PlayerId) -> Vec<Event> {
+    vec![Event::DuelEnded {
+        winner: Some(winner),
+    }]
 }

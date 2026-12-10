@@ -114,6 +114,27 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             }
             sync_combats(state);
         }
+        Event::ArtifactStolen { from, to, card } => {
+            if let Some(p) = state.player_mut(from) {
+                p.discard_pile.retain(|held| *held != card);
+                p.play_area.retain(|played| played.card != card);
+                for owned in &mut p.units {
+                    if owned.banner == Some(card) {
+                        owned.banner = None;
+                        owned.banner_flipped = false;
+                    }
+                }
+            }
+            // MKUE p. 13, 2.a : dans la défausse de l'attaquant.
+            if let Some(p) = state.player_mut(to) {
+                p.discard_pile.push(card);
+            }
+        }
+        Event::PlayerPushedBack { player, to } => {
+            if let Some(p) = state.player_mut(player) {
+                p.figure = Some(to);
+            }
+        }
         Event::DuelDamageEnded { lost } => {
             if let Some(duel) = state.duel.as_mut() {
                 if lost > 0 {

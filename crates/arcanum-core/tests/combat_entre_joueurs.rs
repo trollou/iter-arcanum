@@ -583,23 +583,27 @@ fn damage_equal_to_armor_wounds_hero() {
     assert_eq!(picker(&state), A);
 }
 
-/// État posé : l'unité mise dans l'offre, puis recrutée gratuitement.
+/// État posé : l'unité mise sur le dessus de sa pioche, dans l'offre, puis recrutée gratuitement.
 fn recruited(state: &GameState, player: PlayerId, unit: UnitCard) -> GameState {
-    let state = apply(
-        state.clone(),
-        &Event::OfferCardDealt {
+    let card = CommonCard::Unit(unit);
+    let deck = card.deck();
+    let mut order: Vec<CommonCard> = state.common_deck(deck).to_vec();
+    order.retain(|other| *other != card);
+    order.insert(0, card);
+    [
+        Event::CommonDeckShuffled { deck, order },
+        Event::OfferCardDealt {
             offer: Offer::Units,
-            card: CommonCard::Unit(unit),
+            card,
         },
-    );
-    apply(
-        state,
-        &Event::UnitRecruited {
+        Event::UnitRecruited {
             player,
             unit,
             cost: 0,
         },
-    )
+    ]
+    .iter()
+    .fold(state.clone(), apply)
 }
 
 /// En mêlée, A attaque B de 8 (Rage renforcée 4, Polyvalence 2, deux cartes de côté) ; B ne pare
