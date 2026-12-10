@@ -25,8 +25,6 @@ pub(super) enum Pool {
     Any,
     /// Celles qui ont contribué à l'attaque en cours, non annulées (p. 13, 2.e et 4).
     Contributing,
-    /// Non fortifiées (Illusionnistes ; D1).
-    Unfortified,
     /// Avec au moins une résistance (Botte secrète ; Compendium, *Resistance Break* S2).
     Resistant,
 }
@@ -52,6 +50,8 @@ pub(super) struct UnitEffect {
     pub(super) color: Option<BasicColor>,
     pub(super) pick: Pick,
     pub(super) pool: Pool,
+    /// Seulement une unité non fortifiée (Illusionnistes ; D1).
+    pub(super) unfortified: bool,
     /// Sans unité à viser, l'action se joue pour ses points (parade, p. 13, 2.e).
     pub(super) optional: bool,
     pub(super) on_picked: Vec<Change>,
@@ -76,6 +76,7 @@ impl UnitEffect {
             color,
             pick: Pick::Nothing,
             pool: Pool::Any,
+            unfortified: false,
             optional: false,
             on_picked: Vec::new(),
             cancel: false,
@@ -124,12 +125,6 @@ impl UnitEffect {
                 _ => self.other_benefit = true,
             }
         }
-        if kinds
-            .iter()
-            .any(|kind| matches!(kind, ModifierKind::OnUnfortifiedEnemy(_)))
-        {
-            self.pool = Pool::Unfortified;
-        }
         // Bouclier de glace : « l'ennemi paré » (p. 13, 2.e).
         let on_blocked = kinds
             .iter()
@@ -138,6 +133,9 @@ impl UnitEffect {
         if self.cancel || self.mark || on_blocked {
             self.pool = Pool::Contributing;
         }
+        self.unfortified = kinds
+            .iter()
+            .any(|kind| matches!(kind, ModifierKind::OnUnfortifiedEnemy(_)));
         if (self.mark || on_blocked) && !self.cancel {
             self.optional = true;
         }
@@ -300,8 +298,8 @@ pub(super) fn candidates(
     units
         .into_iter()
         .filter(|&unit| affected_by(state, owner, unit, effect.color))
+        .filter(|&unit| !effect.unfortified || !unit_fortified(state, duel, owner, unit))
         .filter(|&unit| match effect.pool {
-            Pool::Unfortified => !unit_fortified(state, duel, owner, unit),
             Pool::Resistant => !crate::duel::unit_resistances(state, owner, unit).is_empty(),
             Pool::Any | Pool::Contributing => true,
         })
