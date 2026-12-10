@@ -503,6 +503,8 @@ pub struct Combat {
     pub duel: Option<DuelPart>,
     /// Spec #228 : ce que chaque unité activée a ajouté à l'attaque en cours, bonus compris.
     pub unit_points: Vec<(UnitCard, ElementPoints)>,
+    /// Spec #228 (D4) : le mana payé pour l'attaque en cours d'un combat entre joueurs.
+    pub attack_mana: u32,
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
@@ -515,6 +517,10 @@ pub struct DuelPart {
     pub siege_only: bool,
     /// La phase à distance : pas de carte de côté (MKUE p. 12, 3.b), la parade compte à moitié.
     pub ranged: bool,
+    /// Spec #228 (MKUE p. 13, 2.f) : les « ennemis » affrontés, unités de l'autre et son héros.
+    pub opponents: usize,
+    /// Spec #228 (D4) : le mana payé par l'autre pour l'attaque qu'il pare.
+    pub attack_mana: u32,
 }
 
 impl Combat {
@@ -522,6 +528,9 @@ impl Combat {
     /// vaincus avant la phase en cours (vaincus pendant celle-ci compris) ; la créature invoquée
     /// n'est pas un jeton du combat.
     pub fn enemies_faced(&self) -> usize {
+        if let Some(part) = self.duel {
+            return part.opponents;
+        }
         self.enemies
             .iter()
             .filter(|enemy| !enemy.defeated || enemy.defeated_in == Some(self.phase))
@@ -588,6 +597,7 @@ impl Combat {
         self.played.clear();
         self.played_units.clear();
         self.unit_points.clear();
+        self.attack_mana = 0;
         self.in_progress = None;
     }
 
@@ -621,6 +631,10 @@ impl Combat {
     /// Le bonus d'Endurance givrée renforcée contre l'ennemi de la parade en cours : le jeton qui
     /// attaque, la créature invoquée pour un Invocateur (spec 033) ; `None` hors parade.
     pub fn block_bonus(&self) -> Option<u8> {
+        // Spec #228 (D4) : contre un joueur, le mana payé pour son attaque.
+        if let (Some(InProgress::DuelBlock { .. }), Some(part)) = (&self.in_progress, self.duel) {
+            return Some(u8::try_from(part.attack_mana).unwrap_or(u8::MAX));
+        }
         let Some(InProgress::Block { target, .. }) = &self.in_progress else {
             return None;
         };
@@ -712,6 +726,7 @@ impl Combat {
             on_block_success: Vec::new(),
             duel: None,
             unit_points: Vec::new(),
+            attack_mana: 0,
         }
     }
 
@@ -851,9 +866,12 @@ impl Combat {
                 *swift += u32::from(amount);
                 true
             }
-            // Spec #194 : le bonus d'Endurance givrée renforcée compte 0 contre un joueur.
-            (Some(InProgress::DuelBlock { points, .. }), Effect::IceBlockPerAbility(amount)) => {
-                points.add(Element::Ice, u32::from(amount));
+            // Spec #228 (D4) : Endurance givrée renforcée, +1 par mana payé par l'attaquant.
+            (Some(InProgress::DuelBlock { .. }), Effect::IceBlockPerAbility(_)) => {
+                let amount = self.counted_points(effect).unwrap_or(0);
+                if let Some(InProgress::DuelBlock { points, .. }) = &mut self.in_progress {
+                    points.add(Element::Ice, amount);
+                }
                 true
             }
             // Endurance givrée renforcée : le compte se fait sur le jeton qui attaque, la créature

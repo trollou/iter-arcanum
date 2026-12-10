@@ -156,8 +156,12 @@ fn attack_declared(state: &mut GameState, attacker: PlayerId, points: crate::Ele
             }),
         }
     }
+    let mana = state
+        .combat(attacker)
+        .map_or(0, |combat| combat.attack_mana);
     if let Some(duel) = state.duel.as_mut() {
         duel.contributions = contributions;
+        duel.attack_mana = mana;
         let phase = duel.phase;
         duel.attack = Some(points);
         duel.step = DuelStep::Block;
@@ -376,6 +380,7 @@ fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {
 /// L'échange suivant : l'autre joueur attaque (MKUE p. 12, *Ranged and Siege Attacks* 1).
 fn next_exchange(duel: &mut Duel) {
     duel.contributions.clear();
+    duel.attack_mana = 0;
     duel.marked = None;
     duel.attacker = duel.opponent(duel.attacker);
     duel.step = DuelStep::Attack;
@@ -418,13 +423,59 @@ pub(super) fn refresh_siege_only(state: &mut GameState) {
     }
     let siege_only = duel_siege_only(state, &duel);
     for player in [duel.aggressor, duel.defender] {
+        let opponents = opponents(state, &duel, player);
         if let Some(part) = state
             .player_mut(player)
             .and_then(|p| p.combat.as_mut())
             .and_then(|combat| combat.duel.as_mut())
         {
             part.siege_only = siege_only && player == duel.attacker;
+            part.opponents = opponents;
+            part.attack_mana = duel.attack_mana;
         }
+    }
+}
+
+/// Spec #228 (MKUE p. 13, 2.f ; Compendium, *Call to Arms* S12) : les « ennemis » de `player` :
+/// les unités de l'autre disponibles et non blessées, plus celles qui contribuent à l'attaque en
+/// cours, plus son héros.
+fn opponents(state: &GameState, duel: &Duel, player: PlayerId) -> usize {
+    let mut units: Vec<UnitCard> = state
+        .player(duel.opponent(player))
+        .filter(|p| !p.units_sit_out())
+        .map(|p| {
+            p.units
+                .iter()
+                .filter(|owned| owned.ready && owned.wounds == 0)
+                .map(|owned| owned.card)
+                .collect()
+        })
+        .unwrap_or_default();
+    if player == duel.blocker() && duel.step == DuelStep::Block {
+        for contribution in duel.contributions.iter().filter(|known| !known.cancelled) {
+            if !units.contains(&contribution.unit) {
+                units.push(contribution.unit);
+            }
+        }
+    }
+    units.len() + 1
+}
+
+/// Spec #228 (D4) : un mana payé par `player` pendant son attaque en cours contre un joueur.
+pub(super) fn count_duel_mana(state: &mut GameState, event: &Event) {
+    let player = match *event {
+        Event::DieTaken { player, .. }
+        | Event::CrystalUsed { player, .. }
+        | Event::ManaTokenUsed { player, .. }
+        | Event::EndlessManaUsed { player, .. }
+        | Event::StolenDieUsed { player } => player,
+        _ => return,
+    };
+    if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut())
+        && combat.duel.is_some()
+        && matches!(combat.in_progress, Some(InProgress::Attack { .. }))
+    {
+        combat.attack_mana += 1;
     }
 }
 
@@ -440,6 +491,7 @@ fn sync_combats(state: &mut GameState) {
     let ranged = duel.phase == DuelPhase::Ranged;
     let siege_only = duel_siege_only(state, &duel);
     for player in [duel.aggressor, duel.defender] {
+        let opponents = opponents(state, &duel, player);
         let Some(p) = state.player_mut(player) else {
             continue;
         };
@@ -448,6 +500,8 @@ fn sync_combats(state: &mut GameState) {
             opposing: duel.attack.unwrap_or_default(),
             siege_only: siege_only && player == duel.attacker,
             ranged,
+            opponents,
+            attack_mana: duel.attack_mana,
         });
         let attacking = duel.step == DuelStep::Attack && player == duel.attacker;
         let blocking = duel.step == DuelStep::Block && player == duel.blocker();
