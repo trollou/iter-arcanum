@@ -44,6 +44,11 @@ pub(super) fn artifact_actions(
                 }
                 // Spec 055 (Bannière de peur renforcée) : 1 à `count` ennemis qui attaquent
                 // encore, comme Tourbillon (L3).
+                // Spec #228 : contre un joueur, ses unités par `Action::OnDuelUnits`.
+                Effect::CancelAttacks(_) if matches!(moment(p), Moment::Fighting(combat) if combat.duel.is_some()) =>
+                {
+                    vec![ArtifactChoices::default()]
+                }
                 Effect::CancelAttacks(count) => {
                     let targets = match moment(p) {
                         Moment::Fighting(combat) => unit_enemy_targets(
@@ -153,6 +158,15 @@ pub(super) fn banner_use_actions(p: &PlayerState) -> Vec<Action> {
             continue;
         };
         match (banner, moment(p)) {
+            // Spec #228 : contre un joueur, ses unités par `Action::OnDuelUnits`.
+            (Artifact::BannerOfFear, Moment::Fighting(combat))
+                if combat.duel.is_some() && owned.ready && !owned.is_wounded() =>
+            {
+                actions.push(Action::UseBanner {
+                    unit: owned.card,
+                    enemy: None,
+                });
+            }
             (Artifact::BannerOfFear, Moment::Fighting(combat))
                 if combat.phase == crate::CombatPhase::Block
                     && owned.ready

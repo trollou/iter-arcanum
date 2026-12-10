@@ -32,8 +32,51 @@ pub fn decide(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     validate(state, player, action)?;
+    let events = theme_events(state, player, action, rngs)?;
+    let events = with_duel_unit_effects(state, player, action, events);
+    // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
+    // commencer le tour suivant.
+    let events = if state.ends_defender_turn(player) {
+        events
+            .into_iter()
+            .filter(|event| !matches!(event, Event::TurnStarted { .. }))
+            .collect()
+    } else {
+        events
+    };
+    Ok(with_line_fame(
+        state,
+        with_grail(
+            state,
+            with_turn_fame(
+                state,
+                with_banner_losses(
+                    state,
+                    with_glade_token(
+                        state,
+                        player,
+                        with_round_end(
+                            state,
+                            player,
+                            with_turn_order(state, player, with_dummy_turns(state, player, events)),
+                            rngs,
+                        ),
+                    ),
+                ),
+            ),
+        ),
+    ))
+}
+
+/// Les événements propres à l'action, par son thème.
+fn theme_events(
+    state: &GameState,
+    player: PlayerId,
+    action: &Action,
+    rngs: &mut GameRngs,
+) -> Result<Vec<Event>, ActionError> {
     // Aiguillage exhaustif : une nouvelle action doit être rangée dans un thème.
-    let events = match action {
+    match action {
         Action::AttackPlayer { .. }
         | Action::AttendDuel { .. }
         | Action::DeclareDuelAttack
@@ -104,39 +147,29 @@ pub fn decide(
         Action::ActivateUnit { .. } | Action::UseBanner { .. } | Action::AssignBanner { .. } => {
             unit_actions(state, player, action, rngs)
         }
-    }?;
-    // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
-    // commencer le tour suivant.
-    let events = if state.ends_defender_turn(player) {
-        events
-            .into_iter()
-            .filter(|event| !matches!(event, Event::TurnStarted { .. }))
-            .collect()
-    } else {
-        events
+    }
+}
+
+/// Spec #228 : dans un combat entre joueurs, l'effet de l'action sur les unités de l'autre, celles
+/// qu'elle vise (`Action::OnDuelUnits`) et toutes pour un effet « tous les ennemis ».
+fn with_duel_unit_effects(
+    state: &GameState,
+    player: PlayerId,
+    action: &Action,
+    mut events: Vec<Event>,
+) -> Vec<Event> {
+    let (inner, units) = match action {
+        Action::OnDuelUnits { action, units } => (&**action, units.as_slice()),
+        other => (other, &[][..]),
     };
-    Ok(with_line_fame(
-        state,
-        with_grail(
-            state,
-            with_turn_fame(
-                state,
-                with_banner_losses(
-                    state,
-                    with_glade_token(
-                        state,
-                        player,
-                        with_round_end(
-                            state,
-                            player,
-                            with_turn_order(state, player, with_dummy_turns(state, player, events)),
-                            rngs,
-                        ),
-                    ),
-                ),
-            ),
-        ),
-    ))
+    if state
+        .duel
+        .as_ref()
+        .is_some_and(|duel| duel.involves(player) && duel.outcome.is_none())
+    {
+        events.extend(unit_effect_events(state, player, inner, units));
+    }
+    events
 }
 
 /// L'action est-elle celle du joueur attendu, et légale ?

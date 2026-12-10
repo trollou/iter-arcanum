@@ -186,6 +186,12 @@ pub(super) fn with_choices(
                         play: with_destination(play, hex),
                     })
                     .collect(),
+                // Spec #228 : contre un joueur, ses unités par `Action::OnDuelUnits`.
+                Some(Effect::DoesNotAttackPerMove)
+                    if matches!(moment(p), Moment::Fighting(combat) if combat.duel.is_some()) =>
+                {
+                    vec![Action::PlayCard { card, play }]
+                }
                 Some(Effect::DoesNotAttackPerMove) => {
                     let targets = match moment(p) {
                         Moment::Fighting(combat) => unit_enemy_targets(

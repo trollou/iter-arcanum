@@ -8,7 +8,7 @@ pub(super) fn duel_actions(
     state: &GameState,
     player: PlayerId,
     action: &Action,
-    _rngs: &mut GameRngs,
+    rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     match *action {
         Action::AttackPlayer { defender } => {
@@ -80,6 +80,8 @@ pub(super) fn duel_actions(
         }
         Action::AssignDuelDamage { target } => damage_events(state, target),
         // MKUE p. 12, 5.c : les dégâts non assignés sont perdus.
+        // Spec #228 : l'action enveloppée ; son effet sur les unités suit (`decide`).
+        Action::OnDuelUnits { ref action, .. } => super::theme_events(state, player, action, rngs),
         Action::EndDuelDamage => {
             let duel = state.duel.as_ref().ok_or(ActionError::NotLegal)?;
             Ok(vec![Event::DuelDamageEnded { lost: duel.damage }])

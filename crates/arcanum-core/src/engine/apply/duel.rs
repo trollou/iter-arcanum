@@ -2,7 +2,8 @@
 
 use super::*;
 use crate::{
-    Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, InProgress, ModifierDuration,
+    Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, DuelUnitChange, InProgress,
+    ModifierDuration,
 };
 
 /// `apply_event` pour les événements de ce thème.
@@ -55,6 +56,17 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         }
         Event::DuelEnded { winner } => ended(state, winner),
         Event::DuelWoundsTaken { player, ref wounds } => wounds_taken(state, player, wounds),
+        Event::DuelUnitAffected {
+            player,
+            unit,
+            change,
+            source,
+        } => unit_affected(state, player, unit, change, source),
+        Event::DuelFortificationsLifted { .. } => {
+            if let Some(duel) = state.duel.as_mut() {
+                duel.fortifications_lifted = true;
+            }
+        }
         _ => {}
     }
 }
@@ -192,6 +204,8 @@ fn ended(state: &mut GameState, winner: Option<PlayerId>) {
     };
     duel.outcome = Some(winner);
     duel.history.push(DuelRecord::Ended { winner, fame });
+    // Spec #228 (MKUE p. 13, 3) : les changements des unités s'effacent à la fin du combat.
+    duel.unit_changes.clear();
     let players = [duel.aggressor, duel.defender];
     let partial = duel.attendance == Some(Attendance::Partial);
     let defender = duel.defender;
@@ -213,6 +227,60 @@ fn ended(state: &mut GameState, winner: Option<PlayerId>) {
         p.combat = None;
         p.movement_ended = false;
         p.source_dice_forbidden = false;
+    }
+}
+
+/// Spec #228 (MKUE p. 13, 2 et 3) : le changement d'une unité, jusqu'à la fin du combat.
+fn unit_affected(
+    state: &mut GameState,
+    owner: PlayerId,
+    unit: UnitCard,
+    change: DuelUnitChange,
+    source: ModifierSource,
+) {
+    let Some(duel) = state.duel.as_mut() else {
+        return;
+    };
+    duel.history.push(DuelRecord::UnitAffected {
+        owner,
+        unit,
+        change,
+        source,
+    });
+    if change == DuelUnitChange::Wounded {
+        return;
+    }
+    let index = match duel
+        .unit_changes
+        .iter()
+        .position(|changes| changes.owner == owner && changes.unit == unit)
+    {
+        Some(index) => index,
+        None => {
+            duel.unit_changes.push(crate::DuelUnitChanges {
+                owner,
+                unit,
+                armor_reduction: 0,
+                resistances_lost: false,
+                lost: Vec::new(),
+                fortification_lost: false,
+            });
+            duel.unit_changes.len() - 1
+        }
+    };
+    let changes = &mut duel.unit_changes[index];
+    match change {
+        DuelUnitChange::ArmorReduced(by) => {
+            changes.armor_reduction = changes.armor_reduction.saturating_add(by)
+        }
+        DuelUnitChange::ResistancesLost => changes.resistances_lost = true,
+        DuelUnitChange::ResistanceLost(resistance) => {
+            if !changes.lost.contains(&resistance) {
+                changes.lost.push(resistance);
+            }
+        }
+        DuelUnitChange::FortificationLost => changes.fortification_lost = true,
+        DuelUnitChange::Wounded => {}
     }
 }
 
@@ -255,6 +323,8 @@ fn duel_siege_only(state: &GameState, duel: &Duel) -> bool {
         && duel.blocker() == duel.defender
         && is_fortified_site(state, duel.hex)
         && !ignores
+        // Spec #228 (D3) : Exposition de masse.
+        && !duel.fortifications_lifted
 }
 
 /// Suit les modificateurs posés en cours d'échange (une Démolition, issue #230) : seul le

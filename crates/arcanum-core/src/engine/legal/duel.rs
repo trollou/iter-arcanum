@@ -1,6 +1,7 @@
 //! Actions légales du combat entre joueurs (spec #194).
 
 use super::*;
+use crate::engine::duel_effects::{Pick, Pool, UnitEffect};
 use crate::{Duel, DuelStep};
 
 /// Les actions de `player`, participant au combat entre joueurs en cours `duel`.
@@ -61,15 +62,74 @@ pub(super) fn duel_available_actions(
     }
 }
 
-/// Les cartes, unités, compétences et conversions jouables dans l'attaque ou la parade en cours.
+/// Les cartes, unités, compétences, bannières et conversions jouables dans l'attaque ou la
+/// parade en cours ; celles qui visent un ennemi, contre les unités de l'autre (spec #228).
 fn exchange_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
     let mut actions = card_actions(state, player);
     actions.extend(unit_actions(state, player));
     actions.extend(skill_actions(state, player));
-    if let Some(p) = state.player(player)
-        && let Some(combat) = &p.combat
-    {
-        actions.extend(conversion_actions(p, combat));
+    if let Some(p) = state.player(player) {
+        actions.extend(banner_use_actions(p));
+        if let Some(combat) = &p.combat {
+            actions.extend(conversion_actions(p, combat));
+        }
     }
+    let Some(duel) = state.duel.as_ref() else {
+        return actions;
+    };
     actions
+        .into_iter()
+        .flat_map(|action| against_units(state, player, duel, action))
+        .collect()
+}
+
+/// Spec #228 (MKUE p. 13, *Special Combat Effects* 2) : l'action telle quelle si elle ne vise
+/// aucune unité ; sinon, une action par choix d'unités de l'autre, aucune sans cible.
+fn against_units(state: &GameState, player: PlayerId, duel: &Duel, action: Action) -> Vec<Action> {
+    let Some(effect) = unit_effect(state, player, &action) else {
+        return vec![action];
+    };
+    if !allowed_now(state, player, duel, &effect) {
+        return Vec::new();
+    }
+    let targets = candidates(state, player, duel, &effect);
+    let choices: Vec<Vec<UnitCard>> = match effect.pick {
+        Pick::Nothing => {
+            let all = candidates(
+                state,
+                player,
+                duel,
+                &UnitEffect {
+                    pool: Pool::Any,
+                    ..effect.clone()
+                },
+            );
+            return if all.is_empty() && !effect.other_benefit && !effect.lifts {
+                Vec::new()
+            } else {
+                vec![action]
+            };
+        }
+        Pick::One => targets.iter().map(|&unit| vec![unit]).collect(),
+        Pick::UpTo(count) => (1..=targets.len().min(count))
+            .flat_map(|size| combinations(&targets, size))
+            .collect(),
+        Pick::Wings => {
+            let points = state.player(player).map_or(0, |p| p.move_points);
+            (1..=targets.len().min(crate::PICKS))
+                .filter(|&size| wings_of_night_cost(size) <= points)
+                .flat_map(|size| combinations(&targets, size))
+                .collect()
+        }
+    };
+    if choices.is_empty() && effect.optional {
+        return vec![action];
+    }
+    choices
+        .into_iter()
+        .map(|units| Action::OnDuelUnits {
+            action: Box::new(action.clone()),
+            units,
+        })
+        .collect()
 }

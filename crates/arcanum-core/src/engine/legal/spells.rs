@@ -104,6 +104,10 @@ fn cast_enemies(
     let Moment::Fighting(combat) = moment(p) else {
         return Vec::new();
     };
+    // Spec #228 : contre un joueur, ses unités se choisissent par `Action::OnDuelUnits`.
+    if combat.duel.is_some() {
+        return vec![None];
+    }
     let enemy_kinds: Vec<EnemyModifierKind> = kinds
         .iter()
         .filter_map(|kind| match *kind {
@@ -182,11 +186,12 @@ pub(crate) fn wings_of_night_castable(state: &GameState, p: &PlayerState) -> boo
             .iter()
             .any(|card| card.deed().is_some_and(|card| card.card() == wings));
     (in_hand || from_offer)
-        && !unit_enemy_targets(
+        // Spec #228 : contre un joueur, les unités qui contribuent (`Action::OnDuelUnits`).
+        && (combat.duel.is_some() || !unit_enemy_targets(
             combat,
             &[ModifierKind::OnEnemy(EnemyModifierKind::DoesNotAttack)],
         )
-        .is_empty()
+        .is_empty())
         && !cast_payments(state, p, BasicColor::White, true, None).is_empty()
 }
 

@@ -1260,7 +1260,7 @@ impl PlayMoment<'_> {
 /// Vrai si un modificateur d'ennemi de cette sorte sert dans cette phase (spec 054) : « n'attaque
 /// pas » avant les dégâts (Tourbillon, Frisson), l'armure réduite dans toute phase (*Tremor* S2),
 /// fortifications et résistances perdues quand une attaque se déclare (Exposition).
-fn enemy_kind_serves(kind: EnemyModifierKind, phase: CombatPhase) -> bool {
+pub(crate) fn enemy_kind_serves(kind: EnemyModifierKind, phase: CombatPhase) -> bool {
     match kind {
         EnemyModifierKind::DoesNotAttack => {
             matches!(phase, CombatPhase::RangedAndSiege | CombatPhase::Block)
@@ -1396,20 +1396,6 @@ pub(crate) fn movement_over(movement_ended: bool, interacting: bool) -> bool {
 /// Vrai si l'effet se joue à ce moment du combat. Mouvement et Influence ne se jouent plus
 /// (MKUE p. 6, 6.e) ; le mana, toujours (MKUE p. 8, 6).
 pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
-    // Spec #194 (D1, issue #228) : contre un joueur, pas d'effet qui vise un ennemi, l'empêche
-    // d'attaquer ou compte les ennemis.
-    if combat.duel.is_some()
-        && matches!(
-            effect.resolved(),
-            Effect::DestroyEnemy
-                | Effect::DoesNotAttackPerMove
-                | Effect::CancelAttacks(_)
-                | Effect::AttackPerEnemy { .. }
-                | Effect::BlockPerEnemy { .. }
-        )
-    {
-        return false;
-    }
     match effect.resolved() {
         Effect::Move(_)
         | Effect::Influence(_)

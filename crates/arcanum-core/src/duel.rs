@@ -249,11 +249,8 @@ pub(crate) fn duel_targets(state: &GameState) -> Vec<(DuelTarget, u32)> {
     // un élément de l'attaque.
     if !p.units_sit_out() {
         for owned in p.units.iter().filter(|owned| owned.wounds == 0) {
-            let definition = owned.card.unit.definition();
-            let mut resistances = definition.resistances.clone();
-            resistances.extend_from_slice(crate::combat::banner_resistances(p, owned.card));
-            let armor = u32::from(definition.armor)
-                + u32::from(crate::combat::unit_armor_bonus(p, owned.card));
+            let resistances = unit_resistances(state, blocker, owned.card);
+            let armor = unit_armor(state, blocker, owned.card);
             let resists = Element::ALL
                 .into_iter()
                 .filter(|&element| attack.get(element) > 0)
@@ -306,10 +303,58 @@ pub(crate) fn duel_targets(state: &GameState) -> Vec<(DuelTarget, u32)> {
     targets
 }
 
+/// Spec #228 : les changements de l'unité `unit` de `owner` dans le combat en cours.
+pub(crate) fn unit_changes(
+    state: &GameState,
+    owner: PlayerId,
+    unit: UnitCard,
+) -> Option<&DuelUnitChanges> {
+    state
+        .duel
+        .as_ref()?
+        .unit_changes
+        .iter()
+        .find(|changes| changes.owner == owner && changes.unit == unit)
+}
+
+/// Spec #194 (MKUE p. 24, *Units*) : les résistances de l'unité, bannière comprise ; spec #228
+/// (MKUE p. 13, 2) : moins celles perdues dans le combat.
+pub(crate) fn unit_resistances(
+    state: &GameState,
+    owner: PlayerId,
+    unit: UnitCard,
+) -> Vec<Resistance> {
+    let Some(p) = state.player(owner) else {
+        return Vec::new();
+    };
+    let changes = unit_changes(state, owner, unit);
+    if changes.is_some_and(|changes| changes.resistances_lost) {
+        return Vec::new();
+    }
+    let mut resistances = unit.unit.definition().resistances.clone();
+    resistances.extend_from_slice(crate::combat::banner_resistances(p, unit));
+    resistances.sort();
+    resistances.dedup();
+    resistances
+        .retain(|resistance| !changes.is_some_and(|changes| changes.lost.contains(resistance)));
+    resistances
+}
+
+/// L'armure de l'unité, bannière comprise (spec #194), réduite dans le combat, jamais sous 1
+/// (spec #228 ; MKUE p. 13, 2.d).
+pub(crate) fn unit_armor(state: &GameState, owner: PlayerId, unit: UnitCard) -> u32 {
+    let base = u32::from(unit.unit.definition().armor)
+        + state
+            .player(owner)
+            .map_or(0, |p| u32::from(crate::combat::unit_armor_bonus(p, unit)));
+    let reduction = unit_changes(state, owner, unit).map_or(0, |changes| changes.armor_reduction);
+    base.saturating_sub(u32::from(reduction)).max(1).min(base)
+}
+
 /// MKUE p. 13, 2.a : voler un artefact coûte 5 dégâts.
 pub const STEAL_COST: u32 = 5;
 
-fn resists(resistances: &[Resistance], element: Element) -> bool {
+pub(crate) fn resists(resistances: &[Resistance], element: Element) -> bool {
     match element {
         Element::Physical => resistances.contains(&Resistance::Physical),
         Element::Fire => resistances.contains(&Resistance::Fire),

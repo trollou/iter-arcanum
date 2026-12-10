@@ -269,7 +269,9 @@ pub(in crate::engine) fn play_card_events(
     }
     // Spec 054 : Tornade et Désintégration détruisent l'ennemi visé, après les modificateurs
     // posés ; la réputation d'un ennemi errant (spec 040).
-    if effect == Effect::DestroyEnemy {
+    // Spec #228 : contre un joueur, l'unité visée par `Action::OnDuelUnits`.
+    let in_duel = p.combat.as_ref().is_some_and(|combat| combat.duel.is_some());
+    if effect == Effect::DestroyEnemy && !in_duel {
         let Some(enemy) = (match play {
             CardPlay::Cast { enemy, .. } => *enemy,
             _ => None,
