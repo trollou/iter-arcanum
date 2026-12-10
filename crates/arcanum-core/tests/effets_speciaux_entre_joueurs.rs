@@ -494,3 +494,339 @@ fn unit_changes_last_the_duel() {
     assert!(duel.outcome.is_some());
     assert!(duel.unit_changes.is_empty());
 }
+
+// --- Empêcher d'attaquer (MKUE p. 13, 4) ---
+
+/// Le joueur qui doit choisir active la capacité `ability` de son unité `unit`.
+fn activate(state: &GameState, unit: UnitCard, ability: u8) -> GameState {
+    let action = legal(state)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit: activated, ability: a, .. }
+                if *activated == unit && *a == ability)
+        })
+        .unwrap_or_else(|| panic!("{unit:?}, capacité {ability}"));
+    act(state, action)
+}
+
+/// B, défenseur complet, attaque le premier à distance avec Célérité renforcée (Attaque à distance
+/// 3) et ces unités (capacité, mana rouge donné), puis valide ; A pare.
+fn b_ranged_with(state: GameState, units: &[(UnitCard, u8)]) -> GameState {
+    let state = token(&state, B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, arcanum_core::BasicAction::Swiftness);
+    let mut state = played(&state, swiftness, true, 0);
+    for &(unit, ability) in units {
+        state = activate(&token(&state, B, BasicColor::Red), unit, ability);
+    }
+    let state = act(&state, Action::DeclareDuelAttack);
+    assert_eq!(picker(&state), A);
+    state
+}
+
+fn attack_total(state: &GameState) -> Option<u32> {
+    state
+        .duel()
+        .and_then(|duel| duel.attack)
+        .map(|points| points.physical + points.fire + points.ice + points.cold_fire)
+}
+
+fn cancelled(events: &[Event], unit: UnitCard) -> Option<arcanum_core::ElementPoints> {
+    events.iter().find_map(|event| match event {
+        Event::DuelContributionCancelled {
+            unit: cancelled,
+            points,
+            ..
+        } if *cancelled == unit => Some(*points),
+        _ => None,
+    })
+}
+
+// C21 — MKUE p. 13, 4 : Tourbillon retire la part des Arbalétriers ; ils restent épuisés.
+#[test]
+fn whirlwind_cancels_unit_contribution() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let state = b_ranged_with(state, &[(crossbowmen, 1)]);
+    assert_eq!(attack_total(&state), Some(5));
+    let state = token(
+        &drawn(&state, A, spell(Spell::Whirlwind)),
+        A,
+        BasicColor::White,
+    );
+    let whirlwind = against(&state, spell(Spell::Whirlwind), false, 0, &[crossbowmen])
+        .expect("Tourbillon sur les Arbalétriers");
+    let events = events_of(&state, &whirlwind);
+    assert_eq!(cancelled(&events, crossbowmen), Some(physical(2)));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(attack_total(&state), Some(3));
+    assert!(
+        state
+            .units(B)
+            .iter()
+            .any(|owned| owned.card == crossbowmen && !owned.ready)
+    );
+    let events = events_of(&state, &Action::DeclareDuelBlock);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::DuelBlockDeclared { damage: 3, .. }))
+    );
+}
+
+// C22, L4, L5 — MKUE p. 13, 4 ; D2 : seulement en parant, contre une unité qui a contribué, une
+// fois.
+#[test]
+fn prevent_attack_only_while_blocking_a_unit() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let whirlwind = spell(Spell::Whirlwind);
+    // Dans l'étape d'attaque de A.
+    let state = with_units(&duel_on(PLAIN, true), B, &[crossbowmen]);
+    let attacking = token(
+        &drawn(&act(&state, Action::PassDuelAttack), A, whirlwind),
+        A,
+        BasicColor::White,
+    );
+    assert_eq!(picker(&attacking), A);
+    assert_eq!(
+        against(&attacking, whirlwind, false, 0, &[crossbowmen]),
+        None
+    );
+    assert_eq!(plain(&attacking, whirlwind, false, 0), None);
+    // Contre une attaque de cartes seules.
+    let cards_only = token(
+        &drawn(&b_ranged_with(state.clone(), &[]), A, whirlwind),
+        A,
+        BasicColor::White,
+    );
+    assert_eq!(
+        against(&cards_only, whirlwind, false, 0, &[crossbowmen]),
+        None
+    );
+    assert_eq!(plain(&cards_only, whirlwind, false, 0), None);
+    // Une unité déjà annulée.
+    let state = b_ranged_with(state, &[(crossbowmen, 1)]);
+    let state = token(
+        &token(&drawn(&state, A, whirlwind), A, BasicColor::White),
+        A,
+        BasicColor::White,
+    );
+    let state = drawn(&state, A, CardId::new(DeedCard::Spell(Spell::Whirlwind), 2));
+    let first = against(&state, whirlwind, false, 0, &[crossbowmen]).expect("Tourbillon");
+    let state = act(&state, first);
+    assert!(!targeted_units(&state).contains(&crossbowmen));
+}
+
+// C23 — MKUE p. 13, 4 et 2 : Frisson annule et ôte la résistance au Feu ; Frisson fatal, −4.
+#[test]
+fn chill_cancels_and_changes_unit() {
+    let fire_golems = unit(Unit::FireGolems);
+    let state = with_units(&duel_on(PLAIN, true), B, &[fire_golems]);
+    let state = b_ranged_with(state, &[(fire_golems, 1)]);
+    let state = token(&drawn(&state, A, spell(Spell::Chill)), A, BasicColor::Blue);
+    let chill = against(&state, spell(Spell::Chill), false, 0, &[fire_golems]).expect("Frisson");
+    let events = events_of(&state, &chill);
+    assert_eq!(
+        cancelled(&events, fire_golems),
+        Some(arcanum_core::ElementPoints {
+            fire: 4,
+            ..Default::default()
+        })
+    );
+    assert_eq!(
+        affected(&events, fire_golems),
+        vec![DuelUnitChange::ResistanceLost(
+            arcanum_core::Resistance::Fire
+        )]
+    );
+    // La parade (0) contre Célérité, puis la mêlée : A attaque de Feu, le Golem coûte 4.
+    let state = act(&events.iter().fold(state, apply), Action::DeclareDuelBlock);
+    let state = act(&state, assign(DuelTarget::Hero));
+    let state = melee(state);
+    let state = token(&state, A, BasicColor::Red);
+    let (state, versatility) = given(&state, A, arcanum_core::BasicAction::BattleVersatility);
+    let state = played(&state, versatility, true, 2);
+    assert_eq!(cost(&costs_after_declare(&state), fire_golems), Some(4));
+    // Frisson fatal : annulé, armure −4.
+    let state = with_units(&night_duel_on(PLAIN), B, &[fire_golems]);
+    let state = b_ranged_with(state, &[(fire_golems, 1)]);
+    let state = black(
+        &token(&drawn(&state, A, spell(Spell::Chill)), A, BasicColor::Blue),
+        A,
+    );
+    let lethal =
+        against(&state, spell(Spell::Chill), true, 0, &[fire_golems]).expect("Frisson fatal");
+    let events = events_of(&state, &lethal);
+    assert!(cancelled(&events, fire_golems).is_some());
+    assert_eq!(
+        affected(&events, fire_golems),
+        vec![DuelUnitChange::ArmorReduced(4)]
+    );
+}
+
+/// En mêlée, A passe ; B attaque avec ces unités (capacité, mana bleu donné), puis valide.
+fn b_melee_with(state: GameState, units: &[(UnitCard, u8)]) -> GameState {
+    let state = act(&melee(state), Action::PassDuelAttack);
+    assert_eq!(picker(&state), B);
+    let mut state = state;
+    for &(unit, ability) in units {
+        state = activate(&token(&state, B, BasicColor::Blue), unit, ability);
+    }
+    let state = act(&state, Action::DeclareDuelAttack);
+    assert_eq!(picker(&state), A);
+    state
+}
+
+// C4, L2 — MKUE p. 13, 2.b : un effet bleu ne touche pas une unité résistante à la Glace, ni
+// celle qui porte la Bannière de protection.
+#[test]
+fn blue_effect_spares_ice_resistant_unit() {
+    let ice_golems = unit(Unit::IceGolems);
+    let peasants = unit(Unit::Peasants);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(
+        &duel_on(PLAIN, true),
+        B,
+        &[ice_golems, peasants, crossbowmen],
+    );
+    let state = [
+        Event::CardDrawn {
+            player: B,
+            card: banner(),
+        },
+        Event::BannerAssigned {
+            player: B,
+            card: banner(),
+            unit: peasants,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    let state = b_melee_with(state, &[(ice_golems, 1), (peasants, 0), (crossbowmen, 0)]);
+    let state = token(&drawn(&state, A, spell(Spell::Chill)), A, BasicColor::Blue);
+    assert!(against(&state, spell(Spell::Chill), false, 0, &[crossbowmen]).is_some());
+    assert!(!targeted_units(&state).contains(&ice_golems));
+    assert!(!targeted_units(&state).contains(&peasants));
+}
+
+// C24 — MKUE p. 13, 4 et 2.b : les Glaceurs d'Amotep annulent et baissent l'armure, pas sur un
+// Golem de glace.
+#[test]
+fn amotep_freezers_cancel_and_lower() {
+    let freezers = unit(Unit::AmotepFreezers);
+    let ice_golems = unit(Unit::IceGolems);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(PLAIN, true), A, &[freezers]);
+    let state = with_units(&state, B, &[ice_golems, crossbowmen]);
+    let state = b_melee_with(state, &[(ice_golems, 1), (crossbowmen, 0)]);
+    let state = token(&state, A, BasicColor::Blue);
+    let targets: Vec<Vec<UnitCard>> = legal(&state)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::OnDuelUnits { action, units }
+                if matches!(*action, Action::ActivateUnit { unit, .. } if unit == freezers) =>
+            {
+                Some(units)
+            }
+            _ => None,
+        })
+        .collect();
+    assert!(!targets.is_empty());
+    assert!(targets.iter().all(|units| units == &[crossbowmen]));
+    let freeze = legal(&state)
+        .into_iter()
+        .find(
+            |action| matches!(action, Action::OnDuelUnits { units, .. } if units == &[crossbowmen]),
+        )
+        .expect("Glaceurs sur les Arbalétriers");
+    let events = events_of(&state, &freeze);
+    assert_eq!(cancelled(&events, crossbowmen), Some(physical(3)));
+    assert_eq!(
+        affected(&events, crossbowmen),
+        vec![DuelUnitChange::ArmorReduced(3)]
+    );
+}
+
+// C25 — MKUE p. 13, 4 : la Bannière de peur annule une unité, Gloire +1 ; renforcée, jusqu'à 3.
+#[test]
+fn banner_of_fear_cancels_units() {
+    let peasants = unit(Unit::Peasants);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let fire_golems = unit(Unit::FireGolems);
+    let fear = artifact(Artifact::BannerOfFear);
+    let state = with_units(&duel_on(PLAIN, true), A, &[peasants]);
+    let state = with_units(&state, B, &[crossbowmen, fire_golems]);
+    let state = [
+        Event::CardDrawn {
+            player: A,
+            card: fear,
+        },
+        Event::BannerAssigned {
+            player: A,
+            card: fear,
+            unit: peasants,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    let state = b_ranged_with(state, &[(crossbowmen, 1), (fire_golems, 1)]);
+    let banner = legal(&state)
+        .into_iter()
+        .find(|action| match action {
+            Action::OnDuelUnits { action, units } => {
+                matches!(**action, Action::UseBanner { unit, .. } if unit == peasants)
+                    && units == &[crossbowmen]
+            }
+            _ => false,
+        })
+        .expect("Bannière de peur sur les Arbalétriers");
+    let events = events_of(&state, &banner);
+    assert_eq!(cancelled(&events, crossbowmen), Some(physical(2)));
+    assert!(events.contains(&Event::FameGained { player: A, fame: 1 }));
+    let after = events.iter().fold(state.clone(), apply);
+    assert!(
+        after
+            .units(A)
+            .iter()
+            .any(|owned| owned.card == peasants && !owned.ready)
+    );
+    assert_eq!(attack_total(&after), Some(7));
+    // Renforcée, de la main : les deux unités.
+    let other = CardId::new(DeedCard::Artifact(Artifact::BannerOfFear), 2);
+    let state = drawn(&state, A, other);
+    let strong = against(&state, other, true, 0, &[crossbowmen, fire_golems])
+        .expect("Bannière de peur renforcée");
+    let state = act(&state, strong);
+    assert_eq!(attack_total(&state), Some(3));
+}
+
+// C26 — MKUE p. 13, 4 ; spec 057 : Ailes de la nuit, une unité gratuite, la deuxième pour 1
+// Mouvement.
+#[test]
+fn wings_of_night_cancel_units_for_move() {
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let fire_golems = unit(Unit::FireGolems);
+    let wings = spell(Spell::WingsOfWind);
+    let state = with_units(&night_duel_on(PLAIN), B, &[crossbowmen, fire_golems]);
+    let state = b_ranged_with(state, &[(crossbowmen, 1), (fire_golems, 1)]);
+    let state = black(&token(&drawn(&state, A, wings), A, BasicColor::White), A);
+    assert!(against(&state, wings, true, 0, &[crossbowmen]).is_some());
+    assert_eq!(
+        against(&state, wings, true, 0, &[crossbowmen, fire_golems]),
+        None
+    );
+    // État posé : 1 point de Mouvement.
+    let card = state.hand(A)[0];
+    let state = apply(
+        state,
+        &Event::CardPlayed {
+            player: A,
+            card,
+            play: CardPlay::Sideways(SidewaysEffect::Move),
+            effect: arcanum_core::Effect::Move(1),
+        },
+    );
+    let both = against(&state, wings, true, 0, &[crossbowmen, fire_golems]).expect("les deux");
+    let state = act(&state, both);
+    assert_eq!(attack_total(&state), Some(3));
+    assert_eq!(state.move_points(A), 0);
+}

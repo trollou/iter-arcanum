@@ -12,7 +12,7 @@ Une seule PR (#238). Deux fils : **fil 1**, étapes 1 à 6 (moteur, persistance)
 
 Contrôle : C28 (cibles proposées) se lit dans les actions légales `Action::OnDuelUnits` ; C29 et C30 dans
 `DuelView::units` et `DuelView::contributions` (étape 6) ; C31 dans `DuelRecord::UnitAffected` et
-`DuelRecord::ContributionCancelled` (étapes 1 et 3).
+`DuelRecord::ContributionCancelled` (étapes 1 et 2).
 
 ## Forme retenue pour la cible
 
@@ -26,9 +26,9 @@ nouveaux événements sont de nouvelles variantes : format compatible, empreinte
 
 | # | Étape | Cas | Rouge attendu | Fichiers | Isolée ? | Modèle |
 |---|---|---|---|---|---|---|
-| 1 | Viser une unité : action enveloppe, changements des unités, coût des dégâts, durée | C1 à C11 | C1 : aucune action `OnDuelUnits` proposée | `duel.rs`, `duel_effect.rs`, `engine/{legal,decide,apply}/duel*.rs`, `combat.rs` | non | fil principal |
-| 2 | Unité fortifiée | C12, C13 | C12 : 6 → 3 au lieu de 1 | idem | non | fil principal |
-| 3 | Empêcher d'attaquer : contributions, annulation | C21 à C26 | C21 : l'attaque reste à 5 | idem, `apply/units.rs` | non | fil principal |
+| 1 | Viser une unité : action enveloppe, changements des unités, coût des dégâts, durée | C1 à C3, C5 à C11 | C1 : aucune action `OnDuelUnits` proposée | `duel.rs`, `duel_effect.rs`, `engine/{legal,decide,apply}/duel*.rs`, `combat.rs` | non | fil principal |
+| 2 | Empêcher d'attaquer : contributions, annulation (C4 en dépend : Frisson ne se joue qu'en parant) | C4, C21 à C26 | C21 : aucune cible proposée | idem, `apply/units.rs` | non | fil principal |
+| 3 | Unité fortifiée (C13 en dépend de l'étape 2) | C12, C13 | C13 : les Illusionnistes visent une unité fortifiée | idem | non | fil principal |
 | 4 | Parade : l'ennemi paré, parade réussie | C14 à C17 | C14 : armure 4 | idem, `apply/cards.rs` | non | fil principal |
 | 5 | Nombre d'ennemis, mana de l'attaque | C18 à C20 | C18 : 5 au lieu de 11 | idem, `engine/events/cards.rs` | non | fil principal |
 | 6 | Vue, empreinte du format, glossaire, architecture, index | C27 | C27 : `DuelView::units` vide | `view.rs`, `arcanum-persistance`, docs | non | fil principal |
