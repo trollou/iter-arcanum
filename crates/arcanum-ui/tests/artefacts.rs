@@ -868,9 +868,20 @@ fn round_end_window_reclaims_banners() {
     );
 }
 
+/// Les valeurs des boutons de capacité de l'unité (spec 073), dans l'ordre.
+fn effect_values(line: &UnitLine) -> Vec<String> {
+    line.effects
+        .iter()
+        .map(|button| match &button.face {
+            arcanum_ui::EffectFace::Icon(value) => value.value.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect()
+}
+
 // Issue #208 — carte ; Compendium, *Miscellaneous* S12 : l'unité porteuse de la Bannière de gloire
-// montre son Armure +1, le +1 sur ses capacités d'Attaque ou de Parade, et le choix de la
-// capacité nomme les valeurs bonifiées.
+// montre son Armure +1 et ses Attaques et Parades +1 (le bonus en infobulle) ; le choix de la
+// capacité et l'assignation des dégâts nomment les valeurs bonifiées.
 #[test]
 fn unit_shows_glory_banner_bonus() {
     let catalog = french();
@@ -883,7 +894,7 @@ fn unit_shows_glory_banner_bonus() {
     };
     let before = unit_line(&screen_of(&decor.state(), &catalog), golems);
     assert_eq!(before.armor.value, "3");
-    assert_eq!(before.abilities[0].label, "Attaque ou Parade 2");
+    assert_eq!(effect_values(&before), ["2", "2", "4", "4"]);
     let state = done(
         &decor.fighting(),
         Action::AssignBanner {
@@ -895,11 +906,12 @@ fn unit_shows_glory_banner_bonus() {
     let state = done(&blocks, declare_block(prowlers()));
     let line = unit_line(&screen_of(&state, &catalog), golems);
     assert_eq!(line.armor.value, "4");
-    assert_eq!(line.abilities[0].label, "Attaque ou Parade 2 (+1)");
-    // La Parade de feu payée en mana a aussi son +1 ; pas les capacités sans points.
-    assert_eq!(
-        line.abilities[1].label,
-        "(mana <red>rouge</red>) Parade de feu 4 (+1)"
+    // La Parade de feu et la Parade de glace payées en mana ont aussi leur +1.
+    assert_eq!(effect_values(&line), ["3", "3", "5", "5"]);
+    assert!(
+        line.effects[1].tooltip.contains("dont +1 de bonus"),
+        "{}",
+        line.effects[1].tooltip
     );
     let mode = ScreenMode::ChoosingUnitAbility {
         unit: golems,

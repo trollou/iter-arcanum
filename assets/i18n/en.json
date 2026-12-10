@@ -1618,7 +1618,7 @@
     "spent": "Spent",
     "wounded": "Wounded ({wounds})",
     "unsupported": "not available yet",
-    "bonus": "{ability} (+{bonus})",
+    "bonus": "including +{bonus} bonus (banner, effect this turn)",
     "recruit": "Recruit: {name} ({cost})",
     "disband_prompt": "Choose a Unit to disband",
     "disband": "Disband",
