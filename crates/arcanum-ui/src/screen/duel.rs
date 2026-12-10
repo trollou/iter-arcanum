@@ -63,6 +63,25 @@ pub struct DuelScreen {
     pub outcome: Option<String>,
     /// « Assommé : 5 Blessures reçues dans ce combat. », pour le joueur de l'écran.
     pub knocked_out: Option<String>,
+    /// MAQUETTE #252 (jamais fusionnée) : le nouvel écran, textes en dur.
+    pub mock: DuelMock,
+}
+
+/// MAQUETTE #252 : ce que dessine le nouvel écran.
+#[derive(Clone, Debug, PartialEq, Eq, Default)]
+pub struct DuelMock {
+    pub phases: Vec<super::combat::PhaseStep>,
+    pub passed: Option<String>,
+    pub action: String,
+    pub button: Option<Button>,
+    /// 0 : agresseur, 1 : défenseur.
+    pub acting: Option<usize>,
+    pub fighter_lines: Vec<Vec<String>>,
+    pub block_lines: Vec<String>,
+    /// Libellé, infobulle, commande, fait.
+    pub rows: Vec<(String, String, Option<Command>, bool)>,
+    pub history: Vec<(String, Vec<String>)>,
+    pub result: Option<(String, Vec<String>)>,
 }
 
 /// Une colonne : le joueur, son armure et ses unités.
@@ -324,7 +343,517 @@ pub(super) fn duel_screen(
                 &[("limit", &view.hand_limit.to_string())],
             )
         }),
+        mock: mock(view, duel, legal_actions, catalog),
     })
+}
+
+// ------------------------------------------------------------------ MAQUETTE #252
+
+fn mock(view: &PlayerView, duel: &DuelView, legal: &[Action], catalog: &Catalog) -> DuelMock {
+    use super::combat::{PhaseStep, StepState};
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let actions = Actions { legal, catalog };
+    let ended = duel.outcome.is_some();
+    let blocker = blocker_of(duel);
+    let acting = if duel.step == DuelStep::Block {
+        blocker
+    } else {
+        duel.attacker
+    };
+    let other = opponent_of(duel, acting);
+    let state = |index: usize| {
+        let current = if ended {
+            2
+        } else if duel.phase == DuelPhase::Ranged {
+            0
+        } else {
+            1
+        };
+        match index.cmp(&current) {
+            std::cmp::Ordering::Less => StepState::Done,
+            std::cmp::Ordering::Equal => StepState::Current,
+            std::cmp::Ordering::Greater => StepState::Upcoming,
+        }
+    };
+    let phases = ["Distance et siège", "Mêlée", "Issue"]
+        .iter()
+        .enumerate()
+        .map(|(index, label)| PhaseStep {
+            label: (*label).to_string(),
+            state: state(index),
+        })
+        .collect();
+    let last_pass = duel.history.iter().rev().find_map(|record| match record {
+        DuelRecord::Pass { player } => Some(*player),
+        _ => None,
+    });
+    let passed = (duel.passes == 1 && !ended)
+        .then(|| last_pass.map(|player| format!("{} a passé", name(player))))
+        .flatten();
+    let attack_now = duel.attack.map(total).unwrap_or(0);
+    let action = if ended {
+        String::new()
+    } else {
+        let text = match duel.step {
+            DuelStep::Attack if duel.phase == DuelPhase::Melee => {
+                "attaquez, ou passez.".to_string()
+            }
+            DuelStep::Attack if duel.siege_only => format!(
+                "attaquez de siège seulement ({} est fortifié), ou passez.",
+                name(other)
+            ),
+            DuelStep::Attack => "attaquez à distance ou de siège, ou passez.".to_string(),
+            DuelStep::Block => format!(
+                "parez l'attaque de {} ({}), ou ne parez pas.",
+                name(other),
+                attack_line(duel, catalog).unwrap_or_default()
+            ),
+            DuelStep::Damage if duel.phase == DuelPhase::Melee => format!(
+                "assignez {} dégât(s) : blessures, vol d'un artefact ou repousser.",
+                duel.damage
+            ),
+            DuelStep::Damage => format!(
+                "assignez {} dégât(s) à {} ou à ses unités.",
+                duel.damage,
+                name(other)
+            ),
+            DuelStep::Attendance => String::new(),
+        };
+        format!("{} : {text}", name(acting))
+    };
+    let button = if duel.step == DuelStep::Damage && !ended {
+        actions
+            .position(&Action::EndDuelDamage)
+            .map(|index| Button {
+                label: catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
+                command: Command::Play(index),
+                shortcut: None,
+            })
+    } else {
+        resolve_button(duel, &actions, catalog).map(|mut button| {
+            if duel.passes == 1 && button.label == catalog.text("duel.pass") {
+                button.label = match duel.phase {
+                    DuelPhase::Ranged => "Passer (fin des attaques à distance)".to_string(),
+                    DuelPhase::Melee => "Passer (fin du combat : nul)".to_string(),
+                };
+            }
+            button
+        })
+    };
+    // Blessures reçues par joueur.
+    let mut wounds = [0u32; 2];
+    let mut exchange_attacker = duel.defender;
+    for record in &duel.history {
+        match *record {
+            DuelRecord::Attack { attacker, .. } => exchange_attacker = attacker,
+            DuelRecord::Pass { player } => exchange_attacker = opponent_of(duel, player),
+            DuelRecord::Damage {
+                target: DuelTarget::Hero,
+                ..
+            } => {
+                let hit = opponent_of(duel, exchange_attacker);
+                wounds[usize::from(hit == duel.defender)] += 1;
+            }
+            _ => {}
+        }
+    }
+    let fighter_lines = [duel.aggressor, duel.defender]
+        .into_iter()
+        .enumerate()
+        .map(|(index, player)| {
+            let mut lines = Vec::new();
+            if player == duel.defender {
+                lines.push(catalog.text(match duel.attendance {
+                    Some(arcanum_core::Attendance::Partial) => "duel.partial",
+                    _ => "duel.full",
+                }));
+            } else {
+                lines.push("Agresseur".to_string());
+            }
+            let (fame, level, hand) = if player == view.player {
+                (view.fame, view.level, view.hand.len())
+            } else {
+                view.opponents
+                    .iter()
+                    .find(|other| other.player == player)
+                    .map_or((0, 0, 0), |other| {
+                        (other.fame, other.level, other.hand_size)
+                    })
+            };
+            lines.push(format!("Gloire {fame} · niveau {level}"));
+            lines.push(format!("Main : {hand}"));
+            lines.push(format!("Blessures reçues : {}", wounds[index]));
+            lines
+        })
+        .collect();
+    // Parade.
+    let mut block_lines = Vec::new();
+    if duel.step == DuelStep::Block && !ended {
+        let (block, reduction) = duel
+            .block_in_progress
+            .map_or((0, 0), |block| (block.total, block.reduction));
+        let left = attack_now.saturating_sub(reduction);
+        if block > 0 {
+            block_lines.push(if left == 0 {
+                format!("Votre parade {block} : attaque entièrement parée.")
+            } else if reduction < block {
+                format!(
+                    "Votre parade {block} compte pour {reduction} : l'attaque passe de {attack_now} à {left}."
+                )
+            } else {
+                format!("Votre parade {block} : l'attaque passe de {attack_now} à {left}.")
+            });
+        }
+        if left == 0 {
+            block_lines.push("Si vous validez : aucun dégât.".to_string());
+        } else {
+            let armor = u32::from(view.armor).max(1);
+            let units = if view.units.is_empty() {
+                ""
+            } else {
+                ", ou blesser une de vos unités"
+            };
+            block_lines.push(format!(
+                "Si vous validez : {left} dégât(s) ; {} pourra vous infliger jusqu'à {} Blessure(s) (armure {armor}){units}.",
+                name(other),
+                left / armor
+            ));
+            if duel.phase == DuelPhase::Melee {
+                block_lines.push(format!(
+                    "En mêlée, {} pourra aussi vous repousser ou voler un de vos artefacts (5).",
+                    name(other)
+                ));
+            }
+        }
+    }
+    // Cibles en liste fixe.
+    let mut rows = Vec::new();
+    if duel.step == DuelStep::Damage && !ended {
+        let armor = duel
+            .targets
+            .iter()
+            .find(|target| target.target == DuelTarget::Hero)
+            .map_or(0, |target| target.cost);
+        // Les cibles prises dans l'échange, lues dans l'historique depuis la dernière parade.
+        let since = duel
+            .history
+            .iter()
+            .rposition(|record| matches!(record, DuelRecord::Block { .. }))
+            .map_or(0, |index| index + 1);
+        let done: Vec<DuelTarget> = duel.history[since..]
+            .iter()
+            .filter_map(|record| match record {
+                DuelRecord::Damage { target, .. } => Some(*target),
+                _ => None,
+            })
+            .filter(|target| *target != DuelTarget::Hero)
+            .collect();
+        let mut all: Vec<(DuelTarget, u32, bool)> = duel
+            .targets
+            .iter()
+            .map(|target| (target.target, target.cost, target.affordable))
+            .collect();
+        for target in done {
+            let cost = match target {
+                DuelTarget::Unit(unit) => u32::from(unit.unit.definition().armor),
+                _ => 5,
+            };
+            all.push((target, cost, false));
+        }
+        all.sort_by_key(|(target, ..)| match target {
+            DuelTarget::Hero => 0,
+            DuelTarget::Unit(_) => 1,
+            DuelTarget::Artifact(_) => 2,
+            DuelTarget::PushBack(_) => 3,
+        });
+        for (target, cost, affordable) in all {
+            let taken = !duel.targets.iter().any(|seen| seen.target == target);
+            let (label, tip) = match target {
+                DuelTarget::Hero => (
+                    format!("{} (héros) : 1 Blessure · {cost}", name(blocker)),
+                    format!("{armor} dégâts par Blessure (armure {armor})."),
+                ),
+                DuelTarget::Unit(unit) => (
+                    format!(
+                        "{} : 1 Blessure · {cost}",
+                        catalog.text(unit.unit.label_key())
+                    ),
+                    format!("Armure {}.", unit.unit.definition().armor),
+                ),
+                DuelTarget::Artifact(card) => (
+                    format!("{} : voler · 5", card_name(card, catalog)),
+                    "La carte de l'artefact au survol.".to_string(),
+                ),
+                DuelTarget::PushBack(hex) => (
+                    format!("Repousser : {} · {cost}", place_name(view, hex, catalog)),
+                    format!(
+                        "{} va sur la case voisine : {}. Le combat finit : vous l'emportez, +{} gloire.",
+                        name(blocker),
+                        place_name(view, hex, catalog),
+                        0
+                    ),
+                ),
+            };
+            let command = actions
+                .position(&Action::AssignDuelDamage { target })
+                .filter(|_| affordable && !taken)
+                .map(Command::Play);
+            rows.push((label, tip, command, taken));
+        }
+    }
+    DuelMock {
+        phases,
+        passed,
+        action,
+        button,
+        acting: (!ended).then_some(usize::from(acting == duel.defender)),
+        fighter_lines,
+        block_lines,
+        rows,
+        history: mock_history(view, duel, catalog),
+        result: duel
+            .outcome
+            .map(|winner| mock_result(view, duel, winner, &wounds, catalog)),
+    }
+}
+
+fn mock_points(points: ElementPoints) -> String {
+    ELEMENTS
+        .iter()
+        .filter(|&&element| points.get(element) > 0)
+        .map(|&element| {
+            let amount = points.get(element);
+            match element {
+                Element::Physical => format!("{amount}"),
+                Element::Fire => format!("{amount} de feu"),
+                Element::Ice => format!("{amount} de glace"),
+                Element::ColdFire => format!("{amount} de feu glacial"),
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" + ")
+}
+
+fn mock_history(
+    view: &PlayerView,
+    duel: &DuelView,
+    catalog: &Catalog,
+) -> Vec<(String, Vec<String>)> {
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let mut sections: Vec<(String, Vec<String>)> = Vec::new();
+    let mut opening = Vec::new();
+    let mut phase = DuelPhase::Ranged;
+    let mut attacker = duel.defender;
+    let mut pending_pass: Option<PlayerId> = None;
+    let push = |sections: &mut Vec<(String, Vec<String>)>, title: &str, line: String| {
+        if sections.last().is_none_or(|(last, _)| last != title) {
+            sections.push((title.to_string(), Vec::new()));
+        }
+        if let Some((_, lines)) = sections.last_mut() {
+            lines.push(line);
+        }
+    };
+    let title_of = |phase: DuelPhase| match phase {
+        DuelPhase::Ranged => "Attaques à distance et de siège",
+        DuelPhase::Melee => "Attaques de mêlée",
+    };
+    for record in &duel.history {
+        if !matches!(record, DuelRecord::Pass { .. })
+            && let Some(player) = pending_pass.take()
+        {
+            push(
+                &mut sections,
+                title_of(phase),
+                format!("{} passe", name(player)),
+            );
+        }
+        match *record {
+            DuelRecord::Attended { player, full } => opening.push(format!(
+                "{} choisit la défense {}",
+                name(player),
+                if full { "complète" } else { "partielle" }
+            )),
+            DuelRecord::Attack {
+                attacker: who,
+                phase: at,
+                points,
+            } => {
+                attacker = who;
+                let line = match at {
+                    DuelPhase::Ranged => {
+                        format!("{} attaque à distance : {}", name(who), mock_points(points))
+                    }
+                    DuelPhase::Melee => format!("{} attaque : {}", name(who), mock_points(points)),
+                };
+                push(&mut sections, title_of(phase), line);
+            }
+            DuelRecord::Pass { player } => {
+                attacker = opponent_of(duel, player);
+                if let Some(first) = pending_pass.take() {
+                    let line = match phase {
+                        DuelPhase::Ranged => format!(
+                            "{} et {} passent : fin des attaques à distance",
+                            name(first),
+                            name(player)
+                        ),
+                        DuelPhase::Melee => format!(
+                            "{} et {} passent : fin du combat, nul",
+                            name(first),
+                            name(player)
+                        ),
+                    };
+                    push(&mut sections, title_of(phase), line);
+                    phase = DuelPhase::Melee;
+                } else {
+                    pending_pass = Some(player);
+                }
+            }
+            DuelRecord::Block {
+                blocker,
+                total,
+                reduction,
+                damage,
+            } => {
+                let who = name(blocker);
+                let line = if total == 0 {
+                    format!("{who} ne pare pas : {damage} dégât(s)")
+                } else if damage == 0 && reduction < total {
+                    format!(
+                        "{who} pare {total}, qui compte pour {reduction} : attaque entièrement parée"
+                    )
+                } else if damage == 0 {
+                    format!("{who} pare {total} : attaque entièrement parée")
+                } else if reduction < total {
+                    format!("{who} pare {total}, qui compte pour {reduction} : reste {damage}")
+                } else {
+                    format!("{who} pare {total} : reste {damage}")
+                };
+                push(&mut sections, title_of(phase), line);
+            }
+            DuelRecord::Damage { target, cost } => {
+                let hit = opponent_of(duel, attacker);
+                let line = match target {
+                    DuelTarget::Hero => format!(
+                        "{} blesse {} ({cost} dégâts) : 1 Blessure",
+                        name(attacker),
+                        name(hit)
+                    ),
+                    DuelTarget::Unit(unit) => format!(
+                        "{} blesse une unité de {} : {} ({cost} dégâts)",
+                        name(attacker),
+                        name(hit),
+                        catalog.text(unit.unit.label_key())
+                    ),
+                    DuelTarget::Artifact(card) => format!(
+                        "{} vole un artefact à {} : {} (5 dégâts)",
+                        name(attacker),
+                        name(hit),
+                        card_name(card, catalog)
+                    ),
+                    DuelTarget::PushBack(hex) => format!(
+                        "{} repousse {} : {} ({cost} dégâts)",
+                        name(attacker),
+                        name(hit),
+                        place_name(view, hex, catalog)
+                    ),
+                };
+                push(&mut sections, title_of(phase), line);
+            }
+            DuelRecord::DamageLost { lost } => {
+                push(
+                    &mut sections,
+                    title_of(phase),
+                    format!("{lost} dégât(s) perdu(s)"),
+                );
+            }
+            DuelRecord::UnitAffected { .. } | DuelRecord::ContributionCancelled { .. } => {
+                if let Some(line) = unit_record_line(record, catalog) {
+                    push(&mut sections, title_of(phase), line);
+                }
+            }
+            DuelRecord::Ended { winner, .. } => {
+                let line = match winner {
+                    Some(_) => outcome_line(view, duel, winner, catalog),
+                    None => outcome_line(view, duel, None, catalog),
+                };
+                push(&mut sections, "Issue", line);
+            }
+        }
+    }
+    if let Some(player) = pending_pass {
+        push(
+            &mut sections,
+            title_of(phase),
+            format!("{} passe", name(player)),
+        );
+    }
+    if !opening.is_empty() {
+        sections.insert(0, (String::new(), opening));
+    }
+    sections
+}
+
+fn mock_result(
+    view: &PlayerView,
+    duel: &DuelView,
+    winner: Option<PlayerId>,
+    wounds: &[u32; 2],
+    catalog: &Catalog,
+) -> (String, Vec<String>) {
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let title = winner.map_or("Nul".to_string(), |winner| {
+        format!("{} l'emporte", name(winner))
+    });
+    let mut lines = Vec::new();
+    let fame = duel.history.iter().find_map(|record| match record {
+        DuelRecord::Ended { fame, .. } => Some(*fame),
+        _ => None,
+    });
+    if let (Some(winner), Some(fame)) = (winner, fame) {
+        lines.push(format!("{} : +{fame} gloire", name(winner)));
+    }
+    for (index, player) in [duel.aggressor, duel.defender].into_iter().enumerate() {
+        lines.push(match wounds[index] {
+            0 => format!("{} : aucune Blessure", name(player)),
+            count => format!("{} : {count} Blessure(s) reçue(s)", name(player)),
+        });
+    }
+    let mut attacker = duel.defender;
+    for record in &duel.history {
+        match *record {
+            DuelRecord::Attack { attacker: who, .. } => attacker = who,
+            DuelRecord::Pass { player } => attacker = opponent_of(duel, player),
+            DuelRecord::Damage { target, .. } => {
+                let hit = opponent_of(duel, attacker);
+                match target {
+                    DuelTarget::Unit(unit) => lines.push(format!(
+                        "Unité blessée : {} ({})",
+                        catalog.text(unit.unit.label_key()),
+                        name(hit)
+                    )),
+                    DuelTarget::Artifact(card) => lines.push(format!(
+                        "Artefact volé par {} : {}",
+                        name(attacker),
+                        card_name(card, catalog)
+                    )),
+                    DuelTarget::PushBack(hex) => lines.push(format!(
+                        "{} part sur la case voisine : {}",
+                        name(hit),
+                        place_name(view, hex, catalog)
+                    )),
+                    DuelTarget::Hero => {}
+                }
+            }
+            _ => {}
+        }
+    }
+    if winner.is_none() {
+        lines.push(format!(
+            "{} revient sur sa case de départ",
+            name(duel.aggressor)
+        ));
+    }
+    (title, lines)
 }
 
 const ELEMENTS: [Element; 4] = [
