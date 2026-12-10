@@ -238,6 +238,58 @@ pub struct PlayerView {
     /// qui a annoncé la fin de la manche en cours (MKUE p. 6, 3).
     pub player_names: Vec<String>,
     pub round_announced_by: Option<PlayerId>,
+    /// Spec #194 (C34), public : le combat entre joueurs en cours, ou fini dans ce tour.
+    pub duel: Option<DuelView>,
+    /// Spec #194 (C42) : le jeton d'ordre du tour du joueur retourné (il passera son prochain tour).
+    pub round_order_flipped: bool,
+}
+
+/// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelView {
+    pub aggressor: PlayerId,
+    pub defender: PlayerId,
+    pub hex: Hex,
+    pub attendance: Option<crate::Attendance>,
+    pub phase: crate::DuelPhase,
+    pub step: crate::DuelStep,
+    /// Le joueur qui attaque dans l'échange en cours.
+    pub attacker: PlayerId,
+    /// L'attaque en cours de l'attaquant, par élément, avant validation.
+    pub attack_in_progress: Option<crate::ElementPoints>,
+    /// L'attaque validée de l'échange, par élément.
+    pub attack: Option<crate::ElementPoints>,
+    /// À distance, l'attaquant n'a que le siège (MKUE p. 12, 3.a ; C40).
+    pub siege_only: bool,
+    /// La parade en cours du pareur : inefficaces avant division, efficaces, total et réduction.
+    pub block_in_progress: Option<DuelBlockView>,
+    /// La parade validée de l'échange.
+    pub block: Option<crate::DuelBlock>,
+    /// Les dégâts restants à assigner.
+    pub damage: u32,
+    /// Les cibles des dégâts, à l'étape d'assignation.
+    pub targets: Vec<DuelTargetView>,
+    pub passes: u8,
+    pub history: Vec<crate::DuelRecord>,
+    /// Une fois fini : le vainqueur, ou `None` pour un nul.
+    pub outcome: Option<Option<PlayerId>>,
+}
+
+/// Spec #194 : la parade en cours contre un joueur (C38).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DuelBlockView {
+    pub halved: u32,
+    pub full: u32,
+    pub total: u32,
+    pub reduction: u32,
+}
+
+/// Spec #194 : une cible des dégâts et son coût ; abordable avec les dégâts restants (C39).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct DuelTargetView {
+    pub target: crate::DuelTarget,
+    pub cost: u32,
+    pub affordable: bool,
 }
 
 /// Un autre joueur tel que le joueur le voit (spec #191, C23) : ce qui est sur la table, et le
@@ -261,6 +313,8 @@ pub struct OpponentView {
     pub discard_size: usize,
     /// La fin de la manche annoncée, ce joueur a joué son dernier tour (MKUE p. 6, 3).
     pub last_turn_played: bool,
+    /// Spec #194 (C42) : son jeton d'ordre du tour retourné.
+    pub round_order_flipped: bool,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -549,7 +603,14 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         round_announced_by: state.round_announced_by(),
+        duel: duel_view(state),
+        round_order_flipped: false,
     }
+}
+
+/// Spec #194 (C34) : le combat entre joueurs, public.
+fn duel_view(_state: &GameState) -> Option<DuelView> {
+    None
 }
 
 /// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
@@ -573,6 +634,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             deck_size: state.deck(other).len(),
             discard_size: state.discard_pile(other).len(),
             last_turn_played: state.last_turn_played(other),
+            round_order_flipped: false,
         })
         .collect()
 }

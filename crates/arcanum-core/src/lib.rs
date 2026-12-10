@@ -118,4 +118,6 @@ pub use unit::{
     UnitDefinition, UnitRank,
 };
 pub use view::ForcedWithdrawalPreview;
-pub use view::{DummyView, OpponentView, PlayerView, view};
+pub use view::{
+    DuelBlockView, DuelTargetView, DuelView, DummyView, OpponentView, PlayerView, view,
+};

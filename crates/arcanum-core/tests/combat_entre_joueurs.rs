@@ -9,6 +9,7 @@ use arcanum_core::{
 };
 use arcanum_core::{Artifact, CommonCard, DuelTarget, Offer, Unit, UnitCard};
 use arcanum_core::{BasicColor, DuelPhase, ElementPoints, Enemy, EnemyToken, ManaColor, Skill};
+use arcanum_core::{DuelStep, DuelTargetView, view};
 
 const A: PlayerId = PlayerId(0);
 const B: PlayerId = PlayerId(1);
@@ -1108,4 +1109,84 @@ fn flipped_defender_cannot_be_attacked() {
             .iter()
             .any(|event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == A))
     );
+}
+
+// --- Non-retour et vue ---
+
+// C33 — MKUE p. 5, 2 : chaque fois que la décision passe à l'autre joueur.
+#[test]
+fn duel_steps_block_undo() {
+    let state = b_ranged_three();
+    let (state, determination) = given(&state, A, BasicAction::Determination);
+    let action = play_card(&state, determination, false, 1).expect("Détermination");
+    // La parade de A se reprend jusqu'à sa validation.
+    assert!(!events_of(&state, &action).iter().any(Event::blocks_undo));
+    let state = act(&state, action);
+    assert!(
+        events_of(&state, &Action::DeclareDuelBlock)
+            .iter()
+            .any(Event::blocks_undo)
+    );
+    for event in [
+        Event::DuelStarted {
+            aggressor: A,
+            defender: B,
+            hex: PLAIN,
+            from: PORTAL,
+        },
+        Event::DuelAttended {
+            player: B,
+            full: true,
+        },
+        Event::DuelAttackDeclared {
+            attacker: B,
+            points: physical(3),
+        },
+        Event::DuelPassed { player: B },
+        Event::DuelDamageEnded { lost: 0 },
+        Event::DuelEnded { winner: None },
+    ] {
+        assert!(event.blocks_undo(), "{event:?}");
+    }
+}
+
+// C34 — Information cachée : le combat se voit de chacun.
+#[test]
+fn view_shows_duel() {
+    let state = token(&b_hits_a(false), B, BasicColor::White);
+    for viewer in [A, B] {
+        let shown = view(&state, viewer).duel.expect("combat dans la vue");
+        assert_eq!((shown.aggressor, shown.defender, shown.attacker), (A, B, B));
+        assert_eq!(shown.step, DuelStep::Damage);
+        assert_eq!(shown.attack, Some(physical(3)));
+        assert_eq!(shown.damage, 3);
+        assert_eq!(
+            shown.targets.first(),
+            Some(&DuelTargetView {
+                target: DuelTarget::Hero,
+                cost: 2,
+                affordable: true,
+            })
+        );
+    }
+    // La parade en cours, avec sa réduction (à distance, la moitié).
+    let state = b_ranged_three();
+    let (state, determination) = given(&state, A, BasicAction::Determination);
+    let state = played(&state, determination, false, 1);
+    let block = view(&state, B)
+        .duel
+        .and_then(|duel| duel.block_in_progress)
+        .expect("parade en cours");
+    assert_eq!((block.total, block.reduction), (2, 1));
+    // Le jeton retourné, pour soi et pour les autres.
+    let state = duel_on(PLAIN, true);
+    assert!(view(&state, B).round_order_flipped);
+    assert!(
+        view(&state, A)
+            .opponents
+            .iter()
+            .any(|other| other.player == B && other.round_order_flipped)
+    );
+    let state = act(&duel_on(KEEP, true), Action::PassDuelAttack);
+    assert!(view(&state, A).duel.is_some_and(|duel| duel.siege_only));
 }
