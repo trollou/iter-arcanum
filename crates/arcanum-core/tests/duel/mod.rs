@@ -155,7 +155,11 @@ pub fn given(state: &GameState, player: PlayerId, action: BasicAction) -> (GameS
 
 /// La campagne 3 en 2A, sa forteresse conquise par B, B dedans ; A à côté, deck en main.
 pub fn keep_of_b() -> GameState {
-    let state = start(Scenario::blitz_conquest());
+    keep_of_b_from(start(Scenario::blitz_conquest()))
+}
+
+/// Comme `keep_of_b`, à partir de la partie `state` déjà démarrée.
+pub fn keep_of_b_from(state: GameState) -> GameState {
     let events = [
         Event::TileRevealed {
             tile: TileId::Countryside(3),
@@ -181,7 +185,11 @@ pub const GLADE: Hex = Hex::new(0, -3);
 /// État posé : la campagne 3 révélée, B sur `hex` (son tour d'avant fini là), A l'y rejoint et
 /// l'attaque.
 pub fn attacked_on(hex: Hex) -> GameState {
-    let state = keep_of_b();
+    attacked_on_from(keep_of_b(), hex)
+}
+
+/// A attaque B sur `hex`, à partir de la partie `state` posée par `keep_of_b_from`.
+pub fn attacked_on_from(state: GameState, hex: Hex) -> GameState {
     let state = apply(placed(&state, B, hex), &Event::TurnEnded { player: B });
     let state = placed(&state, A, hex);
     act(&state, attack_b())
