@@ -153,9 +153,13 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             sync_combats(state);
         }
         Event::DuelEnded { winner } => {
+            // La Gloire du vainqueur, calculée comme `decide` avant que `FameGained` la change.
+            let fame = winner.zip(state.duel.as_ref()).map_or(0, |(winner, duel)| {
+                crate::duel::winner_fame(state, winner, duel.opponent(winner))
+            });
             if let Some(duel) = state.duel.as_mut() {
                 duel.outcome = Some(winner);
-                duel.history.push(DuelRecord::Ended { winner });
+                duel.history.push(DuelRecord::Ended { winner, fame });
                 let players = [duel.aggressor, duel.defender];
                 let partial = duel.attendance == Some(Attendance::Partial);
                 let defender = duel.defender;

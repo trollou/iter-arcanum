@@ -78,8 +78,10 @@ pub enum DuelRecord {
     DamageLost {
         lost: u32,
     },
+    /// Le vainqueur et sa Gloire (MKUE p. 13, *Combat Outcome* 1), ou un nul.
     Ended {
         winner: Option<PlayerId>,
+        fame: u32,
     },
 }
 
@@ -249,5 +251,18 @@ fn resists(resistances: &[Resistance], element: Element) -> bool {
         Element::ColdFire => {
             resistances.contains(&Resistance::Fire) && resistances.contains(&Resistance::Ice)
         }
+    }
+}
+
+/// MKUE p. 13, *Combat Outcome* 1.a à 1.c : 1 plus 2 par niveau de moins que le perdant ; à
+/// niveau égal, 1 avec moins de Gloire ; sinon rien.
+pub(crate) fn winner_fame(state: &GameState, winner: PlayerId, loser: PlayerId) -> u32 {
+    let (level, other) = (state.level(winner), state.level(loser));
+    if level < other {
+        1 + 2 * u32::from(other - level)
+    } else if level == other && state.fame(winner) < state.fame(loser) {
+        1
+    } else {
+        0
     }
 }

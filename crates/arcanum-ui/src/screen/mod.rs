@@ -661,6 +661,21 @@ pub fn game_screen(
         .filter_map(|played| played_line(played, view, catalog))
         .collect();
 
+    // Spec #194 (C35) : « Attaquer Sam », l'action qui remplace la fin du tour.
+    let attack_player = legal_actions
+        .iter()
+        .enumerate()
+        .find_map(|(index, action)| match action {
+            Action::AttackPlayer { defender } => Some(Button {
+                label: catalog.format(
+                    "duel.attack_player",
+                    &[("name", &display_name(view, *defender, catalog))],
+                ),
+                command: Command::Play(index),
+                shortcut: None,
+            }),
+            _ => None,
+        });
     let bottom = bottom_buttons(
         view,
         BottomState {
@@ -669,6 +684,7 @@ pub fn game_screen(
             end_turn_prompt: end_turn_prompt.as_ref(),
             announce: announce_prompt.as_ref().filter(|_| !confirming),
             game_over: message.is_some(),
+            attack_player: attack_player.as_ref(),
         },
         catalog,
     );

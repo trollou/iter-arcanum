@@ -772,11 +772,16 @@ impl GameSession {
         if let Some(menu) = &mut screen.site_menu {
             menu.open = !self.site_menu_folded;
         }
+        // Spec #194 : le tour passé d'un joueur au jeton retourné, annoncé à celui qui joue.
+        if let Some(section) = &mut screen.turn_order {
+            section.skipped = self.skipped_turn(catalog);
+        }
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
             screen.hand.clear();
             // C19 : le choix de la tactique attend « Voir ma main ».
             screen.tactic_choice = None;
+            screen.attendance = None;
             screen.hand_over = Some(hand_over_screen(&self.view(), player, catalog));
         }
         screen
@@ -1014,6 +1019,27 @@ impl GameSession {
                 _ => None,
             })
             .unwrap_or(PlayerId::SOLO)
+    }
+
+    /// Spec #194 : « Sam passe son tour (défense complète) », pendant le tour qui suit un tour
+    /// passé (`RoundOrderTokenFlippedBack` juste avant le dernier `TurnStarted`).
+    fn skipped_turn(&self, catalog: &Catalog) -> Option<String> {
+        let entries = self.runner.log().entries();
+        let started = entries
+            .iter()
+            .rposition(|entry| matches!(entry.event, Event::TurnStarted { .. }))?;
+        let player = entries[..started]
+            .iter()
+            .rev()
+            .take_while(|entry| !matches!(entry.event, Event::TurnEnded { .. }))
+            .find_map(|entry| match entry.event {
+                Event::RoundOrderTokenFlippedBack { player } => Some(player),
+                _ => None,
+            })?;
+        Some(catalog.format(
+            "turn.skipped",
+            &[("name", &display_name(&self.view(), player, catalog))],
+        ))
     }
 
     /// Spec #192 (C17, C20, L5) : à plusieurs, partie en cours, le joueur de l'écran tant qu'il n'a
@@ -1632,7 +1658,14 @@ impl GameSession {
                     return;
                 }
                 if let Some(index) = self.legal_actions().iter().position(|action| {
-                    matches!(action, Action::ResolveAttack | Action::ResolveBlock)
+                    // Spec #194 : de même dans le combat entre joueurs.
+                    matches!(
+                        action,
+                        Action::ResolveAttack
+                            | Action::ResolveBlock
+                            | Action::DeclareDuelAttack
+                            | Action::DeclareDuelBlock
+                    )
                 }) {
                     self.command(Command::Play(index));
                 }

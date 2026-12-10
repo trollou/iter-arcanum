@@ -178,7 +178,7 @@ fn won_events(state: &GameState, duel: &Duel, winner: PlayerId) -> Vec<Event> {
     let mut events = vec![Event::DuelEnded {
         winner: Some(winner),
     }];
-    let fame = winner_fame(state, winner, loser);
+    let fame = crate::duel::winner_fame(state, winner, loser);
     if fame > 0 {
         events.push(Event::FameGained {
             player: winner,
@@ -192,17 +192,4 @@ fn won_events(state: &GameState, duel: &Duel, winner: PlayerId) -> Vec<Event> {
         });
     }
     events
-}
-
-/// MKUE p. 13, *Combat Outcome* 1.a à 1.c : 1 plus 2 par niveau de moins que le perdant ; à
-/// niveau égal, 1 avec moins de Gloire ; sinon rien.
-fn winner_fame(state: &GameState, winner: PlayerId, loser: PlayerId) -> u32 {
-    let (level, other) = (state.level(winner), state.level(loser));
-    if level < other {
-        1 + 2 * u32::from(other - level)
-    } else if level == other && state.fame(winner) < state.fame(loser) {
-        1
-    } else {
-        0
-    }
 }

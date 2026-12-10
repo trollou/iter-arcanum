@@ -35,6 +35,7 @@ struct Shown {
     deck: usize,
     discard: usize,
     last_turn_played: bool,
+    flipped: bool,
 }
 
 fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
@@ -49,6 +50,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
             deck: view.deck_size,
             discard: view.discard.len(),
             last_turn_played: false,
+            flipped: view.round_order_flipped,
         });
     }
     let other = view
@@ -65,6 +67,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
         deck: other.deck_size,
         discard: other.discard_size,
         last_turn_played: other.last_turn_played,
+        flipped: other.round_order_flipped,
     })
 }
 
@@ -93,7 +96,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
-        flipped: None,
+        flipped: shown.flipped.then(|| catalog.text("turn_order.flipped")),
         current: player == view.player,
     })
 }

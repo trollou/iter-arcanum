@@ -385,7 +385,7 @@
       "players": "2 to 4",
       "kind": "Competitive",
       "objective": "Find and conquer every city, all level 3 (one per player).\nMost fame wins.",
-      "special_rules": "Wedge map for 2 or 3 players, open map with 4 columns for 4; no core tile on the coast of a wedge.\nEveryone starts with 1 fame and reputation +2.\nEach line crossed on the fame track gives 1 extra fame.\nOne more die in the Source and one more unit in the offer.\nTactics are chosen by lowest fame first; all return each round.\nNo combat between players yet: ending on another player's space forces a withdrawal.",
+      "special_rules": "Wedge map for 2 or 3 players, open map with 4 columns for 4; no core tile on the coast of a wedge.\nEveryone starts with 1 fame and reputation +2.\nEach line crossed on the fame track gives 1 extra fame.\nOne more die in the Source and one more unit in the offer.\nTactics are chosen by lowest fame first; all return each round.\nEnding on another player's space, outside cities and the portal, means attacking them.",
       "game_end": "All cities conquered: every player, the conqueror included, plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 4.",
       "scoring": "Fame and achievements, with titles.\nFor each conquered city: 7 to its leader, 4 to each other player with a shield on it; +5 to the most city points (+2 each if tied).\nMost fame wins; a tie shares the victory."
     },
@@ -397,7 +397,7 @@
       "players": "2 to 4",
       "kind": "Competitive",
       "objective": "Find and conquer every city, all level 4 (one per player).\nMost fame wins.",
-      "special_rules": "Wedge map for 2 or 3 players, open map with 5 columns for 4; no core tile on the coast of a wedge.\nTactics are chosen by lowest fame first; all return each round.\nNo combat between players yet: ending on another player's space forces a withdrawal.",
+      "special_rules": "Wedge map for 2 or 3 players, open map with 5 columns for 4; no core tile on the coast of a wedge.\nTactics are chosen by lowest fame first; all return each round.\nEnding on another player's space, outside cities and the portal, means attacking them.",
       "game_end": "All cities conquered: every player, the conqueror included, plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 6.",
       "scoring": "Fame and achievements, with titles.\nFor each conquered city: 7 to its leader, 4 to each other player with a shield on it; +5 to the most city points (+2 each if tied).\nMost fame wins; a tie shares the victory."
     },

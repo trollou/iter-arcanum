@@ -173,6 +173,8 @@ pub(super) struct BottomState<'a> {
     /// Le bandeau d'annonce de la fin de la manche, hors confirmation.
     pub announce: Option<&'a AnnouncePrompt>,
     pub game_over: bool,
+    /// Spec #194 (C35) : « Attaquer Sam », sur la case d'un autre, à la place de « Finir le tour ».
+    pub attack_player: Option<&'a Button>,
 }
 
 /// « Offres… », « Finir la manche… » s'il y a lieu, « Finir le tour… » ; « Annuler » et « Finir le
@@ -227,6 +229,16 @@ pub(super) fn bottom_buttons(
             tooltip: Some(prompt.text.clone()),
             shortcut: None,
         });
+    }
+    if let Some(button) = state.attack_player {
+        buttons.push(PurchaseButton {
+            card: None,
+            label: button.label.clone(),
+            command: Some(button.command),
+            tooltip: None,
+            shortcut: None,
+        });
+        return buttons;
     }
     buttons.push(match state.end_turn {
         Some(button) => PurchaseButton {

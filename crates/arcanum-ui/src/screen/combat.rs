@@ -175,7 +175,11 @@ pub fn combat_screen(
     undo: UndoStatus,
     catalog: &Catalog,
 ) -> Option<CombatScreen> {
-    let combat = view.combat.as_ref().filter(|combat| !combat.ended)?;
+    // Spec #194 : le combat entre joueurs a sa propre fenêtre (`duel_screen`).
+    let combat = view
+        .combat
+        .as_ref()
+        .filter(|combat| !combat.ended && combat.duel.is_none())?;
     // Spec 044 : le combat d'un donjon ou d'un tombeau, seul et sous les règles de Nuit.
     let night_site = view
         .adventure

@@ -385,7 +385,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 3 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
@@ -397,7 +397,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 4 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
