@@ -164,7 +164,8 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
   (`DuelUnitView::resistances`) (`fighter_columns_show_public_state`). P10.
 - **C18** — Une unité blessée dans le combat n'est plus une cible (moteur, spec #194) mais reste dans la colonne de
   son joueur, « Blessée (1) » (`wounded_unit_stays_in_column`).
-- **C19** — Artefacts volables dans les colonnes : selon la question Q6.
+- **C19** — Les artefacts volables ne sont pas dans les colonnes (décision Q6) : ils n'apparaissent que dans la liste
+  des cibles, en mêlée (C12 à C14) ; aucune colonne ne nomme d'artefact (`no_stealable_artifacts_in_columns`).
 
 ### Lot C : historique par phase, en phrases (fil 3)
 
@@ -470,14 +471,9 @@ barre des phases est celui de la barre du haut (spec #159).
 
 ## Questions ouvertes
 
-- **Q6 — Artefacts volables dans les colonnes** (plan, B6) : la défausse de l'autre n'est pas dans la vue (seul son
-  nombre de cartes l'est, `OpponentView::discard_size`), et les artefacts volables n'y sont listés qu'à l'assignation
-  en mêlée (`DuelView::targets`). Options : **a)** ne pas les montrer dans les colonnes : ils apparaissent dans la
-  liste des cibles en mêlée, avec la carte au survol (C12 à C14) ; **b)** les exposer toute la durée du combat dans la
-  vue (`DuelView::stealable`, moteur), ce qui rend publics les artefacts de la défausse de chacun. Recommandation : a,
-  sans moteur ni information nouvelle, pour un gain modeste.
+Aucune.
 
-## Décisions (Mathieu, 2026-12-10, sur le plan)
+## Décisions (Mathieu, 2026-12-10)
 
 - **Q1 du plan — Forme de la fin du combat** : panneau de résultat à la place de l'échange, dans l'écran du combat,
   pas de fenêtre (C25).
@@ -487,10 +483,12 @@ barre des phases est celui de la barre du haut (spec #159).
   joueur devant l'écran quand un seul humain joue (C33).
 - **Q4 du plan — Cartes jouées dans l'historique** : non, écran seul (hors périmètre).
 - **Q5 du plan — Périmètre** : tout le plan dans cette spec, compléments compris, codé en plus de fils (cinq).
+- **Q6 — Artefacts volables dans les colonnes** (Mathieu, 2026-12-10) : non ; seulement dans la liste des cibles en
+  mêlée, carte au survol. La défausse de l'autre reste hors de la vue, le moteur ne change pas pour cela (C19).
 
 Écarts au plan, faute de place dans le moteur ou après lecture du code (à valider avec la spec) :
 
-- Les artefacts volables des colonnes (B6) : question Q6 ci-dessus.
+- Les artefacts volables des colonnes (B6) : retirés (décision Q6).
 - « Même touche que contre des ennemis » pour « Voir le plateau » (B5) : l'écran de combat n'a pas de touche ; aucune ici.
 - Le constat P20 (« le jingle est toujours celui de la victoire ») : le code montre qu'aucun jingle ne sonne dans un
   combat entre joueurs (C33) ; la décision Q3 s'applique telle quelle.
