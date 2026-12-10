@@ -51,6 +51,31 @@ fn halved_mark(effect: Effect, view: &PlayerView, catalog: &Catalog) -> Option<S
         .map(|_| catalog.text("combat.mark.halved"))
 }
 
+/// Les points d'une Attaque ou d'une Parade ; `None` pour les autres effets.
+fn attack_or_block_points(effect: Effect) -> Option<u8> {
+    match effect {
+        Effect::Attack { amount, .. }
+        | Effect::Block { amount, .. }
+        | Effect::SwiftBlock(amount) => Some(amount),
+        _ => None,
+    }
+}
+
+/// Issue #208 : l'infobulle d'une capacité d'unité, puis à la ligne le bonus qu'elle reçoit
+/// (Bannière de gloire, effet du tour), s'il y en a un.
+fn with_bonus(label: String, printed: Effect, boosted: Effect, catalog: &Catalog) -> String {
+    let bonus = attack_or_block_points(boosted)
+        .zip(attack_or_block_points(printed))
+        .map_or(0, |(boosted, printed)| boosted.saturating_sub(printed));
+    if bonus == 0 {
+        return label;
+    }
+    format!(
+        "{label}\n{}",
+        catalog.format("units.bonus", &[("bonus", &bonus.to_string())])
+    )
+}
+
 /// L'infobulle, puis la raison du grisé à la ligne.
 fn with_reason(label: String, reason: Option<String>) -> String {
     match reason {
@@ -381,32 +406,48 @@ fn option_buttons(
         };
         // Spec 053 : une option sans points se nomme par le texte de la capacité.
         let written = unit_option_text(unit, ability, printed, chosen, catalog);
+        // Issue #208 : la valeur que le moteur comptera, bonus de l'unité compris.
+        let effect = view.unit_effect(unit, chosen.effect);
         buttons.push(EffectButton {
             condition: written
                 .is_none()
-                .then(|| effect_condition(chosen.effect, catalog))
+                .then(|| effect_condition(effect, catalog))
                 .flatten(),
             face: written.clone().map_or_else(
-                || effect_face(chosen.effect, catalog),
+                || effect_face(effect, catalog),
                 |text| EffectFace::Text(without_mana(text, printed)),
             ),
-            mark: halved_mark(chosen.effect, view, catalog),
+            mark: halved_mark(effect, view, catalog),
             color: printed.mana,
             command: command(&found(false)),
-            tooltip: written.unwrap_or_else(|| marked_effect_text(chosen.effect, view, catalog)),
+            tooltip: written.unwrap_or_else(|| {
+                with_bonus(
+                    marked_effect_text(effect, view, catalog),
+                    chosen.effect,
+                    effect,
+                    catalog,
+                )
+            }),
         });
         let led = found(true);
         let phase = view.combat.as_ref().map(|combat| combat.phase);
-        if let (false, Some(effect)) = (led.is_empty(), leadership_effect(chosen.effect, phase)) {
+        if let (false, Some(led_effect)) = (led.is_empty(), leadership_effect(chosen.effect, phase))
+        {
+            let effect = view.unit_effect(unit, led_effect);
             buttons.push(EffectButton {
                 condition: effect_condition(effect, catalog),
                 face: effect_face(effect, catalog),
                 mark: halved_mark(effect, view, catalog),
                 color: printed.mana,
                 command: command(&led),
-                tooltip: catalog.format(
-                    "skill.with_leadership",
-                    &[("effect", &marked_effect_text(effect, view, catalog))],
+                tooltip: with_bonus(
+                    catalog.format(
+                        "skill.with_leadership",
+                        &[("effect", &marked_effect_text(effect, view, catalog))],
+                    ),
+                    led_effect,
+                    effect,
+                    catalog,
                 ),
             });
         }

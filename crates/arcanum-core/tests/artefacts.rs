@@ -2,9 +2,9 @@
 //! son effet renforcé, les bannières assignées aux unités, et les seize artefacts du jeu de base.
 
 use arcanum_core::{
-    Action, AdvancedAction, Artifact, ArtifactChoices, CardId, CardPlay, DeedCard, DestroyedFrom,
-    Effect, EnemyColor, EnemyToken, Event, GameState, Hex, ManaColor, TimeOfDay, Unit, UnitCard,
-    apply, legal_actions,
+    Action, AdvancedAction, Artifact, ArtifactChoices, AttackKind, CardId, CardPlay, DeedCard,
+    DestroyedFrom, Effect, Element, EnemyColor, EnemyToken, Event, GameState, Hex, ManaColor,
+    TimeOfDay, Unit, UnitCard, apply, legal_actions, view,
 };
 
 mod arene;
@@ -2164,4 +2164,85 @@ fn sword_of_justice_basic_becomes_siege() {
     let state = done(&state, declare(&[prowlers()]));
     let state = done(&state, sword_discarding(sword, &[card(March, 1)]));
     assert_eq!(in_progress_points(&state), physical(3));
+}
+
+fn golems() -> UnitCard {
+    unit(Unit::GuardianGolems, 1)
+}
+
+// Issue #208 — carte ; Compendium, *Miscellaneous* S12 : la vue donne l'Armure et les capacités
+// de l'unité porteuse avec le bonus de la Bannière de gloire, pour que l'écran le montre.
+#[test]
+fn view_shows_glory_banner_bonus() {
+    let glory = artifact(BannerOfGlory);
+    let state = Decor {
+        hand: vec![glory, card(March, 1)],
+        owned: vec![golems(), peasants()],
+        ..Decor::default()
+    }
+    .state();
+    let attack = Effect::Attack {
+        amount: 2,
+        element: Element::Physical,
+        kind: AttackKind::Melee,
+    };
+    let block = Effect::Block {
+        amount: 2,
+        element: Element::Physical,
+    };
+    let seen = view(&state, SOLO);
+    assert_eq!(seen.unit_armor(golems()), 3);
+    assert_eq!(seen.unit_effect(golems(), attack), attack);
+    let state = done(&state, assign_banner(glory, golems()));
+    let seen = view(&state, SOLO);
+    assert_eq!(seen.unit_armor(golems()), 4);
+    assert_eq!(
+        seen.unit_effect(golems(), attack),
+        Effect::Attack {
+            amount: 3,
+            element: Element::Physical,
+            kind: AttackKind::Melee,
+        }
+    );
+    assert_eq!(
+        seen.unit_effect(golems(), block),
+        Effect::Block {
+            amount: 3,
+            element: Element::Physical,
+        }
+    );
+    assert_eq!(
+        seen.unit_effect(golems(), Effect::Influence(2)),
+        Effect::Influence(2)
+    );
+    // Les Paysans, sans bannière, n'ont rien de plus.
+    assert_eq!(seen.unit_armor(peasants()), 3);
+    assert_eq!(seen.unit_effect(peasants(), attack), attack);
+}
+
+// Issue #208 — carte : renforcée, toutes les unités ont Armure +1 et +1 en attaque et parade ce tour.
+#[test]
+fn view_shows_strong_glory_banner_bonus() {
+    let glory = artifact(BannerOfGlory);
+    let state = Decor {
+        hand: vec![glory, card(March, 1)],
+        owned: vec![peasants()],
+        ..Decor::default()
+    };
+    let state = done(&to_block_phase(&state.fighting()), throw_away(glory));
+    let seen = view(&state, SOLO);
+    assert_eq!(seen.unit_armor(peasants()), 4);
+    assert_eq!(
+        seen.unit_effect(
+            peasants(),
+            Effect::Block {
+                amount: 2,
+                element: Element::Physical,
+            }
+        ),
+        Effect::Block {
+            amount: 3,
+            element: Element::Physical,
+        }
+    );
 }

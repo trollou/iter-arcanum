@@ -149,7 +149,12 @@ fn unit_line(
                 ("level", roman(definition.level)),
             ],
         ),
-        armor: icon_value(Icon::Armor, definition.armor.to_string(), catalog),
+        // Issue #208 : l'Armure qui compte, bannière comprise.
+        armor: icon_value(
+            Icon::Armor,
+            view.unit_armor(owned.card).to_string(),
+            catalog,
+        ),
         resistances: definition
             .resistances
             .iter()
@@ -285,14 +290,18 @@ pub(super) fn unit_prompt(
         // Spec 053 : une option sans points est déjà nommée par le bandeau (la capacité).
         let mut parts = Vec::new();
         let phase = view.combat.as_ref().map(|combat| combat.phase);
+        // Issue #208 : les valeurs que le moteur comptera, bonus de l'unité compris.
         match arcanum_core::leadership_effect(chosen.effect, phase).filter(|_| *leadership) {
             // Spec 058 : « Avec Charisme : Parade 5 », distinct de l'activation sans Charisme.
             Some(effect) => parts.push(catalog.format(
                 "skill.with_leadership",
-                &[("effect", &effect_text(effect, catalog))],
+                &[(
+                    "effect",
+                    &effect_text(view.unit_effect(unit, effect), catalog),
+                )],
             )),
             None if chosen.effect != Effect::Nothing => {
-                parts.push(effect_text(chosen.effect, catalog));
+                parts.push(effect_text(view.unit_effect(unit, chosen.effect), catalog));
             }
             None => {}
         }

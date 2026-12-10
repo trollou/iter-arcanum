@@ -867,3 +867,82 @@ fn round_end_window_reclaims_banners() {
         })
     );
 }
+
+/// Les valeurs des boutons de capacité de l'unité (spec 073), dans l'ordre.
+fn effect_values(line: &UnitLine) -> Vec<String> {
+    line.effects
+        .iter()
+        .map(|button| match &button.face {
+            arcanum_ui::EffectFace::Icon(value) => value.value.clone(),
+            other => format!("{other:?}"),
+        })
+        .collect()
+}
+
+// Issue #208 — carte ; Compendium, *Miscellaneous* S12 : l'unité porteuse de la Bannière de gloire
+// montre son Armure +1 et ses Attaques et Parades +1 (le bonus en infobulle) ; le choix de la
+// capacité et l'assignation des dégâts nomment les valeurs bonifiées.
+#[test]
+fn unit_shows_glory_banner_bonus() {
+    let catalog = french();
+    let glory = artifact(BannerOfGlory);
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let decor = Decor {
+        hand: vec![glory, card(March, 1)],
+        owned: vec![golems],
+        ..Decor::default()
+    };
+    let before = unit_line(&screen_of(&decor.state(), &catalog), golems);
+    assert_eq!(before.armor.value, "3");
+    assert_eq!(effect_values(&before), ["2", "2", "4", "4"]);
+    let state = done(
+        &decor.fighting(),
+        Action::AssignBanner {
+            card: glory,
+            unit: golems,
+        },
+    );
+    let blocks = to_block_phase(&state);
+    let state = done(&blocks, declare_block(prowlers()));
+    let line = unit_line(&screen_of(&state, &catalog), golems);
+    assert_eq!(line.armor.value, "4");
+    // La Parade de feu et la Parade de glace payées en mana ont aussi leur +1.
+    assert_eq!(effect_values(&line), ["3", "3", "5", "5"]);
+    assert!(
+        line.effects[1].tooltip.contains("dont +1 de bonus"),
+        "{}",
+        line.effects[1].tooltip
+    );
+    let mode = ScreenMode::ChoosingUnitAbility {
+        unit: golems,
+        ability: 0,
+        option: None,
+    };
+    let prompt = screen_in(&state, &mode, &catalog)
+        .unit_prompt
+        .expect("choix de la capacité");
+    let labels: Vec<&str> = prompt
+        .payments
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect();
+    assert_eq!(labels, vec!["Parade 3"]);
+    // L'assignation des dégâts nomme aussi l'Armure bonifiée.
+    let state = done(&blocks, Action::NextCombatPhase);
+    let damage = arcanum_ui::combat_screen(
+        &view(&state, SOLO),
+        &legal_actions(&state, SOLO),
+        &arcanum_ui::CombatChoice::default(),
+        arcanum_core::UndoStatus::Possible,
+        &catalog,
+    )
+    .expect("combat")
+    .damage;
+    assert!(
+        damage
+            .iter()
+            .flat_map(|group| &group.buttons)
+            .any(|button| button.label == "Sur Golems gardiens (armure 4)"),
+        "{damage:?}"
+    );
+}

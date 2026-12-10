@@ -402,6 +402,25 @@ pub struct ForcedWithdrawalPreview {
 }
 
 impl PlayerView {
+    /// Issue #208 : l'Armure de l'unité qui compte, bannière et bonus du tour compris (Bannière de
+    /// gloire), pour que l'écran montre le bonus.
+    pub fn unit_armor(&self, unit: crate::UnitCard) -> u8 {
+        unit.unit
+            .definition()
+            .armor
+            .saturating_add(crate::combat::armor_bonus(
+                &self.units,
+                &self.modifiers,
+                unit,
+            ))
+    }
+
+    /// Issue #208 : l'effet d'une capacité de l'unité avec ses bonus (Bannière de gloire, Au cœur
+    /// du combat), tel que le moteur le compte à l'activation.
+    pub fn unit_effect(&self, unit: crate::UnitCard, effect: Effect) -> Effect {
+        crate::combat::unit_effect_bonus(&self.units, &self.modifiers, unit, effect)
+    }
+
     /// Vrai si l'effet se joue maintenant, mana mis à part : la même règle que les actions légales
     /// (issue privée 111), pour que l'écran montre aussi les effets renforcés faute de mana.
     pub fn is_playable_now(&self, effect: Effect) -> bool {

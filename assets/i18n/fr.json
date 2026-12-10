@@ -1618,6 +1618,7 @@
     "spent": "Épuisée",
     "wounded": "Blessée ({wounds})",
     "unsupported": "pas encore disponible",
+    "bonus": "dont +{bonus} de bonus (bannière, effet du tour)",
     "recruit": "Recruter : {name} ({cost})",
     "disband_prompt": "Choisir l'unité à renvoyer",
     "disband": "Renvoyer",
