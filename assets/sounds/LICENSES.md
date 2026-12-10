@@ -26,7 +26,7 @@ Windows par la SignPath Foundation exclut tout composant non libre (spec #70, Q5
 | `effects/miss.ogg` | Swishes Sound Pack : swish-1 | artisticdude | https://opengameart.org/content/swishes-sound-pack | CC0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/wound.ogg` | 11 male human pain/death sounds : pain1 | Michel Baradari (publié par qubodup) | https://opengameart.org/content/11-male-human-paindeath-sounds | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/combat_end.ogg` | Fantasy Sound Effects Library : Jingle_Achievement_00 | Little Robot Sound Factory | https://opengameart.org/content/fantasy-sound-effects-library | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
-| `effects/combat_lost.ogg` | Game Over Trumpet SFX : losetrumpet | 0new4y | https://opengameart.org/content/game-over-trumpet-sfx | CC0 | Mono, 44,1 kHz, Ogg Vorbis qualité 4 (environ −16 LUFS ; issue #209) |
+| `effects/combat_lost.ogg` | Medieval: Defeat Theme | RandomMind | https://opengameart.org/content/medieval-defeat-theme | CC0 | Coupé à 5,3 s avec un fondu de sortie de 1,2 s, mono, environ −16 LUFS, Ogg Vorbis qualité 4 (issue #209) |
 | `effects/conquest.ogg` | Classic fanfare lick | fvcalderan | https://opengameart.org/content/classic-fanfare-lick | CC0 | Mono, qualité 4 |
 | `effects/level_up.ogg` | Level up sound effects : orchestra | bart | https://opengameart.org/content/level-up-sound-effects | CC BY 3.0 | Mono, +6 dB (environ −16 LUFS), Ogg Vorbis qualité 4 (spec #17) |
 | `effects/recruit.ogg` | RPG Audio : handleCoins | Kenney | https://kenney.nl/assets/rpg-audio | CC0 | Mono, qualité 4 |
