@@ -19,6 +19,7 @@ mod board_actions;
 mod boost;
 mod choices;
 mod combat;
+mod duel;
 mod dummy;
 mod effects;
 mod end_turn;
@@ -59,6 +60,8 @@ use board_actions::board_action_buttons;
 use boost::*;
 use choices::*;
 pub use combat::*;
+pub use duel::{AttendanceOption, AttendanceWindow, DuelFighter, DuelScreen};
+use duel::{attendance_window, duel_screen};
 use dummy::*;
 pub use dummy::{
     DUMMY_FLIP_SECONDS, DummyFlip, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH,
@@ -307,6 +310,10 @@ pub struct GameScreen {
     pub round_order: Option<String>,
     /// Spec #192 (C12, C14) : les encarts « Ordre du tour ».
     pub turn_order: Option<TurnOrderSection>,
+    /// Spec #194 (C36) : le choix de défense du défenseur.
+    pub attendance: Option<AttendanceWindow>,
+    /// Spec #194 (C37 à C41) : la fenêtre du combat entre joueurs, à la place du plateau de jeu.
+    pub duel: Option<DuelScreen>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -823,6 +830,8 @@ pub fn game_screen(
         dummy: dummy_section(view, catalog),
         round_order: round_order_line(view, catalog),
         turn_order: turn_order_section(view, catalog),
+        attendance: attendance_window(view, legal_actions, catalog),
+        duel: duel_screen(view, legal_actions, catalog),
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

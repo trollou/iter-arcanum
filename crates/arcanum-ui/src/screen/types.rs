@@ -907,6 +907,8 @@ pub struct TurnOrderSection {
     pub cards: Vec<TurnOrderCard>,
     /// « Sam a annoncé la fin de la manche : c'est votre dernier tour. », pour les autres.
     pub announced: Option<String>,
+    /// Spec #194 : « Sam passe son tour (défense complète) », rempli par la session.
+    pub skipped: Option<String>,
 }
 
 /// Spec #192 : l'encart court d'un joueur, ou du joueur fantôme (`player` vide).
@@ -929,6 +931,8 @@ pub struct TurnOrderCard {
     pub cards: Option<String>,
     /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
     pub last_turn_played: Option<String>,
+    /// Spec #194 (C42) : « Jeton retourné : passe son prochain tour ».
+    pub flipped: Option<String>,
     /// Le joueur de l'écran : liseré à la couleur d'accent.
     pub current: bool,
 }

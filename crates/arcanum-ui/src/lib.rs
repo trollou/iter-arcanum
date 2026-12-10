@@ -127,11 +127,12 @@ pub use saves::{
     save_stem, saved_at, user_data_dir,
 };
 pub use screen::{
-    AbilityButton, ActionButton, AltarWindow, AnnouncePrompt, ArtifactPlay, BannerTag,
-    BoardActionButton, BoardActionKind, BoostChoice, Button, CardChoiceWindow, CardInfo,
-    CastChoice, CastDestination, CastPicks, CellMark, Clock, CombatChoice, CombatScreen, Command,
-    CrystalButton, CrystalChoice, CrystalGroup, DUMMY_FLIP_SECONDS, DamageGroup, DestinationChoice,
-    DiscardChoice, DiscardPrompt, DiscardToggle, DummyCrystals, DummyFlip, DummyPile, DummySection,
+    AbilityButton, ActionButton, AltarWindow, AnnouncePrompt, ArtifactPlay, AttendanceOption,
+    AttendanceWindow, BannerTag, BoardActionButton, BoardActionKind, BoostChoice, Button,
+    CardChoiceWindow, CardInfo, CastChoice, CastDestination, CastPicks, CellMark, Clock,
+    CombatChoice, CombatScreen, Command, CrystalButton, CrystalChoice, CrystalGroup,
+    DUMMY_FLIP_SECONDS, DamageGroup, DestinationChoice, DiscardChoice, DiscardPrompt,
+    DiscardToggle, DuelFighter, DuelScreen, DummyCrystals, DummyFlip, DummyPile, DummySection,
     EffectButton, EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, FameBar,
     GainChoice, GameScreen, GladeMenu, GladeOption, HandCard, HandOver, HealingButton,
     HeroPortrait, IconLine, InProgressPanel, InventoryLine, LevelCard, LevelChoiceWindow, LevelRow,

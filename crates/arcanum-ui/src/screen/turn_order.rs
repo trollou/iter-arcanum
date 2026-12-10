@@ -93,6 +93,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
+        flipped: None,
         current: player == view.player,
     })
 }
@@ -113,6 +114,7 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         reputation: None,
         cards: None,
         last_turn_played: None,
+        flipped: None,
         current: false,
     })
 }
@@ -147,5 +149,6 @@ pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option
         title: catalog.text("turn_order.title"),
         cards,
         announced,
+        skipped: None,
     })
 }

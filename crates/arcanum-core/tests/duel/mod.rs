@@ -29,12 +29,17 @@ pub fn attack_b() -> Action {
 
 pub const NEAR_KEEP: Hex = Hex::new(6, -5);
 
-pub fn start(scenario: Scenario) -> GameState {
-    let config = GameConfig {
+/// Léa (Arythea) et Sam (Norowas), graine 7.
+pub fn config(scenario: Scenario) -> GameConfig {
+    GameConfig {
         heroes: vec![Hero::Arythea, Hero::Norowas],
         player_names: vec!["Léa".into(), "Sam".into()],
         ..GameConfig::solo(7, scenario, Hero::Arythea)
-    };
+    }
+}
+
+pub fn start(scenario: Scenario) -> GameState {
+    let config = config(scenario);
     let events = new_game(&config, &mut config.rngs());
     let state = events.iter().fold(GameState::default(), apply);
     choose_tactics(&state)
