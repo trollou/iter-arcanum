@@ -122,6 +122,14 @@ Avant de passer la spec « à valider », vérifier que chaque libellé proposé
   de mémoire ni d'après une spec plus ancienne (une spec suivante a pu la retirer, issue privée 284) : pour une clé `a.b.c`, chercher
   `"c":` dans le groupe `a.b` de `assets/i18n/fr.json` (ex. `grep -n '"scenario_and_hero"' assets/i18n/fr.json`) ; aucune ligne
   = clé disparue, à ajouter dans le tableau des clés nouvelles.
+- **Un libellé par variante affichée** (issue #241, bilan de la spec #228 : `DuelUnitChange` avait des variantes sans ligne
+  d'historique, Frisson et Exposition, et `duel.history.unit_change` est née au fil écran). Pour chaque événement ou enregistrement
+  que l'écran affiche, lister **toutes ses variantes** dans un tableau croisé variante → clé (une ligne par variante, même si deux
+  partagent une clé) : une variante sans clé saute aux yeux à la rédaction, pas à l'écran.
+
+  | Événement ou enregistrement | Variante | Clé |
+  |---|---|---|
+
 - **Chaque texte de la section Interface a sa clé** dans le tableau des nouvelles clés ou parmi les clés réutilisées citées
   (issue privée 332, bilan de la spec 060 : le nombre de cartes sous Provisions n'avait pas de clé, `tactic.stored` est née au fil
   écran). À la rédaction, relire la section Interface point par point : un bouton, un titre, un compteur, une infobulle ou une
