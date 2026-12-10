@@ -1,7 +1,9 @@
 //! `apply` : combat entre joueurs (spec #194).
 
 use super::*;
-use crate::{Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, InProgress};
+use crate::{
+    Attendance, CombatPhase, Duel, DuelPhase, DuelRecord, DuelStep, InProgress, ModifierDuration,
+};
 
 /// `apply_event` pour les événements de ce thème.
 pub(super) fn duel_event(state: &mut GameState, event: &Event) {
@@ -167,6 +169,12 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
                     close_step(state, player);
                     if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut()) {
                         combat.ended = true;
+                    }
+                    // ADR 0008 : la fin du combat retire les modificateurs « combat », même ceux
+                    // du défenseur partiel dont le combat se ferme ci-dessous (bilan #229).
+                    if let Some(p) = state.player_mut(player) {
+                        p.modifiers
+                            .retain(|modifier| modifier.duration != ModifierDuration::Combat);
                     }
                 }
                 // MKUE p. 12, 3.b : la défense partielle s'arrête là ; ses cartes jouées restent
