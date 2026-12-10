@@ -3,7 +3,6 @@
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use widgets::shortcut_button;
 
 use arcanum_audio::{AudioDirector, AudioPlayer, SilentPlayer, SoundCategory};
 use arcanum_i18n::Catalog;
@@ -464,27 +463,18 @@ impl IterArcanumApp {
                 // Spec #194 : le combat entre joueurs prend la place du plateau de jeu.
                 _ if game_screen.duel.is_some() => {
                     if let Some(duel) = &game_screen.duel {
-                        self.duel_area(ui, duel);
+                        if duel.viewing_board {
+                            // Spec #252 (C16) : le plateau, « Retour au combat » au-dessus.
+                            self.board_toggle(ui, &duel.board_toggle);
+                            self.board(ui, &game_screen, false);
+                        } else {
+                            self.duel_area(ui, duel);
+                        }
                     }
                 }
                 Some(combat) if !combat.viewing_board => self.combat_area(ui, combat),
                 Some(combat) => {
-                    let clicked = ui
-                        .horizontal(|ui| {
-                            ui.add_space(8.0);
-                            shortcut_button(
-                                ui,
-                                &combat.board_toggle.label,
-                                combat.board_toggle.shortcut.as_deref(),
-                                &self.catalog,
-                            )
-                            .clicked()
-                        })
-                        .inner;
-                    if clicked {
-                        self.client.command(combat.board_toggle.command);
-                        ui.ctx().request_repaint();
-                    }
+                    self.board_toggle(ui, &combat.board_toggle);
                     // Spec 075 : pas de bouton d'action du plateau sous « Voir le plateau ».
                     self.board(ui, &game_screen, false);
                 }

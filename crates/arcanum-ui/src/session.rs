@@ -774,6 +774,11 @@ impl GameSession {
         let mut screen = game_screen(&view, phase, &self.mode, catalog);
         // Spec #228 (C28) : les cibles cochées des effets.
         if let Some(duel) = &mut screen.duel {
+            // Spec #252 (C16) : « Voir le plateau », comme l'écran de combat (spec 031).
+            duel.viewing_board = self.combat.viewing_board;
+            if duel.viewing_board {
+                duel.board_toggle.label = catalog.text("combat.back");
+            }
             duel.effect_targets = crate::duel_effect_targets(
                 &view,
                 &self.legal_actions(),

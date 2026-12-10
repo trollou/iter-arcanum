@@ -456,12 +456,19 @@ fn targets_stay_in_place() {
     let shown = rows(&after);
     assert_eq!(shown[0], ("Sam (héros) : 1 Blessure · 2", true, None));
     assert_eq!(shown[1], ("Paysans : 1 Blessure · 4", true, None));
+    // Les Paysans blessés d'abord (9 − 4 = 5) : l'anneau reste abordable.
+    let (_, state) = b_with_artifacts();
     let state = act(&state, assign(DuelTarget::Unit(peasants)));
-    let last = duel_of(&state, A);
-    let shown = rows(&last);
+    let wounded = duel_of(&state, A);
+    let shown = rows(&wounded);
     assert_eq!(shown[1], ("Paysans : 1 Blessure · 4", false, Some("fait")));
-    // Plus aucun dégât : le héros est grisé, sans « fait ».
-    assert_eq!(shown[0], ("Sam (héros) : 1 Blessure · 2", false, None));
+    assert_eq!(shown[2], ("Anneau de rubis : voler · 5", true, None));
+    // Plus assez de dégâts (1 sur 2) : le héros est grisé, sans « fait ».
+    let state = act(&b_hits_a(false), assign(DuelTarget::Hero));
+    assert_eq!(
+        rows(&duel_of(&state, B)),
+        [("Léa (héros) : 1 Blessure · 2", false, None)]
+    );
 }
 
 /// Sam a recruté des Golems gardiens (résistance physique), Gloire 10 et niveau 3 (armure 3) ;
@@ -574,7 +581,7 @@ fn fighter_columns_show_public_state() {
             "Agresseur".to_string(),
             "Blessures reçues : 1".to_string(),
             format!("Main : {}", state.hand(A).len()),
-            "[[fame]]Gloire 0 · niveau 1".to_string(),
+            format!("[[fame]]Gloire {} · niveau 1", state.fame(A)),
         ]
     );
     assert_eq!(
@@ -583,13 +590,16 @@ fn fighter_columns_show_public_state() {
             "Défense complète".to_string(),
             "Blessures reçues : 0".to_string(),
             format!("Main : {}", state.hand(B).len()),
-            "[[fame]]Gloire 0 · niveau 1".to_string(),
+            format!("[[fame]]Gloire {} · niveau 1", state.fame(B)),
         ]
     );
     let state = progressed(&duel_on(PLAIN, false), B, 10, 3);
     let duel = duel_of(&state, A);
     assert_eq!(duel.fighters[1].role, "Défense partielle");
-    assert_eq!(duel.fighters[1].fame, "[[fame]]Gloire 10 · niveau 3");
+    assert_eq!(
+        duel.fighters[1].fame,
+        format!("[[fame]]Gloire {} · niveau 3", state.fame(B))
+    );
     let golems = UnitCard::new(Unit::GuardianGolems, 1);
     let state = recruited(&duel_on(PLAIN, true), B, golems);
     assert_eq!(

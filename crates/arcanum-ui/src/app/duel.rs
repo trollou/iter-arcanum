@@ -4,8 +4,11 @@
 use eframe::egui::{self, Color32, Frame};
 
 use super::IterArcanumApp;
-use super::widgets::{enabled_shortcut_button, toggle_button};
-use crate::{Command, DiscardToggle, DuelAction, DuelFighter, DuelScreen, plain_text};
+use super::widgets::{shortcut_button, toggle_button};
+use super::window_cards::lone_card;
+use crate::{
+    Button, Command, DiscardToggle, DuelAction, DuelFighter, DuelScreen, DuelTargetRow, plain_text,
+};
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
@@ -18,6 +21,22 @@ const FLASH_SECONDS: f64 = 1.2;
 const PORTRAIT_SIZE: f32 = 64.0;
 
 impl IterArcanumApp {
+    /// « Voir le plateau » ou « Retour au combat », au-dessus du plateau (spec 031 ; spec #252,
+    /// C16).
+    pub(super) fn board_toggle(&mut self, ui: &mut egui::Ui, toggle: &Button) {
+        let clicked = ui
+            .horizontal(|ui| {
+                ui.add_space(8.0);
+                shortcut_button(ui, &toggle.label, toggle.shortcut.as_deref(), &self.catalog)
+                    .clicked()
+            })
+            .inner;
+        if clicked {
+            self.client.command(toggle.command);
+            ui.ctx().request_repaint();
+        }
+    }
+
     /// Titre et barre des phases, bandeau d'action ; l'agresseur à gauche, le défenseur à droite,
     /// l'échange au centre.
     pub(super) fn duel_area(&mut self, ui: &mut egui::Ui, duel: &DuelScreen) {
@@ -41,10 +60,16 @@ impl IterArcanumApp {
                         ui.add_space(12.0);
                         ui.label(egui::RichText::new(passed).italics().color(OUTCOME));
                     }
+                    // Spec #252 (C16) : « Voir le plateau », au bout de la barre des phases.
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.button(&duel.board_toggle.label).clicked() {
+                            clicked = Some(duel.board_toggle.command);
+                        }
+                    });
                 });
                 if let Some(action) = &duel.action {
                     ui.add_space(8.0);
-                    clicked = self.duel_action(ui, action);
+                    clicked = self.duel_action(ui, action).or(clicked);
                 }
                 if let Some(line) = &duel.knocked_out {
                     ui.label(egui::RichText::new(line).color(OUTCOME));
@@ -172,9 +197,17 @@ impl IterArcanumApp {
                         PORTRAIT_SIZE,
                     );
                     ui.strong(&fighter.title);
+                    // Spec #252 (C17) : rôle, armure, Gloire et niveau, main, Blessures reçues.
+                    ui.label(egui::RichText::new(&fighter.role).color(OUTCOME));
                     self.marked_label(ui, &fighter.armor, egui::RichText::new);
+                    self.marked_label(ui, &fighter.fame, egui::RichText::new);
+                    ui.label(&fighter.hand);
+                    ui.label(&fighter.wounds);
+                    if !fighter.units.is_empty() {
+                        ui.add_space(4.0);
+                    }
                     for unit in &fighter.units {
-                        self.marked_label(ui, unit, |text| egui::RichText::new(text).small());
+                        self.marked_label(ui, unit, egui::RichText::new);
                     }
                 });
             });
@@ -224,26 +257,19 @@ impl IterArcanumApp {
                         }
                     });
                 }
+                // Spec #252 (C10, C11) : ce que donne la parade, avant de la valider.
                 if let Some(reduction) = &duel.reduction {
-                    ui.label(reduction);
+                    ui.label(egui::RichText::new(reduction).size(15.0).strong());
+                }
+                for line in &duel.block_outcome {
+                    ui.label(egui::RichText::new(line).size(15.0).color(OUTCOME));
                 }
                 if let Some(damage) = &duel.damage_left {
                     ui.label(egui::RichText::new(damage).strong());
                 }
-                ui.horizontal_wrapped(|ui| {
-                    for target in &duel.targets {
-                        let response = enabled_shortcut_button(
-                            ui,
-                            target.command.is_some(),
-                            &target.label,
-                            None,
-                            &self.catalog,
-                        );
-                        if response.clicked() {
-                            clicked = target.command;
-                        }
-                    }
-                });
+                if !duel.targets.is_empty() {
+                    clicked = self.duel_targets(ui, &duel.targets).or(clicked);
+                }
                 if let Some(outcome) = &duel.outcome {
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new(outcome).strong().color(OUTCOME));
@@ -258,6 +284,52 @@ impl IterArcanumApp {
                                 ui.label(line);
                             }
                         });
+                }
+            });
+        clicked
+    }
+
+    /// Spec #252 (C12 à C14) : la liste fixe des cibles, l'effet à droite du bouton et en
+    /// infobulle, la carte de l'artefact au survol.
+    fn duel_targets(&mut self, ui: &mut egui::Ui, targets: &[DuelTargetRow]) -> Option<Command> {
+        let mut clicked = None;
+        let thumbnails = self.thumbnails(
+            ui.ctx(),
+            targets
+                .iter()
+                .filter_map(|row| row.card_view.as_ref())
+                .map(|card| card.illustration),
+        );
+        ui.add_space(4.0);
+        egui::Grid::new("duel_targets")
+            .num_columns(2)
+            .spacing(egui::vec2(12.0, 6.0))
+            .show(ui, |ui| {
+                for row in targets {
+                    let text = match &row.done {
+                        Some(done) => egui::RichText::new(format!("{}   {done}", row.label)).weak(),
+                        None => egui::RichText::new(&row.label).size(15.0),
+                    };
+                    let response = ui.add_enabled(
+                        row.command.is_some(),
+                        egui::Button::new(text).min_size(egui::vec2(260.0, 28.0)),
+                    );
+                    let response = match &row.card_view {
+                        Some(card) => {
+                            let catalog = &self.catalog;
+                            let show =
+                                |ui: &mut egui::Ui| lone_card(ui, card, &thumbnails, catalog);
+                            response.on_hover_ui(show).on_disabled_hover_ui(show)
+                        }
+                        None => response
+                            .on_hover_text(&row.effect)
+                            .on_disabled_hover_text(&row.effect),
+                    };
+                    if response.clicked() {
+                        clicked = row.command;
+                    }
+                    ui.add(egui::Label::new(egui::RichText::new(&row.effect).weak()).wrap());
+                    ui.end_row();
                 }
             });
         clicked

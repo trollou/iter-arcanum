@@ -95,6 +95,8 @@ pub struct DuelTargetRow {
     pub done: Option<String>,
     /// La carte de l'artefact, montrée au survol (C14).
     pub card: Option<CardId>,
+    /// Son dessin, comme dans les offres.
+    pub card_view: Option<OfferCardView>,
 }
 
 /// Une colonne : le joueur, son armure et ses unités.
@@ -278,56 +280,205 @@ fn attack_line(duel: &DuelView, catalog: &Catalog) -> Option<String> {
     .map(|points| attack_text(points, duel.phase, duel.siege_only, catalog))
 }
 
-/// « Parade 5 ÷ 2 = 2 » à distance, « Parade 5 = 5 » en mêlée (C38).
-fn reduction_line(duel: &DuelView, catalog: &Catalog) -> Option<String> {
-    match duel.step {
-        DuelStep::Block => duel
-            .block_in_progress
-            .filter(|block| block.total > 0)
-            .map(|block| (block.total, block.reduction)),
-        DuelStep::Damage => duel
-            .block
-            .filter(|block| block.total > 0)
-            .map(|block| (block.total, block.reduction)),
-        DuelStep::Attendance | DuelStep::Attack => None,
+/// Spec #252 (C10) : la parade en cours du joueur de l'écran, s'il pare, et l'attaque validée.
+fn own_block(view: &PlayerView, duel: &DuelView) -> Option<(u32, u32, u32)> {
+    if duel.step != DuelStep::Block || duel.outcome.is_some() || blocker_of(duel) != view.player {
+        return None;
     }
-    .map(|(block, reduction)| {
-        catalog.format(
-            match duel.phase {
-                DuelPhase::Ranged => "duel.reduction_ranged",
-                DuelPhase::Melee => "duel.reduction_melee",
-            },
-            &[
-                ("block", &block.to_string()),
-                ("reduction", &reduction.to_string()),
-            ],
-        )
-    })
+    let (block, reduction) = duel
+        .block_in_progress
+        .map_or((0, 0), |block| (block.total, block.reduction));
+    Some((block, reduction, duel.attack.map_or(0, total)))
 }
 
-/// Un bouton par cible des dégâts (C39).
-fn target_buttons(
+/// Spec #252 (C10) : « Votre parade 2 compte pour 1 : l'attaque passe de 3 à 2. ».
+fn reduction_line(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option<String> {
+    let (block, reduction, attack) = own_block(view, duel).filter(|(block, ..)| *block > 0)?;
+    let left = attack.saturating_sub(reduction);
+    let key = if left == 0 {
+        "duel.block.full"
+    } else if reduction < block {
+        "duel.block.reduced"
+    } else {
+        "duel.block.plain"
+    };
+    Some(catalog.format(
+        key,
+        &[
+            ("block", &block.to_string()),
+            ("reduction", &reduction.to_string()),
+            ("attack", &attack.to_string()),
+            ("left", &left.to_string()),
+        ],
+    ))
+}
+
+/// Spec #252 (C11) : ce que l'attaquant pourra faire des dégâts restants ; Blessures = dégâts ÷
+/// armure, arrondi en dessous (MKUE p. 12, 5).
+fn block_outcome(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<String> {
+    let Some((_, reduction, attack)) = own_block(view, duel) else {
+        return Vec::new();
+    };
+    let left = attack.saturating_sub(reduction);
+    if left == 0 {
+        return vec![catalog.text("duel.block.no_damage")];
+    }
+    let name = display_name(view, duel.attacker, catalog);
+    let armor = u32::from(view.armor).max(1);
+    let units = if view.units.is_empty() {
+        String::new()
+    } else {
+        catalog.text("duel.block.outcome_units")
+    };
+    let mut lines = vec![catalog.format(
+        "duel.block.outcome",
+        &[
+            ("damage", &left.to_string()),
+            ("name", &name),
+            ("wounds", &(left / armor).to_string()),
+            ("armor", &armor.to_string()),
+            ("units", &units),
+        ],
+    )];
+    if duel.phase == DuelPhase::Melee {
+        lines.push(catalog.format("duel.block.outcome_melee", &[("name", &name)]));
+    }
+    lines
+}
+
+/// Spec #252 (C12) : les cibles prises dans l'échange en cours (unités blessées, artefacts
+/// volés), lues dans l'historique depuis sa parade, avec leur coût.
+fn taken_targets(duel: &DuelView) -> Vec<(DuelTarget, u32)> {
+    let since = duel
+        .history
+        .iter()
+        .rposition(|record| matches!(record, DuelRecord::Block { .. }))
+        .map_or(0, |index| index + 1);
+    duel.history[since..]
+        .iter()
+        .filter_map(|record| match *record {
+            DuelRecord::Damage {
+                target: target @ (DuelTarget::Unit(_) | DuelTarget::Artifact(_)),
+                cost,
+            } => Some((target, cost)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Spec #252 (C12 à C14) : la liste fixe des cibles, héros, unités, artefacts puis repousser ;
+/// une cible prise dans l'échange reste à sa place, grisée, avec « fait ».
+fn target_rows(
     view: &PlayerView,
     duel: &DuelView,
     actions: &Actions,
     catalog: &Catalog,
 ) -> Vec<DuelTargetRow> {
     let blocker = blocker_of(duel);
-    duel.targets
+    let mut all: Vec<(DuelTarget, u32, Option<bool>)> = duel
+        .targets
         .iter()
-        .map(|target| DuelTargetRow {
-            effect: String::new(),
-            done: None,
-            card: None,
-            label: target_label(view, blocker, target.target, target.cost, catalog),
+        .map(|target| (target.target, target.cost, Some(target.affordable)))
+        .collect();
+    for (target, cost) in taken_targets(duel) {
+        if !all.iter().any(|(seen, ..)| *seen == target) {
+            all.push((target, cost, None));
+        }
+    }
+    // Les unités dans l'ordre de leur zone, les autres cibles dans l'ordre du moteur.
+    all.sort_by_key(|(target, ..)| match target {
+        DuelTarget::Hero => (0, 0),
+        DuelTarget::Unit(unit) => (
+            1,
+            duel.units
+                .iter()
+                .position(|seen| seen.owner == blocker && seen.unit == *unit)
+                .unwrap_or(usize::MAX),
+        ),
+        DuelTarget::Artifact(_) => (2, 0),
+        DuelTarget::PushBack(_) => (3, 0),
+    });
+    all.into_iter()
+        .map(|(target, cost, affordable)| DuelTargetRow {
+            label: target_label(view, blocker, target, cost, catalog),
+            effect: target_effect(view, duel, target, cost, catalog),
             command: actions
-                .position(&Action::AssignDuelDamage {
-                    target: target.target,
-                })
-                .filter(|_| target.affordable)
+                .position(&Action::AssignDuelDamage { target })
+                .filter(|_| affordable == Some(true))
                 .map(Command::Play),
+            done: affordable
+                .is_none()
+                .then(|| catalog.text("duel.target.done")),
+            card: match target {
+                DuelTarget::Artifact(card) => Some(card),
+                _ => None,
+            },
+            card_view: match target {
+                DuelTarget::Artifact(card) => Some(super::hand::window_card(card, catalog)),
+                _ => None,
+            },
         })
         .collect()
+}
+
+/// Spec #252 (C14, C15) : l'effet d'une cible, à droite de son bouton et en infobulle.
+fn target_effect(
+    view: &PlayerView,
+    duel: &DuelView,
+    target: DuelTarget,
+    cost: u32,
+    catalog: &Catalog,
+) -> String {
+    let blocker = blocker_of(duel);
+    match target {
+        DuelTarget::Hero => catalog.format(
+            "duel.target.hero_tip",
+            &[
+                ("cost", &cost.to_string()),
+                ("armor", &hero_armor(view, blocker).to_string()),
+            ],
+        ),
+        DuelTarget::Unit(unit) => {
+            let armor = duel
+                .units
+                .iter()
+                .find(|seen| seen.owner == blocker && seen.unit == unit)
+                .map_or_else(
+                    || u32::from(unit.unit.definition().armor),
+                    |seen| seen.armor,
+                );
+            // MKUE p. 13, 2.c : le coût double quand l'unité résiste à l'élément de l'attaque.
+            catalog.format(
+                if cost > armor {
+                    "duel.target.unit_resist_tip"
+                } else {
+                    "duel.target.unit_tip"
+                },
+                &[("armor", &armor.to_string())],
+            )
+        }
+        DuelTarget::Artifact(_) => catalog.text("duel.target.artifact_tip"),
+        DuelTarget::PushBack(hex) => catalog.format(
+            "duel.target.push_tip",
+            &[
+                ("name", &display_name(view, blocker, catalog)),
+                ("place", &place_name(view, hex, catalog)),
+                ("fame", &duel.win_fame.to_string()),
+            ],
+        ),
+    }
+}
+
+/// L'armure du héros d'un joueur : celle de la vue pour le joueur de l'écran, celle de son
+/// niveau pour l'autre.
+fn hero_armor(view: &PlayerView, player: PlayerId) -> u32 {
+    if player == view.player {
+        return u32::from(view.armor);
+    }
+    view.opponents
+        .iter()
+        .find(|other| other.player == player)
+        .map_or(0, |other| u32::from(level_token(other.level).armor))
 }
 
 /// Les cartes et unités jouées dans l'attaque ou la parade en cours.
@@ -381,12 +532,12 @@ pub(super) fn duel_screen(
             .collect(),
         attack: attack_line(duel, catalog),
         cards: played_names(own, catalog),
-        reduction: reduction_line(duel, catalog),
-        block_outcome: Vec::new(),
+        reduction: reduction_line(view, duel, catalog),
+        block_outcome: block_outcome(view, duel, catalog),
         damage_left: assigning
             .then(|| catalog.format("duel.damage_left", &[("damage", &duel.damage.to_string())])),
         targets: if assigning {
-            target_buttons(view, duel, &actions, catalog)
+            target_rows(view, duel, &actions, catalog)
         } else {
             Vec::new()
         },
@@ -396,7 +547,14 @@ pub(super) fn duel_screen(
             shortcut: None,
         },
         viewing_board: false,
-        push_hexes: Vec::new(),
+        push_hexes: duel
+            .targets
+            .iter()
+            .filter_map(|target| match target.target {
+                DuelTarget::PushBack(hex) => Some(hex),
+                _ => None,
+            })
+            .collect(),
         effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
         cancelled: cancelled_lines(duel, catalog),
         history: history_lines(view, duel, catalog),
@@ -541,7 +699,7 @@ fn total(points: ElementPoints) -> u32 {
     ELEMENTS.iter().map(|&element| points.get(element)).sum()
 }
 
-/// Le bouton d'une cible des dégâts (C39).
+/// Spec #252 (C13) : le libellé d'une cible des dégâts.
 fn target_label(
     view: &PlayerView,
     blocker: PlayerId,
@@ -552,28 +710,26 @@ fn target_label(
     let cost = cost.to_string();
     match target {
         DuelTarget::Hero => catalog.format(
-            "duel.target_hero",
+            "duel.target.hero",
             &[
                 ("name", &display_name(view, blocker, catalog)),
                 ("cost", &cost),
             ],
         ),
         DuelTarget::Unit(unit) => catalog.format(
-            "duel.target_unit",
+            "duel.target.unit",
             &[
                 ("unit", &catalog.text(unit.unit.label_key())),
                 ("cost", &cost),
             ],
         ),
-        DuelTarget::Artifact(card) => {
-            catalog.format("duel.steal", &[("artifact", &card_name(card, catalog))])
-        }
+        DuelTarget::Artifact(card) => catalog.format(
+            "duel.target.artifact",
+            &[("artifact", &card_name(card, catalog))],
+        ),
         DuelTarget::PushBack(hex) => catalog.format(
-            "duel.push",
-            &[
-                ("terrain", &place_name(view, hex, catalog)),
-                ("cost", &cost),
-            ],
+            "duel.target.push",
+            &[("place", &place_name(view, hex, catalog)), ("cost", &cost)],
         ),
     }
 }
@@ -690,7 +846,31 @@ fn outcome_line(
     }
 }
 
-/// La colonne d'un joueur : portrait, « Léa · Arythea », armure et unités.
+/// Spec #252 (C17) : les Blessures reçues par le héros de `player` dans ce combat, comptées dans
+/// l'historique : l'attaquant de chaque échange blesse l'autre.
+fn hero_wounds(duel: &DuelView, player: PlayerId) -> usize {
+    let mut attacker = duel.defender;
+    duel.history
+        .iter()
+        .filter(|record| match **record {
+            DuelRecord::Attack { attacker: who, .. } => {
+                attacker = who;
+                false
+            }
+            DuelRecord::Pass { player: who } => {
+                attacker = opponent_of(duel, who);
+                false
+            }
+            DuelRecord::Damage {
+                target: DuelTarget::Hero,
+                ..
+            } => opponent_of(duel, attacker) == player,
+            _ => false,
+        })
+        .count()
+}
+
+/// La colonne d'un joueur : portrait, « Léa · Arythea », armure, état public et unités.
 fn fighter(
     view: &PlayerView,
     player: PlayerId,
@@ -698,11 +878,32 @@ fn fighter(
     catalog: &Catalog,
 ) -> Option<DuelFighter> {
     let hero = hero_of(view, player)?;
-    let (armor, units) = if player == view.player {
-        (view.armor, view.units.as_slice())
+    let duel = view.duel.as_ref()?;
+    let (armor, units, hand, fame, level) = if player == view.player {
+        (
+            view.armor,
+            view.units.as_slice(),
+            view.hand.len(),
+            view.fame,
+            view.level,
+        )
     } else {
         let other = view.opponents.iter().find(|other| other.player == player)?;
-        (level_token(other.level).armor, other.units.as_slice())
+        (
+            level_token(other.level).armor,
+            other.units.as_slice(),
+            other.hand_size,
+            other.fame,
+            other.level,
+        )
+    };
+    // Spec #252 (C17) : tout ce qui est public.
+    let role = if player == duel.aggressor {
+        "duel.fighter.aggressor"
+    } else if duel.attendance == Some(arcanum_core::Attendance::Partial) {
+        "duel.partial"
+    } else {
+        "duel.full"
     };
     Some(DuelFighter {
         acting,
@@ -713,18 +914,23 @@ fn fighter(
         },
         title: name_and_hero(view, player, hero, catalog),
         armor: catalog.format("unit.armor", &[("armor", &armor.to_string())]),
-        role: String::new(),
-        wounds: String::new(),
-        hand: String::new(),
-        fame: String::new(),
+        role: catalog.text(role),
+        wounds: catalog.format(
+            "duel.fighter.wounds",
+            &[("count", &hero_wounds(duel, player).to_string())],
+        ),
+        hand: catalog.format("duel.fighter.hand", &[("count", &hand.to_string())]),
+        fame: catalog.format(
+            "duel.fighter.fame",
+            &[("fame", &fame.to_string()), ("level", &level.to_string())],
+        ),
         units: units
             .iter()
             .map(|owned| {
-                let seen = view.duel.as_ref().and_then(|duel| {
-                    duel.units
-                        .iter()
-                        .find(|seen| seen.owner == player && seen.unit == owned.card)
-                });
+                let seen = duel
+                    .units
+                    .iter()
+                    .find(|seen| seen.owner == player && seen.unit == owned.card);
                 let mut parts = vec![catalog.text(owned.card.unit.label_key())];
                 parts.extend(unit_state(owned.card, seen, catalog));
                 if owned.wounds > 0 {
@@ -940,6 +1146,15 @@ fn unit_state(
     } else {
         catalog.format("unit.armor", &[("armor", &seen.armor.to_string())])
     }];
+    // Spec #252 (C17) : les résistances qui comptent.
+    if !seen.resistances.is_empty() {
+        let list: Vec<String> = seen
+            .resistances
+            .iter()
+            .map(|&resistance| catalog.text(crate::enemy_text::resistance_key(resistance)))
+            .collect();
+        parts.push(catalog.format("enemy.resistances", &[("list", &list.join(", "))]));
+    }
     if let Some(changes) = &seen.changes {
         if changes.resistances_lost {
             parts.push(catalog.text("combat.enemy.no_resistances"));

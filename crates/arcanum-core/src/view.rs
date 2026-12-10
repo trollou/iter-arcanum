@@ -729,7 +729,12 @@ fn duel_view(state: &GameState) -> Option<DuelView> {
         outcome: duel.outcome,
         units: duel_units(state, duel),
         contributions: duel.contributions.clone(),
-        win_fame: 0,
+        // MKUE p. 13, *Combat Outcome* 1 : le repousser finit le combat, l'attaquant l'emporte.
+        win_fame: if duel.step == crate::DuelStep::Damage && duel.outcome.is_none() {
+            crate::duel::winner_fame(state, duel.attacker, duel.blocker())
+        } else {
+            0
+        },
     })
 }
 

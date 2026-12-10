@@ -2380,13 +2380,28 @@
     },
     "pass": "Passer",
     "no_block": "Ne pas parer",
-    "reduction_ranged": "Parade {block} ÷ 2 = {reduction}",
-    "reduction_melee": "Parade {block} = {reduction}",
+    "block": {
+      "reduced": "Votre parade {block} compte pour {reduction} : l'attaque passe de {attack} à {left}.",
+      "plain": "Votre parade {block} : l'attaque passe de {attack} à {left}.",
+      "full": "Votre parade {block} : attaque entièrement parée.",
+      "outcome": "Si vous validez : {damage} dégât(s) ; {name} pourra vous infliger jusqu'à {wounds} Blessure(s) (armure {armor}){units}.",
+      "outcome_units": ", ou blesser une de vos unités",
+      "outcome_melee": "En mêlée, {name} pourra aussi vous repousser ou voler un de vos artefacts (5).",
+      "no_damage": "Si vous validez : aucun dégât."
+    },
     "damage_left": "Dégâts à assigner : {damage}",
-    "target_hero": "Blesser {name} ({cost})",
-    "target_unit": "Blesser {unit} ({cost})",
-    "steal": "Voler {artifact} (5)",
-    "push": "Repousser : {terrain} ({cost})",
+    "target": {
+      "hero": "{name} (héros) : 1 Blessure · {cost}",
+      "unit": "{unit} : 1 Blessure · {cost}",
+      "artifact": "{artifact} : voler · 5",
+      "push": "Repousser : {place} · {cost}",
+      "done": "fait",
+      "hero_tip": "{cost} dégâts par Blessure (armure {armor}).",
+      "unit_tip": "Armure {armor}.",
+      "artifact_tip": "Volé : la carte passe dans votre défausse.",
+      "unit_resist_tip": "Armure {armor}, doublée : elle résiste à l'élément de l'attaque.",
+      "push_tip": "{name} va sur la case voisine : {place}. Le combat finit : vous l'emportez, +{fame} gloire."
+    },
     "end_damage": "Terminer ({left} perdu(s))",
     "effect_target": "{unit} de {name} ([[armor]]{armor})",
     "choose_target": "Cochez une unité de {name} dans Cibler",
@@ -2422,6 +2437,12 @@
     },
     "pass_end_ranged": "Passer (fin des attaques à distance)",
     "pass_end_melee": "Passer (fin du combat : nul)",
-    "passed": "{name} a passé"
+    "passed": "{name} a passé",
+    "fighter": {
+      "aggressor": "Agresseur",
+      "wounds": "Blessures reçues : {count}",
+      "hand": "Main : {count}",
+      "fame": "[[fame]]Gloire {fame} · niveau {level}"
+    }
   }
 }
