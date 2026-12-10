@@ -1102,11 +1102,13 @@
     "title": "Turn order",
     "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
     "last_turn_played": "Last turn played",
-    "announced": "{name} announced the end of the round: this is your last turn."
+    "announced": "{name} announced the end of the round: this is your last turn.",
+    "flipped": "Token flipped: skips their next turn"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
-    "extra": "Extra turn"
+    "extra": "Extra turn",
+    "skipped": "{name} skips this turn (full defense)"
   },
   "round": {
     "announce": {
@@ -2353,6 +2355,48 @@
       "site_den": "A monster den or spawning grounds: entering, as your action for the turn, starts a combat against one random enemy (den) or two (spawning grounds). Once defeated, they give crystals, and an artifact at the spawning grounds.",
       "site_ruins": "Ruins: you enter them as your action for the turn. Depending on their token, you find an altar (3 mana of its color for 7 Fame) or enemies to defeat for the reward shown.",
       "city_revealed": "You have revealed the city: that is the goal of the reconnaissance. You play one last turn, then the game ends and your Fame is scored. In other scenarios, you will usually have to conquer the cities."
+    }
+  },
+  "duel": {
+    "attack_player": "Attack {name}",
+    "title": "Fight against {name}",
+    "attacked": "{name} attacks you",
+    "full": "Full defense",
+    "full_hint": "You play your next turn now: one Source die, your skills, then healing and end of turn. That turn will be skipped.",
+    "full_refused": "You need a non-Wound card in hand.",
+    "partial": "Partial defense",
+    "partial_hint": "No Source die nor skill, except Motivation; no healing nor drawing afterwards. You will play your next turn.",
+    "phase": {
+      "ranged": "Ranged and siege attacks",
+      "melee": "Melee attacks"
+    },
+    "step": {
+      "attack": "{name} attacks",
+      "block": "{name} blocks",
+      "damage": "{name} assigns damage"
+    },
+    "pass": "Pass",
+    "no_block": "Do not block",
+    "siege_only": "Fortified: siege attacks only",
+    "reduction_ranged": "Block {block} ÷ 2 = {reduction}",
+    "reduction_melee": "Block {block} = {reduction}",
+    "damage_left": "Damage to assign: {damage}",
+    "target_hero": "Wound {name} ({cost})",
+    "target_unit": "Wound {unit} ({cost})",
+    "steal": "Steal {artifact} (5)",
+    "push": "Push back: {terrain} ({cost})",
+    "end_damage": "Finish ({left} lost)",
+    "history": {
+      "attack": "{name}: {cards}, {total}",
+      "block": "{name} blocks: {total}, {damage} left",
+      "pass": "{name} passes",
+      "wound": "{target}: 1 Wound",
+      "steal": "{name} steals {artifact}",
+      "push": "Pushed back: {name}"
+    },
+    "outcome": {
+      "win": "{name} wins, +{fame} fame",
+      "draw": "Draw: {name} goes back to their starting space"
     }
   }
 }

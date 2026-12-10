@@ -1102,11 +1102,13 @@
     "title": "Ordre du tour",
     "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
     "last_turn_played": "Dernier tour joué",
-    "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour."
+    "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
+    "flipped": "Jeton retourné : passe son prochain tour"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
-    "extra": "Tour supplémentaire"
+    "extra": "Tour supplémentaire",
+    "skipped": "{name} passe son tour (défense complète)"
   },
   "round": {
     "announce": {
@@ -2353,6 +2355,48 @@
       "site_den": "Un antre ou un Sombre Terrier : y entrer, comme action du tour, déclenche un combat contre un ennemi (antre) ou deux (Sombre Terrier) tirés au hasard. Vaincus, ils rapportent des cristaux, et un artefact au Sombre Terrier.",
       "site_ruins": "Des ruines : on y entre comme action du tour. Selon leur jeton, on y trouve un autel (3 mana de sa couleur pour 7 gloire) ou des ennemis à vaincre pour la récompense indiquée.",
       "city_revealed": "Vous avez révélé la cité : c'est le but de la reconnaissance. Vous jouez encore un dernier tour, puis la partie se termine et votre gloire est comptée. Dans d'autres scénarios, il faudra généralement conquérir les cités."
+    }
+  },
+  "duel": {
+    "attack_player": "Attaquer {name}",
+    "title": "Combat contre {name}",
+    "attacked": "{name} vous attaque",
+    "full": "Défense complète",
+    "full_hint": "Vous jouez votre prochain tour maintenant : un dé de la Source, vos compétences, puis soins et fin du tour. Ce tour-là sera passé.",
+    "full_refused": "Il faut une carte autre qu'une Blessure en main.",
+    "partial": "Défense partielle",
+    "partial_hint": "Sans dé de la Source ni compétence, sauf Motivation ; ni soin ni pioche après. Vous jouerez votre prochain tour.",
+    "phase": {
+      "ranged": "Attaques à distance et de siège",
+      "melee": "Attaques de mêlée"
+    },
+    "step": {
+      "attack": "{name} attaque",
+      "block": "{name} pare",
+      "damage": "{name} assigne les dégâts"
+    },
+    "pass": "Passer",
+    "no_block": "Ne pas parer",
+    "siege_only": "Fortifié : seulement des attaques de siège",
+    "reduction_ranged": "Parade {block} ÷ 2 = {reduction}",
+    "reduction_melee": "Parade {block} = {reduction}",
+    "damage_left": "Dégâts à assigner : {damage}",
+    "target_hero": "Blesser {name} ({cost})",
+    "target_unit": "Blesser {unit} ({cost})",
+    "steal": "Voler {artifact} (5)",
+    "push": "Repousser : {terrain} ({cost})",
+    "end_damage": "Terminer ({left} perdu(s))",
+    "history": {
+      "attack": "{name} : {cards}, {total}",
+      "block": "{name} pare : {total}, reste {damage}",
+      "pass": "{name} passe",
+      "wound": "{target} : 1 Blessure",
+      "steal": "{name} vole {artifact}",
+      "push": "Repoussé : {name}"
+    },
+    "outcome": {
+      "win": "{name} l'emporte, +{fame} gloire",
+      "draw": "Nul : {name} revient sur sa case de départ"
     }
   }
 }
