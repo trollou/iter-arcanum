@@ -379,6 +379,25 @@ fn game_ended_plays_victory_or_defeat() {
     }
 }
 
+#[test]
+fn combat_ended_with_enemies_left_plays_combat_lost() {
+    // Issue #209 : la fin d'un combat suit son issue, lue dans la vue ; échec si un ennemi reste.
+    let ended = PlayerEvent::CombatEnded { player: SOLO };
+    let cases = [
+        (Outcome::Victory, Cue::CombatEnd),
+        (Outcome::Defeat, Cue::CombatLost),
+    ];
+    for (outcome, expected) in cases {
+        let mut director = director();
+        director.set_combat_outcome(outcome);
+        let heard: Vec<Cue> = cues(&director.update(EXPLORATION, std::slice::from_ref(&ended)))
+            .into_iter()
+            .map(|(cue, _, _)| cue)
+            .collect();
+        assert_eq!(heard, vec![expected], "{outcome:?}");
+    }
+}
+
 // --- Spec #17 : sons manquants (C1 à C7) ---
 
 fn spell_card() -> CardId {

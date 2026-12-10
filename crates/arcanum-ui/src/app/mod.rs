@@ -168,6 +168,8 @@ impl IterArcanumApp {
         let events = self.client.take_heard_events();
         let situation = self.client.sound_situation();
         self.director.set_listener(self.client.screen_player());
+        self.director
+            .set_combat_outcome(self.client.combat_outcome());
         for command in self.director.update(situation, &events) {
             self.audio.execute(&command);
         }

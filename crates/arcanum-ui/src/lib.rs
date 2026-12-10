@@ -149,7 +149,7 @@ pub use screen::{
     offers_window, offers_window_in, pile_cell_step,
 };
 pub use session::{GameSession, Shortcut};
-pub use sound::{button_clicks, game_outcome, situation_of};
+pub use sound::{button_clicks, combat_outcome, game_outcome, situation_of};
 pub use tutorial::{
     StepKind, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED, TutorialBubble, TutorialStep,
     TutorialTarget, tutorial_config,

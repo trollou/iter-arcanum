@@ -5,7 +5,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use arcanum_audio::{SoundCategory, SoundSituation};
+use arcanum_audio::{Outcome, SoundCategory, SoundSituation};
 use arcanum_core::{GameConfig, Hero, PlayerEvent, PlayerId, ScenarioId, filter_event};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::preferences::{Preferences, Volumes, save as save_preferences_file};
@@ -22,8 +22,8 @@ use crate::screen::ScoresBrowser;
 use crate::{
     Button, Command, GameScreen, GameSession, LanguageChoices, LoadWindow, MenuBar, MenuState,
     NewGameContext, NewGameForm, NewGameScreen, NewGameStep, Notice, PreferencesWindow,
-    ScoresWindow, Shortcut, load_window_screen, new_game_screen, parse_seed, preferences_window,
-    save_stem, shortcut_label, situation_of,
+    ScoresWindow, Shortcut, combat_outcome, load_window_screen, new_game_screen, parse_seed,
+    preferences_window, save_stem, shortcut_label, situation_of,
 };
 
 /// Graine d'une partie au hasard : les 64 bits de poids faible des nanosecondes de l'horloge
@@ -576,6 +576,12 @@ impl ClientSession {
     pub fn sound_situation(&self) -> SoundSituation {
         let view = self.game.as_ref().map(GameSession::view);
         situation_of(view.as_ref(), self.form.is_some())
+    }
+
+    /// Issue #209 : l'issue du combat de la vue, pour le jingle de fin de combat.
+    pub fn combat_outcome(&self) -> Outcome {
+        let view = self.game.as_ref().map(GameSession::view);
+        combat_outcome(view.as_ref())
     }
 
     /// Avance la partie en cours pendant une image ; `true` s'il faut redemander une image.

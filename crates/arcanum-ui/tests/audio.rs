@@ -251,6 +251,31 @@ fn situation_returns_to_exploration_once_combat_ended() {
 }
 
 #[test]
+fn combat_outcome_tells_whether_every_enemy_was_defeated() {
+    // Issue #209 : échec si un ennemi reste invaincu à la fin du combat ; victoire sans combat.
+    let player = PlayerId::SOLO;
+    let started = Event::CombatStarted {
+        player,
+        enemies: vec![(ORCS_2, prowlers())],
+    };
+    let defeated = Event::EnemiesDefeated {
+        player,
+        enemies: vec![prowlers()],
+        fame: 2,
+    };
+    let ended = Event::CombatEnded { player };
+    let won = sandbox_with(
+        TimeOfDay::Day,
+        vec![started.clone(), defeated, ended.clone()],
+    );
+    assert_eq!(won.combat_outcome(), Outcome::Victory);
+    let lost = sandbox_with(TimeOfDay::Day, vec![started, ended]);
+    assert_eq!(lost.combat_outcome(), Outcome::Defeat);
+    let no_combat = sandbox_with(TimeOfDay::Day, vec![]);
+    assert_eq!(no_combat.combat_outcome(), Outcome::Victory);
+}
+
+#[test]
 fn game_over_tells_victory_or_defeat() {
     // C28 : une ligne par case du tableau de la spec.
     use GameEndReason::*;
