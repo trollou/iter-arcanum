@@ -7,6 +7,7 @@ use crate::{
 
 mod cards;
 mod combat;
+mod duel;
 mod dummy;
 mod mana;
 mod map;
@@ -26,6 +27,7 @@ enum Theme {
     Mana,
     Turn,
     Dummy,
+    Duel,
     Combat,
     Units,
     Sites,
@@ -46,6 +48,61 @@ pub const EVENT_FORMAT_VERSION: u16 = 2;
 /// Fait accompli, hasard déjà résolu.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
+    // Spec #194 : combat entre joueurs.
+    DuelStarted {
+        aggressor: PlayerId,
+        defender: PlayerId,
+        hex: Hex,
+        from: Hex,
+    },
+    DuelAttended {
+        player: PlayerId,
+        full: bool,
+    },
+    RoundOrderTokenFlipped {
+        player: PlayerId,
+    },
+    DuelAttackDeclared {
+        attacker: PlayerId,
+        points: crate::ElementPoints,
+    },
+    DuelPassed {
+        player: PlayerId,
+    },
+    DuelPhaseEnded,
+    /// Spec #194 : Blessures mises dans la main du héros par l'autre joueur (MKUE p. 12, 5.b).
+    DuelWoundsTaken {
+        player: PlayerId,
+        wounds: Vec<CardId>,
+    },
+    DuelBlockDeclared {
+        blocker: PlayerId,
+        total: u32,
+        reduction: u32,
+        damage: u32,
+    },
+    DuelDamageAssigned {
+        target: crate::DuelTarget,
+        cost: u32,
+    },
+    ArtifactStolen {
+        from: PlayerId,
+        to: PlayerId,
+        card: CardId,
+    },
+    PlayerPushedBack {
+        player: PlayerId,
+        to: Hex,
+    },
+    DuelDamageEnded {
+        lost: u32,
+    },
+    DuelEnded {
+        winner: Option<PlayerId>,
+    },
+    RoundOrderTokenFlippedBack {
+        player: PlayerId,
+    },
     GameStarted {
         config: GameConfig,
     },
@@ -973,6 +1030,7 @@ impl Event {
             Theme::Mana => mana::blocks_undo(self),
             Theme::Turn => turn::blocks_undo(self),
             Theme::Dummy => dummy::blocks_undo(self),
+            Theme::Duel => duel::blocks_undo(self),
             Theme::Combat => combat::blocks_undo(self),
             Theme::Units => units::blocks_undo(self),
             Theme::Sites => sites::blocks_undo(self),
@@ -984,6 +1042,20 @@ impl Event {
     /// `apply_event` (`engine/apply/mod.rs`) : un nouvel événement doit être rangé dans un thème.
     fn theme(&self) -> Theme {
         match self {
+            Event::DuelStarted { .. }
+            | Event::DuelAttended { .. }
+            | Event::RoundOrderTokenFlipped { .. }
+            | Event::DuelAttackDeclared { .. }
+            | Event::DuelPassed { .. }
+            | Event::DuelPhaseEnded
+            | Event::DuelBlockDeclared { .. }
+            | Event::DuelDamageAssigned { .. }
+            | Event::DuelWoundsTaken { .. }
+            | Event::ArtifactStolen { .. }
+            | Event::PlayerPushedBack { .. }
+            | Event::DuelDamageEnded { .. }
+            | Event::DuelEnded { .. }
+            | Event::RoundOrderTokenFlippedBack { .. } => Theme::Duel,
             Event::GameStarted { .. }
             | Event::TilePlaced { .. }
             | Event::TileDeckFormed { .. }
@@ -1171,6 +1243,7 @@ pub fn filter_event(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Theme::Mana => mana::filter(event, viewer),
         Theme::Turn => turn::filter(event, viewer),
         Theme::Dummy => dummy::filter(event, viewer),
+        Theme::Duel => duel::filter(event, viewer),
         Theme::Combat => combat::filter(event, viewer),
         Theme::Units => units::filter(event, viewer),
         Theme::Sites => sites::filter(event, viewer),

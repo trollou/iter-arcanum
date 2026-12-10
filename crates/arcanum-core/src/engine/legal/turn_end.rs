@@ -41,6 +41,8 @@ pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> 
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
         && state.round_announced.is_none()
+        // Spec #194 (MKUE p. 12, 3 ; FAQ p2) : ni pendant ni après un combat entre joueurs.
+        && !state.duel.as_ref().is_some_and(|duel| duel.involves(player))
         && state
             .player(player)
             .is_some_and(|p| p.deck.cards().is_empty() && p.play_area.is_empty())
@@ -189,7 +191,9 @@ pub(crate) fn forced_withdrawal_path(state: &GameState, p: &PlayerState) -> Opti
         is_safe_space(&state.map, hex, &conquered)
             && !player.is_some_and(|player| other_player_on(state, player, hex))
     };
-    if safe(figure) {
+    // Spec #194 (MKUE p. 12, 2) : le défenseur ne se déplace pas, ni pendant le tour de
+    // l'agresseur.
+    if safe(figure) || (state.is_multiplayer() && player != Some(state.active)) {
         return None;
     }
     let mut path = Vec::new();

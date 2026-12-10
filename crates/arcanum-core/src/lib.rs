@@ -11,6 +11,7 @@ mod config;
 mod content;
 mod crystal;
 mod deck;
+mod duel;
 mod dummy;
 mod enemy;
 mod engine;
@@ -53,13 +54,14 @@ pub use card::{
 pub use cards::{AdvancedAction, Artifact, Spell};
 pub use city::CityState;
 pub use combat::{
-    Assault, Combat, CombatEnemy, CombatPhase, CombatRecord, Efficiency, ElementPoints, InProgress,
-    attack_efficiency, block_efficiency, cold_toughness_bonus,
+    Assault, Combat, CombatEnemy, CombatPhase, CombatRecord, DuelPart, Efficiency, ElementPoints,
+    InProgress, attack_efficiency, block_efficiency, cold_toughness_bonus, duel_block_efficiency,
 };
 pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};
 pub use crystal::{CRYSTAL_LIMIT, Inventory, mine_color};
 pub use deck::DeedDeck;
+pub use duel::{Attendance, Duel, DuelBlock, DuelPhase, DuelRecord, DuelStep, DuelTarget};
 pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder};
 pub use enemy::{
     Enemy, EnemyAbility, EnemyAttack, EnemyColor, EnemyDefinition, EnemyToken, Resistance,
@@ -116,4 +118,6 @@ pub use unit::{
     UnitDefinition, UnitRank,
 };
 pub use view::ForcedWithdrawalPreview;
-pub use view::{DummyView, OpponentView, PlayerView, view};
+pub use view::{
+    DuelBlockView, DuelTargetView, DuelView, DummyView, OpponentView, PlayerView, view,
+};

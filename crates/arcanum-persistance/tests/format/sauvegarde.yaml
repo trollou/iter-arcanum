@@ -186,6 +186,14 @@ DestroyedFrom:
 DieSetting:
   die: u8
   color: BasicColor
+DuelPhase:
+  - Ranged
+  - Melee
+DuelTarget:
+  - Hero
+  - Unit: UnitCard
+  - Artifact: CardId
+  - PushBack: Hex
 DummyHeroChoice:
   - Random
   - Hero: Hero
@@ -324,6 +332,11 @@ Element:
   - Fire
   - Ice
   - ColdFire
+ElementPoints:
+  physical: u32
+  fire: u32
+  ice: u32
+  cold_fire: u32
 Enemy:
   - Prowlers
   - Diggers
@@ -365,6 +378,46 @@ EnemyToken:
   enemy: Enemy
   copy: u8
 Event:
+  - DuelStarted:
+      aggressor: PlayerId
+      defender: PlayerId
+      hex: Hex
+      from: Hex
+  - DuelAttended:
+      player: PlayerId
+      full: bool
+  - RoundOrderTokenFlipped:
+      player: PlayerId
+  - DuelAttackDeclared:
+      attacker: PlayerId
+      points: ElementPoints
+  - DuelPassed:
+      player: PlayerId
+  - DuelPhaseEnded
+  - DuelWoundsTaken:
+      player: PlayerId
+      wounds: Vec<CardId>
+  - DuelBlockDeclared:
+      blocker: PlayerId
+      total: u32
+      reduction: u32
+      damage: u32
+  - DuelDamageAssigned:
+      target: DuelTarget
+      cost: u32
+  - ArtifactStolen:
+      from: PlayerId
+      to: PlayerId
+      card: CardId
+  - PlayerPushedBack:
+      player: PlayerId
+      to: Hex
+  - DuelDamageEnded:
+      lost: u32
+  - DuelEnded:
+      winner: Option<PlayerId>
+  - RoundOrderTokenFlippedBack:
+      player: PlayerId
   - GameStarted:
       config: GameConfig
   - TilePlaced:
@@ -973,6 +1026,7 @@ Scenario:
   cities: CityRule
   spells: SpellSet
   blitz: BlitzRule
+  player_combat: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed

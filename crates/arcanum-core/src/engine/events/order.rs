@@ -24,6 +24,19 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
     if state.tactic_choice {
         return tactic_picker(state);
     }
+    // Spec #194 : pendant le combat entre joueurs, celui qui doit agir ; après, le défenseur en
+    // défense complète jusqu'à la fin de son tour (D2).
+    if let Some(duel) = &state.duel {
+        if let Some(actor) = duel.actor() {
+            return Some(actor);
+        }
+        let choosing = state
+            .player(duel.defender)
+            .is_some_and(PlayerState::turn_end_choice_pending);
+        if duel.attendance == Some(crate::Attendance::Full) && (!duel.defender_done || choosing) {
+            return Some(duel.defender);
+        }
+    }
     Some(state.active)
 }
 
@@ -125,6 +138,11 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
             true
         };
         if !due {
+            continue;
+        }
+        // Spec #194 (MKUE p. 6, 2 ; p. 12, 3.a) : le jeton retourné, ce tour est passé.
+        if state.round_order_flipped(id) {
+            events.push(Event::RoundOrderTokenFlippedBack { player: id });
             continue;
         }
         if state.round_announced.is_some()

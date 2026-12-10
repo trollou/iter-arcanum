@@ -734,7 +734,8 @@ fn city_hand_bonus_per_player() {
     assert_eq!(state.city_hand_bonus(first), 0);
 }
 
-// L4 — spec #191 : hors cité conquise et portail, la retraite forcée reste.
+// L4 — spec #191 : hors cité conquise et portail, la retraite forcée reste. Spec #194 : quand le
+// combat entre joueurs n'est pas permis, ici le jeton d'ordre du tour de l'autre retourné (C32).
 #[test]
 fn ending_on_another_player_outside_a_city_withdraws() {
     let (_, state) = start(Scenario::blitz_conquest(), 2);
@@ -742,6 +743,12 @@ fn ending_on_another_player_outside_a_city_withdraws() {
     let first = picker(&state);
     let plain = Hex::new(1, 0);
     let state = placed(&state, other(first), plain);
+    let state = apply(
+        state,
+        &Event::RoundOrderTokenFlipped {
+            player: other(first),
+        },
+    );
     let state = move_points(&state, 2);
     let state = act(&state, Action::MoveHero { to: plain });
     let end = legal_actions(&state, first)

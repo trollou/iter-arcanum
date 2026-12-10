@@ -62,7 +62,7 @@ fn registry() -> Registry {
     trace_enums!(tracer, samples;
         AdvancedAction, AdvancedActionSet, Artifact, AttackKind, BasicAction, BasicColor, BlitzRule,
         CardDestination, CardPlay, CityRule, Columns, CombatPhase, CommonCard, CommonDeck,
-        CountrysideOrder, DeedCard, DestroyedFrom, DummyHeroChoice, DummyRule, Effect, Element,
+        CountrysideOrder, DeedCard, DestroyedFrom, DummyHeroChoice, DummyRule, DuelPhase, DuelTarget, Effect, Element,
         Enemy, EnemyColor, FinalScoring, GameEndReason, Hero, ManaColor, ManaPayment, MapShape,
         Offer, PolarSource, RuinToken, ScenarioEnd, ScenarioId, SidewaysEffect, Site, Skill, Spell,
         SpellSet, Tactic, TacticOrder, TacticRemoval, TacticRule, TileId, TimeOfDay, Unit,

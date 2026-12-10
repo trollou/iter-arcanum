@@ -539,9 +539,11 @@ fn attack_points(state: &GameState, element: Element) -> u32 {
         .combat(SOLO)
         .and_then(|combat| combat.in_progress.clone())
     {
-        Some(InProgress::Attack { points, .. } | InProgress::Block { points, .. }) => {
-            points.get(element)
-        }
+        Some(
+            InProgress::Attack { points, .. }
+            | InProgress::Block { points, .. }
+            | InProgress::DuelBlock { points, .. },
+        ) => points.get(element),
         None => 0,
     }
 }

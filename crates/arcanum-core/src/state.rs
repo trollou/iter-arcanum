@@ -80,11 +80,16 @@ pub struct GameState {
     pub(crate) last_turns_due: Vec<PlayerId>,
     /// Spec #192 : le nom de chaque joueur, vide s'il n'en a pas ; public.
     pub(crate) player_names: Vec<String>,
+    /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.
+    pub(crate) duel: Option<crate::Duel>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub(crate) struct PlayerState {
     pub(crate) hero: Option<Hero>,
+    /// Spec #194 (MKUE p. 12, 3.a) : jeton d'ordre du tour retourné par une défense complète ;
+    /// levé par son tour passé ou la fin de la manche.
+    pub(crate) round_order_flipped: bool,
     pub(crate) deck: DeedDeck,
     pub(crate) hand: Vec<CardId>,
     pub(crate) figure: Option<Hex>,
@@ -390,6 +395,18 @@ impl PlayerState {
 
     /// Vrai si les unités ne participent pas au combat en cours : incendie d'un monastère
     /// (spec 041), donjon ou tombeau (spec 044).
+    /// Un choix de la fin du tour attend (cristal, artefact, sort, compétence, action avancée,
+    /// unité) : spec #194, le défenseur complet les fait avant de rendre la main.
+    pub(crate) fn turn_end_choice_pending(&self) -> bool {
+        self.crystal_choices > 0
+            || self.pouch_choices > 0
+            || !self.drawn_artifacts.is_empty()
+            || self.spell_choices > 0
+            || !self.skill_choice.is_empty()
+            || self.advanced_action_choices > self.skill_choices
+            || self.unit_choices > 0
+    }
+
     pub(crate) fn units_sit_out(&self) -> bool {
         self.burning.is_some() || self.night_adventure
     }
@@ -923,6 +940,35 @@ impl GameState {
     /// Offre, la première place en tête ; publique (spec 050).
     pub fn offer(&self, offer: Offer) -> &[CommonCard] {
         self.offers.get(&offer).map_or(&[], Vec::as_slice)
+    }
+
+    /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.
+    pub fn duel(&self) -> Option<&crate::Duel> {
+        self.duel.as_ref()
+    }
+
+    /// Spec #194 : ce joueur se défend, en défense partielle, dans le combat entre joueurs en cours.
+    pub(crate) fn partial_defender(&self, player: PlayerId) -> bool {
+        self.duel.as_ref().is_some_and(|duel| {
+            duel.defender == player
+                && duel.attendance == Some(crate::Attendance::Partial)
+                && duel.outcome.is_none()
+        })
+    }
+
+    /// Spec #194 (D2) : ce joueur, défenseur en défense complète, finit le tour qu'il joue
+    /// pendant celui de l'agresseur.
+    pub(crate) fn ends_defender_turn(&self, player: PlayerId) -> bool {
+        self.duel.as_ref().is_some_and(|duel| {
+            duel.defender == player
+                && duel.attendance == Some(crate::Attendance::Full)
+                && player != self.active
+        })
+    }
+
+    /// Spec #194 : le jeton d'ordre du tour de ce joueur est retourné (MKUE p. 12, 3.a).
+    pub fn round_order_flipped(&self, player: PlayerId) -> bool {
+        self.player(player).is_some_and(|p| p.round_order_flipped)
     }
 
     /// Réputation du héros, publique (spec 040).

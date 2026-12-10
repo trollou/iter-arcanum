@@ -142,6 +142,16 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
 
 /// `Event::TurnEnded` : la fin du tour.
 fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
+    // Spec #194 : le défenseur complet a fini son tour (D2) ; la fin du tour de l'agresseur
+    // ferme le combat entre joueurs.
+    if let Some(duel) = state.duel.as_mut() {
+        if duel.outcome.is_some() && *player == duel.defender {
+            duel.defender_done = true;
+        }
+        if *player == duel.aggressor {
+            state.duel = None;
+        }
+    }
     let spells_offered = !state.offer(Offer::Spells).is_empty();
     let advanced_offered = !state.offer(Offer::AdvancedActions).is_empty();
     let units_offered = state
@@ -254,6 +264,8 @@ fn apply_round_ended(state: &mut GameState) {
     // Annoncer la fin de la manche est une décision du tour : plus de bandeau (spec 035).
     for p in &mut state.players {
         p.levels_gained.clear();
+        // Spec #194 : le jeton d'ordre du tour retourné est remis avec la manche.
+        p.round_order_flipped = false;
         // Spec 057 : Puits de mana finit avec la manche ; le dé gardé revient.
         p.modifiers
             .retain(|modifier| modifier.duration != ModifierDuration::Round);

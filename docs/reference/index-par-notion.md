@@ -32,7 +32,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) ; [#192](../specs/issue-192-ecran-partage.md) (écran partagé : bandeau de passage, annonce nommée aux autres) |
 | Fin de partie (conditions du scénario, limite de manches) | p. 4, 4.c, 4.d et 5 | [063](../specs/063-premiere-reconnaissance.md), [#191](../specs/issue-191-moteur-multijoueur.md) (dernier tour de chacun à plusieurs) |
 | Effets « avant votre tour » / « pendant le tour d'un autre joueur » | p. 6, 1 | [#191](../specs/issue-191-moteur-multijoueur.md) (jouables au début de son propre tour seulement) |
-| Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | hors périmètre (multijoueur) |
+| Jeton d'ordre du tour retourné (tour sauté) | p. 6, 2 | [#194](../specs/issue-194-combat-entre-joueurs.md) (défense complète) |
 | Passer son tour (deck vide) | p. 6, 3 et 4 | 023 |
 | Tour normal : déplacement puis une seule action | p. 6, 6 ; résumé p. 23 *One Turn* | 014, [#159](../specs/issue-159-avancement-du-tour.md) (avancement affiché), [#101](../specs/issue-101-actions-des-sites.md) (appel des boutons de site) |
 | Actions obligatoires (assaut, ennemi provoqué, autre joueur) | p. 6, 6.b | 030, [043](../specs/043-sites-fortifies.md) |
@@ -97,7 +97,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets qui modifient le déplacement (réduction de coût, téléportation) | p. 7, 7.a à 7.c | [052](../specs/052-moteur-d-effets.md), [057](../specs/057-sorts-deplacement-unites-mana.md) (déplacement par un effet, cases à 2 comme voisines) |
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
-| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs) ; [#193](../specs/issue-193-conquetes-competitives.md) (cité conquise à plusieurs) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
+| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs) ; [#194](../specs/issue-194-combat-entre-joueurs.md) (combat entre joueurs) ; [#193](../specs/issue-193-conquetes-competitives.md) (cité conquise à plusieurs) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
 | Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
@@ -167,7 +167,8 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Autres scénarios | p. 19 à 22 | hors périmètre |
 | Variantes (enchères, plateau, Jour et Nuit, partie amicale, Rampage, combat interactif, deckbuilding) | p. 16 et 17 | hors périmètre |
 | Conquête éclair, Conquête totale (scénarios compétitifs, Gloire de ligne, points de cités) | p. 19 *Full Conquest*, *Blitz Conquest* ; p. 14 *Map Shape* ; carte de score, *Conquest Scenarios* : `cartes/sites-et-cites.md` ; FAQ p1 ; Compendium, *Cities* S19 à S23, *Final Scoring* S2, S3, *Scenarios* O30 | [#193](../specs/issue-193-conquetes-competitives.md) |
-| Combat entre joueurs, assaut coopératif de cité, équipes | p. 12 et 13 ; p. 15 *Team Rules* | hors périmètre |
+| Combat entre joueurs | p. 12 et 13 ; p. 6, 2 (jeton retourné) ; Compendium, `08-pvp.md` | [#194](../specs/issue-194-combat-entre-joueurs.md) |
+| Assaut coopératif de cité, équipes | p. 13 ; p. 15 *Team Rules* | hors périmètre |
 
 ## Compendium (FAQ non officielle de BGG)
 

@@ -6,6 +6,7 @@ use super::*;
 
 mod cards;
 mod combat;
+mod duel;
 mod mana;
 mod map;
 mod progression;
@@ -15,6 +16,7 @@ mod units;
 
 use cards::*;
 use combat::*;
+use duel::*;
 use mana::*;
 use map::*;
 use progression::*;
@@ -32,6 +34,13 @@ pub fn decide(
     validate(state, player, action)?;
     // Aiguillage exhaustif : une nouvelle action doit être rangée dans un thème.
     let events = match action {
+        Action::AttackPlayer { .. }
+        | Action::AttendDuel { .. }
+        | Action::DeclareDuelAttack
+        | Action::PassDuelAttack
+        | Action::DeclareDuelBlock
+        | Action::AssignDuelDamage { .. }
+        | Action::EndDuelDamage => duel_actions(state, player, action, rngs),
         Action::PlayCard { .. }
         | Action::PlayCardOnUnit { .. }
         | Action::PlayRepetition { .. }
@@ -95,6 +104,16 @@ pub fn decide(
             unit_actions(state, player, action, rngs)
         }
     }?;
+    // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
+    // commencer le tour suivant.
+    let events = if state.ends_defender_turn(player) {
+        events
+            .into_iter()
+            .filter(|event| !matches!(event, Event::TurnStarted { .. }))
+            .collect()
+    } else {
+        events
+    };
     Ok(with_line_fame(
         state,
         with_grail(

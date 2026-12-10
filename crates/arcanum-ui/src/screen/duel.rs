@@ -1,0 +1,510 @@
+//! Spec #194 : l'écran du combat entre joueurs (C36 à C41), calculé depuis la vue seule
+//! (`PlayerView::duel`) et les actions légales. Il prend la place du plateau de jeu, comme l'écran
+//! de combat.
+
+use super::*;
+use arcanum_core::{
+    DuelPhase, DuelRecord, DuelStep, DuelTarget, DuelView, ElementPoints, PlayerId,
+};
+
+/// Le choix de défense du défenseur (C36) : « Léa vous attaque », le pillage s'il est légal, et
+/// les deux défenses avec leur aide.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttendanceWindow {
+    pub title: String,
+    pub plunder: Option<Button>,
+    pub options: Vec<AttendanceOption>,
+}
+
+/// Une défense : son nom, son aide, et sa commande ; grisée, la raison.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AttendanceOption {
+    pub label: String,
+    pub hint: String,
+    pub command: Option<Command>,
+    pub refused: Option<String>,
+}
+
+/// La fenêtre du combat entre joueurs, déjà traduite.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelScreen {
+    /// « Combat contre Léa ».
+    pub title: String,
+    /// « Attaques à distance et de siège » ou « Attaques de mêlée ».
+    pub phase: String,
+    /// « Léa attaque », « Sam pare », « Léa assigne les dégâts » ; vide une fois fini.
+    pub step: String,
+    /// « Fortifié : seulement des attaques de siège » (C40).
+    pub siege_only: Option<String>,
+    /// L'agresseur puis le défenseur.
+    pub fighters: Vec<DuelFighter>,
+    /// L'attaque en cours ou validée, par élément : « Attaque de feu 3 · Attaque 2 » (C38).
+    pub attack: Option<String>,
+    /// Les cartes et unités de l'attaque ou de la parade en cours.
+    pub cards: Vec<String>,
+    /// « Parade 5 ÷ 2 = 2 » à distance, « Parade 5 = 5 » en mêlée (C38).
+    pub reduction: Option<String>,
+    /// « Dégâts à assigner : 3 », à l'assignation (C39).
+    pub damage_left: Option<String>,
+    /// Un bouton par cible, avec son coût ; grisé s'il dépasse les dégâts restants (C39).
+    pub targets: Vec<ActionButton>,
+    /// « Terminer (2 perdu(s)) » (C39).
+    pub end_damage: Option<Button>,
+    /// « Valider l'attaque », « Passer », « Valider la parade » ou « Ne pas parer ».
+    pub resolve: Option<Button>,
+    /// L'historique, une ligne par attaque, passe, parade et dégât (C41).
+    pub history: Vec<String>,
+    /// « Léa l'emporte, +5 gloire » ou « Nul : … », une fois fini (C41).
+    pub outcome: Option<String>,
+    /// « Assommé : 5 Blessures reçues dans ce combat. », pour le joueur de l'écran.
+    pub knocked_out: Option<String>,
+}
+
+/// Une colonne : le joueur, son armure et ses unités.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DuelFighter {
+    pub portrait: HeroPortrait,
+    /// « Léa · Arythea ».
+    pub title: String,
+    /// « [[armor]]Armure 2 ».
+    pub armor: String,
+    /// « Golems gardiens · [[armor]]Armure 3 · Blessée (1) ».
+    pub units: Vec<String>,
+}
+
+/// Le choix de défense, pour le défenseur qui doit choisir (C36).
+pub(super) fn attendance_window(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<AttendanceWindow> {
+    let duel = view.duel.as_ref()?;
+    if duel.step != DuelStep::Attendance || duel.defender != view.player {
+        return None;
+    }
+    let command = |wanted: &Action| {
+        legal_actions
+            .iter()
+            .position(|action| action == wanted)
+            .map(Command::Play)
+    };
+    let option = |full: bool, label: &str, hint: &str| {
+        let command = command(&Action::AttendDuel { full });
+        AttendanceOption {
+            label: catalog.text(label),
+            hint: catalog.text(hint),
+            refused: (full && command.is_none()).then(|| catalog.text("duel.full_refused")),
+            command,
+        }
+    };
+    Some(AttendanceWindow {
+        title: catalog.format(
+            "duel.attacked",
+            &[("name", &display_name(view, duel.aggressor, catalog))],
+        ),
+        plunder: plunder_button(legal_actions, catalog),
+        options: vec![
+            option(true, "duel.full", "duel.full_hint"),
+            option(false, "duel.partial", "duel.partial_hint"),
+        ],
+    })
+}
+
+/// La fenêtre du combat entre joueurs, pour l'un des deux joueurs, la défense choisie (C37 à C41).
+pub(super) fn duel_screen(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<DuelScreen> {
+    let duel = view.duel.as_ref()?;
+    if duel.step == DuelStep::Attendance || !involves(duel, view.player) {
+        return None;
+    }
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let blocker = if duel.attacker == duel.aggressor {
+        duel.defender
+    } else {
+        duel.aggressor
+    };
+    let position = |wanted: &Action| legal_actions.iter().position(|action| action == wanted);
+    let button = |wanted: Action, label: String| {
+        position(&wanted).map(|index| Button {
+            label,
+            command: Command::Play(index),
+            shortcut: shortcut_label(Shortcut::Confirm, catalog),
+        })
+    };
+    let blocking = duel.block_in_progress.filter(|block| block.total > 0);
+    let resolve = match duel.step {
+        DuelStep::Attack => button(
+            Action::DeclareDuelAttack,
+            catalog.text("combat.resolve_attack"),
+        )
+        .or_else(|| button(Action::PassDuelAttack, catalog.text("duel.pass"))),
+        DuelStep::Block => button(
+            Action::DeclareDuelBlock,
+            catalog.text(if blocking.is_some() {
+                "combat.resolve_block"
+            } else {
+                "duel.no_block"
+            }),
+        ),
+        DuelStep::Attendance | DuelStep::Damage => None,
+    };
+    let attack = match duel.step {
+        DuelStep::Attack => duel.attack_in_progress,
+        _ => duel.attack,
+    }
+    .filter(|points| ELEMENTS.iter().any(|&element| points.get(element) > 0))
+    .map(|points| attack_text(points, duel.phase, duel.siege_only, catalog));
+    let reduction = match duel.step {
+        DuelStep::Block => blocking.map(|block| (block.total, block.reduction)),
+        DuelStep::Damage => duel
+            .block
+            .filter(|block| block.total > 0)
+            .map(|block| (block.total, block.reduction)),
+        DuelStep::Attendance | DuelStep::Attack => None,
+    }
+    .map(|(block, reduction)| {
+        catalog.format(
+            match duel.phase {
+                DuelPhase::Ranged => "duel.reduction_ranged",
+                DuelPhase::Melee => "duel.reduction_melee",
+            },
+            &[
+                ("block", &block.to_string()),
+                ("reduction", &reduction.to_string()),
+            ],
+        )
+    });
+    let assigning = duel.step == DuelStep::Damage && duel.outcome.is_none();
+    let targets = if assigning {
+        duel.targets
+            .iter()
+            .map(|target| ActionButton {
+                label: target_label(view, blocker, target.target, target.cost, catalog),
+                command: position(&Action::AssignDuelDamage {
+                    target: target.target,
+                })
+                .filter(|_| target.affordable)
+                .map(Command::Play),
+            })
+            .collect()
+    } else {
+        Vec::new()
+    };
+    let own = view.combat.as_ref().filter(|combat| combat.duel.is_some());
+    let cards = own
+        .map(|combat| {
+            combat
+                .played
+                .iter()
+                .map(|card| card_name(*card, catalog))
+                .chain(
+                    combat
+                        .played_units
+                        .iter()
+                        .map(|unit| catalog.text(unit.unit.label_key())),
+                )
+                .collect()
+        })
+        .unwrap_or_default();
+    Some(DuelScreen {
+        title: catalog.format(
+            "duel.title",
+            &[(
+                "name",
+                &name(if view.player == duel.aggressor {
+                    duel.defender
+                } else {
+                    duel.aggressor
+                }),
+            )],
+        ),
+        phase: catalog.text(match duel.phase {
+            DuelPhase::Ranged => "duel.phase.ranged",
+            DuelPhase::Melee => "duel.phase.melee",
+        }),
+        // Fini, plus d'étape : l'issue la remplace.
+        step: if duel.outcome.is_some() {
+            String::new()
+        } else {
+            catalog.format(
+                match duel.step {
+                    DuelStep::Block => "duel.step.block",
+                    DuelStep::Damage => "duel.step.damage",
+                    DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
+                },
+                &[(
+                    "name",
+                    &name(if duel.step == DuelStep::Block {
+                        blocker
+                    } else {
+                        duel.attacker
+                    }),
+                )],
+            )
+        },
+        siege_only: duel.siege_only.then(|| catalog.text("duel.siege_only")),
+        fighters: [duel.aggressor, duel.defender]
+            .into_iter()
+            .filter_map(|player| fighter(view, player, catalog))
+            .collect(),
+        attack,
+        cards,
+        reduction,
+        damage_left: assigning
+            .then(|| catalog.format("duel.damage_left", &[("damage", &duel.damage.to_string())])),
+        targets,
+        end_damage: position(&Action::EndDuelDamage)
+            .filter(|_| assigning)
+            .map(|index| Button {
+                label: catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
+                command: Command::Play(index),
+                shortcut: None,
+            }),
+        resolve,
+        history: history_lines(view, duel, catalog),
+        outcome: duel
+            .outcome
+            .map(|winner| outcome_line(view, duel, winner, catalog)),
+        knocked_out: own.filter(|combat| combat.knocked_out).map(|_| {
+            catalog.format(
+                "combat.knocked_out",
+                &[("limit", &view.hand_limit.to_string())],
+            )
+        }),
+    })
+}
+
+const ELEMENTS: [Element; 4] = [
+    Element::Physical,
+    Element::Fire,
+    Element::Ice,
+    Element::ColdFire,
+];
+
+fn involves(duel: &DuelView, player: PlayerId) -> bool {
+    player == duel.aggressor || player == duel.defender
+}
+
+/// « Attaque de feu 3 · Attaque 2 » : à distance, les attaques à distance (de siège si l'attaquant
+/// n'a que le siège), en mêlée les attaques.
+fn attack_text(points: ElementPoints, phase: DuelPhase, siege: bool, catalog: &Catalog) -> String {
+    ELEMENTS
+        .iter()
+        .filter(|&&element| points.get(element) > 0)
+        .map(|&element| {
+            let suffix = match element {
+                Element::Physical => "attack",
+                Element::Fire => "fire_attack",
+                Element::Ice => "ice_attack",
+                Element::ColdFire => "cold_fire_attack",
+            };
+            let prefix = match (phase, siege) {
+                (DuelPhase::Melee, _) => "",
+                (DuelPhase::Ranged, false) => "ranged_",
+                (DuelPhase::Ranged, true) => "siege_",
+            };
+            catalog.format(
+                &format!("effect.{prefix}{suffix}"),
+                &[("amount", &points.get(element).to_string())],
+            )
+        })
+        .collect::<Vec<_>>()
+        .join(" · ")
+}
+
+fn total(points: ElementPoints) -> u32 {
+    ELEMENTS.iter().map(|&element| points.get(element)).sum()
+}
+
+/// Le bouton d'une cible des dégâts (C39).
+fn target_label(
+    view: &PlayerView,
+    blocker: PlayerId,
+    target: DuelTarget,
+    cost: u32,
+    catalog: &Catalog,
+) -> String {
+    let cost = cost.to_string();
+    match target {
+        DuelTarget::Hero => catalog.format(
+            "duel.target_hero",
+            &[
+                ("name", &display_name(view, blocker, catalog)),
+                ("cost", &cost),
+            ],
+        ),
+        DuelTarget::Unit(unit) => catalog.format(
+            "duel.target_unit",
+            &[
+                ("unit", &catalog.text(unit.unit.label_key())),
+                ("cost", &cost),
+            ],
+        ),
+        DuelTarget::Artifact(card) => {
+            catalog.format("duel.steal", &[("artifact", &card_name(card, catalog))])
+        }
+        DuelTarget::PushBack(hex) => catalog.format(
+            "duel.push",
+            &[
+                ("terrain", &place_name(view, hex, catalog)),
+                ("cost", &cost),
+            ],
+        ),
+    }
+}
+
+/// Le site ou le terrain d'une case.
+fn place_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> String {
+    view.map.space(hex).map_or_else(String::new, |space| {
+        catalog.text(match space.feature {
+            Some(feature) => crate::board::feature_key(feature),
+            None => crate::board::terrain_key(space.terrain),
+        })
+    })
+}
+
+/// L'historique du combat (C41) : l'attaquant de chaque échange nomme les vols, le pareur les
+/// Blessures et le repousser.
+fn history_lines(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<String> {
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let other = |player: PlayerId| {
+        if player == duel.aggressor {
+            duel.defender
+        } else {
+            duel.aggressor
+        }
+    };
+    let mut attacker = duel.defender;
+    duel.history
+        .iter()
+        .filter_map(|record| match *record {
+            DuelRecord::Attack {
+                attacker: who,
+                phase,
+                points,
+            } => {
+                attacker = who;
+                Some(catalog.format(
+                    "duel.history.attack",
+                    &[
+                        ("name", &name(who)),
+                        ("cards", &attack_text(points, phase, false, catalog)),
+                        ("total", &total(points).to_string()),
+                    ],
+                ))
+            }
+            DuelRecord::Pass { player } => {
+                attacker = other(player);
+                Some(catalog.format("duel.history.pass", &[("name", &name(player))]))
+            }
+            DuelRecord::Block {
+                blocker,
+                total,
+                damage,
+                ..
+            } => Some(catalog.format(
+                "duel.history.block",
+                &[
+                    ("name", &name(blocker)),
+                    ("total", &total.to_string()),
+                    ("damage", &damage.to_string()),
+                ],
+            )),
+            DuelRecord::Damage { target, .. } => Some(match target {
+                DuelTarget::Hero => {
+                    catalog.format("duel.history.wound", &[("target", &name(other(attacker)))])
+                }
+                DuelTarget::Unit(unit) => catalog.format(
+                    "duel.history.wound",
+                    &[("target", &catalog.text(unit.unit.label_key()))],
+                ),
+                DuelTarget::Artifact(card) => catalog.format(
+                    "duel.history.steal",
+                    &[
+                        ("name", &name(attacker)),
+                        ("artifact", &card_name(card, catalog)),
+                    ],
+                ),
+                DuelTarget::PushBack(_) => {
+                    catalog.format("duel.history.push", &[("name", &name(other(attacker)))])
+                }
+            }),
+            DuelRecord::Attended { .. }
+            | DuelRecord::DamageLost { .. }
+            | DuelRecord::Ended { .. } => None,
+        })
+        .collect()
+}
+
+/// « Léa l'emporte, +5 gloire » ou « Nul : Léa revient sur sa case de départ » (C41).
+fn outcome_line(
+    view: &PlayerView,
+    duel: &DuelView,
+    winner: Option<PlayerId>,
+    catalog: &Catalog,
+) -> String {
+    match winner {
+        Some(winner) => {
+            let fame = duel
+                .history
+                .iter()
+                .find_map(|record| match record {
+                    DuelRecord::Ended { fame, .. } => Some(*fame),
+                    _ => None,
+                })
+                .unwrap_or(0);
+            catalog.format(
+                "duel.outcome.win",
+                &[
+                    ("name", &display_name(view, winner, catalog)),
+                    ("fame", &fame.to_string()),
+                ],
+            )
+        }
+        None => catalog.format(
+            "duel.outcome.draw",
+            &[("name", &display_name(view, duel.aggressor, catalog))],
+        ),
+    }
+}
+
+/// La colonne d'un joueur : portrait, « Léa · Arythea », armure et unités.
+fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<DuelFighter> {
+    let hero = hero_of(view, player)?;
+    let (armor, units) = if player == view.player {
+        (view.armor, view.units.as_slice())
+    } else {
+        let other = view.opponents.iter().find(|other| other.player == player)?;
+        (level_token(other.level).armor, other.units.as_slice())
+    };
+    Some(DuelFighter {
+        portrait: HeroPortrait {
+            image: hero_figure_image(hero),
+            fallback: hero_color(hero),
+            name: catalog.text(hero.label_key()),
+        },
+        title: name_and_hero(view, player, hero, catalog),
+        armor: catalog.format("unit.armor", &[("armor", &armor.to_string())]),
+        units: units
+            .iter()
+            .map(|owned| {
+                let mut parts = vec![
+                    catalog.text(owned.card.unit.label_key()),
+                    catalog.format(
+                        "unit.armor",
+                        &[("armor", &owned.card.unit.definition().armor.to_string())],
+                    ),
+                ];
+                if owned.wounds > 0 {
+                    parts.push(
+                        catalog.format("units.wounded", &[("wounds", &owned.wounds.to_string())]),
+                    );
+                }
+                parts.join(" · ")
+            })
+            .collect(),
+    })
+}

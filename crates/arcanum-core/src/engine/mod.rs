@@ -556,6 +556,49 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
             .any(|(i, p)| i != usize::from(player.0) && p.figure == Some(hex))
 }
 
+/// Spec #194 (MKUE p. 12, 1.a à 1.d) : le joueur que `player` peut attaquer sur sa case, si le
+/// combat entre joueurs est permis : scénario qui le permet, ni combat ni autre combat entre
+/// joueurs ce tour, fin de manche non annoncée, derniers tours non lancés, jeton d'ordre du tour
+/// de l'autre face visible.
+pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<PlayerId> {
+    let p = state.player(player)?;
+    let hex = p.figure?;
+    let allowed = state
+        .scenario
+        .is_some_and(|scenario| scenario.player_combat())
+        && state.duel.is_none()
+        && p.combat.is_none()
+        && state.round_announced.is_none()
+        && state.last_turn == LastTurn::NotAnnounced
+        && other_player_on(state, player, hex);
+    if !allowed {
+        return None;
+    }
+    state
+        .players
+        .iter()
+        .enumerate()
+        .find(|(i, other)| {
+            *i != usize::from(player.0) && other.figure == Some(hex) && !other.round_order_flipped
+        })
+        .and_then(|(i, _)| u8::try_from(i).ok().map(PlayerId))
+}
+
+/// Spec #194 (MKUE p. 8, 1.a) : la forteresse d'un autre joueur, présent, qu'on peut attaquer en y
+/// entrant : un assaut contre lui, sans défenseur tiré.
+pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex: Hex) -> bool {
+    owner_in_keep(state, player, hex)
+        && state
+            .scenario
+            .is_some_and(|scenario| scenario.player_combat())
+        && state.duel.is_none()
+        && state.round_announced.is_none()
+        && state.last_turn == LastTurn::NotAnnounced
+        && state
+            .others_keep(player, hex)
+            .is_some_and(|owner| !state.round_order_flipped(owner))
+}
+
 /// Vrai si cette case porte une cité (spec 062).
 pub(crate) fn is_city(state: &GameState, hex: Hex) -> bool {
     matches!(
@@ -648,7 +691,9 @@ fn assault_events(
 ) -> Vec<Event> {
     let mut events = Vec::new();
     let mut garrison = false;
-    if state.others_keep(player, site).is_some() {
+    // Spec #194 : le propriétaire présent est attaqué, pas défendu par un jeton.
+    let owner_present = owner_in_keep(state, player, site);
+    if state.others_keep(player, site).is_some() && !owner_present {
         let mut piles = state.enemy_piles.clone();
         let mut discards = state.enemy_discards.clone();
         let (drawn, token) = draw_enemy_token(EnemyColor::Grey, &mut piles, &mut discards, rngs);
@@ -663,7 +708,7 @@ fn assault_events(
         Event::AssaultStarted { player, site, from },
         Event::ReputationChanged { player, change: -1 },
     ]);
-    if !garrison && !state.has_enemy_token(site) {
+    if !garrison && !owner_present && !state.has_enemy_token(site) {
         // Spec 062 (L1) : une cité sans défenseur est conquise sans Bouclier.
         events.push(if state.city(site).is_some() {
             Event::CityConquered {

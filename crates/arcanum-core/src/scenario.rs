@@ -366,6 +366,9 @@ pub struct Scenario {
     /// Spec #193 : le coup de pouce de Conquête éclair ; absent d'une sauvegarde d'avant, aucun.
     #[serde(default)]
     blitz: BlitzRule,
+    /// Spec #194 : combat entre joueurs permis ; absent d'une sauvegarde d'avant, non.
+    #[serde(default)]
+    player_combat: bool,
 }
 
 fn yes() -> bool {
@@ -440,6 +443,7 @@ impl Scenario {
             cities: CityRule::Closed,
             spells: SpellSet::All,
             blitz: BlitzRule::None,
+            player_combat: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -475,6 +479,7 @@ impl Scenario {
             }),
             spells: SpellSet::All,
             blitz: BlitzRule::None,
+            player_combat: false,
         }
     }
 
@@ -540,6 +545,7 @@ impl Scenario {
             // MKUE p. 19, *Cards and Skills*.
             spells: SpellSet::WithoutCompetitive,
             blitz: BlitzRule::None,
+            player_combat: false,
         }
     }
 
@@ -589,6 +595,8 @@ impl Scenario {
             },
             dummy: DummyRule::None,
             scoring: FinalScoring::CompetitiveConquest,
+            // Spec #194 : MKUE p. 19, rien ne l'interdit.
+            player_combat: true,
             ..Scenario::solo_conquest()
         }
     }
@@ -688,6 +696,11 @@ impl Scenario {
     /// Spec #193 : le coup de pouce de Conquête éclair.
     pub fn blitz(&self) -> BlitzRule {
         self.blitz
+    }
+
+    /// Spec #194 : le combat entre joueurs est-il permis (MKUE p. 18 et 19) ?
+    pub fn player_combat(&self) -> bool {
+        self.player_combat
     }
 
     /// Spec #191 : le scénario tel qu'il se joue à `players` joueurs. Première reconnaissance

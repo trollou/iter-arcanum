@@ -385,7 +385,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 3 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
@@ -397,7 +397,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 4 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer.",
+      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
@@ -1102,11 +1102,13 @@
     "title": "Ordre du tour",
     "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
     "last_turn_played": "Dernier tour joué",
-    "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour."
+    "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
+    "flipped": "Jeton retourné : passe son prochain tour"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
-    "extra": "Tour supplémentaire"
+    "extra": "Tour supplémentaire",
+    "skipped": "{name} passe son tour (défense complète)"
   },
   "round": {
     "announce": {
@@ -2353,6 +2355,48 @@
       "site_den": "Un antre ou un Sombre Terrier : y entrer, comme action du tour, déclenche un combat contre un ennemi (antre) ou deux (Sombre Terrier) tirés au hasard. Vaincus, ils rapportent des cristaux, et un artefact au Sombre Terrier.",
       "site_ruins": "Des ruines : on y entre comme action du tour. Selon leur jeton, on y trouve un autel (3 mana de sa couleur pour 7 gloire) ou des ennemis à vaincre pour la récompense indiquée.",
       "city_revealed": "Vous avez révélé la cité : c'est le but de la reconnaissance. Vous jouez encore un dernier tour, puis la partie se termine et votre gloire est comptée. Dans d'autres scénarios, il faudra généralement conquérir les cités."
+    }
+  },
+  "duel": {
+    "attack_player": "Attaquer {name}",
+    "title": "Combat contre {name}",
+    "attacked": "{name} vous attaque",
+    "full": "Défense complète",
+    "full_hint": "Vous jouez votre prochain tour maintenant : un dé de la Source, vos compétences, puis soins et fin du tour. Ce tour-là sera passé.",
+    "full_refused": "Il faut une carte autre qu'une Blessure en main.",
+    "partial": "Défense partielle",
+    "partial_hint": "Sans dé de la Source ni compétence, sauf Motivation ; ni soin ni pioche après. Vous jouerez votre prochain tour.",
+    "phase": {
+      "ranged": "Attaques à distance et de siège",
+      "melee": "Attaques de mêlée"
+    },
+    "step": {
+      "attack": "{name} attaque",
+      "block": "{name} pare",
+      "damage": "{name} assigne les dégâts"
+    },
+    "pass": "Passer",
+    "no_block": "Ne pas parer",
+    "siege_only": "Fortifié : seulement des attaques de siège",
+    "reduction_ranged": "Parade {block} ÷ 2 = {reduction}",
+    "reduction_melee": "Parade {block} = {reduction}",
+    "damage_left": "Dégâts à assigner : {damage}",
+    "target_hero": "Blesser {name} ({cost})",
+    "target_unit": "Blesser {unit} ({cost})",
+    "steal": "Voler {artifact} (5)",
+    "push": "Repousser : {terrain} ({cost})",
+    "end_damage": "Terminer ({left} perdu(s))",
+    "history": {
+      "attack": "{name} : {cards}, {total}",
+      "block": "{name} pare : {total}, reste {damage}",
+      "pass": "{name} passe",
+      "wound": "{target} : 1 Blessure",
+      "steal": "{name} vole {artifact}",
+      "push": "Repoussé : {name}"
+    },
+    "outcome": {
+      "win": "{name} l'emporte, +{fame} gloire",
+      "draw": "Nul : {name} revient sur sa case de départ"
     }
   }
 }

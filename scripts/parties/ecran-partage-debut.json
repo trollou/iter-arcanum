@@ -66,7 +66,8 @@
               "dummy": "Standard",
               "cities": "Closed",
               "spells": "All",
-              "blitz": "None"
+              "blitz": "None",
+              "player_combat": false
             },
             "heroes": [
               "Arythea",

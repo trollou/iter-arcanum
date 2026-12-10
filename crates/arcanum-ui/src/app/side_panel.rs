@@ -8,16 +8,16 @@ use eframe::egui::{self, Color32, Sense, Vec2};
 use super::board::standing_image_rect;
 use super::widgets::card_color;
 use super::windows::{
-    altar_window, card_choice_window, crystal_window, level_choice_window, meditation_window,
-    offers_window, reclaim_window, repetition_window, score_window, tactic_decision_window,
-    tactic_window, token_window,
+    altar_window, attendance_window, card_choice_window, crystal_window, level_choice_window,
+    meditation_window, offers_window, reclaim_window, repetition_window, score_window,
+    tactic_decision_window, tactic_window, token_window,
 };
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
-    AltarWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile, DummySection,
-    FameBar, GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow, MeditationWindow,
-    OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow, TacticDecision,
-    TacticWindow, TokenChoice, TurnOrderSection, pile_cell_step,
+    AltarWindow, AttendanceWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile,
+    DummySection, FameBar, GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow,
+    MeditationWindow, OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow,
+    TacticDecision, TacticWindow, TokenChoice, TurnOrderSection, pile_cell_step,
 };
 
 /// Portrait du héros dans le panneau (spec 065).
@@ -158,6 +158,7 @@ enum GameWindow<'a> {
     CardChoice(&'a CardChoiceWindow, &'static str),
     LevelChoice(&'a LevelChoiceWindow),
     Altar(&'a AltarWindow),
+    Attendance(&'a AttendanceWindow),
     Crystal(&'a CrystalChoice),
     Reclaim(&'a ReclaimWindow),
     Token(&'a TokenChoice),
@@ -173,7 +174,7 @@ fn game_windows<'a>(
     screen: &'a GameScreen,
     offers: Option<&'a OffersWindow>,
     discard: Option<&'a CardChoiceWindow>,
-) -> [Option<GameWindow<'a>>; 18] {
+) -> [Option<GameWindow<'a>>; 19] {
     let card = |window: &'a Option<CardChoiceWindow>, id| {
         window
             .as_ref()
@@ -184,6 +185,8 @@ fn game_windows<'a>(
         offers.map(GameWindow::Offers),
         // Spec 073, issue #153 : la défausse, une fenêtre de choix de carte sans « Prendre ».
         discard.map(|window| GameWindow::CardChoice(window, "discard_window")),
+        // Spec #194 (C36) : le choix de défense.
+        screen.attendance.as_ref().map(GameWindow::Attendance),
         // Spec 045 : l'offrande à l'autel.
         screen.altar_window.as_ref().map(GameWindow::Altar),
         // Spec 044 : la couleur du cristal d'un dé or, avant l'artefact.
@@ -424,6 +427,7 @@ impl IterArcanumApp {
                 level_choice_window(ctx, window, &thumbnails, &self.catalog)
             }
             GameWindow::Altar(window) => altar_window(ctx, window, catalog),
+            GameWindow::Attendance(window) => attendance_window(ctx, window, catalog),
             GameWindow::Crystal(window) => crystal_window(ctx, window, catalog),
             GameWindow::Reclaim(window) => reclaim_window(ctx, window),
             GameWindow::Token(window) => token_window(ctx, window, catalog),
@@ -518,21 +522,29 @@ impl IterArcanumApp {
                             if let Some(played) = &card.last_turn_played {
                                 ui.label(egui::RichText::new(played).color(ANNOUNCEMENT));
                             }
+                            // Spec #194 (C42).
+                            if let Some(flipped) = &card.flipped {
+                                ui.label(egui::RichText::new(flipped).color(ANNOUNCEMENT));
+                            }
                         });
                     });
                 });
             ui.add_space(2.0);
         }
-        if let Some(announced) = &section.announced {
-            ui.add(
-                egui::Label::new(egui::RichText::new(announced).strong().color(ANNOUNCEMENT))
-                    .wrap(),
-            );
+        // Spec #194 : le tour passé d'un joueur, puis l'annonce de fin de manche.
+        for line in section.skipped.iter().chain(&section.announced) {
+            ui.add(egui::Label::new(egui::RichText::new(line).strong().color(ANNOUNCEMENT)).wrap());
         }
     }
 
     /// Une figurine debout dans un carré de `size` points, ou un disque de sa couleur (spec 075).
-    fn figure(&mut self, ui: &mut egui::Ui, image: ImageId, fallback: Color32, size: f32) {
+    pub(super) fn figure(
+        &mut self,
+        ui: &mut egui::Ui,
+        image: ImageId,
+        fallback: Color32,
+        size: f32,
+    ) {
         let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
         let pixels_per_point = ui.ctx().pixels_per_point();
         match self.paint_of(ui, image, fallback, rect, pixels_per_point) {

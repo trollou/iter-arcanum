@@ -262,6 +262,14 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Withdraw (after a failed assault) | Battre en retraite, retraite (FAQ p3) | `HeroWithdrew` (spec 043) |
 | Forced Withdrawal | Retraite forcée (FAQ p3) | `ForcedWithdrawal` (spec 052) |
 | Safe space | Case sécurisée (FAQ p3) | `is_safe_space` (spec 052) |
+| Player vs. Player combat | Combat entre joueurs | `Duel`, `GameState::duel` (spec #194) |
+| Aggressor / Defender (Player vs. Player combat) | Agresseur / Défenseur (à ne pas confondre avec le défenseur d'un site) | `Duel::aggressor`, `Duel::defender` (spec #194) |
+| Fully / Partially attend (the combat) | Défense complète / Défense partielle | `Attendance::Full`, `Attendance::Partial` (spec #194) |
+| Attacker / Blocker (Player vs. Player combat) | Attaquant / Pareur | `Duel::attacker`, `blocker` (spec #194) |
+| Round Order token flipped face down | Jeton d'ordre du tour retourné | `PlayerState::round_order_flipped` (spec #194) |
+| Steal (an Artifact) | Voler (un artefact) | `ArtifactStolen` (spec #194) |
+| Force (a player) to retreat | Repousser | `PlayerPushedBack` (spec #194) |
+| Draw (Player vs. Player combat) | Nul | `DuelEnded { winner: None }` (spec #194) |
 | Reveal (an enemy token) | Révéler, retourner | `EnemyTokenRevealed` (spec 043) |
 | City level | Niveau de la cité | `CityState::level` (spec 062) |
 | City card (bonus, interaction) | Carte de cité ; bonus de la cité | `CityState::color` (spec 062) |

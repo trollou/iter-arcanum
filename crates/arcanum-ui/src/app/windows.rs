@@ -11,10 +11,10 @@ use super::widgets::color_swatch;
 use super::window_cards::{card_rows, level_card_rows, natural_width, window_limits};
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
-    AboutWindow, AltarWindow, Button, CARD_GAP, CardChoiceWindow, Command, CrystalChoice,
-    LevelChoiceWindow, MeditationWindow, OffersWindow, PreferencesWindow, ReclaimWindow,
-    RepetitionWindow, ScoreWindow, SkillOffer, TacticCard, TacticDecision, TacticWindow,
-    TokenChoice, row_width, volume_value_label,
+    AboutWindow, AltarWindow, AttendanceWindow, Button, CARD_GAP, CardChoiceWindow, Command,
+    CrystalChoice, LevelChoiceWindow, MeditationWindow, OffersWindow, PreferencesWindow,
+    ReclaimWindow, RepetitionWindow, ScoreWindow, SkillOffer, TacticCard, TacticDecision,
+    TacticWindow, TokenChoice, row_width, volume_value_label,
 };
 
 /// Largeur à réserver pour que le titre d'une fenêtre ne soit pas tronqué : egui ne le fait pas
@@ -521,6 +521,48 @@ pub(super) fn crystal_window(
                     ui.add_space(6.0);
                 }
             });
+        });
+    clicked
+}
+
+/// Spec #194 (C36) : « Léa vous attaque », le pillage s'il est légal, puis les deux défenses,
+/// chacune avec son aide ; la défense complète grisée porte sa raison.
+pub(super) fn attendance_window(
+    ctx: &egui::Context,
+    window: &AttendanceWindow,
+    catalog: &Catalog,
+) -> Option<Command> {
+    let mut clicked = None;
+    egui::Window::new(&window.title)
+        .id(egui::Id::unique("attendance_window"))
+        .min_width(title_min_width(ctx, &window.title).max(360.0))
+        .max_width(420.0)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            if let Some(button) = &window.plunder
+                && shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog).clicked()
+            {
+                clicked = Some(button.command);
+            }
+            for option in &window.options {
+                ui.add_space(8.0);
+                let response = enabled_shortcut_button(
+                    ui,
+                    option.command.is_some(),
+                    &option.label,
+                    None,
+                    catalog,
+                );
+                if response.clicked() {
+                    clicked = option.command;
+                }
+                ui.add(egui::Label::new(&option.hint).wrap());
+                if let Some(refused) = &option.refused {
+                    ui.add(egui::Label::new(egui::RichText::new(refused).weak()).wrap());
+                }
+            }
         });
     clicked
 }
