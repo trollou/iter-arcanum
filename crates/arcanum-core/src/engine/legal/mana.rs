@@ -72,7 +72,7 @@ pub(in crate::engine) fn stolen_die(state: &GameState, p: &PlayerState) -> Optio
 pub(in crate::engine) fn stealable_dice(state: &GameState, p: &PlayerState) -> Vec<u8> {
     (0u8..)
         .zip(&state.source)
-        .filter(|&(die, face)| face.is_basic() && die_free(p, die))
+        .filter(|&(die, face)| face.is_basic() && die_free(state, p, die))
         .map(|(die, _)| die)
         .collect()
 }
@@ -93,8 +93,16 @@ fn invoked(p: &mut PlayerState, card: CardId) {
 }
 
 /// Vrai si le dé `die` de la Source est libre pour ce joueur : ni pris, ni mis sur une couleur ce
-/// tour (spec 025), ni gardé par Puits de mana (spec 057).
-pub(in crate::engine) fn die_free(p: &PlayerState, die: u8) -> bool {
+/// tour (spec 025), ni gardé par Puits de mana (spec 057), ni tenu par un autre joueur (MKUE
+/// p. 5, 3 ; p. 11, 1 : le défenseur d'un combat entre joueurs joue pendant le tour de l'autre).
+/// Les dés de `p` sont lus sur `p`, qui peut être un état provisoire de paiement ; ceux des
+/// autres sur `state`, où `p` ne tient rien de plus que dans `p`.
+pub(in crate::engine) fn die_free(state: &GameState, p: &PlayerState, die: u8) -> bool {
+    let held = |q: &PlayerState| !own_die_free(q, die);
+    own_die_free(p, die) && !state.players.iter().any(held)
+}
+
+fn own_die_free(p: &PlayerState, die: u8) -> bool {
     !p.dice_taken.contains(&die)
         && !p.dice_set.contains(&die)
         && p.kept_die != Some(die)
@@ -120,7 +128,7 @@ pub(super) fn black_payments(state: &GameState, p: &PlayerState) -> Vec<ManaPaym
         payments.extend(
             (0u8..)
                 .zip(&state.source)
-                .filter(|&(die, face)| *face == ManaColor::Black && die_free(p, die))
+                .filter(|&(die, face)| *face == ManaColor::Black && die_free(state, p, die))
                 .map(|(die, _)| ManaPayment::Die(die)),
         );
     }
@@ -190,7 +198,7 @@ pub(super) fn mana_payments(
             (0u8..)
                 .zip(&state.source)
                 .filter(|&(die, face)| {
-                    die_free(p, die)
+                    die_free(state, p, die)
                         && ((!face.is_depleted(time) && face.can_pay(color, time))
                             || (*face == ManaColor::Black && black_any)
                             // Spec 056, Q9 : Tempête de mana renforcée, noir et or, même épuisés.
@@ -294,7 +302,7 @@ pub(super) fn polarized_payments(
             sources.extend(
                 (0u8..)
                     .zip(&state.source)
-                    .filter(|&(die, face)| *face == from && die_free(p, die))
+                    .filter(|&(die, face)| *face == from && die_free(state, p, die))
                     .map(|(die, _)| PolarSource::Die(die)),
             );
         }

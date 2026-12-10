@@ -307,7 +307,7 @@ pub(in crate::engine) fn play_card_events(
                 })
                 .collect();
             for (die, _) in (0u8..).zip(&state.source) {
-                if die_free(p, die) && !paid.contains(&die) {
+                if die_free(state, p, die) && !paid.contains(&die) {
                     events.push(Event::DieRerolled {
                         die,
                         color: roll_die(rngs.rng(RngUsage::Source)),

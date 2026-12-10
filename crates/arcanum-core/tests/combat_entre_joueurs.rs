@@ -979,6 +979,9 @@ fn die_taken_by_other_player_is_not_offered() {
                 color: state.source()[die],
             },
         );
-        assert!(!mentions(&taken, die), "dé {die} pris par B encore offert à A");
+        assert!(
+            !mentions(&taken, die),
+            "dé {die} pris par B encore offert à A"
+        );
     }
 }

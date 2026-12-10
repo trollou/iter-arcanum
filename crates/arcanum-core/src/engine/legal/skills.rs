@@ -172,7 +172,7 @@ fn skill_targets(
         Effect::SourceOpening => {
             let mut targets: Vec<Option<SkillTarget>> = (0u8..)
                 .zip(&state.source)
-                .filter(|&(die, _)| die_free(p, die))
+                .filter(|&(die, _)| die_free(state, p, die))
                 .map(|(die, _)| Some(SkillTarget::Die(die)))
                 .collect();
             targets.push(None);
@@ -248,7 +248,7 @@ fn opening_dice(state: &GameState, p: &PlayerState) -> Vec<u8> {
     }
     (0u8..)
         .zip(&state.source)
-        .filter(|&(die, face)| matches!(face, ManaColor::Basic(_)) && die_free(p, die))
+        .filter(|&(die, face)| matches!(face, ManaColor::Basic(_)) && die_free(state, p, die))
         .map(|(die, _)| die)
         .collect()
 }
