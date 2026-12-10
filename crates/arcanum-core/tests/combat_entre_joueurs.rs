@@ -7,8 +7,8 @@ mod duel;
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
     DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
-    GameState, Hex, ManaColor, ModifierDuration, PlayerId, Scenario, SidewaysEffect, Skill, Unit,
-    UnitCard, apply, legal_actions, view,
+    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
+    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -292,6 +292,40 @@ fn fortified_defender_only_siege_from_aggressor() {
     assert!(play_card(&state, versatility, true, 5).is_some());
 }
 
+// Issue #230 — MKUE p. 13, *Special Combat Effects* 3 : une Démolition (ignore les fortifications
+// du site ; les ennemis perdent 1 d'Armure) jouée en cours d'échange lève le siège seul.
+#[test]
+fn demolish_played_mid_exchange_lifts_siege_only() {
+    let state = act(&duel_on(KEEP, true), Action::PassDuelAttack);
+    let state = token(&state, A, BasicColor::Red);
+    let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
+    assert!(view(&state, A).duel.is_some_and(|duel| duel.siege_only));
+    assert_eq!(play_card(&state, versatility, true, 4), None);
+    let demolish = CardId::new(DeedCard::Spell(Spell::Demolish), 1);
+    let state = apply(
+        state,
+        &Event::CardDrawn {
+            player: A,
+            card: demolish,
+        },
+    );
+    let cast = Action::PlayCard {
+        card: demolish,
+        play: CardPlay::Cast {
+            option: 0,
+            mana: ManaPayment::Token,
+            black: None,
+            extra_mana: None,
+            enemy: None,
+            from_offer: false,
+            targets: Default::default(),
+        },
+    };
+    let state = act(&state, cast);
+    assert!(view(&state, A).duel.is_some_and(|duel| !duel.siege_only));
+    assert!(play_card(&state, versatility, true, 4).is_some());
+}
+
 // C16 — MKUE p. 12, 6 ; p. 13, 1.a : deux passes, la mêlée, l'agresseur le premier.
 #[test]
 fn two_passes_end_ranged_phase() {
@@ -569,6 +603,43 @@ fn push_back_costs_unmodified_move() {
             target: DuelTarget::Artifact(_) | DuelTarget::PushBack(_)
         }
     )));
+}
+
+// Issue #230 — MKUE p. 13, 2.b : de nuit, repousser sur une forêt coûte 5 (3 de jour).
+#[test]
+fn push_back_forest_costs_five_at_night() {
+    let night = Event::RoundStarted {
+        round: 2,
+        time_of_day: TimeOfDay::Night,
+    };
+    // La manche de nuit, avant tout choix de tactique.
+    let config = config(Scenario::blitz_conquest());
+    let events = new_game(&config, &mut config.rngs());
+    let new = events.iter().fold(GameState::default(), apply);
+    let mut started = apply(new, &night);
+    // A prend la première tactique de nuit offerte, B la dernière : A joue avant B.
+    while pending_tactic(&started) {
+        let player = picker(&started);
+        let mut tactics = legal(&started)
+            .into_iter()
+            .filter(|action| matches!(action, Action::ChooseTactic { .. }));
+        let chosen = if player == A {
+            tactics.next()
+        } else {
+            tactics.last()
+        };
+        started = act(&started, chosen.expect("une tactique offerte"));
+    }
+    let state = a_melee_eight(act(
+        &attacked_on_from(keep_of_b_from(started), PLAIN),
+        attend(true),
+    ));
+    let forest = Hex::new(1, -1);
+    let events = events_of(&state, &assign(DuelTarget::PushBack(forest)));
+    assert!(events.contains(&Event::DuelDamageAssigned {
+        target: DuelTarget::PushBack(forest),
+        cost: 5,
+    }));
 }
 
 // --- Issue et après ---
