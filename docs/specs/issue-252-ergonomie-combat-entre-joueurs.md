@@ -10,7 +10,10 @@
 - Origine : retours de Mathieu (issue #252, 2026-12-10) et plan joué à l'œil
   ([Plan d'ergonomie du combat entre joueurs](https://claude.ai/artifact/NjxnpG7aSQeb5UHoLVba1X), constats C1 à C20 du
   plan, notés ici **P1 à P20** ; captures `i252-01` à `i252-11` des fichiers du projet), validé par Mathieu le 2026-12-10.
-- Maquette : branche `maquette/252-ergonomie-combat-entre-joueurs` (jamais fusionnée), captures `i252-m1` à `i252-m4`.
+- Maquette : branche `maquette/252-ergonomie-combat-entre-joueurs` (jamais fusionnée, textes en dur, sans tests),
+  captures des fichiers du projet `i252-m1-attaque`, `i252-m2-parade`, `i252-m3-assignation`, `i252-m3b-apres-vol`,
+  `i252-m4-resultat`. Le fil de code en reprend le dessin (`app/duel.rs`) après ses tests rouges ; le calcul de
+  l'écran se réécrit avec les libellés et les tests.
 - Implémentation en **cinq fils** successifs sur la même branche, un lot par fil (décision Q5 du plan) :
   **fil 1** lot A (C1 à C9) ; **fil 2** lot B (C10 à C19) ; **fil 3** lot C (C20 à C24) ; **fil 4** lot D (C25 à C34) ;
   **fil 5** lot E (C35 à C39), partie préparée `duel-nul`, vérification à l'œil de tout le combat, docs, PR prête.
@@ -51,7 +54,7 @@ Termes du glossaire : combat entre joueurs, défense complète / partielle, repo
 - Session (arcanum-ui, jamais sauvegardé) : les joueurs qui n'ont pas encore vu le résultat du combat fini, et, pour
   celui qui le verra après la fermeture du combat dans le moteur, le combat tel qu'il a fini (C27 à C29).
 
-**Repères de l'écran**, d'après la maquette (captures `i252-m1` à `i252-m4`) :
+**Repères de l'écran**, d'après la maquette (captures `i252-m1` à `i252-m4`, schéma ci-dessous) :
 
 ```
 ┌ Combat contre Sam ─────────────────────────────────────────────────────────────────┐
@@ -142,10 +145,11 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
 - **C13** — Libellés des lignes : « Léa (héros) : 1 Blessure · 2 », « Golems gardiens : 1 Blessure · 6 », « Anneau de
   rubis : voler · 5 », « Repousser : Forêt · 3 », « Repousser : Portail · 2 » (nom du site, sinon du terrain, comme
   aujourd'hui : `board::feature_key`, `board::terrain_key`) (`target_row_labels`). P11.
-- **C14** — Infobulles des lignes (`DuelTargetRow::tooltip`) : héros « 2 dégâts par Blessure (armure 2). » ; unité
+- **C14** — Effet de chaque ligne, écrit à droite du bouton (`DuelTargetRow::effect`, et en infobulle du bouton) : héros « 2 dégâts par Blessure (armure 2). » ; unité
   « Armure 3, doublée : elle résiste à l'élément de l'attaque. » quand le coût double, « Armure 3. » sinon ; artefact :
-  la carte de l'artefact au survol, comme dans les offres (`DuelTargetRow::card`) ; repousser : « Sam va sur la case voisine : Forêt.
-  Le combat finit : vous l'emportez, +5 gloire. » (C15) (`target_row_tooltips`). P11.
+  « Volé : la carte passe dans votre défausse. », et la carte de l'artefact au survol, comme dans les offres
+  (`DuelTargetRow::card`) ; repousser : « Sam va sur la case voisine : Forêt.
+  Le combat finit : vous l'emportez, +5 gloire. » (C15) (`target_row_effects`). P11.
 - **C15** — La vue donne la Gloire de la victoire avant le repousser : `DuelView::win_fame` vaut 5 quand Léa (niveau
   1) assigne contre Sam niveau 3 (`progressed(B, 10, 3)`), 0 à niveau et Gloire égaux, 0 hors de l'assignation
   (`view_shows_win_fame`, `crates/arcanum-core/tests/combat_entre_joueurs.rs`) — MKUE p. 13, *Combat Outcome* 1.
@@ -153,7 +157,8 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
   combat » y revient (`Command::ToggleCombatBoard`, `CombatChoice::viewing_board`, spec 031) ; à l'assignation en
   mêlée, les cases où repousser sont en évidence sur le plateau, comme les cases d'arrivée du Vol (spec 058), sans
   être cliquables (`duel_board_toggle_and_push_hexes`). P13.
-- **C17** — Colonnes enrichies (`DuelFighter`), tout étant public : défense choisie pour le défenseur (« Défense
+- **C17** — Colonnes enrichies (`DuelFighter`), tout étant public : « Agresseur » pour l'agresseur, défense choisie
+  pour le défenseur (« Défense
   complète », `duel.full` / `duel.partial`), Blessures reçues dans ce combat (« Blessures reçues : 1 », comptées dans l'historique), cartes en main
   (« Main : 3 »), Gloire et niveau (« Gloire 1 · niveau 1 »), unités en texte normal avec blessure et résistances
   (`DuelUnitView::resistances`) (`fighter_columns_show_public_state`). P10.
@@ -312,8 +317,10 @@ Clés nouvelles (fr, en). « (s) » après un nombre, selon l'usage du projet.
 | `duel.target.done` | fait | done |
 | `duel.target.hero_tip` | {cost} dégâts par Blessure (armure {armor}). | {cost} damage per Wound (armor {armor}). |
 | `duel.target.unit_tip` | Armure {armor}. | Armor {armor}. |
+| `duel.target.artifact_tip` | Volé : la carte passe dans votre défausse. | Stolen: the card goes to your discard pile. |
 | `duel.target.unit_resist_tip` | Armure {armor}, doublée : elle résiste à l'élément de l'attaque. | Armor {armor}, doubled: it resists the attack's element. |
 | `duel.target.push_tip` | {name} va sur la case voisine : {place}. Le combat finit : vous l'emportez, +{fame} gloire. | {name} goes to the neighbouring space: {place}. The combat ends: you win, +{fame} fame. |
+| `duel.fighter.aggressor` | Agresseur | Aggressor |
 | `duel.fighter.wounds` | Blessures reçues : {count} | Wounds taken: {count} |
 | `duel.fighter.hand` | Main : {count} | Hand: {count} |
 | `duel.fighter.fame` | Gloire {fame} · niveau {level} | Fame {fame} · level {level} |
@@ -420,8 +427,8 @@ barre des phases est celui de la barre du haut (spec #159).
   `OpponentView::hand_size`, `fame`, `level`, `units`, `DuelUnitView`). Vérification à l'œil.
 - **Signal du même joueur** : un clignotement du bandeau (C7). Vérification à l'œil.
 - **Échange** : attaque en cours, cartes, parts annulées et cibles cochables (spec #228, inchangés), lignes de parade
-  (C10, C11, `DuelBlockView`, `PlayerView::armor`, `DuelView::attack`), liste fixe des cibles avec leurs infobulles
-  (C12 à C14, `DuelView::targets`, `history`, `win_fame`), maquette `i252-m3`.
+  (C10, C11, `DuelBlockView`, `PlayerView::armor`, `DuelView::attack`), liste fixe des cibles avec leur effet
+  (C12 à C14, `DuelView::targets`, `history`, `win_fame`), maquette `i252-m3`, `i252-m3b`.
 - **Historique** dans sa zone, sous l'échange, qui prend la hauteur restante et défile jusqu'en bas (C20 à C24) ; les
   titres de section en gras. Vérification à l'œil.
 - **Panneau de résultat** à la place de l'échange (décision Q1 du plan), titre en gros, « Continuer » (C25 à C30,
