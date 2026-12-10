@@ -309,6 +309,8 @@ Clés nouvelles (fr, en). « (s) » après un nombre, selon l'usage du projet.
 | `duel.pass_end_ranged` | Passer (fin des attaques à distance) | Pass (end of ranged attacks) |
 | `duel.pass_end_melee` | Passer (fin du combat : nul) | Pass (end of the combat: draw) |
 | `duel.phase.outcome` | Issue | Outcome |
+| `duel.phase.short_ranged` | Distance et siège | Ranged and siege |
+| `duel.phase.short_melee` | Mêlée | Melee |
 | `duel.passed` | {name} a passé | {name} passed |
 | `duel.block.reduced` | Votre parade {block} compte pour {reduction} : l'attaque passe de {attack} à {left}. | Your block {block} counts as {reduction}: the attack drops from {attack} to {left}. |
 | `duel.block.plain` | Votre parade {block} : l'attaque passe de {attack} à {left}. | Your block {block}: the attack drops from {attack} to {left}. |

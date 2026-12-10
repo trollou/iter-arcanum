@@ -424,7 +424,7 @@ fn check_mark(ui: &mut egui::Ui) {
 const SUMMONED_STROKE: Color32 = Color32::from_rgb(0x8a, 0x6a, 0x40);
 
 /// une étape de la barre des phases, numérotée, en pastille.
-fn phase_step(ui: &mut egui::Ui, index: usize, step: &crate::PhaseStep) {
+pub(super) fn phase_step(ui: &mut egui::Ui, index: usize, step: &crate::PhaseStep) {
     let (fill, text) = match step.state {
         StepState::Current => (CURRENT_PHASE, Color32::WHITE),
         StepState::Done => (Color32::TRANSPARENT, DONE_PHASE),

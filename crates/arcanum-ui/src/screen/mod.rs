@@ -60,6 +60,7 @@ use board_actions::board_action_buttons;
 use boost::*;
 use choices::*;
 pub use combat::*;
+pub(crate) use duel::duel_main_action;
 pub use duel::{
     AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelScreen, duel_effect_targets,
     duel_shown_actions,

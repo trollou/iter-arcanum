@@ -1609,15 +1609,17 @@ impl GameSession {
                 if self.cancel_in_progress().is_some() {
                     return;
                 }
-                if let Some(index) = self.legal_actions().iter().position(|action| {
-                    // Spec #194 : de même dans le combat entre joueurs.
-                    matches!(
-                        action,
-                        Action::ResolveAttack
-                            | Action::ResolveBlock
-                            | Action::DeclareDuelAttack
-                            | Action::DeclareDuelBlock
-                    )
+                let legal = self.legal_actions();
+                // Spec #252 (C2) : dans le combat entre joueurs, le bouton principal du bandeau.
+                let duel = self.view().duel.and_then(|duel| {
+                    crate::screen::duel_main_action(&duel, &legal)
+                        .filter(|(_, enter)| *enter)
+                        .and_then(|(wanted, _)| legal.iter().position(|action| *action == wanted))
+                });
+                if let Some(index) = duel.or_else(|| {
+                    legal.iter().position(|action| {
+                        matches!(action, Action::ResolveAttack | Action::ResolveBlock)
+                    })
                 }) {
                     self.command(Command::Play(index));
                 }

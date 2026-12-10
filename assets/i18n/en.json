@@ -1844,7 +1844,10 @@
     "action_current": "Action in progress",
     "action_done": "Action taken",
     "action_unavailable": "No action possible this turn",
-    "rule": "Movement comes before your action: starting it (combat, interaction, site) ends your movement."
+    "rule": "Movement comes before your action: starting it (combat, interaction, site) ends your movement.",
+    "defense": "Defense",
+    "defense_full_tip": "You are defending against {name}: this turn does not count as your turn.",
+    "defense_partial_tip": "You are defending against {name}."
   },
   "menu": {
     "title": "Menu",
@@ -2370,16 +2373,13 @@
     "partial_hint": "No Source die nor skill, except Motivation; no healing nor drawing afterwards. You will play your next turn.",
     "phase": {
       "ranged": "Ranged and siege attacks",
-      "melee": "Melee attacks"
-    },
-    "step": {
-      "attack": "{name} attacks",
-      "block": "{name} blocks",
-      "damage": "{name} assigns damage"
+      "melee": "Melee attacks",
+      "outcome": "Outcome",
+      "short_ranged": "Ranged and siege",
+      "short_melee": "Melee"
     },
     "pass": "Pass",
     "no_block": "Do not block",
-    "siege_only": "Fortified: siege attacks only",
     "reduction_ranged": "Block {block} ÷ 2 = {reduction}",
     "reduction_melee": "Block {block} = {reduction}",
     "damage_left": "Damage to assign: {damage}",
@@ -2410,6 +2410,18 @@
     "outcome": {
       "win": "{name} wins, +{fame} fame",
       "draw": "Draw: {name} goes back to their starting space"
-    }
+    },
+    "action": {
+      "named": "{name}: {action}",
+      "attack_ranged": "attack at range or with siege, or pass.",
+      "attack_siege": "siege attacks only ({other} is fortified), or pass.",
+      "attack_melee": "attack, or pass.",
+      "block": "block {other}'s attack ({attack}), or don't block.",
+      "damage_ranged": "assign {damage} damage to {other} or their units.",
+      "damage_melee": "assign {damage} damage: wounds, stealing an artifact or pushing back."
+    },
+    "pass_end_ranged": "Pass (end of ranged attacks)",
+    "pass_end_melee": "Pass (end of the combat: draw)",
+    "passed": "{name} passed"
   }
 }

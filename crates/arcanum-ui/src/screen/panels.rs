@@ -240,6 +240,10 @@ pub(super) fn bottom_buttons(
         });
         return buttons;
     }
+    // Spec #252 (C3) : pas de « Finir le tour… » pendant l'écran du combat entre joueurs.
+    if super::duel::duel_screen_shown(view) {
+        return buttons;
+    }
     buttons.push(match state.end_turn {
         Some(button) => PurchaseButton {
             card: None,

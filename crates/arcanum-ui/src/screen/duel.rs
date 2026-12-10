@@ -37,12 +37,6 @@ pub struct DuelScreen {
     pub passed: Option<String>,
     /// Spec #252 (C1, C2, C7) : le bandeau d'action ; aucun une fois le combat fini.
     pub action: Option<DuelAction>,
-    /// « Attaques à distance et de siège » ou « Attaques de mêlée ».
-    pub phase: String,
-    /// « Léa attaque », « Sam pare », « Léa assigne les dégâts » ; vide une fois fini.
-    pub step: String,
-    /// « Fortifié : seulement des attaques de siège » (C40).
-    pub siege_only: Option<String>,
     /// L'agresseur puis le défenseur.
     pub fighters: Vec<DuelFighter>,
     /// L'attaque en cours ou validée, par élément : « Attaque de feu 3 · Attaque 2 » (C38).
@@ -55,10 +49,6 @@ pub struct DuelScreen {
     pub damage_left: Option<String>,
     /// Un bouton par cible, avec son coût ; grisé s'il dépasse les dégâts restants (C39).
     pub targets: Vec<ActionButton>,
-    /// « Terminer (2 perdu(s)) » (C39).
-    pub end_damage: Option<Button>,
-    /// « Valider l'attaque », « Passer », « Valider la parade » ou « Ne pas parer ».
-    pub resolve: Option<Button>,
     /// Spec #228 (C28) : une case par unité de l'autre qu'un effet peut viser, avec son armure.
     pub effect_targets: Vec<DiscardToggle>,
     /// Spec #228 (C30) : « Arbalétriers d'Utem : attaque annulée (−2) ».
@@ -135,23 +125,14 @@ pub(super) fn attendance_window(
     })
 }
 
-/// Les actions légales de l'écran : la position d'une action, et un bouton de confirmation.
+/// Les actions légales de l'écran : la position d'une action.
 struct Actions<'a> {
     legal: &'a [Action],
-    catalog: &'a Catalog,
 }
 
 impl Actions<'_> {
     fn position(&self, wanted: &Action) -> Option<usize> {
         self.legal.iter().position(|action| action == wanted)
-    }
-
-    fn button(&self, wanted: Action, label: String) -> Option<Button> {
-        self.position(&wanted).map(|index| Button {
-            label,
-            command: Command::Play(index),
-            shortcut: shortcut_label(Shortcut::Confirm, self.catalog),
-        })
     }
 }
 
@@ -160,28 +141,99 @@ fn blocker_of(duel: &DuelView) -> PlayerId {
     opponent_of(duel, duel.attacker)
 }
 
-/// Le bouton qui valide l'étape : attaque ou passe, parade ou « ne pas parer ».
-fn resolve_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<Button> {
-    match duel.step {
-        DuelStep::Attack => actions
-            .button(
-                Action::DeclareDuelAttack,
-                catalog.text("combat.resolve_attack"),
-            )
-            .or_else(|| actions.button(Action::PassDuelAttack, catalog.text("duel.pass"))),
-        DuelStep::Block => {
-            let blocking = duel.block_in_progress.filter(|block| block.total > 0);
-            actions.button(
-                Action::DeclareDuelBlock,
-                catalog.text(if blocking.is_some() {
-                    "combat.resolve_block"
-                } else {
-                    "duel.no_block"
-                }),
-            )
-        }
-        DuelStep::Attendance | DuelStep::Damage => None,
+/// Spec #252 (C2) : l'action du bouton principal du bandeau, et si Entrée la joue : valider
+/// l'attaque ou passer, valider la parade ou ne pas parer, « Terminer » à l'assignation, que
+/// la souris seule choisit tant qu'une cible reste abordable.
+pub(crate) fn duel_main_action(duel: &DuelView, legal: &[Action]) -> Option<(Action, bool)> {
+    if duel.outcome.is_some() {
+        return None;
     }
+    let legal_one = |action: Action| legal.contains(&action).then_some(action);
+    match duel.step {
+        DuelStep::Attack => legal_one(Action::DeclareDuelAttack)
+            .or_else(|| legal_one(Action::PassDuelAttack))
+            .map(|action| (action, true)),
+        DuelStep::Block => legal_one(Action::DeclareDuelBlock).map(|action| (action, true)),
+        DuelStep::Damage => legal_one(Action::EndDuelDamage).map(|action| {
+            let affordable = duel.targets.iter().any(|target| target.affordable);
+            (action, !affordable)
+        }),
+        DuelStep::Attendance => None,
+    }
+}
+
+/// Le bouton principal du bandeau (C2, C4).
+fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<Button> {
+    let (action, enter) = duel_main_action(duel, actions.legal)?;
+    let label = match action {
+        Action::DeclareDuelAttack => catalog.text("combat.resolve_attack"),
+        // C4 : la seconde passe de suite finit la phase à distance, ou le combat en mêlée.
+        Action::PassDuelAttack => catalog.text(match (duel.passes, duel.phase) {
+            (1, DuelPhase::Ranged) => "duel.pass_end_ranged",
+            (1, DuelPhase::Melee) => "duel.pass_end_melee",
+            _ => "duel.pass",
+        }),
+        Action::DeclareDuelBlock => {
+            let blocking = duel.block_in_progress.is_some_and(|block| block.total > 0);
+            catalog.text(if blocking {
+                "combat.resolve_block"
+            } else {
+                "duel.no_block"
+            })
+        }
+        _ => catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
+    };
+    Some(Button {
+        label,
+        command: Command::Play(actions.position(&action)?),
+        shortcut: enter
+            .then(|| shortcut_label(Shortcut::Confirm, catalog))
+            .flatten(),
+    })
+}
+
+/// Spec #252 (C3) : l'écran du combat entre joueurs est affiché pour le joueur de la vue, le
+/// combat en cours. Fini, l'écran reste jusqu'à la fin du tour : « Finir le tour… » revient
+/// (le lot D fermera l'écran par « Continuer »).
+pub(super) fn duel_screen_shown(view: &PlayerView) -> bool {
+    view.duel.as_ref().is_some_and(|duel| {
+        duel.step != DuelStep::Attendance && duel.outcome.is_none() && involves(duel, view.player)
+    })
+}
+
+/// Le joueur qui agit : le pareur à la parade, sinon l'attaquant de l'échange.
+fn acting_player(duel: &DuelView) -> PlayerId {
+    if duel.step == DuelStep::Block {
+        blocker_of(duel)
+    } else {
+        duel.attacker
+    }
+}
+
+/// Spec #252 (C7) : le joueur du dernier enregistrement de l'historique ; les dégâts sont de
+/// l'attaquant de l'échange, les effets sur une unité de l'adversaire de son propriétaire.
+fn last_author(duel: &DuelView) -> Option<PlayerId> {
+    let mut attacker = duel.defender;
+    let mut author = None;
+    for record in &duel.history {
+        author = match *record {
+            DuelRecord::Attended { player, .. } => Some(player),
+            DuelRecord::Attack { attacker: who, .. } => {
+                attacker = who;
+                Some(who)
+            }
+            DuelRecord::Pass { player } => {
+                attacker = opponent_of(duel, player);
+                Some(player)
+            }
+            DuelRecord::Block { blocker, .. } => Some(blocker),
+            DuelRecord::Damage { .. } | DuelRecord::DamageLost { .. } => Some(attacker),
+            DuelRecord::UnitAffected { owner, .. }
+            | DuelRecord::ContributionCancelled { owner, .. } => Some(opponent_of(duel, owner)),
+            DuelRecord::Ended { .. } => None,
+        };
+    }
+    author
 }
 
 /// L'attaque en cours ou validée, par élément (C38).
@@ -261,26 +313,6 @@ fn played_names(own: Option<&arcanum_core::Combat>, catalog: &Catalog) -> Vec<St
     .unwrap_or_default()
 }
 
-/// « Léa attaque », « Sam pare »… ; vide une fois fini, l'issue la remplace.
-fn step_line(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> String {
-    if duel.outcome.is_some() {
-        return String::new();
-    }
-    let acting = if duel.step == DuelStep::Block {
-        blocker_of(duel)
-    } else {
-        duel.attacker
-    };
-    catalog.format(
-        match duel.step {
-            DuelStep::Block => "duel.step.block",
-            DuelStep::Damage => "duel.step.damage",
-            DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
-        },
-        &[("name", &display_name(view, acting, catalog))],
-    )
-}
-
 /// La fenêtre du combat entre joueurs, pour l'un des deux joueurs, la défense choisie (C37 à C41).
 pub(super) fn duel_screen(
     view: &PlayerView,
@@ -293,7 +325,6 @@ pub(super) fn duel_screen(
     }
     let actions = Actions {
         legal: legal_actions,
-        catalog,
     };
     let opponent = opponent_of(duel, view.player);
     let assigning = duel.step == DuelStep::Damage && duel.outcome.is_none();
@@ -306,15 +337,12 @@ pub(super) fn duel_screen(
         phases: phase_bar(duel, catalog),
         passed: passed_line(view, duel, catalog),
         action: action_banner(view, duel, &actions, catalog),
-        phase: catalog.text(match duel.phase {
-            DuelPhase::Ranged => "duel.phase.ranged",
-            DuelPhase::Melee => "duel.phase.melee",
-        }),
-        step: step_line(view, duel, catalog),
-        siege_only: duel.siege_only.then(|| catalog.text("duel.siege_only")),
         fighters: [duel.aggressor, duel.defender]
             .into_iter()
-            .filter_map(|player| fighter(view, player, catalog))
+            .filter_map(|player| {
+                let acting = duel.outcome.is_none() && acting_player(duel) == player;
+                fighter(view, player, acting, catalog)
+            })
             .collect(),
         attack: attack_line(duel, catalog),
         cards: played_names(own, catalog),
@@ -326,15 +354,6 @@ pub(super) fn duel_screen(
         } else {
             Vec::new()
         },
-        end_damage: actions
-            .position(&Action::EndDuelDamage)
-            .filter(|_| assigning)
-            .map(|index| Button {
-                label: catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
-                command: Command::Play(index),
-                shortcut: None,
-            }),
-        resolve: resolve_button(duel, &actions, catalog),
         effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
         cancelled: cancelled_lines(duel, catalog),
         history: history_lines(view, duel, catalog),
@@ -350,24 +369,91 @@ pub(super) fn duel_screen(
     })
 }
 
-/// Spec #252 (C5) : la barre des phases.
-fn phase_bar(_duel: &DuelView, _catalog: &Catalog) -> Vec<PhaseStep> {
-    Vec::new()
+/// Spec #252 (C5) : la barre des phases, « Distance et siège › Mêlée › Issue ».
+fn phase_bar(duel: &DuelView, catalog: &Catalog) -> Vec<PhaseStep> {
+    let current = match (duel.outcome, duel.phase) {
+        (Some(_), _) => 2,
+        (None, DuelPhase::Ranged) => 0,
+        (None, DuelPhase::Melee) => 1,
+    };
+    [
+        "duel.phase.short_ranged",
+        "duel.phase.short_melee",
+        "duel.phase.outcome",
+    ]
+    .iter()
+    .enumerate()
+    .map(|(index, key)| PhaseStep {
+        label: catalog.text(key),
+        state: match index.cmp(&current) {
+            std::cmp::Ordering::Less => StepState::Done,
+            std::cmp::Ordering::Equal => StepState::Current,
+            std::cmp::Ordering::Greater => StepState::Upcoming,
+        },
+    })
+    .collect()
 }
 
-/// Spec #252 (C5) : « Léa a passé ».
-fn passed_line(_view: &PlayerView, _duel: &DuelView, _catalog: &Catalog) -> Option<String> {
-    None
+/// Spec #252 (C5) : « Léa a passé », tant que sa passe attend celle de l'autre.
+fn passed_line(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option<String> {
+    if duel.passes != 1 || duel.outcome.is_some() {
+        return None;
+    }
+    let player = duel.history.iter().rev().find_map(|record| match record {
+        DuelRecord::Pass { player } => Some(*player),
+        _ => None,
+    })?;
+    Some(catalog.format(
+        "duel.passed",
+        &[("name", &display_name(view, player, catalog))],
+    ))
 }
 
-/// Spec #252 (C1, C2, C4, C7) : le bandeau d'action.
+/// Spec #252 (C1, C2, C4, C7, L1) : « Sam : attaquez à distance ou de siège, ou passez. », le
+/// bouton de l'étape s'il est au joueur de l'écran ; aucun bandeau une fois le combat fini.
 fn action_banner(
-    _view: &PlayerView,
-    _duel: &DuelView,
-    _actions: &Actions,
-    _catalog: &Catalog,
+    view: &PlayerView,
+    duel: &DuelView,
+    actions: &Actions,
+    catalog: &Catalog,
 ) -> Option<DuelAction> {
-    None
+    if duel.outcome.is_some() {
+        return None;
+    }
+    let acting = acting_player(duel);
+    let other = display_name(view, opponent_of(duel, acting), catalog);
+    let damage = duel.damage.to_string();
+    let attack = attack_line(duel, catalog).unwrap_or_default();
+    let (key, args): (&str, Vec<(&str, &str)>) = match (duel.step, duel.phase) {
+        (DuelStep::Attendance, _) => return None,
+        (DuelStep::Attack, DuelPhase::Melee) => ("duel.action.attack_melee", Vec::new()),
+        (DuelStep::Attack, DuelPhase::Ranged) if duel.siege_only => {
+            ("duel.action.attack_siege", vec![("other", &other)])
+        }
+        (DuelStep::Attack, DuelPhase::Ranged) => ("duel.action.attack_ranged", Vec::new()),
+        (DuelStep::Block, _) => (
+            "duel.action.block",
+            vec![("other", &other), ("attack", &attack)],
+        ),
+        (DuelStep::Damage, DuelPhase::Ranged) => (
+            "duel.action.damage_ranged",
+            vec![("damage", &damage), ("other", &other)],
+        ),
+        (DuelStep::Damage, DuelPhase::Melee) => {
+            ("duel.action.damage_melee", vec![("damage", &damage)])
+        }
+    };
+    Some(DuelAction {
+        text: catalog.format(
+            "duel.action.named",
+            &[
+                ("name", &display_name(view, acting, catalog)),
+                ("action", &catalog.format(key, &args)),
+            ],
+        ),
+        button: main_button(duel, actions, catalog),
+        same_player: last_author(duel) == Some(acting),
+    })
 }
 
 const ELEMENTS: [Element; 4] = [
@@ -562,7 +648,12 @@ fn outcome_line(
 }
 
 /// La colonne d'un joueur : portrait, « Léa · Arythea », armure et unités.
-fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<DuelFighter> {
+fn fighter(
+    view: &PlayerView,
+    player: PlayerId,
+    acting: bool,
+    catalog: &Catalog,
+) -> Option<DuelFighter> {
     let hero = hero_of(view, player)?;
     let (armor, units) = if player == view.player {
         (view.armor, view.units.as_slice())
@@ -571,7 +662,7 @@ fn fighter(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<Due
         (level_token(other.level).armor, other.units.as_slice())
     };
     Some(DuelFighter {
-        acting: false,
+        acting,
         portrait: HeroPortrait {
             image: hero_figure_image(hero),
             fallback: hero_color(hero),

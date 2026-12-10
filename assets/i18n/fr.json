@@ -1844,7 +1844,10 @@
     "action_current": "Action en cours",
     "action_done": "Action faite",
     "action_unavailable": "Pas d'action possible ce tour",
-    "rule": "Le mouvement vient avant l'action : commencer l'action (combat, interaction, site) termine le mouvement."
+    "rule": "Le mouvement vient avant l'action : commencer l'action (combat, interaction, site) termine le mouvement.",
+    "defense": "Défense",
+    "defense_full_tip": "Vous vous défendez contre {name} : ce tour-ci ne compte pas comme votre tour.",
+    "defense_partial_tip": "Vous vous défendez contre {name}."
   },
   "menu": {
     "title": "Menu",
@@ -2370,16 +2373,13 @@
     "partial_hint": "Sans dé de la Source ni compétence, sauf Motivation ; ni soin ni pioche après. Vous jouerez votre prochain tour.",
     "phase": {
       "ranged": "Attaques à distance et de siège",
-      "melee": "Attaques de mêlée"
-    },
-    "step": {
-      "attack": "{name} attaque",
-      "block": "{name} pare",
-      "damage": "{name} assigne les dégâts"
+      "melee": "Attaques de mêlée",
+      "outcome": "Issue",
+      "short_ranged": "Distance et siège",
+      "short_melee": "Mêlée"
     },
     "pass": "Passer",
     "no_block": "Ne pas parer",
-    "siege_only": "Fortifié : seulement des attaques de siège",
     "reduction_ranged": "Parade {block} ÷ 2 = {reduction}",
     "reduction_melee": "Parade {block} = {reduction}",
     "damage_left": "Dégâts à assigner : {damage}",
@@ -2410,6 +2410,18 @@
     "outcome": {
       "win": "{name} l'emporte, +{fame} gloire",
       "draw": "Nul : {name} revient sur sa case de départ"
-    }
+    },
+    "action": {
+      "named": "{name} : {action}",
+      "attack_ranged": "attaquez à distance ou de siège, ou passez.",
+      "attack_siege": "attaquez de siège seulement ({other} est fortifié), ou passez.",
+      "attack_melee": "attaquez, ou passez.",
+      "block": "parez l'attaque de {other} ({attack}), ou ne parez pas.",
+      "damage_ranged": "assignez {damage} dégât(s) à {other} ou à ses unités.",
+      "damage_melee": "assignez {damage} dégât(s) : blessures, vol d'un artefact ou repousser."
+    },
+    "pass_end_ranged": "Passer (fin des attaques à distance)",
+    "pass_end_melee": "Passer (fin du combat : nul)",
+    "passed": "{name} a passé"
   }
 }

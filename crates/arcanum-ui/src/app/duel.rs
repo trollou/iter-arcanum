@@ -4,17 +4,22 @@
 use eframe::egui::{self, Color32, Frame};
 
 use super::IterArcanumApp;
-use super::widgets::{enabled_shortcut_button, shortcut_button, toggle_button};
-use crate::{Command, DiscardToggle, DuelFighter, DuelScreen, plain_text};
+use super::widgets::{enabled_shortcut_button, toggle_button};
+use crate::{Command, DiscardToggle, DuelAction, DuelFighter, DuelScreen, plain_text};
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
 const OUTCOME: Color32 = Color32::from_rgb(0xE8, 0xA0, 0x3C);
-const FIGHTER_WIDTH: f32 = 200.0;
+const FIGHTER_WIDTH: f32 = 220.0;
+/// Spec #252 : le fond du bandeau d'action.
+const ACTION_FILL: Color32 = Color32::from_rgb(0x3A, 0x30, 0x22);
+/// Spec #252 (C7) : la durée du clignotement du bandeau, en secondes.
+const FLASH_SECONDS: f64 = 1.2;
 const PORTRAIT_SIZE: f32 = 64.0;
 
 impl IterArcanumApp {
-    /// Titre, phase et étape ; l'agresseur à gauche, le défenseur à droite, l'échange au centre.
+    /// Titre et barre des phases, bandeau d'action ; l'agresseur à gauche, le défenseur à droite,
+    /// l'échange au centre.
     pub(super) fn duel_area(&mut self, ui: &mut egui::Ui, duel: &DuelScreen) {
         let mut clicked = None;
         Frame::NONE
@@ -25,14 +30,21 @@ impl IterArcanumApp {
                 ui.horizontal(|ui| {
                     ui.heading(&duel.title);
                     ui.add_space(16.0);
-                    ui.label(egui::RichText::new(&duel.phase).strong());
-                    if !duel.step.is_empty() {
-                        ui.label("·");
-                        ui.label(&duel.step);
+                    // Spec #252 (C5) : la barre des phases, comme l'écran de combat.
+                    for (index, step) in duel.phases.iter().enumerate() {
+                        if index > 0 {
+                            ui.label(egui::RichText::new("›").weak());
+                        }
+                        super::combat::phase_step(ui, index, step);
+                    }
+                    if let Some(passed) = &duel.passed {
+                        ui.add_space(12.0);
+                        ui.label(egui::RichText::new(passed).italics().color(OUTCOME));
                     }
                 });
-                if let Some(line) = &duel.siege_only {
-                    ui.label(egui::RichText::new(line).weak());
+                if let Some(action) = &duel.action {
+                    ui.add_space(8.0);
+                    clicked = self.duel_action(ui, action);
                 }
                 if let Some(line) = &duel.knocked_out {
                     ui.label(egui::RichText::new(line).color(OUTCOME));
@@ -47,7 +59,7 @@ impl IterArcanumApp {
                         egui::vec2(width, ui.available_height()),
                         egui::Layout::top_down(egui::Align::Min),
                         |ui| {
-                            clicked = self.duel_exchange(ui, duel);
+                            clicked = self.duel_exchange(ui, duel).or(clicked);
                         },
                     );
                     if let Some(fighter) = duel.fighters.get(1) {
@@ -61,9 +73,93 @@ impl IterArcanumApp {
         }
     }
 
+    /// Spec #252 (C1, C2, C7) : la consigne en gros, le bouton principal à sa droite, la touche
+    /// en infobulle ; le cadre clignote quand l'étape change sans changer de joueur.
+    fn duel_action(&mut self, ui: &mut egui::Ui, action: &DuelAction) -> Option<Command> {
+        let mut clicked = None;
+        let now = ui.input(|input| input.time);
+        let id = egui::Id::unique("duel_action_flash");
+        let (seen, started) = ui
+            .data(|data| data.get_temp::<(String, f64)>(id))
+            .unwrap_or_default();
+        let started = if seen == action.text {
+            started
+        } else {
+            let started = if action.same_player {
+                now
+            } else {
+                f64::NEG_INFINITY
+            };
+            ui.data_mut(|data| data.insert_temp(id, (action.text.clone(), started)));
+            started
+        };
+        let elapsed = now - started;
+        let stroke = if elapsed < FLASH_SECONDS {
+            ui.ctx().request_repaint();
+            // Trois éclats pendant la durée du clignotement.
+            let pulse = (elapsed / FLASH_SECONDS * 3.0 * std::f64::consts::TAU).cos();
+            egui::Stroke::new(if pulse > 0.0 { 4.0 } else { 1.5 }, OUTCOME)
+        } else {
+            egui::Stroke::new(1.5, OUTCOME)
+        };
+        Frame::NONE
+            .fill(ACTION_FILL)
+            .stroke(stroke)
+            .corner_radius(egui::CornerRadius::same(8))
+            .inner_margin(egui::Margin::symmetric(16, 12))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                let size = egui::vec2(ui.available_width(), 40.0);
+                ui.allocate_ui_with_layout(
+                    size,
+                    egui::Layout::left_to_right(egui::Align::Center),
+                    |ui| {
+                        ui.label(
+                            egui::RichText::new(&action.text)
+                                .size(22.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        );
+                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                            if let Some(button) = &action.button {
+                                let response = ui.add(
+                                    egui::Button::new(
+                                        egui::RichText::new(&button.label)
+                                            .size(18.0)
+                                            .strong()
+                                            .color(Color32::BLACK),
+                                    )
+                                    .fill(OUTCOME)
+                                    .min_size(egui::vec2(180.0, 40.0)),
+                                );
+                                let response = match crate::hover_text(
+                                    None,
+                                    button.shortcut.as_deref(),
+                                    &self.catalog,
+                                ) {
+                                    Some(text) => response.on_hover_text(text),
+                                    None => response,
+                                };
+                                if response.clicked() {
+                                    clicked = Some(button.command);
+                                }
+                            }
+                        });
+                    },
+                );
+            });
+        clicked
+    }
+
     fn duel_fighter(&mut self, ui: &mut egui::Ui, fighter: &DuelFighter) {
         Frame::NONE
             .fill(PANEL_FILL)
+            // Spec #252 (C6) : la colonne du joueur qui agit est encadrée.
+            .stroke(if fighter.acting {
+                egui::Stroke::new(2.0, OUTCOME)
+            } else {
+                egui::Stroke::NONE
+            })
             .corner_radius(egui::CornerRadius::same(6))
             .inner_margin(8.0)
             .show(ui, |ui| {
@@ -145,19 +241,6 @@ impl IterArcanumApp {
                         );
                         if response.clicked() {
                             clicked = target.command;
-                        }
-                    }
-                });
-                ui.horizontal(|ui| {
-                    for button in duel.end_damage.iter().chain(&duel.resolve) {
-                        let response = shortcut_button(
-                            ui,
-                            &button.label,
-                            button.shortcut.as_deref(),
-                            &self.catalog,
-                        );
-                        if response.clicked() {
-                            clicked = Some(button.command);
                         }
                     }
                 });
