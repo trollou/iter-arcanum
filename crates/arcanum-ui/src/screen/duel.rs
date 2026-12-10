@@ -596,6 +596,29 @@ pub fn duel_effect_targets(
         .collect()
 }
 
+/// Issue #239 : « Cochez une unité de Sam dans Cibler » quand une action légale joue cette option
+/// de `card` contre des unités de l'autre, mais qu'aucune n'est cochée : la raison du grisé.
+pub(super) fn duel_target_reason(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    card: CardId,
+    strong: bool,
+    option: u8,
+    catalog: &Catalog,
+) -> Option<String> {
+    let duel = view.duel.as_ref()?;
+    let aimed = legal_actions.iter().any(|action| {
+        matches!(action, Action::OnDuelUnits { action, .. } if matches!(
+            **action,
+            Action::PlayCard { card: played, play: CardPlay::Cast { option: chosen, black, .. } }
+                if played == card && chosen == option && black.is_some() == strong))
+    });
+    aimed.then(|| {
+        let other = display_name(view, opponent_of(duel, view.player), catalog);
+        catalog.format("duel.choose_target", &[("name", &other)])
+    })
+}
+
 /// Spec #228 (C28) : les actions dont l'écran se construit, aux mêmes places que `legal_actions` :
 /// une action contre exactement les unités cochées devient l'action qu'elle enveloppe, pour que
 /// la main, les unités et les compétences la proposent ; `Command::Play` garde sa place.

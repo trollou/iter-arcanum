@@ -556,6 +556,15 @@ pub(super) fn spell_effects(
                         None
                     } else if strong && by_day {
                         Some(catalog.text("spell.strong_needs_black"))
+                    } else if let Some(reason) = super::duel::duel_target_reason(
+                        view,
+                        legal_actions,
+                        card,
+                        strong,
+                        option,
+                        catalog,
+                    ) {
+                        Some(reason)
                     } else if view.is_option_playable_now(points.resolved(), kinds) {
                         Some(missing_mana(view, definition.color, catalog))
                     } else {
