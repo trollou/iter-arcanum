@@ -2444,6 +2444,22 @@
       "draw": "Draw: {name} goes back to their starting space",
       "stay": "Draw: {name} stays on the space, forced withdrawal at the end of the turn"
     },
+    "result": {
+      "win": "{name} wins",
+      "draw": "Draw",
+      "fame": "{name}: +{fame} [[fame]]Fame",
+      "wounds_none": "{name}: no Wound",
+      "wounds_one": "{name}: 1 Wound taken",
+      "wounds_many": "{name}: {count} Wounds taken",
+      "unit": "Unit wounded: {unit} ({name})",
+      "steal": "Artifact stolen by {name}: {artifact}",
+      "push": "{name} moves to the adjacent space: {place}",
+      "back": "{name} goes back to their starting space",
+      "stay": "{name} stays on the space: forced withdrawal at the end of the turn",
+      "keep": "{name} takes {other}'s keep",
+      "continue": "Continue"
+    },
+    "aftermath": "Defense over: your healing and special effects, then End turn",
     "action": {
       "named": "{name}: {action}",
       "attack_ranged": "attack at range or with siege, or pass.",

@@ -32,6 +32,7 @@ use crate::{
 };
 use hand_over::hand_over_screen;
 
+mod duel_result;
 mod hand_over;
 
 /// Raccourcis clavier de la fin du tour (spec 016), traduits depuis les touches par l'application.
@@ -100,6 +101,11 @@ pub struct GameSession {
     combat: CombatChoice,
     /// Spec #228 (C28) : les unités de l'autre joueur cochées comme cibles des effets.
     duel_targets: Vec<arcanum_core::UnitCard>,
+    /// Spec #252 (C26 à C29) : les résultats de combat entre joueurs pas encore vus ; jamais
+    /// sauvegardés (L3).
+    duel_results: Vec<duel_result::PendingResult>,
+    /// Taille du journal déjà parcourue à la recherche d'un combat entre joueurs fini.
+    duel_scanned: usize,
     /// Dossier des sauvegardes (spec 024) ; sans dossier, sauvegarder échoue proprement.
     saves_dir: Option<PathBuf>,
     /// Horloge du nom et du résumé des sauvegardes ; fixée par les tests.
@@ -168,7 +174,7 @@ impl GameSession {
     pub fn with_runner_players(runner: GameRunner, humans: Vec<HumanHandle>) -> Self {
         let runner_len = runner.log().len();
         let game_id = fresh_game_id(&runner);
-        Self {
+        let mut session = Self {
             runner,
             humans,
             revealed: None,
@@ -176,6 +182,8 @@ impl GameSession {
             mode: ScreenMode::Normal,
             combat: CombatChoice::default(),
             duel_targets: Vec::new(),
+            duel_results: Vec::new(),
+            duel_scanned: runner_len,
             saves_dir: None,
             clock: ZonedDateTime::now,
             notice: None,
@@ -201,7 +209,10 @@ impl GameSession {
             explanations: None,
             explanation: None,
             explanation_checked: None,
-        }
+        };
+        // Spec #252 (L3) : reprise avec un combat fini dans la vue.
+        session.resume_duel_results();
+        session
     }
 
     /// Spec #156 : la partie se joue en tutoriel, depuis la première étape (C8).
@@ -524,6 +535,7 @@ impl GameSession {
             }
         };
         self.record_walk(player);
+        self.note_duel_results(player);
         self.departure.scan(self.runner.log().entries(), player);
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
@@ -690,6 +702,7 @@ impl GameSession {
                 self.walk_log_from = None;
                 self.departure = DepartureTracker::from_log_len(self.runner.log().len());
                 self.dummy_turn = DummyTurnTracker::from_log_len(self.runner.log().len());
+                self.resume_duel_results();
                 if let Some(seen) = resumed.explained {
                     self.start_explanations(seen);
                 }
@@ -770,8 +783,14 @@ impl GameSession {
             Phase::Finished => ScreenPhase::Finished,
             Phase::Stopped => ScreenPhase::Stopped,
         };
-        let view = self.view();
+        let mut view = self.view();
+        // Spec #252 (C25, C30, C31) : le résultat pas encore vu, ou le plateau une fois vu.
+        let aftermath = self.duel_screen_view(&mut view, &legal, catalog);
         let mut screen = game_screen(&view, phase, &self.mode, catalog);
+        screen.duel_aftermath = aftermath;
+        if let Some(result) = self.shown_result() {
+            screen.duel = crate::screen::duel_screen(&result.view, &[], catalog);
+        }
         // Spec #228 (C28) : les cibles cochées des effets.
         if let Some(duel) = &mut screen.duel {
             // Spec #252 (C16) : « Voir le plateau », comme l'écran de combat (spec 031).
@@ -1016,17 +1035,6 @@ impl GameSession {
         self.human().and_then(HumanHandle::pending)
     }
 
-    /// Spec #252 (C34) : plusieurs humains devant le même écran.
-    pub fn shared_screen(&self) -> bool {
-        false
-    }
-
-    /// Spec #252 (C32) : l'écran du combat entre joueurs est affiché, panneau de résultat et
-    /// bandeau de passage compris.
-    pub fn duel_screen_shown(&self) -> bool {
-        false
-    }
-
     /// La vue du joueur humain, jamais l'état complet.
     pub fn view(&self) -> PlayerView {
         view(self.runner.state(), self.screen_player())
@@ -1039,7 +1047,10 @@ impl GameSession {
         {
             return;
         }
-        if self.blocked_by_hand_over(command) || self.blocked_by_explanation(command) {
+        if self.blocked_by_hand_over(command)
+            || self.blocked_by_duel_result(command)
+            || self.blocked_by_explanation(command)
+        {
             return;
         }
         // Spec 075, C30 : le menu du site se rouvre à l'interaction suivante.
@@ -1143,7 +1154,7 @@ impl GameSession {
                     self.site_menu_folded = !self.site_menu_folded;
                 }
             }
-            Command::CloseDuelResult => {}
+            Command::CloseDuelResult => self.close_duel_result(),
             Command::ToggleCombatBoard => {
                 self.combat.viewing_board = !self.combat.viewing_board;
             }
@@ -1472,6 +1483,17 @@ impl GameSession {
         if self.hand_over().is_some() {
             match shortcut {
                 Shortcut::Confirm | Shortcut::RevealHand => self.command(Command::RevealHand),
+                Shortcut::Save => self.command(Command::Save),
+                Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                _ => {}
+            }
+            return;
+        }
+        // Spec #252 (C25, L4) : pendant le panneau de résultat, Entrée vaut « Continuer ».
+        if self.shown_result().is_some() {
+            match shortcut {
+                Shortcut::Confirm => self.command(Command::CloseDuelResult),
+                Shortcut::Undo => self.command(Command::Undo),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
                 _ => {}

@@ -8,7 +8,7 @@ use arcanum_core::{Feature, GameEndReason, PlayerView, ScenarioId, Site};
 /// La situation d'une partie vue par le joueur ; `title` : écran de lancement ou de nouvelle
 /// partie par-dessus.
 /// Spec #252 (C32) : `duel`, l'écran du combat entre joueurs est affiché.
-pub fn situation_of(view: Option<&PlayerView>, title: bool, _duel: bool) -> SoundSituation {
+pub fn situation_of(view: Option<&PlayerView>, title: bool, duel: bool) -> SoundSituation {
     let Some(view) = view.filter(|_| !title) else {
         return SoundSituation::Title;
     };
@@ -22,7 +22,8 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool, _duel: bool) -> Soun
         SoundSituation::GameOver(time, game_outcome(scenario, reason))
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
-    } else if view.combat.as_ref().is_some_and(|combat| !combat.ended) {
+    // Spec #252 (C32) : l'écran du combat entre joueurs, jusqu'à « Continuer ».
+    } else if duel || view.combat.as_ref().is_some_and(|combat| !combat.ended) {
         let battle = match space.and_then(|space| space.feature) {
             Some(Feature::Site(Site::City(_))) => Battle::CityAssault,
             _ => Battle::Field,

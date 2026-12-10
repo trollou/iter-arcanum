@@ -28,6 +28,10 @@ impl GameSession {
     /// Spec #192 : le joueur dont l'écran montre la vue, celui dont c'est le tour ou le choix ; la
     /// partie finie, celui du dernier tour (L5) ; en solo, `PlayerId::SOLO`.
     pub fn screen_player(&self) -> PlayerId {
+        // Spec #252 (C26) : le joueur du coup final voit le résultat avant de passer l'écran.
+        if let Some(player) = self.first_result_viewer() {
+            return player;
+        }
         if let Some(decision) = pending_decision(self.runner.state()) {
             return decision.player;
         }

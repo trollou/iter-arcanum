@@ -4,6 +4,14 @@ use arcanum_core::{CardPlay, PlayerEvent, PlayerId, TimeOfDay};
 
 use crate::{Cue, Outcome, SoundSituation};
 
+/// Qui écoute : le joueur de l'écran (spec #192, C22), et s'il partage l'écran avec d'autres
+/// humains (spec #252, C34).
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Hearing {
+    pub listener: PlayerId,
+    pub shared: bool,
+}
+
 /// L'effet d'un événement entendu par le joueur de l'écran (`listener`, spec #192, C22), s'il en a un, et combien de fois il compte
 /// (une fois, sauf les cartes retournées par le fantôme, spec #21, C13). `situation` porte l'issue
 /// de la partie pour le jingle de fin (C29), `combat` celle du combat (issue #209).
@@ -11,9 +19,10 @@ pub(crate) fn cue_of(
     event: &PlayerEvent,
     situation: SoundSituation,
     combat: Outcome,
-    listener: PlayerId,
+    hearing: Hearing,
 ) -> Option<(Cue, usize)> {
     use PlayerEvent as E;
+    let listener = hearing.listener;
     if let E::DummyTurnPlayed { cards } = event {
         return (!cards.is_empty()).then_some((Cue::CardSlide, cards.len()));
     }
@@ -44,6 +53,15 @@ pub(crate) fn cue_of(
             match combat {
                 Outcome::Victory => Cue::CombatEnd,
                 Outcome::Defeat => Cue::CombatLost,
+            },
+        ),
+        // Spec #252 (C33, décision Q3) : à l'écran partagé, victoire s'il y a un vainqueur ; un
+        // seul humain, victoire s'il a gagné ; échec sinon, et pour un nul.
+        E::DuelEnded { winner } => (
+            None,
+            match winner {
+                Some(winner) if hearing.shared || *winner == listener => Cue::CombatEnd,
+                _ => Cue::CombatLost,
             },
         ),
         // Un sort joué de côté n'est pas lancé.

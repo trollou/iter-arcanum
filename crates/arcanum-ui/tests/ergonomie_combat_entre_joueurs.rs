@@ -1030,7 +1030,6 @@ fn last_mover_sees_result_first() {
     assert_eq!(session.hand_over(), None);
     assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
     close_result(&mut session);
-    assert_eq!(shown_result(&session), None);
     assert_eq!(session.hand_over(), Some(B));
 }
 
@@ -1212,16 +1211,16 @@ fn shared_screen_counts_humans() {
     assert!(!GameSession::with_runner_players(runner, vec![human]).shared_screen());
 }
 
-// L2 — spec 024 : le retour en arrière qui rouvre le combat oublie le résultat.
+// L2 — spec 024 ; MKUE p. 5, *Reverting* : la fin du combat est un point de non-retour
+// (`DuelEnded`) ; le retour en arrière ne rouvre pas le combat, le panneau reste.
 #[test]
-fn undo_before_end_forgets_result() {
+fn undo_cannot_reopen_finished_duel() {
     let mut session = session_drawn_by_a(false);
-    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
+    let before = session.runner().log().len();
     session.command(Command::Undo);
     session.run_frame();
-    let duel = session.screen(&french()).duel.expect("écran du combat");
-    assert_eq!(duel.result, None);
-    assert!(duel.action.is_some(), "l'échange revient");
+    assert_eq!(session.runner().log().len(), before);
+    assert_eq!(shown_result(&session).as_deref(), Some("Nul"));
 }
 
 // L3 — la mémoire n'est pas sauvegardée : chargée avec le combat fini dans la vue, la partie

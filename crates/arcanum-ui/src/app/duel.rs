@@ -7,7 +7,8 @@ use super::IterArcanumApp;
 use super::widgets::{shortcut_button, toggle_button};
 use super::window_cards::lone_card;
 use crate::{
-    Button, Command, DiscardToggle, DuelAction, DuelFighter, DuelScreen, DuelTargetRow, plain_text,
+    Button, Command, DiscardToggle, DuelAction, DuelFighter, DuelResult, DuelScreen, DuelTargetRow,
+    plain_text,
 };
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
@@ -35,6 +36,23 @@ impl IterArcanumApp {
             self.client.command(toggle.command);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// Spec #252 (C31) : « Défense finie : … », en tête du plateau.
+    pub(super) fn duel_aftermath(&mut self, ui: &mut egui::Ui, line: &str) {
+        Frame::NONE
+            .fill(ACTION_FILL)
+            .stroke(egui::Stroke::new(1.5, OUTCOME))
+            .inner_margin(egui::Margin::symmetric(16, 8))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.label(
+                    egui::RichText::new(line)
+                        .size(18.0)
+                        .strong()
+                        .color(Color32::WHITE),
+                );
+            });
     }
 
     /// Titre et barre des phases, bandeau d'action ; l'agresseur à gauche, le défenseur à droite,
@@ -147,33 +165,49 @@ impl IterArcanumApp {
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                             if let Some(button) = &action.button {
-                                let response = ui.add(
-                                    egui::Button::new(
-                                        egui::RichText::new(&button.label)
-                                            .size(18.0)
-                                            .strong()
-                                            .color(Color32::BLACK),
-                                    )
-                                    .fill(OUTCOME)
-                                    .min_size(egui::vec2(180.0, 40.0)),
-                                );
-                                let response = match crate::hover_text(
-                                    None,
-                                    button.shortcut.as_deref(),
-                                    &self.catalog,
-                                ) {
-                                    Some(text) => response.on_hover_text(text),
-                                    None => response,
-                                };
-                                if response.clicked() {
-                                    clicked = Some(button.command);
-                                }
+                                clicked = self.main_button(ui, button).or(clicked);
                             }
                         });
                     },
                 );
             });
         clicked
+    }
+
+    /// Le bouton principal, en gros sur fond orangé, sa touche en infobulle (C2, C25).
+    fn main_button(&self, ui: &mut egui::Ui, button: &Button) -> Option<Command> {
+        let response = ui.add(
+            egui::Button::new(
+                egui::RichText::new(&button.label)
+                    .size(18.0)
+                    .strong()
+                    .color(Color32::BLACK),
+            )
+            .fill(OUTCOME)
+            .min_size(egui::vec2(180.0, 40.0)),
+        );
+        let response = match crate::hover_text(None, button.shortcut.as_deref(), &self.catalog) {
+            Some(text) => response.on_hover_text(text),
+            None => response,
+        };
+        response.clicked().then_some(button.command)
+    }
+
+    /// Spec #252 (C25) : le panneau de résultat, à la place de l'échange : le titre en gros, une
+    /// ligne par conséquence, « Continuer ».
+    fn duel_result(&mut self, ui: &mut egui::Ui, result: &DuelResult) -> Option<Command> {
+        ui.label(
+            egui::RichText::new(&result.title)
+                .size(28.0)
+                .strong()
+                .color(OUTCOME),
+        );
+        ui.add_space(6.0);
+        for line in &result.lines {
+            self.marked_label(ui, line, |text| egui::RichText::new(text).size(16.0));
+        }
+        ui.add_space(10.0);
+        self.main_button(ui, &result.button)
     }
 
     fn duel_fighter(&mut self, ui: &mut egui::Ui, fighter: &DuelFighter) {
@@ -222,7 +256,10 @@ impl IterArcanumApp {
             .inner_margin(12.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                if let Some(attack) = &duel.attack {
+                if let Some(result) = &duel.result {
+                    clicked = self.duel_result(ui, result);
+                }
+                if let Some(attack) = duel.attack.as_ref().filter(|_| duel.result.is_none()) {
                     ui.label(egui::RichText::new(attack).strong());
                 }
                 // Spec #228 (C30) : les parts annulées de l'attaque.
@@ -270,7 +307,7 @@ impl IterArcanumApp {
                 if !duel.targets.is_empty() {
                     clicked = self.duel_targets(ui, &duel.targets).or(clicked);
                 }
-                if let Some(outcome) = &duel.outcome {
+                if let Some(outcome) = duel.outcome.as_ref().filter(|_| duel.result.is_none()) {
                     ui.add_space(6.0);
                     ui.label(egui::RichText::new(outcome).strong().color(OUTCOME));
                 }

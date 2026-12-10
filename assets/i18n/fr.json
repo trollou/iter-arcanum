@@ -2444,6 +2444,22 @@
       "draw": "Nul : {name} revient sur sa case de départ",
       "stay": "Nul : {name} reste sur la case, retraite forcée à la fin du tour"
     },
+    "result": {
+      "win": "{name} l'emporte",
+      "draw": "Nul",
+      "fame": "{name} : +{fame} [[fame]]Gloire",
+      "wounds_none": "{name} : aucune Blessure",
+      "wounds_one": "{name} : 1 Blessure reçue",
+      "wounds_many": "{name} : {count} Blessures reçues",
+      "unit": "Unité blessée : {unit} ({name})",
+      "steal": "Artefact volé par {name} : {artifact}",
+      "push": "{name} part sur la case voisine : {place}",
+      "back": "{name} revient sur sa case de départ",
+      "stay": "{name} reste sur la case : retraite forcée à la fin du tour",
+      "keep": "{name} prend la forteresse de {other}",
+      "continue": "Continuer"
+    },
+    "aftermath": "Défense finie : vos soins et effets spéciaux, puis Finir le tour",
     "action": {
       "named": "{name} : {action}",
       "attack_ranged": "attaquez à distance ou de siège, ou passez.",

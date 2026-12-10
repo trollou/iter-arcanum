@@ -243,13 +243,12 @@ fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<
     })
 }
 
-/// Spec #252 (C3) : l'écran du combat entre joueurs est affiché pour le joueur de la vue, le
-/// combat en cours. Fini, l'écran reste jusqu'à la fin du tour : « Finir le tour… » revient
-/// (le lot D fermera l'écran par « Continuer »).
-pub(super) fn duel_screen_shown(view: &PlayerView) -> bool {
-    view.duel.as_ref().is_some_and(|duel| {
-        duel.step != DuelStep::Attendance && duel.outcome.is_none() && involves(duel, view.player)
-    })
+/// Spec #252 (C3, C25) : l'écran du combat entre joueurs est affiché pour le joueur de la vue,
+/// panneau de résultat compris ; la session retire de la vue le combat fini déjà vu (C30).
+pub(crate) fn duel_screen_shown(view: &PlayerView) -> bool {
+    view.duel
+        .as_ref()
+        .is_some_and(|duel| duel.step != DuelStep::Attendance && involves(duel, view.player))
 }
 
 /// Le joueur qui agit : le pareur à la parade, sinon l'attaquant de l'échange.
@@ -517,7 +516,7 @@ fn played_names(own: Option<&arcanum_core::Combat>, catalog: &Catalog) -> Vec<St
 }
 
 /// La fenêtre du combat entre joueurs, pour l'un des deux joueurs, la défense choisie (C37 à C41).
-pub(super) fn duel_screen(
+pub(crate) fn duel_screen(
     view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
@@ -578,7 +577,7 @@ pub(super) fn duel_screen(
         outcome: duel
             .outcome
             .map(|winner| outcome_line(view, duel, winner, catalog)),
-        result: None,
+        result: result_panel(view, duel, catalog),
         knocked_out: own.filter(|combat| combat.knocked_out).map(|_| {
             catalog.format(
                 "combat.knocked_out",
@@ -986,68 +985,184 @@ fn outcome_line(
     catalog: &Catalog,
 ) -> String {
     match winner {
-        Some(winner) => {
-            let fame = duel
-                .history
-                .iter()
-                .find_map(|record| match record {
-                    DuelRecord::Ended { fame, .. } => Some(*fame),
-                    _ => None,
-                })
-                .unwrap_or(0);
-            catalog.format(
-                "duel.outcome.win",
-                &[
-                    ("name", &display_name(view, winner, catalog)),
-                    ("fame", &fame.to_string()),
-                ],
-            )
-        }
+        Some(winner) => catalog.format(
+            "duel.outcome.win",
+            &[
+                ("name", &display_name(view, winner, catalog)),
+                ("fame", &won_fame(duel).to_string()),
+            ],
+        ),
         // C24 : l'agresseur est revenu sur sa case de départ, ou reste sur la case du combat.
-        None => {
-            let figure = if duel.aggressor == view.player {
-                view.figure
-            } else {
-                view.opponents
-                    .iter()
-                    .find(|opponent| opponent.player == duel.aggressor)
-                    .and_then(|opponent| opponent.figure)
-            };
-            let key = if figure == Some(duel.hex) {
+        None => catalog.format(
+            if aggressor_stays(view, duel) {
                 "duel.outcome.stay"
             } else {
                 "duel.outcome.draw"
-            };
-            catalog.format(
-                key,
-                &[("name", &display_name(view, duel.aggressor, catalog))],
-            )
-        }
+            },
+            &[("name", &display_name(view, duel.aggressor, catalog))],
+        ),
     }
+}
+
+/// La Gloire du vainqueur, lue dans l'historique (MKUE p. 13, *Combat Outcome* 1).
+fn won_fame(duel: &DuelView) -> u32 {
+    duel.history
+        .iter()
+        .find_map(|record| match record {
+            DuelRecord::Ended { fame, .. } => Some(*fame),
+            _ => None,
+        })
+        .unwrap_or(0)
+}
+
+/// Après un nul, l'agresseur est encore sur la case du combat (MKUE p. 13, 2.a).
+fn aggressor_stays(view: &PlayerView, duel: &DuelView) -> bool {
+    let figure = if duel.aggressor == view.player {
+        view.figure
+    } else {
+        view.opponents
+            .iter()
+            .find(|opponent| opponent.player == duel.aggressor)
+            .and_then(|opponent| opponent.figure)
+    };
+    figure == Some(duel.hex)
+}
+
+/// Les dégâts assignés de l'historique, chacun avec l'attaquant de son échange.
+fn damages(duel: &DuelView) -> Vec<(PlayerId, DuelTarget)> {
+    let mut attacker = duel.defender;
+    duel.history
+        .iter()
+        .filter_map(|record| match *record {
+            DuelRecord::Attack { attacker: who, .. } => {
+                attacker = who;
+                None
+            }
+            DuelRecord::Pass { player } => {
+                attacker = opponent_of(duel, player);
+                None
+            }
+            DuelRecord::Damage { target, .. } => Some((attacker, target)),
+            _ => None,
+        })
+        .collect()
 }
 
 /// Spec #252 (C17) : les Blessures reçues par le héros de `player` dans ce combat, comptées dans
 /// l'historique : l'attaquant de chaque échange blesse l'autre.
 fn hero_wounds(duel: &DuelView, player: PlayerId) -> usize {
-    let mut attacker = duel.defender;
-    duel.history
-        .iter()
-        .filter(|record| match **record {
-            DuelRecord::Attack { attacker: who, .. } => {
-                attacker = who;
-                false
-            }
-            DuelRecord::Pass { player: who } => {
-                attacker = opponent_of(duel, who);
-                false
-            }
-            DuelRecord::Damage {
-                target: DuelTarget::Hero,
-                ..
-            } => opponent_of(duel, attacker) == player,
-            _ => false,
+    damages(duel)
+        .into_iter()
+        .filter(|&(attacker, target)| {
+            target == DuelTarget::Hero && opponent_of(duel, attacker) == player
         })
         .count()
+}
+
+/// Spec #252 (C25) : le panneau de résultat, le combat fini (MKUE p. 13, *Combat Outcome*).
+fn result_panel(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option<DuelResult> {
+    let winner = duel.outcome?;
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let mut lines = Vec::new();
+    let fame = won_fame(duel);
+    if let Some(winner) = winner.filter(|_| fame > 0) {
+        lines.push(catalog.format(
+            "duel.result.fame",
+            &[("name", &name(winner)), ("fame", &fame.to_string())],
+        ));
+    }
+    for player in [duel.aggressor, duel.defender] {
+        let count = hero_wounds(duel, player);
+        let key = match count {
+            0 => "duel.result.wounds_none",
+            1 => "duel.result.wounds_one",
+            _ => "duel.result.wounds_many",
+        };
+        lines.push(catalog.format(
+            key,
+            &[("name", &name(player)), ("count", &count.to_string())],
+        ));
+    }
+    let damages = damages(duel);
+    let mut stolen = Vec::new();
+    let mut moved = Vec::new();
+    for (attacker, target) in damages {
+        match target {
+            DuelTarget::Hero => {}
+            DuelTarget::Unit(unit) => lines.push(catalog.format(
+                "duel.result.unit",
+                &[
+                    ("unit", &catalog.text(unit.unit.label_key())),
+                    ("name", &name(opponent_of(duel, attacker))),
+                ],
+            )),
+            DuelTarget::Artifact(card) => stolen.push(catalog.format(
+                "duel.result.steal",
+                &[
+                    ("name", &name(attacker)),
+                    ("artifact", &card_name(card, catalog)),
+                ],
+            )),
+            DuelTarget::PushBack(hex) => moved.push(catalog.format(
+                "duel.result.push",
+                &[
+                    ("name", &name(opponent_of(duel, attacker))),
+                    ("place", &place_name(view, hex, catalog)),
+                ],
+            )),
+        }
+    }
+    lines.append(&mut stolen);
+    if winner.is_none() {
+        let key = if aggressor_stays(view, duel) {
+            "duel.result.stay"
+        } else {
+            "duel.result.back"
+        };
+        moved.push(catalog.format(key, &[("name", &name(duel.aggressor))]));
+    }
+    lines.append(&mut moved);
+    // Compendium, *PvP* S6 : l'agresseur qui repousse le défenseur de sa forteresse la prend.
+    let keep = view.map.space(duel.hex).is_some_and(|space| {
+        space.feature == Some(arcanum_core::Feature::Site(arcanum_core::Site::Keep))
+    });
+    if keep
+        && winner == Some(duel.aggressor)
+        && view.shields.get(&duel.hex) == Some(&duel.aggressor)
+    {
+        lines.push(catalog.format(
+            "duel.result.keep",
+            &[
+                ("name", &name(duel.aggressor)),
+                ("other", &name(duel.defender)),
+            ],
+        ));
+    }
+    Some(DuelResult {
+        title: match winner {
+            Some(winner) => catalog.format("duel.result.win", &[("name", &name(winner))]),
+            None => catalog.text("duel.result.draw"),
+        },
+        lines,
+        button: Button {
+            label: catalog.text("duel.result.continue"),
+            command: Command::CloseDuelResult,
+            shortcut: shortcut_label(Shortcut::Confirm, catalog),
+        },
+    })
+}
+
+/// Spec #252 (C31) : le défenseur en défense complète, le combat fini, finit son tour (MKUE p. 12,
+/// 3.a) : « Défense finie : vos soins et effets spéciaux, puis Finir le tour ».
+pub(crate) fn duel_aftermath(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<String> {
+    let duel = view.duel.as_ref()?;
+    let full = matches!(duel.attendance, Some(arcanum_core::Attendance::Full));
+    (duel.outcome.is_some() && full && duel.defender == view.player && !legal_actions.is_empty())
+        .then(|| catalog.text("duel.aftermath"))
 }
 
 /// La colonne d'un joueur : portrait, « Léa · Arythea », armure, état public et unités.

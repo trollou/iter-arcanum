@@ -271,8 +271,9 @@ Cherchés à la rédaction dans `crates/*/tests` et `crates/*/src` (lecteurs des
 
 - **L1** — Le joueur de l'écran n'est pas celui qui agit (un seul humain, adversaire automatique plus tard) : le bandeau
   d'action nomme l'autre, sans bouton (aucune action légale) (`action_banner_without_button_when_waiting`).
-- **L2** — Retour en arrière (spec 024) qui rouvre un combat fini (assignation annulée) : la session oublie le résultat
-  à montrer, l'écran revient à l'échange (`undo_before_end_forgets_result`).
+- **L2** — Retour en arrière (spec 024) qui rouvre un combat fini : sans objet, `DuelEnded` est un point de non-retour
+  (`Event::blocks_undo`) ; le retour en arrière est refusé et le panneau reste (`undo_cannot_reopen_finished_duel` ;
+  écart constaté par le fil 4, voir la PR).
 - **L3** — Sauvegarde puis chargement avec un résultat non vu : la mémoire n'est pas sauvegardée ; si la vue a encore
   le combat fini, le joueur de l'écran revoit le panneau ; un résultat gardé pour un joueur suivant est perdu
   (`load_shows_result_again_while_duel_in_view`).

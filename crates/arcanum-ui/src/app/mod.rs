@@ -167,6 +167,7 @@ impl IterArcanumApp {
         let events = self.client.take_heard_events();
         let situation = self.client.sound_situation();
         self.director.set_listener(self.client.screen_player());
+        self.director.set_shared_screen(self.client.shared_screen());
         self.director
             .set_combat_outcome(self.client.combat_outcome());
         for command in self.director.update(situation, &events) {
@@ -478,7 +479,13 @@ impl IterArcanumApp {
                     // Spec 075 : pas de bouton d'action du plateau sous « Voir le plateau ».
                     self.board(ui, &game_screen, false);
                 }
-                None => self.board(ui, &game_screen, true),
+                None => {
+                    // Spec #252 (C31) : le défenseur en défense complète, guidé après le combat.
+                    if let Some(line) = &game_screen.duel_aftermath {
+                        self.duel_aftermath(ui, line);
+                    }
+                    self.board(ui, &game_screen, true);
+                }
             })
             .response
             .rect;
