@@ -867,3 +867,51 @@ fn round_end_window_reclaims_banners() {
         })
     );
 }
+
+// Issue #208 — carte ; Compendium, *Miscellaneous* S12 : l'unité porteuse de la Bannière de gloire
+// montre son Armure +1, le +1 sur ses capacités d'Attaque ou de Parade, et le choix de la
+// capacité nomme les valeurs bonifiées.
+#[test]
+fn unit_shows_glory_banner_bonus() {
+    let catalog = french();
+    let glory = artifact(BannerOfGlory);
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let decor = Decor {
+        hand: vec![glory, card(March, 1)],
+        owned: vec![golems],
+        ..Decor::default()
+    };
+    let before = unit_line(&screen_of(&decor.state(), &catalog), golems);
+    assert_eq!(before.armor.value, "3");
+    assert_eq!(before.abilities[0].label, "Attaque ou Parade 2");
+    let state = done(
+        &decor.fighting(),
+        Action::AssignBanner {
+            card: glory,
+            unit: golems,
+        },
+    );
+    let state = done(&to_block_phase(&state), declare_block(prowlers()));
+    let line = unit_line(&screen_of(&state, &catalog), golems);
+    assert_eq!(line.armor.value, "4");
+    assert_eq!(line.abilities[0].label, "Attaque ou Parade 2 (+1)");
+    // La Parade de feu payée en mana a aussi son +1 ; pas les capacités sans points.
+    assert_eq!(
+        line.abilities[1].label,
+        "(mana <red>rouge</red>) Parade de feu 4 (+1)"
+    );
+    let mode = ScreenMode::ChoosingUnitAbility {
+        unit: golems,
+        ability: 0,
+        option: None,
+    };
+    let prompt = screen_in(&state, &mode, &catalog)
+        .unit_prompt
+        .expect("choix de la capacité");
+    let labels: Vec<&str> = prompt
+        .payments
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect();
+    assert_eq!(labels, vec!["Parade 3"]);
+}
