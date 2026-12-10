@@ -1,6 +1,6 @@
 # #252 — Ergonomie de l'écran du combat entre joueurs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-10)
 - Issue : #252 (Epic #30, milestone v0.4.0)
 - Dépend de : spec #194 (combat entre joueurs, son écran C35 à C44), #228 (effets spéciaux entre joueurs), #192 (écran
   partagé, bandeau de passage), #159 (avancement du tour), 031 et #130 (écran de combat : barre des phases, « Voir le
@@ -492,6 +492,12 @@ Aucune.
 - **Q5 du plan — Périmètre** : tout le plan dans cette spec, compléments compris, codé en plus de fils (cinq).
 - **Q6 — Artefacts volables dans les colonnes** (Mathieu, 2026-12-10) : non ; seulement dans la liste des cibles en
   mêlée, carte au survol. La défausse de l'autre reste hors de la vue, le moteur ne change pas pour cela (C19).
+
+Remarques de Mathieu sur la maquette (2026-12-10), reportées dans les cas :
+
+- Icône de la Gloire dans les colonnes et la ligne de Gloire du résultat (C17, C25).
+- La touche d'un bouton se dit en infobulle, pas dans son libellé (C2).
+- « Jeton retourné » n'a pas de sens à l'écran : « Défense complète : passe son prochain tour » (C40).
 
 Écarts au plan, faute de place dans le moteur ou après lecture du code (à valider avec la spec) :
 
