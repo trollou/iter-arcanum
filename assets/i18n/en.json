@@ -2387,6 +2387,7 @@
     "push": "Push back: {terrain} ({cost})",
     "end_damage": "Finish ({left} lost)",
     "effect_target": "{name}'s {unit} ([[armor]]{armor})",
+    "choose_target": "Tick one of {name}'s units in Target",
     "unit": {
       "no_physical_resistance": "no physical resistance"
     },

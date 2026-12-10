@@ -2387,6 +2387,7 @@
     "push": "Repousser : {terrain} ({cost})",
     "end_damage": "Terminer ({left} perdu(s))",
     "effect_target": "{unit} de {name} ([[armor]]{armor})",
+    "choose_target": "Cochez une unité de {name} dans Cibler",
     "unit": {
       "no_physical_resistance": "plus de résistance physique"
     },
