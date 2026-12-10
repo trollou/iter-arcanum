@@ -236,8 +236,9 @@ pub(super) fn bottom_buttons(
         });
     }
     if let Some(button) = state.attack_player {
+        // Spec #252 (C39) : l'action qui remplace la fin du tour, mise en avant.
         buttons.push(PurchaseButton {
-            primary: false,
+            primary: true,
             card: None,
             label: button.label.clone(),
             command: Some(button.command),

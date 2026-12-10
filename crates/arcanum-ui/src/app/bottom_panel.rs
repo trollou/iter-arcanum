@@ -214,6 +214,21 @@ impl IterArcanumApp {
                     clicked = Some(reveal.command);
                 }
             });
+            // Spec #252 (C36) : ce qui s'est passé dans le combat depuis le dernier coup du joueur.
+            if !hand_over.since.is_empty() {
+                ui.add_space(24.0);
+                ui.separator();
+                egui::ScrollArea::vertical()
+                    .id_salt("hand_over_since")
+                    .stick_to_bottom(true)
+                    .show(ui, |ui| {
+                        ui.vertical(|ui| {
+                            for line in &hand_over.since {
+                                ui.label(egui::RichText::new(line).size(15.0));
+                            }
+                        });
+                    });
+            }
         });
         clicked
     }

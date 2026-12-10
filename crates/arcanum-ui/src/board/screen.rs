@@ -75,6 +75,33 @@ pub struct BoardPlayer {
     pub stop_warning: Option<String>,
 }
 
+/// Spec #252 (C38) : en Conquête (MKUE p. 18 et 19), s'arrêter sur la case d'un autre joueur
+/// mène au combat, ou à la retraite forcée s'il passe son prochain tour (spec #194).
+fn stop_warning(
+    view: &arcanum_core::PlayerView,
+    other: &arcanum_core::OpponentView,
+    catalog: &Catalog,
+) -> Option<String> {
+    if !view
+        .scenario
+        .is_some_and(|scenario| scenario.player_combat())
+    {
+        return None;
+    }
+    let key = if other.round_order_flipped {
+        "board.hover.player_skipped"
+    } else {
+        "board.hover.player_combat"
+    };
+    Some(catalog.format(
+        key,
+        &[(
+            "name",
+            &crate::screen::display_name(view, other.player, catalog),
+        )],
+    ))
+}
+
 /// Spec #192 (C21) : les autres joueurs de la vue, pour leurs figurines, drapeaux et infobulles.
 pub fn board_players(view: &arcanum_core::PlayerView, catalog: &Catalog) -> Vec<BoardPlayer> {
     view.opponents
@@ -85,7 +112,7 @@ pub fn board_players(view: &arcanum_core::PlayerView, catalog: &Catalog) -> Vec<
                 hero: other.hero?,
                 figure: other.figure,
                 label: crate::screen::name_with_hero(view, other.player, catalog),
-                stop_warning: None,
+                stop_warning: stop_warning(view, other, catalog),
             })
         })
         .collect()
@@ -1657,6 +1684,16 @@ fn hover_lines(
             .filter(|other| other.figure == Some(hex))
             .map(|other| other.label.clone()),
     );
+    // Spec #252 (C38) : ce qu'un arrêt sur la case d'un autre joueur entraîne, pendant son tour.
+    if input.movement.is_some() && input.figure != Some(hex) {
+        lines.extend(
+            input
+                .others
+                .iter()
+                .filter(|other| other.figure == Some(hex))
+                .filter_map(|other| other.stop_warning.clone()),
+        );
+    }
     // Issue #113 : une case d'ennemi errant se reconnaît au jeton, sans ligne de plus.
     if let Some(movement) = input.movement.filter(|_| rampaging.is_none()) {
         lines.extend(move_lines(input, routes, movement, hex, content, catalog));

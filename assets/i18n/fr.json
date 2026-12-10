@@ -64,6 +64,8 @@
       "rampaging": "On n'entre pas ici. Il attaque si vous passez d'une case voisine à une autre ; depuis une case voisine, vous pouvez aussi le défier.",
       "provokes": "Provoque : {enemies}",
       "assault": "⚔ Assaut : Réputation −1, combat obligatoire",
+      "player_combat": "⚔ Combat contre {name} si vous vous arrêtez ici",
+      "player_skipped": "{name} passe son prochain tour : retraite forcée si vous vous arrêtez ici",
       "defender_fortified": "Défenseur [[fortified]]fortifié : siège seulement à distance",
       "defender_fortified_twice": "Défenseur doublement [[fortified]]fortifié : aucun tir à distance",
       "adventure": {
@@ -1096,14 +1098,17 @@
   "hand_over": {
     "title": "{name}, à vous de jouer",
     "reveal": "Voir ma main",
-    "hint": "Votre main reste cachée jusque-là."
+    "hint": "Votre main reste cachée jusque-là.",
+    "duel_attacked": "{name} vous attaque : choisissez votre défense.",
+    "duel": "Combat contre {name} : {action}",
+    "duel_over": "Combat contre {name} : fini."
   },
   "turn_order": {
     "title": "Ordre du tour",
     "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
     "last_turn_played": "Dernier tour joué",
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
-    "flipped": "Jeton retourné : passe son prochain tour"
+    "flipped": "Défense complète : passe son prochain tour"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",

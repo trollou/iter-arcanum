@@ -64,6 +64,8 @@
       "rampaging": "You can't move here. It attacks if you move from one adjacent space to another; from an adjacent space, you can also challenge it.",
       "provokes": "Provokes: {enemies}",
       "assault": "⚔ Assault: Reputation −1, mandatory combat",
+      "player_combat": "⚔ Combat against {name} if you stop here",
+      "player_skipped": "{name} skips their next turn: forced withdrawal if you stop here",
       "defender_fortified": "[[fortified]]Fortified defender: siege only at range",
       "defender_fortified_twice": "Defender [[fortified]]fortified twice: no ranged attack",
       "adventure": {
@@ -1096,14 +1098,17 @@
   "hand_over": {
     "title": "{name}, your turn",
     "reveal": "Show my hand",
-    "hint": "Your hand stays hidden until then."
+    "hint": "Your hand stays hidden until then.",
+    "duel_attacked": "{name} attacks you: choose your defense.",
+    "duel": "Combat against {name}: {action}",
+    "duel_over": "Combat against {name}: over."
   },
   "turn_order": {
     "title": "Turn order",
     "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
-    "flipped": "Token flipped: skips their next turn"
+    "flipped": "Full defense: skips their next turn"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",

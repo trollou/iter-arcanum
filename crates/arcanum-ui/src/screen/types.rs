@@ -937,7 +937,7 @@ pub struct TurnOrderCard {
     pub cards: Option<String>,
     /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
     pub last_turn_played: Option<String>,
-    /// Spec #194 (C42) : « Jeton retourné : passe son prochain tour ».
+    /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».
     pub flipped: Option<String>,
     /// Le joueur de l'écran : liseré à la couleur d'accent.
     pub current: bool,

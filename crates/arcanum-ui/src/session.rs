@@ -822,7 +822,15 @@ impl GameSession {
             // C19 : le choix de la tactique attend « Voir ma main ».
             screen.tactic_choice = None;
             screen.attendance = None;
-            screen.hand_over = Some(hand_over_screen(&self.view(), player, catalog));
+            // Spec #252 (C35, C36) : le combat tel que le joueur le verra, résultat compris.
+            let view = self.view();
+            let duel = self.shown_result().map(|result| &result.view);
+            screen.hand_over = Some(hand_over_screen(
+                &view,
+                Some(duel.unwrap_or(&view)),
+                player,
+                catalog,
+            ));
         }
         screen
     }

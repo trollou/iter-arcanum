@@ -80,12 +80,24 @@ impl GameSession {
     }
 }
 
-/// Spec #192 (C17, D3) : « Sam, à vous de jouer », et « Voir ma main » (Entrée).
+/// Spec #192 (C17, D3) : « Sam, à vous de jouer », et « Voir ma main » (Entrée). Spec #252 (C35,
+/// C36) : dans un combat entre joueurs, `duel` est la vue qui le montre (le résultat pas encore vu
+/// s'il y en a un) : la consigne situe le joueur, le résumé dit ce qui s'est passé depuis son
+/// dernier coup.
 pub(super) fn hand_over_screen(
     view: &PlayerView,
+    duel: Option<&PlayerView>,
     player: PlayerId,
     catalog: &Catalog,
 ) -> crate::HandOver {
+    let situation = duel.and_then(|seen| {
+        let hint = crate::screen::hand_over_situation(seen, player, catalog)?;
+        let since = seen.duel.as_ref().map_or_else(Vec::new, |shown| {
+            crate::screen::history_since(seen, shown, player, catalog)
+        });
+        Some((hint, since))
+    });
+    let (hint, since) = situation.unwrap_or_else(|| (catalog.text("hand_over.hint"), Vec::new()));
     crate::HandOver {
         player,
         hero: hero_of(view, player),
@@ -93,8 +105,8 @@ pub(super) fn hand_over_screen(
             "hand_over.title",
             &[("name", &display_name(view, player, catalog))],
         ),
-        hint: catalog.text("hand_over.hint"),
-        since: Vec::new(),
+        hint,
+        since,
         reveal: Button {
             label: catalog.text("hand_over.reveal"),
             command: Command::RevealHand,

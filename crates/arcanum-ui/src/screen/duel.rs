@@ -635,6 +635,24 @@ fn action_banner(
     actions: &Actions,
     catalog: &Catalog,
 ) -> Option<DuelAction> {
+    let action = step_instruction(view, duel, catalog)?;
+    let acting = acting_player(duel);
+    Some(DuelAction {
+        text: catalog.format(
+            "duel.action.named",
+            &[
+                ("name", &display_name(view, acting, catalog)),
+                ("action", &action),
+            ],
+        ),
+        button: main_button(duel, actions, catalog),
+        same_player: last_author(duel) == Some(acting),
+    })
+}
+
+/// La consigne de l'étape, sans le nom du joueur : « attaquez à distance ou de siège, ou
+/// passez. » ; rien au choix de la défense ni le combat fini.
+fn step_instruction(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option<String> {
     if duel.outcome.is_some() {
         return None;
     }
@@ -661,17 +679,26 @@ fn action_banner(
             ("duel.action.damage_melee", vec![("damage", &damage)])
         }
     };
-    Some(DuelAction {
-        text: catalog.format(
-            "duel.action.named",
-            &[
-                ("name", &display_name(view, acting, catalog)),
-                ("action", &catalog.format(key, &args)),
-            ],
-        ),
-        button: main_button(duel, actions, catalog),
-        same_player: last_author(duel) == Some(acting),
-    })
+    Some(catalog.format(key, &args))
+}
+
+/// Spec #252 (C35) : la situation de `player` dans le combat, pour le bandeau de passage :
+/// attaqué, la consigne de son étape, ou le combat fini ; rien hors d'un combat qui le concerne.
+pub(crate) fn hand_over_situation(
+    view: &PlayerView,
+    player: PlayerId,
+    catalog: &Catalog,
+) -> Option<String> {
+    let duel = view.duel.as_ref().filter(|duel| involves(duel, player))?;
+    let other = display_name(view, opponent_of(duel, player), catalog);
+    if duel.outcome.is_some() {
+        return Some(catalog.format("hand_over.duel_over", &[("name", &other)]));
+    }
+    if duel.step == DuelStep::Attendance {
+        return Some(catalog.format("hand_over.duel_attacked", &[("name", &other)]));
+    }
+    let action = step_instruction(view, duel, catalog)?;
+    Some(catalog.format("hand_over.duel", &[("name", &other), ("action", &action)]))
 }
 
 const ELEMENTS: [Element; 4] = [
@@ -779,17 +806,62 @@ impl HistoryPart {
     }
 }
 
-/// Spec #252 (C20 à C24) : l'historique par phase, une phrase par enregistrement. La phase se
-/// déduit des passes (deux de suite à distance ouvrent la mêlée, MKUE p. 13, 1.a) ; l'attaquant
-/// de chaque échange inflige les dégâts à l'autre.
+/// Spec #252 (C20 à C24) : l'historique par phase, une phrase par enregistrement.
 fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Vec<HistorySection> {
-    let name = |player: PlayerId| display_name(view, player, catalog);
     let mut parts: Vec<(HistoryPart, HistorySection)> = Vec::new();
+    for entry in history_entries(view, duel, catalog).0 {
+        push_line(&mut parts, entry.part, entry.line, catalog);
+    }
+    parts.into_iter().map(|(_, section)| section).collect()
+}
+
+/// Spec #252 (C36) : les phrases d'historique des enregistrements faits après le dernier de
+/// `player`, dans l'ordre.
+pub(crate) fn history_since(
+    view: &PlayerView,
+    duel: &DuelView,
+    player: PlayerId,
+    catalog: &Catalog,
+) -> Vec<String> {
+    let (entries, authors) = history_entries(view, duel, catalog);
+    let last = authors.iter().rposition(|author| *author == Some(player));
+    entries
+        .into_iter()
+        .filter(|entry| last.is_none_or(|last| entry.record > last))
+        .map(|entry| entry.line)
+        .collect()
+}
+
+/// Une phrase d'historique, sa phase et l'enregistrement le plus récent qu'elle dit.
+struct HistoryEntry {
+    part: HistoryPart,
+    line: String,
+    record: usize,
+}
+
+/// Les phrases d'historique, et l'auteur de chaque enregistrement. La phase se déduit des passes
+/// (deux de suite à distance ouvrent la mêlée, MKUE p. 13, 1.a) ; l'attaquant de chaque échange
+/// inflige les dégâts à l'autre.
+fn history_entries(
+    view: &PlayerView,
+    duel: &DuelView,
+    catalog: &Catalog,
+) -> (Vec<HistoryEntry>, Vec<Option<PlayerId>>) {
+    let name = |player: PlayerId| display_name(view, player, catalog);
+    let mut entries: Vec<HistoryEntry> = Vec::new();
+    let mut authors = Vec::with_capacity(duel.history.len());
     let mut phase = HistoryPart::Ranged;
     let mut attacker = duel.defender;
-    // La passe qui attend celle de l'autre : son joueur et sa place dans l'historique.
-    let mut first_pass: Option<(PlayerId, usize, usize)> = None;
-    for record in &duel.history {
+    // La passe qui attend celle de l'autre : son joueur et sa phrase.
+    let mut first_pass: Option<(PlayerId, usize)> = None;
+    for (index, record) in duel.history.iter().enumerate() {
+        authors.push(match *record {
+            DuelRecord::Attended { player, .. } | DuelRecord::Pass { player } => Some(player),
+            DuelRecord::Attack { attacker: who, .. } => Some(who),
+            DuelRecord::Block { blocker, .. } => Some(blocker),
+            DuelRecord::Damage { .. } | DuelRecord::DamageLost { .. } => Some(attacker),
+            _ => None,
+        });
         let (part, line) = match *record {
             DuelRecord::Attended { player, full } => {
                 let key = if full {
@@ -821,24 +893,25 @@ fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Ve
             }
             DuelRecord::Pass { player } => {
                 attacker = opponent_of(duel, player);
-                if let Some((first, section, line)) = first_pass.take() {
-                    // C23 : deux passes de suite, une seule ligne.
+                if let Some((first, at)) = first_pass.take() {
+                    // C23 : deux passes de suite, une seule phrase.
                     let key = match phase {
                         HistoryPart::Ranged => "duel.history.double_pass_ranged",
                         _ => "duel.history.double_pass_melee",
                     };
-                    parts[section].1.lines[line] =
+                    entries[at].line =
                         catalog.format(key, &[("first", &name(first)), ("second", &name(player))]);
+                    entries[at].record = index;
                     if phase == HistoryPart::Ranged {
                         phase = HistoryPart::Melee;
                     }
                     continue;
                 }
-                let line = catalog.format("duel.history.pass", &[("name", &name(player))]);
-                push_line(&mut parts, phase, line, catalog);
-                let section = parts.len() - 1;
-                first_pass = Some((player, section, parts[section].1.lines.len() - 1));
-                continue;
+                first_pass = Some((player, entries.len()));
+                (
+                    phase,
+                    catalog.format("duel.history.pass", &[("name", &name(player))]),
+                )
             }
             DuelRecord::Block {
                 blocker,
@@ -868,9 +941,13 @@ fn history_sections(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Ve
                 outcome_line(view, duel, winner, catalog),
             ),
         };
-        push_line(&mut parts, part, line, catalog);
+        entries.push(HistoryEntry {
+            part,
+            line,
+            record: index,
+        });
     }
-    parts.into_iter().map(|(_, section)| section).collect()
+    (entries, authors)
 }
 
 /// Ajoute `line` à la section `part`, ouverte par sa première ligne (C20).

@@ -13,7 +13,7 @@ use crate::{
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
-const OUTCOME: Color32 = Color32::from_rgb(0xE8, 0xA0, 0x3C);
+pub(super) const OUTCOME: Color32 = Color32::from_rgb(0xE8, 0xA0, 0x3C);
 const FIGHTER_WIDTH: f32 = 220.0;
 /// Spec #252 : le fond du bandeau d'action.
 const ACTION_FILL: Color32 = Color32::from_rgb(0x3A, 0x30, 0x22);

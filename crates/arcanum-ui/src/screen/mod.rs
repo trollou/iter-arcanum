@@ -66,7 +66,9 @@ pub use duel::{
     AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelResult, DuelScreen,
     DuelTargetRow, HistorySection, duel_effect_targets, duel_shown_actions,
 };
-pub(crate) use duel::{duel_aftermath, duel_screen, duel_screen_shown};
+pub(crate) use duel::{
+    duel_aftermath, duel_screen, duel_screen_shown, hand_over_situation, history_since,
+};
 use dummy::*;
 pub use dummy::{
     DUMMY_FLIP_SECONDS, DummyFlip, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH,
