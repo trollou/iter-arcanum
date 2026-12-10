@@ -13,125 +13,24 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             defender,
             hex,
             from,
-        } => {
-            state.duel = Some(Duel::new(aggressor, defender, hex, from));
-            if let Some(p) = state.player_mut(aggressor) {
-                // MKUE p. 7, 8.c : attaquer est l'action du tour et finit le déplacement.
-                p.movement_ended = true;
-                p.move_points = 0;
-                p.influence_points = 0;
-                p.moved_or_fought = true;
-            }
-        }
-        Event::DuelAttended { player, full } => {
-            if let Some(duel) = state.duel.as_mut() {
-                duel.attendance = Some(if full {
-                    Attendance::Full
-                } else {
-                    Attendance::Partial
-                });
-                duel.history.push(DuelRecord::Attended { player, full });
-                // MKUE p. 13, 1.a : la phase à distance commence par le défenseur.
-                duel.phase = DuelPhase::Ranged;
-                duel.attacker = duel.defender;
-                duel.step = DuelStep::Attack;
-            }
-            if let Some(p) = state.player_mut(player) {
-                // MKUE p. 12, 2 : le défenseur ne se déplace pas ; 3.b : pas de dé de la Source.
-                p.movement_ended = true;
-                p.source_dice_forbidden |= !full;
-            }
-            sync_combats(state);
-        }
+        } => started(state, aggressor, defender, hex, from),
+        Event::DuelAttended { player, full } => attended(state, player, full),
         Event::RoundOrderTokenFlipped { player } => {
             if let Some(p) = state.player_mut(player) {
                 p.round_order_flipped = true;
             }
         }
-        Event::DuelAttackDeclared { attacker, points } => {
-            if let Some(duel) = state.duel.as_mut() {
-                let phase = duel.phase;
-                duel.attack = Some(points);
-                duel.step = DuelStep::Block;
-                duel.passes = 0;
-                duel.history.push(DuelRecord::Attack {
-                    attacker,
-                    phase,
-                    points,
-                });
-            }
-            close_step(state, attacker);
-            sync_combats(state);
-        }
-        Event::DuelPassed { player } => {
-            if let Some(duel) = state.duel.as_mut() {
-                duel.passes += 1;
-                duel.history.push(DuelRecord::Pass { player });
-                next_exchange(duel);
-            }
-            close_step(state, player);
-            sync_combats(state);
-        }
-        Event::DuelPhaseEnded => {
-            if let Some(duel) = state.duel.as_mut() {
-                // MKUE p. 13, 1.a : la mêlée commence par l'agresseur.
-                duel.phase = DuelPhase::Melee;
-                duel.attacker = duel.aggressor;
-                duel.step = DuelStep::Attack;
-                duel.passes = 0;
-            }
-            sync_combats(state);
-        }
+        Event::DuelAttackDeclared { attacker, points } => attack_declared(state, attacker, points),
+        Event::DuelPassed { player } => passed(state, player),
+        Event::DuelPhaseEnded => phase_ended(state),
         Event::DuelBlockDeclared {
             blocker,
             total,
             reduction,
             damage,
-        } => {
-            if let Some(duel) = state.duel.as_mut() {
-                duel.block = Some(crate::DuelBlock { total, reduction });
-                duel.damage = damage;
-                duel.history.push(DuelRecord::Block {
-                    blocker,
-                    total,
-                    reduction,
-                    damage,
-                });
-                if damage == 0 {
-                    next_exchange(duel);
-                } else {
-                    duel.step = DuelStep::Damage;
-                }
-            }
-            close_step(state, blocker);
-            sync_combats(state);
-        }
-        Event::DuelDamageAssigned { target, cost } => {
-            if let Some(duel) = state.duel.as_mut() {
-                duel.damage = duel.damage.saturating_sub(cost);
-                duel.history.push(DuelRecord::Damage { target, cost });
-                if duel.damage == 0 {
-                    next_exchange(duel);
-                }
-            }
-            sync_combats(state);
-        }
-        Event::ArtifactStolen { from, to, card } => {
-            if let Some(p) = state.player_mut(from) {
-                p.discard_pile.retain(|held| *held != card);
-                p.play_area.retain(|played| played.card != card);
-                for owned in &mut p.units {
-                    if owned.banner == Some(card) {
-                        owned.banner = None;
-                        owned.banner_flipped = false;
-                    }
-                }
-            }
-            // MKUE p. 13, 2.a : dans la défausse de l'attaquant.
-            if let Some(p) = state.player_mut(to) {
-                p.discard_pile.push(card);
-            }
-        }
+        } => block_declared(state, blocker, total, reduction, damage),
+        Event::DuelDamageAssigned { target, cost } => damage_assigned(state, target, cost),
+        Event::ArtifactStolen { from, to, card } => artifact_stolen(state, from, to, card),
         // MKUE p. 6, 2 : le tour passé, le jeton remis face visible.
         Event::RoundOrderTokenFlippedBack { player } => {
             if let Some(p) = state.player_mut(player) {
@@ -154,43 +53,171 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             }
             sync_combats(state);
         }
-        Event::DuelEnded { winner } => {
-            // La Gloire du vainqueur, calculée comme `decide` avant que `FameGained` la change.
-            let fame = winner.zip(state.duel.as_ref()).map_or(0, |(winner, duel)| {
-                crate::duel::winner_fame(state, winner, duel.opponent(winner))
-            });
-            if let Some(duel) = state.duel.as_mut() {
-                duel.outcome = Some(winner);
-                duel.history.push(DuelRecord::Ended { winner, fame });
-                let players = [duel.aggressor, duel.defender];
-                let partial = duel.attendance == Some(Attendance::Partial);
-                let defender = duel.defender;
-                for player in players {
-                    close_step(state, player);
-                    if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut()) {
-                        combat.ended = true;
-                    }
-                    // ADR 0008 : la fin du combat retire les modificateurs « combat », même ceux
-                    // du défenseur partiel dont le combat se ferme ci-dessous (bilan #229).
-                    if let Some(p) = state.player_mut(player) {
-                        p.modifiers
-                            .retain(|modifier| modifier.duration != ModifierDuration::Combat);
-                    }
-                }
-                // MKUE p. 12, 3.b : la défense partielle s'arrête là ; ses cartes jouées restent
-                // dans sa zone de jeu jusqu'à la fin de son prochain tour.
-                if partial && let Some(p) = state.player_mut(defender) {
-                    p.combat = None;
-                    p.movement_ended = false;
-                    p.source_dice_forbidden = false;
-                }
-            }
-        }
+        Event::DuelEnded { winner } => ended(state, winner),
+        Event::DuelWoundsTaken { player, ref wounds } => wounds_taken(state, player, wounds),
         _ => {}
     }
-    if let Event::DuelWoundsTaken { player, wounds } = event
-        && let Some(p) = state.player_mut(*player)
-    {
+}
+
+fn started(state: &mut GameState, aggressor: PlayerId, defender: PlayerId, hex: Hex, from: Hex) {
+    state.duel = Some(Duel::new(aggressor, defender, hex, from));
+    if let Some(p) = state.player_mut(aggressor) {
+        // MKUE p. 7, 8.c : attaquer est l'action du tour et finit le déplacement.
+        p.movement_ended = true;
+        p.move_points = 0;
+        p.influence_points = 0;
+        p.moved_or_fought = true;
+    }
+}
+
+fn attended(state: &mut GameState, player: PlayerId, full: bool) {
+    if let Some(duel) = state.duel.as_mut() {
+        duel.attendance = Some(if full {
+            Attendance::Full
+        } else {
+            Attendance::Partial
+        });
+        duel.history.push(DuelRecord::Attended { player, full });
+        // MKUE p. 13, 1.a : la phase à distance commence par le défenseur.
+        duel.phase = DuelPhase::Ranged;
+        duel.attacker = duel.defender;
+        duel.step = DuelStep::Attack;
+    }
+    if let Some(p) = state.player_mut(player) {
+        // MKUE p. 12, 2 : le défenseur ne se déplace pas ; 3.b : pas de dé de la Source.
+        p.movement_ended = true;
+        p.source_dice_forbidden |= !full;
+    }
+    sync_combats(state);
+}
+
+fn attack_declared(state: &mut GameState, attacker: PlayerId, points: crate::ElementPoints) {
+    if let Some(duel) = state.duel.as_mut() {
+        let phase = duel.phase;
+        duel.attack = Some(points);
+        duel.step = DuelStep::Block;
+        duel.passes = 0;
+        duel.history.push(DuelRecord::Attack {
+            attacker,
+            phase,
+            points,
+        });
+    }
+    close_step(state, attacker);
+    sync_combats(state);
+}
+
+fn passed(state: &mut GameState, player: PlayerId) {
+    if let Some(duel) = state.duel.as_mut() {
+        duel.passes += 1;
+        duel.history.push(DuelRecord::Pass { player });
+        next_exchange(duel);
+    }
+    close_step(state, player);
+    sync_combats(state);
+}
+
+fn phase_ended(state: &mut GameState) {
+    if let Some(duel) = state.duel.as_mut() {
+        // MKUE p. 13, 1.a : la mêlée commence par l'agresseur.
+        duel.phase = DuelPhase::Melee;
+        duel.attacker = duel.aggressor;
+        duel.step = DuelStep::Attack;
+        duel.passes = 0;
+    }
+    sync_combats(state);
+}
+
+fn block_declared(
+    state: &mut GameState,
+    blocker: PlayerId,
+    total: u32,
+    reduction: u32,
+    damage: u32,
+) {
+    if let Some(duel) = state.duel.as_mut() {
+        duel.block = Some(crate::DuelBlock { total, reduction });
+        duel.damage = damage;
+        duel.history.push(DuelRecord::Block {
+            blocker,
+            total,
+            reduction,
+            damage,
+        });
+        if damage == 0 {
+            next_exchange(duel);
+        } else {
+            duel.step = DuelStep::Damage;
+        }
+    }
+    close_step(state, blocker);
+    sync_combats(state);
+}
+
+fn damage_assigned(state: &mut GameState, target: crate::DuelTarget, cost: u32) {
+    if let Some(duel) = state.duel.as_mut() {
+        duel.damage = duel.damage.saturating_sub(cost);
+        duel.history.push(DuelRecord::Damage { target, cost });
+        if duel.damage == 0 {
+            next_exchange(duel);
+        }
+    }
+    sync_combats(state);
+}
+
+fn artifact_stolen(state: &mut GameState, from: PlayerId, to: PlayerId, card: CardId) {
+    if let Some(p) = state.player_mut(from) {
+        p.discard_pile.retain(|held| *held != card);
+        p.play_area.retain(|played| played.card != card);
+        for owned in &mut p.units {
+            if owned.banner == Some(card) {
+                owned.banner = None;
+                owned.banner_flipped = false;
+            }
+        }
+    }
+    // MKUE p. 13, 2.a : dans la défausse de l'attaquant.
+    if let Some(p) = state.player_mut(to) {
+        p.discard_pile.push(card);
+    }
+}
+
+fn ended(state: &mut GameState, winner: Option<PlayerId>) {
+    // La Gloire du vainqueur, calculée comme `decide` avant que `FameGained` la change.
+    let fame = winner.zip(state.duel.as_ref()).map_or(0, |(winner, duel)| {
+        crate::duel::winner_fame(state, winner, duel.opponent(winner))
+    });
+    let Some(duel) = state.duel.as_mut() else {
+        return;
+    };
+    duel.outcome = Some(winner);
+    duel.history.push(DuelRecord::Ended { winner, fame });
+    let players = [duel.aggressor, duel.defender];
+    let partial = duel.attendance == Some(Attendance::Partial);
+    let defender = duel.defender;
+    for player in players {
+        close_step(state, player);
+        if let Some(combat) = state.player_mut(player).and_then(|p| p.combat.as_mut()) {
+            combat.ended = true;
+        }
+        // ADR 0008 : la fin du combat retire les modificateurs « combat », même ceux
+        // du défenseur partiel dont le combat se ferme ci-dessous (bilan #229).
+        if let Some(p) = state.player_mut(player) {
+            p.modifiers
+                .retain(|modifier| modifier.duration != ModifierDuration::Combat);
+        }
+    }
+    // MKUE p. 12, 3.b : la défense partielle s'arrête là ; ses cartes jouées restent
+    // dans sa zone de jeu jusqu'à la fin de son prochain tour.
+    if partial && let Some(p) = state.player_mut(defender) {
+        p.combat = None;
+        p.movement_ended = false;
+        p.source_dice_forbidden = false;
+    }
+}
+
+fn wounds_taken(state: &mut GameState, player: PlayerId, wounds: &[CardId]) {
+    if let Some(p) = state.player_mut(player) {
         let count = u16::try_from(wounds.len()).unwrap_or(u16::MAX);
         p.hand.extend(wounds.iter().copied());
         p.wounds_given = p.wounds_given.saturating_add(count);

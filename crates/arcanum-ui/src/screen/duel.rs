@@ -110,55 +110,76 @@ pub(super) fn attendance_window(
     })
 }
 
-/// La fenêtre du combat entre joueurs, pour l'un des deux joueurs, la défense choisie (C37 à C41).
-pub(super) fn duel_screen(
-    view: &PlayerView,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> Option<DuelScreen> {
-    let duel = view.duel.as_ref()?;
-    if duel.step == DuelStep::Attendance || !involves(duel, view.player) {
-        return None;
+/// Les actions légales de l'écran : la position d'une action, et un bouton de confirmation.
+struct Actions<'a> {
+    legal: &'a [Action],
+    catalog: &'a Catalog,
+}
+
+impl Actions<'_> {
+    fn position(&self, wanted: &Action) -> Option<usize> {
+        self.legal.iter().position(|action| action == wanted)
     }
-    let name = |player: PlayerId| display_name(view, player, catalog);
-    let blocker = if duel.attacker == duel.aggressor {
+
+    fn button(&self, wanted: Action, label: String) -> Option<Button> {
+        self.position(&wanted).map(|index| Button {
+            label,
+            command: Command::Play(index),
+            shortcut: shortcut_label(Shortcut::Confirm, self.catalog),
+        })
+    }
+}
+
+/// Le joueur qui pare : l'adversaire de l'attaquant.
+fn blocker_of(duel: &DuelView) -> PlayerId {
+    if duel.attacker == duel.aggressor {
         duel.defender
     } else {
         duel.aggressor
-    };
-    let position = |wanted: &Action| legal_actions.iter().position(|action| action == wanted);
-    let button = |wanted: Action, label: String| {
-        position(&wanted).map(|index| Button {
-            label,
-            command: Command::Play(index),
-            shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        })
-    };
-    let blocking = duel.block_in_progress.filter(|block| block.total > 0);
-    let resolve = match duel.step {
-        DuelStep::Attack => button(
-            Action::DeclareDuelAttack,
-            catalog.text("combat.resolve_attack"),
-        )
-        .or_else(|| button(Action::PassDuelAttack, catalog.text("duel.pass"))),
-        DuelStep::Block => button(
-            Action::DeclareDuelBlock,
-            catalog.text(if blocking.is_some() {
-                "combat.resolve_block"
-            } else {
-                "duel.no_block"
-            }),
-        ),
+    }
+}
+
+/// Le bouton qui valide l'étape : attaque ou passe, parade ou « ne pas parer ».
+fn resolve_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<Button> {
+    match duel.step {
+        DuelStep::Attack => actions
+            .button(
+                Action::DeclareDuelAttack,
+                catalog.text("combat.resolve_attack"),
+            )
+            .or_else(|| actions.button(Action::PassDuelAttack, catalog.text("duel.pass"))),
+        DuelStep::Block => {
+            let blocking = duel.block_in_progress.filter(|block| block.total > 0);
+            actions.button(
+                Action::DeclareDuelBlock,
+                catalog.text(if blocking.is_some() {
+                    "combat.resolve_block"
+                } else {
+                    "duel.no_block"
+                }),
+            )
+        }
         DuelStep::Attendance | DuelStep::Damage => None,
-    };
-    let attack = match duel.step {
+    }
+}
+
+/// L'attaque en cours ou validée, par élément (C38).
+fn attack_line(duel: &DuelView, catalog: &Catalog) -> Option<String> {
+    match duel.step {
         DuelStep::Attack => duel.attack_in_progress,
         _ => duel.attack,
     }
     .filter(|points| ELEMENTS.iter().any(|&element| points.get(element) > 0))
-    .map(|points| attack_text(points, duel.phase, duel.siege_only, catalog));
-    let reduction = match duel.step {
-        DuelStep::Block => blocking.map(|block| (block.total, block.reduction)),
+    .map(|points| attack_text(points, duel.phase, duel.siege_only, catalog))
+}
+
+/// « Parade 5 ÷ 2 = 2 » à distance, « Parade 5 = 5 » en mêlée (C38).
+fn reduction_line(duel: &DuelView, catalog: &Catalog) -> Option<String> {
+    match duel.step {
+        DuelStep::Block => duel
+            .block_in_progress
+            .filter(|block| block.total > 0)
+            .map(|block| (block.total, block.reduction)),
         DuelStep::Damage => duel
             .block
             .filter(|block| block.total > 0)
@@ -176,94 +197,124 @@ pub(super) fn duel_screen(
                 ("reduction", &reduction.to_string()),
             ],
         )
-    });
-    let assigning = duel.step == DuelStep::Damage && duel.outcome.is_none();
-    let targets = if assigning {
-        duel.targets
-            .iter()
-            .map(|target| ActionButton {
-                label: target_label(view, blocker, target.target, target.cost, catalog),
-                command: position(&Action::AssignDuelDamage {
+    })
+}
+
+/// Un bouton par cible des dégâts (C39).
+fn target_buttons(
+    view: &PlayerView,
+    duel: &DuelView,
+    actions: &Actions,
+    catalog: &Catalog,
+) -> Vec<ActionButton> {
+    let blocker = blocker_of(duel);
+    duel.targets
+        .iter()
+        .map(|target| ActionButton {
+            label: target_label(view, blocker, target.target, target.cost, catalog),
+            command: actions
+                .position(&Action::AssignDuelDamage {
                     target: target.target,
                 })
                 .filter(|_| target.affordable)
                 .map(Command::Play),
-            })
-            .collect()
-    } else {
-        Vec::new()
-    };
-    let own = view.combat.as_ref().filter(|combat| combat.duel.is_some());
-    let cards = own
-        .map(|combat| {
-            combat
-                .played
-                .iter()
-                .map(|card| card_name(*card, catalog))
-                .chain(
-                    combat
-                        .played_units
-                        .iter()
-                        .map(|unit| catalog.text(unit.unit.label_key())),
-                )
-                .collect()
         })
-        .unwrap_or_default();
+        .collect()
+}
+
+/// Les cartes et unités jouées dans l'attaque ou la parade en cours.
+fn played_names(own: Option<&arcanum_core::Combat>, catalog: &Catalog) -> Vec<String> {
+    own.map(|combat| {
+        combat
+            .played
+            .iter()
+            .map(|card| card_name(*card, catalog))
+            .chain(
+                combat
+                    .played_units
+                    .iter()
+                    .map(|unit| catalog.text(unit.unit.label_key())),
+            )
+            .collect()
+    })
+    .unwrap_or_default()
+}
+
+/// « Léa attaque », « Sam pare »… ; vide une fois fini, l'issue la remplace.
+fn step_line(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> String {
+    if duel.outcome.is_some() {
+        return String::new();
+    }
+    let acting = if duel.step == DuelStep::Block {
+        blocker_of(duel)
+    } else {
+        duel.attacker
+    };
+    catalog.format(
+        match duel.step {
+            DuelStep::Block => "duel.step.block",
+            DuelStep::Damage => "duel.step.damage",
+            DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
+        },
+        &[("name", &display_name(view, acting, catalog))],
+    )
+}
+
+/// La fenêtre du combat entre joueurs, pour l'un des deux joueurs, la défense choisie (C37 à C41).
+pub(super) fn duel_screen(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<DuelScreen> {
+    let duel = view.duel.as_ref()?;
+    if duel.step == DuelStep::Attendance || !involves(duel, view.player) {
+        return None;
+    }
+    let actions = Actions {
+        legal: legal_actions,
+        catalog,
+    };
+    let opponent = if view.player == duel.aggressor {
+        duel.defender
+    } else {
+        duel.aggressor
+    };
+    let assigning = duel.step == DuelStep::Damage && duel.outcome.is_none();
+    let own = view.combat.as_ref().filter(|combat| combat.duel.is_some());
     Some(DuelScreen {
         title: catalog.format(
             "duel.title",
-            &[(
-                "name",
-                &name(if view.player == duel.aggressor {
-                    duel.defender
-                } else {
-                    duel.aggressor
-                }),
-            )],
+            &[("name", &display_name(view, opponent, catalog))],
         ),
         phase: catalog.text(match duel.phase {
             DuelPhase::Ranged => "duel.phase.ranged",
             DuelPhase::Melee => "duel.phase.melee",
         }),
-        // Fini, plus d'étape : l'issue la remplace.
-        step: if duel.outcome.is_some() {
-            String::new()
-        } else {
-            catalog.format(
-                match duel.step {
-                    DuelStep::Block => "duel.step.block",
-                    DuelStep::Damage => "duel.step.damage",
-                    DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
-                },
-                &[(
-                    "name",
-                    &name(if duel.step == DuelStep::Block {
-                        blocker
-                    } else {
-                        duel.attacker
-                    }),
-                )],
-            )
-        },
+        step: step_line(view, duel, catalog),
         siege_only: duel.siege_only.then(|| catalog.text("duel.siege_only")),
         fighters: [duel.aggressor, duel.defender]
             .into_iter()
             .filter_map(|player| fighter(view, player, catalog))
             .collect(),
-        attack,
-        cards,
-        reduction,
+        attack: attack_line(duel, catalog),
+        cards: played_names(own, catalog),
+        reduction: reduction_line(duel, catalog),
         damage_left: assigning
             .then(|| catalog.format("duel.damage_left", &[("damage", &duel.damage.to_string())])),
-        targets,
-        end_damage: position(&Action::EndDuelDamage)
+        targets: if assigning {
+            target_buttons(view, duel, &actions, catalog)
+        } else {
+            Vec::new()
+        },
+        end_damage: actions
+            .position(&Action::EndDuelDamage)
             .filter(|_| assigning)
             .map(|index| Button {
                 label: catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
                 command: Command::Play(index),
                 shortcut: None,
             }),
-        resolve,
+        resolve: resolve_button(duel, &actions, catalog),
         history: history_lines(view, duel, catalog),
         outcome: duel
             .outcome

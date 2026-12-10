@@ -30,6 +30,9 @@ use crate::{
     screen::artifact_enemy_toggles, screen::cancel_command, screen::cast_enemy_toggles,
     screen::display_name, screen::hero_of, screen::player_name, screen::reopen_score_button,
 };
+use hand_over::hand_over_screen;
+
+mod hand_over;
 
 /// Raccourcis clavier de la fin du tour (spec 016), traduits depuis les touches par l'application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -971,27 +974,6 @@ impl GameSession {
             )
     }
 
-    /// Spec #192 (C17, D5, L6) : pendant le bandeau de passage, seuls « Voir ma main » et le Menu
-    /// agissent (sauvegarder, charger, nouvelle partie, quitter, préférences, plateau).
-    fn blocked_by_hand_over(&self, command: Command) -> bool {
-        self.hand_over().is_some()
-            && !matches!(
-                command,
-                Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::OpenPreferences
-                    | Command::OpenScores
-                    | Command::Quit
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
-            )
-    }
-
     /// Actions légales du moteur, sans le filtre du tutoriel.
     fn engine_legal_actions(&self) -> Vec<Action> {
         if self.hand_over().is_some() {
@@ -1001,56 +983,6 @@ impl GameSession {
             (Phase::Playing, Some(request)) => request.legal_actions,
             _ => Vec::new(),
         }
-    }
-
-    /// Spec #192 : le joueur dont l'écran montre la vue, celui dont c'est le tour ou le choix ; la
-    /// partie finie, celui du dernier tour (L5) ; en solo, `PlayerId::SOLO`.
-    pub fn screen_player(&self) -> PlayerId {
-        if let Some(decision) = pending_decision(self.runner.state()) {
-            return decision.player;
-        }
-        self.runner
-            .log()
-            .entries()
-            .iter()
-            .rev()
-            .find_map(|entry| match entry.event {
-                Event::TurnStarted { player, .. } => Some(player),
-                _ => None,
-            })
-            .unwrap_or(PlayerId::SOLO)
-    }
-
-    /// Spec #194 : « Sam passe son tour (défense complète) », pendant le tour qui suit un tour
-    /// passé (`RoundOrderTokenFlippedBack` juste avant le dernier `TurnStarted`).
-    fn skipped_turn(&self, catalog: &Catalog) -> Option<String> {
-        let entries = self.runner.log().entries();
-        let started = entries
-            .iter()
-            .rposition(|entry| matches!(entry.event, Event::TurnStarted { .. }))?;
-        let player = entries[..started]
-            .iter()
-            .rev()
-            .take_while(|entry| !matches!(entry.event, Event::TurnEnded { .. }))
-            .find_map(|entry| match entry.event {
-                Event::RoundOrderTokenFlippedBack { player } => Some(player),
-                _ => None,
-            })?;
-        Some(catalog.format(
-            "turn.skipped",
-            &[("name", &display_name(&self.view(), player, catalog))],
-        ))
-    }
-
-    /// Spec #192 (C17, C20, L5) : à plusieurs, partie en cours, le joueur de l'écran tant qu'il n'a
-    /// pas demandé sa main.
-    pub fn hand_over(&self) -> Option<PlayerId> {
-        let player = self.screen_player();
-        let shown = self.humans.len() > 1
-            && self.phase == Phase::Playing
-            && pending_decision(self.runner.state()).is_some()
-            && self.revealed != Some(player);
-        shown.then_some(player)
     }
 
     /// Spec #192 : la poignée du joueur de l'écran.
@@ -1908,24 +1840,6 @@ fn standing_lines(
             })
         })
         .collect()
-}
-
-/// Spec #192 (C17, D3) : « Sam, à vous de jouer », et « Voir ma main » (Entrée).
-fn hand_over_screen(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> crate::HandOver {
-    crate::HandOver {
-        player,
-        hero: hero_of(view, player),
-        title: catalog.format(
-            "hand_over.title",
-            &[("name", &display_name(view, player, catalog))],
-        ),
-        hint: catalog.text("hand_over.hint"),
-        reveal: Button {
-            label: catalog.text("hand_over.reveal"),
-            command: Command::RevealHand,
-            shortcut: crate::shortcut_label(Shortcut::Confirm, catalog),
-        },
-    }
 }
 
 /// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
