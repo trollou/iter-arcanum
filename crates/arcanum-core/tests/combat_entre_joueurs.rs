@@ -5,9 +5,10 @@
 mod duel;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DuelPhase, DuelStep, DuelTarget,
-    DuelTargetView, ElementPoints, Enemy, EnemyToken, Event, GameState, Hex, ManaColor, PlayerId,
-    Scenario, SidewaysEffect, Skill, Unit, UnitCard, apply, legal_actions, view,
+    Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
+    GameState, Hex, ManaColor, ModifierDuration, PlayerId, Scenario, SidewaysEffect, Skill, Unit,
+    UnitCard, apply, legal_actions, view,
 };
 use duel::*;
 
@@ -720,6 +721,62 @@ fn partial_defender_keeps_play_area_until_next_turn() {
     let state = act(&state, end_turn(&state));
     assert!(!in_play(&state));
     assert!(state.discard_pile(B).contains(&swiftness));
+}
+
+// Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux
+// participants, y compris du défenseur partiel dont le combat est fermé.
+#[test]
+fn partial_defender_loses_combat_modifiers_when_duel_ends() {
+    let state = token(&duel_on(PLAIN, false), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    // Au cœur du combat n'est pas jouable en duel : on pose son effet (un bonus d'unités, durée
+    // « combat ») par ses événements, comme le ferait une carte ou une capacité qui le permet.
+    let card = CardId::new(DeedCard::Advanced(AdvancedAction::IntoTheHeat), 1);
+    let BasicEffect::Options { options, .. } = DeedCard::Advanced(AdvancedAction::IntoTheHeat)
+        .definition()
+        .expect("définition")
+        .basic
+    else {
+        panic!("effet à options");
+    };
+    let state = apply(state, &Event::CardDrawn { player: B, card });
+    let state = apply(
+        state,
+        &Event::CardPlayed {
+            player: B,
+            card,
+            play: CardPlay::Basic {
+                option: 0,
+                discard: None,
+                mana: None,
+                with: None,
+                gain: None,
+                die: None,
+            },
+            effect: options[0],
+        },
+    );
+    let combat_modifiers = |state: &GameState, player| {
+        state
+            .modifiers(player)
+            .iter()
+            .filter(|modifier| modifier.duration == ModifierDuration::Combat)
+            .count()
+    };
+    assert!(
+        combat_modifiers(&state, B) > 0,
+        "la carte pose un effet de combat"
+    );
+    let state = act(&state, Action::DeclareDuelAttack);
+    let state = act(&state, Action::DeclareDuelBlock);
+    let state = act(&state, assign(DuelTarget::Hero));
+    let state = act(&state, Action::EndDuelDamage);
+    let state = act(&state, Action::PassDuelAttack);
+    let state = act(&state, Action::PassDuelAttack);
+    let state = draw_from_melee(state);
+    assert_eq!(combat_modifiers(&state, A), 0);
+    assert_eq!(combat_modifiers(&state, B), 0);
 }
 
 fn draw_from_melee(state: GameState) -> GameState {
