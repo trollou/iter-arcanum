@@ -216,6 +216,41 @@ fn close_step(state: &mut GameState, player: PlayerId) {
     }
 }
 
+/// MKUE p. 12, 3.a : contre le défenseur sur une forteresse ou une tour de mage, le siège seul,
+/// sauf effet qui ignore les fortifications (p. 13, *Special Combat Effects* 3).
+fn duel_siege_only(state: &GameState, duel: &Duel) -> bool {
+    let ignores = state.player(duel.attacker).is_some_and(|p| {
+        p.modifiers
+            .iter()
+            .any(|modifier| modifier.kind == ModifierKind::IgnoreSiteFortifications)
+    });
+    duel.phase == DuelPhase::Ranged
+        && duel.blocker() == duel.defender
+        && is_fortified_site(state, duel.hex)
+        && !ignores
+}
+
+/// Suit les modificateurs posés en cours d'échange (une Démolition, issue #230) : seul le
+/// drapeau du siège seul change, pas l'étape du combat.
+pub(super) fn refresh_siege_only(state: &mut GameState) {
+    let Some(duel) = state.duel.clone() else {
+        return;
+    };
+    if duel.attendance.is_none() || duel.outcome.is_some() {
+        return;
+    }
+    let siege_only = duel_siege_only(state, &duel);
+    for player in [duel.aggressor, duel.defender] {
+        if let Some(part) = state
+            .player_mut(player)
+            .and_then(|p| p.combat.as_mut())
+            .and_then(|combat| combat.duel.as_mut())
+        {
+            part.siege_only = siege_only && player == duel.attacker;
+        }
+    }
+}
+
 /// Met le combat de chaque participant à l'étape du combat entre joueurs : l'attaquant dans une
 /// attaque en cours, à distance ou en mêlée ; l'autre sans attaque ni parade.
 fn sync_combats(state: &mut GameState) {
@@ -226,15 +261,7 @@ fn sync_combats(state: &mut GameState) {
         return;
     }
     let ranged = duel.phase == DuelPhase::Ranged;
-    // MKUE p. 12, 3.a : contre le défenseur sur une forteresse ou une tour de mage, le siège seul,
-    // sauf effet qui ignore les fortifications (p. 13, *Special Combat Effects* 3).
-    let ignores = state.player(duel.attacker).is_some_and(|p| {
-        p.modifiers
-            .iter()
-            .any(|modifier| modifier.kind == ModifierKind::IgnoreSiteFortifications)
-    });
-    let siege_only =
-        ranged && duel.blocker() == duel.defender && is_fortified_site(state, duel.hex) && !ignores;
+    let siege_only = duel_siege_only(state, &duel);
     for player in [duel.aggressor, duel.defender] {
         let Some(p) = state.player_mut(player) else {
             continue;

@@ -297,7 +297,8 @@ fn fortified_defender_only_siege_from_aggressor() {
 #[test]
 fn demolish_played_mid_exchange_lifts_siege_only() {
     let state = act(&duel_on(KEEP, true), Action::PassDuelAttack);
-    let state = token(&state, A, BasicColor::Red);
+    // Un jeton rouge pour la Démolition, un autre pour renforcer la carte de combat.
+    let state = token(&token(&state, A, BasicColor::Red), A, BasicColor::Red);
     let (state, versatility) = given(&state, A, BasicAction::BattleVersatility);
     assert!(view(&state, A).duel.is_some_and(|duel| duel.siege_only));
     assert_eq!(play_card(&state, versatility, true, 4), None);
@@ -626,7 +627,7 @@ fn push_back_forest_costs_five_at_night() {
         let chosen = if player == A {
             tactics.next()
         } else {
-            tactics.last()
+            tactics.next_back()
         };
         started = act(&started, chosen.expect("une tactique offerte"));
     }

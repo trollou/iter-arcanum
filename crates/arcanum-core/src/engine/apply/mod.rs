@@ -39,7 +39,9 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     // sans objet ne change rien) ; spec 055 : un dé d'artefact lancé, même sans rien changer (Cor
     // de colère), pour un joueur de la partie.
     let Some((player, fact)) = turn_fact(event) else {
-        return apply_event(state, event);
+        let mut state = apply_event(state, event);
+        refresh_siege_only(&mut state);
+        return state;
     };
     let before = state.clone();
     let mut state = apply_event(state, event);
@@ -49,6 +51,7 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     {
         p.turn_facts.push(fact);
     }
+    refresh_siege_only(&mut state);
     state
 }
 
