@@ -263,7 +263,7 @@ fn mana_choice_lists_payments() {
         .expect("bandeau du choix du mana");
     assert_eq!(
         prompt.text,
-        "Marche renforcée : Mouvement 4. Choisissez le mana à payer."
+        "Marche, effet renforcé : Mouvement 4. Choisissez le mana à payer."
     );
     let labels: Vec<&str> = prompt.payments.iter().map(|b| b.label.as_str()).collect();
     assert_eq!(
