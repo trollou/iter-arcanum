@@ -565,6 +565,10 @@ pub(super) fn spell_effects(
                         catalog,
                     ) {
                         Some(reason)
+                    } else if let Some(reason) =
+                        no_target_reason(view, points.resolved(), kinds, definition.color, catalog)
+                    {
+                        Some(reason)
                     } else if view.is_option_playable_now(points.resolved(), kinds) {
                         Some(missing_mana(view, definition.color, catalog))
                     } else {
@@ -586,6 +590,47 @@ pub(super) fn spell_effects(
             .collect()
     };
     (buttons(false), buttons(true))
+}
+
+/// Issue #207 : pourquoi un sort qui vise un ennemi reste grisé en combat, s'il n'en a aucun à
+/// viser. Tous ceux en jeu ignorent sa couleur (MKUE p. 8, 5 ; Compendium, *Chill* S1) : la
+/// résistance ; sinon, aucun ne se vise dans cette phase. Le mana n'y est pour rien.
+fn no_target_reason(
+    view: &PlayerView,
+    effect: Effect,
+    kinds: &[ModifierKind],
+    color: BasicColor,
+    catalog: &Catalog,
+) -> Option<String> {
+    let combat = view
+        .combat
+        .as_ref()
+        .filter(|combat| !combat.ended && combat.duel.is_none())?;
+    let aims = effect == Effect::DestroyEnemy || kinds.iter().any(|kind| kind.targets_enemy());
+    if !aims
+        || !view.is_option_playable_now(effect, kinds)
+        || !view.spell_targets(effect, kinds, color).is_empty()
+    {
+        return None;
+    }
+    let resistance = match color {
+        BasicColor::Red => "fire",
+        BasicColor::Blue => "ice",
+        _ => "",
+    };
+    let live: Vec<_> = combat
+        .enemies
+        .iter()
+        .filter(|enemy| !enemy.defeated)
+        .collect();
+    if !resistance.is_empty()
+        && !live.is_empty()
+        && live.iter().all(|enemy| !enemy.is_affected_by(Some(color)))
+    {
+        let name = catalog.text(&format!("enemy.resistance.{resistance}"));
+        return Some(catalog.format("spell.enemies_resist", &[("resistance", &name)]));
+    }
+    Some(catalog.text("spell.no_enemy_target"))
 }
 
 fn effects_face(effect: Effect, catalog: &Catalog) -> EffectFace {

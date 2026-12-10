@@ -1951,6 +1951,8 @@
     "prompt": "{card} : choisissez un dé de la Source."
   },
   "spell": {
+    "enemies_resist": "Sans effet sur un ennemi qui résiste à la {resistance}.",
+    "no_enemy_target": "Aucun ennemi à viser dans cette phase.",
     "strong_needs_black": "Renforcé : mana noir, de nuit",
     "prompt": "{card} : choisissez le mana et la cible.",
     "destination_prompt": "{card} : cliquez l'arrivée sur le plateau."

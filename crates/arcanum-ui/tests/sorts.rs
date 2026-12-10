@@ -778,3 +778,62 @@ fn demolish_shows_ignored_site_fortifications() {
          sans descendre sous 1."
     );
 }
+
+// --- Raison du grisé d'un sort sans ennemi à viser (issue #207) ---
+
+fn ice_mages() -> EnemyToken {
+    token(arcanum_core::Enemy::IceMages, 1)
+}
+
+// Issue #207
+#[test]
+fn chill_greyed_against_ice_resistant_says_why() {
+    // Compendium, *Chill* S1 ; MKUE p. 8, 5 : sans effet sur un ennemi résistant à la Glace, ce
+    // n'est pas le mana qui manque.
+    let catalog = french();
+    let chill = spell(Chill);
+    let state = fight(
+        TimeOfDay::Day,
+        &[chill],
+        &[ice_mages()],
+        vec![crystal(BasicColor::Blue)],
+    );
+    let (basic, _) = effects_of(&screen_of(&state, &catalog), chill);
+    assert_eq!(basic[0].command, None);
+    assert!(
+        !basic[0].tooltip.contains("Il faut un mana"),
+        "{:?}",
+        basic[0].tooltip
+    );
+    assert!(
+        basic[0]
+            .tooltip
+            .ends_with("Sans effet sur un ennemi qui résiste à la [[ice_resistance]]glace."),
+        "{:?}",
+        basic[0].tooltip
+    );
+}
+
+// Issue #207
+#[test]
+fn chill_greyed_without_enemy_to_target_says_why() {
+    // Spec 054 (mêmes cibles que Tourbillon) : un ennemi qui n'attaque déjà plus n'est pas visé.
+    let catalog = french();
+    let (first, second) = (spell(Chill), CardId::new(DeedCard::Spell(Chill), 2));
+    let state = fight(
+        TimeOfDay::Day,
+        &[first, second],
+        &[swordsmen()],
+        vec![crystal(BasicColor::Blue), crystal(BasicColor::Blue)],
+    );
+    let state = done(&state, cast_at(first, 0, false, Some(swordsmen())));
+    let (basic, _) = effects_of(&screen_of(&state, &catalog), second);
+    assert_eq!(basic[0].command, None);
+    assert!(
+        basic[0]
+            .tooltip
+            .ends_with("Aucun ennemi à viser dans cette phase."),
+        "{:?}",
+        basic[0].tooltip
+    );
+}

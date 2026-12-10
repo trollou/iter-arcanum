@@ -1951,6 +1951,8 @@
     "prompt": "{card}: choose a die from the Source."
   },
   "spell": {
+    "enemies_resist": "No effect on an enemy with {resistance} resistance.",
+    "no_enemy_target": "No enemy to target in this phase.",
     "strong_needs_black": "Powered: black mana, at night",
     "prompt": "{card}: choose the mana and the target.",
     "destination_prompt": "{card}: click the destination on the board."
