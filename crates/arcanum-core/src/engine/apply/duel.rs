@@ -90,6 +90,11 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
             // La parade en cours suit l'attaque baissée.
             sync_combats(state);
         }
+        Event::DuelUnitMarked { unit, source, .. } => {
+            if let Some(duel) = state.duel.as_mut() {
+                duel.marked = Some((unit, source));
+            }
+        }
         Event::DuelFortificationsLifted { .. } => {
             if let Some(duel) = state.duel.as_mut() {
                 duel.fortifications_lifted = true;
@@ -195,6 +200,31 @@ fn block_declared(
     reduction: u32,
     damage: u32,
 ) {
+    // Spec #228 (MKUE p. 13, 2.e) : la parade réussie ramène l'attaque à 0 ; une attaque toute
+    // annulée ne compte pas (Compendium, *Banner of Fear* Q1).
+    let success = damage == 0
+        && state
+            .duel
+            .as_ref()
+            .and_then(|duel| duel.attack)
+            .is_some_and(|attack| crate::Element::ALL.into_iter().any(|e| attack.get(e) > 0));
+    if let Some(p) = state.player_mut(blocker)
+        && let Some(combat) = p.combat.as_mut()
+    {
+        let pending = std::mem::take(&mut combat.on_block_success);
+        if success {
+            p.modifiers.extend(
+                pending
+                    .into_iter()
+                    .filter(|(kind, _)| matches!(kind, ModifierKind::DeferredAttack { .. }))
+                    .map(|(kind, source)| crate::Modifier {
+                        kind,
+                        source,
+                        duration: ModifierDuration::Combat,
+                    }),
+            );
+        }
+    }
     if let Some(duel) = state.duel.as_mut() {
         duel.block = Some(crate::DuelBlock { total, reduction });
         duel.damage = damage;

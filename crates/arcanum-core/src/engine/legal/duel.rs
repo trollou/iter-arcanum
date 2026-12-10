@@ -32,6 +32,10 @@ pub(super) fn duel_available_actions(
         }
         DuelStep::Attack => {
             let mut actions = exchange_actions(state, player);
+            // Spec #228 (Compendium, *PvP* S9) : l'attaque différée du Bouclier ardent, en mêlée.
+            if duel.phase == crate::DuelPhase::Melee && deferred_attack(p).is_some() {
+                actions.push(Action::UseDeferredAttack);
+            }
             let points = p
                 .combat
                 .as_ref()

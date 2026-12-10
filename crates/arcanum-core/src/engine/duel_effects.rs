@@ -378,6 +378,13 @@ pub(super) fn unit_effect_events(
         for change in &effect.on_picked {
             events.extend(change_event(state, duel, owner, unit, *change, source));
         }
+        if effect.mark {
+            events.push(Event::DuelUnitMarked {
+                player: owner,
+                unit,
+                source,
+            });
+        }
         if effect.wound {
             events.push(Event::DuelUnitAffected {
                 player: owner,

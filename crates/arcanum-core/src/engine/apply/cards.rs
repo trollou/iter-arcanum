@@ -368,7 +368,10 @@ fn apply_played_effect(
     // Spec 054 : ce que posera la parade en cours si elle réussit (Bouclier ardent et
     // explosif).
     if let Some(combat) = p.combat.as_mut()
-        && matches!(combat.in_progress, Some(crate::InProgress::Block { .. }))
+        && matches!(
+            combat.in_progress,
+            Some(crate::InProgress::Block { .. } | crate::InProgress::DuelBlock { .. })
+        )
     {
         combat.on_block_success.extend(
             card.modifiers(*play)

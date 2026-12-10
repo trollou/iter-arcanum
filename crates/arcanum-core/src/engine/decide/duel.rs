@@ -71,12 +71,32 @@ pub(super) fn duel_actions(
                 .and_then(crate::Combat::duel_block)
                 .unwrap_or_default();
             let attack = duel.attack.map_or(0, |points| attack_total(&points));
-            Ok(vec![Event::DuelBlockDeclared {
+            let damage = attack.saturating_sub(block.reduction);
+            let mut events = vec![Event::DuelBlockDeclared {
                 blocker: player,
                 total: block.total,
                 reduction: block.reduction,
-                damage: attack.saturating_sub(block.reduction),
-            }])
+                damage,
+            }];
+            // Spec #228 (MKUE p. 13, 2.e) : Bouclier explosif, l'unité marquée blessée si la
+            // parade ramène l'attaque à 0.
+            if attack > 0
+                && damage == 0
+                && let Some((unit, source)) = duel.marked
+            {
+                events.push(Event::DuelUnitAffected {
+                    player: duel.attacker,
+                    unit,
+                    change: crate::DuelUnitChange::Wounded,
+                    source,
+                });
+                events.push(Event::UnitWounded {
+                    player: duel.attacker,
+                    unit,
+                    wounds: 1,
+                });
+            }
+            Ok(events)
         }
         Action::AssignDuelDamage { target } => damage_events(state, target),
         // MKUE p. 12, 5.c : les dégâts non assignés sont perdus.
