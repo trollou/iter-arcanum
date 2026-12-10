@@ -291,12 +291,12 @@ fn s2_14(_: &PlayerView, action: &Action) -> bool {
     *action == Action::EndCombat
 }
 
+// 2.16 : compétence puis action avancée, que « Prendre » envoie d'un seul clic (issue #248).
 fn s2_16(_: &PlayerView, action: &Action) -> bool {
-    matches!(action, Action::ChooseSkill { .. })
-}
-
-fn s2_17(_: &PlayerView, action: &Action) -> bool {
-    matches!(action, Action::GainAdvancedAction { .. })
+    matches!(
+        action,
+        Action::ChooseSkill { .. } | Action::GainAdvancedAction { .. }
+    )
 }
 
 fn s3_1(_: &PlayerView, action: &Action) -> bool {
@@ -322,7 +322,7 @@ fn s3_4(view: &PlayerView, action: &Action) -> bool {
 }
 
 /// Le script du tutoriel, dans l'ordre (spec #156, tableau « Le script »).
-pub const TUTORIAL_SCRIPT: [TutorialStep; 35] = [
+pub const TUTORIAL_SCRIPT: [TutorialStep; 34] = [
     next("b1"),
     act("t1", t1, Some(|view| view.tactic_choice.is_empty())),
     next("s1_1"),
@@ -382,8 +382,7 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 35] = [
         end_turn_keeping_cards,
         Some(|view| !view.skill_choice.is_empty()),
     ),
-    act("s2_16", s2_16, None),
-    act("s2_17", s2_17, Some(|view| view.turn >= 3)),
+    act("s2_16", s2_16, Some(|view| view.turn >= 3)),
     act("s3_1", s3_1, Some(|view| view.move_points == 2)),
     act(
         "s3_2",
@@ -428,7 +427,7 @@ pub enum TutorialTarget {
 /// La bulle de l'étape en cours, déjà traduite.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TutorialBubble {
-    /// « Tutoriel : 7/35 ».
+    /// « Tutoriel : 7/34 ».
     pub progress: String,
     pub text: String,
     /// « Suivant » ou « Terminer le tutoriel » (touche Entrée) ; aucun pendant une action.
@@ -450,7 +449,7 @@ fn card_target(view: &PlayerView, card: BasicAction) -> Option<TutorialTarget> {
 /// Les cibles de l'étape `id` hors des fenêtres de choix (spec #156, tableau « Le script ») ;
 /// la session y substitue le bouton de la fenêtre ouverte.
 pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
-    use TutorialTarget::{Button, CombatPhases, Hand, Hex as At, LevelOffer, LevelSkills};
+    use TutorialTarget::{Button, CombatPhases, Hand, Hex as At, LevelSkills};
     let accepted = Button(crate::Command::Play(0));
     let cards = |cards: &[BasicAction]| -> Vec<TutorialTarget> {
         cards
@@ -478,7 +477,6 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
         "s2_6" => cards(&[BasicAction::ColdToughness]),
         "s2_7" | "s2_12" => cards(&[BasicAction::Rage]),
         "s2_16" => vec![LevelSkills],
-        "s2_17" => vec![LevelOffer],
         "s3_1" => [cards(&[BasicAction::March]), vec![At(NEW_TILE)]].concat(),
         "s3_2" => vec![At(NEW_TILE)],
         "s3_3" => vec![At(KEEP), At(MINE)],

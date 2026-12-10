@@ -345,7 +345,7 @@ fn continue_step_accepts_any_order() {
     assert_eq!(session.view().figure, Some(hex(4, -4)));
 }
 
-/// C14 : en 2.16 et 2.17, toute compétence et toute action avancée offertes ; le tour 3 se joue
+/// C14 : en 2.16 (compétence puis action avancée), toute compétence et toute action avancée offertes ; le tour 3 se joue
 /// pareil.
 #[test]
 fn level_choice_is_free() {
@@ -360,7 +360,7 @@ fn level_choice_is_free() {
                 .all(|a| matches!(a, Action::ChooseSkill { .. }))
         );
         play_index(&mut session, choice);
-        assert_eq!(step_id(&session), Some("s2_17"));
+        assert_eq!(step_id(&session), Some("s2_16"));
         let legal = session.legal_actions();
         assert_eq!(legal.len(), 3, "{legal:?}");
         assert!(
@@ -509,12 +509,12 @@ fn quitting_the_tutorial_keeps_the_game() {
     assert!(legal.iter().any(|a| is_card(a, Threaten)), "{legal:?}");
 }
 
-/// Le script compte 35 étapes, de B1 à E1 (spec #156, Le script).
+/// Le script compte 34 étapes, de B1 à E1 (spec #156, Le script).
 #[test]
-fn script_has_thirty_five_steps() {
-    assert_eq!(TUTORIAL_SCRIPT.len(), 35);
+fn script_has_thirty_four_steps() {
+    assert_eq!(TUTORIAL_SCRIPT.len(), 34);
     assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
-    assert_eq!(TUTORIAL_SCRIPT[34].id, "e1");
+    assert_eq!(TUTORIAL_SCRIPT[33].id, "e1");
 }
 
 // ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────
@@ -695,7 +695,7 @@ fn stamina(copy: u16) -> CardId {
 #[test]
 fn welcome_bubble_has_next_and_quit() {
     let bubble = bubble(&tutorial_session());
-    assert_eq!(bubble.progress, "Tutoriel : 1/35");
+    assert_eq!(bubble.progress, "Tutoriel : 1/34");
     assert!(
         bubble.text.starts_with("Vous êtes un Mage Knight"),
         "{}",
@@ -716,7 +716,7 @@ fn last_bubble_finishes_the_tutorial() {
     let mut session = tutorial_session();
     follow_to(&mut session, "e1");
     let bubble = bubble(&session);
-    assert_eq!(bubble.progress, "Tutoriel : 35/35");
+    assert_eq!(bubble.progress, "Tutoriel : 34/34");
     assert_eq!(
         bubble.next.map(|next| next.label).as_deref(),
         Some("Terminer le tutoriel")

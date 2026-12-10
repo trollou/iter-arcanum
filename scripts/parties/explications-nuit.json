@@ -1,9 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "summary": {
-    "saved_at": "2026-12-04T20:30:00+00:00",
+    "saved_at": "2026-12-10T18:06:20+00:00",
     "scenario": "FirstReconnaissance",
-    "hero": "Tovak",
+    "heroes": [
+      "Tovak"
+    ],
     "round": 2,
     "round_limit": 4,
     "time_of_day": "Night",
@@ -57,10 +59,15 @@
               },
               "dummy": "None",
               "cities": "Closed",
-              "spells": "All"
+              "spells": "All",
+              "blitz": "None",
+              "player_combat": false
             },
-            "hero": "Tovak",
-            "dummy_hero": "Random"
+            "heroes": [
+              "Tovak"
+            ],
+            "dummy_hero": "Random",
+            "player_names": []
           }
         }
       }
@@ -2811,7 +2818,7 @@
       }
     }
   ],
-  "game_id": "238974ed9c4bf9fc7ca036392a94e8f8",
+  "game_id": "3e0c31673b44bc3370fa98e55f9d2917",
   "explained": [
     "round_end",
     "site_glade"

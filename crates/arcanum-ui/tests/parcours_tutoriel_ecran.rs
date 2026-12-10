@@ -253,14 +253,9 @@ fn tutorial_played_through_the_screen_reaches_the_end() {
             );
         }
     }
-    // « Prendre » dans l'offre de la fenêtre du niveau pair envoie la compétence encadrée puis
-    // l'action avancée : 2.16 et 2.17 passent du même clic, et la bulle de 2.17 n'est jamais
-    // montrée (issue #248).
-    let expected: Vec<&str> = TUTORIAL_SCRIPT
-        .iter()
-        .map(|step| step.id)
-        .filter(|id| *id != "s2_17")
-        .collect();
+    // « Prendre » dans l'offre du niveau pair envoie la compétence puis l'action avancée d'un
+    // même clic : une seule étape 2.16 (issue #248), donc tout le script est montré.
+    let expected: Vec<&str> = TUTORIAL_SCRIPT.iter().map(|step| step.id).collect();
     assert_eq!(steps, expected);
 
     let view = session.view();
