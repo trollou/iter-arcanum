@@ -640,7 +640,10 @@ fn chill_cancels_and_changes_unit() {
     );
     // La parade (0) contre Célérité, puis la mêlée : A attaque de Feu, le Golem coûte 4.
     let state = act(&events.iter().fold(state, apply), Action::DeclareDuelBlock);
-    let state = act(&act(&state, assign(DuelTarget::Hero)), Action::EndDuelDamage);
+    let state = act(
+        &act(&state, assign(DuelTarget::Hero)),
+        Action::EndDuelDamage,
+    );
     let state = melee(state);
     let state = token(&state, A, BasicColor::Red);
     let (state, versatility) = given(&state, A, arcanum_core::BasicAction::BattleVersatility);
@@ -829,4 +832,68 @@ fn wings_of_night_cancel_units_for_move() {
     let state = act(&state, both);
     assert_eq!(attack_total(&state), Some(3));
     assert_eq!(state.move_points(A), 0);
+}
+
+// --- Unité fortifiée (D1) ---
+
+// C12 — Compendium, *Combat* S10 ; D1 : Tremblement de terre, −6 sur une unité du défenseur
+// dans sa forteresse, −3 sur une plaine ; une unité de l'agresseur n'est jamais fortifiée.
+#[test]
+fn earthquake_double_on_fortified_unit() {
+    let freezers = unit(Unit::AmotepFreezers);
+    let earthquake = |state: GameState, caster: PlayerId, target: UnitCard| {
+        let state = black(
+            &token(
+                &drawn(&state, caster, spell(Spell::Tremor)),
+                caster,
+                BasicColor::Green,
+            ),
+            caster,
+        );
+        let action = against(&state, spell(Spell::Tremor), true, 0, &[target])
+            .expect("Tremblement de terre");
+        affected(&events_of(&state, &action), target)
+    };
+    for (hex, by) in [(KEEP, 6), (PLAIN, 3)] {
+        let state = with_units(&night_duel_on(hex), B, &[freezers]);
+        let state = act(&state, Action::PassDuelAttack);
+        assert_eq!(picker(&state), A);
+        assert_eq!(
+            earthquake(state, A, freezers),
+            vec![DuelUnitChange::ArmorReduced(by)]
+        );
+    }
+    // B, dans sa forteresse, contre les Glaceurs de A.
+    let state = with_units(&night_duel_on(KEEP), A, &[freezers]);
+    assert_eq!(picker(&state), B);
+    assert_eq!(
+        earthquake(state, B, freezers),
+        vec![DuelUnitChange::ArmorReduced(3)]
+    );
+}
+
+// C13, L7 — Compendium, *Combat* S10 ; D1 : les Illusionnistes ne visent pas une unité
+// fortifiée ; après une Démolition, si.
+#[test]
+fn illusionists_spare_fortified_units() {
+    let illusionists = unit(Unit::Illusionists);
+    let crossbowmen = unit(Unit::UtemCrossbowmen);
+    let state = with_units(&duel_on(KEEP, true), A, &[illusionists]);
+    let state = with_units(&state, B, &[crossbowmen]);
+    let state = b_ranged_with(state, &[(crossbowmen, 1)]);
+    let state = token(&state, A, BasicColor::White);
+    assert!(!targeted_units(&state).contains(&crossbowmen));
+    let state = token(
+        &drawn(&state, A, spell(Spell::Demolish)),
+        A,
+        BasicColor::Red,
+    );
+    let demolish = plain(&state, spell(Spell::Demolish), false, 0).expect("Démolition");
+    let state = act(&state, demolish);
+    assert!(legal(&state).iter().any(|action| matches!(
+        action,
+        Action::OnDuelUnits { action, units }
+            if matches!(**action, Action::ActivateUnit { unit, .. } if unit == illusionists)
+                && units == &[crossbowmen]
+    )));
 }
