@@ -33,6 +33,7 @@ type Thumbnails = BTreeMap<Illustration, SizedTexture>;
 mod board;
 mod bottom_panel;
 mod combat;
+mod duel;
 mod icons;
 mod menu_bar;
 mod new_game;
@@ -458,6 +459,12 @@ impl IterArcanumApp {
         let central = egui::CentralPanel::default()
             .frame(Frame::NONE.fill(BOARD_BACKGROUND))
             .show(ui, |ui| match &combat {
+                // Spec #194 : le combat entre joueurs prend la place du plateau de jeu.
+                _ if game_screen.duel.is_some() => {
+                    if let Some(duel) = &game_screen.duel {
+                        self.duel_area(ui, duel);
+                    }
+                }
                 Some(combat) if !combat.viewing_board => self.combat_area(ui, combat),
                 Some(combat) => {
                     let clicked = ui

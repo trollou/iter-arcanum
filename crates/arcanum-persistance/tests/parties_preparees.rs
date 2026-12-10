@@ -1465,6 +1465,199 @@ fn blitz_last_city_won() -> (GameState, Vec<Event>) {
     (state, produced)
 }
 
+const DUEL_PLAIN: Hex = Hex::new(1, 0);
+const DUEL_KEEP: Hex = Hex::new(7, -5);
+
+/// Spec #194 : Conquête éclair à 2, Léa (Arythea) et Sam (Norowas), graine 7 ; Léa joue la
+/// première (Lève-tôt), Sam (Planification) ; leurs figurines sur `lea` et `sam`. Mains : Marche,
+/// Rage, Polyvalence, Célérité, Endurance pour Léa ; Célérité, Détermination, Rage, Marche,
+/// Endurance pour Sam. `decor` est posé avant les tactiques.
+fn duel_setup(
+    lea: Hex,
+    sam: Hex,
+    decor: impl FnOnce(&GameState) -> Vec<Event>,
+) -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::blitz_conquest(),
+        &["Léa", "Sam"],
+        &[Arythea, Norowas],
+    );
+    with_hand(
+        &mut events,
+        LEA,
+        &[
+            card(March, 1),
+            card(Rage, 1),
+            card(BattleVersatility, 1),
+            card(Swiftness, 1),
+            card(Stamina, 1),
+        ],
+    );
+    with_hand(
+        &mut events,
+        SAM,
+        &[
+            card(Swiftness, 1),
+            card(Determination, 1),
+            card(Rage, 1),
+            card(March, 1),
+            card(Stamina, 1),
+        ],
+    );
+    for event in &mut events {
+        if let Event::HeroFigurePlaced { player, hex } = event {
+            *hex = if *player == LEA { lea } else { sam };
+        }
+    }
+    let state = events.iter().fold(GameState::default(), apply);
+    events.extend(decor(&state));
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    (events, rngs)
+}
+
+/// Le joueur qui décide joue `card` de base, d'option 0.
+fn duel_basic(events: &mut Vec<Event>, rngs: &mut GameRngs, wanted: CardId) {
+    shared_play(
+        events,
+        rngs,
+        |action| matches!(action, Action::PlayCard { card, play: arcanum_core::CardPlay::Basic { option: 0, .. } } if *card == wanted),
+    );
+}
+
+fn duel_sideways(
+    events: &mut Vec<Event>,
+    rngs: &mut GameRngs,
+    effect: arcanum_core::SidewaysEffect,
+) {
+    shared_play(
+        events,
+        rngs,
+        |action| matches!(action, Action::PlayCard { play: arcanum_core::CardPlay::Sideways(e), .. } if *e == effect),
+    );
+}
+
+fn duel_action(events: &mut Vec<Event>, rngs: &mut GameRngs, wanted: Action) {
+    shared_play(events, rngs, |action| *action == wanted);
+}
+
+/// Léa entre sur la plaine de Sam (Marche) et l'attaque ; Sam choisit la défense complète.
+fn duel_engaged(events: &mut Vec<Event>, rngs: &mut GameRngs) {
+    duel_basic(events, rngs, card(March, 1));
+    duel_action(events, rngs, Action::MoveHero { to: DUEL_PLAIN });
+    duel_action(events, rngs, Action::AttackPlayer { defender: SAM });
+    duel_action(events, rngs, Action::AttendDuel { full: true });
+}
+
+fn token_for(player: PlayerId, color: BasicColor) -> Event {
+    Event::ManaTokenGained {
+        player,
+        color: arcanum_core::ManaColor::Basic(color),
+    }
+}
+
+/// `duel-attaque` : Léa au portail, Sam sur la plaine voisine (1, 0).
+fn duel_attack() -> (Vec<Event>, RngPositions) {
+    let (events, rngs) = duel_setup(Hex::new(0, 0), DUEL_PLAIN, |_| Vec::new());
+    (events, rngs.positions())
+}
+
+/// `duel-distance` : le combat engagé, défense complète ; Sam attaque le premier, un jeton blanc
+/// pour Célérité renforcée.
+fn duel_ranged() -> (Vec<Event>, RngPositions) {
+    let (mut events, mut rngs) = duel_setup(Hex::new(0, 0), DUEL_PLAIN, |_| Vec::new());
+    duel_engaged(&mut events, &mut rngs);
+    events.push(token_for(SAM, BasicColor::White));
+    (events, rngs.positions())
+}
+
+/// `duel-melee` : Sam a les Golems gardiens, l'Anneau de rubis en défausse ; deux passes à distance,
+/// puis Léa attaque de 8 en mêlée (Rage renforcée, Polyvalence, deux cartes de côté) et Sam ne pare
+/// pas : Léa assigne 8 dégâts.
+fn duel_melee() -> (Vec<Event>, RngPositions) {
+    let golems = UnitCard::new(Unit::GuardianGolems, 1);
+    let ring = CardId::new(
+        arcanum_core::DeedCard::Artifact(arcanum_core::Artifact::RubyRing),
+        1,
+    );
+    let (mut events, mut rngs) = duel_setup(Hex::new(0, 0), DUEL_PLAIN, |state| {
+        let unit = arcanum_core::CommonCard::Unit(golems);
+        let deck = unit.deck();
+        let mut order: Vec<_> = state.common_deck(deck).to_vec();
+        order.retain(|other| *other != unit);
+        order.insert(0, unit);
+        vec![
+            Event::CommonDeckShuffled { deck, order },
+            Event::OfferCardDealt {
+                offer: arcanum_core::Offer::Units,
+                card: unit,
+            },
+            Event::UnitRecruited {
+                player: SAM,
+                unit: golems,
+                cost: 0,
+            },
+            Event::CardDrawn {
+                player: SAM,
+                card: ring,
+            },
+            Event::CardDiscarded {
+                player: SAM,
+                card: ring,
+            },
+        ]
+    });
+    duel_engaged(&mut events, &mut rngs);
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    events.push(token_for(LEA, BasicColor::Red));
+    let rage = card(Rage, 1);
+    shared_play(&mut events, &mut rngs, |action| match action {
+        Action::PlayCard {
+            card: played,
+            play: arcanum_core::CardPlay::Strong { option: 0, .. },
+        } => *played == rage,
+        _ => false,
+    });
+    duel_basic(&mut events, &mut rngs, card(BattleVersatility, 1));
+    for _ in 0..2 {
+        duel_sideways(&mut events, &mut rngs, arcanum_core::SidewaysEffect::Attack);
+    }
+    duel_action(&mut events, &mut rngs, Action::DeclareDuelAttack);
+    duel_action(&mut events, &mut rngs, Action::DeclareDuelBlock);
+    (events, rngs.positions())
+}
+
+/// `duel-forteresse` : la campagne 3 en (2, 0) du réseau, sa forteresse (7, −5) conquise par Sam
+/// qui s'y tient ; Léa voisine (6, −5) y entre (Marche et Endurance de côté), l'attaque ; défense
+/// complète, Sam passe : Léa attaque, siège seul ; un jeton rouge pour Polyvalence renforcée.
+fn duel_keep() -> (Vec<Event>, RngPositions) {
+    let (mut events, mut rngs) = duel_setup(Hex::new(6, -5), DUEL_KEEP, |_| {
+        vec![
+            Event::TileRevealed {
+                tile: TileId::Countryside(3),
+                position: TilePosition::from_lattice(2, 0),
+            },
+            Event::SiteConquered {
+                player: SAM,
+                hex: DUEL_KEEP,
+            },
+        ]
+    });
+    duel_basic(&mut events, &mut rngs, card(March, 1));
+    duel_sideways(&mut events, &mut rngs, arcanum_core::SidewaysEffect::Move);
+    duel_action(&mut events, &mut rngs, Action::MoveHero { to: DUEL_KEEP });
+    duel_action(
+        &mut events,
+        &mut rngs,
+        Action::AttackPlayer { defender: SAM },
+    );
+    duel_action(&mut events, &mut rngs, Action::AttendDuel { full: true });
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    events.push(token_for(LEA, BasicColor::Red));
+    (events, rngs.positions())
+}
+
 fn prepared() -> Vec<Prepared> {
     vec![
         Prepared {
@@ -3302,6 +3495,62 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(won.last_turn(), arcanum_core::LastTurn::Next);
             },
         },
+        Prepared {
+            // Spec #194 (C35) : « Attaquer Sam » une fois Léa sur sa case.
+            name: "duel-attaque",
+            rngs: Some(duel_attack().1),
+            events: duel_attack().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.figure(SAM), Some(DUEL_PLAIN));
+                let marched = decide(state, LEA, &basic(card(March, 1)), &mut GameRngs::new(0))
+                    .expect("Marche jouable")
+                    .iter()
+                    .fold(state.clone(), apply);
+                assert!(
+                    legal_actions(&marched, LEA).contains(&Action::MoveHero { to: DUEL_PLAIN })
+                );
+            },
+        },
+        Prepared {
+            // Spec #194 (C37, C38, C39) : Sam attaque à distance, Léa pare à moitié.
+            name: "duel-distance",
+            rngs: Some(duel_ranged().1),
+            events: duel_ranged().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(SAM));
+                let duel = state.duel().expect("combat entre joueurs");
+                assert_eq!(duel.phase, arcanum_core::DuelPhase::Ranged);
+                assert!(state.round_order_flipped(SAM));
+            },
+        },
+        Prepared {
+            // Spec #194 (C39, C41) : Léa assigne 8 dégâts en mêlée.
+            name: "duel-melee",
+            rngs: Some(duel_melee().1),
+            events: duel_melee().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let duel = state.duel().expect("combat entre joueurs");
+                assert_eq!(duel.phase, arcanum_core::DuelPhase::Melee);
+                assert_eq!(duel.damage, 8);
+            },
+        },
+        Prepared {
+            // Spec #194 (C40) : contre Sam dans sa forteresse, le siège seul.
+            name: "duel-forteresse",
+            rngs: Some(duel_keep().1),
+            events: duel_keep().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let duel = view(state, LEA).duel.expect("combat entre joueurs");
+                assert!(duel.siege_only);
+            },
+        },
     ]
 }
 
@@ -3387,7 +3636,7 @@ fn every_prepared_game_is_listed_in_the_manual_check_page() {
 /// Issue privée 296 : une partie préparée commence au début d'un tour, sans fait « Ce tour » ni bandeau
 /// de niveau venus de sa construction (cristaux, unités, gloire et niveau posés d'avance). Seule la
 /// conquête ou la victoire posée « ce tour » (récompenses ou niveau de fin de tour) ouvre les faits
-/// du tour, suivie de ce que le tour joué a produit ; seule la fenêtre du niveau pair, ouverte par
+/// du tour, suivie de ce que le tour joué a produit (ou l'assaut d'une forteresse, spec #194) ; seule la fenêtre du niveau pair, ouverte par
 /// la fin du tour jouée, vient avec son bandeau (issue #92).
 #[test]
 fn prepared_games_start_without_turn_facts_nor_level_banners() {
@@ -3396,9 +3645,15 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
         let runner = runner_of(&party.events, party.rngs);
         let state = runner.state();
         let facts = state.turn_facts(SOLO);
+        // Spec #194 : l'assaut joué de la forteresse d'un autre (`duel-forteresse`) ouvre aussi
+        // les faits du tour, par sa Réputation −1.
         let posed = !matches!(
             facts.first(),
-            None | Some(TurnFact::SiteConquered { .. } | TurnFact::EnemiesDefeated { .. })
+            None | Some(
+                TurnFact::SiteConquered { .. }
+                    | TurnFact::EnemiesDefeated { .. }
+                    | TurnFact::ReputationChanged { .. }
+            )
         );
         let banners = !state.levels_gained(SOLO).is_empty() && state.skill_choice(SOLO).is_empty();
         if posed || banners {

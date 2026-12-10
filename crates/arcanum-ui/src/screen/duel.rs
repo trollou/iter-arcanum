@@ -32,7 +32,7 @@ pub struct DuelScreen {
     pub title: String,
     /// « Attaques à distance et de siège » ou « Attaques de mêlée ».
     pub phase: String,
-    /// « Léa attaque », « Sam pare », « Léa assigne les dégâts ».
+    /// « Léa attaque », « Sam pare », « Léa assigne les dégâts » ; vide une fois fini.
     pub step: String,
     /// « Fortifié : seulement des attaques de siège » (C40).
     pub siege_only: Option<String>,
@@ -159,7 +159,10 @@ pub(super) fn duel_screen(
     .map(|points| attack_text(points, duel.phase, duel.siege_only, catalog));
     let reduction = match duel.step {
         DuelStep::Block => blocking.map(|block| (block.total, block.reduction)),
-        DuelStep::Damage => duel.block.map(|block| (block.total, block.reduction)),
+        DuelStep::Damage => duel
+            .block
+            .filter(|block| block.total > 0)
+            .map(|block| (block.total, block.reduction)),
         DuelStep::Attendance | DuelStep::Attack => None,
     }
     .map(|(block, reduction)| {
@@ -222,21 +225,26 @@ pub(super) fn duel_screen(
             DuelPhase::Ranged => "duel.phase.ranged",
             DuelPhase::Melee => "duel.phase.melee",
         }),
-        step: catalog.format(
-            match duel.step {
-                DuelStep::Block => "duel.step.block",
-                DuelStep::Damage => "duel.step.damage",
-                DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
-            },
-            &[(
-                "name",
-                &name(if duel.step == DuelStep::Block {
-                    blocker
-                } else {
-                    duel.attacker
-                }),
-            )],
-        ),
+        // Fini, plus d'étape : l'issue la remplace.
+        step: if duel.outcome.is_some() {
+            String::new()
+        } else {
+            catalog.format(
+                match duel.step {
+                    DuelStep::Block => "duel.step.block",
+                    DuelStep::Damage => "duel.step.damage",
+                    DuelStep::Attendance | DuelStep::Attack => "duel.step.attack",
+                },
+                &[(
+                    "name",
+                    &name(if duel.step == DuelStep::Block {
+                        blocker
+                    } else {
+                        duel.attacker
+                    }),
+                )],
+            )
+        },
         siege_only: duel.siege_only.then(|| catalog.text("duel.siege_only")),
         fighters: [duel.aggressor, duel.defender]
             .into_iter()
