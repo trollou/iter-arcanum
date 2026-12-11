@@ -522,7 +522,7 @@ impl GameState {
     /// Spec #198 : le retrait de tactique en attente, les tactiques que l'équipe peut retirer ;
     /// public.
     pub fn team_removal(&self) -> &[crate::Tactic] {
-        &[]
+        &self.team_removal
     }
 
     /// Spec 060 : les tactiques retirées de la partie.

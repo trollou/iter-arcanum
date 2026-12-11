@@ -793,8 +793,11 @@ pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
     // Spec 023 : entre deux manches, et après la dernière, personne ne choisit ; spec 063 : ni
     // après la fin de partie.
     // Spec 055 (Q2) : sauf le choix des bannières à reprendre, qui attend entre les deux manches.
+    // Spec #198 : ni le retrait de tactique par l'équipe.
     if state.game_end.is_some()
-        || (state.round_over && !state.players.iter().any(|p| p.banner_reclaim))
+        || (state.round_over
+            && state.team_removal.is_empty()
+            && !state.players.iter().any(|p| p.banner_reclaim))
     {
         return None;
     }

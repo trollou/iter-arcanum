@@ -105,6 +105,14 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
+    // Spec #198 (L4) : le retrait de tactique en attente, rien d'autre.
+    if !state.team_removal.is_empty() {
+        return state
+            .team_removal
+            .iter()
+            .map(|&tactic| Action::RemoveTactic { tactic })
+            .collect();
+    }
     // Spec 055 (Q2) : à la fin de la manche, chaque ensemble de bannières assignées à reprendre,
     // dans l'ordre des unités.
     if p.banner_reclaim {

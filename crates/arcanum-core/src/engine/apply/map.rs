@@ -133,6 +133,8 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
         }
         Event::GameEnded { reason } => {
             state.game_end = Some(*reason);
+            // Spec #198 : plus de retrait de tactique une fois la partie finie.
+            state.team_removal.clear();
         }
         // Sans coût ni provocation : la figurine revient sur sa case (MKUE p. 10, 3.d).
         Event::HeroWithdrew { player, from, to } => {

@@ -73,6 +73,16 @@ pub(super) fn turn_actions(
             events.extend(new_round_events(state, player, rngs, banners));
             Ok(events)
         }
+        // Spec #198 : le retrait par l'équipe, puis la reprise des bannières ou la nouvelle manche.
+        Action::RemoveTactic { tactic } => {
+            let removed = Event::TacticRemovedByTeam { tactic: *tactic };
+            let after = apply(state.clone(), &removed);
+            let mut events = vec![removed];
+            if !after.players.iter().any(|p| p.banner_reclaim) {
+                events.extend(new_round_events(&after, player, rngs, &[]));
+            }
+            Ok(events)
+        }
         // L'aiguillage de `decide` n'envoie ici que les actions de ce thème.
         _ => Err(ActionError::NotLegal),
     }

@@ -12,6 +12,11 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
             .iter()
             .filter_map(|&id| Some((id, state.player(id)?)))
     };
+    // Spec #198 (D3) : le retrait de tactique, validé par celui qui choisira le premier à la
+    // manche suivante, avant la reprise des bannières.
+    if !state.team_removal.is_empty() {
+        return team_remover(state);
+    }
     if let Some((id, _)) = in_order().find(|(_, p)| p.banner_reclaim) {
         return Some(id);
     }
@@ -43,12 +48,23 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
 /// MKUE p. 4, 3.a : parmi ceux qui n'ont pas de tactique, la plus faible Gloire ; à égalité, le
 /// plus bas dans l'ordre du tour.
 fn tactic_picker(state: &GameState) -> Option<PlayerId> {
+    lowest_fame(state, |p| p.tactic.is_none())
+}
+
+/// Spec #198 (D3) : celui qui choisira sa tactique le premier à la manche suivante.
+fn team_remover(state: &GameState) -> Option<PlayerId> {
+    lowest_fame(state, |_| true)
+}
+
+/// Parmi les joueurs retenus par `keep`, la plus faible Gloire ; à égalité, le plus bas dans
+/// l'ordre du tour.
+fn lowest_fame(state: &GameState, keep: fn(&PlayerState) -> bool) -> Option<PlayerId> {
     state
         .turn_order
         .iter()
         .enumerate()
         .filter_map(|(rank, &id)| Some((rank, id, state.player(id)?)))
-        .filter(|(_, _, p)| p.tactic.is_none())
+        .filter(|(_, _, p)| keep(p))
         .min_by_key(|&(rank, _, p)| (p.fame, std::cmp::Reverse(rank)))
         .map(|(_, id, _)| id)
 }
@@ -104,12 +120,19 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
         });
         let first = order.first().copied().unwrap_or(player);
         let set = Event::RoundOrderSet { order };
+        // Le dernier à choisir a fait le choix qui suit sa prise (Faux départ…) : il est fait
+        // même si un autre joue en premier.
+        let done = state
+            .player(player)
+            .is_some_and(|p| p.tactic_follow_up)
+            .then_some(Event::TacticFollowUpDone { player });
         // Spec #198 : le fantôme à la plus petite tactique joue avant le premier joueur.
         let after = apply(state.clone(), &set);
         let dummy = (after.turn_seats().first() == Some(&crate::TurnSeat::Dummy))
             .then(|| dummy_seat_turn(&after, false))
             .flatten();
-        let mut events = vec![set];
+        let mut events: Vec<Event> = done.into_iter().collect();
+        events.push(set);
         events.extend(dummy);
         events.push(Event::TurnStarted {
             player: first,

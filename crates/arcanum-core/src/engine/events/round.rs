@@ -28,6 +28,10 @@ pub(in crate::engine) fn end_of_round(
     }
     // Spec 060 : le retrait ne compte que pour les manches suivantes.
     events.extend(removed_tactics(state));
+    // Spec #198 : le retrait par l'équipe se choisit d'abord (`RemoveTactic`).
+    if !events.iter().fold(state.clone(), apply).team_removal.is_empty() {
+        return events;
+    }
     // Spec 055 (Q2) : avec des bannières assignées, leur reprise se choisit avant le mélange ;
     // spec #191 : celles de chaque joueur.
     if state

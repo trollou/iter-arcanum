@@ -297,8 +297,9 @@ fn end_turn_events(state: &GameState) -> (Vec<Event>, GameState) {
             let after = events.iter().fold(state, apply);
             return (events, after);
         }
-        let sideways = legal
-            .into_iter()
+        // Une carte de côté, sinon le choix d'une tactique avant le tour (Provisions…).
+        let next = legal
+            .iter()
             .find(|action| {
                 matches!(
                     action,
@@ -308,8 +309,17 @@ fn end_turn_events(state: &GameState) -> (Vec<Event>, GameState) {
                     }
                 )
             })
-            .expect("une carte à jouer de côté");
-        state = act(&state, sideways);
+            .or_else(|| {
+                legal.iter().find(|action| {
+                    matches!(
+                        action,
+                        Action::SparingPower { .. } | Action::DeclineLongNight
+                    )
+                })
+            })
+            .unwrap_or_else(|| panic!("une carte à jouer de côté : {legal:?}"))
+            .clone();
+        state = act(&state, next);
     }
 }
 
@@ -473,17 +483,18 @@ fn right_moment_turn_comes_before_dummy() {
 
 // --- Retrait de tactique par l'équipe ---
 
-/// Chacun prend la première tactique offerte sans choix à faire ensuite, dans l'ordre du choix.
+/// Chacun prend la première tactique offerte, dans l'ordre du choix, et fait le choix qui la
+/// suit au plus simple (Faux départ sans défausse, le premier dé, la première carte).
 fn choose_tactics(state: &GameState) -> GameState {
     let mut state = state.clone();
     while let Some(choice) = pending_decision(&state).and_then(|decision| {
         legal_actions(&state, decision.player)
             .into_iter()
             .find(|action| match action {
-                Action::ChooseTactic { tactic } => !matches!(
-                    tactic,
-                    Tactic::Rethink | Tactic::ManaSteal | Tactic::Preparation
-                ),
+                Action::RethinkDiscard { cards } => cards.is_empty(),
+                Action::ChooseTactic { .. }
+                | Action::StealDie { .. }
+                | Action::PrepareCard { .. } => true,
                 _ => false,
             })
     }) {
