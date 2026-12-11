@@ -632,19 +632,62 @@ impl Scenario {
         }
     }
 
-    /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs.
+    /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
+    /// met à la taille de la partie.
     pub fn full_cooperation() -> Scenario {
-        todo!()
+        Scenario {
+            id: ScenarioId::FullCooperation,
+            // MKUE p. 20, *Map* ; p. 14, *Fully Open Map*.
+            shape: MapShape::Open(Columns::Five),
+            tile_deck: TileDeckRecipe {
+                countryside: 8,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 3,
+                core_non_city: 2,
+            },
+            // Niveaux dans l'ordre de révélation : la dernière révélée est la plus forte.
+            cities: CityRule::Levels(CityLevels {
+                levels: [5, 5, 8, 0],
+                count: 3,
+            }),
+            // MKUE p. 20, *Special Rules* : le fantôme tire d'abord, l'équipe retire une tactique.
+            tactics: TacticRule::Chosen {
+                order: TacticOrder::DummyFirst,
+                removal: TacticRemoval::OneByTeam,
+            },
+            dummy: DummyRule::Standard,
+            scoring: FinalScoring::Cooperative,
+            // MKUE p. 15, *Team Rules* : une seule équipe, pas de combat entre joueurs.
+            player_combat: false,
+            team: true,
+            ..Scenario::solo_conquest()
+        }
     }
 
     /// « Coopération éclair » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs.
     pub fn blitz_cooperation() -> Scenario {
-        todo!()
+        Scenario {
+            id: ScenarioId::BlitzCooperation,
+            tile_deck: TileDeckRecipe {
+                countryside: 7,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Levels(CityLevels {
+                levels: [5, 8, 0, 0],
+                count: 2,
+            }),
+            // MKUE p. 20, *Additional Special Rules* : celles de Conquête éclair.
+            blitz: BlitzRule::Blitz,
+            ..Scenario::full_cooperation()
+        }
     }
 
     /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
     pub fn team(&self) -> bool {
-        false
+        self.team
     }
 
     /// Spec 064 (Q3) : le joueur fantôme peut être retiré à la nouvelle partie.
@@ -773,7 +816,23 @@ impl Scenario {
                 ..self
             }
         };
+        // Spec #198 (MKUE p. 20, *Map*) : à 3 joueurs, la table des coopérations.
+        let cooperation = |countryside: u8, core_city: u8, core_non_city: u8, levels: &[u8]| {
+            Scenario {
+                tile_deck: TileDeckRecipe {
+                    countryside,
+                    core_city,
+                    core_non_city,
+                    ..self.tile_deck
+                },
+                cities: CityLevels::new(levels).map_or(self.cities, CityRule::Levels),
+                ..self
+            }
+        };
         match self.id {
+            ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
+            ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
+            ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {

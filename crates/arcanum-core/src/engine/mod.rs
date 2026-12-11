@@ -227,10 +227,11 @@ fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
         DummyHeroChoice::Hero(hero) if !config.heroes.contains(&hero) => hero,
         _ => *others.choose(rng)?,
     };
-    // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo.
+    // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo ; à
+    // plusieurs, aucune (spec #198, C6).
     let mut skills: Vec<Skill> = Skill::ALL
         .into_iter()
-        .filter(|skill| skill.hero() == hero)
+        .filter(|skill| skill.hero() == hero && config.heroes.len() == 1)
         .collect();
     skills.shuffle(rng);
     let mut deck = hero.dummy_deck();
