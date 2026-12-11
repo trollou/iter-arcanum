@@ -5,8 +5,15 @@
   <id>https://trollou.github.io/iter-arcanum/</id>
   <link href="https://trollou.github.io/iter-arcanum/"/>
   <link rel="self" href="https://trollou.github.io/iter-arcanum/feed.xml"/>
-  <updated>2026-12-05T00:00:00Z</updated>
+  <updated>2026-12-11T00:00:00Z</updated>
   <author><name>Iter Arcanum</name></author>
+  <entry>
+    <title>Iter Arcanum 0.4.0</title>
+    <id>https://trollou.github.io/iter-arcanum/blog/v0.4.0.html</id>
+    <link href="https://trollou.github.io/iter-arcanum/blog/v0.4.0.html"/>
+    <updated>2026-12-11T00:00:00Z</updated>
+    <summary>Play 2 to 4 players on one screen: Blitz Conquest, Full Conquest and combat between players.</summary>
+  </entry>
   <entry>
     <title>Iter Arcanum 0.3.0</title>
     <id>https://trollou.github.io/iter-arcanum/blog/v0.3.0.html</id>
