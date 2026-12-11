@@ -19,6 +19,10 @@ pub enum ScenarioId {
     BlitzConquest,
     /// « Conquête totale », de 2 à 4 joueurs (MKUE p. 19, *Full Conquest* ; spec #193, D1).
     FullConquest,
+    /// « Coopération totale », à 2 ou 3 joueurs (MKUE p. 20, *Full Cooperation* ; spec #198, D7).
+    FullCooperation,
+    /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
+    BlitzCooperation,
 }
 
 impl ScenarioId {
@@ -41,6 +45,8 @@ impl ScenarioId {
             ScenarioId::SoloConquest => "scenario.solo_conquest.name",
             ScenarioId::BlitzConquest => "scenario.blitz_conquest.name",
             ScenarioId::FullConquest => "scenario.full_conquest.name",
+            ScenarioId::FullCooperation => "scenario.full_cooperation.name",
+            ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
         }
     }
 }
@@ -154,6 +160,9 @@ pub enum FinalScoring {
     /// Les mêmes, plus les points de cités et le Conquérant de cités (MKUE p. 19, *Scoring* ;
     /// spec #193).
     CompetitiveConquest,
+    /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
+    /// temps (MKUE p. 20, *Scoring* ; spec #198).
+    Cooperative,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -165,6 +174,8 @@ pub enum PlayerCount {
     Several,
     /// De 1 à 4 : Première reconnaissance.
     SoloOrSeveral,
+    /// 2 ou 3 : les coopérations (MKUE p. 20 ; spec #198, D1).
+    Cooperative,
 }
 
 impl PlayerCount {
@@ -178,7 +189,7 @@ impl PlayerCount {
 
     /// Vrai si le scénario se joue seul.
     pub fn allows_solo(self) -> bool {
-        self != PlayerCount::Several
+        !matches!(self, PlayerCount::Several | PlayerCount::Cooperative)
     }
 
     /// Vrai si le scénario se joue à plusieurs.
@@ -369,6 +380,10 @@ pub struct Scenario {
     /// Spec #194 : combat entre joueurs permis ; absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     player_combat: bool,
+    /// Spec #198 : les joueurs forment une seule équipe (MKUE p. 15, *Team Rules*) ; absent d'une
+    /// sauvegarde d'avant, non.
+    #[serde(default)]
+    team: bool,
 }
 
 fn yes() -> bool {
@@ -444,6 +459,7 @@ impl Scenario {
             spells: SpellSet::All,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -480,6 +496,7 @@ impl Scenario {
             spells: SpellSet::All,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         }
     }
 
@@ -546,6 +563,7 @@ impl Scenario {
             spells: SpellSet::WithoutCompetitive,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         }
     }
 
@@ -609,7 +627,24 @@ impl Scenario {
             ScenarioId::SoloConquest => Scenario::solo_conquest(),
             ScenarioId::BlitzConquest => Scenario::blitz_conquest(),
             ScenarioId::FullConquest => Scenario::full_conquest(),
+            ScenarioId::FullCooperation => Scenario::full_cooperation(),
+            ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
         }
+    }
+
+    /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs.
+    pub fn full_cooperation() -> Scenario {
+        todo!()
+    }
+
+    /// « Coopération éclair » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs.
+    pub fn blitz_cooperation() -> Scenario {
+        todo!()
+    }
+
+    /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
+    pub fn team(&self) -> bool {
+        false
     }
 
     /// Spec 064 (Q3) : le joueur fantôme peut être retiré à la nouvelle partie.
@@ -690,6 +725,7 @@ impl Scenario {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
             ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
+            ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }
     }
 

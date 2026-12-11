@@ -905,6 +905,8 @@ fn has_missing_line(scenario: ScenarioId) -> bool {
         | ScenarioId::SoloConquest
         | ScenarioId::BlitzConquest
         | ScenarioId::FullConquest
+        | ScenarioId::FullCooperation
+        | ScenarioId::BlitzCooperation
         | ScenarioId::Sandbox => false,
     }
 }

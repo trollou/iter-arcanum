@@ -50,9 +50,10 @@ fn removed_tactics(state: &GameState) -> Option<Event> {
     let rule = state.scenario.map(|scenario| scenario.tactics())?;
     let tactics: Vec<crate::Tactic> = match rule {
         // Spec #191 (MKUE p. 4, 2.f) : à plusieurs, toutes reviennent.
+        // Spec #198 : le retrait par l'équipe attend son choix (`RemoveTactic`).
         TacticRule::None
         | TacticRule::Chosen {
-            removal: TacticRemoval::NoneRemoved,
+            removal: TacticRemoval::NoneRemoved | TacticRemoval::OneByTeam,
             ..
         } => return None,
         TacticRule::Chosen {

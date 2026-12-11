@@ -111,6 +111,9 @@ pub enum TacticOrder {
     /// À plusieurs, la plus faible Gloire d'abord ; à égalité, le plus bas dans l'ordre du tour
     /// (MKUE p. 4, 3.a ; spec #191).
     LowestFame,
+    /// Le joueur fantôme tire la sienne au hasard d'abord, puis les joueurs par Gloire croissante
+    /// (MKUE p. 20, *Special Rules* ; Compendium, *Scenarios* Q8 ; spec #198).
+    DummyFirst,
 }
 
 /// Ce qui est retiré de la partie à la fin de la manche.
@@ -121,6 +124,9 @@ pub enum TacticRemoval {
     /// Aucune : toutes reviennent à la manche suivante du même moment (MKUE p. 4, 2.f et 3.d ;
     /// spec #191).
     NoneRemoved,
+    /// Une des tactiques prises par les joueurs, choisie par l'équipe, sauf à la fin des deux
+    /// dernières manches (MKUE p. 20, *Special Rules* ; spec #198).
+    OneByTeam,
 }
 
 /// Une tactique de la manche telle que le choix la montre (remarque de Mathieu, grille 2 × 3).

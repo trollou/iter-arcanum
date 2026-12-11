@@ -49,6 +49,9 @@ pub enum ConfigError {
     /// Spec #193 (L1) : Conquête éclair et Conquête totale se jouent de 2 à 4.
     #[error("ce scénario se joue de 2 à 4 joueurs")]
     NeedsSeveralPlayers,
+    /// Spec #198 (L1) : les coopérations se jouent à 2 ou 3 (MKUE p. 20 ; D1).
+    #[error("ce scénario se joue à 2 ou 3 joueurs")]
+    CooperativePlayerCount,
 }
 
 impl GameConfig {
