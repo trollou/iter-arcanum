@@ -12,7 +12,8 @@ pub(in crate::engine) fn with_dummy_turns(
     player: PlayerId,
     events: Vec<Event>,
 ) -> Vec<Event> {
-    if state.dummy.is_none() {
+    // Spec #198 : à plusieurs, le fantôme joue à sa place dans l'ordre du tour (`next_turn`).
+    if state.dummy.is_none() || state.is_multiplayer() {
         return events;
     }
     let mut current = state.clone();
@@ -128,4 +129,22 @@ pub(in crate::engine) fn dummy_tactic(state: &GameState, rngs: &mut GameRngs) ->
     state.dummy.as_ref()?;
     let tactic = *offered_tactics(state).choose(rngs.rng(RngUsage::Dummy))?;
     Some(Event::DummyTacticDrawn { tactic })
+}
+
+/// Spec #198 (MKUE p. 4, 4.a ; p. 15) : à plusieurs, le tour du fantôme quand on arrive à sa place
+/// dans l'ordre du tour : jamais après son annonce ni une fois le dernier tour de la partie
+/// annoncé (L3) ; la fin de la manche annoncée par un joueur, son dernier tour s'il le doit
+/// encore (`due`), à vide si son deck l'est, sans annoncer en plus (spec 061, L2).
+pub(in crate::engine) fn dummy_seat_turn(state: &GameState, due: bool) -> Option<Event> {
+    let dummy = state.dummy.as_ref()?;
+    if dummy.announced || state.last_turn != LastTurn::NotAnnounced {
+        return None;
+    }
+    if state.round_announced.is_none() {
+        return Some(dummy_turn(dummy));
+    }
+    due.then(|| match dummy_turn(dummy) {
+        Event::DummyAnnouncedEndOfRound => Event::DummyTurnPlayed { cards: Vec::new() },
+        turn => turn,
+    })
 }

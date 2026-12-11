@@ -103,13 +103,19 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
                 .map(|tactic| tactic.tactic.number())
         });
         let first = order.first().copied().unwrap_or(player);
-        return vec![
-            Event::RoundOrderSet { order },
-            Event::TurnStarted {
-                player: first,
-                turn: 1,
-            },
-        ];
+        let set = Event::RoundOrderSet { order };
+        // Spec #198 : le fantôme à la plus petite tactique joue avant le premier joueur.
+        let after = apply(state.clone(), &set);
+        let dummy = (after.turn_seats().first() == Some(&crate::TurnSeat::Dummy))
+            .then(|| dummy_seat_turn(&after, false))
+            .flatten();
+        let mut events = vec![set];
+        events.extend(dummy);
+        events.push(Event::TurnStarted {
+            player: first,
+            turn: 1,
+        });
+        return events;
     }
     let right_moment = state
         .player(player)
@@ -126,10 +132,36 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
 /// (p. 6, 3), qui le passe s'il n'a plus ni main ni deck (3.d) ; une fois la fin de la partie
 /// annoncée, le suivant qui doit encore son dernier tour (p. 18). Plus personne : la manche finit,
 /// ou la partie.
+///
+/// Spec #198 : à plusieurs avec le fantôme, il joue en passant sa place ; la fin de la manche
+/// annoncée par un joueur, il doit encore son dernier tour si sa place vient avant celle de
+/// l'annonceur à partir de `player`.
 pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
     let mut events = Vec::new();
-    let game_end_due = state.last_turn != LastTurn::NotAnnounced && state.round_announced.is_none();
-    for id in state.order_after(player) {
+    let mut state = state.clone();
+    let seats = state.seats_after(player);
+    let announcer = state.round_announced.map(crate::TurnSeat::Player);
+    let dummy_due = match announcer {
+        Some(announcer) => {
+            seats.iter().position(|&seat| seat == crate::TurnSeat::Dummy)
+                < seats.iter().position(|&seat| seat == announcer)
+        }
+        None => true,
+    };
+    for seat in seats {
+        let id = match seat {
+            crate::TurnSeat::Dummy => {
+                if let Some(event) = dummy_seat_turn(&state, dummy_due) {
+                    state = apply(state, &event);
+                    events.push(event);
+                }
+                continue;
+            }
+            crate::TurnSeat::Player(id) => id,
+        };
+        let state = &state;
+        let game_end_due =
+            state.last_turn != LastTurn::NotAnnounced && state.round_announced.is_none();
         let due = if state.round_announced.is_some() {
             state.round_turns_due.contains(&id)
         } else if game_end_due {
@@ -158,7 +190,7 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
         Event::RoundEnded { round: state.round }
     } else {
         Event::GameEnded {
-            reason: crate::game_end::last_turn_reason(state),
+            reason: crate::game_end::last_turn_reason(&state),
         }
     });
     events

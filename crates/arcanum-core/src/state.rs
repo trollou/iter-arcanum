@@ -594,10 +594,39 @@ impl GameState {
     /// Spec #198 : l'ordre du tour avec la place du joueur fantôme, s'il en a une à plusieurs ;
     /// public.
     pub fn turn_seats(&self) -> Vec<crate::TurnSeat> {
-        self.turn_order
+        let mut seats: Vec<crate::TurnSeat> = self
+            .turn_order
             .iter()
             .map(|&id| crate::TurnSeat::Player(id))
-            .collect()
+            .collect();
+        // Une fois toutes les tactiques prises : les numéros sont tous différents, le fantôme
+        // joue après ceux dont le numéro est plus petit que le sien (MKUE p. 4, 3.c).
+        let numbers: Option<Vec<u8>> = self
+            .turn_order
+            .iter()
+            .map(|&id| Some(self.player(id)?.tactic.as_ref()?.tactic.number()))
+            .collect();
+        if let (true, Some(dummy), Some(numbers)) = (
+            self.is_multiplayer(),
+            self.dummy.as_ref().and_then(|dummy| dummy.tactic),
+            numbers,
+        ) {
+            let seat = numbers.iter().filter(|&&n| n < dummy.number()).count();
+            seats.insert(seat, crate::TurnSeat::Dummy);
+        }
+        seats
+    }
+
+    /// Spec #198 : les places de l'ordre du tour à partir de celle qui suit `player`, la sienne en
+    /// dernier.
+    pub(crate) fn seats_after(&self, player: PlayerId) -> Vec<crate::TurnSeat> {
+        let seats = self.turn_seats();
+        let rank = seats
+            .iter()
+            .position(|&seat| seat == crate::TurnSeat::Player(player))
+            .unwrap_or(0);
+        let (before, after) = seats.split_at((rank + 1).min(seats.len()));
+        after.iter().chain(before).copied().collect()
     }
 
     /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de

@@ -208,6 +208,11 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         });
     }
     events.extend(dummy_setup(config, rngs));
+    // Spec #198 (MKUE p. 20, *Special Rules*) : le fantôme tire sa tactique avant les joueurs.
+    let state = events.iter().fold(GameState::default(), apply);
+    if dummy_draws_first(&state) {
+        events.extend(dummy_tactic(&state, rngs));
+    }
     events
 }
 
