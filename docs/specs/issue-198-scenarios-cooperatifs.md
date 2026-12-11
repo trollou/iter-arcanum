@@ -1,6 +1,6 @@
 # #198 — Scénarios coopératifs Coopération totale et Coopération éclair
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-11)
 - Issue : #198 (Epic #196, milestone v0.5.0)
 - Dépend de : spec #191 (moteur à plusieurs), #192 (écran partagé), #193 (conquêtes à plusieurs : `BlitzRule`,
   formes ouvertes, cités à plusieurs, dernier tour par conquête), 060 (tactiques), 061 (joueur fantôme), #21 (encart
@@ -11,13 +11,12 @@
 - Compendium : *Scenarios* Q8, S9, O30 ; *Dummy Player* S1 à S3 ; *Final Scoring* S3 ; *Skill Tokens* S4, S5
 - Crates touchées : arcanum-core, arcanum-persistance (empreinte du format, tableau des scores), arcanum-i18n
   (libellés), arcanum-ui
-- Implémentation proposée en **deux fils** (moteur, contenu et persistance ; puis libellés, écran, parties préparées,
-  vérification à l'œil et docs) : le moteur et l'écran changent tous deux (CLAUDE.md, grosse spec). L'issue est
-  estimée Medium : à passer en High si Mathieu est d'accord (Q6).
+- Implémentation en **deux fils** (moteur, contenu et persistance ; puis libellés, écran, parties préparées,
+  vérification à l'œil et docs) : le moteur et l'écran changent tous deux (CLAUDE.md, grosse spec ; Effort High, D6).
 
 ## Objectif
 
-À 2 ou 3 joueurs (Q1), on peut choisir à la nouvelle partie **Coopération totale** (*Full Cooperation*, 6 manches) ou
+À 2 ou 3 joueurs (D1), on peut choisir à la nouvelle partie **Coopération totale** (*Full Cooperation*, 6 manches) ou
 **Coopération éclair** (*Blitz Cooperation*, 4 manches) : les héros forment une seule équipe contre le jeu, avec un
 joueur fantôme qui donne le tempo, et doivent conquérir toutes les cités. À la fin, l'équipe a un seul score et gagne
 ou perd ensemble.
@@ -25,7 +24,7 @@ ou perd ensemble.
 ## Règles
 
 - **Joueurs** (MKUE p. 20, *Players: 2 or 3* ; p. 15, *Dummy Player*, Note 3) : 2 ou 3 humains, plus le joueur
-  fantôme. Le jeu de base n'a que 4 héros et le fantôme en prend un : à 4 joueurs, il n'en reste aucun (Q1).
+  fantôme. Le jeu de base n'a que 4 héros et le fantôme en prend un : à 4 joueurs, il n'en reste aucun (D1).
   L'issue disait « de 2 à 4 » : le livret dit 2 ou 3.
 - **Plateau** (MKUE p. 20, *Map* ; p. 14, *Fully Open Map*) : forme **ouverte sur 5 colonnes** (`MapShape::Open
   (Columns::Five)`, déjà jouée par la Conquête totale à 4, spec #193), tuile de départ B et trois tuiles révélées,
@@ -47,11 +46,11 @@ ou perd ensemble.
   les quatre sorts compétitifs retirés (`SpellSet::WithoutCompetitive`) ; compétence interactive compétitive absente
   du contenu (spec #191, D2). **Compétence coopérative** (Compendium, *Skill Tokens* S5 ; `cartes/heros-et-competences.md`,
   *Compétences coopératives*) : en coopératif elle remplace la compétitive, et un allié peut la « rendre » pour en
-  tirer l'avantage. Proposition : retirée dans cette spec comme à plusieurs (9 compétences par joueur, spec #191 C4
-  corrigé), le retour par un allié dans une issue à part (Q2).
+  tirer l'avantage. Retirée dans cette spec comme à plusieurs (9 compétences par joueur, spec #191 C4
+  corrigé), le retour par un allié dans une issue à part (D2).
 - **Joueur fantôme** (MKUE p. 15, *Dummy Player*) : celui de la spec 061, à plusieurs pour la première fois :
   - son héros est tiré parmi ceux qu'aucun joueur n'a pris (à 3 joueurs, le seul restant), ou choisi dans les Options
-    parmi eux comme en solo (Q5) ; trois cristaux d'après son héros (`heroes.ron`, `dummy_crystals`) ;
+    parmi eux comme en solo (D5) ; trois cristaux d'après son héros (`heroes.ron`, `dummy_crystals`) ;
   - il ne compte pas pour les dés de la Source ni pour l'offre d'unités (*Note*) : `source_size` et `unit_offer_size`
     du nombre de joueurs humains, comme aujourd'hui (spec #191) ;
   - **pas de compétences** : il n'en ajoute à l'offre commune qu'en solo (Compendium, *Dummy Player* S1) ; ses jetons
@@ -68,7 +67,7 @@ ou perd ensemble.
     joueurs ;
   - **retrait** : à la fin de chaque manche, l'équipe retire de la partie **une** des tactiques prises par les joueurs
     (pas celle du fantôme), d'un commun accord ; les autres reviennent. Pas de retrait à la fin des deux dernières
-    manches (*This does not matter on the last day and the last night*). Qui valide le choix à l'écran : Q3.
+    manches (*This does not matter on the last day and the last night*). Le choix est validé par le joueur qui choisira sa tactique en premier à la manche suivante (D3).
 - **Règles d'équipe** (MKUE p. 15, *Team Rules*, *except you are all one team* ; Compendium, *Scenarios* S9) :
   - pas de combat entre joueurs (`player_combat` faux) : finir son déplacement sur la case d'un allié, hors cité
     conquise et portail, donne la retraite forcée au dernier arrivé, comme à plusieurs sans combat (spec #191 ;
@@ -101,10 +100,10 @@ ou perd ensemble.
     (le plus de Blessures). **Pas de titres** ;
   - cités et temps, les lignes de la Conquête en solitaire (`ConquestScore`, spec 064) : +10 par cité conquise ; +15
     si toutes le sont ; +30 par manche non jouée ; +1 par carte du deck du fantôme ; +5 si la fin de la dernière
-    manche n'a pas été annoncée (par un joueur ou le fantôme). Comme la spec 064 (Q2), les trois dernières lignes ne
-    comptent que si la mission est accomplie (Q4) ;
+    manche n'a pas été annoncée (par un joueur ou le fantôme). Comme la spec 064 (D2), les trois dernières lignes ne
+    comptent que si la mission est accomplie (D4) ;
   - **+10 si chaque joueur est Seigneur d'au moins une cité conquise** (carte de score, *co-op only*), même en cas
-    d'échec : la carte ne le lie pas au succès (Q4) ;
+    d'échec : la carte ne le lie pas au succès (D4) ;
   - **issue** : toutes les cités conquises, l'équipe a gagné (*you are all victorious*), sinon elle a échoué ; pas de
     vainqueur individuel. La variante « seul le plus faible score compte » (*Variants*) est hors périmètre.
 
@@ -115,8 +114,8 @@ Hauts Faits, Gloire de ligne, forme ouverte. **Termes nouveaux**, ajoutés au gl
 
 | Livret EN | Français | Code |
 |---|---|---|
-| Full Cooperation | Coopération totale (Q7) | `ScenarioId::FullCooperation` |
-| Blitz Cooperation | Coopération éclair (Q7) | `ScenarioId::BlitzCooperation` |
+| Full Cooperation | Coopération totale (D7) | `ScenarioId::FullCooperation` |
+| Blitz Cooperation | Coopération éclair (D7) | `ScenarioId::BlitzCooperation` |
 | Team (all one team) ; ally, allied | Équipe ; allié | `Scenario::team` |
 | Team score | Score d'équipe | `TeamScore` |
 | Every player is a city leader | Chaque joueur Seigneur d'une cité | `ConquestLine::EveryoneLeader` |
@@ -144,7 +143,7 @@ Données nouvelles :
 | Nouvelle partie (`GameConfig`) | coopération avec 1 ou 4 héros (`ConfigError::CooperativePlayerCount`, L1) ; héros du fantôme pris par un joueur (`DummyHeroIsPlayerHero`, existant) | `GameStarted`… avec le fantôme ; en éclair, Gloire et Réputation de départ |
 | Début de manche | — | `DummyTacticDrawn` **avant** les choix des joueurs (aujourd'hui après, Conquête en solitaire) |
 | `TakeTactic` | comme aujourd'hui (tour de choix, tactique libre) | `TacticTaken` ; après le dernier joueur, l'ordre du tour (fantôme compris) et le premier tour |
-| `RemoveTactic { tactic }` (nouvelle) | pas de retrait en attente ; tactique non prise par un joueur cette manche (celle du fantôme, une libre) ; joueur autre que celui qui valide (Q3) | `TacticRemovedByTeam { tactic }`, puis la suite de la fin de manche (nouvelle manche) |
+| `RemoveTactic { tactic }` (nouvelle) | pas de retrait en attente ; tactique non prise par un joueur cette manche (celle du fantôme, une libre) ; joueur autre que celui qui valide (D3) | `TacticRemovedByTeam { tactic }`, puis la suite de la fin de manche (nouvelle manche) |
 | Fin du tour d'un joueur suivi du fantôme | inchangée | `TurnEnded`, `DummyTurnPlayed` ou `DummyAnnouncedEndOfRound`, puis `TurnStarted` du joueur suivant |
 | `Move` dans la forteresse vide d'un allié | inchangée (allié présent : refusée, D3 #191) | `HeroMoved` seul : ni Réputation −1, ni garnison, ni combat |
 
@@ -178,7 +177,7 @@ White, White, Green).
   avec ses trois cristaux et son deck de 16 cartes mélangé ; à 3 avec Max Goldyx, c'est Norowas (`dummy_hero_is_a_free_hero`)
   — MKUE p. 15.
 - **C6** — Le fantôme n'a pas de compétences (`DummyState::skills` vide) ; chaque joueur a 9 jetons de compétence
-  (Q2) (`cooperative_dummy_has_no_skills`) — Compendium, *Dummy Player* S1.
+  (D2) (`cooperative_dummy_has_no_skills`) — Compendium, *Dummy Player* S1.
 
 **Tactiques et ordre du tour**
 
@@ -243,7 +242,7 @@ White, White, Green).
 - **C26** — Pas de titres : aucun +3 ni −3 dans le score d'équipe (`team_score_has_no_titles`) — MKUE p. 20.
 - **C27** — Mêmes cités, mais Sam Seigneur d'aucune : pas de +10 (`everyone_leader_needs_each_player`).
 - **C28** — Mission échouée (2 cités sur 3, fin de la 6e manche) : +20 pour les cités, +10 si chaque joueur est
-  Seigneur d'une des deux, ni +15, ni temps, ni deck, ni non-annonce (Q4) ; issue « échec »
+  Seigneur d'une des deux, ni +15, ni temps, ni deck, ni non-annonce (D4) ; issue « échec »
   (`failed_cooperation_scores_cities_only`) — spec 064, Q2.
 - **C29** — `Standings` d'une coopération : tous les joueurs gagnants si la mission est accomplie, aucun sinon ; le
   `TeamScore` en plus des `FinalScore` de chacun (`cooperation_standings_are_shared`).
@@ -262,12 +261,12 @@ White, White, Green).
 **Écran** (`crates/arcanum-ui/tests/cooperation.rs`, nouveau)
 
 - **C33** — Nouvelle partie : la liste montre Première reconnaissance, Conquête en solitaire, Conquête éclair,
-  Conquête totale, Coopération éclair, Coopération totale, Bac à sable (`ScenarioId::ALL`, Q7). Choisir une
+  Conquête totale, Coopération éclair, Coopération totale, Bac à sable (`ScenarioId::ALL`, D7). Choisir une
   coopération avec un joueur passe à 2 ; avec 4, à 3 ; les boutons « 1 » et « 4 » sont grisés, la note
   `new_game.cooperative_only` s'affiche (`cooperation_needs_two_or_three_players`).
 - **C34** — Options d'une coopération : pas de case « Joueur fantôme » (`new_game.options.dummy_required`, comme
   Conquête en solitaire) ; la liste « Héros du joueur fantôme » propose « Au hasard » et les héros libres
-  (`cooperation_options_dummy_hero`) — Q5.
+  (`cooperation_options_dummy_hero`) — D5.
 - **C35** — Fiche de chaque scénario : toutes ses clés existent en fr et en en (`cooperation_sheets_are_complete`).
 - **C36** — Encarts dans l'ordre du tour (spec #192) : celui du fantôme (spec #21) prend sa place d'après sa tactique
   (`dummy_panel_in_turn_order`).
@@ -413,31 +412,27 @@ Aucun : le retrait se fait d'un clic dans la grille, comme le choix des tactique
 ## Hors périmètre
 
 - Assaut coopératif de cité : issue #197.
-- Retour d'une compétence coopérative par un allié (Q2) : issue à ouvrir si Mathieu retient la proposition.
-- Coopération à 4 joueurs (Q1).
+- Retour d'une compétence coopérative par un allié (D2) : issue à ouvrir si Mathieu retient la proposition.
+- Coopération à 4 joueurs (D1).
 - Variantes du livret : niveaux des cités au choix, Mégapole, « seul le plus faible score compte » (*Variants*).
 - Jeu en équipe compétitif (MKUE p. 19, *Team Game*) et autres scénarios (p. 21-22).
 - Joueurs automatiques (v0.6.0).
 
 ## Questions ouvertes
 
-- **Q1 — Nombre de joueurs** : le livret dit 2 ou 3, l'issue disait 2 à 4. Le jeu de base n'a que 4 héros : à 4, pas
-  de héros pour le fantôme (sa *Note 3* propose un autre deck, mais d'un héros restant). **Proposition : 2 ou 3.**
-  Autre choix : à 4, un fantôme sans héros (16 cartes du deck standard, cristaux à définir), règle maison.
-- **Q2 — Compétence coopérative** (*Ritual of Pain*, *Source Opening*, *Calming the Weather*, *Mana Overload* :
-  posées au centre, un allié peut les rendre pour en tirer l'avantage ; Compendium, *Skill Tokens* S4, S5). En
-  coopératif elle remplace la compétitive. **Proposition : la retirer dans cette spec (9 compétences, comme à
-  plusieurs aujourd'hui) et ouvrir une issue dans l'Epic #196 pour la remettre avec le retour par un allié.** Autre
-  choix : la traiter ici (spec plus grosse, un fil de plus).
-- **Q3 — Qui valide le retrait de tactique** (« d'un commun accord ») : en écran partagé, tous regardent le même
-  écran. **Proposition : le joueur qui choisira sa tactique en premier à la manche suivante (la plus faible Gloire)
-  clique, après accord.** Autres choix : le dernier à avoir joué ; tirage au hasard sans choix.
-- **Q4 — Bonus de temps en cas d'échec** : comme la spec 064 (Q2), le deck du fantôme et le +5 seulement si la
-  mission est accomplie ; le +10 « chaque joueur Seigneur » compte même en cas d'échec (la carte ne le lie pas au
-  succès). **Proposition : oui aux deux.**
-- **Q5 — Héros du fantôme** : liste dans les Options parmi les héros libres (« Au hasard » par défaut), comme en
-  solo ; à 3 joueurs, un seul héros libre, imposé. **Proposition : oui.**
-- **Q6 — Effort** : moteur et écran à la fois, l'issue passe de Medium à High (deux fils de code, Opus pour le
-  moteur). **Proposition : oui.**
-- **Q7 — Noms et place dans la liste** : « Coopération totale » et « Coopération éclair », sur le modèle des
-  conquêtes (spec #193, D1) ; dans la liste, après les conquêtes et avant le bac à sable. **Proposition : oui.**
+Aucune.
+
+## Décisions (Mathieu, 2026-12-11 ; spec validée le même jour, toutes les propositions retenues)
+
+- **D1 — Nombre de joueurs** : 2 ou 3 (MKUE p. 20) ; pas de coopération à 4, faute de héros pour le fantôme.
+- **D2 — Compétence coopérative** : retirée dans cette spec (9 compétences par joueur, comme à plusieurs) ; son retour
+  par un allié est l'issue #267 (Epic #196).
+- **D3 — Retrait de tactique** : validé d'un clic par le joueur qui choisira sa tactique en premier à la manche
+  suivante (la plus faible Gloire), après accord de l'équipe.
+- **D4 — Bonus de temps** : deck du fantôme et +5 seulement si la mission est accomplie (comme spec 064, Q2) ; le +10
+  « chaque joueur Seigneur » compte même en cas d'échec.
+- **D5 — Héros du fantôme** : liste dans les Options parmi les héros libres, « Au hasard » par défaut ; à 3 joueurs,
+  le seul héros libre.
+- **D6 — Effort** : High, deux fils de code (moteur, puis écran).
+- **D7 — Noms et place** : « Coopération totale » et « Coopération éclair », après les conquêtes et avant le bac à
+  sable.
