@@ -196,6 +196,9 @@ pub enum Action {
     /// À la fin de la manche, les bannières assignées reprises dans le deck ; les autres restent
     /// sur leur unité (spec 055, Q2 ; MKUE p. 5, 8.b).
     ReclaimBanners { banners: Vec<CardId> },
+    /// Spec #198 : à la fin de la manche, l'équipe retire de la partie une des tactiques prises
+    /// par les joueurs, validée par celui qui choisira le premier à la manche suivante (D3).
+    RemoveTactic { tactic: crate::Tactic },
     /// Se servir de la bannière d'une unité (spec 055) : Bannière de peur, en phase de parade,
     /// l'unité épuisée, `enemy` n'attaque pas ; Bannière de courage, hors combat, la bannière
     /// retournée rend l'unité disponible.

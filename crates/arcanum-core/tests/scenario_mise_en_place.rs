@@ -366,6 +366,7 @@ fn setup_events_come_in_order() {
                 | Event::DuelFortificationsLifted { .. } => "Duel",
                 Event::TacticChosen { .. } => "TacticChosen",
                 Event::TacticsRemoved { .. } => "TacticsRemoved",
+                Event::TacticRemovedByTeam { .. } => "TacticRemovedByTeam",
                 Event::DeckReshuffled { .. } => "DeckReshuffled",
                 Event::CardSearched { .. } => "CardSearched",
                 Event::DieStolen { .. } => "DieStolen",

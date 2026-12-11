@@ -15,6 +15,8 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // `RoundEnded`.
         Event::TacticChosen { .. } => false,
         Event::TacticsRemoved { .. } => true,
+        // Spec #198 : il ferme la manche, comme `RoundEnded` (L4).
+        Event::TacticRemovedByTeam { .. } => true,
         // Spec 060 : la carte cherchée est suivie du mélange (`DeckReshuffled`).
         Event::CardSearched { .. } => false,
         // Spec 060 : publics ; le dé rendu est relancé.
@@ -58,6 +60,9 @@ pub(super) fn filter(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Event::TacticsRemoved { tactics } => PlayerEvent::TacticsRemoved {
             tactics: tactics.clone(),
         },
+        Event::TacticRemovedByTeam { tactic } => {
+            PlayerEvent::TacticRemovedByTeam { tactic: *tactic }
+        }
         Event::DieStolen { player, die } => PlayerEvent::DieStolen {
             player: *player,
             die: *die,

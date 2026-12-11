@@ -470,3 +470,200 @@ fn right_moment_turn_comes_before_dummy() {
     assert!(events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
     assert_eq!(picker(&state), MAX);
 }
+
+// --- Retrait de tactique par l'équipe ---
+
+/// Chacun prend la première tactique offerte sans choix à faire ensuite, dans l'ordre du choix.
+fn choose_tactics(state: &GameState) -> GameState {
+    let mut state = state.clone();
+    while let Some(choice) = pending_decision(&state).and_then(|decision| {
+        legal_actions(&state, decision.player)
+            .into_iter()
+            .find(|action| match action {
+                Action::ChooseTactic { tactic } => !matches!(
+                    tactic,
+                    Tactic::Rethink | Tactic::ManaSteal | Tactic::Preparation
+                ),
+                _ => false,
+            })
+    }) {
+        state = act(&state, choice);
+    }
+    state
+}
+
+/// État posé : le deck de `player` passé dans sa main.
+fn empty_deck(state: &GameState, player: PlayerId) -> GameState {
+    let deck = state.deck(player).to_vec();
+    deck.into_iter().fold(state.clone(), |state, card| {
+        apply(state, &Event::CardDrawn { player, card })
+    })
+}
+
+/// Le joueur dont c'est le tour, deck vide, annonce la fin de la manche.
+fn announce(state: &GameState) -> GameState {
+    act(
+        &empty_deck(state, picker(state)),
+        Action::AnnounceEndOfRound,
+    )
+}
+
+/// Finit la manche : le joueur dont c'est le tour annonce, les autres jouent leur dernier tour ;
+/// s'arrête au retrait en attente, à la manche suivante ou à la fin de la partie.
+fn finish_round(state: &GameState) -> GameState {
+    let round = state.round();
+    let mut state = announce(state);
+    while state.round() == round && state.game_end().is_none() && !state.is_round_over() {
+        state = end_turn(&state);
+    }
+    state
+}
+
+fn remove(tactic: Tactic) -> Action {
+    Action::RemoveTactic { tactic }
+}
+
+// C9 — MKUE p. 20, *Special Rules* ; Compendium, *Scenarios* Q8 ; D3.
+#[test]
+fn round_end_waits_for_team_removal() {
+    let state = finish_round(&c8().1);
+    assert!(state.is_round_over());
+    assert_eq!(state.round(), 1);
+    let mut candidates = state.team_removal().to_vec();
+    candidates.sort();
+    assert_eq!(
+        candidates,
+        [Tactic::EarlyBird, Tactic::Rethink, Tactic::GreatStart]
+    );
+    // D3 : la plus faible Gloire, à égalité le plus bas dans l'ordre du tour (Léa, Max, Sam).
+    assert_eq!(picker(&state), SAM);
+    // L4 : rien d'autre n'est légal.
+    let mut legal = legal_actions(&state, SAM);
+    legal.sort_by_key(|action| format!("{action:?}"));
+    let mut expected = vec![
+        remove(Tactic::EarlyBird),
+        remove(Tactic::Rethink),
+        remove(Tactic::GreatStart),
+    ];
+    expected.sort_by_key(|action| format!("{action:?}"));
+    assert_eq!(legal, expected);
+    assert!(decide(&state, LEA, &remove(Tactic::EarlyBird), &mut GameRngs::new(0)).is_err());
+    let events = events_of(&state, &remove(Tactic::EarlyBird));
+    let removed = events
+        .iter()
+        .position(|event| *event == Event::TacticRemovedByTeam { tactic: Tactic::EarlyBird })
+        .expect("le retrait");
+    let started = events
+        .iter()
+        .position(|event| matches!(event, Event::RoundStarted { round: 2, .. }))
+        .expect("puis la nouvelle manche");
+    assert!(removed < started);
+    // MKUE p. 20 : le fantôme tire sa tactique avant les choix de la nouvelle manche.
+    assert!(
+        events[started..]
+            .iter()
+            .any(|event| matches!(event, Event::DummyTacticDrawn { .. }))
+    );
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.round(), 2);
+    assert_eq!(state.removed_tactics(), [Tactic::EarlyBird]);
+    assert!(state.team_removal().is_empty());
+}
+
+// C10 — Compendium, *Scenarios* Q8 : ni celle du fantôme, ni une tactique prise par personne.
+#[test]
+fn team_removes_only_a_player_tactic() {
+    let state = finish_round(&c8().1);
+    let legal = legal_actions(&state, SAM);
+    assert!(!legal.contains(&remove(Tactic::Planning)));
+    assert!(!legal.contains(&remove(Tactic::TheRightMoment)));
+    assert!(decide(&state, SAM, &remove(Tactic::Planning), &mut GameRngs::new(0)).is_err());
+}
+
+/// Finit la manche et retire la première tactique proposée, s'il y a un retrait.
+fn next_round(state: &GameState) -> GameState {
+    let state = finish_round(state);
+    match state.team_removal().first() {
+        Some(&tactic) => act(&state, remove(tactic)),
+        None => state,
+    }
+}
+
+// C11 — MKUE p. 20 : la tactique retirée ne revient pas ; celle du fantôme si.
+#[test]
+fn removed_tactic_stays_out() {
+    let state = act(&finish_round(&c8().1), remove(Tactic::EarlyBird));
+    let state = next_round(&choose_tactics(&state));
+    assert_eq!(state.round(), 3);
+    assert_eq!(state.time_of_day(), arcanum_core::TimeOfDay::Day);
+    let dummy = state.dummy().and_then(|dummy| dummy.tactic());
+    assert_ne!(dummy, Some(Tactic::EarlyBird));
+    let offered: Vec<Tactic> = legal_actions(&state, picker(&state))
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::ChooseTactic { tactic } => Some(tactic),
+            _ => None,
+        })
+        .collect();
+    assert!(!offered.contains(&Tactic::EarlyBird));
+    for tactic in [Tactic::Planning, Tactic::Rethink, Tactic::GreatStart] {
+        assert!(
+            offered.contains(&tactic) || dummy == Some(tactic),
+            "{tactic:?} proposée ou au fantôme"
+        );
+    }
+    assert!(!state.removed_tactics().contains(&Tactic::Planning));
+}
+
+/// Coopération posée à la manche `round`, de Jour ou de Nuit selon sa parité.
+fn at_round(scenario: Scenario, round: u32) -> GameState {
+    let (_, state) = start(scenario, 2);
+    let time_of_day = if round % 2 == 1 {
+        arcanum_core::TimeOfDay::Day
+    } else {
+        arcanum_core::TimeOfDay::Night
+    };
+    apply(state, &Event::RoundStarted { round, time_of_day })
+}
+
+// C12 — MKUE p. 20 : *This does not matter on the last day and the last night*.
+#[test]
+fn no_team_removal_on_last_day_and_night() {
+    for (scenario, round) in [
+        (Scenario::full_cooperation(), 4),
+        (Scenario::blitz_cooperation(), 2),
+    ] {
+        let state = finish_round(&choose_tactics(&at_round(scenario, round)));
+        assert!(!state.team_removal().is_empty(), "manche {round}");
+    }
+    for (scenario, round) in [
+        (Scenario::full_cooperation(), 5),
+        (Scenario::blitz_cooperation(), 3),
+    ] {
+        let state = finish_round(&choose_tactics(&at_round(scenario, round)));
+        assert!(state.team_removal().is_empty(), "manche {round}");
+        assert_eq!(state.round(), round + 1);
+        let state = finish_round(&choose_tactics(&state));
+        assert!(state.team_removal().is_empty(), "manche {}", round + 1);
+        assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+    }
+}
+
+// C13 — MKUE p. 20 : à 3, il reste toujours une tactique pour chacun, fantôme compris.
+#[test]
+fn enough_tactics_for_three_and_the_dummy() {
+    let (_, mut state) = start(Scenario::full_cooperation(), 3);
+    for round in 1..=6 {
+        state = choose_tactics(&state);
+        for player in [LEA, SAM, MAX] {
+            assert!(state.tactic(player).is_some(), "manche {round}");
+        }
+        assert!(
+            state.dummy().and_then(|dummy| dummy.tactic()).is_some(),
+            "manche {round}"
+        );
+        state = next_round(&state);
+    }
+    assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+    assert_eq!(state.removed_tactics().len(), 4);
+}

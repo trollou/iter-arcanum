@@ -82,6 +82,9 @@ pub struct GameState {
     pub(crate) player_names: Vec<String>,
     /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.
     pub(crate) duel: Option<crate::Duel>,
+    /// Spec #198 : à la fin d'une manche de coopération, les tactiques des joueurs parmi
+    /// lesquelles l'équipe doit en retirer une ; vide sans retrait en attente.
+    pub(crate) team_removal: Vec<crate::Tactic>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -514,6 +517,12 @@ impl GameState {
     /// Spec 060 : la tactique du joueur pour la manche et son état.
     pub fn tactic(&self, player: PlayerId) -> Option<&crate::TacticState> {
         self.player(player).and_then(|p| p.tactic.as_ref())
+    }
+
+    /// Spec #198 : le retrait de tactique en attente, les tactiques que l'équipe peut retirer ;
+    /// public.
+    pub fn team_removal(&self) -> &[crate::Tactic] {
+        &[]
     }
 
     /// Spec 060 : les tactiques retirées de la partie.

@@ -797,6 +797,9 @@ pub enum PlayerEvent {
     TacticsRemoved {
         tactics: Vec<crate::Tactic>,
     },
+    TacticRemovedByTeam {
+        tactic: crate::Tactic,
+    },
     DeckReshuffled {
         player: PlayerId,
         count: usize,
