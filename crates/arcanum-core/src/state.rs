@@ -591,6 +591,15 @@ impl GameState {
         &self.turn_order
     }
 
+    /// Spec #198 : l'ordre du tour avec la place du joueur fantôme, s'il en a une à plusieurs ;
+    /// public.
+    pub fn turn_seats(&self) -> Vec<crate::TurnSeat> {
+        self.turn_order
+            .iter()
+            .map(|&id| crate::TurnSeat::Player(id))
+            .collect()
+    }
+
     /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
     /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
     pub fn last_turn_played(&self, player: PlayerId) -> bool {

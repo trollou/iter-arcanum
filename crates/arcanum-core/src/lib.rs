@@ -65,7 +65,7 @@ pub use duel::{
     Attendance, Duel, DuelBlock, DuelContribution, DuelPhase, DuelRecord, DuelStep, DuelTarget,
     DuelUnitChange, DuelUnitChanges,
 };
-pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder};
+pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder, TurnSeat};
 pub use enemy::{
     Enemy, EnemyAbility, EnemyAttack, EnemyColor, EnemyDefinition, EnemyToken, Resistance,
 };

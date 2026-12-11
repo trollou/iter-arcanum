@@ -11,7 +11,8 @@ use arcanum_core::{
     MapShape, PlayerId, Scenario, ScenarioEnd, ScenarioId, SpellSet, TacticOrder, TacticRemoval,
     TacticRule, TileDeckRecipe, TileId, TileKind, apply, decide, new_game, pending_decision,
 };
-use arcanum_core::{BasicColor, Columns, GameContent, Reputation};
+use arcanum_core::{BasicColor, CardPlay, Columns, GameContent, Reputation, Tactic, TurnSeat};
+use arcanum_core::legal_actions;
 
 use Hero::*;
 
@@ -40,18 +41,15 @@ fn start(scenario: Scenario, players: usize) -> (Vec<Event>, GameState) {
 }
 
 /// Le joueur qui doit choisir.
-#[allow(dead_code)]
 fn picker(state: &GameState) -> PlayerId {
     pending_decision(state).expect("une décision attend").player
 }
 
-#[allow(dead_code)]
 fn events_of(state: &GameState, action: &Action) -> Vec<Event> {
     decide(state, picker(state), action, &mut GameRngs::new(0))
         .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"))
 }
 
-#[allow(dead_code)]
 fn act(state: &GameState, action: Action) -> GameState {
     events_of(state, &action).iter().fold(state.clone(), apply)
 }
@@ -281,4 +279,194 @@ fn cooperation_refuses_a_player_hero_for_the_dummy() {
         ..config(Scenario::full_cooperation(), 2, 7)
     };
     assert_eq!(taken.validate(), Err(ConfigError::DummyHeroIsPlayerHero));
+}
+
+// --- Tactiques et ordre du tour ---
+
+/// Le joueur dont c'est le tour joue des cartes de côté jusqu'à pouvoir finir son tour, et le
+/// finit : les événements de la fin, et l'état après eux.
+fn end_turn_events(state: &GameState) -> (Vec<Event>, GameState) {
+    let mut state = state.clone();
+    loop {
+        let legal = legal_actions(&state, picker(&state));
+        if let Some(end) = legal
+            .iter()
+            .find(|action| matches!(action, Action::EndTurn { .. }))
+        {
+            let events = events_of(&state, end);
+            let after = events.iter().fold(state, apply);
+            return (events, after);
+        }
+        let sideways = legal
+            .into_iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(_),
+                        ..
+                    }
+                )
+            })
+            .expect("une carte à jouer de côté");
+        state = act(&state, sideways);
+    }
+}
+
+fn end_turn(state: &GameState) -> GameState {
+    end_turn_events(state).1
+}
+
+/// `player` prend `tactic`, et passe le choix qui suit Faux départ sans défausser.
+fn take(state: &GameState, player: PlayerId, tactic: Tactic) -> GameState {
+    assert_eq!(picker(state), player, "{tactic:?}");
+    let state = act(state, Action::ChooseTactic { tactic });
+    if tactic == Tactic::Rethink {
+        act(&state, Action::RethinkDiscard { cards: Vec::new() })
+    } else {
+        state
+    }
+}
+
+/// Coopération totale à 3, le fantôme avec `dummy` (posée) : Max, Sam puis Léa choisissent (même
+/// Gloire, le plus bas dans l'ordre du tour d'abord) `max`, `sam` et `lea`.
+fn ordered(dummy: Tactic, lea: Tactic, max: Tactic, sam: Tactic) -> (Vec<Event>, GameState) {
+    let (_, state) = start(Scenario::full_cooperation(), 3);
+    let state = apply(state, &Event::DummyTacticDrawn { tactic: dummy });
+    let state = take(&state, MAX, max);
+    let state = take(&state, SAM, sam);
+    let events = events_of(&state, &Action::ChooseTactic { tactic: lea });
+    let after = events.iter().fold(state, apply);
+    (events, after)
+}
+
+/// C8 : le fantôme Planification (4), Léa Lève-tôt (1), Max Faux départ (2), Sam Départ
+/// flamboyant (5).
+fn c8() -> (Vec<Event>, GameState) {
+    ordered(
+        Tactic::Planning,
+        Tactic::EarlyBird,
+        Tactic::Rethink,
+        Tactic::GreatStart,
+    )
+}
+
+// C7 — MKUE p. 20, *Special Rules* ; Compendium, *Scenarios* Q8 : le fantôme tire d'abord.
+#[test]
+fn dummy_draws_its_tactic_first() {
+    let (events, state) = start(Scenario::full_cooperation(), 3);
+    let drawn = events
+        .iter()
+        .position(|event| matches!(event, Event::DummyTacticDrawn { .. }))
+        .expect("le fantôme tire sa tactique à la mise en place");
+    assert!(
+        !events[..drawn]
+            .iter()
+            .any(|event| matches!(event, Event::TacticChosen { .. }))
+    );
+    let dummy = state
+        .dummy()
+        .and_then(|dummy| dummy.tactic())
+        .expect("tactique du fantôme");
+    // Même Gloire : le plus bas dans l'ordre du tour choisit d'abord (MKUE p. 4, 3.a).
+    assert_eq!(picker(&state), MAX);
+    let legal = legal_actions(&state, MAX);
+    assert!(!legal.contains(&Action::ChooseTactic { tactic: dummy }));
+    assert_eq!(
+        legal
+            .iter()
+            .filter(|action| matches!(action, Action::ChooseTactic { .. }))
+            .count(),
+        5
+    );
+    // Le choix d'un joueur ne fait plus tirer le fantôme.
+    let tactic = Tactic::of(arcanum_core::TimeOfDay::Day)
+        .find(|&tactic| tactic != dummy && tactic != Tactic::Rethink)
+        .expect("une tactique libre");
+    let chosen = events_of(&state, &Action::ChooseTactic { tactic });
+    assert!(
+        !chosen
+            .iter()
+            .any(|event| matches!(event, Event::DummyTacticDrawn { .. }))
+    );
+}
+
+// C8 — MKUE p. 4, 3.c ; p. 15 : le fantôme joue à sa place, entre Max et Sam.
+#[test]
+fn dummy_plays_at_its_place_in_turn_order() {
+    let (events, state) = c8();
+    assert!(events.contains(&Event::RoundOrderSet {
+        order: vec![LEA, MAX, SAM],
+    }));
+    assert_eq!(
+        state.turn_seats(),
+        vec![
+            TurnSeat::Player(LEA),
+            TurnSeat::Player(MAX),
+            TurnSeat::Dummy,
+            TurnSeat::Player(SAM),
+        ]
+    );
+    assert_eq!(picker(&state), LEA);
+    let (events, state) = end_turn_events(&state);
+    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert_eq!(picker(&state), MAX);
+    let (events, state) = end_turn_events(&state);
+    let dummy = events
+        .iter()
+        .position(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+        .expect("le fantôme joue après Max");
+    let sam = events
+        .iter()
+        .position(|event| matches!(event, Event::TurnStarted { player, .. } if *player == SAM))
+        .expect("puis le tour de Sam");
+    assert!(dummy < sam);
+    assert_eq!(picker(&state), SAM);
+    // Sam fini, Léa rejoue sans tour du fantôme entre eux.
+    let (events, state) = end_turn_events(&state);
+    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert_eq!(picker(&state), LEA);
+}
+
+// C8 bis — MKUE p. 4, 3.c : la plus petite tactique au fantôme, il joue avant le premier joueur.
+#[test]
+fn dummy_with_lowest_tactic_plays_first() {
+    let (events, state) = ordered(
+        Tactic::EarlyBird,
+        Tactic::Planning,
+        Tactic::Rethink,
+        Tactic::GreatStart,
+    );
+    assert_eq!(state.turn_seats()[0], TurnSeat::Dummy);
+    let dummy = events
+        .iter()
+        .position(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+        .expect("le fantôme joue en premier");
+    let max = events
+        .iter()
+        .position(|event| matches!(event, Event::TurnStarted { player, turn: 1 } if *player == MAX))
+        .expect("puis Max");
+    assert!(dummy < max);
+}
+
+// L5 — carte *The Right Moment* (« juste après celui-ci ») ; spec 061 : le tour de plus de Sam,
+// dernier avant le fantôme (premier de l'ordre), passe avant le tour du fantôme.
+#[test]
+fn right_moment_turn_comes_before_dummy() {
+    let (_, state) = ordered(
+        Tactic::EarlyBird,
+        Tactic::Planning,
+        Tactic::Rethink,
+        Tactic::TheRightMoment,
+    );
+    assert_eq!(picker(&state), MAX);
+    let state = end_turn(&end_turn(&state));
+    assert_eq!(picker(&state), SAM);
+    let state = act(&state, Action::AnnounceRightMoment);
+    let (events, state) = end_turn_events(&state);
+    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert_eq!(picker(&state), SAM);
+    let (events, state) = end_turn_events(&state);
+    assert!(events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert_eq!(picker(&state), MAX);
 }

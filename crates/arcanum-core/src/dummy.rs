@@ -34,6 +34,14 @@ pub enum RoundOrder {
     DummyFirst,
 }
 
+/// Spec #198 : une place dans l'ordre du tour, celle d'un joueur ou celle du joueur fantôme,
+/// qui joue à sa place d'après sa tactique (MKUE p. 4, 3.c).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TurnSeat {
+    Player(crate::PlayerId),
+    Dummy,
+}
+
 /// Les exemplaires des cartes du fantôme sont numérotés à partir d'ici, pour ne pas se confondre
 /// avec ceux du joueur (spec 061, *Identité des cartes*) : Rage n° 101, n° 102…
 pub const DUMMY_COPY_OFFSET: u16 = 100;
