@@ -37,11 +37,11 @@ const TEST_FORMATS: Formats = Formats {
     chain: CHAIN,
 };
 
-/// Une vraie sauvegarde (témoin de la v0.1.0), amenée à la forme courante par la vraie chaîne
+/// Une vraie sauvegarde (témoin de la v0.2.0), amenée à la forme courante par la vraie chaîne
 /// (spec #191 : sans elle, le témoin n'a plus la forme des types), réécrite dans `dir` avec le
 /// format `version`.
 fn save_with_version(dir: &Path, name: &str, version: u64) -> PathBuf {
-    let witness = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/temoins/v0.1.0/agilite.json");
+    let witness = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/temoins/v0.2.0/agilite.json");
     let mut value: Value =
         serde_json::from_str(&fs::read_to_string(witness).expect("témoin lisible"))
             .expect("témoin en JSON");
@@ -190,7 +190,7 @@ fn list_shows_previous_saves_and_flags_others() {
 // la liste d'un seul joueur (D1).
 #[test]
 fn format_one_save_migrates_hero_to_heroes() {
-    let witness = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/temoins/v0.1.0/agilite.json");
+    let witness = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/temoins/v0.2.0/agilite.json");
     let game = arcanum_persistance::load(&witness).expect("témoin migré");
     let config = game
         .events

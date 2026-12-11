@@ -10,12 +10,12 @@ use crate::LoadError;
 /// migre pas.
 pub type Migration = fn(Value) -> Result<Value, String>;
 
-/// Format de la plus ancienne des trois dernières versions publiées (v0.1.0). Ne change qu'à la
+/// Format de la plus ancienne des trois dernières versions publiées (v0.2.0). Ne change qu'à la
 /// release (`docs/release.md`).
 pub const OLDEST_SUPPORTED_FORMAT: u16 = 1;
 
-/// Format de la dernière version publiée (v0.2.0, inchangé depuis v0.1.0). Ne change qu'à la release.
-pub const PREVIOUS_RELEASE_FORMAT: u16 = 1;
+/// Format de la dernière version publiée (v0.4.0). Ne change qu'à la release.
+pub const PREVIOUS_RELEASE_FORMAT: u16 = 2;
 
 /// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT`.
 pub const MIGRATIONS: &[Migration] = &[heroes_list];
