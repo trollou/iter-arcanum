@@ -177,14 +177,8 @@ impl IterArcanumApp {
     /// Le bouton principal, en gros sur fond orangé, sa touche en infobulle (C2, C25).
     fn main_button(&self, ui: &mut egui::Ui, button: &Button) -> Option<Command> {
         let response = ui.add(
-            egui::Button::new(
-                egui::RichText::new(&button.label)
-                    .size(18.0)
-                    .strong()
-                    .color(Color32::BLACK),
-            )
-            .fill(OUTCOME)
-            .min_size(egui::vec2(180.0, 40.0)),
+            super::widgets::primary_button(egui::RichText::new(&button.label).size(18.0))
+                .min_size(egui::vec2(180.0, 40.0)),
         );
         let response = match crate::hover_text(None, button.shortcut.as_deref(), &self.catalog) {
             Some(text) => response.on_hover_text(text),
