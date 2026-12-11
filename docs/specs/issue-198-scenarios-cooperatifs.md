@@ -47,7 +47,7 @@ ou perd ensemble.
   du contenu (spec #191, D2). **Compétence coopérative** (Compendium, *Skill Tokens* S5 ; `cartes/heros-et-competences.md`,
   *Compétences coopératives*) : en coopératif elle remplace la compétitive, et un allié peut la « rendre » pour en
   tirer l'avantage. Retirée dans cette spec comme à plusieurs (9 compétences par joueur, spec #191 C4
-  corrigé), le retour par un allié dans une issue à part (D2).
+  corrigé), le retour par un allié dans l'issue #267 (D2).
 - **Joueur fantôme** (MKUE p. 15, *Dummy Player*) : celui de la spec 061, à plusieurs pour la première fois :
   - son héros est tiré parmi ceux qu'aucun joueur n'a pris (à 3 joueurs, le seul restant), ou choisi dans les Options
     parmi eux comme en solo (D5) ; trois cristaux d'après son héros (`heroes.ron`, `dummy_crystals`) ;
@@ -412,7 +412,7 @@ Aucun : le retrait se fait d'un clic dans la grille, comme le choix des tactique
 ## Hors périmètre
 
 - Assaut coopératif de cité : issue #197.
-- Retour d'une compétence coopérative par un allié (D2) : issue à ouvrir si Mathieu retient la proposition.
+- Retour d'une compétence coopérative par un allié (D2) : issue #267.
 - Coopération à 4 joueurs (D1).
 - Variantes du livret : niveaux des cités au choix, Mégapole, « seul le plus faible score compte » (*Variants*).
 - Jeu en équipe compétitif (MKUE p. 19, *Team Game*) et autres scénarios (p. 21-22).
