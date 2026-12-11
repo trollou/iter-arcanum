@@ -7,6 +7,17 @@ use crate::{Command, DiscardToggle, ReclaimMenu, SourceDie, SourceLine, StrongBu
 use arcanum_core::{BasicColor, ManaColor};
 use arcanum_i18n::Catalog;
 
+/// Fond du bouton principal d'un écran (issue #258) : le même or partout (combat entre joueurs,
+/// « Nouvelle partie », tutoriel), pour que le bouton à presser se reconnaisse d'un écran à l'autre.
+pub(super) const PRIMARY_FILL: Color32 = Color32::from_rgb(0xE0, 0xB6, 0x4A);
+/// Couleur du texte sur `PRIMARY_FILL`.
+pub(super) const ON_PRIMARY: Color32 = Color32::from_rgb(0x1B, 0x1C, 0x1F);
+
+/// Le bouton principal : texte gras sur fond `PRIMARY_FILL`.
+pub(super) fn primary_button(text: egui::RichText) -> egui::Button<'static> {
+    egui::Button::new(text.strong().color(ON_PRIMARY)).fill(PRIMARY_FILL)
+}
+
 /// Pastille de la couleur d'une carte.
 pub(super) fn color_swatch(ui: &mut egui::Ui, color: BasicColor) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());

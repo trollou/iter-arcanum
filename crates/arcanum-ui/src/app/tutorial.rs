@@ -136,10 +136,9 @@ pub(super) fn paint(
                             ui.with_layout(
                                 egui::Layout::right_to_left(egui::Align::Center),
                                 |ui| {
-                                    let button = egui::Button::new(
-                                        RichText::new(&next.label).size(14.0).strong().color(TEXT),
-                                    )
-                                    .fill(GOLD);
+                                    let button = super::widgets::primary_button(
+                                        RichText::new(&next.label).size(14.0),
+                                    );
                                     let hint =
                                         crate::hover_text(None, next.shortcut.as_deref(), catalog);
                                     let response = ui.add(button);

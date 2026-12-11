@@ -375,14 +375,9 @@ impl IterArcanumApp {
                         &self.catalog,
                     );
                     let label = rich_text(ui.style(), &button.label, &self.catalog);
-                    // Spec #252 (C39) : fond orangé, comme le bouton principal du combat.
+                    // Spec #252 (C39), issue #258 : le fond du bouton principal, comme le combat.
                     let widget = if button.primary {
-                        egui::Button::new(
-                            egui::RichText::new(&button.label)
-                                .strong()
-                                .color(egui::Color32::BLACK),
-                        )
-                        .fill(super::duel::OUTCOME)
+                        super::widgets::primary_button(egui::RichText::new(&button.label))
                     } else {
                         egui::Button::new(label)
                     };
