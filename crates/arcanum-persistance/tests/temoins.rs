@@ -66,15 +66,24 @@ fn every_witness_loads_and_resumes() {
                 .unwrap_or_else(|error| panic!("{name} : {error}"));
             assert_eq!(resumed.summary, summary, "{name} : résumé rejoué");
             let state = runner.state();
-            // Spec #192, C4 : le héros du résumé devient la liste d'un héros, sans nom.
+            // Spec #192, C4 : les héros du résumé sont ceux des joueurs, dans l'ordre (un seul
+            // pour les sauvegardes solo, avec un nom vide). Dès la v0.4.0, des parties à 2 à 4.
+            let heroes: Vec<_> = (0..=u8::MAX)
+                .map_while(|i| state.hero(PlayerId(i)))
+                .collect();
+            assert_eq!(summary.heroes, heroes, "{name} : héros du résumé");
             assert_eq!(
-                summary.heroes,
-                state.hero(PlayerId::SOLO).into_iter().collect::<Vec<_>>(),
-                "{name} : héros du résumé"
+                state.player_names().len(),
+                heroes.len(),
+                "{name} : un nom par joueur"
             );
-            assert_eq!(state.player_names(), [""], "{name} : aucun nom");
+            if heroes.len() == 1 {
+                assert_eq!(state.player_names(), [""], "{name} : aucun nom");
+            }
             assert!(
-                state.game_end().is_some() || !legal_actions(state, PlayerId::SOLO).is_empty(),
+                state.game_end().is_some()
+                    || (0..heroes.len() as u8)
+                        .any(|i| !legal_actions(state, PlayerId(i)).is_empty()),
                 "{name} : partie reprise bloquée"
             );
             count += 1;
@@ -122,11 +131,11 @@ fn migration_chain_matches_supported_versions() {
     }
 }
 
-// Spec #74 C8 : une sauvegarde de v0.1.0, sans identifiant ni temps de jeu, se charge ; son
+// Spec #74 C8 : une sauvegarde de v0.2.0, sans identifiant ni temps de jeu, se charge ; son
 // identifiant, dérivé du journal, est stable d'un chargement à l'autre et propre à la partie.
 #[test]
 fn legacy_save_gets_stable_game_id() {
-    let paths = witnesses("v0.1.0");
+    let paths = witnesses("v0.2.0");
     let first = load(&paths[0]).expect("témoin lu");
     assert_eq!(first.played_seconds, 0);
     assert!(
