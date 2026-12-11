@@ -1,11 +1,11 @@
-# Référence de scripts/qualite.sh : a764f75 2026-12-10 ; une mesure par ligne.
-lignes_src 66287
-lignes_tests 107752
-plus_gros_fichier 2679
-fichiers_trop_longs 2
-fonctions_trop_longues 47
+# Référence de scripts/qualite.sh : 478109d 2026-12-11 ; une mesure par ligne.
+lignes_src 69344
+lignes_tests 111523
+plus_gros_fichier 2763
+fichiers_trop_longs 3
+fonctions_trop_longues 45
 fonctions_trop_complexes 7
-plus_longue_fonction 492
+plus_longue_fonction 493
 plus_complexe_fonction 48
 couverture_arcanum_audio 73.1
 couverture_arcanum_core 94.2
