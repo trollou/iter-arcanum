@@ -5,20 +5,21 @@ mod support;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DuelTarget, Enemy, EnemyToken,
-    Event, EventLog, GameRngs, GameRunner, GameState, RngPositions, Scenario, SidewaysEffect,
-    UndoStatus, Unit, UnitCard, apply, decide, legal_actions, new_game, pending_decision, view,
+    Event, GameState, SidewaysEffect, UndoStatus, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     CombatChoice, Command, GameScreen, GameSession, ScreenMode, ScreenPhase, Shortcut,
-    combat_screen, game_screen, human_player, repository_assets_dir,
+    combat_screen, game_screen, repository_assets_dir,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
 #[path = "../../arcanum-core/tests/duel/mod.rs"]
 mod duel;
+mod partie_duel;
 
 use duel::*;
+use partie_duel::{reveal, session_on_b};
 use support::play;
 
 fn catalog(language: &str) -> Catalog {
@@ -141,8 +142,6 @@ fn duel_window_title_and_step() {
     assert!(screen_of(&attacked_on(PLAIN), B).duel.is_none());
     let duel = duel_of(&state, B);
     assert_eq!(duel.title, "Combat contre Léa");
-    assert_eq!(duel.phase, "Attaques à distance et de siège");
-    assert_eq!(duel.step, "Sam attaque");
     assert_eq!(duel.fighters.len(), 2);
     assert_eq!(duel.fighters[0].title, "Léa · Arythea");
     assert_eq!(duel.fighters[1].title, "Sam · Norowas");
@@ -158,12 +157,6 @@ fn duel_window_title_and_step() {
         ),
         None
     );
-    assert_eq!(duel_of(&b_ranged_three(), A).step, "Léa pare");
-    assert_eq!(duel_of(&b_hits_a(true), B).step, "Sam assigne les dégâts");
-    let melee = melee(state);
-    let duel = duel_of(&melee, A);
-    assert_eq!(duel.phase, "Attaques de mêlée");
-    assert_eq!(duel.step, "Léa attaque");
 }
 
 // C38 — MKUE p. 12, 4.c ; p. 13, 1.d : l'attaque par élément, la parade et sa réduction.
@@ -172,36 +165,39 @@ fn duel_window_shows_reduction() {
     let state = duel_on(PLAIN, true);
     let duel = duel_of(&state, B);
     assert_eq!(duel.attack, None);
-    let pass = duel.resolve.expect("Passer");
+    let pass = main_button(&duel).expect("Passer");
     assert_eq!(pass.label, "Passer");
     assert_eq!(pass.command, command_of(&state, B, &Action::PassDuelAttack));
-    // À distance : Attaque à distance 3, Parade 2 ÷ 2 = 1.
+    // À distance : Attaque à distance 3, parade 2 comptée pour 1 (spec #252, C10).
     let state = b_ranged_three();
     let duel = duel_of(&state, A);
     assert_eq!(duel.attack.as_deref(), Some("Attaque à distance 3"));
     assert_eq!(
-        duel.resolve.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Ne pas parer")
     );
     let (state, determination) = given(&state, A, BasicAction::Determination);
     let state = played(&state, determination, false, 1);
     let duel = duel_of(&state, A);
-    assert_eq!(duel.reduction.as_deref(), Some("Parade 2 ÷ 2 = 1"));
+    assert_eq!(
+        duel.reduction.as_deref(),
+        Some("Votre parade 2 compte pour 1 : l'attaque passe de 3 à 2.")
+    );
     assert_eq!(duel.cards, ["Détermination"]);
-    let resolve = duel.resolve.expect("Valider la parade");
+    let resolve = main_button(&duel).expect("Valider la parade");
     assert_eq!(resolve.label, "Valider la parade");
     assert_eq!(
         resolve.command,
         command_of(&state, A, &Action::DeclareDuelBlock)
     );
-    // En mêlée : Attaque 4 (Rage renforcée), Parade 2 = 2.
+    // En mêlée : Attaque 4 (Rage renforcée), parade 2 (spec #252, C10).
     let state = token(&melee(duel_on(PLAIN, true)), A, BasicColor::Red);
     let (state, rage) = given(&state, A, BasicAction::Rage);
     let state = played(&state, rage, true, 0);
     let duel = duel_of(&state, A);
     assert_eq!(duel.attack.as_deref(), Some("Attaque 4"));
     assert_eq!(
-        duel.resolve.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Valider l'attaque")
     );
     let state = act(&state, Action::DeclareDuelAttack);
@@ -209,8 +205,15 @@ fn duel_window_shows_reduction() {
     let state = played(&state, determination, false, 1);
     assert_eq!(
         duel_of(&state, B).reduction.as_deref(),
-        Some("Parade 2 = 2")
+        Some("Votre parade 2 : l'attaque passe de 4 à 2.")
     );
+}
+
+/// Spec #252 (C2) : le bouton de l'étape, dans le bandeau d'action.
+fn main_button(duel: &arcanum_ui::DuelScreen) -> Option<arcanum_ui::Button> {
+    duel.action
+        .as_ref()
+        .and_then(|action| action.button.clone())
 }
 
 fn target_labels(duel: &arcanum_ui::DuelScreen) -> Vec<(String, bool)> {
@@ -229,79 +232,80 @@ fn duel_damage_buttons_with_cost() {
     assert_eq!(duel.damage_left.as_deref(), Some("Dégâts à assigner : 3"));
     assert_eq!(
         target_labels(&duel),
-        [("Blesser Léa (2)".to_string(), true)]
+        [("Léa (héros) : 1 Blessure · 2".to_string(), true)]
     );
     assert_eq!(
         duel.targets[0].command,
         Some(command_of(&state, B, &assign(DuelTarget::Hero)))
     );
-    let end = duel.end_damage.expect("Terminer");
+    let end = main_button(&duel).expect("Terminer");
     assert_eq!(end.label, "Terminer (3 perdu(s))");
     assert_eq!(end.command, command_of(&state, B, &Action::EndDuelDamage));
     let state = act(&state, assign(DuelTarget::Hero));
     let duel = duel_of(&state, B);
     assert_eq!(
         target_labels(&duel),
-        [("Blesser Léa (2)".to_string(), false)]
+        [("Léa (héros) : 1 Blessure · 2".to_string(), false)]
     );
     assert_eq!(
-        duel.end_damage.map(|button| button.label).as_deref(),
+        main_button(&duel).map(|button| button.label).as_deref(),
         Some("Terminer (1 perdu(s))")
     );
     // En mêlée : unité résistante, vol d'un artefact, repousser.
     let golems = UnitCard::new(Unit::GuardianGolems, 1);
     let state = a_melee_eight(recruited(&duel_on(PLAIN, true), B, golems));
     let labels = target_labels(&duel_of(&state, A));
-    assert!(labels.contains(&("Blesser Sam (2)".to_string(), true)));
-    assert!(labels.contains(&("Blesser Golems gardiens (6)".to_string(), true)));
-    assert!(labels.contains(&("Repousser : Forêt (3)".to_string(), true)));
+    assert!(labels.contains(&("Sam (héros) : 1 Blessure · 2".to_string(), true)));
+    assert!(labels.contains(&("Golems gardiens : 1 Blessure · 6".to_string(), true)));
+    assert!(labels.contains(&("Repousser : Forêt · 3".to_string(), true)));
     let (_, state) = b_with_artifacts();
     let labels = target_labels(&duel_of(&state, A));
-    assert!(labels.contains(&("Voler Anneau de rubis (5)".to_string(), true)));
+    assert!(labels.contains(&("Anneau de rubis : voler · 5".to_string(), true)));
 }
 
-// C40 — MKUE p. 12, 3.a : contre le défenseur fortifié, la ligne du siège seul.
-#[test]
-fn duel_siege_only_line() {
-    let state = duel_on(KEEP, true);
-    assert_eq!(duel_of(&state, B).siege_only, None);
-    let state = act(&state, Action::PassDuelAttack);
-    assert_eq!(
-        duel_of(&state, A).siege_only.as_deref(),
-        Some("Fortifié : seulement des attaques de siège")
-    );
+/// Spec #252 (C20) : les phrases de l'historique vues par `player`, sections mises bout à bout.
+fn history_lines(state: &GameState, player: arcanum_core::PlayerId) -> Vec<String> {
+    duel_of(state, player)
+        .history
+        .into_iter()
+        .flat_map(|section| section.lines)
+        .collect()
 }
 
-// C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue.
+// C41 — l'historique nomme chaque attaque, passe, parade, dégât, vol, repousser, et l'issue ;
+// phrases de la spec #252 (C21 à C24).
 #[test]
 fn duel_history_lines() {
     let state = act(&b_hits_a(true), assign(DuelTarget::Hero));
     assert_eq!(
-        duel_of(&state, A).history,
+        history_lines(&state, A),
         [
-            "Sam : Attaque à distance 3, 3",
-            "Léa pare : 2, reste 2",
-            "Léa : 1 Blessure",
+            "Sam choisit la défense complète",
+            "Sam attaque à distance : 3",
+            "Léa pare 2, qui compte pour 1 : reste 2",
+            "Sam blesse Léa (2 dégâts) : 1 Blessure",
         ]
     );
     let state = act(&duel_on(PLAIN, true), Action::PassDuelAttack);
-    assert_eq!(duel_of(&state, A).history, ["Sam passe"]);
+    assert_eq!(
+        history_lines(&state, A).last().map(String::as_str),
+        Some("Sam passe")
+    );
     let (_, state) = b_with_artifacts();
     let state = act(&state, assign(DuelTarget::Artifact(ruby_ring())));
     assert!(
-        duel_of(&state, A)
-            .history
-            .contains(&"Léa vole Anneau de rubis".to_string())
+        history_lines(&state, A)
+            .contains(&"Léa vole un artefact à Sam : Anneau de rubis (5 dégâts)".to_string())
     );
     // Sam (niveau 3) repoussé par Léa (niveau 1) : 5 Gloire.
     let state = a_melee_eight(progressed(&duel_on(PLAIN, true), B, 10, 3));
     let state = act(&state, assign(DuelTarget::PushBack(PORTAL)));
     let duel = duel_of(&state, A);
-    assert_eq!(
-        duel.history.last().map(String::as_str),
-        Some("Repoussé : Sam")
-    );
     assert_eq!(duel.outcome.as_deref(), Some("Léa l'emporte, +5 gloire"));
+    assert_eq!(
+        history_lines(&state, A).last().map(String::as_str),
+        Some("Léa l'emporte, +5 gloire")
+    );
     // Deux passes en mêlée : nul.
     let state = act(&melee(duel_on(PLAIN, true)), Action::PassDuelAttack);
     let state = act(&state, Action::PassDuelAttack);
@@ -331,93 +335,11 @@ fn flipped_line(
 #[test]
 fn turn_order_card_shows_flipped_token() {
     let state = duel_on(PLAIN, true);
-    let line = Some("Jeton retourné : passe son prochain tour".to_string());
+    let line = Some("Défense complète : passe son prochain tour".to_string());
     assert_eq!(flipped_line(&state, A, B), line);
     assert_eq!(flipped_line(&state, B, B), line);
     assert_eq!(flipped_line(&state, A, A), None);
     assert_eq!(flipped_line(&duel_on(PLAIN, false), A, B), None);
-}
-
-/// Un journal posé : la partie de `duel::start`, événement par événement.
-struct Script {
-    events: Vec<arcanum_core::Event>,
-    state: GameState,
-}
-
-impl Script {
-    fn new() -> Self {
-        let config = config(Scenario::blitz_conquest());
-        let events = new_game(&config, &mut config.rngs());
-        let state = events.iter().fold(GameState::default(), apply);
-        Script { events, state }
-    }
-
-    fn pose(&mut self, event: Event) {
-        self.state = apply(self.state.clone(), &event);
-        self.events.push(event);
-    }
-
-    fn act(&mut self, action: Action) {
-        let player = pending_decision(&self.state).expect("une décision").player;
-        let events = decide(&self.state, player, &action, &mut GameRngs::new(0))
-            .unwrap_or_else(|error| panic!("{action:?} : {error:?}"));
-        for event in events {
-            self.pose(event);
-        }
-    }
-}
-
-/// Léa a rejoint Sam sur la plaine : la session à l'écran partagé.
-fn session_on_b() -> GameSession {
-    let mut script = Script::new();
-    let target = choose_tactics(&script.state);
-    while script.state.tactic(A).is_none() || script.state.tactic(B).is_none() {
-        let player = pending_decision(&script.state).expect("tactique").player;
-        let tactic = target.tactic(player).expect("tactique posée").tactic;
-        script.act(Action::ChooseTactic { tactic });
-    }
-    let from = script.state.figure(B).expect("figurine");
-    script.pose(Event::HeroMoved {
-        player: B,
-        from,
-        to: PLAIN,
-        cost: 0,
-    });
-    let plays: Vec<Action> = legal_actions(&script.state, A)
-        .into_iter()
-        .filter(|action| {
-            matches!(
-                action,
-                Action::PlayCard {
-                    play: arcanum_core::CardPlay::Sideways(arcanum_core::SidewaysEffect::Move),
-                    ..
-                }
-            )
-        })
-        .collect();
-    for action in plays.into_iter().take(2) {
-        script.act(action);
-    }
-    script.act(Action::MoveHero { to: PLAIN });
-    let mut log = EventLog::default();
-    for event in script.events {
-        log.push(0, event);
-    }
-    let (seats, humans): (Vec<_>, Vec<_>) = (0..2)
-        .map(|_| {
-            let (player, human) = human_player();
-            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
-        })
-        .unzip();
-    let runner = GameRunner::resume(log, RngPositions::new(), seats).expect("journal valide");
-    let mut session = GameSession::with_runner_players(runner, humans);
-    session.run_frame();
-    session
-}
-
-fn reveal(session: &mut GameSession) {
-    session.command(Command::RevealHand);
-    session.run_frame();
 }
 
 fn end_turn(session: &mut GameSession) {
@@ -476,9 +398,15 @@ fn hand_over_between_duel_steps() {
     assert_eq!(session.hand_over(), Some(A));
     reveal(&mut session);
     play(&mut session, &Action::PassDuelAttack);
-    // Sam (défense complète) finit son tour, puis Léa.
+    // Spec #252 (C26, C27) : Léa voit d'abord le résultat, puis Sam (défense complète) le voit
+    // après son bandeau, et finit son tour, puis Léa.
+    assert_eq!(session.hand_over(), None);
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
     assert_eq!(session.hand_over(), Some(B));
     reveal(&mut session);
+    session.command(Command::CloseDuelResult);
+    session.run_frame();
     end_turn(&mut session);
     assert_eq!(session.hand_over(), Some(A));
     reveal(&mut session);

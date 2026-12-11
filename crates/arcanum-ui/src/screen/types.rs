@@ -106,6 +106,8 @@ pub enum Command {
     ChooseReclaimed(arcanum_core::Picks<CardId>),
     /// « Voir le plateau » ou « Retour au combat » (spec 031).
     ToggleCombatBoard,
+    /// Spec #252 (C26) : « Continuer » du panneau de résultat du combat entre joueurs.
+    CloseDuelResult,
     /// Le bouton bulle pendant une interaction : replier ou déplier le menu du site (spec 075,
     /// C30).
     ToggleSiteMenu,
@@ -897,6 +899,8 @@ pub struct HandOver {
     pub hero: Option<arcanum_core::Hero>,
     pub title: String,
     pub hint: String,
+    /// Spec #252 (C36) : les phrases d'historique du combat depuis le dernier coup du joueur.
+    pub since: Vec<String>,
     pub reveal: Button,
 }
 
@@ -933,7 +937,7 @@ pub struct TurnOrderCard {
     pub cards: Option<String>,
     /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
     pub last_turn_played: Option<String>,
-    /// Spec #194 (C42) : « Jeton retourné : passe son prochain tour ».
+    /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».
     pub flipped: Option<String>,
     /// Le joueur de l'écran : liseré à la couleur d'accent.
     pub current: bool,
@@ -1007,6 +1011,8 @@ pub struct PurchaseButton {
     pub card: Option<super::OfferCardView>,
     /// « E » pour l'offrande à l'autel (spec 071, C21) ; `None` sans touche.
     pub shortcut: Option<String>,
+    /// Spec #252 (C39) : mis en avant, comme le bouton principal d'une fenêtre.
+    pub primary: bool,
 }
 
 /// Fenêtre de choix (spec #20) : seulement les cartes à prendre maintenant, en cartes hors zone,

@@ -64,6 +64,8 @@
       "rampaging": "On n'entre pas ici. Il attaque si vous passez d'une case voisine à une autre ; depuis une case voisine, vous pouvez aussi le défier.",
       "provokes": "Provoque : {enemies}",
       "assault": "⚔ Assaut : Réputation −1, combat obligatoire",
+      "player_combat": "⚔ Combat contre {name} si vous vous arrêtez ici",
+      "player_skipped": "{name} passe son prochain tour : retraite forcée si vous vous arrêtez ici",
       "defender_fortified": "Défenseur [[fortified]]fortifié : siège seulement à distance",
       "defender_fortified_twice": "Défenseur doublement [[fortified]]fortifié : aucun tir à distance",
       "adventure": {
@@ -1096,14 +1098,17 @@
   "hand_over": {
     "title": "{name}, à vous de jouer",
     "reveal": "Voir ma main",
-    "hint": "Votre main reste cachée jusque-là."
+    "hint": "Votre main reste cachée jusque-là.",
+    "duel_attacked": "{name} vous attaque : choisissez votre défense.",
+    "duel": "Combat contre {name} : {action}",
+    "duel_over": "Combat contre {name} : fini."
   },
   "turn_order": {
     "title": "Ordre du tour",
     "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
     "last_turn_played": "Dernier tour joué",
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
-    "flipped": "Jeton retourné : passe son prochain tour"
+    "flipped": "Défense complète : passe son prochain tour"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
@@ -1844,7 +1849,10 @@
     "action_current": "Action en cours",
     "action_done": "Action faite",
     "action_unavailable": "Pas d'action possible ce tour",
-    "rule": "Le mouvement vient avant l'action : commencer l'action (combat, interaction, site) termine le mouvement."
+    "rule": "Le mouvement vient avant l'action : commencer l'action (combat, interaction, site) termine le mouvement.",
+    "defense": "Défense",
+    "defense_full_tip": "Vous vous défendez contre {name} : ce tour-ci ne compte pas comme votre tour.",
+    "defense_partial_tip": "Vous vous défendez contre {name}."
   },
   "menu": {
     "title": "Menu",
@@ -2370,23 +2378,35 @@
     "partial_hint": "Sans dé de la Source ni compétence, sauf Motivation ; ni soin ni pioche après. Vous jouerez votre prochain tour.",
     "phase": {
       "ranged": "Attaques à distance et de siège",
-      "melee": "Attaques de mêlée"
-    },
-    "step": {
-      "attack": "{name} attaque",
-      "block": "{name} pare",
-      "damage": "{name} assigne les dégâts"
+      "melee": "Attaques de mêlée",
+      "outcome": "Issue",
+      "short_ranged": "Distance et siège",
+      "short_melee": "Mêlée"
     },
     "pass": "Passer",
     "no_block": "Ne pas parer",
-    "siege_only": "Fortifié : seulement des attaques de siège",
-    "reduction_ranged": "Parade {block} ÷ 2 = {reduction}",
-    "reduction_melee": "Parade {block} = {reduction}",
+    "block": {
+      "reduced": "Votre parade {block} compte pour {reduction} : l'attaque passe de {attack} à {left}.",
+      "plain": "Votre parade {block} : l'attaque passe de {attack} à {left}.",
+      "full": "Votre parade {block} : attaque entièrement parée.",
+      "outcome": "Si vous validez : {damage} dégât(s) ; {name} pourra vous infliger jusqu'à {wounds} Blessure(s) (armure {armor}){units}.",
+      "outcome_units": ", ou blesser une de vos unités",
+      "outcome_melee": "En mêlée, {name} pourra aussi vous repousser ou voler un de vos artefacts (5).",
+      "no_damage": "Si vous validez : aucun dégât."
+    },
     "damage_left": "Dégâts à assigner : {damage}",
-    "target_hero": "Blesser {name} ({cost})",
-    "target_unit": "Blesser {unit} ({cost})",
-    "steal": "Voler {artifact} (5)",
-    "push": "Repousser : {terrain} ({cost})",
+    "target": {
+      "hero": "{name} (héros) : 1 Blessure · {cost}",
+      "unit": "{unit} : 1 Blessure · {cost}",
+      "artifact": "{artifact} : voler · 5",
+      "push": "Repousser : {place} · {cost}",
+      "done": "fait",
+      "hero_tip": "{cost} dégâts par Blessure (armure {armor}).",
+      "unit_tip": "Armure {armor}.",
+      "artifact_tip": "Volé : la carte passe dans votre défausse.",
+      "unit_resist_tip": "Armure {armor}, doublée : elle résiste à l'élément de l'attaque.",
+      "push_tip": "{name} va sur la case voisine : {place}. Le combat finit : vous l'emportez, +{fame} gloire."
+    },
     "end_damage": "Terminer ({left} perdu(s))",
     "effect_target": "{unit} de {name} ([[armor]]{armor})",
     "choose_target": "Cochez une unité de {name} dans Cibler",
@@ -2395,12 +2415,29 @@
     },
     "cancelled": "{unit} : attaque annulée (−{points})",
     "history": {
-      "attack": "{name} : {cards}, {total}",
-      "block": "{name} pare : {total}, reste {damage}",
+      "attended_full": "{name} choisit la défense complète",
+      "attended_partial": "{name} choisit la défense partielle",
+      "attack_ranged": "{name} attaque à distance : {points}",
+      "attack_melee": "{name} attaque : {points}",
+      "points": {
+        "physical": "{amount}",
+        "fire": "{amount} de feu",
+        "ice": "{amount} de glace",
+        "cold_fire": "{amount} de feu glacial"
+      },
       "pass": "{name} passe",
-      "wound": "{target} : 1 Blessure",
-      "steal": "{name} vole {artifact}",
-      "push": "Repoussé : {name}",
+      "double_pass_ranged": "{first} et {second} passent : fin des attaques à distance",
+      "double_pass_melee": "{first} et {second} passent : fin du combat, nul",
+      "no_block": "{name} ne pare pas : {damage} dégât(s)",
+      "block_reduced": "{name} pare {total}, qui compte pour {reduction} : reste {damage}",
+      "block_plain": "{name} pare {total} : reste {damage}",
+      "block_full": "{name} pare {total} : attaque entièrement parée",
+      "block_full_reduced": "{name} pare {total}, qui compte pour {reduction} : attaque entièrement parée",
+      "wound_hero": "{name} blesse {other} ({cost} dégâts) : 1 Blessure",
+      "wound_unit": "{name} blesse une unité de {other} : {unit} ({cost} dégâts)",
+      "steal": "{name} vole un artefact à {other} : {artifact} (5 dégâts)",
+      "push": "{name} repousse {other} : {place} ({cost} dégâts)",
+      "lost": "{lost} dégât(s) perdu(s)",
       "unit_armor": "{card} : {unit}, Armure {armor}",
       "unit_resistances": "{card} : {unit}, plus de résistances",
       "unit_change": "{card} : {unit}, {change}",
@@ -2409,7 +2446,42 @@
     },
     "outcome": {
       "win": "{name} l'emporte, +{fame} gloire",
-      "draw": "Nul : {name} revient sur sa case de départ"
+      "draw": "Nul : {name} revient sur sa case de départ",
+      "stay": "Nul : {name} reste sur la case, retraite forcée à la fin du tour"
+    },
+    "result": {
+      "win": "{name} l'emporte",
+      "draw": "Nul",
+      "fame": "{name} : +{fame} [[fame]]Gloire",
+      "wounds_none": "{name} : aucune Blessure",
+      "wounds_one": "{name} : 1 Blessure reçue",
+      "wounds_many": "{name} : {count} Blessures reçues",
+      "unit": "Unité blessée : {unit} ({name})",
+      "steal": "Artefact volé par {name} : {artifact}",
+      "push": "{name} part sur la case voisine : {place}",
+      "back": "{name} revient sur sa case de départ",
+      "stay": "{name} reste sur la case : retraite forcée à la fin du tour",
+      "keep": "{name} prend la forteresse de {other}",
+      "continue": "Continuer"
+    },
+    "aftermath": "Défense finie : vos soins et effets spéciaux, puis Finir le tour",
+    "action": {
+      "named": "{name} : {action}",
+      "attack_ranged": "attaquez à distance ou de siège, ou passez.",
+      "attack_siege": "attaquez de siège seulement ({other} est fortifié), ou passez.",
+      "attack_melee": "attaquez, ou passez.",
+      "block": "parez l'attaque de {other} ({attack}), ou ne parez pas.",
+      "damage_ranged": "assignez {damage} dégât(s) à {other} ou à ses unités.",
+      "damage_melee": "assignez {damage} dégât(s) : blessures, vol d'un artefact ou repousser."
+    },
+    "pass_end_ranged": "Passer (fin des attaques à distance)",
+    "pass_end_melee": "Passer (fin du combat : nul)",
+    "passed": "{name} a passé",
+    "fighter": {
+      "aggressor": "Agresseur",
+      "wounds": "Blessures reçues : {count}",
+      "hand": "Main : {count}",
+      "fame": "[[fame]]Gloire {fame} · niveau {level}"
     }
   }
 }

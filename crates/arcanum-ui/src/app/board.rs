@@ -238,7 +238,16 @@ impl IterArcanumApp {
         };
         // Spec #101 : l'appel commence quand des boutons de site apparaissent, figurine arrivée.
         input.site_call = self.site_call.update(&input);
-        let screen = board_screen(&input, &self.catalog);
+        let mut screen = board_screen(&input, &self.catalog);
+        // Spec #252 (C16) : les cases où repousser, en évidence sans être cliquables.
+        if let Some(duel) = game_screen.duel.as_ref().filter(|duel| duel.viewing_board) {
+            screen
+                .destination_marks
+                .extend(duel.push_hexes.iter().map(|&hex| crate::Hovered {
+                    hex,
+                    corners: crate::hex_corners(hex).map(|corner| camera.to_screen(area, corner)),
+                }));
+        }
         // L7 : au plus 30 images par seconde, et seulement avec le focus ; rien sans animations
         // (spec #5, C14).
         let animated = board_animated(&input);

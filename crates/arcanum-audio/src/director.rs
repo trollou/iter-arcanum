@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use arcanum_core::{PlayerEvent, PlayerId};
 
-use crate::cues::cue_of;
+use crate::cues::{Hearing, cue_of};
 use crate::{Ambience, AudioCommand, Cue, Fade, Music, Outcome, SoundCategory, SoundSituation};
 
 /// Effets différents joués au plus par image (C15).
@@ -42,6 +42,8 @@ pub struct AudioDirector {
     listener: PlayerId,
     /// Issue #209 : l'issue du combat de l'écran, pour le jingle de fin de combat.
     combat: Outcome,
+    /// Spec #252 (C33, C34) : plusieurs humains devant l'écran.
+    shared: bool,
 }
 
 impl AudioDirector {
@@ -57,12 +59,19 @@ impl AudioDirector {
             clicked: false,
             listener: PlayerId::SOLO,
             combat: Outcome::Victory,
+            shared: false,
         }
     }
 
     /// Spec #192 (C22) : le joueur dont l'écran montre la vue ; seuls ses effets sonnent.
     pub fn set_listener(&mut self, player: PlayerId) {
         self.listener = player;
+    }
+
+    /// Spec #252 (C34) : plusieurs humains devant l'écran, pour le jingle de fin d'un combat
+    /// entre joueurs.
+    pub fn set_shared_screen(&mut self, shared: bool) {
+        self.shared = shared;
     }
 
     /// Issue #209 : l'issue du combat de l'écran, lue dans la vue à chaque image : tous les
@@ -111,10 +120,17 @@ impl AudioDirector {
     /// l'ordre de la table (C13 à C15).
     fn cues(&mut self, situation: SoundSituation, events: &[PlayerEvent]) -> Vec<AudioCommand> {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
-        for (cue, count) in events
-            .iter()
-            .filter_map(|event| cue_of(event, situation, self.combat, self.listener))
-        {
+        for (cue, count) in events.iter().filter_map(|event| {
+            cue_of(
+                event,
+                situation,
+                self.combat,
+                Hearing {
+                    listener: self.listener,
+                    shared: self.shared,
+                },
+            )
+        }) {
             *heard.entry(cue).or_default() += count;
         }
         // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).

@@ -66,6 +66,7 @@ pub(super) fn tactic_window(
         title: catalog.format("tactic.choose_title", &[("time", &time)]),
         slots,
         take: PurchaseButton {
+            primary: false,
             card: None,
             label: catalog.text("tactic.take"),
             command: selected.map(|(_, index)| Command::Play(index)),
@@ -350,6 +351,7 @@ pub(super) fn preparation_window(
 
 fn purchase(label: String, command: Option<usize>) -> PurchaseButton {
     PurchaseButton {
+        primary: false,
         card: None,
         label,
         command: command.map(Command::Play),

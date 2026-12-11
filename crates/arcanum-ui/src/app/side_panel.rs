@@ -375,8 +375,19 @@ impl IterArcanumApp {
                         &self.catalog,
                     );
                     let label = rich_text(ui.style(), &button.label, &self.catalog);
+                    // Spec #252 (C39) : fond orangé, comme le bouton principal du combat.
+                    let widget = if button.primary {
+                        egui::Button::new(
+                            egui::RichText::new(&button.label)
+                                .strong()
+                                .color(egui::Color32::BLACK),
+                        )
+                        .fill(super::duel::OUTCOME)
+                    } else {
+                        egui::Button::new(label)
+                    };
                     let response = ui
-                        .add_enabled(button.command.is_some(), egui::Button::new(label))
+                        .add_enabled(button.command.is_some(), widget)
                         .on_hover_text(&hint)
                         .on_disabled_hover_text(&hint);
                     super::tutorial::mark_command(ui, button.command, response.rect);

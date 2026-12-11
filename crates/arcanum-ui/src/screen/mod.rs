@@ -60,11 +60,15 @@ use board_actions::board_action_buttons;
 use boost::*;
 use choices::*;
 pub use combat::*;
+use duel::attendance_window;
+pub(crate) use duel::duel_main_action;
 pub use duel::{
-    AttendanceOption, AttendanceWindow, DuelFighter, DuelScreen, duel_effect_targets,
-    duel_shown_actions,
+    AttendanceOption, AttendanceWindow, DuelAction, DuelFighter, DuelResult, DuelScreen,
+    DuelTargetRow, HistorySection, duel_effect_targets, duel_shown_actions,
 };
-use duel::{attendance_window, duel_screen};
+pub(crate) use duel::{
+    duel_aftermath, duel_screen, duel_screen_shown, hand_over_situation, history_since,
+};
 use dummy::*;
 pub use dummy::{
     DUMMY_FLIP_SECONDS, DummyFlip, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH,
@@ -317,6 +321,9 @@ pub struct GameScreen {
     pub attendance: Option<AttendanceWindow>,
     /// Spec #194 (C37 à C41) : la fenêtre du combat entre joueurs, à la place du plateau de jeu.
     pub duel: Option<DuelScreen>,
+    /// Spec #252 (C31) : « Défense finie : … », en tête du plateau du défenseur en défense
+    /// complète, après le résultat du combat.
+    pub duel_aftermath: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -851,6 +858,7 @@ pub fn game_screen(
         turn_order: turn_order_section(view, catalog),
         attendance: attendance_window(view, legal_actions, catalog),
         duel: duel_screen(view, legal_actions, catalog),
+        duel_aftermath: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

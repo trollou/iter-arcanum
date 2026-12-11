@@ -95,6 +95,7 @@ pub(super) fn purchase_buttons(
             });
         buttons.extend(deeds.map(|card| {
             PurchaseButton {
+                primary: false,
                 // Spec #20, C21 : la carte hors zone de l'action avancée.
                 card: Some(super::hand::window_card(card, catalog)),
                 label: catalog.format(
@@ -111,6 +112,7 @@ pub(super) fn purchase_buttons(
         }));
     }
     buttons.push(PurchaseButton {
+        primary: false,
         card: None,
         label: catalog.format("purchase.healing", &[("cost", &healing_cost.to_string())]),
         command: command(Action::BuyHealing),
@@ -133,6 +135,7 @@ fn city_purchases(
     // Spec #20, C22 : la carte hors zone d'une action avancée de l'offre ; rien pour une carte
     // cachée (dessus de la pioche, artefact, unité d'élite).
     let button = |label: String, wanted: Action, card: Option<OfferCardView>| PurchaseButton {
+        primary: false,
         card,
         label,
         command: legal_actions
@@ -350,6 +353,7 @@ fn spell_purchases(
                 .iter()
                 .any(|action| matches!(action, Action::BuySpell { card: c, .. } if *c == card));
             PurchaseButton {
+                primary: false,
                 // Spec #20, C22 : la carte hors zone du sort.
                 card: Some(super::hand::window_card(card, catalog)),
                 label: spell_label(card, catalog),

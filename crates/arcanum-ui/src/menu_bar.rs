@@ -1,7 +1,7 @@
 //! Barre de menu (spec 074) : le Menu des commandes de la partie, puis le scénario, la manche,
 //! les pioches de tuiles et le message de la dernière sauvegarde. Calculée sans egui.
 
-use arcanum_core::{PlayerView, TimeOfDay};
+use arcanum_core::{Attendance, PlayerView, TimeOfDay};
 use arcanum_i18n::Catalog;
 
 use crate::{Clock, Command, ControlButton, Controls, Icon, IconValue, Shortcut, shortcut_label};
@@ -78,6 +78,9 @@ pub struct TurnStep {
 pub struct TurnProgress {
     pub movement: TurnStep,
     pub action: TurnStep,
+    /// Spec #252 (C8) : le défenseur d'un combat entre joueurs voit la seule étape « Défense »
+    /// au lieu de « Mouvement › Action ».
+    pub defense: Option<TurnStep>,
     /// Les deux états, une ligne vide, puis la règle (C12).
     pub tooltip: String,
 }
@@ -229,6 +232,20 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
     } else {
         (TurnStepState::Current, "turn_progress.movement_current")
     };
+    if let Some((defense, tooltip)) = defense_step(view, catalog) {
+        return Some(TurnProgress {
+            movement: TurnStep {
+                label: catalog.text("turn_progress.movement"),
+                state: TurnStepState::Done,
+            },
+            action: TurnStep {
+                label: catalog.text("turn_progress.action"),
+                state: TurnStepState::Current,
+            },
+            defense: Some(defense),
+            tooltip,
+        });
+    }
     Some(TurnProgress {
         movement: TurnStep {
             label: catalog.text("turn_progress.movement"),
@@ -238,6 +255,7 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
             label: catalog.text("turn_progress.action"),
             state: action,
         },
+        defense: None,
         tooltip: format!(
             "{}\n{}\n\n{}",
             catalog.text(movement_key),
@@ -245,6 +263,33 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
             catalog.text("turn_progress.rule")
         ),
     })
+}
+
+/// Spec #252 (C8) : l'étape « Défense » du défenseur d'un combat entre joueurs, la défense
+/// choisie, pendant le combat et, en défense complète, jusqu'à sa fin de tour (MKUE p. 12, 3.a).
+fn defense_step(view: &PlayerView, catalog: &Catalog) -> Option<(TurnStep, String)> {
+    let duel = view.duel.as_ref()?;
+    let attendance = duel.attendance?;
+    let full = attendance == Attendance::Full;
+    if duel.defender != view.player || (duel.outcome.is_some() && !full) {
+        return None;
+    }
+    let tooltip = catalog.format(
+        if full {
+            "turn_progress.defense_full_tip"
+        } else {
+            "turn_progress.defense_partial_tip"
+        },
+        &[(
+            "name",
+            &crate::screen::display_name(view, duel.aggressor, catalog),
+        )],
+    );
+    let step = TurnStep {
+        label: catalog.text("turn_progress.defense"),
+        state: TurnStepState::Current,
+    };
+    Some((step, tooltip))
 }
 
 /// Les deux pioches ; vides toutes deux, les tuiles écartées encore révélables (spec 015, C7).

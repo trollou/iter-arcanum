@@ -163,6 +163,10 @@ fn turn_progress(ui: &mut egui::Ui, progress: &TurnProgress) {
     let response = ui
         .scope(|ui| {
             ui.spacing_mut().item_spacing.x = 4.0;
+            // Spec #252 (C8) : le défenseur ne voit que « Défense ».
+            if let Some(defense) = &progress.defense {
+                return step(ui, defense);
+            }
             let movement = step(ui, &progress.movement);
             let separator = ui.weak("›");
             let action = step(ui, &progress.action);

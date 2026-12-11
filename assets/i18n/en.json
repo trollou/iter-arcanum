@@ -64,6 +64,8 @@
       "rampaging": "You can't move here. It attacks if you move from one adjacent space to another; from an adjacent space, you can also challenge it.",
       "provokes": "Provokes: {enemies}",
       "assault": "⚔ Assault: Reputation −1, mandatory combat",
+      "player_combat": "⚔ Combat against {name} if you stop here",
+      "player_skipped": "{name} skips their next turn: forced withdrawal if you stop here",
       "defender_fortified": "[[fortified]]Fortified defender: siege only at range",
       "defender_fortified_twice": "Defender [[fortified]]fortified twice: no ranged attack",
       "adventure": {
@@ -1096,14 +1098,17 @@
   "hand_over": {
     "title": "{name}, your turn",
     "reveal": "Show my hand",
-    "hint": "Your hand stays hidden until then."
+    "hint": "Your hand stays hidden until then.",
+    "duel_attacked": "{name} attacks you: choose your defense.",
+    "duel": "Combat against {name}: {action}",
+    "duel_over": "Combat against {name}: over."
   },
   "turn_order": {
     "title": "Turn order",
     "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
-    "flipped": "Token flipped: skips their next turn"
+    "flipped": "Full defense: skips their next turn"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
@@ -1844,7 +1849,10 @@
     "action_current": "Action in progress",
     "action_done": "Action taken",
     "action_unavailable": "No action possible this turn",
-    "rule": "Movement comes before your action: starting it (combat, interaction, site) ends your movement."
+    "rule": "Movement comes before your action: starting it (combat, interaction, site) ends your movement.",
+    "defense": "Defense",
+    "defense_full_tip": "You are defending against {name}: this turn does not count as your turn.",
+    "defense_partial_tip": "You are defending against {name}."
   },
   "menu": {
     "title": "Menu",
@@ -2370,23 +2378,35 @@
     "partial_hint": "No Source die nor skill, except Motivation; no healing nor drawing afterwards. You will play your next turn.",
     "phase": {
       "ranged": "Ranged and siege attacks",
-      "melee": "Melee attacks"
-    },
-    "step": {
-      "attack": "{name} attacks",
-      "block": "{name} blocks",
-      "damage": "{name} assigns damage"
+      "melee": "Melee attacks",
+      "outcome": "Outcome",
+      "short_ranged": "Ranged and siege",
+      "short_melee": "Melee"
     },
     "pass": "Pass",
     "no_block": "Do not block",
-    "siege_only": "Fortified: siege attacks only",
-    "reduction_ranged": "Block {block} ÷ 2 = {reduction}",
-    "reduction_melee": "Block {block} = {reduction}",
+    "block": {
+      "reduced": "Your block {block} counts as {reduction}: the attack drops from {attack} to {left}.",
+      "plain": "Your block {block}: the attack drops from {attack} to {left}.",
+      "full": "Your block {block}: attack fully blocked.",
+      "outcome": "If you resolve: {damage} damage; {name} may deal you up to {wounds} Wound(s) (armor {armor}){units}.",
+      "outcome_units": ", or wound one of your units",
+      "outcome_melee": "In melee, {name} may also push you back or steal one of your artifacts (5).",
+      "no_damage": "If you resolve: no damage."
+    },
     "damage_left": "Damage to assign: {damage}",
-    "target_hero": "Wound {name} ({cost})",
-    "target_unit": "Wound {unit} ({cost})",
-    "steal": "Steal {artifact} (5)",
-    "push": "Push back: {terrain} ({cost})",
+    "target": {
+      "hero": "{name} (hero): 1 Wound · {cost}",
+      "unit": "{unit}: 1 Wound · {cost}",
+      "artifact": "{artifact}: steal · 5",
+      "push": "Push back: {place} · {cost}",
+      "done": "done",
+      "hero_tip": "{cost} damage per Wound (armor {armor}).",
+      "unit_tip": "Armor {armor}.",
+      "artifact_tip": "Stolen: the card goes to your discard pile.",
+      "unit_resist_tip": "Armor {armor}, doubled: it resists the attack's element.",
+      "push_tip": "{name} goes to the neighbouring space: {place}. The combat ends: you win, +{fame} fame."
+    },
     "end_damage": "Finish ({left} lost)",
     "effect_target": "{name}'s {unit} ([[armor]]{armor})",
     "choose_target": "Tick one of {name}'s units in Target",
@@ -2395,12 +2415,29 @@
     },
     "cancelled": "{unit}: attack cancelled (−{points})",
     "history": {
-      "attack": "{name}: {cards}, {total}",
-      "block": "{name} blocks: {total}, {damage} left",
+      "attended_full": "{name} chooses full defense",
+      "attended_partial": "{name} chooses partial defense",
+      "attack_ranged": "{name} attacks at range: {points}",
+      "attack_melee": "{name} attacks: {points}",
+      "points": {
+        "physical": "{amount}",
+        "fire": "{amount} fire",
+        "ice": "{amount} ice",
+        "cold_fire": "{amount} cold fire"
+      },
       "pass": "{name} passes",
-      "wound": "{target}: 1 Wound",
-      "steal": "{name} steals {artifact}",
-      "push": "Pushed back: {name}",
+      "double_pass_ranged": "{first} and {second} pass: end of ranged attacks",
+      "double_pass_melee": "{first} and {second} pass: end of the combat, draw",
+      "no_block": "{name} does not block: {damage} damage",
+      "block_reduced": "{name} blocks {total}, counting as {reduction}: {damage} left",
+      "block_plain": "{name} blocks {total}: {damage} left",
+      "block_full": "{name} blocks {total}: attack fully blocked",
+      "block_full_reduced": "{name} blocks {total}, counting as {reduction}: attack fully blocked",
+      "wound_hero": "{name} wounds {other} ({cost} damage): 1 Wound",
+      "wound_unit": "{name} wounds one of {other}'s units: {unit} ({cost} damage)",
+      "steal": "{name} steals an artifact from {other}: {artifact} (5 damage)",
+      "push": "{name} pushes {other} back: {place} ({cost} damage)",
+      "lost": "{lost} damage lost",
       "unit_armor": "{card}: {unit}, Armor {armor}",
       "unit_resistances": "{card}: {unit}, no resistances",
       "unit_change": "{card}: {unit}, {change}",
@@ -2409,7 +2446,42 @@
     },
     "outcome": {
       "win": "{name} wins, +{fame} fame",
-      "draw": "Draw: {name} goes back to their starting space"
+      "draw": "Draw: {name} goes back to their starting space",
+      "stay": "Draw: {name} stays on the space, forced withdrawal at the end of the turn"
+    },
+    "result": {
+      "win": "{name} wins",
+      "draw": "Draw",
+      "fame": "{name}: +{fame} [[fame]]Fame",
+      "wounds_none": "{name}: no Wound",
+      "wounds_one": "{name}: 1 Wound taken",
+      "wounds_many": "{name}: {count} Wounds taken",
+      "unit": "Unit wounded: {unit} ({name})",
+      "steal": "Artifact stolen by {name}: {artifact}",
+      "push": "{name} moves to the adjacent space: {place}",
+      "back": "{name} goes back to their starting space",
+      "stay": "{name} stays on the space: forced withdrawal at the end of the turn",
+      "keep": "{name} takes {other}'s keep",
+      "continue": "Continue"
+    },
+    "aftermath": "Defense over: your healing and special effects, then End turn",
+    "action": {
+      "named": "{name}: {action}",
+      "attack_ranged": "attack at range or with siege, or pass.",
+      "attack_siege": "siege attacks only ({other} is fortified), or pass.",
+      "attack_melee": "attack, or pass.",
+      "block": "block {other}'s attack ({attack}), or don't block.",
+      "damage_ranged": "assign {damage} damage to {other} or their units.",
+      "damage_melee": "assign {damage} damage: wounds, stealing an artifact or pushing back."
+    },
+    "pass_end_ranged": "Pass (end of ranged attacks)",
+    "pass_end_melee": "Pass (end of the combat: draw)",
+    "passed": "{name} passed",
+    "fighter": {
+      "aggressor": "Aggressor",
+      "wounds": "Wounds taken: {count}",
+      "hand": "Hand: {count}",
+      "fame": "[[fame]]Fame {fame} · level {level}"
     }
   }
 }

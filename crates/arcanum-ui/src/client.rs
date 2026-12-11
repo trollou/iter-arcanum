@@ -575,7 +575,17 @@ impl ClientSession {
     /// Spec 081 : la situation sonore de l'écran (C10, C11).
     pub fn sound_situation(&self) -> SoundSituation {
         let view = self.game.as_ref().map(GameSession::view);
-        situation_of(view.as_ref(), self.form.is_some())
+        let duel = self
+            .game
+            .as_ref()
+            .is_some_and(GameSession::duel_screen_shown);
+        situation_of(view.as_ref(), self.form.is_some(), duel)
+    }
+
+    /// Spec #252 (C34) : plusieurs humains devant l'écran, pour le jingle de fin d'un combat entre
+    /// joueurs.
+    pub fn shared_screen(&self) -> bool {
+        self.game.as_ref().is_some_and(GameSession::shared_screen)
     }
 
     /// Issue #209 : l'issue du combat de la vue, pour le jingle de fin de combat.

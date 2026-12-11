@@ -1787,6 +1787,22 @@ fn duel_melee() -> (Vec<Event>, RngPositions) {
     (events, rngs.positions())
 }
 
+/// `duel-nul` : défense complète, deux passes à distance ; en mêlée, Léa attaque d'une carte de
+/// côté, Sam ne pare pas, Léa laisse le dégât, puis Sam passe : Léa peut passer, le combat finit
+/// nul (spec #252, C4, C23).
+fn duel_draw() -> (Vec<Event>, RngPositions) {
+    let (mut events, mut rngs) = duel_setup(Hex::new(0, 0), DUEL_PLAIN, |_| Vec::new());
+    duel_engaged(&mut events, &mut rngs);
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    duel_sideways(&mut events, &mut rngs, arcanum_core::SidewaysEffect::Attack);
+    duel_action(&mut events, &mut rngs, Action::DeclareDuelAttack);
+    duel_action(&mut events, &mut rngs, Action::DeclareDuelBlock);
+    duel_action(&mut events, &mut rngs, Action::EndDuelDamage);
+    duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
+    (events, rngs.positions())
+}
+
 /// `duel-forteresse` : la campagne 3 en (2, 0) du réseau, sa forteresse (7, −5) conquise par Sam
 /// qui s'y tient ; Léa voisine (6, −5) y entre (Marche et Endurance de côté), l'attaque ; défense
 /// complète, Sam passe : Léa attaque, siège seul ; un jeton rouge pour Polyvalence renforcée.
@@ -3696,6 +3712,19 @@ fn prepared() -> Vec<Prepared> {
                 let duel = state.duel().expect("combat entre joueurs");
                 assert_eq!(duel.phase, arcanum_core::DuelPhase::Melee);
                 assert_eq!(duel.damage, 8);
+            },
+        },
+        Prepared {
+            // Spec #252 (C4, C23, C25) : Sam vient de passer en mêlée ; la passe de Léa finit nul.
+            name: "duel-nul",
+            rngs: Some(duel_draw().1),
+            events: duel_draw().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let duel = state.duel().expect("combat entre joueurs");
+                assert_eq!(duel.phase, arcanum_core::DuelPhase::Melee);
+                assert!(legal_actions(state, LEA).contains(&Action::PassDuelAttack));
             },
         },
         Prepared {
