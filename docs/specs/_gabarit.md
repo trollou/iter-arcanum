@@ -134,6 +134,11 @@ Avant de passer la spec « à valider », vérifier que chaque libellé proposé
   (issue privée 332, bilan de la spec 060 : le nombre de cartes sous Provisions n'avait pas de clé, `tactic.stored` est née au fil
   écran). À la rédaction, relire la section Interface point par point : un bouton, un titre, un compteur, une infobulle ou une
   ligne de bandeau sans clé est à ajouter ici.
+- **Tout texte cité dans un cas est formé à partir de sa clé** (issue #257, bilan de la spec #252 : trois fils de code ont dû noter un
+  écart entre l'exemple d'un cas et l'écran, « jusqu'à 1 Blessure(s) » contre « 1 Blessure », « Léa et Sam passent » alors qu'à
+  distance Sam passe le premier, un bandeau d'action au libellé différent). Un exemple de texte se compose avec la clé de la table
+  (ou d'un libellé déjà à l'écran, cité avec sa clé), ses paramètres réels (singulier, pluriel) et **l'ordre réel des événements** ;
+  à défaut, on cite la clé sans inventer le texte.
 
 ## Interface
 
