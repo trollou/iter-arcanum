@@ -67,6 +67,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Greatest City Conqueror | Le Conquérant de cités (+5, +2 à égalité) | `PlayerStanding::city_title` (spec #193) |
 | City points (leader, contributor) | Points de cités (Seigneur, contributeur) | `CityPoints` (spec #193) |
 | Line (on the Fame track) ; extra Fame for crossing it (Blitz) | Ligne de la piste de gloire ; Gloire de ligne | `Event::LineFameGained` (spec #193) |
+| Full Cooperation | Coopération totale | `ScenarioId::FullCooperation` (spec #198) |
+| Blitz Cooperation | Coopération éclair | `ScenarioId::BlitzCooperation` (spec #198) |
+| Team (all one team) ; ally, allied | Équipe ; allié | `Scenario::team` (spec #198) |
+| Team score | Score d'équipe | `TeamScore` (spec #198) |
+| Every player is a city leader (co-op) | Chaque joueur Seigneur d'une cité | `ConquestLine::EveryoneLeader` (spec #198) |
 | Scenario End | Fin du scénario | `ScenarioEnd` (`RoundLimit`, `CityRevealed`, `AllCitiesConquered`) |
 | (scenario) victorious / failed | Mission accomplie / échouée | partie « conquête » de `FinalScore` (spec 064) |
 | Unplayed Round | Manche non jouée | partie « conquête » de `FinalScore` (spec 064) |
