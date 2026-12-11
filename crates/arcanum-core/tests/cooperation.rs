@@ -678,3 +678,95 @@ fn enough_tactics_for_three_and_the_dummy() {
     assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
     assert_eq!(state.removed_tactics().len(), 4);
 }
+
+// --- Fin de la manche ---
+
+/// Les joueurs dont un tour commence dans ces événements, dans l'ordre.
+fn turns_started(events: &[Event]) -> Vec<PlayerId> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::TurnStarted { player, .. } => Some(*player),
+            _ => None,
+        })
+        .collect()
+}
+
+fn dummy_turns(events: &[Event]) -> usize {
+    events
+        .iter()
+        .filter(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+        .count()
+}
+
+// C14 — MKUE p. 6, 3 ; spec 061 : Max annonce, le fantôme joue son dernier tour, puis Sam et Léa.
+#[test]
+fn player_announcement_gives_dummy_a_last_turn() {
+    let state = end_turn(&c8().1);
+    assert_eq!(picker(&state), MAX);
+    let state = empty_deck(&state, MAX);
+    let events = events_of(&state, &Action::AnnounceEndOfRound);
+    assert_eq!(dummy_turns(&events), 1);
+    assert_eq!(turns_started(&events), [SAM]);
+    let mut state = events.iter().fold(state, apply);
+    let mut all = Vec::new();
+    while !state.is_round_over() {
+        let (events, after) = end_turn_events(&state);
+        all.extend(events);
+        state = after;
+    }
+    assert_eq!(dummy_turns(&all), 0);
+    assert_eq!(turns_started(&all), [LEA]);
+    assert!(all.contains(&Event::RoundEnded { round: 1 }));
+}
+
+/// C8, le deck du fantôme vidé par un tour posé.
+fn dummy_deck_empty(state: &GameState) -> GameState {
+    let cards = state.dummy().expect("un fantôme").deck().to_vec();
+    apply(state.clone(), &Event::DummyTurnPlayed { cards })
+}
+
+// C15, L3 — MKUE p. 15, *When it is the Dummy player's turn* : deck vide, il annonce ; chaque
+// joueur joue encore un tour, le fantôme plus aucun.
+#[test]
+fn dummy_announcement_gives_everyone_a_last_turn() {
+    let state = dummy_deck_empty(&end_turn(&c8().1));
+    let (events, state) = end_turn_events(&state);
+    assert!(events.contains(&Event::DummyAnnouncedEndOfRound));
+    assert_eq!(turns_started(&events), [SAM]);
+    // Annoncée par le fantôme : un joueur ne l'annonce plus.
+    let announcing = empty_deck(&state, SAM);
+    assert!(!legal_actions(&announcing, SAM).contains(&Action::AnnounceEndOfRound));
+    let mut state = state;
+    let mut all = Vec::new();
+    while !state.is_round_over() {
+        let (events, after) = end_turn_events(&state);
+        all.extend(events);
+        state = after;
+    }
+    assert_eq!(turns_started(&all), [LEA, MAX]);
+    assert_eq!(dummy_turns(&all), 0);
+    assert!(all.contains(&Event::RoundEnded { round: 1 }));
+}
+
+// C16 — spec #192 : la vue dit que le fantôme a annoncé et qui a joué son dernier tour.
+#[test]
+fn view_shows_dummy_announcement() {
+    let state = dummy_deck_empty(&end_turn(&c8().1));
+    let state = end_turn(&state);
+    let seen = arcanum_core::view(&state, SAM);
+    assert!(seen.dummy.as_ref().is_some_and(|dummy| dummy.announced));
+    assert_eq!(seen.round_announced_by, None);
+    let others = |seen: &arcanum_core::PlayerView, player| {
+        seen.opponents
+            .iter()
+            .find(|opponent| opponent.player == player)
+            .expect("un autre joueur")
+            .last_turn_played
+    };
+    assert!(!others(&seen, LEA) && !others(&seen, MAX));
+    let state = end_turn(&state);
+    let seen = arcanum_core::view(&state, LEA);
+    assert!(others(&seen, SAM));
+    assert!(!others(&seen, MAX));
+}
