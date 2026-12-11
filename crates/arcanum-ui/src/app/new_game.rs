@@ -477,7 +477,7 @@ impl IterArcanumApp {
     ) -> egui::Response {
         let text = RichText::new(&button.label).size(17.0);
         let widget = if primary {
-            egui::Button::new(text.strong().color(ON_GOLD)).fill(GOLD)
+            super::widgets::primary_button(text)
         } else {
             egui::Button::new(text)
         }
