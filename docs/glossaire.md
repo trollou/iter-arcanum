@@ -72,6 +72,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Team (all one team) ; ally, allied | Équipe ; allié | `Scenario::team` (spec #198) |
 | Team score | Score d'équipe | `TeamScore` (spec #198) |
 | Every player is a city leader (co-op) | Chaque joueur Seigneur d'une cité | `ConquestLine::EveryoneLeader` (spec #198) |
+| Cooperative City Assault | Assaut coopératif (de cité) | `CooperativeAssault` (spec #197) |
+| (the player who) initiates (a cooperative assault) | Initiateur | `CooperativeAssault::initiator` (spec #197) |
+| invite ; suitable Hero | Inviter ; héros invitable | `CooperativeAssaultOffer::partners` (spec #197) |
+| proposal ; distribute the quantity of enemies | Proposition ; répartition | `Action::ProposeCooperativeAssault` (spec #197) |
+| (a player's) portion of enemies | Part (des ennemis) | `CooperativeAssault::assigned` (spec #197) |
 | Scenario End | Fin du scénario | `ScenarioEnd` (`RoundLimit`, `CityRevealed`, `AllCitiesConquered`) |
 | (scenario) victorious / failed | Mission accomplie / échouée | partie « conquête » de `FinalScore` (spec 064) |
 | Unplayed Round | Manche non jouée | partie « conquête » de `FinalScore` (spec 064) |
