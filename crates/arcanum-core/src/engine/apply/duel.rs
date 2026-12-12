@@ -48,6 +48,9 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         Event::RoundOrderTokenFlippedBack { player } => {
             if let Some(p) = state.player_mut(player) {
                 p.round_order_flipped = false;
+                // Spec #197 (Compendium, *Time Bending* S8, S11) : le tour de Distorsion
+                // temporelle de l'invité se réduit à remettre son jeton face visible.
+                p.extra_turn_pending = false;
             }
             state.round_turns_due.retain(|id| *id != player);
             state.last_turns_due.retain(|id| *id != player);

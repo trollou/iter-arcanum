@@ -260,9 +260,12 @@ phase d'attaque, puis `EndCombat` joué.
 
 - **C28** — Léa (initiatrice) a annoncé Au bon moment pendant son tour d'assaut : après la fin de tour de Sam, Léa
   joue son tour en plus, puis le tour passé de Sam (`initiator_right_moment_after_all_turn_ends`) — *The Right
-  Moment* S2.
+  Moment* S2. Même ordre si Léa a lancé Distorsion temporelle
+  (`initiator_time_bending_after_all_turn_ends`) — *Time Bending* S11.
 - **C29** — Sam (invité) a Au bon moment et l'annonce pendant son assaut : son jeton se remet face visible aussitôt ;
-  à son prochain tour, il joue normalement (`invitee_right_moment_flips_token_back`) — *The Right Moment* S2.
+  à son prochain tour, il joue normalement (`invitee_right_moment_flips_token_back`) — *The Right Moment* S2. S'il a
+  lancé Distorsion temporelle, son jeton se remet face visible après sa fin de tour, sans pioche ni tour en plus
+  (`invitee_time_bending_flips_token_back`) — *Time Bending* S11.
 
 **Vue, sauvegarde**
 

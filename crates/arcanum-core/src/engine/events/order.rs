@@ -115,6 +115,15 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
         if !assault.turn_ends.is_empty() {
             return Vec::new();
         }
+        // Spec #197 (D3 ; Compendium, *Time Bending* S11) : le tour en plus de l'initiateur.
+        if state
+            .player(assault.initiator)
+            .is_some_and(|p| p.extra_turn_pending)
+        {
+            return vec![Event::ExtraTurnStarted {
+                player: assault.initiator,
+            }];
+        }
         return after_turn_of(state, assault.initiator, turn);
     }
     // Seule la prise d'une tactique (ou le choix qui la suit) ouvre un tour 1 ; la fin d'un tour
