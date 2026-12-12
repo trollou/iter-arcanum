@@ -11,6 +11,7 @@ use arcanum_core::{
     GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply, decide,
     legal_actions, new_game, pending_decision, view,
 };
+use arcanum_core::{RoundOrderFlip, opponent_flip};
 
 mod arene;
 
@@ -1263,4 +1264,56 @@ fn invitee_right_moment_flips_token_back() {
     let (events, state) = end_turn_events(&state);
     assert!(!turn_started(&events, SAM));
     assert_eq!(picker(&state), LEA);
+}
+
+// --- Vue, retour en arrière ---
+
+// C30 — la même vue pour tous pendant l'assaut ; la cause du jeton retourné.
+#[test]
+fn cooperative_assault_view_and_save() {
+    let state = proposed_by_max();
+    let expected = state.cooperative_assault().cloned();
+    assert!(expected.is_some());
+    for player in [LEA, SAM, MAX] {
+        assert_eq!(view(&state, player).cooperative_assault, expected);
+    }
+    let state = act(&act(&state, ACCEPT), ACCEPT);
+    let (_, state) = fight_all(&state);
+    let lea = view(&state, LEA);
+    assert_eq!(
+        lea.cooperative_assault.as_ref(),
+        state.cooperative_assault()
+    );
+    assert_eq!(
+        lea.round_order_flip,
+        Some(RoundOrderFlip::CooperativeAssault)
+    );
+    assert_eq!(
+        opponent_flip(&view(&state, MAX), SAM),
+        Some(RoundOrderFlip::CooperativeAssault)
+    );
+    assert_eq!(view(&state, MAX).round_order_flip, None);
+}
+
+// L9 — MKUE p. 5, 2 ; spec 024 : pas de retour avant la proposition, une réponse, le tirage ni
+// le passage à un autre participant.
+#[test]
+fn undo_stops_at_assault_milestones() {
+    for event in [
+        Event::CooperativeAssaultProposed {
+            initiator: LEA,
+            city: CITY,
+            shares: vec![(LEA, 2), (SAM, 1)],
+        },
+        Event::CooperativeAssaultAnswered {
+            player: SAM,
+            accept: true,
+        },
+        Event::CooperativeAssaultStarted { shares: Vec::new() },
+        Event::CooperativeAssaultTurn { player: SAM },
+        Event::CooperativeAssaultCombatsEnded,
+    ] {
+        assert!(event.blocks_undo(), "{event:?}");
+    }
+    assert!(!Event::CooperativeAssaultGivenUp { player: SAM }.blocks_undo());
 }

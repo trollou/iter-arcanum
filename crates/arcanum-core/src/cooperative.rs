@@ -104,6 +104,15 @@ impl CooperativeAssault {
     }
 }
 
+/// Spec #197 (C35) : pourquoi le jeton d'ordre du tour d'un joueur est retourné.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum RoundOrderFlip {
+    /// Défense complète d'un combat entre joueurs (spec #194).
+    FullDefense,
+    /// Invité d'un assaut coopératif.
+    CooperativeAssault,
+}
+
 /// Spec #197 (C2, C31, C32) : ce que le joueur peut proposer, pour sa vue.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CooperativeAssaultOffer {

@@ -61,7 +61,7 @@ pub use combat::{
 pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};
 pub use cooperative::{
-    CooperativeAssault, CooperativeAssaultOffer, CooperativeShare, CooperativeStage,
+    CooperativeAssault, CooperativeAssaultOffer, CooperativeShare, CooperativeStage, RoundOrderFlip,
 };
 pub use crystal::{CRYSTAL_LIMIT, Inventory, mine_color};
 pub use deck::DeedDeck;
@@ -127,5 +127,5 @@ pub use unit::{
 pub use view::ForcedWithdrawalPreview;
 pub use view::{
     DuelBlockView, DuelTargetView, DuelUnitView, DuelView, DummyView, OpponentView, PlayerView,
-    view,
+    opponent_flip, view,
 };
