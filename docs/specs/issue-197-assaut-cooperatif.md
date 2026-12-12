@@ -1,6 +1,6 @@
 # #197 — Assaut coopératif de cité
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-12)
 - Issue : #197 (Epic #196, milestone v0.5.0)
 - Dépend de : spec #198 (Coopération totale et éclair : `Scenario::team`, fantôme à plusieurs, derniers tours sans
   le fantôme ; **branche partie de `feature/198-scenarios-cooperatifs`**, pas encore fusionnée), #194 (jeton d'ordre
@@ -26,13 +26,13 @@ tous ses défenseurs sont vaincus.
 **Quand** (MKUE p. 13, 1 et 2)
 
 - **Scénarios** (p. 13, 1) : Coopération totale et éclair seulement (`Scenario::team`). La variante « en compétitif,
-  si les joueurs sont d'accord » est hors périmètre (Q1).
+  si les joueurs sont d'accord » est hors périmètre (D1).
 - **Conditions de l'initiateur** (p. 13, 2.a à 2.c ; Compendium, *Cities* S9) : la fin de la manche n'est pas
   annoncée (par un joueur ou le fantôme), les derniers tours de la partie ne sont pas lancés (`LastTurn`), il n'a pas
   encore fait l'action de son tour (`turn_action_taken` faux : il peut s'être déplacé), sa figurine est voisine d'une
   cité non conquise qui a encore des défenseurs, et aucun autre joueur n'est sur sa case. Il n'a pas besoin de carte
   autre qu'une Blessure en main (le livret ne le demande qu'aux invités).
-  La note de 2.c (proposer de loin grâce à Attaque souterraine) est hors périmètre (Q4).
+  La note de 2.c (proposer de loin grâce à Attaque souterraine) est hors périmètre (D4, issue #273).
 - **Héros invitables** (p. 13, 2.d ; *Cities* S10) : voisin de la cité, jeton d'ordre du tour face visible, au moins
   une carte autre qu'une Blessure en main. Peu importe qu'il ait déjà joué ce tour-ci de l'ordre du tour (*Cities*
   S16 : A, qui a joué, accepte). Il faut au moins un héros invitable.
@@ -99,12 +99,12 @@ tous ses défenseurs sont vaincus.
   l'initiateur est le conquérant (`LastTurnAnnounced`, spec #198 C22) ; les invités ont joué leur dernier tour
   d'avance : leur tour des derniers tours est passé (jeton retourné).
 
-**Tours en plus pendant l'assaut** (Q3)
+**Tours en plus pendant l'assaut** (D3)
 
 - **Au bon moment** (*The Right Moment*, tactique de Jour 6 : « Une fois ce Jour, pendant votre tour, vous pouvez
   annoncer que vous jouerez un autre tour juste après celui-ci ») et **Distorsion temporelle** (*Time Bending*, sort
   bleu renforcé : « à la fin de votre tour, reprenez en main les autres cartes jouées ce tour, sans piocher, et jouez
-  aussitôt un autre tour ») : proposition, suivre le compendium (*The Right Moment* S2, *Time Bending* S11) :
+  aussitôt un autre tour ») : on suit le compendium (*The Right Moment* S2, *Time Bending* S11) :
   - jouées par l'initiateur : son tour en plus commence après la fin de tour du dernier participant ;
   - jouées par un invité : son jeton d'ordre du tour se remet aussitôt face visible (Au bon moment) ou après sa fin
     de tour (Distorsion temporelle, qui garde ses cartes reprises en main) ; il jouera donc normalement son prochain
@@ -144,7 +144,7 @@ Données nouvelles dans l'état, en mots :
 | `MoveHero` / `FollowRoute` vers la cité (existent) | participant en cours : autre case que la cité (L7) | `HeroMoved`, `AssaultStarted`, `ReputationChanged(−1)`, ennemis errants provoqués, comme aujourd'hui |
 | `StartCombat` (existe) | — | `CombatStarted` avec **sa part** et ses ennemis errants seulement |
 | `EndCombat` (existe) | — | `CityShieldPlaced` de ses victoires ; participant suivant : `CooperativeAssaultTurn { player }` puis ses jetons du début du tour ; après le dernier : `CityConquered` ou un `HeroWithdrew` par participant, puis `CooperativeAssaultCombatsEnded` |
-| `GiveUpCooperativeAssault` (nouvelle, si Q2 retenue) | pas le participant en cours ; déjà entré dans la cité | `CooperativeAssaultGivenUp { player }`, puis comme la fin de son combat (sans Bouclier) |
+| `GiveUpCooperativeAssault` (nouvelle, D2) | pas le participant en cours ; déjà entré dans la cité | `CooperativeAssaultGivenUp { player }`, puis comme la fin de son combat (sans Bouclier) |
 | `EndTurn` (existe) | assauts pas finis ; pas le participant dont c'est la fin de tour | sa fin de tour ; après le dernier participant, `TurnStarted` du suivant de l'initiateur (ou tour du fantôme) |
 
 | Événement | Effet de `apply` | Révèle une information ? | Point de non-retour ? |
@@ -256,7 +256,7 @@ phase d'attaque, puis `EndCombat` joué.
   le fantôme, à partir du suivant de Max ; ceux de Sam et Léa sont passés (jeton retourné) ; Max joue le dernier, la
   partie finit (`last_city_by_cooperative_assault`) — *Cities* S17 ; spec #198 C22.
 
-**Tours en plus** (Q3)
+**Tours en plus** (D3)
 
 - **C28** — Léa (initiatrice) a annoncé Au bon moment pendant son tour d'assaut : après la fin de tour de Sam, Léa
   joue son tour en plus, puis le tour passé de Sam (`initiator_right_moment_after_all_turn_ends`) — *The Right
@@ -313,7 +313,7 @@ Trouvés par `grep -rn` à la rédaction (gabarit) ; liste à refaire au fil de 
 ## Cas limites et refus
 
 - **L1** — Proposer hors coopération (Conquête totale, solo, Première reconnaissance) : pas d'action légale, refusée
-  par `decide` (`no_cooperative_assault_outside_cooperation`) — Q1.
+  par `decide` (`no_cooperative_assault_outside_cooperation`) — D1.
 - **L2** — Fin de la manche annoncée (par Sam ou par le fantôme), ou derniers tours lancés : pas de proposition
   (`no_proposal_after_round_or_game_end_announced`) — p. 13, 2.a.
 - **L3** — Léa a déjà fait son action (combat, interaction) : pas de proposition
@@ -333,7 +333,7 @@ Trouvés par `grep -rn` à la rédaction (gabarit) ; liste à refaire au fil de 
   participant ; dans son propre assaut, chacun revient sur ses cartes jusqu'au début de son étape
   (`undo_stops_at_assault_milestones`) — MKUE p. 5, 2 ; spec 024.
 - **L10** — Un participant assommé dans son combat : comme aujourd'hui (spec 034), l'assaut continue avec le suivant.
-- **L11** — Participant qui ne peut pas payer l'entrée (Q2) : proposition, « Renoncer à l'assaut »
+- **L11** — Participant qui ne peut pas payer l'entrée (D2) : « Renoncer à l'assaut »
   (`GiveUpCooperativeAssault`) : il reste sur sa case, sans Réputation perdue ni combat ; sa part reste invaincue,
   donc la cité ne peut pas tomber ; l'assaut reste son action du tour (invité : jeton retourné quand même)
   (`participant_may_give_up_before_entering`).
@@ -435,7 +435,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de la branche :
   `cooperative.invitation`, les parts, `cooperative.accept_hint`, boutons `cooperative.accept` et `cooperative.refuse`
   (comme les boutons de la défense, spec #252 Q2).
 - **Refus** (C34, `PlayerView::cooperative_refusal`) : ligne dans le bandeau de l'initiateur.
-- **Assaut** (C36, `cooperative_assault`) : bandeaux de passage ; `cooperative.enter` et, si Q2 est retenue, le bouton
+- **Assaut** (C36, `cooperative_assault`) : bandeaux de passage ; `cooperative.enter` et le bouton
   `cooperative.give_up` (infobulle `cooperative.give_up_hint`) tant que le participant n'est pas entré ; puis l'écran
   de combat habituel, avec sa part seulement (C12, `PlayerView::combat`).
 - **Historique du combat** (C37) : la part en tête.
@@ -464,30 +464,25 @@ combat entre joueurs, qui n'ont pas de touche (`docs/raccourcis.md`).
 
 ## Hors périmètre
 
-- Assaut coopératif en compétitif « si les joueurs sont d'accord » (p. 13, 1) : Q1.
-- Proposer de loin grâce à Attaque souterraine (p. 13, 2.c, note) : Q4.
+- Assaut coopératif en compétitif « si les joueurs sont d'accord » (p. 13, 1) : D1.
+- Proposer de loin grâce à Attaque souterraine (p. 13, 2.c, note) : issue #273 (D4).
 - Assauts coopératifs contre Volkare et les chefs de faction (extensions).
 - Joueurs automatiques qui proposent ou répondent (v0.6.0).
 
 ## Questions ouvertes
 
-Chaque question a une proposition ; « toutes les propositions » suffit pour les valider.
+Aucune.
 
-- **Q1 — Compétitif.** Le livret permet l'assaut coopératif en compétitif si les joueurs sont d'accord (p. 13, 1).
-  **Proposition** : coopération seulement dans cette spec ; pas d'issue tant que personne ne le demande (le
-  raffinage de l'Epic #30 l'avait écarté pour la même raison).
-- **Q2 — Participant qui ne peut pas entrer.** Le livret oblige à entrer (6.c) mais un invité n'a besoin que d'une
-  carte non-Blessure, qui ne donne qu'1 point de déplacement de côté pour une entrée à 2. **Proposition** : bouton
-  « Renoncer à l'assaut » avant l'entrée (L11) : sa part reste invaincue, la cité ne tombe pas, ni combat ni
-  Réputation perdue, son tour reste perdu. Autre choix : refuser d'inviter un héros qui ne peut pas payer l'entrée
-  (calcul de tout ce que sa main permet : plus lourd et moins lisible).
-- **Q3 — Au bon moment et Distorsion temporelle pendant l'assaut.** **Proposition** : suivre le compendium (*The
-  Right Moment* S2, *Time Bending* S11), règle ci-dessus et C28, C29. Autre choix : les interdire aux invités
-  pendant l'assaut (plus simple, contraire au compendium).
-- **Q4 — Attaque souterraine.** Le livret permet de proposer depuis une case non voisine si l'on peut atteindre la
-  cité avec Attaque souterraine (*Underground Attack*, effet renforcé de Voyage souterrain : « jusqu'à 3 cases
-  révélées, finir sur un site fortifié, c'est un assaut ; ignorez les fortifications du site »). **Proposition** :
-  hors périmètre, issue `question ouverte` + `réservé` après la validation ; on peut toujours l'utiliser pour entrer
-  depuis une case voisine.
-- **Q5 — Découpage.** **Proposition** : Effort High (celui de l'issue), deux fils de code : moteur et persistance
-  (C1 à C30), puis écran (C31 à C38), parties préparées, vérification à l'œil et docs.
+## Décisions (Mathieu, 2026-12-12 ; spec validée le même jour, toutes les propositions retenues)
+
+- **D1 — Scénarios** : Coopération totale et éclair seulement ; pas d'assaut coopératif en compétitif « si les
+  joueurs sont d'accord », ni d'issue tant que personne ne le demande.
+- **D2 — Participant qui ne peut pas entrer** : bouton « Renoncer à l'assaut » avant l'entrée (L11) : sa part reste
+  invaincue, la cité ne tombe pas, ni combat ni Réputation perdue, son tour reste perdu.
+- **D3 — Au bon moment et Distorsion temporelle** : on suit le compendium (*The Right Moment* S2, *Time Bending*
+  S11) : tour en plus de l'initiateur après toutes les fins de tour ; jeton de l'invité remis face visible (C28,
+  C29).
+- **D4 — Attaque souterraine** : proposer de loin est hors périmètre, reporté à l'issue #273 (`question ouverte`,
+  `réservé`) ; le sort reste utilisable pour entrer depuis une case voisine.
+- **D5 — Découpage** : Effort High, deux fils de code : moteur et persistance (C1 à C30, L1 à L12), puis écran (C31
+  à C38), parties préparées, vérification à l'œil et docs.
