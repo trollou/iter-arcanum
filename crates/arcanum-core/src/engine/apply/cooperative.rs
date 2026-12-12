@@ -46,6 +46,13 @@ pub(super) fn cooperative_event(state: &mut GameState, event: &Event) {
                 start_turn(p);
             }
         }
+        // MKUE p. 13, 8 : les fins de tour, dans l'ordre des assauts.
+        Event::CooperativeAssaultCombatsEnded => {
+            if let Some(assault) = state.cooperative_assault.as_mut() {
+                assault.stage = CooperativeStage::TurnEnds;
+                assault.turn_ends = assault.participants().collect();
+            }
+        }
         // D2 : l'assaut reste son action du tour.
         Event::CooperativeAssaultGivenUp { player } => {
             if let Some(assault) = state.cooperative_assault.as_mut() {
@@ -56,6 +63,26 @@ pub(super) fn cooperative_event(state: &mut GameState, event: &Event) {
                 p.move_points = 0;
                 p.influence_points = 0;
             }
+        }
+        _ => {}
+    }
+}
+
+/// Spec #197 : la fin de tour de `player` faite ; l'assaut fini au tour suivant (ou à la fin de la
+/// manche, de la partie).
+pub(super) fn cooperative_turn_events(state: &mut GameState, event: &Event) {
+    let Some(assault) = state.cooperative_assault.as_mut() else {
+        return;
+    };
+    match event {
+        Event::TurnEnded { player } => assault.turn_ends.retain(|id| id != player),
+        Event::TurnStarted { .. }
+        | Event::ExtraTurnStarted { .. }
+        | Event::RoundEnded { .. }
+        | Event::GameEnded { .. }
+            if assault.stage == CooperativeStage::TurnEnds && assault.turn_ends.is_empty() =>
+        {
+            state.cooperative_assault = None;
         }
         _ => {}
     }

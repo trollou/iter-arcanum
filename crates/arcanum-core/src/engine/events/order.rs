@@ -106,6 +106,17 @@ pub(in crate::engine) fn with_turn_order(
 
 /// Ce qui remplace le `TurnStarted { player, turn }` produit comme en solo.
 fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
+    // Spec #197 (MKUE p. 13, 8 ; *Cities* S16) : après une fin de tour de l'assaut coopératif, la
+    // suivante ; après la dernière, le tour qui suit celui de l'initiateur.
+    if let Some(assault) = &state.cooperative_assault
+        && assault.stage == crate::CooperativeStage::TurnEnds
+        && assault.involves(player)
+    {
+        if !assault.turn_ends.is_empty() {
+            return Vec::new();
+        }
+        return after_turn_of(state, assault.initiator, turn);
+    }
     // Seule la prise d'une tactique (ou le choix qui la suit) ouvre un tour 1 ; la fin d'un tour
     // ouvre le tour suivant de la manche.
     if turn == 1 {
@@ -145,6 +156,11 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
         });
         return events;
     }
+    after_turn_of(state, player, turn)
+}
+
+/// Le tour qui suit celui de `player` : son tour de plus d'Au bon moment, ou le suivant.
+fn after_turn_of(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
     let right_moment = state
         .player(player)
         .and_then(|p| p.tactic.as_ref())

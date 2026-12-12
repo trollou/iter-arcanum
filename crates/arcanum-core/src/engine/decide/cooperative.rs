@@ -76,10 +76,42 @@ pub(super) fn cooperative_next(state: &GameState) -> Vec<Event> {
     let Some(assault) = state.cooperative_assault.as_ref() else {
         return Vec::new();
     };
-    match assault.shares.get(assault.current + 1) {
-        Some(next) => vec![Event::CooperativeAssaultTurn {
+    if let Some(next) = assault.shares.get(assault.current + 1) {
+        return vec![Event::CooperativeAssaultTurn {
             player: next.player,
-        }],
-        None => Vec::new(),
+        }];
     }
+    let city = assault.city;
+    let mut events = Vec::new();
+    if state.has_enemy_token(city) {
+        // MKUE p. 13, 7.a ; Compendium, *Cities* S1 : chacun revient sur sa case d'entrée.
+        events.extend(assault.participants().filter_map(|player| {
+            let entered = state
+                .assault(player)
+                .filter(|entered| entered.site == city)?;
+            Some(Event::HeroWithdrew {
+                player,
+                from: city,
+                to: entered.from,
+            })
+        }));
+    } else {
+        // MKUE p. 13, 7 ; *Cities* S3 : le Seigneur, le plus de Boucliers, le premier posé à
+        // égalité ; *Cities* S17 : l'initiateur est le conquérant.
+        let shields = state
+            .city(city)
+            .map(|city| city.shields.clone())
+            .unwrap_or_default();
+        events.push(Event::CityConquered {
+            hex: city,
+            leader: crate::CityState::leader_of(&shields).unwrap_or(assault.initiator),
+        });
+        events.extend(crate::game_end::conquest_last_turn(
+            state,
+            assault.initiator,
+            &events,
+        ));
+    }
+    events.push(Event::CooperativeAssaultCombatsEnded);
+    events
 }

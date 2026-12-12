@@ -188,7 +188,17 @@ pub(super) fn cooperative_available_actions(
             }
             Some(before_entering(state, player, p, assault.city))
         }
-        CooperativeStage::TurnEnds => None,
+        // MKUE p. 13, 8 : soins, effets spéciaux et fin de tour, chacun à son tour.
+        CooperativeStage::TurnEnds => Some(if assault.turn_ends.first() == Some(&player) {
+            let mut actions = card_actions(state, player);
+            actions.extend(unit_actions(state, player));
+            actions.extend(skill_actions(state, player));
+            actions.extend(healing_actions(state, player));
+            actions.extend(end_turn_actions(state, player));
+            actions
+        } else {
+            Vec::new()
+        }),
     }
 }
 
