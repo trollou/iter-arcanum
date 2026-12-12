@@ -17,8 +17,20 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         } => started(state, aggressor, defender, hex, from),
         Event::DuelAttended { player, full } => attended(state, player, full),
         Event::RoundOrderTokenFlipped { player } => {
+            // Spec #197 (C35) : retourné par l'accord d'un assaut coopératif, ou par une défense
+            // complète.
+            let cause = if state
+                .cooperative_assault
+                .as_ref()
+                .is_some_and(|assault| assault.involves(player))
+            {
+                crate::RoundOrderFlip::CooperativeAssault
+            } else {
+                crate::RoundOrderFlip::FullDefense
+            };
             if let Some(p) = state.player_mut(player) {
                 p.round_order_flipped = true;
+                p.round_order_flip = Some(cause);
             }
         }
         Event::DuelAttackDeclared { attacker, points } => attack_declared(state, attacker, points),

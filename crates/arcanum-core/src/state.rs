@@ -97,6 +97,8 @@ pub(crate) struct PlayerState {
     /// Spec #194 (MKUE p. 12, 3.a) : jeton d'ordre du tour retourné par une défense complète ;
     /// levé par son tour passé ou la fin de la manche.
     pub(crate) round_order_flipped: bool,
+    /// Spec #197 (C35) : la cause du jeton retourné.
+    pub(crate) round_order_flip: Option<crate::RoundOrderFlip>,
     pub(crate) deck: DeedDeck,
     pub(crate) hand: Vec<CardId>,
     pub(crate) figure: Option<Hex>,
@@ -1066,6 +1068,13 @@ impl GameState {
             .as_ref()
             .filter(|assault| assault.current_participant() == Some(player))
             .map(|assault| assault.city)
+    }
+
+    /// Spec #197 (C35) : la cause du jeton d'ordre du tour retourné de `player` ; public.
+    pub fn round_order_flip(&self, player: PlayerId) -> Option<crate::RoundOrderFlip> {
+        self.player(player)
+            .filter(|p| p.round_order_flipped)
+            .and_then(|p| p.round_order_flip)
     }
 
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.

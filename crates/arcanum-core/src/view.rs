@@ -695,8 +695,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         cooperative_refusal: state
             .cooperative_refusal()
             .filter(|_| player == state.active_player()),
-        cooperative_assault: None,
-        round_order_flip: None,
+        cooperative_assault: state.cooperative_assault().cloned(),
+        round_order_flip: state.round_order_flip(player),
     }
 }
 
@@ -804,7 +804,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             discard_size: state.discard_pile(other).len(),
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
-            round_order_flip: None,
+            round_order_flip: state.round_order_flip(other),
         })
         .collect()
 }
