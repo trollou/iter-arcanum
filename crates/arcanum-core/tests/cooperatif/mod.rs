@@ -37,6 +37,10 @@ pub const GARRISON: [EnemyColor; 3] = [EnemyColor::Violet, EnemyColor::Violet, E
 pub fn config(scenario: Scenario, players: usize) -> GameConfig {
     GameConfig {
         heroes: HEROES[..players].to_vec(),
+        player_names: ["Léa", "Sam", "Max"][..players]
+            .iter()
+            .map(|name| name.to_string())
+            .collect(),
         ..GameConfig::solo(7, scenario, Hero::Arythea)
     }
 }

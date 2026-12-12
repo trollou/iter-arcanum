@@ -66,6 +66,15 @@ pub enum Command {
         card: CardId,
         option: u8,
     },
+    /// Spec #197 (C32) : ouvrir la fenêtre de proposition d'un assaut coopératif.
+    OpenCooperativeProposal,
+    /// Inviter ou non le partenaire de cette ligne de la fenêtre.
+    ToggleCooperativeInvite(u8),
+    /// Un ennemi de plus ou de moins pour cette ligne de la fenêtre.
+    ChangeCooperativeCount {
+        row: u8,
+        more: bool,
+    },
     /// Quitter le mode choix ou le mode fin du tour sans rien jouer.
     CancelChoice,
     /// Passer en mode fin du tour (spec 016).
@@ -273,6 +282,8 @@ pub enum ScreenMode {
     /// Confirmation de l'entrée dans un site d'aventure : le jeton tiré empêche le retour
     /// (spec 044, C40).
     ConfirmingAdventure,
+    /// Spec #197 (C32) : la fenêtre de proposition d'un assaut coopératif et sa répartition.
+    ProposingCooperativeAssault(super::CooperativeDraft),
     /// Fenêtre de l'offrande à l'autel : le choix du paiement (spec 045, C34).
     PayingTribute,
     /// Entraînement, Don pour la magie : la carte à détruire, la carte d'offre, puis le mana

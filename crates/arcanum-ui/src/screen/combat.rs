@@ -49,6 +49,8 @@ pub struct CombatScreen {
     pub units_excluded: Option<String>,
     /// « Règles de Nuit : le mana or ne paie rien », au donjon et au tombeau (spec 044, C44).
     pub night_rules: Option<String>,
+    /// Spec #197 (C37) : « Assaut coopératif : votre part, … », en tête du combat.
+    pub cooperative_share: Option<String>,
 }
 
 /// « Rôdeurs : 4 dégâts à assigner », et un bouton par destination possible (spec 042).
@@ -350,6 +352,7 @@ pub fn combat_screen(
         units_excluded: (view.burning.is_some() || night_site)
             .then(|| catalog.text("burn.no_units")),
         night_rules: night_site.then(|| catalog.text("combat.night_rules")),
+        cooperative_share: super::share_line(view, catalog),
     })
 }
 

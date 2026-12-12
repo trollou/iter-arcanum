@@ -1362,6 +1362,9 @@ impl GameSession {
                 }
                 self.mode = ScreenMode::Meditating(picked);
             }
+            Command::OpenCooperativeProposal
+            | Command::ToggleCooperativeInvite(_)
+            | Command::ChangeCooperativeCount { .. } => {}
             Command::CancelChoice => self.mode = ScreenMode::Normal,
             Command::OpenEndTurn => {
                 if self.can_end_turn() {
