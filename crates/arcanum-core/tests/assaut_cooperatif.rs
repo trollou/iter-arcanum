@@ -1266,6 +1266,67 @@ fn invitee_right_moment_flips_token_back() {
     assert_eq!(picker(&state), LEA);
 }
 
+/// Distorsion temporelle lancée par `player` : posée comme son effet de fin de tour (spec 057),
+/// sans carte reprise en main.
+fn time_bent(state: &GameState, player: PlayerId) -> GameState {
+    apply(
+        state.clone(),
+        &Event::CardsReturnedToHand {
+            player,
+            cards: Vec::new(),
+        },
+    )
+}
+
+fn extra_turn_started(events: &[Event], player: PlayerId) -> bool {
+    events.contains(&Event::ExtraTurnStarted { player })
+}
+
+// C28 (Distorsion temporelle) — Compendium, *Time Bending* S11 : lancée par l'initiatrice, son
+// tour en plus vient après la fin de tour du dernier participant, puis le tour passé de Sam.
+#[test]
+fn initiator_time_bending_after_all_turn_ends() {
+    let (_, state) = fight_all(&accepted_two());
+    let (_, state) = fight_all(&state);
+    let state = time_bent(&state, LEA);
+    let (events, state) = end_turn_events(&state);
+    assert!(!extra_turn_started(&events, LEA), "{events:?}");
+    assert!(!turn_started(&events, LEA));
+    assert_eq!(picker(&state), SAM);
+    let (events, state) = end_turn_events(&state);
+    assert!(extra_turn_started(&events, LEA), "{events:?}");
+    assert!(!events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+    assert_eq!(picker(&state), LEA);
+    let (events, _) = end_turn_events(&state);
+    assert!(events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+}
+
+// C29 (Distorsion temporelle) — Compendium, *Time Bending* S11 : lancée par l'invité, son jeton se
+// remet face visible après sa fin de tour, sans tour en plus ni pioche ; il joue normalement son
+// prochain tour avec les cartes reprises en main.
+#[test]
+fn invitee_time_bending_flips_token_back() {
+    let (_, state) = fight_all(&sam_to_attack());
+    let (_, state) = end_turn_events(&state);
+    assert_eq!(picker(&state), SAM);
+    let state = time_bent(&state, SAM);
+    let (events, state) = end_turn_events(&state);
+    assert!(!extra_turn_started(&events, SAM), "{events:?}");
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::CardDrawn { player, .. } if *player == SAM)),
+        "{events:?}"
+    );
+    assert!(events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+    assert!(turn_started(&events, SAM));
+    assert_eq!(picker(&state), SAM);
+    // Son tour normal, sans tour en plus après lui.
+    let (events, state) = end_turn_events(&state);
+    assert!(!extra_turn_started(&events, SAM), "{events:?}");
+    assert_eq!(picker(&state), LEA);
+}
+
 // --- Vue, retour en arrière ---
 
 // C30 — la même vue pour tous pendant l'assaut ; la cause du jeton retourné.
