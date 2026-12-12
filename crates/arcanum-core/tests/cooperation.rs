@@ -12,7 +12,7 @@ use arcanum_core::{
     TacticRule, TileDeckRecipe, TileId, TileKind, apply, decide, new_game, pending_decision,
 };
 use arcanum_core::{BasicColor, CardPlay, Columns, GameContent, Reputation, Tactic, TurnSeat};
-use arcanum_core::legal_actions;
+use arcanum_core::{Feature, Hex, Site, TilePosition, legal_actions};
 
 use Hero::*;
 
@@ -769,4 +769,171 @@ fn view_shows_dummy_announcement() {
     let seen = arcanum_core::view(&state, LEA);
     assert!(others(&seen, SAM));
     assert!(!others(&seen, MAX));
+}
+
+// --- Règles d'équipe ---
+
+/// État posé : la figurine de `player` sur `to`.
+fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    let from = state.figure(player).expect("figurine");
+    apply(
+        state.clone(),
+        &Event::HeroMoved {
+            player,
+            from,
+            to,
+            cost: 0,
+        },
+    )
+}
+
+/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
+fn move_points(state: &GameState, count: usize) -> GameState {
+    let player = picker(state);
+    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(arcanum_core::SidewaysEffect::Move),
+            },
+        )
+    })
+}
+
+/// La forteresse de la campagne 3 posée en 2A, et sa plaine voisine (comme `arene`).
+const KEEP_POSITION: TilePosition = TilePosition::from_lattice(2, 0);
+const KEEP: Hex = Hex::new(7, -5);
+const NEAR_KEEP: Hex = Hex::new(6, -5);
+/// L'emplacement d'une autre forteresse, celle de la campagne 9.
+const FAR_KEEP_POSITION: TilePosition = TilePosition::from_lattice(0, 2);
+
+fn keep_in(state: &GameState, position: TilePosition) -> Hex {
+    position
+        .hexes()
+        .into_iter()
+        .find(|&hex| {
+            state.map().space(hex).and_then(|space| space.feature)
+                == Some(Feature::Site(Site::Keep))
+        })
+        .expect("une forteresse sur la tuile")
+}
+
+/// Coopération totale à 3, tactiques choisies, d'une graine qui n'a révélé ni la campagne 3 ni
+/// la 9 ; elles sont posées en 2A et en 0-2, la forteresse de la 3 à Léa.
+fn keeps() -> GameState {
+    let config = (7..)
+        .map(|seed| config(Scenario::full_cooperation(), 3, seed))
+        .find(|config| {
+            let events = new_game(config, &mut config.rngs());
+            !tile_deck(&events)[..3]
+                .iter()
+                .any(|tile| matches!(tile, TileId::Countryside(3 | 9)))
+        })
+        .expect("une graine");
+    let (_, state) = start_with(&config);
+    let state = choose_tactics(&state);
+    let events = [
+        Event::TileRevealed {
+            tile: TileId::Countryside(3),
+            position: KEEP_POSITION,
+        },
+        Event::TileRevealed {
+            tile: TileId::Countryside(9),
+            position: FAR_KEEP_POSITION,
+        },
+        Event::SiteConquered {
+            player: LEA,
+            hex: KEEP,
+        },
+    ];
+    events.iter().fold(state, apply)
+}
+
+/// `keeps`, le joueur dont c'est le tour (pas Léa) à côté de la forteresse de Léa, et Léa loin.
+fn next_to_lea_keep() -> (PlayerId, GameState) {
+    let mut state = keeps();
+    while picker(&state) == LEA {
+        state = end_turn(&state);
+    }
+    let player = picker(&state);
+    let state = placed(&state, player, NEAR_KEEP);
+    (player, empty_deck(&state, player))
+}
+
+// C17 — MKUE p. 15, *Team Rules* ; comme spec #191 : pas de combat, la retraite forcée.
+#[test]
+fn ally_on_same_space_withdraws() {
+    let (_, state) = start(Scenario::full_cooperation(), 2);
+    let state = choose_tactics(&state);
+    let first = picker(&state);
+    let other = if first == LEA { SAM } else { LEA };
+    let state = move_points(&state, 2);
+    let target = legal_actions(&state, first)
+        .into_iter()
+        .find_map(|action| match action {
+            Action::MoveHero { to }
+                if state.map().space(to).is_some_and(|space| space.feature.is_none()) =>
+            {
+                Some(to)
+            }
+            _ => None,
+        })
+        .expect("une case sans site à portée");
+    let state = placed(&state, other, target);
+    let state = act(&state, Action::MoveHero { to: target });
+    assert!(!legal_actions(&state, first)
+        .iter()
+        .any(|action| matches!(action, Action::AttackPlayer { .. })));
+    let end = legal_actions(&state, first)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    assert!(events_of(&state, &end).iter().any(
+        |event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first)
+    ));
+}
+
+// C18 — Compendium, *Scenarios* S9 ; carte *Keep* : la forteresse vide d'un allié s'ouvre à lui.
+#[test]
+fn ally_enters_and_recruits_in_allied_keep() {
+    let (player, state) = next_to_lea_keep();
+    let state = move_points(&state, 3);
+    let events = events_of(&state, &Action::MoveHero { to: KEEP });
+    assert!(events.iter().any(|event| matches!(event, Event::HeroMoved { to: KEEP, .. })));
+    assert!(!events.iter().any(|event| matches!(
+        event,
+        Event::AssaultStarted { .. }
+            | Event::ReputationChanged { .. }
+            | Event::DefenderPlaced { .. }
+    )));
+    let state = events.iter().fold(state, apply);
+    assert!(state.combat(player).is_none());
+    assert!(legal_actions(&state, player).contains(&Action::Interact));
+}
+
+// C19 — spec #191, D3 : Léa dans sa forteresse, l'allié n'y entre pas.
+#[test]
+fn allied_keep_with_ally_refused() {
+    let (player, state) = next_to_lea_keep();
+    let state = placed(&state, LEA, KEEP);
+    let state = move_points(&state, 3);
+    assert!(decide(&state, player, &Action::MoveHero { to: KEEP }, &mut GameRngs::new(0)).is_err());
+}
+
+// C20 — MKUE p. 15, *Team Rules* ; Compendium, *Scenarios* S9 : à côté de la forteresse d'un
+// allié, +1 par forteresse qu'on possède soi-même.
+#[test]
+fn allied_keep_hand_bonus_counts_own_keeps() {
+    let state = keeps();
+    let far = keep_in(&state, FAR_KEEP_POSITION);
+    let state = apply(state, &Event::SiteConquered { player: SAM, hex: far });
+    let state = placed(&placed(&state, SAM, NEAR_KEEP), MAX, NEAR_KEEP);
+    assert_eq!(state.keep_hand_bonus(SAM), 1);
+    assert_eq!(state.keep_hand_bonus(MAX), 0);
+    // Léa, loin de toute forteresse : rien ; à côté de la sienne : +1.
+    assert_eq!(state.keep_hand_bonus(LEA), 0);
+    let state = placed(&state, LEA, NEAR_KEEP);
+    assert_eq!(state.keep_hand_bonus(LEA), 1);
 }
