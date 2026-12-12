@@ -56,6 +56,8 @@ pub(super) fn tactic_window(
                         "tactic.taken_by",
                         &[("name", &super::display_name(view, player, catalog))],
                     )),
+                    // Issue #269 : le joueur fantôme aussi.
+                    TacticSlot::Dummy => Some(catalog.text("tactic.taken_by_dummy")),
                     _ => None,
                 },
             }),
