@@ -374,6 +374,8 @@ ponctuation courante.
 | `cooperative.you` | Vous | You |
 | `cooperative.invite` | Inviter | Invite |
 | `cooperative.enemies` | Ennemis | Enemies |
+| `cooperative.fewer` | − | − |
+| `cooperative.more` | + | + |
 | `cooperative.total_hint` | Donnez au moins un ennemi à chacun, {count} en tout. | Give everyone at least one enemy, {count} in total. |
 | `cooperative.rules_hint` | Les invités qui acceptent jouent leur prochain tour maintenant, et le passeront. Les ennemis de chacun sont tirés au hasard. | Invitees who accept play their next turn now and will skip it. Each player's enemies are drawn at random. |
 | `cooperative.send` | Proposer | Propose |

@@ -1362,9 +1362,24 @@ impl GameSession {
                 }
                 self.mode = ScreenMode::Meditating(picked);
             }
-            Command::OpenCooperativeProposal
-            | Command::ToggleCooperativeInvite(_)
-            | Command::ChangeCooperativeCount { .. } => {}
+            // Spec #197 (C32) : la fenêtre de proposition et sa répartition.
+            Command::OpenCooperativeProposal => {
+                if let Some(offer) = self.view().cooperative_assault_offer {
+                    self.mode = ScreenMode::ProposingCooperativeAssault(
+                        crate::CooperativeDraft::new(&offer),
+                    );
+                }
+            }
+            Command::ToggleCooperativeInvite(row) => {
+                if let ScreenMode::ProposingCooperativeAssault(draft) = &mut self.mode {
+                    draft.toggle(usize::from(row));
+                }
+            }
+            Command::ChangeCooperativeCount { row, more } => {
+                if let ScreenMode::ProposingCooperativeAssault(draft) = &mut self.mode {
+                    draft.change(usize::from(row), more);
+                }
+            }
             Command::CancelChoice => self.mode = ScreenMode::Normal,
             Command::OpenEndTurn => {
                 if self.can_end_turn() {

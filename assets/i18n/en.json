@@ -2551,6 +2551,8 @@
     "panel_given_up": "{name}: {count}, gave up",
     "history": {
       "share": "Cooperative assault: your share, {enemies}"
-    }
+    },
+    "fewer": "−",
+    "more": "+"
   }
 }

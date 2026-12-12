@@ -3,7 +3,9 @@
 //! de la part en tête du combat. Tout vient de la vue : l'assaut est public.
 
 use super::*;
-use arcanum_core::{CooperativeAssaultOffer, PlayerId};
+use arcanum_core::{
+    BasicColor, CooperativeAssault, CooperativeAssaultOffer, CooperativeStage, PlayerId,
+};
 
 /// Le bandeau d'action de l'assaut coopératif : ses lignes et ses boutons.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -23,15 +25,65 @@ pub struct CooperativeDraft {
 impl CooperativeDraft {
     /// Par défaut, tous les partenaires invités, les ennemis répartis le plus également
     /// possible, l'initiateur d'abord.
-    pub fn new(_offer: &CooperativeAssaultOffer) -> Self {
-        CooperativeDraft::default()
+    pub fn new(offer: &CooperativeAssaultOffer) -> Self {
+        let rows = (offer.partners.len() + 1).min(usize::from(offer.defenders).max(1));
+        let all = offer.partners.len() + 1;
+        let invited: Vec<bool> = (0..all).map(|row| row < rows).collect();
+        // `rows` ≥ 1 : le quotient et le reste se calculent sans division par zéro.
+        let base = offer.defenders / rows as u8;
+        let extra = usize::from(offer.defenders % rows as u8);
+        let counts = (0..all)
+            .map(|row| match row {
+                row if row >= rows => 0,
+                row if row < extra => base + 1,
+                _ => base,
+            })
+            .collect();
+        CooperativeDraft { invited, counts }
     }
 
-    /// Invite ou retire le partenaire de la ligne `row`.
-    pub fn toggle(&mut self, _row: usize) {}
+    /// Invite ou retire le partenaire de la ligne `row` (pas l'initiateur, ligne 0) : invité, il
+    /// a un ennemi ; retiré, aucun.
+    pub fn toggle(&mut self, row: usize) {
+        if row == 0 {
+            return;
+        }
+        if let (Some(invited), Some(count)) = (self.invited.get_mut(row), self.counts.get_mut(row))
+        {
+            *invited = !*invited;
+            *count = u8::from(*invited);
+        }
+    }
 
-    /// Un ennemi de plus ou de moins pour la ligne `row`.
-    pub fn change(&mut self, _row: usize, _more: bool) {}
+    /// Un ennemi de plus ou de moins pour la ligne `row`, invitée ; jamais moins de zéro.
+    pub fn change(&mut self, row: usize, more: bool) {
+        if !self.invited.get(row).copied().unwrap_or(false) {
+            return;
+        }
+        if let Some(count) = self.counts.get_mut(row) {
+            *count = if more {
+                count.saturating_add(1)
+            } else {
+                count.saturating_sub(1)
+            };
+        }
+    }
+
+    /// Les parts de l'action, l'initiateur `me` en premier, si la répartition est complète :
+    /// chacun au moins un ennemi, `defenders` en tout.
+    fn shares(&self, me: PlayerId, offer: &CooperativeAssaultOffer) -> Option<Vec<(PlayerId, u8)>> {
+        let players = std::iter::once(me).chain(offer.partners.iter().copied());
+        let shares: Vec<(PlayerId, u8)> = players
+            .zip(self.invited.iter().zip(&self.counts))
+            .filter(|(_, (invited, _))| **invited)
+            .map(|(player, (_, &count))| (player, count))
+            .collect();
+        let total: u32 = shares.iter().map(|&(_, count)| u32::from(count)).sum();
+        let complete = shares.len() > 1
+            && shares.iter().all(|&(_, count)| count > 0)
+            && total == u32::from(offer.defenders);
+        complete.then_some(shares)
+    }
 }
 
 /// La case « Inviter » d'un partenaire.
@@ -73,40 +125,282 @@ pub struct CooperativePanel {
     pub lines: Vec<String>,
 }
 
+/// « Cité bleue », et son niveau, de la cité de l'assaut.
+fn city_name(view: &PlayerView, hex: arcanum_core::Hex, catalog: &Catalog) -> (String, u8) {
+    view.cities.get(&hex).map_or_else(
+        || (String::new(), 0),
+        |city| (catalog.text(city_key(city.color)), city.level),
+    )
+}
+
+fn city_key(color: BasicColor) -> &'static str {
+    match color {
+        BasicColor::Red => "site.city.red",
+        BasicColor::Blue => "site.city.blue",
+        BasicColor::White => "site.city.white",
+        BasicColor::Green => "site.city.green",
+    }
+}
+
+fn button(label: String, command: Option<Command>, tooltip: Option<String>) -> PurchaseButton {
+    PurchaseButton {
+        label,
+        command,
+        tooltip,
+        card: None,
+        shortcut: None,
+        primary: false,
+    }
+}
+
+/// La commande qui joue l'action légale `wanted`.
+fn play(legal_actions: &[Action], wanted: &Action) -> Option<Command> {
+    legal_actions
+        .iter()
+        .position(|action| action == wanted)
+        .map(Command::Play)
+}
+
+/// Le bandeau d'action : la réponse de l'invité (C33), l'entrée du participant en cours (C36),
+/// sinon le bouton de proposition (C31) et le dernier refus (C34).
 pub(super) fn cooperative_banner(
-    _view: &PlayerView,
-    _legal_actions: &[Action],
-    _catalog: &Catalog,
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
 ) -> Option<CooperativeBanner> {
-    None
+    if let Some(assault) = &view.cooperative_assault {
+        return assault_banner(view, assault, legal_actions, catalog);
+    }
+    let lines: Vec<String> = view
+        .cooperative_refusal
+        .map(|player| {
+            catalog.format(
+                "cooperative.refused",
+                &[("name", &display_name(view, player, catalog))],
+            )
+        })
+        .into_iter()
+        .collect();
+    let buttons: Vec<PurchaseButton> = view
+        .cooperative_assault_offer
+        .as_ref()
+        .map(|_| {
+            button(
+                catalog.text("cooperative.propose"),
+                Some(Command::OpenCooperativeProposal),
+                None,
+            )
+        })
+        .into_iter()
+        .collect();
+    (!lines.is_empty() || !buttons.is_empty()).then_some(CooperativeBanner { lines, buttons })
 }
 
+fn assault_banner(
+    view: &PlayerView,
+    assault: &CooperativeAssault,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<CooperativeBanner> {
+    if assault.invitee_to_answer() == Some(view.player) {
+        let (city, level) = city_name(view, assault.city, catalog);
+        let mut lines = vec![catalog.format(
+            "cooperative.invitation",
+            &[
+                ("name", &display_name(view, assault.initiator, catalog)),
+                ("city", &city),
+                ("level", &level.to_string()),
+            ],
+        )];
+        lines.extend(assault.shares.iter().map(|share| {
+            let name = display_name(view, share.player, catalog);
+            if share.count == 1 {
+                catalog.format("cooperative.share_one", &[("name", &name)])
+            } else {
+                catalog.format(
+                    "cooperative.share_many",
+                    &[("name", &name), ("count", &share.count.to_string())],
+                )
+            }
+        }));
+        lines.push(catalog.text("cooperative.accept_hint"));
+        let answer = |accept, key| {
+            button(
+                catalog.text(key),
+                play(legal_actions, &Action::AnswerCooperativeAssault { accept }),
+                None,
+            )
+        };
+        return Some(CooperativeBanner {
+            lines,
+            buttons: vec![
+                answer(true, "cooperative.accept"),
+                answer(false, "cooperative.refuse"),
+            ],
+        });
+    }
+    let entering = assault.current_participant() == Some(view.player)
+        && view.figure != Some(assault.city)
+        && view.combat.is_none();
+    entering.then(|| CooperativeBanner {
+        lines: vec![catalog.text("cooperative.enter")],
+        buttons: play(legal_actions, &Action::GiveUpCooperativeAssault)
+            .map(|command| {
+                button(
+                    catalog.text("cooperative.give_up"),
+                    Some(command),
+                    Some(catalog.text("cooperative.give_up_hint")),
+                )
+            })
+            .into_iter()
+            .collect(),
+    })
+}
+
+/// La fenêtre de proposition, dans le mode qui porte sa répartition (C32).
 pub(super) fn proposal_window(
-    _view: &PlayerView,
-    _legal_actions: &[Action],
-    _mode: &ScreenMode,
-    _catalog: &Catalog,
+    view: &PlayerView,
+    legal_actions: &[Action],
+    mode: &ScreenMode,
+    catalog: &Catalog,
 ) -> Option<ProposalWindow> {
-    None
+    let ScreenMode::ProposingCooperativeAssault(draft) = mode else {
+        return None;
+    };
+    let offer = view.cooperative_assault_offer.as_ref()?;
+    let (city, level) = city_name(view, offer.city, catalog);
+    let players = std::iter::once(view.player).chain(offer.partners.iter().copied());
+    let rows = players
+        .enumerate()
+        .map(|(row, player)| {
+            let invited = draft.invited.get(row).copied().unwrap_or(false);
+            let count = draft.counts.get(row).copied().unwrap_or(0);
+            // Au plus 255 lignes : quatre joueurs au plus.
+            let index = row as u8;
+            ProposalRow {
+                name: if row == 0 {
+                    catalog.text("cooperative.you")
+                } else {
+                    display_name(view, player, catalog)
+                },
+                invite: (row > 0).then(|| CooperativeInvite {
+                    label: catalog.text("cooperative.invite"),
+                    checked: invited,
+                    command: Command::ToggleCooperativeInvite(index),
+                }),
+                enemies: catalog.text("cooperative.enemies"),
+                count,
+                minus: (invited && count > 0).then_some(Command::ChangeCooperativeCount {
+                    row: index,
+                    more: false,
+                }),
+                plus: (invited && count < offer.defenders).then_some(
+                    Command::ChangeCooperativeCount {
+                        row: index,
+                        more: true,
+                    },
+                ),
+            }
+        })
+        .collect();
+    let send = draft.shares(view.player, offer).and_then(|shares| {
+        play(
+            legal_actions,
+            &Action::ProposeCooperativeAssault {
+                city: offer.city,
+                shares,
+            },
+        )
+    });
+    let defenders = offer.defenders.to_string();
+    Some(ProposalWindow {
+        title: catalog.format(
+            "cooperative.title",
+            &[("city", &city), ("level", &level.to_string())],
+        ),
+        defenders: catalog.format("cooperative.defenders", &[("count", &defenders)]),
+        rows,
+        total_hint: send
+            .is_none()
+            .then(|| catalog.format("cooperative.total_hint", &[("count", &defenders)])),
+        rules_hint: catalog.text("cooperative.rules_hint"),
+        send: button(catalog.text("cooperative.send"), send, None),
+        cancel: Button {
+            label: catalog.text("cooperative.cancel"),
+            command: Command::CancelChoice,
+            shortcut: None,
+        },
+    })
 }
 
-pub(super) fn cooperative_panel(
-    _view: &PlayerView,
-    _catalog: &Catalog,
-) -> Option<CooperativePanel> {
-    None
+/// Le panneau de droite après l'accord : une ligne par participant (C38).
+pub(super) fn cooperative_panel(view: &PlayerView, catalog: &Catalog) -> Option<CooperativePanel> {
+    let assault = view
+        .cooperative_assault
+        .as_ref()
+        .filter(|assault| assault.stage != CooperativeStage::Proposal)?;
+    let (city, _) = city_name(view, assault.city, catalog);
+    let lines = assault
+        .shares
+        .iter()
+        .enumerate()
+        .map(|(index, share)| {
+            let key = if assault.given_up.contains(&share.player) {
+                "cooperative.panel_given_up"
+            } else if assault.stage == CooperativeStage::TurnEnds || index < assault.current {
+                "cooperative.panel_done"
+            } else if index == assault.current {
+                "cooperative.panel_current"
+            } else {
+                "cooperative.panel_next"
+            };
+            catalog.format(
+                key,
+                &[
+                    ("name", &display_name(view, share.player, catalog)),
+                    ("count", &share.count.to_string()),
+                ],
+            )
+        })
+        .collect();
+    Some(CooperativePanel {
+        title: catalog.format("cooperative.panel_title", &[("city", &city)]),
+        lines,
+    })
 }
 
 /// La ligne de la part du joueur, en tête de son combat (C37).
-pub(crate) fn share_line(_view: &PlayerView, _catalog: &Catalog) -> Option<String> {
-    None
+pub(crate) fn share_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    let assault = view.cooperative_assault.as_ref()?;
+    if assault.current_participant() != Some(view.player) {
+        return None;
+    }
+    let enemies = assault.enemies_of(view.player);
+    (!enemies.is_empty()).then(|| {
+        catalog.format(
+            "cooperative.history.share",
+            &[(
+                "enemies",
+                &crate::token_names(enemies.iter().copied(), catalog),
+            )],
+        )
+    })
 }
 
 /// La consigne du bandeau de passage pendant l'assaut coopératif (C33, C36).
 pub fn cooperative_hand_over(
-    _view: &PlayerView,
-    _player: PlayerId,
-    _catalog: &Catalog,
+    view: &PlayerView,
+    player: PlayerId,
+    catalog: &Catalog,
 ) -> Option<String> {
-    None
+    let assault = view.cooperative_assault.as_ref()?;
+    let initiator = display_name(view, assault.initiator, catalog);
+    if assault.invitee_to_answer() == Some(player) {
+        return Some(catalog.format("hand_over.cooperative_invited", &[("name", &initiator)]));
+    }
+    if assault.current_participant() == Some(player) {
+        return Some(catalog.format("hand_over.cooperative_turn", &[("name", &initiator)]));
+    }
+    (assault.stage == CooperativeStage::TurnEnds && assault.turn_ends.first() == Some(&player))
+        .then(|| catalog.text("hand_over.cooperative_end_turn"))
 }

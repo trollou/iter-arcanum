@@ -1092,6 +1092,86 @@ pub(super) fn reclaim_window(ctx: &egui::Context, window: &ReclaimWindow) -> Opt
     clicked
 }
 
+/// Spec #197 (C32) : la fenêtre de proposition d'un assaut coopératif : une ligne par
+/// participant possible, sa case « Inviter » et son compteur d'ennemis ; « Proposer » grisé tant
+/// que la répartition ne va pas.
+pub(super) fn cooperative_window(
+    ctx: &egui::Context,
+    window: &crate::ProposalWindow,
+    catalog: &Catalog,
+) -> Option<Command> {
+    let mut clicked = None;
+    egui::Window::new(&window.title)
+        .id(egui::Id::unique("cooperative_window"))
+        .min_width(title_min_width(ctx, &window.title).max(360.0))
+        .max_width(440.0)
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .show(ctx, |ui| {
+            ui.label(&window.defenders);
+            ui.add_space(6.0);
+            egui::Grid::new("cooperative_rows")
+                .spacing(vec2(12.0, 6.0))
+                .show(ui, |ui| {
+                    for row in &window.rows {
+                        ui.strong(&row.name);
+                        match &row.invite {
+                            Some(invite) => {
+                                let mut checked = invite.checked;
+                                if ui.checkbox(&mut checked, &invite.label).clicked() {
+                                    clicked = Some(invite.command);
+                                }
+                            }
+                            None => {
+                                ui.label("");
+                            }
+                        }
+                        ui.label(&row.enemies);
+                        ui.horizontal(|ui| {
+                            let fewer = catalog.text("cooperative.fewer");
+                            if ui
+                                .add_enabled(row.minus.is_some(), egui::Button::new(fewer))
+                                .clicked()
+                            {
+                                clicked = row.minus;
+                            }
+                            ui.strong(row.count.to_string());
+                            let more = catalog.text("cooperative.more");
+                            if ui
+                                .add_enabled(row.plus.is_some(), egui::Button::new(more))
+                                .clicked()
+                            {
+                                clicked = row.plus;
+                            }
+                        });
+                        ui.end_row();
+                    }
+                });
+            if let Some(hint) = &window.total_hint {
+                ui.add_space(4.0);
+                ui.add(
+                    egui::Label::new(egui::RichText::new(hint).color(super::CHOICE_STROKE)).wrap(),
+                );
+            }
+            ui.add_space(4.0);
+            ui.add(egui::Label::new(egui::RichText::new(&window.rules_hint).weak()).wrap());
+            ui.add_space(6.0);
+            ui.horizontal(|ui| {
+                let send = &window.send;
+                if enabled_shortcut_button(ui, send.command.is_some(), &send.label, None, catalog)
+                    .clicked()
+                {
+                    clicked = send.command;
+                }
+                if shortcut_button(ui, &window.cancel.label, None, catalog).clicked() {
+                    clicked = Some(window.cancel.command);
+                }
+            });
+        });
+    clicked
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

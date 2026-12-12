@@ -121,6 +121,10 @@ impl IterArcanumApp {
             ui.add_space(4.0);
             ui.label(egui::RichText::new(hint).size(15.0).color(CURRENT_PHASE));
         }
+        // Spec #197 (C37) : la part de l'assaut coopératif, en tête.
+        if let Some(share) = &combat.cooperative_share {
+            ui.label(egui::RichText::new(share).strong());
+        }
         if let Some(note) = &combat.night_rules {
             ui.colored_label(CHOICE_STROKE, note);
         }
