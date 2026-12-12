@@ -1192,3 +1192,75 @@ fn last_city_by_cooperative_assault() {
     assert!(all.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
     assert!(all.contains(&Event::RoundOrderTokenFlippedBack { player: LEA }));
 }
+
+// --- Tours en plus (D3) ---
+
+/// Coopération totale à 2, le fantôme Planification (4), Sam prend `sam`, Léa `lea`, puis le
+/// premier dans l'ordre du tour joue jusqu'à ce que ce soit le tour de `first` ; la cité posée,
+/// Léa et Sam voisins.
+fn two_tactics(sam: Tactic, lea: Tactic, first: PlayerId) -> GameState {
+    let state = start(Scenario::full_cooperation(), 2);
+    let state = apply(
+        state,
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, SAM, sam);
+    let mut state = take(&state, LEA, lea);
+    while picker(&state) != first {
+        state = end_turn(&state);
+    }
+    let state = with_city(state, &GARRISON);
+    placed(&placed(&state, LEA, NEAR_CITY), SAM, SAM_HEX)
+}
+
+fn turn_started(events: &[Event], player: PlayerId) -> bool {
+    events
+        .iter()
+        .any(|event| matches!(event, Event::TurnStarted { player: p, .. } if *p == player))
+}
+
+// C28 — Compendium, *The Right Moment* S2 : le tour de plus de l'initiatrice, après la fin de tour
+// de Sam, puis le tour passé de Sam.
+#[test]
+fn initiator_right_moment_after_all_turn_ends() {
+    let state = two_tactics(Tactic::GreatStart, Tactic::TheRightMoment, LEA);
+    let state = act(&state, Action::AnnounceRightMoment);
+    let state = act(&state, propose(&[(LEA, 2), (SAM, 1)]));
+    let state = act(&state, ACCEPT);
+    let (_, state) = fight_all(&state);
+    let (_, state) = fight_all(&state);
+    let (events, state) = end_turn_events(&state);
+    assert!(!turn_started(&events, LEA));
+    let (events, state) = end_turn_events(&state);
+    assert!(turn_started(&events, LEA));
+    assert!(!events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+    assert_eq!(picker(&state), LEA);
+    let (events, _) = end_turn_events(&state);
+    assert!(events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+}
+
+// C29 — Compendium, *The Right Moment* S2 : annoncé par l'invité pendant son assaut, son jeton se
+// remet face visible ; il jouera normalement son prochain tour.
+#[test]
+fn invitee_right_moment_flips_token_back() {
+    let state = two_tactics(Tactic::TheRightMoment, Tactic::EarlyBird, LEA);
+    let state = act(&state, propose(&[(LEA, 2), (SAM, 1)]));
+    let state = act(&state, ACCEPT);
+    let (_, state) = fight_all(&state);
+    assert_eq!(picker(&state), SAM);
+    let events = events_of(&state, &Action::AnnounceRightMoment);
+    assert!(events.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+    let state = events.iter().fold(state, apply);
+    assert!(!state.round_order_flipped(SAM));
+    let (_, state) = fight_all(&state);
+    let (_, state) = end_turn_events(&state);
+    let (events, state) = end_turn_events(&state);
+    assert!(turn_started(&events, SAM));
+    assert_eq!(picker(&state), SAM);
+    // Son tour normal, sans tour de plus après lui.
+    let (events, state) = end_turn_events(&state);
+    assert!(!turn_started(&events, SAM));
+    assert_eq!(picker(&state), LEA);
+}
