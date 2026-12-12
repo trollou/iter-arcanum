@@ -589,8 +589,12 @@ pub(in crate::engine) fn turn_end_draw(
         .and_then(|p| p.tactic.as_ref())
         .is_some_and(|tactic| tactic.right_moment);
     // Spec 061 (MKUE p. 15 ; Compendium, *Dummy Player* S3) : le dernier tour de la manche
-    // annoncée par le fantôme, sans pioche ; `decide` complète la fin de la manche.
-    if state.dummy.as_ref().is_some_and(|dummy| dummy.announced) && !right_moment {
+    // annoncée par le fantôme, sans pioche ; `decide` complète la fin de la manche. Spec #198 : à
+    // plusieurs, le tour passe au suivant qui doit encore le sien (`next_turn`).
+    if state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+        && !right_moment
+        && !state.is_multiplayer()
+    {
         return vec![Event::RoundEnded { round: state.round }];
     }
     if state.last_turn == LastTurn::Current && !right_moment {

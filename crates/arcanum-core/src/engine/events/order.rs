@@ -184,8 +184,8 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
         };
         let state = &state;
         let game_end_due =
-            state.last_turn != LastTurn::NotAnnounced && state.round_announced.is_none();
-        let due = if state.round_announced.is_some() {
+            state.last_turn != LastTurn::NotAnnounced && !state.round_end_announced();
+        let due = if state.round_end_announced() {
             state.round_turns_due.contains(&id)
         } else if game_end_due {
             state.last_turns_due.contains(&id)
@@ -200,7 +200,7 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
             events.push(Event::RoundOrderTokenFlippedBack { player: id });
             continue;
         }
-        if state.round_announced.is_some()
+        if state.round_end_announced()
             && state.player(id).is_some_and(must_announce_end_of_round)
         {
             events.push(Event::TurnForfeited { player: id });
@@ -209,7 +209,7 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
         events.push(Event::TurnStarted { player: id, turn });
         return events;
     }
-    events.push(if state.round_announced.is_some() {
+    events.push(if state.round_end_announced() {
         Event::RoundEnded { round: state.round }
     } else {
         Event::GameEnded {

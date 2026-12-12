@@ -558,7 +558,7 @@ impl GameState {
         // l'a pas retiré de la liste, c'est encore le tour de l'annonce.
         self.is_multiplayer()
             && self.last_turn != LastTurn::NotAnnounced
-            && self.round_announced.is_none()
+            && !self.round_end_announced()
             && player == self.active
             && !self.last_turns_due.contains(&player)
     }
@@ -583,6 +583,17 @@ impl GameState {
         } else {
             crate::RoundOrder::PlayerFirst
         })
+    }
+
+    /// Spec #198 : la fin de la manche en cours est annoncée, par un joueur ou, à plusieurs, par le
+    /// joueur fantôme ; public.
+    pub fn round_end_announced(&self) -> bool {
+        self.round_announced.is_some() || self.dummy_announced_round_end()
+    }
+
+    /// Spec #198 : à plusieurs, le joueur fantôme a annoncé la fin de la manche en cours.
+    pub(crate) fn dummy_announced_round_end(&self) -> bool {
+        self.is_multiplayer() && self.dummy.as_ref().is_some_and(|dummy| dummy.announced)
     }
 
     /// Spec #192 : qui a annoncé la fin de la manche en cours ; public.
@@ -641,10 +652,11 @@ impl GameState {
     /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
     /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
     pub fn last_turn_played(&self, player: PlayerId) -> bool {
-        let Some(announcer) = self.round_announced else {
+        if !self.round_end_announced() {
             return false;
-        };
-        player == announcer || (!self.round_turns_due.contains(&player) && player != self.active)
+        }
+        self.round_announced == Some(player)
+            || (!self.round_turns_due.contains(&player) && player != self.active)
     }
 
     /// Spec #191 : les joueurs de `turn_order` à partir de celui qui suit `player`, `player` en

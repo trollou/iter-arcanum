@@ -576,7 +576,7 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
-        && state.round_announced.is_none()
+        && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
     if !allowed {
@@ -600,7 +600,7 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .scenario
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
-        && state.round_announced.is_none()
+        && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)
