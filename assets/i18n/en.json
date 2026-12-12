@@ -1131,14 +1131,18 @@
     "hint": "Your hand stays hidden until then.",
     "duel_attacked": "{name} attacks you: choose your defense.",
     "duel": "Combat against {name}: {action}",
-    "duel_over": "Combat against {name}: over."
+    "duel_over": "Combat against {name}: over.",
+    "cooperative_invited": "{name} invites you to a cooperative assault: accept or refuse.",
+    "cooperative_turn": "{name}'s cooperative assault: your turn to attack.",
+    "cooperative_end_turn": "Cooperative assault over: heal and end your turn."
   },
   "turn_order": {
     "title": "Turn order",
     "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
-    "flipped": "Full defense: skips their next turn"
+    "flipped": "Full defense: skips their next turn",
+    "flipped_assault": "Cooperative assault: skips their next turn"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
@@ -2517,6 +2521,36 @@
       "wounds": "Wounds taken: {count}",
       "hand": "Hand: {count}",
       "fame": "[[fame]]Fame {fame} · level {level}"
+    }
+  },
+  "cooperative": {
+    "propose": "Propose a cooperative assault",
+    "title": "Cooperative assault: {city}, level {level}",
+    "defenders": "Defenders to share: {count}",
+    "you": "You",
+    "invite": "Invite",
+    "enemies": "Enemies",
+    "total_hint": "Give everyone at least one enemy, {count} in total.",
+    "rules_hint": "Invitees who accept play their next turn now and will skip it. Each player's enemies are drawn at random.",
+    "send": "Propose",
+    "cancel": "Cancel",
+    "invitation": "{name} proposes a cooperative assault on: {city}, level {level}.",
+    "share_one": "{name}: 1 enemy",
+    "share_many": "{name}: {count} enemies",
+    "accept": "Accept",
+    "refuse": "Refuse",
+    "accept_hint": "You play your next turn now: enter the city, fight your enemies, then heal and end your turn. That turn will be skipped.",
+    "refused": "{name} refuses the cooperative assault.",
+    "enter": "Cooperative assault: enter the city; no other move or action.",
+    "give_up": "Give up the assault",
+    "give_up_hint": "Your enemies stay undefeated: the city cannot fall this time.",
+    "panel_title": "Cooperative assault: {city}",
+    "panel_current": "{name}: {count}, fighting",
+    "panel_done": "{name}: {count}, done",
+    "panel_next": "{name}: {count}, next",
+    "panel_given_up": "{name}: {count}, gave up",
+    "history": {
+      "share": "Cooperative assault: your share, {enemies}"
     }
   }
 }
