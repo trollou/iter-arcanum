@@ -2311,6 +2311,7 @@
     "sparing_store": "Put the top card of the deck here",
     "sparing_take": "Flip and take {count} card(s)",
     "taken_by": "Taken by {name}",
+    "taken_by_dummy": "Taken by the dummy player",
     "team_removal": {
       "day": "End of the day: remove one of the players' tactics from the game. The dummy's stays.",
       "night": "End of the night: remove one of the players' tactics from the game. The dummy's stays."

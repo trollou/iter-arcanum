@@ -2311,6 +2311,7 @@
     "sparing_store": "Poser la carte du dessus du deck",
     "sparing_take": "Retourner et prendre {count} carte(s)",
     "taken_by": "Prise par {name}",
+    "taken_by_dummy": "Prise par le joueur fantôme",
     "team_removal": {
       "day": "Fin du jour : retirez de la partie une des tactiques prises par les joueurs. Celle du joueur fantôme reste.",
       "night": "Fin de la nuit : retirez de la partie une des tactiques prises par les joueurs. Celle du joueur fantôme reste."
