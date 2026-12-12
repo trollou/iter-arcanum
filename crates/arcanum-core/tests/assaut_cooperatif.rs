@@ -903,3 +903,292 @@ fn participant_may_give_up_before_entering() {
     assert!(state.round_order_flipped(SAM));
     assert!(state.city(CITY).is_some_and(|city| !city.is_conquered()));
 }
+
+// --- Issue et fins de tour ---
+
+/// `end_turn`, avec les événements de la fin du tour.
+fn end_turn_events(state: &GameState) -> (Vec<Event>, GameState) {
+    let mut state = state.clone();
+    loop {
+        let legal = legal_actions(&state, picker(&state));
+        if let Some(end) = legal
+            .iter()
+            .find(|action| matches!(action, Action::EndTurn { .. }))
+        {
+            let events = events_of(&state, end);
+            let after = events.iter().fold(state, apply);
+            return (events, after);
+        }
+        let next = legal
+            .iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(_),
+                        ..
+                    }
+                )
+            })
+            .unwrap_or_else(|| panic!("une carte à jouer de côté : {legal:?}"))
+            .clone();
+        state = act(&state, next);
+    }
+}
+
+/// À 3, Max propose (1, 1, 1), Sam et Léa acceptent, chacun vainc sa part : les événements de la
+/// fin du dernier combat, et l'état après eux.
+fn three_conquer() -> (Vec<Event>, GameState) {
+    let state = act(&act(&proposed_by_max(), ACCEPT), ACCEPT);
+    let (_, state) = fight_all(&state);
+    let (_, state) = fight_all(&state);
+    fight_all(&state)
+}
+
+/// À 2, les deux parts vaincues.
+fn two_conquer() -> (Vec<Event>, GameState) {
+    fight_all(&sam_to_attack())
+}
+
+fn position<F: Fn(&Event) -> bool>(events: &[Event], wanted: F) -> usize {
+    events.iter().position(wanted).expect("événement attendu")
+}
+
+// C19 — MKUE p. 13, 7 ; spec #193 : la cité tombe, les deux restent dedans.
+#[test]
+fn all_shares_defeated_conquers_the_city() {
+    let (events, state) = two_conquer();
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: LEA,
+    }));
+    let conquered = position(&events, |event| {
+        matches!(event, Event::CityConquered { .. })
+    });
+    let ended = position(&events, |event| {
+        *event == Event::CooperativeAssaultCombatsEnded
+    });
+    assert!(conquered < ended);
+    assert_eq!(state.figure(LEA), Some(CITY));
+    assert_eq!(state.figure(SAM), Some(CITY));
+    assert_eq!(picker(&state), LEA);
+    assert!(
+        legal_actions(&state, LEA)
+            .iter()
+            .any(|action| matches!(action, Action::EndTurn { .. }))
+    );
+}
+
+// C20 — spec #193 : à égalité de Boucliers, le premier posé (l'initiateur).
+#[test]
+fn cooperative_leader_tie_goes_to_first_shield() {
+    let (events, _) = three_conquer();
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: MAX,
+    }));
+}
+
+// C21 — MKUE p. 13, 7.a ; Compendium, *Cities* S1 : un défenseur invaincu, tous reviennent.
+#[test]
+fn failed_cooperative_assault_withdraws_everyone() {
+    let (events, state) = fight(&sam_to_attack(), |_| false);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::CityConquered { .. }))
+    );
+    let lea = position(&events, |event| {
+        *event
+            == Event::HeroWithdrew {
+                player: LEA,
+                from: CITY,
+                to: NEAR_CITY,
+            }
+    });
+    let sam = position(&events, |event| {
+        *event
+            == Event::HeroWithdrew {
+                player: SAM,
+                from: CITY,
+                to: SAM_HEX,
+            }
+    });
+    assert!(lea < sam);
+    assert!(events.contains(&Event::CooperativeAssaultCombatsEnded));
+    assert_eq!(state.figure(LEA), Some(NEAR_CITY));
+    assert_eq!(
+        state.city(CITY).map(|city| city.shields.clone()),
+        Some(vec![LEA, LEA])
+    );
+    assert_eq!(state.enemy_tokens_at(CITY).len(), 1);
+}
+
+// C22 — MKUE p. 13, 7 ; Compendium, *Cities* S3 : l'ennemi errant survivant ne sauve pas la cité.
+#[test]
+fn city_falls_even_if_a_rampaging_enemy_survives() {
+    let before = accepted_two();
+    let orc = roamer(&before);
+    let (_, state) = fight(&roaming(before), |enemy| enemy.hex == CITY);
+    let (events, state) = fight_all(&state);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::CityConquered { .. }))
+    );
+    assert_eq!(state.enemy_tokens_at(ROAMING), [orc]);
+}
+
+fn turns_ended(events: &[Event]) -> Vec<PlayerId> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::TurnEnded { player } => Some(*player),
+            _ => None,
+        })
+        .collect()
+}
+
+// C23 — Compendium, *Cities* S16 : fins de tour dans l'ordre des assauts, puis le suivant de Max.
+#[test]
+fn turn_order_after_cooperative_assault() {
+    let (_, state) = three_conquer();
+    let mut all = Vec::new();
+    let mut state = state;
+    for _ in 0..3 {
+        let (events, after) = end_turn_events(&state);
+        all.extend(events);
+        state = after;
+    }
+    assert_eq!(turns_ended(&all), [MAX, SAM, LEA]);
+    let dummy = position(&all, |event| matches!(event, Event::DummyTurnPlayed { .. }));
+    let sam = position(&all, |event| {
+        *event == Event::RoundOrderTokenFlippedBack { player: SAM }
+    });
+    let lea = position(&all, |event| {
+        *event == Event::RoundOrderTokenFlippedBack { player: LEA }
+    });
+    let max = position(&all, |event| {
+        matches!(event, Event::TurnStarted { player: MAX, .. })
+    });
+    assert!(dummy < sam && sam < lea && lea < max);
+    assert_eq!(picker(&state), MAX);
+    assert!(state.cooperative_assault().is_none());
+}
+
+// C24 — MKUE p. 13, 8 ; p. 6, 2 : à 2, Léa puis Sam finissent ; le tour de Sam est passé.
+#[test]
+fn two_player_assault_turn_order() {
+    let (_, state) = two_conquer();
+    let (first, state) = end_turn_events(&state);
+    assert_eq!(turns_ended(&first), [LEA]);
+    assert!(
+        !first
+            .iter()
+            .any(|event| matches!(event, Event::TurnStarted { .. }))
+    );
+    assert_eq!(picker(&state), SAM);
+    let (events, state) = end_turn_events(&state);
+    assert_eq!(turns_ended(&events), [SAM]);
+    let flipped = position(&events, |event| {
+        *event == Event::RoundOrderTokenFlippedBack { player: SAM }
+    });
+    let lea = position(&events, |event| {
+        matches!(event, Event::TurnStarted { player: LEA, .. })
+    });
+    assert!(flipped < lea);
+    assert_eq!(picker(&state), LEA);
+}
+
+// C25 — MKUE p. 11 : le niveau de l'invité, avec ses choix, à sa fin de tour, avant celle du
+// suivant.
+#[test]
+fn invitee_levels_up_at_own_turn_end() {
+    let (_, state) = three_conquer();
+    // Posé : Sam a gagné de quoi passer au niveau 2 dans son combat.
+    let state = apply(
+        state,
+        &Event::FameGained {
+            player: SAM,
+            fame: 3,
+        },
+    );
+    let (_, state) = end_turn_events(&state);
+    assert_eq!(picker(&state), SAM);
+    let (_, state) = end_turn_events_or_choices(&state);
+    assert!(state.level(SAM) >= 2);
+    assert_eq!(picker(&state), LEA);
+}
+
+/// Sam finit son tour, puis fait ses choix de niveau (la première compétence, la première action
+/// avancée) tant qu'il doit choisir.
+fn end_turn_events_or_choices(state: &GameState) -> (Vec<Event>, GameState) {
+    let (mut all, mut state) = end_turn_events(state);
+    let mut choices = 0;
+    while picker(&state) == SAM {
+        let legal = legal_actions(&state, SAM);
+        assert!(
+            legal.iter().all(|action| matches!(
+                action,
+                Action::ChooseSkill { .. } | Action::GainAdvancedAction { .. }
+            )),
+            "{legal:?}"
+        );
+        let events = events_of(&state, &legal[0]);
+        state = events.iter().fold(state, apply);
+        all.extend(events);
+        choices += 1;
+    }
+    assert!(choices > 0, "des choix de niveau");
+    (all, state)
+}
+
+// C26 — spec #194 : la manche finie, le jeton remis face visible.
+#[test]
+fn round_end_resets_assault_tokens() {
+    let (_, state) = three_conquer();
+    let round = state.round();
+    let state = apply(state, &Event::RoundEnded { round });
+    assert!(!state.round_order_flipped(LEA));
+    assert!(!state.round_order_flipped(SAM));
+}
+
+// C27 — Compendium, *Cities* S17 ; spec #198 C22 : la dernière cité, Max conquérant ; les derniers
+// tours de Sam et Léa sont passés.
+#[test]
+fn last_city_by_cooperative_assault() {
+    let state = proposed_by_max();
+    let cities = usize::from(state.scenario().expect("scénario").tile_deck().core_city);
+    let others: Vec<Event> = (0..cities - 1)
+        .flat_map(|i| {
+            let hex = Hex::new(20 + i32::try_from(i).expect("petit"), 0);
+            [
+                Event::CityPlaced {
+                    hex,
+                    color: BasicColor::Green,
+                    level: 4,
+                },
+                Event::CityConquered { hex, leader: LEA },
+            ]
+        })
+        .collect();
+    let state = others.iter().fold(state, apply);
+    let state = act(&act(&state, ACCEPT), ACCEPT);
+    let (_, state) = fight_all(&state);
+    let (_, state) = fight_all(&state);
+    let (events, mut state) = fight_all(&state);
+    assert!(events.contains(&Event::LastTurnAnnounced { player: MAX }));
+    let mut all = Vec::new();
+    while state.game_end().is_none() {
+        let (events, after) = end_turn_events(&state);
+        all.extend(events);
+        state = after;
+    }
+    assert_eq!(turns_ended(&all), [MAX, SAM, LEA, MAX]);
+    assert!(
+        !all.iter()
+            .any(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+    );
+    assert!(all.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+    assert!(all.contains(&Event::RoundOrderTokenFlippedBack { player: LEA }));
+}
