@@ -62,7 +62,7 @@ pub use legal::{
     wings_of_night_cost,
 };
 pub(crate) use legal::{
-    after_forced_withdrawal, combinations, forced_withdrawal_path, must_announce_end_of_round,
+    after_forced_withdrawal, cooperative_assault_offer, combinations, forced_withdrawal_path, must_announce_end_of_round,
     recruitable_units, skill_choice_cards, turn_action_taken, wings_of_night_castable,
 };
 

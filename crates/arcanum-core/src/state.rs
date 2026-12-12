@@ -85,6 +85,10 @@ pub struct GameState {
     /// Spec #198 : à la fin d'une manche de coopération, les tactiques des joueurs parmi
     /// lesquelles l'équipe doit en retirer une ; vide sans retrait en attente.
     pub(crate) team_removal: Vec<crate::Tactic>,
+    /// Spec #197 : l'assaut coopératif en cours, de la proposition à la dernière fin de tour.
+    pub(crate) cooperative_assault: Option<crate::CooperativeAssault>,
+    /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition, pour l'initiateur.
+    pub(crate) cooperative_refusal: Option<PlayerId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -1021,6 +1025,16 @@ impl GameState {
     /// Offre, la première place en tête ; publique (spec 050).
     pub fn offer(&self, offer: Offer) -> &[CommonCard] {
         self.offers.get(&offer).map_or(&[], Vec::as_slice)
+    }
+
+    /// Spec #197 : l'assaut coopératif en cours, public.
+    pub fn cooperative_assault(&self) -> Option<&crate::CooperativeAssault> {
+        self.cooperative_assault.as_ref()
+    }
+
+    /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.
+    pub fn cooperative_refusal(&self) -> Option<PlayerId> {
+        self.cooperative_refusal
     }
 
     /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.

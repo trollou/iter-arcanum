@@ -248,6 +248,8 @@ pub struct PlayerView {
     /// Spec #198, public : l'ordre du tour avec la place du joueur fantôme à plusieurs, une fois
     /// toutes les tactiques prises (`GameState::turn_seats`).
     pub turn_seats: Vec<crate::TurnSeat>,
+    /// Spec #197 (C2) : l'assaut coopératif que le joueur peut proposer ; `None` sinon.
+    pub cooperative_assault_offer: Option<crate::CooperativeAssaultOffer>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -681,6 +683,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
+        cooperative_assault_offer: crate::engine::cooperative_assault_offer(state, player),
     }
 }
 

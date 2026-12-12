@@ -1,0 +1,415 @@
+//! Spec #197 : assaut coopératif de cité (MKUE p. 13, *Cooperative City Assault*). Tests à état
+//! posé, comme `cooperation.rs` et `conquetes.rs` : la mise en place sur une graine fixe, la cité
+//! et les figurines posées événement par événement.
+//!
+//! Joueurs des exemples : Léa (Arythea, `LEA`), Sam (Tovak, `SAM`), Max (Goldyx, `MAX`) ; le
+//! fantôme est Norowas. Cité bleue de niveau 5 du royaume 6, ses défenseurs du dessus des piles
+//! Violet, Violet et White, face visible.
+
+use arcanum_core::{
+    Action, BasicColor, CardPlay, CooperativeAssaultOffer, EnemyColor, Event, GameConfig,
+    GameRngs, GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply,
+    decide, legal_actions, new_game, pending_decision, view,
+};
+
+mod arene;
+
+use arene::{CITY, CITY_POSITION, NEAR_CITY, wound};
+
+const LEA: PlayerId = PlayerId(0);
+const SAM: PlayerId = PlayerId(1);
+const MAX: PlayerId = PlayerId(2);
+
+const HEROES: [Hero; 3] = [Hero::Arythea, Hero::Tovak, Hero::Goldyx];
+
+/// Les cases voisines de la cité où poser Sam et Max (forêt, monastère) ; Léa sur `NEAR_CITY`.
+const SAM_HEX: Hex = Hex::new(4, -6);
+const MAX_HEX: Hex = Hex::new(5, -6);
+/// Une case loin de la cité : le portail.
+const FAR: Hex = Hex::ORIGIN;
+
+const GARRISON: [EnemyColor; 3] = [EnemyColor::Violet, EnemyColor::Violet, EnemyColor::White];
+
+fn config(scenario: Scenario, players: usize) -> GameConfig {
+    GameConfig {
+        heroes: HEROES[..players].to_vec(),
+        ..GameConfig::solo(7, scenario, Hero::Arythea)
+    }
+}
+
+fn start(scenario: Scenario, players: usize) -> GameState {
+    let config = config(scenario, players);
+    new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply)
+}
+
+/// Le joueur qui doit choisir.
+fn picker(state: &GameState) -> PlayerId {
+    pending_decision(state).expect("une décision attend").player
+}
+
+fn events_of(state: &GameState, action: &Action) -> Vec<Event> {
+    events_seeded(state, action, 0)
+}
+
+fn events_seeded(state: &GameState, action: &Action, seed: u64) -> Vec<Event> {
+    decide(state, picker(state), action, &mut GameRngs::new(seed))
+        .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"))
+}
+
+fn act(state: &GameState, action: Action) -> GameState {
+    events_of(state, &action).iter().fold(state.clone(), apply)
+}
+
+fn refused(state: &GameState, player: PlayerId, action: &Action) -> bool {
+    decide(state, player, action, &mut GameRngs::new(0)).is_err()
+}
+
+/// `player` prend `tactic`, et passe le choix qui suit Faux départ sans défausser.
+fn take(state: &GameState, player: PlayerId, tactic: Tactic) -> GameState {
+    assert_eq!(picker(state), player, "{tactic:?}");
+    let state = act(state, Action::ChooseTactic { tactic });
+    if tactic == Tactic::Rethink {
+        act(&state, Action::RethinkDiscard { cards: Vec::new() })
+    } else {
+        state
+    }
+}
+
+/// État posé : la figurine de `player` sur `to`.
+fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    let from = state.figure(player).expect("figurine");
+    apply(
+        state.clone(),
+        &Event::HeroMoved {
+            player,
+            from,
+            to,
+            cost: 0,
+        },
+    )
+}
+
+/// La cité bleue de niveau 5 posée, avec les défenseurs du dessus des piles `defenders`, face
+/// visible.
+fn with_city(state: GameState, defenders: &[EnemyColor]) -> GameState {
+    assert!(state.map().space(CITY).is_none(), "emplacement de la cité libre");
+    let mut state = [
+        Event::TileRevealed {
+            tile: TileId::Core(6),
+            position: CITY_POSITION,
+        },
+        Event::CityPlaced {
+            hex: CITY,
+            color: BasicColor::Blue,
+            level: 5,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    for &color in defenders {
+        let token = state.enemy_pile(color)[0];
+        state = apply(state, &Event::DefenderPlaced { token, hex: CITY });
+        state = apply(state, &Event::EnemyTokenRevealed { hex: CITY, token });
+    }
+    state
+}
+
+/// Coopération totale à 2, le fantôme Planification (4), Léa Lève-tôt (1) puis Sam Départ
+/// flamboyant (5) : au tour de Léa, Léa et Sam voisins de la cité.
+fn two_with(defenders: &[EnemyColor]) -> GameState {
+    let state = start(Scenario::full_cooperation(), 2);
+    let state = apply(
+        state,
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, SAM, Tactic::GreatStart);
+    let state = take(&state, LEA, Tactic::EarlyBird);
+    assert_eq!(picker(&state), LEA);
+    let state = with_city(state, defenders);
+    placed(&placed(&state, LEA, NEAR_CITY), SAM, SAM_HEX)
+}
+
+fn two() -> GameState {
+    two_with(&GARRISON)
+}
+
+/// Coopération totale à 3, l'ordre de C8 de la spec #198 : Léa (Lève-tôt, 1), Max (Faux départ,
+/// 2), le fantôme (Planification, 4), Sam (Départ flamboyant, 5) ; au tour de Léa, les trois
+/// voisins de la cité.
+fn three_at_lea() -> GameState {
+    let state = start(Scenario::full_cooperation(), 3);
+    let state = apply(
+        state,
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, MAX, Tactic::Rethink);
+    let state = take(&state, SAM, Tactic::GreatStart);
+    let state = take(&state, LEA, Tactic::EarlyBird);
+    assert_eq!(picker(&state), LEA);
+    let state = with_city(state, &GARRISON);
+    let state = placed(&state, LEA, NEAR_CITY);
+    placed(&placed(&state, SAM, SAM_HEX), MAX, MAX_HEX)
+}
+
+/// Le joueur dont c'est le tour joue des cartes de côté jusqu'à pouvoir finir son tour, et le
+/// finit.
+fn end_turn(state: &GameState) -> GameState {
+    let mut state = state.clone();
+    loop {
+        let legal = legal_actions(&state, picker(&state));
+        if let Some(end) = legal
+            .iter()
+            .find(|action| matches!(action, Action::EndTurn { .. }))
+        {
+            return act(&state, end.clone());
+        }
+        let next = legal
+            .iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Sideways(_),
+                        ..
+                    }
+                )
+            })
+            .unwrap_or_else(|| panic!("une carte à jouer de côté : {legal:?}"))
+            .clone();
+        state = act(&state, next);
+    }
+}
+
+/// `three_at_lea`, au tour de Max (Léa a joué).
+fn three() -> GameState {
+    let state = end_turn(&three_at_lea());
+    assert_eq!(picker(&state), MAX);
+    state
+}
+
+fn propose(shares: &[(PlayerId, u8)]) -> Action {
+    Action::ProposeCooperativeAssault {
+        city: CITY,
+        shares: shares.to_vec(),
+    }
+}
+
+/// Les propositions légales de `player`.
+fn proposals(state: &GameState, player: PlayerId) -> Vec<Action> {
+    legal_actions(state, player)
+        .into_iter()
+        .filter(|action| matches!(action, Action::ProposeCooperativeAssault { .. }))
+        .collect()
+}
+
+/// Le joueur dont c'est le tour joue `count` cartes de côté pour le déplacement.
+fn move_points(state: &GameState, count: usize) -> GameState {
+    let player = picker(state);
+    let cards: Vec<_> = state.hand(player).iter().take(count).copied().collect();
+    cards.into_iter().fold(state.clone(), |state, card| {
+        act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: CardPlay::Sideways(SidewaysEffect::Move),
+            },
+        )
+    })
+}
+
+/// État posé : la main de `player` défaussée, remplacée par deux Blessures.
+fn wounds_only(state: &GameState, player: PlayerId) -> GameState {
+    let hand = state.hand(player).to_vec();
+    let state = hand.into_iter().fold(state.clone(), |state, card| {
+        apply(state, &Event::CardDiscarded { player, card })
+    });
+    apply(
+        state,
+        &Event::DuelWoundsTaken {
+            player,
+            wounds: vec![wound(1), wound(2)],
+        },
+    )
+}
+
+// --- Proposer ---
+
+// C1 — MKUE p. 13, 2 et 3.b : toutes les répartitions, au moins un ennemi chacun.
+#[test]
+fn initiator_may_propose_every_split() {
+    let state = two();
+    assert_eq!(
+        proposals(&state, LEA),
+        vec![propose(&[(LEA, 1), (SAM, 2)]), propose(&[(LEA, 2), (SAM, 1)])]
+    );
+}
+
+// C2 — MKUE p. 13, 2.d, 3.a : invités seuls ou ensemble, dans l'ordre du tour à partir de Max ;
+// l'offre dans la vue.
+#[test]
+fn suitable_heroes_and_offer_in_view() {
+    let state = three();
+    let mut got = proposals(&state, MAX);
+    let mut wanted = vec![
+        propose(&[(MAX, 1), (SAM, 2)]),
+        propose(&[(MAX, 2), (SAM, 1)]),
+        propose(&[(MAX, 1), (LEA, 2)]),
+        propose(&[(MAX, 2), (LEA, 1)]),
+        propose(&[(MAX, 1), (SAM, 1), (LEA, 1)]),
+    ];
+    got.sort_by_key(|action| format!("{action:?}"));
+    wanted.sort_by_key(|action| format!("{action:?}"));
+    assert_eq!(got, wanted);
+    assert_eq!(
+        view(&state, MAX).cooperative_assault_offer,
+        Some(CooperativeAssaultOffer {
+            city: CITY,
+            color: BasicColor::Blue,
+            level: 5,
+            defenders: 3,
+            partners: vec![SAM, LEA],
+        })
+    );
+    assert_eq!(view(&state, SAM).cooperative_assault_offer, None);
+}
+
+// C3 — MKUE p. 13, 2.b : se déplacer d'abord n'empêche pas de proposer.
+#[test]
+fn moving_first_still_allows_a_proposal() {
+    let state = move_points(&two(), 1);
+    assert_eq!(proposals(&state, LEA).len(), 2);
+}
+
+// C4 — MKUE p. 13, 2.d : une main de Blessures, pas invitable.
+#[test]
+fn hero_without_non_wound_card_is_not_suitable() {
+    let state = wounds_only(&two(), SAM);
+    assert!(proposals(&state, LEA).is_empty());
+    assert_eq!(view(&state, LEA).cooperative_assault_offer, None);
+}
+
+// C5 — MKUE p. 13, 2.d : le jeton d'ordre du tour retourné, pas invitable.
+#[test]
+fn flipped_hero_is_not_suitable() {
+    let state = apply(two(), &Event::RoundOrderTokenFlipped { player: SAM });
+    assert!(proposals(&state, LEA).is_empty());
+}
+
+// C6 — Compendium, *Cities* S16 : avoir déjà joué ce tour-ci de l'ordre du tour ne compte pas.
+#[test]
+fn hero_who_already_played_is_suitable() {
+    let state = end_turn(&two());
+    assert_eq!(picker(&state), SAM);
+    let state = placed(&state, SAM, SAM_HEX);
+    assert_eq!(
+        proposals(&state, SAM),
+        vec![propose(&[(SAM, 1), (LEA, 2)]), propose(&[(SAM, 2), (LEA, 1)])]
+    );
+}
+
+// --- Cas limites de la proposition ---
+
+// L1 — D1 : pas d'assaut coopératif hors coopération.
+#[test]
+fn no_cooperative_assault_outside_cooperation() {
+    let state = start(Scenario::full_conquest(), 2);
+    let mut state = state;
+    while let Some(choice) = pending_decision(&state).and_then(|decision| {
+        legal_actions(&state, decision.player)
+            .into_iter()
+            .find(|action| matches!(action, Action::ChooseTactic { .. }))
+    }) {
+        state = act(&state, choice);
+    }
+    let first = picker(&state);
+    let other = if first == LEA { SAM } else { LEA };
+    let state = with_city(state, &GARRISON);
+    let state = placed(&placed(&state, first, NEAR_CITY), other, SAM_HEX);
+    assert!(proposals(&state, first).is_empty());
+    assert!(refused(&state, first, &propose(&[(first, 1), (other, 2)])));
+}
+
+// L2 — MKUE p. 13, 2.a : la fin de la manche ou de la partie annoncée.
+#[test]
+fn no_proposal_after_round_or_game_end_announced() {
+    let announced = apply(two(), &Event::EndOfRoundAnnounced { player: SAM });
+    assert!(proposals(&announced, LEA).is_empty());
+    let last = apply(two(), &Event::LastTurnAnnounced { player: SAM });
+    assert!(proposals(&last, LEA).is_empty());
+    assert!(refused(&last, LEA, &propose(&[(LEA, 1), (SAM, 2)])));
+}
+
+// L3 — MKUE p. 13, 2.b : l'action du tour déjà faite.
+#[test]
+fn no_proposal_after_the_turn_action() {
+    let state = [
+        Event::CombatStarted {
+            player: LEA,
+            enemies: Vec::new(),
+        },
+        Event::CombatEnded { player: LEA },
+    ]
+    .iter()
+    .fold(two(), apply);
+    assert!(proposals(&state, LEA).is_empty());
+    assert!(refused(&state, LEA, &propose(&[(LEA, 1), (SAM, 2)])));
+}
+
+// L4 — MKUE p. 13, 2.c ; Compendium, *Cities* S9 : case partagée, loin, ou cité conquise.
+#[test]
+fn no_proposal_from_a_shared_or_far_space() {
+    let shared = placed(&two(), SAM, NEAR_CITY);
+    assert!(proposals(&shared, LEA).is_empty());
+    let far = placed(&two(), LEA, FAR);
+    assert!(proposals(&far, LEA).is_empty());
+    let conquered = apply(
+        two_with(&[]),
+        &Event::CityConquered {
+            hex: CITY,
+            leader: SAM,
+        },
+    );
+    assert!(proposals(&conquered, LEA).is_empty());
+    assert!(refused(&far, LEA, &propose(&[(LEA, 1), (SAM, 2)])));
+}
+
+// L5 — MKUE p. 13, 2.d : inviter un héros loin ou au jeton retourné.
+#[test]
+fn inviting_an_unsuitable_hero_refused() {
+    let far = placed(&three(), SAM, FAR);
+    assert!(refused(&far, MAX, &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])));
+    assert!(!refused(&far, MAX, &propose(&[(MAX, 1), (LEA, 2)])));
+    let flipped = apply(three(), &Event::RoundOrderTokenFlipped { player: LEA });
+    assert!(refused(&flipped, MAX, &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])));
+}
+
+// L6 — MKUE p. 13, 3.b : répartitions mal formées.
+#[test]
+fn malformed_shares_refused() {
+    let state = three();
+    for shares in [
+        vec![(MAX, 3), (SAM, 0)],
+        vec![(MAX, 1), (SAM, 1)],
+        vec![(MAX, 2), (SAM, 2)],
+        vec![(MAX, 1), (SAM, 1), (SAM, 1)],
+        vec![(SAM, 2), (LEA, 1)],
+        vec![(SAM, 1), (MAX, 2)],
+        vec![(MAX, 3)],
+    ] {
+        assert!(refused(&state, MAX, &propose(&shares)), "{shares:?}");
+    }
+}
+
+// L6 — MKUE p. 13, 3.b : un seul défenseur restant, un seul participant possible.
+#[test]
+fn one_defender_left_allows_no_cooperative_assault() {
+    let state = two_with(&[EnemyColor::Violet]);
+    assert!(proposals(&state, LEA).is_empty());
+    assert_eq!(view(&state, LEA).cooperative_assault_offer, None);
+}

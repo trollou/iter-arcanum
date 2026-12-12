@@ -464,7 +464,7 @@ combat entre joueurs, qui n'ont pas de touche (`docs/raccourcis.md`).
 
 ## Hors périmètre
 
-- Assaut coopératif en compétitif « si les joueurs sont d'accord » (p. 13, 1) : D1.
+- Assaut coopératif en compétitif « si les joueurs sont d'accord » (p. 13, 1) : D1, issue #274.
 - Proposer de loin grâce à Attaque souterraine (p. 13, 2.c, note) : issue #273 (D4).
 - Assauts coopératifs contre Volkare et les chefs de faction (extensions).
 - Joueurs automatiques qui proposent ou répondent (v0.6.0).
@@ -475,8 +475,8 @@ Aucune.
 
 ## Décisions (Mathieu, 2026-12-12 ; spec validée le même jour, toutes les propositions retenues)
 
-- **D1 — Scénarios** : Coopération totale et éclair seulement ; pas d'assaut coopératif en compétitif « si les
-  joueurs sont d'accord », ni d'issue tant que personne ne le demande.
+- **D1 — Scénarios** : Coopération totale et éclair seulement ; l'assaut coopératif en compétitif « si les
+  joueurs sont d'accord » est reporté à l'issue #274.
 - **D2 — Participant qui ne peut pas entrer** : bouton « Renoncer à l'assaut » avant l'entrée (L11) : sa part reste
   invaincue, la cité ne tombe pas, ni combat ni Réputation perdue, son tour reste perdu.
 - **D3 — Au bon moment et Distorsion temporelle** : on suit le compendium (*The Right Moment* S2, *Time Bending*

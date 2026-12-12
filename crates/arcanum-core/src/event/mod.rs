@@ -7,6 +7,7 @@ use crate::{
 
 mod cards;
 mod combat;
+mod cooperative;
 mod duel;
 mod dummy;
 mod mana;
@@ -22,6 +23,7 @@ pub use player_event::PlayerEvent;
 /// Les thèmes des événements : un fichier par thème, comme `engine/apply/`.
 #[derive(Clone, Copy)]
 enum Theme {
+    Cooperative,
     Map,
     Cards,
     Mana,
@@ -48,6 +50,27 @@ pub const EVENT_FORMAT_VERSION: u16 = 2;
 /// Fait accompli, hasard déjà résolu.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
+    // Spec #197 : assaut coopératif de cité.
+    CooperativeAssaultProposed {
+        initiator: PlayerId,
+        city: Hex,
+        shares: Vec<(PlayerId, u8)>,
+    },
+    CooperativeAssaultAnswered {
+        player: PlayerId,
+        accept: bool,
+    },
+    /// Les parts tirées au hasard, dans l'ordre des assauts (MKUE p. 13, 5).
+    CooperativeAssaultStarted {
+        shares: Vec<(PlayerId, Vec<EnemyToken>)>,
+    },
+    CooperativeAssaultTurn {
+        player: PlayerId,
+    },
+    CooperativeAssaultGivenUp {
+        player: PlayerId,
+    },
+    CooperativeAssaultCombatsEnded,
     // Spec #194 : combat entre joueurs.
     DuelStarted {
         aggressor: PlayerId,
@@ -1062,6 +1085,7 @@ impl Event {
             Theme::Turn => turn::blocks_undo(self),
             Theme::Dummy => dummy::blocks_undo(self),
             Theme::Duel => duel::blocks_undo(self),
+            Theme::Cooperative => cooperative::blocks_undo(self),
             Theme::Combat => combat::blocks_undo(self),
             Theme::Units => units::blocks_undo(self),
             Theme::Sites => sites::blocks_undo(self),
@@ -1073,6 +1097,12 @@ impl Event {
     /// `apply_event` (`engine/apply/mod.rs`) : un nouvel événement doit être rangé dans un thème.
     fn theme(&self) -> Theme {
         match self {
+            Event::CooperativeAssaultProposed { .. }
+            | Event::CooperativeAssaultAnswered { .. }
+            | Event::CooperativeAssaultStarted { .. }
+            | Event::CooperativeAssaultTurn { .. }
+            | Event::CooperativeAssaultGivenUp { .. }
+            | Event::CooperativeAssaultCombatsEnded => Theme::Cooperative,
             Event::DuelStarted { .. }
             | Event::DuelAttended { .. }
             | Event::RoundOrderTokenFlipped { .. }
@@ -1280,6 +1310,7 @@ pub fn filter_event(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Theme::Turn => turn::filter(event, viewer),
         Theme::Dummy => dummy::filter(event, viewer),
         Theme::Duel => duel::filter(event, viewer),
+        Theme::Cooperative => cooperative::filter(event),
         Theme::Combat => combat::filter(event, viewer),
         Theme::Units => units::filter(event, viewer),
         Theme::Sites => sites::filter(event, viewer),

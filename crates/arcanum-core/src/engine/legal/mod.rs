@@ -5,6 +5,7 @@ use super::*;
 
 mod artifacts;
 mod cards;
+mod cooperative;
 mod duel;
 mod mana;
 mod maximal;
@@ -17,6 +18,7 @@ mod units;
 // Chaque thème partage ses fonctions avec le reste du moteur à la visibilité qu'elles ont :
 // un glob ne réexporte un élément qu'à sa propre visibilité, au plus celle du `use`.
 use artifacts::*;
+pub(crate) use cooperative::*;
 pub(super) use cards::*;
 use duel::*;
 pub(super) use mana::*;
@@ -347,6 +349,8 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
     if !shared {
         actions.extend(engaging_actions(state, player));
     }
+    // Spec #197 : proposer un assaut coopératif, après les défis.
+    actions.extend(proposal_actions(state, player));
     actions.extend(keep_die_action(p));
     actions.extend(right_moment_action(p));
     actions.extend(long_night_action(p));

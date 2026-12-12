@@ -9,6 +9,7 @@ mod city;
 mod combat;
 mod config;
 mod content;
+mod cooperative;
 mod crystal;
 mod deck;
 mod duel;
@@ -59,6 +60,9 @@ pub use combat::{
 };
 pub use config::{ConfigError, GameConfig, GameRng};
 pub use content::{ContentError, ContentSources, GameContent};
+pub use cooperative::{
+    CooperativeAssault, CooperativeAssaultOffer, CooperativeShare, CooperativeStage,
+};
 pub use crystal::{CRYSTAL_LIMIT, Inventory, mine_color};
 pub use deck::DeedDeck;
 pub use duel::{
