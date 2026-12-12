@@ -1,6 +1,6 @@
 # Plan de développement — spec #198 Coopération totale et Coopération éclair
 
-- Statut : fil 1 (moteur) fini le 2026-12-12 ; fil 2 (écran) à faire.
+- Statut : fil 1 (moteur) et fil 2 (écran) finis le 2026-12-12.
 - Spec : [`issue-198-scenarios-cooperatifs.md`](../issue-198-scenarios-cooperatifs.md). Branche :
   `feature/198-scenarios-cooperatifs`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
@@ -20,9 +20,9 @@ Moteur et écran à la fois (D6) : deux fils successifs sur la même branche. **
 | 6 | Fin du scénario | C22 à C24 | verts du premier coup (specs 064, #193 et étapes 2, 4) | — |
 | 7 | Score d'équipe, vue, sauvegarde | C25 à C31, L6, L7 | 8 failed (dont l'empreinte du format) ; C31 passait | `game_end.rs` (`TeamScore`, `ConquestLine::EveryoneLeader`, `ConquestScore::lines`), `view.rs`, empreinte, parties préparées régénérées |
 | 8 | Libellés fr et en (tableau de la spec), dont `score.everyone_leader` | — | — | `assets/i18n/*.json` |
-| 9 | Liste et fiche des scénarios, joueurs 2 ou 3, Options du fantôme | C33 à C35 | | `new_game.rs`, `ScenarioId::ALL` |
-| 10 | Encarts dans l'ordre du tour, grille de retrait, bandeaux, fenêtre de fin | C36 à C39 | | `screen/`, `app/` |
-| 11 | Ligne du tableau des scores | C32 | | `session.rs` (`score_record`) |
+| 9 | Liste et fiche des scénarios, joueurs 2 ou 3, Options du fantôme | C33 à C35 | 4 failed (dont `playable_scenarios_in_screen_order`) | `new_game.rs`, `ScenarioId::ALL` |
+| 10 | Encarts dans l'ordre du tour, grille de retrait, bandeaux, fenêtre de fin | C36 à C39 | 4 failed ; C39 passait (spec #21) ; puis 1 failed (« Vous jouez en premier » à plusieurs, vu à l'œil) | `screen/`, `app/` |
+| 11 | Ligne du tableau des scores | C32 | 1 failed | `session.rs` (`score_record`) |
 | 12 | Parties préparées, vérification à l'œil, docs (glossaire, architecture, index par notion) | — | — | `scripts/parties/`, `docs/` |
 
 ## Notes pour le fil 2

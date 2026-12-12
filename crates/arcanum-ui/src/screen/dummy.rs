@@ -211,7 +211,8 @@ fn last_turn_text(dummy: &DummyView, catalog: &Catalog) -> String {
 
 /// La ligne d'ordre du tour (C39), absente sans fantôme ou avant les tactiques.
 pub(super) fn round_order_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    view.round_order.map(|order| {
+    // Spec #198 : à plusieurs, l'ordre se lit dans les encarts (spec #192).
+    view.round_order.filter(|_| !several(view)).map(|order| {
         catalog.text(match order {
             RoundOrder::PlayerFirst => "round_order.player_first",
             RoundOrder::DummyFirst => "round_order.dummy_first",

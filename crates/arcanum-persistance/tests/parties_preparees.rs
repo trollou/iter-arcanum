@@ -1465,6 +1465,162 @@ fn blitz_last_city_won() -> (GameState, Vec<Event>) {
     (state, produced)
 }
 
+// --- Spec #198 : coopérations ---
+
+const MAX: PlayerId = PlayerId(2);
+
+/// Spec #198 : la troisième cité de la Coopération totale à 2, posée en (1, 2), libre sur le
+/// plateau ouvert de la graine 7.
+const THIRD_CITY_POSITION: TilePosition = TilePosition::from_lattice(1, 2);
+const THIRD_CITY: Hex = Hex::new(5, -8);
+
+/// Spec #198 : Coopération totale à 3, Léa (Arythea), Sam (Tovak), Max (Goldyx), graine 7 ; le
+/// fantôme est Norowas.
+fn cooperation_three() -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    shared_setup(
+        Scenario::full_cooperation(),
+        &["Léa", "Sam", "Max"],
+        &[Arythea, Tovak, Goldyx],
+    )
+}
+
+/// La tactique tirée par le fantôme à la mise en place devient `tactic`.
+fn with_dummy_draw(events: &mut [Event], tactic: arcanum_core::Tactic) {
+    for event in events.iter_mut() {
+        if let Event::DummyTacticDrawn { tactic: drawn } = event {
+            *drawn = tactic;
+        }
+    }
+}
+
+/// Le joueur dont c'est le tour joue des cartes de côté jusqu'à pouvoir finir son tour, puis le
+/// finit (le tour du fantôme suit, s'il est le suivant).
+fn shared_end_turn(events: &mut Vec<Event>, rngs: &mut GameRngs) {
+    loop {
+        let state = events.iter().fold(GameState::default(), apply);
+        let player = view(&state, LEA).current_player.expect("un joueur joue");
+        let legal = legal_actions(&state, player);
+        if legal
+            .iter()
+            .any(|action| matches!(action, Action::EndTurn { .. }))
+        {
+            shared_play(events, rngs, |action| {
+                matches!(action, Action::EndTurn { .. })
+            });
+            return;
+        }
+        shared_play(events, rngs, |action| {
+            matches!(
+                action,
+                Action::PlayCard {
+                    play: arcanum_core::CardPlay::Sideways(_),
+                    ..
+                } | Action::SparingPower { .. }
+                    | Action::DeclineLongNight
+            )
+        });
+    }
+}
+
+/// Spec #198 (C8) : le fantôme Planification (4) ; Max Faux départ (2, sans défausser), Sam
+/// Départ flamboyant (5), Léa Lève-tôt (1) ; Léa joue son tour : au tour de Max, le fantôme
+/// jouera après lui.
+fn cooperation_order() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = cooperation_three();
+    with_dummy_draw(&mut events, Planning);
+    shared_tactic(&mut events, &mut rngs, Rethink);
+    shared_play(&mut events, &mut rngs, |action| {
+        *action == Action::RethinkDiscard { cards: Vec::new() }
+    });
+    shared_tactic(&mut events, &mut rngs, GreatStart);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    shared_end_turn(&mut events, &mut rngs);
+    (events, rngs.positions())
+}
+
+/// Spec #198 (C15, C37) : Coopération éclair à 2, Léa (Arythea) et Sam (Tovak) ; Léa Lève-tôt,
+/// Sam Planification, le fantôme Départ flamboyant (5, le dernier) ; son deck posé vide, il
+/// annonce la fin de la manche à son tour ; Léa joue son dernier tour : celui de Sam attend, et
+/// sa fin ouvre le retrait de tactique.
+fn cooperation_removal() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::blitz_cooperation(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    with_dummy_draw(&mut events, arcanum_core::Tactic::GreatStart);
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    let state = events.iter().fold(GameState::default(), apply);
+    let deck = state.dummy().expect("le fantôme").deck().to_vec();
+    events.push(Event::DummyTurnPlayed { cards: deck });
+    // Léa, Sam, puis le fantôme annonce ; Léa joue son dernier tour.
+    for _ in 0..3 {
+        shared_end_turn(&mut events, &mut rngs);
+    }
+    (events, rngs.positions())
+}
+
+/// Spec #198 (C22) : Coopération totale à 2, manche 3 (Jour) ; cités bleue (royaume 6, Sam) et
+/// blanche (royaume 7, Léa) conquises ; dernière cité, verte niveau 8 (royaume 5) en A + B
+/// (4, −5), défendue par le seul Minotaure, face visible, un Bouclier de Léa ; Léa voisine
+/// (3, −4), Lève-tôt, main de `conquete-derniere-cite`, un cristal bleu et un rouge ; Sam
+/// Planification, le fantôme Départ flamboyant.
+fn cooperation_last_city() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::full_cooperation(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    with_hand(&mut events, LEA, &conquest_hand());
+    with_dummy_draw(&mut events, arcanum_core::Tactic::GreatStart);
+    shared_at_round(&mut events, 3, arcanum_core::TimeOfDay::Day);
+    events.extend(settled_progress(12, 3));
+    events.extend(crystals(&[BasicColor::Blue, BasicColor::Red]));
+    events.extend(shared_city(
+        TileId::Core(6),
+        SECOND_CITY_POSITION,
+        SECOND_CITY,
+        5,
+    ));
+    events.extend(city_shields(SECOND_CITY, &[SAM], true));
+    events.extend(shared_city(
+        TileId::Core(7),
+        THIRD_CITY_POSITION,
+        THIRD_CITY,
+        5,
+    ));
+    events.extend(city_shields(THIRD_CITY, &[LEA], true));
+    events.extend(shared_city(TileId::Core(5), CITY_POSITION, CITY, 8));
+    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
+    for event in &mut events {
+        if let Event::EnemyPileShuffled { color, order } = event
+            && *color == minotaur.color()
+        {
+            order.retain(|token| *token != minotaur);
+            order.insert(0, minotaur);
+        }
+    }
+    events.push(Event::DefenderPlaced {
+        token: minotaur,
+        hex: CITY,
+    });
+    events.push(Event::EnemyTokenRevealed {
+        hex: CITY,
+        token: minotaur,
+    });
+    events.extend(city_shields(CITY, &[LEA], false));
+    events.push(Event::HeroFigurePlaced {
+        player: LEA,
+        hex: NEAR_CITY,
+    });
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    (events, rngs.positions())
+}
+
 const DUEL_PLAIN: Hex = Hex::new(1, 0);
 const DUEL_KEEP: Hex = Hex::new(7, -5);
 
@@ -3771,6 +3927,76 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(view(state, LEA).current_player, Some(LEA));
                 let duel = view(state, LEA).duel.expect("combat entre joueurs");
                 assert!(duel.siege_only);
+            },
+        },
+        Prepared {
+            // Spec #198 : Coopération totale à 3 juste après la mise en place ; le fantôme
+            // Norowas a tiré sa tactique, Max choisit le premier.
+            name: "cooperation-depart",
+            rngs: Some(cooperation_three().1.positions()),
+            events: cooperation_three().0,
+            check: |runner| {
+                let state = runner.state();
+                let dummy = state.dummy().expect("le fantôme");
+                assert_eq!(dummy.hero(), arcanum_core::Hero::Norowas);
+                assert!(dummy.tactic().is_some());
+                assert_eq!(view(state, LEA).current_player, Some(MAX));
+                assert_eq!(
+                    state.scenario().map(|scenario| scenario.id()),
+                    Some(ScenarioId::FullCooperation)
+                );
+            },
+        },
+        Prepared {
+            // Spec #198 (C8) : ordre Léa, Max, fantôme, Sam ; au tour de Max.
+            name: "cooperation-ordre",
+            rngs: Some(cooperation_order().1),
+            events: cooperation_order().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(MAX));
+                assert_eq!(
+                    state.turn_seats(),
+                    [
+                        arcanum_core::TurnSeat::Player(LEA),
+                        arcanum_core::TurnSeat::Player(MAX),
+                        arcanum_core::TurnSeat::Dummy,
+                        arcanum_core::TurnSeat::Player(SAM),
+                    ]
+                );
+            },
+        },
+        Prepared {
+            // Spec #198 (C15, C37) : le fantôme a annoncé ; dernier tour de Sam, dont la fin
+            // ouvre le retrait de tactique.
+            name: "cooperation-retrait",
+            rngs: Some(cooperation_removal().1),
+            events: cooperation_removal().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.round(), 1);
+                assert!(state.dummy().is_some_and(|dummy| dummy.announced()));
+                assert_eq!(view(state, LEA).current_player, Some(SAM));
+                assert!(state.team_removal().is_empty());
+            },
+        },
+        Prepared {
+            // Spec #198 (C22) : la dernière cité de la Coopération totale à 2 ; sa conquête
+            // donne les derniers tours sans le fantôme, puis le score d'équipe.
+            name: "cooperation-fin",
+            rngs: Some(cooperation_last_city().1),
+            events: cooperation_last_city().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let progress = arcanum_core::conquest_progress(state).expect("la progression");
+                assert_eq!((progress.conquered, progress.cities), (2, 3));
+                let march = basic(card(March, 1));
+                let marched = decide(state, LEA, &march, &mut GameRngs::new(0))
+                    .expect("Marche jouable")
+                    .iter()
+                    .fold(state.clone(), apply);
+                assert!(legal_actions(&marched, LEA).contains(&Action::MoveHero { to: CITY }));
             },
         },
     ]
