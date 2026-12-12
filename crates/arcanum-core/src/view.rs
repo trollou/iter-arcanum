@@ -242,6 +242,9 @@ pub struct PlayerView {
     pub duel: Option<DuelView>,
     /// Spec #194 (C42) : le jeton d'ordre du tour du joueur retourné (il passera son prochain tour).
     pub round_order_flipped: bool,
+    /// Spec #198, public : le retrait de tactique en attente, les tactiques que l'équipe peut
+    /// retirer ; vide sinon.
+    pub team_removal: Vec<Tactic>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -673,6 +676,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
+        team_removal: Vec::new(),
     }
 }
 

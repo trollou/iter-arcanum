@@ -818,6 +818,7 @@ fn solo_conquest_score_example() {
         dummy_deck: 7,
         round_announced: false,
         all_conquered: true,
+        everyone_leader: None,
     };
     let score = FinalScore {
         fame: 62,

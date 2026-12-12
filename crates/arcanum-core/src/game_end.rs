@@ -179,6 +179,10 @@ pub struct ConquestScore {
     pub round_announced: bool,
     /// Mission accomplie : la partie a fini par la conquête de toutes les cités.
     pub all_conquered: bool,
+    /// Spec #198 : en coopération, chaque joueur est Seigneur d'au moins une cité conquise ;
+    /// absent ailleurs, et d'un score d'avant.
+    #[serde(default)]
+    pub everyone_leader: Option<bool>,
 }
 
 /// Une ligne de la partie « conquête » du décompte, dans l'ordre de la spec 064.
@@ -186,15 +190,18 @@ pub struct ConquestScore {
 pub enum ConquestLine {
     Cities,
     AllCities,
+    /// Spec #198 : chaque joueur Seigneur d'une cité, seulement en coopération.
+    EveryoneLeader,
     UnplayedRounds,
     DummyDeck,
     RoundNotAnnounced,
 }
 
 impl ConquestLine {
-    pub const ALL: [ConquestLine; 5] = [
+    pub const ALL: [ConquestLine; 6] = [
         ConquestLine::Cities,
         ConquestLine::AllCities,
+        ConquestLine::EveryoneLeader,
         ConquestLine::UnplayedRounds,
         ConquestLine::DummyDeck,
         ConquestLine::RoundNotAnnounced,
@@ -209,13 +216,22 @@ impl ConquestScore {
         match line {
             ConquestLine::Cities => 10 * i64::from(self.conquered),
             ConquestLine::AllCities => success(15),
+            ConquestLine::EveryoneLeader => 0,
             ConquestLine::UnplayedRounds => success(30 * i64::from(self.unplayed_rounds)),
             ConquestLine::DummyDeck => success(i64::from(self.dummy_deck)),
             ConquestLine::RoundNotAnnounced => success(if self.round_announced { 0 } else { 5 }),
         }
     }
 
-    /// La somme des cinq lignes.
+    /// Spec #198 : les lignes du décompte, sans « chaque joueur Seigneur » hors coopération.
+    pub fn lines(&self) -> Vec<ConquestLine> {
+        ConquestLine::ALL
+            .into_iter()
+            .filter(|&line| line != ConquestLine::EveryoneLeader || self.everyone_leader.is_some())
+            .collect()
+    }
+
+    /// La somme des lignes.
     pub fn total(&self) -> i64 {
         ConquestLine::ALL
             .into_iter()
@@ -270,6 +286,7 @@ fn conquest_score(state: &GameState) -> Option<ConquestScore> {
         }),
         round_announced: state.round_over,
         all_conquered,
+        everyone_leader: None,
     })
 }
 
@@ -385,6 +402,33 @@ pub struct Standings {
     /// Spec #193 : dans une conquête à plusieurs, vrai si toutes les cités du scénario sont
     /// conquises (« Mission accomplie »), sans effet sur le vainqueur.
     pub all_cities_conquered: Option<bool>,
+    /// Spec #198 : en coopération, le score d'équipe.
+    pub team: Option<TeamScore>,
+}
+
+/// Spec #198 (MKUE p. 20, *Scoring* ; carte de score, *Co-op and Solo Scenarios*) : le score
+/// d'équipe d'une coopération.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TeamScore {
+    /// La plus faible Gloire, et le joueur qui l'a (à égalité, le premier dans l'ordre du tour).
+    pub base_fame: u32,
+    pub base_player: PlayerId,
+    /// Pour chaque Haut Fait, dans l'ordre de `Achievement::ALL`, la valeur retenue : la meilleure,
+    /// la pire pour La Victime ; et son joueur.
+    pub achievements: Vec<TeamAchievement>,
+    /// Les cités et le temps, avec « chaque joueur Seigneur ».
+    pub conquest: ConquestScore,
+    pub total: i64,
+    /// Toutes les cités conquises : l'équipe a gagné.
+    pub success: bool,
+}
+
+/// Spec #198 : la valeur retenue d'un Haut Fait dans le score d'équipe.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct TeamAchievement {
+    pub achievement: Achievement,
+    pub points: i64,
+    pub player: PlayerId,
 }
 
 /// Spec #191 (MKUE p. 18, *Scoring* ; p. 15) : le décompte final de chaque joueur.
@@ -466,5 +510,6 @@ pub fn final_standings(state: &GameState) -> Standings {
             .filter(|scenario| scenario.scoring() == FinalScoring::CompetitiveConquest)
             .and_then(|_| conquest_progress(state))
             .map(|progress| progress.conquered >= progress.cities),
+        team: None,
     }
 }

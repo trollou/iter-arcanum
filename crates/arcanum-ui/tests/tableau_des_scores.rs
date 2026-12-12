@@ -390,6 +390,7 @@ fn conquest(all_conquered: bool) -> ConquestScore {
         dummy_deck: 3,
         round_announced: false,
         all_conquered,
+        everyone_leader: None,
     }
 }
 

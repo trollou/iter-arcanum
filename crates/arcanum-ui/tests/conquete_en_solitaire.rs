@@ -309,6 +309,7 @@ fn example_score() -> FinalScore {
             dummy_deck: 7,
             round_announced: false,
             all_conquered: true,
+            everyone_leader: None,
         }),
         cities: None,
     }

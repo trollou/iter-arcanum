@@ -3907,6 +3907,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 dummy_deck: i % 5,
                 round_announced: i % 2 == 0,
                 all_conquered: accomplished,
+                everyone_leader: None,
             });
             let score = FinalScore {
                 fame: 40 + 13 * i,

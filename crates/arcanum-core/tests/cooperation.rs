@@ -13,6 +13,10 @@ use arcanum_core::{
 };
 use arcanum_core::{BasicColor, CardPlay, Columns, GameContent, Reputation, Tactic, TurnSeat};
 use arcanum_core::{Feature, Hex, Site, TilePosition, legal_actions};
+use arcanum_core::{
+    Achievement, AdvancedAction, CardId, CityState, ConquestLine, DeedCard, GameEndReason,
+    Standings, TacticSlot, TeamScore, final_standings,
+};
 
 use Hero::*;
 
@@ -990,4 +994,207 @@ fn blitz_cooperation_ends_after_four_rounds() {
     let state = finish_round(&choose_tactics(&at_round(Scenario::blitz_cooperation(), 4)));
     assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
     assert!(state.team_removal().is_empty());
+}
+
+// --- Décompte ---
+
+/// Cités posées hors du plateau de jeu.
+const CITY_HEXES: [Hex; 3] = [Hex::new(30, -30), Hex::new(32, -32), Hex::new(34, -34)];
+
+/// Une cité conquise par `leader`, un Bouclier à lui.
+fn conquered_city(hex: Hex, leader: PlayerId) -> Vec<Event> {
+    vec![
+        Event::CityPlaced {
+            hex,
+            color: BasicColor::Green,
+            level: 5,
+        },
+        Event::CityShieldPlaced {
+            player: leader,
+            hex,
+            enemy: arcanum_core::EnemyToken::new(arcanum_core::Enemy::Guardsmen, 1),
+        },
+        Event::CityConquered {
+            hex,
+            leader: CityState::leader_of(&[leader]).expect("un Bouclier"),
+        },
+    ]
+}
+
+/// Le deck de `player` remplacé par le sien plus `advanced` actions avancées et `wounds`
+/// Blessures.
+fn deck_with(state: &GameState, player: PlayerId, advanced: usize, wounds: u16) -> Event {
+    let mut order = state.deck(player).to_vec();
+    order.extend(state.hand(player).iter().copied());
+    order.extend(
+        AdvancedAction::ALL
+            .iter()
+            .take(advanced)
+            .map(|&card| CardId::new(DeedCard::Advanced(card), 1)),
+    );
+    order.extend((1..=wounds).map(|copy| CardId::new(DeedCard::Wound, copy)));
+    Event::DeckShuffled { player, order }
+}
+
+/// C25 posé : Coopération totale à 2 ; Léa 40 Gloire, Sam 33 ; Le Savant Léa 6, Sam 9 ; La
+/// Victime Léa 2 Blessures, Sam 4 ; les cités de `leaders` conquises ; deck du fantôme à 5
+/// cartes ; partie finie à la manche `round` pour `reason`, fin de manche non annoncée.
+fn team_game(leaders: &[PlayerId], round: u32, reason: GameEndReason) -> GameState {
+    let (_, state) = start(Scenario::full_cooperation(), 2);
+    let deck = state.dummy().expect("un fantôme").deck()[5..].to_vec();
+    let mut events = vec![
+        Event::FameGained { player: LEA, fame: 40 },
+        Event::FameGained { player: SAM, fame: 33 },
+        deck_with(&state, LEA, 6, 2),
+        deck_with(&state, SAM, 9, 4),
+        Event::DummyTurnPlayed { cards: deck },
+    ];
+    for (&hex, &leader) in CITY_HEXES.iter().zip(leaders) {
+        events.extend(conquered_city(hex, leader));
+    }
+    events.push(Event::RoundStarted {
+        round,
+        time_of_day: arcanum_core::TimeOfDay::Day,
+    });
+    events.push(Event::GameEnded { reason });
+    events.iter().fold(state, apply)
+}
+
+fn accomplished(leaders: &[PlayerId]) -> GameState {
+    team_game(leaders, 5, GameEndReason::AllCitiesConquered)
+}
+
+fn team(standings: &Standings) -> &TeamScore {
+    standings.team.as_ref().expect("un score d'équipe")
+}
+
+fn retained(team: &TeamScore, achievement: Achievement) -> (i64, PlayerId) {
+    team.achievements
+        .iter()
+        .find(|retained| retained.achievement == achievement)
+        .map(|retained| (retained.points, retained.player))
+        .expect("le Haut Fait")
+}
+
+// C25, L7 — MKUE p. 20, *Scoring* ; carte de score, *Co-op and Solo Scenarios*.
+#[test]
+fn team_score_full_example() {
+    let standings = final_standings(&accomplished(&[LEA, LEA, SAM]));
+    let team = team(&standings);
+    assert_eq!((team.base_fame, team.base_player), (33, SAM));
+    assert_eq!(retained(team, Achievement::Knowledge), (9, SAM));
+    assert_eq!(retained(team, Achievement::Beating), (-8, SAM));
+    // L7 : à égalité, le premier dans l'ordre du tour.
+    assert_eq!(retained(team, Achievement::Loot), (0, LEA));
+    assert_eq!(team.achievements.len(), 6);
+    let conquest = team.conquest;
+    assert_eq!(conquest.points(ConquestLine::Cities), 30);
+    assert_eq!(conquest.points(ConquestLine::AllCities), 15);
+    assert_eq!(conquest.points(ConquestLine::EveryoneLeader), 10);
+    assert_eq!(conquest.points(ConquestLine::UnplayedRounds), 30);
+    assert_eq!(conquest.points(ConquestLine::DummyDeck), 5);
+    assert_eq!(conquest.points(ConquestLine::RoundNotAnnounced), 5);
+    assert_eq!(conquest.lines(), ConquestLine::ALL);
+    assert_eq!(team.total, 129);
+    assert!(team.success);
+}
+
+// C26 — MKUE p. 20 : pas de titres.
+#[test]
+fn team_score_has_no_titles() {
+    let standings = final_standings(&accomplished(&[LEA, LEA, SAM]));
+    for standing in &standings.players {
+        assert!(standing.titles.is_empty());
+        assert_eq!(standing.city_title, None);
+        assert_eq!(standing.total, standing.score.total());
+    }
+}
+
+// C27 — carte de score : le +10 demande que chaque joueur soit Seigneur d'une cité.
+#[test]
+fn everyone_leader_needs_each_player() {
+    let standings = final_standings(&accomplished(&[LEA, LEA, LEA]));
+    let team = team(&standings);
+    assert_eq!(team.conquest.everyone_leader, Some(false));
+    assert_eq!(team.conquest.points(ConquestLine::EveryoneLeader), 0);
+    assert_eq!(team.total, 119);
+}
+
+// C28 — spec 064, Q2 ; D4 : mission échouée, les cités et « chaque joueur Seigneur » seulement.
+#[test]
+fn failed_cooperation_scores_cities_only() {
+    let state = team_game(&[LEA, SAM], 6, GameEndReason::LastRound);
+    let standings = final_standings(&state);
+    let team = team(&standings);
+    let conquest = team.conquest;
+    assert_eq!(conquest.points(ConquestLine::Cities), 20);
+    assert_eq!(conquest.points(ConquestLine::EveryoneLeader), 10);
+    for line in [
+        ConquestLine::AllCities,
+        ConquestLine::UnplayedRounds,
+        ConquestLine::DummyDeck,
+        ConquestLine::RoundNotAnnounced,
+    ] {
+        assert_eq!(conquest.points(line), 0, "{line:?}");
+    }
+    assert_eq!(team.total, 33 + 9 - 8 + 20 + 10);
+    assert!(!team.success);
+}
+
+// C29 — MKUE p. 20 : *you are all victorious*, ou aucun.
+#[test]
+fn cooperation_standings_are_shared() {
+    let standings = final_standings(&accomplished(&[LEA, LEA, SAM]));
+    assert_eq!(standings.winners, [LEA, SAM]);
+    assert_eq!(standings.players.len(), 2);
+    let standings = final_standings(&team_game(&[LEA, SAM], 6, GameEndReason::LastRound));
+    assert!(standings.winners.is_empty());
+}
+
+// L6 — spec #193, D2 : la Gloire de ligne compte dans la Gloire de base.
+#[test]
+fn blitz_line_fame_counts_in_base_fame() {
+    let (_, state) = start(Scenario::blitz_cooperation(), 2);
+    let events = [
+        Event::FameGained { player: LEA, fame: 5 },
+        Event::LineFameGained { player: SAM, fame: 1 },
+        Event::GameEnded {
+            reason: GameEndReason::LastRound,
+        },
+    ];
+    let state = events.iter().fold(state, apply);
+    let standings = final_standings(&state);
+    let team = team(&standings);
+    assert_eq!((team.base_fame, team.base_player), (2, SAM));
+}
+
+// --- Vue ---
+
+// C30 — spec #191 : le score d'équipe dans la vue de chacun ; le fantôme et sa tactique ; le
+// retrait en attente.
+#[test]
+fn view_shows_team_score_and_dummy() {
+    let state = accomplished(&[LEA, LEA, SAM]);
+    for player in [LEA, SAM] {
+        let seen = arcanum_core::view(&state, player);
+        let standings = seen.final_scores.expect("décompte à plusieurs");
+        assert_eq!(team(&standings).total, 129);
+        assert!(seen.dummy.is_some());
+    }
+    let (_, state) = start(Scenario::full_cooperation(), 3);
+    let dummy = state
+        .dummy()
+        .and_then(|dummy| dummy.tactic())
+        .expect("tactique du fantôme");
+    let seen = arcanum_core::view(&state, picker(&state));
+    assert!(seen.tactic_choice.contains(&(dummy, TacticSlot::Dummy)));
+    assert_eq!(seen.dummy.and_then(|dummy| dummy.tactic), Some(dummy));
+    let state = finish_round(&c8().1);
+    let seen = arcanum_core::view(&state, LEA);
+    let mut pending = seen.team_removal.clone();
+    pending.sort();
+    assert_eq!(
+        pending,
+        [Tactic::EarlyBird, Tactic::Rethink, Tactic::GreatStart]
+    );
 }

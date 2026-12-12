@@ -81,6 +81,7 @@ pub use exploration::{
 };
 pub use game_end::{
     Achievement, CityPoints, ConquestLine, ConquestProgress, ConquestScore, FinalScore,
+    TeamAchievement, TeamScore,
     GameEndReason, LastTurn, PlayerStanding, Standings, conquest_progress, final_score,
     final_standings,
 };

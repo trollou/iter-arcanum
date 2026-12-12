@@ -79,13 +79,15 @@ pub(super) fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<St
 
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
 fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
-    ConquestLine::ALL
+    conquest
+        .lines()
         .into_iter()
         .map(|line| {
             let points = conquest.points(line).to_string();
             let (key, count) = match line {
                 ConquestLine::Cities => ("score.cities", Some(("count", conquest.conquered))),
                 ConquestLine::AllCities => ("score.all_cities", None),
+                ConquestLine::EveryoneLeader => ("score.everyone_leader", None),
                 ConquestLine::UnplayedRounds => (
                     "score.unplayed_rounds",
                     Some(("rounds", conquest.unplayed_rounds)),

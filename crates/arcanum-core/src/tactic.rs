@@ -137,6 +137,8 @@ pub enum TacticSlot {
     Removed,
     /// Prise cette manche par ce joueur (avec le joueur fantôme, spec 061).
     Taken(PlayerId),
+    /// Spec #198 : tirée cette manche par le joueur fantôme, avant les joueurs.
+    Dummy,
 }
 
 /// La tactique d'un joueur pendant la manche et son état (spec 060, *Modèle*).

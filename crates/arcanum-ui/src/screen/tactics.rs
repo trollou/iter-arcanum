@@ -40,7 +40,7 @@ pub(super) fn tactic_window(
         };
         *place = match slot {
             TacticSlot::Removed => None,
-            TacticSlot::Available | TacticSlot::Taken(_) => Some(TacticCard {
+            TacticSlot::Available | TacticSlot::Taken(_) | TacticSlot::Dummy => Some(TacticCard {
                 tactic,
                 number: tactic.number(),
                 name: tactic_name(tactic, catalog),
