@@ -1610,6 +1610,154 @@ fn cooperation_last_city() -> (Vec<Event>, RngPositions) {
     (events, rngs.positions())
 }
 
+// --- Spec #197 : assaut coopératif ---
+
+/// Les cases voisines de la cité bleue (A + B) où poser Sam et Max ; Léa sur `NEAR_CITY`.
+const COOP_SAM_HEX: Hex = Hex::new(4, -6);
+const COOP_MAX_HEX: Hex = Hex::new(5, -6);
+
+/// Spec #197 : la cité bleue niveau 5 (royaume 6) en A + B, ses défenseurs du dessus des piles
+/// Violet, Violet et White, face visible.
+fn cooperative_city(events: &mut Vec<Event>) {
+    events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 5));
+    let mut state = events.iter().fold(GameState::default(), apply);
+    let mut tokens = Vec::new();
+    for color in [
+        arcanum_core::EnemyColor::Violet,
+        arcanum_core::EnemyColor::Violet,
+        arcanum_core::EnemyColor::White,
+    ] {
+        let token = state.enemy_pile(color)[0];
+        let placed = Event::DefenderPlaced { token, hex: CITY };
+        state = apply(state, &placed);
+        events.push(placed);
+        tokens.push(token);
+    }
+    events.extend(
+        tokens
+            .into_iter()
+            .map(|token| Event::EnemyTokenRevealed { hex: CITY, token }),
+    );
+}
+
+/// Le joueur qui décide joue `action`.
+fn cooperative_act(events: &mut Vec<Event>, rngs: &mut GameRngs, action: Action) {
+    let state = events.iter().fold(GameState::default(), apply);
+    let player = arcanum_core::pending_decision(&state)
+        .expect("une décision attend")
+        .player;
+    let produced = decide(&state, player, &action, rngs)
+        .unwrap_or_else(|error| panic!("{action:?} doit être légale : {error:?}"));
+    events.extend(produced);
+}
+
+/// Spec #197 : Coopération totale à 3, l'ordre de C8 de la spec #198 (Léa, Max, le fantôme, Sam) ;
+/// la cité bleue niveau 5 et ses trois défenseurs face visible ; Léa, Sam et Max sur trois cases
+/// voisines ; Léa a joué : au tour de Max.
+fn cooperative_proposal() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = cooperation_three();
+    with_dummy_draw(&mut events, Planning);
+    cooperative_city(&mut events);
+    for (player, hex) in [(LEA, NEAR_CITY), (SAM, COOP_SAM_HEX), (MAX, COOP_MAX_HEX)] {
+        events.push(Event::HeroFigurePlaced { player, hex });
+    }
+    shared_tactic(&mut events, &mut rngs, Rethink);
+    shared_play(&mut events, &mut rngs, |action| {
+        *action == Action::RethinkDiscard { cards: Vec::new() }
+    });
+    shared_tactic(&mut events, &mut rngs, GreatStart);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    shared_end_turn(&mut events, &mut rngs);
+    (events, rngs.positions())
+}
+
+/// Spec #197 : Coopération totale à 2, Léa (Lève-tôt) puis Sam (Planification), le fantôme
+/// Départ flamboyant ; la cité bleue niveau 5 ; Léa voisine sur `NEAR_CITY`, Sam sur
+/// `COOP_SAM_HEX` ; chacun Marche ×2, Rage, Détermination, Endurance en main. Léa a proposé
+/// (Léa 2, Sam 1), Sam a accepté, les parts sont tirées : au tour de Léa.
+fn cooperative_accepted() -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::full_cooperation(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    let hand = [
+        card(March, 1),
+        card(March, 2),
+        card(Rage, 1),
+        card(Determination, 1),
+        card(Stamina, 1),
+    ];
+    with_hand(&mut events, LEA, &hand);
+    with_hand(&mut events, SAM, &hand);
+    with_dummy_draw(&mut events, arcanum_core::Tactic::GreatStart);
+    cooperative_city(&mut events);
+    events.push(Event::HeroFigurePlaced {
+        player: LEA,
+        hex: NEAR_CITY,
+    });
+    events.push(Event::HeroFigurePlaced {
+        player: SAM,
+        hex: COOP_SAM_HEX,
+    });
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    cooperative_act(
+        &mut events,
+        &mut rngs,
+        Action::ProposeCooperativeAssault {
+            city: CITY,
+            shares: vec![(LEA, 2), (SAM, 1)],
+        },
+    );
+    cooperative_act(
+        &mut events,
+        &mut rngs,
+        Action::AnswerCooperativeAssault { accept: true },
+    );
+    (events, rngs)
+}
+
+/// Le participant en cours entre dans la cité par Marche et engage le combat ; sa part vaincue,
+/// posée en phase d'attaque avec sa Gloire.
+fn cooperative_fight(events: &mut Vec<Event>, rngs: &mut GameRngs, player: PlayerId) {
+    cooperative_act(events, rngs, basic(card(March, 1)));
+    cooperative_act(events, rngs, Action::MoveHero { to: CITY });
+    cooperative_act(events, rngs, Action::StartCombat);
+    let state = events.iter().fold(GameState::default(), apply);
+    let share = state
+        .cooperative_assault()
+        .expect("l'assaut coopératif")
+        .enemies_of(player)
+        .to_vec();
+    events.push(Event::CombatPhaseStarted {
+        player,
+        phase: arcanum_core::CombatPhase::Attack,
+    });
+    events.extend(share.into_iter().map(|token| Event::EnemiesDefeated {
+        player,
+        enemies: vec![token],
+        fame: u32::from(token.enemy().definition().fame),
+    }));
+}
+
+/// `cooperative_accepted`, le combat de Léa gagné et fini : au tour de Sam d'attaquer.
+fn cooperative_sam_to_attack() -> (Vec<Event>, GameRngs) {
+    let (mut events, mut rngs) = cooperative_accepted();
+    cooperative_fight(&mut events, &mut rngs, LEA);
+    cooperative_act(&mut events, &mut rngs, Action::EndCombat);
+    (events, rngs)
+}
+
+/// `cooperative_sam_to_attack`, Sam entré dans la cité, son ennemi vaincu en phase d'attaque :
+/// finir le combat conquiert la cité.
+fn cooperative_conquest() -> (Vec<Event>, RngPositions) {
+    let (mut events, mut rngs) = cooperative_sam_to_attack();
+    cooperative_fight(&mut events, &mut rngs, SAM);
+    (events, rngs.positions())
+}
+
 const DUEL_PLAIN: Hex = Hex::new(1, 0);
 const DUEL_KEEP: Hex = Hex::new(7, -5);
 
@@ -3986,6 +4134,57 @@ fn prepared() -> Vec<Prepared> {
                     .iter()
                     .fold(state.clone(), apply);
                 assert!(legal_actions(&marched, LEA).contains(&Action::MoveHero { to: CITY }));
+            },
+        },
+        Prepared {
+            // Spec #197 (C31 à C35) : au tour de Max, voisin de la cité comme Sam et Léa.
+            name: "assaut-cooperatif-proposition",
+            rngs: Some(cooperative_proposal().1),
+            events: cooperative_proposal().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(MAX));
+                let offer = view(state, MAX)
+                    .cooperative_assault_offer
+                    .expect("l'offre de Max");
+                assert_eq!((offer.defenders, offer.partners), (3, vec![SAM, LEA]));
+            },
+        },
+        Prepared {
+            // Spec #197 (C36 à C38) : l'assaut accepté, au tour de Léa d'entrer.
+            name: "assaut-cooperatif-combats",
+            rngs: Some(cooperative_accepted().1.positions()),
+            events: cooperative_accepted().0,
+            check: |runner| {
+                let state = runner.state();
+                let assault = state.cooperative_assault().expect("l'assaut coopératif");
+                assert_eq!(assault.current_participant(), Some(LEA));
+                assert_eq!(assault.enemies_of(LEA).len(), 2);
+                assert!(legal_actions(state, LEA).contains(&Action::GiveUpCooperativeAssault));
+            },
+        },
+        Prepared {
+            // Spec #197 (C21) : la part de Léa vaincue, au tour de Sam, trop faible pour la
+            // sienne : retraite des deux.
+            name: "assaut-cooperatif-echec",
+            rngs: Some(cooperative_sam_to_attack().1.positions()),
+            events: cooperative_sam_to_attack().0,
+            check: |runner| {
+                let state = runner.state();
+                let assault = state.cooperative_assault().expect("l'assaut coopératif");
+                assert_eq!(assault.current_participant(), Some(SAM));
+                assert_eq!(state.figure(LEA), Some(CITY));
+            },
+        },
+        Prepared {
+            // Spec #197 (C19, C24) : Sam a vaincu sa part ; finir le combat conquiert la cité.
+            name: "assaut-cooperatif-conquete",
+            rngs: Some(cooperative_conquest().1),
+            events: cooperative_conquest().0,
+            check: |runner| {
+                let state = runner.state();
+                assert!(state.combat(SAM).is_some());
+                assert!(legal_actions(state, SAM).contains(&Action::EndCombat));
             },
         },
     ]

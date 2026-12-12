@@ -455,12 +455,14 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de la branche :
   grisé), la proposition, le bandeau de Sam et son refus (C31 à C34), puis une nouvelle proposition acceptée par Sam
   puis Léa : encarts « Assaut coopératif : passe son prochain tour » (C35).
 - `assaut-cooperatif-combats` : Coopération totale à 2 (Léa, Sam), assaut déjà accepté (parts Léa 2, Sam 1 tirées),
-  Léa avec de quoi entrer et vaincre sa part, Sam de quoi vaincre la sienne (mains choisies au fil d'implémentation et
-  notées dans le tableau) ; **bandeau de Léa**. On vérifie `cooperative.enter`, le combat de Léa contre ses deux
-  ennemis seulement, l'historique, le panneau, le passage à Sam, la conquête, les fins de tour, puis le tour passé de
-  Sam (C36 à C38, C19, C24).
-- `assaut-cooperatif-echec` : la même au début du combat de Sam, sa main trop faible : la retraite des deux et
-  `assault.withdrew` (C21).
+  Léa et Sam avec Marche ×2, Rage, Détermination, Endurance ; **bandeau de Léa**. On vérifie `cooperative.enter`, «
+  Renoncer à l'assaut », le panneau, l'entrée et le combat de Léa contre ses deux ennemis seulement, la ligne de sa
+  part, puis le passage à Sam (C36 à C38). Les défenseurs d'une cité de niveau 5 ne se battent pas avec un deck de
+  départ : les victoires se posent (comme les tests), d'où les deux parties qui suivent.
+- `assaut-cooperatif-echec` : la même, la part de Léa vaincue (posée), au tour de Sam d'attaquer, sa main trop faible :
+  la retraite des deux et `assault.withdrew`, les fins de tour, le tour passé de Sam (C21, C24).
+- `assaut-cooperatif-conquete` : la même, Sam entré, sa part vaincue en phase d'attaque : finir le combat conquiert
+  la cité, puis les fins de tour (C19, C24). Ajoutée au fil d'implémentation.
 
 ### Raccourcis clavier
 
