@@ -248,6 +248,14 @@ pub struct PlayerView {
     /// Spec #198, public : l'ordre du tour avec la place du joueur fantôme à plusieurs, une fois
     /// toutes les tactiques prises (`GameState::turn_seats`).
     pub turn_seats: Vec<crate::TurnSeat>,
+    /// Spec #197 (C2) : l'assaut coopératif que le joueur peut proposer ; `None` sinon.
+    pub cooperative_assault_offer: Option<crate::CooperativeAssaultOffer>,
+    /// Spec #197 (C8, C34) : l'invité qui a refusé la dernière proposition du joueur.
+    pub cooperative_refusal: Option<PlayerId>,
+    /// Spec #197 (C30), public : l'assaut coopératif en cours, la même vue pour tous.
+    pub cooperative_assault: Option<crate::CooperativeAssault>,
+    /// Spec #197 (C35) : la cause du jeton d'ordre du tour retourné du joueur.
+    pub round_order_flip: Option<crate::RoundOrderFlip>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -343,6 +351,8 @@ pub struct OpponentView {
     pub last_turn_played: bool,
     /// Spec #194 (C42) : son jeton d'ordre du tour retourné.
     pub round_order_flipped: bool,
+    /// Spec #197 (C35) : la cause de son jeton retourné.
+    pub round_order_flip: Option<crate::RoundOrderFlip>,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -681,6 +691,12 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
+        cooperative_assault_offer: crate::engine::cooperative_assault_offer(state, player),
+        cooperative_refusal: state
+            .cooperative_refusal()
+            .filter(|_| player == state.active_player()),
+        cooperative_assault: state.cooperative_assault().cloned(),
+        round_order_flip: state.round_order_flip(player),
     }
 }
 
@@ -788,6 +804,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             discard_size: state.discard_pile(other).len(),
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
+            round_order_flip: state.round_order_flip(other),
         })
         .collect()
 }
@@ -969,4 +986,12 @@ fn note_payment(seen: &mut SkillView, payment: ManaPayment) {
         push_new(&mut seen.usable, 0);
         push_new(&mut seen.cards, card);
     }
+}
+
+/// Spec #197 (C35) : la cause du jeton retourné de l'autre joueur `other`, dans la vue `view`.
+pub fn opponent_flip(view: &PlayerView, other: PlayerId) -> Option<crate::RoundOrderFlip> {
+    view.opponents
+        .iter()
+        .find(|opponent| opponent.player == other)
+        .and_then(|opponent| opponent.round_order_flip)
 }

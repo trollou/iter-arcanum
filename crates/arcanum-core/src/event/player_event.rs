@@ -5,6 +5,26 @@ use super::*;
 /// Un événement tel qu'un joueur a le droit de le voir.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum PlayerEvent {
+    // Spec #197 : assaut coopératif de cité, public.
+    CooperativeAssaultProposed {
+        initiator: PlayerId,
+        city: Hex,
+        shares: Vec<(PlayerId, u8)>,
+    },
+    CooperativeAssaultAnswered {
+        player: PlayerId,
+        accept: bool,
+    },
+    CooperativeAssaultStarted {
+        shares: Vec<(PlayerId, Vec<EnemyToken>)>,
+    },
+    CooperativeAssaultTurn {
+        player: PlayerId,
+    },
+    CooperativeAssaultGivenUp {
+        player: PlayerId,
+    },
+    CooperativeAssaultCombatsEnded,
     // Spec #194 : combat entre joueurs.
     DuelStarted {
         aggressor: PlayerId,

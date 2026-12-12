@@ -227,7 +227,9 @@ pub(in crate::engine) fn with_glade_token(
             }
             | Event::ExtraTurnStarted { player: started }
             // Spec #194 (MKUE p. 12, 3.a) : la défense complète joue le tour suivant maintenant.
-            | Event::RoundOrderTokenFlipped { player: started },
+            | Event::RoundOrderTokenFlipped { player: started }
+            // Spec #197 (MKUE p. 13, 6.b) : l'invité joue son tour maintenant.
+            | Event::CooperativeAssaultTurn { player: started },
         ) if *started == player || state.is_multiplayer() => *started,
         _ => return events,
     };

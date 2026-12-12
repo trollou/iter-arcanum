@@ -99,6 +99,11 @@ fn decide_move_hero(
     } else {
         rampaging_enemies(state)
     };
+    // Spec #197 (Compendium, *Cities* S12) : déjà engagé par un participant de l'assaut coopératif.
+    let enemies: Vec<Hex> = enemies
+        .into_iter()
+        .filter(|hex| !state.cooperative_engaged(*hex))
+        .collect();
     let provoked = provoked(from, *to, &enemies);
     if !provoked.is_empty() {
         events.push(Event::EnemiesProvoked {

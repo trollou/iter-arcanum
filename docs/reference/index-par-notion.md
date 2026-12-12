@@ -169,7 +169,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Conquête éclair, Conquête totale (scénarios compétitifs, Gloire de ligne, points de cités) | p. 19 *Full Conquest*, *Blitz Conquest* ; p. 14 *Map Shape* ; carte de score, *Conquest Scenarios* : `cartes/sites-et-cites.md` ; FAQ p1 ; Compendium, *Cities* S19 à S23, *Final Scoring* S2, S3, *Scenarios* O30 | [#193](../specs/issue-193-conquetes-competitives.md) |
 | Combat entre joueurs | p. 12 et 13 ; p. 6, 2 (jeton retourné) ; Compendium, `08-pvp.md` | [#194](../specs/issue-194-combat-entre-joueurs.md) ; [#228](../specs/issue-228-effets-speciaux-entre-joueurs.md) (effets spéciaux : p. 13, *Special Combat Effects*) ; [#252](../specs/issue-252-ergonomie-combat-entre-joueurs.md) (ergonomie de l'écran) |
 | Coopération totale, Coopération éclair (scénarios coopératifs, fantôme à plusieurs, retrait de tactique par l'équipe, score d'équipe) | p. 20 *Full Cooperation*, *Blitz Cooperation* ; p. 15 *Dummy Player*, *Team Rules* ; p. 14 *Fully Open Map* ; carte de score, *Co-op and Solo Scenarios* : `cartes/sites-et-cites.md` ; Compendium, *Scenarios* Q8, S9, O30, *Dummy Player* S1, *Final Scoring* S3 | [#198](../specs/issue-198-scenarios-cooperatifs.md) |
-| Assaut coopératif de cité | p. 13 *Cooperative City Assault* | issue #197 (v0.5.0) |
+| Assaut coopératif de cité (proposition, parts, tours joués d'avance) | p. 13 *Cooperative City Assault* ; p. 6, 2 ; Compendium, *Cities* S1, S9 à S18, *The Right Moment* S2, *Time Bending* S11 | [#197](../specs/issue-197-assaut-cooperatif.md) |
 
 ## Compendium (FAQ non officielle de BGG)
 

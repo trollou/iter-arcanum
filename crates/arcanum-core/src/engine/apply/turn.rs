@@ -241,6 +241,8 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
 }
 
 fn apply_turn_started(state: &mut GameState, player: &PlayerId, turn: u32) {
+    // Spec #197 : le refus n'est plus montré au tour suivant.
+    state.cooperative_refusal = None;
     state.turn = turn;
     state.active = *player;
     state.round_turns_due.retain(|id| id != player);

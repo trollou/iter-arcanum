@@ -16,6 +16,17 @@ pub enum WoundPile {
 /// Intention d'un joueur, à valider par le moteur.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Action {
+    /// Spec #197 : proposer un assaut coopératif de `city` ; `shares` : le nombre d'ennemis de chaque
+    /// participant, l'initiateur en premier puis les invités dans l'ordre du tour à partir de lui
+    /// (MKUE p. 13, 3).
+    ProposeCooperativeAssault {
+        city: Hex,
+        shares: Vec<(PlayerId, u8)>,
+    },
+    /// Spec #197 : l'invité accepte ou refuse l'assaut coopératif proposé (MKUE p. 13, 3.c).
+    AnswerCooperativeAssault { accept: bool },
+    /// Spec #197 (D2) : le participant en cours renonce avant d'entrer dans la cité.
+    GiveUpCooperativeAssault,
     /// Spec #194 : attaquer le joueur dont la figurine est sur sa case (MKUE p. 12, 1).
     AttackPlayer { defender: PlayerId },
     /// Spec #194 : le défenseur choisit sa défense, complète ou partielle (MKUE p. 12, 3).
