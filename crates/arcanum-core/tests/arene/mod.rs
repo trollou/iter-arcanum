@@ -1636,3 +1636,38 @@ pub fn deal(deck: CommonDeck, offer: Offer, cards: &[CardId], dealt: usize) -> V
     );
     events
 }
+
+/// Une cité verte de niveau 5 conquise par `leader` seul, un Bouclier à lui (cités des scores).
+pub fn leader_city(hex: Hex, leader: PlayerId) -> Vec<Event> {
+    vec![
+        Event::CityPlaced {
+            hex,
+            color: arcanum_core::BasicColor::Green,
+            level: 5,
+        },
+        Event::CityShieldPlaced {
+            player: leader,
+            hex,
+            enemy: guardsmen(),
+        },
+        Event::CityConquered {
+            hex,
+            leader: arcanum_core::CityState::leader_of(&[leader]).expect("un Bouclier"),
+        },
+    ]
+}
+
+/// Le deck de `player` remplacé par le sien plus `advanced` actions avancées et `wounds`
+/// Blessures.
+pub fn deck_with(state: &GameState, player: PlayerId, advanced: usize, wounds: u16) -> Event {
+    let mut order = state.deck(player).to_vec();
+    order.extend(state.hand(player).iter().copied());
+    order.extend(
+        arcanum_core::AdvancedAction::ALL
+            .iter()
+            .take(advanced)
+            .map(|&card| CardId::new(DeedCard::Advanced(card), 1)),
+    );
+    order.extend((1..=wounds).map(|copy| CardId::new(DeedCard::Wound, copy)));
+    Event::DeckShuffled { player, order }
+}

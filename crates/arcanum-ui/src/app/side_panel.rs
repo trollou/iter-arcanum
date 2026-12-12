@@ -471,7 +471,7 @@ impl IterArcanumApp {
             clicked = Some(command);
         }
         self.dummy_crystals(ui, &dummy.crystals);
-        for line in [&dummy.skills, &dummy.last_turn] {
+        for line in dummy.skills.iter().chain([&dummy.last_turn]) {
             ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
         }
         if let Some(announced) = &dummy.announced {

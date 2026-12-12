@@ -33,6 +33,7 @@ fn record(id: &str) -> ScoreRecord {
             dummy_deck: 4,
             round_announced: false,
             all_conquered: true,
+            everyone_leader: None,
         }),
         cities: None,
     };

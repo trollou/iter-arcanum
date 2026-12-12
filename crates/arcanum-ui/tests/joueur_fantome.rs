@@ -183,7 +183,7 @@ fn dummy_panel_lines() {
         section.crystals.tooltip,
         "<blue>bleu</blue> : 1, <green>vert</green> : 2"
     );
-    assert_eq!(section.skills, "Compétences cachées : 2");
+    assert_eq!(section.skills.as_deref(), Some("Compétences cachées : 2"));
     assert_eq!(
         section.last_turn,
         "Dernier tour : Rage, Célérité, Marche, Endurance, Promesse ; <green>vert</green> : 2 de plus"

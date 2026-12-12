@@ -111,6 +111,10 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         Event::TacticsRemoved { tactics } => {
             state.removed_tactics.extend(tactics.iter().copied());
         }
+        Event::TacticRemovedByTeam { tactic } => {
+            state.removed_tactics.push(*tactic);
+            state.team_removal.clear();
+        }
         Event::RoundEnded { .. } => apply_round_ended(state),
         Event::RoundStarted { round, time_of_day } => {
             apply_round_started(state, *round, *time_of_day)
@@ -261,6 +265,24 @@ fn apply_turn_started(state: &mut GameState, player: &PlayerId, turn: u32) {
 
 fn apply_round_ended(state: &mut GameState) {
     state.round_over = true;
+    // Spec #198 (MKUE p. 20, *Special Rules*) : l'équipe retirera une des tactiques des joueurs,
+    // sauf à la fin des deux dernières manches.
+    let team_removal = state.scenario.is_some_and(|scenario| {
+        matches!(
+            scenario.tactics(),
+            crate::TacticRule::Chosen {
+                removal: crate::TacticRemoval::OneByTeam,
+                ..
+            }
+        ) && state.round + 1 < u32::from(scenario.rounds())
+    });
+    if team_removal {
+        state.team_removal = state
+            .turn_order
+            .iter()
+            .filter_map(|&id| Some(state.player(id)?.tactic.as_ref()?.tactic))
+            .collect();
+    }
     // Annoncer la fin de la manche est une décision du tour : plus de bandeau (spec 035).
     for p in &mut state.players {
         p.levels_gained.clear();
@@ -290,6 +312,7 @@ fn apply_round_started(state: &mut GameState, round: u32, time_of_day: TimeOfDay
     state.round = round;
     state.round_announced = None;
     state.round_turns_due.clear();
+    state.team_removal.clear();
     state.time_of_day = time_of_day;
     state.round_over = false;
     // Spec 051 : les compétences retournées face visible (MKUE p. 4, 2.g) ; Motivation

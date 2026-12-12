@@ -49,6 +49,9 @@ pub enum ConfigError {
     /// Spec #193 (L1) : Conquête éclair et Conquête totale se jouent de 2 à 4.
     #[error("ce scénario se joue de 2 à 4 joueurs")]
     NeedsSeveralPlayers,
+    /// Spec #198 (L1) : les coopérations se jouent à 2 ou 3 (MKUE p. 20 ; D1).
+    #[error("ce scénario se joue à 2 ou 3 joueurs")]
+    CooperativePlayerCount,
 }
 
 impl GameConfig {
@@ -90,11 +93,19 @@ impl GameConfig {
         if matches!(self.dummy_hero, DummyHeroChoice::Hero(h) if self.heroes.contains(&h)) {
             return Err(ConfigError::DummyHeroIsPlayerHero);
         }
+        // Spec #198 (L1) : les coopérations à 2 ou 3 seulement.
+        if self.scenario.players() == crate::PlayerCount::Cooperative
+            && !(2..=3).contains(&self.heroes.len())
+        {
+            return Err(ConfigError::CooperativePlayerCount);
+        }
         if self.heroes.len() == 1 && !self.scenario.players().allows_solo() {
             return Err(ConfigError::NeedsSeveralPlayers);
         }
         if self.heroes.len() > 1 {
-            if self.dummy_hero != DummyHeroChoice::Random {
+            // Spec #198 (D5) : un héros choisi pour le fantôme, s'il y en a un à plusieurs.
+            let dummy = self.scenario.for_players(self.heroes.len()).dummy();
+            if self.dummy_hero != DummyHeroChoice::Random && dummy == crate::DummyRule::None {
                 return Err(ConfigError::DummyWithSeveralPlayers);
             }
             if !self.scenario.players().allows_several() {

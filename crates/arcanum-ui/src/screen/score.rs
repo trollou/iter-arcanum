@@ -3,7 +3,7 @@
 
 use arcanum_core::{
     Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerStanding,
-    PlayerView, ScenarioEnd, Standings,
+    PlayerView, ScenarioEnd, Standings, TeamScore,
 };
 use arcanum_i18n::Catalog;
 
@@ -79,13 +79,15 @@ pub(super) fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<St
 
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
 fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
-    ConquestLine::ALL
+    conquest
+        .lines()
         .into_iter()
         .map(|line| {
             let points = conquest.points(line).to_string();
             let (key, count) = match line {
                 ConquestLine::Cities => ("score.cities", Some(("count", conquest.conquered))),
                 ConquestLine::AllCities => ("score.all_cities", None),
+                ConquestLine::EveryoneLeader => ("score.everyone_leader", None),
                 ConquestLine::UnplayedRounds => (
                     "score.unplayed_rounds",
                     Some(("rounds", conquest.unplayed_rounds)),
@@ -155,6 +157,19 @@ pub(crate) fn score_lines(score: &FinalScore, catalog: &Catalog) -> Vec<String> 
 
 /// La fenêtre de fin, quand la partie est terminée et que le scénario a un décompte.
 pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<ScoreWindow> {
+    // Spec #198 (C38) : en coopération, le score d'équipe.
+    if let (Some(standings), Some(reason)) = (&view.final_scores, view.game_end)
+        && let (Some(team), Some(first)) = (&standings.team, standings.players.first())
+    {
+        return Some(team_window(
+            view,
+            standings,
+            team,
+            first.score,
+            reason,
+            catalog,
+        ));
+    }
     // Spec #192 (C23) : à plusieurs, le vainqueur et le tableau de chacun.
     if super::several(view)
         && let (Some(standings), Some(reason)) = (&view.final_scores, view.game_end)
@@ -175,6 +190,81 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
     let score = view.final_score?;
     let reason = view.game_end?;
     Some(solo_window(score, reason, catalog))
+}
+
+/// Spec #198 (C38 ; MKUE p. 20, *Scoring*) : une colonne par joueur et la colonne Équipe (la
+/// valeur retenue et son joueur) pour la Gloire et les Hauts Faits ; dessous, la Gloire de base,
+/// les lignes de conquête et le total d'équipe ; l'issue de la mission, sans vainqueur.
+fn team_window(
+    view: &PlayerView,
+    standings: &Standings,
+    team: &TeamScore,
+    first: FinalScore,
+    reason: GameEndReason,
+    catalog: &Catalog,
+) -> ScoreWindow {
+    let name = |player| super::display_name(view, player, catalog);
+    let best = |points: i64, player| {
+        catalog.format(
+            "score.team_best",
+            &[("points", &points.to_string()), ("player", &name(player))],
+        )
+    };
+    let labels = score_lines(&first, catalog);
+    let mut rows = vec![ScoreTableRow {
+        label: labels
+            .first()
+            .map(|line| row_label(line))
+            .unwrap_or_default(),
+        cells: standings
+            .players
+            .iter()
+            .map(|standing| standing.score.fame.to_string())
+            .chain([best(i64::from(team.base_fame), team.base_player)])
+            .collect(),
+    }];
+    rows.extend(
+        team.achievements
+            .iter()
+            .zip(labels.iter().skip(1))
+            .map(|(retained, label)| ScoreTableRow {
+                label: row_label(label),
+                cells: standings
+                    .players
+                    .iter()
+                    .map(|standing| standing.score.points(retained.achievement).to_string())
+                    .chain([best(retained.points, retained.player)])
+                    .collect(),
+            }),
+    );
+    let mut columns: Vec<String> = standings
+        .players
+        .iter()
+        .map(|standing| super::name_with_hero(view, standing.player, catalog))
+        .collect();
+    columns.push(catalog.text("score.team"));
+    let lines = std::iter::once(catalog.format(
+        "score.team_fame",
+        &[
+            ("player", &name(team.base_player)),
+            ("points", &team.base_fame.to_string()),
+        ],
+    ))
+    .chain(conquest_lines(&team.conquest, catalog))
+    .collect();
+    ScoreWindow {
+        outcome: Some(catalog.text(if team.success {
+            "score.outcome.team_success"
+        } else {
+            "score.outcome.failure"
+        })),
+        lines,
+        total: catalog.format("score.total", &[("score", &team.total.to_string())]),
+        no_titles: catalog.text("score.no_titles_team"),
+        winner: None,
+        table: Some(ScoreTable { columns, rows }),
+        ..solo_window(first, reason, catalog)
+    }
 }
 
 /// Spec #192 (C23) : « Victoire de Léa (Arythea) », ou « Victoire partagée : … » à égalité.

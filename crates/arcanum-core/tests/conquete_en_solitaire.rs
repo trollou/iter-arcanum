@@ -801,8 +801,10 @@ fn solo_conquest_ends_after_sixth_round() {
 
 // --- Décompte ---
 
+// Spec #198 : les lignes du décompte, sans « chaque joueur Seigneur », propre à la coopération.
 fn conquest_points(score: &ConquestScore) -> Vec<i64> {
-    ConquestLine::ALL
+    score
+        .lines()
         .into_iter()
         .map(|line| score.points(line))
         .collect()
@@ -818,6 +820,7 @@ fn solo_conquest_score_example() {
         dummy_deck: 7,
         round_announced: false,
         all_conquered: true,
+        everyone_leader: None,
     };
     let score = FinalScore {
         fame: 62,

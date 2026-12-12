@@ -96,6 +96,19 @@ pub(crate) fn several_only(form: &NewGameForm) -> bool {
     !Scenario::of(form.scenario).players().allows_solo()
 }
 
+/// Spec #198 (C33, D1) : le scénario se joue à `count` joueurs ; les coopérations à 2 ou 3.
+pub(crate) fn count_allowed(form: &NewGameForm, count: usize) -> bool {
+    Scenario::of(form.scenario).players().allows(count)
+}
+
+/// Spec #198 (C34, D5) : la partie du formulaire, à plusieurs, a un joueur fantôme (coopération).
+fn several_with_dummy(form: &NewGameForm) -> bool {
+    Scenario::of(form.scenario)
+        .for_players(active_players(form).len())
+        .dummy()
+        != DummyRule::None
+}
+
 /// Spec #192 (L1) : le scénario ou le tutoriel impose un joueur ; la clé de la raison.
 fn solo_lock(form: &NewGameForm) -> Option<&'static str> {
     if tutorial_applies(form) {
@@ -616,11 +629,15 @@ fn players_step(form: &NewGameForm, catalog: &Catalog) -> PlayersStep {
                 count,
                 label: count.to_string(),
                 selected: players.len() == count,
-                enabled: lock.is_none() && !(count == 1 && several_only(form)),
+                enabled: lock.is_none() && count_allowed(form, count),
                 command: Command::SetPlayerCount(count),
             })
             .collect(),
         locked: lock
+            .or(
+                (Scenario::of(form.scenario).players() == PlayerCount::Cooperative)
+                    .then_some("new_game.cooperative_only"),
+            )
             .or(several_only(form).then_some("new_game.several_only"))
             .map(|key| catalog.text(key)),
         rows: players
@@ -755,10 +772,13 @@ fn shown_hero(form: &NewGameForm) -> Hero {
     }
 }
 
-/// Le héros du fantôme du formulaire, ramené à « Au hasard » s'il est celui du joueur (L10).
+/// Le héros du fantôme du formulaire, ramené à « Au hasard » s'il est celui du joueur (L10), ou
+/// celui d'un des joueurs à plusieurs (spec #198, D5).
 pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
     match form.dummy_hero {
-        DummyHeroChoice::Hero(hero) if hero == form.hero() => DummyHeroChoice::Random,
+        DummyHeroChoice::Hero(hero) if hero_taken_by(form, hero, usize::MAX).is_some() => {
+            DummyHeroChoice::Random
+        }
         choice => choice,
     }
 }
@@ -766,8 +786,8 @@ pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
 /// L'étape Options (spec 061, C41) : la case du fantôme et la liste de son héros (« Au hasard »,
 /// puis les héros autres que celui du joueur, dans l'ordre de `Hero::ALL`).
 fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
-    // Spec #192 (C11) : pas de joueur fantôme à plusieurs.
-    if several(form) {
+    // Spec #192 (C11) : pas de joueur fantôme à plusieurs, sauf en coopération (spec #198, C34).
+    if several(form) && !several_with_dummy(form) {
         return OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.no_dummy_several")),
@@ -788,7 +808,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         .chain(
             Hero::ALL
                 .into_iter()
-                .filter(|hero| *hero != form.hero())
+                .filter(|hero| hero_taken_by(form, *hero, usize::MAX).is_none())
                 .map(DummyHeroChoice::Hero),
         )
         .map(|choice| DummyHeroItem {
@@ -836,17 +856,23 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     }
     let scenario = Scenario::of(form.scenario);
     let players = active_players(form);
-    // Spec #192 (C10) : à plusieurs, les noms saisis et pas de joueur fantôme.
+    // Spec #192 (C10) : à plusieurs, les noms saisis et pas de joueur fantôme, sauf en
+    // coopération (spec #198, C34).
     let several = players.len() > 1;
+    let dummy = with_dummy(form) && (!several || several_with_dummy(form));
     GameConfig {
         seed,
-        scenario: if with_dummy(form) && !several {
+        scenario: if dummy {
             scenario
         } else {
             scenario.without_dummy()
         },
         heroes: players.iter().map(|player| player.hero).collect(),
-        dummy_hero: dummy_hero(form),
+        dummy_hero: if dummy {
+            dummy_hero(form)
+        } else {
+            DummyHeroChoice::Random
+        },
         player_names: if several {
             players
                 .iter()
@@ -905,6 +931,8 @@ fn has_missing_line(scenario: ScenarioId) -> bool {
         | ScenarioId::SoloConquest
         | ScenarioId::BlitzConquest
         | ScenarioId::FullConquest
+        | ScenarioId::FullCooperation
+        | ScenarioId::BlitzCooperation
         | ScenarioId::Sandbox => false,
     }
 }

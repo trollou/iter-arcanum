@@ -208,6 +208,11 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         });
     }
     events.extend(dummy_setup(config, rngs));
+    // Spec #198 (MKUE p. 20, *Special Rules*) : le fantôme tire sa tactique avant les joueurs.
+    let state = events.iter().fold(GameState::default(), apply);
+    if dummy_draws_first(&state) {
+        events.extend(dummy_tactic(&state, rngs));
+    }
     events
 }
 
@@ -227,10 +232,11 @@ fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
         DummyHeroChoice::Hero(hero) if !config.heroes.contains(&hero) => hero,
         _ => *others.choose(rng)?,
     };
-    // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo.
+    // Compendium, *Dummy Player* S1 : ses compétences, comme celles du joueur en solo ; à
+    // plusieurs, aucune (spec #198, C6).
     let mut skills: Vec<Skill> = Skill::ALL
         .into_iter()
-        .filter(|skill| skill.hero() == hero)
+        .filter(|skill| skill.hero() == hero && config.heroes.len() == 1)
         .collect();
     skills.shuffle(rng);
     let mut deck = hero.dummy_deck();
@@ -570,7 +576,7 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
-        && state.round_announced.is_none()
+        && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
     if !allowed {
@@ -594,7 +600,7 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .scenario
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
-        && state.round_announced.is_none()
+        && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)
@@ -672,9 +678,11 @@ pub(crate) fn is_assault_for(state: &GameState, player: PlayerId, hex: Hex) -> b
 
 /// Spec #191 (D3 ; MKUE p. 7, 8.a et 8.b) : la forteresse d'un autre joueur où il se trouve :
 /// y entrer serait l'attaquer, interdit ici.
+///
+/// Spec #198 : la forteresse d'un allié présent aussi.
 pub(crate) fn owner_in_keep(state: &GameState, player: PlayerId, hex: Hex) -> bool {
     state
-        .others_keep(player, hex)
+        .keep_owner(player, hex)
         .is_some_and(|owner| state.figure(owner) == Some(hex))
 }
 
@@ -787,8 +795,11 @@ pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
     // Spec 023 : entre deux manches, et après la dernière, personne ne choisit ; spec 063 : ni
     // après la fin de partie.
     // Spec 055 (Q2) : sauf le choix des bannières à reprendre, qui attend entre les deux manches.
+    // Spec #198 : ni le retrait de tactique par l'équipe.
     if state.game_end.is_some()
-        || (state.round_over && !state.players.iter().any(|p| p.banner_reclaim))
+        || (state.round_over
+            && state.team_removal.is_empty()
+            && !state.players.iter().any(|p| p.banner_reclaim))
     {
         return None;
     }

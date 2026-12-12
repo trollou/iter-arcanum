@@ -28,6 +28,15 @@ pub(in crate::engine) fn end_of_round(
     }
     // Spec 060 : le retrait ne compte que pour les manches suivantes.
     events.extend(removed_tactics(state));
+    // Spec #198 : le retrait par l'équipe se choisit d'abord (`RemoveTactic`).
+    if !events
+        .iter()
+        .fold(state.clone(), apply)
+        .team_removal
+        .is_empty()
+    {
+        return events;
+    }
     // Spec 055 (Q2) : avec des bannières assignées, leur reprise se choisit avant le mélange ;
     // spec #191 : celles de chaque joueur.
     if state
@@ -50,9 +59,10 @@ fn removed_tactics(state: &GameState) -> Option<Event> {
     let rule = state.scenario.map(|scenario| scenario.tactics())?;
     let tactics: Vec<crate::Tactic> = match rule {
         // Spec #191 (MKUE p. 4, 2.f) : à plusieurs, toutes reviennent.
+        // Spec #198 : le retrait par l'équipe attend son choix (`RemoveTactic`).
         TacticRule::None
         | TacticRule::Chosen {
-            removal: TacticRemoval::NoneRemoved,
+            removal: TacticRemoval::NoneRemoved | TacticRemoval::OneByTeam,
             ..
         } => return None,
         TacticRule::Chosen {
@@ -80,6 +90,8 @@ pub(crate) fn offered_tactics(state: &GameState) -> Vec<crate::Tactic> {
     }
     crate::Tactic::of(state.time_of_day)
         .filter(|tactic| !state.removed_tactics.contains(tactic))
+        // Spec #198 : celle que le fantôme a tirée avant les joueurs.
+        .filter(|tactic| state.dummy.as_ref().and_then(|dummy| dummy.tactic) != Some(*tactic))
         .filter(|tactic| {
             !state.players.iter().any(|p| {
                 p.tactic
@@ -154,6 +166,11 @@ pub(in crate::engine) fn new_round_events(
         let mut order: Vec<CardId> = dummy.deck.iter().chain(&dummy.discard).copied().collect();
         order.shuffle(rngs.rng(RngUsage::Dummy));
         events.push(Event::DummyDeckShuffled { order });
+    }
+    // Spec #198 (MKUE p. 20, *Special Rules*) : le fantôme tire sa tactique avant les joueurs.
+    if dummy_draws_first(state) {
+        let shuffled = events.iter().fold(state.clone(), apply);
+        events.extend(dummy_tactic(&shuffled, rngs));
     }
     // Spec 060 : avec des tactiques à choisir, c'est la prise qui ouvre le tour 1.
     let after = events.iter().fold(state.clone(), apply);
@@ -307,9 +324,12 @@ pub(in crate::engine) fn choose_tactic_events(
     rngs: &mut GameRngs,
 ) -> Vec<Event> {
     let mut events = vec![Event::TacticChosen { player, tactic }];
-    // Spec 061 (MKUE p. 4, 3.a) : le fantôme tire la sienne juste après.
-    let after = apply(state.clone(), &events[0]);
-    events.extend(dummy_tactic(&after, rngs));
+    // Spec 061 (MKUE p. 4, 3.a) : le fantôme tire la sienne juste après ; spec #198 : sauf s'il
+    // l'a tirée avant les joueurs.
+    if !dummy_draws_first(state) {
+        let after = apply(state.clone(), &events[0]);
+        events.extend(dummy_tactic(&after, rngs));
+    }
     let deck = state.deck(player);
     let follows = match tactic {
         // Carte ; Compendium, *Great Start* S1 : deux cartes, ce que le deck peut.
@@ -451,4 +471,15 @@ fn blitz_extra(state: &GameState) -> usize {
     state
         .scenario
         .map_or(0, |scenario| scenario.blitz().extra())
+}
+
+/// Spec #198 (MKUE p. 20, *Special Rules*) : le fantôme tire sa tactique avant les joueurs.
+pub(in crate::engine) fn dummy_draws_first(state: &GameState) -> bool {
+    matches!(
+        state.scenario.map(|scenario| scenario.tactics()),
+        Some(TacticRule::Chosen {
+            order: crate::TacticOrder::DummyFirst,
+            ..
+        })
+    )
 }

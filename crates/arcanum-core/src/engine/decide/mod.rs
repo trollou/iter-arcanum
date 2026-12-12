@@ -111,7 +111,8 @@ fn theme_events(
         | Action::DeclineLongNight
         | Action::AnnounceRightMoment
         | Action::EndTurn { .. }
-        | Action::ReclaimBanners { .. } => turn_actions(state, player, action, rngs),
+        | Action::ReclaimBanners { .. }
+        | Action::RemoveTactic { .. } => turn_actions(state, player, action, rngs),
         Action::Challenge { .. }
         | Action::StartCombat
         | Action::NextCombatPhase

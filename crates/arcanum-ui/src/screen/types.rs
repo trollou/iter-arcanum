@@ -1213,8 +1213,9 @@ pub struct SkillOffer {
 pub struct TacticWindow {
     pub title: String,
     pub slots: Vec<Option<TacticCard>>,
-    /// « Prendre cette tactique », grisé tant qu'aucune n'est encadrée.
-    pub take: PurchaseButton,
+    /// « Prendre cette tactique », grisé tant qu'aucune n'est encadrée ; absent pendant le
+    /// retrait de tactique de l'équipe, où un clic sur une tactique la retire (spec #198, C37).
+    pub take: Option<PurchaseButton>,
 }
 
 /// Une tactique de la fenêtre de choix : grand numéro, nom, texte.
@@ -1271,7 +1272,8 @@ pub struct DummySection {
     /// sa défausse (spec 061, C38 ; spec #21, C6).
     pub discard: DummyPile,
     pub crystals: DummyCrystals,
-    pub skills: String,
+    /// « Compétences cachées : 3 », en solo seulement (spec #198, C6).
+    pub skills: Option<String>,
     /// « Dernier tour : Rage, Célérité, Marche ».
     pub last_turn: String,
     /// « A annoncé la fin de la manche : c'est votre dernier tour. », en orange (C40).

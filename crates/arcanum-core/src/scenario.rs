@@ -19,17 +19,24 @@ pub enum ScenarioId {
     BlitzConquest,
     /// « Conquête totale », de 2 à 4 joueurs (MKUE p. 19, *Full Conquest* ; spec #193, D1).
     FullConquest,
+    /// « Coopération totale », à 2 ou 3 joueurs (MKUE p. 20, *Full Cooperation* ; spec #198, D7).
+    FullCooperation,
+    /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
+    BlitzCooperation,
 }
 
 impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
     /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
-    pub const ALL: [ScenarioId; 5] = [
+    /// Spec #198, D7 : les deux coopérations après elles.
+    pub const ALL: [ScenarioId; 7] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
         ScenarioId::BlitzConquest,
         ScenarioId::FullConquest,
+        ScenarioId::BlitzCooperation,
+        ScenarioId::FullCooperation,
         ScenarioId::Sandbox,
     ];
 
@@ -41,6 +48,8 @@ impl ScenarioId {
             ScenarioId::SoloConquest => "scenario.solo_conquest.name",
             ScenarioId::BlitzConquest => "scenario.blitz_conquest.name",
             ScenarioId::FullConquest => "scenario.full_conquest.name",
+            ScenarioId::FullCooperation => "scenario.full_cooperation.name",
+            ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
         }
     }
 }
@@ -154,6 +163,9 @@ pub enum FinalScoring {
     /// Les mêmes, plus les points de cités et le Conquérant de cités (MKUE p. 19, *Scoring* ;
     /// spec #193).
     CompetitiveConquest,
+    /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
+    /// temps (MKUE p. 20, *Scoring* ; spec #198).
+    Cooperative,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -165,20 +177,24 @@ pub enum PlayerCount {
     Several,
     /// De 1 à 4 : Première reconnaissance.
     SoloOrSeveral,
+    /// 2 ou 3 : les coopérations (MKUE p. 20 ; spec #198, D1).
+    Cooperative,
 }
 
 impl PlayerCount {
-    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon).
+    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon) ; les
+    /// coopérations à 2 ou 3 seulement (spec #198, D1).
     pub fn allows(self, players: usize) -> bool {
         match players {
             1 => self.allows_solo(),
+            4 => self.allows_several() && self != PlayerCount::Cooperative,
             _ => self.allows_several(),
         }
     }
 
     /// Vrai si le scénario se joue seul.
     pub fn allows_solo(self) -> bool {
-        self != PlayerCount::Several
+        !matches!(self, PlayerCount::Several | PlayerCount::Cooperative)
     }
 
     /// Vrai si le scénario se joue à plusieurs.
@@ -369,6 +385,10 @@ pub struct Scenario {
     /// Spec #194 : combat entre joueurs permis ; absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     player_combat: bool,
+    /// Spec #198 : les joueurs forment une seule équipe (MKUE p. 15, *Team Rules*) ; absent d'une
+    /// sauvegarde d'avant, non.
+    #[serde(default)]
+    team: bool,
 }
 
 fn yes() -> bool {
@@ -444,6 +464,7 @@ impl Scenario {
             spells: SpellSet::All,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -480,6 +501,7 @@ impl Scenario {
             spells: SpellSet::All,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         }
     }
 
@@ -546,6 +568,7 @@ impl Scenario {
             spells: SpellSet::WithoutCompetitive,
             blitz: BlitzRule::None,
             player_combat: false,
+            team: false,
         }
     }
 
@@ -609,7 +632,67 @@ impl Scenario {
             ScenarioId::SoloConquest => Scenario::solo_conquest(),
             ScenarioId::BlitzConquest => Scenario::blitz_conquest(),
             ScenarioId::FullConquest => Scenario::full_conquest(),
+            ScenarioId::FullCooperation => Scenario::full_cooperation(),
+            ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
         }
+    }
+
+    /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
+    /// met à la taille de la partie.
+    pub fn full_cooperation() -> Scenario {
+        Scenario {
+            id: ScenarioId::FullCooperation,
+            // MKUE p. 20, *Map* ; p. 14, *Fully Open Map*.
+            shape: MapShape::Open(Columns::Five),
+            tile_deck: TileDeckRecipe {
+                countryside: 8,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 3,
+                core_non_city: 2,
+            },
+            // Niveaux dans l'ordre de révélation : la dernière révélée est la plus forte.
+            cities: CityRule::Levels(CityLevels {
+                levels: [5, 5, 8, 0],
+                count: 3,
+            }),
+            // MKUE p. 20, *Special Rules* : le fantôme tire d'abord, l'équipe retire une tactique.
+            tactics: TacticRule::Chosen {
+                order: TacticOrder::DummyFirst,
+                removal: TacticRemoval::OneByTeam,
+            },
+            dummy: DummyRule::Standard,
+            scoring: FinalScoring::Cooperative,
+            // MKUE p. 15, *Team Rules* : une seule équipe, pas de combat entre joueurs.
+            player_combat: false,
+            team: true,
+            ..Scenario::solo_conquest()
+        }
+    }
+
+    /// « Coopération éclair » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs.
+    pub fn blitz_cooperation() -> Scenario {
+        Scenario {
+            id: ScenarioId::BlitzCooperation,
+            tile_deck: TileDeckRecipe {
+                countryside: 7,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 2,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Levels(CityLevels {
+                levels: [5, 8, 0, 0],
+                count: 2,
+            }),
+            // MKUE p. 20, *Additional Special Rules* : celles de Conquête éclair.
+            blitz: BlitzRule::Blitz,
+            ..Scenario::full_cooperation()
+        }
+    }
+
+    /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
+    pub fn team(&self) -> bool {
+        self.team
     }
 
     /// Spec 064 (Q3) : le joueur fantôme peut être retiré à la nouvelle partie.
@@ -690,6 +773,7 @@ impl Scenario {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
             ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
+            ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }
     }
 
@@ -737,7 +821,22 @@ impl Scenario {
                 ..self
             }
         };
+        // Spec #198 (MKUE p. 20, *Map*) : à 3 joueurs, la table des coopérations.
+        let cooperation =
+            |countryside: u8, core_city: u8, core_non_city: u8, levels: &[u8]| Scenario {
+                tile_deck: TileDeckRecipe {
+                    countryside,
+                    core_city,
+                    core_non_city,
+                    ..self.tile_deck
+                },
+                cities: CityLevels::new(levels).map_or(self.cities, CityRule::Levels),
+                ..self
+            };
         match self.id {
+            ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
+            ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
+            ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {

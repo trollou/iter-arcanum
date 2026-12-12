@@ -1128,7 +1128,8 @@ fn two_players_hand_over_round_trip() {
         client.command(Command::SelectTactic(tactic));
         let take = game_screen(&client)
             .tactic_choice
-            .map(|window| window.take.command);
+            .and_then(|window| window.take)
+            .map(|take| take.command);
         client.command(take.flatten().expect("Prendre"));
         client.run_frame();
     }

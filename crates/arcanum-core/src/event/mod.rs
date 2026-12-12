@@ -927,6 +927,10 @@ pub enum Event {
     TacticsRemoved {
         tactics: Vec<crate::Tactic>,
     },
+    /// Spec #198 : l'équipe retire cette tactique de la partie, à la fin de la manche.
+    TacticRemovedByTeam {
+        tactic: crate::Tactic,
+    },
     /// Le deck remélangé pendant la manche, dans cet ordre, sans toucher à la main (spec 060) : les
     /// cartes de la défausse qui y sont la quittent (Faux départ).
     DeckReshuffled {
@@ -1160,6 +1164,7 @@ impl Event {
             | Event::StolenDieReturned { .. }
             | Event::CardSearched { .. }
             | Event::TacticsRemoved { .. }
+            | Event::TacticRemovedByTeam { .. }
             | Event::RoundEnded { .. }
             | Event::RoundStarted { .. }
             | Event::ExtraTurnStarted { .. } => Theme::Turn,

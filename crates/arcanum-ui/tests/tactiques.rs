@@ -172,8 +172,11 @@ fn tactic_window_shows_six_day_tactics_in_place() {
     let steal = window.slots[2].as_ref().expect("Vol de mana");
     assert_eq!(steal.text, catalog.text("tactic.mana_steal.text"));
     assert_eq!(steal.select, Some(Command::SelectTactic(Tactic::ManaSteal)));
-    assert_eq!(window.take.label, "Prendre cette tactique");
-    assert_eq!(window.take.command, None);
+    assert_eq!(
+        window.take.as_ref().expect("Prendre").label,
+        "Prendre cette tactique"
+    );
+    assert_eq!(window.take.as_ref().expect("Prendre").command, None);
 }
 
 // Spec 060 C6, C7 — MKUE p. 19, *Special Rules* : une tactique retirée laisse un trou à sa place ;
@@ -218,7 +221,7 @@ fn framed_tactic_is_taken_by_the_take_button() {
         .collect();
     assert_eq!(selected, [false, false, true, false, false, false]);
     assert_eq!(
-        window.take.command,
+        window.take.as_ref().expect("Prendre").command,
         Some(play(&events, &choose(Tactic::ManaSteal)))
     );
 }

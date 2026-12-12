@@ -242,6 +242,12 @@ pub struct PlayerView {
     pub duel: Option<DuelView>,
     /// Spec #194 (C42) : le jeton d'ordre du tour du joueur retourné (il passera son prochain tour).
     pub round_order_flipped: bool,
+    /// Spec #198, public : le retrait de tactique en attente, les tactiques que l'équipe peut
+    /// retirer ; vide sinon.
+    pub team_removal: Vec<Tactic>,
+    /// Spec #198, public : l'ordre du tour avec la place du joueur fantôme à plusieurs, une fois
+    /// toutes les tactiques prises (`GameState::turn_seats`).
+    pub turn_seats: Vec<crate::TurnSeat>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -673,6 +679,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
+        team_removal: state.team_removal().to_vec(),
+        turn_seats: state.turn_seats(),
     }
 }
 
@@ -814,6 +822,9 @@ fn tactic_choice(state: &GameState, player: PlayerId) -> Vec<(Tactic, TacticSlot
                 .position(|p| p.tactic.as_ref().is_some_and(|held| held.tactic == tactic));
             let slot = if state.removed_tactics().contains(&tactic) {
                 TacticSlot::Removed
+            } else if state.dummy().and_then(|dummy| dummy.tactic()) == Some(tactic) {
+                // Spec #198 : tirée par le fantôme avant les joueurs.
+                TacticSlot::Dummy
             } else if let Some(index) = taken.and_then(|index| u8::try_from(index).ok()) {
                 TacticSlot::Taken(PlayerId(index))
             } else {

@@ -14,7 +14,11 @@ pub(in crate::engine) fn interaction_site(state: &GameState, player: PlayerId) -
         Some(Feature::Site(Site::Monastery)) if state.is_burned_monastery(figure) => None,
         Some(Feature::Site(site @ (Site::Village | Site::Monastery))) => Some(site),
         // Spec 043 : sa forteresse, une tour de mage conquise (cartes de site).
-        Some(Feature::Site(Site::Keep)) if state.shields.get(&figure) == Some(&player) => {
+        // Spec #198 (Compendium, *Scenarios* S9) : celle d'un allié aussi.
+        Some(Feature::Site(Site::Keep))
+            if state.shields.get(&figure) == Some(&player)
+                || state.allied_keep(player, figure).is_some() =>
+        {
             Some(Site::Keep)
         }
         Some(Feature::Site(Site::MageTower)) if state.shields.contains_key(&figure) => {

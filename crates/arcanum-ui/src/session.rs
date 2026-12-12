@@ -1788,14 +1788,30 @@ fn score_record(
     view.game_end?;
     let scenario = view.scenario.as_ref()?.id();
     if let Some(standings) = &view.final_scores {
+        // Spec #198 (C32) : en coopération, chacun à la place 1 avec le score d'équipe, l'issue
+        // de la mission et le héros du fantôme.
+        let team = standings.team.as_ref();
+        let mut players = standing_lines(view, standings);
+        if let Some(team) = team {
+            for line in &mut players {
+                line.rank = 1;
+                line.total = team.total;
+            }
+        }
         return Some(ScoreRecord {
             game_id: game_id.clone(),
             ended_at,
             scenario,
             played_seconds,
-            dummy_hero: None,
-            outcome: None,
-            players: standing_lines(view, standings),
+            dummy_hero: team.and(view.dummy.as_ref()).map(|dummy| dummy.hero),
+            outcome: team.map(|team| {
+                if team.success {
+                    Outcome::Accomplished
+                } else {
+                    Outcome::Failed
+                }
+            }),
+            players,
         });
     }
     let score = view.final_score?;

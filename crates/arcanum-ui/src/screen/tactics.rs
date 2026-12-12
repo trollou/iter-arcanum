@@ -25,6 +25,9 @@ pub(super) fn tactic_window(
     mode: &ScreenMode,
     catalog: &Catalog,
 ) -> Option<TacticWindow> {
+    if !view.team_removal.is_empty() {
+        return Some(team_removal_window(view, legal_actions, catalog));
+    }
     let (first, _) = view.tactic_choice.first()?;
     let selected = match mode {
         ScreenMode::ChoosingTactic(tactic) => Some(*tactic),
@@ -40,7 +43,7 @@ pub(super) fn tactic_window(
         };
         *place = match slot {
             TacticSlot::Removed => None,
-            TacticSlot::Available | TacticSlot::Taken(_) => Some(TacticCard {
+            TacticSlot::Available | TacticSlot::Taken(_) | TacticSlot::Dummy => Some(TacticCard {
                 tactic,
                 number: tactic.number(),
                 name: tactic_name(tactic, catalog),
@@ -65,15 +68,47 @@ pub(super) fn tactic_window(
     Some(TacticWindow {
         title: catalog.format("tactic.choose_title", &[("time", &time)]),
         slots,
-        take: PurchaseButton {
+        take: Some(PurchaseButton {
             primary: false,
             card: None,
             label: catalog.text("tactic.take"),
             command: selected.map(|(_, index)| Command::Play(index)),
             tooltip: None,
             shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        },
+        }),
     })
+}
+
+/// Spec #198 (C37 ; MKUE p. 20, *Special Rules*) : à la fin d'une manche de coopération, les
+/// tactiques de la manche finie ; celles des joueurs se retirent d'un clic, par le joueur qui
+/// valide (D3) ; une tactique retirée de la partie laisse un trou.
+fn team_removal_window(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> TacticWindow {
+    let slots = Tactic::of(view.time_of_day)
+        .map(|tactic| {
+            (!view.removed_tactics.contains(&tactic)).then(|| TacticCard {
+                tactic,
+                number: tactic.number(),
+                name: tactic_name(tactic, catalog),
+                text: tactic_text(tactic, catalog),
+                selected: false,
+                select: index_of(legal_actions, &Action::RemoveTactic { tactic })
+                    .map(Command::Play),
+                taken_by: None,
+            })
+        })
+        .collect();
+    TacticWindow {
+        title: catalog.text(match view.time_of_day {
+            TimeOfDay::Day => "tactic.team_removal.day",
+            TimeOfDay::Night => "tactic.team_removal.night",
+        }),
+        slots,
+        take: None,
+    }
 }
 
 /// Une carte comparée à une autre : les Blessures sont identiques (spec 034).

@@ -135,6 +135,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         Event::TurnEnded { .. }
         | Event::TurnStarted { .. }
         | Event::TacticChosen { .. }
+        | Event::TacticRemovedByTeam { .. }
         | Event::DieStolen { .. }
         | Event::LongNightUsed { .. }
         | Event::CardStored { .. }

@@ -65,7 +65,7 @@ pub use duel::{
     Attendance, Duel, DuelBlock, DuelContribution, DuelPhase, DuelRecord, DuelStep, DuelTarget,
     DuelUnitChange, DuelUnitChanges,
 };
-pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder};
+pub use dummy::{DUMMY_COPY_OFFSET, DummyHeroChoice, DummyRule, DummyState, RoundOrder, TurnSeat};
 pub use enemy::{
     Enemy, EnemyAbility, EnemyAttack, EnemyColor, EnemyDefinition, EnemyToken, Resistance,
 };
@@ -81,8 +81,8 @@ pub use exploration::{
 };
 pub use game_end::{
     Achievement, CityPoints, ConquestLine, ConquestProgress, ConquestScore, FinalScore,
-    GameEndReason, LastTurn, PlayerStanding, Standings, conquest_progress, final_score,
-    final_standings,
+    GameEndReason, LastTurn, PlayerStanding, Standings, TeamAchievement, TeamScore,
+    conquest_progress, final_score, final_standings,
 };
 pub use hero::{Hero, OwnCard};
 pub use ids::{CardId, PlayerId};

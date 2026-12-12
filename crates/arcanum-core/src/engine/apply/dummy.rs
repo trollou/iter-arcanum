@@ -14,7 +14,13 @@ pub(super) fn dummy_event(state: &mut GameState, event: &Event) {
                 dummy.discard.extend_from_slice(cards);
                 dummy.last_turn = cards.clone();
             }
-            Event::DummyAnnouncedEndOfRound => dummy.announced = true,
+            Event::DummyAnnouncedEndOfRound => {
+                dummy.announced = true;
+                // Spec #198 (MKUE p. 15) : à plusieurs, chaque joueur doit encore un tour.
+                if state.players.len() > 1 {
+                    state.round_turns_due = state.turn_order.clone();
+                }
+            }
             Event::DummyCrystalGained { color } => dummy.crystals[color_index(*color)] += 1,
             Event::DummySkillRevealed { skill } => {
                 if dummy.skills.first() == Some(skill) {

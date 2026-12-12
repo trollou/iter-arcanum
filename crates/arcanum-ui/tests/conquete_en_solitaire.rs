@@ -79,6 +79,9 @@ fn new_game_lists_solo_conquest() {
             // Spec #193 (C26) : les deux conquêtes à plusieurs.
             "Conquête éclair",
             "Conquête totale",
+            // Spec #198 (D7) : les deux coopérations.
+            "Coopération éclair",
+            "Coopération totale",
             "Bac à sable"
         ]
     );
@@ -309,6 +312,7 @@ fn example_score() -> FinalScore {
             dummy_deck: 7,
             round_announced: false,
             all_conquered: true,
+            everyone_leader: None,
         }),
         cities: None,
     }

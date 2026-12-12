@@ -40,7 +40,7 @@ pub(in crate::engine) fn unit_reward_actions(state: &GameState, p: &PlayerState)
 pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> bool {
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
-        && state.round_announced.is_none()
+        && !state.round_end_announced()
         // Spec #194 (MKUE p. 12, 3 ; FAQ p2) : ni pendant ni après un combat entre joueurs.
         && !state.duel.as_ref().is_some_and(|duel| duel.involves(player))
         && state

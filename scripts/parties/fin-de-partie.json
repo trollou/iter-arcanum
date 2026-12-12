@@ -62,7 +62,8 @@
               "cities": "Closed",
               "spells": "All",
               "blitz": "None",
-              "player_combat": false
+              "player_combat": false,
+              "team": false
             },
             "heroes": [
               "Arythea"

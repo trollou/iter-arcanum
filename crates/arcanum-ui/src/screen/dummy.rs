@@ -77,7 +77,8 @@ pub fn dummy_section_at(
         deck: deck_pile(dummy, catalog),
         discard: discard_pile(dummy, catalog),
         crystals: dummy_crystals(dummy, catalog),
-        skills: count("dummy.skills", dummy.skill_count),
+        // Spec #198 (C6) : à plusieurs, le fantôme n'a pas de compétences.
+        skills: (!several(view)).then(|| count("dummy.skills", dummy.skill_count)),
         last_turn: last_turn_text(dummy, catalog),
         announced: dummy.announced.then(|| catalog.text("dummy.announced")),
     })
@@ -210,7 +211,8 @@ fn last_turn_text(dummy: &DummyView, catalog: &Catalog) -> String {
 
 /// La ligne d'ordre du tour (C39), absente sans fantôme ou avant les tactiques.
 pub(super) fn round_order_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    view.round_order.map(|order| {
+    // Spec #198 : à plusieurs, l'ordre se lit dans les encarts (spec #192).
+    view.round_order.filter(|_| !several(view)).map(|order| {
         catalog.text(match order {
             RoundOrder::PlayerFirst => "round_order.player_first",
             RoundOrder::DummyFirst => "round_order.dummy_first",

@@ -885,6 +885,8 @@ Event:
       tactic: Tactic
   - TacticsRemoved:
       tactics: Vec<Tactic>
+  - TacticRemovedByTeam:
+      tactic: Tactic
   - DeckReshuffled:
       player: PlayerId
       order: Vec<CardId>
@@ -951,6 +953,7 @@ FinalScoring:
   - SoloConquest
   - AchievementsWithTitles
   - CompetitiveConquest
+  - Cooperative
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -1057,6 +1060,7 @@ Scenario:
   spells: SpellSet
   blitz: BlitzRule
   player_combat: bool
+  team: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed
@@ -1067,6 +1071,8 @@ ScenarioId:
   - SoloConquest
   - BlitzConquest
   - FullConquest
+  - FullCooperation
+  - BlitzCooperation
 SidewaysEffect:
   - Move
   - Influence
@@ -1170,9 +1176,11 @@ Tactic:
 TacticOrder:
   - PlayerFirst
   - LowestFame
+  - DummyFirst
 TacticRemoval:
   - AllTaken
   - NoneRemoved
+  - OneByTeam
 TacticRule:
   - None
   - Chosen:
