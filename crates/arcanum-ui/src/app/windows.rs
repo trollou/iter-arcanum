@@ -738,20 +738,23 @@ pub(super) fn tactic_window(
                     }
                 });
             }
-            ui.add_space(4.0);
-            ui.vertical_centered(|ui| {
-                let take = enabled_shortcut_button(
-                    ui,
-                    window.take.command.is_some(),
-                    &window.take.label,
-                    window.take.shortcut.as_deref(),
-                    catalog,
-                );
-                super::tutorial::mark_command(ui, window.take.command, take.rect);
-                if take.clicked() {
-                    clicked = window.take.command;
-                }
-            });
+            // Spec #198 (C37) : pendant le retrait de l'équipe, un clic suffit, pas de bouton.
+            if let Some(button) = &window.take {
+                ui.add_space(4.0);
+                ui.vertical_centered(|ui| {
+                    let take = enabled_shortcut_button(
+                        ui,
+                        button.command.is_some(),
+                        &button.label,
+                        button.shortcut.as_deref(),
+                        catalog,
+                    );
+                    super::tutorial::mark_command(ui, button.command, take.rect);
+                    if take.clicked() {
+                        clicked = button.command;
+                    }
+                });
+            }
         });
     clicked
 }

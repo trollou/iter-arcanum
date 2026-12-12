@@ -428,7 +428,12 @@ fn explanation_keeps_the_screen_but_not_its_commands() {
         session
             .screen(&catalog)
             .tactic_choice
-            .is_some_and(|window| window.take.command.is_some())
+            .is_some_and(|window| {
+                window
+                    .take
+                    .as_ref()
+                    .is_some_and(|take| take.command.is_some())
+            })
     };
     session.command(select);
     assert!(!taken(&session), "rien d'encadré sous la bulle");

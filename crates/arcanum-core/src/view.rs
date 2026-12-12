@@ -245,6 +245,9 @@ pub struct PlayerView {
     /// Spec #198, public : le retrait de tactique en attente, les tactiques que l'équipe peut
     /// retirer ; vide sinon.
     pub team_removal: Vec<Tactic>,
+    /// Spec #198, public : l'ordre du tour avec la place du joueur fantôme à plusieurs, une fois
+    /// toutes les tactiques prises (`GameState::turn_seats`).
+    pub turn_seats: Vec<crate::TurnSeat>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -677,6 +680,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
+        turn_seats: Vec::new(),
     }
 }
 

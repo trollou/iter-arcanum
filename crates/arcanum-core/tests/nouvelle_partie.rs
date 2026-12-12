@@ -11,12 +11,15 @@ fn playable_scenarios_in_screen_order() {
     assert_eq!(
         ScenarioId::ALL.as_slice(),
         // Spec 064, Q4 : Conquête en solitaire entre les deux ; spec #193, C26 : les deux
-        // conquêtes à plusieurs avant le bac à sable.
+        // conquêtes à plusieurs avant le bac à sable ; spec #198, D7 : les deux coopérations
+        // après elles.
         &[
             ScenarioId::FirstReconnaissance,
             ScenarioId::SoloConquest,
             ScenarioId::BlitzConquest,
             ScenarioId::FullConquest,
+            ScenarioId::BlitzCooperation,
+            ScenarioId::FullCooperation,
             ScenarioId::Sandbox
         ]
     );

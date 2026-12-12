@@ -75,7 +75,7 @@ fn offered(session: &GameSession, catalog: &Catalog) -> Vec<(Spot, Command)> {
                 .iter()
                 .flatten()
                 .map(|slot| slot.select)
-                .chain([window.take.command])
+                .chain(window.take.iter().map(|take| take.command))
         }))
         .chain(screen.interact.iter().map(|button| Some(button.command)))
         .chain(

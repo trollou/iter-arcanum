@@ -65,14 +65,14 @@ pub(super) fn tactic_window(
     Some(TacticWindow {
         title: catalog.format("tactic.choose_title", &[("time", &time)]),
         slots,
-        take: PurchaseButton {
+        take: Some(PurchaseButton {
             primary: false,
             card: None,
             label: catalog.text("tactic.take"),
             command: selected.map(|(_, index)| Command::Play(index)),
             tooltip: None,
             shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        },
+        }),
     })
 }
 
