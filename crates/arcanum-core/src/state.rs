@@ -1037,6 +1037,37 @@ impl GameState {
         self.active
     }
 
+    /// Spec #197 (*Cities* S12) : l'ennemi errant de `hex` déjà provoqué ou défié par un
+    /// participant de l'assaut coopératif en cours.
+    pub(crate) fn cooperative_engaged(&self, hex: Hex) -> bool {
+        self.cooperative_assault
+            .as_ref()
+            .is_some_and(|assault| assault.engaged.contains(&hex))
+    }
+
+    /// Spec #197 (MKUE p. 13, 6.d) : vrai sauf pour un défenseur de la cité de l'assaut coopératif
+    /// hors de la part de `player`.
+    pub(crate) fn in_cooperative_share(
+        &self,
+        player: PlayerId,
+        hex: Hex,
+        token: EnemyToken,
+    ) -> bool {
+        self.cooperative_assault.as_ref().is_none_or(|assault| {
+            assault.stage == crate::CooperativeStage::Proposal
+                || assault.city != hex
+                || assault.enemies_of(player).contains(&token)
+        })
+    }
+
+    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours.
+    pub(crate) fn cooperative_participant(&self, player: PlayerId) -> Option<Hex> {
+        self.cooperative_assault
+            .as_ref()
+            .filter(|assault| assault.current_participant() == Some(player))
+            .map(|assault| assault.city)
+    }
+
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.
     pub fn cooperative_refusal(&self) -> Option<PlayerId> {
         self.cooperative_refusal

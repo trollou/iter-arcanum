@@ -177,6 +177,42 @@ pub(super) fn cooperative_available_actions(
         } else {
             Vec::new()
         }),
-        CooperativeStage::Assaults | CooperativeStage::TurnEnds => None,
+        CooperativeStage::Assaults => {
+            if assault.current_participant() != Some(player) {
+                return Some(Vec::new());
+            }
+            let p = state.player(player)?;
+            // Entré dans la cité : l'assaut habituel (défis, combat).
+            if p.assault.is_some() {
+                return None;
+            }
+            Some(before_entering(state, player, p, assault.city))
+        }
+        CooperativeStage::TurnEnds => None,
     }
+}
+
+/// MKUE p. 13, 6.b et 6.c ; Compendium, *Cities* S9, S18 : avant d'entrer, les cartes, les
+/// unités, les compétences, la Source et les soins, puis entrer dans la cité ou renoncer (D2).
+fn before_entering(state: &GameState, player: PlayerId, p: &PlayerState, city: Hex) -> Vec<Action> {
+    let mut actions = card_actions(state, player);
+    actions.extend(unit_actions(state, player));
+    actions.extend(skill_actions(state, player));
+    actions.extend(healing_actions(state, player));
+    actions.extend(
+        affordable_moves(state, player)
+            .into_iter()
+            .filter(|&(to, _)| to == city)
+            .map(|(to, _)| Action::MoveHero { to }),
+    );
+    actions.extend(
+        affordable_routes(state, player)
+            .into_iter()
+            .filter(|route| route.to == city)
+            .map(|route| Action::FollowRoute { to: route.to }),
+    );
+    actions.extend(keep_die_action(p));
+    actions.extend(right_moment_action(p));
+    actions.push(Action::GiveUpCooperativeAssault);
+    actions
 }

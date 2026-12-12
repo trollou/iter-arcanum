@@ -654,9 +654,10 @@ fn each_participant_fights_only_her_share() {
         change: -1,
     }));
     let state = events.iter().fold(state, apply);
-    let share = share_of(&state, LEA);
+    let mut share = share_of(&state, LEA);
+    share.sort();
     let events = events_of(&state, &Action::StartCombat);
-    let fought = events
+    let mut fought = events
         .iter()
         .find_map(|event| match event {
             Event::CombatStarted { enemies, .. } => {
@@ -665,6 +666,7 @@ fn each_participant_fights_only_her_share() {
             _ => None,
         })
         .expect("combat engagé");
+    fought.sort();
     assert_eq!(fought, share);
 }
 
@@ -769,20 +771,28 @@ fn provoked(events: &[Event], player: PlayerId) -> Vec<Hex> {
         .collect()
 }
 
+/// Un ennemi errant vert (le dessus de sa pile : la pose ne prend que lui) posé sur `ROAMING`.
 fn roaming(state: GameState) -> GameState {
+    let token = roamer(&state);
     apply(
         state,
         &Event::EnemyTokenPlaced {
-            token: arene::prowlers(),
+            token,
             hex: ROAMING,
         },
     )
 }
 
+fn roamer(state: &GameState) -> arcanum_core::EnemyToken {
+    state.enemy_pile(EnemyColor::Green)[0]
+}
+
 // C16 — MKUE p. 13, 6.c : l'ennemi errant provoqué rejoint le combat de Sam.
 #[test]
 fn provoked_rampaging_enemy_joins_that_share() {
-    let state = move_points(&roaming(sam_to_attack()), 2);
+    let before = sam_to_attack();
+    let orc = roamer(&before);
+    let state = move_points(&roaming(before), 2);
     let events = events_of(&state, &Action::MoveHero { to: CITY });
     assert_eq!(provoked(&events, SAM), [ROAMING]);
     let state = act(&events.iter().fold(state, apply), Action::StartCombat);
@@ -793,17 +803,19 @@ fn provoked_rampaging_enemy_joins_that_share() {
         .iter()
         .map(|enemy| enemy.token)
         .collect();
-    assert!(tokens.contains(&arene::prowlers()));
+    assert!(tokens.contains(&orc));
     assert_eq!(tokens.len(), 2);
 }
 
 // C17 — Compendium, *Cities* S12 : provoqué par Léa et survivant, il n'engage plus que Léa.
 #[test]
 fn rampaging_enemy_engages_only_one_participant() {
-    let state = roaming(accepted_two());
+    let before = accepted_two();
+    let orc = roamer(&before);
+    let state = roaming(before);
     let (_, state) = fight(&state, |enemy| enemy.hex == CITY);
     assert_eq!(picker(&state), SAM);
-    assert_eq!(state.enemy_tokens_at(ROAMING), [arene::prowlers()]);
+    assert_eq!(state.enemy_tokens_at(ROAMING), [orc]);
     let state = move_points(&state, 2);
     let events = events_of(&state, &Action::MoveHero { to: CITY });
     assert!(provoked(&events, SAM).is_empty());

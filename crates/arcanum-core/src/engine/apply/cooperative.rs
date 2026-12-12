@@ -37,6 +37,26 @@ pub(super) fn cooperative_event(state: &mut GameState, event: &Event) {
                 assault.current = 0;
             }
         }
+        // MKUE p. 13, 6.b : le tour de l'invité commence maintenant.
+        Event::CooperativeAssaultTurn { player } => {
+            if let Some(assault) = state.cooperative_assault.as_mut() {
+                assault.current += 1;
+            }
+            if let Some(p) = state.player_mut(*player) {
+                start_turn(p);
+            }
+        }
+        // D2 : l'assaut reste son action du tour.
+        Event::CooperativeAssaultGivenUp { player } => {
+            if let Some(assault) = state.cooperative_assault.as_mut() {
+                assault.given_up.push(*player);
+            }
+            if let Some(p) = state.player_mut(*player) {
+                p.movement_ended = true;
+                p.move_points = 0;
+                p.influence_points = 0;
+            }
+        }
         _ => {}
     }
 }

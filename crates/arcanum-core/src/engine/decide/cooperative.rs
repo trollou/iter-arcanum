@@ -19,6 +19,14 @@ pub(super) fn cooperative_actions(
             }])
         }
         Action::AnswerCooperativeAssault { accept } => answer(state, player, *accept, rngs),
+        // D2 : sa part reste invaincue, puis le participant suivant.
+        Action::GiveUpCooperativeAssault => {
+            let given_up = Event::CooperativeAssaultGivenUp { player };
+            let after = apply(state.clone(), &given_up);
+            let mut events = vec![given_up];
+            events.extend(cooperative_next(&after));
+            Ok(events)
+        }
         _ => Err(ActionError::NotLegal),
     }
 }
@@ -61,4 +69,17 @@ fn answer(
         .collect();
     events.push(Event::CooperativeAssaultStarted { shares });
     Ok(events)
+}
+
+/// MKUE p. 13, 6.a : après le combat (ou la renonciation) du participant en cours, le suivant.
+pub(super) fn cooperative_next(state: &GameState) -> Vec<Event> {
+    let Some(assault) = state.cooperative_assault.as_ref() else {
+        return Vec::new();
+    };
+    match assault.shares.get(assault.current + 1) {
+        Some(next) => vec![Event::CooperativeAssaultTurn {
+            player: next.player,
+        }],
+        None => Vec::new(),
+    }
 }

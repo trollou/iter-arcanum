@@ -556,8 +556,14 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
     );
     // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
     let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
+    // Spec #197 (MKUE p. 13, 6.d) : les participants de l'assaut coopératif s'y retrouvent.
+    let cooperative_city = state
+        .cooperative_assault
+        .as_ref()
+        .is_some_and(|assault| assault.city == hex && assault.involves(player));
     !portal
         && !conquered_city
+        && !cooperative_city
         && state
             .players
             .iter()
