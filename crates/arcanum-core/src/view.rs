@@ -686,7 +686,9 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
         cooperative_assault_offer: crate::engine::cooperative_assault_offer(state, player),
-        cooperative_refusal: None,
+        cooperative_refusal: state
+            .cooperative_refusal()
+            .filter(|_| player == state.active_player()),
     }
 }
 

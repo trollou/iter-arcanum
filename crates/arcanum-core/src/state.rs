@@ -1032,6 +1032,11 @@ impl GameState {
         self.cooperative_assault.as_ref()
     }
 
+    /// Le joueur dont c'est le tour (spec #191) ; public.
+    pub fn active_player(&self) -> PlayerId {
+        self.active
+    }
+
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.
     pub fn cooperative_refusal(&self) -> Option<PlayerId> {
         self.cooperative_refusal

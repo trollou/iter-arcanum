@@ -238,6 +238,10 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
     if p.unit_choices > 0 {
         return unit_reward_actions(state, p);
     }
+    // Spec #197 : l'assaut coopératif, quand il change les actions du joueur.
+    if let Some(actions) = cooperative_available_actions(state, player) {
+        return actions;
+    }
     // Spec #194 : le combat entre joueurs en cours, ses actions seules.
     if let Some(duel) = &state.duel
         && duel.involves(player)

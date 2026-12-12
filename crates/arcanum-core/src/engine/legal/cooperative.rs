@@ -1,7 +1,7 @@
 //! Actions légales de l'assaut coopératif de cité (spec #197, MKUE p. 13).
 
 use super::*;
-use crate::CooperativeAssaultOffer;
+use crate::{CooperativeAssaultOffer, CooperativeStage};
 
 /// Une cité que `player` peut proposer d'attaquer, et ses partenaires invitables.
 struct Proposable {
@@ -139,4 +139,44 @@ fn compositions(total: usize, parts: usize) -> Vec<Vec<u8>> {
         }
     }
     result
+}
+
+/// Spec #197 : pendant l'assaut coopératif, le joueur qui doit choisir ; `None` : le joueur dont
+/// c'est le tour.
+pub(crate) fn cooperative_decider(state: &GameState) -> Option<PlayerId> {
+    let assault = state.cooperative_assault.as_ref()?;
+    match assault.stage {
+        CooperativeStage::Proposal => assault.invitee_to_answer(),
+        CooperativeStage::Assaults => assault.current_participant(),
+        // MKUE p. 11 : les choix de fin de tour (niveaux…) avant la fin de tour du suivant.
+        CooperativeStage::TurnEnds => assault
+            .participants()
+            .find(|&id| {
+                state
+                    .player(id)
+                    .is_some_and(PlayerState::turn_end_choice_pending)
+            })
+            .or_else(|| assault.turn_ends.first().copied()),
+    }
+}
+
+/// Spec #197 : les actions du joueur pendant l'assaut coopératif, quand elles diffèrent des
+/// actions habituelles ; `None` sinon.
+pub(super) fn cooperative_available_actions(
+    state: &GameState,
+    player: PlayerId,
+) -> Option<Vec<Action>> {
+    let assault = state.cooperative_assault.as_ref()?;
+    match assault.stage {
+        // MKUE p. 13, 3.c : accepter ou refuser.
+        CooperativeStage::Proposal => Some(if assault.invitee_to_answer() == Some(player) {
+            vec![
+                Action::AnswerCooperativeAssault { accept: true },
+                Action::AnswerCooperativeAssault { accept: false },
+            ]
+        } else {
+            Vec::new()
+        }),
+        CooperativeStage::Assaults | CooperativeStage::TurnEnds => None,
+    }
 }

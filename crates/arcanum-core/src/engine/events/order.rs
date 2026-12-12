@@ -29,6 +29,11 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
     if state.tactic_choice {
         return tactic_picker(state);
     }
+    // Spec #197 : pendant l'assaut coopératif, l'invité qui répond, le participant en cours, puis
+    // celui dont la fin de tour vient.
+    if let Some(player) = cooperative_decider(state) {
+        return Some(player);
+    }
     // Spec #194 : pendant le combat entre joueurs, celui qui doit agir ; après, le défenseur en
     // défense complète jusqu'à la fin de son tour (D2).
     if let Some(duel) = &state.duel {
