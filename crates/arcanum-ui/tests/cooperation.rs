@@ -7,19 +7,22 @@
 
 mod support;
 
+#[path = "../../arcanum-core/tests/arene/mod.rs"]
+mod arene;
+
+use support::scenarios::{assert_sheets_complete, form_screen, french, launch, session_of_log};
+
 use arcanum_core::Action;
 use arcanum_core::{
-    AdvancedAction, BasicColor, CardId, CityState, DeedCard, DummyHeroChoice, DummyRule, Event,
-    EventLog, GameConfig, GameEndReason, GameRngs, GameRunner, GameState, Hero, Hex, PlayerId,
-    RngPositions, Scenario, ScenarioId, Tactic, TimeOfDay, TurnSeat, apply, decide, legal_actions,
+    DummyHeroChoice, DummyRule, Event, GameConfig, GameEndReason, GameRngs, GameState, Hero, Hex,
+    PlayerId, Scenario, ScenarioId, Tactic, TimeOfDay, TurnSeat, apply, decide, legal_actions,
     new_game, pending_decision, view,
 };
-use arcanum_i18n::{Catalog, Language};
+use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{self, Outcome, SCORES_FILE};
 use arcanum_ui::{
-    ClientSession, Command, GameScreen, GameSession, NewGameScreen, NewGameSheet, NewGameStep,
-    ScreenMode, ScreenPhase, form_config, game_screen, human_player, repository_assets_dir,
-    sheet_keys_of_scenario,
+    ClientSession, Command, GameScreen, GameSession, NewGameSheet, NewGameStep, ScreenMode,
+    ScreenPhase, form_config, game_screen,
 };
 
 use Hero::*;
@@ -33,32 +36,7 @@ const COOPERATIONS: [ScenarioId; 2] = [ScenarioId::BlitzCooperation, ScenarioId:
 /// Cases hors du plateau de jeu pour les cités, posées par événements : seul leur état compte.
 const CITIES: [Hex; 3] = [Hex::new(30, -30), Hex::new(32, -32), Hex::new(34, -34)];
 
-fn catalog(language: &str) -> Catalog {
-    Catalog::load(
-        &repository_assets_dir().join("i18n"),
-        &Language(language.into()),
-    )
-    .expect("catalogue du dépôt")
-}
-
-fn french() -> Catalog {
-    catalog("fr")
-}
-
 // --- Nouvelle partie (C33 à C35) ---
-
-/// L'écran de lancement, tutoriel décoché (spec #156 : coché, il impose un joueur).
-fn launch() -> ClientSession {
-    let mut client = ClientSession::launch(None).with_seed_source(|| 7);
-    client.command(Command::ToggleTutorial);
-    client
-}
-
-fn form_screen(client: &ClientSession, catalog: &Catalog) -> NewGameScreen {
-    client
-        .new_game_screen(catalog)
-        .expect("écran de nouvelle partie")
-}
 
 fn player_count(client: &ClientSession) -> usize {
     client.form().expect("formulaire").players.len()
@@ -156,22 +134,7 @@ fn cooperation_options_dummy_hero() {
 // C35 — spec 078 : chaque rubrique de la fiche existe dans les deux langues.
 #[test]
 fn cooperation_sheets_are_complete() {
-    for scenario in COOPERATIONS {
-        let keys = sheet_keys_of_scenario(scenario);
-        assert_eq!(keys.len(), 9, "{scenario:?}");
-        for language in ["fr", "en"] {
-            let catalog = catalog(language);
-            for key in &keys {
-                let text = catalog.text(key);
-                assert!(!text.contains('⟦'), "{language} : {key}");
-                assert!(!text.trim().is_empty(), "{language} : {key}");
-                assert!(
-                    text.lines().all(|line| !line.trim().is_empty()),
-                    "{language} : {key}"
-                );
-            }
-        }
-    }
+    assert_sheets_complete(&COOPERATIONS);
     let catalog = french();
     let mut client = launch();
     client.command(Command::ChooseScenario(ScenarioId::FullCooperation));
@@ -375,41 +338,6 @@ fn dummy_announcement_banner_in_multiplayer() {
 
 // --- Fin de partie (C38, C32) ---
 
-/// Une cité conquise par `leader`, un Bouclier à lui.
-fn conquered_city(hex: Hex, leader: PlayerId) -> Vec<Event> {
-    vec![
-        Event::CityPlaced {
-            hex,
-            color: BasicColor::Green,
-            level: 5,
-        },
-        Event::CityShieldPlaced {
-            player: leader,
-            hex,
-            enemy: arcanum_core::EnemyToken::new(arcanum_core::Enemy::Guardsmen, 1),
-        },
-        Event::CityConquered {
-            hex,
-            leader: CityState::leader_of(&[leader]).expect("un Bouclier"),
-        },
-    ]
-}
-
-/// Le deck de `player` remplacé par le sien plus `advanced` actions avancées et `wounds`
-/// Blessures.
-fn deck_with(state: &GameState, player: PlayerId, advanced: usize, wounds: u16) -> Event {
-    let mut order = state.deck(player).to_vec();
-    order.extend(state.hand(player).iter().copied());
-    order.extend(
-        AdvancedAction::ALL
-            .iter()
-            .take(advanced)
-            .map(|&card| CardId::new(DeedCard::Advanced(card), 1)),
-    );
-    order.extend((1..=wounds).map(|copy| CardId::new(DeedCard::Wound, copy)));
-    Event::DeckShuffled { player, order }
-}
-
 /// L'exemple C25 de la spec : Coopération totale à 2 ; Léa 40 Gloire, Sam 33 ; Le Savant Léa 6,
 /// Sam 9 ; La Victime Léa 2 Blessures, Sam 4 ; les cités de `leaders` conquises ; deck du
 /// fantôme à 5 cartes ; fin à la manche 5 pour `reason`, fin de manche non annoncée.
@@ -425,30 +353,19 @@ fn team_game(leaders: &[PlayerId], reason: GameEndReason) -> GameSession {
             player: SAM,
             fame: 33,
         },
-        deck_with(&state, LEA, 6, 2),
-        deck_with(&state, SAM, 9, 4),
+        arene::deck_with(&state, LEA, 6, 2),
+        arene::deck_with(&state, SAM, 9, 4),
         Event::DummyTurnPlayed { cards: deck },
     ]);
     for (&hex, &leader) in CITIES.iter().zip(leaders) {
-        events.extend(conquered_city(hex, leader));
+        events.extend(arene::leader_city(hex, leader));
     }
     events.push(Event::RoundStarted {
         round: 5,
         time_of_day: TimeOfDay::Day,
     });
     events.push(Event::GameEnded { reason });
-    let mut log = EventLog::default();
-    for event in events {
-        log.push(0, event);
-    }
-    let (seats, humans): (Vec<_>, Vec<_>) = (0..2)
-        .map(|_| {
-            let (player, human) = human_player();
-            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
-        })
-        .unzip();
-    let runner = GameRunner::resume(log, RngPositions::new(), seats).expect("journal valide");
-    GameSession::with_runner_players(runner, humans)
+    session_of_log(events, 2)
 }
 
 fn accomplished() -> GameSession {

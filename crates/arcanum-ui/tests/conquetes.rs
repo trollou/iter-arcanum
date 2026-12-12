@@ -4,15 +4,16 @@
 
 mod support;
 
+use support::scenarios::{assert_sheets_complete, form_screen, french, launch, session_of_log};
+
 use arcanum_core::{
-    BasicColor, Event, EventLog, GameConfig, GameEndReason, GameRunner, GameState, Hero, Hex,
-    PlayerId, RngPositions, Scenario, ScenarioId, apply, new_game, view,
+    BasicColor, Event, GameConfig, GameEndReason, GameState, Hero, Hex, PlayerId, Scenario,
+    ScenarioId, apply, new_game, view,
 };
-use arcanum_i18n::{Catalog, Language};
+use arcanum_i18n::Catalog;
 use arcanum_ui::{
-    BoardCamera, ClientSession, Command, GameScreen, GameSession, NewGameScreen, NewGameSheet,
-    NewGameStep, ScreenMode, ScreenPhase, board_players, board_screen, game_screen, hex_center,
-    human_player, repository_assets_dir, sheet_keys_of_scenario,
+    BoardCamera, Command, GameScreen, NewGameSheet, NewGameStep, ScreenMode, ScreenPhase,
+    board_players, board_screen, game_screen, hex_center,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -30,32 +31,7 @@ const CONQUESTS: [ScenarioId; 2] = [ScenarioId::BlitzConquest, ScenarioId::FullC
 /// Cases hors du plateau de jeu pour les cités, posées par événements : seul leur état compte.
 const CITIES: [Hex; 3] = [Hex::new(30, -30), Hex::new(32, -32), Hex::new(34, -34)];
 
-fn catalog(language: &str) -> Catalog {
-    Catalog::load(
-        &repository_assets_dir().join("i18n"),
-        &Language(language.into()),
-    )
-    .expect("catalogue du dépôt")
-}
-
-fn french() -> Catalog {
-    catalog("fr")
-}
-
 // --- Nouvelle partie (C26, C27) ---
-
-/// L'écran de lancement, tutoriel décoché (spec #156 : coché, il impose un joueur).
-fn launch() -> ClientSession {
-    let mut client = ClientSession::launch(None).with_seed_source(|| 7);
-    client.command(Command::ToggleTutorial);
-    client
-}
-
-fn form_screen(client: &ClientSession, catalog: &Catalog) -> NewGameScreen {
-    client
-        .new_game_screen(catalog)
-        .expect("écran de nouvelle partie")
-}
 
 // C26 — MKUE p. 19 : les deux conquêtes dans la liste ; de 2 à 4 joueurs, le bouton « 1 » grisé.
 #[test]
@@ -113,22 +89,7 @@ fn conquest_scenarios_need_two_players() {
 // les mêmes, sans variante `several_`.
 #[test]
 fn conquest_sheets_are_complete() {
-    for scenario in CONQUESTS {
-        let keys = sheet_keys_of_scenario(scenario);
-        assert_eq!(keys.len(), 9, "{scenario:?}");
-        for language in ["fr", "en"] {
-            let catalog = catalog(language);
-            for key in &keys {
-                let text = catalog.text(key);
-                assert!(!text.contains('⟦'), "{language} : {key}");
-                assert!(!text.trim().is_empty(), "{language} : {key}");
-                assert!(
-                    text.lines().all(|line| !line.trim().is_empty()),
-                    "{language} : {key}"
-                );
-            }
-        }
-    }
+    assert_sheets_complete(&CONQUESTS);
     let catalog = french();
     let mut client = launch();
     client.command(Command::ChooseScenario(ScenarioId::FullConquest));
@@ -165,22 +126,6 @@ fn setup(scenario: Scenario, players: usize) -> Vec<Event> {
         &[Arythea, Tovak, Goldyx][..players],
     );
     new_game(&config, &mut config.rngs())
-}
-
-/// Une partie de `players` joueurs rejouée d'événements posés.
-fn session_of_log(events: Vec<Event>, players: usize) -> GameSession {
-    let mut log = EventLog::default();
-    for event in events {
-        log.push(0, event);
-    }
-    let (seats, humans): (Vec<_>, Vec<_>) = (0..players)
-        .map(|_| {
-            let (player, human) = human_player();
-            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
-        })
-        .unzip();
-    let runner = GameRunner::resume(log, RngPositions::new(), seats).expect("journal valide");
-    GameSession::with_runner_players(runner, humans)
 }
 
 fn city(hex: Hex, color: BasicColor, level: u8) -> Event {
