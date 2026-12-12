@@ -250,6 +250,8 @@ pub struct PlayerView {
     pub turn_seats: Vec<crate::TurnSeat>,
     /// Spec #197 (C2) : l'assaut coopératif que le joueur peut proposer ; `None` sinon.
     pub cooperative_assault_offer: Option<crate::CooperativeAssaultOffer>,
+    /// Spec #197 (C8, C34) : l'invité qui a refusé la dernière proposition du joueur.
+    pub cooperative_refusal: Option<PlayerId>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -684,6 +686,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
         cooperative_assault_offer: crate::engine::cooperative_assault_offer(state, player),
+        cooperative_refusal: None,
     }
 }
 

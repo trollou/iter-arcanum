@@ -34,6 +34,8 @@ pub enum RngUsage {
     SkillPile(PlayerId),
     /// Spec 061 : le joueur fantôme (héros, compétences, deck, mélanges, tactique).
     Dummy,
+    /// Spec #197 : le tirage des parts d'un assaut coopératif.
+    CooperativeAssault,
 }
 
 /// Où en est le générateur de chaque usage déjà tiré : ce que la sauvegarde enregistre.
@@ -50,6 +52,7 @@ impl RngUsage {
             RngUsage::RuinPile => 4,
             RngUsage::ArtifactDice => 5,
             RngUsage::Dummy => 6,
+            RngUsage::CooperativeAssault => 7,
             // 100 à 199 : usages par joueur.
             RngUsage::Deck(player) => 100 + u64::from(player.0),
             // 150 à 199 : tirages dans la défausse d'un joueur (spec 057).
@@ -116,6 +119,7 @@ impl fmt::Display for RngUsage {
             RngUsage::RuinPile => f.write_str("ruin_pile"),
             RngUsage::ArtifactDice => f.write_str("artifact_dice"),
             RngUsage::Dummy => f.write_str("dummy"),
+            RngUsage::CooperativeAssault => f.write_str("cooperative_assault"),
             RngUsage::Deck(player) => write!(f, "deck/{}", player.0),
             RngUsage::DiscardPick(player) => write!(f, "discard_pick/{}", player.0),
             RngUsage::SkillPile(player) => write!(f, "skill_pile/{}", player.0),
@@ -141,6 +145,7 @@ impl FromStr for RngUsage {
             None if text == "ruin_pile" => Ok(RngUsage::RuinPile),
             None if text == "artifact_dice" => Ok(RngUsage::ArtifactDice),
             None if text == "dummy" => Ok(RngUsage::Dummy),
+            None if text == "cooperative_assault" => Ok(RngUsage::CooperativeAssault),
             Some(("deck", player)) => player
                 .parse()
                 .map(|index| RngUsage::Deck(PlayerId(index)))

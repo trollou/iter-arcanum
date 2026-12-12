@@ -435,3 +435,100 @@ fn one_defender_left_allows_no_cooperative_assault() {
     assert!(proposals(&state, LEA).is_empty());
     assert_eq!(view(&state, LEA).cooperative_assault_offer, None);
 }
+
+// --- Répondre ---
+
+const ACCEPT: Action = Action::AnswerCooperativeAssault { accept: true };
+const REFUSE: Action = Action::AnswerCooperativeAssault { accept: false };
+
+/// À 3, au tour de Max : il propose un ennemi à chacun.
+fn proposed_by_max() -> GameState {
+    act(&three(), propose(&[(MAX, 1), (SAM, 1), (LEA, 1)]))
+}
+
+fn started_shares(events: &[Event]) -> Vec<(PlayerId, Vec<arcanum_core::EnemyToken>)> {
+    events
+        .iter()
+        .find_map(|event| match event {
+            Event::CooperativeAssaultStarted { shares } => Some(shares.clone()),
+            _ => None,
+        })
+        .expect("parts tirées")
+}
+
+// C7 — Compendium, *Cities* S15 : les invités répondent dans l'ordre du tour à partir de Max.
+#[test]
+fn invitees_answer_in_turn_order_from_initiator() {
+    let state = proposed_by_max();
+    assert_eq!(picker(&state), SAM);
+    assert_eq!(legal_actions(&state, SAM), vec![ACCEPT, REFUSE]);
+    let state = act(&state, ACCEPT);
+    assert_eq!(picker(&state), LEA);
+    assert_eq!(legal_actions(&state, LEA), vec![ACCEPT, REFUSE]);
+}
+
+// C8 — MKUE p. 13, 3.c : un refus rend la main à l'initiateur, rien ne s'est passé.
+#[test]
+fn refusal_gives_turn_back_to_initiator() {
+    let state = proposed_by_max();
+    let events = events_of(&state, &REFUSE);
+    assert!(events.contains(&Event::CooperativeAssaultAnswered {
+        player: SAM,
+        accept: false,
+    }));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::RoundOrderTokenFlipped { .. }))
+    );
+    let state = events.iter().fold(state, apply);
+    assert_eq!(picker(&state), MAX);
+    assert_eq!(view(&state, MAX).cooperative_refusal, Some(SAM));
+    assert!(state.cooperative_assault().is_none());
+    let legal = legal_actions(&state, MAX);
+    assert!(legal.contains(&propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])));
+    assert!(
+        legal
+            .iter()
+            .any(|action| matches!(action, Action::PlayCard { .. }))
+    );
+}
+
+// C9 — MKUE p. 13, 4 et 5 : l'accord retourne les jetons des invités, puis les parts sont tirées.
+#[test]
+fn agreement_flips_invitees_and_draws_shares() {
+    let state = act(&proposed_by_max(), ACCEPT);
+    let defenders = state.enemy_tokens_at(CITY).to_vec();
+    let events = events_of(&state, &ACCEPT);
+    let flipped: Vec<PlayerId> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::RoundOrderTokenFlipped { player } => Some(*player),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(flipped, [SAM, LEA]);
+    let shares = started_shares(&events);
+    assert_eq!(
+        shares.iter().map(|(player, _)| *player).collect::<Vec<_>>(),
+        [MAX, SAM, LEA]
+    );
+    let mut drawn: Vec<_> = shares
+        .iter()
+        .flat_map(|(_, enemies)| enemies.clone())
+        .collect();
+    assert!(shares.iter().all(|(_, enemies)| enemies.len() == 1));
+    drawn.sort();
+    let mut defenders = defenders;
+    defenders.sort();
+    assert_eq!(drawn, defenders);
+}
+
+// C10 — MKUE p. 13, 5 ; CLAUDE.md : le tirage passe par le générateur à graine.
+#[test]
+fn shares_are_drawn_with_the_seeded_rng() {
+    let state = act(&proposed_by_max(), ACCEPT);
+    let draw = |seed| started_shares(&events_seeded(&state, &ACCEPT, seed));
+    assert_eq!(draw(1), draw(1));
+    assert!((2..40).any(|seed| draw(seed) != draw(1)));
+}
