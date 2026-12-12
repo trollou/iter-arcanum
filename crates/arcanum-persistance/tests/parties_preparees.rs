@@ -1381,6 +1381,28 @@ fn shared_city_visit() -> (Vec<Event>, RngPositions) {
 const SECOND_CITY_POSITION: TilePosition = TilePosition::from_lattice(2, 1);
 const SECOND_CITY: Hex = Hex::new(7, -7);
 
+/// Le Minotaure en tête de la pile brune mélangée, d'où vient un défenseur, posé et révélé sur la
+/// dernière cité.
+fn last_city_defender(events: &mut Vec<Event>) {
+    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
+    for event in events.iter_mut() {
+        if let Event::EnemyPileShuffled { color, order } = event
+            && *color == minotaur.color()
+        {
+            order.retain(|token| *token != minotaur);
+            order.insert(0, minotaur);
+        }
+    }
+    events.push(Event::DefenderPlaced {
+        token: minotaur,
+        hex: CITY,
+    });
+    events.push(Event::EnemyTokenRevealed {
+        hex: CITY,
+        token: minotaur,
+    });
+}
+
 /// Spec #193 : Conquête éclair à 2, manche 3 (Jour) ; la cité bleue (royaume 6) en (2, 1)
 /// conquise par Sam ; la cité verte niveau 3 (royaume 5) en A + B, défendue par le seul Minotaure,
 /// face visible, un Bouclier de Léa dessus ; Léa voisine (3, −4), Gloire 13 et niveau 3, main de
@@ -1405,24 +1427,7 @@ fn blitz_last_city() -> (Vec<Event>, RngPositions) {
     ));
     events.extend(city_shields(SECOND_CITY, &[SAM], true));
     events.extend(shared_city(TileId::Core(5), CITY_POSITION, CITY, 3));
-    // Le Minotaure en tête de la pile brune mélangée, d'où vient un défenseur.
-    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
-    for event in &mut events {
-        if let Event::EnemyPileShuffled { color, order } = event
-            && *color == minotaur.color()
-        {
-            order.retain(|token| *token != minotaur);
-            order.insert(0, minotaur);
-        }
-    }
-    events.push(Event::DefenderPlaced {
-        token: minotaur,
-        hex: CITY,
-    });
-    events.push(Event::EnemyTokenRevealed {
-        hex: CITY,
-        token: minotaur,
-    });
+    last_city_defender(&mut events);
     events.extend(city_shields(CITY, &[LEA], false));
     events.push(Event::HeroFigurePlaced {
         player: LEA,
@@ -1595,23 +1600,7 @@ fn cooperation_last_city() -> (Vec<Event>, RngPositions) {
     ));
     events.extend(city_shields(THIRD_CITY, &[LEA], true));
     events.extend(shared_city(TileId::Core(5), CITY_POSITION, CITY, 8));
-    let minotaur = token(arcanum_core::Enemy::Minotaur, 1);
-    for event in &mut events {
-        if let Event::EnemyPileShuffled { color, order } = event
-            && *color == minotaur.color()
-        {
-            order.retain(|token| *token != minotaur);
-            order.insert(0, minotaur);
-        }
-    }
-    events.push(Event::DefenderPlaced {
-        token: minotaur,
-        hex: CITY,
-    });
-    events.push(Event::EnemyTokenRevealed {
-        hex: CITY,
-        token: minotaur,
-    });
+    last_city_defender(&mut events);
     events.extend(city_shields(CITY, &[LEA], false));
     events.push(Event::HeroFigurePlaced {
         player: LEA,

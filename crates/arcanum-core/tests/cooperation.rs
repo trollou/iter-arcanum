@@ -6,8 +6,7 @@
 //! fantôme est Norowas.
 
 use arcanum_core::{
-    Achievement, AdvancedAction, CardId, CityState, ConquestLine, DeedCard, GameEndReason,
-    Standings, TacticSlot, TeamScore, final_standings,
+    Achievement, ConquestLine, GameEndReason, Standings, TacticSlot, TeamScore, final_standings,
 };
 use arcanum_core::{
     Action, AdvancedActionSet, CityLevels, CityRule, ConfigError, CountrysideOrder,
@@ -17,6 +16,8 @@ use arcanum_core::{
 };
 use arcanum_core::{BasicColor, CardPlay, Columns, GameContent, Reputation, Tactic, TurnSeat};
 use arcanum_core::{Feature, Hex, Site, TilePosition, legal_actions};
+
+mod arene;
 
 use Hero::*;
 
@@ -1072,41 +1073,6 @@ fn blitz_cooperation_ends_after_four_rounds() {
 /// Cités posées hors du plateau de jeu.
 const CITY_HEXES: [Hex; 3] = [Hex::new(30, -30), Hex::new(32, -32), Hex::new(34, -34)];
 
-/// Une cité conquise par `leader`, un Bouclier à lui.
-fn conquered_city(hex: Hex, leader: PlayerId) -> Vec<Event> {
-    vec![
-        Event::CityPlaced {
-            hex,
-            color: BasicColor::Green,
-            level: 5,
-        },
-        Event::CityShieldPlaced {
-            player: leader,
-            hex,
-            enemy: arcanum_core::EnemyToken::new(arcanum_core::Enemy::Guardsmen, 1),
-        },
-        Event::CityConquered {
-            hex,
-            leader: CityState::leader_of(&[leader]).expect("un Bouclier"),
-        },
-    ]
-}
-
-/// Le deck de `player` remplacé par le sien plus `advanced` actions avancées et `wounds`
-/// Blessures.
-fn deck_with(state: &GameState, player: PlayerId, advanced: usize, wounds: u16) -> Event {
-    let mut order = state.deck(player).to_vec();
-    order.extend(state.hand(player).iter().copied());
-    order.extend(
-        AdvancedAction::ALL
-            .iter()
-            .take(advanced)
-            .map(|&card| CardId::new(DeedCard::Advanced(card), 1)),
-    );
-    order.extend((1..=wounds).map(|copy| CardId::new(DeedCard::Wound, copy)));
-    Event::DeckShuffled { player, order }
-}
-
 /// C25 posé : Coopération totale à 2 ; Léa 40 Gloire, Sam 33 ; Le Savant Léa 6, Sam 9 ; La
 /// Victime Léa 2 Blessures, Sam 4 ; les cités de `leaders` conquises ; deck du fantôme à 5
 /// cartes ; partie finie à la manche `round` pour `reason`, fin de manche non annoncée.
@@ -1122,12 +1088,12 @@ fn team_game(leaders: &[PlayerId], round: u32, reason: GameEndReason) -> GameSta
             player: SAM,
             fame: 33,
         },
-        deck_with(&state, LEA, 6, 2),
-        deck_with(&state, SAM, 9, 4),
+        arene::deck_with(&state, LEA, 6, 2),
+        arene::deck_with(&state, SAM, 9, 4),
         Event::DummyTurnPlayed { cards: deck },
     ];
     for (&hex, &leader) in CITY_HEXES.iter().zip(leaders) {
-        events.extend(conquered_city(hex, leader));
+        events.extend(arene::leader_city(hex, leader));
     }
     events.push(Event::RoundStarted {
         round,
