@@ -10,7 +10,9 @@ mod support;
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
 mod arene;
 
-use support::scenarios::{assert_sheets_complete, form_screen, french, launch, session_of_log};
+use support::scenarios::{
+    assert_sheets_complete, catalog, form_screen, french, launch, session_of_log,
+};
 
 use arcanum_core::Action;
 use arcanum_core::{
@@ -249,6 +251,56 @@ fn dummy_panel_in_turn_order() {
         assert_eq!(screen.round_order, None, "{player:?}");
         let dummy = screen.dummy.expect("section du fantôme");
         assert_eq!(dummy.skills, None, "{player:?}");
+    }
+}
+
+// Issue #269 — spec #192, C19 : dans la grille du choix, la tactique du fantôme porte « Prise par le
+// joueur fantôme », comme celle d'un joueur porte « Prise par Sam ».
+#[test]
+fn dummy_tactic_says_who_took_it() {
+    let (_, state) = setup(Scenario::full_cooperation(), 3);
+    let state = apply(
+        state,
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, MAX, Tactic::Rethink);
+    for (language, expected) in [
+        ("fr", "Prise par le joueur fantôme"),
+        ("en", "Taken by the dummy player"),
+    ] {
+        let screen = screen_of(
+            &state,
+            picker(&state),
+            &legal_actions(&state, picker(&state)),
+            &catalog(language),
+        );
+        let window = screen.tactic_choice.expect("choix de la tactique");
+        let taken: Vec<(Tactic, Option<&str>)> = window
+            .slots
+            .iter()
+            .flatten()
+            .map(|card| (card.tactic, card.taken_by.as_deref()))
+            .collect();
+        assert!(
+            taken.contains(&(Tactic::Planning, Some(expected))),
+            "{language}"
+        );
+        assert!(
+            taken.contains(&(
+                Tactic::Rethink,
+                Some(&format!(
+                    "{} Max",
+                    if language == "fr" {
+                        "Prise par"
+                    } else {
+                        "Taken by"
+                    }
+                ))
+            )),
+            "{language}"
+        );
     }
 }
 
