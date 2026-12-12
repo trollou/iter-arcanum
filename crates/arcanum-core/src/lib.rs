@@ -81,9 +81,8 @@ pub use exploration::{
 };
 pub use game_end::{
     Achievement, CityPoints, ConquestLine, ConquestProgress, ConquestScore, FinalScore,
-    TeamAchievement, TeamScore,
-    GameEndReason, LastTurn, PlayerStanding, Standings, conquest_progress, final_score,
-    final_standings,
+    GameEndReason, LastTurn, PlayerStanding, Standings, TeamAchievement, TeamScore,
+    conquest_progress, final_score, final_standings,
 };
 pub use hero::{Hero, OwnCard};
 pub use ids::{CardId, PlayerId};

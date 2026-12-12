@@ -676,7 +676,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
-        team_removal: Vec::new(),
+        team_removal: state.team_removal().to_vec(),
     }
 }
 
@@ -818,6 +818,9 @@ fn tactic_choice(state: &GameState, player: PlayerId) -> Vec<(Tactic, TacticSlot
                 .position(|p| p.tactic.as_ref().is_some_and(|held| held.tactic == tactic));
             let slot = if state.removed_tactics().contains(&tactic) {
                 TacticSlot::Removed
+            } else if state.dummy().and_then(|dummy| dummy.tactic()) == Some(tactic) {
+                // Spec #198 : tirée par le fantôme avant les joueurs.
+                TacticSlot::Dummy
             } else if let Some(index) = taken.and_then(|index| u8::try_from(index).ok()) {
                 TacticSlot::Taken(PlayerId(index))
             } else {

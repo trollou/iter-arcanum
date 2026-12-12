@@ -181,7 +181,7 @@ pub struct ConquestScore {
     pub all_conquered: bool,
     /// Spec #198 : en coopération, chaque joueur est Seigneur d'au moins une cité conquise ;
     /// absent ailleurs, et d'un score d'avant.
-    #[serde(default)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub everyone_leader: Option<bool>,
 }
 
@@ -216,7 +216,14 @@ impl ConquestScore {
         match line {
             ConquestLine::Cities => 10 * i64::from(self.conquered),
             ConquestLine::AllCities => success(15),
-            ConquestLine::EveryoneLeader => 0,
+            // Spec #198 (D4) : même en cas d'échec.
+            ConquestLine::EveryoneLeader => {
+                if self.everyone_leader == Some(true) {
+                    10
+                } else {
+                    0
+                }
+            }
             ConquestLine::UnplayedRounds => success(30 * i64::from(self.unplayed_rounds)),
             ConquestLine::DummyDeck => success(i64::from(self.dummy_deck)),
             ConquestLine::RoundNotAnnounced => success(if self.round_announced { 0 } else { 5 }),
@@ -271,6 +278,12 @@ fn conquest_score(state: &GameState) -> Option<ConquestScore> {
     if scenario.scoring() != FinalScoring::SoloConquest {
         return None;
     }
+    cities_and_time(state)
+}
+
+/// Les cités et le temps, sans « chaque joueur Seigneur » (specs 064 et #198).
+fn cities_and_time(state: &GameState) -> Option<ConquestScore> {
+    let scenario = state.scenario()?;
     let progress = conquest_progress(state)?;
     let all_conquered = state.game_end() == Some(GameEndReason::AllCitiesConquered);
     Some(ConquestScore {
@@ -431,6 +444,65 @@ pub struct TeamAchievement {
     pub player: PlayerId,
 }
 
+/// Spec #198 (MKUE p. 20, *Scoring* ; carte de score) : le score d'équipe d'une coopération, sur
+/// les décomptes de chacun dans l'ordre du tour : la plus faible Gloire, pour chaque Haut Fait le
+/// meilleur (le pire pour La Victime), à égalité le premier dans l'ordre du tour (L7) ; les cités
+/// et le temps ; +10 si chaque joueur est Seigneur d'une cité conquise.
+fn team_score(state: &GameState, scores: &[(PlayerId, FinalScore)]) -> Option<TeamScore> {
+    if state.scenario()?.scoring() != FinalScoring::Cooperative {
+        return None;
+    }
+    // `min_by_key` garde le premier des ex æquo.
+    let lowest = |key: &dyn Fn(&FinalScore) -> i64| {
+        scores
+            .iter()
+            .min_by_key(|(_, score)| key(score))
+            .map(|&(player, score)| (player, key(&score)))
+    };
+    let (base_player, base_fame) = lowest(&|score| i64::from(score.fame))?;
+    let achievements = Achievement::ALL
+        .into_iter()
+        .filter_map(|achievement| {
+            // La Victime : la valeur la plus basse ; les autres : la plus haute.
+            let sign = if achievement == Achievement::Beating {
+                1
+            } else {
+                -1
+            };
+            let (player, key) = lowest(&|score| sign * score.points(achievement))?;
+            Some(TeamAchievement {
+                achievement,
+                points: sign * key,
+                player,
+            })
+        })
+        .collect::<Vec<_>>();
+    let leaders: Vec<PlayerId> = state
+        .cities()
+        .values()
+        .filter(|city| city.is_conquered())
+        .filter_map(|city| city.leader)
+        .collect();
+    let conquest = ConquestScore {
+        everyone_leader: Some(scores.iter().all(|(player, _)| leaders.contains(player))),
+        ..cities_and_time(state)?
+    };
+    let total = base_fame
+        + achievements
+            .iter()
+            .map(|retained| retained.points)
+            .sum::<i64>()
+        + conquest.total();
+    Some(TeamScore {
+        base_fame: u32::try_from(base_fame).unwrap_or(0),
+        base_player,
+        achievements,
+        conquest,
+        total,
+        success: conquest.all_conquered,
+    })
+}
+
 /// Spec #191 (MKUE p. 18, *Scoring* ; p. 15) : le décompte final de chaque joueur.
 /// Titres (p. 15, *Standard Achievements Scoring*) : +3 au seul meilleur d'un Haut Fait, +1 à
 /// chacun des ex æquo, rien si le meilleur est à 0 ; La Victime, −3 au seul qui a le plus de
@@ -452,7 +524,11 @@ pub fn final_standings(state: &GameState) -> Standings {
             total: score.total(),
         })
         .collect();
-    for achievement in Achievement::ALL {
+    // Spec #198 (MKUE p. 20) : pas de titres en coopération.
+    let cooperative = state
+        .scenario()
+        .is_some_and(|scenario| scenario.scoring() == FinalScoring::Cooperative);
+    for achievement in Achievement::ALL.into_iter().filter(|_| !cooperative) {
         let beating = achievement == Achievement::Beating;
         // La Victime se compte en points négatifs : le « meilleur » est le plus bas.
         let key = |score: &FinalScore| {
@@ -495,6 +571,20 @@ pub fn final_standings(state: &GameState) -> Standings {
             standing.city_title = Some(bonus);
             standing.total += bonus;
         }
+    }
+    // Spec #198 : en coopération, un score d'équipe ; tous gagnent ou aucun.
+    let team = team_score(state, &scores);
+    if let Some(team) = team {
+        return Standings {
+            winners: if team.success {
+                players.iter().map(|standing| standing.player).collect()
+            } else {
+                Vec::new()
+            },
+            players,
+            all_cities_conquered: None,
+            team: Some(team),
+        };
     }
     let top = players.iter().map(|standing| standing.total).max();
     let winners = players

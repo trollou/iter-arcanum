@@ -166,7 +166,9 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
     let announcer = state.round_announced.map(crate::TurnSeat::Player);
     let dummy_due = match announcer {
         Some(announcer) => {
-            seats.iter().position(|&seat| seat == crate::TurnSeat::Dummy)
+            seats
+                .iter()
+                .position(|&seat| seat == crate::TurnSeat::Dummy)
                 < seats.iter().position(|&seat| seat == announcer)
         }
         None => true,
@@ -200,9 +202,7 @@ pub(in crate::engine) fn next_turn(state: &GameState, player: PlayerId, turn: u3
             events.push(Event::RoundOrderTokenFlippedBack { player: id });
             continue;
         }
-        if state.round_end_announced()
-            && state.player(id).is_some_and(must_announce_end_of_round)
-        {
+        if state.round_end_announced() && state.player(id).is_some_and(must_announce_end_of_round) {
             events.push(Event::TurnForfeited { player: id });
             continue;
         }

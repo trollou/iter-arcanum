@@ -54,7 +54,10 @@ fn cooperation_save_round_trip() {
     // retrait en attente suit (la partie au hasard n'y arrive pas sûrement).
     let mut log = original.log().clone();
     let decision = log.entries().last().map_or(0, |entry| entry.decision);
-    let tactic = original.state().tactic(arcanum_core::PlayerId(0)).map(|t| t.tactic);
+    let tactic = original
+        .state()
+        .tactic(arcanum_core::PlayerId(0))
+        .map(|t| t.tactic);
     log.push(
         decision,
         Event::TacticRemovedByTeam {

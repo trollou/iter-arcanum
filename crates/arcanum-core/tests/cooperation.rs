@@ -6,6 +6,10 @@
 //! fantôme est Norowas.
 
 use arcanum_core::{
+    Achievement, AdvancedAction, CardId, CityState, ConquestLine, DeedCard, GameEndReason,
+    Standings, TacticSlot, TeamScore, final_standings,
+};
+use arcanum_core::{
     Action, AdvancedActionSet, CityLevels, CityRule, ConfigError, CountrysideOrder,
     DummyHeroChoice, DummyRule, Event, FinalScoring, GameConfig, GameRngs, GameState, Hero,
     MapShape, PlayerId, Scenario, ScenarioEnd, ScenarioId, SpellSet, TacticOrder, TacticRemoval,
@@ -13,10 +17,6 @@ use arcanum_core::{
 };
 use arcanum_core::{BasicColor, CardPlay, Columns, GameContent, Reputation, Tactic, TurnSeat};
 use arcanum_core::{Feature, Hex, Site, TilePosition, legal_actions};
-use arcanum_core::{
-    Achievement, AdvancedAction, CardId, CityState, ConquestLine, DeedCard, GameEndReason,
-    Standings, TacticSlot, TeamScore, final_standings,
-};
 
 use Hero::*;
 
@@ -423,7 +423,11 @@ fn dummy_plays_at_its_place_in_turn_order() {
     );
     assert_eq!(picker(&state), LEA);
     let (events, state) = end_turn_events(&state);
-    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+    );
     assert_eq!(picker(&state), MAX);
     let (events, state) = end_turn_events(&state);
     let dummy = events
@@ -438,7 +442,11 @@ fn dummy_plays_at_its_place_in_turn_order() {
     assert_eq!(picker(&state), SAM);
     // Sam fini, Léa rejoue sans tour du fantôme entre eux.
     let (events, state) = end_turn_events(&state);
-    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+    );
     assert_eq!(picker(&state), LEA);
 }
 
@@ -478,10 +486,18 @@ fn right_moment_turn_comes_before_dummy() {
     assert_eq!(picker(&state), SAM);
     let state = act(&state, Action::AnnounceRightMoment);
     let (events, state) = end_turn_events(&state);
-    assert!(!events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+    );
     assert_eq!(picker(&state), SAM);
     let (events, state) = end_turn_events(&state);
-    assert!(events.iter().any(|event| matches!(event, Event::DummyTurnPlayed { .. })));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::DummyTurnPlayed { .. }))
+    );
     assert_eq!(picker(&state), MAX);
 }
 
@@ -562,11 +578,24 @@ fn round_end_waits_for_team_removal() {
     ];
     expected.sort_by_key(|action| format!("{action:?}"));
     assert_eq!(legal, expected);
-    assert!(decide(&state, LEA, &remove(Tactic::EarlyBird), &mut GameRngs::new(0)).is_err());
+    assert!(
+        decide(
+            &state,
+            LEA,
+            &remove(Tactic::EarlyBird),
+            &mut GameRngs::new(0)
+        )
+        .is_err()
+    );
     let events = events_of(&state, &remove(Tactic::EarlyBird));
     let removed = events
         .iter()
-        .position(|event| *event == Event::TacticRemovedByTeam { tactic: Tactic::EarlyBird })
+        .position(|event| {
+            *event
+                == Event::TacticRemovedByTeam {
+                    tactic: Tactic::EarlyBird,
+                }
+        })
         .expect("le retrait");
     let started = events
         .iter()
@@ -592,7 +621,15 @@ fn team_removes_only_a_player_tactic() {
     let legal = legal_actions(&state, SAM);
     assert!(!legal.contains(&remove(Tactic::Planning)));
     assert!(!legal.contains(&remove(Tactic::TheRightMoment)));
-    assert!(decide(&state, SAM, &remove(Tactic::Planning), &mut GameRngs::new(0)).is_err());
+    assert!(
+        decide(
+            &state,
+            SAM,
+            &remove(Tactic::Planning),
+            &mut GameRngs::new(0)
+        )
+        .is_err()
+    );
 }
 
 /// Finit la manche et retire la première tactique proposée, s'il y a un retrait.
@@ -660,7 +697,10 @@ fn no_team_removal_on_last_day_and_night() {
         assert_eq!(state.round(), round + 1);
         let state = finish_round(&choose_tactics(&state));
         assert!(state.team_removal().is_empty(), "manche {}", round + 1);
-        assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+        assert_eq!(
+            state.game_end(),
+            Some(arcanum_core::GameEndReason::LastRound)
+        );
     }
 }
 
@@ -679,7 +719,10 @@ fn enough_tactics_for_three_and_the_dummy() {
         );
         state = next_round(&state);
     }
-    assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+    assert_eq!(
+        state.game_end(),
+        Some(arcanum_core::GameEndReason::LastRound)
+    );
     assert_eq!(state.removed_tactics().len(), 4);
 }
 
@@ -878,7 +921,10 @@ fn ally_on_same_space_withdraws() {
         .into_iter()
         .find_map(|action| match action {
             Action::MoveHero { to }
-                if state.map().space(to).is_some_and(|space| space.feature.is_none()) =>
+                if state
+                    .map()
+                    .space(to)
+                    .is_some_and(|space| space.feature.is_none()) =>
             {
                 Some(to)
             }
@@ -887,16 +933,20 @@ fn ally_on_same_space_withdraws() {
         .expect("une case sans site à portée");
     let state = placed(&state, other, target);
     let state = act(&state, Action::MoveHero { to: target });
-    assert!(!legal_actions(&state, first)
-        .iter()
-        .any(|action| matches!(action, Action::AttackPlayer { .. })));
+    assert!(
+        !legal_actions(&state, first)
+            .iter()
+            .any(|action| matches!(action, Action::AttackPlayer { .. }))
+    );
     let end = legal_actions(&state, first)
         .into_iter()
         .find(|action| matches!(action, Action::EndTurn { .. }))
         .expect("finir le tour");
-    assert!(events_of(&state, &end).iter().any(
-        |event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first)
-    ));
+    assert!(
+        events_of(&state, &end).iter().any(
+            |event| matches!(event, Event::ForcedWithdrawal { player, .. } if *player == first)
+        )
+    );
 }
 
 // C18 — Compendium, *Scenarios* S9 ; carte *Keep* : la forteresse vide d'un allié s'ouvre à lui.
@@ -905,7 +955,11 @@ fn ally_enters_and_recruits_in_allied_keep() {
     let (player, state) = next_to_lea_keep();
     let state = move_points(&state, 3);
     let events = events_of(&state, &Action::MoveHero { to: KEEP });
-    assert!(events.iter().any(|event| matches!(event, Event::HeroMoved { to: KEEP, .. })));
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::HeroMoved { to: KEEP, .. }))
+    );
     assert!(!events.iter().any(|event| matches!(
         event,
         Event::AssaultStarted { .. }
@@ -923,7 +977,15 @@ fn allied_keep_with_ally_refused() {
     let (player, state) = next_to_lea_keep();
     let state = placed(&state, LEA, KEEP);
     let state = move_points(&state, 3);
-    assert!(decide(&state, player, &Action::MoveHero { to: KEEP }, &mut GameRngs::new(0)).is_err());
+    assert!(
+        decide(
+            &state,
+            player,
+            &Action::MoveHero { to: KEEP },
+            &mut GameRngs::new(0)
+        )
+        .is_err()
+    );
 }
 
 // C20 — MKUE p. 15, *Team Rules* ; Compendium, *Scenarios* S9 : à côté de la forteresse d'un
@@ -932,7 +994,13 @@ fn allied_keep_with_ally_refused() {
 fn allied_keep_hand_bonus_counts_own_keeps() {
     let state = keeps();
     let far = keep_in(&state, FAR_KEEP_POSITION);
-    let state = apply(state, &Event::SiteConquered { player: SAM, hex: far });
+    let state = apply(
+        state,
+        &Event::SiteConquered {
+            player: SAM,
+            hex: far,
+        },
+    );
     let state = placed(&placed(&state, SAM, NEAR_KEEP), MAX, NEAR_KEEP);
     assert_eq!(state.keep_hand_bonus(SAM), 1);
     assert_eq!(state.keep_hand_bonus(MAX), 0);
@@ -992,7 +1060,10 @@ fn round_end_during_cooperation_last_turns_ends_game() {
 #[test]
 fn blitz_cooperation_ends_after_four_rounds() {
     let state = finish_round(&choose_tactics(&at_round(Scenario::blitz_cooperation(), 4)));
-    assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+    assert_eq!(
+        state.game_end(),
+        Some(arcanum_core::GameEndReason::LastRound)
+    );
     assert!(state.team_removal().is_empty());
 }
 
@@ -1043,8 +1114,14 @@ fn team_game(leaders: &[PlayerId], round: u32, reason: GameEndReason) -> GameSta
     let (_, state) = start(Scenario::full_cooperation(), 2);
     let deck = state.dummy().expect("un fantôme").deck()[5..].to_vec();
     let mut events = vec![
-        Event::FameGained { player: LEA, fame: 40 },
-        Event::FameGained { player: SAM, fame: 33 },
+        Event::FameGained {
+            player: LEA,
+            fame: 40,
+        },
+        Event::FameGained {
+            player: SAM,
+            fame: 33,
+        },
         deck_with(&state, LEA, 6, 2),
         deck_with(&state, SAM, 9, 4),
         Event::DummyTurnPlayed { cards: deck },
@@ -1156,8 +1233,14 @@ fn cooperation_standings_are_shared() {
 fn blitz_line_fame_counts_in_base_fame() {
     let (_, state) = start(Scenario::blitz_cooperation(), 2);
     let events = [
-        Event::FameGained { player: LEA, fame: 5 },
-        Event::LineFameGained { player: SAM, fame: 1 },
+        Event::FameGained {
+            player: LEA,
+            fame: 5,
+        },
+        Event::LineFameGained {
+            player: SAM,
+            fame: 1,
+        },
         Event::GameEnded {
             reason: GameEndReason::LastRound,
         },

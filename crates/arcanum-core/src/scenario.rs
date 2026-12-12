@@ -817,8 +817,8 @@ impl Scenario {
             }
         };
         // Spec #198 (MKUE p. 20, *Map*) : à 3 joueurs, la table des coopérations.
-        let cooperation = |countryside: u8, core_city: u8, core_non_city: u8, levels: &[u8]| {
-            Scenario {
+        let cooperation =
+            |countryside: u8, core_city: u8, core_non_city: u8, levels: &[u8]| Scenario {
                 tile_deck: TileDeckRecipe {
                     countryside,
                     core_city,
@@ -827,8 +827,7 @@ impl Scenario {
                 },
                 cities: CityLevels::new(levels).map_or(self.cities, CityRule::Levels),
                 ..self
-            }
-        };
+            };
         match self.id {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
