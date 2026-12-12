@@ -282,6 +282,8 @@ fn dummy_panel_in_turn_order() {
             section.cards[2].tactic.as_deref(),
             Some("Tactique : 4 Planification")
         );
+        // « Vous jouez en premier » reste au solo : à plusieurs, l'ordre se lit dans les encarts.
+        assert_eq!(screen.round_order, None, "{player:?}");
         let dummy = screen.dummy.expect("section du fantôme");
         assert_eq!(dummy.skills, None, "{player:?}");
     }
