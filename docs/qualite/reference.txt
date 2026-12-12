@@ -17,3 +17,4 @@ couverture_arcanum_i18n 91.2
 couverture_arcanum_persistance 94.5
 couverture_arcanum_ui 72.4
 couverture_totale 81.8
+dependances_inutilisees 0
