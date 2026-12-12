@@ -18,8 +18,8 @@ mod units;
 // Chaque thème partage ses fonctions avec le reste du moteur à la visibilité qu'elles ont :
 // un glob ne réexporte un élément qu'à sa propre visibilité, au plus celle du `use`.
 use artifacts::*;
-pub(crate) use cooperative::*;
 pub(super) use cards::*;
+pub(crate) use cooperative::*;
 use duel::*;
 pub(super) use mana::*;
 pub(super) use maximal::*;

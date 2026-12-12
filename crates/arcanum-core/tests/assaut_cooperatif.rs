@@ -7,9 +7,9 @@
 //! Violet, Violet et White, face visible.
 
 use arcanum_core::{
-    Action, BasicColor, CardPlay, CooperativeAssaultOffer, EnemyColor, Event, GameConfig,
-    GameRngs, GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply,
-    decide, legal_actions, new_game, pending_decision, view,
+    Action, BasicColor, CardPlay, CooperativeAssaultOffer, EnemyColor, Event, GameConfig, GameRngs,
+    GameState, Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply, decide,
+    legal_actions, new_game, pending_decision, view,
 };
 
 mod arene;
@@ -94,7 +94,10 @@ fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
 /// La cité bleue de niveau 5 posée, avec les défenseurs du dessus des piles `defenders`, face
 /// visible.
 fn with_city(state: GameState, defenders: &[EnemyColor]) -> GameState {
-    assert!(state.map().space(CITY).is_none(), "emplacement de la cité libre");
+    assert!(
+        state.map().space(CITY).is_none(),
+        "emplacement de la cité libre"
+    );
     let mut state = [
         Event::TileRevealed {
             tile: TileId::Core(6),
@@ -108,9 +111,14 @@ fn with_city(state: GameState, defenders: &[EnemyColor]) -> GameState {
     ]
     .iter()
     .fold(state, apply);
+    // Tous posés face cachée, puis retournés (la pose demande une case libre ou face cachée).
+    let mut tokens = Vec::new();
     for &color in defenders {
         let token = state.enemy_pile(color)[0];
         state = apply(state, &Event::DefenderPlaced { token, hex: CITY });
+        tokens.push(token);
+    }
+    for token in tokens {
         state = apply(state, &Event::EnemyTokenRevealed { hex: CITY, token });
     }
     state
@@ -246,7 +254,10 @@ fn initiator_may_propose_every_split() {
     let state = two();
     assert_eq!(
         proposals(&state, LEA),
-        vec![propose(&[(LEA, 1), (SAM, 2)]), propose(&[(LEA, 2), (SAM, 1)])]
+        vec![
+            propose(&[(LEA, 1), (SAM, 2)]),
+            propose(&[(LEA, 2), (SAM, 1)])
+        ]
     );
 }
 
@@ -309,7 +320,10 @@ fn hero_who_already_played_is_suitable() {
     let state = placed(&state, SAM, SAM_HEX);
     assert_eq!(
         proposals(&state, SAM),
-        vec![propose(&[(SAM, 1), (LEA, 2)]), propose(&[(SAM, 2), (LEA, 1)])]
+        vec![
+            propose(&[(SAM, 1), (LEA, 2)]),
+            propose(&[(SAM, 2), (LEA, 1)])
+        ]
     );
 }
 
@@ -383,10 +397,18 @@ fn no_proposal_from_a_shared_or_far_space() {
 #[test]
 fn inviting_an_unsuitable_hero_refused() {
     let far = placed(&three(), SAM, FAR);
-    assert!(refused(&far, MAX, &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])));
+    assert!(refused(
+        &far,
+        MAX,
+        &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])
+    ));
     assert!(!refused(&far, MAX, &propose(&[(MAX, 1), (LEA, 2)])));
     let flipped = apply(three(), &Event::RoundOrderTokenFlipped { player: LEA });
-    assert!(refused(&flipped, MAX, &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])));
+    assert!(refused(
+        &flipped,
+        MAX,
+        &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])
+    ));
 }
 
 // L6 — MKUE p. 13, 3.b : répartitions mal formées.

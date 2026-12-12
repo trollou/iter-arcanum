@@ -3,15 +3,140 @@
 use super::*;
 use crate::CooperativeAssaultOffer;
 
-/// Spec #197 (C2) : ce que `player` peut proposer, pour sa vue.
-pub(crate) fn cooperative_assault_offer(
-    _state: &GameState,
-    _player: PlayerId,
-) -> Option<CooperativeAssaultOffer> {
-    None
+/// Une cité que `player` peut proposer d'attaquer, et ses partenaires invitables.
+struct Proposable {
+    city: Hex,
+    defenders: usize,
+    partners: Vec<PlayerId>,
 }
 
-/// Spec #197 (C1) : les propositions légales de `player`.
-pub(super) fn proposal_actions(_state: &GameState, _player: PlayerId) -> Vec<Action> {
-    Vec::new()
+/// Spec #197 (MKUE p. 13, 1, 2.a à 2.d ; Compendium, *Cities* S9, S10) : les cités voisines de
+/// `player` qu'il peut proposer d'attaquer avec des héros invitables.
+fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
+    let Some(p) = state.player(player) else {
+        return Vec::new();
+    };
+    let Some(figure) = p.figure else {
+        return Vec::new();
+    };
+    let allowed = state.scenario().is_some_and(crate::Scenario::team)
+        && state.active == player
+        && state.cooperative_assault.is_none()
+        && state.duel.is_none()
+        && !state.round_end_announced()
+        && state.last_turn == LastTurn::NotAnnounced
+        && !turn_action_taken(p)
+        && p.assault.is_none()
+        && !other_player_on(state, player, figure);
+    if !allowed {
+        return Vec::new();
+    }
+    let mut cities: Vec<Hex> = state
+        .cities
+        .iter()
+        .filter(|(hex, city)| hex.is_adjacent(figure) && !city.is_conquered())
+        .map(|(&hex, _)| hex)
+        .collect();
+    cities.sort();
+    cities
+        .into_iter()
+        .filter_map(|city| {
+            let defenders = state.enemy_tokens_at(city).len();
+            let partners: Vec<PlayerId> = state
+                .order_after(player)
+                .into_iter()
+                .filter(|&id| id != player && invitable(state, id, city))
+                .collect();
+            (defenders >= 2 && !partners.is_empty()).then_some(Proposable {
+                city,
+                defenders,
+                partners,
+            })
+        })
+        .collect()
+}
+
+/// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible, une carte autre
+/// qu'une Blessure en main ; avoir déjà joué ne compte pas (*Cities* S16).
+fn invitable(state: &GameState, player: PlayerId, city: Hex) -> bool {
+    state.player(player).is_some_and(|p| {
+        p.figure.is_some_and(|hex| hex.is_adjacent(city))
+            && !p.round_order_flipped
+            && p.hand.iter().any(|card| !card.card().is_wound())
+    })
+}
+
+/// Spec #197 (C2) : ce que `player` peut proposer, pour sa vue : la première cité.
+pub(crate) fn cooperative_assault_offer(
+    state: &GameState,
+    player: PlayerId,
+) -> Option<CooperativeAssaultOffer> {
+    if pending_decision(state).map(|decision| decision.player) != Some(player) {
+        return None;
+    }
+    let first = proposable(state, player).into_iter().next()?;
+    let city = state.city(first.city)?;
+    Some(CooperativeAssaultOffer {
+        city: first.city,
+        color: city.color,
+        level: city.level,
+        defenders: u8::try_from(first.defenders).unwrap_or(u8::MAX),
+        partners: first.partners,
+    })
+}
+
+/// Spec #197 (C1, MKUE p. 13, 3.a et 3.b) : chaque groupe d'invités, dans l'ordre du tour, et
+/// chaque répartition des défenseurs restants, au moins un chacun.
+pub(super) fn proposal_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
+    let mut actions = Vec::new();
+    for proposable in proposable(state, player) {
+        let partners = &proposable.partners;
+        for size in 1..=partners.len().min(proposable.defenders - 1) {
+            for group in combinations_of(partners, size) {
+                for counts in compositions(proposable.defenders, size + 1) {
+                    let shares = std::iter::once(player)
+                        .chain(group.iter().copied())
+                        .zip(counts)
+                        .collect();
+                    actions.push(Action::ProposeCooperativeAssault {
+                        city: proposable.city,
+                        shares,
+                    });
+                }
+            }
+        }
+    }
+    actions
+}
+
+/// Les sous-ensembles de `size` éléments de `items`, dans leur ordre.
+fn combinations_of(items: &[PlayerId], size: usize) -> Vec<Vec<PlayerId>> {
+    if size == 0 {
+        return vec![Vec::new()];
+    }
+    let mut result = Vec::new();
+    for (index, &item) in items.iter().enumerate() {
+        for mut rest in combinations_of(&items[index + 1..], size - 1) {
+            rest.insert(0, item);
+            result.push(rest);
+        }
+    }
+    result
+}
+
+/// Les suites de `parts` nombres d'au moins 1 qui font `total`, dans l'ordre croissant.
+fn compositions(total: usize, parts: usize) -> Vec<Vec<u8>> {
+    if parts == 1 {
+        return u8::try_from(total)
+            .map(|n| vec![vec![n]])
+            .unwrap_or_default();
+    }
+    let mut result = Vec::new();
+    for first in 1..=total.saturating_sub(parts - 1) {
+        for mut rest in compositions(total - first, parts - 1) {
+            rest.insert(0, u8::try_from(first).unwrap_or(u8::MAX));
+            result.push(rest);
+        }
+    }
+    result
 }
