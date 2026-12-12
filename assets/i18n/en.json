@@ -403,6 +403,30 @@
       "game_end": "All cities conquered: every player, the conqueror included, plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 6.",
       "scoring": "Fame and achievements, with titles.\nFor each conquered city: 7 to its leader, 4 to each other player with a shield on it; +5 to the most city points (+2 each if tied).\nMost fame wins; a tie shares the victory."
     },
+    "blitz_cooperation": {
+      "name": "Blitz Cooperation",
+      "tagline": "Four-round cooperation",
+      "flavor": "Two days and two nights, and every city to take: the Council lends you extra power, as long as you succeed together.",
+      "length": "4 rounds (2 days and 2 nights)",
+      "players": "2 or 3",
+      "kind": "Cooperative",
+      "objective": "Find and conquer every city (one per player), level 5 then 8 (then 11 for 3 players), in reveal order.\nAll conquered, the team wins.",
+      "special_rules": "Fully open map (5 columns).\nA dummy player sets the pace: it draws its tactic first, then you choose yours by lowest fame first.\nAt the end of each round except the last two, the team removes one of the players' tactics from the game.\nYou are one team: no combat between you; you may enter an ally's empty keep and recruit there.\nThe four spells that target other players are removed.\nEveryone starts with 1 fame and reputation +2.\nEach line crossed on the fame track gives 1 extra fame.\nOne more die in the Source and one more unit in the offer.",
+      "game_end": "All cities conquered: every player except the dummy plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 4.",
+      "scoring": "One score for the team: the lowest fame, plus your best player in each achievement (no titles).\n+10 per conquered city, +10 if each of you leads a city, +15 if all are conquered.\nMission accomplished: +30 per unplayed round, +1 per card in the dummy's deck, +5 if the end of the round was not announced."
+    },
+    "full_cooperation": {
+      "name": "Full Cooperation",
+      "tagline": "Every city, together",
+      "flavor": "The Council sends you together to take every city of the realm. You win or lose as a team, judged by your weakest link and your best deeds.",
+      "length": "6 rounds (3 days and 3 nights)",
+      "players": "2 or 3",
+      "kind": "Cooperative",
+      "objective": "Find and conquer every city (one more than players), level 5 except the last revealed: 8 for 2 players, 11 for 3.\nAll conquered, the team wins.",
+      "special_rules": "Fully open map (5 columns).\nA dummy player sets the pace: it draws its tactic first, then you choose yours by lowest fame first.\nAt the end of each round except the last two, the team removes one of the players' tactics from the game.\nYou are one team: no combat between you; you may enter an ally's empty keep and recruit there.\nThe four spells that target other players are removed.",
+      "game_end": "All cities conquered: every player except the dummy plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 6.",
+      "scoring": "One score for the team: the lowest fame, plus your best player in each achievement (no titles).\n+10 per conquered city, +10 if each of you leads a city, +15 if all are conquered.\nMission accomplished: +30 per unplayed round, +1 per card in the dummy's deck, +5 if the end of the round was not announced."
+    },
     "cities_progress": "Cities conquered: {conquered}/{total}",
     "last_turn_next_conquest": "All cities are conquered: one last turn after this one."
   },
@@ -426,7 +450,8 @@
     "reopen": "Final score",
     "outcome": {
       "success": "Mission accomplished!",
-      "failure": "Mission failed: some cities remain unconquered."
+      "failure": "Mission failed: some cities remain unconquered.",
+      "team_success": "The team wins!"
     },
     "cities": "Conquered cities ({count}): {points}",
     "all_cities": "All cities conquered: {points}",
@@ -438,7 +463,12 @@
     "shared_victory": "Shared victory: {players}",
     "title_bonus": "{points} (title {bonus})",
     "city_points": "Cities (leader of {leader}, contributor to {contributor}): {points}",
-    "city_conqueror": "Greatest City Conqueror"
+    "city_conqueror": "Greatest City Conqueror",
+    "team": "Team",
+    "team_fame": "Base fame (lowest, {player}): {points}",
+    "team_best": "{points} ({player})",
+    "everyone_leader": "Every player leads a city: {points}",
+    "no_titles_team": "Cooperation: no title bonus; only the best player counts in each achievement."
   },
   "card": {
     "info": "Card text",
@@ -1481,6 +1511,7 @@
     "player_name": "Player {n}'s name",
     "solo_only": "This scenario is played alone.",
     "several_only": "This scenario is for 2 to 4 players.",
+    "cooperative_only": "This scenario is for 2 or 3 players.",
     "recap_players": "{scenario} · {count} players",
     "hero_taken": "Taken by {name}",
     "player_chip": "{n} {name}: {hero}"
@@ -2279,7 +2310,11 @@
     "sparing_prompt": "Sparing Power ({count} card(s) under it): before this turn",
     "sparing_store": "Put the top card of the deck here",
     "sparing_take": "Flip and take {count} card(s)",
-    "taken_by": "Taken by {name}"
+    "taken_by": "Taken by {name}",
+    "team_removal": {
+      "day": "End of the day: remove one of the players' tactics from the game. The dummy's stays.",
+      "night": "End of the night: remove one of the players' tactics from the game. The dummy's stays."
+    }
   },
   "dummy": {
     "title": "Dummy player: {hero}",

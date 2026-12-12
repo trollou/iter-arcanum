@@ -14,9 +14,9 @@ use arcanum_persistance::{SaveEntry, SaveError, SaveSummary, list, load, save};
 use jiff::ZonedDateTime;
 
 use crate::new_game::{
-    MAX_PLAYERS, NAME_MAX_CHARS, PlayerEntry, SEED_MAX_CHARS, active_players, dummy_hero,
-    first_free_hero, form_config, form_of, hero_taken_by, selected_player, several_only,
-    tutorial_applies,
+    MAX_PLAYERS, NAME_MAX_CHARS, PlayerEntry, SEED_MAX_CHARS, active_players, count_allowed,
+    dummy_hero, first_free_hero, form_config, form_of, hero_taken_by, selected_player,
+    several_only, tutorial_applies,
 };
 use crate::screen::ScoresBrowser;
 use crate::{
@@ -903,12 +903,16 @@ fn choose_scenario(form: &mut NewGameForm, scenario: ScenarioId) {
     if several_only(form) && form.players.len() < 2 {
         set_player_count(form, 2);
     }
+    // Spec #198 (C33) : une coopération à 4 passe à 3.
+    if !count_allowed(form, form.players.len()) && form.players.len() > 3 {
+        set_player_count(form, 3);
+    }
 }
 
 fn set_player_count(form: &mut NewGameForm, count: usize) {
     if !(1..=MAX_PLAYERS).contains(&count)
         || active_players(form).len() < form.players.len()
-        || (count == 1 && several_only(form))
+        || !count_allowed(form, count)
     {
         return;
     }

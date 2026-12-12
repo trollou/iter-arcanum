@@ -1,7 +1,8 @@
 //! Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite ; un par
-//! joueur dans l'ordre du tour, ou le joueur et le fantôme en solo.
+//! joueur dans l'ordre du tour, ou le joueur et le fantôme en solo ; en coopération, le fantôme à
+//! sa place (spec #198).
 
-use arcanum_core::{PlayerId, RoundOrder, Tactic};
+use arcanum_core::{PlayerId, RoundOrder, Tactic, TurnSeat};
 
 use super::*;
 
@@ -126,9 +127,13 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
 /// la manche (spec 061) ; en solo sans fantôme, aucun.
 pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderSection> {
     let cards: Vec<TurnOrderCard> = if several(view) {
-        view.turn_order
+        // Spec #198 (C36) : le fantôme à sa place, d'après sa tactique (MKUE p. 4, 3.c).
+        view.turn_seats
             .iter()
-            .filter_map(|&player| player_card(view, player, catalog))
+            .filter_map(|seat| match seat {
+                TurnSeat::Player(player) => player_card(view, *player, catalog),
+                TurnSeat::Dummy => dummy_card(view, catalog),
+            })
             .collect()
     } else {
         let dummy = dummy_card(view, catalog)?;

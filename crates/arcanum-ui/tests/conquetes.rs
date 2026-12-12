@@ -74,6 +74,9 @@ fn conquest_scenarios_need_two_players() {
             "Conquête en solitaire",
             "Conquête éclair",
             "Conquête totale",
+            // Spec #198 (D7) : les deux coopérations.
+            "Coopération éclair",
+            "Coopération totale",
             "Bac à sable"
         ]
     );

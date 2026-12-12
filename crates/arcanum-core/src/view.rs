@@ -680,7 +680,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
-        turn_seats: Vec::new(),
+        turn_seats: state.turn_seats(),
     }
 }
 

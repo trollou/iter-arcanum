@@ -403,6 +403,30 @@
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
+    "blitz_cooperation": {
+      "name": "Coopération éclair",
+      "tagline": "La coopération en 4 manches",
+      "flavor": "Deux jours et deux nuits, et toutes les cités à prendre : le Conseil vous prête plus de pouvoir, à condition de réussir ensemble.",
+      "length": "4 manches (2 jours et 2 nuits)",
+      "players": "2 ou 3",
+      "kind": "Coopératif",
+      "objective": "Trouver et conquérir toutes les cités (une par joueur), de niveau 5 puis 8 (puis 11 à 3 joueurs), dans l'ordre de révélation.\nToutes conquises, l'équipe gagne.",
+      "special_rules": "Plateau ouvert sur 5 colonnes.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.",
+      "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
+      "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
+    },
+    "full_cooperation": {
+      "name": "Coopération totale",
+      "tagline": "Toutes les cités, ensemble",
+      "flavor": "Le Conseil vous envoie ensemble prendre toutes les cités du royaume. Vous gagnerez ou perdrez en équipe, jugés sur le plus faible d'entre vous et sur vos plus beaux exploits.",
+      "length": "6 manches (3 jours et 3 nuits)",
+      "players": "2 ou 3",
+      "kind": "Coopératif",
+      "objective": "Trouver et conquérir toutes les cités (une de plus que de joueurs), de niveau 5 sauf la dernière révélée : 8 à 2 joueurs, 11 à 3.\nToutes conquises, l'équipe gagne.",
+      "special_rules": "Plateau ouvert sur 5 colonnes.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.",
+      "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
+      "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
+    },
     "cities_progress": "Cités conquises : {conquered}/{total}",
     "last_turn_next_conquest": "Toutes les cités sont conquises : après ce tour, encore un dernier tour."
   },
@@ -426,7 +450,8 @@
     "reopen": "Score final",
     "outcome": {
       "success": "Mission accomplie !",
-      "failure": "Mission échouée : des cités restent à conquérir."
+      "failure": "Mission échouée : des cités restent à conquérir.",
+      "team_success": "Victoire de l'équipe !"
     },
     "cities": "Cités conquises ({count}) : {points}",
     "all_cities": "Toutes les cités conquises : {points}",
@@ -438,7 +463,12 @@
     "shared_victory": "Victoire partagée : {players}",
     "title_bonus": "{points} (titre {bonus})",
     "city_points": "Cités (Seigneur de {leader}, contributeur de {contributor}) : {points}",
-    "city_conqueror": "Le Conquérant de cités"
+    "city_conqueror": "Le Conquérant de cités",
+    "team": "Équipe",
+    "team_fame": "Gloire de base (la plus faible, {player}) : {points}",
+    "team_best": "{points} ({player})",
+    "everyone_leader": "Chaque joueur Seigneur d'une cité : {points}",
+    "no_titles_team": "Coopération : pas de bonus de titre ; pour chaque Haut Fait, seul le meilleur compte."
   },
   "card": {
     "info": "Texte de la carte",
@@ -1481,6 +1511,7 @@
     "player_name": "Nom du joueur {n}",
     "solo_only": "Ce scénario se joue seul.",
     "several_only": "Ce scénario se joue de 2 à 4 joueurs.",
+    "cooperative_only": "Ce scénario se joue à 2 ou 3 joueurs.",
     "recap_players": "{scenario} · {count} joueurs",
     "hero_taken": "Pris par {name}",
     "player_chip": "{n} {name} : {hero}"
@@ -2279,7 +2310,11 @@
     "sparing_prompt": "Provisions ({count} carte(s) dessous) : avant ce tour",
     "sparing_store": "Poser la carte du dessus du deck",
     "sparing_take": "Retourner et prendre {count} carte(s)",
-    "taken_by": "Prise par {name}"
+    "taken_by": "Prise par {name}",
+    "team_removal": {
+      "day": "Fin du jour : retirez de la partie une des tactiques prises par les joueurs. Celle du joueur fantôme reste.",
+      "night": "Fin de la nuit : retirez de la partie une des tactiques prises par les joueurs. Celle du joueur fantôme reste."
+    }
   },
   "dummy": {
     "title": "Joueur fantôme : {hero}",

@@ -77,7 +77,8 @@ pub fn dummy_section_at(
         deck: deck_pile(dummy, catalog),
         discard: discard_pile(dummy, catalog),
         crystals: dummy_crystals(dummy, catalog),
-        skills: Some(count("dummy.skills", dummy.skill_count)),
+        // Spec #198 (C6) : à plusieurs, le fantôme n'a pas de compétences.
+        skills: (!several(view)).then(|| count("dummy.skills", dummy.skill_count)),
         last_turn: last_turn_text(dummy, catalog),
         announced: dummy.announced.then(|| catalog.text("dummy.announced")),
     })

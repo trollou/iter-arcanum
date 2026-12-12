@@ -29,11 +29,14 @@ impl ScenarioId {
     /// Scénarios jouables, dans l'ordre de l'écran de nouvelle partie (spec 065).
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
     /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
-    pub const ALL: [ScenarioId; 5] = [
+    /// Spec #198, D7 : les deux coopérations après elles.
+    pub const ALL: [ScenarioId; 7] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
         ScenarioId::BlitzConquest,
         ScenarioId::FullConquest,
+        ScenarioId::BlitzCooperation,
+        ScenarioId::FullCooperation,
         ScenarioId::Sandbox,
     ];
 
@@ -179,10 +182,12 @@ pub enum PlayerCount {
 }
 
 impl PlayerCount {
-    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon).
+    /// Vrai si le scénario se joue à `players` joueurs (de 1 à 4 de toute façon) ; les
+    /// coopérations à 2 ou 3 seulement (spec #198, D1).
     pub fn allows(self, players: usize) -> bool {
         match players {
             1 => self.allows_solo(),
+            4 => self.allows_several() && self != PlayerCount::Cooperative,
             _ => self.allows_several(),
         }
     }

@@ -322,8 +322,13 @@ pub(super) fn score_window(
             if let (Some(winner), Some(table)) = (&window.winner, &window.table) {
                 ui.heading(winner);
                 ui.add_space(6.0);
-                score_table(ui, table);
+                score_table(ui, table, true);
             } else {
+                // Spec #198 (C38) : en coopération, le tableau puis le score d'équipe.
+                if let Some(table) = &window.table {
+                    score_table(ui, table, false);
+                    ui.add_space(6.0);
+                }
                 for line in &window.lines {
                     ui.label(line);
                 }
@@ -371,7 +376,7 @@ pub(super) fn score_window(
 /// Spec #192 (C23) : le décompte de chaque joueur, une colonne par joueur ; il défile en hauteur
 /// si besoin. Spec #193 (C28) : la fenêtre s'élargit à la ligne Cités, plus longue, au lieu de
 /// cacher les colonnes suivantes.
-fn score_table(ui: &mut egui::Ui, table: &crate::ScoreTable) {
+fn score_table(ui: &mut egui::Ui, table: &crate::ScoreTable, total_row: bool) {
     egui::ScrollArea::vertical()
         .max_height(360.0)
         .show(ui, |ui| {
@@ -386,7 +391,7 @@ fn score_table(ui: &mut egui::Ui, table: &crate::ScoreTable) {
                     ui.end_row();
                     let last = table.rows.len().saturating_sub(1);
                     for (index, row) in table.rows.iter().enumerate() {
-                        if index == last {
+                        if total_row && index == last {
                             ui.strong(&row.label);
                             for cell in &row.cells {
                                 ui.strong(cell);
