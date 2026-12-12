@@ -675,12 +675,29 @@ impl GameState {
 
     /// Spec #191 (carte *Keep*, *Other Player's Keeps*) : une forteresse dont le Bouclier est celui
     /// d'un autre joueur que `player`, et ce joueur.
+    ///
+    /// Spec #198 : en équipe, celle d'un allié n'en est pas une (`allied_keep`).
     pub(crate) fn others_keep(&self, player: PlayerId, hex: Hex) -> Option<PlayerId> {
+        self.keep_owner(player, hex).filter(|_| !self.is_team())
+    }
+
+    /// Spec #198 (Compendium, *Scenarios* S9) : en équipe, la forteresse d'un allié, et cet allié.
+    pub(crate) fn allied_keep(&self, player: PlayerId, hex: Hex) -> Option<PlayerId> {
+        self.keep_owner(player, hex).filter(|_| self.is_team())
+    }
+
+    /// Une forteresse dont le Bouclier est celui d'un autre joueur que `player`, allié ou non.
+    pub(crate) fn keep_owner(&self, player: PlayerId, hex: Hex) -> Option<PlayerId> {
         let owner = *self.shields.get(&hex)?;
         (owner != player
             && self.map.space(hex).and_then(|space| space.feature)
                 == Some(Feature::Site(Site::Keep)))
         .then_some(owner)
+    }
+
+    /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
+    pub(crate) fn is_team(&self) -> bool {
+        self.scenario.is_some_and(|scenario| scenario.team())
     }
 
     /// Spec #191 : plus d'un joueur réel.
@@ -886,26 +903,31 @@ impl GameState {
     /// Bonus de limite de main de la pioche (carte Keep ; Compendium, *End of Turn* S8 ; spec
     /// 043) : le nombre de forteresses possédées, si la figurine est sur l'une d'elles ou à côté.
     /// Le seuil d'assommé n'en tient pas compte (MKUE p. 9, 5.c).
+    ///
+    /// Spec #198 (MKUE p. 15, *Team Rules* ; Compendium, *Scenarios* S9) : en équipe, sur une
+    /// forteresse d'un allié ou à côté aussi, toujours le nombre de celles qu'on possède.
     pub fn keep_hand_bonus(&self, player: PlayerId) -> usize {
-        let owned: Vec<Hex> = self
+        let keeps: Vec<(Hex, PlayerId)> = self
             .shields
             .iter()
-            .filter(|&(&hex, &owner)| {
-                owner == player
-                    && self.map.space(hex).and_then(|space| space.feature)
-                        == Some(Feature::Site(Site::Keep))
+            .filter(|&(&hex, _)| {
+                self.map.space(hex).and_then(|space| space.feature)
+                    == Some(Feature::Site(Site::Keep))
             })
-            .map(|(&hex, _)| hex)
+            .map(|(&hex, &owner)| (hex, owner))
             .collect();
+        let owned = keeps.iter().filter(|(_, owner)| *owner == player).count();
+        let team = self.is_team();
         let near = self
             .player(player)
             .and_then(|p| p.figure)
             .is_some_and(|figure| {
-                owned
-                    .iter()
-                    .any(|&keep| keep == figure || keep.neighbors().contains(&figure))
+                keeps.iter().any(|&(keep, owner)| {
+                    (owner == player || team)
+                        && (keep == figure || keep.neighbors().contains(&figure))
+                })
             });
-        if near { owned.len() } else { 0 }
+        if near { owned } else { 0 }
     }
 
     /// Bonus de limite de main d'une cité conquise (carte de cité ; Compendium, *Cities* S20 ;

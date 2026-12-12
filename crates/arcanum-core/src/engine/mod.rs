@@ -678,9 +678,11 @@ pub(crate) fn is_assault_for(state: &GameState, player: PlayerId, hex: Hex) -> b
 
 /// Spec #191 (D3 ; MKUE p. 7, 8.a et 8.b) : la forteresse d'un autre joueur où il se trouve :
 /// y entrer serait l'attaquer, interdit ici.
+///
+/// Spec #198 : la forteresse d'un allié présent aussi.
 pub(crate) fn owner_in_keep(state: &GameState, player: PlayerId, hex: Hex) -> bool {
     state
-        .others_keep(player, hex)
+        .keep_owner(player, hex)
         .is_some_and(|owner| state.figure(owner) == Some(hex))
 }
 
