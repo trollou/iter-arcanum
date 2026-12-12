@@ -937,3 +937,57 @@ fn allied_keep_hand_bonus_counts_own_keeps() {
     let state = placed(&state, LEA, NEAR_KEEP);
     assert_eq!(state.keep_hand_bonus(LEA), 1);
 }
+
+// --- Fin du scénario ---
+
+/// C8, au tour de Max : il conquiert la dernière cité (posé : l'annonce que produit la conquête,
+/// `conquest_last_turn`, déjà testée par les specs 064 et #193).
+fn last_city_by_max() -> GameState {
+    let state = end_turn(&c8().1);
+    assert_eq!(picker(&state), MAX);
+    apply(state, &Event::LastTurnAnnounced { player: MAX })
+}
+
+// C22, L3 — MKUE p. 20, *Scenario End* : tous sauf le fantôme jouent un dernier tour, à partir du
+// suivant, le conquérant en dernier.
+#[test]
+fn last_city_gives_last_turns_without_dummy() {
+    let mut state = last_city_by_max();
+    let mut all = Vec::new();
+    while state.game_end().is_none() {
+        let (events, after) = end_turn_events(&state);
+        all.extend(events);
+        state = after;
+    }
+    assert_eq!(turns_started(&all), [SAM, LEA, MAX]);
+    assert_eq!(dummy_turns(&all), 0);
+    assert_eq!(
+        state.game_end(),
+        Some(arcanum_core::GameEndReason::AllCitiesConquered)
+    );
+}
+
+// C23 — Compendium, *Scenarios* O30 : la manche finit pendant ces derniers tours, la partie aussi.
+#[test]
+fn round_end_during_cooperation_last_turns_ends_game() {
+    let state = end_turn(&last_city_by_max());
+    assert_eq!(picker(&state), SAM);
+    let mut state = announce(&state);
+    while state.game_end().is_none() {
+        assert!(state.team_removal().is_empty());
+        state = end_turn(&state);
+    }
+    assert_eq!(
+        state.game_end(),
+        Some(arcanum_core::GameEndReason::AllCitiesConquered)
+    );
+    assert!(state.team_removal().is_empty());
+}
+
+// C24 — MKUE p. 4, 5.a : la 4e manche de Coopération éclair finie, une cité non conquise.
+#[test]
+fn blitz_cooperation_ends_after_four_rounds() {
+    let state = finish_round(&choose_tactics(&at_round(Scenario::blitz_cooperation(), 4)));
+    assert_eq!(state.game_end(), Some(arcanum_core::GameEndReason::LastRound));
+    assert!(state.team_removal().is_empty());
+}
