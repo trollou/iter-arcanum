@@ -532,3 +532,362 @@ fn shares_are_drawn_with_the_seeded_rng() {
     assert_eq!(draw(1), draw(1));
     assert!((2..40).any(|seed| draw(seed) != draw(1)));
 }
+
+// --- Assauts ---
+
+/// La case d'un ennemi errant voisine de la cité, de Léa (`NEAR_CITY`) et de Sam (`SAM_HEX`).
+const ROAMING: Hex = Hex::new(3, -5);
+
+/// À 2 : Léa propose (Léa 2, Sam 1), Sam accepte ; la décision est à Léa.
+fn accepted_two() -> GameState {
+    let state = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    let state = act(&state, ACCEPT);
+    assert_eq!(picker(&state), LEA);
+    state
+}
+
+fn share_of(state: &GameState, player: PlayerId) -> Vec<arcanum_core::EnemyToken> {
+    state
+        .cooperative_assault()
+        .expect("assaut coopératif")
+        .enemies_of(player)
+        .to_vec()
+}
+
+/// Le participant en cours joue deux cartes de côté et entre dans la cité.
+fn enter(state: &GameState) -> GameState {
+    act(&move_points(state, 2), Action::MoveHero { to: CITY })
+}
+
+/// Le participant en cours entre, engage le combat, vainc les ennemis de son combat retenus par
+/// `defeat` (posé en phase d'attaque, sans Gloire) et finit le combat.
+fn fight(
+    state: &GameState,
+    defeat: impl Fn(&arcanum_core::CombatEnemy) -> bool,
+) -> (Vec<Event>, GameState) {
+    let player = picker(state);
+    let state = act(&enter(state), Action::StartCombat);
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player,
+            phase: arcanum_core::CombatPhase::Attack,
+        },
+    );
+    let beaten: Vec<_> = state
+        .combat(player)
+        .expect("combat")
+        .enemies
+        .iter()
+        .filter(|enemy| defeat(enemy))
+        .map(|enemy| enemy.token)
+        .collect();
+    let state = beaten.into_iter().fold(state, |state, token| {
+        apply(
+            state,
+            &Event::EnemiesDefeated {
+                player,
+                enemies: vec![token],
+                fame: 0,
+            },
+        )
+    });
+    let events = events_of(&state, &Action::EndCombat);
+    let state = events.iter().fold(state, apply);
+    (events, state)
+}
+
+/// Vainc toute sa part (et ses ennemis errants).
+fn fight_all(state: &GameState) -> (Vec<Event>, GameState) {
+    fight(state, |_| true)
+}
+
+/// `accepted_two`, le combat de Léa fini, sa part vaincue : la décision est à Sam.
+fn sam_to_attack() -> GameState {
+    let (_, state) = fight_all(&accepted_two());
+    assert_eq!(picker(&state), SAM);
+    state
+}
+
+fn moves(state: &GameState, player: PlayerId) -> Vec<Action> {
+    legal_actions(state, player)
+        .into_iter()
+        .filter(|action| {
+            matches!(
+                action,
+                Action::MoveHero { .. } | Action::FollowRoute { .. } | Action::Explore { .. }
+            )
+        })
+        .collect()
+}
+
+fn none_of(legal: &[Action], forbidden: fn(&Action) -> bool) -> bool {
+    !legal.iter().any(forbidden)
+}
+
+// C11 — MKUE p. 13, 6.c ; Compendium, *Cities* S9 : entrer dans la cité, rien d'autre.
+#[test]
+fn initiator_must_enter_the_city() {
+    let state = accepted_two();
+    let legal = legal_actions(&state, LEA);
+    assert!(none_of(&legal, |action| matches!(
+        action,
+        Action::EndTurn { .. } | Action::Interact | Action::AnnounceEndOfRound
+    )));
+    assert!(legal.contains(&Action::GiveUpCooperativeAssault));
+    let state = move_points(&state, 2);
+    assert_eq!(moves(&state, LEA), vec![Action::MoveHero { to: CITY }]);
+}
+
+// C12 — MKUE p. 13, 6.d : l'assaut habituel, contre sa part seulement.
+#[test]
+fn each_participant_fights_only_her_share() {
+    let state = move_points(&accepted_two(), 2);
+    let events = events_of(&state, &Action::MoveHero { to: CITY });
+    assert!(events.contains(&Event::AssaultStarted {
+        player: LEA,
+        site: CITY,
+        from: NEAR_CITY,
+    }));
+    assert!(events.contains(&Event::ReputationChanged {
+        player: LEA,
+        change: -1,
+    }));
+    let state = events.iter().fold(state, apply);
+    let share = share_of(&state, LEA);
+    let events = events_of(&state, &Action::StartCombat);
+    let fought = events
+        .iter()
+        .find_map(|event| match event {
+            Event::CombatStarted { enemies, .. } => {
+                Some(enemies.iter().map(|(_, token)| *token).collect::<Vec<_>>())
+            }
+            _ => None,
+        })
+        .expect("combat engagé");
+    assert_eq!(fought, share);
+}
+
+// C13 — MKUE p. 13, 6.a : ses Boucliers, puis le participant suivant.
+#[test]
+fn next_participant_after_combat() {
+    let (events, state) = fight_all(&accepted_two());
+    let shields = events
+        .iter()
+        .filter(|event| matches!(event, Event::CityShieldPlaced { player: LEA, .. }))
+        .count();
+    assert_eq!(shields, 2);
+    assert!(
+        !events
+            .iter()
+            .any(|event| matches!(event, Event::CityConquered { .. }))
+    );
+    assert!(events.contains(&Event::CooperativeAssaultTurn { player: SAM }));
+    assert_eq!(picker(&state), SAM);
+    assert!(
+        legal_actions(&state, SAM)
+            .iter()
+            .any(|action| matches!(action, Action::PlayCard { .. }))
+    );
+    let state = move_points(&state, 2);
+    assert_eq!(moves(&state, SAM), vec![Action::MoveHero { to: CITY }]);
+}
+
+// C14 — MKUE p. 13, 6.b ; Compendium, *Cities* S13 : le dé de Léa reste pris jusqu'à sa fin de
+// tour, Sam en prend un autre.
+#[test]
+fn invitee_takes_a_die_initiators_die_stays_out() {
+    let state = accepted_two();
+    let color = state.source()[0];
+    let state = apply(
+        state,
+        &Event::DieTaken {
+            player: LEA,
+            die: 0,
+            color,
+        },
+    );
+    let (_, state) = fight_all(&state);
+    assert_eq!(picker(&state), SAM);
+    let legal: Vec<String> = legal_actions(&state, SAM)
+        .iter()
+        .map(|action| format!("{action:?}"))
+        .collect();
+    assert!(!legal.iter().any(|action| action.contains("Die(0)")));
+    assert!(legal.iter().any(|action| action.contains("Die(")));
+}
+
+/// Tranquillité, posée dans la main de Sam (l'événement de Blessures reçues met des cartes en
+/// main).
+fn tranquility() -> arcanum_core::CardId {
+    arene::card(arcanum_core::BasicAction::Tranquility, 9)
+}
+
+// C15 — Compendium, *Cities* S18 : avant d'entrer, les effets de soin, ni exploration ni
+// interaction.
+#[test]
+fn invitee_may_heal_before_entering() {
+    let state = apply(
+        sam_to_attack(),
+        &Event::DuelWoundsTaken {
+            player: SAM,
+            wounds: vec![tranquility(), wound(3)],
+        },
+    );
+    let legal = legal_actions(&state, SAM);
+    let heal = legal
+        .iter()
+        .find(|action| {
+            matches!(action, Action::PlayCard { card, play: CardPlay::Basic { option: 0, .. } }
+                if *card == tranquility())
+        })
+        .expect("Tranquillité, Soin 1")
+        .clone();
+    assert!(none_of(&legal, |action| matches!(
+        action,
+        Action::Explore { .. } | Action::Interact | Action::EndTurn { .. }
+    )));
+    let events = events_of(&state, &heal);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::WoundsHealed { .. }))
+            || legal_actions(&events.iter().fold(state, apply), SAM)
+                .iter()
+                .any(|action| matches!(action, Action::SpendHealing { .. }))
+    );
+}
+
+fn provoked(events: &[Event], player: PlayerId) -> Vec<Hex> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::EnemiesProvoked { player: p, enemies } if *p == player => Some(enemies.clone()),
+            _ => None,
+        })
+        .flatten()
+        .collect()
+}
+
+fn roaming(state: GameState) -> GameState {
+    apply(
+        state,
+        &Event::EnemyTokenPlaced {
+            token: arene::prowlers(),
+            hex: ROAMING,
+        },
+    )
+}
+
+// C16 — MKUE p. 13, 6.c : l'ennemi errant provoqué rejoint le combat de Sam.
+#[test]
+fn provoked_rampaging_enemy_joins_that_share() {
+    let state = move_points(&roaming(sam_to_attack()), 2);
+    let events = events_of(&state, &Action::MoveHero { to: CITY });
+    assert_eq!(provoked(&events, SAM), [ROAMING]);
+    let state = act(&events.iter().fold(state, apply), Action::StartCombat);
+    let tokens: Vec<_> = state
+        .combat(SAM)
+        .expect("combat")
+        .enemies
+        .iter()
+        .map(|enemy| enemy.token)
+        .collect();
+    assert!(tokens.contains(&arene::prowlers()));
+    assert_eq!(tokens.len(), 2);
+}
+
+// C17 — Compendium, *Cities* S12 : provoqué par Léa et survivant, il n'engage plus que Léa.
+#[test]
+fn rampaging_enemy_engages_only_one_participant() {
+    let state = roaming(accepted_two());
+    let (_, state) = fight(&state, |enemy| enemy.hex == CITY);
+    assert_eq!(picker(&state), SAM);
+    assert_eq!(state.enemy_tokens_at(ROAMING), [arene::prowlers()]);
+    let state = move_points(&state, 2);
+    let events = events_of(&state, &Action::MoveHero { to: CITY });
+    assert!(provoked(&events, SAM).is_empty());
+    let state = events.iter().fold(state, apply);
+    assert!(!legal_actions(&state, SAM).contains(&Action::Challenge { enemy: ROAMING }));
+}
+
+// C18 — MKUE p. 13, 6.d ; Compendium, *Spell Cards* S3 : Secousse sur tous les ennemis ne touche
+// que la part de Sam.
+#[test]
+fn all_enemies_effects_touch_only_own_share() {
+    let tremor = arcanum_core::CardId::new(
+        arcanum_core::DeedCard::Spell(arcanum_core::Spell::Tremor),
+        1,
+    );
+    let state = sam_to_attack();
+    let state = [
+        Event::DuelWoundsTaken {
+            player: SAM,
+            wounds: vec![tremor],
+        },
+        Event::CrystalGained {
+            player: SAM,
+            color: BasicColor::Green,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    let state = act(&enter(&state), Action::StartCombat);
+    let cast = legal_actions(&state, SAM)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::PlayCard { card, play: CardPlay::Cast { option: 1, black: None, .. } }
+                if *card == tremor)
+        })
+        .expect("Secousse, tous les ennemis");
+    let state = act(&state, cast);
+    let combat = state.combat(SAM).expect("combat");
+    assert_eq!(combat.enemies.len(), 1);
+    assert!(!combat.enemies[0].modifiers.is_empty());
+    assert!(
+        state
+            .combat(LEA)
+            .expect("combat de Léa")
+            .enemies
+            .iter()
+            .all(|enemy| enemy.modifiers.is_empty())
+    );
+}
+
+// L7 — Compendium, *Cities* S9 : un pas ailleurs ou une exploration, refusés.
+#[test]
+fn only_entering_is_allowed() {
+    let state = move_points(&sam_to_attack(), 3);
+    let elsewhere = SAM_HEX
+        .neighbors()
+        .into_iter()
+        .find(|&hex| hex != CITY && state.map().space(hex).is_some())
+        .expect("une autre case voisine");
+    assert!(refused(&state, SAM, &Action::MoveHero { to: elsewhere }));
+    assert_eq!(moves(&state, SAM), vec![Action::MoveHero { to: CITY }]);
+}
+
+// L8 — seul le participant en cours a une décision.
+#[test]
+fn only_the_current_participant_acts() {
+    let state = accepted_two();
+    assert!(legal_actions(&state, SAM).is_empty());
+    let state = sam_to_attack();
+    assert!(legal_actions(&state, LEA).is_empty());
+}
+
+// L11 — D2 : renoncer avant d'entrer, sans combat ni Réputation perdue.
+#[test]
+fn participant_may_give_up_before_entering() {
+    let state = sam_to_attack();
+    let events = events_of(&state, &Action::GiveUpCooperativeAssault);
+    assert!(events.contains(&Event::CooperativeAssaultGivenUp { player: SAM }));
+    assert!(!events.iter().any(|event| matches!(
+        event,
+        Event::ReputationChanged { .. } | Event::AssaultStarted { .. }
+    )));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.figure(SAM), Some(SAM_HEX));
+    assert!(state.round_order_flipped(SAM));
+    assert!(state.city(CITY).is_some_and(|city| !city.is_conquered()));
+}
