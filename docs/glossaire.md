@@ -76,7 +76,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | (the player who) initiates (a cooperative assault) | Initiateur | `CooperativeAssault::initiator` (spec #197) |
 | invite ; suitable Hero | Inviter ; héros invitable | `CooperativeAssaultOffer::partners` (spec #197) |
 | proposal ; distribute the quantity of enemies | Proposition ; répartition | `Action::ProposeCooperativeAssault` (spec #197) |
-| (a player's) portion of enemies | Part (des ennemis) | `CooperativeAssault::assigned` (spec #197) |
+| (a player's) portion of enemies | Part (des ennemis) | `CooperativeAssault::shares` (`CooperativeShare`) (spec #197) |
 | Scenario End | Fin du scénario | `ScenarioEnd` (`RoundLimit`, `CityRevealed`, `AllCitiesConquered`) |
 | (scenario) victorious / failed | Mission accomplie / échouée | partie « conquête » de `FinalScore` (spec 064) |
 | Unplayed Round | Manche non jouée | partie « conquête » de `FinalScore` (spec 064) |

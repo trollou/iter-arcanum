@@ -121,7 +121,7 @@ défié), Jeton d'ordre du tour retourné, Équipe, allié. **Termes nouveaux**,
 | (the player who) initiates | Initiateur | `CooperativeAssault::initiator` |
 | invite ; suitable Hero | Inviter ; héros invitable | `CooperativeAssaultOffer::partners` |
 | proposal ; distribute the quantity of enemies | Proposition ; répartition (nombre d'ennemis de chacun) | `Action::ProposeCooperativeAssault { shares }` |
-| (a player's) portion of enemies | Part (des ennemis) | `CooperativeAssault::assigned` |
+| (a player's) portion of enemies | Part (des ennemis) | `CooperativeAssault::shares` (`CooperativeShare`) |
 
 Données nouvelles dans l'état, en mots :
 

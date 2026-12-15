@@ -1,6 +1,7 @@
 # Plan de développement — spec #197 Assaut coopératif de cité
 
-- Statut : fil 1 (moteur, étapes 1 à 6) fini le 2026-12-12 ; fil 2 (écran) à venir.
+- Statut : fil 1 (moteur, étapes 1 à 6) fini le 2026-12-12 ; fil 2 (Distorsion temporelle, écran, parties
+  préparées, docs) fini le 2026-12-15.
 - Spec : [`issue-197-assaut-cooperatif.md`](../issue-197-assaut-cooperatif.md). Branche :
   `feature/197-assaut-cooperatif`.
 - Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
@@ -36,6 +37,19 @@ C38), `cooperative_refusal` (C34), `round_order_flip` (C35) sont tous produits p
 | 4 | `e2af9b9` | 8 failed | C26 (fin de manche de la spec #194) |
 | 5 | `1a2b147` | 1 failed | C28 (le tour suivant celui de l'initiateur, étape 4) |
 | 6 | `57ba0ab` | 2 failed (dont l'empreinte) | L9 (points de non-retour de l'étape 1), sauvegarde de C30 |
+
+## Rouge vu (fil 2)
+
+| # | Commit rouge | Échecs | Passaient déjà |
+|---|---|---|---|
+| 5 bis (Distorsion temporelle, D3) | `a0bd9f3` | 2 failed | — |
+| 8 et 9 (écran, C31 à C38) | `1386312` | 8 failed | — |
+
+Écarts au plan : l'état posé des tests moteur est rangé dans `crates/arcanum-core/tests/cooperatif/mod.rs`, partagé
+avec `crates/arcanum-ui/tests/assaut_cooperatif.rs` ; la part en tête du combat est une ligne de l'écran de combat
+(`CombatScreen::cooperative_share`), l'historique de cet écran étant par ennemi ; deux libellés de plus
+(`cooperative.fewer`, `cooperative.more`) pour les boutons du compteur ; une quatrième partie préparée
+(`assaut-cooperatif-conquete`).
 
 ## Notes pour le fil 2
 
