@@ -389,6 +389,10 @@ pub struct Scenario {
     /// sauvegarde d'avant, non.
     #[serde(default)]
     team: bool,
+    /// Spec #274 : assaut coopératif de cité permis dans une Conquête (option de la nouvelle partie) ;
+    /// absent d'une sauvegarde d'avant, non.
+    #[serde(default)]
+    cooperative_assault: bool,
 }
 
 fn yes() -> bool {
@@ -465,6 +469,7 @@ impl Scenario {
             blitz: BlitzRule::None,
             player_combat: false,
             team: false,
+            cooperative_assault: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -502,6 +507,7 @@ impl Scenario {
             blitz: BlitzRule::None,
             player_combat: false,
             team: false,
+            cooperative_assault: false,
         }
     }
 
@@ -569,6 +575,7 @@ impl Scenario {
             blitz: BlitzRule::None,
             player_combat: false,
             team: false,
+            cooperative_assault: false,
         }
     }
 
@@ -665,6 +672,7 @@ impl Scenario {
             // MKUE p. 15, *Team Rules* : une seule équipe, pas de combat entre joueurs.
             player_combat: false,
             team: true,
+            cooperative_assault: false,
             ..Scenario::solo_conquest()
         }
     }
@@ -693,6 +701,21 @@ impl Scenario {
     /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
     pub fn team(&self) -> bool {
         self.team
+    }
+
+    /// Spec #274 (MKUE p. 13, 1) : l'assaut coopératif de cité est permis : en équipe, ou si les
+    /// joueurs d'une Conquête l'ont choisi à la nouvelle partie.
+    pub fn cooperative_assault_allowed(&self) -> bool {
+        self.team
+    }
+
+    /// Spec #274 : le même scénario avec l'assaut coopératif de cité permis (option de la nouvelle
+    /// partie, comme `without_dummy`).
+    pub fn with_cooperative_assault(self) -> Scenario {
+        Scenario {
+            cooperative_assault: true,
+            ..self
+        }
     }
 
     /// Spec 064 (Q3) : le joueur fantôme peut être retiré à la nouvelle partie.

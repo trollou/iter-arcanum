@@ -1141,6 +1141,7 @@ impl GameSession {
             | Command::ChooseScenario(_)
             | Command::ChooseStep(_)
             | Command::ToggleDummy
+            | Command::ToggleCooperativeAssault
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame

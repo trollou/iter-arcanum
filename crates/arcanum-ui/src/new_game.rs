@@ -80,6 +80,8 @@ pub struct NewGameForm {
     pub dummy_hero: DummyHeroChoice,
     /// Spec #156 : partie guidée de Première reconnaissance, cochée par défaut (C2).
     pub tutorial: bool,
+    /// Spec #274 (D1) : assaut coopératif de cité permis en Conquête à plusieurs, coché par défaut.
+    pub cooperative_assault: bool,
 }
 
 impl NewGameForm {
@@ -186,6 +188,7 @@ impl Default for NewGameForm {
             dummy: true,
             dummy_hero: DummyHeroChoice::Random,
             tutorial: true,
+            cooperative_assault: true,
         }
     }
 }
@@ -353,11 +356,22 @@ pub struct TutorialOption {
     pub command: Command,
 }
 
+/// Spec #274 : la case « Assaut coopératif de cité » de l'étape Options (Conquête à plusieurs).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CooperativeAssaultOption {
+    pub label: String,
+    pub help: String,
+    pub checked: bool,
+    pub command: Command,
+}
+
 /// L'étape Options (spec 061) : la case du fantôme, ou « Pas d'option pour ce scénario. ».
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionsSheet {
     pub dummy: Option<DummyOption>,
     pub none: Option<String>,
+    /// Spec #274 : la case de l'assaut coopératif, en Conquête à plusieurs.
+    pub cooperative_assault: Option<CooperativeAssaultOption>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -791,12 +805,14 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         return OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.no_dummy_several")),
+            cooperative_assault: None,
         };
     }
     if !has_dummy(form.scenario) {
         return OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.none")),
+            cooperative_assault: None,
         };
     }
     let current = dummy_hero(form);
@@ -839,6 +855,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             locked: tutorial.then(|| catalog.text("new_game.tutorial_locked")),
         }),
         none: None,
+        cooperative_assault: None,
     }
 }
 
