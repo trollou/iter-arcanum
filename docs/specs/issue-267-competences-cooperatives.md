@@ -40,16 +40,17 @@ Le solo garde la règle de la spec 058 (l'avantage revient au propriétaire à s
   **retournée** jusqu'à la manche suivante (MKUE p. 4, 2.g) ; l'allié a l'avantage pour ce tour. Un seul allié la rend :
   la première à la prendre. Si personne ne la rend, elle revient retournée au début du tour suivant du propriétaire,
   **sans avantage** pour lui.
-- **Déclenchement** : comme en solo (spec 058, Q2) ; au choix pour le Rituel de guérison et Embrasure de la Source,
-  d'office pour Surcharge de mana (première carte qui remplit la condition) et pour Temps calme, au début du tour du
-  premier allié dont le tour commence (Q2).
+- **Déclenchement** (D2) : en coopératif, **au choix de l'allié** pour le Rituel de guérison, Embrasure de la Source
+  et Temps calme, à tout moment de son tour ; d'office pour Surcharge de mana seulement, dont le texte désigne lui-même
+  le bénéficiaire (« le premier joueur qui… » ; spec 058, Q2). En solo, rien ne change (spec 058, Q2 : Temps calme
+  d'office au début du tour suivant).
 - **Rituel de guérison** (*Ritual of Pain*) : l'allié joue **une** Blessure de côté pour +3, en combat aussi
   (Compendium, *Ritual of Pain* S1) ; elle va dans sa défausse à la fin du tour (S2), comme en solo.
 - **Embrasure de la Source** (*Source Opening*) : l'allié prend un dé de plus, d'une couleur de base (S4, S5) ; le
   **propriétaire** gagne un cristal de cette couleur, pris à la réserve (S2) ; l'allié décide à la fin de **son** tour
   de relancer ce dé ou non (S1, S3). Inventaire du propriétaire plein dans cette couleur : Q3.
-- **Temps calme** (*Calming the Weather*) : −2 pour le propriétaire ce tour, comme en solo ; l'allié a −1 sur tous les
-  terrains pour son tour, jamais sous 1 (modificateur `TerrainCost` existant).
+- **Temps calme** (*Calming the Weather*) : −2 pour le propriétaire ce tour, comme en solo ; l'allié qui le rend a −1
+  sur tous les terrains pour le reste de son tour, jamais sous 1 (modificateur `TerrainCost` existant).
 - **Surcharge de mana** (*Mana Overload*) : la **première** carte d'un allié alimentée par un mana de la couleur
   marquée et qui donne elle-même des points reçoit +4 (lecture « alimenter » de la spec 058, Q5, inchangée) ; une
   carte du propriétaire ne déclenche rien, même au tour où il la pose.
@@ -97,7 +98,7 @@ de sauvegarde ne change pas ; aucune version publiée n'a de partie coopérative
 | Jouer une Blessure de côté avec le Rituel (`CardPlay::SidewaysSkill`, allié) | pas d'avantage ouvert pour lui ; le propriétaire lui-même ; une Blessure déjà jouée ainsi | `CenterAdvantageUsed { player: allié }`, `CenterSkillReturned { player: propriétaire }`, `CardPlayed` |
 | `UseSkill { skill: SourceOpening, target: Die }` (allié) | pas d'avantage ouvert pour lui ; dé or, noir ou pris ; Magie inutile à +3 ce tour | `CenterAdvantageUsed { player: allié }`, `CenterSkillReturned { player: propriétaire }`, `DieTaken`, `ManaTokenGained` (allié), `CrystalGained { player: propriétaire }` (Q3) |
 | Carte alimentée de la couleur de Surcharge (allié) | — (d'office) | `CenterAdvantageUsed`, `CenterSkillReturned`, `CardPlayed` avec +4 |
-| Début du tour d'un allié (Temps calme ouvert) | — (d'office) | après `TurnStarted` : `CenterAdvantageUsed`, `CenterSkillReturned`, le modificateur −1 du tour |
+| `UseSkill { skill: CalmingTheWeather }` (allié) | pas d'avantage ouvert pour lui ; le propriétaire lui-même | `CenterAdvantageUsed { player: allié }`, `CenterSkillReturned { player: propriétaire }` ; le modificateur −1 du tour chez l'allié |
 | Début du tour du propriétaire, joué ou passé | — | `CenterSkillReturned { player: propriétaire }` avec `TurnStarted` ou `RoundOrderTokenFlippedBack` |
 
 | Événement | Effet de `apply` | Révèle une information ? | Point de non-retour ? |
@@ -136,8 +137,9 @@ Attaque 4), Blessure (`basic_actions.ron`).
   texte ; *Mana Overload* S6.
 - **C7** — Surcharge de mana, rouge, posée par Sam : Rage renforcée payée en rouge par Sam au même tour ne reçoit rien
   et la compétence reste au centre (`owner_never_gets_mana_overload`) — *Skill Tokens* S5.
-- **C8** — Léa a Temps calme (compétence de Norowas, MKUE p. 5, 2.b) et le pose : une colline lui coûte 1 ce tour ; au tour de Sam, une
-  colline lui coûte 2, une plaine 1, et la compétence est retournée chez Léa dès le début de ce tour
+- **C8** — Léa a Temps calme (compétence de Norowas, MKUE p. 5, 2.b) et le pose : une colline lui coûte 1 ce tour ; au tour de Sam,
+  rien ne change tant qu'il ne le rend pas (colline 3) ; il le rend : une colline lui coûte 2, une plaine 1, et la
+  compétence est retournée chez Léa ; à 3, si Sam ne le rend pas, Max le peut encore à son tour
   (`ally_gets_calming_the_weather`) — texte.
 - **C9** — Le propriétaire n'a pas l'avantage : au tour suivant de Léa, le Rituel n'est plus au centre, et ni la
   Blessure de côté ni un dé d'Embrasure ne lui sont proposés (`owner_takes_skill_back_without_advantage`) — MKUE p. 5,
@@ -226,15 +228,15 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 |---|---|---|
 | État de la ligne d'une coopérative chez son propriétaire | au centre, solo | `skill.in_center` |
 | | au centre, coopératif | `skill.in_center_ally` |
-| Compétence au centre d'un allié (`center_skills`) | rendable maintenant | `skill.center_of` + bouton `skill.advantage` (Rituel, Embrasure) |
-| | d'office (Surcharge, Temps calme) ou pas rendable | `skill.center_of` seul |
+| Compétence au centre d'un allié (`center_skills`) | rendable maintenant | `skill.center_of` + bouton `skill.advantage` (Rituel, Embrasure, Temps calme) |
+| | d'office (Surcharge) ou pas rendable | `skill.center_of` seul |
 
 ## Interface
 
 - **Section « Au centre »** (`skill.center_title`) sous les compétences du joueur, seulement si une compétence d'un
   allié est au centre : une ligne `skill.center_of` par compétence, infobulle du texte de la compétence ; pour le
-  Rituel et Embrasure rendables maintenant, le bouton `skill.advantage`, qui ouvre le choix de la carte ou du dé comme
-  en solo (C16, `PlayerView::center_skills`). Placement : vérification à l'œil.
+  Rituel, Embrasure et Temps calme rendables maintenant, le bouton `skill.advantage`, qui ouvre le choix de la carte ou
+  du dé comme en solo, ou applique tout de suite le −1 de Temps calme (C16, `PlayerView::center_skills`). Placement : vérification à l'œil.
 - **Ligne du propriétaire** : `skill.in_center_ally` en coopératif (C17).
 - **Effets en cours** : le −1 de Temps calme (ligne de modificateur existante) et l'avantage de Surcharge ouvert
   (`skill.advantage` avec la couleur) du joueur du tour, comme en solo (C15, `PlayerView::center_advantages`).
@@ -256,6 +258,11 @@ Aucun : le bouton suit les boutons de compétence, sans touche (spec 058).
 - Aide de jeu ou rappel automatique « Léa a une compétence au centre » à l'annonce de la fin de la manche : rien de
   plus que la section « Au centre ».
 
+## Décisions
+
+- **D2 (Mathieu, 2026-12-15)** : pas d'exception pour Temps calme ; en coopératif, l'allié le rend au choix, comme le
+  Rituel et Embrasure.
+
 ## Questions ouvertes
 
 - **Q1 — Rendre dès la pose, et pendant un assaut coopératif.** En solo, l'avantage attend le tour suivant (spec 058,
@@ -263,9 +270,6 @@ Aucun : le bouton suit les boutons de compétence, sans touche (spec 058).
   Proposition : ouvert **dès la pose**, pour un allié qui joue, c'est-à-dire à son tour ou dans sa part d'un assaut
   coopératif (tour joué d'avance, Compendium, *Skill Tokens* S6), même quand l'assaut est lancé par le propriétaire au
   tour même de la pose (C12). Autre choix : seulement au tour propre de l'allié, ce qui exclut l'assaut.
-- **Q2 — Temps calme d'office.** Proposition : comme en solo (spec 058, Q2), d'office au début du tour du **premier
-  allié** dont le tour commence ; à 3, le second ne peut donc jamais l'avoir. Autre choix : un bouton « Avantage de
-  Temps calme » au choix, pendant le tour de l'allié, pour qu'il puisse le laisser au suivant (rarement utile).
 - **Q3 — Cristal d'Embrasure quand le propriétaire a déjà 3 cristaux de cette couleur.** Le livret donne alors un jeton
   de mana dans la zone de jeu (MKUE p. 5, *"Gain" Effects*, 2), mais ce n'est pas le tour du propriétaire. Proposition :
   **rien** (comme une mine, MKUE p. 11, 4.b) ; l'allié a quand même son dé. Autre choix : le jeton au propriétaire,
