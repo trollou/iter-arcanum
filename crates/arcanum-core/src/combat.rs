@@ -1685,7 +1685,11 @@ pub(crate) fn challengeable(state: &GameState, player: PlayerId) -> Vec<Hex> {
         return Vec::new();
     }
     // Spec 043 : un défenseur ne se défie pas.
-    let rampaging = crate::engine::rampaging_enemies(state);
+    // Spec #197 (Compendium, *Cities* S12) : sauf ceux déjà engagés dans l'assaut coopératif.
+    let rampaging: Vec<Hex> = crate::engine::rampaging_enemies(state)
+        .into_iter()
+        .filter(|hex| !state.cooperative_engaged(*hex))
+        .collect();
     figure
         .neighbors()
         .into_iter()

@@ -17,8 +17,20 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         } => started(state, aggressor, defender, hex, from),
         Event::DuelAttended { player, full } => attended(state, player, full),
         Event::RoundOrderTokenFlipped { player } => {
+            // Spec #197 (C35) : retourné par l'accord d'un assaut coopératif, ou par une défense
+            // complète.
+            let cause = if state
+                .cooperative_assault
+                .as_ref()
+                .is_some_and(|assault| assault.involves(player))
+            {
+                crate::RoundOrderFlip::CooperativeAssault
+            } else {
+                crate::RoundOrderFlip::FullDefense
+            };
             if let Some(p) = state.player_mut(player) {
                 p.round_order_flipped = true;
+                p.round_order_flip = Some(cause);
             }
         }
         Event::DuelAttackDeclared { attacker, points } => attack_declared(state, attacker, points),
@@ -36,6 +48,9 @@ pub(super) fn duel_event(state: &mut GameState, event: &Event) {
         Event::RoundOrderTokenFlippedBack { player } => {
             if let Some(p) = state.player_mut(player) {
                 p.round_order_flipped = false;
+                // Spec #197 (Compendium, *Time Bending* S8, S11) : le tour de Distorsion
+                // temporelle de l'invité se réduit à remettre son jeton face visible.
+                p.extra_turn_pending = false;
             }
             state.round_turns_due.retain(|id| *id != player);
             state.last_turns_due.retain(|id| *id != player);

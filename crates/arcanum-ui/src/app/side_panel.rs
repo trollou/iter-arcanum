@@ -159,6 +159,7 @@ enum GameWindow<'a> {
     LevelChoice(&'a LevelChoiceWindow),
     Altar(&'a AltarWindow),
     Attendance(&'a AttendanceWindow),
+    Cooperative(&'a crate::ProposalWindow),
     Crystal(&'a CrystalChoice),
     Reclaim(&'a ReclaimWindow),
     Token(&'a TokenChoice),
@@ -174,7 +175,7 @@ fn game_windows<'a>(
     screen: &'a GameScreen,
     offers: Option<&'a OffersWindow>,
     discard: Option<&'a CardChoiceWindow>,
-) -> [Option<GameWindow<'a>>; 19] {
+) -> [Option<GameWindow<'a>>; 20] {
     let card = |window: &'a Option<CardChoiceWindow>, id| {
         window
             .as_ref()
@@ -187,6 +188,11 @@ fn game_windows<'a>(
         discard.map(|window| GameWindow::CardChoice(window, "discard_window")),
         // Spec #194 (C36) : le choix de défense.
         screen.attendance.as_ref().map(GameWindow::Attendance),
+        // Spec #197 (C32) : la proposition d'un assaut coopératif.
+        screen
+            .cooperative_proposal
+            .as_ref()
+            .map(GameWindow::Cooperative),
         // Spec 045 : l'offrande à l'autel.
         screen.altar_window.as_ref().map(GameWindow::Altar),
         // Spec 044 : la couleur du cristal d'un dé or, avant l'artefact.
@@ -245,6 +251,14 @@ impl IterArcanumApp {
         // Spec #192 (C12, C14, D1) : les encarts « Ordre du tour », en tête du panneau.
         if let Some(section) = &screen.turn_order {
             self.turn_order(ui, section);
+        }
+        // Spec #197 (C38) : l'assaut coopératif en cours, sous les encarts.
+        if let Some(panel) = &screen.cooperative_panel {
+            ui.add_space(4.0);
+            ui.strong(&panel.title);
+            for line in &panel.lines {
+                ui.label(line);
+            }
         }
         // Spec #10, C8 : la Source est dans la barre de menu ; un seul trait avant le joueur.
         ui.separator();
@@ -434,6 +448,9 @@ impl IterArcanumApp {
             }
             GameWindow::Altar(window) => altar_window(ctx, window, catalog),
             GameWindow::Attendance(window) => attendance_window(ctx, window, catalog),
+            GameWindow::Cooperative(window) => {
+                super::windows::cooperative_window(ctx, window, catalog)
+            }
             GameWindow::Crystal(window) => crystal_window(ctx, window, catalog),
             GameWindow::Reclaim(window) => reclaim_window(ctx, window),
             GameWindow::Token(window) => token_window(ctx, window, catalog),

@@ -62,8 +62,9 @@ pub use legal::{
     wings_of_night_cost,
 };
 pub(crate) use legal::{
-    after_forced_withdrawal, combinations, forced_withdrawal_path, must_announce_end_of_round,
-    recruitable_units, skill_choice_cards, turn_action_taken, wings_of_night_castable,
+    after_forced_withdrawal, combinations, cooperative_assault_offer, forced_withdrawal_path,
+    must_announce_end_of_round, recruitable_units, skill_choice_cards, turn_action_taken,
+    wings_of_night_castable,
 };
 
 /// Quel joueur doit choisir, et quel type de choix.
@@ -555,8 +556,14 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
     );
     // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
     let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
+    // Spec #197 (MKUE p. 13, 6.d) : les participants de l'assaut coopératif s'y retrouvent.
+    let cooperative_city = state
+        .cooperative_assault
+        .as_ref()
+        .is_some_and(|assault| assault.city == hex && assault.involves(player));
     !portal
         && !conquered_city
+        && !cooperative_city
         && state
             .players
             .iter()

@@ -46,7 +46,20 @@ pub(super) fn turn_actions(
         Action::UseLongNight => long_night_events(state, player, rngs),
         // Spec 060 (Q5) : refusée, le tour suivant commence avec la main incomplète.
         Action::DeclineLongNight => Ok(turn_end_draw(state, player, &[], 0)),
-        Action::AnnounceRightMoment => Ok(vec![Event::RightMomentAnnounced { player }]),
+        Action::AnnounceRightMoment => {
+            let mut events = vec![Event::RightMomentAnnounced { player }];
+            // Spec #197 (D3 ; Compendium, *The Right Moment* S2) : l'invité d'un assaut coopératif
+            // jouera son prochain tour ; son jeton se remet face visible.
+            if state
+                .cooperative_assault
+                .as_ref()
+                .is_some_and(|assault| assault.involves(player) && assault.initiator != player)
+                && state.round_order_flipped(player)
+            {
+                events.push(Event::RoundOrderTokenFlippedBack { player });
+            }
+            Ok(events)
+        }
         Action::EndTurn {
             discard,
             reclaim,

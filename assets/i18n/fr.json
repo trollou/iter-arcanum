@@ -1131,14 +1131,18 @@
     "hint": "Votre main reste cachée jusque-là.",
     "duel_attacked": "{name} vous attaque : choisissez votre défense.",
     "duel": "Combat contre {name} : {action}",
-    "duel_over": "Combat contre {name} : fini."
+    "duel_over": "Combat contre {name} : fini.",
+    "cooperative_invited": "{name} vous invite à un assaut coopératif : acceptez ou refusez.",
+    "cooperative_turn": "Assaut coopératif de {name} : à vous d'attaquer.",
+    "cooperative_end_turn": "Assaut coopératif fini : soins et fin de votre tour."
   },
   "turn_order": {
     "title": "Ordre du tour",
     "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
     "last_turn_played": "Dernier tour joué",
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
-    "flipped": "Défense complète : passe son prochain tour"
+    "flipped": "Défense complète : passe son prochain tour",
+    "flipped_assault": "Assaut coopératif : passe son prochain tour"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
@@ -2519,5 +2523,37 @@
       "hand": "Main : {count}",
       "fame": "[[fame]]Gloire {fame} · niveau {level}"
     }
+  },
+  "cooperative": {
+    "propose": "Proposer un assaut coopératif",
+    "title": "Assaut coopératif : {city}, niveau {level}",
+    "defenders": "Défenseurs à répartir : {count}",
+    "you": "Vous",
+    "invite": "Inviter",
+    "enemies": "Ennemis",
+    "total_hint": "Donnez au moins un ennemi à chacun, {count} en tout.",
+    "rules_hint": "Les invités qui acceptent jouent leur prochain tour maintenant, et le passeront. Les ennemis de chacun sont tirés au hasard.",
+    "send": "Proposer",
+    "cancel": "Annuler",
+    "invitation": "{name} propose un assaut coopératif de : {city}, niveau {level}.",
+    "share_one": "{name} : 1 ennemi",
+    "share_many": "{name} : {count} ennemis",
+    "accept": "Accepter",
+    "refuse": "Refuser",
+    "accept_hint": "Vous jouez votre prochain tour maintenant : entrer dans la cité, combattre vos ennemis, puis soins et fin du tour. Ce tour-là sera passé.",
+    "refused": "{name} refuse l'assaut coopératif.",
+    "enter": "Assaut coopératif : entrez dans la cité, aucun autre déplacement ni action.",
+    "give_up": "Renoncer à l'assaut",
+    "give_up_hint": "Vos ennemis restent invaincus : la cité ne pourra pas tomber cette fois.",
+    "panel_title": "Assaut coopératif : {city}",
+    "panel_current": "{name} : {count}, en cours",
+    "panel_done": "{name} : {count}, fini",
+    "panel_next": "{name} : {count}, à venir",
+    "panel_given_up": "{name} : {count}, a renoncé",
+    "history": {
+      "share": "Assaut coopératif : votre part, {enemies}"
+    },
+    "fewer": "−",
+    "more": "+"
   }
 }

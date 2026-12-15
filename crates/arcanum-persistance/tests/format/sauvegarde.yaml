@@ -384,6 +384,20 @@ EnemyToken:
   enemy: Enemy
   copy: u8
 Event:
+  - CooperativeAssaultProposed:
+      initiator: PlayerId
+      city: Hex
+      shares: Vec<(PlayerId, u8)>
+  - CooperativeAssaultAnswered:
+      player: PlayerId
+      accept: bool
+  - CooperativeAssaultStarted:
+      shares: Vec<(PlayerId, Vec<EnemyToken>)>
+  - CooperativeAssaultTurn:
+      player: PlayerId
+  - CooperativeAssaultGivenUp:
+      player: PlayerId
+  - CooperativeAssaultCombatsEnded
   - DuelStarted:
       aggressor: PlayerId
       defender: PlayerId

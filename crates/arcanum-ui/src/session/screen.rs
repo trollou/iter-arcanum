@@ -53,6 +53,9 @@ impl GameSession {
             // C19 : le choix de la tactique attend « Voir ma main ».
             screen.tactic_choice = None;
             screen.attendance = None;
+            // Spec #197 (C33) : la réponse attend aussi « Voir ma main ».
+            screen.cooperative = None;
+            screen.cooperative_proposal = None;
             // Spec #252 (C35, C36) : le combat tel que le joueur le verra, résultat compris.
             let view = self.view();
             let duel = self.shown_result().map(|result| &result.view);

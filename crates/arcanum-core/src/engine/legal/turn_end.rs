@@ -193,7 +193,14 @@ pub(crate) fn forced_withdrawal_path(state: &GameState, p: &PlayerState) -> Opti
     };
     // Spec #194 (MKUE p. 12, 2) : le défenseur ne se déplace pas, ni pendant le tour de
     // l'agresseur.
-    if safe(figure) || (state.is_multiplayer() && player != Some(state.active)) {
+    // Spec #197 (L12) : la fin de tour d'un participant de l'assaut coopératif, comme la sienne.
+    let own_turn_end = player.is_some_and(|player| {
+        player == state.active
+            || state.cooperative_assault.as_ref().is_some_and(|assault| {
+                assault.stage == crate::CooperativeStage::TurnEnds && assault.involves(player)
+            })
+    });
+    if safe(figure) || (state.is_multiplayer() && !own_turn_end) {
         return None;
     }
     let mut path = Vec::new();

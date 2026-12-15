@@ -24,6 +24,7 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
             }
         }
         Event::EnemiesProvoked { player, enemies } => {
+            engage(state, enemies);
             if let Some(p) = state.player_mut(*player) {
                 // MKUE p. 6, 6.e : l'action commence, les points restants sont perdus.
                 p.movement_ended = true;
@@ -33,6 +34,7 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
             }
         }
         Event::EnemyChallenged { player, enemy } => {
+            engage(state, std::slice::from_ref(enemy));
             if let Some(p) = state.player_mut(*player) {
                 // MKUE p. 6, 6.d et 6.e : défier commence l'action, comme une provocation.
                 p.movement_ended = true;
@@ -264,5 +266,13 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
             }
         }
         _ => {}
+    }
+}
+
+/// Spec #197 (*Cities* S12) : un ennemi errant engagé pendant l'assaut coopératif ne l'est plus
+/// par les participants suivants.
+fn engage(state: &mut GameState, enemies: &[Hex]) {
+    if let Some(assault) = state.cooperative_assault.as_mut() {
+        assault.engaged.extend(enemies.iter().copied());
     }
 }

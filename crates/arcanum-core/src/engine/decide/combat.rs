@@ -26,6 +26,8 @@ pub(super) fn combat_actions(
                         .iter()
                         .map(move |&token| (hex, token))
                 })
+                // Spec #197 (MKUE p. 13, 6.d) : dans l'assaut coopératif, sa part seulement.
+                .filter(|&(hex, token)| state.in_cooperative_share(player, hex, token))
                 .collect();
             // Spec 043 : un défenseur encore face cachée est retourné à l'engagement, après les
             // défis (Compendium, *Combat* Q1.a et S14).
@@ -107,8 +109,12 @@ fn decide_end_combat(
             );
         }
     }
-    // Spec 062 : la fin de l'assaut d'une cité.
+    // Spec #197 : la fin du combat d'un participant de l'assaut coopératif.
     if let Some(assault) = state.assault(player)
+        && state.cooperative_participant(player) == Some(assault.site)
+    {
+        events.extend(cooperative_combat_end(state, player, assault));
+    } else if let Some(assault) = state.assault(player)
         && let Some(city) = state.city(assault.site)
     {
         if !city.is_conquered() {
@@ -145,6 +151,22 @@ fn decide_end_combat(
         events.extend(adventure_outcome_events(state, player, hex, rngs));
     }
     Ok(events)
+}
+
+/// Spec #197 (MKUE p. 13, 6.d) : la fin du combat d'un participant, ses Boucliers, puis la suite
+/// de l'assaut coopératif.
+fn cooperative_combat_end(
+    state: &GameState,
+    player: PlayerId,
+    assault: crate::combat::Assault,
+) -> Vec<Event> {
+    let mut events: Vec<Event> = city_assault_outcome(state, player, assault, &[])
+        .into_iter()
+        .filter(|event| matches!(event, Event::CityShieldPlaced { .. }))
+        .collect();
+    let after = events.iter().fold(state.clone(), apply);
+    events.extend(cooperative_next(&after));
+    events
 }
 
 /// La fin de l'assaut d'une cité (spec 062) : un Bouclier par défenseur vaincu, dans l'ordre où

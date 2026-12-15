@@ -903,6 +903,31 @@ impl IterArcanumApp {
                 });
             });
         }
+        // Spec #197 : le bandeau de l'assaut coopératif (proposer, répondre, entrer ou renoncer).
+        if let Some(prompt) = &screen.cooperative {
+            banner(ui, &mut |ui| {
+                for line in &prompt.lines {
+                    marked_label(ui, line, egui::RichText::new, &self.catalog);
+                }
+                ui.horizontal_wrapped(|ui| {
+                    for button in &prompt.buttons {
+                        let mut response = super::widgets::enabled_shortcut_button(
+                            ui,
+                            button.command.is_some(),
+                            &button.label,
+                            None,
+                            catalog,
+                        );
+                        if let Some(tooltip) = &button.tooltip {
+                            response = response.on_hover_text(tooltip);
+                        }
+                        if response.clicked() {
+                            clicked = button.command;
+                        }
+                    }
+                });
+            });
+        }
         // Spec 016 : le texte du mode fin du tour ; ses boutons sont en bas du panneau de droite.
         if let Some(prompt) = &screen.end_turn_prompt {
             banner(ui, &mut |ui| {

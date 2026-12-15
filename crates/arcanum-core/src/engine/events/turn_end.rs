@@ -227,7 +227,9 @@ pub(in crate::engine) fn with_glade_token(
             }
             | Event::ExtraTurnStarted { player: started }
             // Spec #194 (MKUE p. 12, 3.a) : la défense complète joue le tour suivant maintenant.
-            | Event::RoundOrderTokenFlipped { player: started },
+            | Event::RoundOrderTokenFlipped { player: started }
+            // Spec #197 (MKUE p. 13, 6.b) : l'invité joue son tour maintenant.
+            | Event::CooperativeAssaultTurn { player: started },
         ) if *started == player || state.is_multiplayer() => *started,
         _ => return events,
     };
@@ -581,6 +583,25 @@ pub(in crate::engine) fn turn_end_draw(
     // Spec 057 : Distorsion temporelle, un tour supplémentaire sans pioche, même au dernier tour
     // (Compendium, *Time Bending* S2, S10).
     if state.player(player).is_some_and(|p| p.extra_turn_pending) {
+        // Spec #197 (D3 ; Compendium, *Time Bending* S11) : pendant l'assaut coopératif, le tour
+        // en plus de l'initiateur attend la dernière fin de tour (`after_turn_of`) ; celui d'un
+        // invité se réduit à remettre son jeton face visible.
+        if let Some(assault) = state
+            .cooperative_assault
+            .as_ref()
+            .filter(|assault| assault.stage == crate::CooperativeStage::TurnEnds)
+            .filter(|assault| assault.involves(player))
+        {
+            let flip_back = (assault.initiator != player)
+                .then_some(Event::RoundOrderTokenFlippedBack { player });
+            return flip_back
+                .into_iter()
+                .chain([Event::TurnStarted {
+                    player,
+                    turn: state.turn + 1,
+                }])
+                .collect();
+        }
         return vec![Event::ExtraTurnStarted { player }];
     }
     // Spec 060 (Compendium, *The Right Moment* S3) : le tour de plus se joue avant la fin.

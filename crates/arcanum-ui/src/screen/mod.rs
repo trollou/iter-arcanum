@@ -19,6 +19,7 @@ mod board_actions;
 mod boost;
 mod choices;
 mod combat;
+mod cooperative;
 mod duel;
 mod dummy;
 mod effects;
@@ -60,6 +61,12 @@ use board_actions::board_action_buttons;
 use boost::*;
 use choices::*;
 pub use combat::*;
+pub(crate) use cooperative::share_line;
+pub use cooperative::{
+    CooperativeBanner, CooperativeDraft, CooperativeInvite, CooperativePanel, ProposalRow,
+    ProposalWindow, cooperative_hand_over,
+};
+use cooperative::{cooperative_banner, cooperative_panel, proposal_window};
 use duel::attendance_window;
 pub(crate) use duel::duel_main_action;
 pub use duel::{
@@ -324,6 +331,12 @@ pub struct GameScreen {
     /// Spec #252 (C31) : « Défense finie : … », en tête du plateau du défenseur en défense
     /// complète, après le résultat du combat.
     pub duel_aftermath: Option<String>,
+    /// Spec #197 (C31, C33, C34, C36) : le bandeau d'action de l'assaut coopératif.
+    pub cooperative: Option<CooperativeBanner>,
+    /// Spec #197 (C32) : la fenêtre de proposition.
+    pub cooperative_proposal: Option<ProposalWindow>,
+    /// Spec #197 (C38) : le panneau de l'assaut en cours.
+    pub cooperative_panel: Option<CooperativePanel>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -405,7 +418,8 @@ pub fn game_screen(
         | ScreenMode::ChoosingTactic(_)
         | ScreenMode::ChoosingLevelSkill(_)
         | ScreenMode::PickingTacticCards(_)
-        | ScreenMode::PickingTacticDice(_) => (None, None, None),
+        | ScreenMode::PickingTacticDice(_)
+        | ScreenMode::ProposingCooperativeAssault(_) => (None, None, None),
     };
     // Spec 025 : un choix de dés qui ne mène plus à aucune action légale est ignoré.
     let set_choice = match mode {
@@ -859,6 +873,9 @@ pub fn game_screen(
         attendance: attendance_window(view, legal_actions, catalog),
         duel: duel_screen(view, legal_actions, catalog),
         duel_aftermath: None,
+        cooperative: cooperative_banner(view, legal_actions, catalog),
+        cooperative_proposal: proposal_window(view, legal_actions, mode, catalog),
+        cooperative_panel: cooperative_panel(view, catalog),
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

@@ -6,6 +6,7 @@ use super::*;
 
 mod cards;
 mod combat;
+mod cooperative;
 mod duel;
 mod dummy;
 mod mana;
@@ -17,6 +18,7 @@ mod units;
 
 use cards::*;
 use combat::*;
+use cooperative::*;
 use duel::*;
 use dummy::*;
 use mana::*;
@@ -58,8 +60,16 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
 
 /// Le changement propre à chaque événement, pour `apply`.
 fn apply_event(mut state: GameState, event: &Event) -> GameState {
+    // Spec #197 : les fins de tour de l'assaut coopératif, et sa fin.
+    cooperative_turn_events(&mut state, event);
     // Aiguillage exhaustif : un nouvel événement doit être rangé dans un thème.
     match event {
+        Event::CooperativeAssaultProposed { .. }
+        | Event::CooperativeAssaultAnswered { .. }
+        | Event::CooperativeAssaultStarted { .. }
+        | Event::CooperativeAssaultTurn { .. }
+        | Event::CooperativeAssaultGivenUp { .. }
+        | Event::CooperativeAssaultCombatsEnded => cooperative_event(&mut state, event),
         Event::DuelStarted { .. }
         | Event::DuelAttended { .. }
         | Event::RoundOrderTokenFlipped { .. }

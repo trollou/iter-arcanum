@@ -85,6 +85,10 @@ pub struct GameState {
     /// Spec #198 : à la fin d'une manche de coopération, les tactiques des joueurs parmi
     /// lesquelles l'équipe doit en retirer une ; vide sans retrait en attente.
     pub(crate) team_removal: Vec<crate::Tactic>,
+    /// Spec #197 : l'assaut coopératif en cours, de la proposition à la dernière fin de tour.
+    pub(crate) cooperative_assault: Option<crate::CooperativeAssault>,
+    /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition, pour l'initiateur.
+    pub(crate) cooperative_refusal: Option<PlayerId>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -93,6 +97,8 @@ pub(crate) struct PlayerState {
     /// Spec #194 (MKUE p. 12, 3.a) : jeton d'ordre du tour retourné par une défense complète ;
     /// levé par son tour passé ou la fin de la manche.
     pub(crate) round_order_flipped: bool,
+    /// Spec #197 (C35) : la cause du jeton retourné.
+    pub(crate) round_order_flip: Option<crate::RoundOrderFlip>,
     pub(crate) deck: DeedDeck,
     pub(crate) hand: Vec<CardId>,
     pub(crate) figure: Option<Hex>,
@@ -1021,6 +1027,59 @@ impl GameState {
     /// Offre, la première place en tête ; publique (spec 050).
     pub fn offer(&self, offer: Offer) -> &[CommonCard] {
         self.offers.get(&offer).map_or(&[], Vec::as_slice)
+    }
+
+    /// Spec #197 : l'assaut coopératif en cours, public.
+    pub fn cooperative_assault(&self) -> Option<&crate::CooperativeAssault> {
+        self.cooperative_assault.as_ref()
+    }
+
+    /// Le joueur dont c'est le tour (spec #191) ; public.
+    pub fn active_player(&self) -> PlayerId {
+        self.active
+    }
+
+    /// Spec #197 (*Cities* S12) : l'ennemi errant de `hex` déjà provoqué ou défié par un
+    /// participant de l'assaut coopératif en cours.
+    pub(crate) fn cooperative_engaged(&self, hex: Hex) -> bool {
+        self.cooperative_assault
+            .as_ref()
+            .is_some_and(|assault| assault.engaged.contains(&hex))
+    }
+
+    /// Spec #197 (MKUE p. 13, 6.d) : vrai sauf pour un défenseur de la cité de l'assaut coopératif
+    /// hors de la part de `player`.
+    pub(crate) fn in_cooperative_share(
+        &self,
+        player: PlayerId,
+        hex: Hex,
+        token: EnemyToken,
+    ) -> bool {
+        self.cooperative_assault.as_ref().is_none_or(|assault| {
+            assault.stage == crate::CooperativeStage::Proposal
+                || assault.city != hex
+                || assault.enemies_of(player).contains(&token)
+        })
+    }
+
+    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours.
+    pub(crate) fn cooperative_participant(&self, player: PlayerId) -> Option<Hex> {
+        self.cooperative_assault
+            .as_ref()
+            .filter(|assault| assault.current_participant() == Some(player))
+            .map(|assault| assault.city)
+    }
+
+    /// Spec #197 (C35) : la cause du jeton d'ordre du tour retourné de `player` ; public.
+    pub fn round_order_flip(&self, player: PlayerId) -> Option<crate::RoundOrderFlip> {
+        self.player(player)
+            .filter(|p| p.round_order_flipped)
+            .and_then(|p| p.round_order_flip)
+    }
+
+    /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.
+    pub fn cooperative_refusal(&self) -> Option<PlayerId> {
+        self.cooperative_refusal
     }
 
     /// Spec #194 : le combat entre joueurs en cours, ou fini dans le tour de l'agresseur.

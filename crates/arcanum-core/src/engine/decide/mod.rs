@@ -6,6 +6,7 @@ use super::*;
 
 mod cards;
 mod combat;
+mod cooperative;
 mod duel;
 mod mana;
 mod map;
@@ -16,6 +17,7 @@ mod units;
 
 use cards::*;
 use combat::*;
+use cooperative::*;
 use duel::*;
 use mana::*;
 use map::*;
@@ -77,6 +79,9 @@ fn theme_events(
 ) -> Result<Vec<Event>, ActionError> {
     // Aiguillage exhaustif : une nouvelle action doit être rangée dans un thème.
     match action {
+        Action::ProposeCooperativeAssault { .. }
+        | Action::AnswerCooperativeAssault { .. }
+        | Action::GiveUpCooperativeAssault => cooperative_actions(state, player, action, rngs),
         Action::AttackPlayer { .. }
         | Action::AttendDuel { .. }
         | Action::DeclareDuelAttack

@@ -1,0 +1,351 @@
+//! Spec #197 (assaut coopératif de cité) côté affichage, sans fenêtre (C31 à C38). État posé
+//! partagé avec les tests d'arcanum-core : Coopération totale à 2 (Léa, Sam) ou à 3 (Léa, Max,
+//! le fantôme, Sam), cité bleue de niveau 5 aux trois défenseurs.
+
+#[path = "../../arcanum-core/tests/arene/mod.rs"]
+mod arene;
+#[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
+mod cooperatif;
+
+use arcanum_core::{Action, GameState, PlayerId, UndoStatus, legal_actions, view};
+use arcanum_i18n::{Catalog, Language};
+use arcanum_ui::{
+    CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode, ScreenPhase, combat_screen,
+    cooperative_hand_over, game_screen, repository_assets_dir, token_names,
+};
+
+use cooperatif::*;
+
+fn french() -> Catalog {
+    Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("fr".into()),
+    )
+    .expect("catalogue du dépôt")
+}
+
+/// L'écran de `player` dans l'état posé, avec ses actions légales, dans le mode `mode`.
+fn screen_in(state: &GameState, player: PlayerId, mode: &ScreenMode) -> GameScreen {
+    let legal = legal_actions(state, player);
+    game_screen(
+        &view(state, player),
+        ScreenPhase::Playing {
+            legal_actions: &legal,
+        },
+        mode,
+        &french(),
+    )
+}
+
+fn screen_of(state: &GameState, player: PlayerId) -> GameScreen {
+    screen_in(state, player, &ScreenMode::Normal)
+}
+
+/// La commande qui joue `wanted` pour `player`.
+fn command_of(state: &GameState, player: PlayerId, wanted: &Action) -> Command {
+    let index = legal_actions(state, player)
+        .iter()
+        .position(|action| action == wanted)
+        .unwrap_or_else(|| panic!("{wanted:?} doit être légale"));
+    Command::Play(index)
+}
+
+fn labels(screen: &GameScreen) -> Vec<String> {
+    screen.cooperative.as_ref().map_or_else(Vec::new, |banner| {
+        banner
+            .buttons
+            .iter()
+            .map(|button| button.label.clone())
+            .collect()
+    })
+}
+
+fn lines(screen: &GameScreen) -> Vec<String> {
+    screen
+        .cooperative
+        .as_ref()
+        .map_or_else(Vec::new, |banner| banner.lines.clone())
+}
+
+// --- Proposer (C31, C32) ---
+
+// C31 — le bouton dans le bandeau d'action quand l'offre est là ; rien sinon.
+#[test]
+fn propose_button_when_offered() {
+    let state = three();
+    let screen = screen_of(&state, MAX);
+    let banner = screen.cooperative.expect("bandeau de l'assaut coopératif");
+    assert_eq!(banner.buttons.len(), 1);
+    assert_eq!(banner.buttons[0].label, "Proposer un assaut coopératif");
+    assert_eq!(
+        banner.buttons[0].command,
+        Some(Command::OpenCooperativeProposal)
+    );
+    // Léa n'a pas la main : pas d'offre, pas de bouton.
+    assert!(screen_of(&state, LEA).cooperative.is_none());
+    // Une proposition faite, le bouton n'est plus là.
+    let state = act(&state, propose(&[(MAX, 1), (SAM, 1), (LEA, 1)]));
+    assert!(!labels(&screen_of(&state, MAX)).contains(&"Proposer un assaut coopératif".into()));
+}
+
+// C32 — la fenêtre : « Vous », puis les partenaires avec « Inviter » ; un compteur chacun ;
+// « Proposer » grisé tant que la répartition ne va pas ; sinon, il joue l'action qui correspond.
+#[test]
+fn proposal_window_builds_the_action() {
+    let state = three();
+    let offer = view(&state, MAX)
+        .cooperative_assault_offer
+        .expect("offre de Max");
+    let window_of = |draft: &CooperativeDraft| {
+        screen_in(
+            &state,
+            MAX,
+            &ScreenMode::ProposingCooperativeAssault(draft.clone()),
+        )
+        .cooperative_proposal
+        .expect("fenêtre de proposition")
+    };
+    let mut draft = CooperativeDraft::new(&offer);
+    let window = window_of(&draft);
+    assert_eq!(window.title, "Assaut coopératif : Cité bleue, niveau 5");
+    assert_eq!(window.defenders, "Défenseurs à répartir : 3");
+    let names: Vec<_> = window.rows.iter().map(|row| row.name.as_str()).collect();
+    assert_eq!(names, ["Vous", "Sam", "Léa"]);
+    assert!(window.rows[0].invite.is_none());
+    let invite = window.rows[2].invite.as_ref().expect("case Inviter");
+    assert_eq!(invite.label, "Inviter");
+    assert!(invite.checked);
+    assert_eq!(invite.command, Command::ToggleCooperativeInvite(2));
+    let counts: Vec<u8> = window.rows.iter().map(|row| row.count).collect();
+    assert_eq!(counts, [1, 1, 1]);
+    assert_eq!(window.rows[0].enemies, "Ennemis");
+    assert_eq!(
+        window.rows[1].plus,
+        Some(Command::ChangeCooperativeCount { row: 1, more: true })
+    );
+    assert_eq!(window.total_hint, None);
+    assert_eq!(window.send.label, "Proposer");
+    assert_eq!(
+        window.send.command,
+        Some(command_of(
+            &state,
+            MAX,
+            &propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])
+        ))
+    );
+    assert_eq!(window.cancel.label, "Annuler");
+    assert_eq!(window.cancel.command, Command::CancelChoice);
+    assert_eq!(window.rules_hint, french().text("cooperative.rules_hint"));
+    // Léa plus invitée : le total ne fait plus 3.
+    draft.toggle(2);
+    let window = window_of(&draft);
+    assert!(!window.rows[2].invite.as_ref().expect("case").checked);
+    assert_eq!(window.rows[2].plus, None);
+    assert_eq!(window.send.command, None);
+    assert_eq!(
+        window.total_hint.as_deref(),
+        Some("Donnez au moins un ennemi à chacun, 3 en tout.")
+    );
+    draft.change(0, true);
+    assert_eq!(
+        window_of(&draft).send.command,
+        Some(command_of(&state, MAX, &propose(&[(MAX, 2), (SAM, 1)])))
+    );
+    // Un invité à 0 ennemi : grisé.
+    draft.change(1, false);
+    draft.change(0, true);
+    let window = window_of(&draft);
+    assert_eq!(window.rows[1].count, 0);
+    assert_eq!(window.send.command, None);
+    assert!(window.total_hint.is_some());
+}
+
+// --- Répondre (C33, C34) ---
+
+// C33 — l'invité qui doit répondre : bandeau de passage, puis la proposition et « Accepter » et
+// « Refuser » dans le bandeau d'action.
+#[test]
+fn invitee_answers_in_action_banner() {
+    let catalog = french();
+    let state = proposed_by_max();
+    assert_eq!(
+        cooperative_hand_over(&view(&state, SAM), SAM, &catalog).as_deref(),
+        Some("Max vous invite à un assaut coopératif : acceptez ou refusez.")
+    );
+    let screen = screen_of(&state, SAM);
+    assert_eq!(
+        lines(&screen),
+        [
+            "Max propose un assaut coopératif de : Cité bleue, niveau 5.".to_string(),
+            "Max : 1 ennemi".into(),
+            "Sam : 1 ennemi".into(),
+            "Léa : 1 ennemi".into(),
+            catalog.text("cooperative.accept_hint"),
+        ]
+    );
+    let banner = screen.cooperative.expect("bandeau");
+    let buttons: Vec<_> = banner
+        .buttons
+        .iter()
+        .map(|button| (button.label.as_str(), button.command))
+        .collect();
+    assert_eq!(
+        buttons,
+        [
+            ("Accepter", Some(command_of(&state, SAM, &ACCEPT))),
+            ("Refuser", Some(command_of(&state, SAM, &REFUSE))),
+        ]
+    );
+    // Max attend : rien à répondre.
+    assert!(labels(&screen_of(&state, MAX)).is_empty());
+    // Plusieurs ennemis : « 2 ennemis ».
+    let state = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert!(lines(&screen_of(&state, SAM)).contains(&"Léa : 2 ennemis".to_string()));
+}
+
+// C34 — après un refus, le bandeau de l'initiateur le dit.
+#[test]
+fn initiator_sees_refusal() {
+    let state = act(&proposed_by_max(), REFUSE);
+    let screen = screen_of(&state, MAX);
+    assert_eq!(lines(&screen), ["Sam refuse l'assaut coopératif."]);
+    assert_eq!(labels(&screen), ["Proposer un assaut coopératif"]);
+}
+
+// --- Assaut (C35 à C38) ---
+
+// C35 — l'encart d'un invité : « Assaut coopératif : passe son prochain tour ».
+#[test]
+fn turn_order_card_shows_assault_token() {
+    let state = act(&act(&proposed_by_max(), ACCEPT), ACCEPT);
+    let section = screen_of(&state, MAX).turn_order.expect("ordre du tour");
+    let flipped = |player| {
+        section
+            .cards
+            .iter()
+            .find(|card| card.player == Some(player))
+            .and_then(|card| card.flipped.clone())
+    };
+    let assault = Some("Assaut coopératif : passe son prochain tour".to_string());
+    assert_eq!(flipped(SAM), assault);
+    assert_eq!(flipped(LEA), assault);
+    assert_eq!(flipped(MAX), None);
+}
+
+// C36 — bandeaux de passage de l'assaut, puis des fins de tour ; « entrez dans la cité » et
+// « Renoncer à l'assaut » tant que le participant n'est pas entré.
+#[test]
+fn assault_hand_overs_and_hint() {
+    let catalog = french();
+    let turn = Some("Assaut coopératif de Léa : à vous d'attaquer.".to_string());
+    let state = accepted_two();
+    assert_eq!(
+        cooperative_hand_over(&view(&state, LEA), LEA, &catalog),
+        turn
+    );
+    let screen = screen_of(&state, LEA);
+    assert_eq!(
+        lines(&screen),
+        ["Assaut coopératif : entrez dans la cité, aucun autre déplacement ni action."]
+    );
+    let banner = screen.cooperative.expect("bandeau");
+    let give_up = &banner.buttons[0];
+    assert_eq!(give_up.label, "Renoncer à l'assaut");
+    assert_eq!(
+        give_up.tooltip.as_deref(),
+        Some("Vos ennemis restent invaincus : la cité ne pourra pas tomber cette fois.")
+    );
+    assert_eq!(
+        give_up.command,
+        Some(command_of(&state, LEA, &Action::GiveUpCooperativeAssault))
+    );
+    // Entrée dans la cité : plus de consigne.
+    assert!(screen_of(&enter(&state), LEA).cooperative.is_none());
+    let state = sam_to_attack();
+    assert_eq!(
+        cooperative_hand_over(&view(&state, SAM), SAM, &catalog),
+        turn
+    );
+    let (_, state) = fight_all(&state);
+    let over = Some("Assaut coopératif fini : soins et fin de votre tour.".to_string());
+    assert_eq!(
+        cooperative_hand_over(&view(&state, LEA), LEA, &catalog),
+        over
+    );
+    let (_, state) = end_turn_events(&state);
+    assert_eq!(
+        cooperative_hand_over(&view(&state, SAM), SAM, &catalog),
+        over
+    );
+    // Hors assaut : rien de propre.
+    let (_, state) = end_turn_events(&state);
+    let next = arcanum_core::pending_decision(&state)
+        .expect("décision")
+        .player;
+    assert_eq!(
+        cooperative_hand_over(&view(&state, next), next, &catalog),
+        None
+    );
+}
+
+// C37 — l'historique du combat de chaque participant commence par sa part.
+#[test]
+fn combat_history_starts_with_share() {
+    let catalog = french();
+    let state = act(&enter(&accepted_two()), Action::StartCombat);
+    let legal = legal_actions(&state, LEA);
+    let screen = combat_screen(
+        &view(&state, LEA),
+        &legal,
+        &CombatChoice::default(),
+        UndoStatus::Possible,
+        &catalog,
+    )
+    .expect("écran de combat");
+    let names = token_names(share_of(&state, LEA), &catalog);
+    assert_eq!(
+        screen.cooperative_share,
+        Some(format!("Assaut coopératif : votre part, {names}"))
+    );
+}
+
+// C38 — le panneau de droite : une ligne par participant, en cours, fini, à venir, a renoncé.
+#[test]
+fn cooperative_assault_panel() {
+    let panel_of = |state: &GameState, player| {
+        screen_of(state, player)
+            .cooperative_panel
+            .map(|panel| (panel.title, panel.lines))
+    };
+    assert_eq!(
+        panel_of(&act(&two(), propose(&[(LEA, 2), (SAM, 1)])), SAM),
+        None
+    );
+    let title = "Assaut coopératif : Cité bleue".to_string();
+    let state = accepted_two();
+    for player in [LEA, SAM] {
+        assert_eq!(
+            panel_of(&state, player),
+            Some((
+                title.clone(),
+                vec!["Léa : 2, en cours".into(), "Sam : 1, à venir".into()]
+            ))
+        );
+    }
+    let state = sam_to_attack();
+    assert_eq!(
+        panel_of(&state, SAM),
+        Some((
+            title.clone(),
+            vec!["Léa : 2, fini".into(), "Sam : 1, en cours".into()]
+        ))
+    );
+    let state = act(&state, Action::GiveUpCooperativeAssault);
+    assert_eq!(
+        panel_of(&state, LEA),
+        Some((
+            title,
+            vec!["Léa : 2, fini".into(), "Sam : 1, a renoncé".into()]
+        ))
+    );
+}

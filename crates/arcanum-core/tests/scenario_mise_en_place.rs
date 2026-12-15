@@ -466,6 +466,12 @@ fn setup_events_come_in_order() {
                 Event::CardsPlacedOnDeck { .. } => "CardsPlacedOnDeck",
                 Event::DrawBonusUsed { .. } => "DrawBonusUsed",
                 Event::DieKept { .. } => "DieKept",
+                Event::CooperativeAssaultProposed { .. } => "CooperativeAssaultProposed",
+                Event::CooperativeAssaultAnswered { .. } => "CooperativeAssaultAnswered",
+                Event::CooperativeAssaultStarted { .. } => "CooperativeAssaultStarted",
+                Event::CooperativeAssaultTurn { .. } => "CooperativeAssaultTurn",
+                Event::CooperativeAssaultGivenUp { .. } => "CooperativeAssaultGivenUp",
+                Event::CooperativeAssaultCombatsEnded => "CooperativeAssaultCombatsEnded",
             })
             .collect::<Vec<_>>()
     };

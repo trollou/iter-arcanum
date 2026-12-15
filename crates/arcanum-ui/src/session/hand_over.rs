@@ -97,6 +97,10 @@ pub(super) fn hand_over_screen(
         });
         Some((hint, since))
     });
+    // Spec #197 (C33, C36) : l'invitation, puis chaque passage de l'assaut coopératif.
+    let situation = situation.or_else(|| {
+        crate::screen::cooperative_hand_over(view, player, catalog).map(|hint| (hint, Vec::new()))
+    });
     let (hint, since) = situation.unwrap_or_else(|| (catalog.text("hand_over.hint"), Vec::new()));
     crate::HandOver {
         player,
