@@ -262,6 +262,45 @@ fn session_of_log(events: Vec<Event>, players: usize) -> GameSession {
     GameSession::with_runner_players(runner, humans)
 }
 
+/// Spec #197 (C35), bug #276 : Sam, invité d'un assaut coopératif, passe son tour ; l'annonce
+/// dit « assaut coopératif », pas « défense complète ».
+#[test]
+fn skipped_turn_names_cooperative_assault() {
+    let config = config(&["Léa", "Sam"], &[Arythea, Tovak]);
+    let mut events = new_game(&config, &mut config.rngs());
+    events.extend([
+        Event::TurnStarted {
+            player: LEA,
+            turn: 1,
+        },
+        Event::CooperativeAssaultProposed {
+            initiator: LEA,
+            city: Hex::new(0, 0),
+            shares: vec![(LEA, 1), (SAM, 1)],
+        },
+        Event::CooperativeAssaultAnswered {
+            player: SAM,
+            accept: true,
+        },
+        Event::RoundOrderTokenFlipped { player: SAM },
+        Event::TurnEnded { player: LEA },
+        Event::RoundOrderTokenFlippedBack { player: SAM },
+        Event::TurnStarted {
+            player: LEA,
+            turn: 2,
+        },
+    ]);
+    let session = session_of_log(events, 2);
+    assert_eq!(
+        session
+            .screen(&french())
+            .turn_order
+            .and_then(|section| section.skipped)
+            .as_deref(),
+        Some("Sam passe son tour (assaut coopératif)")
+    );
+}
+
 // C5 — MKUE p. 15, p. 18 : une ligne par joueur, avec son nom, son héros, son total et sa place ;
 // deux ex æquo en tête ont la place 1, le suivant la place 3.
 #[test]

@@ -47,7 +47,7 @@ impl GameSession {
             .unwrap_or(PlayerId::SOLO)
     }
 
-    /// Spec #194 : « Sam passe son tour (défense complète) », pendant le tour qui suit un tour
+    /// Spec #194, #197 : « Sam passe son tour (défense complète ou assaut coopératif) », pendant le tour qui suit un tour
     /// passé (`RoundOrderTokenFlippedBack` juste avant le dernier `TurnStarted`).
     pub(super) fn skipped_turn(&self, catalog: &Catalog) -> Option<String> {
         let entries = self.runner.log().entries();
@@ -62,8 +62,13 @@ impl GameSession {
                 Event::RoundOrderTokenFlippedBack { player } => Some(player),
                 _ => None,
             })?;
+        // Bug #276 : la raison du retournement, pas toujours la défense complète.
+        let key = match self.runner.state().last_round_order_flip(player) {
+            Some(arcanum_core::RoundOrderFlip::CooperativeAssault) => "turn.skipped_assault",
+            _ => "turn.skipped",
+        };
         Some(catalog.format(
-            "turn.skipped",
+            key,
             &[("name", &display_name(&self.view(), player, catalog))],
         ))
     }
