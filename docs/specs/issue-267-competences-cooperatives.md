@@ -1,6 +1,6 @@
 # #267 — Compétences coopératives rendues par un allié
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-15)
 - Issue : #267 (Epic #196, milestone v0.5.0)
 - Dépend de : spec 058 (compétences posées au centre, groupe G), #198 (Coopération totale et éclair), #197 (assaut
   coopératif : tours joués d'avance, jeton d'ordre retourné), #191 (moteur à plusieurs), #192 (écran partagé)
@@ -164,7 +164,7 @@ Attaque 4), Blessure (`basic_actions.ron`).
 - **C15** — La vue de chaque joueur liste les compétences au centre de tous les joueurs (propriétaire, compétence,
   couleur de Surcharge) et dit si ce joueur peut la rendre maintenant : Sam oui à son tour, Léa jamais
   (`view_lists_center_skills`, `PlayerView::center_skills`).
-- **C16** — Écran, tour de Sam : la section « Au centre » montre « Rituel de guérison de Léa » et le bouton « Avantage
+- **C16** — Écran, tour de Sam : la section « Offert par vos alliés » montre « Rituel de guérison de Léa » et le bouton « Avantage
   de Rituel de guérison », qui ouvre le choix de la Blessure à jouer de côté ; pour Embrasure de la Source de Max, le
   bouton ouvre le choix du dé (`ally_center_skill_buttons`, arcanum-ui).
 - **C17** — Écran, tour de Léa après la pose : sa ligne du Rituel montre `skill.in_center_ally` au lieu de
@@ -210,8 +210,8 @@ Une compétence posée au centre est publique (MKUE p. 5, 4.b : *announce it lou
 
 | Clé | Paramètres | fr | en |
 |---|---|---|---|
-| `skill.in_center_ally` | — | Au centre : un allié peut la rendre | In the center: an ally may return it |
-| `skill.center_title` | — | Au centre | In the center |
+| `skill.in_center_ally` | — | Offerte à vos alliés jusqu'à votre prochain tour | Offered to your allies until your next turn |
+| `skill.offered_title` | — | Offert par vos alliés | Offered by your allies |
 | `skill.center_of` | `{skill}`, `{player}` | {skill} de {player} | {player}'s {skill} |
 
 Exemples : `skill.center_of` avec « Rituel de guérison » et « Léa » donne « Rituel de guérison de Léa », en « Léa's
@@ -233,7 +233,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 
 ## Interface
 
-- **Section « Au centre »** (`skill.center_title`) sous les compétences du joueur, seulement si une compétence d'un
+- **Section « Offert par vos alliés »** (`skill.offered_title`, D4) sous les compétences du joueur, seulement si une compétence d'un
   allié est au centre : une ligne `skill.center_of` par compétence, infobulle du texte de la compétence ; pour le
   Rituel, Embrasure et Temps calme rendables maintenant, le bouton `skill.advantage`, qui ouvre le choix de la carte ou
   du dé comme en solo, ou applique tout de suite le −1 de Temps calme (C16, `PlayerView::center_skills`). Placement : vérification à l'œil.
@@ -246,7 +246,7 @@ Partie préparée (`docs/verification-manuelle.md`) :
 
 | Nom | Départ | À vérifier |
 |---|---|---|
-| `cooperation-competences` | **Coopération totale à 3**, ordre de `cooperation-ordre` (Léa Arythea, Max Goldyx, fantôme Norowas, Sam Tovak), manche 1 (Jour) ; Léa a le Rituel de guérison et deux Blessures en main, Max Embrasure de la Source et une Blessure, Sam Marche : **bandeau de Léa** | Léa utilise le Rituel (jeter 2) : sa ligne « Au centre : un allié peut la rendre » ; fin du tour ; Max : section « Au centre », « Rituel de guérison de Léa », « Avantage de Rituel de guérison », Blessure de côté en Mouvement 3 ; il utilise Embrasure et relance un dé ; fin du tour, le fantôme joue ; Sam : « Embrasure de la Source de Max », dé vert en plus, le cristal vert dans l'encart de Max ; fin du tour ; Léa : rien au centre, son Rituel « Retournée jusqu'à la prochaine manche » (C16, C17) |
+| `cooperation-competences` | **Coopération totale à 3**, ordre de `cooperation-ordre` (Léa Arythea, Max Goldyx, fantôme Norowas, Sam Tovak), manche 1 (Jour) ; Léa a le Rituel de guérison et deux Blessures en main, Max Embrasure de la Source et une Blessure, Sam Marche : **bandeau de Léa** | Léa utilise le Rituel (jeter 2) : sa ligne « Offerte à vos alliés jusqu'à votre prochain tour » ; fin du tour ; Max : section « Offert par vos alliés », « Rituel de guérison de Léa », « Avantage de Rituel de guérison », Blessure de côté en Mouvement 3 ; il utilise Embrasure et relance un dé ; fin du tour, le fantôme joue ; Sam : « Embrasure de la Source de Max », dé vert en plus, le cristal vert dans l'encart de Max ; fin du tour ; Léa : rien au centre, son Rituel « Retournée jusqu'à la prochaine manche » (C16, C17) |
 
 ### Raccourcis clavier
 
@@ -256,14 +256,23 @@ Aucun : le bouton suit les boutons de compétence, sans touche (spec 058).
 
 - Compétences et sorts compétitifs à plusieurs : issue #206.
 - Aide de jeu ou rappel automatique « Léa a une compétence au centre » à l'annonce de la fin de la manche : rien de
-  plus que la section « Au centre ».
+  plus que la section « Offert par vos alliés ».
 
 ## Décisions
 
+- **D1 (Mathieu, 2026-12-15, Q1)** : l'avantage est ouvert dès la pose, à un allié qui joue, à son tour ou dans sa
+  part d'un assaut coopératif, même lancé par le propriétaire au tour de la pose.
 - **D2 (Mathieu, 2026-12-15)** : pas d'exception pour Temps calme ; en coopératif, l'allié le rend au choix, comme le
   Rituel et Embrasure.
+- **D3 (Mathieu, 2026-12-15, Q3)** : propriétaire à 3 cristaux de la couleur : il ne reçoit rien ; l'allié a son dé.
+- **D4 (Mathieu, 2026-12-15)** : pas de « Au centre » à l'écran : section « Offert par vos alliés », ligne du
+  propriétaire « Offerte à vos alliés jusqu'à votre prochain tour ». Le bouton reste `skill.advantage`.
 
 ## Questions ouvertes
+
+Aucune.
+
+<details><summary>Questions posées à la relecture</summary>
 
 - **Q1 — Rendre dès la pose, et pendant un assaut coopératif.** En solo, l'avantage attend le tour suivant (spec 058,
   Q1). En coopératif, il va à un allié, jamais au propriétaire : rien n'oblige à attendre la fin du tour de pose.
@@ -274,3 +283,7 @@ Aucun : le bouton suit les boutons de compétence, sans touche (spec 058).
   de mana dans la zone de jeu (MKUE p. 5, *"Gain" Effects*, 2), mais ce n'est pas le tour du propriétaire. Proposition :
   **rien** (comme une mine, MKUE p. 11, 4.b) ; l'allié a quand même son dé. Autre choix : le jeton au propriétaire,
   perdu à la fin du tour de l'allié.
+- **Q2 — Temps calme d'office** au début du tour du premier allié : refusé, voir D2.
+- **Libellé « Au centre »** : image du plateau, peu parlante sur PC ; quatre formulations proposées, voir D4.
+
+</details>
