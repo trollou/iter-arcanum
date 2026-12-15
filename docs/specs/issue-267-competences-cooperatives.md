@@ -265,7 +265,7 @@ Aucun : le bouton suit les boutons de compétence, sans touche (spec 058).
 - **D2 (Mathieu, 2026-12-15)** : pas d'exception pour Temps calme ; en coopératif, l'allié le rend au choix, comme le
   Rituel et Embrasure.
 - **D3 (Mathieu, 2026-12-15, Q3)** : propriétaire à 3 cristaux de la couleur : il ne reçoit rien ; l'allié a son dé.
-- **D4 (Mathieu, 2026-12-15)** : pas de « Au centre » à l'écran : section « Offert par vos alliés », ligne du
+- **D4 (Mathieu, 2026-12-15)** : en coopératif, pas de « Au centre » à l'écran (le solo garde `skill.in_center`) : section « Offert par vos alliés », ligne du
   propriétaire « Offerte à vos alliés jusqu'à votre prochain tour ». Le bouton reste `skill.advantage`.
 
 ## Questions ouvertes
