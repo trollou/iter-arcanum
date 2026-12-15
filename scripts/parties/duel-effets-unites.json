@@ -76,7 +76,8 @@
               "spells": "WithoutCompetitive",
               "blitz": "Blitz",
               "player_combat": true,
-              "team": false
+              "team": false,
+              "cooperative_assault": false
             },
             "heroes": [
               "Arythea",

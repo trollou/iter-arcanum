@@ -7,8 +7,8 @@
 //! (Conquête éclair), défenseurs Grey, Grey, Brown.
 
 use arcanum_core::{
-    Action, BasicColor, CityPoints, CooperativeAssaultOffer, EnemyColor, Event, GameEndReason,
-    GameState, Hex, PlayerId, Scenario, Tactic, apply, final_score, view,
+    Action, BasicColor, CityPoints, CooperativeAssaultOffer, Event, GameEndReason, GameState, Hex,
+    PlayerId, Scenario, apply, final_score, view,
 };
 
 mod arene;
@@ -208,12 +208,12 @@ fn cooperative_city_scores_leader_and_partner() {
     assert_eq!(points(SAM).map(|cities| cities.points()), Some(4));
 }
 
-// C9 — MKUE p. 19, *Special Rules* ; spec #193 : la Gloire de ligne de Sam seul.
+// C9 — MKUE p. 19, *Special Rules* ; spec #193 : la Gloire de ligne de Sam seul, quand sa part
+// vaincue lui fait franchir la ligne 8.
 #[test]
 fn blitz_line_fame_goes_to_the_participant() {
-    let state = accepted();
     let state = apply(
-        state,
+        accepted(),
         &Event::FameGained {
             player: SAM,
             fame: 6,
@@ -221,16 +221,43 @@ fn blitz_line_fame_goes_to_the_participant() {
     );
     assert_eq!(state.fame(SAM), 7);
     let (_, state) = fight_all(&state);
-    let (_, state) = fight_with_fame(&state, |_| true, 2);
-    let (lea, state) = end_turn_events(&state);
-    let (sam, _) = end_turn_events(&state);
-    let line = |events: &[Event], player| {
-        events
-            .iter()
-            .any(|event| matches!(event, Event::LineFameGained { player: p, .. } if *p == player))
-    };
-    assert!(!line(&lea, LEA) && !line(&lea, SAM));
-    assert!(line(&sam, SAM) && !line(&sam, LEA));
+    assert_eq!(picker(&state), SAM);
+    // Sam vainc sa part pour de bon : ses cartes jouées de côté en Attaque, puis la résolution.
+    let state = act(&enter(&state), Action::StartCombat);
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player: SAM,
+            phase: arcanum_core::CombatPhase::Attack,
+        },
+    );
+    let targets: Vec<_> = state
+        .combat(SAM)
+        .expect("combat")
+        .enemies
+        .iter()
+        .map(|enemy| enemy.token)
+        .collect();
+    let mut state = act(&state, Action::DeclareAttack { targets });
+    let cards: Vec<_> = state.hand(SAM).to_vec();
+    for card in cards {
+        state = act(
+            &state,
+            Action::PlayCard {
+                card,
+                play: arcanum_core::CardPlay::Sideways(arcanum_core::SidewaysEffect::Attack),
+            },
+        );
+    }
+    let events = events_of(&state, &Action::ResolveAttack);
+    let line: Vec<_> = events
+        .iter()
+        .filter_map(|event| match event {
+            Event::LineFameGained { player, fame } => Some((*player, *fame)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(line, [(SAM, 1)]);
 }
 
 // C10 — MKUE p. 19, *Scenario End* ; Compendium, *Cities* S17 : la dernière cité.

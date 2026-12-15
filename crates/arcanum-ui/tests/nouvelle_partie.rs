@@ -1286,8 +1286,9 @@ fn arrows_choose_and_switch_steps() {
     // à plusieurs ensuite, qui passent à deux joueurs.
     let down = [
         "Conquête en solitaire · Arythea",
-        "Conquête éclair · 2 joueurs",
-        "Conquête totale · 2 joueurs",
+        // Spec #274 (C13) : l'assaut coopératif, coché par défaut, s'ajoute au récapitulatif.
+        "Conquête éclair · 2 joueurs · assaut coopératif",
+        "Conquête totale · 2 joueurs · assaut coopératif",
         // Spec #198 (D7) : les deux coopérations, à deux joueurs.
         "Coopération éclair · 2 joueurs",
         "Coopération totale · 2 joueurs",
@@ -1301,8 +1302,8 @@ fn arrows_choose_and_switch_steps() {
     let up = [
         "Coopération totale · 2 joueurs",
         "Coopération éclair · 2 joueurs",
-        "Conquête totale · 2 joueurs",
-        "Conquête éclair · 2 joueurs",
+        "Conquête totale · 2 joueurs · assaut coopératif",
+        "Conquête éclair · 2 joueurs · assaut coopératif",
         "Conquête en solitaire · Arythea",
         "Première reconnaissance · 2 joueurs",
         "Première reconnaissance · 2 joueurs",

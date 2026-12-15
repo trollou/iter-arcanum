@@ -706,7 +706,7 @@ impl Scenario {
     /// Spec #274 (MKUE p. 13, 1) : l'assaut coopératif de cité est permis : en équipe, ou si les
     /// joueurs d'une Conquête l'ont choisi à la nouvelle partie.
     pub fn cooperative_assault_allowed(&self) -> bool {
-        self.team
+        self.team || self.cooperative_assault
     }
 
     /// Spec #274 : le même scénario avec l'assaut coopératif de cité permis (option de la nouvelle

@@ -19,7 +19,9 @@ fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     let Some(figure) = p.figure else {
         return Vec::new();
     };
-    let allowed = state.scenario().is_some_and(crate::Scenario::team)
+    let allowed = state
+        .scenario()
+        .is_some_and(crate::Scenario::cooperative_assault_allowed)
         && state.active == player
         && state.cooperative_assault.is_none()
         && state.duel.is_none()

@@ -1501,7 +1501,9 @@
       "dummy_hero": "Dummy player's Hero",
       "dummy_hero_random": "Random",
       "dummy_required": "This scenario is played with the Dummy player.",
-      "no_dummy_several": "No dummy player with several players."
+      "no_dummy_several": "No dummy player with several players.",
+      "cooperative_assault": "Cooperative city assault",
+      "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
@@ -1518,6 +1520,7 @@
     "several_only": "This scenario is for 2 to 4 players.",
     "cooperative_only": "This scenario is for 2 or 3 players.",
     "recap_players": "{scenario} · {count} players",
+    "recap_players_cooperative": "{scenario} · {count} players · cooperative assault",
     "hero_taken": "Taken by {name}",
     "player_chip": "{n} {name}: {hero}"
   },

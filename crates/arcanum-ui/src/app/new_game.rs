@@ -9,9 +9,9 @@ use eframe::egui::{
 use super::IterArcanumApp;
 use super::widgets::{card_color, styled_rich_text};
 use crate::{
-    Button, Command, HeroSheet, NAME_MAX_CHARS, NewGameScreen, NewGameSheet, NewGameStep,
-    OptionsSheet, PlayerChip, PlayersStep, SEED_MAX_CHARS, ScenarioSheet, SheetSection,
-    TutorialOption, hover_text,
+    Button, Command, CooperativeAssaultOption, HeroSheet, NAME_MAX_CHARS, NewGameScreen,
+    NewGameSheet, NewGameStep, OptionsSheet, PlayerChip, PlayersStep, SEED_MAX_CHARS,
+    ScenarioSheet, SheetSection, TutorialOption, hover_text,
 };
 use arcanum_i18n::Catalog;
 
@@ -569,6 +569,9 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     if let Some(none) = &sheet.none {
         ui.label(RichText::new(none).size(16.0).color(MUTED));
     }
+    if let Some(option) = &sheet.cooperative_assault {
+        cooperative_assault_box(ui, option, clicked);
+    }
     let Some(dummy) = &sheet.dummy else {
         return;
     };
@@ -665,8 +668,41 @@ fn tutorial_option(ui: &mut egui::Ui, option: &TutorialOption, clicked: &mut Opt
     ui.add(egui::Label::new(RichText::new(&option.help).size(15.0).color(BODY)).wrap());
 }
 
-/// L'étape Options à droite : ce que fait le fantôme (spec 061, Interface).
+/// Spec #274 : la case « Assaut coopératif de cité » (son aide est à droite, comme celle du fantôme).
+fn cooperative_assault_box(
+    ui: &mut egui::Ui,
+    option: &CooperativeAssaultOption,
+    clicked: &mut Option<Command>,
+) {
+    ui.add_space(12.0);
+    let mut checked = option.checked;
+    if ui
+        .add(egui::Checkbox::new(
+            &mut checked,
+            RichText::new(&option.label)
+                .size(18.0)
+                .strong()
+                .color(STRONG),
+        ))
+        .changed()
+    {
+        *clicked = Some(option.command);
+    }
+}
+
+/// L'étape Options à droite : ce que fait le fantôme (spec 061, Interface), ou l'assaut coopératif.
 fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
+    if let Some(option) = &sheet.cooperative_assault {
+        ui.label(
+            RichText::new(&option.label)
+                .size(32.0)
+                .strong()
+                .color(TITLE),
+        );
+        ui.add_space(12.0);
+        ui.add(egui::Label::new(RichText::new(&option.help).size(17.0).color(BODY)).wrap());
+        ui.add_space(24.0);
+    }
     if let Some(dummy) = &sheet.dummy {
         ui.label(RichText::new(&dummy.label).size(32.0).strong().color(TITLE));
         ui.add_space(12.0);

@@ -731,8 +731,9 @@ impl ClientSession {
             }
             Command::ToggleDummy => form.dummy = !form.dummy,
             Command::ToggleTutorial => form.tutorial = !form.tutorial,
-            // Spec #274 : à écrire.
-            Command::ToggleCooperativeAssault => {}
+            Command::ToggleCooperativeAssault => {
+                form.cooperative_assault = !form.cooperative_assault;
+            }
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,

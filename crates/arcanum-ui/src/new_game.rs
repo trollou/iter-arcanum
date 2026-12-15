@@ -371,7 +371,7 @@ pub struct OptionsSheet {
     pub dummy: Option<DummyOption>,
     pub none: Option<String>,
     /// Spec #274 : la case de l'assaut coopératif, en Conquête à plusieurs.
-    pub cooperative_assault: Option<CooperativeAssaultOption>,
+    pub cooperative_assault: Option<Box<CooperativeAssaultOption>>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -720,8 +720,13 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
     // Spec #192 (C11) : « Première reconnaissance · 3 joueurs ».
     if several(form) {
+        let key = if cooperative_assault_offered(form) && form.cooperative_assault {
+            "new_game.recap_players_cooperative"
+        } else {
+            "new_game.recap_players"
+        };
         return catalog.format(
-            "new_game.recap_players",
+            key,
             &[
                 ("scenario", &catalog.text(form.scenario.label_key())),
                 ("count", &active_players(form).len().to_string()),
@@ -767,6 +772,16 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
     }
 }
 
+/// Spec #274 (C12, C14) : la case de l'assaut coopératif se montre en Conquête éclair ou totale,
+/// à plusieurs ; ni en Première reconnaissance, ni en coopération (toujours permis), ni en solo.
+fn cooperative_assault_offered(form: &NewGameForm) -> bool {
+    several(form)
+        && matches!(
+            form.scenario,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest
+        )
+}
+
 /// Le scénario a un joueur fantôme, que l'étape Options peut retirer (spec 061, Q1).
 fn has_dummy(scenario: ScenarioId) -> bool {
     Scenario::of(scenario).dummy() != DummyRule::None
@@ -805,7 +820,14 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         return OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.no_dummy_several")),
-            cooperative_assault: None,
+            cooperative_assault: cooperative_assault_offered(form).then(|| {
+                Box::new(CooperativeAssaultOption {
+                    label: catalog.text("new_game.options.cooperative_assault"),
+                    help: catalog.text("new_game.options.cooperative_assault_help"),
+                    checked: form.cooperative_assault,
+                    command: Command::ToggleCooperativeAssault,
+                })
+            }),
         };
     }
     if !has_dummy(form.scenario) {
@@ -877,12 +899,18 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     // coopération (spec #198, C34).
     let several = players.len() > 1;
     let dummy = with_dummy(form) && (!several || several_with_dummy(form));
+    let scenario = if dummy {
+        scenario
+    } else {
+        scenario.without_dummy()
+    };
     GameConfig {
         seed,
-        scenario: if dummy {
-            scenario
+        // Spec #274 : l'option de la Conquête à plusieurs, si la case est cochée.
+        scenario: if cooperative_assault_offered(form) && form.cooperative_assault {
+            scenario.with_cooperative_assault()
         } else {
-            scenario.without_dummy()
+            scenario
         },
         heroes: players.iter().map(|player| player.hero).collect(),
         dummy_hero: if dummy {
@@ -921,6 +949,13 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
                 .collect()
         },
         scenario: config.scenario.id(),
+        // Spec #274 (D2) : la Conquête garde son option ; ailleurs, le défaut (coché).
+        cooperative_assault: match config.scenario.id() {
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest => {
+                config.scenario.cooperative_assault_allowed()
+            }
+            _ => defaults.cooperative_assault,
+        },
         ..defaults
     }
 }
