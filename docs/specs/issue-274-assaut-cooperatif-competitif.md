@@ -1,6 +1,6 @@
 # #274 — Assaut coopératif de cité dans les scénarios compétitifs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-15)
 - Issue : #274 (Epic #196, milestone v0.5.0)
 - Dépend de : spec #197 (assaut coopératif de cité, fusionnée : tout le déroulé), #193 (Conquête éclair et totale :
   Boucliers, Seigneur, points de cités, Gloire de ligne, derniers tours), #194 (combat entre joueurs : jeton d'ordre
@@ -23,7 +23,7 @@ l'alliance dure le temps de l'assaut.
 ## Règles
 
 - **Accord des joueurs** (MKUE p. 13, 1 : *if players agree* ; p. 16, *Variants* : une variante se décide par
-  tous, avant la partie). Proposition (Q1) : une **option de la nouvelle partie**, décochée par défaut, à l'étape
+  tous, avant la partie). Décision D1 : une **option de la nouvelle partie**, **cochée par défaut**, à l'étape
   Options ; puis, en cours de partie, chaque invité accepte ou refuse chaque proposition, comme en coopération
   (spec #197, p. 13, 3.c). Sans l'option, rien ne change par rapport à la spec #197 (L1 de la spec #197).
 - **Scénarios concernés** : Conquête éclair et Conquête totale, de 2 à 4 joueurs. En coopération (Coopération
@@ -71,10 +71,10 @@ Données nouvelles dans l'état, en mots :
   (`engine/legal/cooperative.rs`, aujourd'hui `Scenario::team`) et la validation de `ProposeCooperativeAssault`
   lisent ce prédicat. L'option se sauvegarde avec le scénario, dans `GameConfig` (« la valeur entière du
   scénario »).
-- **Formulaire de nouvelle partie** : `NewGameForm::cooperative_assault` (faux par défaut), une commande
+- **Formulaire de nouvelle partie** : `NewGameForm::cooperative_assault` (vrai par défaut, D1), une commande
   `Command::ToggleCooperativeAssault`, et `OptionsSheet::cooperative_assault` (la case, son aide) ;
   `form_config` applique `with_cooperative_assault()` quand la case est cochée et que le scénario est une
-  Conquête à plusieurs ; `form_of` reprend l'option d'une partie (Q2).
+  Conquête à plusieurs ; `form_of` reprend l'option d'une partie (D2).
 
 ## Actions et événements
 
@@ -147,16 +147,17 @@ sur deux cases voisines de la cité, distinctes. À 3 (C7), Max (Goldyx) en plus
 **Écran** (`crates/arcanum-ui/tests/ecran_partage.rs`, étape Options, et `assaut_cooperatif.rs`)
 
 - **C12** — Nouvelle partie, Conquête éclair ou totale à 2, 3 ou 4 joueurs, étape Options : la case « Assaut
-  coopératif de cité » (`new_game.options.cooperative_assault`), décochée, avec son aide
+  coopératif de cité » (`new_game.options.cooperative_assault`), **cochée par défaut** (D1), avec son aide
   (`new_game.options.cooperative_assault_help`) ; la ligne `new_game.options.no_dummy_several` reste
   (`competitive_options_offer_cooperative_assault`).
-- **C13** — La case cochée : récapitulatif `new_game.recap_players_cooperative` (« Conquête éclair · 2 joueurs ·
+- **C13** — La case cochée (défaut) : récapitulatif `new_game.recap_players_cooperative` (« Conquête éclair · 2 joueurs ·
   assaut coopératif ») et `form_config` donne un scénario avec l'option ; décochée, le récapitulatif reste
   `new_game.recap_players` et le scénario sans l'option (`cooperative_assault_option_reaches_the_config`).
 - **C14** — Pas de case pour la Première reconnaissance à plusieurs, les deux Coopérations, ni en solo : l'étape
   Options reste celle d'aujourd'hui (test `options_without_dummy_when_several`, `ecran_partage.rs`)
   (`no_cooperative_assault_option_elsewhere`).
-- **C15** — « Nouvelle partie… » depuis une Conquête avec l'option : la case est cochée (`form_of`, Q2) ;
+- **C15** — « Nouvelle partie… » depuis une Conquête sans l'option : la case est décochée ; avec l'option, cochée
+  (`form_of`, D2) ;
   changer de scénario pour une Coopération ou la Première reconnaissance l'ignore (`form_config` ne la pose pas)
   (`new_game_keeps_the_cooperative_assault_option`).
 - **C16** — Dans une Conquête éclair avec l'option, le bouton `cooperative.propose` est dans le bandeau d'action
@@ -250,12 +251,12 @@ Aucun : une case de la nouvelle partie, à la souris comme celle du fantôme.
 
 ## Questions ouvertes
 
-- **Q1 — Accord des joueurs.** Le livret le permet en compétitif *if players agree*, et réserve les variantes à un
-  accord avant la partie (p. 16). Proposition : **(a)** une option de la nouvelle partie, décochée par défaut, et
-  l'acceptation de chaque invitation en plus. Autres choix : (b) pas d'option, l'acceptation de chaque invitation
-  suffit (toujours permis en Conquête) ; (c) une option cochée par défaut.
-- **Q2 — « Nouvelle partie… » depuis une partie avec l'option.** Proposition : la case reprend la valeur de la
-  partie (`form_of`), comme le scénario, les joueurs et leurs héros ; les options du fantôme, elles, repartent de
-  leur défaut (spec 061, C41). Autre choix : toujours décochée.
-- **Q3 — Une seule partie préparée** (`assaut-cooperatif-conquete-eclair`) : le déroulé de l'assaut est déjà
-  vérifié à l'œil par les quatre parties de la spec #197. Proposition : oui, une seule.
+Aucune.
+
+## Décisions (Mathieu, 2026-12-15 ; spec validée le même jour)
+
+- **D1 — Accord des joueurs** (Q1, choix c) : une option de la nouvelle partie, **cochée par défaut** ; chaque
+  invité accepte ou refuse en plus chaque proposition. Décocher la case rend la Conquête telle qu'avant la spec.
+- **D2 — « Nouvelle partie… »** (Q2, proposition retenue) : la case reprend la valeur de la partie (`form_of`).
+- **D3 — Partie préparée** (Q3, proposition retenue) : une seule, `assaut-cooperatif-conquete-eclair`.
+- **D4 — Calendrier** : le code (un fil) démarre une fois la spec #267 implémentée.
