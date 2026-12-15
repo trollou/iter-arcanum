@@ -215,7 +215,8 @@ fn ally_ritual_in_combat() {
 // C5 — Compendium, *SOURCE Opening* S1 à S5.
 #[test]
 fn ally_returns_source_opening() {
-    let state = centered(three_at_lea(), MAX, Skill::SourceOpening, None);
+    let state = centered(end_turn(&three_at_lea()), MAX, Skill::SourceOpening, None);
+    let state = until(&state, SAM);
     let state = apply(
         apply(
             state,
@@ -229,7 +230,6 @@ fn ally_returns_source_opening() {
             color: ManaColor::Gold,
         },
     );
-    let state = until(&state, SAM);
     let take_green = Action::UseSkill {
         skill: Skill::SourceOpening,
         option: 0,
@@ -268,7 +268,7 @@ fn ally_returns_source_opening() {
 // D3 — le propriétaire à 3 cristaux de la couleur ne reçoit rien ; l'allié a son dé.
 #[test]
 fn full_owner_gets_no_crystal_from_source_opening() {
-    let mut state = centered(three_at_lea(), MAX, Skill::SourceOpening, None);
+    let mut state = centered(end_turn(&three_at_lea()), MAX, Skill::SourceOpening, None);
     for _ in 0..3 {
         state = apply(
             state,
@@ -278,6 +278,7 @@ fn full_owner_gets_no_crystal_from_source_opening() {
             },
         );
     }
+    let state = until(&state, SAM);
     let state = apply(
         state,
         &Event::DieRerolled {
@@ -285,7 +286,6 @@ fn full_owner_gets_no_crystal_from_source_opening() {
             color: green(),
         },
     );
-    let state = until(&state, SAM);
     let take = Action::UseSkill {
         skill: Skill::SourceOpening,
         option: 0,

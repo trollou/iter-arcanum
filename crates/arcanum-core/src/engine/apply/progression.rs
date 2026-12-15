@@ -78,6 +78,8 @@ pub(super) fn progression_event(state: &mut GameState, event: &Event) {
             skill,
             color,
         } => {
+            // Spec #267 : en coopératif, ouvert dès la pose, pour un allié.
+            let open = state.is_cooperative();
             if let Some(p) = state.player_mut(*player) {
                 if let Some(owned) = p.skills.iter_mut().find(|owned| owned.skill == *skill) {
                     owned.state = SkillState::InCenter;
@@ -85,23 +87,32 @@ pub(super) fn progression_event(state: &mut GameState, event: &Event) {
                 p.center_advantages.push(CenterAdvantage {
                     skill: *skill,
                     color: *color,
-                    active: false,
+                    active: open,
                     used: false,
                 });
             }
         }
         Event::CenterAdvantageUsed { player, skill } => {
-            if let Some(p) = state.player_mut(*player)
-                && let Some(advantage) = p
-                    .center_advantages
-                    .iter_mut()
-                    .find(|advantage| advantage.skill == *skill)
+            // Spec #267 : en coopératif, l'avantage est chez le propriétaire, l'état du tour chez
+            // l'allié qui le prend.
+            let cooperative = state.is_cooperative();
+            if let Some(advantage) = state
+                .players
+                .iter_mut()
+                .flat_map(|p| p.center_advantages.iter_mut())
+                .find(|advantage| advantage.skill == *skill)
             {
                 advantage.used = true;
+            }
+            if let Some(p) = state.player_mut(*player) {
                 // Compendium, *SOURCE Opening* S4 : un dé de plus, qui ne prend pas celui du tour.
                 if *skill == Skill::SourceOpening {
                     p.extra_dice += 1;
                     p.opening_die_due = true;
+                }
+                // Spec #267 : Temps calme rendu, −1 sur tous les terrains pour ce tour.
+                if cooperative && *skill == Skill::CalmingTheWeather {
+                    p.modifiers.push(calm_weather(CALM_ADVANTAGE));
                 }
             }
         }

@@ -3,6 +3,25 @@
 use super::*;
 
 /// Un cristal gagné, ou un jeton si l'inventaire en a déjà trois (MKUE p. 5, « Gain » 2).
+/// `player` prend l'avantage du centre de `skill` (spec 058) ; rendu par un allié (spec #267), la
+/// compétence revient tout de suite, retournée, à son propriétaire.
+pub(in crate::engine) fn center_used_events(
+    state: &GameState,
+    player: PlayerId,
+    skill: Skill,
+) -> Vec<Event> {
+    let mut events = vec![Event::CenterAdvantageUsed { player, skill }];
+    if let Some((owner, _)) = state.center_advantage_for(player, skill)
+        && owner != player
+    {
+        events.push(Event::CenterSkillReturned {
+            player: owner,
+            skill,
+        });
+    }
+    events
+}
+
 pub(in crate::engine) fn gained_crystal(
     inventory: &mut Inventory,
     player: PlayerId,

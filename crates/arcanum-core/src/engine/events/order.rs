@@ -97,11 +97,39 @@ pub(in crate::engine) fn with_turn_order(
             other => vec![other],
         };
         for event in replaced {
+            // Spec #267 : le tour du propriétaire, joué ou passé, reprend ses compétences du centre
+            // (MKUE p. 5, 4.b ; p. 6, 2.c).
+            for returned in center_returns(&current, &event) {
+                current = apply(current, &returned);
+                result.push(returned);
+            }
             current = apply(current, &event);
             result.push(event);
         }
     }
     result
+}
+
+/// Spec #267 : en coopératif, ce que le début (ou le passage) du tour d'un joueur rend de ses
+/// compétences encore au centre.
+fn center_returns(state: &GameState, event: &Event) -> Vec<Event> {
+    let (Event::TurnStarted { player, .. }
+    | Event::RoundOrderTokenFlippedBack { player }
+    | Event::TurnForfeited { player }) = event
+    else {
+        return Vec::new();
+    };
+    if !state.is_cooperative() {
+        return Vec::new();
+    }
+    state
+        .center_advantages(*player)
+        .iter()
+        .map(|advantage| Event::CenterSkillReturned {
+            player: *player,
+            skill: advantage.skill,
+        })
+        .collect()
 }
 
 /// Ce qui remplace le `TurnStarted { player, turn }` produit comme en solo.

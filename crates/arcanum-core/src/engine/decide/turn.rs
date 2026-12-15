@@ -153,10 +153,12 @@ fn decide_end_turn(
     // sort (ou Don pour la magie qui l'a lancé depuis l'offre) écartée.
     events.extend(time_bending_events(p, player));
     // Spec 058 (Q1) : l'avantage du centre ne dure que ce tour suivant.
+    // Spec #267 : en coopératif, elle reste au centre jusqu'au début du tour suivant du
+    // propriétaire (`with_turn_order`).
     events.extend(
         p.center_advantages
             .iter()
-            .filter(|advantage| advantage.active)
+            .filter(|advantage| advantage.active && !state.is_cooperative())
             .map(|advantage| Event::CenterSkillReturned {
                 player,
                 skill: advantage.skill,

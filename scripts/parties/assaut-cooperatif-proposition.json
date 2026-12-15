@@ -2149,12 +2149,13 @@
             "DarkPaths",
             "Polarization",
             "PowerOfPain",
-            "DarkFireMagic",
+            "RitualOfPain",
             "MotivationArythea",
             "HotSwordsmanship",
             "BurningPower",
             "DarkNegotiation",
-            "Invocation"
+            "Invocation",
+            "DarkFireMagic"
           ]
         }
       }
@@ -2172,8 +2173,9 @@
             "DoubleTime",
             "ResistanceBreak",
             "ShieldMastery",
-            "MotivationTovak",
-            "IDontGiveADamn"
+            "ManaOverload",
+            "IDontGiveADamn",
+            "MotivationTovak"
           ]
         }
       }
@@ -2186,13 +2188,14 @@
           "order": [
             "PotionMaking",
             "GreenCrystalCraft",
-            "FreezingPower",
+            "SourceOpening",
             "UniversalPower",
             "Flight",
             "RedCrystalCraft",
             "WhiteCrystalCraft",
             "MotivationGoldyx",
-            "GlitteringFortune"
+            "GlitteringFortune",
+            "FreezingPower"
           ]
         }
       }
