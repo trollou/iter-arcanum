@@ -1,0 +1,171 @@
+//! Spec #267 côté affichage : compétences coopératives rendues par un allié (C16, C17). Parties
+//! posées comme `assaut_cooperatif.rs` : Léa (Arythea), Max (Goldyx), fantôme, Sam (Tovak).
+
+#[path = "../../arcanum-core/tests/arene/mod.rs"]
+mod arene;
+#[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
+mod cooperatif;
+
+use arcanum_core::{
+    Action, Event, GameState, PlayerId, Scenario, Skill, apply, legal_actions, view,
+};
+use arcanum_i18n::Catalog;
+use arcanum_ui::{Command, GameScreen, ScreenMode, ScreenPhase, game_screen};
+
+use arene::wound;
+use cooperatif::*;
+
+fn french() -> Catalog {
+    Catalog::load(
+        &arcanum_ui::repository_assets_dir().join("i18n"),
+        &arcanum_i18n::Language("fr".into()),
+    )
+    .expect("fichier de langue du dépôt")
+}
+
+fn screen_in(state: &GameState, player: PlayerId, mode: &ScreenMode) -> GameScreen {
+    let legal = legal_actions(state, player);
+    game_screen(
+        &view(state, player),
+        ScreenPhase::Playing {
+            legal_actions: &legal,
+        },
+        mode,
+        &french(),
+    )
+}
+
+fn centered(state: GameState, player: PlayerId, skill: Skill) -> GameState {
+    [
+        Event::SkillGained { player, skill },
+        Event::SkillPlacedInCenter {
+            player,
+            skill,
+            color: None,
+        },
+    ]
+    .iter()
+    .fold(state, apply)
+}
+
+fn with_wounds(state: GameState, player: PlayerId, copies: &[u16]) -> GameState {
+    let wounds = copies.iter().map(|&copy| wound(copy)).collect();
+    apply(state, &Event::DuelWoundsTaken { player, wounds })
+}
+
+/// Tour de Sam : le Rituel de Léa (posé à son tour) et l'Embrasure de Max (posée au sien) sont
+/// au centre ; Sam a deux Blessures.
+fn sam_with_two_skills() -> GameState {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let mut state = end_turn(&state);
+    assert_eq!(picker(&state), MAX);
+    state = centered(state, MAX, Skill::SourceOpening);
+    while picker(&state) != SAM {
+        state = end_turn(&state);
+    }
+    with_wounds(state, SAM, &[1, 2])
+}
+
+// C16 — Sam voit « Rituel de guérison de Léa » et « Embrasure de la Source de Max », chacune
+// avec son bouton d'avantage, qui ouvre le choix de la carte ou du dé.
+#[test]
+fn ally_center_skill_buttons() {
+    let state = sam_with_two_skills();
+    let screen = screen_in(&state, SAM, &ScreenMode::Normal);
+    let offered = screen
+        .skills
+        .expect("la section")
+        .offered
+        .expect("Offert par vos alliés");
+    assert_eq!(offered.title, "Offert par vos alliés");
+    let texts: Vec<&str> = offered.lines.iter().map(|l| l.text.as_str()).collect();
+    assert_eq!(
+        texts,
+        ["Rituel de guérison de Léa", "Embrasure de la Source de Max"]
+    );
+    for (line, label) in offered.lines.iter().zip([
+        "Avantage de Rituel de guérison",
+        "Avantage de Embrasure de la Source",
+    ]) {
+        let button = line.advantage.as_ref().expect("le bouton");
+        assert_eq!(button.tooltip, label);
+        assert!(matches!(
+            button.command,
+            Some(Command::ChooseSkillTarget(choice)) if choice.skill == line.skill
+        ));
+    }
+}
+
+// C16 — Le bouton du Rituel mène au choix de la Blessure, celui d'Embrasure au choix du dé.
+#[test]
+fn ally_button_opens_the_choice() {
+    let state = sam_with_two_skills();
+    let screen = screen_in(&state, SAM, &ScreenMode::Normal);
+    let offered = screen.skills.unwrap().offered.unwrap();
+    let choices: Vec<Command> = offered
+        .lines
+        .iter()
+        .map(|l| l.advantage.as_ref().unwrap().command.unwrap())
+        .collect();
+    let Command::ChooseSkillTarget(ritual) = choices[0] else {
+        panic!("choix de la carte");
+    };
+    let card = screen_in(&state, SAM, &ScreenMode::ChoosingSkillTarget(ritual));
+    assert!(
+        card.discard_prompt.is_some(),
+        "bandeau du choix de la carte"
+    );
+    let Command::ChooseSkillTarget(source) = choices[1] else {
+        panic!("choix du dé");
+    };
+    let die = screen_in(&state, SAM, &ScreenMode::ChoosingSkillTarget(source));
+    let prompt = die.mana_prompt.expect("bandeau du dé");
+    assert!(prompt.text.starts_with("Avantage de"), "{}", prompt.text);
+    assert!(!die.source.dice.is_empty());
+}
+
+// C16 — Le propriétaire ne voit rien d'offert pour sa propre compétence, et sans compétence au
+// centre la section n'a pas d'offre.
+#[test]
+fn owner_has_no_offer_for_own_skill() {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let screen = screen_in(&state, LEA, &ScreenMode::Normal);
+    assert!(
+        screen
+            .skills
+            .is_none_or(|section| section.offered.is_none())
+    );
+    let none = screen_in(&three_at_lea(), SAM, &ScreenMode::Normal);
+    assert!(none.skills.is_none());
+}
+
+// C16 — Hors de son tour, Sam voit l'offre mais sans bouton.
+#[test]
+fn offer_without_button_outside_own_turn() {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let screen = screen_in(&state, SAM, &ScreenMode::Normal);
+    let offered = screen.skills.unwrap().offered.unwrap();
+    assert_eq!(offered.lines[0].text, "Rituel de guérison de Léa");
+    assert!(offered.lines[0].advantage.is_none());
+}
+
+// C17 — La ligne du propriétaire dit qu'elle est offerte aux alliés.
+#[test]
+fn owner_sees_skill_waiting_for_ally() {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let screen = screen_in(&state, LEA, &ScreenMode::Normal);
+    let line = screen
+        .skills
+        .unwrap()
+        .skills
+        .into_iter()
+        .find(|line| line.skill == Skill::RitualOfPain)
+        .unwrap();
+    assert_eq!(
+        line.state.as_deref(),
+        Some("Offerte à vos alliés jusqu'à votre prochain tour")
+    );
+}
+
+#[allow(dead_code)]
+fn unused(_: Scenario, _: Action) {}

@@ -196,7 +196,9 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
     // Spec 051 : la pile de compétences du héros (MKUE p. 3), avec son propre générateur ; en solo,
     // la coopérative gardée et la compétitive retirée (Compendium, *Skill Tokens* S5) ; à
     // plusieurs, sans les interactives (MKUE p. 16 ; spec #191, D2).
-    let solo = players.len() == 1;
+    // Spec #267 : en coopératif, la coopérative reste (MKUE p. 3 ; Compendium, *Skill Tokens* S5).
+    let cooperative = scenario.scoring() == crate::FinalScoring::Cooperative;
+    let solo = players.len() == 1 || cooperative;
     for &(player, hero) in &players {
         let mut skill_pile: Vec<Skill> = Skill::ALL
             .into_iter()

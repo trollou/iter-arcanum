@@ -161,29 +161,43 @@ fn use_skill_events(
     // Spec 058 : l'avantage d'Embrasure de la Source, un dé en plus et son cristal ; le dé
     // donne son mana en jeton, à dépenser ce tour.
     if *skill == Skill::SourceOpening
-        && p.center_advantage(Skill::SourceOpening)
+        && let Some((owner, _)) = state.center_advantage_for(player, Skill::SourceOpening)
         && let Some(SkillTarget::Die(die)) = target
     {
         let Some(&ManaColor::Basic(color)) = state.source.get(usize::from(*die)) else {
             return Err(ActionError::NotLegal);
         };
-        let mut inventory = p.inventory;
-        return Ok(vec![
-            Event::CenterAdvantageUsed {
-                player,
-                skill: *skill,
-            },
-            Event::DieTaken {
-                player,
-                die: *die,
-                color: ManaColor::Basic(color),
-            },
-            Event::ManaTokenGained {
-                player,
-                color: ManaColor::Basic(color),
-            },
-            gained_crystal(&mut inventory, player, color),
-        ]);
+        let mut events = center_used_events(state, player, *skill);
+        events.push(Event::DieTaken {
+            player,
+            die: *die,
+            color: ManaColor::Basic(color),
+        });
+        events.push(Event::ManaTokenGained {
+            player,
+            color: ManaColor::Basic(color),
+        });
+        // Spec #267 (D3 ; Compendium, *SOURCE Opening* S2) : le cristal va au propriétaire,
+        // rien s'il en a déjà trois de cette couleur.
+        if owner == player {
+            let mut inventory = p.inventory;
+            events.push(gained_crystal(&mut inventory, player, color));
+        } else if let Some(owner_state) = state.player(owner)
+            && !owner_state.inventory.is_full(color)
+        {
+            events.push(Event::CrystalGained {
+                player: owner,
+                color,
+            });
+        }
+        return Ok(events);
+    }
+    // Spec #267 (D2) : l'allié rend Temps calme ; −1 pour son tour, posé par l'événement.
+    if state.is_cooperative()
+        && *skill == Skill::CalmingTheWeather
+        && state.center_advantage_for(player, *skill).is_some()
+    {
+        return Ok(center_used_events(state, player, *skill));
     }
     let choice = skill
         .definition()

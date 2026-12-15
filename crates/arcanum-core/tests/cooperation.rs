@@ -250,9 +250,8 @@ fn dummy_hero_is_a_free_hero() {
 fn cooperative_dummy_has_no_skills() {
     let (_, state) = start(Scenario::full_cooperation(), 3);
     assert!(state.dummy().expect("un fantôme").skills().is_empty());
-    for player in [LEA, SAM, MAX] {
-        assert_eq!(state.skill_pile(player).len(), 9);
-    }
+    // Spec #267 : les piles des joueurs ont 10 compétences, la coopérative comprise (voir
+    // `competences_cooperatives.rs`).
 }
 
 // L1 — MKUE p. 20, *Players: 2 or 3* ; D1.

@@ -191,6 +191,8 @@ pub struct PlayerView {
     /// clinquante), plus de dé de la Source ce tour (Magie inutile à +3), l'unité sous le jeton
     /// de Loyauté sans faille.
     pub center_advantages: Vec<crate::CenterAdvantage>,
+    /// Spec #267, public : les compétences au centre de tous les joueurs.
+    pub center_skills: Vec<crate::CenterSkillView>,
     pub interaction_influence: u32,
     pub source_dice_forbidden: bool,
     pub bonds_unit: Option<crate::UnitCard>,
@@ -644,6 +646,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         kept_die: state.kept_die(player),
         skills: skill_views(state, player),
         center_advantages: state.center_advantages(player).to_vec(),
+        center_skills: center_skill_views(state, player),
         interaction_influence: state.interaction_influence(player),
         source_dice_forbidden: state.source_dice_forbidden(player),
         bonds_unit: state.bonds_unit(player),
@@ -994,4 +997,28 @@ pub fn opponent_flip(view: &PlayerView, other: PlayerId) -> Option<crate::RoundO
         .iter()
         .find(|opponent| opponent.player == other)
         .and_then(|opponent| opponent.round_order_flip)
+}
+
+/// Spec #267 : les compétences au centre de tous les joueurs, et si `player` peut en rendre une
+/// maintenant (c'est son tour, et l'avantage est ouvert pour lui).
+fn center_skill_views(state: &GameState, player: PlayerId) -> Vec<crate::CenterSkillView> {
+    let acting = pending_decision(state).is_some_and(|decision| decision.player == player);
+    (0u8..)
+        .map(PlayerId)
+        .zip(&state.players)
+        .flat_map(|(owner, p)| {
+            p.center_advantages
+                .iter()
+                .map(move |advantage| (owner, *advantage))
+        })
+        .map(|(owner, advantage)| crate::CenterSkillView {
+            owner,
+            skill: advantage.skill,
+            color: advantage.color,
+            can_return: acting
+                && state
+                    .center_advantage_for(player, advantage.skill)
+                    .is_some_and(|(found, _)| found == owner),
+        })
+        .collect()
 }

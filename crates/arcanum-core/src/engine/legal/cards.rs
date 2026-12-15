@@ -273,7 +273,7 @@ pub(super) fn one_card_actions(
     // Spec 058 : de côté avec une compétence (Q6, la carte porte la compétence).
     if !card.card().is_wound() || Some(card) == first_wound {
         actions.extend(
-            skill_sideways_plays(state, p, card, &sideways_kinds)
+            skill_sideways_plays(state, player, p, card, &sideways_kinds)
                 .into_iter()
                 .map(play),
         );

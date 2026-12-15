@@ -381,13 +381,6 @@ impl PlayerState {
         }
     }
 
-    /// Vrai si l'avantage du centre de `skill` sert ce tour, pas encore utilisé (spec 058, Q1).
-    pub(crate) fn center_advantage(&self, skill: crate::Skill) -> bool {
-        self.center_advantages
-            .iter()
-            .any(|advantage| advantage.skill == skill && advantage.active && !advantage.used)
-    }
-
     /// L'Influence d'un achat d'interaction : l'ordinaire et celle de Fortune clinquante (spec 058,
     /// Q3).
     pub(crate) fn purchase_influence(&self) -> i32 {
@@ -507,6 +500,33 @@ impl GameState {
     /// L'Influence d'interaction (Fortune clinquante, spec 058, Q3) : dépensée d'abord pour un
     /// achat d'interaction, perdue à la fin du tour.
     /// Spec 058 : les avantages du centre de ce tour.
+    /// Vrai en Coopération totale ou éclair (spec #267) : les compétences coopératives vont aux
+    /// alliés (Compendium, *Skill Tokens* S5).
+    pub(crate) fn is_cooperative(&self) -> bool {
+        self.scenario()
+            .is_some_and(|scenario| scenario.scoring() == crate::FinalScoring::Cooperative)
+    }
+
+    /// L'avantage du centre de `skill` que `player` peut prendre maintenant, et son propriétaire
+    /// (spec 058 en solo : le sien ; spec #267 en coopératif : celui d'un allié, jamais le sien).
+    pub(crate) fn center_advantage_for(
+        &self,
+        player: PlayerId,
+        skill: crate::Skill,
+    ) -> Option<(PlayerId, crate::CenterAdvantage)> {
+        let cooperative = self.is_cooperative();
+        self.players
+            .iter()
+            .enumerate()
+            .filter(|&(index, _)| (index == player.index()) != cooperative)
+            .find_map(|(index, p)| {
+                let advantage = p.center_advantages.iter().find(|advantage| {
+                    advantage.skill == skill && advantage.active && !advantage.used
+                })?;
+                Some((PlayerId(u8::try_from(index).ok()?), *advantage))
+            })
+    }
+
     pub fn center_advantages(&self, player: PlayerId) -> &[crate::CenterAdvantage] {
         self.player(player).map_or(&[], |p| &p.center_advantages)
     }

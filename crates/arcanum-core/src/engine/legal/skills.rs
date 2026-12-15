@@ -14,21 +14,33 @@ pub(super) fn skill_actions(state: &GameState, player: PlayerId) -> Vec<Action> 
     let in_combat = matches!(moment(p), Moment::Fighting(_));
     let time = p.combat_time(state.time_of_day);
     let mut actions = Vec::new();
+    // Spec 058 (Q2) : l'avantage d'Embrasure de la Source, au choix, un dé de base en plus ; en
+    // coopératif (spec #267), celui d'un allié.
+    actions.extend(
+        opening_dice(state, player, p)
+            .into_iter()
+            .map(|die| Action::UseSkill {
+                skill: Skill::SourceOpening,
+                option: 0,
+                unit: None,
+                target: Some(SkillTarget::Die(die)),
+            }),
+    );
+    // Spec #267 (D2) : Temps calme d'un allié, rendu au choix.
+    if state.is_cooperative()
+        && state
+            .center_advantage_for(player, Skill::CalmingTheWeather)
+            .is_some()
+    {
+        actions.push(Action::UseSkill {
+            skill: Skill::CalmingTheWeather,
+            option: 0,
+            unit: None,
+            target: None,
+        });
+    }
     for owned in &p.skills {
         let definition = owned.skill.definition();
-        // Spec 058 (Q2) : l'avantage d'Embrasure de la Source, au choix, un dé de base en plus.
-        if owned.skill == Skill::SourceOpening {
-            actions.extend(
-                opening_dice(state, p)
-                    .into_iter()
-                    .map(|die| Action::UseSkill {
-                        skill: Skill::SourceOpening,
-                        option: 0,
-                        unit: None,
-                        target: Some(SkillTarget::Die(die)),
-                    }),
-            );
-        }
         // Spec #194 (MKUE p. 12, 3.b) : en défense partielle, Motivation seule.
         if state.partial_defender(player) && !owned.skill.is_motivation() {
             continue;
@@ -92,17 +104,34 @@ pub(super) fn skill_actions(state: &GameState, player: PlayerId) -> Vec<Action> 
 /// sortes de points de côté que le moment permet (Compendium, *Universal Power* S1).
 pub(super) fn skill_sideways_plays(
     state: &GameState,
+    player: PlayerId,
     p: &PlayerState,
     card: CardId,
     kinds: &[SidewaysEffect],
 ) -> Vec<CardPlay> {
     let mut plays = Vec::new();
-    for owned in &p.skills {
-        let skill = owned.skill;
+    // Les compétences du joueur, puis le Rituel de guérison qu'un allié lui offre (spec #267).
+    let mut skills: Vec<(Skill, bool)> = p
+        .skills
+        .iter()
+        .map(|owned| {
+            (
+                owned.skill,
+                owned.state == SkillState::Ready
+                    && owned.skill.definition().effect == SkillEffect::Sideways,
+            )
+        })
+        .collect();
+    if !skills
+        .iter()
+        .any(|&(skill, _)| skill == Skill::RitualOfPain)
+    {
+        skills.push((Skill::RitualOfPain, false));
+    }
+    for (skill, ready_sideways) in skills {
         // Spec 058 : l'avantage du Rituel de guérison, au tour suivant.
-        let ready_sideways =
-            owned.state == SkillState::Ready && skill.definition().effect == SkillEffect::Sideways;
-        let advantage = skill == Skill::RitualOfPain && p.center_advantage(skill);
+        let advantage =
+            skill == Skill::RitualOfPain && state.center_advantage_for(player, skill).is_some();
         if !ready_sideways && !advantage {
             continue;
         }
@@ -244,8 +273,12 @@ pub(super) fn keep_die_action(p: &PlayerState) -> Option<Action> {
 /// Les dés que l'avantage d'Embrasure de la Source peut prendre en plus (Compendium, *SOURCE
 /// Opening* S4, S5) : un dé de couleur de base pas pris, pendant le tour de l'avantage, sauf après
 /// Magie inutile à +3.
-fn opening_dice(state: &GameState, p: &PlayerState) -> Vec<u8> {
-    if !p.center_advantage(Skill::SourceOpening) || p.source_dice_forbidden {
+fn opening_dice(state: &GameState, player: PlayerId, p: &PlayerState) -> Vec<u8> {
+    if state
+        .center_advantage_for(player, Skill::SourceOpening)
+        .is_none()
+        || p.source_dice_forbidden
+    {
         return Vec::new();
     }
     (0u8..)

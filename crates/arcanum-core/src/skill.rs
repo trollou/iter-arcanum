@@ -344,6 +344,17 @@ pub struct CenterAdvantage {
     pub used: bool,
 }
 
+/// Une compétence posée au centre, telle que la vue la montre (spec #267, public) : son
+/// propriétaire, la couleur de Surcharge de mana, et si le joueur de la vue peut la rendre
+/// maintenant.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CenterSkillView {
+    pub owner: crate::PlayerId,
+    pub skill: Skill,
+    pub color: Option<ManaColor>,
+    pub can_return: bool,
+}
+
 /// Une compétence gagnée, face visible devant le joueur, et son état.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct OwnedSkill {

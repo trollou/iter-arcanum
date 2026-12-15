@@ -86,3 +86,53 @@ fn cooperation_save_round_trip() {
     let reloaded = loaded.resume(seats(7)).expect("partie reprise");
     assert_eq!(reloaded.state(), posed.state());
 }
+
+// Spec #267, C18 — une compétence coopérative posée au centre, avantage ouvert compris, se
+// recharge à l'identique.
+#[test]
+fn cooperative_center_skill_round_trip() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak, Hero::Goldyx],
+        ..GameConfig::solo(5, Scenario::full_cooperation(), Hero::Arythea)
+    };
+    let original = GameRunner::new(config, seats(5));
+    let mut log = original.log().clone();
+    let owner = arcanum_core::PlayerId(0);
+    let skill = arcanum_core::Skill::RitualOfPain;
+    log.push(
+        0,
+        Event::SkillGained {
+            player: owner,
+            skill,
+        },
+    );
+    log.push(
+        0,
+        Event::SkillPlacedInCenter {
+            player: owner,
+            skill,
+            color: None,
+        },
+    );
+    let posed = GameRunner::resume(log, original.rng_positions(), seats(6)).expect("reprise");
+    let ally = arcanum_core::PlayerId(1);
+    assert!(
+        arcanum_core::view(posed.state(), ally)
+            .center_skills
+            .iter()
+            .any(|center| center.owner == owner && center.skill == skill)
+    );
+    let game =
+        SaveGame::from_runner(&posed, "2026-12-15T00:00:00+01:00").expect("partie commencée");
+    let path = save(dir.path(), "partie", &game).expect("sauvegarde écrite");
+    let reloaded = load(&path)
+        .expect("sauvegarde lue")
+        .resume(seats(7))
+        .expect("partie reprise");
+    assert_eq!(reloaded.state(), posed.state());
+    assert_eq!(
+        arcanum_core::view(reloaded.state(), ally).center_skills,
+        arcanum_core::view(posed.state(), ally).center_skills
+    );
+}

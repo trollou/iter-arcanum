@@ -112,8 +112,8 @@ pub use scenario::{
     PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
 pub use skill::{
-    CenterAdvantage, CommonSkillView, OwnedSkill, Skill, SkillDefinition, SkillEffect, SkillOption,
-    SkillState, SkillUsage, SkillView,
+    CenterAdvantage, CenterSkillView, CommonSkillView, OwnedSkill, Skill, SkillDefinition,
+    SkillEffect, SkillOption, SkillState, SkillUsage, SkillView,
 };
 pub use state::{GameState, ManaChoice, MaximalEffect, Meditation, Repetition};
 pub use tactic::{

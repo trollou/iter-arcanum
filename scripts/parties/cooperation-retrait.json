@@ -1935,12 +1935,13 @@
             "DarkPaths",
             "Polarization",
             "PowerOfPain",
-            "DarkFireMagic",
+            "RitualOfPain",
             "MotivationArythea",
             "HotSwordsmanship",
             "BurningPower",
             "DarkNegotiation",
-            "Invocation"
+            "Invocation",
+            "DarkFireMagic"
           ]
         }
       }
@@ -1958,8 +1959,9 @@
             "DoubleTime",
             "ResistanceBreak",
             "ShieldMastery",
-            "MotivationTovak",
-            "IDontGiveADamn"
+            "ManaOverload",
+            "IDontGiveADamn",
+            "MotivationTovak"
           ]
         }
       }

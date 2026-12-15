@@ -39,19 +39,16 @@ pub(in crate::engine) fn play_card_events(
     } = play
     {
         // L'avantage du Rituel de guérison se consomme ; la compétence reste au centre.
-        events.push(if *skill == Skill::RitualOfPain {
-            Event::CenterAdvantageUsed {
-                player,
-                skill: *skill,
-            }
+        if *skill == Skill::RitualOfPain {
+            events.extend(center_used_events(state, player, *skill));
         } else {
-            Event::SkillUsed {
+            events.push(Event::SkillUsed {
                 player,
                 skill: *skill,
                 option: *option,
                 effect: Effect::Nothing,
-            }
-        });
+            });
+        }
         if let Some(mana) = mana {
             events.extend(match mana.color {
                 ManaColor::Basic(color) => {
@@ -181,6 +178,7 @@ pub(in crate::engine) fn play_card_events(
         other => other,
     };
     played_events(
+        state,
         &mut events,
         &mut inventory,
         p,
@@ -376,6 +374,7 @@ pub(in crate::engine) fn play_card_events(
     {
         let target_effect = target.boosted_effect(bonus).ok_or(ActionError::NotLegal)?;
         played_events(
+            state,
             &mut events,
             &mut inventory,
             p,
@@ -593,6 +592,7 @@ pub(in crate::engine) fn repetition_play_events(
 /// Blessures qu'elle jette ou les cartes qu'elle fait piocher (spec 034).
 #[allow(clippy::too_many_arguments)]
 pub(super) fn played_events(
+    state: &GameState,
     events: &mut Vec<Event>,
     inventory: &mut Inventory,
     p: &PlayerState,
@@ -645,18 +645,12 @@ pub(super) fn played_events(
     // couleur qui donne elle-même des points (Compendium, *Mana Overload* S1 à S6).
     let mut played = effect.resolved();
     if let Some(color) = powered_color(card, &play)
-        && p.center_advantages.iter().any(|advantage| {
-            advantage.skill == Skill::ManaOverload
-                && advantage.active
-                && !advantage.used
-                && advantage.color == Some(ManaColor::Basic(color))
-        })
+        && state
+            .center_advantage_for(player, Skill::ManaOverload)
+            .is_some_and(|(_, advantage)| advantage.color == Some(ManaColor::Basic(color)))
         && played.with_bonus(MANA_OVERLOAD_BONUS) != played
     {
-        events.push(Event::CenterAdvantageUsed {
-            player,
-            skill: Skill::ManaOverload,
-        });
+        events.extend(center_used_events(state, player, Skill::ManaOverload));
         played = played.with_bonus(MANA_OVERLOAD_BONUS);
     }
     events.push(Event::CardPlayed {

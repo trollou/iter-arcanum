@@ -1155,6 +1155,27 @@ pub struct SkillsSection {
     pub pile: String,
     /// Dans l'ordre où elles ont été gagnées.
     pub skills: Vec<SkillLine>,
+    /// Spec #267 : les compétences coopératives de vos alliés, à leur rendre ; `None` sans elles.
+    pub offered: Option<OfferedSkills>,
+}
+
+/// La section « Offert par vos alliés » (spec #267, C16), sous les compétences du joueur.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfferedSkills {
+    /// « Offert par vos alliés ».
+    pub title: String,
+    pub lines: Vec<OfferedSkillLine>,
+}
+
+/// Une compétence posée au centre par un allié : « Rituel de guérison de Léa », et le bouton
+/// « Avantage de Rituel de guérison » quand le joueur peut la rendre maintenant.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct OfferedSkillLine {
+    pub skill: arcanum_core::Skill,
+    pub text: String,
+    /// Le texte de la compétence.
+    pub tooltip: String,
+    pub advantage: Option<EffectButton>,
 }
 
 /// Une compétence gagnée, déjà traduite.

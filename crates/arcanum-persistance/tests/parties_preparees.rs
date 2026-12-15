@@ -1545,6 +1545,33 @@ fn cooperation_order() -> (Vec<Event>, RngPositions) {
     (events, rngs.positions())
 }
 
+/// Spec #267 : l'ordre de `cooperation-ordre` (Léa, Max, fantôme, Sam), mais Léa n'a pas
+/// joué ; Léa a le Rituel de guérison et deux Blessures, Max Embrasure de la Source et une
+/// Blessure, Sam Marche en main.
+fn cooperation_skills() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = cooperation_three();
+    with_dummy_draw(&mut events, Planning);
+    shared_tactic(&mut events, &mut rngs, Rethink);
+    shared_play(&mut events, &mut rngs, |action| {
+        *action == Action::RethinkDiscard { cards: Vec::new() }
+    });
+    shared_tactic(&mut events, &mut rngs, GreatStart);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    with_hand(&mut events, SAM, &[card(March, 1)]);
+    for (player, skill, copies) in [
+        (LEA, arcanum_core::Skill::RitualOfPain, vec![1, 2]),
+        (MAX, arcanum_core::Skill::SourceOpening, vec![3]),
+    ] {
+        events.push(Event::SkillGained { player, skill });
+        events.push(Event::DuelWoundsTaken {
+            player,
+            wounds: copies.into_iter().map(wound).collect(),
+        });
+    }
+    (events, rngs.positions())
+}
+
 /// Spec #198 (C15, C37) : Coopération éclair à 2, Léa (Arythea) et Sam (Tovak) ; Léa Lève-tôt,
 /// Sam Planification, le fantôme Départ flamboyant (5, le dernier) ; son deck posé vide, il
 /// annonce la fin de la manche à son tour ; Léa joue son dernier tour : celui de Sam attend, et
@@ -4101,6 +4128,18 @@ fn prepared() -> Vec<Prepared> {
                         arcanum_core::TurnSeat::Player(SAM),
                     ]
                 );
+            },
+        },
+        Prepared {
+            // Spec #267 (C16, C17) : Léa pose le Rituel de guérison, Max le rend.
+            name: "cooperation-competences",
+            rngs: Some(cooperation_skills().1),
+            events: cooperation_skills().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.skills(LEA).len(), 1);
+                assert_eq!(state.skills(MAX).len(), 1);
             },
         },
         Prepared {

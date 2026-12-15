@@ -679,6 +679,30 @@ impl IterArcanumApp {
                         });
                         ui.add_space(2.0);
                     }
+                    // Spec #267 (C16) : les compétences coopératives de vos alliés, à rendre.
+                    if let Some(offered) = &section.offered {
+                        ui.strong(&offered.title);
+                        for line in &offered.lines {
+                            let response = card_frame().inner_margin(4.0).show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                ui.spacing_mut().item_spacing.y = 2.0;
+                                ui.add(
+                                    egui::Label::new(egui::RichText::new(&line.text).strong())
+                                        .wrap(),
+                                );
+                                self.effect_buttons(ui, line.advantage.as_slice())
+                            });
+                            clicked = response.inner.or(clicked);
+                            let catalog = &self.catalog;
+                            response.response.on_hover_ui(|ui| {
+                                ui.set_max_width(320.0);
+                                for text in line.tooltip.lines() {
+                                    marked_label(ui, text, egui::RichText::new, catalog);
+                                }
+                            });
+                            ui.add_space(2.0);
+                        }
+                    }
                 });
         });
         clicked

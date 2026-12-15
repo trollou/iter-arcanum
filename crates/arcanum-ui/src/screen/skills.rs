@@ -28,6 +28,12 @@ fn skill_tooltip(skill: Skill, catalog: &Catalog) -> String {
     )
 }
 
+/// Coopération totale ou éclair (spec #267) : les coopératives vont aux alliés.
+fn is_cooperative(view: &PlayerView) -> bool {
+    view.scenario
+        .is_some_and(|scenario| scenario.scoring() == arcanum_core::FinalScoring::Cooperative)
+}
+
 /// L'état qui grise la compétence, `None` quand elle est prête, ou au centre avec son avantage à
 /// prendre ce tour (spec 058, C37).
 fn state_text(owned: &SkillView, view: &PlayerView, catalog: &Catalog) -> Option<String> {
@@ -36,6 +42,8 @@ fn state_text(owned: &SkillView, view: &PlayerView, catalog: &Catalog) -> Option
     }
     match owned.state {
         SkillState::Flipped => Some(catalog.text("skill.flipped")),
+        // Spec #267, C17 : en coopératif, elle attend un allié, jamais le propriétaire.
+        SkillState::InCenter if is_cooperative(view) => Some(catalog.text("skill.in_center_ally")),
         // Spec 058, C37 : posée au centre, son avantage au tour suivant.
         SkillState::InCenter
             if view.center_advantages.iter().any(|advantage| {
@@ -429,10 +437,13 @@ pub(super) fn skill_target_prompt(
         SkillTargeting::Target(choice) => {
             let found = targeted_uses(legal_actions, choice.skill, choice.option);
             let name = catalog.text(&choice.skill.label_key());
-            let in_center = view
-                .skills
-                .iter()
-                .any(|owned| owned.skill == choice.skill && owned.state == SkillState::InCenter);
+            let in_center =
+                view.skills.iter().any(|owned| {
+                    owned.skill == choice.skill && owned.state == SkillState::InCenter
+                }) || view
+                    .center_skills
+                    .iter()
+                    .any(|center| center.skill == choice.skill && center.can_return);
             let mut key = "skill.choose_space";
             let mut payments = Vec::new();
             for (index, _, target) in &found {
@@ -529,16 +540,94 @@ pub(super) fn keep_die_button(legal_actions: &[Action], catalog: &Catalog) -> Op
         })
 }
 
+/// Spec #267 (C16) : les compétences d'un allié au centre.
+fn offered_skills(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<OfferedSkills> {
+    let lines: Vec<OfferedSkillLine> = view
+        .center_skills
+        .iter()
+        .filter(|center| center.owner != view.player)
+        .map(|center| {
+            let skill = center.skill;
+            let text = catalog.format(
+                "skill.center_of",
+                &[
+                    ("skill", &catalog.text(&skill.label_key())),
+                    ("player", &display_name(view, center.owner, catalog)),
+                ],
+            );
+            OfferedSkillLine {
+                skill,
+                text,
+                tooltip: skill_tooltip(skill, catalog),
+                advantage: center
+                    .can_return
+                    .then(|| ally_advantage(skill, legal_actions, catalog))
+                    .flatten(),
+            }
+        })
+        .collect();
+    (!lines.is_empty()).then(|| OfferedSkills {
+        title: catalog.text("skill.offered_title"),
+        lines,
+    })
+}
+
+/// Le bouton « Avantage de … » d'une compétence d'un allié : la Blessure de côté du Rituel, ou
+/// l'action de compétence (dé d'Embrasure, Temps calme) ; rien pour Surcharge de mana, d'office.
+fn ally_advantage(
+    skill: Skill,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<EffectButton> {
+    let sideways = sideways_uses(legal_actions, skill, 0);
+    let command = if !sideways.is_empty() {
+        sideways_command(&sideways, skill, 0)
+    } else {
+        let option = legal_actions.iter().find_map(|action| match action {
+            Action::UseSkill {
+                skill: used,
+                option,
+                ..
+            } if *used == skill => Some(*option),
+            _ => None,
+        })?;
+        match targeted_uses(legal_actions, skill, option).as_slice() {
+            [] => None,
+            [(index, _, _)] => Some(Command::Play(*index)),
+            _ => Some(Command::ChooseSkillTarget(SkillChoice {
+                skill,
+                option,
+                card: None,
+            })),
+        }
+    }?;
+    let text = advantage_text(skill, catalog);
+    Some(EffectButton {
+        condition: None,
+        face: EffectFace::Text(text.clone()),
+        mark: None,
+        color: None,
+        command: Some(command),
+        tooltip: text,
+    })
+}
+
 /// La section Compétences, avec au moins une compétence gagnée (C26).
 pub(super) fn skills_section(
     view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
 ) -> Option<SkillsSection> {
-    if view.skills.is_empty() {
+    let offered = offered_skills(view, legal_actions, catalog);
+    if view.skills.is_empty() && offered.is_none() {
         return None;
     }
     Some(SkillsSection {
+        offered,
         title: catalog.text("skill.title"),
         pile: catalog.format(
             "skill.pile",
