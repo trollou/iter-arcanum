@@ -1147,7 +1147,8 @@
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
     "extra": "Tour supplémentaire",
-    "skipped": "{name} passe son tour (défense complète)"
+    "skipped": "{name} passe son tour (défense complète)",
+    "skipped_assault": "{name} passe son tour (assaut coopératif)"
   },
   "round": {
     "announce": {

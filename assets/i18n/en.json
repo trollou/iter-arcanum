@@ -1147,7 +1147,8 @@
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
     "extra": "Extra turn",
-    "skipped": "{name} skips this turn (full defense)"
+    "skipped": "{name} skips this turn (full defense)",
+    "skipped_assault": "{name} skips this turn (cooperative assault)"
   },
   "round": {
     "announce": {

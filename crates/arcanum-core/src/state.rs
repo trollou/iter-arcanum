@@ -1077,6 +1077,12 @@ impl GameState {
             .and_then(|p| p.round_order_flip)
     }
 
+    /// Bug #276 : la cause du dernier retournement du jeton d'ordre du tour de `player`, même
+    /// remis face visible depuis (l'annonce du tour passé).
+    pub fn last_round_order_flip(&self, player: PlayerId) -> Option<crate::RoundOrderFlip> {
+        self.player(player).and_then(|p| p.round_order_flip)
+    }
+
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition.
     pub fn cooperative_refusal(&self) -> Option<PlayerId> {
         self.cooperative_refusal
