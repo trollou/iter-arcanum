@@ -139,6 +139,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Niveau : armure, limite de main, jeton de commandement | p. 3 *Player Area* ; p. 11 *End of the Turn*, 6.a ; scans `misc/level_token_*.png` | [035](../specs/035-gloire-et-niveaux.md) |
 | Compétences : types, gain aux niveaux pairs, offre commune | p. 3 *Pile of Skill tokens* ; p. 4, 2.g ; p. 5 *Using Skills* ; p. 11 *End of the Turn*, 6.b ; texte : `cartes/heros-et-competences.md` ; FAQ p2, p3 ; Compendium, *Skill Tokens* | [051](../specs/051-competences.md) (mécanisme, premier lot), [058](../specs/058-competences-second-lot.md) (second lot), [#20](../specs/issue-20-obtention-des-cartes.md) (fenêtre du niveau pair) |
 | Compétences en solo (coopérative gardée, celles du joueur fantôme) | p. 15 *Skills in a Solo Game* ; Compendium, *Skill Tokens* S5 | [051](../specs/051-competences.md), [061](../specs/061-joueur-fantome.md) |
+| Compétences coopératives en coopératif (rendues par un allié) | p. 3 *Pile of Skill tokens* ; p. 5 *Using Skills* 4.b ; p. 6, 2.c ; Compendium, *Skill Tokens* S4 à S6 | [#267](../specs/issue-267-competences-cooperatives.md) |
 
 ## Unités, interaction, sites
 

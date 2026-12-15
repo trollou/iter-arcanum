@@ -34,6 +34,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Competitive / cooperative interactive Skill | Compétence compétitive / coopérative | `Skill::is_cooperative` (spec 051) |
 | Put (a Skill token) in the center | Poser (une compétence) au centre | `SkillState::InCenter` (spec 058) |
 | Secondary advantage (of an interactive Skill) | Avantage différé | `CenterAdvantage` (spec 058) |
+| Return (a Skill token to its owner) | Rendre (une compétence) | `CenterAdvantageUsed` par un allié (spec #267) |
 | Opposite color (mana token diagram) | Couleur opposée | `ManaColor::opposite` (spec 058) |
 | Command token of Bonds of Loyalty | Jeton de Loyauté | `PlayerState::bonds_unit` (spec 058) |
 | Unit | Unité | `Unit` |
