@@ -1776,6 +1776,12 @@ fn competitive_cooperative() -> (Vec<Event>, RngPositions) {
             arcanum_core::EnemyColor::Brown,
         ],
     );
+    // La cité verte des Conquêtes (le royaume 6 est bleu dans `shared_city`).
+    for event in &mut events {
+        if let Event::CityPlaced { color, .. } = event {
+            *color = arcanum_core::BasicColor::Green;
+        }
+    }
     for (player, hex) in [(LEA, NEAR_CITY), (SAM, COOP_SAM_HEX)] {
         events.push(Event::HeroFigurePlaced { player, hex });
     }
