@@ -105,13 +105,16 @@ fn ally_button_opens_the_choice() {
     let choices: Vec<Command> = offered
         .lines
         .iter()
-        .map(|l| l.advantage.as_ref().unwrap().command.clone().unwrap())
+        .map(|l| l.advantage.as_ref().unwrap().command.unwrap())
         .collect();
     let Command::ChooseSkillTarget(ritual) = choices[0] else {
         panic!("choix de la carte");
     };
     let card = screen_in(&state, SAM, &ScreenMode::ChoosingSkillTarget(ritual));
-    assert!(card.discard_prompt.is_some(), "bandeau du choix de la carte");
+    assert!(
+        card.discard_prompt.is_some(),
+        "bandeau du choix de la carte"
+    );
     let Command::ChooseSkillTarget(source) = choices[1] else {
         panic!("choix du dé");
     };
@@ -127,7 +130,11 @@ fn ally_button_opens_the_choice() {
 fn owner_has_no_offer_for_own_skill() {
     let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
     let screen = screen_in(&state, LEA, &ScreenMode::Normal);
-    assert!(screen.skills.is_none_or(|section| section.offered.is_none()));
+    assert!(
+        screen
+            .skills
+            .is_none_or(|section| section.offered.is_none())
+    );
     let none = screen_in(&three_at_lea(), SAM, &ScreenMode::Normal);
     assert!(none.skills.is_none());
 }
