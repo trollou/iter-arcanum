@@ -85,7 +85,7 @@ fn ally_center_skill_buttons() {
     );
     for (line, label) in offered.lines.iter().zip([
         "Avantage de Rituel de guérison",
-        "Avantage de Embrasure de la Source",
+        "Avantage d'Embrasure de la Source",
     ]) {
         let button = line.advantage.as_ref().expect("le bouton");
         assert_eq!(button.tooltip, label);
@@ -120,7 +120,7 @@ fn ally_button_opens_the_choice() {
     };
     let die = screen_in(&state, SAM, &ScreenMode::ChoosingSkillTarget(source));
     let prompt = die.mana_prompt.expect("bandeau du dé");
-    assert!(prompt.text.starts_with("Avantage de"), "{}", prompt.text);
+    assert!(prompt.text.starts_with("Avantage d"), "{}", prompt.text);
     assert!(!die.source.dice.is_empty());
 }
 
