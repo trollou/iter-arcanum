@@ -529,16 +529,28 @@ pub(super) fn keep_die_button(legal_actions: &[Action], catalog: &Catalog) -> Op
         })
 }
 
+/// Spec #267 (C16) : les compétences d'un allié au centre.
+fn offered_skills(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<OfferedSkills> {
+    let _ = (view, legal_actions, catalog);
+    None
+}
+
 /// La section Compétences, avec au moins une compétence gagnée (C26).
 pub(super) fn skills_section(
     view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
 ) -> Option<SkillsSection> {
-    if view.skills.is_empty() {
+    let offered = offered_skills(view, legal_actions, catalog);
+    if view.skills.is_empty() && offered.is_none() {
         return None;
     }
     Some(SkillsSection {
+        offered,
         title: catalog.text("skill.title"),
         pile: catalog.format(
             "skill.pile",
