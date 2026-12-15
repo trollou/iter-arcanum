@@ -191,6 +191,8 @@ pub struct PlayerView {
     /// clinquante), plus de dé de la Source ce tour (Magie inutile à +3), l'unité sous le jeton
     /// de Loyauté sans faille.
     pub center_advantages: Vec<crate::CenterAdvantage>,
+    /// Spec #267, public : les compétences au centre de tous les joueurs.
+    pub center_skills: Vec<crate::CenterSkillView>,
     pub interaction_influence: u32,
     pub source_dice_forbidden: bool,
     pub bonds_unit: Option<crate::UnitCard>,
@@ -644,6 +646,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         kept_die: state.kept_die(player),
         skills: skill_views(state, player),
         center_advantages: state.center_advantages(player).to_vec(),
+        center_skills: Vec::new(),
         interaction_influence: state.interaction_influence(player),
         source_dice_forbidden: state.source_dice_forbidden(player),
         bonds_unit: state.bonds_unit(player),
