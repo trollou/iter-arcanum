@@ -1,6 +1,6 @@
 # #277 — Ergonomie du combat contre les monstres
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-16)
 - Issue : #277 (milestone v0.5.0)
 - Dépend de : 031 et 070 (déroulé et écran du combat), #130 (barre des étapes, panneau en cours), 042 (unités,
   assignation des dégâts), #98 (vol de la carte jouée), 081 (son), #156 (tutoriel, bulles 2.x), #252 (combat entre
@@ -14,7 +14,8 @@
   l'issue) : barre d'action en bas, étapes cliquables en plus du bouton principal, pas de « (facultative) »,
   assignation pas à pas par des boutons qui disent leur conséquence, « Fin du combat » mis en avant sans fin
   automatique.
-- Maquette : aucune (schéma ci-dessous ; voir Questions ouvertes, Q3).
+- Maquette : aucune, le schéma ci-dessous suffit (décision Q3) ; le fil 2 capture la barre dès sa première étape d'écran
+  et la montre avant de poursuivre.
 - Implémentation en **trois fils** successifs sur la même branche (Effort High) :
   **fil 1** moteur et vue (C1 à C11) ; **fil 2** barre d'action, étapes, bouton principal, ciblage, raccourci,
   tutoriel (C12 à C25) ; **fil 3** assignation, dégâts montrés, son, victoire, retouches, parties préparées,
@@ -37,7 +38,7 @@ Aucune règle nouvelle. Les renvois utiles :
   l'ordre ne change pas, l'attaque est toujours déclarée (`AttackDeclared`) avant sa première carte. Quand une seule
   déclaration est possible, le moteur la fait lui-même, avec la première action qui en a besoin (C1 à C7).
 - **Une seule cible pour une parade** (MKUE p. 9, *Block Phase* 3) : de même, quand une seule parade peut être
-  déclarée, la première carte de Parade la déclare (C4 ; à confirmer, Q2).
+  déclarée, la première carte de Parade la déclare (C4, décision Q2).
 - **Pas de réserve de points** (MKUE p. 9, *Ranged and Siege Attack Phase* 8 ; *Block Phase* 10) : inchangé. Une carte
   d'Attaque ne se joue toujours que dans une attaque ; avec plusieurs cibles possibles, il faut d'abord en choisir
   (C6, spec 031 C10 et C15 restreints à ce cas).
@@ -61,7 +62,7 @@ termes d'interface (spec #252).
   compétence, conversion de Mouvement) devient légale ; décidée, elle produit d'abord l'`AttackDeclared` de cette
   déclaration, puis ses propres événements. Une action déjà légale sans l'attaque (Concentration de base, qui donne
   du mana) n'ouvre rien. `ResolveAttack` n'est jamais rendue légale ainsi (une attaque vide ne se valide pas).
-  Même règle pour la parade avec exactement une action `DeclareBlock` légale (Q2). Les actions `DeclareAttack` et
+  Même règle pour la parade avec exactement une action `DeclareBlock` légale (décision Q2). Les actions `DeclareAttack` et
   `DeclareBlock` restent légales : un joueur automatique peut toujours déclarer d'abord.
 - Aucun événement ni action nouveaux : le format des sauvegardes ne change pas (elles rejouent des événements).
 
@@ -112,7 +113,7 @@ Aucune action ni aucun événement nouveaux. Ce qui change dans la légalité :
 | Action | Validation (refusée si…) | Événements produits |
 |---|---|---|
 | Une action qui ne serait légale qu'avec une attaque en cours, sans attaque ni parade en cours | plus d'une `DeclareAttack` légale, ou aucune ; refusée même avec l'attaque déclarée ; combat entre joueurs ; `ResolveAttack` | `AttackDeclared { targets }` de la seule déclaration légale, puis ceux de l'action |
-| Une action qui ne serait légale qu'avec une parade en cours, sans attaque ni parade en cours (Q2) | plus d'une `DeclareBlock` légale, ou aucune ; refusée même avec la parade déclarée ; `ResolveBlock` | `BlockDeclared { target }`, puis ceux de l'action |
+| Une action qui ne serait légale qu'avec une parade en cours, sans attaque ni parade en cours (décision Q2) | plus d'une `DeclareBlock` légale, ou aucune ; refusée même avec la parade déclarée ; `ResolveBlock` | `BlockDeclared { target }`, puis ceux de l'action |
 
 Aucun point de non-retour nouveau : l'action et sa déclaration s'annulent ensemble (un seul retour en arrière).
 
@@ -136,7 +137,7 @@ attaque 3, fortifiés, gloire 2) sur la colline.
 - **C4** — Contre les Rôdeurs seuls, en phase de parade : Rage, option Parade 2, est légale et produit
   `BlockDeclared { target: Rôdeurs }` puis la carte ; la parade en cours compte 2. Avec deux ennemis dont un déjà
   paré, la première Parade vise l'autre. (`playing_a_block_card_opens_the_block_on_the_only_attacker`) — MKUE p. 9,
-  *Block Phase* 3 (selon Q2)
+  *Block Phase* 3 (décision Q2)
 - **C5** — La capacité « Attaque ou Parade 2 » des Paysans (partie `unites`), option Attaque, ouvre l'attaque contre
   les Rôdeurs seuls, comme une carte. (`unit_ability_opens_the_attack`) — spec 042
 - **C6** — Contre les Rôdeurs et les Creuseurs, aucune carte d'Attaque n'est légale sans attaque déclarée : trois
@@ -218,7 +219,7 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
   s'affiche dans la barre d'action, à la place de la consigne, et non plus au-dessus d'elle ; la barre garde une
   hauteur fixe. Vérification à l'œil (partie `combat-deux-ennemis`, Concentration renforcée) — #C7
 - **C24** — Tutoriel (spec #156) : la bulle 2.11 (« Attaquez les Chevaucheurs de loups ») est fondue dans la 2.12 (jouer
-  la Rage renforcée ouvre l'attaque) ; selon Q2, la 2.5 (« Parez leur attaque… ») dans la 2.6, son texte sur Vif repris.
+  la Rage renforcée ouvre l'attaque) ; la 2.5 (« Parez leur attaque… ») dans la 2.6 (décision Q2), son texte sur Vif repris.
   Le parcours du tutoriel par l'écran va jusqu'au bout. (`tutorial_played_through_the_screen_reaches_the_end`,
   existant, et ses cibles de bulles) — P5
 - **C25** — L'explication de la phase à distance finit par « Rien à faire ? Passez à la parade. » (au lieu de « à la
@@ -245,7 +246,8 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
   carte jouée (spec #98, `card_flight.rs`), animations actives seulement : fonction pure testée seule.
   (`wounds_fly_from_the_enemy_to_the_hand`) — P7
 - **C32** — Son de coup : un repère nouveau `Cue::Hit` joue sur `WoundsTaken` et `DamageAssignedToUnit` (un ennemi
-  frappe), à la place de `Cue::Wound`, qui reste pour `WoundFromCard` et `UnitWounded`. Le fichier
+  frappe), **en plus** de `Cue::Wound`, qui reste joué pour les Blessures comme aujourd'hui (décision Q4) : le coup
+  d'abord, la Blessure ensuite. Le fichier
   `assets/sounds/effects/hit.ogg` (CC0, CC BY ou CC BY-SA, ligne dans `LICENSES.md`, ~-16 LUFS) est choisi par Mathieu
   à l'oreille sur une planche d'écoute (`scripts/sons/`). (`enemy_hit_plays_the_hit_cue`, test `audio.rs`) — P7
 - **C33** — Victoire : quand le dernier ennemi tombe, la consigne devient « Tous les ennemis sont vaincus : +2 Gloire,
@@ -272,7 +274,7 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
 - **L1** — Ennemi doublement fortifié en phase à distance : aucune `DeclareAttack` légale, rien ne s'ouvre ; le
   bouton principal est « Passer à la parade » (spec 043, ennemi non ciblable).
 - **L2** — Combat entre joueurs : l'ouverture implicite ne s'y applique pas (actions de duel à part, spec #194) ; son
-  écran ne change pas dans cette spec (Q1).
+  écran ne change pas dans cette spec (issue #284).
 - **L3** — Invocateurs en attente (`summons_held`, issue #8) : seules la Bannière de terreur et « Laisser invoquer »
   sont légales, rien ne s'ouvre.
 - **L4** — Retour en arrière impossible (point de non-retour juste avant) : changer de cibles (C19) passe par un retour
@@ -340,11 +342,11 @@ Clés nouvelles ou dont la valeur change (fr / en) :
 | `combat.taken.unit_destroyed` | {enemy} : {unit} détruite | {enemy}: {unit} destroyed | C29 |
 | `combat.taken.knocked_out` | Assommé : {count} carte(s) défaussée(s) | Knocked out: {count} card(s) discarded | C29 |
 | `tutorial.explain.combat_ranged` (fin de la valeur) | … Rien à faire ? Passez à la parade. | … Nothing to do? Move on to blocking. | C25 |
-| `tutorial.step.s2_12`, `s2_6` (valeurs, selon Q2) | reprennent ce que disaient 2.11 et 2.5 | idem | C24 |
+| `tutorial.step.s2_12`, `s2_6` (valeurs) | reprennent ce que disaient 2.11 et 2.5 | idem | C24 |
 
 Clés retirées (plus d'appel) : `combat.next_phase` (« Phase suivante »), `combat.end` (« Terminer le combat »),
 `combat.attack` (« Attaquer »), `combat.target` (« Cibler »), `damage.to_unit` (« Sur {name} (armure {armor}) »),
-`damage.to_hero` (« Sur le héros ») ; `tutorial.step.s2_11` et, selon Q2, `s2_5`.
+`damage.to_hero` (« Sur le héros ») ; `tutorial.step.s2_11` et `s2_5`.
 
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `combat.resolve_attack` (« Valider l'attaque »),
 `combat.resolve_block` (« Valider la parade »), `combat.cancel` (« Annuler »), `combat.call_summons` (« Laisser
@@ -424,19 +426,13 @@ le panneau du héros). Pas de flèche.
 
 - La carte d'ennemi plus grande ou centrée (#C10), à revoir une fois la barre posée.
 - Les deux clics « Défier » puis « Engager » sur le plateau.
-- La barre d'action dans le combat entre joueurs (Q1).
+- La barre d'action dans le combat entre joueurs : issue #284 (décision Q1).
 
 ## Questions ouvertes
 
-- **Q1. Combat entre joueurs.** Décision Q1 (a) de l'issue : barre d'action en bas pour les deux combats, « dans cette
-  spec ou une issue qui la suit ». Proposition : **une issue qui suit** (Feature, v0.5.0, à son Rank), qui reprend la
-  barre de cette spec dans `app/duel.rs` et revient sur la décision Q2 de la spec #252. Cette spec a déjà trois fils ;
-  le duel en ajouterait un quatrième, sur un autre écran.
-- **Q2. Parade ouverte par la carte.** L'issue ne retire que « Attaquer ». Proposition : **la même règle pour la
-  parade** (C4, C24) : contre un seul ennemi à parer, la première carte de Parade ouvre la parade, et « Parer » ne reste
-  que sur les cartes quand plusieurs ennemis peuvent l'être. Même mécanisme moteur, un clic de moins à chaque parade ;
-  la bulle 2.5 du tutoriel se fond dans la 2.6.
-- **Q3. Maquette.** Proposition : **pas de maquette de code** ; le schéma ci-dessus suffit, le fil 2 capture la barre
-  dès sa première étape d'écran et la montre avant de poursuivre.
-- **Q4. Son de coup** (C32) : proposition, `Cue::Hit` **remplace** `Cue::Wound` quand un ennemi frappe (un seul son
-  par coup) ; `wound.ogg` reste pour les Blessures venues d'une carte.
+Aucune. Décisions de Mathieu (2026-12-16) :
+
+- **Q1** : la barre d'action du combat entre joueurs fera l'objet d'une issue qui suit, #284 (v0.5.0, dépend de #277).
+- **Q2** : la parade s'ouvre aussi par sa première carte contre un seul ennemi à parer (C4, C24).
+- **Q3** : pas de maquette de code.
+- **Q4** : le son des Blessures est gardé ; le son de coup s'y ajoute (C32).
