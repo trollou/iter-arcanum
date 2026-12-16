@@ -1075,6 +1075,7 @@ Scenario:
   blitz: BlitzRule
   player_combat: bool
   team: bool
+  cooperative_assault: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed

@@ -58,9 +58,32 @@ fn round_trip(runner: &GameRunner) {
 // C30 — spec 024 (sauvegarde) ; spec #52, C12 (empreinte du format).
 #[test]
 fn cooperative_assault_save_round_trip() {
+    assault_round_trip(Scenario::full_cooperation());
+}
+
+// C11 de la spec #274 : le même parcours en Conquête éclair avec l'option, qui se recharge avec.
+#[test]
+fn competitive_cooperative_assault_save() {
+    let scenario = Scenario::blitz_conquest().with_cooperative_assault();
+    assault_round_trip(scenario);
     let config = GameConfig {
         heroes: vec![Hero::Arythea, Hero::Tovak],
-        ..GameConfig::solo(5, Scenario::full_cooperation(), Hero::Arythea)
+        ..GameConfig::solo(5, scenario, Hero::Arythea)
+    };
+    let runner = GameRunner::new(config, seats(5));
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = SaveGame::from_runner(&runner, "2026-12-15T00:00:00+01:00").expect("partie");
+    let path = save(dir.path(), "partie", &game).expect("sauvegarde écrite");
+    let loaded = load(&path).expect("sauvegarde lue");
+    let reloaded = loaded.resume(seats(7)).expect("partie reprise");
+    let scenario = reloaded.state().scenario().expect("scénario");
+    assert!(scenario.cooperative_assault_allowed());
+}
+
+fn assault_round_trip(scenario: Scenario) {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak],
+        ..GameConfig::solo(5, scenario, Hero::Arythea)
     };
     let mut original = GameRunner::new(config, seats(5));
     for _ in 0..10 {

@@ -144,6 +144,8 @@ pub enum Command {
     ChooseStep(crate::NewGameStep),
     /// Spec 061 : coche ou décoche le joueur fantôme.
     ToggleDummy,
+    /// Spec #274 : coche ou décoche l'assaut coopératif de cité (étape Options, Conquête).
+    ToggleCooperativeAssault,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
     /// Spec #156 : « Suivant » d'une bulle, ou « Terminer le tutoriel » sur la dernière.

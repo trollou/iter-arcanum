@@ -1646,14 +1646,16 @@ const COOP_MAX_HEX: Hex = Hex::new(5, -6);
 /// Spec #197 : la cité bleue niveau 5 (royaume 6) en A + B, ses défenseurs du dessus des piles
 /// Violet, Violet et White, face visible.
 fn cooperative_city(events: &mut Vec<Event>) {
-    events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 5));
+    use arcanum_core::EnemyColor::{Violet, White};
+    cooperative_city_of(events, 5, &[Violet, Violet, White]);
+}
+
+/// `cooperative_city`, de ce niveau et de ces défenseurs (spec #274 : la cité verte de la Conquête).
+fn cooperative_city_of(events: &mut Vec<Event>, level: u8, defenders: &[arcanum_core::EnemyColor]) {
+    events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, level));
     let mut state = events.iter().fold(GameState::default(), apply);
     let mut tokens = Vec::new();
-    for color in [
-        arcanum_core::EnemyColor::Violet,
-        arcanum_core::EnemyColor::Violet,
-        arcanum_core::EnemyColor::White,
-    ] {
+    for &color in defenders {
         let token = state.enemy_pile(color)[0];
         let placed = Event::DefenderPlaced { token, hex: CITY };
         state = apply(state, &placed);
@@ -1744,6 +1746,47 @@ fn cooperative_accepted() -> (Vec<Event>, GameRngs) {
         Action::AnswerCooperativeAssault { accept: true },
     );
     (events, rngs)
+}
+
+/// Spec #274 : Conquête éclair à 2 avec l'option, Léa (Arythea) et Sam (Tovak), Léa la première ;
+/// la cité de niveau 3 aux défenseurs Gris, Gris, Brun ; Léa et Sam voisins ; mains comme
+/// `cooperative_accepted` : au tour de Léa, avant toute proposition.
+fn competitive_cooperative() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::blitz_conquest().with_cooperative_assault(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    let hand = [
+        card(March, 1),
+        card(March, 2),
+        card(Rage, 1),
+        card(Determination, 1),
+        card(Stamina, 1),
+    ];
+    with_hand(&mut events, LEA, &hand);
+    with_hand(&mut events, SAM, &hand);
+    cooperative_city_of(
+        &mut events,
+        3,
+        &[
+            arcanum_core::EnemyColor::Grey,
+            arcanum_core::EnemyColor::Grey,
+            arcanum_core::EnemyColor::Brown,
+        ],
+    );
+    // La cité verte des Conquêtes (le royaume 6 est bleu dans `shared_city`).
+    for event in &mut events {
+        if let Event::CityPlaced { color, .. } = event {
+            *color = arcanum_core::BasicColor::Green;
+        }
+    }
+    for (player, hex) in [(LEA, NEAR_CITY), (SAM, COOP_SAM_HEX)] {
+        events.push(Event::HeroFigurePlaced { player, hex });
+    }
+    shared_tactics_with_first(&mut events, &mut rngs, LEA);
+    (events, rngs.positions())
 }
 
 /// Le participant en cours entre dans la cité par Marche et engage le combat ; sa part vaincue,
@@ -4187,6 +4230,26 @@ fn prepared() -> Vec<Prepared> {
                     .cooperative_assault_offer
                     .expect("l'offre de Max");
                 assert_eq!((offer.defenders, offer.partners), (3, vec![SAM, LEA]));
+            },
+        },
+        Prepared {
+            // Spec #274 (C5, C16) : Conquête éclair avec l'option, au tour de Léa, voisine de la
+            // cité comme Sam.
+            name: "assaut-cooperatif-conquete-eclair",
+            rngs: Some(competitive_cooperative().1),
+            events: competitive_cooperative().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let offer = view(state, LEA)
+                    .cooperative_assault_offer
+                    .expect("l'offre de Léa");
+                assert_eq!((offer.defenders, offer.partners), (3, vec![SAM]));
+                assert!(
+                    state
+                        .scenario()
+                        .is_some_and(|scenario| scenario.cooperative_assault_allowed())
+                );
             },
         },
         Prepared {

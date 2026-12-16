@@ -7,7 +7,7 @@ mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
 
-use arcanum_core::{Action, GameState, PlayerId, UndoStatus, legal_actions, view};
+use arcanum_core::{Action, GameState, PlayerId, Scenario, UndoStatus, legal_actions, view};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode, ScreenPhase, combat_screen,
@@ -86,6 +86,22 @@ fn propose_button_when_offered() {
     // Une proposition faite, le bouton n'est plus là.
     let state = act(&state, propose(&[(MAX, 1), (SAM, 1), (LEA, 1)]));
     assert!(!labels(&screen_of(&state, MAX)).contains(&"Proposer un assaut coopératif".into()));
+}
+
+// C16 de la spec #274 — le bouton en Conquête éclair avec l'option ; rien sans elle.
+#[test]
+fn propose_button_in_competitive_game() {
+    let state = conquest(Scenario::blitz_conquest().with_cooperative_assault(), 2, 3);
+    let banner = screen_of(&state, LEA)
+        .cooperative
+        .expect("bandeau de l'assaut coopératif");
+    assert_eq!(banner.buttons[0].label, "Proposer un assaut coopératif");
+    assert_eq!(
+        banner.buttons[0].command,
+        Some(Command::OpenCooperativeProposal)
+    );
+    let state = conquest(Scenario::blitz_conquest(), 2, 3);
+    assert!(screen_of(&state, LEA).cooperative.is_none());
 }
 
 // C32 — la fenêtre : « Vous », puis les partenaires avec « Inviter » ; un compteur chacun ;

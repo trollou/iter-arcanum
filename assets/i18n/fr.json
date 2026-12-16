@@ -1501,7 +1501,9 @@
       "dummy_hero": "Héros du joueur fantôme",
       "dummy_hero_random": "Au hasard",
       "dummy_required": "Ce scénario se joue avec le joueur fantôme.",
-      "no_dummy_several": "Pas de joueur fantôme à plusieurs."
+      "no_dummy_several": "Pas de joueur fantôme à plusieurs.",
+      "cooperative_assault": "Assaut coopératif de cité",
+      "cooperative_assault_help": "Les joueurs voisins d'une cité peuvent l'attaquer ensemble : chacun combat sa part des défenseurs, garde ses Boucliers et sa Gloire. Les invités qui acceptent jouent leur prochain tour d'avance."
     },
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",
@@ -1518,6 +1520,7 @@
     "several_only": "Ce scénario se joue de 2 à 4 joueurs.",
     "cooperative_only": "Ce scénario se joue à 2 ou 3 joueurs.",
     "recap_players": "{scenario} · {count} joueurs",
+    "recap_players_cooperative": "{scenario} · {count} joueurs · assaut coopératif",
     "hero_taken": "Pris par {name}",
     "player_chip": "{n} {name} : {hero}"
   },

@@ -634,6 +634,112 @@ fn options_without_dummy_when_several() {
     assert_eq!(screen.recap, "Première reconnaissance · 3 joueurs");
 }
 
+/// Nouvelle partie dans `scenario` à `count` joueurs, à l'étape Options.
+fn options_client(scenario: ScenarioId, count: usize) -> ClientSession {
+    let mut client = launch();
+    client.command(Command::ChooseScenario(scenario));
+    client.command(Command::SetPlayerCount(count));
+    client.command(Command::ChooseStep(NewGameStep::Options));
+    client
+}
+
+fn options_screen(client: &ClientSession) -> arcanum_ui::OptionsSheet {
+    match form_screen(client, &french()).sheet {
+        NewGameSheet::Options(options) => options,
+        _ => panic!("étape Options attendue"),
+    }
+}
+
+// C12 (spec #274, D1) — MKUE p. 13, 1 : la case, cochée par défaut, en Conquête éclair ou totale à
+// 2, 3 ou 4 joueurs ; la ligne « pas de fantôme » reste.
+#[test]
+fn competitive_options_offer_cooperative_assault() {
+    for scenario in [ScenarioId::BlitzConquest, ScenarioId::FullConquest] {
+        for count in 2..=4 {
+            let options = options_screen(&options_client(scenario, count));
+            let case = options.cooperative_assault.expect("la case");
+            assert_eq!(case.label, "Assaut coopératif de cité");
+            assert!(case.checked);
+            assert_eq!(case.command, Command::ToggleCooperativeAssault);
+            assert!(case.help.starts_with("Les joueurs voisins d'une cité"));
+            assert_eq!(
+                options.none.as_deref(),
+                Some("Pas de joueur fantôme à plusieurs.")
+            );
+        }
+    }
+}
+
+// C13 — le récapitulatif et la configuration suivent la case.
+#[test]
+fn cooperative_assault_option_reaches_the_config() {
+    let mut client = options_client(ScenarioId::BlitzConquest, 2);
+    let catalog = french();
+    assert_eq!(
+        form_screen(&client, &catalog).recap,
+        "Conquête éclair · 2 joueurs · assaut coopératif"
+    );
+    let form = client.form().expect("formulaire");
+    assert!(form_config(form, 7).scenario.cooperative_assault_allowed());
+    client.command(Command::ToggleCooperativeAssault);
+    assert_eq!(
+        form_screen(&client, &catalog).recap,
+        "Conquête éclair · 2 joueurs"
+    );
+    let form = client.form().expect("formulaire");
+    assert!(!form_config(form, 7).scenario.cooperative_assault_allowed());
+    assert!(
+        !options_screen(&client)
+            .cooperative_assault
+            .expect("la case")
+            .checked
+    );
+}
+
+// C14 — pas de case ailleurs.
+#[test]
+fn no_cooperative_assault_option_elsewhere() {
+    let cases = [
+        (ScenarioId::FirstReconnaissance, 3),
+        (ScenarioId::FirstReconnaissance, 1),
+        (ScenarioId::SoloConquest, 1),
+        (ScenarioId::FullCooperation, 2),
+        (ScenarioId::BlitzCooperation, 3),
+    ];
+    for (scenario, count) in cases {
+        let client = options_client(scenario, count);
+        assert_eq!(options_screen(&client).cooperative_assault, None);
+    }
+}
+
+// C15 (D2) — « Nouvelle partie… » reprend l'option de la partie ; changer de scénario l'ignore.
+#[test]
+fn new_game_keeps_the_cooperative_assault_option() {
+    let config = |scenario: Scenario| GameConfig {
+        heroes: vec![Arythea, Tovak],
+        player_names: vec!["Léa".into(), "Sam".into()],
+        ..GameConfig::solo(7, scenario, Arythea)
+    };
+    let without = arcanum_ui::form_of(&config(Scenario::blitz_conquest()));
+    assert!(!without.cooperative_assault);
+    let with = arcanum_ui::form_of(&config(
+        Scenario::blitz_conquest().with_cooperative_assault(),
+    ));
+    assert!(with.cooperative_assault);
+    assert!(form_config(&with, 7).scenario.cooperative_assault_allowed());
+    for scenario in [ScenarioId::FirstReconnaissance, ScenarioId::FullCooperation] {
+        let form = NewGameForm {
+            scenario,
+            ..with.clone()
+        };
+        let ignored = Scenario::of(scenario).cooperative_assault_allowed();
+        assert_eq!(
+            form_config(&form, 7).scenario.cooperative_assault_allowed(),
+            ignored
+        );
+    }
+}
+
 // Issue #217 — MKUE p. 18 : à plusieurs, Première reconnaissance dure trois manches (2 jours et
 // 1 nuit), sans joueur fantôme ni solo « pas de titres » ; en solo, la fiche reste celle du solo.
 #[test]

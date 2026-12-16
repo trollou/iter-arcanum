@@ -102,6 +102,16 @@ pub fn placed(state: &GameState, player: PlayerId, to: Hex) -> GameState {
 /// La cité bleue de niveau 5 posée, avec les défenseurs du dessus des piles `defenders`, face
 /// visible.
 pub fn with_city(state: GameState, defenders: &[EnemyColor]) -> GameState {
+    with_city_of(state, BasicColor::Blue, 5, defenders)
+}
+
+/// Comme `with_city`, d'une couleur et d'un niveau donnés (spec #274 : cité verte de niveau 3).
+pub fn with_city_of(
+    state: GameState,
+    color: BasicColor,
+    level: u8,
+    defenders: &[EnemyColor],
+) -> GameState {
     assert!(
         state.map().space(CITY).is_none(),
         "emplacement de la cité libre"
@@ -113,8 +123,8 @@ pub fn with_city(state: GameState, defenders: &[EnemyColor]) -> GameState {
         },
         Event::CityPlaced {
             hex: CITY,
-            color: BasicColor::Blue,
-            level: 5,
+            color,
+            level,
         },
     ]
     .iter()
@@ -290,6 +300,15 @@ pub fn fight(
     state: &GameState,
     defeat: impl Fn(&arcanum_core::CombatEnemy) -> bool,
 ) -> (Vec<Event>, GameState) {
+    fight_with_fame(state, defeat, 0)
+}
+
+/// Comme `fight`, avec `fame` Gloire pour les ennemis vaincus (spec #274 : Gloire de ligne).
+pub fn fight_with_fame(
+    state: &GameState,
+    defeat: impl Fn(&arcanum_core::CombatEnemy) -> bool,
+    fame: u32,
+) -> (Vec<Event>, GameState) {
     let player = picker(state);
     let state = act(&enter(state), Action::StartCombat);
     let state = apply(
@@ -313,7 +332,7 @@ pub fn fight(
             &Event::EnemiesDefeated {
                 player,
                 enemies: vec![token],
-                fame: 0,
+                fame,
             },
         )
     });
@@ -361,5 +380,32 @@ pub fn end_turn_events(state: &GameState) -> (Vec<Event>, GameState) {
             .unwrap_or_else(|| panic!("une carte à jouer de côté : {legal:?}"))
             .clone();
         state = act(&state, next);
+    }
+}
+
+// --- Conquêtes (spec #274) ---
+
+pub const GARRISON_3: [EnemyColor; 3] = [EnemyColor::Grey, EnemyColor::Grey, EnemyColor::Brown];
+
+/// `scenario` à `players` joueurs, tactiques prises (Léa 1, Max 2, Sam 5), la cité de `level`
+/// posée, les héros voisins ; au tour de Léa.
+pub fn conquest(scenario: Scenario, players: usize, level: u8) -> GameState {
+    let mut state = start(scenario, players);
+    for _ in 0..players {
+        let tactic = match picker(&state) {
+            LEA => Tactic::EarlyBird,
+            MAX => Tactic::Rethink,
+            _ => Tactic::GreatStart,
+        };
+        state = take(&state, picker(&state), tactic);
+    }
+    assert_eq!(picker(&state), LEA);
+    let state = with_city_of(state, BasicColor::Green, level, &GARRISON_3);
+    let state = placed(&state, LEA, NEAR_CITY);
+    let state = placed(&state, SAM, SAM_HEX);
+    if players == 3 {
+        placed(&state, MAX, MAX_HEX)
+    } else {
+        state
     }
 }
