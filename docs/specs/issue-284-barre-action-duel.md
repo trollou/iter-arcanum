@@ -20,7 +20,8 @@ Dans le combat entre joueurs, l'action se commande en bas, juste au-dessus de la
 la barre d'action dit qui agit et quoi faire, montre l'échange en cours et porte le bouton principal, toujours à la
 même place. Mêmes règles que la spec #277 : Entrée déclenche le bouton principal, garde contre le double-clic, étape
 suivante de la tête d'écran cliquable quand le bouton principal y mène. Le centre de l'écran garde l'état du combat :
-les deux colonnes, l'historique, le panneau de résultat.
+les deux colonnes, l'historique, le panneau de résultat et, seule exception, la liste des cibles de l'assignation
+(décision Q1).
 
 ## Règles
 
@@ -57,16 +58,15 @@ de `DuelView` (`step`, `phase`, `passes`, `attack_in_progress`, `outcome`) et de
 ```
 ┌ Combat contre Sam ──────────────────────────────────────────────────────────────────────────────┐
 │ [✓ Distance et siège] — [2 Mêlée] — (3 Issue)      Léa a passé                    [Voir le plateau] │ tête (C9)
-│ ┌ Léa · Arythea ┐  ┌ Historique par phase ─────────────────────────┐  ╔ Sam · Norowas ═════╗     │
-│ │ Agresseur      │  │ Attaques à distance et de siège               │  ║ Défense complète   ║     │ centre (C10)
-│ │ Armure 2 …     │  │    Sam choisit la défense complète            │  ║ Armure 2 …         ║     │
+│ ┌ Léa · Arythea ┐  ┌ Échange ──────────────────────────────────────┐  ╔ Sam · Norowas ═════╗     │
+│ │ Agresseur      │  │ À l'assignation : la liste des cibles (C3)    │  ║ Défense complète   ║     │ centre (C10)
+│ │ Armure 2 …     │  │ Historique par phase, en dessous              │  ║ Armure 2 …         ║     │
 │ └───────────────┘  │ (ou panneau de résultat, C7)                  │  ╚════════════════════╝     │
 │                    └───────────────────────────────────────────────┘                             │
 │ ┌ barre d'action ─────────────────────────────────────────────────────────────────────────────┐ │
 │ │ Léa : assignez 8 dégât(s) : blessures, vol d'un artefact ou repousser.        (consigne, C1) │ │
-│ │ Attaque 8 · Dégâts à assigner : 8                                                            │ │ échange (C2, C3)
-│ │ [Sam (héros) : 1 Blessure · 2] [Golems gardiens : 1 Blessure · 6]            [Terminer     ] │ │ bouton principal
-│ │ [Anneau de rubis : voler · 5] [Repousser : Forêt · 3] [Repousser : Portail · 2] [(8 perdu(s))]│ │ à place fixe (C1)
+│ │ Attaque 8 · Dégâts à assigner : 8                                    [Terminer (8 perdu(s))] │ │ échange (C2), bouton
+│ │                                                                                              │ │ principal à place fixe (C1)
 │ └──────────────────────────────────────────────────────────────────────────────────────────────┘ │
 ├ Unités ─────────── Main ─────────────────────────────────────────────────────────────────────────┤
 ```
@@ -100,15 +100,15 @@ la plaine (1, 0) ; `duel_on(PLAIN, true)` : défense complète, Sam attaque le p
 - **C2** — L'échange en cours passe de la colonne du milieu à la barre, sous la consigne, dans cet ordre : attaque en
   cours ou validée (`DuelScreen::attack`), parts annulées (`cancelled`), cartes et unités jouées (`cards`), unités à
   viser par un effet (`effect_targets`, spec #228), réduction de la parade (`reduction`) et ce qu'en fera l'autre
-  (`block_outcome`), dégâts à assigner (`damage_left`). Les champs ne changent pas (tests de la spec #252, C10, C11,
+  (`block_outcome`), dégâts à assigner (`damage_left`, C3). Les champs ne changent pas (tests de la spec #252, C10, C11,
   et de la spec #228, inchangés) ; la zone de gauche de la barre défile si tout ne tient pas, comme contre les
   monstres. Vérification à l'œil (parties `duel-distance` et `duel-melee`).
-- **C3** — À l'assignation, la liste des cibles (`DuelScreen::targets`, spec #252, C12 à C14) passe dans la barre :
-  un bouton par cible, côte à côte et repliés sur plusieurs lignes, dans l'ordre de la liste fixe (héros, unités,
-  artefacts, repousser) ; une cible prise reste à sa place, grisée, avec « fait ». L'effet de chaque cible n'est plus
-  écrit à droite du bouton mais dans son infobulle (déjà le cas), la carte de l'artefact toujours au survol
-  (décision Q1). Les lignes de la vue ne changent pas (`targets_stay_in_place`, `target_row_labels`,
-  `target_row_effects`, inchangés). Vérification à l'œil (partie `duel-melee`, cinq cibles).
+- **C3** — À l'assignation, la liste des cibles (`DuelScreen::targets`, spec #252, C12 à C14) reste au centre, à
+  la place de l'échange, avec l'effet écrit à droite de chaque bouton (décision Q1 : plus lisible, au prix d'une
+  exception au principe de garder l'action dans la barre). La barre porte la consigne, « Dégâts à assigner : n »
+  (`damage_left`) et « Terminer (n perdu(s)) ». Les lignes de la vue ne changent pas (`targets_stay_in_place`,
+  `target_row_labels`, `target_row_effects`, inchangés). Vérification à l'œil (partie `duel-melee`, cinq cibles ;
+  maquette `i284-m2-cibles-au-centre` des fichiers du projet).
 
 ### Les étapes de la tête
 
@@ -140,7 +140,7 @@ la plaine (1, 0) ; `duel_on(PLAIN, true)` : défense complète, Sam attaque le p
   sa consigne est l'issue (`DuelScreen::outcome`, « Léa l'emporte, +5 gloire », « Nul : … ») et son bouton principal
   « Continuer » (`Command::CloseDuelResult`, Entrée), mis en avant comme « Fin du combat » après la victoire contre
   les monstres (`PrimaryButton::emphasized`, spec #277, C33) ; le panneau de résultat garde le centre (spec #252,
-  décision Q1), sans bouton. Hors de ce cas, aucune barre une fois le combat fini, comme aujourd'hui
+  sa décision Q1), sans bouton. Hors de ce cas, aucune barre une fois le combat fini, comme aujourd'hui
   (`result_continue_is_the_primary_button` ; `result_panel_lines` perd ses trois lignes sur `result.button`) — décision Q2
 
 ### Ce qui ne change pas, et l'écran
@@ -217,7 +217,7 @@ case, retraite forcée à la fin du tour » (C7). Aucune clé retirée.
 - **Barre d'action** en bas, hauteur fixe, consigne en tête (C1, `DuelScreen::action`) ; vérification à l'œil.
 - **Bouton principal** à place fixe, Entrée, garde contre le double-clic (C1, C6, `DuelAction::primary`).
 - **Échange en cours** dans la barre (C2, champs existants de `DuelScreen`) ; vérification à l'œil.
-- **Cibles** en boutons dans la barre, effet en infobulle (C3, `DuelScreen::targets`) ; vérification à l'œil.
+- **Cibles** au centre, liste fixe de la spec #252, effet écrit (C3, `DuelScreen::targets`) ; vérification à l'œil.
 - **Étape suivante cliquable** quand la passe finit la phase, infobulle sinon (C4, C5, `PhaseStep::command`,
   `PhaseStep::tooltip`, nourris par `DuelView::passes`, `phase`, `step`, `attack_in_progress`).
 - **« Continuer »** en bouton principal mis en avant (C7, `DuelView::outcome`).
@@ -225,7 +225,7 @@ case, retraite forcée à la fin du tour » (C7). Aucune clé retirée.
 
 **Parties préparées** : aucune nouvelle. `duel-attaque` (bandeau de passage, C8), `duel-distance` (barre à distance,
 parade, assignation contre le héros, étape « Mêlée » cliquable après la passe de Sam : C1, C2, C4), `duel-melee`
-(cinq cibles dans la barre, C3), `duel-nul` (étape « Issue » cliquable, « Continuer » mis en avant : C4, C7),
+(cinq cibles au centre, « Terminer » dans la barre, C3), `duel-nul` (étape « Issue » cliquable, « Continuer » mis en avant : C4, C7),
 `duel-forteresse` (L1).
 
 ### Raccourcis clavier
@@ -241,13 +241,12 @@ principal (spec #277, C17) vaut désormais aussi dans le combat entre joueurs (C
 
 ## Questions ouvertes
 
-- **Q1** — Où vont les cibles de l'assignation ? La liste de la spec #252 (une ligne par cible, l'effet écrit à droite)
-  compte jusqu'à cinq lignes et plus (héros, unités, artefacts, une case par repousser) : elle ne tient pas dans la
-  barre de 132 px.
-  (a) **Proposé** : dans la barre, en boutons côte à côte repliés, l'effet en infobulle (C3) : toute l'action en bas,
-  comme l'assignation contre les monstres ;
-  (b) la liste reste au centre, à sa place actuelle avec ses effets écrits ; la barre ne porte que la consigne, les
-  dégâts restants et « Terminer ».
 - **Q2** — « Continuer », à la fin du combat, devient-il le bouton principal de la barre (C7) ? **Proposé** : oui, mis
   en avant, à la place de tous les autres boutons principaux ; le panneau de résultat garde le centre, sans bouton.
   Sinon, il reste dans le panneau et la barre disparaît une fois le combat fini.
+
+Décisions de Mathieu (2026-12-16) :
+
+- **Q1** : les cibles de l'assignation restent au centre, avec leurs effets écrits (option b, maquettes
+  `i284-m1-cibles-dans-la-barre` et `i284-m2-cibles-au-centre` des fichiers du projet) : plus lisible, bien que ce
+  soit une exception au principe de l'action dans la barre (C3).
