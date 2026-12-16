@@ -45,7 +45,7 @@ impl IterArcanumApp {
                     .show_separator_line(false)
                     .exact_size(self.banner_height.max(1.0))
                     .show(ui, |_| {});
-                let has_panel = combat.in_progress.is_some() || combat.attack.is_some();
+                let has_panel = combat.in_progress.is_some();
                 if has_panel {
                     egui::Panel::bottom("combat_in_progress")
                         .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(0, 8)))
@@ -98,12 +98,12 @@ impl IterArcanumApp {
                 super::tutorial::mark(ui, crate::TutorialTarget::CombatPhases, rect);
             }
             ui.add_space(16.0);
-            if let Some(button) = &combat.phase_button {
+            if let Some(button) = &combat.primary {
                 let response =
                     shortcut_button(ui, &button.label, button.shortcut.as_deref(), &self.catalog);
-                super::tutorial::mark_command(ui, Some(button.command), response.rect);
+                super::tutorial::mark_command(ui, button.command, response.rect);
                 if response.clicked() {
-                    clicked = Some(button.command);
+                    clicked = button.command;
                 }
             }
             if shortcut_button(
@@ -117,7 +117,7 @@ impl IterArcanumApp {
                 clicked = Some(combat.board_toggle.command);
             }
         });
-        if let Some(hint) = &combat.phase_hint {
+        if let Some(hint) = &combat.hint {
             ui.add_space(4.0);
             ui.label(egui::RichText::new(hint).size(15.0).color(CURRENT_PHASE));
         }
@@ -223,14 +223,6 @@ impl IterArcanumApp {
             .inner_margin(12.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
-                if let Some(attack) = &combat.attack {
-                    let response =
-                        ui.add_enabled(attack.command.is_some(), egui::Button::new(&attack.label));
-                    super::tutorial::mark_command(ui, attack.command, response.rect);
-                    if response.clicked() {
-                        clicked = attack.command;
-                    }
-                }
                 let Some(panel) = &combat.in_progress else {
                     return;
                 };
@@ -256,18 +248,6 @@ impl IterArcanumApp {
                     && ui.button(&button.label).clicked()
                 {
                     clicked = Some(button.command);
-                }
-                if let Some(button) = &panel.resolve {
-                    let response = shortcut_button(
-                        ui,
-                        &button.label,
-                        button.shortcut.as_deref(),
-                        &self.catalog,
-                    );
-                    super::tutorial::mark_command(ui, Some(button.command), response.rect);
-                    if response.clicked() {
-                        clicked = Some(button.command);
-                    }
                 }
             });
         clicked

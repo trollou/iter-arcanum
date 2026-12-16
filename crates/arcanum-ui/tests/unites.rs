@@ -433,7 +433,7 @@ fn combat_screen_assigns_damage() {
         to: DamageTarget::Hero,
     };
     let screen = combat_of(&state, &catalog);
-    assert_eq!(screen.phase_button, None);
+    assert_eq!(screen.primary, None);
     assert_eq!(screen.damage.len(), 1);
     assert_eq!(screen.damage[0].text, "Rôdeurs : 4 dégâts à assigner");
     assert_eq!(

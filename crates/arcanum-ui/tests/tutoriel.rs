@@ -509,10 +509,10 @@ fn quitting_the_tutorial_keeps_the_game() {
     assert!(legal.iter().any(|a| is_card(a, Threaten)), "{legal:?}");
 }
 
-/// Le script compte 34 étapes, de B1 à E1 (spec #156, Le script).
+/// Le script compte 32 étapes (spec #277, C24 : 2.5 et 2.11 fondues), de B1 à E1 (spec #156, Le script).
 #[test]
-fn script_has_thirty_four_steps() {
-    assert_eq!(TUTORIAL_SCRIPT.len(), 34);
+fn script_has_thirty_two_steps() {
+    assert_eq!(TUTORIAL_SCRIPT.len(), 32);
     assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
     assert_eq!(TUTORIAL_SCRIPT[33].id, "e1");
 }
@@ -695,7 +695,7 @@ fn stamina(copy: u16) -> CardId {
 #[test]
 fn welcome_bubble_has_next_and_quit() {
     let bubble = bubble(&tutorial_session());
-    assert_eq!(bubble.progress, "Tutoriel : 1/34");
+    assert_eq!(bubble.progress, "Tutoriel : 1/32");
     assert!(
         bubble.text.starts_with("Vous êtes un Mage Knight"),
         "{}",
@@ -716,7 +716,7 @@ fn last_bubble_finishes_the_tutorial() {
     let mut session = tutorial_session();
     follow_to(&mut session, "e1");
     let bubble = bubble(&session);
-    assert_eq!(bubble.progress, "Tutoriel : 34/34");
+    assert_eq!(bubble.progress, "Tutoriel : 32/32");
     assert_eq!(
         bubble.next.map(|next| next.label).as_deref(),
         Some("Terminer le tutoriel")

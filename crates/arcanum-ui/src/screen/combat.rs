@@ -5,13 +5,32 @@ use super::*;
 use crate::enemy_icon_value;
 use arcanum_core::UndoStatus;
 
-/// Ce que l'écran retient du combat en cours, jamais le moteur : les ennemis cochés pour la
-/// prochaine attaque, et « Voir le plateau ».
+/// Ce que l'écran retient du combat en cours, jamais le moteur : « Voir le plateau ». Spec #277
+/// (C19) : plus de cibles cochées, la cible choisie est l'attaque déclarée du moteur.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CombatChoice {
-    /// Dans l'ordre où ils ont été cochés, par leur jeton (spec 044).
-    pub targets: Vec<EnemyToken>,
     pub viewing_board: bool,
+}
+
+/// Spec #277 (C17) : pendant ce délai après un changement de libellé du bouton principal, ni lui,
+/// ni l'étape suivante, ni Entrée n'agissent (garde contre le double-clic), en secondes.
+pub const PRIMARY_GUARD_SECONDS: f64 = 0.5;
+
+/// Spec #277 (C17) : le bouton principal agit, `now` secondes, s'il a changé de sens à
+/// `changed_at` (la même horloge).
+pub fn primary_armed(changed_at: f64, now: f64) -> bool {
+    let _ = (changed_at, now);
+    todo!()
+}
+
+/// Spec #277 (C15) : le bouton principal de la barre d'action, toujours à la même place, qui dit
+/// ce qu'il fait ; sans commande, grisé.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PrimaryButton {
+    pub label: String,
+    pub command: Option<Command>,
+    /// « Entrée » (C16).
+    pub shortcut: Option<String>,
 }
 
 /// L'écran de combat, déjà traduit.
@@ -19,12 +38,17 @@ pub struct CombatChoice {
 pub struct CombatScreen {
     /// « Combat ».
     pub title: String,
-    /// Les quatre phases, dans l'ordre.
+    /// Les quatre phases puis « Fin du combat », dans l'ordre (spec #277, C12).
     pub phases: Vec<PhaseStep>,
-    /// La phrase de la phase en cours (spec #130), absente hors des quatre phases.
-    pub phase_hint: Option<String>,
-    /// « Phase suivante » ou « Terminer le combat », quand l'action est légale.
-    pub phase_button: Option<Button>,
+    /// La consigne de la barre d'action (spec #130 ; spec #277, C20), absente hors des quatre
+    /// phases.
+    pub hint: Option<String>,
+    /// Le bouton principal de la barre d'action (spec #277, C15) ; aucun pendant l'assignation
+    /// des dégâts.
+    pub primary: Option<PrimaryButton>,
+    /// « Annuler » l'attaque ou la parade insuffisante, à gauche du bouton principal (spec
+    /// #277, C22).
+    pub cancel: Option<Button>,
     /// « Voir le plateau », ou « Retour au combat » quand le plateau est montré.
     pub board_toggle: Button,
     /// Le plateau de jeu est montré à la place de l'écran de combat.
@@ -34,9 +58,6 @@ pub struct CombatScreen {
     pub summon_warning: Option<String>,
     /// Une carte par ennemi, dans l'ordre du combat.
     pub enemies: Vec<EnemyCard>,
-    /// « Attaquer », dans une phase d'attaque où un ennemi peut être ciblé ; grisé tant que les
-    /// ennemis cochés ne forment pas une attaque légale.
-    pub attack: Option<ActionButton>,
     /// L'attaque ou la parade en cours.
     pub in_progress: Option<InProgressPanel>,
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
@@ -65,6 +86,10 @@ pub struct DamageGroup {
 pub struct PhaseStep {
     pub label: String,
     pub state: StepState,
+    /// Spec #277 (C13) : seule l'étape suivante en a une, celle du bouton principal.
+    pub command: Option<Command>,
+    /// Spec #277 (C13, C14) : ce qui vient ensuite, ou pourquoi l'étape est verrouillée.
+    pub tooltip: Option<String>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -108,8 +133,13 @@ pub struct EnemyCard {
     pub defeated: bool,
     /// Visé par l'attaque ou la parade en cours.
     pub engaged: bool,
-    /// Case « cible », seulement s'il peut être ciblé maintenant.
+    /// Case « cible » d'un sort ou d'un artefact qui vise des ennemis (issue privée 258, spec 055).
     pub target: Option<DiscardToggle>,
+    /// Spec #277 (C19) : cliquer la carte cible ou retire l'ennemi de l'attaque ; le libellé est
+    /// l'infobulle (« Cibler Rôdeurs »), sans commande une fois une carte jouée.
+    pub toggle: Option<ActionButton>,
+    /// Spec #277 (C19) : une cible de l'attaque en cours.
+    pub targeted: bool,
     /// « Parer … », quand la parade est légale.
     pub block: Option<Button>,
     /// La créature invoquée par cet Invocateur, pendant la parade et les dégâts (spec 033).
@@ -158,9 +188,8 @@ pub struct InProgressPanel {
     /// L'icône de la phase (arc, épée) ou la rondache, et « 3 / 6 » : le total qui compte sur ce
     /// qu'il faut (spec 071, C12).
     pub total: crate::IconValue,
-    /// « Valider l'attaque » ou « Valider la parade » ; « Annuler » si elle ne suffit pas (spec
-    /// 070).
-    pub resolve: Option<Button>,
+    /// « il manque 1 », à côté du total, quand elle ne suffit pas (spec #277, C21).
+    pub missing: Option<String>,
     /// « Mouvement en Attaque (2 restant) » ou « Influence en Parade (4 restante) » : un point
     /// converti par clic, quand l'action est légale (spec 052, C28, C29, C31 ; Q4).
     pub conversion: Option<Button>,
@@ -193,6 +222,8 @@ pub fn combat_screen(
         .enumerate()
         .map(|(index, phase)| PhaseStep {
             label: catalog.text(phase_key(*phase)),
+            command: None,
+            tooltip: None,
             state: match current.map(|current| index.cmp(&current)) {
                 Some(std::cmp::Ordering::Less) => StepState::Done,
                 Some(std::cmp::Ordering::Equal) => StepState::Current,
@@ -200,7 +231,7 @@ pub fn combat_screen(
             },
         })
         .collect();
-    let phase_button = legal_actions
+    let primary = legal_actions
         .iter()
         .enumerate()
         .find_map(|(index, action)| {
@@ -211,43 +242,12 @@ pub fn combat_screen(
                 Action::EndCombat => "combat.end",
                 _ => return None,
             };
-            Some(Button {
+            Some(PrimaryButton {
                 label: catalog.text(key),
-                command: Command::Play(index),
+                command: Some(Command::Play(index)),
                 shortcut: None,
             })
         });
-    // Les ennemis ciblables : ceux d'au moins une attaque légale (Q10).
-    let targetable: Vec<EnemyToken> = combat
-        .enemies
-        .iter()
-        .map(|enemy| enemy.token)
-        .filter(|token| {
-            legal_actions.iter().any(
-                |action| matches!(action, Action::DeclareAttack { targets } if targets.contains(token)),
-            )
-        })
-        .collect();
-    // Spec 070, C1 et C2 : une seule cible possible est cochée d'office, sans case.
-    let single = targetable.len() == 1;
-    // Les ennemis cochés encore ciblables, dans l'ordre du combat.
-    let selected: Vec<EnemyToken> = targetable
-        .iter()
-        .copied()
-        .filter(|token| single || choice.targets.contains(token))
-        .collect();
-    let attack = (!targetable.is_empty()).then(|| ActionButton {
-        label: catalog.text("combat.attack"),
-        command: legal_actions
-            .iter()
-            .position(|action| {
-                matches!(action, Action::DeclareAttack { targets }
-                    if !selected.is_empty()
-                        && targets.len() == selected.len()
-                        && selected.iter().all(|token| targets.contains(token)))
-            })
-            .map(Command::Play),
-    });
     let engaged: Vec<EnemyToken> = match &combat.in_progress {
         Some(InProgress::Attack { targets, .. }) => targets.clone(),
         Some(InProgress::Block { target, .. }) => vec![*target],
@@ -275,11 +275,9 @@ pub fn combat_screen(
                 status: status(enemy, combat.phase, catalog),
                 defeated: enemy.defeated,
                 engaged: engaged.contains(&enemy.token),
-                target: (!single && targetable.contains(&enemy.token)).then(|| DiscardToggle {
-                    label: catalog.text("combat.target"),
-                    checked: selected.contains(&enemy.token),
-                    command: Command::ToggleTarget(enemy.token),
-                }),
+                target: None,
+                toggle: None,
+                targeted: false,
                 block: legal_actions
                     .iter()
                     .position(|action| {
@@ -323,8 +321,9 @@ pub fn combat_screen(
     Some(CombatScreen {
         title: catalog.text("combat.title"),
         phases,
-        phase_hint: current.map(|index| catalog.text(PHASE_HINT_KEYS[index])),
-        phase_button,
+        hint: current.map(|index| catalog.text(PHASE_HINT_KEYS[index])),
+        primary,
+        cancel: None,
         board_toggle: Button {
             label: catalog.text(if choice.viewing_board {
                 "combat.back"
@@ -337,7 +336,6 @@ pub fn combat_screen(
         viewing_board: choice.viewing_board,
         summon_warning: summon_warning(combat, catalog),
         enemies,
-        attack,
         in_progress: in_progress_panel(combat, view, legal_actions, undo, catalog),
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
@@ -820,22 +818,7 @@ fn in_progress_panel(
                 shortcut: None,
             })
     };
-    let cancel = cancel_command(combat, undo);
-    let resolve = |wanted: Action, key: &str| match cancel {
-        Some(command) => Some(Button {
-            label: catalog.text("combat.cancel"),
-            command,
-            shortcut: shortcut_label(Shortcut::Cancel, catalog),
-        }),
-        None => legal_actions
-            .iter()
-            .position(|action| *action == wanted)
-            .map(|index| Button {
-                label: catalog.text(key),
-                command: Command::Play(index),
-                shortcut: shortcut_label(Shortcut::Confirm, catalog),
-            }),
-    };
+    let _ = undo;
     let tokens = |targets: &[EnemyToken]| -> Vec<&CombatEnemy> {
         combat
             .enemies
@@ -925,7 +908,7 @@ fn in_progress_panel(
                         needed,
                     )
                 },
-                resolve: resolve(Action::ResolveAttack, "combat.resolve_attack"),
+                missing: None,
                 conversion: conversion(
                     Action::SpendMoveAsAttack,
                     if combat.phase == CombatPhase::RangedAndSiege {
@@ -978,7 +961,7 @@ fn in_progress_panel(
                     points,
                     needed,
                 ),
-                resolve: resolve(Action::ResolveBlock, "combat.resolve_block"),
+                missing: None,
                 conversion: conversion(
                     Action::SpendInfluenceAsBlock,
                     "combat.influence_as_block",

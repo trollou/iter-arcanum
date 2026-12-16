@@ -464,7 +464,12 @@ fn fortified_single_enemy_has_no_attack_in_ranged_phase() {
     .expect("écran de combat");
     assert_eq!(screen.enemies.len(), 1);
     assert_eq!(screen.enemies[0].target, None);
-    assert_eq!(screen.attack, None);
+    // Spec #277 (C18, L1) : plus de bouton « Attaquer » ; rien à cibler, « Passer à la parade ».
+    assert_eq!(screen.enemies[0].toggle, None);
+    assert_eq!(
+        screen.primary.map(|button| button.label).as_deref(),
+        Some("Passer à la parade")
+    );
 }
 
 // --- Panneau ---
