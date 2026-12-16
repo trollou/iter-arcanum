@@ -45,11 +45,19 @@ jobs:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
         run: echo "version=$(scripts/controler-version.sh "$TAG")" >> "$GITHUB_OUTPUT"
       # E2 (D5) : licences, interdits, sources et avis de sécurité, bloquants.
-      # v2.1.4 : cargo-deny 0.22.1, la version de l'essai de la spec.
-      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa
-        with:
-          command: check
-          rust-version: stable
+      # Binaire officiel de cargo-deny, empreinte vérifiée, au lieu de cargo-deny-action : l'action
+      # construit une image Docker depuis Docker Hub, qui a refusé le tag v0.5.0 (401 puis 429).
+      - name: cargo deny check
+        env:
+          DENY_VERSION: "0.22.2"
+          DENY_SHA256: 9f831cfb5d03a5093c0810091a7bd3b5e4724a1288cbe5718d8ce8cef2590adf
+        run: |
+          archive="cargo-deny-${DENY_VERSION}-x86_64-unknown-linux-musl"
+          curl -sSfL --retry 3 -o "$RUNNER_TEMP/$archive.tar.gz" \
+            "https://github.com/EmbarkStudios/cargo-deny/releases/download/${DENY_VERSION}/$archive.tar.gz"
+          echo "$DENY_SHA256  $RUNNER_TEMP/$archive.tar.gz" | sha256sum -c -
+          tar xzf "$RUNNER_TEMP/$archive.tar.gz" -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/$archive/cargo-deny" check
 
   # E3 : fmt, clippy et test sur les trois OS, sans les recopier. Pas sur une PR : ci.yml y tourne
   # déjà de lui-même.

@@ -65,7 +65,9 @@ fil cloud ne peut pas le faire (API `pages` refusée par le proxy). Tant qu'il m
   `scripts/controler-version.sh`, `packaging/**`, `crates/arcanum-ui/build.rs`, `crates/arcanum-ui/build/**`) : essai à blanc (spec #33, D11), car
   GitHub refuse `workflow_dispatch` tant que le fichier n'est pas sur `main`. Une PR ordinaire ne le lance pas.
 
-Jobs : `controles` (version du tag, `cargo deny check` complet, bloquant), `verifier` (`ci.yml` appelé par
+Jobs : `controles` (version du tag, `cargo deny check` complet, bloquant ; binaire officiel de cargo-deny téléchargé et
+vérifié par son empreinte, sans Docker Hub depuis la v0.5.0 ; Dependabot ne le suit pas : changer `DENY_VERSION` et
+`DENY_SHA256` à la main), `verifier` (`ci.yml` appelé par
 `workflow_call` ; sauté sur une PR, où `ci.yml` tourne déjà), `construire` (matrice Windows, Ubuntu 22.04, macOS :
 construction, empaquetage, `dumpbin` sous Windows, essai de lancement, archive en artefact `archive-<os>`), `publier`
 (tag seulement, seul job en `contents: write`). Pas de cache enregistré. Les archives d'un essai à blanc se téléchargent
