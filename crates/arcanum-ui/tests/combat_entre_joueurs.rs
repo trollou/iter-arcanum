@@ -307,7 +307,10 @@ fn duel_history_lines() {
     let state = a_melee_eight(progressed(&duel_on(PLAIN, true), B, 10, 3));
     let state = act(&state, assign(DuelTarget::PushBack(PORTAL)));
     let duel = duel_of(&state, A);
-    assert_eq!(duel.outcome.as_deref(), Some("Léa l'emporte, +5 gloire"));
+    assert_eq!(
+        duel.action.map(|action| action.text).as_deref(),
+        Some("Léa l'emporte, +5 gloire")
+    );
     assert_eq!(
         history_lines(&state, A).last().map(String::as_str),
         Some("Léa l'emporte, +5 gloire")
@@ -316,7 +319,10 @@ fn duel_history_lines() {
     let state = act(&melee(duel_on(PLAIN, true)), Action::PassDuelAttack);
     let state = act(&state, Action::PassDuelAttack);
     assert_eq!(
-        duel_of(&state, A).outcome.as_deref(),
+        duel_of(&state, A)
+            .action
+            .map(|action| action.text)
+            .as_deref(),
         Some("Nul : Léa revient sur sa case de départ")
     );
 }

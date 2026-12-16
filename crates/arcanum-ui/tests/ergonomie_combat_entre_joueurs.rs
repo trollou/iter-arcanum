@@ -127,7 +127,10 @@ fn action_banner_names_player_and_step() {
     );
     // Le combat fini : la consigne est l'issue (spec #284, C7).
     let finished = duel_of(&drawn(duel_on(PLAIN, true)), A);
-    assert_eq!(finished.action.map(|action| action.text), finished.outcome);
+    assert_eq!(
+        finished.action.map(|action| action.text).as_deref(),
+        Some("Nul : Léa revient sur sa case de départ")
+    );
 }
 
 // C2 — le bouton principal est celui de l'étape ; Entrée le déclenche (la touche en infobulle),
@@ -952,7 +955,7 @@ fn result_continue_is_the_primary_button() {
     for player in [A, B] {
         let duel = duel_of(&state, player);
         let action = duel.action.expect("barre d'action");
-        assert_eq!(Some(action.text), duel.outcome);
+        assert_eq!(action.text, "Nul : Léa revient sur sa case de départ");
         let primary = action.primary.expect("bouton principal");
         assert_eq!(primary.label, "Continuer");
         assert_eq!(primary.command, Some(Command::CloseDuelResult));
