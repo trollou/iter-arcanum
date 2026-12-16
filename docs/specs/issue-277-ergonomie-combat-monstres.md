@@ -245,11 +245,13 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
 - **C31** — Chaque Blessure reçue en main vole de la carte de l'ennemi à sa place dans la main, comme le vol de la
   carte jouée (spec #98, `card_flight.rs`), animations actives seulement : fonction pure testée seule.
   (`wounds_fly_from_the_enemy_to_the_hand`) — P7
-- **C32** — Son de coup : un repère nouveau `Cue::Hit` joue sur `WoundsTaken` et `DamageAssignedToUnit` (un ennemi
-  frappe), **en plus** de `Cue::Wound`, qui reste joué pour les Blessures comme aujourd'hui (décision Q4) : le coup
-  d'abord, la Blessure ensuite. Le fichier
-  `assets/sounds/effects/hit.ogg` (CC0, CC BY ou CC BY-SA, ligne dans `LICENSES.md`, ~-16 LUFS) est choisi par Mathieu
-  à l'oreille sur une planche d'écoute (`scripts/sons/`). (`enemy_hit_plays_the_hit_cue`, test `audio.rs`) — P7
+- **C32** — Son de coup : un repère nouveau `Cue::Hit` joue **au début de l'assignation des dégâts de chaque ennemi**
+  non paré, une fois par ennemi : à l'entrée dans la phase des dégâts pour le premier, puis quand les dégâts du
+  précédent sont tous assignés ; sans unité (dégâts automatiques), avant les Blessures de chaque ennemi. `Cue::Wound`
+  reste joué pour les Blessures comme aujourd'hui (décision Q4). Le fichier `assets/sounds/effects/hit.ogg` (CC0,
+  CC BY ou CC BY-SA, ligne dans `LICENSES.md`, ~-16 LUFS) est choisi par Mathieu à l'oreille sur une planche d'écoute
+  (`scripts/sons/`). Le fil 3 choisit les événements qui le déclenchent et le note dans la PR.
+  (`enemy_damage_start_plays_the_hit_cue`, test `audio.rs`) — P7
 - **C33** — Victoire : quand le dernier ennemi tombe, la consigne devient « Tous les ennemis sont vaincus : +2 Gloire,
   Réputation +1 » (Rôdeurs errants, `Combat::fame` et `CombatRecord::Reputation` ; sans changement de réputation, la
   seconde partie manque), et le bouton principal « Fin du combat » est mis en avant (`PrimaryButton::emphasized`).
@@ -435,4 +437,5 @@ Aucune. Décisions de Mathieu (2026-12-16) :
 - **Q1** : la barre d'action du combat entre joueurs fera l'objet d'une issue qui suit, #284 (v0.5.0, dépend de #277).
 - **Q2** : la parade s'ouvre aussi par sa première carte contre un seul ennemi à parer (C4, C24).
 - **Q3** : pas de maquette de code.
-- **Q4** : le son des Blessures est gardé ; le son de coup s'y ajoute (C32).
+- **Q4** : le son des Blessures est gardé ; le son de coup vient au début de l'assignation des dégâts de chaque ennemi
+  (C32).
