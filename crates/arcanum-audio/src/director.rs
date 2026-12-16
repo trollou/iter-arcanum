@@ -99,9 +99,11 @@ impl AudioDirector {
     /// l'assignation des dégâts commence : à l'entrée dans la phase des dégâts, quand les dégâts
     /// du précédent sont faits (l'ennemi qui attend change), et avant les Blessures de chaque
     /// ennemi résolu seul. Une image sans événement (retour en arrière, chargement) ne sonne pas.
-    fn hits(&mut self, events: &[PlayerEvent]) -> usize {
+    fn hits(&mut self, events: &[PlayerEvent]) -> (usize, bool) {
         use PlayerEvent as E;
         let mut hits = 0;
+        // Le coup de l'ennemi qui attend suit les Blessures du précédent, dans la même image.
+        let mut after_wounds = false;
         let mut seen = false;
         // Seulement dans une phase des dégâts suivie : entrée dans l'image, ou coup déjà sonné.
         let mut tracking = self.struck.is_some();
@@ -133,8 +135,9 @@ impl AudioDirector {
         {
             self.struck = Some(waiting);
             hits += 1;
+            after_wounds = true;
         }
-        hits
+        (hits, after_wounds)
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.
@@ -190,10 +193,15 @@ impl AudioDirector {
         }) {
             *heard.entry(cue).or_default() += count;
         }
-        let hits = self.hits(events);
+        let (hits, after_wounds) = self.hits(events);
         if hits > 0 {
             heard.insert(Cue::Hit, hits);
         }
+        let hit_offset = if after_wounds && heard.contains_key(&Cue::Wound) {
+            HIT_INTERVAL
+        } else {
+            Duration::ZERO
+        };
         // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).
         if events
             .iter()
@@ -223,7 +231,12 @@ impl AudioDirector {
                 commands.push(AudioCommand::Cue {
                     cue,
                     nth: *plays,
-                    delay: interval * step as u32,
+                    delay: interval * step as u32
+                        + if cue == Cue::Hit {
+                            hit_offset
+                        } else {
+                            Duration::ZERO
+                        },
                 });
                 *plays += 1;
             }
