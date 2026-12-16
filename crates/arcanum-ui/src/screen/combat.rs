@@ -10,6 +10,9 @@ use arcanum_core::UndoStatus;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct CombatChoice {
     pub viewing_board: bool,
+    /// Spec #277 (C29) : le rang, dans `Combat::history`, de la première ligne pas encore
+    /// montrée en bilan des coups reçus, remis à jour à chaque commande du joueur.
+    pub taken_from: Option<usize>,
 }
 
 /// Spec #277 (C17) : pendant ce délai après un changement de libellé du bouton principal, ni lui,
@@ -30,6 +33,10 @@ pub struct PrimaryButton {
     pub command: Option<Command>,
     /// « Entrée » (C16).
     pub shortcut: Option<String>,
+    /// Spec #277 (C33) : mis en avant quand le dernier ennemi est tombé.
+    pub emphasized: bool,
+    /// Spec #277 (C35) : « Sans parade : 7 dégât(s), 4 Blessure(s) » sur « Ne pas parer ».
+    pub tooltip: Option<String>,
 }
 
 /// L'écran de combat, déjà traduit.
@@ -62,8 +69,16 @@ pub struct CombatScreen {
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
     pub knocked_out: Option<String>,
     /// En phase d'assignation des dégâts : un bloc par ennemi dont les dégâts sont à assigner
-    /// (spec 042).
+    /// (spec 042), dans la barre d'action (spec #277, C26).
     pub damage: Vec<DamageGroup>,
+    /// Spec #277 (C27) : « Golems gardiens : déjà blessée », sous les boutons d'assignation.
+    pub excluded_units: Vec<String>,
+    /// Spec #277 (C29) : le bilan des coups reçus, une ligne par coup, jusqu'à la commande
+    /// suivante du joueur.
+    pub taken: Vec<String>,
+    /// Spec #277 (C35) : « Sans parade : 7 dégât(s), 4 Blessure(s) », en phase de parade, à
+    /// partir de deux ennemis qui attaquent sans être parés.
+    pub no_block_cost: Option<String>,
     /// « Vos unités ne participent pas à ce combat », pendant l'incendie d'un monastère, à la
     /// place des capacités d'unités (spec 041).
     pub units_excluded: Option<String>,
@@ -77,7 +92,16 @@ pub struct CombatScreen {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DamageGroup {
     pub text: String,
-    pub buttons: Vec<Button>,
+    pub buttons: Vec<DamageButton>,
+}
+
+/// Spec #277 (C26, C28) : un bouton d'assignation, dont le libellé dit la conséquence, et
+/// l'unité qu'il vise (`None` pour le héros).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DamageButton {
+    pub label: String,
+    pub command: Command,
+    pub unit: Option<UnitCard>,
 }
 
 /// Une phase dans les étapes du haut de l'écran.
@@ -139,6 +163,10 @@ pub struct EnemyCard {
     pub toggle: Option<ActionButton>,
     /// Spec #277 (C19) : une cible de l'attaque en cours.
     pub targeted: bool,
+    /// Spec #277 (C34) : paré, bouclier et attaque barrée sur sa carte.
+    pub blocked: bool,
+    /// Spec #277 (C30) : il vient de frapper (bilan des coups), sa carte tremble.
+    pub struck: bool,
     /// « Parer … », quand la parade est légale.
     pub block: Option<Button>,
     /// La créature invoquée par cet Invocateur, pendant la parade et les dégâts (spec 033).
@@ -220,6 +248,8 @@ pub fn combat_screen(
         label: catalog.text(key),
         command: index.map(Command::Play),
         shortcut: shortcut_label(Shortcut::Confirm, catalog),
+        emphasized: false,
+        tooltip: None,
     });
     let phases = phase_steps(
         view,
@@ -270,6 +300,8 @@ pub fn combat_screen(
                     .flatten(),
                 targeted: matches!(&combat.in_progress,
                     Some(InProgress::Attack { targets, .. }) if targets.contains(&enemy.token)),
+                blocked: false,
+                struck: false,
                 // Spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être
                 // parés ; contre un seul, la première carte de Parade ouvre la parade (C4).
                 block: legal_actions
@@ -344,6 +376,9 @@ pub fn combat_screen(
             )
         }),
         damage: damage_groups(view, combat, legal_actions, catalog),
+        excluded_units: Vec::new(),
+        taken: Vec::new(),
+        no_block_cost: None,
         // Spec 041 : le combat d'un incendie se fait sans les unités.
         // Spec 041 et 044 : sans les unités pendant un incendie, au donjon et au tombeau.
         units_excluded: (view.burning.is_some() || night_site)
@@ -398,6 +433,13 @@ fn primary_choice(
         CombatPhase::Attack => "combat.primary.end",
     };
     Some((key, position(Action::NextCombatPhase)))
+}
+
+/// Spec #277 (C30) : les ennemis des lignes de dégâts apparues dans l'historique du combat
+/// entre `before` et `now`, dans l'ordre, chacun une fois.
+pub fn struck_enemies(before: &[CombatRecord], now: &[CombatRecord]) -> Vec<EnemyToken> {
+    let _ = (before, now);
+    todo!("spec #277, C30")
 }
 
 /// Spec #277 (C16) : la commande du bouton principal du combat contre les monstres, pour Entrée.
@@ -623,7 +665,7 @@ fn damage_groups(
         .enemies
         .iter()
         .filter_map(|enemy| {
-            let buttons: Vec<Button> = legal_actions
+            let buttons: Vec<DamageButton> = legal_actions
                 .iter()
                 .enumerate()
                 .filter_map(|(index, action)| {
@@ -644,10 +686,10 @@ fn damage_groups(
                             ],
                         ),
                     };
-                    Some(Button {
+                    Some(DamageButton {
                         label,
                         command: Command::Play(index),
-                        shortcut: None,
+                        unit: None,
                     })
                 })
                 .collect();

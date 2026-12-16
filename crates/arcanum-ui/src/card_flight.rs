@@ -51,3 +51,17 @@ pub fn flight_progress(flight: &CardFlight, now: f64, scale: f64) -> Option<f32>
     let t = (elapsed / duration) as f32;
     Some(1.0 - (1.0 - t).powi(3))
 }
+
+/// Spec #277 (C31) : les Blessures entrées en main entre `hand_before` et `hand_now` volent de la
+/// carte de l'ennemi qui a frappé (`from`) à leur place dans la main, l'une après l'autre ; rien
+/// sans animations (L7).
+pub fn wound_flights(
+    hand_before: &[CardId],
+    hand_now: &[CardId],
+    from: Rect,
+    animations: bool,
+    now: f64,
+) -> Vec<CardFlight> {
+    let _ = (hand_before, hand_now, from, animations, now);
+    todo!("spec #277, C31")
+}

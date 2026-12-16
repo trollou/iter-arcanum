@@ -262,6 +262,13 @@ impl LabelAndCommand for Button {
     }
 }
 
+impl LabelAndCommand for arcanum_ui::DamageButton {
+    type Command = Command;
+    fn label_and_command(&self) -> (&str, &Command) {
+        (&self.label, &self.command)
+    }
+}
+
 impl LabelAndCommand for PurchaseButton {
     /// `None` pour un achat grisé (spec 041).
     type Command = Option<Command>;

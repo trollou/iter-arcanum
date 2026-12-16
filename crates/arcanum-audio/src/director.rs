@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use arcanum_core::{PlayerEvent, PlayerId};
+use arcanum_core::{EnemyToken, PlayerEvent, PlayerId};
 
 use crate::cues::{Hearing, cue_of};
 use crate::{Ambience, AudioCommand, Cue, Fade, Music, Outcome, SoundCategory, SoundSituation};
@@ -78,6 +78,13 @@ impl AudioDirector {
     /// ennemis vaincus ou non.
     pub fn set_combat_outcome(&mut self, outcome: Outcome) {
         self.combat = outcome;
+    }
+
+    /// Spec #277 (C32) : l'ennemi dont les dégâts attendent d'être assignés, lu dans la vue à
+    /// chaque image, avant `update`.
+    pub fn set_damage_waiting(&mut self, enemy: Option<EnemyToken>) {
+        let _ = enemy;
+        todo!("spec #277, C32")
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.

@@ -56,7 +56,9 @@ pub use board::{
     image_uri, night_veil, point_to_hex, relief_image, svg_size, terrain_color, terrain_image,
     time_of_day_image,
 };
-pub use card_flight::{CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress};
+pub use card_flight::{
+    CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress, wound_flights,
+};
 pub use client::{ClientSession, QuitWindow, WindowRequest, clock_seed};
 pub use controls::{
     ControlButton, Controls, LoadLine, LoadWindow, Notice, controls_screen, load_window_screen,
@@ -131,28 +133,28 @@ pub use screen::{
     AttendanceWindow, BannerTag, BoardActionButton, BoardActionKind, BoostChoice, Button,
     CardChoiceWindow, CardInfo, CastChoice, CastDestination, CastPicks, CellMark, Clock,
     CombatChoice, CombatScreen, Command, CooperativeBanner, CooperativeDraft, CooperativeInvite,
-    CooperativePanel, CrystalButton, CrystalChoice, CrystalGroup, DUMMY_FLIP_SECONDS, DamageGroup,
-    DestinationChoice, DiscardChoice, DiscardPrompt, DiscardToggle, DuelAction, DuelFighter,
-    DuelResult, DuelScreen, DuelTargetRow, DummyCrystals, DummyFlip, DummyPile, DummySection,
-    EffectButton, EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, FameBar,
-    GainChoice, GameScreen, GladeMenu, GladeOption, HandCard, HandOver, HealingButton,
-    HeroPortrait, HistorySection, IconLine, InProgressPanel, InventoryLine, LevelCard,
-    LevelChoiceWindow, LevelRow, ManaChoice, ManaPrompt, MeditationCard, MeditationWindow,
-    OfferCardView, OfferColumn, OfferedSkillLine, OfferedSkills, OffersWindow, PILE_CELL_GAP,
-    PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana, PhaseStep, PileCell,
-    PlayedLine, PrimaryButton, ProposalRow, ProposalWindow, PurchaseButton, ReclaimLine,
-    ReclaimMenu, ReclaimWindow, RepetitionWindow, ScoreColumn, ScoreHeader, ScoreRow, ScoreTable,
-    ScoreTableRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
+    CooperativePanel, CrystalButton, CrystalChoice, CrystalGroup, DUMMY_FLIP_SECONDS, DamageButton,
+    DamageGroup, DestinationChoice, DiscardChoice, DiscardPrompt, DiscardToggle, DuelAction,
+    DuelFighter, DuelResult, DuelScreen, DuelTargetRow, DummyCrystals, DummyFlip, DummyPile,
+    DummySection, EffectButton, EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt,
+    EnemyCard, FameBar, GainChoice, GameScreen, GladeMenu, GladeOption, HandCard, HandOver,
+    HealingButton, HeroPortrait, HistorySection, IconLine, InProgressPanel, InventoryLine,
+    LevelCard, LevelChoiceWindow, LevelRow, ManaChoice, ManaPrompt, MeditationCard,
+    MeditationWindow, OfferCardView, OfferColumn, OfferedSkillLine, OfferedSkills, OffersWindow,
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana,
+    PhaseStep, PileCell, PlayedLine, PrimaryButton, ProposalRow, ProposalWindow, PurchaseButton,
+    ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow, ScoreColumn, ScoreHeader, ScoreRow,
+    ScoreTable, ScoreTableRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
     SetDicePrompt, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie,
     SourceLine, StepState, StrongButton, TacticCard, TacticDecision, TacticLine, TacticWindow,
     TokenButton, TokenChoice, TokenLine, TokenView, TurnOrderCard, TurnOrderSection, UnitLine,
     UnitsSection, combat_screen, cooperative_hand_over, discard_window, duel_effect_targets,
     duel_shown_actions, dummy_discard_window, dummy_flip_animated, dummy_flip_pending,
     dummy_section_at, effect_text, game_screen, offers_window, offers_window_in, pile_cell_step,
-    primary_armed,
+    primary_armed, struck_enemies,
 };
 pub use session::{GameSession, Shortcut};
-pub use sound::{button_clicks, combat_outcome, game_outcome, situation_of};
+pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};
 pub use tutorial::{
     StepKind, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED, TutorialBubble, TutorialStep,
     TutorialTarget, tutorial_config,

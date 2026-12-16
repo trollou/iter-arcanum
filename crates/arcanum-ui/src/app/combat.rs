@@ -177,14 +177,7 @@ impl IterArcanumApp {
                     ui.strong(&group.text);
                     ui.horizontal_wrapped(|ui| {
                         for button in &group.buttons {
-                            if shortcut_button(
-                                ui,
-                                &button.label,
-                                button.shortcut.as_deref(),
-                                &self.catalog,
-                            )
-                            .clicked()
-                            {
+                            if shortcut_button(ui, &button.label, None, &self.catalog).clicked() {
                                 clicked = Some(button.command);
                             }
                         }

@@ -927,7 +927,8 @@ fn unit_shows_glory_banner_bonus() {
         .map(|button| button.label.as_str())
         .collect();
     assert_eq!(labels, vec!["Parade 3"]);
-    // L'assignation des dégâts nomme aussi l'Armure bonifiée.
+    // L'assignation des dégâts tient aussi compte de l'Armure bonifiée : 4 et la résistance
+    // physique absorbent les 4 dégâts des Rôdeurs (spec #277, C26 : le bouton dit la conséquence).
     let state = done(&blocks, Action::NextCombatPhase);
     let damage = arcanum_ui::combat_screen(
         &view(&state, SOLO),
@@ -942,7 +943,7 @@ fn unit_shows_glory_banner_bonus() {
         damage
             .iter()
             .flat_map(|group| &group.buttons)
-            .any(|button| button.label == "Sur Golems gardiens (armure 4)"),
+            .any(|button| button.label == "Golems gardiens : aucune Blessure (résistance)"),
         "{damage:?}"
     );
 }
