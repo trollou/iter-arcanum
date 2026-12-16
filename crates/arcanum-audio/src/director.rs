@@ -18,6 +18,10 @@ pub const CARD_SLIDE_INTERVAL: Duration = Duration::from_millis(250);
 /// Spec #277 (C32) : écart entre deux sons de coup d'une même image (dégâts automatiques).
 pub const HIT_INTERVAL: Duration = Duration::from_millis(350);
 
+/// Le son des Blessures après le dernier coup de l'image : le temps que l'ennemi tremble et que
+/// les Blessures volent jusqu'à la main (spec #277, C30 et C31).
+pub const WOUND_AFTER_HIT: Duration = Duration::ZERO;
+
 /// Fondu de sortie d'un échantillon, au lâcher du curseur.
 const PREVIEW_FADE_OUT_MS: u64 = 500;
 
