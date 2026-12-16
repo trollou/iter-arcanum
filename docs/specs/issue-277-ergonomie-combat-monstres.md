@@ -211,9 +211,9 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
   contre un seul ennemi, elle le nomme (« Rôdeurs : jouez des cartes d'Attaque, ou finissez le combat. ») ; contre
   plusieurs, elle dit de cliquer les cibles. (`hint_names_the_only_enemy`) — P1
 - **C21** — Attaque contre une seule cible : « Rôdeurs : armure 3 » au lieu de « Il faut la somme des armures : 3 »,
-  gardé pour plusieurs cibles. Attaque insuffisante : « il manque 1 » à côté du total (« 2 / 3 ») ; pas en parade,
-  où il redit le total (Mathieu, 2026-12-16).
-  (`in_progress_says_what_is_missing`) — #C8
+  gardé pour plusieurs cibles. Pas de « il manque » à côté du total : il redirait le total (« 2 / 3 ») (Mathieu,
+  2026-12-16).
+  (`in_progress_says_the_armor_to_reach`) — #C8
 - **C22** — Le bouton « Annuler » de l'attaque ou de la parade insuffisante passe à gauche du bouton principal
   (`CombatScreen::cancel`), même commande qu'aujourd'hui (spec 070, `cancel_command`). (`cancel_sits_by_the_primary`)
 - **C23** — En combat, le bandeau du choix en cours (carte à renforcer avec Concentration, mana, carte à défausser)
@@ -323,7 +323,6 @@ Clés nouvelles ou dont la valeur change (fr / en) :
 | `combat.target_remove` | Retirer {enemy} de l'attaque | Remove {enemy} from the attack | C19 |
 | `combat.target_locked` | Annulez l'attaque pour changer de cibles | Cancel the attack to change targets | C19 |
 | `combat.armor_one` | {enemy} : armure {armor} | {enemy}: armor {armor} | C21 |
-| `combat.missing` | il manque {count} | {count} short | C21 |
 | `combat.no_block_cost` | Sans parade : {damage} dégât(s), {wounds} Blessure(s) | Without blocking: {damage} damage, {wounds} Wound(s) | C13, C35 |
 | `combat.victory` | Tous les ennemis sont vaincus : +{fame} Gloire | All enemies are defeated: +{fame} Fame | C33 |
 | `combat.victory_reputation` | , Réputation {change} | , Reputation {change} | C33 |

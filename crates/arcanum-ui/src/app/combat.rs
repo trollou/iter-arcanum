@@ -334,9 +334,6 @@ impl IterArcanumApp {
         let panel = combat.in_progress.as_ref()?;
         ui.horizontal_wrapped(|ui| {
             self.icon_value(ui, &panel.total, true);
-            if let Some(missing) = &panel.missing {
-                ui.colored_label(CHOICE_STROKE, missing);
-            }
             if let Some(needed) = &panel.needed {
                 ui.label(needed);
             }

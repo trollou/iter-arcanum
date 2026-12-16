@@ -402,7 +402,7 @@ fn hint_names_the_only_enemy() {
 
 // Spec #277 C21 — #C8
 #[test]
-fn in_progress_says_what_is_missing() {
+fn in_progress_says_the_armor_to_reach() {
     let catalog = french();
     let state = to_attack_phase(&fighting_prowlers());
     let state = done(&state, sideways_attack(card(March, 1)));
@@ -410,7 +410,6 @@ fn in_progress_says_what_is_missing() {
     let panel = screen.in_progress.as_ref().expect("attaque en cours");
     assert_eq!(panel.needed.as_deref(), Some("Rôdeurs : armure 3"));
     assert_eq!(panel.total.value, "1 / 3");
-    assert_eq!(panel.missing.as_deref(), Some("il manque 2"));
 
     // Deux cibles : la somme des armures, gardée.
     let state = to_attack_phase(&fighting_both());
@@ -424,7 +423,6 @@ fn in_progress_says_what_is_missing() {
         panel.needed.as_deref(),
         Some("Il faut la somme des armures : 3 + 3 = 6")
     );
-    assert_eq!(panel.missing.as_deref(), Some("il manque 6"));
 
     // Assez : plus rien ne manque.
     let state = done(&state, option(card(Rage, 1), 0));
@@ -434,15 +432,6 @@ fn in_progress_says_what_is_missing() {
     let screen = shown(&state, &catalog);
     let panel = screen.in_progress.as_ref().expect("attaque en cours");
     assert_eq!(panel.total.value, "6 / 6");
-    assert_eq!(panel.missing, None);
-
-    // Parade insuffisante : pas de « il manque », redondant avec « 2 / 4 » (Mathieu, 2026-12-16).
-    let state = done(&fighting_prowlers(), Action::NextCombatPhase);
-    let state = done(&state, option(card(Rage, 1), 1));
-    let screen = shown(&state, &catalog);
-    let panel = screen.in_progress.as_ref().expect("parade en cours");
-    assert_eq!(panel.total.value, "2 / 4");
-    assert_eq!(panel.missing, None);
 }
 
 // Spec #277 C25

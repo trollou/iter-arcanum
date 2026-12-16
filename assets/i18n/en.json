@@ -1448,7 +1448,6 @@
     "target_remove": "Remove {enemy} from the attack",
     "target_locked": "Cancel the attack to change targets",
     "armor_one": "{enemy}: armor {armor}",
-    "missing": "{count} short",
     "no_block_cost": "Without blocking: {damage} damage, {wounds} Wound(s)"
   },
   "fame": {

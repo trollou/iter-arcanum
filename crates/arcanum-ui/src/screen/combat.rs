@@ -187,8 +187,6 @@ pub struct InProgressPanel {
     /// L'icône de la phase (arc, épée) ou la rondache, et « 3 / 6 » : le total qui compte sur ce
     /// qu'il faut (spec 071, C12).
     pub total: crate::IconValue,
-    /// « il manque 1 », à côté du total, quand elle ne suffit pas (spec #277, C21).
-    pub missing: Option<String>,
     /// « Mouvement en Attaque (2 restant) » ou « Influence en Parade (4 restante) » : un point
     /// converti par clic, quand l'action est légale (spec 052, C28, C29, C31 ; Q4).
     pub conversion: Option<Button>,
@@ -1173,7 +1171,6 @@ fn in_progress_panel(
                         needed,
                     )
                 },
-                missing: missing(points, needed, catalog),
                 conversion: conversion(
                     Action::SpendMoveAsAttack,
                     if combat.phase == CombatPhase::RangedAndSiege {
@@ -1226,8 +1223,6 @@ fn in_progress_panel(
                     points,
                     needed,
                 ),
-                // Mathieu (2026-12-16) : pas de « il manque » en parade, redondant avec le total.
-                missing: None,
                 conversion: conversion(
                     Action::SpendInfluenceAsBlock,
                     "combat.influence_as_block",
@@ -1238,16 +1233,6 @@ fn in_progress_panel(
         }
         Some(InProgress::DuelBlock { .. }) | None => None,
     }
-}
-
-/// Spec #277 (C21) : « il manque 2 », quand les points n'atteignent pas ce qu'il faut.
-fn missing(points: u32, needed: u32, catalog: &Catalog) -> Option<String> {
-    (points < needed).then(|| {
-        catalog.format(
-            "combat.missing",
-            &[("count", &(needed - points).to_string())],
-        )
-    })
 }
 
 /// Armure, attaque et Gloire d'un jeton (spec 071, C8 et C9) ; l'armure qui compte, réduite ou non

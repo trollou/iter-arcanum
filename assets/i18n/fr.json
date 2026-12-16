@@ -1448,7 +1448,6 @@
     "target_remove": "Retirer {enemy} de l'attaque",
     "target_locked": "Annulez l'attaque pour changer de cibles",
     "armor_one": "{enemy} : armure {armor}",
-    "missing": "il manque {count}",
     "no_block_cost": "Sans parade : {damage} dégât(s), {wounds} Blessure(s)"
   },
   "fame": {
