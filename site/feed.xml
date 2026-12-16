@@ -5,8 +5,15 @@
   <id>https://trollou.github.io/iter-arcanum/</id>
   <link href="https://trollou.github.io/iter-arcanum/"/>
   <link rel="self" href="https://trollou.github.io/iter-arcanum/feed.xml"/>
-  <updated>2026-12-11T00:00:00Z</updated>
+  <updated>2026-12-16T00:00:00Z</updated>
   <author><name>Iter Arcanum</name></author>
+  <entry>
+    <title>Iter Arcanum 0.5.0</title>
+    <id>https://trollou.github.io/iter-arcanum/blog/v0.5.0.html</id>
+    <link href="https://trollou.github.io/iter-arcanum/blog/v0.5.0.html"/>
+    <updated>2026-12-16T00:00:00Z</updated>
+    <summary>Play as one team, 2 or 3 players: Full Cooperation, Blitz Cooperation and cooperative city assaults, plus quicker combat.</summary>
+  </entry>
   <entry>
     <title>Iter Arcanum 0.4.0</title>
     <id>https://trollou.github.io/iter-arcanum/blog/v0.4.0.html</id>
