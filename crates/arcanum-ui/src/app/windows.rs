@@ -853,6 +853,9 @@ pub(super) fn tactic_decision_window(
 
 /// Largeur d'une tuile de compétence : celle d'une carte, cadre compris (maquette de la spec #20).
 const SKILL_TILE_WIDTH: f32 = crate::CARD_WIDTH - 16.0;
+/// Espace entre deux tuiles (celui d'egui par défaut) et entre les deux listes.
+const SKILL_TILE_GAP: f32 = 8.0;
+const SKILL_GROUP_GAP: f32 = 16.0;
 
 /// Hauteur visée de la zone qui défile de la fenêtre du niveau pair : compétences et une rangée
 /// de cartes en 1600 × 900.
@@ -885,20 +888,30 @@ pub(super) fn level_choice_window(
                 .max_height(max_height)
                 .min_scrolled_height(max_height.min(LEVEL_WINDOW_HEIGHT))
                 .show(ui, |ui| {
-                    let skills = ui.horizontal_top(|ui| {
+                    // Côte à côte seulement si les deux listes tiennent sur la largeur ; sinon
+                    // l'une sous l'autre, chacune à la ligne : sur un petit écran, une offre
+                    // commune de plusieurs joueurs débordait à droite (issue d'écran 1366x768).
+                    let side_by_side = skills_width(window.revealed.len())
+                        + skills_width(window.common.len())
+                        + SKILL_GROUP_GAP
+                        <= max_width;
+                    let revealed = |ui: &mut egui::Ui| {
+                        let mut clicked = None;
                         if !window.revealed.is_empty() {
                             ui.vertical(|ui| {
                                 ui.strong(&window.revealed_title);
-                                clicked = skill_row(ui, &window.revealed, catalog).or(clicked);
+                                clicked = skill_row(ui, &window.revealed, max_width, catalog);
                             });
                         }
+                        clicked
+                    };
+                    let common = |ui: &mut egui::Ui| {
+                        let mut clicked = None;
                         if !window.common.is_empty() {
-                            ui.add_space(16.0);
                             ui.vertical(|ui| {
-                                let tiles = window.common.len() as f32;
-                                ui.set_max_width(crate::CARD_WIDTH * tiles);
+                                ui.set_max_width(skills_width(window.common.len()).min(max_width));
                                 ui.strong(&window.common_title);
-                                clicked = skill_row(ui, &window.common, catalog).or(clicked);
+                                clicked = skill_row(ui, &window.common, max_width, catalog);
                                 ui.add(
                                     egui::Label::new(
                                         egui::RichText::new(&window.common_note).weak(),
@@ -907,7 +920,23 @@ pub(super) fn level_choice_window(
                                 );
                             });
                         }
-                    });
+                        clicked
+                    };
+                    let skills = if side_by_side {
+                        ui.horizontal_top(|ui| {
+                            let first = revealed(ui);
+                            if !window.common.is_empty() {
+                                ui.add_space(SKILL_GROUP_GAP);
+                            }
+                            common(ui).or(first)
+                        })
+                    } else {
+                        ui.vertical(|ui| {
+                            let first = revealed(ui);
+                            common(ui).or(first)
+                        })
+                    };
+                    clicked = skills.inner.or(clicked);
                     // Spec #156 : les compétences, puis l'offre, visées par le tutoriel.
                     super::tutorial::mark(
                         ui,
@@ -949,14 +978,28 @@ pub(super) fn level_choice_window(
 
 /// Une rangée de tuiles de compétence ; rend la commande cliquée (encadrer, ou « Prendre » quand
 /// l'offre d'actions avancées est vide, C7).
-fn skill_row(ui: &mut egui::Ui, offers: &[SkillOffer], catalog: &Catalog) -> Option<Command> {
+fn skill_row(
+    ui: &mut egui::Ui,
+    offers: &[SkillOffer],
+    width: f32,
+    catalog: &Catalog,
+) -> Option<Command> {
     let mut clicked = None;
-    ui.horizontal_top(|ui| {
-        for offer in offers {
-            clicked = skill_tile(ui, offer, catalog).or(clicked);
-        }
-    });
+    let per_row =
+        (((width + SKILL_TILE_GAP) / (crate::CARD_WIDTH + SKILL_TILE_GAP)) as usize).max(1);
+    for row in offers.chunks(per_row) {
+        ui.horizontal_top(|ui| {
+            for offer in row {
+                clicked = skill_tile(ui, offer, catalog).or(clicked);
+            }
+        });
+    }
     clicked
+}
+
+/// Largeur de `count` tuiles de compétence côte à côte.
+fn skills_width(count: usize) -> f32 {
+    count as f32 * (crate::CARD_WIDTH + SKILL_TILE_GAP)
 }
 
 /// Une tuile de compétence : nom, fréquence, texte, encadrée comme une tactique (spec 060) ;
