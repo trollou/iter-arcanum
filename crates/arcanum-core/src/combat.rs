@@ -505,6 +505,64 @@ pub struct Combat {
     pub unit_points: Vec<(UnitCard, ElementPoints)>,
     /// Spec #228 (D4) : le mana payé pour l'attaque en cours d'un combat entre joueurs.
     pub attack_mana: u32,
+    /// Spec #277 (C10) : la Gloire gagnée par les ennemis vaincus ou détruits de ce combat.
+    pub fame: u32,
+}
+
+/// Spec #277 (C8) : ce que ferait une assignation des dégâts (`Action::AssignDamage`), tiré des
+/// événements qu'elle produirait.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DamagePreview {
+    pub enemy: EnemyToken,
+    pub to: DamageTarget,
+    /// Les Blessures de l'unité visée (0, 1 ou 2) ; 0 pour le héros.
+    pub unit_wounds: u8,
+    /// L'unité visée est détruite (paralysant).
+    pub unit_destroyed: bool,
+    /// Les dégâts de cet ennemi qui restent à assigner après ce clic.
+    pub left: u32,
+    /// Ce que reçoit le héros des dégâts de cet ennemi dans le même clic, s'il en reçoit.
+    pub hero: Option<HeroDamagePreview>,
+}
+
+/// Spec #277 (C8) : les dégâts d'un ennemi reçus par le héros.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct HeroDamagePreview {
+    /// Blessures mises en main.
+    pub wounds: u32,
+    /// Blessures de plus dans la défausse (toxique).
+    pub poison: u32,
+    /// Main défaussée, sauf les Blessures (paralysant).
+    pub paralyzed: bool,
+    pub knocked_out: bool,
+}
+
+/// Spec #277 (C9) : pourquoi une unité ne peut pas recevoir de dégâts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum UndamageableReason {
+    /// Déjà blessée (MKUE p. 9, *Assign Damage Phase* 4).
+    Wounded,
+    /// Déjà touchée dans ce combat (Compendium, *Combat* S35).
+    Damaged,
+    /// Pas de dégâts aux unités ce tour (Au cœur du combat, spec 053).
+    NoDamageThisTurn,
+}
+
+/// Spec #277 (C9) : une unité du joueur qui ne peut pas recevoir de dégâts, et pourquoi.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct UndamageableUnit {
+    pub unit: UnitCard,
+    pub reason: UndamageableReason,
+}
+
+/// Spec #277 (C8) : l'aperçu de chaque assignation légale.
+pub(crate) fn damage_previews(_state: &GameState, _player: PlayerId) -> Vec<DamagePreview> {
+    Vec::new()
+}
+
+/// Spec #277 (C9) : les unités du joueur écartées des dégâts pendant un combat.
+pub(crate) fn undamageable_units(_p: &PlayerState) -> Vec<UndamageableUnit> {
+    Vec::new()
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
@@ -727,6 +785,7 @@ impl Combat {
             duel: None,
             unit_points: Vec::new(),
             attack_mana: 0,
+            fame: 0,
         }
     }
 
