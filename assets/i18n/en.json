@@ -2228,6 +2228,7 @@
     "offered_title": "Offered by your allies",
     "center_of": "{player}'s {skill}",
     "advantage": "{skill} advantage",
+    "advantage_vowel": "{skill} advantage",
     "choose_card": "{skill}: choose the card to play sideways",
     "choose_enemy": "{skill}: choose the enemy",
     "choose_space": "{skill}: choose the destination space",

@@ -37,7 +37,7 @@ pub(super) fn modifier_list(view: &PlayerView, catalog: &Catalog) -> Option<Modi
             if let Some(color) = advantage.color {
                 name = format!("{name} ({})", super::source::mana_name(color, catalog));
             }
-            catalog.format("skill.advantage", &[("skill", &name)])
+            super::skills::advantage_label(&name, catalog)
         })
         .collect();
     if view.source_dice_forbidden {

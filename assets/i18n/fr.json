@@ -2228,6 +2228,7 @@
     "offered_title": "Offert par vos alliés",
     "center_of": "{skill} de {player}",
     "advantage": "Avantage de {skill}",
+    "advantage_vowel": "Avantage d'{skill}",
     "choose_card": "{skill} : choisir la carte à jouer de côté",
     "choose_enemy": "{skill} : choisir l'ennemi",
     "choose_space": "{skill} : choisir la case d'arrivée",

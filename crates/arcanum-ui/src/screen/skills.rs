@@ -173,10 +173,22 @@ fn sideways_command(found: &[SidewaysUse], skill: Skill, option: u8) -> Option<C
 
 /// « Avantage de Rituel de guérison » (spec 058, C37, C39).
 fn advantage_text(skill: Skill, catalog: &Catalog) -> String {
-    catalog.format(
-        "skill.advantage",
-        &[("skill", &catalog.text(&skill.label_key()))],
-    )
+    advantage_label(&catalog.text(&skill.label_key()), catalog)
+}
+
+/// « Avantage de X », ou « Avantage d'X » devant une voyelle (issue #281). Les deux libellés
+/// existent dans chaque langue : l'élision est une affaire de français, pas de code.
+pub(super) fn advantage_label(name: &str, catalog: &Catalog) -> String {
+    let vowel = name
+        .chars()
+        .next()
+        .is_some_and(|c| "aeiouyàâéèêîôùœAEIOUYÀÂÉÈÊÎÔÙŒ".contains(c));
+    let key = if vowel {
+        "skill.advantage_vowel"
+    } else {
+        "skill.advantage"
+    };
+    catalog.format(key, &[("skill", name)])
 }
 
 /// Un bouton par option, avec l'effet du moment de la journée (spec 044, `combat_time`) : la

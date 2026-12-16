@@ -789,7 +789,7 @@ fn source_opening_chooses_die() {
     let opening_line = line(&screen, Skill::SourceOpening);
     assert_eq!(
         opening_line.options[0].fallback_text(),
-        "Avantage de Embrasure de la Source"
+        "Avantage d'Embrasure de la Source"
     );
     let screen = screen_of(&next, &choosing(Skill::SourceOpening, 0), &catalog);
     assert_eq!(
@@ -797,7 +797,7 @@ fn source_opening_chooses_die() {
             .mana_prompt
             .as_ref()
             .map(|prompt| prompt.text.as_str()),
-        Some("Avantage de Embrasure de la Source : choisir le dé")
+        Some("Avantage d'Embrasure de la Source : choisir le dé")
     );
     let take_green = target_skill(Skill::SourceOpening, 0, Some(SkillTarget::Die(1)));
     let green = screen
