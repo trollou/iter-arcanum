@@ -65,8 +65,12 @@ fn text_of(state: &GameState, player: PlayerId) -> String {
 /// Le libellé, la commande et la touche du bouton principal.
 #[track_caller]
 fn button_of(state: &GameState, player: PlayerId) -> (String, Command, Option<String>) {
-    let button = action_of(state, player).button.expect("bouton principal");
-    (button.label, button.command, button.shortcut)
+    let button = action_of(state, player).primary.expect("bouton principal");
+    (
+        button.label,
+        button.command.expect("commande"),
+        button.shortcut,
+    )
 }
 
 /// La commande qui joue `wanted` pour `player`.
@@ -121,8 +125,9 @@ fn action_banner_names_player_and_step() {
         text_of(&a_melee_eight(duel_on(PLAIN, true)), A),
         "Léa : assignez 8 dégât(s) : blessures, vol d'un artefact ou repousser."
     );
-    // Le combat fini : plus de bandeau.
-    assert_eq!(duel_of(&drawn(duel_on(PLAIN, true)), A).action, None);
+    // Le combat fini : la consigne est l'issue (spec #284, C7).
+    let finished = duel_of(&drawn(duel_on(PLAIN, true)), A);
+    assert_eq!(finished.action.map(|action| action.text), finished.outcome);
 }
 
 // C2 — le bouton principal est celui de l'étape ; Entrée le déclenche (la touche en infobulle),
@@ -211,7 +216,7 @@ fn action_banner_without_button_when_waiting() {
         action.text,
         "Sam : attaquez à distance ou de siège, ou passez."
     );
-    assert_eq!(action.button, None);
+    assert_eq!(action.primary, None);
 }
 
 // C3 — pas de « Finir le tour… » pendant l'écran du combat entre joueurs ; « Offres… » reste.
@@ -888,9 +893,6 @@ fn result_panel_lines() {
             "Sam part sur la case voisine : Portail",
         ]
     );
-    assert_eq!(result.button.label, "Continuer");
-    assert_eq!(result.button.command, Command::CloseDuelResult);
-    assert_eq!(result.button.shortcut, enter());
     assert!(!duel_of(&state, A).history.is_empty());
     assert_eq!(result_of(&state, B), result);
     // Léa blessée à distance, puis nul : pas de Gloire, Léa revient sur sa case de départ.
@@ -940,6 +942,85 @@ fn result_panel_lines() {
     );
     // Combat en cours : pas de panneau.
     assert_eq!(duel_of(&duel_on(PLAIN, true), A).result, None);
+}
+
+// Spec #284, C7 — « Continuer » est le bouton principal de la barre, mis en avant ; la consigne
+// est l'issue ; les deux joueurs le voient.
+#[test]
+fn result_continue_is_the_primary_button() {
+    let state = finished(act(&b_hits_a(true), assign(DuelTarget::Hero)));
+    for player in [A, B] {
+        let duel = duel_of(&state, player);
+        let action = duel.action.expect("barre d'action");
+        assert_eq!(Some(action.text), duel.outcome);
+        let primary = action.primary.expect("bouton principal");
+        assert_eq!(primary.label, "Continuer");
+        assert_eq!(primary.command, Some(Command::CloseDuelResult));
+        assert_eq!(primary.shortcut, enter());
+        assert!(primary.emphasized);
+    }
+}
+
+// Spec #284, C4 — MKUE p. 12, 4 ; p. 13, *Combat Outcome* 2.a : quand l'autre vient de passer, la
+// passe qui finit la phase est aussi l'étape suivante.
+#[test]
+fn next_phase_step_passes_when_the_other_passed() {
+    let step = |state: &GameState, player, index: usize| {
+        let step = duel_of(state, player).phases[index].clone();
+        (step.command, step.tooltip)
+    };
+    let state = act(&duel_on(PLAIN, true), Action::PassDuelAttack);
+    assert_eq!(
+        step(&state, A, 1),
+        (
+            Some(command_of(&state, A, &Action::PassDuelAttack)),
+            Some("Sam a passé : passez aussi pour finir les attaques à distance.".to_string())
+        )
+    );
+    assert_eq!(step(&state, A, 2).0, None);
+    assert_eq!(step(&state, A, 0).0, None);
+    // La passe de Léa ouvre la mêlée ; Léa passe, Sam finit le combat sur un nul.
+    let state = act(&act(&state, Action::PassDuelAttack), Action::PassDuelAttack);
+    assert_eq!(
+        step(&state, B, 2),
+        (
+            Some(command_of(&state, B, &Action::PassDuelAttack)),
+            Some("Léa a passé : passez aussi pour finir le combat sur un nul.".to_string())
+        )
+    );
+}
+
+// Spec #284, C5 — sinon l'étape suivante n'a pas de commande, et dit pourquoi.
+#[test]
+fn next_phase_step_explains_why_it_is_locked() {
+    let tooltip = |state: &GameState, player, index: usize| {
+        let step = duel_of(state, player).phases[index].clone();
+        assert_eq!(step.command, None);
+        step.tooltip
+    };
+    let state = duel_on(PLAIN, true);
+    assert_eq!(
+        tooltip(&state, B, 1).as_deref(),
+        Some("La mêlée commence quand les deux joueurs passent l'un après l'autre.")
+    );
+    assert_eq!(
+        tooltip(&melee(duel_on(PLAIN, true)), A, 2).as_deref(),
+        Some(
+            "Le combat finit quand les deux joueurs passent l'un après l'autre, ou quand l'un repousse l'autre."
+        )
+    );
+    // À la parade : pas de commande non plus.
+    assert!(tooltip(&b_ranged_three(), A, 1).is_some());
+    // Une attaque en cours : à valider d'abord.
+    let state = melee(duel_on(PLAIN, true));
+    let (state, rage) = given(&state, A, BasicAction::Rage);
+    let state = played(&state, rage, false, 0);
+    assert_eq!(
+        tooltip(&state, A, 2).as_deref(),
+        Some("Validez l'attaque en cours.")
+    );
+    // Combat fini : aucune infobulle.
+    assert_eq!(tooltip(&drawn(duel_on(PLAIN, true)), A, 2), None);
 }
 
 /// Joue `wanted` pour le joueur de l'écran, après « Voir ma main » s'il le faut.

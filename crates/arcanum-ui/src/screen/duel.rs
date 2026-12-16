@@ -77,7 +77,6 @@ pub struct DuelScreen {
 pub struct DuelResult {
     pub title: String,
     pub lines: Vec<String>,
-    pub button: Button,
 }
 
 /// Spec #252 (C20) : une section de l'historique, « Attaques de mêlée » et ses phrases.
@@ -92,9 +91,9 @@ pub struct HistorySection {
 pub struct DuelAction {
     /// « Sam : attaquez à distance ou de siège, ou passez. » (C1).
     pub text: String,
-    /// Le bouton principal (C2, C4) ; Entrée le déclenche s'il porte une touche. Aucun si le
-    /// joueur de l'écran n'agit pas (L1).
-    pub button: Option<Button>,
+    /// Spec #284 (C1, C7) : le bouton principal de la barre, le même type que contre les monstres ;
+    /// Entrée le déclenche s'il porte une touche. Aucun si le joueur de l'écran n'agit pas (C8).
+    pub primary: Option<PrimaryButton>,
     /// L'étape a changé sans changer de joueur : le bandeau clignote (C7).
     pub same_player: bool,
 }
@@ -214,7 +213,7 @@ pub(crate) fn duel_main_action(duel: &DuelView, legal: &[Action]) -> Option<(Act
 }
 
 /// Le bouton principal du bandeau (C2, C4).
-fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<Button> {
+fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<PrimaryButton> {
     let (action, enter) = duel_main_action(duel, actions.legal)?;
     let label = match action {
         Action::DeclareDuelAttack => catalog.text("combat.resolve_attack"),
@@ -234,12 +233,14 @@ fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<
         }
         _ => catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
     };
-    Some(Button {
+    Some(PrimaryButton {
         label,
-        command: Command::Play(actions.position(&action)?),
+        command: Some(Command::Play(actions.position(&action)?)),
         shortcut: enter
             .then(|| shortcut_label(Shortcut::Confirm, catalog))
             .flatten(),
+        emphasized: false,
+        tooltip: None,
     })
 }
 
@@ -536,7 +537,7 @@ pub(crate) fn duel_screen(
             "duel.title",
             &[("name", &display_name(view, opponent, catalog))],
         ),
-        phases: phase_bar(duel, catalog),
+        phases: phase_bar(view, duel, &actions, catalog),
         passed: passed_line(view, duel, catalog),
         action: action_banner(view, duel, &actions, catalog),
         fighters: [duel.aggressor, duel.defender]
@@ -587,12 +588,61 @@ pub(crate) fn duel_screen(
     })
 }
 
-/// Spec #252 (C5) : la barre des phases, « Distance et siège › Mêlée › Issue ».
-fn phase_bar(duel: &DuelView, catalog: &Catalog) -> Vec<PhaseStep> {
+/// Spec #252 (C5) : la barre des phases, « Distance et siège › Mêlée › Issue ». Spec #284 (C4,
+/// C5) : l'étape suivante a la commande de la passe qui finit la phase, ou une infobulle qui dit
+/// pourquoi elle est verrouillée.
+fn phase_bar(
+    view: &PlayerView,
+    duel: &DuelView,
+    actions: &Actions,
+    catalog: &Catalog,
+) -> Vec<PhaseStep> {
     let current = match (duel.outcome, duel.phase) {
         (Some(_), _) => 2,
         (None, DuelPhase::Ranged) => 0,
         (None, DuelPhase::Melee) => 1,
+    };
+    // La passe qui finit la phase : l'autre vient de passer et la passe est le bouton principal.
+    let finishing = (duel.outcome.is_none() && duel.passes == 1)
+        .then(|| duel_main_action(duel, actions.legal))
+        .flatten()
+        .filter(|(action, _)| *action == Action::PassDuelAttack)
+        .and_then(|(action, _)| actions.position(&action))
+        .map(Command::Play);
+    let passer = || {
+        duel.history
+            .iter()
+            .rev()
+            .find_map(|record| match record {
+                DuelRecord::Pass { player } => Some(*player),
+                _ => None,
+            })
+            .map(|player| display_name(view, player, catalog))
+            .unwrap_or_default()
+    };
+    let tooltip = |index: usize| -> Option<String> {
+        if duel.outcome.is_some() || index != current + 1 {
+            return None;
+        }
+        if finishing.is_some() {
+            let key = if index == 1 {
+                "duel.next.end_ranged"
+            } else {
+                "duel.next.end_melee"
+            };
+            return Some(catalog.format(key, &[("name", &passer())]));
+        }
+        if duel
+            .attack_in_progress
+            .is_some_and(|points| total(points) > 0)
+        {
+            return Some(catalog.text("duel.next.locked_attack"));
+        }
+        Some(catalog.text(if index == 1 {
+            "duel.next.melee"
+        } else {
+            "duel.next.outcome"
+        }))
     };
     [
         "duel.phase.short_ranged",
@@ -603,8 +653,8 @@ fn phase_bar(duel: &DuelView, catalog: &Catalog) -> Vec<PhaseStep> {
     .enumerate()
     .map(|(index, key)| PhaseStep {
         label: catalog.text(key),
-        command: None,
-        tooltip: None,
+        command: finishing.filter(|_| index == current + 1),
+        tooltip: tooltip(index),
         state: match index.cmp(&current) {
             std::cmp::Ordering::Less => StepState::Done,
             std::cmp::Ordering::Equal => StepState::Current,
@@ -637,6 +687,20 @@ fn action_banner(
     actions: &Actions,
     catalog: &Catalog,
 ) -> Option<DuelAction> {
+    // Spec #284 (C7) : le combat fini, la consigne est l'issue et « Continuer » le bouton principal.
+    if let Some(winner) = duel.outcome {
+        return Some(DuelAction {
+            text: outcome_line(view, duel, winner, catalog),
+            primary: Some(PrimaryButton {
+                label: catalog.text("duel.result.continue"),
+                command: Some(Command::CloseDuelResult),
+                shortcut: shortcut_label(Shortcut::Confirm, catalog),
+                emphasized: true,
+                tooltip: None,
+            }),
+            same_player: false,
+        });
+    }
     let action = step_instruction(view, duel, catalog)?;
     let acting = acting_player(duel);
     Some(DuelAction {
@@ -647,7 +711,7 @@ fn action_banner(
                 ("action", &action),
             ],
         ),
-        button: main_button(duel, actions, catalog),
+        primary: main_button(duel, actions, catalog),
         same_player: last_author(duel) == Some(acting),
     })
 }
@@ -1223,11 +1287,6 @@ fn result_panel(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option
             None => catalog.text("duel.result.draw"),
         },
         lines,
-        button: Button {
-            label: catalog.text("duel.result.continue"),
-            command: Command::CloseDuelResult,
-            shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        },
     })
 }
 

@@ -1,24 +1,19 @@
 //! Écran de combat (spec 031) : phases, cartes d'ennemis, attaque ou parade en cours.
 
+use super::action_bar::ACTION_BAR_HEIGHT;
 use super::widgets::{shortcut_button, toggle_button};
-use eframe::egui::{self, Color32, Frame, Rect, Sense, Stroke, Vec2, pos2, vec2};
+use eframe::egui::{self, Color32, Frame, Rect, Sense, Stroke, Vec2, vec2};
 
 use super::board::{figure_base_overhang, paint_figure_base, standing_image_rect};
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE, TILE_STROKE, full_uv};
 use crate::screen::enemy_grid;
-use crate::{
-    CombatScreen, Command, EnemyCard, GameScreen, ImagePaint, PRIMARY_GUARD_SECONDS, StepState,
-    primary_armed,
-};
+use crate::{CombatScreen, Command, EnemyCard, GameScreen, ImagePaint, StepState};
 
 /// Écran de combat (spec 031), couleurs et tailles provisoires.
 const COMBAT_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const CURRENT_PHASE: Color32 = Color32::from_rgb(0x4D, 0x8B, 0xE0);
 const DONE_PHASE: Color32 = Color32::from_rgb(0x5A, 0xA0, 0x5A);
 const DEFEATED_TOKEN_SIZE: f32 = 40.0;
-const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
-/// Spec #277 (C23) : la barre d'action garde sa hauteur, quoi qu'elle montre.
-const ACTION_BAR_HEIGHT: f32 = 132.0;
 /// Spec #277 (C13) : l'étape suivante, qui se clique.
 const NEXT_PHASE: Color32 = CHOICE_STROKE;
 /// Spec #277 (C29) : le bilan des coups reçus.
@@ -48,7 +43,12 @@ impl IterArcanumApp {
         combat: &CombatScreen,
         screen: &GameScreen,
     ) {
-        let armed = self.primary_guard(ui.ctx(), combat);
+        let label = combat
+            .primary
+            .as_ref()
+            .map(|button| button.label.as_str())
+            .unwrap_or_default();
+        let armed = self.primary_guard(ui.ctx(), label);
         // Spec #277 (C30) : les ennemis qui frappent changent, leur tremblement repart.
         let struck: Vec<_> = combat
             .enemies
@@ -176,28 +176,6 @@ impl IterArcanumApp {
         ui.ctx().request_repaint();
     }
 
-    /// Spec #277 (C17) : retient quand le bouton principal a changé de sens ; vrai s'il agit.
-    fn primary_guard(&mut self, ctx: &egui::Context, combat: &CombatScreen) -> bool {
-        let now = ctx.input(|input| input.time);
-        let label = combat
-            .primary
-            .as_ref()
-            .map(|button| button.label.clone())
-            .unwrap_or_default();
-        let changed_at = match &self.primary_guard {
-            Some((seen, at)) if *seen == label => *at,
-            _ => now,
-        };
-        self.primary_guard = Some((label, changed_at));
-        let armed = primary_armed(changed_at, now);
-        if !armed {
-            ctx.request_repaint_after(std::time::Duration::from_secs_f64(
-                PRIMARY_GUARD_SECONDS - (now - changed_at),
-            ));
-        }
-        armed
-    }
-
     /// titre, barre d'étapes, « Voir le plateau », notes du combat, dégâts.
     fn combat_header(
         &mut self,
@@ -209,35 +187,8 @@ impl IterArcanumApp {
         ui.horizontal(|ui| {
             ui.heading(&combat.title);
             ui.add_space(16.0);
-            let mut phases: Option<Rect> = None;
-            for (index, step) in combat.phases.iter().enumerate() {
-                let start = ui.cursor().min;
-                if index > 0 {
-                    let (rect, _) = ui.allocate_exact_size(vec2(18.0, 4.0), Sense::hover());
-                    let color = if step.state == StepState::Upcoming {
-                        SWATCH_STROKE
-                    } else {
-                        DONE_PHASE
-                    };
-                    ui.painter().line_segment(
-                        [rect.left_center(), rect.right_center()],
-                        Stroke::new(2.0, color),
-                    );
-                }
-                let mut response = phase_step(ui, index, step);
-                // Spec #277 (C13, C14) : l'étape suivante dit la suite, et se clique.
-                if let Some(tooltip) = &step.tooltip {
-                    response = response.on_hover_text(tooltip);
-                }
-                if step.command.is_some() {
-                    super::tutorial::mark_command(ui, step.command, response.rect);
-                    if response.clicked() && armed {
-                        clicked = step.command;
-                    }
-                }
-                let rect = Rect::from_min_max(start, pos2(ui.cursor().min.x, start.y + 28.0));
-                phases = Some(phases.map_or(rect, |all| all.union(rect)));
-            }
+            let (command, phases) = self.phase_row(ui, &combat.phases, armed);
+            clicked = command.or(clicked);
             // Spec #156, 2.3 : la barre des phases visée par le tutoriel.
             if let Some(rect) = phases {
                 super::tutorial::mark(ui, crate::TutorialTarget::CombatPhases, rect);
@@ -319,97 +270,46 @@ impl IterArcanumApp {
         screen: &GameScreen,
         armed: bool,
     ) -> Option<Command> {
-        let mut clicked = None;
-        Frame::group(ui.style())
-            .stroke(Stroke::new(2.0, CHOICE_STROKE))
-            .fill(PANEL_FILL)
-            .inner_margin(12.0)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.set_height(ui.available_height());
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    if let Some(button) = &combat.primary {
-                        let text = egui::RichText::new(&button.label).size(16.0).strong();
-                        // Spec #277 (C33) : la victoire met « Fin du combat » en avant.
-                        let widget = if button.emphasized {
-                            egui::Button::new(text.color(Color32::WHITE))
-                                .fill(DONE_PHASE)
-                                .stroke(Stroke::new(2.0, CHOICE_STROKE))
-                        } else {
-                            egui::Button::new(text)
-                        };
-                        let response = ui.add_enabled(
-                            button.command.is_some(),
-                            widget.min_size(vec2(160.0, 36.0)),
-                        );
-                        let response = match crate::hover_text(
-                            button.tooltip.as_deref(),
-                            button.shortcut.as_deref(),
-                            &self.catalog,
-                        ) {
-                            Some(text) => response
-                                .on_hover_text(text.clone())
-                                .on_disabled_hover_text(text),
-                            None => response,
-                        };
-                        super::tutorial::mark_command(ui, button.command, response.rect);
-                        if response.clicked() && armed {
-                            clicked = button.command;
-                        }
+        self.action_bar_frame(
+            ui,
+            Stroke::new(2.0, CHOICE_STROKE),
+            combat.primary.as_ref(),
+            combat.cancel.as_ref(),
+            armed,
+            |app, ui| {
+                let mut clicked = None;
+                let banner = super::bottom_panel::choice_banner_shown(screen);
+                // Spec #277 (C29) : les coups reçus, jusqu'à la commande suivante.
+                if !banner {
+                    for line in &combat.taken {
+                        ui.colored_label(TAKEN_TEXT, line);
                     }
-                    if let Some(button) = &combat.cancel {
-                        let response = shortcut_button(
-                            ui,
-                            &button.label,
-                            button.shortcut.as_deref(),
-                            &self.catalog,
+                }
+                let left = if banner {
+                    app.choice_banner(ui, screen)
+                } else if !combat.damage.is_empty() {
+                    app.damage_lines(ui, combat)
+                } else if combat.in_progress.is_some() {
+                    app.in_progress_lines(ui, combat)
+                } else {
+                    if let Some(hint) = &combat.hint {
+                        ui.add(
+                            egui::Label::new(
+                                egui::RichText::new(hint).size(15.0).color(CURRENT_PHASE),
+                            )
+                            .wrap(),
                         );
-                        if response.clicked() {
-                            clicked = Some(button.command);
-                        }
                     }
-                    ui.add_space(12.0);
-                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
-                        egui::ScrollArea::vertical()
-                            .id_salt("combat_action_bar_left")
-                            .show(ui, |ui| {
-                                ui.set_width(ui.available_width());
-                                let banner = super::bottom_panel::choice_banner_shown(screen);
-                                // Spec #277 (C29) : les coups reçus, jusqu'à la commande suivante.
-                                if !banner {
-                                    for line in &combat.taken {
-                                        ui.colored_label(TAKEN_TEXT, line);
-                                    }
-                                }
-                                let left = if banner {
-                                    self.choice_banner(ui, screen)
-                                } else if !combat.damage.is_empty() {
-                                    self.damage_lines(ui, combat)
-                                } else if combat.in_progress.is_some() {
-                                    self.in_progress_lines(ui, combat)
-                                } else {
-                                    if let Some(hint) = &combat.hint {
-                                        ui.add(
-                                            egui::Label::new(
-                                                egui::RichText::new(hint)
-                                                    .size(15.0)
-                                                    .color(CURRENT_PHASE),
-                                            )
-                                            .wrap(),
-                                        );
-                                    }
-                                    // Spec #277 (C35) : ce que coûte de ne rien parer.
-                                    if let Some(cost) = &combat.no_block_cost {
-                                        ui.colored_label(CHOICE_STROKE, cost);
-                                    }
-                                    None
-                                };
-                                clicked = left.or(clicked);
-                            });
-                    });
-                });
-            });
-        clicked
+                    // Spec #277 (C35) : ce que coûte de ne rien parer.
+                    if let Some(cost) = &combat.no_block_cost {
+                        ui.colored_label(CHOICE_STROKE, cost);
+                    }
+                    None
+                };
+                clicked = left.or(clicked);
+                clicked
+            },
+        )
     }
 
     /// les ennemis restants en grille à la largeur de la zone, puis les vaincus

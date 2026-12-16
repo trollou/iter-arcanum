@@ -2552,6 +2552,13 @@
       "keep": "{name} takes {other}'s keep",
       "continue": "Continue"
     },
+    "next": {
+      "end_ranged": "{name} passed: pass too to end the ranged attacks.",
+      "end_melee": "{name} passed: pass too to end the combat in a draw.",
+      "melee": "Melee starts when both players pass one after the other.",
+      "outcome": "The combat ends when both players pass one after the other, or when one pushes the other back.",
+      "locked_attack": "Resolve the current attack."
+    },
     "aftermath": "Defense over: your healing and special effects, then End turn",
     "action": {
       "named": "{name}: {action}",

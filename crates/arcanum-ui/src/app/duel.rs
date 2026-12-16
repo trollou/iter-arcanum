@@ -8,7 +8,7 @@ use super::widgets::{shortcut_button, toggle_button};
 use super::window_cards::lone_card;
 use crate::{
     Button, Command, DiscardToggle, DuelAction, DuelFighter, DuelResult, DuelScreen, DuelTargetRow,
-    plain_text,
+    GameScreen, plain_text,
 };
 
 const DUEL_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
@@ -55,60 +55,61 @@ impl IterArcanumApp {
             });
     }
 
-    /// Titre et barre des phases, bandeau d'action ; l'agresseur à gauche, le défenseur à droite,
-    /// l'échange au centre.
-    pub(super) fn duel_area(&mut self, ui: &mut egui::Ui, duel: &DuelScreen) {
+    /// Titre et barre des phases en tête, la barre d'action en bas (spec #284) ; au milieu,
+    /// l'agresseur à gauche, le défenseur à droite, l'historique ou le résultat entre eux.
+    pub(super) fn duel_area(&mut self, ui: &mut egui::Ui, duel: &DuelScreen, screen: &GameScreen) {
         let mut clicked = None;
+        let label = duel
+            .action
+            .as_ref()
+            .and_then(|action| action.primary.as_ref())
+            .map(|button| button.label.as_str())
+            .unwrap_or_default();
+        let armed = self.primary_guard(ui.ctx(), label);
         Frame::NONE
             .fill(DUEL_BACKGROUND)
             .inner_margin(16.0)
             .show(ui, |ui| {
                 ui.set_min_size(ui.available_size());
-                ui.horizontal(|ui| {
-                    ui.heading(&duel.title);
-                    ui.add_space(16.0);
-                    // Spec #252 (C5) : la barre des phases, comme l'écran de combat.
-                    for (index, step) in duel.phases.iter().enumerate() {
-                        if index > 0 {
-                            ui.label(egui::RichText::new("›").weak());
-                        }
-                        super::combat::phase_step(ui, index, step);
-                    }
-                    if let Some(passed) = &duel.passed {
-                        ui.add_space(12.0);
-                        ui.label(egui::RichText::new(passed).italics().color(OUTCOME));
-                    }
-                    // Spec #252 (C16) : « Voir le plateau », au bout de la barre des phases.
-                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.button(&duel.board_toggle.label).clicked() {
-                            clicked = Some(duel.board_toggle.command);
-                        }
+                egui::Panel::top("duel_header")
+                    .frame(Frame::NONE)
+                    .show_separator_line(false)
+                    .show(ui, |ui| {
+                        clicked = self.duel_header(ui, duel, armed).or(clicked);
+                        ui.add_space(8.0);
                     });
-                });
+                // Spec #284 (C1) : la barre d'action en bas, juste au-dessus de la main.
                 if let Some(action) = &duel.action {
-                    ui.add_space(8.0);
-                    clicked = self.duel_action(ui, action).or(clicked);
+                    egui::Panel::bottom("duel_action_bar")
+                        .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(0, 8)))
+                        .show_separator_line(false)
+                        .exact_size(super::action_bar::ACTION_BAR_HEIGHT)
+                        .show(ui, |ui| {
+                            clicked = self
+                                .duel_action(ui, duel, action, screen, armed)
+                                .or(clicked);
+                        });
                 }
-                if let Some(line) = &duel.knocked_out {
-                    ui.label(egui::RichText::new(line).color(OUTCOME));
-                }
-                ui.add_space(8.0);
-                ui.horizontal_top(|ui| {
-                    if let Some(fighter) = duel.fighters.first() {
-                        self.duel_fighter(ui, fighter);
-                    }
-                    let width = (ui.available_width() - FIGHTER_WIDTH - 16.0).max(240.0);
-                    ui.allocate_ui_with_layout(
-                        egui::vec2(width, ui.available_height()),
-                        egui::Layout::top_down(egui::Align::Min),
-                        |ui| {
-                            clicked = self.duel_exchange(ui, duel).or(clicked);
-                        },
-                    );
-                    if let Some(fighter) = duel.fighters.get(1) {
-                        self.duel_fighter(ui, fighter);
-                    }
-                });
+                egui::CentralPanel::default()
+                    .frame(Frame::NONE)
+                    .show(ui, |ui| {
+                        ui.horizontal_top(|ui| {
+                            if let Some(fighter) = duel.fighters.first() {
+                                self.duel_fighter(ui, fighter);
+                            }
+                            let width = (ui.available_width() - FIGHTER_WIDTH - 16.0).max(240.0);
+                            ui.allocate_ui_with_layout(
+                                egui::vec2(width, ui.available_height()),
+                                egui::Layout::top_down(egui::Align::Min),
+                                |ui| {
+                                    clicked = self.duel_exchange(ui, duel).or(clicked);
+                                },
+                            );
+                            if let Some(fighter) = duel.fighters.get(1) {
+                                self.duel_fighter(ui, fighter);
+                            }
+                        });
+                    });
             });
         if let Some(command) = clicked {
             self.client.command(command);
@@ -116,10 +117,47 @@ impl IterArcanumApp {
         }
     }
 
-    /// Spec #252 (C1, C2, C7) : la consigne en gros, le bouton principal à sa droite, la touche
-    /// en infobulle ; le cadre clignote quand l'étape change sans changer de joueur.
-    fn duel_action(&mut self, ui: &mut egui::Ui, action: &DuelAction) -> Option<Command> {
+    /// Spec #252 (C5, C16) et spec #284 (C4, C9) : le titre, la barre des phases (l'étape suivante
+    /// se clique quand la passe finit la phase), « Léa a passé », « Voir le plateau », puis
+    /// « Assommé : … ».
+    fn duel_header(
+        &mut self,
+        ui: &mut egui::Ui,
+        duel: &DuelScreen,
+        armed: bool,
+    ) -> Option<Command> {
         let mut clicked = None;
+        ui.horizontal(|ui| {
+            ui.heading(&duel.title);
+            ui.add_space(16.0);
+            clicked = self.phase_row(ui, &duel.phases, armed).0.or(clicked);
+            if let Some(passed) = &duel.passed {
+                ui.add_space(12.0);
+                ui.label(egui::RichText::new(passed).italics().color(OUTCOME));
+            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                if ui.button(&duel.board_toggle.label).clicked() {
+                    clicked = Some(duel.board_toggle.command);
+                }
+            });
+        });
+        if let Some(line) = &duel.knocked_out {
+            ui.label(egui::RichText::new(line).color(OUTCOME));
+        }
+        clicked
+    }
+
+    /// Spec #284 (C1, C2, C7, C11) : la barre d'action. À gauche, la consigne en gros puis
+    /// l'échange en cours (ou le choix en cours, à la place) ; à droite, le bouton principal. Le
+    /// cadre clignote quand l'étape change sans changer de joueur (spec #252, C7).
+    fn duel_action(
+        &mut self,
+        ui: &mut egui::Ui,
+        duel: &DuelScreen,
+        action: &DuelAction,
+        screen: &GameScreen,
+        armed: bool,
+    ) -> Option<Command> {
         let now = ui.input(|input| input.time);
         let id = egui::Id::unique("duel_action_flash");
         let (seen, started) = ui
@@ -145,51 +183,84 @@ impl IterArcanumApp {
         } else {
             egui::Stroke::new(1.5, OUTCOME)
         };
-        Frame::NONE
-            .fill(ACTION_FILL)
-            .stroke(stroke)
-            .corner_radius(egui::CornerRadius::same(8))
-            .inner_margin(egui::Margin::symmetric(16, 12))
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let size = egui::vec2(ui.available_width(), 40.0);
-                ui.allocate_ui_with_layout(
-                    size,
-                    egui::Layout::left_to_right(egui::Align::Center),
-                    |ui| {
-                        ui.label(
-                            egui::RichText::new(&action.text)
-                                .size(22.0)
-                                .strong()
-                                .color(Color32::WHITE),
-                        );
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if let Some(button) = &action.button {
-                                clicked = self.main_button(ui, button).or(clicked);
-                            }
-                        });
-                    },
+        self.action_bar_frame(
+            ui,
+            stroke,
+            action.primary.as_ref(),
+            None,
+            armed,
+            |app, ui| {
+                if super::bottom_panel::choice_banner_shown(screen) {
+                    return app.choice_banner(ui, screen);
+                }
+                ui.add(
+                    egui::Label::new(
+                        egui::RichText::new(&action.text)
+                            .size(20.0)
+                            .strong()
+                            .color(Color32::WHITE),
+                    )
+                    .wrap(),
                 );
+                app.duel_progress(ui, duel)
+            },
+        )
+    }
+
+    /// Spec #284 (C2) : l'échange en cours, sous la consigne : attaque, parts annulées, cartes,
+    /// unités à viser, parade et ce qu'en fera l'autre, dégâts à assigner.
+    fn duel_progress(&mut self, ui: &mut egui::Ui, duel: &DuelScreen) -> Option<Command> {
+        let mut clicked = None;
+        if duel.result.is_none()
+            && let Some(attack) = &duel.attack
+        {
+            ui.label(egui::RichText::new(attack).strong());
+        }
+        // Spec #228 (C30) : les parts annulées de l'attaque.
+        for line in &duel.cancelled {
+            ui.label(egui::RichText::new(line).weak());
+        }
+        if !duel.cards.is_empty() {
+            ui.add(egui::Label::new(duel.cards.join(", ")).wrap());
+        }
+        // Spec #228 (C28) : les unités de l'autre que visent les effets, à cocher.
+        if !duel.effect_targets.is_empty() {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(self.catalog.text("combat.target"));
+                for toggle in &duel.effect_targets {
+                    let shown = DiscardToggle {
+                        // Le repère d'armure devient son nom : « (Armure 4) ».
+                        label: plain_text(
+                            &toggle.label.replace(
+                                "[[armor]]",
+                                &format!("{} ", self.catalog.text(crate::Icon::Armor.name_key())),
+                            ),
+                            &self.catalog,
+                        ),
+                        ..toggle.clone()
+                    };
+                    if let Some(command) = toggle_button(ui, &shown) {
+                        clicked = Some(command);
+                    }
+                }
             });
+        }
+        // Spec #252 (C10, C11) : ce que donne la parade, avant de la valider.
+        if let Some(reduction) = &duel.reduction {
+            ui.label(egui::RichText::new(reduction).size(15.0).strong());
+        }
+        for line in &duel.block_outcome {
+            ui.label(egui::RichText::new(line).size(15.0).color(OUTCOME));
+        }
+        if let Some(damage) = &duel.damage_left {
+            ui.label(egui::RichText::new(damage).strong());
+        }
         clicked
     }
 
-    /// Le bouton principal, en gros sur fond orangé, sa touche en infobulle (C2, C25).
-    fn main_button(&self, ui: &mut egui::Ui, button: &Button) -> Option<Command> {
-        let response = ui.add(
-            super::widgets::primary_button(egui::RichText::new(&button.label).size(18.0))
-                .min_size(egui::vec2(180.0, 40.0)),
-        );
-        let response = match crate::hover_text(None, button.shortcut.as_deref(), &self.catalog) {
-            Some(text) => response.on_hover_text(text),
-            None => response,
-        };
-        response.clicked().then_some(button.command)
-    }
-
     /// Spec #252 (C25) : le panneau de résultat, à la place de l'échange : le titre en gros, une
-    /// ligne par conséquence, « Continuer ».
-    fn duel_result(&mut self, ui: &mut egui::Ui, result: &DuelResult) -> Option<Command> {
+    /// ligne par conséquence ; « Continuer » est le bouton principal de la barre (spec #284, C7).
+    fn duel_result(&mut self, ui: &mut egui::Ui, result: &DuelResult) {
         ui.label(
             egui::RichText::new(&result.title)
                 .size(28.0)
@@ -200,8 +271,6 @@ impl IterArcanumApp {
         for line in &result.lines {
             self.marked_label(ui, line, |text| egui::RichText::new(text).size(16.0));
         }
-        ui.add_space(10.0);
-        self.main_button(ui, &result.button)
     }
 
     fn duel_fighter(&mut self, ui: &mut egui::Ui, fighter: &DuelFighter) {
@@ -241,7 +310,8 @@ impl IterArcanumApp {
             });
     }
 
-    /// L'attaque, la parade, les dégâts et leurs boutons, puis l'historique et l'issue.
+    /// Au centre, entre les colonnes : le panneau de résultat, la liste des cibles à l'assignation
+    /// (spec #284, C3) puis l'historique, qui prend la place libérée (C10).
     fn duel_exchange(&mut self, ui: &mut egui::Ui, duel: &DuelScreen) -> Option<Command> {
         let mut clicked = None;
         Frame::NONE
@@ -250,60 +320,12 @@ impl IterArcanumApp {
             .inner_margin(12.0)
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
+                ui.set_height(ui.available_height());
                 if let Some(result) = &duel.result {
-                    clicked = self.duel_result(ui, result);
-                }
-                if let Some(attack) = duel.attack.as_ref().filter(|_| duel.result.is_none()) {
-                    ui.label(egui::RichText::new(attack).strong());
-                }
-                // Spec #228 (C30) : les parts annulées de l'attaque.
-                for line in &duel.cancelled {
-                    ui.label(egui::RichText::new(line).weak());
-                }
-                if !duel.cards.is_empty() {
-                    ui.add(egui::Label::new(duel.cards.join(", ")).wrap());
-                }
-                // Spec #228 (C28) : les unités de l'autre que visent les effets, à cocher.
-                if !duel.effect_targets.is_empty() {
-                    ui.horizontal_wrapped(|ui| {
-                        ui.label(self.catalog.text("combat.target"));
-                        for toggle in &duel.effect_targets {
-                            let shown = DiscardToggle {
-                                // Le repère d'armure devient son nom : « (Armure 4) ».
-                                label: plain_text(
-                                    &toggle.label.replace(
-                                        "[[armor]]",
-                                        &format!(
-                                            "{} ",
-                                            self.catalog.text(crate::Icon::Armor.name_key())
-                                        ),
-                                    ),
-                                    &self.catalog,
-                                ),
-                                ..toggle.clone()
-                            };
-                            if let Some(command) = toggle_button(ui, &shown) {
-                                clicked = Some(command);
-                            }
-                        }
-                    });
-                }
-                // Spec #252 (C10, C11) : ce que donne la parade, avant de la valider.
-                if let Some(reduction) = &duel.reduction {
-                    ui.label(egui::RichText::new(reduction).size(15.0).strong());
-                }
-                for line in &duel.block_outcome {
-                    ui.label(egui::RichText::new(line).size(15.0).color(OUTCOME));
-                }
-                if let Some(damage) = &duel.damage_left {
-                    ui.label(egui::RichText::new(damage).strong());
+                    self.duel_result(ui, result);
                 }
                 if !duel.targets.is_empty() {
                     clicked = self.duel_targets(ui, &duel.targets).or(clicked);
-                }
-                if let Some(outcome) = duel.outcome.as_ref().filter(|_| duel.result.is_none()) {
-                    ui.add_space(6.0);
-                    ui.label(egui::RichText::new(outcome).strong().color(OUTCOME));
                 }
                 if !duel.history.is_empty() {
                     ui.add_space(8.0);
