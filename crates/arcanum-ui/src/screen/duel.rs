@@ -64,8 +64,6 @@ pub struct DuelScreen {
     pub cancelled: Vec<String>,
     /// Spec #252 (C20 à C24) : l'historique par phase, une phrase par enregistrement.
     pub history: Vec<HistorySection>,
-    /// « Léa l'emporte, +5 gloire » ou « Nul : … », une fois fini (C41).
-    pub outcome: Option<String>,
     /// « Assommé : 5 Blessures reçues dans ce combat. », pour le joueur de l'écran.
     pub knocked_out: Option<String>,
     /// Spec #252 (C25) : le panneau de résultat, à la place de l'échange, une fois fini.
@@ -575,9 +573,6 @@ pub(crate) fn duel_screen(
         effect_targets: duel_effect_targets(view, legal_actions, &[], catalog),
         cancelled: cancelled_lines(duel, catalog),
         history: history_sections(view, duel, catalog),
-        outcome: duel
-            .outcome
-            .map(|winner| outcome_line(view, duel, winner, catalog)),
         result: result_panel(view, duel, catalog),
         knocked_out: own.filter(|combat| combat.knocked_out).map(|_| {
             catalog.format(
