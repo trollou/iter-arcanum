@@ -2552,6 +2552,13 @@
       "keep": "{name} prend la forteresse de {other}",
       "continue": "Continuer"
     },
+    "next": {
+      "end_ranged": "{name} a passé : passez aussi pour finir les attaques à distance.",
+      "end_melee": "{name} a passé : passez aussi pour finir le combat sur un nul.",
+      "melee": "La mêlée commence quand les deux joueurs passent l'un après l'autre.",
+      "outcome": "Le combat finit quand les deux joueurs passent l'un après l'autre, ou quand l'un repousse l'autre.",
+      "locked_attack": "Validez l'attaque en cours."
+    },
     "aftermath": "Défense finie : vos soins et effets spéciaux, puis Finir le tour",
     "action": {
       "named": "{name} : {action}",

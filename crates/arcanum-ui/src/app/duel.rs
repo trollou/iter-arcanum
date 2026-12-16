@@ -164,8 +164,15 @@ impl IterArcanumApp {
                                 .color(Color32::WHITE),
                         );
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if let Some(button) = &action.button {
-                                clicked = self.main_button(ui, button).or(clicked);
+                            if let Some(primary) = &action.primary
+                                && let Some(command) = primary.command
+                            {
+                                let button = Button {
+                                    label: primary.label.clone(),
+                                    command,
+                                    shortcut: primary.shortcut.clone(),
+                                };
+                                clicked = self.main_button(ui, &button).or(clicked);
                             }
                         });
                     },
@@ -200,8 +207,7 @@ impl IterArcanumApp {
         for line in &result.lines {
             self.marked_label(ui, line, |text| egui::RichText::new(text).size(16.0));
         }
-        ui.add_space(10.0);
-        self.main_button(ui, &result.button)
+        None
     }
 
     fn duel_fighter(&mut self, ui: &mut egui::Ui, fighter: &DuelFighter) {

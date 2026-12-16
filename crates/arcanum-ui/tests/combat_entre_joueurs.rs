@@ -167,7 +167,10 @@ fn duel_window_shows_reduction() {
     assert_eq!(duel.attack, None);
     let pass = main_button(&duel).expect("Passer");
     assert_eq!(pass.label, "Passer");
-    assert_eq!(pass.command, command_of(&state, B, &Action::PassDuelAttack));
+    assert_eq!(
+        pass.command,
+        Some(command_of(&state, B, &Action::PassDuelAttack))
+    );
     // À distance : Attaque à distance 3, parade 2 comptée pour 1 (spec #252, C10).
     let state = b_ranged_three();
     let duel = duel_of(&state, A);
@@ -188,7 +191,7 @@ fn duel_window_shows_reduction() {
     assert_eq!(resolve.label, "Valider la parade");
     assert_eq!(
         resolve.command,
-        command_of(&state, A, &Action::DeclareDuelBlock)
+        Some(command_of(&state, A, &Action::DeclareDuelBlock))
     );
     // En mêlée : Attaque 4 (Rage renforcée), parade 2 (spec #252, C10).
     let state = token(&melee(duel_on(PLAIN, true)), A, BasicColor::Red);
@@ -210,10 +213,10 @@ fn duel_window_shows_reduction() {
 }
 
 /// Spec #252 (C2) : le bouton de l'étape, dans le bandeau d'action.
-fn main_button(duel: &arcanum_ui::DuelScreen) -> Option<arcanum_ui::Button> {
+fn main_button(duel: &arcanum_ui::DuelScreen) -> Option<arcanum_ui::PrimaryButton> {
     duel.action
         .as_ref()
-        .and_then(|action| action.button.clone())
+        .and_then(|action| action.primary.clone())
 }
 
 fn target_labels(duel: &arcanum_ui::DuelScreen) -> Vec<(String, bool)> {
@@ -240,7 +243,10 @@ fn duel_damage_buttons_with_cost() {
     );
     let end = main_button(&duel).expect("Terminer");
     assert_eq!(end.label, "Terminer (3 perdu(s))");
-    assert_eq!(end.command, command_of(&state, B, &Action::EndDuelDamage));
+    assert_eq!(
+        end.command,
+        Some(command_of(&state, B, &Action::EndDuelDamage))
+    );
     let state = act(&state, assign(DuelTarget::Hero));
     let duel = duel_of(&state, B);
     assert_eq!(

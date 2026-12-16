@@ -77,7 +77,6 @@ pub struct DuelScreen {
 pub struct DuelResult {
     pub title: String,
     pub lines: Vec<String>,
-    pub button: Button,
 }
 
 /// Spec #252 (C20) : une section de l'historique, « Attaques de mêlée » et ses phrases.
@@ -92,9 +91,9 @@ pub struct HistorySection {
 pub struct DuelAction {
     /// « Sam : attaquez à distance ou de siège, ou passez. » (C1).
     pub text: String,
-    /// Le bouton principal (C2, C4) ; Entrée le déclenche s'il porte une touche. Aucun si le
-    /// joueur de l'écran n'agit pas (L1).
-    pub button: Option<Button>,
+    /// Spec #284 (C1, C7) : le bouton principal de la barre, le même type que contre les monstres ;
+    /// Entrée le déclenche s'il porte une touche. Aucun si le joueur de l'écran n'agit pas (C8).
+    pub primary: Option<PrimaryButton>,
     /// L'étape a changé sans changer de joueur : le bandeau clignote (C7).
     pub same_player: bool,
 }
@@ -214,7 +213,11 @@ pub(crate) fn duel_main_action(duel: &DuelView, legal: &[Action]) -> Option<(Act
 }
 
 /// Le bouton principal du bandeau (C2, C4).
-fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<Button> {
+fn main_button(
+    duel: &DuelView,
+    actions: &Actions,
+    catalog: &Catalog,
+) -> Option<PrimaryButton> {
     let (action, enter) = duel_main_action(duel, actions.legal)?;
     let label = match action {
         Action::DeclareDuelAttack => catalog.text("combat.resolve_attack"),
@@ -234,12 +237,14 @@ fn main_button(duel: &DuelView, actions: &Actions, catalog: &Catalog) -> Option<
         }
         _ => catalog.format("duel.end_damage", &[("left", &duel.damage.to_string())]),
     };
-    Some(Button {
+    Some(PrimaryButton {
         label,
-        command: Command::Play(actions.position(&action)?),
+        command: Some(Command::Play(actions.position(&action)?)),
         shortcut: enter
             .then(|| shortcut_label(Shortcut::Confirm, catalog))
             .flatten(),
+        emphasized: false,
+        tooltip: None,
     })
 }
 
@@ -647,7 +652,7 @@ fn action_banner(
                 ("action", &action),
             ],
         ),
-        button: main_button(duel, actions, catalog),
+        primary: main_button(duel, actions, catalog),
         same_player: last_author(duel) == Some(acting),
     })
 }
@@ -1223,11 +1228,6 @@ fn result_panel(view: &PlayerView, duel: &DuelView, catalog: &Catalog) -> Option
             None => catalog.text("duel.result.draw"),
         },
         lines,
-        button: Button {
-            label: catalog.text("duel.result.continue"),
-            command: Command::CloseDuelResult,
-            shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        },
     })
 }
 
