@@ -99,6 +99,9 @@ pub struct IterArcanumApp {
     hand_rects: Vec<(arcanum_core::CardId, egui::Rect)>,
     played_seen: Vec<arcanum_core::CardId>,
     flight: Option<crate::CardFlight>,
+    /// Spec #277 (C17) : le libellé du bouton principal du combat et l'instant où il a changé ;
+    /// rien hors de l'écran de combat.
+    primary_guard: Option<(String, f64)>,
 }
 
 impl IterArcanumApp {
@@ -132,6 +135,7 @@ impl IterArcanumApp {
             hand_rects: Vec::new(),
             played_seen: Vec::new(),
             flight: None,
+            primary_guard: None,
         }
     }
 
@@ -208,7 +212,17 @@ impl IterArcanumApp {
                     .map(|binding| binding.shortcut)
                     .collect::<Vec<_>>()
             }));
+            // Spec #277 (C17) : Entrée attend, comme le clic, que le bouton principal ait gardé
+            // son sens un instant.
+            let now = ui.input(|input| input.time);
+            let disarmed = self
+                .primary_guard
+                .as_ref()
+                .is_some_and(|(_, changed_at)| !crate::primary_armed(*changed_at, now));
             for shortcut in shortcuts {
+                if disarmed && shortcut == crate::Shortcut::Confirm {
+                    continue;
+                }
                 self.client.shortcut(shortcut);
                 ui.ctx().request_repaint();
             }
@@ -473,7 +487,9 @@ impl IterArcanumApp {
                         }
                     }
                 }
-                Some(combat) if !combat.viewing_board => self.combat_area(ui, combat),
+                Some(combat) if !combat.viewing_board => {
+                    self.combat_area(ui, combat, &game_screen);
+                }
                 Some(combat) => {
                     self.board_toggle(ui, &combat.board_toggle);
                     // Spec 075 : pas de bouton d'action du plateau sous « Voir le plateau ».
@@ -489,7 +505,15 @@ impl IterArcanumApp {
             })
             .response
             .rect;
-        self.choice_overlay(&ctx, central, &game_screen);
+        // Spec #277 (C23) : sur l'écran de combat, le bandeau du choix est dans la barre d'action.
+        let combat_shown = game_screen.duel.is_none()
+            && combat.as_ref().is_some_and(|combat| !combat.viewing_board);
+        if combat_shown {
+            self.banner_height = 0.0;
+        } else {
+            self.primary_guard = None;
+            self.choice_overlay(&ctx, central, &game_screen);
+        }
         self.windows(&ctx);
         if let Some(bubble) = &bubble {
             let animations = self.client.preferences().animations;

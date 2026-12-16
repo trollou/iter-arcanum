@@ -514,7 +514,7 @@ fn quitting_the_tutorial_keeps_the_game() {
 fn script_has_thirty_two_steps() {
     assert_eq!(TUTORIAL_SCRIPT.len(), 32);
     assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
-    assert_eq!(TUTORIAL_SCRIPT[33].id, "e1");
+    assert_eq!(TUTORIAL_SCRIPT[31].id, "e1");
 }
 
 // ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────

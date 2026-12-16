@@ -176,11 +176,13 @@ fn fighting_with_brown(placed: &[(EnemyToken, Hex)], brown: &[EnemyToken]) -> Ga
     done(&state, Action::StartCombat)
 }
 
-// C5
+// C5 ; spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être parés.
 #[test]
 fn block_button_is_named_parer() {
     let catalog = french();
     let state = done(&alone(), Action::NextCombatPhase);
+    assert_eq!(shown(&state, &catalog).enemies[0].block, None);
+    let state = done(&both(), Action::NextCombatPhase);
     let screen = shown(&state, &catalog);
     let block = screen.enemies[0].block.as_ref().expect("Parer");
     assert_eq!(block.label, "Parer");
@@ -202,8 +204,11 @@ fn summoned_block_button_is_named_parer() {
         screen.enemies[0].summoned.as_ref().map(|card| card.token),
         Some(minotaur)
     );
-    let block = screen.enemies[0].block.as_ref().expect("Parer");
-    assert_eq!(block.label, "Parer");
+    // Spec #277 : seul à parer, pas de bouton ; la parade reste légale, ouverte par la carte.
+    assert_eq!(screen.enemies[0].block, None);
+    assert!(legal_actions(&state, SOLO).contains(&Action::DeclareBlock {
+        target: orc_summoners()
+    }));
 }
 
 // C13 — Le nom seul ; la famille dans l'infobulle du jeton.
@@ -512,7 +517,10 @@ fn assert_block_cancelled(session: &GameSession, catalog: &Catalog) {
     let seen = session.view();
     assert!(seen.hand.contains(&card(March, 1)) && seen.hand.contains(&card(Promise, 1)));
     assert!(seen.units.iter().all(|unit| unit.ready));
-    assert!(screen.enemies[0].block.is_some());
+    // Spec #277 : seul à parer, pas de bouton « Parer », mais la parade se redéclare.
+    assert!(session.legal_actions().contains(&Action::DeclareBlock {
+        target: wolf_riders()
+    }));
 }
 
 // C11 — MKUE p. 5, *Reverting* : « Annuler » reprend tout jusqu'avant « Parer ».

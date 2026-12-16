@@ -2,7 +2,7 @@
 //! moteur n'en sait rien : la session filtre les actions légales et lit la vue.
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardPlay, CombatPhase, DeedCard, Enemy, GameConfig, Hero, Hex,
+    Action, BasicAction, BasicColor, CardPlay, CombatPhase, DeedCard, GameConfig, Hero, Hex,
     InProgress, ManaColor, ManaPayment, PlayerView, Scenario, SidewaysEffect, Tactic, TilePosition,
     Unit,
 };
@@ -173,21 +173,8 @@ fn in_block(view: &PlayerView) -> bool {
     )
 }
 
-fn in_attack(view: &PlayerView) -> bool {
-    matches!(
-        view.combat
-            .as_ref()
-            .and_then(|combat| combat.in_progress.as_ref()),
-        Some(InProgress::Attack { .. })
-    )
-}
-
 fn combat_phase(view: &PlayerView) -> Option<CombatPhase> {
     view.combat.as_ref().map(|combat| combat.phase)
-}
-
-fn is_wolf_riders(token: arcanum_core::EnemyToken) -> bool {
-    token.enemy() == Enemy::WolfRiders
 }
 
 fn t1(_: &PlayerView, action: &Action) -> bool {
@@ -249,11 +236,8 @@ fn next_phase(_: &PlayerView, action: &Action) -> bool {
     *action == Action::NextCombatPhase
 }
 
-fn s2_5(_: &PlayerView, action: &Action) -> bool {
-    matches!(action, Action::DeclareBlock { target } if is_wolf_riders(*target))
-}
-
-/// 2.6 : Endurance givrée de base, option parade de glace 3.
+/// 2.6 : Endurance givrée de base, option parade de glace 3, qui ouvre la parade contre les
+/// Chevaucheurs de loups (spec #277, C24 : la bulle 2.5 y est fondue).
 fn s2_6(_: &PlayerView, action: &Action) -> bool {
     basic(action, BasicAction::ColdToughness, 1)
 }
@@ -275,10 +259,8 @@ fn s2_9(_: &PlayerView, action: &Action) -> bool {
     *action == Action::ResolveBlock
 }
 
-fn s2_11(_: &PlayerView, action: &Action) -> bool {
-    matches!(action, Action::DeclareAttack { targets } if targets.iter().copied().all(is_wolf_riders))
-}
-
+/// 2.12 : la Rage renforcée par le dé rouge, qui ouvre l'attaque (spec #277, C24 : la bulle 2.11
+/// y est fondue).
 fn s2_12(view: &PlayerView, action: &Action) -> bool {
     strong_with_die(view, action, BasicAction::Rage, BasicColor::Red)
 }
@@ -322,7 +304,7 @@ fn s3_4(view: &PlayerView, action: &Action) -> bool {
 }
 
 /// Le script du tutoriel, dans l'ordre (spec #156, tableau « Le script »).
-pub const TUTORIAL_SCRIPT: [TutorialStep; 34] = [
+pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
     next("b1"),
     act("t1", t1, Some(|view| view.tactic_choice.is_empty())),
     next("s1_1"),
@@ -351,8 +333,7 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 34] = [
         next_phase,
         Some(|view| combat_phase(view) == Some(CombatPhase::Block)),
     ),
-    act("s2_5", s2_5, Some(in_block)),
-    act("s2_6", s2_6, None),
+    act("s2_6", s2_6, Some(in_block)),
     act("s2_7", s2_7, None),
     act("s2_8", s2_8, Some(|view| block_points(view) == 7)),
     act("s2_9", s2_9, Some(|view| !in_block(view))),
@@ -361,7 +342,6 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 34] = [
         next_phase,
         Some(|view| combat_phase(view) == Some(CombatPhase::Attack)),
     ),
-    act("s2_11", s2_11, Some(in_attack)),
     act("s2_12", s2_12, Some(|view| attack_points(view) == 4)),
     act(
         "s2_13",
@@ -427,7 +407,7 @@ pub enum TutorialTarget {
 /// La bulle de l'étape en cours, déjà traduite.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TutorialBubble {
-    /// « Tutoriel : 7/34 ».
+    /// « Tutoriel : 7/32 ».
     pub progress: String,
     pub text: String,
     /// « Suivant » ou « Terminer le tutoriel » (touche Entrée) ; aucun pendant une action.

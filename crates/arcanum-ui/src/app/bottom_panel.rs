@@ -837,7 +837,11 @@ impl IterArcanumApp {
     /// Le bandeau du choix en cours (spec 073) : carte à défausser,
     /// Concentration, unité à renvoyer, mana, dés, fin du tour, confirmation de la fin de la
     /// manche.
-    fn choice_banner(&mut self, ui: &mut egui::Ui, screen: &GameScreen) -> Option<Command> {
+    pub(super) fn choice_banner(
+        &mut self,
+        ui: &mut egui::Ui,
+        screen: &GameScreen,
+    ) -> Option<Command> {
         let mut clicked = None;
         let catalog = &self.catalog;
         let banner = |ui: &mut egui::Ui, add: &mut dyn FnMut(&mut egui::Ui)| {
@@ -1136,4 +1140,23 @@ fn healing_button(
         .clicked()
         .then_some(heal.command)
         .flatten()
+}
+
+/// Spec #277 (C23) : le bandeau du choix en cours a quelque chose à montrer ; en combat, il prend
+/// la place de la consigne dans la barre d'action.
+pub(super) fn choice_banner_shown(screen: &GameScreen) -> bool {
+    [
+        &screen.boost_prompt,
+        &screen.discard_prompt,
+        &screen.disband_prompt,
+    ]
+    .into_iter()
+    .any(Option::is_some)
+        || screen.mana_prompt.is_some()
+        || screen.unit_prompt.is_some()
+        || screen.set_dice_prompt.is_some()
+        || screen.round_end_confirm.is_some()
+        || screen.tactic_prompt.is_some()
+        || screen.cooperative.is_some()
+        || screen.end_turn_prompt.is_some()
 }

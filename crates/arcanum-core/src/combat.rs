@@ -914,6 +914,12 @@ impl Combat {
         self.enemies.iter().find(|enemy| enemy.token == token)
     }
 
+    /// Les ennemis qu'une attaque de cette phase peut viser, dans l'ordre du combat, qu'une attaque
+    /// soit en cours ou non : l'écran en fait les cartes cliquables (spec #277, C19).
+    pub fn attack_targets(&self) -> Vec<EnemyToken> {
+        attack_targets(self)
+    }
+
     /// Les ennemis du combat désignés par ces jetons, dans l'ordre du combat.
     fn enemies_at<'a>(&'a self, tokens: &'a [EnemyToken]) -> impl Iterator<Item = &'a CombatEnemy> {
         self.enemies

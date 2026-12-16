@@ -878,8 +878,44 @@ impl GameSession {
     /// Spec #277 (C19) : sans attaque en cours, déclare l'attaque contre `token` ; tant qu'aucune
     /// carte ni unité n'y est jouée, revient en arrière et déclare l'attaque avec ou sans lui.
     fn toggle_target(&mut self, token: EnemyToken) {
-        let _ = token;
-        todo!()
+        let Some(combat) = self.view().combat.filter(|combat| !combat.ended) else {
+            return;
+        };
+        let current = match &combat.in_progress {
+            None => Vec::new(),
+            Some(InProgress::Attack { targets, .. }) => targets.clone(),
+            Some(_) => return,
+        };
+        // Dans l'ordre du combat, comme les déclarations du moteur.
+        let wanted: Vec<EnemyToken> = combat
+            .enemies
+            .iter()
+            .map(|enemy| enemy.token)
+            .filter(|&each| (each == token) != current.contains(&each))
+            .collect();
+        if !current.is_empty() {
+            self.command(Command::Undo);
+            // La décision d'avant la déclaration est redemandée au joueur.
+            self.run_frame();
+            if self
+                .view()
+                .combat
+                .is_some_and(|combat| combat.in_progress.is_some())
+            {
+                return;
+            }
+        }
+        let declare = |targets: &[EnemyToken], legal: &[Action]| {
+            legal.iter().position(
+                |action| matches!(action, Action::DeclareAttack { targets: these } if these == targets),
+            )
+        };
+        let legal = self.legal_actions();
+        // Une déclaration refusée remet celle d'avant.
+        let index = declare(&wanted, &legal).or_else(|| declare(&current, &legal));
+        if let Some(index) = index.filter(|_| !wanted.is_empty()) {
+            self.command(Command::Play(index));
+        }
     }
 
     /// « Annuler » de l'attaque ou de la parade en cours, si elle ne suffit pas (spec 070).
@@ -1621,12 +1657,13 @@ impl GameSession {
                         .filter(|(_, enter)| *enter)
                         .and_then(|(wanted, _)| legal.iter().position(|action| *action == wanted))
                 });
-                if let Some(index) = duel.or_else(|| {
-                    legal.iter().position(|action| {
-                        matches!(action, Action::ResolveAttack | Action::ResolveBlock)
-                    })
-                }) {
+                if let Some(index) = duel {
                     self.command(Command::Play(index));
+                } else if let Some(command) =
+                    // Spec #277 (C16) : le bouton principal du combat contre les monstres.
+                    crate::screen::primary_command(&self.view(), &legal, self.undo_status())
+                {
+                    self.command(command);
                 }
             }
             // Spec 070 : Échap annule l'attaque ou la parade insuffisante.

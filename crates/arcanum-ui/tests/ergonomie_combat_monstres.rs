@@ -310,8 +310,8 @@ fn clicking_enemy_cards_chooses_the_targets() {
     let catalog = french();
     let mut session = session_of(session_events());
     play(&mut session, &Action::Challenge { enemy: ORCS_2 });
+    // Plus personne à défier : le combat s'engage seul.
     play(&mut session, &Action::Challenge { enemy: PLAIN_SW });
-    play(&mut session, &Action::StartCombat);
     // Phase d'attaque, dégâts reçus automatiquement.
     play(&mut session, &Action::NextCombatPhase);
     play(&mut session, &Action::NextCombatPhase);

@@ -6,7 +6,10 @@ use eframe::egui::{self, Color32, Frame, Rect, Sense, Stroke, Vec2, pos2, vec2};
 use super::board::{figure_base_overhang, paint_figure_base, standing_image_rect};
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE, TILE_STROKE, full_uv};
 use crate::screen::enemy_grid;
-use crate::{CombatScreen, Command, EnemyCard, ImagePaint, StepState};
+use crate::{
+    CombatScreen, Command, EnemyCard, GameScreen, ImagePaint, PRIMARY_GUARD_SECONDS, StepState,
+    primary_armed,
+};
 
 /// Écran de combat (spec 031), couleurs et tailles provisoires.
 const COMBAT_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
@@ -14,6 +17,10 @@ const CURRENT_PHASE: Color32 = Color32::from_rgb(0x4D, 0x8B, 0xE0);
 const DONE_PHASE: Color32 = Color32::from_rgb(0x5A, 0xA0, 0x5A);
 const DEFEATED_TOKEN_SIZE: f32 = 40.0;
 const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
+/// Spec #277 (C23) : la barre d'action garde sa hauteur, quoi qu'elle montre.
+const ACTION_BAR_HEIGHT: f32 = 132.0;
+/// Spec #277 (C13) : l'étape suivante, qui se clique.
+const NEXT_PHASE: Color32 = CHOICE_STROKE;
 const ENGAGED_STROKE: Stroke = Stroke {
     width: 3.0,
     color: CHOICE_STROKE,
@@ -23,9 +30,16 @@ impl IterArcanumApp {
     /// Écran de combat (spec 031) : phases, cartes d'ennemis, attaque ou parade en cours ; la
     /// main et les unités sont dans le panneau du bas (spec 073, C37).
     ///
-    /// Spec #130 : barre d'étapes, cartes à la largeur de la zone, vaincus en vignettes,
-    /// attaque ou parade en cours à place fixe, en bas.
-    pub(super) fn combat_area(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) {
+    /// Spec #130 : barre d'étapes, cartes à la largeur de la zone, vaincus en vignettes.
+    /// Spec #277 : la barre d'action en bas, juste au-dessus de la main, à hauteur fixe ; le
+    /// bandeau du choix en cours s'y affiche (C23).
+    pub(super) fn combat_area(
+        &mut self,
+        ui: &mut egui::Ui,
+        combat: &CombatScreen,
+        screen: &GameScreen,
+    ) {
+        let armed = self.primary_guard(ui.ctx(), combat);
         let mut clicked = None;
         Frame::NONE
             .fill(COMBAT_BACKGROUND)
@@ -36,24 +50,16 @@ impl IterArcanumApp {
                     .frame(Frame::NONE)
                     .show_separator_line(false)
                     .show(ui, |ui| {
-                        clicked = self.combat_header(ui, combat).or(clicked);
+                        clicked = self.combat_header(ui, combat, armed).or(clicked);
                         ui.add_space(8.0);
                     });
-                // Le bandeau du bas recouvre la zone : le panneau en cours se pose au-dessus.
-                egui::Panel::bottom("combat_banner_room")
-                    .frame(Frame::NONE)
+                egui::Panel::bottom("combat_action_bar")
+                    .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(0, 8)))
                     .show_separator_line(false)
-                    .exact_size(self.banner_height.max(1.0))
-                    .show(ui, |_| {});
-                let has_panel = combat.in_progress.is_some();
-                if has_panel {
-                    egui::Panel::bottom("combat_in_progress")
-                        .frame(Frame::NONE.inner_margin(egui::Margin::symmetric(0, 8)))
-                        .show_separator_line(false)
-                        .show(ui, |ui| {
-                            clicked = self.in_progress_panel(ui, combat).or(clicked);
-                        });
-                }
+                    .exact_size(ACTION_BAR_HEIGHT)
+                    .show(ui, |ui| {
+                        clicked = self.action_bar(ui, combat, screen, armed).or(clicked);
+                    });
                 egui::CentralPanel::default()
                     .frame(Frame::NONE)
                     .show(ui, |ui| {
@@ -68,8 +74,35 @@ impl IterArcanumApp {
         }
     }
 
-    /// titre, barre d'étapes et sa phrase, boutons, notes du combat, dégâts.
-    fn combat_header(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
+    /// Spec #277 (C17) : retient quand le bouton principal a changé de sens ; vrai s'il agit.
+    fn primary_guard(&mut self, ctx: &egui::Context, combat: &CombatScreen) -> bool {
+        let now = ctx.input(|input| input.time);
+        let label = combat
+            .primary
+            .as_ref()
+            .map(|button| button.label.clone())
+            .unwrap_or_default();
+        let changed_at = match &self.primary_guard {
+            Some((seen, at)) if *seen == label => *at,
+            _ => now,
+        };
+        self.primary_guard = Some((label, changed_at));
+        let armed = primary_armed(changed_at, now);
+        if !armed {
+            ctx.request_repaint_after(std::time::Duration::from_secs_f64(
+                PRIMARY_GUARD_SECONDS - (now - changed_at),
+            ));
+        }
+        armed
+    }
+
+    /// titre, barre d'étapes, « Voir le plateau », notes du combat, dégâts.
+    fn combat_header(
+        &mut self,
+        ui: &mut egui::Ui,
+        combat: &CombatScreen,
+        armed: bool,
+    ) -> Option<Command> {
         let mut clicked = None;
         ui.horizontal(|ui| {
             ui.heading(&combat.title);
@@ -89,7 +122,17 @@ impl IterArcanumApp {
                         Stroke::new(2.0, color),
                     );
                 }
-                phase_step(ui, index, step);
+                let mut response = phase_step(ui, index, step);
+                // Spec #277 (C13, C14) : l'étape suivante dit la suite, et se clique.
+                if let Some(tooltip) = &step.tooltip {
+                    response = response.on_hover_text(tooltip);
+                }
+                if step.command.is_some() {
+                    super::tutorial::mark_command(ui, step.command, response.rect);
+                    if response.clicked() && armed {
+                        clicked = step.command;
+                    }
+                }
                 let rect = Rect::from_min_max(start, pos2(ui.cursor().min.x, start.y + 28.0));
                 phases = Some(phases.map_or(rect, |all| all.union(rect)));
             }
@@ -98,14 +141,6 @@ impl IterArcanumApp {
                 super::tutorial::mark(ui, crate::TutorialTarget::CombatPhases, rect);
             }
             ui.add_space(16.0);
-            if let Some(button) = &combat.primary {
-                let response =
-                    shortcut_button(ui, &button.label, button.shortcut.as_deref(), &self.catalog);
-                super::tutorial::mark_command(ui, button.command, response.rect);
-                if response.clicked() {
-                    clicked = button.command;
-                }
-            }
             if shortcut_button(
                 ui,
                 &combat.board_toggle.label,
@@ -117,10 +152,6 @@ impl IterArcanumApp {
                 clicked = Some(combat.board_toggle.command);
             }
         });
-        if let Some(hint) = &combat.hint {
-            ui.add_space(4.0);
-            ui.label(egui::RichText::new(hint).size(15.0).color(CURRENT_PHASE));
-        }
         // Spec #197 (C37) : la part de l'assaut coopératif, en tête.
         if let Some(share) = &combat.cooperative_share {
             ui.label(egui::RichText::new(share).strong());
@@ -160,6 +191,88 @@ impl IterArcanumApp {
                     });
                 });
         }
+        clicked
+    }
+
+    /// Spec #277 : la barre d'action. À gauche, le choix en cours (C23), l'attaque ou la parade en
+    /// cours (C21) ou la consigne (C20) ; à droite, toujours à la même place, « Annuler » (C22)
+    /// puis le bouton principal (C15).
+    fn action_bar(
+        &mut self,
+        ui: &mut egui::Ui,
+        combat: &CombatScreen,
+        screen: &GameScreen,
+        armed: bool,
+    ) -> Option<Command> {
+        let mut clicked = None;
+        Frame::group(ui.style())
+            .stroke(Stroke::new(2.0, CHOICE_STROKE))
+            .fill(PANEL_FILL)
+            .inner_margin(12.0)
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.set_height(ui.available_height());
+                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    if let Some(button) = &combat.primary {
+                        let text = egui::RichText::new(&button.label).size(16.0).strong();
+                        let response = ui.add_enabled(
+                            button.command.is_some(),
+                            egui::Button::new(text).min_size(vec2(160.0, 36.0)),
+                        );
+                        let response = match crate::hover_text(
+                            None,
+                            button.shortcut.as_deref(),
+                            &self.catalog,
+                        ) {
+                            Some(text) => response
+                                .on_hover_text(text.clone())
+                                .on_disabled_hover_text(text),
+                            None => response,
+                        };
+                        super::tutorial::mark_command(ui, button.command, response.rect);
+                        if response.clicked() && armed {
+                            clicked = button.command;
+                        }
+                    }
+                    if let Some(button) = &combat.cancel {
+                        let response = shortcut_button(
+                            ui,
+                            &button.label,
+                            button.shortcut.as_deref(),
+                            &self.catalog,
+                        );
+                        if response.clicked() {
+                            clicked = Some(button.command);
+                        }
+                    }
+                    ui.add_space(12.0);
+                    ui.with_layout(egui::Layout::top_down(egui::Align::Min), |ui| {
+                        egui::ScrollArea::vertical()
+                            .id_salt("combat_action_bar_left")
+                            .show(ui, |ui| {
+                                ui.set_width(ui.available_width());
+                                let left = if super::bottom_panel::choice_banner_shown(screen) {
+                                    self.choice_banner(ui, screen)
+                                } else if combat.in_progress.is_some() {
+                                    self.in_progress_lines(ui, combat)
+                                } else {
+                                    if let Some(hint) = &combat.hint {
+                                        ui.add(
+                                            egui::Label::new(
+                                                egui::RichText::new(hint)
+                                                    .size(15.0)
+                                                    .color(CURRENT_PHASE),
+                                            )
+                                            .wrap(),
+                                        );
+                                    }
+                                    None
+                                };
+                                clicked = left.or(clicked);
+                            });
+                    });
+                });
+            });
         clicked
     }
 
@@ -214,42 +327,39 @@ impl IterArcanumApp {
         clicked
     }
 
-    /// « Attaquer » puis l'attaque ou la parade en cours, à place fixe.
-    fn in_progress_panel(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
+    /// L'attaque ou la parade en cours, dans la barre d'action : cartes et ce qu'il faut, règles
+    /// qui s'appliquent, total et ce qui manque (spec #277, C21), conversion.
+    fn in_progress_lines(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
         let mut clicked = None;
-        Frame::group(ui.style())
-            .stroke(Stroke::new(2.0, CHOICE_STROKE))
-            .fill(PANEL_FILL)
-            .inner_margin(12.0)
-            .show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                let Some(panel) = &combat.in_progress else {
-                    return;
-                };
-                if !panel.cards.is_empty() {
-                    ui.add(egui::Label::new(panel.cards.join(", ")).wrap());
-                }
-                if let Some(needed) = &panel.needed {
-                    ui.label(needed);
-                }
-                for line in [&panel.shared, &panel.block_rule, &panel.swift]
-                    .into_iter()
-                    .flatten()
-                {
-                    self.marked_label(ui, line, |text| {
-                        egui::RichText::new(text).color(RESISTANCE_TEXT)
-                    });
-                }
-                if let Some(calculation) = &panel.calculation {
-                    ui.weak(calculation);
-                }
-                self.icon_value(ui, &panel.total, true);
-                if let Some(button) = &panel.conversion
-                    && ui.button(&button.label).clicked()
-                {
-                    clicked = Some(button.command);
-                }
+        let panel = combat.in_progress.as_ref()?;
+        ui.horizontal_wrapped(|ui| {
+            self.icon_value(ui, &panel.total, true);
+            if let Some(missing) = &panel.missing {
+                ui.colored_label(CHOICE_STROKE, missing);
+            }
+            if let Some(needed) = &panel.needed {
+                ui.label(needed);
+            }
+            if !panel.cards.is_empty() {
+                ui.weak(panel.cards.join(", "));
+            }
+            if let Some(button) = &panel.conversion
+                && ui.button(&button.label).clicked()
+            {
+                clicked = Some(button.command);
+            }
+        });
+        for line in [&panel.shared, &panel.block_rule, &panel.swift]
+            .into_iter()
+            .flatten()
+        {
+            self.marked_label(ui, line, |text| {
+                egui::RichText::new(text).color(RESISTANCE_TEXT)
             });
+        }
+        if let Some(calculation) = &panel.calculation {
+            ui.weak(calculation);
+        }
         clicked
     }
 
@@ -354,6 +464,18 @@ impl IterArcanumApp {
                         if let Some(toggle) = &enemy.target {
                             clicked = toggle_button(ui, toggle).or(clicked);
                         }
+                        // Spec #277 (C19) : cibler ou retirer l'ennemi de l'attaque.
+                        if let Some(toggle) = &enemy.toggle {
+                            let response = ui
+                                .add_enabled(
+                                    toggle.command.is_some(),
+                                    egui::Button::new(&toggle.label).selected(enemy.targeted),
+                                )
+                                .on_disabled_hover_text(&toggle.label);
+                            if response.clicked() {
+                                clicked = toggle.command;
+                            }
+                        }
                         if let Some(button) = &enemy.block {
                             let response = shortcut_button(
                                 ui,
@@ -408,18 +530,25 @@ fn check_mark(ui: &mut egui::Ui) {
 const SUMMONED_STROKE: Color32 = Color32::from_rgb(0x8a, 0x6a, 0x40);
 
 /// une étape de la barre des phases, numérotée, en pastille.
-pub(super) fn phase_step(ui: &mut egui::Ui, index: usize, step: &crate::PhaseStep) {
+pub(super) fn phase_step(
+    ui: &mut egui::Ui,
+    index: usize,
+    step: &crate::PhaseStep,
+) -> egui::Response {
+    let clickable = step.command.is_some();
     let (fill, text) = match step.state {
         StepState::Current => (CURRENT_PHASE, Color32::WHITE),
         StepState::Done => (Color32::TRANSPARENT, DONE_PHASE),
+        StepState::Upcoming if clickable => (Color32::TRANSPARENT, NEXT_PHASE),
         StepState::Upcoming => (Color32::TRANSPARENT, ui.visuals().weak_text_color()),
     };
     let stroke = match step.state {
         StepState::Current => Stroke::new(1.5, CURRENT_PHASE),
         StepState::Done => Stroke::new(1.5, DONE_PHASE),
+        StepState::Upcoming if clickable => Stroke::new(2.0, NEXT_PHASE),
         StepState::Upcoming => Stroke::new(1.0, SWATCH_STROKE),
     };
-    Frame::NONE
+    let shown = Frame::NONE
         .fill(fill)
         .stroke(stroke)
         .corner_radius(12.0)
@@ -443,4 +572,12 @@ pub(super) fn phase_step(ui: &mut egui::Ui, index: usize, step: &crate::PhaseSte
                 });
             });
         });
+    if clickable {
+        shown
+            .response
+            .interact(Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand)
+    } else {
+        shown.response
+    }
 }

@@ -19,8 +19,7 @@ pub const PRIMARY_GUARD_SECONDS: f64 = 0.5;
 /// Spec #277 (C17) : le bouton principal agit, `now` secondes, s'il a changé de sens à
 /// `changed_at` (la même horloge).
 pub fn primary_armed(changed_at: f64, now: f64) -> bool {
-    let _ = (changed_at, now);
-    todo!()
+    now - changed_at >= PRIMARY_GUARD_SECONDS
 }
 
 /// Spec #277 (C15) : le bouton principal de la barre d'action, toujours à la même place, qui dit
@@ -217,37 +216,27 @@ pub fn combat_screen(
         .and_then(|hex| site_at(view, hex))
         .is_some_and(is_night_site);
     let current = PHASES.iter().position(|phase| *phase == combat.phase);
-    let phases = PHASES
+    let primary = primary_choice(combat, legal_actions, undo).map(|(key, index)| PrimaryButton {
+        label: catalog.text(key),
+        command: index.map(Command::Play),
+        shortcut: shortcut_label(Shortcut::Confirm, catalog),
+    });
+    let phases = phase_steps(
+        view,
+        combat,
+        legal_actions,
+        current,
+        primary.as_ref(),
+        catalog,
+    );
+    // Spec #277 (C19) : les ennemis qu'une attaque de cette phase peut viser ; à partir de deux,
+    // leurs cartes se cliquent.
+    let targetable = combat.attack_targets();
+    let toggles = targetable.len() >= 2;
+    let blockable = legal_actions
         .iter()
-        .enumerate()
-        .map(|(index, phase)| PhaseStep {
-            label: catalog.text(phase_key(*phase)),
-            command: None,
-            tooltip: None,
-            state: match current.map(|current| index.cmp(&current)) {
-                Some(std::cmp::Ordering::Less) => StepState::Done,
-                Some(std::cmp::Ordering::Equal) => StepState::Current,
-                _ => StepState::Upcoming,
-            },
-        })
-        .collect();
-    let primary = legal_actions
-        .iter()
-        .enumerate()
-        .find_map(|(index, action)| {
-            let key = match action {
-                Action::NextCombatPhase => "combat.next_phase",
-                // Issue #8 : l'invocation attend le choix de la Bannière de terreur.
-                Action::CallSummons => "combat.call_summons",
-                Action::EndCombat => "combat.end",
-                _ => return None,
-            };
-            Some(PrimaryButton {
-                label: catalog.text(key),
-                command: Some(Command::Play(index)),
-                shortcut: None,
-            })
-        });
+        .filter(|action| matches!(action, Action::DeclareBlock { .. }))
+        .count();
     let engaged: Vec<EnemyToken> = match &combat.in_progress {
         Some(InProgress::Attack { targets, .. }) => targets.clone(),
         Some(InProgress::Block { target, .. }) => vec![*target],
@@ -276,13 +265,19 @@ pub fn combat_screen(
                 defeated: enemy.defeated,
                 engaged: engaged.contains(&enemy.token),
                 target: None,
-                toggle: None,
-                targeted: false,
+                toggle: (toggles && targetable.contains(&enemy.token))
+                    .then(|| target_toggle(combat, enemy.token, legal_actions, undo, catalog))
+                    .flatten(),
+                targeted: matches!(&combat.in_progress,
+                    Some(InProgress::Attack { targets, .. }) if targets.contains(&enemy.token)),
+                // Spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être
+                // parés ; contre un seul, la première carte de Parade ouvre la parade (C4).
                 block: legal_actions
                     .iter()
                     .position(|action| {
                         matches!(action, Action::DeclareBlock { target } if *target == enemy.token)
                     })
+                    .filter(|_| blockable > 1)
                     .map(|index| Button {
                         label: catalog.text("combat.block"),
                         command: Command::Play(index), shortcut: None,
@@ -321,9 +316,13 @@ pub fn combat_screen(
     Some(CombatScreen {
         title: catalog.text("combat.title"),
         phases,
-        hint: current.map(|index| catalog.text(PHASE_HINT_KEYS[index])),
+        hint: current.map(|index| hint(combat, index, &targetable, catalog)),
         primary,
-        cancel: None,
+        cancel: cancel_command(combat, undo).map(|command| Button {
+            label: catalog.text("combat.cancel"),
+            command,
+            shortcut: shortcut_label(Shortcut::Cancel, catalog),
+        }),
         board_toggle: Button {
             label: catalog.text(if choice.viewing_board {
                 "combat.back"
@@ -336,7 +335,7 @@ pub fn combat_screen(
         viewing_board: choice.viewing_board,
         summon_warning: summon_warning(combat, catalog),
         enemies,
-        in_progress: in_progress_panel(combat, view, legal_actions, undo, catalog),
+        in_progress: in_progress_panel(combat, view, legal_actions, catalog),
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
             catalog.format(
@@ -352,6 +351,263 @@ pub fn combat_screen(
         night_rules: night_site.then(|| catalog.text("combat.night_rules")),
         cooperative_share: super::share_line(view, catalog),
     })
+}
+
+/// Spec #277 (C15) : la clé du bouton principal et l'action légale qu'il joue (son rang dans
+/// `legal_actions`) ; `None` pendant l'assignation des dégâts. Une attaque ou une parade qui ne
+/// suffit pas et peut s'annuler ne se valide pas d'ici (spec 070) ; sans retour en arrière, elle se
+/// valide (spec 070, L3).
+fn primary_choice(
+    combat: &Combat,
+    legal_actions: &[Action],
+    undo: UndoStatus,
+) -> Option<(&'static str, Option<usize>)> {
+    let position = |wanted: Action| legal_actions.iter().position(|action| *action == wanted);
+    if legal_actions
+        .iter()
+        .any(|action| matches!(action, Action::AssignDamage { .. }))
+    {
+        return None;
+    }
+    let resolve =
+        |wanted: Action| position(wanted).filter(|_| cancel_command(combat, undo).is_none());
+    match &combat.in_progress {
+        Some(InProgress::Attack { .. }) => {
+            return Some(("combat.resolve_attack", resolve(Action::ResolveAttack)));
+        }
+        Some(InProgress::Block { .. }) => {
+            return Some(("combat.resolve_block", resolve(Action::ResolveBlock)));
+        }
+        Some(InProgress::DuelBlock { .. }) => return None,
+        None => {}
+    }
+    // Issue #8 : l'invocation attend le choix de la Bannière de terreur.
+    if let Some(index) = position(Action::CallSummons) {
+        return Some(("combat.call_summons", Some(index)));
+    }
+    // Spec 031, L4 : sans ennemi restant, « Fin du combat » saute les phases suivantes.
+    if let Some(index) = position(Action::EndCombat) {
+        return Some(("combat.primary.end", Some(index)));
+    }
+    let key = match combat.phase {
+        CombatPhase::RangedAndSiege => "combat.primary.to_block",
+        CombatPhase::Block if unblocked_attackers(combat).next().is_some() => {
+            "combat.primary.no_block"
+        }
+        CombatPhase::Block | CombatPhase::AssignDamage => "combat.primary.to_attack",
+        CombatPhase::Attack => "combat.primary.end",
+    };
+    Some((key, position(Action::NextCombatPhase)))
+}
+
+/// Spec #277 (C16) : la commande du bouton principal du combat contre les monstres, pour Entrée.
+pub(crate) fn primary_command(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    undo: UndoStatus,
+) -> Option<Command> {
+    let combat = view
+        .combat
+        .as_ref()
+        .filter(|combat| !combat.ended && combat.duel.is_none())?;
+    primary_choice(combat, legal_actions, undo)
+        .and_then(|(_, index)| index)
+        .map(Command::Play)
+}
+
+/// Les ennemis qui attaquent et ne sont ni parés ni vaincus : leurs dégâts viendront (MKUE p. 9,
+/// *Assign Damage Phase* 1).
+fn unblocked_attackers(combat: &Combat) -> impl Iterator<Item = &CombatEnemy> {
+    combat
+        .enemies
+        .iter()
+        .filter(|enemy| !enemy.defeated && !enemy.blocked && enemy.damage().is_some())
+        .filter(|enemy| !enemy.does_not_attack())
+}
+
+/// Les noms des ennemis, séparés par des virgules.
+fn enemy_names<'a>(enemies: impl Iterator<Item = &'a CombatEnemy>, catalog: &Catalog) -> String {
+    enemies
+        .map(|enemy| catalog.text(enemy.token.enemy().label_key()))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+/// Spec #277 (C12 à C14) : les quatre phases puis « Fin du combat ». Seule l'étape suivante a une
+/// commande, celle du bouton principal, et une infobulle qui dit la suite ; verrouillée pendant
+/// une attaque ou une parade en cours.
+fn phase_steps(
+    view: &PlayerView,
+    combat: &Combat,
+    legal_actions: &[Action],
+    current: Option<usize>,
+    primary: Option<&PrimaryButton>,
+    catalog: &Catalog,
+) -> Vec<PhaseStep> {
+    let ending = legal_actions.contains(&Action::EndCombat);
+    let next = if ending {
+        Some(PHASES.len())
+    } else {
+        current.map(|index| index + 1)
+    };
+    let moves_on = legal_actions
+        .iter()
+        .any(|action| matches!(action, Action::NextCombatPhase | Action::EndCombat));
+    let locked = match combat.in_progress {
+        Some(InProgress::Attack { .. }) => Some("combat.next.locked_attack"),
+        Some(InProgress::Block { .. }) => Some("combat.next.locked_block"),
+        _ => None,
+    };
+    let tooltip = |index: usize| -> Option<String> {
+        if let Some(key) = locked {
+            return Some(catalog.text(key));
+        }
+        let names = |enemies: Vec<&CombatEnemy>| {
+            (!enemies.is_empty()).then(|| enemy_names(enemies.into_iter(), catalog))
+        };
+        match index {
+            1 => names(
+                combat
+                    .enemies
+                    .iter()
+                    .filter(|enemy| !enemy.defeated && enemy.damage().is_some())
+                    .filter(|enemy| !enemy.does_not_attack())
+                    .collect(),
+            )
+            .map(|enemies| catalog.format("combat.next.attackers", &[("enemies", &enemies)])),
+            2 => no_block_cost(view, combat, catalog),
+            4 => names(
+                combat
+                    .enemies
+                    .iter()
+                    .filter(|enemy| !enemy.defeated)
+                    .collect(),
+            )
+            .map(|enemies| catalog.format("combat.next.undefeated", &[("enemies", &enemies)])),
+            _ => None,
+        }
+    };
+    let labels = PHASES
+        .iter()
+        .map(|phase| phase_key(*phase))
+        .chain(["combat.phase.end"]);
+    labels
+        .enumerate()
+        .map(|(index, key)| {
+            let is_next = Some(index) == next;
+            PhaseStep {
+                label: catalog.text(key),
+                state: match current.map(|current| index.cmp(&current)) {
+                    Some(std::cmp::Ordering::Less) => StepState::Done,
+                    Some(std::cmp::Ordering::Equal) => StepState::Current,
+                    _ => StepState::Upcoming,
+                },
+                command: (is_next && locked.is_none() && moves_on)
+                    .then(|| primary.and_then(|button| button.command))
+                    .flatten(),
+                tooltip: is_next.then(|| tooltip(index)).flatten(),
+            }
+        })
+        .collect()
+}
+
+/// Spec #277 (C13, C35) : « Sans parade : 7 dégât(s), 4 Blessure(s) », si tous les ennemis qui
+/// attaquent sans être parés frappaient le héros, chacun compté à part (MKUE p. 9, *Assign Damage
+/// Phase* 5.b ; Compendium, *Combat* S38).
+fn no_block_cost(view: &PlayerView, combat: &Combat, catalog: &Catalog) -> Option<String> {
+    if combat.phase != CombatPhase::Block {
+        return None;
+    }
+    let (damage, wounds) = unblocked_attackers(combat).fold((0, 0), |(damage, wounds), enemy| {
+        (
+            damage + enemy.damage().unwrap_or(0),
+            wounds + enemy.wounds_if_unblocked(view.armor).unwrap_or(0),
+        )
+    });
+    (damage > 0).then(|| {
+        catalog.format(
+            "combat.no_block_cost",
+            &[
+                ("damage", &damage.to_string()),
+                ("wounds", &wounds.to_string()),
+            ],
+        )
+    })
+}
+
+/// Spec #277 (C20) : la consigne de la barre ; contre un seul ennemi, elle le nomme.
+fn hint(combat: &Combat, index: usize, targetable: &[EnemyToken], catalog: &Catalog) -> String {
+    let only = |tokens: Vec<EnemyToken>| match tokens[..] {
+        [token] => Some(catalog.text(token.enemy().label_key())),
+        _ => None,
+    };
+    let one = match combat.phase {
+        CombatPhase::RangedAndSiege => {
+            only(targetable.to_vec()).map(|name| ("combat.hint.ranged_one", name))
+        }
+        CombatPhase::Block => only(
+            combat
+                .enemies
+                .iter()
+                .filter(|enemy| !enemy.defeated && !enemy.blocked && !enemy.block_failed)
+                .filter(|enemy| !enemy.does_not_attack() && enemy.damage().is_some())
+                .map(|enemy| enemy.token)
+                .collect(),
+        )
+        .map(|name| ("combat.hint.block_one", name)),
+        CombatPhase::Attack => {
+            only(targetable.to_vec()).map(|name| ("combat.hint.attack_one", name))
+        }
+        CombatPhase::AssignDamage => None,
+    };
+    match one {
+        Some((key, name)) => catalog.format(key, &[("enemy", &name)]),
+        None => catalog.text(PHASE_HINT_KEYS[index]),
+    }
+}
+
+/// Spec #277 (C19) : la commande de la carte d'un ennemi ciblable. Sans attaque en cours, elle
+/// déclare l'attaque contre lui ; une attaque déclarée sans rien dedans se refait avec ou sans lui
+/// (retour en arrière, L4) ; une fois une carte jouée, plus de commande.
+fn target_toggle(
+    combat: &Combat,
+    token: EnemyToken,
+    legal_actions: &[Action],
+    undo: UndoStatus,
+    catalog: &Catalog,
+) -> Option<ActionButton> {
+    let name = catalog.text(token.enemy().label_key());
+    let add = || catalog.format("combat.target_add", &[("enemy", &name)]);
+    match &combat.in_progress {
+        None => Some(ActionButton {
+            label: add(),
+            command: legal_actions
+                .contains(&Action::DeclareAttack {
+                    targets: vec![token],
+                })
+                .then_some(Command::ToggleTarget(token)),
+        }),
+        Some(InProgress::Attack { targets, .. }) => {
+            let empty = combat.played.is_empty()
+                && combat.played_units.is_empty()
+                && combat.in_progress_total().unwrap_or(0) == 0;
+            if !empty || undo != UndoStatus::Possible {
+                return Some(ActionButton {
+                    label: catalog.text("combat.target_locked"),
+                    command: None,
+                });
+            }
+            Some(ActionButton {
+                label: if targets.contains(&token) {
+                    catalog.format("combat.target_remove", &[("enemy", &name)])
+                } else {
+                    add()
+                },
+                command: Some(Command::ToggleTarget(token)),
+            })
+        }
+        Some(InProgress::Block { .. } | InProgress::DuelBlock { .. }) => None,
+    }
 }
 
 /// Les blocs de l'assignation des dégâts : un par ennemi qu'une action légale vise, dans l'ordre
@@ -803,7 +1059,6 @@ fn in_progress_panel(
     combat: &Combat,
     view: &PlayerView,
     legal_actions: &[Action],
-    undo: UndoStatus,
     catalog: &Catalog,
 ) -> Option<InProgressPanel> {
     let play_area = &view.play_area;
@@ -818,7 +1073,6 @@ fn in_progress_panel(
                 shortcut: None,
             })
     };
-    let _ = undo;
     let tokens = |targets: &[EnemyToken]| -> Vec<&CombatEnemy> {
         combat
             .enemies
@@ -885,10 +1139,21 @@ fn in_progress_panel(
             if armors.len() > 1 {
                 sum = format!("{sum} = {needed}");
             }
+            // Spec #277 (C21) : une seule cible, son armure.
+            let needed_line = match tokens(targets)[..] {
+                [enemy] => catalog.format(
+                    "combat.armor_one",
+                    &[
+                        ("enemy", &catalog.text(enemy.token.enemy().label_key())),
+                        ("armor", &needed.to_string()),
+                    ],
+                ),
+                _ => catalog.format("combat.needed_armor", &[("sum", &sum)]),
+            };
             Some(InProgressPanel {
                 deferred_attack: deferred_attack_button(view, legal_actions, catalog),
                 cards,
-                needed: Some(catalog.format("combat.needed_armor", &[("sum", &sum)])),
+                needed: Some(needed_line),
                 shared: shared_line(combat, targets, catalog),
                 block_rule: None,
                 swift: None,
@@ -908,7 +1173,7 @@ fn in_progress_panel(
                         needed,
                     )
                 },
-                missing: None,
+                missing: missing(points, needed, catalog),
                 conversion: conversion(
                     Action::SpendMoveAsAttack,
                     if combat.phase == CombatPhase::RangedAndSiege {
@@ -961,7 +1226,7 @@ fn in_progress_panel(
                     points,
                     needed,
                 ),
-                missing: None,
+                missing: missing(points, needed, catalog),
                 conversion: conversion(
                     Action::SpendInfluenceAsBlock,
                     "combat.influence_as_block",
@@ -972,6 +1237,16 @@ fn in_progress_panel(
         }
         Some(InProgress::DuelBlock { .. }) | None => None,
     }
+}
+
+/// Spec #277 (C21) : « il manque 2 », quand les points n'atteignent pas ce qu'il faut.
+fn missing(points: u32, needed: u32, catalog: &Catalog) -> Option<String> {
+    (points < needed).then(|| {
+        catalog.format(
+            "combat.missing",
+            &[("count", &(needed - points).to_string())],
+        )
+    })
 }
 
 /// Armure, attaque et Gloire d'un jeton (spec 071, C8 et C9) ; l'armure qui compte, réduite ou non
