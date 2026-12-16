@@ -435,6 +435,14 @@ fn in_progress_says_what_is_missing() {
     let panel = screen.in_progress.as_ref().expect("attaque en cours");
     assert_eq!(panel.total.value, "6 / 6");
     assert_eq!(panel.missing, None);
+
+    // Parade insuffisante : pas de « il manque », redondant avec « 2 / 4 » (Mathieu, 2026-12-16).
+    let state = done(&fighting_prowlers(), Action::NextCombatPhase);
+    let state = done(&state, option(card(Rage, 1), 1));
+    let screen = shown(&state, &catalog);
+    let panel = screen.in_progress.as_ref().expect("parade en cours");
+    assert_eq!(panel.total.value, "2 / 4");
+    assert_eq!(panel.missing, None);
 }
 
 // Spec #277 C25
