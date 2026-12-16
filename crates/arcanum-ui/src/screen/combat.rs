@@ -1464,7 +1464,8 @@ fn in_progress_panel(
                     points,
                     needed,
                 ),
-                missing: missing(points, needed, catalog),
+                // Mathieu (2026-12-16) : pas de « il manque » en parade, redondant avec le total.
+                missing: None,
                 conversion: conversion(
                     Action::SpendInfluenceAsBlock,
                     "combat.influence_as_block",
