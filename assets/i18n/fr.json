@@ -1340,22 +1340,21 @@
   },
   "combat": {
     "start": "Engager le combat",
-    "next_phase": "Phase suivante",
     "call_summons": "Laisser invoquer",
-    "end": "Terminer le combat",
     "challenge": "Défier {enemy}",
     "to_fight": "À combattre : {enemies}",
     "phase": {
-      "ranged": "Phase d'attaque à distance",
-      "block": "Phase de parade",
-      "damage": "Phase d'assignation des dégâts",
-      "attack": "Phase d'attaque"
+      "ranged": "Distance et siège",
+      "block": "Parade",
+      "damage": "Dégâts",
+      "attack": "Attaque",
+      "end": "Fin du combat"
     },
     "phase_hint": {
-      "ranged": "Choisissez les ennemis à attaquer à distance ou par siège, ou passez à la parade.",
+      "ranged": "Cliquez les ennemis à attaquer à distance ou de siège, ou passez à la parade.",
       "block": "Parez un ennemi avec des cartes de Parade, ou passez : ses attaques non parées blessent.",
       "damage": "Répartissez les dégâts des attaques non parées entre le héros et ses unités.",
-      "attack": "Choisissez les ennemis à attaquer et jouez des cartes d'Attaque."
+      "attack": "Cliquez les ennemis à attaquer, puis jouez des cartes d'Attaque."
     },
     "defeated_row": "Vaincus :",
     "enemy": {
@@ -1379,7 +1378,6 @@
       "attack_increased": "Attaque {attack} (au lieu de {printed})",
       "city_ability": "{ability} (cité)"
     },
-    "attack": "Attaquer",
     "block": "Parer",
     "resolve_attack": "Valider l'attaque",
     "resolve_block": "Valider la parade",
@@ -1428,7 +1426,38 @@
     "move_as_attack": "Mouvement en Attaque ({move} restant)",
     "move_as_ranged": "2 Mouvement en Attaque à distance ({move} restant)",
     "influence_as_block": "Influence en Parade ({influence} restante)",
-    "use_deferred_attack": "Ajouter l'{attack}"
+    "use_deferred_attack": "Ajouter l'{attack}",
+    "primary": {
+      "to_block": "Passer à la parade",
+      "no_block": "Ne pas parer",
+      "to_attack": "Passer à l'attaque",
+      "end": "Fin du combat"
+    },
+    "next": {
+      "attackers": "Ensuite, ils attaquent : {enemies}",
+      "undefeated": "Non vaincus : {enemies}",
+      "locked_attack": "Validez ou annulez l'attaque en cours",
+      "locked_block": "Validez ou annulez la parade en cours"
+    },
+    "hint": {
+      "ranged_one": "{enemy} : jouez une attaque à distance ou de siège, ou passez à la parade.",
+      "block_one": "{enemy} : jouez des cartes de Parade, ou ne parez pas.",
+      "attack_one": "{enemy} : jouez des cartes d'Attaque, ou finissez le combat."
+    },
+    "target_add": "Cibler {enemy}",
+    "target_remove": "Retirer {enemy} de l'attaque",
+    "target_locked": "Annulez l'attaque pour changer de cibles",
+    "armor_one": "{enemy} : armure {armor}",
+    "no_block_cost": "Sans parade : {damage} dégât(s), {wounds} Blessure(s)",
+    "victory": "Tous les ennemis sont vaincus : +{fame} Gloire",
+    "victory_reputation": ", Réputation {change}",
+    "taken": {
+      "hero": "{enemy} : {damage} dégât(s), {wounds} Blessure(s)",
+      "rest": "{enemy} : le reste au héros, {wounds} Blessure(s)",
+      "unit": "{enemy} : {unit} touchée, {wounds} Blessure(s)",
+      "unit_destroyed": "{enemy} : {unit} détruite",
+      "knocked_out": "Assommé : {count} carte(s) défaussée(s)"
+    }
   },
   "fame": {
     "pending": "Niveau {level} à la fin du tour"
@@ -1671,8 +1700,21 @@
   },
   "damage": {
     "remaining": "{enemy} : {damage} dégâts à assigner",
-    "to_unit": "Sur {name} (armure {armor})",
-    "to_hero": "Sur le héros"
+    "unit_wound": "{name} : 1 Blessure",
+    "unit_wounds": "{name} : {count} Blessures",
+    "unit_no_wound": "{name} : aucune Blessure (résistance)",
+    "unit_destroyed": "{name} : unité détruite",
+    "left": ", {damage} dégât(s) restent",
+    "rest_to_hero": ", le reste au héros : {wounds} Blessure(s)",
+    "hero": "Héros : {wounds} Blessure(s)",
+    "poison": ", {count} de plus dans la défausse",
+    "paralyze": ", main défaussée",
+    "knocked_out": ", assommé",
+    "excluded": {
+      "wounded": "{name} : déjà blessée",
+      "damaged": "{name} : déjà touchée dans ce combat",
+      "no_units": "Aucune unité ne peut recevoir de dégâts ce tour"
+    }
   },
   "healing": {
     "points": "Soin : {points}",
@@ -2371,14 +2413,12 @@
       "s2_2": "Depuis une case voisine, vous pouvez défier un ennemi errant : c'est votre action du tour. Défiez les Chevaucheurs de loups.",
       "s2_3": "Un combat se déroule en quatre phases.\n- Attaques à distance : éliminez l'ennemi pendant celle-ci pour ne lui laisser aucune chance de répliquer.\n- Parade : si vous ne parez pas son attaque, vous prendrez des dégâts.\n- Dégâts : si vous n'avez pas paré, répartissez les dégâts entre vous et vos unités ; votre armure détermine le nombre de Blessures que vous recevez.\n- Attaque : utilisez votre attaque pour venir à bout de l'ennemi.\nCertains ennemis ont des capacités spéciales et des résistances. Ces Chevaucheurs de loups sont vifs : nous verrons ce que cela change en phase de parade.",
       "s2_4": "D'abord les attaques à distance. Célérité renforcée en donnerait 3, moins que leur armure 4 : passez à la phase de parade.",
-      "s2_5": "Parez leur attaque, sinon vous prendrez des Blessures. Ils sont vifs : il vous faut doubler la parade, 6 au lieu de 3.",
-      "s2_6": "Jouez Endurance givrée, l'une des deux cartes propres de Tovak : parade de glace 3. Elle est particulièrement utile contre une attaque de feu, mais elle pare aussi très bien une attaque physique.",
+      "s2_6": "Parez leur attaque, sinon vous prendrez des Blessures. Ils sont vifs : il vous faut doubler la parade, 6 au lieu de 3. Jouez Endurance givrée, l'une des deux cartes propres de Tovak : parade de glace 3. Elle est particulièrement utile contre une attaque de feu, mais elle pare aussi très bien une attaque physique.",
       "s2_7": "Ajoutez une Rage en parade : 2 de plus.",
       "s2_8": "Faites parer vos Paysans : 2 de plus, soit 7.",
       "s2_9": "7 suffit : validez la parade.",
       "s2_10": "L'attaque est parée, il n'y a pas de dégâts à prendre : passez à la phase d'attaque.",
-      "s2_11": "Attaquez les Chevaucheurs de loups.",
-      "s2_12": "Jouez l'autre Rage renforcée avec le dé rouge : Attaque 4, autant que leur armure.",
+      "s2_12": "Attaquez les Chevaucheurs de loups : jouez l'autre Rage renforcée avec le dé rouge, Attaque 4, autant que leur armure.",
       "s2_13": "Validez l'attaque. Un ennemi vaincu donne de la gloire ; un ennemi errant vaincu, aussi de la réputation.",
       "s2_14": "Le combat est gagné : terminez-le.",
       "s2_15": "Finissez le tour en gardant Célérité et Instinct : vous pourriez les défausser, mais elles serviront au prochain tour. Félicitations ! Avec 3 de gloire, vous passez au niveau 2 en fin de tour.",
@@ -2398,7 +2438,7 @@
       "night": "C'est la Nuit. La forêt coûte 5 au lieu de 3, le désert 3 au lieu de 5. Le mana or ne sert plus ; le mana noir, oui : il paie l'effet renforcé des sorts, avec la couleur du sort. Les dés noirs de la Source deviennent utilisables, les dés or non.",
       "wound": "Vous êtes blessé : une Blessure est arrivée dans votre main. Elle ne se joue pas et occupe une place : ne les laissez pas s'accumuler. Vous pouvez vous en débarrasser grâce à un effet de Soin que vous produirez ou achèterez dans un village ou un monastère. Les clairières magiques permettent également de se débarrasser d'une Blessure.",
       "rest": "Vous avez des Blessures en main. Si vous ne vous déplacez pas, ne combattez pas et n'agissez pas, vous pouvez finir le tour par un Repos : cochez une carte qui n'est pas une Blessure et autant de Blessures que vous voulez, elles vont à la défausse. Si votre main n'a que des Blessures, c'est un Repos prolongé : une seule Blessure est défaussée. Une fois que vous avez bougé ou combattu, ce n'est plus possible.",
-      "combat_ranged": "Phase des attaques à distance : seules les attaques à distance et de siège comptent. Un ennemi vaincu maintenant ne vous attaque pas. Vous rencontrerez parfois des ennemis fortifiés : seules les attaques de siège seront alors possibles. Si l'ennemi est doublement fortifié, il ne peut pas être ciblé pendant cette phase.\nRien à faire ? Passez à la phase suivante.",
+      "combat_ranged": "Phase des attaques à distance : seules les attaques à distance et de siège comptent. Un ennemi vaincu maintenant ne vous attaque pas. Vous rencontrerez parfois des ennemis fortifiés : seules les attaques de siège seront alors possibles. Si l'ennemi est doublement fortifié, il ne peut pas être ciblé pendant cette phase.\nRien à faire ? Passez à la parade.",
       "combat_block": "Phase de parade : choisissez un ennemi, jouez des parades au moins égales à son attaque, puis validez. Un ennemi non paré vous infligera l'intégralité de ses dégâts : parer partiellement une attaque ne sert donc à rien, c'est tout ou rien.",
       "combat_damage": "Phase des dégâts : répartissez l'attaque non parée entre vos unités et votre héros. Chaque tranche égale à votre armure vous donne une Blessure ; une unité blessée ne sert plus avant d'être soignée.",
       "combat_attack": "Phase d'attaque : atteignez au moins la valeur d'armure d'un ennemi pour le vaincre et gagner sa gloire. Vous pouvez aussi utiliser vos attaques à distance ou de siège pendant cette phase.",

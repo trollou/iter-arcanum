@@ -415,13 +415,20 @@ fn fortified_enemy_is_a_target_in_both_attack_phases() {
     assert_eq!(attack_targets(&state), all);
 }
 
-// Spec 031 C10
+// Spec 031 C10, restreint par la spec #277 (C6) à plusieurs cibles possibles : contre un seul
+// ennemi, la carte ouvre l'attaque (C1).
 #[test]
 fn attack_cards_need_an_open_attack() {
     // MKUE p. 9, *Ranged and Siege Attack Phase* 8 : pas de réserve de points ; p. 8, 6 : le mana
     // se gagne dans toutes les phases.
     let (rage, swiftness) = (card(Rage, 1), card(Swiftness, 1));
-    let state = fight_prowlers_with(&[rage, swiftness, card(Concentration, 1)]);
+    let placed = [(prowlers(), ORCS_2), (wolf_riders(), HILL)];
+    let state = fight(
+        PLAIN_W,
+        &[rage, swiftness, card(Concentration, 1)],
+        &placed,
+        &[ORCS_2, HILL],
+    );
     for state in [state.clone(), to_attack_phase(&state)] {
         assert!(attack_effects(&playable_effects(&state)).is_empty());
         refused(&state, strong(swiftness, WHITE_DIE));
@@ -601,13 +608,20 @@ fn failed_block_cannot_be_retried() {
     assert!(legal_actions(&state, SOLO).contains(&Action::NextCombatPhase));
 }
 
-// Spec 031 C15
+// Spec 031 C15, restreint par la spec #277 (C4) à plusieurs ennemis à parer : contre un seul, la
+// carte ouvre la parade.
 #[test]
 fn block_cards_need_an_open_block() {
     // MKUE p. 9, *Block Phase* 10 : pas de réserve de points, une Parade se joue dans une parade
     // en cours.
     let (rage, determination, march) = (card(Rage, 1), card(Determination, 1), card(March, 1));
-    let state = fight_prowlers_with(&[rage, determination, march]);
+    let placed = [(prowlers(), ORCS_2), (wolf_riders(), HILL)];
+    let state = fight(
+        PLAIN_W,
+        &[rage, determination, march],
+        &placed,
+        &[ORCS_2, HILL],
+    );
     // Dans chaque phase, sans parade en cours : aucune carte de Parade, de côté non plus.
     for state in [
         state.clone(),
@@ -862,14 +876,8 @@ fn boosted_attack_adds_its_bonus_to_the_attack() {
     // l'attaque en cours.
     let (concentration, rage) = (card(Concentration, 1), card(Rage, 1));
     let state = to_attack_phase(&fight_prowlers_with(&[concentration, rage]));
-    // Sans attaque en cours, Concentration ne peut pas renforcer une attaque.
-    assert!(legal_actions(&state, SOLO).iter().all(|action| !matches!(
-        action,
-        Action::PlayCard {
-            play: CardPlay::Strong { with: Some(_), .. },
-            ..
-        }
-    )));
+    // Sans attaque en cours, contre un seul ennemi, Concentration renforcée ouvrirait l'attaque
+    // (spec #277, C3) : on la déclare ici.
     let state = done(&state, declare(&[foe(&state, ORCS_2)]));
     let boost = Action::PlayCard {
         card: concentration,

@@ -104,6 +104,68 @@ fn arrangements(cards: &[CardId], count: usize) -> Vec<Vec<CardId>> {
 /// direction (spec 014), les trajets suivis dans l'ordre des trajets (spec 036), les explorations par emplacement (spec 015), les défis (spec 031), puis
 /// les fins de tour (spec 016). Autour du combat, seulement ce que permet son moment (spec 031).
 pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
+    actions_of(state, player, true)
+}
+
+/// Spec #277 : l'événement que l'ouverture implicite ajoute devant `action`, légale : la seule
+/// déclaration d'attaque ou de parade possible, quand l'action n'est légale qu'avec elle.
+pub(crate) fn implicit_opening_for(
+    state: &GameState,
+    player: PlayerId,
+    action: &Action,
+) -> Option<Event> {
+    let combat = state.player(player)?.combat.as_ref()?;
+    let opening = implicit_opening(combat, player)?;
+    (!actions_of(state, player, false).contains(action)).then_some(opening)
+}
+
+/// Spec #277 (ouverture implicite) : pendant un combat contre des monstres, sans attaque ni
+/// parade en cours, la déclaration quand une seule `DeclareAttack`, ou une seule `DeclareBlock`,
+/// est légale (MKUE p. 9, *Ranged and Siege Attack Phase* 2 ; *Block Phase* 3).
+fn implicit_opening(combat: &Combat, player: PlayerId) -> Option<Event> {
+    if combat.in_progress.is_some() || combat.duel.is_some() || combat.ended {
+        return None;
+    }
+    let declarations = target_actions(combat);
+    let only = |attack: bool| {
+        let mut found = declarations.iter().filter(|action| match action {
+            Action::DeclareAttack { .. } => attack,
+            Action::DeclareBlock { .. } => !attack,
+            _ => false,
+        });
+        match (found.next(), found.next()) {
+            (Some(action), None) => Some(action.clone()),
+            _ => None,
+        }
+    };
+    match only(true).or_else(|| only(false))? {
+        Action::DeclareAttack { targets } => Some(Event::AttackDeclared { player, targets }),
+        Action::DeclareBlock { target } => Some(Event::BlockDeclared { player, target }),
+        _ => None,
+    }
+}
+
+/// Spec #277 : les actions que l'ouverture implicite rend légales, celles de l'état où la
+/// déclaration est faite qui ne le sont pas déjà ; jamais la validation d'une attaque vide.
+fn opened_actions(
+    state: &GameState,
+    player: PlayerId,
+    combat: &Combat,
+    actions: &[Action],
+) -> Vec<Action> {
+    let Some(opening) = implicit_opening(combat, player) else {
+        return Vec::new();
+    };
+    let opened = apply(state.clone(), &opening);
+    actions_of(&opened, player, false)
+        .into_iter()
+        .filter(|action| !matches!(action, Action::ResolveAttack | Action::ResolveBlock))
+        .filter(|action| !actions.contains(action))
+        .collect()
+}
+
+/// Les actions légales ; `implicit` ajoute celles de l'ouverture implicite (spec #277).
+fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action> {
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
@@ -276,6 +338,12 @@ pub(super) fn available_actions(state: &GameState, player: PlayerId) -> Vec<Acti
             actions.extend(target_actions(combat));
             actions.extend(assign_actions(p, combat));
             actions.extend(phase_actions(combat));
+            // Spec #277 : en dernier, pour que les joueurs automatiques gardent leurs premiers
+            // choix.
+            if implicit {
+                let opened = opened_actions(state, player, combat, &actions);
+                actions.extend(opened);
+            }
             return actions;
         }
         Moment::Free => {}

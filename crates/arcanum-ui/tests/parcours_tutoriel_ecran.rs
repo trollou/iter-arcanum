@@ -121,24 +121,21 @@ fn offered(session: &GameSession, catalog: &Catalog) -> Vec<(Spot, Command)> {
         }
     }
     if let Some(combat) = session.combat_screen(catalog) {
+        // Spec #277 : le bouton principal, les étapes, l'annulation et les cartes d'ennemi.
         let commands = combat
-            .phase_button
+            .primary
             .iter()
-            .map(|button| Some(button.command))
-            .chain(combat.attack.iter().map(|button| button.command))
+            .map(|button| button.command)
+            .chain(combat.phases.iter().map(|step| step.command))
+            .chain(combat.cancel.iter().map(|button| Some(button.command)))
             .chain(combat.enemies.iter().flat_map(|enemy| {
                 enemy
                     .block
                     .iter()
                     .map(|button| Some(button.command))
                     .chain(enemy.target.iter().map(|toggle| Some(toggle.command)))
+                    .chain(enemy.toggle.iter().map(|toggle| toggle.command))
             }))
-            .chain(
-                combat
-                    .in_progress
-                    .iter()
-                    .flat_map(|panel| panel.resolve.iter().map(|button| Some(button.command))),
-            )
             .chain(
                 combat
                     .damage

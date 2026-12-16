@@ -167,7 +167,8 @@ fn reduced_armor_shown_on_enemy_and_needed() {
         .in_progress
         .and_then(|panel| panel.needed)
         .unwrap_or_default();
-    assert!(needed.ends_with(": 1"), "{needed:?}");
+    // Spec #277 (C21) : une seule cible, « Rôdeurs : armure 1 ».
+    assert_eq!(needed, "Rôdeurs : armure 1");
 }
 
 // Spec 053 C7

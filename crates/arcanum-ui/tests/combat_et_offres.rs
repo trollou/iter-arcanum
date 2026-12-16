@@ -92,13 +92,13 @@ fn single_target_is_selected_without_checkbox() {
     let catalog = french();
     let state = to_attack_phase(&alone());
     let screen = shown(&state, &catalog);
+    // Spec #277 (C18, C20) : ni case ni bouton « Attaquer », une carte ouvre l'attaque ; la
+    // consigne nomme l'ennemi.
     assert_eq!(screen.enemies[0].target, None);
-    let attack = screen.attack.as_ref().expect("Attaquer");
+    assert_eq!(screen.enemies[0].toggle, None);
     assert_eq!(
-        played(&state, attack.command),
-        Action::DeclareAttack {
-            targets: vec![prowlers()]
-        }
+        screen.hint.as_deref(),
+        Some("Rôdeurs : jouez des cartes d'Attaque, ou finissez le combat.")
     );
 }
 
@@ -114,27 +114,25 @@ fn last_target_left_is_selected() {
     let state = to_attack_phase(&state);
     let screen = shown(&state, &catalog);
     assert!(screen.enemies[0].defeated);
-    assert_eq!(screen.enemies[1].target, None);
-    let attack = screen.attack.as_ref().expect("Attaquer");
+    assert_eq!(screen.enemies[1].toggle, None);
     assert_eq!(
-        played(&state, attack.command),
-        Action::DeclareAttack {
-            targets: vec![diggers()]
-        }
+        screen.hint.as_deref(),
+        Some("Creuseurs : jouez des cartes d'Attaque, ou finissez le combat.")
     );
 }
 
-// C3 — Deux cibles possibles : chacune sa case, décochée, « Attaquer » grisé.
+// C3 — Deux cibles possibles : chaque carte d'ennemi se clique, aucune n'est ciblée (spec #277,
+// C19).
 #[test]
 fn two_targets_keep_their_checkboxes() {
     let catalog = french();
     let state = to_attack_phase(&both());
     let screen = shown(&state, &catalog);
     for enemy in &screen.enemies {
-        let toggle = enemy.target.as_ref().expect("case cible");
-        assert!(!toggle.checked);
+        let toggle = enemy.toggle.as_ref().expect("carte cliquable");
+        assert!(toggle.command.is_some());
+        assert!(!enemy.targeted);
     }
-    assert_eq!(screen.attack.as_ref().expect("Attaquer").command, None);
 }
 
 // L1 — Spec 031, Q10 : l'ennemi seul, attaqué et raté dans la phase, n'est plus une cible.
@@ -145,8 +143,11 @@ fn failed_single_target_has_no_attack() {
     let state = done(&state, declare(&[prowlers()]));
     let state = done(&state, Action::ResolveAttack);
     let screen = shown(&state, &catalog);
-    assert_eq!(screen.enemies[0].target, None);
-    assert_eq!(screen.attack, None);
+    assert_eq!(screen.enemies[0].toggle, None);
+    assert_eq!(
+        screen.primary.map(|button| button.label).as_deref(),
+        Some("Fin du combat")
+    );
 }
 
 // --- Bouton « Parer » et carte d'ennemi ---
@@ -175,11 +176,13 @@ fn fighting_with_brown(placed: &[(EnemyToken, Hex)], brown: &[EnemyToken]) -> Ga
     done(&state, Action::StartCombat)
 }
 
-// C5
+// C5 ; spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être parés.
 #[test]
 fn block_button_is_named_parer() {
     let catalog = french();
     let state = done(&alone(), Action::NextCombatPhase);
+    assert_eq!(shown(&state, &catalog).enemies[0].block, None);
+    let state = done(&both(), Action::NextCombatPhase);
     let screen = shown(&state, &catalog);
     let block = screen.enemies[0].block.as_ref().expect("Parer");
     assert_eq!(block.label, "Parer");
@@ -201,8 +204,11 @@ fn summoned_block_button_is_named_parer() {
         screen.enemies[0].summoned.as_ref().map(|card| card.token),
         Some(minotaur)
     );
-    let block = screen.enemies[0].block.as_ref().expect("Parer");
-    assert_eq!(block.label, "Parer");
+    // Spec #277 : seul à parer, pas de bouton ; la parade reste légale, ouverte par la carte.
+    assert_eq!(screen.enemies[0].block, None);
+    assert!(legal_actions(&state, SOLO).contains(&Action::DeclareBlock {
+        target: orc_summoners()
+    }));
 }
 
 // C13 — Le nom seul ; la famille dans l'infobulle du jeton.
@@ -278,15 +284,19 @@ fn blocking() -> GameState {
     done(&state, Action::DeclareBlock { target: prowlers() })
 }
 
-/// Le bouton du cadre de l'attaque ou de la parade en cours.
+/// Le bouton qui agit sur l'attaque ou la parade en cours : « Annuler » quand elle ne suffit pas,
+/// sinon le bouton principal « Valider… » (spec #277, C15 et C22 : ils sont dans la barre
+/// d'action, plus dans le cadre).
 fn in_progress_button(screen: &CombatScreen) -> arcanum_ui::Button {
-    screen
-        .in_progress
-        .as_ref()
-        .expect("attaque ou parade en cours")
-        .resolve
-        .clone()
-        .expect("bouton du cadre")
+    assert!(screen.in_progress.is_some(), "attaque ou parade en cours");
+    screen.cancel.clone().unwrap_or_else(|| {
+        let primary = screen.primary.clone().expect("bouton principal");
+        arcanum_ui::Button {
+            label: primary.label,
+            command: primary.command.expect("bouton principal actif"),
+            shortcut: primary.shortcut,
+        }
+    })
 }
 
 // C7 — MKUE p. 9, *Block Phase* 6 : sans carte, puis avec moins de points qu'il n'en faut.
@@ -507,7 +517,10 @@ fn assert_block_cancelled(session: &GameSession, catalog: &Catalog) {
     let seen = session.view();
     assert!(seen.hand.contains(&card(March, 1)) && seen.hand.contains(&card(Promise, 1)));
     assert!(seen.units.iter().all(|unit| unit.ready));
-    assert!(screen.enemies[0].block.is_some());
+    // Spec #277 : seul à parer, pas de bouton « Parer », mais la parade se redéclare.
+    assert!(session.legal_actions().contains(&Action::DeclareBlock {
+        target: wolf_riders()
+    }));
 }
 
 // C11 — MKUE p. 5, *Reverting* : « Annuler » reprend tout jusqu'avant « Parer ».
@@ -577,12 +590,7 @@ fn assert_attack_cancelled(session: &GameSession, catalog: &Catalog) {
     let screen = combat(session, catalog);
     assert_eq!(screen.in_progress, None);
     assert!(session.view().hand.contains(&card(March, 1)));
-    assert!(
-        screen
-            .attack
-            .as_ref()
-            .is_some_and(|attack| attack.command.is_some())
-    );
+    assert!(session.legal_actions().contains(&declare(&[prowlers()])));
 }
 
 // C20 — MKUE p. 5, *Reverting* : « Annuler » reprend tout jusqu'avant « Attaquer » ; Entrée ne

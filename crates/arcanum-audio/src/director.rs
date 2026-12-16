@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::time::Duration;
 
-use arcanum_core::{PlayerEvent, PlayerId};
+use arcanum_core::{CombatPhase, EnemyToken, PlayerEvent, PlayerId};
 
 use crate::cues::{Hearing, cue_of};
 use crate::{Ambience, AudioCommand, Cue, Fade, Music, Outcome, SoundCategory, SoundSituation};
@@ -14,6 +14,9 @@ const MAX_CUES_PER_FRAME: usize = 4;
 
 /// Écart entre deux cartes retournées par le joueur fantôme, son et animation (spec #21, C7, C13).
 pub const CARD_SLIDE_INTERVAL: Duration = Duration::from_millis(250);
+
+/// Spec #277 (C32) : écart entre deux sons de coup d'une même image (dégâts automatiques).
+pub const HIT_INTERVAL: Duration = Duration::from_millis(350);
 
 /// Fondu de sortie d'un échantillon, au lâcher du curseur.
 const PREVIEW_FADE_OUT_MS: u64 = 500;
@@ -44,6 +47,10 @@ pub struct AudioDirector {
     combat: Outcome,
     /// Spec #252 (C33, C34) : plusieurs humains devant l'écran.
     shared: bool,
+    /// Spec #277 (C32) : l'ennemi dont les dégâts attendent d'être assignés, lu dans la vue.
+    damage_waiting: Option<EnemyToken>,
+    /// Spec #277 (C32) : l'ennemi dont le coup a déjà sonné dans cette phase des dégâts.
+    struck: Option<EnemyToken>,
 }
 
 impl AudioDirector {
@@ -60,6 +67,8 @@ impl AudioDirector {
             listener: PlayerId::SOLO,
             combat: Outcome::Victory,
             shared: false,
+            damage_waiting: None,
+            struck: None,
         }
     }
 
@@ -78,6 +87,54 @@ impl AudioDirector {
     /// ennemis vaincus ou non.
     pub fn set_combat_outcome(&mut self, outcome: Outcome) {
         self.combat = outcome;
+    }
+
+    /// Spec #277 (C32) : l'ennemi dont les dégâts attendent d'être assignés, lu dans la vue à
+    /// chaque image, avant `update`.
+    pub fn set_damage_waiting(&mut self, enemy: Option<EnemyToken>) {
+        self.damage_waiting = enemy;
+    }
+
+    /// Spec #277 (C32) : combien de coups sonnent dans cette image, un par ennemi dont
+    /// l'assignation des dégâts commence : à l'entrée dans la phase des dégâts, quand les dégâts
+    /// du précédent sont faits (l'ennemi qui attend change), et avant les Blessures de chaque
+    /// ennemi résolu seul. Une image sans événement (retour en arrière, chargement) ne sonne pas.
+    fn hits(&mut self, events: &[PlayerEvent]) -> usize {
+        use PlayerEvent as E;
+        let mut hits = 0;
+        let mut seen = false;
+        // Seulement dans une phase des dégâts suivie : entrée dans l'image, ou coup déjà sonné.
+        let mut tracking = self.struck.is_some();
+        for event in events {
+            match event {
+                E::CombatPhaseStarted {
+                    player,
+                    phase: CombatPhase::AssignDamage,
+                } if *player == self.listener => {
+                    self.struck = None;
+                    seen = true;
+                    tracking = true;
+                }
+                E::WoundsTaken { player, enemy, .. }
+                | E::DamageAssignedToUnit { player, enemy, .. }
+                    if *player == self.listener =>
+                {
+                    seen = true;
+                    if tracking && self.struck != Some(*enemy) {
+                        self.struck = Some(*enemy);
+                        hits += 1;
+                    }
+                }
+                _ => {}
+            }
+        }
+        if let Some(waiting) = self.damage_waiting.filter(|_| seen)
+            && self.struck != Some(waiting)
+        {
+            self.struck = Some(waiting);
+            hits += 1;
+        }
+        hits
     }
 
     /// Une image : la situation de l'écran et les événements apparus depuis l'image d'avant.
@@ -133,6 +190,10 @@ impl AudioDirector {
         }) {
             *heard.entry(cue).or_default() += count;
         }
+        let hits = self.hits(events);
+        if hits > 0 {
+            heard.insert(Cue::Hit, hits);
+        }
         // La fin de manche n'a que le coq ou le hibou (spec #17, Q2).
         if events
             .iter()
@@ -154,6 +215,7 @@ impl AudioDirector {
             let (repeats, interval) = match cue {
                 Cue::Footstep => (count, self.step_interval),
                 Cue::CardSlide => (count, CARD_SLIDE_INTERVAL),
+                Cue::Hit => (count, HIT_INTERVAL),
                 _ => (1, Duration::ZERO),
             };
             for step in 0..repeats {

@@ -34,6 +34,13 @@ pub fn decide(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     validate(state, player, action)?;
+    // Spec #277 : la déclaration que l'action ouvre d'abord, puis l'action dans l'état déclaré.
+    if let Some(opening) = implicit_opening_for(state, player, action) {
+        let opened = apply(state.clone(), &opening);
+        let mut events = vec![opening];
+        events.extend(decide(&opened, player, action, rngs)?);
+        return Ok(events);
+    }
     let events = theme_events(state, player, action, rngs)?;
     let events = with_duel_unit_effects(state, player, action, events);
     // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans

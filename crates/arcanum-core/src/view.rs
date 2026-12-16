@@ -258,6 +258,10 @@ pub struct PlayerView {
     pub cooperative_assault: Option<crate::CooperativeAssault>,
     /// Spec #197 (C35) : la cause du jeton d'ordre du tour retourné du joueur.
     pub round_order_flip: Option<crate::RoundOrderFlip>,
+    /// Spec #277 (C8) : pendant l'assignation, ce que ferait chaque `AssignDamage` légale.
+    pub damage_previews: Vec<crate::DamagePreview>,
+    /// Spec #277 (C9) : pendant un combat, les unités qui ne peuvent pas recevoir de dégâts.
+    pub undamageable_units: Vec<crate::UndamageableUnit>,
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
@@ -700,6 +704,11 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
             .filter(|_| player == state.active_player()),
         cooperative_assault: state.cooperative_assault().cloned(),
         round_order_flip: state.round_order_flip(player),
+        damage_previews: crate::combat::damage_previews(state, player),
+        undamageable_units: state
+            .player(player)
+            .map(crate::combat::undamageable_units)
+            .unwrap_or_default(),
     }
 }
 

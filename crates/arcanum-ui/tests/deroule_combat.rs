@@ -232,8 +232,8 @@ fn combat_screen_replaces_the_board() {
             .all(|action| !matches!(action, Action::MoveHero { .. } | Action::Explore { .. }))
     );
     let choice = CombatChoice {
-        targets: Vec::new(),
         viewing_board: true,
+        ..CombatChoice::default()
     };
     let screen = combat_of(&state, &choice, &catalog).expect("écran de combat");
     assert!(screen.viewing_board);
@@ -262,20 +262,20 @@ fn combat_screen_lists_enemies_totals_and_history() {
     assert_eq!(
         steps,
         [
-            ("Phase d'attaque à distance", StepState::Current),
-            ("Phase de parade", StepState::Upcoming),
-            ("Phase d'assignation des dégâts", StepState::Upcoming),
-            ("Phase d'attaque", StepState::Upcoming),
+            // Spec #277 (C12) : libellés courts, et la fin du combat en cinquième étape.
+            ("Distance et siège", StepState::Current),
+            ("Parade", StepState::Upcoming),
+            ("Dégâts", StepState::Upcoming),
+            ("Attaque", StepState::Upcoming),
+            ("Fin du combat", StepState::Upcoming),
         ]
     );
     // Spec 033 : plus rien d'ignoré, la ligne a disparu ; pas d'Invocateur, pas d'avertissement.
     assert_eq!(screen.summon_warning, None);
+    // Spec #277 (C15) : le bouton principal dit ce qu'il fait.
     assert_eq!(
-        screen
-            .phase_button
-            .as_ref()
-            .map(|button| button.label.as_str()),
-        Some("Phase suivante")
+        screen.primary.as_ref().map(|button| button.label.as_str()),
+        Some("Passer à la parade")
     );
     let [rodeurs, fouisseurs] = &screen.enemies[..] else {
         panic!("deux ennemis : {:?}", screen.enemies);
@@ -288,21 +288,22 @@ fn combat_screen_lists_enemies_totals_and_history() {
         "Armure 3 · Attaque 4 · Gloire 2"
     );
     assert_eq!(rodeurs.status, None);
-    assert!(rodeurs.target.is_some());
+    // Spec #277 (C19) : la carte de l'ennemi se clique pour le cibler.
+    assert!(rodeurs.toggle.is_some());
     // Fortifiés : seul le siège les atteint à distance (MKUE p. 9, *Ranged and Siege Attack Phase*
     // 3) ; depuis la spec 032 (Q1), ils sont tout de même une cible.
     assert_eq!(
         fouisseurs.status.as_deref(),
         Some("[[fortified]] : siège seulement")
     );
-    assert!(fouisseurs.target.is_some());
+    assert!(fouisseurs.toggle.is_some());
 
     // Parade : Rage (Parade 2) contre les Rôdeurs (attaque 4), ratée.
     let state = done(&state, Action::NextCombatPhase);
     let screen = shown(&state, &catalog);
     assert_eq!(screen.phases[0].state, StepState::Done);
     assert_eq!(screen.phases[1].state, StepState::Current);
-    assert_eq!(screen.attack, None);
+    assert!(screen.enemies.iter().all(|enemy| enemy.toggle.is_none()));
     let block = screen.enemies[0].block.as_ref().expect("Parer");
     // Spec 070, C5.
     assert_eq!(block.label, "Parer");
@@ -314,11 +315,11 @@ fn combat_screen_lists_enemies_totals_and_history() {
     assert_eq!(panel.cards, ["Rage"]);
     assert_eq!(panel.needed, None);
     assert_eq!(panel.total.value, "2 / 4");
-    // Spec 070, C7 : insuffisante, l'écran propose « Annuler » ; la parade ratée passe par
-    // l'action légale du moteur.
-    let resolve = panel.resolve.as_ref().expect("Annuler");
-    assert_eq!(resolve.label, "Annuler");
-    assert_eq!(resolve.command, Command::CancelBlock);
+    // Spec 070, C7 : insuffisante, l'écran propose « Annuler », à côté du bouton principal
+    // (spec #277, C22) ; la parade ratée passe par l'action légale du moteur.
+    let cancel = screen.cancel.as_ref().expect("Annuler");
+    assert_eq!(cancel.label, "Annuler");
+    assert_eq!(cancel.command, Command::CancelBlock);
     let state = done(&state, Action::ResolveBlock);
 
     // Dégâts, puis attaque : Marche de côté (Attaque 1) contre les Rôdeurs (armure 3), ratée.
@@ -335,7 +336,8 @@ fn combat_screen_lists_enemies_totals_and_history() {
     assert_eq!(panel.cards, ["Marche"]);
     assert_eq!(
         panel.needed.as_deref(),
-        Some("Il faut la somme des armures : 3")
+        // Spec #277 (C21) : une seule cible, son armure.
+        Some("Rôdeurs : armure 3")
     );
     assert_eq!(panel.total.value, "1 / 3");
     let state = done(&state, Action::ResolveAttack);
@@ -343,9 +345,10 @@ fn combat_screen_lists_enemies_totals_and_history() {
     assert_eq!(
         screen.enemies[0].history,
         [
-            "Phase de parade : Rage, 2 / 4 ratée",
+            // Spec #277 (C12) : le nom court de la phase.
+            "Parade : Rage, 2 / 4 ratée",
             "Dégâts : Rôdeurs, 4 : 2 blessure(s)",
-            "Phase d'attaque : Marche, 1 / 3 ratée",
+            "Attaque : Marche, 1 / 3 ratée",
         ]
     );
     assert_eq!(
@@ -353,11 +356,8 @@ fn combat_screen_lists_enemies_totals_and_history() {
         ["Dégâts : Creuseurs, 3 : 2 blessure(s)"]
     );
     assert_eq!(
-        screen
-            .phase_button
-            .as_ref()
-            .map(|button| button.label.as_str()),
-        Some("Terminer le combat")
+        screen.primary.as_ref().map(|button| button.label.as_str()),
+        Some("Fin du combat")
     );
 }
 
@@ -384,14 +384,11 @@ fn defeated_enemy_stays_on_the_combat_screen() {
     let rodeurs = &screen.enemies[0];
     assert!(rodeurs.defeated);
     assert_eq!(rodeurs.status.as_deref(), Some("vaincu"));
-    assert_eq!(rodeurs.target, None);
+    assert_eq!(rodeurs.toggle, None);
     // Spec 040 : la réputation des orques vaincus suit la ligne de l'attaque.
     assert_eq!(
         rodeurs.history[rodeurs.history.len() - 2..],
-        [
-            "Phase d'attaque : Rage, Marche, 3 / 3 réussie",
-            "Réputation +1"
-        ]
+        ["Attaque : Rage, Marche, 3 / 3 réussie", "Réputation +1"]
     );
 }
 
@@ -470,37 +467,18 @@ fn target_selection_declares_the_attack() {
     // La phase d'assignation des dégâts est automatique : deux pas mènent à l'attaque.
     let state = done(&state, Action::NextCombatPhase);
     let state = done(&state, Action::NextCombatPhase);
+    // Spec #277 (C19) : plus de bouton « Attaquer » ; la carte de l'ennemi se clique (l'ordre
+    // du combat est vérifié dans la session, `ergonomie_combat_monstres.rs`).
     let screen = shown(&state, &catalog);
-    let attack = screen.attack.as_ref().expect("Attaquer");
-    assert_eq!(attack.label, "Attaquer");
-    assert_eq!(attack.command, None);
-    let toggle = screen.enemies[1].target.as_ref().expect("bouton Cibler");
-    // Issue #22 : un bouton à bascule, nommé par un verbe comme « Défausser ».
-    assert_eq!(toggle.label, "Cibler");
-    assert!(!toggle.checked);
-    assert_eq!(toggle.command, Command::ToggleTarget(foe(&state, PLAIN_SW)));
-
-    // Cochés dans l'autre ordre : l'attaque garde l'ordre du combat.
-    let choice = CombatChoice {
-        targets: vec![foe(&state, PLAIN_SW), foe(&state, ORCS_2)],
-        viewing_board: false,
-    };
-    let screen = combat_of(&state, &choice, &catalog).expect("écran de combat");
-    assert!(
-        screen
-            .enemies
-            .iter()
-            .all(|enemy| enemy.target.as_ref().is_some_and(|toggle| toggle.checked))
-    );
-    let attack = screen.attack.as_ref().expect("Attaquer");
+    let toggle = screen.enemies[1].toggle.as_ref().expect("carte cliquable");
+    assert_eq!(toggle.label, "Cibler Creuseurs");
     assert_eq!(
-        played(&state, attack.command),
-        Action::DeclareAttack {
-            targets: vec![foe(&state, ORCS_2), foe(&state, PLAIN_SW)]
-        }
+        toggle.command,
+        Some(Command::ToggleTarget(foe(&state, PLAIN_SW)))
     );
 
-    // Une attaque déclarée : plus de case ni de bouton « Attaquer » ; la somme des armures.
+    // Une attaque déclarée, sans carte jouée : les cartes retirent leur ennemi ; la somme des
+    // armures.
     let state = done(
         &state,
         Action::DeclareAttack {
@@ -508,9 +486,12 @@ fn target_selection_declares_the_attack() {
         },
     );
     let screen = shown(&state, &catalog);
-    assert!(screen.enemies.iter().all(|enemy| enemy.target.is_none()));
-    assert!(screen.enemies.iter().all(|enemy| enemy.engaged));
-    assert_eq!(screen.attack, None);
+    assert!(
+        screen
+            .enemies
+            .iter()
+            .all(|enemy| enemy.targeted && enemy.engaged)
+    );
     let panel = screen.in_progress.as_ref().expect("attaque en cours");
     assert_eq!(
         panel.needed.as_deref(),
@@ -521,13 +502,12 @@ fn target_selection_declares_the_attack() {
     // Ratée (Q10) : ces ennemis ne se ciblent plus dans cette phase.
     let state = done(&state, Action::ResolveAttack);
     let screen = shown(&state, &catalog);
-    assert!(screen.enemies.iter().all(|enemy| enemy.target.is_none()));
-    assert_eq!(screen.attack, None);
+    assert!(screen.enemies.iter().all(|enemy| enemy.toggle.is_none()));
     assert_eq!(
         screen.enemies[0].history,
         [
             "Dégâts : Rôdeurs, 4 : 2 blessure(s)",
-            "Phase d'attaque : —, 0 / 6 ratée"
+            "Attaque : —, 0 / 6 ratée"
         ]
     );
 }
@@ -560,20 +540,17 @@ fn session_selects_targets_and_enter_resolves() {
     click(&mut session, Some(toggle));
     assert!(!combat(&session).viewing_board);
 
-    // Entrée sans attaque en cours : rien ne se passe.
+    // Spec #277 (C16) : Entrée sans attaque en cours déclenche le bouton principal, « Passer à
+    // la parade ».
     session.shortcut(Shortcut::Confirm);
     session.run_frame();
-    assert_eq!(combat(&session).phases[0].state, StepState::Current);
+    assert_eq!(combat(&session).phases[1].state, StepState::Current);
 
     play(&mut session, &Action::NextCombatPhase);
-    play(&mut session, &Action::NextCombatPhase);
-    // Spec 070, C1 : les Rôdeurs seuls sont cochés d'office, sans case.
-    assert_eq!(combat(&session).enemies[0].target, None);
-    let attack = combat(&session).attack.expect("Attaquer");
-    click(&mut session, attack.command);
-    assert!(combat(&session).enemies[0].engaged);
-    // L'attaque déclarée, la case cochée est oubliée.
+    // Spec #277 (C18) : un seul ennemi, pas de carte à cliquer ; Rage ouvre l'attaque.
+    assert_eq!(combat(&session).enemies[0].toggle, None);
     play(&mut session, &option(card(Rage, 1), 0));
+    assert!(combat(&session).enemies[0].engaged);
     play(&mut session, &sideways_attack(card(March, 1)));
 
     // MKUE p. 9, 5.a : Entrée valide l'attaque, 3 contre l'armure 3.
@@ -588,9 +565,10 @@ fn session_selects_targets_and_enter_resolves() {
 #[test]
 fn phase_hint_says_what_to_do_in_ranged_phase() {
     let screen = shown(&fighting(), &french());
+    // Spec #277 (C20) : cliquer les ennemis.
     assert_eq!(
-        screen.phase_hint.as_deref(),
-        Some("Choisissez les ennemis à attaquer à distance ou par siège, ou passez à la parade.")
+        screen.hint.as_deref(),
+        Some("Cliquez les ennemis à attaquer à distance ou de siège, ou passez à la parade.")
     );
 }
 
@@ -599,11 +577,11 @@ fn phase_hint_says_what_to_do_in_ranged_phase() {
 fn each_phase_has_its_hint() {
     let catalog = french();
     let state = fighting();
-    let ranged = shown(&state, &catalog).phase_hint;
+    let ranged = shown(&state, &catalog).hint;
     let state = done(&state, Action::NextCombatPhase);
-    let block = shown(&state, &catalog).phase_hint;
+    let block = shown(&state, &catalog).hint;
     let state = done(&state, Action::NextCombatPhase);
-    let attack = shown(&state, &catalog).phase_hint;
+    let attack = shown(&state, &catalog).hint;
     assert_eq!(
         block.as_deref(),
         Some(
@@ -612,7 +590,7 @@ fn each_phase_has_its_hint() {
     );
     assert_eq!(
         attack.as_deref(),
-        Some("Choisissez les ennemis à attaquer et jouez des cartes d'Attaque.")
+        Some("Cliquez les ennemis à attaquer, puis jouez des cartes d'Attaque.")
     );
     assert!(ranged.is_some() && ranged != block && block != attack);
 }
@@ -632,8 +610,8 @@ fn every_combat_key_exists_in_french() {
             combat_of(
                 state,
                 &CombatChoice {
-                    targets: vec![foe(state, ORCS_2)],
                     viewing_board: true,
+                    ..CombatChoice::default()
                 },
                 &catalog,
             );
@@ -913,10 +891,9 @@ fn fortified_group_marks_ranged_cards() {
     let catalog = french();
     let hand = [card(Swiftness, 1), card(BattleVersatility, 1)];
     let state = fighting_with(&hand, &[(diggers(), ORCS_2)], &[BasicColor::White]);
-    // Spec 070, C1 : seule cible possible, les Creuseurs sont cochés d'office, sans case.
+    // Spec 070, C1 : seule cible possible, pas de carte à cliquer (spec #277, C19).
     let screen = shown(&state, &catalog);
-    assert!(screen.enemies[0].target.is_none());
-    assert!(screen.attack.is_some_and(|attack| attack.command.is_some()));
+    assert!(screen.enemies[0].toggle.is_none());
     let state = done(
         &state,
         Action::DeclareAttack {

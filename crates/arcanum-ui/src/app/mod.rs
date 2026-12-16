@@ -99,6 +99,18 @@ pub struct IterArcanumApp {
     hand_rects: Vec<(arcanum_core::CardId, egui::Rect)>,
     played_seen: Vec<arcanum_core::CardId>,
     flight: Option<crate::CardFlight>,
+    /// Spec #277 (C17) : le libellé du bouton principal du combat et l'instant où il a changé ;
+    /// rien hors de l'écran de combat.
+    primary_guard: Option<(String, f64)>,
+    /// Spec #277 (C28) : l'unité visée par le bouton d'assignation survolé.
+    damage_hover: Option<arcanum_core::UnitCard>,
+    /// Spec #277 (C30, C31) : la place des cartes d'ennemi à l'image précédente, les ennemis qui
+    /// viennent de frapper et l'instant du coup.
+    enemy_rects: Vec<(arcanum_core::EnemyToken, egui::Rect)>,
+    struck_seen: (Vec<arcanum_core::EnemyToken>, f64),
+    /// Spec #277 (C31) : les cartes de la main déjà vues, et les Blessures en vol vers elle.
+    hand_seen: Vec<arcanum_core::CardId>,
+    wound_flights: Vec<crate::CardFlight>,
 }
 
 impl IterArcanumApp {
@@ -132,6 +144,12 @@ impl IterArcanumApp {
             hand_rects: Vec::new(),
             played_seen: Vec::new(),
             flight: None,
+            primary_guard: None,
+            damage_hover: None,
+            enemy_rects: Vec::new(),
+            struck_seen: (Vec::new(), f64::NEG_INFINITY),
+            hand_seen: Vec::new(),
+            wound_flights: Vec::new(),
         }
     }
 
@@ -170,6 +188,8 @@ impl IterArcanumApp {
         self.director.set_shared_screen(self.client.shared_screen());
         self.director
             .set_combat_outcome(self.client.combat_outcome());
+        self.director
+            .set_damage_waiting(self.client.damage_waiting());
         for command in self.director.update(situation, &events) {
             self.audio.execute(&command);
         }
@@ -208,7 +228,17 @@ impl IterArcanumApp {
                     .map(|binding| binding.shortcut)
                     .collect::<Vec<_>>()
             }));
+            // Spec #277 (C17) : Entrée attend, comme le clic, que le bouton principal ait gardé
+            // son sens un instant.
+            let now = ui.input(|input| input.time);
+            let disarmed = self
+                .primary_guard
+                .as_ref()
+                .is_some_and(|(_, changed_at)| !crate::primary_armed(*changed_at, now));
             for shortcut in shortcuts {
+                if disarmed && shortcut == crate::Shortcut::Confirm {
+                    continue;
+                }
                 self.client.shortcut(shortcut);
                 ui.ctx().request_repaint();
             }
@@ -473,7 +503,9 @@ impl IterArcanumApp {
                         }
                     }
                 }
-                Some(combat) if !combat.viewing_board => self.combat_area(ui, combat),
+                Some(combat) if !combat.viewing_board => {
+                    self.combat_area(ui, combat, &game_screen);
+                }
                 Some(combat) => {
                     self.board_toggle(ui, &combat.board_toggle);
                     // Spec 075 : pas de bouton d'action du plateau sous « Voir le plateau ».
@@ -489,7 +521,15 @@ impl IterArcanumApp {
             })
             .response
             .rect;
-        self.choice_overlay(&ctx, central, &game_screen);
+        // Spec #277 (C23) : sur l'écran de combat, le bandeau du choix est dans la barre d'action.
+        let combat_shown = game_screen.duel.is_none()
+            && combat.as_ref().is_some_and(|combat| !combat.viewing_board);
+        if combat_shown {
+            self.banner_height = 0.0;
+        } else {
+            self.primary_guard = None;
+            self.choice_overlay(&ctx, central, &game_screen);
+        }
         self.windows(&ctx);
         if let Some(bubble) = &bubble {
             let animations = self.client.preferences().animations;

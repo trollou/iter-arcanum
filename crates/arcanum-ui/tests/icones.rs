@@ -706,9 +706,11 @@ fn buttons_without_key_show_no_shortcut() {
         &[arene::ORCS_2],
     );
     let combat = combat_of(&state, &catalog);
-    let phase = combat.phase_button.expect("Phase suivante");
-    assert_eq!(phase.shortcut, None);
-    assert_eq!(hover_text(None, phase.shortcut.as_deref(), &catalog), None);
+    // Spec #277 (C16) : le bouton principal a désormais la touche Entrée ; « Voir le plateau »
+    // reste sans touche.
+    let toggle = combat.board_toggle;
+    assert_eq!(toggle.shortcut, None);
+    assert_eq!(hover_text(None, toggle.shortcut.as_deref(), &catalog), None);
     let screen = screen_with_actions(&arene::arena(arene::VILLAGE, &[march], &[]), &catalog);
     assert!(
         screen.hand[0]

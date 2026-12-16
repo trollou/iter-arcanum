@@ -603,6 +603,8 @@ fn phase_bar(duel: &DuelView, catalog: &Catalog) -> Vec<PhaseStep> {
     .enumerate()
     .map(|(index, key)| PhaseStep {
         label: catalog.text(key),
+        command: None,
+        tooltip: None,
         state: match index.cmp(&current) {
             std::cmp::Ordering::Less => StepState::Done,
             std::cmp::Ordering::Equal => StepState::Current,
