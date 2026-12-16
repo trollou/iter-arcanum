@@ -714,6 +714,23 @@ pub(crate) fn primary_command(
         .map(Command::Play)
 }
 
+/// La commande « Passer à l'attaque », seulement quand c'est le bouton principal (tous les
+/// ennemis qui attaquent sont parés) : elle enchaîne sur « Valider la parade ».
+pub(crate) fn to_attack_command(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    undo: UndoStatus,
+) -> Option<Command> {
+    let combat = view
+        .combat
+        .as_ref()
+        .filter(|combat| !combat.ended && combat.duel.is_none())?;
+    match primary_choice(combat, legal_actions, undo)? {
+        ("combat.primary.to_attack", Some(index)) => Some(Command::Play(index)),
+        _ => None,
+    }
+}
+
 /// Les ennemis qui attaquent et ne sont ni parés ni vaincus : leurs dégâts viendront (MKUE p. 9,
 /// *Assign Damage Phase* 1).
 fn unblocked_attackers(combat: &Combat) -> impl Iterator<Item = &CombatEnemy> {

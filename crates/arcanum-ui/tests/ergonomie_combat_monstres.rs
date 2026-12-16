@@ -729,3 +729,28 @@ fn no_block_cost_is_totalled() {
     let screen = shown(&fighting_both(), &catalog);
     assert_eq!(screen.no_block_cost, None);
 }
+
+// Issue « Enchaîner la parade sur l'attaque » : valider la dernière parade passe aussitôt à
+// l'attaque, sans le bouton « Passer à l'attaque » en plus.
+#[test]
+fn validating_the_last_block_moves_on_to_the_attack() {
+    let phase = |session: &GameSession| session.view().combat.map(|combat| combat.phase);
+    let enter = |session: &mut GameSession| {
+        session.shortcut(Shortcut::Confirm);
+        session.run_frame();
+    };
+    let mut session = session_of(session_events());
+    play(&mut session, &Action::Challenge { enemy: ORCS_2 });
+    play(&mut session, &Action::StartCombat);
+    enter(&mut session);
+    assert_eq!(phase(&session), Some(arcanum_core::CombatPhase::Block));
+
+    // Rage seule (Parade 2) ne suffit pas contre l'attaque 4 : Entrée ne valide rien.
+    // Deux Rage : 4 contre 4, la parade se valide et la phase d'attaque suit d'elle-même
+    // (MKUE p. 9, *Block Phase* 5, puis p. 10).
+    play(&mut session, &option(card(Rage, 1), 1));
+    play(&mut session, &option(card(Rage, 2), 1));
+    enter(&mut session);
+    session.run_frame();
+    assert_eq!(phase(&session), Some(arcanum_core::CombatPhase::Attack));
+}

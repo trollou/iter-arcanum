@@ -184,7 +184,8 @@ Ces cas se testent sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006
   cours) dit ce qu'il fait :
   - phase à distance, rien en cours : « Passer à la parade » ;
   - phase de parade, rien en cours, au moins un ennemi qui attaque non paré : « Ne pas parer » ; tous parés :
-    « Passer à l'attaque » ;
+    « Passer à l'attaque » ; valider la dernière parade (« Valider la parade », ou Entrée) enchaîne aussitôt sur
+    cette étape, sans second clic (`validating_the_last_block_moves_on_to_the_attack`, correctif d'issue) ;
   - phase d'attaque, rien en cours : « Fin du combat » ;
   - attaque ou parade en cours : « Valider l'attaque » ou « Valider la parade », sans commande si elle ne suffit pas ;
   - Invocateurs en attente (issue #8) : « Laisser invoquer » ;
