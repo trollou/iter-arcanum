@@ -26,13 +26,6 @@ pub(super) fn window_limits(ctx: &egui::Context) -> (f32, f32) {
     )
 }
 
-/// Sous cette hauteur d'écran, les cartes des fenêtres perdent leur illustration.
-const SHORT_SCREEN_HEIGHT: f32 = 850.0;
-
-fn short_screen(ctx: &egui::Context) -> bool {
-    ctx.content_rect().height() < SHORT_SCREEN_HEIGHT
-}
-
 /// La largeur naturelle de cette offre, posée sur une rangée.
 pub(super) fn natural_width(cards: &[OfferCardView]) -> f32 {
     row_width(cards.len())
@@ -204,10 +197,7 @@ fn window_card(
                     });
                 });
                 // Spec 077, C2 : la bande sous le nom, rien de réservé sans image (L3).
-                // Écran bas (1366x768) : sans l'illustration, plus de cartes tiennent sans défiler.
-                if !short_screen(ui.ctx())
-                    && let Some(&texture) = thumbnails.get(&card.illustration)
-                {
+                if let Some(&texture) = thumbnails.get(&card.illustration) {
                     art_band(ui, texture);
                 }
                 match card.lines.as_slice() {
