@@ -21,6 +21,15 @@ const PANEL_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
 const ACTION_BAR_HEIGHT: f32 = 132.0;
 /// Spec #277 (C13) : l'étape suivante, qui se clique.
 const NEXT_PHASE: Color32 = CHOICE_STROKE;
+/// Spec #277 (C29) : le bilan des coups reçus.
+const TAKEN_TEXT: Color32 = Color32::from_rgb(0xE0, 0x6A, 0x5A);
+/// Spec #277 (C30) : durée et amplitude du tremblement de l'ennemi qui frappe.
+const SHAKE_SECONDS: f64 = 0.45;
+const SHAKE_PIXELS: f32 = 5.0;
+/// Spec #277 (C34) : le bouclier d'un ennemi paré, à côté de son nom.
+const BLOCKED_ICON: f32 = 20.0;
+/// Spec #277 (C31) : le fond d'une Blessure en vol.
+const WOUND_FILL: Color32 = Color32::from_rgb(0x5A, 0x1E, 0x1E);
 const ENGAGED_STROKE: Stroke = Stroke {
     width: 3.0,
     color: CHOICE_STROKE,
@@ -40,6 +49,28 @@ impl IterArcanumApp {
         screen: &GameScreen,
     ) {
         let armed = self.primary_guard(ui.ctx(), combat);
+        // Spec #277 (C30) : les ennemis qui frappent changent, leur tremblement repart.
+        let struck: Vec<_> = combat
+            .enemies
+            .iter()
+            .filter(|enemy| enemy.struck)
+            .map(|enemy| enemy.token)
+            .collect();
+        if struck != self.struck_seen.0 {
+            let now = ui.ctx().input(|input| input.time);
+            // Sans animations, le tremblement est déjà fini (L7).
+            let start = if self.client.preferences().animations {
+                now
+            } else {
+                f64::NEG_INFINITY
+            };
+            self.struck_seen = (struck, start);
+        }
+        self.wound_flights(ui, screen);
+        // Spec #277 (C28) : plus d'assignation, plus d'unité mise en évidence.
+        if combat.damage.is_empty() {
+            self.damage_hover = None;
+        }
         let mut clicked = None;
         Frame::NONE
             .fill(COMBAT_BACKGROUND)
@@ -72,6 +103,77 @@ impl IterArcanumApp {
             self.client.command(command);
             ui.ctx().request_repaint();
         }
+    }
+
+    /// Spec #277 (C31) : les Blessures entrées en main pendant un coup volent de la carte de
+    /// l'ennemi qui a frappé à leur place dans la main (la main est dessinée avant cette zone).
+    fn wound_flights(&mut self, ui: &egui::Ui, screen: &GameScreen) {
+        let now = ui.ctx().input(|input| input.time);
+        let cards: Vec<_> = self.hand_rects.iter().map(|(card, _)| *card).collect();
+        let from = self.struck_seen.0.first().and_then(|token| {
+            self.enemy_rects
+                .iter()
+                .find(|(enemy, _)| enemy == token)
+                .map(|(_, rect)| *rect)
+        });
+        if cards != self.hand_seen {
+            if let Some(from) = from {
+                let animations = self.client.preferences().animations;
+                self.wound_flights.extend(crate::wound_flights(
+                    &self.hand_seen,
+                    &cards,
+                    from,
+                    animations,
+                    now,
+                ));
+            }
+            self.hand_seen = cards;
+        }
+        let scale = self.animation_scale;
+        self.wound_flights.retain(|flight| {
+            crate::flight_progress(flight, now, scale).is_some()
+                && self.hand_seen.contains(&flight.card)
+        });
+        if self.wound_flights.is_empty() {
+            return;
+        }
+        let painter = ui.ctx().layer_painter(egui::LayerId::new(
+            egui::Order::Tooltip,
+            egui::Id::unique("wound_flights"),
+        ));
+        for flight in self.wound_flights.clone() {
+            let (Some(t), Some(&(_, to))) = (
+                crate::flight_progress(&flight, now, scale),
+                self.hand_rects
+                    .iter()
+                    .find(|(card, _)| *card == flight.card),
+            ) else {
+                continue;
+            };
+            // Part petite, au centre de la carte d'ennemi, et grandit jusqu'à sa place.
+            let start = Rect::from_center_size(flight.from.center(), to.size() * 0.4);
+            let lerp = |a: egui::Pos2, b: egui::Pos2| a + (b - a) * t;
+            let rect = Rect::from_min_max(lerp(start.min, to.min), lerp(start.max, to.max));
+            painter.rect_filled(rect.expand(3.0), 6.0, Color32::from_black_alpha(90));
+            painter.rect_filled(rect, 6.0, WOUND_FILL);
+            let illustration = screen
+                .hand
+                .iter()
+                .find(|card| card.card == flight.card)
+                .map(|card| card.illustration);
+            if let Some(texture) =
+                illustration.and_then(|id| self.illustration_texture(ui.ctx(), id))
+            {
+                painter.image(texture.id, rect.shrink(4.0), full_uv(), Color32::WHITE);
+            }
+            painter.rect_stroke(
+                rect,
+                6.0,
+                Stroke::new(2.0, TAKEN_TEXT),
+                egui::StrokeKind::Inside,
+            );
+        }
+        ui.ctx().request_repaint();
     }
 
     /// Spec #277 (C17) : retient quand le bouton principal a changé de sens ; vrai s'il agit.
@@ -170,26 +272,39 @@ impl IterArcanumApp {
         if let Some(note) = &combat.knocked_out {
             ui.colored_label(CHOICE_STROKE, note);
         }
+        clicked
+    }
+
+    /// Spec #277 (C26 à C28) : l'assignation dans la barre d'action, un groupe par ennemi, un
+    /// bouton par cible qui dit sa conséquence ; au survol, la tuile de l'unité visée est mise en
+    /// évidence dans le panneau des unités. Les unités écartées dessous, avec leur raison.
+    fn damage_lines(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
+        let mut clicked = None;
+        let mut hovered = None;
         for group in &combat.damage {
-            Frame::group(ui.style())
-                .stroke(Stroke::new(1.0, CHOICE_STROKE))
-                .show(ui, |ui| {
-                    ui.strong(&group.text);
-                    ui.horizontal_wrapped(|ui| {
-                        for button in &group.buttons {
-                            if shortcut_button(
-                                ui,
-                                &button.label,
-                                button.shortcut.as_deref(),
-                                &self.catalog,
-                            )
-                            .clicked()
-                            {
-                                clicked = Some(button.command);
-                            }
-                        }
-                    });
-                });
+            ui.horizontal_wrapped(|ui| {
+                ui.label(
+                    egui::RichText::new(&group.text)
+                        .strong()
+                        .color(CURRENT_PHASE),
+                );
+                for button in &group.buttons {
+                    let response = ui.button(&button.label);
+                    if response.hovered() {
+                        hovered = button.unit;
+                    }
+                    if response.clicked() {
+                        clicked = Some(button.command);
+                    }
+                }
+            });
+        }
+        for line in &combat.excluded_units {
+            ui.weak(line);
+        }
+        if self.damage_hover != hovered {
+            self.damage_hover = hovered;
+            ui.ctx().request_repaint();
         }
         clicked
     }
@@ -215,12 +330,20 @@ impl IterArcanumApp {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if let Some(button) = &combat.primary {
                         let text = egui::RichText::new(&button.label).size(16.0).strong();
+                        // Spec #277 (C33) : la victoire met « Fin du combat » en avant.
+                        let widget = if button.emphasized {
+                            egui::Button::new(text.color(Color32::WHITE))
+                                .fill(DONE_PHASE)
+                                .stroke(Stroke::new(2.0, CHOICE_STROKE))
+                        } else {
+                            egui::Button::new(text)
+                        };
                         let response = ui.add_enabled(
                             button.command.is_some(),
-                            egui::Button::new(text).min_size(vec2(160.0, 36.0)),
+                            widget.min_size(vec2(160.0, 36.0)),
                         );
                         let response = match crate::hover_text(
-                            None,
+                            button.tooltip.as_deref(),
                             button.shortcut.as_deref(),
                             &self.catalog,
                         ) {
@@ -251,8 +374,17 @@ impl IterArcanumApp {
                             .id_salt("combat_action_bar_left")
                             .show(ui, |ui| {
                                 ui.set_width(ui.available_width());
-                                let left = if super::bottom_panel::choice_banner_shown(screen) {
+                                let banner = super::bottom_panel::choice_banner_shown(screen);
+                                // Spec #277 (C29) : les coups reçus, jusqu'à la commande suivante.
+                                if !banner {
+                                    for line in &combat.taken {
+                                        ui.colored_label(TAKEN_TEXT, line);
+                                    }
+                                }
+                                let left = if banner {
                                     self.choice_banner(ui, screen)
+                                } else if !combat.damage.is_empty() {
+                                    self.damage_lines(ui, combat)
                                 } else if combat.in_progress.is_some() {
                                     self.in_progress_lines(ui, combat)
                                 } else {
@@ -265,6 +397,10 @@ impl IterArcanumApp {
                                             )
                                             .wrap(),
                                         );
+                                    }
+                                    // Spec #277 (C35) : ce que coûte de ne rien parer.
+                                    if let Some(cost) = &combat.no_block_cost {
+                                        ui.colored_label(CHOICE_STROKE, cost);
                                     }
                                     None
                                 };
@@ -285,12 +421,28 @@ impl IterArcanumApp {
         let margin = enemy_card_frame(ui, ENGAGED_STROKE).total_margin().sum().x;
         let gap = ui.spacing().item_spacing.x;
         let (per_row, width, token) = enemy_grid(ui.available_width(), alive.len(), margin, gap);
+        let now = ui.ctx().input(|input| input.time);
+        self.enemy_rects.clear();
         for row in alive.chunks(per_row) {
             ui.with_layout(egui::Layout::left_to_right(egui::Align::TOP), |ui| {
                 for enemy in row {
+                    // Spec #277 (C30) : l'ennemi qui vient de frapper tremble.
+                    let shake = if enemy.struck {
+                        shake_offset(now - self.struck_seen.1, self.animation_scale)
+                    } else {
+                        0.0
+                    };
+                    if shake != 0.0 {
+                        ui.ctx().request_repaint();
+                    }
                     let card = ui.allocate_ui(vec2(width + margin, 0.0), |ui| {
-                        self.enemy_card(ui, enemy, width, token)
+                        ui.with_visual_transform(
+                            egui::emath::TSTransform::from_translation(vec2(shake, 0.0)),
+                            |ui| self.enemy_card(ui, enemy, width, token),
+                        )
+                        .inner
                     });
+                    self.enemy_rects.push((enemy.token, card.response.rect));
                     if let Some(command) = card.inner {
                         clicked = Some(command);
                     }
@@ -434,8 +586,22 @@ impl IterArcanumApp {
                     self.enemy_figure(ui, figure, enemy);
                     ui.vertical(|ui| {
                         let name = egui::RichText::new(&enemy.name).strong().size(16.0);
-                        ui.label(if enemy.defeated { name.weak() } else { name });
-                        self.value_pieces(ui, &enemy.values, &enemy.resistances);
+                        ui.horizontal(|ui| {
+                            ui.label(if enemy.defeated { name.weak() } else { name });
+                            // Spec #277 (C34) : un ennemi paré porte un bouclier.
+                            if enemy.blocked
+                                && let Some(texture) = self.icon_texture(
+                                    ui,
+                                    crate::Icon::Block(arcanum_core::Element::Physical).image(),
+                                    BLOCKED_ICON,
+                                )
+                            {
+                                ui.add(egui::Image::new((texture, Vec2::splat(BLOCKED_ICON))));
+                            }
+                        });
+                        // Spec #277 (C34) : et son attaque barrée (la deuxième valeur).
+                        let struck = enemy.blocked.then_some(1);
+                        self.value_pieces_struck(ui, &enemy.values, &enemy.resistances, struck);
                         // Spec #27 : ses capacités, une icône chacune.
                         self.icon_row(ui, &enemy.abilities);
 
@@ -577,4 +743,15 @@ pub(super) fn phase_step(
     } else {
         shown.response
     }
+}
+
+/// Spec #277 (C30) : le décalage du tremblement, `elapsed` secondes après le coup ; 0 une fois
+/// fini (durée fois le ralenti des animations).
+fn shake_offset(elapsed: f64, scale: f64) -> f32 {
+    let duration = SHAKE_SECONDS * scale.max(0.01);
+    if !(0.0..duration).contains(&elapsed) {
+        return 0.0;
+    }
+    let fade = 1.0 - (elapsed / duration) as f32;
+    (elapsed as f32 * 50.0 / scale as f32).sin() * SHAKE_PIXELS * fade
 }

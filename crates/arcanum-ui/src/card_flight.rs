@@ -7,6 +7,10 @@ use eframe::egui::Rect;
 /// Durée du vol, fois `ARCANUM_ANIMATION_SCALE` (spec #98, Q2).
 pub const CARD_FLIGHT_SECONDS: f64 = 0.35;
 
+/// Spec #277 (C31) : écart entre deux Blessures qui volent vers la main, fois
+/// `ARCANUM_ANIMATION_SCALE`.
+pub const WOUND_FLIGHT_STAGGER: f64 = 0.12;
+
 /// Une carte en vol : d'où elle part et quand.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct CardFlight {
@@ -50,4 +54,29 @@ pub fn flight_progress(flight: &CardFlight, now: f64, scale: f64) -> Option<f32>
     // Ralenti à l'arrivée : cubique sortante.
     let t = (elapsed / duration) as f32;
     Some(1.0 - (1.0 - t).powi(3))
+}
+
+/// Spec #277 (C31) : les Blessures entrées en main entre `hand_before` et `hand_now` volent de la
+/// carte de l'ennemi qui a frappé (`from`) à leur place dans la main, l'une après l'autre ; rien
+/// sans animations (L7).
+pub fn wound_flights(
+    hand_before: &[CardId],
+    hand_now: &[CardId],
+    from: Rect,
+    animations: bool,
+    now: f64,
+) -> Vec<CardFlight> {
+    if !animations {
+        return Vec::new();
+    }
+    hand_now
+        .iter()
+        .filter(|card| card.card().is_wound() && !hand_before.contains(card))
+        .enumerate()
+        .map(|(rank, &card)| CardFlight {
+            card,
+            from,
+            start: now + WOUND_FLIGHT_STAGGER * rank as f64,
+        })
+        .collect()
 }

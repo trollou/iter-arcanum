@@ -1,15 +1,17 @@
-//! Spec #277, fil 2 : barre d'action, étapes, bouton principal et ciblage du combat contre les
-//! monstres, sur `combat_screen` et `GameSession`, sans fenêtre (ADR 0006).
+//! Spec #277, fils 2 et 3 : barre d'action, étapes, bouton principal et ciblage du combat contre
+//! les monstres ; assignation, coups reçus, victoire et parade (fil 3). Sur `combat_screen` et
+//! `GameSession`, sans fenêtre (ADR 0006).
 
 use arcanum_core::{
-    Action, BasicAction, CardId, EnemyToken, Event, GameState, InProgress, UndoStatus,
-    legal_actions, view,
+    Action, BasicAction, CardId, CombatRecord, DamageTarget, DeedCard, EnemyToken, Event,
+    GameState, InProgress, UndoStatus, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     Button, CombatChoice, CombatScreen, Command, GameSession, Shortcut, StepState, combat_screen,
-    primary_armed, repository_assets_dir,
+    primary_armed, repository_assets_dir, struck_enemies, wound_flights,
 };
+use eframe::egui::{Rect, pos2};
 
 mod support;
 
@@ -442,4 +444,288 @@ fn ranged_explanation_says_to_move_on_to_blocking() {
         text.ends_with("Rien à faire ? Passez à la parade."),
         "{text}"
     );
+}
+
+// --- Fil 3 : assignation, coups reçus, victoire, parade ---
+
+fn peasants() -> UnitCard {
+    UnitCard::new(Unit::Peasants, 1)
+}
+
+fn guardian_golems() -> UnitCard {
+    UnitCard::new(Unit::GuardianGolems, 1)
+}
+
+/// Partie `unites` : Arythea niveau 3 (armure 3), Paysans disponibles, Golems gardiens blessés ;
+/// les 4 dégâts des Rôdeurs à assigner.
+fn assigning_prowlers() -> GameState {
+    let state = Units {
+        owned: vec![peasants(), guardian_golems()],
+        placed: vec![(prowlers(), ORCS_2)],
+        level: 3,
+        ..Units::default()
+    }
+    .state();
+    let state = done(&state, challenge(ORCS_2));
+    let state = done(&state, Action::StartCombat);
+    let state = apply(
+        state,
+        &Event::UnitWounded {
+            player: SOLO,
+            unit: guardian_golems(),
+            wounds: 1,
+        },
+    );
+    let state = done(&state, Action::NextCombatPhase);
+    done(&state, Action::NextCombatPhase)
+}
+
+// Spec #277 C26 — P6, #M3, #C3 ; MKUE p. 9, *Assign Damage Phase* 4.a et 5.a
+#[test]
+fn damage_buttons_say_their_outcome() {
+    let catalog = french();
+    let state = assigning_prowlers();
+    let screen = shown(&state, &catalog);
+    assert_eq!(screen.damage.len(), 1);
+    assert_eq!(screen.damage[0].text, "Rôdeurs : 4 dégâts à assigner");
+    let labels: Vec<&str> = screen.damage[0]
+        .buttons
+        .iter()
+        .map(|button| button.label.as_str())
+        .collect();
+    assert_eq!(
+        labels,
+        [
+            "Paysans : 1 Blessure, le reste au héros : 1 Blessure(s)",
+            "Héros : 2 Blessure(s)",
+        ]
+    );
+    // Chaque bouton joue l'assignation qu'il annonce.
+    let prowlers = foe(&state, ORCS_2);
+    let to: Vec<Action> = screen.damage[0]
+        .buttons
+        .iter()
+        .map(|button| played(&state, Some(button.command)))
+        .collect();
+    assert_eq!(
+        to,
+        [
+            Action::AssignDamage {
+                enemy: prowlers,
+                to: DamageTarget::Unit(peasants()),
+            },
+            Action::AssignDamage {
+                enemy: prowlers,
+                to: DamageTarget::Hero,
+            },
+        ]
+    );
+}
+
+// Spec #277 C27 — #C3 ; MKUE p. 9, *Assign Damage Phase* 4
+#[test]
+fn excluded_units_are_listed() {
+    let catalog = french();
+    let screen = shown(&assigning_prowlers(), &catalog);
+    assert_eq!(screen.excluded_units, ["Golems gardiens : déjà blessée"]);
+    // Hors de l'assignation, rien.
+    let screen = shown(&fighting_prowlers(), &catalog);
+    assert!(
+        screen.excluded_units.is_empty(),
+        "{:?}",
+        screen.excluded_units
+    );
+}
+
+// Spec #277 C28 — P6
+#[test]
+fn damage_button_names_its_unit() {
+    let screen = shown(&assigning_prowlers(), &french());
+    let units: Vec<Option<UnitCard>> = screen.damage[0]
+        .buttons
+        .iter()
+        .map(|button| button.unit)
+        .collect();
+    assert_eq!(units, [Some(peasants()), None]);
+}
+
+/// La session des Rôdeurs seuls défiés depuis le village, en phase d'attaque à distance.
+fn prowlers_session() -> GameSession {
+    let mut session = session_of(session_events());
+    play(&mut session, &Action::Challenge { enemy: ORCS_2 });
+    play(&mut session, &Action::StartCombat);
+    session
+}
+
+// Spec #277 C29 et C30 — P7, #C2 ; MKUE p. 9, *Assign Damage Phase* 5.a
+#[test]
+fn damage_taken_stays_until_next_command() {
+    let catalog = french();
+    let mut session = prowlers_session();
+    let enter = |session: &mut GameSession| {
+        session.shortcut(Shortcut::Confirm);
+        session.run_frame();
+    };
+    enter(&mut session);
+    let screen = session.combat_screen(&catalog).expect("écran de combat");
+    assert!(screen.taken.is_empty(), "{:?}", screen.taken);
+    // « Ne pas parer » : sans unité, les Rôdeurs frappent le héros (Arythea niveau 1, armure 2).
+    enter(&mut session);
+    let screen = session.combat_screen(&catalog).expect("écran de combat");
+    assert_eq!(screen.taken, ["Rôdeurs : 4 dégât(s), 2 Blessure(s)"]);
+    assert!(screen.enemies[0].struck);
+    // La commande suivante l'efface.
+    play(&mut session, &sideways_attack(card(March, 1)));
+    let screen = session.combat_screen(&catalog).expect("écran de combat");
+    assert!(screen.taken.is_empty(), "{:?}", screen.taken);
+    assert!(!screen.enemies[0].struck);
+
+    // Une unité touchée, le reste au héros (Arythea niveau 3, armure 3 ; Paysans, armure 3).
+    let units = Units {
+        owned: vec![peasants()],
+        placed: vec![(prowlers(), ORCS_2)],
+        level: 3,
+        ..Units::default()
+    };
+    let mut session = session_of(units.events());
+    // Plus personne à défier : le combat s'engage seul.
+    play(&mut session, &challenge(ORCS_2));
+    play(&mut session, &Action::NextCombatPhase);
+    play(&mut session, &Action::NextCombatPhase);
+    let enemy = session.combat_screen(&catalog).expect("écran").enemies[0].token;
+    play(
+        &mut session,
+        &Action::AssignDamage {
+            enemy,
+            to: DamageTarget::Unit(peasants()),
+        },
+    );
+    let screen = session.combat_screen(&catalog).expect("écran de combat");
+    assert_eq!(
+        screen.taken,
+        [
+            "Rôdeurs : Paysans touchée, 1 Blessure(s)",
+            "Rôdeurs : le reste au héros, 1 Blessure(s)",
+        ]
+    );
+}
+
+// Spec #277 C30 — P7
+#[test]
+fn struck_enemies_are_the_new_damage_lines() {
+    let attack = CombatRecord::Attack {
+        phase: arcanum_core::CombatPhase::RangedAndSiege,
+        targets: vec![diggers()],
+        cards: Vec::new(),
+        units: Vec::new(),
+        points: 0,
+        needed: 3,
+        success: false,
+    };
+    let hit = |enemy: EnemyToken| CombatRecord::Damage {
+        enemy,
+        attacker: enemy,
+        damage: 4,
+        wounds: 2,
+        poisoned: 0,
+        paralyzed: 0,
+    };
+    let before = vec![attack.clone(), hit(diggers())];
+    let now = vec![
+        attack,
+        hit(diggers()),
+        CombatRecord::UnitDamage {
+            enemy: prowlers(),
+            unit: peasants(),
+            wounds: 1,
+        },
+        hit(prowlers()),
+        hit(diggers()),
+    ];
+    assert_eq!(struck_enemies(&before, &now), [prowlers(), diggers()]);
+    assert_eq!(struck_enemies(&now, &now), Vec::<EnemyToken>::new());
+}
+
+// Spec #277 C31 — P7 ; spec #98 (vol de la carte jouée), L7
+#[test]
+fn wounds_fly_from_the_enemy_to_the_hand() {
+    let wound = |copy| CardId::new(DeedCard::Wound, copy);
+    let from = Rect::from_min_max(pos2(100.0, 50.0), pos2(300.0, 200.0));
+    let before = [card(March, 1)];
+    let now = [card(March, 1), wound(1), card(Rage, 1), wound(2)];
+    let flights = wound_flights(&before, &now, from, true, 5.0);
+    let cards: Vec<CardId> = flights.iter().map(|flight| flight.card).collect();
+    assert_eq!(cards, [wound(1), wound(2)]);
+    assert!(flights.iter().all(|flight| flight.from == from));
+    assert_eq!(flights[0].start, 5.0);
+    assert!(flights[1].start > flights[0].start, "l'une après l'autre");
+    // Animations coupées : pas de vol (L7) ; rien de neuf, rien ne vole.
+    assert!(wound_flights(&before, &now, from, false, 5.0).is_empty());
+    assert!(wound_flights(&now, &now, from, true, 5.0).is_empty());
+}
+
+// Spec #277 C33 — P8, #C4 ; MKUE p. 10, *Combat Outcomes* 1 ; spec 040 (Rôdeurs errants)
+#[test]
+fn victory_is_announced_and_end_is_emphasized() {
+    let catalog = french();
+    let state = to_attack_phase(&fighting_prowlers());
+    let screen = shown(&state, &catalog);
+    let primary = screen.primary.as_ref().expect("bouton principal");
+    assert_eq!(primary.label, "Fin du combat");
+    assert!(!primary.emphasized);
+
+    let state = done(&state, option(card(Rage, 1), 0));
+    let state = done(&state, option(card(Rage, 2), 0));
+    let state = done(&state, Action::ResolveAttack);
+    let screen = shown(&state, &catalog);
+    assert_eq!(
+        screen.hint.as_deref(),
+        Some("Tous les ennemis sont vaincus : +2 Gloire, Réputation +1")
+    );
+    let primary = screen.primary.as_ref().expect("bouton principal");
+    assert_eq!(primary.label, "Fin du combat");
+    assert!(primary.emphasized);
+    assert_eq!(primary_action(&state, &screen), Action::EndCombat);
+}
+
+// Spec #277 C34 — P9, #C9
+#[test]
+fn blocked_enemy_is_flagged() {
+    let catalog = french();
+    let state = done(&fighting_both(), Action::NextCombatPhase);
+    let state = done(&state, declare_block(foe(&state, ORCS_2)));
+    let state = done(&state, option(card(Rage, 1), 1));
+    let state = done(&state, option(card(Rage, 2), 1));
+    let screen = shown(&state, &catalog);
+    assert!(!screen.enemies[0].blocked, "pas encore validée");
+    let state = done(&state, Action::ResolveBlock);
+    let screen = shown(&state, &catalog);
+    let blocked: Vec<bool> = screen.enemies.iter().map(|enemy| enemy.blocked).collect();
+    assert_eq!(blocked, [true, false]);
+}
+
+// Spec #277 C35 — P9, #C9 ; MKUE p. 9, *Assign Damage Phase* 5.b ; Compendium, *Combat* S38
+#[test]
+fn no_block_cost_is_totalled() {
+    let catalog = french();
+    // Rôdeurs 4 et Creuseurs 3 contre l'armure 2 d'Arythea niveau 1 : 2 + 2 Blessures.
+    let state = done(&fighting_both(), Action::NextCombatPhase);
+    let screen = shown(&state, &catalog);
+    let cost = "Sans parade : 7 dégât(s), 4 Blessure(s)";
+    assert_eq!(screen.no_block_cost.as_deref(), Some(cost));
+    let primary = screen.primary.as_ref().expect("bouton principal");
+    assert_eq!(primary.label, "Ne pas parer");
+    assert_eq!(primary.tooltip.as_deref(), Some(cost));
+    assert_eq!(screen.phases[2].tooltip.as_deref(), Some(cost));
+
+    // Un seul ennemi : pas de ligne dans la barre, mais l'infobulle reste.
+    let state = done(&fighting_prowlers(), Action::NextCombatPhase);
+    let screen = shown(&state, &catalog);
+    assert_eq!(screen.no_block_cost, None);
+    let alone = "Sans parade : 4 dégât(s), 2 Blessure(s)";
+    let primary = screen.primary.as_ref().expect("bouton principal");
+    assert_eq!(primary.tooltip.as_deref(), Some(alone));
+    // Hors de la parade, rien.
+    let screen = shown(&fighting_both(), &catalog);
+    assert_eq!(screen.no_block_cost, None);
 }

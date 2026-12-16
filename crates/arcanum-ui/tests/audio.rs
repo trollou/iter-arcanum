@@ -7,7 +7,7 @@ mod support;
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
 mod arene;
 
-use arcanum_audio::{Battle, Landscape, Outcome, SoundSituation};
+use arcanum_audio::{AudioCommand, AudioDirector, Battle, Cue, Landscape, Outcome, SoundSituation};
 use arcanum_core::{
     Action, CardPlay, Event, GameEndReason, PlayerEvent, PlayerId, Scenario, ScenarioId, TimeOfDay,
 };
@@ -16,7 +16,10 @@ use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
     ClientSession, Command, GameSession, button_clicks, game_outcome, repository_assets_dir,
 };
-use arene::{ORCS_2, PLAIN_W, Sandbox, prowlers};
+use arene::{
+    ORCS_2, PLAIN_SW, PLAIN_W, Sandbox, Units, VILLAGE, arena_events, card, challenge, diggers,
+    prowlers,
+};
 use support::{first_reconnaissance_config, past_tactic_choice, session_of, started_session};
 
 fn seed() -> u64 {
@@ -546,4 +549,81 @@ fn preferences_window_lists_volumes() {
             .as_deref(),
         Some("Aucune sortie audio : le jeu reste muet.")
     );
+}
+
+// --- Son de coup (spec #277, C32) ---
+
+/// Une image du son : les événements entendus et l'ennemi dont les dégâts attendent, puis le
+/// nombre de sons de coup et de Blessure joués.
+fn hits_and_wounds(client: &mut ClientSession, director: &mut AudioDirector) -> (usize, usize) {
+    let events = client.take_heard_events();
+    director.set_listener(client.screen_player());
+    director.set_damage_waiting(client.damage_waiting());
+    let commands = director.update(client.sound_situation(), &events);
+    let count = |wanted: Cue| {
+        commands
+            .iter()
+            .filter(|command| matches!(command, AudioCommand::Cue { cue, .. } if *cue == wanted))
+            .count()
+    };
+    (count(Cue::Hit), count(Cue::Wound))
+}
+
+// Spec #277 C32 (décision Q4) : le coup au début de l'assignation des dégâts de chaque ennemi
+// non paré ; le son des Blessures est gardé.
+#[test]
+fn enemy_damage_start_plays_the_hit_cue() {
+    // Avec une unité : Rôdeurs (4) et Creuseurs (3) contre Arythea niveau 3 (armure 3) et les
+    // Paysans (armure 3).
+    let units = Units {
+        owned: vec![arcanum_core::UnitCard::new(arcanum_core::Unit::Peasants, 1)],
+        placed: vec![(prowlers(), ORCS_2), (diggers(), PLAIN_SW)],
+        level: 3,
+        ..Units::default()
+    };
+    let mut client = ClientSession::launch(None).with_game(session_of(units.events()));
+    let mut director = AudioDirector::new(std::time::Duration::from_millis(100));
+    hits_and_wounds(&mut client, &mut director);
+    play_where(&mut client, |action| *action == challenge(ORCS_2));
+    play_where(&mut client, |action| *action == challenge(PLAIN_SW));
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    assert_eq!(hits_and_wounds(&mut client, &mut director), (0, 0));
+    // Entrée dans la phase des dégâts : le coup du premier ennemi.
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    assert_eq!(hits_and_wounds(&mut client, &mut director), (1, 0));
+    // Les Rôdeurs sur le héros : ses Blessures, puis le coup du suivant.
+    play_where(
+        &mut client,
+        |action| matches!(action, Action::AssignDamage { enemy, to: arcanum_core::DamageTarget::Hero } if *enemy == prowlers()),
+    );
+    assert_eq!(hits_and_wounds(&mut client, &mut director), (1, 1));
+    // Les Creuseurs sur les Paysans, qui absorbent tout : plus de coup, la Blessure de l'unité.
+    play_where(&mut client, |action| {
+        matches!(
+            action,
+            Action::AssignDamage {
+                to: arcanum_core::DamageTarget::Unit(_),
+                ..
+            }
+        )
+    });
+    assert_eq!(hits_and_wounds(&mut client, &mut director).0, 0);
+
+    // Sans unité, dégâts automatiques : un coup par ennemi.
+    let hand = [card(arcanum_core::BasicAction::March, 1)];
+    let events = arena_events(
+        VILLAGE,
+        &hand,
+        &[(prowlers(), ORCS_2), (diggers(), PLAIN_SW)],
+        &[],
+    );
+    let mut client = ClientSession::launch(None).with_game(session_of(events));
+    let mut director = AudioDirector::new(std::time::Duration::from_millis(100));
+    hits_and_wounds(&mut client, &mut director);
+    play_where(&mut client, |action| *action == challenge(ORCS_2));
+    play_where(&mut client, |action| *action == challenge(PLAIN_SW));
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    hits_and_wounds(&mut client, &mut director);
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    assert_eq!(hits_and_wounds(&mut client, &mut director), (2, 1));
 }

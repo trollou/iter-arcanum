@@ -233,6 +233,7 @@ fn combat_screen_replaces_the_board() {
     );
     let choice = CombatChoice {
         viewing_board: true,
+        ..CombatChoice::default()
     };
     let screen = combat_of(&state, &choice, &catalog).expect("écran de combat");
     assert!(screen.viewing_board);
@@ -610,6 +611,7 @@ fn every_combat_key_exists_in_french() {
                 state,
                 &CombatChoice {
                     viewing_board: true,
+                    ..CombatChoice::default()
                 },
                 &catalog,
             );

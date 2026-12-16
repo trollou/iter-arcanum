@@ -1043,6 +1043,8 @@ impl GameSession {
         {
             return;
         }
+        // Spec #277 (C29) : le bilan des coups reçus montre ce qui suit cette commande.
+        self.combat.taken_from = Some(self.view().combat.map_or(0, |combat| combat.history.len()));
         // Spec 075, C30 : le menu du site se rouvre à l'interaction suivante.
         if self.view().interaction.is_none() {
             self.site_menu_folded = false;

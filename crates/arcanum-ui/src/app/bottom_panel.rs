@@ -133,7 +133,20 @@ impl IterArcanumApp {
                                 crate::TutorialTarget::Unit(units[i].card.unit),
                                 Rect::from_min_size(ui.max_rect().min, card_content_size()),
                             );
-                            app.unit_tile(ui, &units[i])
+                            let rect = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                            let command = app.unit_tile(ui, &units[i]);
+                            // Spec #277 (C28) : l'unité visée par le bouton d'assignation survolé.
+                            if app.damage_hover == Some(units[i].card) {
+                                // Par-dessus la tuile, dans la place de la carte (la rangée coupe ce
+                                // qui dépasse).
+                                ui.painter().rect_stroke(
+                                    rect,
+                                    6.0,
+                                    Stroke::new(4.0, CHOICE_STROKE),
+                                    egui::StrokeKind::Inside,
+                                );
+                            }
+                            command
                         });
                     clicked = clicked.or(command);
                 }

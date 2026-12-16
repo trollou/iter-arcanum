@@ -138,8 +138,20 @@ impl IterArcanumApp {
         pieces: &[ValuePiece],
         resistances: &[IconValue],
     ) {
+        self.value_pieces_struck(ui, pieces, resistances, None);
+    }
+
+    /// Spec #277 (C34) : les valeurs, celle de rang `struck` barrée (l'attaque d'un ennemi paré).
+    pub(super) fn value_pieces_struck(
+        &mut self,
+        ui: &mut egui::Ui,
+        pieces: &[ValuePiece],
+        resistances: &[IconValue],
+        struck: Option<usize>,
+    ) {
         ui.horizontal_wrapped(|ui| {
-            for piece in pieces {
+            for (index, piece) in pieces.iter().enumerate() {
+                let start = ui.cursor().min.x;
                 match piece {
                     ValuePiece::Icon(value) => self.icon_value(ui, value, false),
                     ValuePiece::Text(text) => {
@@ -148,6 +160,17 @@ impl IterArcanumApp {
                     ValuePiece::Colored { text, color } => {
                         ui.colored_label(super::widgets::mana_text_color(*color), text);
                     }
+                }
+                if struck == Some(index) {
+                    let rect = ui.min_rect();
+                    let y = rect.center().y;
+                    ui.painter().line_segment(
+                        [
+                            egui::pos2(start - 2.0, y),
+                            egui::pos2(ui.cursor().min.x + 2.0, y),
+                        ],
+                        egui::Stroke::new(2.5, super::CHOICE_STROKE),
+                    );
                 }
                 ui.add_space(4.0);
             }

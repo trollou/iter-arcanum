@@ -15,7 +15,7 @@ use std::time::Duration;
 use arcanum_core::{Terrain, TimeOfDay};
 
 pub use bank::{SOUNDS_DIR, SoundBank};
-pub use director::{AudioDirector, CARD_SLIDE_INTERVAL, fade};
+pub use director::{AudioDirector, CARD_SLIDE_INTERVAL, HIT_INTERVAL, fade};
 pub use licenses::{
     FREE_LICENSES, LICENSES_FILE, LicenseReport, NON_COMMERCIAL_LICENSES, check_licenses,
 };
@@ -107,6 +107,8 @@ pub enum Cue {
     CombatStart,
     Block,
     Miss,
+    /// Spec #277 (C32) : au début de l'assignation des dégâts de chaque ennemi non paré.
+    Hit,
     Wound,
     EnemyDefeated,
     CombatEnd,
@@ -129,7 +131,7 @@ pub enum Cue {
 }
 
 impl Cue {
-    pub const ALL: [Cue; 25] = [
+    pub const ALL: [Cue; 26] = [
         Cue::Rooster,
         Cue::Owl,
         Cue::Footstep,
@@ -138,6 +140,7 @@ impl Cue {
         Cue::CombatStart,
         Cue::Block,
         Cue::Miss,
+        Cue::Hit,
         Cue::Wound,
         Cue::EnemyDefeated,
         Cue::CombatEnd,
@@ -168,6 +171,7 @@ impl Cue {
             Cue::CombatStart => "combat_start",
             Cue::Block => "block",
             Cue::Miss => "miss",
+            Cue::Hit => "hit",
             Cue::Wound => "wound",
             Cue::EnemyDefeated => "enemy_defeated",
             Cue::CombatEnd => "combat_end",

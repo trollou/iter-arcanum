@@ -439,15 +439,19 @@ fn combat_screen_assigns_damage() {
     assert_eq!(
         labels_and_commands(&screen.damage[0].buttons),
         [
+            // Spec #277 (C26) : chaque bouton dit sa conséquence.
             (
-                "Sur Paysans (armure 3)",
+                "Paysans : 1 Blessure, 1 dégât(s) restent",
                 &Command::Play(index_of(&state, &assign(peasants())))
             ),
             (
-                "Sur Gardes d'Utem (armure 5)",
+                "Gardes d'Utem : 1 Blessure",
                 &Command::Play(index_of(&state, &assign(guardsmen())))
             ),
-            ("Sur le héros", &Command::Play(index_of(&state, &hero))),
+            (
+                "Héros : 2 Blessure(s)",
+                &Command::Play(index_of(&state, &hero))
+            ),
         ]
     );
     let state = done(&state, assign(peasants()));
@@ -460,7 +464,7 @@ fn combat_screen_assigns_damage() {
             .iter()
             .map(|button| button.label.as_str())
             .collect::<Vec<_>>(),
-        ["Sur Gardes d'Utem (armure 5)", "Sur le héros"]
+        ["Gardes d'Utem : 1 Blessure", "Héros : 1 Blessure(s)"]
     );
     // L'historique de l'ennemi nomme l'unité blessée.
     assert!(
@@ -519,8 +523,10 @@ fn every_unit_key_exists_in_french() {
         "units.disband",
         "units.choice_prompt",
         "damage.remaining",
-        "damage.to_unit",
-        "damage.to_hero",
+        // Spec #277 (C26, C27) : les boutons d'assignation disent leur conséquence.
+        "damage.unit_wound",
+        "damage.hero",
+        "damage.excluded.wounded",
         "healing.points",
         "healing.wound",
         "healing.unit",

@@ -102,6 +102,15 @@ pub struct IterArcanumApp {
     /// Spec #277 (C17) : le libellé du bouton principal du combat et l'instant où il a changé ;
     /// rien hors de l'écran de combat.
     primary_guard: Option<(String, f64)>,
+    /// Spec #277 (C28) : l'unité visée par le bouton d'assignation survolé.
+    damage_hover: Option<arcanum_core::UnitCard>,
+    /// Spec #277 (C30, C31) : la place des cartes d'ennemi à l'image précédente, les ennemis qui
+    /// viennent de frapper et l'instant du coup.
+    enemy_rects: Vec<(arcanum_core::EnemyToken, egui::Rect)>,
+    struck_seen: (Vec<arcanum_core::EnemyToken>, f64),
+    /// Spec #277 (C31) : les cartes de la main déjà vues, et les Blessures en vol vers elle.
+    hand_seen: Vec<arcanum_core::CardId>,
+    wound_flights: Vec<crate::CardFlight>,
 }
 
 impl IterArcanumApp {
@@ -136,6 +145,11 @@ impl IterArcanumApp {
             played_seen: Vec::new(),
             flight: None,
             primary_guard: None,
+            damage_hover: None,
+            enemy_rects: Vec::new(),
+            struck_seen: (Vec::new(), f64::NEG_INFINITY),
+            hand_seen: Vec::new(),
+            wound_flights: Vec::new(),
         }
     }
 
@@ -174,6 +188,8 @@ impl IterArcanumApp {
         self.director.set_shared_screen(self.client.shared_screen());
         self.director
             .set_combat_outcome(self.client.combat_outcome());
+        self.director
+            .set_damage_waiting(self.client.damage_waiting());
         for command in self.director.update(situation, &events) {
             self.audio.execute(&command);
         }

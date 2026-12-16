@@ -1448,7 +1448,16 @@
     "target_remove": "Remove {enemy} from the attack",
     "target_locked": "Cancel the attack to change targets",
     "armor_one": "{enemy}: armor {armor}",
-    "no_block_cost": "Without blocking: {damage} damage, {wounds} Wound(s)"
+    "no_block_cost": "Without blocking: {damage} damage, {wounds} Wound(s)",
+    "victory": "All enemies are defeated: +{fame} Fame",
+    "victory_reputation": ", Reputation {change}",
+    "taken": {
+      "hero": "{enemy}: {damage} damage, {wounds} Wound(s)",
+      "rest": "{enemy}: the rest to the hero, {wounds} Wound(s)",
+      "unit": "{enemy}: {unit} hit, {wounds} Wound(s)",
+      "unit_destroyed": "{enemy}: {unit} destroyed",
+      "knocked_out": "Knocked out: {count} card(s) discarded"
+    }
   },
   "fame": {
     "pending": "Level {level} at the end of the turn"
@@ -1691,8 +1700,21 @@
   },
   "damage": {
     "remaining": "{enemy}: {damage} damage to assign",
-    "to_unit": "To {name} (armor {armor})",
-    "to_hero": "To the hero"
+    "unit_wound": "{name}: 1 Wound",
+    "unit_wounds": "{name}: {count} Wounds",
+    "unit_no_wound": "{name}: no Wound (resistance)",
+    "unit_destroyed": "{name}: unit destroyed",
+    "left": ", {damage} damage left",
+    "rest_to_hero": ", the rest to the hero: {wounds} Wound(s)",
+    "hero": "Hero: {wounds} Wound(s)",
+    "poison": ", {count} more in the discard pile",
+    "paralyze": ", hand discarded",
+    "knocked_out": ", knocked out",
+    "excluded": {
+      "wounded": "{name}: already wounded",
+      "damaged": "{name}: already hit in this combat",
+      "no_units": "No unit can take damage this turn"
+    }
   },
   "healing": {
     "points": "Healing: {points}",
