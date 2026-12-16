@@ -998,9 +998,10 @@ fn unit_abilities_follow_combat_phases() {
     // Parade en cours : la parade seulement.
     let block = blocking_with(Enemy::Prowlers, &[peasants()]);
     assert_eq!(activations(&block, peasants()), vec![(0, 1, vec![], None)]);
-    // Sans parade en cours : rien.
+    // Sans parade en cours, contre un seul ennemi : la Parade ouvre la parade (spec #277, C4 et
+    // C5), comme une carte.
     let phase = to_block_phase(&fighting(Enemy::Prowlers, &[peasants()]));
-    assert!(activations(&phase, peasants()).is_empty());
+    assert_eq!(activations(&phase, peasants()), vec![(0, 1, vec![], None)]);
 }
 
 // C12 — MKUE p. 9, *Block Phase* 5 : les parades d'unités ont leur élément.

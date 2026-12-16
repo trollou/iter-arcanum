@@ -793,11 +793,16 @@ fn cold_toughness_counts_the_summoned_monster() {
 #[test]
 fn cold_toughness_needs_a_block_in_progress() {
     let cold_toughness = card(ColdToughness, 1);
-    let state = to_block_phase(&fight_one(
-        wolf_riders(),
+    // Deux ennemis à parer : contre un seul, la carte ouvrirait la parade (spec #277, C4).
+    let state = arena(
+        PLAIN_W,
         &[cold_toughness],
-        &[BasicColor::Blue],
-    ));
+        &[(wolf_riders(), ORCS_2), (prowlers(), HILL)],
+    );
+    let state = with_crystals(state, &[BasicColor::Blue]);
+    let state = done(&state, challenge(ORCS_2));
+    let state = done(&state, challenge(HILL));
+    let state = to_block_phase(&done(&state, Action::StartCombat));
     assert!(!playable_effects(&state).contains(&Effect::IceBlockPerAbility(5)));
     // Contre une attaque de glace, elle est divisée par deux (spec 032) : Dragons de glace, 9 ÷ 2.
     let state = to_block_phase(&fight_one(

@@ -598,9 +598,18 @@ fn diplomacy_pool_serves_several_blocks() {
 #[test]
 fn conversions_need_their_moment() {
     let march = card(March, 1);
-    // Sans attaque en cours, ou pendant une parade : refusée.
-    let state = agility_then_fight(false, &[(prowlers(), ORCS_2)], &[march]);
-    let state = skip_to_attack_phase(&state);
+    // Sans attaque en cours, ou pendant une parade : refusée. Deux cibles possibles : contre un
+    // seul ennemi, la conversion ouvrirait l'attaque (spec #277).
+    let agility = advanced(Agility);
+    let state = arena(
+        PLAIN_W,
+        &[agility, march],
+        &[(prowlers(), ORCS_2), (wolf_riders(), HILL)],
+    );
+    let state = done(&state, basic(agility));
+    let state = done(&state, challenge(ORCS_2));
+    let state = done(&state, challenge(HILL));
+    let state = skip_to_attack_phase(&done(&state, Action::StartCombat));
     let state = done(&state, basic(march));
     refused(&state, Action::SpendMoveAsAttack);
     // Influence en phase d'attaque : refusée.

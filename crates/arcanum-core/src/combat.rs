@@ -556,13 +556,104 @@ pub struct UndamageableUnit {
 }
 
 /// Spec #277 (C8) : l'aperçu de chaque assignation légale.
-pub(crate) fn damage_previews(_state: &GameState, _player: PlayerId) -> Vec<DamagePreview> {
-    Vec::new()
+pub(crate) fn damage_previews(state: &GameState, player: PlayerId) -> Vec<DamagePreview> {
+    let Some(p) = state.player(player) else {
+        return Vec::new();
+    };
+    let Some(combat) = p.combat.as_ref() else {
+        return Vec::new();
+    };
+    assign_actions(p, combat)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::AssignDamage { enemy, to } => damage_preview(state, player, enemy, to),
+            _ => None,
+        })
+        .collect()
+}
+
+/// L'aperçu d'une assignation, lu dans les événements qu'elle produit (pas de second calcul des
+/// règles) : ceux de cet ennemi, puis ce qui reste à assigner une fois appliqués.
+fn damage_preview(
+    state: &GameState,
+    player: PlayerId,
+    enemy: EnemyToken,
+    to: DamageTarget,
+) -> Option<DamagePreview> {
+    let events = assign_damage_events(state, player, enemy, to).ok()?;
+    let mut preview = DamagePreview {
+        enemy,
+        to,
+        unit_wounds: 0,
+        unit_destroyed: false,
+        left: 0,
+        hero: None,
+    };
+    // Les ennemis résolus seuls dans le même clic (spec 042, C29) viennent après le premier
+    // événement d'un autre ennemi : ils ne sont pas l'effet de ce clic sur cet ennemi.
+    for event in &events {
+        match event {
+            Event::WoundsTaken { enemy: other, .. }
+            | Event::PoisonWoundsDiscarded { enemy: other, .. }
+                if *other != enemy =>
+            {
+                break;
+            }
+            Event::DamageAssignedToUnit { wounds, .. } => preview.unit_wounds = *wounds,
+            Event::UnitDestroyed { .. } => preview.unit_destroyed = true,
+            Event::WoundsTaken { wounds, .. } => {
+                preview.hero.get_or_insert_default().wounds = wounds.len() as u32;
+            }
+            Event::PoisonWoundsDiscarded { wounds, .. } => {
+                preview.hero.get_or_insert_default().poison = wounds.len() as u32;
+            }
+            Event::HandParalyzed { .. } => preview.hero.get_or_insert_default().paralyzed = true,
+            Event::KnockedOut { .. } => preview.hero.get_or_insert_default().knocked_out = true,
+            _ => {}
+        }
+    }
+    let after = events.iter().fold(state.clone(), crate::apply);
+    preview.left = after
+        .player(player)
+        .and_then(|p| p.combat.as_ref())
+        .and_then(|combat| combat.assigning)
+        .filter(|&(token, _)| token == enemy)
+        .map_or(0, |(_, left)| left);
+    Some(preview)
 }
 
 /// Spec #277 (C9) : les unités du joueur écartées des dégâts pendant un combat.
-pub(crate) fn undamageable_units(_p: &PlayerState) -> Vec<UndamageableUnit> {
-    Vec::new()
+/// Les unités écartées par un incendie ou un donjon n'y sont pas : l'écran a déjà leur ligne.
+pub(crate) fn undamageable_units(p: &PlayerState) -> Vec<UndamageableUnit> {
+    let fighting = p
+        .combat
+        .as_ref()
+        .is_some_and(|combat| !combat.ended && combat.duel.is_none());
+    if !fighting || p.units_sit_out() {
+        return Vec::new();
+    }
+    let no_units = p
+        .modifiers
+        .iter()
+        .any(|modifier| modifier.kind == ModifierKind::NoDamageToUnits);
+    p.units
+        .iter()
+        .filter_map(|owned| {
+            let reason = if no_units {
+                UndamageableReason::NoDamageThisTurn
+            } else if owned.is_wounded() {
+                UndamageableReason::Wounded
+            } else if owned.damaged {
+                UndamageableReason::Damaged
+            } else {
+                return None;
+            };
+            Some(UndamageableUnit {
+                unit: owned.card,
+                reason,
+            })
+        })
+        .collect()
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
@@ -1168,6 +1259,7 @@ pub(crate) fn apply_defeat(
                 .map(|(enemy, _)| (enemy.hex, enemy.token))
                 .collect();
             combat.defeat(enemies);
+            combat.fame += fame;
         }
         p.fame += fame;
     }
@@ -1981,10 +2073,12 @@ pub(crate) fn apply_destroyed(state: &mut GameState, player: PlayerId, token: En
             enemy.defeated_in = Some(phase);
             combat.defeat_order.push(token);
             discarded = Some(enemy.hex);
-            p.fame += fames
+            let fame = fames
                 .iter()
                 .find(|(hex, _)| *hex == enemy.hex)
                 .map_or(0, |&(_, fame)| fame);
+            combat.fame += fame;
+            p.fame += fame;
             if let Some(InProgress::Attack { targets, .. }) = &mut combat.in_progress {
                 targets.retain(|&target| target != token);
                 // Sans cible, l'attaque en cours n'a plus d'objet.
