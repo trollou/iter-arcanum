@@ -627,3 +627,65 @@ fn enemy_damage_start_plays_the_hit_cue() {
     play_where(&mut client, |action| *action == Action::NextCombatPhase);
     assert_eq!(hits_and_wounds(&mut client, &mut director), (2, 1));
 }
+
+/// Les délais de lecture d'un effet dans les commandes d'une image.
+fn delays_of(commands: &[AudioCommand], wanted: Cue) -> Vec<std::time::Duration> {
+    commands
+        .iter()
+        .filter_map(|command| match command {
+            AudioCommand::Cue { cue, delay, .. } if *cue == wanted => Some(*delay),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Les commandes de l'image qui entre dans la phase des dégâts, dégâts automatiques (sans unité).
+fn automatic_damage_commands(
+    enemies: &[(arcanum_core::EnemyToken, arcanum_core::Hex)],
+) -> Vec<AudioCommand> {
+    let hand = [card(arcanum_core::BasicAction::March, 1)];
+    let mut client = ClientSession::launch(None).with_game(session_of(arena_events(
+        VILLAGE,
+        &hand,
+        enemies,
+        &[],
+    )));
+    let mut director = AudioDirector::new(std::time::Duration::from_millis(100));
+    hits_and_wounds(&mut client, &mut director);
+    for &(_, hex) in enemies {
+        play_where(&mut client, |action| *action == challenge(hex));
+    }
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    hits_and_wounds(&mut client, &mut director);
+    play_where(&mut client, |action| *action == Action::NextCombatPhase);
+    let events = client.take_heard_events();
+    director.set_listener(client.screen_player());
+    director.set_damage_waiting(client.damage_waiting());
+    director.update(client.sound_situation(), &events)
+}
+
+// Le coup d'abord, pendant que l'ennemi tremble, puis les Blessures quand elles arrivent en main :
+// pas les deux sons ensemble, même avec un seul ennemi.
+#[test]
+fn wound_cue_follows_the_hit_cue() {
+    let commands = automatic_damage_commands(&[(prowlers(), ORCS_2)]);
+    let (hits, wounds) = (
+        delays_of(&commands, Cue::Hit),
+        delays_of(&commands, Cue::Wound),
+    );
+    assert_eq!((hits.len(), wounds.len()), (1, 1));
+    assert!(
+        wounds[0] > hits[0],
+        "Blessures {wounds:?} après le coup {hits:?}"
+    );
+    assert!(wounds[0] >= hits[0] + arcanum_audio::WOUND_AFTER_HIT);
+
+    // Deux ennemis : les Blessures après le dernier coup.
+    let commands = automatic_damage_commands(&[(prowlers(), ORCS_2), (diggers(), PLAIN_SW)]);
+    let (hits, wounds) = (
+        delays_of(&commands, Cue::Hit),
+        delays_of(&commands, Cue::Wound),
+    );
+    let last_hit = hits.iter().max().copied().expect("deux coups");
+    assert!(wounds[0] >= last_hit + arcanum_audio::WOUND_AFTER_HIT);
+}
