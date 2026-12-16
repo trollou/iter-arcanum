@@ -265,94 +265,19 @@ pub fn combat_screen(
     // Spec #277 (C19) : les ennemis qu'une attaque de cette phase peut viser ; à partir de deux,
     // leurs cartes se cliquent.
     let targetable = combat.attack_targets();
-    let toggles = targetable.len() >= 2;
-    let blockable = legal_actions
-        .iter()
-        .filter(|action| matches!(action, Action::DeclareBlock { .. }))
-        .count();
     // Spec #277 (C29, C30) : les lignes de l'historique apparues depuis la dernière commande.
     let taken_from = choice
         .taken_from
         .map_or(combat.history.len(), |from| from.min(combat.history.len()));
-    let struck = struck_enemies(&combat.history[..taken_from], &combat.history);
-    let engaged: Vec<EnemyToken> = match &combat.in_progress {
-        Some(InProgress::Attack { targets, .. }) => targets.clone(),
-        Some(InProgress::Block { target, .. }) => vec![*target],
-        // Spec #194 : l'écran du combat entre joueurs viendra au fil 2.
-        Some(InProgress::DuelBlock { .. }) | None => Vec::new(),
-    };
-    let enemies = combat
-        .enemies
-        .iter()
-        .map(|enemy| {
-            let history: Vec<String> = combat
-                .history
-                .iter()
-                .filter_map(|record| history_line(record, enemy.token, catalog))
-                .collect();
-            EnemyCard {
-                hex: enemy.hex,
-                token: enemy.token,
-                image: crate::figure_image(enemy.token.enemy()),
-                fallback: crate::enemy_color(enemy.token.color()),
-                base: crate::enemy_color(enemy.token.color()),
-                values: combat_enemy_values(enemy, catalog),
-                abilities: enemy_abilities(enemy, catalog),
-                resistances: resistance_icons(&enemy.effective_resistances(), catalog),
-                status: status(enemy, combat.phase, catalog),
-                defeated: enemy.defeated,
-                engaged: engaged.contains(&enemy.token),
-                target: None,
-                toggle: (toggles && targetable.contains(&enemy.token))
-                    .then(|| target_toggle(combat, enemy.token, legal_actions, undo, catalog))
-                    .flatten(),
-                targeted: matches!(&combat.in_progress,
-                    Some(InProgress::Attack { targets, .. }) if targets.contains(&enemy.token)),
-                blocked: enemy.blocked,
-                struck: struck.contains(&enemy.token),
-                // Spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être
-                // parés ; contre un seul, la première carte de Parade ouvre la parade (C4).
-                block: legal_actions
-                    .iter()
-                    .position(|action| {
-                        matches!(action, Action::DeclareBlock { target } if *target == enemy.token)
-                    })
-                    .filter(|_| blockable > 1)
-                    .map(|index| Button {
-                        label: catalog.text("combat.block"),
-                        command: Command::Play(index), shortcut: None,
-                    }),
-                summoned: enemy.summoned.map(|token| SummonedCard {
-                    token,
-                    title: catalog.format(
-                        "combat.enemy.summons",
-                        &[("monster", &catalog.text(token.enemy().label_key()))],
-                    ),
-                    values: enemy_values(
-                        token,
-                        token.enemy().definition().armor,
-                        attack_value(token),
-                        catalog,
-                    ),
-                    abilities: token_ability_icons(token, catalog),
-                    note: catalog.text("combat.enemy.summoned_note"),
-                }),
-                stakes: (combat.phase == CombatPhase::Block && !enemy.defeated && !enemy.blocked)
-                    .then(|| stakes(enemy, view.armor, catalog))
-                    .flatten()
-                    .unwrap_or_default(),
-                history_title: (!history.is_empty()).then(|| {
-                    catalog.format(
-                        "combat.history.count",
-                        &[("count", &history.len().to_string())],
-                    )
-                }),
-                history,
-                name: catalog.text(enemy.token.enemy().label_key()),
-                family: catalog.text(enemy.token.enemy().definition().color.label_key()),
-            }
-        })
-        .collect();
+    let enemies = enemy_cards(
+        view,
+        combat,
+        legal_actions,
+        &targetable,
+        taken_from,
+        undo,
+        catalog,
+    );
     let damage = damage_groups(view, combat, legal_actions, catalog);
     Some(CombatScreen {
         title: catalog.text("combat.title"),
@@ -408,6 +333,141 @@ pub fn combat_screen(
         night_rules: night_site.then(|| catalog.text("combat.night_rules")),
         cooperative_share: super::share_line(view, catalog),
     })
+}
+
+/// Les cartes des ennemis du combat, avec ce que chacune montre de l'état en cours.
+fn enemy_cards(
+    view: &PlayerView,
+    combat: &Combat,
+    legal_actions: &[Action],
+    targetable: &[EnemyToken],
+    taken_from: usize,
+    undo: UndoStatus,
+    catalog: &Catalog,
+) -> Vec<EnemyCard> {
+    let toggles = targetable.len() >= 2;
+    let blockable = legal_actions
+        .iter()
+        .filter(|action| matches!(action, Action::DeclareBlock { .. }))
+        .count();
+    let struck = struck_enemies(&combat.history[..taken_from], &combat.history);
+    let engaged: Vec<EnemyToken> = match &combat.in_progress {
+        Some(InProgress::Attack { targets, .. }) => targets.clone(),
+        Some(InProgress::Block { target, .. }) => vec![*target],
+        // Spec #194 : l'écran du combat entre joueurs viendra au fil 2.
+        Some(InProgress::DuelBlock { .. }) | None => Vec::new(),
+    };
+    let context = EnemyContext {
+        view,
+        combat,
+        legal_actions,
+        undo,
+        targetable,
+        toggles,
+        blockable,
+        struck: &struck,
+        engaged: &engaged,
+    };
+    let enemies: Vec<EnemyCard> = combat
+        .enemies
+        .iter()
+        .map(|enemy| enemy_card(&context, enemy, catalog))
+        .collect();
+    enemies
+}
+
+/// Ce que `enemy_card` lit de l'état du combat, regroupé pour ne pas multiplier les paramètres.
+struct EnemyContext<'a> {
+    view: &'a PlayerView,
+    combat: &'a Combat,
+    legal_actions: &'a [Action],
+    undo: UndoStatus,
+    targetable: &'a [EnemyToken],
+    toggles: bool,
+    blockable: usize,
+    struck: &'a [EnemyToken],
+    engaged: &'a [EnemyToken],
+}
+
+/// La carte d'un ennemi à l'écran du combat.
+fn enemy_card(context: &EnemyContext, enemy: &CombatEnemy, catalog: &Catalog) -> EnemyCard {
+    let EnemyContext {
+        view,
+        combat,
+        legal_actions,
+        undo,
+        targetable,
+        toggles,
+        blockable,
+        struck,
+        engaged,
+    } = *context;
+    let history: Vec<String> = combat
+        .history
+        .iter()
+        .filter_map(|record| history_line(record, enemy.token, catalog))
+        .collect();
+    EnemyCard {
+            hex: enemy.hex,
+            token: enemy.token,
+            image: crate::figure_image(enemy.token.enemy()),
+            fallback: crate::enemy_color(enemy.token.color()),
+            base: crate::enemy_color(enemy.token.color()),
+            values: combat_enemy_values(enemy, catalog),
+            abilities: enemy_abilities(enemy, catalog),
+            resistances: resistance_icons(&enemy.effective_resistances(), catalog),
+            status: status(enemy, combat.phase, catalog),
+            defeated: enemy.defeated,
+            engaged: engaged.contains(&enemy.token),
+            target: None,
+            toggle: (toggles && targetable.contains(&enemy.token))
+                .then(|| target_toggle(combat, enemy.token, legal_actions, undo, catalog))
+                .flatten(),
+            targeted: matches!(&combat.in_progress,
+                Some(InProgress::Attack { targets, .. }) if targets.contains(&enemy.token)),
+            blocked: enemy.blocked,
+            struck: struck.contains(&enemy.token),
+            // Spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être
+            // parés ; contre un seul, la première carte de Parade ouvre la parade (C4).
+            block: legal_actions
+                .iter()
+                .position(|action| {
+                    matches!(action, Action::DeclareBlock { target } if *target == enemy.token)
+                })
+                .filter(|_| blockable > 1)
+                .map(|index| Button {
+                    label: catalog.text("combat.block"),
+                    command: Command::Play(index), shortcut: None,
+                }),
+            summoned: enemy.summoned.map(|token| SummonedCard {
+                token,
+                title: catalog.format(
+                    "combat.enemy.summons",
+                    &[("monster", &catalog.text(token.enemy().label_key()))],
+                ),
+                values: enemy_values(
+                    token,
+                    token.enemy().definition().armor,
+                    attack_value(token),
+                    catalog,
+                ),
+                abilities: token_ability_icons(token, catalog),
+                note: catalog.text("combat.enemy.summoned_note"),
+            }),
+            stakes: (combat.phase == CombatPhase::Block && !enemy.defeated && !enemy.blocked)
+                .then(|| stakes(enemy, view.armor, catalog))
+                .flatten()
+                .unwrap_or_default(),
+            history_title: (!history.is_empty()).then(|| {
+                catalog.format(
+                    "combat.history.count",
+                    &[("count", &history.len().to_string())],
+                )
+            }),
+            history,
+            name: catalog.text(enemy.token.enemy().label_key()),
+            family: catalog.text(enemy.token.enemy().definition().color.label_key()),
+        }
 }
 
 /// Spec #277 (C15) : la clé du bouton principal et l'action légale qu'il joue (son rang dans
@@ -1324,68 +1384,12 @@ fn in_progress_panel(
         tooltip: catalog.text(key),
         rule: None,
     };
-    // L'effet joué par chaque carte de l'attaque ou de la parade en cours.
-    let played: Vec<(CardId, Option<Effect>)> = combat
-        .played
-        .iter()
-        .map(|card| {
-            let effect = play_area
-                .iter()
-                .find(|played| played.card == *card)
-                .map(|played| played.effect);
-            (*card, effect)
-        })
-        .collect();
-    let halved = |effect: Option<Effect>| {
-        effect.and_then(|effect| combat.efficiency(effect)) == Some(Efficiency::Halved)
-    };
-    let cards = played
-        .iter()
-        .map(|&(card, effect)| {
-            let name = card_name(card, catalog);
-            if halved(effect) {
-                format!("{name} {}", catalog.text("combat.mark.halved"))
-            } else {
-                name
-            }
-        })
-        // Spec 042 : les unités activées pour l'attaque ou la parade, à la suite des cartes.
-        .chain(
-            combat
-                .played_units
-                .iter()
-                .map(|unit| catalog.text(unit.unit.label_key())),
-        )
-        .collect();
-    let calculation = calculation(combat, &played, &halved, catalog);
+    let (cards, calculation) = played_summary(combat, play_area, catalog);
     let points = combat.in_progress_total().unwrap_or(0);
     match &combat.in_progress {
         Some(InProgress::Attack { targets, .. }) => {
-            // Spec 053 : l'armure effective, réduite par les modificateurs d'ennemi.
-            let armors: Vec<u32> = tokens(targets)
-                .iter()
-                .map(|enemy| u32::from(enemy.effective_armor()))
-                .collect();
-            let needed: u32 = armors.iter().sum();
-            let mut sum = armors
-                .iter()
-                .map(u32::to_string)
-                .collect::<Vec<_>>()
-                .join(" + ");
-            if armors.len() > 1 {
-                sum = format!("{sum} = {needed}");
-            }
-            // Spec #277 (C21) : une seule cible, son armure.
-            let needed_line = match tokens(targets)[..] {
-                [enemy] => catalog.format(
-                    "combat.armor_one",
-                    &[
-                        ("enemy", &catalog.text(enemy.token.enemy().label_key())),
-                        ("armor", &needed.to_string()),
-                    ],
-                ),
-                _ => catalog.format("combat.needed_armor", &[("sum", &sum)]),
-            };
+            let targeted = tokens(targets);
+            let (needed, needed_line) = needed_armor(&targeted, catalog);
             Some(InProgressPanel {
                 deferred_attack: deferred_attack_button(view, legal_actions, catalog),
                 cards,
@@ -1426,27 +1430,8 @@ fn in_progress_panel(
             let enemy = combat.enemy(*target);
             let token = enemy.and_then(CombatEnemy::attacker);
             let needed = enemy.and_then(CombatEnemy::block_needed).unwrap_or(0);
-            let swift = enemy
-                .filter(|enemy| enemy.has_ability(EnemyAbility::Swift))
-                .and_then(CombatEnemy::effective_attack)
-                .map(|attack| {
-                    catalog.format(
-                        "combat.swift_line",
-                        &[
-                            ("attack", &attack.to_string()),
-                            ("block", &needed.to_string()),
-                        ],
-                    )
-                });
-            let block_rule = token
-                .and_then(|token| token.enemy().definition().attack.element())
-                .and_then(|element| match element {
-                    Element::Physical => None,
-                    Element::Fire => Some("combat.block_efficient.fire"),
-                    Element::Ice => Some("combat.block_efficient.ice"),
-                    Element::ColdFire => Some("combat.block_efficient.cold_fire"),
-                })
-                .map(|key| catalog.text(key));
+            let swift = swift_line(enemy, needed, catalog);
+            let block_rule = block_rule_line(token, catalog);
             Some(InProgressPanel {
                 deferred_attack: None,
                 cards,
@@ -1471,6 +1456,108 @@ fn in_progress_panel(
         }
         Some(InProgress::DuelBlock { .. }) | None => None,
     }
+}
+
+/// Les cartes et unités de l'attaque ou de la parade en cours, et le détail du calcul si des
+/// points sont divisés.
+fn played_summary(
+    combat: &Combat,
+    play_area: &[PlayedCard],
+    catalog: &Catalog,
+) -> (Vec<String>, Option<String>) {
+    // L'effet joué par chaque carte de l'attaque ou de la parade en cours.
+    let played: Vec<(CardId, Option<Effect>)> = combat
+        .played
+        .iter()
+        .map(|card| {
+            let effect = play_area
+                .iter()
+                .find(|played| played.card == *card)
+                .map(|played| played.effect);
+            (*card, effect)
+        })
+        .collect();
+    let halved = |effect: Option<Effect>| {
+        effect.and_then(|effect| combat.efficiency(effect)) == Some(Efficiency::Halved)
+    };
+    let cards = played
+        .iter()
+        .map(|&(card, effect)| {
+            let name = card_name(card, catalog);
+            if halved(effect) {
+                format!("{name} {}", catalog.text("combat.mark.halved"))
+            } else {
+                name
+            }
+        })
+        // Spec 042 : les unités activées pour l'attaque ou la parade, à la suite des cartes.
+        .chain(
+            combat
+                .played_units
+                .iter()
+                .map(|unit| catalog.text(unit.unit.label_key())),
+        )
+        .collect();
+    let calculation = calculation(combat, &played, &halved, catalog);
+    (cards, calculation)
+}
+
+/// « Rapide : attaque 4, parade 8 » pour un ennemi Rapide (spec 033).
+fn swift_line(enemy: Option<&CombatEnemy>, needed: u32, catalog: &Catalog) -> Option<String> {
+    enemy
+        .filter(|enemy| enemy.has_ability(EnemyAbility::Swift))
+        .and_then(CombatEnemy::effective_attack)
+        .map(|attack| {
+            catalog.format(
+                "combat.swift_line",
+                &[
+                    ("attack", &attack.to_string()),
+                    ("block", &needed.to_string()),
+                ],
+            )
+        })
+}
+
+/// La règle de parade efficace contre une attaque de feu, de glace ou de feu froid.
+fn block_rule_line(token: Option<EnemyToken>, catalog: &Catalog) -> Option<String> {
+    token
+        .and_then(|token| token.enemy().definition().attack.element())
+        .and_then(|element| match element {
+            Element::Physical => None,
+            Element::Fire => Some("combat.block_efficient.fire"),
+            Element::Ice => Some("combat.block_efficient.ice"),
+            Element::ColdFire => Some("combat.block_efficient.cold_fire"),
+        })
+        .map(|key| catalog.text(key))
+}
+
+/// L'armure à atteindre pour les cibles de l'attaque, et la ligne qui l'annonce (spec 053 : armure
+/// effective ; spec #277, C21 : une seule cible, son armure).
+fn needed_armor(targets: &[&CombatEnemy], catalog: &Catalog) -> (u32, String) {
+    let armors: Vec<u32> = targets
+        .iter()
+        .map(|enemy| u32::from(enemy.effective_armor()))
+        .collect();
+    let needed: u32 = armors.iter().sum();
+    let mut sum = armors
+        .iter()
+        .map(u32::to_string)
+        .collect::<Vec<_>>()
+        .join(" + ");
+    if armors.len() > 1 {
+        sum = format!("{sum} = {needed}");
+    }
+    let line = match targets {
+        [enemy] => catalog.format(
+            "combat.armor_one",
+            &[
+                ("enemy", &catalog.text(enemy.token.enemy().label_key())),
+                ("armor", &needed.to_string()),
+            ],
+        ),
+        _ => catalog.format("combat.needed_armor", &[("sum", &sum)]),
+    };
+    (needed, line)
 }
 
 /// Armure, attaque et Gloire d'un jeton (spec 071, C8 et C9) ; l'armure qui compte, réduite ou non
