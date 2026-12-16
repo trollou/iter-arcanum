@@ -20,7 +20,7 @@ pub const HIT_INTERVAL: Duration = Duration::from_millis(350);
 
 /// Le son des Blessures après le dernier coup de l'image : le temps que l'ennemi tremble et que
 /// les Blessures volent jusqu'à la main (spec #277, C30 et C31).
-pub const WOUND_AFTER_HIT: Duration = Duration::from_millis(650);
+pub const WOUND_AFTER_HIT: Duration = Duration::from_millis(600);
 
 /// Fondu de sortie d'un échantillon, au lâcher du curseur.
 const PREVIEW_FADE_OUT_MS: u64 = 500;
