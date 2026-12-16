@@ -92,7 +92,7 @@ défense complète ; `b_ranged_three` : Sam attaque à distance de 3 (Célérit�
 
 ### Lot A : bandeau d'action et boutons (fil 1)
 
-- **C1** — Un **bandeau d'action** nomme le joueur qui agit et ce qu'il peut faire (`DuelScreen::action`, texte et
+- **C1** — (Déplacée en bas par la spec #284 : barre d'action, bouton principal, C2 aussi.) Un **bandeau d'action** nomme le joueur qui agit et ce qu'il peut faire (`DuelScreen::action`, texte et
   bouton) : `duel_on(PLAIN, true)`, pour Sam : « Sam : attaquez à distance ou de siège, ou passez. » ; agresseur
   contre un défenseur fortifié (`duel_on(KEEP, true)` puis la passe de Sam), pour Léa : « Léa : attaquez de siège
   seulement (Sam est fortifié), ou passez. » ; en mêlée (`melee`) : « Léa : attaquez, ou passez. » ;

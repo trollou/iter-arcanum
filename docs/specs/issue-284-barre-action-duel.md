@@ -1,6 +1,6 @@
 # #284 — Barre d'action en bas dans le combat entre joueurs
 
-- Statut : validée (Mathieu, 2026-12-16)
+- Statut : implémentée (PR #287)
 - Issue : #284 (milestone v0.5.0)
 - Dépend de : #277 (barre d'action du combat contre les monstres, bouton principal, garde contre le double-clic,
   étapes cliquables), #252 (écran du combat entre joueurs : bandeau d'action, liste des cibles, panneau de résultat),

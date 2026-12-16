@@ -29,6 +29,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 /// Textures des illustrations à dessiner dans une fenêtre (spec 072) : seulement celles chargées.
 type Thumbnails = BTreeMap<Illustration, SizedTexture>;
 
+mod action_bar;
 mod board;
 mod bottom_panel;
 mod combat;
@@ -499,7 +500,7 @@ impl IterArcanumApp {
                             self.board_toggle(ui, &duel.board_toggle);
                             self.board(ui, &game_screen, false);
                         } else {
-                            self.duel_area(ui, duel);
+                            self.duel_area(ui, duel, &game_screen);
                         }
                     }
                 }
@@ -522,8 +523,11 @@ impl IterArcanumApp {
             .response
             .rect;
         // Spec #277 (C23) : sur l'écran de combat, le bandeau du choix est dans la barre d'action.
-        let combat_shown = game_screen.duel.is_none()
-            && combat.as_ref().is_some_and(|combat| !combat.viewing_board);
+        // Spec #284 (C11) : de même dans la barre du combat entre joueurs.
+        let combat_shown = match &game_screen.duel {
+            Some(duel) => !duel.viewing_board,
+            None => combat.as_ref().is_some_and(|combat| !combat.viewing_board),
+        };
         if combat_shown {
             self.banner_height = 0.0;
         } else {
