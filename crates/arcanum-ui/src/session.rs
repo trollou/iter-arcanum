@@ -129,6 +129,8 @@ pub struct GameSession {
     site_menu_folded: bool,
     /// Taille du journal au dernier `Play` : les pas joués depuis forment le trajet (spec 075).
     walk_log_from: Option<usize>,
+    /// Une parade vient d'être validée : si tout est paré, on passe aussitôt à l'attaque.
+    chain_to_attack: bool,
     /// Dernier déplacement de la figurine : son numéro et ses cases (spec 075, C35).
     walk: Option<(u64, Vec<Hex>)>,
     walk_count: u64,
@@ -197,6 +199,7 @@ impl GameSession {
             dummy_discard_open: false,
             site_menu_folded: false,
             walk_log_from: None,
+            chain_to_attack: false,
             walk: None,
             walk_count: 0,
             departure: DepartureTracker::from_log_len(runner_len),
@@ -536,6 +539,7 @@ impl GameSession {
                 false
             }
         };
+        self.chain_attack_after_block();
         self.record_walk(player);
         self.note_duel_results(player);
         self.departure.scan(self.runner.log().entries(), player);
@@ -548,6 +552,20 @@ impl GameSession {
         self.autosave();
         self.record_score();
         again
+    }
+
+    /// Une parade validée qui laisse tous les ennemis parés enchaîne sur la phase d'attaque : le
+    /// bouton « Passer à l'attaque » n'a pas à s'ajouter à « Valider la parade ».
+    fn chain_attack_after_block(&mut self) {
+        if !std::mem::take(&mut self.chain_to_attack) {
+            return;
+        }
+        let legal = self.legal_actions();
+        if let Some(command) =
+            crate::screen::to_attack_command(&self.view(), &legal, self.undo_status())
+        {
+            self.command(command);
+        }
     }
 
     /// Spec #74 : la partie finie avec un décompte s'inscrit au tableau des scores, une fois. Une
@@ -1066,6 +1084,8 @@ impl GameSession {
                 ) {
                     self.offers_open = false;
                 }
+                let resolves_block =
+                    matches!(self.legal_actions().get(index), Some(Action::ResolveBlock));
                 self.mode = ScreenMode::Normal;
                 self.duel_targets.clear();
                 if matches!(self.notice, Some(Notice::Saved(_))) {
@@ -1081,6 +1101,7 @@ impl GameSession {
                     return;
                 };
                 self.tutorial_played = self.tutorial.is_some();
+                self.chain_to_attack = resolves_block;
                 self.walk_log_from = Some(self.runner.log().len());
                 if let Some(human) = self.human() {
                     human.submit(index);

@@ -751,5 +751,6 @@ fn validating_the_last_block_moves_on_to_the_attack() {
     play(&mut session, &option(card(Rage, 1), 1));
     play(&mut session, &option(card(Rage, 2), 1));
     enter(&mut session);
+    session.run_frame();
     assert_eq!(phase(&session), Some(arcanum_core::CombatPhase::Attack));
 }
