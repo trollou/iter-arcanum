@@ -265,38 +265,19 @@ pub fn combat_screen(
     // Spec #277 (C19) : les ennemis qu'une attaque de cette phase peut viser ; à partir de deux,
     // leurs cartes se cliquent.
     let targetable = combat.attack_targets();
-    let toggles = targetable.len() >= 2;
-    let blockable = legal_actions
-        .iter()
-        .filter(|action| matches!(action, Action::DeclareBlock { .. }))
-        .count();
     // Spec #277 (C29, C30) : les lignes de l'historique apparues depuis la dernière commande.
     let taken_from = choice
         .taken_from
         .map_or(combat.history.len(), |from| from.min(combat.history.len()));
-    let struck = struck_enemies(&combat.history[..taken_from], &combat.history);
-    let engaged: Vec<EnemyToken> = match &combat.in_progress {
-        Some(InProgress::Attack { targets, .. }) => targets.clone(),
-        Some(InProgress::Block { target, .. }) => vec![*target],
-        // Spec #194 : l'écran du combat entre joueurs viendra au fil 2.
-        Some(InProgress::DuelBlock { .. }) | None => Vec::new(),
-    };
-    let context = EnemyContext {
+    let enemies = enemy_cards(
         view,
         combat,
         legal_actions,
+        &targetable,
+        taken_from,
         undo,
-        targetable: &targetable,
-        toggles,
-        blockable,
-        struck: &struck,
-        engaged: &engaged,
-    };
-    let enemies = combat
-        .enemies
-        .iter()
-        .map(|enemy| enemy_card(&context, enemy, catalog))
-        .collect();
+        catalog,
+    );
     let damage = damage_groups(view, combat, legal_actions, catalog);
     Some(CombatScreen {
         title: catalog.text("combat.title"),
@@ -352,6 +333,47 @@ pub fn combat_screen(
         night_rules: night_site.then(|| catalog.text("combat.night_rules")),
         cooperative_share: super::share_line(view, catalog),
     })
+}
+
+/// Les cartes des ennemis du combat, avec ce que chacune montre de l'état en cours.
+fn enemy_cards(
+    view: &PlayerView,
+    combat: &Combat,
+    legal_actions: &[Action],
+    targetable: &[EnemyToken],
+    taken_from: usize,
+    undo: UndoStatus,
+    catalog: &Catalog,
+) -> Vec<EnemyCard> {
+    let toggles = targetable.len() >= 2;
+    let blockable = legal_actions
+        .iter()
+        .filter(|action| matches!(action, Action::DeclareBlock { .. }))
+        .count();
+    let struck = struck_enemies(&combat.history[..taken_from], &combat.history);
+    let engaged: Vec<EnemyToken> = match &combat.in_progress {
+        Some(InProgress::Attack { targets, .. }) => targets.clone(),
+        Some(InProgress::Block { target, .. }) => vec![*target],
+        // Spec #194 : l'écran du combat entre joueurs viendra au fil 2.
+        Some(InProgress::DuelBlock { .. }) | None => Vec::new(),
+    };
+    let context = EnemyContext {
+        view,
+        combat,
+        legal_actions,
+        undo,
+        targetable,
+        toggles,
+        blockable,
+        struck: &struck,
+        engaged: &engaged,
+    };
+    let enemies: Vec<EnemyCard> = combat
+        .enemies
+        .iter()
+        .map(|enemy| enemy_card(&context, enemy, catalog))
+        .collect();
+    enemies
 }
 
 /// Ce que `enemy_card` lit de l'état du combat, regroupé pour ne pas multiplier les paramètres.
