@@ -674,7 +674,10 @@ fn wound_cue_follows_the_hit_cue() {
         delays_of(&commands, Cue::Wound),
     );
     assert_eq!((hits.len(), wounds.len()), (1, 1));
-    assert!(wounds[0] > hits[0], "Blessures {wounds:?} après le coup {hits:?}");
+    assert!(
+        wounds[0] > hits[0],
+        "Blessures {wounds:?} après le coup {hits:?}"
+    );
     assert!(wounds[0] >= hits[0] + arcanum_audio::WOUND_AFTER_HIT);
 
     // Deux ennemis : les Blessures après le dernier coup.

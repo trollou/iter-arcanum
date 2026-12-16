@@ -20,7 +20,7 @@ pub const HIT_INTERVAL: Duration = Duration::from_millis(350);
 
 /// Le son des Blessures après le dernier coup de l'image : le temps que l'ennemi tremble et que
 /// les Blessures volent jusqu'à la main (spec #277, C30 et C31).
-pub const WOUND_AFTER_HIT: Duration = Duration::ZERO;
+pub const WOUND_AFTER_HIT: Duration = Duration::from_millis(450);
 
 /// Fondu de sortie d'un échantillon, au lâcher du curseur.
 const PREVIEW_FADE_OUT_MS: u64 = 500;
@@ -213,6 +213,10 @@ impl AudioDirector {
             let left: Vec<Cue> = heard.keys().skip(MAX_CUES_PER_FRAME).copied().collect();
             log::debug!("trop d'effets sonores dans une image, laissés : {left:?}");
         }
+        // Les Blessures après le dernier coup de l'image, pas en même temps (dégâts automatiques).
+        let wound_delay = heard.get(&Cue::Hit).map_or(Duration::ZERO, |&hits| {
+            HIT_INTERVAL * (hits as u32 - 1) + WOUND_AFTER_HIT
+        });
         let mut commands = Vec::new();
         for (cue, count) in heard.into_iter().take(MAX_CUES_PER_FRAME) {
             // Les pas suivent le trajet ; les glissements, les cartes du fantôme (spec #21, C13).
@@ -222,12 +226,17 @@ impl AudioDirector {
                 Cue::Hit => (count, HIT_INTERVAL),
                 _ => (1, Duration::ZERO),
             };
+            let start = if cue == Cue::Wound {
+                wound_delay
+            } else {
+                Duration::ZERO
+            };
             for step in 0..repeats {
                 let plays = self.plays.entry(cue).or_default();
                 commands.push(AudioCommand::Cue {
                     cue,
                     nth: *plays,
-                    delay: interval * step as u32,
+                    delay: start + interval * step as u32,
                 });
                 *plays += 1;
             }
