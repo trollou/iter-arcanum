@@ -1,6 +1,6 @@
 # #284 — Barre d'action en bas dans le combat entre joueurs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-16)
 - Issue : #284 (milestone v0.5.0)
 - Dépend de : #277 (barre d'action du combat contre les monstres, bouton principal, garde contre le double-clic,
   étapes cliquables), #252 (écran du combat entre joueurs : bandeau d'action, liste des cibles, panneau de résultat),
@@ -241,12 +241,10 @@ principal (spec #277, C17) vaut désormais aussi dans le combat entre joueurs (C
 
 ## Questions ouvertes
 
-- **Q2** — « Continuer », à la fin du combat, devient-il le bouton principal de la barre (C7) ? **Proposé** : oui, mis
-  en avant, à la place de tous les autres boutons principaux ; le panneau de résultat garde le centre, sans bouton.
-  Sinon, il reste dans le panneau et la barre disparaît une fois le combat fini.
-
-Décisions de Mathieu (2026-12-16) :
+Aucune. Décisions de Mathieu (2026-12-16) :
 
 - **Q1** : les cibles de l'assignation restent au centre, avec leurs effets écrits (option b, maquettes
   `i284-m1-cibles-dans-la-barre` et `i284-m2-cibles-au-centre` des fichiers du projet) : plus lisible, bien que ce
   soit une exception au principe de l'action dans la barre (C3).
+- **Q2** : « Continuer » devient le bouton principal de la barre, mis en avant ; le panneau de résultat garde le
+  centre, sans bouton (C7).
