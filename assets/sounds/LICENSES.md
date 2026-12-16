@@ -24,7 +24,7 @@ Windows par la SignPath Foundation exclut tout composant non libre (spec #70, Q5
 | `effects/tile_revealed.ogg` | Opening and Closing a Map Sounds : snd_use_map | Spring Spring | https://opengameart.org/content/opening-and-closing-a-map-sounds | CC0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/block.ogg` | 20 Sword Sound Effects : sword_clash.1 | StarNinjas | https://opengameart.org/content/20-sword-sound-effects-attacks-and-clashes | CC0 | Mono, qualité 4 |
 | `effects/miss.ogg` | Swishes Sound Pack : swish-1 | artisticdude | https://opengameart.org/content/swishes-sound-pack | CC0 | Mono, Ogg Vorbis qualité 4 |
-| `effects/hit.ogg` | 37 hits/punches : hit05 | qubodup | https://opengameart.org/content/37-hitspunches | CC0 | Mono, +3 dB (environ −16 LUFS), Ogg Vorbis qualité 4 (spec #277, choix provisoire en attente de l'écoute) |
+| `effects/hit.ogg` | 37 hits/punches : hit12 | qubodup | https://opengameart.org/content/37-hitspunches | CC0 | Mono, +1 dB (environ −16 LUFS), Ogg Vorbis qualité 4 (spec #277, choisi par Mathieu à l'écoute) |
 | `effects/wound.ogg` | 11 male human pain/death sounds : pain1 | Michel Baradari (publié par qubodup) | https://opengameart.org/content/11-male-human-paindeath-sounds | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/combat_end.ogg` | Fantasy Sound Effects Library : Jingle_Achievement_00 | Little Robot Sound Factory | https://opengameart.org/content/fantasy-sound-effects-library | CC BY 3.0 | Mono, Ogg Vorbis qualité 4 |
 | `effects/combat_lost.ogg` | Medieval: Defeat Theme | RandomMind | https://opengameart.org/content/medieval-defeat-theme | CC0 | Coupé à 5,3 s avec un fondu de sortie de 1,2 s, mono, environ −16 LUFS, Ogg Vorbis qualité 4 (issue #209) |
