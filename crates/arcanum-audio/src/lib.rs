@@ -15,7 +15,7 @@ use std::time::Duration;
 use arcanum_core::{Terrain, TimeOfDay};
 
 pub use bank::{SOUNDS_DIR, SoundBank};
-pub use director::{AudioDirector, CARD_SLIDE_INTERVAL, fade};
+pub use director::{AudioDirector, CARD_SLIDE_INTERVAL, HIT_INTERVAL, fade};
 pub use licenses::{
     FREE_LICENSES, LICENSES_FILE, LicenseReport, NON_COMMERCIAL_LICENSES, check_licenses,
 };

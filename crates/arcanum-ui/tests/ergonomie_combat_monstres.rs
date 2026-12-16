@@ -591,8 +591,8 @@ fn damage_taken_stays_until_next_command() {
         ..Units::default()
     };
     let mut session = session_of(units.events());
+    // Plus personne à défier : le combat s'engage seul.
     play(&mut session, &challenge(ORCS_2));
-    play(&mut session, &Action::StartCombat);
     play(&mut session, &Action::NextCombatPhase);
     play(&mut session, &Action::NextCombatPhase);
     let enemy = session.combat_screen(&catalog).expect("écran").enemies[0].token;
@@ -608,7 +608,7 @@ fn damage_taken_stays_until_next_command() {
         screen.taken,
         [
             "Rôdeurs : Paysans touchée, 1 Blessure(s)",
-            "Rôdeurs : 1 dégât(s), 1 Blessure(s)",
+            "Rôdeurs : le reste au héros, 1 Blessure(s)",
         ]
     );
 }

@@ -78,6 +78,9 @@ figurine = 34 % de la largeur de la carte, entre 72 et 150 points.
 
 **Panneau en cours à place fixe**
 
+> Remplacé par la barre d'action de la spec [#277](issue-277-ergonomie-combat-monstres.md) (C15, C20 à C23, C26) : plus
+> de bouton « Attaquer » ; panneau en cours, consigne et assignation dans la barre, en bas de la zone de combat.
+
 - **C10** — Le bouton « Attaquer » (`combat.attack`, « Attaquer ») et le panneau de l'attaque ou de la parade en cours
   (`CombatScreen::in_progress`) sont posés en bas de la zone de combat, au-dessus du bandeau du panneau du bas, et ne
   bougent plus quand une carte d'ennemi s'allonge (historique déplié, invocation) ; les cartes d'ennemis défilent

@@ -1449,7 +1449,16 @@
     "target_locked": "Annulez l'attaque pour changer de cibles",
     "armor_one": "{enemy} : armure {armor}",
     "missing": "il manque {count}",
-    "no_block_cost": "Sans parade : {damage} dégât(s), {wounds} Blessure(s)"
+    "no_block_cost": "Sans parade : {damage} dégât(s), {wounds} Blessure(s)",
+    "victory": "Tous les ennemis sont vaincus : +{fame} Gloire",
+    "victory_reputation": ", Réputation {change}",
+    "taken": {
+      "hero": "{enemy} : {damage} dégât(s), {wounds} Blessure(s)",
+      "rest": "{enemy} : le reste au héros, {wounds} Blessure(s)",
+      "unit": "{enemy} : {unit} touchée, {wounds} Blessure(s)",
+      "unit_destroyed": "{enemy} : {unit} détruite",
+      "knocked_out": "Assommé : {count} carte(s) défaussée(s)"
+    }
   },
   "fame": {
     "pending": "Niveau {level} à la fin du tour"
@@ -1692,8 +1701,21 @@
   },
   "damage": {
     "remaining": "{enemy} : {damage} dégâts à assigner",
-    "to_unit": "Sur {name} (armure {armor})",
-    "to_hero": "Sur le héros"
+    "unit_wound": "{name} : 1 Blessure",
+    "unit_wounds": "{name} : {count} Blessures",
+    "unit_no_wound": "{name} : aucune Blessure (résistance)",
+    "unit_destroyed": "{name} : unité détruite",
+    "left": ", {damage} dégât(s) restent",
+    "rest_to_hero": ", le reste au héros : {wounds} Blessure(s)",
+    "hero": "Héros : {wounds} Blessure(s)",
+    "poison": ", {count} de plus dans la défausse",
+    "paralyze": ", main défaussée",
+    "knocked_out": ", assommé",
+    "excluded": {
+      "wounded": "{name} : déjà blessée",
+      "damaged": "{name} : déjà touchée dans ce combat",
+      "no_units": "Aucune unité ne peut recevoir de dégâts ce tour"
+    }
   },
   "healing": {
     "points": "Soin : {points}",

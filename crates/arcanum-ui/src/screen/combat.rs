@@ -3,7 +3,7 @@
 
 use super::*;
 use crate::enemy_icon_value;
-use arcanum_core::UndoStatus;
+use arcanum_core::{DamagePreview, HeroDamagePreview, UndamageableReason, UndoStatus};
 
 /// Ce que l'écran retient du combat en cours, jamais le moteur : « Voir le plateau ». Spec #277
 /// (C19) : plus de cibles cochées, la cible choisie est l'attaque déclarée du moteur.
@@ -244,12 +244,17 @@ pub fn combat_screen(
         .and_then(|hex| site_at(view, hex))
         .is_some_and(is_night_site);
     let current = PHASES.iter().position(|phase| *phase == combat.phase);
+    // Spec #277 (C33) : le dernier ennemi est tombé.
+    let victory = combat.enemies.iter().all(|enemy| enemy.defeated);
     let primary = primary_choice(combat, legal_actions, undo).map(|(key, index)| PrimaryButton {
         label: catalog.text(key),
         command: index.map(Command::Play),
         shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        emphasized: false,
-        tooltip: None,
+        emphasized: victory && key == "combat.primary.end",
+        // Spec #277 (C35) : ce que coûte de ne rien parer, même contre un seul ennemi.
+        tooltip: (key == "combat.primary.no_block")
+            .then(|| no_block_cost(view, combat, catalog))
+            .flatten(),
     });
     let phases = phase_steps(
         view,
@@ -267,6 +272,11 @@ pub fn combat_screen(
         .iter()
         .filter(|action| matches!(action, Action::DeclareBlock { .. }))
         .count();
+    // Spec #277 (C29, C30) : les lignes de l'historique apparues depuis la dernière commande.
+    let taken_from = choice
+        .taken_from
+        .map_or(combat.history.len(), |from| from.min(combat.history.len()));
+    let struck = struck_enemies(&combat.history[..taken_from], &combat.history);
     let engaged: Vec<EnemyToken> = match &combat.in_progress {
         Some(InProgress::Attack { targets, .. }) => targets.clone(),
         Some(InProgress::Block { target, .. }) => vec![*target],
@@ -300,8 +310,8 @@ pub fn combat_screen(
                     .flatten(),
                 targeted: matches!(&combat.in_progress,
                     Some(InProgress::Attack { targets, .. }) if targets.contains(&enemy.token)),
-                blocked: false,
-                struck: false,
+                blocked: enemy.blocked,
+                struck: struck.contains(&enemy.token),
                 // Spec #277 (Interface) : « Parer » seulement quand plusieurs ennemis peuvent être
                 // parés ; contre un seul, la première carte de Parade ouvre la parade (C4).
                 block: legal_actions
@@ -345,10 +355,15 @@ pub fn combat_screen(
             }
         })
         .collect();
+    let damage = damage_groups(view, combat, legal_actions, catalog);
     Some(CombatScreen {
         title: catalog.text("combat.title"),
         phases,
-        hint: current.map(|index| hint(combat, index, &targetable, catalog)),
+        hint: if victory {
+            Some(victory_line(combat, catalog))
+        } else {
+            current.map(|index| hint(combat, index, &targetable, catalog))
+        },
         primary,
         cancel: cancel_command(combat, undo).map(|command| Button {
             label: catalog.text("combat.cancel"),
@@ -375,10 +390,19 @@ pub fn combat_screen(
                 &[("limit", &view.hand_limit.to_string())],
             )
         }),
-        damage: damage_groups(view, combat, legal_actions, catalog),
-        excluded_units: Vec::new(),
-        taken: Vec::new(),
-        no_block_cost: None,
+        excluded_units: if damage.is_empty() {
+            Vec::new()
+        } else {
+            excluded_units(view, catalog)
+        },
+        damage,
+        taken: combat.history[taken_from..]
+            .iter()
+            .filter_map(|record| taken_line(combat, record, catalog))
+            .collect(),
+        no_block_cost: (unblocked_attackers(combat).count() >= 2)
+            .then(|| no_block_cost(view, combat, catalog))
+            .flatten(),
         // Spec 041 : le combat d'un incendie se fait sans les unités.
         // Spec 041 et 044 : sans les unités pendant un incendie, au donjon et au tombeau.
         units_excluded: (view.burning.is_some() || night_site)
@@ -438,8 +462,183 @@ fn primary_choice(
 /// Spec #277 (C30) : les ennemis des lignes de dégâts apparues dans l'historique du combat
 /// entre `before` et `now`, dans l'ordre, chacun une fois.
 pub fn struck_enemies(before: &[CombatRecord], now: &[CombatRecord]) -> Vec<EnemyToken> {
-    let _ = (before, now);
-    todo!("spec #277, C30")
+    let mut struck = Vec::new();
+    for record in now.iter().skip(before.len()) {
+        let enemy = match record {
+            CombatRecord::Damage { enemy, .. }
+            | CombatRecord::UnitDamage { enemy, .. }
+            | CombatRecord::UnitDestroyed { enemy, .. } => *enemy,
+            _ => continue,
+        };
+        if !struck.contains(&enemy) {
+            struck.push(enemy);
+        }
+    }
+    struck
+}
+
+/// Spec #277 (C26) : la conséquence d'une assignation, tirée de son aperçu calculé par le moteur
+/// (`PlayerView::damage_previews`) : « Paysans : 1 Blessure, le reste au héros : 1 Blessure(s) ».
+fn damage_label(to: DamageTarget, preview: Option<&DamagePreview>, catalog: &Catalog) -> String {
+    let hero_line = |hero: &HeroDamagePreview, key: &str| {
+        let mut line = catalog.format(key, &[("wounds", &hero.wounds.to_string())]);
+        if hero.poison > 0 {
+            line.push_str(&catalog.format("damage.poison", &[("count", &hero.poison.to_string())]));
+        }
+        if hero.paralyzed {
+            line.push_str(&catalog.text("damage.paralyze"));
+        }
+        if hero.knocked_out {
+            line.push_str(&catalog.text("damage.knocked_out"));
+        }
+        line
+    };
+    match to {
+        DamageTarget::Hero => {
+            let hero = preview.and_then(|preview| preview.hero).unwrap_or_default();
+            hero_line(&hero, "damage.hero")
+        }
+        DamageTarget::Unit(unit) => {
+            let name = catalog.text(unit.unit.label_key());
+            let Some(preview) = preview else {
+                return name;
+            };
+            let mut line = if preview.unit_destroyed {
+                catalog.format("damage.unit_destroyed", &[("name", &name)])
+            } else {
+                match preview.unit_wounds {
+                    0 => catalog.format("damage.unit_no_wound", &[("name", &name)]),
+                    1 => catalog.format("damage.unit_wound", &[("name", &name)]),
+                    count => catalog.format(
+                        "damage.unit_wounds",
+                        &[("name", &name), ("count", &count.to_string())],
+                    ),
+                }
+            };
+            if let Some(hero) = &preview.hero {
+                line.push_str(&hero_line(hero, "damage.rest_to_hero"));
+            } else if preview.left > 0 {
+                line.push_str(
+                    &catalog.format("damage.left", &[("damage", &preview.left.to_string())]),
+                );
+            }
+            line
+        }
+    }
+}
+
+/// Spec #277 (C27) : les unités qui ne peuvent pas recevoir de dégâts, avec leur raison.
+fn excluded_units(view: &PlayerView, catalog: &Catalog) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    for excluded in &view.undamageable_units {
+        let name = catalog.text(excluded.unit.unit.label_key());
+        let line = match excluded.reason {
+            UndamageableReason::Wounded => {
+                catalog.format("damage.excluded.wounded", &[("name", &name)])
+            }
+            UndamageableReason::Damaged => {
+                catalog.format("damage.excluded.damaged", &[("name", &name)])
+            }
+            UndamageableReason::NoDamageThisTurn => catalog.text("damage.excluded.no_units"),
+        };
+        if !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    lines
+}
+
+/// Le nom de l'ennemi qui frappe : la créature invoquée pour un Invocateur (spec 033).
+fn striker_name(combat: &Combat, token: EnemyToken, catalog: &Catalog) -> String {
+    let striker = combat
+        .enemies
+        .iter()
+        .find(|enemy| enemy.token == token)
+        .and_then(CombatEnemy::attacker)
+        .unwrap_or(token);
+    catalog.text(striker.enemy().label_key())
+}
+
+/// Spec #277 (C29) : la ligne du bilan des coups reçus de cet enregistrement, s'il en est un.
+fn taken_line(combat: &Combat, record: &CombatRecord, catalog: &Catalog) -> Option<String> {
+    let unit_name = |unit: &UnitCard| catalog.text(unit.unit.label_key());
+    Some(match record {
+        // Après une unité touchée, le héros ne reçoit que le reste : l'enregistrement garde les
+        // dégâts de l'ennemi, pas ce reste.
+        CombatRecord::Damage {
+            enemy,
+            attacker,
+            wounds,
+            ..
+        } if combat.history.iter().any(
+            |other| matches!(other, CombatRecord::UnitDamage { enemy: hit, .. } if hit == enemy),
+        ) =>
+        {
+            catalog.format(
+                "combat.taken.rest",
+                &[
+                    ("enemy", &catalog.text(attacker.enemy().label_key())),
+                    ("wounds", &wounds.to_string()),
+                ],
+            )
+        }
+        CombatRecord::Damage {
+            attacker,
+            damage,
+            wounds,
+            ..
+        } => catalog.format(
+            "combat.taken.hero",
+            &[
+                ("enemy", &catalog.text(attacker.enemy().label_key())),
+                ("damage", &damage.to_string()),
+                ("wounds", &wounds.to_string()),
+            ],
+        ),
+        CombatRecord::UnitDamage {
+            enemy,
+            unit,
+            wounds,
+        } => catalog.format(
+            "combat.taken.unit",
+            &[
+                ("enemy", &striker_name(combat, *enemy, catalog)),
+                ("unit", &unit_name(unit)),
+                ("wounds", &wounds.to_string()),
+            ],
+        ),
+        CombatRecord::UnitDestroyed { enemy, unit } => catalog.format(
+            "combat.taken.unit_destroyed",
+            &[
+                ("enemy", &striker_name(combat, *enemy, catalog)),
+                ("unit", &unit_name(unit)),
+            ],
+        ),
+        CombatRecord::KnockedOut { cards, .. } => {
+            catalog.format("combat.taken.knocked_out", &[("count", &cards.to_string())])
+        }
+        _ => return None,
+    })
+}
+
+/// Spec #277 (C33) : « Tous les ennemis sont vaincus : +2 Gloire, Réputation +1 ».
+fn victory_line(combat: &Combat, catalog: &Catalog) -> String {
+    let mut line = catalog.format("combat.victory", &[("fame", &combat.fame.to_string())]);
+    let reputation: i32 = combat
+        .history
+        .iter()
+        .map(|record| match record {
+            CombatRecord::Reputation { change, .. } => i32::from(*change),
+            _ => 0,
+        })
+        .sum();
+    if reputation != 0 {
+        line.push_str(&catalog.format(
+            "combat.victory_reputation",
+            &[("change", &super::interaction::signed(reputation))],
+        ));
+    }
+    line
 }
 
 /// Spec #277 (C16) : la commande du bouton principal du combat contre les monstres, pour Entrée.
@@ -675,21 +874,18 @@ fn damage_groups(
                     if *token != enemy.token {
                         return None;
                     }
-                    let label = match to {
-                        DamageTarget::Hero => catalog.text("damage.to_hero"),
-                        DamageTarget::Unit(unit) => catalog.format(
-                            "damage.to_unit",
-                            &[
-                                ("name", &catalog.text(unit.unit.label_key())),
-                                // Issue #208 : bannière comprise.
-                                ("armor", &view.unit_armor(*unit).to_string()),
-                            ],
-                        ),
-                    };
+                    let preview = view
+                        .damage_previews
+                        .iter()
+                        .find(|preview| preview.enemy == *token && preview.to == *to);
+                    let label = damage_label(*to, preview, catalog);
                     Some(DamageButton {
                         label,
                         command: Command::Play(index),
-                        unit: None,
+                        unit: match to {
+                            DamageTarget::Unit(unit) => Some(*unit),
+                            DamageTarget::Hero => None,
+                        },
                     })
                 })
                 .collect();

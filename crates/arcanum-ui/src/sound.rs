@@ -3,7 +3,7 @@
 //! retour en arrière, un chargement ou une nouvelle partie.
 
 use arcanum_audio::{Battle, Landscape, Outcome, SoundSituation};
-use arcanum_core::{EnemyToken, Feature, GameEndReason, PlayerView, ScenarioId, Site};
+use arcanum_core::{CombatPhase, EnemyToken, Feature, GameEndReason, PlayerView, ScenarioId, Site};
 
 /// La situation d'une partie vue par le joueur ; `title` : écran de lancement ou de nouvelle
 /// partie par-dessus.
@@ -50,8 +50,18 @@ pub fn combat_outcome(view: Option<&PlayerView>) -> Outcome {
 /// Spec #277 (C32) : l'ennemi dont les dégâts attendent d'être assignés, pour le son de coup au
 /// début de l'assignation de chacun ; `None` hors de la phase d'assignation.
 pub fn damage_waiting(view: Option<&PlayerView>) -> Option<EnemyToken> {
-    let _ = view;
-    todo!("spec #277, C32")
+    let combat = view?.combat.as_ref()?;
+    if combat.ended || combat.phase != CombatPhase::AssignDamage {
+        return None;
+    }
+    if let Some((token, _)) = combat.assigning {
+        return Some(token);
+    }
+    combat
+        .enemies
+        .iter()
+        .find(|enemy| enemy.has_pending_damage())
+        .map(|enemy| enemy.token)
 }
 
 /// Spec #17 (Q4) : les boutons cliqués dans une image, lus dans les sorties d'egui. Ni les
