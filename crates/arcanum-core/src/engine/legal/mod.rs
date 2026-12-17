@@ -200,7 +200,12 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     }
     // Spec 060 (Q5) : la pioche de fin de tour arrêtée attend Longue Nuit.
     if p.draw_stopped.is_some() {
-        return vec![Action::UseLongNight, Action::DeclineLongNight];
+        // Issue #305 : Longue Nuit seulement si elle est encore utilisable.
+        return long_night_usable(p)
+            .then_some(Action::UseLongNight)
+            .into_iter()
+            .chain([Action::DeclineLongNight])
+            .collect();
     }
     // Spec 060 (C31 à C33) : Provisions avant le tour ; deck vide, seul le retournement.
     if p.sparing_pending {

@@ -78,7 +78,8 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         }
         Event::DrawStopped { player, missing } => {
             if let Some(p) = state.player_mut(*player) {
-                p.draw_stopped = Some(*missing);
+                // Zéro carte manquante : la pioche arrêtée est close (issue #305).
+                p.draw_stopped = (*missing > 0).then_some(*missing);
             }
         }
         Event::RightMomentAnnounced { player } => {

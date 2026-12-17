@@ -407,6 +407,8 @@ impl PlayerState {
             || !self.skill_choice.is_empty()
             || self.advanced_action_choices > self.skill_choices
             || self.unit_choices > 0
+            // Issue #305 : la pioche arrêtée par Longue Nuit attend aussi la réponse du joueur.
+            || self.draw_stopped.is_some()
     }
 
     pub(crate) fn units_sit_out(&self) -> bool {
