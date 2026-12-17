@@ -26,6 +26,49 @@ pub struct GameConfig {
     /// s'affiche « Joueur n ». Les noms n'entrent dans aucun tirage (C2).
     #[serde(default)]
     pub player_names: Vec<String>,
+    /// Spec #200 : qui tient chaque siège, dans l'ordre de `heroes` ; vide = tous humains (parties
+    /// d'avant). Les sièges n'entrent dans aucun tirage (C3).
+    #[serde(default)]
+    pub seats: Vec<Seat>,
+}
+
+/// Spec #200 : la place d'un joueur dans la partie, tenue par un humain ou par l'ordinateur.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Seat {
+    #[default]
+    Human,
+    Ai(AiSeat),
+}
+
+/// Spec #200 : un siège que le programme joue, son niveau et sa graine, propre à lui (jamais
+/// celle de la partie).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct AiSeat {
+    pub level: AiLevel,
+    pub seed: u64,
+}
+
+/// Spec #200 : le niveau de l'ordinateur ; Facile et Normal viendront avec #201.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum AiLevel {
+    Random,
+}
+
+/// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SeatKind {
+    Human,
+    Ai(AiLevel),
+}
+
+impl Seat {
+    /// Le siège tel que la vue le montre.
+    pub fn kind(&self) -> SeatKind {
+        match self {
+            Seat::Human => SeatKind::Human,
+            Seat::Ai(ai) => SeatKind::Ai(ai.level),
+        }
+    }
 }
 
 /// Le plus de joueurs d'une partie (MKUE p. 3, jeu de base).
@@ -52,6 +95,9 @@ pub enum ConfigError {
     /// Spec #198 (L1) : les coopérations se jouent à 2 ou 3 (MKUE p. 20 ; D1).
     #[error("ce scénario se joue à 2 ou 3 joueurs")]
     CooperativePlayerCount,
+    /// Spec #200 (C2) : autant de sièges que de héros, ou aucun.
+    #[error("autant de sièges que de joueurs")]
+    SeatCount,
 }
 
 impl GameConfig {
@@ -63,7 +109,16 @@ impl GameConfig {
             heroes: vec![hero],
             dummy_hero: DummyHeroChoice::default(),
             player_names: Vec::new(),
+            seats: Vec::new(),
         }
+    }
+
+    /// Spec #200 : le siège du joueur `player`, humain si la configuration n'en dit rien.
+    pub fn seat(&self, player: PlayerId) -> Seat {
+        self.seats
+            .get(usize::from(player.0))
+            .copied()
+            .unwrap_or_default()
     }
 
     /// Les générateurs de la partie, un par usage, dérivés de la graine (spec 038).

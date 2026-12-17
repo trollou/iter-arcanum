@@ -30,6 +30,7 @@ fn reco_config(seed: u64, dummy_hero: DummyHeroChoice) -> GameConfig {
         heroes: vec![Hero::Tovak],
         dummy_hero,
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

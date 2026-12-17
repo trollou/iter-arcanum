@@ -51,6 +51,7 @@ fn state_of(hero: Hero, hand: &[CardId], dice: &[ManaColor]) -> GameState {
                 heroes: vec![hero],
                 dummy_hero: Default::default(),
                 player_names: Vec::new(),
+                seats: Vec::new(),
             },
         },
         Event::TilePlaced {

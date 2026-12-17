@@ -20,6 +20,7 @@ pub fn tutorial_config() -> GameConfig {
         heroes: vec![TUTORIAL_HERO],
         dummy_hero: Default::default(),
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

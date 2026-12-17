@@ -115,6 +115,7 @@ fn setup_fortified_sites_get_defenders() {
                 heroes: vec![Hero::Tovak],
                 dummy_hero: Default::default(),
                 player_names: Vec::new(),
+                seats: Vec::new(),
             };
             let events = new_game(&config, &mut config.rngs());
             let state = events.iter().fold(GameState::default(), apply);

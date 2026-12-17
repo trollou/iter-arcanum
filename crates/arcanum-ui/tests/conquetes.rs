@@ -113,6 +113,7 @@ fn config(scenario: Scenario, names: &[&str], heroes: &[Hero]) -> GameConfig {
     GameConfig {
         heroes: heroes.to_vec(),
         player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, Arythea)
     }
 }

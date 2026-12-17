@@ -34,6 +34,7 @@ pub fn config(scenario: Scenario) -> GameConfig {
     GameConfig {
         heroes: vec![Hero::Arythea, Hero::Norowas],
         player_names: vec!["Léa".into(), "Sam".into()],
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, Hero::Arythea)
     }
 }

@@ -36,6 +36,7 @@ fn config() -> GameConfig {
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

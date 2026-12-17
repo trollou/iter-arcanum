@@ -926,6 +926,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         } else {
             Vec::new()
         },
+        seats: Vec::new(),
     }
 }
 

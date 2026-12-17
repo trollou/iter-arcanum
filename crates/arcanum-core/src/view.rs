@@ -239,6 +239,9 @@ pub struct PlayerView {
     /// Spec #192, public : le nom de chaque joueur (indice = `PlayerId`), vide s'il n'en a pas, et
     /// qui a annoncé la fin de la manche en cours (MKUE p. 6, 3).
     pub player_names: Vec<String>,
+    /// Spec #200, public : humain ou ordinateur, et son niveau, pour chaque joueur (indice =
+    /// `PlayerId`) ; jamais la graine de l'ordinateur.
+    pub seats: Vec<crate::SeatKind>,
     pub round_announced_by: Option<PlayerId>,
     /// Spec #194 (C34), public : le combat entre joueurs en cours, ou fini dans ce tour.
     pub duel: Option<DuelView>,
@@ -359,6 +362,13 @@ pub struct OpponentView {
     pub round_order_flipped: bool,
     /// Spec #197 (C35) : la cause de son jeton retourné.
     pub round_order_flip: Option<crate::RoundOrderFlip>,
+    /// Spec #200, public : son tour en cours (cartes posées face visible, MKUE p. 3 ; points et
+    /// jetons sur la table), vide hors de son tour.
+    pub play_area: Vec<PlayedCard>,
+    pub turn_facts: Vec<TurnFact>,
+    pub move_points: u32,
+    pub influence_points: i32,
+    pub mana_tokens: Vec<ManaColor>,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -693,6 +703,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         current_player: pending_decision(state).map(|decision| decision.player),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
+        seats: Vec::new(),
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
@@ -817,6 +828,11 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
             round_order_flip: state.round_order_flip(other),
+            play_area: Vec::new(),
+            turn_facts: Vec::new(),
+            move_points: 0,
+            influence_points: 0,
+            mana_tokens: Vec::new(),
         })
         .collect()
 }

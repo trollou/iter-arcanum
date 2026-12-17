@@ -1147,6 +1147,7 @@ fn shared_setup(
     let config = GameConfig {
         heroes: heroes.to_vec(),
         player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, heroes[0])
     };
     let mut rngs = config.rngs();

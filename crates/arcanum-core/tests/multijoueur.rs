@@ -965,6 +965,7 @@ fn filtered_events_hide_cards_shuffled_from_other_hand() {
 fn named(heroes: &[Hero], names: &[&str]) -> GameConfig {
     GameConfig {
         player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats: Vec::new(),
         ..reco(heroes)
     }
 }
