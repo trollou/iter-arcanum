@@ -19,8 +19,8 @@ pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
     }
 }
 
-/// Mêle la graine du siège et le point de reprise ; 0 laisse la graine telle quelle.
+/// Mêle la graine du siège et le point de reprise ; 0 laisse la graine telle quelle. Formule
+/// fixe : une sauvegarde rechargée retrouve la même suite d'une version à l'autre.
 fn mix(seed: u64, resume_point: u64) -> u64 {
-    let _ = resume_point;
-    seed
+    seed ^ resume_point.wrapping_mul(0x9E37_79B9_7F4A_7C15)
 }

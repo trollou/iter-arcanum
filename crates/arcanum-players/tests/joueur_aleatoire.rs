@@ -11,6 +11,13 @@ use arcanum_core::{
 };
 use arcanum_players::{RandomPlayer, Threaded, ai_player};
 
+// État posé de l'assaut coopératif (spec #197), partagé avec les tests d'arcanum-core.
+#[path = "../../arcanum-core/tests/arene/mod.rs"]
+#[allow(dead_code)]
+mod arene;
+#[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
+mod cooperatif;
+
 /// Plafond de décisions d'une partie du joueur aléatoire (C8).
 const MAX_DECISIONS: usize = 5_000;
 
@@ -213,16 +220,18 @@ fn play_every_scenario(seeds: impl Iterator<Item = u64> + Clone) {
 }
 
 // Spec #200, C8 : des sièges tous aléatoires finissent chaque scénario à chaque nombre de joueurs.
+// Trois graines prenaient plus de 30 s en profil de test : une seule ici, les autres au balayage.
 #[test]
 fn random_players_finish_every_scenario() {
-    play_every_scenario(1..=3);
+    play_every_scenario(1..=1);
 }
 
-// Spec #200, C8 : le balayage de l'essai de faisabilité, sur 20 graines (`--ignored`).
+// Spec #200, C8 : le balayage de l'essai de faisabilité, sur les 19 autres graines
+// (`cargo test --release -p arcanum-players -- --ignored`).
 #[test]
 #[ignore]
 fn balayer_les_graines() {
-    play_every_scenario(1..=20);
+    play_every_scenario(2..=20);
 }
 
 /// Les décisions prises par le joueur `player` dans la partie jouée.
@@ -237,35 +246,95 @@ fn decided_by(runner: &GameRunner, player: PlayerId) -> Vec<&[Action]> {
 }
 
 // Spec #200, C10 : l'ordinateur répond seul aux décisions qui lui viennent hors de son tour :
-// sa tactique, une invitation à un assaut coopératif, sa défense quand on l'attaque, une
-// récompense de niveau (MKUE p. 3 : il suit les mêmes règles qu'un humain).
+// sa tactique, sa défense quand on l'attaque, sans faire attendre la
+// partie (MKUE p. 3 : il suit les mêmes règles qu'un humain). Parties jouées au hasard : l'autre
+// siège y tient la place de l'humain.
 #[test]
 fn ai_answers_off_turn_decisions() {
     const AI: PlayerId = PlayerId(1);
-    let kinds: [(&str, fn(&Action) -> bool); 4] = [
+    let kinds: [(&str, fn(&Action) -> bool); 2] = [
         ("tactique", |a| matches!(a, Action::ChooseTactic { .. })),
-        ("invitation", |a| {
-            matches!(a, Action::AnswerCooperativeAssault { .. })
-        }),
         ("défense", |a| matches!(a, Action::AttendDuel { .. })),
-        ("récompense de niveau", |a| {
-            matches!(a, Action::ChooseSkill { .. })
-        }),
     ];
-    let mut answered = [false; 4];
-    for scenario in [ScenarioId::BlitzConquest, ScenarioId::FullCooperation] {
-        for seed in 1..=10 {
-            let config = config(seed, scenario, 2);
-            let mut runner = GameRunner::new(config.clone(), ai_players(&config));
-            play_out(&mut runner).expect("l'ordinateur ne fait jamais attendre la partie");
-            for legal in decided_by(&runner, AI) {
-                for (found, (_, kind)) in answered.iter_mut().zip(&kinds) {
-                    *found |= legal.iter().any(kind);
-                }
+    let mut answered = [false; 2];
+    for seed in 1..=10 {
+        let config = config(seed, ScenarioId::BlitzConquest, 2);
+        let mut runner = GameRunner::new(config.clone(), ai_players(&config));
+        play_out(&mut runner).expect("l'ordinateur ne fait jamais attendre la partie");
+        for legal in decided_by(&runner, AI) {
+            for (found, (_, kind)) in answered.iter_mut().zip(&kinds) {
+                *found |= legal.iter().any(kind);
             }
         }
     }
     for (found, (name, _)) in answered.iter().zip(&kinds) {
         assert!(found, "l'ordinateur n'a jamais répondu : {name}");
     }
+}
+
+// Spec #200, C10 : invité à un assaut coopératif (spec #197, MKUE p. 13, 3.c), l'ordinateur
+// répond aussitôt, par une réponse légale. Le joueur aléatoire ne propose jamais d'assaut : état
+// posé.
+#[test]
+fn ai_answers_cooperative_invitation() {
+    use cooperatif::{LEA, SAM, act, propose, two};
+    let state = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(arcanum_core::pending_decision(&state).map(|d| d.player), Some(SAM));
+    let legal = arcanum_core::legal_actions(&state, SAM);
+    let mut ai = ai_player(&ai_seat(5), 0);
+    ai.request(&view(&state, SAM), &legal);
+    let choice = ai.poll().expect("réponse sans attendre");
+    assert!(matches!(
+        legal[choice],
+        Action::AnswerCooperativeAssault { .. }
+    ));
+}
+
+// Spec #200, C10 : une récompense de niveau (MKUE p. 11, 6.b), répondue aussitôt. Le joueur
+// aléatoire gagne rarement assez de gloire : sa gloire est posée au niveau 2 avant sa fin de tour.
+#[test]
+fn ai_answers_level_reward() {
+    const AI: PlayerId = PlayerId(1);
+    let config = config(4, ScenarioId::BlitzConquest, 2);
+    let mut rngs = config.rngs();
+    let mut state = new_game(&config, &mut rngs)
+        .iter()
+        .fold(GameState::default(), apply);
+    let mut others = RandomPlayer::new(1);
+    let mut decide_with = |state: &GameState, player: PlayerId, pick: usize| {
+        let legal = arcanum_core::legal_actions(state, player);
+        let events =
+            arcanum_core::decide(state, player, &legal[pick], &mut rngs).expect("légale");
+        events.iter().fold(state.clone(), apply)
+    };
+    // Jusqu'au tour de l'ordinateur, une fois sa tactique prise.
+    loop {
+        let player = arcanum_core::pending_decision(&state).expect("partie en cours").player;
+        let legal = arcanum_core::legal_actions(&state, player);
+        if player == AI && legal.iter().any(|a| matches!(a, Action::EndTurn { .. })) {
+            break;
+        }
+        others.request(&view(&state, player), &legal);
+        let pick = others.poll().expect("réponse");
+        state = decide_with(&state, player, pick);
+    }
+    let state = apply(state, &arcanum_core::Event::FameGained { player: AI, fame: 3 });
+    let legal = arcanum_core::legal_actions(&state, AI);
+    let end = legal
+        .iter()
+        .position(|a| matches!(a, Action::EndTurn { .. }))
+        .expect("fin de tour");
+    let state = decide_with(&state, AI, end);
+    assert_eq!(arcanum_core::pending_decision(&state).map(|d| d.player), Some(AI));
+    let legal = arcanum_core::legal_actions(&state, AI);
+    assert!(
+        legal.iter().any(|a| matches!(
+            a,
+            Action::ChooseSkill { .. } | Action::GainAdvancedAction { .. }
+        )),
+        "une récompense de niveau attend : {legal:?}"
+    );
+    let mut ai = ai_player(&ai_seat(5), 0);
+    ai.request(&view(&state, AI), &legal);
+    assert!(ai.poll().is_some_and(|choice| choice < legal.len()));
 }
