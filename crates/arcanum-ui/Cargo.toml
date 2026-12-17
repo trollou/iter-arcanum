@@ -26,6 +26,8 @@ image.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# Spec #200 : les choix de Léa tirés au hasard dans les tests des sièges IA.
+arcanum-players = { path = "../arcanum-players" }
 tempfile.workspace = true
 ico.workspace = true
 serde_json.workspace = true

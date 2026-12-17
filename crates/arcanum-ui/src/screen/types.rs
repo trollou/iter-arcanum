@@ -128,6 +128,8 @@ pub enum Command {
     CloseScore,
     /// Spec #192 : « Voir ma main » du bandeau de passage.
     RevealHand,
+    /// Spec #200 (C20) : « Accélérer » : le reste du tour de l'ordinateur se joue sans animation.
+    HurryAi,
     /// « Score final » : rouvrir la fenêtre de fin.
     ReopenScore,
     /// « Nouvelle partie… » : ouvrir la fenêtre de nouvelle partie (spec 065).

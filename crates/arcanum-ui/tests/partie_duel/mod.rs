@@ -41,8 +41,8 @@ impl Script {
     }
 }
 
-/// Léa a rejoint Sam sur la plaine : la session à l'écran partagé.
-pub fn session_on_b() -> GameSession {
+/// Léa a rejoint Sam sur la plaine : le journal posé.
+pub fn log_on_b() -> EventLog {
     let mut script = Script::new();
     let target = choose_tactics(&script.state);
     while script.state.tactic(A).is_none() || script.state.tactic(B).is_none() {
@@ -77,6 +77,12 @@ pub fn session_on_b() -> GameSession {
     for event in script.events {
         log.push(0, event);
     }
+    log
+}
+
+/// Léa a rejoint Sam sur la plaine : la session à l'écran partagé.
+pub fn session_on_b() -> GameSession {
+    let log = log_on_b();
     let (seats, humans): (Vec<_>, Vec<_>) = (0..2)
         .map(|_| {
             let (player, human) = human_player();

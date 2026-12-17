@@ -164,6 +164,7 @@ dependencies = [
  "arcanum-core",
  "arcanum-i18n",
  "arcanum-persistance",
+ "arcanum-players",
  "directories",
  "eframe",
  "egui",

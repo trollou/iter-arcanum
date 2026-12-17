@@ -220,6 +220,37 @@ impl GameSession {
         session
     }
 
+    /// Spec #200 : une partie reprise d'un journal posé, chaque siège joué comme le dit sa
+    /// configuration (humain ou ordinateur).
+    pub fn from_log(
+        log: arcanum_core::EventLog,
+        rng_positions: arcanum_core::RngPositions,
+    ) -> Result<Self, arcanum_core::ResumeError> {
+        let count = log
+            .entries()
+            .first()
+            .and_then(|entry| match &entry.event {
+                Event::GameStarted { config } => Some(config.heroes.len()),
+                _ => None,
+            })
+            .unwrap_or(1);
+        let (seats, humans) = human_seats(count);
+        let runner = GameRunner::resume(log, rng_positions, seats)?;
+        Ok(Self::with_runner_players(runner, humans))
+    }
+
+    /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté : l'ordinateur dont c'est
+    /// le tour, sinon le joueur de l'écran.
+    pub fn shown_player(&self) -> PlayerId {
+        self.screen_player()
+    }
+
+    /// Spec #200 (C14) : le temps qui reste avant que l'ordinateur joue son coup suivant, pour
+    /// laisser finir les animations du précédent.
+    pub fn ai_hold(&self) -> Duration {
+        Duration::ZERO
+    }
+
     /// Spec #156 : la partie se joue en tutoriel, depuis la première étape (C8).
     pub fn with_tutorial(mut self) -> Self {
         self.tutorial = Some(0);
@@ -1188,6 +1219,7 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
+            Command::HurryAi => {}
             Command::RevealHand => {
                 if let Some(player) = self.hand_over() {
                     self.revealed = Some(player);
