@@ -5,6 +5,7 @@ members = [
     "crates/arcanum-core",
     "crates/arcanum-i18n",
     "crates/arcanum-persistance",
+    "crates/arcanum-players",
     "crates/arcanum-ui",
 ]
 

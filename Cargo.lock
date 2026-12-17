@@ -147,6 +147,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "arcanum-players"
+version = "0.6.0-dev"
+dependencies = [
+ "arcanum-core",
+ "rand 0.10.5",
+ "rand_chacha",
+]
+
+[[package]]
 name = "arcanum-ui"
 version = "0.6.0-dev"
 dependencies = [

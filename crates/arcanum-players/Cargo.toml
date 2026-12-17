@@ -1,0 +1,12 @@
+[package]
+name = "arcanum-players"
+description = "Joueurs automatiques : joueur aléatoire, fil de réflexion (spec #200)."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+license.workspace = true
+
+[dependencies]
+arcanum-core = { path = "../arcanum-core" }
+rand.workspace = true
+rand_chacha.workspace = true
