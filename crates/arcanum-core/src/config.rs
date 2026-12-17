@@ -137,6 +137,10 @@ impl GameConfig {
         if !(1..=MAX_PLAYERS).contains(&self.heroes.len()) {
             return Err(ConfigError::PlayerCount);
         }
+        // Spec #200 (C2) : un siège par joueur, ou aucun (tous humains).
+        if !self.seats.is_empty() && self.seats.len() != self.heroes.len() {
+            return Err(ConfigError::SeatCount);
+        }
         if self
             .heroes
             .iter()

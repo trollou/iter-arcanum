@@ -703,7 +703,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         current_player: pending_decision(state).map(|decision| decision.player),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
-        seats: Vec::new(),
+        seats: state.seats().iter().map(crate::Seat::kind).collect(),
         round_announced_by: state.round_announced_by(),
         duel: duel_view(state),
         round_order_flipped: state.round_order_flipped(player),
@@ -828,11 +828,11 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
             round_order_flip: state.round_order_flip(other),
-            play_area: Vec::new(),
-            turn_facts: Vec::new(),
-            move_points: 0,
-            influence_points: 0,
-            mana_tokens: Vec::new(),
+            play_area: state.play_area(other).to_vec(),
+            turn_facts: state.turn_facts(other).to_vec(),
+            move_points: state.move_points(other),
+            influence_points: state.influence_points(other),
+            mana_tokens: state.mana_tokens(other).to_vec(),
         })
         .collect()
 }

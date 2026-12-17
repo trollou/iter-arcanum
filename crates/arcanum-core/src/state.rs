@@ -632,6 +632,11 @@ impl GameState {
     }
 
     /// Spec #192 : le nom de chaque joueur (indice = `PlayerId`), vide s'il n'en a pas ; public.
+    /// Spec #200 : qui tient chaque siège.
+    pub fn seats(&self) -> &[crate::Seat] {
+        &self.seats
+    }
+
     pub fn player_names(&self) -> &[String] {
         &self.player_names
     }

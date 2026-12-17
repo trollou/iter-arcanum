@@ -30,7 +30,10 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                 player_names: (0..config.heroes.len())
                     .map(|i| config.player_names.get(i).cloned().unwrap_or_default())
                     .collect(),
-                seats: Vec::new(),
+                // Spec #200 : un siège par joueur, humain s'il manque.
+                seats: (0..config.heroes.len())
+                    .filter_map(|i| u8::try_from(i).ok().map(|i| config.seat(PlayerId(i))))
+                    .collect(),
                 scenario: Some(config.scenario.for_players(config.heroes.len())),
                 turn: 1,
                 round: 1,
