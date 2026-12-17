@@ -46,10 +46,20 @@ pub fn decide(
     // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
     // commencer le tour suivant.
     let events = if state.ends_defender_turn(player) {
-        events
+        // Issue #305 : sans `TurnStarted`, rien ne referme la pioche arrêtée par Longue Nuit ;
+        // `DrawStopped` sans carte manquante la clôt.
+        let closes_draw = state
+            .player(player)
+            .is_some_and(|p| p.draw_stopped.is_some())
+            && matches!(action, Action::UseLongNight | Action::DeclineLongNight);
+        let mut kept: Vec<Event> = events
             .into_iter()
             .filter(|event| !matches!(event, Event::TurnStarted { .. }))
-            .collect()
+            .collect();
+        if closes_draw {
+            kept.push(Event::DrawStopped { player, missing: 0 });
+        }
+        kept
     } else {
         events
     };
