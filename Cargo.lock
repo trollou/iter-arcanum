@@ -136,6 +136,7 @@ name = "arcanum-persistance"
 version = "0.6.0-dev"
 dependencies = [
  "arcanum-core",
+ "arcanum-players",
  "log",
  "rand 0.10.5",
  "rand_chacha",

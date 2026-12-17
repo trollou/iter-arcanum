@@ -14,6 +14,8 @@ serde_json.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
+# Spec #200 : parties jouées par le joueur aléatoire (C6).
+arcanum-players = { path = "../arcanum-players" }
 rand.workspace = true
 rand_chacha.workspace = true
 serde-reflection.workspace = true
