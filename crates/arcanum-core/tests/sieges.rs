@@ -117,3 +117,38 @@ fn opponent_view_shows_current_turn() {
     assert_eq!(opponent.influence_points, state.influence_points(player));
     assert_eq!(opponent.mana_tokens, state.mana_tokens(player));
 }
+
+/// Choisit toujours la première action légale.
+struct First(Option<usize>);
+
+impl arcanum_core::Player for First {
+    fn request(&mut self, _view: &arcanum_core::PlayerView, _legal: &[Action]) {
+        self.0 = Some(0);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.0.take()
+    }
+}
+
+// Spec #200, C23 (MKUE p. 5, *Reverting*) : la boucle dit qui a pris chacune des décisions
+// reprenables, pour que l'écran reprenne avec celle d'un humain les réponses de l'ordinateur.
+#[test]
+fn runner_names_undoable_deciders() {
+    let config = two_players(human_and_ai());
+    let players: Vec<Box<dyn arcanum_core::Player>> =
+        vec![Box::new(First(None)), Box::new(First(None))];
+    let mut runner = arcanum_core::GameRunner::new(config, players);
+    let mut checked = 0;
+    for _ in 0..200 {
+        runner.step().expect("aucune erreur");
+        if runner.undo_status() == arcanum_core::UndoStatus::Possible {
+            let last = runner.decision_log().entries().last().expect("décision").player;
+            assert_eq!(runner.undo_deciders().first(), Some(&last));
+            checked += 1;
+        } else {
+            assert!(runner.undo_deciders().is_empty());
+        }
+    }
+    assert!(checked > 0, "des décisions reprenables");
+}
