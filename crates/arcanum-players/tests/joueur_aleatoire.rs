@@ -13,7 +13,6 @@ use arcanum_players::{RandomPlayer, Threaded, ai_player};
 
 // État posé de l'assaut coopératif (spec #197), partagé avec les tests d'arcanum-core.
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
-#[allow(dead_code)]
 mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
