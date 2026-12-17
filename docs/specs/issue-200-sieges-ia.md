@@ -1,6 +1,6 @@
 # #200 — Sièges IA et joueur aléatoire
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-17)
 - Issue : #200 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #191 (moteur 2-4 joueurs), #192 (écran partagé), #193 (conquêtes), #194 et #252 (combat entre
   joueurs), #197 et #198 (coopération), 024 (retour en arrière), 075 (trajet animé), #5 (départ des ennemis, préférence Animations), #98 (vol
@@ -87,7 +87,7 @@ Données nouvelles, en mots :
 - **Préférences** : `Preferences::ai_speed` (`AiSpeed` : `Slow`, `Normal`, `Fast` ; `#[serde(default)]` = `Normal`),
   un facteur sur la durée des animations des coups de l'ordinateur : × 2, × 1, × 0,5.
 - **Tableau des scores** : `ScoreRecordPlayer::ai` (`Option<AiLevel>`, `#[serde(default)]`) : la ligne d'un siège
-  automatique est inscrite et marquée (C29).
+  automatique est inscrite et marquée (C29). La refonte du tableau (une ligne par partie, dépliable) est l'issue #307.
 - **Formulaire** (`NewGameForm`) : `PlayerEntry` gagne `seat` (`SeatChoice::Human` ou `SeatChoice::Ai(AiLevel)`),
   humain par défaut.
 
@@ -416,15 +416,20 @@ Effort High, moteur, écran et animations : trois fils successifs sur la branche
 
 ## Questions ouvertes
 
-- **Q1 — « Hasard » proposé au joueur** : le joueur aléatoire reste-t-il un niveau du menu après #201 (Hasard, Facile,
-  Normal), ou ne sert-il qu'aux tests et à l'arène ? Proposition : le garder dans le menu, en premier, comme adversaire
-  de découverte ; il sert aussi à repérer un blocage du moteur.
-- **Q2 — Au moins un humain** : proposition, oui à l'écran (L2) ; une partie sans humain passe par l'arène #299.
-- **Q3 — Vitesse** (revue de Mathieu : pas de pause de réflexion, la vitesse des animations compte) : proposition,
-  Lente × 2, Normale × 1, Rapide × 0,5 sur les durées des animations de l'ordinateur (C19), plus « Accélérer » pour le
-  reste d'un tour (C20).
-- **Q4 — Tableau des scores** : proposition, la ligne de l'ordinateur est inscrite et marquée « (ordinateur,
-  Hasard) » (C29), sa place comptée avec les autres ; autre choix, n'inscrire que les humains.
-- **Q5 — Revoir le tour de l'ordinateur** : animations décochées ou tour accéléré, son côté de la table disparaît à la
-  fin de son tour. Proposition : rien de plus dans cette spec ; autre choix, garder sa zone de jeu visible au survol
-  de son encart jusqu'à son tour suivant.
+Aucune.
+
+## Décisions (Mathieu, 2026-12-17)
+
+Revue de la PR #306, puis propositions acceptées sauf Q4.
+
+- **D1 — Jeu lisible comme celui d'un humain** (revue) : pendant son tour, l'écran montre le côté de l'ordinateur ; ses
+  cartes, unités, compétences, Blessures et gains s'animent ; pas d'écran de combat en spectateur (C12 à C18).
+- **D2 — Pas de pause de réflexion** (revue) : un coup attend la fin des animations du précédent ; la préférence règle
+  la vitesse des animations de l'ordinateur (C14, C19).
+- **D3 — « Hasard » au menu** (Q1) : gardé après #201, en premier niveau.
+- **D4 — Au moins un humain** (Q2) : à l'écran (L2) ; une partie sans humain passe par l'arène #299.
+- **D5 — Vitesses** (Q3) : Lente × 2, Normale × 1 (défaut), Rapide × 0,5 ; « Accélérer » pour le reste d'un tour.
+- **D6 — Tableau des scores** (Q4) : Mathieu n'est pas satisfait du tableau actuel ; sa refonte (une ligne par partie,
+  dépliable pour le détail des joueurs) est l'issue #307. Cette spec se borne à inscrire la ligne de l'ordinateur,
+  marquée (C29), pour que la refonte dispose de la donnée.
+- **D7 — Revoir le tour de l'ordinateur** (Q5) : rien de plus dans cette spec.
