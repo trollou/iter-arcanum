@@ -102,7 +102,10 @@ fn random_avoids_ending_turn_when_possible() {
         assert!(pick >= 2, "fin de tour ou de manche choisie : {pick}");
         seen[pick] = true;
     }
-    assert!(seen[2] && seen[3], "le tirage est uniforme entre les autres");
+    assert!(
+        seen[2] && seen[3],
+        "le tirage est uniforme entre les autres"
+    );
 }
 
 // Spec #200, C4 : avec seulement des fins de tour, il en choisit une.
@@ -281,7 +284,10 @@ fn ai_answers_off_turn_decisions() {
 fn ai_answers_cooperative_invitation() {
     use cooperatif::{LEA, SAM, act, propose, two};
     let state = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
-    assert_eq!(arcanum_core::pending_decision(&state).map(|d| d.player), Some(SAM));
+    assert_eq!(
+        arcanum_core::pending_decision(&state).map(|d| d.player),
+        Some(SAM)
+    );
     let legal = arcanum_core::legal_actions(&state, SAM);
     let mut ai = ai_player(&ai_seat(5), 0);
     ai.request(&view(&state, SAM), &legal);
@@ -305,13 +311,14 @@ fn ai_answers_level_reward() {
     let mut others = RandomPlayer::new(1);
     let mut decide_with = |state: &GameState, player: PlayerId, pick: usize| {
         let legal = arcanum_core::legal_actions(state, player);
-        let events =
-            arcanum_core::decide(state, player, &legal[pick], &mut rngs).expect("légale");
+        let events = arcanum_core::decide(state, player, &legal[pick], &mut rngs).expect("légale");
         events.iter().fold(state.clone(), apply)
     };
     // Jusqu'au tour de l'ordinateur, une fois sa tactique prise.
     loop {
-        let player = arcanum_core::pending_decision(&state).expect("partie en cours").player;
+        let player = arcanum_core::pending_decision(&state)
+            .expect("partie en cours")
+            .player;
         let legal = arcanum_core::legal_actions(&state, player);
         if player == AI && legal.iter().any(|a| matches!(a, Action::EndTurn { .. })) {
             break;
@@ -320,14 +327,23 @@ fn ai_answers_level_reward() {
         let pick = others.poll().expect("réponse");
         state = decide_with(&state, player, pick);
     }
-    let state = apply(state, &arcanum_core::Event::FameGained { player: AI, fame: 3 });
+    let state = apply(
+        state,
+        &arcanum_core::Event::FameGained {
+            player: AI,
+            fame: 3,
+        },
+    );
     let legal = arcanum_core::legal_actions(&state, AI);
     let end = legal
         .iter()
         .position(|a| matches!(a, Action::EndTurn { .. }))
         .expect("fin de tour");
     let state = decide_with(&state, AI, end);
-    assert_eq!(arcanum_core::pending_decision(&state).map(|d| d.player), Some(AI));
+    assert_eq!(
+        arcanum_core::pending_decision(&state).map(|d| d.player),
+        Some(AI)
+    );
     let legal = arcanum_core::legal_actions(&state, AI);
     assert!(
         legal.iter().any(|a| matches!(

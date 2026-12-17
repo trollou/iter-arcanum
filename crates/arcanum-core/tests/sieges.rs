@@ -143,7 +143,12 @@ fn runner_names_undoable_deciders() {
     for _ in 0..200 {
         runner.step().expect("aucune erreur");
         if runner.undo_status() == arcanum_core::UndoStatus::Possible {
-            let last = runner.decision_log().entries().last().expect("décision").player;
+            let last = runner
+                .decision_log()
+                .entries()
+                .last()
+                .expect("décision")
+                .player;
             assert_eq!(runner.undo_deciders().first(), Some(&last));
             checked += 1;
         } else {

@@ -19,6 +19,8 @@ arcanum-audio = { path = "../arcanum-audio" }
 arcanum-core = { path = "../arcanum-core" }
 arcanum-i18n = { path = "../arcanum-i18n" }
 arcanum-persistance = { path = "../arcanum-persistance" }
+# Spec #200 : les joueurs automatiques des sièges de l'ordinateur.
+arcanum-players = { path = "../arcanum-players" }
 eframe.workspace = true
 egui.workspace = true
 egui_extras.workspace = true
@@ -26,8 +28,6 @@ image.workspace = true
 thiserror.workspace = true
 
 [dev-dependencies]
-# Spec #200 : les choix de Léa tirés au hasard dans les tests des sièges IA.
-arcanum-players = { path = "../arcanum-players" }
 tempfile.workspace = true
 ico.workspace = true
 serde_json.workspace = true

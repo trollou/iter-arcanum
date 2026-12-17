@@ -47,6 +47,13 @@ impl GameSession {
         if let Some(section) = &mut screen.turn_order {
             section.skipped = self.skipped_turn(catalog);
         }
+        // Spec #200 (C21) : aucune fenêtre de choix n'attend l'ordinateur.
+        if self.deciding_ai().is_some() {
+            screen.tactic_choice = None;
+            screen.attendance = None;
+            screen.cooperative = None;
+            screen.cooperative_proposal = None;
+        }
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
             screen.hand.clear();

@@ -53,7 +53,8 @@ impl GameSession {
                 continue;
             };
             for player in [duel.aggressor, duel.defender] {
-                if usize::from(player.0) >= self.humans.len() {
+                // Spec #200 (C24) : jamais de résultat à voir pour un ordinateur.
+                if !self.is_human(player) {
                     continue;
                 }
                 self.duel_results.push(PendingResult {
@@ -120,7 +121,7 @@ impl GameSession {
 
     /// Spec #252 (C34) : plusieurs humains devant le même écran.
     pub fn shared_screen(&self) -> bool {
-        self.humans.len() > 1
+        self.human_count() > 1
     }
 
     /// Spec #252 (C32) : l'écran du combat entre joueurs est affiché, panneau de résultat et

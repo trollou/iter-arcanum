@@ -247,7 +247,12 @@ impl GameRunner {
     /// Spec #200 (C23) : qui a pris chacune des décisions qu'un retour en arrière peut reprendre,
     /// la plus récente d'abord.
     pub fn undo_deciders(&self) -> Vec<PlayerId> {
-        Vec::new()
+        // L'état gardé est celui d'avant la décision : son joueur est celui qui l'a prise.
+        self.undo_stack
+            .iter()
+            .rev()
+            .filter_map(|before| pending_decision(before).map(|decision| decision.player))
+            .collect()
     }
 
     /// Reprend la dernière décision entière (MKUE p. 5, Reverting) : état, journal et journal des

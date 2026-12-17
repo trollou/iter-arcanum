@@ -30,8 +30,10 @@ use crate::{
     screen::artifact_enemy_toggles, screen::cancel_command, screen::cast_enemy_toggles,
     screen::display_name, screen::hero_of, screen::player_name, screen::reopen_score_button,
 };
+use ai::{AiGate, SeatHandle};
 use hand_over::hand_over_screen;
 
+mod ai;
 mod duel_result;
 mod hand_over;
 mod screen;
@@ -92,8 +94,18 @@ enum Phase {
 /// Partie en cours vue par l'UI : la boucle, la poignée de l'humain et l'état d'avancement.
 pub struct GameSession {
     runner: GameRunner,
-    /// Spec #192 : une poignée par joueur humain, indice = `PlayerId`.
-    humans: Vec<HumanHandle>,
+    /// Spec #192, #200 : une poignée par joueur humain, ou un siège automatique ; indice =
+    /// `PlayerId`.
+    seats: Vec<SeatHandle>,
+    /// Spec #200 : la barrière des coups de l'ordinateur (C14).
+    ai_gate: std::rc::Rc<AiGate>,
+    /// Spec #200 (C14) : le temps qui reste avant le coup suivant de l'ordinateur.
+    ai_hold: Duration,
+    /// Spec #200 (C20) : l'ordinateur dont le tour se joue sans animation.
+    hurried: Option<PlayerId>,
+    /// Spec #200 (C11) : le dernier humain montré, joueur de l'écran pendant que l'ordinateur
+    /// décide.
+    last_human: PlayerId,
     /// Spec #192 : le dernier joueur qui a demandé sa main (« Voir ma main ») ; pas sauvegardé.
     revealed: Option<PlayerId>,
     phase: Phase,
@@ -165,9 +177,9 @@ pub struct GameSession {
 impl GameSession {
     /// Partie solo avec le joueur humain.
     pub fn new(config: GameConfig) -> Self {
-        // Spec #192 : un joueur humain par héros, dans l'ordre du choix.
-        let (seats, humans) = human_seats(config.heroes.len());
-        Self::with_runner_players(GameRunner::new(config, seats), humans)
+        // Spec #192, #200 : un joueur par héros, dans l'ordre du choix, humain ou ordinateur.
+        let (players, seats, gate) = ai::seats_for(Some(&config), 0);
+        Self::with_runner_seats(GameRunner::new(config, players), seats, gate)
     }
 
     pub fn with_runner(runner: GameRunner, human: HumanHandle) -> Self {
@@ -176,11 +188,25 @@ impl GameSession {
 
     /// Spec #192 : une partie dont chaque joueur a sa poignée humaine, dans l'ordre des héros.
     pub fn with_runner_players(runner: GameRunner, humans: Vec<HumanHandle>) -> Self {
+        let seats = humans.into_iter().map(SeatHandle::Human).collect();
+        Self::with_runner_seats(runner, seats, std::rc::Rc::default())
+    }
+
+    /// Spec #200 : une partie dont chaque joueur est humain ou ordinateur.
+    fn with_runner_seats(
+        runner: GameRunner,
+        seats: Vec<SeatHandle>,
+        ai_gate: std::rc::Rc<AiGate>,
+    ) -> Self {
         let runner_len = runner.log().len();
         let game_id = fresh_game_id(&runner);
         let mut session = Self {
             runner,
-            humans,
+            seats,
+            ai_gate,
+            ai_hold: Duration::ZERO,
+            hurried: None,
+            last_human: PlayerId::SOLO,
             revealed: None,
             phase: Phase::Playing,
             mode: ScreenMode::Normal,
@@ -215,6 +241,12 @@ impl GameSession {
             explanation: None,
             explanation_checked: None,
         };
+        // Spec #200 (C11) : au départ, le premier siège humain.
+        session.last_human = (0..session.seats.len())
+            .filter_map(|i| u8::try_from(i).ok().map(PlayerId))
+            .find(|&player| session.is_human(player))
+            .unwrap_or(PlayerId::SOLO);
+        session.note_screen_human();
         // Spec #252 (L3) : reprise avec un combat fini dans la vue.
         session.resume_duel_results();
         session
@@ -226,29 +258,13 @@ impl GameSession {
         log: arcanum_core::EventLog,
         rng_positions: arcanum_core::RngPositions,
     ) -> Result<Self, arcanum_core::ResumeError> {
-        let count = log
-            .entries()
-            .first()
-            .and_then(|entry| match &entry.event {
-                Event::GameStarted { config } => Some(config.heroes.len()),
-                _ => None,
-            })
-            .unwrap_or(1);
-        let (seats, humans) = human_seats(count);
-        let runner = GameRunner::resume(log, rng_positions, seats)?;
-        Ok(Self::with_runner_players(runner, humans))
-    }
-
-    /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté : l'ordinateur dont c'est
-    /// le tour, sinon le joueur de l'écran.
-    pub fn shown_player(&self) -> PlayerId {
-        self.screen_player()
-    }
-
-    /// Spec #200 (C14) : le temps qui reste avant que l'ordinateur joue son coup suivant, pour
-    /// laisser finir les animations du précédent.
-    pub fn ai_hold(&self) -> Duration {
-        Duration::ZERO
+        let config = log.entries().first().and_then(|entry| match &entry.event {
+            Event::GameStarted { config } => Some(config.clone()),
+            _ => None,
+        });
+        let (players, seats, gate) = ai::seats_for(config.as_ref(), log.len() as u64);
+        let runner = GameRunner::resume(log, rng_positions, players)?;
+        Ok(Self::with_runner_seats(runner, seats, gate))
     }
 
     /// Spec #156 : la partie se joue en tutoriel, depuis la première étape (C8).
@@ -349,7 +365,7 @@ impl GameSession {
     /// de nouvelle partie (spec 065).
     pub fn from_save(path: &Path) -> Result<Self, LoadError> {
         let resumed = resume(path)?;
-        let mut session = Self::with_runner_players(resumed.runner, resumed.humans);
+        let mut session = Self::with_runner_seats(resumed.runner, resumed.seats, resumed.gate);
         session.autosaved_len = Some(session.runner.log().len());
         session.game_id = resumed.game_id;
         session.played = Duration::from_secs(resumed.played_seconds);
@@ -408,7 +424,7 @@ impl GameSession {
         if self.guided() {
             UndoStatus::NothingSinceTurnStart
         } else {
-            self.runner.undo_status()
+            self.ai_undo_status(self.runner.undo_status())
         }
     }
 
@@ -492,6 +508,8 @@ impl GameSession {
         if focused && !self.is_finished() {
             self.played += elapsed;
         }
+        // Spec #200 (C14) : les animations de l'ordinateur avancent, fenêtre active ou non.
+        self.advance_ai_time(elapsed);
     }
 
     /// Numéro de version du journal : change à chaque retour en arrière ou chargement (spec 081).
@@ -558,6 +576,7 @@ impl GameSession {
         let state = self.runner.state();
         self.departure
             .note_board(self.runner.log().len(), || view(state, player));
+        self.before_ai_frame();
         let again = match run_frame(&mut self.runner).outcome {
             FrameOutcome::Waiting => false,
             FrameOutcome::StepLimitReached => true,
@@ -570,6 +589,9 @@ impl GameSession {
                 false
             }
         };
+        self.after_ai_frame();
+        // Spec #200 : l'ordinateur qui décide ou attend la fin d'une animation redemande une image.
+        let again = again || (self.phase == Phase::Playing && self.deciding_ai().is_some());
         self.chain_attack_after_block();
         self.record_walk(player);
         self.note_duel_results(player);
@@ -735,7 +757,10 @@ impl GameSession {
                 self.autosaved_len = Some(resumed.runner.log().len());
                 self.runner = resumed.runner;
                 self.log_epoch += 1;
-                self.humans = resumed.humans;
+                self.seats = resumed.seats;
+                self.ai_gate = resumed.gate;
+                self.ai_hold = Duration::ZERO;
+                self.hurried = None;
                 self.revealed = None;
                 self.game_id = resumed.game_id;
                 self.played = Duration::from_secs(resumed.played_seconds);
@@ -753,6 +778,8 @@ impl GameSession {
                 self.walk_log_from = None;
                 self.departure = DepartureTracker::from_log_len(self.runner.log().len());
                 self.dummy_turn = DummyTurnTracker::from_log_len(self.runner.log().len());
+                self.last_human = PlayerId::SOLO;
+                self.note_screen_human();
                 self.resume_duel_results();
                 if let Some(seen) = resumed.explained {
                     self.start_explanations(seen);
@@ -1067,7 +1094,7 @@ impl GameSession {
 
     /// Spec #192 : la poignée du joueur de l'écran.
     fn human(&self) -> Option<&HumanHandle> {
-        self.humans.get(usize::from(self.screen_player().0))
+        self.human_of(self.screen_player())
     }
 
     /// La demande en cours adressée au joueur de l'écran.
@@ -1139,7 +1166,10 @@ impl GameSession {
                 }
             }
             Command::Undo => {
-                if !self.in_mode() && !self.guided() && self.runner.undo().is_ok() {
+                if !self.in_mode()
+                    && self.undo_status() == UndoStatus::Possible
+                    && self.runner.undo().is_ok()
+                {
                     self.log_epoch += 1;
                     self.duel_targets.clear();
                     self.phase = Phase::Playing;
@@ -1219,7 +1249,7 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
-            Command::HurryAi => {}
+            Command::HurryAi => self.hurry_ai(),
             Command::RevealHand => {
                 if let Some(player) = self.hand_over() {
                     self.revealed = Some(player);
@@ -1685,7 +1715,8 @@ fn standing_lines(
 /// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
 struct Resumed {
     runner: GameRunner,
-    humans: Vec<HumanHandle>,
+    seats: Vec<SeatHandle>,
+    gate: std::rc::Rc<AiGate>,
     game_id: GameId,
     played_seconds: u64,
     tutorial: Option<usize>,
@@ -1695,8 +1726,13 @@ struct Resumed {
 
 fn resume(path: &Path) -> Result<Resumed, LoadError> {
     let game = load(path)?;
-    // Spec #192 : un joueur humain par héros de la partie sauvegardée.
-    let (seats, humans) = human_seats(game.summary.heroes.len());
+    // Spec #192, #200 : un joueur par héros de la partie sauvegardée, humain ou ordinateur ;
+    // l'ordinateur reprend graine par la taille du journal (C6).
+    let config = game.events.first().and_then(|saved| match &saved.event {
+        Event::GameStarted { config } => Some(config.clone()),
+        _ => None,
+    });
+    let (players, seats, gate) = ai::seats_for(config.as_ref(), game.events.len() as u64);
     let game_id = game.game_id();
     let played_seconds = game.played_seconds;
     let tutorial = game.tutorial;
@@ -1705,25 +1741,16 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
             .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
             .collect()
     });
-    let runner = game.resume(seats)?;
+    let runner = game.resume(players)?;
     Ok(Resumed {
         runner,
-        humans,
+        seats,
+        gate,
         game_id,
         played_seconds,
         tutorial,
         explained,
     })
-}
-
-/// Spec #192 : `count` joueurs humains, leurs moitiés `Player` pour la boucle et leurs poignées.
-fn human_seats(count: usize) -> (Vec<Box<dyn arcanum_core::Player>>, Vec<HumanHandle>) {
-    (0..count.max(1))
-        .map(|_| {
-            let (player, human) = human_player();
-            (Box::new(player) as Box<dyn arcanum_core::Player>, human)
-        })
-        .unzip()
 }
 
 /// « Quitter le tutoriel » de la bulle (specs #156 et #157).

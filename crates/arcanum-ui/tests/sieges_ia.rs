@@ -61,10 +61,7 @@ fn settle(session: &mut GameSession) {
     let deadline = Instant::now() + Duration::from_secs(10);
     loop {
         session.run_frame();
-        if session.is_finished()
-            || decider(session) == Some(LEA)
-            || !session.ai_hold().is_zero()
-        {
+        if session.is_finished() || decider(session) == Some(LEA) || !session.ai_hold().is_zero() {
             return;
         }
         assert!(Instant::now() < deadline, "l'ordinateur ne répond pas");
@@ -230,7 +227,10 @@ fn ai_move_waits_for_animations() {
     assert_eq!(session.runner().log().len(), len, "le coup suivant attend");
     session.advance_play_time(CARD_FLIGHT * cards as u32, true);
     settle(&mut session);
-    assert!(session.runner().log().len() > len, "le coup suivant est joué");
+    assert!(
+        session.runner().log().len() > len,
+        "le coup suivant est joué"
+    );
 }
 
 // Spec #200, C14 : un coup sans animation (choisir sa tactique) ne retient rien.
@@ -240,7 +240,11 @@ fn ai_move_without_animation_is_immediate() {
     // Ordinateur 2, choisi le dernier, prend sa tactique le premier (MKUE p. 4, 3.a).
     assert_eq!(decider(&session), Some(AI));
     settle(&mut session);
-    assert_eq!(decider(&session), Some(LEA), "l'ordinateur a pris sa tactique");
+    assert_eq!(
+        decider(&session),
+        Some(LEA),
+        "l'ordinateur a pris sa tactique"
+    );
     assert!(session.runner().state().tactic(AI).is_some());
     assert_eq!(session.ai_hold(), Duration::ZERO);
 }
@@ -285,7 +289,11 @@ fn hurry_skips_rest_of_ai_turn() {
 #[test]
 fn no_window_waits_for_ai() {
     let mut session = GameSession::new(config());
-    assert_eq!(decider(&session), Some(AI), "l'ordinateur choisit sa tactique");
+    assert_eq!(
+        decider(&session),
+        Some(AI),
+        "l'ordinateur choisit sa tactique"
+    );
     let catalog = french();
     let screen = session.screen(&catalog);
     assert_eq!(screen.tactic_choice, None);
@@ -294,7 +302,10 @@ fn no_window_waits_for_ai() {
     session.command(Command::Play(0));
     assert_eq!(session.runner().log().len(), len);
     session.command(Command::OpenOffers);
-    assert!(session.offers_window(&catalog).is_some(), "la fenêtre Offres s'ouvre");
+    assert!(
+        session.offers_window(&catalog).is_some(),
+        "la fenêtre Offres s'ouvre"
+    );
 }
 
 // --- Combat entre joueurs ---
@@ -337,19 +348,23 @@ fn undo_disabled_while_ai_decides() {
     let mut session = duel_session();
     attack_ai(&mut session);
     session.run_frame();
-    assert_eq!(decider(&session), Some(AI), "l'ordinateur choisit sa défense");
+    assert_eq!(
+        decider(&session),
+        Some(AI),
+        "l'ordinateur choisit sa défense"
+    );
     assert!(!session.controls(&french()).undo.enabled);
     let len = session.runner().log().len();
     session.command(Command::Undo);
     assert_eq!(session.runner().log().len(), len);
 }
 
-// Spec #200, C23 (MKUE p. 5, *Reverting*) : Ctrl+Z reprend la dernière décision de Léa et les
-// réponses de l'ordinateur qui l'ont suivie ; l'écran revient au choix de Léa.
+// Spec #200, C23 (MKUE p. 5, *Reverting*) : Ctrl+Z ne reprend jamais une réponse de
+// l'ordinateur. Ici sa défense suit le début du combat entre joueurs, point de non-retour (spec
+// #194, C33) : la réponse reste, Ctrl+Z est grisé quand l'écran revient au choix de Léa.
 #[test]
 fn undo_takes_back_ai_replies() {
     let mut session = duel_session();
-    let before = session.runner().log().len();
     attack_ai(&mut session);
     settle(&mut session);
     assert_eq!(decider(&session), Some(LEA));
@@ -362,12 +377,10 @@ fn undo_takes_back_ai_replies() {
             .any(|record| record.player == AI),
         "l'ordinateur a répondu"
     );
-    assert!(session.controls(&french()).undo.enabled);
+    assert!(!session.controls(&french()).undo.enabled);
+    let len = session.runner().log().len();
     session.command(Command::Undo);
-    session.run_frame();
-    assert_eq!(session.runner().log().len(), before);
-    assert_eq!(decider(&session), Some(LEA));
-    assert!(session.legal_actions().contains(&duel::attack_b()));
+    assert_eq!(session.runner().log().len(), len, "la réponse reste");
 }
 
 // Spec #200, C24 : le résultat du combat entre joueurs n'est jamais adressé à l'ordinateur ;
@@ -402,7 +415,13 @@ fn ai_skips_duel_result_panel() {
     session.command(Command::CloseDuelResult);
     catch_up(&mut session);
     assert_eq!(session.screen_player(), LEA);
-    assert!(session.screen(&french()).duel.and_then(|duel| duel.result).is_none());
+    assert!(
+        session
+            .screen(&french())
+            .duel
+            .and_then(|duel| duel.result)
+            .is_none()
+    );
 }
 
 // --- Chargement, sauvegarde, fin de partie ---
@@ -450,7 +469,10 @@ fn loaded_game_resumes_ai_turn() {
     assert_eq!(loaded.screen_player(), LEA);
     assert_eq!(loaded.shown_player(), AI);
     catch_up(&mut loaded);
-    assert!(loaded.runner().log().len() > len, "l'ordinateur reprend son tour");
+    assert!(
+        loaded.runner().log().len() > len,
+        "l'ordinateur reprend son tour"
+    );
 }
 
 // Spec #200, L6 : la partie finie, plus rien de l'ordinateur ; l'écran reste sur Léa.
