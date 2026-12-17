@@ -233,6 +233,9 @@ fn balayer_les_graines() {
     play_every_scenario(2..=20);
 }
 
+/// Reconnaît une sorte de décision à l'une de ses actions légales.
+type ActionKind = fn(&Action) -> bool;
+
 /// Les décisions prises par le joueur `player` dans la partie jouée.
 fn decided_by(runner: &GameRunner, player: PlayerId) -> Vec<&[Action]> {
     runner
@@ -251,7 +254,7 @@ fn decided_by(runner: &GameRunner, player: PlayerId) -> Vec<&[Action]> {
 #[test]
 fn ai_answers_off_turn_decisions() {
     const AI: PlayerId = PlayerId(1);
-    let kinds: [(&str, fn(&Action) -> bool); 2] = [
+    let kinds: [(&str, ActionKind); 2] = [
         ("tactique", |a| matches!(a, Action::ChooseTactic { .. })),
         ("défense", |a| matches!(a, Action::AttendDuel { .. })),
     ];
