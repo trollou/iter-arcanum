@@ -29,7 +29,7 @@ pub struct Preferences {
     #[serde(default = "animations_on")]
     pub animations: bool,
     /// Spec #200 : la vitesse des animations des coups de l'ordinateur ; absente, Normale.
-    #[serde(skip)]
+    #[serde(default)]
     pub ai_speed: AiSpeed,
 }
 
