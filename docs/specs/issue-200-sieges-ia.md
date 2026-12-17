@@ -8,7 +8,7 @@
   des scores), #52 (format des sauvegardes) ; bug #305 (Longue Nuit à 4 joueurs) corrigé avant le code
 - Livret : MKUE p. 3, p. 5 (*Reverting*)
 - Crates touchées : arcanum-core (sièges, vue), arcanum-players (créée : joueur aléatoire, fil de réflexion),
-  arcanum-persistance (préférences, scores), arcanum-i18n (libellés), arcanum-ui (écran)
+  arcanum-persistance (préférences), arcanum-i18n (libellés), arcanum-ui (écran)
 
 ## Objectif
 
@@ -86,8 +86,9 @@ Données nouvelles, en mots :
   session, comme le temps de jeu (spec #74) : les tests le fixent. Mode « Accélérer » (C20).
 - **Préférences** : `Preferences::ai_speed` (`AiSpeed` : `Slow`, `Normal`, `Fast` ; `#[serde(default)]` = `Normal`),
   un facteur sur la durée des animations des coups de l'ordinateur : × 2, × 1, × 0,5.
-- **Tableau des scores** : `ScoreRecordPlayer::ai` (`Option<AiLevel>`, `#[serde(default)]`) : la ligne d'un siège
-  automatique est inscrite et marquée (C29). La refonte du tableau (une ligne par partie, dépliable) est l'issue #307.
+- **Tableau des scores** : rien de nouveau (D6, « au plus simple ») : l'ordinateur est inscrit comme tout joueur
+  d'une partie à plusieurs (spec #192), sous son nom. La refonte du tableau (une ligne par partie, dépliable) est
+  l'issue #307.
 - **Formulaire** (`NewGameForm`) : `PlayerEntry` gagne `seat` (`SeatChoice::Human` ou `SeatChoice::Ai(AiLevel)`),
   humain par défaut.
 
@@ -121,9 +122,8 @@ profil release, plafond de 20 000 décisions.
 - `GameConfig { … }` : 80 écritures (71 fichiers de `crates/*/tests` et `crates/*/src`) prennent `seats: Vec::new()`.
 - `tests/format/sauvegarde.yaml` (empreinte) régénéré ; les témoins `tests/temoins/v0.4.0` et `v0.5.0` se chargent
   sans changement (C9).
-- `PlayerEntry { … }` (7 écritures : `nouvelle_partie.rs`, `ecran_partage.rs`, `new_game.rs`…) et
-  `ScoreRecordPlayer { … }` (11 : `scores.rs`, `tableau_des_scores.rs`, `parties_preparees.rs`, `session.rs`…)
-  prennent le nouveau champ ; `Preferences { … }` (33 occurrences) prend `ai_speed` ou passe par `..Default::default()`.
+- `PlayerEntry { … }` (7 écritures : `nouvelle_partie.rs`, `ecran_partage.rs`, `new_game.rs`…) prend le
+  nouveau champ ; `Preferences { … }` (33 occurrences) prend `ai_speed` ou passe par `..Default::default()`.
 - `screen_player()` (4 usages dans `session/`) : même résultat quand tous les sièges sont humains ; les tests de la
   spec #192 (`ecran_partage.rs`) restent inchangés (C13).
 - `human_seats(n)` et `GameSession::new(config)` : construisent les sièges d'après `config.seats` ; sans sièges,
@@ -256,8 +256,8 @@ des ennemis 0,8 s, spec #5).
 **Fin de partie**
 
 - **C29** — Fin d'une partie Léa + Ordinateur 2 : la fenêtre de fin les classe comme deux joueurs (spec #192 C23) ; le
-  tableau des scores reçoit deux lignes, celle de l'ordinateur marquée `ai: Some(Random)`, sa colonne Héros écrite
-  « Tovak (ordinateur, Hasard) » (`scores.ai_hero`) (`score_marks_ai_line`).
+  tableau des scores reçoit deux lignes comme une partie à deux humains, celle de l'ordinateur sous le nom
+  « Ordinateur 2 » (`score_records_ai_like_a_player`).
 
 ## Cas limites et refus
 
@@ -316,13 +316,12 @@ Nouvelles clés (fr ; en) :
 | `preferences.ai_speed_slow` | Lente | Slow |
 | `preferences.ai_speed_normal` | Normale | Normal |
 | `preferences.ai_speed_fast` | Rapide | Fast |
-| `scores.ai_hero` | {hero} (ordinateur, {level}) | {hero} (computer, {level}) |
 
 Textes obtenus : `play_area.title_of` avec `{name}` = « Ordinateur 1 » donne « Zone de jeu de Ordinateur 1 » : sans
 élision, comme le bandeau (spec #192 D3). `hand.title_of` avec « Ordinateur 1 » et 4 : « Main de Ordinateur 1 : 4 carte(s) ».
 `ai.thinking` avec « Ordinateur 1 » : « Ordinateur 1 réfléchit… » ; avec « Sam » : « Sam réfléchit… ».
 `turn_order.ai` avec `{level}` = `ai.level.random` : « Ordinateur, niveau Hasard » ; en : « Computer, Random level ».
-`scores.ai_hero` avec Tovak : « Tovak (ordinateur, Hasard) ». `new_game.recap_players_ai` avec 3 et 1 : « Conquête
+`new_game.recap_players_ai` avec 3 et 1 : « Conquête
 éclair · 3 joueurs, dont 1 ordinateur(s) » (règle du pluriel en « (s) »). Les points de suspension « … » sont déjà
 dessinés (`preferences.button` « Préférences… ») ; aucun autre symbole nouveau.
 
@@ -406,7 +405,7 @@ s'affichent jamais ensemble.
 Effort High, moteur, écran et animations : trois fils successifs sur la branche (CLAUDE.md).
 
 1. Moteur, joueurs, persistance, session : C1 à C11, C14 (cadence, sans dessin), C20, C21, C23, C24, L4 à L7 (sièges,
-   vue, crate arcanum-players, `RandomPlayer`, `Threaded`, `ai_player`, sauvegarde, préférence et scores côté
+   vue, crate arcanum-players, `RandomPlayer`, `Threaded`, `ai_player`, sauvegarde, préférence côté
    persistance, joueur de l'écran et joueur montré, Accélérer, retour en arrière). Étape mécanique (les 80
    `GameConfig`) confiable à un modèle moins cher.
 2. Écran : C12, C13, C22, C25 à C29, L1 à L3 (nouvelle partie, encarts, côté de l'ordinateur, barre d'action,
@@ -430,6 +429,6 @@ Revue de la PR #306, puis propositions acceptées sauf Q4.
 - **D4 — Au moins un humain** (Q2) : à l'écran (L2) ; une partie sans humain passe par l'arène #299.
 - **D5 — Vitesses** (Q3) : Lente × 2, Normale × 1 (défaut), Rapide × 0,5 ; « Accélérer » pour le reste d'un tour.
 - **D6 — Tableau des scores** (Q4) : Mathieu n'est pas satisfait du tableau actuel ; sa refonte (une ligne par partie,
-  dépliable pour le détail des joueurs) est l'issue #307. Cette spec se borne à inscrire la ligne de l'ordinateur,
-  marquée (C29), pour que la refonte dispose de la donnée.
+  dépliable pour le détail des joueurs) est l'issue #307. Ici « au plus simple » : l'ordinateur est inscrit comme un
+  joueur, sous son nom, sans champ ni libellé nouveau (C29).
 - **D7 — Revoir le tour de l'ordinateur** (Q5) : rien de plus dans cette spec.
