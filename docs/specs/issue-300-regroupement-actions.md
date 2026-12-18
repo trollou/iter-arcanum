@@ -310,8 +310,13 @@ Chaque question porte une proposition.
   variantes), reprise d'Euphorie cristalline au choix (avec ou sans) mais la carte reprise fixée par la règle. La
   défausse volontaire pour creuser le deck (MKUE p. 11, 7.a) n'est jamais proposée ; #201 pourra ajouter une seconde
   candidate s'il en a besoin.
-- **Q4 — Carte la moins utile.** Proposition : action de base, puis action avancée, sort, artefact ; à égalité, la
-  première de la main (une Blessure d'abord pour la reprise d'Euphorie cristalline, quand elle est permise). Simple et sans évaluation ; #201 pourra la remplacer par son heuristique.
+- **Q4 — Carte la moins utile.** Contexte : la règle de défausse (Q3) doit parfois nommer **une** carte non-Blessure
+  sans chercher laquelle : celle du repos standard (MKUE p. 6, 7.a : une carte non-Blessure obligatoire), celle du tour
+  minimum quand rien n'a été joué (MKUE p. 6, 5.a), et celle qu'on défausse pour reprendre Euphorie cristalline. La
+  carte défaussée part à la défausse et ne revient qu'au prochain mélange : mieux vaut perdre la plus faible.
+  Proposition : un ordre fixe par sorte de carte, action de base, puis action avancée, sort, artefact (du moins fort au
+  plus fort) ; à égalité, la première de la main. Pour la reprise d'Euphorie cristalline renforcée, une Blessure d'abord
+  (elle part de la main sans rien coûter). Simple et sans évaluation ; #201 pourra la remplacer par son heuristique.
 - **Q5 — Dés posés.** Proposition : réunir par couleurs choisies et fixer les dés par la règle du Modèle (déjà de la
   couleur, puis inutilisables, puis face la plus nombreuse). Sans elle, la plus grande décision reste à 196 choix au lieu
   de 77 ; avec elle, le joueur ne choisit plus quels dés il retire aux autres joueurs.
