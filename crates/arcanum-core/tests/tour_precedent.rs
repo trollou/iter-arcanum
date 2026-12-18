@@ -1,0 +1,303 @@
+//! Scénarios moteur de la spec #313 (tour de l'ordinateur lisible) : la défausse et le tour
+//! précédent de chaque autre joueur dans la vue. Aucune règle nouvelle : ces données suivent les
+//! événements (MKUE p. 3, *Discard pile (face up)*, *Play Area* ; p. 11, *End of the Turn*).
+//! État posé par événements, comme `faits_du_tour.rs` (spec 073) : Léa (Arythea) joue avant Sam
+//! (Tovak).
+
+use arcanum_core::{
+    BasicAction, BasicColor, CardId, CardPlay, CommonCard, CommonDeck, DeedCard, Event, GameConfig,
+    GameState, Hero, OpponentView, PlayedCard, PlayerId, Scenario, Tactic, TurnFact, TurnRecord,
+    apply, decide, new_game, pending_decision, view,
+};
+
+use BasicAction::*;
+
+const LEA: PlayerId = PlayerId(0);
+const SAM: PlayerId = PlayerId(1);
+
+fn card(action: BasicAction, copy: u16) -> CardId {
+    CardId::new(DeedCard::Basic(action), copy)
+}
+
+fn basic_play() -> CardPlay {
+    CardPlay::Basic {
+        option: 0,
+        discard: None,
+        mana: None,
+        with: None,
+        gain: None,
+        die: None,
+    }
+}
+
+fn applied(state: GameState, events: &[Event]) -> GameState {
+    events.iter().fold(state, apply)
+}
+
+/// Deux joueurs ; tactiques 1 (Léa) et 4 (Sam) : Léa joue la première.
+fn two_players() -> GameState {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak],
+        ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
+    };
+    let state = applied(
+        GameState::default(),
+        &new_game(&config, &mut config.rngs()),
+    );
+    [Tactic::Planning, Tactic::EarlyBird]
+        .into_iter()
+        .fold(state, |state, tactic| {
+            let player = pending_decision(&state).expect("un choix de tactique").player;
+            let events = decide(
+                &state,
+                player,
+                &arcanum_core::Action::ChooseTactic { tactic },
+                &mut arcanum_core::GameRngs::new(0),
+            )
+            .expect("tactique légale");
+            applied(state, &events)
+        })
+}
+
+/// La carte mise dans la main de `player` (état posé), puis jouée avec son effet de base.
+fn drawn_and_played(player: PlayerId, card: CardId) -> Vec<Event> {
+    let play = basic_play();
+    vec![
+        Event::CardDrawn { player, card },
+        Event::CardPlayed {
+            player,
+            card,
+            play,
+            effect: card.effect(play).expect("effet de base"),
+        },
+    ]
+}
+
+fn played(card: CardId) -> PlayedCard {
+    let play = basic_play();
+    PlayedCard {
+        card,
+        play,
+        effect: card.effect(play).expect("effet de base"),
+    }
+}
+
+fn opponent(state: &GameState, viewer: PlayerId, other: PlayerId) -> OpponentView {
+    view(state, viewer)
+        .opponents
+        .into_iter()
+        .find(|opponent| opponent.player == other)
+        .expect("l'autre joueur dans la vue")
+}
+
+/// Le tour de Léa : Marche puis Célérité, fin du tour.
+fn lea_marches(state: GameState) -> (GameState, CardId, CardId) {
+    let (march, swiftness) = (card(March, 9), card(Swiftness, 9));
+    let mut events = drawn_and_played(LEA, march);
+    events.extend(drawn_and_played(LEA, swiftness));
+    events.push(Event::TurnEnded { player: LEA });
+    (applied(state, &events), march, swiftness)
+}
+
+fn sam_starts(state: GameState, turn: u32) -> GameState {
+    apply(state, &Event::TurnStarted { player: SAM, turn })
+}
+
+// C1 — MKUE p. 3 (défausse face visible) ; Compendium, Miscellaneous S2.
+#[test]
+fn opponent_discard_in_view() {
+    let (state, march, swiftness) = lea_marches(two_players());
+    let state = sam_starts(state, 1);
+    assert_eq!(opponent(&state, SAM, LEA).discard, vec![march, swiftness]);
+}
+
+// C2 — MKUE p. 11, 3.b.
+#[test]
+fn previous_turn_cards_kept_after_turn_end() {
+    let (state, march, swiftness) = lea_marches(two_players());
+    let state = sam_starts(state, 1);
+    let lea = opponent(&state, SAM, LEA);
+    assert!(lea.play_area.is_empty());
+    assert_eq!(
+        lea.previous_turn.cards,
+        vec![played(march), played(swiftness)]
+    );
+}
+
+// C2, L5 — MKUE p. 11, 3.b ; spec 025 (Euphorie cristalline), spec 057 (Distorsion temporelle).
+#[test]
+fn previous_turn_keeps_cards_leaving_play_area() {
+    let joy = card(CrystalJoy, 9);
+    let (march, swiftness) = (card(March, 9), card(Swiftness, 9));
+    let mut events = drawn_and_played(LEA, joy);
+    events.extend(drawn_and_played(LEA, march));
+    events.extend(drawn_and_played(LEA, swiftness));
+    events.extend([
+        // Spec 025 : Euphorie cristalline reprise en main avant la défausse de la zone de jeu.
+        Event::CardReturnedToHand {
+            player: LEA,
+            card: joy,
+        },
+        // Spec 057 : Distorsion temporelle, les cartes jouées reviennent en main.
+        Event::CardsReturnedToHand {
+            player: LEA,
+            cards: vec![march],
+        },
+        Event::TurnEnded { player: LEA },
+    ]);
+    let state = sam_starts(applied(two_players(), &events), 1);
+    let lea = opponent(&state, SAM, LEA);
+    assert_eq!(
+        lea.previous_turn.cards,
+        vec![played(joy), played(march), played(swiftness)]
+    );
+    assert_eq!(lea.discard, vec![swiftness]);
+}
+
+fn banner() -> CardId {
+    CardId::new(
+        DeedCard::Artifact(arcanum_core::Artifact::BannerOfGlory),
+        1,
+    )
+}
+
+/// Le tour de Léa : sa réputation baisse de 1, fin du tour, puis un cristal vert et la Bannière
+/// de gloire en récompense (après `TurnEnded`, MKUE p. 11, 4 et 5).
+fn lea_rewarded(state: GameState) -> GameState {
+    applied(
+        state,
+        &[
+            Event::ReputationChanged {
+                player: LEA,
+                change: -1,
+            },
+            Event::TurnEnded { player: LEA },
+            Event::CommonDeckShuffled {
+                deck: CommonDeck::Artifacts,
+                order: vec![CommonCard::Deed(banner())],
+            },
+            Event::ArtifactsDrawn {
+                player: LEA,
+                cards: vec![banner()],
+            },
+            Event::CrystalGained {
+                player: LEA,
+                color: BasicColor::Green,
+            },
+            Event::ArtifactTaken {
+                player: LEA,
+                card: banner(),
+            },
+        ],
+    )
+}
+
+fn rewarded_facts() -> Vec<TurnFact> {
+    vec![
+        TurnFact::ReputationChanged { change: -1 },
+        TurnFact::CrystalGained {
+            color: BasicColor::Green,
+        },
+        TurnFact::CardGained { card: banner() },
+    ]
+}
+
+// C3 — MKUE p. 11, 4 et 5 ; spec 073.
+#[test]
+fn previous_turn_includes_end_of_turn_rewards() {
+    let state = lea_rewarded(two_players());
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn.facts,
+        rewarded_facts()
+    );
+    let state = sam_starts(state, 1);
+    let lea = opponent(&state, SAM, LEA);
+    assert_eq!(lea.previous_turn.facts, rewarded_facts());
+    assert_eq!(lea.turn_facts, rewarded_facts());
+    // Un fait de Sam ne s'ajoute pas au tour précédent de Léa ; un fait de Léa pendant le tour
+    // de Sam non plus : son tour est clos.
+    let state = applied(
+        state,
+        &[
+            Event::FameGained {
+                player: SAM,
+                fame: 2,
+            },
+            Event::FameGained {
+                player: LEA,
+                fame: 1,
+            },
+        ],
+    );
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn.facts,
+        rewarded_facts()
+    );
+}
+
+// C4
+#[test]
+fn previous_turn_replaced_at_next_turn_end() {
+    let (state, march, swiftness) = lea_marches(two_players());
+    let state = sam_starts(state, 1);
+    let state = applied(
+        state,
+        &[
+            Event::TurnEnded { player: SAM },
+            Event::TurnStarted {
+                player: LEA,
+                turn: 2,
+            },
+        ],
+    );
+    let rage = card(Rage, 9);
+    let state = applied(state, &drawn_and_played(LEA, rage));
+    let first = TurnRecord {
+        cards: vec![played(march), played(swiftness)],
+        facts: Vec::new(),
+    };
+    assert_eq!(opponent(&state, SAM, LEA).previous_turn, first);
+    let state = apply(state, &Event::TurnEnded { player: LEA });
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn.cards,
+        vec![played(rage)]
+    );
+}
+
+// C5
+#[test]
+fn previous_turn_empty_at_start() {
+    let state = two_players();
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn,
+        TurnRecord::default()
+    );
+    assert_eq!(
+        opponent(&state, LEA, SAM).previous_turn,
+        TurnRecord::default()
+    );
+}
+
+// C5 — MKUE p. 4 (nouvelle manche).
+#[test]
+fn previous_turn_survives_round_end() {
+    let (state, march, swiftness) = lea_marches(two_players());
+    let state = applied(
+        state,
+        &[
+            Event::RoundEnded { round: 1 },
+            // Un fait de Léa après la fin de la manche n'appartient plus à son tour.
+            Event::FameGained {
+                player: LEA,
+                fame: 1,
+            },
+        ],
+    );
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn,
+        TurnRecord {
+            cards: vec![played(march), played(swiftness)],
+            facts: Vec::new(),
+        }
+    );
+}

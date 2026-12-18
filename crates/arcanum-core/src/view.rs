@@ -360,7 +360,8 @@ pub struct OpponentView {
     pub tactic: Option<Tactic>,
     pub hand_size: usize,
     pub deck_size: usize,
-    pub discard_size: usize,
+    /// Spec #313 : sa défausse, face visible (MKUE p. 3), dans l'ordre de la pile.
+    pub discard: Vec<CardId>,
     /// La fin de la manche annoncée, ce joueur a joué son dernier tour (MKUE p. 6, 3).
     pub last_turn_played: bool,
     /// Spec #194 (C42) : son jeton d'ordre du tour retourné.
@@ -374,6 +375,8 @@ pub struct OpponentView {
     pub move_points: u32,
     pub influence_points: i32,
     pub mana_tokens: Vec<ManaColor>,
+    /// Spec #313 : son dernier tour terminé, cartes jouées et faits.
+    pub previous_turn: crate::TurnRecord,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
@@ -829,7 +832,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             tactic: state.tactic(other).map(|tactic| tactic.tactic),
             hand_size: state.hand(other).len(),
             deck_size: state.deck(other).len(),
-            discard_size: state.discard_pile(other).len(),
+            discard: Vec::new(),
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
             round_order_flip: state.round_order_flip(other),
@@ -838,6 +841,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             move_points: state.move_points(other),
             influence_points: state.influence_points(other),
             mana_tokens: state.mana_tokens(other).to_vec(),
+            previous_turn: crate::TurnRecord::default(),
         })
         .collect()
 }

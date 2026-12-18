@@ -121,7 +121,7 @@ pub use state::{GameState, ManaChoice, MaximalEffect, Meditation, Repetition};
 pub use tactic::{
     Tactic, TacticOrder, TacticRemoval, TacticRule, TacticSlot, TacticState, TacticView,
 };
-pub use turn_fact::TurnFact;
+pub use turn_fact::{TurnFact, TurnRecord};
 pub use unit::{
     AbilityEffect, AbilityOption, OwnedUnit, RecruitSite, Unit, UnitAbility, UnitCard,
     UnitDefinition, UnitRank,

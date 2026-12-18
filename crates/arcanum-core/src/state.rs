@@ -208,6 +208,8 @@ pub(crate) struct PlayerState {
     pub(crate) revealed_ruins: Vec<Hex>,
     /// Faits du tour, dans l'ordre des événements ; vidés au début du tour suivant (spec 073).
     pub(crate) turn_facts: Vec<TurnFact>,
+    /// Spec #313 : le dernier tour terminé, pour l'écran ; aucune règle ne le lit.
+    pub(crate) previous_turn: crate::TurnRecord,
     /// Jetons de mana dépensés ce tour, dans l'ordre ; vidés avec les jetons à la fin du tour
     /// (spec 073).
     pub(crate) spent_mana_tokens: Vec<ManaColor>,
@@ -771,6 +773,13 @@ impl GameState {
     pub fn mana_tokens(&self, player: PlayerId) -> &[ManaColor] {
         self.player(player)
             .map_or(&[], |p| p.mana_tokens.as_slice())
+    }
+
+    /// Spec #313 : le tour précédent du joueur ; public.
+    pub fn previous_turn(&self, player: PlayerId) -> crate::TurnRecord {
+        self.player(player)
+            .map(|p| p.previous_turn.clone())
+            .unwrap_or_default()
     }
 
     /// Faits du tour du joueur, dans l'ordre ; publics (spec 073).
