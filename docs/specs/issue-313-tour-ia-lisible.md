@@ -163,10 +163,12 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
 - **C11** — **Fin de manche et fin de partie** : quand le tour de l'ordinateur est le dernier de la manche, la pause
   précède le choix des tactiques de la manche suivante ; quand il finit la partie, elle précède la fenêtre de fin
   (spec #192 C23), qui s'ouvre après « Suivant » (`pause_before_new_round`, `pause_before_end_window`).
-- **C12** — **Deux humains et un ordinateur** : Léa, Sam et Ordinateur 3 (spec #200 C13) ; après le tour de
-  l'ordinateur, la pause, puis, après « Suivant », le bandeau de passage de l'humain qui suit, s'il n'avait pas
-  l'écran (« Sam, à vous de jouer », `hand_over.title`) ; jamais les deux à la fois (`pause_then_hand_over`). Voir
-  Q1 : fondre les deux en un bandeau.
+- **C12** — **Deux humains et un ordinateur** (QS1, un seul bandeau) : Léa, Sam et Ordinateur 3 (spec #200 C13) ;
+  après le tour de l'ordinateur, quand l'humain qui suit n'avait pas l'écran, la pause et le bandeau de passage ne
+  font qu'un : le bandeau dit « Ordinateur 3 a fini son tour. » (`ai.turn_over`) puis « Sam, à vous de jouer »
+  (`hand_over.title`), avec « Voir ma main » (Entrée ou Espace, spec #192) et sans « Suivant » ; le côté de
+  l'ordinateur (C7) reste à l'écran jusqu'à « Voir ma main », qui termine la pause et montre la main de Sam. Si
+  l'humain qui suit avait déjà l'écran, la pause seule (C7) (`pause_merges_with_hand_over`).
 - **C13** — **Sauvegarder pendant la pause** : permis ; la pause n'est pas sauvegardée : la partie chargée reprend
   sans pause, au tour du joueur qui suit (`load_resumes_without_pause`).
 
@@ -274,14 +276,15 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   `crystal`, `card`, `unit_gained`, `unit_lost`, `unit_wounded`, `unit_healed`, `plundered`, `burned`,
   `card_destroyed`, `crystals_returned`, `enemy_destroyed`) et `play_area.line*` : faits et cartes, comme la zone de
   jeu (spec 073) ; aucune variante de `TurnFact` nouvelle, donc aucune clé de fait nouvelle.
-- `hand_over.title` : « {name}, à vous de jouer » (C12).
+- `hand_over.title` : « {name}, à vous de jouer » ; `hand_over.reveal` : « Voir ma main » (C12).
 - `offers.close` : « Fermer » (fenêtres C19, C21).
 - `preferences.display` : « Affichage » ; `preferences.ai_speed` : « Vitesse de l'ordinateur » (C17, place de la
   case).
 
 | Élément affiché | Variante | Clé |
 |---|---|---|
-| Bandeau de pause | (unique) | `ai.turn_over` + bouton `ai.next` |
+| Bandeau de pause | seul | `ai.turn_over` + bouton `ai.next` |
+| Bandeau de pause | fondu avec le bandeau de passage (C12) | `ai.turn_over` + `hand_over.title` + bouton `hand_over.reveal` |
 | Bouton de l'encart | Défausse (active ou grisée) | `discard.title` |
 | Bouton de l'encart | Tour précédent (actif ou grisé) | `turn_order.previous_turn` |
 | Titre de fenêtre | Défausse d'un autre joueur | `discard.title_of` |
@@ -306,8 +309,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 - `ordinateur-solo` : « Finir le tour » de Léa, le tour de l'ordinateur, puis la pause sur son côté (cartes et faits),
   « Suivant » ; ensuite « Tour précédent » et « Défausse » sur son encart ; refaire avec la préférence décochée (C7,
   C8, C14, C18 à C21).
-- `ordinateur-deux-humains` : « Finir le tour » de Sam, le tour de l'ordinateur, la pause puis le bandeau de Léa
-  (C12) ; « Défausse » et « Tour précédent » de Sam depuis l'écran de Léa (C18, L2).
+- `ordinateur-deux-humains` : « Finir le tour » de Sam, le tour de l'ordinateur, puis le bandeau unique de Léa sur
+  le côté de l'ordinateur (C12) ; « Défausse » et « Tour précédent » de Sam depuis l'écran de Léa (C18, L2).
 
 ### Raccourcis clavier
 
@@ -340,16 +343,14 @@ Mathieu dans l'issue).
 
 ## Questions ouvertes
 
-- **Q1 — Pause et bandeau de passage à l'écran partagé** (C12) : quand un autre humain suit l'ordinateur, (a) deux
-  arrêts : la pause, « Suivant », puis le bandeau « Sam, à vous de jouer », « Voir ma main » ; ou (b) un seul bandeau
-  qui dit les deux (« Ordinateur 3 a fini son tour. Sam, à vous de jouer »), le côté de l'ordinateur restant à
-  l'écran jusqu'à « Voir ma main ». Recommandé : (b), un clic de moins et la main de Sam reste cachée de même.
-- **Q2 — Fin de partie** (C11) : la pause avant la fenêtre de fin (proposé, pour la règle « après chaque tour ») ou
+- **QS2 — Fin de partie** (C11) : la pause avant la fenêtre de fin (proposé, pour la règle « après chaque tour ») ou
   la fenêtre de fin tout de suite, le tour précédent restant accessible par l'encart (C22). Recommandé : la pause,
   par cohérence.
 
-## Décisions (Mathieu, 2026-12-18, commentaire de l'issue)
+## Décisions (Mathieu, 2026-12-18, commentaire de l'issue et carte de décision)
 
+- **QS1 — Pause et bandeau de passage fondus** (carte de décision, 2026-12-18) : un seul bandeau quand un autre
+  humain suit l'ordinateur (C12).
 - **Pause** (issue, Q1) : après **chaque** tour d'ordinateur, avant d'effacer les cartes jouées et les faits du tour
   (C7, C9).
 - **Désactivable** (issue, Q2) : préférence, active par défaut (C14, C17).
