@@ -101,6 +101,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
                 ("discard", &shown.discard.to_string()),
             ],
         )),
+        seat: None,
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
@@ -130,6 +131,7 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         fame: None,
         reputation: None,
         cards: None,
+        seat: None,
         last_turn_played: None,
         flipped: None,
         current: false,

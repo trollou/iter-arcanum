@@ -449,7 +449,7 @@ fn form_with(names: &[&str], heroes: &[Hero]) -> NewGameForm {
             .zip(heroes)
             .map(|(name, hero)| PlayerEntry {
                 name: name.to_string(),
-                hero: *hero,
+                ..PlayerEntry::new(*hero)
             })
             .collect(),
         tutorial: false,

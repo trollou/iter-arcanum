@@ -19,7 +19,8 @@
   },
   "hand": {
     "empty": "No card in hand",
-    "title": "Hand"
+    "title": "Hand",
+    "title_of": "{name}'s hand: {count} card(s)"
   },
   "deck": {
     "count": "Deck: {count} card(s)"
@@ -1106,7 +1107,8 @@
     "modifiers": "Active effects",
     "modifier_line": "{source}: {effect}",
     "line_destroying": "{card}: {effect}, {discarded} thrown away",
-    "repeated": "{target} {times} times ({effect}), thrown away"
+    "repeated": "{target} {times} times ({effect}), thrown away",
+    "title_of": "{name}'s play area"
   },
   "discard": {
     "count": "Discard pile: {count} card(s)",
@@ -1123,7 +1125,8 @@
   "player": {
     "default_name": "Player {n}",
     "name_hero": "{name} · {hero}",
-    "name_with_hero": "{name} ({hero})"
+    "name_with_hero": "{name} ({hero})",
+    "default_ai_name": "Computer {n}"
   },
   "hand_over": {
     "title": "{name}, your turn",
@@ -1142,7 +1145,8 @@
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
     "flipped": "Full defense: skips their next turn",
-    "flipped_assault": "Cooperative assault: skips their next turn"
+    "flipped_assault": "Cooperative assault: skips their next turn",
+    "ai": "Computer, {level} level"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
@@ -1551,7 +1555,12 @@
     "recap_players": "{scenario} · {count} players",
     "recap_players_cooperative": "{scenario} · {count} players · cooperative assault",
     "hero_taken": "Taken by {name}",
-    "player_chip": "{n} {name}: {hero}"
+    "player_chip": "{n} {name}: {hero}",
+    "seat_human": "Human",
+    "seat_ai": "Computer",
+    "ai_level": "Level",
+    "one_human": "At least one human player is needed.",
+    "recap_players_ai": "{scenario} · {count} players, {ai} computer(s)"
   },
   "panel": {
     "level": "Level {level}",
@@ -1964,7 +1973,11 @@
     "volume_effects": "Sound effects",
     "volume_value": "{percent}%",
     "no_audio": "No audio output: the game stays silent.",
-    "close": "Close"
+    "close": "Close",
+    "ai_speed": "Computer speed",
+    "ai_speed_slow": "Slow",
+    "ai_speed_normal": "Normal",
+    "ai_speed_fast": "Fast"
   },
   "quit": {
     "confirm": {
@@ -2610,5 +2623,12 @@
     },
     "fewer": "−",
     "more": "+"
+  },
+  "ai": {
+    "level": {
+      "random": "Random"
+    },
+    "thinking": "{name} is thinking…",
+    "hurry": "Hurry"
   }
 }

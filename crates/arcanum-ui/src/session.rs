@@ -1260,6 +1260,8 @@ impl GameSession {
             | Command::ChooseHero(_)
             | Command::SetPlayerCount(_)
             | Command::SelectPlayer(_)
+            | Command::SetSeat(..)
+            | Command::SetAiLevel(..)
             | Command::ChooseScenario(_)
             | Command::ChooseStep(_)
             | Command::ToggleDummy
@@ -1286,6 +1288,7 @@ impl GameSession {
             | Command::SetLanguage(_)
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
+            | Command::SetAiSpeed(_)
             | Command::SetVolume(..)
             | Command::SaveVolumes => {}
             // Spec 060 : la tactique encadrée, les cartes et les dés cochés.

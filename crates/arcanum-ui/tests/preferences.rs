@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use arcanum_core::{GameConfig, Scenario};
 use arcanum_i18n::{Catalog, Language};
-use arcanum_persistance::preferences::{PREFERENCES_FILE, Preferences};
+use arcanum_persistance::preferences::{AiSpeed, PREFERENCES_FILE, Preferences};
 use arcanum_ui::{
     ClientSession, Command, GameSession, KEY_BINDINGS, KeyModifier, LanguageChoices, MenuBar,
     MenuItem, PreferencesWindow, Shortcut, WindowRequest, catalog_or_empty, choose_config_dir,
@@ -693,6 +693,33 @@ fn preferences_window_blocks_game_keys() {
     assert_eq!(client.take_window_requests(), [WindowRequest::Close]);
     client.shortcut(Shortcut::Preferences);
     assert!(client.preferences_window(&catalog).is_none());
+}
+
+#[test]
+fn ai_speed_preference() {
+    // Spec #200 C28 : « Vitesse de l'ordinateur » dans « Affichage », trois choix, Normale par
+    // défaut ; le choix est enregistré tout de suite.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = in_game(dir.path());
+    client.command(Command::OpenPreferences);
+    let shown = window(&client, &catalog);
+    assert_eq!(shown.ai_speed_label, "Vitesse de l'ordinateur");
+    let speeds: Vec<(&str, bool)> = shown
+        .ai_speeds
+        .iter()
+        .map(|option| (option.label.as_str(), option.checked))
+        .collect();
+    assert_eq!(
+        speeds,
+        [("Lente", false), ("Normale", true), ("Rapide", false)]
+    );
+    assert_eq!(shown.ai_speeds[2].command, Command::SetAiSpeed(AiSpeed::Fast));
+
+    client.command(Command::SetAiSpeed(AiSpeed::Fast));
+    assert_eq!(client.preferences().ai_speed, AiSpeed::Fast);
+    assert!(window(&client, &catalog).ai_speeds[2].checked);
+    assert!(file_text(dir.path()).contains(r#""ai_speed": "Fast""#));
 }
 
 #[test]

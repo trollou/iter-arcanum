@@ -149,6 +149,14 @@ pub struct LanguageOption {
     pub command: Command,
 }
 
+/// Spec #200 (C28) : un choix de la vitesse de l'ordinateur, « Lente », « Normale », « Rapide ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiSpeedOption {
+    pub label: String,
+    pub checked: bool,
+    pub command: Command,
+}
+
 /// Un curseur de volume de la section « Son » (spec 081, C23).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct VolumeSlider {
@@ -219,6 +227,9 @@ pub struct PreferencesWindow {
     pub display_label: String,
     pub animations_label: String,
     pub animations: bool,
+    /// Spec #200 (C28) : « Vitesse de l'ordinateur » et ses trois choix, sous « Animations ».
+    pub ai_speed_label: String,
+    pub ai_speeds: Vec<AiSpeedOption>,
     /// Spec 081 : « Son » et ses quatre curseurs (C23).
     pub sound_label: String,
     pub volumes: Vec<VolumeSlider>,
@@ -267,6 +278,8 @@ pub fn preferences_window(
         display_label: catalog.text("preferences.display"),
         animations_label: catalog.text("preferences.animations"),
         animations: preferences.animations,
+        ai_speed_label: String::new(),
+        ai_speeds: Vec::new(),
         sound_label: catalog.text("preferences.sound"),
         volumes: volume_sliders(preferences, catalog),
         no_audio: (!audio_output).then(|| catalog.text("preferences.no_audio")),

@@ -19,7 +19,8 @@
   },
   "hand": {
     "empty": "Aucune carte en main",
-    "title": "Main"
+    "title": "Main",
+    "title_of": "Main de {name} : {count} carte(s)"
   },
   "deck": {
     "count": "Deck : {count} carte(s)"
@@ -1106,7 +1107,8 @@
     "modifiers": "Effets en cours",
     "modifier_line": "{source} : {effect}",
     "line_destroying": "{card} : {effect}, {discarded} détruite",
-    "repeated": "{target} {times} fois ({effect}), détruite"
+    "repeated": "{target} {times} fois ({effect}), détruite",
+    "title_of": "Zone de jeu de {name}"
   },
   "discard": {
     "count": "Défausse : {count} carte(s)",
@@ -1123,7 +1125,8 @@
   "player": {
     "default_name": "Joueur {n}",
     "name_hero": "{name} · {hero}",
-    "name_with_hero": "{name} ({hero})"
+    "name_with_hero": "{name} ({hero})",
+    "default_ai_name": "Ordinateur {n}"
   },
   "hand_over": {
     "title": "{name}, à vous de jouer",
@@ -1142,7 +1145,8 @@
     "last_turn_played": "Dernier tour joué",
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
     "flipped": "Défense complète : passe son prochain tour",
-    "flipped_assault": "Assaut coopératif : passe son prochain tour"
+    "flipped_assault": "Assaut coopératif : passe son prochain tour",
+    "ai": "Ordinateur, niveau {level}"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
@@ -1551,7 +1555,12 @@
     "recap_players": "{scenario} · {count} joueurs",
     "recap_players_cooperative": "{scenario} · {count} joueurs · assaut coopératif",
     "hero_taken": "Pris par {name}",
-    "player_chip": "{n} {name} : {hero}"
+    "player_chip": "{n} {name} : {hero}",
+    "seat_human": "Humain",
+    "seat_ai": "Ordinateur",
+    "ai_level": "Niveau",
+    "one_human": "Il faut au moins un joueur humain.",
+    "recap_players_ai": "{scenario} · {count} joueurs, dont {ai} ordinateur(s)"
   },
   "panel": {
     "level": "Niveau {level}",
@@ -1964,7 +1973,11 @@
     "volume_effects": "Effets sonores",
     "volume_value": "{percent} %",
     "no_audio": "Aucune sortie audio : le jeu reste muet.",
-    "close": "Fermer"
+    "close": "Fermer",
+    "ai_speed": "Vitesse de l'ordinateur",
+    "ai_speed_slow": "Lente",
+    "ai_speed_normal": "Normale",
+    "ai_speed_fast": "Rapide"
   },
   "quit": {
     "confirm": {
@@ -2610,5 +2623,12 @@
     },
     "fewer": "−",
     "more": "+"
+  },
+  "ai": {
+    "level": {
+      "random": "Hasard"
+    },
+    "thinking": "{name} réfléchit…",
+    "hurry": "Accélérer"
   }
 }

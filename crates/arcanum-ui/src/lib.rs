@@ -112,6 +112,7 @@ pub use menu_bar::{
     MenuBar, MenuEntry, MenuItem, MenuState, TurnProgress, TurnStep, TurnStepState, menu_bar,
 };
 pub use new_game::{
+    AiLevelOption, SeatButtons, SeatChoice, SeatToggle, ai_seed, name_ai_seats,
     CooperativeAssaultOption, DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed,
     MAX_PLAYERS, NAME_MAX_CHARS, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
     NewGameStep, OptionsSheet, OwnCardSheet, PlayerChip, PlayerCountButton, PlayerEntry, PlayerRow,
@@ -121,7 +122,7 @@ pub use new_game::{
     sheet_keys_of_scenario_several, tutorial_applies,
 };
 pub use preferences::{
-    CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow, VolumeSlider,
+    AiSpeedOption, CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow, VolumeSlider,
     choose_config_dir, launch_preferences, preferences_window, user_config_dir, volume_value_label,
 };
 pub use saves::{
@@ -129,7 +130,7 @@ pub use saves::{
     save_stem, saved_at, user_data_dir,
 };
 pub use screen::{
-    AbilityButton, ActionButton, AltarWindow, AnnouncePrompt, ArtifactPlay, AttendanceOption,
+    AbilityButton, ActionButton, AiBanner, AltarWindow, AnnouncePrompt, ArtifactPlay, AttendanceOption,
     AttendanceWindow, BannerTag, BoardActionButton, BoardActionKind, BoostChoice, Button,
     CardChoiceWindow, CardInfo, CastChoice, CastDestination, CastPicks, CellMark, Clock,
     CombatChoice, CombatScreen, Command, CooperativeBanner, CooperativeDraft, CooperativeInvite,

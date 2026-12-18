@@ -337,6 +337,13 @@ pub struct GameScreen {
     pub cooperative_proposal: Option<ProposalWindow>,
     /// Spec #197 (C38) : le panneau de l'assaut en cours.
     pub cooperative_panel: Option<CooperativePanel>,
+    /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté ; rempli par la session.
+    pub shown_player: arcanum_core::PlayerId,
+    /// Spec #200 (C12) : la main masquée du joueur montré, en nombre de cartes ; la main est
+    /// alors vide.
+    pub hidden_hand: Option<usize>,
+    /// Spec #200 (C20, C22) : « réfléchit… » et « Accélérer » ; rempli par la session.
+    pub ai_banner: Option<AiBanner>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -876,6 +883,9 @@ pub fn game_screen(
         cooperative: cooperative_banner(view, legal_actions, catalog),
         cooperative_proposal: proposal_window(view, legal_actions, mode, catalog),
         cooperative_panel: cooperative_panel(view, catalog),
+        shown_player: view.player,
+        hidden_hand: None,
+        ai_banner: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

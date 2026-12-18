@@ -2,8 +2,8 @@
 //! avec la liste à gauche et la fiche à droite, calculé sans egui.
 
 use arcanum_core::{
-    BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule, GameConfig, Hero,
-    PlayerCount, Scenario, ScenarioId,
+    AiLevel, BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule, GameConfig,
+    Hero, PlayerCount, Scenario, ScenarioId,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -45,21 +45,47 @@ pub const MAX_PLAYERS: usize = 4;
 /// Spec #192 (C10) : un nom a 20 caractères au plus.
 pub const NAME_MAX_CHARS: usize = 20;
 
-/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros.
+/// Spec #200 : un siège de l'étape Joueurs, humain (par défaut) ou ordinateur et son niveau.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SeatChoice {
+    #[default]
+    Human,
+    Ai(AiLevel),
+}
+
+/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros ; spec #200 : son
+/// siège.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerEntry {
     pub name: String,
     pub hero: Hero,
+    pub seat: SeatChoice,
 }
 
 impl PlayerEntry {
-    /// Un joueur sans nom.
+    /// Un joueur humain sans nom.
     pub fn new(hero: Hero) -> Self {
         Self {
             name: String::new(),
             hero,
+            seat: SeatChoice::Human,
         }
     }
+}
+
+/// Spec #200 (C27) : la graine du siège automatique `index`, tirée de la graine de la partie et
+/// de sa place : même graine de partie, mêmes sièges, même partie jouée par l'ordinateur.
+/// Formule fixe (celle de l'essai de faisabilité) : `10 × graine + place`, sans débordement.
+pub fn ai_seed(game_seed: u64, index: usize) -> u64 {
+    let _ = (game_seed, index);
+    todo!()
+}
+
+/// Spec #200 (C25, C29) : un ordinateur sans nom prend « Ordinateur n » (sa place), écrit dans la
+/// configuration au lancement, pour qu'il soit inscrit sous ce nom.
+pub fn name_ai_seats(config: &mut GameConfig, catalog: &Catalog) {
+    let _ = (config, catalog);
+    todo!()
 }
 
 /// Ce que le joueur a coché et saisi.
@@ -409,9 +435,44 @@ pub struct PlayerCountButton {
 pub struct PlayerRow {
     pub index: usize,
     pub label: String,
-    /// « Joueur 2 », en indication dans le champ vide.
+    /// « Joueur 2 », en indication dans le champ vide ; « Ordinateur 2 » pour un ordinateur
+    /// (spec #200, C26).
     pub hint: String,
     pub name: String,
+    /// Spec #200 (C26, L1) : « Humain », « Ordinateur » et le niveau ; absent quand le scénario
+    /// impose un joueur.
+    pub seat: Option<SeatButtons>,
+}
+
+/// Spec #200 (C26, L2) : un bouton bascule du siège.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatToggle {
+    pub label: String,
+    pub selected: bool,
+    pub enabled: bool,
+    /// « Il faut au moins un joueur humain. », sur « Ordinateur » grisé (L2).
+    pub tooltip: Option<String>,
+    pub command: Command,
+}
+
+/// Spec #200 (C26) : un niveau de la liste « Niveau ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiLevelOption {
+    pub label: String,
+    pub selected: bool,
+    pub command: Command,
+}
+
+/// Spec #200 (C26) : sous le nom, « Humain » et « Ordinateur » ; pour un ordinateur, la liste
+/// « Niveau ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatButtons {
+    pub human: SeatToggle,
+    pub ai: SeatToggle,
+    /// « Niveau ».
+    pub level_label: String,
+    /// Les niveaux, pour un ordinateur ; vide pour un humain.
+    pub levels: Vec<AiLevelOption>,
 }
 
 /// Spec #192 : l'étape Joueurs (C7, C8, L1).
@@ -664,6 +725,7 @@ fn players_step(form: &NewGameForm, catalog: &Catalog) -> PlayersStep {
                     label: catalog.format("new_game.player_name", &[("n", &n)]),
                     hint: catalog.format("player.default_name", &[("n", &n)]),
                     name: player.name.clone(),
+                    seat: None,
                 }
             })
             .collect(),
@@ -946,6 +1008,7 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
                 .map(|(index, &hero)| PlayerEntry {
                     name: config.player_names.get(index).cloned().unwrap_or_default(),
                     hero,
+                    seat: SeatChoice::Human,
                 })
                 .collect()
         },

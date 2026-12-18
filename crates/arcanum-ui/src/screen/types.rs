@@ -138,6 +138,10 @@ pub enum Command {
     SetPlayerCount(usize),
     /// Spec #192 : l'étape Héros choisit le héros de ce joueur (indice dans le formulaire).
     SelectPlayer(usize),
+    /// Spec #200 (C26, L2) : étape Joueurs, le siège de ce joueur devient humain ou ordinateur.
+    SetSeat(usize, crate::SeatChoice),
+    /// Spec #200 (C26) : le niveau du siège automatique de ce joueur.
+    SetAiLevel(usize, arcanum_core::AiLevel),
     /// Cocher ce héros dans la fenêtre de nouvelle partie.
     ChooseHero(arcanum_core::Hero),
     /// Cocher ce scénario.
@@ -226,6 +230,8 @@ pub enum Command {
     SetFullscreenAtLaunch(bool),
     /// Spec #5 : cocher ou décocher « Animations ».
     SetAnimations(bool),
+    /// Spec #200 (C28) : la vitesse de l'ordinateur.
+    SetAiSpeed(arcanum_persistance::preferences::AiSpeed),
     /// Spec 081 : changer un volume pour la session pendant qu'on glisse le curseur, sans écrire
     /// le fichier ; le premier changement d'un glissé demande l'échantillon de ce type de son.
     SetVolume(arcanum_audio::SoundCategory, u8),
@@ -950,12 +956,24 @@ pub struct TurnOrderCard {
     pub reputation: Option<String>,
     /// « Main 5 · Deck 11 · Défausse 0 », pour un joueur.
     pub cards: Option<String>,
+    /// Spec #200 (C25) : « Ordinateur, niveau Hasard », pour un ordinateur.
+    pub seat: Option<String>,
     /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
     pub last_turn_played: Option<String>,
     /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».
     pub flipped: Option<String>,
-    /// Le joueur de l'écran : liseré à la couleur d'accent.
+    /// Le joueur de l'écran : liseré à la couleur d'accent ; spec #200 (C25) : l'ordinateur qui
+    /// décide.
     pub current: bool,
+}
+
+/// Spec #200 (C20, C22) : la barre d'action pendant une décision de l'ordinateur.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiBanner {
+    /// « Ordinateur 2 réfléchit… », tant qu'il n'a pas répondu.
+    pub thinking: Option<String>,
+    /// « Accélérer » (Espace), pendant son tour.
+    pub hurry: Option<Button>,
 }
 
 /// Portrait du héros dans le panneau latéral (spec 065) : sa figurine (spec 075) et son nom.
