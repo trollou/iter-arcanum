@@ -78,7 +78,10 @@ fn long_night_choice_is_offered_only_for_an_open_stopped_draw() {
     for seed in 1..=15 {
         answered += play_checking_long_night(seed);
     }
-    assert!(answered > 0, "les graines doivent arrêter au moins une pioche");
+    assert!(
+        answered > 0,
+        "les graines doivent arrêter au moins une pioche"
+    );
 }
 
 /// Joue une partie à quatre joueurs au hasard ; rend le nombre de pioches arrêtées répondues.
