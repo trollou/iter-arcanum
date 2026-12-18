@@ -23,6 +23,8 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
+| — | Pause de fin de tour : après le tour d'un ordinateur, l'écran reste sur son côté jusqu'à « Suivant » ; préférence « Pause après chaque tour de l'ordinateur » | `GameSession::ai_pause`, `Preferences::ai_turn_pause` (spec #313) |
+| — | Tour précédent (d'un autre joueur) : son dernier tour terminé, cartes jouées et faits ; à ne pas confondre avec « Dernier tour » (fin de la manche annoncée) | `TurnRecord`, `OpponentView::previous_turn` (spec #313) |
 | — | Arène : outil en ligne de commande qui fait jouer des sièges automatiques entre eux en série (à ne pas confondre avec le décor de tests `crates/arcanum-core/tests/arene/`) | `arcanum_players::arena`, exécutable `arena` (spec #299) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
