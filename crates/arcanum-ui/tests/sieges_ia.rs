@@ -902,7 +902,8 @@ fn start_passes_seats() {
     assert_ne!(ai_seed(13, 1), ai_seed(12, 1));
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").recap,
-        "Conquête éclair · 3 joueurs, dont 1 ordinateur(s)"
+        // Issue #310 : l'assaut coopératif, coché par défaut, reste mentionné.
+        "Conquête éclair · 3 joueurs, dont 1 ordinateur(s) · assaut coopératif"
     );
     // Tous humains : la configuration garde ses sièges vides (format d'avant).
     client.command(Command::SetSeat(1, SeatChoice::Human));

@@ -911,9 +911,16 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
             .iter()
             .filter(|player| player.seat != SeatChoice::Human)
             .count();
+        let cooperative = cooperative_assault_offered(form) && form.cooperative_assault;
         if ai > 0 {
+            // Issue #310 : l'assaut coopératif se dit aussi avec un ordinateur à la table.
+            let key = if cooperative {
+                "new_game.recap_players_ai_cooperative"
+            } else {
+                "new_game.recap_players_ai"
+            };
             return catalog.format(
-                "new_game.recap_players_ai",
+                key,
                 &[
                     ("scenario", &catalog.text(form.scenario.label_key())),
                     ("count", &active_players(form).len().to_string()),
@@ -921,7 +928,7 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
                 ],
             );
         }
-        let key = if cooperative_assault_offered(form) && form.cooperative_assault {
+        let key = if cooperative {
             "new_game.recap_players_cooperative"
         } else {
             "new_game.recap_players"

@@ -1560,7 +1560,8 @@
     "seat_ai": "Computer",
     "ai_level": "Level",
     "one_human": "At least one human player is needed.",
-    "recap_players_ai": "{scenario} · {count} players, {ai} computer(s)"
+    "recap_players_ai": "{scenario} · {count} players, {ai} computer(s)",
+    "recap_players_ai_cooperative": "{scenario} · {count} players, {ai} computer(s) · cooperative assault"
   },
   "panel": {
     "level": "Level {level}",

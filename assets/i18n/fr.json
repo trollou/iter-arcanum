@@ -1560,7 +1560,8 @@
     "seat_ai": "Ordinateur",
     "ai_level": "Niveau",
     "one_human": "Il faut au moins un joueur humain.",
-    "recap_players_ai": "{scenario} · {count} joueurs, dont {ai} ordinateur(s)"
+    "recap_players_ai": "{scenario} · {count} joueurs, dont {ai} ordinateur(s)",
+    "recap_players_ai_cooperative": "{scenario} · {count} joueurs, dont {ai} ordinateur(s) · assaut coopératif"
   },
   "panel": {
     "level": "Niveau {level}",
