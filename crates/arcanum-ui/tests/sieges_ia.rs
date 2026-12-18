@@ -23,6 +23,8 @@ use arcanum_ui::{
 mod duel;
 mod partie_duel;
 
+mod animations_ia;
+
 const LEA: PlayerId = PlayerId(0);
 const AI: PlayerId = PlayerId(1);
 

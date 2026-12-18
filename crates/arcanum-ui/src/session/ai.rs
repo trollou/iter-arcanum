@@ -214,6 +214,22 @@ impl GameSession {
             .sum()
     }
 
+    /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
+    pub fn with_ai_pace(mut self, pace: crate::AiPace) -> Self {
+        self.set_ai_pace(pace);
+        self
+    }
+
+    /// Spec #200 (C19) : change la préférence « Animations » ou la vitesse de l'ordinateur.
+    pub fn set_ai_pace(&mut self, pace: crate::AiPace) {
+        self.ai_pace = pace;
+    }
+
+    /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.
+    pub fn ai_move(&self) -> Option<&crate::AiMoveRecord> {
+        self.ai_move.as_ref()
+    }
+
     /// Spec #200 (C14) : le temps qui reste avant que l'ordinateur joue son coup suivant, pour
     /// laisser finir les animations du précédent.
     pub fn ai_hold(&self) -> Duration {

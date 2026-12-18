@@ -105,6 +105,13 @@ pub struct GameSession {
     hurried: Option<PlayerId>,
     /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
     ai_waiting: Duration,
+    /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
+    ai_pace: crate::AiPace,
+    /// Spec #200 (C15 à C18) : son côté public avant son coup en cours.
+    ai_before: Option<arcanum_core::OpponentView>,
+    /// Spec #200 (C15 à C19) : les animations de son dernier coup.
+    ai_move: Option<crate::AiMoveRecord>,
+    ai_move_count: u64,
     /// Spec #200 (C11) : le dernier humain montré, joueur de l'écran pendant que l'ordinateur
     /// décide.
     last_human: PlayerId,
@@ -209,6 +216,10 @@ impl GameSession {
             ai_hold: Duration::ZERO,
             hurried: None,
             ai_waiting: Duration::ZERO,
+            ai_pace: crate::AiPace::default(),
+            ai_before: None,
+            ai_move: None,
+            ai_move_count: 0,
             last_human: PlayerId::SOLO,
             revealed: None,
             phase: Phase::Playing,
@@ -764,6 +775,8 @@ impl GameSession {
                 self.ai_gate = resumed.gate;
                 self.ai_hold = Duration::ZERO;
                 self.hurried = None;
+                self.ai_before = None;
+                self.ai_move = None;
                 self.revealed = None;
                 self.game_id = resumed.game_id;
                 self.played = Duration::from_secs(resumed.played_seconds);

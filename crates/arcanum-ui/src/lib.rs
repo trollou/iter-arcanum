@@ -2,6 +2,7 @@
 //! Tout ce qui se teste sans fenêtre est ici ; `main.rs` ne fait que lancer eframe.
 
 mod about;
+mod ai_animation;
 mod app;
 mod assets;
 mod board;
@@ -35,6 +36,10 @@ mod tutorial;
 pub use about::{
     AboutWindow, REPOSITORY_URL, SOUND_CREDITS_FILE, about_window, build_version_label,
     short_commit, version_label,
+};
+pub use ai_animation::{
+    AI_CARD_FLIGHT, AI_DEPARTURE, AI_PULSE, AI_WALK_STEP, AI_WOUND_STAGGER, AiAnimation,
+    AiAnimationKind, AiMoveRecord, AiPace, GainTarget, ai_animations_end, ai_move_animations,
 };
 pub use app::{IterArcanumApp, apply_theme};
 pub use assets::{
