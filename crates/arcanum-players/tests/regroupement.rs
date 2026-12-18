@@ -340,7 +340,11 @@ fn set_dice_grouped_by_color() {
             .expect("un choix par couleur")
     };
     assert_eq!(view.source[usize::from(chosen(BasicColor::Blue).die)], BLUE);
-    assert_eq!(chosen(BasicColor::Green).die, 1, "le dé noir, inutilisable de jour");
+    assert_eq!(
+        chosen(BasicColor::Green).die,
+        1,
+        "le dé noir, inutilisable de jour"
+    );
     assert!(
         groups
             .iter()
@@ -459,7 +463,7 @@ fn glade_always_throws_wound() {
         .find(|a| discard_of(a).is_empty())
         .expect("fin ordinaire");
     assert_eq!(glade_of(ordinary), Some(WoundPile::Hand));
-    assert!(kept.iter().all(|a| glade_of(a).is_some()), "{kept:?}");
+    assert_best_glade(&state, &kept);
 
     let discarded = apply(
         at_glade,
@@ -470,12 +474,33 @@ fn glade_always_throws_wound() {
     );
     let state = done(&discarded, sideways(card(March, 1)));
     let kept = kept_end_turns(&state);
-    assert!(!kept.is_empty());
-    assert!(
-        kept.iter()
-            .all(|a| glade_of(a) == Some(WoundPile::DiscardPile)),
-        "{kept:?}"
-    );
+    let ordinary = kept
+        .iter()
+        .find(|a| discard_of(a).is_empty())
+        .expect("fin ordinaire");
+    assert_eq!(glade_of(ordinary), Some(WoundPile::DiscardPile));
+    assert_best_glade(&state, &kept);
+}
+
+/// Chaque fin gardée jette la Blessure si une fin légale de même défausse le permet : de la main
+/// d'abord, sinon de la défausse.
+fn assert_best_glade(state: &GameState, kept: &[Action]) {
+    let rank = |glade: Option<WoundPile>| match glade {
+        Some(WoundPile::Hand) => 0,
+        Some(WoundPile::DiscardPile) => 1,
+        None => 2,
+    };
+    let legal = legal_actions(state, SOLO);
+    for action in kept {
+        let best = legal
+            .iter()
+            .filter(|other| {
+                matches!(other, Action::EndTurn { .. }) && discard_of(other) == discard_of(action)
+            })
+            .map(|other| rank(glade_of(other)))
+            .min();
+        assert_eq!(best, Some(rank(glade_of(action))), "{action:?}");
+    }
 }
 
 // C15 — spec 052 : Temporisation jouée, chaque fin gardée l'est deux fois.
@@ -527,10 +552,7 @@ fn crystal_joy_reclaims_least_useful() {
         &with_crystal(BasicColor::Blue),
         play(joy, strong_play(ManaPayment::Crystal, [None; 2])),
     );
-    assert_eq!(
-        reclaims(&kept_end_turns(&strong)),
-        [None, Some(wound(1))]
-    );
+    assert_eq!(reclaims(&kept_end_turns(&strong)), [None, Some(wound(1))]);
     let paid_basic = CardPlay::Basic {
         option: 0,
         discard: None,
@@ -568,7 +590,12 @@ fn unspent_healing_prunes_turn_end() {
         on: arcanum_core::HealingTarget::Wound,
     };
     let challenge = Action::Challenge { enemy: ORCS_2 };
-    let legal = [end(&[]), challenge.clone(), heal, Action::MoveHero { to: PLAIN_W }];
+    let legal = [
+        end(&[]),
+        challenge.clone(),
+        heal,
+        Action::MoveHero { to: PLAIN_W },
+    ];
     assert_eq!(representatives(&group_actions(&view, &legal)), [2, 3]);
     let healed = [end(&[]), challenge];
     assert_eq!(group_actions(&view, &healed).len(), 2);
@@ -717,7 +744,11 @@ fn random_player_draws_among_groups() {
     for _ in 0..200 {
         player.request(&view, &legal);
         let pick = player.poll().expect("réponse");
-        assert!(!matches!(legal[pick], Action::EndTurn { .. }), "{:?}", legal[pick]);
+        assert!(
+            !matches!(legal[pick], Action::EndTurn { .. }),
+            "{:?}",
+            legal[pick]
+        );
     }
     let ends: Vec<Action> = legal
         .iter()

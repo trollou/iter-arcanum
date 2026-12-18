@@ -343,3 +343,18 @@ Aucune.
   refus d'une unité gratuite, fin de l'assignation d'un duel avec des dégâts assignables ; l'ordre des coups est laissé à
   #303.
 - **D9 — Débrayage** (revue) : `GroupingRules` coupe la règle de défausse et celle des dés posés (C16g).
+
+## Notes d'implémentation (fil de code, 2026-12-18)
+
+- `Action` dérive `Hash` (seul changement d'`arcanum-core`, sans effet sur le moteur) : la forme canonique sert de
+  clé d'une table, au lieu de comparaisons deux à deux.
+- C1 et C16h jouent Marche de côté pour l'**Influence** : de côté Mouvement, la règle D8 l'écarte sous Marche de base
+  (C16d), ce qui contredisait C1 telle qu'écrite avant D8.
+- C6 : « chaque action légale autre qu'une `EndTurn` est dans exactement un choix » devient « … autre qu'une action
+  que la règle du soin ou D8 peut écarter », pour la même raison.
+- C14 : « la fin gardée jette la Blessure » se lit « si une fin légale de même défausse le permet » (le repos qui
+  défausse la seule Blessure de la main ne peut plus rien jeter).
+- Mesures (profil release, arène `--scenario all --level random --games 5 --seed 1`, 35 779 décisions) : la plus grande
+  décision (1 045 actions légales) est regroupée en 253 µs ; aucune anomalie ; choix regroupés au plus 94. En debug, la
+  série courte passe de 2,5 s à 4-5 s : le regroupement n'y coûte que 60 ms, le reste vient des parties jouées, plus
+  longues (la règle de défausse garde la main, le deck s'épuise moins vite : Conquête éclair à 3, 1 771 décisions).

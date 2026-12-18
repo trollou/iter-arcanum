@@ -163,6 +163,10 @@ pub(super) fn build_report(
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
             let thinking: u64 = all.clone().map(|r| r.thinking_us).sum();
+            let legal: u64 = all.clone().map(|r| r.legal_total).sum();
+            let choices: u64 = all.clone().map(|r| r.choices_total).sum();
+            let per_decision =
+                |total: u64| (decisions > 0).then(|| total as f64 / decisions as f64);
             SeatStats {
                 level: spec.name(),
                 win_rate: (!wins.is_empty())
@@ -172,11 +176,11 @@ pub(super) fn build_report(
                 mean_score,
                 sd_score,
                 mean_thinking_us: (decisions > 0).then(|| thinking as f64 / decisions as f64),
-                max_thinking_us: all.map(|r| r.max_thinking_us).max().unwrap_or(0),
-                mean_legal: None,
-                max_legal: 0,
-                mean_choices: None,
-                max_choices: 0,
+                max_thinking_us: all.clone().map(|r| r.max_thinking_us).max().unwrap_or(0),
+                mean_legal: per_decision(legal),
+                max_legal: all.clone().map(|r| r.legal_max).max().unwrap_or(0),
+                mean_choices: per_decision(choices),
+                max_choices: all.map(|r| r.choices_max).max().unwrap_or(0),
             }
         })
         .collect();
@@ -252,6 +256,14 @@ pub fn summary(report: &ArenaReport) -> String {
             or_dash(seat.mean_score, |v| format!("{v:.1}")),
             or_dash(seat.sd_score, |v| format!("{v:.1}")),
             or_dash(seat.mean_thinking_us, |v| format!("{:.2}", v / 1000.0)),
+        ));
+        // Spec #300 (D7).
+        lines.push(format!(
+            "  choices per decision: legal {} (max {}), grouped {} (max {})",
+            or_dash(seat.mean_legal, |v| format!("{v:.1}")),
+            seat.max_legal,
+            or_dash(seat.mean_choices, |v| format!("{v:.1}")),
+            seat.max_choices,
         ));
     }
     lines.push(format!(

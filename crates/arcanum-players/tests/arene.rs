@@ -9,11 +9,11 @@ use arcanum_core::{
     Seat, StepOutcome, final_score, final_standings,
 };
 use arcanum_players::ai_player;
-use arcanum_players::grouping::group_actions;
 use arcanum_players::arena::{
     self, ArenaConfig, ArenaReport, GameOutcome, SeatSpec, TraceConfig, TraceGames,
     check_legal_actions, check_replay, game_config, replay_command, summary,
 };
+use arcanum_players::grouping::group_actions;
 
 fn random(n: usize) -> Vec<SeatSpec> {
     vec![SeatSpec::Level(AiLevel::Random); n]
@@ -719,8 +719,8 @@ fn grouping_invariants_hold_over_short_series() {
                     seen[member] += 1;
                 }
                 let debug = format!("{:?}", legal[group.representative]);
-                let set_dice = debug.contains("set_dice: [Some")
-                    || debug.contains("set_dice: [None, Some");
+                let set_dice =
+                    debug.contains("set_dice: [Some") || debug.contains("set_dice: [None, Some");
                 if !set_dice {
                     assert_eq!(group.representative, group.members[0], "{group:?}");
                 }
@@ -742,10 +742,9 @@ fn grouping_invariants_hold_over_short_series() {
                 .any(|a| matches!(a, Action::SpendHealing { .. }));
             if !healing && legal.iter().any(|a| matches!(a, Action::EndTurn { .. })) {
                 assert!(
-                    groups.iter().any(|g| matches!(
-                        legal[g.representative],
-                        Action::EndTurn { .. }
-                    )),
+                    groups
+                        .iter()
+                        .any(|g| matches!(legal[g.representative], Action::EndTurn { .. })),
                     "aucune fin de tour gardée parmi {legal:?}"
                 );
             }
@@ -766,7 +765,11 @@ fn report_measures_choice_sizes() {
         }
     }
     for (index, stats) in report.seats.iter().enumerate() {
-        let legal: u64 = report.games.iter().map(|g| g.seats[index].legal_total).sum();
+        let legal: u64 = report
+            .games
+            .iter()
+            .map(|g| g.seats[index].legal_total)
+            .sum();
         let decisions: u64 = report
             .games
             .iter()

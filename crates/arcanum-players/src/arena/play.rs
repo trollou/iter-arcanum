@@ -17,6 +17,7 @@ use rand_chacha::ChaCha8Rng;
 
 use super::report::{build_report, game_line};
 use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
+use crate::grouping::group_actions;
 use crate::{ai_player, ai_seed};
 
 /// Sépare le tirage des héros de toute autre graine tirée de la graine de partie (D3, ADR 0007).
@@ -127,18 +128,37 @@ pub fn game_config(config: &ArenaConfig, game: u64) -> GameConfig {
     }
 }
 
-/// Les temps de réflexion d'un siège, décision par décision, en microsecondes.
-type Timings = Arc<Mutex<Vec<u64>>>;
+/// Une décision d'un siège : son temps de réflexion en microsecondes, ses actions légales et ses
+/// choix regroupés (spec #300, D7).
+#[derive(Clone, Copy, Debug, Default)]
+struct Measure {
+    thinking_us: u64,
+    legal: u64,
+    choices: u64,
+}
 
-/// Un joueur chronométré : le temps passé dans `request` et `poll` jusqu'à la réponse.
+/// Les mesures d'un siège, décision par décision.
+type Timings = Arc<Mutex<Vec<Measure>>>;
+
+/// Un joueur chronométré : le temps passé dans `request` et `poll` jusqu'à la réponse. Les
+/// actions légales et les choix regroupés sont comptés hors de ce temps (spec #300, C18).
 struct Timed {
     inner: Box<dyn Player + Send>,
     spent: u128,
+    sizes: (u64, u64),
     timings: Timings,
+}
+
+fn count(n: usize) -> u64 {
+    u64::try_from(n).unwrap_or(u64::MAX)
 }
 
 impl Player for Timed {
     fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.sizes = (
+            count(legal_actions.len()),
+            count(group_actions(view, legal_actions).len()),
+        );
         let start = Instant::now();
         self.inner.request(view, legal_actions);
         self.spent = start.elapsed().as_micros();
@@ -150,7 +170,11 @@ impl Player for Timed {
         self.spent += start.elapsed().as_micros();
         if answer.is_some() {
             if let Ok(mut timings) = self.timings.lock() {
-                timings.push(u64::try_from(self.spent).unwrap_or(u64::MAX));
+                timings.push(Measure {
+                    thinking_us: u64::try_from(self.spent).unwrap_or(u64::MAX),
+                    legal: self.sizes.0,
+                    choices: self.sizes.1,
+                });
             }
             self.spent = 0;
         }
@@ -186,6 +210,7 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
             Box::new(Timed {
                 inner,
                 spent: 0,
+                sizes: (0, 0),
                 timings: Arc::clone(timings),
             }) as Box<dyn Player>
         })
@@ -201,7 +226,7 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
         Ok(outcome) => outcome,
         Err(payload) => GameOutcome::Panic(panic_message(payload.as_ref())),
     };
-    let timings: Vec<Vec<u64>> = timings
+    let timings: Vec<Vec<Measure>> = timings
         .iter()
         .map(|t| t.lock().map(|t| t.clone()).unwrap_or_default())
         .collect();
@@ -278,7 +303,7 @@ fn measure(
     outcome: GameOutcome,
     scenario: &Scenario,
     runner: Option<&GameRunner>,
-    timings: &[Vec<u64>],
+    timings: &[Vec<Measure>],
 ) -> GameReport {
     let finished = outcome == GameOutcome::Finished;
     let state = runner.map(GameRunner::state);
@@ -307,12 +332,12 @@ fn measure(
                 score,
                 turns: u32::try_from(turns).unwrap_or(u32::MAX),
                 decisions: u32::try_from(timings[index].len()).unwrap_or(u32::MAX),
-                thinking_us: timings[index].iter().sum(),
-                max_thinking_us: timings[index].iter().copied().max().unwrap_or(0),
-                legal_total: 0,
-                legal_max: 0,
-                choices_total: 0,
-                choices_max: 0,
+                thinking_us: sum(&timings[index], |m| m.thinking_us),
+                max_thinking_us: max(&timings[index], |m| m.thinking_us),
+                legal_total: sum(&timings[index], |m| m.legal),
+                legal_max: max(&timings[index], |m| m.legal),
+                choices_total: sum(&timings[index], |m| m.choices),
+                choices_max: max(&timings[index], |m| m.choices),
             }
         })
         .collect();
@@ -327,6 +352,14 @@ fn measure(
         rounds: state.map_or(0, GameState::round),
         seats,
     }
+}
+
+fn sum(measures: &[Measure], f: impl Fn(&Measure) -> u64) -> u64 {
+    measures.iter().map(f).sum()
+}
+
+fn max(measures: &[Measure], f: impl Fn(&Measure) -> u64) -> u64 {
+    measures.iter().map(f).max().unwrap_or(0)
 }
 
 /// La victoire (sans objet si le scénario n'en a pas) et le score du joueur (MKUE p. 18 à 20).
@@ -367,7 +400,7 @@ fn write_traces(
     dir: &std::path::Path,
     report: &GameReport,
     runner: &GameRunner,
-    timings: &[Vec<u64>],
+    timings: &[Vec<Measure>],
 ) {
     let path = dir.join(format!("game-{}-seed-{}.jsonl", report.game, report.seed));
     let Ok(file) = std::fs::File::create(&path) else {
@@ -381,8 +414,7 @@ fn write_traces(
         let thinking = timings
             .get(seat)
             .and_then(|t| t.get(next[seat]))
-            .copied()
-            .unwrap_or(0);
+            .map_or(0, |m| m.thinking_us);
         if let Some(index) = next.get_mut(seat) {
             *index += 1;
         }
