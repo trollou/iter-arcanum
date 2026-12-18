@@ -31,6 +31,9 @@ pub struct Preferences {
     /// Spec #200 : la vitesse des animations des coups de l'ordinateur ; absente, Normale.
     #[serde(default)]
     pub ai_speed: AiSpeed,
+    /// Spec #313 : la pause après chaque tour de l'ordinateur.
+    #[serde(default)]
+    pub ai_turn_pause: bool,
 }
 
 /// Spec #200 (D5) : la vitesse de l'ordinateur, un facteur sur la durée de ses animations.
@@ -54,6 +57,7 @@ impl Default for Preferences {
             volumes: Volumes::default(),
             animations: animations_on(),
             ai_speed: AiSpeed::default(),
+            ai_turn_pause: false,
         }
     }
 }

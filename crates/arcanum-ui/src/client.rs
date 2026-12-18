@@ -909,6 +909,7 @@ impl ClientSession {
         crate::AiPace {
             animations: self.preferences.animations,
             speed: self.preferences.ai_speed,
+            pause: self.preferences.ai_turn_pause,
         }
     }
 

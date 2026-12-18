@@ -69,7 +69,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
         reputation: other.reputation.value(),
         hand: other.hand_size,
         deck: other.deck_size,
-        discard: other.discard_size,
+        discard: other.discard.len(),
         last_turn_played: other.last_turn_played,
         flipped: other.round_order_flipped.then_some(
             other

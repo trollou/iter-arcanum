@@ -1279,6 +1279,7 @@ impl GameSession {
             }
             Command::CloseScore => self.score_closed = true,
             Command::HurryAi => self.hurry_ai(),
+            Command::EndAiPause => {}
             Command::RevealHand => {
                 if let Some(player) = self.hand_over() {
                     self.revealed = Some(player);

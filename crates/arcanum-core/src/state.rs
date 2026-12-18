@@ -210,6 +210,12 @@ pub(crate) struct PlayerState {
     pub(crate) turn_facts: Vec<TurnFact>,
     /// Spec #313 : le dernier tour terminé, pour l'écran ; aucune règle ne le lit.
     pub(crate) previous_turn: crate::TurnRecord,
+    /// Spec #313 : les cartes jouées ce tour, même sorties de la zone de jeu avant sa défausse
+    /// (Euphorie cristalline, Temporisation, Distorsion temporelle).
+    pub(crate) turn_cards: Vec<PlayedCard>,
+    /// Spec #313 : son tour fini, ses faits jusqu'au tour suivant (récompenses de la fin du
+    /// tour) vont aussi au tour précédent.
+    pub(crate) turn_closing: bool,
     /// Jetons de mana dépensés ce tour, dans l'ordre ; vidés avec les jetons à la fin du tour
     /// (spec 073).
     pub(crate) spent_mana_tokens: Vec<ManaColor>,

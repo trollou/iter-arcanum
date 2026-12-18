@@ -292,6 +292,11 @@ impl GameSession {
         self.ai_slow_motion = scale;
     }
 
+    /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours.
+    pub fn ai_pause(&self) -> Option<PlayerId> {
+        None
+    }
+
     /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.
     pub fn ai_move(&self) -> Option<&crate::AiMoveRecord> {
         self.ai_move.as_ref()

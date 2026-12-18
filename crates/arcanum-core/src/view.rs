@@ -832,7 +832,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             tactic: state.tactic(other).map(|tactic| tactic.tactic),
             hand_size: state.hand(other).len(),
             deck_size: state.deck(other).len(),
-            discard: Vec::new(),
+            discard: state.discard_pile(other).to_vec(),
             last_turn_played: state.last_turn_played(other),
             round_order_flipped: state.round_order_flipped(other),
             round_order_flip: state.round_order_flip(other),
@@ -841,7 +841,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             move_points: state.move_points(other),
             influence_points: state.influence_points(other),
             mana_tokens: state.mana_tokens(other).to_vec(),
-            previous_turn: crate::TurnRecord::default(),
+            previous_turn: state.previous_turn(other),
         })
         .collect()
 }

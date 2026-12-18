@@ -130,6 +130,8 @@ pub enum Command {
     RevealHand,
     /// Spec #200 (C20) : « Accélérer » : le reste du tour de l'ordinateur se joue sans animation.
     HurryAi,
+    /// Spec #313 (C8) : « Suivant » : termine la pause de fin de tour de l'ordinateur.
+    EndAiPause,
     /// « Score final » : rouvrir la fenêtre de fin.
     ReopenScore,
     /// « Nouvelle partie… » : ouvrir la fenêtre de nouvelle partie (spec 065).

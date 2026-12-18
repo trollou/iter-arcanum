@@ -263,3 +263,22 @@ fn ai_speed_preference() {
         assert_eq!(load(&path).expect("lecture").ai_speed, speed);
     }
 }
+
+#[test]
+fn missing_ai_turn_pause_is_on() {
+    // Spec #313, C17 : la pause après chaque tour de l'ordinateur, cochée par défaut ; absente
+    // d'un fichier plus ancien (spec #200), cochée ; enregistrée.
+    assert!(Preferences::default().ai_turn_pause);
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(PREFERENCES_FILE);
+    fs::write(&path, r#"{"version": 1, "ai_speed": "Fast"}"#).expect("fichier");
+    assert!(load(&path).expect("lecture").ai_turn_pause);
+    for pause in [false, true] {
+        let preferences = Preferences {
+            ai_turn_pause: pause,
+            ..Preferences::default()
+        };
+        save(&path, &preferences).expect("écriture");
+        assert_eq!(load(&path).expect("lecture").ai_turn_pause, pause);
+    }
+}

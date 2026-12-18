@@ -164,6 +164,12 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         .iter()
         .any(|card| card.unit().is_some());
     if let Some(p) = state.player_mut(*player) {
+        // Spec #313 : le tour précédent, avant que la zone de jeu soit défaussée.
+        p.previous_turn = crate::TurnRecord {
+            cards: std::mem::take(&mut p.turn_cards),
+            facts: p.turn_facts.clone(),
+        };
+        p.turn_closing = true;
         // MKUE p. 11, 3.b : dans l'ordre où les cartes ont été jouées.
         p.discard_pile
             .extend(p.play_area.drain(..).map(|played| played.card));

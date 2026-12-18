@@ -19,11 +19,12 @@ pub const AI_WOUND_STAGGER: Duration = Duration::from_millis(120);
 pub const AI_DEPARTURE: Duration = Duration::from_millis(800);
 
 /// Comment jouent les animations de l'ordinateur : la préférence « Animations » (spec #5) et sa
-/// vitesse (C19).
+/// vitesse (C19) ; spec #313, la pause après chacun de ses tours.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AiPace {
     pub animations: bool,
     pub speed: AiSpeed,
+    pub pause: bool,
 }
 
 impl Default for AiPace {
@@ -31,6 +32,7 @@ impl Default for AiPace {
         Self {
             animations: true,
             speed: AiSpeed::Normal,
+            pause: true,
         }
     }
 }

@@ -128,7 +128,7 @@ pub(crate) fn show_side(
     screen.discard_button = PurchaseButton {
         label: catalog.format(
             "discard.count",
-            &[("count", &other.discard_size.to_string())],
+            &[("count", &other.discard.len().to_string())],
         ),
         command: None,
         ..shown.discard_button
