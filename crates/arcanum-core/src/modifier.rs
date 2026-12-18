@@ -9,7 +9,7 @@ use crate::{
 };
 
 /// Un effet en cours : sa sorte, d'où il vient, quand il disparaît.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Modifier {
     pub kind: ModifierKind,
     pub source: ModifierSource,
@@ -18,7 +18,7 @@ pub struct Modifier {
 
 /// La règle changée, paramétrée (ADR 0008) : une carte nouvelle qui change la même règle n'ajoute
 /// que des données (`content/*.ron`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 pub enum ModifierKind {
     /// Coût de déplacement des terrains visés (MKUE p. 7, 7.a).
     TerrainCost {
@@ -197,7 +197,7 @@ impl ModifierKind {
 }
 
 /// Ce qui change un ennemi du combat jusqu'à la fin du combat (ADR 0008, spec 053).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 pub enum EnemyModifierKind {
     /// L'armure baisse de `by`, jamais sous `min` (Bouclier de glace, Glaceurs d'Amotep).
     ArmorReduction { by: u8, min: u8 },
@@ -212,7 +212,7 @@ pub enum EnemyModifierKind {
 }
 
 /// Un modificateur d'ennemi : sa sorte et d'où il vient.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct EnemyModifier {
     pub kind: EnemyModifierKind,
     pub source: ModifierSource,
@@ -220,7 +220,7 @@ pub struct EnemyModifier {
 
 /// Les terrains visés par un `TerrainCost` : tous, ou une liste (gardée en masque de bits pour que
 /// la sorte reste `Copy`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 #[serde(from = "TerrainsText")]
 pub struct Terrains(u16);
 
@@ -273,7 +273,7 @@ impl Terrains {
 }
 
 /// Changement du coût d'un terrain.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 pub enum TerrainChange {
     /// Moins `by`, sans descendre sous `min` ; un coût déjà sous `min` ne remonte pas.
     Reduce { by: u8, min: u8 },
@@ -298,14 +298,14 @@ impl TerrainChange {
 }
 
 /// La réserve de points dépensée par une conversion.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 pub enum PointPool {
     Move,
     Influence,
 }
 
 /// Ce que donne une conversion : une Attaque d'un genre ou une Parade d'un élément.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize, serde::Serialize)]
 pub enum ConvertedPoints {
     Attack { element: Element, kind: AttackKind },
     Block { element: Element },
@@ -323,7 +323,7 @@ pub enum ModifierSource {
 /// Quand un modificateur disparaît (ADR 0008) : `TurnEnded` retire les `Turn`, `CombatEnded` les
 /// `Combat`. `UntilNextTurn` et `Round` viendront avec les compétences et les specs qui en ont
 /// besoin.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum ModifierDuration {
     Turn,
     Combat,

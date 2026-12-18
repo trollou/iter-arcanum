@@ -1,13 +1,13 @@
 //! Spec #200 : le joueur aléatoire, le joueur d'un siège automatique et le fil de réflexion
-//! (C4, C5, C7, C8, C10).
+//! (C4, C5, C7, C10) ; la C8 est la série courte de l'arène (spec #299, C12).
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use arcanum_core::{
-    Action, AiLevel, AiSeat, GameConfig, GameRunner, GameState, Hero, Player, PlayerCount,
-    PlayerId, PlayerView, Scenario, ScenarioId, Seat, StepOutcome, apply, new_game, view,
+    Action, AiLevel, AiSeat, GameConfig, GameRunner, GameState, Hero, Player, PlayerId, PlayerView,
+    Scenario, ScenarioId, Seat, StepOutcome, apply, new_game, view,
 };
 use arcanum_players::{RandomPlayer, Threaded, ai_player};
 
@@ -195,45 +195,6 @@ fn threaded_player_never_blocks() {
     assert_eq!(choice, 1);
     drop(player);
     assert!(dropped.load(Ordering::SeqCst), "le fil s'est arrêté");
-}
-
-/// Les nombres de joueurs permis par un scénario.
-fn player_counts(scenario: ScenarioId) -> Vec<usize> {
-    match Scenario::of(scenario).players() {
-        PlayerCount::Solo => vec![1],
-        PlayerCount::Several => vec![2, 3, 4],
-        PlayerCount::SoloOrSeveral => vec![1, 2, 3, 4],
-        PlayerCount::Cooperative => vec![2, 3],
-    }
-}
-
-fn play_every_scenario(seeds: impl Iterator<Item = u64> + Clone) {
-    for scenario in ScenarioId::ALL {
-        for players in player_counts(scenario) {
-            for seed in seeds.clone() {
-                let config = config(seed, scenario, players);
-                let mut runner = GameRunner::new(config.clone(), ai_players(&config));
-                if let Err(error) = play_out(&mut runner) {
-                    panic!("{scenario:?} à {players}, graine {seed} : {error}");
-                }
-            }
-        }
-    }
-}
-
-// Spec #200, C8 : des sièges tous aléatoires finissent chaque scénario à chaque nombre de joueurs.
-// Trois graines prenaient plus de 30 s en profil de test : une seule ici, les autres au balayage.
-#[test]
-fn random_players_finish_every_scenario() {
-    play_every_scenario(1..=1);
-}
-
-// Spec #200, C8 : le balayage de l'essai de faisabilité, sur les 19 autres graines
-// (`cargo test --release -p arcanum-players -- --ignored`).
-#[test]
-#[ignore]
-fn balayer_les_graines() {
-    play_every_scenario(2..=20);
 }
 
 /// Reconnaît une sorte de décision à l'une de ses actions légales.

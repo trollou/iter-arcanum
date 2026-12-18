@@ -297,7 +297,7 @@ pub(crate) struct PlayerState {
 
 /// Le choix en attente de Méditation (spec 057) : `pick` cartes parmi `cards` (toutes, si elles
 /// ont été tirées au hasard ; toute la défausse pour Transe).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Meditation {
     pub cards: Vec<CardId>,
     pub pick: usize,
@@ -305,7 +305,7 @@ pub struct Meditation {
 
 /// Un Effet maximum joué (spec #6) : sa cible, base ou renforcé, ses répétitions, et l'effet de
 /// chaque répétition jouée, dans l'ordre (pour la ligne de la zone de jeu).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct MaximalEffect {
     /// La carte Effet maximum.
     pub card: CardId,
@@ -323,7 +323,7 @@ pub struct MaximalEffect {
 /// Une répétition jouée de l'Effet maximum (spec #6, issue #168) : son effet, ou, pour une
 /// répétition de Concentration renforcée, la carte renforcée et l'effet qu'elle a donné (bonus
 /// compris), pour que la zone de jeu la nomme.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Repetition {
     /// La carte renforcée par la répétition de Concentration, sinon `None`.
     pub boosted: Option<CardId>,
@@ -349,7 +349,7 @@ impl MaximalEffect {
 
 /// Le choix en attente de Rituel de sang renforcé (spec 056) : les couleurs de jetons restant à
 /// choisir, puis le cristal proposé.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct ManaChoice {
     /// Jetons restant à choisir, un par un.
     pub tokens_left: u8,

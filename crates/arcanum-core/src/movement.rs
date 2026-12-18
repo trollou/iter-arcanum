@@ -31,7 +31,7 @@ impl TimeOfDay {
 /// Les règles de déplacement du moment (spec 052, ADR 0008) : le plateau Jour/Nuit et les
 /// modificateurs de terrain en cours (`TerrainCost`, `Passable`). Construites depuis un
 /// `TimeOfDay` pour les appels sans modificateur.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct MoveRules {
     pub time: TimeOfDay,
     /// Les sortes de terrain en cours, dans l'ordre où elles ont été posées.

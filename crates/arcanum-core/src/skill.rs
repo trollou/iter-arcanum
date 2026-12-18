@@ -335,7 +335,7 @@ pub enum SkillState {
 
 /// L'avantage différé d'une compétence posée au centre (spec 058, G) : attendu jusqu'au tour
 /// suivant (`active` faux), puis utilisable pendant ce tour, une fois.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CenterAdvantage {
     pub skill: Skill,
     /// La couleur choisie pour Surcharge de mana.
@@ -347,7 +347,7 @@ pub struct CenterAdvantage {
 /// Une compétence posée au centre, telle que la vue la montre (spec #267, public) : son
 /// propriétaire, la couleur de Surcharge de mana, et si le joueur de la vue peut la rendre
 /// maintenant.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CenterSkillView {
     pub owner: crate::PlayerId,
     pub skill: Skill,
@@ -356,14 +356,14 @@ pub struct CenterSkillView {
 }
 
 /// Une compétence gagnée, face visible devant le joueur, et son état.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct OwnedSkill {
     pub skill: Skill,
     pub state: SkillState,
 }
 
 /// Une compétence gagnée telle que l'écran la montre (spec 051, C26).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct SkillView {
     pub skill: Skill,
     pub state: SkillState,
@@ -383,7 +383,7 @@ pub struct SkillView {
 
 /// Une compétence de l'offre commune, et si le joueur peut la prendre maintenant : celle d'un
 /// autre héros, pendant un choix de compétence (Compendium, *Skill Tokens* S3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CommonSkillView {
     pub skill: Skill,
     pub takeable: bool,

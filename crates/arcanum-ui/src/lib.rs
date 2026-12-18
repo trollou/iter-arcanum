@@ -122,8 +122,8 @@ pub use new_game::{
     NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet, PlayerChip, PlayerCountButton,
     PlayerEntry, PlayerRow, PlayersStep, SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet,
     SeatButtons, SeatChoice, SeatToggle, SheetFact, SheetSection, StartButton, StepTab,
-    TutorialOption, ai_seed, dummy_hero, form_config, form_of, hero_sheet, name_ai_seats,
-    new_game_screen, parse_seed, scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario,
+    TutorialOption, dummy_hero, form_config, form_of, hero_sheet, name_ai_seats, new_game_screen,
+    parse_seed, scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario,
     sheet_keys_of_scenario_several, tutorial_applies,
 };
 pub use preferences::{

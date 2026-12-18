@@ -9,7 +9,7 @@ use crate::{base_game_tiles, board::counts_of};
 pub const EXPLORE_COST: u8 = 2;
 
 /// Ce qu'un joueur sait de la tuile qu'il révélerait (MKUE p. 7, 5.c et 5.e).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum NextTile {
     /// Dos vert sur le dessus de la pioche.
     Countryside,

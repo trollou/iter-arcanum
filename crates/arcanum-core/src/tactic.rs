@@ -130,7 +130,7 @@ pub enum TacticRemoval {
 }
 
 /// Une tactique de la manche telle que le choix la montre (remarque de Mathieu, grille 2 × 3).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum TacticSlot {
     Available,
     /// Retirée de la partie : un trou à sa place.
@@ -177,7 +177,7 @@ impl TacticState {
 
 /// La tactique d'un joueur dans sa vue (spec 060, C35) : les cartes sous Provisions, comptées
 /// seulement (Q4) ; le dé volé, sa position dans la Source et sa couleur.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct TacticView {
     pub tactic: Tactic,
     pub flipped: bool,

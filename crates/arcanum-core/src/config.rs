@@ -60,7 +60,7 @@ impl AiLevel {
 }
 
 /// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum SeatKind {
     Human,
     Ai(AiLevel),

@@ -28,7 +28,7 @@ pub enum DummyHeroChoice {
 }
 
 /// Qui joue en premier dans la manche, d'après les deux tactiques (MKUE p. 4, 3.c).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum RoundOrder {
     PlayerFirst,
     DummyFirst,
@@ -36,7 +36,7 @@ pub enum RoundOrder {
 
 /// Spec #198 : une place dans l'ordre du tour, celle d'un joueur ou celle du joueur fantôme,
 /// qui joue à sa place d'après sa tactique (MKUE p. 4, 3.c).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum TurnSeat {
     Player(crate::PlayerId),
     Dummy,

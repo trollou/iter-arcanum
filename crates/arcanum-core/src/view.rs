@@ -17,7 +17,7 @@ use crate::{
 };
 
 /// Ce qu'un joueur a le droit de connaître de l'état.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PlayerView {
     pub player: PlayerId,
     pub hand: Vec<CardId>,
@@ -268,7 +268,7 @@ pub struct PlayerView {
 }
 
 /// Spec #194 (C34) : le combat entre joueurs tel que chacun le voit ; tout y est public.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelView {
     pub aggressor: PlayerId,
     pub defender: PlayerId,
@@ -306,7 +306,7 @@ pub struct DuelView {
 }
 
 /// Spec #228 (C27) : une unité d'un participant, telle que le combat la compte.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelUnitView {
     pub owner: PlayerId,
     pub unit: crate::UnitCard,
@@ -321,7 +321,7 @@ pub struct DuelUnitView {
 }
 
 /// Spec #194 : la parade en cours contre un joueur (C38).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelBlockView {
     pub halved: u32,
     pub full: u32,
@@ -330,7 +330,7 @@ pub struct DuelBlockView {
 }
 
 /// Spec #194 : une cible des dégâts et son coût ; abordable avec les dégâts restants (C39).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelTargetView {
     pub target: crate::DuelTarget,
     pub cost: u32,
@@ -339,7 +339,7 @@ pub struct DuelTargetView {
 
 /// Un autre joueur tel que le joueur le voit (spec #191, C23) : ce qui est sur la table, et le
 /// nombre de cartes de sa main, de son deck et de sa défausse.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct OpponentView {
     pub player: PlayerId,
     pub hero: Option<Hero>,
@@ -372,7 +372,7 @@ pub struct OpponentView {
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DummyView {
     pub hero: Hero,
     pub tactic: Option<Tactic>,
@@ -430,7 +430,7 @@ fn forced_withdrawal_preview(
 
 /// La retraite forcée annoncée (spec 052) : la case d'arrivée et le nombre de Blessures, une par
 /// case parcourue.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ForcedWithdrawalPreview {
     pub to: Hex,
     pub wounds: usize,

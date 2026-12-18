@@ -1174,7 +1174,7 @@ pub struct SkillMana {
 }
 
 /// Une carte de la zone de jeu, avec la façon dont elle a été jouée et l'effet obtenu.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct PlayedCard {
     pub card: CardId,
     pub play: CardPlay,

@@ -7,6 +7,7 @@ use arcanum_core::{
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
+use arcanum_players::ai_seed;
 use eframe::egui::Color32;
 
 use crate::controls::summary_without_date;
@@ -71,15 +72,6 @@ impl PlayerEntry {
             seat: SeatChoice::Human,
         }
     }
-}
-
-/// Spec #200 (C27) : la graine du siège automatique `index`, tirée de la graine de la partie et
-/// de sa place : même graine de partie, mêmes sièges, même partie jouée par l'ordinateur.
-/// Formule fixe (celle de l'essai de faisabilité) : `10 × graine + place`, sans débordement.
-pub fn ai_seed(game_seed: u64, index: usize) -> u64 {
-    game_seed
-        .wrapping_mul(10)
-        .wrapping_add(u64::try_from(index).unwrap_or(u64::MAX))
 }
 
 /// Spec #200 (C25, C29) : un ordinateur sans nom prend « Ordinateur n » (sa place), écrit dans la

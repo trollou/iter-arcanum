@@ -1,0 +1,610 @@
+//! Spec #299 : l'arène des joueurs IA (C1 à C16, L1 à L3).
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use arcanum_core::{
+    Action, AiLevel, Event, GameRunner, GameState, Hero, Player, PlayerId, PlayerView, ScenarioId,
+    Seat, StepOutcome, final_score, final_standings,
+};
+use arcanum_players::ai_player;
+use arcanum_players::arena::{
+    self, ArenaConfig, ArenaReport, GameOutcome, SeatSpec, TraceConfig, TraceGames,
+    check_legal_actions, check_replay, game_config, replay_command, summary,
+};
+
+fn random(n: usize) -> Vec<SeatSpec> {
+    vec![SeatSpec::Level(AiLevel::Random); n]
+}
+
+fn series(scenario: ScenarioId, seats: usize, games: u64) -> ArenaConfig {
+    ArenaConfig {
+        games,
+        ..ArenaConfig::new(scenario, random(seats))
+    }
+}
+
+/// Rejoue la partie k hors de l'arène, avec les mêmes sièges : l'état final et le runner.
+fn replay_alone(config: &ArenaConfig, game: u64) -> GameRunner {
+    let game_config = game_config(config, game);
+    let players = game_config
+        .seats
+        .iter()
+        .map(|seat| match seat {
+            Seat::Ai(ai) => ai_player(ai, 0) as Box<dyn Player>,
+            Seat::Human => panic!("sièges automatiques"),
+        })
+        .collect();
+    let mut runner = GameRunner::new(game_config, players);
+    while runner.step().expect("partie jouable") != StepOutcome::Finished {}
+    runner
+}
+
+fn final_state(config: &ArenaConfig, game: u64) -> GameState {
+    replay_alone(config, game).state().clone()
+}
+
+// Spec #299, C1 : 4 parties aux graines 1 à 4, finies ; taux de victoire = parties gagnées / 4
+// (MKUE p. 19).
+#[test]
+fn report_counts_wins_per_seat() {
+    let config = series(ScenarioId::BlitzConquest, 2, 4);
+    let report = arena::run(&config);
+    let seeds: Vec<u64> = report.games.iter().map(|game| game.seed).collect();
+    assert_eq!(seeds, [1, 2, 3, 4]);
+    assert!(
+        report
+            .games
+            .iter()
+            .all(|game| game.outcome == GameOutcome::Finished)
+    );
+    for seat in 0..2 {
+        let wins = (0..4)
+            .filter(|&k| {
+                final_standings(&final_state(&config, k))
+                    .winners
+                    .contains(&PlayerId(seat as u8))
+            })
+            .count();
+        assert_eq!(report.seats[seat].win_rate, Some(wins as f64 / 4.0));
+        assert!(
+            report
+                .games
+                .iter()
+                .all(|game| game.seats[seat].won == Some(wins_in(&config, game.game, seat)))
+        );
+    }
+}
+
+fn wins_in(config: &ArenaConfig, game: u64, seat: usize) -> bool {
+    final_standings(&final_state(config, game))
+        .winners
+        .contains(&PlayerId(seat as u8))
+}
+
+// Spec #299, C2 : en coopération, la même victoire pour tous, celle du score d'équipe ; seul ou au
+// bac à sable, « sans objet » (MKUE p. 18 à 20).
+#[test]
+fn victory_follows_scenario_scoring() {
+    let config = series(ScenarioId::FullCooperation, 2, 2);
+    let report = arena::run(&config);
+    for game in &report.games {
+        let team = final_standings(&final_state(&config, game.game))
+            .team
+            .expect("score d'équipe");
+        assert_eq!(game.seats[0].won, Some(team.success));
+        assert_eq!(game.seats[1].won, Some(team.success));
+    }
+    for scenario in [ScenarioId::FirstReconnaissance, ScenarioId::Sandbox] {
+        let report = arena::run(&series(scenario, 1, 1));
+        assert_eq!(report.games[0].seats[0].won, None, "{scenario:?}");
+        assert_eq!(report.seats[0].win_rate, None, "{scenario:?}");
+    }
+}
+
+fn mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len() as f64
+}
+
+// Spec #299, C3 : seul, le score est `FinalScore::total` ; à plusieurs, `PlayerStanding::total` ;
+// moyennes et écarts types sur les parties finies.
+#[test]
+fn report_has_continuous_scores() {
+    let solo = series(ScenarioId::SoloConquest, 1, 2);
+    let report = arena::run(&solo);
+    for game in &report.games {
+        let state = final_state(&solo, game.game);
+        assert_eq!(
+            game.seats[0].score,
+            Some(final_score(&state, PlayerId(0)).total())
+        );
+        assert_eq!(game.seats[0].fame, state.fame(PlayerId(0)));
+    }
+    let several = series(ScenarioId::BlitzConquest, 2, 3);
+    let report = arena::run(&several);
+    let scores: Vec<f64> = (0..3)
+        .map(|k| final_standings(&final_state(&several, k)).players[1].total as f64)
+        .collect();
+    for (game, score) in report.games.iter().zip(&scores) {
+        assert_eq!(game.seats[1].score, Some(*score as i64));
+    }
+    let m = mean(&scores);
+    let sd = mean(&scores.iter().map(|s| (s - m).powi(2)).collect::<Vec<_>>()).sqrt();
+    let stats = &report.seats[1];
+    assert!((stats.mean_score.expect("moyenne") - m).abs() < 1e-9);
+    assert!((stats.sd_score.expect("écart type") - sd).abs() < 1e-9);
+    let fames: Vec<f64> = report
+        .games
+        .iter()
+        .map(|g| g.seats[1].fame as f64)
+        .collect();
+    assert!((stats.mean_fame.expect("gloire") - mean(&fames)).abs() < 1e-9);
+}
+
+// Spec #299, C4 : tours = `TurnEnded` du joueur ; manches = numéro de la dernière.
+#[test]
+fn report_counts_turns_and_rounds() {
+    let config = series(ScenarioId::BlitzConquest, 2, 1);
+    let report = arena::run(&config);
+    let runner = replay_alone(&config, 0);
+    let game = &report.games[0];
+    assert_eq!(game.rounds, runner.state().round());
+    for seat in 0..2u8 {
+        let turns = runner
+            .log()
+            .entries()
+            .iter()
+            .filter(|e| matches!(e.event, Event::TurnEnded { player } if player == PlayerId(seat)))
+            .count() as u32;
+        assert!(turns > 0);
+        assert_eq!(game.seats[usize::from(seat)].turns, turns);
+    }
+    assert_eq!(game.decisions as usize, runner.decision_log().len());
+}
+
+/// Un joueur aléatoire qui attend 5 ms avant chaque réponse.
+struct Slow(Box<dyn Player + Send>);
+
+impl Player for Slow {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        std::thread::sleep(Duration::from_millis(5));
+        self.0.request(view, legal_actions);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.0.poll()
+    }
+}
+
+fn custom(
+    name: &str,
+    make: impl Fn(u64) -> Box<dyn Player + Send> + Send + Sync + 'static,
+) -> SeatSpec {
+    SeatSpec::Custom {
+        name: name.to_string(),
+        make: Arc::new(make),
+    }
+}
+
+fn random_player(seed: u64) -> Box<dyn Player + Send> {
+    ai_player(
+        &arcanum_core::AiSeat {
+            level: AiLevel::Random,
+            seed,
+        },
+        0,
+    )
+}
+
+// Spec #299, C5 : le temps de réflexion d'un joueur lent est d'au moins 5 ms par décision ; son
+// total est la somme de ses décisions.
+#[test]
+fn thinking_time_is_measured() {
+    let config = ArenaConfig::new(
+        ScenarioId::FirstReconnaissance,
+        vec![custom("slow", |seed| Box::new(Slow(random_player(seed))))],
+    );
+    let report = arena::run(&config);
+    let seat = &report.games[0].seats[0];
+    assert!(seat.decisions > 0);
+    assert!(seat.thinking_us >= 5_000 * u64::from(seat.decisions));
+    assert!(seat.max_thinking_us >= 5_000);
+    assert!(report.seats[0].mean_thinking_us.expect("moyenne") >= 5_000.0);
+    let fast = arena::run(&series(ScenarioId::FirstReconnaissance, 1, 1));
+    assert!(
+        fast.games[0].seats[0].thinking_us < u64::from(fast.games[0].seats[0].decisions) * 5_000
+    );
+}
+
+// Spec #299, C6 et L4 : mêmes arguments, même rapport (temps exceptés), quel que soit le nombre de fils.
+#[test]
+fn arena_is_reproducible_whatever_threads() {
+    let config = series(ScenarioId::BlitzConquest, 2, 4);
+    let once = arena::run(&config).without_timings();
+    let again = arena::run(&config).without_timings();
+    assert_eq!(once, again);
+    let threaded = arena::run(&ArenaConfig {
+        threads: 4,
+        ..config.clone()
+    });
+    assert_eq!(once, threaded.without_timings());
+    let lone = arena::run(&ArenaConfig {
+        games: 1,
+        threads: 8,
+        ..config
+    });
+    assert_eq!(lone.games.len(), 1);
+}
+
+// Spec #299, C7 : la partie k de la graine 1 est la partie 0 de la graine 1 + k.
+#[test]
+fn game_k_replays_alone() {
+    let config = series(ScenarioId::BlitzConquest, 2, 3);
+    let alone = ArenaConfig {
+        seed: 3,
+        games: 1,
+        ..config.clone()
+    };
+    assert_eq!(game_config(&config, 2), game_config(&alone, 0));
+    assert_eq!(
+        replay_alone(&config, 2).log(),
+        replay_alone(&alone, 0).log()
+    );
+    let report = arena::run(&config);
+    let lone = arena::run(&alone);
+    assert_eq!(report.games[2].heroes, lone.games[0].heroes);
+    assert_eq!(report.games[2].decisions, lone.games[0].decisions);
+}
+
+// Spec #299, C8 (D3) : héros distincts tirés par la graine de partie, pas toujours les mêmes.
+#[test]
+fn heroes_drawn_by_game_seed() {
+    let config = series(ScenarioId::BlitzConquest, 2, 20);
+    let draws: Vec<Vec<Hero>> = (0..20).map(|k| game_config(&config, k).heroes).collect();
+    for heroes in &draws {
+        assert_eq!(heroes.len(), 2);
+        assert_ne!(heroes[0], heroes[1]);
+    }
+    let again: Vec<Vec<Hero>> = (0..20).map(|k| game_config(&config, k).heroes).collect();
+    assert_eq!(draws, again);
+    assert!(draws.iter().any(|heroes| heroes != &draws[0]));
+}
+
+// Spec #299, C8 : `--heroes tovak,goldyx` fixe les héros de toutes les parties.
+#[test]
+fn heroes_can_be_fixed() {
+    let config = ArenaConfig {
+        heroes: Some(vec![Hero::Tovak, Hero::Goldyx]),
+        ..series(ScenarioId::BlitzConquest, 2, 3)
+    };
+    for k in 0..3 {
+        assert_eq!(game_config(&config, k).heroes, [Hero::Tovak, Hero::Goldyx]);
+    }
+    let report = arena::run(&config);
+    assert!(
+        report
+            .games
+            .iter()
+            .all(|game| game.heroes == ["tovak", "goldyx"])
+    );
+}
+
+/// Un joueur qui choisit une action hors des légales.
+struct OutOfRange;
+
+impl Player for OutOfRange {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {}
+
+    fn poll(&mut self) -> Option<usize> {
+        Some(usize::MAX)
+    }
+}
+
+/// Un joueur qui plante.
+struct Crashing;
+
+impl Player for Crashing {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+        panic!("boom");
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        None
+    }
+}
+
+// Spec #299, C9 : plafond, action hors des légales et plantage sont classés ; la série continue.
+#[test]
+fn anomalies_are_classified() {
+    let capped = arena::run(&ArenaConfig {
+        max_decisions: 10,
+        ..series(ScenarioId::FirstReconnaissance, 1, 2)
+    });
+    assert!(
+        capped
+            .games
+            .iter()
+            .all(|g| g.outcome == GameOutcome::DecisionCap)
+    );
+    assert_eq!(capped.anomalies.len(), 2);
+    let wrong = arena::run(&ArenaConfig::new(
+        ScenarioId::FirstReconnaissance,
+        vec![custom("wrong", |_| Box::new(OutOfRange))],
+    ));
+    assert!(matches!(
+        wrong.games[0].outcome,
+        GameOutcome::EngineError(_)
+    ));
+    let crash = arena::run(&ArenaConfig {
+        games: 2,
+        ..ArenaConfig::new(
+            ScenarioId::FirstReconnaissance,
+            vec![custom("crash", |_| Box::new(Crashing))],
+        )
+    });
+    assert_eq!(crash.games.len(), 2, "la série continue après un plantage");
+    match &crash.games[1].outcome {
+        GameOutcome::Panic(message) => assert!(message.contains("boom"), "{message}"),
+        other => panic!("plantage attendu : {other:?}"),
+    }
+}
+
+// Spec #299, C9 : aucune action légale alors qu'une décision attend.
+#[test]
+fn detects_missing_legal_action() {
+    assert_eq!(check_legal_actions(&[]), Some(GameOutcome::NoLegalAction));
+    assert_eq!(check_legal_actions(&[Action::Interact]), None);
+}
+
+// Spec #299, C9 : le rejeu diffère de l'état joué.
+#[test]
+fn detects_replay_mismatch() {
+    let config = series(ScenarioId::FirstReconnaissance, 1, 1);
+    let state = final_state(&config, 0);
+    assert_eq!(check_replay(&state, &state), None);
+    assert_eq!(
+        check_replay(&GameState::default(), &state),
+        Some(GameOutcome::ReplayMismatch)
+    );
+}
+
+// Spec #299, C10 : une anomalie donne sa partie, sa graine et la commande qui la rejoue seule.
+#[test]
+fn anomaly_gives_replay_command() {
+    let config = ArenaConfig {
+        seed: 3,
+        games: 3,
+        max_decisions: 10,
+        ..series(ScenarioId::FullConquest, 4, 3)
+    };
+    assert_eq!(
+        replay_command(&config, 2),
+        "arena --scenario full-conquest --seats random,random,random,random --seed 5 --games 1"
+    );
+    let fixed = ArenaConfig {
+        heroes: Some(vec![Hero::Tovak, Hero::Goldyx]),
+        ..series(ScenarioId::BlitzConquest, 2, 1)
+    };
+    assert_eq!(
+        replay_command(&fixed, 0),
+        "arena --scenario blitz-conquest --seats random,random --heroes tovak,goldyx --seed 1 --games 1"
+    );
+    let report = arena::run(&ArenaConfig {
+        scenario: ScenarioId::FirstReconnaissance,
+        seats: random(1),
+        ..config.clone()
+    });
+    let anomaly = &report.anomalies[2];
+    assert_eq!((anomaly.game, anomaly.seed), (2, 5));
+    assert!(anomaly.command.contains("--seed 5 --games 1"));
+}
+
+// Spec #299, C11 : le rejeu est contrôlé après chaque partie finie.
+#[test]
+fn replay_is_checked_after_each_game() {
+    let report = arena::run(&series(ScenarioId::FirstReconnaissance, 1, 3));
+    assert_eq!(report.replay_checks, 3);
+    let capped = arena::run(&ArenaConfig {
+        max_decisions: 10,
+        ..series(ScenarioId::FirstReconnaissance, 1, 2)
+    });
+    assert_eq!(capped.replay_checks, 0);
+}
+
+// Spec #299, C12 (D5) : la série courte, une partie par configuration, sans anomalie, en moins de
+// 10 s (remplace la C8 de la spec #200).
+#[test]
+fn short_series_has_no_anomaly() {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let base = ArenaConfig {
+        threads,
+        ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
+    };
+    let configs = arena::every_configuration(AiLevel::Random, &base);
+    assert_eq!(configs.len(), 16);
+    let start = Instant::now();
+    for config in &configs {
+        let report = arena::run(config);
+        assert!(
+            report.anomalies.is_empty(),
+            "{:?} à {} : {:?}",
+            config.scenario,
+            config.seats.len(),
+            report.anomalies
+        );
+    }
+    assert!(
+        start.elapsed() < Duration::from_secs(10),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+// Spec #299, C13 : le JSON du rapport, une ligne, aux clés fixées (lues par #304).
+#[test]
+fn json_report_has_stable_keys() {
+    let report = arena::run(&series(ScenarioId::BlitzConquest, 2, 2));
+    let line = serde_json::to_string(&report).expect("JSON");
+    assert!(!line.contains('\n'));
+    let json: serde_json::Value = serde_json::from_str(&line).expect("JSON valide");
+    for key in ["config", "games", "seats", "anomalies"] {
+        assert!(!json[key].is_null(), "{key}");
+    }
+    let game = &json["games"][0];
+    for key in [
+        "game",
+        "seed",
+        "heroes",
+        "outcome",
+        "decisions",
+        "rounds",
+        "seats",
+    ] {
+        assert!(!game[key].is_null(), "games.{key}");
+    }
+    for key in ["won", "fame", "score", "turns", "decisions", "thinking_us"] {
+        assert!(game["seats"][0].get(key).is_some(), "games.seats.{key}");
+    }
+    for key in [
+        "level",
+        "win_rate",
+        "mean_fame",
+        "sd_fame",
+        "mean_score",
+        "sd_score",
+        "mean_thinking_us",
+        "max_thinking_us",
+    ] {
+        assert!(json["seats"][0].get(key).is_some(), "seats.{key}");
+    }
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("arene-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    dir
+}
+
+fn traced(dir: &std::path::Path, games: u64, limit: TraceGames) -> ArenaConfig {
+    ArenaConfig {
+        traces: Some(TraceConfig {
+            dir: dir.to_path_buf(),
+            games: limit,
+        }),
+        ..series(ScenarioId::BlitzConquest, 2, games)
+    }
+}
+
+fn files_in(dir: &std::path::Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(dir)
+        .expect("dossier")
+        .map(|entry| {
+            entry
+                .expect("entrée")
+                .file_name()
+                .to_string_lossy()
+                .into_owned()
+        })
+        .collect();
+    names.sort();
+    names
+}
+
+// Spec #299, C14 : un fichier JSONL par partie, une ligne par décision du `DecisionLog`, puis le
+// résultat.
+#[test]
+fn traces_follow_decision_log() {
+    let dir = temp_dir("traces");
+    let config = traced(&dir, 2, TraceGames::All);
+    arena::run(&config);
+    assert_eq!(
+        files_in(&dir),
+        ["game-0-seed-1.jsonl", "game-1-seed-2.jsonl"]
+    );
+    let text = std::fs::read_to_string(dir.join("game-1-seed-2.jsonl")).expect("trace");
+    let lines: Vec<serde_json::Value> = text
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("ligne JSON"))
+        .collect();
+    let runner = replay_alone(&config, 1);
+    let log = runner.decision_log().entries();
+    assert_eq!(lines.len(), log.len() + 1);
+    for (n, (line, record)) in lines.iter().zip(log).enumerate() {
+        assert_eq!(line["type"], "decision");
+        assert_eq!(line["game"], 1);
+        assert_eq!(line["seed"], 2);
+        assert_eq!(line["decision"], n);
+        assert_eq!(line["player"], usize::from(record.player.0));
+        assert_eq!(line["chosen"], record.chosen);
+        assert_eq!(
+            line["view"],
+            serde_json::to_value(&record.view).expect("vue")
+        );
+        assert_eq!(
+            line["legal_actions"],
+            serde_json::to_value(&record.legal_actions).expect("actions")
+        );
+        assert!(line["thinking_us"].is_u64());
+    }
+    assert_eq!(lines[log.len()]["type"], "result");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Spec #299, C14 (D4) : `--trace-games 3` et `25%` sur 10 parties : trois fichiers.
+#[test]
+fn trace_games_limits_files() {
+    for (name, limit) in [
+        ("n", TraceGames::First(3)),
+        ("p", TraceGames::Percent(25.0)),
+    ] {
+        let dir = temp_dir(name);
+        arena::run(&traced(&dir, 10, limit));
+        assert_eq!(
+            files_in(&dir),
+            [
+                "game-0-seed-1.jsonl",
+                "game-1-seed-2.jsonl",
+                "game-2-seed-3.jsonl"
+            ],
+            "{name}"
+        );
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+// Spec #299, C16 : le résumé donne les nombres de chaque siège, les moyennes et les anomalies.
+#[test]
+fn summary_lists_seats_and_anomalies() {
+    let report = arena::run(&series(ScenarioId::BlitzConquest, 2, 2));
+    let text = summary(&report);
+    for (i, seat) in report.seats.iter().enumerate() {
+        assert!(text.contains(&format!("Seat {} (random)", i + 1)), "{text}");
+        let wins = format!("{:.0}% wins", seat.win_rate.expect("taux") * 100.0);
+        assert!(text.contains(&wins), "{wins} : {text}");
+        let fame = format!("fame {:.1}", seat.mean_fame.expect("gloire"));
+        assert!(text.contains(&fame), "{fame} : {text}");
+    }
+    assert!(text.contains("2 games"), "{text}");
+    let capped = arena::run(&ArenaConfig {
+        max_decisions: 10,
+        ..series(ScenarioId::FirstReconnaissance, 1, 1)
+    });
+    let text = summary(&capped);
+    assert!(text.contains(&capped.anomalies[0].command), "{text}");
+}
+
+// Spec #299, L3 : aucune partie finie, pas de taux ni de moyenne, sans division par zéro.
+#[test]
+fn no_finished_game_gives_no_rate() {
+    let report: ArenaReport = arena::run(&ArenaConfig {
+        max_decisions: 10,
+        ..series(ScenarioId::BlitzConquest, 2, 2)
+    });
+    let seat = &report.seats[0];
+    assert_eq!(seat.win_rate, None);
+    assert_eq!(seat.mean_fame, None);
+    assert_eq!(seat.sd_score, None);
+    let json = serde_json::to_value(&report).expect("JSON");
+    assert!(json["seats"][0]["win_rate"].is_null());
+    assert!(summary(&report).contains('—'));
+}
