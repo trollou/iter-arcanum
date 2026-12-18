@@ -183,7 +183,7 @@ pouvait pas gagner le combat, la fenêtre des cristaux n'a été vue que par les
   `ARCANUM_VERIF_LANGUE` (`fr`) : langue du jeu, passée en `--lang` (spec 076). Sous Xvfb la langue du système vaut souvent `C` ou
   `en`, ce qui passerait les captures en anglais ; `ARCANUM_VERIF_LANGUE=en` pour vérifier le jeu en anglais.
   `ARCANUM_VERIF_RALENTI` (`1`) : facteur de ralenti des animations du plateau, passé au jeu en `ARCANUM_ANIMATION_SCALE`
-  (issue #50) ; voir « Capturer une animation » plus bas.
+  (issue #50), cadence des coups de l'ordinateur comprise (issue #311) ; voir « Capturer une animation » plus bas.
   `ARCANUM_CONFIG_DIR` : dossier des préférences (spec 080). Non posé, le script en prend un neuf à chaque lancement
   (`target/verif-manuelle/config`), pour qu'une préférence de développement (plein écran, langue) ne fausse pas les captures ;
   posé, il est gardé (relancer avec les mêmes préférences). Sans gestionnaire de fenêtres, le plein écran au lancement ne se

@@ -227,7 +227,7 @@ impl GameSession {
             departure.map_or(0, |(_, count)| count),
             self.ai_pace,
         );
-        self.ai_hold = crate::ai_animations_end(&animations);
+        self.ai_hold = crate::ai_animations_end(&animations).mul_f64(self.ai_slow_motion);
         if animations.is_empty() {
             return;
         }
@@ -289,7 +289,7 @@ impl GameSession {
     }
 
     pub fn set_ai_slow_motion(&mut self, scale: f64) {
-        let _ = scale;
+        self.ai_slow_motion = scale;
     }
 
     /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.

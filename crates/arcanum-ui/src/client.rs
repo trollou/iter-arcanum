@@ -98,6 +98,8 @@ pub struct ClientSession {
     /// Spec #200 (C25, C29) : « Ordinateur 1 » à « Ordinateur 4 » dans la langue affichée, donnés
     /// au lancement aux ordinateurs sans nom.
     ai_names: Vec<String>,
+    /// Issue #311 : le ralenti des captures, posé sur chaque partie.
+    ai_slow_motion: f64,
     /// Change à chaque partie lancée ou chargée : l'application recadre alors le plateau de jeu.
     generation: u64,
     /// La fenêtre est en plein écran, d'après elle (C11).
@@ -157,6 +159,7 @@ impl ClientSession {
             clock: ZonedDateTime::now,
             seed_source: clock_seed,
             ai_names: Vec::new(),
+            ai_slow_motion: 1.0,
             generation: 0,
             fullscreen: false,
             requests: Vec::new(),
@@ -916,10 +919,19 @@ impl ClientSession {
         }
     }
 
+    /// Issue #311 : le ralenti des captures, appliqué aussi à la cadence de l'ordinateur.
+    pub fn set_ai_slow_motion(&mut self, scale: f64) {
+        self.ai_slow_motion = scale;
+        if let Some(game) = self.game.as_mut() {
+            game.set_ai_slow_motion(scale);
+        }
+    }
+
     fn set_game(&mut self, game: GameSession) {
         let pace = self.ai_pace();
         self.game = Some(
             game.with_ai_pace(pace)
+                .with_ai_slow_motion(self.ai_slow_motion)
                 .with_saves_dir(self.saves_dir.clone())
                 .with_scores_dir(self.scores_dir.clone())
                 .with_clock(self.clock),

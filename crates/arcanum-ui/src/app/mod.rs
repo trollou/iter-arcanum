@@ -168,6 +168,8 @@ impl IterArcanumApp {
     /// Issue #50 : les animations du plateau ralenties de ce facteur (`ARCANUM_ANIMATION_SCALE`).
     pub fn with_animation_scale(mut self, scale: f64) -> Self {
         self.animation_scale = scale;
+        // Issue #311 : la cadence de l'ordinateur suit le même ralenti.
+        self.client.set_ai_slow_motion(scale);
         self
     }
 
