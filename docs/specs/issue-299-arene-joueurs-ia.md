@@ -6,14 +6,14 @@
   #198 (score d'équipe), 063 et 064 (fin de partie, décompte en solo), 024 (journal, `Event::blocks_undo`)
 - Livret : MKUE p. 18 à 20 (fins et décomptes des scénarios), seulement pour dire ce qu'est une victoire
 - Crates touchées : arcanum-core (`Serialize` sur la vue et les actions), arcanum-players (module `arena`,
-  exécutable `arene`), arcanum-ui (`ai_seed` déplacée)
+  exécutable `arena`), arcanum-ui (`ai_seed` déplacée)
 
 ## Objectif
 
 Un outil en ligne de commande, sans écran, fait jouer des joueurs automatiques entre eux en boucle :
 
 ```
-cargo run --release -p arcanum-players --bin arene -- --scenario conquete-eclair --sieges hasard,hasard --parties 1000 --graine 1
+cargo run --release -p arcanum-players --bin arena -- --scenario blitz-conquest --seats random,random --games 1000 --seed 1
 ```
 
 Il donne des statistiques par siège (victoires, Gloire, score, temps de réflexion), contrôle à chaque partie que le
@@ -39,16 +39,16 @@ qu'à dire ce qu'elle compte comme victoire, lu dans le décompte déjà calcul�
 Termes du glossaire utilisés : siège, joueur automatique, niveau de l'ordinateur, joueur aléatoire, Gloire, score,
 manche, tour. **Nouveau terme** à ajouter au glossaire avant validation :
 
-- *Arena* → « arène » (`arena`, exécutable `arene`) : l'outil qui fait jouer des sièges automatiques entre eux en
+- *Arena* → « arène » (`arena`, exécutable `arena`) : l'outil qui fait jouer des sièges automatiques entre eux en
   série. À ne pas confondre avec le décor de tests `crates/arcanum-core/tests/arene/` (bac à sable construit par
   événements), qui garde son nom ; le glossaire le précise.
 
 Données nouvelles, en mots :
 
 - **Bibliothèque** `arcanum_players::arena` : `ArenaConfig` (scénario, sièges, héros, nombre de parties, graine de
-  départ, plafond de décisions, nombre de fils, traces) → `run(&ArenaConfig) -> ArenaReport`. L'exécutable `arene`
-  (`crates/arcanum-players/src/bin/arene.rs`) ne fait que lire ses arguments, appeler `run` et écrire le rapport :
-  l'optimiseur de #304 pourra appeler `run` depuis Rust ou lancer `arene --json`.
+  départ, plafond de décisions, nombre de fils, traces) → `run(&ArenaConfig) -> ArenaReport`. L'exécutable `arena`
+  (`crates/arcanum-players/src/bin/arena.rs`) ne fait que lire ses arguments, appeler `run` et écrire le rapport :
+  l'optimiseur de #304 pourra appeler `run` depuis Rust ou lancer `arena --json`.
 - **Partie k** (k = 0 à `parties − 1`) : graine de partie `graine + k` ; graine du siège i : `ai_seed(graine + k, i)`,
   la formule de l'écran de nouvelle partie (spec #200 C27), **déplacée** d'arcanum-ui vers arcanum-players pour être
   partagée ; héros tirés par la graine de partie (Q1). Deux lancements de mêmes arguments jouent les mêmes parties,
@@ -70,24 +70,29 @@ Données nouvelles, en mots :
   par siège le taux de victoire (sur les parties finies où la victoire a un sens), Gloire et score moyens (et leur
   écart type, pour juger le bruit), temps de réflexion moyen par décision et pire décision ; décisions, manches et
   tours moyens ; la liste des anomalies. Clés en anglais (identifiants du code, sérialisés par serde).
-- **Traces** (`--traces <fichier.jsonl>`) : une ligne par décision, `{"type":"decision","game":k,"seed":…,
+- **Traces** (`--traces <dossier>`, revue de Mathieu : un fichier unique serait énorme) : un fichier JSONL par
+  partie, `game-<k>-seed-<graine>.jsonl`, dans le dossier donné (créé s'il n'existe pas ; un fichier de même nom
+  est remplacé). Une ligne par décision, `{"type":"decision","game":k,"seed":…,
   "decision":n,"player":i,"view":{…},"legal_actions":[…],"chosen":c,"thinking_us":t}`, tirée du `DecisionLog`
-  (spec #200 : vue, actions légales, choix), puis une ligne `{"type":"result",…}` par partie (ses mesures). Les
-  parties s'écrivent entières et dans l'ordre des k, quel que soit le nombre de fils.
+  (spec #200 : vue, actions légales, choix), puis une dernière ligne `{"type":"result",…}` (les mesures de la partie). Chaque
+  fil écrit le fichier de la partie qu'il vient de jouer : le contenu ne dépend pas du nombre de fils.
 - **Sérialisation** : `PlayerView`, `Action` et les types qu'ils contiennent dérivent `serde::Serialize` (pas
   `Deserialize`). Beaucoup l'ont déjà (ceux du journal). Piège relevé à la rédaction : JSON n'accepte que des clés
   texte, or la vue a des tables indexées par case (`BTreeMap<Hex, …>` : `enemy_tokens`, `cities`…) ou par
   emplacement (`Map`) ; elles s'écrivent en **liste de paires** `[clé, valeur]` (`#[serde(with = …)]`, une aide
   commune dans arcanum-core). Le format des sauvegardes ne change pas : aucun de ces types n'y entre par un chemin
   nouveau, l'empreinte `tests/format/sauvegarde.yaml` reste identique (C14).
-- **Parallélisme** : `std::thread::scope` et un compteur partagé, autant de fils que `--fils` (défaut :
+- **Parallélisme** : `std::thread::scope` et un compteur partagé, autant de fils que `--threads` (défaut :
   `std::thread::available_parallelism`). Aucune dépendance nouvelle : `serde_json` est déjà dans l'espace de travail
   (arcanum-players l'ajoute à ses dépendances), les arguments se lisent à la main (pas de `clap`, Q3).
-- **Texte de l'outil** : résumé et messages d'erreur en français, écrits dans le code, hors `assets/i18n` (Q4).
+- **Interface en anglais** (revue de Mathieu, D1) : nom de l'exécutable, arguments, valeurs (scénarios, niveaux,
+  héros), résumé, messages d'erreur et usage sont en anglais, écrits dans le code, hors `assets/i18n` : c'est un outil
+  de développement d'un dépôt public. Les noms de scénarios et de niveaux sont ceux du code en kebab-case
+  (`ScenarioId::BlitzConquest` → `blitz-conquest`, `AiLevel::Random` → `random`).
 
 ### Départ et préconditions : essai de faisabilité
 
-Essai jetable (non commité) du 2026-12-18, sièges tous `hasard`, héros `Hero::ALL` dans l'ordre, sur une machine
+Essai jetable (non commité) du 2026-12-18, sièges tous `random`, héros `Hero::ALL` dans l'ordre, sur une machine
 à 4 cœurs :
 
 | Mesure | Profil de test (debug) | Profil release |
@@ -99,7 +104,7 @@ Essai jetable (non commité) du 2026-12-18, sièges tous `hasard`, héros `Hero:
 - Rejeu identique sur les 60 parties essayées ; jamais de décision sans action légale.
 - **Taille des traces** : vue ≈ 6 à 8 Ko et actions légales ≈ 0,7 à 2,7 Ko par décision (mesuré sur leur `Debug`,
   proche du JSON compact), soit **3 à 7 Mo par partie** de 450 à 700 décisions : 1 000 parties tracées pèseraient
-  plusieurs Go. Les traces servent donc à quelques parties (`--parties 5`), pas aux longues séries (Q2).
+  plusieurs Go. Les traces servent donc à quelques parties (`--games 5`), pas aux longues séries (Q2).
 - Décisions par partie : Première reconnaissance seule 110 à 125 ; Conquête éclair à 2 : 456 à 716 ; Conquête totale
   à 4 : 672 à 695 ; Coopération totale à 3 : environ 500 (et jusqu'à 2 135 dans l'essai de la spec #200). Plafond
   par défaut : **10 000** décisions.
@@ -107,7 +112,7 @@ Essai jetable (non commité) du 2026-12-18, sièges tous `hasard`, héros `Hero:
 ### Tests existants touchés
 
 - `random_players_finish_every_scenario` et `balayer_les_graines` (`crates/arcanum-players/tests/joueur_aleatoire.rs`,
-  spec #200 C8) : **remplacés** par la série courte de l'arène (C12) et par `arene --scenario tous` ; leurs aides
+  spec #200 C8) : **remplacés** par la série courte de l'arène (C12) et par `arena --scenario all` ; leurs aides
   `player_counts` et `play_every_scenario` disparaissent si plus rien ne les lit.
 - `ai_seed` (arcanum-ui, `new_game.rs:79`) : déplacée dans arcanum-players, même formule ; ses usages
   (`crates/arcanum-ui/src/new_game.rs:1149`, ré-export `crates/arcanum-ui/src/lib.rs:125`,
@@ -118,26 +123,26 @@ Essai jetable (non commité) du 2026-12-18, sièges tous `hasard`, héros `Hero:
 
 Aucune action ni aucun événement nouveaux.
 
-| Argument de `arene` | Effet | Défaut | Refusé si… |
+| Argument de `arena` | Effet | Défaut | Refusé si… |
 |---|---|---|---|
-| `--scenario <nom>` | `bac-a-sable`, `premiere-reconnaissance`, `conquete-solitaire`, `conquete-eclair`, `conquete-totale`, `cooperation-eclair`, `cooperation-totale`, ou `tous` (chaque scénario à chaque nombre de joueurs permis) | obligatoire | nom inconnu |
-| `--sieges <niveau>,…` | un niveau par siège (`hasard` seul pour l'instant) ; leur nombre fait le nombre de joueurs | obligatoire, sauf avec `tous` | niveau inconnu ; nombre non permis par le scénario |
-| `--niveau <niveau>` | avec `tous` : le niveau de tous les sièges | `hasard` | sans `tous` |
-| `--heros <héros>,…` | fixe les héros, un par siège (`arythea`, `goldyx`, `norowas`, `tovak`) | tirés par partie (Q1) | héros inconnu ou répété ; nombre ≠ sièges ; avec `tous` |
-| `--parties <n>` | nombre de parties (par configuration avec `tous`) | 1 | 0 |
-| `--graine <g>` | graine de la partie 0 ; partie k : `g + k` | 1 | pas un entier |
-| `--plafond <n>` | décisions au-delà desquelles une partie est déclarée bloquée | 10 000 | 0 |
-| `--fils <n>` | parties jouées en parallèle | nombre de cœurs | 0 |
+| `--scenario <name>` | `sandbox`, `first-reconnaissance`, `solo-conquest`, `blitz-conquest`, `full-conquest`, `blitz-cooperation`, `full-cooperation`, ou `all` (chaque scénario à chaque nombre de joueurs permis) | obligatoire | nom inconnu |
+| `--seats <level>,…` | un niveau par siège (`random` seul pour l'instant) ; leur nombre fait le nombre de joueurs | obligatoire, sauf avec `all` | niveau inconnu ; nombre non permis par le scénario |
+| `--level <level>` | avec `all` : le niveau de tous les sièges | `random` | sans `all` |
+| `--heroes <hero>,…` | fixe les héros, un par siège (`arythea`, `goldyx`, `norowas`, `tovak`) | tirés par partie (Q1) | héros inconnu ou répété ; nombre ≠ sièges ; avec `all` |
+| `--games <n>` | nombre de parties (par configuration avec `all`) | 1 | 0 |
+| `--seed <g>` | graine de la partie 0 ; partie k : `g + k` | 1 | pas un entier |
+| `--max-decisions <n>` | décisions au-delà desquelles une partie est déclarée bloquée | 10 000 | 0 |
+| `--threads <n>` | parties jouées en parallèle | nombre de cœurs | 0 |
 | `--json` | écrit le rapport en JSON (une ligne) au lieu du résumé | non | — |
-| `--traces <fichier>` | écrit les traces JSONL de toutes les parties | aucune | fichier impossible à créer |
+| `--traces <dir>` | écrit les traces JSONL, un fichier par partie, dans ce dossier | aucune | chemin qui est un fichier ; dossier impossible à créer |
 
 Code de sortie : 0 sans anomalie, 1 s'il y a au moins une anomalie, 2 pour des arguments refusés (message et usage
-sur la sortie d'erreur). `arene --aide` affiche l'usage.
+sur la sortie d'erreur). `arena --help` affiche l'usage.
 
 ## Comportements attendus
 
 Tests dans `crates/arcanum-players/tests/arene.rs` (bibliothèque `arena`), sauf mention ; la lecture des arguments
-a ses tests unitaires dans `src/bin/arene.rs` ou un module `arena::args`. Exemples : Conquête éclair
+a ses tests unitaires dans `src/bin/arena.rs` ou un module `arena::args`. Exemples : Conquête éclair
 (`ScenarioId::BlitzConquest`), Coopération totale (`FullCooperation`), Conquête en solitaire (`SoloConquest`).
 
 **Parties et statistiques**
@@ -163,9 +168,9 @@ a ses tests unitaires dans `src/bin/arene.rs` ou un module `arena::args`. Exempl
   fils, de même (`arena_is_reproducible_whatever_threads`).
 - **C7** — La partie k d'une série de graine 1 est la partie 0 d'une série de graine 1 + k : mêmes héros, même
   journal (`game_k_replays_alone`). C'est ce que donne la ligne de commande d'une anomalie (C10).
-- **C8** — Héros (Q1) : sans `--heros`, une partie à 2 joueurs a deux héros distincts de `Hero::ALL`, tirés par la
+- **C8** — Héros (Q1) : sans `--heroes`, une partie à 2 joueurs a deux héros distincts de `Hero::ALL`, tirés par la
   graine de partie (les mêmes à chaque lancement), et pas toujours les mêmes d'une partie à l'autre sur 20 parties ;
-  avec `--heros tovak,goldyx`, toutes les parties ont Tovak puis Goldyx (`heroes_drawn_by_game_seed`,
+  avec `--heroes tovak,goldyx`, toutes les parties ont Tovak puis Goldyx (`heroes_drawn_by_game_seed`,
   `heroes_can_be_fixed`). Le tirage des héros n'entre pas dans les générateurs de la partie (ADR 0007) : seule la
   graine de partie le fixe.
 
@@ -179,14 +184,14 @@ a ses tests unitaires dans `src/bin/arene.rs` ou un module `arena::args`. Exempl
   contrôle, sur une liste d'actions vide et sur deux états différents (`detects_missing_legal_action`,
   `detects_replay_mismatch`).
 - **C10** — Une anomalie est rapportée avec sa partie k, sa graine et la commande qui la rejoue seule
-  (`arene --scenario conquete-totale --sieges hasard,hasard,hasard,hasard --graine 5 --parties 1`, héros fixés s'ils
+  (`arena --scenario full-conquest --seats random,random,random,random --seed 5 --games 1`, héros fixés s'ils
   l'étaient) ; avec au moins une anomalie, le code de sortie est 1 (`anomaly_gives_replay_command`).
 - **C11** — Le rejeu est contrôlé à la fin de chaque partie finie : `EventLog::replay()` égale l'état du runner
   (`replay_is_checked_after_each_game`, vérifié par un compteur de contrôles du rapport).
-- **C12** — **Série courte** (test ordinaire, remplace la C8 de la spec #200) : `--scenario tous`, niveau `hasard`, 3
+- **C12** — **Série courte** (test ordinaire, remplace la C8 de la spec #200) : `--scenario all`, niveau `random`, 3
   parties par configuration (16 configurations, 48 parties), tous les cœurs : aucune anomalie, en moins de 30 s en
   profil de test sur la CI (18 s mesurées sur 4 cœurs) (`short_series_has_no_anomaly`). Le balayage de la spec #200
-  (`balayer_les_graines`) devient `arene --scenario tous --parties 20`, documenté dans `docs/architecture.md`.
+  (`balayer_les_graines`) devient `arena --scenario all --games 20`, documenté dans `docs/architecture.md`.
 
 **Sorties**
 
@@ -195,27 +200,28 @@ a ses tests unitaires dans `src/bin/arene.rs` ou un module `arena::args`. Exempl
   `turns`, `decisions`, `thinking_us`), `seats` (par siège : `level`, `win_rate`, `mean_fame`, `sd_fame`,
   `mean_score`, `sd_score`, `mean_thinking_us`, `max_thinking_us`), `anomalies` ; ces noms de clés sont fixés par le
   test (l'optimiseur de #304 les lit) (`json_report_has_stable_keys`).
-- **C14** — `--traces` sur 2 parties de Conquête éclair : autant de lignes `decision` que de décisions des deux
-  parties, puis une ligne `result` par partie, dans l'ordre des parties ; chaque ligne est du JSON valide ; la ligne
+- **C14** — `--traces` sur 2 parties de Conquête éclair : deux fichiers dans le dossier (créé par l'arène),
+  `game-0-seed-1.jsonl` et `game-1-seed-2.jsonl` ; chacun a autant de lignes `decision` que de décisions de sa partie,
+  puis une ligne `result` ; chaque ligne est du JSON valide ; la ligne
   d'une décision a la vue du joueur qui décide, ses actions légales et l'indice choisi, égaux à ceux du
   `DecisionLog` (`traces_follow_decision_log`). L'empreinte des sauvegardes est inchangée
   (`tests/format/sauvegarde.yaml`, test d'empreinte existant d'arcanum-persistance, inchangé).
 - **C15** — Une vue contenant des ennemis sur le plateau (tables indexées par case) se sérialise en JSON sans erreur
   (`view_serializes_with_hex_keys`, arcanum-core).
-- **C16** — Résumé lisible (sans `--json`) : une ligne par siège (« Siège 1 (hasard) : 52 % de victoires, Gloire
-  38,2 ± 9,1, score 12,0 ± 20,3, 0,02 ms par décision »), une ligne de moyennes (« 1 000 parties, 457 décisions,
-  4,0 manches ») et une ligne par anomalie ; vérification par un test qui cherche ces nombres dans le texte, pas sa
+- **C16** — Résumé lisible (sans `--json`) : une ligne par siège (« Seat 1 (random): 52% wins, fame 38.2 ± 9.1,
+  score 12.0 ± 20.3, 0.02 ms per decision »), une ligne de moyennes (« 1000 games, 457 decisions, 4.0 rounds ») et une ligne par anomalie ; vérification par un test qui cherche ces nombres dans le texte, pas sa
   mise en page (`summary_lists_seats_and_anomalies`).
 
 ## Cas limites et refus
 
-- **L1** — Arguments refusés (tableau ci-dessus) : code 2, message en français qui nomme l'argument fautif, rien
-  n'est joué (`bad_arguments_are_refused`, un cas par refus). Exemple : `--sieges hasard` en Conquête éclair donne
-  « Conquête éclair se joue de 2 à 4 joueurs : 1 siège donné. ».
-- **L2** — `--traces` vers un dossier qui n'existe pas : refusé avant de jouer (code 2) (`traces_path_checked_first`).
+- **L1** — Arguments refusés (tableau ci-dessus) : code 2, message en anglais qui nomme l'argument fautif, rien
+  n'est joué (`bad_arguments_are_refused`, un cas par refus). Exemple : `--seats random` en Conquête éclair donne
+  « blitz-conquest takes 2 to 4 players: 1 seat given. ».
+- **L2** — `--traces` vers un chemin qui est un fichier, ou un dossier impossible à créer : refusé avant de jouer
+  (code 2) (`traces_path_checked_first`).
 - **L3** — Toutes les parties en anomalie (taux de victoire sans aucune partie finie) : le rapport donne des taux et
   moyennes absents (`null` en JSON, « — » dans le résumé), sans division par zéro (`no_finished_game_gives_no_rate`).
-- **L4** — `--parties 1 --fils 8` : un seul fil travaille, les autres s'arrêtent aussitôt (couvert par C6).
+- **L4** — `--games 1 --threads 8` : un seul fil travaille, les autres s'arrêtent aussitôt (couvert par C6).
 
 ## Information cachée
 
@@ -225,8 +231,8 @@ décide, jamais l'état ni l'ordre des pioches. Le rapport ne contient que des m
 
 ## Libellés (i18n)
 
-Aucun libellé du jeu : l'arène est un outil de développement, comme les scripts ; son texte est en français dans le
-code (Q4). Rien n'entre dans `assets/i18n/*.json`.
+Aucun libellé du jeu : l'arène est un outil de développement, comme les scripts ; son texte est en anglais dans le
+code (D1). Rien n'entre dans `assets/i18n/*.json`.
 
 ## Interface
 
@@ -242,9 +248,9 @@ Aucun.
 ## Hors périmètre
 
 - **Paramètres des joueurs** : `--params <siège>=<fichier.ron>` vient avec #201, qui crée les paramètres du joueur
-  heuristique ; le joueur aléatoire n'en a pas (Q5). L'arène de cette spec est faite pour l'accueillir : un siège est
+  heuristique ; le joueur aléatoire n'en a pas (Q4). L'arène de cette spec est faite pour l'accueillir : un siège est
   lu par une fonction qui pourra prendre un fichier.
-- **Niveaux Facile et Normal** dans `--sieges` : #201, qui les ajoute à `AiLevel` ; l'arène les accepte alors sans
+- **Niveaux Facile et Normal** dans `--seats` : #201, qui les ajoute à `AiLevel` ; l'arène les accepte alors sans
   changement (elle passe par `ai_player`).
 - **Optimiseur** (boucle de réglage, Elo, auto-jeu) : #304.
 - **Délai de réflexion maximal** et abandon d'un joueur trop lent : rien à régler pour le joueur aléatoire ; le pire
@@ -263,7 +269,7 @@ compilation.
 
 - **Q1 — Héros par défaut.** (a) Tirés par partie par la graine de partie, distincts : les statistiques mesurent
   l'IA plutôt qu'un héros, et deux séries de même graine restent appariées ; (b) toujours `Hero::ALL` dans l'ordre
-  (Arythea, Goldyx, Norowas, Tovak), comme les tests de la spec #200. `--heros` les fixe dans les deux cas.
+  (Arythea, Goldyx, Norowas, Tovak), comme les tests de la spec #200. `--heroes` les fixe dans les deux cas.
   **Proposition : (a).**
 - **Q2 — Traces.** 3 à 7 Mo par partie avec la vue complète. (a) Vue complète à chaque décision, comme le demande
   l'issue, et l'on trace peu de parties ; (b) vue réduite (sans le plateau ni les offres) pour tracer de longues
@@ -271,11 +277,16 @@ compilation.
   décision. **Proposition : (a)**, le résumé et `--json` servant aux longues séries.
 - **Q3 — Lecture des arguments.** (a) À la main, sans dépendance (une dizaine d'arguments) ; (b) `clap` (licences
   MIT/Apache, compatibles), aide et erreurs plus riches mais une dépendance de plus. **Proposition : (a).**
-- **Q4 — Langue de l'outil.** (a) Résumé et messages en français dans le code, hors i18n (outil de développement,
-  comme `scripts/`) ; (b) en anglais, le dépôt étant public ; (c) par `arcanum-i18n`. **Proposition : (a).**
-- **Q5 — `--params`.** (a) Reporté à #201, qui crée les paramètres (le joueur aléatoire n'en a aucun ; une option
-  sans effet serait du code sans test qui l'exige) ; (b) l'option dès maintenant, refusée pour `hasard`.
+- **Q4 — `--params`.** (a) Reporté à #201, qui crée les paramètres (le joueur aléatoire n'en a aucun ; une option
+  sans effet serait du code sans test qui l'exige) ; (b) l'option dès maintenant, refusée pour `random`.
   **Proposition : (a)**, avec une ligne ajoutée à #201 à la validation.
-- **Q6 — Série courte dans les tests ordinaires.** (a) 48 parties (16 configurations × 3 graines), 18 s en profil de
+- **Q5 — Série courte dans les tests ordinaires.** (a) 48 parties (16 configurations × 3 graines), 18 s en profil de
   test sur 4 cœurs, à la place des 16 parties de la C8 de #200 ; (b) une graine par configuration (16 parties,
   ≈ 6 s), comme aujourd'hui. **Proposition : (a)**, « une cinquantaine » demandée par l'issue, contrôles en plus.
+
+## Décisions (Mathieu, revue de la PR #312, 2026-12-18)
+
+- **D1 — Interface en anglais** : exécutable `arena`, arguments, valeurs, résumé et messages en anglais (remplace
+  l'ancienne Q4, qui proposait le français).
+- **D2 — Traces par partie** : `--traces <dossier>`, un fichier JSONL par partie, au lieu d'un fichier unique qui
+  serait énorme (C14, L2).
