@@ -1,6 +1,6 @@
 # #313 — Tour de l'ordinateur lisible : pause, défausse et tour précédent des autres joueurs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-18)
 - Issue : #313 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (sièges IA, côté de l'ordinateur), #192 (écran partagé, bandeau de passage, encarts « Ordre du
   tour »), 073 (zone de jeu et faits du tour), 080 (préférences) ; à coder après #300 (même zone du moteur)
@@ -162,7 +162,7 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
   reprend rien (spec #200 C23) (`pause_blocks_game_commands`).
 - **C11** — **Fin de manche et fin de partie** : quand le tour de l'ordinateur est le dernier de la manche, la pause
   précède le choix des tactiques de la manche suivante ; quand il finit la partie, elle précède la fenêtre de fin
-  (spec #192 C23), qui s'ouvre après « Suivant » (`pause_before_new_round`, `pause_before_end_window`).
+  (spec #192 C23), qui s'ouvre après « Suivant » (QS2) (`pause_before_new_round`, `pause_before_end_window`).
 - **C12** — **Deux humains et un ordinateur** (QS1, un seul bandeau) : Léa, Sam et Ordinateur 3 (spec #200 C13) ;
   après le tour de l'ordinateur, quand l'humain qui suit n'avait pas l'écran, la pause et le bandeau de passage ne
   font qu'un : le bandeau dit « Ordinateur 3 a fini son tour. » (`ai.turn_over`) puis « Sam, à vous de jouer »
@@ -343,14 +343,13 @@ Mathieu dans l'issue).
 
 ## Questions ouvertes
 
-- **QS2 — Fin de partie** (C11) : la pause avant la fenêtre de fin (proposé, pour la règle « après chaque tour ») ou
-  la fenêtre de fin tout de suite, le tour précédent restant accessible par l'encart (C22). Recommandé : la pause,
-  par cohérence.
+Aucune.
 
 ## Décisions (Mathieu, 2026-12-18, commentaire de l'issue et carte de décision)
 
 - **QS1 — Pause et bandeau de passage fondus** (carte de décision, 2026-12-18) : un seul bandeau quand un autre
   humain suit l'ordinateur (C12).
+- **QS2 — Fin de partie** (2026-12-18) : la pause vient aussi avant la fenêtre de fin (C11).
 - **Pause** (issue, Q1) : après **chaque** tour d'ordinateur, avant d'effacer les cartes jouées et les faits du tour
   (C7, C9).
 - **Désactivable** (issue, Q2) : préférence, active par défaut (C14, C17).
