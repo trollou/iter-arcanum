@@ -28,7 +28,7 @@ La vitesse de ces animations se règle ; aucune fenêtre n'attend l'ordinateur.
   (`PlayerView`) et ses actions légales ; il ne voit ni la main des autres ni l'ordre des pioches. Sa graine lui est
   propre : il ne reçoit pas celle de la partie.
 - **Retour en arrière** (MKUE p. 5, *Reverting* ; spec 024) : seul un humain revient en arrière, sur ses propres
-  décisions ; une décision de l'ordinateur prise depuis est reprise avec (C23).
+  décisions, jamais sur une décision de l'ordinateur (C23).
 
 ## Modèle
 
@@ -230,10 +230,10 @@ des ennemis 0,8 s, spec #5).
 - **C22** — La barre d'action affiche « Ordinateur 1 réfléchit… » (`ai.thinking`) tant que l'ordinateur n'a pas
   répondu, dans son tour ou hors de son tour (le joueur aléatoire répond aussitôt : le texte ne se voit qu'avec une
   réflexion longue, #201) (`action_bar_names_thinking_ai`).
-- **C23** — **Retour en arrière** : Léa attaque l'ordinateur (Conquête éclair), l'ordinateur répond ; Ctrl+Z reprend
-  la dernière décision de Léa et celles de l'ordinateur qui l'ont suivie, et l'écran revient au choix de Léa ;
-  pendant une décision de l'ordinateur, Ctrl+Z est grisé (`undo_takes_back_ai_replies`, `undo_disabled_while_ai_decides`)
-  — MKUE p. 5.
+- **C23** — **Retour en arrière** (amendé, D8) : pendant une décision de l'ordinateur, Ctrl+Z est grisé ; il ne reprend
+  jamais une réponse de l'ordinateur. Léa attaque l'ordinateur (Conquête éclair), l'ordinateur répond : sa réponse
+  reste (chaque étape du combat entre joueurs est un point de non-retour, spec #194 C33) et Ctrl+Z est grisé au retour
+  du choix de Léa (`undo_never_takes_back_ai_reply`, `undo_disabled_while_ai_decides`) — MKUE p. 5.
 - **C24** — Un panneau ou un résultat que l'écran garde pour qu'un joueur le voie (résultat d'un combat entre joueurs,
   spec #252 C26) n'est jamais adressé à un siège automatique : il est vu d'office (`ai_skips_duel_result_panel`).
 - **C25** — Les encarts de l'ordre du tour portent le nom et le héros comme aujourd'hui, et pour un ordinateur la
@@ -375,7 +375,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 - `ordinateur-deux-humains` : Conquête éclair, Léa, Sam, Ordinateur 3, juste avant le tour de l'ordinateur : son côté,
   puis le bandeau de l'humain suivant (C13).
 - `ordinateur-duel` : Conquête éclair, Léa à côté de l'ordinateur, au tour de Léa : attaquer l'ordinateur, voir ses
-  réponses dans l'écran du combat entre joueurs, puis Ctrl+Z (C23).
+  réponses dans l'écran du combat entre joueurs, Ctrl+Z grisé (C23).
 
 ### Raccourcis clavier
 
@@ -432,3 +432,6 @@ Revue de la PR #306, puis propositions acceptées sauf Q4.
   dépliable pour le détail des joueurs) est l'issue #307. Ici « au plus simple » : l'ordinateur est inscrit comme un
   joueur, sous son nom, sans champ ni libellé nouveau (C29).
 - **D7 — Revoir le tour de l'ordinateur** (Q5) : rien de plus dans cette spec.
+- **D8 — C23 amendé** (Mathieu, 2026-12-18, fil moteur) : la reprise des réponses de l'ordinateur prévue d'abord ne se
+  présente jamais (toute décision qui passe à un autre joueur est un point de non-retour, spec #194 C33) ; Ctrl+Z reste
+  grisé pendant sa décision et ne reprend jamais la sienne.

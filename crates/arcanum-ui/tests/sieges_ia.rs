@@ -363,7 +363,7 @@ fn undo_disabled_while_ai_decides() {
 // l'ordinateur. Ici sa défense suit le début du combat entre joueurs, point de non-retour (spec
 // #194, C33) : la réponse reste, Ctrl+Z est grisé quand l'écran revient au choix de Léa.
 #[test]
-fn undo_takes_back_ai_replies() {
+fn undo_never_takes_back_ai_reply() {
     let mut session = duel_session();
     attack_ai(&mut session);
     settle(&mut session);
