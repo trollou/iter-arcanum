@@ -280,6 +280,19 @@ impl IterArcanumApp {
         rect: Rect,
         pixels_per_point: f32,
     ) -> ImagePaint {
+        let ctx = ui.ctx().clone();
+        self.paint_in(&ctx, image, fallback, rect, pixels_per_point)
+    }
+
+    /// `paint_of`, depuis le contexte seul (dessin par-dessus l'écran, hors d'un `Ui`).
+    fn paint_in(
+        &mut self,
+        ctx: &egui::Context,
+        image: ImageId,
+        fallback: Color32,
+        rect: Rect,
+        pixels_per_point: f32,
+    ) -> ImagePaint {
         let Some(images_dir) = &self.images_dir else {
             return ImagePaint::Fallback(fallback);
         };
@@ -287,10 +300,7 @@ impl IterArcanumApp {
         let uri = image_uri(&path);
         let height = svg_size(rect.height() * pixels_per_point);
         let load =
-            match ui
-                .ctx()
-                .try_load_texture(&uri, TextureOptions::LINEAR, SizeHint::Height(height))
-            {
+            match ctx.try_load_texture(&uri, TextureOptions::LINEAR, SizeHint::Height(height)) {
                 Ok(TexturePoll::Ready { texture }) => ImageLoad::Ready(texture.id),
                 Ok(TexturePoll::Pending { .. }) => ImageLoad::Pending,
                 Err(error) => ImageLoad::Failed(error.to_string()),

@@ -62,23 +62,62 @@ pub(super) fn card_frame() -> Frame {
 /// Dos d'une carte (spec #21, Q1 : brun, comme le deck du fantôme).
 pub(super) const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
 
+/// Le fond, le liseré d'or et le cadre intérieur d'un dos de carte (Mathieu, 2026-12-18 : le
+/// logo du jeu au centre).
+const BACK_DARK: Color32 = Color32::from_rgb(0x3A, 0x26, 0x16);
+const BACK_GOLD: Color32 = Color32::from_rgb(0xD9, 0xA5, 0x3A);
+
 /// Spec #200 (C12) : un dos de carte de la main masquée, à la taille d'une carte posée.
-fn card_back(ui: &mut egui::Ui) {
+fn card_back(app: &mut IterArcanumApp, ui: &mut egui::Ui) {
     let (rect, _) = ui.allocate_exact_size(card_content_size(), Sense::hover());
-    let painter = ui.painter();
-    painter.rect_filled(rect, 6.0, CARD_BACK);
-    painter.rect_stroke(
-        rect,
-        6.0,
-        Stroke::new(CARD_STROKE, SWATCH_STROKE),
-        egui::StrokeKind::Inside,
-    );
-    painter.rect_stroke(
-        rect.shrink(10.0),
-        4.0,
-        Stroke::new(1.5, Color32::from_black_alpha(120)),
-        egui::StrokeKind::Inside,
-    );
+    let painter = ui.painter().clone();
+    app.paint_card_back(ui.ctx(), &painter, rect);
+}
+
+impl IterArcanumApp {
+    /// Un dos de carte dans `rect` : cuir brun (le deck du fantôme, spec #21), double liseré
+    /// d'or, et le logo du jeu au centre (l'icône `icon/iter-arcanum.svg`, spec 004).
+    pub(super) fn paint_card_back(
+        &mut self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        rect: Rect,
+    ) {
+        let radius = (rect.width() * 0.04).clamp(3.0, 6.0);
+        painter.rect_filled(rect, radius, CARD_BACK);
+        // Une ombre vers les bords : le centre, où est le logo, reste plus clair.
+        let inset = (rect.width() * 0.06).max(2.0);
+        painter.rect_stroke(
+            rect.shrink(inset * 0.5),
+            radius,
+            Stroke::new(inset, BACK_DARK.gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new((rect.width() * 0.015).max(1.0), BACK_GOLD),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            rect.shrink(inset * 1.3),
+            radius * 0.7,
+            Stroke::new(
+                (rect.width() * 0.008).max(0.5),
+                BACK_GOLD.gamma_multiply(0.8),
+            ),
+            egui::StrokeKind::Inside,
+        );
+        let side = rect.width().min(rect.height()) * 0.55;
+        let logo = Rect::from_center_size(rect.center(), Vec2::splat(side));
+        let pixels_per_point = ctx.pixels_per_point();
+        let image = crate::ImageId::new("icon", "iter-arcanum");
+        if let crate::ImagePaint::Texture(texture) =
+            self.paint_in(ctx, image, BACK_GOLD, logo, pixels_per_point)
+        {
+            painter.image(texture, logo, super::full_uv(), Color32::WHITE);
+        }
+    }
 }
 
 /// Taille du contenu d'une carte, cadre déduit.
@@ -199,7 +238,7 @@ impl IterArcanumApp {
                     self.fan_row(ui, "hidden_hand_row", count, widths[1], |app, ui, _| {
                         let place = Rect::from_min_size(ui.max_rect().min, card_content_size());
                         app.ai_targets.hidden_hand.push(place);
-                        card_back(ui);
+                        card_back(app, ui);
                         None
                     });
                 } else if let Some(empty) = &screen.hand_empty {

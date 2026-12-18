@@ -7,8 +7,7 @@ use arcanum_core::{ManaColor, Skill};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, StrokeKind, Vec2, vec2};
 
 use super::IterArcanumApp;
-use super::SWATCH_STROKE;
-use super::bottom_panel::{CARD_BACK, card_content_size};
+use super::bottom_panel::card_content_size;
 use super::widgets::mana_color;
 use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen};
 
@@ -142,7 +141,8 @@ impl IterArcanumApp {
                         };
                         if let Some(t) = progress(&wound, started, now, scale) {
                             let start = Rect::from_center_size(from, to.size() * GAIN_SCALE);
-                            fly(&painter, start, to, t, Flying::Back);
+                            let rect = flight_rect(start, to, t);
+                            self.paint_flying(ctx, &painter, rect, Flying::Back);
                         }
                     }
                 }
@@ -168,7 +168,8 @@ impl IterArcanumApp {
                         _ => Flying::Back,
                     };
                     let end = Rect::from_center_size(to.center(), size * 0.6);
-                    fly(&painter, Rect::from_center_size(from, size), end, t, flying);
+                    let rect = flight_rect(Rect::from_center_size(from, size), end, t);
+                    self.paint_flying(ctx, &painter, rect, flying);
                 }
                 AiAnimationKind::CardPlayed { .. }
                 | AiAnimationKind::Walk { .. }
@@ -199,35 +200,41 @@ enum Flying {
     Crystal(Color32),
 }
 
-/// Le vol de `from` à `to`, ralenti à l'arrivée comme celui d'une carte jouée (spec #98).
-fn fly(painter: &egui::Painter, from: Rect, to: Rect, t: f32, flying: Flying) {
+/// Où est un vol de `from` à `to`, ralenti à l'arrivée comme celui d'une carte jouée (spec #98).
+fn flight_rect(from: Rect, to: Rect, t: f32) -> Rect {
     let t = 1.0 - (1.0 - t).powi(3);
     let lerp = |a: Pos2, b: Pos2| a + (b - a) * t;
-    let rect = Rect::from_min_max(lerp(from.min, to.min), lerp(from.max, to.max));
-    match flying {
-        Flying::Back => {
-            painter.rect_filled(rect.expand(3.0), 6.0, Color32::from_black_alpha(90));
-            painter.rect_filled(rect, 6.0, CARD_BACK);
-            painter.rect_stroke(
-                rect,
-                6.0,
-                Stroke::new(2.0, SWATCH_STROKE),
-                StrokeKind::Inside,
-            );
-        }
-        Flying::Crystal(color) => {
-            let center = rect.center();
-            let half: Vec2 = vec2(rect.width() * 0.25, rect.height() * 0.4);
-            painter.add(egui::Shape::convex_polygon(
-                vec![
-                    center + vec2(0.0, -half.y),
-                    center + vec2(half.x, 0.0),
-                    center + vec2(0.0, half.y),
-                    center + vec2(-half.x, 0.0),
-                ],
-                color,
-                Stroke::new(1.5, Color32::from_black_alpha(200)),
-            ));
+    Rect::from_min_max(lerp(from.min, to.min), lerp(from.max, to.max))
+}
+
+impl IterArcanumApp {
+    /// Ce qui vole, à sa place : un dos de carte (celui de la main masquée), ou un cristal.
+    fn paint_flying(
+        &mut self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        rect: Rect,
+        flying: Flying,
+    ) {
+        match flying {
+            Flying::Back => {
+                painter.rect_filled(rect.expand(3.0), 6.0, Color32::from_black_alpha(90));
+                self.paint_card_back(ctx, painter, rect);
+            }
+            Flying::Crystal(color) => {
+                let center = rect.center();
+                let half: Vec2 = vec2(rect.width() * 0.25, rect.height() * 0.4);
+                painter.add(egui::Shape::convex_polygon(
+                    vec![
+                        center + vec2(0.0, -half.y),
+                        center + vec2(half.x, 0.0),
+                        center + vec2(0.0, half.y),
+                        center + vec2(-half.x, 0.0),
+                    ],
+                    color,
+                    Stroke::new(1.5, Color32::from_black_alpha(200)),
+                ));
+            }
         }
     }
 }
