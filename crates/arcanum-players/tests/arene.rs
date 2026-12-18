@@ -123,7 +123,11 @@ fn report_has_continuous_scores() {
     let several = series(ScenarioId::BlitzConquest, 2, 3);
     let report = arena::run(&several);
     let scores: Vec<f64> = (0..3)
-        .map(|k| final_standings(&final_state(&several, k)).players[1].total as f64)
+        .map(|k| {
+            let standings = final_standings(&final_state(&several, k));
+            let seat = standings.players.iter().find(|s| s.player == PlayerId(1));
+            seat.expect("siège 2").total as f64
+        })
         .collect();
     for (game, score) in report.games.iter().zip(&scores) {
         assert_eq!(game.seats[1].score, Some(*score as i64));
@@ -423,8 +427,7 @@ fn short_series_has_no_anomaly() {
     let configs = arena::every_configuration(AiLevel::Random, &base);
     assert_eq!(configs.len(), 16);
     let start = Instant::now();
-    for config in &configs {
-        let report = arena::run(config);
+    for (config, report) in configs.iter().zip(arena::run_many(&configs, threads)) {
         assert!(
             report.anomalies.is_empty(),
             "{:?} à {} : {:?}",

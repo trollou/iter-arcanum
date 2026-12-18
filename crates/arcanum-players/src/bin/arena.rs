@@ -23,9 +23,9 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     }
+    let threads = configs.first().map_or(1, |config| config.threads);
     let mut anomalies = false;
-    for config in &configs {
-        let report = arena::run(config);
+    for report in arena::run_many(&configs, threads) {
         anomalies |= !report.anomalies.is_empty();
         if json {
             match serde_json::to_string(&report) {

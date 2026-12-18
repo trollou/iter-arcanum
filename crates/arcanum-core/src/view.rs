@@ -60,10 +60,13 @@ pub struct PlayerView {
     /// Jetons d'ennemis face visible, par case (spec 030) ; sans les défenseurs face cachée
     /// (spec 043).
     /// Une liste par case (spec 044, Q1).
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub enemy_tokens: BTreeMap<Hex, Vec<EnemyToken>>,
     /// Défenseurs face cachée : leur case et leur couleur seulement (spec 043).
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub face_down_defenders: BTreeMap<Hex, Vec<EnemyColor>>,
     /// Spec 062, public : chaque cité révélée, sa couleur, son niveau, ses Boucliers et son Seigneur.
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub cities: BTreeMap<Hex, CityState>,
     /// Nombre de jetons de chaque pile d'ennemis : l'ordre reste caché (spec 030).
     pub enemy_piles: BTreeMap<EnemyColor, usize>,
@@ -126,6 +129,7 @@ pub struct PlayerView {
     /// Spec 041, public : les jetons Bouclier par case, les monastères incendiés, le monastère
     /// incendié ce tour (son combat exclut les unités), les récompenses artefact du tour et les
     /// artefacts tirés en attente du choix.
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub shields: BTreeMap<Hex, PlayerId>,
     pub burned_monasteries: Vec<Hex>,
     pub burning: Option<Hex>,
@@ -153,6 +157,7 @@ pub struct PlayerView {
     pub city_hand_bonus: usize,
     /// Spec 045 : les ruines non conquises, par case, avec leur jeton face visible, ou `None` face
     /// cachée ; le nombre de jetons de la pile (son ordre reste caché).
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub ruins: BTreeMap<Hex, Option<RuinToken>>,
     pub ruin_pile: usize,
     /// Le nombre de compétences encore dans la pile ; jamais leur ordre (spec 051).

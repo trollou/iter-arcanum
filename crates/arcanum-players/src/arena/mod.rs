@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
 
-pub use play::{check_legal_actions, check_replay, game_config, run};
+pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
 pub use report::{
     Anomaly, ArenaReport, ConfigSummary, GameOutcome, GameReport, SeatResult, SeatStats,
     replay_command, summary,
@@ -112,6 +112,8 @@ pub fn player_counts(scenario: ScenarioId) -> Vec<usize> {
 }
 
 /// `--scenario all` : chaque scénario à chaque nombre de joueurs permis, sièges du niveau donné.
+/// Les traces de chaque configuration vont dans un sous-dossier `<scénario>-<n>p`, sans quoi les
+/// fichiers `game-<k>-seed-<g>` de deux configurations se remplaceraient.
 pub fn every_configuration(level: AiLevel, base: &ArenaConfig) -> Vec<ArenaConfig> {
     ScenarioId::ALL
         .into_iter()
@@ -124,6 +126,12 @@ pub fn every_configuration(level: AiLevel, base: &ArenaConfig) -> Vec<ArenaConfi
             scenario,
             seats: vec![SeatSpec::Level(level); players],
             heroes: None,
+            traces: base.traces.as_ref().map(|traces| TraceConfig {
+                dir: traces
+                    .dir
+                    .join(format!("{}-{players}p", scenario_name(scenario))),
+                games: traces.games,
+            }),
             ..base.clone()
         })
         .collect()

@@ -33,6 +33,7 @@ mod rng;
 mod ruin;
 mod runner;
 mod scenario;
+mod serde_pairs;
 mod skill;
 mod state;
 mod tactic;
