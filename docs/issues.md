@@ -41,6 +41,9 @@ GitHub « blocked by », pas par un label.
 Claude remplit Effort et Rank quand il crée une issue, et quand il en trouve une sans ces champs dans un milestone. Le Rank
 ne compte qu'à l'intérieur d'un milestone.
 
+Par l'API REST (GraphQL et le projet GitHub sont fermés aux fils) : `gh api -X POST repos/trollou/iter-arcanum/issues/N/issue-field-values`.
+Identifiants des champs : Effort `50329916` (valeur donnée par le **nom** de l'option, `"Low"`, pas par son id), Rank `50381523`.
+
 ## Specs et issues
 
 Une spec naît d'une issue `Feature` (ou `Epic`), qui doit exister avant la rédaction.

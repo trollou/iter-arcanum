@@ -36,6 +36,9 @@ $S construire scripts/sons/exemple.json target/planche   # data.json + planche.h
    $S convertir <url ou chemin> assets/sounds/music/day.ogg --stereo       # musique ou ambiance : stéréo
    ```
 
+   Niveau : un effet est réglé vers −16 LUFS (mesure `ffmpeg -af ebur128`), comme les effets en place ; un son trop faible
+   est remonté (spec #17 ; égalisation automatique : issue #135).
+
    Les tests `every_sound_has_a_permitted_license` et `every_cue_has_a_sound_within_budget` (arcanum-audio) vérifient la
    ligne, la licence, et le budget de 20 Mo.
 
