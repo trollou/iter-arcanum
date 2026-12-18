@@ -14,6 +14,7 @@ use arcanum_i18n::Catalog;
 use crate::{Icon, Shortcut, hero_color, hero_figure_image, icon_value, shortcut_label};
 
 mod adventure;
+mod ai_side;
 mod artifacts;
 mod board_actions;
 mod boost;
@@ -55,6 +56,7 @@ mod units;
 
 pub(crate) use adventure::adventure_reward;
 use adventure::*;
+pub(crate) use ai_side::show_side;
 pub(crate) use artifacts::artifact_enemy_toggles;
 use artifacts::*;
 use board_actions::board_action_buttons;
@@ -99,7 +101,7 @@ pub use panels::discard_window;
 use panels::*;
 use play_area::*;
 pub(crate) use players::{
-    display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
+    ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
 };
 use ritual::*;
 use ruins::*;

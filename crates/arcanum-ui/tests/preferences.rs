@@ -714,7 +714,10 @@ fn ai_speed_preference() {
         speeds,
         [("Lente", false), ("Normale", true), ("Rapide", false)]
     );
-    assert_eq!(shown.ai_speeds[2].command, Command::SetAiSpeed(AiSpeed::Fast));
+    assert_eq!(
+        shown.ai_speeds[2].command,
+        Command::SetAiSpeed(AiSpeed::Fast)
+    );
 
     client.command(Command::SetAiSpeed(AiSpeed::Fast));
     assert_eq!(client.preferences().ai_speed, AiSpeed::Fast);

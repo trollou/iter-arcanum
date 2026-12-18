@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 
 use arcanum_audio::SoundCategory;
 use arcanum_i18n::{Catalog, Language, available_languages};
-use arcanum_persistance::preferences::{Preferences, PreferencesError, load};
+use arcanum_persistance::preferences::{AiSpeed, Preferences, PreferencesError, load};
 
 use crate::language::FALLBACK_LANGUAGE;
 use crate::{Button, Command, Shortcut, find_assets_dir, shortcut_label};
@@ -278,8 +278,19 @@ pub fn preferences_window(
         display_label: catalog.text("preferences.display"),
         animations_label: catalog.text("preferences.animations"),
         animations: preferences.animations,
-        ai_speed_label: String::new(),
-        ai_speeds: Vec::new(),
+        ai_speed_label: catalog.text("preferences.ai_speed"),
+        ai_speeds: [
+            (AiSpeed::Slow, "preferences.ai_speed_slow"),
+            (AiSpeed::Normal, "preferences.ai_speed_normal"),
+            (AiSpeed::Fast, "preferences.ai_speed_fast"),
+        ]
+        .into_iter()
+        .map(|(speed, key)| AiSpeedOption {
+            label: catalog.text(key),
+            checked: preferences.ai_speed == speed,
+            command: Command::SetAiSpeed(speed),
+        })
+        .collect(),
         sound_label: catalog.text("preferences.sound"),
         volumes: volume_sliders(preferences, catalog),
         no_audio: (!audio_output).then(|| catalog.text("preferences.no_audio")),

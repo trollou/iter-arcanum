@@ -207,6 +207,15 @@ fn preferences_window(
             {
                 clicked = Some(Command::SetAnimations(animations));
             }
+            // Spec #200 (C28) : la vitesse de l'ordinateur, trois boutons radio.
+            ui.horizontal(|ui| {
+                ui.label(&window.ai_speed_label);
+                for option in &window.ai_speeds {
+                    if ui.radio(option.checked, &option.label).clicked() {
+                        clicked = Some(option.command);
+                    }
+                }
+            });
             ui.add_space(12.0);
             ui.strong(&window.sound_label);
             egui::Grid::new("preferences_volumes")

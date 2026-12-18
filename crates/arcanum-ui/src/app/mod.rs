@@ -115,7 +115,8 @@ pub struct IterArcanumApp {
 }
 
 impl IterArcanumApp {
-    pub fn new(client: ClientSession, catalog: Catalog, images_dir: Option<PathBuf>) -> Self {
+    pub fn new(mut client: ClientSession, catalog: Catalog, images_dir: Option<PathBuf>) -> Self {
+        client.set_ai_names(&catalog);
         let illustrations = images_dir
             .as_deref()
             .map(IllustrationIndex::load)
@@ -399,6 +400,7 @@ impl eframe::App for IterArcanumApp {
                 // Spec 080 : le catalogue de la langue choisie, et le titre de la fenêtre.
                 WindowRequest::Language(language) => {
                     self.catalog = catalog_or_empty(&self.assets_candidates, &language);
+                    self.client.set_ai_names(&self.catalog);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Title(
                         self.catalog.text("app.title"),
                     ));

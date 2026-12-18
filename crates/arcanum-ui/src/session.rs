@@ -103,6 +103,8 @@ pub struct GameSession {
     ai_hold: Duration,
     /// Spec #200 (C20) : l'ordinateur dont le tour se joue sans animation.
     hurried: Option<PlayerId>,
+    /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
+    ai_waiting: Duration,
     /// Spec #200 (C11) : le dernier humain montré, joueur de l'écran pendant que l'ordinateur
     /// décide.
     last_human: PlayerId,
@@ -206,6 +208,7 @@ impl GameSession {
             ai_gate,
             ai_hold: Duration::ZERO,
             hurried: None,
+            ai_waiting: Duration::ZERO,
             last_human: PlayerId::SOLO,
             revealed: None,
             phase: Phase::Playing,

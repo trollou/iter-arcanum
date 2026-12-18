@@ -54,6 +54,11 @@ pub enum AiLevel {
     Random,
 }
 
+impl AiLevel {
+    /// Les niveaux, dans l'ordre du menu (D3 : « Hasard » en premier).
+    pub const ALL: [AiLevel; 1] = [AiLevel::Random];
+}
+
 /// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SeatKind {

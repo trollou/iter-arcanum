@@ -525,6 +525,10 @@ impl IterArcanumApp {
                         );
                         ui.vertical(|ui| {
                             ui.strong(&card.title);
+                            // Spec #200 (C25) : « Ordinateur, niveau Hasard ».
+                            if let Some(seat) = &card.seat {
+                                ui.small(seat);
+                            }
                             if let Some(tactic) = &card.tactic {
                                 ui.label(tactic);
                             }

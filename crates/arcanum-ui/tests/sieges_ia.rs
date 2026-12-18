@@ -523,7 +523,10 @@ fn panels_show_ai_side_during_its_turn() {
         format!("Main de Ordinateur 2 : {} carte(s)", ai.hand_size)
     );
     assert_eq!(
-        screen.portrait.as_ref().map(|portrait| portrait.name.as_str()),
+        screen
+            .portrait
+            .as_ref()
+            .map(|portrait| portrait.name.as_str()),
         Some("Ordinateur 2 · Tovak")
     );
     assert_eq!(screen.play_area_title, "Zone de jeu de Ordinateur 2");
@@ -539,13 +542,11 @@ fn panels_show_ai_side_during_its_turn() {
     assert_eq!(screen.turn_facts.is_empty(), ai.turn_facts.is_empty());
     // Aucun bouton de jeu actif : seule la fenêtre Offres reste ouvrable (C21).
     assert!(screen.interact.is_none() && screen.plunder.is_none());
-    assert!(
-        screen
-            .units
-            .units
+    assert!(screen.units.units.iter().all(|unit| {
+        unit.abilities
             .iter()
-            .all(|unit| unit.abilities.iter().all(|ability| ability.command.is_none()))
-    );
+            .all(|ability| ability.command.is_none())
+    }));
     assert!(
         screen
             .bottom_buttons
@@ -568,7 +569,10 @@ fn panels_show_ai_side_during_its_turn() {
     assert_eq!(screen.hidden_hand, None);
     assert_eq!(screen.play_area_title, "Zone de jeu");
     assert_eq!(
-        screen.portrait.as_ref().map(|portrait| portrait.name.as_str()),
+        screen
+            .portrait
+            .as_ref()
+            .map(|portrait| portrait.name.as_str()),
         Some("Léa · Arythea")
     );
 }
@@ -609,7 +613,10 @@ fn two_humans_and_ai_hand_over() {
             && human != previous_screen
         {
             assert_eq!(session.hand_over(), Some(human), "bandeau pour {human:?}");
-            let shown = session.screen(&catalog).hand_over.expect("bandeau à l'écran");
+            let shown = session
+                .screen(&catalog)
+                .hand_over
+                .expect("bandeau à l'écran");
             let name = if human == LEA { "Léa" } else { "Sam" };
             assert_eq!(shown.title, format!("{name}, à vous de jouer"));
             handed_over += 1;
@@ -671,13 +678,20 @@ fn action_bar_names_thinking_ai() {
     assert_eq!(session.screen(&catalog).ai_banner, None);
     ai_just_asked(&mut session, &mut lea);
     session.advance_play_time(Duration::from_secs(2), true);
-    let banner = session.screen(&catalog).ai_banner.expect("barre de l'ordinateur");
+    let banner = session
+        .screen(&catalog)
+        .ai_banner
+        .expect("barre de l'ordinateur");
     assert_eq!(banner.thinking.as_deref(), Some("Ordinateur 2 réfléchit…"));
     if ai_turn(&session) {
         let hurry = banner.hurry.expect("Accélérer pendant son tour");
         assert_eq!(hurry.label, "Accélérer");
         assert_eq!(hurry.command, Command::HurryAi);
-        assert_eq!(hurry.shortcut.as_deref(), Some("Espace"));
+        // La touche de « Voir ma main » (Espace), jamais affichées ensemble.
+        assert_eq!(
+            hurry.shortcut,
+            arcanum_ui::shortcut_label(arcanum_ui::Shortcut::RevealHand, &catalog)
+        );
     } else {
         assert_eq!(banner.hurry, None, "Accélérer seulement pendant son tour");
     }
@@ -729,7 +743,10 @@ fn turn_order_marks_ai() {
         |_| {},
         |session| decider(session) == Some(AI),
     );
-    assert!(card(&session, AI).current, "le liseré sur l'ordinateur qui décide");
+    assert!(
+        card(&session, AI).current,
+        "le liseré sur l'ordinateur qui décide"
+    );
     assert!(!card(&session, LEA).current);
     play_until(
         &mut session,
@@ -759,9 +776,11 @@ fn score_records_ai_like_a_player() {
     assert!(session.is_finished());
     let standings = session.view().final_scores.expect("décompte à deux");
     assert_eq!(standings.players.len(), 2);
-    let games = arcanum_persistance::scores::load(&dir.path().join(arcanum_persistance::scores::SCORES_FILE))
-        .expect("fichier des scores")
-        .games;
+    let games = arcanum_persistance::scores::load(
+        &dir.path().join(arcanum_persistance::scores::SCORES_FILE),
+    )
+    .expect("fichier des scores")
+    .games;
     assert_eq!(games.len(), 1);
     let mut names: Vec<&str> = games[0]
         .players
@@ -827,7 +846,10 @@ fn seat_choice_per_line() {
         .map(|level| (level.label.as_str(), level.selected))
         .collect();
     assert_eq!(levels, [("Hasard", true)]);
-    assert_eq!(seat.levels[0].command, Command::SetAiLevel(1, AiLevel::Random));
+    assert_eq!(
+        seat.levels[0].command,
+        Command::SetAiLevel(1, AiLevel::Random)
+    );
     assert_eq!(row.hint, "Ordinateur 2");
 }
 

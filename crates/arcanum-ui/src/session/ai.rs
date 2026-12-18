@@ -5,6 +5,8 @@ use std::cell::Cell;
 use std::rc::Rc;
 
 use arcanum_core::{Action, Player, Seat};
+
+use crate::AiBanner;
 use arcanum_players::{Threaded, ai_player};
 
 use super::*;
@@ -14,6 +16,10 @@ const CARD_FLIGHT: Duration = Duration::from_millis(350);
 
 /// Durée d'un pas de la figurine (spec 075).
 const WALK_STEP: Duration = Duration::from_millis(150);
+
+/// Spec #200 (C22) : « réfléchit… » ne s'affiche qu'après ce temps d'attente de sa réponse, pour
+/// ne pas clignoter à chaque coup d'un joueur qui répond aussitôt (le joueur aléatoire).
+const THINKING_DELAY: Duration = Duration::from_millis(300);
 
 /// Ce que la session tient pour chaque joueur.
 pub(super) enum SeatHandle {
@@ -167,6 +173,7 @@ impl GameSession {
     /// Après une image : la durée des animations du coup de l'ordinateur qui vient d'être joué.
     pub(super) fn after_ai_frame(&mut self) {
         if self.ai_gate.moved.take() {
+            self.ai_waiting = Duration::ZERO;
             self.ai_hold = if self.hurried.is_some() {
                 Duration::ZERO
             } else {
@@ -213,9 +220,31 @@ impl GameSession {
         self.ai_hold
     }
 
-    /// Le temps passé depuis l'image précédente, pour les animations de l'ordinateur.
+    /// Le temps passé depuis l'image précédente, pour les animations de l'ordinateur et son
+    /// attente (C22).
     pub(super) fn advance_ai_time(&mut self, elapsed: Duration) {
+        if self.ai_hold.is_zero() && self.deciding_ai().is_some() {
+            self.ai_waiting += elapsed;
+        }
         self.ai_hold = self.ai_hold.saturating_sub(elapsed);
+    }
+
+    /// Spec #200 (C20, C22) : la barre d'action pendant une décision de l'ordinateur.
+    pub(super) fn ai_banner(&self, view: &PlayerView, catalog: &Catalog) -> Option<AiBanner> {
+        let deciding = self.deciding_ai().filter(|_| self.phase == Phase::Playing);
+        let on_turn = self.ai_on_turn();
+        if deciding.is_none() && on_turn.is_none() {
+            return None;
+        }
+        let thinking = deciding
+            .filter(|_| self.ai_hold.is_zero() && self.ai_waiting >= THINKING_DELAY)
+            .map(|ai| catalog.format("ai.thinking", &[("name", &display_name(view, ai, catalog))]));
+        let hurry = on_turn.map(|_| Button {
+            label: catalog.text("ai.hurry"),
+            command: Command::HurryAi,
+            shortcut: shortcut_label(Shortcut::RevealHand, catalog),
+        });
+        (thinking.is_some() || hurry.is_some()).then_some(AiBanner { thinking, hurry })
     }
 
     /// C20 : « Accélérer » pendant le tour de l'ordinateur.

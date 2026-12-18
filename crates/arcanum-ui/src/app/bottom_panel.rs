@@ -59,6 +59,28 @@ pub(super) fn card_frame() -> Frame {
         .inner_margin(CARD_MARGIN)
 }
 
+/// Dos d'une carte (spec #21, Q1 : brun, comme le deck du fantôme).
+const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
+
+/// Spec #200 (C12) : un dos de carte de la main masquée, à la taille d'une carte posée.
+fn card_back(ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(vec2(CARD_WIDTH, CARD_HEIGHT), Sense::hover());
+    let painter = ui.painter();
+    painter.rect_filled(rect, 6.0, CARD_BACK);
+    painter.rect_stroke(
+        rect,
+        6.0,
+        Stroke::new(CARD_STROKE, SWATCH_STROKE),
+        egui::StrokeKind::Inside,
+    );
+    painter.rect_stroke(
+        rect.shrink(10.0),
+        4.0,
+        Stroke::new(1.5, Color32::from_black_alpha(120)),
+        egui::StrokeKind::Inside,
+    );
+}
+
 /// Taille du contenu d'une carte, cadre déduit.
 pub(super) fn card_content_size() -> Vec2 {
     vec2(CARD_WIDTH, CARD_HEIGHT) - Vec2::splat(2.0 * (CARD_MARGIN + CARD_STROKE))
@@ -101,6 +123,9 @@ impl IterArcanumApp {
         // Spec #192 : le bandeau de passage prend la place d'une main de cinq cartes.
         let hand_cards = if screen.hand_over.is_some() {
             HAND_OVER_CARDS
+        } else if let Some(count) = screen.hidden_hand {
+            // Spec #200 (C12) : la main masquée de l'ordinateur, en dos de carte.
+            count
         } else {
             screen.hand.len()
         };
@@ -159,6 +184,11 @@ impl IterArcanumApp {
                 self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                 if let Some(hand_over) = &screen.hand_over {
                     clicked = self.hand_over(ui, hand_over).or(clicked);
+                } else if let Some(count) = screen.hidden_hand {
+                    self.fan_row(ui, "hidden_hand_row", count, widths[1], |_, ui, _| {
+                        card_back(ui);
+                        None
+                    });
                 } else if let Some(empty) = &screen.hand_empty {
                     ui.weak(empty);
                 } else {
@@ -867,6 +897,22 @@ impl IterArcanumApp {
                     add(ui);
                 });
         };
+        // Spec #200 (C20, C22) : « Ordinateur 2 réfléchit… » et « Accélérer » (Espace).
+        if let Some(ai) = &screen.ai_banner {
+            banner(ui, &mut |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(thinking) = &ai.thinking {
+                        ui.label(thinking);
+                    }
+                    if let Some(hurry) = &ai.hurry
+                        && shortcut_button(ui, &hurry.label, hurry.shortcut.as_deref(), catalog)
+                            .clicked()
+                    {
+                        clicked = Some(hurry.command);
+                    }
+                });
+            });
+        }
         for prompt in [
             &screen.boost_prompt,
             &screen.discard_prompt,

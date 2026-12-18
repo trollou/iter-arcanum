@@ -47,6 +47,12 @@ impl GameSession {
         if let Some(section) = &mut screen.turn_order {
             section.skipped = self.skipped_turn(catalog);
         }
+        // Spec #200 (C12) : pendant son tour, le côté de l'ordinateur.
+        if let Some(ai) = self.ai_on_turn() {
+            crate::screen::show_side(&mut screen, &view, ai, catalog);
+        }
+        // Spec #200 (C20, C22) : « réfléchit… » et « Accélérer ».
+        screen.ai_banner = self.ai_banner(&view, catalog);
         // Spec #200 (C21) : aucune fenêtre de choix n'attend l'ordinateur.
         if self.deciding_ai().is_some() {
             screen.tactic_choice = None;

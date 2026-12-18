@@ -271,6 +271,37 @@ impl IterArcanumApp {
             if response.changed() {
                 self.client.set_player_name(row.index, &name);
             }
+            // Spec #200 (C26, L2) : « Humain », « Ordinateur » et le niveau.
+            if let Some(seat) = &row.seat {
+                ui.horizontal(|ui| {
+                    for toggle in [&seat.human, &seat.ai] {
+                        let response = ui.add_enabled(
+                            toggle.enabled,
+                            egui::Button::selectable(toggle.selected, &toggle.label),
+                        );
+                        let response = match &toggle.tooltip {
+                            Some(tooltip) => response.on_disabled_hover_text(tooltip),
+                            None => response,
+                        };
+                        if response.clicked() && !toggle.selected {
+                            *clicked = Some(toggle.command);
+                        }
+                    }
+                    if let Some(chosen) = seat.levels.iter().find(|level| level.selected) {
+                        ui.add_space(12.0);
+                        ui.label(RichText::new(&seat.level_label).color(CAPTION));
+                        egui::ComboBox::from_id_salt(("ai_level", row.index))
+                            .selected_text(&chosen.label)
+                            .show_ui(ui, |ui| {
+                                for level in &seat.levels {
+                                    if ui.selectable_label(level.selected, &level.label).clicked() {
+                                        *clicked = Some(level.command);
+                                    }
+                                }
+                            });
+                    }
+                });
+            }
             ui.add_space(8.0);
         }
     }
