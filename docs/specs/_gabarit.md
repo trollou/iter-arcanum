@@ -75,6 +75,11 @@ Exemple : `- **C8** — L'infobulle des Mages de feu (enemies.ron, FireMages : a
 Nuit, mana disponible) : le fil de rédaction le vérifie avant de demander la validation (issue privée 175, bilan de la spec 073 :
 C6 payait hors combat avec Détermination renforcée, une Parade, injouable hors combat ; le test a pris Endurance).
 
+**Après chaque décision prise en revue** (réponse à une question ouverte, décision ajoutée à la spec), la rédaction relit tous les
+comportements attendus, cas limites et invariants déjà écrits, et corrige ceux que la décision contredit **avant** de marquer la
+spec validée (issue #319, bilan de la spec #300 : la décision D8 contredisait C1, l'invariant C6 et C14, corrigés au codage, après
+le commit rouge). La décision cite les cas qu'elle modifie (« D8 : C1, C6, C14 »), pour que la relecture se vérifie.
+
 **Avant d'écrire la liste des tests existants modifiés**, la rédaction cherche ce que la spec touche **là où c'est utilisé**,
 pas là où c'est défini (`grep -rn 'fn nom'` ne trouve que la définition), dans `crates/*/tests` et `crates/*/src`, et signale
 tous les tests trouvés :
