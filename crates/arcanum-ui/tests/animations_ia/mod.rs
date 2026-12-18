@@ -378,3 +378,27 @@ fn ai_without_animations_plays_at_once() {
         },
     );
 }
+
+// Issue #311 : le ralenti des captures (`ARCANUM_ANIMATION_SCALE`) ralentit aussi la cadence de
+// l'ordinateur, pour que ses animations ralenties finissent avant son coup suivant.
+#[test]
+fn slow_motion_slows_ai_pace() {
+    let mut session = GameSession::new(config()).with_ai_slow_motion(3.0);
+    session.run_frame();
+    let mut lea = RandomPlayer::new(5);
+    play_until(
+        &mut session,
+        &mut lea,
+        |_| {},
+        |session| last_ai_move(session).is_some_and(|events| plays_card(&events)),
+    );
+    let record = session.ai_move().expect("coup animé de l'ordinateur");
+    assert_eq!(
+        record.factor, 1.0,
+        "les durées gardées restent à vitesse Normale"
+    );
+    assert_eq!(
+        session.ai_hold(),
+        ai_animations_end(&record.animations).mul_f64(3.0)
+    );
+}

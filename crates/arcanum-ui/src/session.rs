@@ -107,6 +107,8 @@ pub struct GameSession {
     ai_waiting: Duration,
     /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
     ai_pace: crate::AiPace,
+    /// Issue #311 : le ralenti des captures (`ARCANUM_ANIMATION_SCALE`), sur la cadence aussi.
+    ai_slow_motion: f64,
     /// Spec #200 (C15 à C18) : son côté public avant son coup en cours.
     ai_before: Option<arcanum_core::OpponentView>,
     /// Spec #200 (C15 à C19) : les animations de son dernier coup.
@@ -221,6 +223,7 @@ impl GameSession {
             hurried: None,
             ai_waiting: Duration::ZERO,
             ai_pace: crate::AiPace::default(),
+            ai_slow_motion: 1.0,
             ai_before: None,
             ai_move: None,
             ai_move_count: 0,

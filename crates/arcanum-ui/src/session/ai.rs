@@ -281,6 +281,17 @@ impl GameSession {
         self.ai_pace = pace;
     }
 
+    /// Issue #311 : la cadence de l'ordinateur ralentie comme le dessin de ses animations
+    /// (`ARCANUM_ANIMATION_SCALE`, captures sous Xvfb).
+    pub fn with_ai_slow_motion(mut self, scale: f64) -> Self {
+        self.set_ai_slow_motion(scale);
+        self
+    }
+
+    pub fn set_ai_slow_motion(&mut self, scale: f64) {
+        let _ = scale;
+    }
+
     /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.
     pub fn ai_move(&self) -> Option<&crate::AiMoveRecord> {
         self.ai_move.as_ref()
