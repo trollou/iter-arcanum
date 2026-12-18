@@ -28,7 +28,7 @@ fn side_view(view: &PlayerView, other: &OpponentView) -> PlayerView {
     side.fame = other.fame;
     side.level = other.level;
     side.reputation = other.reputation;
-    side.reputation_bonus = None;
+    side.reputation_bonus = arcanum_core::reputation_bonus(other.reputation);
     side.units = other.units.clone();
     side.skills = other
         .skills

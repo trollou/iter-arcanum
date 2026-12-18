@@ -64,7 +64,7 @@ const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
 
 /// Spec #200 (C12) : un dos de carte de la main masquée, à la taille d'une carte posée.
 fn card_back(ui: &mut egui::Ui) {
-    let (rect, _) = ui.allocate_exact_size(vec2(CARD_WIDTH, CARD_HEIGHT), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(card_content_size(), Sense::hover());
     let painter = ui.painter();
     painter.rect_filled(rect, 6.0, CARD_BACK);
     painter.rect_stroke(
