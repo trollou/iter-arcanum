@@ -1,6 +1,6 @@
 # #300 — Regroupement des actions équivalentes
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-18)
 - Issue : #300 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, `RandomPlayer`, `DecisionLog`), #299 (arène et son rapport), 013 (exemplaires
   `CardId`), 016 et 034 (fin du tour, repos), 022 et 025 (paiements, dés mis sur une couleur), 044 (clairière), 052
@@ -30,15 +30,15 @@ Le regroupement ne change aucune règle : il ne fait que réunir des actions lé
   prolongé, une Blessure. **Tour minimum** (MKUE p. 6, 5.a) : une carte jouée ou défaussée. **Défausse avant la
   pioche** (MKUE p. 11, 7.a) : autant de cartes non-Blessure qu'on veut. Le moteur réunit les trois dans `EndTurn`
   (`end_turn_allowed`, spec 034) et propose une action par combinaison de défausse : jusqu'à 127 pour une main de 7
-  cartes. La règle de défausse (D3, Q3) en garde quelques-unes ; les autres restent légales pour l'humain.
+  cartes. La règle de défausse (D3) en garde quelques-unes ; les autres restent légales pour l'humain.
 - **Clairière magique** (MKUE p. 11, 4.a) : jeter une Blessure de la main ou de la défausse est permis, jamais
-  obligatoire (spec 044) ; la règle la jette toujours (Q3).
+  obligatoire (spec 044) ; la règle la jette toujours (D3).
 - **Points de soin** (MKUE p. 11, *Wounds and Healing* 1.c) : un point jette une Blessure de la main, le niveau d'une
   unité la soigne ; les points non dépensés disparaissent en entrant en combat et à la fin du tour. Les dépenser avant
   est donc toujours au moins aussi bon : la règle du soin (revue de Mathieu) écarte les actions qui les perdraient.
 - **Mana Draw** et **Mana Pull** renforcées (`cartes/actions-de-base.md`) : un ou deux dés pris et mis sur une couleur
   de base, un jeton de chaque couleur. Ce qui compte pour le joueur, ce sont les couleurs ; quels dés sont pris change la
-  Source qui reste. La règle des dés posés (Q5) choisit les dés.
+  Source qui reste. La règle des dés posés (D5) choisit les dés.
 
 ## Modèle
 
@@ -64,7 +64,7 @@ Données nouvelles, en mots :
   position d'un dé de même face dans `view.source` ; les listes de cartes ou de dés dont l'ordre ne compte pas
   (`EndTurn::discard`, `RethinkDiscard`, `MidnightMeditation`, `ManaSearch::dice`, `set_dice`) sont triées. Deux actions
   de même forme canonique sont équivalentes (unités de l'offre : voir plus bas) ; le représentant est la première dans l'ordre des actions légales. La
-  réécriture est écrite en Rust sur les types (Q6), y compris dans les actions imbriquées (`OnDuelUnits`, la carte et
+  réécriture est écrite en Rust sur les types (D6), y compris dans les actions imbriquées (`OnDuelUnits`, la carte et
   son jeu de `BoostTarget` d'Effet maximum et de Concentration). Une variante d'action qu'elle ne connaît pas reste
   telle quelle : elle perd le regroupement, jamais l'exactitude.
 - **Unités de l'offre** (revue de Mathieu) : deux exemplaires d'une même unité **dans l'offre d'unités** sont
@@ -75,13 +75,13 @@ Données nouvelles, en mots :
   et d'ennemis (`EnemyToken`), parce que deux unités possédées de même sorte peuvent différer (blessée, épuisée,
   bannière) et deux ennemis de même sorte aussi (case, site) ; l'essai ne mesure d'ailleurs aucun gain à les réunir. Les cases, options, sortes de paiement (dé, cristal, jeton) restent
   distinctes : un dé or et un dé bleu, ou un dé bleu et un cristal bleu, ne laissent pas les mêmes ressources.
-- **Règle des dés posés** (Q5) : les actions qui mettent des dés sur une couleur (`set_dice` de Source de mana et
+- **Règle des dés posés** (D5) : les actions qui mettent des dés sur une couleur (`set_dice` de Source de mana et
   d'Attraction de mana renforcées, seules ou jouées par Concentration ou Pouvoir de concentration) sont réunies par
   **couleurs choisies** (multiensemble), quels que soient les dés pris. Le représentant est celle dont les dés sont, dans
   l'ordre : déjà de la couleur visée, puis inutilisables autrement ce tour (noir de jour, or de nuit, d'après
   `view.time_of_day` et le moment du combat), puis de la face la plus nombreuse dans la Source ; à égalité, la première
   légale.
-- **Règle de défausse** (Q3, Q4) : parmi les `EndTurn`, le regroupement ne garde, pour chaque combinaison de
+- **Règle de défausse** (D3, D4) : parmi les `EndTurn`, le regroupement ne garde, pour chaque combinaison de
   Temporisation (gardée ou non) et de reprise d'Euphorie cristalline (sans, ou avec la carte que la règle choisit), que :
   1. la **fin ordinaire** : aucune défausse, ou, si le tour minimum l'exige, la carte non-Blessure la moins utile ;
   2. le **repos** : la carte non-Blessure la moins utile et toutes les Blessures de la main (repos standard), ou une
@@ -89,7 +89,7 @@ Données nouvelles, en mots :
   
   chacune avec la Blessure de la clairière jetée si c'est permis, de la main d'abord, sinon de la défausse. Une
   candidate qui n'est pas légale est écartée ; deux candidates identiques n'en font qu'une. **Carte non-Blessure la
-  moins utile** (Q4) : une action de base, puis une action avancée, un sort, un artefact ; à égalité, la première dans
+  moins utile** (D4) : une action de base, puis une action avancée, un sort, un artefact ; à égalité, la première dans
   l'ordre de la main. **Carte reprise** pour Euphorie cristalline : une Blessure de la main si la reprise le permet
   (renforcée), sinon la carte non-Blessure la moins utile. Les `EndTurn` écartées n'appartiennent à aucun choix.
 - **Règle du soin** (revue de Mathieu, comme la Blessure de la clairière toujours jetée) : tant qu'une `SpendHealing`
@@ -98,7 +98,7 @@ Données nouvelles, en mots :
   `ProposeCooperativeAssault`). Le choix entre jeter une Blessure de la main et soigner une unité reste au joueur. Un
   déplacement qui provoque un combat (assaut d'un site fortifié) n'est pas écarté : le regroupement ne le distingue pas
   d'un autre déplacement. Les points qui ne peuvent plus rien soigner (aucune `SpendHealing` légale) n'écartent rien.
-- **Autres actions dominées** (passe de contrôle demandée par Mathieu, Q8) : le regroupement écarte aussi
+- **Autres actions dominées** (passe de contrôle demandée par Mathieu, D8) : le regroupement écarte aussi
   1. un jeu **de côté** d'une carte (`Sideways`, `SidewaysSkill`) quand une option de base légale de la même carte, sans
      mana ni carte défaussée, donne la même sorte d'effet, de même élément, d'une valeur au moins égale (Marche de côté,
      Mouvement 1, sous Marche de base, Mouvement 2 ; Rage de côté, Attaque 1 ou Parade 1, sous Rage de base) : même carte
@@ -117,9 +117,18 @@ Données nouvelles, en mots :
 - **Repli** : si aucune `EndTurn` légale ne correspond à la règle alors qu'il y en a, la première `EndTurn` légale est
   gardée, seule de son choix. Toute décision dont la liste légale n'est pas vide a donc au moins un choix, et une fin de
   tour reste toujours possible quand le moteur en offre une.
-- **Joueur aléatoire** : inchangé (Q2). Il reste la base de comparaison des spec #200 et #299 et tire parmi toutes les
-  actions légales ; le regroupement servira d'abord au joueur heuristique de #201.
-- **Arène** (Q7) : le chronomètre `Timed` calcule aussi, hors du temps de réflexion, le nombre d'actions légales et de
+- **Joueur aléatoire** (D2) : il tire parmi les **représentants des choix regroupés** (règles comprises), et non plus
+  parmi toutes les actions légales, en gardant son écart de la spec #200 (C4) : pas de fin de tour ni d'annonce de fin
+  de manche tant qu'un autre choix existe. Il devient moins absurde, et les joueurs automatiques sont comparés sur les
+  mêmes choix. Toutes les parties aléatoires changent, graines comprises.
+- **Règles débrayables** (D9) : `group_actions(view, legal)` applique tout ; `group_actions_with(view, legal, &rules)`
+  prend un `GroupingRules { end_turn_discard: bool, set_dice: bool }` (les deux vrais par défaut, `GroupingRules::ALL` ;
+  `GroupingRules::EXACT` les coupe). Sans la règle de défausse, les `EndTurn` ne sont réunies que par leur forme
+  canonique (défausses comme multiensembles) et aucune n'est écartée ; sans la règle des dés posés, les `set_dice` sont
+  réunis par paires (face du dé, couleur) et non par couleurs seules. Les équivalences exactes (exemplaires, faces,
+  listes triées) et les dominances sûres (soin, D8) ne se coupent pas : elles ne perdent rien. L'ISMCTS de #303 pourra
+  ainsi juger lui-même la défausse et les dés, surtout en compétitif.
+- **Arène** (D7) : le chronomètre `Timed` calcule aussi, hors du temps de réflexion, le nombre d'actions légales et de
   choix regroupés de chaque décision. Chaque siège d'une partie (`SeatResult`) gagne `legal_total`, `legal_max`,
   `choices_total`, `choices_max` ; les statistiques d'un siège (`SeatStats`) gagnent `mean_legal`, `max_legal`,
   `mean_choices`, `max_choices` ; le résumé affiche une ligne « choices per decision: legal 9.4 (max 769), grouped 5.6
@@ -147,7 +156,7 @@ approchée).
   par sorte), Méditation nocturne (31 sous-ensembles de la main) et Appel du mana (15). Elles sont laissées telles
   quelles (Hors périmètre).
 - Temps : la clé par JSON coûte environ 7 µs par action, 5 ms pour la décision de 769 actions ; c'est la raison de la
-  réécriture typée (Q6), qui vise moins de 1 ms pour cette décision en release (mesurée par l'arène dans la PR
+  réécriture typée (D6), qui vise moins de 1 ms pour cette décision en release (mesurée par l'arène dans la PR
   d'implémentation, pas par un test).
 
 ### Tests existants touchés
@@ -156,7 +165,11 @@ approchée).
   complétés des nouvelles clés et de la nouvelle ligne du résumé, sans retirer d'assertion.
 - `arena_is_reproducible_whatever_threads` : inchangé ; les nouvelles mesures sont déterministes et restent dans la
   comparaison (`without_timings` n'efface que les temps).
-- Joueur aléatoire, sièges IA (`joueur_aleatoire.rs`, `crates/arcanum-ui/tests/sieges_ia.rs`) : inchangés (Q2).
+- Joueur aléatoire, sièges IA (`joueur_aleatoire.rs`, `crates/arcanum-ui/tests/sieges_ia.rs`, `arene.rs`) : leurs
+  assertions portent sur des propriétés (partie finie, mêmes coups pour une graine, rejeu identique) et restent ; les
+  parties jouées changent (D2). La série courte de l'arène (spec #299, C12) est revérifiée : aucune anomalie, moins de
+  10 s sur la CI ; un bug du moteur révélé par les nouvelles parties devient une issue `Bug` (comme #315).
+  Les joueurs aléatoires propres aux tests de `arcanum-persistance` ne sont pas touchés.
 
 ## Actions et événements
 
@@ -247,6 +260,15 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
   `EndDuelDamage` est écartée ; quand plus aucune cible n'est payable, elle reste seule (`end_duel_damage_dominated`) —
   MKUE p. 12, 5.c.
 
+**Règles débrayables et joueur aléatoire**
+
+- **C16g** — `GroupingRules::EXACT` : sur la main de C10, les 8 fins de tour légales restent, une par défausse ; sur la
+  Source de C8, la Source de mana renforcée donne un choix par paire (face, couleur) et non 4 ; les exemplaires et les
+  dés de même face restent réunis (C1, C2) (`rules_can_be_disabled`).
+- **C16h** — Le joueur aléatoire ne rend que des représentants : sur la décision de C1, il ne rend jamais l'indice 1 ni
+  3 ; sur la main de C10, il ne finit pas le tour tant qu'une `PlayCard` est proposée, et sa fin de tour est celle de
+  la règle (`random_player_draws_among_groups`).
+
 **Arène**
 
 - **C17** — Mesures : sur une série de Conquête éclair à 2, chaque siège a `legal_total` ≥ `choices_total`,
@@ -294,41 +316,30 @@ Aucun.
   laissés à la recherche, ou à #201 s'il le faut.
 - Les exemplaires des unités du joueur et des ennemis (voir Modèle).
 
+## Découpage proposé
+
+Effort Medium : un fil de code (module `grouping`, joueur aléatoire, mesures de l'arène, glossaire déjà fait, docs
+`architecture.md`). Étape mécanique confiable à un modèle moins cher : la réécriture canonique variante par variante,
+guidée par les tests C1 à C5b.
+
 ## Questions ouvertes
 
-Chaque question porte une proposition.
+Aucune.
 
-- **Q1 — Forme de la couche.** Proposition : une fonction pure `group_actions(view, legal) -> Vec<ActionGroup>` dans
-  `arcanum_players::grouping`, que chaque joueur automatique appelle dans `request`, plutôt qu'un `Player` enveloppe qui
-  filtrerait la liste : le joueur garde l'accès aux membres d'un choix (utile à #303 pour pondérer) et rend toujours un
-  indice légal.
-- **Q2 — Joueur aléatoire.** Proposition : inchangé, il tire parmi toutes les actions légales ; il reste la base des
-  spec #200 et #299 et ses parties, graines comprises, ne bougent pas. Autre possibilité : tirer parmi les choix
-  regroupés, ce qui changerait toutes les parties aléatoires et la série courte.
-- **Q3 — Règle de défausse.** Proposition (Modèle) : fin ordinaire sans défausse volontaire, repos avec la carte la
-  moins utile et toutes les Blessures, Blessure de la clairière toujours jetée, Temporisation laissée au choix (deux
-  variantes), reprise d'Euphorie cristalline au choix (avec ou sans) mais la carte reprise fixée par la règle. La
-  défausse volontaire pour creuser le deck (MKUE p. 11, 7.a) n'est jamais proposée ; #201 pourra ajouter une seconde
-  candidate s'il en a besoin.
-- **Q4 — Carte la moins utile.** Contexte : la règle de défausse (Q3) doit parfois nommer **une** carte non-Blessure
-  sans chercher laquelle : celle du repos standard (MKUE p. 6, 7.a : une carte non-Blessure obligatoire), celle du tour
-  minimum quand rien n'a été joué (MKUE p. 6, 5.a), et celle qu'on défausse pour reprendre Euphorie cristalline. La
-  carte défaussée part à la défausse et ne revient qu'au prochain mélange : mieux vaut perdre la plus faible.
-  Proposition : un ordre fixe par sorte de carte, action de base, puis action avancée, sort, artefact (du moins fort au
-  plus fort) ; à égalité, la première de la main. Pour la reprise d'Euphorie cristalline renforcée, une Blessure d'abord
-  (elle part de la main sans rien coûter). Simple et sans évaluation ; #201 pourra la remplacer par son heuristique.
-- **Q5 — Dés posés.** Proposition : réunir par couleurs choisies et fixer les dés par la règle du Modèle (déjà de la
-  couleur, puis inutilisables, puis face la plus nombreuse). Sans elle, la plus grande décision reste à 196 choix au lieu
-  de 77 ; avec elle, le joueur ne choisit plus quels dés il retire aux autres joueurs.
-- **Q6 — Réécriture typée.** Proposition : forme canonique calculée en Rust sur les types (une `Action` réécrite), et
-  non sur la forme sérialisée : environ 7 µs par action en JSON, trop pour l'ISMCTS de #303 qui regroupera à chaque
-  nœud. Le prix : un `match` sur les variantes qui portent une carte ou un dé, à tenir à jour quand une action en
-  ajoute (une variante oubliée perd le regroupement, pas l'exactitude ; C6 le surveille).
-- **Q7 — Mesures dans l'arène.** Proposition : toujours calculées, pour chaque siège, par le chronomètre et hors du
-  temps de réflexion ; quatre nombres par siège et une ligne du résumé (Modèle). Pas d'option pour les couper : le
-  calcul est négligeable devant une partie.
-- **Q8 — Autres actions dominées.** Proposition : écarter les trois cas du Modèle (de côté sous l'option de base, refus
-  d'une unité gratuite, fin de l'assignation des dégâts d'un duel avec des dégâts encore assignables). Mesure de
-  l'essai pour le premier : moyenne 5,6 → 5,3 choix, p95 21 → 19, max 77 → 75 (gain modeste, mais sûr). Le reste des
-  doublons vient de l'**ordre** des coups (jouer A puis B ou B puis A, assigner une bannière maintenant ou plus tard) :
-  c'est une transposition entre décisions, pas une équivalence dans une décision ; laissée à l'ISMCTS de #303.
+## Décisions (Mathieu, revue de la PR #317, 2026-12-18)
+
+- **D1 — Forme de la couche** (Q1) : fonction pure `group_actions(view, legal) -> Vec<ActionGroup>` dans
+  `arcanum_players::grouping`, appelée par chaque joueur automatique ; pas de `Player` enveloppe.
+- **D2 — Joueur aléatoire** (Q2, Mathieu : « moins débile », IA comparées sur les choix qui leur sont proposés) : il
+  tire parmi les choix regroupés (C16h) ; toutes les parties aléatoires changent.
+- **D3 — Règle de défausse** (Q3) : comme proposée (Modèle), débrayable (D9).
+- **D4 — Carte la moins utile** (Q4) : action de base, action avancée, sort, artefact ; Blessure d'abord pour la reprise
+  d'Euphorie cristalline renforcée.
+- **D5 — Dés posés** (Q5) : comme proposée, débrayable (D9) : en compétitif, elle peut mener à des choix moins bons ;
+  l'ISMCTS de #303 pourra la remplacer par son propre jugement.
+- **D6 — Réécriture typée** (Q6) : en Rust sur les types, pas sur la forme sérialisée.
+- **D7 — Mesures dans l'arène** (Q7) : toujours calculées, hors du temps de réflexion.
+- **D8 — Actions dominées** (Q8, revue) : unités de l'offre réunies, règle du soin, jeu de côté sous l'option de base,
+  refus d'une unité gratuite, fin de l'assignation d'un duel avec des dégâts assignables ; l'ordre des coups est laissé à
+  #303.
+- **D9 — Débrayage** (revue) : `GroupingRules` coupe la règle de défausse et celle des dés posés (C16g).
