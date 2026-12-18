@@ -112,6 +112,10 @@ pub struct GameSession {
     /// Spec #200 (C15 à C19) : les animations de son dernier coup.
     ai_move: Option<crate::AiMoveRecord>,
     ai_move_count: u64,
+    /// Spec #200 : l'ordinateur vient de jouer un coup, à animer après le relevé de l'image.
+    ai_moved: bool,
+    /// Spec #200 (C20) : le départ des ennemis d'un tour accéléré, que le plateau n'anime pas.
+    ai_quiet_departure: Option<u64>,
     /// Spec #200 (C11) : le dernier humain montré, joueur de l'écran pendant que l'ordinateur
     /// décide.
     last_human: PlayerId,
@@ -220,6 +224,8 @@ impl GameSession {
             ai_before: None,
             ai_move: None,
             ai_move_count: 0,
+            ai_moved: false,
+            ai_quiet_departure: None,
             last_human: PlayerId::SOLO,
             revealed: None,
             phase: Phase::Playing,
@@ -587,9 +593,12 @@ impl GameSession {
         }
         // Spec #192 (C22) : le trajet et la disparition des ennemis suivent le joueur de l'écran.
         let player = self.screen_player();
+        // Spec #200 (C17) : le combat de l'ordinateur dont c'est le tour efface ses vaincus.
+        let fighter = self.ai_on_turn().unwrap_or(player);
         let state = self.runner.state();
         self.departure
             .note_board(self.runner.log().len(), || view(state, player));
+        let departure_before = self.departure.last().map(|(id, _)| id);
         self.before_ai_frame();
         let again = match run_frame(&mut self.runner).outcome {
             FrameOutcome::Waiting => false,
@@ -609,7 +618,8 @@ impl GameSession {
         self.chain_attack_after_block();
         self.record_walk(player);
         self.note_duel_results(player);
-        self.departure.scan(self.runner.log().entries(), player);
+        self.departure.scan(self.runner.log().entries(), fighter);
+        self.record_ai_move(departure_before);
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -1624,7 +1634,9 @@ impl GameSession {
     /// vaincus que le plateau montrait avant ce combat. Absente sans vaincu, après un retour en
     /// arrière, un chargement ou une nouvelle partie (C5, C7).
     pub fn last_departure(&self) -> Option<(u64, &[DepartingEnemy])> {
-        self.departure.last()
+        self.departure
+            .last()
+            .filter(|(id, _)| Some(*id) != self.ai_quiet_departure)
     }
 
     /// Le dernier tour du joueur fantôme (spec #21, C8) : un numéro qui change à chaque tour, et le

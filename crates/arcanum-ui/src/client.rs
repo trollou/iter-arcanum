@@ -272,10 +272,12 @@ impl ClientSession {
             }
             Command::SetAnimations(on) => {
                 self.preferences.animations = on;
+                self.apply_ai_pace();
                 self.save_preferences();
             }
             Command::SetAiSpeed(speed) => {
                 self.preferences.ai_speed = speed;
+                self.apply_ai_pace();
                 self.save_preferences();
             }
             Command::SetVolume(category, volume) => {
@@ -898,9 +900,27 @@ impl ClientSession {
         }
     }
 
+    /// Spec #200 (C19) : la partie en cours suit la préférence « Animations » et la vitesse de
+    /// l'ordinateur.
+    fn ai_pace(&self) -> crate::AiPace {
+        crate::AiPace {
+            animations: self.preferences.animations,
+            speed: self.preferences.ai_speed,
+        }
+    }
+
+    fn apply_ai_pace(&mut self) {
+        let pace = self.ai_pace();
+        if let Some(game) = self.game.as_mut() {
+            game.set_ai_pace(pace);
+        }
+    }
+
     fn set_game(&mut self, game: GameSession) {
+        let pace = self.ai_pace();
         self.game = Some(
-            game.with_saves_dir(self.saves_dir.clone())
+            game.with_ai_pace(pace)
+                .with_saves_dir(self.saves_dir.clone())
                 .with_scores_dir(self.scores_dir.clone())
                 .with_clock(self.clock),
         );

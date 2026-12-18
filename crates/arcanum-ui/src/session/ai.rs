@@ -11,12 +11,6 @@ use arcanum_players::{Threaded, ai_player};
 
 use super::*;
 
-/// Durée du vol d'une carte jouée à vitesse Normale (spec #98).
-const CARD_FLIGHT: Duration = Duration::from_millis(350);
-
-/// Durée d'un pas de la figurine (spec 075).
-const WALK_STEP: Duration = Duration::from_millis(150);
-
 /// Spec #200 (C22) : « réfléchit… » ne s'affiche qu'après ce temps d'attente de sa réponse, pour
 /// ne pas clignoter à chaque coup d'un joueur qui répond aussitôt (le joueur aléatoire).
 const THINKING_DELAY: Duration = Duration::from_millis(300);
@@ -160,25 +154,29 @@ impl GameSession {
     }
 
     /// Avant une image de la boucle : la barrière s'ouvre si les animations du coup d'avant
-    /// sont finies ; « Accélérer » tombe à la fin du tour accéléré.
+    /// sont finies, et le côté public de l'ordinateur qui va jouer est relevé (C15 à C18) ;
+    /// « Accélérer » tombe à la fin du tour accéléré.
     pub(super) fn before_ai_frame(&mut self) {
         if self.hurried.is_some() && self.hurried != self.ai_on_turn() {
             self.hurried = None;
         }
         if self.ai_hold.is_zero() {
             self.ai_gate.open.set(true);
+            let viewer = self.screen_player();
+            self.ai_before = self.deciding_ai().and_then(|ai| {
+                view(self.runner.state(), viewer)
+                    .opponents
+                    .into_iter()
+                    .find(|opponent| opponent.player == ai)
+            });
         }
     }
 
-    /// Après une image : la durée des animations du coup de l'ordinateur qui vient d'être joué.
+    /// Après une image : le coup de l'ordinateur qui vient d'être joué, à animer.
     pub(super) fn after_ai_frame(&mut self) {
         if self.ai_gate.moved.take() {
             self.ai_waiting = Duration::ZERO;
-            self.ai_hold = if self.hurried.is_some() {
-                Duration::ZERO
-            } else {
-                self.last_move_animations()
-            };
+            self.ai_moved = true;
         }
         if self.phase != Phase::Playing {
             self.ai_hold = Duration::ZERO;
@@ -187,31 +185,89 @@ impl GameSession {
         self.note_screen_human();
     }
 
-    /// C14 : les animations du dernier coup au journal (vols de cartes, pas de la figurine).
-    fn last_move_animations(&self) -> Duration {
-        let Some(mover) = self
-            .runner
-            .decision_log()
-            .entries()
+    /// Après le relevé du trajet et des ennemis vaincus : les animations du coup que
+    /// l'ordinateur vient de jouer, et le temps que son coup suivant attend (C14 à C20).
+    /// `departure_before` : le numéro du dernier départ des ennemis avant l'image.
+    pub(super) fn record_ai_move(&mut self, departure_before: Option<u64>) {
+        if !std::mem::take(&mut self.ai_moved) {
+            return;
+        }
+        let before = self.ai_before.take();
+        let departure = self
+            .departure
             .last()
-            .map(|record| record.player)
-        else {
-            return Duration::ZERO;
+            .map(|(id, enemies)| (id, enemies.len()))
+            .filter(|(id, _)| Some(*id) != departure_before);
+        let quiet = self.hurried.is_some() || self.phase != Phase::Playing;
+        if quiet {
+            // C20 : accéléré, ni trajet ni départ animé.
+            self.ai_quiet_departure = departure.map(|(id, _)| id);
+            self.ai_hold = Duration::ZERO;
+            return;
+        }
+        let Some(before) = before else {
+            self.ai_hold = Duration::ZERO;
+            return;
         };
+        let mover = before.player;
+        let viewer = self.screen_player();
+        let Some(after) = view(self.runner.state(), viewer)
+            .opponents
+            .into_iter()
+            .find(|opponent| opponent.player == mover)
+        else {
+            self.ai_hold = Duration::ZERO;
+            return;
+        };
+        let path = self.last_decision_walk(mover);
+        let animations = crate::ai_move_animations(
+            &before,
+            &after,
+            path.len().saturating_sub(1),
+            departure.map_or(0, |(_, count)| count),
+            self.ai_pace,
+        );
+        self.ai_hold = crate::ai_animations_end(&animations);
+        if animations.is_empty() {
+            return;
+        }
+        let walk = (path.len() > 1).then(|| {
+            self.walk_count += 1;
+            self.walk = Some((self.walk_count, path));
+            self.walk_count
+        });
+        self.ai_move_count += 1;
+        self.ai_move = Some(crate::AiMoveRecord {
+            id: self.ai_move_count,
+            player: mover,
+            animations,
+            walk,
+            departure: departure.map(|(id, _)| id),
+            factor: self.ai_pace.factor(),
+        });
+    }
+
+    /// Le trajet de la figurine de `mover` pendant la dernière décision, de sa case de départ à
+    /// sa case d'arrivée (vide sans déplacement).
+    fn last_decision_walk(&self, mover: PlayerId) -> Vec<Hex> {
         let entries = self.runner.log().entries();
         let Some(last) = entries.last().map(|entry| entry.decision) else {
-            return Duration::ZERO;
+            return Vec::new();
         };
-        entries
-            .iter()
-            .rev()
-            .take_while(|entry| entry.decision == last)
-            .map(|entry| match entry.event {
-                Event::CardPlayed { player, .. } if player == mover => CARD_FLIGHT,
-                Event::HeroMoved { player, .. } if player == mover => WALK_STEP,
-                _ => Duration::ZERO,
-            })
-            .sum()
+        let mut path = Vec::new();
+        for entry in entries.iter().filter(|entry| entry.decision == last) {
+            if let Event::HeroMoved {
+                player, from, to, ..
+            } = entry.event
+                && player == mover
+            {
+                if path.is_empty() {
+                    path.push(from);
+                }
+                path.push(to);
+            }
+        }
+        path
     }
 
     /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.

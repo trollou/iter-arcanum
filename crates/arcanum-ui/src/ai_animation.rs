@@ -4,7 +4,7 @@
 
 use std::time::Duration;
 
-use arcanum_core::{BasicColor, CardId, OpponentView, Skill};
+use arcanum_core::{BasicColor, CardId, OpponentView, Skill, SkillState, TurnFact};
 use arcanum_persistance::preferences::AiSpeed;
 
 /// Vol d'une carte à vitesse Normale (spec #98).
@@ -38,7 +38,11 @@ impl Default for AiPace {
 impl AiPace {
     /// Le facteur des durées : Lente × 2, Normale × 1, Rapide × 0,5 (D5).
     pub fn factor(self) -> f64 {
-        1.0
+        match self.speed {
+            AiSpeed::Slow => 2.0,
+            AiSpeed::Normal => 1.0,
+            AiSpeed::Fast => 0.5,
+        }
     }
 }
 
@@ -93,14 +97,115 @@ pub fn ai_move_animations(
     departures: usize,
     pace: AiPace,
 ) -> Vec<AiAnimation> {
-    let _ = (before, after, walk_steps, departures, pace);
-    Vec::new()
+    if !pace.animations {
+        return Vec::new();
+    }
+    let mut steps: Vec<(AiAnimationKind, Duration)> = Vec::new();
+    // C15 : les cartes d'abord (une ligne de plus dans sa zone de jeu par carte jouée).
+    if after.play_area.len() > before.play_area.len() {
+        steps.extend(
+            after.play_area[before.play_area.len()..]
+                .iter()
+                .map(|played| {
+                    (
+                        AiAnimationKind::CardPlayed { card: played.card },
+                        AI_CARD_FLIGHT,
+                    )
+                }),
+        );
+    }
+    if walk_steps > 0 {
+        steps.push((
+            AiAnimationKind::Walk { steps: walk_steps },
+            AI_WALK_STEP * walk_steps as u32,
+        ));
+    }
+    // C16 : les unités, à la même place avant et après (une unité perdue décale les places).
+    if after.units.len() >= before.units.len() {
+        steps.extend(
+            before
+                .units
+                .iter()
+                .zip(&after.units)
+                .enumerate()
+                .filter_map(|(index, (was, now))| {
+                    let wounded = now.wounds > was.wounds;
+                    (wounded || (was.ready && !now.ready))
+                        .then_some((AiAnimationKind::UnitPulse { index, wounded }, AI_PULSE))
+                }),
+        );
+    }
+    steps.extend(after.skills.iter().filter_map(|now| {
+        let was = before.skills.iter().find(|was| was.skill == now.skill)?;
+        (was.state == SkillState::Ready && now.state != SkillState::Ready)
+            .then_some((AiAnimationKind::SkillPulse { skill: now.skill }, AI_PULSE))
+    }));
+    let facts = new_facts(before, after);
+    let wounds: usize = facts
+        .iter()
+        .map(|fact| match fact {
+            TurnFact::WoundsTaken { count } => *count,
+            _ => 0,
+        })
+        .sum();
+    if wounds > 0 {
+        steps.push((
+            AiAnimationKind::WoundsToHand { count: wounds },
+            AI_CARD_FLIGHT + AI_WOUND_STAGGER * (wounds as u32 - 1),
+        ));
+    }
+    // C18 : les gains, chacun vers sa place.
+    let gain = |target| (AiAnimationKind::Gain { target }, AI_CARD_FLIGHT);
+    steps.extend((before.units.len()..after.units.len()).map(|_| gain(GainTarget::Unit)));
+    steps.extend(
+        after
+            .skills
+            .iter()
+            .filter(|now| !before.skills.iter().any(|was| was.skill == now.skill))
+            .map(|_| gain(GainTarget::Skill)),
+    );
+    steps.extend(facts.iter().filter_map(|fact| match fact {
+        TurnFact::CardGained { .. } => Some(gain(GainTarget::Deck)),
+        TurnFact::CrystalGained { color } => Some(gain(GainTarget::Crystal(*color))),
+        _ => None,
+    }));
+    // C17 : enfin, les ennemis vaincus partent du plateau.
+    if departures > 0 {
+        steps.push((AiAnimationKind::EnemiesDepart, AI_DEPARTURE));
+    }
+    let factor = pace.factor();
+    let mut delay = Duration::ZERO;
+    steps
+        .into_iter()
+        .map(|(kind, duration)| {
+            let animation = AiAnimation {
+                kind,
+                delay: delay.mul_f64(factor),
+                duration: duration.mul_f64(factor),
+            };
+            delay += duration;
+            animation
+        })
+        .collect()
+}
+
+/// Les faits du tour apparus entre `before` et `after` (la liste ne fait que s'allonger pendant
+/// un tour ; un tour neuf la vide).
+fn new_facts<'a>(before: &OpponentView, after: &'a OpponentView) -> &'a [TurnFact] {
+    if after.turn_facts.starts_with(&before.turn_facts) {
+        &after.turn_facts[before.turn_facts.len()..]
+    } else {
+        &after.turn_facts
+    }
 }
 
 /// La fin de la dernière animation : le temps que le coup suivant attend (C14).
 pub fn ai_animations_end(animations: &[AiAnimation]) -> Duration {
-    let _ = animations;
-    Duration::ZERO
+    animations
+        .iter()
+        .map(|animation| animation.delay + animation.duration)
+        .max()
+        .unwrap_or_default()
 }
 
 /// Le dernier coup animé de l'ordinateur, tel que la session le garde pour l'écran.
