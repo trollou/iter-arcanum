@@ -67,3 +67,60 @@ fn stopped_draw_is_answered_by_its_player_before_anyone_else_plays() {
         "la partie finit sans boucle"
     );
 }
+
+/// Issue #315 : à plusieurs, la pioche arrêtée close par la réponse de son joueur (Longue Nuit
+/// utilisée ou refusée) ne laisse rien en attente ; le choix de Longue Nuit ne revient jamais sans
+/// une nouvelle pioche arrêtée, même quand un autre joueur l'attaque ensuite (spec #194).
+#[test]
+fn long_night_choice_is_offered_only_for_an_open_stopped_draw() {
+    // MKUE p. 11, 7.d (note) ; spec 060, Q5.
+    let mut answered = 0;
+    for seed in 1..=15 {
+        answered += play_checking_long_night(seed);
+    }
+    assert!(answered > 0, "les graines doivent arrêter au moins une pioche");
+}
+
+/// Joue une partie à quatre joueurs au hasard ; rend le nombre de pioches arrêtées répondues.
+fn play_checking_long_night(seed: u64) -> usize {
+    let config = GameConfig {
+        heroes: vec![Hero::Norowas, Hero::Goldyx, Hero::Tovak, Hero::Arythea],
+        ..GameConfig::solo(seed, Scenario::full_conquest(), Hero::Norowas)
+    };
+    let mut rngs = config.rngs();
+    let mut state = new_game(&config, &mut rngs)
+        .iter()
+        .fold(GameState::default(), apply);
+    let mut choosers: Vec<ChaCha8Rng> = (0..4)
+        .map(|i| ChaCha8Rng::seed_from_u64(seed * 10 + i))
+        .collect();
+    let mut open: Option<PlayerId> = None;
+    let mut answered = 0;
+    for _ in 0..20_000 {
+        let Some(pending) = pending_decision(&state) else {
+            return answered;
+        };
+        let legal = legal_actions(&state, pending.player);
+        // Le refus n'existe que pour une pioche arrêtée ; Longue Nuit seule se joue aussi pendant
+        // le tour, deck vide (spec 060, carte).
+        let long_night = legal.contains(&Action::DeclineLongNight);
+        assert!(
+            !long_night || open == Some(pending.player),
+            "graine {seed} : refus de Longue Nuit proposé au joueur {:?} sans pioche arrêtée ouverte",
+            pending.player
+        );
+        let pick = choosers[pending.player.0 as usize].random_range(0..legal.len());
+        let events = decide(&state, pending.player, &legal[pick], &mut rngs).expect("légale");
+        if long_night {
+            answered += 1;
+            open = None;
+        }
+        for event in &events {
+            if let Event::DrawStopped { player, missing } = event {
+                open = (*missing > 0).then_some(*player);
+            }
+        }
+        state = events.iter().fold(state, apply);
+    }
+    panic!("graine {seed} : la partie ne finit pas en 20 000 décisions");
+}

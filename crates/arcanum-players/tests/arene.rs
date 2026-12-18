@@ -611,3 +611,14 @@ fn no_finished_game_gives_no_rate() {
     assert!(json["seats"][0]["win_rate"].is_null());
     assert!(summary(&report).contains('—'));
 }
+
+// Issue #315 : Conquête totale à 4 joueurs au hasard, graine 3 ; la partie bouclait sur le refus
+// de Longue Nuit du défenseur d'un combat entre joueurs (MKUE p. 11, 7.d, note ; spec #194).
+#[test]
+fn full_conquest_seed_3_with_four_random_players_finishes() {
+    let report = arena::run(&ArenaConfig {
+        seed: 3,
+        ..series(ScenarioId::FullConquest, 4, 1)
+    });
+    assert_eq!(report.games[0].outcome, GameOutcome::Finished);
+}
