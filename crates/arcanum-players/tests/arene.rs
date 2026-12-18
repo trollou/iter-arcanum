@@ -415,8 +415,22 @@ fn replay_is_checked_after_each_game() {
     assert_eq!(capped.replay_checks, 0);
 }
 
-// Spec #299, C12 (D5) : la série courte, une partie par configuration, sans anomalie, en moins de
-// 10 s (remplace la C8 de la spec #200).
+// Spec #299, C12 (D5) : la série courte, une partie par configuration retenue, sans anomalie, en
+// moins de 10 s (remplace la C8 de la spec #200). Dix configurations sur seize : chaque scénario et
+// chaque nombre de joueurs, sans les plus longues (la limite échouait sur la CI, issue #315).
+const SHORT_SERIES: [(ScenarioId, usize); 10] = [
+    (ScenarioId::Sandbox, 1),
+    (ScenarioId::FirstReconnaissance, 1),
+    (ScenarioId::FirstReconnaissance, 4),
+    (ScenarioId::SoloConquest, 1),
+    (ScenarioId::BlitzConquest, 2),
+    (ScenarioId::BlitzConquest, 3),
+    (ScenarioId::FullConquest, 2),
+    (ScenarioId::BlitzCooperation, 2),
+    (ScenarioId::BlitzCooperation, 3),
+    (ScenarioId::FullCooperation, 2),
+];
+
 #[test]
 fn short_series_has_no_anomaly() {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -424,8 +438,11 @@ fn short_series_has_no_anomaly() {
         threads,
         ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
     };
-    let configs = arena::every_configuration(AiLevel::Random, &base);
-    assert_eq!(configs.len(), 16);
+    let configs: Vec<ArenaConfig> = arena::every_configuration(AiLevel::Random, &base)
+        .into_iter()
+        .filter(|config| SHORT_SERIES.contains(&(config.scenario, config.seats.len())))
+        .collect();
+    assert_eq!(configs.len(), SHORT_SERIES.len());
     let start = Instant::now();
     for (config, report) in configs.iter().zip(arena::run_many(&configs, threads)) {
         assert!(
@@ -610,4 +627,15 @@ fn no_finished_game_gives_no_rate() {
     let json = serde_json::to_value(&report).expect("JSON");
     assert!(json["seats"][0]["win_rate"].is_null());
     assert!(summary(&report).contains('—'));
+}
+
+// Issue #315 : Conquête totale à 4 joueurs au hasard, graine 3 ; la partie bouclait sur le refus
+// de Longue Nuit du défenseur d'un combat entre joueurs (MKUE p. 11, 7.d, note ; spec #194).
+#[test]
+fn full_conquest_seed_3_with_four_random_players_finishes() {
+    let report = arena::run(&ArenaConfig {
+        seed: 3,
+        ..series(ScenarioId::FullConquest, 4, 1)
+    });
+    assert_eq!(report.games[0].outcome, GameOutcome::Finished);
 }

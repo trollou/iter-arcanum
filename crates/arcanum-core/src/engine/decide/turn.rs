@@ -44,8 +44,12 @@ pub(super) fn turn_actions(
             Ok(vec![Event::CardStored { player, card }])
         }
         Action::UseLongNight => long_night_events(state, player, rngs),
-        // Spec 060 (Q5) : refusée, le tour suivant commence avec la main incomplète.
-        Action::DeclineLongNight => Ok(turn_end_draw(state, player, &[], 0)),
+        // Spec 060 (Q5) : refusée, le tour suivant commence avec la main incomplète. Issue #315 :
+        // la réponse clôt la pioche arrêtée ; à plusieurs, le `TurnStarted` qui suit est celui
+        // d'un autre joueur et ne la remettrait pas à zéro.
+        Action::DeclineLongNight => Ok(std::iter::once(Event::DrawStopped { player, missing: 0 })
+            .chain(turn_end_draw(state, player, &[], 0))
+            .collect()),
         Action::AnnounceRightMoment => {
             let mut events = vec![Event::RightMomentAnnounced { player }];
             // Spec #197 (D3 ; Compendium, *The Right Moment* S2) : l'invité d'un assaut coopératif

@@ -434,6 +434,8 @@ pub(in crate::engine) fn long_night_events(
     cards.truncate(3);
     let mut events = vec![Event::LongNightUsed { player, cards }];
     if let Some(missing) = p.draw_stopped {
+        // Issue #315 : la réponse clôt la pioche arrêtée (voir `Action::DeclineLongNight`).
+        events.push(Event::DrawStopped { player, missing: 0 });
         let after = events.iter().fold(state.clone(), apply);
         let deck = after.deck(player).to_vec();
         events.extend(turn_end_draw(&after, player, &deck, missing));
