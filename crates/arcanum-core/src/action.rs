@@ -14,7 +14,7 @@ pub enum WoundPile {
 }
 
 /// Intention d'un joueur, à valider par le moteur.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum Action {
     /// Spec #197 : proposer un assaut coopératif de `city` ; `shares` : le nombre d'ennemis de chaque
     /// participant, l'initiateur en premier puis les invités dans l'ordre du tour à partir de lui

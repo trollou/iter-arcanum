@@ -2,9 +2,12 @@ use arcanum_core::{Action, Player, PlayerView};
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
+use crate::grouping::group_actions;
+
 /// Spec #200 : le joueur aléatoire, base de comparaison des joueurs automatiques. Il tire
-/// uniformément parmi les actions légales, sauf les fins de tour et l'annonce de fin de manche
-/// tant qu'il reste autre chose à faire (C4) : sans cet écart, il finirait ses tours sans jouer.
+/// uniformément parmi les représentants des choix regroupés (spec #300, D2), sauf les fins de tour
+/// et l'annonce de fin de manche tant qu'il reste autre chose à faire (C4) : sans cet écart, il
+/// finirait ses tours sans jouer.
 pub struct RandomPlayer {
     rng: ChaCha8Rng,
     choice: Option<usize>,
@@ -24,12 +27,18 @@ fn ends_turn(action: &Action) -> bool {
 }
 
 impl Player for RandomPlayer {
-    fn request(&mut self, _view: &PlayerView, legal_actions: &[Action]) {
-        let busy: Vec<usize> = (0..legal_actions.len())
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        let choices: Vec<usize> = group_actions(view, legal_actions)
+            .into_iter()
+            .map(|group| group.representative)
+            .collect();
+        let busy: Vec<usize> = choices
+            .iter()
+            .copied()
             .filter(|&i| !ends_turn(&legal_actions[i]))
             .collect();
         self.choice = if busy.is_empty() {
-            (!legal_actions.is_empty()).then(|| self.rng.random_range(0..legal_actions.len()))
+            (!choices.is_empty()).then(|| choices[self.rng.random_range(0..choices.len())])
         } else {
             Some(busy[self.rng.random_range(0..busy.len())])
         };
