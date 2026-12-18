@@ -28,6 +28,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Mise en place, zones communes (Source, offres, pioche de tuiles, plateau de jeu) | p. 3 *Game Setup* ; illustration p. 2 | 012, 020 |
 | Zone du joueur (carte de héros, inventaire, jetons de niveau, deck, main de départ) | p. 3 *Player Area* | 012, 013 |
 | Joueurs : humains ou ordinateur (sièges), joueur aléatoire, information cachée | p. 3 *Player's hand* ; p. 5 *Reverting* | [#200](../specs/issue-200-sieges-ia.md) |
+| Arène des joueurs IA : séries de parties sans écran, victoire par scénario, traces | p. 18 à 20 (fins et décomptes) | [#299](../specs/issue-299-arene-joueurs-ia.md) |
 | Manche de Jour ou de Nuit, préparation d'une nouvelle manche | p. 4, 1 et 2.a à 2.g ; résumé p. 23 *One Round* | 023, [035](../specs/035-gloire-et-niveaux.md) (pioche jusqu'à la limite du niveau) |
 | Choix des tactiques, ordre du tour | p. 4, 3 ; p. 19 *Solo Conquest* ; texte des tactiques : `cartes/tactiques.md` | [060](../specs/060-tactiques.md) (ordre du tour : [061](../specs/061-joueur-fantome.md) ; à plusieurs : [#191](../specs/issue-191-moteur-multijoueur.md) ; écran partagé, encarts dans l'ordre du tour : [#192](../specs/issue-192-ecran-partage.md)) |
 | Ordre des tours, annonce de fin de manche, dernier tour | p. 4, 4 ; p. 6, 3 | 023, [#191](../specs/issue-191-moteur-multijoueur.md) (à plusieurs : derniers tours des autres, tour passé) ; [#192](../specs/issue-192-ecran-partage.md) (écran partagé : bandeau de passage, annonce nommée aux autres) |

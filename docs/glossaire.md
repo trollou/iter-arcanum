@@ -23,6 +23,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
+| — | Arène : outil en ligne de commande qui fait jouer des sièges automatiques entre eux en série (à ne pas confondre avec le décor de tests `crates/arcanum-core/tests/arene/`) | `arcanum_players::arena`, exécutable `arene` (spec #299) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |
