@@ -60,13 +60,17 @@ Données nouvelles, en mots :
   `DieSetting::die`, le `die` de `CardPlay::Basic`, `SkillTarget::Die`, `StealDie`, `ManaSearch`), prend la plus petite
   position d'un dé de même face dans `view.source` ; les listes de cartes ou de dés dont l'ordre ne compte pas
   (`EndTurn::discard`, `RethinkDiscard`, `MidnightMeditation`, `ManaSearch::dice`, `set_dice`) sont triées. Deux actions
-  de même forme canonique sont équivalentes ; le représentant est la première dans l'ordre des actions légales. La
+  de même forme canonique sont équivalentes (unités de l'offre : voir plus bas) ; le représentant est la première dans l'ordre des actions légales. La
   réécriture est écrite en Rust sur les types (Q6), y compris dans les actions imbriquées (`OnDuelUnits`, la carte et
   son jeu de `BoostTarget` d'Effet maximum et de Concentration). Une variante d'action qu'elle ne connaît pas reste
   telle quelle : elle perd le regroupement, jamais l'exactitude.
-- **Ce qui n'est pas regroupé** : les exemplaires d'unités (`UnitCard`) et d'ennemis (`EnemyToken`), parce que deux unités
-  de même sorte peuvent différer (blessée, épuisée, bannière) et deux ennemis de même sorte aussi (case, site) ; l'essai ne
-  mesure d'ailleurs aucun gain à les réunir. Les cases, options, sortes de paiement (dé, cristal, jeton) restent
+- **Unités de l'offre** (revue de Mathieu) : deux exemplaires d'une même unité **dans l'offre d'unités** sont
+  identiques (ni blessés ni épuisés, sans bannière) ; l'unité prise (`RecruitUnit::unit`, `TakeUnitReward::unit`) prend
+  donc le numéro d'exemplaire 0 dans la forme canonique. Gain faible (l'essai n'a vu aucune décision réduite par là :
+  offre de quelques unités, doublons rares), mais sûr et sans coût.
+- **Ce qui n'est pas regroupé** : les exemplaires des unités du joueur (`UnitCard` activée, renvoyée, ciblée, soignée)
+  et d'ennemis (`EnemyToken`), parce que deux unités possédées de même sorte peuvent différer (blessée, épuisée,
+  bannière) et deux ennemis de même sorte aussi (case, site) ; l'essai ne mesure d'ailleurs aucun gain à les réunir. Les cases, options, sortes de paiement (dé, cristal, jeton) restent
   distinctes : un dé or et un dé bleu, ou un dé bleu et un cristal bleu, ne laissent pas les mêmes ressources.
 - **Règle des dés posés** (Q5) : les actions qui mettent des dés sur une couleur (`set_dice` de Source de mana et
   d'Attraction de mana renforcées, seules ou jouées par Concentration ou Pouvoir de concentration) sont réunies par
@@ -154,6 +158,9 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
   `{ die: 2 }` aussi (`unordered_lists_and_dice_are_canonical`, test de la forme canonique, sans la règle de défausse).
 - **C4** — Imbrication : Concentration renforcée avec Marche n° 1 et avec Marche n° 2 comme carte jouée (`BoostTarget`),
   même paiement → un choix (`nested_cards_are_grouped`).
+- **C5b** — Unités de l'offre : offre avec deux exemplaires de Paysans (`UnitCard` 0 et 1) ; `RecruitUnit` de l'un et
+  de l'autre, sans renvoi → un choix ; avec renvoi de deux unités possédées différentes → deux choix
+  (`offer_unit_copies_are_grouped`).
 - **C5** — Ce qui reste distinct : deux `ActivateUnit` de deux exemplaires de Paysans (`UnitCard` 0 et 1), deux
   `DeclareBlock` de deux jetons d'Orques maraudeurs (`EnemyToken` 0 et 1), deux `MoveHero` vers deux cases, deux options
   d'une même carte → autant de choix que d'actions (`distinct_actions_stay_apart`).
@@ -237,7 +244,7 @@ Aucun.
   de #303 si les décisions restantes (64 à 77 choix) le justifient.
 - Une règle pour Méditation nocturne, Faux départ et Appel du mana (jusqu'à 31 sous-ensembles, une fois par manche) :
   laissés à la recherche, ou à #201 s'il le faut.
-- Les exemplaires d'unités et d'ennemis (voir Modèle).
+- Les exemplaires des unités du joueur et des ennemis (voir Modèle).
 
 ## Questions ouvertes
 
