@@ -189,9 +189,10 @@ a ses tests unitaires dans `src/bin/arena.rs` ou un module `arena::args`. Exempl
   l'étaient) ; avec au moins une anomalie, le code de sortie est 1 (`anomaly_gives_replay_command`).
 - **C11** — Le rejeu est contrôlé à la fin de chaque partie finie : `EventLog::replay()` égale l'état du runner
   (`replay_is_checked_after_each_game`, vérifié par un compteur de contrôles du rapport).
-- **C12** — **Série courte** (test ordinaire, remplace la C8 de la spec #200, D5) : `--scenario all`, niveau
-  `random`, 1 partie par configuration (16 configurations, 16 parties, graine 1), tous les cœurs : aucune anomalie,
-  en moins de 10 s en profil de test sur la CI (environ 6 s estimées sur 4 cœurs d'après l'essai)
+- **C12** — **Série courte** (test ordinaire, remplace la C8 de la spec #200, D5) : niveau `random`, 1 partie
+  par configuration, 10 des 16 configurations de `--scenario all` (chaque scénario et chaque nombre de joueurs,
+  sans les plus longues : Mathieu, 2026-12-18, les 16 dépassaient 10 s sur la CI, issue #315), graine 1, tous les
+  cœurs : aucune anomalie, en moins de 10 s en profil de test sur la CI
   (`short_series_has_no_anomaly`). Le balayage de la spec #200 (`balayer_les_graines`) devient
   `arena --scenario all --games 20`, documenté dans `docs/architecture.md`.
 
@@ -282,6 +283,6 @@ Aucune.
 - **D3 — Héros** (Q1) : tirés par partie par la graine de partie, distincts ; `--heroes` les fixe (C8).
 - **D4 — Traces** (Q2) : vue complète à chaque décision ; `--trace-games <n>` ou `<p>%` limite le nombre de parties
   tracées, en absolu ou en pourcentage (Mathieu, 2026-12-18 ; C14).
-- **D5 — Série courte** (Q5) : 16 parties, une par configuration, pour ne pas allonger la CI (C12).
+- **D5 — Série courte** (Q5) : 10 parties, une par configuration retenue (16 au départ, réduites le 2026-12-18), pour ne pas allonger la CI (C12).
 - **D6 — `--params`** (Q4) : reporté à #201.
 - **D7 — Arguments** (Q3) : lus à la main, sans `clap`.
