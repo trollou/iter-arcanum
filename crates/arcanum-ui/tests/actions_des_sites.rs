@@ -219,6 +219,8 @@ fn call_waits_for_the_walk() {
     let walk = Some(HeroWalk {
         path: &path,
         started: 1.0,
+        walker: arcanum_core::PlayerId::SOLO,
+        step_seconds: arcanum_ui::WALK_STEP_SECONDS,
     });
     let mut call = SiteCall::default();
     assert_eq!(update(&mut call, &[], PLAIN_W, 0.5, None), None);

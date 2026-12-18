@@ -30,6 +30,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 type Thumbnails = BTreeMap<Illustration, SizedTexture>;
 
 mod action_bar;
+mod ai_moves;
 mod board;
 mod bottom_panel;
 mod combat;
@@ -112,6 +113,12 @@ pub struct IterArcanumApp {
     /// Spec #277 (C31) : les cartes de la main déjà vues, et les Blessures en vol vers elle.
     hand_seen: Vec<arcanum_core::CardId>,
     wound_flights: Vec<crate::CardFlight>,
+    /// Spec #200 (C15 à C19) : les places des animations de l'ordinateur à cette image, le
+    /// dernier coup animé vu et l'instant où ses animations ont commencé, et le facteur de durée
+    /// du vol de carte en cours.
+    ai_targets: ai_moves::AiTargets,
+    ai_move_start: Option<(u64, f64)>,
+    flight_scale: f64,
 }
 
 impl IterArcanumApp {
@@ -152,6 +159,9 @@ impl IterArcanumApp {
             struck_seen: (Vec::new(), f64::NEG_INFINITY),
             hand_seen: Vec::new(),
             wound_flights: Vec::new(),
+            ai_targets: ai_moves::AiTargets::default(),
+            ai_move_start: None,
+            flight_scale: 1.0,
         }
     }
 
@@ -536,6 +546,7 @@ impl IterArcanumApp {
             self.primary_guard = None;
             self.choice_overlay(&ctx, central, &game_screen);
         }
+        self.paint_ai_move(&ctx, &game_screen);
         self.windows(&ctx);
         if let Some(bubble) = &bubble {
             let animations = self.client.preferences().animations;

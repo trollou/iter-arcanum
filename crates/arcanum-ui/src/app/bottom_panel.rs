@@ -60,7 +60,7 @@ pub(super) fn card_frame() -> Frame {
 }
 
 /// Dos d'une carte (spec #21, Q1 : brun, comme le deck du fantôme).
-const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
+pub(super) const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
 
 /// Spec #200 (C12) : un dos de carte de la main masquée, à la taille d'une carte posée.
 fn card_back(ui: &mut egui::Ui) {
@@ -113,6 +113,8 @@ impl IterArcanumApp {
             .combat_screen(&self.catalog)
             .and_then(|combat| combat.units_excluded);
         let mut clicked = None;
+        // Spec #200 : les places relevées à cette image pour les animations de l'ordinateur.
+        self.ai_targets = super::ai_moves::AiTargets::default();
         // Spec 051 : la section Compétences garde sa largeur, Unités et Main se partagent le reste.
         // Une section Unités vide ne prend que la place de son titre (spec 073).
         let units_width = if screen.units.units.is_empty() {
@@ -159,6 +161,7 @@ impl IterArcanumApp {
                                 Rect::from_min_size(ui.max_rect().min, card_content_size()),
                             );
                             let rect = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                            app.ai_targets.units.push(rect);
                             let command = app.unit_tile(ui, &units[i]);
                             // Spec #277 (C28) : l'unité visée par le bouton d'assignation survolé.
                             if app.damage_hover == Some(units[i].card) {
@@ -185,7 +188,9 @@ impl IterArcanumApp {
                 if let Some(hand_over) = &screen.hand_over {
                     clicked = self.hand_over(ui, hand_over).or(clicked);
                 } else if let Some(count) = screen.hidden_hand {
-                    self.fan_row(ui, "hidden_hand_row", count, widths[1], |_, ui, _| {
+                    self.fan_row(ui, "hidden_hand_row", count, widths[1], |app, ui, _| {
+                        let place = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                        app.ai_targets.hidden_hand.push(place);
                         card_back(ui);
                         None
                     });
@@ -712,6 +717,9 @@ impl IterArcanumApp {
                             self.effect_buttons(ui, &line.options)
                         });
                         clicked = response.inner.or(clicked);
+                        self.ai_targets
+                            .skills
+                            .push((line.skill, response.response.rect));
                         // Spec #68 : le texte de la compétence, repères et couleurs dessinés.
                         let catalog = &self.catalog;
                         response.response.on_hover_ui(|ui| {

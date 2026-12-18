@@ -3,7 +3,7 @@
 use super::bottom_panel::bottom_hint;
 use super::widgets::rich_text;
 use super::widgets::shortcut_button;
-use eframe::egui::{self, Color32, Sense, Vec2};
+use eframe::egui::{self, Color32, Rect, Sense, Vec2};
 
 use super::board::standing_image_rect;
 use super::widgets::card_color;
@@ -266,7 +266,13 @@ impl IterArcanumApp {
         if let Some(portrait) = &screen.portrait {
             self.portrait(ui, portrait, screen);
         }
+        let top = ui.cursor().min;
         self.inventory_line(ui, &screen.inventory);
+        // Spec #200 (C18) : où vole un cristal gagné par l'ordinateur.
+        self.ai_targets.inventory = Some(Rect::from_min_max(
+            top,
+            egui::pos2(ui.max_rect().right(), ui.cursor().min.y),
+        ));
         self.icon_line(ui, &screen.level_stats, false);
         ui.add(egui::Label::new(&screen.reputation).wrap());
         // Spec 062, C40 : le bonus des Boucliers d'une cité, sous la réputation.
@@ -303,7 +309,8 @@ impl IterArcanumApp {
             ui.add(egui::Label::new(line).wrap());
         }
         ui.horizontal(|ui| {
-            ui.label(&screen.deck);
+            // Spec #200 (C18) : où vole une carte gagnée par l'ordinateur.
+            self.ai_targets.deck = Some(ui.label(&screen.deck).rect);
             let discard = &screen.discard_button;
             let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
             if ui
@@ -329,7 +336,7 @@ impl IterArcanumApp {
         if let Some(tokens) = &screen.tokens {
             self.token_line(ui, tokens);
         }
-        self.played_cards(ui, &screen.play_area);
+        self.played_cards(ui, screen);
         if let Some(empty) = &screen.play_area_empty {
             ui.weak(empty);
         }

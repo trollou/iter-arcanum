@@ -191,6 +191,10 @@ pub struct BoardInput<'a> {
 pub struct HeroWalk<'a> {
     pub path: &'a [Hex],
     pub started: f64,
+    /// Spec #200 (C15) : le joueur dont la figurine glisse (l'ordinateur pendant son tour).
+    pub walker: PlayerId,
+    /// La durée d'un pas : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
+    pub step_seconds: f64,
 }
 
 /// Un ennemi vaincu par le dernier combat, que le plateau efface à son retour (spec #5) : sa case,
@@ -209,6 +213,9 @@ pub struct DepartingEnemy {
 pub struct BoardDeparture<'a> {
     pub enemies: &'a [DepartingEnemy],
     pub started: f64,
+    /// La durée de l'effacement : `DEPARTURE_SECONDS`, fois la vitesse de l'ordinateur pour son
+    /// combat (spec #200, C19).
+    pub seconds: f64,
 }
 
 /// Durée de l'effacement d'un ennemi vaincu (spec #5, Q1).
@@ -667,10 +674,21 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
             {
                 let place = (mine + index) as f32;
                 let foot = HERO.0 - vec2(FIGURE_SPACING * place, 0.0);
+                // Spec #200 (C15) : la figurine de l'ordinateur suit son trajet.
+                let rect = match walking_point_of(input, other.player, other.figure) {
+                    Some(point) => {
+                        let foot = camera.to_screen(area, point + HERO.0);
+                        Rect::from_min_size(
+                            foot - vec2(HERO.1.x / 2.0, HERO.1.y) * camera.zoom,
+                            HERO.1 * camera.zoom,
+                        )
+                    }
+                    None => standing(hex, (foot, HERO.1)),
+                };
                 overlays.push(Overlay::standing(
                     hex,
                     OverlayKind::Figure,
-                    standing(hex, (foot, HERO.1)),
+                    rect,
                     hero_figure_image(other.hero),
                     hero_color(other.hero),
                 ));
@@ -909,7 +927,7 @@ pub fn board_animated(input: &BoardInput<'_>) -> bool {
 fn departing<'a>(input: &BoardInput<'a>) -> impl Iterator<Item = (&'a DepartingEnemy, f32)> {
     let departure = input.departure.filter(|_| input.animations);
     let progress = departure.map_or(1.0, |departure| {
-        ((input.time - departure.started) / DEPARTURE_SECONDS).max(0.0)
+        ((input.time - departure.started) / departure.seconds).max(0.0)
     });
     departure
         .filter(|_| progress < 1.0)
@@ -921,17 +939,26 @@ fn departing<'a>(input: &BoardInput<'a>) -> impl Iterator<Item = (&'a DepartingE
 /// Où est la figurine pendant son glissement, en unités du plateau (spec 075, C35) : entre deux
 /// cases du trajet ; `None` une fois arrivée, ou si le trajet ne mène pas à sa case (L6).
 pub(super) fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
+    walking_point_of(input, input.viewer, input.figure)
+}
+
+/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
+/// de l'ordinateur aussi).
+fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
     // C14 : sans animations, la figurine est aussitôt sur sa case.
-    let walk = input.walk.filter(|_| input.animations)?;
-    let figure = input.figure?;
+    let walk = input
+        .walk
+        .filter(|walk| input.animations && walk.walker == player)?;
+    let figure = figure?;
     let arrival = walk.path.iter().rposition(|hex| *hex == figure)?;
     let path = &walk.path[..=arrival];
     let elapsed = (input.time - walk.started).max(0.0);
-    let step = (elapsed / WALK_STEP_SECONDS) as usize;
+    let step_seconds = walk.step_seconds;
+    let step = (elapsed / step_seconds) as usize;
     if step + 1 >= path.len() {
         return None;
     }
-    let progress = ((elapsed - step as f64 * WALK_STEP_SECONDS) / WALK_STEP_SECONDS) as f32;
+    let progress = ((elapsed - step as f64 * step_seconds) / step_seconds) as f32;
     let (from, to) = (hex_center(path[step]), hex_center(path[step + 1]));
     Some(from + (to - from) * progress)
 }

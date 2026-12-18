@@ -524,6 +524,8 @@ fn figure_slides_along_its_route() {
     let walk = Some(HeroWalk {
         path: &step,
         started,
+        walker: arcanum_core::PlayerId::SOLO,
+        step_seconds: arcanum_ui::WALK_STEP_SECONDS,
     });
     let foot = |time: f64, figure: Hex, walk| hero_of(&demo_at(&demo.map, figure, time, walk)).foot;
     let half = WALK_STEP_SECONDS / 2.0;
@@ -535,6 +537,8 @@ fn figure_slides_along_its_route() {
     let walk = Some(HeroWalk {
         path: &route,
         started,
+        walker: arcanum_core::PlayerId::SOLO,
+        step_seconds: arcanum_ui::WALK_STEP_SECONDS,
     });
     for (index, pair) in route.windows(2).enumerate() {
         let time = started + WALK_STEP_SECONDS * index as f64 + half;

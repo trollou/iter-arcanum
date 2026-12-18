@@ -8,7 +8,7 @@ use eframe::egui::{
 use super::widgets::{card_color, mana_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::{Icon, PaidMana, PlayedLine, card_flight, flight_progress};
+use crate::{CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, flight_progress};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
@@ -20,26 +20,41 @@ const SIDEWAYS_ICON: f32 = 22.0;
 
 impl IterArcanumApp {
     /// Les cartes de la zone de jeu, une ligne chacune : miniature puis texte replié.
-    pub(super) fn played_cards(&mut self, ui: &mut egui::Ui, lines: &[PlayedLine]) {
+    pub(super) fn played_cards(&mut self, ui: &mut egui::Ui, screen: &GameScreen) {
+        let lines = &screen.play_area;
         let thumbnails = self.thumbnails(ui.ctx(), lines.iter().map(|line| line.illustration));
         let now = ui.ctx().input(|input| input.time);
         let played: Vec<_> = lines.iter().map(|line| line.card).collect();
         if played != self.played_seen {
             let animations = self.client.preferences().animations;
-            let started = card_flight(
+            let mut started = card_flight(
                 &self.played_seen,
                 &played,
                 &self.hand_rects_before,
                 animations,
                 now,
             );
+            if started.is_some() {
+                self.flight_scale = self.animation_scale;
+            }
+            // Spec #200 (C15, C19) : la carte jouée par l'ordinateur vole de sa main masquée, à
+            // son tour dans son coup et à sa vitesse.
+            if started.is_none()
+                && animations
+                && played.len() > self.played_seen.len()
+                && let Some(&card) = played.last()
+                && let Some((from, start, scale)) = self.ai_card_flight(screen, card, now)
+            {
+                started = Some(CardFlight { card, from, start });
+                self.flight_scale = scale;
+            }
             // Une carte reprise (spec 024) arrête le vol en cours.
             self.flight = started.or(self.flight.filter(|flight| played.contains(&flight.card)));
             self.played_seen = played;
         }
         let progress = self
             .flight
-            .and_then(|flight| flight_progress(&flight, now, self.animation_scale));
+            .and_then(|flight| flight_progress(&flight, now, self.flight_scale));
         if progress.is_none() {
             self.flight = None;
         }
