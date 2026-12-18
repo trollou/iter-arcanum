@@ -670,6 +670,24 @@ fn ai_just_asked(session: &mut GameSession, lea: &mut RandomPlayer) {
     panic!("l'ordinateur n'a jamais pris la main");
 }
 
+// Issue #309 : egui nomme la touche « Space » ; le libellé suit la langue (« Espace » / « Space »).
+#[test]
+fn space_key_label_follows_language() {
+    let english = Catalog::load(
+        &repository_assets_dir().join("i18n"),
+        &Language("en".into()),
+    )
+    .expect("en.json du dépôt");
+    assert_eq!(
+        arcanum_ui::shortcut_label(arcanum_ui::Shortcut::RevealHand, &french()).as_deref(),
+        Some("Espace")
+    );
+    assert_eq!(
+        arcanum_ui::shortcut_label(arcanum_ui::Shortcut::RevealHand, &english).as_deref(),
+        Some("Space")
+    );
+}
+
 // Spec #200, C22 : « Ordinateur 2 réfléchit… » tant que l'ordinateur n'a pas répondu (une
 // réflexion longue : le temps passe sans image) ; « Accélérer » (Espace) pendant son tour ; rien
 // pendant la décision de Léa.
