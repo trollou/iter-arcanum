@@ -24,6 +24,9 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
 | — | Arène : outil en ligne de commande qui fait jouer des sièges automatiques entre eux en série (à ne pas confondre avec le décor de tests `crates/arcanum-core/tests/arene/`) | `arcanum_players::arena`, exécutable `arena` (spec #299) |
+| — | Choix regroupé : actions légales équivalentes pour un joueur automatique, jouées par leur représentant | `arcanum_players::grouping::ActionGroup` (spec #300) |
+| — | Regroupement des actions : calcul des choix regroupés d'une décision | `group_actions` (spec #300) |
+| — | Règle de défausse : défausse de fin de tour fixée par le regroupement au lieu d'être cherchée | `group_actions` (spec #300) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |

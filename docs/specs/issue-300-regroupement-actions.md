@@ -1,0 +1,269 @@
+# #300 — Regroupement des actions équivalentes
+
+- Statut : à valider
+- Issue : #300 (Epic #199, milestone v0.6.0)
+- Dépend de : spec #200 (trait `Player`, `RandomPlayer`, `DecisionLog`), #299 (arène et son rapport), 013 (exemplaires
+  `CardId`), 016 et 034 (fin du tour, repos), 022 et 025 (paiements, dés mis sur une couleur), 044 (clairière), 052
+  (Temporisation), 060 (tactiques)
+- Livret : MKUE p. 5 (*Using mana*, 3 : les dés de la Source), p. 6 (5.a tour minimum, 7.a repos), p. 11
+  (*End of the Turn*, 4.a clairière, 7.a défausse avant la pioche) ; Mana Draw et Mana Pull (`cartes/actions-de-base.md`)
+- Crates touchées : arcanum-players (module `grouping`, mesures de l'arène)
+
+## Objectif
+
+Les joueurs automatiques de #201 (heuristique) et de #303 (ISMCTS) choisiront parmi des **choix regroupés** plutôt que
+parmi toutes les actions légales : deux actions qui mènent au même état, aux numéros d'exemplaire et aux positions de dés
+près, ne font qu'un choix, et la défausse de fin de tour est fixée par une règle simple au lieu d'être cherchée. Les
+décisions les plus larges passent de 769 actions légales à 77 choix au plus dans l'essai ci-dessous. Le moteur ne change
+pas : ses actions légales restent toutes offertes à l'humain, et le joueur automatique rend toujours l'indice d'une action
+légale. L'arène mesure le gain.
+
+## Règles
+
+Le regroupement ne change aucune règle : il ne fait que réunir des actions légales que le moteur a déjà validées.
+
+- **Exemplaires d'une carte** (spec 013) : deux `CardId` de même carte (Marche n° 1, Marche n° 2) sont
+  interchangeables dans la main ; les jouer, les défausser ou payer avec mène au même état aux numéros près.
+- **Dés de la Source** (MKUE p. 5, *Using mana* 3) : deux dés de même face sont interchangeables ; prendre l'un ou
+  l'autre laisse la même Source, aux positions près (le dé rendu est relancé au hasard dans les deux cas).
+- **Repos** (MKUE p. 6, 7.a) : repos standard, une carte non-Blessure et autant de Blessures qu'on veut ; repos
+  prolongé, une Blessure. **Tour minimum** (MKUE p. 6, 5.a) : une carte jouée ou défaussée. **Défausse avant la
+  pioche** (MKUE p. 11, 7.a) : autant de cartes non-Blessure qu'on veut. Le moteur réunit les trois dans `EndTurn`
+  (`end_turn_allowed`, spec 034) et propose une action par combinaison de défausse : jusqu'à 127 pour une main de 7
+  cartes. La règle de défausse (D3, Q3) en garde quelques-unes ; les autres restent légales pour l'humain.
+- **Clairière magique** (MKUE p. 11, 4.a) : jeter une Blessure de la main ou de la défausse est permis, jamais
+  obligatoire (spec 044) ; la règle la jette toujours (Q3).
+- **Mana Draw** et **Mana Pull** renforcées (`cartes/actions-de-base.md`) : un ou deux dés pris et mis sur une couleur
+  de base, un jeton de chaque couleur. Ce qui compte pour le joueur, ce sont les couleurs ; quels dés sont pris change la
+  Source qui reste. La règle des dés posés (Q5) choisit les dés.
+
+## Modèle
+
+Termes du glossaire utilisés : action, action légale, vue joueur, siège, joueur automatique, arène, exemplaire, Source,
+dé, repos standard, repos prolongé, clairière magique, Temporisation, Euphorie cristalline, Source de mana, Attraction de
+mana. **Nouveaux termes** à ajouter au glossaire (ajoutés par cette PR, section joueurs automatiques) :
+
+- *Choix regroupé* (`ActionGroup`) : un ensemble d'actions légales équivalentes pour un joueur automatique, joué par
+  son représentant.
+- *Regroupement des actions* (`group_actions`) : le calcul des choix regroupés d'une décision.
+- *Règle de défausse* : la façon dont le regroupement fixe la défausse de fin de tour au lieu de la laisser chercher.
+
+Données nouvelles, en mots :
+
+- **Module** `arcanum_players::grouping`, fonction pure `group_actions(view: &PlayerView, legal: &[Action]) ->
+  Vec<ActionGroup>`. Elle ne lit que la vue du joueur (sa main, les faces de la Source) et les actions légales : pas
+  d'état caché, utilisable par tout joueur automatique. `ActionGroup` porte `representative` (l'indice, dans `legal`, de
+  l'action jouée pour ce choix) et `members` (les indices de toutes les actions réunies, représentant compris, en ordre
+  croissant). Les choix sont rangés dans l'ordre de leur représentant.
+- **Clé canonique** (D1) : une action est réécrite en sa forme canonique, une `Action` : chaque `CardId` prend le numéro
+  d'exemplaire 0 ; chaque dé de la Source, désigné par sa position (`ManaPayment::Die`, `PolarSource::Die`,
+  `DieSetting::die`, le `die` de `CardPlay::Basic`, `SkillTarget::Die`, `StealDie`, `ManaSearch`), prend la plus petite
+  position d'un dé de même face dans `view.source` ; les listes de cartes ou de dés dont l'ordre ne compte pas
+  (`EndTurn::discard`, `RethinkDiscard`, `MidnightMeditation`, `ManaSearch::dice`, `set_dice`) sont triées. Deux actions
+  de même forme canonique sont équivalentes ; le représentant est la première dans l'ordre des actions légales. La
+  réécriture est écrite en Rust sur les types (Q6), y compris dans les actions imbriquées (`OnDuelUnits`, la carte et
+  son jeu de `BoostTarget` d'Effet maximum et de Concentration). Une variante d'action qu'elle ne connaît pas reste
+  telle quelle : elle perd le regroupement, jamais l'exactitude.
+- **Ce qui n'est pas regroupé** : les exemplaires d'unités (`UnitCard`) et d'ennemis (`EnemyToken`), parce que deux unités
+  de même sorte peuvent différer (blessée, épuisée, bannière) et deux ennemis de même sorte aussi (case, site) ; l'essai ne
+  mesure d'ailleurs aucun gain à les réunir. Les cases, options, sortes de paiement (dé, cristal, jeton) restent
+  distinctes : un dé or et un dé bleu, ou un dé bleu et un cristal bleu, ne laissent pas les mêmes ressources.
+- **Règle des dés posés** (Q5) : les actions qui mettent des dés sur une couleur (`set_dice` de Source de mana et
+  d'Attraction de mana renforcées, seules ou jouées par Concentration ou Pouvoir de concentration) sont réunies par
+  **couleurs choisies** (multiensemble), quels que soient les dés pris. Le représentant est celle dont les dés sont, dans
+  l'ordre : déjà de la couleur visée, puis inutilisables autrement ce tour (noir de jour, or de nuit, d'après
+  `view.time_of_day` et le moment du combat), puis de la face la plus nombreuse dans la Source ; à égalité, la première
+  légale.
+- **Règle de défausse** (Q3, Q4) : parmi les `EndTurn`, le regroupement ne garde, pour chaque combinaison de
+  Temporisation (gardée ou non) et de reprise d'Euphorie cristalline (sans, ou avec la carte que la règle choisit), que :
+  1. la **fin ordinaire** : aucune défausse, ou, si le tour minimum l'exige, la carte non-Blessure la moins utile ;
+  2. le **repos** : la carte non-Blessure la moins utile et toutes les Blessures de la main (repos standard), ou une
+     Blessure (repos prolongé) ;
+  
+  chacune avec la Blessure de la clairière jetée si c'est permis, de la main d'abord, sinon de la défausse. Une
+  candidate qui n'est pas légale est écartée ; deux candidates identiques n'en font qu'une. **Carte non-Blessure la
+  moins utile** (Q4) : une action de base, puis une action avancée, un sort, un artefact ; à égalité, la première dans
+  l'ordre de la main. **Carte reprise** pour Euphorie cristalline : une Blessure de la main si la reprise le permet
+  (renforcée), sinon la carte non-Blessure la moins utile. Les `EndTurn` écartées n'appartiennent à aucun choix.
+- **Repli** : si aucune `EndTurn` légale ne correspond à la règle alors qu'il y en a, la première `EndTurn` légale est
+  gardée, seule de son choix. Toute décision dont la liste légale n'est pas vide a donc au moins un choix, et une fin de
+  tour reste toujours possible quand le moteur en offre une.
+- **Joueur aléatoire** : inchangé (Q2). Il reste la base de comparaison des spec #200 et #299 et tire parmi toutes les
+  actions légales ; le regroupement servira d'abord au joueur heuristique de #201.
+- **Arène** (Q7) : le chronomètre `Timed` calcule aussi, hors du temps de réflexion, le nombre d'actions légales et de
+  choix regroupés de chaque décision. Chaque siège d'une partie (`SeatResult`) gagne `legal_total`, `legal_max`,
+  `choices_total`, `choices_max` ; les statistiques d'un siège (`SeatStats`) gagnent `mean_legal`, `max_legal`,
+  `mean_choices`, `max_choices` ; le résumé affiche une ligne « choices per decision: legal 9.4 (max 769), grouped 5.6
+  (max 77) » par siège.
+
+### Départ et préconditions : essai de faisabilité
+
+Essai jetable (non commité) du 2026-12-18, profil release : l'arène, sièges `random`, 5 parties par configuration
+(Première reconnaissance seule, Conquête en solitaire, Conquête éclair à 2, Conquête totale à 4, Coopération totale à 3),
+graines 1 à 5, soit **12 657 décisions**. Pour chacune : actions légales, puis choix après chaque étape du regroupement
+(clé calculée sur la forme JSON de l'action, d'où des temps sans valeur pour la version typée ; la règle de défausse y est
+approchée).
+
+| Étape | Moyenne | p50 | p95 | p99 | Max | Décisions > 50 |
+|---|---|---|---|---|---|---|
+| Actions légales | 9,4 | 2 | 44 | 83 | 769 | 483 |
+| A : exemplaires, dés par leur face, listes triées | 8,6 | 2 | 38 | 71 | 671 | 373 |
+| A + règle des dés posés | 8,2 | 2 | 37 | 65 | 196 | 341 |
+| A + dés posés + règle de défausse | **5,6** | 2 | **21** | **33** | **77** | **21** |
+
+- Les pointes viennent de Concentration renforcée jouée avec Attraction de mana renforcée (Arythea : 650 façons de
+  choisir les deux dés, leurs couleurs et le paiement), puis des `EndTurn` (jusqu'à 127). Exemplaires d'unités et
+  d'ennemis : aucun gain mesuré.
+- Les plus grandes décisions restantes (64 à 77 choix) mêlent des `PlayCard` (jusqu'à 75 : cartes × modes × paiements
+  par sorte), Méditation nocturne (31 sous-ensembles de la main) et Appel du mana (15). Elles sont laissées telles
+  quelles (Hors périmètre).
+- Temps : la clé par JSON coûte environ 7 µs par action, 5 ms pour la décision de 769 actions ; c'est la raison de la
+  réécriture typée (Q6), qui vise moins de 1 ms pour cette décision en release (mesurée par l'arène dans la PR
+  d'implémentation, pas par un test).
+
+### Tests existants touchés
+
+- `json_report_has_stable_keys` et `summary_lists_seats_and_anomalies` (`crates/arcanum-players/tests/arene.rs`) :
+  complétés des nouvelles clés et de la nouvelle ligne du résumé, sans retirer d'assertion.
+- `arena_is_reproducible_whatever_threads` : inchangé ; les nouvelles mesures sont déterministes et restent dans la
+  comparaison (`without_timings` n'efface que les temps).
+- Joueur aléatoire, sièges IA (`joueur_aleatoire.rs`, `crates/arcanum-ui/tests/sieges_ia.rs`) : inchangés (Q2).
+
+## Actions et événements
+
+Aucune action ni aucun événement nouveaux ; le moteur et `legal_actions` ne changent pas.
+
+## Comportements attendus
+
+Tests dans `crates/arcanum-players/tests/regroupement.rs`, sauf mention. La vue de départ est celle d'une partie réelle
+(Première reconnaissance, héros cité), dont le test remplace la main (`PlayerView::hand`) et la Source
+(`PlayerView::source`) ; les actions légales sont écrites par le test (le regroupement ne vérifie pas la légalité) ou,
+pour la fin du tour, prises de `legal_actions` sur un état arrangé. Cartes du deck de Tovak (`heroes.ron` : deck standard
+avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de mana).
+
+**Clé canonique**
+
+- **C1** — Exemplaires : main de Tovak avec Marche n° 1 et Marche n° 2 ; `PlayCard` Marche n° 1 de base, Marche n° 2 de
+  base, Marche n° 1 de côté Mouvement, Marche n° 2 de côté Mouvement → 2 choix, de représentants 0 et 2, de membres
+  `[0, 1]` et `[2, 3]` (`card_copies_are_grouped`).
+- **C2** — Dés de même face : Source `[Bleu, Or, Bleu, Rouge]`, de jour ; Endurance (Stamina, bleue) renforcée payée par
+  `Die(0)`, `Die(2)`, `Die(1)` (or), `Crystal`, `Token` → 4 choix : `Die(0)` et `Die(2)` ensemble, le dé or, le cristal,
+  le jeton chacun seul (`same_face_dice_are_grouped`) — MKUE p. 5, *Using mana* 3.
+- **C3** — Listes sans ordre : `EndTurn` avec `discard` `[Marche n° 1, Rage]` et `[Rage, Marche n° 2]` ont la même
+  forme canonique ; `ManaSearch { dice: [0] }` et `{ dice: [2] }` sur la Source de C2 aussi ; `StealDie { die: 0 }` et
+  `{ die: 2 }` aussi (`unordered_lists_and_dice_are_canonical`, test de la forme canonique, sans la règle de défausse).
+- **C4** — Imbrication : Concentration renforcée avec Marche n° 1 et avec Marche n° 2 comme carte jouée (`BoostTarget`),
+  même paiement → un choix (`nested_cards_are_grouped`).
+- **C5** — Ce qui reste distinct : deux `ActivateUnit` de deux exemplaires de Paysans (`UnitCard` 0 et 1), deux
+  `DeclareBlock` de deux jetons d'Orques maraudeurs (`EnemyToken` 0 et 1), deux `MoveHero` vers deux cases, deux options
+  d'une même carte → autant de choix que d'actions (`distinct_actions_stay_apart`).
+- **C6** — Invariants, sur toutes les décisions de la série courte de l'arène (C12 de la spec #299) : chaque indice est
+  dans `legal` ; les choix sont disjoints, rangés par représentant, le représentant est le plus petit de ses membres
+  (sauf la règle des dés posés) ; chaque action légale autre qu'une `EndTurn` est dans exactement un choix ; une liste
+  légale non vide donne au moins un choix ; s'il y a une `EndTurn` légale, au moins un choix est une `EndTurn`
+  (`grouping_invariants_hold_over_short_series`, dans `arene.rs`).
+- **C7** — Déterminisme : le même appel deux fois donne les mêmes choix ; renuméroter les exemplaires de la main
+  (Marche n° 2 à la place de n° 1) ne change pas le nombre de choix (`grouping_is_deterministic`).
+
+**Règle des dés posés**
+
+- **C8** — Source de mana renforcée (Tovak) : Source `[Rouge, Noir, Bleu, Bleu]`, de jour ; les `set_dice` sur chaque dé
+  et chaque couleur, même paiement → 4 choix, un par couleur ; pour Bleu, le représentant prend un dé bleu ; pour Vert,
+  le dé noir (inutilisable de jour) (`set_dice_grouped_by_color`) — carte Mana Draw.
+- **C9** — Attraction de mana renforcée (Arythea), deux dés : choix réunis par paire de couleurs sans ordre, 10 paires
+  au plus (4 couleurs, répétition permise) pour un même paiement ; la paire (Bleu, Bleu) prend les deux dés bleus de la
+  Source de C8 (`two_dice_grouped_by_color_pair`) — carte Mana Pull.
+
+**Règle de défausse** (actions prises de `legal_actions`)
+
+- **C10** — Fin ordinaire : une carte jouée, main `[Marche, Rage, Endurance]`, ni Blessure ni clairière → une seule fin
+  de tour gardée, sans défausse, au lieu des 8 légales (`ordinary_end_keeps_hand`) — MKUE p. 11, 7.a.
+- **C11** — Repos standard : rien joué ni déplacement, main `[Marche, Rage, Blessure, Blessure]` → deux fins gardées :
+  la fin du tour minimum `[Marche]` et le repos `[Marche, Blessure, Blessure]` (Marche, action de base, la première de la
+  main) (`rest_discards_least_useful_and_all_wounds`) — MKUE p. 6, 5.a et 7.a.
+- **C12** — Carte la moins utile : main `[Sort, Action avancée, Marche, Blessure]` (cartes réelles choisies au codage
+  dans `spells.ron` et `advanced_actions.ron`), repos → la non-Blessure défaussée est Marche (`least_useful_order`).
+- **C13** — Repos prolongé : rien joué, main de deux Blessures → une fin gardée, `[Blessure]` (`slow_recovery_kept`) —
+  MKUE p. 6, 7.a.
+- **C14** — Clairière (case de clairière magique du bac à sable, `docs/reference/bac-a-sable.md`) : avec une Blessure en
+  main après la défausse, la fin gardée jette celle de la main ; sans Blessure en main mais une dans la défausse, celle de
+  la défausse (`glade_always_throws_wound`) — MKUE p. 11, 4.a.
+- **C15** — Temporisation jouée : chaque fin gardée l'est deux fois, Temporisation gardée ou non
+  (`steady_tempo_both_kept`) — spec 052.
+- **C16** — Euphorie cristalline jouée renforcée (Goldyx) : fins sans reprise, et fins avec reprise par une Blessure de
+  la main ; jouée de base, reprise par la carte non-Blessure la moins utile (`crystal_joy_reclaims_least_useful`) —
+  spec 025.
+
+**Arène**
+
+- **C17** — Mesures : sur une série de Conquête éclair à 2, chaque siège a `legal_total` ≥ `choices_total`,
+  `legal_max` ≥ `choices_max`, et `mean_legal` = `legal_total` / `decisions` ; le résumé a la ligne « choices per
+  decision » de chaque siège (`report_measures_choice_sizes`).
+- **C18** — Le calcul se fait hors du temps de réflexion : un joueur de test qui ne prend aucun temps garde un temps de
+  réflexion négligeable même sur la plus grande décision de la série (`grouping_is_not_thinking_time`).
+
+## Cas limites et refus
+
+- **L1** — Liste légale vide : aucun choix (le contrôle `NoLegalAction` de l'arène reste celui de la spec #299).
+- **L2** — Une seule action légale : un choix, d'un membre.
+- **L3** — Face de dé absente de la vue (position hors de `view.source`) : la position est gardée telle quelle, sans
+  regroupement (pas de plantage).
+- **L4** — Repli de la règle de défausse (`EndTurn` légales mais aucune candidate légale) : la première `EndTurn`
+  légale est gardée (`end_turn_fallback`).
+- **L5** — Fin de tour d'un défenseur de combat entre joueurs ou après retraite forcée : la règle lit la main de la vue
+  (`PlayerView::after_withdrawal` quand elle existe, Blessures de la retraite comprises).
+
+## Information cachée
+
+Le regroupement ne lit que `PlayerView` (main, Source, moment de la journée, `after_withdrawal`) et les actions légales.
+Aucun champ ajouté à la vue.
+
+## Libellés (i18n)
+
+Aucun. La ligne du résumé de l'arène est en anglais, écrite dans le code, comme le reste de l'outil (spec #299, D1).
+
+## Interface
+
+Aucune : rien ne change à l'écran ; l'humain garde toutes les actions légales.
+
+### Raccourcis clavier
+
+Aucun.
+
+## Hors périmètre
+
+- Le joueur heuristique qui choisit parmi les choix regroupés : #201.
+- Un regroupement plus fort par l'état atteint (jouer l'action et comparer les états) : coûteux, à voir avec l'ISMCTS
+  de #303 si les décisions restantes (64 à 77 choix) le justifient.
+- Une règle pour Méditation nocturne, Faux départ et Appel du mana (jusqu'à 31 sous-ensembles, une fois par manche) :
+  laissés à la recherche, ou à #201 s'il le faut.
+- Les exemplaires d'unités et d'ennemis (voir Modèle).
+
+## Questions ouvertes
+
+Chaque question porte une proposition.
+
+- **Q1 — Forme de la couche.** Proposition : une fonction pure `group_actions(view, legal) -> Vec<ActionGroup>` dans
+  `arcanum_players::grouping`, que chaque joueur automatique appelle dans `request`, plutôt qu'un `Player` enveloppe qui
+  filtrerait la liste : le joueur garde l'accès aux membres d'un choix (utile à #303 pour pondérer) et rend toujours un
+  indice légal.
+- **Q2 — Joueur aléatoire.** Proposition : inchangé, il tire parmi toutes les actions légales ; il reste la base des
+  spec #200 et #299 et ses parties, graines comprises, ne bougent pas. Autre possibilité : tirer parmi les choix
+  regroupés, ce qui changerait toutes les parties aléatoires et la série courte.
+- **Q3 — Règle de défausse.** Proposition (Modèle) : fin ordinaire sans défausse volontaire, repos avec la carte la
+  moins utile et toutes les Blessures, Blessure de la clairière toujours jetée, Temporisation laissée au choix (deux
+  variantes), reprise d'Euphorie cristalline au choix (avec ou sans) mais la carte reprise fixée par la règle. La
+  défausse volontaire pour creuser le deck (MKUE p. 11, 7.a) n'est jamais proposée ; #201 pourra ajouter une seconde
+  candidate s'il en a besoin.
+- **Q4 — Carte la moins utile.** Proposition : action de base, puis action avancée, sort, artefact ; à égalité, la
+  première de la main (une Blessure d'abord pour la reprise d'Euphorie cristalline, quand elle est permise). Simple et sans évaluation ; #201 pourra la remplacer par son heuristique.
+- **Q5 — Dés posés.** Proposition : réunir par couleurs choisies et fixer les dés par la règle du Modèle (déjà de la
+  couleur, puis inutilisables, puis face la plus nombreuse). Sans elle, la plus grande décision reste à 196 choix au lieu
+  de 77 ; avec elle, le joueur ne choisit plus quels dés il retire aux autres joueurs.
+- **Q6 — Réécriture typée.** Proposition : forme canonique calculée en Rust sur les types (une `Action` réécrite), et
+  non sur la forme sérialisée : environ 7 µs par action en JSON, trop pour l'ISMCTS de #303 qui regroupera à chaque
+  nœud. Le prix : un `match` sur les variantes qui portent une carte ou un dé, à tenir à jour quand une action en
+  ajoute (une variante oubliée perd le regroupement, pas l'exactitude ; C6 le surveille).
+- **Q7 — Mesures dans l'arène.** Proposition : toujours calculées, pour chaque siège, par le chronomètre et hors du
+  temps de réflexion ; quatre nombres par siège et une ligne du résumé (Modèle). Pas d'option pour les couper : le
+  calcul est négligeable devant une partie.
