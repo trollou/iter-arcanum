@@ -103,6 +103,10 @@ pub struct GameSession {
     ai_hold: Duration,
     /// Spec #200 (C20) : l'ordinateur dont le tour se joue sans animation.
     hurried: Option<PlayerId>,
+    /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours ; pas sauvegardée.
+    ai_pause: Option<PlayerId>,
+    /// Spec #313 : le journal lu jusqu'ici pour trouver la fin d'un tour d'ordinateur.
+    ai_pause_scanned: usize,
     /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
     ai_waiting: Duration,
     /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
@@ -221,6 +225,8 @@ impl GameSession {
             ai_gate,
             ai_hold: Duration::ZERO,
             hurried: None,
+            ai_pause: None,
+            ai_pause_scanned: runner_len,
             ai_waiting: Duration::ZERO,
             ai_pace: crate::AiPace::default(),
             ai_slow_motion: 1.0,
@@ -623,6 +629,7 @@ impl GameSession {
         self.note_duel_results(player);
         self.departure.scan(self.runner.log().entries(), fighter);
         self.record_ai_move(departure_before);
+        self.note_ai_pause();
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -788,6 +795,9 @@ impl GameSession {
                 self.ai_gate = resumed.gate;
                 self.ai_hold = Duration::ZERO;
                 self.hurried = None;
+                // Spec #313 (C13) : la partie chargée reprend sans pause.
+                self.ai_pause = None;
+                self.ai_pause_scanned = self.runner.log().len();
                 self.ai_before = None;
                 self.ai_move = None;
                 self.revealed = None;
@@ -1112,7 +1122,7 @@ impl GameSession {
 
     /// Actions légales du moteur, sans le filtre du tutoriel.
     fn engine_legal_actions(&self) -> Vec<Action> {
-        if self.hand_over().is_some() {
+        if self.hand_over().is_some() || self.ai_pause.is_some() {
             return Vec::new();
         }
         match (self.phase, self.pending()) {
@@ -1144,6 +1154,7 @@ impl GameSession {
             return;
         }
         if self.blocked_by_hand_over(command)
+            || self.blocked_by_ai_pause(command)
             || self.blocked_by_duel_result(command)
             || self.blocked_by_explanation(command)
         {
@@ -1279,9 +1290,11 @@ impl GameSession {
             }
             Command::CloseScore => self.score_closed = true,
             Command::HurryAi => self.hurry_ai(),
-            Command::EndAiPause => {}
+            Command::EndAiPause => self.ai_pause = None,
             Command::RevealHand => {
                 if let Some(player) = self.hand_over() {
+                    // Spec #313 (C12, QS1) : « Voir ma main » termine aussi la pause.
+                    self.ai_pause = None;
                     self.revealed = Some(player);
                 }
             }

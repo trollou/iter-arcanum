@@ -40,14 +40,13 @@ fn two_players() -> GameState {
         heroes: vec![Hero::Arythea, Hero::Tovak],
         ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
     };
-    let state = applied(
-        GameState::default(),
-        &new_game(&config, &mut config.rngs()),
-    );
+    let state = applied(GameState::default(), &new_game(&config, &mut config.rngs()));
     [Tactic::Planning, Tactic::EarlyBird]
         .into_iter()
         .fold(state, |state, tactic| {
-            let player = pending_decision(&state).expect("un choix de tactique").player;
+            let player = pending_decision(&state)
+                .expect("un choix de tactique")
+                .player;
             let events = decide(
                 &state,
                 player,
@@ -155,10 +154,7 @@ fn previous_turn_keeps_cards_leaving_play_area() {
 }
 
 fn banner() -> CardId {
-    CardId::new(
-        DeedCard::Artifact(arcanum_core::Artifact::BannerOfGlory),
-        1,
-    )
+    CardId::new(DeedCard::Artifact(arcanum_core::Artifact::BannerOfGlory), 1)
 }
 
 /// Le tour de Léa : sa réputation baisse de 1, fin du tour, puis un cristal vert et la Bannière

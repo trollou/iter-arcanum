@@ -24,6 +24,20 @@ impl GameSession {
             }
             return;
         }
+        // Spec #313 (C8, C10) : pendant la pause, Entrée vaut « Suivant » ; seules les touches du
+        // Menu et Échap (fenêtres de consultation) agissent encore.
+        if self.ai_pause.is_some() {
+            match shortcut {
+                Shortcut::Confirm => self.command(Command::EndAiPause),
+                Shortcut::Save => self.command(Command::Save),
+                Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                Shortcut::Cancel => {
+                    self.close_window();
+                }
+                _ => {}
+            }
+            return;
+        }
         // Spec #200 (C20) : Espace vaut « Accélérer » pendant le tour de l'ordinateur.
         if shortcut == Shortcut::RevealHand && self.ai_on_turn().is_some() {
             self.command(Command::HurryAi);

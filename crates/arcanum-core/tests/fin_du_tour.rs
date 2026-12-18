@@ -594,14 +594,16 @@ fn end_turn_discard_must_come_from_hand() {
 // Spec 016 L5
 #[test]
 fn turn_ended_with_empty_play_area_only_clears_points() {
+    // Spec #313 : `TurnEnded` relève aussi le tour précédent, que seule la vue des autres
+    // joueurs montre ; la comparaison passe donc par la vue du joueur.
     let state = state_with(&five());
     let after = apply(state.clone(), &Event::TurnEnded { player: SOLO });
-    assert_eq!(after, state);
+    assert_eq!(view(&after, SOLO), view(&state, SOLO));
 
     let state = three_cards_played();
     let after = apply(state.clone(), &Event::TurnEnded { player: SOLO });
     let again = apply(after.clone(), &Event::TurnEnded { player: SOLO });
-    assert_eq!(again, after);
+    assert_eq!(view(&again, SOLO), view(&after, SOLO));
     assert_eq!(after.move_points(SOLO), 0);
     assert_eq!(after.hand(SOLO), state.hand(SOLO));
 }

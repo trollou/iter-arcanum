@@ -9,10 +9,14 @@ use std::time::{Duration, Instant};
 use arcanum_core::{
     AiLevel, AiSeat, Event, GameConfig, Hero, Player, PlayerId, Scenario, Seat, pending_decision,
 };
+use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::preferences::AiSpeed;
 use arcanum_players::RandomPlayer;
-use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{AiPace, Command, GameSession, Shortcut, repository_assets_dir};
+
+#[path = "../../arcanum-core/tests/duel/mod.rs"]
+mod duel;
+mod partie_duel;
 
 const LEA: PlayerId = PlayerId(0);
 const AI: PlayerId = PlayerId(1);
@@ -94,7 +98,10 @@ fn play_until(
             return;
         }
         assert!(!session.is_finished(), "partie finie avant la condition");
-        assert!(Instant::now() < deadline, "la condition attendue n'est jamais venue");
+        assert!(
+            Instant::now() < deadline,
+            "la condition attendue n'est jamais venue"
+        );
         if session.ai_pause().is_some() {
             session.command(Command::EndAiPause);
         } else if decider(session) == Some(LEA) && !session.legal_actions().is_empty() {
@@ -215,9 +222,7 @@ fn pause_blocks_game_commands() {
     assert_eq!(session.ai_pause(), Some(AI));
     session.command(Command::OpenOffers);
     assert!(
-        session
-            .offers_window(&french())
-            .is_some(),
+        session.offers_window(&french()).is_some(),
         "la fenêtre Offres s'ouvre"
     );
 }
@@ -380,4 +385,117 @@ fn humans_only_never_pause() {
             .count();
     }
     assert!(turn_ends >= 3);
+}
+
+// C11 (QS2) : quand le tour de l'ordinateur finit la partie, la pause vient avant la fenêtre de
+// fin ; « Suivant » la termine.
+#[test]
+fn pause_before_end_window() {
+    let (mut session, mut lea) = started(config());
+    play_until(&mut session, &mut lea, |session| {
+        session.is_finished() || paused(session) && finished_by_ai(session)
+    });
+    assert!(
+        finished_by_ai(&session),
+        "la partie de la graine 7 finit sur le tour de l'ordinateur"
+    );
+    assert!(session.is_finished());
+    assert_eq!(session.ai_pause(), Some(AI));
+    assert_eq!(session.shown_player(), AI);
+    session.command(Command::EndAiPause);
+    assert_eq!(session.ai_pause(), None);
+}
+
+/// La partie a fini sur le tour de l'ordinateur.
+fn finished_by_ai(session: &GameSession) -> bool {
+    let events = since_last_turn_end(session);
+    matches!(events.first(), Some(Event::TurnEnded { player: AI }))
+        && events
+            .iter()
+            .any(|event| matches!(event, Event::GameEnded { .. }))
+}
+
+/// Léa sur la case de l'ordinateur (Norowas), à son tour (Conquête éclair, spec #194).
+fn duel_session(seed: u64) -> GameSession {
+    let posed = partie_duel::log_on_b();
+    let mut log = arcanum_core::EventLog::default();
+    for (index, entry) in posed.entries().iter().enumerate() {
+        let event = match &entry.event {
+            Event::GameStarted { config } if index == 0 => Event::GameStarted {
+                config: GameConfig {
+                    seats: vec![Seat::Human, ai_seat(seed)],
+                    ..config.clone()
+                },
+            },
+            event => event.clone(),
+        };
+        log.push(entry.decision, event);
+    }
+    let mut session =
+        GameSession::from_log(log, arcanum_core::RngPositions::new()).expect("journal valide");
+    session.run_frame();
+    session
+}
+
+// L3 (spec #194) : Léa attaque l'ordinateur, qui se défend complètement et finit son tour pendant
+// celui de Léa ; son tour suivant est passé : aucune pause, ni à la fin du tour de Léa ni après.
+#[test]
+fn skipped_ai_turn_has_no_pause() {
+    // Graine 15 : sa défense est complète.
+    let mut session = duel_session(15);
+    let attack = session
+        .legal_actions()
+        .iter()
+        .position(|action| *action == duel::attack_b())
+        .expect("Léa peut attaquer l'ordinateur");
+    session.command(Command::Play(attack));
+    let full = |session: &GameSession| {
+        session.runner().log().entries().iter().any(|entry| {
+            matches!(
+                entry.event,
+                Event::DuelAttended {
+                    player: AI,
+                    full: true
+                }
+            )
+        })
+    };
+    let mut lea = RandomPlayer::new(3);
+    let deadline = Instant::now() + Duration::from_secs(30);
+    // Jusqu'au deuxième tour de Léa qui suit la défense : celui de l'ordinateur est passé.
+    let lea_turns = |session: &GameSession| {
+        session
+            .runner()
+            .log()
+            .entries()
+            .iter()
+            .filter(|entry| matches!(entry.event, Event::TurnStarted { player: LEA, .. }))
+            .count()
+    };
+    let start = lea_turns(&session);
+    while lea_turns(&session) < start + 1 {
+        assert!(Instant::now() < deadline, "le tour de Léa finit");
+        assert_eq!(session.ai_pause(), None, "aucune pause");
+        // Spec #252 : le résultat du combat, « Continuer ».
+        session.command(Command::CloseDuelResult);
+        if decider(&session) == Some(LEA) && !session.legal_actions().is_empty() {
+            let legal = session.legal_actions();
+            let pass = [
+                arcanum_core::Action::EndDuelDamage,
+                arcanum_core::Action::PassDuelAttack,
+            ]
+            .iter()
+            .find_map(|wanted| legal.iter().position(|action| action == wanted));
+            let index = pass.unwrap_or_else(|| {
+                lea.request(&session.view(), &legal);
+                lea.poll().expect("choix immédiat")
+            });
+            session.command(Command::Play(index));
+        } else {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        frame(&mut session);
+    }
+    assert!(full(&session), "la défense de l'ordinateur est complète");
+    assert_eq!(session.ai_pause(), None);
 }

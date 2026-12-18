@@ -160,7 +160,9 @@ impl GameSession {
         if self.hurried.is_some() && self.hurried != self.ai_on_turn() {
             self.hurried = None;
         }
-        if self.ai_hold.is_zero() {
+        // Spec #313 : la pause tient la barrière fermée, aucun ordinateur ne joue.
+        self.note_ai_pause();
+        if self.ai_hold.is_zero() && self.ai_pause.is_none() {
             self.ai_gate.open.set(true);
             let viewer = self.screen_player();
             self.ai_before = self.deciding_ai().and_then(|ai| {
@@ -279,6 +281,10 @@ impl GameSession {
     /// Spec #200 (C19) : change la préférence « Animations » ou la vitesse de l'ordinateur.
     pub fn set_ai_pace(&mut self, pace: crate::AiPace) {
         self.ai_pace = pace;
+        // Spec #313 (C15) : décochée, la pause en cours se termine comme par « Suivant ».
+        if !pace.pause {
+            self.ai_pause = None;
+        }
     }
 
     /// Issue #311 : la cadence de l'ordinateur ralentie comme le dessin de ses animations
@@ -294,7 +300,73 @@ impl GameSession {
 
     /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours.
     pub fn ai_pause(&self) -> Option<PlayerId> {
-        None
+        self.ai_pause
+    }
+
+    /// Spec #313 (C10) : pendant la pause, seuls « Suivant », le Menu, la caméra et les fenêtres
+    /// de consultation agissent, comme pendant une décision de l'ordinateur.
+    pub(super) fn blocked_by_ai_pause(&self, command: Command) -> bool {
+        self.ai_pause.is_some()
+            && !matches!(
+                command,
+                Command::EndAiPause
+                    | Command::RevealHand
+                    | Command::Save
+                    | Command::OpenLoad
+                    | Command::Load(_)
+                    | Command::CloseLoad
+                    | Command::OpenNewGame
+                    | Command::OpenAbout
+                    | Command::CloseAbout
+                    | Command::OpenPreferences
+                    | Command::ClosePreferences
+                    | Command::OpenScores
+                    | Command::CloseScores
+                    | Command::Quit
+                    | Command::Recenter
+                    | Command::ToggleFullscreen
+                    | Command::OpenOffers
+                    | Command::CloseOffers
+                    | Command::CloseDiscard
+            )
+    }
+
+    /// Spec #313 (C7, C9, C11) : la pause commence, préférence cochée, quand un ordinateur a
+    /// fini toute sa fin de tour (son `TurnEnded`, puis le tour suivant de quiconque, la fin de
+    /// la manche ou de la partie) et que les animations de son dernier coup sont finies. Un tour
+    /// passé n'a pas de `TurnEnded` ; la fin de tour d'un ordinateur pendant le tour d'un autre
+    /// (défense complète, spec #194 ; assaut coopératif, spec #197) ne donne pas de pause (L3).
+    pub(super) fn note_ai_pause(&mut self) {
+        let entries = self.runner.log().entries();
+        if !self.ai_pace.pause {
+            self.ai_pause_scanned = entries.len();
+            return;
+        }
+        if self.ai_pause.is_some() || !self.ai_hold.is_zero() {
+            return;
+        }
+        let start = self.ai_pause_scanned.min(entries.len());
+        let mut ended = None;
+        for (index, entry) in entries.iter().enumerate().skip(start) {
+            match entry.event {
+                Event::TurnEnded { player }
+                    if !self.is_human(player) && on_turn_at(entries, index) == Some(player) =>
+                {
+                    ended = Some(player);
+                }
+                Event::TurnStarted { .. }
+                | Event::ExtraTurnStarted { .. }
+                | Event::RoundEnded { .. }
+                | Event::GameEnded { .. } => {
+                    self.ai_pause_scanned = index + 1;
+                    if let Some(player) = ended {
+                        self.ai_pause = Some(player);
+                        return;
+                    }
+                }
+                _ => {}
+            }
+        }
     }
 
     /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.
@@ -346,7 +418,10 @@ impl GameSession {
     /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté : l'ordinateur dont c'est
     /// le tour, sinon le joueur de l'écran.
     pub fn shown_player(&self) -> PlayerId {
-        self.ai_on_turn().unwrap_or_else(|| self.screen_player())
+        // Spec #313 (C7) : pendant sa pause, l'ordinateur qui vient de jouer.
+        self.ai_pause
+            .or_else(|| self.ai_on_turn())
+            .unwrap_or_else(|| self.screen_player())
     }
 
     /// C23 (MKUE p. 5, *Reverting*) : avec un ordinateur, le retour en arrière n'est possible que
@@ -368,4 +443,15 @@ impl GameSession {
             UndoStatus::NothingSinceTurnStart
         }
     }
+}
+
+/// Spec #313 (L3) : le joueur dont c'était le tour à cette place du journal.
+fn on_turn_at(entries: &[arcanum_core::LoggedEvent], index: usize) -> Option<PlayerId> {
+    entries[..index]
+        .iter()
+        .rev()
+        .find_map(|entry| match entry.event {
+            Event::TurnStarted { player, .. } | Event::ExtraTurnStarted { player } => Some(player),
+            _ => None,
+        })
 }

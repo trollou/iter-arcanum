@@ -387,7 +387,9 @@ fn ai_without_animations_plays_at_once() {
 // l'ordinateur, pour que ses animations ralenties finissent avant son coup suivant.
 #[test]
 fn slow_motion_slows_ai_pace() {
-    let mut session = GameSession::new(config()).with_ai_slow_motion(3.0);
+    let mut session = GameSession::new(config())
+        .with_ai_pace(no_pause())
+        .with_ai_slow_motion(3.0);
     session.run_frame();
     let mut lea = RandomPlayer::new(5);
     play_until(

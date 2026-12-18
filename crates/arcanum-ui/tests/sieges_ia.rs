@@ -159,8 +159,17 @@ fn play_until(
     panic!("la condition attendue n'est jamais venue");
 }
 
+/// Spec #313 : la pause de fin de tour coupée, pour que l'ordinateur enchaîne comme dans la spec
+/// #200 ; elle a ses propres tests (`tour_ia_lisible.rs`).
+fn no_pause() -> arcanum_ui::AiPace {
+    arcanum_ui::AiPace {
+        pause: false,
+        ..arcanum_ui::AiPace::default()
+    }
+}
+
 fn started() -> (GameSession, RandomPlayer) {
-    let mut session = GameSession::new(config());
+    let mut session = GameSession::new(config()).with_ai_pace(no_pause());
     session.run_frame();
     (session, RandomPlayer::new(5))
 }
@@ -592,7 +601,8 @@ fn two_humans_and_ai_hand_over() {
         player_names: vec!["Léa".into(), "Sam".into(), String::new()],
         seats: vec![Seat::Human, Seat::Human, ai_seat()],
         ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
-    });
+    })
+    .with_ai_pace(no_pause());
     session.run_frame();
     let mut humans = RandomPlayer::new(5);
     let mut handed_over = 0;
@@ -790,7 +800,9 @@ fn score_records_ai_like_a_player() {
     let mut config = config();
     arcanum_ui::name_ai_seats(&mut config, &catalog);
     assert_eq!(config.player_names, ["Léa", "Ordinateur 2"]);
-    let mut session = GameSession::new(config).with_scores_dir(Some(dir.path().to_path_buf()));
+    let mut session = GameSession::new(config)
+        .with_ai_pace(no_pause())
+        .with_scores_dir(Some(dir.path().to_path_buf()));
     session.run_frame();
     let mut lea = RandomPlayer::new(5);
     play_until(&mut session, &mut lea, |_| {}, |_| false);
