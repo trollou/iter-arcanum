@@ -910,6 +910,25 @@ fn start_passes_seats() {
     assert!(form_config(form, 12).seats.is_empty());
 }
 
+// Issue #310 : avec un ordinateur à la table, le récapitulatif garde l'assaut coopératif (coché par
+// défaut en Conquête à plusieurs) ; décoché, il ne le mentionne plus.
+#[test]
+fn recap_with_ai_keeps_cooperative_assault() {
+    let catalog = french();
+    let mut client = players_form(3);
+    client.command(Command::ChooseScenario(ScenarioId::BlitzConquest));
+    client.command(Command::SetSeat(1, RANDOM_AI));
+    assert_eq!(
+        client.new_game_screen(&catalog).expect("écran").recap,
+        "Conquête éclair · 3 joueurs, dont 1 ordinateur(s) · assaut coopératif"
+    );
+    client.command(Command::ToggleCooperativeAssault);
+    assert_eq!(
+        client.new_game_screen(&catalog).expect("écran").recap,
+        "Conquête éclair · 3 joueurs, dont 1 ordinateur(s)"
+    );
+}
+
 // Spec #200, L1 : bac à sable, Conquête en solitaire, tutoriel : un seul joueur, humain, sans
 // boutons de siège.
 #[test]
