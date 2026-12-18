@@ -126,8 +126,9 @@ impl IterArcanumApp {
         let hand_cards = if screen.hand_over.is_some() {
             HAND_OVER_CARDS
         } else if let Some(count) = screen.hidden_hand {
-            // Spec #200 (C12) : la main masquée de l'ordinateur, en dos de carte.
-            count
+            // Spec #200 (C12) : la main masquée de l'ordinateur, en dos de carte ; vide, la place
+            // d'une carte, pour que le panneau ne change pas de taille.
+            count.max(1)
         } else {
             screen.hand.len()
         };
@@ -187,6 +188,13 @@ impl IterArcanumApp {
                 self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                 if let Some(hand_over) = &screen.hand_over {
                     clicked = self.hand_over(ui, hand_over).or(clicked);
+                } else if screen.hidden_hand == Some(0) {
+                    // La place de la main vide : d'où part sa dernière carte jouée.
+                    let (place, _) = ui.allocate_exact_size(
+                        vec2(card_content_size().x, CARD_HEIGHT),
+                        Sense::hover(),
+                    );
+                    self.ai_targets.hidden_hand.push(place);
                 } else if let Some(count) = screen.hidden_hand {
                     self.fan_row(ui, "hidden_hand_row", count, widths[1], |app, ui, _| {
                         let place = Rect::from_min_size(ui.max_rect().min, card_content_size());
