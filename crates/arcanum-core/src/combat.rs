@@ -26,7 +26,7 @@ pub enum CombatPhase {
 }
 
 /// Un ennemi du combat, désigné par son jeton (spec 044, Q1), sur la case `hex` : public.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CombatEnemy {
     pub hex: Hex,
     pub token: EnemyToken,
@@ -395,7 +395,7 @@ impl ElementPoints {
 }
 
 /// L'attaque ou la parade en cours, et ses points par élément (MKUE p. 9).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum InProgress {
     Attack {
         targets: Vec<EnemyToken>,
@@ -412,7 +412,7 @@ pub enum InProgress {
 
 /// Ce qui s'est passé dans le combat, pour l'écran de combat (spec 031, C36 bis) : une attaque ou
 /// une parade validée, avec le total qui compte (spec 032), ou les Blessures d'un ennemi.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum CombatRecord {
     Attack {
         phase: CombatPhase,
@@ -466,7 +466,7 @@ pub enum CombatRecord {
 }
 
 /// Le combat du tour, en cours ou fini ; vidé par la fin du tour.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Combat {
     /// Dans l'ordre des ennemis à combattre.
     pub enemies: Vec<CombatEnemy>,
@@ -511,7 +511,7 @@ pub struct Combat {
 
 /// Spec #277 (C8) : ce que ferait une assignation des dégâts (`Action::AssignDamage`), tiré des
 /// événements qu'elle produirait.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DamagePreview {
     pub enemy: EnemyToken,
     pub to: DamageTarget,
@@ -526,7 +526,7 @@ pub struct DamagePreview {
 }
 
 /// Spec #277 (C8) : les dégâts d'un ennemi reçus par le héros.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct HeroDamagePreview {
     /// Blessures mises en main.
     pub wounds: u32,
@@ -538,7 +538,7 @@ pub struct HeroDamagePreview {
 }
 
 /// Spec #277 (C9) : pourquoi une unité ne peut pas recevoir de dégâts.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum UndamageableReason {
     /// Déjà blessée (MKUE p. 9, *Assign Damage Phase* 4).
     Wounded,
@@ -549,7 +549,7 @@ pub enum UndamageableReason {
 }
 
 /// Spec #277 (C9) : une unité du joueur qui ne peut pas recevoir de dégâts, et pourquoi.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct UndamageableUnit {
     pub unit: UnitCard,
     pub reason: UndamageableReason,
@@ -657,7 +657,7 @@ pub(crate) fn undamageable_units(p: &PlayerState) -> Vec<UndamageableUnit> {
 }
 
 /// Spec #194 : ce que le combat d'un participant au combat entre joueurs sait de l'échange.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct DuelPart {
     /// L'attaque validée de l'autre, contre laquelle il pare (MKUE p. 12, 4.a).
     pub opposing: ElementPoints,

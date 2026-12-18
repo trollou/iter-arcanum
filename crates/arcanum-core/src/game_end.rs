@@ -3,7 +3,7 @@
 use crate::{DeedCard, Feature, FinalScoring, GameState, PlayerId, ScenarioEnd, Site};
 
 /// Où en est le dernier tour annoncé par la révélation d'une cité (MKUE p. 18, *Scenario End*).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub enum LastTurn {
     /// Aucune cité révélée (ou un scénario sans dernier tour).
     #[default]
@@ -71,7 +71,7 @@ pub(crate) fn conquest_last_turn(
 
 /// Les six Hauts Faits du décompte final, dans l'ordre de la carte de score (MKUE p. 15 ; noms
 /// de la prise en main FR p. 19).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum Achievement {
     /// Le Savant : sorts et actions avancées (specs 050, 054).
     Knowledge,
@@ -248,7 +248,7 @@ impl ConquestScore {
 }
 
 /// La progression de Conquête en solitaire (spec 064, C22), publique.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct ConquestProgress {
     pub conquered: u32,
     pub cities: u32,
@@ -397,7 +397,7 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
 }
 
 /// Spec #191 : le décompte d'un joueur à plusieurs, ses titres (Haut Fait et points) et son total.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct PlayerStanding {
     pub player: PlayerId,
     pub score: FinalScore,
@@ -408,7 +408,7 @@ pub struct PlayerStanding {
 }
 
 /// Spec #191 : le décompte de chaque joueur, dans l'ordre du tour, et les vainqueurs.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct Standings {
     pub players: Vec<PlayerStanding>,
     pub winners: Vec<PlayerId>,
@@ -421,7 +421,7 @@ pub struct Standings {
 
 /// Spec #198 (MKUE p. 20, *Scoring* ; carte de score, *Co-op and Solo Scenarios*) : le score
 /// d'équipe d'une coopération.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct TeamScore {
     /// La plus faible Gloire, et le joueur qui l'a (à égalité, le premier dans l'ordre du tour).
     pub base_fame: u32,
@@ -437,7 +437,7 @@ pub struct TeamScore {
 }
 
 /// Spec #198 : la valeur retenue d'un Haut Fait dans le score d'équipe.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct TeamAchievement {
     pub achievement: Achievement,
     pub points: i64,

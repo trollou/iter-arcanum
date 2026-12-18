@@ -21,8 +21,9 @@ pub enum MapError {
 
 /// Plateau de jeu : tuiles posées, chacune à un emplacement. Ne vérifie pas les
 /// règles d'exploration (spec 015).
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct Map {
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
     tiles: BTreeMap<TilePosition, TileId>,
 }
 

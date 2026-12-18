@@ -4,7 +4,7 @@ Fiche d'orientation pour ne pas réexplorer le code à chaque spec : où vit quo
 ou un élément d'écran. Les principes sont dans `CLAUDE.md` et les ADR (`docs/decisions/`) ; cette fiche ne décrit que l'état actuel.
 
 **À tenir à jour** : toute PR qui ajoute un module, un type clé ou change une recette met cette fiche à jour dans la même PR.
-Dernière mise à jour : spec #200, crate `arcanum-players` (joueurs automatiques) et sièges de l'ordinateur dans la session.
+Dernière mise à jour : spec #299, arène des joueurs IA (`arcanum_players::arena`, exécutable `arena`).
 
 ## Crates
 
@@ -24,7 +24,7 @@ arcanum-ui ──► arcanum-core
 | `arcanum-audio` | Son (spec 081, ADR 0010) : directeur pur, banque de sons, lecteurs (Kira ou muet). Écoute la partie, ne la change jamais. | `kira` (sans options par défaut : `cpal`, `ogg`, `vorbis`), `thiserror`, `log` |
 | `arcanum-ui` | Client eframe/egui : affichage et saisie, logs techniques, icône, dossier des sauvegardes. Exécutable `iter-arcanum`. | `eframe`, `egui_extras`, `directories`, `jiff` |
 
-| `arcanum-players` | Joueurs automatiques (spec #200, ADR 0002) : ils ne reçoivent que leur vue, leurs actions légales (trait `Player`) et leur graine. `RandomPlayer` (niveau Hasard : ChaCha8, écarte les fins de tour tant qu'autre chose est légal), `ai_player(seat, resume_point)` (le joueur d'un siège `AiSeat`, sa graine décalée du point de reprise pour qu'une partie rechargée se rejoue à l'identique), `Threaded` (réflexion dans un fil à lui, `poll` sans attente, fil arrêté à la destruction). | `rand`, `rand_chacha` |
+| `arcanum-players` | Joueurs automatiques (spec #200, ADR 0002) : ils ne reçoivent que leur vue, leurs actions légales (trait `Player`) et leur graine. `RandomPlayer` (niveau Hasard : ChaCha8, écarte les fins de tour tant qu'autre chose est légal), `ai_player(seat, resume_point)` (le joueur d'un siège `AiSeat`, sa graine décalée du point de reprise pour qu'une partie rechargée se rejoue à l'identique), `Threaded` (réflexion dans un fil à lui, `poll` sans attente, fil arrêté à la destruction), `ai_seed` (graine d'un siège, partagée avec l'écran de nouvelle partie). Arène (spec #299) : module `arena` (`ArenaConfig` → `run` / `run_many` → `ArenaReport` ; `play.rs` joue et contrôle chaque partie : plafond de décisions, action illégale, plantage attrapé, rejeu du journal ; `report.rs` statistiques et résumé ; `args.rs` arguments lus à la main) et exécutable `src/bin/arena.rs`, interface en anglais. Exemples : `cargo run --release -p arcanum-players --bin arena -- --scenario blitz-conquest --seats random,random --games 1000`, série longue de robustesse `-- --scenario all --games 20` (ancien `balayer_les_graines` de la spec #200), traces JSONL `--traces <dossier> --trace-games 5`. La série courte (`tests/arene.rs`, `short_series_has_no_anomaly`) tourne avec les tests. Les tables de la vue indexées par case s'écrivent en liste de paires (`arcanum-core/src/serde_pairs.rs`). | `rand`, `rand_chacha`, `serde`, `serde_json` |
 
 Règles propres à chaque crate : `.claude/rules/`.
 

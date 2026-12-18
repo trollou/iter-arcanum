@@ -1,0 +1,368 @@
+//! Spec #299 : lecture des arguments de `arena`, à la main (D7), messages en anglais (D1).
+
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
+
+use arcanum_core::{AiLevel, Hero, ScenarioId};
+
+use super::{
+    ArenaConfig, DEFAULT_MAX_DECISIONS, SeatSpec, TraceConfig, TraceGames, every_configuration,
+    hero_name, level_name, player_counts, scenario_name,
+};
+
+/// Ce que demande la ligne de commande.
+#[derive(Debug)]
+pub enum Command {
+    Help,
+    Run {
+        configs: Vec<ArenaConfig>,
+        json: bool,
+    },
+}
+
+/// L'usage de `arena`.
+pub const USAGE: &str = "\
+Usage: arena --scenario <name> [--seats <level>,...] [options]
+
+  --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
+                           full-conquest, blitz-cooperation, full-cooperation, or all
+  --seats <level>,...      one level per seat (random); required unless --scenario all
+  --level <level>          with all: the level of every seat (default random)
+  --heroes <hero>,...      arythea, goldyx, norowas, tovak; one per seat (default: drawn per game)
+  --games <n>              games (per configuration with all; default 1)
+  --seed <g>               seed of game 0; game k uses g + k (default 1)
+  --max-decisions <n>      decisions after which a game is stuck (default 10000)
+  --threads <n>            games played in parallel (default: number of cores)
+  --json                   write the report as one line of JSON
+  --traces <dir>           write one JSONL file per game into this directory
+  --trace-games <n|p%>     only trace the first n games, or the first p percent
+  --help                   show this help
+
+Exit code: 0 without anomaly, 1 with at least one, 2 for refused arguments.";
+
+/// Lit les arguments (sans le nom de l'exécutable) ; un refus est un message en anglais.
+pub fn parse(args: &[String]) -> Result<Command, String> {
+    let mut values: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut json = false;
+    let mut iter = args.iter();
+    while let Some(arg) = iter.next() {
+        match arg.as_str() {
+            "--help" | "-h" => return Ok(Command::Help),
+            "--json" => json = true,
+            name if VALUED.contains(&name) => {
+                let value = iter
+                    .next()
+                    .ok_or_else(|| format!("{name} needs a value."))?;
+                values.insert(name, value);
+            }
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    let scenario = *values.get("--scenario").ok_or("--scenario is required.")?;
+    let games = positive(&values, "--games", 1)?;
+    let seed = match values.get("--seed") {
+        Some(seed) => seed
+            .parse::<u64>()
+            .map_err(|_| format!("--seed must be an integer: {seed}"))?,
+        None => 1,
+    };
+    let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
+    let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+    let threads = positive(&values, "--threads", default_threads)?;
+    let traces = match (values.get("--traces"), values.get("--trace-games")) {
+        (None, Some(_)) => return Err("--trace-games needs --traces.".to_string()),
+        (None, None) => None,
+        (Some(dir), limit) => Some(TraceConfig {
+            dir: PathBuf::from(dir),
+            games: limit.map_or(Ok(TraceGames::All), |limit| trace_games(limit))?,
+        }),
+    };
+    let base = ArenaConfig {
+        games,
+        seed,
+        max_decisions: usize::try_from(max_decisions).unwrap_or(usize::MAX),
+        threads: usize::try_from(threads).unwrap_or(1),
+        traces,
+        ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
+    };
+    let configs = if scenario == "all" {
+        if values.contains_key("--seats") {
+            return Err("--seats is not allowed with --scenario all (use --level).".to_string());
+        }
+        if values.contains_key("--heroes") {
+            return Err("--heroes is not allowed with --scenario all.".to_string());
+        }
+        let level = values
+            .get("--level")
+            .map_or(Ok(AiLevel::Random), |l| level(l))?;
+        every_configuration(level, &base)
+    } else {
+        if values.contains_key("--level") {
+            return Err("--level only goes with --scenario all (use --seats).".to_string());
+        }
+        let id = ScenarioId::ALL
+            .into_iter()
+            .find(|&id| scenario_name(id) == scenario)
+            .ok_or_else(|| format!("unknown scenario for --scenario: {scenario}"))?;
+        let seats = values
+            .get("--seats")
+            .ok_or("--seats is required unless --scenario all.")?
+            .split(',')
+            .map(|name| level(name).map(SeatSpec::Level))
+            .collect::<Result<Vec<_>, _>>()?;
+        if !player_counts(id).contains(&seats.len()) {
+            return Err(format!(
+                "{scenario} takes {}: {} seat{} given.",
+                players_text(id),
+                seats.len(),
+                if seats.len() == 1 { "" } else { "s" }
+            ));
+        }
+        let heroes = match values.get("--heroes") {
+            Some(list) => Some(heroes(list, seats.len())?),
+            None => None,
+        };
+        vec![ArenaConfig {
+            scenario: id,
+            seats,
+            heroes,
+            ..base
+        }]
+    };
+    Ok(Command::Run { configs, json })
+}
+
+/// Arguments suivis d'une valeur.
+const VALUED: [&str; 10] = [
+    "--scenario",
+    "--seats",
+    "--level",
+    "--heroes",
+    "--games",
+    "--seed",
+    "--max-decisions",
+    "--threads",
+    "--traces",
+    "--trace-games",
+];
+
+fn positive(values: &BTreeMap<&str, &str>, name: &str, default: u64) -> Result<u64, String> {
+    match values.get(name) {
+        None => Ok(default),
+        Some(value) => value
+            .parse::<u64>()
+            .ok()
+            .filter(|&n| n > 0)
+            .ok_or_else(|| format!("{name} must be a positive integer: {value}")),
+    }
+}
+
+fn level(name: &str) -> Result<AiLevel, String> {
+    AiLevel::ALL
+        .into_iter()
+        .find(|&level| level_name(level) == name)
+        .ok_or_else(|| format!("unknown level: {name}"))
+}
+
+fn heroes(list: &str, seats: usize) -> Result<Vec<Hero>, String> {
+    let mut heroes = Vec::new();
+    for name in list.split(',') {
+        let hero = Hero::ALL
+            .into_iter()
+            .find(|&hero| hero_name(hero) == name)
+            .ok_or_else(|| format!("unknown hero for --heroes: {name}"))?;
+        if heroes.contains(&hero) {
+            return Err(format!("--heroes takes each hero once: {name} repeated."));
+        }
+        heroes.push(hero);
+    }
+    if heroes.len() != seats {
+        return Err(format!(
+            "--heroes needs one hero per seat: {} for {seats} seats.",
+            heroes.len()
+        ));
+    }
+    Ok(heroes)
+}
+
+fn trace_games(text: &str) -> Result<TraceGames, String> {
+    let refused = || format!("--trace-games must be n > 0 or p% with 0 < p <= 100: {text}");
+    match text.strip_suffix('%') {
+        Some(percent) => percent
+            .parse::<f64>()
+            .ok()
+            .filter(|&p| p > 0.0 && p <= 100.0)
+            .map(TraceGames::Percent)
+            .ok_or_else(refused),
+        None => text
+            .parse::<u64>()
+            .ok()
+            .filter(|&n| n > 0)
+            .map(TraceGames::First)
+            .ok_or_else(refused),
+    }
+}
+
+fn players_text(id: ScenarioId) -> String {
+    let counts = player_counts(id);
+    match (counts.first(), counts.last()) {
+        (Some(1), Some(1)) => "1 player".to_string(),
+        (Some(low), Some(high)) => format!("{low} to {high} players"),
+        _ => "no player".to_string(),
+    }
+}
+
+/// Prépare le dossier des traces avant de jouer : refus si c'est un fichier ou s'il ne peut pas
+/// être créé (L2).
+pub fn prepare_traces(dir: &Path) -> Result<(), String> {
+    if dir.is_file() {
+        return Err(format!("--traces is a file: {}", dir.display()));
+    }
+    std::fs::create_dir_all(dir)
+        .map_err(|error| format!("--traces cannot be created: {} ({error})", dir.display()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn args(line: &str) -> Vec<String> {
+        line.split_whitespace().map(str::to_string).collect()
+    }
+
+    fn run(line: &str) -> (Vec<ArenaConfig>, bool) {
+        match parse(&args(line)) {
+            Ok(Command::Run { configs, json }) => (configs, json),
+            other => panic!("{line} : {other:?}"),
+        }
+    }
+
+    // Spec #299 : les arguments lus, défauts compris.
+    #[test]
+    fn arguments_are_read() {
+        let (configs, json) = run("--scenario blitz-conquest --seats random,random");
+        assert!(!json);
+        let config = &configs[0];
+        assert_eq!(config.scenario, ScenarioId::BlitzConquest);
+        assert_eq!(config.seats.len(), 2);
+        assert!(matches!(config.seats[0], SeatSpec::Level(AiLevel::Random)));
+        assert_eq!(
+            (config.games, config.seed, config.max_decisions),
+            (1, 1, 10_000)
+        );
+        assert!(config.threads >= 1);
+        assert!(config.heroes.is_none() && config.traces.is_none());
+        let (configs, json) = run(
+            "--scenario full-conquest --seats random,random --heroes tovak,goldyx --games 5 \
+             --seed 7 --max-decisions 50 --threads 3 --json --traces out --trace-games 20%",
+        );
+        assert!(json);
+        let config = &configs[0];
+        assert_eq!(config.heroes, Some(vec![Hero::Tovak, Hero::Goldyx]));
+        assert_eq!(
+            (
+                config.games,
+                config.seed,
+                config.max_decisions,
+                config.threads
+            ),
+            (5, 7, 50, 3)
+        );
+        let traces = config.traces.as_ref().expect("traces");
+        assert_eq!(traces.dir, std::path::PathBuf::from("out"));
+        assert_eq!(traces.games, TraceGames::Percent(20.0));
+        assert!(matches!(parse(&args("--help")), Ok(Command::Help)));
+    }
+
+    // Spec #299 : `all` donne les 16 configurations, `--level` en fixe le niveau.
+    #[test]
+    fn scenario_all_gives_every_configuration() {
+        let (configs, _) = run("--scenario all --games 20 --trace-games 2 --traces t");
+        assert_eq!(configs.len(), 16);
+        assert!(configs.iter().all(|config| config.games == 20));
+        assert_eq!(
+            configs[0].traces.as_ref().map(|t| t.games),
+            Some(TraceGames::First(2))
+        );
+        assert_eq!(run("--scenario all --level random").0.len(), 16);
+    }
+
+    // Spec #299, L1 : chaque refus nomme l'argument fautif.
+    #[test]
+    fn bad_arguments_are_refused() {
+        let cases = [
+            ("--seats random", "--scenario"),
+            ("--scenario nowhere --seats random", "nowhere"),
+            ("--scenario blitz-conquest --seats wizard,random", "wizard"),
+            (
+                "--scenario blitz-conquest --seats random",
+                "blitz-conquest takes 2 to 4 players: 1 seat given.",
+            ),
+            ("--scenario blitz-conquest", "--seats"),
+            (
+                "--scenario blitz-conquest --seats random,random --level random",
+                "--level",
+            ),
+            (
+                "--scenario blitz-conquest --seats random,random --heroes tovak",
+                "--heroes",
+            ),
+            (
+                "--scenario blitz-conquest --seats random,random --heroes tovak,tovak",
+                "tovak",
+            ),
+            (
+                "--scenario blitz-conquest --seats random,random --heroes tovak,merlin",
+                "merlin",
+            ),
+            ("--scenario all --heroes tovak", "--heroes"),
+            ("--scenario sandbox --seats random --games 0", "--games"),
+            ("--scenario sandbox --seats random --seed x", "--seed"),
+            (
+                "--scenario sandbox --seats random --max-decisions 0",
+                "--max-decisions",
+            ),
+            ("--scenario sandbox --seats random --threads 0", "--threads"),
+            (
+                "--scenario sandbox --seats random --trace-games 2",
+                "--trace-games",
+            ),
+            (
+                "--scenario sandbox --seats random --traces t --trace-games 0",
+                "--trace-games",
+            ),
+            (
+                "--scenario sandbox --seats random --traces t --trace-games 150%",
+                "--trace-games",
+            ),
+            (
+                "--scenario sandbox --seats random --traces t --trace-games x",
+                "--trace-games",
+            ),
+            ("--scenario sandbox --seats random --games", "--games"),
+            ("--scenario sandbox --seats random --colour red", "--colour"),
+        ];
+        for (line, expected) in cases {
+            match parse(&args(line)) {
+                Err(message) => assert!(message.contains(expected), "{line} : {message}"),
+                Ok(command) => panic!("{line} accepté : {command:?}"),
+            }
+        }
+    }
+
+    // Spec #299, L2 : le dossier des traces est vérifié avant de jouer.
+    #[test]
+    fn traces_path_checked_first() {
+        let base = std::env::temp_dir().join(format!("arena-args-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).expect("dossier");
+        let file = base.join("file");
+        std::fs::write(&file, "x").expect("fichier");
+        assert!(prepare_traces(&file).is_err());
+        assert!(prepare_traces(&file.join("below")).is_err());
+        let dir = base.join("new");
+        assert_eq!(prepare_traces(&dir), Ok(()));
+        assert!(dir.is_dir());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+}

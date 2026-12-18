@@ -1,0 +1,424 @@
+//! Spec #299 : jouer les parties d'une série, les contrôler et écrire leurs traces.
+
+use std::io::Write;
+use std::panic::{AssertUnwindSafe, catch_unwind};
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use arcanum_core::{
+    Action, AiSeat, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero, Player, PlayerId,
+    PlayerView, Scenario, Seat, StepOutcome, final_score, final_standings, legal_actions,
+    pending_decision,
+};
+use rand::SeedableRng;
+use rand::seq::SliceRandom;
+use rand_chacha::ChaCha8Rng;
+
+use super::report::{build_report, game_line};
+use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
+use crate::{ai_player, ai_seed};
+
+/// Sépare le tirage des héros de toute autre graine tirée de la graine de partie (D3, ADR 0007).
+const HERO_DRAW: u64 = 0x4845_524F_4553;
+
+/// Joue la série et rend son rapport ; les traces sont écrites au fil des parties.
+pub fn run(config: &ArenaConfig) -> ArenaReport {
+    run_many(std::slice::from_ref(config), config.threads)
+        .pop()
+        .unwrap_or_else(|| build_report(config, Vec::new(), 0))
+}
+
+/// Joue plusieurs séries sur `threads` fils partagés (`--scenario all`) ; un rapport par série.
+/// Chaque partie est jouée seule, d'après sa configuration et son k : le résultat ne dépend pas
+/// du nombre de fils (C6).
+pub fn run_many(configs: &[ArenaConfig], threads: usize) -> Vec<ArenaReport> {
+    for traces in configs.iter().filter_map(|config| config.traces.as_ref()) {
+        if let Err(error) = std::fs::create_dir_all(&traces.dir) {
+            eprintln!("cannot create {}: {error}", traces.dir.display());
+        }
+    }
+    let jobs: Vec<(usize, u64)> = configs
+        .iter()
+        .enumerate()
+        .flat_map(|(index, config)| (0..config.games).map(move |game| (index, game)))
+        .collect();
+    let next = AtomicUsize::new(0);
+    let results: Mutex<Vec<Option<(GameReport, bool)>>> = Mutex::new(vec![None; jobs.len()]);
+    std::thread::scope(|scope| {
+        for _ in 0..threads.max(1).min(jobs.len().max(1)) {
+            scope.spawn(|| {
+                loop {
+                    let slot = next.fetch_add(1, Ordering::SeqCst);
+                    let Some(&(index, game)) = jobs.get(slot) else {
+                        break;
+                    };
+                    let result = play_game(&configs[index], game);
+                    if let Ok(mut results) = results.lock() {
+                        results[slot] = Some(result);
+                    }
+                }
+            });
+        }
+    });
+    let mut results = results
+        .into_inner()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .into_iter();
+    configs
+        .iter()
+        .map(|config| {
+            let mut games = Vec::new();
+            let mut replay_checks = 0;
+            for (report, checked) in results.by_ref().take(jobs_of(config)).flatten() {
+                replay_checks += u64::from(checked);
+                games.push(report);
+            }
+            build_report(config, games, replay_checks)
+        })
+        .collect()
+}
+
+fn jobs_of(config: &ArenaConfig) -> usize {
+    usize::try_from(config.games).unwrap_or(usize::MAX)
+}
+
+/// `NoLegalAction` si une décision attend un joueur qui n'a aucune action légale (C9).
+pub fn check_legal_actions(legal: &[Action]) -> Option<GameOutcome> {
+    legal.is_empty().then_some(GameOutcome::NoLegalAction)
+}
+
+/// `ReplayMismatch` si l'état rejoué depuis le journal diffère de celui de la partie (C9, C11).
+pub fn check_replay(replayed: &GameState, played: &GameState) -> Option<GameOutcome> {
+    (replayed != played).then_some(GameOutcome::ReplayMismatch)
+}
+
+/// La configuration de la partie k : graine `seed + k`, sièges graines par `ai_seed`, héros fixés
+/// ou tirés par la graine de partie (D3).
+pub fn game_config(config: &ArenaConfig, game: u64) -> GameConfig {
+    let seed = config.seed.wrapping_add(game);
+    let players = config.seats.len();
+    let heroes = config.heroes.clone().unwrap_or_else(|| {
+        let mut heroes = Hero::ALL.to_vec();
+        heroes.shuffle(&mut ChaCha8Rng::seed_from_u64(seed ^ HERO_DRAW));
+        heroes.truncate(players);
+        heroes
+    });
+    let seats = config
+        .seats
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| {
+            let level = match spec {
+                SeatSpec::Level(level) => *level,
+                // Un joueur de test n'a pas de niveau : le siège ne sert qu'à porter sa graine.
+                SeatSpec::Custom { .. } => arcanum_core::AiLevel::Random,
+            };
+            Seat::Ai(AiSeat {
+                level,
+                seed: ai_seed(seed, index),
+            })
+        })
+        .collect();
+    GameConfig {
+        heroes,
+        seats,
+        ..GameConfig::solo(seed, Scenario::of(config.scenario), Hero::Arythea)
+    }
+}
+
+/// Les temps de réflexion d'un siège, décision par décision, en microsecondes.
+type Timings = Arc<Mutex<Vec<u64>>>;
+
+/// Un joueur chronométré : le temps passé dans `request` et `poll` jusqu'à la réponse.
+struct Timed {
+    inner: Box<dyn Player + Send>,
+    spent: u128,
+    timings: Timings,
+}
+
+impl Player for Timed {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        let start = Instant::now();
+        self.inner.request(view, legal_actions);
+        self.spent = start.elapsed().as_micros();
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        let start = Instant::now();
+        let answer = self.inner.poll();
+        self.spent += start.elapsed().as_micros();
+        if answer.is_some() {
+            if let Ok(mut timings) = self.timings.lock() {
+                timings.push(u64::try_from(self.spent).unwrap_or(u64::MAX));
+            }
+            self.spent = 0;
+        }
+        answer
+    }
+}
+
+/// Joue la partie `game` ; son rapport, et vrai si son rejeu a été contrôlé.
+fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
+    let game_config = game_config(config, game);
+    let timings: Vec<Timings> = config.seats.iter().map(|_| Timings::default()).collect();
+    let players: Vec<Box<dyn Player>> = config
+        .seats
+        .iter()
+        .zip(&game_config.seats)
+        .zip(&timings)
+        .map(|((spec, seat), timings)| {
+            let seed = match seat {
+                Seat::Ai(ai) => ai.seed,
+                Seat::Human => 0,
+            };
+            let inner = match (spec, seat) {
+                (SeatSpec::Custom { make, .. }, _) => make(seed),
+                (SeatSpec::Level(_), Seat::Ai(ai)) => ai_player(ai, 0),
+                (SeatSpec::Level(level), Seat::Human) => ai_player(
+                    &AiSeat {
+                        level: *level,
+                        seed,
+                    },
+                    0,
+                ),
+            };
+            Box::new(Timed {
+                inner,
+                spent: 0,
+                timings: Arc::clone(timings),
+            }) as Box<dyn Player>
+        })
+        .collect();
+    let heroes: Vec<&'static str> = game_config.heroes.iter().map(|&h| hero_name(h)).collect();
+    let scenario = game_config.scenario;
+    let mut runner: Option<GameRunner> = None;
+    let played = catch_unwind(AssertUnwindSafe(|| {
+        let runner = runner.insert(GameRunner::new(game_config, players));
+        play_out(runner, config.max_decisions)
+    }));
+    let mut outcome = match played {
+        Ok(outcome) => outcome,
+        Err(payload) => GameOutcome::Panic(panic_message(payload.as_ref())),
+    };
+    let timings: Vec<Vec<u64>> = timings
+        .iter()
+        .map(|t| t.lock().map(|t| t.clone()).unwrap_or_default())
+        .collect();
+    let mut checked = false;
+    if outcome == GameOutcome::Finished
+        && let Some(runner) = &runner
+    {
+        checked = true;
+        if let Some(mismatch) = check_replay(&runner.log().replay(), runner.state()) {
+            outcome = mismatch;
+        }
+    }
+    let report = measure(
+        game,
+        config.seed.wrapping_add(game),
+        heroes,
+        outcome,
+        &scenario,
+        runner.as_ref(),
+        &timings,
+    );
+    if let (Some(traces), Some(runner)) = (&config.traces, &runner)
+        && game < traces.games.count(config.games)
+    {
+        write_traces(&traces.dir, &report, runner, &timings);
+    }
+    (report, checked)
+}
+
+/// Fait avancer la partie jusqu'à sa fin ou une anomalie.
+fn play_out(runner: &mut GameRunner, max_decisions: usize) -> GameOutcome {
+    let mut decisions = 0;
+    loop {
+        match runner.step() {
+            // Une décision sans action légale se trahit par une erreur ou une attente : on ne
+            // recalcule les actions légales qu'alors, pour ne pas ralentir les parties.
+            Err(error) => {
+                return no_legal_action(runner)
+                    .unwrap_or(GameOutcome::EngineError(error.to_string()));
+            }
+            Ok(StepOutcome::Finished) => return GameOutcome::Finished,
+            Ok(StepOutcome::Advanced) => decisions += 1,
+            Ok(StepOutcome::Waiting { .. }) => {
+                if let Some(outcome) = no_legal_action(runner) {
+                    return outcome;
+                }
+                std::thread::yield_now();
+            }
+        }
+        if decisions >= max_decisions {
+            return GameOutcome::DecisionCap;
+        }
+    }
+}
+
+fn no_legal_action(runner: &GameRunner) -> Option<GameOutcome> {
+    let decision = pending_decision(runner.state())?;
+    check_legal_actions(&legal_actions(runner.state(), decision.player))
+}
+
+fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
+    payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned())
+        .unwrap_or_else(|| "panic".to_string())
+}
+
+/// Les mesures de la partie ; victoires et scores seulement pour une partie finie.
+fn measure(
+    game: u64,
+    seed: u64,
+    heroes: Vec<&'static str>,
+    outcome: GameOutcome,
+    scenario: &Scenario,
+    runner: Option<&GameRunner>,
+    timings: &[Vec<u64>],
+) -> GameReport {
+    let finished = outcome == GameOutcome::Finished;
+    let state = runner.map(GameRunner::state);
+    let standings = state.filter(|_| finished).map(final_standings);
+    let players = timings.len();
+    let seats = (0..players)
+        .map(|index| {
+            let player = PlayerId(u8::try_from(index).unwrap_or(u8::MAX));
+            let (won, score) = match (state, &standings) {
+                (Some(state), Some(standings)) => {
+                    victory_and_score(scenario.scoring(), players, state, standings, player)
+                }
+                _ => (None, None),
+            };
+            let turns = runner.map_or(0, |runner| {
+                runner
+                    .log()
+                    .entries()
+                    .iter()
+                    .filter(|e| matches!(e.event, Event::TurnEnded { player: p } if p == player))
+                    .count()
+            });
+            SeatResult {
+                won,
+                fame: state.map_or(0, |state| state.fame(player)),
+                score,
+                turns: u32::try_from(turns).unwrap_or(u32::MAX),
+                decisions: u32::try_from(timings[index].len()).unwrap_or(u32::MAX),
+                thinking_us: timings[index].iter().sum(),
+                max_thinking_us: timings[index].iter().copied().max().unwrap_or(0),
+            }
+        })
+        .collect();
+    GameReport {
+        game,
+        seed,
+        heroes,
+        outcome,
+        decisions: runner.map_or(0, |r| {
+            u32::try_from(r.decision_log().len()).unwrap_or(u32::MAX)
+        }),
+        rounds: state.map_or(0, GameState::round),
+        seats,
+    }
+}
+
+/// La victoire (sans objet si le scénario n'en a pas) et le score du joueur (MKUE p. 18 à 20).
+fn victory_and_score(
+    scoring: FinalScoring,
+    players: usize,
+    state: &GameState,
+    standings: &arcanum_core::Standings,
+    player: PlayerId,
+) -> (Option<bool>, Option<i64>) {
+    let solo = final_score(state, player);
+    let standing = standings
+        .players
+        .iter()
+        .find(|s| s.player == player)
+        .map(|s| s.total);
+    let score = if players == 1 {
+        Some(solo.total())
+    } else {
+        standing
+    };
+    match scoring {
+        FinalScoring::None => (None, None),
+        FinalScoring::AchievementsWithoutTitles => (None, score),
+        FinalScoring::SoloConquest => (Some(solo.conquest.is_some_and(|c| c.all_conquered)), score),
+        FinalScoring::AchievementsWithTitles | FinalScoring::CompetitiveConquest => {
+            (Some(standings.winners.contains(&player)), score)
+        }
+        FinalScoring::Cooperative => (
+            Some(standings.team.as_ref().is_some_and(|team| team.success)),
+            score,
+        ),
+    }
+}
+
+/// Écrit la trace de la partie : une ligne par décision, puis son résultat (C14).
+fn write_traces(
+    dir: &std::path::Path,
+    report: &GameReport,
+    runner: &GameRunner,
+    timings: &[Vec<u64>],
+) {
+    let path = dir.join(format!("game-{}-seed-{}.jsonl", report.game, report.seed));
+    let Ok(file) = std::fs::File::create(&path) else {
+        eprintln!("cannot write {}", path.display());
+        return;
+    };
+    let mut out = std::io::BufWriter::new(file);
+    let mut next = vec![0usize; timings.len()];
+    for (n, record) in runner.decision_log().entries().iter().enumerate() {
+        let seat = usize::from(record.player.0);
+        let thinking = timings
+            .get(seat)
+            .and_then(|t| t.get(next[seat]))
+            .copied()
+            .unwrap_or(0);
+        if let Some(index) = next.get_mut(seat) {
+            *index += 1;
+        }
+        let line = DecisionLine {
+            kind: "decision",
+            game: report.game,
+            seed: report.seed,
+            decision: n,
+            player: seat,
+            view: &record.view,
+            legal_actions: &record.legal_actions,
+            chosen: record.chosen,
+            thinking_us: thinking,
+        };
+        match serde_json::to_string(&line) {
+            Ok(line) => {
+                if writeln!(out, "{line}").is_err() {
+                    return;
+                }
+            }
+            Err(error) => {
+                eprintln!("cannot write decision {n} of {}: {error}", path.display());
+                return;
+            }
+        }
+    }
+    let _ = writeln!(out, "{}", game_line(report));
+}
+
+/// Une ligne `decision` d'une trace (C14).
+#[derive(serde::Serialize)]
+struct DecisionLine<'a> {
+    #[serde(rename = "type")]
+    kind: &'static str,
+    game: u64,
+    seed: u64,
+    decision: usize,
+    player: usize,
+    view: &'a PlayerView,
+    legal_actions: &'a [Action],
+    chosen: usize,
+    thinking_us: u64,
+}

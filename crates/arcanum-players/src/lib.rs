@@ -1,6 +1,7 @@
 //! Joueurs automatiques (spec #200, ADR 0002) : ils ne reçoivent que leur vue et leurs actions
 //! légales, par le trait `Player`, et leur propre graine.
 
+pub mod arena;
 mod random;
 mod threaded;
 
@@ -23,4 +24,14 @@ pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
 /// fixe : une sauvegarde rechargée retrouve la même suite d'une version à l'autre.
 fn mix(seed: u64, resume_point: u64) -> u64 {
     seed ^ resume_point.wrapping_mul(0x9E37_79B9_7F4A_7C15)
+}
+
+/// Spec #200 (C27) : la graine du siège automatique `index`, tirée de la graine de la partie et
+/// de sa place : même graine de partie, mêmes sièges, même partie jouée par l'ordinateur.
+/// Formule fixe (celle de l'essai de faisabilité) : `10 × graine + place`, sans débordement.
+/// Partagée par l'écran de nouvelle partie et l'arène (spec #299).
+pub fn ai_seed(game_seed: u64, index: usize) -> u64 {
+    game_seed
+        .wrapping_mul(10)
+        .wrapping_add(u64::try_from(index).unwrap_or(u64::MAX))
 }

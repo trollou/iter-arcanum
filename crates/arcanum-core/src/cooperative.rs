@@ -4,7 +4,7 @@
 use crate::{BasicColor, EnemyToken, Hex, PlayerId};
 
 /// L'étape de l'assaut coopératif.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CooperativeStage {
     /// La proposition attend les réponses des invités (MKUE p. 13, 3).
     Proposal,
@@ -15,7 +15,7 @@ pub enum CooperativeStage {
 }
 
 /// La part d'un participant : le nombre d'ennemis convenu, puis ses jetons tirés.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CooperativeShare {
     pub player: PlayerId,
     pub count: u8,
@@ -24,7 +24,7 @@ pub struct CooperativeShare {
 }
 
 /// L'assaut coopératif en cours (spec #197), de la proposition à la dernière fin de tour.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CooperativeAssault {
     pub city: Hex,
     pub initiator: PlayerId,
@@ -105,7 +105,7 @@ impl CooperativeAssault {
 }
 
 /// Spec #197 (C35) : pourquoi le jeton d'ordre du tour d'un joueur est retourné.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum RoundOrderFlip {
     /// Défense complète d'un combat entre joueurs (spec #194).
     FullDefense,
@@ -114,7 +114,7 @@ pub enum RoundOrderFlip {
 }
 
 /// Spec #197 (C2, C31, C32) : ce que le joueur peut proposer, pour sa vue.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct CooperativeAssaultOffer {
     pub city: Hex,
     pub color: BasicColor,

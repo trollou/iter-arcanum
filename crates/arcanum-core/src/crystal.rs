@@ -6,7 +6,7 @@ use crate::{BasicColor, Feature, Hex, Map, Site};
 pub const CRYSTAL_LIMIT: u8 = 3;
 
 /// Cristaux rangés sur la carte de héros, par couleur de base ; public.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct Inventory {
     /// Dans l'ordre de `BasicColor::ALL`.
     crystals: [u8; 4],

@@ -14,8 +14,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_players::RandomPlayer;
+use arcanum_players::ai_seed;
 use arcanum_ui::{
-    ClientSession, Command, GameSession, NewGameStep, PlayerRow, SeatChoice, ai_seed, form_config,
+    ClientSession, Command, GameSession, NewGameStep, PlayerRow, SeatChoice, form_config,
     repository_assets_dir,
 };
 

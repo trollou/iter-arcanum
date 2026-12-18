@@ -6,7 +6,7 @@ use crate::{
 };
 
 /// Un fait du tour, tiré d'un événement du joueur (tableau de la spec 073).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum TurnFact {
     /// Tuile révélée par une exploration (`Explored`).
     TileRevealed { position: TilePosition },

@@ -1,0 +1,168 @@
+//! Spec #299 : l'arène fait jouer des sièges automatiques entre eux, en série et sans écran, et
+//! rend des statistiques par siège et la liste des anomalies du moteur.
+
+pub mod args;
+mod play;
+mod report;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
+
+pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
+pub use report::{
+    Anomaly, ArenaReport, ConfigSummary, GameOutcome, GameReport, SeatResult, SeatStats,
+    replay_command, summary,
+};
+
+/// Plafond de décisions par défaut : une partie qui le dépasse est déclarée bloquée.
+pub const DEFAULT_MAX_DECISIONS: usize = 10_000;
+
+/// Fabrique le joueur d'un siège à partir de sa graine (tests : joueurs qui provoquent une anomalie).
+pub type PlayerFactory = Arc<dyn Fn(u64) -> Box<dyn Player + Send> + Send + Sync>;
+
+/// Le joueur d'un siège : un niveau de l'ordinateur, ou un joueur de test nommé.
+#[derive(Clone)]
+pub enum SeatSpec {
+    Level(AiLevel),
+    Custom { name: String, make: PlayerFactory },
+}
+
+impl SeatSpec {
+    /// Le nom du siège dans le rapport et la ligne de commande.
+    pub fn name(&self) -> String {
+        match self {
+            SeatSpec::Level(level) => level_name(*level).to_string(),
+            SeatSpec::Custom { name, .. } => name.clone(),
+        }
+    }
+}
+
+impl std::fmt::Debug for SeatSpec {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.name())
+    }
+}
+
+/// Quelles parties tracer (D4).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TraceGames {
+    All,
+    First(u64),
+    Percent(f64),
+}
+
+impl TraceGames {
+    /// Le nombre de parties tracées sur `games` : les premières, pourcentage arrondi au-dessus.
+    pub fn count(self, games: u64) -> u64 {
+        match self {
+            TraceGames::All => games,
+            TraceGames::First(n) => n.min(games),
+            TraceGames::Percent(p) => ((games as f64) * p / 100.0).ceil() as u64,
+        }
+    }
+}
+
+/// Les traces JSONL : un fichier par partie dans `dir` (D2).
+#[derive(Clone, Debug, PartialEq)]
+pub struct TraceConfig {
+    pub dir: PathBuf,
+    pub games: TraceGames,
+}
+
+/// Une série de parties d'un scénario.
+#[derive(Clone, Debug)]
+pub struct ArenaConfig {
+    pub scenario: ScenarioId,
+    pub seats: Vec<SeatSpec>,
+    /// Héros fixés, un par siège ; sinon tirés par la graine de partie (D3).
+    pub heroes: Option<Vec<Hero>>,
+    pub games: u64,
+    pub seed: u64,
+    pub max_decisions: usize,
+    pub threads: usize,
+    pub traces: Option<TraceConfig>,
+}
+
+impl ArenaConfig {
+    /// Une série d'une partie, graine 1, défauts de la ligne de commande, un fil.
+    pub fn new(scenario: ScenarioId, seats: Vec<SeatSpec>) -> Self {
+        ArenaConfig {
+            scenario,
+            seats,
+            heroes: None,
+            games: 1,
+            seed: 1,
+            max_decisions: DEFAULT_MAX_DECISIONS,
+            threads: 1,
+            traces: None,
+        }
+    }
+}
+
+/// Les nombres de joueurs permis par un scénario.
+pub fn player_counts(scenario: ScenarioId) -> Vec<usize> {
+    match Scenario::of(scenario).players() {
+        PlayerCount::Solo => vec![1],
+        PlayerCount::Several => vec![2, 3, 4],
+        PlayerCount::SoloOrSeveral => vec![1, 2, 3, 4],
+        PlayerCount::Cooperative => vec![2, 3],
+    }
+}
+
+/// `--scenario all` : chaque scénario à chaque nombre de joueurs permis, sièges du niveau donné.
+/// Les traces de chaque configuration vont dans un sous-dossier `<scénario>-<n>p`, sans quoi les
+/// fichiers `game-<k>-seed-<g>` de deux configurations se remplaceraient.
+pub fn every_configuration(level: AiLevel, base: &ArenaConfig) -> Vec<ArenaConfig> {
+    ScenarioId::ALL
+        .into_iter()
+        .flat_map(|scenario| {
+            player_counts(scenario)
+                .into_iter()
+                .map(move |players| (scenario, players))
+        })
+        .map(|(scenario, players)| ArenaConfig {
+            scenario,
+            seats: vec![SeatSpec::Level(level); players],
+            heroes: None,
+            traces: base.traces.as_ref().map(|traces| TraceConfig {
+                dir: traces
+                    .dir
+                    .join(format!("{}-{players}p", scenario_name(scenario))),
+                games: traces.games,
+            }),
+            ..base.clone()
+        })
+        .collect()
+}
+
+/// Nom d'un scénario en ligne de commande (kebab-case, D1).
+pub fn scenario_name(scenario: ScenarioId) -> &'static str {
+    match scenario {
+        ScenarioId::Sandbox => "sandbox",
+        ScenarioId::FirstReconnaissance => "first-reconnaissance",
+        ScenarioId::SoloConquest => "solo-conquest",
+        ScenarioId::BlitzConquest => "blitz-conquest",
+        ScenarioId::FullConquest => "full-conquest",
+        ScenarioId::BlitzCooperation => "blitz-cooperation",
+        ScenarioId::FullCooperation => "full-cooperation",
+    }
+}
+
+/// Nom d'un niveau en ligne de commande.
+pub fn level_name(level: AiLevel) -> &'static str {
+    match level {
+        AiLevel::Random => "random",
+    }
+}
+
+/// Nom d'un héros en ligne de commande.
+pub fn hero_name(hero: Hero) -> &'static str {
+    match hero {
+        Hero::Arythea => "arythea",
+        Hero::Goldyx => "goldyx",
+        Hero::Norowas => "norowas",
+        Hero::Tovak => "tovak",
+    }
+}

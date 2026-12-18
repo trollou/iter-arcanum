@@ -14,7 +14,7 @@ pub enum DuelPhase {
 }
 
 /// L'étape d'un échange (Compendium, *PvP* Q1, 3.a à 3.c).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum DuelStep {
     /// Le défenseur choisit sa défense (MKUE p. 12, 3).
     Attendance,
@@ -24,7 +24,7 @@ pub enum DuelStep {
 }
 
 /// La défense choisie (MKUE p. 12, 3.a et 3.b).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum Attendance {
     Full,
     Partial,
@@ -44,7 +44,7 @@ pub enum DuelTarget {
 }
 
 /// La parade validée d'un échange (MKUE p. 12, 4).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct DuelBlock {
     /// Le total des parades : efficaces, plus la moitié des inefficaces.
     pub total: u32,
@@ -53,7 +53,7 @@ pub struct DuelBlock {
 }
 
 /// Ce qui s'est passé dans le combat, pour l'écran (C41).
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum DuelRecord {
     Attended {
         player: PlayerId,
@@ -161,7 +161,7 @@ pub enum DuelUnitChange {
 }
 
 /// Spec #228 : les changements cumulés d'une unité de `owner` pour le combat.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelUnitChanges {
     pub owner: PlayerId,
     pub unit: UnitCard,
@@ -173,7 +173,7 @@ pub struct DuelUnitChanges {
 
 /// Spec #228 : ce que l'activation d'une unité a ajouté à l'attaque, bonus compris, et si cette
 /// part est annulée (MKUE p. 13, 4).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
 pub struct DuelContribution {
     pub unit: UnitCard,
     pub points: ElementPoints,

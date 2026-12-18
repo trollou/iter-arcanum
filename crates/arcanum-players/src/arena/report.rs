@@ -1,0 +1,256 @@
+//! Spec #299 : le rapport de l'arène, ses statistiques et son résumé lisible.
+
+use serde::Serialize;
+
+use super::{ArenaConfig, SeatSpec, hero_name, scenario_name};
+
+/// L'issue d'une partie ; toute autre que `Finished` est une anomalie.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub enum GameOutcome {
+    Finished,
+    DecisionCap,
+    NoLegalAction,
+    EngineError(String),
+    Panic(String),
+    ReplayMismatch,
+}
+
+/// Les mesures d'un siège dans une partie.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SeatResult {
+    /// `None` : victoire sans objet (bac à sable, Première reconnaissance seule) ou partie anormale.
+    pub won: Option<bool>,
+    pub fame: u32,
+    pub score: Option<i64>,
+    pub turns: u32,
+    pub decisions: u32,
+    pub thinking_us: u64,
+    pub max_thinking_us: u64,
+}
+
+/// Les mesures d'une partie.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct GameReport {
+    pub game: u64,
+    pub seed: u64,
+    pub heroes: Vec<&'static str>,
+    pub outcome: GameOutcome,
+    pub decisions: u32,
+    pub rounds: u32,
+    pub seats: Vec<SeatResult>,
+}
+
+/// Les statistiques d'un siège sur la série ; absentes sans partie finie (L3).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct SeatStats {
+    pub level: String,
+    pub win_rate: Option<f64>,
+    pub mean_fame: Option<f64>,
+    pub sd_fame: Option<f64>,
+    pub mean_score: Option<f64>,
+    pub sd_score: Option<f64>,
+    pub mean_thinking_us: Option<f64>,
+    pub max_thinking_us: u64,
+}
+
+/// Une partie anormale et la commande qui la rejoue seule (C10).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct Anomaly {
+    pub game: u64,
+    pub seed: u64,
+    pub outcome: GameOutcome,
+    pub command: String,
+}
+
+/// Les arguments de la série, sans le nombre de fils (sans effet sur le rapport, C6).
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ConfigSummary {
+    pub scenario: &'static str,
+    pub seats: Vec<String>,
+    pub heroes: Option<Vec<&'static str>>,
+    pub games: u64,
+    pub seed: u64,
+    pub max_decisions: usize,
+}
+
+/// Le rapport d'une série.
+#[derive(Clone, Debug, PartialEq, Serialize)]
+pub struct ArenaReport {
+    pub config: ConfigSummary,
+    pub games: Vec<GameReport>,
+    pub seats: Vec<SeatStats>,
+    pub mean_decisions: Option<f64>,
+    pub mean_rounds: Option<f64>,
+    pub mean_turns: Option<f64>,
+    pub anomalies: Vec<Anomaly>,
+    /// Nombre de rejeux du journal contrôlés (C11).
+    pub replay_checks: u64,
+}
+
+impl ArenaReport {
+    /// Le même rapport sans les temps de réflexion, qui varient d'un lancement à l'autre (C6).
+    pub fn without_timings(&self) -> ArenaReport {
+        let mut report = self.clone();
+        for seat in report.games.iter_mut().flat_map(|game| &mut game.seats) {
+            seat.thinking_us = 0;
+            seat.max_thinking_us = 0;
+        }
+        for seat in &mut report.seats {
+            seat.mean_thinking_us = None;
+            seat.max_thinking_us = 0;
+        }
+        report
+    }
+}
+
+/// La ligne `result` d'une trace : les mesures de la partie (C14).
+pub(super) fn game_line(report: &GameReport) -> serde_json::Value {
+    let mut line = serde_json::json!({ "type": "result" });
+    if let (Some(line), Ok(serde_json::Value::Object(game))) =
+        (line.as_object_mut(), serde_json::to_value(report))
+    {
+        line.extend(game);
+    }
+    line
+}
+
+/// Moyenne et écart type (population) ; rien sans valeur (L3).
+fn mean_sd(values: &[f64]) -> (Option<f64>, Option<f64>) {
+    if values.is_empty() {
+        return (None, None);
+    }
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / n;
+    (Some(mean), Some(variance.sqrt()))
+}
+
+/// Le rapport de la série à partir des parties jouées, dans l'ordre des k.
+pub(super) fn build_report(
+    config: &ArenaConfig,
+    games: Vec<GameReport>,
+    replay_checks: u64,
+) -> ArenaReport {
+    let finished: Vec<&GameReport> = games
+        .iter()
+        .filter(|game| game.outcome == GameOutcome::Finished)
+        .collect();
+    let seats = config
+        .seats
+        .iter()
+        .enumerate()
+        .map(|(index, spec)| {
+            let results: Vec<&SeatResult> = finished.iter().map(|g| &g.seats[index]).collect();
+            let wins: Vec<bool> = results.iter().filter_map(|r| r.won).collect();
+            let fames: Vec<f64> = results.iter().map(|r| f64::from(r.fame)).collect();
+            let scores: Vec<f64> = results
+                .iter()
+                .filter_map(|r| r.score)
+                .map(|s| s as f64)
+                .collect();
+            let (mean_fame, sd_fame) = mean_sd(&fames);
+            let (mean_score, sd_score) = mean_sd(&scores);
+            let all = games.iter().map(|g| &g.seats[index]);
+            let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
+            let thinking: u64 = all.clone().map(|r| r.thinking_us).sum();
+            SeatStats {
+                level: spec.name(),
+                win_rate: (!wins.is_empty())
+                    .then(|| wins.iter().filter(|&&w| w).count() as f64 / wins.len() as f64),
+                mean_fame,
+                sd_fame,
+                mean_score,
+                sd_score,
+                mean_thinking_us: (decisions > 0).then(|| thinking as f64 / decisions as f64),
+                max_thinking_us: all.map(|r| r.max_thinking_us).max().unwrap_or(0),
+            }
+        })
+        .collect();
+    let mean = |f: &dyn Fn(&GameReport) -> f64| {
+        mean_sd(&finished.iter().map(|g| f(g)).collect::<Vec<_>>()).0
+    };
+    let anomalies = games
+        .iter()
+        .filter(|game| game.outcome != GameOutcome::Finished)
+        .map(|game| Anomaly {
+            game: game.game,
+            seed: game.seed,
+            outcome: game.outcome.clone(),
+            command: replay_command(config, game.game),
+        })
+        .collect();
+    ArenaReport {
+        config: ConfigSummary {
+            scenario: scenario_name(config.scenario),
+            seats: config.seats.iter().map(SeatSpec::name).collect(),
+            heroes: config
+                .heroes
+                .as_ref()
+                .map(|heroes| heroes.iter().map(|&h| hero_name(h)).collect()),
+            games: config.games,
+            seed: config.seed,
+            max_decisions: config.max_decisions,
+        },
+        mean_decisions: mean(&|g| f64::from(g.decisions)),
+        mean_rounds: mean(&|g| f64::from(g.rounds)),
+        mean_turns: mean(&|g| g.seats.iter().map(|s| f64::from(s.turns)).sum()),
+        games,
+        seats,
+        anomalies,
+        replay_checks,
+    }
+}
+
+/// La ligne de commande qui rejoue seule la partie `game` de la série (C10).
+pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
+    let seats: Vec<String> = config.seats.iter().map(SeatSpec::name).collect();
+    let mut command = format!(
+        "arena --scenario {} --seats {}",
+        scenario_name(config.scenario),
+        seats.join(",")
+    );
+    if let Some(heroes) = &config.heroes {
+        let heroes: Vec<&str> = heroes.iter().map(|&h| hero_name(h)).collect();
+        command += &format!(" --heroes {}", heroes.join(","));
+    }
+    command + &format!(" --seed {} --games 1", config.seed.wrapping_add(game))
+}
+
+fn or_dash(value: Option<f64>, format: impl Fn(f64) -> String) -> String {
+    value.map_or_else(|| "—".to_string(), format)
+}
+
+/// Le résumé lisible : une ligne par siège, une de moyennes, une par anomalie (C16).
+pub fn summary(report: &ArenaReport) -> String {
+    let mut lines = vec![format!(
+        "{} ({} seats)",
+        report.config.scenario,
+        report.seats.len()
+    )];
+    for (index, seat) in report.seats.iter().enumerate() {
+        lines.push(format!(
+            "Seat {} ({}): {} wins, fame {} ± {}, score {} ± {}, {} ms per decision",
+            index + 1,
+            seat.level,
+            or_dash(seat.win_rate, |r| format!("{:.0}%", r * 100.0)),
+            or_dash(seat.mean_fame, |v| format!("{v:.1}")),
+            or_dash(seat.sd_fame, |v| format!("{v:.1}")),
+            or_dash(seat.mean_score, |v| format!("{v:.1}")),
+            or_dash(seat.sd_score, |v| format!("{v:.1}")),
+            or_dash(seat.mean_thinking_us, |v| format!("{:.2}", v / 1000.0)),
+        ));
+    }
+    lines.push(format!(
+        "{} games, {} decisions, {} rounds",
+        report.games.len(),
+        or_dash(report.mean_decisions, |v| format!("{v:.0}")),
+        or_dash(report.mean_rounds, |v| format!("{v:.1}")),
+    ));
+    for anomaly in &report.anomalies {
+        lines.push(format!(
+            "Anomaly in game {} (seed {}): {:?}; replay: {}",
+            anomaly.game, anomaly.seed, anomaly.outcome, anomaly.command
+        ));
+    }
+    lines.join("\n")
+}

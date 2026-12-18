@@ -9,7 +9,7 @@ pub struct TileDeck {
 }
 
 /// Ce qu'on voit d'une pioche de tuiles : le nombre de tuiles de chaque dos (MKUE p. 3).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize)]
 pub struct TileDeckCounts {
     pub countryside: usize,
     pub core: usize,
