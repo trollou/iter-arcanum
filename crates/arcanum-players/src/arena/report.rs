@@ -26,6 +26,11 @@ pub struct SeatResult {
     pub decisions: u32,
     pub thinking_us: u64,
     pub max_thinking_us: u64,
+    /// Spec #300 (D7) : actions légales et choix regroupés de ses décisions, en tout et au plus.
+    pub legal_total: u64,
+    pub legal_max: u64,
+    pub choices_total: u64,
+    pub choices_max: u64,
 }
 
 /// Les mesures d'une partie.
@@ -51,6 +56,11 @@ pub struct SeatStats {
     pub sd_score: Option<f64>,
     pub mean_thinking_us: Option<f64>,
     pub max_thinking_us: u64,
+    /// Spec #300 (D7) : actions légales et choix regroupés par décision, en moyenne et au plus.
+    pub mean_legal: Option<f64>,
+    pub max_legal: u64,
+    pub mean_choices: Option<f64>,
+    pub max_choices: u64,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -163,6 +173,10 @@ pub(super) fn build_report(
                 sd_score,
                 mean_thinking_us: (decisions > 0).then(|| thinking as f64 / decisions as f64),
                 max_thinking_us: all.map(|r| r.max_thinking_us).max().unwrap_or(0),
+                mean_legal: None,
+                max_legal: 0,
+                mean_choices: None,
+                max_choices: 0,
             }
         })
         .collect();

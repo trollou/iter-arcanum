@@ -2,6 +2,7 @@
 //! légales, par le trait `Player`, et leur propre graine.
 
 pub mod arena;
+pub mod grouping;
 mod random;
 mod threaded;
 

@@ -1,4 +1,5 @@
-//! Spec #299 : l'arène des joueurs IA (C1 à C16, L1 à L3).
+//! Spec #299 : l'arène des joueurs IA (C1 à C16, L1 à L3) ; spec #300 : mesures des choix
+//! regroupés (C6, C17, C18).
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -8,6 +9,7 @@ use arcanum_core::{
     Seat, StepOutcome, final_score, final_standings,
 };
 use arcanum_players::ai_player;
+use arcanum_players::grouping::group_actions;
 use arcanum_players::arena::{
     self, ArenaConfig, ArenaReport, GameOutcome, SeatSpec, TraceConfig, TraceGames,
     check_legal_actions, check_replay, game_config, replay_command, summary,
@@ -482,7 +484,19 @@ fn json_report_has_stable_keys() {
     ] {
         assert!(!game[key].is_null(), "games.{key}");
     }
-    for key in ["won", "fame", "score", "turns", "decisions", "thinking_us"] {
+    for key in [
+        "won",
+        "fame",
+        "score",
+        "turns",
+        "decisions",
+        "thinking_us",
+        // Spec #300, D7.
+        "legal_total",
+        "legal_max",
+        "choices_total",
+        "choices_max",
+    ] {
         assert!(game["seats"][0].get(key).is_some(), "games.seats.{key}");
     }
     for key in [
@@ -494,6 +508,11 @@ fn json_report_has_stable_keys() {
         "sd_score",
         "mean_thinking_us",
         "max_thinking_us",
+        // Spec #300, D7.
+        "mean_legal",
+        "max_legal",
+        "mean_choices",
+        "max_choices",
     ] {
         assert!(json["seats"][0].get(key).is_some(), "seats.{key}");
     }
@@ -603,6 +622,15 @@ fn summary_lists_seats_and_anomalies() {
         assert!(text.contains(&wins), "{wins} : {text}");
         let fame = format!("fame {:.1}", seat.mean_fame.expect("gloire"));
         assert!(text.contains(&fame), "{fame} : {text}");
+        // Spec #300, D7.
+        let choices = format!(
+            "choices per decision: legal {:.1} (max {}), grouped {:.1} (max {})",
+            seat.mean_legal.expect("moyenne"),
+            seat.max_legal,
+            seat.mean_choices.expect("moyenne"),
+            seat.max_choices
+        );
+        assert!(text.contains(&choices), "{choices} : {text}");
     }
     assert!(text.contains("2 games"), "{text}");
     let capped = arena::run(&ArenaConfig {
@@ -638,4 +666,142 @@ fn full_conquest_seed_3_with_four_random_players_finishes() {
         ..series(ScenarioId::FullConquest, 4, 1)
     });
     assert_eq!(report.games[0].outcome, GameOutcome::Finished);
+}
+
+// --- Spec #300 : choix regroupés ---
+
+/// Les configurations de la série courte (C12 de la spec #299).
+fn short_series() -> Vec<ArenaConfig> {
+    let base = ArenaConfig::new(ScenarioId::Sandbox, Vec::new());
+    arena::every_configuration(AiLevel::Random, &base)
+        .into_iter()
+        .filter(|config| SHORT_SERIES.contains(&(config.scenario, config.seats.len())))
+        .collect()
+}
+
+/// Les actions qu'une règle du regroupement peut écarter (règle de défausse, du soin, D8).
+fn prunable(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::EndTurn { .. }
+            | Action::Challenge { .. }
+            | Action::StartCombat
+            | Action::EnterAdventureSite
+            | Action::BurnMonastery
+            | Action::AttackPlayer { .. }
+            | Action::ProposeCooperativeAssault { .. }
+            | Action::DeclineUnitReward
+            | Action::EndDuelDamage
+            | Action::PlayCard {
+                play: arcanum_core::CardPlay::Sideways(_)
+                    | arcanum_core::CardPlay::SidewaysSkill { .. },
+                ..
+            }
+    )
+}
+
+// Spec #300, C6 : invariants du regroupement sur toutes les décisions de la série courte. Les
+// actions qu'une règle écarte (soin, D8) sont hors de tout choix, comme les fins de tour.
+#[test]
+fn grouping_invariants_hold_over_short_series() {
+    let mut decisions = 0;
+    for config in short_series() {
+        let runner = replay_alone(&config, 0);
+        for record in runner.decision_log().entries() {
+            decisions += 1;
+            let legal = &record.legal_actions;
+            let groups = group_actions(&record.view, legal);
+            let mut seen = vec![0usize; legal.len()];
+            for group in &groups {
+                assert!(group.members.contains(&group.representative));
+                assert!(group.members.windows(2).all(|w| w[0] < w[1]));
+                for &member in &group.members {
+                    seen[member] += 1;
+                }
+                let debug = format!("{:?}", legal[group.representative]);
+                let set_dice = debug.contains("set_dice: [Some")
+                    || debug.contains("set_dice: [None, Some");
+                if !set_dice {
+                    assert_eq!(group.representative, group.members[0], "{group:?}");
+                }
+            }
+            assert!(
+                groups
+                    .windows(2)
+                    .all(|w| w[0].representative < w[1].representative)
+            );
+            for (index, action) in legal.iter().enumerate() {
+                assert!(seen[index] <= 1, "{action:?} dans deux choix");
+                if !prunable(action) {
+                    assert_eq!(seen[index], 1, "{action:?} hors de tout choix");
+                }
+            }
+            assert_eq!(groups.is_empty(), legal.is_empty());
+            let healing = legal
+                .iter()
+                .any(|a| matches!(a, Action::SpendHealing { .. }));
+            if !healing && legal.iter().any(|a| matches!(a, Action::EndTurn { .. })) {
+                assert!(
+                    groups.iter().any(|g| matches!(
+                        legal[g.representative],
+                        Action::EndTurn { .. }
+                    )),
+                    "aucune fin de tour gardée parmi {legal:?}"
+                );
+            }
+        }
+    }
+    assert!(decisions > 1_000, "{decisions}");
+}
+
+// Spec #300, C17 : actions légales et choix regroupés de chaque siège.
+#[test]
+fn report_measures_choice_sizes() {
+    let report = arena::run(&series(ScenarioId::BlitzConquest, 2, 2));
+    for game in &report.games {
+        for seat in &game.seats {
+            assert!(seat.choices_total > 0);
+            assert!(seat.legal_total >= seat.choices_total);
+            assert!(seat.legal_max >= seat.choices_max);
+        }
+    }
+    for (index, stats) in report.seats.iter().enumerate() {
+        let legal: u64 = report.games.iter().map(|g| g.seats[index].legal_total).sum();
+        let decisions: u64 = report
+            .games
+            .iter()
+            .map(|g| u64::from(g.seats[index].decisions))
+            .sum();
+        let mean = stats.mean_legal.expect("moyenne");
+        assert!((mean - legal as f64 / decisions as f64).abs() < 1e-9);
+        assert!(stats.mean_choices.expect("moyenne") <= mean);
+        assert!(stats.max_choices <= stats.max_legal);
+    }
+    assert!(summary(&report).contains("choices per decision"));
+}
+
+/// Un joueur sans réflexion : la première action légale, aussitôt.
+struct Instant0;
+
+impl Player for Instant0 {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {}
+
+    fn poll(&mut self) -> Option<usize> {
+        Some(0)
+    }
+}
+
+// Spec #300, C18 (D7) : le regroupement est calculé hors du temps de réflexion.
+#[test]
+fn grouping_is_not_thinking_time() {
+    let report = arena::run(&ArenaConfig {
+        max_decisions: 2_000,
+        ..ArenaConfig::new(
+            ScenarioId::BlitzConquest,
+            vec![custom("instant", |_| Box::new(Instant0)); 2],
+        )
+    });
+    let seat = &report.games[0].seats[0];
+    assert!(seat.choices_max > 0, "le regroupement est calculé");
+    assert!(seat.max_thinking_us < 1_000, "{}", seat.max_thinking_us);
 }

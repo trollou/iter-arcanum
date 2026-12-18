@@ -309,6 +309,10 @@ fn measure(
                 decisions: u32::try_from(timings[index].len()).unwrap_or(u32::MAX),
                 thinking_us: timings[index].iter().sum(),
                 max_thinking_us: timings[index].iter().copied().max().unwrap_or(0),
+                legal_total: 0,
+                legal_max: 0,
+                choices_total: 0,
+                choices_max: 0,
             }
         })
         .collect();
