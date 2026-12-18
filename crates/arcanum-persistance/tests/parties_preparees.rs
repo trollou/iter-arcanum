@@ -1147,6 +1147,7 @@ fn shared_setup(
     let config = GameConfig {
         heroes: heroes.to_vec(),
         player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, heroes[0])
     };
     let mut rngs = config.rngs();
@@ -2194,6 +2195,132 @@ fn duel_keep() -> (Vec<Event>, RngPositions) {
     duel_action(&mut events, &mut rngs, Action::PassDuelAttack);
     events.push(token_for(LEA, BasicColor::Red));
     (events, rngs.positions())
+}
+
+/// Spec #200 : un siège de l'ordinateur au niveau Hasard, de graine `seed`.
+fn ai_seat(seed: u64) -> arcanum_core::Seat {
+    arcanum_core::Seat::Ai(arcanum_core::AiSeat {
+        level: arcanum_core::AiLevel::Random,
+        seed,
+    })
+}
+
+/// Spec #200 : la mise en place de `scenario`, graine 7, avec ces sièges (nom vide : « Ordinateur
+/// n » à l'écran).
+fn seated_setup(
+    scenario: Scenario,
+    names: &[&str],
+    heroes: &[arcanum_core::Hero],
+    seats: Vec<arcanum_core::Seat>,
+) -> (Vec<Event>, GameRngs) {
+    let config = GameConfig {
+        heroes: heroes.to_vec(),
+        player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats,
+        ..GameConfig::solo(7, scenario, heroes[0])
+    };
+    let mut rngs = config.rngs();
+    let events = new_game(&config, &mut rngs);
+    (events, rngs)
+}
+
+/// Spec #200 : Léa (Arythea) et Ordinateur 2 (Tovak, Hasard), Première reconnaissance ;
+/// l'ordinateur prend Planification (4), Léa Lève-tôt (1) : au tour de Léa.
+fn ai_solo() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = seated_setup(
+        Scenario::first_reconnaissance(),
+        &["Léa", ""],
+        &[Arythea, Tovak],
+        vec![arcanum_core::Seat::Human, ai_seat(71)],
+    );
+    shared_tactic(&mut events, &mut rngs, Planning);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    (events, rngs.positions())
+}
+
+/// Spec #200 : Conquête éclair, Léa (Arythea) et Ordinateur 2 (Tovak, Hasard) avec deux unités
+/// (Paysans, Herboristes) et une compétence (Motivation) ; Léa joue la première.
+fn ai_units() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = seated_setup(
+        Scenario::blitz_conquest(),
+        &["Léa", ""],
+        &[Arythea, Tovak],
+        vec![arcanum_core::Seat::Human, ai_seat(72)],
+    );
+    let state = events.iter().fold(GameState::default(), apply);
+    let units = [
+        UnitCard {
+            unit: Unit::Peasants,
+            copy: 0,
+        },
+        UnitCard {
+            unit: Unit::Herbalists,
+            copy: 0,
+        },
+    ];
+    events.extend(recruited_units(&state, SAM, &units));
+    events.push(Event::SkillGained {
+        player: SAM,
+        skill: arcanum_core::Skill::MotivationTovak,
+    });
+    for _ in 0..2 {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        shared_tactic(
+            &mut events,
+            &mut rngs,
+            if picker == LEA { EarlyBird } else { Planning },
+        );
+    }
+    (events, rngs.positions())
+}
+
+/// Spec #200 (C13) : Conquête éclair, Léa (Arythea), Sam (Tovak) et Ordinateur 3 (Goldyx,
+/// Hasard) ; Léa Lève-tôt (1), Sam Planification (4), l'ordinateur Départ flamboyant (5) ; Léa a
+/// fini son tour : au tour de Sam, juste avant celui de l'ordinateur.
+fn ai_two_humans() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = seated_setup(
+        Scenario::blitz_conquest(),
+        &["Léa", "Sam", ""],
+        &[Arythea, Tovak, Goldyx],
+        vec![
+            arcanum_core::Seat::Human,
+            arcanum_core::Seat::Human,
+            ai_seat(73),
+        ],
+    );
+    for _ in 0..3 {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        let tactic = match picker {
+            LEA => EarlyBird,
+            SAM => Planning,
+            _ => GreatStart,
+        };
+        shared_tactic(&mut events, &mut rngs, tactic);
+    }
+    shared_play(&mut events, &mut rngs, |action| {
+        matches!(action, Action::EndTurn { .. })
+    });
+    (events, rngs.positions())
+}
+
+/// Spec #200 (C23) : `duel-attaque` où Sam est Ordinateur 2 (Norowas, Hasard).
+fn ai_duel() -> (Vec<Event>, RngPositions) {
+    let (mut events, rngs) = duel_attack();
+    for event in &mut events {
+        if let Event::GameStarted { config } = event {
+            config.seats = vec![arcanum_core::Seat::Human, ai_seat(74)];
+            config.player_names[1] = String::new();
+        }
+    }
+    (events, rngs)
 }
 
 fn prepared() -> Vec<Prepared> {
@@ -4287,6 +4414,55 @@ fn prepared() -> Vec<Prepared> {
                 let state = runner.state();
                 assert!(state.combat(SAM).is_some());
                 assert!(legal_actions(state, SAM).contains(&Action::EndCombat));
+            },
+        },
+        Prepared {
+            // Spec #200 : au tour de Léa ; « Finir le tour » donne le tour de l'ordinateur.
+            name: "ordinateur-solo",
+            rngs: Some(ai_solo().1),
+            events: ai_solo().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!(lea.current_player, Some(LEA));
+                assert_eq!(
+                    lea.seats[1],
+                    arcanum_core::SeatKind::Ai(arcanum_core::AiLevel::Random)
+                );
+            },
+        },
+        Prepared {
+            // Spec #200 (C16) : l'ordinateur a deux unités et une compétence.
+            name: "ordinateur-unites",
+            rngs: Some(ai_units().1),
+            events: ai_units().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.units(SAM).len(), 2);
+                assert_eq!(state.skills(SAM).len(), 1);
+            },
+        },
+        Prepared {
+            // Spec #200 (C13) : au tour de Sam, l'ordinateur ensuite.
+            name: "ordinateur-deux-humains",
+            rngs: Some(ai_two_humans().1),
+            events: ai_two_humans().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(SAM));
+                assert_eq!(state.turn_order()[2], PlayerId(2));
+            },
+        },
+        Prepared {
+            // Spec #200 (C23) : « Attaquer Ordinateur 2 » une fois Léa sur sa case.
+            name: "ordinateur-duel",
+            rngs: Some(ai_duel().1),
+            events: ai_duel().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.figure(SAM), Some(DUEL_PLAIN));
             },
         },
     ]

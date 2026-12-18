@@ -24,6 +24,11 @@ impl GameSession {
             }
             return;
         }
+        // Spec #200 (C20) : Espace vaut « Accélérer » pendant le tour de l'ordinateur.
+        if shortcut == Shortcut::RevealHand && self.ai_on_turn().is_some() {
+            self.command(Command::HurryAi);
+            return;
+        }
         // Spec #252 (C25, L4) : pendant le panneau de résultat, Entrée vaut « Continuer ».
         if self.shown_result().is_some() {
             match shortcut {

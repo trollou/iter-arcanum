@@ -17,6 +17,7 @@ fn reco_config(seed: u64, scenario: Scenario) -> GameConfig {
         heroes: vec![Hero::Norowas],
         dummy_hero: DummyHeroChoice::Random,
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

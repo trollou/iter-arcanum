@@ -95,6 +95,11 @@ pub struct ClientSession {
     scores_dir: Option<PathBuf>,
     clock: fn() -> ZonedDateTime,
     seed_source: fn() -> u64,
+    /// Spec #200 (C25, C29) : « Ordinateur 1 » à « Ordinateur 4 » dans la langue affichée, donnés
+    /// au lancement aux ordinateurs sans nom.
+    ai_names: Vec<String>,
+    /// Issue #311 : le ralenti des captures, posé sur chaque partie.
+    ai_slow_motion: f64,
     /// Change à chaque partie lancée ou chargée : l'application recadre alors le plateau de jeu.
     generation: u64,
     /// La fenêtre est en plein écran, d'après elle (C11).
@@ -153,6 +158,8 @@ impl ClientSession {
             scores_dir: None,
             clock: ZonedDateTime::now,
             seed_source: clock_seed,
+            ai_names: Vec::new(),
+            ai_slow_motion: 1.0,
             generation: 0,
             fullscreen: false,
             requests: Vec::new(),
@@ -268,6 +275,12 @@ impl ClientSession {
             }
             Command::SetAnimations(on) => {
                 self.preferences.animations = on;
+                self.apply_ai_pace();
+                self.save_preferences();
+            }
+            Command::SetAiSpeed(speed) => {
+                self.preferences.ai_speed = speed;
+                self.apply_ai_pace();
                 self.save_preferences();
             }
             Command::SetVolume(category, volume) => {
@@ -317,6 +330,14 @@ impl ClientSession {
     pub fn with_clock(mut self, clock: fn() -> ZonedDateTime) -> Self {
         self.clock = clock;
         self
+    }
+
+    /// Spec #200 (C29) : les noms par défaut des ordinateurs, dans la langue du catalogue affiché ;
+    /// redonnés à chaque changement de langue.
+    pub fn set_ai_names(&mut self, catalog: &Catalog) {
+        self.ai_names = (0..crate::MAX_PLAYERS)
+            .map(|index| crate::new_game::default_ai_name(index, catalog))
+            .collect();
     }
 
     /// Source de la graine d'une partie au hasard ; fixée par les tests.
@@ -732,6 +753,8 @@ impl ClientSession {
                 form.dummy_hero = dummy_hero(form);
             }
             Command::SetPlayerCount(count) => set_player_count(form, count),
+            Command::SetSeat(index, seat) => crate::new_game::set_seat(form, index, seat),
+            Command::SetAiLevel(index, level) => crate::new_game::set_ai_level(form, index, level),
             Command::SelectPlayer(index) if index < active_players(form).len() => {
                 form.selected_player = index;
             }
@@ -824,7 +847,8 @@ impl ClientSession {
                 return;
             }
         };
-        let config = form_config(&form, seed.unwrap_or_else(self.seed_source));
+        let mut config = form_config(&form, seed.unwrap_or_else(self.seed_source));
+        crate::new_game::name_ai_seats_with(&mut config, &self.ai_names);
         let mut game = GameSession::new(config);
         if tutorial {
             game = game.with_tutorial();
@@ -879,9 +903,36 @@ impl ClientSession {
         }
     }
 
+    /// Spec #200 (C19) : la partie en cours suit la préférence « Animations » et la vitesse de
+    /// l'ordinateur.
+    fn ai_pace(&self) -> crate::AiPace {
+        crate::AiPace {
+            animations: self.preferences.animations,
+            speed: self.preferences.ai_speed,
+        }
+    }
+
+    fn apply_ai_pace(&mut self) {
+        let pace = self.ai_pace();
+        if let Some(game) = self.game.as_mut() {
+            game.set_ai_pace(pace);
+        }
+    }
+
+    /// Issue #311 : le ralenti des captures, appliqué aussi à la cadence de l'ordinateur.
+    pub fn set_ai_slow_motion(&mut self, scale: f64) {
+        self.ai_slow_motion = scale;
+        if let Some(game) = self.game.as_mut() {
+            game.set_ai_slow_motion(scale);
+        }
+    }
+
     fn set_game(&mut self, game: GameSession) {
+        let pace = self.ai_pace();
         self.game = Some(
-            game.with_saves_dir(self.saves_dir.clone())
+            game.with_ai_pace(pace)
+                .with_ai_slow_motion(self.ai_slow_motion)
+                .with_saves_dir(self.saves_dir.clone())
                 .with_scores_dir(self.scores_dir.clone())
                 .with_clock(self.clock),
         );
@@ -933,6 +984,8 @@ fn set_player_count(form: &mut NewGameForm, count: usize) {
         form.players.push(PlayerEntry::new(hero));
     }
     form.selected_player = form.selected_player.min(count - 1);
+    // Spec #200 (L2) : il reste au moins un humain.
+    crate::new_game::keep_one_human(form);
 }
 
 fn previous(step: NewGameStep) -> NewGameStep {

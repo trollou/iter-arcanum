@@ -19,6 +19,8 @@ arcanum-audio = { path = "../arcanum-audio" }
 arcanum-core = { path = "../arcanum-core" }
 arcanum-i18n = { path = "../arcanum-i18n" }
 arcanum-persistance = { path = "../arcanum-persistance" }
+# Spec #200 : les joueurs automatiques des sièges de l'ordinateur.
+arcanum-players = { path = "../arcanum-players" }
 eframe.workspace = true
 egui.workspace = true
 egui_extras.workspace = true

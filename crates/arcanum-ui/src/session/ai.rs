@@ -1,0 +1,366 @@
+//! Spec #200 : les sièges de la session (humains ou ordinateur), la cadence des coups de
+//! l'ordinateur (C14), « Accélérer » (C20) et le retour en arrière par-dessus ses réponses (C23).
+
+use std::cell::Cell;
+use std::rc::Rc;
+
+use arcanum_core::{Action, Player, Seat};
+
+use crate::AiBanner;
+use arcanum_players::{Threaded, ai_player};
+
+use super::*;
+
+/// Spec #200 (C22) : « réfléchit… » ne s'affiche qu'après ce temps d'attente de sa réponse, pour
+/// ne pas clignoter à chaque coup d'un joueur qui répond aussitôt (le joueur aléatoire).
+const THINKING_DELAY: Duration = Duration::from_millis(300);
+
+/// Ce que la session tient pour chaque joueur.
+pub(super) enum SeatHandle {
+    Human(HumanHandle),
+    Ai,
+}
+
+/// La barrière commune aux joueurs automatiques : un seul coup de l'ordinateur passe à la fois,
+/// quand la session l'ouvre (animations du coup d'avant finies).
+#[derive(Default)]
+pub(super) struct AiGate {
+    open: Cell<bool>,
+    moved: Cell<bool>,
+}
+
+/// La moitié `Player` d'un siège automatique : il réfléchit dans son fil (`Threaded`) et ne rend
+/// son choix qu'à travers la barrière.
+struct GatedAi {
+    inner: Threaded,
+    gate: Rc<AiGate>,
+}
+
+impl Player for GatedAi {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.inner.request(view, legal_actions);
+        // Le coup demandé ne passe qu'à une image suivante : la session voit l'ordinateur décider.
+        self.gate.open.set(false);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        if !self.gate.open.get() {
+            return None;
+        }
+        let choice = self.inner.poll()?;
+        self.gate.open.set(false);
+        self.gate.moved.set(true);
+        Some(choice)
+    }
+}
+
+/// Les joueurs de la boucle, ce que la session en garde, et la barrière commune, d'après les
+/// sièges de la configuration (vides : tous humains). `resume_point` : 0 pour une partie neuve,
+/// la taille du journal à la reprise.
+pub(super) fn seats_for(
+    config: Option<&GameConfig>,
+    resume_point: u64,
+) -> (Vec<Box<dyn Player>>, Vec<SeatHandle>, Rc<AiGate>) {
+    let gate = Rc::new(AiGate::default());
+    let count = config.map_or(1, |config| config.heroes.len().max(1));
+    let (players, handles) = (0..count)
+        .map(|index| {
+            let seat = config
+                .and_then(|config| config.seats.get(index))
+                .copied()
+                .unwrap_or_default();
+            match seat {
+                Seat::Human => {
+                    let (player, human) = human_player();
+                    (
+                        Box::new(player) as Box<dyn Player>,
+                        SeatHandle::Human(human),
+                    )
+                }
+                Seat::Ai(ai) => (
+                    Box::new(GatedAi {
+                        inner: Threaded::new(ai_player(&ai, resume_point)),
+                        gate: Rc::clone(&gate),
+                    }) as Box<dyn Player>,
+                    SeatHandle::Ai,
+                ),
+            }
+        })
+        .unzip();
+    (players, handles, gate)
+}
+
+impl GameSession {
+    pub(super) fn is_human(&self, player: PlayerId) -> bool {
+        matches!(
+            self.seats.get(usize::from(player.0)),
+            Some(SeatHandle::Human(_))
+        )
+    }
+
+    pub(super) fn human_count(&self) -> usize {
+        self.seats
+            .iter()
+            .filter(|seat| matches!(seat, SeatHandle::Human(_)))
+            .count()
+    }
+
+    pub(super) fn has_ai(&self) -> bool {
+        self.seats.iter().any(|seat| matches!(seat, SeatHandle::Ai))
+    }
+
+    /// La poignée humaine du joueur `player`.
+    pub(super) fn human_of(&self, player: PlayerId) -> Option<&HumanHandle> {
+        match self.seats.get(usize::from(player.0)) {
+            Some(SeatHandle::Human(human)) => Some(human),
+            _ => None,
+        }
+    }
+
+    /// Le joueur qui doit décider, s'il est un ordinateur.
+    pub(super) fn deciding_ai(&self) -> Option<PlayerId> {
+        pending_decision(self.runner.state())
+            .map(|decision| decision.player)
+            .filter(|&player| !self.is_human(player))
+    }
+
+    /// L'ordinateur dont c'est le tour, partie en cours.
+    pub(super) fn ai_on_turn(&self) -> Option<PlayerId> {
+        if !self.has_ai() || self.phase != Phase::Playing {
+            return None;
+        }
+        self.runner
+            .log()
+            .entries()
+            .iter()
+            .rev()
+            .find_map(|entry| match entry.event {
+                Event::TurnStarted { player, .. } => Some(Some(player)),
+                Event::TurnEnded { .. } => Some(None),
+                _ => None,
+            })
+            .flatten()
+            .filter(|&player| !self.is_human(player))
+    }
+
+    /// Retient le joueur humain qui décide : l'écran reste sur lui pendant les décisions de
+    /// l'ordinateur (C11).
+    pub(super) fn note_screen_human(&mut self) {
+        if let Some(decision) = pending_decision(self.runner.state())
+            && self.is_human(decision.player)
+        {
+            self.last_human = decision.player;
+        }
+    }
+
+    /// Avant une image de la boucle : la barrière s'ouvre si les animations du coup d'avant
+    /// sont finies, et le côté public de l'ordinateur qui va jouer est relevé (C15 à C18) ;
+    /// « Accélérer » tombe à la fin du tour accéléré.
+    pub(super) fn before_ai_frame(&mut self) {
+        if self.hurried.is_some() && self.hurried != self.ai_on_turn() {
+            self.hurried = None;
+        }
+        if self.ai_hold.is_zero() {
+            self.ai_gate.open.set(true);
+            let viewer = self.screen_player();
+            self.ai_before = self.deciding_ai().and_then(|ai| {
+                view(self.runner.state(), viewer)
+                    .opponents
+                    .into_iter()
+                    .find(|opponent| opponent.player == ai)
+            });
+        }
+    }
+
+    /// Après une image : le coup de l'ordinateur qui vient d'être joué, à animer.
+    pub(super) fn after_ai_frame(&mut self) {
+        if self.ai_gate.moved.take() {
+            self.ai_waiting = Duration::ZERO;
+            self.ai_moved = true;
+        }
+        if self.phase != Phase::Playing {
+            self.ai_hold = Duration::ZERO;
+            self.hurried = None;
+        }
+        self.note_screen_human();
+    }
+
+    /// Après le relevé du trajet et des ennemis vaincus : les animations du coup que
+    /// l'ordinateur vient de jouer, et le temps que son coup suivant attend (C14 à C20).
+    /// `departure_before` : le numéro du dernier départ des ennemis avant l'image.
+    pub(super) fn record_ai_move(&mut self, departure_before: Option<u64>) {
+        if !std::mem::take(&mut self.ai_moved) {
+            return;
+        }
+        let before = self.ai_before.take();
+        let departure = self
+            .departure
+            .last()
+            .map(|(id, enemies)| (id, enemies.len()))
+            .filter(|(id, _)| Some(*id) != departure_before);
+        let quiet = self.hurried.is_some() || self.phase != Phase::Playing;
+        if quiet {
+            // C20 : accéléré, ni trajet ni départ animé.
+            self.ai_quiet_departure = departure.map(|(id, _)| id);
+            self.ai_hold = Duration::ZERO;
+            return;
+        }
+        let Some(before) = before else {
+            self.ai_hold = Duration::ZERO;
+            return;
+        };
+        let mover = before.player;
+        let viewer = self.screen_player();
+        let Some(after) = view(self.runner.state(), viewer)
+            .opponents
+            .into_iter()
+            .find(|opponent| opponent.player == mover)
+        else {
+            self.ai_hold = Duration::ZERO;
+            return;
+        };
+        let path = self.last_decision_walk(mover);
+        let animations = crate::ai_move_animations(
+            &before,
+            &after,
+            path.len().saturating_sub(1),
+            departure.map_or(0, |(_, count)| count),
+            self.ai_pace,
+        );
+        self.ai_hold = crate::ai_animations_end(&animations).mul_f64(self.ai_slow_motion);
+        if animations.is_empty() {
+            return;
+        }
+        let walk = (path.len() > 1).then(|| {
+            self.walk_count += 1;
+            self.walk = Some((self.walk_count, path));
+            self.walk_count
+        });
+        self.ai_move_count += 1;
+        self.ai_move = Some(crate::AiMoveRecord {
+            id: self.ai_move_count,
+            player: mover,
+            animations,
+            walk,
+            departure: departure.map(|(id, _)| id),
+            factor: self.ai_pace.factor(),
+        });
+    }
+
+    /// Le trajet de la figurine de `mover` pendant la dernière décision, de sa case de départ à
+    /// sa case d'arrivée (vide sans déplacement).
+    fn last_decision_walk(&self, mover: PlayerId) -> Vec<Hex> {
+        let entries = self.runner.log().entries();
+        let Some(last) = entries.last().map(|entry| entry.decision) else {
+            return Vec::new();
+        };
+        let mut path = Vec::new();
+        for entry in entries.iter().filter(|entry| entry.decision == last) {
+            if let Event::HeroMoved {
+                player, from, to, ..
+            } = entry.event
+                && player == mover
+            {
+                if path.is_empty() {
+                    path.push(from);
+                }
+                path.push(to);
+            }
+        }
+        path
+    }
+
+    /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
+    pub fn with_ai_pace(mut self, pace: crate::AiPace) -> Self {
+        self.set_ai_pace(pace);
+        self
+    }
+
+    /// Spec #200 (C19) : change la préférence « Animations » ou la vitesse de l'ordinateur.
+    pub fn set_ai_pace(&mut self, pace: crate::AiPace) {
+        self.ai_pace = pace;
+    }
+
+    /// Issue #311 : la cadence de l'ordinateur ralentie comme le dessin de ses animations
+    /// (`ARCANUM_ANIMATION_SCALE`, captures sous Xvfb).
+    pub fn with_ai_slow_motion(mut self, scale: f64) -> Self {
+        self.set_ai_slow_motion(scale);
+        self
+    }
+
+    pub fn set_ai_slow_motion(&mut self, scale: f64) {
+        self.ai_slow_motion = scale;
+    }
+
+    /// Spec #200 (C15 à C19) : les animations du dernier coup animé de l'ordinateur.
+    pub fn ai_move(&self) -> Option<&crate::AiMoveRecord> {
+        self.ai_move.as_ref()
+    }
+
+    /// Spec #200 (C14) : le temps qui reste avant que l'ordinateur joue son coup suivant, pour
+    /// laisser finir les animations du précédent.
+    pub fn ai_hold(&self) -> Duration {
+        self.ai_hold
+    }
+
+    /// Le temps passé depuis l'image précédente, pour les animations de l'ordinateur et son
+    /// attente (C22).
+    pub(super) fn advance_ai_time(&mut self, elapsed: Duration) {
+        if self.ai_hold.is_zero() && self.deciding_ai().is_some() {
+            self.ai_waiting += elapsed;
+        }
+        self.ai_hold = self.ai_hold.saturating_sub(elapsed);
+    }
+
+    /// Spec #200 (C20, C22) : la barre d'action pendant une décision de l'ordinateur.
+    pub(super) fn ai_banner(&self, view: &PlayerView, catalog: &Catalog) -> Option<AiBanner> {
+        let deciding = self.deciding_ai().filter(|_| self.phase == Phase::Playing);
+        let on_turn = self.ai_on_turn();
+        if deciding.is_none() && on_turn.is_none() {
+            return None;
+        }
+        let thinking = deciding
+            .filter(|_| self.ai_hold.is_zero() && self.ai_waiting >= THINKING_DELAY)
+            .map(|ai| catalog.format("ai.thinking", &[("name", &display_name(view, ai, catalog))]));
+        let hurry = on_turn.map(|_| Button {
+            label: catalog.text("ai.hurry"),
+            command: Command::HurryAi,
+            shortcut: shortcut_label(Shortcut::RevealHand, catalog),
+        });
+        (thinking.is_some() || hurry.is_some()).then_some(AiBanner { thinking, hurry })
+    }
+
+    /// C20 : « Accélérer » pendant le tour de l'ordinateur.
+    pub(super) fn hurry_ai(&mut self) {
+        if let Some(player) = self.ai_on_turn() {
+            self.hurried = Some(player);
+            self.ai_hold = Duration::ZERO;
+        }
+    }
+
+    /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté : l'ordinateur dont c'est
+    /// le tour, sinon le joueur de l'écran.
+    pub fn shown_player(&self) -> PlayerId {
+        self.ai_on_turn().unwrap_or_else(|| self.screen_player())
+    }
+
+    /// C23 (MKUE p. 5, *Reverting*) : avec un ordinateur, le retour en arrière n'est possible que
+    /// pendant la décision d'un humain, et seulement sur une décision humaine : jamais sur celle
+    /// de l'ordinateur.
+    pub(super) fn ai_undo_status(&self, status: UndoStatus) -> UndoStatus {
+        if !self.has_ai() || status != UndoStatus::Possible {
+            return status;
+        }
+        let human_decides = self.deciding_ai().is_none();
+        let human_last = self
+            .runner
+            .undo_deciders()
+            .first()
+            .is_some_and(|&player| self.is_human(player));
+        if human_decides && human_last {
+            UndoStatus::Possible
+        } else {
+            UndoStatus::NothingSinceTurnStart
+        }
+    }
+}

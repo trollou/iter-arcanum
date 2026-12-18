@@ -28,6 +28,18 @@ pub struct Preferences {
     /// Spec #5 : les animations du plateau permises ; absent d'un fichier plus ancien, vrai (C12).
     #[serde(default = "animations_on")]
     pub animations: bool,
+    /// Spec #200 : la vitesse des animations des coups de l'ordinateur ; absente, Normale.
+    #[serde(default)]
+    pub ai_speed: AiSpeed,
+}
+
+/// Spec #200 (D5) : la vitesse de l'ordinateur, un facteur sur la durée de ses animations.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub enum AiSpeed {
+    Slow,
+    #[default]
+    Normal,
+    Fast,
 }
 
 fn animations_on() -> bool {
@@ -41,6 +53,7 @@ impl Default for Preferences {
             fullscreen_at_launch: false,
             volumes: Volumes::default(),
             animations: animations_on(),
+            ai_speed: AiSpeed::default(),
         }
     }
 }

@@ -135,6 +135,7 @@ fn table() -> Vec<(PlayerEvent, Option<Cue>)> {
                     heroes: vec![Hero::Arythea],
                     dummy_hero: Default::default(),
                     player_names: Vec::new(),
+                    seats: Vec::new(),
                 },
             },
             Some(Cue::Rooster),

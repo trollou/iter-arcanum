@@ -59,6 +59,67 @@ pub(super) fn card_frame() -> Frame {
         .inner_margin(CARD_MARGIN)
 }
 
+/// Dos d'une carte (spec #21, Q1 : brun, comme le deck du fantôme).
+pub(super) const CARD_BACK: Color32 = Color32::from_rgb(0x6B, 0x4A, 0x2B);
+
+/// Le fond, le liseré d'or et le cadre intérieur d'un dos de carte (Mathieu, 2026-12-18 : le
+/// logo du jeu au centre).
+const BACK_DARK: Color32 = Color32::from_rgb(0x3A, 0x26, 0x16);
+const BACK_GOLD: Color32 = Color32::from_rgb(0xD9, 0xA5, 0x3A);
+
+/// Spec #200 (C12) : un dos de carte de la main masquée, à la taille d'une carte posée.
+fn card_back(app: &mut IterArcanumApp, ui: &mut egui::Ui) {
+    let (rect, _) = ui.allocate_exact_size(card_content_size(), Sense::hover());
+    let painter = ui.painter().clone();
+    app.paint_card_back(ui.ctx(), &painter, rect);
+}
+
+impl IterArcanumApp {
+    /// Un dos de carte dans `rect` : cuir brun (le deck du fantôme, spec #21), double liseré
+    /// d'or, et le logo du jeu au centre (l'icône `icon/iter-arcanum.svg`, spec 004).
+    pub(super) fn paint_card_back(
+        &mut self,
+        ctx: &egui::Context,
+        painter: &egui::Painter,
+        rect: Rect,
+    ) {
+        let radius = (rect.width() * 0.04).clamp(3.0, 6.0);
+        painter.rect_filled(rect, radius, CARD_BACK);
+        // Une ombre vers les bords : le centre, où est le logo, reste plus clair.
+        let inset = (rect.width() * 0.06).max(2.0);
+        painter.rect_stroke(
+            rect.shrink(inset * 0.5),
+            radius,
+            Stroke::new(inset, BACK_DARK.gamma_multiply(0.6)),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            rect,
+            radius,
+            Stroke::new((rect.width() * 0.015).max(1.0), BACK_GOLD),
+            egui::StrokeKind::Inside,
+        );
+        painter.rect_stroke(
+            rect.shrink(inset * 1.3),
+            radius * 0.7,
+            Stroke::new(
+                (rect.width() * 0.008).max(0.5),
+                BACK_GOLD.gamma_multiply(0.8),
+            ),
+            egui::StrokeKind::Inside,
+        );
+        let side = rect.width().min(rect.height()) * 0.55;
+        let logo = Rect::from_center_size(rect.center(), Vec2::splat(side));
+        let pixels_per_point = ctx.pixels_per_point();
+        let image = crate::ImageId::new("icon", "iter-arcanum");
+        if let crate::ImagePaint::Texture(texture) =
+            self.paint_in(ctx, image, BACK_GOLD, logo, pixels_per_point)
+        {
+            painter.image(texture, logo, super::full_uv(), Color32::WHITE);
+        }
+    }
+}
+
 /// Taille du contenu d'une carte, cadre déduit.
 pub(super) fn card_content_size() -> Vec2 {
     vec2(CARD_WIDTH, CARD_HEIGHT) - Vec2::splat(2.0 * (CARD_MARGIN + CARD_STROKE))
@@ -91,6 +152,8 @@ impl IterArcanumApp {
             .combat_screen(&self.catalog)
             .and_then(|combat| combat.units_excluded);
         let mut clicked = None;
+        // Spec #200 : les places relevées à cette image pour les animations de l'ordinateur.
+        self.ai_targets = super::ai_moves::AiTargets::default();
         // Spec 051 : la section Compétences garde sa largeur, Unités et Main se partagent le reste.
         // Une section Unités vide ne prend que la place de son titre (spec 073).
         let units_width = if screen.units.units.is_empty() {
@@ -101,6 +164,10 @@ impl IterArcanumApp {
         // Spec #192 : le bandeau de passage prend la place d'une main de cinq cartes.
         let hand_cards = if screen.hand_over.is_some() {
             HAND_OVER_CARDS
+        } else if let Some(count) = screen.hidden_hand {
+            // Spec #200 (C12) : la main masquée de l'ordinateur, en dos de carte ; vide, la place
+            // d'une carte, pour que le panneau ne change pas de taille.
+            count.max(1)
         } else {
             screen.hand.len()
         };
@@ -134,6 +201,7 @@ impl IterArcanumApp {
                                 Rect::from_min_size(ui.max_rect().min, card_content_size()),
                             );
                             let rect = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                            app.ai_targets.units.push(rect);
                             let command = app.unit_tile(ui, &units[i]);
                             // Spec #277 (C28) : l'unité visée par le bouton d'assignation survolé.
                             if app.damage_hover == Some(units[i].card) {
@@ -159,6 +227,20 @@ impl IterArcanumApp {
                 self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                 if let Some(hand_over) = &screen.hand_over {
                     clicked = self.hand_over(ui, hand_over).or(clicked);
+                } else if screen.hidden_hand == Some(0) {
+                    // La place de la main vide : d'où part sa dernière carte jouée.
+                    let (place, _) = ui.allocate_exact_size(
+                        vec2(card_content_size().x, CARD_HEIGHT),
+                        Sense::hover(),
+                    );
+                    self.ai_targets.hidden_hand.push(place);
+                } else if let Some(count) = screen.hidden_hand {
+                    self.fan_row(ui, "hidden_hand_row", count, widths[1], |app, ui, _| {
+                        let place = Rect::from_min_size(ui.max_rect().min, card_content_size());
+                        app.ai_targets.hidden_hand.push(place);
+                        card_back(app, ui);
+                        None
+                    });
                 } else if let Some(empty) = &screen.hand_empty {
                     ui.weak(empty);
                 } else {
@@ -682,6 +764,9 @@ impl IterArcanumApp {
                             self.effect_buttons(ui, &line.options)
                         });
                         clicked = response.inner.or(clicked);
+                        self.ai_targets
+                            .skills
+                            .push((line.skill, response.response.rect));
                         // Spec #68 : le texte de la compétence, repères et couleurs dessinés.
                         let catalog = &self.catalog;
                         response.response.on_hover_ui(|ui| {
@@ -867,6 +952,22 @@ impl IterArcanumApp {
                     add(ui);
                 });
         };
+        // Spec #200 (C20, C22) : « Ordinateur 2 réfléchit… » et « Accélérer » (Espace).
+        if let Some(ai) = &screen.ai_banner {
+            banner(ui, &mut |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    if let Some(thinking) = &ai.thinking {
+                        ui.label(thinking);
+                    }
+                    if let Some(hurry) = &ai.hurry
+                        && shortcut_button(ui, &hurry.label, hurry.shortcut.as_deref(), catalog)
+                            .clicked()
+                    {
+                        clicked = Some(hurry.command);
+                    }
+                });
+            });
+        }
         for prompt in [
             &screen.boost_prompt,
             &screen.discard_prompt,

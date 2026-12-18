@@ -30,6 +30,7 @@ pub fn apply_theme(ctx: &egui::Context) {
 type Thumbnails = BTreeMap<Illustration, SizedTexture>;
 
 mod action_bar;
+mod ai_moves;
 mod board;
 mod bottom_panel;
 mod combat;
@@ -112,10 +113,17 @@ pub struct IterArcanumApp {
     /// Spec #277 (C31) : les cartes de la main déjà vues, et les Blessures en vol vers elle.
     hand_seen: Vec<arcanum_core::CardId>,
     wound_flights: Vec<crate::CardFlight>,
+    /// Spec #200 (C15 à C19) : les places des animations de l'ordinateur à cette image, le
+    /// dernier coup animé vu et l'instant où ses animations ont commencé, et le facteur de durée
+    /// du vol de carte en cours.
+    ai_targets: ai_moves::AiTargets,
+    ai_move_start: Option<(u64, f64)>,
+    flight_scale: f64,
 }
 
 impl IterArcanumApp {
-    pub fn new(client: ClientSession, catalog: Catalog, images_dir: Option<PathBuf>) -> Self {
+    pub fn new(mut client: ClientSession, catalog: Catalog, images_dir: Option<PathBuf>) -> Self {
+        client.set_ai_names(&catalog);
         let illustrations = images_dir
             .as_deref()
             .map(IllustrationIndex::load)
@@ -151,12 +159,17 @@ impl IterArcanumApp {
             struck_seen: (Vec::new(), f64::NEG_INFINITY),
             hand_seen: Vec::new(),
             wound_flights: Vec::new(),
+            ai_targets: ai_moves::AiTargets::default(),
+            ai_move_start: None,
+            flight_scale: 1.0,
         }
     }
 
     /// Issue #50 : les animations du plateau ralenties de ce facteur (`ARCANUM_ANIMATION_SCALE`).
     pub fn with_animation_scale(mut self, scale: f64) -> Self {
         self.animation_scale = scale;
+        // Issue #311 : la cadence de l'ordinateur suit le même ralenti.
+        self.client.set_ai_slow_motion(scale);
         self
     }
 
@@ -269,6 +282,19 @@ impl IterArcanumApp {
         rect: Rect,
         pixels_per_point: f32,
     ) -> ImagePaint {
+        let ctx = ui.ctx().clone();
+        self.paint_in(&ctx, image, fallback, rect, pixels_per_point)
+    }
+
+    /// `paint_of`, depuis le contexte seul (dessin par-dessus l'écran, hors d'un `Ui`).
+    fn paint_in(
+        &mut self,
+        ctx: &egui::Context,
+        image: ImageId,
+        fallback: Color32,
+        rect: Rect,
+        pixels_per_point: f32,
+    ) -> ImagePaint {
         let Some(images_dir) = &self.images_dir else {
             return ImagePaint::Fallback(fallback);
         };
@@ -276,10 +302,7 @@ impl IterArcanumApp {
         let uri = image_uri(&path);
         let height = svg_size(rect.height() * pixels_per_point);
         let load =
-            match ui
-                .ctx()
-                .try_load_texture(&uri, TextureOptions::LINEAR, SizeHint::Height(height))
-            {
+            match ctx.try_load_texture(&uri, TextureOptions::LINEAR, SizeHint::Height(height)) {
                 Ok(TexturePoll::Ready { texture }) => ImageLoad::Ready(texture.id),
                 Ok(TexturePoll::Pending { .. }) => ImageLoad::Pending,
                 Err(error) => ImageLoad::Failed(error.to_string()),
@@ -399,6 +422,7 @@ impl eframe::App for IterArcanumApp {
                 // Spec 080 : le catalogue de la langue choisie, et le titre de la fenêtre.
                 WindowRequest::Language(language) => {
                     self.catalog = catalog_or_empty(&self.assets_candidates, &language);
+                    self.client.set_ai_names(&self.catalog);
                     ctx.send_viewport_cmd(egui::ViewportCommand::Title(
                         self.catalog.text("app.title"),
                     ));
@@ -534,6 +558,7 @@ impl IterArcanumApp {
             self.primary_guard = None;
             self.choice_overlay(&ctx, central, &game_screen);
         }
+        self.paint_ai_move(&ctx, &game_screen);
         self.windows(&ctx);
         if let Some(bubble) = &bubble {
             let animations = self.client.preferences().animations;

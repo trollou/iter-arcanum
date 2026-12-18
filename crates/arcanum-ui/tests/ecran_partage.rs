@@ -48,6 +48,7 @@ fn config(names: &[&str], heroes: &[Hero]) -> GameConfig {
     GameConfig {
         heroes: heroes.to_vec(),
         player_names: names.iter().map(|name| name.to_string()).collect(),
+        seats: Vec::new(),
         ..GameConfig::solo(7, Scenario::first_reconnaissance(), Arythea)
     }
 }
@@ -448,7 +449,7 @@ fn form_with(names: &[&str], heroes: &[Hero]) -> NewGameForm {
             .zip(heroes)
             .map(|(name, hero)| PlayerEntry {
                 name: name.to_string(),
-                hero: *hero,
+                ..PlayerEntry::new(*hero)
             })
             .collect(),
         tutorial: false,
@@ -718,6 +719,7 @@ fn new_game_keeps_the_cooperative_assault_option() {
     let config = |scenario: Scenario| GameConfig {
         heroes: vec![Arythea, Tovak],
         player_names: vec!["Léa".into(), "Sam".into()],
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, Arythea)
     };
     let without = arcanum_ui::form_of(&config(Scenario::blitz_conquest()));

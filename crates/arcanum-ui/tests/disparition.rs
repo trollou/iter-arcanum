@@ -304,6 +304,7 @@ fn board_at(
             departure: Some(BoardDeparture {
                 enemies,
                 started: STARTED,
+                seconds: arcanum_ui::DEPARTURE_SECONDS,
             }),
             animations,
             ..board_input(view, &[], camera(), area(), None)
@@ -413,6 +414,7 @@ fn departure_requests_repaints_until_done() {
         departure: Some(BoardDeparture {
             enemies: &enemies,
             started: STARTED,
+            seconds: arcanum_ui::DEPARTURE_SECONDS,
         }),
         ..board_input(&view, &[], camera(), area(), None)
     };
@@ -440,10 +442,13 @@ fn no_board_animation_when_disabled() {
                 walk: Some(HeroWalk {
                     path: &path,
                     started: STARTED,
+                    walker: arcanum_core::PlayerId::SOLO,
+                    step_seconds: arcanum_ui::WALK_STEP_SECONDS,
                 }),
                 departure: Some(BoardDeparture {
                     enemies: &enemies,
                     started: STARTED,
+                    seconds: arcanum_ui::DEPARTURE_SECONDS,
                 }),
                 animations,
                 ..board_input(&view, &[], camera(), area(), None)
@@ -468,6 +473,7 @@ fn no_board_animation_when_disabled() {
             departure: Some(BoardDeparture {
                 enemies: &enemies,
                 started: STARTED,
+                seconds: arcanum_ui::DEPARTURE_SECONDS,
             }),
             animations: false,
             ..board_input(&view, &[], camera(), area(), None)
@@ -548,6 +554,7 @@ fn departing_city_defender_starts_where_it_stood() {
                 departure: Some(BoardDeparture {
                     enemies,
                     started: STARTED,
+                    seconds: arcanum_ui::DEPARTURE_SECONDS,
                 }),
                 animations: true,
                 ..board_input(seen, &[], camera, area(), None)

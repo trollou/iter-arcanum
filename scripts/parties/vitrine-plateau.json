@@ -80,7 +80,8 @@
               "Arythea"
             ],
             "dummy_hero": "Random",
-            "player_names": []
+            "player_names": [],
+            "seats": []
           }
         }
       }

@@ -66,6 +66,7 @@ fn edge_session(saves_dir: Option<PathBuf>) -> GameSession {
         heroes: vec![Hero::Arythea],
         dummy_hero: Default::default(),
         player_names: Vec::new(),
+        seats: Vec::new(),
     };
     let hand = [
         card(BasicAction::March, 1),

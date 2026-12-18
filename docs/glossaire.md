@@ -18,6 +18,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Flip (a Tactic card) face down | Retourner (une tactique) | `TacticState::flipped` (spec 060) |
 | Round Order (token) | Ordre du tour | `GameState::round_order` (spec 061), `GameState::turn_order` à plusieurs (spec #191) |
 | Dummy player's turn | Tour du fantôme | `Event::DummyTurnPlayed` (spec 061) |
+| — (jeu vidéo) | Siège : humain ou ordinateur | `Seat::Human` / `Seat::Ai(AiSeat)` dans `GameConfig::seats`, `SeatKind` dans la vue (spec #200) |
+| — | Ordinateur (joueur automatique), « Ordinateur n » par défaut | `arcanum-players`, `ai_player` (spec #200) |
+| — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
+| — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
+| — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |

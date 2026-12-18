@@ -31,6 +31,11 @@ AdvancedAction:
 AdvancedActionSet:
   - All
   - FirstSixteen
+AiLevel:
+  - Random
+AiSeat:
+  level: AiLevel
+  seed: u64
 Artifact:
   - BannerOfGlory
   - BannerOfFear
@@ -974,6 +979,7 @@ GameConfig:
   heroes: Vec<Hero>
   dummy_hero: DummyHeroChoice
   player_names: Vec<str>
+  seats: Vec<Seat>
 GameEndReason:
   - CityRevealed
   - LastRound
@@ -1088,6 +1094,9 @@ ScenarioId:
   - FullConquest
   - FullCooperation
   - BlitzCooperation
+Seat:
+  - Human
+  - Ai: AiSeat
 SidewaysEffect:
   - Move
   - Influence

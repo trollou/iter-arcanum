@@ -4,7 +4,7 @@
 use std::fs;
 
 use arcanum_persistance::preferences::{
-    PREFERENCES_FILE, Preferences, PreferencesError, Volumes, load, save,
+    AiSpeed, PREFERENCES_FILE, Preferences, PreferencesError, Volumes, load, save,
 };
 use log::Level;
 
@@ -243,4 +243,23 @@ fn failed_rename_leaves_no_temp_file() {
         "le renommage aurait dû échouer"
     );
     assert!(!path.with_extension("json.tmp").exists());
+}
+
+#[test]
+fn ai_speed_preference() {
+    // Spec #200, C28 : la vitesse de l'ordinateur s'enregistre ; absente d'un fichier plus ancien,
+    // Normale.
+    assert_eq!(Preferences::default().ai_speed, AiSpeed::Normal);
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(PREFERENCES_FILE);
+    fs::write(&path, r#"{"version": 1, "animations": false}"#).expect("fichier");
+    assert_eq!(load(&path).expect("lecture").ai_speed, AiSpeed::Normal);
+    for speed in [AiSpeed::Slow, AiSpeed::Fast, AiSpeed::Normal] {
+        let preferences = Preferences {
+            ai_speed: speed,
+            ..Preferences::default()
+        };
+        save(&path, &preferences).expect("écriture");
+        assert_eq!(load(&path).expect("lecture").ai_speed, speed);
+    }
 }

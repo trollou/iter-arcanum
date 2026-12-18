@@ -28,6 +28,7 @@ fn config(seed: u64) -> GameConfig {
         heroes: vec![Hero::Tovak],
         dummy_hero: DummyHeroChoice::Hero(Hero::Goldyx),
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

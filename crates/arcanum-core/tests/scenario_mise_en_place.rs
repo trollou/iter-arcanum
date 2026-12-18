@@ -55,6 +55,7 @@ fn config(seed: u64, scenario: Scenario) -> GameConfig {
         heroes: vec![Hero::Tovak],
         dummy_hero: Default::default(),
         player_names: Vec::new(),
+        seats: Vec::new(),
     }
 }
 

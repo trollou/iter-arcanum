@@ -10,10 +10,10 @@ use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, PROVOKE_STROKE, TILE_STROKE, full_uv};
 use crate::{
     BOARD_BACKGROUND, BOARD_TILT, BoardAction, BoardActionKind, BoardCamera, BoardDeparture,
-    BoardInput, BoardMovement, BoardScreen, CameraBounds, Command, ExploreGhost, GameScreen,
-    HeroWalk, HexDrawing, ImagePaint, MoveMark, Overlay, OverlayKind, RuinPip, RuinTokenMark,
-    animation_repaint, animation_time, board_action_image, board_animated, board_screen,
-    enemy_color, night_veil,
+    BoardInput, BoardMovement, BoardScreen, CameraBounds, Command, DEPARTURE_SECONDS, ExploreGhost,
+    GameScreen, HeroWalk, HexDrawing, ImagePaint, MoveMark, Overlay, OverlayKind, RuinPip,
+    RuinTokenMark, WALK_STEP_SECONDS, animation_repaint, animation_time, board_action_image,
+    board_animated, board_screen, enemy_color, night_veil,
 };
 use arcanum_core::{EXPLORE_COST, MapShape};
 
@@ -164,26 +164,75 @@ impl IterArcanumApp {
         // Essai d'animation (spec 075, Q6) : le temps d'egui, et le début du dernier glissement.
         // Issue #50 : ralenti au besoin, pour capturer les animations sous Xvfb.
         let time = animation_time(ui.input(|input| input.time), self.animation_scale);
+        // Spec #200 (C16, C18) : la case de la figurine de l'ordinateur, d'où volent ses gains et
+        // ses Blessures.
+        self.ai_targets.figure = game
+            .ai_move()
+            .and_then(|record| {
+                view.opponents
+                    .iter()
+                    .find(|opponent| opponent.player == record.player)
+            })
+            .and_then(|opponent| opponent.figure)
+            .map(|hex| camera.to_screen(area, crate::hex_center(hex)));
+        // Spec #200 (C15, C17, C19) : le trajet et le départ des ennemis d'un coup de
+        // l'ordinateur commencent après ses animations d'avant, à sa vitesse.
+        let ai_move = game.ai_move();
+        let ai_delay = |id: u64,
+                        of: fn(&crate::AiMoveRecord) -> Option<u64>,
+                        kind: fn(&crate::AiAnimationKind) -> bool| {
+            ai_move
+                .filter(|record| of(record) == Some(id))
+                .map(|record| {
+                    let delay = record
+                        .animations
+                        .iter()
+                        .find(|animation| kind(&animation.kind))
+                        .map_or(0.0, |animation| animation.delay.as_secs_f64());
+                    (delay, record.factor, record.player)
+                })
+        };
         let walk = game.last_walk().map(|(id, path)| {
+            let ai = ai_delay(
+                id,
+                |record| record.walk,
+                |kind| matches!(kind, crate::AiAnimationKind::Walk { .. }),
+            );
             let started = match self.walk_start {
                 Some((known, started)) if known == id => started,
                 _ => {
-                    self.walk_start = Some((id, time));
-                    time
+                    let started = time + ai.map_or(0.0, |(delay, _, _)| delay);
+                    self.walk_start = Some((id, started));
+                    started
                 }
             };
-            HeroWalk { path, started }
+            HeroWalk {
+                path,
+                started,
+                walker: ai.map_or(view.player, |(_, _, player)| player),
+                step_seconds: WALK_STEP_SECONDS * ai.map_or(1.0, |(_, factor, _)| factor),
+            }
         });
         // Spec #5 : l'effacement commence à la première image du plateau après le combat.
         let departure = game.last_departure().map(|(id, enemies)| {
+            let ai = ai_delay(
+                id,
+                |record| record.departure,
+                |kind| matches!(kind, crate::AiAnimationKind::EnemiesDepart),
+            );
             let started = match self.departure_start {
                 Some((known, started)) if known == id => started,
                 _ => {
-                    self.departure_start = Some((id, time));
-                    time
+                    let started = time + ai.map_or(0.0, |(delay, _, _)| delay);
+                    self.departure_start = Some((id, started));
+                    started
                 }
             };
-            BoardDeparture { enemies, started }
+            BoardDeparture {
+                enemies,
+                started,
+                seconds: DEPARTURE_SECONDS * ai.map_or(1.0, |(_, factor, _)| factor),
+            }
         });
         let animations = self.client.preferences().animations;
         let site_anchor = game_screen

@@ -157,6 +157,7 @@ fn config(scenario: Scenario, players: usize) -> GameConfig {
             .iter()
             .map(|name| name.to_string())
             .collect(),
+        seats: Vec::new(),
         ..GameConfig::solo(7, scenario, Arythea)
     }
 }

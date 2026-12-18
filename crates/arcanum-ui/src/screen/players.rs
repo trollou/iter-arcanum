@@ -1,6 +1,6 @@
 //! Spec #192 : les joueurs d'une partie, lus dans la vue : nom affiché, héros, partie à plusieurs.
 
-use arcanum_core::{Hero, PlayerId, PlayerView};
+use arcanum_core::{AiLevel, Hero, PlayerId, PlayerView, SeatKind};
 use arcanum_i18n::Catalog;
 
 /// Spec #192 : la partie a plusieurs joueurs humains.
@@ -8,14 +8,25 @@ pub(crate) fn several(view: &PlayerView) -> bool {
     view.turn_order.len() > 1
 }
 
-/// Spec #192 (L4) : le nom saisi, ou « Joueur n » (sa place) s'il est vide.
+/// Spec #200 : le niveau du joueur, s'il est un ordinateur.
+pub(crate) fn ai_level(view: &PlayerView, player: PlayerId) -> Option<AiLevel> {
+    match view.seats.get(usize::from(player.0)) {
+        Some(SeatKind::Ai(level)) => Some(*level),
+        _ => None,
+    }
+}
+
+/// Spec #192 (L4) : le nom saisi, ou « Joueur n » (sa place) s'il est vide ; spec #200 (C25) :
+/// « Ordinateur n » pour un ordinateur.
 pub(crate) fn display_name(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> String {
     let name = player_name(view, player).trim();
     if name.is_empty() {
-        catalog.format(
-            "player.default_name",
-            &[("n", &(usize::from(player.0) + 1).to_string())],
-        )
+        let key = if ai_level(view, player).is_some() {
+            "player.default_ai_name"
+        } else {
+            "player.default_name"
+        };
+        catalog.format(key, &[("n", &(usize::from(player.0) + 1).to_string())])
     } else {
         name.to_string()
     }

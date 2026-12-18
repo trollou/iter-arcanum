@@ -2,8 +2,8 @@
 //! avec la liste à gauche et la fiche à droite, calculé sans egui.
 
 use arcanum_core::{
-    BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule, GameConfig, Hero,
-    PlayerCount, Scenario, ScenarioId,
+    AiLevel, AiSeat, BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule,
+    GameConfig, Hero, PlayerCount, Scenario, ScenarioId, Seat,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -45,20 +45,163 @@ pub const MAX_PLAYERS: usize = 4;
 /// Spec #192 (C10) : un nom a 20 caractères au plus.
 pub const NAME_MAX_CHARS: usize = 20;
 
-/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros.
+/// Spec #200 : un siège de l'étape Joueurs, humain (par défaut) ou ordinateur et son niveau.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SeatChoice {
+    #[default]
+    Human,
+    Ai(AiLevel),
+}
+
+/// Spec #192 : un joueur de l'étape Joueurs, son nom tel que saisi et son héros ; spec #200 : son
+/// siège.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayerEntry {
     pub name: String,
     pub hero: Hero,
+    pub seat: SeatChoice,
 }
 
 impl PlayerEntry {
-    /// Un joueur sans nom.
+    /// Un joueur humain sans nom.
     pub fn new(hero: Hero) -> Self {
         Self {
             name: String::new(),
             hero,
+            seat: SeatChoice::Human,
         }
+    }
+}
+
+/// Spec #200 (C27) : la graine du siège automatique `index`, tirée de la graine de la partie et
+/// de sa place : même graine de partie, mêmes sièges, même partie jouée par l'ordinateur.
+/// Formule fixe (celle de l'essai de faisabilité) : `10 × graine + place`, sans débordement.
+pub fn ai_seed(game_seed: u64, index: usize) -> u64 {
+    game_seed
+        .wrapping_mul(10)
+        .wrapping_add(u64::try_from(index).unwrap_or(u64::MAX))
+}
+
+/// Spec #200 (C25, C29) : un ordinateur sans nom prend « Ordinateur n » (sa place), écrit dans la
+/// configuration au lancement, pour qu'il soit inscrit sous ce nom.
+pub fn name_ai_seats(config: &mut GameConfig, catalog: &Catalog) {
+    let names: Vec<String> = (0..MAX_PLAYERS)
+        .map(|index| default_ai_name(index, catalog))
+        .collect();
+    name_ai_seats_with(config, &names);
+}
+
+/// Comme `name_ai_seats`, avec les noms par défaut déjà traduits, par place.
+pub(crate) fn name_ai_seats_with(config: &mut GameConfig, names: &[String]) {
+    for (index, seat) in config.seats.iter().enumerate() {
+        if !matches!(seat, Seat::Ai(_)) {
+            continue;
+        }
+        if config.player_names.len() <= index {
+            config.player_names.resize(index + 1, String::new());
+        }
+        if let Some(name) = config.player_names.get_mut(index)
+            && name.trim().is_empty()
+            && let Some(default) = names.get(index)
+        {
+            name.clone_from(default);
+        }
+    }
+}
+
+/// « Ordinateur 2 » : le nom d'un ordinateur sans nom, d'après sa place (spec #200, C25).
+pub(crate) fn default_ai_name(index: usize, catalog: &Catalog) -> String {
+    catalog.format("player.default_ai_name", &[("n", &(index + 1).to_string())])
+}
+
+/// Spec #200 (L2) : le joueur `index` est le dernier humain parmi les joueurs actifs.
+fn last_human(form: &NewGameForm, index: usize) -> bool {
+    let players = active_players(form);
+    players
+        .get(index)
+        .is_some_and(|player| player.seat == SeatChoice::Human)
+        && players
+            .iter()
+            .filter(|player| player.seat == SeatChoice::Human)
+            .count()
+            == 1
+}
+
+/// Spec #200 (C26, L2) : « Humain », « Ordinateur » et la liste « Niveau » d'une ligne.
+fn seat_buttons(form: &NewGameForm, index: usize, catalog: &Catalog) -> Option<SeatButtons> {
+    let player = active_players(form).get(index)?;
+    let locked = last_human(form, index);
+    let level = match player.seat {
+        SeatChoice::Ai(level) => Some(level),
+        SeatChoice::Human => None,
+    };
+    Some(SeatButtons {
+        human: SeatToggle {
+            label: catalog.text("new_game.seat_human"),
+            selected: level.is_none(),
+            enabled: true,
+            tooltip: None,
+            command: Command::SetSeat(index, SeatChoice::Human),
+        },
+        ai: SeatToggle {
+            label: catalog.text("new_game.seat_ai"),
+            selected: level.is_some(),
+            enabled: !locked,
+            tooltip: locked.then(|| catalog.text("new_game.one_human")),
+            command: Command::SetSeat(index, SeatChoice::Ai(level.unwrap_or(AiLevel::Random))),
+        },
+        level_label: catalog.text("new_game.ai_level"),
+        levels: level
+            .map(|chosen| {
+                AiLevel::ALL
+                    .into_iter()
+                    .map(|level| AiLevelOption {
+                        label: catalog.text(ai_level_key(level)),
+                        selected: level == chosen,
+                        command: Command::SetAiLevel(index, level),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default(),
+    })
+}
+
+/// La clé du nom d'un niveau de l'ordinateur (« Hasard »).
+pub(crate) fn ai_level_key(level: AiLevel) -> &'static str {
+    match level {
+        AiLevel::Random => "ai.level.random",
+    }
+}
+
+/// Spec #200 (C26, L2) : le siège `index` devient `seat` ; le dernier humain reste humain.
+pub(crate) fn set_seat(form: &mut NewGameForm, index: usize, seat: SeatChoice) {
+    if index >= active_players(form).len() || (seat != SeatChoice::Human && last_human(form, index))
+    {
+        return;
+    }
+    if let Some(player) = form.players.get_mut(index) {
+        player.seat = seat;
+    }
+}
+
+/// Spec #200 (C26) : le niveau d'un siège automatique.
+pub(crate) fn set_ai_level(form: &mut NewGameForm, index: usize, level: AiLevel) {
+    if let Some(player) = form.players.get_mut(index)
+        && matches!(player.seat, SeatChoice::Ai(_))
+    {
+        player.seat = SeatChoice::Ai(level);
+    }
+}
+
+/// Spec #200 (L2) : au moins un humain parmi les joueurs ; sinon, le premier le devient.
+pub(crate) fn keep_one_human(form: &mut NewGameForm) {
+    if form
+        .players
+        .iter()
+        .all(|player| player.seat != SeatChoice::Human)
+        && let Some(first) = form.players.first_mut()
+    {
+        first.seat = SeatChoice::Human;
     }
 }
 
@@ -409,9 +552,44 @@ pub struct PlayerCountButton {
 pub struct PlayerRow {
     pub index: usize,
     pub label: String,
-    /// « Joueur 2 », en indication dans le champ vide.
+    /// « Joueur 2 », en indication dans le champ vide ; « Ordinateur 2 » pour un ordinateur
+    /// (spec #200, C26).
     pub hint: String,
     pub name: String,
+    /// Spec #200 (C26, L1) : « Humain », « Ordinateur » et le niveau ; absent quand le scénario
+    /// impose un joueur.
+    pub seat: Option<SeatButtons>,
+}
+
+/// Spec #200 (C26, L2) : un bouton bascule du siège.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatToggle {
+    pub label: String,
+    pub selected: bool,
+    pub enabled: bool,
+    /// « Il faut au moins un joueur humain. », sur « Ordinateur » grisé (L2).
+    pub tooltip: Option<String>,
+    pub command: Command,
+}
+
+/// Spec #200 (C26) : un niveau de la liste « Niveau ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiLevelOption {
+    pub label: String,
+    pub selected: bool,
+    pub command: Command,
+}
+
+/// Spec #200 (C26) : sous le nom, « Humain » et « Ordinateur » ; pour un ordinateur, la liste
+/// « Niveau ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SeatButtons {
+    pub human: SeatToggle,
+    pub ai: SeatToggle,
+    /// « Niveau ».
+    pub level_label: String,
+    /// Les niveaux, pour un ordinateur ; vide pour un humain.
+    pub levels: Vec<AiLevelOption>,
 }
 
 /// Spec #192 : l'étape Joueurs (C7, C8, L1).
@@ -662,8 +840,16 @@ fn players_step(form: &NewGameForm, catalog: &Catalog) -> PlayersStep {
                 PlayerRow {
                     index,
                     label: catalog.format("new_game.player_name", &[("n", &n)]),
-                    hint: catalog.format("player.default_name", &[("n", &n)]),
+                    hint: match player.seat {
+                        SeatChoice::Human => catalog.format("player.default_name", &[("n", &n)]),
+                        SeatChoice::Ai(_) => default_ai_name(index, catalog),
+                    },
                     name: player.name.clone(),
+                    // L1 : un joueur imposé n'a pas de siège à choisir.
+                    seat: lock
+                        .is_none()
+                        .then(|| seat_buttons(form, index, catalog))
+                        .flatten(),
                 }
             })
             .collect(),
@@ -720,7 +906,29 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
     // Spec #192 (C11) : « Première reconnaissance · 3 joueurs ».
     if several(form) {
-        let key = if cooperative_assault_offered(form) && form.cooperative_assault {
+        // Spec #200 (C27) : « Conquête éclair · 3 joueurs, dont 1 ordinateur(s) ».
+        let ai = active_players(form)
+            .iter()
+            .filter(|player| player.seat != SeatChoice::Human)
+            .count();
+        let cooperative = cooperative_assault_offered(form) && form.cooperative_assault;
+        if ai > 0 {
+            // Issue #310 : l'assaut coopératif se dit aussi avec un ordinateur à la table.
+            let key = if cooperative {
+                "new_game.recap_players_ai_cooperative"
+            } else {
+                "new_game.recap_players_ai"
+            };
+            return catalog.format(
+                key,
+                &[
+                    ("scenario", &catalog.text(form.scenario.label_key())),
+                    ("count", &active_players(form).len().to_string()),
+                    ("ai", &ai.to_string()),
+                ],
+            );
+        }
+        let key = if cooperative {
             "new_game.recap_players_cooperative"
         } else {
             "new_game.recap_players"
@@ -926,6 +1134,25 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
         } else {
             Vec::new()
         },
+        // Spec #200 (C27) : les sièges, vides s'ils sont tous humains (format d'avant).
+        seats: if players
+            .iter()
+            .any(|player| player.seat != SeatChoice::Human)
+        {
+            players
+                .iter()
+                .enumerate()
+                .map(|(index, player)| match player.seat {
+                    SeatChoice::Human => Seat::Human,
+                    SeatChoice::Ai(level) => Seat::Ai(AiSeat {
+                        level,
+                        seed: ai_seed(seed, index),
+                    }),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        },
     }
 }
 
@@ -945,6 +1172,11 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
                 .map(|(index, &hero)| PlayerEntry {
                     name: config.player_names.get(index).cloned().unwrap_or_default(),
                     hero,
+                    // Spec #200 : la nouvelle partie reprend les sièges.
+                    seat: match config.seats.get(index) {
+                        Some(Seat::Ai(ai)) => SeatChoice::Ai(ai.level),
+                        _ => SeatChoice::Human,
+                    },
                 })
                 .collect()
         },

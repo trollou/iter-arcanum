@@ -59,7 +59,7 @@ pub use combat::{
     ElementPoints, HeroDamagePreview, InProgress, UndamageableReason, UndamageableUnit,
     attack_efficiency, block_efficiency, cold_toughness_bonus, duel_block_efficiency,
 };
-pub use config::{ConfigError, GameConfig, GameRng};
+pub use config::{AiLevel, AiSeat, ConfigError, GameConfig, GameRng, Seat, SeatKind};
 pub use content::{ContentError, ContentSources, GameContent};
 pub use cooperative::{
     CooperativeAssault, CooperativeAssaultOffer, CooperativeShare, CooperativeStage, RoundOrderFlip,

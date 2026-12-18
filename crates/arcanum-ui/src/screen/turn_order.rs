@@ -101,6 +101,13 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
                 ("discard", &shown.discard.to_string()),
             ],
         )),
+        // Spec #200 (C25) : « Ordinateur, niveau Hasard ».
+        seat: ai_level(view, player).map(|level| {
+            catalog.format(
+                "turn_order.ai",
+                &[("level", &catalog.text(crate::new_game::ai_level_key(level)))],
+            )
+        }),
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
@@ -111,7 +118,14 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
                 arcanum_core::RoundOrderFlip::CooperativeAssault => "turn_order.flipped_assault",
             })
         }),
-        current: player == view.player,
+        // Spec #200 (C25) : le liseré sur l'ordinateur qui décide, sinon sur le joueur de l'écran.
+        current: match view
+            .current_player
+            .filter(|&decider| ai_level(view, decider).is_some())
+        {
+            Some(ai) => player == ai,
+            None => player == view.player,
+        },
     })
 }
 
@@ -130,6 +144,7 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         fame: None,
         reputation: None,
         cards: None,
+        seat: None,
         last_turn_played: None,
         flipped: None,
         current: false,

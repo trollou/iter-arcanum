@@ -32,8 +32,15 @@ impl GameSession {
         if let Some(player) = self.first_result_viewer() {
             return player;
         }
-        if let Some(decision) = pending_decision(self.runner.state()) {
+        if let Some(decision) = pending_decision(self.runner.state())
+            && (!self.has_ai() || self.is_human(decision.player))
+        {
             return decision.player;
+        }
+        // Spec #200 (C11, L6) : pendant une décision de l'ordinateur, partie finie comprise, le
+        // dernier humain montré.
+        if self.has_ai() {
+            return self.last_human;
         }
         self.runner
             .log()
@@ -77,9 +84,10 @@ impl GameSession {
     /// pas demandé sa main.
     pub fn hand_over(&self) -> Option<PlayerId> {
         let player = self.screen_player();
-        let shown = self.humans.len() > 1
+        let shown = self.human_count() > 1
             && self.phase == Phase::Playing
             && pending_decision(self.runner.state()).is_some()
+            && self.deciding_ai().is_none()
             && self.revealed != Some(player);
         shown.then_some(player)
     }

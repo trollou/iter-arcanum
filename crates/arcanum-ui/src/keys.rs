@@ -103,6 +103,7 @@ pub fn key_label_on(binding: &KeyBinding, catalog: &Catalog, platform: KeyPlatfo
         Key::Escape => catalog.text("shortcut.key.escape"),
         Key::End => catalog.text("shortcut.key.end"),
         Key::Enter => catalog.text("shortcut.key.enter"),
+        Key::Space => catalog.text("shortcut.key.space"),
         // egui la nomme « Comma » : on écrit la touche elle-même (spec 080).
         Key::Comma => ",".to_owned(),
         key => key.name().to_owned(),

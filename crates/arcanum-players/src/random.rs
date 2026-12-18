@@ -1,0 +1,41 @@
+use arcanum_core::{Action, Player, PlayerView};
+use rand::{RngExt, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+
+/// Spec #200 : le joueur aléatoire, base de comparaison des joueurs automatiques. Il tire
+/// uniformément parmi les actions légales, sauf les fins de tour et l'annonce de fin de manche
+/// tant qu'il reste autre chose à faire (C4) : sans cet écart, il finirait ses tours sans jouer.
+pub struct RandomPlayer {
+    rng: ChaCha8Rng,
+    choice: Option<usize>,
+}
+
+impl RandomPlayer {
+    pub fn new(seed: u64) -> Self {
+        Self {
+            rng: ChaCha8Rng::seed_from_u64(seed),
+            choice: None,
+        }
+    }
+}
+
+fn ends_turn(action: &Action) -> bool {
+    matches!(action, Action::EndTurn { .. } | Action::AnnounceEndOfRound)
+}
+
+impl Player for RandomPlayer {
+    fn request(&mut self, _view: &PlayerView, legal_actions: &[Action]) {
+        let busy: Vec<usize> = (0..legal_actions.len())
+            .filter(|&i| !ends_turn(&legal_actions[i]))
+            .collect();
+        self.choice = if busy.is_empty() {
+            (!legal_actions.is_empty()).then(|| self.rng.random_range(0..legal_actions.len()))
+        } else {
+            Some(busy[self.rng.random_range(0..busy.len())])
+        };
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.choice.take()
+    }
+}

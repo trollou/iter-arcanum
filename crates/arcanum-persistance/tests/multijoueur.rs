@@ -101,6 +101,7 @@ fn summary_lists_all_heroes() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let config = GameConfig {
         player_names: vec!["Léa".to_string(), "Sam".to_string(), "Max".to_string()],
+        seats: Vec::new(),
         ..config()
     };
     let mut original = GameRunner::new(config, seats(3));
