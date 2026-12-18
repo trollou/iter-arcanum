@@ -126,6 +126,8 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
             Some(ai) => player == ai,
             None => player == view.player,
         },
+        discard: None,
+        previous_turn: None,
     })
 }
 
@@ -148,6 +150,8 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         last_turn_played: None,
         flipped: None,
         current: false,
+        discard: None,
+        previous_turn: None,
     })
 }
 

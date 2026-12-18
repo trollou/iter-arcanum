@@ -129,5 +129,6 @@ pub(super) fn hand_over_screen(
             command: Command::RevealHand,
             shortcut: crate::shortcut_label(Shortcut::Confirm, catalog),
         },
+        turn_over: None,
     }
 }

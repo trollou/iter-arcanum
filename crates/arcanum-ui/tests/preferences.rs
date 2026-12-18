@@ -726,6 +726,31 @@ fn ai_speed_preference() {
 }
 
 #[test]
+fn ai_turn_pause_preference() {
+    // Spec #313 C17 : « Pause après chaque tour de l'ordinateur » dans « Affichage », cochée par
+    // défaut ; la changer l'enregistre tout de suite.
+    let catalog = french();
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut client = in_game(dir.path());
+    client.command(Command::OpenPreferences);
+    let shown = window(&client, &catalog);
+    assert_eq!(
+        shown.ai_turn_pause_label,
+        "Pause après chaque tour de l'ordinateur"
+    );
+    assert!(shown.ai_turn_pause, "cochée par défaut");
+
+    client.command(Command::SetAiTurnPause(false));
+    assert!(!window(&client, &catalog).ai_turn_pause);
+    assert!(!client.preferences().ai_turn_pause);
+    assert!(file_text(dir.path()).contains(r#""ai_turn_pause": false"#));
+
+    client.command(Command::SetAiTurnPause(true));
+    assert!(window(&client, &catalog).ai_turn_pause);
+    assert!(file_text(dir.path()).contains(r#""ai_turn_pause": true"#));
+}
+
+#[test]
 fn animations_checkbox_is_saved() {
     // Spec #5 C13 : la case « Animations » dans « Affichage », cochée selon la préférence ; la
     // changer l'enregistre tout de suite.

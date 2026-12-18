@@ -346,6 +346,8 @@ pub struct GameScreen {
     pub hidden_hand: Option<usize>,
     /// Spec #200 (C20, C22) : « réfléchit… » et « Accélérer » ; rempli par la session.
     pub ai_banner: Option<AiBanner>,
+    /// Spec #313 (C7) : « Ordinateur 2 a fini son tour. » et « Suivant » ; rempli par la session.
+    pub ai_pause: Option<AiPauseBanner>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -888,6 +890,7 @@ pub fn game_screen(
         shown_player: view.player,
         hidden_hand: None,
         ai_banner: None,
+        ai_pause: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

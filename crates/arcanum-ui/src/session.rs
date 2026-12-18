@@ -902,6 +902,11 @@ impl GameSession {
         discard_window(&self.view(), catalog)
     }
 
+    /// Spec #313 (C21) : la fenêtre du tour précédent d'un autre joueur, quand elle est ouverte.
+    pub fn previous_turn_window(&self, _catalog: &Catalog) -> Option<crate::PreviousTurnWindow> {
+        None
+    }
+
     /// La fenêtre Offres, ouverte pour consultation (spec 050, spec #20).
     pub fn offers_window(&self, catalog: &Catalog) -> Option<OffersWindow> {
         let view = self.view();
@@ -1332,6 +1337,10 @@ impl GameSession {
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
             | Command::SetAiSpeed(_)
+            | Command::SetAiTurnPause(_)
+            | Command::OpenPlayerDiscard(_)
+            | Command::OpenPreviousTurn(_)
+            | Command::ClosePreviousTurn
             | Command::SetVolume(..)
             | Command::SaveVolumes => {}
             // Spec 060 : la tactique encadrée, les cartes et les dés cochés.

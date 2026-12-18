@@ -297,3 +297,30 @@ fn previous_turn_survives_round_end() {
         }
     );
 }
+
+// L4 — MKUE p. 6, 3 : à plusieurs, l'annonce de la fin de la manche tient lieu de tour ; ce tour
+// sans carte jouée devient le tour précédent de Léa (zone de jeu vide, aucun fait).
+#[test]
+fn announcement_is_previous_turn() {
+    let (state, _, _) = lea_marches(two_players());
+    let state = sam_starts(state, 1);
+    let state = applied(
+        state,
+        &[
+            Event::TurnEnded { player: SAM },
+            Event::TurnStarted {
+                player: LEA,
+                turn: 2,
+            },
+            Event::EndOfRoundAnnounced { player: LEA },
+            Event::TurnStarted {
+                player: SAM,
+                turn: 2,
+            },
+        ],
+    );
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn,
+        TurnRecord::default()
+    );
+}
