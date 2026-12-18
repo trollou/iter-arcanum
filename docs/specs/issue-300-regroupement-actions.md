@@ -98,6 +98,22 @@ Données nouvelles, en mots :
   `ProposeCooperativeAssault`). Le choix entre jeter une Blessure de la main et soigner une unité reste au joueur. Un
   déplacement qui provoque un combat (assaut d'un site fortifié) n'est pas écarté : le regroupement ne le distingue pas
   d'un autre déplacement. Les points qui ne peuvent plus rien soigner (aucune `SpendHealing` légale) n'écartent rien.
+- **Autres actions dominées** (passe de contrôle demandée par Mathieu, Q8) : le regroupement écarte aussi
+  1. un jeu **de côté** d'une carte (`Sideways`, `SidewaysSkill`) quand une option de base légale de la même carte, sans
+     mana ni carte défaussée, donne la même sorte d'effet, de même élément, d'une valeur au moins égale (Marche de côté,
+     Mouvement 1, sous Marche de base, Mouvement 2 ; Rage de côté, Attaque 1 ou Parade 1, sous Rage de base) : même carte
+     posée, plus d'effet, rien d'autre de changé (une carte de base reste reprenable, spec 025, L9) ;
+  2. `DeclineUnitReward` quand une `TakeUnitReward` sans renvoi est légale : l'unité est gratuite et prend un jeton de
+     commandement libre (MKUE p. 11, 5.d) ;
+  3. `EndDuelDamage` quand une `AssignDuelDamage` est légale : les dégâts restants sont perdus (MKUE p. 12, 5.c), et
+     les assigner ne coûte rien à l'attaquant.
+
+  Passées en revue et **gardées** parce qu'aucune option ne domine toujours : paiement par jeton plutôt que par cristal
+  (Cristallisation change un jeton en cristal), dé or plutôt que dé de couleur, conversions de Mouvement en Attaque et
+  d'Influence en Parade (la phase compte), choix des tactiques, des récompenses, des cartes et compétences, ordre de
+  Méditation sur le deck, Longue Nuit, Charisme et Loyauté sans faille. Déjà réglées par le moteur : la couleur d'un
+  cristal de dé or exclut une couleur pleine (`ChooseCrystalColor`, spec 044), le renvoi d'une unité n'est proposé que
+  sans jeton libre (spec 042).
 - **Repli** : si aucune `EndTurn` légale ne correspond à la règle alors qu'il y en a, la première `EndTurn` légale est
   gardée, seule de son choix. Toute décision dont la liste légale n'est pas vide a donc au moins un choix, et une fin de
   tour reste toujours possible quand le moteur en offre une.
@@ -220,6 +236,17 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
 - **C16c** — Point de soin restant avec une unité blessée de niveau 2 et sans Blessure en main : aucune `SpendHealing`
   légale, rien n'est écarté (`useless_healing_prunes_nothing`).
 
+**Autres actions dominées**
+
+- **C16d** — Main de Tovak avec Marche et Rage, hors combat : les `PlayCard` de côté Mouvement de Marche sont écartées
+  (Marche de base, Mouvement 2), celle de côté Influence de Marche reste ; en combat, phase de parade, Rage de côté
+  Parade 1 est écartée (Rage de base, Parade 2) (`sideways_dominated_by_basic`) — `basic_actions.ron`.
+- **C16e** — Récompense unité avec un jeton de commandement libre : `DeclineUnitReward` est écartée ; sans jeton libre
+  (toute `TakeUnitReward` renvoie une unité), elle reste (`decline_unit_reward_dominated`) — MKUE p. 11, 5.d.
+- **C16f** — Assignation des dégâts d'un combat entre joueurs, dégâts restants suffisants pour une cible :
+  `EndDuelDamage` est écartée ; quand plus aucune cible n'est payable, elle reste seule (`end_duel_damage_dominated`) —
+  MKUE p. 12, 5.c.
+
 **Arène**
 
 - **C17** — Mesures : sur une série de Conquête éclair à 2, chaque siège a `legal_total` ≥ `choices_total`,
@@ -295,3 +322,8 @@ Chaque question porte une proposition.
 - **Q7 — Mesures dans l'arène.** Proposition : toujours calculées, pour chaque siège, par le chronomètre et hors du
   temps de réflexion ; quatre nombres par siège et une ligne du résumé (Modèle). Pas d'option pour les couper : le
   calcul est négligeable devant une partie.
+- **Q8 — Autres actions dominées.** Proposition : écarter les trois cas du Modèle (de côté sous l'option de base, refus
+  d'une unité gratuite, fin de l'assignation des dégâts d'un duel avec des dégâts encore assignables). Mesure de
+  l'essai pour le premier : moyenne 5,6 → 5,3 choix, p95 21 → 19, max 77 → 75 (gain modeste, mais sûr). Le reste des
+  doublons vient de l'**ordre** des coups (jouer A puis B ou B puis A, assigner une bannière maintenant ou plus tard) :
+  c'est une transposition entre décisions, pas une équivalence dans une décision ; laissée à l'ISMCTS de #303.
