@@ -98,6 +98,9 @@ perdu à la création du dépôt public, il a été remis par l'issue #57.
 
 ## Branches
 
+Une PR dont seul le job macOS manque (runners indisponibles) ou attend encore est fusionnable si Linux et Windows sont
+verts (Mathieu, 2026-12-15) : macOS ne bloque pas une fusion.
+
 GitHub supprime la branche à la fusion de la PR (« Automatically delete head branches »). Pour un plan à
 plusieurs PR intermédiaires, restaurer la branche depuis la PR fusionnée ou la recréer depuis `main`.
 

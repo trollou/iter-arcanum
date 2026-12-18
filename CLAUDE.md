@@ -11,8 +11,10 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 - Walkthrough : le *Game Walkthrough* (première édition), qui présente les règles dans l'ordre où on les rencontre en jouant la Première reconnaissance, est transcrit page par page dans `../mage-knight/docs/regles/walkthrough/` (`p01.md` à `p20.md`, sommaire `README.md`). Il sert au tutoriel guidé (Epic #97) ; pour une règle, le livret fait foi. Citer `Walkthrough p. 8, Rampaging Enemies`.
 - FAQ : la FAQ officielle (v1.0, 2014, traduction française non officielle) est transcrite dans `../mage-knight/docs/regles/faq/` (`p1.md` à `p3.md`), et le *Compendium of Q&A* de BGG (2026, non officiel, 173 pages) dans `../mage-knight/docs/regles/faq/compendium/`. **Quand le livret ne tranche pas, ou qu'une règle semble en contredire une autre (livret, carte, spec, code)** : chercher la réponse dans la FAQ officielle, puis dans le compendium **par son index** (tableau « Compendium » de `docs/reference/index-par-notion.md`, ou `../mage-knight/docs/regles/faq/compendium/index.md` pour une carte), sans lire le compendium en entier. Citer l'entrée (`Compendium, Combat S34`). Ordre de consultation : livret MKUE et cartes, puis FAQ officielle, puis compendium ; une contradiction avec le livret devient une question ouverte pour Mathieu.
 - Texte des cartes, jetons et cartes de site : transcrit dans `../mage-knight/docs/regles/cartes/` (sommaire `README.md`), un fichier par famille. **Le lire au lieu d'ouvrir les scans** de `../mage-knight/docs/regles/scans/`, réservés aux illustrations. Quand une carte a un errata *Lost Legion*, c'est cette version qui fait foi.
+- En cas de doute sur le texte d'une carte, après sa version *Lost Legion* : sa page du wiki https://unofficialmageknighttheboardgame.fandom.com/wiki/<Nom_de_la_carte>, lue depuis un fil cloud par l'API (`docs/pieges-techniques.md`), avant d'en faire une question.
 - Termes français des cartes : pour vérifier une traduction, photos de cartes françaises dans `../mage-knight/docs/regles/scans/fr/` (mode d'emploi et limites dans le README de `../mage-knight/docs/regles/scans/`).
-- Vocabulaire du jeu : `docs/glossaire.md` (livret EN ↔ français ↔ code). Ne pas inventer de synonyme.
+- Vocabulaire du jeu : `docs/glossaire.md` (livret EN ↔ français ↔ code). Ne pas inventer de synonyme. Pour un terme absent ou douteux, les termes de la FAQ française font foi (ex. Vif, Toxique, Paralysant) ; signaler à Mathieu un écart entre glossaire et FAQ.
+- Écarts volontaires au livret : `docs/reference/variantes-maison.md`, à vérifier avant de « corriger » un comportement contraire au livret.
 
 ## Aides pour démarrer un fil
 
@@ -24,6 +26,8 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 - `docs/reference/bac-a-sable.md` : coordonnées `(q, r)` des cases et `(i, j)` des emplacements du bac à sable, avec terrain et site. **La lire au lieu de recalculer** depuis `tiles.ron` (page générée et vérifiée par un test).
 - `docs/issues.md` : planifier (milestones, Epics, champs Priority, Effort et Rank), ouvrir, classer (type, labels), traiter et fermer une issue, et lier une spec à son issue. **À lire au début d'un fil d'issue ou de spec.** Une issue `réservé` n'est pas traitée par Claude.
 - `docs/verification-manuelle.md` : vérifier l'UI à l'œil sous Linux sans écran avec `scripts/verif-manuelle.sh` (Xvfb, clics, captures), au besoin depuis une partie préparée (`charger <nom>` : combat, Blessures…).
+- `docs/pieges-techniques.md` : pièges connus (fil cloud, Xvfb, egui, dépendances), à lire quand un outil se comporte bizarrement.
+- `docs/decisions/pistes-ecartees.md` : idées étudiées puis écartées (iced, graphify, FLUX…), à ne pas reproposer sans fait nouveau.
 - `docs/qualite/README.md` : rapport de qualité du code (`scripts/qualite.sh`) pour le bilan de fin de spec, et sa référence.
 
 ## Méthode de travail : itératif, spec-first, TDD, et bilan
@@ -73,7 +77,7 @@ iter-arcanum/
 ├── docs/
 │   ├── architecture.md # carte du code et recettes
 │   ├── issues-privees.md # titres des issues et PR du dépôt privé citées (« issue privée N »)
-│   ├── reference/      # nos pages de référence : index-par-notion.md, bac-a-sable.md (généré), tuiles.md, decks-de-depart.md
+│   ├── reference/      # nos pages de référence : index-par-notion.md, bac-a-sable.md (généré), tuiles.md, decks-de-depart.md, variantes-maison.md
 │   ├── specs/          # une spec par fonctionnalité (issue-<N>-<sujet>.md) ; PLAN.md archivé
 │   ├── decisions/      # décisions d'architecture (ADR)
 │   └── glossaire.md

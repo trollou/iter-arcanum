@@ -1,7 +1,10 @@
 # Faire une release
 
 Procédure des versions d'Iter Arcanum (spec #33, décisions D1 à D14 de l'issue #33 et de la spec). Le workflow
-`.github/workflows/release.yml` fait le travail ; cette page dit quoi pousser et quoi relire. Seul Mathieu pose les tags.
+`.github/workflows/release.yml` fait le travail ; cette page dit quoi pousser et quoi relire. Seul Mathieu pose les tags. Un fil cloud ne
+peut pas pousser de tag (proxy git, 403). Sans git, un tag se pose par l'interface : « Draft a new release », tag sur
+`main`, « Publish », puis supprimer aussitôt cette release (le tag reste) avant que le job de publication (~10 min) crée
+la sienne ; une release supprimée par erreur se recrée en relançant l'exécution du tag (Relancer un tag).
 
 ## Ce que fait le workflow
 
