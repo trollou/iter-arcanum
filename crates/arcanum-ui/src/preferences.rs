@@ -294,8 +294,8 @@ pub fn preferences_window(
             command: Command::SetAiSpeed(speed),
         })
         .collect(),
-        ai_turn_pause_label: String::new(),
-        ai_turn_pause: false,
+        ai_turn_pause_label: catalog.text("preferences.ai_turn_pause"),
+        ai_turn_pause: preferences.ai_turn_pause,
         sound_label: catalog.text("preferences.sound"),
         volumes: volume_sliders(preferences, catalog),
         no_audio: (!audio_output).then(|| catalog.text("preferences.no_audio")),

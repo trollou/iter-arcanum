@@ -299,6 +299,10 @@ impl IterArcanumApp {
                 }
             }
             ui.vertical(|ui| {
+                // Spec #313 (C12, QS1) : la pause de l'ordinateur fondue dans le bandeau.
+                if let Some(turn_over) = &hand_over.turn_over {
+                    ui.label(egui::RichText::new(turn_over).size(18.0));
+                }
                 ui.label(egui::RichText::new(&hand_over.title).size(26.0).strong());
                 ui.label(&hand_over.hint);
                 ui.add_space(8.0);
@@ -964,6 +968,19 @@ impl IterArcanumApp {
                             .clicked()
                     {
                         clicked = Some(hurry.command);
+                    }
+                });
+            });
+        }
+        // Spec #313 (C7, C8) : « Ordinateur 2 a fini son tour. » et « Suivant » (Entrée).
+        if let Some(pause) = &screen.ai_pause {
+            banner(ui, &mut |ui| {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(&pause.text);
+                    let next = &pause.next;
+                    if shortcut_button(ui, &next.label, next.shortcut.as_deref(), catalog).clicked()
+                    {
+                        clicked = Some(next.command);
                     }
                 });
             });

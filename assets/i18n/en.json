@@ -1112,7 +1112,8 @@
   },
   "discard": {
     "count": "Discard pile: {count} card(s)",
-    "title": "Discard pile"
+    "title": "Discard pile",
+    "title_of": "{name}'s discard pile"
   },
   "time_of_day": {
     "day": "Day",
@@ -1146,7 +1147,9 @@
     "announced": "{name} announced the end of the round: this is your last turn.",
     "flipped": "Full defense: skips their next turn",
     "flipped_assault": "Cooperative assault: skips their next turn",
-    "ai": "Computer, {level} level"
+    "ai": "Computer, {level} level",
+    "previous_turn": "Previous turn",
+    "previous_turn_title": "{name}'s previous turn"
   },
   "turn": {
     "line": "Round {round}/{limit} · {time_of_day} (turn {number})",
@@ -1979,7 +1982,8 @@
     "ai_speed": "Computer speed",
     "ai_speed_slow": "Slow",
     "ai_speed_normal": "Normal",
-    "ai_speed_fast": "Fast"
+    "ai_speed_fast": "Fast",
+    "ai_turn_pause": "Pause after each computer turn"
   },
   "quit": {
     "confirm": {
@@ -2631,6 +2635,8 @@
       "random": "Random"
     },
     "thinking": "{name} is thinking…",
-    "hurry": "Hurry"
+    "hurry": "Hurry",
+    "turn_over": "{name} has finished their turn.",
+    "next": "Next"
   }
 }

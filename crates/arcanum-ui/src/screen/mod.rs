@@ -56,7 +56,8 @@ mod units;
 
 pub(crate) use adventure::adventure_reward;
 use adventure::*;
-pub(crate) use ai_side::show_side;
+pub use ai_side::previous_turn_window;
+pub(crate) use ai_side::{SideTurn, has_previous_turn, show_side};
 pub(crate) use artifacts::artifact_enemy_toggles;
 use artifacts::*;
 use board_actions::board_action_buttons;
@@ -97,8 +98,8 @@ use maximal::*;
 use meditation::*;
 pub use offers::{OfferCardView, OfferColumn, OffersWindow, offers_window, offers_window_in};
 pub(crate) use panels::choosing_card;
-pub use panels::discard_window;
 use panels::*;
+pub use panels::{discard_window, player_discard_window};
 use play_area::*;
 pub(crate) use players::{
     ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,

@@ -1,15 +1,29 @@
 //! Spec #200 (C12) : le côté de l'ordinateur pendant son tour. Les panneaux du bas et de droite
 //! montrent sa partie publique, lue dans la vue de l'humain (`OpponentView`) : main masquée,
 //! unités, compétences, en-tête, points, jetons, zone de jeu et faits du tour ; aucun bouton.
+//! Spec #313 : pendant sa pause de fin de tour, sa zone de jeu et ses faits sont ceux de son tour
+//! précédent, que montre aussi la fenêtre « Tour précédent de … » de chaque autre joueur.
 
 use arcanum_core::{OpponentView, PlayerId, SkillEffect, SkillView};
 
 use super::*;
 
+/// Quelle zone de jeu et quels faits montrer : ceux du tour en cours, ou ceux du tour précédent.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum SideTurn {
+    Current,
+    Previous,
+}
+
+/// Spec #313 (C18) : le joueur a fini au moins un tour.
+pub(crate) fn has_previous_turn(other: &OpponentView) -> bool {
+    !other.previous_turn.cards.is_empty() || !other.previous_turn.facts.is_empty()
+}
+
 /// La vue de l'humain où le joueur de la vue devient l'autre joueur, avec ce que la table montre
 /// de lui ; ce qui n'est qu'au joueur de la vue (main, défausse, choix en cours, récompenses,
 /// effets) est vidé. Rien de caché n'y entre : tout vient d'`OpponentView`.
-fn side_view(view: &PlayerView, other: &OpponentView) -> PlayerView {
+fn side_view(view: &PlayerView, other: &OpponentView, turn: SideTurn) -> PlayerView {
     let token = level_token(other.level);
     let mut side = view.clone();
     side.player = other.player;
@@ -18,8 +32,18 @@ fn side_view(view: &PlayerView, other: &OpponentView) -> PlayerView {
     side.hand = Vec::new();
     side.deck_size = other.deck_size;
     side.discard = Vec::new();
-    side.play_area = other.play_area.clone();
-    side.turn_facts = other.turn_facts.clone();
+    (side.play_area, side.turn_facts) = match turn {
+        SideTurn::Current => (other.play_area.clone(), other.turn_facts.clone()),
+        SideTurn::Previous => (
+            other.previous_turn.cards.clone(),
+            other.previous_turn.facts.clone(),
+        ),
+    };
+    // Les dés de ce tour ont été relancés à sa fin (MKUE p. 11, 3) : sans Source, la pastille d'un
+    // dé payé prend la couleur du mana payé (un dé doré de jour s'y montre de cette couleur).
+    if turn == SideTurn::Previous {
+        side.source = Vec::new();
+    }
     side.move_points = other.move_points;
     side.influence_points = other.influence_points;
     side.mana_tokens = other.mana_tokens.clone();
@@ -73,28 +97,68 @@ fn side_view(view: &PlayerView, other: &OpponentView) -> PlayerView {
     side
 }
 
+fn other_of(view: &PlayerView, player: PlayerId) -> Option<&OpponentView> {
+    view.opponents
+        .iter()
+        .find(|opponent| opponent.player == player)
+}
+
+/// L'écran tel que le joueur `other` le verrait, sans bouton de jeu.
+fn side_screen(
+    view: &PlayerView,
+    other: &OpponentView,
+    turn: SideTurn,
+    catalog: &Catalog,
+) -> GameScreen {
+    game_screen(
+        &side_view(view, other, turn),
+        ScreenPhase::Playing { legal_actions: &[] },
+        &ScreenMode::Normal,
+        catalog,
+    )
+}
+
+/// Spec #313 (C21) : « Tour précédent de Ordinateur 2 » : ses cartes jouées puis ses faits, tels
+/// que sa zone de jeu les montre pendant sa pause (C7) ; aucune fenêtre avant son premier tour
+/// fini.
+pub fn previous_turn_window(
+    view: &PlayerView,
+    player: PlayerId,
+    catalog: &Catalog,
+) -> Option<PreviousTurnWindow> {
+    let other = other_of(view, player).filter(|other| has_previous_turn(other))?;
+    let shown = side_screen(view, other, SideTurn::Previous, catalog);
+    Some(PreviousTurnWindow {
+        title: catalog.format(
+            "turn_order.previous_turn_title",
+            &[("name", &display_name(view, player, catalog))],
+        ),
+        play_area: shown.play_area,
+        play_area_empty: shown.play_area_empty,
+        turn_facts: shown.turn_facts,
+        nothing_this_turn: shown.nothing_this_turn,
+        close: Button {
+            label: catalog.text("offers.close"),
+            command: Command::ClosePreviousTurn,
+            shortcut: shortcut_label(Shortcut::Cancel, catalog),
+        },
+    })
+}
+
 /// Pose sur `screen` le côté du joueur `player` (un autre que celui de la vue) : ses panneaux,
-/// sans bouton de jeu. Sans ce joueur dans la vue, l'écran reste tel quel.
+/// sans bouton de jeu ; `turn` dit quelle zone de jeu montrer (spec #313 : celle du tour
+/// précédent pendant la pause). Sans ce joueur dans la vue, l'écran reste tel quel.
 pub(crate) fn show_side(
     screen: &mut GameScreen,
     view: &PlayerView,
     player: PlayerId,
+    turn: SideTurn,
     catalog: &Catalog,
 ) {
-    let Some(other) = view
-        .opponents
-        .iter()
-        .find(|opponent| opponent.player == player)
-    else {
+    let Some(other) = other_of(view, player) else {
         return;
     };
-    let side = side_view(view, other);
-    let shown = game_screen(
-        &side,
-        ScreenPhase::Playing { legal_actions: &[] },
-        &ScreenMode::Normal,
-        catalog,
-    );
+    let shown = side_screen(view, other, turn, catalog);
     let name = display_name(view, player, catalog);
     screen.shown_player = player;
     screen.hidden_hand = Some(other.hand_size);
@@ -124,13 +188,13 @@ pub(crate) fn show_side(
     screen.nothing_this_turn = shown.nothing_this_turn;
     screen.tactic = None;
     screen.set_aside = None;
-    // Sa défausse : le nombre de cartes seulement, grisé (son contenu n'est pas dans la vue).
+    // Spec #313 (C20) : sa défausse, publique, s'ouvre comme celle de l'encart.
     screen.discard_button = PurchaseButton {
         label: catalog.format(
             "discard.count",
             &[("count", &other.discard.len().to_string())],
         ),
-        command: None,
+        command: (!other.discard.is_empty()).then_some(Command::OpenPlayerDiscard(player)),
         ..shown.discard_button
     };
     // Aucun bouton de jeu : ceux de l'humain n'ont rien à faire pendant le tour de l'ordinateur.

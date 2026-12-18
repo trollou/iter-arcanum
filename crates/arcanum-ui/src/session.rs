@@ -156,6 +156,10 @@ pub struct GameSession {
     discard_open: bool,
     /// Spec 061 : la fenêtre de la défausse du fantôme, à la place de celle du joueur.
     dummy_discard_open: bool,
+    /// Spec #313 (C19) : la défausse d'un autre joueur, à la place de celle du joueur.
+    player_discard_open: Option<PlayerId>,
+    /// Spec #313 (C21) : la fenêtre du tour précédent d'un autre joueur.
+    previous_turn_open: Option<PlayerId>,
     /// Menu du site replié par le bouton bulle, jusqu'à la fin de l'interaction (spec 075, C30).
     site_menu_folded: bool,
     /// Taille du journal au dernier `Play` : les pas joués depuis forment le trajet (spec 075).
@@ -252,6 +256,8 @@ impl GameSession {
             offers_open: false,
             discard_open: false,
             dummy_discard_open: false,
+            player_discard_open: None,
+            previous_turn_open: None,
             site_menu_folded: false,
             walk_log_from: None,
             chain_to_attack: false,
@@ -893,6 +899,9 @@ impl GameSession {
     /// La fenêtre de la défausse, quand elle est ouverte et que la défausse a des cartes
     /// (spec 073, C35, C36).
     pub fn discard_window(&self, catalog: &Catalog) -> Option<CardChoiceWindow> {
+        if let Some(player) = self.player_discard_open {
+            return crate::screen::player_discard_window(&self.view(), player, catalog);
+        }
         if self.dummy_discard_open {
             return dummy_discard_window(&self.view(), catalog);
         }
@@ -903,8 +912,17 @@ impl GameSession {
     }
 
     /// Spec #313 (C21) : la fenêtre du tour précédent d'un autre joueur, quand elle est ouverte.
-    pub fn previous_turn_window(&self, _catalog: &Catalog) -> Option<crate::PreviousTurnWindow> {
-        None
+    pub fn previous_turn_window(&self, catalog: &Catalog) -> Option<crate::PreviousTurnWindow> {
+        let player = self.previous_turn_open?;
+        crate::screen::previous_turn_window(&self.view(), player, catalog)
+    }
+
+    /// Spec 061, spec #313 (L7) : une seule fenêtre de pile à la fois.
+    fn close_piles(&mut self) {
+        self.discard_open = false;
+        self.dummy_discard_open = false;
+        self.player_discard_open = None;
+        self.previous_turn_open = None;
     }
 
     /// La fenêtre Offres, ouverte pour consultation (spec 050, spec #20).
@@ -1338,9 +1356,6 @@ impl GameSession {
             | Command::SetAnimations(_)
             | Command::SetAiSpeed(_)
             | Command::SetAiTurnPause(_)
-            | Command::OpenPlayerDiscard(_)
-            | Command::OpenPreviousTurn(_)
-            | Command::ClosePreviousTurn
             | Command::SetVolume(..)
             | Command::SaveVolumes => {}
             // Spec 060 : la tactique encadrée, les cartes et les dés cochés.
@@ -1376,20 +1391,41 @@ impl GameSession {
             Command::CloseOffers => self.offers_open = false,
             // Spec 073 : la fenêtre de la défausse (étape 10).
             Command::OpenDiscard => {
-                self.dummy_discard_open = false;
+                self.close_piles();
                 self.discard_open = !self.view().discard.is_empty();
             }
             Command::CloseDiscard => {
                 self.discard_open = false;
                 self.dummy_discard_open = false;
+                self.player_discard_open = None;
             }
             Command::OpenDummyDiscard => {
-                self.discard_open = false;
+                self.close_piles();
                 self.dummy_discard_open = self
                     .view()
                     .dummy
                     .is_some_and(|dummy| !dummy.discard.is_empty());
             }
+            // Spec #313 (C19 à C21, L7) : la défausse et le tour précédent d'un autre joueur.
+            Command::OpenPlayerDiscard(player) => {
+                self.close_piles();
+                self.player_discard_open = self
+                    .view()
+                    .opponents
+                    .iter()
+                    .any(|other| other.player == player && !other.discard.is_empty())
+                    .then_some(player);
+            }
+            Command::OpenPreviousTurn(player) => {
+                self.close_piles();
+                self.previous_turn_open = self
+                    .view()
+                    .opponents
+                    .iter()
+                    .any(|other| other.player == player && crate::screen::has_previous_turn(other))
+                    .then_some(player);
+            }
+            Command::ClosePreviousTurn => self.previous_turn_open = None,
             // Spec 051, C22 : l'unité visée par Inspiration.
             Command::ChooseSkillUnit { skill, option } => {
                 self.mode = ScreenMode::ChoosingSkillUnit { skill, option };

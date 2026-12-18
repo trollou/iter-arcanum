@@ -303,6 +303,24 @@ pub fn discard_window(view: &PlayerView, catalog: &Catalog) -> Option<CardChoice
     pile_window(catalog.text("discard.title"), &view.discard, catalog)
 }
 
+/// Spec #313 (C19) : « Défausse de Ordinateur 2 », la défausse publique d'un autre joueur ;
+/// aucune fenêtre quand elle est vide.
+pub fn player_discard_window(
+    view: &PlayerView,
+    player: arcanum_core::PlayerId,
+    catalog: &Catalog,
+) -> Option<CardChoiceWindow> {
+    let other = view.opponents.iter().find(|other| other.player == player)?;
+    pile_window(
+        catalog.format(
+            "discard.title_of",
+            &[("name", &display_name(view, player, catalog))],
+        ),
+        &other.discard,
+        catalog,
+    )
+}
+
 /// Une fenêtre de défausse : celle du joueur, ou celle du fantôme (spec 061, C38).
 pub(super) fn pile_window(
     title: String,

@@ -149,8 +149,10 @@ impl GameSession {
     /// Échap ferme la fenêtre de la défausse (spec 073), puis celle des Offres (spec 050), avant
     /// tout mode ; `false` si aucune n'est ouverte.
     pub(super) fn close_window(&mut self) -> bool {
-        if self.discard_open || self.dummy_discard_open {
+        if self.discard_open || self.dummy_discard_open || self.player_discard_open.is_some() {
             self.command(Command::CloseDiscard);
+        } else if self.previous_turn_open.is_some() {
+            self.command(Command::ClosePreviousTurn);
         } else if self.offers_open {
             self.offers_open = false;
         } else {
@@ -166,7 +168,8 @@ impl GameSession {
             (Shortcut::Offers, ScreenMode::Normal) => self.offers_open = !self.offers_open,
             // Spec 073 : D ouvre et ferme la fenêtre de la défausse, hors des modes.
             (Shortcut::Discard, ScreenMode::Normal) => {
-                if self.discard_open || self.dummy_discard_open {
+                if self.discard_open || self.dummy_discard_open || self.player_discard_open.is_some()
+                {
                     self.command(Command::CloseDiscard);
                 } else {
                     self.command(Command::OpenDiscard);

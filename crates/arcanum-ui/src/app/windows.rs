@@ -216,6 +216,14 @@ fn preferences_window(
                     }
                 }
             });
+            // Spec #313 (C17) : la pause après chaque tour de l'ordinateur.
+            let mut pause = window.ai_turn_pause;
+            if ui
+                .checkbox(&mut pause, &window.ai_turn_pause_label)
+                .changed()
+            {
+                clicked = Some(Command::SetAiTurnPause(pause));
+            }
             ui.add_space(12.0);
             ui.strong(&window.sound_label);
             egui::Grid::new("preferences_volumes")

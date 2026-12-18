@@ -1112,7 +1112,8 @@
   },
   "discard": {
     "count": "Défausse : {count} carte(s)",
-    "title": "Défausse"
+    "title": "Défausse",
+    "title_of": "Défausse de {name}"
   },
   "time_of_day": {
     "day": "Jour",
@@ -1146,7 +1147,9 @@
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
     "flipped": "Défense complète : passe son prochain tour",
     "flipped_assault": "Assaut coopératif : passe son prochain tour",
-    "ai": "Ordinateur, niveau {level}"
+    "ai": "Ordinateur, niveau {level}",
+    "previous_turn": "Tour précédent",
+    "previous_turn_title": "Tour précédent de {name}"
   },
   "turn": {
     "line": "Manche {round}/{limit} · {time_of_day} (tour {number})",
@@ -1979,7 +1982,8 @@
     "ai_speed": "Vitesse de l'ordinateur",
     "ai_speed_slow": "Lente",
     "ai_speed_normal": "Normale",
-    "ai_speed_fast": "Rapide"
+    "ai_speed_fast": "Rapide",
+    "ai_turn_pause": "Pause après chaque tour de l'ordinateur"
   },
   "quit": {
     "confirm": {
@@ -2631,6 +2635,8 @@
       "random": "Hasard"
     },
     "thinking": "{name} réfléchit…",
-    "hurry": "Accélérer"
+    "hurry": "Accélérer",
+    "turn_over": "{name} a fini son tour.",
+    "next": "Suivant"
   }
 }

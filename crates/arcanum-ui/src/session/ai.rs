@@ -328,6 +328,9 @@ impl GameSession {
                     | Command::OpenOffers
                     | Command::CloseOffers
                     | Command::CloseDiscard
+                    | Command::OpenPlayerDiscard(_)
+                    | Command::OpenPreviousTurn(_)
+                    | Command::ClosePreviousTurn
             )
     }
 
@@ -349,7 +352,9 @@ impl GameSession {
         let mut ended = None;
         for (index, entry) in entries.iter().enumerate().skip(start) {
             match entry.event {
-                Event::TurnEnded { player }
+                // L4 (MKUE p. 6, 3) : à plusieurs, l'annonce de la fin de la manche tient lieu de
+                // tour.
+                Event::TurnEnded { player } | Event::EndOfRoundAnnounced { player }
                     if !self.is_human(player) && on_turn_at(entries, index) == Some(player) =>
                 {
                     ended = Some(player);

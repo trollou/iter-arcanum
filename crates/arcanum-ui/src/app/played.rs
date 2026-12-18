@@ -95,6 +95,17 @@ impl IterArcanumApp {
         }
     }
 
+    /// Spec #313 (C21) : des cartes jouées en miniatures, sans vol : la fenêtre du tour précédent.
+    pub(super) fn played_lines(&mut self, ui: &mut egui::Ui, lines: &[PlayedLine]) {
+        let thumbnails = self.thumbnails(ui.ctx(), lines.iter().map(|line| line.illustration));
+        for line in lines {
+            let icon = line
+                .sideways
+                .and_then(|_| self.icon_texture(ui, Icon::Sideways.image(), SIDEWAYS_ICON));
+            self.played_row(ui, line, icon, false, &thumbnails);
+        }
+    }
+
     /// Une ligne : la miniature (cachée pendant son vol), puis le texte ; la carte entière au
     /// survol de l'une ou de l'autre (C9, Q4). Rend la place de la miniature.
     fn played_row(
