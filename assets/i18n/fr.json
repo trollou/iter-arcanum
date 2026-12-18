@@ -1905,6 +1905,7 @@
       "end": "Fin",
       "enter": "Entrée",
       "escape": "Échap",
+      "space": "Espace",
       "ctrl": "Ctrl+{key}",
       "cmd": "Cmd+{key}",
       "home": "Début"
