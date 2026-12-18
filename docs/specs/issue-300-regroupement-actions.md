@@ -33,6 +33,9 @@ Le regroupement ne change aucune règle : il ne fait que réunir des actions lé
   cartes. La règle de défausse (D3, Q3) en garde quelques-unes ; les autres restent légales pour l'humain.
 - **Clairière magique** (MKUE p. 11, 4.a) : jeter une Blessure de la main ou de la défausse est permis, jamais
   obligatoire (spec 044) ; la règle la jette toujours (Q3).
+- **Points de soin** (MKUE p. 11, *Wounds and Healing* 1.c) : un point jette une Blessure de la main, le niveau d'une
+  unité la soigne ; les points non dépensés disparaissent en entrant en combat et à la fin du tour. Les dépenser avant
+  est donc toujours au moins aussi bon : la règle du soin (revue de Mathieu) écarte les actions qui les perdraient.
 - **Mana Draw** et **Mana Pull** renforcées (`cartes/actions-de-base.md`) : un ou deux dés pris et mis sur une couleur
   de base, un jeton de chaque couleur. Ce qui compte pour le joueur, ce sont les couleurs ; quels dés sont pris change la
   Source qui reste. La règle des dés posés (Q5) choisit les dés.
@@ -89,6 +92,12 @@ Données nouvelles, en mots :
   moins utile** (Q4) : une action de base, puis une action avancée, un sort, un artefact ; à égalité, la première dans
   l'ordre de la main. **Carte reprise** pour Euphorie cristalline : une Blessure de la main si la reprise le permet
   (renforcée), sinon la carte non-Blessure la moins utile. Les `EndTurn` écartées n'appartiennent à aucun choix.
+- **Règle du soin** (revue de Mathieu, comme la Blessure de la clairière toujours jetée) : tant qu'une `SpendHealing`
+  est légale, le regroupement écarte les actions qui feraient perdre les points de soin : les `EndTurn` et les actions
+  qui lancent un combat (`Challenge`, `StartCombat`, `EnterAdventureSite`, `BurnMonastery`, `AttackPlayer`,
+  `ProposeCooperativeAssault`). Le choix entre jeter une Blessure de la main et soigner une unité reste au joueur. Un
+  déplacement qui provoque un combat (assaut d'un site fortifié) n'est pas écarté : le regroupement ne le distingue pas
+  d'un autre déplacement. Les points qui ne peuvent plus rien soigner (aucune `SpendHealing` légale) n'écartent rien.
 - **Repli** : si aucune `EndTurn` légale ne correspond à la règle alors qu'il y en a, la première `EndTurn` légale est
   gardée, seule de son choix. Toute décision dont la liste légale n'est pas vide a donc au moins un choix, et une fin de
   tour reste toujours possible quand le moteur en offre une.
@@ -167,7 +176,8 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
 - **C6** — Invariants, sur toutes les décisions de la série courte de l'arène (C12 de la spec #299) : chaque indice est
   dans `legal` ; les choix sont disjoints, rangés par représentant, le représentant est le plus petit de ses membres
   (sauf la règle des dés posés) ; chaque action légale autre qu'une `EndTurn` est dans exactement un choix ; une liste
-  légale non vide donne au moins un choix ; s'il y a une `EndTurn` légale, au moins un choix est une `EndTurn`
+  légale non vide donne au moins un choix ; s'il y a une `EndTurn` légale et aucune `SpendHealing` légale, au moins un
+  choix est une `EndTurn`
   (`grouping_invariants_hold_over_short_series`, dans `arene.rs`).
 - **C7** — Déterminisme : le même appel deux fois donne les mêmes choix ; renuméroter les exemplaires de la main
   (Marche n° 2 à la place de n° 1) ne change pas le nombre de choix (`grouping_is_deterministic`).
@@ -201,6 +211,15 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
   la main ; jouée de base, reprise par la carte non-Blessure la moins utile (`crystal_joy_reclaims_least_useful`) —
   spec 025.
 
+**Règle du soin**
+
+- **C16b** — Hors combat, 1 point de soin (Tranquillité de base, Soin 1, carte `Tranquility`) et une Blessure en main :
+  les `EndTurn` et un `Challenge` légaux sont écartés, la `SpendHealing { on: Wound }` est un choix ; une fois la
+  Blessure jetée (plus de `SpendHealing` légale), les fins de tour reviennent (`unspent_healing_prunes_turn_end`) —
+  MKUE p. 11, *Wounds and Healing* 1.c.
+- **C16c** — Point de soin restant avec une unité blessée de niveau 2 et sans Blessure en main : aucune `SpendHealing`
+  légale, rien n'est écarté (`useless_healing_prunes_nothing`).
+
 **Arène**
 
 - **C17** — Mesures : sur une série de Conquête éclair à 2, chaque siège a `legal_total` ≥ `choices_total`,
@@ -215,6 +234,8 @@ avec Endurance givrée et Instinct) ou d'Arythea (Polyvalence, Attraction de man
 - **L2** — Une seule action légale : un choix, d'un membre.
 - **L3** — Face de dé absente de la vue (position hors de `view.source`) : la position est gardée telle quelle, sans
   regroupement (pas de plantage).
+- **L4b** — `SpendHealing` légale et rien d'autre que des actions écartées : il reste au moins la `SpendHealing`, donc
+  au moins un choix.
 - **L4** — Repli de la règle de défausse (`EndTurn` légales mais aucune candidate légale) : la première `EndTurn`
   légale est gardée (`end_turn_fallback`).
 - **L5** — Fin de tour d'un défenseur de combat entre joueurs ou après retraite forcée : la règle lit la main de la vue
