@@ -9,11 +9,13 @@ use super::note::{card_value, note, turn_end_note};
 use super::params::AiParams;
 use crate::grouping::group_actions;
 
-/// Le choix du planificateur : l'indice de l'action légale jouée, et le nombre de coups simulés.
+/// Le choix du planificateur : l'indice de l'action légale jouée, le nombre de coups simulés, et
+/// parmi eux les états déjà atteints pendant ce choix (avenant 1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Plan {
     pub choice: usize,
     pub nodes: usize,
+    pub duplicates: usize,
 }
 
 /// Un nœud du faisceau : l'état simulé, sa vue, sa note et le choix de la racine qui y mène.
@@ -52,6 +54,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         return Plan {
             choice: first_choice,
             nodes: 0,
+            duplicates: 0,
         };
     }
     let mut best = vec![Best::NONE; groups.len()];
@@ -139,7 +142,11 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     }
     let choice =
         pick(&best, planner.noise, rng).map_or(first_choice, |index| groups[index].representative);
-    Plan { choice, nodes }
+    Plan {
+        choice,
+        nodes,
+        duplicates: 0,
+    }
 }
 
 /// La meilleure feuille d'un choix de la racine : sa valeur, et la profondeur où elle est atteinte.

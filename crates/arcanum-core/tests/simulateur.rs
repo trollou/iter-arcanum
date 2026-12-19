@@ -254,6 +254,23 @@ fn visible_combat_is_fully_simulated() {
     panic!("le combat ne finit pas");
 }
 
+// C35 — Deux cartes jouées dans les deux ordres mènent au même état (à l'ordre près de la zone de
+// jeu) ; jouer une autre carte mène à un autre état.
+#[test]
+fn transposed_cards_share_state() {
+    let (march, stamina, promise) = (card(March, 1), card(Stamina, 1), card(Promise, 1));
+    let state = arena(HILL, &[march, stamina, promise], &[]);
+    let start = root(&state);
+    let one = next(&next(&start, &basic(march)), &basic(stamina));
+    let other = next(&next(&start, &basic(stamina)), &basic(march));
+    assert_eq!(one.fingerprint(), other.fingerprint());
+    assert!(one.same_state(&other));
+    assert!(other.same_state(&one));
+    let third = next(&next(&start, &basic(march)), &basic(promise));
+    assert!(!one.same_state(&third));
+    assert!(!one.same_state(&start));
+}
+
 // --- Trait `Player` et runner ---
 
 /// Une vue et ses actions légales.

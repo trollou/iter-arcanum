@@ -222,6 +222,50 @@ fn thinking_time_is_measured() {
     );
 }
 
+// Spec #201, C37 : ennemis vaincus et unités recrutées d'un siège, lus dans le journal de la partie ;
+// 99e centile du temps de réflexion, au plus le pire.
+#[test]
+fn arena_reports_fights_recruits_and_p99() {
+    let config = series(ScenarioId::BlitzConquest, 2, 3);
+    let report = arena::run(&config);
+    let (mut fights, mut recruits) = (0, 0);
+    for game in &report.games {
+        let runner = replay_alone(&config, game.game);
+        for (index, seat) in game.seats.iter().enumerate() {
+            let player = PlayerId(u8::try_from(index).expect("siège"));
+            let mut enemies = 0;
+            let mut units = 0;
+            for entry in runner.log().entries() {
+                match &entry.event {
+                    Event::EnemiesDefeated {
+                        player: p, enemies: e, ..
+                    } if *p == player => enemies += e.len(),
+                    Event::UnitRecruited { player: p, .. }
+                    | Event::UnitRewardTaken { player: p, .. }
+                        if *p == player =>
+                    {
+                        units += 1;
+                    }
+                    _ => {}
+                }
+            }
+            assert_eq!(seat.enemies_defeated as usize, enemies, "partie {}", game.game);
+            assert_eq!(seat.units_recruited as usize, units, "partie {}", game.game);
+            fights += enemies;
+            recruits += units;
+        }
+    }
+    assert!(fights > 0 && recruits > 0, "{fights} ennemis, {recruits} unités");
+    for seat in &report.seats {
+        let p99 = seat.thinking_p99_us.expect("centile");
+        assert!(p99 <= seat.max_thinking_us);
+        assert!(seat.mean_enemies_defeated.is_some());
+        assert!(seat.mean_units_recruited.is_some());
+    }
+    let text = summary(&report);
+    assert!(text.contains("p99"), "{text}");
+}
+
 // Spec #299, C6 et L4 : mêmes arguments, même rapport (temps exceptés), quel que soit le nombre de fils.
 #[test]
 fn arena_is_reproducible_whatever_threads() {
@@ -496,6 +540,9 @@ fn json_report_has_stable_keys() {
         "legal_max",
         "choices_total",
         "choices_max",
+        // Spec #201, C37.
+        "enemies_defeated",
+        "units_recruited",
     ] {
         assert!(game["seats"][0].get(key).is_some(), "games.seats.{key}");
     }
@@ -513,6 +560,10 @@ fn json_report_has_stable_keys() {
         "max_legal",
         "mean_choices",
         "max_choices",
+        // Spec #201, C37.
+        "mean_enemies_defeated",
+        "mean_units_recruited",
+        "thinking_p99_us",
     ] {
         assert!(json["seats"][0].get(key).is_some(), "seats.{key}");
     }

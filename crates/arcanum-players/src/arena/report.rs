@@ -31,6 +31,9 @@ pub struct SeatResult {
     pub legal_max: u64,
     pub choices_total: u64,
     pub choices_max: u64,
+    /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées (récompenses comprises).
+    pub enemies_defeated: u32,
+    pub units_recruited: u32,
 }
 
 /// Les mesures d'une partie.
@@ -61,6 +64,11 @@ pub struct SeatStats {
     pub max_legal: u64,
     pub mean_choices: Option<f64>,
     pub max_choices: u64,
+    /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées par partie finie, en moyenne ;
+    /// 99e centile du temps de réflexion par décision.
+    pub mean_enemies_defeated: Option<f64>,
+    pub mean_units_recruited: Option<f64>,
+    pub thinking_p99_us: Option<u64>,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -183,6 +191,9 @@ pub(super) fn build_report(
                 max_legal: all.clone().map(|r| r.legal_max).max().unwrap_or(0),
                 mean_choices: per_decision(choices),
                 max_choices: all.map(|r| r.choices_max).max().unwrap_or(0),
+                mean_enemies_defeated: None,
+                mean_units_recruited: None,
+                thinking_p99_us: None,
             }
         })
         .collect();

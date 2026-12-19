@@ -576,6 +576,22 @@ fn planner_respects_node_budget() {
     assert!(result.choice < simulator.root().legal_actions().len());
 }
 
+// C36 — Avenant 1 : deux cartes jouées dans les deux ordres mènent au même état ; le planificateur
+// écarte le doublon, et choisit comme un faisceau assez large pour tout garder.
+#[test]
+fn planner_drops_repeated_states() {
+    let (march, promise) = (card(BasicAction::March, 1), card(BasicAction::Promise, 1));
+    let state = arena(VILLAGE, &[march, promise], &[]);
+    let simulator = Simulator::new(&state).expect("décision");
+    let narrow = plan(simulator.root(), &normal(), &mut rng(1), &[]);
+    assert!(narrow.duplicates >= 1, "{narrow:?}");
+    let mut wide = normal();
+    wide.planner.beam_width = 10_000;
+    wide.planner.max_nodes = 1_000_000;
+    let all = plan(simulator.root(), &wide, &mut rng(1), &[]);
+    assert_eq!(narrow.choice, all.choice);
+}
+
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
 #[test]
 fn single_choice_is_played_without_simulation() {

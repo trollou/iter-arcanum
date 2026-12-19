@@ -93,6 +93,18 @@ impl SimNode {
         }
     }
 
+    /// Spec #201, avenant 1 : l'empreinte de l'état, égale pour deux états égaux à l'ordre près de
+    /// la zone de jeu et des jetons de mana ; deux empreintes égales ne prouvent rien.
+    pub fn fingerprint(&self) -> u64 {
+        0
+    }
+
+    /// Spec #201, avenant 1 : vrai si les deux nœuds sont le même état, à l'ordre près de la zone
+    /// de jeu et des jetons de mana ; l'état reste scellé.
+    pub fn same_state(&self, _other: &SimNode) -> bool {
+        false
+    }
+
     /// Joue `action` comme le runner, avec un générateur jetable (jamais celui de la partie).
     pub fn play(&self, action: &Action) -> Result<SimStep, ActionError> {
         if !self.deciding() {

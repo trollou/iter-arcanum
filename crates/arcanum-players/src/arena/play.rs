@@ -372,6 +372,8 @@ fn measure(
                 legal_max: max(&timings[index], |m| m.legal),
                 choices_total: sum(&timings[index], |m| m.choices),
                 choices_max: max(&timings[index], |m| m.choices),
+                enemies_defeated: 0,
+                units_recruited: 0,
             }
         })
         .collect();
