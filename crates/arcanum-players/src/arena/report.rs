@@ -34,6 +34,10 @@ pub struct SeatResult {
     /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées (récompenses comprises).
     pub enemies_defeated: u32,
     pub units_recruited: u32,
+    /// Le temps de réflexion de chaque décision, pour le centile de la série ; hors du rapport
+    /// JSON (une ligne par décision serait trop longue : la trace les porte déjà).
+    #[serde(skip)]
+    pub thinking_each_us: Vec<u64>,
 }
 
 /// Les mesures d'une partie.
@@ -114,10 +118,12 @@ impl ArenaReport {
         for seat in report.games.iter_mut().flat_map(|game| &mut game.seats) {
             seat.thinking_us = 0;
             seat.max_thinking_us = 0;
+            seat.thinking_each_us.clear();
         }
         for seat in &mut report.seats {
             seat.mean_thinking_us = None;
             seat.max_thinking_us = 0;
+            seat.thinking_p99_us = None;
         }
         report
     }
@@ -145,6 +151,16 @@ fn mean_sd(values: &[f64]) -> (Option<f64>, Option<f64>) {
     (Some(mean), Some(variance.sqrt()))
 }
 
+/// Le 99e centile (rang le plus proche) ; rien sans décision.
+fn percentile_99(mut values: Vec<u64>) -> Option<u64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_unstable();
+    let rank = (values.len() * 99).div_ceil(100).max(1);
+    values.get(rank - 1).copied()
+}
+
 /// Le rapport de la série à partir des parties jouées, dans l'ordre des k.
 pub(super) fn build_report(
     config: &ArenaConfig,
@@ -169,6 +185,9 @@ pub(super) fn build_report(
                 .map(|s| s as f64)
                 .collect();
             let (mean_fame, sd_fame) = mean_sd(&fames);
+            let count_mean = |f: fn(&SeatResult) -> u32| {
+                mean_sd(&results.iter().map(|r| f64::from(f(r))).collect::<Vec<_>>()).0
+            };
             let (mean_score, sd_score) = mean_sd(&scores);
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
@@ -191,9 +210,14 @@ pub(super) fn build_report(
                 max_legal: all.clone().map(|r| r.legal_max).max().unwrap_or(0),
                 mean_choices: per_decision(choices),
                 max_choices: all.map(|r| r.choices_max).max().unwrap_or(0),
-                mean_enemies_defeated: None,
-                mean_units_recruited: None,
-                thinking_p99_us: None,
+                mean_enemies_defeated: count_mean(|r| r.enemies_defeated),
+                mean_units_recruited: count_mean(|r| r.units_recruited),
+                thinking_p99_us: percentile_99(
+                    games
+                        .iter()
+                        .flat_map(|g| g.seats[index].thinking_each_us.iter().copied())
+                        .collect(),
+                ),
             }
         })
         .collect();
@@ -291,6 +315,17 @@ pub fn summary(report: &ArenaReport) -> String {
             seat.max_legal,
             or_dash(seat.mean_choices, |v| format!("{v:.1}")),
             seat.max_choices,
+        ));
+        // Spec #201, avenant 1.
+        lines.push(format!(
+            "  per game: {} enemies defeated, {} units recruited; thinking p99 {} ms, max {} ms",
+            or_dash(seat.mean_enemies_defeated, |v| format!("{v:.1}")),
+            or_dash(seat.mean_units_recruited, |v| format!("{v:.1}")),
+            or_dash(seat.thinking_p99_us.map(|v| v as f64), |v| format!(
+                "{:.1}",
+                v / 1000.0
+            )),
+            format_args!("{:.1}", seat.max_thinking_us as f64 / 1000.0),
         ));
     }
     lines.push(format!(

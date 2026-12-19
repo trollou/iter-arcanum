@@ -2,10 +2,12 @@
 //! sur une copie de la partie, jusqu'au premier point de non-retour (MKUE p. 5, *Reverting*), sans
 //! jamais voir l'état : seulement sa vue, ses actions légales et la sorte des frontières.
 
+use std::hash::{DefaultHasher, Hash, Hasher};
+
 use crate::runner::with_forced_engagement;
 use crate::{
-    Action, ActionError, EnemyColor, Event, GameRngs, GameState, PlayerId, PlayerView, apply,
-    decide, legal_actions, pending_decision, view,
+    Action, ActionError, EnemyColor, Event, GameRngs, GameState, ManaColor, PlayedCard, PlayerId,
+    PlayerView, apply, decide, legal_actions, pending_decision, view,
 };
 
 /// La sorte d'un point de non-retour, sans son contenu (spec #201, `FrontierReason`).
@@ -94,15 +96,38 @@ impl SimNode {
     }
 
     /// Spec #201, avenant 1 : l'empreinte de l'état, égale pour deux états égaux à l'ordre près de
-    /// la zone de jeu et des jetons de mana ; deux empreintes égales ne prouvent rien.
+    /// la zone de jeu et des jetons de mana ; deux empreintes égales ne prouvent rien
+    /// (`same_state` tranche). Elle ne lit que ce qu'un coup sans frontière change le plus souvent.
     pub fn fingerprint(&self) -> u64 {
-        0
+        let mut hasher = DefaultHasher::new();
+        self.player.0.hash(&mut hasher);
+        self.deciding.hash(&mut hasher);
+        if let Some(player) = self.state.players.get(usize::from(self.player.0)) {
+            player.hand.hash(&mut hasher);
+            sorted_play_area(&player.play_area).hash(&mut hasher);
+            sorted_tokens(&player.mana_tokens).hash(&mut hasher);
+            player.figure.hash(&mut hasher);
+            player.move_points.hash(&mut hasher);
+            player.influence_points.hash(&mut hasher);
+            player.healing.hash(&mut hasher);
+            player.fame.hash(&mut hasher);
+            player.units.len().hash(&mut hasher);
+            player.combat.is_some().hash(&mut hasher);
+        }
+        hasher.finish()
     }
 
-    /// Spec #201, avenant 1 : vrai si les deux nœuds sont le même état, à l'ordre près de la zone
-    /// de jeu et des jetons de mana ; l'état reste scellé.
-    pub fn same_state(&self, _other: &SimNode) -> bool {
-        false
+    /// Spec #201, avenant 1 : vrai si les deux nœuds sont le même état pour le même joueur, à
+    /// l'ordre près de la zone de jeu et des jetons de mana (voir `normalized`) ; l'état reste
+    /// scellé.
+    pub fn same_state(&self, other: &SimNode) -> bool {
+        if self.player != other.player || self.deciding != other.deciding {
+            return false;
+        }
+        if self.state == other.state {
+            return true;
+        }
+        normalized(&self.state) == normalized(&other.state)
     }
 
     /// Joue `action` comme le runner, avec un générateur jetable (jamais celui de la partie).
@@ -128,6 +153,45 @@ impl SimNode {
             deciding,
         }))
     }
+}
+
+/// Une copie de la zone de jeu triée : une carte n'y est qu'une fois.
+fn sorted_play_area(cards: &[PlayedCard]) -> Vec<PlayedCard> {
+    let mut cards = cards.to_vec();
+    cards.sort_by_key(|played| played.card);
+    cards
+}
+
+/// Le rang d'une couleur de mana, pour trier les jetons.
+fn color_rank(color: ManaColor) -> usize {
+    ManaColor::ALL
+        .iter()
+        .position(|known| *known == color)
+        .unwrap_or(usize::MAX)
+}
+
+/// Une copie triée des jetons de mana.
+fn sorted_tokens(tokens: &[ManaColor]) -> Vec<ManaColor> {
+    let mut tokens = tokens.to_vec();
+    tokens.sort_by_key(|color| color_rank(*color));
+    tokens
+}
+
+/// L'état, zones de jeu et jetons de mana triés : leur ordre ne change aucune règle (avenant 1 ;
+/// un jeton se dépense par sa couleur, une carte se retrouve par son identifiant). Les cartes
+/// jouées du tour (`turn_cards`, spec #313) et les jetons dépensés (spec 073) suivent les deux
+/// premières listes, et seul l'écran les lit.
+fn normalized(state: &GameState) -> GameState {
+    let mut state = state.clone();
+    for player in &mut state.players {
+        player.play_area.sort_by_key(|played| played.card);
+        player.turn_cards.sort_by_key(|played| played.card);
+        player.mana_tokens.sort_by_key(|color| color_rank(*color));
+        player
+            .spent_mana_tokens
+            .sort_by_key(|color| color_rank(*color));
+    }
+    state
 }
 
 /// Une raison par sorte d'événement bloquant, dans l'ordre de leur première apparition : les

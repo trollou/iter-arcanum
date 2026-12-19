@@ -620,10 +620,15 @@ comportements ; les poids restent des valeurs de départ réglées dans l'arène
 - **`SimNode::fingerprint() -> u64`** et **`SimNode::same_state(&self, other: &SimNode) -> bool`** (arcanum-core,
   `simulator.rs`) : deux nœuds du même joueur dont les états sont égaux, **à l'ordre près de la zone de jeu et des
   jetons de mana**, ont la même empreinte et sont le même état. L'ordre de ces deux listes ne change aucune règle (à
-  vérifier au codage : une règle qui le lirait rend la comparaison exacte pour cette liste, noté dans la spec). Le
+  vérifier au codage : une règle qui le lirait rend la comparaison exacte pour cette liste, noté dans la spec). Lu au
+  fil 4 : aucune règle ne lit leur ordre (un jeton se dépense par sa couleur, une carte se retrouve par son identifiant) ;
+  les cartes jouées du tour (`turn_cards`, spec #313) et les jetons dépensés (spec 073), que seul l'écran lit, suivent
+  ces deux listes et sont comparés de même. Le
   simulateur reste scellé (ADR 0011) : ni l'empreinte ni la comparaison ne livrent l'état.
-- **Planificateur** : un `Continue` dont l'état a déjà été atteint pendant ce choix (à n'importe quel niveau, ou plus tôt
-  dans le même niveau) est écarté **avant** le calcul de sa vue et de sa note. Il compte dans le budget (le coup a été
+- **Planificateur** : un `Continue` dont l'état a déjà été atteint **au même niveau** du faisceau est écarté **avant** le
+  calcul de sa vue et de sa note (lecture du fil 4 : la spec disait « à n'importe quel niveau » ; retrouvé plus profond par
+  un autre choix de la racine, un état y perdait sa suite, que le faisceau avait pu écarter au niveau précédent, et C18
+  changeait de choix : déclarer l'attaque puis jouer Détermination est l'état de Détermination jouée seule). Il compte dans le budget (le coup a été
   joué), mais n'est ni candidat ni feuille : la suite qui l'a atteint la première garde sa valeur, ce qui prolonge le
   départage du fil 3 (la suite la plus courte). `Plan` gagne `duplicates`, le nombre de nœuds écartés.
 

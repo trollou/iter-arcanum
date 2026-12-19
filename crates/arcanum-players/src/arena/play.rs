@@ -329,6 +329,25 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "panic".to_string())
 }
 
+/// Spec #201, C37 : le total que `count` lit dans le journal pour `player`.
+fn log_count(
+    runner: Option<&GameRunner>,
+    player: PlayerId,
+    count: impl Fn(&Event) -> Option<(PlayerId, usize)>,
+) -> u32 {
+    let total: usize = runner.map_or(0, |runner| {
+        runner
+            .log()
+            .entries()
+            .iter()
+            .filter_map(|entry| count(&entry.event))
+            .filter(|(p, _)| *p == player)
+            .map(|(_, n)| n)
+            .sum()
+    });
+    u32::try_from(total).unwrap_or(u32::MAX)
+}
+
 /// Les mesures de la partie ; victoires et scores seulement pour une partie finie.
 fn measure(
     game: u64,
@@ -372,8 +391,19 @@ fn measure(
                 legal_max: max(&timings[index], |m| m.legal),
                 choices_total: sum(&timings[index], |m| m.choices),
                 choices_max: max(&timings[index], |m| m.choices),
-                enemies_defeated: 0,
-                units_recruited: 0,
+                enemies_defeated: log_count(runner, player, |event| match event {
+                    Event::EnemiesDefeated {
+                        player, enemies, ..
+                    } => Some((*player, enemies.len())),
+                    _ => None,
+                }),
+                units_recruited: log_count(runner, player, |event| match event {
+                    Event::UnitRecruited { player, .. } | Event::UnitRewardTaken { player, .. } => {
+                        Some((*player, 1))
+                    }
+                    _ => None,
+                }),
+                thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
             }
         })
         .collect();

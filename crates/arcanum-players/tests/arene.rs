@@ -226,7 +226,7 @@ fn thinking_time_is_measured() {
 // 99e centile du temps de réflexion, au plus le pire.
 #[test]
 fn arena_reports_fights_recruits_and_p99() {
-    let config = series(ScenarioId::BlitzConquest, 2, 3);
+    let config = series(ScenarioId::BlitzConquest, 2, 12);
     let report = arena::run(&config);
     let (mut fights, mut recruits) = (0, 0);
     for game in &report.games {
@@ -238,7 +238,9 @@ fn arena_reports_fights_recruits_and_p99() {
             for entry in runner.log().entries() {
                 match &entry.event {
                     Event::EnemiesDefeated {
-                        player: p, enemies: e, ..
+                        player: p,
+                        enemies: e,
+                        ..
                     } if *p == player => enemies += e.len(),
                     Event::UnitRecruited { player: p, .. }
                     | Event::UnitRewardTaken { player: p, .. }
@@ -249,13 +251,20 @@ fn arena_reports_fights_recruits_and_p99() {
                     _ => {}
                 }
             }
-            assert_eq!(seat.enemies_defeated as usize, enemies, "partie {}", game.game);
+            assert_eq!(
+                seat.enemies_defeated as usize, enemies,
+                "partie {}",
+                game.game
+            );
             assert_eq!(seat.units_recruited as usize, units, "partie {}", game.game);
             fights += enemies;
             recruits += units;
         }
     }
-    assert!(fights > 0 && recruits > 0, "{fights} ennemis, {recruits} unités");
+    assert!(
+        fights > 0 && recruits > 0,
+        "{fights} ennemis, {recruits} unités"
+    );
     for seat in &report.seats {
         let p99 = seat.thinking_p99_us.expect("centile");
         assert!(p99 <= seat.max_thinking_us);

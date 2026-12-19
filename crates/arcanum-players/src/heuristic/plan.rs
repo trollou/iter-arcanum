@@ -1,6 +1,9 @@
 //! Spec #201 : le planificateur, recherche en faisceau des suites de coups du tour dans le
 //! simulateur scellé, jusqu'aux points de non-retour (MKUE p. 5, *Reverting*).
 
+use std::collections::HashMap;
+use std::rc::Rc;
+
 use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
@@ -20,7 +23,7 @@ pub struct Plan {
 
 /// Un nœud du faisceau : l'état simulé, sa vue, sa note et le choix de la racine qui y mène.
 struct Candidate {
-    node: SimNode,
+    node: Rc<SimNode>,
     view: PlayerView,
     value: f64,
     first: usize,
@@ -61,8 +64,10 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let mut nodes = 0;
     let planner = &params.planner;
     let value = note(&view, &params.note);
+    let root = Rc::new(root.clone());
+    let mut duplicates = 0;
     let mut beam = vec![Candidate {
-        node: root.clone(),
+        node: root,
         view,
         value,
         first: usize::MAX,
@@ -71,6 +76,10 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     'search: while !beam.is_empty() {
         depth += 1;
         let mut candidates: Vec<Candidate> = Vec::new();
+        // Les états atteints à ce niveau. Pas ceux des niveaux précédents : retrouvé plus profond
+        // par un autre choix de la racine (déclarer l'attaque puis jouer Détermination, ou la jouer
+        // seule), un état y perdrait sa suite, que le faisceau a pu écarter à l'autre niveau.
+        let mut level = Seen::default();
         let mut expanded = 0;
         for parent in &beam {
             let legal = parent.node.legal_actions();
@@ -102,6 +111,13 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                         best[first].offer(value, depth);
                     }
                     Ok(SimStep::Continue(node)) => {
+                        // Avenant 1 : un état déjà atteint à ce niveau est écarté avant sa vue ; la
+                        // suite qui l'a atteint la première garde sa valeur.
+                        let node = Rc::new(node);
+                        if !level.insert(&node) {
+                            duplicates += 1;
+                            continue;
+                        }
                         let view = node.view();
                         let value = note(&view, &params.note);
                         if node.deciding() {
@@ -145,7 +161,23 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     Plan {
         choice,
         nodes,
-        duplicates: 0,
+        duplicates,
+    }
+}
+
+/// Les états atteints pendant un choix, par empreinte (avenant 1).
+#[derive(Default)]
+struct Seen(HashMap<u64, Vec<Rc<SimNode>>>);
+
+impl Seen {
+    /// Ajoute l'état ; faux s'il était déjà atteint.
+    fn insert(&mut self, node: &Rc<SimNode>) -> bool {
+        let same = self.0.entry(node.fingerprint()).or_default();
+        if same.iter().any(|known| known.same_state(node)) {
+            return false;
+        }
+        same.push(Rc::clone(node));
+        true
     }
 }
 
