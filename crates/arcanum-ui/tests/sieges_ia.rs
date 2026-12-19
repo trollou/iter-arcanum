@@ -859,13 +859,7 @@ fn ai_levels_in_new_game_menu() {
     let catalog = french();
     let mut client = players_form(2);
     let row = &rows(&client, &catalog)[1];
-    let command = row
-        .seat
-        .as_ref()
-        .expect("boutons du siège")
-        .ai
-        .command
-        .clone();
+    let command = row.seat.as_ref().expect("boutons du siège").ai.command;
     client.command(command);
     let row = &rows(&client, &catalog)[1];
     let seat = row.seat.as_ref().expect("boutons du siège");
@@ -878,7 +872,7 @@ fn ai_levels_in_new_game_menu() {
         levels,
         [("Facile", false), ("Normal", true), ("Hasard", false)]
     );
-    client.command(seat.levels[0].command.clone());
+    client.command(seat.levels[0].command);
     assert_eq!(
         seats_of(&client),
         [SeatChoice::Human, SeatChoice::Ai(AiLevel::Easy)]
