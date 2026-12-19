@@ -3,6 +3,7 @@
 
 pub mod arena;
 pub mod grouping;
+pub mod heuristic;
 mod random;
 mod threaded;
 
