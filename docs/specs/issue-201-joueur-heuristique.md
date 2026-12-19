@@ -1,6 +1,6 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : validée (Mathieu, 2026-12-19)
+- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 en rédaction (2026-12-19)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -596,9 +596,150 @@ Ce qui reste (rapport à Mathieu, D4) : Normal ne cherche pas le combat. Sans te
 vaincre, il ne combat que ce que le faisceau croise dans le tour ; les ennemis cachés d'un site sont une frontière dont
 la valeur ne dépend que de la couleur et du niveau. Le coût d'un nœud (la vue) fixe la largeur du faisceau sous A6.
 
+## Avenant 1 — Normal cherche ses buts (en rédaction, 2026-12-19)
+
+Après le fil 3, Mathieu a gardé la spec ouverte pour améliorer Normal (jouer décemment, en temps correct), Facile
+ensuite, d'abord en mode exploratoire puis de nouveau en spec et TDD (D6). Cet avenant fixe les mécanismes et les
+comportements ; les poids restent des valeurs de départ réglées dans l'arène, comme au fil 3.
+
+### Ce qu'a appris la phase exploratoire
+
+- **Coût d'un coup simulé** : environ 2,8 ms par coup en release (Chant du vent : 4 000 coups, 11 s). Le profilage le
+  place dans `SimNode::play` (copie de l'état, `decide`, `apply`) et dans `SimNode::view` ; les trajets des buts n'en
+  prennent qu'environ 1 %. À ce coût, A6 borne le budget vers 350 coups par décision, trop peu pour le faisceau de 8.
+- **Transpositions** : jouer deux cartes dans un ordre puis dans l'autre mène au même état, que le faisceau garde deux
+  fois et développe deux fois. Elles occupent des places du faisceau et une part du budget.
+- **Normal ne cherche pas le combat** (Notes d'implémentation du fil 3) : il ne combat que ce que le faisceau croise dans
+  le tour. Il recrute quand il passe près d'un village, sans en faire un but, et renvoie parfois une unité pour une moins
+  bonne (des Herboristes pour des Paysans).
+- **Les buts s'additionnent** (`cities` + `exploration`) : ajouter combats et recrutement à la somme ferait hésiter le
+  héros entre plusieurs directions.
+
+### Doublons dans le faisceau
+
+- **`SimNode::fingerprint() -> u64`** et **`SimNode::same_state(&self, other: &SimNode) -> bool`** (arcanum-core,
+  `simulator.rs`) : deux nœuds du même joueur dont les états sont égaux, **à l'ordre près de la zone de jeu et des
+  jetons de mana**, ont la même empreinte et sont le même état. L'ordre de ces deux listes ne change aucune règle (à
+  vérifier au codage : une règle qui le lirait rend la comparaison exacte pour cette liste, noté dans la spec). Le
+  simulateur reste scellé (ADR 0011) : ni l'empreinte ni la comparaison ne livrent l'état.
+- **Planificateur** : un `Continue` dont l'état a déjà été atteint pendant ce choix (à n'importe quel niveau, ou plus tôt
+  dans le même niveau) est écarté **avant** le calcul de sa vue et de sa note. Il compte dans le budget (le coup a été
+  joué), mais n'est ni candidat ni feuille : la suite qui l'a atteint la première garde sa valeur, ce qui prolonge le
+  départage du fil 3 (la suite la plus courte). `Plan` gagne `duplicates`, le nombre de nœuds écartés.
+
+### Coût d'un coup simulé
+
+Objectif : A6 (p99 ≤ 250 ms, pire décision ≤ 1 s) avec un faisceau d'au moins 8, sans changer les choix. C'est un
+refactor sous les tests existants (C5, C6, C14 à C28 restent verts), guidé par le profil. Pistes, retenues ou non selon
+la mesure :
+
+- les doublons écartés avant leur vue (ci-dessus) ;
+- les trajets d'une note mémorisés pendant un choix, par case de la figurine et cases des ennemis errants (le plateau ne
+  change pas sans frontière : explorer révèle une tuile) ;
+- une seule copie de l'état par coup dans `play`, et pas de calcul de la vue en double.
+
+**Écarté** : un budget en temps de réflexion. Il rendrait les choix dépendants de la machine, contre la rejouabilité
+(C5, C6, sauvegarde rechargée qui rejoue la même suite). Le budget reste en coups (`max_nodes`), réglé sous A6.
+
+### Indicateurs de l'arène
+
+Pour régler les buts sans relire les traces : `SeatResult` gagne `enemies_defeated` (ennemis vaincus par le siège) et
+`units_recruited` (unités recrutées, récompenses comprises) ; `SeatStats` gagne leurs moyennes et
+`thinking_p99_us` (99e centile du temps de réflexion par décision). Le résumé texte les affiche ; le rapport JSON les
+porte. La ligne A6 de la spec se lit alors dans le rapport.
+
+### Terme « buts »
+
+`cities` et `exploration` deviennent deux sortes d'un même terme. Chaque **but** proposé par la vue vaut
+
+```
+poids de sa sorte × valeur × faisabilité × proximité(coût du trajet jusqu'à sa case)
+```
+
+et le terme vaut **le meilleur but plus `runner_up` × le deuxième** (le deuxième départage deux directions sans faire
+hésiter), multiplié comme avant par `1 + urgency × manche / manches`. Un but de valeur nulle ou négative ne compte pas.
+La proximité et les trajets sont ceux du fil 3 (`reach`, `routes_avoiding`).
+
+| Sorte | Case du but | Valeur | Faisabilité |
+|---|---|---|---|
+| `cities` | voisine d'une cité non conquise (inchangé) | 1 | prêt (inchangé) |
+| `exploration` | d'où explorer un emplacement libre (inchangé) | 1 | 1 |
+| `combat` : ennemis errants visibles (MKUE p. 7, 4.c) | voisine de leur case | Gloire des jetons de la case − Blessures attendues × \|`expected_wound`\| | `min(1, attaque estimée / armure totale)` |
+| `combat` : défenseurs visibles d'un site fortifié (forteresse, tour de mage ; MKUE p. 8, 1) | voisine du site | Gloire des jetons + valeur du site (`site_rewards`) − Blessures attendues | idem, avec la seule attaque de siège estimée (fortifiés, MKUE p. 9, 3.a) |
+| `combat` : site d'aventure non conquis et défenseurs face cachée (Q6) | le site, ou sa voisine s'il est fortifié | moyennes de Gloire, d'armure et d'attaque des jetons de ses couleurs **encore inconnus** (définitions − défausses − jetons visibles) + `site_rewards` − Blessures attendues | idem, avec ces moyennes |
+| `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité − valeur de l'unité renvoyée faute de jeton de commandement libre | `min(1, influence estimée / coût)` |
+
+- **Estimations de la manche** (une fonction chacune, partagées par les buts) : la plus grande attaque (et de siège),
+  parade et Influence d'un effet de chaque carte non-Blessure de la main, plus `deck_share` × la même chose pour
+  `deck_cards`, plus les points du tour déjà acquis, plus les capacités des unités prêtes, plus les compétences dont un
+  effet en donne. Les résistances des ennemis sont ignorées (approximation notée).
+- **Blessures attendues** d'un combat : `max(0, attaque des ennemis − parade estimée) / armure du héros`.
+- **Recrutement** : parmi les unités des offres d'unités qui se recrutent à ce site (`recruit` de leur définition) et
+  sur un site où le héros peut interagir (MKUE p. 8, 4 : village, monastère non incendié, forteresse, tour de mage ou
+  cité conquises par lui), la meilleure. Valeur d'une unité : son niveau × `units` × la part des manches restantes
+  (`1 − (manche − 1) / manches`) ; l'unité renvoyée est celle de plus faible valeur, et un recrutement qui ne gagne rien
+  n'est pas un but. Coût : l'Influence de l'unité moins le bonus de Réputation (au moins 0).
+- **Aucun but ne doit valoir plus que sa réalisation** : au pied d'un ennemi errant qu'il peut vaincre, le héros gagne
+  plus à le combattre (la Gloire entre dans `score`) qu'à rester à côté. Les poids des sortes restent donc sous 1 (C40,
+  C44), sinon le héros « campe » près de son but.
+
+**Paramètres** : une section **`goals`** d'`AiParams` regroupe `cities`, `exploration` et `reach`, `urgency` (déplacés
+de `note`), et ajoute `combat`, `recruitment`, `runner_up`, `deck_share` et `site_rewards` (`Site` → valeur, défaut 0).
+Validation : tout poids fini, `deck_share` et `runner_up` dans `[0, 1]`. Facile reçoit la même structure ; son réglage
+vient après celui de Normal (Mathieu, 2026-12-19).
+
+### Comportements attendus de l'avenant
+
+- **C35** — Deux cartes jouées dans les deux ordres mènent à deux nœuds de même empreinte et de même état ; jouer une
+  autre carte donne un état différent (`transposed_cards_share_state`, arcanum-core, `tests/simulateur.rs`).
+- **C36** — Sur une main de deux cartes jouables sans frontière, le planificateur écarte au moins un doublon
+  (`Plan::duplicates` ≥ 1), et choisit la même action qu'avec un faisceau assez large pour tout garder
+  (`planner_drops_repeated_states`).
+- **C37** — Arène : `enemies_defeated` et `units_recruited` d'un siège égalent les ennemis vaincus et les unités
+  recrutées du journal de la partie ; `thinking_p99_us` est présent et au plus `max_thinking_us`
+  (`arena_reports_fights_recruits_and_p99`, `tests/arene.rs`).
+- **C38** — Deux buts de valeurs a > b : le terme vaut `a + runner_up × b`, pas `a + b`
+  (`goals_keep_the_best_one`).
+- **C39** — À distance égale, un ennemi errant que la main peut vaincre rend la note plus haute d'une case plus proche ;
+  un ennemi que la main ne peut pas vaincre (attaque estimée sous son armure, Blessures attendues lourdes) ne l'attire
+  pas (`winnable_enemy_attracts`).
+- **C40** — Au pied d'un ennemi errant que la main peut vaincre, Normal le combat plutôt que de finir le tour à côté
+  (`adjacent_winnable_enemy_is_fought`).
+- **C41** — Défenseurs visibles d'une forteresse : sans attaque de siège estimée, pas d'attraction ; avec, attraction
+  (`fortified_site_needs_siege`).
+- **C42** — Un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses couleurs : retirer les plus
+  faibles de la pile (dans la défausse) fait baisser sa valeur (`hidden_defenders_use_unknown_tokens`). (Q6)
+- **C43** — Un village dont l'offre a une unité qui s'y recrute attire un héros qui a l'Influence de la manche et un
+  jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute pas au village (`recruit_site_attracts`).
+- **C44** — Sans jeton libre, la valeur est celle de la nouvelle unité moins celle de l'unité renvoyée : une unité moins
+  bonne que la plus faible n'attire pas ; au village, avec l'Influence, Normal recrute plutôt que de finir le tour
+  (`recruit_counts_disbanded_unit`).
+- **C45** — La même unité attire moins à la dernière manche qu'à la première (`recruit_value_fades_with_rounds`).
+
+**Tests existants touchés** : C11 et C12 (structure et validation des paramètres : section `goals`),
+`note_terms_have_their_sign` (`cities` et `exploration` lus dans `goals`). Critères A1 à A6 inchangés ; les mesures
+ajoutent les moyennes de combats et de recrutements par partie.
+
+### Découpage de l'avenant
+
+Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan ajouté à
+`docs/specs/plans/issue-201-joueur-heuristique.md` par le premier) :
+
+- **Fil 4 — budget** : empreinte et doublons (C35, C36), coût du coup simulé, indicateurs de l'arène (C37), mesure A6.
+- **Fil 5 — buts** : terme « buts » et section `goals` (C38), combats visibles (C39 à C41), sites cachés (C42, Q6),
+  recrutement (C43 à C45), réglage et mesures A1 à A6, docs (`architecture.md`, index par notion).
+
+Étape mécanique confiable à un modèle moins cher : les champs et moyennes des indicateurs de l'arène (C37).
+
 ## Questions ouvertes
 
-Aucune.
+Avenant 1 :
+
+- **Q6 — Sites cachés dans l'avenant ?** Évaluer un site d'aventure ou des défenseurs face cachée par les jetons encore
+  inconnus de leurs couleurs (proposition 4) se code avec les mêmes estimations que les combats visibles. Proposition :
+  le garder, en dernière étape des combats du fil 5 (C42) ; sinon, une issue pour plus tard.
+- **Q7 — Le meilleur but, ou la somme ?** Proposition : le meilleur plus `runner_up` × le deuxième (C38), `runner_up`
+  réglé dans l'arène (0 = le meilleur seul). La somme actuelle disparaît.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
@@ -616,3 +757,6 @@ Aucune.
   à Mathieu avec les mesures. Aucun cas modifié.
 - **D5 — Coopération dans cette spec** (Q5, 2026-12-19) : pas de spec à part ; ses règles et termes de note sont codés
   au fil 2. Aucun cas modifié.
+- **D6 — Retour au cycle spec et TDD** (2026-12-19) : après une phase exploratoire sur Normal, Mathieu reprend le cycle
+  habituel par l'avenant 1 ; les poids restent réglés dans l'arène, sans nouvelle validation. Facile est réglé après
+  Normal.
