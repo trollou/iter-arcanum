@@ -20,11 +20,13 @@
         round_reserve: 0.1,
         cities: 4.0,
         exploration: 4.0,
+        reach: 20.0,
         urgency: 1.0,
         opponents: -0.5,
         team: 0.5,
         duel_opportunity: 1.0,
         turn: 0.05,
+        expected_wound: -3.0,
         card_values: (
             basic_action: 0.0,
             advanced_action: 2.0,
@@ -50,6 +52,7 @@
         cards: 0.2,
         random: 0.0,
         other_player: 0.0,
+        combat: -4.0,
     ),
     rules: (
         tactics: {

@@ -1,15 +1,20 @@
 //! Spec #201 : la note de situation, somme pondérée de termes lus dans la vue du joueur (tableau
 //! « Note de situation » de la spec). Une unité de note vaut à peu près 1 point de Gloire.
 
+use std::collections::HashSet;
+
 use arcanum_core::{
-    CardId, CityRule, DeedCard, Hex, OpponentView, PlayerView, Scenario, TilePosition,
+    CardId, CityRule, DeedCard, Feature, Hex, OpponentView, PlayerView, Scenario, TilePosition,
+    routes_avoiding,
 };
 
 use super::params::NoteParams;
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
 pub fn note(view: &PlayerView, params: &NoteParams) -> f64 {
-    turn_end_note(view, params) + params.turn * turn_resources(view)
+    turn_end_note(view, params)
+        + params.turn * turn_resources(view)
+        + params.expected_wound * expected_wounds(view)
 }
 
 /// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
@@ -30,8 +35,7 @@ pub fn turn_end_note(view: &PlayerView, params: &NoteParams) -> f64 {
         + params.crystals * f64::from(view.inventory.total())
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + (1.0 + params.urgency * progress)
-            * (params.cities * cities(view, scenario) + params.exploration * exploration(view))
+        + (1.0 + params.urgency * progress) * goals(view, scenario, params)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
@@ -133,12 +137,61 @@ fn round_reserve(view: &PlayerView) -> f64 {
         .count() as f64
 }
 
-/// Préparer un assaut : la cité non conquise la plus intéressante, `prêt / (1 + distance)`.
-fn cities(view: &PlayerView, scenario: Option<Scenario>) -> f64 {
-    let conquerable = scenario.is_some_and(|scenario| scenario.cities() != CityRule::Closed);
-    let Some(figure) = view.figure.filter(|_| conquerable) else {
+/// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
+/// Une pente constante fait valoir chaque pas pareil, même loin, et le coût du trajet contourne
+/// lacs et montagnes : `1 / (1 + distance)` à vol d'oiseau, trop plat à 4 pas, laissait le héros
+/// sur place, ou bloqué derrière un lac (fil 3).
+fn nearness(cost: u32, reach: f64) -> f64 {
+    (1.0 - f64::from(cost) / reach.max(1.0)).max(0.0)
+}
+
+/// Les buts du héros, `cities` et `exploration`, sur un seul calcul des trajets.
+fn goals(view: &PlayerView, scenario: Option<Scenario>, params: &NoteParams) -> f64 {
+    let Some(figure) = view.figure else {
         return 0.0;
     };
+    let travel = travel_costs(view, figure);
+    params.cities * cities(view, scenario, &travel, params.reach)
+        + params.exploration * exploration(view, &travel, params.reach)
+}
+
+/// Le coût du trajet le moins cher vers chaque case atteignable, la case de la figurine comprise
+/// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030).
+fn travel_costs(view: &PlayerView, figure: Hex) -> Vec<(Hex, u32)> {
+    let rampaging: Vec<Hex> = view
+        .enemy_tokens
+        .keys()
+        .copied()
+        .filter(|&hex| {
+            !matches!(
+                view.map.space(hex).and_then(|space| space.feature),
+                Some(Feature::Site(site)) if site.is_fortified() || site.is_adventure()
+            )
+        })
+        .collect();
+    std::iter::once((figure, 0))
+        .chain(
+            routes_avoiding(&view.map, figure, &view.move_rules, &rampaging)
+                .into_iter()
+                .map(|route| (route.to, route.cost)),
+        )
+        .collect()
+}
+
+/// Le coût le plus bas d'une case qui remplit `goal`.
+fn cheapest(travel: &[(Hex, u32)], goal: impl Fn(Hex) -> bool) -> Option<u32> {
+    travel
+        .iter()
+        .filter(|&&(hex, _)| goal(hex))
+        .map(|&(_, cost)| cost)
+        .min()
+}
+
+/// Préparer un assaut : la cité non conquise la plus intéressante, `prêt × proximité`.
+fn cities(view: &PlayerView, scenario: Option<Scenario>, travel: &[(Hex, u32)], reach: f64) -> f64 {
+    if !scenario.is_some_and(|scenario| scenario.cities() != CityRule::Closed) {
+        return 0.0;
+    }
     let strength = f64::from(view.level)
         + view
             .units
@@ -148,31 +201,34 @@ fn cities(view: &PlayerView, scenario: Option<Scenario>) -> f64 {
     view.cities
         .iter()
         .filter(|(_, city)| city.leader.is_none())
-        .map(|(&hex, city)| {
+        .filter_map(|(&hex, city)| {
+            // Au pied de la cité, prêt à l'assaut : y entrer est l'assaut lui-même, que le
+            // planificateur juge au combat.
+            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
             let ready = (strength / f64::from(city.level.max(1))).min(1.0);
-            ready / (1.0 + f64::from(distance(figure, hex)))
+            Some(ready * nearness(cost, reach))
         })
         .fold(0.0, f64::max)
 }
 
-/// Explorer : `1 / (1 + distance)` au plus proche emplacement libre du plateau de jeu du scénario,
-/// tant que la pioche de tuiles a des tuiles.
-fn exploration(view: &PlayerView) -> f64 {
+/// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau
+/// de jeu du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
+fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
     if view.tile_deck.countryside + view.tile_deck.core == 0 {
         return 0.0;
     }
-    let Some(figure) = view.figure else {
-        return 0.0;
-    };
     let shape = view.scenario.map(|scenario| scenario.shape());
-    view.map
+    let unexplored: HashSet<Hex> = view
+        .map
         .free_neighbor_positions()
         .into_iter()
         .filter(|&position| shape.is_none_or(|shape| shape.allows(position)))
         .flat_map(TilePosition::hexes)
-        .map(|hex| distance(figure, hex))
-        .min()
-        .map_or(0.0, |steps| 1.0 / (1.0 + f64::from(steps)))
+        .collect();
+    cheapest(travel, |hex| {
+        hex.neighbors().iter().any(|near| unexplored.contains(near))
+    })
+    .map_or(0.0, |cost| nearness(cost, reach))
 }
 
 fn competitive(view: &PlayerView, scenario: Option<Scenario>) -> bool {
@@ -221,8 +277,18 @@ fn duel_opportunity(view: &PlayerView, scenario: Option<Scenario>, params: &Note
         .fold(0.0, f64::max)
 }
 
-/// Les ressources du tour : points, mana, attaque et parade accumulées, moins les Blessures
-/// attendues des attaques non parées.
+/// Les Blessures attendues des attaques non parées (aperçu des dégâts) : leur propre poids, et
+/// non celui des ressources du tour, sans quoi une suite coupée en plein combat ne voyait pas
+/// les Blessures à venir (fil 3).
+fn expected_wounds(view: &PlayerView) -> f64 {
+    view.damage_previews
+        .iter()
+        .filter_map(|preview| preview.hero.as_ref())
+        .map(|hero| f64::from(hero.wounds + hero.poison))
+        .sum()
+}
+
+/// Les ressources du tour : points, mana, attaque et parade accumulées.
 fn turn_resources(view: &PlayerView) -> f64 {
     let points = |points: &arcanum_core::ElementPoints| {
         f64::from(points.physical + points.fire + points.ice + points.cold_fire)
@@ -236,16 +302,9 @@ fn turn_resources(view: &PlayerView) -> f64 {
             | arcanum_core::InProgress::Block { points: p, .. }
             | arcanum_core::InProgress::DuelBlock { points: p, .. } => points(p),
         });
-    let expected_wounds: f64 = view
-        .damage_previews
-        .iter()
-        .filter_map(|preview| preview.hero.as_ref())
-        .map(|hero| f64::from(hero.wounds + hero.poison))
-        .sum();
     f64::from(view.move_points)
         + f64::from(view.influence_points.max(0))
         + view.mana_tokens.len() as f64
         + f64::from(view.healing_points)
         + in_progress
-        - expected_wounds
 }

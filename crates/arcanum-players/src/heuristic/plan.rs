@@ -24,6 +24,15 @@ struct Candidate {
     first: usize,
 }
 
+impl Candidate {
+    /// La valeur d'une suite arrêtée avant la fin du tour (budget épuisé, écartée du faisceau) :
+    /// sa note de fin du tour, sans les points du tour qu'elle n'a pas dépensés. Sinon des points
+    /// de déplacement gratuits (coût 0) faisaient préférer marcher en rond à finir le tour (fil 3).
+    fn settled(&self, params: &AiParams) -> f64 {
+        turn_end_note(&self.view, &params.note)
+    }
+}
+
 /// Choisit l'action de la décision `root` (voir le pseudo-algorithme de la spec), sans jouer
 /// d'abord une action légale de `forbidden` (écartée par une règle).
 pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: &[usize]) -> Plan {
@@ -45,7 +54,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
             nodes: 0,
         };
     }
-    let mut best = vec![f64::NEG_INFINITY; groups.len()];
+    let mut best = vec![Best::NONE; groups.len()];
     let mut nodes = 0;
     let planner = &params.planner;
     let value = note(&view, &params.note);
@@ -67,7 +76,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     // Budget épuisé : le reste du faisceau et les candidats deviennent des feuilles.
                     for rest in beam.iter().skip(expanded).chain(&candidates) {
                         if rest.first != usize::MAX {
-                            best[rest.first] = best[rest.first].max(rest.value);
+                            best[rest.first].offer(rest.settled(params), depth);
                         }
                     }
                     break 'search;
@@ -87,7 +96,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     Err(_) => {}
                     Ok(SimStep::Frontier(reasons)) => {
                         let value = frontier_value(&parent.view, &reasons, action, params);
-                        best[first] = best[first].max(value);
+                        best[first].offer(value, depth);
                     }
                     Ok(SimStep::Continue(node)) => {
                         let view = node.view();
@@ -101,7 +110,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                             });
                         } else {
                             // L3, L6 : partie finie ou décision d'un autre joueur.
-                            best[first] = best[first].max(value);
+                            best[first].offer(value, depth);
                         }
                     }
                 }
@@ -110,12 +119,21 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         }
         if planner.horizon.is_some_and(|horizon| depth >= horizon) {
             for leaf in &candidates {
-                best[leaf.first] = best[leaf.first].max(leaf.value);
+                best[leaf.first].offer(leaf.value, depth);
             }
             break;
         }
         // Tri stable : à égalité, l'ordre de développement.
         candidates.sort_by(|a, b| b.value.total_cmp(&a.value));
+        // Les suites écartées du faisceau deviennent des feuilles, arrêtées là : sans cela, un
+        // choix de la racine dont aucune suite ne reste dans le faisceau n'aurait pas de valeur
+        // (fil 3, un déplacement écarté au profit de cartes jouées de même note). Pas en plein
+        // combat ni juste avant : la note n'y voit les Blessures qu'à l'assignation des dégâts.
+        for pruned in candidates.iter().skip(planner.beam_width).filter(|pruned| {
+            pruned.view.combat.is_none() && pruned.view.enemies_to_fight.is_empty()
+        }) {
+            best[pruned.first].offer(pruned.settled(params), depth);
+        }
         candidates.truncate(planner.beam_width);
         beam = candidates;
     }
@@ -124,23 +142,47 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     Plan { choice, nodes }
 }
 
-/// Le choix de plus grande valeur, bruit compris ; à égalité, le premier.
-fn pick(best: &[f64], noise: f64, rng: &mut ChaCha8Rng) -> Option<usize> {
-    let mut chosen: Option<(usize, f64)> = None;
-    for (index, &value) in best.iter().enumerate() {
-        if value == f64::NEG_INFINITY {
+/// La meilleure feuille d'un choix de la racine : sa valeur, et la profondeur où elle est atteinte.
+#[derive(Clone, Copy)]
+struct Best {
+    value: f64,
+    depth: u32,
+}
+
+impl Best {
+    const NONE: Best = Best {
+        value: f64::NEG_INFINITY,
+        depth: u32::MAX,
+    };
+
+    /// À valeur égale, la feuille la moins profonde : la suite la plus courte vers le même
+    /// résultat (fil 3 : deux Herboristes qui se redressent l'un l'autre sans fin).
+    fn offer(&mut self, value: f64, depth: u32) {
+        if value > self.value || (value == self.value && depth < self.depth) {
+            *self = Best { value, depth };
+        }
+    }
+}
+
+/// Le choix de plus grande valeur, bruit compris ; à égalité, la suite la plus courte, puis le
+/// premier.
+fn pick(best: &[Best], noise: f64, rng: &mut ChaCha8Rng) -> Option<usize> {
+    let mut chosen: Option<(usize, f64, u32)> = None;
+    for (index, leaf) in best.iter().enumerate() {
+        if leaf.value == f64::NEG_INFINITY {
             continue;
         }
         let value = if noise > 0.0 {
-            value + rng.random::<f64>() * noise
+            leaf.value + rng.random::<f64>() * noise
         } else {
-            value
+            leaf.value
         };
-        if chosen.is_none_or(|(_, top)| value > top) {
-            chosen = Some((index, value));
+        if chosen.is_none_or(|(_, top, depth)| value > top || (value == top && leaf.depth < depth))
+        {
+            chosen = Some((index, value, leaf.depth));
         }
     }
-    chosen.map(|(index, _)| index)
+    chosen.map(|(index, _, _)| index)
 }
 
 /// Valeur espérée d'un coup qui atteint une frontière : la note du nœud d'où il part (de fin du
@@ -175,7 +217,14 @@ pub fn frontier_value(
             FrontierReason::OtherPlayer => frontier.other_player,
         })
         .sum();
-    base + reasons_value + known_gain(action, params)
+    // En plein combat, la note du nœud de départ ne voit pas encore les Blessures à venir
+    // (convocation d'un ennemi, dé) : la frontière y vaut en plus `frontier.combat` (fil 3).
+    let in_combat = if view.combat.is_some() {
+        frontier.combat
+    } else {
+        0.0
+    };
+    base + reasons_value + in_combat + known_gain(action, params)
 }
 
 /// Ce que le coup nomme : une carte, une unité, une compétence ; ou ce qu'il coûte à coup sûr
@@ -201,6 +250,15 @@ fn known_gain(action: &Action, params: &AiParams) -> f64 {
             note.units * f64::from(unit.unit.definition().level)
         }
         Action::PlunderVillage => -note.reputation,
+        // Les cartes défaussées en fin de tour quittent la réserve de la manche : sans ce coût, la
+        // note du nœud de départ ne voit pas la défausse (fil 3).
+        Action::EndTurn { discard, .. } => {
+            -note.round_reserve
+                * discard
+                    .iter()
+                    .filter(|card| !card.card().is_wound())
+                    .count() as f64
+        }
         _ => 0.0,
     }
 }

@@ -46,10 +46,15 @@ pub struct NoteParams {
     pub cities: f64,
     pub exploration: f64,
     pub urgency: f64,
+    /// Portée de la proximité des termes `cities` et `exploration`, en points de déplacement :
+    /// au-delà, 0.
+    pub reach: f64,
     pub opponents: f64,
     pub team: f64,
     pub duel_opportunity: f64,
     pub turn: f64,
+    /// Une Blessure attendue d'une attaque non parée, en cours de combat.
+    pub expected_wound: f64,
     /// Valeur d'une carte non-Blessure, par catégorie, et surcharges par carte.
     pub card_values: CardValues,
     /// Valeur d'une compétence, et surcharges par compétence.
@@ -81,6 +86,8 @@ pub struct FrontierParams {
     pub cards: f64,
     pub random: f64,
     pub other_player: f64,
+    /// Une frontière atteinte en plein combat, dont la note ne voit pas encore les Blessures.
+    pub combat: f64,
 }
 
 /// Valeur de jetons d'ennemis d'une couleur : une base, et une pente par niveau du héros.
@@ -189,10 +196,12 @@ impl AiParams {
             ("note.cities", note.cities),
             ("note.exploration", note.exploration),
             ("note.urgency", note.urgency),
+            ("note.reach", note.reach),
             ("note.opponents", note.opponents),
             ("note.team", note.team),
             ("note.duel_opportunity", note.duel_opportunity),
             ("note.turn", note.turn),
+            ("note.expected_wound", note.expected_wound),
             ("note.card_values.basic_action", values.basic_action),
             ("note.card_values.advanced_action", values.advanced_action),
             ("note.card_values.spell", values.spell),
@@ -204,6 +213,7 @@ impl AiParams {
             ("frontier.cards", frontier.cards),
             ("frontier.random", frontier.random),
             ("frontier.other_player", frontier.other_player),
+            ("frontier.combat", frontier.combat),
             ("rules.assault_readiness", self.rules.assault_readiness),
         ];
         let mut weights: Vec<(String, f64)> = named

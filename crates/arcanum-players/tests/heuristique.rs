@@ -3,15 +3,15 @@
 
 use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, CardId, CardPlay, DeedCard, Event,
-    EventLog, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor, Offer, OwnedUnit, Player,
-    PlayerId, PlayerView, Reputation, Scenario, Seat, Simulator, Skill, SkillState, SkillView,
-    StepOutcome, Tactic, TileId, TimeOfDay, Unit, UnitCard, apply, decide, legal_actions, new_game,
-    pending_decision, view,
+    EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor, Offer,
+    OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, Simulator, Skill,
+    SkillState, SkillView, StepOutcome, Tactic, TileId, TimeOfDay, Unit, UnitCard, apply, decide,
+    legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{
-    AiParams, AiParamsError, Ruling, note, plan, rule, turn_end_note,
+    AiParams, AiParamsError, Ruling, frontier_value, note, plan, rule, turn_end_note,
 };
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
@@ -71,6 +71,24 @@ fn invalid_params_are_refused() {
         refused(|p| p.note.cities = f64::NAN),
         Err(AiParamsError::NotFinite(field)) if field.contains("cities")
     ));
+    // Fil 3 : la portée de la proximité, les Blessures attendues, une frontière en combat.
+    for (name, change) in [
+        (
+            "reach",
+            (|p: &mut AiParams| p.note.reach = f64::NAN) as fn(&mut AiParams),
+        ),
+        ("expected_wound", |p: &mut AiParams| {
+            p.note.expected_wound = f64::NAN
+        }),
+        ("combat", |p: &mut AiParams| {
+            p.frontier.combat = f64::INFINITY
+        }),
+    ] {
+        assert!(matches!(
+            refused(change),
+            Err(AiParamsError::NotFinite(field)) if field.contains(name)
+        ));
+    }
     assert!(matches!(
         refused(|p| {
             p.frontier.enemies.insert(
@@ -892,4 +910,44 @@ fn heuristic_never_names_game_state() {
         read += 1;
     }
     assert!(read >= 4, "note, plan, règles, paramètres");
+}
+
+// C33 (fil 3) — Finir le tour en défaussant une carte non-Blessure la retire de la réserve de la
+// manche : la valeur espérée le voit, la note du nœud de départ non.
+#[test]
+fn turn_end_discard_costs_round_reserve() {
+    let lea = real_view(Scenario::solo_conquest(), 1);
+    let params = normal();
+    let end = |discard: Vec<CardId>| Action::EndTurn {
+        discard,
+        reclaim: None,
+        glade: None,
+        steady_tempo: false,
+    };
+    let reasons = [FrontierReason::TurnEnd];
+    let kept = frontier_value(&lea, &reasons, &end(Vec::new()), &params);
+    let discarded = frontier_value(&lea, &reasons, &end(lea.hand[..1].to_vec()), &params);
+    assert!(!lea.hand.is_empty());
+    assert!(discarded < kept, "{discarded} < {kept}");
+}
+
+// C34 (fil 3) — Une frontière atteinte en plein combat vaut en plus `frontier.combat` : la note
+// n'y voit pas encore les Blessures à venir.
+#[test]
+fn frontier_in_combat_costs_more() {
+    let fighting = view(&prowlers_attack_phase(), SOLO);
+    assert!(fighting.combat.is_some());
+    let mut calm = fighting.clone();
+    calm.combat = None;
+    let mut params = normal();
+    params.frontier.combat = -4.0;
+    let reasons = [FrontierReason::Random];
+    let action = Action::NextCombatPhase;
+    let gap = frontier_value(&fighting, &reasons, &action, &params)
+        - frontier_value(&calm, &reasons, &action, &params);
+    let notes = note(&fighting, &params.note) - note(&calm, &params.note);
+    assert!(
+        (gap - notes - params.frontier.combat).abs() < 1e-9,
+        "{gap} {notes}"
+    );
 }
