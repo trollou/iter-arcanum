@@ -1,6 +1,6 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-19)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -224,7 +224,7 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
   | `noise` | 2,0 (en points de note, soit 2 de Gloire) | 0 |
   | poids | prudents : Blessures et ennemis cachés plus chers, assaut plus exigeant | réglés pour la Gloire et le score |
 
-- **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu (Q3). L'empreinte du format des
+- **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu : `[Easy, Normal, Random]` (D3). L'empreinte du format des
   sauvegardes (`crates/arcanum-persistance/tests/format/sauvegarde.yaml`) gagne les deux variantes ; une sauvegarde
   d'avant (niveau Hasard) se recharge sans changement (C30).
 - **Arène** : `--seats` et `--level` acceptent `easy` et `normal` (`level_name`) ; `--params <siège>=<fichier.ron>`
@@ -274,8 +274,10 @@ vues égales.
 ### Tests existants touchés
 
 - `crates/arcanum-ui/tests/sieges_ia.rs:881` (`assert_eq!(levels, [("Hasard", true)])`, spec #200 C26) : la liste des
-  niveaux du menu devient celle de Q3 ; et le niveau par défaut d'un siège passé à l'ordinateur (`new_game.rs:143`,
-  `level.unwrap_or(AiLevel::Random)`) s'il change (Q3).
+  niveaux du menu devient Facile, Normal, Hasard, Normal sélectionné ; et le niveau par défaut d'un siège passé à
+  l'ordinateur (`new_game.rs:143`, `level.unwrap_or(AiLevel::Random)`) devient Normal (D3) : la commande attendue du
+  bouton « Ordinateur » (`sieges_ia.rs:866`, `Command::SetSeat(1, RANDOM_AI)`) devient `SeatChoice::Ai(AiLevel::Normal)`.
+  Les autres tests de `sieges_ia.rs` envoient déjà `RANDOM_AI` explicitement et ne changent pas.
 - `crates/arcanum-persistance/tests/format/sauvegarde.yaml` (test d'empreinte de `format.rs`) : `AiLevel` gagne `Easy`
   et `Normal` ; `PlayerView` n'entre pas dans les sauvegardes.
 - `json_report_has_stable_keys` (`crates/arcanum-players/tests/arene.rs`, spec #299 C13) : `config` gagne `params`, sans
@@ -425,8 +427,8 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 
 **Écran** (`crates/arcanum-ui/tests/sieges_ia.rs`)
 
-- **C31** — Menu de nouvelle partie : un siège passé à l'ordinateur propose les niveaux dans l'ordre de Q3, avec leurs
-  libellés, et le niveau par défaut de Q3 sélectionné ; choisir Facile met `AiLevel::Easy` dans la configuration
+- **C31** — Menu de nouvelle partie : un siège passé à l'ordinateur propose les niveaux Facile, Normal, Hasard, dans cet
+  ordre, avec leurs libellés, et Normal sélectionné (D3) ; choisir Facile met `AiLevel::Easy` dans la configuration
   (`ai_levels_in_new_game_menu`).
 - **C32** — Encart : un siège Normal porte « Ordinateur, niveau Normal » (`player.ai` avec `{level}` =
   `ai.level.normal`) (`ai_seat_shows_its_level`).
@@ -470,7 +472,7 @@ Un critère manqué après réglage des poids est rapporté à Mathieu avec les 
   les sortes des événements (`FrontierReason`), dont le contenu reste caché (C4) ; le générateur jetable ne prédit rien
   du vrai hasard (C5).
 - Champs de la vue ajoutés : `PlayerView::deck_cards` (triées, jamais l'ordre) et `PlayerView::provisional_score` (le
-  décompte du joueur seul), tous deux déductibles par le joueur de ce qu'il a vu (Q2). Les adversaires n'en voient rien
+  décompte du joueur seul), tous deux déductibles par le joueur de ce qu'il a vu (D2). Les adversaires n'en voient rien
   (`OpponentView` inchangée).
 
 ## Libellés (i18n)
@@ -498,8 +500,7 @@ L'arène reste en anglais, dans le code (spec #299, D1) : `easy`, `normal`, mess
 
 ## Interface
 
-- **Niveaux du menu de nouvelle partie** : Hasard, Facile et Normal dans l'ordre de Q3, le niveau par défaut de Q3
-  sélectionné quand un siège passe à l'ordinateur (C31 ; `AiLevel::ALL`).
+- **Niveaux du menu de nouvelle partie** : Facile, Normal et Hasard dans cet ordre, Normal sélectionné quand un siège passe à l'ordinateur (C31 ; `AiLevel::ALL`).
 - **Encart du joueur** : « Ordinateur, niveau Facile » ou « Normal » (C32 ; `PlayerView::seats`, `SeatKind::Ai`).
 - Rien d'autre ne change : « … réfléchit », « Accélérer », la pause de fin de tour et le tour précédent (specs #200,
   #313) valent pour tous les niveaux.
@@ -545,17 +546,7 @@ par le `match` exhaustif.
 
 ## Questions ouvertes
 
-- **Q2 — Deux champs de vue** : `deck_cards` (sa pioche triée) et `provisional_score` (son décompte si la partie
-  finissait maintenant). Tous deux déductibles par le joueur, mais la vue montrerait d'un coup ce qu'un humain doit
-  reconstituer. Recommandé : les ajouter ; sans eux, la note ignore les Blessures de la pioche et les points de cités.
-- **Q3 — Niveaux du menu** : ordre et niveau par défaut d'un siège passé à l'ordinateur. Proposé : Facile, Normal, Hasard,
-  et Normal par défaut (la spec #200, D3, mettait Hasard en premier quand il était seul).
-- **Q4 — Seuils d'acceptation A1 à A4** : proposés sans mesure d'un vrai joueur heuristique (seul le hasard est mesuré).
-  Recommandé : les garder comme cibles ; un seuil manqué après réglage revient à Mathieu avec les mesures (voir les
-  critères).
-- **Q5 — Coopération dans la même spec** (l'issue demandait s'il fallait la séparer) : proposé de la garder ici, parce
-  qu'elle n'ajoute que trois règles (proposer, répondre, renoncer) et deux termes de note (équipe, cités de l'équipe) ;
-  le découpage la met dans le fil 2.
+Aucune.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
@@ -564,3 +555,12 @@ par le `match` exhaustif.
   simulateur se veut une première étape réutilisable par la déterminisation, qui pourra le prolonger au-delà des
   frontières ; c'est une piste, pas une contrainte : la v0.7.0 y repensera librement (Mathieu). Noté dans l'ADR 0011 et
   l'issue #302. Aucun cas modifié (la spec proposait déjà le simulateur).
+- **D2 — Deux champs de vue** (Q2, 2026-12-19) : `PlayerView::deck_cards` (pioche triée) et
+  `PlayerView::provisional_score` (décompte si la partie finissait maintenant) sont ajoutés. Cas : C9, C10 (inchangés).
+- **D3 — Niveaux du menu** (Q3, 2026-12-19) : Facile, Normal, Hasard, dans cet ordre, et Normal par défaut pour un siège
+  passé à l'ordinateur ; remplace l'ordre de la spec #200 (D3, Hasard en premier quand il était seul). Cas : C31,
+  Interface, Modèle (`AiLevel::ALL`), tests existants touchés (`sieges_ia.rs`).
+- **D4 — Seuils d'acceptation** (Q4, 2026-12-19) : A1 à A4 gardés comme cibles ; un seuil manqué après réglage revient
+  à Mathieu avec les mesures. Aucun cas modifié.
+- **D5 — Coopération dans cette spec** (Q5, 2026-12-19) : pas de spec à part ; ses règles et termes de note sont codés
+  au fil 2. Aucun cas modifié.

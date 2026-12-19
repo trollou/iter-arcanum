@@ -1,6 +1,6 @@
 # 0011 — Simulation par les joueurs automatiques
 
-- Statut : proposée (2026-12-19), avec la spec #201 Joueur IA heuristique, qui la traduit en comportements.
+- Statut : acceptée (2026-12-19), avec la spec #201 Joueur IA heuristique, qui la traduit en comportements.
 - Complète l'ADR 0002 (interface des joueurs) : un joueur ne reçoit toujours que sa vue et ses actions légales, plus,
   s'il le demande, un simulateur qui ne rend rien d'autre.
 
