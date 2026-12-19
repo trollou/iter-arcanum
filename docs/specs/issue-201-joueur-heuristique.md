@@ -130,7 +130,7 @@ Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déducti
     jouer le choix c qui maximise meilleure[c] + bruit uniforme [0, noise)   # à égalité, le premier
 ```
 
-Facile : horizon 1 (seuls les choix de la racine sont essayés), faisceau 1, bruit. Normal : tout le tour, faisceau de 4,
+Facile : horizon 1 (seuls les choix de la racine sont essayés), faisceau 1, bruit. Normal : tout le tour, faisceau de 8,
 sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
 
 
@@ -153,13 +153,15 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
   | `crystals` | `inventory.total()` | mana en réserve |
   | `reputation` | `reputation` | interactions |
   | `round_reserve` | cartes non-Blessure de la main et de `deck_cards` | cartes encore jouables cette manche (jouer une carte pour rien la gaspille) |
-  | `cities` | `cities` non conquises (par soi, ou par l'équipe en coopération), si le scénario permet la conquête : `prêt / (1 + distance)`, prêt = `min(1, (niveau + niveaux des unités) / niveau de la cité)` | préparer un assaut (myopie) |
-  | `exploration` | `tile_deck` non vide : `1 / (1 + distance)` au plus proche emplacement explorable | explorer (Première reconnaissance, cités à trouver) |
+  | `cities` | `cities` non conquises (par soi, ou par l'équipe en coopération), si le scénario permet la conquête : `prêt × proximité` d'une case voisine de la cité, prêt = `min(1, (niveau + niveaux des unités) / niveau de la cité)` | préparer un assaut (myopie) |
+  | `exploration` | `tile_deck` non vide : `proximité` de la plus proche case d'où explorer un emplacement libre (voisine d'une de ses cases) | explorer (Première reconnaissance, cités à trouver) |
+| proximité | `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_avoiding` : ni ennemi errant, ni site fortifié traversé ; fil 3) | une pente constante par point de déplacement |
   | `urgency` | `round` et le nombre de manches du scénario | multiplie `cities` et `exploration` par `1 + urgency × manche / manches` |
   | `opponents` | `opponents` (scénarios compétitifs) : la plus haute Gloire adverse, en négatif | rester devant |
   | `team` | `opponents` (coopérations) : Gloire des coéquipiers | note de l'équipe |
   | `duel_opportunity` | `opponents` à au plus 2 cases, scénario avec combat entre joueurs : Gloire de l'issue (MKUE p. 13, 1.a à 1.c) × `max(0, 1 − taille de main / main de référence)` / `(1 + distance)` | attaquer un héros proche qui a peu de cartes |
-  | `turn` | `move_points`, `influence_points`, `mana_tokens`, `healing_points`, attaque et parade accumulées de `combat` et `duel`, Blessures attendues des attaques non parées | ressources du tour : départagent les suites en cours, **comptées 0 à la fin du tour** |
+  | `turn` | `move_points`, `influence_points`, `mana_tokens`, `healing_points`, attaque et parade accumulées de `combat` et `duel` | ressources du tour : départagent les suites en cours, **comptées 0 à la fin du tour** |
+| `expected_wound` | Blessures attendues des attaques non parées (`damage_previews`) | en cours de combat, **comptées 0 à la fin du tour** (fil 3 : poids propre, plus celui de `turn`) |
 
 - **Note de fin du tour** : la note sans le terme `turn` (les points du tour disparaissent, MKUE p. 11, *End of the
   Turn*).
@@ -169,16 +171,23 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
      - `Continue(n)` avec `n.deciding()` : candidat pour le niveau suivant, de valeur `note(n.view())` ;
      - `Continue(n)` sans la décision (autre joueur, partie finie) : **feuille**, `note(n.view())` ;
      - `Frontier(raisons)` : **feuille**, valeur espérée (ci-dessous).
-     Les `beam_width` meilleurs candidats forment le niveau suivant (à égalité, l'ordre de développement).
+     Les `beam_width` meilleurs candidats forment le niveau suivant (à égalité, l'ordre de développement) ; les
+     candidats écartés deviennent des feuilles, à leur note de fin du tour, sauf en combat ou juste avant (la note n'y
+     voit les Blessures qu'à l'assignation des dégâts ; fil 3).
   3. **Arrêt** : à l'horizon (`horizon` niveaux ; aucun = jusqu'à ce que toutes les suites atteignent une feuille), ou
-     quand `max_nodes` coups ont été joués : les nœuds du faisceau restants deviennent des feuilles, à leur note.
+     quand `max_nodes` coups ont été joués : les nœuds du faisceau restants deviennent des feuilles, à leur note (à
+     leur note de fin du tour quand le budget est épuisé : fil 3, des déplacements gratuits faisaient marcher en rond).
   4. La valeur d'un choix de la racine est celle de sa meilleure feuille, plus un **bruit** uniforme dans `[0, noise)`
-     tiré du générateur du joueur. Le plus grand l'emporte ; à égalité, le premier choix regroupé.
+     tiré du générateur du joueur. Le plus grand l'emporte ; à égalité, celui dont la meilleure feuille est la moins
+     profonde (fil 3 : deux Herboristes qui se redressent l'un l'autre sans fin), puis le premier choix regroupé.
 - **Valeur espérée d'une frontière** : la note du nœud d'où part le coup (note de fin du tour si une raison est
   `TurnEnd`), plus pour chaque raison sa valeur (`frontier` des paramètres : `tile`, `enemies` par couleur avec une pente
   par niveau du héros, `cards` par carte, `random`, `other_player` = valeur d'une attaque entre joueurs comme
   `duel_opportunity`), plus le **gain connu** du coup : la carte, l'unité, la compétence, la tactique ou l'artefact qu'il
-  nomme (valeurs des tables de cartes, d'unités, de compétences et de tactiques).
+  nomme (valeurs des tables de cartes, d'unités, de compétences et de tactiques), ou ce qu'il coûte à coup sûr (piller
+  un village : Réputation ; finir le tour en défaussant : `round_reserve` par carte non-Blessure défaussée, fil 3). Une
+  frontière atteinte en plein combat vaut en plus `frontier.combat` (convocation, dé : la note ne voit pas encore les
+  Blessures ; fil 3).
 - **Décisions réglées par une règle** (angle mort 2 de l'issue) : celles où la frontière tombe dès le premier coup et où la
   valeur espérée ne départage rien. Les autres décisions hors tour (récompenses de niveau, coups du duel, annonce de fin
   de manche, bannières) passent par le planificateur, avec le gain connu.
@@ -206,10 +215,10 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
   (déjà dans l'espace de travail, pour arcanum-core).
   Aucun poids en constante dans le code (Mathieu, 2026-12-17). Structure :
   - `planner` : `horizon` (`Some(n)` ou `None`), `beam_width`, `max_nodes`, `noise` ;
-  - `note` : un poids par terme du tableau, les valeurs des cartes par catégorie et leurs surcharges (`DeedCard` →
+  - `note` : un poids par terme du tableau (`reach`, portée de la proximité, en points de déplacement), les valeurs des cartes par catégorie et leurs surcharges (`DeedCard` →
     valeur), la valeur d'une compétence et ses surcharges, le facteur d'une unité blessée, la main de référence du duel ;
   - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`,
-    `other_player` ;
+    `other_player`, `combat` ;
   - `rules` : `tactics` (`Tactic` → valeur), `assault_readiness`, `assault_min_hand`, `full_defense_hand`.
   Validation (`AiParamsError`, `thiserror`) : `beam_width` ≥ 1, `max_nodes` ≥ 1, `horizon` ≥ 1 s'il est donné,
   `noise` ≥ 0 et fini, tout poids fini.
@@ -219,8 +228,8 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
   | Paramètre | Facile | Normal |
   |---|---|---|
   | `horizon` | `Some(1)` (une décision) | `None` (tout le tour) |
-  | `beam_width` | 1 | 4 |
-  | `max_nodes` | 200 | 2 000 |
+  | `beam_width` | 1 | 8 (réglé au fil 3 ; 4 au départ) |
+  | `max_nodes` | 200 | 4 000 (2 000 au départ) |
   | `noise` | 2,0 (en points de note, soit 2 de Gloire) | 0 |
   | poids | prudents : Blessures et ennemis cachés plus chers, assaut plus exigeant | réglés pour la Gloire et le score |
 
@@ -432,6 +441,11 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   (`ai_levels_in_new_game_menu`).
 - **C32** — Encart : un siège Normal porte « Ordinateur, niveau Normal » (`player.ai` avec `{level}` =
   `ai.level.normal`) (`ai_seat_shows_its_level`).
+- **C33** (fil 3) — Finir le tour en défaussant une carte non-Blessure vaut moins que sans défausse : `round_reserve` par
+  carte (`turn_end_discard_costs_round_reserve`).
+- **C34** (fil 3) — Une frontière atteinte en plein combat vaut en plus `frontier.combat`
+  (`frontier_in_combat_costs_more`). C11 et C12 couvrent les paramètres ajoutés au fil 3 (`reach`, `expected_wound`,
+  `frontier.combat`).
 
 ### Critères d'acceptation (arène, profil release, angle mort 5 de l'issue)
 
@@ -543,6 +557,44 @@ porte un `GameState` (`large_enum_variant`) ; `SimStep::Continue` portera un `Si
 
 Étape mécanique confiable à un modèle moins cher : la correspondance `Event::frontier_reason`, thème par thème, guidée
 par le `match` exhaustif.
+
+## Notes d'implémentation (fil 3, réglage, 2026-12-19)
+
+Mesures de l'arène, profil release, graines 1 à 100 (duels : graines 1 à 50 dans chaque ordre des sièges), paramètres
+embarqués du commit de la PR. Machine du fil cloud, 4 cœurs ; A6 mesuré seul (`--threads 1`).
+
+| Critère | Cible | Mesure | |
+|---|---|---|---|
+| A1 Facile contre le hasard, Conquête éclair | ≥ 90 % | 80 % (76 % en siège 1, 84 % en siège 2) | manqué |
+| A2 Normal contre Facile, Conquête éclair | ≥ 65 % | 90 % (88 % et 92 %) | atteint |
+| A3 Conquête en solitaire, Gloire moyenne | Facile ≥ 8, Normal ≥ 20 | Facile 0,4, Normal 2,2 ; score Normal 5,5 > Facile −22,6 | manqué (score atteint) |
+| A4 Coopération éclair, deux Normal | Gloire ≥ 15 par siège | 2,2 et 2,5 ; réussite 0 % | manqué |
+| A5 `--scenario all`, 5 parties par configuration | aucune anomalie | aucune, Facile et Normal | atteint |
+| A6 Temps de réflexion de Normal | p99 ≤ 250 ms, pire ≤ 1 s | Conquête en solitaire p99 406 ms, pire 1,7 s ; Conquête éclair p99 336 ms, pire 1,5 s, jusqu'à 11 s avec Chant du vent (déplacements gratuits) | manqué |
+
+Avec le faisceau de départ (4, 2 000 coups), A6 passe presque (Conquête en solitaire p99 172 ms, pire 0,5 s) mais Normal
+joue moins bien (Gloire 2,0 au lieu de 3,2 sur les mêmes 12 parties). Première reconnaissance : Gloire 2,5 au départ du
+fil, 6 à 8 maintenant.
+
+Défauts corrigés au fil 3 (lus dans les traces de l'arène, chacun noté à sa place dans la spec) :
+
+- **Proximité** : `1 / (1 + distance)` à vol d'oiseau était trop plat au-delà de 3 pas et ignorait lacs, montagnes et
+  ennemis errants : le héros restait sur place. Proximité linéaire en points de déplacement du trajet le plus court
+  (`reach`), but d'une cité sur une case voisine (y entrer est l'assaut, que le planificateur juge).
+- **Défausse de fin de tour** : gratuite pour la note du nœud de départ ; comptée par `round_reserve` (C33).
+- **Blessures attendues** : comptées au poids de `turn` (0,05), presque rien ; poids propre `expected_wound`.
+- **Frontière en combat** (convocation d'Illusionnistes) : valeur du nœud de départ, sans les Blessures à venir ; le héros
+  repartait à l'assaut à chaque tour. `frontier.combat` (C34).
+- **Faisceau** : un choix de la racine dont toutes les suites étaient écartées n'avait pas de valeur ; les suites écartées
+  deviennent des feuilles, à leur note de fin du tour, hors combat.
+- **Deux boucles sans fin** (partie bloquée au plafond de décisions) : deux Herboristes qui se redressent l'un l'autre,
+  et des déplacements gratuits qui gardent les points du tour. À égalité, la suite la plus courte ; une suite arrêtée par
+  le budget vaut sa note de fin du tour.
+- **Coût** : les trajets sont calculés une fois par note.
+
+Ce qui reste (rapport à Mathieu, D4) : Normal ne cherche pas le combat. Sans terme qui l'attire vers un ennemi qu'il peut
+vaincre, il ne combat que ce que le faisceau croise dans le tour ; les ennemis cachés d'un site sont une frontière dont
+la valeur ne dépend que de la couleur et du niveau. Le coût d'un nœud (la vue) fixe la largeur du faisceau sous A6.
 
 ## Questions ouvertes
 
