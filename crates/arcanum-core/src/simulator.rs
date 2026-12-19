@@ -39,6 +39,8 @@ pub enum SimStep {
 pub struct SimNode {
     state: Box<GameState>,
     player: PlayerId,
+    /// La décision en attente est la sienne : calculé une fois (un calcul complet des actions).
+    deciding: bool,
 }
 
 /// La racine d'une simulation : la décision en cours d'un joueur, sur une copie de l'état.
@@ -55,6 +57,7 @@ impl Simulator {
             root: SimNode {
                 state: Box::new(state.clone()),
                 player,
+                deciding: true,
             },
         })
     }
@@ -78,7 +81,7 @@ impl SimNode {
 
     /// Vrai si la décision en attente est la sienne.
     pub fn deciding(&self) -> bool {
-        pending_decision(&self.state).is_some_and(|decision| decision.player == self.player)
+        self.deciding
     }
 
     /// Ses actions légales ; vides si la décision n'est pas à lui.
@@ -105,9 +108,12 @@ impl SimNode {
         }
         let events = with_forced_engagement(&self.state, self.player, events, &mut rngs);
         let state = events.iter().fold((*self.state).clone(), apply);
+        let deciding =
+            pending_decision(&state).is_some_and(|decision| decision.player == self.player);
         Ok(SimStep::Continue(SimNode {
             state: Box::new(state),
             player: self.player,
+            deciding,
         }))
     }
 }
