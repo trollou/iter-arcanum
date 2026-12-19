@@ -50,6 +50,25 @@ champs nouveaux (`deck_cards`, `provisional_score`) servent au joueur heuristiqu
   révèle le défenseur ; le test joue donc l'assaut (`Continue`) puis « Engager le combat », qui rend la frontière.
 - **C5** : vérifié sur la série courte par le générateur jetable `GameRngs::new(0)` autour de `decide`, comme la maquette.
 
+## Précisions de lecture (fil 2)
+
+- **Règles** : `rule(vue, légales, paramètres)` rend `Ruling::Play(indice)` ou `Ruling::Plan { forbidden }` ; les
+  actions écartées par une règle (proposer un assaut quand la force seule suffit, renoncer avec des cartes, relances
+  d'Appel du mana autres que la sienne) ne sont pas jouées en premier coup par le planificateur.
+- **Planificateur** : `plan(racine, paramètres, générateur, écartées) -> Plan { choice, nodes }` ; `nodes` est le
+  compteur de C21 et L1.
+- **Valeur espérée**, lectures ajoutées après essai : les cartes piochées à la fin du tour ne comptent pas (la main se
+  remplit à chaque tour) ; le gain connu d'un coup compte aussi son coût sûr (piller un village : Réputation −1, sinon
+  le pillage, frontière, ne coûtait rien).
+- **Exploration** : seuls les emplacements libres du plateau de jeu du scénario (`MapShape::allows`).
+- **Coût** : la vue calcule une seule fois la décision et les actions légales, le nœud du simulateur garde `deciding`
+  (refactor sans changement de comportement), et arcanum-core est compilé en `opt-level = 1` en debug (C27 : 30 s → 5 s
+  ; proposé à Mathieu).
+- **Qualité de jeu à la fin du fil 2** (à régler au fil 3) : Normal finit la Première reconnaissance (graine 9) avec 1 à
+  3 de Gloire seulement. Défauts vus à l'essai : beaucoup de tours finis sans rien faire, le faisceau gardant des suites
+  de même note (interagir, jouer des cartes) au lieu des déplacements ; `EndTurn` évalué à la note du nœud de départ
+  ignore la carte défaussée.
+
 ## Risques repérés
 
 - `GameState` doit être `Send` pour que le simulateur parte dans le fil de `Threaded` : à vérifier à la compilation.

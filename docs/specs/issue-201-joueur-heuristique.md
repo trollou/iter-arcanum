@@ -379,9 +379,9 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 
 - **C18** — Horizon : combat engagé contre les Rôdeurs, passé en phase d'attaque par l'événement (`skip_to_attack_phase`),
   main `[Détermination n° 1, Marche n° 1, Marche n° 2]`, paramètres de test : poids `score` 1 et `round_reserve` 0,05,
-  tous les autres à 0, aucun bruit. Normal (tout le tour, largeur 4) joue d'abord Détermination (Attaque 2), première
-  action de la suite Détermination, Marche de côté (Attaque 1), attaque déclarée et résolue : Rôdeurs vaincus, +2
-  Gloire. Facile (horizon 1), qui ne voit à une décision que la réserve baisser, ne joue ni Détermination ni une Marche
+  tous les autres à 0, aucun bruit. Normal (tout le tour, largeur 4) joue Détermination (Attaque 2) en première
+  carte, puis une seule Marche de côté (Attaque 1), attaque résolue : Rôdeurs vaincus, +2 Gloire (fil 2 : le moteur
+  déclare l'attaque avant ses cartes, spec 031 ; le test vérifie donc la suite jouée, pas le premier coup). Facile (horizon 1), qui ne voit à une décision que la réserve baisser, ne joue ni Détermination ni une Marche
   (`normal_sees_whole_combat_easy_does_not`) — MKUE p. 9 (attaque contre l'armure).
 - **C19** — Frontière et valeur espérée : depuis le village, Marche jouée, paramètres de test à 0 sauf `frontier.tile` :
   avec `frontier.tile` = 5, le planificateur choisit `Explore` ; avec −5, il ne l'explore pas
@@ -401,7 +401,7 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 
 - **C24** — Tactiques : au choix de Jour, la tactique disponible de plus grande valeur dans `rules.tactics` est prise ;
   Faux départ défausse les deux Blessures de `[Blessure, Blessure, Marche n° 1, Détermination n° 1]` et rien d'autre ; Préparation
-  prend la carte de plus grande valeur ; Appel du mana relance le dé noir de Jour ; Longue Nuit est utilisée quand la
+  prend la carte de plus grande valeur ; Appel du mana (tactique de Nuit) relance le dé or (fil 2 : « noir de Jour » ne se présente pas) ; Longue Nuit est utilisée quand la
   défausse a une Marche, refusée quand elle n'a que des Blessures (`tactic_rules`) — spec 060, `cartes/tactiques.md`.
 - **C25** — Assaut coopératif (spec #197) : invité avec 4 cartes non-Blessure, Normal accepte ; avec 1, refuse ; il ne
   renonce pas avec une carte non-Blessure ; il propose l'assaut d'une cité de niveau 5 quand sa force seule est 3 et que
