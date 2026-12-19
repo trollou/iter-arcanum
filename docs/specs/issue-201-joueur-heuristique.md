@@ -736,6 +736,33 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
 
 Étape mécanique confiable à un modèle moins cher : les champs et moyennes des indicateurs de l'arène (C37).
 
+### Notes d'implémentation (fil 4, budget, 2026-12-19)
+
+- **Doublons** : écartés au même niveau seulement (lecture notée plus haut, C18).
+- **Coût du coup simulé**, guidé par le profil (callgrind, une partie de Conquête en solitaire) : le calcul des actions
+  légales prenait les trois quarts du temps, refait neuf fois par coup (validation de `decide`, décision suivante, vue,
+  développement). Décision et actions légales calculées ensemble une fois par état (`decision_and_legal`), gardées par
+  le nœud ; une action prise dans ces actions n'est pas validée de nouveau ; la vue reçoit ce calcul (offre d'assaut
+  coopératif et choix de compétence compris). Le planificateur garde la note et la note de fin du tour de chaque nœud
+  pour ses frontières ; les trajets d'une note sont mémorisés pendant un choix (case de la figurine, ennemis errants,
+  règles de déplacement, plateau) ; la fin du tour sans tour du fantôme ne copie plus l'état. Instructions par partie
+  divisées par 4,5 ; rapports de l'arène identiques, temps exceptés, sur Conquête en solitaire, Conquête éclair,
+  Première reconnaissance et Coopération éclair.
+- **Mesure A6** (release, `--threads 1`, faisceau 8, 4 000 coups) :
+
+| Série | p99 | Pire décision |
+|---|---|---|
+| Conquête en solitaire, graines 1 à 100 sauf 19 | 73 ms (1 à 18), 79 ms (20 à 100) | 0,39 s |
+| Conquête éclair, Normal contre Facile, graines 1 à 50 | 68 ms | 1,4 s |
+| Conquête éclair, Facile contre Normal, graines 1 à 50 | 92 ms | 0,67 s |
+
+  p99 atteint (≤ 250 ms, contre 336 à 406 ms au fil 3) ; une décision dépasse encore 1 s. Moyennes par partie de
+  Normal : 0,4 à 0,6 ennemi vaincu, 1,2 à 1,5 unité recrutée. Conquête éclair : Normal gagne 88 % et 86 % contre Facile.
+- **Graine 19 de Conquête en solitaire** : la partie ne finit pas. Avec Chant du vent renforcé, des déplacements gratuits
+  sortent du faisceau au niveau 1 et valent leur note de fin du tour, autant que finir le tour ; le départage par
+  l'indice choisit le déplacement, et le héros va et vient jusqu'au plafond de décisions. Défaut antérieur à l'avenant :
+  l'élimination des doublons change seulement le cours de la partie, qui y arrive (décision soumise à Mathieu).
+
 ## Questions ouvertes
 
 Aucune.
