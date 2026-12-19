@@ -66,7 +66,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let mut nodes = 0;
     let planner = &params.planner;
     let memo = TravelMemo::default();
-    let (value, end) = notes(&view, &params.note, &memo);
+    let (value, end) = notes(&view, params, &memo);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
     let mut beam = vec![Candidate {
@@ -129,7 +129,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                             continue;
                         }
                         let view = node.view();
-                        let (value, end) = notes(&view, &params.note, &memo);
+                        let (value, end) = notes(&view, params, &memo);
                         if node.deciding() {
                             candidates.push(Candidate {
                                 node,
@@ -243,7 +243,7 @@ pub fn frontier_value(
     action: &Action,
     params: &AiParams,
 ) -> f64 {
-    let (note, end) = notes(view, &params.note, &TravelMemo::default());
+    let (note, end) = notes(view, params, &TravelMemo::default());
     let base = if reasons.contains(&FrontierReason::TurnEnd) {
         end
     } else {

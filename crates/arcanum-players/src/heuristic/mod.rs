@@ -1,6 +1,7 @@
 //! Spec #201 : le joueur heuristique des niveaux Facile et Normal. Il ne lit que sa vue et le
 //! simulateur scellé (ADR 0011), jamais l'état de la partie.
 
+mod goals;
 mod note;
 mod params;
 mod plan;
@@ -8,7 +9,7 @@ mod rules;
 
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{
-    AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, NoteParams, PlannerParams,
+    AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams, PlannerParams,
     RuleParams,
 };
 pub use plan::{Plan, frontier_value, plan};

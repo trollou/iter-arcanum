@@ -68,14 +68,14 @@ fn invalid_params_are_refused() {
         Err(AiParamsError::Noise(-1.0))
     );
     assert!(matches!(
-        refused(|p| p.note.cities = f64::NAN),
+        refused(|p| p.goals.cities = f64::NAN),
         Err(AiParamsError::NotFinite(field)) if field.contains("cities")
     ));
     // Fil 3 : la portée de la proximité, les Blessures attendues, une frontière en combat.
     for (name, change) in [
         (
             "reach",
-            (|p: &mut AiParams| p.note.reach = f64::NAN) as fn(&mut AiParams),
+            (|p: &mut AiParams| p.goals.reach = f64::NAN) as fn(&mut AiParams),
         ),
         ("expected_wound", |p: &mut AiParams| {
             p.note.expected_wound = f64::NAN
@@ -101,6 +101,39 @@ fn invalid_params_are_refused() {
         }),
         Err(AiParamsError::NotFinite(_))
     ));
+    // Avenant 1 : la section `goals`, ses poids finis, `runner_up` et `deck_share` dans [0, 1].
+    for (name, change) in [
+        (
+            "combat",
+            (|p: &mut AiParams| p.goals.combat = f64::NAN) as fn(&mut AiParams),
+        ),
+        ("recruitment", |p: &mut AiParams| {
+            p.goals.recruitment = f64::INFINITY
+        }),
+        ("site_rewards", |p: &mut AiParams| {
+            p.goals
+                .site_rewards
+                .insert(arcanum_core::Site::Keep, f64::NAN);
+        }),
+    ] {
+        assert!(matches!(
+            refused(change),
+            Err(AiParamsError::NotFinite(field)) if field.contains(name)
+        ));
+    }
+    for (name, change) in [
+        (
+            "runner_up",
+            (|p: &mut AiParams| p.goals.runner_up = 1.5) as fn(&mut AiParams),
+        ),
+        ("runner_up", |p: &mut AiParams| p.goals.runner_up = -0.1),
+        ("deck_share", |p: &mut AiParams| p.goals.deck_share = 2.0),
+    ] {
+        assert!(matches!(
+            refused(change),
+            Err(AiParamsError::OutOfRange(field, _)) if field.contains(name)
+        ));
+    }
     // Le texte : RON mal formé, puis fichier illisible.
     assert!(matches!(
         AiParams::from_ron("(planner: ("),
@@ -212,7 +245,7 @@ fn real_view(scenario: Scenario, players: usize) -> PlayerView {
 }
 
 fn n(view: &PlayerView) -> f64 {
-    note(view, &normal().note)
+    note(view, &normal())
 }
 
 /// Vrai si changer la vue de base par `change` monte la note.
@@ -294,7 +327,7 @@ fn turn_resources_vanish_at_turn_end() {
     let mut moved = base.clone();
     moved.move_points += 3;
     assert!(n(&moved) > n(&base));
-    let params = normal().note;
+    let params = normal();
     assert_eq!(
         turn_end_note(&moved, &params),
         turn_end_note(&base, &params)
@@ -347,6 +380,49 @@ fn duel_opportunity_follows_outcome_fame() {
     assert_eq!(with(level, 2, 1, next), with(level, 2, 1, far));
 }
 
+// --- Terme « buts » (avenant 1) ---
+
+/// La vue du bac à sable, figurine sur `figure`, sans tuile à explorer : aucun but de départ.
+fn goal_view(figure: Hex, placed: &[(arcanum_core::EnemyToken, Hex)]) -> PlayerView {
+    let mut view = view(&arena(figure, &[], placed), SOLO);
+    view.tile_deck = Default::default();
+    view
+}
+
+/// La part de la note due aux buts : la note moins celle de la même vue sans buts.
+fn goal_part(view: &PlayerView, params: &AiParams) -> f64 {
+    let mut none = params.clone();
+    let goals = &mut none.goals;
+    goals.cities = 0.0;
+    goals.exploration = 0.0;
+    goals.combat = 0.0;
+    goals.recruitment = 0.0;
+    note(view, params) - note(view, &none)
+}
+
+// C38 — Deux buts de valeurs a > b : le terme vaut `a + runner_up × b`, pas `a + b` (D8).
+#[test]
+fn goals_keep_the_best_one() {
+    let mut params = normal();
+    params.goals.runner_up = 0.25;
+    let mut base = goal_view(Hex::new(0, 0), &[]);
+    base.scenario = Some(Scenario::solo_conquest());
+    let city = || arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 1);
+    let with = |hexes: &[Hex]| {
+        let mut view = base.clone();
+        for &hex in hexes {
+            view.cities.insert(hex, city());
+        }
+        goal_part(&view, &params)
+    };
+    // Deux cités à des distances différentes (bac à sable, `bac-a-sable.md`).
+    let (near, far) = (Hex::new(1, -2), Hex::new(4, -3));
+    let (a, b) = (with(&[near]), with(&[far]));
+    assert!(a > b && b > 0.0, "a = {a}, b = {b}");
+    let both = with(&[near, far]);
+    assert!((both - (a + 0.25 * b)).abs() < 1e-9, "{both} ≠ {a} + 0,25 × {b}");
+}
+
 // --- Planificateur ---
 
 /// Des paramètres dont tous les poids valent 0 (tests du planificateur).
@@ -363,13 +439,15 @@ fn zero_params() -> AiParams {
         &mut note.crystals,
         &mut note.reputation,
         &mut note.round_reserve,
-        &mut note.cities,
-        &mut note.exploration,
-        &mut note.urgency,
         &mut note.opponents,
         &mut note.team,
         &mut note.duel_opportunity,
         &mut note.turn,
+        &mut params.goals.cities,
+        &mut params.goals.exploration,
+        &mut params.goals.combat,
+        &mut params.goals.recruitment,
+        &mut params.goals.urgency,
     ] {
         *weight = 0.0;
     }
@@ -1001,7 +1079,7 @@ fn frontier_in_combat_costs_more() {
     let action = Action::NextCombatPhase;
     let gap = frontier_value(&fighting, &reasons, &action, &params)
         - frontier_value(&calm, &reasons, &action, &params);
-    let notes = note(&fighting, &params.note) - note(&calm, &params.note);
+    let notes = note(&fighting, &params) - note(&calm, &params);
     assert!(
         (gap - notes - params.frontier.combat).abs() < 1e-9,
         "{gap} {notes}"

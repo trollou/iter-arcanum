@@ -5,7 +5,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use arcanum_core::{AiLevel, DeedCard, EnemyColor, Skill, Tactic};
+use arcanum_core::{AiLevel, DeedCard, EnemyColor, Site, Skill, Tactic};
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
@@ -17,6 +17,7 @@ const NORMAL: &str = include_str!("../../content/ai/normal.ron");
 pub struct AiParams {
     pub planner: PlannerParams,
     pub note: NoteParams,
+    pub goals: GoalParams,
     pub frontier: FrontierParams,
     pub rules: RuleParams,
 }
@@ -43,12 +44,6 @@ pub struct NoteParams {
     pub crystals: f64,
     pub reputation: f64,
     pub round_reserve: f64,
-    pub cities: f64,
-    pub exploration: f64,
-    pub urgency: f64,
-    /// Portée de la proximité des termes `cities` et `exploration`, en points de déplacement :
-    /// au-delà, 0.
-    pub reach: f64,
     pub opponents: f64,
     pub team: f64,
     pub duel_opportunity: f64,
@@ -65,6 +60,26 @@ pub struct NoteParams {
     pub wounded_unit_factor: f64,
     /// La main de référence de l'occasion d'attaque (`duel_opportunity`).
     pub duel_reference_hand: f64,
+}
+
+/// Le terme « buts » (avenant 1) : le poids de chaque sorte de but, la part du deuxième but, la
+/// portée de la proximité, l'urgence et les tables des estimations.
+#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+pub struct GoalParams {
+    pub cities: f64,
+    pub exploration: f64,
+    pub combat: f64,
+    pub recruitment: f64,
+    /// Le deuxième but compte pour cette part (D8), dans `[0, 1]`.
+    pub runner_up: f64,
+    /// Portée de la proximité d'un but, en points de déplacement : au-delà, 0.
+    pub reach: f64,
+    pub urgency: f64,
+    /// Part de la pioche dans les estimations de la manche, dans `[0, 1]`.
+    pub deck_share: f64,
+    /// Valeur des récompenses d'un site conquis, par site (0 par défaut).
+    #[serde(default)]
+    pub site_rewards: BTreeMap<Site, f64>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -118,6 +133,8 @@ pub enum AiParamsError {
     Horizon,
     #[error("noise must be finite and not negative: {0}")]
     Noise(f64),
+    #[error("{0} must be between 0 and 1: {1}")]
+    OutOfRange(String, f64),
     #[error("{0} must be a finite number")]
     NotFinite(String),
     #[error("invalid RON: {0}")]
@@ -183,7 +200,16 @@ impl AiParams {
         let note = &self.note;
         let values = &note.card_values;
         let frontier = &self.frontier;
+        let goals = &self.goals;
         let named = [
+            ("goals.cities", goals.cities),
+            ("goals.exploration", goals.exploration),
+            ("goals.combat", goals.combat),
+            ("goals.recruitment", goals.recruitment),
+            ("goals.runner_up", goals.runner_up),
+            ("goals.reach", goals.reach),
+            ("goals.urgency", goals.urgency),
+            ("goals.deck_share", goals.deck_share),
             ("note.score", note.score),
             ("note.level_progress", note.level_progress),
             ("note.skill", note.skill),
@@ -193,10 +219,6 @@ impl AiParams {
             ("note.crystals", note.crystals),
             ("note.reputation", note.reputation),
             ("note.round_reserve", note.round_reserve),
-            ("note.cities", note.cities),
-            ("note.exploration", note.exploration),
-            ("note.urgency", note.urgency),
-            ("note.reach", note.reach),
             ("note.opponents", note.opponents),
             ("note.team", note.team),
             ("note.duel_opportunity", note.duel_opportunity),
@@ -231,6 +253,12 @@ impl AiParams {
             note.skill_overrides
                 .iter()
                 .map(|(skill, &v)| keyed("note.skill_overrides", format!("{skill:?}"), v)),
+        );
+        weights.extend(
+            goals
+                .site_rewards
+                .iter()
+                .map(|(site, &v)| keyed("goals.site_rewards", format!("{site:?}"), v)),
         );
         weights.extend(frontier.enemies.iter().flat_map(|(color, value)| {
             [

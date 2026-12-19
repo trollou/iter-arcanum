@@ -2,31 +2,32 @@
 //! « Note de situation » de la spec). Une unité de note vaut à peu près 1 point de Gloire.
 
 use std::cell::RefCell;
-use std::collections::HashSet;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, CityRule, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
-    TilePosition, routes_avoiding,
+    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
+    routes_avoiding,
 };
 
-use super::params::NoteParams;
+use super::goals::goals;
+use super::params::{AiParams, NoteParams};
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
-pub fn note(view: &PlayerView, params: &NoteParams) -> f64 {
+pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
     notes(view, params, &TravelMemo::default()).0
 }
 
 /// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
-pub fn turn_end_note(view: &PlayerView, params: &NoteParams) -> f64 {
+pub fn turn_end_note(view: &PlayerView, params: &AiParams) -> f64 {
     turn_end_with(view, params, &TravelMemo::default())
 }
 
 /// La note et la note de fin du tour d'une vue, d'un seul calcul (avenant 1, coût d'un coup).
-pub(super) fn notes(view: &PlayerView, params: &NoteParams, memo: &TravelMemo) -> (f64, f64) {
+pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> (f64, f64) {
     let end = turn_end_with(view, params, memo);
+    let weights = &params.note;
     let note =
-        end + params.turn * turn_resources(view) + params.expected_wound * expected_wounds(view);
+        end + weights.turn * turn_resources(view) + weights.expected_wound * expected_wounds(view);
     (note, end)
 }
 
@@ -45,7 +46,7 @@ struct TravelEntry {
 }
 
 impl TravelMemo {
-    fn travel(&self, view: &PlayerView, figure: Hex) -> Rc<Vec<(Hex, u32)>> {
+    pub(super) fn travel(&self, view: &PlayerView, figure: Hex) -> Rc<Vec<(Hex, u32)>> {
         let rampaging = rampaging(view);
         let known = self.0.borrow().iter().find_map(|entry| {
             (entry.figure == figure
@@ -69,7 +70,8 @@ impl TravelMemo {
     }
 }
 
-fn turn_end_with(view: &PlayerView, params: &NoteParams, memo: &TravelMemo) -> f64 {
+fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &TravelMemo) -> f64 {
+    let params = &all.note;
     let scenario = view.scenario;
     let progress = round_progress(view, scenario);
     let wounds_in_hand = view
@@ -86,7 +88,7 @@ fn turn_end_with(view: &PlayerView, params: &NoteParams, memo: &TravelMemo) -> f
         + params.crystals * f64::from(view.inventory.total())
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + (1.0 + params.urgency * progress) * goals(view, scenario, params, memo)
+        + (1.0 + all.goals.urgency * progress) * goals(view, all, memo)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
@@ -188,29 +190,6 @@ fn round_reserve(view: &PlayerView) -> f64 {
         .count() as f64
 }
 
-/// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
-/// Une pente constante fait valoir chaque pas pareil, même loin, et le coût du trajet contourne
-/// lacs et montagnes : `1 / (1 + distance)` à vol d'oiseau, trop plat à 4 pas, laissait le héros
-/// sur place, ou bloqué derrière un lac (fil 3).
-fn nearness(cost: u32, reach: f64) -> f64 {
-    (1.0 - f64::from(cost) / reach.max(1.0)).max(0.0)
-}
-
-/// Les buts du héros, `cities` et `exploration`, sur un seul calcul des trajets.
-fn goals(
-    view: &PlayerView,
-    scenario: Option<Scenario>,
-    params: &NoteParams,
-    memo: &TravelMemo,
-) -> f64 {
-    let Some(figure) = view.figure else {
-        return 0.0;
-    };
-    let travel = memo.travel(view, figure);
-    params.cities * cities(view, scenario, &travel, params.reach)
-        + params.exploration * exploration(view, &travel, params.reach)
-}
-
 /// Le coût du trajet le moins cher vers chaque case atteignable, la case de la figurine comprise
 /// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030).
 fn travel_costs(view: &PlayerView, figure: Hex, rampaging: &[Hex]) -> Vec<(Hex, u32)> {
@@ -236,59 +215,6 @@ fn rampaging(view: &PlayerView) -> Vec<Hex> {
             )
         })
         .collect()
-}
-
-/// Le coût le plus bas d'une case qui remplit `goal`.
-fn cheapest(travel: &[(Hex, u32)], goal: impl Fn(Hex) -> bool) -> Option<u32> {
-    travel
-        .iter()
-        .filter(|&&(hex, _)| goal(hex))
-        .map(|&(_, cost)| cost)
-        .min()
-}
-
-/// Préparer un assaut : la cité non conquise la plus intéressante, `prêt × proximité`.
-fn cities(view: &PlayerView, scenario: Option<Scenario>, travel: &[(Hex, u32)], reach: f64) -> f64 {
-    if !scenario.is_some_and(|scenario| scenario.cities() != CityRule::Closed) {
-        return 0.0;
-    }
-    let strength = f64::from(view.level)
-        + view
-            .units
-            .iter()
-            .map(|unit| f64::from(unit.card.unit.definition().level))
-            .sum::<f64>();
-    view.cities
-        .iter()
-        .filter(|(_, city)| city.leader.is_none())
-        .filter_map(|(&hex, city)| {
-            // Au pied de la cité, prêt à l'assaut : y entrer est l'assaut lui-même, que le
-            // planificateur juge au combat.
-            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
-            let ready = (strength / f64::from(city.level.max(1))).min(1.0);
-            Some(ready * nearness(cost, reach))
-        })
-        .fold(0.0, f64::max)
-}
-
-/// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau
-/// de jeu du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
-fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
-    if view.tile_deck.countryside + view.tile_deck.core == 0 {
-        return 0.0;
-    }
-    let shape = view.scenario.map(|scenario| scenario.shape());
-    let unexplored: HashSet<Hex> = view
-        .map
-        .free_neighbor_positions()
-        .into_iter()
-        .filter(|&position| shape.is_none_or(|shape| shape.allows(position)))
-        .flat_map(TilePosition::hexes)
-        .collect();
-    cheapest(travel, |hex| {
-        hex.neighbors().iter().any(|near| unexplored.contains(near))
-    })
-    .map_or(0.0, |cost| nearness(cost, reach))
 }
 
 fn competitive(view: &PlayerView, scenario: Option<Scenario>) -> bool {
