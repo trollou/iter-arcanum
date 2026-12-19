@@ -1,0 +1,895 @@
+//! Spec #201 : le joueur heuristique des niveaux Facile et Normal (paramètres, niveaux, note,
+//! planificateur, règles).
+
+use arcanum_core::{
+    Action, AdvancedAction, AiLevel, AiSeat, BasicAction, CardId, CardPlay, DeedCard, Event,
+    EventLog, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor, Offer, OwnedUnit, Player,
+    PlayerId, PlayerView, Reputation, Scenario, Seat, Simulator, Skill, SkillState, SkillView,
+    StepOutcome, Tactic, TileId, TimeOfDay, Unit, UnitCard, apply, decide, legal_actions, new_game,
+    pending_decision, view,
+};
+use arcanum_players::ai_player;
+use arcanum_players::grouping::group_actions;
+use arcanum_players::heuristic::{
+    AiParams, AiParamsError, Ruling, note, plan, rule, turn_end_note,
+};
+use rand::SeedableRng;
+use rand_chacha::ChaCha8Rng;
+
+// Décors partagés avec les tests d'arcanum-core (bac à sable, assaut coopératif).
+#[path = "../../arcanum-core/tests/arene/mod.rs"]
+mod arene;
+#[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
+mod cooperatif;
+
+use arene::*;
+
+fn normal() -> AiParams {
+    AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal")
+}
+
+// C11 — Les paramètres embarqués se lisent et passent la validation.
+#[test]
+fn embedded_params_are_valid() {
+    let easy = AiParams::embedded(AiLevel::Easy).expect("paramètres de Facile");
+    assert_eq!(easy.planner.horizon, Some(1));
+    assert!(easy.planner.noise > 0.0);
+    let normal = normal();
+    assert_eq!(normal.planner.horizon, None);
+    assert!(normal.planner.beam_width >= 2);
+    assert_eq!(normal.planner.noise, 0.0);
+    assert_eq!(easy.validate(), Ok(()));
+    assert_eq!(normal.validate(), Ok(()));
+    assert!(AiParams::embedded(AiLevel::Random).is_none());
+}
+
+// C12 — Chaque règle de cohérence refuse sa valeur fautive.
+#[test]
+fn invalid_params_are_refused() {
+    let refused = |change: fn(&mut AiParams)| {
+        let mut params = normal();
+        change(&mut params);
+        params.validate()
+    };
+    assert_eq!(
+        refused(|p| p.planner.beam_width = 0),
+        Err(AiParamsError::BeamWidth)
+    );
+    assert_eq!(
+        refused(|p| p.planner.max_nodes = 0),
+        Err(AiParamsError::MaxNodes)
+    );
+    assert_eq!(
+        refused(|p| p.planner.horizon = Some(0)),
+        Err(AiParamsError::Horizon)
+    );
+    assert_eq!(
+        refused(|p| p.planner.noise = -1.0),
+        Err(AiParamsError::Noise(-1.0))
+    );
+    assert!(matches!(
+        refused(|p| p.note.cities = f64::NAN),
+        Err(AiParamsError::NotFinite(field)) if field.contains("cities")
+    ));
+    assert!(matches!(
+        refused(|p| {
+            p.frontier.enemies.insert(
+                arcanum_core::EnemyColor::Red,
+                arcanum_players::heuristic::EnemyValue {
+                    base: f64::INFINITY,
+                    per_level: 0.0,
+                },
+            );
+        }),
+        Err(AiParamsError::NotFinite(_))
+    ));
+    // Le texte : RON mal formé, puis fichier illisible.
+    assert!(matches!(
+        AiParams::from_ron("(planner: ("),
+        Err(AiParamsError::Ron(_))
+    ));
+    assert!(matches!(
+        AiParams::load(std::path::Path::new("/nulle/part/parametres.ron")),
+        Err(AiParamsError::Read(_))
+    ));
+    // La validation passe aussi par la lecture.
+    let text = ron::to_string(&{
+        let mut params = normal();
+        params.planner.beam_width = 0;
+        params
+    })
+    .expect("écriture RON");
+    assert_eq!(AiParams::from_ron(&text), Err(AiParamsError::BeamWidth));
+}
+
+// --- Niveaux ---
+
+fn seat(level: AiLevel, seed: u64) -> AiSeat {
+    AiSeat { level, seed }
+}
+
+fn reconnaissance(level: AiLevel) -> GameConfig {
+    GameConfig {
+        seats: vec![Seat::Ai(seat(level, 5))],
+        ..GameConfig::solo(9, Scenario::first_reconnaissance(), Hero::Goldyx)
+    }
+}
+
+/// Joue au plus `decisions` décisions de la partie : le journal.
+fn played(runner: &mut GameRunner, decisions: usize) -> EventLog {
+    for _ in 0..decisions {
+        match runner.step().expect("aucune erreur du moteur") {
+            StepOutcome::Advanced => {}
+            StepOutcome::Finished => break,
+            StepOutcome::Waiting { player } => panic!("{player:?} n'a pas répondu"),
+        }
+    }
+    runner.log().clone()
+}
+
+fn runner_for(config: &GameConfig, resume_point: u64) -> GameRunner {
+    let Seat::Ai(ai) = config.seats[0] else {
+        panic!("siège automatique");
+    };
+    GameRunner::new(
+        config.clone(),
+        vec![ai_player(&ai, resume_point) as Box<dyn Player>],
+    )
+}
+
+// C13 — Spec #200, C5 : Facile et Normal sont joués par un joueur qui simule, toujours le même
+// pour le même siège.
+#[test]
+fn heuristic_player_is_deterministic() {
+    assert!(ai_player(&seat(AiLevel::Easy, 1), 0).simulates());
+    assert!(ai_player(&seat(AiLevel::Normal, 1), 0).simulates());
+    assert!(!ai_player(&seat(AiLevel::Random, 1), 0).simulates());
+    for level in [AiLevel::Easy, AiLevel::Normal] {
+        let config = reconnaissance(level);
+        let first = played(&mut runner_for(&config, 0), 60);
+        let second = played(&mut runner_for(&config, 0), 60);
+        assert_eq!(first, second, "{level:?}");
+    }
+}
+
+// C13 — Spec #200, C6 : rechargée à mi-chemin, la partie rejoue la même suite.
+#[test]
+fn reload_replays_same_moves() {
+    let config = reconnaissance(AiLevel::Normal);
+    let mut runner = runner_for(&config, 0);
+    let halfway = played(&mut runner, 30);
+    let resume_point = halfway.len() as u64;
+    let suites: Vec<EventLog> = (0..2)
+        .map(|_| {
+            let Seat::Ai(ai) = config.seats[0] else {
+                panic!("siège automatique");
+            };
+            let mut resumed = GameRunner::resume(
+                halfway.clone(),
+                runner.rng_positions(),
+                vec![ai_player(&ai, resume_point) as Box<dyn Player>],
+            )
+            .expect("reprise");
+            assert!(ai_player(&ai, resume_point).simulates());
+            played(&mut resumed, 30)
+        })
+        .collect();
+    assert!(suites[0].len() > halfway.len(), "la partie a continué");
+    assert_eq!(suites[0], suites[1]);
+}
+
+// --- Note de situation ---
+
+/// La vue du premier joueur au début d'une partie réelle de `scenario` à `players` joueurs.
+fn real_view(scenario: Scenario, players: usize) -> PlayerView {
+    let config = GameConfig {
+        heroes: [Hero::Arythea, Hero::Tovak, Hero::Goldyx][..players].to_vec(),
+        player_names: vec!["A".to_string(); players],
+        ..GameConfig::solo(3, scenario, Hero::Arythea)
+    };
+    let state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    view(&state, PlayerId(0))
+}
+
+fn n(view: &PlayerView) -> f64 {
+    note(view, &normal().note)
+}
+
+/// Vrai si changer la vue de base par `change` monte la note.
+fn raises(base: &PlayerView, change: impl Fn(&mut PlayerView)) -> bool {
+    let mut changed = base.clone();
+    change(&mut changed);
+    n(&changed) > n(base)
+}
+
+// C14 — Chaque terme a son sens, toutes choses égales.
+#[test]
+fn note_terms_have_their_sign() {
+    let base = real_view(Scenario::solo_conquest(), 1);
+    assert!(raises(&base, |v| {
+        v.provisional_score.fame += 5;
+        v.fame += 5;
+    }));
+    // Un cristal : la vue d'après l'événement (inventaire sans écriture directe).
+    let config = GameConfig::solo(3, Scenario::solo_conquest(), Hero::Arythea);
+    let state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    let with_crystal = apply(
+        state.clone(),
+        &Event::CrystalGained {
+            player: PlayerId(0),
+            color: arcanum_core::BasicColor::Red,
+        },
+    );
+    assert!(n(&view(&with_crystal, PlayerId(0))) > n(&view(&state, PlayerId(0))));
+    assert!(raises(&base, |v| v
+        .units
+        .push(OwnedUnit::recruited(UnitCard::new(Unit::Peasants, 1)))));
+    assert!(raises(&base, |v| v.skills.push(SkillView {
+        skill: Skill::IFeelNoPain,
+        state: SkillState::Ready,
+        usable: Vec::new(),
+        unsupported: false,
+        motivation_blocked: false,
+        cards: Vec::new(),
+        units: Vec::new(),
+        targets: Vec::new(),
+    })));
+    assert!(raises(&base, |v| v.deck_cards.push(CardId::new(
+        DeedCard::Advanced(AdvancedAction::Intimidate),
+        1
+    ))));
+    assert!(raises(&base, |v| v.reputation =
+        Reputation::new(v.reputation.value() + 2)));
+    assert!(raises(&base, |v| v
+        .deck_cards
+        .push(card(BasicAction::March, 9))));
+    assert!(!raises(&base, |v| v.hand.push(wound(1))));
+    // Une cité non conquise : plus proche, mieux ; la même distance compte plus à la manche 5.
+    let mut city = base.clone();
+    city.tile_deck = Default::default();
+    city.figure = Some(Hex::new(0, 0));
+    city.cities.insert(
+        Hex::new(3, 0),
+        arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
+    );
+    let near = |round: u32, hex: Hex| {
+        let mut v = city.clone();
+        v.round = round;
+        v.figure = Some(hex);
+        n(&v)
+    };
+    assert!(near(1, Hex::new(2, 0)) > near(1, Hex::new(0, 0)));
+    assert!(
+        near(5, Hex::new(2, 0)) - near(5, Hex::new(0, 0))
+            > near(1, Hex::new(2, 0)) - near(1, Hex::new(0, 0))
+    );
+}
+
+// C15 — MKUE p. 11, *End of the Turn* : les points du tour comptent en cours de tour, pas à sa fin.
+#[test]
+fn turn_resources_vanish_at_turn_end() {
+    let base = real_view(Scenario::solo_conquest(), 1);
+    let mut moved = base.clone();
+    moved.move_points += 3;
+    assert!(n(&moved) > n(&base));
+    let params = normal().note;
+    assert_eq!(
+        turn_end_note(&moved, &params),
+        turn_end_note(&base, &params)
+    );
+}
+
+// C16 — Adversaires en Conquête éclair, coéquipiers en Coopération totale.
+#[test]
+fn note_reads_opponents_and_team() {
+    let blitz = real_view(Scenario::blitz_conquest(), 2);
+    assert!(!raises(&blitz, |v| v.opponents[0].fame += 10));
+    let cooperation = real_view(Scenario::full_cooperation(), 2);
+    assert!(raises(&cooperation, |v| v.opponents[0].fame += 10));
+    // Une cité conquise par un coéquipier ne compte plus.
+    let mut open = cooperation.clone();
+    open.figure = Some(Hex::new(0, 0));
+    open.cities.insert(
+        Hex::new(2, 0),
+        arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
+    );
+    let mut conquered = open.clone();
+    let teammate = open.opponents[0].player;
+    conquered
+        .cities
+        .values_mut()
+        .for_each(|city| city.leader = Some(teammate));
+    assert!(n(&open) > n(&conquered));
+}
+
+// C17 — MKUE p. 13, *Outcome* 1.a à 1.c : un adversaire proche à attaquer, selon sa Gloire d'issue.
+#[test]
+fn duel_opportunity_follows_outcome_fame() {
+    let mut base = real_view(Scenario::blitz_conquest(), 2);
+    base.figure = Some(Hex::new(0, 0));
+    base.fame = 10;
+    let with = |level: u8, fame: u32, hand: usize, hex: Hex| {
+        let mut v = base.clone();
+        let opponent = &mut v.opponents[0];
+        opponent.level = level;
+        opponent.fame = fame;
+        opponent.hand_size = hand;
+        opponent.figure = Some(hex);
+        n(&v)
+    };
+    let level = base.level;
+    let next = Hex::new(1, 0);
+    let far = Hex::new(6, 0);
+    assert!(with(level + 1, 10, 1, next) > with(level + 1, 10, 5, next));
+    assert!(with(level + 1, 10, 1, next) > with(level + 1, 10, 1, far));
+    assert_eq!(with(level, 2, 1, next), with(level, 2, 1, far));
+}
+
+// --- Planificateur ---
+
+/// Des paramètres dont tous les poids valent 0 (tests du planificateur).
+fn zero_params() -> AiParams {
+    let mut params = normal();
+    let note = &mut params.note;
+    for weight in [
+        &mut note.score,
+        &mut note.level_progress,
+        &mut note.skill,
+        &mut note.cards,
+        &mut note.wound_in_hand,
+        &mut note.units,
+        &mut note.crystals,
+        &mut note.reputation,
+        &mut note.round_reserve,
+        &mut note.cities,
+        &mut note.exploration,
+        &mut note.urgency,
+        &mut note.opponents,
+        &mut note.team,
+        &mut note.duel_opportunity,
+        &mut note.turn,
+    ] {
+        *weight = 0.0;
+    }
+    let frontier = &mut params.frontier;
+    frontier.tile = 0.0;
+    frontier.cards = 0.0;
+    frontier.random = 0.0;
+    frontier.other_player = 0.0;
+    frontier.enemies.clear();
+    params.planner.max_nodes = 500;
+    params
+}
+
+fn rng(seed: u64) -> ChaCha8Rng {
+    ChaCha8Rng::seed_from_u64(seed)
+}
+
+/// L'action que choisit le planificateur dans `state`, pour le joueur de la décision.
+fn planned(state: &GameState, params: &AiParams, seed: u64) -> Action {
+    let simulator = Simulator::new(state).expect("une décision attend");
+    let choice = plan(simulator.root(), params, &mut rng(seed), &[]).choice;
+    simulator.root().legal_actions()[choice].clone()
+}
+
+/// Joue l'action par le moteur, avec un générateur fixe.
+fn played_by_engine(state: &GameState, action: &Action) -> (Vec<Event>, GameState) {
+    let player = pending_decision(state).expect("une décision").player;
+    let events = decide(state, player, action, &mut arene::config(0).rngs()).expect("légale");
+    let after = events.iter().fold(state.clone(), apply);
+    (events, after)
+}
+
+fn plays(action: &Action, card: CardId) -> bool {
+    matches!(action, Action::PlayCard { card: played, .. } if *played == card)
+}
+
+fn combat_params() -> AiParams {
+    let mut params = zero_params();
+    params.note.score = 1.0;
+    params.note.round_reserve = 0.05;
+    params.planner.horizon = None;
+    params.planner.beam_width = 4;
+    params.planner.noise = 0.0;
+    params
+}
+
+/// Combat contre les Rôdeurs, en phase d'attaque, main Détermination et deux Marche.
+fn prowlers_attack_phase() -> GameState {
+    let hand = [
+        card(BasicAction::Determination, 1),
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+    ];
+    let state = fight(HILL, &hand, &[(prowlers(), ORCS_2)], &[ORCS_2]);
+    skip_to_attack_phase(&state)
+}
+
+// C18 — MKUE p. 9 : Normal voit le combat entier (Détermination puis une Marche de côté, Rôdeurs
+// vaincus, +2 Gloire) ; Facile, à une décision, ne voit que la réserve baisser.
+#[test]
+fn normal_sees_whole_combat_easy_does_not() {
+    let determination = card(BasicAction::Determination, 1);
+    let state = prowlers_attack_phase();
+    let params = combat_params();
+    // La suite jouée par Normal jusqu'à la fin du combat. L'attaque se déclare avant ses cartes
+    // (moteur, spec 031) : Détermination est la première carte jouée, puis une seule Marche de
+    // côté.
+    let mut state = state;
+    let mut suite = Vec::new();
+    for _ in 0..12 {
+        if state.combat(SOLO).is_none() {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        state = played_by_engine(&state, &action).1;
+        suite.push(action);
+    }
+    let cards: Vec<&Action> = suite
+        .iter()
+        .filter(|action| matches!(action, Action::PlayCard { .. }))
+        .collect();
+    assert!(
+        matches!(cards.as_slice(), [Action::PlayCard { card, play }, Action::PlayCard { play: CardPlay::Sideways(_), .. }]
+            if *card == determination && !matches!(play, CardPlay::Sideways(_))),
+        "{suite:?}"
+    );
+    assert_eq!(view(&state, SOLO).fame, 2);
+
+    let mut easy = combat_params();
+    easy.planner.horizon = Some(1);
+    easy.planner.beam_width = 1;
+    let action = planned(&prowlers_attack_phase(), &easy, 1);
+    let hand = [
+        determination,
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+    ];
+    assert!(!hand.iter().any(|&card| plays(&action, card)), "{action:?}");
+}
+
+/// Depuis le village, Marche jouée : l'exploration est possible.
+fn ready_to_explore() -> GameState {
+    let events = arena_events(
+        VILLAGE,
+        &[card(BasicAction::March, 1)],
+        &[],
+        &[TileId::Countryside(3)],
+    );
+    let state = events.iter().fold(GameState::default(), apply);
+    let state = done(&state, basic(card(BasicAction::March, 1)));
+    assert!(
+        legal_actions(&state, SOLO)
+            .iter()
+            .any(|action| matches!(action, Action::Explore { .. }))
+    );
+    state
+}
+
+// C19 — La valeur espérée d'une tuile décide de l'exploration.
+#[test]
+fn frontier_value_decides_exploration() {
+    let state = ready_to_explore();
+    let mut params = zero_params();
+    params.frontier.tile = 5.0;
+    assert!(matches!(
+        planned(&state, &params, 1),
+        Action::Explore { .. }
+    ));
+    params.frontier.tile = -5.0;
+    let action = planned(&state, &params, 1);
+    assert!(!matches!(action, Action::Explore { .. }), "{action:?}");
+}
+
+/// Bac à sable (Tovak) au choix de l'action avancée du niveau 2 (spec 035) ; l'offre.
+fn advanced_action_choice() -> (GameState, Vec<CardId>) {
+    let config = arene::config(4);
+    let state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    let state = apply(
+        state,
+        &Event::EnemiesDefeated {
+            player: SOLO,
+            enemies: Vec::new(),
+            fame: 3,
+        },
+    );
+    let first = state.hand(SOLO)[0];
+    let state = done(&state, sideways(first));
+    let end = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { discard, .. } if discard.is_empty()))
+        .expect("fin du tour sans défausse");
+    let mut state = done(&state, end);
+    // Niveau pair : la compétence d'abord, s'il y a un choix.
+    if let Some(skill) = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::ChooseSkill { .. }))
+    {
+        state = done(&state, skill);
+    }
+    let offer: Vec<CardId> = view(&state, SOLO).offers[&Offer::AdvancedActions]
+        .iter()
+        .filter_map(|card| card.deed())
+        .collect();
+    assert!(offer.len() >= 2);
+    assert!(
+        legal_actions(&state, SOLO)
+            .iter()
+            .all(|action| matches!(action, Action::GainAdvancedAction { .. }))
+    );
+    (state, offer)
+}
+
+// C20 — Le gain connu (surcharges de `note.cards`) classe les actions avancées de l'offre.
+#[test]
+fn known_gain_ranks_rewards() {
+    let (state, offer) = advanced_action_choice();
+    for wanted in [offer[offer.len() - 1], offer[0]] {
+        let mut params = zero_params();
+        params.note.cards = 1.0;
+        params
+            .note
+            .card_values
+            .overrides
+            .insert(wanted.card(), 10.0);
+        assert_eq!(
+            planned(&state, &params, 1),
+            Action::GainAdvancedAction { card: wanted }
+        );
+    }
+}
+
+// C21 — Le budget de coups simulés est tenu, et l'action rendue est légale.
+#[test]
+fn planner_respects_node_budget() {
+    let state = prowlers_attack_phase();
+    let mut params = combat_params();
+    params.planner.max_nodes = 10;
+    let simulator = Simulator::new(&state).expect("décision");
+    let result = plan(simulator.root(), &params, &mut rng(1), &[]);
+    assert!(result.nodes <= 10, "{}", result.nodes);
+    assert!(result.nodes > 0);
+    assert!(result.choice < simulator.root().legal_actions().len());
+}
+
+// L1 — Une seule action (choix regroupés) : jouée sans simulation.
+#[test]
+fn single_choice_is_played_without_simulation() {
+    let config = GameConfig::solo(2, Scenario::first_reconnaissance(), Hero::Tovak);
+    let mut rngs = config.rngs();
+    let mut state = new_game(&config, &mut rngs)
+        .iter()
+        .fold(GameState::default(), apply);
+    let mut found = false;
+    for _ in 0..400 {
+        let Some(decision) = pending_decision(&state) else {
+            break;
+        };
+        let legal = legal_actions(&state, decision.player);
+        let groups = group_actions(&view(&state, decision.player), &legal);
+        if groups.len() == 1 {
+            let simulator = Simulator::new(&state).expect("décision");
+            let result = plan(simulator.root(), &normal(), &mut rng(1), &[]);
+            assert_eq!(result.nodes, 0);
+            assert_eq!(result.choice, groups[0].representative);
+            found = true;
+            break;
+        }
+        let action = legal[groups[groups.len() / 2].representative].clone();
+        let events = decide(&state, decision.player, &action, &mut rngs).expect("légale");
+        state = events.iter().fold(state, apply);
+    }
+    assert!(found, "une décision à un seul choix");
+}
+
+// C22 — Le bruit de Facile varie le choix entre des choix de même note ; sans bruit, jamais.
+#[test]
+fn easy_noise_varies_choice() {
+    let state = ready_to_explore();
+    let mut params = zero_params();
+    params.planner.horizon = Some(1);
+    params.planner.beam_width = 1;
+    params.planner.noise = 2.0;
+    let noisy: std::collections::BTreeSet<String> = (0..50)
+        .map(|seed| format!("{:?}", planned(&state, &params, seed)))
+        .collect();
+    assert!(noisy.len() > 1);
+    params.planner.noise = 0.0;
+    let quiet: std::collections::BTreeSet<String> = (0..50)
+        .map(|seed| format!("{:?}", planned(&state, &params, seed)))
+        .collect();
+    assert_eq!(quiet.len(), 1);
+}
+
+/// Les coups de Normal dans `events` (journal), jusqu'au premier point de non-retour compris.
+fn normal_turn(events: Vec<Event>) -> Vec<Action> {
+    let mut state = events.iter().fold(GameState::default(), apply);
+    let mut params = normal();
+    params.planner.max_nodes = 400;
+    let mut moves = Vec::new();
+    for _ in 0..30 {
+        let Some(decision) = pending_decision(&state) else {
+            break;
+        };
+        assert_eq!(decision.player, SOLO);
+        let action = planned(&state, &params, 1);
+        let (events, after) = played_by_engine(&state, &action);
+        moves.push(action);
+        if events.iter().any(Event::blocks_undo) {
+            break;
+        }
+        state = after;
+    }
+    moves
+}
+
+// C23 — Sans triche : l'ordre de la pioche et des tuiles ne change rien aux coups de Normal.
+#[test]
+fn heuristic_ignores_hidden_information() {
+    let sandbox = Sandbox::moving(Some(PLAIN_W));
+    let twin_events = |reverse: bool| {
+        let next = if reverse {
+            vec![TileId::Countryside(4), TileId::Countryside(3)]
+        } else {
+            vec![TileId::Countryside(3), TileId::Countryside(4)]
+        };
+        let mut events = Sandbox {
+            next,
+            ..sandbox.clone()
+        }
+        .events();
+        if reverse {
+            for event in &mut events {
+                if let Event::DeckShuffled { order, .. } = event {
+                    order[sandbox.hand.len()..].reverse();
+                }
+            }
+        }
+        events
+    };
+    let first = normal_turn(twin_events(false));
+    let second = normal_turn(twin_events(true));
+    assert!(first.len() > 1, "{first:?}");
+    assert_eq!(first, second);
+}
+
+// --- Décisions réglées par une règle ---
+
+/// Le décor des tactiques de la spec 060 : Première reconnaissance sans fantôme, Tovak sur une
+/// plaine, `hand` en main et, si donné, `deck` derrière ; le choix de la tactique attend.
+fn tactic_decor(time: TimeOfDay, hand: &[CardId], deck: Option<&[CardId]>) -> GameState {
+    let mut events = Sandbox {
+        scenario: Scenario::first_reconnaissance().without_dummy(),
+        hero: Hero::Tovak,
+        figure: Some(PLAIN_W),
+        hand: hand.to_vec(),
+        time,
+        tactic_pending: true,
+        ..Sandbox::default()
+    }
+    .events();
+    if let Some(deck) = deck {
+        let mut order = hand.to_vec();
+        order.extend_from_slice(deck);
+        events.push(Event::DeckShuffled {
+            player: SOLO,
+            order,
+        });
+        events.extend(
+            hand.iter()
+                .map(|&card| Event::CardDrawn { player: SOLO, card }),
+        );
+    }
+    events.iter().fold(GameState::default(), apply)
+}
+
+fn tactic_hand() -> Vec<CardId> {
+    use BasicAction::*;
+    vec![
+        card(March, 1),
+        card(March, 2),
+        card(Stamina, 1),
+        card(Rage, 1),
+        card(Promise, 1),
+    ]
+}
+
+/// La règle de la décision en attente, sur la vue `adjust`ée.
+fn ruling(state: &GameState, adjust: impl Fn(&mut PlayerView)) -> (Ruling, Vec<Action>) {
+    let player = pending_decision(state).expect("décision").player;
+    let legal = legal_actions(state, player);
+    let mut seen = view(state, player);
+    adjust(&mut seen);
+    (rule(&seen, &legal, &normal()), legal)
+}
+
+fn ruled_action(state: &GameState, adjust: impl Fn(&mut PlayerView)) -> Action {
+    match ruling(state, adjust) {
+        (Ruling::Play(index), legal) => legal[index].clone(),
+        (other, _) => panic!("aucune règle : {other:?}"),
+    }
+}
+
+fn choose(tactic: Tactic) -> Action {
+    Action::ChooseTactic { tactic }
+}
+
+// C24 — Spec 060, `cartes/tactiques.md` : les règles des tactiques.
+#[test]
+fn tactic_rules() {
+    use BasicAction::*;
+    // Le choix de Jour : la plus grande valeur de `rules.tactics` (Départ flamboyant dans Normal).
+    let day = tactic_decor(TimeOfDay::Day, &tactic_hand(), None);
+    assert_eq!(ruled_action(&day, |_| {}), choose(Tactic::GreatStart));
+    // Faux départ : les deux Blessures, rien d'autre.
+    let hand = [wound(1), wound(2), card(March, 1), card(Determination, 1)];
+    let rethink = done(
+        &tactic_decor(TimeOfDay::Day, &hand, None),
+        choose(Tactic::Rethink),
+    );
+    assert!(matches!(
+        ruled_action(&rethink, |_| {}),
+        Action::RethinkDiscard { cards } if cards.len() == 2 && cards.contains(&wound(1)) && cards.contains(&wound(2))
+    ));
+    // Préparation : la carte de plus grande valeur (surcharge de Tranquillité).
+    let deck = [
+        card(Swiftness, 1),
+        card(Swiftness, 2),
+        wound(1),
+        card(Tranquility, 1),
+    ];
+    let preparation = done(
+        &tactic_decor(TimeOfDay::Night, &tactic_hand(), Some(&deck)),
+        choose(Tactic::Preparation),
+    );
+    let legal = legal_actions(&preparation, SOLO);
+    let mut params = normal();
+    params
+        .note
+        .card_values
+        .overrides
+        .insert(DeedCard::Basic(Tranquility), 5.0);
+    let Ruling::Play(index) = rule(&view(&preparation, SOLO), &legal, &params) else {
+        panic!("une règle");
+    };
+    assert_eq!(
+        legal[index],
+        Action::PrepareCard {
+            card: card(Tranquility, 1)
+        }
+    );
+    // Appel du mana (tactique de Nuit) : le dé or, inutilisable de Nuit, est relancé.
+    let search = done(
+        &apply(
+            tactic_decor(TimeOfDay::Night, &tactic_hand(), None),
+            &Event::SourceRolled {
+                dice: vec![
+                    ManaColor::Gold,
+                    ManaColor::Basic(arcanum_core::BasicColor::Green),
+                ],
+            },
+        ),
+        choose(Tactic::ManaSearch),
+    );
+    assert_eq!(
+        ruled_action(&search, |_| {}),
+        Action::ManaSearch { dice: vec![0] }
+    );
+    // Longue Nuit : utilisée avec une Marche dans la défausse, refusée avec des Blessures seules.
+    let paused = long_night_paused();
+    assert_eq!(
+        ruled_action(&paused, |v| v.discard = vec![card(March, 3)]),
+        Action::UseLongNight
+    );
+    assert_eq!(
+        ruled_action(&paused, |v| v.discard = vec![wound(1), wound(2)]),
+        Action::DeclineLongNight
+    );
+}
+
+/// Longue Nuit prise, la pioche de fin de tour arrêtée : l'utiliser ou non (spec 060, Q5).
+fn long_night_paused() -> GameState {
+    use BasicAction::*;
+    let deck = [card(Swiftness, 1), card(Swiftness, 2)];
+    let mut drawn = tactic_hand();
+    drawn.push(card(Threaten, 1));
+    let state = tactic_decor(TimeOfDay::Night, &drawn, Some(&deck));
+    let state = apply(
+        state,
+        &Event::CardDiscarded {
+            player: SOLO,
+            card: card(Threaten, 1),
+        },
+    );
+    let state = done(&state, choose(Tactic::LongNight));
+    let state = done(&state, sideways(card(March, 1)));
+    let discard = [card(March, 2), card(Stamina, 1), card(Rage, 1)];
+    let end = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { discard: d, .. } if *d == discard))
+        .expect("fin du tour en défaussant trois cartes");
+    let state = done(&state, end);
+    assert_eq!(
+        legal_actions(&state, SOLO),
+        vec![Action::UseLongNight, Action::DeclineLongNight]
+    );
+    state
+}
+
+// C25 — MKUE p. 13 (spec #197) : répondre, renoncer et proposer un assaut coopératif.
+#[test]
+fn cooperative_assault_rules() {
+    use cooperatif::*;
+    // L'invité : accepte avec 4 cartes non-Blessure, refuse avec 1.
+    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(picker(&invited), SAM);
+    let cards = |count: usize| {
+        (1..=count as u16)
+            .map(|copy| card(BasicAction::March, copy))
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(ruled_action(&invited, |v| v.hand = cards(4)), ACCEPT);
+    assert_eq!(
+        ruled_action(&invited, |v| {
+            v.hand = cards(1);
+            v.hand.push(wound(1));
+        }),
+        REFUSE
+    );
+    // Il ne renonce pas avec une carte non-Blessure en main.
+    let accepted = accepted_two();
+    let (ruling_now, legal) = ruling(&accepted, |_| {});
+    if let Some(give_up) = legal
+        .iter()
+        .position(|action| *action == Action::GiveUpCooperativeAssault)
+    {
+        assert!(
+            matches!(&ruling_now, Ruling::Plan { forbidden } if forbidden.contains(&give_up)),
+            "{ruling_now:?}"
+        );
+    } else {
+        panic!("renoncer est légal : {legal:?}");
+    }
+    // Proposer : force seule 3 (niveau 3), avec Sam (niveau 2) 5, cité de niveau 5.
+    let levels = |state: GameState, player: PlayerId, level: u8| {
+        (2..=level).fold(state, |state, level| {
+            apply(state, &Event::LevelGained { player, level })
+        })
+    };
+    let weak = levels(levels(two(), LEA, 3), SAM, 2);
+    assert!(matches!(
+        ruled_action(&weak, |_| {}),
+        Action::ProposeCooperativeAssault { .. }
+    ));
+    // Force seule 5 : il ne propose pas.
+    let strong = levels(two(), LEA, 5);
+    let (ruling_strong, legal) = ruling(&strong, |_| {});
+    let proposals: Vec<usize> = (0..legal.len())
+        .filter(|&i| matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
+        .collect();
+    assert!(!proposals.is_empty());
+    assert!(
+        matches!(&ruling_strong, Ruling::Plan { forbidden } if proposals.iter().all(|i| forbidden.contains(i))),
+        "{ruling_strong:?}"
+    );
+}
+
+// C26 — Le module `heuristic` ne lit jamais l'état de la partie.
+#[test]
+fn heuristic_never_names_game_state() {
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/heuristic");
+    let mut read = 0;
+    for entry in std::fs::read_dir(&dir).expect("sources") {
+        let path = entry.expect("entrée").path();
+        let text = std::fs::read_to_string(&path).expect("source");
+        assert!(!text.contains("GameState"), "{}", path.display());
+        read += 1;
+    }
+    assert!(read >= 4, "note, plan, règles, paramètres");
+}

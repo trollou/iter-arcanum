@@ -1,0 +1,566 @@
+# #201 — Joueur IA heuristique (niveaux Facile et Normal)
+
+- Statut : validée (Mathieu, 2026-12-19)
+- Issue : #201 (Epic #199, milestone v0.6.0)
+- Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
+  #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
+  (décomptes), #191, #193, #194, #197, #198 (scénarios à plusieurs, combat entre joueurs, assaut coopératif)
+- Livret : MKUE p. 5 (*Reverting* 1 et 2), p. 4 (3, tactiques), p. 13 (*Player versus Player Combat*, issue 1 ;
+  *Cooperative City Assault*), p. 18 à 20 (objectifs et fins des scénarios)
+- Crates touchées : arcanum-core (simulateur, trait `Player`, vue, `AiLevel`), arcanum-players (module `heuristic`,
+  paramètres RON, arène), arcanum-persistance (empreinte du format), arcanum-ui (niveaux du menu, libellés)
+- ADR : [0011 — Simulation par les joueurs automatiques](../decisions/0011-simulation-par-les-joueurs.md) (proposée
+  avec cette spec)
+
+## Objectif
+
+L'ordinateur gagne deux niveaux, **Facile** et **Normal**, joués par un joueur heuristique qui joue tous les scénarios
+existants à n'importe quel siège : Première reconnaissance et Conquête en solitaire, Conquêtes éclair et totale (combat
+entre joueurs compris), Coopérations éclair et totale (assaut coopératif compris : proposer, accepter, renoncer). Il juge
+une situation par une **note** lue dans sa vue, et choisit son coup en **essayant ses suites de coups** jusqu'à la fin du
+tour ou jusqu'au premier point de non-retour, comme un joueur qui joue son tour puis revient en arrière (MKUE p. 5,
+*Reverting* 1). Ses réglages sont des données (`facile.ron`, `normal.ron`), remplaçables dans l'arène. Normal bat Facile,
+qui bat le hasard, mesuré dans l'arène.
+
+## Règles
+
+Le joueur heuristique ne change aucune règle : il choisit parmi les actions légales que le moteur lui donne (ADR 0002),
+en passant par les choix regroupés (spec #300).
+
+- **Essayer puis revenir** (MKUE p. 5, *Reverting* 1 : « It is faster to play out your turn and change your mind than to
+  attempt to plan everything in your head ») : un joueur peut jouer des coups puis les reprendre. Le joueur heuristique
+  fait de même dans un **simulateur** : il joue des suites de coups sur une copie de la partie, sans rien journaliser, et
+  ne garde que le premier coup de la meilleure.
+- **Points de non-retour** (MKUE p. 5, *Reverting* 2 : tuile, jeton ou carte révélés, dé lancé, autre joueur qui réagit) :
+  la simulation s'arrête **avant** tout événement qui bloque le retour en arrière (`Event::blocks_undo`, spec 024), fin
+  du tour comprise (pioche). Le joueur ne voit jamais ce qu'il révélerait : c'est ce qui l'empêche de tricher, sans
+  déterminisation (Epic #199 : déterminisation en v0.7.0, #302). Un coup qui atteint un point de non-retour reçoit une
+  **valeur espérée** (voir Modèle).
+- **Combat entre joueurs** (MKUE p. 12 et 13) : chaque coup qui fait réagir l'autre joueur est un point de non-retour
+  (*Reverting* 2) ; le duel se joue donc coup par coup. Gloire de l'issue : MKUE p. 13, *Outcome* 1.a à 1.c (gagne
+  seulement un joueur de niveau inférieur, ou de même niveau et de moindre Gloire) ; la valeur d'une attaque la reprend.
+- **Objectifs** : Première reconnaissance (MKUE p. 18 : 1 Gloire par tuile révélée, fin quand une cité est révélée, cités
+  ni conquises ni entrées) ; Conquête en solitaire (MKUE p. 19, spec 064) ; Conquêtes éclair et totale (MKUE p. 19,
+  spec #193) ; Coopérations (MKUE p. 20, spec #198). La note en tient compte par le décompte provisoire et la distance
+  aux cités (voir Modèle).
+- **Tactiques** (MKUE p. 4, 3 ; texte : `cartes/tactiques.md`, spec 060) : choix et effets de tactique ont chacun une
+  règle de décision (voir Décisions réglées par une règle), parce que la plupart révèlent ou tirent au hasard.
+
+## Modèle
+
+Termes du glossaire utilisés : siège, ordinateur, niveau de l'ordinateur, joueur aléatoire, arène, choix regroupé,
+regroupement des actions, règle de défausse, point de non-retour, revenir en arrière, vue joueur, action légale, tactique,
+Gloire, niveau, réputation, unité, cristal, Blessure, cité, combat entre joueurs, assaut coopératif.
+
+**Nouveaux termes** (ajoutés au glossaire par cette PR, section joueurs automatiques) :
+
+| Livret | Français | Code |
+|---|---|---|
+| — | Niveaux de l'ordinateur Facile et Normal | `AiLevel::Easy`, `AiLevel::Normal` |
+| — | Joueur heuristique : l'ordinateur des niveaux Facile et Normal | `arcanum_players::heuristic::HeuristicPlayer` |
+| — | Simulateur : copie scellée de la partie où un joueur automatique essaie ses coups jusqu'au premier point de non-retour | `arcanum_core::Simulator`, `SimNode` |
+| — | Frontière : point de non-retour atteint par une simulation, avec ses raisons (fin du tour, tuile, ennemis, cartes, hasard, autre joueur) | `SimStep::Frontier`, `FrontierReason` |
+| — | Note de situation : valeur d'une vue pour le joueur heuristique | `heuristic::note` |
+| — | Planificateur : recherche en faisceau des suites de coups du tour | `heuristic::plan` |
+| — | Paramètres du joueur heuristique (fichier RON par niveau) | `AiParams`, `content/ai/facile.ron`, `normal.ron` |
+
+### Simulateur (arcanum-core, ADR 0011)
+
+- **`Simulator`** : la racine d'une simulation, créée par `GameRunner` pour la décision en cours d'un joueur, avec une
+  **copie** de l'état. Ses champs sont privés : rien ne donne accès à l'état. Il n'offre que des `SimNode`.
+- **`SimNode`** (clonable) : un état simulé vu par **un seul joueur**, celui de la décision. Méthodes : `view()` (sa
+  `PlayerView`), `legal_actions()` (vides si la décision n'est pas à lui), `deciding()` (vrai si la décision en attente est
+  la sienne), `play(&Action) -> Result<SimStep, ActionError>`.
+- **`play`** fait ce que fait le runner (`decide`, puis l'engagement forcé de l'issue #117, `with_forced_engagement`,
+  rendue `pub(crate)`) avec un **générateur jetable** (`GameRngs::new(0)`, jamais celui de la partie) :
+  - si un événement produit bloque le retour en arrière, rien n'est appliqué et `play` rend
+    `SimStep::Frontier(Vec<FrontierReason>)` ;
+  - sinon les événements sont appliqués à une copie et `play` rend `SimStep::Continue(SimNode)`, que la décision suivante
+    soit encore au joueur ou non (`deciding()` le dit).
+- **`FrontierReason`**, une par événement bloquant, qui dit sa **sorte** sans son contenu : `TurnEnd` (l'événement ferme
+  le tour, `Event::closes_turn`), `Tile` (tuile révélée), `Enemies { colors }` (jetons révélés ou tirés, par la couleur de
+  leur pile, déjà publique), `Cards { count }` (cartes piochées ou tirées), `Random` (dé, mélange, tirage),
+  `OtherPlayer` (combat entre joueurs : l'autre joueur réagit). Une fonction de l'événement (`Event::frontier_reason`),
+  à côté de `blocks_undo`, fait la correspondance, par un `match` exhaustif sur les thèmes.
+- **Trait `Player`** : deux méthodes à défaut, sans effet sur les joueurs existants :
+  - `fn simulates(&self) -> bool { false }` ;
+  - `fn request_with_simulator(&mut self, view, legal_actions, simulator: Simulator)`, qui appelle `request` par défaut.
+  `GameRunner::advance` ne clone l'état que pour un joueur qui `simulates()` ; sinon il appelle `request` comme
+  aujourd'hui. Les enveloppes transmettent les deux : `Threaded` (le simulateur part avec la demande dans le fil, il est
+  `Send`), `Timed` de l'arène, `GatedAi` de l'écran (`crates/arcanum-ui/src/session/ai.rs`).
+- La fonction `simulate` existante (pour le MCTS, ADR 0002) ne change pas.
+
+### Vue (arcanum-core)
+
+Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déductibles de ce qu'il a vu) :
+
+- `deck_cards: Vec<CardId>` : les cartes de sa pioche, **triées** (jamais leur ordre). Le joueur connaît sa pioche par
+  différence (cartes possédées moins main, défausse et zone de jeu) ; sans ce champ, la note ignorerait les Blessures et
+  les bonnes cartes de la pioche.
+- `provisional_score: FinalScore` : son décompte si la partie finissait maintenant (`final_score(state, player)`, sans
+  les titres qui comparent les joueurs) : Gloire, Hauts Faits, points de conquête ou de cités selon le scénario.
+
+### Joueur heuristique (arcanum-players, module `heuristic`)
+
+**Fonctionnement simplifié** (pseudo-algorithme ; le détail suit : note, planificateur, valeur espérée, règles) :
+
+```
+à chaque décision (vue, actions légales, simulateur) :
+    choix ← choix regroupés des actions légales                        # spec #300
+    si un seul choix : le jouer
+    si une règle couvre cette décision (tactique, assaut, défense…) :
+        jouer l'action de la règle                                     # table « Décisions réglées par une règle »
+    faisceau ← [racine du simulateur]
+    meilleure[c] ← −∞ pour chaque choix c de la racine
+    tant que le faisceau n'est pas vide, l'horizon pas atteint, le budget de coups pas épuisé :
+        candidats ← []
+        pour chaque nœud du faisceau, pour chaque choix regroupé du nœud :
+            résultat ← nœud.jouer(choix)                               # sur une copie, rien n'est journalisé
+            c ← premier coup de la suite qui mène là
+            si résultat = frontière(raisons) :                         # le coup révélerait ou tirerait au hasard
+                valeur ← note(vue du nœud, ou note de fin du tour si la frontière ferme le tour)
+                         + valeur espérée des raisons + gain connu du coup
+                meilleure[c] ← max(meilleure[c], valeur)               # feuille
+            sinon si la décision suivante n'est plus la mienne :
+                meilleure[c] ← max(meilleure[c], note(vue suivante))   # feuille
+            sinon :
+                ajouter (nœud suivant, note(vue suivante), c) à candidats
+        faisceau ← les beam_width meilleurs candidats
+    les nœuds restants du faisceau deviennent des feuilles, à leur note
+    jouer le choix c qui maximise meilleure[c] + bruit uniforme [0, noise)   # à égalité, le premier
+```
+
+Facile : horizon 1 (seuls les choix de la racine sont essayés), faisceau 1, bruit. Normal : tout le tour, faisceau de 4,
+sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
+
+
+- **`HeuristicPlayer::new(seed, params: AiParams)`** ; `ai_player` le construit pour `AiLevel::Easy` et
+  `AiLevel::Normal`, avec les paramètres embarqués du niveau et la graine mêlée au point de reprise (spec #200, C5, C6).
+  `simulates()` est vrai. Il ne garde rien d'une décision à l'autre, sauf son générateur : une sauvegarde rechargée
+  rejoue la même suite (même version du jeu).
+- Il ne lit que sa vue et les `SimNode` (le module ne nomme jamais `GameState`, C26). Appelé sans simulateur
+  (`request` seul), il joue le premier choix regroupé.
+- **Note de situation** `note(view, &NoteParams) -> f64`, somme pondérée de termes lus dans la vue :
+
+  | Terme | Lecture dans la vue | Sens |
+  |---|---|---|
+  | `score` | `provisional_score.total()` | acquis : Gloire, Hauts Faits (cristaux, Blessures, cartes, unités, Boucliers), conquête, cités |
+  | `level_progress` | `fame / next_level_fame` (0 au niveau 10), `pending_level` | approche du niveau suivant |
+  | `skill` | `skills` (valeur par compétence, défaut commun) | compétences gagnées |
+  | `cards` | main, `deck_cards`, défausse, zone de jeu : valeur de chaque carte non-Blessure (par catégorie : action de base, action avancée, sort, artefact ; surcharges par carte) | qualité du deck |
+  | `wound_in_hand` | Blessures de `hand` | main encombrée (en plus du Haut Fait) |
+  | `units` | `units` : somme des niveaux, une unité blessée comptée avec un facteur | armée |
+  | `crystals` | `inventory.total()` | mana en réserve |
+  | `reputation` | `reputation` | interactions |
+  | `round_reserve` | cartes non-Blessure de la main et de `deck_cards` | cartes encore jouables cette manche (jouer une carte pour rien la gaspille) |
+  | `cities` | `cities` non conquises (par soi, ou par l'équipe en coopération), si le scénario permet la conquête : `prêt / (1 + distance)`, prêt = `min(1, (niveau + niveaux des unités) / niveau de la cité)` | préparer un assaut (myopie) |
+  | `exploration` | `tile_deck` non vide : `1 / (1 + distance)` au plus proche emplacement explorable | explorer (Première reconnaissance, cités à trouver) |
+  | `urgency` | `round` et le nombre de manches du scénario | multiplie `cities` et `exploration` par `1 + urgency × manche / manches` |
+  | `opponents` | `opponents` (scénarios compétitifs) : la plus haute Gloire adverse, en négatif | rester devant |
+  | `team` | `opponents` (coopérations) : Gloire des coéquipiers | note de l'équipe |
+  | `duel_opportunity` | `opponents` à au plus 2 cases, scénario avec combat entre joueurs : Gloire de l'issue (MKUE p. 13, 1.a à 1.c) × `max(0, 1 − taille de main / main de référence)` / `(1 + distance)` | attaquer un héros proche qui a peu de cartes |
+  | `turn` | `move_points`, `influence_points`, `mana_tokens`, `healing_points`, attaque et parade accumulées de `combat` et `duel`, Blessures attendues des attaques non parées | ressources du tour : départagent les suites en cours, **comptées 0 à la fin du tour** |
+
+- **Note de fin du tour** : la note sans le terme `turn` (les points du tour disparaissent, MKUE p. 11, *End of the
+  Turn*).
+- **Planificateur** `plan(root: &SimNode, params, rng) -> usize` (l'indice légal joué) :
+  1. Les choix regroupés de la racine (`group_actions`). Un seul choix : joué sans recherche.
+  2. **Faisceau** : chaque niveau développe les nœuds du faisceau, chaque choix regroupé de chacun par `play` :
+     - `Continue(n)` avec `n.deciding()` : candidat pour le niveau suivant, de valeur `note(n.view())` ;
+     - `Continue(n)` sans la décision (autre joueur, partie finie) : **feuille**, `note(n.view())` ;
+     - `Frontier(raisons)` : **feuille**, valeur espérée (ci-dessous).
+     Les `beam_width` meilleurs candidats forment le niveau suivant (à égalité, l'ordre de développement).
+  3. **Arrêt** : à l'horizon (`horizon` niveaux ; aucun = jusqu'à ce que toutes les suites atteignent une feuille), ou
+     quand `max_nodes` coups ont été joués : les nœuds du faisceau restants deviennent des feuilles, à leur note.
+  4. La valeur d'un choix de la racine est celle de sa meilleure feuille, plus un **bruit** uniforme dans `[0, noise)`
+     tiré du générateur du joueur. Le plus grand l'emporte ; à égalité, le premier choix regroupé.
+- **Valeur espérée d'une frontière** : la note du nœud d'où part le coup (note de fin du tour si une raison est
+  `TurnEnd`), plus pour chaque raison sa valeur (`frontier` des paramètres : `tile`, `enemies` par couleur avec une pente
+  par niveau du héros, `cards` par carte, `random`, `other_player` = valeur d'une attaque entre joueurs comme
+  `duel_opportunity`), plus le **gain connu** du coup : la carte, l'unité, la compétence, la tactique ou l'artefact qu'il
+  nomme (valeurs des tables de cartes, d'unités, de compétences et de tactiques).
+- **Décisions réglées par une règle** (angle mort 2 de l'issue) : celles où la frontière tombe dès le premier coup et où la
+  valeur espérée ne départage rien. Les autres décisions hors tour (récompenses de niveau, coups du duel, annonce de fin
+  de manche, bannières) passent par le planificateur, avec le gain connu.
+
+  | Décision | Actions | Règle |
+  |---|---|---|
+  | Choix de la tactique | `ChooseTactic` | la tactique disponible de plus grande valeur (`tactics` des paramètres, par tactique) |
+  | Faux départ | `RethinkDiscard` | les Blessures de la main (au plus 3), sinon rien |
+  | Vol de mana | `StealDie` | le dé de la couleur la plus demandée par les cartes non-Blessure de la main ; à égalité, le premier |
+  | Longue Nuit | `UseLongNight`, `DeclineLongNight` | l'utiliser si la défausse a une carte non-Blessure |
+  | Appel du mana | `ManaSearch` | relancer les dés inutilisables (noir de Jour, or de Nuit), puis ceux d'une couleur qu'aucune carte de la main ne demande, au plus 2 |
+  | Méditation nocturne | `MidnightMeditation` | mélanger les Blessures de la main (1 à 5) ; sans Blessure, la carte la moins utile (spec #300, D4) |
+  | Préparation | `PrepareCard` | la carte de plus grande valeur (table des cartes) |
+  | Provisions | `SparingPower` | poser tant que la pioche a des cartes et que la fin de manche n'est pas annoncée ; sinon prendre |
+  | Retrait de tactique (coopération) | `RemoveTactic` | la tactique proposée de plus faible valeur |
+  | Proposer un assaut coopératif | `ProposeCooperativeAssault` | si la force du joueur seul est sous le niveau de la cité et que la force des invités avec la sienne l'atteint (`assault_readiness`) ; parts au plus près de l'égalité |
+  | Répondre à une invitation | `AnswerCooperativeAssault` | accepter si la main a au moins `assault_min_hand` cartes non-Blessure |
+  | Renoncer à l'assaut | `GiveUpCooperativeAssault` | seulement sans carte non-Blessure en main |
+  | Défense d'un combat entre joueurs | `AttendDuel` | défense complète si la main a au plus `full_defense_hand` cartes non-Blessure, sinon partielle |
+
+  Une règle choisit parmi les actions légales ; si aucune ne correspond (cas non prévu), le planificateur décide.
+- **Paramètres** `AiParams` (`Deserialize`, `Serialize`, `Clone`), un fichier RON par niveau,
+  **`crates/arcanum-players/content/ai/facile.ron` et `normal.ron`**, embarqués à la compilation (`include_str!`, esprit
+  de l'ADR 0005 ; dans arcanum-players, seule crate qui s'en sert) et validés par un test. `ron` y devient une dépendance
+  (déjà dans l'espace de travail, pour arcanum-core).
+  Aucun poids en constante dans le code (Mathieu, 2026-12-17). Structure :
+  - `planner` : `horizon` (`Some(n)` ou `None`), `beam_width`, `max_nodes`, `noise` ;
+  - `note` : un poids par terme du tableau, les valeurs des cartes par catégorie et leurs surcharges (`DeedCard` →
+    valeur), la valeur d'une compétence et ses surcharges, le facteur d'une unité blessée, la main de référence du duel ;
+  - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`,
+    `other_player` ;
+  - `rules` : `tactics` (`Tactic` → valeur), `assault_readiness`, `assault_min_hand`, `full_defense_hand`.
+  Validation (`AiParamsError`, `thiserror`) : `beam_width` ≥ 1, `max_nodes` ≥ 1, `horizon` ≥ 1 s'il est donné,
+  `noise` ≥ 0 et fini, tout poids fini.
+- **Niveaux** (valeurs de départ, réglées au codage par l'arène sans nouvelle validation de la spec ; seuls la structure et
+  les critères d'acceptation sont validés) :
+
+  | Paramètre | Facile | Normal |
+  |---|---|---|
+  | `horizon` | `Some(1)` (une décision) | `None` (tout le tour) |
+  | `beam_width` | 1 | 4 |
+  | `max_nodes` | 200 | 2 000 |
+  | `noise` | 2,0 (en points de note, soit 2 de Gloire) | 0 |
+  | poids | prudents : Blessures et ennemis cachés plus chers, assaut plus exigeant | réglés pour la Gloire et le score |
+
+- **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu : `[Easy, Normal, Random]` (D3). L'empreinte du format des
+  sauvegardes (`crates/arcanum-persistance/tests/format/sauvegarde.yaml`) gagne les deux variantes ; une sauvegarde
+  d'avant (niveau Hasard) se recharge sans changement (C30).
+- **Arène** : `--seats` et `--level` acceptent `easy` et `normal` (`level_name`) ; `--params <siège>=<fichier.ron>`
+  (siège compté de 1, comme « Seat 1 » du résumé ; répétable, un siège au plus une fois) remplace les paramètres d'un
+  siège Facile ou Normal (D6 de la spec #299). Le rapport le garde (`config.params` : une entrée par siège, chemin ou
+  `null`) et la commande qui rejoue une anomalie le reprend.
+
+### Départ et préconditions : essai de faisabilité
+
+Essai du 2026-12-19, gardé comme **maquette** sur la branche `maquette/201-essai-faisceau` (jamais fusionnée, CLAUDE.md :
+`crates/arcanum-players/tests/essai_201.rs`, trois tests `#[ignore]` : coûts, faisceau, frontières par action), profil
+release, machine à 4 cœurs, angle mort 1 de l'issue (coût du clone) :
+parties de Conquête en solitaire, Conquête éclair à 2 et Coopération totale à 3, graines 1 et 2, jouées par un faisceau de
+largeur 4 sur une note grossière (Gloire, niveau, unités, cristaux, points du tour, Blessures en main), sans fusion des
+vues égales.
+
+| Mesure, par appel | p50 | p99 |
+|---|---|---|
+| Clone de `GameState` | 1,5 à 1,9 µs | 3 à 4 µs |
+| `view` | 50 à 80 µs | 210 à 240 µs |
+| `legal_actions` | 11 à 19 µs | 62 à 66 µs |
+| `group_actions` | 1 à 2 µs | 15 à 21 µs |
+| Un coup simulé (`decide`, `apply`, clone) | 21 à 43 µs | 72 à 139 µs |
+
+| Faisceau, par décision | Coups simulés p50 / p95 / max | Temps p50 / p95 / max | Profondeur p50 / max |
+|---|---|---|---|
+| largeur 1 | 34 à 52 / 93 à 139 / 312 | 2,3 à 7,4 ms / 10 à 25 ms / 100 ms | 5 à 8 / 23 |
+| largeur 4 | 124 à 153 / 304 à 439 / 1 002 | 7 à 22 ms / 27 à 72 ms / 241 ms | 6 à 11 / 23 |
+| largeur 8 | 227 à 284 / 574 à 846 / 1 909 | 12 à 39 ms / 53 à 133 ms / 413 ms | 7 à 14 / 23 |
+
+- **Le clone ne coûte presque rien** : le coût d'un nœud est surtout la vue (`view`, pour la note), puis les actions
+  légales. Ni allègement de l'état ni réduction du faisceau ne sont nécessaires ; une vue plus légère reste possible si
+  l'arène le demande (Hors périmètre).
+- **Normal** (largeur 4, tout le tour) tient en 7 à 22 ms par décision en médiane et 241 ms au pire ; `max_nodes: 2000`
+  borne le pire à environ 0,3 s. Une partie de Conquête en solitaire jouée par un siège Normal dure environ 0,5 s.
+- **Aucun tirage sans frontière** : sur environ 120 000 coups simulés avec le générateur jetable, aucun n'a avancé le
+  générateur sans produire un événement bloquant ; aucun résultat de simulation ne dépend donc du générateur (C5).
+- **Frontières** au premier coup, par action (5 scénarios, 20 parties aléatoires) : `EndTurn` toujours (fin du tour) ;
+  `Explore`, `AttackPlayer`, `AttendDuel`, `DeclareDuelBlock`, `PrepareCard`, `ManaSearch`, `MidnightMeditation`,
+  `RethinkDiscard`, `RemoveTactic`, `AnnounceEndOfRound`, `GainAdvancedAction` toujours ; `ChooseTactic` dans 61 % des
+  cas (autre joueur ou révélation) ; `PlayCard` 3 % (cartes qui piochent) ; `MoveHero` 3 % ; combat contre des ennemis
+  visibles (`Challenge`, `DeclareAttack`, `DeclareBlock`, `ResolveAttack`, `EndCombat`) jamais : un combat contre des
+  ennemis face visible se simule en entier.
+- Coût en profil de test (debug) : environ 10 fois plus. Les tests du planificateur prennent donc des paramètres réduits
+  (`max_nodes` de quelques centaines), et la série courte heuristique (C27) se limite à la Première reconnaissance seule.
+
+### Tests existants touchés
+
+- `crates/arcanum-ui/tests/sieges_ia.rs:881` (`assert_eq!(levels, [("Hasard", true)])`, spec #200 C26) : la liste des
+  niveaux du menu devient Facile, Normal, Hasard, Normal sélectionné ; et le niveau par défaut d'un siège passé à
+  l'ordinateur (`new_game.rs:143`, `level.unwrap_or(AiLevel::Random)`) devient Normal (D3) : la commande attendue du
+  bouton « Ordinateur » (`sieges_ia.rs:866`, `Command::SetSeat(1, RANDOM_AI)`) devient `SeatChoice::Ai(AiLevel::Normal)`.
+  Les autres tests de `sieges_ia.rs` envoient déjà `RANDOM_AI` explicitement et ne changent pas.
+- `crates/arcanum-persistance/tests/format/sauvegarde.yaml` (test d'empreinte de `format.rs`) : `AiLevel` gagne `Easy`
+  et `Normal` ; `PlayerView` n'entre pas dans les sauvegardes.
+- `json_report_has_stable_keys` (`crates/arcanum-players/tests/arene.rs`, spec #299 C13) : `config` gagne `params`, sans
+  retirer de clé ; `arena::args` (tests unitaires) : niveaux `easy`, `normal`, argument `--params`.
+- Les implémentations de `Player` (26, dont les joueurs de test) ne changent pas : les deux méthodes nouvelles ont un
+  défaut. Seules les enveloppes `Threaded`, `Timed` et `GatedAi` les transmettent.
+- `level_name` et `AiLevel::ALL` (arène, `every_configuration`, menu) : énumèrent les nouveaux niveaux.
+- Tests qui construisent une `PlayerView` à la main (`crates/arcanum-ui/tests/source.rs:52`, `sites_d_aventure.rs:837`,
+  `unites.rs:491`, `boucle_et_fenetre.rs:100`, `villages_et_monasteres.rs:526`) : tous complètent par `..view(…)`, les
+  deux champs nouveaux n'y changent rien.
+
+## Actions et événements
+
+Aucune action ni aucun événement nouveaux. Le simulateur rejoue `decide` et `apply` sans journal.
+
+| Argument de `arena` | Effet | Refusé si… |
+|---|---|---|
+| `--seats`, `--level` | acceptent aussi `easy` et `normal` | niveau inconnu (message existant) |
+| `--params <n>=<fichier.ron>` | paramètres du siège n (compté de 1) | n hors des sièges ; siège qui n'est ni `easy` ni `normal` ; même siège deux fois ; fichier illisible ; RON invalide ou paramètres refusés par la validation (message qui nomme le fichier et l'erreur) ; avec `--scenario all` |
+
+## Comportements attendus
+
+Tests dans `crates/arcanum-core/tests/simulateur.rs` (simulateur, trait, vue), `crates/arcanum-players/tests/heuristique.rs`
+(joueur heuristique) et `crates/arcanum-players/tests/arene.rs` (arène), sauf mention. Les états viennent du décor
+`crates/arcanum-core/tests/arene/` (bac à sable construit par événements, Arythea par défaut ; `docs/reference/bac-a-sable.md`),
+déjà partagé avec arcanum-players par `#[path]`. Cartes du deck d'Arythea (`heroes.ron` : deck standard avec Polyvalence
+au combat à la place d'une Rage et Attraction de mana à la place de Source de mana) : Marche (Mouvement 2), Détermination
+(Attaque 2 ou Parade 2), Endurance (Mouvement 2). Ennemis : Rôdeurs (`enemies.ron`, `Prowlers` : vert, armure 3, attaque 4,
+Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifiés, Gloire 2) sur `ORCS_1` (1, -4).
+
+**Simulateur**
+
+- **C1** — La racine est la demande : pour la première décision d'une partie de Conquête éclair à 2, la vue et les
+  actions légales du `Simulator` passé par le runner sont celles passées à `request_with_simulator`
+  (`simulator_root_matches_request`).
+- **C2** — Un coup simulé est le coup joué : depuis le village (`VILLAGE` (2, -3)), Marche n° 1 en main, jouer Marche de
+  base puis se déplacer sur la plaine voisine (`PLAIN_W` (2, -2)) dans le simulateur donne les mêmes vues et actions
+  légales que les mêmes coups joués par le runner ; le runner, lui, n'a pas bougé (`simulated_steps_match_runner`).
+- **C3** — Frontières : depuis le village, Marche jouée, `Explore` vers l'emplacement A + B (exploration de
+  `tests/cites.rs`) rend `Frontier([Tile])` ; `EndTurn` rend une frontière qui contient `TurnEnd` ; aucun nœud n'est
+  rendu au-delà (`simulator_stops_at_point_of_no_return`) — MKUE p. 5, *Reverting* 2.
+- **C4** — Raisons sans contenu : l'assaut de la forteresse du décor (`KEEP` (7, -5)), de nuit, défenseur face cachée,
+  rend `Frontier([Enemies { colors: [Gris] }])` ; la raison ne nomme jamais le jeton (`frontier_reasons_hide_content`) ;
+  chaque événement pour lequel `blocks_undo` est vrai a une raison (`every_blocking_event_has_reason`, test sur une
+  liste d'événements de chaque thème).
+- **C5** — Aucun tirage sans frontière : sur toutes les décisions de la série courte de l'arène (spec #299 C12), chaque
+  choix regroupé joué dans le simulateur qui rend `Continue` laisse le générateur jetable à sa position de départ
+  (`simulation_never_draws_without_frontier`, dans `arene.rs`).
+- **C6** — Le combat contre un ennemi visible se simule en entier : défier les Rôdeurs depuis la plaine (`HILL` (3, -2),
+  voisine de `ORCS_2`), puis `StartCombat`, `NextCombatPhase`… jusqu'à `EndCombat` : chaque coup rend `Continue`
+  (`visible_combat_is_fully_simulated`).
+
+**Trait `Player` et runner**
+
+- **C7** — Le runner ne clone l'état que pour un joueur qui simule : un joueur de test qui compte ses appels reçoit
+  `request_with_simulator` s'il `simulates()`, `request` sinon ; le joueur aléatoire et les joueurs de test existants
+  reçoivent `request` (`only_simulating_players_get_simulator`).
+- **C8** — Les enveloppes transmettent : `Threaded` autour d'un joueur qui simule répond `simulates()` vrai et son joueur
+  reçoit le simulateur dans son fil ; de même pour `Timed` (arène) et `GatedAi` (écran, test dans
+  `crates/arcanum-ui/tests/sieges_ia.rs`) (`wrappers_forward_simulator`).
+
+**Vue**
+
+- **C9** — `deck_cards` : dans l'arène construite avec la main `[Marche n° 1, Détermination n° 1]`, la vue donne les 14
+  autres cartes du deck d'Arythea, triées ; après la pioche de fin de tour, les cartes piochées en sont retirées ; deux
+  états qui ne diffèrent que par l'ordre de la pioche ont la même vue (`view_lists_deck_cards_sorted`).
+- **C10** — `provisional_score` : sans partie finie, égal à `final_score(state, player)` ; une Blessure ajoutée à la
+  défausse baisse son total du Haut Fait des Blessures (spec 063) (`view_has_provisional_score`).
+
+**Paramètres et niveaux**
+
+- **C11** — `facile.ron` et `normal.ron` embarqués se lisent et passent la validation ; Facile a `horizon: Some(1)` et un
+  bruit positif, Normal `horizon: None`, `beam_width` ≥ 2 et aucun bruit (`embedded_params_are_valid`).
+- **C12** — Paramètres refusés : `beam_width: 0`, `max_nodes: 0`, `horizon: Some(0)`, `noise: -1.0`, un poids `NaN`
+  donnent chacun son `AiParamsError` ; un RON mal formé, une erreur de lecture (`invalid_params_are_refused`).
+- **C13** — `ai_player` rend un joueur qui simule pour `Easy` et `Normal`, et pas pour `Random` ; même siège, même
+  point de reprise : mêmes coups sur une partie de Première reconnaissance seule ; une partie rechargée à mi-chemin
+  (`GameRunner::resume`, point de reprise = taille du journal) rejoue la même suite que la partie d'origine
+  (`heuristic_player_is_deterministic`, `reload_replays_same_moves`) — spec #200 C5, C6.
+
+**Note de situation** (vues de parties réelles, dont le test change un champ : la note ne lit que la vue)
+
+- **C14** — Sens des termes, chacun toutes choses égales : plus de Gloire (`provisional_score` et `fame`), un cristal de
+  plus, une unité de plus, une compétence de plus, une action avancée de plus dans `deck_cards`, une meilleure réputation,
+  plus de cartes dans la réserve de la manche montent la note ; une Blessure de plus en main la baisse ; en Conquête en
+  solitaire, une figurine plus proche d'une cité non conquise la monte, et la même distance compte plus à la manche 5
+  qu'à la manche 1 (`note_terms_have_their_sign`).
+- **C15** — Ressources du tour : 3 points de Mouvement montent la note, mais pas la note de fin du tour
+  (`turn_resources_vanish_at_turn_end`) — MKUE p. 11, *End of the Turn*.
+- **C16** — Autres joueurs : en Conquête éclair, la plus haute Gloire adverse baisse la note ; en Coopération totale, la
+  Gloire d'un coéquipier la monte ; en Coopération, une cité conquise par un coéquipier ne compte plus dans `cities`
+  (`note_reads_opponents_and_team`).
+- **C17** — Occasion d'attaque : en Conquête éclair (combat entre joueurs permis), un adversaire de niveau supérieur sur la
+  case voisine avec 1 carte en main monte la note plus que le même adversaire avec 5 cartes ; un adversaire de même
+  niveau et de moindre Gloire ne la monte pas (aucune Gloire à gagner, MKUE p. 13, 1.c)
+  (`duel_opportunity_follows_outcome_fame`).
+
+**Planificateur**
+
+- **C18** — Horizon : combat engagé contre les Rôdeurs, passé en phase d'attaque par l'événement (`skip_to_attack_phase`),
+  main `[Détermination n° 1, Marche n° 1, Marche n° 2]`, paramètres de test : poids `score` 1 et `round_reserve` 0,05,
+  tous les autres à 0, aucun bruit. Normal (tout le tour, largeur 4) joue Détermination (Attaque 2) en première
+  carte, puis une seule Marche de côté (Attaque 1), attaque résolue : Rôdeurs vaincus, +2 Gloire (fil 2 : le moteur
+  déclare l'attaque avant ses cartes, spec 031 ; le test vérifie donc la suite jouée, pas le premier coup). Facile (horizon 1), qui ne voit à une décision que la réserve baisser, ne joue ni Détermination ni une Marche
+  (`normal_sees_whole_combat_easy_does_not`) — MKUE p. 9 (attaque contre l'armure).
+- **C19** — Frontière et valeur espérée : depuis le village, Marche jouée, paramètres de test à 0 sauf `frontier.tile` :
+  avec `frontier.tile` = 5, le planificateur choisit `Explore` ; avec −5, il ne l'explore pas
+  (`frontier_value_decides_exploration`).
+- **C20** — Gain connu : à un niveau pair, le choix entre deux actions avancées de l'offre (cartes réelles de
+  `advanced_actions.ron` choisies au codage) suit les valeurs de `note.cards` (surcharges) quand l'une passe devant
+  l'autre (`known_gain_ranks_rewards`).
+- **C21** — Budget : avec `max_nodes: 10`, le planificateur ne joue pas plus de 10 coups simulés (compteur de nœuds du
+  planificateur) et rend l'indice d'une action légale (`planner_respects_node_budget`).
+- **C22** — Bruit : Facile, sur 50 graines, ne joue pas toujours le même choix quand deux choix ont des notes à moins
+  de `noise` l'un de l'autre ; avec `noise: 0`, toujours le même (le premier à égalité) (`easy_noise_varies_choice`).
+- **C23** — Sans triche : deux états jumeaux, même journal sauf l'ordre des cartes encore dans la pioche du joueur et
+  l'ordre des tuiles de la pioche de tuiles (événements de mélange réécrits), donnent à Normal la même suite de coups pour
+  un tour entier, coup après coup (`heuristic_ignores_hidden_information`).
+
+**Décisions réglées par une règle** (`heuristique.rs`, une décision par cas, actions prises de `legal_actions`)
+
+- **C24** — Tactiques : au choix de Jour, la tactique disponible de plus grande valeur dans `rules.tactics` est prise ;
+  Faux départ défausse les deux Blessures de `[Blessure, Blessure, Marche n° 1, Détermination n° 1]` et rien d'autre ; Préparation
+  prend la carte de plus grande valeur ; Appel du mana (tactique de Nuit) relance le dé or (fil 2 : « noir de Jour » ne se présente pas) ; Longue Nuit est utilisée quand la
+  défausse a une Marche, refusée quand elle n'a que des Blessures (`tactic_rules`) — spec 060, `cartes/tactiques.md`.
+- **C25** — Assaut coopératif (spec #197) : invité avec 4 cartes non-Blessure, Normal accepte ; avec 1, refuse ; il ne
+  renonce pas avec une carte non-Blessure ; il propose l'assaut d'une cité de niveau 5 quand sa force seule est 3 et que
+  celle d'un invité voisin la porte à 5, pas quand sa force seule suffit (`cooperative_assault_rules`) — MKUE p. 13.
+- **C26** — Le module `heuristic` ne lit jamais l'état : aucun de ses fichiers sources ne nomme `GameState`
+  (`heuristic_never_names_game_state`, lecture des sources par le test).
+
+**Parties et arène**
+
+- **C27** — Série courte heuristique (test ordinaire) : Facile puis Normal en Première reconnaissance seule, 1 partie
+  chacun, graine 1, paramètres embarqués : partie finie, aucune anomalie, en moins de 30 s en profil de test sur la CI
+  (`heuristic_short_series_has_no_anomaly`).
+- **C28** — Tous les scénarios à tous les sièges : un siège Normal parmi des sièges aléatoires, à chaque place, dans
+  chaque configuration de la série courte de la spec #299 (C12), paramètres embarqués : aucune anomalie
+  (`heuristic_plays_every_seat_of_every_scenario`, `#[ignore]` : trop long pour la CI, lancé en release dans chaque PR
+  de la spec, `cargo test --release -p arcanum-players --test arene -- --ignored`, résultat noté dans la PR).
+- **C29** — `--params 2=<fichier>` : le siège 2 joue avec ces paramètres (un fichier qui met `horizon: Some(1)` rend
+  le siège 2 identique à un siège Facile sans bruit) ; le rapport JSON a `config.params` `[null, "<fichier>"]` ; la
+  commande de rejeu d'une anomalie le reprend (`params_replace_seat_parameters`).
+- **C30** — Sauvegarde : une partie avec un siège Normal sauvegardée puis rechargée garde son niveau ; une sauvegarde
+  d'avant la spec (siège Hasard, fichier de `crates/arcanum-persistance/tests`) se recharge
+  (`normal_seat_survives_save`, arcanum-persistance).
+
+**Écran** (`crates/arcanum-ui/tests/sieges_ia.rs`)
+
+- **C31** — Menu de nouvelle partie : un siège passé à l'ordinateur propose les niveaux Facile, Normal, Hasard, dans cet
+  ordre, avec leurs libellés, et Normal sélectionné (D3) ; choisir Facile met `AiLevel::Easy` dans la configuration
+  (`ai_levels_in_new_game_menu`).
+- **C32** — Encart : un siège Normal porte « Ordinateur, niveau Normal » (`player.ai` avec `{level}` =
+  `ai.level.normal`) (`ai_seat_shows_its_level`).
+
+### Critères d'acceptation (arène, profil release, angle mort 5 de l'issue)
+
+Mesurés dans la PR d'implémentation par l'arène (pas par un test : trop long), sur des **graines appariées** 1 à 100, et
+reportés dans la spec (Notes d'implémentation). Les sièges des duels sont alternés : la moitié des parties avec chaque
+niveau en siège 1.
+
+- **A1** — Facile contre le hasard, Conquête éclair à 2 : Facile gagne au moins 90 % des parties.
+- **A2** — Normal contre Facile, Conquête éclair à 2 : Normal gagne au moins 65 % des parties.
+- **A3** — Conquête en solitaire : Gloire moyenne d'au moins 8 pour Facile et 20 pour Normal (hasard : 0,4 ; essai du
+  2026-12-19, 50 parties) ; score moyen de Normal au-dessus de celui de Facile.
+- **A4** — Coopération éclair à 2, deux sièges Normal : Gloire moyenne d'au moins 15 par siège ; taux de réussite
+  (`TeamScore::success`) rapporté (hasard : 0 % et Gloire 0,3, essai du 2026-12-19).
+- **A5** — `arena --scenario all --level easy --games 5` et `--level normal` : aucune anomalie.
+- **A6** — Temps de réflexion de Normal : p99 ≤ 250 ms, pire décision ≤ 1 s (machine à 4 cœurs).
+- **A7** — Hors de la PR : Mathieu joue une partie contre Normal avant de clore la v0.6.0 (issue #201).
+
+Un critère manqué après réglage des poids est rapporté à Mathieu avec les mesures, avant tout changement de seuil.
+
+## Cas limites et refus
+
+- **L1** — Une seule action légale : jouée sans simulation (aucun coup simulé, compteur de nœuds à 0).
+- **L2** — `play` d'une action que le moteur refuse (ne devrait pas arriver : elle vient de `legal_actions`) : l'erreur
+  est rendue, le planificateur écarte ce choix sans planter ; si tous sont écartés, le premier choix regroupé est joué.
+- **L3** — Partie finie dans la simulation (dernier coup) : `Continue` d'un nœud sans décision, feuille à sa note.
+- **L4** — Retour en arrière d'un humain pendant la réflexion de l'ordinateur (spec #200, `Threaded` : demande plus
+  récente) : le simulateur de l'ancienne demande est abandonné avec elle.
+- **L5** — `--params` refusés (tableau de l'arène) : code 2, message en anglais qui nomme l'argument, rien n'est joué
+  (`bad_params_are_refused`).
+- **L6** — Décision d'un autre joueur au milieu de mon tour (invitation d'assaut, défense d'un duel) : le nœud qui la
+  porte est une feuille ; le planificateur ne simule jamais les coups d'un autre joueur.
+
+## Information cachée
+
+- Le joueur heuristique ne reçoit que sa vue, ses actions légales et le simulateur. Le simulateur ne rend que des vues
+  et des actions légales **du joueur de la décision**, et seulement en deçà du premier point de non-retour : exactement ce
+  qu'un joueur humain peut voir en jouant puis en revenant en arrière (MKUE p. 5, *Reverting*). Au-delà, il ne rend que
+  les sortes des événements (`FrontierReason`), dont le contenu reste caché (C4) ; le générateur jetable ne prédit rien
+  du vrai hasard (C5).
+- Champs de la vue ajoutés : `PlayerView::deck_cards` (triées, jamais l'ordre) et `PlayerView::provisional_score` (le
+  décompte du joueur seul), tous deux déductibles par le joueur de ce qu'il a vu (D2). Les adversaires n'en voient rien
+  (`OpponentView` inchangée).
+
+## Libellés (i18n)
+
+| Clé | fr | en |
+|---|---|---|
+| `ai.level.easy` | Facile | Easy |
+| `ai.level.normal` | Normal | Normal |
+
+Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
+
+- `ai.level.random` : « Hasard » / « Random ».
+- `player.ai` : « Ordinateur, niveau {level} » / « Computer, {level} level ». Avec `{level}` = « Facile » :
+  « Ordinateur, niveau Facile » / « Computer, Easy level » ; avec « Normal » : « Ordinateur, niveau Normal » /
+  « Computer, Normal level ».
+- `new_game.ai_level` : « Niveau » (titre des niveaux, inchangé).
+
+| Enregistrement affiché | Variante | Clé |
+|---|---|---|
+| `AiLevel` (menu, encart) | `Random` | `ai.level.random` |
+| | `Easy` | `ai.level.easy` |
+| | `Normal` | `ai.level.normal` |
+
+L'arène reste en anglais, dans le code (spec #299, D1) : `easy`, `normal`, messages de `--params`.
+
+## Interface
+
+- **Niveaux du menu de nouvelle partie** : Facile, Normal et Hasard dans cet ordre, Normal sélectionné quand un siège passe à l'ordinateur (C31 ; `AiLevel::ALL`).
+- **Encart du joueur** : « Ordinateur, niveau Facile » ou « Normal » (C32 ; `PlayerView::seats`, `SeatKind::Ai`).
+- Rien d'autre ne change : « … réfléchit », « Accélérer », la pause de fin de tour et le tour précédent (specs #200,
+  #313) valent pour tous les niveaux.
+- **Partie préparée** pour la vérification à l'œil : `ordinateur-normal` (Conquête éclair, Léa humaine contre un siège
+  Normal, début de partie) : choisir une tactique, finir son tour, regarder le tour de l'ordinateur (bandeau, pause,
+  tour précédent) ; on y vérifie à l'œil que ses coups ont l'air sensés (déplacement vers un site, combat gagné) et que la
+  réflexion ne fige pas l'écran.
+
+### Raccourcis clavier
+
+Aucun.
+
+## Hors périmètre
+
+- Déterminisation et ISMCTS (niveaux Difficile et Expert) : #302, #303 ; réglage automatique par auto-jeu et Elo : #304.
+- Simuler les coups des autres joueurs (modèle d'adversaire) ; transpositions au-delà des vues égales d'un même niveau.
+- Budget de réflexion en temps (le budget en coups garde le joueur déterministe).
+- Une vue plus légère pour la simulation (la vue est le coût principal d'un nœud) : seulement si A6 échoue.
+- Paramètres sauvegardés avec la partie : une partie rechargée après une mise à jour des fichiers RON joue avec les
+  nouveaux paramètres.
+
+## Découpage proposé
+
+Effort High : trois fils successifs sur la branche `feature/201-joueur-heuristique`, avec un plan
+(`docs/specs/plans/issue-201-joueur-heuristique.md`) écrit par le premier fil.
+
+1. **Moteur et cadre** : ADR 0011 acceptée, simulateur et `FrontierReason`, trait `Player` et runner, enveloppes,
+   champs de la vue, `AiLevel` et empreinte du format, `AiParams` et fichiers RON, `--params` et niveaux de l'arène
+   (C1 à C13, C29, C30, L5).
+2. **Joueur heuristique** : note, planificateur, valeurs espérées, règles de décision, `ai_player`, séries de parties
+   (C14 à C28, L1 à L4, L6).
+3. **Écran, réglage et docs** : libellés, menu et encart (C31, C32), partie préparée et vérification à l'œil, réglage des
+   poids dans l'arène et mesures A1 à A6 dans la spec, `docs/architecture.md`, glossaire, index par notion.
+
+**Ce que la maquette apporte au code** : la boucle de partie sans runner (`new_game`, `decide`, `apply`) pour mesurer ;
+la forme du faisceau (développement par choix regroupés, feuilles aux frontières, premier coup de la meilleure suite) ;
+le contrôle « aucun tirage sans frontière » (positions du générateur jetable avant et après `decide`), à reprendre pour
+C5 ; le classement des actions par frontière. Elle note aussi un piège : clippy refuse une énumération dont une variante
+porte un `GameState` (`large_enum_variant`) ; `SimStep::Continue` portera un `SimNode` dont l'état est en `Box`.
+
+Étape mécanique confiable à un modèle moins cher : la correspondance `Event::frontier_reason`, thème par thème, guidée
+par le `match` exhaustif.
+
+## Questions ouvertes
+
+Aucune.
+
+## Décisions (Mathieu, revue de la PR #325)
+
+- **D1 — Simulateur scellé** (Q1, 2026-12-19, après un comparatif avec la déterminisation avancée) : le joueur
+  heuristique simule par le simulateur scellé de l'ADR 0011, pas par une déterminisation (#302 reste en v0.7.0). Le
+  simulateur se veut une première étape réutilisable par la déterminisation, qui pourra le prolonger au-delà des
+  frontières ; c'est une piste, pas une contrainte : la v0.7.0 y repensera librement (Mathieu). Noté dans l'ADR 0011 et
+  l'issue #302. Aucun cas modifié (la spec proposait déjà le simulateur).
+- **D2 — Deux champs de vue** (Q2, 2026-12-19) : `PlayerView::deck_cards` (pioche triée) et
+  `PlayerView::provisional_score` (décompte si la partie finissait maintenant) sont ajoutés. Cas : C9, C10 (inchangés).
+- **D3 — Niveaux du menu** (Q3, 2026-12-19) : Facile, Normal, Hasard, dans cet ordre, et Normal par défaut pour un siège
+  passé à l'ordinateur ; remplace l'ordre de la spec #200 (D3, Hasard en premier quand il était seul). Cas : C31,
+  Interface, Modèle (`AiLevel::ALL`), tests existants touchés (`sieges_ia.rs`).
+- **D4 — Seuils d'acceptation** (Q4, 2026-12-19) : A1 à A4 gardés comme cibles ; un seuil manqué après réglage revient
+  à Mathieu avec les mesures. Aucun cas modifié.
+- **D5 — Coopération dans cette spec** (Q5, 2026-12-19) : pas de spec à part ; ses règles et termes de note sont codés
+  au fil 2. Aucun cas modifié.

@@ -22,6 +22,12 @@ pub struct PlayerView {
     pub player: PlayerId,
     pub hand: Vec<CardId>,
     pub deck_size: usize,
+    /// Spec #201 (D2) : les cartes de sa pioche, triées, jamais leur ordre ; le joueur les connaît
+    /// par différence (cartes possédées moins main, défausse et zone de jeu).
+    pub deck_cards: Vec<CardId>,
+    /// Spec #201 (D2) : son décompte si la partie finissait maintenant, sans les titres qui
+    /// comparent les joueurs.
+    pub provisional_score: FinalScore,
     pub has_pending_decision: bool,
     /// Public, forme du plateau de jeu comprise.
     pub scenario: Option<Scenario>,
@@ -542,11 +548,21 @@ pub fn view(state: &GameState, player: PlayerId) -> PlayerView {
 }
 
 fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
+    // Calculées une fois : la décision en attente et les actions légales coûtent chacune un
+    // calcul complet des actions (le simulateur de la spec #201 demande une vue par coup).
+    let decision = pending_decision(state);
+    let legal = crate::legal_actions(state, player);
     PlayerView {
         player,
         hand: state.hand(player).to_vec(),
         deck_size: state.deck(player).len(),
-        has_pending_decision: pending_decision(state).is_some_and(|d| d.player == player),
+        deck_cards: {
+            let mut cards = state.deck(player).to_vec();
+            cards.sort_unstable();
+            cards
+        },
+        provisional_score: final_score(state, player),
+        has_pending_decision: decision.is_some_and(|d| d.player == player),
         scenario: state.scenario().copied(),
         hero: state.hero(player),
         map: state.map().clone(),
@@ -667,9 +683,9 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         maximal_effects: state.maximal_effects(player),
         crystals_to_return: state.crystals_to_return(player),
         kept_die: state.kept_die(player),
-        skills: skill_views(state, player),
+        skills: skill_views(state, player, &legal),
         center_advantages: state.center_advantages(player).to_vec(),
-        center_skills: center_skill_views(state, player),
+        center_skills: center_skill_views(state, player, decision),
         interaction_influence: state.interaction_influence(player),
         source_dice_forbidden: state.source_dice_forbidden(player),
         bonds_unit: state.bonds_unit(player),
@@ -680,7 +696,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
             .map(|&skill| CommonSkillView {
                 skill,
                 takeable: !state.skill_choice(player).is_empty()
-                    && crate::legal_actions(state, player).contains(&Action::ChooseSkill { skill })
+                    && legal.contains(&Action::ChooseSkill { skill })
                     && !state.skill_choice(player).contains(&skill),
             })
             .collect(),
@@ -709,7 +725,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_order: state.round_order(),
         opponents: opponents(state, player),
         turn_order: state.turn_order().to_vec(),
-        current_player: pending_decision(state).map(|decision| decision.player),
+        current_player: decision.map(|decision| decision.player),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         seats: state.seats().iter().map(crate::Seat::kind).collect(),
@@ -908,8 +924,7 @@ fn preparation_choice(state: &GameState, player: PlayerId) -> Vec<CardId> {
 
 /// Spec 051 (C26) et 058 (C44) : les compétences gagnées, avec ce que les actions légales en font
 /// maintenant : options, cartes, unités et cibles.
-fn skill_views(state: &GameState, player: PlayerId) -> Vec<SkillView> {
-    let legal = crate::legal_actions(state, player);
+fn skill_views(state: &GameState, player: PlayerId, legal: &[Action]) -> Vec<SkillView> {
     let blocked = state.motivation_blocked(player);
     state
         .skills(player)
@@ -925,7 +940,7 @@ fn skill_views(state: &GameState, player: PlayerId) -> Vec<SkillView> {
                 units: Vec::new(),
                 targets: Vec::new(),
             };
-            for action in &legal {
+            for action in legal {
                 note_skill_use(&mut seen, action);
             }
             seen
@@ -1036,8 +1051,12 @@ pub fn opponent_flip(view: &PlayerView, other: PlayerId) -> Option<crate::RoundO
 
 /// Spec #267 : les compétences au centre de tous les joueurs, et si `player` peut en rendre une
 /// maintenant (c'est son tour, et l'avantage est ouvert pour lui).
-fn center_skill_views(state: &GameState, player: PlayerId) -> Vec<crate::CenterSkillView> {
-    let acting = pending_decision(state).is_some_and(|decision| decision.player == player);
+fn center_skill_views(
+    state: &GameState,
+    player: PlayerId,
+    decision: Option<crate::PendingDecision>,
+) -> Vec<crate::CenterSkillView> {
+    let acting = decision.is_some_and(|decision| decision.player == player);
     (0u8..)
         .map(PlayerId)
         .zip(&state.players)

@@ -5,9 +5,11 @@ use std::path::{Path, PathBuf};
 
 use arcanum_core::{AiLevel, Hero, ScenarioId};
 
+use crate::heuristic::AiParams;
+
 use super::{
-    ArenaConfig, DEFAULT_MAX_DECISIONS, SeatSpec, TraceConfig, TraceGames, every_configuration,
-    hero_name, level_name, player_counts, scenario_name,
+    ArenaConfig, DEFAULT_MAX_DECISIONS, SeatParams, SeatSpec, TraceConfig, TraceGames,
+    every_configuration, hero_name, level_name, player_counts, scenario_name,
 };
 
 /// Ce que demande la ligne de commande.
@@ -26,8 +28,10 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
 
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
-  --seats <level>,...      one level per seat (random); required unless --scenario all
+  --seats <level>,...      one level per seat (easy, normal, random); required unless
+                           --scenario all
   --level <level>          with all: the level of every seat (default random)
+  --params <n>=<file.ron>  parameters of seat n (from 1), an easy or normal seat; repeatable
   --heroes <hero>,...      arythea, goldyx, norowas, tovak; one per seat (default: drawn per game)
   --games <n>              games (per configuration with all; default 1)
   --seed <g>               seed of game 0; game k uses g + k (default 1)
@@ -44,11 +48,13 @@ Exit code: 0 without anomaly, 1 with at least one, 2 for refused arguments.";
 pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut values: BTreeMap<&str, &str> = BTreeMap::new();
     let mut json = false;
+    let mut params: Vec<&str> = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => json = true,
+            "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
             name if VALUED.contains(&name) => {
                 let value = iter
                     .next()
@@ -92,6 +98,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if values.contains_key("--heroes") {
             return Err("--heroes is not allowed with --scenario all.".to_string());
         }
+        if !params.is_empty() {
+            return Err("--params is not allowed with --scenario all.".to_string());
+        }
         let level = values
             .get("--level")
             .map_or(Ok(AiLevel::Random), |l| level(l))?;
@@ -122,10 +131,12 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             Some(list) => Some(heroes(list, seats.len())?),
             None => None,
         };
+        let params = seat_params(&params, &seats)?;
         vec![ArenaConfig {
             scenario: id,
             seats,
             heroes,
+            params,
             ..base
         }]
     };
@@ -162,6 +173,46 @@ fn level(name: &str) -> Result<AiLevel, String> {
         .into_iter()
         .find(|&level| level_name(level) == name)
         .ok_or_else(|| format!("unknown level: {name}"))
+}
+
+/// Spec #201 : les `--params <n>=<fichier>`, lus et validés, un par siège au plus.
+fn seat_params(given: &[&str], seats: &[SeatSpec]) -> Result<Vec<Option<SeatParams>>, String> {
+    let mut params: Vec<Option<SeatParams>> = vec![None; seats.len()];
+    for value in given {
+        let refused = || {
+            format!(
+                "--params needs <seat>=<file.ron>, with a seat from 1 to {}: {value}",
+                seats.len()
+            )
+        };
+        let (seat, file) = value.split_once('=').ok_or_else(refused)?;
+        let index = seat
+            .parse::<usize>()
+            .ok()
+            .filter(|&n| (1..=seats.len()).contains(&n))
+            .ok_or_else(refused)?
+            - 1;
+        match seats[index] {
+            SeatSpec::Level(AiLevel::Easy | AiLevel::Normal) => {}
+            ref other => {
+                return Err(format!(
+                    "--params {seat}: seat {seat} is {}, not easy or normal.",
+                    other.name()
+                ));
+            }
+        }
+        if params[index].is_some() {
+            return Err(format!("--params gives seat {seat} twice."));
+        }
+        let path = PathBuf::from(file);
+        let loaded = AiParams::load(&path)
+            .map_err(|error| format!("--params {seat}: {}: {error}", path.display()))?;
+        params[index] = Some(SeatParams {
+            path,
+            params: loaded,
+        });
+    }
+    Ok(params)
 }
 
 fn heroes(list: &str, seats: usize) -> Result<Vec<Hero>, String> {
@@ -348,6 +399,92 @@ mod tests {
                 Ok(command) => panic!("{line} accepté : {command:?}"),
             }
         }
+    }
+
+    /// Un dossier de test neuf, propre à `name`.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("arena-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dossier");
+        dir
+    }
+
+    /// Un fichier de paramètres : ceux de Normal, à l'horizon `horizon`.
+    fn params_file(dir: &Path, name: &str, horizon: Option<u32>) -> PathBuf {
+        let mut params = crate::heuristic::AiParams::embedded(AiLevel::Normal).expect("Normal");
+        params.planner.horizon = horizon;
+        let path = dir.join(name);
+        std::fs::write(&path, ron::to_string(&params).expect("RON")).expect("fichier");
+        path
+    }
+
+    // Spec #201 : les niveaux `easy` et `normal`, et `--params` (siège compté de 1).
+    #[test]
+    fn heuristic_levels_and_params_are_read() {
+        let (configs, _) = run("--scenario blitz-conquest --seats easy,normal");
+        let seats = &configs[0].seats;
+        assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Easy)));
+        assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Normal)));
+        assert!(configs[0].params.iter().all(Option::is_none));
+        assert_eq!(run("--scenario all --level normal").0.len(), 16);
+
+        let dir = scratch("params");
+        let file = params_file(&dir, "one.ron", Some(1));
+        let line = format!(
+            "--scenario blitz-conquest --seats random,normal --params 2={}",
+            file.display()
+        );
+        let (configs, _) = run(&line);
+        let params = &configs[0].params;
+        assert_eq!(params.len(), 2);
+        assert!(params[0].is_none());
+        let seat = params[1].as_ref().expect("paramètres du siège 2");
+        assert_eq!(seat.path, file);
+        assert_eq!(seat.params.planner.horizon, Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Spec #201, L5 : `--params` refusé nomme l'argument, rien n'est joué.
+    #[test]
+    fn bad_params_are_refused() {
+        let dir = scratch("bad-params");
+        let good = params_file(&dir, "good.ron", None);
+        let zero = params_file(&dir, "zero.ron", Some(0));
+        let broken = dir.join("broken.ron");
+        std::fs::write(&broken, "(planner: (").expect("fichier");
+        let missing = dir.join("missing.ron");
+        let (good, zero, broken, missing) = (
+            good.display(),
+            zero.display(),
+            broken.display(),
+            missing.display(),
+        );
+        let base = "--scenario blitz-conquest --seats random,normal";
+        let cases = [
+            (format!("{base} --params 3={good}"), "--params"),
+            (format!("{base} --params 0={good}"), "--params"),
+            (format!("{base} --params x={good}"), "--params"),
+            (format!("{base} --params {good}"), "--params"),
+            (format!("{base} --params 1={good}"), "random"),
+            (
+                format!("{base} --params 2={good} --params 2={good}"),
+                "--params",
+            ),
+            (format!("{base} --params 2={missing}"), "missing.ron"),
+            (format!("{base} --params 2={broken}"), "broken.ron"),
+            (format!("{base} --params 2={zero}"), "horizon"),
+            (format!("--scenario all --params 1={good}"), "--params"),
+        ];
+        for (line, expected) in cases {
+            match parse(&args(&line)) {
+                Err(message) => {
+                    assert!(message.contains(expected), "{line} : {message}");
+                    assert!(message.contains("--params"), "{line} : {message}");
+                }
+                Ok(command) => panic!("{line} accepté : {command:?}"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // Spec #299, L2 : le dossier des traces est vérifié avant de jouer.

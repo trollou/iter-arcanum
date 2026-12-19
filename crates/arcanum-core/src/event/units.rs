@@ -1,6 +1,7 @@
 //! Événements sur les unités et les bannières : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -28,6 +29,11 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème units"),
     }
+}
+
+/// Spec #201 : aucun événement du thème ne bloque ; par prudence, un tirage.
+pub(super) fn frontier_reason(_event: &Event) -> FrontierReason {
+    FrontierReason::Random
 }
 
 /// L'événement tel que `viewer` a le droit de le voir (voir `filter_event`).

@@ -48,15 +48,18 @@ pub struct AiSeat {
     pub seed: u64,
 }
 
-/// Spec #200 : le niveau de l'ordinateur ; Facile et Normal viendront avec #201.
+/// Spec #200 : le niveau de l'ordinateur ; Facile et Normal, joués par le joueur heuristique
+/// (spec #201).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum AiLevel {
     Random,
+    Easy,
+    Normal,
 }
 
 impl AiLevel {
-    /// Les niveaux, dans l'ordre du menu (D3 : « Hasard » en premier).
-    pub const ALL: [AiLevel; 1] = [AiLevel::Random];
+    /// Les niveaux, dans l'ordre du menu (spec #201, D3 : Facile, Normal, Hasard).
+    pub const ALL: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Normal, AiLevel::Random];
 }
 
 /// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.

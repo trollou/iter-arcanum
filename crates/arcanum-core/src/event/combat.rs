@@ -1,6 +1,7 @@
 //! Événements sur le combat : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -43,6 +44,16 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::DeferredAttackUsed { .. } => false,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème combat"),
+    }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème : une créature invoquée.
+pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
+    match event {
+        Event::EnemySummoned { token, .. } => FrontierReason::Enemies {
+            colors: vec![token.color()],
+        },
+        _ => FrontierReason::Random,
     }
 }
 
