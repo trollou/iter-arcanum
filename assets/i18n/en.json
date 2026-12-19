@@ -2632,7 +2632,9 @@
   },
   "ai": {
     "level": {
-      "random": "Random"
+      "random": "Random",
+      "easy": "Easy",
+      "normal": "Normal"
     },
     "thinking": "{name} is thinking…",
     "hurry": "Hurry",

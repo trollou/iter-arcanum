@@ -58,8 +58,8 @@ pub enum AiLevel {
 }
 
 impl AiLevel {
-    /// Les niveaux, dans l'ordre du menu (D3 : « Hasard » en premier).
-    pub const ALL: [AiLevel; 1] = [AiLevel::Random];
+    /// Les niveaux, dans l'ordre du menu (spec #201, D3 : Facile, Normal, Hasard).
+    pub const ALL: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Normal, AiLevel::Random];
 }
 
 /// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.
