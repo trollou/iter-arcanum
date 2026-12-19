@@ -26,17 +26,27 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> 
     let travel = memo.travel(view, figure);
     let weights = &params.goals;
     let reach = weights.reach;
-    let mut values = vec![
-        weights.cities * cities(view, view.scenario, &travel, reach),
-        weights.exploration * exploration(view, &travel, reach),
-    ];
-    values.retain(|&value| value > 0.0);
+    let values = cities(view, view.scenario, &travel, reach)
+        .into_iter()
+        .map(|value| weights.cities * value)
+        .chain(std::iter::once(
+            weights.exploration * exploration(view, &travel, reach),
+        ));
     combine(values, weights.runner_up)
 }
 
-/// Le meilleur but plus `runner_up` × le deuxième.
-fn combine(values: Vec<f64>, _runner_up: f64) -> f64 {
-    values.into_iter().sum()
+/// Le meilleur but plus `runner_up` × le deuxième, sans les buts nuls ou négatifs.
+fn combine(values: impl Iterator<Item = f64>, runner_up: f64) -> f64 {
+    let (mut best, mut second) = (0.0, 0.0);
+    for value in values.filter(|&value| value > 0.0) {
+        if value > best {
+            second = best;
+            best = value;
+        } else if value > second {
+            second = value;
+        }
+    }
+    best + runner_up * second
 }
 
 /// Le coût le plus bas d'une case qui remplit `goal`.
@@ -48,10 +58,15 @@ fn cheapest(travel: &[(Hex, u32)], goal: impl Fn(Hex) -> bool) -> Option<u32> {
         .min()
 }
 
-/// Préparer un assaut : la cité non conquise la plus intéressante, `prêt × proximité`.
-fn cities(view: &PlayerView, scenario: Option<Scenario>, travel: &[(Hex, u32)], reach: f64) -> f64 {
+/// Préparer un assaut : un but par cité non conquise, `prêt × proximité`.
+fn cities(
+    view: &PlayerView,
+    scenario: Option<Scenario>,
+    travel: &[(Hex, u32)],
+    reach: f64,
+) -> Vec<f64> {
     if !scenario.is_some_and(|scenario| scenario.cities() != CityRule::Closed) {
-        return 0.0;
+        return Vec::new();
     }
     let strength = f64::from(view.level)
         + view
@@ -69,7 +84,7 @@ fn cities(view: &PlayerView, scenario: Option<Scenario>, travel: &[(Hex, u32)], 
             let ready = (strength / f64::from(city.level.max(1))).min(1.0);
             Some(ready * nearness(cost, reach))
         })
-        .fold(0.0, f64::max)
+        .collect()
 }
 
 /// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau

@@ -185,6 +185,15 @@ impl AiParams {
         if !planner.noise.is_finite() || planner.noise < 0.0 {
             return Err(AiParamsError::Noise(planner.noise));
         }
+        let goals = &self.goals;
+        for (name, value) in [
+            ("goals.runner_up", goals.runner_up),
+            ("goals.deck_share", goals.deck_share),
+        ] {
+            if !(0.0..=1.0).contains(&value) {
+                return Err(AiParamsError::OutOfRange(name.to_string(), value));
+            }
+        }
         match self
             .weights()
             .into_iter()
