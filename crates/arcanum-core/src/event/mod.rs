@@ -1096,7 +1096,22 @@ impl Event {
     /// Spec #201 : la sorte du point de non-retour que fait l'événement, sans son contenu ; `None`
     /// s'il ne bloque pas le retour en arrière.
     pub fn frontier_reason(&self) -> Option<crate::FrontierReason> {
-        None
+        if !self.blocks_undo() {
+            return None;
+        }
+        Some(match self.theme() {
+            Theme::Map => map::frontier_reason(self),
+            Theme::Cards => cards::frontier_reason(self),
+            Theme::Mana => mana::frontier_reason(self),
+            Theme::Turn => turn::frontier_reason(self),
+            Theme::Dummy => dummy::frontier_reason(self),
+            Theme::Duel => duel::frontier_reason(self),
+            Theme::Cooperative => cooperative::frontier_reason(self),
+            Theme::Combat => combat::frontier_reason(self),
+            Theme::Units => units::frontier_reason(self),
+            Theme::Sites => sites::frontier_reason(self),
+            Theme::Progression => progression::frontier_reason(self),
+        })
     }
 
     /// Le thème de l'événement, dont le fichier le classe et le filtre. Aiguillage exhaustif, comme

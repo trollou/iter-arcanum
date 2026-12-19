@@ -1,6 +1,7 @@
 //! Événements sur les cartes du deck, de la main et de la défausse : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -32,6 +33,16 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         Event::DeckReshuffled { .. } => true,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème cards"),
+    }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème.
+pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
+    match event {
+        Event::CardDrawn { .. } => FrontierReason::Cards { count: 1 },
+        Event::DiscardPicked { cards, .. } => FrontierReason::Cards { count: cards.len() },
+        // Mélanges.
+        _ => FrontierReason::Random,
     }
 }
 

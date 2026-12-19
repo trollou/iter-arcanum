@@ -314,7 +314,7 @@ impl GameRunner {
 /// *Combat* Q1 : rien d'autre avant l'engagement, et plus personne à défier), le combat s'engage
 /// dans cette décision et se reprend avec elle. Sauf si l'engagement révèle un défenseur face
 /// cachée : ce clic reste le dernier moment pour revenir en arrière (MKUE p. 5, Reverting).
-fn with_forced_engagement(
+pub(crate) fn with_forced_engagement(
     state: &GameState,
     player: PlayerId,
     mut events: Vec<Event>,

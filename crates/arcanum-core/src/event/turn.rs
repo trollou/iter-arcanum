@@ -1,6 +1,7 @@
 //! Événements sur le tour, la manche et les tactiques : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -37,6 +38,16 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         Event::StoredCardsTaken { .. } => false,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème turn"),
+    }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème.
+pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
+    match event {
+        Event::CardStored { .. } => FrontierReason::Cards { count: 1 },
+        Event::LongNightUsed { .. } | Event::StolenDieReturned { .. } => FrontierReason::Random,
+        // Fin du tour ou de la manche, annonce de fin de manche, tour passé, tactiques retirées.
+        _ => FrontierReason::TurnEnd,
     }
 }
 

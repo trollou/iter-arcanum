@@ -2,9 +2,10 @@
 //! sur une copie de la partie, jusqu'au premier point de non-retour (MKUE p. 5, *Reverting*), sans
 //! jamais voir l'état : seulement sa vue, ses actions légales et la sorte des frontières.
 
+use crate::runner::with_forced_engagement;
 use crate::{
-    Action, ActionError, EnemyColor, GameState, PlayerId, PlayerView, legal_actions,
-    pending_decision, view,
+    Action, ActionError, EnemyColor, Event, GameRngs, GameState, PlayerId, PlayerView, apply,
+    decide, legal_actions, pending_decision, view,
 };
 
 /// La sorte d'un point de non-retour, sans son contenu (spec #201, `FrontierReason`).
@@ -91,7 +92,45 @@ impl SimNode {
 
     /// Joue `action` comme le runner, avec un générateur jetable (jamais celui de la partie).
     pub fn play(&self, action: &Action) -> Result<SimStep, ActionError> {
-        let _ = action;
-        Ok(SimStep::Frontier(Vec::new()))
+        if !self.deciding() {
+            return Err(ActionError::NotLegal);
+        }
+        // Le générateur jetable : seul un événement bloquant tire au hasard (essai de la spec),
+        // et la simulation s'arrête avant lui ; rien ne dépend donc de sa graine.
+        let mut rngs = GameRngs::new(0);
+        let events = decide(&self.state, self.player, action, &mut rngs)?;
+        let reasons = frontier_reasons(&events);
+        if !reasons.is_empty() {
+            return Ok(SimStep::Frontier(reasons));
+        }
+        let events = with_forced_engagement(&self.state, self.player, events, &mut rngs);
+        let state = events.iter().fold((*self.state).clone(), apply);
+        Ok(SimStep::Continue(SimNode {
+            state: Box::new(state),
+            player: self.player,
+        }))
     }
+}
+
+/// Une raison par sorte d'événement bloquant, dans l'ordre de leur première apparition : les
+/// couleurs des ennemis et le nombre de cartes réunis.
+fn frontier_reasons(events: &[Event]) -> Vec<FrontierReason> {
+    let mut reasons: Vec<FrontierReason> = Vec::new();
+    for reason in events.iter().filter_map(Event::frontier_reason) {
+        let same = reasons
+            .iter_mut()
+            .find(|known| std::mem::discriminant(*known) == std::mem::discriminant(&reason));
+        match (same, reason) {
+            (None, reason) => reasons.push(reason),
+            (
+                Some(FrontierReason::Enemies { colors }),
+                FrontierReason::Enemies { colors: more },
+            ) => colors.extend(more),
+            (Some(FrontierReason::Cards { count }), FrontierReason::Cards { count: more }) => {
+                *count += more;
+            }
+            (Some(_), _) => {}
+        }
+    }
+    reasons
 }

@@ -227,12 +227,17 @@ fn every_blocking_event_has_reason() {
 fn visible_combat_is_fully_simulated() {
     let state = arena(HILL, &move_hand(), &[(prowlers(), ORCS_2)]);
     let mut node = next(&root(&state), &challenge(ORCS_2));
-    node = next(&node, &Action::StartCombat);
+    // Plus personne à défier : le défi engage le combat dans la même décision (issue #117).
+    if node.legal_actions().contains(&Action::StartCombat) {
+        node = next(&node, &Action::StartCombat);
+    }
+    assert!(node.view().combat.is_some());
     for _ in 0..10 {
         let legal = node.legal_actions();
         if legal.contains(&Action::EndCombat) {
             node = next(&node, &Action::EndCombat);
-            assert!(node.view().combat.is_none());
+            assert!(node.deciding());
+            assert!(!node.legal_actions().contains(&Action::EndCombat));
             return;
         }
         assert!(legal.contains(&Action::NextCombatPhase), "{legal:?}");

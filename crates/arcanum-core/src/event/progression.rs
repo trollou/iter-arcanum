@@ -1,6 +1,7 @@
 //! Événements sur la renommée, les niveaux, la réputation et les compétences : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -29,6 +30,16 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::ReputationChanged { .. } => false,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème progression"),
+    }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème.
+pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
+    match event {
+        Event::SkillsRevealed { skills, .. } => FrontierReason::Cards {
+            count: skills.len(),
+        },
+        _ => FrontierReason::Random,
     }
 }
 

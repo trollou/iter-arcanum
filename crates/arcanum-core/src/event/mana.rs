@@ -1,6 +1,7 @@
 //! Événements sur la Source, les dés, les cristaux et les jetons de mana : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -28,6 +29,11 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème mana"),
     }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème : un dé lancé.
+pub(super) fn frontier_reason(_event: &Event) -> FrontierReason {
+    FrontierReason::Random
 }
 
 /// L'événement tel que `viewer` a le droit de le voir (voir `filter_event`).

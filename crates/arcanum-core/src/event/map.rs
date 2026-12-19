@@ -1,6 +1,7 @@
 //! Événements sur la partie, la carte, le déplacement et les ruines : point de non-retour (`blocks_undo`) et filtrage (`filter`).
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`).
 pub(super) fn blocks_undo(event: &Event) -> bool {
@@ -39,6 +40,30 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         Event::GameEnded { .. } => true,
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème map"),
+    }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème.
+pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
+    match event {
+        Event::GameStarted { .. } | Event::GameEnded { .. } => FrontierReason::TurnEnd,
+        Event::TilePlaced { .. }
+        | Event::TileDeckFormed { .. }
+        | Event::TileRevealed { .. }
+        | Event::HeroFigurePlaced { .. }
+        | Event::CityPlaced { .. } => FrontierReason::Tile,
+        Event::EnemyPileShuffled { color, .. } | Event::EnemyPileReshuffled { color, .. } => {
+            FrontierReason::Enemies {
+                colors: vec![*color],
+            }
+        }
+        Event::EnemyTokenPlaced { token, .. }
+        | Event::DefenderPlaced { token, .. }
+        | Event::EnemyTokenRevealed { token, .. } => FrontierReason::Enemies {
+            colors: vec![token.color()],
+        },
+        // Jetons de ruines : un tirage dans une pile cachée.
+        _ => FrontierReason::Random,
     }
 }
 
