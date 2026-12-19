@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use arcanum_core::{
     Action, AiSeat, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero, Player, PlayerId,
-    PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score, final_standings, legal_actions,
-    pending_decision,
+    PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score, final_standings,
+    legal_actions, pending_decision,
 };
 use rand::SeedableRng;
 use rand::seq::SliceRandom;

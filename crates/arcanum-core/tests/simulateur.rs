@@ -7,7 +7,8 @@ use std::rc::Rc;
 use arcanum_core::{
     Action, BasicAction, BasicColor, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
     GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario, ScenarioId,
-    SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, legal_actions, view,
+    SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, apply, final_score, legal_actions,
+    view,
 };
 
 use BasicAction::*;
@@ -59,7 +60,11 @@ fn simulated_steps_match_runner() {
     let simulator = Simulator::new(runner.state()).expect("décision");
     let node = next(simulator.root(), &basic(card(March, 1)));
     let node = next(&node, &Action::MoveHero { to: PLAIN_W });
-    assert_eq!(runner.state(), &before, "le simulateur ne touche pas la partie");
+    assert_eq!(
+        runner.state(),
+        &before,
+        "le simulateur ne touche pas la partie"
+    );
 
     play(&mut runner, &puppet, basic(card(March, 1)));
     play(&mut runner, &puppet, Action::MoveHero { to: PLAIN_W });
@@ -249,7 +254,6 @@ fn visible_combat_is_fully_simulated() {
     panic!("le combat ne finit pas");
 }
 
-
 // --- Trait `Player` et runner ---
 
 /// Une vue et ses actions légales.
@@ -344,4 +348,60 @@ fn only_simulating_players_get_simulator() {
             "simulates = {simulates}"
         );
     }
+}
+
+// --- Vue ---
+
+// C9 — La pioche du joueur dans sa vue, triée : ses cartes, jamais leur ordre.
+#[test]
+fn view_lists_deck_cards_sorted() {
+    let hand = [card(March, 1), card(Determination, 1)];
+    let state = arena(VILLAGE, &hand, &[]);
+    let mut expected: Vec<_> = Hero::Arythea
+        .starting_deck()
+        .into_iter()
+        .filter(|card| !hand.contains(card))
+        .collect();
+    expected.sort();
+    assert_eq!(expected.len(), 14);
+    let seen = view(&state, SOLO);
+    assert_eq!(seen.deck_cards, expected);
+
+    // L'ordre de la pioche ne se voit pas.
+    let mut reordered = expected.clone();
+    reordered.reverse();
+    let shuffled = apply(
+        state.clone(),
+        &Event::DeckShuffled {
+            player: SOLO,
+            order: reordered,
+        },
+    );
+    assert_eq!(view(&shuffled, SOLO).deck_cards, seen.deck_cards);
+
+    // Les cartes piochées quittent la pioche.
+    let drawn = state.deck(SOLO)[0];
+    let after = apply(
+        state,
+        &Event::CardDrawn {
+            player: SOLO,
+            card: drawn,
+        },
+    );
+    let deck = view(&after, SOLO).deck_cards;
+    assert_eq!(deck.len(), 13);
+    assert!(!deck.contains(&drawn));
+}
+
+// C10 — Le décompte provisoire est celui de la fin de partie ; une Blessure le baisse (spec 063).
+#[test]
+fn view_has_provisional_score() {
+    let state = arena(VILLAGE, &[card(March, 1)], &[]);
+    let seen = view(&state, SOLO);
+    assert_eq!(seen.provisional_score, final_score(&state, SOLO));
+    let wounded = apply(state.clone(), &deck_with(&state, SOLO, 0, 1));
+    assert_eq!(
+        view(&wounded, SOLO).provisional_score.total(),
+        seen.provisional_score.total() - 2
+    );
 }

@@ -22,6 +22,12 @@ pub struct PlayerView {
     pub player: PlayerId,
     pub hand: Vec<CardId>,
     pub deck_size: usize,
+    /// Spec #201 (D2) : les cartes de sa pioche, triées, jamais leur ordre ; le joueur les connaît
+    /// par différence (cartes possédées moins main, défausse et zone de jeu).
+    pub deck_cards: Vec<CardId>,
+    /// Spec #201 (D2) : son décompte si la partie finissait maintenant, sans les titres qui
+    /// comparent les joueurs.
+    pub provisional_score: FinalScore,
     pub has_pending_decision: bool,
     /// Public, forme du plateau de jeu comprise.
     pub scenario: Option<Scenario>,
@@ -546,6 +552,8 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         player,
         hand: state.hand(player).to_vec(),
         deck_size: state.deck(player).len(),
+        deck_cards: Vec::new(),
+        provisional_score: final_score(&GameState::default(), player),
         has_pending_decision: pending_decision(state).is_some_and(|d| d.player == player),
         scenario: state.scenario().copied(),
         hero: state.hero(player),

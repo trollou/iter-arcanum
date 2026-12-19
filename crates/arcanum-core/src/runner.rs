@@ -2,8 +2,8 @@ use thiserror::Error;
 
 use crate::{
     Action, ActionError, DecisionLog, DecisionRecord, Event, EventLog, GameConfig, GameRngs,
-    GameState, LoggedEvent, Player, PlayerId, RngPositions, Simulator, apply, decide, legal_actions, new_game,
-    pending_decision, view,
+    GameState, LoggedEvent, Player, PlayerId, RngPositions, Simulator, apply, decide,
+    legal_actions, new_game, pending_decision, view,
 };
 
 /// Résultat d'un pas de la boucle de partie.
