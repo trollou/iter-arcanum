@@ -1,6 +1,9 @@
 //! Spec #201 : le joueur heuristique des niveaux Facile et Normal (paramètres, niveaux).
 
-use arcanum_core::AiLevel;
+use arcanum_core::{
+    AiLevel, AiSeat, EventLog, GameConfig, GameRunner, Hero, Player, Scenario, Seat, StepOutcome,
+};
+use arcanum_players::ai_player;
 use arcanum_players::heuristic::{AiParams, AiParamsError};
 
 fn normal() -> AiParams {
@@ -79,4 +82,77 @@ fn invalid_params_are_refused() {
     })
     .expect("écriture RON");
     assert_eq!(AiParams::from_ron(&text), Err(AiParamsError::BeamWidth));
+}
+
+// --- Niveaux ---
+
+fn seat(level: AiLevel, seed: u64) -> AiSeat {
+    AiSeat { level, seed }
+}
+
+fn reconnaissance(level: AiLevel) -> GameConfig {
+    GameConfig {
+        seats: vec![Seat::Ai(seat(level, 5))],
+        ..GameConfig::solo(9, Scenario::first_reconnaissance(), Hero::Goldyx)
+    }
+}
+
+/// Joue au plus `decisions` décisions de la partie : le journal.
+fn played(runner: &mut GameRunner, decisions: usize) -> EventLog {
+    for _ in 0..decisions {
+        match runner.step().expect("aucune erreur du moteur") {
+            StepOutcome::Advanced => {}
+            StepOutcome::Finished => break,
+            StepOutcome::Waiting { player } => panic!("{player:?} n'a pas répondu"),
+        }
+    }
+    runner.log().clone()
+}
+
+fn runner_for(config: &GameConfig, resume_point: u64) -> GameRunner {
+    let Seat::Ai(ai) = config.seats[0] else {
+        panic!("siège automatique");
+    };
+    GameRunner::new(config.clone(), vec![ai_player(&ai, resume_point) as Box<dyn Player>])
+}
+
+// C13 — Spec #200, C5 : Facile et Normal sont joués par un joueur qui simule, toujours le même
+// pour le même siège.
+#[test]
+fn heuristic_player_is_deterministic() {
+    assert!(ai_player(&seat(AiLevel::Easy, 1), 0).simulates());
+    assert!(ai_player(&seat(AiLevel::Normal, 1), 0).simulates());
+    assert!(!ai_player(&seat(AiLevel::Random, 1), 0).simulates());
+    for level in [AiLevel::Easy, AiLevel::Normal] {
+        let config = reconnaissance(level);
+        let first = played(&mut runner_for(&config, 0), 60);
+        let second = played(&mut runner_for(&config, 0), 60);
+        assert_eq!(first, second, "{level:?}");
+    }
+}
+
+// C13 — Spec #200, C6 : rechargée à mi-chemin, la partie rejoue la même suite.
+#[test]
+fn reload_replays_same_moves() {
+    let config = reconnaissance(AiLevel::Normal);
+    let mut runner = runner_for(&config, 0);
+    let halfway = played(&mut runner, 30);
+    let resume_point = halfway.len() as u64;
+    let suites: Vec<EventLog> = (0..2)
+        .map(|_| {
+            let Seat::Ai(ai) = config.seats[0] else {
+                panic!("siège automatique");
+            };
+            let mut resumed = GameRunner::resume(
+                halfway.clone(),
+                runner.rng_positions(),
+                vec![ai_player(&ai, resume_point) as Box<dyn Player>],
+            )
+            .expect("reprise");
+            assert!(ai_player(&ai, resume_point).simulates());
+            played(&mut resumed, 30)
+        })
+        .collect();
+    assert!(suites[0].len() > halfway.len(), "la partie a continué");
+    assert_eq!(suites[0], suites[1]);
 }
