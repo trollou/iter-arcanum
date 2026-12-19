@@ -43,6 +43,21 @@ impl Player for GatedAi {
         self.gate.open.set(false);
     }
 
+    fn simulates(&self) -> bool {
+        self.inner.simulates()
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: arcanum_core::Simulator,
+    ) {
+        self.inner
+            .request_with_simulator(view, legal_actions, simulator);
+        self.gate.open.set(false);
+    }
+
     fn poll(&mut self) -> Option<usize> {
         if !self.gate.open.get() {
             return None;

@@ -2,7 +2,7 @@ use thiserror::Error;
 
 use crate::{
     Action, ActionError, DecisionLog, DecisionRecord, Event, EventLog, GameConfig, GameRngs,
-    GameState, LoggedEvent, Player, PlayerId, RngPositions, apply, decide, legal_actions, new_game,
+    GameState, LoggedEvent, Player, PlayerId, RngPositions, Simulator, apply, decide, legal_actions, new_game,
     pending_decision, view,
 };
 
@@ -187,7 +187,11 @@ impl GameRunner {
                 "décision demandée au joueur {player:?} : {} action(s) légale(s)",
                 legal.len()
             );
-            seat.request(&view, &legal);
+            // ADR 0011 : la copie de l'état n'est faite que pour un joueur qui simule.
+            match Simulator::new(&self.state).filter(|_| seat.simulates()) {
+                Some(simulator) => seat.request_with_simulator(&view, &legal, simulator),
+                None => seat.request(&view, &legal),
+            }
             self.requested_at = Some(self.log.len());
         }
         let Some(index) = seat.poll() else {

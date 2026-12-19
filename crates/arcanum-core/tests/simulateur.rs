@@ -252,12 +252,15 @@ fn visible_combat_is_fully_simulated() {
 
 // --- Trait `Player` et runner ---
 
+/// Une vue et ses actions légales.
+type Decision = (PlayerView, Vec<Action>);
+
 /// Ce qu'a reçu un joueur de test : les demandes, avec ou sans simulateur.
 #[derive(Default)]
 struct Received {
     plain: usize,
     /// Vue et actions légales de la demande, puis celles de la racine du simulateur.
-    simulated: Vec<((PlayerView, Vec<Action>), (PlayerView, Vec<Action>))>,
+    simulated: Vec<(Decision, Decision)>,
 }
 
 /// Un joueur de test qui joue toujours la première action et note ce qu'il reçoit.
@@ -310,11 +313,16 @@ fn simulator_root_matches_request() {
         ..GameConfig::solo(4, Scenario::of(ScenarioId::BlitzConquest), Hero::Arythea)
     };
     let (first, received) = recorder(true);
-    let (second, _) = recorder(true);
+    let (second, other) = recorder(true);
     let mut runner = GameRunner::new(config, vec![first, second]);
     assert_eq!(runner.step(), Ok(StepOutcome::Advanced));
-    let received = received.borrow();
-    let (request, root) = received.simulated.first().expect("une demande simulée");
+    // La première décision est à l'un ou l'autre, selon l'ordre tiré.
+    let (received, other) = (received.borrow(), other.borrow());
+    let (request, root) = received
+        .simulated
+        .first()
+        .or(other.simulated.first())
+        .expect("une demande simulée");
     assert_eq!(request, root);
     assert!(!request.1.is_empty());
 }

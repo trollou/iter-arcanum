@@ -8,7 +8,7 @@ use std::time::Instant;
 
 use arcanum_core::{
     Action, AiSeat, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero, Player, PlayerId,
-    PlayerView, Scenario, Seat, StepOutcome, final_score, final_standings, legal_actions,
+    PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score, final_standings, legal_actions,
     pending_decision,
 };
 use rand::SeedableRng;
@@ -153,15 +153,45 @@ fn count(n: usize) -> u64 {
     u64::try_from(n).unwrap_or(u64::MAX)
 }
 
-impl Player for Timed {
-    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+impl Timed {
+    /// Chronomètre la demande, avec ou sans simulateur.
+    fn timed_request(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Option<Simulator>,
+    ) {
         self.sizes = (
             count(legal_actions.len()),
             count(group_actions(view, legal_actions).len()),
         );
         let start = Instant::now();
-        self.inner.request(view, legal_actions);
+        match simulator {
+            Some(simulator) => self
+                .inner
+                .request_with_simulator(view, legal_actions, simulator),
+            None => self.inner.request(view, legal_actions),
+        }
         self.spent = start.elapsed().as_micros();
+    }
+}
+
+impl Player for Timed {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.timed_request(view, legal_actions, None);
+    }
+
+    fn simulates(&self) -> bool {
+        self.inner.simulates()
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        self.timed_request(view, legal_actions, Some(simulator));
     }
 
     fn poll(&mut self) -> Option<usize> {
