@@ -230,6 +230,9 @@ pub struct PreferencesWindow {
     /// Spec #200 (C28) : « Vitesse de l'ordinateur » et ses trois choix, sous « Animations ».
     pub ai_speed_label: String,
     pub ai_speeds: Vec<AiSpeedOption>,
+    /// Spec #313 (C17) : « Pause après chaque tour de l'ordinateur », sous la vitesse.
+    pub ai_turn_pause_label: String,
+    pub ai_turn_pause: bool,
     /// Spec 081 : « Son » et ses quatre curseurs (C23).
     pub sound_label: String,
     pub volumes: Vec<VolumeSlider>,
@@ -291,6 +294,8 @@ pub fn preferences_window(
             command: Command::SetAiSpeed(speed),
         })
         .collect(),
+        ai_turn_pause_label: catalog.text("preferences.ai_turn_pause"),
+        ai_turn_pause: preferences.ai_turn_pause,
         sound_label: catalog.text("preferences.sound"),
         volumes: volume_sliders(preferences, catalog),
         no_audio: (!audio_output).then(|| catalog.text("preferences.no_audio")),

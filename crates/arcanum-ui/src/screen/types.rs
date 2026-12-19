@@ -130,6 +130,14 @@ pub enum Command {
     RevealHand,
     /// Spec #200 (C20) : « Accélérer » : le reste du tour de l'ordinateur se joue sans animation.
     HurryAi,
+    /// Spec #313 (C8) : « Suivant » : termine la pause de fin de tour de l'ordinateur.
+    EndAiPause,
+    /// Spec #313 (C19, C20) : ouvre la défausse de cet autre joueur ; `CloseDiscard` la ferme.
+    OpenPlayerDiscard(arcanum_core::PlayerId),
+    /// Spec #313 (C21) : ouvre la fenêtre du tour précédent de cet autre joueur.
+    OpenPreviousTurn(arcanum_core::PlayerId),
+    /// Spec #313 (C21) : ferme la fenêtre du tour précédent (Fermer, Échap).
+    ClosePreviousTurn,
     /// « Score final » : rouvrir la fenêtre de fin.
     ReopenScore,
     /// « Nouvelle partie… » : ouvrir la fenêtre de nouvelle partie (spec 065).
@@ -232,6 +240,8 @@ pub enum Command {
     SetAnimations(bool),
     /// Spec #200 (C28) : la vitesse de l'ordinateur.
     SetAiSpeed(arcanum_persistance::preferences::AiSpeed),
+    /// Spec #313 (C17) : cocher ou décocher « Pause après chaque tour de l'ordinateur ».
+    SetAiTurnPause(bool),
     /// Spec 081 : changer un volume pour la session pendant qu'on glisse le curseur, sans écrire
     /// le fichier ; le premier changement d'un glissé demande l'échantillon de ce type de son.
     SetVolume(arcanum_audio::SoundCategory, u8),
@@ -923,6 +933,9 @@ pub struct HandOver {
     /// Spec #252 (C36) : les phrases d'historique du combat depuis le dernier coup du joueur.
     pub since: Vec<String>,
     pub reveal: Button,
+    /// Spec #313 (C12, QS1) : « Ordinateur 3 a fini son tour. », quand la pause de l'ordinateur
+    /// et le bandeau de passage ne font qu'un.
+    pub turn_over: Option<String>,
 }
 
 /// Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite.
@@ -965,6 +978,11 @@ pub struct TurnOrderCard {
     /// Le joueur de l'écran : liseré à la couleur d'accent ; spec #200 (C25) : l'ordinateur qui
     /// décide.
     pub current: bool,
+    /// Spec #313 (C18) : « Défausse », pour chaque autre joueur ; grisé si elle est vide.
+    pub discard: Option<PurchaseButton>,
+    /// Spec #313 (C18) : « Tour précédent », pour chaque autre joueur ; grisé avant son premier
+    /// tour terminé.
+    pub previous_turn: Option<PurchaseButton>,
 }
 
 /// Spec #200 (C20, C22) : la barre d'action pendant une décision de l'ordinateur.
@@ -974,6 +992,30 @@ pub struct AiBanner {
     pub thinking: Option<String>,
     /// « Accélérer » (Espace), pendant son tour.
     pub hurry: Option<Button>,
+}
+
+/// Spec #313 (C7, C8) : le bandeau de la pause de fin de tour de l'ordinateur.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AiPauseBanner {
+    /// « Ordinateur 2 a fini son tour. »
+    pub text: String,
+    /// « Suivant » (Entrée).
+    pub next: Button,
+}
+
+/// Spec #313 (C21) : la fenêtre « Tour précédent de Ordinateur 2 » : ses cartes jouées puis ses
+/// faits, comme la zone de jeu et les faits du tour.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PreviousTurnWindow {
+    pub title: String,
+    pub play_area: Vec<PlayedLine>,
+    /// « Aucune carte jouée », sans carte.
+    pub play_area_empty: Option<String>,
+    pub turn_facts: Vec<String>,
+    /// « Rien de marquant », sans fait.
+    pub nothing_this_turn: Option<String>,
+    /// « Fermer » (Échap).
+    pub close: Button,
 }
 
 /// Portrait du héros dans le panneau latéral (spec 065) : sa figurine (spec 075) et son nom.

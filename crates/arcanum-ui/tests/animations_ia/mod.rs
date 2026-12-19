@@ -16,6 +16,7 @@ use arcanum_ui::{
 const NORMAL: AiPace = AiPace {
     animations: true,
     speed: AiSpeed::Normal,
+    pause: false,
 };
 
 fn at(kind: AiAnimationKind, delay: Duration, duration: Duration) -> AiAnimation {
@@ -312,6 +313,7 @@ fn ai_speed_scales_ai_animations() {
         let pace = AiPace {
             animations: true,
             speed,
+            pause: false,
         };
         assert_eq!(pace.factor(), factor);
         let scaled = ai_move_animations(&before, &after, 2, 0, pace);
@@ -325,6 +327,7 @@ fn ai_speed_scales_ai_animations() {
     let slow = AiPace {
         animations: true,
         speed: AiSpeed::Slow,
+        pause: false,
     };
     let mut session = GameSession::new(config()).with_ai_pace(slow);
     session.run_frame();
@@ -349,6 +352,7 @@ fn ai_without_animations_plays_at_once() {
     let off = AiPace {
         animations: false,
         speed: AiSpeed::Normal,
+        pause: false,
     };
     assert_eq!(ai_move_animations(&before, &after, 2, 1, off), Vec::new());
 
@@ -383,7 +387,9 @@ fn ai_without_animations_plays_at_once() {
 // l'ordinateur, pour que ses animations ralenties finissent avant son coup suivant.
 #[test]
 fn slow_motion_slows_ai_pace() {
-    let mut session = GameSession::new(config()).with_ai_slow_motion(3.0);
+    let mut session = GameSession::new(config())
+        .with_ai_pace(no_pause())
+        .with_ai_slow_motion(3.0);
     session.run_frame();
     let mut lea = RandomPlayer::new(5);
     play_until(

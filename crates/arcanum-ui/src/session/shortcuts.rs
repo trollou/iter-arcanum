@@ -24,6 +24,20 @@ impl GameSession {
             }
             return;
         }
+        // Spec #313 (C8, C10) : pendant la pause, Entrée vaut « Suivant » ; seules les touches du
+        // Menu et Échap (fenêtres de consultation) agissent encore.
+        if self.ai_pause.is_some() {
+            match shortcut {
+                Shortcut::Confirm => self.command(Command::EndAiPause),
+                Shortcut::Save => self.command(Command::Save),
+                Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                Shortcut::Cancel => {
+                    self.close_window();
+                }
+                _ => {}
+            }
+            return;
+        }
         // Spec #200 (C20) : Espace vaut « Accélérer » pendant le tour de l'ordinateur.
         if shortcut == Shortcut::RevealHand && self.ai_on_turn().is_some() {
             self.command(Command::HurryAi);
@@ -135,8 +149,10 @@ impl GameSession {
     /// Échap ferme la fenêtre de la défausse (spec 073), puis celle des Offres (spec 050), avant
     /// tout mode ; `false` si aucune n'est ouverte.
     pub(super) fn close_window(&mut self) -> bool {
-        if self.discard_open || self.dummy_discard_open {
+        if self.discard_open || self.dummy_discard_open || self.player_discard_open.is_some() {
             self.command(Command::CloseDiscard);
+        } else if self.previous_turn_open.is_some() {
+            self.command(Command::ClosePreviousTurn);
         } else if self.offers_open {
             self.offers_open = false;
         } else {
@@ -152,7 +168,8 @@ impl GameSession {
             (Shortcut::Offers, ScreenMode::Normal) => self.offers_open = !self.offers_open,
             // Spec 073 : D ouvre et ferme la fenêtre de la défausse, hors des modes.
             (Shortcut::Discard, ScreenMode::Normal) => {
-                if self.discard_open || self.dummy_discard_open {
+                if self.discard_open || self.dummy_discard_open || self.player_discard_open.is_some()
+                {
                     self.command(Command::CloseDiscard);
                 } else {
                     self.command(Command::OpenDiscard);

@@ -283,6 +283,12 @@ impl ClientSession {
                 self.apply_ai_pace();
                 self.save_preferences();
             }
+            // Spec #313 (C15, C17) : la pause suit la case dès maintenant.
+            Command::SetAiTurnPause(on) => {
+                self.preferences.ai_turn_pause = on;
+                self.apply_ai_pace();
+                self.save_preferences();
+            }
             Command::SetVolume(category, volume) => {
                 let volumes = &mut self.preferences.volumes;
                 let slot = match category {
@@ -909,6 +915,7 @@ impl ClientSession {
         crate::AiPace {
             animations: self.preferences.animations,
             speed: self.preferences.ai_speed,
+            pause: self.preferences.ai_turn_pause,
         }
     }
 

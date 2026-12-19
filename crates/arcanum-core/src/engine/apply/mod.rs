@@ -41,6 +41,18 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     // sans objet ne change rien) ; spec 055 : un dé d'artefact lancé, même sans rien changer (Cor
     // de colère), pour un joueur de la partie.
     count_duel_mana(&mut state, event);
+    // Spec #313 : le tour suivant de quiconque, ou la fin de la manche, clôt le tour précédent.
+    if matches!(
+        event,
+        Event::TurnStarted { .. }
+            | Event::ExtraTurnStarted { .. }
+            | Event::RoundEnded { .. }
+            | Event::GameEnded { .. }
+    ) {
+        for p in &mut state.players {
+            p.turn_closing = false;
+        }
+    }
     let Some((player, fact)) = turn_fact(event) else {
         let mut state = apply_event(state, event);
         refresh_siege_only(&mut state);
@@ -52,6 +64,9 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     if (state != before || rolled)
         && let Some(p) = state.player_mut(player)
     {
+        if p.turn_closing {
+            p.previous_turn.facts.push(fact.clone());
+        }
         p.turn_facts.push(fact);
     }
     refresh_siege_only(&mut state);

@@ -285,11 +285,13 @@ fn apply_card_played(
                 p.modifiers.remove(index);
             }
         } else {
-            p.play_area.push(PlayedCard {
+            let played = PlayedCard {
                 card: *card,
                 play: *play,
                 effect: *effect,
-            });
+            };
+            p.turn_cards.push(played);
+            p.play_area.push(played);
         }
         apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
     }

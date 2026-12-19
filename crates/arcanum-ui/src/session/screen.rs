@@ -2,6 +2,7 @@
 //! `game_screen`, puis ce que la session y pose (duel, fin, bandeau de passage).
 
 use super::*;
+use crate::screen::SideTurn;
 
 impl GameSession {
     pub fn screen(&self, catalog: &Catalog) -> GameScreen {
@@ -47,12 +48,27 @@ impl GameSession {
         if let Some(section) = &mut screen.turn_order {
             section.skipped = self.skipped_turn(catalog);
         }
-        // Spec #200 (C12) : pendant son tour, le côté de l'ordinateur.
-        if let Some(ai) = self.ai_on_turn() {
-            crate::screen::show_side(&mut screen, &view, ai, catalog);
+        // Spec #313 (C7) : pendant sa pause, le côté de l'ordinateur tel qu'à la fin de son tour ;
+        // spec #200 (C12) : pendant son tour, son côté.
+        if let Some(ai) = self.ai_pause {
+            crate::screen::show_side(&mut screen, &view, ai, SideTurn::Previous, catalog);
+        } else if let Some(ai) = self.ai_on_turn() {
+            crate::screen::show_side(&mut screen, &view, ai, SideTurn::Current, catalog);
         }
-        // Spec #200 (C20, C22) : « réfléchit… » et « Accélérer ».
-        screen.ai_banner = self.ai_banner(&view, catalog);
+        // Spec #200 (C20, C22) : « réfléchit… » et « Accélérer », hors de la pause (spec #313,
+        // C10).
+        screen.ai_banner = self
+            .ai_banner(&view, catalog)
+            .filter(|_| self.ai_pause.is_none());
+        // Spec #313 (C10, C11) : aucune fenêtre de choix, ni la fenêtre de fin, pendant la pause.
+        if self.ai_pause.is_some() {
+            screen.tactic_choice = None;
+            screen.attendance = None;
+            screen.cooperative = None;
+            screen.cooperative_proposal = None;
+            screen.score_window = None;
+            screen.reopen_score = None;
+        }
         // Spec #200 (C21) : aucune fenêtre de choix n'attend l'ordinateur.
         if self.deciding_ai().is_some() {
             screen.tactic_choice = None;
@@ -78,6 +94,27 @@ impl GameSession {
                 player,
                 catalog,
             ));
+        }
+        // Spec #313 (C7, C12, QS1) : « Ordinateur 2 a fini son tour. », dans le bandeau de passage
+        // s'il y en a un (« Voir ma main » termine alors la pause), sinon avec « Suivant ».
+        if let Some(ai) = self.ai_pause {
+            let text = catalog.format(
+                "ai.turn_over",
+                &[("name", &display_name(&view, ai, catalog))],
+            );
+            match &mut screen.hand_over {
+                Some(hand_over) => hand_over.turn_over = Some(text),
+                None => {
+                    screen.ai_pause = Some(crate::AiPauseBanner {
+                        text,
+                        next: Button {
+                            label: catalog.text("ai.next"),
+                            command: Command::EndAiPause,
+                            shortcut: shortcut_label(Shortcut::Confirm, catalog),
+                        },
+                    });
+                }
+            }
         }
         screen
     }

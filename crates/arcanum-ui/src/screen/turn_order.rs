@@ -69,7 +69,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
         reputation: other.reputation.value(),
         hand: other.hand_size,
         deck: other.deck_size,
-        discard: other.discard_size,
+        discard: other.discard.len(),
         last_turn_played: other.last_turn_played,
         flipped: other.round_order_flipped.then_some(
             other
@@ -82,6 +82,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
 /// L'encart d'un joueur : « Léa · Arythea », tactique, niveau, Gloire, Réputation, cartes.
 fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<TurnOrderCard> {
     let shown = shown(view, player)?;
+    let (discard, previous_turn) = other_buttons(view, player, catalog).unzip();
     Some(TurnOrderCard {
         player: Some(player),
         portrait: portrait_of(shown.hero, catalog),
@@ -126,7 +127,40 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
             Some(ai) => player == ai,
             None => player == view.player,
         },
+        discard,
+        previous_turn,
     })
+}
+
+/// Spec #313 (C18) : « Défausse » et « Tour précédent » sur l'encart d'un autre joueur, grisés
+/// quand sa défausse est vide ou qu'il n'a fini aucun tour.
+fn other_buttons(
+    view: &PlayerView,
+    player: PlayerId,
+    catalog: &Catalog,
+) -> Option<(PurchaseButton, PurchaseButton)> {
+    let other = view
+        .opponents
+        .iter()
+        .find(|opponent| opponent.player == player)?;
+    let button = |key: &str, command: Option<Command>| PurchaseButton {
+        label: catalog.text(key),
+        command,
+        tooltip: None,
+        card: None,
+        shortcut: None,
+        primary: false,
+    };
+    Some((
+        button(
+            "discard.title",
+            (!other.discard.is_empty()).then_some(Command::OpenPlayerDiscard(player)),
+        ),
+        button(
+            "turn_order.previous_turn",
+            super::has_previous_turn(other).then_some(Command::OpenPreviousTurn(player)),
+        ),
+    ))
 }
 
 /// L'encart court du fantôme : son titre et sa tactique, le détail restant dans sa section.
@@ -148,6 +182,8 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         last_turn_played: None,
         flipped: None,
         current: false,
+        discard: None,
+        previous_turn: None,
     })
 }
 

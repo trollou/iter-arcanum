@@ -151,6 +151,9 @@ fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
     }
 }
 
+/// Spec #313 (C21) : la largeur de la fenêtre du tour précédent, celle d'une zone de jeu large.
+const PREVIOUS_TURN_WIDTH: f32 = 420.0;
+
 /// Une fenêtre du panneau latéral à afficher (issue #166).
 enum GameWindow<'a> {
     Offers(&'a OffersWindow),
@@ -168,6 +171,7 @@ enum GameWindow<'a> {
     TacticDecision(&'a TacticDecision),
     Meditation(&'a MeditationWindow),
     Score(&'a ScoreWindow),
+    PreviousTurn(&'a crate::PreviousTurnWindow),
 }
 
 /// Les fenêtres du panneau latéral, dans l'ordre d'affichage (issue #166).
@@ -175,7 +179,8 @@ fn game_windows<'a>(
     screen: &'a GameScreen,
     offers: Option<&'a OffersWindow>,
     discard: Option<&'a CardChoiceWindow>,
-) -> [Option<GameWindow<'a>>; 20] {
+    previous_turn: Option<&'a crate::PreviousTurnWindow>,
+) -> [Option<GameWindow<'a>>; 21] {
     let card = |window: &'a Option<CardChoiceWindow>, id| {
         window
             .as_ref()
@@ -186,6 +191,8 @@ fn game_windows<'a>(
         offers.map(GameWindow::Offers),
         // Spec 073, issue #153 : la défausse, une fenêtre de choix de carte sans « Prendre ».
         discard.map(|window| GameWindow::CardChoice(window, "discard_window")),
+        // Spec #313 (C21) : le tour précédent d'un autre joueur, une fenêtre de consultation.
+        previous_turn.map(GameWindow::PreviousTurn),
         // Spec #194 (C36) : le choix de défense.
         screen.attendance.as_ref().map(GameWindow::Attendance),
         // Spec #197 (C32) : la proposition d'un assaut coopératif.
@@ -250,7 +257,7 @@ impl IterArcanumApp {
         }
         // Spec #192 (C12, C14, D1) : les encarts « Ordre du tour », en tête du panneau.
         if let Some(section) = &screen.turn_order {
-            self.turn_order(ui, section);
+            clicked = self.turn_order(ui, section).or(clicked);
         }
         // Spec #197 (C38) : l'assaut coopératif en cours, sous les encarts.
         if let Some(panel) = &screen.cooperative_panel {
@@ -380,6 +387,7 @@ impl IterArcanumApp {
         };
         let offers = game.offers_window(&self.catalog);
         let discard = game.discard_window(&self.catalog);
+        let previous_turn = game.previous_turn_window(&self.catalog);
         let mut clicked = None;
         // Spec 073 : les boutons du bas restent visibles, le milieu défile.
         ui.with_layout(egui::Layout::bottom_up(egui::Align::Min), |ui| {
@@ -420,9 +428,14 @@ impl IterArcanumApp {
             });
         });
         // Issue #166 : les fenêtres, dans l'ordre d'affichage ; la dernière cliquée l'emporte.
-        for window in game_windows(screen, offers.as_ref(), discard.as_ref())
-            .into_iter()
-            .flatten()
+        for window in game_windows(
+            screen,
+            offers.as_ref(),
+            discard.as_ref(),
+            previous_turn.as_ref(),
+        )
+        .into_iter()
+        .flatten()
         {
             if let Some(command) = self.show_window(ui.ctx(), window) {
                 clicked = Some(command);
@@ -466,7 +479,51 @@ impl IterArcanumApp {
             GameWindow::TacticDecision(window) => tactic_decision_window(ctx, window),
             GameWindow::Meditation(window) => meditation_window(ctx, window, catalog),
             GameWindow::Score(window) => score_window(ctx, window, catalog),
+            GameWindow::PreviousTurn(window) => self.previous_turn_window(ctx, window),
         }
+    }
+
+    /// Spec #313 (C21) : « Tour précédent de Ordinateur 2 » : ses cartes jouées en miniatures,
+    /// comme la zone de jeu, puis ses faits ; « Fermer » (Échap).
+    fn previous_turn_window(
+        &mut self,
+        ctx: &egui::Context,
+        window: &crate::PreviousTurnWindow,
+    ) -> Option<Command> {
+        let (max_width, max_height) = super::window_cards::window_limits(ctx);
+        egui::Window::new(&window.title)
+            .id(egui::Id::unique("previous_turn_window"))
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, Vec2::ZERO)
+            .max_width(max_width.min(PREVIOUS_TURN_WIDTH))
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical()
+                    .max_height(max_height)
+                    .show(ui, |ui| {
+                        self.played_lines(ui, &window.play_area);
+                        if let Some(empty) = &window.play_area_empty {
+                            ui.weak(empty);
+                        }
+                        ui.separator();
+                        for line in &window.turn_facts {
+                            ui.add(
+                                egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap(),
+                            );
+                        }
+                        if let Some(nothing) = &window.nothing_this_turn {
+                            ui.weak(nothing);
+                        }
+                        ui.add_space(6.0);
+                        let close = &window.close;
+                        shortcut_button(ui, &close.label, close.shortcut.as_deref(), &self.catalog)
+                            .clicked()
+                            .then_some(close.command)
+                    })
+                    .inner
+            })
+            .and_then(|response| response.inner)
+            .flatten()
     }
 
     /// Les vignettes d'une fenêtre de choix de l'artefact ou du sort (spec 072, C6).
@@ -509,7 +566,8 @@ impl IterArcanumApp {
 
     /// Spec #192 : un encart court par joueur dans l'ordre du tour, liseré sur le joueur de l'écran ;
     /// dessous, la fin de manche annoncée par un autre.
-    fn turn_order(&mut self, ui: &mut egui::Ui, section: &TurnOrderSection) {
+    fn turn_order(&mut self, ui: &mut egui::Ui, section: &TurnOrderSection) -> Option<Command> {
+        let mut clicked = None;
         ui.label(egui::RichText::new(&section.title).small().weak());
         for card in &section.cards {
             let stroke = if card.current {
@@ -553,6 +611,22 @@ impl IterArcanumApp {
                             if let Some(cards) = &card.cards {
                                 ui.small(cards);
                             }
+                            // Spec #313 (C18) : « Défausse » et « Tour précédent » d'un autre.
+                            if card.discard.is_some() || card.previous_turn.is_some() {
+                                ui.horizontal_wrapped(|ui| {
+                                    for button in card.discard.iter().chain(&card.previous_turn) {
+                                        let widget = egui::Button::new(
+                                            egui::RichText::new(&button.label).small(),
+                                        );
+                                        if ui
+                                            .add_enabled(button.command.is_some(), widget)
+                                            .clicked()
+                                        {
+                                            clicked = button.command;
+                                        }
+                                    }
+                                });
+                            }
                             if let Some(played) = &card.last_turn_played {
                                 ui.label(egui::RichText::new(played).color(ANNOUNCEMENT));
                             }
@@ -569,6 +643,7 @@ impl IterArcanumApp {
         for line in section.skipped.iter().chain(&section.announced) {
             ui.add(egui::Label::new(egui::RichText::new(line).strong().color(ANNOUNCEMENT)).wrap());
         }
+        clicked
     }
 
     /// Une figurine debout dans un carré de `size` points, ou un disque de sa couleur (spec 075).

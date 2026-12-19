@@ -5,6 +5,15 @@ use crate::{
     PlayerId, TilePosition, UnitCard,
 };
 
+/// Spec #313 : le tour précédent d'un joueur, son dernier tour terminé : les cartes jouées
+/// (sa zone de jeu quand il a fini son tour) et ses faits, récompenses de la fin du tour
+/// comprises. Publics : posés face visible pendant son tour (MKUE p. 3, *Play Area*).
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize)]
+pub struct TurnRecord {
+    pub cards: Vec<PlayedCard>,
+    pub facts: Vec<TurnFact>,
+}
+
 /// Un fait du tour, tiré d'un événement du joueur (tableau de la spec 073).
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum TurnFact {

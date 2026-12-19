@@ -844,7 +844,7 @@ fn view_hides_other_hands() {
         .expect("B dans la vue de A");
     assert_eq!(b.hand_size, 5);
     assert_eq!(b.deck_size, 11);
-    assert_eq!(b.discard_size, 0);
+    assert_eq!(b.discard.len(), 0);
 }
 
 // C23 : ce qui est sur la table pour chaque autre joueur, dans l'ordre du tour ; l'ordre du tour

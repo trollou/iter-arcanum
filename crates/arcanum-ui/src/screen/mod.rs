@@ -56,7 +56,8 @@ mod units;
 
 pub(crate) use adventure::adventure_reward;
 use adventure::*;
-pub(crate) use ai_side::show_side;
+pub use ai_side::previous_turn_window;
+pub(crate) use ai_side::{SideTurn, has_previous_turn, show_side};
 pub(crate) use artifacts::artifact_enemy_toggles;
 use artifacts::*;
 use board_actions::board_action_buttons;
@@ -97,8 +98,8 @@ use maximal::*;
 use meditation::*;
 pub use offers::{OfferCardView, OfferColumn, OffersWindow, offers_window, offers_window_in};
 pub(crate) use panels::choosing_card;
-pub use panels::discard_window;
 use panels::*;
+pub use panels::{discard_window, player_discard_window};
 use play_area::*;
 pub(crate) use players::{
     ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
@@ -346,6 +347,8 @@ pub struct GameScreen {
     pub hidden_hand: Option<usize>,
     /// Spec #200 (C20, C22) : « réfléchit… » et « Accélérer » ; rempli par la session.
     pub ai_banner: Option<AiBanner>,
+    /// Spec #313 (C7) : « Ordinateur 2 a fini son tour. » et « Suivant » ; rempli par la session.
+    pub ai_pause: Option<AiPauseBanner>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -888,6 +891,7 @@ pub fn game_screen(
         shown_player: view.player,
         hidden_hand: None,
         ai_banner: None,
+        ai_pause: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

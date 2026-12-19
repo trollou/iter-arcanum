@@ -102,3 +102,39 @@ fn old_saves_load_with_human_seats() {
     assert!(seats.len() > 1, "une partie à plusieurs");
     assert!(seats.iter().all(|seat| *seat == Seat::Human));
 }
+
+// Spec #313, C6 : la défausse et le tour précédent de l'autre joueur se reconstruisent depuis le
+// journal ; le format des sauvegardes ne change pas (empreinte de `format.rs` inchangée).
+#[test]
+fn previous_turn_rebuilt_on_load() {
+    use arcanum_core::{Event, PlayerId, view};
+    let config = config(vec![ai(40), ai(41)]);
+    let mut runner = GameRunner::new(config.clone(), players(&config, 0));
+    let other = PlayerId(1);
+    while !runner
+        .log()
+        .entries()
+        .iter()
+        .any(|entry| entry.event == Event::TurnEnded { player: other })
+    {
+        play(&mut runner, 1);
+    }
+    let seen = |runner: &GameRunner| {
+        view(runner.state(), PlayerId(0))
+            .opponents
+            .into_iter()
+            .find(|opponent| opponent.player == other)
+            .map(|opponent| (opponent.discard, opponent.previous_turn))
+            .expect("l'autre joueur dans la vue")
+    };
+    let before = seen(&runner);
+    assert!(!before.1.cards.is_empty() || !before.1.facts.is_empty() || !before.0.is_empty());
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = SaveGame::from_runner(&runner, SAVED_AT).expect("sauvegarde");
+    let path = arcanum_persistance::save(dir.path(), "tour-precedent", &game).expect("écriture");
+    let reloaded = load(&path)
+        .expect("lecture")
+        .resume(Vec::new())
+        .expect("reprise");
+    assert_eq!(seen(&reloaded), before);
+}

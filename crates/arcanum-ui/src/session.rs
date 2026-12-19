@@ -103,6 +103,10 @@ pub struct GameSession {
     ai_hold: Duration,
     /// Spec #200 (C20) : l'ordinateur dont le tour se joue sans animation.
     hurried: Option<PlayerId>,
+    /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours ; pas sauvegardée.
+    ai_pause: Option<PlayerId>,
+    /// Spec #313 : le journal lu jusqu'ici pour trouver la fin d'un tour d'ordinateur.
+    ai_pause_scanned: usize,
     /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
     ai_waiting: Duration,
     /// Spec #200 (C19) : la préférence « Animations » et la vitesse de l'ordinateur.
@@ -152,6 +156,10 @@ pub struct GameSession {
     discard_open: bool,
     /// Spec 061 : la fenêtre de la défausse du fantôme, à la place de celle du joueur.
     dummy_discard_open: bool,
+    /// Spec #313 (C19) : la défausse d'un autre joueur, à la place de celle du joueur.
+    player_discard_open: Option<PlayerId>,
+    /// Spec #313 (C21) : la fenêtre du tour précédent d'un autre joueur.
+    previous_turn_open: Option<PlayerId>,
     /// Menu du site replié par le bouton bulle, jusqu'à la fin de l'interaction (spec 075, C30).
     site_menu_folded: bool,
     /// Taille du journal au dernier `Play` : les pas joués depuis forment le trajet (spec 075).
@@ -221,6 +229,8 @@ impl GameSession {
             ai_gate,
             ai_hold: Duration::ZERO,
             hurried: None,
+            ai_pause: None,
+            ai_pause_scanned: runner_len,
             ai_waiting: Duration::ZERO,
             ai_pace: crate::AiPace::default(),
             ai_slow_motion: 1.0,
@@ -246,6 +256,8 @@ impl GameSession {
             offers_open: false,
             discard_open: false,
             dummy_discard_open: false,
+            player_discard_open: None,
+            previous_turn_open: None,
             site_menu_folded: false,
             walk_log_from: None,
             chain_to_attack: false,
@@ -623,6 +635,7 @@ impl GameSession {
         self.note_duel_results(player);
         self.departure.scan(self.runner.log().entries(), fighter);
         self.record_ai_move(departure_before);
+        self.note_ai_pause();
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -788,6 +801,9 @@ impl GameSession {
                 self.ai_gate = resumed.gate;
                 self.ai_hold = Duration::ZERO;
                 self.hurried = None;
+                // Spec #313 (C13) : la partie chargée reprend sans pause.
+                self.ai_pause = None;
+                self.ai_pause_scanned = self.runner.log().len();
                 self.ai_before = None;
                 self.ai_move = None;
                 self.revealed = None;
@@ -883,6 +899,9 @@ impl GameSession {
     /// La fenêtre de la défausse, quand elle est ouverte et que la défausse a des cartes
     /// (spec 073, C35, C36).
     pub fn discard_window(&self, catalog: &Catalog) -> Option<CardChoiceWindow> {
+        if let Some(player) = self.player_discard_open {
+            return crate::screen::player_discard_window(&self.view(), player, catalog);
+        }
         if self.dummy_discard_open {
             return dummy_discard_window(&self.view(), catalog);
         }
@@ -890,6 +909,20 @@ impl GameSession {
             return None;
         }
         discard_window(&self.view(), catalog)
+    }
+
+    /// Spec #313 (C21) : la fenêtre du tour précédent d'un autre joueur, quand elle est ouverte.
+    pub fn previous_turn_window(&self, catalog: &Catalog) -> Option<crate::PreviousTurnWindow> {
+        let player = self.previous_turn_open?;
+        crate::screen::previous_turn_window(&self.view(), player, catalog)
+    }
+
+    /// Spec 061, spec #313 (L7) : une seule fenêtre de pile à la fois.
+    fn close_piles(&mut self) {
+        self.discard_open = false;
+        self.dummy_discard_open = false;
+        self.player_discard_open = None;
+        self.previous_turn_open = None;
     }
 
     /// La fenêtre Offres, ouverte pour consultation (spec 050, spec #20).
@@ -1112,7 +1145,7 @@ impl GameSession {
 
     /// Actions légales du moteur, sans le filtre du tutoriel.
     fn engine_legal_actions(&self) -> Vec<Action> {
-        if self.hand_over().is_some() {
+        if self.hand_over().is_some() || self.ai_pause.is_some() {
             return Vec::new();
         }
         match (self.phase, self.pending()) {
@@ -1144,6 +1177,7 @@ impl GameSession {
             return;
         }
         if self.blocked_by_hand_over(command)
+            || self.blocked_by_ai_pause(command)
             || self.blocked_by_duel_result(command)
             || self.blocked_by_explanation(command)
         {
@@ -1279,8 +1313,11 @@ impl GameSession {
             }
             Command::CloseScore => self.score_closed = true,
             Command::HurryAi => self.hurry_ai(),
+            Command::EndAiPause => self.ai_pause = None,
             Command::RevealHand => {
                 if let Some(player) = self.hand_over() {
+                    // Spec #313 (C12, QS1) : « Voir ma main » termine aussi la pause.
+                    self.ai_pause = None;
                     self.revealed = Some(player);
                 }
             }
@@ -1318,6 +1355,7 @@ impl GameSession {
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
             | Command::SetAiSpeed(_)
+            | Command::SetAiTurnPause(_)
             | Command::SetVolume(..)
             | Command::SaveVolumes => {}
             // Spec 060 : la tactique encadrée, les cartes et les dés cochés.
@@ -1353,20 +1391,41 @@ impl GameSession {
             Command::CloseOffers => self.offers_open = false,
             // Spec 073 : la fenêtre de la défausse (étape 10).
             Command::OpenDiscard => {
-                self.dummy_discard_open = false;
+                self.close_piles();
                 self.discard_open = !self.view().discard.is_empty();
             }
             Command::CloseDiscard => {
                 self.discard_open = false;
                 self.dummy_discard_open = false;
+                self.player_discard_open = None;
             }
             Command::OpenDummyDiscard => {
-                self.discard_open = false;
+                self.close_piles();
                 self.dummy_discard_open = self
                     .view()
                     .dummy
                     .is_some_and(|dummy| !dummy.discard.is_empty());
             }
+            // Spec #313 (C19 à C21, L7) : la défausse et le tour précédent d'un autre joueur.
+            Command::OpenPlayerDiscard(player) => {
+                self.close_piles();
+                self.player_discard_open = self
+                    .view()
+                    .opponents
+                    .iter()
+                    .any(|other| other.player == player && !other.discard.is_empty())
+                    .then_some(player);
+            }
+            Command::OpenPreviousTurn(player) => {
+                self.close_piles();
+                self.previous_turn_open = self
+                    .view()
+                    .opponents
+                    .iter()
+                    .any(|other| other.player == player && crate::screen::has_previous_turn(other))
+                    .then_some(player);
+            }
+            Command::ClosePreviousTurn => self.previous_turn_open = None,
             // Spec 051, C22 : l'unité visée par Inspiration.
             Command::ChooseSkillUnit { skill, option } => {
                 self.mode = ScreenMode::ChoosingSkillUnit { skill, option };

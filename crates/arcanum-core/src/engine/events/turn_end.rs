@@ -552,6 +552,7 @@ pub(in crate::engine) fn start_turn(p: &mut PlayerState) {
     }
     // Spec 073 : les faits du tour précédent restent visibles jusqu'ici.
     p.turn_facts.clear();
+    p.turn_cards.clear();
     p.played_elsewhere = false;
     p.spells_cast.clear();
     p.units_fought.clear();
