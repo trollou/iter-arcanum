@@ -761,7 +761,8 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
 - **Graine 19 de Conquête en solitaire** : la partie ne finit pas. Avec Chant du vent renforcé, des déplacements gratuits
   sortent du faisceau au niveau 1 et valent leur note de fin du tour, autant que finir le tour ; le départage par
   l'indice choisit le déplacement, et le héros va et vient jusqu'au plafond de décisions. Défaut antérieur à l'avenant :
-  l'élimination des doublons change seulement le cours de la partie, qui y arrive (décision soumise à Mathieu).
+  l'élimination des doublons change seulement le cours de la partie, qui y arrive. Repris au fil 5 (Mathieu,
+  2026-12-19) : issue #327.
 
 ## Questions ouvertes
 
