@@ -43,5 +43,8 @@ aucun moyen de simuler. Trois voies :
   où tombe l'impossibilité de revenir (MKUE p. 5, *Reverting* 2 ; spec 024).
 - Coût : une copie de l'état par décision d'un joueur qui simule (1,5 à 4 µs, essai de la spec #201), puis une copie par
   coup simulé ; la vue de chaque nœud domine (50 à 240 µs).
+- **Première étape de la déterminisation** (condition de Mathieu, 2026-12-19) : en v0.7.0, la déterminisation (#302)
+  prolongera la simulation au-delà des frontières, sur des états tirés depuis la vue ; en deçà, le simulateur reste la
+  partie exacte, sans tirage. Le simulateur n'est donc pas remplacé, il est complété.
 - Chaque événement qui bloque le retour en arrière doit avoir une sorte de frontière (`Event::frontier_reason`) : un
   `match` exhaustif l'impose à chaque événement nouveau.

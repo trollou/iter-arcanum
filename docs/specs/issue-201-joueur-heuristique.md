@@ -505,10 +505,6 @@ par le `match` exhaustif.
 
 ## Questions ouvertes
 
-- **Q1 — Le simulateur passé par le trait `Player`** (ADR 0011). Proposé : `GameRunner` donne au joueur qui le demande un
-  simulateur scellé, qui ne rend que ses vues jusqu'au premier point de non-retour. Autres voies : donner l'état complet
-  au joueur (plus simple, mais rien n'empêcherait de lire le caché, contraire à l'ADR 0002) ; reconstruire un état depuis
-  la vue (c'est la déterminisation de #302, prévue en v0.7.0). Recommandé : le simulateur.
 - **Q2 — Deux champs de vue** : `deck_cards` (sa pioche triée) et `provisional_score` (son décompte si la partie
   finissait maintenant). Tous deux déductibles par le joueur, mais la vue montrerait d'un coup ce qu'un humain doit
   reconstituer. Recommandé : les ajouter ; sans eux, la note ignore les Blessures de la pioche et les points de cités.
@@ -520,3 +516,11 @@ par le `match` exhaustif.
 - **Q5 — Coopération dans la même spec** (l'issue demandait s'il fallait la séparer) : proposé de la garder ici, parce
   qu'elle n'ajoute que trois règles (proposer, répondre, renoncer) et deux termes de note (équipe, cités de l'équipe) ;
   le découpage la met dans le fil 2.
+
+## Décisions (Mathieu, revue de la PR #325)
+
+- **D1 — Simulateur scellé** (Q1, 2026-12-19, après un comparatif avec la déterminisation avancée) : le joueur
+  heuristique simule par le simulateur scellé de l'ADR 0011, pas par une déterminisation (#302 reste en v0.7.0). Condition
+  de Mathieu : le simulateur est une première étape **non perdue** pour la déterminisation. En v0.7.0, la déterminisation
+  prolongera la simulation au-delà des frontières (le simulateur reste exact en deçà) ; noté dans l'ADR 0011 et
+  l'issue #302. Aucun cas modifié (la spec proposait déjà le simulateur).
