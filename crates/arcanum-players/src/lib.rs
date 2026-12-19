@@ -11,6 +11,7 @@ pub use random::RandomPlayer;
 pub use threaded::Threaded;
 
 use arcanum_core::{AiLevel, AiSeat, Player};
+use heuristic::{AiParams, HeuristicPlayer};
 
 /// Le joueur d'un siège automatique. Son générateur est graine par `seat.seed` et `resume_point`
 /// (0 pour une partie neuve, la taille du journal à la reprise) : même partie neuve, mêmes coups ;
@@ -18,7 +19,11 @@ use arcanum_core::{AiLevel, AiSeat, Player};
 pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
     let seed = mix(seat.seed, resume_point);
     match seat.level {
-        AiLevel::Random | AiLevel::Easy | AiLevel::Normal => Box::new(RandomPlayer::new(seed)),
+        AiLevel::Random => Box::new(RandomPlayer::new(seed)),
+        AiLevel::Easy | AiLevel::Normal => match AiParams::embedded(seat.level) {
+            Some(params) => Box::new(HeuristicPlayer::new(seed, params)),
+            None => Box::new(RandomPlayer::new(seed)),
+        },
     }
 }
 

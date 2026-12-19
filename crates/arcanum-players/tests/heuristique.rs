@@ -113,7 +113,10 @@ fn runner_for(config: &GameConfig, resume_point: u64) -> GameRunner {
     let Seat::Ai(ai) = config.seats[0] else {
         panic!("siège automatique");
     };
-    GameRunner::new(config.clone(), vec![ai_player(&ai, resume_point) as Box<dyn Player>])
+    GameRunner::new(
+        config.clone(),
+        vec![ai_player(&ai, resume_point) as Box<dyn Player>],
+    )
 }
 
 // C13 — Spec #200, C5 : Facile et Normal sont joués par un joueur qui simule, toujours le même

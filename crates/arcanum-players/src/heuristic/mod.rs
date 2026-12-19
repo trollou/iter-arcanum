@@ -7,3 +7,67 @@ pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, NoteParams, PlannerParams,
     RuleParams,
 };
+
+use arcanum_core::{Action, Player, PlayerView, Simulator};
+use rand::SeedableRng;
+use rand_chacha::ChaCha8Rng;
+
+use crate::grouping::group_actions;
+
+/// Le joueur heuristique. Il ne garde rien d'une décision à l'autre, sauf son générateur (bruit
+/// de Facile) : une sauvegarde rechargée rejoue la même suite.
+///
+/// Fil 1 de la spec : squelette qui joue le premier choix regroupé ; la note et le planificateur
+/// viennent au fil 2 (plan `docs/specs/plans/issue-201-joueur-heuristique.md`).
+pub struct HeuristicPlayer {
+    params: AiParams,
+    rng: ChaCha8Rng,
+    choice: Option<usize>,
+}
+
+impl HeuristicPlayer {
+    pub fn new(seed: u64, params: AiParams) -> Self {
+        Self {
+            params,
+            rng: ChaCha8Rng::seed_from_u64(seed),
+            choice: None,
+        }
+    }
+
+    /// Ses paramètres.
+    pub fn params(&self) -> &AiParams {
+        &self.params
+    }
+
+    /// Sans simulateur : le premier choix regroupé.
+    fn first_choice(view: &PlayerView, legal_actions: &[Action]) -> Option<usize> {
+        group_actions(view, legal_actions)
+            .first()
+            .map(|group| group.representative)
+    }
+}
+
+impl Player for HeuristicPlayer {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.choice = Self::first_choice(view, legal_actions);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.choice.take()
+    }
+
+    fn simulates(&self) -> bool {
+        true
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        // Le planificateur (fil 2) partira de la racine et tirera son bruit de `rng`.
+        let _ = (&simulator, &mut self.rng);
+        self.choice = Self::first_choice(view, legal_actions);
+    }
+}
