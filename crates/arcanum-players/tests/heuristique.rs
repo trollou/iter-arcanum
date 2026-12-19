@@ -423,6 +423,87 @@ fn goals_keep_the_best_one() {
     assert!((both - (a + 0.25 * b)).abs() < 1e-9, "{both} ≠ {a} + 0,25 × {b}");
 }
 
+/// La part des buts dans la vue `view`, main remplacée par `hand` et pioche vide.
+fn goal_part_with(view: &PlayerView, hand: &[CardId], params: &AiParams) -> f64 {
+    let mut view = view.clone();
+    view.hand = hand.to_vec();
+    view.deck_cards.clear();
+    goal_part(&view, params)
+}
+
+// C39 — MKUE p. 7, 4.c : un ennemi errant que la main peut vaincre attire ; un ennemi qu'elle ne
+// peut pas vaincre, non.
+#[test]
+fn winnable_enemy_attracts() {
+    let params = normal();
+    let strong = [
+        card(BasicAction::Rage, 1),
+        card(BasicAction::Rage, 2),
+        card(BasicAction::Determination, 1),
+    ];
+    let weak = [card(BasicAction::March, 1)];
+    // La forêt (1, −1) est à deux pas de la colline des orques, la case de départ à trois.
+    let (near, far) = (Hex::new(1, -1), Hex::new(0, 0));
+    let part = |figure: Hex, enemy: arcanum_core::Enemy, hand: &[CardId]| {
+        goal_part_with(&goal_view(figure, &[(token(enemy, 1), ORCS_2)]), hand, &params)
+    };
+    use arcanum_core::Enemy::{FireDragon, Prowlers};
+    let (closer, farther) = (part(near, Prowlers, &strong), part(far, Prowlers, &strong));
+    assert!(closer > farther && farther > 0.0, "{closer} ≤ {farther}");
+    // Le Dragon de feu (armure 7, attaque 9) contre une Marche : Blessures lourdes, rien.
+    assert_eq!(part(near, FireDragon, &weak), 0.0);
+    assert_eq!(part(far, FireDragon, &weak), 0.0);
+}
+
+// C40 — Au pied d'un ennemi errant que la main peut vaincre (Rôdeurs, armure 3), Normal le combat
+// plutôt que de finir le tour à côté.
+#[test]
+fn adjacent_winnable_enemy_is_fought() {
+    let hand = [
+        card(BasicAction::Determination, 1),
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+    ];
+    let mut state = arena(PLAIN_W, &hand, &[(prowlers(), ORCS_2)]);
+    let turn = view(&state, SOLO).turn;
+    let params = normal();
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    assert!(view(&state, SOLO).fame >= 2, "Rôdeurs non combattus");
+}
+
+// C41 — MKUE p. 9, 3.a : les défenseurs visibles d'une forteresse n'attirent que si la main a une
+// attaque de siège.
+#[test]
+fn fortified_site_needs_siege() {
+    let params = normal();
+    let state = Fortified {
+        keep: Some((guardsmen(), true)),
+        tower: None,
+        ..Fortified::default()
+    }
+    .state();
+    let mut keep_view = view(&state, SOLO);
+    keep_view.tile_deck = Default::default();
+    let without = [
+        card(BasicAction::Rage, 1),
+        card(BasicAction::Determination, 1),
+        card(BasicAction::March, 1),
+    ];
+    assert_eq!(goal_part_with(&keep_view, &without, &params), 0.0);
+    let with = [
+        card(BasicAction::BattleVersatility, 1),
+        card(BasicAction::Determination, 1),
+        CardId::new(DeedCard::Advanced(AdvancedAction::CrushingBolt), 1),
+    ];
+    assert!(goal_part_with(&keep_view, &with, &params) > 0.0);
+}
+
 // --- Planificateur ---
 
 /// Des paramètres dont tous les poids valent 0 (tests du planificateur).
