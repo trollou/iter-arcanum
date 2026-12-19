@@ -38,10 +38,16 @@ Elle dit aussi d'où part chaque parcours ou épisode (ADR 0006, issue privée 3
 piles, la Source, la case de départ) ou **état posé** (les événements écrits par le test, et pourquoi le hasard ne suffit pas).
 Rien de ce qu'un point d'étape vérifie n'est posé.
 **Essai de faisabilité avant la validation** (issue privée 352, leçon de la spec 069) : le fil de rédaction fait jouer, dans un test
-jetable et non commité (`#[ignore]`, comme `balayer_les_graines`), le script prévu, ou à défaut l'explorateur, sur une vingtaine
+`#[ignore]` (comme `balayer_les_graines`), le script prévu, ou à défaut l'explorateur, sur une vingtaine
 de graines depuis le départ choisi. Il note dans la spec, sous « Départ et préconditions », combien de graines remplissent
 chaque précondition et l'ordre réel des événements que citent les points d'étape. Mathieu valide le départ et le seuil de
 robustesse sur ces mesures ; une précondition trop rare devient un état posé ou change de départ avant la validation, pas au codage.
+
+**Code d'essai gardé en maquette** (spec #201, Mathieu 2026-12-19) : tout code écrit à la rédaction pour mesurer ou essayer
+(essai de faisabilité, mesure de coût, prototype) n'est pas jeté : il est poussé, vert sous `fmt` et `clippy`, sur la branche
+de maquette `maquette/<n° issue>-<sujet>` (jamais fusionnée, CLAUDE.md, « Maquette réutilisée »), avec en tête la commande
+qui le lance. La spec cite la branche et le fichier là où elle donne les mesures, et dit en quelques lignes **ce que la
+maquette apporte au code** (fonction ou boucle à reprendre, contrôle à refaire en test, piège rencontré).
 
 ## Actions et événements
 
