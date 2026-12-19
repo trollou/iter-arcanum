@@ -1,0 +1,58 @@
+# Plan de développement — spec #201 Joueur IA heuristique
+
+- Statut : brouillon (fil moteur et cadre, 2026-12-19), découpage de la spec (trois fils) repris, coupure précisée ci-dessous.
+- Spec : [`issue-201-joueur-heuristique.md`](../issue-201-joueur-heuristique.md). Branche : `feature/201-joueur-heuristique`.
+- Maquette : `maquette/201-essai-faisceau` (`crates/arcanum-players/tests/essai_201.rs`), reprise pour C5 (positions du
+  générateur jetable) et pour la forme du faisceau au fil 2.
+- Méthode : celle de `CLAUDE.md` (tests rouges, code minimal, refactor ; `scripts/verifier.sh` vert avant chaque push).
+
+## Découpage en fils
+
+1. **Moteur et cadre** (étapes 1 à 8) : ce fil. Il ajoute aussi un **squelette** de `HeuristicPlayer` (paramètres, graine,
+   `simulates()` vrai, premier choix regroupé joué), sans quoi `ai_player`, C13 et C29 n'auraient rien à construire, et
+   les libellés et le menu des niveaux (C31), parce qu'`AiLevel::ALL` change l'ordre du menu et casse son test : les deux
+   vont ensemble.
+2. **Joueur heuristique** (étapes 9 à 13) : note, planificateur, valeurs espérées, règles de décision, séries de parties
+   (C14 à C28, L1 à L4, L6). Le squelette de l'étape 6 est remplacé, C13 et C29 restent verts.
+3. **Écran, réglage et docs** (étapes 14 à 16) : encart (C32), partie préparée `ordinateur-normal` et vérification à
+   l'œil, réglage des poids dans l'arène et mesures A1 à A6 dans la spec, `docs/architecture.md`, glossaire, index par
+   notion.
+
+Contrôle des champs de vue (issue privée 130) : l'écran ne lit que `PlayerView::seats` (déjà là, spec #200) ; les deux
+champs nouveaux (`deck_cards`, `provisional_score`) servent au joueur heuristique et sont produits par l'étape 3.
+
+## Étapes
+
+| # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
+|---|---|---|---|---|---|
+| 1 | `Simulator`, `SimNode`, `SimStep`, `FrontierReason`, `Event::frontier_reason` | C2, C3, C4, C6 | squelettes : `play` rend toujours `Frontier(vec![])`, `frontier_reason` rend `None` | `arcanum-core/src/simulator.rs`, `event/*.rs`, `tests/simulateur.rs` | fil principal (correspondance par thème : mécanique) |
+| 2 | Trait `Player` (`simulates`, `request_with_simulator`), runner ; enveloppes `Threaded`, `Timed`, `GatedAi` | C1, C7, C8 | le runner n'appelle que `request` ; les enveloppes ne transmettent pas | `player.rs`, `runner.rs`, `threaded.rs`, `arena/play.rs`, `session/ai.rs`, tests | fil principal |
+| 3 | Vue : `deck_cards`, `provisional_score` | C9, C10 | champs vides ou par défaut | `view.rs`, `tests/simulateur.rs` | fil principal |
+| 4 | `AiLevel::Easy`, `Normal`, ordre du menu, Normal par défaut ; libellés ; empreinte du format | C30, C31 | `AiLevel::ALL` sans les niveaux ; défaut Hasard | `config.rs`, `new_game.rs`, `i18n/*.json`, `format/sauvegarde.yaml`, tests | fil principal |
+| 5 | `AiParams`, `facile.ron`, `normal.ron`, validation | C11, C12 | `validate` rend toujours `Ok` | `arcanum-players/src/heuristic/params.rs`, `content/ai/*.ron`, `tests/heuristique.rs` | fil principal |
+| 6 | Squelette `HeuristicPlayer`, `ai_player` pour Facile et Normal | C13 | `simulates()` faux | `heuristic/mod.rs`, `lib.rs` | fil principal |
+| 7 | Arène : niveaux `easy`, `normal`, `--params`, rapport et rejeu | C29, L5 | `--params` refusé comme argument inconnu ; `config.params` absent | `arena/*.rs`, `tests/arene.rs` | fil principal |
+| 8 | Aucun tirage sans frontière, sur la série courte | C5 | — (propriété du moteur, vraie dès l'étape 1 : signalé dans la PR) | `tests/arene.rs` | fil principal |
+| 9-13 | Fil 2 : note, note de fin du tour, planificateur, valeur espérée, règles, séries | C14 à C28, L1 à L4, L6 | voir la spec | `heuristic/*.rs`, `tests/heuristique.rs`, `tests/arene.rs` | fil principal |
+| 14-16 | Fil 3 : encart, partie préparée, réglage et mesures, docs | C32, A1 à A6 | C32 : libellé de l'encart | `arcanum-ui`, spec, docs | fil principal ; docs par un modèle moins cher |
+
+## Précisions de lecture (fil 1)
+
+- **Raisons d'une frontière** : une raison par **sorte** d'événement bloquant, dans l'ordre de leur première apparition,
+  les événements d'une même sorte réunis (`Enemies` porte toutes les couleurs, `Cards` le total). C'est ce que disent les
+  champs `colors` et `count` ; une tuile explorée révèle aussi les ennemis de ses sites (aucune tuile de campagne n'en est
+  vide, `docs/reference/tuiles.md`) : C3 vérifie donc que la frontière de `Explore` commence par `Tile`.
+- **Sortes** : fermeture du tour, de la manche ou de la partie, annonce de fin de manche, tour passé → `TurnEnd` ; tuile
+  posée ou révélée, cité placée → `Tile` ; jetons d'ennemis posés, révélés, invoqués ou piles mélangées → `Enemies` ;
+  cartes piochées, tirées, offertes, compétences révélées → `Cards` ; dés, mélanges, jetons de ruines, joueur fantôme →
+  `Random` ; combat entre joueurs, assaut coopératif → `OtherPlayer`.
+- **C4** : l'assaut d'une forteresse de nuit engage le combat dans la même décision (issue #117) sauf si l'engagement
+  révèle le défenseur ; le test joue donc l'assaut (`Continue`) puis « Engager le combat », qui rend la frontière.
+- **C5** : vérifié sur la série courte par le générateur jetable `GameRngs::new(0)` autour de `decide`, comme la maquette.
+
+## Risques repérés
+
+- `GameState` doit être `Send` pour que le simulateur parte dans le fil de `Threaded` : à vérifier à la compilation.
+- La vue grossit de deux champs : `vue_json.rs` et les vues construites à la main dans les tests d'écran
+  (`..view(…)`, spec : rien à changer).
+- `ArenaConfig` gagne un champ : les littéraux des tests de l'arène complètent par `..ArenaConfig::new(…)`.

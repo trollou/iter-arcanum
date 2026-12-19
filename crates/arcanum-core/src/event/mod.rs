@@ -1093,6 +1093,12 @@ impl Event {
         }
     }
 
+    /// Spec #201 : la sorte du point de non-retour que fait l'événement, sans son contenu ; `None`
+    /// s'il ne bloque pas le retour en arrière.
+    pub fn frontier_reason(&self) -> Option<crate::FrontierReason> {
+        None
+    }
+
     /// Le thème de l'événement, dont le fichier le classe et le filtre. Aiguillage exhaustif, comme
     /// `apply_event` (`engine/apply/mod.rs`) : un nouvel événement doit être rangé dans un thème.
     fn theme(&self) -> Theme {

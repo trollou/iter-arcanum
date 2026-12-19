@@ -34,6 +34,7 @@ mod ruin;
 mod runner;
 mod scenario;
 mod serde_pairs;
+mod simulator;
 mod skill;
 mod state;
 mod tactic;
@@ -117,6 +118,7 @@ pub use skill::{
     CenterAdvantage, CenterSkillView, CommonSkillView, OwnedSkill, Skill, SkillDefinition,
     SkillEffect, SkillOption, SkillState, SkillUsage, SkillView,
 };
+pub use simulator::{FrontierReason, SimNode, SimStep, Simulator};
 pub use state::{GameState, ManaChoice, MaximalEffect, Meditation, Repetition};
 pub use tactic::{
     Tactic, TacticOrder, TacticRemoval, TacticRule, TacticSlot, TacticState, TacticView,

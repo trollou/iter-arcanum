@@ -1,0 +1,243 @@
+//! Spec #201 (ADR 0011) : le simulateur scellé, le trait `Player` qui le reçoit, et les deux champs
+//! de vue du joueur heuristique.
+
+use arcanum_core::{
+    Action, BasicAction, BasicColor, Enemy, EnemyColor, Event, FrontierReason, GameState,
+    ManaColor, RuinToken, SimNode, SimStep, Simulator, TileId, TimeOfDay, legal_actions,
+    view,
+};
+
+use BasicAction::*;
+
+mod arene;
+use arene::*;
+
+// --- Outils ---
+
+fn root(state: &GameState) -> SimNode {
+    Simulator::new(state)
+        .expect("une décision attend")
+        .root()
+        .clone()
+}
+
+/// Joue `action` dans le simulateur : le nœud d'après, qui doit exister.
+#[track_caller]
+fn next(node: &SimNode, action: &Action) -> SimNode {
+    match node.play(action) {
+        Ok(SimStep::Continue(next)) => next,
+        other => panic!("{action:?} : {other:?}"),
+    }
+}
+
+#[track_caller]
+fn frontier(node: &SimNode, action: &Action) -> Vec<FrontierReason> {
+    match node.play(action) {
+        Ok(SimStep::Frontier(reasons)) => reasons,
+        other => panic!("{action:?} devait rendre une frontière : {other:?}"),
+    }
+}
+
+fn first_end_turn(node: &SimNode) -> Action {
+    node.legal_actions()
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour est légal")
+}
+
+// --- Simulateur ---
+
+// C2 — Un coup simulé est le coup joué ; la partie, elle, ne bouge pas.
+#[test]
+fn simulated_steps_match_runner() {
+    let events = arena_events(VILLAGE, &[card(March, 1)], &[], &[]);
+    let (mut runner, puppet) = runner(events);
+    let before = runner.state().clone();
+    let simulator = Simulator::new(runner.state()).expect("décision");
+    let node = next(simulator.root(), &basic(card(March, 1)));
+    let node = next(&node, &Action::MoveHero { to: PLAIN_W });
+    assert_eq!(runner.state(), &before, "le simulateur ne touche pas la partie");
+
+    play(&mut runner, &puppet, basic(card(March, 1)));
+    play(&mut runner, &puppet, Action::MoveHero { to: PLAIN_W });
+    assert_eq!(node.view(), view(runner.state(), SOLO));
+    assert_eq!(node.legal_actions(), legal_actions(runner.state(), SOLO));
+    assert!(node.deciding());
+}
+
+// C3 — MKUE p. 5, Reverting 2 : la simulation s'arrête avant le premier point de non-retour.
+#[test]
+fn simulator_stops_at_point_of_no_return() {
+    let state = state_of(&arena_events(
+        VILLAGE,
+        &[card(March, 1)],
+        &[],
+        &[TileId::Countryside(3)],
+    ));
+    let node = next(&root(&state), &basic(card(March, 1)));
+    let reasons = frontier(
+        &node,
+        &Action::Explore {
+            position: CITY_POSITION,
+        },
+    );
+    assert_eq!(reasons.first(), Some(&FrontierReason::Tile), "{reasons:?}");
+    // La forteresse de la campagne 3 reçoit son défenseur, face cachée : sa couleur seule.
+    assert!(
+        reasons.contains(&FrontierReason::Enemies {
+            colors: vec![EnemyColor::Grey]
+        }),
+        "{reasons:?}"
+    );
+    let end = frontier(&node, &first_end_turn(&node));
+    assert!(end.contains(&FrontierReason::TurnEnd), "{end:?}");
+}
+
+// C4 — Les raisons ne disent que la sorte : un défenseur révélé, sa couleur de pile seule.
+#[test]
+fn frontier_reasons_hide_content() {
+    let state = Fortified {
+        figure: NEAR_KEEP,
+        time: TimeOfDay::Night,
+        ..Fortified::default()
+    }
+    .state();
+    let node = next(&root(&state), &basic(card(March, 1)));
+    let node = next(&node, &basic(card(March, 2)));
+    // L'assaut ne s'engage pas seul : l'engagement révélerait le défenseur (issue #117).
+    let node = next(&node, &Action::MoveHero { to: KEEP });
+    assert_eq!(
+        frontier(&node, &Action::StartCombat),
+        [FrontierReason::Enemies {
+            colors: vec![EnemyColor::Grey]
+        }]
+    );
+}
+
+// C4 — Chaque événement qui bloque le retour en arrière a sa sorte de frontière, et seulement lui.
+#[test]
+fn every_blocking_event_has_reason() {
+    use FrontierReason::*;
+    let march = card(March, 1);
+    let cases = [
+        (Event::TurnEnded { player: SOLO }, Some(TurnEnd)),
+        (Event::RoundEnded { round: 1 }, Some(TurnEnd)),
+        (Event::EndOfRoundAnnounced { player: SOLO }, Some(TurnEnd)),
+        (
+            Event::TileRevealed {
+                tile: TileId::Countryside(3),
+                position: CITY_POSITION,
+            },
+            Some(Tile),
+        ),
+        (
+            Event::EnemyTokenRevealed {
+                hex: KEEP,
+                token: guardsmen(),
+            },
+            Some(Enemies {
+                colors: vec![EnemyColor::Grey],
+            }),
+        ),
+        (
+            Event::EnemyTokenPlaced {
+                token: token(Enemy::Prowlers, 2),
+                hex: ORCS_2,
+            },
+            Some(Enemies {
+                colors: vec![EnemyColor::Green],
+            }),
+        ),
+        (
+            Event::CardDrawn {
+                player: SOLO,
+                card: march,
+            },
+            Some(Cards { count: 1 }),
+        ),
+        (
+            Event::ArtifactsDrawn {
+                player: SOLO,
+                cards: vec![march, march],
+            },
+            Some(Cards { count: 2 }),
+        ),
+        (
+            Event::DeckShuffled {
+                player: SOLO,
+                order: vec![march],
+            },
+            Some(Random),
+        ),
+        (
+            Event::SourceRolled {
+                dice: vec![ManaColor::Basic(BasicColor::Red)],
+            },
+            Some(Random),
+        ),
+        (
+            Event::DieRerolled {
+                die: 0,
+                color: ManaColor::Gold,
+            },
+            Some(Random),
+        ),
+        (
+            Event::SkillPileShuffled {
+                player: SOLO,
+                order: vec![],
+            },
+            Some(Random),
+        ),
+        (
+            Event::RuinTokenRevealed {
+                hex: RUINS,
+                token: RuinToken::ALL[0],
+            },
+            Some(Random),
+        ),
+        (Event::DuelPhaseEnded, Some(OtherPlayer)),
+        (Event::CooperativeAssaultCombatsEnded, Some(OtherPlayer)),
+        // Ce qui ne bloque pas n'a pas de frontière.
+        (
+            Event::CardDiscarded {
+                player: SOLO,
+                card: march,
+            },
+            None,
+        ),
+        (
+            Event::HeroMoved {
+                player: SOLO,
+                from: VILLAGE,
+                to: PLAIN_W,
+                cost: 2,
+            },
+            None,
+        ),
+    ];
+    for (event, reason) in cases {
+        assert_eq!(event.blocks_undo(), reason.is_some(), "{event:?}");
+        assert_eq!(event.frontier_reason(), reason, "{event:?}");
+    }
+}
+
+// C6 — MKUE p. 9 : un combat contre un ennemi visible se simule en entier, jusqu'à sa fin.
+#[test]
+fn visible_combat_is_fully_simulated() {
+    let state = arena(HILL, &move_hand(), &[(prowlers(), ORCS_2)]);
+    let mut node = next(&root(&state), &challenge(ORCS_2));
+    node = next(&node, &Action::StartCombat);
+    for _ in 0..10 {
+        let legal = node.legal_actions();
+        if legal.contains(&Action::EndCombat) {
+            node = next(&node, &Action::EndCombat);
+            assert!(node.view().combat.is_none());
+            return;
+        }
+        assert!(legal.contains(&Action::NextCombatPhase), "{legal:?}");
+        node = next(&node, &Action::NextCombatPhase);
+    }
+    panic!("le combat ne finit pas");
+}
+
