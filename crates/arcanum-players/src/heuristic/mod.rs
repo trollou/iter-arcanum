@@ -1,12 +1,18 @@
 //! Spec #201 : le joueur heuristique des niveaux Facile et Normal. Il ne lit que sa vue et le
 //! simulateur scellé (ADR 0011), jamais l'état de la partie.
 
+mod note;
 mod params;
+mod plan;
+mod rules;
 
+pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, NoteParams, PlannerParams,
     RuleParams,
 };
+pub use plan::{Plan, frontier_value, plan};
+pub use rules::{Ruling, rule};
 
 use arcanum_core::{Action, Player, PlayerView, Simulator};
 use rand::SeedableRng;
@@ -16,9 +22,6 @@ use crate::grouping::group_actions;
 
 /// Le joueur heuristique. Il ne garde rien d'une décision à l'autre, sauf son générateur (bruit
 /// de Facile) : une sauvegarde rechargée rejoue la même suite.
-///
-/// Fil 1 de la spec : squelette qui joue le premier choix regroupé ; la note et le planificateur
-/// viennent au fil 2 (plan `docs/specs/plans/issue-201-joueur-heuristique.md`).
 pub struct HeuristicPlayer {
     params: AiParams,
     rng: ChaCha8Rng,
@@ -66,8 +69,11 @@ impl Player for HeuristicPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
-        // Le planificateur (fil 2) partira de la racine et tirera son bruit de `rng`.
-        let _ = (&simulator, &mut self.rng);
-        self.choice = Self::first_choice(view, legal_actions);
+        self.choice = Some(match rule(view, legal_actions, &self.params) {
+            Ruling::Play(index) => index,
+            Ruling::Plan { forbidden } => {
+                plan(simulator.root(), &self.params, &mut self.rng, &forbidden).choice
+            }
+        });
     }
 }

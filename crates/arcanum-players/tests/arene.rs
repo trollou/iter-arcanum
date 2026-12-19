@@ -993,3 +993,67 @@ fn replay_start(config: &ArenaConfig) -> GameRunner {
         .collect();
     GameRunner::new(game_config, players)
 }
+
+// Spec #201, C27 — Série courte heuristique : Facile puis Normal en Première reconnaissance seule,
+// une partie chacun, graine 1, paramètres embarqués : partie finie, sans anomalie, en moins de 30 s
+// en profil de test.
+#[test]
+fn heuristic_short_series_has_no_anomaly() {
+    let start = Instant::now();
+    for level in [AiLevel::Easy, AiLevel::Normal] {
+        let report = arena::run(&ArenaConfig {
+            seed: 1,
+            ..ArenaConfig::new(
+                ScenarioId::FirstReconnaissance,
+                vec![SeatSpec::Level(level)],
+            )
+        });
+        assert!(
+            report.anomalies.is_empty(),
+            "{level:?} : {:?}",
+            report.anomalies
+        );
+        assert_eq!(
+            report.games[0].outcome,
+            GameOutcome::Finished,
+            "{level:?} : partie finie"
+        );
+    }
+    assert!(
+        start.elapsed() < Duration::from_secs(30),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+// Spec #201, C28 — Tous les scénarios à tous les sièges : un siège Normal parmi des sièges
+// aléatoires, à chaque place de chaque configuration de la série courte, sans anomalie. Trop long
+// pour la CI : `cargo test --release -p arcanum-players --test arene -- --ignored`.
+#[test]
+#[ignore]
+fn heuristic_plays_every_seat_of_every_scenario() {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let configs: Vec<ArenaConfig> = short_series()
+        .into_iter()
+        .flat_map(|config| {
+            (0..config.seats.len()).map(move |place| {
+                let mut seats = config.seats.clone();
+                seats[place] = SeatSpec::Level(AiLevel::Normal);
+                ArenaConfig {
+                    seats,
+                    threads,
+                    ..config.clone()
+                }
+            })
+        })
+        .collect();
+    for (config, report) in configs.iter().zip(arena::run_many(&configs, threads)) {
+        assert!(
+            report.anomalies.is_empty(),
+            "{:?} à {} : {:?}",
+            config.scenario,
+            config.seats.len(),
+            report.anomalies
+        );
+    }
+}
