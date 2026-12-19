@@ -81,6 +81,8 @@ pub struct ConfigSummary {
     pub games: u64,
     pub seed: u64,
     pub max_decisions: usize,
+    /// Spec #201 : le fichier de paramètres de chaque siège (`--params`), ou `null`.
+    pub params: Vec<Option<String>>,
 }
 
 /// Le rapport d'une série.
@@ -208,6 +210,7 @@ pub(super) fn build_report(
             games: config.games,
             seed: config.seed,
             max_decisions: config.max_decisions,
+            params: Vec::new(),
         },
         mean_decisions: mean(&|g| f64::from(g.decisions)),
         mean_rounds: mean(&|g| f64::from(g.rounds)),

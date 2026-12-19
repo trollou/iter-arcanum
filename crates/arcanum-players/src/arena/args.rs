@@ -350,6 +350,92 @@ mod tests {
         }
     }
 
+    /// Un dossier de test neuf, propre à `name`.
+    fn scratch(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("arena-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("dossier");
+        dir
+    }
+
+    /// Un fichier de paramètres : ceux de Normal, à l'horizon `horizon`.
+    fn params_file(dir: &Path, name: &str, horizon: Option<u32>) -> PathBuf {
+        let mut params = crate::heuristic::AiParams::embedded(AiLevel::Normal).expect("Normal");
+        params.planner.horizon = horizon;
+        let path = dir.join(name);
+        std::fs::write(&path, ron::to_string(&params).expect("RON")).expect("fichier");
+        path
+    }
+
+    // Spec #201 : les niveaux `easy` et `normal`, et `--params` (siège compté de 1).
+    #[test]
+    fn heuristic_levels_and_params_are_read() {
+        let (configs, _) = run("--scenario blitz-conquest --seats easy,normal");
+        let seats = &configs[0].seats;
+        assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Easy)));
+        assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Normal)));
+        assert!(configs[0].params.iter().all(Option::is_none));
+        assert_eq!(run("--scenario all --level normal").0.len(), 16);
+
+        let dir = scratch("params");
+        let file = params_file(&dir, "one.ron", Some(1));
+        let line = format!(
+            "--scenario blitz-conquest --seats random,normal --params 2={}",
+            file.display()
+        );
+        let (configs, _) = run(&line);
+        let params = &configs[0].params;
+        assert_eq!(params.len(), 2);
+        assert!(params[0].is_none());
+        let seat = params[1].as_ref().expect("paramètres du siège 2");
+        assert_eq!(seat.path, file);
+        assert_eq!(seat.params.planner.horizon, Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Spec #201, L5 : `--params` refusé nomme l'argument, rien n'est joué.
+    #[test]
+    fn bad_params_are_refused() {
+        let dir = scratch("bad-params");
+        let good = params_file(&dir, "good.ron", None);
+        let zero = params_file(&dir, "zero.ron", Some(0));
+        let broken = dir.join("broken.ron");
+        std::fs::write(&broken, "(planner: (").expect("fichier");
+        let missing = dir.join("missing.ron");
+        let (good, zero, broken, missing) = (
+            good.display(),
+            zero.display(),
+            broken.display(),
+            missing.display(),
+        );
+        let base = "--scenario blitz-conquest --seats random,normal";
+        let cases = [
+            (format!("{base} --params 3={good}"), "--params"),
+            (format!("{base} --params 0={good}"), "--params"),
+            (format!("{base} --params x={good}"), "--params"),
+            (format!("{base} --params {good}"), "--params"),
+            (format!("{base} --params 1={good}"), "random"),
+            (
+                format!("{base} --params 2={good} --params 2={good}"),
+                "--params",
+            ),
+            (format!("{base} --params 2={missing}"), "missing.ron"),
+            (format!("{base} --params 2={broken}"), "broken.ron"),
+            (format!("{base} --params 2={zero}"), "horizon"),
+            (format!("--scenario all --params 1={good}"), "--params"),
+        ];
+        for (line, expected) in cases {
+            match parse(&args(&line)) {
+                Err(message) => {
+                    assert!(message.contains(expected), "{line} : {message}");
+                    assert!(message.contains("--params"), "{line} : {message}");
+                }
+                Ok(command) => panic!("{line} accepté : {command:?}"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
     // Spec #299, L2 : le dossier des traces est vérifié avant de jouer.
     #[test]
     fn traces_path_checked_first() {

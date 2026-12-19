@@ -889,3 +889,54 @@ fn wrappers_forward_simulator() {
     let report = arena::run(&config);
     assert!(counted.load(Ordering::SeqCst) >= 20, "{report:?}");
 }
+
+// Spec #201, C29 — `--params 2=<fichier>` : le siège 2 joue avec ces paramètres, quel que soit son
+// niveau ; le rapport et la commande de rejeu les reprennent.
+#[test]
+fn params_replace_seat_parameters() {
+    let dir = std::env::temp_dir().join(format!("arena-c29-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dossier");
+    // Facile sans bruit.
+    let mut easy = arcanum_players::heuristic::AiParams::embedded(AiLevel::Easy).expect("Facile");
+    easy.planner.noise = 0.0;
+    let file = dir.join("facile-sans-bruit.ron");
+    std::fs::write(&file, ron::to_string(&easy).expect("RON")).expect("fichier");
+    let parsed = |seats: &str| {
+        let line = format!(
+            "--scenario blitz-conquest --seats {seats} --params 2={} --max-decisions 80",
+            file.display()
+        );
+        let argv: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+        match arena::args::parse(&argv) {
+            Ok(arena::args::Command::Run { mut configs, .. }) => configs.remove(0),
+            other => panic!("{line} : {other:?}"),
+        }
+    };
+    let normal = parsed("normal,normal");
+    let as_easy = parsed("normal,easy");
+    let played = |config: &ArenaConfig| {
+        let report = arena::run(config).without_timings();
+        report
+            .games
+            .iter()
+            .map(|game| (game.decisions, game.seats.iter().map(|s| s.fame).collect()))
+            .collect::<Vec<(u32, Vec<u32>)>>()
+    };
+    assert_eq!(played(&normal), played(&as_easy));
+
+    let report = arena::run(&normal);
+    let path = file.display().to_string();
+    assert_eq!(report.config.params, [None, Some(path.clone())]);
+    let json: serde_json::Value = serde_json::to_value(&report).expect("rapport en JSON");
+    assert_eq!(
+        json["config"]["params"],
+        serde_json::json!([null, path.clone()])
+    );
+    assert!(
+        replay_command(&normal, 0).contains(&format!("--params 2={path}")),
+        "{}",
+        replay_command(&normal, 0)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
