@@ -558,7 +558,10 @@ fn ai_card(session: &GameSession, player: PlayerId) -> arcanum_ui::TurnOrderCard
 fn paused_after_cards(session: &GameSession) -> bool {
     paused(session) && {
         let ai = opponent(session, AI);
-        !ai.previous_turn.cards.is_empty() && !ai.discard.is_empty()
+        ai.previous_turn
+            .as_ref()
+            .is_some_and(|turn| !turn.cards.is_empty())
+            && !ai.discard.is_empty()
     }
 }
 
@@ -570,27 +573,23 @@ fn pause_keeps_ai_side_after_its_turn() {
     let (mut session, mut lea) = started(config());
     play_until(&mut session, &mut lea, paused_after_cards);
     let ai = opponent(&session, AI);
+    let previous = ai.previous_turn.clone().expect("un tour fini");
     let screen = session.screen(&catalog);
     assert_eq!(screen.shown_player, AI);
     assert!(screen.hand.is_empty(), "aucune carte de Léa à l'écran");
     assert_eq!(screen.play_area_title, "Zone de jeu de Ordinateur 2");
     let cards: Vec<_> = screen.play_area.iter().map(|line| line.card).collect();
-    let played: Vec<_> = ai
-        .previous_turn
-        .cards
-        .iter()
-        .map(|card| card.card)
-        .collect();
+    let played: Vec<_> = previous.cards.iter().map(|card| card.card).collect();
     assert_eq!(cards, played, "ses cartes du tour");
     assert_eq!(screen.play_area_empty, None);
     assert_eq!(
         screen.turn_facts.is_empty(),
-        ai.previous_turn.facts.is_empty(),
+        previous.facts.is_empty(),
         "ses faits du tour"
     );
     assert_eq!(
         screen.nothing_this_turn.is_some(),
-        ai.previous_turn.facts.is_empty()
+        previous.facts.is_empty()
     );
     assert_eq!(screen.points.icons[0].value, ai.move_points.to_string());
     let banner = screen.ai_pause.expect("bandeau de pause");
@@ -903,4 +902,73 @@ fn pause_after_announcement() {
         Some("Rien de marquant")
     );
     assert!(screen.ai_pause.is_some());
+}
+
+// Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour
+// précédent » de son encart est actif et la fenêtre dit « Rien de marquant ».
+#[test]
+fn previous_turn_open_after_empty_turn() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    play_until(&mut session, &mut lea, |session| {
+        paused(session) && ai_announced(session)
+    });
+    assert_eq!(
+        ai_card(&session, AI)
+            .previous_turn
+            .and_then(|button| button.command),
+        Some(Command::OpenPreviousTurn(AI))
+    );
+    session.command(Command::OpenPreviousTurn(AI));
+    let window = session.previous_turn_window(&catalog).expect("la fenêtre");
+    assert!(window.play_area.is_empty());
+    assert_eq!(
+        window.nothing_this_turn.as_deref(),
+        Some("Rien de marquant")
+    );
+}
+
+// Issue #322 : pendant le bandeau de passage, la défausse et le tour précédent des autres
+// s'ouvrent et se ferment (publics), alors que le jeu reste bloqué.
+#[test]
+fn hand_over_lets_consultation_windows_act() {
+    let catalog = french();
+    let mut session = GameSession::new(GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Goldyx, Hero::Tovak],
+        player_names: vec!["Léa".into(), "Sam".into(), String::new()],
+        seats: vec![Seat::Human, Seat::Human, ai_seat(11)],
+        ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
+    });
+    session.run_frame();
+    let mut humans = RandomPlayer::new(5);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    // Un bandeau de passage où Ordinateur 3 a déjà fini un tour.
+    while !(session.hand_over().is_some() && opponent(&session, AI_THIRD).previous_turn.is_some()) {
+        assert!(Instant::now() < deadline, "un bandeau de passage");
+        if session.hand_over().is_some() {
+            session.command(Command::RevealHand);
+        } else if paused(&session) {
+            session.command(Command::EndAiPause);
+        } else if decider(&session).is_some_and(|player| player != AI_THIRD)
+            && !session.legal_actions().is_empty()
+        {
+            let legal = session.legal_actions();
+            humans.request(&session.view(), &legal);
+            let index = humans.poll().expect("choix immédiat");
+            session.command(Command::Play(index));
+        } else {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        frame(&mut session);
+    }
+    let other = AI_THIRD;
+    session.command(Command::OpenPreviousTurn(other));
+    assert!(session.previous_turn_window(&catalog).is_some());
+    session.command(Command::ClosePreviousTurn);
+    assert_eq!(session.previous_turn_window(&catalog), None);
+    session.command(Command::OpenPlayerDiscard(other));
+    assert!(session.discard_window(&catalog).is_some());
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(session.discard_window(&catalog), None);
+    assert!(session.hand_over().is_some(), "le bandeau reste");
 }

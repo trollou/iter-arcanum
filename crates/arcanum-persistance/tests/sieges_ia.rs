@@ -128,7 +128,7 @@ fn previous_turn_rebuilt_on_load() {
             .expect("l'autre joueur dans la vue")
     };
     let before = seen(&runner);
-    assert!(!before.1.cards.is_empty() || !before.1.facts.is_empty() || !before.0.is_empty());
+    assert!(before.1.is_some() || !before.0.is_empty());
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let game = SaveGame::from_runner(&runner, SAVED_AT).expect("sauvegarde");
     let path = arcanum_persistance::save(dir.path(), "tour-precedent", &game).expect("écriture");

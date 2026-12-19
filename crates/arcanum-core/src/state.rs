@@ -208,8 +208,9 @@ pub(crate) struct PlayerState {
     pub(crate) revealed_ruins: Vec<Hex>,
     /// Faits du tour, dans l'ordre des événements ; vidés au début du tour suivant (spec 073).
     pub(crate) turn_facts: Vec<TurnFact>,
-    /// Spec #313 : le dernier tour terminé, pour l'écran ; aucune règle ne le lit.
-    pub(crate) previous_turn: crate::TurnRecord,
+    /// Spec #313 : le dernier tour terminé, pour l'écran ; aucune règle ne le lit. `None` tant
+    /// qu'il n'a fini aucun tour (issue #321 : un tour vide est un tour fini).
+    pub(crate) previous_turn: Option<crate::TurnRecord>,
     /// Spec #313 : les cartes jouées ce tour, même sorties de la zone de jeu avant sa défausse
     /// (Euphorie cristalline, Temporisation, Distorsion temporelle).
     pub(crate) turn_cards: Vec<PlayedCard>,
@@ -781,11 +782,9 @@ impl GameState {
             .map_or(&[], |p| p.mana_tokens.as_slice())
     }
 
-    /// Spec #313 : le tour précédent du joueur ; public.
-    pub fn previous_turn(&self, player: PlayerId) -> crate::TurnRecord {
-        self.player(player)
-            .map(|p| p.previous_turn.clone())
-            .unwrap_or_default()
+    /// Spec #313 : le tour précédent du joueur ; public ; `None` avant son premier tour fini.
+    pub fn previous_turn(&self, player: PlayerId) -> Option<crate::TurnRecord> {
+        self.player(player).and_then(|p| p.previous_turn.clone())
     }
 
     /// Faits du tour du joueur, dans l'ordre ; publics (spec 073).

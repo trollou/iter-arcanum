@@ -192,7 +192,9 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
 - **C18** — **Boutons de l'encart** : à plusieurs, l'encart « Ordre du tour » (spec #192 C12) de chaque autre joueur,
   humain ou ordinateur, porte deux boutons sous la ligne « Main · Deck · Défausse » : « Défausse » (`discard.title`)
   et « Tour précédent » (`turn_order.previous_turn`). « Défausse » est grisé si sa défausse est vide
-  (`OpponentView::discard`), « Tour précédent » s'il n'a fini aucun tour (`OpponentView::previous_turn` vide, C5).
+  (`OpponentView::discard`), « Tour précédent » s'il n'a fini aucun tour (`OpponentView::previous_turn` à `None`, C5) ; un tour fini sans carte ni fait
+  (annonce de la fin de la manche, défausse seule) l'active, la fenêtre dit « Aucune carte jouée » et « Rien de marquant »
+  (issue #321). Pendant le bandeau de passage (spec #192), ces boutons et Échap agissent (issue #322).
   L'encart du joueur de l'écran n'en a pas ; celui du joueur fantôme garde sa défausse (spec 061), sans tour précédent
   nouveau (`turn_order_cards_have_discard_and_previous_turn`).
 - **C19** — **Défausse d'un autre joueur** : « Défausse » sur l'encart d'Ordinateur 2 ouvre la fenêtre « Défausse de
@@ -241,7 +243,7 @@ Tout ce que l'écran affiche se lit dans la vue du joueur de l'écran. Champs aj
 
 - `OpponentView::discard` : la défausse d'un autre joueur, publique (MKUE p. 3 ; Compendium, Miscellaneous S2)
   (C1, C18 à C20). Remplace `discard_size`.
-- `OpponentView::previous_turn` : son tour précédent, cartes jouées et faits, publics pendant son tour (C2 à C5, C7,
+- `OpponentView::previous_turn` : `Option` (`None` avant son premier tour fini, issue #321) ; son tour précédent, cartes jouées et faits, publics pendant son tour (C2 à C5, C7,
   C18, C21).
 
 Un joueur automatique reçoit aussi ces champs dans sa vue : rien de caché. La main, le deck et l'ordre des pioches

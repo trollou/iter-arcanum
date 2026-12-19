@@ -118,7 +118,7 @@ fn previous_turn_cards_kept_after_turn_end() {
     let lea = opponent(&state, SAM, LEA);
     assert!(lea.play_area.is_empty());
     assert_eq!(
-        lea.previous_turn.cards,
+        lea.previous_turn.expect("un tour fini").cards,
         vec![played(march), played(swiftness)]
     );
 }
@@ -147,7 +147,7 @@ fn previous_turn_keeps_cards_leaving_play_area() {
     let state = sam_starts(applied(two_players(), &events), 1);
     let lea = opponent(&state, SAM, LEA);
     assert_eq!(
-        lea.previous_turn.cards,
+        lea.previous_turn.expect("un tour fini").cards,
         vec![played(joy), played(march), played(swiftness)]
     );
     assert_eq!(lea.discard, vec![swiftness]);
@@ -203,12 +203,18 @@ fn rewarded_facts() -> Vec<TurnFact> {
 fn previous_turn_includes_end_of_turn_rewards() {
     let state = lea_rewarded(two_players());
     assert_eq!(
-        opponent(&state, SAM, LEA).previous_turn.facts,
+        opponent(&state, SAM, LEA)
+            .previous_turn
+            .expect("un tour fini")
+            .facts,
         rewarded_facts()
     );
     let state = sam_starts(state, 1);
     let lea = opponent(&state, SAM, LEA);
-    assert_eq!(lea.previous_turn.facts, rewarded_facts());
+    assert_eq!(
+        lea.previous_turn.expect("un tour fini").facts,
+        rewarded_facts()
+    );
     assert_eq!(lea.turn_facts, rewarded_facts());
     // Un fait de Sam ne s'ajoute pas au tour précédent de Léa ; un fait de Léa pendant le tour
     // de Sam non plus : son tour est clos.
@@ -226,7 +232,10 @@ fn previous_turn_includes_end_of_turn_rewards() {
         ],
     );
     assert_eq!(
-        opponent(&state, SAM, LEA).previous_turn.facts,
+        opponent(&state, SAM, LEA)
+            .previous_turn
+            .expect("un tour fini")
+            .facts,
         rewarded_facts()
     );
 }
@@ -252,11 +261,13 @@ fn previous_turn_replaced_at_next_turn_end() {
         cards: vec![played(march), played(swiftness)],
         facts: Vec::new(),
     };
-    assert_eq!(opponent(&state, SAM, LEA).previous_turn, first);
+    assert_eq!(opponent(&state, SAM, LEA).previous_turn, Some(first));
     let state = apply(state, &Event::TurnEnded { player: LEA });
     assert_eq!(
-        opponent(&state, SAM, LEA).previous_turn.cards,
-        vec![played(rage)]
+        opponent(&state, SAM, LEA)
+            .previous_turn
+            .map(|turn| turn.cards),
+        Some(vec![played(rage)])
     );
 }
 
@@ -264,14 +275,8 @@ fn previous_turn_replaced_at_next_turn_end() {
 #[test]
 fn previous_turn_empty_at_start() {
     let state = two_players();
-    assert_eq!(
-        opponent(&state, SAM, LEA).previous_turn,
-        TurnRecord::default()
-    );
-    assert_eq!(
-        opponent(&state, LEA, SAM).previous_turn,
-        TurnRecord::default()
-    );
+    assert_eq!(opponent(&state, SAM, LEA).previous_turn, None);
+    assert_eq!(opponent(&state, LEA, SAM).previous_turn, None);
 }
 
 // C5 — MKUE p. 4 (nouvelle manche).
@@ -291,10 +296,10 @@ fn previous_turn_survives_round_end() {
     );
     assert_eq!(
         opponent(&state, SAM, LEA).previous_turn,
-        TurnRecord {
+        Some(TurnRecord {
             cards: vec![played(march), played(swiftness)],
             facts: Vec::new(),
-        }
+        })
     );
 }
 
@@ -321,6 +326,18 @@ fn announcement_is_previous_turn() {
     );
     assert_eq!(
         opponent(&state, SAM, LEA).previous_turn,
-        TurnRecord::default()
+        Some(TurnRecord::default())
     );
+}
+
+// Issue #321 (C5) : un tour fini sans carte ni fait (ici la défausse d'une carte seule n'ajoute
+// rien) compte comme un tour fini : le tour précédent existe, vide, au lieu de rester absent.
+#[test]
+fn empty_turn_is_a_previous_turn() {
+    let state = applied(two_players(), &[Event::TurnEnded { player: LEA }]);
+    assert_eq!(
+        opponent(&state, SAM, LEA).previous_turn,
+        Some(TurnRecord::default())
+    );
+    assert_eq!(opponent(&state, LEA, SAM).previous_turn, None);
 }
