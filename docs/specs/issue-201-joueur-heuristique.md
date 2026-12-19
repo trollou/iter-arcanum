@@ -102,6 +102,38 @@ Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déducti
 
 ### Joueur heuristique (arcanum-players, module `heuristic`)
 
+**Fonctionnement simplifié** (pseudo-algorithme ; le détail suit : note, planificateur, valeur espérée, règles) :
+
+```
+à chaque décision (vue, actions légales, simulateur) :
+    choix ← choix regroupés des actions légales                        # spec #300
+    si un seul choix : le jouer
+    si une règle couvre cette décision (tactique, assaut, défense…) :
+        jouer l'action de la règle                                     # table « Décisions réglées par une règle »
+    faisceau ← [racine du simulateur]
+    meilleure[c] ← −∞ pour chaque choix c de la racine
+    tant que le faisceau n'est pas vide, l'horizon pas atteint, le budget de coups pas épuisé :
+        candidats ← []
+        pour chaque nœud du faisceau, pour chaque choix regroupé du nœud :
+            résultat ← nœud.jouer(choix)                               # sur une copie, rien n'est journalisé
+            c ← premier coup de la suite qui mène là
+            si résultat = frontière(raisons) :                         # le coup révélerait ou tirerait au hasard
+                valeur ← note(vue du nœud, ou note de fin du tour si la frontière ferme le tour)
+                         + valeur espérée des raisons + gain connu du coup
+                meilleure[c] ← max(meilleure[c], valeur)               # feuille
+            sinon si la décision suivante n'est plus la mienne :
+                meilleure[c] ← max(meilleure[c], note(vue suivante))   # feuille
+            sinon :
+                ajouter (nœud suivant, note(vue suivante), c) à candidats
+        faisceau ← les beam_width meilleurs candidats
+    les nœuds restants du faisceau deviennent des feuilles, à leur note
+    jouer le choix c qui maximise meilleure[c] + bruit uniforme [0, noise)   # à égalité, le premier
+```
+
+Facile : horizon 1 (seuls les choix de la racine sont essayés), faisceau 1, bruit. Normal : tout le tour, faisceau de 4,
+sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
+
+
 - **`HeuristicPlayer::new(seed, params: AiParams)`** ; `ai_player` le construit pour `AiLevel::Easy` et
   `AiLevel::Normal`, avec les paramètres embarqués du niveau et la graine mêlée au point de reprise (spec #200, C5, C6).
   `simulates()` est vrai. Il ne garde rien d'une décision à l'autre, sauf son générateur : une sauvegarde rechargée
