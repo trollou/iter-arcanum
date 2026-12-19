@@ -646,6 +646,15 @@ la mesure :
 **Écarté** : un budget en temps de réflexion. Il rendrait les choix dépendants de la machine, contre la rejouabilité
 (C5, C6, sauvegarde rechargée qui rejoue la même suite). Le budget reste en coups (`max_nodes`), réglé sous A6.
 
+### Pas du tour (issue #327, D9)
+
+Avec des déplacements gratuits (Chant du vent renforcé), se déplacer vaut autant que finir le tour, et le départage choisit
+le déplacement : le héros allait et venait sans fin (Conquête en solitaire, graine 19). La vue gagne
+**`PlayerView::turn_steps`**, le nombre de cases entrées pendant le tour (le trajet du tour, spec 052, sans sa case de
+départ ; la retraite le raccourcit comme le trajet). Une **règle** de décision du joueur heuristique écarte du premier
+coup du planificateur tout déplacement (`MoveHero`, `FollowRoute`) quand `turn_steps` atteint **20** (au plus 4 pas
+par tour sur les graines 1 à 100 de Conquête en solitaire) : le joueur reste sans mémoire d'une décision à l'autre.
+
 ### Indicateurs de l'arène
 
 Pour régler les buts sans relire les traces : `SeatResult` gagne `enemies_defeated` (ennemis vaincus par le siège) et
@@ -720,6 +729,10 @@ vient après celui de Normal (Mathieu, 2026-12-19).
   bonne que la plus faible n'attire pas ; au village, avec l'Influence, Normal recrute plutôt que de finir le tour
   (`recruit_counts_disbanded_unit`).
 - **C45** — La même unité attire moins à la dernière manche qu'à la première (`recruit_value_fades_with_rounds`).
+- **C46** — `turn_steps` compte les cases entrées pendant le tour (2 après deux pas), revient à 0 au tour suivant
+  (`view_counts_turn_steps`, arcanum-core, `tests/simulateur.rs`).
+- **C47** — À 20 pas du tour, la règle écarte tous les déplacements légaux ; à 19, aucun
+  (`moves_capped_per_turn`, `tests/heuristique.rs`).
 
 **Tests existants touchés** : C11 et C12 (structure et validation des paramètres : section `goals`),
 `note_terms_have_their_sign` (`cities` et `exploration` lus dans `goals`). Critères A1 à A6 inchangés ; les mesures
@@ -792,3 +805,6 @@ Aucune.
 - **D8 — Le meilleur but plus une part du deuxième** (Q7, 2026-12-19) : le terme « buts » vaut le meilleur but plus
   `runner_up` × le deuxième, `runner_up` réglé dans l'arène ; la somme de `cities` et `exploration` disparaît. Cas : C38.
 - **Avenant 1 validé** par Mathieu le 2026-12-19 (D6 à D8).
+- **D9 — Pas du tour** (2026-12-19, issue #327) : contre les allers-retours sans fin des déplacements gratuits, un champ
+  de vue `turn_steps` et un plafond de 20 pas par tour pour le planificateur, plutôt qu'un compteur gardé par le joueur
+  (une sauvegarde rechargée rejoue la même suite) ou un report au fil 5. Cas : C46, C47.

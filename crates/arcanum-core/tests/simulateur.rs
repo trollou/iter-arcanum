@@ -271,6 +271,25 @@ fn transposed_cards_share_state() {
     assert!(!one.same_state(&start));
 }
 
+// C46 — Spec #201 (D9) : les cases entrées pendant le tour, remises à 0 au tour suivant.
+#[test]
+fn view_counts_turn_steps() {
+    let state = arena(VILLAGE, &[card(March, 1), card(March, 2)], &[]);
+    assert_eq!(view(&state, SOLO).turn_steps, 0);
+    let state = done(&state, basic(card(March, 1)));
+    let state = done(&state, basic(card(March, 2)));
+    let state = done(&state, Action::MoveHero { to: PLAIN_W });
+    assert_eq!(view(&state, SOLO).turn_steps, 1);
+    let state = done(&state, Action::MoveHero { to: PLAIN_SW });
+    assert_eq!(view(&state, SOLO).turn_steps, 2);
+    let end = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("finir le tour");
+    let state = done(&state, end);
+    assert_eq!(view(&state, SOLO).turn_steps, 0);
+}
+
 // --- Trait `Player` et runner ---
 
 /// Une vue et ses actions légales.

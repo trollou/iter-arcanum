@@ -592,6 +592,46 @@ fn planner_drops_repeated_states() {
     assert_eq!(narrow.choice, all.choice);
 }
 
+// C47 — Spec #201 (D9) : à 20 pas du tour, aucun déplacement en premier coup ; à 19, rien d'écarté.
+#[test]
+fn moves_capped_per_turn() {
+    let state = done(
+        &arena(VILLAGE, &[card(BasicAction::March, 1)], &[]),
+        basic(card(BasicAction::March, 1)),
+    );
+    let legal = legal_actions(&state, SOLO);
+    let moves: Vec<usize> = legal
+        .iter()
+        .enumerate()
+        .filter(|(_, action)| {
+            matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. })
+        })
+        .map(|(index, _)| index)
+        .collect();
+    assert!(!moves.is_empty());
+    let mut tired = view(&state, SOLO);
+    tired.turn_steps = 20;
+    match rule(&tired, &legal, &normal()) {
+        Ruling::Plan { forbidden } => {
+            assert!(
+                moves.iter().all(|index| forbidden.contains(index)),
+                "{forbidden:?}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    tired.turn_steps = 19;
+    match rule(&tired, &legal, &normal()) {
+        Ruling::Plan { forbidden } => {
+            assert!(
+                !moves.iter().any(|index| forbidden.contains(index)),
+                "{forbidden:?}"
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
 #[test]
 fn single_choice_is_played_without_simulation() {

@@ -46,6 +46,7 @@ Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section «
 | 18 | Fil 4 : doublons écartés par le planificateur avant leur vue, `Plan::duplicates` | C36 | `duplicates` toujours 0 | `heuristic/plan.rs`, `tests/heuristique.rs` | fil principal |
 | 19 | Fil 4 : indicateurs de l'arène `enemies_defeated`, `units_recruited`, moyennes, `thinking_p99_us` ; résumé texte | C37 | champs à 0 ou absents | `arena/report.rs`, `arena/play.rs`, `tests/arene.rs` | mécanique, confiable à un modèle moins cher |
 | 20 | Fil 4 : coût du coup simulé (refactor sous C5, C6, C14 à C28, guidé par le profil), puis mesure A6 dans la spec | A6 | — (refactor, aucun test nouveau) | `simulator.rs`, `heuristic/*.rs`, spec | fil principal |
+| 20b | Fil 4 : pas du tour (`PlayerView::turn_steps`), règle des 20 pas (D9, issue #327) | C46, C47 | champ à 0, règle absente | `view.rs`, `heuristic/rules.rs`, tests | fil principal |
 | 21 | Fil 5 : terme « buts », section `goals` d'`AiParams`, fichiers RON | C38, C11, C12 | voir la spec | `heuristic/note.rs`, `params.rs`, `content/ai/*.ron` | fil principal |
 | 22 | Fil 5 : estimations de la manche, combats visibles | C39 à C41 | voir la spec | `heuristic/*.rs` | fil principal |
 | 23 | Fil 5 : sites cachés (jetons encore inconnus) | C42 | voir la spec | `heuristic/*.rs` | fil principal |

@@ -48,6 +48,8 @@ pub struct PlayerView {
     pub removed_tiles: TileDeckCounts,
     /// Numéro du tour, public (spec 016).
     pub turn: u32,
+    /// Spec #201 (D9) : les cases entrées pendant le tour, sans la case de départ.
+    pub turn_steps: usize,
     /// Numéro de la manche, public (spec 023) ; le nombre de manches est dans le scénario.
     pub round: u32,
     /// Source, publique (spec 020).
@@ -592,6 +594,7 @@ fn base_view(
         next_tile: next_tile(state.map(), state.tile_deck()),
         removed_tiles: removed_counts(state.map(), state.tile_deck()),
         turn: state.turn(),
+        turn_steps: 0,
         round: state.round(),
         source: state.source().to_vec(),
         inventory: state.inventory(player),
