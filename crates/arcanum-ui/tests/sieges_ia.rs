@@ -879,6 +879,33 @@ fn ai_levels_in_new_game_menu() {
     );
 }
 
+// Spec #201, C32 : l'encart d'un siège Normal porte « Ordinateur, niveau Normal ».
+#[test]
+fn ai_seat_shows_its_level() {
+    let catalog = french();
+    let config = GameConfig {
+        seats: vec![
+            Seat::Human,
+            Seat::Ai(AiSeat {
+                level: AiLevel::Normal,
+                seed: 11,
+            }),
+        ],
+        ..config()
+    };
+    let mut session = GameSession::new(config).with_ai_pace(no_pause());
+    session.run_frame();
+    let ai = session
+        .screen(&catalog)
+        .turn_order
+        .expect("encarts à deux")
+        .cards
+        .into_iter()
+        .find(|card| card.player == Some(AI))
+        .expect("encart de l'ordinateur");
+    assert_eq!(ai.seat.as_deref(), Some("Ordinateur, niveau Normal"));
+}
+
 // Spec #200, C26 : sous chaque nom, « Humain » et « Ordinateur » ; « Ordinateur » montre la liste
 // des niveaux et l'indication « Ordinateur n ». Spec #201 (D3) : le bouton passe le siège en
 // Normal, et la liste a trois niveaux (C31).

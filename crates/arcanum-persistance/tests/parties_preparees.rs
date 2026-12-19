@@ -2199,10 +2199,12 @@ fn duel_keep() -> (Vec<Event>, RngPositions) {
 
 /// Spec #200 : un siège de l'ordinateur au niveau Hasard, de graine `seed`.
 fn ai_seat(seed: u64) -> arcanum_core::Seat {
-    arcanum_core::Seat::Ai(arcanum_core::AiSeat {
-        level: arcanum_core::AiLevel::Random,
-        seed,
-    })
+    leveled_ai_seat(arcanum_core::AiLevel::Random, seed)
+}
+
+/// Spec #201 : un siège de l'ordinateur au niveau `level`, de graine `seed`.
+fn leveled_ai_seat(level: arcanum_core::AiLevel, seed: u64) -> arcanum_core::Seat {
+    arcanum_core::Seat::Ai(arcanum_core::AiSeat { level, seed })
 }
 
 /// Spec #200 : la mise en place de `scenario`, graine 7, avec ces sièges (nom vide : « Ordinateur
@@ -2234,6 +2236,24 @@ fn ai_solo() -> (Vec<Event>, RngPositions) {
         &["Léa", ""],
         &[Arythea, Tovak],
         vec![arcanum_core::Seat::Human, ai_seat(71)],
+    );
+    shared_tactic(&mut events, &mut rngs, Planning);
+    shared_tactic(&mut events, &mut rngs, EarlyBird);
+    (events, rngs.positions())
+}
+
+/// Spec #201 : comme `ai_solo`, Ordinateur 2 au niveau Normal.
+fn ai_normal() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Tactic::*;
+    let (mut events, mut rngs) = seated_setup(
+        Scenario::first_reconnaissance(),
+        &["Léa", ""],
+        &[Arythea, Tovak],
+        vec![
+            arcanum_core::Seat::Human,
+            leveled_ai_seat(arcanum_core::AiLevel::Normal, 71),
+        ],
     );
     shared_tactic(&mut events, &mut rngs, Planning);
     shared_tactic(&mut events, &mut rngs, EarlyBird);
@@ -4428,6 +4448,21 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(
                     lea.seats[1],
                     arcanum_core::SeatKind::Ai(arcanum_core::AiLevel::Random)
+                );
+            },
+        },
+        Prepared {
+            // Spec #201 : comme `ordinateur-solo`, l'ordinateur au niveau Normal.
+            name: "ordinateur-normal",
+            rngs: Some(ai_normal().1),
+            events: ai_normal().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!(lea.current_player, Some(LEA));
+                assert_eq!(
+                    lea.seats[1],
+                    arcanum_core::SeatKind::Ai(arcanum_core::AiLevel::Normal)
                 );
             },
         },
