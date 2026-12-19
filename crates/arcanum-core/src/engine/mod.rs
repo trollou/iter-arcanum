@@ -55,6 +55,7 @@ use legal::*;
 
 pub use apply::apply;
 pub use decide::decide;
+pub(crate) use decide::decide_unchecked;
 pub use legal::{
     ALTAR_FAME, CITY_ADVANCED_ACTION_COST, CITY_ARTIFACT_COST, CITY_ELITE_UNIT_COST,
     MONASTERY_ADVANCED_ACTION_COST, MONASTERY_HEALING_COST, SPELL_COST, VILLAGE_HEALING_COST,
@@ -801,6 +802,15 @@ fn ruin_reveal(state: &GameState, hex: Hex) -> Option<Event> {
 /// joue au moins de côté), un déplacement (spec 014) ou une exploration (spec 015) qu'il peut
 /// payer, ou finir son tour (spec 016).
 pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
+    let player = decider(state)?;
+    (!available_actions(state, player).is_empty()).then_some(PendingDecision {
+        player,
+        kind: DecisionKind::ChooseAction,
+    })
+}
+
+/// Le joueur qui choisirait, s'il a une action.
+fn decider(state: &GameState) -> Option<PlayerId> {
     // Spec 023 : entre deux manches, et après la dernière, personne ne choisit ; spec 063 : ni
     // après la fin de partie.
     // Spec 055 (Q2) : sauf le choix des bannières à reprendre, qui attend entre les deux manches.
@@ -812,14 +822,26 @@ pub fn pending_decision(state: &GameState) -> Option<PendingDecision> {
     {
         return None;
     }
-    let player = if state.is_multiplayer() {
-        multiplayer_decider(state)?
+    if state.is_multiplayer() {
+        multiplayer_decider(state)
     } else {
-        PlayerId::SOLO
-    };
-    (!available_actions(state, player).is_empty()).then_some(PendingDecision {
-        player,
-        kind: DecisionKind::ChooseAction,
+        Some(PlayerId::SOLO)
+    }
+}
+
+/// Spec #201 : la décision en attente et les actions légales de son joueur, d'un seul calcul des
+/// actions (`pending_decision` puis `legal_actions` en font trois).
+pub(crate) fn decision_and_legal(state: &GameState) -> Option<(PendingDecision, Vec<Action>)> {
+    let player = decider(state)?;
+    let available = available_actions(state, player);
+    (!available.is_empty()).then(|| {
+        (
+            PendingDecision {
+                player,
+                kind: DecisionKind::ChooseAction,
+            },
+            legal_among(available),
+        )
     })
 }
 

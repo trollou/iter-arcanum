@@ -1,24 +1,75 @@
 //! Spec #201 : la note de situation, somme pondérée de termes lus dans la vue du joueur (tableau
 //! « Note de situation » de la spec). Une unité de note vaut à peu près 1 point de Gloire.
 
+use std::cell::RefCell;
 use std::collections::HashSet;
+use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, CityRule, DeedCard, Feature, Hex, OpponentView, PlayerView, Scenario, TilePosition,
-    routes_avoiding,
+    CardId, CityRule, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
+    TilePosition, routes_avoiding,
 };
 
 use super::params::NoteParams;
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
 pub fn note(view: &PlayerView, params: &NoteParams) -> f64 {
-    turn_end_note(view, params)
-        + params.turn * turn_resources(view)
-        + params.expected_wound * expected_wounds(view)
+    notes(view, params, &TravelMemo::default()).0
 }
 
 /// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
 pub fn turn_end_note(view: &PlayerView, params: &NoteParams) -> f64 {
+    turn_end_with(view, params, &TravelMemo::default())
+}
+
+/// La note et la note de fin du tour d'une vue, d'un seul calcul (avenant 1, coût d'un coup).
+pub(super) fn notes(view: &PlayerView, params: &NoteParams, memo: &TravelMemo) -> (f64, f64) {
+    let end = turn_end_with(view, params, memo);
+    let note =
+        end + params.turn * turn_resources(view) + params.expected_wound * expected_wounds(view);
+    (note, end)
+}
+
+/// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
+/// pas ; les trajets ne dépendent que de la case de la figurine, des ennemis errants et des
+/// règles de déplacement en cours. Le plateau est gardé et comparé par prudence.
+#[derive(Default)]
+pub(super) struct TravelMemo(RefCell<Vec<TravelEntry>>);
+
+struct TravelEntry {
+    figure: Hex,
+    rampaging: Vec<Hex>,
+    rules: MoveRules,
+    map: Map,
+    travel: Rc<Vec<(Hex, u32)>>,
+}
+
+impl TravelMemo {
+    fn travel(&self, view: &PlayerView, figure: Hex) -> Rc<Vec<(Hex, u32)>> {
+        let rampaging = rampaging(view);
+        let known = self.0.borrow().iter().find_map(|entry| {
+            (entry.figure == figure
+                && entry.rampaging == rampaging
+                && entry.rules == view.move_rules
+                && entry.map == view.map)
+                .then(|| Rc::clone(&entry.travel))
+        });
+        if let Some(travel) = known {
+            return travel;
+        }
+        let travel = Rc::new(travel_costs(view, figure, &rampaging));
+        self.0.borrow_mut().push(TravelEntry {
+            figure,
+            rampaging,
+            rules: view.move_rules.clone(),
+            map: view.map.clone(),
+            travel: Rc::clone(&travel),
+        });
+        travel
+    }
+}
+
+fn turn_end_with(view: &PlayerView, params: &NoteParams, memo: &TravelMemo) -> f64 {
     let scenario = view.scenario;
     let progress = round_progress(view, scenario);
     let wounds_in_hand = view
@@ -35,7 +86,7 @@ pub fn turn_end_note(view: &PlayerView, params: &NoteParams) -> f64 {
         + params.crystals * f64::from(view.inventory.total())
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + (1.0 + params.urgency * progress) * goals(view, scenario, params)
+        + (1.0 + params.urgency * progress) * goals(view, scenario, params, memo)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
@@ -146,20 +197,36 @@ fn nearness(cost: u32, reach: f64) -> f64 {
 }
 
 /// Les buts du héros, `cities` et `exploration`, sur un seul calcul des trajets.
-fn goals(view: &PlayerView, scenario: Option<Scenario>, params: &NoteParams) -> f64 {
+fn goals(
+    view: &PlayerView,
+    scenario: Option<Scenario>,
+    params: &NoteParams,
+    memo: &TravelMemo,
+) -> f64 {
     let Some(figure) = view.figure else {
         return 0.0;
     };
-    let travel = travel_costs(view, figure);
+    let travel = memo.travel(view, figure);
     params.cities * cities(view, scenario, &travel, params.reach)
         + params.exploration * exploration(view, &travel, params.reach)
 }
 
 /// Le coût du trajet le moins cher vers chaque case atteignable, la case de la figurine comprise
 /// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030).
-fn travel_costs(view: &PlayerView, figure: Hex) -> Vec<(Hex, u32)> {
-    let rampaging: Vec<Hex> = view
-        .enemy_tokens
+fn travel_costs(view: &PlayerView, figure: Hex, rampaging: &[Hex]) -> Vec<(Hex, u32)> {
+    std::iter::once((figure, 0))
+        .chain(
+            routes_avoiding(&view.map, figure, &view.move_rules, rampaging)
+                .into_iter()
+                .map(|route| (route.to, route.cost)),
+        )
+        .collect()
+}
+
+/// Les cases des ennemis errants (hors sites fortifiés et sites d'aventure), que les trajets
+/// évitent.
+fn rampaging(view: &PlayerView) -> Vec<Hex> {
+    view.enemy_tokens
         .keys()
         .copied()
         .filter(|&hex| {
@@ -168,13 +235,6 @@ fn travel_costs(view: &PlayerView, figure: Hex) -> Vec<(Hex, u32)> {
                 Some(Feature::Site(site)) if site.is_fortified() || site.is_adventure()
             )
         })
-        .collect();
-    std::iter::once((figure, 0))
-        .chain(
-            routes_avoiding(&view.map, figure, &view.move_rules, &rampaging)
-                .into_iter()
-                .map(|route| (route.to, route.cost)),
-        )
         .collect()
 }
 

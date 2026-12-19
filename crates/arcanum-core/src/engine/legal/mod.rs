@@ -30,13 +30,18 @@ pub use turn_end::*;
 pub use units::*;
 
 pub fn legal_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
-    match pending_decision(state) {
-        Some(decision) if decision.player == player => available_actions(state, player)
-            .into_iter()
-            .filter(|action| !invokes_played_card(action))
-            .collect(),
+    match decision_and_legal(state) {
+        Some((decision, legal)) if decision.player == player => legal,
         _ => Vec::new(),
     }
+}
+
+/// Les actions légales parmi celles que le joueur de la décision a sous la main.
+pub(super) fn legal_among(available: Vec<Action>) -> Vec<Action> {
+    available
+        .into_iter()
+        .filter(|action| !invokes_played_card(action))
+        .collect()
 }
 
 /// Spec 058 (L2 ; Compendium, *Invocation* S2) : Invocation ne défausse pas une carte que l'action
@@ -698,13 +703,18 @@ pub(crate) fn level_advanced_actions(state: &GameState, lowest_only: bool) -> Ve
 /// Spec #20 : pendant le choix d'un niveau pair, chaque compétence prenable et les actions
 /// avancées qu'elle laisse prendre ensuite : toutes pour une révélée, la dernière place pour une
 /// de l'offre commune (MKUE p. 11, 6.b). Vide hors de ce choix.
-pub(crate) fn skill_choice_cards(state: &GameState, player: PlayerId) -> Vec<(Skill, Vec<CardId>)> {
+/// `legal` : ses actions légales, déjà calculées par la vue.
+pub(crate) fn skill_choice_cards(
+    state: &GameState,
+    player: PlayerId,
+    legal: &[Action],
+) -> Vec<(Skill, Vec<CardId>)> {
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
-    legal_actions(state, player)
-        .into_iter()
-        .filter_map(|action| match action {
+    legal
+        .iter()
+        .filter_map(|action| match *action {
             Action::ChooseSkill { skill } => Some((
                 skill,
                 level_advanced_actions(state, !p.skill_choice.contains(&skill)),

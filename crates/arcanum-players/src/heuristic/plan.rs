@@ -8,7 +8,7 @@ use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::note::{card_value, note, turn_end_note};
+use super::note::{TravelMemo, card_value, notes};
 use super::params::AiParams;
 use crate::grouping::group_actions;
 
@@ -26,6 +26,8 @@ struct Candidate {
     node: Rc<SimNode>,
     view: PlayerView,
     value: f64,
+    /// Sa note de fin du tour, calculée avec `value` (avenant 1 : une fois par nœud).
+    end: f64,
     first: usize,
 }
 
@@ -33,8 +35,8 @@ impl Candidate {
     /// La valeur d'une suite arrêtée avant la fin du tour (budget épuisé, écartée du faisceau) :
     /// sa note de fin du tour, sans les points du tour qu'elle n'a pas dépensés. Sinon des points
     /// de déplacement gratuits (coût 0) faisaient préférer marcher en rond à finir le tour (fil 3).
-    fn settled(&self, params: &AiParams) -> f64 {
-        turn_end_note(&self.view, &params.note)
+    fn settled(&self) -> f64 {
+        self.end
     }
 }
 
@@ -63,13 +65,15 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let mut best = vec![Best::NONE; groups.len()];
     let mut nodes = 0;
     let planner = &params.planner;
-    let value = note(&view, &params.note);
+    let memo = TravelMemo::default();
+    let (value, end) = notes(&view, &params.note, &memo);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
     let mut beam = vec![Candidate {
         node: root,
         view,
         value,
+        end,
         first: usize::MAX,
     }];
     let mut depth = 0;
@@ -88,7 +92,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     // Budget épuisé : le reste du faisceau et les candidats deviennent des feuilles.
                     for rest in beam.iter().skip(expanded).chain(&candidates) {
                         if rest.first != usize::MAX {
-                            best[rest.first].offer(rest.settled(params), depth);
+                            best[rest.first].offer(rest.settled(), depth);
                         }
                     }
                     break 'search;
@@ -107,7 +111,13 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     // L2 : un coup refusé est écarté.
                     Err(_) => {}
                     Ok(SimStep::Frontier(reasons)) => {
-                        let value = frontier_value(&parent.view, &reasons, action, params);
+                        let base = if reasons.contains(&FrontierReason::TurnEnd) {
+                            parent.end
+                        } else {
+                            parent.value
+                        };
+                        let value =
+                            frontier_value_from(base, &parent.view, &reasons, action, params);
                         best[first].offer(value, depth);
                     }
                     Ok(SimStep::Continue(node)) => {
@@ -119,12 +129,13 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                             continue;
                         }
                         let view = node.view();
-                        let value = note(&view, &params.note);
+                        let (value, end) = notes(&view, &params.note, &memo);
                         if node.deciding() {
                             candidates.push(Candidate {
                                 node,
                                 view,
                                 value,
+                                end,
                                 first,
                             });
                         } else {
@@ -151,7 +162,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         for pruned in candidates.iter().skip(planner.beam_width).filter(|pruned| {
             pruned.view.combat.is_none() && pruned.view.enemies_to_fight.is_empty()
         }) {
-            best[pruned.first].offer(pruned.settled(params), depth);
+            best[pruned.first].offer(pruned.settled(), depth);
         }
         candidates.truncate(planner.beam_width);
         beam = candidates;
@@ -232,13 +243,25 @@ pub fn frontier_value(
     action: &Action,
     params: &AiParams,
 ) -> f64 {
+    let (note, end) = notes(view, &params.note, &TravelMemo::default());
+    let base = if reasons.contains(&FrontierReason::TurnEnd) {
+        end
+    } else {
+        note
+    };
+    frontier_value_from(base, view, reasons, action, params)
+}
+
+/// `frontier_value`, la note du nœud de départ déjà calculée (`base`).
+fn frontier_value_from(
+    base: f64,
+    view: &PlayerView,
+    reasons: &[FrontierReason],
+    action: &Action,
+    params: &AiParams,
+) -> f64 {
     let frontier = &params.frontier;
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
-    let base = if turn_end {
-        turn_end_note(view, &params.note)
-    } else {
-        note(view, &params.note)
-    };
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {

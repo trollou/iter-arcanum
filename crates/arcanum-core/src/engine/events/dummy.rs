@@ -13,7 +13,12 @@ pub(in crate::engine) fn with_dummy_turns(
     events: Vec<Event>,
 ) -> Vec<Event> {
     // Spec #198 : à plusieurs, le fantôme joue à sa place dans l'ordre du tour (`next_turn`).
-    if state.dummy.is_none() || state.is_multiplayer() {
+    // Sans tour qui s'ouvre, rien à insérer : pas de copie de l'état (coût d'un coup simulé,
+    // spec #201).
+    let opens_any = events
+        .iter()
+        .any(|event| matches!(event, Event::TurnStarted { player: p, .. } if *p == player));
+    if state.dummy.is_none() || state.is_multiplayer() || !opens_any {
         return events;
     }
     let mut current = state.clone();

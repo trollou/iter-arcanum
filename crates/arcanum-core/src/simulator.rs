@@ -4,10 +4,12 @@
 
 use std::hash::{DefaultHasher, Hash, Hasher};
 
+use crate::engine::{decide_unchecked, decision_and_legal};
 use crate::runner::with_forced_engagement;
+use crate::view::view_with;
 use crate::{
-    Action, ActionError, EnemyColor, Event, GameRngs, GameState, ManaColor, PlayedCard, PlayerId,
-    PlayerView, apply, decide, legal_actions, pending_decision, view,
+    Action, ActionError, EnemyColor, Event, GameRngs, GameState, ManaColor, PendingDecision,
+    PlayedCard, PlayerId, PlayerView, apply, decide,
 };
 
 /// La sorte d'un point de non-retour, sans son contenu (spec #201, `FrontierReason`).
@@ -41,8 +43,9 @@ pub enum SimStep {
 pub struct SimNode {
     state: Box<GameState>,
     player: PlayerId,
-    /// La décision en attente est la sienne : calculé une fois (un calcul complet des actions).
-    deciding: bool,
+    /// La décision en attente et ses actions légales, calculées une fois (un calcul complet des
+    /// actions) : servent à la vue, aux actions légales et au coup suivant.
+    known: Option<(PendingDecision, Vec<Action>)>,
 }
 
 /// La racine d'une simulation : la décision en cours d'un joueur, sur une copie de l'état.
@@ -54,12 +57,12 @@ pub struct Simulator {
 impl Simulator {
     /// La simulation de la décision en attente dans `state` ; `None` sans décision.
     pub fn new(state: &GameState) -> Option<Self> {
-        let player = pending_decision(state)?.player;
+        let known = decision_and_legal(state)?;
         Some(Self {
             root: SimNode {
                 state: Box::new(state.clone()),
-                player,
-                deciding: true,
+                player: known.0.player,
+                known: Some(known),
             },
         })
     }
@@ -78,20 +81,25 @@ impl SimNode {
 
     /// Sa vue de l'état simulé.
     pub fn view(&self) -> PlayerView {
-        view(&self.state, self.player)
+        view_with(&self.state, self.player, self.known.clone())
     }
 
     /// Vrai si la décision en attente est la sienne.
     pub fn deciding(&self) -> bool {
-        self.deciding
+        self.known
+            .as_ref()
+            .is_some_and(|(decision, _)| decision.player == self.player)
     }
 
     /// Ses actions légales ; vides si la décision n'est pas à lui.
     pub fn legal_actions(&self) -> Vec<Action> {
-        if self.deciding() {
-            legal_actions(&self.state, self.player)
-        } else {
-            Vec::new()
+        self.own_legal().to_vec()
+    }
+
+    fn own_legal(&self) -> &[Action] {
+        match &self.known {
+            Some((decision, legal)) if decision.player == self.player => legal,
+            _ => &[],
         }
     }
 
@@ -101,7 +109,7 @@ impl SimNode {
     pub fn fingerprint(&self) -> u64 {
         let mut hasher = DefaultHasher::new();
         self.player.0.hash(&mut hasher);
-        self.deciding.hash(&mut hasher);
+        self.deciding().hash(&mut hasher);
         if let Some(player) = self.state.players.get(usize::from(self.player.0)) {
             player.hand.hash(&mut hasher);
             sorted_play_area(&player.play_area).hash(&mut hasher);
@@ -121,7 +129,7 @@ impl SimNode {
     /// l'ordre près de la zone de jeu et des jetons de mana (voir `normalized`) ; l'état reste
     /// scellé.
     pub fn same_state(&self, other: &SimNode) -> bool {
-        if self.player != other.player || self.deciding != other.deciding {
+        if self.player != other.player || self.deciding() != other.deciding() {
             return false;
         }
         if self.state == other.state {
@@ -138,19 +146,23 @@ impl SimNode {
         // Le générateur jetable : seul un événement bloquant tire au hasard (essai de la spec),
         // et la simulation s'arrête avant lui ; rien ne dépend donc de sa graine.
         let mut rngs = GameRngs::new(0);
-        let events = decide(&self.state, self.player, action, &mut rngs)?;
+        // Une action des actions légales déjà calculées n'a pas à être validée de nouveau.
+        let events = if self.own_legal().contains(action) {
+            decide_unchecked(&self.state, self.player, action, &mut rngs)?
+        } else {
+            decide(&self.state, self.player, action, &mut rngs)?
+        };
         let reasons = frontier_reasons(&events);
         if !reasons.is_empty() {
             return Ok(SimStep::Frontier(reasons));
         }
         let events = with_forced_engagement(&self.state, self.player, events, &mut rngs);
         let state = events.iter().fold((*self.state).clone(), apply);
-        let deciding =
-            pending_decision(&state).is_some_and(|decision| decision.player == self.player);
+        let known = decision_and_legal(&state);
         Ok(SimStep::Continue(SimNode {
             state: Box::new(state),
             player: self.player,
-            deciding,
+            known,
         }))
     }
 }

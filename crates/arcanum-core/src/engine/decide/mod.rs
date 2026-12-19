@@ -34,6 +34,17 @@ pub fn decide(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     validate(state, player, action)?;
+    decide_unchecked(state, player, action, rngs)
+}
+
+/// `decide` sans le contrôle de légalité : pour une action prise dans les actions légales déjà
+/// calculées de cet état (simulateur de la spec #201).
+pub(crate) fn decide_unchecked(
+    state: &GameState,
+    player: PlayerId,
+    action: &Action,
+    rngs: &mut GameRngs,
+) -> Result<Vec<Event>, ActionError> {
     // Spec #277 : la déclaration que l'action ouvre d'abord, puis l'action dans l'état déclaré.
     if let Some(opening) = implicit_opening_for(state, player, action) {
         let opened = apply(state.clone(), &opening);
@@ -187,11 +198,10 @@ fn with_duel_unit_effects(
 
 /// L'action est-elle celle du joueur attendu, et légale ?
 fn validate(state: &GameState, player: PlayerId, action: &Action) -> Result<(), ActionError> {
-    let decision = pending_decision(state).ok_or(ActionError::NotLegal)?;
+    let (decision, legal) = decision_and_legal(state).ok_or(ActionError::NotLegal)?;
     if decision.player != player {
         return Err(ActionError::WrongPlayer { player });
     }
-    let legal = legal_actions(state, player);
     let accepted = match action {
         // Spec 034 : les Blessures étant identiques, une fin de tour en nomme d'autres que les
         // actions légales ; elle est légale si une fin de tour l'est et si sa défausse l'est.

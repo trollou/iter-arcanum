@@ -69,11 +69,13 @@ fn invitable(state: &GameState, player: PlayerId, city: Hex) -> bool {
 }
 
 /// Spec #197 (C2) : ce que `player` peut proposer, pour sa vue : la première cité.
+/// `decision` : la décision en attente, déjà calculée par la vue.
 pub(crate) fn cooperative_assault_offer(
     state: &GameState,
     player: PlayerId,
+    decision: Option<PendingDecision>,
 ) -> Option<CooperativeAssaultOffer> {
-    if pending_decision(state).map(|decision| decision.player) != Some(player) {
+    if decision.map(|decision| decision.player) != Some(player) {
         return None;
     }
     let first = proposable(state, player).into_iter().next()?;
