@@ -1,0 +1,47 @@
+# 0011 — Simulation par les joueurs automatiques
+
+- Statut : proposée (2026-12-19), avec la spec #201 Joueur IA heuristique, qui la traduit en comportements.
+- Complète l'ADR 0002 (interface des joueurs) : un joueur ne reçoit toujours que sa vue et ses actions légales, plus,
+  s'il le demande, un simulateur qui ne rend rien d'autre.
+
+## Contexte
+
+Le joueur heuristique de la v0.6.0 (Epic #199, issue #201) choisit ses coups en essayant des suites de coups du tour sur
+une copie de la partie. Mathieu a décidé (2026-12-17) qu'il simule sur le vrai état mais s'arrête au premier événement
+qui révèle de l'information cachée ou tire au hasard (`Event::blocks_undo`, spec 024), pour ne jamais tricher ; la
+déterminisation (tirer le caché depuis la vue) vient en v0.7.0 avec l'ISMCTS (#302, #303).
+
+Or l'ADR 0002 ne donne à un joueur que sa vue, jamais l'état complet, et le trait `Player` (`request`, `poll`) n'offre
+aucun moyen de simuler. Trois voies :
+
+1. donner l'état complet au joueur : simple, mais plus rien n'empêche un joueur de lire la pioche ou les jetons cachés,
+   et l'ADR 0002 tombe ;
+2. reconstruire un état depuis la vue : c'est la déterminisation de #302, plus coûteuse, prévue pour la v0.7.0 ;
+3. un **simulateur scellé** : le moteur garde la copie de l'état et ne rend au joueur que ce qu'il verrait en jouant puis
+   en revenant en arrière (MKUE p. 5, *Reverting*).
+
+## Décision
+
+- **Simulateur scellé** dans arcanum-core : `Simulator` et `SimNode` portent une copie de l'état dans un champ privé.
+  Un nœud ne rend que la vue et les actions légales du joueur de la décision, et `play(action)`, qui rend un nouveau nœud
+  ou une **frontière** : le coup produirait un événement qui bloque le retour en arrière, et la frontière n'en donne que
+  la sorte (fin du tour, tuile, ennemis par couleur de pile, cartes, hasard, autre joueur), jamais le contenu. Le hasard
+  de la simulation vient d'un générateur jetable, jamais de celui de la partie.
+- **Trait `Player`** : deux méthodes à défaut, `simulates()` (faux) et `request_with_simulator(view, legal, simulator)`
+  (qui appelle `request`). `GameRunner` ne copie l'état que pour un joueur qui simule. Les joueurs existants ne changent
+  pas ; les enveloppes (`Threaded`, `Timed`, `GatedAi`) transmettent.
+- Le simulateur ne voit que le joueur de la décision : il ne joue jamais les coups d'un autre joueur ; une décision d'un
+  autre joueur termine la suite simulée.
+- La fonction `simulate` (copie d'état, pour le MCTS) reste pour les joueurs de la v0.7.0, qui travailleront sur des
+  états déterminisés et non sur l'état de la partie.
+
+## Conséquences
+
+- Aucun joueur automatique ne peut lire le caché, quel que soit son réglage : la garantie est dans les types, et un test
+  du joueur heuristique vérifie que son module ne nomme jamais `GameState` (spec #201, C26).
+- Ce que le simulateur montre est ce qu'un humain peut voir en jouant puis en revenant en arrière : la frontière tombe
+  où tombe l'impossibilité de revenir (MKUE p. 5, *Reverting* 2 ; spec 024).
+- Coût : une copie de l'état par décision d'un joueur qui simule (1,5 à 4 µs, essai de la spec #201), puis une copie par
+  coup simulé ; la vue de chaque nœud domine (50 à 240 µs).
+- Chaque événement qui bloque le retour en arrière doit avoir une sorte de frontière (`Event::frontier_reason`) : un
+  `match` exhaustif l'impose à chaque événement nouveau.
