@@ -210,7 +210,15 @@ pub(super) fn build_report(
             games: config.games,
             seed: config.seed,
             max_decisions: config.max_decisions,
-            params: Vec::new(),
+            params: (0..config.seats.len())
+                .map(|index| {
+                    config
+                        .params
+                        .get(index)
+                        .and_then(Option::as_ref)
+                        .map(|seat| seat.path.display().to_string())
+                })
+                .collect(),
         },
         mean_decisions: mean(&|g| f64::from(g.decisions)),
         mean_rounds: mean(&|g| f64::from(g.rounds)),
@@ -233,6 +241,11 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
     if let Some(heroes) = &config.heroes {
         let heroes: Vec<&str> = heroes.iter().map(|&h| hero_name(h)).collect();
         command += &format!(" --heroes {}", heroes.join(","));
+    }
+    for (index, seat) in config.params.iter().enumerate() {
+        if let Some(seat) = seat {
+            command += &format!(" --params {}={}", index + 1, seat.path.display());
+        }
     }
     command + &format!(" --seed {} --games 1", config.seed.wrapping_add(game))
 }

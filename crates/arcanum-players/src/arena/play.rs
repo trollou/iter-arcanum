@@ -18,7 +18,7 @@ use rand_chacha::ChaCha8Rng;
 use super::report::{build_report, game_line};
 use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
 use crate::grouping::group_actions;
-use crate::{ai_player, ai_seed};
+use crate::{ai_player, ai_seed, heuristic_player};
 
 /// Sépare le tirage des héros de toute autre graine tirée de la graine de partie (D3, ADR 0007).
 const HERO_DRAW: u64 = 0x4845_524F_4553;
@@ -221,21 +221,25 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
         .iter()
         .zip(&game_config.seats)
         .zip(&timings)
-        .map(|((spec, seat), timings)| {
+        .enumerate()
+        .map(|(index, ((spec, seat), timings))| {
             let seed = match seat {
                 Seat::Ai(ai) => ai.seed,
                 Seat::Human => 0,
             };
-            let inner = match (spec, seat) {
-                (SeatSpec::Custom { make, .. }, _) => make(seed),
-                (SeatSpec::Level(_), Seat::Ai(ai)) => ai_player(ai, 0),
-                (SeatSpec::Level(level), Seat::Human) => ai_player(
-                    &AiSeat {
+            let inner = match spec {
+                SeatSpec::Custom { make, .. } => make(seed),
+                SeatSpec::Level(level) => {
+                    let ai = AiSeat {
                         level: *level,
                         seed,
-                    },
-                    0,
-                ),
+                    };
+                    // Spec #201 : `--params` remplace les paramètres embarqués du niveau.
+                    match config.params.get(index).and_then(Option::as_ref) {
+                        Some(seat) => heuristic_player(&ai, 0, seat.params.clone()),
+                        None => ai_player(&ai, 0),
+                    }
+                }
             };
             Box::new(Timed {
                 inner,

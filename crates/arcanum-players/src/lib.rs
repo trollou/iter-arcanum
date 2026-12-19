@@ -21,10 +21,20 @@ pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
     match seat.level {
         AiLevel::Random => Box::new(RandomPlayer::new(seed)),
         AiLevel::Easy | AiLevel::Normal => match AiParams::embedded(seat.level) {
-            Some(params) => Box::new(HeuristicPlayer::new(seed, params)),
+            Some(params) => heuristic_player(seat, resume_point, params),
             None => Box::new(RandomPlayer::new(seed)),
         },
     }
+}
+
+/// Spec #201 : le joueur heuristique d'un siège, avec ces paramètres (l'arène, `--params`) ; même
+/// graine que `ai_player`.
+pub fn heuristic_player(
+    seat: &AiSeat,
+    resume_point: u64,
+    params: AiParams,
+) -> Box<dyn Player + Send> {
+    Box::new(HeuristicPlayer::new(mix(seat.seed, resume_point), params))
 }
 
 /// Mêle la graine du siège et le point de reprise ; 0 laisse la graine telle quelle. Formule
