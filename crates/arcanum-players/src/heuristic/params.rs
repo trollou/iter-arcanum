@@ -130,8 +130,8 @@ impl AiParams {
 
     /// Lit un fichier de paramètres (arène, `--params`).
     pub fn load(path: &Path) -> Result<AiParams, AiParamsError> {
-        let text =
-            std::fs::read_to_string(path).map_err(|error| AiParamsError::Read(error.to_string()))?;
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| AiParamsError::Read(error.to_string()))?;
         AiParams::from_ron(&text)
     }
 
@@ -148,6 +148,96 @@ impl AiParams {
 
     /// Les règles de cohérence (spec #201, C12).
     pub fn validate(&self) -> Result<(), AiParamsError> {
-        Ok(())
+        let planner = &self.planner;
+        if planner.beam_width == 0 {
+            return Err(AiParamsError::BeamWidth);
+        }
+        if planner.max_nodes == 0 {
+            return Err(AiParamsError::MaxNodes);
+        }
+        if planner.horizon == Some(0) {
+            return Err(AiParamsError::Horizon);
+        }
+        if !planner.noise.is_finite() || planner.noise < 0.0 {
+            return Err(AiParamsError::Noise(planner.noise));
+        }
+        match self
+            .weights()
+            .into_iter()
+            .find(|(_, value)| !value.is_finite())
+        {
+            Some((field, _)) => Err(AiParamsError::NotFinite(field)),
+            None => Ok(()),
+        }
+    }
+
+    /// Chaque poids, nommé comme dans le fichier.
+    fn weights(&self) -> Vec<(String, f64)> {
+        let note = &self.note;
+        let values = &note.card_values;
+        let frontier = &self.frontier;
+        let named = [
+            ("note.score", note.score),
+            ("note.level_progress", note.level_progress),
+            ("note.skill", note.skill),
+            ("note.cards", note.cards),
+            ("note.wound_in_hand", note.wound_in_hand),
+            ("note.units", note.units),
+            ("note.crystals", note.crystals),
+            ("note.reputation", note.reputation),
+            ("note.round_reserve", note.round_reserve),
+            ("note.cities", note.cities),
+            ("note.exploration", note.exploration),
+            ("note.urgency", note.urgency),
+            ("note.opponents", note.opponents),
+            ("note.team", note.team),
+            ("note.duel_opportunity", note.duel_opportunity),
+            ("note.turn", note.turn),
+            ("note.card_values.basic_action", values.basic_action),
+            ("note.card_values.advanced_action", values.advanced_action),
+            ("note.card_values.spell", values.spell),
+            ("note.card_values.artifact", values.artifact),
+            ("note.skill_value", note.skill_value),
+            ("note.wounded_unit_factor", note.wounded_unit_factor),
+            ("note.duel_reference_hand", note.duel_reference_hand),
+            ("frontier.tile", frontier.tile),
+            ("frontier.cards", frontier.cards),
+            ("frontier.random", frontier.random),
+            ("frontier.other_player", frontier.other_player),
+            ("rules.assault_readiness", self.rules.assault_readiness),
+        ];
+        let mut weights: Vec<(String, f64)> = named
+            .into_iter()
+            .map(|(name, value)| (name.to_string(), value))
+            .collect();
+        let keyed = |name: &str, key: String, value: f64| (format!("{name}.{key}"), value);
+        weights.extend(
+            values
+                .overrides
+                .iter()
+                .map(|(card, &v)| keyed("note.card_values.overrides", format!("{card:?}"), v)),
+        );
+        weights.extend(
+            note.skill_overrides
+                .iter()
+                .map(|(skill, &v)| keyed("note.skill_overrides", format!("{skill:?}"), v)),
+        );
+        weights.extend(frontier.enemies.iter().flat_map(|(color, value)| {
+            [
+                keyed("frontier.enemies", format!("{color:?}.base"), value.base),
+                keyed(
+                    "frontier.enemies",
+                    format!("{color:?}.per_level"),
+                    value.per_level,
+                ),
+            ]
+        }));
+        weights.extend(
+            self.rules
+                .tactics
+                .iter()
+                .map(|(tactic, &v)| keyed("rules.tactics", format!("{tactic:?}"), v)),
+        );
+        weights
     }
 }
