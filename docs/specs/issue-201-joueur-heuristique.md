@@ -520,7 +520,7 @@ par le `match` exhaustif.
 ## Décisions (Mathieu, revue de la PR #325)
 
 - **D1 — Simulateur scellé** (Q1, 2026-12-19, après un comparatif avec la déterminisation avancée) : le joueur
-  heuristique simule par le simulateur scellé de l'ADR 0011, pas par une déterminisation (#302 reste en v0.7.0). Condition
-  de Mathieu : le simulateur est une première étape **non perdue** pour la déterminisation. En v0.7.0, la déterminisation
-  prolongera la simulation au-delà des frontières (le simulateur reste exact en deçà) ; noté dans l'ADR 0011 et
+  heuristique simule par le simulateur scellé de l'ADR 0011, pas par une déterminisation (#302 reste en v0.7.0). Le
+  simulateur se veut une première étape réutilisable par la déterminisation, qui pourra le prolonger au-delà des
+  frontières ; c'est une piste, pas une contrainte : la v0.7.0 y repensera librement (Mathieu). Noté dans l'ADR 0011 et
   l'issue #302. Aucun cas modifié (la spec proposait déjà le simulateur).
