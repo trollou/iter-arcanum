@@ -47,7 +47,9 @@ robustesse sur ces mesures ; une précondition trop rare devient un état posé 
 (essai de faisabilité, mesure de coût, prototype) n'est pas jeté : il est poussé, vert sous `fmt` et `clippy`, sur la branche
 de maquette `maquette/<n° issue>-<sujet>` (jamais fusionnée, CLAUDE.md, « Maquette réutilisée »), avec en tête la commande
 qui le lance. La spec cite la branche et le fichier là où elle donne les mesures, et dit en quelques lignes **ce que la
-maquette apporte au code** (fonction ou boucle à reprendre, contrôle à refaire en test, piège rencontré).
+maquette apporte au code** (fonction ou boucle à reprendre, contrôle à refaire en test, piège rencontré). La branche de
+maquette est **supprimée** une fois l'implémentation terminée, par le dernier fil d'implémentation, après la fusion de la PR
+de la spec.
 
 ## Actions et événements
 
