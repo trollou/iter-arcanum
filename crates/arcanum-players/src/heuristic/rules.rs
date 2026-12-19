@@ -34,6 +34,7 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         attend_duel(view, legal, params),
         propose_assault(view, legal, params, &mut forbidden),
         give_up_assault(view, legal, &mut forbidden),
+        cap_moves(view, legal, &mut forbidden),
     ];
     match rulings.into_iter().flatten().next() {
         Some(index) => Ruling::Play(index),
@@ -311,6 +312,23 @@ fn propose_assault(
         shares.iter().map(|(player, _)| force(*player)).sum::<f64>() * readiness >= level
     });
     extreme(ready.map(|(index, shares)| (*index, spread(shares))), true)
+}
+
+/// Spec #201 (D9) : les pas qu'un tour permet au planificateur ; au-delà, des déplacements
+/// gratuits faisaient aller et venir le héros sans fin (issue #327).
+const MAX_TURN_STEPS: usize = 20;
+
+/// Plus de déplacement en premier coup après `MAX_TURN_STEPS` pas du tour.
+fn cap_moves(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -> Option<usize> {
+    if view.turn_steps >= MAX_TURN_STEPS {
+        forbidden.extend(
+            matching(legal, |action| {
+                matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }).then_some(())
+            })
+            .map(|(index, ())| index),
+        );
+    }
+    None
 }
 
 /// Renoncer à l'assaut : seulement sans carte non-Blessure en main.

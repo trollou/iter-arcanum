@@ -577,6 +577,12 @@ impl GameState {
         self.turn
     }
 
+    /// Spec #201 (D9) : les cases entrées pendant le tour, sans la case de départ.
+    pub fn turn_steps(&self, player: PlayerId) -> usize {
+        self.player(player)
+            .map_or(0, |p| p.turn_path.len().saturating_sub(1))
+    }
+
     pub fn round(&self) -> u32 {
         self.round
     }

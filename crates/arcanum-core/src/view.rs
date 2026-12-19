@@ -594,7 +594,7 @@ fn base_view(
         next_tile: next_tile(state.map(), state.tile_deck()),
         removed_tiles: removed_counts(state.map(), state.tile_deck()),
         turn: state.turn(),
-        turn_steps: 0,
+        turn_steps: state.turn_steps(player),
         round: state.round(),
         source: state.source().to_vec(),
         inventory: state.inventory(player),
