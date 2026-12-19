@@ -375,8 +375,9 @@ pub struct OpponentView {
     pub move_points: u32,
     pub influence_points: i32,
     pub mana_tokens: Vec<ManaColor>,
-    /// Spec #313 : son dernier tour terminé, cartes jouées et faits.
-    pub previous_turn: crate::TurnRecord,
+    /// Spec #313 : son dernier tour terminé, cartes jouées et faits ; `None` avant son premier
+    /// tour fini (issue #321).
+    pub previous_turn: Option<crate::TurnRecord>,
 }
 
 /// Le joueur fantôme tel que le joueur le voit (spec 061, C31).

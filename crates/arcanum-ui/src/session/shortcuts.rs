@@ -20,6 +20,10 @@ impl GameSession {
                 Shortcut::Confirm | Shortcut::RevealHand => self.command(Command::RevealHand),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                // Issue #322 : Échap ferme les fenêtres de consultation ouvertes.
+                Shortcut::Cancel => {
+                    self.close_window();
+                }
                 _ => {}
             }
             return;

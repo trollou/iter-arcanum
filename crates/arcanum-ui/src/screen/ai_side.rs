@@ -15,9 +15,9 @@ pub(crate) enum SideTurn {
     Previous,
 }
 
-/// Spec #313 (C18) : le joueur a fini au moins un tour.
+/// Spec #313 (C18) : le joueur a fini au moins un tour, même sans carte ni fait (issue #321).
 pub(crate) fn has_previous_turn(other: &OpponentView) -> bool {
-    !other.previous_turn.cards.is_empty() || !other.previous_turn.facts.is_empty()
+    other.previous_turn.is_some()
 }
 
 /// La vue de l'humain où le joueur de la vue devient l'autre joueur, avec ce que la table montre
@@ -34,10 +34,11 @@ fn side_view(view: &PlayerView, other: &OpponentView, turn: SideTurn) -> PlayerV
     side.discard = Vec::new();
     (side.play_area, side.turn_facts) = match turn {
         SideTurn::Current => (other.play_area.clone(), other.turn_facts.clone()),
-        SideTurn::Previous => (
-            other.previous_turn.cards.clone(),
-            other.previous_turn.facts.clone(),
-        ),
+        SideTurn::Previous => other
+            .previous_turn
+            .clone()
+            .map(|record| (record.cards, record.facts))
+            .unwrap_or_default(),
     };
     // Les dés de ce tour ont été relancés à sa fin (MKUE p. 11, 3) : sans Source, la pastille d'un
     // dé payé prend la couleur du mana payé (un dé doré de jour s'y montre de cette couleur).

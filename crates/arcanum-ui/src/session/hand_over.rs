@@ -5,7 +5,8 @@ use super::*;
 
 impl GameSession {
     /// Spec #192 (C17, D5, L6) : pendant le bandeau de passage, seuls « Voir ma main » et le Menu
-    /// agissent (sauvegarder, charger, nouvelle partie, quitter, préférences, plateau).
+    /// agissent (sauvegarder, charger, nouvelle partie, quitter, préférences, plateau), et, issue
+    /// #322, les fenêtres de défausse et de tour précédent des autres joueurs, publiques.
     pub(super) fn blocked_by_hand_over(&self, command: Command) -> bool {
         self.hand_over().is_some()
             && !matches!(
@@ -20,6 +21,10 @@ impl GameSession {
                     | Command::OpenPreferences
                     | Command::OpenScores
                     | Command::Quit
+                    | Command::OpenPlayerDiscard(_)
+                    | Command::CloseDiscard
+                    | Command::OpenPreviousTurn(_)
+                    | Command::ClosePreviousTurn
                     | Command::Recenter
                     | Command::ToggleFullscreen
             )

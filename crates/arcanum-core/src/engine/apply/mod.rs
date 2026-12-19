@@ -64,8 +64,10 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
     if (state != before || rolled)
         && let Some(p) = state.player_mut(player)
     {
-        if p.turn_closing {
-            p.previous_turn.facts.push(fact.clone());
+        if p.turn_closing
+            && let Some(previous) = &mut p.previous_turn
+        {
+            previous.facts.push(fact.clone());
         }
         p.turn_facts.push(fact);
     }

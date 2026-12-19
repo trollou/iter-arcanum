@@ -356,9 +356,9 @@ fn apply_round_announced(state: &mut GameState, player: &PlayerId) {
 /// Spec #313 : le tour qui finit devient le tour précédent ; les faits qui suivent jusqu'au tour
 /// suivant de quiconque s'y ajoutent (`turn_closing`).
 fn record_previous_turn(p: &mut crate::state::PlayerState) {
-    p.previous_turn = crate::TurnRecord {
+    p.previous_turn = Some(crate::TurnRecord {
         cards: std::mem::take(&mut p.turn_cards),
         facts: p.turn_facts.clone(),
-    };
+    });
     p.turn_closing = true;
 }
