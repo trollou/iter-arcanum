@@ -941,57 +941,42 @@ fn params_replace_seat_parameters() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-// Spec #201, C5 — Aucun tirage sans frontière : sur toutes les décisions de la série courte,
-// chaque choix regroupé qui ne bloque pas le retour en arrière (que le simulateur joue donc,
+// Spec #201, C5 — Aucun tirage sans frontière : sur les décisions de la série courte, chaque
+// choix regroupé qui ne bloque pas le retour en arrière (que le simulateur joue donc,
 // `SimStep::Continue`) laisse son générateur jetable, `GameRngs::new(0)`, à sa position de départ.
 // Aucun résultat de simulation ne dépend de ce générateur (contrôle repris de la maquette
-// `maquette/201-essai-faisceau`). Une configuration par fil, pour tenir le temps de la CI.
+// `maquette/201-essai-faisceau`). Les `CHECKED_DECISIONS` premières décisions de chaque partie,
+// plusieurs manches : la partie entière doublerait le temps des tests de l'arène, et ferait
+// manquer à la série courte, lancée en même temps, sa limite de temps.
 #[test]
 fn simulation_never_draws_without_frontier() {
     use arcanum_core::{GameRngs, decide, legal_actions, pending_decision, view};
-    let checked: usize = std::thread::scope(|scope| {
-        let handles: Vec<_> = short_series()
-            .into_iter()
-            .map(|config| {
-                scope.spawn(move || {
-                    let mut checked = 0usize;
-                    let mut runner = replay_start(&config);
-                    for _ in 0..config.max_decisions {
-                        let state = runner.state();
-                        let Some(decision) = pending_decision(state) else {
-                            break;
-                        };
-                        let player = decision.player;
-                        let legal = legal_actions(state, player);
-                        for group in group_actions(&view(state, player), &legal) {
-                            let action = &legal[group.representative];
-                            let mut rngs = GameRngs::new(0);
-                            let before = rngs.positions();
-                            let events =
-                                decide(state, player, action, &mut rngs).expect("action légale");
-                            if !events.iter().any(Event::blocks_undo) {
-                                checked += 1;
-                                assert_eq!(
-                                    rngs.positions(),
-                                    before,
-                                    "{action:?} tire sans frontière"
-                                );
-                            }
-                        }
-                        if runner.step().expect("aucune erreur du moteur") == StepOutcome::Finished
-                        {
-                            break;
-                        }
-                    }
-                    checked
-                })
-            })
-            .collect();
-        handles
-            .into_iter()
-            .map(|handle| handle.join().expect("configuration contrôlée"))
-            .sum()
-    });
+    const CHECKED_DECISIONS: usize = 120;
+    let mut checked = 0usize;
+    for config in short_series() {
+        let mut runner = replay_start(&config);
+        for _ in 0..CHECKED_DECISIONS {
+            let state = runner.state();
+            let Some(decision) = pending_decision(state) else {
+                break;
+            };
+            let player = decision.player;
+            let legal = legal_actions(state, player);
+            for group in group_actions(&view(state, player), &legal) {
+                let action = &legal[group.representative];
+                let mut rngs = GameRngs::new(0);
+                let before = rngs.positions();
+                let events = decide(state, player, action, &mut rngs).expect("action légale");
+                if !events.iter().any(Event::blocks_undo) {
+                    checked += 1;
+                    assert_eq!(rngs.positions(), before, "{action:?} tire sans frontière");
+                }
+            }
+            if runner.step().expect("aucune erreur du moteur") == StepOutcome::Finished {
+                break;
+            }
+        }
+    }
     assert!(checked > 1_000, "{checked}");
 }
 
