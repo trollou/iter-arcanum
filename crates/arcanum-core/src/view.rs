@@ -552,8 +552,12 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         player,
         hand: state.hand(player).to_vec(),
         deck_size: state.deck(player).len(),
-        deck_cards: Vec::new(),
-        provisional_score: final_score(&GameState::default(), player),
+        deck_cards: {
+            let mut cards = state.deck(player).to_vec();
+            cards.sort_unstable();
+            cards
+        },
+        provisional_score: final_score(state, player),
         has_pending_decision: pending_decision(state).is_some_and(|d| d.player == player),
         scenario: state.scenario().copied(),
         hero: state.hero(player),
