@@ -460,3 +460,78 @@ fn on_turn_at(entries: &[arcanum_core::LoggedEvent], index: usize) -> Option<Pla
             _ => None,
         })
 }
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Arc;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    use arcanum_core::{GameState, Hero, Scenario, Simulator, apply, legal_actions, new_game};
+
+    use super::*;
+
+    /// Un joueur qui simule : il compte les simulateurs reçus et joue la première action.
+    struct Simulating {
+        simulators: Arc<AtomicUsize>,
+        answer: Option<usize>,
+    }
+
+    impl Player for Simulating {
+        fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+            self.answer = Some(0);
+        }
+
+        fn poll(&mut self) -> Option<usize> {
+            self.answer.take()
+        }
+
+        fn simulates(&self) -> bool {
+            true
+        }
+
+        fn request_with_simulator(
+            &mut self,
+            _view: &PlayerView,
+            _legal_actions: &[Action],
+            _simulator: Simulator,
+        ) {
+            self.simulators.fetch_add(1, Ordering::SeqCst);
+            self.answer = Some(0);
+        }
+    }
+
+    // Spec #201, C8 — `GatedAi` transmet le simulateur à son fil, derrière la barrière.
+    #[test]
+    fn gated_ai_forwards_simulator() {
+        let simulators = Arc::new(AtomicUsize::new(0));
+        let gate = Rc::new(AiGate::default());
+        let mut gated = GatedAi {
+            inner: Threaded::new(Box::new(Simulating {
+                simulators: Arc::clone(&simulators),
+                answer: None,
+            })),
+            gate: Rc::clone(&gate),
+        };
+        assert!(gated.simulates());
+        let config = GameConfig::solo(2, Scenario::sandbox(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(GameState::default(), apply);
+        let player = PlayerId::SOLO;
+        let simulator = Simulator::new(&state).expect("décision");
+        gated.request_with_simulator(
+            &view(&state, player),
+            &legal_actions(&state, player),
+            simulator,
+        );
+        gate.open.set(true);
+        let deadline = std::time::Instant::now() + Duration::from_secs(10);
+        let mut choice = None;
+        while choice.is_none() && std::time::Instant::now() < deadline {
+            choice = gated.poll();
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        assert_eq!(choice, Some(0));
+        assert_eq!(simulators.load(Ordering::SeqCst), 1);
+    }
+}

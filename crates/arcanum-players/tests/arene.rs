@@ -808,3 +808,84 @@ fn grouping_is_not_thinking_time() {
     assert!(seat.choices_max > 0, "le regroupement est calculé");
     assert!(seat.max_thinking_us < 1_000, "{}", seat.max_thinking_us);
 }
+
+// --- Spec #201 ---
+
+/// Un joueur de test qui simule : il compte les simulateurs reçus et joue la première action.
+struct Simulating {
+    simulators: Arc<std::sync::atomic::AtomicUsize>,
+    answer: Option<usize>,
+}
+
+impl Player for Simulating {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+        self.answer = Some(0);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.answer.take()
+    }
+
+    fn simulates(&self) -> bool {
+        true
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        _view: &PlayerView,
+        _legal_actions: &[Action],
+        simulator: arcanum_core::Simulator,
+    ) {
+        assert!(simulator.root().deciding());
+        self.simulators
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.answer = Some(0);
+    }
+}
+
+// Spec #201, C8 — `Threaded` et `Timed` transmettent le simulateur au joueur qu'ils enveloppent.
+#[test]
+fn wrappers_forward_simulator() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // Threaded : le simulateur part avec la demande dans le fil du joueur.
+    let simulators = Arc::new(AtomicUsize::new(0));
+    let threaded = arcanum_players::Threaded::new(Box::new(Simulating {
+        simulators: Arc::clone(&simulators),
+        answer: None,
+    }));
+    assert!(threaded.simulates());
+    let mut runner = GameRunner::new(
+        game_config(&series(ScenarioId::FirstReconnaissance, 1, 1), 0),
+        vec![Box::new(threaded)],
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while simulators.load(Ordering::SeqCst) < 3 && Instant::now() < deadline {
+        runner.step().expect("pas d'erreur");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(simulators.load(Ordering::SeqCst) >= 3);
+
+    // Timed : un siège de l'arène qui simule reçoit un simulateur à chaque décision.
+    let counted = Arc::new(AtomicUsize::new(0));
+    let make = {
+        let counted = Arc::clone(&counted);
+        Arc::new(move |_seed: u64| {
+            Box::new(Simulating {
+                simulators: Arc::clone(&counted),
+                answer: None,
+            }) as Box<dyn Player + Send>
+        })
+    };
+    let config = ArenaConfig {
+        max_decisions: 20,
+        ..ArenaConfig::new(
+            ScenarioId::FirstReconnaissance,
+            vec![SeatSpec::Custom {
+                name: "simulating".to_string(),
+                make,
+            }],
+        )
+    };
+    let report = arena::run(&config);
+    assert!(counted.load(Ordering::SeqCst) >= 20, "{report:?}");
+}

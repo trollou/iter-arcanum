@@ -1,10 +1,13 @@
 //! Spec #201 (ADR 0011) : le simulateur scellé, le trait `Player` qui le reçoit, et les deux champs
 //! de vue du joueur heuristique.
 
+use std::cell::RefCell;
+use std::rc::Rc;
+
 use arcanum_core::{
-    Action, BasicAction, BasicColor, Enemy, EnemyColor, Event, FrontierReason, GameState,
-    ManaColor, RuinToken, SimNode, SimStep, Simulator, TileId, TimeOfDay, legal_actions,
-    view,
+    Action, BasicAction, BasicColor, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
+    GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario, ScenarioId,
+    SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, legal_actions, view,
 };
 
 use BasicAction::*;
@@ -246,3 +249,91 @@ fn visible_combat_is_fully_simulated() {
     panic!("le combat ne finit pas");
 }
 
+
+// --- Trait `Player` et runner ---
+
+/// Ce qu'a reçu un joueur de test : les demandes, avec ou sans simulateur.
+#[derive(Default)]
+struct Received {
+    plain: usize,
+    /// Vue et actions légales de la demande, puis celles de la racine du simulateur.
+    simulated: Vec<((PlayerView, Vec<Action>), (PlayerView, Vec<Action>))>,
+}
+
+/// Un joueur de test qui joue toujours la première action et note ce qu'il reçoit.
+struct Recorder {
+    simulates: bool,
+    received: Rc<RefCell<Received>>,
+}
+
+impl Player for Recorder {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+        self.received.borrow_mut().plain += 1;
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        Some(0)
+    }
+
+    fn simulates(&self) -> bool {
+        self.simulates
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        let root = simulator.root();
+        self.received.borrow_mut().simulated.push((
+            (view.clone(), legal_actions.to_vec()),
+            (root.view(), root.legal_actions()),
+        ));
+    }
+}
+
+fn recorder(simulates: bool) -> (Box<dyn Player>, Rc<RefCell<Received>>) {
+    let received = Rc::new(RefCell::new(Received::default()));
+    let player = Recorder {
+        simulates,
+        received: Rc::clone(&received),
+    };
+    (Box::new(player), received)
+}
+
+// C1 — La racine du simulateur est la demande : même vue, mêmes actions légales.
+#[test]
+fn simulator_root_matches_request() {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak],
+        ..GameConfig::solo(4, Scenario::of(ScenarioId::BlitzConquest), Hero::Arythea)
+    };
+    let (first, received) = recorder(true);
+    let (second, _) = recorder(true);
+    let mut runner = GameRunner::new(config, vec![first, second]);
+    assert_eq!(runner.step(), Ok(StepOutcome::Advanced));
+    let received = received.borrow();
+    let (request, root) = received.simulated.first().expect("une demande simulée");
+    assert_eq!(request, root);
+    assert!(!request.1.is_empty());
+}
+
+// C7 — Le runner ne copie l'état que pour un joueur qui simule.
+#[test]
+fn only_simulating_players_get_simulator() {
+    for simulates in [true, false] {
+        let (player, received) = recorder(simulates);
+        let mut runner = GameRunner::new(config(3), vec![player]);
+        for _ in 0..5 {
+            assert_eq!(runner.step(), Ok(StepOutcome::Advanced));
+        }
+        let received = received.borrow();
+        let (plain, simulated) = (received.plain, received.simulated.len());
+        assert_eq!(
+            (plain, simulated),
+            if simulates { (0, 5) } else { (5, 0) },
+            "simulates = {simulates}"
+        );
+    }
+}
