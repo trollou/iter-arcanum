@@ -1,6 +1,6 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 en rédaction (2026-12-19)
+- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -596,7 +596,7 @@ Ce qui reste (rapport à Mathieu, D4) : Normal ne cherche pas le combat. Sans te
 vaincre, il ne combat que ce que le faisceau croise dans le tour ; les ennemis cachés d'un site sont une frontière dont
 la valeur ne dépend que de la couleur et du niveau. Le coût d'un nœud (la vue) fixe la largeur du faisceau sous A6.
 
-## Avenant 1 — Normal cherche ses buts (en rédaction, 2026-12-19)
+## Avenant 1 — Normal cherche ses buts (validé, 2026-12-19)
 
 Après le fil 3, Mathieu a gardé la spec ouverte pour améliorer Normal (jouer décemment, en temps correct), Facile
 ensuite, d'abord en mode exploratoire puis de nouveau en spec et TDD (D6). Cet avenant fixe les mécanismes et les
@@ -657,7 +657,7 @@ poids de sa sorte × valeur × faisabilité × proximité(coût du trajet jusqu'
 ```
 
 et le terme vaut **le meilleur but plus `runner_up` × le deuxième** (le deuxième départage deux directions sans faire
-hésiter), multiplié comme avant par `1 + urgency × manche / manches`. Un but de valeur nulle ou négative ne compte pas.
+hésiter ; D8), multiplié comme avant par `1 + urgency × manche / manches`. Un but de valeur nulle ou négative ne compte pas.
 La proximité et les trajets sont ceux du fil 3 (`reach`, `routes_avoiding`).
 
 | Sorte | Case du but | Valeur | Faisabilité |
@@ -666,7 +666,7 @@ La proximité et les trajets sont ceux du fil 3 (`reach`, `routes_avoiding`).
 | `exploration` | d'où explorer un emplacement libre (inchangé) | 1 | 1 |
 | `combat` : ennemis errants visibles (MKUE p. 7, 4.c) | voisine de leur case | Gloire des jetons de la case − Blessures attendues × \|`expected_wound`\| | `min(1, attaque estimée / armure totale)` |
 | `combat` : défenseurs visibles d'un site fortifié (forteresse, tour de mage ; MKUE p. 8, 1) | voisine du site | Gloire des jetons + valeur du site (`site_rewards`) − Blessures attendues | idem, avec la seule attaque de siège estimée (fortifiés, MKUE p. 9, 3.a) |
-| `combat` : site d'aventure non conquis et défenseurs face cachée (Q6) | le site, ou sa voisine s'il est fortifié | moyennes de Gloire, d'armure et d'attaque des jetons de ses couleurs **encore inconnus** (définitions − défausses − jetons visibles) + `site_rewards` − Blessures attendues | idem, avec ces moyennes |
+| `combat` : site d'aventure non conquis et défenseurs face cachée (D7) | le site, ou sa voisine s'il est fortifié | moyennes de Gloire, d'armure et d'attaque des jetons de ses couleurs **encore inconnus** (définitions − défausses − jetons visibles) + `site_rewards` − Blessures attendues | idem, avec ces moyennes |
 | `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité − valeur de l'unité renvoyée faute de jeton de commandement libre | `min(1, influence estimée / coût)` |
 
 - **Estimations de la manche** (une fonction chacune, partagées par les buts) : la plus grande attaque (et de siège),
@@ -708,7 +708,7 @@ vient après celui de Normal (Mathieu, 2026-12-19).
 - **C41** — Défenseurs visibles d'une forteresse : sans attaque de siège estimée, pas d'attraction ; avec, attraction
   (`fortified_site_needs_siege`).
 - **C42** — Un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses couleurs : retirer les plus
-  faibles de la pile (dans la défausse) fait baisser sa valeur (`hidden_defenders_use_unknown_tokens`). (Q6)
+  faibles de la pile (dans la défausse) fait baisser sa valeur (`hidden_defenders_use_unknown_tokens`, D7).
 - **C43** — Un village dont l'offre a une unité qui s'y recrute attire un héros qui a l'Influence de la manche et un
   jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute pas au village (`recruit_site_attracts`).
 - **C44** — Sans jeton libre, la valeur est celle de la nouvelle unité moins celle de l'unité renvoyée : une unité moins
@@ -726,20 +726,14 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
 `docs/specs/plans/issue-201-joueur-heuristique.md` par le premier) :
 
 - **Fil 4 — budget** : empreinte et doublons (C35, C36), coût du coup simulé, indicateurs de l'arène (C37), mesure A6.
-- **Fil 5 — buts** : terme « buts » et section `goals` (C38), combats visibles (C39 à C41), sites cachés (C42, Q6),
+- **Fil 5 — buts** : terme « buts » et section `goals` (C38), combats visibles (C39 à C41), sites cachés (C42, D7),
   recrutement (C43 à C45), réglage et mesures A1 à A6, docs (`architecture.md`, index par notion).
 
 Étape mécanique confiable à un modèle moins cher : les champs et moyennes des indicateurs de l'arène (C37).
 
 ## Questions ouvertes
 
-Avenant 1 :
-
-- **Q6 — Sites cachés dans l'avenant ?** Évaluer un site d'aventure ou des défenseurs face cachée par les jetons encore
-  inconnus de leurs couleurs (proposition 4) se code avec les mêmes estimations que les combats visibles. Proposition :
-  le garder, en dernière étape des combats du fil 5 (C42) ; sinon, une issue pour plus tard.
-- **Q7 — Le meilleur but, ou la somme ?** Proposition : le meilleur plus `runner_up` × le deuxième (C38), `runner_up`
-  réglé dans l'arène (0 = le meilleur seul). La somme actuelle disparaît.
+Aucune.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
@@ -760,3 +754,8 @@ Avenant 1 :
 - **D6 — Retour au cycle spec et TDD** (2026-12-19) : après une phase exploratoire sur Normal, Mathieu reprend le cycle
   habituel par l'avenant 1 ; les poids restent réglés dans l'arène, sans nouvelle validation. Facile est réglé après
   Normal.
+- **D7 — Sites cachés dans l'avenant** (Q6, 2026-12-19) : un site d'aventure ou des défenseurs face cachée valent
+  d'après les jetons encore inconnus de leurs couleurs, en dernière étape des combats du fil 5. Cas : C42.
+- **D8 — Le meilleur but plus une part du deuxième** (Q7, 2026-12-19) : le terme « buts » vaut le meilleur but plus
+  `runner_up` × le deuxième, `runner_up` réglé dans l'arène ; la somme de `cities` et `exploration` disparaît. Cas : C38.
+- **Avenant 1 validé** par Mathieu le 2026-12-19 (D6 à D8).
