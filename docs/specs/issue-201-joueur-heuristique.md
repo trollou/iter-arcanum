@@ -202,7 +202,9 @@ Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déducti
 
 ### Départ et préconditions : essai de faisabilité
 
-Essai jetable (non commité) du 2026-12-19, profil release, machine à 4 cœurs, angle mort 1 de l'issue (coût du clone) :
+Essai du 2026-12-19, gardé comme **maquette** sur la branche `maquette/201-essai-faisceau` (jamais fusionnée, CLAUDE.md :
+`crates/arcanum-players/tests/essai_201.rs`, trois tests `#[ignore]` : coûts, faisceau, frontières par action), profil
+release, machine à 4 cœurs, angle mort 1 de l'issue (coût du clone) :
 parties de Conquête en solitaire, Conquête éclair à 2 et Coopération totale à 3, graines 1 et 2, jouées par un faisceau de
 largeur 4 sur une note grossière (Gloire, niveau, unités, cristaux, points du tour, Blessures en main), sans fusion des
 vues égales.
@@ -499,6 +501,12 @@ Effort High : trois fils successifs sur la branche `feature/201-joueur-heuristiq
    (C14 à C28, L1 à L4, L6).
 3. **Écran, réglage et docs** : libellés, menu et encart (C31, C32), partie préparée et vérification à l'œil, réglage des
    poids dans l'arène et mesures A1 à A6 dans la spec, `docs/architecture.md`, glossaire, index par notion.
+
+**Ce que la maquette apporte au code** : la boucle de partie sans runner (`new_game`, `decide`, `apply`) pour mesurer ;
+la forme du faisceau (développement par choix regroupés, feuilles aux frontières, premier coup de la meilleure suite) ;
+le contrôle « aucun tirage sans frontière » (positions du générateur jetable avant et après `decide`), à reprendre pour
+C5 ; le classement des actions par frontière. Elle note aussi un piège : clippy refuse une énumération dont une variante
+porte un `GameState` (`large_enum_variant`) ; `SimStep::Continue` portera un `SimNode` dont l'état est en `Box`.
 
 Étape mécanique confiable à un modèle moins cher : la correspondance `Event::frontier_reason`, thème par thème, guidée
 par le `match` exhaustif.
