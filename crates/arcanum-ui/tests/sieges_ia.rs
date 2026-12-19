@@ -850,9 +850,44 @@ fn seats_of(client: &ClientSession) -> Vec<SeatChoice> {
 }
 
 const RANDOM_AI: SeatChoice = SeatChoice::Ai(AiLevel::Random);
+const NORMAL_AI: SeatChoice = SeatChoice::Ai(AiLevel::Normal);
+
+// Spec #201, C31 (D3) : un siège passé à l'ordinateur propose Facile, Normal, Hasard, dans cet
+// ordre, Normal sélectionné ; choisir Facile le met dans la configuration.
+#[test]
+fn ai_levels_in_new_game_menu() {
+    let catalog = french();
+    let mut client = players_form(2);
+    let row = &rows(&client, &catalog)[1];
+    let command = row
+        .seat
+        .as_ref()
+        .expect("boutons du siège")
+        .ai
+        .command
+        .clone();
+    client.command(command);
+    let row = &rows(&client, &catalog)[1];
+    let seat = row.seat.as_ref().expect("boutons du siège");
+    let levels: Vec<(&str, bool)> = seat
+        .levels
+        .iter()
+        .map(|level| (level.label.as_str(), level.selected))
+        .collect();
+    assert_eq!(
+        levels,
+        [("Facile", false), ("Normal", true), ("Hasard", false)]
+    );
+    client.command(seat.levels[0].command.clone());
+    assert_eq!(
+        seats_of(&client),
+        [SeatChoice::Human, SeatChoice::Ai(AiLevel::Easy)]
+    );
+}
 
 // Spec #200, C26 : sous chaque nom, « Humain » et « Ordinateur » ; « Ordinateur » montre la liste
-// des niveaux (« Hasard » seul) et l'indication « Ordinateur n ».
+// des niveaux et l'indication « Ordinateur n ». Spec #201 (D3) : le bouton passe le siège en
+// Normal, et la liste a trois niveaux (C31).
 #[test]
 fn seat_choice_per_line() {
     let catalog = french();
@@ -863,7 +898,7 @@ fn seat_choice_per_line() {
     assert!(seat.human.selected);
     assert_eq!(seat.ai.label, "Ordinateur");
     assert!(!seat.ai.selected && seat.ai.enabled);
-    assert_eq!(seat.ai.command, Command::SetSeat(1, RANDOM_AI));
+    assert_eq!(seat.ai.command, Command::SetSeat(1, NORMAL_AI));
     assert!(seat.levels.is_empty());
     assert_eq!(row.hint, "Joueur 2");
 
@@ -878,9 +913,12 @@ fn seat_choice_per_line() {
         .iter()
         .map(|level| (level.label.as_str(), level.selected))
         .collect();
-    assert_eq!(levels, [("Hasard", true)]);
     assert_eq!(
-        seat.levels[0].command,
+        levels,
+        [("Facile", false), ("Normal", false), ("Hasard", true)]
+    );
+    assert_eq!(
+        seat.levels[2].command,
         Command::SetAiLevel(1, AiLevel::Random)
     );
     assert_eq!(row.hint, "Ordinateur 2");

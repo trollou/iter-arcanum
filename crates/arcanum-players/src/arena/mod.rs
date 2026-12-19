@@ -154,6 +154,8 @@ pub fn scenario_name(scenario: ScenarioId) -> &'static str {
 pub fn level_name(level: AiLevel) -> &'static str {
     match level {
         AiLevel::Random => "random",
+        AiLevel::Easy => "easy",
+        AiLevel::Normal => "normal",
     }
 }
 

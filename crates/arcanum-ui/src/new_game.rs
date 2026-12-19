@@ -161,7 +161,7 @@ fn seat_buttons(form: &NewGameForm, index: usize, catalog: &Catalog) -> Option<S
 /// La clé du nom d'un niveau de l'ordinateur (« Hasard »).
 pub(crate) fn ai_level_key(level: AiLevel) -> &'static str {
     match level {
-        AiLevel::Random => "ai.level.random",
+        AiLevel::Random | AiLevel::Easy | AiLevel::Normal => "ai.level.random",
     }
 }
 
