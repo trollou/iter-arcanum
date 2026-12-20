@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 
 use arcanum_core::{
-    CityRule, Enemy, EnemyAttack, EnemyColor, EnemyToken, Feature, Hex, PlayerView, Scenario, Site,
-    TilePosition,
+    BasicColor, CityRule, CommonCard, Enemy, EnemyAttack, EnemyColor, EnemyToken, Feature, Hex,
+    Offer, PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
 };
 
 use super::estimate::{Strength, round_strength};
@@ -40,6 +40,11 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> 
             combats(view, params, &travel)
                 .into_iter()
                 .map(|value| weights.combat * value),
+        )
+        .chain(
+            recruitment(view, params, &travel)
+                .into_iter()
+                .map(|value| weights.recruitment * value),
         );
     combine(values, weights.runner_up)
 }
@@ -324,4 +329,94 @@ fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
         hex.neighbors().iter().any(|near| unexplored.contains(near))
     })
     .map_or(0.0, |cost| nearness(cost, reach))
+}
+
+/// Le lieu de recrutement d'un site où le héros peut interagir (MKUE p. 8, 4) : village,
+/// monastère non incendié, forteresse, tour de mage ou cité conquises par lui. `Some(None)` : toutes
+/// les unités (cité blanche, MKUE p. 8, 4.e).
+fn recruit_site(view: &PlayerView, hex: Hex, site: Site) -> Option<Option<RecruitSite>> {
+    let own = view.shields.get(&hex) == Some(&view.player);
+    let city_own = view
+        .cities
+        .get(&hex)
+        .is_some_and(|city| city.leader == Some(view.player));
+    match site {
+        Site::Village => Some(Some(RecruitSite::Village)),
+        Site::Monastery if !view.burned_monasteries.contains(&hex) => {
+            Some(Some(RecruitSite::Monastery))
+        }
+        Site::Keep if own => Some(Some(RecruitSite::Keep)),
+        Site::MageTower if own => Some(Some(RecruitSite::MageTower)),
+        Site::City(BasicColor::White) if city_own => Some(None),
+        Site::City(_) if city_own => Some(Some(RecruitSite::City)),
+        _ => None,
+    }
+}
+
+/// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure.
+/// Valeur : niveau × `units` × part des manches restantes, moins celle de l'unité renvoyée faute
+/// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : Influence estimée / coût.
+fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
+    let Some(bonus) = view.reputation_bonus else {
+        return Vec::new();
+    };
+    let offer: Vec<Unit> = view
+        .offers
+        .get(&Offer::Units)
+        .into_iter()
+        .flatten()
+        .filter_map(|card| match card {
+            CommonCard::Unit(unit) => Some(unit.unit),
+            CommonCard::Deed(_) => None,
+        })
+        .collect();
+    if offer.is_empty() {
+        return Vec::new();
+    }
+    let rounds = f64::from(view.scenario.map_or(1, |scenario| scenario.rounds()).max(1));
+    let fade = 1.0 - (f64::from(view.round.max(1)) - 1.0) / rounds;
+    let worth = |level: u8| f64::from(level) * params.note.units * fade;
+    let disbanded = if view.units.len() >= usize::from(view.command_tokens) {
+        view.units
+            .iter()
+            .map(|owned| {
+                let value = worth(owned.card.unit.definition().level);
+                if owned.is_wounded() {
+                    value * params.note.wounded_unit_factor
+                } else {
+                    value
+                }
+            })
+            .fold(f64::INFINITY, f64::min)
+    } else {
+        0.0
+    };
+    let influence = round_strength(view, params.goals.deck_share).influence;
+    let sites = view.map.tiles().flat_map(|(position, _)| position.hexes());
+    sites
+        .filter_map(|hex| {
+            let Some(Feature::Site(site)) = view.map.space(hex).and_then(|space| space.feature)
+            else {
+                return None;
+            };
+            let place = recruit_site(view, hex, site)?;
+            let best = offer
+                .iter()
+                .map(|unit| unit.definition())
+                .filter(|definition| place.is_none_or(|place| definition.recruit.contains(&place)))
+                .map(|definition| {
+                    let gain = worth(definition.level) - disbanded;
+                    let cost = (f64::from(definition.influence) - f64::from(bonus)).max(0.0);
+                    let feasibility = if cost > 0.0 {
+                        (influence / cost).min(1.0)
+                    } else {
+                        1.0
+                    };
+                    gain.max(0.0) * feasibility
+                })
+                .fold(0.0, f64::max);
+            let cost = cheapest(travel, |to| to == hex)?;
+            Some(best * nearness(cost, params.goals.reach))
+        })
+        .collect()
 }

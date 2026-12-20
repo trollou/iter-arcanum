@@ -347,6 +347,7 @@ fn note_reads_opponents_and_team() {
     // Avenant 1 : la cité seul but (le deuxième ne compte que pour `runner_up`).
     open.tile_deck = Default::default();
     open.enemy_tokens.clear();
+    open.offers.remove(&Offer::Units);
     open.cities.insert(
         Hex::new(2, 0),
         arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
