@@ -541,6 +541,96 @@ fn hidden_defenders_use_unknown_tokens() {
     assert!(before > after && before > 0.0, "{before} ≤ {after}");
 }
 
+/// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans
+/// défenseur ni tuile à explorer.
+fn recruit_state(figure: Hex, hand: &[CardId], offer: &[Unit], owned: &[Unit]) -> GameState {
+    let cards = |units: &[Unit]| -> Vec<UnitCard> {
+        units.iter().map(|&unit| UnitCard::new(unit, 1)).collect()
+    };
+    Fortified {
+        figure,
+        hand: hand.to_vec(),
+        keep: None,
+        tower: None,
+        offer: cards(offer),
+        owned: cards(owned),
+        ..Fortified::default()
+    }
+    .state()
+}
+
+fn recruit_view(offer: &[Unit], owned: &[Unit]) -> PlayerView {
+    let mut view = view(&recruit_state(PLAIN_SW, &[], offer, owned), SOLO);
+    view.tile_deck = Default::default();
+    view
+}
+
+fn influence_hand() -> [CardId; 3] {
+    [
+        card(BasicAction::Promise, 1),
+        card(BasicAction::Promise, 2),
+        card(BasicAction::Threaten, 1),
+    ]
+}
+
+// C43 — MKUE p. 8, 4.a : un village dont l'offre a une unité qui s'y recrute attire un héros qui a
+// l'Influence de la manche et un jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute
+// pas au village.
+#[test]
+fn recruit_site_attracts() {
+    let params = normal();
+    let guardsmen = recruit_view(&[Unit::UtemGuardsmen], &[]);
+    assert!(goal_part_with(&guardsmen, &influence_hand(), &params) > 0.0);
+    assert_eq!(goal_part_with(&guardsmen, &[wound(1)], &params), 0.0);
+    let swordsmen = recruit_view(&[Unit::UtemSwordsmen], &[]);
+    assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
+}
+
+// C44 — MKUE p. 5, 4.a : sans jeton libre, la valeur est celle de la nouvelle unité moins celle de
+// l'unité renvoyée ; au village, avec l'Influence, Normal recrute plutôt que de finir le tour.
+#[test]
+fn recruit_counts_disbanded_unit() {
+    let params = normal();
+    let same_level = recruit_view(&[Unit::Herbalists], &[Unit::Peasants]);
+    assert_eq!(goal_part_with(&same_level, &influence_hand(), &params), 0.0);
+    let better = recruit_view(&[Unit::UtemGuardsmen], &[Unit::Peasants]);
+    assert!(goal_part_with(&better, &influence_hand(), &params) > 0.0);
+
+    let mut hand = influence_hand().to_vec();
+    hand.extend([card(BasicAction::March, 1), card(BasicAction::Rage, 1)]);
+    let mut state = recruit_state(VILLAGE, &hand, &[Unit::UtemGuardsmen], &[Unit::Peasants]);
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    let units: Vec<Unit> = view(&state, SOLO)
+        .units
+        .iter()
+        .map(|owned| owned.card.unit)
+        .collect();
+    assert_eq!(units, [Unit::UtemGuardsmen]);
+}
+
+// C45 — La même unité attire moins à la dernière manche qu'à la première.
+#[test]
+fn recruit_value_fades_with_rounds() {
+    let params = normal();
+    let mut first = recruit_view(&[Unit::UtemGuardsmen], &[]);
+    first.scenario = Some(Scenario::solo_conquest());
+    first.round = 1;
+    let mut last = first.clone();
+    last.round = u32::from(Scenario::solo_conquest().rounds());
+    let (early, late) = (
+        goal_part_with(&first, &influence_hand(), &params),
+        goal_part_with(&last, &influence_hand(), &params),
+    );
+    assert!(early > late && late >= 0.0, "{early} ≤ {late}");
+}
+
 // --- Planificateur ---
 
 /// Des paramètres dont tous les poids valent 0 (tests du planificateur).
