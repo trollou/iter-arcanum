@@ -517,6 +517,30 @@ fn fortified_site_needs_siege() {
     assert!(goal_part_with(&keep_view, &with, &params) > 0.0);
 }
 
+// C42 — D7 : un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses
+// couleurs (définitions − défausses − jetons visibles) : défausser les plus faibles des marron
+// (Gargouilles et Minotaures, Gloire 4) fait baisser la valeur du donjon.
+#[test]
+fn hidden_defenders_use_unknown_tokens() {
+    let params = normal();
+    let mut site = view(&Adventure::default().state(), SOLO);
+    site.tile_deck = Default::default();
+    let hand = [card(BasicAction::Rage, 1), card(BasicAction::March, 1)];
+    let before = goal_part_with(&site, &hand, &params);
+    let weakest = [
+        token(arcanum_core::Enemy::Gargoyle, 1),
+        token(arcanum_core::Enemy::Gargoyle, 2),
+        token(arcanum_core::Enemy::Minotaur, 1),
+        token(arcanum_core::Enemy::Minotaur, 2),
+    ];
+    site.enemy_discards
+        .entry(arcanum_core::EnemyColor::Brown)
+        .or_default()
+        .extend(weakest);
+    let after = goal_part_with(&site, &hand, &params);
+    assert!(before > after && before > 0.0, "{before} ≤ {after}");
+}
+
 // --- Planificateur ---
 
 /// Des paramètres dont tous les poids valent 0 (tests du planificateur).
