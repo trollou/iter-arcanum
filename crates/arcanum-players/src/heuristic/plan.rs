@@ -155,16 +155,30 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         }
         // Tri stable : à égalité, l'ordre de développement.
         candidates.sort_by(|a, b| b.value.total_cmp(&a.value));
+        // Avenant 1 (fil 5) : les suites en combat ont leurs propres places, `combat_beam_width` en
+        // plus des `beam_width` autres. La note d'un combat ne monte qu'à sa résolution (Gloire, Blessures évitées) :
+        // triées avec les autres, elles en sortaient avant, et Normal ne combattait pas (C40).
+        let mut kept = [0, 0];
+        let (kept_candidates, pruned): (Vec<Candidate>, Vec<Candidate>) =
+            candidates.into_iter().partition(|candidate| {
+                let in_combat = engaged(&candidate.view);
+                let width = if in_combat {
+                    planner.combat_beam_width
+                } else {
+                    planner.beam_width
+                };
+                let class = &mut kept[usize::from(in_combat)];
+                *class += 1;
+                *class <= width
+            });
         // Les suites écartées du faisceau deviennent des feuilles, arrêtées là : sans cela, un
         // choix de la racine dont aucune suite ne reste dans le faisceau n'aurait pas de valeur
         // (fil 3, un déplacement écarté au profit de cartes jouées de même note). Pas en plein
         // combat ni juste avant : la note n'y voit les Blessures qu'à l'assignation des dégâts.
-        for pruned in candidates.iter().skip(planner.beam_width).filter(|pruned| {
-            pruned.view.combat.is_none() && pruned.view.enemies_to_fight.is_empty()
-        }) {
+        for pruned in pruned.iter().filter(|pruned| !engaged(&pruned.view)) {
             best[pruned.first].offer(pruned.settled(), depth);
         }
-        candidates.truncate(planner.beam_width);
+        let candidates = kept_candidates;
         beam = candidates;
     }
     let choice =
@@ -174,6 +188,17 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         nodes,
         duplicates,
     }
+}
+
+/// Un combat en cours : un combat fini reste dans la vue jusqu'à la fin du tour, sans Blessure à
+/// venir (avenant 1, fil 5).
+fn fighting(view: &PlayerView) -> bool {
+    view.combat.as_ref().is_some_and(|combat| !combat.ended)
+}
+
+/// En plein combat, ou juste avant (ennemis à combattre).
+fn engaged(view: &PlayerView) -> bool {
+    fighting(view) || !view.enemies_to_fight.is_empty()
 }
 
 /// Les états atteints pendant un choix, par empreinte (avenant 1).
@@ -281,11 +306,7 @@ fn frontier_value_from(
         .sum();
     // En plein combat, la note du nœud de départ ne voit pas encore les Blessures à venir
     // (convocation d'un ennemi, dé) : la frontière y vaut en plus `frontier.combat` (fil 3).
-    let in_combat = if view.combat.is_some() {
-        frontier.combat
-    } else {
-        0.0
-    };
+    let in_combat = if fighting(view) { frontier.combat } else { 0.0 };
     base + reasons_value + in_combat + known_gain(action, params)
 }
 

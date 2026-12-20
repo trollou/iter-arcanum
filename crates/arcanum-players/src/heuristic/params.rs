@@ -28,6 +28,8 @@ pub struct AiParams {
 pub struct PlannerParams {
     pub horizon: Option<u32>,
     pub beam_width: usize,
+    /// Places du faisceau réservées aux suites en combat (avenant 1, fil 5).
+    pub combat_beam_width: usize,
     pub max_nodes: usize,
     pub noise: f64,
 }

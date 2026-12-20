@@ -344,6 +344,9 @@ fn note_reads_opponents_and_team() {
     // Une cité conquise par un coéquipier ne compte plus.
     let mut open = cooperation.clone();
     open.figure = Some(Hex::new(0, 0));
+    // Avenant 1 : la cité seul but (le deuxième ne compte que pour `runner_up`).
+    open.tile_deck = Default::default();
+    open.enemy_tokens.clear();
     open.cities.insert(
         Hex::new(2, 0),
         arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
@@ -420,7 +423,10 @@ fn goals_keep_the_best_one() {
     let (a, b) = (with(&[near]), with(&[far]));
     assert!(a > b && b > 0.0, "a = {a}, b = {b}");
     let both = with(&[near, far]);
-    assert!((both - (a + 0.25 * b)).abs() < 1e-9, "{both} ≠ {a} + 0,25 × {b}");
+    assert!(
+        (both - (a + 0.25 * b)).abs() < 1e-9,
+        "{both} ≠ {a} + 0,25 × {b}"
+    );
 }
 
 /// La part des buts dans la vue `view`, main remplacée par `hand` et pioche vide.
@@ -445,7 +451,11 @@ fn winnable_enemy_attracts() {
     // La forêt (1, −1) est à deux pas de la colline des orques, la case de départ à trois.
     let (near, far) = (Hex::new(1, -1), Hex::new(0, 0));
     let part = |figure: Hex, enemy: arcanum_core::Enemy, hand: &[CardId]| {
-        goal_part_with(&goal_view(figure, &[(token(enemy, 1), ORCS_2)]), hand, &params)
+        goal_part_with(
+            &goal_view(figure, &[(token(enemy, 1), ORCS_2)]),
+            hand,
+            &params,
+        )
     };
     use arcanum_core::Enemy::{FireDragon, Prowlers};
     let (closer, farther) = (part(near, Prowlers, &strong), part(far, Prowlers, &strong));
@@ -455,12 +465,15 @@ fn winnable_enemy_attracts() {
     assert_eq!(part(far, FireDragon, &weak), 0.0);
 }
 
-// C40 — Au pied d'un ennemi errant que la main peut vaincre (Rôdeurs, armure 3), Normal le combat
-// plutôt que de finir le tour à côté.
+// C40 — Au pied d'un ennemi errant que la main peut vaincre sans Blessure (Rôdeurs, attaque 4,
+// armure 3 : Rage et Détermination parent, Détermination et une Marche de côté attaquent),
+// Normal le combat plutôt que de finir le tour à côté.
 #[test]
 fn adjacent_winnable_enemy_is_fought() {
     let hand = [
+        card(BasicAction::Rage, 1),
         card(BasicAction::Determination, 1),
+        card(BasicAction::Determination, 2),
         card(BasicAction::March, 1),
         card(BasicAction::March, 2),
     ];

@@ -204,7 +204,7 @@ fn travel_costs(view: &PlayerView, figure: Hex, rampaging: &[Hex]) -> Vec<(Hex, 
 
 /// Les cases des ennemis errants (hors sites fortifiés et sites d'aventure), que les trajets
 /// évitent.
-fn rampaging(view: &PlayerView) -> Vec<Hex> {
+pub(super) fn rampaging(view: &PlayerView) -> Vec<Hex> {
     view.enemy_tokens
         .keys()
         .copied()

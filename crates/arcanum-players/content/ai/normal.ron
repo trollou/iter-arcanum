@@ -4,6 +4,7 @@
     planner: (
         horizon: None,
         beam_width: 8,
+        combat_beam_width: 64,
         max_nodes: 4000,
         noise: 0.0,
     ),

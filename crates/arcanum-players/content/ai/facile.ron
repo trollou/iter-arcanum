@@ -5,6 +5,7 @@
     planner: (
         horizon: Some(1),
         beam_width: 1,
+        combat_beam_width: 1,
         max_nodes: 200,
         noise: 2.0,
     ),

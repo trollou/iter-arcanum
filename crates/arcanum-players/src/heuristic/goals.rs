@@ -3,9 +3,12 @@
 
 use std::collections::HashSet;
 
-use arcanum_core::{CityRule, Hex, PlayerView, Scenario, TilePosition};
+use arcanum_core::{
+    CityRule, EnemyAttack, EnemyToken, Feature, Hex, PlayerView, Scenario, Site, TilePosition,
+};
 
-use super::note::TravelMemo;
+use super::estimate::{Strength, round_strength};
+use super::note::{TravelMemo, rampaging};
 use super::params::AiParams;
 
 /// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
@@ -31,8 +34,100 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> 
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
             weights.exploration * exploration(view, &travel, reach),
-        ));
+        ))
+        .chain(
+            combats(view, params, &travel)
+                .into_iter()
+                .map(|value| weights.combat * value),
+        );
     combine(values, weights.runner_up)
+}
+
+/// Un combat à mener : la Gloire et la récompense espérées, l'armure et l'attaque des ennemis, et
+/// s'il faut une attaque de siège.
+struct Fight {
+    reward: f64,
+    armor: f64,
+    attack: f64,
+    siege: bool,
+}
+
+impl Fight {
+    fn of_tokens(tokens: &[EnemyToken], reward: f64, siege: bool) -> Fight {
+        let definitions = tokens.iter().map(|token| token.enemy().definition());
+        let (mut fame, mut armor, mut attack) = (0.0, 0.0, 0.0);
+        for definition in definitions {
+            fame += f64::from(definition.fame);
+            armor += f64::from(definition.armor);
+            attack += f64::from(attack_value(definition.attack));
+        }
+        Fight {
+            reward: fame + reward,
+            armor,
+            attack,
+            siege,
+        }
+    }
+
+    /// `valeur × faisabilité` : la récompense moins les Blessures attendues (`max(0, attaque −
+    /// parade) / armure du héros`, au poids `expected_wound`), et la part de l'armure que
+    /// l'attaque estimée perce (de siège contre un site fortifié, MKUE p. 9, 3.a).
+    fn worth(&self, strength: &Strength, hero_armor: f64, wound_weight: f64) -> f64 {
+        let wounds = (self.attack - strength.block).max(0.0) / hero_armor.max(1.0);
+        let value = self.reward - wounds * wound_weight.abs();
+        let attack = if self.siege {
+            strength.siege
+        } else {
+            strength.attack
+        };
+        let feasibility = (attack / self.armor.max(1.0)).min(1.0);
+        value.max(0.0) * feasibility
+    }
+}
+
+/// L'attaque imprimée d'un ennemi ; une invocation compte pour rien.
+fn attack_value(attack: EnemyAttack) -> u8 {
+    match attack {
+        EnemyAttack::Physical(value)
+        | EnemyAttack::Fire(value)
+        | EnemyAttack::Ice(value)
+        | EnemyAttack::ColdFire(value) => value,
+        EnemyAttack::Summon => 0,
+    }
+}
+
+/// Les combats visibles : ennemis errants (MKUE p. 7, 4.c) et défenseurs visibles d'une forteresse
+/// ou d'une tour de mage (MKUE p. 8, 1), chacun depuis une case voisine.
+fn combats(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
+    let goals = &params.goals;
+    let mut fights: Vec<(Hex, Fight)> = rampaging(view)
+        .into_iter()
+        .filter_map(|hex| {
+            let tokens = view.enemy_tokens.get(&hex)?;
+            Some((hex, Fight::of_tokens(tokens, 0.0, false)))
+        })
+        .collect();
+    fights.extend(view.enemy_tokens.iter().filter_map(|(&hex, tokens)| {
+        let site = match view.map.space(hex)?.feature? {
+            Feature::Site(site @ (Site::Keep | Site::MageTower)) => site,
+            _ => return None,
+        };
+        let reward = goals.site_rewards.get(&site).copied().unwrap_or(0.0);
+        Some((hex, Fight::of_tokens(tokens, reward, true)))
+    }));
+    if fights.is_empty() {
+        return Vec::new();
+    }
+    let strength = round_strength(view, goals.deck_share);
+    let hero_armor = f64::from(view.armor);
+    fights
+        .into_iter()
+        .filter_map(|(hex, fight)| {
+            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
+            let worth = fight.worth(&strength, hero_armor, params.note.expected_wound);
+            Some(worth * nearness(cost, goals.reach))
+        })
+        .collect()
 }
 
 /// Le meilleur but plus `runner_up` × le deuxième, sans les buts nuls ou négatifs.
@@ -106,4 +201,3 @@ fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
     })
     .map_or(0.0, |cost| nearness(cost, reach))
 }
-
