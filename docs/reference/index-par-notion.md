@@ -106,7 +106,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Déclencher un combat (assaut, site d'aventure, monastère, ennemi errant) ; défier | p. 8 *Combat with Enemies*, 1 ; p. 6, 6.c | 030, 031, [043](../specs/043-sites-fortifies.md), [044](../specs/044-sites-d-aventure.md) |
+| Déclencher un combat (assaut, site d'aventure, monastère, ennemi errant) ; défier | p. 8 *Combat with Enemies*, 1 ; p. 6, 6.c | 030, 031, [043](../specs/043-sites-fortifies.md), [044](../specs/044-sites-d-aventure.md), [#201](../specs/issue-201-joueur-heuristique.md) (buts de combat du joueur heuristique, avenant 1) |
 | Un seul combat par tour, ennemis de plusieurs cases | p. 8 *Combat with Enemies*, 2 | 030, 031, [043](../specs/043-sites-fortifies.md) |
 | Les quatre phases | p. 8 *Combat with Enemies*, 3 et 4 ; résumé p. 23 *Combat with Enemies* | 031, [070](../specs/070-combat-et-offres.md) (écran de combat), [#130](../specs/issue-130-ecran-de-combat.md) (barre d'étapes), [#277](../specs/issue-277-ergonomie-combat-monstres.md) (barre d'action, attaque ouverte par la carte) |
 | Effets rouges ou bleus contre les résistances au Feu ou à la Glace | p. 8 *Combat with Enemies*, 5 ; FAQ p3 ; Compendium, *Combat* Q7, S33 | [053](../specs/053-actions-avancees.md) (règle générale), [054](../specs/054-sorts.md) (résistances perdues, détruire), [055](../specs/055-artefacts.md) |
@@ -151,7 +151,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Bannières | p. 5 *Using Units*, 8 | [055](../specs/055-artefacts.md) ; Bannière de terreur contre les Invocateurs : issue #8 |
 | Offre d'unités : composition, renouvellement, élites après une tuile royaume | p. 3 *Unit offer* ; p. 4, 2.c | [050](../specs/050-offres-et-cartes-gagnees.md) |
 | Interaction : influence, réputation (bonus ou malus, case X) | p. 8 *Interacting with Locals*, 1 à 3 et 5 | [040](../specs/040-interaction-et-reputation.md) |
-| Recruter une unité (type de site), acheter des soins, des actions avancées, des sorts | p. 8 *Interacting with Locals*, 4.a à 4.d | [041](../specs/041-villages-et-monasteres.md) (soins, actions avancées du monastère), [042](../specs/042-unites.md) (recruter au village et au monastère) |
+| Recruter une unité (type de site), acheter des soins, des actions avancées, des sorts | p. 8 *Interacting with Locals*, 4.a à 4.d | [041](../specs/041-villages-et-monasteres.md) (soins, actions avancées du monastère), [042](../specs/042-unites.md) (recruter au village et au monastère) ; [#201](../specs/issue-201-joueur-heuristique.md) (but de recrutement du joueur heuristique, avenant 1) |
 | Interaction dans une cité, par couleur de cité | p. 8 *Interacting with Locals*, 3.a et 4.e | [062](../specs/062-cites.md) |
 | Réputation perdue (assaut, monastère brûlé) ou gagnée (ennemis errants) | p. 8 *Combat with Enemies*, 1.a et 1.c ; p. 10 *Combat Outcomes*, 2.a | [040](../specs/040-interaction-et-reputation.md) (ennemis errants, Menace, Nobles manières), [041](../specs/041-villages-et-monasteres.md) (monastère incendié), [043](../specs/043-sites-fortifies.md) (assaut) |
 | Offres d'actions avancées et de sorts : renouvellement | p. 4, 2.d et 2.e ; p. 5 *"Gain" Effects*, 3 | [050](../specs/050-offres-et-cartes-gagnees.md) |

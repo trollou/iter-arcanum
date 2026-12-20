@@ -214,7 +214,7 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
   de l'ADR 0005 ; dans arcanum-players, seule crate qui s'en sert) et validés par un test. `ron` y devient une dépendance
   (déjà dans l'espace de travail, pour arcanum-core).
   Aucun poids en constante dans le code (Mathieu, 2026-12-17). Structure :
-  - `planner` : `horizon` (`Some(n)` ou `None`), `beam_width`, `max_nodes`, `noise` ;
+  - `planner` : `horizon` (`Some(n)` ou `None`), `beam_width`, `combat_beam_width` (avenant 1, fil 5 : places réservées aux suites en combat), `max_nodes`, `noise` ;
   - `note` : un poids par terme du tableau (`reach`, portée de la proximité, en points de déplacement), les valeurs des cartes par catégorie et leurs surcharges (`DeedCard` →
     valeur), la valeur d'une compétence et ses surcharges, le facteur d'une unité blessée, la main de référence du duel ;
   - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`,
@@ -776,6 +776,47 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
   l'indice choisit le déplacement, et le héros va et vient jusqu'au plafond de décisions. Défaut antérieur à l'avenant :
   l'élimination des doublons change seulement le cours de la partie, qui y arrive. Corrigé par D9 (pas du
   tour, issue #327) : la graine 19 finit (137 décisions), les 99 autres parties sont inchangées.
+
+### Notes d'implémentation (fil 5, buts, 2026-12-20)
+
+- **Paramètres** : `note(view, &AiParams)` et `turn_end_note` prennent tous les paramètres (la section `goals` est
+  hors de `note`). `Site` et `BasicColor` dérivent `Ord` (clés de `site_rewards`). `runner_up` ou `deck_share` hors de
+  `[0, 1]` : `AiParamsError::OutOfRange`.
+- **Chaque cité est un but** (C38) : la meilleure cité ne l'emporte plus seule, la deuxième compte pour `runner_up`.
+- **Estimations** (`estimate.rs`) : une carte non-Blessure compte au moins 1 d'attaque, de parade et d'Influence (jouée
+  de côté, MKUE p. 4) ; une invocation (Orques invocateurs) compte 0 d'attaque. Les capacités Vif et Brutal sont ignorées
+  comme les résistances.
+- **Sites** : les défenseurs face cachée d'une forteresse ou d'une tour de mage valent d'après les jetons inconnus de leur
+  couleur, comme un site d'aventure (D7) ; une ruine face cachée ne dit pas ses ennemis et ne compte pas ; un site
+  d'aventure à Bouclier est conquis. Recrutement : la cité conquise est celle dont le héros est le Seigneur ; aucun but
+  de recrutement sur la Réputation X (pas d'interaction).
+- **C40 et le planificateur** (lecture du fil 5, à valider par Mathieu) : Normal ne combattait pas les Rôdeurs voisins,
+  pour deux raisons étrangères aux buts. 1. Un combat fini reste dans la vue jusqu'à la fin du tour : la fin du tour
+  après une victoire prenait `frontier.combat` (−4) comme une frontière « en plein combat » ; corrigé (combat en cours =
+  non fini). 2. La note d'un combat ne monte qu'à sa résolution (Gloire, Blessures évitées) ; triées avec les autres, les
+  suites en combat sortaient du faisceau avant. Elles ont maintenant leurs places, **`planner.combat_beam_width`** en
+  plus des `beam_width` autres (64 pour Normal, 1 pour Facile) : 16 et 32 ne suffisaient pas sur C40. Paramètre ajouté
+  à la spec par ce fil. Une autre piste, valoir les points de combat en cours selon leur effet, n'a pas suffi au premier
+  essai.
+- **Tests existants touchés** : C16 (la cité y reste le seul but : sans exploration, ennemis ni offre d'unités, sinon un
+  autre but plus grand ne laisse à la cité que `runner_up`) ; C40 a pris une main qui gagne sans Blessure (la première ne
+  gagnait qu'avec deux Blessures, que Normal refusait à juste titre).
+- **Réglage** (Conquête en solitaire, Normal, 20 parties) : `combat` et `recruitment` à 0,25, 0,5 ou 0,9, `runner_up`
+  0,25 ou 0,5, `exploration` 2, 4 ou 6 : les valeurs de départ (0,5, 0,5, 0,25, 4) restent les meilleures (Gloire 10 à 11,
+  écart type 6). Facile garde la même section, non réglée (D6 : après Normal).
+- **Boucle des Herboristes** (A5) : en Conquête totale à 4 sièges Normal, graine 3, un siège redresse sans fin ses deux
+  Herboristes l'un par l'autre (vue identique toutes les deux décisions) au lieu de finir son tour. Écarter une suite
+  revenue à l'état de départ n'y change rien : issue #328, à traiter avant la fin de la spec.
+- **Mesures** (release, machine à 4 cœurs ; A6 en `--threads 1` sur Conquête en solitaire) :
+
+| Critère | Cible | Fil 3 | Fil 5 | Statut |
+|---|---|---|---|---|
+| A1 Facile contre le hasard, Conquête éclair, 50 parties par siège | ≥ 90 % | 80 % | 73 % (78 % et 68 %) | manqué (Facile non réglé) |
+| A2 Normal contre Facile, Conquête éclair, 50 parties par siège | ≥ 65 % | 90 % | 99 % (100 % et 98 %) | atteint |
+| A3 Conquête en solitaire, Gloire moyenne, 50 parties | Facile ≥ 8, Normal ≥ 20 | 0,4 et 2,2 | Facile 0,3, Normal 8,1 (2,4 ennemis vaincus, 1,7 unité par partie) | manqué |
+| A4 Coopération éclair, deux Normal, 20 parties | Gloire ≥ 15 par siège | 2,2 et 2,5 | 6,0 et 6,4 ; réussite 0 % | manqué |
+| A5 `--scenario all`, 5 parties par configuration | aucune anomalie | aucune | Facile : aucune. Normal, scénario par scénario : aucune, sauf Conquête totale à 4, graine 3, qui ne finit pas (issue #328) | manqué (Normal) |
+| A6 Temps de réflexion de Normal | p99 ≤ 250 ms, pire ≤ 1 s | 406 ms, 1,7 s | p99 255 ms, pire 0,85 s (Conquête en solitaire) ; Conquête éclair p99 237 à 272 ms, pire 1,2 s (4 parties en parallèle) | presque (p99 +2 %) |
 
 ## Questions ouvertes
 
