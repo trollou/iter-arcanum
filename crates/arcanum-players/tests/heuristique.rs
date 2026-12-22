@@ -1298,6 +1298,34 @@ fn readying_an_identical_unit_is_forbidden() {
     }));
 }
 
+// C62 — Spec #201 (D10, complété) : l'une des jumelles liée par Loyauté sans faille, redresser l'unité
+// liée reste permis (elle suit le héros là où les autres n'entrent pas), l'inverse non : sinon les
+// deux Herboristes se redressaient encore sans fin.
+#[test]
+fn a_bonded_twin_is_readied_but_does_not_ready() {
+    let state = tired_herbalist();
+    let legal = legal_actions(&state, SOLO);
+    let index = legal.iter().position(readies).expect("redressement légal");
+    let Action::ActivateUnit {
+        unit,
+        target: Some(target),
+        ..
+    } = legal[index]
+    else {
+        panic!("{:?}", legal[index]);
+    };
+    let forbidden = |bonded: UnitCard| {
+        let mut view = view(&state, SOLO);
+        view.bonds_unit = Some(bonded);
+        match rule(&view, &legal, &normal()) {
+            Ruling::Plan { forbidden } => forbidden.contains(&index),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(forbidden(unit));
+    assert!(!forbidden(target));
+}
+
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
 #[test]
 fn single_choice_is_played_without_simulation() {
