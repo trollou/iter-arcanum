@@ -7,9 +7,9 @@
 use std::collections::BTreeMap;
 
 use arcanum_core::{
-    AttackKind, CardId, DeedCard, Effect, Efficiency, Element, Enemy, EnemyAbility, EnemyAttack,
-    EnemyColor, PlayerView, Resistance, Site, SkillState, TimeOfDay, attack_efficiency,
-    block_efficiency,
+    AttackKind, BasicEffect, CardId, DeedCard, Effect, Efficiency, Element, Enemy, EnemyAbility,
+    EnemyAttack, EnemyColor, PlayerView, Resistance, Site, SkillState, TimeOfDay,
+    attack_efficiency, block_efficiency,
 };
 
 /// Tolérance des comparaisons : une main type additionne des moyennes.
@@ -95,41 +95,494 @@ pub struct Resources {
     /// Main type : le nombre de sources, chacune la moyenne de `cards`.
     typical: Option<usize>,
     /// Le mana du tour : autant d'effets qui en demandent.
-    mana: u32,
+    mana: f64,
     units: Vec<Powers>,
     /// Les options des compétences prêtes, de jour puis de nuit.
     skills: Vec<(Powers, Powers)>,
 }
 
-impl Resources {
-    /// La main réelle, pour un combat de ce tour.
-    pub fn real(_view: &PlayerView) -> Resources {
-        Resources::none()
+impl Powers {
+    fn of_effect(effect: Effect) -> Powers {
+        let mut powers = Powers::default();
+        match effect.resolved() {
+            Effect::Attack {
+                amount,
+                element,
+                kind,
+            } => {
+                let (amount, element) = (f64::from(amount), element as usize);
+                powers.attack[element] = amount;
+                if kind != AttackKind::Melee {
+                    powers.ranged[element] = amount;
+                }
+                if kind == AttackKind::Siege {
+                    powers.siege[element] = amount;
+                }
+            }
+            Effect::Block { amount, element }
+            | Effect::BlockPerEnemy {
+                amount, element, ..
+            } => {
+                powers.block[element as usize] = f64::from(amount);
+            }
+            Effect::IceBlockPerAbility(amount) => {
+                powers.block[Element::Ice as usize] = f64::from(amount);
+            }
+            Effect::SwiftBlock(amount) => {
+                powers.block[Element::Physical as usize] = f64::from(amount);
+            }
+            _ => {}
+        }
+        powers
     }
 
-    /// La main type d'un tour à venir.
-    pub fn typical(_view: &PlayerView) -> Resources {
-        Resources::none()
+    /// Jouée de côté : 1 d'attaque ou de parade physique, jamais à distance (MKUE p. 9, 3.b).
+    fn sideways() -> Powers {
+        let mut powers = Powers::default();
+        powers.attack[Element::Physical as usize] = 1.0;
+        powers.block[Element::Physical as usize] = 1.0;
+        powers
     }
 
-    fn none() -> Resources {
-        Resources {
-            cards: Vec::new(),
-            typical: None,
-            mana: 0,
-            units: Vec::new(),
-            skills: Vec::new(),
+    /// Le plus grand de chaque valeur : une seule option se jouera.
+    fn best(self, other: Powers) -> Powers {
+        let max = |a: ByElement, b: ByElement| std::array::from_fn(|i| a[i].max(b[i]));
+        Powers {
+            attack: max(self.attack, other.attack),
+            ranged: max(self.ranged, other.ranged),
+            siege: max(self.siege, other.siege),
+            block: max(self.block, other.block),
         }
     }
+
+    fn of_effects(effects: impl Iterator<Item = Effect>) -> Powers {
+        effects
+            .map(Powers::of_effect)
+            .fold(Powers::default(), Powers::best)
+    }
+
+    /// Une carte sans mana, puis avec un mana. Un sort demande un mana dès son effet de base ;
+    /// une Blessure ne donne rien.
+    fn of_card(card: CardId) -> (Powers, Powers) {
+        let deed = card.card();
+        if deed.is_wound() {
+            return Default::default();
+        }
+        let sideways = Powers::sideways();
+        let Some(definition) = deed.definition() else {
+            return (sideways, sideways);
+        };
+        let effects = |effect: BasicEffect| {
+            Powers::of_effects((0..=u8::MAX).map_while(move |option| effect.option(option)))
+        };
+        let basic = effects(definition.basic).best(sideways);
+        if matches!(deed, DeedCard::Spell(_)) {
+            (sideways, basic)
+        } else {
+            (basic, effects(definition.strong).best(basic))
+        }
+    }
+}
+
+/// Ce que vaut une source contre un groupe d'ennemis, résistances et efficacité comprises.
+#[derive(Clone, Copy, Debug, Default)]
+struct Source {
+    attack: f64,
+    ranged: f64,
+    siege: f64,
+    /// Contre une attaque de chaque élément.
+    block: ByElement,
+}
+
+impl Source {
+    /// Les valeurs de `powers`, chaque élément de `resisted` divisé par deux en attaque.
+    fn new(powers: &Powers, resisted: [bool; 4]) -> Source {
+        let attack = |points: &ByElement| {
+            points
+                .iter()
+                .zip(resisted)
+                .map(|(&amount, resisted)| if resisted { amount / 2.0 } else { amount })
+                .fold(0.0, f64::max)
+        };
+        Source {
+            attack: attack(&powers.attack),
+            ranged: attack(&powers.ranged),
+            siege: attack(&powers.siege),
+            block: Element::ALL.map(|incoming| {
+                Element::ALL
+                    .iter()
+                    .map(|&element| {
+                        let amount = powers.block[element as usize];
+                        match block_efficiency(incoming, element) {
+                            Efficiency::Full => amount,
+                            Efficiency::Halved => amount / 2.0,
+                        }
+                    })
+                    .fold(0.0, f64::max)
+            }),
+        }
+    }
+
+    /// `self + share × other`.
+    fn plus(self, other: Source, share: f64) -> Source {
+        Source {
+            attack: self.attack + share * other.attack,
+            ranged: self.ranged + share * other.ranged,
+            siege: self.siege + share * other.siege,
+            block: std::array::from_fn(|i| self.block[i] + share * other.block[i]),
+        }
+    }
+
+    /// Ce que le mana ajoute à la meilleure attaque ou à la meilleure parade.
+    fn largest(&self) -> f64 {
+        self.block.into_iter().fold(self.attack, f64::max)
+    }
+}
+
+impl Resources {
+    /// La main réelle, pour un combat de ce tour.
+    pub fn real(view: &PlayerView) -> Resources {
+        let dice = if view.source_dice_forbidden {
+            0
+        } else {
+            view.dice_limit.saturating_sub(view.dice_taken.len())
+        };
+        let mana = dice + view.mana_tokens.len();
+        Resources::of(view, &view.hand, None, mana)
+    }
+
+    /// La main type d'un tour à venir : `hand_limit` fois la carte moyenne de la main et de la
+    /// pioche ; pioche vide, de toutes ses cartes (la manche suivante). Un dé de la Source : les
+    /// jetons de ce tour auront disparu.
+    pub fn typical(view: &PlayerView) -> Resources {
+        let cards = typical_cards(view);
+        let count = view.hand_limit.min(cards.len());
+        Resources::of(view, &cards, Some(count), 1)
+    }
+
+    fn of(view: &PlayerView, cards: &[CardId], typical: Option<usize>, mana: usize) -> Resources {
+        let units = view
+            .units
+            .iter()
+            .filter(|unit| unit.ready && !unit.is_wounded())
+            .map(|unit| {
+                let abilities = &unit.card.unit.definition().abilities;
+                Powers::of_effects(
+                    abilities
+                        .iter()
+                        .flat_map(|ability| ability.options())
+                        .map(|option| option.effect),
+                )
+            });
+        let skills = view
+            .skills
+            .iter()
+            .filter(|skill| skill.state == SkillState::Ready)
+            .map(|skill| {
+                let options = skill.skill.definition().options();
+                let at = |time| Powers::of_effects(options.iter().map(|o| o.effect(time)));
+                (at(TimeOfDay::Day), at(TimeOfDay::Night))
+            });
+        Resources {
+            cards: cards.iter().copied().map(Powers::of_card).collect(),
+            typical,
+            mana: mana as f64 + f64::from(view.inventory.total()),
+            units: units.collect(),
+            skills: skills.collect(),
+        }
+    }
+
+    /// Les sources contre un groupe d'ennemis : le mana va aux cartes où il gagne le plus.
+    fn sources(&self, foes: &[Foe], rules: FightRules) -> Vec<Source> {
+        let resistances = || foes.iter().map(|foe| foe.resistances.as_slice());
+        let resisted = Element::ALL
+            .map(|element| attack_efficiency(element, resistances()) == Efficiency::Halved);
+        // Chaque carte sans mana, et ce que le mana lui ajoute.
+        let mut cards: Vec<(Source, Source)> = self
+            .cards
+            .iter()
+            .map(|(free, powered)| {
+                let free = Source::new(free, resisted);
+                (free, Source::new(powered, resisted).plus(free, -1.0))
+            })
+            .collect();
+        let mut sources: Vec<Source> = match self.typical {
+            None => {
+                cards.sort_by(|a, b| b.1.largest().total_cmp(&a.1.largest()));
+                cards
+                    .iter()
+                    .enumerate()
+                    .map(|(index, (free, gain))| {
+                        let powered = (index as f64) < self.mana;
+                        free.plus(*gain, if powered { 1.0 } else { 0.0 })
+                    })
+                    .collect()
+            }
+            Some(count) => {
+                let each = 1.0 / cards.len().max(1) as f64;
+                let share = (self.mana / count.max(1) as f64).min(1.0);
+                let average = cards.iter().fold(Source::default(), |sum, (free, gain)| {
+                    sum.plus(*free, each).plus(*gain, each * share)
+                });
+                vec![average; count]
+            }
+        };
+        if rules.units {
+            sources.extend(self.units.iter().map(|unit| Source::new(unit, resisted)));
+        }
+        sources.extend(self.skills.iter().map(|(day, night)| {
+            let powers = match rules.time {
+                TimeOfDay::Day => day,
+                TimeOfDay::Night => night,
+            };
+            Source::new(powers, resisted)
+        }));
+        sources
+    }
+}
+
+/// Les cartes dont la main type est la moyenne.
+pub(super) fn typical_cards(view: &PlayerView) -> Vec<CardId> {
+    let mut cards = view.hand.clone();
+    if view.deck_cards.is_empty() {
+        cards.extend(&view.discard);
+        cards.extend(view.play_area.iter().map(|played| played.card));
+    } else {
+        cards.extend(&view.deck_cards);
+    }
+    cards
+}
+
+impl Foe {
+    /// Un ennemi ; s'il invoque, il attaque de `summoned`.
+    fn new(enemy: Enemy, summoned: f64) -> Foe {
+        let definition = enemy.definition();
+        Foe {
+            armor: f64::from(definition.armor),
+            attack: attack_value(definition.attack).unwrap_or(summoned),
+            element: definition.attack.element().unwrap_or(Element::Physical),
+            abilities: definition.abilities.clone(),
+            resistances: definition.resistances.clone(),
+            fame: f64::from(definition.fame),
+        }
+    }
+
+    fn has(&self, ability: EnemyAbility) -> bool {
+        self.abilities.contains(&ability)
+    }
+
+    /// La parade qui l'arrête ; double contre Vif (MKUE p. 9, *Block Phase* 6.a).
+    fn block_needed(&self) -> f64 {
+        if self.has(EnemyAbility::Swift) {
+            2.0 * self.attack
+        } else {
+            self.attack
+        }
+    }
+
+    /// Les Blessures du héros s'il n'est pas paré : son attaque, double si Brutal, par tranche
+    /// d'armure ; Toxique, chacune compte double (MKUE p. 9, *Assign Damage* ; p. 24).
+    fn wounds(&self, armor: f64) -> f64 {
+        let brutal = if self.has(EnemyAbility::Brutal) {
+            2.0
+        } else {
+            1.0
+        };
+        let wounds = (brutal * self.attack / armor.max(1.0) - EPSILON)
+            .ceil()
+            .max(0.0);
+        if self.has(EnemyAbility::Poison) {
+            2.0 * wounds
+        } else {
+            wounds
+        }
+    }
+}
+
+/// L'attaque imprimée ; `None` pour une invocation.
+fn attack_value(attack: EnemyAttack) -> Option<f64> {
+    match attack {
+        EnemyAttack::Physical(value)
+        | EnemyAttack::Fire(value)
+        | EnemyAttack::Ice(value)
+        | EnemyAttack::ColdFire(value) => Some(f64::from(value)),
+        EnemyAttack::Summon => None,
+    }
+}
+
+/// Les jetons de `color` encore inconnus (D7), avec leur nombre : les définitions, moins les jetons
+/// défaussés et ceux visibles sur le plateau de jeu.
+fn unknown(view: &PlayerView, color: EnemyColor) -> Vec<(Enemy, usize)> {
+    let seen = |enemy: Enemy| {
+        view.enemy_discards
+            .get(&color)
+            .into_iter()
+            .flatten()
+            .chain(view.enemy_tokens.values().flatten())
+            .filter(|token| token.enemy() == enemy)
+            .count()
+    };
+    Enemy::ALL
+        .into_iter()
+        .filter(|enemy| enemy.definition().color == color)
+        .map(|enemy| {
+            let left = usize::from(enemy.definition().count).saturating_sub(seen(enemy));
+            (enemy, left)
+        })
+        .filter(|&(_, left)| left > 0)
+        .collect()
+}
+
+/// Les groupes d'ennemis possibles et leur poids : `known`, plus un tirage sans remise par couleur
+/// de `hidden`. Vide si une couleur n'a plus de jeton inconnu.
+pub(super) fn draws(
+    view: &PlayerView,
+    known: &[Enemy],
+    hidden: &[EnemyColor],
+) -> Vec<(f64, Vec<Foe>)> {
+    // Un groupe trié par tirage : les ordres d'une même paire se confondent.
+    let mut groups: BTreeMap<Vec<Enemy>, f64> = BTreeMap::from([(Vec::new(), 1.0)]);
+    for &color in hidden {
+        let left = unknown(view, color);
+        let mut next = BTreeMap::new();
+        for (group, weight) in &groups {
+            for &(enemy, count) in &left {
+                let drawn = group.iter().filter(|&&other| other == enemy).count();
+                if count > drawn {
+                    let mut group = group.clone();
+                    group.push(enemy);
+                    group.sort_unstable();
+                    *next.entry(group).or_insert(0.0) += weight * (count - drawn) as f64;
+                }
+            }
+        }
+        groups = next;
+    }
+    let brown = unknown(view, EnemyColor::Brown);
+    let total: usize = brown.iter().map(|&(_, count)| count).sum();
+    let summoned = brown
+        .iter()
+        .filter_map(|&(enemy, count)| Some(attack_value(enemy.definition().attack)? * count as f64))
+        .sum::<f64>()
+        / total.max(1) as f64;
+    groups
+        .into_iter()
+        .map(|(group, weight)| {
+            let foes = known.iter().copied().chain(group);
+            (
+                weight,
+                foes.map(|enemy| Foe::new(enemy, summoned)).collect(),
+            )
+        })
+        .collect()
 }
 
 /// L'issue du combat contre les tirages possibles, chacun avec son poids : la moyenne des issues,
 /// pas l'issue d'un ennemi moyen.
 pub fn outlook(
-    _resources: &Resources,
-    _draws: &[(f64, Vec<Foe>)],
-    _rules: FightRules,
-    _stakes: &Stakes,
+    resources: &Resources,
+    draws: &[(f64, Vec<Foe>)],
+    rules: FightRules,
+    stakes: &Stakes,
 ) -> Outlook {
-    Outlook::default()
+    let total: f64 = draws.iter().map(|(weight, _)| weight).sum();
+    if total <= 0.0 {
+        return Outlook::default();
+    }
+    draws
+        .iter()
+        .fold(Outlook::default(), |sum, (weight, foes)| {
+            let outcome = best_plan(&resources.sources(foes, rules), foes, rules, stakes);
+            let share = weight / total;
+            Outlook {
+                victory: sum.victory + share * outcome.victory,
+                wounds: sum.wounds + share * outcome.wounds,
+                value: sum.value + share * outcome.value,
+            }
+        })
+}
+
+/// Le meilleur plan en valeur : vaincre à distance, ou parer un ensemble d'ennemis puis attaquer.
+fn best_plan(sources: &[Source], foes: &[Foe], rules: FightRules, stakes: &Stakes) -> Outlook {
+    let armor: f64 = foes.iter().map(|foe| foe.armor).sum();
+    let prize = stakes.reward + foes.iter().map(|foe| foe.fame).sum::<f64>();
+    if ranged_total(sources, foes, rules) + EPSILON >= armor {
+        return Outlook {
+            victory: 1.0,
+            wounds: 0.0,
+            value: prize,
+        };
+    }
+    let all = (1u32 << foes.len()) - 1;
+    let sets: Vec<u32> = if foes.len() <= MAX_BLOCK_SETS {
+        (0..=all).collect()
+    } else {
+        vec![0, all]
+    };
+    sets.into_iter()
+        .filter_map(|blocked| {
+            let attack = attack_after_blocks(sources, foes, blocked)?;
+            let hits = |index: usize| blocked & (1 << index) == 0;
+            let mut wounds = 0.0;
+            let mut paralyzed = false;
+            for (_, foe) in foes.iter().enumerate().filter(|&(index, _)| hits(index)) {
+                let taken = foe.wounds(stakes.armor);
+                wounds += taken;
+                paralyzed |= taken > 0.0 && foe.has(EnemyAbility::Paralyze);
+            }
+            let won = !paralyzed && attack + EPSILON >= armor;
+            Some(Outlook {
+                victory: if won { 1.0 } else { 0.0 },
+                wounds,
+                value: if won { prize } else { 0.0 } - wounds * stakes.wound,
+            })
+        })
+        .max_by(|a, b| a.value.total_cmp(&b.value))
+        .unwrap_or_default()
+}
+
+/// Les points de la phase d'attaque à distance : contre un fortifié, seulement de siège ; contre un
+/// doublement fortifié, aucun (MKUE p. 9, 3.a).
+fn ranged_total(sources: &[Source], foes: &[Foe], rules: FightRules) -> f64 {
+    let walls = foes
+        .iter()
+        .map(|foe| u8::from(rules.fortified) + u8::from(foe.has(EnemyAbility::Fortified)))
+        .max()
+        .unwrap_or(0);
+    match walls {
+        0 => sources.iter().map(|source| source.ranged).sum(),
+        1 => sources.iter().map(|source| source.siege).sum(),
+        _ => 0.0,
+    }
+}
+
+/// L'attaque des sources qui restent une fois parés les ennemis de `blocked` ; `None` si les
+/// parades n'y suffisent pas. Chaque parade prend les sources qui parent mieux qu'elles n'attaquent.
+fn attack_after_blocks(sources: &[Source], foes: &[Foe], blocked: u32) -> Option<f64> {
+    let mut left = sources.to_vec();
+    for (index, foe) in foes.iter().enumerate() {
+        if blocked & (1 << index) == 0 {
+            continue;
+        }
+        let block = |source: &Source| source.block[foe.element as usize];
+        // Les meilleures parades relatives à la fin : `pop` les prend d'abord.
+        left.sort_by(|a, b| {
+            let relative = |source: &Source| block(source) - source.attack;
+            relative(a)
+                .total_cmp(&relative(b))
+                .then(block(a).total_cmp(&block(b)))
+        });
+        let mut needed = foe.block_needed();
+        let mut spared = Vec::new();
+        while needed > EPSILON {
+            let source = left.pop()?;
+            if block(&source) > 0.0 {
+                needed -= block(&source);
+            } else {
+                spared.push(source);
+            }
+        }
+        left.extend(spared);
+    }
+    Some(left.iter().map(|source| source.attack).sum())
 }
