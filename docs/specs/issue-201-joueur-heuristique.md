@@ -835,6 +835,45 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
 | A5 `--scenario all`, 5 parties par configuration | aucune anomalie | aucune | Facile : aucune. Normal, scénario par scénario : aucune, sauf Conquête totale à 4, graine 3, corrigée depuis (D10 : graines 1 à 5 sans anomalie) | atteint |
 | A6 Temps de réflexion de Normal | p99 ≤ 250 ms, pire ≤ 1 s | 406 ms, 1,7 s | p99 255 ms, pire 0,85 s (Conquête en solitaire) ; Conquête éclair p99 237 à 272 ms, pire 1,2 s (4 parties en parallèle) | presque (p99 +2 %) |
 
+### Diagnostic de la Gloire de Normal (2026-12-22)
+
+Pourquoi A3 plafonne à 8,1 (cible 20). Mesures sur les 50 parties de Conquête en solitaire (graines 1 à 50, paramètres
+embarqués, commit 0a6dc39) : traces de l'arène, et deux oracles de la branche `maquette/201-diagnostic-gloire`
+(`examples/diag_combats.rs`, `examples/diag_sites.rs`, scripts `examples/diag/`). Ce diagnostic ne change ni les poids
+ni le comportement.
+
+- **Gloire par manche** : 1,4, 1,6, 2,1, 0,9, 1,5 et 0,6 (manches 1 à 6). Aucune cité conquise en 50 parties ;
+  niveau final 1 à 5, le plus souvent 2 ou 3.
+- **Tours sans progrès** : 52 % des tours (874 sur 1 679) ne bougent pas le héros, sans combat ni interaction ; 38 %,
+  27 % et 38 % aux manches 1 à 3, puis 64 %, 68 % et 73 %. La main n'y est pas en cause (4,7 cartes hors Blessures au
+  début de ces tours, contre 4,9 sinon). La Gloire suit : les trois parties à 20 de Gloire ou plus ont 2 à 4 tours sur
+  place, celles à 0 en ont 21 à 33.
+- **Le héros campe sur des sites d'aventure** : 55 % de ces tours (484, soit 29 % de tous les tours, dans 47 parties) se
+  passent sur un site d'aventure où il peut entrer et n'entre pas. L'oracle qui triche (il tire les ennemis du site et
+  joue le combat avec un faisceau de 32, 512 en combat, 40 000 coups) ne gagne que 6 de ces 82 sites avec au plus une
+  Blessure (12 avec deux) : refuser d'entrer est juste. Le défaut est le but : la force estimée est celle de la
+  manche (main plus `deck_share` de la pioche), sans résistances, capacités ni règles du site (donjon : sans unités, de
+  nuit), et rien ne coûte de rester sur place. Le but attire le héros sur un site que le planificateur, qui voit le
+  vrai tour, refuse ensuite ; il y reste. Sonde : rendre l'entrée positive par `frontier.enemies` fait entrer à
+  l'aveugle (Gloire 6,7 et 8,1, score −26 et −37 contre +15) : ce n'est pas le levier.
+- **Combats d'ennemis errants refusés** : 104 ennemis voisins jamais défiés de tout le tour ; l'oracle en gagne 41 avec
+  au plus une Blessure, soit au plus 2,7 de Gloire par partie s'il les prenait chacun une fois. Le planificateur de Normal,
+  forcé de défier et avec tout son budget pour ce combat, en gagne 63 % : la victoire est à sa portée, mais dans le
+  vrai choix le budget se partage entre tous les premiers coups et le défi perd.
+- **Biais connu** (issue #328) : sans carte jouée, `Candidate::settled` ne compte pas la défausse de fin de tour d'une
+  suite écartée (0,1 pour les coups gratuits) ; sans effet visible sur ces mesures.
+
+Ce que chaque piste peut rapporter, d'après ces mesures (estimations, pas des mesures) :
+
+| Piste | Ce qu'elle corrige | Gain estimé |
+|---|---|---|
+| 3 Mieux estimer les combats | le camp sur les sites (force du tour, résistances, capacités, règles des sites) et les ennemis errants refusés | rendre une partie des 10 tours sur place par partie, à 0,5 de Gloire par tour actif, plus au plus 2,7 : de 3 à 7 |
+| 2 Régler les poids automatiquement | aucun des deux défauts, qui sont de structure ; écart type 6, il faut environ 150 parties par essai pour voir +2 | faible avant la piste 3 |
+| 4 Préparer le tour suivant | garder des cartes pour un site ou une cité ; aucune cité n'est conquise, le héros finit au niveau 2 ou 3 | incertain, gros chantier |
+
+Recommandation : la piste 3, en commençant par les sites d'aventure, puis mesurer de nouveau avant de choisir entre la
+piste 4 et une cible révisée : 20 suppose de conquérir une cité, hors de portée d'un héros de niveau 2 ou 3.
+
 ## Questions ouvertes
 
 Aucune.
