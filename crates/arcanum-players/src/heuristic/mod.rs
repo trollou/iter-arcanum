@@ -2,12 +2,14 @@
 //! simulateur scellé (ADR 0011), jamais l'état de la partie.
 
 mod estimate;
+mod fight;
 mod goals;
 mod note;
 mod params;
 mod plan;
 mod rules;
 
+pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook};
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,

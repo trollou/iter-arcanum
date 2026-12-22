@@ -11,7 +11,8 @@ use arcanum_core::{
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{
-    AiParams, AiParamsError, Ruling, frontier_value, note, plan, rule, turn_end_note,
+    AiParams, AiParamsError, FightRules, Foe, Outlook, Resources, Ruling, Stakes, frontier_value,
+    note, outlook, plan, rule, turn_end_note,
 };
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
@@ -382,6 +383,175 @@ fn duel_opportunity_follows_outcome_fame() {
     assert!(with(level + 1, 10, 1, next) > with(level + 1, 10, 5, next));
     assert!(with(level + 1, 10, 1, next) > with(level + 1, 10, 1, far));
     assert_eq!(with(level, 2, 1, next), with(level, 2, 1, far));
+}
+
+// --- Issue d'un combat (avenant 2) ---
+
+/// La vue d'un héros d'armure 2, main `hand`, sans mana ce tour ni compétence.
+fn fighter(hand: &[CardId]) -> PlayerView {
+    let mut view = view(&arena(PLAIN_W, hand, &[]), SOLO);
+    view.source_dice_forbidden = true;
+    view
+}
+
+/// Le même, avec un dé de la Source à prendre.
+fn powered(hand: &[CardId]) -> PlayerView {
+    let mut view = fighter(hand);
+    view.source_dice_forbidden = false;
+    view
+}
+
+/// Un ennemi physique sans capacité, de Gloire 4.
+fn plain_foe(armor: f64, attack: f64) -> Foe {
+    Foe {
+        armor,
+        attack,
+        element: arcanum_core::Element::Physical,
+        abilities: Vec::new(),
+        resistances: Vec::new(),
+        fame: 4.0,
+    }
+}
+
+fn able_foe(armor: f64, attack: f64, ability: arcanum_core::EnemyAbility) -> Foe {
+    Foe {
+        abilities: vec![ability],
+        ..plain_foe(armor, attack)
+    }
+}
+
+/// Blessures à 1 : une victoire blessée vaut mieux que de tout parer.
+const STAKES: Stakes = Stakes {
+    reward: 0.0,
+    wound: 1.0,
+    armor: 2.0,
+};
+
+/// L'issue contre cet ennemi, sur la case du site `site`.
+fn against_at(view: &PlayerView, foe: Foe, site: Option<arcanum_core::Site>) -> Outlook {
+    let rules = FightRules::at(site, view.time_of_day);
+    outlook(&Resources::real(view), &[(1.0, vec![foe])], rules, &STAKES)
+}
+
+fn against(view: &PlayerView, foe: Foe) -> Outlook {
+    against_at(view, foe, None)
+}
+
+fn rages(count: u16) -> Vec<CardId> {
+    (1..=count)
+        .map(|copy| card(BasicAction::Rage, copy))
+        .collect()
+}
+
+// C50 — MKUE p. 4 : une carte se joue une fois, en attaque ou en parade. Rage (Attaque 2 ou
+// Parade 2) contre armure 4 et attaque 4.
+#[test]
+fn a_card_attacks_or_blocks() {
+    let two = against(&fighter(&rages(2)), plain_foe(4.0, 4.0));
+    assert_eq!((two.victory, two.wounds, two.value), (1.0, 2.0, 2.0));
+    let four = against(&fighter(&rages(4)), plain_foe(4.0, 4.0));
+    assert_eq!((four.victory, four.wounds, four.value), (1.0, 0.0, 4.0));
+}
+
+// C51 — MKUE p. 9, *Ranged and Siege Attack Phase* 4.a : quatre Marches de côté contre la
+// Résistance physique ne font que 2 ; l'Attaque de feu 3 de Polyvalence au combat passe.
+#[test]
+fn resistance_halves_attacks() {
+    let resistant = || Foe {
+        resistances: vec![arcanum_core::Resistance::Physical],
+        ..plain_foe(3.0, 2.0)
+    };
+    let marches: Vec<CardId> = (1..=4).map(|copy| card(BasicAction::March, copy)).collect();
+    assert_eq!(against(&fighter(&marches), resistant()).victory, 0.0);
+    assert_eq!(
+        against(&fighter(&marches), plain_foe(3.0, 2.0)).victory,
+        1.0
+    );
+    let fire = powered(&[card(BasicAction::BattleVersatility, 1)]);
+    assert_eq!(against(&fire, resistant()).victory, 1.0);
+}
+
+// C52 — MKUE p. 9 et p. 24 : Vif double la parade nécessaire, Brutal les dégâts, Toxique le coût
+// des Blessures ; Paralysant ne laisse que la phase d'attaque à distance à qui ne pare pas.
+#[test]
+fn enemy_abilities_change_the_outcome() {
+    use arcanum_core::EnemyAbility::{Brutal, Paralyze, Poison, Swift};
+    let two = fighter(&rages(2));
+    assert_eq!(against(&two, plain_foe(2.0, 2.0)).wounds, 0.0);
+    let swift = against(&two, able_foe(2.0, 2.0, Swift));
+    assert_eq!((swift.victory, swift.wounds), (1.0, 1.0));
+
+    let one = fighter(&rages(1));
+    assert_eq!(against(&one, plain_foe(2.0, 2.0)).wounds, 1.0);
+    assert_eq!(against(&one, able_foe(2.0, 2.0, Brutal)).wounds, 2.0);
+    assert_eq!(against(&one, able_foe(2.0, 2.0, Poison)).wounds, 2.0);
+
+    assert_eq!(against(&one, able_foe(2.0, 2.0, Paralyze)).victory, 0.0);
+    let ranged = powered(&[card(BasicAction::Swiftness, 1)]);
+    let shot = against(&ranged, able_foe(3.0, 2.0, Paralyze));
+    assert_eq!((shot.victory, shot.wounds), (1.0, 0.0));
+}
+
+// C53 — MKUE p. 9, 3.a et p. 10, *Attack Phase* 1.a (D11) : un site fortifié ne limite que la phase
+// d'attaque à distance.
+#[test]
+fn fortified_limits_the_ranged_phase() {
+    use arcanum_core::{EnemyAbility::Fortified, Site};
+    let keep = Some(Site::Keep);
+    // Rapidité renforcée : Attaque à distance 3.
+    let ranged = powered(&[card(BasicAction::Swiftness, 1)]);
+    assert_eq!(against(&ranged, plain_foe(3.0, 2.0)).wounds, 0.0);
+    assert_eq!(against_at(&ranged, plain_foe(3.0, 2.0), keep).wounds, 1.0);
+    // Polyvalence au combat renforcée : Attaque de siège 2.
+    let siege = powered(&[card(BasicAction::BattleVersatility, 1)]);
+    let shot = against_at(&siege, plain_foe(2.0, 2.0), keep);
+    assert_eq!((shot.victory, shot.wounds), (1.0, 0.0));
+    // Sans siège : une Rage pare, l'autre attaque.
+    let melee = against_at(&fighter(&rages(2)), plain_foe(2.0, 2.0), keep);
+    assert_eq!((melee.victory, melee.wounds), (1.0, 0.0));
+    // Doublement fortifié : le siège ne dispense plus de parer.
+    let twice = against_at(&siege, able_foe(2.0, 2.0, Fortified), keep);
+    assert_eq!((twice.victory, twice.wounds), (1.0, 1.0));
+}
+
+// C54 — Cartes de site, donjon et tombeau : pas d'unités ; dans un antre, elles comptent.
+#[test]
+fn dungeon_rules_leave_units_out() {
+    use arcanum_core::Site;
+    let mut view = fighter(&[]);
+    view.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Peasants, 1))];
+    let victory = |site: Site| against_at(&view, plain_foe(2.0, 2.0), Some(site)).victory;
+    assert_eq!(victory(Site::MonsterDen), 1.0);
+    assert_eq!(victory(Site::Dungeon), 0.0);
+    assert_eq!(victory(Site::Tomb), 0.0);
+}
+
+// C55 — La moyenne des issues des tirages, pas l'issue de l'ennemi moyen (armure 5) : Attaque 5
+// contre armure 2 ou 8.
+#[test]
+fn outlook_averages_the_draws() {
+    let mut hand = rages(2);
+    hand.push(card(BasicAction::March, 1));
+    let view = fighter(&hand);
+    assert_eq!(against(&view, plain_foe(5.0, 0.0)).victory, 1.0);
+    let draws = [
+        (1.0, vec![plain_foe(2.0, 0.0)]),
+        (1.0, vec![plain_foe(8.0, 0.0)]),
+    ];
+    let rules = FightRules::at(None, view.time_of_day);
+    let outcome = outlook(&Resources::real(&view), &draws, rules, &STAKES);
+    assert_eq!((outcome.victory, outcome.value), (0.5, 2.0));
+}
+
+// C56 — MKUE p. 5 : un effet renforcé demande un mana ; le dé de la Source n'en renforce qu'un
+// (Rages : 4 + 2), un jeton de plus un deuxième.
+#[test]
+fn strong_effects_need_mana() {
+    let mut view = powered(&rages(2));
+    assert_eq!(against(&view, plain_foe(6.0, 0.0)).victory, 1.0);
+    assert_eq!(against(&view, plain_foe(8.0, 0.0)).victory, 0.0);
+    view.mana_tokens.push(ManaColor::Gold);
+    assert_eq!(against(&view, plain_foe(8.0, 0.0)).victory, 1.0);
 }
 
 // --- Terme « buts » (avenant 1) ---

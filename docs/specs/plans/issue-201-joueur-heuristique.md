@@ -52,7 +52,29 @@ Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section «
 | 23 | Fil 5 : sites cachés (jetons encore inconnus) | C42 | voir la spec | `heuristic/*.rs` | fil principal |
 | 24 | Fil 5 : recrutement | C43 à C45 | voir la spec | `heuristic/*.rs` | fil principal |
 | 25 | Fil 5 : réglage et mesures A1 à A6, docs (`architecture.md`, index par notion) | A1 à A6 | — | spec, docs | fil principal ; docs par un modèle moins cher |
-| 26 | Fil 6 : redressement entre jumelles (D10, issue #328) | C48, C49 | règle absente | `heuristic/rules.rs`, tests | fil principal |
+| 26 | Correctif : redressement entre jumelles (D10, issue #328) | C48, C49 | règle absente | `heuristic/rules.rs`, tests | fil principal |
+
+## Avenant 2 (fils 6 et 7)
+
+Opus effort medium, sur la même branche (spec, section « Avenant 2 »).
+
+| # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
+|---|---|---|---|---|---|
+| 27 | Fil 6 : issue d'un combat (`Outlook`, `Resources`, `Foe`, `FightRules`) | C50 à C56 | `outlook` rend toujours une issue nulle | `heuristic/fight.rs`, `tests/heuristique.rs` | fil principal (cas confiables à un modèle moins cher) |
+| 28 | Fil 6 : buts de combat à la main type, mémorisés pendant un choix ; `estimate.rs` réduit à l'Influence | C57, C58, C41 réécrit, C39 et C42 (mains) | l'estimation de la manche attire encore | `heuristic/goals.rs`, `estimate.rs`, `note.rs` | fil principal |
+| 29 | Fil 6 : entrée d'un site d'aventure à la main réelle, `site_rewards` de Normal | C59, C60 | l'entrée vaut `frontier.enemies` | `heuristic/plan.rs`, `goals.rs`, `content/ai/normal.ron` | fil principal |
+| 30 | Fil 6 : mesure intermédiaire de A3, A6 et A8, rapportée à Mathieu | A3, A6, A8 | — | spec | fil principal |
+| 31 | Fil 7 : seuil d'un combat contre des ennemis connus | C61 | voir la spec | `heuristic/plan.rs` | fil principal |
+| 32 | Fil 7 : réglage, mesures A1 à A6, A8, A9 (retour à Mathieu sur D12), docs | A1 à A9 | — | spec, docs | fil principal ; docs par un modèle moins cher |
+
+### Précisions de lecture (fil 6)
+
+- **Mana du tour** : main réelle, les dés encore permis ce tour, les cristaux et les jetons ; main type, combattue à un
+  tour à venir, un dé et les cristaux (les jetons disparaissent à la fin du tour).
+- **Sorts** : leur effet de base demande aussi un mana ; sans mana, un sort ne compte que de côté. Son effet renforcé, qui
+  en demande deux, ne compte pas.
+- **Élément d'une source** : la meilleure valeur après résistances et efficacité, élément par élément, contre les
+  ennemis du plan ; la main type fait la moyenne de ces valeurs, pas des valeurs imprimées.
 
 ## Précisions de lecture (fil 1)
 
