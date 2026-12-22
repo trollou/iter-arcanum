@@ -919,6 +919,56 @@ fn moves_capped_per_turn() {
     }
 }
 
+// C48 — Spec #201 (issue #328) : une suite écartée du faisceau vaut la fin du tour qu'il lui reste
+// à jouer, défausse obligée comprise (MKUE p. 11, *End of the Turn*) : sans carte jouée, deux
+// Herboristes ne se redressent pas sans fin l'un l'autre, le tour finit.
+#[test]
+fn readying_units_does_not_postpone_turn_end() {
+    let hand = [
+        card(BasicAction::Improvisation, 1),
+        card(BasicAction::Rage, 1),
+        card(BasicAction::Swiftness, 1),
+        card(BasicAction::Stamina, 1),
+        card(BasicAction::March, 1),
+    ];
+    let herbalists = [Unit::Herbalists, Unit::Herbalists];
+    let owned: Vec<UnitCard> = (1..=2)
+        .map(|copy| UnitCard::new(Unit::Herbalists, copy))
+        .collect();
+    let mut state = Fortified {
+        figure: PLAIN_SW,
+        hand: hand.to_vec(),
+        keep: None,
+        tower: None,
+        owned,
+        ..Fortified::default()
+    }
+    .state();
+    assert_eq!(view(&state, SOLO).units.len(), herbalists.len());
+    // Le premier Herboriste s'épuise à gagner un jeton vert (sa troisième capacité).
+    let tired = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
+        })
+        .expect("Herboriste prêt");
+    state = played_by_engine(&state, &tired).1;
+    let turn = view(&state, SOLO).turn;
+    let mut readied = 0;
+    for _ in 0..12 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &normal(), 1);
+        if matches!(action, Action::ActivateUnit { ability: 1, .. }) {
+            readied += 1;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    assert_ne!(view(&state, SOLO).turn, turn, "{readied} redressements");
+    assert!(readied <= 1, "{readied} redressements");
+}
+
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
 #[test]
 fn single_choice_is_played_without_simulation() {
