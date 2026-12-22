@@ -802,7 +802,7 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
   couleur, comme un site d'aventure (D7) ; une ruine face cachée ne dit pas ses ennemis et ne compte pas ; un site
   d'aventure à Bouclier est conquis. Recrutement : la cité conquise est celle dont le héros est le Seigneur ; aucun but
   de recrutement sur la Réputation X (pas d'interaction).
-- **C40 et le planificateur** (lecture du fil 5, à valider par Mathieu) : Normal ne combattait pas les Rôdeurs voisins,
+- **C40 et le planificateur** (lecture du fil 5, validée par Mathieu le 2026-12-22) : Normal ne combattait pas les Rôdeurs voisins,
   pour deux raisons étrangères aux buts. 1. Un combat fini reste dans la vue jusqu'à la fin du tour : la fin du tour
   après une victoire prenait `frontier.combat` (−4) comme une frontière « en plein combat » ; corrigé (combat en cours =
   non fini). 2. La note d'un combat ne monte qu'à sa résolution (Gloire, Blessures évitées) ; triées avec les autres, les
@@ -866,6 +866,6 @@ Aucune.
 - **D9 — Pas du tour** (2026-12-19, issue #327) : contre les allers-retours sans fin des déplacements gratuits, un champ
   de vue `turn_steps` et un plafond de 20 pas par tour pour le planificateur, plutôt qu'un compteur gardé par le joueur
   (une sauvegarde rechargée rejoue la même suite) ou un report au fil 5. Cas : C46, C47.
-- **D10 — Redressement entre jumelles** (2026-12-22, issue #328, à valider par Mathieu) : une règle écarte le redressement
+- **D10 — Redressement entre jumelles** (2026-12-22, issue #328, validé par Mathieu le 2026-12-22) : une règle écarte le redressement
   d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
   coups inutiles avant de s'arrêter. Cas : C48, C49.
