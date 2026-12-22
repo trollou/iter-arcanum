@@ -52,6 +52,7 @@ Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section «
 | 23 | Fil 5 : sites cachés (jetons encore inconnus) | C42 | voir la spec | `heuristic/*.rs` | fil principal |
 | 24 | Fil 5 : recrutement | C43 à C45 | voir la spec | `heuristic/*.rs` | fil principal |
 | 25 | Fil 5 : réglage et mesures A1 à A6, docs (`architecture.md`, index par notion) | A1 à A6 | — | spec, docs | fil principal ; docs par un modèle moins cher |
+| 26 | Fil 6 : redressement entre jumelles (D10, issue #328) | C48, C49 | règle absente | `heuristic/rules.rs`, tests | fil principal |
 
 ## Précisions de lecture (fil 1)
 

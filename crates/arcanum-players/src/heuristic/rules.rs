@@ -3,7 +3,7 @@
 
 use std::collections::HashMap;
 
-use arcanum_core::{Action, BasicColor, CardId, ManaColor, PlayerView, TimeOfDay};
+use arcanum_core::{Action, BasicColor, CardId, ManaColor, PlayerView, TimeOfDay, UnitCard};
 
 use super::note::card_value;
 use super::params::AiParams;
@@ -35,6 +35,7 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         propose_assault(view, legal, params, &mut forbidden),
         give_up_assault(view, legal, &mut forbidden),
         cap_moves(view, legal, &mut forbidden),
+        ready_twin(view, legal, &mut forbidden),
     ];
     match rulings.into_iter().flatten().next() {
         Some(index) => Ruling::Play(index),
@@ -328,6 +329,38 @@ fn cap_moves(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) ->
             .map(|(index, ())| index),
         );
     }
+    None
+}
+
+/// Pas de redressement d'une unité par sa jumelle : l'une s'épuise, l'autre se redresse, et rien
+/// n'a changé qu'un numéro d'exemplaire. Gratuit, il valait autant ou plus que finir le tour, et
+/// deux Herboristes se redressaient sans fin (spec #201, D10 ; issue #328).
+fn ready_twin(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -> Option<usize> {
+    let owned = |card: UnitCard| view.units.iter().find(|unit| unit.card == card);
+    let twins = |unit: UnitCard, target: UnitCard| {
+        let linked = view
+            .bonds_unit
+            .is_some_and(|bond| bond == unit || bond == target);
+        unit.unit == target.unit
+            && !linked
+            && owned(unit).zip(owned(target)).is_some_and(|(a, b)| {
+                a.wounds == b.wounds
+                    && a.damaged == b.damaged
+                    && a.banner.is_none()
+                    && b.banner.is_none()
+            })
+    };
+    forbidden.extend(
+        matching(legal, |action| match action {
+            Action::ActivateUnit {
+                unit,
+                target: Some(target),
+                ..
+            } => twins(*unit, *target).then_some(()),
+            _ => None,
+        })
+        .map(|(index, ())| index),
+    );
     None
 }
 

@@ -655,6 +655,14 @@ départ ; la retraite le raccourcit comme le trajet). Une **règle** de décisio
 coup du planificateur tout déplacement (`MoveHero`, `FollowRoute`) quand `turn_steps` atteint **20** (au plus 4 pas
 par tour sur les graines 1 à 100 de Conquête en solitaire) : le joueur reste sans mémoire d'une décision à l'autre.
 
+### Redressement entre jumelles (issue #328, D10)
+
+Une unité prête qui redresse une unité identique (Herboristes, seule unité à le faire) s'épuise à sa place : seul le
+numéro d'exemplaire change. La règle du jeu le permet autant de fois qu'on veut (Compendium, *Silver Units*, Herbalist S1
+et S10), et Normal le faisait sans fin (Conquête totale à 4, graine 3). Une **règle** de décision écarte du premier coup du
+planificateur l'`ActivateUnit` dont la cible est une unité du même type, dans le même état : mêmes Blessures, mêmes dégâts
+reçus, aucune bannière, aucune des deux liée à une compétence (`bonds_unit`). Redresser une autre unité reste permis.
+
 ### Indicateurs de l'arène
 
 Pour régler les buts sans relire les traces : `SeatResult` gagne `enemies_defeated` (ennemis vaincus par le siège) et
@@ -733,6 +741,10 @@ vient après celui de Normal (Mathieu, 2026-12-19).
   (`view_counts_turn_steps`, arcanum-core, `tests/simulateur.rs`).
 - **C47** — À 20 pas du tour, la règle écarte tous les déplacements légaux ; à 19, aucun
   (`moves_capped_per_turn`, `tests/heuristique.rs`).
+- **C48** — Avec deux Herboristes, un prêt et un épuisé, Normal finit son tour sans redresser l'un par l'autre
+  (`twin_units_do_not_ready_each_other_forever`, `tests/heuristique.rs`).
+- **C49** — La règle écarte le redressement d'une unité par sa jumelle ; pas si une Blessure ou une bannière les distingue
+  (`readying_an_identical_unit_is_forbidden`, `tests/heuristique.rs`).
 
 **Tests existants touchés** : C11 et C12 (structure et validation des paramètres : section `goals`),
 `note_terms_have_their_sign` (`cities` et `exploration` lus dans `goals`). Critères A1 à A6 inchangés ; les mesures
@@ -806,7 +818,12 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
   écart type 6). Facile garde la même section, non réglée (D6 : après Normal).
 - **Boucle des Herboristes** (A5) : en Conquête totale à 4 sièges Normal, graine 3, un siège redresse sans fin ses deux
   Herboristes l'un par l'autre (vue identique toutes les deux décisions) au lieu de finir son tour. Écarter une suite
-  revenue à l'état de départ n'y change rien : issue #328, à traiter avant la fin de la spec.
+  revenue à l'état de départ n'y change rien, car un seul redressement mène à un état différent, au numéro d'exemplaire
+  près. Deux causes vues à la trace : sans carte jouée, finir le tour coûte une défausse que la valeur d'une suite
+  écartée du faisceau ne compte pas (36,8 contre 36,7) ; et le redressement, gratuit, garde sa place dans le faisceau quand
+  les autres premiers coups en sortent, et porte seul leurs suites. Compter cette défausse ne suffisait pas (C48 restait
+  rouge) : corrigé par D10 (issue #328). La graine 3 finit ; six autres séries de 5 parties (Première reconnaissance,
+  Conquête en solitaire, Conquête éclair à 2 et 4, Coopérations éclair et totale à 2) sont inchangées, temps exceptés.
 - **Mesures** (release, machine à 4 cœurs ; A6 en `--threads 1` sur Conquête en solitaire) :
 
 | Critère | Cible | Fil 3 | Fil 5 | Statut |
@@ -815,7 +832,7 @@ Neuf étapes, en deux fils successifs sur la branche, Opus effort medium (plan a
 | A2 Normal contre Facile, Conquête éclair, 50 parties par siège | ≥ 65 % | 90 % | 99 % (100 % et 98 %) | atteint |
 | A3 Conquête en solitaire, Gloire moyenne, 50 parties | Facile ≥ 8, Normal ≥ 20 | 0,4 et 2,2 | Facile 0,3, Normal 8,1 (2,4 ennemis vaincus, 1,7 unité par partie) | manqué |
 | A4 Coopération éclair, deux Normal, 20 parties | Gloire ≥ 15 par siège | 2,2 et 2,5 | 6,0 et 6,4 ; réussite 0 % | manqué |
-| A5 `--scenario all`, 5 parties par configuration | aucune anomalie | aucune | Facile : aucune. Normal, scénario par scénario : aucune, sauf Conquête totale à 4, graine 3, qui ne finit pas (issue #328) | manqué (Normal) |
+| A5 `--scenario all`, 5 parties par configuration | aucune anomalie | aucune | Facile : aucune. Normal, scénario par scénario : aucune, sauf Conquête totale à 4, graine 3, corrigée depuis (D10 : graines 1 à 5 sans anomalie) | atteint |
 | A6 Temps de réflexion de Normal | p99 ≤ 250 ms, pire ≤ 1 s | 406 ms, 1,7 s | p99 255 ms, pire 0,85 s (Conquête en solitaire) ; Conquête éclair p99 237 à 272 ms, pire 1,2 s (4 parties en parallèle) | presque (p99 +2 %) |
 
 ## Questions ouvertes
@@ -849,3 +866,6 @@ Aucune.
 - **D9 — Pas du tour** (2026-12-19, issue #327) : contre les allers-retours sans fin des déplacements gratuits, un champ
   de vue `turn_steps` et un plafond de 20 pas par tour pour le planificateur, plutôt qu'un compteur gardé par le joueur
   (une sauvegarde rechargée rejoue la même suite) ou un report au fil 5. Cas : C46, C47.
+- **D10 — Redressement entre jumelles** (2026-12-22, issue #328, à valider par Mathieu) : une règle écarte le redressement
+  d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
+  coups inutiles avant de s'arrêter. Cas : C48, C49.
