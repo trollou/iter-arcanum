@@ -548,8 +548,11 @@ impl HandKey {
     }
 }
 
-/// Un combat : ennemis, couleurs cachées, règles, récompense (ses bits).
-type FightKey = (Vec<Enemy>, Vec<EnemyColor>, FightRules, u64);
+/// Un combat : ennemis, règles, récompense (ses bits).
+type FightKey = (DrawKey, FightRules, u64);
+
+/// Les ennemis connus et les couleurs des jetons cachés.
+type DrawKey = (Vec<Enemy>, Vec<EnemyColor>);
 
 type Draws = Rc<Vec<(f64, Vec<Foe>)>>;
 
@@ -557,7 +560,7 @@ type Draws = Rc<Vec<(f64, Vec<Foe>)>>;
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    draws: RefCell<HashMap<(Vec<Enemy>, Vec<EnemyColor>), Draws>>,
+    draws: RefCell<HashMap<DrawKey, Draws>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }
 
@@ -593,8 +596,7 @@ impl OutlookMemo {
             .iter()
             .map(|fight| {
                 let key = (
-                    fight.known.clone(),
-                    fight.hidden.clone(),
+                    (fight.known.clone(), fight.hidden.clone()),
                     fight.rules,
                     fight.reward.to_bits(),
                 );

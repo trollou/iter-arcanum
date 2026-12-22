@@ -663,6 +663,11 @@ et S10), et Normal le faisait sans fin (Conquête totale à 4, graine 3). Une **
 planificateur l'`ActivateUnit` dont la cible est une unité du même type, dans le même état : mêmes Blessures, mêmes dégâts
 reçus, aucune bannière, aucune des deux liée à une compétence (`bonds_unit`). Redresser une autre unité reste permis.
 
+**Complété le 2026-12-22 (fil 6, C62)** : cette exception laissait la boucle entière entre deux Herboristes dont l'un est
+lié par Loyauté sans faille (Conquête en solitaire, graine 5, au plafond de décisions) ; une bannière l'ouvrait de même.
+Aucun test ne la couvrait. Désormais un seul sens est permis entre deux unités du même type : vers la plus utile (liée,
+puis porteuse d'une bannière) ; à égalité, aucun. Une cible blessée reste permise : elle ne peut pas rendre la pareille.
+
 ### Indicateurs de l'arène
 
 Pour régler les buts sans relire les traces : `SeatResult` gagne `enemies_defeated` (ennemis vaincus par le siège) et
@@ -1034,6 +1039,10 @@ Buts, entrée et seuil (`tests/heuristique.rs`) :
 - **C61** — Au pied d'un ennemi errant que la main réelle gagne, avec un budget trop petit pour finir le combat
   (`max_nodes` 60), Normal le défie ; avec une main qui ne le gagne pas, non (`threshold_values_a_known_fight`).
 
+- **C62** (fil 6, D10 complété) — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou
+  porte une bannière, pas l'inverse (`twins_that_differ_are_readied_one_way_only` ; C49 n'en garde que les cas identique
+  et blessé).
+
 **Tests existants touchés** : C39 à C42 (buts de combat : issue et main type ; les mains des tests peuvent changer), et
 C41 réécrit (D11) : il devient C53 pour l'issue, et pour le but « sans siège, l'attraction suit l'issue de parer puis
 attaquer ; un siège qui suffit l'augmente » (`fortified_site_needs_siege` renommé `fortified_site_without_siege`).
@@ -1064,6 +1073,31 @@ par le premier) :
   supprime les branches de maquette après la fusion de la PR #325.
 
 Étape confiable à un modèle moins cher : les cas C50 à C56, une fois les signatures de `fight.rs` écrites.
+
+### Notes d'implémentation (fil 6, sites, 2026-12-22)
+
+Précisions de lecture (mana du tour, sorts, éléments) : plan, « Avenant 2 ». Mesures intermédiaires, `site_rewards` à
+leurs valeurs de départ, sans réglage, 50 parties de Conquête en solitaire (graines 1 à 50), avant (29476eb) et après, sur
+la même machine à 4 cœurs :
+
+| Mesure | Avant | Après | Cible |
+|---|---|---|---|
+| A3, Gloire moyenne (écart type) | 8,1 (6,0) | **14,9** (9,4) | 20 |
+| Score moyen | 14,9 | 27,2 | — |
+| A8, tours sur un site d'aventure sans y entrer | 28,8 % | **3,1 %** | 10 % |
+| Tours sur place, tous motifs | 52,2 % | 38,5 % | — |
+| Entrées dans un site d'aventure, dont avec Gloire | 4, dont 3 | 51, dont 35 (69 %) | 70 % (A9, avec les défis) |
+| Ennemis vaincus, unités recrutées par partie | 2,4 et 1,7 | 3,9 et 2,3 | — |
+| A5, tous les scénarios, Facile et Normal, 5 parties chacun | — | aucune anomalie | aucune |
+| A6, p99 et pire décision (4 parties en parallèle) | 340 ms et 1,17 s | 396 ms et 0,95 s | 250 ms et 1 s |
+
+- **A3** gagne 6,8, le haut de l'estimation du diagnostic (3 à 7) ; la cible de 20 reste manquée, avant le fil 7.
+- **A6** : cette machine est plus lente que celle du fil 5 (p99 340 ms pour le même code, contre 255 ms). L'estimation des
+  combats prend 3 % du temps ; le reste vient de parties qui vont plus loin (plus d'unités, de cartes et de combats).
+- **Tests** : la série courte heuristique (C27) dépassait ses 30 s sur cette machine (21 s avant, 38 s après) ;
+  `arcanum-core` passe de `opt-level` 1 à 2 en debug et `arcanum-players` à 2 : 12 s. La limite du test est inchangée.
+- Non couvert : un site d'aventure dont tous les ennemis sont restés visibles ; y entrer ne révèle rien, c'est un combat
+  contre des ennemis connus, donc le seuil du fil 7.
 
 ## Questions ouvertes
 
@@ -1098,7 +1132,8 @@ Aucune.
   (une sauvegarde rechargée rejoue la même suite) ou un report au fil 5. Cas : C46, C47.
 - **D10 — Redressement entre jumelles** (2026-12-22, issue #328, validé par Mathieu le 2026-12-22) : une règle écarte le redressement
   d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
-  coups inutiles avant de s'arrêter. Cas : C48, C49.
+  coups inutiles avant de s'arrêter. Cas : C48, C49. **Complété** au fil 6 (2026-12-22, à valider par Mathieu) : entre
+  jumelles qu'une bannière ou Loyauté sans faille distingue, un seul sens de redressement est permis. Cas : C62.
 - **D11 — Site fortifié selon le livret** (Q8, 2026-12-22) : une attaque de siège n'est exigée qu'en phase d'attaque à
   distance (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) ; elle dispense de parer, elle n'est plus une condition de
   l'attraction d'une forteresse ou d'une tour de mage. Remplace la lecture de l'avenant 1. Cas : C41 réécrit, C53.
