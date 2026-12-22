@@ -180,15 +180,20 @@ fn untouched(combat: &Combat) -> bool {
 }
 
 /// Au seuil d'un combat contre des ennemis connus (avenant 2, D12) : ce que le combat ajoute à la
-/// note de fin du tour, l'issue avec la main réelle à la place du but de ces ennemis.
+/// note de fin du tour, l'issue avec la main réelle à la place du but de ces ennemis. `None` si
+/// l'issue n'est pas positive : un combat nul n'est pas une raison de l'ouvrir.
 pub(super) fn threshold_gain(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
 ) -> Option<f64> {
     let (fight, hexes) = threshold_fight(view, params)?;
+    let outcome = memo.outlooks.real(view, &fight, params);
+    if outcome <= 0.0 {
+        return None;
+    }
     let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &hexes);
-    Some(memo.outlooks.real(view, &fight, params) - goal)
+    Some(outcome - goal)
 }
 
 /// D'où se mène un combat : depuis une case voisine, ou sur la case.

@@ -554,6 +554,28 @@ fn strong_effects_need_mana() {
     assert_eq!(against(&view, plain_foe(8.0, 0.0)).victory, 1.0);
 }
 
+// C63 — MKUE p. 5 : un effet renforcé demande un mana de la couleur de la carte (Rage : rouge), ou
+// de l'or le jour. Un dé, un jeton ou un cristal d'une autre couleur n'en renforcent aucun.
+#[test]
+fn strong_effects_need_their_color() {
+    use arcanum_core::BasicColor::{Blue, Red};
+    let wins = |view: &PlayerView| against(view, plain_foe(6.0, 0.0)).victory == 1.0;
+    let mut view = powered(&rages(2));
+    view.source = vec![ManaColor::Basic(Blue)];
+    view.mana_tokens = vec![ManaColor::Basic(Blue)];
+    assert!(!wins(&view));
+    view.source = vec![ManaColor::Basic(Red)];
+    assert!(wins(&view));
+    // Un dé déjà pris n'est plus à prendre.
+    view.dice_limit = 2;
+    view.dice_taken = vec![0];
+    assert!(!wins(&view));
+    view.mana_tokens = vec![ManaColor::Gold];
+    assert!(wins(&view));
+    view.time_of_day = TimeOfDay::Night;
+    assert!(!wins(&view));
+}
+
 // --- Terme « buts » (avenant 1) ---
 
 /// La vue du bac à sable, figurine sur `figure`, sans tuile à explorer : aucun but de départ.
@@ -864,6 +886,19 @@ fn threshold_values_a_known_fight() {
         card(BasicAction::March, 1),
         card(BasicAction::March, 2)
     ]));
+}
+
+// C61 — Deux Rages parent les Orques cuirassés (attaque 4) sans les vaincre (armure 3, Résistance
+// physique) : l'issue est nulle. Un tel défi éviterait la défausse d'un tour sans carte jouée ; il
+// n'est pas une raison de combattre.
+#[test]
+fn harmless_draw_is_not_worth_a_challenge() {
+    let ironclads = token(arcanum_core::Enemy::Ironclads, 1);
+    let state = arena(PLAIN_W, &rages(2), &[(ironclads, ORCS_2)]);
+    let mut params = normal();
+    params.planner.max_nodes = 60;
+    let action = planned(&state, &params, 1);
+    assert_ne!(action, Action::Challenge { enemy: ORCS_2 });
 }
 
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans

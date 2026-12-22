@@ -1,17 +1,17 @@
 //! Spec #201, avenant 2 : l'issue d'un combat estimée sur un tour, sans le jouer. Une fonction
 //! pure, partagée par les buts de combat et l'entrée d'un site d'aventure.
 //!
-//! Approximations voulues : couleurs du mana ignorées, aucun effet autre que l'Attaque et la
-//! Parade, dégâts au héros seul, une seule attaque pour tous les ennemis.
+//! Approximations voulues : couleurs du mana ignorées par la main type, aucun effet autre que
+//! l'Attaque et la Parade, dégâts au héros seul, une seule attaque pour tous les ennemis.
 
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use arcanum_core::{
-    AttackKind, BasicEffect, DeedCard, Effect, Efficiency, Element, Enemy, EnemyAbility,
-    EnemyAttack, EnemyColor, PlayerView, Resistance, Site, Skill, SkillState, TimeOfDay, UnitCard,
-    attack_efficiency, block_efficiency,
+    AttackKind, BasicColor, BasicEffect, DeedCard, Effect, Efficiency, Element, Enemy,
+    EnemyAbility, EnemyAttack, EnemyColor, ManaColor, PlayerView, Resistance, Site, Skill,
+    SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
 };
 
 use super::params::AiParams;
@@ -99,15 +99,160 @@ type SourcesKey = ([bool; 4], bool, TimeOfDay);
 pub struct Resources {
     /// Les sources déjà calculées : des dizaines de tirages n'ont que quelques résistances (A6).
     computed: RefCell<Vec<(SourcesKey, Rc<[Source]>)>>,
-    /// Chaque carte, sans mana et avec.
-    cards: Vec<(Powers, Powers)>,
-    /// Main type : le nombre de sources, chacune la moyenne de `cards`.
-    typical: Option<usize>,
-    /// Le mana du tour : autant d'effets qui en demandent.
-    mana: f64,
-    units: Vec<Powers>,
+    cards: Vec<Powerable>,
+    units: Vec<Powerable>,
+    supply: Supply,
     /// Les options des compétences prêtes, de jour puis de nuit.
     skills: Vec<(Powers, Powers)>,
+}
+
+/// Une carte ou une unité : ses options sans mana, et avec un mana de sa couleur.
+#[derive(Clone, Copy, Debug, Default)]
+struct Powerable {
+    color: Option<BasicColor>,
+    free: Powers,
+    powered: Powers,
+}
+
+/// D'où viennent les cartes et le mana d'un combat.
+#[derive(Clone, Debug)]
+enum Supply {
+    /// La main réelle, et le mana de ce tour par couleur.
+    Real(Mana),
+    /// Main type : `count` sources, chacune la moyenne des cartes, et autant d'effets renforcés
+    /// que de `mana`, couleurs ignorées.
+    Typical { count: usize, mana: f64 },
+}
+
+/// Le mana du tour (MKUE p. 5, *Using Mana*).
+#[derive(Clone, Debug)]
+struct Mana {
+    /// Cristaux et jetons, dans l'ordre de `BasicColor::ALL`.
+    owned: [u32; 4],
+    gold: usize,
+    /// Dés encore permis, et ceux de la Source encore à prendre.
+    dice: usize,
+    source: Vec<ManaColor>,
+}
+
+impl Mana {
+    fn of(view: &PlayerView) -> Mana {
+        let tokens = |color| view.mana_tokens.iter().filter(|&&t| t == color).count();
+        let free = |die: &u8| !view.dice_taken.contains(die) && !view.dice_set.contains(die);
+        Mana {
+            owned: BasicColor::ALL.map(|color| {
+                let tokens = tokens(ManaColor::Basic(color)) as u32;
+                tokens + u32::from(view.inventory.crystals(color))
+            }),
+            gold: tokens(ManaColor::Gold),
+            dice: if view.source_dice_forbidden {
+                0
+            } else {
+                view.dice_limit.saturating_sub(view.dice_taken.len())
+            },
+            source: (0u8..)
+                .zip(&view.source)
+                .filter(|(die, _)| free(die))
+                .map(|(_, &face)| face)
+                .collect(),
+        }
+    }
+
+    /// Prend un mana de `color` : un dé de cette couleur, sinon un cristal ou un jeton, sinon de
+    /// l'or, le jour seulement. Faux s'il n'y en a plus.
+    fn spend(&mut self, color: BasicColor, time: TimeOfDay) -> bool {
+        let day = time == TimeOfDay::Day;
+        if self.take_die(ManaColor::Basic(color)) {
+            return true;
+        }
+        let owned = &mut self.owned[color as usize];
+        if *owned > 0 {
+            *owned -= 1;
+            return true;
+        }
+        if day && self.take_die(ManaColor::Gold) {
+            return true;
+        }
+        if day && self.gold > 0 {
+            self.gold -= 1;
+            return true;
+        }
+        false
+    }
+
+    fn take_die(&mut self, face: ManaColor) -> bool {
+        if self.dice == 0 {
+            return false;
+        }
+        let Some(die) = self.source.iter().position(|&other| other == face) else {
+            return false;
+        };
+        self.source.swap_remove(die);
+        self.dice -= 1;
+        true
+    }
+}
+
+impl Powerable {
+    /// Un sort demande un mana dès son effet de base ; une Blessure ne donne rien.
+    fn of_card(deed: DeedCard) -> Powerable {
+        if deed.is_wound() {
+            return Powerable::default();
+        }
+        let sideways = Powers::sideways();
+        let Some(definition) = deed.definition() else {
+            return Powerable {
+                color: None,
+                free: sideways,
+                powered: sideways,
+            };
+        };
+        let effects = |effect: BasicEffect| {
+            Powers::of_effects((0..=u8::MAX).map_while(move |option| effect.option(option)))
+        };
+        let basic = effects(definition.basic).best(sideways);
+        let (free, powered) = if matches!(deed, DeedCard::Spell(_)) {
+            (sideways, basic)
+        } else {
+            (basic, effects(definition.strong).best(basic))
+        };
+        Powerable {
+            color: Some(definition.color),
+            free,
+            powered,
+        }
+    }
+
+    /// Une unité : ses capacités gratuites, et toutes celles qu'un seul mana permet.
+    fn of_unit(card: UnitCard) -> Powerable {
+        let abilities = &card.unit.definition().abilities;
+        let color = abilities.iter().find_map(|ability| match ability.mana {
+            Some(ManaColor::Basic(color)) => Some(color),
+            _ => None,
+        });
+        let powers = |mana: &[Option<ManaColor>]| {
+            Powers::of_effects(
+                abilities
+                    .iter()
+                    .filter(|ability| mana.contains(&ability.mana))
+                    .flat_map(|ability| ability.options())
+                    .filter(|option| option.extra_mana.is_empty())
+                    .map(|option| option.effect),
+            )
+        };
+        Powerable {
+            color,
+            free: powers(&[None]),
+            powered: powers(&[None, color.map(ManaColor::Basic)]),
+        }
+    }
+
+    /// Ses valeurs sans mana, et ce que le mana leur ajoute.
+    fn sources(&self, resisted: [bool; 4]) -> (Source, Source) {
+        let free = Source::new(&self.free, resisted);
+        let gain = Source::new(&self.powered, resisted).plus(free, -1.0);
+        (free, gain)
+    }
 }
 
 impl Powers {
@@ -169,27 +314,6 @@ impl Powers {
             .map(Powers::of_effect)
             .fold(Powers::default(), Powers::best)
     }
-
-    /// Une carte sans mana, puis avec un mana. Un sort demande un mana dès son effet de base ;
-    /// une Blessure ne donne rien.
-    fn of_card(deed: DeedCard) -> (Powers, Powers) {
-        if deed.is_wound() {
-            return Default::default();
-        }
-        let sideways = Powers::sideways();
-        let Some(definition) = deed.definition() else {
-            return (sideways, sideways);
-        };
-        let effects = |effect: BasicEffect| {
-            Powers::of_effects((0..=u8::MAX).map_while(move |option| effect.option(option)))
-        };
-        let basic = effects(definition.basic).best(sideways);
-        if matches!(deed, DeedCard::Spell(_)) {
-            (sideways, basic)
-        } else {
-            (basic, effects(definition.strong).best(basic))
-        }
-    }
 }
 
 /// Ce que vaut une source contre un groupe d'ennemis, résistances et efficacité comprises.
@@ -250,14 +374,8 @@ impl Source {
 impl Resources {
     /// La main réelle, pour un combat de ce tour.
     pub fn real(view: &PlayerView) -> Resources {
-        let dice = if view.source_dice_forbidden {
-            0
-        } else {
-            view.dice_limit.saturating_sub(view.dice_taken.len())
-        };
-        let mana = dice + view.mana_tokens.len();
         let hand: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
-        Resources::of(view, &hand, None, mana)
+        Resources::of(view, &hand, Supply::Real(Mana::of(view)))
     }
 
     /// La main type d'un tour à venir : `hand_limit` fois la carte moyenne de la main et de la
@@ -265,20 +383,14 @@ impl Resources {
     /// jetons de ce tour auront disparu.
     pub fn typical(view: &PlayerView) -> Resources {
         let cards = typical_cards(view);
-        let count = view.hand_limit.min(cards.len());
-        Resources::of(view, &cards, Some(count), 1)
+        let supply = Supply::Typical {
+            count: view.hand_limit.min(cards.len()),
+            mana: 1.0 + f64::from(view.inventory.total()),
+        };
+        Resources::of(view, &cards, supply)
     }
 
-    fn of(view: &PlayerView, cards: &[DeedCard], typical: Option<usize>, mana: usize) -> Resources {
-        let units = ready_units(view).map(|card| {
-            let abilities = &card.unit.definition().abilities;
-            Powers::of_effects(
-                abilities
-                    .iter()
-                    .flat_map(|ability| ability.options())
-                    .map(|option| option.effect),
-            )
-        });
+    fn of(view: &PlayerView, cards: &[DeedCard], supply: Supply) -> Resources {
         let skills = ready_skills(view).map(|skill| {
             let options = skill.definition().options();
             let at = |time| Powers::of_effects(options.iter().map(|o| o.effect(time)));
@@ -286,10 +398,9 @@ impl Resources {
         });
         Resources {
             computed: RefCell::default(),
-            cards: cards.iter().copied().map(Powers::of_card).collect(),
-            typical,
-            mana: mana as f64 + f64::from(view.inventory.total()),
-            units: units.collect(),
+            cards: cards.iter().copied().map(Powerable::of_card).collect(),
+            units: ready_units(view).map(Powerable::of_unit).collect(),
+            supply,
             skills: skills.collect(),
         }
     }
@@ -309,41 +420,40 @@ impl Resources {
         sources
     }
 
-    /// Le mana va aux cartes où il gagne le plus.
+    /// Le mana va aux cartes, et aux unités de la main réelle, où il gagne le plus.
     fn compute(&self, resisted: [bool; 4], rules: FightRules) -> Vec<Source> {
-        // Chaque carte sans mana, et ce que le mana lui ajoute.
-        let mut cards: Vec<(Source, Source)> = self
-            .cards
-            .iter()
-            .map(|(free, powered)| {
-                let free = Source::new(free, resisted);
-                (free, Source::new(powered, resisted).plus(free, -1.0))
-            })
-            .collect();
-        let mut sources: Vec<Source> = match self.typical {
-            None => {
-                cards.sort_by(|a, b| b.1.largest().total_cmp(&a.1.largest()));
-                cards
+        let units = if rules.units { &self.units[..] } else { &[] };
+        let mut sources: Vec<Source> = match &self.supply {
+            Supply::Real(mana) => {
+                let mut mana = mana.clone();
+                let mut all: Vec<(Option<BasicColor>, (Source, Source))> = self
+                    .cards
                     .iter()
-                    .enumerate()
-                    .map(|(index, (free, gain))| {
-                        let powered = (index as f64) < self.mana;
-                        free.plus(*gain, if powered { 1.0 } else { 0.0 })
+                    .chain(units)
+                    .map(|one| (one.color, one.sources(resisted)))
+                    .collect();
+                all.sort_by(|(_, (_, a)), (_, (_, b))| b.largest().total_cmp(&a.largest()));
+                all.into_iter()
+                    .map(|(color, (free, gain))| {
+                        let powered = gain.largest() > 0.0
+                            && color.is_some_and(|color| mana.spend(color, rules.time));
+                        if powered { free.plus(gain, 1.0) } else { free }
                     })
                     .collect()
             }
-            Some(count) => {
-                let each = 1.0 / cards.len().max(1) as f64;
-                let share = (self.mana / count.max(1) as f64).min(1.0);
-                let average = cards.iter().fold(Source::default(), |sum, (free, gain)| {
-                    sum.plus(*free, each).plus(*gain, each * share)
+            &Supply::Typical { count, mana } => {
+                let each = 1.0 / self.cards.len().max(1) as f64;
+                let share = (mana / count.max(1) as f64).min(1.0);
+                let average = self.cards.iter().fold(Source::default(), |sum, card| {
+                    let (free, gain) = card.sources(resisted);
+                    sum.plus(free, each).plus(gain, each * share)
                 });
-                vec![average; count]
+                let units = units
+                    .iter()
+                    .map(|unit| Source::new(&unit.powered, resisted));
+                std::iter::repeat_n(average, count).chain(units).collect()
             }
         };
-        if rules.units {
-            sources.extend(self.units.iter().map(|unit| Source::new(unit, resisted)));
-        }
         sources.extend(self.skills.iter().map(|(day, night)| {
             let powers = match rules.time {
                 TimeOfDay::Day => day,

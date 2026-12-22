@@ -70,6 +70,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let (value, end) = notes(&view, params, &memo);
     // Une fois le combat engagé, chaque décision a tout le budget : la recherche seule le juge.
     let in_fight = fighting(&view);
+    let opened = engaged(&view);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
     let mut beam = vec![Candidate {
@@ -93,8 +94,10 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
             for (index, group) in group_actions(&parent.view, &legal).iter().enumerate() {
                 if nodes >= planner.max_nodes {
                     // Budget épuisé : le reste du faisceau et les candidats deviennent des feuilles.
+                    // Pas ceux d'un combat ouvert pendant ce choix : leur note n'en voit pas les
+                    // Blessures ; ils ont offert leur issue estimée si elle est positive.
                     for rest in beam.iter().skip(expanded).chain(&candidates) {
-                        if rest.first != usize::MAX {
+                        if rest.first != usize::MAX && (opened || !engaged(&rest.view)) {
                             best[rest.first].offer(rest.settled(), depth);
                         }
                     }
