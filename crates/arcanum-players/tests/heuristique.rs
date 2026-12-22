@@ -613,10 +613,13 @@ fn goal_part_with(view: &PlayerView, hand: &[CardId], params: &AiParams) -> f64 
 #[test]
 fn winnable_enemy_attracts() {
     let params = normal();
+    // Avenant 2 : cinq cartes, deux parent l'attaque 4 et trois attaquent.
     let strong = [
         card(BasicAction::Rage, 1),
         card(BasicAction::Rage, 2),
+        card(BasicAction::Rage, 3),
         card(BasicAction::Determination, 1),
+        card(BasicAction::Determination, 2),
     ];
     let weak = [card(BasicAction::March, 1)];
     // La forêt (1, −1) est à deux pas de la colline des orques, la case de départ à trois.
@@ -661,42 +664,49 @@ fn adjacent_winnable_enemy_is_fought() {
     assert!(view(&state, SOLO).fame >= 2, "Rôdeurs non combattus");
 }
 
-// C41 — MKUE p. 9, 3.a : les défenseurs visibles d'une forteresse n'attirent que si la main a une
-// attaque de siège.
-#[test]
-fn fortified_site_needs_siege() {
-    let params = normal();
+/// La vue de la forteresse, défendue par ces Golems visibles (armure 5, attaque 2, Résistance
+/// physique, Gloire 4), sans tuile à explorer.
+fn golem_keep() -> PlayerView {
     let state = Fortified {
-        keep: Some((guardsmen(), true)),
+        keep: Some((token(arcanum_core::Enemy::Golems, 1), true)),
         tower: None,
         ..Fortified::default()
     }
     .state();
-    let mut keep_view = view(&state, SOLO);
-    keep_view.tile_deck = Default::default();
-    let without = [
-        card(BasicAction::Rage, 1),
-        card(BasicAction::Determination, 1),
-        card(BasicAction::March, 1),
-    ];
-    assert_eq!(goal_part_with(&keep_view, &without, &params), 0.0);
-    let with = [
-        card(BasicAction::BattleVersatility, 1),
-        card(BasicAction::Determination, 1),
-        CardId::new(DeedCard::Advanced(AdvancedAction::CrushingBolt), 1),
-    ];
-    assert!(goal_part_with(&keep_view, &with, &params) > 0.0);
+    let mut view = view(&state, SOLO);
+    view.tile_deck = Default::default();
+    view
+}
+
+// C41 — D11 (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) : sans siège, l'attraction d'une forteresse
+// suit l'issue de parer puis attaquer (cinq Rages : 12 d'attaque, divisée par deux, et une
+// Blessure) ; un siège qui suffit (Catapultes) l'augmente.
+#[test]
+fn fortified_site_without_siege() {
+    let params = normal();
+    let mut keep = golem_keep();
+    assert_eq!(
+        goal_part_with(&keep, &[card(BasicAction::March, 1)], &params),
+        0.0
+    );
+    let melee = goal_part_with(&keep, &rages(5), &params);
+    assert!(melee > 0.0);
+    keep.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Catapults, 1))];
+    let siege = goal_part_with(&keep, &rages(5), &params);
+    assert!(siege > melee, "{siege} ≤ {melee}");
 }
 
 // C42 — D7 : un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses
-// couleurs (définitions − défausses − jetons visibles) : défausser les plus faibles des marron
-// (Gargouilles et Minotaures, Gloire 4) fait baisser la valeur du donjon.
+// couleurs (définitions − défausses − jetons visibles) : défausser les moins dangereux des marron
+// (Gargouilles et Minotaures) fait baisser la valeur du donjon.
 #[test]
 fn hidden_defenders_use_unknown_tokens() {
     let params = normal();
     let mut site = view(&Adventure::default().state(), SOLO);
     site.tile_deck = Default::default();
-    let hand = [card(BasicAction::Rage, 1), card(BasicAction::March, 1)];
+    // Avenant 2 : une main type de huit Rages vainc tous les marron, sauf les Loups-garous (Vif).
+    site.hand_limit = 8;
+    let hand = rages(8);
     let before = goal_part_with(&site, &hand, &params);
     let weakest = [
         token(arcanum_core::Enemy::Gargoyle, 1),
@@ -710,6 +720,41 @@ fn hidden_defenders_use_unknown_tokens() {
         .extend(weakest);
     let after = goal_part_with(&site, &hand, &params);
     assert!(before > after && before > 0.0, "{before} ≤ {after}");
+}
+
+// C57 — Un but se combat avec une main : deux Rages et huit Blessures n'atteignent pas l'armure 6 des
+// Mages de glace, que la main plus la moitié de la pioche atteignait.
+#[test]
+fn goals_use_a_typical_hand() {
+    let params = normal();
+    let ice_mages = token(arcanum_core::Enemy::IceMages, 1);
+    let mut near = goal_view(Hex::new(1, -1), &[(ice_mages, ORCS_2)]);
+    near.hand = rages(2);
+    near.deck_cards = (1..=8).map(wound).collect();
+    assert_eq!(goal_part(&near, &params), 0.0);
+    // Une pioche de Rages, elle, atteint l'armure.
+    near.deck_cards = (3..=10).map(|copy| card(BasicAction::Rage, copy)).collect();
+    assert!(goal_part(&near, &params) > 0.0);
+}
+
+// C58 — Un donjon que la main type ne gagne pas ne retient pas le héros : finir son tour plus près
+// d'une tuile à explorer vaut mieux.
+#[test]
+fn unwinnable_site_does_not_hold_the_hero() {
+    let params = normal();
+    let site = view(&Adventure::default().state(), SOLO);
+    let on = turn_end_note(&site, &params);
+    let mut away = site.clone();
+    let better = DUNGEON
+        .neighbors()
+        .into_iter()
+        .filter(|&hex| site.map.space(hex).is_some())
+        .map(|hex| {
+            away.figure = Some(hex);
+            turn_end_note(&away, &params)
+        })
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(better > on, "{better} ≤ {on}");
 }
 
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans
