@@ -1,12 +1,12 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19)
+- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 en rédaction (2026-12-22)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
   (décomptes), #191, #193, #194, #197, #198 (scénarios à plusieurs, combat entre joueurs, assaut coopératif)
-- Livret : MKUE p. 5 (*Reverting* 1 et 2), p. 4 (3, tactiques), p. 13 (*Player versus Player Combat*, issue 1 ;
-  *Cooperative City Assault*), p. 18 à 20 (objectifs et fins des scénarios)
+- Livret : MKUE p. 5 (*Reverting* 1 et 2), p. 4 (3, tactiques), p. 9, 10 et 24 (combat, avenant 2), p. 13 (*Player
+  versus Player Combat*, issue 1 ; *Cooperative City Assault*), p. 18 à 20 (objectifs et fins des scénarios)
 - Crates touchées : arcanum-core (simulateur, trait `Player`, vue, `AiLevel`), arcanum-players (module `heuristic`,
   paramètres RON, arène), arcanum-persistance (empreinte du format), arcanum-ui (niveaux du menu, libellés)
 - ADR : [0011 — Simulation par les joueurs automatiques](../decisions/0011-simulation-par-les-joueurs.md) (proposée
@@ -874,9 +874,205 @@ Ce que chaque piste peut rapporter, d'après ces mesures (estimations, pas des m
 Recommandation : la piste 3, en commençant par les sites d'aventure, puis mesurer de nouveau avant de choisir entre la
 piste 4 et une cible révisée : 20 suppose de conquérir une cité, hors de portée d'un héros de niveau 2 ou 3.
 
+## Avenant 2 — Normal estime ses combats (en rédaction, 2026-12-22)
+
+Mathieu a choisi la piste 3 du diagnostic (2026-12-22) : mieux estimer les combats, d'abord les sites d'aventure, puis
+les ennemis errants refusés, et mesurer de nouveau. Cet avenant remplace l'estimation de la manche des buts de combat
+(avenant 1) par l'**issue d'un combat** estimée sur **un tour**, une seule fonction partagée par trois usages : les buts
+de combat, l'entrée d'un site d'aventure et le seuil d'un combat contre des ennemis connus. Le recrutement garde
+l'estimation de la manche (hors périmètre). Les poids restent réglés dans l'arène (D6).
+
+### Ce que corrige l'avenant
+
+D'après le diagnostic et la lecture du code de l'avenant 1 :
+
+- **Une manche au lieu d'un tour** : la force d'un but de combat est la main plus `deck_share` de la pioche, environ deux
+  mains, alors qu'un combat se joue en un tour, avec une main.
+- **Chaque carte compte deux fois** : sa meilleure attaque et sa meilleure parade s'additionnent toutes les deux, alors
+  qu'une carte se joue une fois.
+- **Ni résistances, ni capacités, ni règles du site** : Vif, Brutal, Toxique, Paralysant et Fortifié sont ignorés, comme
+  les Règles de Nuit et l'interdiction des unités du donjon et du tombeau (cartes de site, Dungeon et Tomb).
+- **Effets renforcés sans mana** : le plus grand effet d'une carte, de base ou renforcé, compte pour chaque carte.
+- **L'entrée d'un site ne regarde pas la main** : elle vaut `frontier.enemies` de la couleur tirée, une constante
+  négative, donc jamais plus que rester sur le site, où le but est au plus haut. D'où le camp ; la sonde du diagnostic
+  montre que la rendre positive fait entrer à l'aveugle.
+- **Un défi ne vaut que par la fin du combat** : la note d'un combat ne monte qu'à sa résolution, que la recherche
+  n'atteint pas quand le budget se partage entre tous les premiers coups (63 % gagnés quand le défi est forcé).
+- **Lecture du site fortifié** : l'avenant 1 (C41) exige une attaque de siège contre les défenseurs d'un site fortifié.
+  MKUE p. 9, 3.a ne limite que la phase d'attaque à distance ; en phase d'attaque, toutes les attaques comptent et les
+  fortifications ne jouent plus (MKUE p. 10, *Attack Phase* 1.a). Voir Q8.
+
+### Issue d'un combat (`heuristic/fight.rs`)
+
+Une fonction pure, `outlook(ressources, ennemis, règles) -> Outlook`, rend la **probabilité de victoire** et les
+**Blessures attendues** du héros. Sa valeur est
+
+```
+issue = victoire × (Gloire des ennemis + récompense du site) − Blessures × |expected_wound|
+```
+
+**Ressources** : des sources jouées chacune une fois, en attaque ou en parade.
+
+- Chaque carte non-Blessure : sa meilleure attaque (élément, mêlée, à distance ou de siège) et sa meilleure parade
+  (élément), effets de base ; jouée de côté, au moins 1 d'attaque et 1 de parade physiques, jamais en phase à distance
+  (MKUE p. 9, 3.b). L'effet renforcé ne compte que pour **M cartes**, celles où il gagne le plus, M étant le mana du tour :
+  un dé de la Source (sauf interdit), les cristaux et les jetons de mana. Les couleurs du mana sont ignorées
+  (approximation).
+- Chaque unité prête et sans Blessure : sa meilleure capacité d'attaque et de parade. **Aucune** dans un donjon ou un
+  tombeau (cartes de site).
+- Chaque compétence prête : de même, avec ses effets de nuit dans un donjon ou un tombeau (Règles de Nuit).
+
+**Ennemis** : des jetons connus, ou chaque tirage possible des jetons encore inconnus d'une couleur (D7), pondéré par
+ses exemplaires restants ; l'issue est la **moyenne des issues des tirages**, pas l'issue d'un ennemi moyen (un plafond
+comme `min(1, attaque / armure)` ne se moyenne pas). Sombre Terrier : les paires de tirages. Un ennemi qui invoque
+attaque de l'attaque moyenne des jetons marron inconnus.
+
+**Règles prises en compte** (MKUE p. 9, p. 10 et p. 24) :
+
+- **Résistances** : une attaque de l'élément résisté est divisée par deux, cartes de côté comprises pour la Résistance
+  physique ; le Froid-feu ne l'est que contre une Résistance au feu et à la glace.
+- **Parade** : efficace selon l'élément de l'attaque (MKUE p. 9, *Block Phase* 5.a), sinon divisée par deux ; contre un
+  ennemi **Vif**, il en faut le double.
+- **Dégâts** : un ennemi non paré inflige son attaque, doublée s'il est **Brutal** ; le héros prend une Blessure par
+  tranche de son armure, arrondi au-dessus (MKUE p. 9, *Assign Damage* 5.b). **Toxique** : chaque Blessure compte double
+  (une de plus dans la défausse). **Paralysant** : une Blessure défausse la main, donc après ses dégâts seules comptent
+  les attaques de la phase à distance. Les unités ne prennent pas de dégâts (approximation prudente).
+- **Fortifié** (capacité de l'ennemi ou site fortifié) : en phase à distance, seules les attaques de siège ;
+  doublement fortifié, aucune (MKUE p. 9, 3.a). En phase d'attaque, toutes les attaques comptent.
+
+**Plans** : l'issue est celle du meilleur plan, en valeur.
+
+1. **Vaincre à distance** : les attaques à distance et de siège utilisables atteignent l'armure de tous les ennemis
+   (résistances comprises) ; ni parade ni Blessure.
+2. **Parer puis attaquer**, pour chaque ensemble d'ennemis parés (au plus 2³ ensembles : au-delà de trois ennemis, parer
+   tous ou aucun) : les sources de meilleure parade relative (parade moins attaque) parent chaque ennemi de l'ensemble
+   jusqu'à son attaque, sinon le plan est rejeté ; les autres sources attaquent, victoire si leur attaque atteint
+   l'armure de tous les ennemis ; Blessures des ennemis non parés.
+
+Un plan perdu sans Blessure vaut 0. Autres approximations : aucun autre effet de carte (soins, modificateurs), une
+seule attaque pour tous les ennemis, sans les séparer par résistance.
+
+**Deux mains** :
+
+- **La main type** (pour un but, combattu à un tour à venir) : `n = min(hand_limit, cartes de la main et de la pioche)`
+  sources, chacune la moyenne des cartes de la main et de la pioche, Blessures comprises (0 partout). Pioche vide : toutes
+  les cartes du joueur (la manche suivante). Effet renforcé : `M / n` du gain moyen par source.
+- **La main réelle** (pour une entrée ou un seuil, dans ce tour) : les cartes en main du nœud, le mana du nœud.
+
+Les unités et les compétences prêtes s'ajoutent aux deux.
+
+### Buts de combat
+
+Chaque but de combat de l'avenant 1 (ennemis errants, défenseurs d'un site fortifié, site d'aventure non conquis) vaut
+désormais `combat × max(0, issue avec la main type) × proximité`, au lieu de `valeur × faisabilité`. Case du but et
+proximité inchangées. `deck_share` ne sert plus qu'au recrutement.
+
+**`site_rewards`**, jusque-là vide pour Normal, reçoit des valeurs de départ tirées de `card_values` et `crystals` :
+donjon 3 (un sort ou un artefact), tombeau 6 (un sort et un artefact), antre 1 (deux cristaux), Sombre Terrier 4,5 (un
+artefact et trois cristaux) ; les ruines restent à 0 (récompense propre à chaque jeton, hors périmètre). Réglées dans
+l'arène.
+
+### Entrer dans un site d'aventure
+
+Le coup `EnterAdventureSite` atteint une frontière (ennemis révélés). Il vaut désormais la **note du nœud de départ sans
+le but de ce site**, plus l'**issue avec la main réelle** contre ses tirages possibles (ou les jetons restés sur le
+site), au lieu de `frontier.enemies`. Sans le but de ce site : sinon l'entrée compterait deux fois la même Gloire. Les
+autres révélations d'ennemis gardent `frontier.enemies`, comme une ruine face cachée, qui ne dit pas ses ennemis.
+
+Le camp disparaît de deux façons : un site que la main type ne gagne pas n'attire plus ; un site que la main type gagne
+attire, et le héros y entre dès qu'une main réelle le gagne. Il peut y attendre un tour ou deux une meilleure main ;
+le critère A8 le mesure.
+
+### Seuil d'un combat contre des ennemis connus
+
+Un nœud est **au seuil d'un combat** si des ennemis sont à combattre (`enemies_to_fight`), ou si le combat en cours est
+dans sa première phase sans rien de joué (historique vide, aucune carte ni unité engagée) : défi d'un ennemi errant,
+provocation, assaut d'un site fortifié à défenseurs visibles. Chaque nœud au seuil, développé, écarté du faisceau ou
+arrêté par le budget, offre à son premier coup la valeur
+
+```
+note de fin du tour sans le but de ces ennemis + issue avec la main réelle
+```
+
+en plus des feuilles que la recherche atteint dans le combat ; le premier coup garde la meilleure. Une fois le combat
+engagé, chaque décision du combat est planifiée avec tout le budget, comme avant (c'est le cas forcé du diagnostic,
+63 % de victoires). Aucun coup simulé de plus : A6 n'en dépend pas. Q9 compare avec un budget réservé aux combats.
+
+### Comportements attendus de l'avenant 2
+
+Tests de `fight.rs` (arcanum-players, `tests/heuristique.rs`), les cartes et ennemis nommés dans le test :
+
+- **C50** — Une carte joue en attaque ou en parade, pas les deux : contre un ennemi d'armure 4 et d'attaque 4, deux cartes
+  d'attaque 2 ou de parade 2 gagnent sans parer, avec les Blessures de l'attaque non parée ; quatre cartes gagnent sans
+  Blessure (`a_card_attacks_or_blocks`).
+- **C51** — Résistance physique : quatre cartes de côté n'atteignent pas une armure de 3 (2 seulement) ; une attaque de
+  feu de 3 l'atteint (`resistance_halves_attacks`).
+- **C52** — Vif double la parade nécessaire ; Brutal double les Blessures non parées ; Toxique double leur coût ;
+  Paralysant : sans parade, seules les attaques à distance comptent (`enemy_abilities_change_the_outcome`).
+- **C53** — Fortifié : contre les défenseurs d'une forteresse, une attaque à distance ne vainc pas en phase à distance,
+  une attaque de siège qui atteint leur armure vainc sans Blessure ; sans siège, parer puis attaquer en mêlée gagne
+  aussi ; doublement fortifié, le siège ne dispense pas de parer (`fortified_limits_the_ranged_phase`).
+- **C54** — Dans un donjon ou un tombeau, les unités ne comptent pas ; dans un antre, elles comptent
+  (`dungeon_rules_leave_units_out`).
+- **C55** — Deux jetons inconnus possibles, d'armure 2 et 8 : une main d'attaque 5 gagne une fois sur deux, pas à coup
+  sûr comme contre l'ennemi moyen d'armure 5 (`outlook_averages_the_draws`).
+- **C56** — L'effet renforcé ne compte que pour le mana du tour : sans cristal ni jeton, une seule carte renforcée
+  (`strong_effects_need_mana`).
+
+Buts, entrée et seuil (`tests/heuristique.rs`) :
+
+- **C57** — La main type est de `hand_limit` cartes : une main de 2 cartes fortes et une pioche de 8 Blessures n'attirent
+  pas vers un ennemi d'armure 6, qu'elles atteignaient avec `deck_share` (`goals_use_a_typical_hand`).
+- **C58** — Sur un site d'aventure que la main type ne gagne pas, la note de fin du tour est plus haute sur une case vers
+  un autre but que sur le site (`unwinnable_site_does_not_hold_the_hero`).
+- **C59** — Sur un donjon, avec une main réelle qui gagne contre chacun des marron inconnus, Normal entre ; avec une main
+  qui ne gagne contre aucun, il finit son tour sans entrer (`hero_enters_a_site_his_hand_wins`).
+- **C60** — L'entrée ne compte pas deux fois le but du site : sa valeur est la note sans ce but plus l'issue
+  (`entering_replaces_the_site_goal`).
+- **C61** — Au pied d'un ennemi errant que la main réelle gagne, avec un budget trop petit pour finir le combat
+  (`max_nodes` 60), Normal le défie ; avec une main qui ne le gagne pas, non (`threshold_values_a_known_fight`).
+
+**Tests existants touchés** : C39 à C42 (buts de combat : issue et main type ; les mains des tests peuvent changer), et
+C41 réécrit selon Q8 : il devient C53 pour l'issue, et pour le but « sans siège, l'attraction suit l'issue de parer puis
+attaquer ; un siège qui suffit l'augmente » (`fortified_site_needs_siege` renommé `fortified_site_without_siege`).
+
+### Critères de l'avenant 2
+
+Mesurés comme A1 à A6 (graines appariées, profil release), avec les oracles et les scripts de la maquette
+`maquette/201-diagnostic-gloire` (`examples/diag_sites.rs`, `examples/diag_combats.rs`, `examples/diag/`), que le fil
+d'implémentation reprend sans les fusionner :
+
+- **A8** — Conquête en solitaire, Normal, graines 1 à 50 : les tours passés sur un site d'aventure sans y entrer sont au
+  plus 10 % des tours (29 % au diagnostic).
+- **A9** — Mêmes parties : les ennemis errants voisins refusés que l'oracle gagne avec au plus une Blessure sont au plus
+  20 (41 au diagnostic) ; au moins 70 % des combats que Normal engage (sites d'aventure, défis) finissent par une
+  victoire ; son score moyen n'est pas sous celui du diagnostic (+15), contre l'entrée à l'aveugle.
+- **A3 et A6 inchangés** : le diagnostic estime le gain de 3 à 7 de Gloire (11 à 15, cible 20) ; un seuil manqué revient
+  à Mathieu (D4). L'issue d'un but est mémorisée pendant un choix (groupe d'ennemis, main type), comme les trajets.
+
+### Découpage de l'avenant 2
+
+Deux fils successifs sur la branche, Opus effort medium (plan ajouté à `docs/specs/plans/issue-201-joueur-heuristique.md`
+par le premier) :
+
+- **Fil 6 — sites** : `fight.rs` (C50 à C56), main type et buts de combat (C57, C58, tests touchés, Q8), entrée d'un
+  site (C59, C60), `site_rewards`, mémoire et A6 ; mesure intermédiaire de A3 et A8, rapportée à Mathieu.
+- **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9,
+  docs (`architecture.md`, index par notion). Le dernier fil de la spec supprime les branches de maquette après la
+  fusion de la PR #325.
+
+Étape confiable à un modèle moins cher : les cas C50 à C56, une fois les signatures de `fight.rs` écrites.
+
 ## Questions ouvertes
 
-Aucune.
+- **Q8 — Site fortifié** (avenant 2) : MKUE p. 9, 3.a ne demande une attaque de siège qu'en phase d'attaque à distance ;
+  en phase d'attaque, les fortifications ne jouent plus (MKUE p. 10, *Attack Phase* 1.a). L'avenant 1 (C41) faisait du
+  siège une condition de l'attraction d'une forteresse ou d'une tour de mage. Proposé : suivre le livret (le siège
+  dispense seulement de parer, C53) et réécrire C41. Sinon, garder C41 et ajouter cette exigence à l'issue.
+- **Q9 — Ennemis errants refusés** (avenant 2) : proposé, la valeur estimée au seuil du combat (ci-dessus), sans coup
+  simulé de plus. Autre voie : réserver aux premiers coups de combat une part de `max_nodes` (une recherche à part par
+  combat), plus juste quand elle atteint la fin du combat, mais un combat demande une dizaine de niveaux, au-delà de
+  quelques centaines de coups, et A6 est déjà à sa limite (p99 255 ms).
 
 ## Décisions (Mathieu, revue de la PR #325)
 
