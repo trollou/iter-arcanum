@@ -828,6 +828,44 @@ fn entering_replaces_the_site_goal() {
     );
 }
 
+/// Normal défie-t-il les Rôdeurs voisins pendant ce tour, avec cette main et 60 coups simulés par
+/// décision, trop peu pour finir le combat ?
+fn challenges_prowlers(hand: &[CardId]) -> bool {
+    let mut params = normal();
+    params.planner.max_nodes = 60;
+    let mut state = arena(PLAIN_W, hand, &[(prowlers(), ORCS_2)]);
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        if action == (Action::Challenge { enemy: ORCS_2 }) {
+            return true;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    false
+}
+
+// C61 — Au pied d'un ennemi errant (MKUE p. 7, 4.c), le défi vaut l'issue estimée du combat avec la
+// main réelle, même si la recherche ne peut pas le finir (D12) : la main de C40 gagne, deux
+// Marches non.
+#[test]
+fn threshold_values_a_known_fight() {
+    assert!(challenges_prowlers(&[
+        card(BasicAction::Rage, 1),
+        card(BasicAction::Determination, 1),
+        card(BasicAction::Determination, 2),
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+    ]));
+    assert!(!challenges_prowlers(&[
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2)
+    ]));
+}
+
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans
 /// défenseur ni tuile à explorer.
 fn recruit_state(figure: Hex, hand: &[CardId], offer: &[Unit], owned: &[Unit]) -> GameState {
