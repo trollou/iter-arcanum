@@ -91,9 +91,14 @@ pub struct Outlook {
     pub value: f64,
 }
 
+/// Les éléments divisés par deux en attaque, puis les règles du lieu qui changent les sources.
+type SourcesKey = ([bool; 4], bool, TimeOfDay);
+
 /// Les sources d'un tour de combat, chacune jouée une fois, en attaque ou en parade.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug)]
 pub struct Resources {
+    /// Les sources déjà calculées : des dizaines de tirages n'ont que quelques résistances (A6).
+    computed: RefCell<Vec<(SourcesKey, Rc<[Source]>)>>,
     /// Chaque carte, sans mana et avec.
     cards: Vec<(Powers, Powers)>,
     /// Main type : le nombre de sources, chacune la moyenne de `cards`.
@@ -280,6 +285,7 @@ impl Resources {
             (at(TimeOfDay::Day), at(TimeOfDay::Night))
         });
         Resources {
+            computed: RefCell::default(),
             cards: cards.iter().copied().map(Powers::of_card).collect(),
             typical,
             mana: mana as f64 + f64::from(view.inventory.total()),
@@ -288,11 +294,23 @@ impl Resources {
         }
     }
 
-    /// Les sources contre un groupe d'ennemis : le mana va aux cartes où il gagne le plus.
-    fn sources(&self, foes: &[Foe], rules: FightRules) -> Vec<Source> {
+    /// Les sources contre un groupe d'ennemis.
+    fn sources(&self, foes: &[Foe], rules: FightRules) -> Rc<[Source]> {
         let resistances = || foes.iter().map(|foe| foe.resistances.as_slice());
         let resisted = Element::ALL
             .map(|element| attack_efficiency(element, resistances()) == Efficiency::Halved);
+        let key = (resisted, rules.units, rules.time);
+        let mut computed = self.computed.borrow_mut();
+        if let Some((_, sources)) = computed.iter().find(|(known, _)| *known == key) {
+            return Rc::clone(sources);
+        }
+        let sources: Rc<[Source]> = self.compute(resisted, rules).into();
+        computed.push((key, Rc::clone(&sources)));
+        sources
+    }
+
+    /// Le mana va aux cartes où il gagne le plus.
+    fn compute(&self, resisted: [bool; 4], rules: FightRules) -> Vec<Source> {
         // Chaque carte sans mana, et ce que le mana lui ajoute.
         let mut cards: Vec<(Source, Source)> = self
             .cards

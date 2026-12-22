@@ -3,7 +3,9 @@
 
 use std::collections::HashMap;
 
-use arcanum_core::{Action, BasicColor, CardId, ManaColor, PlayerView, TimeOfDay, UnitCard};
+use arcanum_core::{
+    Action, BasicColor, CardId, ManaColor, OwnedUnit, PlayerView, TimeOfDay, UnitCard,
+};
 
 use super::note::card_value;
 use super::params::AiParams;
@@ -337,18 +339,15 @@ fn cap_moves(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) ->
 /// deux Herboristes se redressaient sans fin (spec #201, D10 ; issue #328).
 fn ready_twin(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -> Option<usize> {
     let owned = |card: UnitCard| view.units.iter().find(|unit| unit.card == card);
+    // Ce qui rend une jumelle plus utile prête : Loyauté sans faille, puis une bannière. Redresser
+    // n'est permis que vers la plus utile : un seul sens, donc aucune boucle. Une cible blessée ne
+    // peut pas rendre la pareille.
+    let rank = |unit: &OwnedUnit| (view.bonds_unit == Some(unit.card), unit.banner.is_some());
     let twins = |unit: UnitCard, target: UnitCard| {
-        let linked = view
-            .bonds_unit
-            .is_some_and(|bond| bond == unit || bond == target);
         unit.unit == target.unit
-            && !linked
-            && owned(unit).zip(owned(target)).is_some_and(|(a, b)| {
-                a.wounds == b.wounds
-                    && a.damaged == b.damaged
-                    && a.banner.is_none()
-                    && b.banner.is_none()
-            })
+            && owned(unit)
+                .zip(owned(target))
+                .is_some_and(|(unit, target)| !target.is_wounded() && rank(target) <= rank(unit))
     };
     forbidden.extend(
         matching(legal, |action| match action {

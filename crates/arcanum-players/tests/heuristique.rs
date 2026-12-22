@@ -1276,54 +1276,46 @@ fn twin_units_do_not_ready_each_other_forever() {
     assert_ne!(view(&state, SOLO).turn, turn);
 }
 
-// C49 — Spec #201 (D10) : la règle écarte le redressement d'une unité par sa jumelle dans le même
-// état ; pas si l'une des deux est blessée ou porte une bannière, ce qui les distingue.
-#[test]
-fn readying_an_identical_unit_is_forbidden() {
+/// L'état des deux Herboristes, l'indice du redressement, et si la règle l'écarte une fois la vue
+/// changée ; l'unité active est `units[1]`, sa cible `units[0]`.
+fn readying_is_forbidden(adjust: impl Fn(&mut PlayerView)) -> bool {
     let state = tired_herbalist();
     let legal = legal_actions(&state, SOLO);
     let ready = legal.iter().position(readies).expect("redressement légal");
-    let forbidden = |adjust: &dyn Fn(&mut PlayerView)| {
-        let mut view = view(&state, SOLO);
-        adjust(&mut view);
-        match rule(&view, &legal, &normal()) {
-            Ruling::Plan { forbidden } => forbidden.contains(&ready),
-            other => panic!("{other:?}"),
-        }
-    };
-    assert!(forbidden(&|_| {}));
-    assert!(!forbidden(&|view| view.units[0].wounds = 1));
-    assert!(!forbidden(&|view| {
-        view.units[1].banner = Some(card(BasicAction::March, 2));
-    }));
+    let mut view = view(&state, SOLO);
+    adjust(&mut view);
+    match rule(&view, &legal, &normal()) {
+        Ruling::Plan { forbidden } => forbidden.contains(&ready),
+        other => panic!("{other:?}"),
+    }
 }
 
-// C62 — Spec #201 (D10, complété) : l'une des jumelles liée par Loyauté sans faille, redresser l'unité
-// liée reste permis (elle suit le héros là où les autres n'entrent pas), l'inverse non : sinon les
-// deux Herboristes se redressaient encore sans fin.
+// C49 — Spec #201 (D10) : la règle écarte le redressement d'une unité par sa jumelle dans le même
+// état, pas si la cible est blessée : elle ne pourra pas rendre la pareille.
 #[test]
-fn a_bonded_twin_is_readied_but_does_not_ready() {
-    let state = tired_herbalist();
-    let legal = legal_actions(&state, SOLO);
-    let index = legal.iter().position(readies).expect("redressement légal");
-    let Action::ActivateUnit {
-        unit,
-        target: Some(target),
-        ..
-    } = legal[index]
-    else {
-        panic!("{:?}", legal[index]);
-    };
-    let forbidden = |bonded: UnitCard| {
-        let mut view = view(&state, SOLO);
-        view.bonds_unit = Some(bonded);
-        match rule(&view, &legal, &normal()) {
-            Ruling::Plan { forbidden } => forbidden.contains(&index),
-            other => panic!("{other:?}"),
-        }
-    };
-    assert!(forbidden(unit));
-    assert!(!forbidden(target));
+fn readying_an_identical_unit_is_forbidden() {
+    assert!(readying_is_forbidden(|_| {}));
+    assert!(!readying_is_forbidden(|view| view.units[0].wounds = 1));
+}
+
+// C62 — Spec #201 (D10, complété) : une bannière ou Loyauté sans faille distinguent les jumelles, mais
+// un seul sens est permis, vers l'unité qui la porte ; les deux permis, elles se redressaient
+// encore sans fin (Conquête en solitaire, graine 5).
+#[test]
+fn twins_that_differ_are_readied_one_way_only() {
+    for (active, target) in [(1, 0), (0, 1)] {
+        let toward = active == 1;
+        let bonded = readying_is_forbidden(|view| {
+            view.bonds_unit = Some(view.units[target].card);
+        });
+        assert_eq!(bonded, !toward, "liée : units[{target}]");
+        let banner = readying_is_forbidden(|view| {
+            view.units[target].banner = Some(card(BasicAction::March, 2));
+        });
+        assert_eq!(banner, !toward, "bannière : units[{target}]");
+    }
+    // Des dégâts reçus sans Blessure ne distinguent rien d'utile.
+    assert!(readying_is_forbidden(|view| view.units[0].damaged = true));
 }
 
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
