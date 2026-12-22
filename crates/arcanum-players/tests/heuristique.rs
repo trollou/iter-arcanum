@@ -919,54 +919,97 @@ fn moves_capped_per_turn() {
     }
 }
 
-// C48 — Spec #201 (issue #328) : une suite écartée du faisceau vaut la fin du tour qu'il lui reste
-// à jouer, défausse obligée comprise (MKUE p. 11, *End of the Turn*) : sans carte jouée, deux
-// Herboristes ne se redressent pas sans fin l'un l'autre, le tour finit.
-#[test]
-fn readying_units_does_not_postpone_turn_end() {
-    let hand = [
-        card(BasicAction::Improvisation, 1),
-        card(BasicAction::Rage, 1),
-        card(BasicAction::Swiftness, 1),
-        card(BasicAction::Stamina, 1),
-        card(BasicAction::March, 1),
-    ];
-    let herbalists = [Unit::Herbalists, Unit::Herbalists];
-    let owned: Vec<UnitCard> = (1..=2)
-        .map(|copy| UnitCard::new(Unit::Herbalists, copy))
-        .collect();
-    let mut state = Fortified {
+/// L'action que joue Normal : ses règles, puis le planificateur sans les actions écartées.
+fn decided(state: &GameState) -> Action {
+    let params = normal();
+    let legal = legal_actions(state, SOLO);
+    let choice = match rule(&view(state, SOLO), &legal, &params) {
+        Ruling::Play(index) => index,
+        Ruling::Plan { forbidden } => {
+            let simulator = Simulator::new(state).expect("une décision attend");
+            plan(simulator.root(), &params, &mut rng(1), &forbidden).choice
+        }
+    };
+    legal[choice].clone()
+}
+
+/// Deux Herboristes, le premier épuisé à gagner un jeton vert.
+fn tired_herbalist() -> GameState {
+    let state = Fortified {
         figure: PLAIN_SW,
-        hand: hand.to_vec(),
+        hand: vec![
+            card(BasicAction::Improvisation, 1),
+            card(BasicAction::Rage, 1),
+            card(BasicAction::Swiftness, 1),
+            card(BasicAction::Stamina, 1),
+            card(BasicAction::March, 1),
+        ],
         keep: None,
         tower: None,
-        owned,
+        owned: (1..=2)
+            .map(|copy| UnitCard::new(Unit::Herbalists, copy))
+            .collect(),
         ..Fortified::default()
     }
     .state();
-    assert_eq!(view(&state, SOLO).units.len(), herbalists.len());
-    // Le premier Herboriste s'épuise à gagner un jeton vert (sa troisième capacité).
-    let tired = legal_actions(&state, SOLO)
+    let token = legal_actions(&state, SOLO)
         .into_iter()
         .find(|action| {
             matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
         })
         .expect("Herboriste prêt");
-    state = played_by_engine(&state, &tired).1;
+    played_by_engine(&state, &token).1
+}
+
+fn readies(action: &Action) -> bool {
+    matches!(
+        action,
+        Action::ActivateUnit {
+            target: Some(_),
+            ..
+        }
+    )
+}
+
+// C48 — Spec #201 (D10, issue #328) : deux Herboristes ne se redressent pas sans fin l'un l'autre,
+// le tour finit.
+#[test]
+fn twin_units_do_not_ready_each_other_forever() {
+    let mut state = tired_herbalist();
     let turn = view(&state, SOLO).turn;
     let mut readied = 0;
-    for _ in 0..12 {
+    for _ in 0..40 {
         if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
             break;
         }
-        let action = planned(&state, &normal(), 1);
-        if matches!(action, Action::ActivateUnit { ability: 1, .. }) {
-            readied += 1;
-        }
+        let action = decided(&state);
+        readied += usize::from(readies(&action));
         state = played_by_engine(&state, &action).1;
     }
-    assert_ne!(view(&state, SOLO).turn, turn, "{readied} redressements");
-    assert!(readied <= 1, "{readied} redressements");
+    assert_eq!(readied, 0);
+    assert_ne!(view(&state, SOLO).turn, turn);
+}
+
+// C49 — Spec #201 (D10) : la règle écarte le redressement d'une unité par sa jumelle dans le même
+// état ; pas si l'une des deux est blessée ou porte une bannière, ce qui les distingue.
+#[test]
+fn readying_an_identical_unit_is_forbidden() {
+    let state = tired_herbalist();
+    let legal = legal_actions(&state, SOLO);
+    let ready = legal.iter().position(readies).expect("redressement légal");
+    let forbidden = |adjust: &dyn Fn(&mut PlayerView)| {
+        let mut view = view(&state, SOLO);
+        adjust(&mut view);
+        match rule(&view, &legal, &normal()) {
+            Ruling::Plan { forbidden } => forbidden.contains(&ready),
+            other => panic!("{other:?}"),
+        }
+    };
+    assert!(forbidden(&|_| {}));
+    assert!(!forbidden(&|view| view.units[0].wounds = 1));
+    assert!(!forbidden(&|view| {
+        view.units[1].banner = Some(card(BasicAction::March, 2));
+    }));
 }
 
 // L1 — Une seule action (choix regroupés) : jouée sans simulation.
