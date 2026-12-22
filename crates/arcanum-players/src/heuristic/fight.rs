@@ -4,13 +4,17 @@
 //! Approximations voulues : couleurs du mana ignorées, aucun effet autre que l'Attaque et la
 //! Parade, dégâts au héros seul, une seule attaque pour tous les ennemis.
 
-use std::collections::BTreeMap;
+use std::cell::RefCell;
+use std::collections::{BTreeMap, HashMap};
+use std::rc::Rc;
 
 use arcanum_core::{
-    AttackKind, BasicEffect, CardId, DeedCard, Effect, Efficiency, Element, Enemy, EnemyAbility,
-    EnemyAttack, EnemyColor, PlayerView, Resistance, Site, SkillState, TimeOfDay,
+    AttackKind, BasicEffect, DeedCard, Effect, Efficiency, Element, Enemy, EnemyAbility,
+    EnemyAttack, EnemyColor, PlayerView, Resistance, Site, Skill, SkillState, TimeOfDay, UnitCard,
     attack_efficiency, block_efficiency,
 };
+
+use super::params::AiParams;
 
 /// Tolérance des comparaisons : une main type additionne des moyennes.
 const EPSILON: f64 = 1e-9;
@@ -163,8 +167,7 @@ impl Powers {
 
     /// Une carte sans mana, puis avec un mana. Un sort demande un mana dès son effet de base ;
     /// une Blessure ne donne rien.
-    fn of_card(card: CardId) -> (Powers, Powers) {
-        let deed = card.card();
+    fn of_card(deed: DeedCard) -> (Powers, Powers) {
         if deed.is_wound() {
             return Default::default();
         }
@@ -248,7 +251,8 @@ impl Resources {
             view.dice_limit.saturating_sub(view.dice_taken.len())
         };
         let mana = dice + view.mana_tokens.len();
-        Resources::of(view, &view.hand, None, mana)
+        let hand: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
+        Resources::of(view, &hand, None, mana)
     }
 
     /// La main type d'un tour à venir : `hand_limit` fois la carte moyenne de la main et de la
@@ -260,29 +264,21 @@ impl Resources {
         Resources::of(view, &cards, Some(count), 1)
     }
 
-    fn of(view: &PlayerView, cards: &[CardId], typical: Option<usize>, mana: usize) -> Resources {
-        let units = view
-            .units
-            .iter()
-            .filter(|unit| unit.ready && !unit.is_wounded())
-            .map(|unit| {
-                let abilities = &unit.card.unit.definition().abilities;
-                Powers::of_effects(
-                    abilities
-                        .iter()
-                        .flat_map(|ability| ability.options())
-                        .map(|option| option.effect),
-                )
-            });
-        let skills = view
-            .skills
-            .iter()
-            .filter(|skill| skill.state == SkillState::Ready)
-            .map(|skill| {
-                let options = skill.skill.definition().options();
-                let at = |time| Powers::of_effects(options.iter().map(|o| o.effect(time)));
-                (at(TimeOfDay::Day), at(TimeOfDay::Night))
-            });
+    fn of(view: &PlayerView, cards: &[DeedCard], typical: Option<usize>, mana: usize) -> Resources {
+        let units = ready_units(view).map(|card| {
+            let abilities = &card.unit.definition().abilities;
+            Powers::of_effects(
+                abilities
+                    .iter()
+                    .flat_map(|ability| ability.options())
+                    .map(|option| option.effect),
+            )
+        });
+        let skills = ready_skills(view).map(|skill| {
+            let options = skill.definition().options();
+            let at = |time| Powers::of_effects(options.iter().map(|o| o.effect(time)));
+            (at(TimeOfDay::Day), at(TimeOfDay::Night))
+        });
         Resources {
             cards: cards.iter().copied().map(Powers::of_card).collect(),
             typical,
@@ -341,8 +337,23 @@ impl Resources {
     }
 }
 
+/// Les unités qui peuvent combattre.
+fn ready_units(view: &PlayerView) -> impl Iterator<Item = UnitCard> + '_ {
+    view.units
+        .iter()
+        .filter(|unit| unit.ready && !unit.is_wounded())
+        .map(|unit| unit.card)
+}
+
+fn ready_skills(view: &PlayerView) -> impl Iterator<Item = Skill> + '_ {
+    view.skills
+        .iter()
+        .filter(|skill| skill.state == SkillState::Ready)
+        .map(|skill| skill.skill)
+}
+
 /// Les cartes dont la main type est la moyenne.
-pub(super) fn typical_cards(view: &PlayerView) -> Vec<CardId> {
+fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
     let mut cards = view.hand.clone();
     if view.deck_cards.is_empty() {
         cards.extend(&view.discard);
@@ -350,6 +361,8 @@ pub(super) fn typical_cards(view: &PlayerView) -> Vec<CardId> {
     } else {
         cards.extend(&view.deck_cards);
     }
+    let mut cards: Vec<DeedCard> = cards.iter().map(|card| card.card()).collect();
+    cards.sort_unstable();
     cards
 }
 
@@ -435,11 +448,7 @@ fn unknown(view: &PlayerView, color: EnemyColor) -> Vec<(Enemy, usize)> {
 
 /// Les groupes d'ennemis possibles et leur poids : `known`, plus un tirage sans remise par couleur
 /// de `hidden`. Vide si une couleur n'a plus de jeton inconnu.
-pub(super) fn draws(
-    view: &PlayerView,
-    known: &[Enemy],
-    hidden: &[EnemyColor],
-) -> Vec<(f64, Vec<Foe>)> {
+fn draws(view: &PlayerView, known: &[Enemy], hidden: &[EnemyColor]) -> Vec<(f64, Vec<Foe>)> {
     // Un groupe trié par tirage : les ordres d'une même paire se confondent.
     let mut groups: BTreeMap<Vec<Enemy>, f64> = BTreeMap::from([(Vec::new(), 1.0)]);
     for &color in hidden {
@@ -475,6 +484,103 @@ pub(super) fn draws(
             )
         })
         .collect()
+}
+
+/// Un combat à venir : ses ennemis connus, les couleurs des jetons encore cachés, ses règles et la
+/// récompense du site.
+#[derive(Clone, Debug)]
+pub(super) struct Fight {
+    pub known: Vec<Enemy>,
+    pub hidden: Vec<EnemyColor>,
+    pub rules: FightRules,
+    pub reward: f64,
+}
+
+impl Fight {
+    fn stakes(&self, view: &PlayerView, params: &AiParams) -> Stakes {
+        Stakes {
+            reward: self.reward,
+            wound: params.note.expected_wound.abs(),
+            armor: f64::from(view.armor),
+        }
+    }
+}
+
+/// Ce dont dépend la main type.
+#[derive(PartialEq, Eq, Hash)]
+struct HandKey {
+    cards: Vec<DeedCard>,
+    limit: usize,
+    crystals: u32,
+    armor: u8,
+    units: Vec<UnitCard>,
+    skills: Vec<Skill>,
+}
+
+impl HandKey {
+    fn of(view: &PlayerView) -> HandKey {
+        HandKey {
+            cards: typical_cards(view),
+            limit: view.hand_limit,
+            crystals: view.inventory.total(),
+            armor: view.armor,
+            units: ready_units(view).collect(),
+            skills: ready_skills(view).collect(),
+        }
+    }
+}
+
+/// Un combat : ennemis, couleurs cachées, règles, récompense (ses bits).
+type FightKey = (Vec<Enemy>, Vec<EnemyColor>, FightRules, u64);
+
+type Draws = Rc<Vec<(f64, Vec<Foe>)>>;
+
+/// Les issues déjà estimées pendant un choix (A6). Les jetons inconnus n'y changent pas : en
+/// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
+#[derive(Default)]
+pub(super) struct OutlookMemo {
+    draws: RefCell<HashMap<(Vec<Enemy>, Vec<EnemyColor>), Draws>>,
+    typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
+}
+
+impl OutlookMemo {
+    fn draws(&self, view: &PlayerView, fight: &Fight) -> Draws {
+        let key = (fight.known.clone(), fight.hidden.clone());
+        Rc::clone(
+            self.draws
+                .borrow_mut()
+                .entry(key)
+                .or_insert_with(|| Rc::new(draws(view, &fight.known, &fight.hidden))),
+        )
+    }
+
+    /// La valeur de chaque combat avec la main type.
+    pub(super) fn typical(
+        &self,
+        view: &PlayerView,
+        fights: &[&Fight],
+        params: &AiParams,
+    ) -> Vec<f64> {
+        let mut hands = self.typical.borrow_mut();
+        let known = hands.entry(HandKey::of(view)).or_default();
+        let mut resources = None;
+        fights
+            .iter()
+            .map(|fight| {
+                let key = (
+                    fight.known.clone(),
+                    fight.hidden.clone(),
+                    fight.rules,
+                    fight.reward.to_bits(),
+                );
+                *known.entry(key).or_insert_with(|| {
+                    let resources = resources.get_or_insert_with(|| Resources::typical(view));
+                    let stakes = fight.stakes(view, params);
+                    outlook(resources, &self.draws(view, fight), fight.rules, &stakes).value
+                })
+            })
+            .collect()
+    }
 }
 
 /// L'issue du combat contre les tirages possibles, chacun avec son poids : la moyenne des issues,

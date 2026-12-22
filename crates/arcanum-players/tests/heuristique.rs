@@ -729,20 +729,25 @@ fn goals_use_a_typical_hand() {
     let params = normal();
     let ice_mages = token(arcanum_core::Enemy::IceMages, 1);
     let mut near = goal_view(Hex::new(1, -1), &[(ice_mages, ORCS_2)]);
+    near.hand_limit = 8;
     near.hand = rages(2);
     near.deck_cards = (1..=8).map(wound).collect();
     assert_eq!(goal_part(&near, &params), 0.0);
-    // Une pioche de Rages, elle, atteint l'armure.
+    // Une pioche de Rages, elle, pare l'attaque de glace (10) et atteint l'armure.
     near.deck_cards = (3..=10).map(|copy| card(BasicAction::Rage, copy)).collect();
     assert!(goal_part(&near, &params) > 0.0);
 }
 
 // C58 — Un donjon que la main type ne gagne pas ne retient pas le héros : finir son tour plus près
-// d'une tuile à explorer vaut mieux.
+// d'une cité à conquérir vaut mieux.
 #[test]
 fn unwinnable_site_does_not_hold_the_hero() {
     let params = normal();
-    let site = view(&Adventure::default().state(), SOLO);
+    let mut site = view(&Adventure::default().state(), SOLO);
+    site.tile_deck = Default::default();
+    site.scenario = Some(Scenario::solo_conquest());
+    let city = arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5);
+    site.cities.insert(Hex::new(1, -2), city);
     let on = turn_end_note(&site, &params);
     let mut away = site.clone();
     let better = DUNGEON

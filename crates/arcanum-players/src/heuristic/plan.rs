@@ -8,7 +8,7 @@ use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::note::{TravelMemo, card_value, notes};
+use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use crate::grouping::group_actions;
 
@@ -65,7 +65,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let mut best = vec![Best::NONE; groups.len()];
     let mut nodes = 0;
     let planner = &params.planner;
-    let memo = TravelMemo::default();
+    let memo = ChoiceMemo::default();
     let (value, end) = notes(&view, params, &memo);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
@@ -268,7 +268,7 @@ pub fn frontier_value(
     action: &Action,
     params: &AiParams,
 ) -> f64 {
-    let (note, end) = notes(view, params, &TravelMemo::default());
+    let (note, end) = notes(view, params, &ChoiceMemo::default());
     let base = if reasons.contains(&FrontierReason::TurnEnd) {
         end
     } else {

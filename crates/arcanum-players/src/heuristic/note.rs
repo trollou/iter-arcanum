@@ -9,26 +9,34 @@ use arcanum_core::{
     routes_avoiding,
 };
 
+use super::fight::OutlookMemo;
 use super::goals::goals;
 use super::params::{AiParams, NoteParams};
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
 pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
-    notes(view, params, &TravelMemo::default()).0
+    notes(view, params, &ChoiceMemo::default()).0
 }
 
 /// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
 pub fn turn_end_note(view: &PlayerView, params: &AiParams) -> f64 {
-    turn_end_with(view, params, &TravelMemo::default())
+    turn_end_with(view, params, &ChoiceMemo::default())
 }
 
 /// La note et la note de fin du tour d'une vue, d'un seul calcul (avenant 1, coût d'un coup).
-pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> (f64, f64) {
+pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> (f64, f64) {
     let end = turn_end_with(view, params, memo);
     let weights = &params.note;
     let note =
         end + weights.turn * turn_resources(view) + weights.expected_wound * expected_wounds(view);
     (note, end)
+}
+
+/// Ce qui est déjà calculé pendant un choix : trajets et issues des combats.
+#[derive(Default)]
+pub(super) struct ChoiceMemo {
+    pub(super) travel: TravelMemo,
+    pub(super) outlooks: OutlookMemo,
 }
 
 /// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
@@ -70,7 +78,7 @@ impl TravelMemo {
     }
 }
 
-fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &TravelMemo) -> f64 {
+fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
     let params = &all.note;
     let scenario = view.scenario;
     let progress = round_progress(view, scenario);

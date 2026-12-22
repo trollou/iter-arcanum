@@ -4,12 +4,13 @@
 use std::collections::HashSet;
 
 use arcanum_core::{
-    BasicColor, CityRule, CommonCard, Enemy, EnemyAttack, EnemyColor, EnemyToken, Feature, Hex,
-    Offer, PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
+    BasicColor, CityRule, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex, Offer,
+    PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
 };
 
-use super::estimate::{Strength, round_strength};
-use super::note::{TravelMemo, rampaging};
+use super::estimate::round_influence;
+use super::fight::{Fight, FightRules};
+use super::note::{ChoiceMemo, rampaging};
 use super::params::AiParams;
 
 /// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
@@ -23,11 +24,11 @@ fn nearness(cost: u32, reach: f64) -> f64 {
 /// Le terme « buts » (avenant 1) : chaque but vaut `poids × valeur × faisabilité × proximité` ;
 /// le terme vaut le meilleur plus `runner_up` × le deuxième (D8). Un but nul ou négatif ne compte
 /// pas.
-pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> f64 {
+pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> f64 {
     let Some(figure) = view.figure else {
         return 0.0;
     };
-    let travel = memo.travel(view, figure);
+    let travel = memo.travel.travel(view, figure);
     let weights = &params.goals;
     let reach = weights.reach;
     let values = cities(view, view.scenario, &travel, reach)
@@ -37,7 +38,7 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> 
             weights.exploration * exploration(view, &travel, reach),
         ))
         .chain(
-            combats(view, params, &travel)
+            combats(view, params, &travel, memo)
                 .into_iter()
                 .map(|value| weights.combat * value),
         )
@@ -47,103 +48,6 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &TravelMemo) -> 
                 .map(|value| weights.recruitment * value),
         );
     combine(values, weights.runner_up)
-}
-
-/// Un combat à mener : la Gloire et la récompense espérées, l'armure et l'attaque des ennemis, et
-/// s'il faut une attaque de siège.
-struct Fight {
-    reward: f64,
-    armor: f64,
-    attack: f64,
-    siege: bool,
-}
-
-impl Fight {
-    fn of_tokens(tokens: &[EnemyToken], reward: f64, siege: bool) -> Fight {
-        let mut fight = Fight {
-            reward,
-            armor: 0.0,
-            attack: 0.0,
-            siege,
-        };
-        for token in tokens {
-            fight.add(&Foe::of(token.enemy()), 1.0);
-        }
-        fight
-    }
-
-    fn add(&mut self, foe: &Foe, times: f64) {
-        self.reward += times * foe.fame;
-        self.armor += times * foe.armor;
-        self.attack += times * foe.attack;
-    }
-
-    /// `valeur × faisabilité` : la récompense moins les Blessures attendues (`max(0, attaque −
-    /// parade) / armure du héros`, au poids `expected_wound`), et la part de l'armure que
-    /// l'attaque estimée perce (de siège contre un site fortifié, MKUE p. 9, 3.a).
-    fn worth(&self, strength: &Strength, hero_armor: f64, wound_weight: f64) -> f64 {
-        let wounds = (self.attack - strength.block).max(0.0) / hero_armor.max(1.0);
-        let value = self.reward - wounds * wound_weight.abs();
-        let attack = if self.siege {
-            strength.siege
-        } else {
-            strength.attack
-        };
-        let feasibility = (attack / self.armor.max(1.0)).min(1.0);
-        value.max(0.0) * feasibility
-    }
-}
-
-/// Un ennemi, ou la moyenne des jetons inconnus d'une couleur.
-#[derive(Default)]
-struct Foe {
-    fame: f64,
-    armor: f64,
-    attack: f64,
-}
-
-impl Foe {
-    fn of(enemy: Enemy) -> Foe {
-        let definition = enemy.definition();
-        Foe {
-            fame: f64::from(definition.fame),
-            armor: f64::from(definition.armor),
-            attack: f64::from(attack_value(definition.attack)),
-        }
-    }
-
-    /// La moyenne des jetons de `color` encore inconnus (D7) : les définitions, moins les jetons
-    /// défaussés et ceux visibles sur le plateau de jeu. `None` s'il n'en reste aucun.
-    fn unknown(view: &PlayerView, color: EnemyColor) -> Option<Foe> {
-        let seen: Vec<EnemyToken> = view
-            .enemy_discards
-            .get(&color)
-            .into_iter()
-            .flatten()
-            .chain(view.enemy_tokens.values().flatten())
-            .copied()
-            .collect();
-        let mut sum = Foe::default();
-        let mut count = 0.0;
-        for enemy in Enemy::ALL {
-            let definition = enemy.definition();
-            if definition.color != color {
-                continue;
-            }
-            let known = seen.iter().filter(|token| token.enemy() == enemy).count();
-            let left = usize::from(definition.count).saturating_sub(known) as f64;
-            let foe = Foe::of(enemy);
-            sum.fame += left * foe.fame;
-            sum.armor += left * foe.armor;
-            sum.attack += left * foe.attack;
-            count += left;
-        }
-        (count > 0.0).then(|| Foe {
-            fame: sum.fame / count,
-            armor: sum.armor / count,
-            attack: sum.attack / count,
-        })
-    }
 }
 
 /// Les couleurs des jetons tirés en entrant dans un site d'aventure non conquis (spec 044, cartes
@@ -165,31 +69,34 @@ fn adventure_draws(view: &PlayerView, hex: Hex, site: Site, staying: usize) -> V
     }
 }
 
-/// Le combat d'un site, jetons visibles et jetons cachés de `colors` (moyennes des inconnus).
-fn site_fight(
-    view: &PlayerView,
-    hex: Hex,
-    colors: &[EnemyColor],
-    reward: f64,
-    siege: bool,
-) -> Option<Fight> {
-    let visible = view.enemy_tokens.get(&hex).map_or(&[][..], Vec::as_slice);
-    let mut fight = Fight::of_tokens(visible, reward, siege);
-    for &color in colors {
-        fight.add(&Foe::unknown(view, color)?, 1.0);
-    }
-    (fight.armor > 0.0).then_some(fight)
+fn enemies(tokens: Option<&Vec<EnemyToken>>) -> Vec<Enemy> {
+    tokens
+        .into_iter()
+        .flatten()
+        .map(|token| token.enemy())
+        .collect()
 }
 
-/// L'attaque imprimée d'un ennemi ; une invocation compte pour rien.
-fn attack_value(attack: EnemyAttack) -> u8 {
-    match attack {
-        EnemyAttack::Physical(value)
-        | EnemyAttack::Fire(value)
-        | EnemyAttack::Ice(value)
-        | EnemyAttack::ColdFire(value) => value,
-        EnemyAttack::Summon => 0,
-    }
+/// Le combat d'un site, jetons visibles et jetons cachés ; aucun si rien n'y attend le héros.
+fn site_fight(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> Option<Fight> {
+    let known = enemies(view.enemy_tokens.get(&hex));
+    let hidden = match site {
+        Site::Keep | Site::MageTower => view
+            .face_down_defenders
+            .get(&hex)
+            .cloned()
+            .unwrap_or_default(),
+        _ if site.is_adventure() && !view.shields.contains_key(&hex) => {
+            adventure_draws(view, hex, site, known.len())
+        }
+        _ => return None,
+    };
+    (!known.is_empty() || !hidden.is_empty()).then(|| Fight {
+        known,
+        hidden,
+        rules: FightRules::at(Some(site), view.time_of_day),
+        reward: params.goals.site_rewards.get(&site).copied().unwrap_or(0.0),
+    })
 }
 
 /// D'où se mène un combat : depuis une case voisine, ou sur la case.
@@ -198,64 +105,59 @@ enum Approach {
     On(Hex),
 }
 
-/// Les combats : ennemis errants (MKUE p. 7, 4.c) et défenseurs visibles d'une forteresse
-/// ou d'une tour de mage (MKUE p. 8, 1), défenseurs cachés et sites d'aventure (D7).
-fn combats(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
-    let goals = &params.goals;
-    let mut fights: Vec<(Approach, Fight)> = rampaging(view)
-        .into_iter()
+/// Les combats : ennemis errants (MKUE p. 7, 4.c), défenseurs visibles ou cachés d'une forteresse
+/// ou d'une tour de mage (MKUE p. 8, 1), sites d'aventure (D7). Chacun vaut l'issue estimée avec
+/// la main type, si elle est positive, par la proximité (avenant 2).
+fn combats(
+    view: &PlayerView,
+    params: &AiParams,
+    travel: &[(Hex, u32)],
+    memo: &ChoiceMemo,
+) -> Vec<f64> {
+    let errant = rampaging(view).into_iter().map(|hex| {
+        let fight = Fight {
+            known: enemies(view.enemy_tokens.get(&hex)),
+            hidden: Vec::new(),
+            rules: FightRules::at(None, view.time_of_day),
+            reward: 0.0,
+        };
+        (Approach::Next(hex), fight)
+    });
+    // Sites fortifiés, depuis une case voisine ; sites d'aventure, sur le site lui-même.
+    let sites = view
+        .map
+        .tiles()
+        .flat_map(|(position, _)| position.hexes())
         .filter_map(|hex| {
-            let tokens = view.enemy_tokens.get(&hex)?;
-            Some((Approach::Next(hex), Fight::of_tokens(tokens, 0.0, false)))
-        })
-        .collect();
-    // Sites fortifiés à défenseurs visibles ou face cachée, depuis une case voisine ; sites
-    // d'aventure non conquis, sur le site lui-même (D7).
-    let sites = view.map.tiles().flat_map(|(position, _)| position.hexes());
-    for hex in sites {
-        let Some(Feature::Site(site)) = view.map.space(hex).and_then(|space| space.feature) else {
-            continue;
-        };
-        let reward = goals.site_rewards.get(&site).copied().unwrap_or(0.0);
-        let fight = match site {
-            Site::Keep | Site::MageTower => {
-                let hidden = view
-                    .face_down_defenders
-                    .get(&hex)
-                    .map_or(&[][..], Vec::as_slice);
-                site_fight(view, hex, hidden, reward, true)
-            }
-            _ if site.is_adventure() && !view.shields.contains_key(&hex) => {
-                let staying = view.enemy_tokens.get(&hex).map_or(0, Vec::len);
-                let draws = adventure_draws(view, hex, site, staying);
-                site_fight(view, hex, &draws, reward, false)
-            }
-            _ => None,
-        };
-        if let Some(fight) = fight {
-            let goal = if site.is_fortified() {
+            let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
+                return None;
+            };
+            let approach = if site.is_fortified() {
                 Approach::Next(hex)
             } else {
                 Approach::On(hex)
             };
-            fights.push((goal, fight));
-        }
-    }
-    if fights.is_empty() {
-        return Vec::new();
-    }
-    let strength = round_strength(view, goals.deck_share);
-    let hero_armor = f64::from(view.armor);
-    fights
-        .into_iter()
-        .filter_map(|(goal, fight)| {
-            let cost = match goal {
+            Some((approach, site_fight(view, params, hex, site)?))
+        });
+    let reachable: Vec<(u32, Fight)> = errant
+        .chain(sites)
+        .filter_map(|(approach, fight)| {
+            let cost = match approach {
                 Approach::Next(hex) => cheapest(travel, |to| to.is_adjacent(hex)),
                 Approach::On(hex) => cheapest(travel, |to| to == hex),
             }?;
-            let worth = fight.worth(&strength, hero_armor, params.note.expected_wound);
-            Some(worth * nearness(cost, goals.reach))
+            Some((cost, fight))
         })
+        .collect();
+    if reachable.is_empty() {
+        return Vec::new();
+    }
+    let fights: Vec<&Fight> = reachable.iter().map(|(_, fight)| fight).collect();
+    memo.outlooks
+        .typical(view, &fights, params)
+        .into_iter()
+        .zip(&reachable)
+        .map(|(value, &(cost, _))| value.max(0.0) * nearness(cost, params.goals.reach))
         .collect()
 }
 
@@ -391,7 +293,7 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
     } else {
         0.0
     };
-    let influence = round_strength(view, params.goals.deck_share).influence;
+    let influence = round_influence(view, params.goals.deck_share);
     let sites = view.map.tiles().flat_map(|(position, _)| position.hexes());
     sites
         .filter_map(|hex| {
