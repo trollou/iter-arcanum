@@ -1059,7 +1059,8 @@ par le premier) :
 
 - **Fil 6 — sites** : `fight.rs` (C50 à C56), main type et buts de combat (C57, C58, tests touchés, D11), entrée d'un
   site (C59, C60), `site_rewards`, mémoire et A6 ; mesure intermédiaire de A3 et A8, rapportée à Mathieu.
-- **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9,
+- **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9 (si A9
+  est manqué, retour à Mathieu sur D12),
   docs (`architecture.md`, index par notion). Le dernier fil de la spec supprime les branches de maquette après la
   fusion de la PR #325.
 
@@ -1104,4 +1105,6 @@ Aucune.
   l'attraction d'une forteresse ou d'une tour de mage. Remplace la lecture de l'avenant 1. Cas : C41 réécrit, C53.
 - **D12 — Ennemis errants : valeur estimée au seuil** (Q9, 2026-12-22) : le premier coup qui ouvre un combat contre des
   ennemis connus vaut au moins l'issue estimée, sans coup simulé de plus, plutôt qu'une part de `max_nodes` réservée aux
-  combats, qui pèserait sur A6, déjà à sa limite (p99 255 ms). Cas : C61.
+  combats, qui pèserait sur A6, déjà à sa limite (p99 255 ms). **Décision révisable** (Mathieu, 2026-12-22) :
+  si le résultat ne donne pas satisfaction (A9 manqué au fil 7, ou jugement de Mathieu), on envisage la part de budget
+  réservée aux combats, quitte à relever le seuil de A6. Le fil 7 rapporte A9 à Mathieu avec cette alternative. Cas : C61.
