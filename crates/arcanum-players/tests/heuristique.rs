@@ -762,6 +762,72 @@ fn unwinnable_site_does_not_hold_the_hero() {
     assert!(better > on, "{better} ≤ {on}");
 }
 
+/// Normal entre-t-il dans le donjon pendant ce tour, avec cette main ?
+fn enters_dungeon(hand: Vec<CardId>) -> bool {
+    let mut state = Adventure {
+        hand,
+        ..Adventure::default()
+    }
+    .state();
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &normal(), 1);
+        if action == Action::EnterAdventureSite {
+            return true;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    false
+}
+
+// C59 — Sur un donjon, Normal entre avec une main qui vainc presque tous les marron inconnus (huit
+// Rages), et finit son tour dehors avec une main qui n'en vainc aucun (deux Marches).
+#[test]
+fn hero_enters_a_site_his_hand_wins() {
+    assert!(enters_dungeon(rages(8)));
+    assert!(!enters_dungeon(vec![
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2)
+    ]));
+}
+
+// C60 — L'entrée remplace le but du site : elle vaut la note sans ce but plus l'issue de la main
+// réelle, récompense comprise.
+#[test]
+fn entering_replaces_the_site_goal() {
+    use arcanum_core::{EnemyColor, Site};
+    let mut params = normal();
+    params.goals.site_rewards.insert(Site::Dungeon, 3.0);
+    let state = Adventure {
+        hand: rages(8),
+        ..Adventure::default()
+    }
+    .state();
+    let mut site = view(&state, SOLO);
+    // La main type gagne aussi : le but du site compte dans la note.
+    site.hand_limit = 8;
+    site.deck_cards.clear();
+    let mut conquered = site.clone();
+    conquered.shields.insert(DUNGEON, SOLO);
+    let without = note(&conquered, &params);
+    assert!(note(&site, &params) > without);
+
+    let reasons = [FrontierReason::Enemies {
+        colors: vec![EnemyColor::Brown],
+    }];
+    let entry = frontier_value(&site, &reasons, &Action::EnterAdventureSite, &params);
+    // Huit Rages, dont une renforcée par le dé : tous les marron sont vaincus sans Blessure, sauf
+    // les Loups-garous (1 sur 5), parés sans victoire. Gloires 4, 4, 5 et 5, et la récompense.
+    let outcome = (18.0 + 4.0 * 3.0) / 5.0;
+    assert!(
+        (entry - without - outcome).abs() < 1e-9,
+        "{entry} ≠ {without} + {outcome}"
+    );
+}
+
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans
 /// défenseur ni tuile à explorer.
 fn recruit_state(figure: Hex, hand: &[CardId], offer: &[Unit], owned: &[Unit]) -> GameState {
