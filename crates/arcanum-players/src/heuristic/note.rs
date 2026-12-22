@@ -81,7 +81,6 @@ impl TravelMemo {
 fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
     let params = &all.note;
     let scenario = view.scenario;
-    let progress = round_progress(view, scenario);
     let wounds_in_hand = view
         .hand
         .iter()
@@ -96,10 +95,21 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.crystals * f64::from(view.inventory.total())
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + (1.0 + all.goals.urgency * progress) * goals(view, all, memo)
+        + goal_term(view, all, memo, None)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
+}
+
+/// Le terme « buts », plus pressant à chaque manche ; `without` : sans le but de ce site.
+pub(super) fn goal_term(
+    view: &PlayerView,
+    all: &AiParams,
+    memo: &ChoiceMemo,
+    without: Option<Hex>,
+) -> f64 {
+    let progress = round_progress(view, view.scenario);
+    (1.0 + all.goals.urgency * progress) * goals(view, all, memo, without)
 }
 
 /// La valeur d'une carte non-Blessure (catégorie, ou surcharge) ; 0 pour une Blessure.

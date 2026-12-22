@@ -10,7 +10,7 @@ use arcanum_core::{
 
 use super::estimate::round_influence;
 use super::fight::{Fight, FightRules};
-use super::note::{ChoiceMemo, rampaging};
+use super::note::{ChoiceMemo, goal_term, rampaging};
 use super::params::AiParams;
 
 /// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
@@ -23,8 +23,13 @@ fn nearness(cost: u32, reach: f64) -> f64 {
 
 /// Le terme « buts » (avenant 1) : chaque but vaut `poids × valeur × faisabilité × proximité` ;
 /// le terme vaut le meilleur plus `runner_up` × le deuxième (D8). Un but nul ou négatif ne compte
-/// pas.
-pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> f64 {
+/// pas. `without` : le site d'aventure dont le but est ignoré.
+pub(super) fn goals(
+    view: &PlayerView,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+    without: Option<Hex>,
+) -> f64 {
     let Some(figure) = view.figure else {
         return 0.0;
     };
@@ -38,7 +43,7 @@ pub(super) fn goals(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> 
             weights.exploration * exploration(view, &travel, reach),
         ))
         .chain(
-            combats(view, params, &travel, memo)
+            combats(view, params, &travel, memo, without)
                 .into_iter()
                 .map(|value| weights.combat * value),
         )
@@ -99,6 +104,22 @@ fn site_fight(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> Opt
     })
 }
 
+/// Entrer dans le site d'aventure de sa case, ennemis à tirer : ce que l'entrée ajoute à la note,
+/// l'issue avec la main réelle à la place du but de ce site (sinon la même Gloire compterait deux
+/// fois). `None` sans ennemi à tirer (ruines face cachée) : la frontière garde sa valeur.
+pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> Option<f64> {
+    let hex = view.figure?;
+    let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
+        return None;
+    };
+    let fight = site_fight(view, params, hex, site)?;
+    if fight.hidden.is_empty() {
+        return None;
+    }
+    let goal = goal_term(view, params, memo, None) - goal_term(view, params, memo, Some(hex));
+    Some(memo.outlooks.real(view, &fight, params) - goal)
+}
+
 /// D'où se mène un combat : depuis une case voisine, ou sur la case.
 enum Approach {
     Next(Hex),
@@ -113,6 +134,7 @@ fn combats(
     params: &AiParams,
     travel: &[(Hex, u32)],
     memo: &ChoiceMemo,
+    without: Option<Hex>,
 ) -> Vec<f64> {
     let errant = rampaging(view).into_iter().map(|hex| {
         let fight = Fight {
@@ -128,6 +150,7 @@ fn combats(
         .map
         .tiles()
         .flat_map(|(position, _)| position.hexes())
+        .filter(|&hex| without != Some(hex))
         .filter_map(|hex| {
             let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
                 return None;

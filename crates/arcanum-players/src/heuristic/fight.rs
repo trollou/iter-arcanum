@@ -554,6 +554,13 @@ impl OutlookMemo {
         )
     }
 
+    /// La valeur d'un combat de ce tour, avec la main réelle.
+    pub(super) fn real(&self, view: &PlayerView, fight: &Fight, params: &AiParams) -> f64 {
+        let stakes = fight.stakes(view, params);
+        let draws = self.draws(view, fight);
+        outlook(&Resources::real(view), &draws, fight.rules, &stakes).value
+    }
+
     /// La valeur de chaque combat avec la main type.
     pub(super) fn typical(
         &self,

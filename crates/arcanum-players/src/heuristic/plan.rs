@@ -8,6 +8,7 @@ use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
+use super::goals::entry_gain;
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use crate::grouping::group_actions;
@@ -116,8 +117,14 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                         } else {
                             parent.value
                         };
-                        let value =
-                            frontier_value_from(base, &parent.view, &reasons, action, params);
+                        let value = frontier_value_from(
+                            base,
+                            &parent.view,
+                            &reasons,
+                            action,
+                            params,
+                            &memo,
+                        );
                         best[first].offer(value, depth);
                     }
                     Ok(SimStep::Continue(node)) => {
@@ -268,13 +275,14 @@ pub fn frontier_value(
     action: &Action,
     params: &AiParams,
 ) -> f64 {
-    let (note, end) = notes(view, params, &ChoiceMemo::default());
+    let memo = ChoiceMemo::default();
+    let (note, end) = notes(view, params, &memo);
     let base = if reasons.contains(&FrontierReason::TurnEnd) {
         end
     } else {
         note
     };
-    frontier_value_from(base, view, reasons, action, params)
+    frontier_value_from(base, view, reasons, action, params, &memo)
 }
 
 /// `frontier_value`, la note du nœud de départ déjà calculée (`base`).
@@ -284,14 +292,20 @@ fn frontier_value_from(
     reasons: &[FrontierReason],
     action: &Action,
     params: &AiParams,
+    memo: &ChoiceMemo,
 ) -> f64 {
     let frontier = &params.frontier;
+    // Avenant 2 : entrer dans un site d'aventure vaut l'issue du combat, pas la couleur tirée.
+    let entry = matches!(action, Action::EnterAdventureSite)
+        .then(|| entry_gain(view, params, memo))
+        .flatten();
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {
             FrontierReason::TurnEnd => 0.0,
             FrontierReason::Tile => frontier.tile,
+            FrontierReason::Enemies { .. } if entry.is_some() => 0.0,
             FrontierReason::Enemies { colors } => colors
                 .iter()
                 .filter_map(|color| frontier.enemies.get(color))
@@ -307,7 +321,7 @@ fn frontier_value_from(
     // En plein combat, la note du nœud de départ ne voit pas encore les Blessures à venir
     // (convocation d'un ennemi, dé) : la frontière y vaut en plus `frontier.combat` (fil 3).
     let in_combat = if fighting(view) { frontier.combat } else { 0.0 };
-    base + reasons_value + in_combat + known_gain(action, params)
+    base + entry.unwrap_or(0.0) + reasons_value + in_combat + known_gain(action, params)
 }
 
 /// Ce que le coup nomme : une carte, une unité, une compétence ; ou ce qu'il coûte à coup sûr

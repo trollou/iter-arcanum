@@ -44,7 +44,13 @@
         reach: 20.0,
         urgency: 1.0,
         deck_share: 0.5,
-        site_rewards: {},
+        // Un sort ou un artefact ; les deux ; deux cristaux ; un artefact et trois cristaux.
+        site_rewards: {
+            Dungeon: 3.0,
+            Tomb: 6.0,
+            MonsterDen: 1.0,
+            SpawningGrounds: 4.5,
+        },
     ),
     frontier: (
         tile: 1.5,
