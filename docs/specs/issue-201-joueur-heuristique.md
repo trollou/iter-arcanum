@@ -1,6 +1,6 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 en rédaction (2026-12-22)
+- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 validé (Mathieu, 2026-12-22)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -876,7 +876,7 @@ Ce que chaque piste peut rapporter, d'après ces mesures (estimations, pas des m
 Recommandation : la piste 3, en commençant par les sites d'aventure, puis mesurer de nouveau avant de choisir entre la
 piste 4 et une cible révisée : 20 suppose de conquérir une cité, hors de portée d'un héros de niveau 2 ou 3.
 
-## Avenant 2 — Normal estime ses combats (en rédaction, 2026-12-22)
+## Avenant 2 — Normal estime ses combats (validé, 2026-12-22)
 
 Mathieu a choisi la piste 3 du diagnostic (2026-12-22) : mieux estimer les combats, d'abord les sites d'aventure, puis
 les ennemis errants refusés, et mesurer de nouveau. Cet avenant remplace l'estimation de la manche des buts de combat
@@ -1059,10 +1059,9 @@ par le premier) :
 
 - **Fil 6 — sites** : `fight.rs` (C50 à C56), main type et buts de combat (C57, C58, tests touchés, D11), entrée d'un
   site (C59, C60), `site_rewards`, mémoire et A6 ; mesure intermédiaire de A3 et A8, rapportée à Mathieu.
-- **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9 (si A9
-  est manqué, retour à Mathieu sur D12),
-  docs (`architecture.md`, index par notion). Le dernier fil de la spec supprime les branches de maquette après la
-  fusion de la PR #325.
+- **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9
+  (si A9 est manqué, retour à Mathieu sur D12), docs (`architecture.md`, index par notion). Le dernier fil de la spec
+  supprime les branches de maquette après la fusion de la PR #325.
 
 Étape confiable à un modèle moins cher : les cas C50 à C56, une fois les signatures de `fight.rs` écrites.
 
@@ -1108,3 +1107,4 @@ Aucune.
   combats, qui pèserait sur A6, déjà à sa limite (p99 255 ms). **Décision révisable** (Mathieu, 2026-12-22) :
   si le résultat ne donne pas satisfaction (A9 manqué au fil 7, ou jugement de Mathieu), on envisage la part de budget
   réservée aux combats, quitte à relever le seuil de A6. Le fil 7 rapporte A9 à Mathieu avec cette alternative. Cas : C61.
+- **Avenant 2 validé** par Mathieu le 2026-12-22 (D11, D12).
