@@ -672,6 +672,8 @@ porte. La ligne A6 de la spec se lit alors dans le rapport.
 
 ### Terme « buts »
 
+*Avenant 2 : la valeur et la faisabilité des buts `combat` ci-dessous sont remplacées par l'issue d'un combat (D11).*
+
 `cities` et `exploration` deviennent deux sortes d'un même terme. Chaque **but** proposé par la vue vaut
 
 ```
@@ -727,7 +729,7 @@ vient après celui de Normal (Mathieu, 2026-12-19).
   pas (`winnable_enemy_attracts`).
 - **C40** — Au pied d'un ennemi errant que la main peut vaincre, Normal le combat plutôt que de finir le tour à côté
   (`adjacent_winnable_enemy_is_fought`).
-- **C41** — Défenseurs visibles d'une forteresse : sans attaque de siège estimée, pas d'attraction ; avec, attraction
+- **C41** (réécrit par l'avenant 2, D11) — Défenseurs visibles d'une forteresse : sans attaque de siège estimée, pas d'attraction ; avec, attraction
   (`fortified_site_needs_siege`).
 - **C42** — Un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses couleurs : retirer les plus
   faibles de la pile (dans la défausse) fait baisser sa valeur (`hidden_defenders_use_unknown_tokens`, D7).
@@ -900,7 +902,7 @@ D'après le diagnostic et la lecture du code de l'avenant 1 :
   n'atteint pas quand le budget se partage entre tous les premiers coups (63 % gagnés quand le défi est forcé).
 - **Lecture du site fortifié** : l'avenant 1 (C41) exige une attaque de siège contre les défenseurs d'un site fortifié.
   MKUE p. 9, 3.a ne limite que la phase d'attaque à distance ; en phase d'attaque, toutes les attaques comptent et les
-  fortifications ne jouent plus (MKUE p. 10, *Attack Phase* 1.a). Voir Q8.
+  fortifications ne jouent plus (MKUE p. 10, *Attack Phase* 1.a). Corrigé par D11.
 
 ### Issue d'un combat (`heuristic/fight.rs`)
 
@@ -996,7 +998,7 @@ note de fin du tour sans le but de ces ennemis + issue avec la main réelle
 
 en plus des feuilles que la recherche atteint dans le combat ; le premier coup garde la meilleure. Une fois le combat
 engagé, chaque décision du combat est planifiée avec tout le budget, comme avant (c'est le cas forcé du diagnostic,
-63 % de victoires). Aucun coup simulé de plus : A6 n'en dépend pas. Q9 compare avec un budget réservé aux combats.
+63 % de victoires). Aucun coup simulé de plus (D12).
 
 ### Comportements attendus de l'avenant 2
 
@@ -1025,15 +1027,15 @@ Buts, entrée et seuil (`tests/heuristique.rs`) :
   pas vers un ennemi d'armure 6, qu'elles atteignaient avec `deck_share` (`goals_use_a_typical_hand`).
 - **C58** — Sur un site d'aventure que la main type ne gagne pas, la note de fin du tour est plus haute sur une case vers
   un autre but que sur le site (`unwinnable_site_does_not_hold_the_hero`).
-- **C59** — Sur un donjon, avec une main réelle qui gagne contre chacun des marron inconnus, Normal entre ; avec une main
-  qui ne gagne contre aucun, il finit son tour sans entrer (`hero_enters_a_site_his_hand_wins`).
+- **C59** — Sur un donjon, avec une main réelle dont l'issue est nettement positive (victoire, peu de Blessures), Normal
+  entre ; avec une main qui ne vainc aucun des marron inconnus, il finit son tour sans entrer (`hero_enters_a_site_his_hand_wins`).
 - **C60** — L'entrée ne compte pas deux fois le but du site : sa valeur est la note sans ce but plus l'issue
   (`entering_replaces_the_site_goal`).
 - **C61** — Au pied d'un ennemi errant que la main réelle gagne, avec un budget trop petit pour finir le combat
   (`max_nodes` 60), Normal le défie ; avec une main qui ne le gagne pas, non (`threshold_values_a_known_fight`).
 
 **Tests existants touchés** : C39 à C42 (buts de combat : issue et main type ; les mains des tests peuvent changer), et
-C41 réécrit selon Q8 : il devient C53 pour l'issue, et pour le but « sans siège, l'attraction suit l'issue de parer puis
+C41 réécrit (D11) : il devient C53 pour l'issue, et pour le but « sans siège, l'attraction suit l'issue de parer puis
 attaquer ; un siège qui suffit l'augmente » (`fortified_site_needs_siege` renommé `fortified_site_without_siege`).
 
 ### Critères de l'avenant 2
@@ -1055,7 +1057,7 @@ d'implémentation reprend sans les fusionner :
 Deux fils successifs sur la branche, Opus effort medium (plan ajouté à `docs/specs/plans/issue-201-joueur-heuristique.md`
 par le premier) :
 
-- **Fil 6 — sites** : `fight.rs` (C50 à C56), main type et buts de combat (C57, C58, tests touchés, Q8), entrée d'un
+- **Fil 6 — sites** : `fight.rs` (C50 à C56), main type et buts de combat (C57, C58, tests touchés, D11), entrée d'un
   site (C59, C60), `site_rewards`, mémoire et A6 ; mesure intermédiaire de A3 et A8, rapportée à Mathieu.
 - **Fil 7 — ennemis errants** : seuil d'un combat (C61), réglage (`combat`, `site_rewards`), mesures A1 à A6, A8 et A9,
   docs (`architecture.md`, index par notion). Le dernier fil de la spec supprime les branches de maquette après la
@@ -1065,14 +1067,7 @@ par le premier) :
 
 ## Questions ouvertes
 
-- **Q8 — Site fortifié** (avenant 2) : MKUE p. 9, 3.a ne demande une attaque de siège qu'en phase d'attaque à distance ;
-  en phase d'attaque, les fortifications ne jouent plus (MKUE p. 10, *Attack Phase* 1.a). L'avenant 1 (C41) faisait du
-  siège une condition de l'attraction d'une forteresse ou d'une tour de mage. Proposé : suivre le livret (le siège
-  dispense seulement de parer, C53) et réécrire C41. Sinon, garder C41 et ajouter cette exigence à l'issue.
-- **Q9 — Ennemis errants refusés** (avenant 2) : proposé, la valeur estimée au seuil du combat (ci-dessus), sans coup
-  simulé de plus. Autre voie : réserver aux premiers coups de combat une part de `max_nodes` (une recherche à part par
-  combat), plus juste quand elle atteint la fin du combat, mais un combat demande une dizaine de niveaux, au-delà de
-  quelques centaines de coups, et A6 est déjà à sa limite (p99 255 ms).
+Aucune.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
@@ -1104,3 +1099,9 @@ par le premier) :
 - **D10 — Redressement entre jumelles** (2026-12-22, issue #328, validé par Mathieu le 2026-12-22) : une règle écarte le redressement
   d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
   coups inutiles avant de s'arrêter. Cas : C48, C49.
+- **D11 — Site fortifié selon le livret** (Q8, 2026-12-22) : une attaque de siège n'est exigée qu'en phase d'attaque à
+  distance (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) ; elle dispense de parer, elle n'est plus une condition de
+  l'attraction d'une forteresse ou d'une tour de mage. Remplace la lecture de l'avenant 1. Cas : C41 réécrit, C53.
+- **D12 — Ennemis errants : valeur estimée au seuil** (Q9, 2026-12-22) : le premier coup qui ouvre un combat contre des
+  ennemis connus vaut au moins l'issue estimée, sans coup simulé de plus, plutôt qu'une part de `max_nodes` réservée aux
+  combats, qui pèserait sur A6, déjà à sa limite (p99 255 ms). Cas : C61.
