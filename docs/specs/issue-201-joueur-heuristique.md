@@ -1095,7 +1095,7 @@ la même machine à 4 cœurs :
 - **A6** : cette machine est plus lente que celle du fil 5 (p99 340 ms pour le même code, contre 255 ms). L'estimation des
   combats prend 3 % du temps ; le reste vient de parties qui vont plus loin (plus d'unités, de cartes et de combats).
 - **Tests** : la série courte heuristique (C27) dépassait ses 30 s sur cette machine (21 s avant, 38 s après) ;
-  `arcanum-core` passe de `opt-level` 1 à 2 en debug et `arcanum-players` à 2 : 12 s. La limite du test est inchangée.
+  `arcanum-core` passe de `opt-level` 1 à 2 en debug et `arcanum-players` à 2 : 12 s (validé par Mathieu le 2026-12-22). La limite du test est inchangée.
 - Non couvert : un site d'aventure dont tous les ennemis sont restés visibles ; y entrer ne révèle rien, c'est un combat
   contre des ennemis connus, donc le seuil du fil 7.
 
@@ -1132,7 +1132,7 @@ Aucune.
   (une sauvegarde rechargée rejoue la même suite) ou un report au fil 5. Cas : C46, C47.
 - **D10 — Redressement entre jumelles** (2026-12-22, issue #328, validé par Mathieu le 2026-12-22) : une règle écarte le redressement
   d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
-  coups inutiles avant de s'arrêter. Cas : C48, C49. **Complété** au fil 6 (2026-12-22, à valider par Mathieu) : entre
+  coups inutiles avant de s'arrêter. Cas : C48, C49. **Complété** au fil 6 (validé par Mathieu le 2026-12-22) : entre
   jumelles qu'une bannière ou Loyauté sans faille distingue, un seul sens de redressement est permis. Cas : C62.
 - **D11 — Site fortifié selon le livret** (Q8, 2026-12-22) : une attaque de siège n'est exigée qu'en phase d'attaque à
   distance (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) ; elle dispense de parer, elle n'est plus une condition de
