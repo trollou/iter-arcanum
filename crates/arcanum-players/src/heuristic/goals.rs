@@ -4,8 +4,8 @@
 use std::collections::HashSet;
 
 use arcanum_core::{
-    BasicColor, CityRule, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex, Offer,
-    PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
+    BasicColor, CityRule, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature,
+    Hex, Offer, PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
 };
 
 use super::estimate::round_influence;
@@ -23,12 +23,12 @@ fn nearness(cost: u32, reach: f64) -> f64 {
 
 /// Le terme « buts » (avenant 1) : chaque but vaut `poids × valeur × faisabilité × proximité` ;
 /// le terme vaut le meilleur plus `runner_up` × le deuxième (D8). Un but nul ou négatif ne compte
-/// pas. `without` : le site d'aventure dont le but est ignoré.
+/// pas. `without` : les cases dont le combat est ignoré.
 pub(super) fn goals(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
-    without: Option<Hex>,
+    without: &[Hex],
 ) -> f64 {
     let Some(figure) = view.figure else {
         return 0.0;
@@ -116,7 +116,78 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
     if fight.hidden.is_empty() {
         return None;
     }
-    let goal = goal_term(view, params, memo, None) - goal_term(view, params, memo, Some(hex));
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &[hex]);
+    Some(memo.outlooks.real(view, &fight, params) - goal)
+}
+
+/// Le combat au seuil duquel est le héros, avec ses cases : des ennemis connus à combattre, ou un
+/// combat engagé dont rien n'est encore joué. `None` si un défenseur est encore face cachée (sa
+/// révélation est une frontière), contre un héros, ou dans une cité, dont l'issue estimée ignore les
+/// bonus (MKUE p. 10, *City Assaults* 1).
+fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<Hex>)> {
+    let (hexes, known) = match &view.combat {
+        None => {
+            let hexes = view.enemies_to_fight.clone();
+            let known = hexes
+                .iter()
+                .flat_map(|hex| enemies(view.enemy_tokens.get(hex)))
+                .collect();
+            (hexes, known)
+        }
+        Some(combat) if untouched(combat) => (
+            combat.enemies.iter().map(|enemy| enemy.hex).collect(),
+            combat
+                .enemies
+                .iter()
+                .map(|enemy| enemy.token.enemy())
+                .collect::<Vec<Enemy>>(),
+        ),
+        Some(_) => return None,
+    };
+    let hidden = |hex| view.face_down_defenders.contains_key(hex);
+    if known.is_empty() || hexes.iter().any(hidden) {
+        return None;
+    }
+    // Un assaut peut provoquer des ennemis errants : les règles sont celles du site.
+    let site = hexes
+        .iter()
+        .find_map(|&hex| match view.map.space(hex)?.feature {
+            Some(Feature::Site(site)) => Some(site),
+            _ => None,
+        });
+    if matches!(site, Some(Site::City(_))) {
+        return None;
+    }
+    let reward = site.and_then(|site| params.goals.site_rewards.get(&site));
+    let fight = Fight {
+        known,
+        hidden: Vec::new(),
+        rules: FightRules::at(site, view.time_of_day),
+        reward: reward.copied().unwrap_or(0.0),
+    };
+    Some((fight, hexes))
+}
+
+/// Un combat contre des ennemis, dans sa première phase, sans carte, unité ni attaque résolue.
+fn untouched(combat: &Combat) -> bool {
+    !combat.ended
+        && combat.duel.is_none()
+        && combat.phase == CombatPhase::RangedAndSiege
+        && combat.history.is_empty()
+        && combat.played.is_empty()
+        && combat.played_units.is_empty()
+        && !combat.unit_activated
+}
+
+/// Au seuil d'un combat contre des ennemis connus (avenant 2, D12) : ce que le combat ajoute à la
+/// note de fin du tour, l'issue avec la main réelle à la place du but de ces ennemis.
+pub(super) fn threshold_gain(
+    view: &PlayerView,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+) -> Option<f64> {
+    let (fight, hexes) = threshold_fight(view, params)?;
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &hexes);
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -134,23 +205,26 @@ fn combats(
     params: &AiParams,
     travel: &[(Hex, u32)],
     memo: &ChoiceMemo,
-    without: Option<Hex>,
+    without: &[Hex],
 ) -> Vec<f64> {
-    let errant = rampaging(view).into_iter().map(|hex| {
-        let fight = Fight {
-            known: enemies(view.enemy_tokens.get(&hex)),
-            hidden: Vec::new(),
-            rules: FightRules::at(None, view.time_of_day),
-            reward: 0.0,
-        };
-        (Approach::Next(hex), fight)
-    });
+    let errant = rampaging(view)
+        .into_iter()
+        .filter(|hex| !without.contains(hex))
+        .map(|hex| {
+            let fight = Fight {
+                known: enemies(view.enemy_tokens.get(&hex)),
+                hidden: Vec::new(),
+                rules: FightRules::at(None, view.time_of_day),
+                reward: 0.0,
+            };
+            (Approach::Next(hex), fight)
+        });
     // Sites fortifiés, depuis une case voisine ; sites d'aventure, sur le site lui-même.
     let sites = view
         .map
         .tiles()
         .flat_map(|(position, _)| position.hexes())
-        .filter(|&hex| without != Some(hex))
+        .filter(|hex| !without.contains(hex))
         .filter_map(|hex| {
             let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
                 return None;

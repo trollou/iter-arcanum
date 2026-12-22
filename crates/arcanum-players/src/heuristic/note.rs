@@ -95,18 +95,18 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.crystals * f64::from(view.inventory.total())
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + goal_term(view, all, memo, None)
+        + goal_term(view, all, memo, &[])
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
 }
 
-/// Le terme « buts », plus pressant à chaque manche ; `without` : sans le but de ce site.
+/// Le terme « buts », plus pressant à chaque manche ; `without` : sans les combats de ces cases.
 pub(super) fn goal_term(
     view: &PlayerView,
     all: &AiParams,
     memo: &ChoiceMemo,
-    without: Option<Hex>,
+    without: &[Hex],
 ) -> f64 {
     let progress = round_progress(view, view.scenario);
     (1.0 + all.goals.urgency * progress) * goals(view, all, memo, without)

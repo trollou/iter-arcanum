@@ -8,7 +8,7 @@ use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::goals::entry_gain;
+use super::goals::{entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use crate::grouping::group_actions;
@@ -68,6 +68,8 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let planner = &params.planner;
     let memo = ChoiceMemo::default();
     let (value, end) = notes(&view, params, &memo);
+    // Une fois le combat engagé, chaque décision a tout le budget : la recherche seule le juge.
+    let in_fight = fighting(&view);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
     let mut beam = vec![Candidate {
@@ -138,6 +140,11 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                         let view = node.view();
                         let (value, end) = notes(&view, params, &memo);
                         if node.deciding() {
+                            // Avenant 2 (D12) : ouvrir un combat vaut au moins son issue estimée,
+                            // que la recherche atteigne sa fin ou non.
+                            if !in_fight && let Some(gain) = threshold_gain(&view, params, &memo) {
+                                best[first].offer(end + gain, depth);
+                            }
                             candidates.push(Candidate {
                                 node,
                                 view,
