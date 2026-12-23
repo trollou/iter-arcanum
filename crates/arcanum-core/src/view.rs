@@ -576,6 +576,8 @@ fn base_view(
         deck_size: state.deck(player).len(),
         deck_cards: {
             let mut cards = state.deck(player).to_vec();
+            // Maquette #302 : les cartes sous Provisions, que personne ne connaît.
+            cards.extend(state.tactic(player).into_iter().flat_map(|t| &t.stored));
             cards.sort_unstable();
             cards
         },

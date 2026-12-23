@@ -12,6 +12,7 @@ mod content;
 mod cooperative;
 mod crystal;
 mod deck;
+mod determinize;
 mod duel;
 mod dummy;
 mod enemy;

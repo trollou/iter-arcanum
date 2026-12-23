@@ -340,6 +340,8 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         let count = state
             .deck(player)
             .iter()
+            // Maquette #302 : les cartes sous Provisions sont au joueur, cachées comme son deck.
+            .chain(state.tactic(player).into_iter().flat_map(|t| &t.stored))
             .chain(state.hand(player))
             .chain(state.discard_pile(player))
             .chain(state.play_area(player).iter().map(|played| &played.card))

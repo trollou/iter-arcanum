@@ -77,6 +77,7 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
 
 /// Le changement propre à chaque événement, pour `apply`.
 fn apply_event(mut state: GameState, event: &Event) -> GameState {
+    crate::determinize::track_known(&mut state, event);
     // Spec #197 : les fins de tour de l'assaut coopératif, et sa fin.
     cooperative_turn_events(&mut state, event);
     // Aiguillage exhaustif : un nouvel événement doit être rangé dans un thème.

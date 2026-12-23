@@ -74,6 +74,10 @@ impl Simulator {
 }
 
 impl SimNode {
+    pub(crate) fn state(&self) -> &GameState {
+        &self.state
+    }
+
     /// Le joueur pour qui la simulation tourne.
     pub fn player(&self) -> PlayerId {
         self.player
@@ -212,7 +216,9 @@ fn sorted_tokens(tokens: &[ManaColor]) -> Vec<ManaColor> {
 /// premières listes, et seul l'écran les lit.
 fn normalized(state: &GameState) -> GameState {
     let mut state = state.clone();
+    state.known_common.clear();
     for player in &mut state.players {
+        player.known_cards.clear();
         player.play_area.sort_by_key(|played| played.card);
         player.turn_cards.sort_by_key(|played| played.card);
         player.mana_tokens.sort_by_key(|color| color_rank(*color));
