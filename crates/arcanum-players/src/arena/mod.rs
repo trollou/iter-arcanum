@@ -2,6 +2,7 @@
 //! rend des statistiques par siège et la liste des anomalies du moteur.
 
 pub mod args;
+mod metrics;
 mod play;
 mod report;
 
@@ -12,6 +13,7 @@ use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
 
 use crate::heuristic::AiParams;
 
+pub use metrics::{SLOW_DECISION_US, SlowDecision};
 pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
 pub use report::{
     Anomaly, ArenaReport, ConfigSummary, GameOutcome, GameReport, SeatResult, SeatStats,

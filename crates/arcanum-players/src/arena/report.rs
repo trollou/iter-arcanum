@@ -2,7 +2,7 @@
 
 use serde::Serialize;
 
-use super::{ArenaConfig, SeatSpec, hero_name, scenario_name};
+use super::{ArenaConfig, SeatSpec, SlowDecision, hero_name, scenario_name};
 
 /// L'issue d'une partie ; toute autre que `Finished` est une anomalie.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -34,6 +34,13 @@ pub struct SeatResult {
     /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées (récompenses comprises).
     pub enemies_defeated: u32,
     pub units_recruited: u32,
+    /// Issue #333 : combats engagés contre des ennemis, et ceux où ils sont tous vaincus.
+    pub fights_started: u32,
+    pub fights_won: u32,
+    /// Issue #333 : tours finis sur un site d'aventure où il pouvait entrer, sans y être entré.
+    pub idle_adventure_turns: u32,
+    /// Issue #333 : cités dont il est devenu le Seigneur.
+    pub cities_conquered: u32,
     /// Le temps de réflexion de chaque décision, pour le centile de la série ; hors du rapport
     /// JSON (une ligne par décision serait trop longue : la trace les porte déjà).
     #[serde(skip)]
@@ -49,6 +56,9 @@ pub struct GameReport {
     pub outcome: GameOutcome,
     pub decisions: u32,
     pub rounds: u32,
+    /// Issue #333 : cités révélées, et décisions de plus d'une seconde.
+    pub cities_revealed: u32,
+    pub slow_decisions: Vec<SlowDecision>,
     pub seats: Vec<SeatResult>,
 }
 
@@ -73,6 +83,12 @@ pub struct SeatStats {
     pub mean_enemies_defeated: Option<f64>,
     pub mean_units_recruited: Option<f64>,
     pub thinking_p99_us: Option<u64>,
+    /// Issue #333 : combats engagés par partie finie, part gagnée ; part des tours finis sur un site
+    /// d'aventure sans y entrer ; cités prises par partie finie.
+    pub mean_fights_started: Option<f64>,
+    pub fight_win_rate: Option<f64>,
+    pub idle_adventure_rate: Option<f64>,
+    pub mean_cities_conquered: Option<f64>,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -106,6 +122,9 @@ pub struct ArenaReport {
     pub mean_decisions: Option<f64>,
     pub mean_rounds: Option<f64>,
     pub mean_turns: Option<f64>,
+    /// Issue #333 : cités révélées par partie finie, et part des parties qui en révèlent une.
+    pub mean_cities_revealed: Option<f64>,
+    pub city_reveal_rate: Option<f64>,
     pub anomalies: Vec<Anomaly>,
     /// Nombre de rejeux du journal contrôlés (C11).
     pub replay_checks: u64,
@@ -115,6 +134,9 @@ impl ArenaReport {
     /// Le même rapport sans les temps de réflexion, qui varient d'un lancement à l'autre (C6).
     pub fn without_timings(&self) -> ArenaReport {
         let mut report = self.clone();
+        for game in &mut report.games {
+            game.slow_decisions.clear();
+        }
         for seat in report.games.iter_mut().flat_map(|game| &mut game.seats) {
             seat.thinking_us = 0;
             seat.max_thinking_us = 0;
@@ -189,6 +211,11 @@ pub(super) fn build_report(
                 mean_sd(&results.iter().map(|r| f64::from(f(r))).collect::<Vec<_>>()).0
             };
             let (mean_score, sd_score) = mean_sd(&scores);
+            let ratio = |part: fn(&SeatResult) -> u32, whole: fn(&SeatResult) -> u32| {
+                let sum = |f: fn(&SeatResult) -> u32| results.iter().map(|r| f64::from(f(r))).sum();
+                let (part, whole): (f64, f64) = (sum(part), sum(whole));
+                (whole > 0.0).then(|| part / whole)
+            };
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
             let thinking: u64 = all.clone().map(|r| r.thinking_us).sum();
@@ -218,6 +245,10 @@ pub(super) fn build_report(
                         .flat_map(|g| g.seats[index].thinking_each_us.iter().copied())
                         .collect(),
                 ),
+                mean_fights_started: count_mean(|r| r.fights_started),
+                fight_win_rate: ratio(|r| r.fights_won, |r| r.fights_started),
+                idle_adventure_rate: ratio(|r| r.idle_adventure_turns, |r| r.turns),
+                mean_cities_conquered: count_mean(|r| r.cities_conquered),
             }
         })
         .collect();
@@ -258,6 +289,8 @@ pub(super) fn build_report(
         mean_decisions: mean(&|g| f64::from(g.decisions)),
         mean_rounds: mean(&|g| f64::from(g.rounds)),
         mean_turns: mean(&|g| g.seats.iter().map(|s| f64::from(s.turns)).sum()),
+        mean_cities_revealed: mean(&|g| f64::from(g.cities_revealed)),
+        city_reveal_rate: mean(&|g| f64::from(u8::from(g.cities_revealed > 0))),
         games,
         seats,
         anomalies,

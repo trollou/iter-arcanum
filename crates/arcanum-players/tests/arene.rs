@@ -275,6 +275,98 @@ fn arena_reports_fights_recruits_and_p99() {
     assert!(text.contains("p99"), "{text}");
 }
 
+// Issue #333 : combats engagés et gagnés, sites d'aventure délaissés, cités révélées et prises,
+// dans le rapport et son résumé.
+#[test]
+fn arena_reports_fights_won_idle_sites_and_cities() {
+    let config = series(ScenarioId::BlitzConquest, 2, 12);
+    let report = arena::run(&config);
+    let (mut started, mut won, mut idle, mut revealed) = (0, 0, 0, 0);
+    for game in &report.games {
+        let runner = replay_alone(&config, game.game);
+        let state = runner.state();
+        assert_eq!(game.cities_revealed as usize, state.cities().len());
+        revealed += game.cities_revealed;
+        for (index, seat) in game.seats.iter().enumerate() {
+            let player = PlayerId(u8::try_from(index).expect("siège"));
+            assert!(seat.fights_won <= seat.fights_started);
+            assert!(seat.idle_adventure_turns <= seat.turns);
+            let led = state.cities().values().filter(|c| c.leader == Some(player));
+            assert_eq!(seat.cities_conquered as usize, led.count());
+            started += seat.fights_started;
+            won += seat.fights_won;
+            idle += seat.idle_adventure_turns;
+        }
+    }
+    assert!(started > won && won > 0, "{won} gagnés sur {started}");
+    assert!(idle > 0 && revealed > 0, "{idle} tours, {revealed} cités");
+    let reveals = report.games.iter().filter(|g| g.cities_revealed > 0);
+    assert_eq!(report.city_reveal_rate, Some(reveals.count() as f64 / 12.0));
+    let text = summary(&report);
+    for seat in &report.seats {
+        let line = format!(
+            "{:.1} fights started ({:.0}% won), {:.1} cities taken; {:.1}% of turns end on an \
+             adventure site not entered",
+            seat.mean_fights_started.expect("combats"),
+            seat.fight_win_rate.expect("part gagnée") * 100.0,
+            seat.mean_cities_conquered.expect("cités"),
+            seat.idle_adventure_rate.expect("part des tours") * 100.0,
+        );
+        assert!(text.contains(&line), "{line} : {text}");
+    }
+    let cities = format!(
+        "{:.1} cities revealed per game ({:.0}% of games)",
+        report.mean_cities_revealed.expect("cités"),
+        report.city_reveal_rate.expect("part") * 100.0
+    );
+    assert!(text.contains(&cities), "{cities} : {text}");
+}
+
+/// Un joueur aléatoire qui réfléchit une fois plus d'une seconde, à sa troisième décision.
+struct OnceSlow {
+    inner: Box<dyn Player + Send>,
+    decisions: usize,
+}
+
+impl Player for OnceSlow {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.decisions += 1;
+        if self.decisions == 3 {
+            std::thread::sleep(Duration::from_millis(1_050));
+        }
+        self.inner.request(view, legal_actions);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.inner.poll()
+    }
+}
+
+// Issue #333 : une décision de plus d'une seconde est dans le rapport, avec sa partie, et dans le
+// résumé, avec la graine ; elle ne compte pas dans le rapport sans les temps.
+#[test]
+fn slow_decisions_are_listed_with_their_seed() {
+    let slow = custom("slow", |seed| {
+        Box::new(OnceSlow {
+            inner: random_player(seed),
+            decisions: 0,
+        })
+    });
+    let report = arena::run(&ArenaConfig {
+        seed: 7,
+        max_decisions: 6,
+        ..ArenaConfig::new(ScenarioId::FirstReconnaissance, vec![slow])
+    });
+    let found = &report.games[0].slow_decisions;
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert_eq!((found[0].player, found[0].decision), (0, 2));
+    assert!(found[0].thinking_us >= arena::SLOW_DECISION_US);
+    let text = summary(&report);
+    assert!(text.contains("1 decision over 1 s"), "{text}");
+    assert!(text.contains("(seed 7), seat 1, decision 2"), "{text}");
+    assert!(report.without_timings().games[0].slow_decisions.is_empty());
+}
+
 // Spec #299, C6 et L4 : mêmes arguments, même rapport (temps exceptés), quel que soit le nombre de fils.
 #[test]
 fn arena_is_reproducible_whatever_threads() {
@@ -534,6 +626,9 @@ fn json_report_has_stable_keys() {
         "decisions",
         "rounds",
         "seats",
+        // Issue #333.
+        "cities_revealed",
+        "slow_decisions",
     ] {
         assert!(!game[key].is_null(), "games.{key}");
     }
@@ -552,6 +647,11 @@ fn json_report_has_stable_keys() {
         // Spec #201, C37.
         "enemies_defeated",
         "units_recruited",
+        // Issue #333.
+        "fights_started",
+        "fights_won",
+        "idle_adventure_turns",
+        "cities_conquered",
     ] {
         assert!(game["seats"][0].get(key).is_some(), "games.seats.{key}");
     }
@@ -573,6 +673,11 @@ fn json_report_has_stable_keys() {
         "mean_enemies_defeated",
         "mean_units_recruited",
         "thinking_p99_us",
+        // Issue #333.
+        "mean_fights_started",
+        "fight_win_rate",
+        "idle_adventure_rate",
+        "mean_cities_conquered",
     ] {
         assert!(json["seats"][0].get(key).is_some(), "seats.{key}");
     }
