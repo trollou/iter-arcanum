@@ -38,6 +38,8 @@
     goals: (
         cities: 0.8,
         city_reward: 10.0,
+        // Part d'un assaut coopératif : un équipier au pied de la cité, par case de plus, au loin.
+        rally: (beside: 1.5, per_hex: 0.15, far: 0.5),
         exploration: 4.0,
         combat: 0.8,
         recruitment: 1.0,
@@ -83,7 +85,6 @@
             Preparation: 3.5,
             SparingPower: 4.0,
         },
-        assault_readiness: 1.0,
         assault_min_hand: 3,
         full_defense_hand: 2,
     ),

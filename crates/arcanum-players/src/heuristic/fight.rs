@@ -936,3 +936,8 @@ pub(super) fn spend(
     left.extend(spared);
     Some(())
 }
+
+/// L'issue de la suite d'un combat engagé.
+pub fn prospect(_view: &PlayerView, _params: &AiParams) -> Option<f64> {
+    None
+}

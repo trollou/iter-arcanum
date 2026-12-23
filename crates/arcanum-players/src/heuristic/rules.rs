@@ -278,7 +278,7 @@ fn strength(level: u8, units: &[arcanum_core::OwnedUnit]) -> f64 {
 fn propose_assault(
     view: &PlayerView,
     legal: &[Action],
-    params: &AiParams,
+    _params: &AiParams,
     forbidden: &mut Vec<usize>,
 ) -> Option<usize> {
     let proposals: Vec<(usize, &Vec<(arcanum_core::PlayerId, u8)>)> =
@@ -292,7 +292,7 @@ fn propose_assault(
     }
     forbidden.extend(proposals.iter().map(|(index, _)| *index));
     let level = f64::from(view.cooperative_assault_offer.as_ref()?.level);
-    let readiness = params.rules.assault_readiness;
+    let readiness = 1.0;
     let own = strength(view.level, &view.units);
     if own * readiness >= level {
         return None;

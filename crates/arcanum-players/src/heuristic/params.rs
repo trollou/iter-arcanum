@@ -85,6 +85,17 @@ pub struct GoalParams {
     /// La conquête d'une cité, partagée entre les défenseurs qui restent (avenant 3).
     #[serde(default)]
     pub city_reward: f64,
+    /// L'attirance vers un équipier au pied d'une cité (avenant 3).
+    pub rally: RallyParams,
+}
+
+/// Le facteur de la part d'un assaut coopératif : `beside` quand un équipier est au pied de la cité,
+/// moins `per_hex` par case de plus, jamais sous `far`.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+pub struct RallyParams {
+    pub beside: f64,
+    pub per_hex: f64,
+    pub far: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -122,7 +133,6 @@ pub struct EnemyValue {
 pub struct RuleParams {
     #[serde(default)]
     pub tactics: BTreeMap<Tactic, f64>,
-    pub assault_readiness: f64,
     pub assault_min_hand: usize,
     pub full_defense_hand: usize,
 }
@@ -225,6 +235,9 @@ impl AiParams {
             ("goals.urgency", goals.urgency),
             ("goals.deck_share", goals.deck_share),
             ("goals.city_reward", goals.city_reward),
+            ("goals.rally.beside", goals.rally.beside),
+            ("goals.rally.per_hex", goals.rally.per_hex),
+            ("goals.rally.far", goals.rally.far),
             ("note.score", note.score),
             ("note.level_progress", note.level_progress),
             ("note.skill", note.skill),
@@ -251,7 +264,6 @@ impl AiParams {
             ("frontier.random", frontier.random),
             ("frontier.other_player", frontier.other_player),
             ("frontier.combat", frontier.combat),
-            ("rules.assault_readiness", self.rules.assault_readiness),
         ];
         let mut weights: Vec<(String, f64)> = named
             .into_iter()

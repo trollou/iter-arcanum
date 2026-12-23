@@ -12,7 +12,7 @@ use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{
     AiParams, AiParamsError, FightRules, Foe, Outlook, Resources, Ruling, Stakes, frontier_value,
-    note, outlook, plan, rule, turn_end_note,
+    note, outlook, plan, prospect, rule, turn_end_note,
 };
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
@@ -48,6 +48,7 @@ fn embedded_params_are_valid() {
         assert!(params.goals.city_reward > 0.0);
         assert!(params.goals.cities > 0.0 && params.goals.cities <= 1.0);
         assert!(params.goals.combat > 0.0 && params.goals.combat <= 1.0);
+        assert!(params.goals.rally.beside > params.goals.rally.far);
     }
     assert!(AiParams::embedded(AiLevel::Random).is_none());
 }
@@ -122,6 +123,7 @@ fn invalid_params_are_refused() {
         ("city_reward", |p: &mut AiParams| {
             p.goals.city_reward = f64::NAN
         }),
+        ("rally", |p: &mut AiParams| p.goals.rally.beside = f64::NAN),
         ("site_rewards", |p: &mut AiParams| {
             p.goals
                 .site_rewards
@@ -1182,6 +1184,102 @@ fn hero_takes_what_he_covets() {
     assert!(fame >= 18, "but gardé, combat refusé : {fame}");
 }
 
+// --- Suite d'un combat engagé (avenant 3) ---
+
+/// La vue d'un combat contre les Rôdeurs (attaque 4, armure 3, Gloire 2), en phase `phase`, avec
+/// `hand` en main, sans mana, ses ennemis changés par `change`.
+fn in_combat(
+    phase: arcanum_core::CombatPhase,
+    hand: &[CardId],
+    change: impl Fn(&mut arcanum_core::Combat),
+) -> PlayerView {
+    let mut view = view(&fight(HILL, hand, &[(prowlers(), ORCS_2)], &[ORCS_2]), SOLO);
+    view.source_dice_forbidden = true;
+    let combat = view.combat.as_mut().expect("combat engagé");
+    combat.phase = phase;
+    change(combat);
+    view
+}
+
+// C73 — MKUE p. 9, *Block Phase* 7 et *Attack Phase* : l'issue de la suite compte les points déjà
+// joués et ignore l'attaque d'un ennemi paré, ou dont les dégâts sont faits. Une Rage vaut Attaque 2
+// ou Parade 2, une Blessure coûte 2.
+#[test]
+fn prospect_reads_the_fight_so_far() {
+    use arcanum_core::CombatPhase::{AssignDamage, Attack, Block};
+    use arcanum_core::InProgress;
+    let params = normal();
+    assert_eq!(params.note.expected_wound, -2.0);
+    let worth = |phase, count, change: &dyn Fn(&mut arcanum_core::Combat)| {
+        prospect(&in_combat(phase, &rages(count), change), &params)
+    };
+    // Deux Rages parent, sans rien vaincre ; l'ennemi déjà paré, elles le vainquent.
+    assert_eq!(worth(Block, 2, &|_| {}), Some(0.0));
+    assert_eq!(worth(Block, 2, &|c| c.enemies[0].blocked = true), Some(2.0));
+    // Trois Rages ne parent et ne vainquent pas ; avec 2 points de Parade déjà joués, si.
+    let blocking = |c: &mut arcanum_core::Combat| {
+        c.in_progress = Some(InProgress::Block {
+            target: prowlers(),
+            points: physical(2),
+        });
+    };
+    assert_eq!(worth(Block, 3, &|_| {}), Some(0.0));
+    assert_eq!(worth(Block, 3, &blocking), Some(2.0));
+    // Une parade incomplète ne diminue pas les dégâts : sans carte de plus, deux Blessures.
+    assert_eq!(worth(Block, 0, &blocking), Some(-4.0));
+    // Dégâts : les deux Blessures avant l'assignation, plus après.
+    assert_eq!(worth(AssignDamage, 2, &|_| {}), Some(-2.0));
+    let hurt = |c: &mut arcanum_core::Combat| c.enemies[0].damage_assigned = true;
+    assert_eq!(worth(AssignDamage, 2, &hurt), Some(2.0));
+    assert_eq!(worth(Attack, 2, &|_| {}), Some(2.0));
+    // Une Rage n'atteint pas l'armure ; avec 2 points d'Attaque déjà joués, si.
+    let attacking = |c: &mut arcanum_core::Combat| {
+        c.in_progress = Some(InProgress::Attack {
+            targets: vec![prowlers()],
+            points: physical(2),
+        });
+    };
+    assert_eq!(worth(Attack, 1, &|_| {}), Some(0.0));
+    assert_eq!(worth(Attack, 1, &attacking), Some(2.0));
+    // Un combat fini, ou pas de combat : pas de suite.
+    assert_eq!(worth(Attack, 2, &|c| c.ended = true), None);
+    assert_eq!(prospect(&fighter(&rages(2)), &params), None);
+}
+
+// C72 — MKUE p. 9 et p. 10, *Combat Outcomes* 1.a : en phase de parade contre deux défenseurs, quatre
+// Rages parent les deux sans rien vaincre, ou en parent un et le vainquent. Avec un budget trop petit
+// pour voir la fin du combat, Normal garde de quoi attaquer.
+#[test]
+fn blocks_leave_cards_to_attack() {
+    let mut params = normal();
+    params.planner.max_nodes = 25;
+    let hand = [vec![card(BasicAction::March, 1)], rages(4)].concat();
+    let state = City {
+        figure: NEAR_CITY,
+        hand,
+        defenders: vec![
+            token(arcanum_core::Enemy::Prowlers, 1),
+            token(arcanum_core::Enemy::Prowlers, 2),
+        ],
+        face_up: true,
+        ..City::default()
+    }
+    .state();
+    let state = done(&state, basic(card(BasicAction::March, 1)));
+    let state = done(&state, Action::MoveHero { to: CITY });
+    let state = done(&state, Action::StartCombat);
+    let mut state = to_block_phase(&state);
+    for _ in 0..30 {
+        if state.combat(SOLO).is_none_or(|combat| combat.ended) {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    let end = view(&state, SOLO);
+    assert!(end.fame >= 2, "aucun défenseur vaincu : {:?}", end.combat);
+}
+
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans
 /// défenseur ni tuile à explorer.
 fn recruit_state(figure: Hex, hand: &[CardId], offer: &[Unit], owned: &[Unit]) -> GameState {
@@ -1560,10 +1658,10 @@ fn moves_capped_per_turn() {
 }
 
 /// L'action que joue Normal : ses règles, puis le planificateur sans les actions écartées.
-fn decided(state: &GameState) -> Action {
+fn decided(state: &GameState, player: PlayerId) -> Action {
     let params = normal();
-    let legal = legal_actions(state, SOLO);
-    let choice = match rule(&view(state, SOLO), &legal, &params) {
+    let legal = legal_actions(state, player);
+    let choice = match rule(&view(state, player), &legal, &params) {
         Ruling::Play(index) => index,
         Ruling::Plan { forbidden } => {
             let simulator = Simulator::new(state).expect("une décision attend");
@@ -1622,7 +1720,7 @@ fn twin_units_do_not_ready_each_other_forever() {
         if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
             break;
         }
-        let action = decided(&state);
+        let action = decided(&state, SOLO);
         readied += usize::from(readies(&action));
         state = played_by_engine(&state, &action).1;
     }
@@ -1970,28 +2068,95 @@ fn cooperative_assault_rules() {
     } else {
         panic!("renoncer est légal : {legal:?}");
     }
-    // Proposer : force seule 3 (niveau 3), avec Sam (niveau 2) 5, cité de niveau 5.
-    let levels = |state: GameState, player: PlayerId, level: u8| {
-        (2..=level).fold(state, |state, level| {
-            apply(state, &Event::LevelGained { player, level })
-        })
-    };
-    let weak = levels(levels(two(), LEA, 3), SAM, 2);
+    // C74 — Proposer : quand sa part se gagne avec la main réelle, même si le niveau du héros
+    // dépasse celui de la cité (5) ; pas avec une main de Blessures.
+    let strong = (2..=7).fold(two(), |state, level| {
+        apply(state, &Event::LevelGained { player: LEA, level })
+    });
     assert!(matches!(
-        ruled_action(&weak, |_| {}),
+        ruled_action(&strong, |v| v.hand = rages(5)),
         Action::ProposeCooperativeAssault { .. }
     ));
-    // Force seule 5 : il ne propose pas.
-    let strong = levels(two(), LEA, 5);
-    let (ruling_strong, legal) = ruling(&strong, |_| {});
+    let (ruling_weak, legal) = ruling(&two(), |v| v.hand = (1..=5).map(wound).collect());
     let proposals: Vec<usize> = (0..legal.len())
         .filter(|&i| matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
         .collect();
     assert!(!proposals.is_empty());
     assert!(
-        matches!(&ruling_strong, Ruling::Plan { forbidden } if proposals.iter().all(|i| forbidden.contains(i))),
-        "{ruling_strong:?}"
+        matches!(&ruling_weak, Ruling::Plan { forbidden } if proposals.iter().all(|i| forbidden.contains(i))),
+        "{ruling_weak:?}"
     );
+    // À trois, trois défenseurs : un chacun plutôt qu'un partage inégal à deux.
+    assert_eq!(
+        ruled_action(&three(), |v| v.hand = rages(5)),
+        propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])
+    );
+}
+
+/// Coopération éclair à deux : Sam au pied de la cité, Léa au village, à deux cases d'elle, avec
+/// `hand` en main et le deck `deck` ; au tour de Léa.
+fn teammate_at_the_city(hand: &[CardId], deck: &[CardId]) -> GameState {
+    use cooperatif::*;
+    let state = apply(
+        start(Scenario::blitz_cooperation(), 2),
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, SAM, Tactic::GreatStart);
+    let state = take(&state, LEA, Tactic::EarlyBird);
+    let state = with_city(state, &GARRISON);
+    let state = placed(&placed(&state, LEA, VILLAGE), SAM, SAM_HEX);
+    let mut events: Vec<Event> = state
+        .hand(LEA)
+        .iter()
+        .map(|&card| Event::CardDiscarded { player: LEA, card })
+        .collect();
+    events.push(Event::DeckShuffled {
+        player: LEA,
+        order: [hand, deck].concat(),
+    });
+    events.extend(
+        hand.iter()
+            .map(|&card| Event::CardDrawn { player: LEA, card }),
+    );
+    events.iter().fold(state, apply)
+}
+
+// C75 — MKUE p. 13, 2.d : un équipier est au pied d'une cité et la part de Léa se gagne avec la main
+// type (des Rages), pas avec la main réelle (des Marches). Elle finit son tour au pied de la même
+// cité, et y est encore au tour suivant.
+#[test]
+fn hero_joins_a_teammate_at_a_city() {
+    use cooperatif::*;
+    let marches: Vec<CardId> = (1..=4).map(|copy| card(BasicAction::March, copy)).collect();
+    let mut state = teammate_at_the_city(&marches, &rages(10));
+    let beside = |state: &GameState| {
+        state
+            .figure(LEA)
+            .is_some_and(|figure| figure.is_adjacent(CITY))
+    };
+    assert!(!beside(&state));
+    let mut turns = 0;
+    for _ in 0..60 {
+        if picker(&state) == SAM {
+            assert!(beside(&state), "tour {turns} fini loin de la cité");
+            if turns == 2 {
+                return;
+            }
+            state = end_turn(&state);
+            turns += 1;
+            continue;
+        }
+        turns = turns.max(1);
+        let action = decided(&state, LEA);
+        if matches!(action, Action::ProposeCooperativeAssault { .. }) {
+            assert!(beside(&state));
+            return;
+        }
+        state = act(&state, action);
+    }
+    panic!("le tour de Léa ne finit pas");
 }
 
 // C26 — Le module `heuristic` ne lit jamais l'état de la partie.
