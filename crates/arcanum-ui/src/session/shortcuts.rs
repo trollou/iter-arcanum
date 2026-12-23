@@ -43,7 +43,7 @@ impl GameSession {
             return;
         }
         // Spec #200 (C20) : Espace vaut « Accélérer » pendant le tour de l'ordinateur.
-        if shortcut == Shortcut::RevealHand && self.ai_on_turn().is_some() {
+        if shortcut == Shortcut::RevealHand && self.ai_playing().is_some() {
             self.command(Command::HurryAi);
             return;
         }
