@@ -22,13 +22,18 @@ pub(super) fn blood_ritual_window(
                 shortcut: None,
             }),
             Action::PayForCrystal { color, mana } => payments.push(Button {
-                label: format!(
-                    "{} · {}",
-                    catalog.format(
-                        "effect.gain_crystal",
-                        &[("color", &color_name(*color, catalog))]
+                label: with_payment_wounds(
+                    format!(
+                        "{} · {}",
+                        catalog.format(
+                            "effect.gain_crystal",
+                            &[("color", &color_name(*color, catalog))]
+                        ),
+                        payment_label(view, *mana, ManaColor::Basic(*color), catalog)
                     ),
-                    payment_label(view, *mana, ManaColor::Basic(*color), catalog)
+                    view,
+                    [ManaColor::Basic(*color)],
+                    catalog,
                 ),
                 command: Command::Play(index),
                 shortcut: None,

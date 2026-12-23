@@ -19,6 +19,7 @@ pub(super) fn repetition_window(
             continue;
         };
         let label = repetition_label(view, maximal.target, play, *unit, catalog);
+        let label = with_payment_wounds(label, view, paid_color(maximal.target, play), catalog);
         // Deux paiements d'une même source (deux jetons) se lisent pareil : un seul bouton.
         if !buttons.iter().any(|button| button.label == label) {
             buttons.push(Button {
@@ -162,18 +163,40 @@ fn option_payment(
     mana: ManaPayment,
     catalog: &Catalog,
 ) -> String {
-    let color = card.card().definition().and_then(|definition| {
+    match option_color(card, option, strong) {
+        Some(color) => payment_label(view, mana, ManaColor::Basic(color), catalog),
+        None => String::new(),
+    }
+}
+
+/// La couleur du mana de l'option : celle qu'elle demande, sinon celle de la carte.
+fn option_color(card: CardId, option: u8, strong: bool) -> Option<BasicColor> {
+    card.card().definition().and_then(|definition| {
         let effect = if strong {
             definition.strong
         } else {
             definition.basic
         };
         effect.option_mana(option).or(Some(definition.color))
-    });
-    match color {
-        Some(color) => payment_label(view, mana, ManaColor::Basic(color), catalog),
-        None => String::new(),
-    }
+    })
+}
+
+/// La couleur que paie une répétition, s'il y en a une (spec #206, C59).
+fn paid_color(target: CardId, play: &CardPlay) -> Option<ManaColor> {
+    let (option, strong) = match *play {
+        CardPlay::Basic {
+            option,
+            mana: Some(_),
+            ..
+        } => (option, false),
+        CardPlay::Boosted {
+            option,
+            extra_mana: Some(_),
+            ..
+        } => (option, true),
+        _ => return None,
+    };
+    option_color(target, option, strong).map(ManaColor::Basic)
 }
 
 /// Le dé de la Source choisi (Tempête de mana) : « dé rouge ».

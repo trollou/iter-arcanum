@@ -648,7 +648,8 @@ pub enum EffectFace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectButton {
     pub face: EffectFace,
-    /// « ÷2 » quand l'effet compte à moitié (spec 032).
+    /// « ÷2 » quand l'effet compte à moitié (spec 032), « · 1 Blessure(s) » quand son mana en
+    /// coûte (spec #206, C59).
     pub mark: Option<String>,
     /// Pastille du mana à payer : effet renforcé, option payante, capacité d'unité.
     pub color: Option<ManaColor>,

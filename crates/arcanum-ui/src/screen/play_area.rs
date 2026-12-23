@@ -371,7 +371,14 @@ pub(super) fn played_line(
             ) {
                 effect_text(played.effect, catalog)
             } else {
-                super::spells::spell_option_label(played.card, strong, option, None, catalog)
+                super::spells::spell_option_label(
+                    played.card,
+                    strong,
+                    option,
+                    None,
+                    with_interactions(view),
+                    catalog,
+                )
             };
             catalog.format(
                 if from_offer {

@@ -781,6 +781,10 @@ impl IterArcanumApp {
                         });
                         ui.add_space(2.0);
                     }
+                    // Spec #206 (C58) : ce que les autres joueurs ont en place contre vous.
+                    if let Some(rivals) = &section.rivals {
+                        self.rival_effects(ui, rivals);
+                    }
                     // Spec #267 (C16) : les compétences coopératives de vos alliés, à rendre.
                     if let Some(offered) = &section.offered {
                         ui.strong(&offered.title);
@@ -808,6 +812,28 @@ impl IterArcanumApp {
                 });
         });
         clicked
+    }
+
+    /// « Effets contre vous » (spec #206, C58) : l'effet et son auteur, puis ce qu'il change ; le
+    /// texte de la compétence ou du sort en infobulle.
+    fn rival_effects(&self, ui: &mut egui::Ui, rivals: &crate::RivalEffects) {
+        let catalog = &self.catalog;
+        ui.strong(&rivals.title);
+        for line in &rivals.lines {
+            let response = card_frame().inner_margin(4.0).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.spacing_mut().item_spacing.y = 2.0;
+                ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).wrap());
+                ui.add(egui::Label::new(rich_text(ui.style(), &line.effect, catalog)).wrap());
+            });
+            response.response.on_hover_ui(|ui| {
+                ui.set_max_width(320.0);
+                for text in line.tooltip.lines() {
+                    marked_label(ui, text, egui::RichText::new, catalog);
+                }
+            });
+            ui.add_space(2.0);
+        }
     }
 
     /// Les boutons d'effet, à la suite, repliés à la ligne.
@@ -874,12 +900,17 @@ impl IterArcanumApp {
                 }
                 EffectFace::Crystal { color, .. } => {
                     match self.icon_texture(ui, crystal_image(*color), EFFECT_ICON) {
+                        // Spec #206 (C59) : la Blessure du paiement, à côté du cristal.
+                        Some(texture) if !mark.is_empty() => {
+                            egui::Button::image_and_text(image(texture), mark.trim_start())
+                        }
                         Some(texture) => egui::Button::image(image(texture)),
                         None => egui::Button::new(plain.as_str()).wrap(),
                     }
                 }
                 EffectFace::Text(text) => {
-                    egui::Button::new(rich_text(ui.style(), text, &self.catalog)).wrap()
+                    let text = format!("{text}{mark}");
+                    egui::Button::new(rich_text(ui.style(), &text, &self.catalog)).wrap()
                 }
             };
             // Spec #27, C21 : egui n'écrit que du texte dans un bouton et son infobulle ; spec
@@ -1218,7 +1249,12 @@ fn effect_button_width(
                     egui::TextStyle::Button,
                 )
         }
-        EffectFace::Crystal { .. } => EFFECT_ICON,
+        EffectFace::Crystal { .. } if mark.is_empty() => EFFECT_ICON,
+        EffectFace::Crystal { .. } => {
+            EFFECT_ICON
+                + ui.spacing().icon_spacing
+                + text_width(ui, mark.trim_start(), egui::TextStyle::Button)
+        }
         EffectFace::Text(_) => text_width(
             ui,
             &crate::plain_text(&button.fallback_text(), catalog),

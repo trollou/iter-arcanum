@@ -217,7 +217,7 @@ fn screen_lists_effects_against_the_player() {
         .fold(exploiting(&night(2), RED), |state, skill| {
             using(&state, skill, None)
         });
-    let state = tokens(&source(&state, &[BLUE, RED, RED, RED, RED]), A, &[BLACK]);
+    let state = tokens(&source(&state, &[BLUE; 5]), A, &[BLACK]);
     let (_, state) = cast(&state, Spell::ManaClaim, true, 0);
     let shown = screen(&state, B);
     assert_eq!(
@@ -316,12 +316,12 @@ fn payment_button_warns_of_a_wound() {
 #[test]
 fn payment_button_counts_every_effect() {
     let state = exploiting(&night(2), RED);
-    let state = armed(&with_hand(&pass(&state), B, &[march()]), Spell::Snowstorm);
+    let state = armed(&with_hand(&pass(&state), B, &[march()]), Spell::ManaClaim);
     let mode = |state: &GameState| {
         screen(state, B)
             .hand
             .iter()
-            .find(|card| card.card == spell(Spell::Snowstorm))
+            .find(|card| card.card == spell(Spell::ManaClaim))
             .expect("le sort")
             .strong_effects[0]
             .mark

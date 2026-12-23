@@ -1023,6 +1023,19 @@ pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
 
 /// L'étape Options (spec 061, C41) : la case du fantôme et la liste de son héros (« Au hasard »,
 /// puis les héros autres que celui du joueur, dans l'ordre de `Hero::ALL`).
+/// Spec #206 : les scénarios où les joueurs s'affrontent, qui ont l'option des interactions.
+fn competitive(scenario: ScenarioId) -> bool {
+    matches!(
+        scenario,
+        ScenarioId::FirstReconnaissance | ScenarioId::BlitzConquest | ScenarioId::FullConquest
+    )
+}
+
+/// Spec #206 (C57) : la case des interactions n'existe qu'à plusieurs, en compétition.
+fn interactions_offered(form: &NewGameForm) -> bool {
+    several(form) && competitive(form.scenario)
+}
+
 fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
     // Spec #192 (C11) : pas de joueur fantôme à plusieurs, sauf en coopération (spec #198, C34).
     if several(form) && !several_with_dummy(form) {
@@ -1037,7 +1050,14 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                     command: Command::ToggleCooperativeAssault,
                 })
             }),
-            interactions: None,
+            interactions: interactions_offered(form).then(|| {
+                Box::new(CheckedOption {
+                    label: catalog.text("new_game.options.interactions"),
+                    help: catalog.text("new_game.options.interactions_help"),
+                    checked: form.interactions,
+                    command: Command::ToggleInteractions,
+                })
+            }),
         };
     }
     if !has_dummy(form.scenario) {
@@ -1116,14 +1136,21 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     } else {
         scenario.without_dummy()
     };
+    // Spec #274 : l'option de la Conquête à plusieurs, si la case est cochée.
+    let scenario = if cooperative_assault_offered(form) && form.cooperative_assault {
+        scenario.with_cooperative_assault()
+    } else {
+        scenario
+    };
+    // Spec #206 (C57) : les interactions, si leur case est cochée.
+    let scenario = if interactions_offered(form) && form.interactions {
+        scenario.with_interactions()
+    } else {
+        scenario
+    };
     GameConfig {
         seed,
-        // Spec #274 : l'option de la Conquête à plusieurs, si la case est cochée.
-        scenario: if cooperative_assault_offered(form) && form.cooperative_assault {
-            scenario.with_cooperative_assault()
-        } else {
-            scenario
-        },
+        scenario,
         heroes: players.iter().map(|player| player.hero).collect(),
         dummy_hero: if dummy {
             dummy_hero(form)
@@ -1191,6 +1218,12 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
                 config.scenario.cooperative_assault_allowed()
             }
             _ => defaults.cooperative_assault,
+        },
+        // Spec #206 (C57) : le choix d'une partie qui l'avait ; ailleurs, le défaut (coché).
+        interactions: if competitive(config.scenario.id()) && config.heroes.len() > 1 {
+            config.scenario.interactions()
+        } else {
+            defaults.interactions
         },
         ..defaults
     }

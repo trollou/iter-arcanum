@@ -2,7 +2,6 @@
 //! section Ici est devenue les boutons du plateau, spec 075), faits du tour, boutons « Offres… »,
 //! « Finir la manche… » et « Finir le tour… ».
 
-use super::players::player_name;
 use arcanum_core::{Feature, Site, TurnFact};
 
 use super::*;
@@ -162,26 +161,26 @@ fn turn_fact_line(fact: &TurnFact, view: &PlayerView, catalog: &Catalog) -> Stri
         // Spec #206 : ce que le joueur a fait aux autres.
         TurnFact::WoundGiven { player } => catalog.format(
             "turn_fact.wound_given",
-            &[("player", player_name(view, *player))],
+            &[("player", &display_name(view, *player, catalog))],
         ),
         TurnFact::CrystalLost { player, color } => catalog.format(
             "turn_fact.crystal_lost",
             &[
-                ("player", player_name(view, *player)),
+                ("player", &display_name(view, *player, catalog)),
                 ("color", &color_name(*color, catalog)),
             ],
         ),
         TurnFact::CardDiscarded { player, card } => catalog.format(
             "turn_fact.card_discarded",
             &[
-                ("player", player_name(view, *player)),
+                ("player", &display_name(view, *player, catalog)),
                 ("card", &card_name(*card, catalog)),
             ],
         ),
         TurnFact::CardStolen { player, card } => catalog.format(
             "turn_fact.card_stolen",
             &[
-                ("player", player_name(view, *player)),
+                ("player", &display_name(view, *player, catalog)),
                 ("card", &card_name(*card, catalog)),
             ],
         ),
@@ -191,7 +190,7 @@ fn turn_fact_line(fact: &TurnFact, view: &PlayerView, catalog: &Catalog) -> Stri
         } => catalog.format(
             "turn_fact.unit_spent",
             &[
-                ("player", player_name(view, *player)),
+                ("player", &display_name(view, *player, catalog)),
                 ("unit", &catalog.text(spent.unit.label_key())),
             ],
         ),
@@ -213,6 +212,8 @@ pub(super) struct BottomState<'a> {
     pub game_over: bool,
     /// Spec #194 (C35) : « Attaquer Sam », sur la case d'un autre, à la place de « Finir le tour ».
     pub attack_player: Option<&'a Button>,
+    /// Spec #206 (C64) : le cristal de Source gelée à prendre avant de finir le tour.
+    pub frozen_crystal: Option<String>,
 }
 
 /// « Offres… », « Finir la manche… » s'il y a lieu, « Finir le tour… » ; « Annuler » et « Finir le
@@ -307,7 +308,7 @@ pub(super) fn bottom_buttons(
             } else if fighting {
                 catalog.text("end_turn.disabled.combat")
             } else {
-                choice
+                state.frozen_crystal.unwrap_or(choice)
             }),
             shortcut: shortcut_label(Shortcut::EndTurn, catalog),
         },

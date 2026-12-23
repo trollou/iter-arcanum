@@ -20,7 +20,7 @@ fn usage_text(skill: Skill, catalog: &Catalog) -> String {
 
 /// Le nom, puis le texte : l'infobulle de la ligne. Le texte dit déjà la fréquence et « hors
 /// combat » (spec #68), qui ne se répètent pas au-dessus de lui (issue #105).
-fn skill_tooltip(skill: Skill, catalog: &Catalog) -> String {
+pub(super) fn skill_tooltip(skill: Skill, catalog: &Catalog) -> String {
     format!(
         "{}\n{}",
         catalog.text(&skill.label_key()),
@@ -51,6 +51,10 @@ fn state_text(owned: &SkillView, view: &PlayerView, catalog: &Catalog) -> Option
             }) =>
         {
             None
+        }
+        // Spec #206 (C58) : une compétence compétitive n'a pas d'avantage à rendre.
+        SkillState::InCenter if owned.skill.definition().competitive => {
+            Some(catalog.text("competition.in_place"))
         }
         SkillState::InCenter => Some(catalog.text("skill.in_center")),
         SkillState::UsedThisTurn => Some(catalog.text("skill.used_this_turn")),
@@ -223,6 +227,15 @@ fn option_buttons(
             })
             .collect();
     }
+    // Spec #206 (C60) : un bouton par choix du Rituel de souffrance, sans fenêtre.
+    if skill == Skill::HealingRitual {
+        return healing_ritual_buttons(view, legal_actions, catalog);
+    }
+    // Spec #206 (C64) : Source gelée, au tour suivant.
+    if skill == Skill::SourceFreeze && in_center {
+        return frozen_crystal_buttons(legal_actions, catalog);
+    }
+    let competitive = skill.definition().competitive;
     let mut buttons: Vec<EffectButton> = (0u8..)
         .zip(skill.definition().options())
         .filter_map(|(option, choice)| {
@@ -251,7 +264,12 @@ fn option_buttons(
                 mark: None,
                 color: None,
                 command,
-                tooltip: effect_text(effect, catalog),
+                // Spec #206 : le bouton ne dit que l'effet pour son joueur.
+                tooltip: if competitive {
+                    catalog.text(&skill.text_key())
+                } else {
+                    effect_text(effect, catalog)
+                },
             })
         })
         .collect();
@@ -264,6 +282,47 @@ fn option_buttons(
             text,
             sideways_command(&found, skill, 0),
         ));
+    }
+    buttons
+}
+
+/// Les boutons du Rituel de souffrance (spec #206, C60) : un par action légale, avec le nom du
+/// héros ; sans action légale, un seul, grisé.
+fn healing_ritual_buttons(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Vec<EffectButton> {
+    let skill = Skill::HealingRitual;
+    let button = |text: String, command| EffectButton {
+        condition: None,
+        face: EffectFace::Text(text),
+        mark: None,
+        color: None,
+        command,
+        tooltip: catalog.text(&skill.text_key()),
+    };
+    let given = |key: &str, target: Option<SkillTarget>| match target {
+        Some(SkillTarget::Player(hero)) => {
+            catalog.format(key, &[("player", &display_name(view, hero, catalog))])
+        }
+        _ => String::new(),
+    };
+    let mut buttons = Vec::new();
+    for (option, choice) in (0u8..).zip(skill.definition().options()) {
+        for (index, _, target) in targeted_uses(legal_actions, skill, option) {
+            let effect = choice.effect(view.combat_time_of_day);
+            let text = match effect {
+                Effect::ThrowWounds(1) => catalog.text("effect.wound_to_pile"),
+                Effect::GiveWound { thrown: 0 } => given("effect.give_wound", target),
+                Effect::GiveWound { .. } => given("effect.wounds_to_pile_and_hero", target),
+                _ => effect_text(effect, catalog),
+            };
+            buttons.push(button(text, Some(Command::Play(index))));
+        }
+    }
+    if buttons.is_empty() {
+        buttons.push(button(catalog.text("effect.wound_to_pile"), None));
     }
     buttons
 }
@@ -415,9 +474,14 @@ pub(super) fn skill_target_prompt(
                 .map(|played| {
                     let effect = effect_text(played.effect, catalog);
                     let label = match played.mana {
-                        Some(mana) => format!(
-                            "{} · {effect}",
-                            payment_label(view, mana.payment, mana.color, catalog)
+                        Some(mana) => with_payment_wounds(
+                            format!(
+                                "{} · {effect}",
+                                payment_label(view, mana.payment, mana.color, catalog)
+                            ),
+                            view,
+                            [mana.color],
+                            catalog,
                         ),
                         None => effect,
                     };
@@ -471,7 +535,7 @@ pub(super) fn skill_target_prompt(
                     }
                     Some(SkillTarget::Player(hero)) => catalog.format(
                         "effect.give_wound",
-                        &[("player", super::players::player_name(view, *hero))],
+                        &[("player", &display_name(view, *hero, catalog))],
                     ),
                     // Les dés se choisissent dans la Source.
                     Some(SkillTarget::Die(_)) => {
@@ -565,7 +629,7 @@ fn offered_skills(
     let lines: Vec<OfferedSkillLine> = view
         .center_skills
         .iter()
-        .filter(|center| center.owner != view.player)
+        .filter(|center| center.owner != view.player && !center.skill.definition().competitive)
         .map(|center| {
             let skill = center.skill;
             let text = catalog.format(
@@ -639,12 +703,13 @@ pub(super) fn skills_section(
     catalog: &Catalog,
 ) -> Option<SkillsSection> {
     let offered = offered_skills(view, legal_actions, catalog);
-    if view.skills.is_empty() && offered.is_none() {
+    let rivals = rival_effects(view, catalog);
+    if view.skills.is_empty() && offered.is_none() && rivals.is_none() {
         return None;
     }
     Some(SkillsSection {
         offered,
-        rivals: None,
+        rivals,
         title: catalog.text("skill.title"),
         pile: catalog.format(
             "skill.pile",

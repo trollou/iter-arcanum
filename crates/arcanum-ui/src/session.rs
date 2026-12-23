@@ -105,6 +105,8 @@ pub struct GameSession {
     hurried: Option<PlayerId>,
     /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours ; pas sauvegardée.
     ai_pause: Option<PlayerId>,
+    /// Spec #206 (C62) : les mains montrées ce tour que le lanceur a déjà vues ; pas sauvegardé.
+    hands_seen: usize,
     /// Spec #313 : le journal lu jusqu'ici pour trouver la fin d'un tour d'ordinateur.
     ai_pause_scanned: usize,
     /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
@@ -230,6 +232,7 @@ impl GameSession {
             ai_hold: Duration::ZERO,
             hurried: None,
             ai_pause: None,
+            hands_seen: 0,
             ai_pause_scanned: runner_len,
             ai_waiting: Duration::ZERO,
             ai_pace: crate::AiPace::default(),
@@ -636,6 +639,7 @@ impl GameSession {
         self.departure.scan(self.runner.log().entries(), fighter);
         self.record_ai_move(departure_before);
         self.note_ai_pause();
+        self.note_shown_hands();
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -1312,7 +1316,9 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
-            Command::CloseShownHands => {}
+            Command::CloseShownHands => {
+                self.hands_seen = self.runner.state().shown_hands().len();
+            }
             Command::HurryAi => self.hurry_ai(),
             Command::EndAiPause => self.ai_pause = None,
             Command::RevealHand => {

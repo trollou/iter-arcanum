@@ -107,7 +107,9 @@ pub(crate) use players::{
     ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
 };
 use ritual::*;
+use rivals::*;
 pub use rivals::{RivalEffectLine, RivalEffects, RivalWindow, ShownHandView, SufferedNote};
+pub(crate) use rivals::{discard_title, suffered_note};
 use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
 pub(crate) use score::reopen_score_button;
@@ -734,6 +736,9 @@ pub fn game_screen(
             announce: announce_prompt.as_ref().filter(|_| !confirming),
             game_over: message.is_some(),
             attack_player: attack_player.as_ref(),
+            frozen_crystal: matches!(mode, ScreenMode::Normal)
+                .then(|| frozen_crystal_reason(legal_actions, catalog))
+                .flatten(),
         },
         catalog,
     );
@@ -905,9 +910,9 @@ pub fn game_screen(
         hidden_hand: None,
         ai_banner: None,
         ai_pause: None,
-        rival_window: None,
-        rival_waiting: None,
-        shown_hands: Vec::new(),
+        rival_window: rival_window(view, legal_actions, catalog),
+        rival_waiting: rival_waiting(view, catalog),
+        shown_hands: shown_hand_lines(view, catalog),
         suffered: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.

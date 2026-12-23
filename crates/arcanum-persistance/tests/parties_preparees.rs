@@ -2350,6 +2350,186 @@ fn ai_duel() -> (Vec<Event>, RngPositions) {
     (events, rngs)
 }
 
+/// Spec #206 : Conquête éclair avec interactions, à plusieurs, les tactiques prises dans l'ordre
+/// des places (de jour, Lève-tôt, Planification, Départ flamboyant) : au tour de Léa.
+fn rivals_turn(
+    names: &[&str],
+    heroes: &[arcanum_core::Hero],
+    seats: Vec<arcanum_core::Seat>,
+    decor: impl FnOnce(&mut Vec<Event>),
+) -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let scenario = Scenario::blitz_conquest().with_interactions();
+    let (mut events, mut rngs) = seated_setup(scenario, names, heroes, seats);
+    decor(&mut events);
+    for _ in names {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        let day = state.time_of_day() == arcanum_core::TimeOfDay::Day;
+        let tactic = match picker {
+            LEA if day => EarlyBird,
+            SAM if day => Planning,
+            _ if day => GreatStart,
+            LEA => FromTheDusk,
+            SAM => LongNight,
+            _ => ManaSearch,
+        };
+        shared_tactic(&mut events, &mut rngs, tactic);
+    }
+    (events, rngs.positions())
+}
+
+/// `competition-competences` : Léa (Arythea) a Rituel de souffrance, Mana imposé et deux
+/// Blessures ; Sam (Goldyx) a Source gelée, un cristal bleu et de quoi le dépenser.
+fn rival_skills() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Skill::*;
+    rivals_turn(&["Léa", "Sam"], &[Arythea, Goldyx], Vec::new(), |events| {
+        with_hand(
+            events,
+            SAM,
+            &[card(Stamina, 1), card(Rage, 1), card(March, 1)],
+        );
+        for (player, skill) in [
+            (LEA, HealingRitual),
+            (LEA, ManaExploit),
+            (SAM, SourceFreeze),
+        ] {
+            events.push(Event::SkillGained { player, skill });
+        }
+        events.push(Event::DuelWoundsTaken {
+            player: LEA,
+            wounds: vec![wound(1), wound(2)],
+        });
+        events.push(Event::CrystalGained {
+            player: SAM,
+            color: BasicColor::Blue,
+        });
+    })
+}
+
+/// `competition-meteo` : Léa (Norowas) a Danse de la pluie ; Sam (Tovak) et elle sont à côté de la
+/// cité bleue.
+fn rival_weather() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    rivals_turn(&["Léa", "Sam"], &[Norowas, Tovak], Vec::new(), |events| {
+        with_hand(events, LEA, &[card(March, 1), card(March, 2)]);
+        with_hand(events, SAM, &[card(March, 1), card(March, 2)]);
+        events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 3));
+        for (player, hex) in [(LEA, COOP_SAM_HEX), (SAM, NEAR_CITY)] {
+            events.push(Event::HeroFigurePlaced { player, hex });
+        }
+        events.push(Event::SkillGained {
+            player: LEA,
+            skill: arcanum_core::Skill::PrayerOfWeather,
+        });
+    })
+}
+
+/// `competition-sorts` : de nuit, Léa (Tovak) a Lecture d'esprit, Fuite de mana et leur mana ; Sam
+/// a deux cartes bleues et un cristal, Max n'a pas de carte bleue ni de cristal.
+fn rival_spells() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Spell::{ManaMeltdown, MindRead};
+    let names = ["Léa", "Sam", "Max"];
+    rivals_turn(&names, &[Tovak, Goldyx, Norowas], Vec::new(), |events| {
+        with_hand(
+            events,
+            LEA,
+            &[spell_card(MindRead), spell_card(ManaMeltdown)],
+        );
+        with_hand(
+            events,
+            SAM,
+            &[
+                card(Stamina, 1),
+                card(Determination, 1),
+                card(March, 1),
+                card(Rage, 1),
+                card(Rage, 2),
+            ],
+        );
+        with_hand(
+            events,
+            MAX,
+            &[
+                card(March, 1),
+                card(March, 2),
+                card(Rage, 1),
+                card(Rage, 2),
+                card(Swiftness, 1),
+            ],
+        );
+        shared_at_round(events, 2, arcanum_core::TimeOfDay::Night);
+        events.push(Event::CrystalGained {
+            player: SAM,
+            color: BasicColor::Red,
+        });
+        for spell in [MindRead, ManaMeltdown] {
+            let color = spell_card(spell)
+                .card()
+                .definition()
+                .expect("un sort")
+                .color;
+            events.push(token_for(LEA, color));
+        }
+        events.push(Event::ManaTokenGained {
+            player: LEA,
+            color: arcanum_core::ManaColor::Black,
+        });
+    })
+}
+
+/// `competition-energie` : Léa (Tovak) contre deux ordinateurs Normal ; elle a Flux d'énergie, son
+/// mana et une unité épuisée, chacun d'eux une unité ; Ordinateur 2 lui a donné une Blessure.
+fn rival_energy() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Spell::EnergyFlow;
+    let seats = vec![
+        arcanum_core::Seat::Human,
+        leveled_ai_seat(arcanum_core::AiLevel::Normal, 75),
+        leveled_ai_seat(arcanum_core::AiLevel::Normal, 76),
+    ];
+    let unit = |unit| UnitCard { unit, copy: 0 };
+    rivals_turn(
+        &["Léa", "", ""],
+        &[Tovak, Arythea, Norowas],
+        seats,
+        |events| {
+            with_hand(events, LEA, &[spell_card(EnergyFlow)]);
+            let owned = [
+                (LEA, unit(Unit::Peasants)),
+                (SAM, unit(Unit::UtemGuardsmen)),
+                (MAX, unit(Unit::Herbalists)),
+            ];
+            for (player, card) in owned {
+                let state = events.iter().fold(GameState::default(), apply);
+                events.extend(recruited_units(&state, player, &[card]));
+            }
+            events.push(Event::UnitActivated {
+                enemy: None,
+                player: LEA,
+                unit: unit(Unit::Peasants),
+                ability: 0,
+                option: 0,
+                effect: arcanum_core::Effect::Nothing,
+            });
+            let color = spell_card(EnergyFlow)
+                .card()
+                .definition()
+                .expect("un sort")
+                .color;
+            events.push(token_for(LEA, color));
+            events.push(Event::WoundGiven {
+                from: SAM,
+                to: LEA,
+                source: arcanum_core::RivalSource::Skill(arcanum_core::Skill::HealingRitual),
+                payment: None,
+            });
+        },
+    )
+}
+
 fn prepared() -> Vec<Prepared> {
     vec![
         Prepared {
@@ -4505,6 +4685,73 @@ fn prepared() -> Vec<Prepared> {
                 let state = runner.state();
                 assert_eq!(view(state, LEA).current_player, Some(LEA));
                 assert_eq!(state.figure(SAM), Some(DUEL_PLAIN));
+            },
+        },
+        Prepared {
+            // Spec #206 (C58 à C60, C64) : le Rituel de souffrance, Mana imposé, Source gelée.
+            name: "competition-competences",
+            rngs: Some(rival_skills().1),
+            events: rival_skills().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.skills(LEA).len(), 2);
+                assert_eq!(state.skills(SAM).len(), 1);
+                assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                    action,
+                    Action::UseSkill {
+                        skill: arcanum_core::Skill::HealingRitual,
+                        target: Some(arcanum_core::SkillTarget::Player(SAM)),
+                        ..
+                    }
+                )));
+            },
+        },
+        Prepared {
+            // Spec #206 (C58) : Danse de la pluie à côté d'une cité.
+            name: "competition-meteo",
+            rngs: Some(rival_weather().1),
+            events: rival_weather().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.figure(LEA), Some(COOP_SAM_HEX));
+                assert_eq!(state.figure(SAM), Some(NEAR_CITY));
+            },
+        },
+        Prepared {
+            // Spec #206 (C61, C62) : Vol d'esprit et Fuite de mana, à trois humains, de nuit.
+            name: "competition-sorts",
+            rngs: Some(rival_spells().1),
+            events: rival_spells().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                for spell in [
+                    arcanum_core::Spell::MindRead,
+                    arcanum_core::Spell::ManaMeltdown,
+                ] {
+                    assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                        action,
+                        Action::PlayCard { card, .. } if *card == spell_card(spell)
+                    )));
+                }
+            },
+        },
+        Prepared {
+            // Spec #206 (C62, C63) : Flux d'énergie contre deux ordinateurs, une Blessure subie.
+            name: "competition-energie",
+            rngs: Some(rival_energy().1),
+            events: rival_energy().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.suffered(LEA).len(), 1);
+                assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                    action,
+                    Action::PlayCard { card, .. }
+                        if *card == spell_card(arcanum_core::Spell::EnergyFlow)
+                )));
             },
         },
     ]
