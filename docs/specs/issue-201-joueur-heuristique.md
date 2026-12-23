@@ -1043,7 +1043,7 @@ Buts, entrée et seuil (`tests/heuristique.rs`) :
 - **C62** (fil 6, D10 complété) — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou
   porte une bannière, pas l'inverse (`twins_that_differ_are_readied_one_way_only` ; C49 n'en garde que les cas identique
   et blessé).
-- **C63** (fil 7, à valider par Mathieu) — Avec la main réelle, un effet renforcé demande un mana de sa couleur, ou de l'or le jour : un dé, un
+- **C63** (fil 7, validé par Mathieu le 2026-12-23) — Avec la main réelle, un effet renforcé demande un mana de sa couleur, ou de l'or le jour : un dé, un
   jeton ou un cristal d'une autre couleur n'en renforce aucun (`strong_effects_need_their_color`). Un combat d'issue
   nulle n'est pas une raison de défier (`harmless_draw_is_not_worth_a_challenge`).
 
@@ -1109,7 +1109,7 @@ la même machine à 4 cœurs :
   combat d'issue nulle (tout parer sans vaincre) valait autant que finir le tour, ou plus quand le défi évitait une
   défausse : Normal défiait pour rien. Pour la même raison, un combat ouvert pendant le choix et arrêté par le budget ne vaut
   plus sa note de fin du tour, qui n'en voit pas les Blessures.
-- **Couleurs du mana** (C63, ajouté par ce fil, à valider par Mathieu) : la spec les ignorait. Les défis perdus venaient
+- **Couleurs du mana** (C63, ajouté par ce fil, validé par Mathieu le 2026-12-23) : la spec les ignorait. Les défis perdus venaient
   surtout de là (un cristal bleu renforçait une Rage) ; la main réelle compte le mana par couleur, unités comprises. Combats
   gagnés : 65 % sans, 79 % avec (Gloire gagnée dans le tour, avant réglage).
 - **Hors du seuil** : une cité, dont l'issue estimée ignore les bonus (MKUE p. 10, *City Assaults* 1), et un défenseur face
