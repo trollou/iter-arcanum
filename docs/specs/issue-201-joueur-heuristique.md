@@ -130,8 +130,8 @@ Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déducti
     jouer le choix c qui maximise meilleure[c] + bruit uniforme [0, noise)   # à égalité, le premier
 ```
 
-Facile : horizon 1 (seuls les choix de la racine sont essayés), faisceau 1, bruit. Normal : tout le tour, faisceau de 8,
-sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
+Facile : tout le tour, faisceau de 2, 300 coups simulés, bruit (D13 ; horizon 1 au départ). Normal : tout le tour,
+faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
 
 
 - **`HeuristicPlayer::new(seed, params: AiParams)`** ; `ai_player` le construit pour `AiLevel::Easy` et
@@ -227,11 +227,11 @@ sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce ca
 
   | Paramètre | Facile | Normal |
   |---|---|---|
-  | `horizon` | `Some(1)` (une décision) | `None` (tout le tour) |
-  | `beam_width` | 1 | 8 (réglé au fil 3 ; 4 au départ) |
-  | `max_nodes` | 200 | 4 000 (2 000 au départ) |
+  | `horizon` | `None` (`Some(1)`, une décision, jusqu'à D13) | `None` (tout le tour) |
+  | `beam_width`, `combat_beam_width` | 2 et 8 (1 et 1 au départ) | 8 (réglé au fil 3 ; 4 au départ) et 64 |
+  | `max_nodes` | 300 (200 au départ) | 4 000 (2 000 au départ) |
   | `noise` | 2,0 (en points de note, soit 2 de Gloire) | 0 |
-  | poids | prudents : Blessures et ennemis cachés plus chers, assaut plus exigeant | réglés pour la Gloire et le score |
+  | poids | ceux de Normal (D13 ; prudents au départ) | réglés pour la Gloire et le score |
 
 - **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu : `[Easy, Normal, Random]` (D3). L'empreinte du format des
   sauvegardes (`crates/arcanum-persistance/tests/format/sauvegarde.yaml`) gagne les deux variantes ; une sauvegarde
@@ -358,8 +358,9 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 
 **Paramètres et niveaux**
 
-- **C11** — `facile.ron` et `normal.ron` embarqués se lisent et passent la validation ; Facile a `horizon: Some(1)` et un
-  bruit positif, Normal `horizon: None`, `beam_width` ≥ 2 et aucun bruit (`embedded_params_are_valid`).
+- **C11** — `facile.ron` et `normal.ron` embarqués se lisent et passent la validation ; tous deux ont
+  `horizon: None` et `beam_width` ≥ 2 ; Facile a un bruit positif et moins de coups simulés, Normal aucun bruit (D13 ;
+  `embedded_params_are_valid`).
 - **C12** — Paramètres refusés : `beam_width: 0`, `max_nodes: 0`, `horizon: Some(0)`, `noise: -1.0`, un poids `NaN`
   donnent chacun son `AiParamsError` ; un RON mal formé, une erreur de lecture (`invalid_params_are_refused`).
 - **C13** — `ai_player` rend un joueur qui simule pour `Easy` et `Normal`, et pas pour `Random` ; même siège, même
@@ -390,7 +391,7 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   main `[Détermination n° 1, Marche n° 1, Marche n° 2]`, paramètres de test : poids `score` 1 et `round_reserve` 0,05,
   tous les autres à 0, aucun bruit. Normal (tout le tour, largeur 4) joue Détermination (Attaque 2) en première
   carte, puis une seule Marche de côté (Attaque 1), attaque résolue : Rôdeurs vaincus, +2 Gloire (fil 2 : le moteur
-  déclare l'attaque avant ses cartes, spec 031 ; le test vérifie donc la suite jouée, pas le premier coup). Facile (horizon 1), qui ne voit à une décision que la réserve baisser, ne joue ni Détermination ni une Marche
+  déclare l'attaque avant ses cartes, spec 031 ; le test vérifie donc la suite jouée, pas le premier coup). Un joueur d'horizon 1 et de faisceau 1 (Facile jusqu'à D13), qui ne voit à une décision que la réserve baisser, ne joue ni Détermination ni une Marche
   (`normal_sees_whole_combat_easy_does_not`) — MKUE p. 9 (attaque contre l'armure).
 - **C19** — Frontière et valeur espérée : depuis le village, Marche jouée, paramètres de test à 0 sauf `frontier.tile` :
   avec `frontier.tile` = 5, le planificateur choisit `Explore` ; avec −5, il ne l'explore pas
@@ -1043,6 +1044,7 @@ Buts, entrée et seuil (`tests/heuristique.rs`) :
 - **C62** (fil 6, D10 complété) — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou
   porte une bannière, pas l'inverse (`twins_that_differ_are_readied_one_way_only` ; C49 n'en garde que les cas identique
   et blessé).
+- **C64** (D13) — Facile, bruit coupé, vainc comme Normal l'ennemi errant de C40 (`easy_wins_an_easy_fight`).
 - **C63** (fil 7, validé par Mathieu le 2026-12-23) — Avec la main réelle, un effet renforcé demande un mana de sa couleur, ou de l'or le jour : un dé, un
   jeton ou un cristal d'une autre couleur n'en renforce aucun (`strong_effects_need_their_color`). Un combat d'issue
   nulle n'est pas une raison de défier (`harmless_draw_is_not_worth_a_challenge`).
@@ -1189,4 +1191,9 @@ Aucune.
   combats, qui pèserait sur A6, déjà à sa limite (p99 255 ms). **Décision révisable** (Mathieu, 2026-12-22) :
   si le résultat ne donne pas satisfaction (A9 manqué au fil 7, ou jugement de Mathieu), on envisage la part de budget
   réservée aux combats, quitte à relever le seuil de A6. Le fil 7 rapporte A9 à Mathieu avec cette alternative. Cas : C61.
+  **Confirmée** (Mathieu, 2026-12-23) au vu de A9 : pas de budget réservé.
 - **Avenant 2 validé** par Mathieu le 2026-12-22 (D11, D12).
+- **D13 — Facile, version réduite de Normal** (2026-12-23, PROPOSÉE, en attente de Mathieu) : Facile garde les poids de Normal, avec un
+  faisceau de 2 (8 en combat), 300 coups simulés et un bruit de 2, au lieu d'une seule décision à la fois : à horizon 1, il ne
+  voit jamais qu'un combat se gagne en plusieurs coups, et les poids de Normal n'y changent rien (1,1 de Gloire). Cas : C11
+  réécrit, C64.

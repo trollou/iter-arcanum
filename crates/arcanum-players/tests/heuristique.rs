@@ -33,9 +33,11 @@ fn normal() -> AiParams {
 #[test]
 fn embedded_params_are_valid() {
     let easy = AiParams::embedded(AiLevel::Easy).expect("paramètres de Facile");
-    assert_eq!(easy.planner.horizon, Some(1));
+    assert_eq!(easy.planner.horizon, None);
+    assert!(easy.planner.beam_width >= 2);
     assert!(easy.planner.noise > 0.0);
     let normal = normal();
+    assert!(easy.planner.max_nodes < normal.planner.max_nodes);
     assert_eq!(normal.planner.horizon, None);
     assert!(normal.planner.beam_width >= 2);
     assert_eq!(normal.planner.noise, 0.0);
@@ -661,11 +663,9 @@ fn winnable_enemy_attracts() {
     assert_eq!(part(far, FireDragon, &weak), 0.0);
 }
 
-// C40 — Au pied d'un ennemi errant que la main peut vaincre sans Blessure (Rôdeurs, attaque 4,
-// armure 3 : Rage et Détermination parent, Détermination et une Marche de côté attaquent),
-// Normal le combat plutôt que de finir le tour à côté.
-#[test]
-fn adjacent_winnable_enemy_is_fought() {
+/// La Gloire d'un tour joué au pied des Rôdeurs (attaque 4, armure 3) avec une main qui les vainc
+/// sans Blessure : Rage et Détermination parent, Détermination et une Marche de côté attaquent.
+fn fame_beside_prowlers(params: &AiParams) -> u32 {
     let hand = [
         card(BasicAction::Rage, 1),
         card(BasicAction::Determination, 1),
@@ -675,15 +675,32 @@ fn adjacent_winnable_enemy_is_fought() {
     ];
     let mut state = arena(PLAIN_W, &hand, &[(prowlers(), ORCS_2)]);
     let turn = view(&state, SOLO).turn;
-    let params = normal();
     for _ in 0..40 {
         if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
             break;
         }
-        let action = planned(&state, &params, 1);
+        let action = planned(&state, params, 1);
         state = played_by_engine(&state, &action).1;
     }
-    assert!(view(&state, SOLO).fame >= 2, "Rôdeurs non combattus");
+    view(&state, SOLO).fame
+}
+
+// C40 — Au pied d'un ennemi errant que la main peut vaincre sans Blessure, Normal le combat plutôt que
+// de finir le tour à côté.
+#[test]
+fn adjacent_winnable_enemy_is_fought() {
+    assert!(
+        fame_beside_prowlers(&normal()) >= 2,
+        "Rôdeurs non combattus"
+    );
+}
+
+// C64 — D13 : Facile, bruit coupé, voit lui aussi que ce combat se gagne en plusieurs coups.
+#[test]
+fn easy_wins_an_easy_fight() {
+    let mut params = AiParams::embedded(AiLevel::Easy).expect("paramètres de Facile");
+    params.planner.noise = 0.0;
+    assert!(fame_beside_prowlers(&params) >= 2, "Rôdeurs non combattus");
 }
 
 /// La vue de la forteresse, défendue par ces Golems visibles (armure 5, attaque 2, Résistance
