@@ -21,6 +21,8 @@
         opponents: -0.5,
         team: 0.5,
         duel_opportunity: 1.0,
+        // Blessure donnée, cristal perdu ou unité épuisée chez un adversaire (spec #206).
+        setbacks: 0.5,
         turn: 0.05,
         expected_wound: -1.5,
         card_values: (

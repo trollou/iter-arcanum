@@ -90,6 +90,9 @@ pub struct ArenaConfig {
     /// Spec #201 (`--params`) : les paramètres qui remplacent ceux d'un siège Facile ou Normal,
     /// par siège ; vide ou `None` : les paramètres embarqués du niveau.
     pub params: Vec<Option<SeatParams>>,
+    /// Spec #206 (`--interactions`) : avec les compétences et sorts contre les autres joueurs, dans les
+    /// scénarios compétitifs ; sans effet ailleurs.
+    pub interactions: bool,
 }
 
 /// Spec #201 : les paramètres d'un siège lus d'un fichier, et ce fichier (rapport, rejeu).
@@ -112,6 +115,7 @@ impl ArenaConfig {
             threads: 1,
             traces: None,
             params: Vec::new(),
+            interactions: false,
         }
     }
 }
