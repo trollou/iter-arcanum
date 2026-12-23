@@ -325,15 +325,14 @@ fn no_window_waits_for_ai() {
 
 // --- Combat entre joueurs ---
 
-/// Léa sur la case de l'ordinateur (Sam, Norowas), à son tour (Conquête éclair).
-fn duel_session() -> GameSession {
-    let posed = partie_duel::log_on_b();
+/// La partie posée `posed`, avec ces sièges.
+fn seated_session(posed: &EventLog, seats: &[Seat]) -> GameSession {
     let mut log = EventLog::default();
     for (index, entry) in posed.entries().iter().enumerate() {
         let event = match &entry.event {
             Event::GameStarted { config } if index == 0 => Event::GameStarted {
                 config: GameConfig {
-                    seats: vec![Seat::Human, ai_seat()],
+                    seats: seats.to_vec(),
                     ..config.clone()
                 },
             },
@@ -343,6 +342,12 @@ fn duel_session() -> GameSession {
     }
     let mut session = GameSession::from_log(log, RngPositions::new()).expect("journal valide");
     session.run_frame();
+    session
+}
+
+/// Léa sur la case de l'ordinateur (Sam, Norowas), à son tour (Conquête éclair).
+fn duel_session() -> GameSession {
+    let session = seated_session(&partie_duel::log_on_b(), &[Seat::Human, ai_seat()]);
     assert_eq!(decider(&session), Some(LEA));
     session
 }
@@ -502,6 +507,129 @@ fn finished_game_stops_ai() {
 }
 
 // --- Écran : le côté de l'ordinateur (fil écran) ---
+
+/// Sam, humain, attaqué par l'ordinateur (à la place de Léa) pendant le tour de celui-ci.
+const SAM: PlayerId = PlayerId(1);
+const AGGRESSOR: PlayerId = PlayerId(0);
+
+fn attacked_session() -> GameSession {
+    let session = seated_session(&partie_duel::log_attacking_b(), &[ai_seat(), Seat::Human])
+        .with_ai_pace(no_pause());
+    assert_eq!(decider(&session), Some(SAM), "Sam choisit sa défense");
+    session
+}
+
+fn logged(session: &GameSession, wanted: impl Fn(&Event) -> bool) -> bool {
+    let log = session.runner().log();
+    log.entries().iter().any(|entry| wanted(&entry.event))
+}
+
+/// L'écran est celui de Sam : sa main, ses panneaux, et rien à accélérer.
+fn assert_own_side(session: &GameSession) {
+    let screen = session.screen(&french());
+    assert_eq!(session.shown_player(), SAM);
+    assert_eq!(screen.shown_player, SAM);
+    assert_eq!(
+        screen.hidden_hand, None,
+        "pas la main masquée de l'ordinateur"
+    );
+    assert_eq!(screen.hand.len(), session.view().hand.len());
+    assert_eq!(screen.ai_banner, None, "ni « réfléchit… » ni « Accélérer »");
+}
+
+/// Sam laisse passer chaque étape du combat, l'ordinateur joue, jusqu'à la fin du combat ;
+/// `check` voit la session à chaque décision de Sam.
+fn sam_lets_duel_end(session: &mut GameSession, full: bool, check: impl Fn(&GameSession)) {
+    check(session);
+    let mut wanted = duel::attend(full);
+    let deadline = Instant::now() + Duration::from_secs(20);
+    let ended =
+        |session: &GameSession| logged(session, |event| matches!(event, Event::DuelEnded { .. }));
+    loop {
+        assert!(Instant::now() < deadline, "le combat finit");
+        let legal = session.legal_actions();
+        let index = legal
+            .iter()
+            .position(|action| *action == wanted)
+            .or_else(|| {
+                [
+                    Action::EndDuelDamage,
+                    Action::PassDuelAttack,
+                    Action::DeclareDuelBlock,
+                ]
+                .iter()
+                .find_map(|pass| legal.iter().position(|action| action == pass))
+            })
+            .unwrap_or(0);
+        session.command(Command::Play(index));
+        session.run_frame();
+        wanted = Action::PassDuelAttack;
+        while decider(session) != Some(SAM) || !session.ai_hold().is_zero() {
+            assert!(Instant::now() < deadline, "l'ordinateur ne répond pas");
+            session.run_frame();
+            session.advance_play_time(session.ai_hold(), true);
+            if ended(session) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
+        if ended(session) {
+            return;
+        }
+        check(session);
+    }
+}
+
+// Spec #200, C12 et C20 (MKUE p. 12, 3) : attaqué par l'ordinateur, Sam voit sa main et ses
+// panneaux à chacune de ses décisions, défense complète ou partielle.
+#[test]
+fn attacked_human_sees_own_side() {
+    for full in [true, false] {
+        let mut session = attacked_session();
+        sam_lets_duel_end(&mut session, full, assert_own_side);
+    }
+}
+
+// Spec #200, C12 (MKUE p. 12, 3.a) : après une défense complète, Sam finit son tour depuis son
+// écran ; puis l'ordinateur reprend le sien, et ses panneaux avec « Accélérer ».
+#[test]
+fn full_defender_ends_turn_then_ai_resumes() {
+    let mut session = attacked_session();
+    sam_lets_duel_end(&mut session, true, |_| {});
+    session.command(Command::CloseDuelResult);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while decider(&session) != Some(SAM) {
+        assert!(Instant::now() < deadline, "Sam finit son tour");
+        session.advance_play_time(session.ai_hold(), true);
+        session.run_frame();
+    }
+    assert_own_side(&session);
+    let index = session
+        .legal_actions()
+        .iter()
+        .position(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("Sam peut finir son tour");
+    session.command(Command::Play(index));
+    session.run_frame();
+    assert_eq!(
+        decider(&session),
+        Some(AGGRESSOR),
+        "l'ordinateur reprend son tour"
+    );
+    assert_eq!(session.shown_player(), AGGRESSOR);
+    let banner = session.screen(&french()).ai_banner;
+    assert!(banner.is_some_and(|banner| banner.hurry.is_some()));
+}
+
+// Spec #200, C20 : pendant une décision de Sam, Espace n'accélère pas l'ordinateur, dont les
+// coups suivants restent animés.
+#[test]
+fn space_never_hurries_during_human_decision() {
+    let mut session = attacked_session();
+    session.shortcut(arcanum_ui::Shortcut::RevealHand);
+    sam_lets_duel_end(&mut session, true, |_| {});
+    assert!(session.ai_move().is_some(), "un coup animé de l'ordinateur");
+}
 
 fn ai_side(session: &GameSession) -> arcanum_core::OpponentView {
     session
