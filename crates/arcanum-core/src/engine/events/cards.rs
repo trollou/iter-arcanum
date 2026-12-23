@@ -536,15 +536,14 @@ pub(in crate::engine) fn play_card_events(
 /// L'état où la cible de l'Effet maximum en cours est en main, le temps de jouer une répétition
 /// comme la carte (spec #6).
 pub(in crate::engine) fn with_target_in_hand(
-    state: &GameState,
+    mut state: GameState,
     player: PlayerId,
     target: CardId,
 ) -> GameState {
-    let mut in_hand = state.clone();
-    if let Some(p) = in_hand.player_mut(player) {
+    if let Some(p) = state.player_mut(player) {
         p.hand.push(target);
     }
-    in_hand
+    state
 }
 
 /// Les événements d'une répétition de l'Effet maximum en cours (spec #6) : ceux de la cible
@@ -558,9 +557,22 @@ pub(in crate::engine) fn repetition_play_events(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     let maximal = state.maximal_effect(player).ok_or(ActionError::NotLegal)?;
+    let in_hand = with_target_in_hand(state.clone(), player, maximal.target);
+    repetition_events_in_hand(&in_hand, player, &maximal, play, unit, rngs)
+}
+
+/// `repetition_play_events`, la cible de `maximal` déjà remise en main dans `in_hand` : une copie de
+/// l'état sert à toutes les répétitions essayées (issue #335).
+pub(in crate::engine) fn repetition_events_in_hand(
+    in_hand: &GameState,
+    player: PlayerId,
+    maximal: &MaximalEffect,
+    play: &CardPlay,
+    unit: Option<UnitCard>,
+    rngs: &mut GameRngs,
+) -> Result<Vec<Event>, ActionError> {
     let target = maximal.target;
-    let in_hand = with_target_in_hand(state, player, target);
-    let mut events = play_card_events(&in_hand, player, &target, play, rngs)?;
+    let mut events = play_card_events(in_hand, player, &target, play, rngs)?;
     if let Some(unit) = unit {
         events.push(Event::UnitReadied { player, unit });
     }

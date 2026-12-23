@@ -36,7 +36,7 @@ pub(super) fn card_actions(
             let after = events.iter().fold(state.clone(), apply);
             if let Some(maximal) = after.maximal_effect(player)
                 && !ended
-                && !chain_possible(&after, player)
+                && !chain_possible(after, player)
             {
                 events.push(Event::RepetitionsLost {
                     player,
