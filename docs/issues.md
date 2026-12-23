@@ -70,6 +70,8 @@ suivait la PR (le dernier fil d'implémentation pour une spec) les supprime donc
 1. Lister ce qui reste pour l'issue : `git ls-remote --heads origin "*/<N>-*"`.
 2. Avant de supprimer, regarder ce que la branche a de plus que la PR fusionnée. Une maquette dont la spec est implémentée
    ou un travail repris ailleurs se supprime : `git push origin --delete <branche>`.
+   Un fil cloud n'en a pas le droit (HTTP 403, `docs/pieges-techniques.md`) : il vérifie les branches, puis donne à Mathieu
+   cette commande prête à copier.
 3. **Garder** une branche dont une issue ouverte a encore besoin : l'issue la nomme et dit de la supprimer une fois traitée ;
    le fil de cette issue s'en charge. En cas de doute, ou si elle contient un travail non repris, demander à Mathieu.
 
