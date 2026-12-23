@@ -19,8 +19,15 @@ pub fn prospect(view: &PlayerView, params: &AiParams) -> Option<f64> {
     prospect_with(view, params, &PlanMemo::default())
 }
 
-/// Des ennemis, les sorts qui leur sont ouverts, l'armure du héros, et leurs plans.
-type Planned = (Vec<Foe>, Vec<Vec<Fate>>, f64, Rc<Vec<AssaultPlan>>);
+/// Des plans, et ce dont ils dépendent : les ennemis, les sorts qui leur sont ouverts, la récompense et
+/// l'armure du héros.
+struct Planned {
+    foes: Vec<Foe>,
+    options: Vec<Vec<Fate>>,
+    spoils: Spoils,
+    armor: f64,
+    plans: Rc<Vec<AssaultPlan>>,
+}
 
 /// Les plans déjà calculés pendant un choix (A6) : ils ne dépendent pas de la main.
 #[derive(Default)]
@@ -35,16 +42,24 @@ impl PlanMemo {
         stakes: &Stakes,
     ) -> Rc<Vec<AssaultPlan>> {
         let mut known = self.0.borrow_mut();
-        let same = |(other, open, armor, _): &&Planned| {
-            other == foes && open == options && *armor == stakes.armor
+        let same = |one: &&Planned| {
+            one.foes == foes
+                && one.options == options
+                && one.spoils == spoils
+                && one.armor == stakes.armor
         };
-        if let Some((.., plans)) = known.iter().find(same) {
-            return Rc::clone(plans);
+        if let Some(same) = known.iter().find(same) {
+            return Rc::clone(&same.plans);
         }
         let plans = ranked_plans(foes, options, spoils, stakes, f64::NEG_INFINITY);
         let plans = Rc::new(plans);
-        let (foes, options) = (foes.to_vec(), options.to_vec());
-        known.push((foes, options, stakes.armor, Rc::clone(&plans)));
+        known.push(Planned {
+            foes: foes.to_vec(),
+            options: options.to_vec(),
+            spoils,
+            armor: stakes.armor,
+            plans: Rc::clone(&plans),
+        });
         plans
     }
 }
