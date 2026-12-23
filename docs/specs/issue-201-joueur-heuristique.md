@@ -1319,7 +1319,7 @@ par ses défenseurs ; la manche ne change plus sa valeur), `note_reads_opponents
 (C38) et `unwinnable_site_does_not_hold_the_hero` (C58) (les cités de ces tests reçoivent un défenseur),
 `cooperative_assault_rules` (C25, voir C74). S'y ajoutent C3, et C11 et C12 (`city_reward`, `rally`, `assault_readiness`).
 
-Ajoutés au fil 9, pour deux défauts vus dans l'arène (à valider par Mathieu) :
+Ajoutés au fil 9, pour deux défauts vus dans l'arène (validés par Mathieu le 2026-12-23, D15) :
 
 - **C76** — Une proposition refusée n'est pas refaite pendant le tour (`refused_assault_is_not_proposed_again`) — MKUE
   p. 13, 3.c.
@@ -1496,3 +1496,6 @@ Aucune.
   ordinateurs, est mesurée et rapportée sans seuil, plutôt qu'exigée : aucun essai ne montre encore qu'un chantier de plus
   (rendez-vous à deux, cartes gardées pour l'assaut, héros plus fort) aboutit. Cas : C74, C75 ; critères A11, A12.
 - **Avenant 3 validé** par Mathieu le 2026-12-23 (D14).
+- **D15 — Règles ajoutées au fil 9** (2026-12-23) : une proposition d'assaut refusée n'est pas refaite du tour, l'assaut accepté est
+  mené, la proposition compte le coût d'entrée dans la cité, et la limite de 20 pas (D9) vaut aussi dans les suites essayées.
+  Cas : C76, C77, C78, C47 complété.
