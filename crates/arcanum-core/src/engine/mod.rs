@@ -23,7 +23,7 @@ use crate::{
     GameState, HealingTarget, Hex, Interaction, Inventory, LastTurn, MAX_LEVEL, ManaColor,
     ManaPayment, MoveCost, PlayedCard, PlayerId, RngUsage, Route, STARTING_HAND_LIMIT, ScenarioEnd,
     SidewaysEffect, Site, TileDeck, TileId, TilePosition, TimeOfDay, level_token, mine_color,
-    move_cost, provoked, roll_die, roll_source, routes_ending_in, source_size, tile,
+    move_cost, provoked, roll_die, roll_source, source_size, tile,
 };
 use crate::{
     CardDefinition, CardDestination, CastTargets, DeedCard, DestroyedFrom, EnemyModifierKind,

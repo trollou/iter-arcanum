@@ -26,7 +26,7 @@ pub enum CombatPhase {
 }
 
 /// Un ennemi du combat, désigné par son jeton (spec 044, Q1), sur la case `hex` : public.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub struct CombatEnemy {
     pub hex: Hex,
     pub token: EnemyToken,
@@ -414,7 +414,7 @@ pub enum InProgress {
 
 /// Ce qui s'est passé dans le combat, pour l'écran de combat (spec 031, C36 bis) : une attaque ou
 /// une parade validée, avec le total qui compte (spec 032), ou les Blessures d'un ennemi.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, Hash, serde::Serialize)]
 pub enum CombatRecord {
     Attack {
         phase: CombatPhase,

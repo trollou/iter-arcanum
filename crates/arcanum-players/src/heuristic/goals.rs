@@ -38,13 +38,15 @@ pub(super) fn goals(
         return 0.0;
     };
     let travel = memo.travel.travel(view, figure);
+    let explore = travel.explore;
+    let travel = travel.costs;
     let weights = &params.goals;
     let reach = weights.reach;
     let values = cities(view, params, &travel, memo, without)
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
-            urgency * weights.exploration * exploration(view, &travel, reach),
+            urgency * weights.exploration * explore.map_or(0.0, |cost| nearness(cost, reach)),
         ))
         .chain(
             combats(view, params, &travel, memo, without)
@@ -453,11 +455,11 @@ impl Garrison {
     }
 }
 
-/// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau
-/// de jeu du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
-fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
+/// Explorer : le coût de la case la plus proche d'où explorer un emplacement libre du plateau de jeu
+/// du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
+pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Option<u32> {
     if view.tile_deck.countryside + view.tile_deck.core == 0 {
-        return 0.0;
+        return None;
     }
     let shape = view.scenario.map(|scenario| scenario.shape());
     let unexplored: HashSet<Hex> = view
@@ -470,7 +472,6 @@ fn exploration(view: &PlayerView, travel: &[(Hex, u32)], reach: f64) -> f64 {
     cheapest(travel, |hex| {
         hex.neighbors().iter().any(|near| unexplored.contains(near))
     })
-    .map_or(0.0, |cost| nearness(cost, reach))
 }
 
 /// Le lieu de recrutement d'un site où le héros peut interagir (MKUE p. 8, 4) : village,

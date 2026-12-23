@@ -620,16 +620,17 @@ pub(super) fn affordable_routes(state: &GameState, player: PlayerId) -> Vec<Rout
     let enemies = rampaging_enemies(state);
     let assaults = assault_targets(state, player);
     let conquered = state.conquered_sites();
-    routes_ending_in(
+    crate::movement::routes_within(
         &state.map,
         figure,
         state.move_rules(player),
         &enemies,
         &assaults,
         &conquered,
+        points,
     )
     .into_iter()
-    .filter(|route| route.steps.len() >= 2 && route.cost <= points)
+    .filter(|route| route.steps.len() >= 2)
     .filter(|route| !owner_in_keep(state, player, route.to))
     .collect()
 }

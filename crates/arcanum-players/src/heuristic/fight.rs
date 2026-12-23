@@ -646,6 +646,36 @@ fn draws(view: &PlayerView, known: &[Enemy], hidden: &[EnemyColor]) -> Vec<(f64,
         .collect()
 }
 
+/// Au-delà, les tirages d'une garnison cachée sont échantillonnés (A6).
+const MAX_DRAWS: usize = 40;
+
+/// Au plus `MAX_DRAWS` tirages de même poids, pris à intervalles réguliers des plus faibles aux plus
+/// forts : une garnison de quatre jetons cachés en a des centaines, essayés avec chaque main.
+fn sampled(mut draws: Vec<(f64, Vec<Foe>)>) -> Vec<(f64, Vec<Foe>)> {
+    if draws.len() <= MAX_DRAWS {
+        return draws;
+    }
+    let strength = |foes: &[Foe]| foes.iter().map(|foe| foe.armor + foe.attack).sum::<f64>();
+    draws.sort_by(|(_, a), (_, b)| strength(a).total_cmp(&strength(b)));
+    let total: f64 = draws.iter().map(|(weight, _)| weight).sum();
+    let step = total / MAX_DRAWS as f64;
+    let (mut passed, mut next) = (0.0, step / 2.0);
+    let mut kept = Vec::with_capacity(MAX_DRAWS);
+    for (weight, foes) in draws {
+        passed += weight;
+        // Un tirage plus lourd qu'un intervalle en représente plusieurs.
+        let mut share = 0.0;
+        while next < passed && next < total {
+            share += 1.0;
+            next += step;
+        }
+        if share > 0.0 {
+            kept.push((share, foes));
+        }
+    }
+    kept
+}
+
 /// Un combat à venir : ses ennemis connus, les couleurs des jetons encore cachés, ses règles et la
 /// récompense du site.
 #[derive(Clone, Debug)]
@@ -714,7 +744,7 @@ impl OutlookMemo {
         let mut known = self.encounters.borrow_mut();
         let entry = known.entry((fight.key(), stakes.armor.to_bits()));
         Rc::clone(entry.or_insert_with(|| {
-            let draws = draws(view, &fight.known, &fight.hidden);
+            let draws = sampled(draws(view, &fight.known, &fight.hidden));
             Rc::new(encounters(draws, fight.rules, stakes))
         }))
     }

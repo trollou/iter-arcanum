@@ -83,10 +83,37 @@ pub(super) struct AssaultPlan {
     resisted: [bool; 4],
 }
 
+/// Ce qu'un ennemi demande et inflige, calculé une fois pour tous les plans (A6).
+struct Harm {
+    walled: bool,
+    block: f64,
+    wounds: f64,
+    paralyzes: bool,
+}
+
+impl Harm {
+    fn of(foe: &Foe, armor: f64) -> Harm {
+        let wounds = foe.wounds(armor);
+        Harm {
+            walled: foe.has(EnemyAbility::Fortified),
+            block: foe.block_needed(),
+            wounds,
+            paralyzes: wounds > 0.0 && foe.has(EnemyAbility::Paralyze),
+        }
+    }
+}
+
 impl AssaultPlan {
-    /// `None` si aucune main ne peut mener ce plan. Chaque vaincu rapporte sa Gloire et sa part de la
-    /// récompense (MKUE p. 10, *Combat Outcomes* 1.a et 3.d).
-    fn new(foes: &[Foe], fates: &[Fate], spoils: Spoils, stakes: &Stakes) -> Option<AssaultPlan> {
+    /// `None` si aucune main ne peut mener ce plan, ou s'il ne vaut pas plus que `floor`. Chaque
+    /// vaincu rapporte sa Gloire et sa part de la récompense (MKUE p. 10, *Combat Outcomes* 1.a et 3.d).
+    fn new(
+        foes: &[Foe],
+        harms: &[Harm],
+        fates: &[Fate],
+        spoils: Spoils,
+        stakes: &Stakes,
+        floor: f64,
+    ) -> Option<AssaultPlan> {
         let mut plan = AssaultPlan {
             outcome: Outlook::default(),
             sieged: 0.0,
@@ -97,10 +124,10 @@ impl AssaultPlan {
         };
         let mut paralyzed = false;
         let mut prize = 0.0;
-        for (index, (foe, &fate)) in foes.iter().zip(fates).enumerate() {
+        for (index, ((foe, harm), &fate)) in foes.iter().zip(harms).zip(fates).enumerate() {
             match fate {
                 // Doublement fortifié, il n'est pas une cible à distance (MKUE p. 9, 3.a).
-                Fate::Sieged if foe.has(EnemyAbility::Fortified) => return None,
+                Fate::Sieged if harm.walled => return None,
                 Fate::Sieged => plan.sieged += foe.armor,
                 Fate::BlockedAndDefeated | Fate::Defeated => plan.melee += foe.armor,
                 Fate::Blocked | Fate::Left => {}
@@ -110,16 +137,24 @@ impl AssaultPlan {
             }
             if fate.is_blocked() {
                 plan.blocked |= 1 << index;
-                plan.block[foe.element as usize] += foe.block_needed();
+                plan.block[foe.element as usize] += harm.block;
             }
             if fate.hits() {
-                let wounds = foe.wounds(stakes.armor);
-                plan.outcome.wounds += wounds;
-                paralyzed |= wounds > 0.0 && foe.has(EnemyAbility::Paralyze);
+                plan.outcome.wounds += harm.wounds;
+                paralyzed |= harm.paralyzes;
             }
         }
         // Une Blessure d'un Paralysant défausse la main avant l'attaque.
         if paralyzed && plan.melee > 0.0 {
+            return None;
+        }
+        let won = fates.iter().all(|fate| fate.is_defeated());
+        if won {
+            plan.outcome.victory = 1.0;
+            prize += spoils.all;
+        }
+        plan.outcome.value = prize - plan.outcome.wounds * stakes.wound;
+        if plan.outcome.value <= floor {
             return None;
         }
         let defeated = foes
@@ -127,12 +162,6 @@ impl AssaultPlan {
             .zip(fates)
             .filter(|(_, fate)| fate.is_defeated());
         plan.resisted = resisted(defeated.map(|(foe, _)| foe.resistances.as_slice()));
-        let won = fates.iter().all(|fate| fate.is_defeated());
-        if won {
-            plan.outcome.victory = 1.0;
-            prize += spoils.all;
-        }
-        plan.outcome.value = prize - plan.outcome.wounds * stakes.wound;
         Some(plan)
     }
 
@@ -249,24 +278,32 @@ pub(super) fn assault_plans(foes: &[Foe], stakes: &Stakes) -> Vec<AssaultPlan> {
         each: stakes.reward / foes.len() as f64,
         all: 0.0,
     };
-    let Some(left) = AssaultPlan::new(foes, &vec![Fate::Left; foes.len()], spoils, stakes) else {
-        return Vec::new();
-    };
+    let none = f64::NEG_INFINITY;
+    // Tout laisser : toute main le peut.
+    let left = ranked_plans(
+        foes,
+        &vec![vec![Fate::Left]; foes.len()],
+        spoils,
+        stakes,
+        none,
+    );
+    let floor = left.first().map_or(none, |plan| plan.outcome.value);
     let options = vec![fates.to_vec(); foes.len()];
-    let mut plans = ranked_plans(foes, &options, spoils, stakes);
-    plans.retain(|plan| plan.outcome.value > left.outcome.value);
-    plans.push(left);
+    let mut plans = ranked_plans(foes, &options, spoils, stakes, floor);
+    plans.extend(left);
     plans
 }
 
-/// Tous les plans qui donnent à chaque ennemi un sort de ses `options`, de la meilleure valeur à la
-/// pire.
+/// Les plans de valeur supérieure à `floor` qui donnent à chaque ennemi un sort de ses `options`, de
+/// la meilleure valeur à la pire.
 pub(super) fn ranked_plans(
     foes: &[Foe],
     options: &[Vec<Fate>],
     spoils: Spoils,
     stakes: &Stakes,
+    floor: f64,
 ) -> Vec<AssaultPlan> {
+    let harms: Vec<Harm> = foes.iter().map(|foe| Harm::of(foe, stakes.armor)).collect();
     let mut chosen = vec![Fate::Left; foes.len()];
     let count: usize = options.iter().map(Vec::len).product();
     let mut plans: Vec<AssaultPlan> = (0..count)
@@ -275,7 +312,7 @@ pub(super) fn ranked_plans(
                 *fate = options[code % options.len()];
                 code /= options.len();
             }
-            AssaultPlan::new(foes, &chosen, spoils, stakes)
+            AssaultPlan::new(foes, &harms, &chosen, spoils, stakes, floor)
         })
         .collect();
     plans.sort_by(|a, b| b.outcome.value.total_cmp(&a.outcome.value));

@@ -120,14 +120,19 @@ impl SimNode {
             player.healing.hash(&mut hasher);
             player.fame.hash(&mut hasher);
             player.units.hash(&mut hasher);
-            // Les cases du tour (retraite) et les cibles d'une attaque : sans elles, toutes les
-            // promenades vers une case et tous les groupes de cibles se comparaient un à un
-            // (avenant 3).
+            player.inventory.hash(&mut hasher);
+            player.dice_taken.hash(&mut hasher);
+            player.modifiers.hash(&mut hasher);
+            // Les cases et les faits du tour, les cibles d'une attaque et le déroulé du combat : sans
+            // eux, toutes les promenades vers une case, tous les groupes de cibles et toutes les
+            // parades se comparaient un à un (avenant 3).
             player.turn_path.hash(&mut hasher);
+            player.turn_facts.hash(&mut hasher);
             if let Some(combat) = &player.combat {
                 combat.phase.hash(&mut hasher);
                 combat.played.hash(&mut hasher);
-                combat.history.len().hash(&mut hasher);
+                combat.enemies.hash(&mut hasher);
+                combat.history.hash(&mut hasher);
                 combat.in_progress.hash(&mut hasher);
             }
         }

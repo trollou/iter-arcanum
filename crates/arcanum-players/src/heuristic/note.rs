@@ -10,9 +10,9 @@ use arcanum_core::{
 };
 
 use super::fight::OutlookMemo;
-use super::goals::goals;
+use super::goals::{exploration_cost, goals};
 use super::params::{AiParams, NoteParams};
-use super::prospect::{prospect, spoils_won};
+use super::prospect::{PlanMemo, prospect_with, spoils_won};
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
 pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
@@ -29,15 +29,17 @@ pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> 
     let end = turn_end_with(view, params, memo);
     let weights = &params.note;
     // En combat, l'issue de la suite, Blessures à venir comprises (avenant 3).
-    let ahead = prospect(view, params).unwrap_or(0.0);
+    let ahead = prospect_with(view, params, &memo.plans).unwrap_or(0.0);
     (end + weights.turn * turn_resources(view) + ahead, end)
 }
 
-/// Ce qui est déjà calculé pendant un choix : trajets et issues des combats.
+/// Ce qui est déjà calculé pendant un choix : trajets, issues des combats et plans
+/// du combat en cours.
 #[derive(Default)]
 pub(super) struct ChoiceMemo {
     pub(super) travel: TravelMemo,
     pub(super) outlooks: OutlookMemo,
+    plans: PlanMemo,
 }
 
 /// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
@@ -51,29 +53,40 @@ struct TravelEntry {
     rampaging: Vec<Hex>,
     rules: MoveRules,
     map: Map,
-    travel: Rc<Vec<(Hex, u32)>>,
+    travel: Travel,
+}
+
+/// Le coût du trajet vers chaque case atteignable, et le plus bas vers une case d'où explorer.
+#[derive(Clone)]
+pub(super) struct Travel {
+    pub(super) costs: Rc<Vec<(Hex, u32)>>,
+    pub(super) explore: Option<u32>,
 }
 
 impl TravelMemo {
-    pub(super) fn travel(&self, view: &PlayerView, figure: Hex) -> Rc<Vec<(Hex, u32)>> {
+    pub(super) fn travel(&self, view: &PlayerView, figure: Hex) -> Travel {
         let rampaging = rampaging(view);
         let known = self.0.borrow().iter().find_map(|entry| {
             (entry.figure == figure
                 && entry.rampaging == rampaging
                 && entry.rules == view.move_rules
                 && entry.map == view.map)
-                .then(|| Rc::clone(&entry.travel))
+                .then(|| entry.travel.clone())
         });
         if let Some(travel) = known {
             return travel;
         }
-        let travel = Rc::new(travel_costs(view, figure, &rampaging));
+        let costs = travel_costs(view, figure, &rampaging);
+        let travel = Travel {
+            explore: exploration_cost(view, &costs),
+            costs: Rc::new(costs),
+        };
         self.0.borrow_mut().push(TravelEntry {
             figure,
             rampaging,
             rules: view.move_rules.clone(),
             map: view.map.clone(),
-            travel: Rc::clone(&travel),
+            travel: travel.clone(),
         });
         travel
     }
