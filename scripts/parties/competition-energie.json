@@ -230,6 +230,30 @@
             },
             {
               "card": {
+                "Basic": "March"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Promise"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
                 "Basic": "Stamina"
               },
               "copy": 2
@@ -244,23 +268,11 @@
               "card": {
                 "Basic": "March"
               },
-              "copy": 1
-            },
-            {
-              "card": {
-                "Basic": "March"
-              },
               "copy": 2
             },
             {
               "card": {
                 "Basic": "ManaDraw"
-              },
-              "copy": 1
-            },
-            {
-              "card": {
-                "Basic": "Rage"
               },
               "copy": 1
             },
@@ -296,12 +308,6 @@
             },
             {
               "card": {
-                "Basic": "Promise"
-              },
-              "copy": 1
-            },
-            {
-              "card": {
                 "Basic": "Crystallize"
               },
               "copy": 1
@@ -309,12 +315,6 @@
             {
               "card": {
                 "Basic": "ColdToughness"
-              },
-              "copy": 1
-            },
-            {
-              "card": {
-                "Basic": "Stamina"
               },
               "copy": 1
             },
@@ -349,20 +349,6 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "Threaten"
-            },
-            "copy": 1
-          }
-        }
-      }
-    },
-    {
-      "decision": 0,
-      "event": {
-        "CardDrawn": {
-          "player": 0,
-          "card": {
-            "card": {
               "Basic": "March"
             },
             "copy": 1
@@ -377,9 +363,9 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "March"
+              "Basic": "Rage"
             },
-            "copy": 2
+            "copy": 1
           }
         }
       }
@@ -391,7 +377,21 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "ManaDraw"
+              "Basic": "Promise"
+            },
+            "copy": 1
+          }
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CardDrawn": {
+          "player": 0,
+          "card": {
+            "card": {
+              "Basic": "Stamina"
             },
             "copy": 1
           }

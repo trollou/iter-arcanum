@@ -770,11 +770,10 @@ pub(super) fn rival_window(
             egui::ScrollArea::vertical()
                 .max_height(max_height)
                 .show(ui, |ui| {
-                    for (index, hand) in window.hands.iter().enumerate() {
-                        ui.label(&hand.text);
-                        let id = egui::Id::unique(("rival_hand", index));
-                        card_rows(ui, id, None, &hand.cards, max_width, thumbnails, catalog);
-                        ui.separator();
+                    // Le choix d'abord : sous une main montrée, il faudrait défiler pour « Aucun ».
+                    let choosing = !window.cards.is_empty() || !window.crystals.is_empty();
+                    if !choosing {
+                        shown_hands(ui, window, max_width, thumbnails, catalog);
                     }
                     if !window.cards.is_empty() {
                         let id = egui::Id::unique("rival_cards");
@@ -798,9 +797,28 @@ pub(super) fn rival_window(
                     {
                         clicked = Some(decline.command);
                     }
+                    if choosing && !window.hands.is_empty() {
+                        ui.separator();
+                        shown_hands(ui, window, max_width, thumbnails, catalog);
+                    }
                 });
         });
     clicked
+}
+
+/// Les mains montrées par Lecture d'esprit (spec #206, C62), sans bouton.
+fn shown_hands(
+    ui: &mut egui::Ui,
+    window: &crate::RivalWindow,
+    max_width: f32,
+    thumbnails: &Thumbnails,
+    catalog: &Catalog,
+) {
+    for (index, hand) in window.hands.iter().enumerate() {
+        ui.label(&hand.text);
+        let id = egui::Id::unique(("rival_hand", index));
+        card_rows(ui, id, None, &hand.cards, max_width, thumbnails, catalog);
+    }
 }
 
 /// Taille d'une tactique dans la grille du choix (spec 060).

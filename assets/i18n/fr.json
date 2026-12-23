@@ -1065,6 +1065,7 @@
     "source_opening": "Relancer un dé de la Source",
     "calm_weather": "Terrains −2 ce tour (au moins 1)",
     "mana_overload": "Un jeton de la couleur choisie",
+    "source_freeze": "Dé habituel interdit aux autres",
     "give_wound": "Une Blessure à {player}",
     "wound_to_pile": "Une Blessure à la pile",
     "wounds_to_pile_and_hero": "Deux Blessures : une à la pile, une à {player}",

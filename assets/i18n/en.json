@@ -1065,6 +1065,7 @@
     "source_opening": "Reroll a Source die",
     "calm_weather": "Terrain costs −2 this turn (min 1)",
     "mana_overload": "A mana token of the chosen color",
+    "source_freeze": "Usual die forbidden to others",
     "give_wound": "One Wound to {player}",
     "wound_to_pile": "One Wound to the pile",
     "wounds_to_pile_and_hero": "Two Wounds: one to the pile, one to {player}",

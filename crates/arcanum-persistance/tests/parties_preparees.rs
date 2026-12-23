@@ -2388,7 +2388,13 @@ fn rival_skills() -> (Vec<Event>, RngPositions) {
         with_hand(
             events,
             SAM,
-            &[card(Stamina, 1), card(Rage, 1), card(March, 1)],
+            &[
+                card(Stamina, 1),
+                card(Rage, 1),
+                card(March, 1),
+                card(ManaDraw, 1),
+                card(Promise, 1),
+            ],
         );
         for (player, skill) in [
             (LEA, HealingRitual),
@@ -2413,8 +2419,19 @@ fn rival_skills() -> (Vec<Event>, RngPositions) {
 fn rival_weather() -> (Vec<Event>, RngPositions) {
     use arcanum_core::Hero::*;
     rivals_turn(&["Léa", "Sam"], &[Norowas, Tovak], Vec::new(), |events| {
-        with_hand(events, LEA, &[card(March, 1), card(March, 2)]);
-        with_hand(events, SAM, &[card(March, 1), card(March, 2)]);
+        for player in [LEA, SAM] {
+            with_hand(
+                events,
+                player,
+                &[
+                    card(March, 1),
+                    card(March, 2),
+                    card(Stamina, 1),
+                    card(Rage, 1),
+                    card(Promise, 1),
+                ],
+            );
+        }
         events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 3));
         for (player, hex) in [(LEA, COOP_SAM_HEX), (SAM, NEAR_CITY)] {
             events.push(Event::HeroFigurePlaced { player, hex });
@@ -2436,7 +2453,13 @@ fn rival_spells() -> (Vec<Event>, RngPositions) {
         with_hand(
             events,
             LEA,
-            &[spell_card(MindRead), spell_card(ManaMeltdown)],
+            &[
+                spell_card(MindRead),
+                spell_card(ManaMeltdown),
+                card(March, 1),
+                card(Rage, 1),
+                card(Promise, 1),
+            ],
         );
         with_hand(
             events,
@@ -2496,7 +2519,17 @@ fn rival_energy() -> (Vec<Event>, RngPositions) {
         &[Tovak, Arythea, Norowas],
         seats,
         |events| {
-            with_hand(events, LEA, &[spell_card(EnergyFlow)]);
+            with_hand(
+                events,
+                LEA,
+                &[
+                    spell_card(EnergyFlow),
+                    card(March, 1),
+                    card(Rage, 1),
+                    card(Promise, 1),
+                    card(Stamina, 1),
+                ],
+            );
             let owned = [
                 (LEA, unit(Unit::Peasants)),
                 (SAM, unit(Unit::UtemGuardsmen)),

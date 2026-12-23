@@ -726,6 +726,11 @@ impl IterArcanumApp {
                 .max_height(CARD_HEIGHT - (title_height - hand_title_height).max(0.0))
                 .auto_shrink([false, true])
                 .show(ui, |ui| {
+                    // Spec #206 (C58) : ce que les autres joueurs ont en place contre vous, en tête : dessous,
+                    // il faudrait défiler pour le lire.
+                    if let Some(rivals) = &section.rivals {
+                        self.rival_effects(ui, rivals);
+                    }
                     for line in &section.skills {
                         let response = card_frame().inner_margin(4.0).show(ui, |ui| {
                             ui.set_width(ui.available_width());
@@ -780,10 +785,6 @@ impl IterArcanumApp {
                             }
                         });
                         ui.add_space(2.0);
-                    }
-                    // Spec #206 (C58) : ce que les autres joueurs ont en place contre vous.
-                    if let Some(rivals) = &section.rivals {
-                        self.rival_effects(ui, rivals);
                     }
                     // Spec #267 (C16) : les compétences coopératives de vos alliés, à rendre.
                     if let Some(offered) = &section.offered {

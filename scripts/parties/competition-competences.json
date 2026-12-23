@@ -402,15 +402,21 @@
             },
             {
               "card": {
-                "Basic": "March"
-              },
-              "copy": 2
-            },
-            {
-              "card": {
                 "Basic": "ManaDraw"
               },
               "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Promise"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 2
             },
             {
               "card": {
@@ -439,12 +445,6 @@
             {
               "card": {
                 "Basic": "CrystalJoy"
-              },
-              "copy": 1
-            },
-            {
-              "card": {
-                "Basic": "Promise"
               },
               "copy": 1
             },
@@ -531,7 +531,7 @@
           "player": 1,
           "card": {
             "card": {
-              "Basic": "Stamina"
+              "Basic": "ManaDraw"
             },
             "copy": 1
           }
@@ -545,7 +545,7 @@
           "player": 1,
           "card": {
             "card": {
-              "Basic": "ManaDraw"
+              "Basic": "Promise"
             },
             "copy": 1
           }
