@@ -33,6 +33,19 @@ fn title_min_width(ctx: &egui::Context, title: &str) -> f32 {
 }
 
 impl IterArcanumApp {
+    /// Les médaillons du détail d'une partie du tableau des scores (spec #307).
+    fn score_portraits(&mut self, ctx: &egui::Context) -> super::score_detail::Portraits {
+        let medallion = egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::Vec2::splat(super::score_detail::MEDALLION),
+        );
+        arcanum_core::Hero::ALL.map(|hero| {
+            let (image, color) = (crate::hero_image(hero), crate::hero_color(hero));
+            let paint = self.paint_in(ctx, image, color, medallion, ctx.pixels_per_point());
+            (hero, paint)
+        })
+    }
+
     /// Fenêtres communes au lancement et à la partie : chargement (spec 024) et nouvelle partie
     /// (spec 065).
     pub(super) fn windows(&mut self, ctx: &egui::Context) {
@@ -95,7 +108,9 @@ impl IterArcanumApp {
         }
         // Spec #74 : le tableau des scores, par-dessus la partie ou le lancement.
         if let Some(window) = self.client.scores_window(&self.catalog) {
-            clicked = super::scores::scores_window(ctx, &window, &self.catalog).or(clicked);
+            let portraits = self.score_portraits(ctx);
+            clicked =
+                super::scores::scores_window(ctx, &window, &portraits, &self.catalog).or(clicked);
         }
         if let Some(deadline) = self.volume_save_at {
             let now = ctx.input(|input| input.time);

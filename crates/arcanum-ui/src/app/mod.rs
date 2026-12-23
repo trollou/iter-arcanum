@@ -39,6 +39,7 @@ mod icons;
 mod menu_bar;
 mod new_game;
 mod played;
+mod score_detail;
 mod scores;
 mod side_panel;
 mod tutorial;

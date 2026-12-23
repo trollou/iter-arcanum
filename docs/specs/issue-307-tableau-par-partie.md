@@ -1,6 +1,6 @@
 # #307 — Tableau des scores : une ligne par partie
 
-- Statut : validée (Mathieu, 2026-12-23 : Q1 à Q3 comme proposé, D1 à D4)
+- Statut : implémentée (validée par Mathieu le 2026-12-23 : Q1 à Q3 comme proposé, D1 à D4 ; aspect du détail validé sur la maquette)
 - Issue : #307 (Epic #199, milestone v0.6.0, Effort Medium : codée en un fil)
 - Dépend de : spec #74 (tableau des scores), spec #192 (décompte à plusieurs), spec #193 (conquêtes à plusieurs), spec #198 (score
   d'équipe), spec #200 (sièges d'ordinateur) ; toutes implémentées
