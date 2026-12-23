@@ -106,7 +106,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Déclencher un combat (assaut, site d'aventure, monastère, ennemi errant) ; défier | p. 8 *Combat with Enemies*, 1 ; p. 6, 6.c | 030, 031, [043](../specs/043-sites-fortifies.md), [044](../specs/044-sites-d-aventure.md), [#201](../specs/issue-201-joueur-heuristique.md) (buts de combat du joueur heuristique, avenant 1) |
+| Déclencher un combat (assaut, site d'aventure, monastère, ennemi errant) ; défier | p. 8 *Combat with Enemies*, 1 ; p. 6, 6.c | 030, 031, [043](../specs/043-sites-fortifies.md), [044](../specs/044-sites-d-aventure.md), [#201](../specs/issue-201-joueur-heuristique.md) (buts de combat du joueur heuristique, avenant 1 ; issue estimée d'un combat et seuil, avenant 2) |
 | Un seul combat par tour, ennemis de plusieurs cases | p. 8 *Combat with Enemies*, 2 | 030, 031, [043](../specs/043-sites-fortifies.md) |
 | Les quatre phases | p. 8 *Combat with Enemies*, 3 et 4 ; résumé p. 23 *Combat with Enemies* | 031, [070](../specs/070-combat-et-offres.md) (écran de combat), [#130](../specs/issue-130-ecran-de-combat.md) (barre d'étapes), [#277](../specs/issue-277-ergonomie-combat-monstres.md) (barre d'action, attaque ouverte par la carte) |
 | Effets rouges ou bleus contre les résistances au Feu ou à la Glace | p. 8 *Combat with Enemies*, 5 ; FAQ p3 ; Compendium, *Combat* Q7, S33 | [053](../specs/053-actions-avancees.md) (règle générale), [054](../specs/054-sorts.md) (résistances perdues, détruire), [055](../specs/055-artefacts.md) |

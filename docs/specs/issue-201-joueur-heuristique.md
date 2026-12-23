@@ -923,8 +923,9 @@ issue = victoire × (Gloire des ennemis + récompense du site) − Blessures × 
 - Chaque carte non-Blessure : sa meilleure attaque (élément, mêlée, à distance ou de siège) et sa meilleure parade
   (élément), effets de base ; jouée de côté, au moins 1 d'attaque et 1 de parade physiques, jamais en phase à distance
   (MKUE p. 9, 3.b). L'effet renforcé ne compte que pour **M cartes**, celles où il gagne le plus, M étant le mana du tour :
-  un dé de la Source (sauf interdit), les cristaux et les jetons de mana. Les couleurs du mana sont ignorées
-  (approximation).
+  un dé de la Source (sauf interdit), les cristaux et les jetons de mana. Avec la main réelle, chacun
+  ne renforce qu'une carte ou une capacité d'unité de sa couleur, l'or toutes le jour (C63, complété au fil 7) ; la main
+  type ignore les couleurs (approximation).
 - Chaque unité prête et sans Blessure : sa meilleure capacité d'attaque et de parade. **Aucune** dans un donjon ou un
   tombeau (cartes de site).
 - Chaque compétence prête : de même, avec ses effets de nuit dans un donjon ou un tombeau (Règles de Nuit).
@@ -995,7 +996,7 @@ le critère A8 le mesure.
 Un nœud est **au seuil d'un combat** si des ennemis sont à combattre (`enemies_to_fight`), ou si le combat en cours est
 dans sa première phase sans rien de joué (historique vide, aucune carte ni unité engagée) : défi d'un ennemi errant,
 provocation, assaut d'un site fortifié à défenseurs visibles. Chaque nœud au seuil, développé, écarté du faisceau ou
-arrêté par le budget, offre à son premier coup la valeur
+arrêté par le budget, offre à son premier coup, si l'issue est positive (fil 7), la valeur
 
 ```
 note de fin du tour sans le but de ces ennemis + issue avec la main réelle
@@ -1042,6 +1043,9 @@ Buts, entrée et seuil (`tests/heuristique.rs`) :
 - **C62** (fil 6, D10 complété) — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou
   porte une bannière, pas l'inverse (`twins_that_differ_are_readied_one_way_only` ; C49 n'en garde que les cas identique
   et blessé).
+- **C63** (fil 7, à valider par Mathieu) — Avec la main réelle, un effet renforcé demande un mana de sa couleur, ou de l'or le jour : un dé, un
+  jeton ou un cristal d'une autre couleur n'en renforce aucun (`strong_effects_need_their_color`). Un combat d'issue
+  nulle n'est pas une raison de défier (`harmless_draw_is_not_worth_a_challenge`).
 
 **Tests existants touchés** : C39 à C42 (buts de combat : issue et main type ; les mains des tests peuvent changer), et
 C41 réécrit (D11) : il devient C53 pour l'issue, et pour le but « sans siège, l'attraction suit l'issue de parer puis
@@ -1098,6 +1102,49 @@ la même machine à 4 cœurs :
   `arcanum-core` passe de `opt-level` 1 à 2 en debug et `arcanum-players` à 2 : 12 s (validé par Mathieu le 2026-12-22). La limite du test est inchangée.
 - Non couvert : un site d'aventure dont tous les ennemis sont restés visibles ; y entrer ne révèle rien, c'est un combat
   contre des ennemis connus, donc le seuil du fil 7.
+
+### Notes d'implémentation (fil 7, ennemis errants, 2026-12-23)
+
+- **Seuil** (C61) : la valeur est offerte seulement par un choix pris hors combat, si l'issue est positive. Au premier essai, un
+  combat d'issue nulle (tout parer sans vaincre) valait autant que finir le tour, ou plus quand le défi évitait une
+  défausse : Normal défiait pour rien. Pour la même raison, un combat ouvert pendant le choix et arrêté par le budget ne vaut
+  plus sa note de fin du tour, qui n'en voit pas les Blessures.
+- **Couleurs du mana** (C63, ajouté par ce fil, à valider par Mathieu) : la spec les ignorait. Les défis perdus venaient
+  surtout de là (un cristal bleu renforçait une Rage) ; la main réelle compte le mana par couleur, unités comprises. Combats
+  gagnés : 65 % sans, 79 % avec (Gloire gagnée dans le tour, avant réglage).
+- **Hors du seuil** : une cité, dont l'issue estimée ignore les bonus (MKUE p. 10, *City Assaults* 1), et un défenseur face
+  cachée, dont la révélation reste une frontière. Un site d'aventure dont tous les ennemis sont restés visibles y entre.
+- **Réglage** de Normal : `combat` 0,5 → 0,8 ; `site_rewards` donjon 5, tombeau 10, antre 2, Sombre Terrier 7,5 (contre 3, 6,
+  1 et 4,5). Essayés sur les graines 1 à 50, puis vérifiés sur 100 autres (51 à 150) :
+
+| Poids | Gloire, graines 1 à 50 | Gloire, graines 51 à 150 |
+|---|---|---|
+| De départ | 17,8 | 16,4 |
+| `combat` 0,8 | 19,1 | 18,6 |
+| `site_rewards` relevé | 19,2 | 17,4 |
+| Les deux (retenus) | 20,0 | **19,9** (écart type 9,2) |
+
+  `combat` 0,3 (17,6) et `site_rewards` divisé par deux (16,2) ne font pas mieux que les poids de départ.
+- **Mesures** (release, 4 cœurs, 4 parties en parallèle ; « fil 6 » mesuré de nouveau sur cette machine pour A3 et A6) :
+
+| Critère | Cible | Fil 6 | Fil 7 | Statut |
+|---|---|---|---|---|
+| A1 Facile contre le hasard, 50 parties par siège | ≥ 90 % | — | 80 % (76 % et 84 %) | manqué (Facile non réglé) |
+| A2 Normal contre Facile, 50 parties par siège | ≥ 65 % | — | 99 % (98 % et 100 %) | atteint |
+| A3 Conquête en solitaire, Gloire moyenne, graines 1 à 50 | Facile ≥ 8, Normal ≥ 20 | Normal 14,9 | Facile 1,2, Normal **20,0** | atteint de justesse pour Normal ; Facile manqué |
+| A4 Coopération éclair, deux Normal, 20 parties | ≥ 15 par siège | — | 15,2 et 13,1 ; réussite non relevée | manqué pour un siège |
+| A5 tous les scénarios, 5 parties par configuration | aucune anomalie | aucune | aucune (Facile et Normal) | atteint |
+| A6 p99 et pire décision | 250 ms et 1 s | 586 ms et 1,46 s | 518 ms et 1,32 s | manqué, sans surcoût de ce fil |
+| A8 Tours sur un site d'aventure sans y entrer | ≤ 10 % | 3,5 % | 3,3 % | atteint |
+| A9 Combats gagnés (tous les ennemis vaincus) | ≥ 70 % | 87 % | 70 % (192 sur 274 : défis 79 %, sites 53 %) | atteint de justesse |
+| A9 Score moyen | ≥ 15 | 27,2 | 32,9 | atteint |
+| A9 Refus que l'oracle gagne avec au plus une Blessure | ≤ 20 | non mesuré (41 au diagnostic) | **48** (sur 261 refus) | manqué |
+
+- **Les 48 refus de A9** : dans 34, le seuil avait déjà donné au défi une valeur positive, et un autre premier coup valait
+  plus (1,8 de note de plus en moyenne) : un choix, pas un combat manqué. Dans les 14 autres, l'estimation ne voyait pas de
+  victoire ; la recherche a donné une valeur au défi dans 11, aucune dans 3. La part de budget réservée aux combats
+  (alternative de D12) ne pourrait donc corriger que ces 14 au plus. Le nombre de refus dépend aussi des occasions, plus
+  nombreuses quand le héros va plus loin (261 refus contre 104 au diagnostic) : l'oracle en gagne 18 %, contre 39 %.
 
 ## Questions ouvertes
 
