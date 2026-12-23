@@ -9,7 +9,7 @@ use arcanum_core::{
 };
 
 use super::estimate::round_influence;
-use super::fight::{Fight, FightRules};
+use super::fight::{Fight, FightRules, Resources};
 use super::note::{ChoiceMemo, distance, goal_term, rampaging};
 use super::params::AiParams;
 use super::prospect::garrison;
@@ -386,20 +386,29 @@ fn rally(view: &PlayerView, params: &AiParams, city: Hex) -> Option<f64> {
     Some((rally.beside - rally.per_hex * beyond).max(rally.far))
 }
 
-/// L'issue moyenne, avec la main réelle, d'une part de `share` défenseurs de cette cité.
+/// Entrer dans une cité, quel que soit son terrain (MKUE p. 7, 3.a, note).
+const CITY_COST: u32 = 2;
+
+/// L'issue moyenne, avec la main réelle une fois payée l'entrée, d'une part de `share` défenseurs de
+/// cette cité ; `None` si la main ne permet pas d'entrer.
 pub(super) fn share_outcome(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
     (hex, color): (Hex, BasicColor),
     share: usize,
-) -> f64 {
+) -> Option<f64> {
     let fights = Garrison::of(view, hex, color).shares(view, params, share);
-    let values: Vec<f64> = fights
+    let missing = CITY_COST.saturating_sub(view.move_points);
+    Resources::after_moving(view, missing)
         .iter()
-        .map(|fight| memo.outlooks.real(view, fight, params))
-        .collect();
-    mean(&values)
+        .map(|resources| {
+            let outcomes = fights
+                .iter()
+                .map(|fight| memo.outlooks.value(view, fight, params, resources));
+            mean(&outcomes.collect::<Vec<f64>>())
+        })
+        .reduce(f64::max)
 }
 
 fn mean(values: &[f64]) -> f64 {

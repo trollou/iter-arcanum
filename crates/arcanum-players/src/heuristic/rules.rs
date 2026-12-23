@@ -266,8 +266,8 @@ fn attend_duel(view: &PlayerView, legal: &[Action], params: &AiParams) -> Option
         .position(|action| *action == Action::AttendDuel { full })
 }
 
-/// Proposer un assaut coopératif (avenant 3) : si sa part se gagne avec la main réelle ; parmi ces
-/// propositions, les parts les plus égales, puis la meilleure issue.
+/// Proposer un assaut coopératif (avenant 3) : si sa part se gagne avec la main réelle, une fois
+/// payée l'entrée dans la cité ; parmi ces propositions, les parts les plus égales, puis la meilleure issue.
 fn propose_assault(
     view: &PlayerView,
     legal: &[Action],
@@ -283,11 +283,15 @@ fn propose_assault(
         return None;
     }
     forbidden.extend(proposals.iter().map(|(index, _)| *index));
+    // Refusée, elle n'est pas refaite ce tour : la réponse serait la même, sans fin.
+    if view.cooperative_refusal.is_some() {
+        return None;
+    }
     let memo = ChoiceMemo::default();
     let outcome = |city: Hex, shares: &[(PlayerId, u8)]| {
         let color = view.cities.get(&city)?.color;
         let own = shares.iter().find(|(player, _)| *player == view.player)?.1;
-        let value = share_outcome(view, params, &memo, (city, color), usize::from(own));
+        let value = share_outcome(view, params, &memo, (city, color), usize::from(own))?;
         (value > 0.0).then_some(value)
     };
     let spread = |shares: &[(PlayerId, u8)]| {

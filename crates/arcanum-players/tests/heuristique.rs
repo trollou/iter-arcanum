@@ -2220,13 +2220,6 @@ fn proposal_counts_the_way_in() {
         let (ruling, legal) = ruling(&veteran(two(), LEA), |v| v.hand = hand.clone());
         matches!(ruling, Ruling::Play(i) if matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
     };
-    for n in 1..9 {
-        eprintln!(
-            "PROBE {n} {} {}",
-            proposes(rages(n)),
-            proposes([rages(n), vec![card(BasicAction::March, 1)]].concat())
-        );
-    }
     assert!(!proposes(rages(3)));
     assert!(proposes(
         [rages(3), vec![card(BasicAction::March, 1)]].concat()

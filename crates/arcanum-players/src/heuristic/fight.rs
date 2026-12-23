@@ -387,6 +387,39 @@ impl Resources {
         Resources::of(view, &hand, Supply::Real(Mana::of(view)))
     }
 
+    /// Les mains réelles possibles une fois payés `cost` points de déplacement : sans une carte dont
+    /// l'effet de base y suffit, ou sans autant de cartes jouées de côté (MKUE p. 4 et p. 7, 3).
+    pub(super) fn after_moving(view: &PlayerView, cost: u32) -> Vec<Resources> {
+        let hand: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
+        let playable: Vec<usize> = (0..hand.len())
+            .filter(|&index| !hand[index].is_wound())
+            .collect();
+        let without = |spent: &[usize]| {
+            let kept = hand.iter().enumerate();
+            let kept: Vec<DeedCard> = kept
+                .filter(|(index, _)| !spent.contains(index))
+                .map(|(_, &card)| card)
+                .collect();
+            Resources::of(view, &kept, Supply::Real(Mana::of(view)))
+        };
+        match cost {
+            0 => vec![without(&[])],
+            _ => {
+                let one = playable
+                    .iter()
+                    .filter(|&&index| cost == 1 || moves(hand[index]) >= cost)
+                    .map(|&index| without(&[index]));
+                let two = playable
+                    .iter()
+                    .enumerate()
+                    .flat_map(|(rank, &a)| playable[rank + 1..].iter().map(move |&b| [a, b]))
+                    .filter(|_| cost == 2)
+                    .map(|pair| without(&pair));
+                one.chain(two).collect()
+            }
+        }
+    }
+
     /// La main type d'un tour à venir : `hand_limit` fois la carte moyenne de la main et de la
     /// pioche ; pioche vide, de toutes ses cartes (la manche suivante). Un dé de la Source : les
     /// jetons de ce tour auront disparu.
@@ -469,6 +502,24 @@ impl Resources {
         }));
         sources
     }
+}
+
+/// Les points de déplacement de l'effet de base d'une action.
+fn moves(card: DeedCard) -> u32 {
+    let Some(definition) = card
+        .definition()
+        .filter(|_| !matches!(card, DeedCard::Spell(_)))
+    else {
+        return 0;
+    };
+    (0..=u8::MAX)
+        .map_while(|option| definition.basic.option(option))
+        .filter_map(|effect| match effect.resolved() {
+            Effect::Move(amount) => Some(u32::from(amount)),
+            _ => None,
+        })
+        .max()
+        .unwrap_or(0)
 }
 
 /// Les éléments divisés par deux contre des ennemis de ces résistances, attaqués ensemble.
@@ -750,7 +801,7 @@ impl OutlookMemo {
     }
 
     /// L'issue de `fight` avec ces ressources.
-    fn value(
+    pub(super) fn value(
         &self,
         view: &PlayerView,
         fight: &Fight,

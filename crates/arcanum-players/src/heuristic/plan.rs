@@ -75,6 +75,11 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     let (value, end) = notes(&view, params, &memo);
     // Une fois le combat engagé, chaque décision a tout le budget : la recherche seule le juge.
     let in_fight = fighting(&view);
+    // Renoncer à l'assaut accepté est écarté à toute profondeur, pas seulement en premier coup : sinon il
+    // jouait toutes ses cartes pour en avoir le droit (avenant 3, D14).
+    let promised = forbidden
+        .iter()
+        .any(|&index| legal.get(index) == Some(&Action::GiveUpCooperativeAssault));
     let opened = engaged(&view);
     let root = Rc::new(root.clone());
     let mut duplicates = 0;
@@ -102,7 +107,10 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     // Pas ceux d'un combat ouvert pendant ce choix : leur note n'en voit pas les
                     // Blessures ; ils ont offert leur issue estimée si elle est positive.
                     for rest in beam.iter().skip(expanded).chain(&candidates) {
-                        if rest.first != usize::MAX && (opened || !engaged(&rest.view)) {
+                        if rest.first != usize::MAX
+                            && (opened || !engaged(&rest.view))
+                            && !awaited(&rest.view)
+                        {
                             best[rest.first].offer(rest.settled(), depth);
                         }
                     }
@@ -118,6 +126,9 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     parent.first
                 };
                 let action = &legal[group.representative];
+                if promised && *action == Action::GiveUpCooperativeAssault {
+                    continue;
+                }
                 match parent.node.play(action) {
                     // L2 : un coup refusé est écarté.
                     Err(_) => {}
@@ -178,7 +189,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         let mut kept = [0, 0];
         let (kept_candidates, pruned): (Vec<Candidate>, Vec<Candidate>) =
             candidates.into_iter().partition(|candidate| {
-                let in_combat = engaged(&candidate.view);
+                let in_combat = engaged(&candidate.view) || awaited(&candidate.view);
                 let width = if in_combat {
                     planner.combat_beam_width
                 } else {
@@ -192,7 +203,10 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         // choix de la racine dont aucune suite ne reste dans le faisceau n'aurait pas de valeur
         // (fil 3, un déplacement écarté au profit de cartes jouées de même note). Pas en plein
         // combat ni juste avant : la note n'y voit les Blessures qu'à l'assignation des dégâts.
-        for pruned in pruned.iter().filter(|pruned| !engaged(&pruned.view)) {
+        for pruned in pruned
+            .iter()
+            .filter(|pruned| !engaged(&pruned.view) && !awaited(&pruned.view))
+        {
             best[pruned.first].offer(pruned.settled(), depth);
         }
         let candidates = kept_candidates;
@@ -216,6 +230,16 @@ fn fighting(view: &PlayerView) -> bool {
 /// En plein combat, ou juste avant (ennemis à combattre).
 fn engaged(view: &PlayerView) -> bool {
     fighting(view) || !view.enemies_to_fight.is_empty()
+}
+
+/// Attendu dans une cité : son assaut coopératif est accepté, il n'y est pas encore entré (MKUE p. 13,
+/// 6.b). Une suite arrêtée là ne vaut rien : ce serait renoncer.
+fn awaited(view: &PlayerView) -> bool {
+    view.cooperative_assault.as_ref().is_some_and(|assault| {
+        assault.current_participant() == Some(view.player)
+            && !assault.given_up.contains(&view.player)
+            && view.figure != Some(assault.city)
+    })
 }
 
 /// Les états atteints pendant un choix, par empreinte (avenant 1).
