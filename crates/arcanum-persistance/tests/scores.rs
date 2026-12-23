@@ -3,7 +3,10 @@
 
 use std::fs;
 
-use arcanum_core::{ConquestScore, FinalScore, Hero, ScenarioId};
+use arcanum_core::{
+    Achievement, AiLevel, CityPoints, ConquestScore, FinalScore, Hero, PlayerId, ScenarioId,
+    TeamAchievement, TeamScore,
+};
 use arcanum_persistance::GameId;
 use arcanum_persistance::scores::{
     Appended, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, ScoresError, append, load,
@@ -44,12 +47,17 @@ fn record(id: &str) -> ScoreRecord {
         played_seconds: 9420,
         dummy_hero: Some(Hero::Goldyx),
         outcome: Some(Outcome::Accomplished),
+        team: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero: Hero::Tovak,
             rank: 1,
             total: score.total(),
             score,
+            player: None,
+            ai: None,
+            titles: Vec::new(),
+            city_title: None,
         }],
     }
 }
@@ -116,6 +124,7 @@ fn scores_file_is_read_tolerantly() {
             played_seconds: 60,
             dummy_hero: None,
             outcome: None,
+            team: None,
             players: Vec::new(),
         }]
     );
@@ -158,4 +167,49 @@ fn invalid_scores_file_is_not_overwritten() {
         Err(ScoresError::Invalid(_))
     ));
     assert_eq!(fs::read_to_string(&path).expect("fichier"), "pas du JSON");
+}
+
+#[test]
+fn new_fields_round_trip_and_default() {
+    // Spec #307 C4 : tous les champs nouveaux, écrits puis relus.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(SCORES_FILE);
+    let mut full = record("a");
+    let conquest = full.players[0].score.conquest.expect("conquête");
+    full.team = Some(TeamScore {
+        base_fame: 33,
+        base_player: PlayerId(1),
+        achievements: Achievement::ALL
+            .map(|achievement| TeamAchievement {
+                achievement,
+                points: 4,
+                player: PlayerId(0),
+            })
+            .to_vec(),
+        conquest: ConquestScore {
+            everyone_leader: Some(true),
+            ..conquest
+        },
+        total: 156,
+        success: true,
+    });
+    full.players[0].player = Some(PlayerId(1));
+    full.players[0].ai = Some(AiLevel::Normal);
+    full.players[0].titles = vec![(Achievement::Leader, 3), (Achievement::Beating, -3)];
+    full.players[0].city_title = Some(5);
+    full.players[0].score.cities = Some(CityPoints {
+        leader: 1,
+        contributor: 0,
+    });
+    append(&path, &full).expect("ajout");
+    assert_eq!(load(&path).expect("lecture").games, vec![full]);
+
+    // Sans ces champs, une partie ne les écrit pas ; le fichier d'avant se lit, champs absents.
+    let old = dir.path().join("avant.json");
+    append(&old, &record("b")).expect("ajout");
+    let text = fs::read_to_string(&old).expect("fichier");
+    for field in ["team", "player\"", "ai\"", "titles", "city_title"] {
+        assert!(!text.contains(&format!("\"{field}")), "{field} : {text}");
+    }
+    assert_eq!(load(&old).expect("lecture").games, vec![record("b")]);
 }

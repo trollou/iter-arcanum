@@ -399,6 +399,313 @@
         }
       ],
       "scenario": "FirstReconnaissance"
+    },
+    {
+      "dummy_hero": null,
+      "ended_at": "2026-12-19T21:10:00+01:00",
+      "game_id": "demo-12",
+      "played_seconds": 5200,
+      "players": [
+        {
+          "hero": "Arythea",
+          "name": "Léa",
+          "player": 0,
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 1,
+            "cities": null,
+            "conquest": null,
+            "crystals": 4,
+            "fame": 38,
+            "shields": 3,
+            "spells": 2,
+            "unit_levels": 5,
+            "wounds": 1
+          },
+          "titles": [
+            [
+              "Knowledge",
+              3
+            ],
+            [
+              "Adventurer",
+              3
+            ]
+          ],
+          "total": 68
+        },
+        {
+          "ai": "Easy",
+          "hero": "Tovak",
+          "name": "",
+          "player": 1,
+          "rank": 2,
+          "score": {
+            "advanced_actions": 1,
+            "adventure_shields": 1,
+            "artifacts": 0,
+            "cities": null,
+            "conquest": null,
+            "crystals": 2,
+            "fame": 31,
+            "shields": 4,
+            "spells": 1,
+            "unit_levels": 7,
+            "wounds": 3
+          },
+          "titles": [
+            [
+              "Leader",
+              3
+            ],
+            [
+              "Conqueror",
+              3
+            ],
+            [
+              "Beating",
+              -3
+            ]
+          ],
+          "total": 49
+        }
+      ],
+      "scenario": "FirstReconnaissance"
+    },
+    {
+      "dummy_hero": null,
+      "ended_at": "2026-12-20T17:42:00+01:00",
+      "game_id": "demo-13",
+      "outcome": "Accomplished",
+      "played_seconds": 11400,
+      "players": [
+        {
+          "hero": "Arythea",
+          "name": "Léa",
+          "player": 0,
+          "rank": 2,
+          "score": {
+            "advanced_actions": 4,
+            "adventure_shields": 1,
+            "artifacts": 1,
+            "cities": {
+              "contributor": 1,
+              "leader": 1
+            },
+            "conquest": null,
+            "crystals": 3,
+            "fame": 52,
+            "shields": 4,
+            "spells": 2,
+            "unit_levels": 8,
+            "wounds": 2
+          },
+          "titles": [
+            [
+              "Knowledge",
+              3
+            ]
+          ],
+          "total": 91
+        },
+        {
+          "hero": "Goldyx",
+          "name": "Max",
+          "player": 1,
+          "rank": 3,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 3,
+            "artifacts": 2,
+            "cities": {
+              "contributor": 1,
+              "leader": 0
+            },
+            "conquest": null,
+            "crystals": 6,
+            "fame": 47,
+            "shields": 2,
+            "spells": 3,
+            "unit_levels": 6,
+            "wounds": 0
+          },
+          "titles": [
+            [
+              "Loot",
+              3
+            ],
+            [
+              "Adventurer",
+              3
+            ]
+          ],
+          "total": 88
+        },
+        {
+          "ai": "Normal",
+          "city_title": 5,
+          "hero": "Tovak",
+          "name": "",
+          "player": 2,
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 1,
+            "artifacts": 0,
+            "cities": {
+              "contributor": 0,
+              "leader": 1
+            },
+            "conquest": null,
+            "crystals": 1,
+            "fame": 61,
+            "shields": 5,
+            "spells": 1,
+            "unit_levels": 10,
+            "wounds": 4
+          },
+          "titles": [
+            [
+              "Leader",
+              3
+            ],
+            [
+              "Conqueror",
+              3
+            ],
+            [
+              "Beating",
+              -3
+            ]
+          ],
+          "total": 95
+        },
+        {
+          "ai": "Easy",
+          "hero": "Norowas",
+          "name": "",
+          "player": 3,
+          "rank": 4,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 2,
+            "artifacts": 1,
+            "cities": {
+              "contributor": 0,
+              "leader": 0
+            },
+            "conquest": null,
+            "crystals": 2,
+            "fame": 35,
+            "shields": 1,
+            "spells": 1,
+            "unit_levels": 5,
+            "wounds": 1
+          },
+          "total": 51
+        }
+      ],
+      "scenario": "BlitzConquest"
+    },
+    {
+      "dummy_hero": "Norowas",
+      "ended_at": "2026-12-21T22:05:00+01:00",
+      "game_id": "demo-14",
+      "outcome": "Accomplished",
+      "played_seconds": 13100,
+      "players": [
+        {
+          "hero": "Arythea",
+          "name": "Léa",
+          "player": 0,
+          "rank": 1,
+          "score": {
+            "advanced_actions": 3,
+            "adventure_shields": 2,
+            "artifacts": 1,
+            "cities": null,
+            "conquest": null,
+            "crystals": 4,
+            "fame": 55,
+            "shields": 3,
+            "spells": 2,
+            "unit_levels": 6,
+            "wounds": 1
+          },
+          "total": 156
+        },
+        {
+          "ai": "Normal",
+          "hero": "Goldyx",
+          "name": "",
+          "player": 1,
+          "rank": 1,
+          "score": {
+            "advanced_actions": 2,
+            "adventure_shields": 1,
+            "artifacts": 2,
+            "cities": null,
+            "conquest": null,
+            "crystals": 2,
+            "fame": 49,
+            "shields": 4,
+            "spells": 3,
+            "unit_levels": 8,
+            "wounds": 2
+          },
+          "total": 156
+        }
+      ],
+      "scenario": "FullCooperation",
+      "team": {
+        "achievements": [
+          {
+            "achievement": "Knowledge",
+            "player": 1,
+            "points": 8
+          },
+          {
+            "achievement": "Loot",
+            "player": 1,
+            "points": 5
+          },
+          {
+            "achievement": "Leader",
+            "player": 1,
+            "points": 8
+          },
+          {
+            "achievement": "Conqueror",
+            "player": 1,
+            "points": 8
+          },
+          {
+            "achievement": "Adventurer",
+            "player": 0,
+            "points": 4
+          },
+          {
+            "achievement": "Beating",
+            "player": 1,
+            "points": -4
+          }
+        ],
+        "base_fame": 49,
+        "base_player": 1,
+        "conquest": {
+          "all_conquered": true,
+          "cities": 2,
+          "conquered": 2,
+          "dummy_deck": 3,
+          "everyone_leader": true,
+          "round_announced": true,
+          "unplayed_rounds": 1
+        },
+        "success": true,
+        "total": 156
+      }
     }
   ],
   "version": 1

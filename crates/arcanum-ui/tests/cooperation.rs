@@ -11,7 +11,8 @@ mod support;
 mod arene;
 
 use support::scenarios::{
-    assert_sheets_complete, catalog, form_screen, french, launch, session_of_log,
+    assert_sheets_complete, catalog, end_window_and_score_row, form_screen, french, launch,
+    session_of_log,
 };
 
 use arcanum_core::Action;
@@ -526,4 +527,70 @@ fn cooperation_score_record() {
             ("Sam".to_string(), Tovak, 1, 129),
         ]
     );
+}
+
+// Spec #307, C2 : le score d'équipe et les numéros des joueurs sont inscrits.
+#[test]
+fn record_keeps_team_score() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = accomplished().with_scores_dir(Some(dir.path().to_path_buf()));
+    session.run_frame();
+    let standings = session.view().final_scores.expect("décompte");
+    let games = scores::load(&dir.path().join(SCORES_FILE))
+        .expect("fichier des scores")
+        .games;
+    assert!(standings.team.is_some());
+    assert_eq!(games[0].team, standings.team);
+    let players: Vec<Option<PlayerId>> = games[0].players.iter().map(|p| p.player).collect();
+    assert_eq!(players, [Some(LEA), Some(SAM)]);
+}
+
+// Spec #307, C11 — MKUE p. 20, *Scoring* : le détail d'une coopération a les valeurs de sa fenêtre
+// de fin, la colonne Équipe et le bloc « Conquête ».
+#[test]
+fn cooperative_detail_matches_end_window() {
+    let catalog = french();
+    let (end, row) = end_window_and_score_row(accomplished(), &catalog);
+    let table = end.table.expect("tableau par joueur");
+    let detail = row.detail.expect("ligne dépliée");
+    let names: Vec<&str> = detail.columns.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(names, ["Léa", "Sam", "Équipe"]);
+    assert!(detail.columns.iter().all(|column| column.rank.is_none()));
+    let winners: Vec<bool> = detail.columns.iter().map(|c| c.winner).collect();
+    assert_eq!(winners, [false, false, true]);
+    assert_eq!(detail.rows.len(), table.rows.len());
+    for (row, end) in detail.rows.iter().zip(&table.rows) {
+        assert_eq!(row.label, end.label);
+        let cells: Vec<String> = row
+            .cells
+            .iter()
+            .map(|cell| match &cell.note {
+                Some(player) => format!("{} ({player})", cell.points),
+                None => cell.points.clone(),
+            })
+            .collect();
+        assert_eq!(cells, end.cells, "{}", row.label);
+    }
+    // Les lignes de conquête suivent la « Gloire de base » de la fenêtre de fin.
+    let conquest = detail.conquest.expect("bloc Conquête");
+    assert_eq!(conquest.title, "Conquête");
+    let lines: Vec<String> = conquest
+        .lines
+        .iter()
+        .map(|(label, points)| format!("{label} : {points}"))
+        .collect();
+    assert_eq!(lines, end.lines[1..]);
+    assert_eq!(detail.totals, ["", "", "129"]);
+    assert_eq!(end.total, format!("{} : 129", detail.total_label));
+    assert!(
+        detail
+            .dummy
+            .is_some_and(|dummy| dummy.starts_with("Joueur fantôme : "))
+    );
+
+    // Mission échouée : l'équipe n'est pas marquée.
+    let failed = team_game(&[LEA, SAM], GameEndReason::LastRound);
+    let (_, row) = end_window_and_score_row(failed, &catalog);
+    let detail = row.detail.expect("ligne dépliée");
+    assert!(detail.columns.iter().all(|column| !column.winner));
 }

@@ -4,8 +4,8 @@
 use arcanum_core::{Event, EventLog, GameRunner, Player, RngPositions, ScenarioId};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, GameSession, NewGameScreen, human_player, repository_assets_dir,
-    sheet_keys_of_scenario,
+    ClientSession, Command, GameSession, NewGameScreen, ScoreRow, ScoreWindow, human_player,
+    repository_assets_dir, sheet_keys_of_scenario,
 };
 
 pub fn catalog(language: &str) -> Catalog {
@@ -68,4 +68,26 @@ pub fn session_of_log(events: Vec<Event>, players: usize) -> GameSession {
         .unzip();
     let runner = GameRunner::resume(log, RngPositions::new(), seats).expect("journal valide");
     GameSession::with_runner_players(runner, humans)
+}
+
+/// Spec #307 : la partie finie `session` s'inscrit ; sa fenêtre de fin, et sa ligne dépliée du
+/// tableau des scores.
+pub fn end_window_and_score_row(
+    mut session: GameSession,
+    catalog: &Catalog,
+) -> (ScoreWindow, ScoreRow) {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    session.run_frame();
+    let end = session
+        .screen(catalog)
+        .score_window
+        .expect("fenêtre de fin");
+    let mut client = ClientSession::launch(None)
+        .with_scores_dir(Some(dir.path().to_path_buf()))
+        .with_game(session);
+    client.run_frame();
+    client.command(Command::OpenScores);
+    client.command(Command::ToggleScoreDetail(0));
+    let mut rows = client.scores_window(catalog).expect("tableau ouvert").rows;
+    (end, rows.remove(0))
 }

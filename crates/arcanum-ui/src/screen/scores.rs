@@ -8,17 +8,19 @@ use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{Outcome, ScoreRecord, ScoreRecordPlayer, ScoreTable, load};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
-use super::{Button, Command, score_lines};
+use super::score_detail::{ScoreDetail, by_rank, detail, shown_name, team_won, winners};
+use super::{Button, Command};
 use crate::display_date;
+use crate::new_game::ai_level_key;
 
 /// Les colonnes du tableau, dans l'ordre affiché (C19).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ScoreColumn {
     Date,
     Scenario,
-    Hero,
-    Dummy,
+    Players,
     Result,
+    Winner,
     Score,
     Duration,
 }
@@ -27,9 +29,9 @@ impl ScoreColumn {
     pub const ALL: [ScoreColumn; 7] = [
         ScoreColumn::Date,
         ScoreColumn::Scenario,
-        ScoreColumn::Hero,
-        ScoreColumn::Dummy,
+        ScoreColumn::Players,
         ScoreColumn::Result,
+        ScoreColumn::Winner,
         ScoreColumn::Score,
         ScoreColumn::Duration,
     ];
@@ -75,21 +77,36 @@ impl ScoreHeader {
     }
 }
 
-/// Une ligne : un joueur d'une partie.
+/// Une ligne : une partie (spec #307).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScoreRow {
     /// Le texte des cellules, dans l'ordre des colonnes (C20).
     pub cells: Vec<String>,
-    /// L'infobulle du score : les lignes du décompte de la fenêtre de fin (C21).
-    pub tooltip: Vec<String>,
+    /// Le clic sur la ligne : la déplier ou la replier.
+    pub toggle: Command,
+    /// Le détail, si la ligne est dépliée (spec #307).
+    pub detail: Option<ScoreDetail>,
+}
+
+/// Qui a gagné une partie (spec #307, C15).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum WinnerKind {
+    Human,
+    Computer,
+    Team,
+    Nobody,
 }
 
 /// Une valeur de filtre : un identifiant, jamais un texte traduit (L3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FilterKey {
     Scenario(ScenarioId),
+    OnePlayer,
+    SeveralPlayers,
+    WithAi,
+    /// Joué par un humain.
     Hero(Hero),
-    Dummy(Option<Hero>),
+    Winner(WinnerKind),
     Result(Option<Outcome>),
     /// Date : depuis tant de jours ; `None` = cette année.
     Since(Option<i64>),
@@ -107,6 +124,8 @@ pub(crate) struct ScoresBrowser {
     sort: ScoreColumn,
     ascending: bool,
     filters: [Option<FilterKey>; 7],
+    /// La partie dépliée : son numéro dans le fichier lu (spec #307, D3).
+    unfolded: Option<usize>,
 }
 
 impl Default for ScoresBrowser {
@@ -118,6 +137,7 @@ impl Default for ScoresBrowser {
             sort: ScoreColumn::Date,
             ascending: false,
             filters: [None; 7],
+            unfolded: None,
         }
     }
 }
@@ -131,6 +151,7 @@ impl ScoresBrowser {
     pub(crate) fn toggle(&mut self, path: Option<&Path>) {
         self.open = !self.open;
         if self.open {
+            self.unfolded = None;
             self.reload(path);
         }
     }
@@ -150,6 +171,13 @@ impl ScoresBrowser {
                 Err(())
             }
         };
+    }
+
+    /// Spec #307 (C9) : déplie la partie n° `game` du fichier lu, ou la replie.
+    pub(crate) fn toggle_detail(&mut self, game: usize) {
+        if game < self.games().len() {
+            self.unfolded = (self.unfolded != Some(game)).then_some(game);
+        }
     }
 
     /// C22 : croissant au premier clic, puis inversé sur la colonne déjà triée.
@@ -172,18 +200,24 @@ impl ScoresBrowser {
         self.table.as_ref().map_or(&[], |table| &table.games)
     }
 
+    /// Les parties qui ont une ligne, avec leur numéro dans le fichier : au moins un joueur (spec
+    /// #307, L3).
+    fn shown_games(&self) -> impl Iterator<Item = (usize, &ScoreRecord)> {
+        self.games()
+            .iter()
+            .enumerate()
+            .filter(|(_, game)| !game.players.is_empty())
+    }
+
     /// Les valeurs de la liste d'une colonne, sans « Tous » : présentes dans le tableau, dans
     /// l'ordre des identifiants (le même dans toutes les langues), ou périodes et seuils fixes.
     fn filter_keys(&self, column: ScoreColumn) -> Vec<FilterKey> {
-        let games = self.games();
-        let rows = || {
-            games
-                .iter()
-                .flat_map(|game| game.players.iter().map(move |p| (game, p)))
-        };
         let present = |all: Vec<FilterKey>| -> Vec<FilterKey> {
             all.into_iter()
-                .filter(|key| rows().any(|(game, player)| key.matches(column, game, player, None)))
+                .filter(|key| {
+                    self.shown_games()
+                        .any(|(_, game)| key.matches(column, game, None))
+                })
                 .collect()
         };
         match column {
@@ -193,13 +227,25 @@ impl ScoresBrowser {
                 FilterKey::Since(None),
             ],
             ScoreColumn::Scenario => present(ScenarioId::ALL.map(FilterKey::Scenario).to_vec()),
-            ScoreColumn::Hero => present(Hero::ALL.map(FilterKey::Hero).to_vec()),
-            ScoreColumn::Dummy => present(
-                Hero::ALL
-                    .map(|hero| FilterKey::Dummy(Some(hero)))
-                    .into_iter()
-                    .chain([FilterKey::Dummy(None)])
-                    .collect(),
+            ScoreColumn::Players => present(
+                [
+                    FilterKey::OnePlayer,
+                    FilterKey::SeveralPlayers,
+                    FilterKey::WithAi,
+                ]
+                .into_iter()
+                .chain(Hero::ALL.map(FilterKey::Hero))
+                .collect(),
+            ),
+            ScoreColumn::Winner => present(
+                [
+                    WinnerKind::Human,
+                    WinnerKind::Computer,
+                    WinnerKind::Team,
+                    WinnerKind::Nobody,
+                ]
+                .map(FilterKey::Winner)
+                .to_vec(),
             ),
             ScoreColumn::Result => present(vec![
                 FilterKey::Result(Some(Outcome::Accomplished)),
@@ -216,25 +262,23 @@ impl ScoresBrowser {
         if !self.open {
             return None;
         }
-        let games = self.games();
-        let mut lines: Vec<(&ScoreRecord, &ScoreRecordPlayer, Vec<String>)> = games
-            .iter()
-            .flat_map(|game| game.players.iter().map(move |player| (game, player)))
-            .filter(|(game, player)| {
+        let mut lines: Vec<(usize, &ScoreRecord, Vec<String>)> = self
+            .shown_games()
+            .filter(|(_, game)| {
                 ScoreColumn::ALL.iter().all(|&column| {
                     self.filters[column.index()]
-                        .is_none_or(|key| key.matches(column, game, player, Some(now)))
+                        .is_none_or(|key| key.matches(column, game, Some(now)))
                 })
             })
-            .map(|(game, player)| (game, player, cells(game, player, catalog)))
+            .map(|(index, game)| (index, game, cells(game, catalog)))
             .collect();
         // C19 : par date décroissante d'abord ; le tri demandé départage ensuite.
-        lines.sort_by_key(|(game, _, _)| std::cmp::Reverse(ended_at(game)));
+        lines.sort_by_key(|(_, game, _)| std::cmp::Reverse(ended_at(game)));
         let column = self.sort.index();
-        lines.sort_by(|(a, pa, ca), (b, pb, cb)| {
+        lines.sort_by(|(_, a, ca), (_, b, cb)| {
             let order = match self.sort {
                 ScoreColumn::Date => ended_at(a).cmp(&ended_at(b)),
-                ScoreColumn::Score => pa.total.cmp(&pb.total),
+                ScoreColumn::Score => shown_score(a).cmp(&shown_score(b)),
                 ScoreColumn::Duration => a.played_seconds.cmp(&b.played_seconds),
                 _ => ca[column].cmp(&cb[column]),
             };
@@ -258,9 +302,10 @@ impl ScoresBrowser {
                 .collect(),
             rows: lines
                 .into_iter()
-                .map(|(_, player, cells)| ScoreRow {
+                .map(|(index, game, cells)| ScoreRow {
                     cells,
-                    tooltip: score_lines(&player.score, catalog),
+                    toggle: Command::ToggleScoreDetail(index),
+                    detail: (self.unfolded == Some(index)).then(|| detail(game, catalog)),
                 })
                 .collect(),
             message: message.map(|key| catalog.text(key)),
@@ -276,8 +321,8 @@ impl ScoresBrowser {
         let name = catalog.text(match column {
             ScoreColumn::Date => "scores.column.date",
             ScoreColumn::Scenario => "scores.column.scenario",
-            ScoreColumn::Hero => "scores.column.hero",
-            ScoreColumn::Dummy => "scores.column.dummy",
+            ScoreColumn::Players => "scores.column.players",
+            ScoreColumn::Winner => "scores.column.winner",
             ScoreColumn::Result => "scores.column.result",
             ScoreColumn::Score => "scores.column.score",
             ScoreColumn::Duration => "scores.column.duration",
@@ -316,17 +361,24 @@ const HOUR_THRESHOLDS: [u64; 3] = [1, 2, 3];
 impl FilterKey {
     /// La ligne passe ce filtre de la colonne ; `now` situe les périodes (sans lui, une période
     /// laisse tout passer : la liste des dates est fixe).
-    fn matches(
-        self,
-        column: ScoreColumn,
-        game: &ScoreRecord,
-        player: &ScoreRecordPlayer,
-        now: Option<&ZonedDateTime>,
-    ) -> bool {
+    fn matches(self, column: ScoreColumn, game: &ScoreRecord, now: Option<&ZonedDateTime>) -> bool {
         match (column, self) {
             (ScoreColumn::Scenario, FilterKey::Scenario(id)) => game.scenario == id,
-            (ScoreColumn::Hero, FilterKey::Hero(hero)) => player.hero == hero,
-            (ScoreColumn::Dummy, FilterKey::Dummy(dummy)) => game.dummy_hero == dummy,
+            (ScoreColumn::Players, FilterKey::OnePlayer) => game.players.len() == 1,
+            (ScoreColumn::Players, FilterKey::SeveralPlayers) => game.players.len() > 1,
+            (ScoreColumn::Players, FilterKey::WithAi) => {
+                game.players.iter().any(|player| player.ai.is_some())
+            }
+            (ScoreColumn::Players, FilterKey::Hero(hero)) => game
+                .players
+                .iter()
+                .any(|player| player.ai.is_none() && player.hero == hero),
+            (ScoreColumn::Winner, FilterKey::Winner(kind)) => match kind {
+                WinnerKind::Human => winners(game).any(|player| player.ai.is_none()),
+                WinnerKind::Computer => winners(game).any(|player| player.ai.is_some()),
+                WinnerKind::Team => team_won(game),
+                WinnerKind::Nobody => !team_won(game) && winners(game).next().is_none(),
+            },
             (ScoreColumn::Result, FilterKey::Result(outcome)) => game.outcome == outcome,
             (ScoreColumn::Date, FilterKey::Since(days)) => now.is_none_or(|now| {
                 ended_at(game).is_some_and(|ended| match days {
@@ -335,7 +387,7 @@ impl FilterKey {
                 })
             }),
             (ScoreColumn::Score, FilterKey::AtLeast(score)) => {
-                player.total >= i64::try_from(score).unwrap_or(i64::MAX)
+                shown_score(game) >= i64::try_from(score).unwrap_or(i64::MAX)
             }
             (ScoreColumn::Duration, FilterKey::AtLeast(hours)) => {
                 game.played_seconds >= hours * 3600
@@ -347,8 +399,16 @@ impl FilterKey {
     fn label(self, column: ScoreColumn, catalog: &Catalog) -> String {
         match self {
             FilterKey::Scenario(id) => catalog.text(id.label_key()),
+            FilterKey::OnePlayer => catalog.text("scores.filter.one_player"),
+            FilterKey::SeveralPlayers => catalog.text("scores.filter.several_players"),
+            FilterKey::WithAi => catalog.text("scores.filter.with_ai"),
             FilterKey::Hero(hero) => catalog.text(hero.label_key()),
-            FilterKey::Dummy(dummy) => dummy_text(dummy, catalog),
+            FilterKey::Winner(kind) => catalog.text(match kind {
+                WinnerKind::Human => "scores.filter.human",
+                WinnerKind::Computer => "scores.filter.computer",
+                WinnerKind::Team => "score.team",
+                WinnerKind::Nobody => "scores.no_winner",
+            }),
             FilterKey::Result(outcome) => result_text(outcome, catalog),
             FilterKey::Since(Some(7)) => catalog.text("scores.filter.last_7_days"),
             FilterKey::Since(Some(_)) => catalog.text("scores.filter.last_30_days"),
@@ -370,27 +430,70 @@ fn ended_at(game: &ScoreRecord) -> Option<Timestamp> {
     game.ended_at.parse().ok()
 }
 
-/// Le texte des cellules d'une ligne, dans l'ordre de `ScoreColumn::ALL` (C20).
-fn cells(game: &ScoreRecord, player: &ScoreRecordPlayer, catalog: &Catalog) -> Vec<String> {
+/// Le score de la ligne (spec #307, C8) : le meilleur total d'un humain, ou, sans humain (L4), le
+/// meilleur total ; en coopération, chacun porte le score d'équipe.
+fn shown_score(game: &ScoreRecord) -> i64 {
+    game.players
+        .iter()
+        .max_by_key(|player| (player.ai.is_none(), player.total))
+        .map_or(0, |player| player.total)
+}
+
+/// Le texte des cellules d'une ligne, dans l'ordre de `ScoreColumn::ALL` (spec #307, C5 à C8).
+fn cells(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
+    let players: Vec<String> = by_rank(game)
+        .into_iter()
+        .map(|player| player_text(game, player, catalog))
+        .collect();
     vec![
         display_date(&game.ended_at),
         catalog.text(game.scenario.label_key()),
-        catalog.text(player.hero.label_key()),
-        dummy_text(game.dummy_hero, catalog),
+        players.join(", "),
         result_text(game.outcome, catalog),
-        player.total.to_string(),
+        winner_text(game, catalog),
+        shown_score(game).to_string(),
         duration_text(game.played_seconds, catalog),
     ]
 }
 
-fn dummy_text(dummy: Option<Hero>, catalog: &Catalog) -> String {
-    dummy.map_or_else(
-        || catalog.text("scores.no_dummy"),
-        |hero| catalog.text(hero.label_key()),
-    )
+/// « Léa (Arythea) », « Ordinateur 2 (Tovak, niveau Facile) », ou le héros seul en solo et sans nom.
+fn player_text(game: &ScoreRecord, player: &ScoreRecordPlayer, catalog: &Catalog) -> String {
+    let hero = catalog.text(player.hero.label_key());
+    let Some(name) = shown_name(game, player, catalog) else {
+        return hero;
+    };
+    match player.ai {
+        Some(level) => catalog.format(
+            "scores.ai_player",
+            &[
+                ("name", &name),
+                ("hero", &hero),
+                ("level", &catalog.text(ai_level_key(level))),
+            ],
+        ),
+        None => catalog.format("player.name_with_hero", &[("name", &name), ("hero", &hero)]),
+    }
 }
 
-fn result_text(outcome: Option<Outcome>, catalog: &Catalog) -> String {
+/// Les noms des vainqueurs, « Équipe » ou « — » (spec #307, C7).
+fn winner_text(game: &ScoreRecord, catalog: &Catalog) -> String {
+    if team_won(game) {
+        return catalog.text("score.team");
+    }
+    let names: Vec<String> = winners(game)
+        .map(|player| {
+            shown_name(game, player, catalog)
+                .unwrap_or_else(|| catalog.text(player.hero.label_key()))
+        })
+        .collect();
+    if names.is_empty() {
+        catalog.text("scores.no_winner")
+    } else {
+        names.join(", ")
+    }
+}
+
+pub(super) fn result_text(outcome: Option<Outcome>, catalog: &Catalog) -> String {
     catalog.text(match outcome {
         Some(Outcome::Accomplished) => "scores.result.accomplished",
         Some(Outcome::Failed) => "scores.result.failed",

@@ -957,10 +957,11 @@ fn turn_order_marks_ai() {
 
 // --- Fin de partie ---
 
-// Spec #200, C29 : la fin d'une partie Léa + Ordinateur 2 les classe comme deux joueurs ; le
-// tableau des scores reçoit deux lignes, celle de l'ordinateur sous le nom « Ordinateur 2 ».
-#[test]
-fn score_records_ai_like_a_player() {
+/// Une partie Léa + Ordinateur 2 menée à sa fin : son décompte et ce que le fichier en garde.
+fn finished_against_ai() -> (
+    arcanum_core::Standings,
+    arcanum_persistance::scores::ScoreRecord,
+) {
     let catalog = french();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut config = config();
@@ -974,18 +975,38 @@ fn score_records_ai_like_a_player() {
     play_until(&mut session, &mut lea, |_| {}, |_| false);
     assert!(session.is_finished());
     let standings = session.view().final_scores.expect("décompte à deux");
-    assert_eq!(standings.players.len(), 2);
-    let games = arcanum_persistance::scores::load(
+    let mut games = arcanum_persistance::scores::load(
         &dir.path().join(arcanum_persistance::scores::SCORES_FILE),
     )
     .expect("fichier des scores")
     .games;
     assert_eq!(games.len(), 1);
-    let mut names: Vec<&str> = games[0]
-        .players
-        .iter()
-        .map(|line| line.name.as_str())
-        .collect();
+    (standings, games.remove(0))
+}
+
+// Spec #307, C1 : le fichier garde le numéro et le niveau de chacun, ses titres et leur bonus.
+#[test]
+fn record_keeps_seats_and_titles() {
+    let (standings, game) = finished_against_ai();
+    let seats: Vec<_> = game.players.iter().map(|p| (p.player, p.ai)).collect();
+    assert_eq!(
+        seats,
+        [(Some(LEA), None), (Some(AI), Some(AiLevel::Random))]
+    );
+    for (line, standing) in game.players.iter().zip(&standings.players) {
+        assert_eq!(line.titles, standing.titles);
+        assert_eq!(line.city_title, standing.city_title);
+    }
+    assert!(game.players.iter().any(|line| !line.titles.is_empty()));
+}
+
+// Spec #200, C29 : la fin d'une partie Léa + Ordinateur 2 les classe comme deux joueurs ; le
+// tableau des scores garde les deux, l'ordinateur sous le nom « Ordinateur 2 ».
+#[test]
+fn score_records_ai_like_a_player() {
+    let (standings, game) = finished_against_ai();
+    assert_eq!(standings.players.len(), 2);
+    let mut names: Vec<&str> = game.players.iter().map(|line| line.name.as_str()).collect();
     names.sort_unstable();
     assert_eq!(names, ["Léa", "Ordinateur 2"]);
 }

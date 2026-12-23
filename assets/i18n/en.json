@@ -1296,18 +1296,17 @@
     "column": {
       "date": "Date",
       "scenario": "Scenario",
-      "hero": "Hero",
-      "dummy": "Dummy player",
       "result": "Result",
       "score": "Score",
-      "duration": "Time played"
+      "duration": "Time played",
+      "players": "Players",
+      "winner": "Winner"
     },
     "result": {
       "accomplished": "Mission accomplished",
       "failed": "Mission failed",
       "finished": "Finished"
     },
-    "no_dummy": "—",
     "duration": {
       "hours": "{hours} h {minutes}",
       "minutes": "{minutes} min"
@@ -1319,12 +1318,26 @@
       "last_30_days": "Last 30 days",
       "this_year": "This year",
       "score_at_least": "{score} or more",
-      "hours_at_least": "{hours} h or more"
+      "hours_at_least": "{hours} h or more",
+      "one_player": "One player",
+      "several_players": "Several players",
+      "with_ai": "With computer",
+      "human": "Human",
+      "computer": "Computer"
     },
     "empty": "No finished game yet.",
     "no_match": "No game matches the filters.",
     "unreadable": "The scoreboard file cannot be read.",
-    "not_recorded": "Score not recorded (see the logs)."
+    "not_recorded": "Score not recorded (see the logs).",
+    "ai_player": "{name} ({hero}, {level} level)",
+    "dummy": "Dummy player: {hero}",
+    "no_winner": "—",
+    "title_bonus": "title {bonus}",
+    "hero_level": "{hero} · {level} level",
+    "cities": "Cities",
+    "cities_note": "Leader {leader} · contributor {contributor}",
+    "conquest": "Conquest",
+    "total": "Final score"
   },
   "load": {
     "button": "Load…",

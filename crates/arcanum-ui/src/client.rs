@@ -241,6 +241,7 @@ impl ClientSession {
             Command::CloseScores => self.scores.close(),
             Command::SortScores(column) => self.scores.sort_by(column),
             Command::FilterScores(column, choice) => self.scores.filter(column, choice),
+            Command::ToggleScoreDetail(game) => self.scores.toggle_detail(game),
             _ => return false,
         }
         true
