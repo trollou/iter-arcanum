@@ -162,7 +162,7 @@ faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision 
   | `team` | `opponents` (coopérations) : Gloire des coéquipiers | note de l'équipe |
   | `duel_opportunity` | `opponents` à au plus 2 cases, scénario avec combat entre joueurs : Gloire de l'issue (MKUE p. 13, 1.a à 1.c) × `max(0, 1 − taille de main / main de référence)` / `(1 + distance)` | attaquer un héros proche qui a peu de cartes |
   | `turn` | `move_points`, `influence_points`, `mana_tokens`, `healing_points`, attaque et parade accumulées de `combat` et `duel` | ressources du tour : départagent les suites en cours, **comptées 0 à la fin du tour** |
-| `expected_wound` | Blessures attendues des attaques non parées (`damage_previews`) | en cours de combat, **comptées 0 à la fin du tour** (fil 3 : poids propre, plus celui de `turn`) |
+| `expected_wound` | Blessures à venir du combat engagé, dans l'issue de la suite (avenant 3 ; `damage_previews` avant) | en cours de combat, **comptées 0 à la fin du tour** |
 
 - **Note de fin du tour** : la note sans le terme `turn` (les points du tour disparaissent, MKUE p. 11, *End of the
   Turn*).
@@ -204,9 +204,9 @@ faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision 
   | Préparation | `PrepareCard` | la carte de plus grande valeur (table des cartes) |
   | Provisions | `SparingPower` | poser tant que la pioche a des cartes et que la fin de manche n'est pas annoncée ; sinon prendre |
   | Retrait de tactique (coopération) | `RemoveTactic` | la tactique proposée de plus faible valeur |
-  | Proposer un assaut coopératif | `ProposeCooperativeAssault` | si la force du joueur seul est sous le niveau de la cité et que la force des invités avec la sienne l'atteint (`assault_readiness`) ; parts au plus près de l'égalité |
+  | Proposer un assaut coopératif | `ProposeCooperativeAssault` | si sa part se gagne avec la main réelle, une fois payée l'entrée dans la cité ; parts au plus près de l'égalité, puis la meilleure issue ; plus aucune proposition du tour après un refus (avenant 3) |
   | Répondre à une invitation | `AnswerCooperativeAssault` | accepter si la main a au moins `assault_min_hand` cartes non-Blessure |
-  | Renoncer à l'assaut | `GiveUpCooperativeAssault` | seulement sans carte non-Blessure en main |
+  | Renoncer à l'assaut | `GiveUpCooperativeAssault` | seulement sans carte non-Blessure en main, sans vider sa main pour en avoir le droit (avenant 3, C77) |
   | Défense d'un combat entre joueurs | `AttendDuel` | défense complète si la main a au plus `full_defense_hand` cartes non-Blessure, sinon partielle |
 
   Une règle choisit parmi les actions légales ; si aucune ne correspond (cas non prévu), le planificateur décide.
@@ -220,7 +220,7 @@ faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision 
     valeur), la valeur d'une compétence et ses surcharges, le facteur d'une unité blessée, la main de référence du duel ;
   - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`,
     `other_player`, `combat` ;
-  - `rules` : `tactics` (`Tactic` → valeur), `assault_readiness`, `assault_min_hand`, `full_defense_hand`.
+  - `rules` : `tactics` (`Tactic` → valeur), `assault_min_hand`, `full_defense_hand`.
   Validation (`AiParamsError`, `thiserror`) : `beam_width` ≥ 1, `max_nodes` ≥ 1, `horizon` ≥ 1 s'il est donné,
   `noise` ≥ 0 et fini, tout poids fini.
 - **Niveaux** (valeurs de départ, réglées au codage par l'arène sans nouvelle validation de la spec ; seuls la structure et
@@ -231,7 +231,7 @@ faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision 
   | `horizon` | `None` (`Some(1)`, une décision, jusqu'à D13) | `None` (tout le tour) |
   | `beam_width`, `combat_beam_width` | 4 et 16 (1 et 1 au départ) | 8 (réglé au fil 3 ; 4 au départ) et 64 |
   | `max_nodes` | 1 000 (200 au départ) | 4 000 (2 000 au départ) |
-  | `noise` | 1,25 (en points de note, soit 1,25 de Gloire ; 2 au départ) | 0 |
+  | `noise` | 0,8 (en points de note, soit 0,8 de Gloire ; 2 au départ, 1,25 avant l'avenant 3) | 0 |
   | poids | ceux de Normal (D13 ; prudents au départ) | réglés pour la Gloire et le score |
 
 - **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu : `[Easy, Normal, Random]` (D3). L'empreinte du format des
@@ -1319,6 +1319,17 @@ par ses défenseurs ; la manche ne change plus sa valeur), `note_reads_opponents
 (C38) et `unwinnable_site_does_not_hold_the_hero` (C58) (les cités de ces tests reçoivent un défenseur),
 `cooperative_assault_rules` (C25, voir C74). S'y ajoutent C3, et C11 et C12 (`city_reward`, `rally`, `assault_readiness`).
 
+Ajoutés au fil 9, pour deux défauts vus dans l'arène (à valider par Mathieu) :
+
+- **C76** — Une proposition refusée n'est pas refaite pendant le tour (`refused_assault_is_not_proposed_again`) — MKUE
+  p. 13, 3.c.
+- **C77** — L'assaut accepté est mené, même avec une main trop faible pour y gagner : Normal entre dans la cité au lieu de
+  jouer toutes ses cartes de côté pour avoir le droit de renoncer (`accepted_assault_is_carried_out`) — D14.
+- **C78** — L'issue de sa part se juge une fois payés les 2 points de déplacement de l'entrée
+  (`proposal_counts_the_way_in`) — MKUE p. 7, 3.a.
+- **C47, complété** — La limite de 20 pas vaut aussi dans les suites que le planificateur essaie
+  (`planned_walks_are_capped`) — D9.
+
 ### Critères de l'avenant 3
 
 Profil release, scripts et oracle de la maquette (`examples/diag/`, `diag_cites.rs`), repris sans les fusionner.
@@ -1374,6 +1385,62 @@ solitaire, Normal :
 - **Presque aucun assaut** : contre une garnison entière, l'issue estimée est négative pour un héros de niveau 4 (cinq cartes,
   armure 3), donc la cité n'attire pas et n'est pas assaillie. C'est ce que mesurait l'oracle de la maquette (1 sur 52) ;
   la part d'un assaut coopératif et l'issue de la suite viennent au fil 9.
+
+### Notes d'implémentation (fil 9, assaut à plusieurs et réglage, 2026-12-23)
+
+C72 à C75 codés, puis C76 à C78 et C47 complété, ajoutés pour des défauts vus dans l'arène. Précisions de lecture : plan,
+« fil 9 ».
+
+Mesures (release, 4 cœurs, 4 parties en parallèle, sauf mention contraire ; « avant » : 098b8e8, même machine) :
+
+| Critère | Cible | Avant | Après | Verdict |
+|---|---|---|---|---|
+| A1 Facile contre le hasard, 50 parties par siège | ≥ 90 % | — | 100 % | atteint |
+| A2 Normal contre Facile, 100 parties par siège, graines neuves | 65 à 70 % | — | 66,5 % (68 % et 65 %) | atteint |
+| A3 Gloire en solitaire, Normal, graines 1 à 50 ; 601 à 650 (neuves) | ≥ 20 | 23,4 ; — | **41,5** (écart type 10,6) ; 39,8 (13,9) | atteint |
+| A3 Gloire en solitaire, Facile, graines 1 à 100 | ≥ 8 | — | 29,4 | atteint |
+| A4 Coopération éclair, deux Normal, 50 parties | ≥ 15 par siège | 21,1 et 18,9 | 27,6 et 27,4 | atteint |
+| A5 tous les scénarios, 5 parties par configuration | aucune anomalie | — | aucune, Facile et Normal | atteint |
+| A6 Conquête en solitaire | 250 ms et 1 s ; au plus le niveau de départ | 355 ms et 1,64 s | **234 ms et 0,58 s** | atteint |
+| A6 Coopération éclair | idem | non mesuré seul | 284 et 309 ms, 0,80 s | p99 manqué |
+| A10 parties qui révèlent une cité, graines 1 à 50 | ≥ 70 % | 78 % | 68 % (34 sur 50) | manqué d'une partie ; 78 % sur 160 autres parties (125) |
+| A11 oracle, un défenseur d'une cité de niveau 5 | ≥ 60 % | — | 84 % (42 sur 50) ; 78 % sur 113 (88) | atteint |
+
+A12, sans seuil (50 parties chacune) :
+
+| Mesure | Solitaire, avant | Solitaire, après | Coopération éclair, avant | Coopération éclair, après |
+|---|---|---|---|---|
+| Cités révélées (parties) | 39 | 34 | 49 | 50 |
+| Assauts seul ; à plusieurs (entrées) | 0 ; — | 7 ; — | 3 ; 0 | 11 ; 9 |
+| Défenseurs vaincus | 0 | 7 | non relevé | 15 |
+| Cités prises | 0 | **1** | 0 | **2** |
+| Assauts proposés ; acceptés | — | — | 0 | 7 ; 5 |
+
+**Réglage de Normal** (Conquête en solitaire ; 50 parties par jeu de poids, puis 100 sur d'autres graines pour les
+meilleurs) :
+
+| Poids changés | Gloire (100 parties, graines 251 à 350) |
+|---|---|
+| Ceux de la maquette | 27,9 |
+| `expected_wound` −1,5 | 31,9 |
+| `expected_wound` −1 | 34,5 |
+| **`expected_wound` −1,5, `exploration` 2,5, `combat` et `cities` 1 (retenu)** | **40,6** |
+| les mêmes, `expected_wound` −1 | 40,4 |
+
+Sans effet au-delà du bruit : `frontier.combat` 0 ou −2, `city_reward` 15 ou 20, `units` 4, `level_progress` 5,
+`runner_up` 0,5. `exploration` 1,5 donne un peu plus de Gloire (42,9 contre 38,3 sur 60 parties), mais une cité révélée dans
+53 % des parties au lieu de 78 % : écarté, l'objectif du scénario passe avant (A10).
+
+**Réglage de Facile** : les poids de Normal, budget inchangé (4, 16, 1 000), seul le bruit change. Normal gagne 80 % des
+duels à 3 de bruit, 78 % à 1,25, 64 % à 0,5 (40 parties par siège) ; 0,8 retenu.
+
+- **Temps** : l'issue de la suite est calculée à chaque coup simulé. Ce qui la rend abordable : trajets arrêtés au budget de déplacement, plans gardés d'un coup à l'autre, 40 tirages au plus par garnison,
+  empreinte d'un état plus complète. Deux pics restaient : six secondes avec Transe (deux cartes de la défausse, au choix,
+  sous le deck : des états comparés un à un) et 4,7 s avec Chant du vent (400 pas gratuits essayés dans une suite).
+- **Pic qui reste** : avec Effet maximum en main, une décision peut prendre de 1 à 2,5 s (moteur : chaque coup simulé rejoue les
+  répétitions de chaque cible pour savoir si elles sont possibles). Vu sur d'autres graines que celles des critères.
+- **Prises de cité encore rares** : un assaut vainc le plus souvent un ou deux défenseurs, qui ne reviennent pas ; la suite
+  dépend du tour d'après, que Normal ne prévoit pas (déterminisation, v0.7.0).
 
 ## Questions ouvertes
 

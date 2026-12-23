@@ -98,12 +98,26 @@ Opus effort medium, sur la même branche (spec, section « Avenant 3 »). Maquet
   deux lectures donnent les mêmes 50 parties (mêmes nombres de coups, Gloire et score).
 - **Ennemi errant provoqué par l'assaut** : estimé comme un défenseur (bonus et part de `city_reward` compris), comme
   l'avenant 2 lui applique les règles du site. Approximation gardée.
-- **À reprendre au fil 9** : au seuil d'un assaut coopératif, la part combattue vaut encore tout `city_reward`, au lieu de sa
-  fraction des défenseurs restants.
 - **Temps de réflexion** : les plans d'un tirage ne dépendent pas de la main ; ils sont calculés une fois par choix, triés par
   valeur, et `Limits` écarte sans essai ceux que la main ne peut pas mener (test `limits_never_reject_a_feasible_plan`).
   L'empreinte d'un état (C35) lit aussi les cases du tour, les unités et l'attaque en cours : dix secondes passaient à comparer
   un à un les groupes de cibles d'un même combat.
+
+### Précisions de lecture (fil 9)
+
+- **Suite d'un combat** (`prospect.rs`) : elle prend la place des Blessures attendues de la note, qui venaient des aperçus de
+  dégâts ; les deux ensemble les comptaient deux fois. Chaque ennemi vaincu rapporte sa Gloire, comme dans la partie ; hors
+  d'une cité, la récompense du site demande de les vaincre tous.
+- **Attaque ou parade en cours** : deux lectures comparées, elle réussit (points déduits, sort imposé) ou elle échoue. Une
+  parade incomplète ne réduit donc pas les dégâts (MKUE p. 9, *Block Phase*), ce que la maquette supposait.
+- **Part acquise** : un défenseur vaincu garde sa part de `city_reward` dans la note jusqu'à la fin du tour ; sans cela, une
+  suite la perdait au moment de la gagner.
+- **Seuil d'un assaut coopératif** : la part combattue vaut sa fraction de `city_reward`, contre ses seuls jetons.
+- **`goals.rally`** : trois valeurs, équipier au pied de la cité (`beside`), par case de plus (`per_hex`), au loin (`far`).
+- **Garnison cachée** : au-delà de 40 tirages, 40 pris à intervalles réguliers des plus faibles aux plus forts (A6 ; jusqu'à
+  300 tirages de quatre jetons, essayés avec chaque main).
+- **Moteur** : les trajets légaux s'arrêtent au budget de déplacement (`routes_within`), et l'empreinte d'un état lit aussi les
+  ennemis et le déroulé du combat, les faits du tour, les cristaux et les dés.
 
 ## Précisions de lecture (fil 1)
 
