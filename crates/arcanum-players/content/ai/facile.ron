@@ -3,10 +3,10 @@
 (
     planner: (
         horizon: None,
-        beam_width: 2,
-        combat_beam_width: 8,
-        max_nodes: 300,
-        noise: 2.0,
+        beam_width: 4,
+        combat_beam_width: 16,
+        max_nodes: 1000,
+        noise: 1.25,
     ),
     note: (
         score: 1.0,

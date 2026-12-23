@@ -130,7 +130,7 @@ Deux champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déducti
     jouer le choix c qui maximise meilleure[c] + bruit uniforme [0, noise)   # à égalité, le premier
 ```
 
-Facile : tout le tour, faisceau de 2, 300 coups simulés, bruit (D13 ; horizon 1 au départ). Normal : tout le tour,
+Facile : tout le tour, faisceau de 4, 1 000 coups simulés, bruit (D13 ; horizon 1 au départ). Normal : tout le tour,
 faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision à l'autre : il refait ce calcul à chaque décision.
 
 
@@ -228,9 +228,9 @@ faisceau de 8, 4 000 coups, sans bruit. Le joueur ne garde rien d'une décision 
   | Paramètre | Facile | Normal |
   |---|---|---|
   | `horizon` | `None` (`Some(1)`, une décision, jusqu'à D13) | `None` (tout le tour) |
-  | `beam_width`, `combat_beam_width` | 2 et 8 (1 et 1 au départ) | 8 (réglé au fil 3 ; 4 au départ) et 64 |
-  | `max_nodes` | 300 (200 au départ) | 4 000 (2 000 au départ) |
-  | `noise` | 2,0 (en points de note, soit 2 de Gloire) | 0 |
+  | `beam_width`, `combat_beam_width` | 4 et 16 (1 et 1 au départ) | 8 (réglé au fil 3 ; 4 au départ) et 64 |
+  | `max_nodes` | 1 000 (200 au départ) | 4 000 (2 000 au départ) |
+  | `noise` | 1,25 (en points de note, soit 1,25 de Gloire ; 2 au départ) | 0 |
   | poids | ceux de Normal (D13 ; prudents au départ) | réglés pour la Gloire et le score |
 
 - **`AiLevel`** gagne `Easy` et `Normal` ; `AiLevel::ALL` suit l'ordre du menu : `[Easy, Normal, Random]` (D3). L'empreinte du format des
@@ -1155,17 +1155,21 @@ Essais en Conquête en solitaire, 50 parties (graines 1 à 50), tous aux poids d
 | Essai | Faisceau, combat, coups | Bruit | Gloire |
 |---|---|---|---|
 | Une décision à la fois | 8, 64, 4 000 | 2 | 1,1 |
-| Budget réduit | 2, 8, 300 | 0 / 1 / **2 (retenu)** | 11,5 / 9,9 / **9,1** |
-| Budget moyen | 4, 16, 1 000 | 1 / 2 / 4 | 12,5 / 12,5 / 10,2 |
+| Budget réduit | 2, 8, 300 | 0 / 1 / 2 | 11,5 / 9,9 / 9,1 |
+| Budget moyen | 4, 16, 1 000 | 1 / **1,25 (retenu)** / 2 / 4 | 12,5 / **12,9** / 12,5 / 10,2 |
+
+Le budget réduit atteignait toutes les cibles, mais Normal gagnait 85 % des duels : trop faible pour Mathieu, qui demande 65
+à 70 % (D13). Au budget moyen, Normal gagne 62 % (bruit 1), 70 % (bruit 1,25) et 79 % (bruit 2) des duels.
 
 | Critère | Cible | Avant | Après | Statut |
 |---|---|---|---|---|
 | A1 Facile contre le hasard, 50 parties par siège | ≥ 90 % | 80 % | 100 % | atteint |
-| A2 Normal contre Facile, 50 parties par siège | ≥ 65 % | 99 % | 85 % (80 % et 90 %) | atteint |
-| A3 Gloire de Facile en solitaire | ≥ 8 | 1,2 | 9,1 (graines 1 à 50) et 9,1 (51 à 150) | atteint |
+| A2 Normal contre Facile, 100 parties par siège | ≥ 65 % ; visé : 65 à 70 % | 99 % | 70 % (67 % et 73 %) | atteint |
+| A3 Gloire de Facile en solitaire | ≥ 8 | 1,2 | 12,9 (graines 1 à 50) et 11,4 (51 à 150) | atteint |
 | A5 tous les scénarios, 5 parties par configuration | aucune anomalie | aucune | aucune | atteint |
 
-Temps de réflexion de Facile : p99 20 à 29 ms, pire décision 0,16 s.
+Coopération éclair, deux Facile, 20 parties : 7,1 et 10,6 de Gloire. Temps de réflexion de Facile : p99 57 à 96 ms, pire
+décision 0,32 s. À mesurer de nouveau après l'avenant 3, qui change l'exploration et les cités.
 
 ## Questions ouvertes
 
@@ -1212,7 +1216,7 @@ Aucune.
   réservée aux combats, quitte à relever le seuil de A6. Le fil 7 rapporte A9 à Mathieu avec cette alternative. Cas : C61.
   **Confirmée** (Mathieu, 2026-12-23) au vu de A9 : pas de budget réservé.
 - **Avenant 2 validé** par Mathieu le 2026-12-22 (D11, D12).
-- **D13 — Facile, version réduite de Normal** (2026-12-23, PROPOSÉE, en attente de Mathieu) : Facile garde les poids de Normal, avec un
-  faisceau de 2 (8 en combat), 300 coups simulés et un bruit de 2, au lieu d'une seule décision à la fois : à horizon 1, il ne
-  voit jamais qu'un combat se gagne en plusieurs coups, et les poids de Normal n'y changent rien (1,1 de Gloire). Cas : C11
-  réécrit, C64.
+- **D13 — Facile, version réduite de Normal** (2026-12-23) : Facile garde les poids de Normal, avec un faisceau de 4 (16 en
+  combat), 1 000 coups simulés et un bruit de 1,25, au lieu d'une seule décision à la fois : à horizon 1, il ne voit jamais
+  qu'un combat se gagne en plusieurs coups, et les poids de Normal n'y changent rien (1,1 de Gloire). Mathieu craint un
+  Facile poids mort pour les joueurs humains : Normal doit gagner 65 à 70 % des duels, pas 85 %. Cas : C11 réécrit, C64.
