@@ -95,3 +95,14 @@ Contrôle des champs de la vue lus par le fil 3 : C57, `Scenario::with_interacti
 
 - Un ordinateur victime ou lanceur répond par `rules.rs`, une décision par réponse : l'écran en verra passer plusieurs pendant un même tour.
 - Les faits du tour d'un ordinateur (`WoundGiven`, `CrystalLost`, `UnitSpent`…) sont ceux que lit `setbacks` : même source que l'encart (C66).
+
+### Fil 3 (écran, 2026-12-23)
+
+- **Fait** : étapes 10 à 14, C57 à C66, sans sous-agent (les libellés sont un tableau déjà écrit : les confier à un autre modèle coûtait plus
+  que les copier).
+- **Tests corrigés avec le code**, assertions inchangées : la Malédiction de mana du test de C58 vise une couleur présente dans la Source, et
+  le sort du test de C59 n'est plus un sort de combat (Tempête de neige), impossible à jouer dans la situation du test.
+- **Vu à l'œil seulement** : « Effets contre vous » était sous les compétences, hors de l'écran ; « Aucun » était sous la main montrée, hors de la
+  fenêtre ; le bouton de Source gelée portait la phrase destinée aux autres joueurs. Les tests passaient.
+- **Interface précisée dans la spec** : Rituel de souffrance en boutons directs, quatre libellés de plus.
+- **Parties préparées** : chaque main a cinq cartes distinctes, sans quoi la pioche de la mise en place peut y ajouter un double.

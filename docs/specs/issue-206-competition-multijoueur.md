@@ -1,6 +1,6 @@
 # #206 — Compétences et sorts contre les autres joueurs
 
-- Statut : validée (Mathieu, 2026-12-23)
+- Statut : implémentée (validée par Mathieu le 2026-12-23)
 - Issue : #206 (sans Epic, milestone v0.6.0)
 - Dépend de : spec 057 (sorts), spec 058 (compétences au centre), spec #191 (moteur à plusieurs), spec #192 (écran partagé), spec #193
   (Conquêtes), spec #194 (combat entre joueurs), spec #201 (joueur heuristique), spec #267 (retour des compétences du centre), spec #274
@@ -368,7 +368,10 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 | `effect.give_wound` | Une Blessure à {player} | One Wound to {player} | player |
 | `effect.wound_to_pile` | Une Blessure à la pile | One Wound to the pile | — |
 | `effect.wounds_to_pile_and_hero` | Deux Blessures : une à la pile, une à {player} | Two Wounds: one to the pile, one to {player} | player |
+| `effect.source_freeze` | Dé habituel interdit aux autres | Usual die forbidden to others | — |
 | `effect.others_lose_crystal` | Chaque autre joueur perd un cristal, ou prend une Blessure | Each other player loses a crystal or takes a Wound | — |
+| `competition.against_title` | Effets contre vous | Effects against you | — |
+| `competition.in_place` | Agit jusqu'à votre prochain tour | Active until your next turn | — |
 | `competition.freeze` | Dé habituel de la Source interdit | Usual Source die forbidden | — |
 | `competition.weather` | Terrains +1 (5 au plus) | Terrain costs +1 (max 5) | — |
 | `competition.exploit` | Une Blessure par autre couleur que {color} | One Wound per color other than {color} | color |
@@ -381,6 +384,7 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 | `competition.steal_title` | Voler une carte défaussée | Steal a discarded card | — |
 | `competition.crystal_title` | Prendre un des cristaux perdus | Take one of the lost crystals | — |
 | `competition.unit_title` | Épuiser une unité de {player} | Spend one of {player}'s units | player |
+| `competition.unit_spend` | Épuiser | Spend | — |
 | `competition.decline` | Aucun | None | — |
 | `competition.waiting` | {player} choisit une carte à défausser | {player} is choosing a card to discard | player |
 | `suffered.title` | Depuis votre dernier tour | Since your last turn | — |
@@ -398,16 +402,17 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 ## Interface
 
 - **Option** : case de l'étape Options, sous l'Assaut coopératif (C57 ; `new_game.options.interactions`).
-- **Effets contre vous** : lignes dans le panneau des compétences, à la place des avantages offerts par les alliés en coopération (C58 ; effets en
+- **Effets contre vous** : lignes en tête du panneau des compétences (dessous, il faudrait défiler pour les lire), à la place des avantages offerts par les alliés en coopération (C58 ; effets en
   place ; `skill.center_of`, `competition.freeze`, `competition.weather`, `competition.exploit`, `competition.curse`). L'infobulle donne le texte de la
   compétence ou du sort.
-- **Source gelée** : les dés grisés comme quand le dé du tour est pris (C9, C58) ; teinte à vérifier à l'œil.
+- **Source gelée** : les dés grisés comme quand le dé du tour est pris (C9, C58) ; teinte vérifiée à l'œil. Sur la ligne de la compétence de
+  son propriétaire, « Dé habituel interdit aux autres », puis « Agit jusqu'à votre prochain tour » une fois posée.
 - **Paiement puni** : le bouton ajoute « 1 Blessure(s) » accordé au nombre (C59 ; Blessures par couleur ; `competition.payment_wound`).
-- **Rituel de souffrance** : fenêtre de choix existante de la compétence (C60 ; actions légales ; `effect.give_wound`, `effect.wound_to_pile`,
+- **Rituel de souffrance** : un bouton par choix sur la ligne de la compétence, sans fenêtre (C60 ; actions légales ; `effect.give_wound`, `effect.wound_to_pile`,
   `effect.wounds_to_pile_and_hero`).
 - **Fenêtre de la victime** : les cartes de la couleur en grand ; pas de fermeture sans choix (C61 ; décision en attente ;
   `competition.discard_title`).
-- **Fenêtre du lanceur** : mains montrées, puis choix de la carte, du cristal ou de l'unité, avec « Aucun » (C62 ; décision en attente, mains
+- **Fenêtre du lanceur** : choix de la carte, du cristal ou de l'unité, avec « Aucun », puis les mains montrées dessous (C62 ; décision en attente, mains
   montrées ; `competition.hand_shown`, `competition.steal_title`, `competition.crystal_title`, `competition.unit_title`, `competition.decline`).
 - **Effets subis** : dans les lignes « depuis votre dernier tour » du bandeau de passage ; sans bandeau, un encart au début du tour, fermé par la
   première action (C63 ; effets subis ; `suffered.*`).
