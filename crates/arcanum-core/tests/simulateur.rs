@@ -76,27 +76,22 @@ fn simulated_steps_match_runner() {
 // C3 — MKUE p. 5, Reverting 2 : la simulation s'arrête avant le premier point de non-retour.
 #[test]
 fn simulator_stops_at_point_of_no_return() {
-    let state = state_of(&arena_events(
-        VILLAGE,
-        &[card(March, 1)],
-        &[],
-        &[TileId::Countryside(3)],
-    ));
-    let node = next(&root(&state), &basic(card(March, 1)));
-    let reasons = frontier(
-        &node,
-        &Action::Explore {
+    // Avenant 3 : quelle que soit la tuile du dessus (une forteresse, un monastère, une cité et ses
+    // défenseurs), la frontière ne dit que « une tuile ».
+    let explored = |tile: TileId| {
+        let state = state_of(&arena_events(VILLAGE, &[card(March, 1)], &[], &[tile]));
+        let node = next(&root(&state), &basic(card(March, 1)));
+        let explore = Action::Explore {
             position: CITY_POSITION,
-        },
-    );
-    assert_eq!(reasons.first(), Some(&FrontierReason::Tile), "{reasons:?}");
-    // La forteresse de la campagne 3 reçoit son défenseur, face cachée : sa couleur seule.
-    assert!(
-        reasons.contains(&FrontierReason::Enemies {
-            colors: vec![EnemyColor::Grey]
-        }),
-        "{reasons:?}"
-    );
+        };
+        let reasons = frontier(&node, &explore);
+        (node, reasons)
+    };
+    let (node, reasons) = explored(TileId::Countryside(3));
+    assert_eq!(reasons, [FrontierReason::Tile]);
+    for tile in [TileId::Countryside(5), TileId::Core(6)] {
+        assert_eq!(explored(tile).1, [FrontierReason::Tile], "{tile:?}");
+    }
     let end = frontier(&node, &first_end_turn(&node));
     assert!(end.contains(&FrontierReason::TurnEnd), "{end:?}");
 }

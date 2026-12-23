@@ -4,9 +4,9 @@
 use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, CardId, CardPlay, DeedCard, Event,
     EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor, Offer,
-    OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, Simulator, Skill,
-    SkillState, SkillView, StepOutcome, Tactic, TileId, TimeOfDay, Unit, UnitCard, apply, decide,
-    legal_actions, new_game, pending_decision, view,
+    OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator, Skill,
+    SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit, UnitCard,
+    apply, decide, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -43,6 +43,12 @@ fn embedded_params_are_valid() {
     assert_eq!(normal.planner.noise, 0.0);
     assert_eq!(easy.validate(), Ok(()));
     assert_eq!(normal.validate(), Ok(()));
+    // Avenant 3 : un but de cité ou de combat ne vaut jamais plus que sa réalisation.
+    for params in [&easy, &normal] {
+        assert!(params.goals.city_reward > 0.0);
+        assert!(params.goals.cities > 0.0 && params.goals.cities <= 1.0);
+        assert!(params.goals.combat > 0.0 && params.goals.combat <= 1.0);
+    }
     assert!(AiParams::embedded(AiLevel::Random).is_none());
 }
 
@@ -112,6 +118,9 @@ fn invalid_params_are_refused() {
         ),
         ("recruitment", |p: &mut AiParams| {
             p.goals.recruitment = f64::INFINITY
+        }),
+        ("city_reward", |p: &mut AiParams| {
+            p.goals.city_reward = f64::NAN
         }),
         ("site_rewards", |p: &mut AiParams| {
             p.goals
@@ -302,7 +311,8 @@ fn note_terms_have_their_sign() {
         .deck_cards
         .push(card(BasicAction::March, 9))));
     assert!(!raises(&base, |v| v.hand.push(wound(1))));
-    // Une cité non conquise : plus proche, mieux ; la même distance compte plus à la manche 5.
+    // Une cité non conquise : plus proche, mieux. Avenant 3 : elle vaut par son assaut, donc par ses
+    // défenseurs, et la manche n'y change plus rien (`urgency`).
     let mut city = base.clone();
     city.tile_deck = Default::default();
     city.figure = Some(Hex::new(0, 0));
@@ -310,6 +320,7 @@ fn note_terms_have_their_sign() {
         Hex::new(3, 0),
         arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
     );
+    city.enemy_tokens.insert(Hex::new(3, 0), vec![prowlers()]);
     let near = |round: u32, hex: Hex| {
         let mut v = city.clone();
         v.round = round;
@@ -317,10 +328,8 @@ fn note_terms_have_their_sign() {
         n(&v)
     };
     assert!(near(1, Hex::new(2, 0)) > near(1, Hex::new(0, 0)));
-    assert!(
-        near(5, Hex::new(2, 0)) - near(5, Hex::new(0, 0))
-            > near(1, Hex::new(2, 0)) - near(1, Hex::new(0, 0))
-    );
+    let gain = |round| near(round, Hex::new(2, 0)) - near(round, Hex::new(0, 0));
+    assert!((gain(5) - gain(1)).abs() < 1e-9);
 }
 
 // C15 — MKUE p. 11, *End of the Turn* : les points du tour comptent en cours de tour, pas à sa fin.
@@ -355,6 +364,8 @@ fn note_reads_opponents_and_team() {
         Hex::new(2, 0),
         arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5),
     );
+    // Avenant 3 : une cité vaut par ses défenseurs.
+    open.enemy_tokens.insert(Hex::new(2, 0), vec![prowlers()]);
     let mut conquered = open.clone();
     let teammate = open.opponents[0].player;
     conquered
@@ -603,18 +614,38 @@ fn goal_part(view: &PlayerView, params: &AiParams) -> f64 {
 fn goals_keep_the_best_one() {
     let mut params = normal();
     params.goals.runner_up = 0.25;
-    let mut base = goal_view(Hex::new(0, 0), &[]);
-    base.scenario = Some(Scenario::solo_conquest());
-    let city = || arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 1);
+    // Deux cités à des distances différentes, un défenseur chacune (avenant 3 : une cité vaut par son
+    // assaut) : la bleue près du village, la verte en 2A.
+    let far = TilePosition::from_lattice(2, 0);
+    let mut events = City {
+        defenders: vec![prowlers()],
+        ..City::default()
+    }
+    .events();
+    events.extend([
+        Event::TileRevealed {
+            tile: TileId::Core(5),
+            position: far,
+        },
+        Event::CityPlaced {
+            hex: far.center(),
+            color: arcanum_core::BasicColor::Green,
+            level: 5,
+        },
+        Event::DefenderPlaced {
+            token: token(arcanum_core::Enemy::Diggers, 1),
+            hex: far.center(),
+        },
+    ]);
+    let mut base = view(&state_of(&events), SOLO);
+    base.tile_deck = Default::default();
+    base.enemy_tokens.clear();
     let with = |hexes: &[Hex]| {
         let mut view = base.clone();
-        for &hex in hexes {
-            view.cities.insert(hex, city());
-        }
-        goal_part(&view, &params)
+        view.cities.retain(|hex, _| hexes.contains(hex));
+        goal_part_with(&view, &rages(5), &params)
     };
-    // Deux cités à des distances différentes (bac à sable, `bac-a-sable.md`).
-    let (near, far) = (Hex::new(1, -2), Hex::new(4, -3));
+    let (near, far) = (CITY, far.center());
     let (a, b) = (with(&[near]), with(&[far]));
     assert!(a > b && b > 0.0, "a = {a}, b = {b}");
     let both = with(&[near, far]);
@@ -673,7 +704,11 @@ fn fame_beside_prowlers(params: &AiParams) -> u32 {
         card(BasicAction::March, 1),
         card(BasicAction::March, 2),
     ];
-    let mut state = arena(PLAIN_W, &hand, &[(prowlers(), ORCS_2)]);
+    fame_of_the_turn(arena(PLAIN_W, &hand, &[(prowlers(), ORCS_2)]), params)
+}
+
+/// La Gloire à la fin du tour, joué par le planificateur.
+fn fame_of_the_turn(mut state: GameState, params: &AiParams) -> u32 {
     let turn = view(&state, SOLO).turn;
     for _ in 0..40 {
         if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
@@ -787,6 +822,8 @@ fn unwinnable_site_does_not_hold_the_hero() {
     site.scenario = Some(Scenario::solo_conquest());
     let city = arcanum_core::CityState::new(arcanum_core::BasicColor::Blue, 5);
     site.cities.insert(Hex::new(1, -2), city);
+    // Avenant 3 : une cité vaut par ses défenseurs.
+    site.enemy_tokens.insert(Hex::new(1, -2), vec![prowlers()]);
     let on = turn_end_note(&site, &params);
     let mut away = site.clone();
     let better = DUNGEON
@@ -916,6 +953,235 @@ fn harmless_draw_is_not_worth_a_challenge() {
     params.planner.max_nodes = 60;
     let action = planned(&state, &params, 1);
     assert_ne!(action, Action::Challenge { enemy: ORCS_2 });
+}
+
+// --- Cités (avenant 3) ---
+
+/// La valeur d'`action` depuis `state`, qui doit atteindre une frontière.
+fn frontier_worth(state: &GameState, action: &Action, params: &AiParams) -> f64 {
+    let simulator = Simulator::new(state).expect("une décision attend");
+    match simulator.root().play(action) {
+        Ok(SimStep::Frontier(reasons)) => {
+            frontier_value(&view(state, SOLO), &reasons, action, params)
+        }
+        other => panic!("{action:?} devait rendre une frontière : {other:?}"),
+    }
+}
+
+// C65 — Information cachée : la tuile du dessus, une campagne, un royaume sans cité ou une cité, ne
+// change ni la valeur d'explorer ni le choix de Normal.
+#[test]
+fn exploration_ignores_the_hidden_tile() {
+    let mut params = normal();
+    params.planner.max_nodes = 400;
+    let explored = |tile: TileId| {
+        let hand = [card(BasicAction::March, 1), card(BasicAction::Rage, 1)];
+        let events = arena_events(VILLAGE, &hand, &[], &[tile]);
+        let state = done(&state_of(&events), basic(card(BasicAction::March, 1)));
+        let explore = Action::Explore {
+            position: CITY_POSITION,
+        };
+        let worth = frontier_worth(&state, &explore, &params);
+        (worth, planned(&state, &params, 1))
+    };
+    let countryside = explored(TileId::Countryside(3));
+    assert_eq!(explored(TileId::Core(1)), countryside);
+    assert_eq!(explored(TileId::Core(6)), countryside);
+}
+
+// C66 — MKUE p. 7, 5.g : au village, à deux cases d'une cité que la main type entame, Normal fait le
+// pas qui révèle les défenseurs ; ce pas vaut la note de la case d'arrivée.
+#[test]
+fn approaching_a_city_is_not_a_threat() {
+    let params = normal();
+    // La colline coûte 3 : deux Marches.
+    let marches = [card(BasicAction::March, 1), card(BasicAction::March, 2)];
+    let hand = [marches.to_vec(), rages(5)].concat();
+    let mut state = City {
+        hand,
+        defenders: vec![token(arcanum_core::Enemy::Monks, 1)],
+        ..City::default()
+    }
+    .state();
+    let ready = marches
+        .iter()
+        .fold(state.clone(), |state, &march| done(&state, basic(march)));
+    let step = Action::MoveHero { to: NEAR_CITY };
+    let mut arrived = view(&ready, SOLO);
+    arrived.figure = Some(NEAR_CITY);
+    let worth = frontier_worth(&ready, &step, &params);
+    let expected = note(&arrived, &params);
+    assert!((worth - expected).abs() < 1e-9, "{worth} ≠ {expected}");
+
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..20 {
+        let now = view(&state, SOLO);
+        if now.figure.is_some_and(|hex| hex.is_adjacent(CITY)) {
+            return;
+        }
+        assert_eq!(now.turn, turn, "le tour a fini loin de la cité");
+        let action = planned(&state, &params, 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    panic!("la cité n'est pas approchée");
+}
+
+// C67 — MKUE p. 10, *City Assaults* 1 : le bonus de chaque cité. Quatre Rages (Attaque 2 ou Parade
+// 2) contre un défenseur de Gloire 4, une Blessure coûte 1.
+#[test]
+fn city_color_changes_the_outcome() {
+    use arcanum_core::BasicColor::{Blue, Green, Red, White};
+    use arcanum_core::{Element, Site};
+    let view = fighter(&rages(4));
+    let value = |foe: &Foe, color| against_at(&view, foe.clone(), Some(Site::City(color))).value;
+    let of = |armor, attack, element| Foe {
+        element,
+        ..plain_foe(armor, attack)
+    };
+    // Blanche : armure 4, deux Rages parent et deux attaquent ; à 5, il faut prendre deux Blessures.
+    let plain = plain_foe(4.0, 4.0);
+    assert_eq!(value(&plain, Blue), 4.0);
+    assert_eq!(value(&plain, White), 2.0);
+    // Bleue : +2 contre une attaque de glace ou de feu, +1 de feu glacé (la parade physique y est
+    // divisée par deux).
+    for (element, attack) in [
+        (Element::Ice, 2.0),
+        (Element::Fire, 2.0),
+        (Element::ColdFire, 2.0),
+    ] {
+        let foe = of(4.0, attack, element);
+        assert_eq!(value(&foe, Red), 4.0, "{element:?}");
+        assert_eq!(value(&foe, Blue), 2.0, "{element:?}");
+    }
+    // Rouge et verte : Brutal et Toxique pour une attaque physique seulement ; les quatre Rages
+    // attaquent l'armure 8, et l'attaque 2 n'est pas parée.
+    let physical = of(8.0, 2.0, Element::Physical);
+    let ice = of(8.0, 2.0, Element::Ice);
+    assert_eq!(value(&physical, Blue), 3.0);
+    for color in [Red, Green] {
+        assert_eq!(value(&physical, color), 2.0, "{color:?}");
+        assert_eq!(value(&ice, color), 3.0, "{color:?}");
+    }
+}
+
+// C68 — MKUE p. 10, *Combat Outcomes* 1.a et 3.d : un défenseur vaincu le reste d'un assaut à
+// l'autre. Quatre Rages parent deux ennemis et en vainquent un : sa Gloire et la moitié de la
+// récompense ; hors d'une cité, rien.
+#[test]
+fn city_defenders_fall_one_by_one() {
+    use arcanum_core::{BasicColor, Resistance, Site};
+    let stakes = Stakes {
+        reward: 10.0,
+        ..STAKES
+    };
+    let assault = |view: &PlayerView, foes: [Foe; 2], site| {
+        let rules = FightRules::at(site, view.time_of_day);
+        let foes = [(1.0, foes.to_vec())];
+        outlook(&Resources::real(view), &foes, rules, &stakes)
+    };
+    let city = Some(Site::City(BasicColor::Blue));
+    let one = Outlook {
+        victory: 0.0,
+        wounds: 0.0,
+        value: 9.0,
+    };
+    let hand = fighter(&rages(4));
+    let foes = [plain_foe(4.0, 2.0), plain_foe(5.0, 2.0)];
+    assert_eq!(assault(&hand, foes.clone(), city), one);
+    assert_eq!(assault(&hand, foes, None), Outlook::default());
+    // La résistance d'un défenseur laissé ne protège pas celui qu'on attaque.
+    let warded = Foe {
+        resistances: vec![Resistance::Physical],
+        ..plain_foe(5.0, 2.0)
+    };
+    assert_eq!(assault(&hand, [plain_foe(4.0, 2.0), warded], city), one);
+    // Vaincu au siège (Catapultes, Attaque de siège 3), un défenseur n'attaque pas.
+    let mut siege = fighter(&rages(1));
+    siege.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Catapults, 1))];
+    let foes = [plain_foe(3.0, 6.0), plain_foe(9.0, 2.0)];
+    assert_eq!(assault(&siege, foes, city), one);
+    // Les deux vaincus : une victoire, toute la récompense.
+    let foes = [plain_foe(2.0, 2.0), plain_foe(2.0, 2.0)];
+    let won = assault(&hand, foes, city);
+    assert_eq!((won.victory, won.value), (1.0, 18.0));
+}
+
+/// Normal assaille-t-il la cité voisine (Épéistes et Gardes) pendant ce tour, avec cette main et 60
+/// coups simulés par décision, trop peu pour finir le combat ?
+fn assaults_the_city(hand: Vec<CardId>) -> bool {
+    use arcanum_core::Enemy::{Guardsmen, Swordsmen};
+    let mut params = normal();
+    params.planner.max_nodes = 60;
+    let mut state = City {
+        figure: NEAR_CITY,
+        hand,
+        defenders: vec![token(Swordsmen, 1), token(Guardsmen, 1)],
+        face_up: true,
+        ..City::default()
+    }
+    .state();
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &params, 1);
+        if action == (Action::MoveHero { to: CITY }) {
+            return true;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    false
+}
+
+// C69 — Au pied d'une cité, l'assaut vaut l'issue estimée avec la main réelle, même si la recherche
+// ne peut pas finir le combat : six Rages vainquent les Épéistes, deux Marches de plus personne.
+#[test]
+fn threshold_values_a_city_assault() {
+    let mut hand = vec![card(BasicAction::March, 1)];
+    hand.extend(rages(6));
+    assert!(assaults_the_city(hand));
+    assert!(!assaults_the_city(vec![
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+        card(BasicAction::March, 3),
+    ]));
+}
+
+// C70 — Une cité qu'aucune main type n'entame n'attire pas ; la même, avec cinq Rages, si.
+#[test]
+fn unwinnable_city_does_not_attract() {
+    let params = normal();
+    let mut city = view(&City::default().state(), SOLO);
+    city.tile_deck = Default::default();
+    city.enemy_tokens.clear();
+    assert_eq!(
+        goal_part_with(&city, &[card(BasicAction::March, 1)], &params),
+        0.0
+    );
+    let mut single = city.clone();
+    single
+        .face_down_defenders
+        .insert(CITY, vec![arcanum_core::EnemyColor::Violet]);
+    assert!(goal_part_with(&single, &rages(5), &params) > 0.0);
+}
+
+// C71 — À la dernière manche, au pied d'un ennemi que sa main vainc sans Blessure (deux Rages parent,
+// deux attaquent), Normal finit le combat au lieu de garder le but. Niveau 4 et 16 de Gloire : loin
+// du niveau suivant, qui ferait à lui seul pencher la balance.
+#[test]
+fn hero_takes_what_he_covets() {
+    let params = normal();
+    let mut state = arena_at(PLAIN_W, &rages(5), &[(prowlers(), ORCS_2)], 16, 4);
+    state = apply(
+        state,
+        &Event::RoundStarted {
+            round: u32::from(Scenario::sandbox().rounds()),
+            time_of_day: TimeOfDay::Day,
+        },
+    );
+    let fame = fame_of_the_turn(state, &params);
+    assert!(fame >= 18, "but gardé, combat refusé : {fame}");
 }
 
 /// Le bac à sable, figurine sur `figure`, l'offre d'unités `offer`, les unités `owned`, sans

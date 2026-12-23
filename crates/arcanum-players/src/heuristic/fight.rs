@@ -45,6 +45,9 @@ pub struct FightRules {
     pub units: bool,
     /// Le moment de la journée des compétences.
     pub time: TimeOfDay,
+    /// La cité assaillie : ses défenseurs ont son bonus (MKUE p. 10, *City Assaults* 1) et tombent
+    /// un à un, d'un assaut à l'autre (avenant 3).
+    pub city: Option<BasicColor>,
 }
 
 impl FightRules {
@@ -56,6 +59,10 @@ impl FightRules {
             fortified: site.is_some_and(Site::is_fortified),
             units: !underground,
             time: if underground { TimeOfDay::Night } else { time },
+            city: match site {
+                Some(Site::City(color)) => Some(color),
+                _ => None,
+            },
         }
     }
 }

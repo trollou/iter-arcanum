@@ -76,12 +76,26 @@ Opus effort medium, sur la même branche (spec, section « Avenant 2 »).
 - **Élément d'une source** : la meilleure valeur après résistances et efficacité, élément par élément, contre les
   ennemis du plan ; la main type fait la moyenne de ces valeurs, pas des valeurs imprimées.
 
+## Avenant 3 (fils 8 et 9)
+
+Opus effort medium, sur la même branche (spec, section « Avenant 3 »). Maquette : `maquette/201-cites`.
+
+| # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
+|---|---|---|---|---|---|
+| 33 | Fil 8 : une frontière `Tile` ne porte que `Tile` ; un pas qui révèle des voisins vaut sa case d'arrivée | C3 réécrit, C65, C66 | la frontière porte les ennemis ; le pas vaut `frontier.enemies` | `arcanum-core/src/simulator.rs`, `heuristic/plan.rs`, tests | fil principal |
+| 34 | Fil 8 : issue d'un assaut, bonus de la cité, défenseurs un à un ; `city_reward` | C67, C68, C11, C12 | `FightRules::city` ignoré : victoire ou rien | `heuristic/fight.rs`, `params.rs`, `content/ai/*.ron` | fil principal |
+| 35 | Fil 8 : buts de cité à la main type, cités au seuil, urgence réservée à l'exploration et au recrutement | C69 à C71, C14, C16, C38, C58 adaptés | la cité vaut `prêt × proximité`, l'assaut n'a pas de valeur au seuil | `heuristic/goals.rs`, `note.rs` | fil principal |
+| 36 | Fil 8 : poids de départ de la maquette, mesure intermédiaire de A3, A6 et A10 | A3, A6, A10 | — | `content/ai/*.ron`, spec | fil principal |
+| 37 | Fil 9 : issue de la suite d'un combat, et son coût | C72, C73, A6 | voir la spec | `heuristic/fight.rs`, `plan.rs` | fil principal |
+| 38 | Fil 9 : assaut coopératif | C74, C75 | voir la spec | `heuristic/goals.rs`, `rules.rs` | fil principal |
+| 39 | Fil 9 : réglage de Normal puis de Facile, mesures A1 à A6 et A10 à A12, docs | A1 à A12 | — | spec, docs | fil principal ; docs par un modèle moins cher |
+
 ## Précisions de lecture (fil 1)
 
 - **Raisons d'une frontière** : une raison par **sorte** d'événement bloquant, dans l'ordre de leur première apparition,
   les événements d'une même sorte réunis (`Enemies` porte toutes les couleurs, `Cards` le total). C'est ce que disent les
-  champs `colors` et `count` ; une tuile explorée révèle aussi les ennemis de ses sites (aucune tuile de campagne n'en est
-  vide, `docs/reference/tuiles.md`) : C3 vérifie donc que la frontière de `Explore` commence par `Tile`.
+  champs `colors` et `count`. **Corrigé par l'avenant 3** (étape 33) : une frontière qui contient `Tile` ne porte que
+  `Tile`, sinon elle dit ce que cache la tuile.
 - **Sortes** : fermeture du tour, de la manche ou de la partie, annonce de fin de manche, tour passé → `TurnEnd` ; tuile
   posée ou révélée, cité placée → `Tile` ; jetons d'ennemis posés, révélés, invoqués ou piles mélangées → `Enemies` ;
   cartes piochées, tirées, offertes, compétences révélées → `Cards` ; dés, mélanges, jetons de ruines, joueur fantôme →

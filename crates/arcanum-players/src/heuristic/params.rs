@@ -82,6 +82,9 @@ pub struct GoalParams {
     /// Valeur des récompenses d'un site conquis, par site (0 par défaut).
     #[serde(default)]
     pub site_rewards: BTreeMap<Site, f64>,
+    /// La conquête d'une cité, partagée entre les défenseurs qui restent (avenant 3).
+    #[serde(default)]
+    pub city_reward: f64,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
