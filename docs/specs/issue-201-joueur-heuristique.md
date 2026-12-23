@@ -1,6 +1,7 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
-- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 validé (Mathieu, 2026-12-22)
+- Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 validé (Mathieu, 2026-12-22) ;
+  avenant 3 (cités) à valider
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -1171,9 +1172,190 @@ Le budget réduit atteignait toutes les cibles, mais Normal gagnait 85 % des due
 Coopération éclair, deux Facile, 20 parties : 7,1 et 10,6 de Gloire. Temps de réflexion de Facile : p99 57 à 96 ms, pire
 décision 0,32 s. À mesurer de nouveau après l'avenant 3, qui change l'exploration et les cités.
 
+## Avenant 3 — Les ordinateurs assaillent les cités (à valider)
+
+Mathieu a choisi (2026-12-23) d'apprendre les cités aux ordinateurs avant la v0.6.0 : un siège ordinateur ne doit pas
+être un poids mort pour l'objectif du scénario. Aujourd'hui, **aucune cité n'est prise, ni même assaillie**, dans les
+séries mesurées. Le diagnostic et les essais ci-dessous viennent de la maquette `maquette/201-cites` (jamais fusionnée).
+
+### Ce que corrige l'avenant
+
+1. **L'exploration dit ce que cache la tuile.** La frontière d'`Explore` porte les couleurs des ennemis de la tuile
+   révélée (C3 l'acceptait), et la note les compte en négatif. L'ordinateur lit donc un peu la tuile cachée, et refuse
+   celles qui portent une cité : une partie sur trois ou quatre en révèle une (17 sur 50, 10 sur 40). C'est aussi contraire à « Information cachée ».
+2. **Approcher une cité est noté comme un danger.** Le pas qui révèle ses défenseurs vaut `frontier.enemies`, négatif.
+3. **Un assaut n'est jamais estimé.** L'avenant 2 laisse les cités hors du seuil d'un combat, et ne sait juger qu'un combat
+   où tous les ennemis tombent. Or un défenseur vaincu le reste d'un assaut à l'autre (MKUE p. 10, *Combat Outcomes*
+   1.a et 3.d).
+4. **Un but vaut plus que sa réalisation.** `urgency` porte un but de combat ou de cité jusqu'au double de ce que le
+   combat rapporte : en fin de manche, le héros garde le but et refuse le coup qui le réalise.
+5. **Tout part en parades.** Dans un combat engagé, rien ne dit au faisceau de garder de quoi attaquer.
+6. **L'assaut coopératif n'est jamais proposé** : la règle se tait dès que le niveau du héros et de ses unités atteint le
+   niveau de la cité ; surtout, deux ordinateurs ne se retrouvent jamais au pied de la même cité.
+7. **Le héros est trop faible** : en fin de Conquête en solitaire, niveau 4 et moins de deux unités, contre une cité de
+   niveau 5 à trois défenseurs. Même avec une main pleine, posé au pied d'une cité, il ne la prend presque jamais.
+
+### Ce que donne la maquette
+
+Conquête en solitaire, Normal, 40 parties jamais vues pendant les essais (graines 101 à 140) :
+
+| | Code actuel | Maquette |
+|---|---|---|
+| Gloire moyenne (écart type) | 18,8 (9,0) | **28,6** (14,5) |
+| Score moyen | 32,5 | **46,5** |
+| Parties qui révèlent une cité | 10 sur 40 | **37 sur 40** |
+| Tours finis ou passés à côté d'une cité | 0 | 44 |
+| Cités prises | 0 | **0** |
+| Temps de réflexion, p99 et pire décision | 443 ms et 1,8 s | **1 630 ms et 8,6 s** |
+
+- **Coopération éclair**, deux Normal, 16 parties (graines 1 à 16) : Gloire 15,6 et 13,9 → 22,5 et 25,6 ; aucune cité
+  prise. Une seule l'a été dans les 86 parties jouées avec tous les correctifs (solitaire et Coopération éclair), par un
+  héros seul ; deux autres l'ont été pendant les essais de poids.
+- **Oracle** (`examples/diag_cites.rs` : le héros est posé au pied d'une cité avec sa vraie main de début de manche) : contre
+  **un seul défenseur**, la part habituelle d'un assaut à plusieurs, Normal gagne 14 fois sur 20 (6 sur 47 avant les points
+  4 et 5, sur d'autres graines et d'autres poids) ; contre une **cité entière**, 1 fois sur 52 (niveau 3 ; 0 sur 26 au
+  niveau 5).
+- **Assaut coopératif entre ordinateurs** : la proposition n'a été légale dans aucune des 35 parties jouées en coopération
+  avec les correctifs. L'attirance vers un équipier de la maquette ne suffit pas à les réunir.
+
+L'avenant rend donc un ordinateur **utile dans un assaut à plusieurs**, et nettement plus fort ; il ne suffit pas à lui
+faire prendre des cités seul (Q10).
+
+### Révéler sans crainte
+
+- **Exploration** : une frontière qui contient `Tile` ne porte **que** `Tile` (`frontier_reasons`, arcanum-core) : ni
+  ennemis, ni cartes offertes par un monastère, ni fin de partie. Le gain passe par `frontier.tile`, le même pour toutes
+  les tuiles. Corrige la « Précision de lecture (fil 1) » du plan, aujourd'hui trop large.
+- **Approche** : un déplacement (`MoveHero`, `FollowRoute`) dont la seule raison est `Enemies` vaut la note de la vue de
+  départ, figurine sur la case d'arrivée ; `frontier.enemies` ne s'y applique plus. Révéler les défenseurs d'une
+  forteresse ou d'une cité voisine ne les fait pas combattre.
+
+### Issue d'un assaut de cité (`heuristic/fight.rs`)
+
+`FightRules` reçoit la **couleur de la cité** ; chaque défenseur prend son bonus (MKUE p. 10, *City Assaults* 1). Pour une
+cité, un plan donne un **sort à chaque défenseur** : vaincu au siège, paré et vaincu, paré, vaincu sans être paré, laissé.
+Mêmes sources, résistances, parades et Blessures que l'avenant 2 ; une source ne sert qu'une fois. La valeur devient
+
+```
+issue = Σ des défenseurs vaincus (Gloire + city_reward / défenseurs restants) − Blessures × |expected_wound|
+```
+
+`victoire` ne vaut 1 que si tous tombent. `goals.city_reward` (0 par défaut) est la valeur de la conquête, partagée entre
+les défenseurs qui restent : en vaincre un sur trois fait avancer d'un tiers. Au plus quatre défenseurs : tous les plans ;
+au-delà, ceux où un défenseur paré est aussi vaincu. La réputation perdue par l'assaut est déjà dans la note du nœud.
+
+**Seuil** : une cité entre dans le « Seuil d'un combat contre des ennemis connus » de l'avenant 2, avec cette issue.
+
+### Buts de cité, et urgence
+
+- Un but de cité vaut `cities × max(0, issue de l'assaut avec la main type) × proximité` de la case voisine la plus proche ;
+  il remplace `prêt × proximité`. Défenseurs face cachée : moyenne des tirages (D7).
+- `urgency` ne multiplie plus que l'exploration et le recrutement. Un but de combat ou de cité, dont le poids reste ≤ 1,
+  ne vaut plus jamais plus que sa réalisation.
+
+### Suite d'un combat engagé
+
+Dans un combat, chaque nœud du faisceau ajoute à sa note l'**issue de la suite** : la même estimation, avec les cartes, les
+unités et le mana qui restent, les défenseurs encore debout et la phase en cours (un ennemi paré n'attaque plus ; après
+les dégâts, plus aucun ; les points déjà joués comptent). Parer avec toute sa main n'a alors plus la même valeur que
+garder de quoi attaquer. Vaut pour tous les combats contre des ennemis, pas pour un combat entre joueurs.
+
+**Coût** : c'est la cause probable du p99 triplé (non profilée). L'issue de la suite est mémorisée pendant un choix
+(sources restantes, défenseurs, phase, points), et les plans dominés sont coupés avant d'être calculés.
+
+### Assaut coopératif
+
+Scénarios où il est permis (MKUE p. 13, *Cooperative City Assault* ; specs #197 et #274).
+
+- **Part** : `défenseurs / joueurs`, arrondie au-dessus. Le but de cité vaut la meilleure issue entre l'assaut seul et cette
+  part (moyenne des groupes de défenseurs possibles).
+- **Rejoindre un équipier** : l'issue de la part est multipliée par un facteur qui croît quand un équipier s'approche de la
+  cité, le plus haut quand il est à son pied (`goals.rally`, réglé dans l'arène). Un ordinateur rejoint ainsi un humain
+  posté au pied d'une cité, et y reste.
+- **Proposer** : si l'issue de sa part avec la **main réelle** est positive ; parmi ces propositions, les parts les plus
+  égales, puis la meilleure issue. Remplace la comparaison des niveaux ; `rules.assault_readiness` disparaît.
+- **Accepter et renoncer** : inchangés (`assault_min_hand`), pour qu'un humain puisse compter sur l'ordinateur.
+
+### Réglage
+
+Le point de départ est le `normal.ron` de la maquette : `units` 3, `recruitment` 1, `advanced_action` 4, `spell` et `artifact` 5,
+`expected_wound` −2, `wound_in_hand` −1, `cities` 0,8, `city_reward` 10. Les poids se règlent dans l'arène (D6), Normal
+d'abord ; puis `facile.ron` est mis à jour et son bruit réglé de nouveau pour la cible de D13.
+
+### Comportements attendus de l'avenant 3
+
+Simulateur (`tests/simulateur.rs`, arcanum-core) :
+
+- **C3 réécrit** — `Explore` rend exactement `Frontier([Tile])`, que la tuile du dessus porte des ennemis, un monastère ou
+  une cité (`simulator_stops_at_point_of_no_return`).
+
+Joueur heuristique (`tests/heuristique.rs`) :
+
+- **C65** — Deux états identiques, sauf la tuile du dessus (une cité dans l'un, une campagne dans l'autre) : même choix, même
+  valeur pour `Explore` (`exploration_ignores_the_hidden_tile`).
+- **C66** — À deux cases d'une cité dont la main type vainc un défenseur, Normal fait le pas qui révèle les défenseurs ; ce
+  pas vaut la note de la case d'arrivée (`approaching_a_city_is_not_a_threat`).
+- **C67** — Bonus de cité : le même défenseur, la même main, l'issue change comme le veut chaque couleur, blanche, bleue,
+  rouge et verte (`city_color_changes_the_outcome`) — MKUE p. 10, *City Assaults* 1.
+- **C68** — Une main qui vainc un défenseur sur deux a une issue positive (sa Gloire et la moitié de `city_reward`) et une
+  victoire de 0 ; hors d'une cité, la même main contre les deux mêmes ennemis a une issue nulle
+  (`city_defenders_fall_one_by_one`) — MKUE p. 10, *Combat Outcomes* 1.a et 3.d.
+- **C69** — Au pied d'une cité, avec un budget trop petit pour finir le combat (`max_nodes` 60), Normal l'assaille si sa main
+  réelle vainc un défenseur, pas si elle n'en vainc aucun (`threshold_values_a_city_assault`).
+- **C70** — Une cité qu'aucune main type n'entame n'attire pas (`unwinnable_city_does_not_attract`).
+- **C71** — À la dernière manche, au pied d'un ennemi que sa main vainc sans Blessure, Normal finit le combat au lieu de
+  garder le but (`hero_takes_what_he_covets`).
+- **C72** — En phase de parade, avec une main qui peut parer un des deux défenseurs et le vaincre, ou parer les deux sans rien
+  vaincre, Normal garde l'attaque (`blocks_leave_cards_to_attack`).
+- **C73** — L'issue de la suite compte les points déjà joués et ignore l'attaque d'un ennemi paré
+  (`prospect_reads_the_fight_so_far`).
+- **C74** — Proposer un assaut coopératif : oui avec une main qui gagne sa part, même quand le niveau du héros dépasse celui de
+  la cité ; non avec une main de Blessures ; parts égales préférées (`cooperative_assault_rules`, C25 réécrit).
+- **C75** — Coopération éclair, un équipier au pied d'une cité, le héros à portée et sa part gagnable : Normal finit son tour
+  au pied de la même cité, et y reste au tour suivant (`hero_joins_a_teammate_at_a_city`).
+
+**Tests existants touchés** (cinq adaptés dans la maquette, à reprendre) : `note_terms_have_their_sign` (C14 : une cité vaut
+par ses défenseurs ; la manche ne change plus sa valeur), `note_reads_opponents_and_team` (C16), `goals_keep_the_best_one`
+(C38) et `unwinnable_site_does_not_hold_the_hero` (C58) (les cités de ces tests reçoivent un défenseur),
+`cooperative_assault_rules` (C25, voir C74). S'y ajoutent C3, et C11 et C12 (`city_reward`, `rally`, `assault_readiness`).
+
+### Critères de l'avenant 3
+
+Profil release, scripts et oracle de la maquette (`examples/diag/`, `diag_cites.rs`), repris sans les fusionner.
+
+- **A10** — Conquête en solitaire, Normal, graines 1 à 50 : au moins 70 % des parties révèlent une cité.
+- **A11** — Oracle, un seul défenseur d'une cité de niveau 5, 50 assauts : Normal en gagne au moins 60 %.
+- **A12** — Mesurés et rapportés, sans seuil (Q10) : cités prises, assauts, assauts coopératifs proposés et menés, en
+  Conquête en solitaire et en Coopération éclair à deux Normal (50 parties chacune).
+- **A3 et A4** — Normal : Gloire d'au moins 20 en solitaire, 15 par siège en Coopération éclair, confirmée sur des graines
+  qui n'ont pas servi au réglage.
+- **A1, A2 et A5** — mesurés de nouveau ; Normal gagne 65 à 70 % des duels contre Facile (D13).
+- **A6** — la cible reste p99 ≤ 250 ms et pire décision ≤ 1 s, déjà manquée (518 ms et 1,32 s au fil 7). L'avenant ne doit
+  pas l'aggraver : p99 et pire décision au plus au niveau du commit de départ, sur la même machine. Sinon, retour à Mathieu avec
+  les mesures avant de réduire le budget.
+
+### Hors périmètre de l'avenant 3
+
+Garder des cartes d'un tour à l'autre pour un assaut ; se donner rendez-vous entre deux ordinateurs autrement que par
+l'attirance ci-dessus ; attaquer une cité tenue par un adversaire ; la déterminisation (v0.7.0).
+
+### Découpage de l'avenant 3
+
+Deux fils successifs sur la branche, Opus effort medium (plan ajouté à `docs/specs/plans/issue-201-joueur-heuristique.md`
+par le premier) :
+
+- **Fil 8 — cités** : exploration et approche (C3, C65, C66), issue d'un assaut, buts et seuil (C67 à C70), urgence (C71),
+  tests touchés ; mesure intermédiaire de A3, A6 et A10.
+- **Fil 9 — combat et coopération** : issue de la suite et son coût (C72, C73, A6), assaut coopératif (C74, C75), réglage de
+  Normal puis de Facile, mesures A1 à A6 et A10 à A12, docs. Puis le bilan de fin de spec.
+
 ## Questions ouvertes
 
-Aucune.
+- **Q10 — Que doit savoir faire Normal avec les cités en v0.6.0 ?** Proposition : **être un bon partenaire**, soit révéler
+  les cités, tenir sa part d'un assaut mené avec un humain et le rejoindre au pied d'une cité ; la prise d'une cité par un
+  ordinateur seul, ou par deux ordinateurs, reste rare et seulement mesurée (A12). Autre choix : exiger des cités prises
+  par les ordinateurs, avec un chantier de plus (rendez-vous à deux, cartes gardées pour l'assaut, héros plus fort) dont
+  aucun essai ne montre encore qu'il aboutit, et une v0.6.0 plus tardive.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
