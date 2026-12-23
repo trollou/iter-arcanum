@@ -876,6 +876,8 @@ fn hero_enters_a_site_his_hand_wins() {
 fn entering_replaces_the_site_goal() {
     use arcanum_core::{EnemyColor, Site};
     let mut params = normal();
+    // Le compte ci-dessous vaut pour une Blessure à 2, quel que soit le réglage.
+    params.note.expected_wound = -2.0;
     params.goals.site_rewards.insert(Site::Dungeon, 3.0);
     let state = Adventure {
         hand: rages(8),
@@ -1208,8 +1210,8 @@ fn in_combat(
 fn prospect_reads_the_fight_so_far() {
     use arcanum_core::CombatPhase::{AssignDamage, Attack, Block};
     use arcanum_core::InProgress;
-    let params = normal();
-    assert_eq!(params.note.expected_wound, -2.0);
+    let mut params = normal();
+    params.note.expected_wound = -2.0;
     let worth = |phase, count, change: &dyn Fn(&mut arcanum_core::Combat)| {
         prospect(&in_combat(phase, &rages(count), change), &params)
     };

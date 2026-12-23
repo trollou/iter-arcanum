@@ -22,7 +22,7 @@
         team: 0.5,
         duel_opportunity: 1.0,
         turn: 0.05,
-        expected_wound: -2.0,
+        expected_wound: -1.5,
         card_values: (
             basic_action: 0.0,
             advanced_action: 4.0,
@@ -36,12 +36,12 @@
         duel_reference_hand: 5.0,
     ),
     goals: (
-        cities: 0.8,
+        cities: 1.0,
         city_reward: 10.0,
         // Part d'un assaut coopératif : un équipier au pied de la cité, par case de plus, au loin.
         rally: (beside: 1.5, per_hex: 0.15, far: 0.5),
-        exploration: 4.0,
-        combat: 0.8,
+        exploration: 2.5,
+        combat: 1.0,
         recruitment: 1.0,
         runner_up: 0.25,
         reach: 20.0,
