@@ -4,7 +4,8 @@ Les tests couvrent `game_screen` et `board_screen`, pas le dessin egui. Chaque s
 vérification à l'œil, avec des captures jointes à la PR ou déposées dans les fichiers du projet. Sans écran (conteneur cloud),
 `scripts/verif-manuelle.sh` fait tout : serveur X virtuel (Xvfb), clics et touches (xdotool), captures (ImageMagick).
 
-Linux seulement. Sous Windows, lancer `cargo run -p arcanum-ui` et regarder.
+Le script est pour Linux seulement. Sur un poste avec écran (Windows, Linux, macOS), lancer `cargo run -p arcanum-ui` et regarder,
+au besoin depuis une partie préparée (`--load`, voir plus bas).
 
 ## En bref
 
@@ -32,6 +33,17 @@ d'une **partie préparée** au lieu de jouer jusqu'à la bonne situation (issue 
 ```sh
 $S charger combat-deux-ennemis   # lance le jeu et charge cette partie
 ```
+
+Sur un poste avec écran, sans le script (issue #348) :
+
+```sh
+cargo run -p arcanum-ui --release -- --load combat-deux-ennemis
+```
+
+La partie s'ouvre directement. Ses sauvegardes et ses scores vont dans `target/parties-preparees/<nom>/` : la partie en cours
+(`saves/`) et le tableau des scores (`scores/`) du dépôt ne changent pas ; ils ne sont pas proposés non plus pendant ce
+lancement. Chaque lancement repart de la situation du tableau ci-dessous. Un nom inconnu, ou `--load` seul, écrit la liste des
+noms dans le terminal et les logs (`logs/`).
 
 `charger` arrête d'abord un jeu déjà lancé, puis démarre avec un dossier de sauvegardes neuf (`target/verif-manuelle/sauvegardes/`,
 `ARCANUM_SAVE_DIR`) qui ne contient que cette partie, et appuie sur Ctrl+O, qui sur l'écran de nouvelle partie fait comme

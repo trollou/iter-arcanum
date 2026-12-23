@@ -896,6 +896,16 @@ impl ClientSession {
         }
     }
 
+    /// Ouvre une partie préparée au lancement ; sans elle, l'écran de nouvelle partie le dit
+    /// (issue #348).
+    pub fn open_at_launch(mut self, path: Option<&Path>) -> Self {
+        match path {
+            Some(path) => self.load_from(path),
+            None => self.notice = Some("load.failed"),
+        }
+        self
+    }
+
     /// Charge une sauvegarde ; en cas d'échec, l'écran de nouvelle partie reste (spec 024).
     fn load_from(&mut self, path: &Path) {
         match GameSession::from_save(path) {
