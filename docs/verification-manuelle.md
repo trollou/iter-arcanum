@@ -157,7 +157,8 @@ comme l'arène des tests : tuiles de campagne 1 et 2 posées, le reste de la pio
 la suite du hasard reprise après elle. Elles sont **générées et vérifiées** par `crates/arcanum-persistance/tests/parties_preparees.rs` : le test
 échoue si un fichier ne correspond plus à sa construction (format des événements changé, par exemple), ou si la partie chargée
 n'est plus dans la situation du tableau. Régénérer avec
-`ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees` et relire le diff.
+`ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match` (sans les tests de chargement, qui liraient un
+fichier à moitié écrit), relire le diff, puis relancer le fichier sans la variable.
 
 Une partie commence au début du tour (issue privée 296) : rien dans « Ce tour » ni bandeau de niveau venus de sa construction. Les
 événements qui posent la situation (cristaux, unités, sites conquis avant) se terminent par `turn_start`, la gloire et le niveau

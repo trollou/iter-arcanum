@@ -3,7 +3,8 @@
 //! `scripts/parties/` et chargées par `scripts/verif-manuelle.sh charger <nom>`.
 //!
 //! Si un test échoue après un changement voulu (format des événements, contenu), régénérer avec
-//! `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees` et relire le diff.
+//! `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match` et relire le diff
+//! (`match` : sans les tests de chargement, qui liraient un fichier à moitié écrit).
 
 use std::fs;
 use std::path::PathBuf;
@@ -4816,7 +4817,7 @@ fn expected_file(game: &SaveGame, name: &str) -> String {
 }
 
 const HINT: &str = "partie préparée périmée : régénérer avec \
-ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees";
+ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match";
 
 #[test]
 fn prepared_games_match_their_construction() {
