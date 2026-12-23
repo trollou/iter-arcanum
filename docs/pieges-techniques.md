@@ -18,6 +18,9 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - **Mesure de temps** (critère A6 de la spec #201, temps de réflexion d'un joueur) : les machines des fils n'ont pas la
   même vitesse (p99 de 255 ms ou de 340 ms pour le même code). Ne comparer que l'avant et l'après mesurés sur la même
   machine, l'un après l'autre, sans compilation ni autre série en parallèle.
+- **Trouver une lenteur** : `perf` est absent des fils, `gdb` y est. Quelques piles prises pendant une décision lente (partie
+  rejouée par sa graine, lue dans les traces de l'arène, `thinking_us`) donnent la cause en minutes (spec #201). Profiler
+  avant d'écrire une cause dans une spec. Pour une optimisation, rejouer les mêmes graines et comparer coups, Gloire et score.
 - **Outils de qualité** : `npm i -g jscpd` ; `cargo install --locked cargo-machete --version '~0.9'` (la 0.10 ne compile
   pas avec notre rustc ; sans machete, `qualite.sh --enregistrer` retire `dependances_inutilisees` de la référence) ;
   `cargo install --locked cargo-deny` (~5 min) ; `cargo-llvm-cov` avec le composant `llvm-tools-preview`.
