@@ -2,9 +2,10 @@
 //! et l'option des interactions dans l'arène.
 
 use arcanum_core::{
-    Action, AdvancedAction, AiLevel, BasicAction, BasicColor, CardId, Event, FrontierReason,
-    GameConfig, GameRngs, GameRunner, GameState, Hero, Hex, Player, PlayerId, RngUsage, Scenario,
-    ScenarioId, SimStep, Simulator, Skill, SkillTarget, Spell, Unit, legal_actions, view,
+    Action, AdvancedAction, AiLevel, BasicAction, BasicColor, CardId, CardPlay, Event,
+    FrontierReason, GameConfig, GameRngs, GameRunner, GameState, Hero, Hex, ManaPayment, Player,
+    PlayerId, RngUsage, Scenario, ScenarioId, SimStep, Simulator, Skill, SkillState, SkillTarget,
+    Spell, Unit, legal_actions, view,
 };
 use arcanum_players::arena::args::{Command, parse};
 use arcanum_players::arena::{ArenaConfig, SeatSpec, game_config, replay_command};
@@ -133,7 +134,24 @@ fn ai_spends_the_best_unit() {
 fn ai_takes_a_lost_crystal() {
     let robbed = |held: &[BasicColor]| {
         let state = crystals(&crystals(&day(2), A, held), B, &[BasicColor::Red]);
-        let state = cast(&state, Spell::ManaMeltdown, false, 0).1;
+        // Payé par le jeton : un cristal rouge dépensé ferait de la place.
+        let state = armed(&state, Spell::ManaMeltdown);
+        let paid = casts(&state, Spell::ManaMeltdown, false, 0)
+            .into_iter()
+            .find(|action| {
+                matches!(
+                    action,
+                    Action::PlayCard {
+                        play: CardPlay::Cast {
+                            mana: ManaPayment::Token,
+                            ..
+                        },
+                        ..
+                    }
+                )
+            })
+            .expect("payable par le jeton");
+        let state = act(&state, paid);
         assert_eq!(picker(&state), A);
         decided(&state)
     };
@@ -237,6 +255,19 @@ fn ai_takes_the_frozen_crystal() {
         color: BasicColor::Blue
     }));
     assert_eq!(picker(&after), B);
+}
+
+// A5 — Source gelée au centre vaut le cristal que son propriétaire prendra au tour suivant : sans cela,
+// l'ordinateur ne la posait jamais.
+#[test]
+fn ai_puts_the_freeze_for_a_crystal_to_come() {
+    let state = owning(&day(2), A, Skill::SourceFreeze);
+    let (actions, _, after) = turn_of(&state);
+    assert_eq!(
+        skill_state(&after, A, Skill::SourceFreeze),
+        Some(SkillState::InCenter),
+        "{actions:?}"
+    );
 }
 
 /// La valeur que Normal donne à `action`, qui atteint une frontière, et ses raisons.

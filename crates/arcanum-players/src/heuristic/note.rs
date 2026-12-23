@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
-    routes_avoiding,
+    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario, Skill,
+    SkillState, TurnFact, routes_avoiding,
 };
 
 use super::fight::OutlookMemo;
@@ -106,7 +106,7 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.cards * deck_quality(view, params)
         + params.wound_in_hand * wounds_in_hand as f64
         + params.units * units(view, params)
-        + params.crystals * f64::from(view.inventory.total())
+        + params.crystals * f64::from(view.inventory.total() + frozen_crystal(view))
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
         + goal_term(view, all, memo, &[])
@@ -114,6 +114,7 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
+        + params.setbacks * setbacks(view) as f64
 }
 
 /// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
@@ -184,6 +185,15 @@ fn skills(view: &PlayerView, params: &NoteParams) -> f64 {
                 .unwrap_or(params.skill_value)
         })
         .sum()
+}
+
+/// Spec #206 (A5) : le cristal que donnera au tour suivant sa Source gelée, posée au centre.
+fn frozen_crystal(view: &PlayerView) -> u32 {
+    let waiting = view
+        .skills
+        .iter()
+        .any(|skill| skill.skill == Skill::SourceFreeze && skill.state == SkillState::InCenter);
+    u32::from(waiting)
 }
 
 /// Toutes les cartes du joueur : main, pioche, défausse et zone de jeu.
@@ -295,6 +305,22 @@ fn duel_opportunity(view: &PlayerView, scenario: Option<Scenario>, params: &Note
             })
         })
         .fold(0.0, f64::max)
+}
+
+/// Spec #206 : les Blessures données, les cristaux perdus et les unités épuisées chez les adversaires
+/// ce tour.
+fn setbacks(view: &PlayerView) -> usize {
+    view.turn_facts
+        .iter()
+        .filter(|fact| {
+            matches!(
+                fact,
+                TurnFact::WoundGiven { .. }
+                    | TurnFact::CrystalLost { .. }
+                    | TurnFact::UnitSpent { .. }
+            )
+        })
+        .count()
 }
 
 /// Les ressources du tour : points, mana, attaque et parade accumulées.

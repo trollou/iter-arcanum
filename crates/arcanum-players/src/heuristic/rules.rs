@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 
 use arcanum_core::{
-    Action, BasicColor, CardId, Hex, ManaColor, OwnedUnit, PlayerId, PlayerView, TimeOfDay,
-    UnitCard,
+    Action, BasicColor, CardId, DeedCard, Hex, ManaColor, OwnedUnit, PlayerId, PlayerView,
+    TimeOfDay, UnitCard,
 };
 
 use super::goals::share_outcome;
@@ -40,6 +40,10 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         give_up_assault(view, legal, &mut forbidden),
         cap_moves(view, legal, &mut forbidden),
         ready_twin(view, legal, &mut forbidden),
+        discard_for_rival(legal, params),
+        steal_card(legal, params),
+        take_lost_crystal(view, legal),
+        spend_rival_unit(legal),
     ];
     match rulings.into_iter().flatten().next() {
         Some(index) => Ruling::Play(index),
@@ -355,6 +359,68 @@ fn ready_twin(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -
         .map(|(index, ())| index),
     );
     None
+}
+
+/// Victime de Lecture d'esprit (spec #206, C49) : la carte de plus faible valeur.
+fn discard_for_rival(legal: &[Action], params: &AiParams) -> Option<usize> {
+    let cards = matching(legal, |action| match action {
+        Action::DiscardForRival { card } => Some(card_value(card.card(), &params.note)),
+        _ => None,
+    });
+    extreme(cards, true)
+}
+
+/// L'action qui refuse la suite d'un sort.
+fn decline(legal: &[Action]) -> Option<usize> {
+    legal
+        .iter()
+        .position(|action| *action == Action::DeclineInteraction)
+}
+
+/// Vol d'esprit (spec #206, C50) : l'action de plus grande valeur ; pas une action de base, qui
+/// alourdirait le deck.
+fn steal_card(legal: &[Action], params: &AiParams) -> Option<usize> {
+    let offered = legal
+        .iter()
+        .any(|action| matches!(action, Action::StealCard { .. }));
+    if !offered {
+        return None;
+    }
+    let better = matching(legal, |action| match action {
+        Action::StealCard { card, .. } if !matches!(card.card(), DeedCard::Basic(_)) => {
+            Some(card_value(card.card(), &params.note))
+        }
+        _ => None,
+    });
+    extreme(better, false).or_else(|| decline(legal))
+}
+
+/// Fuite de mana (spec #206, C52) : un cristal perdu dont l'Inventaire a la place, de la couleur la
+/// plus demandée par la main ; sinon aucun.
+fn take_lost_crystal(view: &PlayerView, legal: &[Action]) -> Option<usize> {
+    let offered = legal
+        .iter()
+        .any(|action| matches!(action, Action::TakeLostCrystal { .. }));
+    if !offered {
+        return None;
+    }
+    let demand = demand(view);
+    let crystals = matching(legal, |action| match action {
+        Action::TakeLostCrystal { color } if !view.inventory.is_full(*color) => {
+            Some(demand.get(color).copied().unwrap_or(0) as f64)
+        }
+        _ => None,
+    });
+    extreme(crystals, false).or_else(|| decline(legal))
+}
+
+/// Flux d'énergie (spec #206, C51) : l'unité de plus haut niveau de l'adversaire.
+fn spend_rival_unit(legal: &[Action]) -> Option<usize> {
+    let units = matching(legal, |action| match action {
+        Action::SpendRivalUnit { unit, .. } => Some(f64::from(unit.unit.definition().level)),
+        _ => None,
+    });
+    extreme(units, false)
 }
 
 /// Renoncer à l'assaut : seulement sans carte non-Blessure en main.

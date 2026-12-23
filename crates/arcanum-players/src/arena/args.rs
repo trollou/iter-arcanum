@@ -35,6 +35,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --heroes <hero>,...      arythea, goldyx, norowas, tovak; one per seat (default: drawn per game)
   --games <n>              games (per configuration with all; default 1)
   --seed <g>               seed of game 0; game k uses g + k (default 1)
+  --interactions           skills and spells against other players (competitive scenarios)
   --max-decisions <n>      decisions after which a game is stuck (default 10000)
   --threads <n>            games played in parallel (default: number of cores)
   --json                   write the report as one line of JSON
@@ -48,12 +49,14 @@ Exit code: 0 without anomaly, 1 with at least one, 2 for refused arguments.";
 pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut values: BTreeMap<&str, &str> = BTreeMap::new();
     let mut json = false;
+    let mut interactions = false;
     let mut params: Vec<&str> = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => json = true,
+            "--interactions" => interactions = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
             name if VALUED.contains(&name) => {
                 let value = iter
@@ -89,6 +92,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         max_decisions: usize::try_from(max_decisions).unwrap_or(usize::MAX),
         threads: usize::try_from(threads).unwrap_or(1),
         traces,
+        interactions,
         ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
     };
     let configs = if scenario == "all" {
