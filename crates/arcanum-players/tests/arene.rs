@@ -281,12 +281,11 @@ fn arena_reports_fights_recruits_and_p99() {
 fn arena_reports_fights_won_idle_sites_and_cities() {
     let config = series(ScenarioId::BlitzConquest, 2, 12);
     let report = arena::run(&config);
-    let (mut started, mut won, mut idle, mut revealed) = (0, 0, 0, 0);
+    let (mut started, mut won) = (0, 0);
     for game in &report.games {
         let runner = replay_alone(&config, game.game);
         let state = runner.state();
         assert_eq!(game.cities_revealed as usize, state.cities().len());
-        revealed += game.cities_revealed;
         for (index, seat) in game.seats.iter().enumerate() {
             let player = PlayerId(u8::try_from(index).expect("siège"));
             assert!(seat.fights_won <= seat.fights_started);
@@ -295,11 +294,9 @@ fn arena_reports_fights_won_idle_sites_and_cities() {
             assert_eq!(seat.cities_conquered as usize, led.count());
             started += seat.fights_started;
             won += seat.fights_won;
-            idle += seat.idle_adventure_turns;
         }
     }
     assert!(started > won && won > 0, "{won} gagnés sur {started}");
-    assert!(idle > 0 && revealed > 0, "{idle} tours, {revealed} cités");
     let reveals = report.games.iter().filter(|g| g.cities_revealed > 0);
     assert_eq!(report.city_reveal_rate, Some(reveals.count() as f64 / 12.0));
     let text = summary(&report);
@@ -320,6 +317,67 @@ fn arena_reports_fights_won_idle_sites_and_cities() {
         report.city_reveal_rate.expect("part") * 100.0
     );
     assert!(text.contains(&cities), "{cities} : {text}");
+}
+
+/// Un joueur aléatoire qui finit son tour dès qu'il peut entrer dans un site d'aventure, et compte ces
+/// refus.
+struct Timid {
+    inner: Box<dyn Player + Send>,
+    refusals: Arc<std::sync::atomic::AtomicU32>,
+    end_turn: Option<usize>,
+}
+
+impl Player for Timid {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.end_turn = legal_actions
+            .contains(&Action::EnterAdventureSite)
+            .then(|| {
+                legal_actions
+                    .iter()
+                    .position(|action| matches!(action, Action::EndTurn { .. }))
+            })
+            .flatten();
+        if self.end_turn.is_some() {
+            self.refusals
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
+        self.inner.request(view, legal_actions);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        let answer = self.inner.poll()?;
+        Some(self.end_turn.take().unwrap_or(answer))
+    }
+}
+
+// Issue #333 : un tour fini sur un site d'aventure sans y entrer compte une fois ; le joueur
+// aléatoire, qui ne finit son tour qu'à défaut d'autre chose, n'en a aucun.
+#[test]
+fn turns_ending_on_an_ignored_adventure_site_are_counted() {
+    let refusals = Arc::new(std::sync::atomic::AtomicU32::new(0));
+    let counted = Arc::clone(&refusals);
+    let timid = custom("timid", move |seed| {
+        Box::new(Timid {
+            inner: random_player(seed),
+            refusals: Arc::clone(&counted),
+            end_turn: None,
+        })
+    });
+    let report = arena::run(&ArenaConfig {
+        games: 12,
+        ..ArenaConfig::new(
+            ScenarioId::BlitzConquest,
+            vec![timid, SeatSpec::Level(AiLevel::Random)],
+        )
+    });
+    let idle = |seat: usize| -> u32 {
+        let games = report.games.iter();
+        games.map(|g| g.seats[seat].idle_adventure_turns).sum()
+    };
+    let refusals = refusals.load(std::sync::atomic::Ordering::SeqCst);
+    assert!(refusals > 0);
+    assert_eq!((idle(0), idle(1)), (refusals, 0));
+    assert!(report.seats[0].idle_adventure_rate > Some(0.0));
 }
 
 /// Un joueur aléatoire qui réfléchit une fois plus d'une seconde, à sa troisième décision.
