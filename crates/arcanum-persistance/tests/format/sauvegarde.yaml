@@ -33,6 +33,8 @@ AdvancedActionSet:
   - FirstSixteen
 AiLevel:
   - Random
+  - Easy
+  - Normal
 AiSeat:
   level: AiLevel
   seed: u64

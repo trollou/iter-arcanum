@@ -1,0 +1,319 @@
+//! Spec #201 : la note de situation, somme pondérée de termes lus dans la vue du joueur (tableau
+//! « Note de situation » de la spec). Une unité de note vaut à peu près 1 point de Gloire.
+
+use std::cell::RefCell;
+use std::rc::Rc;
+
+use arcanum_core::{
+    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
+    routes_avoiding,
+};
+
+use super::fight::OutlookMemo;
+use super::goals::{exploration_cost, goals};
+use super::params::{AiParams, NoteParams};
+use super::prospect::{PlanMemo, prospect_with, spoils_won};
+
+/// La note d'une vue en cours de tour : ressources du tour comprises.
+pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
+    notes(view, params, &ChoiceMemo::default()).0
+}
+
+/// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
+pub fn turn_end_note(view: &PlayerView, params: &AiParams) -> f64 {
+    turn_end_with(view, params, &ChoiceMemo::default())
+}
+
+/// La note et la note de fin du tour d'une vue, d'un seul calcul (avenant 1, coût d'un coup).
+pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> (f64, f64) {
+    let end = turn_end_with(view, params, memo);
+    let weights = &params.note;
+    // En combat, l'issue de la suite, Blessures à venir comprises (avenant 3).
+    let ahead = prospect_with(view, params, &memo.plans).unwrap_or(0.0);
+    (end + weights.turn * turn_resources(view) + ahead, end)
+}
+
+/// Ce qui est déjà calculé pendant un choix : trajets, issues des combats et plans
+/// du combat en cours.
+#[derive(Default)]
+pub(super) struct ChoiceMemo {
+    pub(super) travel: TravelMemo,
+    pub(super) outlooks: OutlookMemo,
+    plans: PlanMemo,
+}
+
+/// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
+/// pas ; les trajets ne dépendent que de la case de la figurine, des ennemis errants et des
+/// règles de déplacement en cours. Le plateau est gardé et comparé par prudence.
+#[derive(Default)]
+pub(super) struct TravelMemo(RefCell<Vec<TravelEntry>>);
+
+struct TravelEntry {
+    figure: Hex,
+    rampaging: Vec<Hex>,
+    rules: MoveRules,
+    map: Map,
+    travel: Travel,
+}
+
+/// Le coût du trajet vers chaque case atteignable, et le plus bas vers une case d'où explorer.
+#[derive(Clone)]
+pub(super) struct Travel {
+    pub(super) costs: Rc<Vec<(Hex, u32)>>,
+    pub(super) explore: Option<u32>,
+}
+
+impl TravelMemo {
+    pub(super) fn travel(&self, view: &PlayerView, figure: Hex) -> Travel {
+        let rampaging = rampaging(view);
+        let known = self.0.borrow().iter().find_map(|entry| {
+            (entry.figure == figure
+                && entry.rampaging == rampaging
+                && entry.rules == view.move_rules
+                && entry.map == view.map)
+                .then(|| entry.travel.clone())
+        });
+        if let Some(travel) = known {
+            return travel;
+        }
+        let costs = travel_costs(view, figure, &rampaging);
+        let travel = Travel {
+            explore: exploration_cost(view, &costs),
+            costs: Rc::new(costs),
+        };
+        self.0.borrow_mut().push(TravelEntry {
+            figure,
+            rampaging,
+            rules: view.move_rules.clone(),
+            map: view.map.clone(),
+            travel: travel.clone(),
+        });
+        travel
+    }
+}
+
+fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
+    let params = &all.note;
+    let scenario = view.scenario;
+    let wounds_in_hand = view
+        .hand
+        .iter()
+        .filter(|card| card.card().is_wound())
+        .count();
+    params.score * view.provisional_score.total() as f64
+        + params.level_progress * level_progress(view)
+        + params.skill * skills(view, params)
+        + params.cards * deck_quality(view, params)
+        + params.wound_in_hand * wounds_in_hand as f64
+        + params.units * units(view, params)
+        + params.crystals * f64::from(view.inventory.total())
+        + params.reputation * f64::from(view.reputation.value())
+        + params.round_reserve * round_reserve(view)
+        + goal_term(view, all, memo, &[])
+        + spoils_won(view, all)
+        + params.opponents * best_opponent_fame(view, scenario)
+        + params.team * team_fame(view, scenario)
+        + params.duel_opportunity * duel_opportunity(view, scenario, params)
+}
+
+/// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
+/// sans les combats de ces cases.
+pub(super) fn goal_term(
+    view: &PlayerView,
+    all: &AiParams,
+    memo: &ChoiceMemo,
+    without: &[Hex],
+) -> f64 {
+    let urgency = 1.0 + all.goals.urgency * round_progress(view, view.scenario);
+    goals(view, all, memo, without, urgency)
+}
+
+/// La valeur d'une carte non-Blessure (catégorie, ou surcharge) ; 0 pour une Blessure.
+pub fn card_value(card: DeedCard, params: &NoteParams) -> f64 {
+    let values = &params.card_values;
+    if let Some(&value) = values.overrides.get(&card) {
+        return value;
+    }
+    match card {
+        DeedCard::Wound => 0.0,
+        DeedCard::Basic(_) => values.basic_action,
+        DeedCard::Advanced(_) => values.advanced_action,
+        DeedCard::Spell(_) => values.spell,
+        DeedCard::Artifact(_) => values.artifact,
+    }
+}
+
+/// La Gloire que rapporterait la victoire sur cet adversaire (MKUE p. 13, *Outcome* 1.a à 1.c) :
+/// 1 plus 2 par niveau de moins que lui ; à niveau égal, 1 avec moins de Gloire ; sinon rien.
+pub fn outcome_fame(view: &PlayerView, opponent: &OpponentView) -> f64 {
+    if view.level < opponent.level {
+        f64::from(1 + 2 * u32::from(opponent.level - view.level))
+    } else if view.level == opponent.level && view.fame < opponent.fame {
+        1.0
+    } else {
+        0.0
+    }
+}
+
+/// Distance entre deux cases, en pas (coordonnées axiales).
+pub fn distance(a: Hex, b: Hex) -> i32 {
+    let (dq, dr) = (a.q - b.q, a.r - b.r);
+    (dq.abs() + dr.abs() + (dq + dr).abs()) / 2
+}
+
+fn round_progress(view: &PlayerView, scenario: Option<Scenario>) -> f64 {
+    let rounds = scenario.map_or(1, |scenario| scenario.rounds()).max(1);
+    f64::from(view.round) / f64::from(rounds)
+}
+
+fn level_progress(view: &PlayerView) -> f64 {
+    match view.next_level_fame {
+        Some(next) if next > 0 => f64::from(view.fame) / f64::from(next),
+        _ => 0.0,
+    }
+}
+
+fn skills(view: &PlayerView, params: &NoteParams) -> f64 {
+    view.skills
+        .iter()
+        .map(|skill| {
+            params
+                .skill_overrides
+                .get(&skill.skill)
+                .copied()
+                .unwrap_or(params.skill_value)
+        })
+        .sum()
+}
+
+/// Toutes les cartes du joueur : main, pioche, défausse et zone de jeu.
+fn owned_cards(view: &PlayerView) -> impl Iterator<Item = CardId> + '_ {
+    view.hand
+        .iter()
+        .chain(&view.deck_cards)
+        .chain(&view.discard)
+        .copied()
+        .chain(view.play_area.iter().map(|played| played.card))
+}
+
+fn deck_quality(view: &PlayerView, params: &NoteParams) -> f64 {
+    owned_cards(view)
+        .map(|card| card_value(card.card(), params))
+        .sum()
+}
+
+fn units(view: &PlayerView, params: &NoteParams) -> f64 {
+    view.units
+        .iter()
+        .map(|unit| {
+            let level = f64::from(unit.card.unit.definition().level);
+            if unit.is_wounded() {
+                level * params.wounded_unit_factor
+            } else {
+                level
+            }
+        })
+        .sum()
+}
+
+fn round_reserve(view: &PlayerView) -> f64 {
+    view.hand
+        .iter()
+        .chain(&view.deck_cards)
+        .filter(|card| !card.card().is_wound())
+        .count() as f64
+}
+
+/// Le coût du trajet le moins cher vers chaque case atteignable, la case de la figurine comprise
+/// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030).
+fn travel_costs(view: &PlayerView, figure: Hex, rampaging: &[Hex]) -> Vec<(Hex, u32)> {
+    std::iter::once((figure, 0))
+        .chain(
+            routes_avoiding(&view.map, figure, &view.move_rules, rampaging)
+                .into_iter()
+                .map(|route| (route.to, route.cost)),
+        )
+        .collect()
+}
+
+/// Les cases des ennemis errants (hors sites fortifiés et sites d'aventure), que les trajets
+/// évitent.
+pub(super) fn rampaging(view: &PlayerView) -> Vec<Hex> {
+    view.enemy_tokens
+        .keys()
+        .copied()
+        .filter(|&hex| {
+            !matches!(
+                view.map.space(hex).and_then(|space| space.feature),
+                Some(Feature::Site(site)) if site.is_fortified() || site.is_adventure()
+            )
+        })
+        .collect()
+}
+
+fn competitive(view: &PlayerView, scenario: Option<Scenario>) -> bool {
+    !view.opponents.is_empty() && !scenario.is_some_and(|scenario| scenario.team())
+}
+
+fn best_opponent_fame(view: &PlayerView, scenario: Option<Scenario>) -> f64 {
+    if !competitive(view, scenario) {
+        return 0.0;
+    }
+    view.opponents
+        .iter()
+        .map(|opponent| f64::from(opponent.fame))
+        .fold(0.0, f64::max)
+}
+
+fn team_fame(view: &PlayerView, scenario: Option<Scenario>) -> f64 {
+    if !scenario.is_some_and(|scenario| scenario.team()) {
+        return 0.0;
+    }
+    view.opponents
+        .iter()
+        .map(|teammate| f64::from(teammate.fame))
+        .sum()
+}
+
+/// Attaquer un héros proche qui a peu de cartes : la meilleure Gloire d'issue, pondérée par sa main
+/// et la distance (au plus 2 cases).
+fn duel_opportunity(view: &PlayerView, scenario: Option<Scenario>, params: &NoteParams) -> f64 {
+    if !scenario.is_some_and(|scenario| scenario.player_combat()) {
+        return 0.0;
+    }
+    let Some(figure) = view.figure else {
+        return 0.0;
+    };
+    let reference = params.duel_reference_hand.max(1.0);
+    view.opponents
+        .iter()
+        .filter_map(|opponent| {
+            let steps = distance(figure, opponent.figure?);
+            (steps <= 2).then(|| {
+                let weakness = (1.0 - opponent.hand_size as f64 / reference).max(0.0);
+                outcome_fame(view, opponent) * weakness / (1.0 + f64::from(steps))
+            })
+        })
+        .fold(0.0, f64::max)
+}
+
+/// Les ressources du tour : points, mana, attaque et parade accumulées.
+fn turn_resources(view: &PlayerView) -> f64 {
+    let points = |points: &arcanum_core::ElementPoints| {
+        f64::from(points.physical + points.fire + points.ice + points.cold_fire)
+    };
+    let in_progress = view
+        .combat
+        .as_ref()
+        .and_then(|combat| combat.in_progress.as_ref())
+        .map_or(0.0, |progress| match progress {
+            arcanum_core::InProgress::Attack { points: p, .. }
+            | arcanum_core::InProgress::Block { points: p, .. }
+            | arcanum_core::InProgress::DuelBlock { points: p, .. } => points(p),
+        });
+    f64::from(view.move_points)
+        + f64::from(view.influence_points.max(0))
+        + view.mana_tokens.len() as f64
+        + f64::from(view.healing_points)
+        + in_progress
+}

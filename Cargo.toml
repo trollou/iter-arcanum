@@ -54,3 +54,12 @@ ico = "0.6"
 object = { version = "0.41", default-features = false, features = ["read_core", "pe", "std"] }
 # Spec 004 : embarquer l'icône dans iter-arcanum.exe (build.rs, Windows seulement), sans lecture de Cargo.toml.
 winresource = { version = "0.1", default-features = false }
+
+# Spec #201 : le moteur optimisé en debug (tests, `cargo run`) ; le joueur heuristique y simule
+# des milliers de coups par partie, dix à trente fois plus lents sans optimisation.
+# Avenant 2 : niveau 2, et le joueur aussi (une partie de Normal : 38 s → 12 s sur un fil cloud).
+[profile.dev.package.arcanum-core]
+opt-level = 2
+
+[profile.dev.package.arcanum-players]
+opt-level = 2

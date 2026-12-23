@@ -34,6 +34,7 @@ mod ruin;
 mod runner;
 mod scenario;
 mod serde_pairs;
+mod simulator;
 mod skill;
 mod state;
 mod tactic;
@@ -113,6 +114,7 @@ pub use scenario::{
     BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape,
     PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
+pub use simulator::{FrontierReason, SimNode, SimStep, Simulator};
 pub use skill::{
     CenterAdvantage, CenterSkillView, CommonSkillView, OwnedSkill, Skill, SkillDefinition,
     SkillEffect, SkillOption, SkillState, SkillUsage, SkillView,

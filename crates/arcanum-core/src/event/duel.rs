@@ -2,6 +2,7 @@
 //! filtrage (`filter`). Tout y est public.
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`) : chaque fois que la
 /// décision passe à l'autre joueur (MKUE p. 5, 2 : *another player reacting*).
@@ -28,6 +29,11 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème duel"),
     }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème : l'autre joueur réagit.
+pub(super) fn frontier_reason(_event: &Event) -> FrontierReason {
+    FrontierReason::OtherPlayer
 }
 
 /// L'événement tel que `viewer` a le droit de le voir (voir `filter_event`) : public.

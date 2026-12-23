@@ -308,6 +308,20 @@ pub fn routes_ending_in(
     assaults: &[Hex],
     conquered: &[Hex],
 ) -> Vec<Route> {
+    routes_within(map, from, rules, enemies, assaults, conquered, u32::MAX)
+}
+
+/// Les trajets de [`routes_ending_in`] qui coûtent au plus `budget`, dans le même ordre : sans budget,
+/// chaque coup simulé d'un ordinateur parcourait tout le plateau de jeu (spec #201, A6).
+pub(crate) fn routes_within(
+    map: &Map,
+    from: Hex,
+    rules: impl Into<MoveRules>,
+    enemies: &[Hex],
+    assaults: &[Hex],
+    conquered: &[Hex],
+    budget: u32,
+) -> Vec<Route> {
     let rules = rules.into();
     // Dijkstra : la clé (coût, longueur, directions) est un ordre total qui se prolonge bien
     // (ajouter le même pas à deux trajets garde leur ordre), donc le premier trajet fixé est le bon.
@@ -369,6 +383,10 @@ pub fn routes_ending_in(
         let Some((key, steps)) = frontier.remove(&best) else {
             return result;
         };
+        // Les trajets sortent du moins cher au plus cher.
+        if key.0 > budget {
+            return result;
+        }
         settled.insert(best);
         result.push(Route {
             to: best,

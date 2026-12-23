@@ -10,6 +10,8 @@ use std::sync::Arc;
 
 use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
 
+use crate::heuristic::AiParams;
+
 pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
 pub use report::{
     Anomaly, ArenaReport, ConfigSummary, GameOutcome, GameReport, SeatResult, SeatStats,
@@ -83,6 +85,16 @@ pub struct ArenaConfig {
     pub max_decisions: usize,
     pub threads: usize,
     pub traces: Option<TraceConfig>,
+    /// Spec #201 (`--params`) : les paramètres qui remplacent ceux d'un siège Facile ou Normal,
+    /// par siège ; vide ou `None` : les paramètres embarqués du niveau.
+    pub params: Vec<Option<SeatParams>>,
+}
+
+/// Spec #201 : les paramètres d'un siège lus d'un fichier, et ce fichier (rapport, rejeu).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SeatParams {
+    pub path: PathBuf,
+    pub params: AiParams,
 }
 
 impl ArenaConfig {
@@ -97,6 +109,7 @@ impl ArenaConfig {
             max_decisions: DEFAULT_MAX_DECISIONS,
             threads: 1,
             traces: None,
+            params: Vec::new(),
         }
     }
 }
@@ -154,6 +167,8 @@ pub fn scenario_name(scenario: ScenarioId) -> &'static str {
 pub fn level_name(level: AiLevel) -> &'static str {
     match level {
         AiLevel::Random => "random",
+        AiLevel::Easy => "easy",
+        AiLevel::Normal => "normal",
     }
 }
 

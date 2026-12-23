@@ -13,7 +13,6 @@ use crate::{
     Inventory, LastTurn, ManaChoice, ManaColor, Map, Meditation, Modifier, ModifierKind, MoveRules,
     NextTile, Offer, OwnedUnit, PlayedCard, PlayerId, Reputation, RuinToken, Scenario, Tactic,
     TacticSlot, TacticView, TileDeckCounts, TimeOfDay, TurnFact, final_score, next_tile,
-    pending_decision,
 };
 
 /// Ce qu'un joueur a le droit de connaître de l'état.
@@ -22,6 +21,12 @@ pub struct PlayerView {
     pub player: PlayerId,
     pub hand: Vec<CardId>,
     pub deck_size: usize,
+    /// Spec #201 (D2) : les cartes de sa pioche, triées, jamais leur ordre ; le joueur les connaît
+    /// par différence (cartes possédées moins main, défausse et zone de jeu).
+    pub deck_cards: Vec<CardId>,
+    /// Spec #201 (D2) : son décompte si la partie finissait maintenant, sans les titres qui
+    /// comparent les joueurs.
+    pub provisional_score: FinalScore,
     pub has_pending_decision: bool,
     /// Public, forme du plateau de jeu comprise.
     pub scenario: Option<Scenario>,
@@ -43,6 +48,8 @@ pub struct PlayerView {
     pub removed_tiles: TileDeckCounts,
     /// Numéro du tour, public (spec 016).
     pub turn: u32,
+    /// Spec #201 (D9) : les cases entrées pendant le tour, sans la case de départ.
+    pub turn_steps: usize,
     /// Numéro de la manche, public (spec 023) ; le nombre de manches est dans le scénario.
     pub round: u32,
     /// Source, publique (spec 020).
@@ -532,21 +539,48 @@ impl PlayerView {
 }
 
 pub fn view(state: &GameState, player: PlayerId) -> PlayerView {
-    let mut view = base_view(state, player);
+    view_with(state, player, crate::engine::decision_and_legal(state))
+}
+
+/// La vue, la décision en attente et les actions légales déjà calculées (`decision_and_legal`).
+pub(crate) fn view_with(
+    state: &GameState,
+    player: PlayerId,
+    known: Option<(crate::PendingDecision, Vec<Action>)>,
+) -> PlayerView {
+    let mut view = base_view(state, player, known);
     if view.forced_withdrawal.is_some() {
         // Calculé par le moteur, comme les fins de tour légales ; la vue d'après n'a plus de retraite.
         let after = after_forced_withdrawal(state, player);
-        view.after_withdrawal = Some(Box::new(base_view(&after, player)));
+        let known = crate::engine::decision_and_legal(&after);
+        view.after_withdrawal = Some(Box::new(base_view(&after, player, known)));
     }
     view
 }
 
-fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
+fn base_view(
+    state: &GameState,
+    player: PlayerId,
+    known: Option<(crate::PendingDecision, Vec<Action>)>,
+) -> PlayerView {
+    // Calculées une fois : la décision en attente et les actions légales coûtent un calcul
+    // complet des actions (le simulateur de la spec #201 demande une vue par coup).
+    let decision = known.as_ref().map(|(decision, _)| *decision);
+    let legal = match known {
+        Some((decision, legal)) if decision.player == player => legal,
+        _ => Vec::new(),
+    };
     PlayerView {
         player,
         hand: state.hand(player).to_vec(),
         deck_size: state.deck(player).len(),
-        has_pending_decision: pending_decision(state).is_some_and(|d| d.player == player),
+        deck_cards: {
+            let mut cards = state.deck(player).to_vec();
+            cards.sort_unstable();
+            cards
+        },
+        provisional_score: final_score(state, player),
+        has_pending_decision: decision.is_some_and(|d| d.player == player),
         scenario: state.scenario().copied(),
         hero: state.hero(player),
         map: state.map().clone(),
@@ -560,6 +594,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         next_tile: next_tile(state.map(), state.tile_deck()),
         removed_tiles: removed_counts(state.map(), state.tile_deck()),
         turn: state.turn(),
+        turn_steps: state.turn_steps(player),
         round: state.round(),
         source: state.source().to_vec(),
         inventory: state.inventory(player),
@@ -667,9 +702,9 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         maximal_effects: state.maximal_effects(player),
         crystals_to_return: state.crystals_to_return(player),
         kept_die: state.kept_die(player),
-        skills: skill_views(state, player),
+        skills: skill_views(state, player, &legal),
         center_advantages: state.center_advantages(player).to_vec(),
-        center_skills: center_skill_views(state, player),
+        center_skills: center_skill_views(state, player, decision),
         interaction_influence: state.interaction_influence(player),
         source_dice_forbidden: state.source_dice_forbidden(player),
         bonds_unit: state.bonds_unit(player),
@@ -680,12 +715,12 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
             .map(|&skill| CommonSkillView {
                 skill,
                 takeable: !state.skill_choice(player).is_empty()
-                    && crate::legal_actions(state, player).contains(&Action::ChooseSkill { skill })
+                    && legal.contains(&Action::ChooseSkill { skill })
                     && !state.skill_choice(player).contains(&skill),
             })
             .collect(),
         lowest_advanced_action_only: state.lowest_advanced_action_only(player),
-        skill_choice_cards: crate::engine::skill_choice_cards(state, player),
+        skill_choice_cards: crate::engine::skill_choice_cards(state, player, &legal),
         set_aside: state.set_aside(player).to_vec(),
         extra_turn: state.extra_turn(player),
         meditation: state.player(player).and_then(|p| p.meditation.clone()),
@@ -709,7 +744,7 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_order: state.round_order(),
         opponents: opponents(state, player),
         turn_order: state.turn_order().to_vec(),
-        current_player: pending_decision(state).map(|decision| decision.player),
+        current_player: decision.map(|decision| decision.player),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         seats: state.seats().iter().map(crate::Seat::kind).collect(),
@@ -718,7 +753,9 @@ fn base_view(state: &GameState, player: PlayerId) -> PlayerView {
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
-        cooperative_assault_offer: crate::engine::cooperative_assault_offer(state, player),
+        cooperative_assault_offer: crate::engine::cooperative_assault_offer(
+            state, player, decision,
+        ),
         cooperative_refusal: state
             .cooperative_refusal()
             .filter(|_| player == state.active_player()),
@@ -908,8 +945,7 @@ fn preparation_choice(state: &GameState, player: PlayerId) -> Vec<CardId> {
 
 /// Spec 051 (C26) et 058 (C44) : les compétences gagnées, avec ce que les actions légales en font
 /// maintenant : options, cartes, unités et cibles.
-fn skill_views(state: &GameState, player: PlayerId) -> Vec<SkillView> {
-    let legal = crate::legal_actions(state, player);
+fn skill_views(state: &GameState, player: PlayerId, legal: &[Action]) -> Vec<SkillView> {
     let blocked = state.motivation_blocked(player);
     state
         .skills(player)
@@ -925,7 +961,7 @@ fn skill_views(state: &GameState, player: PlayerId) -> Vec<SkillView> {
                 units: Vec::new(),
                 targets: Vec::new(),
             };
-            for action in &legal {
+            for action in legal {
                 note_skill_use(&mut seen, action);
             }
             seen
@@ -1036,8 +1072,12 @@ pub fn opponent_flip(view: &PlayerView, other: PlayerId) -> Option<crate::RoundO
 
 /// Spec #267 : les compétences au centre de tous les joueurs, et si `player` peut en rendre une
 /// maintenant (c'est son tour, et l'avantage est ouvert pour lui).
-fn center_skill_views(state: &GameState, player: PlayerId) -> Vec<crate::CenterSkillView> {
-    let acting = pending_decision(state).is_some_and(|decision| decision.player == player);
+fn center_skill_views(
+    state: &GameState,
+    player: PlayerId,
+    decision: Option<crate::PendingDecision>,
+) -> Vec<crate::CenterSkillView> {
+    let acting = decision.is_some_and(|decision| decision.player == player);
     (0u8..)
         .map(PlayerId)
         .zip(&state.players)

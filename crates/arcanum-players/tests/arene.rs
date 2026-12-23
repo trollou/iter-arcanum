@@ -222,6 +222,59 @@ fn thinking_time_is_measured() {
     );
 }
 
+// Spec #201, C37 : ennemis vaincus et unités recrutées d'un siège, lus dans le journal de la partie ;
+// 99e centile du temps de réflexion, au plus le pire.
+#[test]
+fn arena_reports_fights_recruits_and_p99() {
+    let config = series(ScenarioId::BlitzConquest, 2, 12);
+    let report = arena::run(&config);
+    let (mut fights, mut recruits) = (0, 0);
+    for game in &report.games {
+        let runner = replay_alone(&config, game.game);
+        for (index, seat) in game.seats.iter().enumerate() {
+            let player = PlayerId(u8::try_from(index).expect("siège"));
+            let mut enemies = 0;
+            let mut units = 0;
+            for entry in runner.log().entries() {
+                match &entry.event {
+                    Event::EnemiesDefeated {
+                        player: p,
+                        enemies: e,
+                        ..
+                    } if *p == player => enemies += e.len(),
+                    Event::UnitRecruited { player: p, .. }
+                    | Event::UnitRewardTaken { player: p, .. }
+                        if *p == player =>
+                    {
+                        units += 1;
+                    }
+                    _ => {}
+                }
+            }
+            assert_eq!(
+                seat.enemies_defeated as usize, enemies,
+                "partie {}",
+                game.game
+            );
+            assert_eq!(seat.units_recruited as usize, units, "partie {}", game.game);
+            fights += enemies;
+            recruits += units;
+        }
+    }
+    assert!(
+        fights > 0 && recruits > 0,
+        "{fights} ennemis, {recruits} unités"
+    );
+    for seat in &report.seats {
+        let p99 = seat.thinking_p99_us.expect("centile");
+        assert!(p99 <= seat.max_thinking_us);
+        assert!(seat.mean_enemies_defeated.is_some());
+        assert!(seat.mean_units_recruited.is_some());
+    }
+    let text = summary(&report);
+    assert!(text.contains("p99"), "{text}");
+}
+
 // Spec #299, C6 et L4 : mêmes arguments, même rapport (temps exceptés), quel que soit le nombre de fils.
 #[test]
 fn arena_is_reproducible_whatever_threads() {
@@ -496,6 +549,9 @@ fn json_report_has_stable_keys() {
         "legal_max",
         "choices_total",
         "choices_max",
+        // Spec #201, C37.
+        "enemies_defeated",
+        "units_recruited",
     ] {
         assert!(game["seats"][0].get(key).is_some(), "games.seats.{key}");
     }
@@ -513,6 +569,10 @@ fn json_report_has_stable_keys() {
         "max_legal",
         "mean_choices",
         "max_choices",
+        // Spec #201, C37.
+        "mean_enemies_defeated",
+        "mean_units_recruited",
+        "thinking_p99_us",
     ] {
         assert!(json["seats"][0].get(key).is_some(), "seats.{key}");
     }
@@ -807,4 +867,253 @@ fn grouping_is_not_thinking_time() {
     let seat = &report.games[0].seats[0];
     assert!(seat.choices_max > 0, "le regroupement est calculé");
     assert!(seat.max_thinking_us < 1_000, "{}", seat.max_thinking_us);
+}
+
+// --- Spec #201 ---
+
+/// Un joueur de test qui simule : il compte les simulateurs reçus et joue la première action.
+struct Simulating {
+    simulators: Arc<std::sync::atomic::AtomicUsize>,
+    answer: Option<usize>,
+}
+
+impl Player for Simulating {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+        self.answer = Some(0);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.answer.take()
+    }
+
+    fn simulates(&self) -> bool {
+        true
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        _view: &PlayerView,
+        _legal_actions: &[Action],
+        simulator: arcanum_core::Simulator,
+    ) {
+        assert!(simulator.root().deciding());
+        self.simulators
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.answer = Some(0);
+    }
+}
+
+// Spec #201, C8 — `Threaded` et `Timed` transmettent le simulateur au joueur qu'ils enveloppent.
+#[test]
+fn wrappers_forward_simulator() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    // Threaded : le simulateur part avec la demande dans le fil du joueur.
+    let simulators = Arc::new(AtomicUsize::new(0));
+    let threaded = arcanum_players::Threaded::new(Box::new(Simulating {
+        simulators: Arc::clone(&simulators),
+        answer: None,
+    }));
+    assert!(threaded.simulates());
+    let mut runner = GameRunner::new(
+        game_config(&series(ScenarioId::FirstReconnaissance, 1, 1), 0),
+        vec![Box::new(threaded)],
+    );
+    let deadline = Instant::now() + Duration::from_secs(10);
+    while simulators.load(Ordering::SeqCst) < 3 && Instant::now() < deadline {
+        runner.step().expect("pas d'erreur");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+    assert!(simulators.load(Ordering::SeqCst) >= 3);
+
+    // Timed : un siège de l'arène qui simule reçoit un simulateur à chaque décision.
+    let counted = Arc::new(AtomicUsize::new(0));
+    let make = {
+        let counted = Arc::clone(&counted);
+        Arc::new(move |_seed: u64| {
+            Box::new(Simulating {
+                simulators: Arc::clone(&counted),
+                answer: None,
+            }) as Box<dyn Player + Send>
+        })
+    };
+    let config = ArenaConfig {
+        max_decisions: 20,
+        ..ArenaConfig::new(
+            ScenarioId::FirstReconnaissance,
+            vec![SeatSpec::Custom {
+                name: "simulating".to_string(),
+                make,
+            }],
+        )
+    };
+    let report = arena::run(&config);
+    assert!(counted.load(Ordering::SeqCst) >= 20, "{report:?}");
+}
+
+// Spec #201, C29 — `--params 2=<fichier>` : le siège 2 joue avec ces paramètres, quel que soit son
+// niveau ; le rapport et la commande de rejeu les reprennent.
+#[test]
+fn params_replace_seat_parameters() {
+    let dir = std::env::temp_dir().join(format!("arena-c29-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dossier");
+    // Facile sans bruit.
+    let mut easy = arcanum_players::heuristic::AiParams::embedded(AiLevel::Easy).expect("Facile");
+    easy.planner.noise = 0.0;
+    let file = dir.join("facile-sans-bruit.ron");
+    std::fs::write(&file, ron::to_string(&easy).expect("RON")).expect("fichier");
+    let parsed = |seats: &str| {
+        let line = format!(
+            "--scenario blitz-conquest --seats {seats} --params 2={} --max-decisions 80",
+            file.display()
+        );
+        let argv: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+        match arena::args::parse(&argv) {
+            Ok(arena::args::Command::Run { mut configs, .. }) => configs.remove(0),
+            other => panic!("{line} : {other:?}"),
+        }
+    };
+    let normal = parsed("normal,normal");
+    let as_easy = parsed("normal,easy");
+    let played = |config: &ArenaConfig| {
+        let report = arena::run(config).without_timings();
+        report
+            .games
+            .iter()
+            .map(|game| (game.decisions, game.seats.iter().map(|s| s.fame).collect()))
+            .collect::<Vec<(u32, Vec<u32>)>>()
+    };
+    assert_eq!(played(&normal), played(&as_easy));
+
+    let report = arena::run(&normal);
+    let path = file.display().to_string();
+    assert_eq!(report.config.params, [None, Some(path.clone())]);
+    let json: serde_json::Value = serde_json::to_value(&report).expect("rapport en JSON");
+    assert_eq!(
+        json["config"]["params"],
+        serde_json::json!([null, path.clone()])
+    );
+    assert!(
+        replay_command(&normal, 0).contains(&format!("--params 2={path}")),
+        "{}",
+        replay_command(&normal, 0)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Spec #201, C5 — Aucun tirage sans frontière : sur les décisions de la série courte, chaque
+// choix regroupé qui ne bloque pas le retour en arrière (que le simulateur joue donc,
+// `SimStep::Continue`) laisse son générateur jetable, `GameRngs::new(0)`, à sa position de départ.
+// Aucun résultat de simulation ne dépend de ce générateur (contrôle repris de la maquette
+// `maquette/201-essai-faisceau`). Les `CHECKED_DECISIONS` premières décisions de chaque partie,
+// plusieurs manches : la partie entière doublerait le temps des tests de l'arène, et ferait
+// manquer à la série courte, lancée en même temps, sa limite de temps.
+#[test]
+fn simulation_never_draws_without_frontier() {
+    use arcanum_core::{GameRngs, decide, legal_actions, pending_decision, view};
+    const CHECKED_DECISIONS: usize = 120;
+    let mut checked = 0usize;
+    for config in short_series() {
+        let mut runner = replay_start(&config);
+        for _ in 0..CHECKED_DECISIONS {
+            let state = runner.state();
+            let Some(decision) = pending_decision(state) else {
+                break;
+            };
+            let player = decision.player;
+            let legal = legal_actions(state, player);
+            for group in group_actions(&view(state, player), &legal) {
+                let action = &legal[group.representative];
+                let mut rngs = GameRngs::new(0);
+                let before = rngs.positions();
+                let events = decide(state, player, action, &mut rngs).expect("action légale");
+                if !events.iter().any(Event::blocks_undo) {
+                    checked += 1;
+                    assert_eq!(rngs.positions(), before, "{action:?} tire sans frontière");
+                }
+            }
+            if runner.step().expect("aucune erreur du moteur") == StepOutcome::Finished {
+                break;
+            }
+        }
+    }
+    assert!(checked > 1_000, "{checked}");
+}
+
+/// La partie 0 de la série, au départ, jouée par ses sièges automatiques.
+fn replay_start(config: &ArenaConfig) -> GameRunner {
+    let game_config = game_config(config, 0);
+    let players = game_config
+        .seats
+        .iter()
+        .map(|seat| match seat {
+            Seat::Ai(ai) => ai_player(ai, 0) as Box<dyn Player>,
+            Seat::Human => panic!("sièges automatiques"),
+        })
+        .collect();
+    GameRunner::new(game_config, players)
+}
+
+// Spec #201, C27 — Série courte heuristique : Facile puis Normal en Première reconnaissance seule,
+// une partie chacun, graine 1, paramètres embarqués : partie finie, sans anomalie, en moins de 30 s
+// en profil de test.
+#[test]
+fn heuristic_short_series_has_no_anomaly() {
+    let start = Instant::now();
+    for level in [AiLevel::Easy, AiLevel::Normal] {
+        let report = arena::run(&ArenaConfig {
+            seed: 1,
+            ..ArenaConfig::new(
+                ScenarioId::FirstReconnaissance,
+                vec![SeatSpec::Level(level)],
+            )
+        });
+        assert!(
+            report.anomalies.is_empty(),
+            "{level:?} : {:?}",
+            report.anomalies
+        );
+        assert_eq!(
+            report.games[0].outcome,
+            GameOutcome::Finished,
+            "{level:?} : partie finie"
+        );
+    }
+    assert!(
+        start.elapsed() < Duration::from_secs(30),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
+// Spec #201, C28 — Tous les scénarios à tous les sièges : un siège Normal parmi des sièges
+// aléatoires, à chaque place de chaque configuration de la série courte, sans anomalie. Trop long
+// pour la CI : `cargo test --release -p arcanum-players --test arene -- --ignored`.
+#[test]
+#[ignore]
+fn heuristic_plays_every_seat_of_every_scenario() {
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    let configs: Vec<ArenaConfig> = short_series()
+        .into_iter()
+        .flat_map(|config| {
+            (0..config.seats.len()).map(move |place| {
+                let mut seats = config.seats.clone();
+                seats[place] = SeatSpec::Level(AiLevel::Normal);
+                ArenaConfig {
+                    seats,
+                    threads,
+                    ..config.clone()
+                }
+            })
+        })
+        .collect();
+    for (config, report) in configs.iter().zip(arena::run_many(&configs, threads)) {
+        assert!(
+            report.anomalies.is_empty(),
+            "{:?} à {} : {:?}",
+            config.scenario,
+            config.seats.len(),
+            report.anomalies
+        );
+    }
 }

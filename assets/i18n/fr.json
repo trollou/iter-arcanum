@@ -2632,7 +2632,9 @@
   },
   "ai": {
     "level": {
-      "random": "Hasard"
+      "random": "Hasard",
+      "easy": "Facile",
+      "normal": "Normal"
     },
     "thinking": "{name} réfléchit…",
     "hurry": "Accélérer",

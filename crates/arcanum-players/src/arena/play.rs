@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use arcanum_core::{
     Action, AiSeat, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero, Player, PlayerId,
-    PlayerView, Scenario, Seat, StepOutcome, final_score, final_standings, legal_actions,
-    pending_decision,
+    PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score, final_standings,
+    legal_actions, pending_decision,
 };
 use rand::SeedableRng;
 use rand::seq::SliceRandom;
@@ -18,7 +18,7 @@ use rand_chacha::ChaCha8Rng;
 use super::report::{build_report, game_line};
 use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
 use crate::grouping::group_actions;
-use crate::{ai_player, ai_seed};
+use crate::{ai_player, ai_seed, heuristic_player};
 
 /// Sépare le tirage des héros de toute autre graine tirée de la graine de partie (D3, ADR 0007).
 const HERO_DRAW: u64 = 0x4845_524F_4553;
@@ -153,15 +153,45 @@ fn count(n: usize) -> u64 {
     u64::try_from(n).unwrap_or(u64::MAX)
 }
 
-impl Player for Timed {
-    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+impl Timed {
+    /// Chronomètre la demande, avec ou sans simulateur.
+    fn timed_request(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Option<Simulator>,
+    ) {
         self.sizes = (
             count(legal_actions.len()),
             count(group_actions(view, legal_actions).len()),
         );
         let start = Instant::now();
-        self.inner.request(view, legal_actions);
+        match simulator {
+            Some(simulator) => self
+                .inner
+                .request_with_simulator(view, legal_actions, simulator),
+            None => self.inner.request(view, legal_actions),
+        }
         self.spent = start.elapsed().as_micros();
+    }
+}
+
+impl Player for Timed {
+    fn request(&mut self, view: &PlayerView, legal_actions: &[Action]) {
+        self.timed_request(view, legal_actions, None);
+    }
+
+    fn simulates(&self) -> bool {
+        self.inner.simulates()
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        self.timed_request(view, legal_actions, Some(simulator));
     }
 
     fn poll(&mut self) -> Option<usize> {
@@ -191,21 +221,25 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
         .iter()
         .zip(&game_config.seats)
         .zip(&timings)
-        .map(|((spec, seat), timings)| {
+        .enumerate()
+        .map(|(index, ((spec, seat), timings))| {
             let seed = match seat {
                 Seat::Ai(ai) => ai.seed,
                 Seat::Human => 0,
             };
-            let inner = match (spec, seat) {
-                (SeatSpec::Custom { make, .. }, _) => make(seed),
-                (SeatSpec::Level(_), Seat::Ai(ai)) => ai_player(ai, 0),
-                (SeatSpec::Level(level), Seat::Human) => ai_player(
-                    &AiSeat {
+            let inner = match spec {
+                SeatSpec::Custom { make, .. } => make(seed),
+                SeatSpec::Level(level) => {
+                    let ai = AiSeat {
                         level: *level,
                         seed,
-                    },
-                    0,
-                ),
+                    };
+                    // Spec #201 : `--params` remplace les paramètres embarqués du niveau.
+                    match config.params.get(index).and_then(Option::as_ref) {
+                        Some(seat) => heuristic_player(&ai, 0, seat.params.clone()),
+                        None => ai_player(&ai, 0),
+                    }
+                }
             };
             Box::new(Timed {
                 inner,
@@ -295,6 +329,25 @@ fn panic_message(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "panic".to_string())
 }
 
+/// Spec #201, C37 : le total que `count` lit dans le journal pour `player`.
+fn log_count(
+    runner: Option<&GameRunner>,
+    player: PlayerId,
+    count: impl Fn(&Event) -> Option<(PlayerId, usize)>,
+) -> u32 {
+    let total: usize = runner.map_or(0, |runner| {
+        runner
+            .log()
+            .entries()
+            .iter()
+            .filter_map(|entry| count(&entry.event))
+            .filter(|(p, _)| *p == player)
+            .map(|(_, n)| n)
+            .sum()
+    });
+    u32::try_from(total).unwrap_or(u32::MAX)
+}
+
 /// Les mesures de la partie ; victoires et scores seulement pour une partie finie.
 fn measure(
     game: u64,
@@ -338,6 +391,19 @@ fn measure(
                 legal_max: max(&timings[index], |m| m.legal),
                 choices_total: sum(&timings[index], |m| m.choices),
                 choices_max: max(&timings[index], |m| m.choices),
+                enemies_defeated: log_count(runner, player, |event| match event {
+                    Event::EnemiesDefeated {
+                        player, enemies, ..
+                    } => Some((*player, enemies.len())),
+                    _ => None,
+                }),
+                units_recruited: log_count(runner, player, |event| match event {
+                    Event::UnitRecruited { player, .. } | Event::UnitRewardTaken { player, .. } => {
+                        Some((*player, 1))
+                    }
+                    _ => None,
+                }),
+                thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
             }
         })
         .collect();

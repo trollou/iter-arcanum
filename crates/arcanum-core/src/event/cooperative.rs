@@ -2,6 +2,7 @@
 //! et filtrage (`filter`). Tout y est public.
 
 use super::*;
+use crate::FrontierReason;
 
 /// Point de non-retour des événements du thème (voir `Event::blocks_undo`) : chaque fois que la
 /// décision passe à un autre joueur, et au tirage des parts (spec #197, L9).
@@ -16,6 +17,11 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         // Invariant : `Event::theme` n'envoie ici que les événements du thème.
         _ => unreachable!("événement hors du thème de l'assaut coopératif"),
     }
+}
+
+/// Spec #201 : la sorte de frontière d'un événement bloquant du thème : les invités répondent.
+pub(super) fn frontier_reason(_event: &Event) -> FrontierReason {
+    FrontierReason::OtherPlayer
 }
 
 /// L'événement tel qu'un joueur le voit : public.

@@ -31,6 +31,13 @@ pub struct SeatResult {
     pub legal_max: u64,
     pub choices_total: u64,
     pub choices_max: u64,
+    /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées (récompenses comprises).
+    pub enemies_defeated: u32,
+    pub units_recruited: u32,
+    /// Le temps de réflexion de chaque décision, pour le centile de la série ; hors du rapport
+    /// JSON (une ligne par décision serait trop longue : la trace les porte déjà).
+    #[serde(skip)]
+    pub thinking_each_us: Vec<u64>,
 }
 
 /// Les mesures d'une partie.
@@ -61,6 +68,11 @@ pub struct SeatStats {
     pub max_legal: u64,
     pub mean_choices: Option<f64>,
     pub max_choices: u64,
+    /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées par partie finie, en moyenne ;
+    /// 99e centile du temps de réflexion par décision.
+    pub mean_enemies_defeated: Option<f64>,
+    pub mean_units_recruited: Option<f64>,
+    pub thinking_p99_us: Option<u64>,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -81,6 +93,8 @@ pub struct ConfigSummary {
     pub games: u64,
     pub seed: u64,
     pub max_decisions: usize,
+    /// Spec #201 : le fichier de paramètres de chaque siège (`--params`), ou `null`.
+    pub params: Vec<Option<String>>,
 }
 
 /// Le rapport d'une série.
@@ -104,10 +118,12 @@ impl ArenaReport {
         for seat in report.games.iter_mut().flat_map(|game| &mut game.seats) {
             seat.thinking_us = 0;
             seat.max_thinking_us = 0;
+            seat.thinking_each_us.clear();
         }
         for seat in &mut report.seats {
             seat.mean_thinking_us = None;
             seat.max_thinking_us = 0;
+            seat.thinking_p99_us = None;
         }
         report
     }
@@ -135,6 +151,16 @@ fn mean_sd(values: &[f64]) -> (Option<f64>, Option<f64>) {
     (Some(mean), Some(variance.sqrt()))
 }
 
+/// Le 99e centile (rang le plus proche) ; rien sans décision.
+fn percentile_99(mut values: Vec<u64>) -> Option<u64> {
+    if values.is_empty() {
+        return None;
+    }
+    values.sort_unstable();
+    let rank = (values.len() * 99).div_ceil(100).max(1);
+    values.get(rank - 1).copied()
+}
+
 /// Le rapport de la série à partir des parties jouées, dans l'ordre des k.
 pub(super) fn build_report(
     config: &ArenaConfig,
@@ -159,6 +185,9 @@ pub(super) fn build_report(
                 .map(|s| s as f64)
                 .collect();
             let (mean_fame, sd_fame) = mean_sd(&fames);
+            let count_mean = |f: fn(&SeatResult) -> u32| {
+                mean_sd(&results.iter().map(|r| f64::from(f(r))).collect::<Vec<_>>()).0
+            };
             let (mean_score, sd_score) = mean_sd(&scores);
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
@@ -181,6 +210,14 @@ pub(super) fn build_report(
                 max_legal: all.clone().map(|r| r.legal_max).max().unwrap_or(0),
                 mean_choices: per_decision(choices),
                 max_choices: all.map(|r| r.choices_max).max().unwrap_or(0),
+                mean_enemies_defeated: count_mean(|r| r.enemies_defeated),
+                mean_units_recruited: count_mean(|r| r.units_recruited),
+                thinking_p99_us: percentile_99(
+                    games
+                        .iter()
+                        .flat_map(|g| g.seats[index].thinking_each_us.iter().copied())
+                        .collect(),
+                ),
             }
         })
         .collect();
@@ -208,6 +245,15 @@ pub(super) fn build_report(
             games: config.games,
             seed: config.seed,
             max_decisions: config.max_decisions,
+            params: (0..config.seats.len())
+                .map(|index| {
+                    config
+                        .params
+                        .get(index)
+                        .and_then(Option::as_ref)
+                        .map(|seat| seat.path.display().to_string())
+                })
+                .collect(),
         },
         mean_decisions: mean(&|g| f64::from(g.decisions)),
         mean_rounds: mean(&|g| f64::from(g.rounds)),
@@ -230,6 +276,11 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
     if let Some(heroes) = &config.heroes {
         let heroes: Vec<&str> = heroes.iter().map(|&h| hero_name(h)).collect();
         command += &format!(" --heroes {}", heroes.join(","));
+    }
+    for (index, seat) in config.params.iter().enumerate() {
+        if let Some(seat) = seat {
+            command += &format!(" --params {}={}", index + 1, seat.path.display());
+        }
     }
     command + &format!(" --seed {} --games 1", config.seed.wrapping_add(game))
 }
@@ -264,6 +315,17 @@ pub fn summary(report: &ArenaReport) -> String {
             seat.max_legal,
             or_dash(seat.mean_choices, |v| format!("{v:.1}")),
             seat.max_choices,
+        ));
+        // Spec #201, avenant 1.
+        lines.push(format!(
+            "  per game: {} enemies defeated, {} units recruited; thinking p99 {} ms, max {} ms",
+            or_dash(seat.mean_enemies_defeated, |v| format!("{v:.1}")),
+            or_dash(seat.mean_units_recruited, |v| format!("{v:.1}")),
+            or_dash(seat.thinking_p99_us.map(|v| v as f64), |v| format!(
+                "{:.1}",
+                v / 1000.0
+            )),
+            format_args!("{:.1}", seat.max_thinking_us as f64 / 1000.0),
         ));
     }
     lines.push(format!(

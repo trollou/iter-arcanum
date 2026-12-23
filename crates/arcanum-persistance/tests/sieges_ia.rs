@@ -138,3 +138,25 @@ fn previous_turn_rebuilt_on_load() {
         .expect("reprise");
     assert_eq!(seen(&reloaded), before);
 }
+
+// Spec #201, C30 : un siège Normal sauvegardé puis rechargé garde son niveau (les sièges Hasard
+// d'avant gardent leur forme, empreinte de `format.rs`).
+#[test]
+fn normal_seat_survives_save() {
+    let seats = vec![
+        Seat::Human,
+        Seat::Ai(AiSeat {
+            level: AiLevel::Normal,
+            seed: 78,
+        }),
+    ];
+    let runner = GameRunner::new(config(seats.clone()), Vec::new());
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = SaveGame::from_runner(&runner, SAVED_AT).expect("sauvegarde");
+    let path = arcanum_persistance::save(dir.path(), "normal", &game).expect("écriture");
+    let reloaded = load(&path)
+        .expect("lecture")
+        .resume(Vec::new())
+        .expect("reprise");
+    assert_eq!(reloaded.state().seats(), seats.as_slice());
+}
