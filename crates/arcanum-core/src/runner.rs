@@ -188,7 +188,12 @@ impl GameRunner {
                 legal.len()
             );
             // ADR 0011 : la copie de l'état n'est faite que pour un joueur qui simule.
-            match Simulator::new(&self.state).filter(|_| seat.simulates()) {
+            let simulator = if seat.simulates() {
+                Simulator::new(&self.state)
+            } else {
+                None
+            };
+            match simulator {
                 Some(simulator) => seat.request_with_simulator(&view, &legal, simulator),
                 None => seat.request(&view, &legal),
             }
