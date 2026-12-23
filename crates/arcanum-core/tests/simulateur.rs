@@ -5,7 +5,7 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
+    Action, BasicAction, BasicColor, CardId, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
     GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario, ScenarioId,
     SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, apply, final_score, legal_actions,
     view,
@@ -288,6 +288,28 @@ fn frequent_differences_change_the_fingerprint() {
     let combat = root(&skip_to_attack_phase(&combat));
     let aim = |token| next(&combat, &declare(&[token]));
     let (one, other) = (aim(prowlers()), aim(wolf_riders()));
+    assert!(!one.same_state(&other));
+    assert_ne!(one.fingerprint(), other.fingerprint());
+
+    // Transe (Méditation renforcée) remet sous le deck deux cartes choisies de la défausse : les
+    // vingt paires se comparaient une à une à chaque suite, six secondes pour un seul choix.
+    let discarded = [card(March, 1), card(Rage, 1), card(Stamina, 1)];
+    let state = discarded
+        .iter()
+        .map(|&card| Event::CardDiscarded { player: SOLO, card })
+        .fold(arena(HILL, &discarded, &[]), |state, event| {
+            apply(state, &event)
+        });
+    let place = |order: [CardId; 2]| {
+        let placed = Event::CardsPlacedOnDeck {
+            player: SOLO,
+            order: order.to_vec(),
+            top: false,
+        };
+        root(&apply(state.clone(), &placed))
+    };
+    let one = place([discarded[0], discarded[1]]);
+    let other = place([discarded[0], discarded[2]]);
     assert!(!one.same_state(&other));
     assert_ne!(one.fingerprint(), other.fingerprint());
 }
