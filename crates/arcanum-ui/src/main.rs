@@ -9,8 +9,8 @@ use arcanum_ui::{
     ANIMATION_SCALE_ENV_VAR, ASSETS_ENV_VAR, CONFIG_DIR_ENV_VAR, ClientSession, IterArcanumApp,
     LanguageChoices, SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, animation_scale, assets_candidates,
     choose_config_dir, choose_saves_dir, choose_scores_dir, find_assets_dir, init_logging,
-    launch_catalog, launch_preferences, system_language, user_config_dir, user_data_dir, viewport,
-    window_icon,
+    launch_catalog, launch_preferences, prepare_game, system_language, take_load_argument,
+    user_config_dir, user_data_dir, viewport, window_icon,
 };
 
 fn main() -> eframe::Result {
@@ -32,7 +32,7 @@ fn main() -> eframe::Result {
     let preferences = launch_preferences(preferences_path.as_deref());
     // Spec 076 et 080 : `--lang`, sinon la langue des préférences, sinon celle du système, sinon
     // l'anglais.
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let (requested_game, args) = take_load_argument(std::env::args().skip(1).collect());
     let system = system_language();
     let catalog = launch_catalog(
         &args,
@@ -64,26 +64,48 @@ fn main() -> eframe::Result {
     // Issue #50 : ralenti des animations du plateau, pour les captures de la vérification à l'œil.
     let scale = animation_scale(std::env::var(ANIMATION_SCALE_ENV_VAR).ok().as_deref());
 
+    // Issue #348 : `--load <nom>` ouvre une partie préparée, avec ses propres sauvegardes et scores.
+    let prepared = requested_game.map(|name| {
+        prepare_game(&name, std::env::var_os("CARGO_MANIFEST_DIR"))
+            .inspect_err(|error| {
+                log::error!("{error}");
+                // Aussi dans le terminal : c'est là qu'on relit le nom des parties.
+                eprintln!("{error}");
+            })
+            .ok()
+    });
+    let (own_saves, own_scores) = match &prepared {
+        Some(Some(game)) => (Some(&game.saves_dir), Some(&game.scores_dir)),
+        _ => (None, None),
+    };
+
     // Dossier des sauvegardes (spec 024), dans le même ordre que celui des logs.
     let saves_dir = choose_saves_dir(
-        std::env::var_os(SAVE_DIR_ENV_VAR),
+        own_saves
+            .map(Into::into)
+            .or_else(|| std::env::var_os(SAVE_DIR_ENV_VAR)),
         std::env::var_os("CARGO_MANIFEST_DIR"),
         user_data_dir(),
     );
     log::info!("dossier des sauvegardes : {saves_dir:?}");
     // Spec #74 : le tableau des scores, dans le même ordre, à côté des sauvegardes.
     let scores_dir = choose_scores_dir(
-        std::env::var_os(SCORES_DIR_ENV_VAR),
+        own_scores
+            .map(Into::into)
+            .or_else(|| std::env::var_os(SCORES_DIR_ENV_VAR)),
         std::env::var_os("CARGO_MANIFEST_DIR"),
         user_data_dir(),
     );
     log::info!("dossier du tableau des scores : {scores_dir:?}");
     // Spec 065 : l'écran de nouvelle partie ; la graine est tirée au clic sur « Commencer ».
     let fullscreen_at_launch = preferences.fullscreen_at_launch;
-    let client = ClientSession::launch(saves_dir)
+    let mut client = ClientSession::launch(saves_dir)
         .with_scores_dir(scores_dir)
         .with_preferences(preferences, preferences_path, languages)
         .with_audio_output(audio_output);
+    if let Some(game) = &prepared {
+        client = client.open_at_launch(game.as_ref().map(|game| game.path.as_path()));
+    }
 
     // Sous Linux, un `.desktop` donne à la barre des tâches l'icône du thème, nette (spec 004, issue privée 315).
     #[cfg(target_os = "linux")]
