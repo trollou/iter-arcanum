@@ -1,7 +1,7 @@
 # #201 — Joueur IA heuristique (niveaux Facile et Normal)
 
 - Statut : validée (Mathieu, 2026-12-19) ; avenant 1 validé (Mathieu, 2026-12-19) ; avenant 2 validé (Mathieu, 2026-12-22) ;
-  avenant 3 (cités) à valider
+  avenant 3 validé (Mathieu, 2026-12-23)
 - Issue : #201 (Epic #199, milestone v0.6.0)
 - Dépend de : spec #200 (trait `Player`, sièges, `ai_player`, `Threaded`), #299 (arène), #300 (choix regroupés),
   #313 (tour de l'ordinateur lisible), 024 (retour en arrière, `Event::blocks_undo`), 060 (tactiques), 063 et 064
@@ -1172,7 +1172,7 @@ Le budget réduit atteignait toutes les cibles, mais Normal gagnait 85 % des due
 Coopération éclair, deux Facile, 20 parties : 7,1 et 10,6 de Gloire. Temps de réflexion de Facile : p99 57 à 96 ms, pire
 décision 0,32 s. À mesurer de nouveau après l'avenant 3, qui change l'exploration et les cités.
 
-## Avenant 3 — Les ordinateurs assaillent les cités (à valider)
+## Avenant 3 — Les ordinateurs assaillent les cités (validé, 2026-12-23)
 
 Mathieu a choisi (2026-12-23) d'apprendre les cités aux ordinateurs avant la v0.6.0 : un siège ordinateur ne doit pas
 être un poids mort pour l'objectif du scénario. Aujourd'hui, **aucune cité n'est prise, ni même assaillie**, dans les
@@ -1219,7 +1219,7 @@ Conquête en solitaire, Normal, 40 parties jamais vues pendant les essais (grain
   avec les correctifs. L'attirance vers un équipier de la maquette ne suffit pas à les réunir.
 
 L'avenant rend donc un ordinateur **utile dans un assaut à plusieurs**, et nettement plus fort ; il ne suffit pas à lui
-faire prendre des cités seul (Q10).
+faire prendre des cités seul (D14).
 
 ### Révéler sans crainte
 
@@ -1325,7 +1325,7 @@ Profil release, scripts et oracle de la maquette (`examples/diag/`, `diag_cites.
 
 - **A10** — Conquête en solitaire, Normal, graines 1 à 50 : au moins 70 % des parties révèlent une cité.
 - **A11** — Oracle, un seul défenseur d'une cité de niveau 5, 50 assauts : Normal en gagne au moins 60 %.
-- **A12** — Mesurés et rapportés, sans seuil (Q10) : cités prises, assauts, assauts coopératifs proposés et menés, en
+- **A12** — Mesurés et rapportés, sans seuil (D14) : cités prises, assauts, assauts coopératifs proposés et menés, en
   Conquête en solitaire et en Coopération éclair à deux Normal (50 parties chacune).
 - **A3 et A4** — Normal : Gloire d'au moins 20 en solitaire, 15 par siège en Coopération éclair, confirmée sur des graines
   qui n'ont pas servi au réglage.
@@ -1351,11 +1351,7 @@ par le premier) :
 
 ## Questions ouvertes
 
-- **Q10 — Que doit savoir faire Normal avec les cités en v0.6.0 ?** Proposition : **être un bon partenaire**, soit révéler
-  les cités, tenir sa part d'un assaut mené avec un humain et le rejoindre au pied d'une cité ; la prise d'une cité par un
-  ordinateur seul, ou par deux ordinateurs, reste rare et seulement mesurée (A12). Autre choix : exiger des cités prises
-  par les ordinateurs, avec un chantier de plus (rendez-vous à deux, cartes gardées pour l'assaut, héros plus fort) dont
-  aucun essai ne montre encore qu'il aboutit, et une v0.6.0 plus tardive.
+Aucune.
 
 ## Décisions (Mathieu, revue de la PR #325)
 
@@ -1402,3 +1398,8 @@ par le premier) :
   combat), 1 000 coups simulés et un bruit de 1,25, au lieu d'une seule décision à la fois : à horizon 1, il ne voit jamais
   qu'un combat se gagne en plusieurs coups, et les poids de Normal n'y changent rien (1,1 de Gloire). Mathieu craint un
   Facile poids mort pour les joueurs humains : Normal doit gagner 65 à 70 % des duels, pas 85 %. Cas : C11 réécrit, C64.
+- **D14 — Un bon partenaire pour les cités** (Q10, 2026-12-23) : en v0.6.0, Normal révèle les cités, rejoint un humain au
+  pied d'une cité et tient sa part d'un assaut coopératif. La prise d'une cité par un ordinateur seul, ou par deux
+  ordinateurs, est mesurée et rapportée sans seuil, plutôt qu'exigée : aucun essai ne montre encore qu'un chantier de plus
+  (rendez-vous à deux, cartes gardées pour l'assaut, héros plus fort) aboutit. Cas : C74, C75 ; critères A11, A12.
+- **Avenant 3 validé** par Mathieu le 2026-12-23 (D14).
