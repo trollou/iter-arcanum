@@ -5,7 +5,7 @@ use std::fs;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use arcanum_core::{FinalScore, Hero, ScenarioId};
+use arcanum_core::{Achievement, AiLevel, FinalScore, Hero, PlayerId, ScenarioId, TeamScore};
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use thiserror::Error;
@@ -33,7 +33,10 @@ pub struct ScoreRecord {
     /// Seulement pour un scénario de conquête.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outcome: Option<Outcome>,
-    /// Les joueurs humains de ce poste (Q5).
+    /// Spec #307 : le score d'équipe d'une coopération.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub team: Option<TeamScore>,
+    /// Les joueurs de la partie, humains et ordinateurs (specs #192, #200).
     #[serde(default)]
     pub players: Vec<ScoreRecordPlayer>,
 }
@@ -55,6 +58,18 @@ pub struct ScoreRecordPlayer {
     /// Le score final tel qu'affiché à la fin, gardé même si le calcul change.
     pub total: i64,
     pub score: FinalScore,
+    /// Spec #307 : le numéro du joueur dans la partie ; absent d'une partie d'avant.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub player: Option<PlayerId>,
+    /// Spec #307 : le niveau de l'ordinateur ; absent pour un humain.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ai: Option<AiLevel>,
+    /// Spec #307 : les titres du joueur et leur bonus.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub titles: Vec<(Achievement, i64)>,
+    /// Spec #307 : le bonus du Conquérant de cités.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city_title: Option<i64>,
 }
 
 /// Le fichier lu : les parties lisibles, et les illisibles gardées telles quelles (C4).

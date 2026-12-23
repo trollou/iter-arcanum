@@ -231,6 +231,8 @@ pub enum Command {
     CloseScores,
     SortScores(ScoreColumn),
     FilterScores(ScoreColumn, Option<usize>),
+    /// Spec #307 : déplier la partie n° i du fichier des scores lu, ou la replier.
+    ToggleScoreDetail(usize),
     /// Choisir la langue des préférences : sa place dans la liste des langues disponibles, `None`
     /// pour la langue du système. Une place et non la `Language`, pour que `Command` reste `Copy`.
     SetLanguage(Option<usize>),

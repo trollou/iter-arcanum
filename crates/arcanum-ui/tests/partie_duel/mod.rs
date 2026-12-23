@@ -41,8 +41,8 @@ impl Script {
     }
 }
 
-/// Léa a rejoint Sam sur la plaine : le journal posé.
-pub fn log_on_b() -> EventLog {
+/// Léa a rejoint Sam sur la plaine : la partie posée.
+fn script_on_b() -> Script {
     let mut script = Script::new();
     let target = choose_tactics(&script.state);
     while script.state.tactic(A).is_none() || script.state.tactic(B).is_none() {
@@ -73,11 +73,27 @@ pub fn log_on_b() -> EventLog {
         script.act(action);
     }
     script.act(Action::MoveHero { to: PLAIN });
+    script
+}
+
+fn log_of(script: Script) -> EventLog {
     let mut log = EventLog::default();
     for event in script.events {
         log.push(0, event);
     }
     log
+}
+
+/// Léa a rejoint Sam sur la plaine : le journal posé.
+pub fn log_on_b() -> EventLog {
+    log_of(script_on_b())
+}
+
+/// Léa vient d'attaquer Sam, qui choisit sa défense : le journal posé.
+pub fn log_attacking_b() -> EventLog {
+    let mut script = script_on_b();
+    script.act(attack_b());
+    log_of(script)
 }
 
 /// Léa a rejoint Sam sur la plaine : la session à l'écran partagé.

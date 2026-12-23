@@ -1296,18 +1296,17 @@
     "column": {
       "date": "Date",
       "scenario": "Scénario",
-      "hero": "Héros",
-      "dummy": "Joueur fantôme",
       "result": "Résultat",
       "score": "Score",
-      "duration": "Durée"
+      "duration": "Durée",
+      "players": "Joueurs",
+      "winner": "Vainqueur"
     },
     "result": {
       "accomplished": "Mission accomplie",
       "failed": "Mission échouée",
       "finished": "Terminée"
     },
-    "no_dummy": "—",
     "duration": {
       "hours": "{hours} h {minutes}",
       "minutes": "{minutes} min"
@@ -1319,12 +1318,26 @@
       "last_30_days": "30 derniers jours",
       "this_year": "Cette année",
       "score_at_least": "{score} et plus",
-      "hours_at_least": "{hours} h et plus"
+      "hours_at_least": "{hours} h et plus",
+      "one_player": "Un joueur",
+      "several_players": "Plusieurs joueurs",
+      "with_ai": "Avec ordinateur",
+      "human": "Humain",
+      "computer": "Ordinateur"
     },
     "empty": "Aucune partie terminée pour l'instant.",
     "no_match": "Aucune partie ne correspond aux filtres.",
     "unreadable": "Tableau des scores illisible.",
-    "not_recorded": "Score non enregistré (voir les logs)."
+    "not_recorded": "Score non enregistré (voir les logs).",
+    "ai_player": "{name} ({hero}, niveau {level})",
+    "dummy": "Joueur fantôme : {hero}",
+    "no_winner": "—",
+    "title_bonus": "titre {bonus}",
+    "hero_level": "{hero} · niveau {level}",
+    "cities": "Cités",
+    "cities_note": "Seigneur {leader} · contributeur {contributor}",
+    "conquest": "Conquête",
+    "total": "Score final"
   },
   "load": {
     "button": "Charger…",

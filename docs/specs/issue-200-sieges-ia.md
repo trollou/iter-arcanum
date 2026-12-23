@@ -184,7 +184,10 @@ noms « Léa », « Sam ».
   (`skills`) ; à droite, l'en-tête « Ordinateur 1 · Tovak », ses points (`move_points`, `influence_points`), ses jetons
   (`mana_tokens`), sa zone de jeu titrée « Zone de jeu de Ordinateur 1 » (`play_area.title_of`, `play_area`) et les
   faits de son tour (`turn_facts`). Aucun bouton de jeu n'y est actif. À la fin de son tour (`TurnEnded`), les panneaux
-  reviennent au côté de Léa (`panels_show_ai_side_during_its_turn`).
+  reviennent au côté de Léa (`panels_show_ai_side_during_its_turn`). Quand Léa doit décider pendant le tour de
+  l'ordinateur (il l'attaque, spec #194, ou l'entraîne dans un assaut coopératif, spec #197), l'écran montre le côté de
+  Léa, pour chacune de ses décisions, fin de son tour de défenseur comprise (issue #344)
+  (`attacked_human_sees_own_side`, `full_defender_ends_turn_then_ai_resumes`).
 - **C13** — Deux humains et un ordinateur (Léa, Sam, Ordinateur 3) : pendant le tour de l'ordinateur, aucune main
   humaine n'est à l'écran (C12) ; le bandeau de passage s'affiche ensuite pour l'humain qui suit, comme entre deux
   humains. Tous humains, rien ne change (tests de `ecran_partage.rs` inchangés) (`two_humans_and_ai_hand_over`).
@@ -221,6 +224,8 @@ des ennemis 0,8 s, spec #5).
   (`ai_without_animations_plays_at_once`).
 - **C20** — **Accélérer** (bouton de la barre d'action, ou Espace) pendant le tour de l'ordinateur : le reste de son
   tour se joue sans animation, puis les animations reviennent pour son tour suivant (`hurry_skips_rest_of_ai_turn`).
+  Absent pendant une décision d'un humain, où Espace garde son rôle habituel (issue #344)
+  (`space_never_hurries_during_human_decision`).
 
 **Écran de la partie : ce qui n'attend pas l'ordinateur**
 
