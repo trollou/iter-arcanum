@@ -38,7 +38,7 @@
     goals: (
         cities: 4.0,
         exploration: 4.0,
-        combat: 0.5,
+        combat: 0.8,
         recruitment: 0.5,
         runner_up: 0.25,
         reach: 20.0,
@@ -46,10 +46,10 @@
         deck_share: 0.5,
         // Un sort ou un artefact ; les deux ; deux cristaux ; un artefact et trois cristaux.
         site_rewards: {
-            Dungeon: 3.0,
-            Tomb: 6.0,
-            MonsterDen: 1.0,
-            SpawningGrounds: 4.5,
+            Dungeon: 5.0,
+            Tomb: 10.0,
+            MonsterDen: 2.0,
+            SpawningGrounds: 7.5,
         },
     ),
     frontier: (
