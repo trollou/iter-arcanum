@@ -273,3 +273,38 @@ fn abandoned(mut standing: Vec<Standing>, combat: &Combat) -> Vec<Standing> {
     }
     standing
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::Element;
+
+    // Relecture de la spec #201 — Les mêmes ennemis, contre deux récompenses : une cité assaillie avec ou
+    // sans ennemi errant provoqué ne se partage pas entre autant de vaincus. Les plans gardés pour l'une
+    // ne valent pas pour l'autre.
+    #[test]
+    fn kept_plans_depend_on_the_spoils() {
+        let foe = Foe {
+            armor: 3.0,
+            attack: 0.0,
+            element: Element::Physical,
+            abilities: Vec::new(),
+            resistances: Vec::new(),
+            fame: 2.0,
+        };
+        let stakes = Stakes {
+            reward: 0.0,
+            wound: 1.0,
+            armor: 2.0,
+        };
+        let memo = PlanMemo::default();
+        let best = |each| {
+            let spoils = Spoils { each, all: 0.0 };
+            let fates = [vec![Fate::Defeated]];
+            memo.plans(std::slice::from_ref(&foe), &fates, spoils, &stakes)[0]
+                .outcome
+                .value
+        };
+        assert_eq!((best(5.0), best(10.0)), (7.0, 12.0));
+    }
+}

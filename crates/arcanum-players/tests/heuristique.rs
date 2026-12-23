@@ -2037,6 +2037,80 @@ fn tactic_rules() {
     );
 }
 
+/// L'action que la règle joue parmi `legal`, sur cette vue.
+fn ruled_among(view: &PlayerView, legal: &[Action]) -> Action {
+    match rule(view, legal, &normal()) {
+        Ruling::Play(index) => legal[index].clone(),
+        other => panic!("aucune règle : {other:?}"),
+    }
+}
+
+// C24, complété à la relecture — Spec 060, `cartes/tactiques.md` : Vol de mana, Méditation nocturne,
+// Provisions, et le retrait d'une tactique en coopération.
+#[test]
+fn tactic_effect_rules() {
+    use BasicAction::*;
+    let mut seen = fighter(&[card(Rage, 1), card(Rage, 2), card(March, 1)]);
+    // Vol de mana : le dé de la couleur la plus demandée (Rage : rouge) ; à égalité, le premier.
+    let dice: Vec<Action> = (0..3).map(|die| Action::StealDie { die }).collect();
+    seen.source = [BasicColor::White, BasicColor::Green, BasicColor::Red]
+        .map(ManaColor::Basic)
+        .to_vec();
+    assert_eq!(ruled_among(&seen, &dice), Action::StealDie { die: 2 });
+    seen.source = vec![ManaColor::Basic(BasicColor::White); 3];
+    assert_eq!(ruled_among(&seen, &dice), Action::StealDie { die: 0 });
+
+    // Méditation nocturne : les Blessures de la main ; sans Blessure, la carte la moins utile.
+    let song = CardId::new(DeedCard::Advanced(AdvancedAction::SongOfWind), 1);
+    let meditate = |cards: &[CardId]| Action::MidnightMeditation {
+        cards: cards.to_vec(),
+    };
+    seen.hand = vec![song, wound(1), card(March, 1), wound(2)];
+    let wounds = meditate(&[wound(1), wound(2)]);
+    let legal = [
+        meditate(&[wound(1)]),
+        meditate(&[song]),
+        meditate(&[card(March, 1)]),
+        wounds.clone(),
+    ];
+    assert_eq!(ruled_among(&seen, &legal), wounds);
+    seen.hand = vec![song, card(March, 1)];
+    assert_eq!(ruled_among(&seen, &legal), meditate(&[card(March, 1)]));
+
+    // Provisions : poser tant que la pioche a des cartes et que la fin de manche n'est pas annoncée.
+    let legal = [true, false].map(|take| Action::SparingPower { take });
+    assert!(!seen.deck_cards.is_empty());
+    assert_eq!(
+        ruled_among(&seen, &legal),
+        Action::SparingPower { take: false }
+    );
+    let mut announced = seen.clone();
+    announced.round_announced_by = Some(SOLO);
+    let mut empty = seen.clone();
+    empty.deck_cards.clear();
+    for view in [&announced, &empty] {
+        assert_eq!(
+            ruled_among(view, &legal),
+            Action::SparingPower { take: true }
+        );
+    }
+
+    // Retrait d'une tactique : celle de plus faible valeur (`rules.tactics`).
+    let legal = [Tactic::GreatStart, Tactic::EarlyBird, Tactic::Planning]
+        .map(|tactic| Action::RemoveTactic { tactic });
+    assert_eq!(ruled_among(&seen, &legal), legal[1]);
+}
+
+// C25, complété à la relecture — MKUE p. 12 : défense complète avec peu de cartes (`full_defense_hand`,
+// 2 pour Normal), partielle au-delà ; une Blessure ne compte pas.
+#[test]
+fn duel_defense_follows_the_hand() {
+    let legal = [false, true].map(|full| Action::AttendDuel { full });
+    let weak = fighter(&[rages(2), vec![wound(1)]].concat());
+    assert_eq!(ruled_among(&weak, &legal), legal[1]);
+    assert_eq!(ruled_among(&fighter(&rages(3)), &legal), legal[0]);
+}
+
 /// Longue Nuit prise, la pioche de fin de tour arrêtée : l'utiliser ou non (spec 060, Q5).
 fn long_night_paused() -> GameState {
     use BasicAction::*;
