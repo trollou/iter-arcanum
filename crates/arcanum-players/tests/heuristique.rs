@@ -2034,6 +2034,13 @@ fn long_night_paused() -> GameState {
     state
 }
 
+/// `player` au niveau 7 : armure 4.
+fn veteran(state: GameState, player: PlayerId) -> GameState {
+    (2..=7).fold(state, |state, level| {
+        apply(state, &Event::LevelGained { player, level })
+    })
+}
+
 // C25 — MKUE p. 13 (spec #197) : répondre, renoncer et proposer un assaut coopératif.
 #[test]
 fn cooperative_assault_rules() {
@@ -2070,9 +2077,7 @@ fn cooperative_assault_rules() {
     }
     // C74 — Proposer : quand sa part se gagne avec la main réelle, même si le niveau du héros
     // dépasse celui de la cité (5) ; pas avec une main de Blessures.
-    let strong = (2..=7).fold(two(), |state, level| {
-        apply(state, &Event::LevelGained { player: LEA, level })
-    });
+    let strong = veteran(two(), LEA);
     assert!(matches!(
         ruled_action(&strong, |v| v.hand = rages(5)),
         Action::ProposeCooperativeAssault { .. }
@@ -2088,14 +2093,15 @@ fn cooperative_assault_rules() {
     );
     // À trois, trois défenseurs : un chacun plutôt qu'un partage inégal à deux.
     assert_eq!(
-        ruled_action(&three(), |v| v.hand = rages(5)),
+        ruled_action(&veteran(three(), MAX), |v| v.hand = rages(8)),
         propose(&[(MAX, 1), (SAM, 1), (LEA, 1)])
     );
 }
 
-/// Coopération éclair à deux : Sam au pied de la cité, Léa au village, à deux cases d'elle, avec
+/// Coopération éclair à deux : Sam au pied d'une cité à `defenders` défenseurs, Léa au village, à deux cases d'elle, avec
 /// `hand` en main et le deck `deck` ; au tour de Léa.
-fn teammate_at_the_city(hand: &[CardId], deck: &[CardId]) -> GameState {
+fn teammate_at_the_city(hand: &[CardId], deck: &[CardId], defenders: usize) -> GameState {
+    use arcanum_core::EnemyColor;
     use cooperatif::*;
     let state = apply(
         start(Scenario::blitz_cooperation(), 2),
@@ -2105,7 +2111,7 @@ fn teammate_at_the_city(hand: &[CardId], deck: &[CardId]) -> GameState {
     );
     let state = take(&state, SAM, Tactic::GreatStart);
     let state = take(&state, LEA, Tactic::EarlyBird);
-    let state = with_city(state, &GARRISON);
+    let state = with_city(state, &vec![EnemyColor::Violet; defenders]);
     let state = placed(&placed(&state, LEA, VILLAGE), SAM, SAM_HEX);
     let mut events: Vec<Event> = state
         .hand(LEA)
@@ -2120,23 +2126,29 @@ fn teammate_at_the_city(hand: &[CardId], deck: &[CardId]) -> GameState {
         hand.iter()
             .map(|&card| Event::CardDrawn { player: LEA, card }),
     );
-    events.iter().fold(state, apply)
+    veteran(events.iter().fold(state, apply), LEA)
 }
 
 // C75 — MKUE p. 13, 2.d : un équipier est au pied d'une cité et la part de Léa se gagne avec la main
-// type (des Rages), pas avec la main réelle (des Marches). Elle finit son tour au pied de la même
+// type (des Rages, armure 4), pas avec la main réelle (des Marches). Elle finit son tour au pied de la même
 // cité, et y est encore au tour suivant.
 #[test]
 fn hero_joins_a_teammate_at_a_city() {
     use cooperatif::*;
     let marches: Vec<CardId> = (1..=4).map(|copy| card(BasicAction::March, copy)).collect();
-    let mut state = teammate_at_the_city(&marches, &rages(10));
+    let mut state = teammate_at_the_city(&marches, &rages(10), 2);
     let beside = |state: &GameState| {
         state
             .figure(LEA)
             .is_some_and(|figure| figure.is_adjacent(CITY))
     };
     assert!(!beside(&state));
+    // Plus l'équipier est près de la cité, plus sa part attire, quand la garnison entière est trop
+    // forte pour elle seule.
+    let guarded = teammate_at_the_city(&marches, &rages(10), 4);
+    let pull = |mate| goal_part(&view(&placed(&guarded, SAM, mate), LEA), &normal());
+    let near = pull(SAM_HEX);
+    assert!(near > pull(FAR), "{near} <= {}", pull(FAR));
     let mut turns = 0;
     for _ in 0..60 {
         if picker(&state) == SAM {

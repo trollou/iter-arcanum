@@ -4,10 +4,12 @@
 use std::collections::HashMap;
 
 use arcanum_core::{
-    Action, BasicColor, CardId, ManaColor, OwnedUnit, PlayerView, TimeOfDay, UnitCard,
+    Action, BasicColor, CardId, Hex, ManaColor, OwnedUnit, PlayerId, PlayerView, TimeOfDay,
+    UnitCard,
 };
 
-use super::note::card_value;
+use super::goals::share_outcome;
+use super::note::{ChoiceMemo, card_value};
 use super::params::AiParams;
 
 /// Ce que décide une règle.
@@ -264,57 +266,44 @@ fn attend_duel(view: &PlayerView, legal: &[Action], params: &AiParams) -> Option
         .position(|action| *action == Action::AttendDuel { full })
 }
 
-/// La force d'un héros pour un assaut : son niveau et les niveaux de ses unités.
-fn strength(level: u8, units: &[arcanum_core::OwnedUnit]) -> f64 {
-    f64::from(level)
-        + units
-            .iter()
-            .map(|unit| f64::from(unit.card.unit.definition().level))
-            .sum::<f64>()
-}
-
-/// Proposer un assaut coopératif : seulement si la force seule n'atteint pas le niveau de la cité
-/// et que celle des invités avec la sienne l'atteint ; parts au plus près de l'égalité.
+/// Proposer un assaut coopératif (avenant 3) : si sa part se gagne avec la main réelle ; parmi ces
+/// propositions, les parts les plus égales, puis la meilleure issue.
 fn propose_assault(
     view: &PlayerView,
     legal: &[Action],
-    _params: &AiParams,
+    params: &AiParams,
     forbidden: &mut Vec<usize>,
 ) -> Option<usize> {
-    let proposals: Vec<(usize, &Vec<(arcanum_core::PlayerId, u8)>)> =
-        matching(legal, |action| match action {
-            Action::ProposeCooperativeAssault { shares, .. } => Some(shares),
-            _ => None,
-        })
-        .collect();
+    let proposals: Vec<_> = matching(legal, |action| match action {
+        Action::ProposeCooperativeAssault { city, shares } => Some((*city, shares)),
+        _ => None,
+    })
+    .collect();
     if proposals.is_empty() {
         return None;
     }
     forbidden.extend(proposals.iter().map(|(index, _)| *index));
-    let level = f64::from(view.cooperative_assault_offer.as_ref()?.level);
-    let readiness = 1.0;
-    let own = strength(view.level, &view.units);
-    if own * readiness >= level {
-        return None;
-    }
-    let force = |player| {
-        if player == view.player {
-            own
-        } else {
-            view.opponents
-                .iter()
-                .find(|opponent| opponent.player == player)
-                .map_or(0.0, |opponent| strength(opponent.level, &opponent.units))
-        }
+    let memo = ChoiceMemo::default();
+    let outcome = |city: Hex, shares: &[(PlayerId, u8)]| {
+        let color = view.cities.get(&city)?.color;
+        let own = shares.iter().find(|(player, _)| *player == view.player)?.1;
+        let value = share_outcome(view, params, &memo, (city, color), usize::from(own));
+        (value > 0.0).then_some(value)
     };
-    let spread = |shares: &[(arcanum_core::PlayerId, u8)]| {
+    let spread = |shares: &[(PlayerId, u8)]| {
         let counts = shares.iter().map(|(_, count)| *count);
-        f64::from(counts.clone().max().unwrap_or(0) - counts.min().unwrap_or(0))
+        counts.clone().max().unwrap_or(0) - counts.min().unwrap_or(0)
     };
-    let ready = proposals.iter().filter(|(_, shares)| {
-        shares.iter().map(|(player, _)| force(*player)).sum::<f64>() * readiness >= level
-    });
-    extreme(ready.map(|(index, shares)| (*index, spread(shares))), true)
+    // À égalité, la première.
+    proposals
+        .iter()
+        .filter_map(|&(index, (city, shares))| {
+            Some((index, spread(shares), outcome(city, shares)?))
+        })
+        .min_by(|(_, spread, value), (_, other, better)| {
+            spread.cmp(other).then(better.total_cmp(value))
+        })
+        .map(|(index, _, _)| index)
 }
 
 /// Spec #201 (D9) : les pas qu'un tour permet au planificateur ; au-delà, des déplacements

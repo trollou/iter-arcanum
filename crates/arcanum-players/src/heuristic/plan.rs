@@ -36,8 +36,13 @@ impl Candidate {
     /// La valeur d'une suite arrêtée avant la fin du tour (budget épuisé, écartée du faisceau) :
     /// sa note de fin du tour, sans les points du tour qu'elle n'a pas dépensés. Sinon des points
     /// de déplacement gratuits (coût 0) faisaient préférer marcher en rond à finir le tour (fil 3).
+    /// En plein combat, sa note, qui compte l'issue de la suite (avenant 3).
     fn settled(&self) -> f64 {
-        self.end
+        if fighting(&self.view) {
+            self.value
+        } else {
+            self.end
+        }
     }
 }
 

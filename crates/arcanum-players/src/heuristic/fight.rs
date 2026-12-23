@@ -510,7 +510,7 @@ fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
 
 impl Foe {
     /// Un ennemi ; s'il invoque, il attaque de `summoned`.
-    fn new(enemy: Enemy, summoned: f64) -> Foe {
+    pub(super) fn new(enemy: Enemy, summoned: f64) -> Foe {
         let definition = enemy.definition();
         Foe {
             armor: f64::from(definition.armor),
@@ -524,7 +524,7 @@ impl Foe {
 
     /// Défenseur d'une cité, il en a le bonus (MKUE p. 10, *City Assaults* 1). La créature d'un
     /// Invocateur a une attaque physique : elle l'a aussi.
-    fn join_city(&mut self, city: BasicColor) {
+    pub(super) fn join_city(&mut self, city: BasicColor) {
         match (city, self.element) {
             (BasicColor::White, _) => self.armor += 1.0,
             (BasicColor::Blue, Element::Fire | Element::Ice) => self.attack += 2.0,
@@ -601,6 +601,17 @@ fn unknown(view: &PlayerView, color: EnemyColor) -> Vec<(Enemy, usize)> {
         .collect()
 }
 
+/// L'attaque moyenne d'une créature invoquée : un jeton marron encore inconnu.
+pub(super) fn summoned_attack(view: &PlayerView) -> f64 {
+    let brown = unknown(view, EnemyColor::Brown);
+    let total: usize = brown.iter().map(|&(_, count)| count).sum();
+    brown
+        .iter()
+        .filter_map(|&(enemy, count)| Some(attack_value(enemy.definition().attack)? * count as f64))
+        .sum::<f64>()
+        / total.max(1) as f64
+}
+
 /// Les groupes d'ennemis possibles et leur poids : `known`, plus un tirage sans remise par couleur
 /// de `hidden`. Vide si une couleur n'a plus de jeton inconnu.
 fn draws(view: &PlayerView, known: &[Enemy], hidden: &[EnemyColor]) -> Vec<(f64, Vec<Foe>)> {
@@ -622,13 +633,7 @@ fn draws(view: &PlayerView, known: &[Enemy], hidden: &[EnemyColor]) -> Vec<(f64,
         }
         groups = next;
     }
-    let brown = unknown(view, EnemyColor::Brown);
-    let total: usize = brown.iter().map(|&(_, count)| count).sum();
-    let summoned = brown
-        .iter()
-        .filter_map(|&(enemy, count)| Some(attack_value(enemy.definition().attack)? * count as f64))
-        .sum::<f64>()
-        / total.max(1) as f64;
+    let summoned = summoned_attack(view);
     groups
         .into_iter()
         .map(|(group, weight)| {
@@ -935,9 +940,4 @@ pub(super) fn spend(
     }
     left.extend(spared);
     Some(())
-}
-
-/// L'issue de la suite d'un combat engagé.
-pub fn prospect(_view: &PlayerView, _params: &AiParams) -> Option<f64> {
-    None
 }

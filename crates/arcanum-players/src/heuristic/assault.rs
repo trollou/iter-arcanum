@@ -1,4 +1,5 @@
-//! Spec #201, avenant 3 : les plans d'assaut d'une cité, un sort à chaque défenseur. Ils ne dépendent
+//! Spec #201, avenant 3 : les plans d'assaut d'une cité, un sort à chaque défenseur ; ceux de la
+//! suite d'un combat engagé aussi (`prospect.rs`). Ils ne dépendent
 //! pas de la main : calculés une fois par tirage, essayés ensuite avec chaque main (`fight.rs`).
 
 use std::cell::OnceCell;
@@ -12,7 +13,7 @@ use super::fight::{
 };
 
 /// Défenseurs d'une cité jusqu'auxquels tous les plans d'assaut sont comparés.
-const MAX_FULL_ASSAULT: usize = 4;
+pub(super) const MAX_FULL_ASSAULT: usize = 4;
 
 /// Au-dessus des tolérances (`EPSILON`) cumulées d'un plan : le tri rapide n'en écarte aucun que la main
 /// peut mener.
@@ -20,7 +21,7 @@ const MARGIN: f64 = 1e-6;
 
 /// Le sort d'un défenseur pendant l'assaut d'une cité.
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Fate {
+pub(super) enum Fate {
     /// Vaincu au siège : il n'attaque pas.
     Sieged,
     BlockedAndDefeated,
@@ -60,6 +61,14 @@ impl Fate {
     }
 }
 
+/// La récompense d'un combat, en plus de la Gloire des ennemis : `each` par ennemi vaincu (cité), `all`
+/// s'ils le sont tous.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub(super) struct Spoils {
+    pub(super) each: f64,
+    pub(super) all: f64,
+}
+
 /// Un plan d'assaut : ce qu'il donne s'il est mené à bien, et ce qu'il demande aux sources.
 #[derive(Clone, Debug)]
 pub(super) struct AssaultPlan {
@@ -77,8 +86,7 @@ pub(super) struct AssaultPlan {
 impl AssaultPlan {
     /// `None` si aucune main ne peut mener ce plan. Chaque vaincu rapporte sa Gloire et sa part de la
     /// récompense (MKUE p. 10, *Combat Outcomes* 1.a et 3.d).
-    fn new(foes: &[Foe], fates: &[Fate], stakes: &Stakes) -> Option<AssaultPlan> {
-        let share = stakes.reward / foes.len() as f64;
+    fn new(foes: &[Foe], fates: &[Fate], spoils: Spoils, stakes: &Stakes) -> Option<AssaultPlan> {
         let mut plan = AssaultPlan {
             outcome: Outlook::default(),
             sieged: 0.0,
@@ -98,7 +106,7 @@ impl AssaultPlan {
                 Fate::Blocked | Fate::Left => {}
             }
             if fate.is_defeated() {
-                prize += foe.fame + share;
+                prize += foe.fame + spoils.each;
             }
             if fate.is_blocked() {
                 plan.blocked |= 1 << index;
@@ -120,7 +128,10 @@ impl AssaultPlan {
             .filter(|(_, fate)| fate.is_defeated());
         plan.resisted = resisted(defeated.map(|(foe, _)| foe.resistances.as_slice()));
         let won = fates.iter().all(|fate| fate.is_defeated());
-        plan.outcome.victory = f64::from(u8::from(won));
+        if won {
+            plan.outcome.victory = 1.0;
+            prize += spoils.all;
+        }
         plan.outcome.value = prize - plan.outcome.wounds * stakes.wound;
         Some(plan)
     }
@@ -143,21 +154,37 @@ impl AssaultPlan {
 pub(super) struct ReadyHand<'a> {
     pub(super) resources: &'a Resources,
     pub(super) rules: FightRules,
+    /// Les attaques à distance comptent au siège : aucun ennemi n'est fortifié.
+    ranged: bool,
     prepared: [OnceCell<(Rc<[Source]>, Limits)>; 16],
 }
 
-impl ReadyHand<'_> {
-    pub(super) fn new(resources: &Resources, rules: FightRules) -> ReadyHand<'_> {
+impl<'a> ReadyHand<'a> {
+    pub(super) fn new(resources: &'a Resources, rules: FightRules) -> ReadyHand<'a> {
         ReadyHand {
             resources,
             rules,
+            ranged: false,
             prepared: Default::default(),
         }
     }
 
+    pub(super) fn with_ranged(self, ranged: bool) -> Self {
+        Self { ranged, ..self }
+    }
+
     fn against(&self, resisted: [bool; 4]) -> &(Rc<[Source]>, Limits) {
         self.prepared[bits(resisted)].get_or_init(|| {
-            let sources = self.resources.sources(resisted, self.rules);
+            let mut sources = self.resources.sources(resisted, self.rules);
+            if self.ranged {
+                sources = sources
+                    .iter()
+                    .map(|source| Source {
+                        siege: source.ranged,
+                        ..*source
+                    })
+                    .collect();
+            }
             let limits = Limits::of(&sources);
             (sources, limits)
         })
@@ -218,24 +245,40 @@ pub(super) fn assault_plans(foes: &[Foe], stakes: &Stakes) -> Vec<AssaultPlan> {
     } else {
         &Fate::BRIEF
     };
-    let mut chosen = vec![Fate::Left; foes.len()];
-    let Some(left) = AssaultPlan::new(foes, &chosen, stakes) else {
+    let spoils = Spoils {
+        each: stakes.reward / foes.len() as f64,
+        all: 0.0,
+    };
+    let Some(left) = AssaultPlan::new(foes, &vec![Fate::Left; foes.len()], spoils, stakes) else {
         return Vec::new();
     };
-    let mut plans = Vec::new();
-    for code in 0..fates.len().pow(foes.len() as u32) {
-        let mut rest = code;
-        for fate in &mut chosen {
-            *fate = fates[rest % fates.len()];
-            rest /= fates.len();
-        }
-        plans.extend(
-            AssaultPlan::new(foes, &chosen, stakes)
-                .filter(|plan| plan.outcome.value > left.outcome.value),
-        );
-    }
-    plans.sort_by(|a, b| b.outcome.value.total_cmp(&a.outcome.value));
+    let options = vec![fates.to_vec(); foes.len()];
+    let mut plans = ranked_plans(foes, &options, spoils, stakes);
+    plans.retain(|plan| plan.outcome.value > left.outcome.value);
     plans.push(left);
+    plans
+}
+
+/// Tous les plans qui donnent à chaque ennemi un sort de ses `options`, de la meilleure valeur à la
+/// pire.
+pub(super) fn ranked_plans(
+    foes: &[Foe],
+    options: &[Vec<Fate>],
+    spoils: Spoils,
+    stakes: &Stakes,
+) -> Vec<AssaultPlan> {
+    let mut chosen = vec![Fate::Left; foes.len()];
+    let count: usize = options.iter().map(Vec::len).product();
+    let mut plans: Vec<AssaultPlan> = (0..count)
+        .filter_map(|mut code| {
+            for (fate, options) in chosen.iter_mut().zip(options) {
+                *fate = options[code % options.len()];
+                code /= options.len();
+            }
+            AssaultPlan::new(foes, &chosen, spoils, stakes)
+        })
+        .collect();
+    plans.sort_by(|a, b| b.outcome.value.total_cmp(&a.outcome.value));
     plans
 }
 

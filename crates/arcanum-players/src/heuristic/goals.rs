@@ -10,8 +10,9 @@ use arcanum_core::{
 
 use super::estimate::round_influence;
 use super::fight::{Fight, FightRules};
-use super::note::{ChoiceMemo, goal_term, rampaging};
+use super::note::{ChoiceMemo, distance, goal_term, rampaging};
 use super::params::AiParams;
+use super::prospect::garrison;
 
 /// La proximité d'un but : 1 sur place, puis linéaire jusqu'à 0 à `reach` points de déplacement.
 /// Une pente constante fait valoir chaque pas pareil, même loin, et le coût du trajet contourne
@@ -130,10 +131,7 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
     let (hexes, known) = match &view.combat {
         None => {
             let hexes = view.enemies_to_fight.clone();
-            let known = hexes
-                .iter()
-                .flat_map(|hex| enemies(view.enemy_tokens.get(hex)))
-                .collect();
+            let known = hexes.iter().flat_map(|&hex| to_fight(view, hex)).collect();
             (hexes, known)
         }
         Some(combat) if untouched(combat) => (
@@ -158,16 +156,36 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
             _ => None,
         });
     let reward = match site {
-        Some(Site::City(_)) => Some(&params.goals.city_reward),
-        site => site.and_then(|site| params.goals.site_rewards.get(&site)),
+        // La part d'un assaut coopératif ne rapporte que sa fraction de la cité.
+        Some(Site::City(_)) => {
+            let share = known.len() as f64 / garrison(view, known.len()) as f64;
+            params.goals.city_reward * share
+        }
+        site => site
+            .and_then(|site| params.goals.site_rewards.get(&site))
+            .copied()
+            .unwrap_or(0.0),
     };
     let fight = Fight {
         known,
         hidden: Vec::new(),
         rules: FightRules::at(site, view.time_of_day),
-        reward: reward.copied().unwrap_or(0.0),
+        reward,
     };
     Some((fight, hexes))
+}
+
+/// Les ennemis de cette case que le héros combat : dans un assaut coopératif, sa part (MKUE p. 13, 6).
+fn to_fight(view: &PlayerView, hex: Hex) -> Vec<Enemy> {
+    let assault = view.cooperative_assault.as_ref();
+    match assault.filter(|assault| assault.city == hex) {
+        Some(assault) => assault
+            .enemies_of(view.player)
+            .iter()
+            .map(|token| token.enemy())
+            .collect(),
+        None => enemies(view.enemy_tokens.get(&hex)),
+    }
 }
 
 /// Un combat contre des ennemis, dans sa première phase, sans carte, unité ni attaque résolue.
@@ -300,8 +318,8 @@ fn cheapest(travel: &[(Hex, u32)], goal: impl Fn(Hex) -> bool) -> Option<u32> {
         .min()
 }
 
-/// Assaillir une cité non conquise, depuis une case voisine (avenant 3) : comme un combat, chaque
-/// défenseur vaincu rapportant déjà sa part de `city_reward`.
+/// Assaillir une cité non conquise, depuis une case voisine (avenant 3), chaque défenseur vaincu
+/// rapportant déjà sa part de `city_reward` : seul, ou pour une part égale d'un assaut coopératif.
 fn cities(
     view: &PlayerView,
     params: &AiParams,
@@ -315,21 +333,124 @@ fn cities(
     {
         return Vec::new();
     }
-    let assaults = view
+    let reach = params.goals.reach;
+    let standing = view
         .cities
         .iter()
-        .filter(|(hex, city)| city.leader.is_none() && !without.contains(hex))
-        .map(|(&hex, city)| {
-            let hidden = view.face_down_defenders.get(&hex);
-            let fight = Fight {
-                known: enemies(view.enemy_tokens.get(&hex)),
-                hidden: hidden.cloned().unwrap_or_default(),
-                rules: FightRules::at(Some(Site::City(city.color)), view.time_of_day),
-                reward: params.goals.city_reward,
+        .filter(|(hex, city)| city.leader.is_none() && !without.contains(hex));
+    standing
+        .filter_map(|(&hex, city)| {
+            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
+            // Trop loin pour valoir quelque chose : son issue n'est pas estimée (A6).
+            let near = nearness(cost, reach);
+            if near <= 0.0 {
+                return None;
+            }
+            let garrison = Garrison::of(view, hex, city.color);
+            let outcome = |share| {
+                let fights = garrison.shares(view, params, share);
+                let fights: Vec<&Fight> = fights.iter().collect();
+                mean(&memo.outlooks.typical(view, &fights, params))
             };
-            (Approach::Next(hex), fight)
-        });
-    fight_goals(view, params, travel, memo, assaults)
+            let alone = outcome(garrison.count());
+            let best = match rally(view, params, hex) {
+                Some(rally) if garrison.count() >= 2 => {
+                    let part = garrison.count().div_ceil(1 + view.opponents.len());
+                    alone.max(rally * outcome(part))
+                }
+                _ => alone,
+            };
+            Some(best.max(0.0) * near)
+        })
+        .collect()
+}
+
+/// L'attirance vers un équipier proche de cette cité (`goals.rally`) ; `None` si l'assaut coopératif
+/// n'est pas permis (MKUE p. 13, *Cooperative City Assault* 1).
+fn rally(view: &PlayerView, params: &AiParams, city: Hex) -> Option<f64> {
+    if !view
+        .scenario
+        .is_some_and(|scenario| scenario.cooperative_assault_allowed())
+    {
+        return None;
+    }
+    let rally = params.goals.rally;
+    let nearest = view
+        .opponents
+        .iter()
+        .filter_map(|mate| Some(distance(mate.figure?, city)))
+        .min()?;
+    let beyond = f64::from((nearest - 1).max(0));
+    Some((rally.beside - rally.per_hex * beyond).max(rally.far))
+}
+
+/// L'issue moyenne, avec la main réelle, d'une part de `share` défenseurs de cette cité.
+pub(super) fn share_outcome(
+    view: &PlayerView,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+    (hex, color): (Hex, BasicColor),
+    share: usize,
+) -> f64 {
+    let fights = Garrison::of(view, hex, color).shares(view, params, share);
+    let values: Vec<f64> = fights
+        .iter()
+        .map(|fight| memo.outlooks.real(view, fight, params))
+        .collect();
+    mean(&values)
+}
+
+fn mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len().max(1) as f64
+}
+
+/// Les défenseurs d'une cité, visibles puis cachés.
+struct Garrison {
+    color: BasicColor,
+    known: Vec<Enemy>,
+    hidden: Vec<EnemyColor>,
+}
+
+impl Garrison {
+    fn of(view: &PlayerView, hex: Hex, color: BasicColor) -> Garrison {
+        let hidden = view.face_down_defenders.get(&hex);
+        Garrison {
+            color,
+            known: enemies(view.enemy_tokens.get(&hex)),
+            hidden: hidden.cloned().unwrap_or_default(),
+        }
+    }
+
+    fn count(&self) -> usize {
+        self.known.len() + self.hidden.len()
+    }
+
+    /// Les combats contre `share` de ces défenseurs, un par groupe possible : les jetons d'une part
+    /// sont tirés au hasard (MKUE p. 13, 5). Chacun rapporte sa fraction de `city_reward`.
+    fn shares(&self, view: &PlayerView, params: &AiParams, share: usize) -> Vec<Fight> {
+        let count = self.count();
+        let reward = params.goals.city_reward * share as f64 / count.max(1) as f64;
+        (0u32..1 << count)
+            .filter(|group| group.count_ones() as usize == share)
+            .map(|group| {
+                let taken = |index: usize| group & (1 << index) != 0;
+                let known = self.known.iter().enumerate();
+                let hidden = self.hidden.iter().enumerate();
+                Fight {
+                    known: known
+                        .filter(|&(index, _)| taken(index))
+                        .map(|(_, &enemy)| enemy)
+                        .collect(),
+                    hidden: hidden
+                        .filter(|&(index, _)| taken(self.known.len() + index))
+                        .map(|(_, &color)| color)
+                        .collect(),
+                    rules: FightRules::at(Some(Site::City(self.color)), view.time_of_day),
+                    reward,
+                }
+            })
+            .collect()
+    }
 }
 
 /// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau

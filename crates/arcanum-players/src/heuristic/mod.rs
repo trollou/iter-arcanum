@@ -8,15 +8,17 @@ mod goals;
 mod note;
 mod params;
 mod plan;
+mod prospect;
 mod rules;
 
-pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook, prospect};
+pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook};
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,
     PlannerParams, RallyParams, RuleParams,
 };
 pub use plan::{Plan, frontier_value, plan};
+pub use prospect::prospect;
 pub use rules::{Ruling, rule};
 
 use arcanum_core::{Action, Player, PlayerView, Simulator};

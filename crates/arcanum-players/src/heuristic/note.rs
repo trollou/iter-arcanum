@@ -12,6 +12,7 @@ use arcanum_core::{
 use super::fight::OutlookMemo;
 use super::goals::goals;
 use super::params::{AiParams, NoteParams};
+use super::prospect::{prospect, spoils_won};
 
 /// La note d'une vue en cours de tour : ressources du tour comprises.
 pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
@@ -27,9 +28,9 @@ pub fn turn_end_note(view: &PlayerView, params: &AiParams) -> f64 {
 pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> (f64, f64) {
     let end = turn_end_with(view, params, memo);
     let weights = &params.note;
-    let note =
-        end + weights.turn * turn_resources(view) + weights.expected_wound * expected_wounds(view);
-    (note, end)
+    // En combat, l'issue de la suite, Blessures à venir comprises (avenant 3).
+    let ahead = prospect(view, params).unwrap_or(0.0);
+    (end + weights.turn * turn_resources(view) + ahead, end)
 }
 
 /// Ce qui est déjà calculé pendant un choix : trajets et issues des combats.
@@ -96,6 +97,7 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
         + goal_term(view, all, memo, &[])
+        + spoils_won(view, all)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
@@ -280,17 +282,6 @@ fn duel_opportunity(view: &PlayerView, scenario: Option<Scenario>, params: &Note
             })
         })
         .fold(0.0, f64::max)
-}
-
-/// Les Blessures attendues des attaques non parées (aperçu des dégâts) : leur propre poids, et
-/// non celui des ressources du tour, sans quoi une suite coupée en plein combat ne voyait pas
-/// les Blessures à venir (fil 3).
-fn expected_wounds(view: &PlayerView) -> f64 {
-    view.damage_previews
-        .iter()
-        .filter_map(|preview| preview.hero.as_ref())
-        .map(|hero| f64::from(hero.wounds + hero.poison))
-        .sum()
 }
 
 /// Les ressources du tour : points, mana, attaque et parade accumulées.
