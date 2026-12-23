@@ -58,6 +58,21 @@ Une spec naît d'une issue `Feature` (ou `Epic`), qui doit exister avant la réd
 Les specs d'avant le 2026-11-24 gardent leur numéro à trois chiffres (« spec 042 ») : la migration vers ce dépôt a
 renuméroté les issues à partir de 1, donc ces numéros ne sont pas ceux des issues.
 
+## Branches après la fusion
+
+GitHub supprime la branche d'une PR à sa fusion (`docs/ci.md`), mais pas les autres branches du même travail. Le fil qui
+suivait la PR (le dernier fil d'implémentation pour une spec) les supprime donc **juste après la fusion** :
+
+- les maquettes `maquette/<N>-…` de l'issue ;
+- la branche d'une PR fermée sans fusion ou remplacée par une autre ;
+- toute branche d'essai ou de refactor abandonnée en route.
+
+1. Lister ce qui reste pour l'issue : `git ls-remote --heads origin "*/<N>-*"`.
+2. Avant de supprimer, regarder ce que la branche a de plus que la PR fusionnée. Une maquette dont la spec est implémentée
+   ou un travail repris ailleurs se supprime : `git push origin --delete <branche>`.
+3. **Garder** une branche dont une issue ouverte a encore besoin : l'issue la nomme et dit de la supprimer une fois traitée ;
+   le fil de cette issue s'en charge. En cas de doute, ou si elle contient un travail non repris, demander à Mathieu.
+
 ## Quand ouvrir une issue
 
 - **Fonctionnalité** à développer : une `Feature`, rattachée à son Epic et à un milestone.
