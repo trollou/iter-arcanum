@@ -1717,8 +1717,8 @@ impl GameSession {
 }
 
 /// La ligne du tableau des scores d'une partie finie avec un décompte (spec #74) ; `None` sinon
-/// (bac à sable, Q1). Les joueurs humains de ce poste ont chacun une ligne (Q5), première place en
-/// solo ; à plusieurs, leur nom, leur total et leur place (spec #192, C5).
+/// (bac à sable, Q1). Chaque joueur, humain ou ordinateur, y est : première place en solo ; à
+/// plusieurs, son nom, son total et sa place (spec #192, C5), son niveau et ses titres (spec #307).
 fn score_record(
     view: &PlayerView,
     game_id: &GameId,
@@ -1744,14 +1744,12 @@ fn score_record(
             scenario,
             played_seconds,
             dummy_hero: team.and(view.dummy.as_ref()).map(|dummy| dummy.hero),
-            outcome: team.map(|team| {
-                if team.success {
-                    Outcome::Accomplished
-                } else {
-                    Outcome::Failed
-                }
-            }),
-            team: None,
+            // Spec #307 (C3) : une conquête compétitive a aussi son issue.
+            outcome: team
+                .map(|team| team.success)
+                .or(standings.all_cities_conquered)
+                .map(outcome_of),
+            team: team.cloned(),
             players,
         });
     }
@@ -1763,13 +1761,9 @@ fn score_record(
         scenario,
         played_seconds,
         dummy_hero: view.dummy.as_ref().map(|dummy| dummy.hero),
-        outcome: score.conquest.map(|conquest| {
-            if conquest.all_conquered {
-                Outcome::Accomplished
-            } else {
-                Outcome::Failed
-            }
-        }),
+        outcome: score
+            .conquest
+            .map(|conquest| outcome_of(conquest.all_conquered)),
         team: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
@@ -1777,12 +1771,20 @@ fn score_record(
             rank: 1,
             total: score.total(),
             score,
-            player: None,
+            player: Some(view.player),
             ai: None,
             titles: Vec::new(),
             city_title: None,
         }],
     })
+}
+
+fn outcome_of(success: bool) -> Outcome {
+    if success {
+        Outcome::Accomplished
+    } else {
+        Outcome::Failed
+    }
 }
 
 /// Spec #192, C5 : une ligne par joueur, dans l'ordre du décompte ; sa place est 1 + le nombre de
@@ -1807,10 +1809,10 @@ fn standing_lines(
                 rank: u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
                 total: standing.total,
                 score: standing.score,
-                player: None,
-                ai: None,
-                titles: Vec::new(),
-                city_title: None,
+                player: Some(standing.player),
+                ai: crate::screen::ai_level(view, standing.player),
+                titles: standing.titles.clone(),
+                city_title: standing.city_title,
             })
         })
         .collect()

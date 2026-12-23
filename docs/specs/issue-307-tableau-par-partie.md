@@ -65,7 +65,7 @@ ni de la langue (la maquette prend celui de la ligne affichée, à ne pas repren
 
 Parties de test, ajoutées à celles de `tableau_des_scores.rs` :
 
-- **R** : Première reconnaissance, 19 décembre, Léa (Arythea, 68, place 1), Ordinateur 2 (Tovak, Facile, 57, place 2).
+- **R** : Première reconnaissance, 19 décembre, Léa (Arythea, 68, place 1), Ordinateur 2 (Tovak, Facile, 49, place 2).
 - **E** : Conquête éclair accomplie, 20 décembre, Ordinateur 3 (Tovak, Normal, 95), Léa (Arythea, 91), Max (Goldyx, 88), Ordinateur 4
   (Norowas, Facile, 51).
 - **T** : Coopération totale accomplie, 21 décembre, Léa (Arythea) et Ordinateur 2 (Goldyx, Normal), équipe 156, fantôme Norowas.

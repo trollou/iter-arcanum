@@ -78,7 +78,7 @@ pub(super) fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<St
 }
 
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
-fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
+pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
     conquest
         .lines()
         .into_iter()
@@ -122,8 +122,8 @@ pub(super) fn end_message(reason: GameEndReason, catalog: &Catalog) -> String {
 }
 
 /// Les lignes du décompte : gloire, les six Hauts Faits, puis les lignes de conquête s'il y en a.
-/// Reprises par l'infobulle du tableau des scores (spec #74, C21).
-pub(crate) fn score_lines(score: &FinalScore, catalog: &Catalog) -> Vec<String> {
+/// Reprises par le détail du tableau des scores (spec #307, C10 à C12).
+pub(super) fn score_lines(score: &FinalScore, catalog: &Catalog) -> Vec<String> {
     let points = |achievement| score.points(achievement).to_string();
     std::iter::once(catalog.format("score.fame", &[("fame", &score.fame.to_string())]))
         .chain(Achievement::ALL.into_iter().map(|achievement| {
@@ -282,7 +282,7 @@ fn winner_line(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> S
 
 /// Le titre d'une ligne du décompte : son libellé sans ses parenthèses de compte ni ses points
 /// (« Le Collectionneur (…) : {points} » donne « Le Collectionneur »).
-fn row_label(line: &str) -> String {
+pub(super) fn row_label(line: &str) -> String {
     line.split(['(', ':'])
         .next()
         .unwrap_or(line)
@@ -351,7 +351,7 @@ fn score_table(view: &PlayerView, standings: &Standings, catalog: &Catalog) -> S
 }
 
 /// « +3 » ou « −3 », le bonus d'un titre.
-fn signed(bonus: i64) -> String {
+pub(super) fn signed(bonus: i64) -> String {
     if bonus > 0 {
         format!("+{bonus}")
     } else {

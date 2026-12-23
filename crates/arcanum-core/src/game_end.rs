@@ -71,7 +71,7 @@ pub(crate) fn conquest_last_turn(
 
 /// Les six Hauts Faits du décompte final, dans l'ordre de la carte de score (MKUE p. 15 ; noms
 /// de la prise en main FR p. 19).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Achievement {
     /// Le Savant : sorts et actions avancées (specs 050, 054).
     Knowledge,
@@ -421,7 +421,7 @@ pub struct Standings {
 
 /// Spec #198 (MKUE p. 20, *Scoring* ; carte de score, *Co-op and Solo Scenarios*) : le score
 /// d'équipe d'une coopération.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TeamScore {
     /// La plus faible Gloire, et le joueur qui l'a (à égalité, le premier dans l'ordre du tour).
     pub base_fame: u32,
@@ -437,7 +437,7 @@ pub struct TeamScore {
 }
 
 /// Spec #198 : la valeur retenue d'un Haut Fait dans le score d'équipe.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TeamAchievement {
     pub achievement: Achievement,
     pub points: i64,

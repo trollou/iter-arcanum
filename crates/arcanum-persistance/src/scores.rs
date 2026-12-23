@@ -34,7 +34,7 @@ pub struct ScoreRecord {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub outcome: Option<Outcome>,
     /// Spec #307 : le score d'équipe d'une coopération.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<TeamScore>,
     /// Les joueurs de la partie, humains et ordinateurs (specs #192, #200).
     #[serde(default)]
@@ -59,16 +59,16 @@ pub struct ScoreRecordPlayer {
     pub total: i64,
     pub score: FinalScore,
     /// Spec #307 : le numéro du joueur dans la partie ; absent d'une partie d'avant.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub player: Option<PlayerId>,
     /// Spec #307 : le niveau de l'ordinateur ; absent pour un humain.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ai: Option<AiLevel>,
     /// Spec #307 : les titres du joueur et leur bonus.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub titles: Vec<(Achievement, i64)>,
     /// Spec #307 : le bonus du Conquérant de cités.
-    #[serde(skip)]
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub city_title: Option<i64>,
 }
 

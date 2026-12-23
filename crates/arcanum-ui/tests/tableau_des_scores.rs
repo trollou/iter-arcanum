@@ -736,11 +736,11 @@ fn sorting_by_each_column() {
     let window = sort(&mut client, ScoreColumn::Winner);
     assert_eq!(
         column(&window, ScoreColumn::Winner),
-        ["Léa", "Ordinateur 3", "—", "—", "—", "Équipe"]
+        ["Léa", "Ordinateur 3", "Équipe", "—", "—", "—"]
     );
     assert_eq!(
         column(&window, ScoreColumn::Score),
-        ["68", "91", "95", "187", "150", "156"]
+        ["68", "91", "156", "95", "187", "150"]
     );
 }
 
