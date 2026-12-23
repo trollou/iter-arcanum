@@ -224,6 +224,9 @@ A, B, C, D : joueurs dans l'ordre du tour. Sauf mention contraire : Conquête é
 - **C52** — Fuite de mana : il prend un cristal perdu si son Inventaire a de la place (`ai_takes_a_lost_crystal`).
 - **C53** — Nouveau terme de note, `setbacks` : Blessures données, cristaux perdus et unités épuisées chez les adversaires ce tour. À situation
   égale, il donne la Blessure du Rituel de souffrance au héros plutôt qu'à la pile (`ai_values_opponent_setbacks`).
+  Précision du fil 2 : la note compte aussi le cristal à venir de sa Source gelée au centre, sans quoi il ne la posait jamais
+  (`ai_puts_the_freeze_for_a_crystal_to_come`) ; à la frontière de Lecture d'esprit et de Fuite de mana, elle compte ce qui est sûr et public (un
+  cristal, une perte par adversaire), moins le cristal payé.
 - **C54** — Sous Mana imposé rouge, à effets égaux, il paie en rouge plutôt qu'en bleu : le coup simulé contient déjà la Blessure
   (`ai_avoids_a_punished_mana`).
 - **C55** — Son tour suivant sous Source gelée se finit : il prend le cristal (`ai_takes_the_frozen_crystal`).
@@ -261,6 +264,27 @@ Arène, 4 cœurs, mesures comparées à celles de `main` sur la même machine et
 - **A4** — Temps de réflexion de Normal, Conquête éclair à 2 et à 4 : p99 au plus 10 % au-dessus de `main`.
 - **A5** — Mêmes 100 parties que A2 : chaque compétence et chaque sort compétitif gagné est utilisé au moins une fois sur deux ; les cas en
   dessous sont expliqués dans la spec.
+
+Résultats du fil 2 (2026-12-23, 4 cœurs, `main` à 314ca7c ; ± : erreur d'un écart ; méthode dans le plan) :
+
+| Critère | Mesure | Résultat |
+|---|---|---|
+| A1 | Normal gagne 65 % de 100 parties (33 sur 50 en premier siège, 32 sur 50 en second), graines 8001 à 8100 | atteint |
+| A2 | Gloire 23,2 ± 0,6 contre 23,0 ± 0,6 sur `main` ; par partie, cités prises 0,03 contre 0,04 (± 0,02), révélées 1,34 contre 1,38 (± 0,07) | atteint |
+| A3 | 16 configurations, 5 parties, Facile et Normal : 160 parties, aucune anomalie | atteint |
+| A4 | p99 à 2 : 725 ms contre 717 (+1 %, 100 parties) ; à 4 : 880 contre 810 (+9 %, 48 parties, intervalle à 95 % : −8 à +28 %) | atteint, à 4 de justesse et sans certitude |
+| A5 | voir ci-dessous | cinq sur huit ; trois sorts sous la moitié, expliqués |
+
+A5, possesseurs qui l'ont utilisé au moins une fois, à 2 (100 parties) : Danse de la pluie 11 sur 11, Mana imposé 12 sur 13, Rituel de
+souffrance 7 sur 8, Source gelée 7 sur 8, Fuite de mana 9 sur 13 ; sous la moitié :
+
+- **Lecture d'esprit**, 4 sur 10 : quatre des six autres n'ont jamais pu la lancer (carte en main et mana au même moment) ; 4 sur 6 quand
+  elle est jouable.
+- **Flux d'énergie**, 4 sur 12 : deux ne l'ont jamais eu jouable. Pour les autres, la note ne donne pas de valeur à une unité redevenue
+  disponible, seulement à ce qu'elle fait dans le même tour, et l'adversaire n'a souvent aucune unité disponible à épuiser.
+- **Puits de mana**, 2 sur 8 : la note ne voit que le mana du tour, pas les jetons des tours suivants. Limite de la spec #201, pas de celle-ci.
+
+À 4 (48 parties), les huit sont à la moitié ou plus (Puits de mana 3 sur 6, les autres au moins 5 sur 6).
 
 Repère pris à la rédaction sur `main` (17d34a8), Conquête éclair, deux Normal, 12 parties, graines 1 à 12 : Gloire 25,4 et 27,9, p99 292 et
 311 ms, 0,0 et 0,1 cité prise. Trop court pour servir de référence : A1 à A5 se mesurent de nouveau des deux côtés.

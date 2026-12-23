@@ -74,3 +74,24 @@ Contrôle des champs de la vue lus par le fil 3 : C57, `Scenario::with_interacti
 - Le contenu n'a pas de carte bicolore : la partie de C40 sur elles attendra leur arrivée.
 - Tirage nouveau : `RngUsage::LostCrystal` (Fuite de mana) ; le simulateur scellé des ordinateurs n'a pas encore été essayé avec les
   interactions (C56).
+
+### Fil 2 (ordinateurs, 2026-12-23)
+
+- **Fait** : étapes 7 à 9, C49 à C56, A1 à A5 (résultats dans la spec, « Critères mesurés »). `main` fusionnée deux fois (PR #349 comprise).
+- **Réserve du fil 1 levée** : les deux tests de `persistance/tests/interactions.rs`, lancés sur `583504c`. `pending_mind_read_survives_a_save`
+  échoue. `old_save_loads_without_interactions` y passait déjà, le champ `interactions` étant posé avec les types ; il échoue bien (« missing
+  field `interactions` ») dès qu'on retire la valeur par défaut du champ.
+- **Rouge** : 7 tests sur 10. C54, C55 et le tirage de C56 passaient déjà : le simulateur scellé joue la Blessure du paiement, le cristal de
+  Source gelée est une action comme une autre, et une main adverse ou un tirage est une frontière sans contenu.
+- **Ajout** : première série d'A5, Source gelée jamais posée (0 sur 2, jouable à 14 et 69 décisions). Test rouge, puis cristal à venir compté
+  dans la note ; toutes les mesures de la spec sont d'après cet ajout.
+- **Arène** : `--interactions` (scénarios compétitifs ; sans effet ailleurs), repris par la commande de rejeu et le rapport JSON.
+- **Mesures** : A2, graines 6001 à 6100, et A4 à 4, graines 7001 à 7048, branche et `main` en alternance par lots, sans autre calcul ; A3, graines
+  9001 à 9005. La p99 à 4 dépend surtout des parties tirées : +30 % sur les 16 premières, +9 % sur 48. Le code lui-même ne coûte rien : sans
+  interactions, 8 parties identiques à celles de `main` (mêmes scores, mêmes nombres de décisions), p99 de 867 ms contre 941.
+- **Poids** `setbacks` à 0,5 pour Facile et Normal, non réglé (A1 et A2 atteints du premier coup).
+
+À savoir pour le fil 3 :
+
+- Un ordinateur victime ou lanceur répond par `rules.rs`, une décision par réponse : l'écran en verra passer plusieurs pendant un même tour.
+- Les faits du tour d'un ordinateur (`WoundGiven`, `CrystalLost`, `UnitSpent`…) sont ceux que lit `setbacks` : même source que l'encart (C66).
