@@ -112,6 +112,9 @@ impl SimNode {
         self.deciding().hash(&mut hasher);
         if let Some(player) = self.state.players.get(usize::from(self.player.0)) {
             player.hand.hash(&mut hasher);
+            // Transe remet sous le deck deux cartes choisies de la défausse.
+            player.deck.hash(&mut hasher);
+            player.discard_pile.hash(&mut hasher);
             sorted_play_area(&player.play_area).hash(&mut hasher);
             sorted_tokens(&player.mana_tokens).hash(&mut hasher);
             player.figure.hash(&mut hasher);

@@ -1,7 +1,7 @@
 use crate::CardId;
 
 /// Deck d'un joueur ; la carte du dessus est la première.
-#[derive(Clone, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash)]
 pub struct DeedDeck {
     cards: Vec<CardId>,
 }
