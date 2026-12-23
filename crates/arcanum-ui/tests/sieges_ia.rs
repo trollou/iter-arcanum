@@ -632,6 +632,24 @@ fn space_never_hurries_during_human_decision() {
     assert!(session.ai_move().is_some(), "un coup animé de l'ordinateur");
 }
 
+// Spec #200, C12 (MKUE p. 13, spec #197) : entraîné par l'ordinateur dans un assaut coopératif,
+// Sam mène le sien depuis son écran.
+#[test]
+fn cooperative_invitee_sees_own_side() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/parties/assaut-cooperatif-echec.json");
+    let players = (0..2)
+        .map(|_| Box::new(RandomPlayer::new(1)) as Box<dyn Player>)
+        .collect();
+    let posed = arcanum_persistance::load(&path)
+        .expect("partie préparée")
+        .resume(players)
+        .expect("journal valide");
+    let session = seated_session(posed.log(), &[ai_seat(), Seat::Human]);
+    assert_eq!(decider(&session), Some(SAM), "à Sam d'attaquer");
+    assert_own_side(&session);
+}
+
 fn ai_side(session: &GameSession) -> arcanum_core::OpponentView {
     session
         .view()
