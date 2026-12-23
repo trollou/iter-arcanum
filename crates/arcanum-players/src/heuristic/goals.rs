@@ -219,6 +219,13 @@ pub(super) fn threshold_gain(
     Some(outcome - goal)
 }
 
+/// Issue #333 (oracle des cités) : l'issue estimée, avec la main réelle, du combat au seuil duquel est
+/// le héros ; `None` hors d'un seuil.
+pub fn threshold_outcome(view: &PlayerView, params: &AiParams) -> Option<f64> {
+    let (fight, _) = threshold_fight(view, params)?;
+    Some(ChoiceMemo::default().outlooks.real(view, &fight, params))
+}
+
 /// D'où se mène un combat : depuis une case voisine, ou sur la case.
 enum Approach {
     Next(Hex),

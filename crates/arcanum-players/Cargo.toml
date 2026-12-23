@@ -19,3 +19,8 @@ thiserror.workspace = true
 [[bin]]
 name = "arena"
 path = "src/bin/arena.rs"
+
+# Issue #333 : les oracles du diagnostic des ordinateurs.
+[[bin]]
+name = "oracle"
+path = "src/bin/oracle.rs"

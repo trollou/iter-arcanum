@@ -7,14 +7,15 @@ use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
 use arcanum_core::{
-    Action, AiSeat, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero, Player, PlayerId,
-    PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score, final_standings,
-    legal_actions, pending_decision,
+    Action, AiSeat, DecisionRecord, Event, FinalScoring, GameConfig, GameRunner, GameState, Hero,
+    Player, PlayerId, PlayerView, Scenario, Seat, Simulator, StepOutcome, final_score,
+    final_standings, legal_actions, pending_decision,
 };
 use rand::SeedableRng;
 use rand::seq::SliceRandom;
 use rand_chacha::ChaCha8Rng;
 
+use super::metrics;
 use super::report::{build_report, game_line};
 use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
 use crate::grouping::group_actions;
@@ -362,6 +363,14 @@ fn measure(
     let state = runner.map(GameRunner::state);
     let standings = state.filter(|_| finished).map(final_standings);
     let players = timings.len();
+    // Issue #333 : le journal et les décisions, lus par `metrics`.
+    let events = || {
+        runner
+            .into_iter()
+            .flat_map(|runner| runner.log().entries())
+            .map(|entry| &entry.event)
+    };
+    let records = runner.map_or(&[][..], |runner| runner.decision_log().entries());
     let seats = (0..players)
         .map(|index| {
             let player = PlayerId(u8::try_from(index).unwrap_or(u8::MAX));
@@ -379,6 +388,7 @@ fn measure(
                     .filter(|e| matches!(e.event, Event::TurnEnded { player: p } if p == player))
                     .count()
             });
+            let fights = metrics::fights(events(), player);
             SeatResult {
                 won,
                 fame: state.map_or(0, |state| state.fame(player)),
@@ -403,6 +413,10 @@ fn measure(
                     }
                     _ => None,
                 }),
+                fights_started: fights.0,
+                fights_won: fights.1,
+                idle_adventure_turns: metrics::idle_adventure_turns(records, player),
+                cities_conquered: metrics::cities_conquered(events(), player),
                 thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
             }
         })
@@ -416,6 +430,8 @@ fn measure(
             u32::try_from(r.decision_log().len()).unwrap_or(u32::MAX)
         }),
         rounds: state.map_or(0, GameState::round),
+        cities_revealed: metrics::cities_revealed(events()),
+        slow_decisions: metrics::slow_decisions(records, &thinking_by_decision(records, timings)),
         seats,
     }
 }
@@ -461,6 +477,20 @@ fn victory_and_score(
     }
 }
 
+/// Le temps de réflexion de chaque décision de la partie : les mesures sont rangées par siège.
+fn thinking_by_decision(records: &[DecisionRecord], timings: &[Vec<Measure>]) -> Vec<u64> {
+    let mut seats: Vec<_> = timings.iter().map(|seat| seat.iter()).collect();
+    records
+        .iter()
+        .map(|record| {
+            seats
+                .get_mut(usize::from(record.player.0))
+                .and_then(Iterator::next)
+                .map_or(0, |measure| measure.thinking_us)
+        })
+        .collect()
+}
+
 /// Écrit la trace de la partie : une ligne par décision, puis son résultat (C14).
 fn write_traces(
     dir: &std::path::Path,
@@ -474,26 +504,19 @@ fn write_traces(
         return;
     };
     let mut out = std::io::BufWriter::new(file);
-    let mut next = vec![0usize; timings.len()];
-    for (n, record) in runner.decision_log().entries().iter().enumerate() {
-        let seat = usize::from(record.player.0);
-        let thinking = timings
-            .get(seat)
-            .and_then(|t| t.get(next[seat]))
-            .map_or(0, |m| m.thinking_us);
-        if let Some(index) = next.get_mut(seat) {
-            *index += 1;
-        }
+    let records = runner.decision_log().entries();
+    let thinking = thinking_by_decision(records, timings);
+    for (n, (record, thinking_us)) in records.iter().zip(thinking).enumerate() {
         let line = DecisionLine {
             kind: "decision",
             game: report.game,
             seed: report.seed,
             decision: n,
-            player: seat,
+            player: usize::from(record.player.0),
             view: &record.view,
             legal_actions: &record.legal_actions,
             chosen: record.chosen,
-            thinking_us: thinking,
+            thinking_us,
         };
         match serde_json::to_string(&line) {
             Ok(line) => {

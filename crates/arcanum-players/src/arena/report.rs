@@ -2,7 +2,10 @@
 
 use serde::Serialize;
 
-use super::{ArenaConfig, SeatSpec, hero_name, scenario_name};
+use super::{ArenaConfig, SeatSpec, SlowDecision, hero_name, scenario_name};
+
+/// Les décisions lentes citées par le résumé, les pires d'abord ; le rapport JSON les a toutes.
+const SLOW_LISTED: usize = 10;
 
 /// L'issue d'une partie ; toute autre que `Finished` est une anomalie.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
@@ -34,6 +37,13 @@ pub struct SeatResult {
     /// Spec #201, avenant 1 : ennemis vaincus et unités recrutées (récompenses comprises).
     pub enemies_defeated: u32,
     pub units_recruited: u32,
+    /// Issue #333 : combats engagés contre des ennemis, et ceux où ils sont tous vaincus.
+    pub fights_started: u32,
+    pub fights_won: u32,
+    /// Issue #333 : tours finis sur un site d'aventure où il pouvait entrer, sans y être entré.
+    pub idle_adventure_turns: u32,
+    /// Issue #333 : cités dont il est devenu le Seigneur.
+    pub cities_conquered: u32,
     /// Le temps de réflexion de chaque décision, pour le centile de la série ; hors du rapport
     /// JSON (une ligne par décision serait trop longue : la trace les porte déjà).
     #[serde(skip)]
@@ -49,6 +59,9 @@ pub struct GameReport {
     pub outcome: GameOutcome,
     pub decisions: u32,
     pub rounds: u32,
+    /// Issue #333 : cités révélées, et décisions de plus d'une seconde.
+    pub cities_revealed: u32,
+    pub slow_decisions: Vec<SlowDecision>,
     pub seats: Vec<SeatResult>,
 }
 
@@ -73,6 +86,12 @@ pub struct SeatStats {
     pub mean_enemies_defeated: Option<f64>,
     pub mean_units_recruited: Option<f64>,
     pub thinking_p99_us: Option<u64>,
+    /// Issue #333 : combats engagés par partie finie, part gagnée ; part des tours finis sur un site
+    /// d'aventure sans y entrer ; cités prises par partie finie.
+    pub mean_fights_started: Option<f64>,
+    pub fight_win_rate: Option<f64>,
+    pub idle_adventure_rate: Option<f64>,
+    pub mean_cities_conquered: Option<f64>,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -106,6 +125,9 @@ pub struct ArenaReport {
     pub mean_decisions: Option<f64>,
     pub mean_rounds: Option<f64>,
     pub mean_turns: Option<f64>,
+    /// Issue #333 : cités révélées par partie finie, et part des parties qui en révèlent une.
+    pub mean_cities_revealed: Option<f64>,
+    pub city_reveal_rate: Option<f64>,
     pub anomalies: Vec<Anomaly>,
     /// Nombre de rejeux du journal contrôlés (C11).
     pub replay_checks: u64,
@@ -115,6 +137,9 @@ impl ArenaReport {
     /// Le même rapport sans les temps de réflexion, qui varient d'un lancement à l'autre (C6).
     pub fn without_timings(&self) -> ArenaReport {
         let mut report = self.clone();
+        for game in &mut report.games {
+            game.slow_decisions.clear();
+        }
         for seat in report.games.iter_mut().flat_map(|game| &mut game.seats) {
             seat.thinking_us = 0;
             seat.max_thinking_us = 0;
@@ -189,6 +214,11 @@ pub(super) fn build_report(
                 mean_sd(&results.iter().map(|r| f64::from(f(r))).collect::<Vec<_>>()).0
             };
             let (mean_score, sd_score) = mean_sd(&scores);
+            let ratio = |part: fn(&SeatResult) -> u32, whole: fn(&SeatResult) -> u32| {
+                let sum = |f: fn(&SeatResult) -> u32| results.iter().map(|r| f64::from(f(r))).sum();
+                let (part, whole): (f64, f64) = (sum(part), sum(whole));
+                (whole > 0.0).then(|| part / whole)
+            };
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
             let thinking: u64 = all.clone().map(|r| r.thinking_us).sum();
@@ -218,6 +248,10 @@ pub(super) fn build_report(
                         .flat_map(|g| g.seats[index].thinking_each_us.iter().copied())
                         .collect(),
                 ),
+                mean_fights_started: count_mean(|r| r.fights_started),
+                fight_win_rate: ratio(|r| r.fights_won, |r| r.fights_started),
+                idle_adventure_rate: ratio(|r| r.idle_adventure_turns, |r| r.turns),
+                mean_cities_conquered: count_mean(|r| r.cities_conquered),
             }
         })
         .collect();
@@ -258,6 +292,8 @@ pub(super) fn build_report(
         mean_decisions: mean(&|g| f64::from(g.decisions)),
         mean_rounds: mean(&|g| f64::from(g.rounds)),
         mean_turns: mean(&|g| g.seats.iter().map(|s| f64::from(s.turns)).sum()),
+        mean_cities_revealed: mean(&|g| f64::from(g.cities_revealed)),
+        city_reveal_rate: mean(&|g| f64::from(u8::from(g.cities_revealed > 0))),
         games,
         seats,
         anomalies,
@@ -287,6 +323,34 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
 
 fn or_dash(value: Option<f64>, format: impl Fn(f64) -> String) -> String {
     value.map_or_else(|| "—".to_string(), format)
+}
+
+/// Issue #333 : le nombre de décisions lentes, puis les pires, avec de quoi rejouer la partie.
+fn slow_lines(report: &ArenaReport) -> Vec<String> {
+    let mut slow: Vec<(&GameReport, &SlowDecision)> = report
+        .games
+        .iter()
+        .flat_map(|game| game.slow_decisions.iter().map(move |slow| (game, slow)))
+        .collect();
+    if slow.is_empty() {
+        return Vec::new();
+    }
+    slow.sort_by_key(|(_, slow)| std::cmp::Reverse(slow.thinking_us));
+    let plural = if slow.len() == 1 { "" } else { "s" };
+    let mut lines = vec![format!("{} decision{plural} over 1 s", slow.len())];
+    lines.extend(slow.iter().take(SLOW_LISTED).map(|(game, slow)| {
+        format!(
+            "  {:.2} s: game {} (seed {}), seat {}, decision {} (round {}, turn {})",
+            slow.thinking_us as f64 / 1_000_000.0,
+            game.game,
+            game.seed,
+            slow.player + 1,
+            slow.decision,
+            slow.round,
+            slow.turn
+        )
+    }));
+    lines
 }
 
 /// Le résumé lisible : une ligne par siège, une de moyennes, une par anomalie (C16).
@@ -327,6 +391,15 @@ pub fn summary(report: &ArenaReport) -> String {
             )),
             format_args!("{:.1}", seat.max_thinking_us as f64 / 1000.0),
         ));
+        // Issue #333.
+        lines.push(format!(
+            "  per game: {} fights started ({} won), {} cities taken; {} of turns end on an \
+             adventure site not entered",
+            or_dash(seat.mean_fights_started, |v| format!("{v:.1}")),
+            or_dash(seat.fight_win_rate, |r| format!("{:.0}%", r * 100.0)),
+            or_dash(seat.mean_cities_conquered, |v| format!("{v:.1}")),
+            or_dash(seat.idle_adventure_rate, |r| format!("{:.1}%", r * 100.0)),
+        ));
     }
     lines.push(format!(
         "{} games, {} decisions, {} rounds",
@@ -334,6 +407,13 @@ pub fn summary(report: &ArenaReport) -> String {
         or_dash(report.mean_decisions, |v| format!("{v:.0}")),
         or_dash(report.mean_rounds, |v| format!("{v:.1}")),
     ));
+    // Issue #333.
+    lines.push(format!(
+        "{} cities revealed per game ({} of games)",
+        or_dash(report.mean_cities_revealed, |v| format!("{v:.1}")),
+        or_dash(report.city_reveal_rate, |r| format!("{:.0}%", r * 100.0)),
+    ));
+    lines.extend(slow_lines(report));
     for anomaly in &report.anomalies {
         lines.push(format!(
             "Anomaly in game {} (seed {}): {:?}; replay: {}",

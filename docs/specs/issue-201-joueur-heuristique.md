@@ -401,7 +401,8 @@ format des sauvegardes gagne les deux variantes ; une sauvegarde d'avant (niveau
   au plus une fois) remplace les paramètres d'un siège Facile ou Normal (D6 de la spec #299). Le rapport le garde
   (`config.params` : une entrée par siège, chemin ou `null`) et la commande qui rejoue une anomalie le reprend.
 - **Indicateurs** : `SeatResult` gagne `enemies_defeated` et `units_recruited` (récompenses comprises) ; `SeatStats` gagne leurs
-  moyennes et `thinking_p99_us` (99e centile du temps de réflexion par décision).
+  moyennes et `thinking_p99_us` (99e centile du temps de réflexion par décision). L'issue #333 y ajoute les combats engagés et
+  gagnés, les sites d'aventure délaissés, les cités et les décisions de plus d'1 s.
 
 ### Essai de faisabilité
 
@@ -414,8 +415,8 @@ Essai du 2026-12-19, sur la branche `maquette/201-essai-faisceau` (jamais fusion
   `MidnightMeditation`, `RethinkDiscard`, `RemoveTactic`, `AnnounceEndOfRound`, `GainAdvancedAction` toujours ; un combat contre des
   ennemis face visible, jamais : il se simule en entier.
 
-Deux autres maquettes portent les oracles qui ont servi au diagnostic, jamais fusionnées : `maquette/201-diagnostic-gloire`
-(combats et sites) et `maquette/201-cites` (cités).
+Les oracles qui ont servi au diagnostic (combats, sites, cités), écrits dans deux autres maquettes, sont depuis l'issue #333
+dans `arcanum-players` : exécutable `oracle` (`docs/architecture.md`).
 
 ### Tests existants touchés
 
@@ -681,7 +682,7 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 
 ### Critères d'acceptation
 
-Mesurés par l'arène ou par les oracles des maquettes, profil release (pas par un test : trop long), sur des graines appariées ; les
+Mesurés par l'arène ou par les oracles, profil release (pas par un test : trop long), sur des graines appariées ; les
 sièges des duels sont alternés. Un critère manqué après réglage revient à Mathieu avec les mesures (D4).
 
 - **A1** — Facile contre le hasard, Conquête éclair à 2 : au moins 90 % de victoires.

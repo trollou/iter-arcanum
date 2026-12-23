@@ -4,6 +4,7 @@
 pub mod arena;
 pub mod grouping;
 pub mod heuristic;
+pub mod oracle;
 mod random;
 mod threaded;
 
