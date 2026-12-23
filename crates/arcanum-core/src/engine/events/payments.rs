@@ -58,8 +58,24 @@ fn skill_payment_events(
     }
 }
 
+/// Les Blessures que l'usage d'un mana de `color`, sa couleur finale, coûte à `player` (spec #206 :
+/// Mana imposé, Malédiction de mana des autres), juste après le paiement. Un second mana de la même
+/// action peut en redonner une : `with_rival_wounds` la retire.
+fn punishment_events(state: &GameState, player: PlayerId, color: ManaColor) -> Vec<Event> {
+    state
+        .mana_punishments(player, color)
+        .into_iter()
+        .map(|(from, source)| Event::WoundGiven {
+            from,
+            to: player,
+            source,
+            payment: Some(color),
+        })
+        .collect()
+}
+
 /// Les événements qui paient un mana de `color` par `mana`, Invocation et Polarisation comprises
-/// (spec 058).
+/// (spec 058), puis les Blessures que cet usage coûte (spec #206).
 pub(in crate::engine) fn payment_events(
     state: &GameState,
     p: &PlayerState,
@@ -68,12 +84,12 @@ pub(in crate::engine) fn payment_events(
     color: BasicColor,
     inventory: &mut Inventory,
 ) -> Result<Vec<Event>, ActionError> {
-    match skill_payment_events(player, mana, inventory) {
-        Some(events) => events,
-        None => Ok(vec![payment_event(
-            state, p, player, mana, color, inventory,
-        )?]),
-    }
+    let mut events = match skill_payment_events(player, mana, inventory) {
+        Some(events) => events?,
+        None => vec![payment_event(state, p, player, mana, color, inventory)?],
+    };
+    events.extend(punishment_events(state, player, ManaColor::Basic(color)));
+    Ok(events)
 }
 
 /// Les événements qui paient un mana noir par `payment`, Invocation et or polarisé compris
@@ -84,10 +100,12 @@ pub(super) fn black_payment_events(
     payment: ManaPayment,
 ) -> Result<Vec<Event>, ActionError> {
     let mut inventory = Inventory::default();
-    match skill_payment_events(player, payment, &mut inventory) {
-        Some(events) => events,
-        None => Ok(vec![black_payment_event(state, player, payment)?]),
-    }
+    let mut events = match skill_payment_events(player, payment, &mut inventory) {
+        Some(events) => events?,
+        None => vec![black_payment_event(state, player, payment)?],
+    };
+    events.extend(punishment_events(state, player, ManaColor::Black));
+    Ok(events)
 }
 
 /// L'événement qui paie un mana de `color` par `mana` (MKUE p. 5, « Using mana » ; spec 025) ;
@@ -280,9 +298,24 @@ pub(in crate::engine) fn skill_target_events(
         events.extend(ruin_reveal(state, to));
         events.extend(reveals_next_to(state, reveal_time(state, player), to, &[]));
     }
-    // Texte de Surcharge de mana : un jeton de la couleur, pas forcément dépensé (S5).
-    if let (Effect::ManaOverload, Some(SkillTarget::Color(color))) = (effect, target) {
+    // Texte de Surcharge de mana : un jeton de la couleur, pas forcément dépensé (S5) ; de Mana
+    // imposé aussi (spec #206).
+    if let (Effect::ManaOverload | Effect::ManaExploit, Some(SkillTarget::Color(color))) =
+        (effect, target)
+    {
         events.push(Event::ManaTokenGained { player, color });
+    }
+    // Texte du Rituel de souffrance (spec #206) : une Blessure au héros visé, et les siennes, dont
+    // celle-là, à la pile.
+    if let (Effect::GiveWound { thrown }, Some(SkillTarget::Player(to))) = (effect, target) {
+        let from = WoundPile::Hand;
+        events.extend((0..=thrown).map(|_| Event::WoundThrownAway { player, from }));
+        events.push(Event::WoundGiven {
+            from: player,
+            to,
+            source: crate::RivalSource::Skill(Skill::HealingRitual),
+            payment: None,
+        });
     }
     // Texte de Botte secrète : Armure −1 par résistance, comptées maintenant.
     if let (Effect::ResistanceBreak, Some(SkillTarget::Enemy(enemy))) = (effect, target)

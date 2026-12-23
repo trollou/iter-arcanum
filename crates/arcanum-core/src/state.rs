@@ -801,14 +801,66 @@ impl GameState {
 
     /// Spec #206 : les Malédictions de mana des autres, publiques.
     pub fn curses(&self, player: PlayerId) -> Vec<crate::ManaCurseView> {
-        let _ = player;
-        Vec::new()
+        self.rivals_of(player)
+            .flat_map(|(owner, rival)| {
+                rival
+                    .modifiers
+                    .iter()
+                    .filter_map(move |modifier| match modifier.kind {
+                        crate::ModifierKind::ManaCurse(color) => {
+                            Some(crate::ManaCurseView { owner, color })
+                        }
+                        _ => None,
+                    })
+            })
+            .collect()
     }
 
     /// Spec #206 : les Blessures que prendrait maintenant `player` en utilisant un mana de `color`.
     pub fn payment_wounds(&self, player: PlayerId, color: ManaColor) -> usize {
-        let _ = (player, color);
-        0
+        self.mana_punishments(player, color).len()
+    }
+
+    /// Spec #206 : les effets des autres qui blessent `player` s'il utilise maintenant un mana de
+    /// `color` (la couleur finale, jamais l'or) : Mana imposé d'une autre couleur, une fois par
+    /// couleur ; Malédiction de mana de cette couleur, une fois par tour. Rien en défense partielle,
+    /// qui n'est pas le tour du défenseur (Compendium, *Skill Tokens* S6).
+    pub(crate) fn mana_punishments(
+        &self,
+        player: PlayerId,
+        color: ManaColor,
+    ) -> Vec<(PlayerId, crate::RivalSource)> {
+        let Some(p) = self.player(player) else {
+            return Vec::new();
+        };
+        if color == ManaColor::Gold || self.partial_defender(player) {
+            return Vec::new();
+        }
+        let mut punishments = Vec::new();
+        for (owner, rival) in self.rivals_of(player) {
+            let exploited = rival.center_advantages.iter().any(|advantage| {
+                advantage.skill == crate::Skill::ManaExploit
+                    && advantage.color.is_some_and(|chosen| chosen != color)
+            });
+            if exploited && !p.exploited.contains(&(owner, color)) {
+                let source = crate::RivalSource::Skill(crate::Skill::ManaExploit);
+                punishments.push((owner, source));
+            }
+            let curse = rival.modifiers.iter().find_map(|modifier| {
+                match (modifier.kind, modifier.source) {
+                    (crate::ModifierKind::ManaCurse(cursed), crate::ModifierSource::Card(card))
+                        if ManaColor::Basic(cursed) == color =>
+                    {
+                        Some(crate::RivalSource::Card(card))
+                    }
+                    _ => None,
+                }
+            });
+            if let Some(source) = curse.filter(|_| !p.cursed.contains(&owner)) {
+                punishments.push((owner, source));
+            }
+        }
+        punishments
     }
 
     /// Source : couleur de chaque dé, dans l'ordre du lancer ; publique.
@@ -830,7 +882,42 @@ impl GameState {
     /// Nombre de dés que le joueur peut prendre ce tour : un, plus les dés de plus (spec 025) ;
     /// public.
     pub fn dice_limit(&self, player: PlayerId) -> usize {
-        DICE_PER_TURN + self.player(player).map_or(0, |p| usize::from(p.extra_dice))
+        self.player(player)
+            .map_or(DICE_PER_TURN, |p| self.dice_limit_of(p))
+    }
+
+    /// `dice_limit` d'un état provisoire de paiement. Spec #206 (Compendium, *Source Freeze* S1) :
+    /// la Source gelée d'un autre retire le dé du tour, pas les dés de plus.
+    pub(crate) fn dice_limit_of(&self, p: &PlayerState) -> usize {
+        let freezes = |q: &PlayerState| {
+            q.center_advantages
+                .iter()
+                .any(|advantage| advantage.skill == crate::Skill::SourceFreeze)
+        };
+        let usual = if !freezes(p) && self.players.iter().any(freezes) {
+            0
+        } else {
+            DICE_PER_TURN
+        };
+        usual + usize::from(p.extra_dice)
+    }
+
+    /// Spec #206 : la compétence compétitive `skill` d'un autre joueur que `player` est au centre.
+    fn rival_center_skill(&self, player: PlayerId, skill: crate::Skill) -> bool {
+        self.rivals_of(player).any(|(_, rival)| {
+            rival
+                .center_advantages
+                .iter()
+                .any(|advantage| advantage.skill == skill)
+        })
+    }
+
+    /// Les autres joueurs, dans l'ordre des numéros.
+    fn rivals_of(&self, player: PlayerId) -> impl Iterator<Item = (PlayerId, &PlayerState)> {
+        (0u8..)
+            .map(PlayerId)
+            .zip(&self.players)
+            .filter(move |&(id, _)| id != player)
     }
 
     /// Dés mis sur une couleur ce tour : leur position dans la Source ; publics (spec 025).
@@ -857,7 +944,10 @@ impl GameState {
     /// Les règles de déplacement du joueur : le moment de la journée et ses modificateurs de terrain
     /// (spec 052).
     pub fn move_rules(&self, player: PlayerId) -> MoveRules {
-        MoveRules::new(self.time_of_day, self.modifiers(player))
+        MoveRules {
+            raised: self.rival_center_skill(player, crate::Skill::PrayerOfWeather),
+            ..MoveRules::new(self.time_of_day, self.modifiers(player))
+        }
     }
 
     /// Effets en cours du joueur, dans l'ordre où ils ont été posés ; publics (spec 052).

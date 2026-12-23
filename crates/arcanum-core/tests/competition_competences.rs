@@ -482,7 +482,12 @@ fn prayer_of_weather_applies_after_other_changes() {
 fn flights_and_explorations(state: &GameState, player: PlayerId) -> Vec<Action> {
     let state = owning(state, player, Skill::Flight);
     let mut actions = Vec::new();
-    for hex in [Hex::new(1, 0), Hex::new(1, -1), Hex::new(0, -1)] {
+    let hexes: Vec<Hex> = state
+        .map()
+        .tiles()
+        .flat_map(|(position, _)| position.hexes())
+        .collect();
+    for hex in hexes {
         let mut state = placed(&state, player, hex);
         let marches = [basic(BasicAction::March, 1), basic(BasicAction::March, 2)];
         state = with_hand(&state, player, &marches);
@@ -694,14 +699,19 @@ fn mana_exploit_covers_every_payment() {
     // Une offrande : trois manas de la même couleur, une Blessure.
     let altar = Hex::new(1, 0);
     let state = placed(&state, B, altar);
-    let offering = apply(
-        with_hand(&state, B, &[stamina()]),
-        &Event::RuinTokenPlaced {
-            token: RuinToken::BlueAltar,
-            hex: altar,
-            face_up: true,
-        },
-    );
+    let mut offering = with_hand(&state, B, &[stamina()]);
+    // Les jetons de la pile se posent l'un sur l'autre jusqu'à l'autel bleu.
+    while offering.ruins().get(&altar).map(|placed| placed.token) != Some(RuinToken::BlueAltar) {
+        let token = offering.ruin_pile()[0];
+        offering = apply(
+            offering,
+            &Event::RuinTokenPlaced {
+                token,
+                hex: altar,
+                face_up: true,
+            },
+        );
+    }
     let tribute = legal(&offering)
         .into_iter()
         .find(|action| matches!(action, Action::PayAltarTribute { .. }));
@@ -978,13 +988,16 @@ fn effects_in_place_survive_the_announcement() {
 // L11 — Compendium, *Skill Tokens* S4.
 #[test]
 fn center_skill_of_a_last_turn_returns_with_the_round() {
-    // B a annoncé ; A finit son dernier tour de la manche, sa compétence au centre.
-    let state = announced(&exploiting(&day(2), RED), B);
-    let (events, state) = pass_events(&state);
-    assert!(
-        events
-            .iter()
-            .any(|e| matches!(e, Event::RoundStarted { .. }))
+    // La manche finit sans autre tour de A.
+    let state = after(
+        &pass(&exploiting(&day(2), RED)),
+        &[
+            Event::RoundEnded { round: 1 },
+            Event::RoundStarted {
+                round: 2,
+                time_of_day: arcanum_core::TimeOfDay::Night,
+            },
+        ],
     );
     assert!(state.center_advantages(A).is_empty());
     assert_eq!(

@@ -12,6 +12,11 @@ pub(in crate::engine) fn multiplayer_decider(state: &GameState) -> Option<Player
             .iter()
             .filter_map(|&id| Some((id, state.player(id)?)))
     };
+    // Spec #206 : la réponse à un sort contre les autres joueurs passe avant tout, combat en cours
+    // compris.
+    if let Some(effect) = &state.rival_effect {
+        return Some(effect.decider());
+    }
     // Spec #198 (D3) : le retrait de tactique, validé par celui qui choisira le premier à la
     // manche suivante, avant la reprise des bannières.
     if !state.team_removal.is_empty() {
@@ -111,20 +116,36 @@ pub(in crate::engine) fn with_turn_order(
 }
 
 /// Spec #267 : en coopératif, ce que le début (ou le passage) du tour d'un joueur rend de ses
-/// compétences encore au centre.
+/// compétences encore au centre. Spec #206 : les compétitives aussi, au début d'un tour
+/// supplémentaire compris (Compendium, *Time Bending* S14) ; Source gelée attend le cristal quand le
+/// tour est joué.
 fn center_returns(state: &GameState, event: &Event) -> Vec<Event> {
-    let (Event::TurnStarted { player, .. }
-    | Event::RoundOrderTokenFlippedBack { player }
-    | Event::TurnForfeited { player }) = event
-    else {
-        return Vec::new();
+    let (player, played) = match event {
+        Event::TurnStarted { player, .. } => (player, true),
+        Event::ExtraTurnStarted { player } if !state.is_cooperative() => (player, true),
+        Event::RoundOrderTokenFlippedBack { player } | Event::TurnForfeited { player } => {
+            (player, false)
+        }
+        _ => return Vec::new(),
     };
-    if !state.is_cooperative() {
-        return Vec::new();
-    }
+    // Au bon moment remet le jeton face visible sans passer de tour.
+    let right_moment = state
+        .player(*player)
+        .and_then(|p| p.tactic.as_ref())
+        .is_some_and(|tactic| tactic.right_moment);
+    let returns = |advantage: &&CenterAdvantage| {
+        state.is_cooperative()
+            || (advantage.skill.definition().competitive
+                && if played {
+                    advantage.skill != Skill::SourceFreeze
+                } else {
+                    !right_moment
+                })
+    };
     state
         .center_advantages(*player)
         .iter()
+        .filter(returns)
         .map(|advantage| Event::CenterSkillReturned {
             player: *player,
             skill: advantage.skill,

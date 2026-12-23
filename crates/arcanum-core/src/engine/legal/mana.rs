@@ -124,7 +124,7 @@ pub(super) fn black_payments(state: &GameState, p: &PlayerState) -> Vec<ManaPaym
         return Vec::new();
     }
     let mut payments = Vec::new();
-    if p.dice_taken.len() < DICE_PER_TURN + usize::from(p.extra_dice) && !p.source_dice_forbidden {
+    if p.dice_taken.len() < state.dice_limit_of(p) && !p.source_dice_forbidden {
         payments.extend(
             (0u8..)
                 .zip(&state.source)
@@ -186,7 +186,7 @@ pub(super) fn mana_payments(
     let mut payments = Vec::new();
     // Spec 025 : les dés de plus relèvent la limite ; un dé mis sur une couleur ne paie rien ;
     // spec 058 : plus aucun après Magie inutile à +3.
-    if p.dice_taken.len() < DICE_PER_TURN + usize::from(p.extra_dice) && !p.source_dice_forbidden {
+    if p.dice_taken.len() < state.dice_limit_of(p) && !p.source_dice_forbidden {
         // Attraction de mana : un dé noir pris vaut toute couleur, même de jour (Q3, L4).
         let black_taken = p
             .dice_taken
@@ -293,8 +293,7 @@ pub(super) fn polarized_payments(
         ManaColor::Black if !day => vec![ManaColor::Gold],
         _ => Vec::new(),
     };
-    let dice_open =
-        p.dice_taken.len() < DICE_PER_TURN + usize::from(p.extra_dice) && !p.source_dice_forbidden;
+    let dice_open = p.dice_taken.len() < state.dice_limit_of(p) && !p.source_dice_forbidden;
     let mut payments = Vec::new();
     for from in froms {
         let mut sources = Vec::new();

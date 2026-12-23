@@ -840,10 +840,32 @@ impl Scenario {
     ///
     /// Spec #193 (MKUE p. 19, *Map*) : les conquêtes à plusieurs, une tuile royaume de cité par
     /// joueur, une sans cité de moins ; en coin standard à 2 et 3, ouvert à 4.
+    ///
+    /// Spec #206 : les interactions, et les sorts qui vont avec, seulement en compétition ; le solo
+    /// et les coopérations gardent leurs sorts.
     pub fn for_players(self, players: usize) -> Scenario {
         if players <= 1 || !self.players().allows_several() {
-            return self;
+            return Scenario {
+                interactions: false,
+                ..self
+            };
         }
+        let sized = self.sized_for(players);
+        if sized.team {
+            return sized;
+        }
+        Scenario {
+            spells: if sized.interactions {
+                SpellSet::All
+            } else {
+                SpellSet::WithoutCompetitive
+            },
+            ..sized
+        }
+    }
+
+    /// `for_players`, la taille de la partie seule : plateau de jeu, manches, fantôme.
+    fn sized_for(self, players: usize) -> Scenario {
         let countryside = |two: u8, three: u8, four: u8| match players {
             2 => two,
             3 => three,

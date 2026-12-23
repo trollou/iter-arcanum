@@ -3,9 +3,9 @@
 
 use arcanum_core::{
     Action, ActionError, AdvancedAction, Artifact, BasicAction, BasicColor, CardId, CardPlay,
-    CastTargets, CommonCard, DeedCard, Event, GameRngs, GameState, ManaColor, ManaPayment,
-    ModifierKind, Offer, PlayerId, RivalEffect, RivalSource, RivalStage, ShownHand, Spell,
-    TurnFact, Unit, UnitCard, apply, decide, legal_actions, view,
+    CastTargets, CommonCard, CommonDeck, DeedCard, Event, GameRngs, GameState, ManaColor,
+    ManaPayment, ModifierKind, Offer, PlayerId, RivalEffect, RivalSource, RivalStage, ShownHand,
+    Spell, TurnFact, Unit, UnitCard, apply, decide, legal_actions, view,
 };
 
 mod rivaux;
@@ -641,14 +641,18 @@ fn mind_read_cast_from_the_offer_reads_minds_too() {
     let state = with_hand(&day(2), A, &[talent, white]);
     let state = with_hand(&state, B, &[stamina(), march()]);
     let card = CommonCard::Deed(spell(Spell::MindRead));
-    let state = tokens(&state, A, &[BLUE, WHITE]);
-    let state = apply(
-        state,
-        &Event::OfferCardDealt {
-            offer: Offer::Spells,
-            card,
-        },
-    );
+    let mut state = tokens(&state, A, &[BLUE, WHITE]);
+    // La pioche de sorts passe dans l'offre jusqu'à Lecture d'esprit.
+    while !state.offer(Offer::Spells).contains(&card) {
+        let card = state.common_deck(CommonDeck::Spells)[0];
+        state = apply(
+            state,
+            &Event::OfferCardDealt {
+                offer: Offer::Spells,
+                card,
+            },
+        );
+    }
     let talent_play = plays(&state, talent, false)
         .into_iter()
         .chain(plays(&state, talent, true))

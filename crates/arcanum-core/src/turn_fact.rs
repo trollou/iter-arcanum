@@ -129,6 +129,13 @@ fn combat_fact(event: &Event) -> Option<(&PlayerId, TurnFact)> {
                 count: wounds.len(),
             },
         ),
+        // Spec #206 : la Blessure de son propre paiement ; sinon, celle que l'auteur donne.
+        Event::WoundGiven {
+            to,
+            payment: Some(_),
+            ..
+        } => (to, TurnFact::WoundsTaken { count: 1 }),
+        Event::WoundGiven { from, to, .. } => (from, TurnFact::WoundGiven { player: *to }),
         Event::WoundsHealed { player, wounds } => (
             player,
             TurnFact::WoundsHealed {
@@ -153,6 +160,32 @@ fn gain_fact(event: &Event) -> Option<(&PlayerId, TurnFact)> {
         Event::CrystalGained { player, color } => {
             (player, TurnFact::CrystalGained { color: *color })
         }
+        // Spec #206 : ce que le joueur fait aux autres.
+        Event::CrystalLost {
+            by, player, color, ..
+        } => (
+            by,
+            TurnFact::CrystalLost {
+                player: *player,
+                color: *color,
+            },
+        ),
+        Event::CardDiscardedByOther {
+            by, player, card, ..
+        } => (
+            by,
+            TurnFact::CardDiscarded {
+                player: *player,
+                card: *card,
+            },
+        ),
+        Event::CardStolen { from, to, card, .. } => (
+            to,
+            TurnFact::CardStolen {
+                player: *from,
+                card: *card,
+            },
+        ),
         Event::CrystalsReturned { player, colors } => (
             player,
             TurnFact::CrystalsReturned {
@@ -216,6 +249,15 @@ fn unit_fact(event: &Event) -> Option<(&PlayerId, TurnFact)> {
             (player, TurnFact::UnitLost { unit: *unit })
         }
         Event::UnitWounded { player, unit, .. } => (player, TurnFact::UnitWounded { unit: *unit }),
+        Event::UnitSpentByOther {
+            by, owner, unit, ..
+        } => (
+            by,
+            TurnFact::UnitSpent {
+                player: *owner,
+                unit: *unit,
+            },
+        ),
         Event::UnitHealed { player, unit, .. } => (player, TurnFact::UnitHealed { unit: *unit }),
         _ => return None,
     })

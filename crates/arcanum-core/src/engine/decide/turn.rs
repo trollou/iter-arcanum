@@ -16,6 +16,8 @@ pub(super) fn turn_actions(
             let announced = Event::EndOfRoundAnnounced { player };
             let after = apply(state.clone(), &announced);
             let mut events = vec![announced];
+            // Spec #206 : l'annonce tient lieu de tour ; Source gelée sans cristal à prendre revient.
+            events.extend(frozen_source_return(state, player));
             events.extend(next_turn(&after, player, state.turn + 1));
             Ok(events)
         }
@@ -162,12 +164,17 @@ fn decide_end_turn(
     events.extend(
         p.center_advantages
             .iter()
-            .filter(|advantage| advantage.active && !state.is_cooperative())
+            .filter(|advantage| {
+                advantage.active
+                    && !state.is_cooperative()
+                    && !advantage.skill.definition().competitive
+            })
             .map(|advantage| Event::CenterSkillReturned {
                 player,
                 skill: advantage.skill,
             }),
     );
+    events.extend(frozen_source_return(state, player));
     events.push(Event::TurnEnded { player });
     // MKUE p. 11, 4.b : bénéfice de la case, après le nettoyage (3) et avant la
     // pioche (7) ; rien si la couleur est déjà pleine.
@@ -198,6 +205,17 @@ fn decide_end_turn(
     let after = events.iter().fold(state.clone(), apply);
     events.extend(turn_end_rewards(&after, player, discard, rngs));
     Ok(events)
+}
+
+/// Spec #206 : au tour suivant du propriétaire, joué, Source gelée revient au plus tard à la fin, sans
+/// cristal (les autres compétitives sont revenues à son début).
+fn frozen_source_return(state: &GameState, player: PlayerId) -> Option<Event> {
+    let skill = Skill::SourceFreeze;
+    let waiting = state
+        .center_advantages(player)
+        .iter()
+        .any(|advantage| advantage.skill == skill && advantage.active);
+    (waiting && state.active == player).then_some(Event::CenterSkillReturned { player, skill })
 }
 
 /// Les Blessures reçues ce tour et jetées au début de la fin du tour.

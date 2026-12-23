@@ -119,8 +119,9 @@ fn pending_mind_read_survives_a_save() {
             },
         },
     ];
+    let decision = log.entries().last().map_or(0, |entry| entry.decision);
     for event in events {
-        log.push(0, event);
+        log.push(decision, event);
     }
     let posed = GameRunner::resume(log, original.rng_positions(), seats()).expect("reprise");
     assert_eq!(

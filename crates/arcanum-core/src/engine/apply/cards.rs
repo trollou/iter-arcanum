@@ -257,6 +257,15 @@ fn apply_card_played(
         .and_then(|die| state.source.get(usize::from(die)))
         .copied();
     let time_of_day = state.time_of_day;
+    // Spec #206 : Malédiction de mana, l'effet renforcé de Puits de mana, contre les autres joueurs.
+    let curse = match (effect, play, claimed_color) {
+        (
+            Effect::ClaimDie { .. },
+            CardPlay::Cast { black: Some(_), .. },
+            Some(ManaColor::Basic(color)),
+        ) if state.interactions_open() => Some(color),
+        _ => None,
+    };
     // Spec 054 : un sort lancé depuis l'offre y reste, ni en main ni dans la zone de jeu ;
     // il retire le modificateur de Don pour la magie.
     let from_offer = matches!(
@@ -294,6 +303,11 @@ fn apply_card_played(
             p.play_area.push(played);
         }
         apply_played_effect(p, card, play, effect, claimed_color, time_of_day);
+        p.modifiers.extend(curse.map(|color| Modifier {
+            kind: ModifierKind::ManaCurse(color),
+            source: ModifierSource::Card(*card),
+            duration: ModifierDuration::Round,
+        }));
     }
 }
 

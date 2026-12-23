@@ -54,7 +54,7 @@ pub(crate) fn decide_unchecked(
         events.extend(decide(&opened, player, action, rngs)?);
         return Ok(events);
     }
-    let events = theme_events(state, player, action, rngs)?;
+    let events = with_rival_wounds(state, theme_events(state, player, action, rngs)?);
     let events = with_duel_unit_effects(state, player, action, events);
     // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
     // commencer le tour suivant.

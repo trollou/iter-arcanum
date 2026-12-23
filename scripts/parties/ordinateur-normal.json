@@ -24,7 +24,7 @@
     "enemy_pile/red": "2",
     "enemy_pile/white": "1",
     "common_deck/advanced_actions": "3",
-    "common_deck/spells": "4",
+    "common_deck/spells": "2",
     "common_deck/artifacts": "2",
     "common_deck/regular_units": "4",
     "ruin_pile": "2",
@@ -66,7 +66,8 @@
               "blitz": "None",
               "player_combat": false,
               "team": false,
-              "cooperative_assault": false
+              "cooperative_assault": false,
+              "interactions": false
             },
             "heroes": [
               "Arythea",
@@ -1073,7 +1074,7 @@
             {
               "Deed": {
                 "card": {
-                  "Spell": "EnergyFlow"
+                  "Spell": "WingsOfWind"
                 },
                 "copy": 1
               }
@@ -1121,7 +1122,7 @@
             {
               "Deed": {
                 "card": {
-                  "Spell": "ManaMeltdown"
+                  "Spell": "Tremor"
                 },
                 "copy": 1
               }
@@ -1137,7 +1138,7 @@
             {
               "Deed": {
                 "card": {
-                  "Spell": "MindRead"
+                  "Spell": "Fireball"
                 },
                 "copy": 1
               }
@@ -1169,7 +1170,7 @@
             {
               "Deed": {
                 "card": {
-                  "Spell": "ManaClaim"
+                  "Spell": "Whirlwind"
                 },
                 "copy": 1
               }
@@ -1194,38 +1195,6 @@
               "Deed": {
                 "card": {
                   "Spell": "Demolish"
-                },
-                "copy": 1
-              }
-            },
-            {
-              "Deed": {
-                "card": {
-                  "Spell": "Tremor"
-                },
-                "copy": 1
-              }
-            },
-            {
-              "Deed": {
-                "card": {
-                  "Spell": "Whirlwind"
-                },
-                "copy": 1
-              }
-            },
-            {
-              "Deed": {
-                "card": {
-                  "Spell": "Fireball"
-                },
-                "copy": 1
-              }
-            },
-            {
-              "Deed": {
-                "card": {
-                  "Spell": "WingsOfWind"
                 },
                 "copy": 1
               }
@@ -1558,7 +1527,7 @@
           "card": {
             "Deed": {
               "card": {
-                "Spell": "EnergyFlow"
+                "Spell": "WingsOfWind"
               },
               "copy": 1
             }

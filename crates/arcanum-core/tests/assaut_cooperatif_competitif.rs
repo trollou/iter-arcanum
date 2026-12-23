@@ -327,12 +327,12 @@ fn cooperative_share_suffers_turn_effects() {
     let state = act(&state, propose(&[(LEA, 2), (SAM, 1)]));
     let (_, state) = fight_all(&act(&state, ACCEPT));
     assert_eq!(picker(&state), SAM);
-    let swiftness = arene::card(BasicAction::Swiftness, 1);
+    let mana_draw = arene::card(BasicAction::ManaDraw, 1);
     let white = ManaColor::Basic(BasicColor::White);
     let state = [
         Event::CardDrawn {
             player: SAM,
-            card: swiftness,
+            card: mana_draw,
         },
         Event::ManaTokenGained {
             player: SAM,
@@ -341,14 +341,7 @@ fn cooperative_share_suffers_turn_effects() {
     ]
     .iter()
     .fold(enter(&state), apply);
-    let state = if state
-        .combat(SAM)
-        .is_some_and(|combat| combat.enemies.is_empty())
-    {
-        act(&state, Action::StartCombat)
-    } else {
-        state
-    };
+    let state = act(&state, Action::StartCombat);
     assert_eq!(state.payment_wounds(SAM, green), 1);
     let paid = legal_actions(&state, SAM)
         .into_iter()
@@ -361,10 +354,10 @@ fn cooperative_share_suffers_turn_effects() {
                         mana: ManaPayment::Token,
                         ..
                     },
-                } if *card == swiftness
+                } if *card == mana_draw
             )
         })
-        .unwrap_or_else(|| panic!("Célérité : {:?}", legal_actions(&state, SAM)));
+        .unwrap_or_else(|| panic!("Source de mana : {:?}", legal_actions(&state, SAM)));
     let events = events_of(&state, &paid);
     assert!(events.contains(&Event::WoundGiven {
         from: LEA,

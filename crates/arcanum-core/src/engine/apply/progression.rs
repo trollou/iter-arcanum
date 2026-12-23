@@ -118,6 +118,12 @@ pub(super) fn progression_event(state: &mut GameState, event: &Event) {
         }
         // MKUE p. 4, 2.g : retournée jusqu'à la manche suivante.
         Event::CenterSkillReturned { player, skill } => {
+            // Spec #206 : les couleurs punies par Mana imposé ne valent que pour cet effet.
+            if *skill == Skill::ManaExploit {
+                for p in &mut state.players {
+                    p.exploited.retain(|(owner, _)| owner != player);
+                }
+            }
             if let Some(p) = state.player_mut(*player) {
                 if let Some(owned) = p.skills.iter_mut().find(|owned| owned.skill == *skill) {
                     owned.state = SkillState::Flipped;
@@ -167,6 +173,10 @@ fn apply_skill_used(
         // Texte de Temps calme : tous les terrains −2 ce tour.
         if *effect == Effect::CalmWeather {
             p.modifiers.push(calm_weather(CALM_NOW));
+        }
+        // Texte de Danse de la pluie (spec #206) : tous les terrains −2 ce tour, cités comprises.
+        if *effect == Effect::PrayerOfWeather {
+            p.modifiers.push(prayer_of_weather());
         }
         add_effect_points(p, *effect);
         let effect = with_attack_changes(&p.modifiers, p.combat.as_ref(), *effect);
