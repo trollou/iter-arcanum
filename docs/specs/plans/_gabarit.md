@@ -87,3 +87,9 @@ Un sous-agent qui finit sans ce compte rendu a son travail vérifié dans `git l
 
 Ce qui peut faire dérailler le plan : choix qui se propage, nombre d'actions légales, tests des specs déjà implémentées qui
 changent de sens, CI indisponible.
+
+## Notes de fils et mesures intermédiaires
+
+Ce que chaque fil laisse au suivant : précisions de lecture, écarts signalés, mesures d'étape, réglages essayés et écartés. Un
+sous-titre par fil, en quelques lignes. **Rien de cela ne va dans la spec**, qui ne reçoit que le comportement, les décisions et les
+mesures finales (issue #334, bilan de la spec #201). Un fil lit la spec en entier, et ici seulement les notes utiles à ses étapes.

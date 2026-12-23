@@ -51,6 +51,11 @@ maquette apporte au code** (fonction ou boucle à reprendre, contrôle à refair
 maquette est **supprimée** une fois l'implémentation terminée, par le dernier fil d'implémentation, après la fusion de la PR
 de la spec.
 
+**La spec ne garde que le comportement, les décisions et les mesures finales** (issue #334, bilan de la spec #201 : plus de
+1 400 lignes, relues par chaque fil). Les notes de fils et les mesures intermédiaires (étapes de réglage, essais écartés) vont
+dans le plan (`plans/_gabarit.md`, « Notes de fils et mesures intermédiaires »), créé au besoin pour elles. Un avenant corrige
+le texte en place, au lieu de s'ajouter à la fin.
+
 ## Actions et événements
 
 | Action | Validation (refusée si…) | Événements produits |
@@ -102,6 +107,22 @@ tous les tests trouvés :
 - **C1** — Étant donné …, quand …, alors … (`nom_du_test`) — MKUE p. ?
 - **C2** — …
 
+### Critères mesurés
+
+Pour ce qu'un test ne peut pas vérifier (force d'un ordinateur, temps de réflexion), mesuré par l'arène ou un outil. À supprimer
+si la spec n'en a pas. Règles (issue #334, bilan de la spec #201) :
+
+- **Pour un ordinateur, au moins un critère porte sur le but du scénario** (cités prises en Conquête), pas seulement sur la Gloire
+  ou les victoires : « aucune cité prise » n'est devenu un sujet qu'au troisième avenant de la spec #201.
+- **Chaque critère donne sa taille de série, accordée à la précision du seuil** : l'écart à départager vaut au moins deux fois
+  l'erreur de la série. Pour une moyenne, l'erreur est l'écart type divisé par √n (Gloire, écart type de 10 : 2,2 sur 20 parties,
+  1 sur 100) ; pour un pourcentage p, √(p(1 − p)/n) (6 à 7 points sur 50 parties, 5 au plus sur 100). Entre deux séries
+  indépendantes, l'erreur de la différence est environ 1,4 fois plus grande ; des graines appariées peuvent la réduire.
+- **Des graines sont mises de côté** : le critère nomme celles du réglage et celles, jamais vues pendant le réglage, qui
+  confirment le réglage retenu.
+
+- **A1** — Joueur, scénario, mesure et seuil ; n parties, graines … (réglage) et … (confirmation).
+
 ## Cas limites et refus
 
 - **L1** — …
@@ -113,6 +134,12 @@ Ce que la vue du joueur contient ou non.
 **Tout ce que l'écran affiche se lit dans la vue** (`PlayerView`) : l'écran ne lit ni l'état ni les événements (issue privée 130, bilan
 de la spec 044 : le dé du donjon, dit « dans les événements », a dû être ajouté à la vue pendant le fil écran). Lister ici les champs
 de la vue ajoutés par la spec ; la section Interface renvoie à eux.
+
+**Pour chaque information cachée qu'un ordinateur approche** (tuile non révélée, jeton face cachée, ordre d'une pioche, main d'un
+autre joueur), un cas vérifie que son choix, ou la valeur qu'il donne à un coup, n'en dépend pas : deux états identiques sauf
+l'information cachée donnent le même choix et la même valeur (issue #334, modèle : spec #201 C65,
+`exploration_ignores_the_hidden_tile`). À la rédaction, vérifier qu'aucun cas n'entérine une fuite : dans la spec #201, C3
+laissait l'exploration lire les ennemis de la tuile non révélée.
 
 ## Libellés (i18n)
 
