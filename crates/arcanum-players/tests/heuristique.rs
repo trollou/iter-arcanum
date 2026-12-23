@@ -2,11 +2,11 @@
 //! planificateur, règles).
 
 use arcanum_core::{
-    Action, AdvancedAction, AiLevel, AiSeat, BasicAction, CardId, CardPlay, DeedCard, Event,
-    EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor, Offer,
-    OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator, Skill,
-    SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit, UnitCard,
-    apply, decide, legal_actions, new_game, pending_decision, view,
+    Action, AdvancedAction, AiLevel, AiSeat, BasicAction, BasicColor, CardId, CardPlay, DeedCard,
+    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor,
+    Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator,
+    Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit,
+    UnitCard, apply, decide, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -1655,6 +1655,36 @@ fn moves_capped_per_turn() {
         }
         other => panic!("{other:?}"),
     }
+}
+
+// C47, complété (avenant 3, A6) — La limite de pas vaut aussi dans les suites que le planificateur
+// essaie : avec Chant du vent, des plaines gratuites, il y marchait 400 pas (4,7 s pour un choix).
+#[test]
+fn planned_walks_are_capped() {
+    let song = CardId::new(DeedCard::Advanced(AdvancedAction::SongOfWind), 1);
+    let state = [BasicColor::White, BasicColor::Blue]
+        .into_iter()
+        .map(|color| Event::ManaTokenGained {
+            player: SOLO,
+            color: ManaColor::Basic(color),
+        })
+        .fold(arena(PLAIN_W, &[song], &[]), |state, event| {
+            apply(state, &event)
+        });
+    let cast = legal_actions(&state, SOLO)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::PlayCard { card, play: CardPlay::Strong { .. } } if *card == song)
+        })
+        .expect("Chant du vent renforcé se joue");
+    let state = done(&state, cast);
+    let free = done(&state, Action::MoveHero { to: PLAIN_SW });
+    let free = done(&free, Action::MoveHero { to: PLAIN_W });
+    let simulator = Simulator::new(&free).expect("décision");
+    let mut params = normal();
+    params.planner.max_nodes = 100_000;
+    let result = plan(simulator.root(), &params, &mut rng(1), &[]);
+    assert!(result.nodes < 4_000, "{}", result.nodes);
 }
 
 /// L'action que joue Normal : ses règles, puis le planificateur sans les actions écartées.
