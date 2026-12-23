@@ -2034,6 +2034,21 @@ fn long_night_paused() -> GameState {
     state
 }
 
+/// `hand` en main de `player` à la place de la sienne, `deck` dans sa pioche.
+fn dealt(state: GameState, player: PlayerId, hand: &[CardId], deck: &[CardId]) -> GameState {
+    let mut events: Vec<Event> = state
+        .hand(player)
+        .iter()
+        .map(|&card| Event::CardDiscarded { player, card })
+        .collect();
+    events.push(Event::DeckShuffled {
+        player,
+        order: [hand, deck].concat(),
+    });
+    events.extend(hand.iter().map(|&card| Event::CardDrawn { player, card }));
+    events.iter().fold(state, apply)
+}
+
 /// `player` au niveau 7 : armure 4.
 fn veteran(state: GameState, player: PlayerId) -> GameState {
     (2..=7).fold(state, |state, level| {
@@ -2113,20 +2128,7 @@ fn teammate_at_the_city(hand: &[CardId], deck: &[CardId], defenders: usize) -> G
     let state = take(&state, LEA, Tactic::EarlyBird);
     let state = with_city(state, &vec![EnemyColor::Violet; defenders]);
     let state = placed(&placed(&state, LEA, VILLAGE), SAM, SAM_HEX);
-    let mut events: Vec<Event> = state
-        .hand(LEA)
-        .iter()
-        .map(|&card| Event::CardDiscarded { player: LEA, card })
-        .collect();
-    events.push(Event::DeckShuffled {
-        player: LEA,
-        order: [hand, deck].concat(),
-    });
-    events.extend(
-        hand.iter()
-            .map(|&card| Event::CardDrawn { player: LEA, card }),
-    );
-    veteran(events.iter().fold(state, apply), LEA)
+    veteran(dealt(state, LEA, hand, deck), LEA)
 }
 
 // C75 — MKUE p. 13, 2.d : un équipier est au pied d'une cité et la part de Léa se gagne avec la main
@@ -2169,6 +2171,66 @@ fn hero_joins_a_teammate_at_a_city() {
         state = act(&state, action);
     }
     panic!("le tour de Léa ne finit pas");
+}
+
+// C76 — MKUE p. 13, 3.c : une proposition refusée n'est pas refaite pendant le tour ; deux ordinateurs
+// se la renvoyaient sans fin (Coopération éclair, graine 12).
+#[test]
+fn refused_assault_is_not_proposed_again() {
+    use cooperatif::*;
+    let state = veteran(two(), LEA);
+    let (ruling, legal) = ruling(&state, |v| {
+        v.hand = rages(5);
+        v.cooperative_refusal = Some(SAM);
+    });
+    let proposals: Vec<usize> = (0..legal.len())
+        .filter(|&i| matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
+        .collect();
+    assert!(!proposals.is_empty());
+    assert!(
+        matches!(&ruling, Ruling::Plan { forbidden } if proposals.iter().all(|i| forbidden.contains(i))),
+        "{ruling:?}"
+    );
+}
+
+// C77 — D14 : l'assaut accepté est mené, même avec une main trop faible pour y gagner. Sans cela, Normal
+// jouait toutes ses cartes de côté, puis renonçait la main vide.
+#[test]
+fn accepted_assault_is_carried_out() {
+    use cooperatif::*;
+    let marches: Vec<CardId> = (1..=5).map(|copy| card(BasicAction::March, copy)).collect();
+    let mut state = dealt(accepted_two(), LEA, &marches, &rages(5));
+    for _ in 0..10 {
+        if state.figure(LEA) == Some(CITY) {
+            return;
+        }
+        let action = decided(&state, LEA);
+        assert_ne!(action, Action::GiveUpCooperativeAssault);
+        state = act(&state, action);
+    }
+    panic!("Léa n'entre pas dans la cité");
+}
+
+// C78 — MKUE p. 7, 3.a : entrer dans la cité coûte 2 points de déplacement. La main qui gagne sa part
+// seulement avant de les payer ne propose pas ; avec une Marche de plus, elle propose.
+#[test]
+fn proposal_counts_the_way_in() {
+    use cooperatif::*;
+    let proposes = |hand: Vec<CardId>| {
+        let (ruling, legal) = ruling(&veteran(two(), LEA), |v| v.hand = hand.clone());
+        matches!(ruling, Ruling::Play(i) if matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
+    };
+    for n in 1..9 {
+        eprintln!(
+            "PROBE {n} {} {}",
+            proposes(rages(n)),
+            proposes([rages(n), vec![card(BasicAction::March, 1)]].concat())
+        );
+    }
+    assert!(!proposes(rages(3)));
+    assert!(proposes(
+        [rages(3), vec![card(BasicAction::March, 1)]].concat()
+    ));
 }
 
 // C26 — Le module `heuristic` ne lit jamais l'état de la partie.
