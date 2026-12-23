@@ -11,6 +11,7 @@ mod duel;
 mod mana;
 mod map;
 mod progression;
+mod rivals;
 mod sites;
 mod turn;
 mod units;
@@ -22,6 +23,7 @@ use duel::*;
 use mana::*;
 use map::*;
 use progression::*;
+use rivals::*;
 use sites::*;
 use turn::*;
 use units::*;
@@ -100,6 +102,12 @@ fn theme_events(
         Action::ProposeCooperativeAssault { .. }
         | Action::AnswerCooperativeAssault { .. }
         | Action::GiveUpCooperativeAssault => cooperative_actions(state, player, action, rngs),
+        Action::TakeFrozenCrystal { .. }
+        | Action::TakeLostCrystal { .. }
+        | Action::DiscardForRival { .. }
+        | Action::StealCard { .. }
+        | Action::SpendRivalUnit { .. }
+        | Action::DeclineInteraction => rival_actions(state, player, action),
         Action::AttackPlayer { .. }
         | Action::AttendDuel { .. }
         | Action::DeclareDuelAttack

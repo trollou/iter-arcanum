@@ -27,6 +27,11 @@ use BasicAction::*;
 /// Date des parties préparées : fixe, pour que le fichier ne change pas à chaque génération.
 const SAVED_AT: &str = "2026-01-01T00:00:00+00:00";
 
+/// Une compétence du héros dans une partie en solo : la compétitive n'y est pas (spec #206).
+fn solo_skill(skill: arcanum_core::Skill, hero: arcanum_core::Hero) -> bool {
+    skill.hero() == hero && !skill.definition().competitive
+}
+
 /// La vraie mise en place du bac à sable avec Arythea, graine 0 : la configuration, ses
 /// événements et les positions des générateurs après elle. La suite d'une partie préparée tire
 /// ainsi le même hasard qu'après cette mise en place (spec 038).
@@ -530,7 +535,7 @@ fn skills() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Tovak && !owned.contains(skill))
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Tovak) && !owned.contains(skill))
             .collect(),
     });
     events.extend(owned.map(|skill| Event::SkillGained {
@@ -747,7 +752,7 @@ fn dummy_set_up() -> Event {
         crystals: vec![BasicColor::Green, BasicColor::Green, BasicColor::Blue],
         skills: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Goldyx)
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Goldyx))
             .collect(),
         deck: dummy_deck(arcanum_core::Hero::Goldyx),
     }
@@ -853,7 +858,7 @@ fn dummy_skill() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Tovak)
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Tovak))
             .collect(),
     });
     events.push(dummy_set_up());
@@ -1117,7 +1122,9 @@ fn vitrine_plateau() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Arythea && !owned.contains(skill))
+            .filter(|skill| {
+                solo_skill(*skill, arcanum_core::Hero::Arythea) && !owned.contains(skill)
+            })
             .collect(),
     });
     events.extend(owned.map(|skill| Event::SkillGained {

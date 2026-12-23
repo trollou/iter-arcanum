@@ -112,6 +112,9 @@ pub enum ModifierKind {
     DrawBonus(u8),
     /// Un jeton de cette couleur au début de chaque tour de la manche (Puits de mana, spec 057).
     ManaClaimPerTurn(BasicColor),
+    /// Malédiction de mana (spec #206) : jusqu'à la fin de la manche, un autre joueur qui utilise à
+    /// son tour un mana de cette couleur prend une Blessure, une fois par tour.
+    ManaCurse(BasicColor),
     /// Spec 055 (Amulette du soleil, de nuit) : forêts à 3, mana or utilisable, défenseurs et
     /// ruines révélés comme de jour, pour le tour.
     DayRules,
@@ -158,7 +161,9 @@ impl ModifierKind {
             | ModifierKind::DeferredAttack { .. }
             | ModifierKind::DestroyBlockedEnemy => ModifierDuration::Combat,
             ModifierKind::DrawBonus(_) => ModifierDuration::UntilDraw,
-            ModifierKind::ManaClaimPerTurn(_) => ModifierDuration::Round,
+            ModifierKind::ManaClaimPerTurn(_) | ModifierKind::ManaCurse(_) => {
+                ModifierDuration::Round
+            }
             _ => ModifierDuration::Turn,
         }
     }

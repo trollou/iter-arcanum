@@ -469,6 +469,10 @@ pub(super) fn skill_target_prompt(
                         key = "skill.choose_color";
                         mana_name(*color, catalog)
                     }
+                    Some(SkillTarget::Player(hero)) => catalog.format(
+                        "effect.give_wound",
+                        &[("player", super::players::player_name(view, *hero))],
+                    ),
                     // Les dés se choisissent dans la Source.
                     Some(SkillTarget::Die(_)) => {
                         key = "skill.choose_die";

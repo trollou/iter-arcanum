@@ -462,6 +462,7 @@ fn play_moment<'a>(state: &GameState, p: &'a PlayerState) -> PlayMoment<'a> {
         extra_turn: p.extra_turn,
         unit_offer: unit_offer(state),
         offer_units_fight: unit_offer(state) && !(combat.is_some() && p.units_sit_out()),
+        interactions: false,
     }
 }
 

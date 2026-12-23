@@ -230,6 +230,10 @@ pub(super) fn modifier_text(kind: ModifierKind, catalog: &Catalog) -> String {
         ModifierKind::FamePerUnitAttackOrBlock => {
             catalog.text("modifier.fame_per_unit_attack_or_block")
         }
+        ModifierKind::ManaCurse(color) => catalog.format(
+            "competition.curse",
+            &[("color", &source::color_name(color, catalog))],
+        ),
         ModifierKind::ManaClaimPerTurn(color) => catalog.format(
             "modifier.mana_claim_per_turn",
             &[("color", &source::color_name(color, catalog))],

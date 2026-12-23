@@ -296,6 +296,16 @@ fn setup_events_come_in_order() {
                 Event::CardDiscarded { .. } => "CardDiscarded",
                 Event::HeroMoved { .. } => "HeroMoved",
                 Event::Explored { .. } => "Explored",
+                // Spec #206 : aucun effet contre les autres joueurs à la mise en place.
+                Event::WoundGiven { .. }
+                | Event::CrystalLost { .. }
+                | Event::HandRevealed { .. }
+                | Event::CardDiscardedByOther { .. }
+                | Event::CardStolen { .. }
+                | Event::UnitSpentByOther { .. }
+                | Event::RivalEffectStarted { .. }
+                | Event::LostCrystalTaken { .. }
+                | Event::InteractionDeclined { .. } => "Rivals",
                 Event::TurnEnded { .. } => "TurnEnded",
                 Event::TurnStarted { .. } => "TurnStarted",
                 Event::SourceRolled { .. } => "SourceRolled",

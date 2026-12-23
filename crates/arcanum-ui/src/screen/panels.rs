@@ -2,6 +2,7 @@
 //! section Ici est devenue les boutons du plateau, spec 075), faits du tour, boutons « Offres… »,
 //! « Finir la manche… » et « Finir le tour… ».
 
+use super::players::player_name;
 use arcanum_core::{Feature, Site, TurnFact};
 
 use super::*;
@@ -157,6 +158,42 @@ fn turn_fact_line(fact: &TurnFact, view: &PlayerView, catalog: &Catalog) -> Stri
         TurnFact::EnemyDestroyed { enemy } => catalog.format(
             "turn_fact.enemy_destroyed",
             &[("enemy", &catalog.text(enemy.enemy().label_key()))],
+        ),
+        // Spec #206 : ce que le joueur a fait aux autres.
+        TurnFact::WoundGiven { player } => catalog.format(
+            "turn_fact.wound_given",
+            &[("player", player_name(view, *player))],
+        ),
+        TurnFact::CrystalLost { player, color } => catalog.format(
+            "turn_fact.crystal_lost",
+            &[
+                ("player", player_name(view, *player)),
+                ("color", &color_name(*color, catalog)),
+            ],
+        ),
+        TurnFact::CardDiscarded { player, card } => catalog.format(
+            "turn_fact.card_discarded",
+            &[
+                ("player", player_name(view, *player)),
+                ("card", &card_name(*card, catalog)),
+            ],
+        ),
+        TurnFact::CardStolen { player, card } => catalog.format(
+            "turn_fact.card_stolen",
+            &[
+                ("player", player_name(view, *player)),
+                ("card", &card_name(*card, catalog)),
+            ],
+        ),
+        TurnFact::UnitSpent {
+            player,
+            unit: spent,
+        } => catalog.format(
+            "turn_fact.unit_spent",
+            &[
+                ("player", player_name(view, *player)),
+                ("unit", &catalog.text(spent.unit.label_key())),
+            ],
         ),
         // Montré par la zone de jeu, filtré par `turn_fact_lines`.
         TurnFact::SpellCastFromOffer { .. } => String::new(),

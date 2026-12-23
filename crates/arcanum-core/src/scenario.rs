@@ -393,6 +393,10 @@ pub struct Scenario {
     /// absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     cooperative_assault: bool,
+    /// Spec #206 : compétences et sorts contre les autres joueurs (option de la nouvelle partie) ;
+    /// absent d'une sauvegarde d'avant, non.
+    #[serde(default)]
+    interactions: bool,
 }
 
 fn yes() -> bool {
@@ -470,6 +474,7 @@ impl Scenario {
             player_combat: false,
             team: false,
             cooperative_assault: false,
+            interactions: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -508,6 +513,7 @@ impl Scenario {
             player_combat: false,
             team: false,
             cooperative_assault: false,
+            interactions: false,
         }
     }
 
@@ -576,6 +582,7 @@ impl Scenario {
             player_combat: false,
             team: false,
             cooperative_assault: false,
+            interactions: false,
         }
     }
 
@@ -673,6 +680,7 @@ impl Scenario {
             player_combat: false,
             team: true,
             cooperative_assault: false,
+            interactions: false,
             ..Scenario::solo_conquest()
         }
     }
@@ -716,6 +724,21 @@ impl Scenario {
             cooperative_assault: true,
             ..self
         }
+    }
+
+    /// Spec #206 : le même scénario avec les compétences et les sorts contre les autres joueurs
+    /// (MKUE p. 16, sans les variantes *No Interactive Skills* et *No Interactive Spells*). Sans
+    /// effet en équipe ; `for_players` le retire en solo.
+    pub fn with_interactions(self) -> Scenario {
+        Scenario {
+            interactions: !self.team,
+            ..self
+        }
+    }
+
+    /// Spec #206 : les compétences et les sorts contre les autres joueurs sont permis.
+    pub fn interactions(&self) -> bool {
+        self.interactions
     }
 
     /// Spec 064 (Q3) : le joueur fantôme peut être retiré à la nouvelle partie.

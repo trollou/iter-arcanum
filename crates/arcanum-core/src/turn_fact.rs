@@ -63,6 +63,16 @@ pub enum TurnFact {
     /// Dé de mana lancé par un artefact (`ArtifactDieRolled`, spec 055) : la zone de jeu de l'écran
     /// montre les faces lancées.
     ArtifactDieRolled { card: CardId, color: ManaColor },
+    /// Blessure donnée à un autre joueur (`WoundGiven`, spec #206).
+    WoundGiven { player: PlayerId },
+    /// Cristal qu'il fait perdre à un autre (`CrystalLost`, spec #206).
+    CrystalLost { player: PlayerId, color: BasicColor },
+    /// Carte qu'il fait défausser à un autre (`CardDiscardedByOther`, spec #206).
+    CardDiscarded { player: PlayerId, card: CardId },
+    /// Carte volée à un autre (`CardStolen`, spec #206).
+    CardStolen { player: PlayerId, card: CardId },
+    /// Unité d'un autre qu'il épuise (`UnitSpentByOther`, spec #206).
+    UnitSpent { player: PlayerId, unit: UnitCard },
 }
 
 /// Le fait du tour que donne cet événement, et le joueur à qui il revient ; `None` pour les

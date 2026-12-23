@@ -709,6 +709,13 @@ enum EffectText {
     ResistanceBreak,
     SourceOpening,
     CalmWeather,
+    /// Rituel de souffrance (spec #206).
+    GiveWound {
+        thrown: u8,
+    },
+    SourceFreeze,
+    PrayerOfWeather,
+    ManaExploit,
     ManaOverload,
     CancelAttacks(u8),
     ReadyAllUnits,
@@ -896,6 +903,10 @@ impl EffectText {
             EffectText::ResistanceBreak => Effect::ResistanceBreak,
             EffectText::SourceOpening => Effect::SourceOpening,
             EffectText::CalmWeather => Effect::CalmWeather,
+            EffectText::GiveWound { thrown } => Effect::GiveWound { thrown },
+            EffectText::SourceFreeze => Effect::SourceFreeze,
+            EffectText::PrayerOfWeather => Effect::PrayerOfWeather,
+            EffectText::ManaExploit => Effect::ManaExploit,
             EffectText::ManaOverload => Effect::ManaOverload,
             EffectText::CancelAttacks(count) => Effect::CancelAttacks(count),
             EffectText::ReadyAllUnits => Effect::ReadyAllUnits,
@@ -1595,6 +1606,8 @@ struct SkillEntry {
     #[serde(default)]
     cooperative: bool,
     #[serde(default)]
+    competitive: bool,
+    #[serde(default)]
     out_of_combat: bool,
     effect: SkillEffectEntry,
 }
@@ -1617,8 +1630,8 @@ enum SkillEffectEntry {
     Unsupported,
 }
 
-/// Chaque compétence a une définition, avec au moins une option si elle est codée ; dix par héros,
-/// dont une coopérative (MKUE p. 3 ; Compendium, *Skill Tokens* S5).
+/// Chaque compétence a une définition, avec au moins une option si elle est codée ; onze par
+/// héros, dont une coopérative et une compétitive (MKUE p. 3 ; Compendium, *Skill Tokens* S5).
 fn validate_skills(
     entries: Entries<Skill, SkillEntry>,
 ) -> Result<BTreeMap<Skill, SkillDefinition>, ContentError> {
@@ -1664,6 +1677,7 @@ fn validate_skills(
                 hero: entry.hero,
                 usage: entry.usage,
                 cooperative: entry.cooperative,
+                competitive: entry.competitive,
                 out_of_combat: entry.out_of_combat,
                 effect,
             },
@@ -1678,7 +1692,11 @@ fn validate_skills(
             .iter()
             .filter(|definition| definition.cooperative)
             .count();
-        if own.len() != 10 || cooperative != 1 {
+        let competitive = own
+            .iter()
+            .filter(|definition| definition.competitive && !definition.cooperative)
+            .count();
+        if own.len() != 11 || cooperative != 1 || competitive != 1 {
             return Err(ContentError::InvalidSkills { hero });
         }
     }

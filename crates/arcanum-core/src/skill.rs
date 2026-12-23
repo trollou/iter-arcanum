@@ -8,8 +8,8 @@ use crate::{
     TimeOfDay,
 };
 
-/// Les compétences du solo (MKUE p. 3 ; Compendium, *Skill Tokens* S5) : dix par héros, la
-/// coopérative gardée, la compétitive retirée.
+/// Les compétences (MKUE p. 3 ; Compendium, *Skill Tokens* S5) : onze par héros, dont une
+/// coopérative (solo et coopération) et une compétitive (spec #206).
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize, serde::Serialize,
 )]
@@ -25,6 +25,7 @@ pub enum Skill {
     Invocation,
     Polarization,
     RitualOfPain,
+    HealingRitual,
     // Goldyx.
     FreezingPower,
     PotionMaking,
@@ -36,6 +37,7 @@ pub enum Skill {
     Flight,
     UniversalPower,
     SourceOpening,
+    SourceFreeze,
     // Norowas.
     DaySharpshooting,
     BrightNegotiation,
@@ -47,6 +49,7 @@ pub enum Skill {
     Leadership,
     BondsOfLoyalty,
     CalmingTheWeather,
+    PrayerOfWeather,
     // Tovak.
     DoubleTime,
     NightSharpshooting,
@@ -58,10 +61,11 @@ pub enum Skill {
     IDontGiveADamn,
     WhoNeedsMagic,
     ManaOverload,
+    ManaExploit,
 }
 
 impl Skill {
-    pub const ALL: [Skill; 40] = [
+    pub const ALL: [Skill; 44] = [
         Skill::DarkPaths,
         Skill::BurningPower,
         Skill::HotSwordsmanship,
@@ -72,6 +76,7 @@ impl Skill {
         Skill::Invocation,
         Skill::Polarization,
         Skill::RitualOfPain,
+        Skill::HealingRitual,
         Skill::FreezingPower,
         Skill::PotionMaking,
         Skill::WhiteCrystalCraft,
@@ -82,6 +87,7 @@ impl Skill {
         Skill::Flight,
         Skill::UniversalPower,
         Skill::SourceOpening,
+        Skill::SourceFreeze,
         Skill::DaySharpshooting,
         Skill::BrightNegotiation,
         Skill::Inspiration,
@@ -92,6 +98,7 @@ impl Skill {
         Skill::Leadership,
         Skill::BondsOfLoyalty,
         Skill::CalmingTheWeather,
+        Skill::PrayerOfWeather,
         Skill::DoubleTime,
         Skill::NightSharpshooting,
         Skill::ColdSwordsmanship,
@@ -102,6 +109,7 @@ impl Skill {
         Skill::IDontGiveADamn,
         Skill::WhoNeedsMagic,
         Skill::ManaOverload,
+        Skill::ManaExploit,
     ];
 
     /// La définition lue dans `content/skills.ron`.
@@ -139,6 +147,7 @@ impl Skill {
             Skill::Invocation => "invocation",
             Skill::Polarization => "polarization",
             Skill::RitualOfPain => "ritual_of_pain",
+            Skill::HealingRitual => "healing_ritual",
             Skill::FreezingPower => "freezing_power",
             Skill::PotionMaking => "potion_making",
             Skill::WhiteCrystalCraft => "white_crystal_craft",
@@ -149,6 +158,7 @@ impl Skill {
             Skill::Flight => "flight",
             Skill::UniversalPower => "universal_power",
             Skill::SourceOpening => "source_opening",
+            Skill::SourceFreeze => "source_freeze",
             Skill::DaySharpshooting => "day_sharpshooting",
             Skill::BrightNegotiation => "bright_negotiation",
             Skill::Inspiration => "inspiration",
@@ -159,6 +169,7 @@ impl Skill {
             Skill::Leadership => "leadership",
             Skill::BondsOfLoyalty => "bonds_of_loyalty",
             Skill::CalmingTheWeather => "calming_the_weather",
+            Skill::PrayerOfWeather => "prayer_of_weather",
             Skill::DoubleTime => "double_time",
             Skill::NightSharpshooting => "night_sharpshooting",
             Skill::ColdSwordsmanship => "cold_swordsmanship",
@@ -169,6 +180,7 @@ impl Skill {
             Skill::IDontGiveADamn => "i_dont_give_a_damn",
             Skill::WhoNeedsMagic => "who_needs_magic",
             Skill::ManaOverload => "mana_overload",
+            Skill::ManaExploit => "mana_exploit",
         }
     }
 
@@ -301,6 +313,9 @@ pub struct SkillDefinition {
     pub usage: SkillUsage,
     /// Compétence interactive coopérative (casque blanc), gardée en solo.
     pub cooperative: bool,
+    /// Compétence interactive compétitive (casque noir), dirigée contre les autres joueurs
+    /// (spec #206).
+    pub competitive: bool,
     /// « Sauf pendant un combat » (icône de la main ; Compendium, *Inspiration* Q1).
     pub out_of_combat: bool,
     pub effect: SkillEffect,

@@ -29,6 +29,7 @@ mod movement;
 mod offer;
 mod player;
 mod reputation;
+mod rivals;
 mod rng;
 mod ruin;
 mod runner;
@@ -107,6 +108,9 @@ pub use movement::{
 pub use offer::{AdvancedActionSet, CommonCard, CommonDeck, Offer};
 pub use player::Player;
 pub use reputation::{Interaction, Reputation, ReputationTrack, reputation_bonus};
+pub use rivals::{
+    ManaCurseView, RivalEffect, RivalSource, RivalStage, ShownHand, Suffered, SufferedKind,
+};
 pub use rng::{GameRngs, RngPositions, RngUsage, UnknownRngUsage};
 pub use ruin::{PlacedRuin, RuinKind, RuinReward, RuinToken, RuinTokenDefinition};
 pub use runner::{GameRunner, ResumeError, RunnerError, StepOutcome, UndoError, UndoStatus};
