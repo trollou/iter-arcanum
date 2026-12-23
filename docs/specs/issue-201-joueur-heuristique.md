@@ -1349,6 +1349,32 @@ par le premier) :
 - **Fil 9 — combat et coopération** : issue de la suite et son coût (C72, C73, A6), assaut coopératif (C74, C75), réglage de
   Normal puis de Facile, mesures A1 à A6 et A10 à A12, docs. Puis le bilan de fin de spec.
 
+### Notes d'implémentation (fil 8, cités, 2026-12-23)
+
+C3 réécrit et C65 à C71 codés ; tests touchés adaptés comme prévu. `normal.ron` est celui de la maquette, sans réglage ;
+Facile ne change que pour `cities` 0,8 et `city_reward` 10 (à régler au fil 9). Précisions de lecture : plan, « fil 8 ».
+
+Mesures (release, 4 cœurs, 4 parties en parallèle, avant et après l'un après l'autre sur la même machine), Conquête en
+solitaire, Normal :
+
+| Mesure | Cible | Avant, graines 1 à 50 | Après | Avant, graines 101 à 140 | Après |
+|---|---|---|---|---|---|
+| A3, Gloire moyenne (écart type) | ≥ 20 | 20,0 (10,0) | **23,4** (10,5) | 18,8 (9,0) | **21,9** (9,2) |
+| Score moyen | — | 32,9 | 37,8 | 32,5 | 37,5 |
+| A6, p99 | niveau de départ | 371 ms | **324 ms** | 396 ms | **327 ms** |
+| A6, pire décision | niveau de départ | 0,94 s | 1,37 s | 1,88 s | 0,80 s |
+| A10, parties qui révèlent une cité | ≥ 70 % | 34 % | **78 %** (39 sur 50) | non mesuré | **85 %** (34 sur 40) |
+| A12, tours voisins d'une cité ; assauts ; prises | — | 0 ; 0 ; 0 | 50 ; 0 ; 0 | non mesuré | 32 ; 1 ; 0 |
+
+- **A3 et A10** atteints, sur les deux séries. **A6** : p99 sous le niveau de départ, mais au-dessus de la cible de 250 ms ; la
+  pire décision passe de 1,88 à 1,37 s sur les 90 parties, mais monte sur les graines 1 à 50 (une décision au-dessus de 1,2 s).
+- **Temps** : la première version avait un p99 de 1,4 s et une pire décision de 12,7 s, sans l'issue de la suite, que la spec
+  soupçonnait. Deux causes, corrigées à parties identiques : les plans d'assaut recalculés pour chaque main, et l'empreinte
+  d'un état qui ignorait les cibles d'une attaque. Le reste du p99 de la maquette est à chercher au fil 9.
+- **Presque aucun assaut** : contre une garnison entière, l'issue estimée est négative pour un héros de niveau 4 (cinq cartes,
+  armure 3), donc la cité n'attire pas et n'est pas assaillie. C'est ce que mesurait l'oracle de la maquette (1 sur 52) ;
+  la part d'un assaut coopératif et l'issue de la suite viennent au fil 9.
+
 ## Questions ouvertes
 
 Aucune.

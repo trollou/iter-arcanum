@@ -90,6 +90,21 @@ Opus effort medium, sur la même branche (spec, section « Avenant 3 »). Maquet
 | 38 | Fil 9 : assaut coopératif | C74, C75 | voir la spec | `heuristic/goals.rs`, `rules.rs` | fil principal |
 | 39 | Fil 9 : réglage de Normal puis de Facile, mesures A1 à A6 et A10 à A12, docs | A1 à A12 | — | spec, docs | fil principal ; docs par un modèle moins cher |
 
+### Précisions de lecture (fil 8)
+
+- **Résistances d'un assaut** : seules comptent celles des défenseurs à vaincre du plan (avenant 2 : « contre les ennemis
+  du plan »), pas celles d'un défenseur laissé ou seulement paré. La maquette comptait celles de toute la garnison.
+- **Défenseurs cachés** : `max(0, moyenne des tirages)`, comme la spec l'écrit ; la maquette bornait chaque tirage à 0. Les
+  deux lectures donnent les mêmes 50 parties (mêmes nombres de coups, Gloire et score).
+- **Ennemi errant provoqué par l'assaut** : estimé comme un défenseur (bonus et part de `city_reward` compris), comme
+  l'avenant 2 lui applique les règles du site. Approximation gardée.
+- **À reprendre au fil 9** : au seuil d'un assaut coopératif, la part combattue vaut encore tout `city_reward`, au lieu de sa
+  fraction des défenseurs restants.
+- **Temps de réflexion** : les plans d'un tirage ne dépendent pas de la main ; ils sont calculés une fois par choix, triés par
+  valeur, et `Limits` écarte sans essai ceux que la main ne peut pas mener (test `limits_never_reject_a_feasible_plan`).
+  L'empreinte d'un état (C35) lit aussi les cases du tour, les unités et l'attaque en cours : dix secondes passaient à comparer
+  un à un les groupes de cibles d'un même combat.
+
 ## Précisions de lecture (fil 1)
 
 - **Raisons d'une frontière** : une raison par **sorte** d'événement bloquant, dans l'ordre de leur première apparition,
