@@ -1,6 +1,6 @@
 # #206 — Compétences et sorts contre les autres joueurs
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-23)
 - Issue : #206 (sans Epic, milestone v0.6.0)
 - Dépend de : spec 057 (sorts), spec 058 (compétences au centre), spec #191 (moteur à plusieurs), spec #192 (écran partagé), spec #193
   (Conquêtes), spec #194 (combat entre joueurs), spec #201 (joueur heuristique), spec #267 (retour des compétences du centre), spec #274
@@ -60,7 +60,7 @@ partie permet de jouer sans, comme aujourd'hui en Conquête. Les ordinateurs Fac
 - **Assaut coopératif en compétitif** (spec #274) : la spec dit qu'il n'y a pas d'effet entre joueurs ; ce n'est vrai qu'avec l'option « sans ».
 
 Un joueur « au tour suivant passé » (défense complète, assaut) dont la Source gelée revient n'a pas eu de tour pour prendre le cristal : il le perd.
-C'est une lecture (la carte dit « à votre prochain tour »).
+C'est une lecture de la carte (« à votre prochain tour »), acceptée (D4).
 
 ## Modèle
 
@@ -417,3 +417,5 @@ Aucune.
 - **D2** (Mathieu, 2026-12-23) — Lecture d'esprit : la victime choisit la carte qu'elle défausse, et l'écran lui passe quand elle a un vrai
   choix. Cas : C36, C37, C61.
 - **D3** (Mathieu, 2026-12-23) — *Prayer of Weather* s'appelle « Danse de la pluie », le nom de la tuile française.
+- **D4** (Mathieu, 2026-12-23) — Source gelée : si le tour suivant du propriétaire est passé, il perd le cristal. Cas : C45.
+- **Spec validée** par Mathieu le 2026-12-23.
