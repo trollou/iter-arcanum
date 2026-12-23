@@ -12,57 +12,76 @@ pub(super) fn maximal_target_actions(
     maximal: CardId,
     play_with: impl Fn(CardId) -> CardPlay,
 ) -> Vec<Action> {
+    // Deux exemplaires d'une même carte ont la même réponse : une seule recherche (issue #335).
+    let mut known: Vec<(DeedCard, bool)> = Vec::new();
+    let mut possible = |target: CardId, play: &CardPlay| {
+        if let Some(&(_, possible)) = known.iter().find(|(card, _)| *card == target.card()) {
+            return possible;
+        }
+        let possible = play_card_events(state, player, &maximal, play, &mut simulation_rngs())
+            .is_ok_and(|events| chain_possible(applied(state.clone(), &events), player));
+        known.push((target.card(), possible));
+        possible
+    };
     p.hand
         .iter()
         .copied()
         .filter(|&target| target != maximal && is_action_card(target))
-        .map(|target| Action::PlayCard {
+        .map(|target| (target, play_with(target)))
+        .filter(|(target, play)| possible(*target, play))
+        .map(|(_, play)| Action::PlayCard {
             card: maximal,
-            play: play_with(target),
-        })
-        .filter(|action| {
-            let Action::PlayCard { card, play } = action else {
-                return false;
-            };
-            play_card_events(state, player, card, play, &mut simulation_rngs())
-                .is_ok_and(|events| chain_possible(&applied(state, &events), player))
+            play,
         })
         .collect()
 }
 
 /// Les répétitions de l'Effet maximum en cours qui laissent un enchaînement des suivantes (Q1).
 pub(super) fn repetition_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
-    repetition_candidates(state, player)
+    let Some(maximal) = state.maximal_effect(player) else {
+        return Vec::new();
+    };
+    let in_hand = with_target_in_hand(state.clone(), player, maximal.target);
+    repetition_candidates(&in_hand, player, &maximal)
         .into_iter()
-        .filter(|action| possible_after(state, player, action))
+        .filter(|(play, unit)| possible_after(&in_hand, player, &maximal, play, *unit))
+        .map(|(play, unit)| Action::PlayRepetition { play, unit })
         .collect()
 }
 
 /// Vrai s'il reste un enchaînement de toutes les répétitions de l'Effet maximum en cours, ou s'il
-/// n'y en a pas (Q1).
-pub(in crate::engine) fn chain_possible(state: &GameState, player: PlayerId) -> bool {
-    if state.maximal_effect(player).is_none() {
+/// n'y en a pas (Q1). Prend l'état pour ne pas le copier (issue #335).
+pub(in crate::engine) fn chain_possible(state: GameState, player: PlayerId) -> bool {
+    let Some(maximal) = state.maximal_effect(player) else {
         return true;
-    }
-    repetition_candidates(state, player)
+    };
+    let in_hand = with_target_in_hand(state, player, maximal.target);
+    repetition_candidates(&in_hand, player, &maximal)
         .iter()
-        .any(|action| possible_after(state, player, action))
+        .any(|(play, unit)| possible_after(&in_hand, player, &maximal, play, *unit))
 }
 
-/// La répétition jouée pour voir : vrai si elle pioche (les cartes à piocher ne comptent pas, mais
-/// peuvent servir : Q1), sinon si un enchaînement des suivantes reste possible sans les cartes
-/// qui viendront dans les offres ni les faces des dés relancés.
-fn possible_after(state: &GameState, player: PlayerId, action: &Action) -> bool {
-    let Action::PlayRepetition { play, unit } = action else {
-        return false;
-    };
-    let Ok(events) = repetition_play_events(state, player, play, *unit, &mut simulation_rngs())
+/// La répétition jouée pour voir, depuis l'état où la cible est remise en main : vrai si elle pioche
+/// (les cartes à piocher ne comptent pas, mais peuvent servir : Q1), sinon si un enchaînement des
+/// suivantes reste possible sans les cartes qui viendront dans les offres ni les faces des dés
+/// relancés.
+fn possible_after(
+    in_hand: &GameState,
+    player: PlayerId,
+    maximal: &MaximalEffect,
+    play: &CardPlay,
+    unit: Option<UnitCard>,
+) -> bool {
+    let Ok(events) =
+        repetition_events_in_hand(in_hand, player, maximal, play, unit, &mut simulation_rngs())
     else {
         return false;
     };
-    if events
-        .iter()
-        .any(|event| matches!(event, Event::CardDrawn { .. }))
+    // La dernière répétition n'a pas de suite à chercher : pas de copie de l'état (issue #335).
+    if maximal.played() + maximal.lost + 1 >= maximal.total
+        || events
+            .iter()
+            .any(|event| matches!(event, Event::CardDrawn { .. }))
     {
         return true;
     }
@@ -78,22 +97,27 @@ fn possible_after(state: &GameState, player: PlayerId, action: &Action) -> bool 
             other => other,
         })
         .collect();
-    chain_possible(&applied(state, &known), player)
+    let mut before = in_hand.clone();
+    if let Some(p) = before.player_mut(player) {
+        // La cible, que `with_target_in_hand` a mise en dernier.
+        p.hand.pop();
+    }
+    chain_possible(applied(before, &known), player)
 }
 
-/// Les répétitions de l'Effet maximum en cours : les jeux de la cible, remise en main un instant,
-/// de base (Effet maximum de base) ou renforcés sans payer (renforcé), avec leurs choix.
-fn repetition_candidates(state: &GameState, player: PlayerId) -> Vec<Action> {
-    let Some(maximal) = state.maximal_effect(player) else {
-        return Vec::new();
-    };
+/// Les répétitions de `maximal`, l'Effet maximum en cours : les jeux de la cible, remise en main dans
+/// `in_hand`, de base (Effet maximum de base) ou renforcés sans payer (renforcé), avec leurs choix.
+fn repetition_candidates(
+    in_hand: &GameState,
+    player: PlayerId,
+    maximal: &MaximalEffect,
+) -> Vec<(CardPlay, Option<UnitCard>)> {
     let target = maximal.target;
-    let in_hand = with_target_in_hand(state, player, target);
     let Some(p) = in_hand.player(player) else {
         return Vec::new();
     };
-    let plays = one_card_actions(&in_hand, player, p, target, maximal.strong);
-    with_choices(&in_hand, p, plays)
+    let plays = one_card_actions(in_hand, player, p, target, maximal.strong);
+    with_choices(in_hand, p, plays)
         .into_iter()
         .filter(|action| !invokes_played_card(action))
         .filter_map(|action| match action {
@@ -110,7 +134,6 @@ fn repetition_candidates(state: &GameState, player: PlayerId) -> Vec<Action> {
             }
             _ => false,
         })
-        .map(|(play, unit)| Action::PlayRepetition { play, unit })
         .collect()
 }
 
@@ -136,8 +159,8 @@ fn converts_crystal(target: CardId, play: &CardPlay) -> bool {
 }
 
 /// L'état après `events`.
-fn applied(state: &GameState, events: &[Event]) -> GameState {
-    events.iter().fold(state.clone(), apply)
+fn applied(state: GameState, events: &[Event]) -> GameState {
+    events.iter().fold(state, apply)
 }
 
 /// Un générateur pour jouer pour voir : ce qu'il tire ne compte pas (Q1).

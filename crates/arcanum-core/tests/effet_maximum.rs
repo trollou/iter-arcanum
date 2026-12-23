@@ -1279,6 +1279,28 @@ fn maximal_effect_targets() {
     );
 }
 
+// Issue #335 : deux exemplaires d'une même carte se proposent ou se refusent ensemble.
+#[test]
+fn maximal_effect_offers_every_copy_of_a_target() {
+    let state = Decor {
+        hand: vec![
+            effect(),
+            card(March, 1),
+            card(Rage, 1),
+            card(March, 2),
+            card(Rage, 2),
+        ],
+        dice: dice(&[GREEN, BLUE, WHITE]),
+        ..Decor::default()
+    }
+    .state();
+    // Rage ne sert pas hors combat.
+    assert_eq!(
+        targets(&state, effect()),
+        [(card(March, 1), false), (card(March, 2), false)]
+    );
+}
+
 // --- Cas limites ---
 
 // Spec #6 L1 (spec 056 L3) : renforcé, il faut un mana rouge ; la cible ne se paie jamais.

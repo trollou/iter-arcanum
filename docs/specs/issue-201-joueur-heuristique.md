@@ -829,8 +829,8 @@ duels à 3 de bruit, 78 % à 1,25, 64 % à 0,5 (40 parties par siège) ; 0,8 ret
 
 **Limites connues** :
 
-- Avec Effet maximum en main, une décision peut prendre de 1 à 2,5 s (moteur : chaque coup simulé rejoue les répétitions de chaque
-  cible pour savoir si elles sont possibles).
+- Effet maximum en main ralentit une décision (moteur : chaque coup simulé rejoue les répétitions de chaque cible pour savoir si
+  elles sont possibles). Allégé par l'issue #335 : mêmes coups, pire décision de 1,46 à 0,97 s sur les 16 parties comparées.
 - Les prises de cité restent rares : un assaut vainc le plus souvent un ou deux défenseurs, qui ne reviennent pas ; la suite
   dépend du tour d'après, que Normal ne prévoit pas (déterminisation, v0.7.0).
 - arcanum-core et arcanum-players sont compilés en `opt-level = 2` en debug, pour que C27 tienne dans ses 30 s.
