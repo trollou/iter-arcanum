@@ -128,6 +128,8 @@ pub enum Command {
     CloseScore,
     /// Spec #192 : « Voir ma main » du bandeau de passage.
     RevealHand,
+    /// Spec #206 (C62) : « Fermer » des mains montrées par Lecture d'esprit.
+    CloseShownHands,
     /// Spec #200 (C20) : « Accélérer » : le reste du tour de l'ordinateur se joue sans animation.
     HurryAi,
     /// Spec #313 (C8) : « Suivant » : termine la pause de fin de tour de l'ordinateur.
@@ -160,6 +162,8 @@ pub enum Command {
     ToggleDummy,
     /// Spec #274 : coche ou décoche l'assaut coopératif de cité (étape Options, Conquête).
     ToggleCooperativeAssault,
+    /// Spec #206 (C57) : la case des compétences et sorts contre les autres joueurs.
+    ToggleInteractions,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
     /// Spec #156 : « Suivant » d'une bulle, ou « Terminer le tutoriel » sur la dernière.
@@ -1223,6 +1227,8 @@ pub struct SkillsSection {
     pub skills: Vec<SkillLine>,
     /// Spec #267 : les compétences coopératives de vos alliés, à leur rendre ; `None` sans elles.
     pub offered: Option<OfferedSkills>,
+    /// Spec #206 (C58) : les effets des autres en place contre le joueur ; `None` sans eux.
+    pub rivals: Option<super::RivalEffects>,
 }
 
 /// La section « Offert par vos alliés » (spec #267, C16), sous les compétences du joueur.

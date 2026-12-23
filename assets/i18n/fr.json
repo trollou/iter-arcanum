@@ -1065,7 +1065,10 @@
     "source_opening": "Relancer un dé de la Source",
     "calm_weather": "Terrains −2 ce tour (au moins 1)",
     "mana_overload": "Un jeton de la couleur choisie",
-    "give_wound": "Une Blessure à {player}"
+    "give_wound": "Une Blessure à {player}",
+    "wound_to_pile": "Une Blessure à la pile",
+    "wounds_to_pile_and_hero": "Deux Blessures : une à la pile, une à {player}",
+    "others_lose_crystal": "Chaque autre joueur perd un cristal, ou prend une Blessure"
   },
   "play": {
     "basic": "Jouer : {effect}",
@@ -1553,7 +1556,9 @@
       "dummy_required": "Ce scénario se joue avec le joueur fantôme.",
       "no_dummy_several": "Pas de joueur fantôme à plusieurs.",
       "cooperative_assault": "Assaut coopératif de cité",
-      "cooperative_assault_help": "Les joueurs voisins d'une cité peuvent l'attaquer ensemble : chacun combat sa part des défenseurs, garde ses Boucliers et sa Gloire. Les invités qui acceptent jouent leur prochain tour d'avance."
+      "cooperative_assault_help": "Les joueurs voisins d'une cité peuvent l'attaquer ensemble : chacun combat sa part des défenseurs, garde ses Boucliers et sa Gloire. Les invités qui acceptent jouent leur prochain tour d'avance.",
+      "interactions": "Compétences et sorts contre les autres joueurs",
+      "interactions_help": "Chaque héros a une compétence de plus, dirigée contre les autres, et quatre sorts peuvent leur nuire. Décochez pour une partie plus amicale."
     },
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",
@@ -2634,7 +2639,31 @@
     }
   },
   "competition": {
-    "curse": "Une Blessure par tour pour du mana {color}"
+    "curse": "Une Blessure par tour pour du mana {color}",
+    "against_title": "Effets contre vous",
+    "in_place": "Agit jusqu'à votre prochain tour",
+    "freeze": "Dé habituel de la Source interdit",
+    "weather": "Terrains +1 (5 au plus)",
+    "exploit": "Une Blessure par autre couleur que {color}",
+    "payment_wound": "{count} Blessure(s)",
+    "take_crystal": "Prendre un cristal {color}",
+    "freeze_first": "Prenez d'abord le cristal de {skill}.",
+    "discard_title": "{skill} de {player} : défaussez une carte",
+    "hand_shown": "{player} n'a pas cette couleur et montre sa main.",
+    "steal_title": "Voler une carte défaussée",
+    "crystal_title": "Prendre un des cristaux perdus",
+    "unit_title": "Épuiser une unité de {player}",
+    "unit_spend": "Épuiser",
+    "decline": "Aucun",
+    "waiting": "{player} choisit une carte à défausser"
+  },
+  "suffered": {
+    "title": "Depuis votre dernier tour",
+    "wound": "{player}, {source} : {count} Blessure(s) reçue(s)",
+    "crystal": "{player}, {source} : cristal {color} perdu",
+    "discard": "{player}, {source} : {card} défaussée",
+    "stolen": "{player}, {source} : {card} volée",
+    "unit": "{player}, {source} : {unit} épuisée"
   },
   "cooperative": {
     "propose": "Proposer un assaut coopératif",

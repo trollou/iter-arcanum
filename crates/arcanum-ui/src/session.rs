@@ -1312,6 +1312,7 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
+            Command::CloseShownHands => {}
             Command::HurryAi => self.hurry_ai(),
             Command::EndAiPause => self.ai_pause = None,
             Command::RevealHand => {
@@ -1332,6 +1333,7 @@ impl GameSession {
             | Command::ChooseStep(_)
             | Command::ToggleDummy
             | Command::ToggleCooperativeAssault
+            | Command::ToggleInteractions
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame

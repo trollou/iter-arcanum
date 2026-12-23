@@ -220,6 +220,8 @@ pub struct NewGameForm {
     pub tutorial: bool,
     /// Spec #274 (D1) : assaut coopératif de cité permis en Conquête à plusieurs, coché par défaut.
     pub cooperative_assault: bool,
+    /// Spec #206 (D1) : compétences et sorts contre les autres joueurs, cochés par défaut.
+    pub interactions: bool,
 }
 
 impl NewGameForm {
@@ -327,6 +329,7 @@ impl Default for NewGameForm {
             dummy_hero: DummyHeroChoice::Random,
             tutorial: true,
             cooperative_assault: true,
+            interactions: true,
         }
     }
 }
@@ -494,9 +497,10 @@ pub struct TutorialOption {
     pub command: Command,
 }
 
-/// Spec #274 : la case « Assaut coopératif de cité » de l'étape Options (Conquête à plusieurs).
+/// Une case de l'étape Options à plusieurs : « Assaut coopératif de cité » (spec #274), les
+/// interactions (spec #206).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct CooperativeAssaultOption {
+pub struct CheckedOption {
     pub label: String,
     pub help: String,
     pub checked: bool,
@@ -509,7 +513,9 @@ pub struct OptionsSheet {
     pub dummy: Option<DummyOption>,
     pub none: Option<String>,
     /// Spec #274 : la case de l'assaut coopératif, en Conquête à plusieurs.
-    pub cooperative_assault: Option<Box<CooperativeAssaultOption>>,
+    pub cooperative_assault: Option<Box<CheckedOption>>,
+    /// Spec #206 (C57) : les compétences et sorts contre les autres joueurs, en compétition.
+    pub interactions: Option<Box<CheckedOption>>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -1024,13 +1030,14 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.no_dummy_several")),
             cooperative_assault: cooperative_assault_offered(form).then(|| {
-                Box::new(CooperativeAssaultOption {
+                Box::new(CheckedOption {
                     label: catalog.text("new_game.options.cooperative_assault"),
                     help: catalog.text("new_game.options.cooperative_assault_help"),
                     checked: form.cooperative_assault,
                     command: Command::ToggleCooperativeAssault,
                 })
             }),
+            interactions: None,
         };
     }
     if !has_dummy(form.scenario) {
@@ -1038,6 +1045,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             dummy: None,
             none: Some(catalog.text("new_game.options.none")),
             cooperative_assault: None,
+            interactions: None,
         };
     }
     let current = dummy_hero(form);
@@ -1081,6 +1089,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         }),
         none: None,
         cooperative_assault: None,
+        interactions: None,
     }
 }
 

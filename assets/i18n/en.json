@@ -1065,7 +1065,10 @@
     "source_opening": "Reroll a Source die",
     "calm_weather": "Terrain costs −2 this turn (min 1)",
     "mana_overload": "A mana token of the chosen color",
-    "give_wound": "One Wound to {player}"
+    "give_wound": "One Wound to {player}",
+    "wound_to_pile": "One Wound to the pile",
+    "wounds_to_pile_and_hero": "Two Wounds: one to the pile, one to {player}",
+    "others_lose_crystal": "Each other player loses a crystal or takes a Wound"
   },
   "play": {
     "basic": "Play: {effect}",
@@ -1553,7 +1556,9 @@
       "dummy_required": "This scenario is played with the Dummy player.",
       "no_dummy_several": "No dummy player with several players.",
       "cooperative_assault": "Cooperative city assault",
-      "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance."
+      "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance.",
+      "interactions": "Skills and spells against other players",
+      "interactions_help": "Each hero has one more skill, aimed at the others, and four spells can harm them. Uncheck for a friendlier game."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
@@ -2634,7 +2639,31 @@
     }
   },
   "competition": {
-    "curse": "One Wound per turn for {color} mana"
+    "curse": "One Wound per turn for {color} mana",
+    "against_title": "Effects against you",
+    "in_place": "Active until your next turn",
+    "freeze": "Usual Source die forbidden",
+    "weather": "Terrain costs +1 (max 5)",
+    "exploit": "One Wound per color other than {color}",
+    "payment_wound": "{count} Wound(s)",
+    "take_crystal": "Take a {color} crystal",
+    "freeze_first": "First take the crystal from {skill}.",
+    "discard_title": "{player}'s {skill}: discard a card",
+    "hand_shown": "{player} has no such color and shows their hand.",
+    "steal_title": "Steal a discarded card",
+    "crystal_title": "Take one of the lost crystals",
+    "unit_title": "Spend one of {player}'s units",
+    "unit_spend": "Spend",
+    "decline": "None",
+    "waiting": "{player} is choosing a card to discard"
+  },
+  "suffered": {
+    "title": "Since your last turn",
+    "wound": "{player}, {source}: {count} Wound(s) taken",
+    "crystal": "{player}, {source}: {color} crystal lost",
+    "discard": "{player}, {source}: {card} discarded",
+    "stolen": "{player}, {source}: {card} stolen",
+    "unit": "{player}, {source}: {unit} spent"
   },
   "cooperative": {
     "propose": "Propose a cooperative assault",

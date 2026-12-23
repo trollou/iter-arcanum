@@ -644,6 +644,7 @@ pub(super) fn skills_section(
     }
     Some(SkillsSection {
         offered,
+        rivals: None,
         title: catalog.text("skill.title"),
         pile: catalog.format(
             "skill.pile",
