@@ -4032,7 +4032,7 @@ fn prepared() -> Vec<Prepared> {
         },
         Prepared {
             // Spec #74 : bac à sable en cours, avec le fichier des scores de démonstration
-            // (`scripts/parties/scores/scores-remplis.json`, 12 parties).
+            // (`scripts/parties/scores/scores-remplis.json`, 15 parties).
             name: "scores-remplis",
             rngs: None,
             events: arena(
@@ -4616,8 +4616,193 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// Spec #74 : le fichier des scores de `scores-remplis`, 12 parties (deux scénarios, quatre
-/// héros, avec et sans fantôme, accomplies et échouées), posé par `verif-manuelle.sh charger`.
+/// Un joueur d'une partie à plusieurs de démonstration ; `counts` : sorts, actions avancées,
+/// artefacts, cristaux, niveaux d'unités, Boucliers, Boucliers d'aventure, Blessures.
+fn demo_player(
+    player: u8,
+    (name, hero, ai): (&str, arcanum_core::Hero, Option<arcanum_core::AiLevel>),
+    (rank, total): (u32, i64),
+    fame: u32,
+    counts: [u32; 8],
+) -> ScoreRecordPlayer {
+    let [
+        spells,
+        advanced_actions,
+        artifacts,
+        crystals,
+        unit_levels,
+        shields,
+        adventure_shields,
+        wounds,
+    ] = counts;
+    ScoreRecordPlayer {
+        name: name.to_owned(),
+        hero,
+        rank,
+        total,
+        score: arcanum_core::FinalScore {
+            fame,
+            crystals,
+            wounds,
+            advanced_actions,
+            spells,
+            unit_levels,
+            artifacts,
+            shields,
+            adventure_shields,
+            conquest: None,
+            cities: None,
+        },
+        player: Some(PlayerId(player)),
+        ai,
+        titles: Vec::new(),
+        city_title: None,
+    }
+}
+
+/// Spec #307 : les parties R (Première reconnaissance), E (Conquête éclair) et T (Coopération
+/// totale) de la spec, avec leur décompte complet.
+fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
+    use arcanum_core::{
+        Achievement::*, AiLevel, CityPoints, ConquestScore, Hero::*, TeamAchievement, TeamScore,
+    };
+    let game = |id: &str, ended_at: &str, scenario, played_seconds, players| ScoreRecord {
+        game_id: GameId(id.to_owned()),
+        ended_at: ended_at.to_owned(),
+        scenario,
+        played_seconds,
+        dummy_hero: None,
+        outcome: None,
+        team: None,
+        players,
+    };
+    let lea = ("Léa", Arythea, None);
+    let max = ("Max", Goldyx, None);
+    let ai = |hero, level| ("", hero, Some(level));
+
+    let reconnaissance = game(
+        "demo-12",
+        "2026-12-19T21:10:00+01:00",
+        ScenarioId::FirstReconnaissance,
+        5200,
+        vec![
+            ScoreRecordPlayer {
+                titles: vec![(Knowledge, 3), (Adventurer, 3)],
+                ..demo_player(0, lea, (1, 68), 38, [2, 3, 1, 4, 5, 3, 2, 1])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Leader, 3), (Conqueror, 3), (Beating, -3)],
+                ..demo_player(
+                    1,
+                    ai(Tovak, AiLevel::Easy),
+                    (2, 49),
+                    31,
+                    [1, 1, 0, 2, 7, 4, 1, 3],
+                )
+            },
+        ],
+    );
+
+    let mut blitz = game(
+        "demo-13",
+        "2026-12-20T17:42:00+01:00",
+        ScenarioId::BlitzConquest,
+        11400,
+        vec![
+            ScoreRecordPlayer {
+                titles: vec![(Knowledge, 3)],
+                ..demo_player(0, lea, (2, 91), 52, [2, 4, 1, 3, 8, 4, 1, 2])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Loot, 3), (Adventurer, 3)],
+                ..demo_player(1, max, (3, 88), 47, [3, 2, 2, 6, 6, 2, 3, 0])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Leader, 3), (Conqueror, 3), (Beating, -3)],
+                city_title: Some(5),
+                ..demo_player(
+                    2,
+                    ai(Tovak, AiLevel::Normal),
+                    (1, 95),
+                    61,
+                    [1, 3, 0, 1, 10, 5, 1, 4],
+                )
+            },
+            demo_player(
+                3,
+                ai(Norowas, AiLevel::Easy),
+                (4, 51),
+                35,
+                [1, 2, 1, 2, 5, 1, 2, 1],
+            ),
+        ],
+    );
+    blitz.outcome = Some(Outcome::Accomplished);
+    for (line, (leader, contributor)) in
+        blitz
+            .players
+            .iter_mut()
+            .zip([(1, 1), (0, 1), (1, 0), (0, 0)])
+    {
+        line.score.cities = Some(CityPoints {
+            leader,
+            contributor,
+        });
+    }
+
+    let mut cooperation = game(
+        "demo-14",
+        "2026-12-21T22:05:00+01:00",
+        ScenarioId::FullCooperation,
+        13100,
+        vec![
+            demo_player(0, lea, (1, 156), 55, [2, 3, 1, 4, 6, 3, 2, 1]),
+            demo_player(
+                1,
+                ai(Goldyx, AiLevel::Normal),
+                (1, 156),
+                49,
+                [3, 2, 2, 2, 8, 4, 1, 2],
+            ),
+        ],
+    );
+    cooperation.dummy_hero = Some(Norowas);
+    cooperation.outcome = Some(Outcome::Accomplished);
+    cooperation.team = Some(TeamScore {
+        base_fame: 49,
+        base_player: PlayerId(1),
+        achievements: [
+            (Knowledge, 8, 1),
+            (Loot, 5, 1),
+            (Leader, 8, 1),
+            (Conqueror, 8, 1),
+            (Adventurer, 4, 0),
+            (Beating, -4, 1),
+        ]
+        .map(|(achievement, points, player)| TeamAchievement {
+            achievement,
+            points,
+            player: PlayerId(player),
+        })
+        .to_vec(),
+        conquest: ConquestScore {
+            conquered: 2,
+            cities: 2,
+            unplayed_rounds: 1,
+            dummy_deck: 3,
+            round_announced: true,
+            all_conquered: true,
+            everyone_leader: Some(true),
+        },
+        total: 156,
+        success: true,
+    });
+    vec![reconnaissance, blitz, cooperation]
+}
+
+/// Specs #74 et #307 : le fichier des scores de `scores-remplis`, 15 parties (12 en solo : deux
+/// scénarios, quatre héros, avec et sans fantôme, accomplies et échouées ; trois à plusieurs),
+/// posé par `verif-manuelle.sh charger`.
 fn demo_scores() -> Vec<ScoreRecord> {
     use arcanum_core::{ConquestScore, FinalScore, Hero};
     let heroes = [Hero::Arythea, Hero::Goldyx, Hero::Norowas, Hero::Tovak];
@@ -4672,15 +4857,21 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 } else {
                     Outcome::Failed
                 }),
+                team: None,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,
                     rank: 1,
                     total: score.total(),
                     score,
+                    player: None,
+                    ai: None,
+                    titles: Vec::new(),
+                    city_title: None,
                 }],
             }
         })
+        .chain(demo_multiplayer_scores())
         .collect()
 }
 
@@ -4703,6 +4894,6 @@ fn demo_scores_file_matches_its_construction() {
         fs::read_to_string(&path).unwrap_or_else(|_| panic!("{} absent : {HINT}", path.display()));
     assert!(found == expected, "{} : {HINT}", path.display());
     let table = scores::load(&path).expect("fichier lisible");
-    assert_eq!(table.games.len(), 12);
+    assert_eq!(table.games.len(), 15);
     assert!(table.unreadable.is_empty());
 }

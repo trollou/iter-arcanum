@@ -1351,6 +1351,7 @@ impl GameSession {
             | Command::CloseScores
             | Command::SortScores(_)
             | Command::FilterScores(..)
+            | Command::ToggleScoreDetail(_)
             | Command::SetLanguage(_)
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
@@ -1750,6 +1751,7 @@ fn score_record(
                     Outcome::Failed
                 }
             }),
+            team: None,
             players,
         });
     }
@@ -1768,12 +1770,17 @@ fn score_record(
                 Outcome::Failed
             }
         }),
+        team: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,
             rank: 1,
             total: score.total(),
             score,
+            player: None,
+            ai: None,
+            titles: Vec::new(),
+            city_title: None,
         }],
     })
 }
@@ -1800,6 +1807,10 @@ fn standing_lines(
                 rank: u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
                 total: standing.total,
                 score: standing.score,
+                player: None,
+                ai: None,
+                titles: Vec::new(),
+                city_title: None,
             })
         })
         .collect()

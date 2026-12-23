@@ -8,7 +8,7 @@ use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{Outcome, ScoreRecord, ScoreRecordPlayer, ScoreTable, load};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
-use super::{Button, Command, score_lines};
+use super::{Button, Command};
 use crate::display_date;
 
 /// Les colonnes du tableau, dans l'ordre affiché (C19).
@@ -16,9 +16,9 @@ use crate::display_date;
 pub enum ScoreColumn {
     Date,
     Scenario,
-    Hero,
-    Dummy,
+    Players,
     Result,
+    Winner,
     Score,
     Duration,
 }
@@ -27,9 +27,9 @@ impl ScoreColumn {
     pub const ALL: [ScoreColumn; 7] = [
         ScoreColumn::Date,
         ScoreColumn::Scenario,
-        ScoreColumn::Hero,
-        ScoreColumn::Dummy,
+        ScoreColumn::Players,
         ScoreColumn::Result,
+        ScoreColumn::Winner,
         ScoreColumn::Score,
         ScoreColumn::Duration,
     ];
@@ -75,21 +75,75 @@ impl ScoreHeader {
     }
 }
 
-/// Une ligne : un joueur d'une partie.
+/// Une ligne : une partie (spec #307).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ScoreRow {
     /// Le texte des cellules, dans l'ordre des colonnes (C20).
     pub cells: Vec<String>,
-    /// L'infobulle du score : les lignes du décompte de la fenêtre de fin (C21).
-    pub tooltip: Vec<String>,
+    /// Le clic sur la ligne : la déplier ou la replier.
+    pub toggle: Command,
+    /// Le détail, si la ligne est dépliée (spec #307).
+    pub detail: Option<ScoreDetail>,
+}
+
+/// Spec #307 : le détail d'une partie, sous sa ligne.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct ScoreDetail {
+    /// « Joueur fantôme : Goldyx ».
+    pub dummy: Option<String>,
+    /// Une colonne par joueur dans l'ordre des places, puis l'équipe en coopération.
+    pub columns: Vec<DetailColumn>,
+    /// La Gloire, les six Hauts Faits, puis les cités d'une conquête compétitive.
+    pub rows: Vec<DetailRow>,
+    /// « Score final ».
+    pub total_label: String,
+    /// Le total de chaque colonne ; vide pour les joueurs d'une coopération qui a son équipe.
+    pub totals: Vec<String>,
+    /// Le bloc « Conquête » du solo et de la coopération.
+    pub conquest: Option<DetailConquest>,
+}
+
+/// L'en-tête d'une colonne du détail.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetailColumn {
+    /// `None` pour l'équipe.
+    pub hero: Option<Hero>,
+    pub name: String,
+    /// « Arythea », « Tovak · niveau Facile » ; vide si le nom est déjà celui du héros.
+    pub subtitle: String,
+    /// La place, dans une partie compétitive.
+    pub rank: Option<u32>,
+    pub winner: bool,
+}
+
+/// Une ligne du décompte : une case par colonne.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetailRow {
+    pub label: String,
+    pub cells: Vec<DetailCell>,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DetailCell {
+    pub points: String,
+    /// « titre +3 ».
+    pub title: Option<String>,
+    /// « 0 artefact(s), 4 cristaux », « Seigneur 1 · contributeur 0 », ou le joueur retenu par
+    /// l'équipe.
+    pub note: Option<String>,
+}
+
+/// Le bloc « Conquête » : son titre, puis chaque ligne et ses points.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DetailConquest {
+    pub title: String,
+    pub lines: Vec<(String, String)>,
 }
 
 /// Une valeur de filtre : un identifiant, jamais un texte traduit (L3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum FilterKey {
     Scenario(ScenarioId),
-    Hero(Hero),
-    Dummy(Option<Hero>),
     Result(Option<Outcome>),
     /// Date : depuis tant de jours ; `None` = cette année.
     Since(Option<i64>),
@@ -152,6 +206,9 @@ impl ScoresBrowser {
         };
     }
 
+    /// Spec #307 (C9) : déplie la partie n° `game` du fichier lu, ou la replie.
+    pub(crate) fn toggle_detail(&mut self, _game: usize) {}
+
     /// C22 : croissant au premier clic, puis inversé sur la colonne déjà triée.
     pub(crate) fn sort_by(&mut self, column: ScoreColumn) {
         if self.sort == column {
@@ -193,14 +250,7 @@ impl ScoresBrowser {
                 FilterKey::Since(None),
             ],
             ScoreColumn::Scenario => present(ScenarioId::ALL.map(FilterKey::Scenario).to_vec()),
-            ScoreColumn::Hero => present(Hero::ALL.map(FilterKey::Hero).to_vec()),
-            ScoreColumn::Dummy => present(
-                Hero::ALL
-                    .map(|hero| FilterKey::Dummy(Some(hero)))
-                    .into_iter()
-                    .chain([FilterKey::Dummy(None)])
-                    .collect(),
-            ),
+            ScoreColumn::Players | ScoreColumn::Winner => Vec::new(),
             ScoreColumn::Result => present(vec![
                 FilterKey::Result(Some(Outcome::Accomplished)),
                 FilterKey::Result(Some(Outcome::Failed)),
@@ -258,9 +308,10 @@ impl ScoresBrowser {
                 .collect(),
             rows: lines
                 .into_iter()
-                .map(|(_, player, cells)| ScoreRow {
+                .map(|(_, _, cells)| ScoreRow {
                     cells,
-                    tooltip: score_lines(&player.score, catalog),
+                    toggle: Command::ToggleScoreDetail(0),
+                    detail: None,
                 })
                 .collect(),
             message: message.map(|key| catalog.text(key)),
@@ -276,8 +327,8 @@ impl ScoresBrowser {
         let name = catalog.text(match column {
             ScoreColumn::Date => "scores.column.date",
             ScoreColumn::Scenario => "scores.column.scenario",
-            ScoreColumn::Hero => "scores.column.hero",
-            ScoreColumn::Dummy => "scores.column.dummy",
+            ScoreColumn::Players => "scores.column.hero",
+            ScoreColumn::Winner => "scores.column.dummy",
             ScoreColumn::Result => "scores.column.result",
             ScoreColumn::Score => "scores.column.score",
             ScoreColumn::Duration => "scores.column.duration",
@@ -325,8 +376,6 @@ impl FilterKey {
     ) -> bool {
         match (column, self) {
             (ScoreColumn::Scenario, FilterKey::Scenario(id)) => game.scenario == id,
-            (ScoreColumn::Hero, FilterKey::Hero(hero)) => player.hero == hero,
-            (ScoreColumn::Dummy, FilterKey::Dummy(dummy)) => game.dummy_hero == dummy,
             (ScoreColumn::Result, FilterKey::Result(outcome)) => game.outcome == outcome,
             (ScoreColumn::Date, FilterKey::Since(days)) => now.is_none_or(|now| {
                 ended_at(game).is_some_and(|ended| match days {
@@ -347,8 +396,6 @@ impl FilterKey {
     fn label(self, column: ScoreColumn, catalog: &Catalog) -> String {
         match self {
             FilterKey::Scenario(id) => catalog.text(id.label_key()),
-            FilterKey::Hero(hero) => catalog.text(hero.label_key()),
-            FilterKey::Dummy(dummy) => dummy_text(dummy, catalog),
             FilterKey::Result(outcome) => result_text(outcome, catalog),
             FilterKey::Since(Some(7)) => catalog.text("scores.filter.last_7_days"),
             FilterKey::Since(Some(_)) => catalog.text("scores.filter.last_30_days"),
@@ -375,19 +422,12 @@ fn cells(game: &ScoreRecord, player: &ScoreRecordPlayer, catalog: &Catalog) -> V
     vec![
         display_date(&game.ended_at),
         catalog.text(game.scenario.label_key()),
-        catalog.text(player.hero.label_key()),
-        dummy_text(game.dummy_hero, catalog),
+        String::new(),
         result_text(game.outcome, catalog),
+        String::new(),
         player.total.to_string(),
         duration_text(game.played_seconds, catalog),
     ]
-}
-
-fn dummy_text(dummy: Option<Hero>, catalog: &Catalog) -> String {
-    dummy.map_or_else(
-        || catalog.text("scores.no_dummy"),
-        |hero| catalog.text(hero.label_key()),
-    )
 }
 
 fn result_text(outcome: Option<Outcome>, catalog: &Catalog) -> String {

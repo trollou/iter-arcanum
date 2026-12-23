@@ -111,7 +111,10 @@ pub(crate) use score::reopen_score_button;
 pub(crate) use score::score_lines;
 pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
 use score::{cities_progress, end_message, last_turn_line, last_turn_next, score_window};
-pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
+pub use scores::{
+    DetailCell, DetailColumn, DetailConquest, DetailRow, ScoreColumn, ScoreDetail, ScoreHeader,
+    ScoreRow, ScoresWindow,
+};
 pub(crate) use scores::{ScoresBrowser, scores_button};
 use set_dice::*;
 use sites::*;

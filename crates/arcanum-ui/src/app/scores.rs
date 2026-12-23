@@ -55,10 +55,6 @@ pub(super) fn scores_window(
 fn table(ui: &mut egui::Ui, window: &ScoresWindow) -> Option<Command> {
     let mut clicked = None;
     let body_height = (ui.available_height() - 40.0).max(ROW_HEIGHT);
-    let score = window
-        .columns
-        .iter()
-        .position(|header| header.column == crate::ScoreColumn::Score);
     TableBuilder::new(ui)
         .id_salt("tableau-des-scores")
         .striped(true)
@@ -104,17 +100,9 @@ fn table(ui: &mut egui::Ui, window: &ScoresWindow) -> Option<Command> {
         .body(|mut body| {
             for line in &window.rows {
                 body.row(ROW_HEIGHT, |mut row| {
-                    for (index, cell) in line.cells.iter().enumerate() {
+                    for cell in &line.cells {
                         row.col(|ui| {
-                            let label = ui.label(cell);
-                            // C21 : le détail du décompte au survol du score.
-                            if Some(index) == score {
-                                label.on_hover_ui(|ui| {
-                                    for detail in &line.tooltip {
-                                        ui.label(detail);
-                                    }
-                                });
-                            }
+                            ui.label(cell);
                         });
                     }
                 });
