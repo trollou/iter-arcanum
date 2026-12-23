@@ -22,7 +22,8 @@ fn nearness(cost: u32, reach: f64) -> f64 {
     (1.0 - f64::from(cost) / reach.max(1.0)).max(0.0)
 }
 
-/// Le terme « buts » (avenant 1) : chaque but vaut `poids × valeur × faisabilité × proximité` ;
+/// Le terme « buts » : chaque but vaut `poids × valeur × proximité`, la valeur étant l'issue estimée d'un
+/// combat ou d'un assaut, 1 pour explorer, ou ce que gagne un recrutement par sa faisabilité ;
 /// le terme vaut le meilleur plus `runner_up` × le deuxième (D8). Un but nul ou négatif ne compte
 /// pas. `without` : les cases dont le combat est ignoré. `urgency` : le facteur de la manche ; pas pour
 /// un combat ni une cité, sinon le but vaudrait plus que sa réalisation et le héros le garderait
