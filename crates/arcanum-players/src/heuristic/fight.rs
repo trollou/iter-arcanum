@@ -14,16 +14,17 @@ use arcanum_core::{
     SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
 };
 
+use super::assault::{AssaultPlan, ReadyHand, assault_plans};
 use super::params::AiParams;
 
 /// Tolérance des comparaisons : une main type additionne des moyennes.
-const EPSILON: f64 = 1e-9;
+pub(super) const EPSILON: f64 = 1e-9;
 
 /// Au-delà, on ne compare que « tout parer » et « ne rien parer ».
 const MAX_BLOCK_SETS: usize = 3;
 
 /// Des points par élément, dans l'ordre de `Element::ALL`.
-type ByElement = [f64; 4];
+pub(super) type ByElement = [f64; 4];
 
 /// Ce qu'une source (carte, unité, compétence) peut donner, une option à la fois.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -67,7 +68,7 @@ impl FightRules {
     }
 }
 
-/// Un ennemi à combattre.
+/// Un ennemi à combattre, sans le bonus de la cité (`FightRules::city`).
 #[derive(Clone, Debug, PartialEq)]
 pub struct Foe {
     pub armor: f64,
@@ -90,7 +91,8 @@ pub struct Stakes {
 }
 
 /// L'issue estimée : la probabilité de victoire, les Blessures attendues du héros et la valeur
-/// `victoire × (Gloire + récompense) − Blessures × coût`, moyenne des tirages.
+/// `victoire × (Gloire + récompense) − Blessures × coût`, moyenne des tirages. Dans une cité, chaque
+/// défenseur vaincu compte pour lui-même (avenant 3), et la victoire est de les vaincre tous.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Outlook {
     pub victory: f64,
@@ -255,7 +257,7 @@ impl Powerable {
     }
 
     /// Ses valeurs sans mana, et ce que le mana leur ajoute.
-    fn sources(&self, resisted: [bool; 4]) -> (Source, Source) {
+    pub(super) fn sources(&self, resisted: [bool; 4]) -> (Source, Source) {
         let free = Source::new(&self.free, resisted);
         let gain = Source::new(&self.powered, resisted).plus(free, -1.0);
         (free, gain)
@@ -325,12 +327,12 @@ impl Powers {
 
 /// Ce que vaut une source contre un groupe d'ennemis, résistances et efficacité comprises.
 #[derive(Clone, Copy, Debug, Default)]
-struct Source {
-    attack: f64,
-    ranged: f64,
-    siege: f64,
+pub(super) struct Source {
+    pub(super) attack: f64,
+    pub(super) ranged: f64,
+    pub(super) siege: f64,
     /// Contre une attaque de chaque élément.
-    block: ByElement,
+    pub(super) block: ByElement,
 }
 
 impl Source {
@@ -412,11 +414,8 @@ impl Resources {
         }
     }
 
-    /// Les sources contre un groupe d'ennemis.
-    fn sources(&self, foes: &[Foe], rules: FightRules) -> Rc<[Source]> {
-        let resistances = || foes.iter().map(|foe| foe.resistances.as_slice());
-        let resisted = Element::ALL
-            .map(|element| attack_efficiency(element, resistances()) == Efficiency::Halved);
+    /// Les sources contre des ennemis attaqués ensemble, qui résistent à ces éléments (`resisted`).
+    pub(super) fn sources(&self, resisted: [bool; 4], rules: FightRules) -> Rc<[Source]> {
         let key = (resisted, rules.units, rules.time);
         let mut computed = self.computed.borrow_mut();
         if let Some((_, sources)) = computed.iter().find(|(known, _)| *known == key) {
@@ -472,6 +471,14 @@ impl Resources {
     }
 }
 
+/// Les éléments divisés par deux contre des ennemis de ces résistances, attaqués ensemble.
+pub(super) fn resisted<'a>(
+    resistances: impl Iterator<Item = &'a [Resistance]> + Clone,
+) -> [bool; 4] {
+    Element::ALL
+        .map(|element| attack_efficiency(element, resistances.clone()) == Efficiency::Halved)
+}
+
 /// Les unités qui peuvent combattre.
 fn ready_units(view: &PlayerView) -> impl Iterator<Item = UnitCard> + '_ {
     view.units
@@ -515,12 +522,25 @@ impl Foe {
         }
     }
 
-    fn has(&self, ability: EnemyAbility) -> bool {
+    /// Défenseur d'une cité, il en a le bonus (MKUE p. 10, *City Assaults* 1). La créature d'un
+    /// Invocateur a une attaque physique : elle l'a aussi.
+    fn join_city(&mut self, city: BasicColor) {
+        match (city, self.element) {
+            (BasicColor::White, _) => self.armor += 1.0,
+            (BasicColor::Blue, Element::Fire | Element::Ice) => self.attack += 2.0,
+            (BasicColor::Blue, Element::ColdFire) => self.attack += 1.0,
+            (BasicColor::Red, Element::Physical) => self.abilities.push(EnemyAbility::Brutal),
+            (BasicColor::Green, Element::Physical) => self.abilities.push(EnemyAbility::Poison),
+            _ => {}
+        }
+    }
+
+    pub(super) fn has(&self, ability: EnemyAbility) -> bool {
         self.abilities.contains(&ability)
     }
 
     /// La parade qui l'arrête ; double contre Vif (MKUE p. 9, *Block Phase* 6.a).
-    fn block_needed(&self) -> f64 {
+    pub(super) fn block_needed(&self) -> f64 {
         if self.has(EnemyAbility::Swift) {
             2.0 * self.attack
         } else {
@@ -530,7 +550,7 @@ impl Foe {
 
     /// Les Blessures du héros s'il n'est pas paré : son attaque, double si Brutal, par tranche
     /// d'armure ; Toxique, chacune compte double (MKUE p. 9, *Assign Damage* ; p. 24).
-    fn wounds(&self, armor: f64) -> f64 {
+    pub(super) fn wounds(&self, armor: f64) -> f64 {
         let brutal = if self.has(EnemyAbility::Brutal) {
             2.0
         } else {
@@ -632,6 +652,11 @@ pub(super) struct Fight {
 }
 
 impl Fight {
+    fn key(&self) -> FightKey {
+        let reward = self.reward.to_bits();
+        (self.known.clone(), self.hidden.clone(), self.rules, reward)
+    }
+
     fn stakes(&self, view: &PlayerView, params: &AiParams) -> Stakes {
         Stakes {
             reward: self.reward,
@@ -665,38 +690,46 @@ impl HandKey {
     }
 }
 
-/// Un combat : ennemis, règles, récompense (ses bits).
-type FightKey = (DrawKey, FightRules, u64);
+/// Un combat : ennemis connus, couleurs des jetons cachés, règles, récompense (ses bits).
+type FightKey = (Vec<Enemy>, Vec<EnemyColor>, FightRules, u64);
 
-/// Les ennemis connus et les couleurs des jetons cachés.
-type DrawKey = (Vec<Enemy>, Vec<EnemyColor>);
-
-type Draws = Rc<Vec<(f64, Vec<Foe>)>>;
+type Encounters = Rc<Vec<(f64, Encounter)>>;
 
 /// Les issues déjà estimées pendant un choix (A6). Les jetons inconnus n'y changent pas : en
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    draws: RefCell<HashMap<DrawKey, Draws>>,
+    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut.
+    encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }
 
 impl OutlookMemo {
-    fn draws(&self, view: &PlayerView, fight: &Fight) -> Draws {
-        let key = (fight.known.clone(), fight.hidden.clone());
-        Rc::clone(
-            self.draws
-                .borrow_mut()
-                .entry(key)
-                .or_insert_with(|| Rc::new(draws(view, &fight.known, &fight.hidden))),
-        )
+    fn encounters(&self, view: &PlayerView, fight: &Fight, stakes: &Stakes) -> Encounters {
+        let mut known = self.encounters.borrow_mut();
+        let entry = known.entry((fight.key(), stakes.armor.to_bits()));
+        Rc::clone(entry.or_insert_with(|| {
+            let draws = draws(view, &fight.known, &fight.hidden);
+            Rc::new(encounters(draws, fight.rules, stakes))
+        }))
+    }
+
+    /// L'issue de `fight` avec ces ressources.
+    fn value(
+        &self,
+        view: &PlayerView,
+        fight: &Fight,
+        params: &AiParams,
+        resources: &Resources,
+    ) -> f64 {
+        let stakes = fight.stakes(view, params);
+        let encounters = self.encounters(view, fight, &stakes);
+        average(resources, &encounters, fight.rules, &stakes).value
     }
 
     /// La valeur d'un combat de ce tour, avec la main réelle.
     pub(super) fn real(&self, view: &PlayerView, fight: &Fight, params: &AiParams) -> f64 {
-        let stakes = fight.stakes(view, params);
-        let draws = self.draws(view, fight);
-        outlook(&Resources::real(view), &draws, fight.rules, &stakes).value
+        self.value(view, fight, params, &Resources::real(view))
     }
 
     /// La valeur de chaque combat avec la main type.
@@ -712,18 +745,50 @@ impl OutlookMemo {
         fights
             .iter()
             .map(|fight| {
-                let key = (
-                    (fight.known.clone(), fight.hidden.clone()),
-                    fight.rules,
-                    fight.reward.to_bits(),
-                );
-                *known.entry(key).or_insert_with(|| {
+                *known.entry(fight.key()).or_insert_with(|| {
                     let resources = resources.get_or_insert_with(|| Resources::typical(view));
-                    let stakes = fight.stakes(view, params);
-                    outlook(resources, &self.draws(view, fight), fight.rules, &stakes).value
+                    self.value(view, fight, params, resources)
                 })
             })
             .collect()
+    }
+}
+
+/// Un tirage possible des ennemis, prêt à être combattu.
+#[derive(Debug)]
+struct Encounter {
+    foes: Vec<Foe>,
+    /// Dans une cité, ses plans d'assaut : ils ne dépendent pas de la main (A6).
+    assaults: Vec<AssaultPlan>,
+}
+
+impl Encounter {
+    fn new(mut foes: Vec<Foe>, rules: FightRules, stakes: &Stakes) -> Encounter {
+        let Some(city) = rules.city else {
+            return Encounter {
+                foes,
+                assaults: Vec::new(),
+            };
+        };
+        foes.iter_mut().for_each(|foe| foe.join_city(city));
+        Encounter {
+            assaults: assault_plans(&foes, stakes),
+            foes,
+        }
+    }
+
+    fn outcome(&self, hand: &ReadyHand, stakes: &Stakes) -> Outlook {
+        let rules = hand.rules;
+        if rules.city.is_some() {
+            return self
+                .assaults
+                .iter()
+                .find(|plan| plan.is_feasible(hand, &self.foes))
+                .map_or_else(Outlook::default, |plan| plan.outcome);
+        }
+        let resisted = resisted(self.foes.iter().map(|foe| foe.resistances.as_slice()));
+        let sources = hand.resources.sources(resisted, rules);
+        best_plan(&sources, &self.foes, rules, stakes)
     }
 }
 
@@ -735,14 +800,40 @@ pub fn outlook(
     rules: FightRules,
     stakes: &Stakes,
 ) -> Outlook {
+    average(
+        resources,
+        &encounters(draws.to_vec(), rules, stakes),
+        rules,
+        stakes,
+    )
+}
+
+fn encounters(
+    draws: Vec<(f64, Vec<Foe>)>,
+    rules: FightRules,
+    stakes: &Stakes,
+) -> Vec<(f64, Encounter)> {
+    draws
+        .into_iter()
+        .map(|(weight, foes)| (weight, Encounter::new(foes, rules, stakes)))
+        .collect()
+}
+
+fn average(
+    resources: &Resources,
+    draws: &[(f64, Encounter)],
+    rules: FightRules,
+    stakes: &Stakes,
+) -> Outlook {
     let total: f64 = draws.iter().map(|(weight, _)| weight).sum();
     if total <= 0.0 {
         return Outlook::default();
     }
+    let hand = ReadyHand::new(resources, rules);
     draws
         .iter()
-        .fold(Outlook::default(), |sum, (weight, foes)| {
-            let outcome = best_plan(&resources.sources(foes, rules), foes, rules, stakes);
+        .fold(Outlook::default(), |sum, (weight, encounter)| {
+            let outcome = encounter.outcome(&hand, stakes);
             let share = weight / total;
             Outlook {
                 victory: sum.victory + share * outcome.victory,
@@ -807,32 +898,41 @@ fn ranged_total(sources: &[Source], foes: &[Foe], rules: FightRules) -> f64 {
 }
 
 /// L'attaque des sources qui restent une fois parés les ennemis de `blocked` ; `None` si les
-/// parades n'y suffisent pas. Chaque parade prend les sources qui parent mieux qu'elles n'attaquent.
-fn attack_after_blocks(sources: &[Source], foes: &[Foe], blocked: u32) -> Option<f64> {
+/// parades n'y suffisent pas.
+pub(super) fn attack_after_blocks(sources: &[Source], foes: &[Foe], blocked: u32) -> Option<f64> {
     let mut left = sources.to_vec();
     for (index, foe) in foes.iter().enumerate() {
-        if blocked & (1 << index) == 0 {
-            continue;
+        if blocked & (1 << index) != 0 {
+            let block = |source: &Source| source.block[foe.element as usize];
+            spend(&mut left, foe.block_needed(), block)?;
         }
-        let block = |source: &Source| source.block[foe.element as usize];
-        // Les meilleures parades relatives à la fin : `pop` les prend d'abord.
-        left.sort_by(|a, b| {
-            let relative = |source: &Source| block(source) - source.attack;
-            relative(a)
-                .total_cmp(&relative(b))
-                .then(block(a).total_cmp(&block(b)))
-        });
-        let mut needed = foe.block_needed();
-        let mut spared = Vec::new();
-        while needed > EPSILON {
-            let source = left.pop()?;
-            if block(&source) > 0.0 {
-                needed -= block(&source);
-            } else {
-                spared.push(source);
-            }
-        }
-        left.extend(spared);
     }
     Some(left.iter().map(|source| source.attack).sum())
+}
+
+/// Retire de `left` de quoi réunir `needed` points : d'abord les sources qui en donnent plus
+/// qu'elles n'attaquent. `None` si elles n'y suffisent pas.
+pub(super) fn spend(
+    left: &mut Vec<Source>,
+    mut needed: f64,
+    points: impl Fn(&Source) -> f64,
+) -> Option<()> {
+    // Les meilleures à la fin : `pop` les prend d'abord.
+    left.sort_by(|a, b| {
+        let relative = |source: &Source| points(source) - source.attack;
+        relative(a)
+            .total_cmp(&relative(b))
+            .then(points(a).total_cmp(&points(b)))
+    });
+    let mut spared = Vec::new();
+    while needed > EPSILON {
+        let source = left.pop()?;
+        if points(&source) > 0.0 {
+            needed -= points(&source);
+        } else {
+            spared.push(source);
+        }
+    }
+    left.extend(spared);
+    Some(())
 }

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use arcanum_core::{Action, FrontierReason, PlayerView, SimNode, SimStep};
+use arcanum_core::{Action, FrontierReason, Hex, PlayerView, SimNode, SimStep};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
@@ -117,13 +117,8 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                     // L2 : un coup refusé est écarté.
                     Err(_) => {}
                     Ok(SimStep::Frontier(reasons)) => {
-                        let base = if reasons.contains(&FrontierReason::TurnEnd) {
-                            parent.end
-                        } else {
-                            parent.value
-                        };
                         let value = frontier_value_from(
-                            base,
+                            (parent.value, parent.end),
                             &parent.view,
                             &reasons,
                             action,
@@ -286,30 +281,43 @@ pub fn frontier_value(
     params: &AiParams,
 ) -> f64 {
     let memo = ChoiceMemo::default();
-    let (note, end) = notes(view, params, &memo);
-    let base = if reasons.contains(&FrontierReason::TurnEnd) {
-        end
-    } else {
-        note
-    };
-    frontier_value_from(base, view, reasons, action, params, &memo)
+    let notes = notes(view, params, &memo);
+    frontier_value_from(notes, view, reasons, action, params, &memo)
 }
 
-/// `frontier_value`, la note du nœud de départ déjà calculée (`base`).
+/// La case d'arrivée d'un déplacement qui ne fait que révéler des ennemis voisins (avenant 3) : les
+/// voir ne les fait pas combattre.
+fn revealing_step(action: &Action, reasons: &[FrontierReason]) -> Option<Hex> {
+    match (action, reasons) {
+        (
+            Action::MoveHero { to } | Action::FollowRoute { to },
+            [FrontierReason::Enemies { .. }],
+        ) => Some(*to),
+        _ => None,
+    }
+}
+
+/// `frontier_value`, la note et la note de fin du tour du nœud de départ déjà calculées.
 fn frontier_value_from(
-    base: f64,
+    (note, end): (f64, f64),
     view: &PlayerView,
     reasons: &[FrontierReason],
     action: &Action,
     params: &AiParams,
     memo: &ChoiceMemo,
 ) -> f64 {
+    if let Some(to) = revealing_step(action, reasons) {
+        let mut arrived = view.clone();
+        arrived.figure = Some(to);
+        return notes(&arrived, params, memo).0;
+    }
     let frontier = &params.frontier;
     // Avenant 2 : entrer dans un site d'aventure vaut l'issue du combat, pas la couleur tirée.
     let entry = matches!(action, Action::EnterAdventureSite)
         .then(|| entry_gain(view, params, memo))
         .flatten();
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
+    let base = if turn_end { end } else { note };
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {

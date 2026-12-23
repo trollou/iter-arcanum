@@ -119,8 +119,17 @@ impl SimNode {
             player.influence_points.hash(&mut hasher);
             player.healing.hash(&mut hasher);
             player.fame.hash(&mut hasher);
-            player.units.len().hash(&mut hasher);
-            player.combat.is_some().hash(&mut hasher);
+            player.units.hash(&mut hasher);
+            // Les cases du tour (retraite) et les cibles d'une attaque : sans elles, toutes les
+            // promenades vers une case et tous les groupes de cibles se comparaient un à un
+            // (avenant 3).
+            player.turn_path.hash(&mut hasher);
+            if let Some(combat) = &player.combat {
+                combat.phase.hash(&mut hasher);
+                combat.played.hash(&mut hasher);
+                combat.history.len().hash(&mut hasher);
+                combat.in_progress.hash(&mut hasher);
+            }
         }
         hasher.finish()
     }
@@ -207,7 +216,8 @@ fn normalized(state: &GameState) -> GameState {
 }
 
 /// Une raison par sorte d'événement bloquant, dans l'ordre de leur première apparition : les
-/// couleurs des ennemis et le nombre de cartes réunis.
+/// couleurs des ennemis et le nombre de cartes réunis. Une tuile révélée est la seule raison dite :
+/// ses ennemis, son monastère ou sa cité diraient au joueur ce qu'elle cache (spec #201, avenant 3).
 fn frontier_reasons(events: &[Event]) -> Vec<FrontierReason> {
     let mut reasons: Vec<FrontierReason> = Vec::new();
     for reason in events.iter().filter_map(Event::frontier_reason) {
@@ -225,6 +235,9 @@ fn frontier_reasons(events: &[Event]) -> Vec<FrontierReason> {
             }
             (Some(_), _) => {}
         }
+    }
+    if reasons.contains(&FrontierReason::Tile) {
+        return vec![FrontierReason::Tile];
     }
     reasons
 }

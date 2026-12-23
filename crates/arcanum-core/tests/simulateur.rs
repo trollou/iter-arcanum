@@ -266,6 +266,32 @@ fn transposed_cards_share_state() {
     assert!(!one.same_state(&start));
 }
 
+// C35, complété (avenant 3, A6) — La même case par deux chemins, la même attaque contre deux cibles :
+// deux états, donc deux empreintes. Les états égaux par empreinte se comparent un à un : les centaines
+// de groupes de cibles d'un assaut à neuf ennemis y prenaient dix secondes.
+#[test]
+fn frequent_differences_change_the_fingerprint() {
+    let state = arena(PLAIN_W, &[card(March, 1), card(March, 2)], &[]);
+    let start = next(&root(&state), &basic(card(March, 1)));
+    let start = next(&start, &basic(card(March, 2)));
+    let walk = |first| {
+        let there = next(&start, &Action::MoveHero { to: first });
+        next(&there, &Action::MoveHero { to: PLAIN_W })
+    };
+    let (east, west) = (walk(PLAIN_SW), walk(VILLAGE));
+    assert_eq!(east.view().move_points, west.view().move_points);
+    assert!(!east.same_state(&west));
+    assert_ne!(east.fingerprint(), west.fingerprint());
+
+    let placed = [(prowlers(), ORCS_2), (wolf_riders(), GREEN_MINE)];
+    let combat = fight(HILL, &[card(Rage, 1)], &placed, &[ORCS_2, GREEN_MINE]);
+    let combat = root(&skip_to_attack_phase(&combat));
+    let aim = |token| next(&combat, &declare(&[token]));
+    let (one, other) = (aim(prowlers()), aim(wolf_riders()));
+    assert!(!one.same_state(&other));
+    assert_ne!(one.fingerprint(), other.fingerprint());
+}
+
 // C46 — Spec #201 (D9) : les cases entrées pendant le tour, remises à 0 au tour suivant.
 #[test]
 fn view_counts_turn_steps() {

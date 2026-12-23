@@ -224,6 +224,7 @@ impl AiParams {
             ("goals.reach", goals.reach),
             ("goals.urgency", goals.urgency),
             ("goals.deck_share", goals.deck_share),
+            ("goals.city_reward", goals.city_reward),
             ("note.score", note.score),
             ("note.level_progress", note.level_progress),
             ("note.skill", note.skill),

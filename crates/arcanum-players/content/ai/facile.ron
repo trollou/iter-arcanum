@@ -36,7 +36,8 @@
         duel_reference_hand: 5.0,
     ),
     goals: (
-        cities: 4.0,
+        cities: 0.8,
+        city_reward: 10.0,
         exploration: 4.0,
         combat: 0.8,
         recruitment: 0.5,

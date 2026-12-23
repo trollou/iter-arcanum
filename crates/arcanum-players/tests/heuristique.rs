@@ -615,7 +615,7 @@ fn goals_keep_the_best_one() {
     let mut params = normal();
     params.goals.runner_up = 0.25;
     // Deux cités à des distances différentes, un défenseur chacune (avenant 3 : une cité vaut par son
-    // assaut) : la bleue près du village, la verte en 2A.
+    // assaut) : la bleue près du village, la rouge en 2A.
     let far = TilePosition::from_lattice(2, 0);
     let mut events = City {
         defenders: vec![prowlers()],
@@ -624,22 +624,20 @@ fn goals_keep_the_best_one() {
     .events();
     events.extend([
         Event::TileRevealed {
-            tile: TileId::Core(5),
+            tile: TileId::Core(8),
             position: far,
         },
         Event::CityPlaced {
             hex: far.center(),
-            color: arcanum_core::BasicColor::Green,
+            color: arcanum_core::BasicColor::Red,
             level: 5,
-        },
-        Event::DefenderPlaced {
-            token: token(arcanum_core::Enemy::Diggers, 1),
-            hex: far.center(),
         },
     ]);
     let mut base = view(&state_of(&events), SOLO);
     base.tile_deck = Default::default();
     base.enemy_tokens.clear();
+    let hidden = vec![arcanum_core::EnemyColor::Green];
+    base.face_down_defenders.insert(far.center(), hidden);
     let with = |hexes: &[Hex]| {
         let mut view = base.clone();
         view.cities.retain(|hex, _| hexes.contains(hex));

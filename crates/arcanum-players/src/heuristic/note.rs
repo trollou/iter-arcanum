@@ -101,15 +101,16 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
 }
 
-/// Le terme « buts », plus pressant à chaque manche ; `without` : sans les combats de ces cases.
+/// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
+/// sans les combats de ces cases.
 pub(super) fn goal_term(
     view: &PlayerView,
     all: &AiParams,
     memo: &ChoiceMemo,
     without: &[Hex],
 ) -> f64 {
-    let progress = round_progress(view, view.scenario);
-    (1.0 + all.goals.urgency * progress) * goals(view, all, memo, without)
+    let urgency = 1.0 + all.goals.urgency * round_progress(view, view.scenario);
+    goals(view, all, memo, without, urgency)
 }
 
 /// La valeur d'une carte non-Blessure (catégorie, ou surcharge) ; 0 pour une Blessure.

@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use arcanum_core::{
     BasicColor, CityRule, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature,
-    Hex, Offer, PlayerView, RecruitSite, Scenario, Site, TilePosition, Unit,
+    Hex, Offer, PlayerView, RecruitSite, Site, TilePosition, Unit,
 };
 
 use super::estimate::round_influence;
@@ -23,12 +23,15 @@ fn nearness(cost: u32, reach: f64) -> f64 {
 
 /// Le terme « buts » (avenant 1) : chaque but vaut `poids × valeur × faisabilité × proximité` ;
 /// le terme vaut le meilleur plus `runner_up` × le deuxième (D8). Un but nul ou négatif ne compte
-/// pas. `without` : les cases dont le combat est ignoré.
+/// pas. `without` : les cases dont le combat est ignoré. `urgency` : le facteur de la manche ; pas pour
+/// un combat ni une cité, sinon le but vaudrait plus que sa réalisation et le héros le garderait
+/// (avenant 3).
 pub(super) fn goals(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
     without: &[Hex],
+    urgency: f64,
 ) -> f64 {
     let Some(figure) = view.figure else {
         return 0.0;
@@ -36,11 +39,11 @@ pub(super) fn goals(
     let travel = memo.travel.travel(view, figure);
     let weights = &params.goals;
     let reach = weights.reach;
-    let values = cities(view, view.scenario, &travel, reach)
+    let values = cities(view, params, &travel, memo, without)
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
-            weights.exploration * exploration(view, &travel, reach),
+            urgency * weights.exploration * exploration(view, &travel, reach),
         ))
         .chain(
             combats(view, params, &travel, memo, without)
@@ -50,7 +53,7 @@ pub(super) fn goals(
         .chain(
             recruitment(view, params, &travel)
                 .into_iter()
-                .map(|value| weights.recruitment * value),
+                .map(|value| urgency * weights.recruitment * value),
         );
     combine(values, weights.runner_up)
 }
@@ -122,8 +125,7 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
 
 /// Le combat au seuil duquel est le héros, avec ses cases : des ennemis connus à combattre, ou un
 /// combat engagé dont rien n'est encore joué. `None` si un défenseur est encore face cachée (sa
-/// révélation est une frontière), contre un héros, ou dans une cité, dont l'issue estimée ignore les
-/// bonus (MKUE p. 10, *City Assaults* 1).
+/// révélation est une frontière) ou contre un héros.
 fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<Hex>)> {
     let (hexes, known) = match &view.combat {
         None => {
@@ -155,10 +157,10 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
             Some(Feature::Site(site)) => Some(site),
             _ => None,
         });
-    if matches!(site, Some(Site::City(_))) {
-        return None;
-    }
-    let reward = site.and_then(|site| params.goals.site_rewards.get(&site));
+    let reward = match site {
+        Some(Site::City(_)) => Some(&params.goals.city_reward),
+        site => site.and_then(|site| params.goals.site_rewards.get(&site)),
+    };
     let fight = Fight {
         known,
         hidden: Vec::new(),
@@ -241,14 +243,26 @@ fn combats(
             };
             Some((approach, site_fight(view, params, hex, site)?))
         });
-    let reachable: Vec<(u32, Fight)> = errant
-        .chain(sites)
+    fight_goals(view, params, travel, memo, errant.chain(sites))
+}
+
+/// Chaque combat atteignable : son issue avec la main type, si elle est positive, par la proximité
+/// de la case d'où il se mène.
+fn fight_goals(
+    view: &PlayerView,
+    params: &AiParams,
+    travel: &[(Hex, u32)],
+    memo: &ChoiceMemo,
+    fights: impl Iterator<Item = (Approach, Fight)>,
+) -> Vec<f64> {
+    let reachable: Vec<(u32, Fight)> = fights
         .filter_map(|(approach, fight)| {
             let cost = match approach {
                 Approach::Next(hex) => cheapest(travel, |to| to.is_adjacent(hex)),
                 Approach::On(hex) => cheapest(travel, |to| to == hex),
             }?;
-            Some((cost, fight))
+            // Trop loin pour valoir quelque chose : son issue n'est pas estimée (A6).
+            (nearness(cost, params.goals.reach) > 0.0).then_some((cost, fight))
         })
         .collect();
     if reachable.is_empty() {
@@ -286,33 +300,36 @@ fn cheapest(travel: &[(Hex, u32)], goal: impl Fn(Hex) -> bool) -> Option<u32> {
         .min()
 }
 
-/// Préparer un assaut : un but par cité non conquise, `prêt × proximité`.
+/// Assaillir une cité non conquise, depuis une case voisine (avenant 3) : comme un combat, chaque
+/// défenseur vaincu rapportant déjà sa part de `city_reward`.
 fn cities(
     view: &PlayerView,
-    scenario: Option<Scenario>,
+    params: &AiParams,
     travel: &[(Hex, u32)],
-    reach: f64,
+    memo: &ChoiceMemo,
+    without: &[Hex],
 ) -> Vec<f64> {
-    if !scenario.is_some_and(|scenario| scenario.cities() != CityRule::Closed) {
+    if !view
+        .scenario
+        .is_some_and(|scenario| scenario.cities() != CityRule::Closed)
+    {
         return Vec::new();
     }
-    let strength = f64::from(view.level)
-        + view
-            .units
-            .iter()
-            .map(|unit| f64::from(unit.card.unit.definition().level))
-            .sum::<f64>();
-    view.cities
+    let assaults = view
+        .cities
         .iter()
-        .filter(|(_, city)| city.leader.is_none())
-        .filter_map(|(&hex, city)| {
-            // Au pied de la cité, prêt à l'assaut : y entrer est l'assaut lui-même, que le
-            // planificateur juge au combat.
-            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
-            let ready = (strength / f64::from(city.level.max(1))).min(1.0);
-            Some(ready * nearness(cost, reach))
-        })
-        .collect()
+        .filter(|(hex, city)| city.leader.is_none() && !without.contains(hex))
+        .map(|(&hex, city)| {
+            let hidden = view.face_down_defenders.get(&hex);
+            let fight = Fight {
+                known: enemies(view.enemy_tokens.get(&hex)),
+                hidden: hidden.cloned().unwrap_or_default(),
+                rules: FightRules::at(Some(Site::City(city.color)), view.time_of_day),
+                reward: params.goals.city_reward,
+            };
+            (Approach::Next(hex), fight)
+        });
+    fight_goals(view, params, travel, memo, assaults)
 }
 
 /// Explorer : la proximité de la case la plus proche d'où explorer un emplacement libre du plateau
