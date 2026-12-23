@@ -50,3 +50,27 @@ Contrôle des champs de la vue lus par le fil 3 : C57, `Scenario::with_interacti
 - Le dé, l'unité et la carte d'un joueur changent pendant le tour d'un autre : les caches des ordinateurs (fil 2) doivent le voir.
 
 ## Notes de fils et mesures intermédiaires
+
+### Fil 1 (moteur et persistance, 2026-12-23)
+
+- **Fait** : étapes 1 à 6, C1 à C48, L1 à L13. Rouge `583504c` : 65 tests en échec dans `arcanum-core`, dont 9 tests d'avant cette spec que
+  la mise en place (pile sans compétitive) remet au vert. Les deux tests de `arcanum-persistance` (`tests/interactions.rs`) n'ont pas été
+  comptés rouges : disque plein pendant cette mesure.
+- **Préparations corrigées avec le code**, assertions inchangées : C18 (cases de la Conquête éclair), C26 (pile de ruines), L13 (offre de
+  sorts), C47 (carte payée pendant l'assaut), reprise d'une sauvegarde (numéro de décision). **L11** est réécrit : après l'annonce une
+  compétitive ne va plus au centre, et un dernier tour la rend à son début ; il ne reste que la manche finie sans autre tour du propriétaire.
+- **Parties au hasard** : `parcours_interactions.rs` joue 36 parties de 2 à 4 joueurs armés des quatre sorts et des quatre compétences.
+  Lancé une fois sur 1 200 parties : aucune décision sans action, aucune partie sans fin. Ajouté après le code, il n'a pas eu de rouge.
+- **Première reconnaissance à plusieurs « sans »** : la pioche de sorts perd les quatre sorts compétitifs, donc les parties préparées de
+  l'écran partagé et des ordinateurs changent d'offre (régénérées ; les autres n'ont que le champ `interactions` en plus).
+
+À savoir pour les fils 2 et 3 :
+
+- Rien ne change encore dans le jeu : aucun appelant hors tests n'utilise `Scenario::with_interactions` (case de l'écran, C57 ; arène, A1).
+- `payment_wounds` donne, par couleur, les Blessures d'un paiement **maintenant** : une couleur déjà punie ce tour y vaut 0.
+- `TakeFrozenCrystal` est obligatoire avant la fin du tour quand une couleur de base se voit dans la Source : l'écran doit le dire (C60), et
+  l'ordinateur ne peut pas finir son tour sans.
+- Une couleur visible sur plusieurs dés n'est proposée qu'une fois.
+- Le contenu n'a pas de carte bicolore : la partie de C40 sur elles attendra leur arrivée.
+- Tirage nouveau : `RngUsage::LostCrystal` (Fuite de mana) ; le simulateur scellé des ordinateurs n'a pas encore été essayé avec les
+  interactions (C56).
