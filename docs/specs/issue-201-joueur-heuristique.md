@@ -1499,3 +1499,5 @@ Aucune.
 - **D15 — Règles ajoutées au fil 9** (2026-12-23) : une proposition d'assaut refusée n'est pas refaite du tour, l'assaut accepté est
   mené, la proposition compte le coût d'entrée dans la cité, et la limite de 20 pas (D9) vaut aussi dans les suites essayées.
   Cas : C76, C77, C78, C47 complété.
+- **D16 — Deux cibles manquées de peu, acceptées** (2026-12-23, D4) : A6 en Coopération éclair (p99 de 284 et 309 ms pour 250) et
+  A10 (68 % sur les graines 1 à 50 pour 70 %, 78 % sur 160 autres). Aucun cas modifié.
