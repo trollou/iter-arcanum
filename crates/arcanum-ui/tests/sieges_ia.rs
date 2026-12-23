@@ -115,7 +115,8 @@ fn plays_card(events: &[Event]) -> bool {
         .any(|event| matches!(event, Event::CardPlayed { player, .. } if *player == AI))
 }
 
-/// Le tour en cours est celui de l'ordinateur.
+/// Le tour en cours est celui de l'ordinateur ; l'annonce de la fin de la manche tient lieu de
+/// tour (MKUE p. 6, 3).
 fn ai_turn(session: &GameSession) -> bool {
     session
         .runner()
@@ -125,7 +126,7 @@ fn ai_turn(session: &GameSession) -> bool {
         .rev()
         .find_map(|entry| match entry.event {
             Event::TurnStarted { player, .. } => Some(player == AI),
-            Event::TurnEnded { .. } => Some(false),
+            Event::TurnEnded { .. } | Event::EndOfRoundAnnounced { .. } => Some(false),
             _ => None,
         })
         .unwrap_or(false)

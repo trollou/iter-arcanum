@@ -49,10 +49,10 @@ impl GameSession {
             section.skipped = self.skipped_turn(catalog);
         }
         // Spec #313 (C7) : pendant sa pause, le côté de l'ordinateur tel qu'à la fin de son tour ;
-        // spec #200 (C12) : pendant son tour, son côté.
+        // spec #200 (C12) : pendant son tour, son côté, sauf quand un humain décide.
         if let Some(ai) = self.ai_pause {
             crate::screen::show_side(&mut screen, &view, ai, SideTurn::Previous, catalog);
-        } else if let Some(ai) = self.ai_on_turn() {
+        } else if let Some(ai) = self.ai_playing() {
             crate::screen::show_side(&mut screen, &view, ai, SideTurn::Current, catalog);
         }
         // Spec #200 (C20, C22) : « réfléchit… » et « Accélérer », hors de la pause (spec #313,
