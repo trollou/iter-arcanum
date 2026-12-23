@@ -25,7 +25,7 @@ partie permet de jouer sans, comme aujourd'hui en Conquête. Les ordinateurs Fac
 - **Scénarios** (MKUE p. 18, p. 19) : Première reconnaissance à plusieurs, Conquête éclair et Conquête totale. Les 20 sorts y sont. Le solo et
   les coopérations gardent leurs sorts et leurs effets actuels (specs 057 et 064).
 - **Partie amicale** (MKUE p. 16, *No Interactive Skills* et *No Interactive Spells*) : les deux variantes sont réunies en **une option**, dont
-  la valeur par défaut est « avec » (Q1). « Sans » : 9 compétences, 16 sorts.
+  la valeur par défaut est « avec » (D1). « Sans » : 9 compétences, 16 sorts.
 - **Correction de la spec #191** : elle dit que la Première reconnaissance exclut déjà les sorts compétitifs. Dans le code, elle a les 20 sorts
   (`SpellSet::All`), avec leurs seuls effets de solo. L'option règle cet écart dans les deux sens.
 - **Utiliser une compétence** (MKUE p. 5, *Using Skills*, 4 ; p. 6, 2.c) : celles posées au centre reviennent retournées au début du tour suivant
@@ -39,7 +39,7 @@ partie permet de jouer sans, comme aujourd'hui en Conquête. Les ordinateurs Fac
 - **Source gelée** (Goldyx, *Source Freeze*) : seul le dé gratuit du tour est interdit aux autres ; un dé donné par une carte, une tactique ou une
   compétence reste permis (S1). Le cristal se prend à n'importe quel moment du tour suivant, une fois la Source manipulée au besoin (S3) ; l'or
   et le noir ne comptent pas. La fin de la manche fait perdre le cristal (S2).
-- **Prière du temps** (Norowas, *Prayer of Weather* ; nom français à confirmer, Q3) : ne change ni le Vol ni le coût d'exploration, mais change
+- **Danse de la pluie** (Norowas, *Prayer of Weather*) : ne change ni le Vol ni le coût d'exploration, mais change
   l'entrée dans une cité (S1). Le +1 des autres s'applique après tous leurs autres changements de coût, jamais au-delà de 5 (S2).
   Temps calme, la compétence coopérative, ne change pas : elle ne baisse pas le coût d'une cité dans le code actuel.
 - **Mana imposé** (Tovak, *Mana Exploit*) : une Blessure au plus par couleur et par joueur, sur toute la durée de l'effet. L'or, et un mana changé
@@ -52,7 +52,7 @@ partie permet de jouer sans, comme aujourd'hui en Conquête. Les ordinateurs Fac
   souvent de la couleur qu'il a en nombre. Le lanceur choisit lequel des cristaux perdus il prend, ou aucun.
 - **Malédiction de mana** (*Mana Curse*) : une Blessure au plus par tour et par joueur, jusqu'à la fin de la manche.
 - **Lecture d'esprit, Vol d'esprit** (*Mind Read* S1, S3) : une carte action est une action de base ou avancée ; une carte de deux couleurs est de
-  chacune. La victime choisit la carte défaussée (Q2). Le vol n'est pas obligatoire, et jamais un sort.
+  chacune. La victime choisit la carte défaussée (D2). Le vol n'est pas obligatoire, et jamais un sort.
 - **Flux d'énergie, Vol d'énergie** (*Energy Flow* S1, S2, O3) : seulement si une unité a été rendue disponible. Le choix se fait séparément chez
   chaque adversaire ; une unité blessée peut être épuisée ; sa capacité n'est pas utilisée.
 - **Blessures reçues ainsi** : elles vont en main sans jet ni parade. Reçues **pendant un combat** du joueur, elles comptent pour l'assommer
@@ -64,7 +64,7 @@ C'est une lecture (la carte dit « à votre prochain tour »).
 
 ## Modèle
 
-Termes ajoutés au glossaire : Rituel de souffrance, Source gelée, Prière du temps, Mana imposé, partie avec interactions, effet subi.
+Termes ajoutés au glossaire : Rituel de souffrance, Source gelée, Danse de la pluie, Mana imposé, partie avec interactions, effet subi.
 
 - **Scénario** : un booléen « interactions », faux par défaut à la lecture d'une ancienne sauvegarde ; faux et sans effet en solo et en
   coopération. Les ensembles de sorts et de compétences en découlent à la mise en place.
@@ -84,7 +84,7 @@ Termes ajoutés au glossaire : Rituel de souffrance, Source gelée, Prière du t
 | Rituel de souffrance (1 Blessure à la pile, 1 à un héros, ou une à chacun) | en combat ; Blessures de la main insuffisantes ; héros qui n'est pas des plus proches ; don après l'annonce | `SkillUsed`, `WoundThrownAway`, `WoundGiven` |
 | Source gelée | après l'annonce ; déjà utilisée | `SkillUsed` (au centre) |
 | Prendre le cristal de la Source gelée (couleur) | pas le tour suivant du propriétaire ; aucun dé de cette couleur dans la Source | `CrystalGained` (ou jeton, règle existante), `CenterSkillReturned` |
-| Prière du temps | déjà utilisée | `SkillUsed`, modificateur de coût |
+| Danse de la pluie | déjà utilisée | `SkillUsed`, modificateur de coût |
 | Mana imposé (couleur) | or ; déjà utilisée | `SkillUsed`, `ManaTokenGained` |
 | Fuite de mana, base | personne ne peut être touché | `CrystalLost` ou `WoundGiven` par adversaire, puis décision du cristal |
 | Prendre un des cristaux perdus, ou aucun | couleur qui n'a pas été perdue | `CrystalGained` ou `InteractionDeclined` |
@@ -140,7 +140,7 @@ A, B, C, D : joueurs dans l'ordre du tour. Sauf mention contraire : Conquête é
 - **C14** — A a déjà 3 cristaux bleus et prend le bleu : il gagne un jeton, règle existante des cristaux en trop
   (`source_freeze_full_inventory_gives_a_token`).
 
-### Prière du temps
+### Danse de la pluie
 
 - **C15** — Ce tour, de jour, une colline coûte 1 à A, un marais 3 (`prayer_of_weather_reduces_terrain_for_its_owner`).
 - **C16** — Au tour de B, une plaine coûte 3, un marais 5, une cité 3 (`prayer_of_weather_raises_terrain_for_others`) — S1.
@@ -286,7 +286,7 @@ Après l'annonce de la fin de la manche, ou la fin de la partie déclenchée :
 - **L3** — Lecture d'esprit et Vol d'esprit : seulement le cristal. Flux et Vol d'énergie : seulement l'unité rendue disponible (et soignée).
 - **L4** — Rituel de souffrance : les Blessures vont à la pile (O5).
 - **L5** — Source gelée : pas proposée.
-- **L6** — Prière du temps : −2 pour le propriétaire, rien pour les autres.
+- **L6** — Danse de la pluie : −2 pour le propriétaire, rien pour les autres.
 - **L7** — Mana imposé : le jeton, et rien pour les autres ; retournée aussitôt.
 - **L8** — Un effet déjà en place au moment de l'annonce continue jusqu'à son terme.
 
@@ -337,7 +337,7 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 | `skill.healing_ritual.text` | Une fois par manche, hors combat, en la retournant : détruisez jusqu'à deux Blessures de votre main. L'une d'elles va dans la main du héros le plus proche. | Once per Round, outside combat, by flipping it: destroy up to two Wounds from your hand. One of them goes to the hand of the closest hero. | — |
 | `skill.source_freeze.name` | Source gelée | Source Freeze | — |
 | `skill.source_freeze.text` | Une fois par manche : posez la compétence sur la Source. Les autres joueurs ne peuvent plus utiliser leur dé habituel. À votre tour suivant, gagnez un cristal d'une couleur de base visible dans la Source, puis reprenez la compétence, retournée. | Once per Round: put the skill on the Source. Other players can no longer use their usual die. On your next turn, gain a crystal of a basic color shown in the Source, then take the skill back, flipped. | — |
-| `skill.prayer_of_weather.name` | Prière du temps | Prayer of Weather | — |
+| `skill.prayer_of_weather.name` | Danse de la pluie | Prayer of Weather | — |
 | `skill.prayer_of_weather.text` | Une fois par manche : jusqu'au début de votre prochain tour, chaque terrain vous coûte 2 points de moins, sans descendre sous 1, et coûte 1 point de plus aux autres joueurs, sans dépasser 5. | Once per Round: until the start of your next turn, every terrain costs you 2 points less, but not below 1, and costs other players 1 point more, but not above 5. | — |
 | `skill.mana_exploit.name` | Mana imposé | Mana Exploit | — |
 | `skill.mana_exploit.text` | Une fois par manche : choisissez une couleur sauf <gold>or</gold> et gagnez un jeton de cette couleur. Jusqu'au début de votre prochain tour, un autre joueur qui utilise à son tour un mana d'une autre couleur prend une Blessure, une seule par couleur. | Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of it. Until the start of your next turn, another player who uses mana of a different color on their turn takes a Wound, only one per color. | — |
@@ -396,7 +396,7 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 | Nom | Départ | À vérifier |
 |---|---|---|
 | `competition-competences` | Conquête éclair, Arythea (Rituel de souffrance, Mana imposé par l'offre commune, 2 Blessures) et Goldyx (Source gelée), deux humains, tour d'Arythea | choix du Rituel, passage d'écran avec la Blessure subie, paiement puni, dé interdit, cristal exigé avant la fin du tour |
-| `competition-meteo` | Conquête éclair, Norowas (Prière du temps) et Tovak à côté d'une cité | coûts affichés aux deux joueurs, entrée dans la cité |
+| `competition-meteo` | Conquête éclair, Norowas (Danse de la pluie) et Tovak à côté d'une cité | coûts affichés aux deux joueurs, entrée dans la cité |
 | `competition-sorts` | Conquête éclair, trois humains ; Tovak a Lecture d'esprit, Fuite de mana et le mana ; de nuit | défausse choisie par la victime, main montrée, vol, cristal perdu et pris |
 | `competition-energie` | Conquête éclair, un humain contre deux Normal ; l'humain a Flux d'énergie et une unité épuisée | une question par adversaire ; réponse des ordinateurs ; encart des effets subis sans passage d'écran |
 
@@ -409,11 +409,11 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 
 ## Questions ouvertes
 
-- **Q1** — Une seule option pour les compétences et les sorts, cochée par défaut (proposé), une case pour chacun, ou pas d'option ?
-- **Q2** — Lecture d'esprit (« chaque autre joueur défausse une carte de la couleur choisie, ou montre sa main ») : la victime choisit sa carte et
-  l'écran lui passe (proposé, c'est la règle), ou le jeu défausse la moins bonne tout seul ?
-- **Q3** — Nom français de *Prayer of Weather* (aucune photo de la tuile française dans la bibliothèque) : « Prière du temps » (proposé) ?
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-23) — Une seule option pour les compétences et les sorts, cochée par défaut. Cas : C2, C3, C57.
+- **D2** (Mathieu, 2026-12-23) — Lecture d'esprit : la victime choisit la carte qu'elle défausse, et l'écran lui passe quand elle a un vrai
+  choix. Cas : C36, C37, C61.
+- **D3** (Mathieu, 2026-12-23) — *Prayer of Weather* s'appelle « Danse de la pluie », le nom de la tuile française.
