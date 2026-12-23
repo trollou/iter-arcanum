@@ -20,7 +20,8 @@ fn quick() -> AiParams {
 
 fn config(question: Question) -> OracleConfig {
     let mut config = OracleConfig::new(question, quick());
-    config.strong = AiParams::embedded(AiLevel::Easy).expect("Facile");
+    config.strong = quick();
+    config.strong.planner.max_nodes = 200;
     config.scenario = ScenarioId::SoloConquest;
     config.max_decisions = 150;
     config.games = 4;

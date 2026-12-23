@@ -8,6 +8,7 @@ mod cities;
 mod refusals;
 mod report;
 
+use std::collections::BTreeMap;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -166,5 +167,129 @@ pub struct OracleReport {
 /// Joue la série ; `emit` reçoit chaque ligne dès qu'elle est connue. Le rapport est dans l'ordre des
 /// parties, quel que soit le nombre de fils.
 pub fn run(config: &OracleConfig, emit: &(dyn Fn(&Finding) + Sync)) -> OracleReport {
-    todo!("{config:?} {}", std::mem::size_of_val(emit))
+    let next = AtomicU64::new(0);
+    let games: Mutex<BTreeMap<u64, (u32, Vec<Finding>)>> = Mutex::default();
+    std::thread::scope(|scope| {
+        for _ in 0..config.threads.max(1) {
+            scope.spawn(|| {
+                loop {
+                    let game = next.fetch_add(1, Ordering::Relaxed);
+                    if game >= config.games {
+                        return;
+                    }
+                    let result = watch_game(config, game, emit);
+                    games
+                        .lock()
+                        .unwrap_or_else(|poison| poison.into_inner())
+                        .insert(game, result);
+                }
+            });
+        }
+    });
+    let mut report = OracleReport::default();
+    for (fame, findings) in games
+        .into_inner()
+        .unwrap_or_else(|poison| poison.into_inner())
+        .into_values()
+    {
+        report.fames.push(fame);
+        report.findings.extend(findings);
+    }
+    report
+}
+
+/// Ce qui guette les occasions d'une partie.
+trait Watcher {
+    /// Une décision vient d'être prise ; `before` est la partie juste avant.
+    fn observe(&mut self, before: &GameState, record: &DecisionRecord) -> Vec<Finding>;
+
+    /// La partie est finie.
+    fn finish(&mut self) -> Vec<Finding>;
+}
+
+/// Joue la partie `game` : la Gloire du joueur, et ce que l'oracle y a trouvé.
+fn watch_game(
+    config: &OracleConfig,
+    game: u64,
+    emit: &(dyn Fn(&Finding) + Sync),
+) -> (u32, Vec<Finding>) {
+    let arena = ArenaConfig {
+        seed: config.seed,
+        // Le niveau du siège ne sert qu'à porter sa graine : ses paramètres sont ceux de `config`.
+        ..ArenaConfig::new(config.scenario, vec![SeatSpec::Level(AiLevel::Normal)])
+    };
+    let game_config = game_config(&arena, game);
+    let seat_seed = match game_config.seats.first() {
+        Some(Seat::Ai(seat)) => seat.seed,
+        _ => 0,
+    };
+    let seed = config.seed.wrapping_add(game);
+    let mut watcher: Box<dyn Watcher + '_> = match &config.question {
+        Question::Fights | Question::Sites => Box::new(refusals::Refusals::new(config, seed)),
+        Question::Cities {
+            levels,
+            defenders,
+            from_round,
+        } => Box::new(cities::Cities::new(
+            &config.strong,
+            seed,
+            levels,
+            *defenders,
+            *from_round,
+        )),
+    };
+    let player = Box::new(HeuristicPlayer::new(seat_seed, config.params.clone()));
+    let mut runner = GameRunner::new(game_config, vec![player as Box<dyn Player>]);
+    let mut findings = Vec::new();
+    let mut keep = |found: Vec<Finding>| {
+        found.iter().for_each(emit);
+        findings.extend(found);
+    };
+    for _ in 0..config.max_decisions {
+        let before = runner.state().clone();
+        // Le joueur répond aussitôt : une attente serait une anomalie, comme une erreur.
+        if !matches!(runner.step(), Ok(StepOutcome::Advanced)) {
+            break;
+        }
+        if let Some(record) = runner.decision_log().entries().last() {
+            keep(watcher.observe(&before, record));
+        }
+    }
+    keep(watcher.finish());
+    (runner.state().fame(SOLO), findings)
+}
+
+/// Les Blessures du joueur, main, défausse et unités.
+fn wounds(view: &PlayerView) -> i64 {
+    let cards = view.hand.iter().chain(&view.discard);
+    let units: i64 = view.units.iter().map(|unit| i64::from(unit.wounds)).sum();
+    count(cards.filter(|card| card.card().is_wound())) + units
+}
+
+fn count<T>(items: impl Iterator<Item = T>) -> i64 {
+    i64::try_from(items.count()).unwrap_or(i64::MAX)
+}
+
+/// Joue le combat ouvert avec le planificateur de l'oracle : la dernière vue, et comment il finit.
+fn fight_out(mut node: SimNode, strong: &AiParams) -> (PlayerView, FightEnd) {
+    let mut rng = ChaCha8Rng::seed_from_u64(1);
+    for _ in 0..MAX_FIGHT_STEPS {
+        let view = node.view();
+        let over = match &view.combat {
+            Some(combat) => combat.ended,
+            // Au seuil d'un combat, il n'est pas encore engagé.
+            None => view.enemies_to_fight.is_empty(),
+        };
+        if over || !node.deciding() {
+            return (view, FightEnd::Finished);
+        }
+        let legal = node.legal_actions();
+        let choice = plan(&node, strong, &mut rng, &[]).choice;
+        match legal.get(choice).map(|action| node.play(action)) {
+            Some(Ok(SimStep::Continue(next))) => node = next,
+            Some(Ok(SimStep::Frontier(_))) => return (view, FightEnd::Frontier),
+            Some(Err(_)) | None => return (view, FightEnd::Aborted),
+        }
+    }
+    (node.view(), FightEnd::Aborted)
 }
