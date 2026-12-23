@@ -1148,6 +1148,25 @@ la même machine à 4 cœurs :
   (alternative de D12) ne pourrait donc corriger que ces 14 au plus. Le nombre de refus dépend aussi des occasions, plus
   nombreuses quand le héros va plus loin (261 refus contre 104 au diagnostic) : l'oracle en gagne 18 %, contre 39 %.
 
+### Notes d'implémentation (Facile, D13, 2026-12-23)
+
+Essais en Conquête en solitaire, 50 parties (graines 1 à 50), tous aux poids de Normal :
+
+| Essai | Faisceau, combat, coups | Bruit | Gloire |
+|---|---|---|---|
+| Une décision à la fois | 8, 64, 4 000 | 2 | 1,1 |
+| Budget réduit | 2, 8, 300 | 0 / 1 / **2 (retenu)** | 11,5 / 9,9 / **9,1** |
+| Budget moyen | 4, 16, 1 000 | 1 / 2 / 4 | 12,5 / 12,5 / 10,2 |
+
+| Critère | Cible | Avant | Après | Statut |
+|---|---|---|---|---|
+| A1 Facile contre le hasard, 50 parties par siège | ≥ 90 % | 80 % | 100 % | atteint |
+| A2 Normal contre Facile, 50 parties par siège | ≥ 65 % | 99 % | 85 % (80 % et 90 %) | atteint |
+| A3 Gloire de Facile en solitaire | ≥ 8 | 1,2 | 9,1 (graines 1 à 50) et 9,1 (51 à 150) | atteint |
+| A5 tous les scénarios, 5 parties par configuration | aucune anomalie | aucune | aucune | atteint |
+
+Temps de réflexion de Facile : p99 20 à 29 ms, pire décision 0,16 s.
+
 ## Questions ouvertes
 
 Aucune.
