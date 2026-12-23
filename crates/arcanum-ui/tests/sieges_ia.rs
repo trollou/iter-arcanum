@@ -663,6 +663,25 @@ fn two_humans_and_ai_hand_over() {
 
 // --- Écran : la barre d'action ---
 
+/// Répète les images jusqu'à la réponse que l'ordinateur réfléchit dans son fil, et s'arrête à
+/// l'image qui la joue. `settle` irait plus loin, là où « réfléchit » n'est jamais affiché.
+fn wait_for_ai_reply(session: &mut GameSession) {
+    let replies = |session: &GameSession| {
+        let records = session.runner().decision_log().entries();
+        records.iter().filter(|record| record.player == AI).count()
+    };
+    let before = replies(session);
+    let deadline = Instant::now() + Duration::from_secs(10);
+    loop {
+        session.run_frame();
+        if replies(session) > before {
+            return;
+        }
+        assert!(Instant::now() < deadline, "l'ordinateur ne répond pas");
+        std::thread::sleep(Duration::from_millis(1));
+    }
+}
+
 /// Joue jusqu'à ce que Léa vienne de rendre la main à l'ordinateur, qui n'a pas encore répondu.
 fn ai_just_asked(session: &mut GameSession, lea: &mut RandomPlayer) {
     for _ in 0..3_000 {
@@ -727,7 +746,7 @@ fn action_bar_names_thinking_ai() {
         assert_eq!(banner.hurry, None, "Accélérer seulement pendant son tour");
     }
     // Sa réponse venue, plus de « réfléchit » tant que l'animation joue.
-    session.run_frame();
+    wait_for_ai_reply(&mut session);
     let banner = session.screen(&catalog).ai_banner;
     assert!(banner.is_none_or(|banner| banner.thinking.is_none()));
 }
