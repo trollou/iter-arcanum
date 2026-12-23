@@ -312,19 +312,20 @@ fn propose_assault(
 
 /// Spec #201 (D9) : les pas qu'un tour permet au planificateur ; au-delà, des déplacements
 /// gratuits faisaient aller et venir le héros sans fin (issue #327).
-const MAX_TURN_STEPS: usize = 20;
+pub(super) const MAX_TURN_STEPS: usize = 20;
 
 /// Plus de déplacement en premier coup après `MAX_TURN_STEPS` pas du tour.
 fn cap_moves(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -> Option<usize> {
     if view.turn_steps >= MAX_TURN_STEPS {
-        forbidden.extend(
-            matching(legal, |action| {
-                matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }).then_some(())
-            })
-            .map(|(index, ())| index),
-        );
+        forbidden
+            .extend(matching(legal, |action| walks(action).then_some(())).map(|(index, ())| index));
     }
     None
+}
+
+/// Un déplacement de la figurine sur la carte.
+pub(super) fn walks(action: &Action) -> bool {
+    matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. })
 }
 
 /// Pas de redressement d'une unité par sa jumelle : l'une s'épuise, l'autre se redresse, et rien

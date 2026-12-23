@@ -11,6 +11,7 @@ use rand_chacha::ChaCha8Rng;
 use super::goals::{entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
+use super::rules::{MAX_TURN_STEPS, walks};
 use crate::grouping::group_actions;
 
 /// Le choix du planificateur : l'indice de l'action légale jouée, le nombre de coups simulés, et
@@ -127,6 +128,11 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
                 };
                 let action = &legal[group.representative];
                 if promised && *action == Action::GiveUpCooperativeAssault {
+                    continue;
+                }
+                // La limite de pas du tour vaut aussi dans une suite : chaque aller-retour gratuit
+                // est un état neuf, et le faisceau marchait jusqu'au bout du budget (D9).
+                if parent.view.turn_steps >= MAX_TURN_STEPS && walks(action) {
                     continue;
                 }
                 match parent.node.play(action) {
