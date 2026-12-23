@@ -1,12 +1,13 @@
 # #307 — Tableau des scores : une ligne par partie
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-23 : Q1 à Q3 comme proposé, D1 à D4)
 - Issue : #307 (Epic #199, milestone v0.6.0, Effort Medium : codée en un fil)
 - Dépend de : spec #74 (tableau des scores), spec #192 (décompte à plusieurs), spec #193 (conquêtes à plusieurs), spec #198 (score
   d'équipe), spec #200 (sièges d'ordinateur) ; toutes implémentées
 - Livret : aucune règle nouvelle. Le détail reprend le décompte de la fenêtre de fin (MKUE p. 15, p. 19, p. 20)
 - Crates touchées : arcanum-core (sérialisation seulement), arcanum-persistance, arcanum-ui, `assets/i18n/`
-- Maquette : branche `maquette/307-tableau-par-partie` (ligne dépliable, détail, filtres, champs du fichier, fichier de démonstration)
+- Maquette : branche `maquette/307-tableau-par-partie` (ligne dépliable, détail habillé, filtres, champs du fichier, fichier de
+  démonstration)
 - Sans objet : Critères mesurés, Raccourcis clavier
 
 ## Objectif
@@ -45,12 +46,12 @@ arcanum-core : `Achievement`, `TeamScore` et `TeamAchievement` dérivent aussi `
 ### Les colonnes
 
 `ScoreColumn` : `Date`, `Scenario`, `Players`, `Result`, `Winner`, `Score`, `Duration`. `Hero` et `Dummy` disparaissent : le héros est
-dans Joueurs, le joueur fantôme dans le détail (Q2).
+dans Joueurs, le joueur fantôme dans le détail (D2).
 
 - **Joueurs** : dans l'ordre des places (à égalité, l'ordre du fichier), « Léa (Arythea), Ordinateur 2 (Tovak, niveau Facile) ». En
   solo, le héros seul. Sans nom saisi, « Joueur n » ou « Ordinateur n » ; sans numéro non plus (partie d'avant), le héros seul.
 - **Vainqueur** : les noms des joueurs de place 1 d'une partie compétitive ; « Équipe » pour une coopération accomplie ; « — » sinon.
-- **Score** (Q1) : le meilleur total d'un **humain** ; en coopération, le score d'équipe ; en solo, le score du joueur.
+- **Score** (D1) : le meilleur total d'un **humain** ; en coopération, le score d'équipe ; en solo, le score du joueur.
 
 Une partie est une **coopération** si elle a `team` ou, inscrite avant cette spec, si le décompte de son scénario est
 `FinalScoring::Cooperative`.
@@ -58,7 +59,7 @@ Une partie est une **coopération** si elle a `team` ou, inscrite avant cette sp
 ### Commandes
 
 `Command::ToggleScoreDetail(usize)` : déplie la partie n° i **du fichier lu**, ou la replie. Le numéro ne dépend ni du tri, ni des filtres,
-ni de la langue (la maquette prend celui de la ligne affichée, à ne pas reprendre). Une seule partie dépliée à la fois (Q3).
+ni de la langue (la maquette prend celui de la ligne affichée, à ne pas reprendre). Une seule partie dépliée à la fois (D3).
 
 ## Comportements attendus
 
@@ -96,13 +97,17 @@ Ces trois parties sont celles du fichier de démonstration de la maquette, avec 
 
 - **C9** — Déplier R puis E : seule E est dépliée ; la même commande la replie. Trier, filtrer ou changer de langue garde E dépliée tant
   que sa ligne passe les filtres ; fermer puis rouvrir la fenêtre repart tout replié (`one_game_unfolded_at_a_time`).
-- **C10** — Détail d'une partie compétitive : la raison et les boutons en moins, le tableau de la fenêtre de fin de la même partie (mêmes
-  lignes, mêmes cases, titres compris), avec une ligne « Place » en tête et le niveau des ordinateurs dans les titres de colonnes
-  (`competitive_detail_repeats_end_window`) — MKUE p. 15, p. 19.
-- **C11** — Détail d'une coopération : le tableau avec la colonne Équipe, les lignes de l'équipe et « Score final : 156 », comme la fenêtre
-  de fin, sans ligne « Place » ; « Joueur fantôme : Norowas » au-dessus (`cooperative_detail_repeats_end_window`) — MKUE p. 20.
-- **C12** — Détail d'un solo : les lignes de l'ancienne infobulle (`score_lines`), le total, et le joueur fantôme s'il y en a un
-  (`solo_detail_repeats_final_score`).
+- **C10** — Détail d'une partie compétitive : une colonne par joueur dans l'ordre des places, avec son nom, son héros, son niveau si c'est un
+  ordinateur, et sa place ; les joueurs de place 1 sont marqués vainqueurs. Points de la Gloire, des six Hauts Faits et des cités, titres et
+  totaux égaux à ceux de la fenêtre de fin de la même partie. E : Ordinateur 3 a « 10 » et « titre +3 » au Commandant, « 7 », « titre +5 » et
+  « Seigneur 1 · contributeur 0 » aux Cités, 95 au total (`competitive_detail_matches_end_window`) — MKUE p. 15, p. 19.
+- **C11** — Détail d'une coopération : une colonne par joueur, sans place ni total, puis la colonne Équipe, qui porte pour chaque ligne la
+  valeur retenue et son joueur, et le total 156 ; elle est marquée vainqueur si la mission est accomplie. Le bloc « Conquête » a les lignes
+  de l'équipe, « Joueur fantôme : Norowas » est au-dessus. Mêmes valeurs que la fenêtre de fin (`cooperative_detail_matches_end_window`)
+  — MKUE p. 20.
+- **C12** — Détail d'un solo : une colonne au nom du héros, sans place ni vainqueur ; les points et les comptes de `score_lines`
+  (« 0 artefact(s), 4 cristaux »), le bloc « Conquête » de Conquête en solitaire (absent de Première reconnaissance), le total, le joueur
+  fantôme s'il y en a un (`solo_detail_matches_final_score`).
 
 **Tri et filtres**
 
@@ -130,7 +135,8 @@ Ces trois parties sont celles du fichier de démonstration de la maquette, avec 
 ## Cas limites et refus
 
 - **L1** — **Parties inscrites avant cette spec** : gardées et affichées. Sans `titles`, le détail montre les points sans les titres, et le
-  total, lui, les compte ; sans `team`, une coopération montre les colonnes des joueurs et le total, sans colonne Équipe ; une conquête
+  total, lui, les compte ; sans `team`, une coopération montre les colonnes des joueurs, chacune avec le total de
+  l'équipe, sans colonne Équipe ni bloc « Conquête » ; une conquête
   compétitive reste « Terminée ». Rien n'est deviné (`older_records_show_what_they_hold`).
 - **L2** — Sans `ai`, un joueur compte comme humain. Seules les parties contre l'ordinateur finies avec une version de développement de la
   v0.6.0 sont concernées : la v0.5.0 n'a pas d'ordinateur.
@@ -165,7 +171,12 @@ Rien de caché : les parties sont finies. Champs lus en plus à l'inscription : 
 | `scores.ai_player` | {name} ({hero}, niveau {level}) | {name} ({hero}, {level} level) | `level` : `ai.level.*` |
 | `scores.no_winner` | — | — | |
 | `scores.dummy` | Joueur fantôme : {hero} | Dummy player: {hero} | |
-| `scores.rank` | Place | Rank | |
+| `scores.hero_level` | {hero} · niveau {level} | {hero} · {level} level | `level` : `ai.level.*` |
+| `scores.title_bonus` | titre {bonus} | title {bonus} | `bonus` : « +3 », « −3 » |
+| `scores.cities` | Cités | Cities | |
+| `scores.cities_note` | Seigneur {leader} · contributeur {contributor} | Leader {leader} · contributor {contributor} | |
+| `scores.conquest` | Conquête | Conquest | |
+| `scores.total` | Score final | Final score | |
 | `scores.filter.one_player` | Un joueur | One player | |
 | `scores.filter.several_players` | Plusieurs joueurs | Several players | |
 | `scores.filter.with_ai` | Avec ordinateur | With computer | |
@@ -175,20 +186,27 @@ Rien de caché : les parties sont finies. Champs lus en plus à l'inscription : 
 Retirées, sans autre usage : `scores.column.hero`, `scores.column.dummy`, `scores.no_dummy`.
 
 Réutilisées : `player.name_with_hero` (« {name} ({hero}) »), `player.default_name` (« Joueur {n} »), `player.default_ai_name`
-(« Ordinateur {n} »), `score.team` (« Équipe » / « Team »), `score.total` (« Score final : {score} »), `score.title_bonus`,
-`score.team_best`, `score.city_points` et les lignes de `score_lines`.
+(« Ordinateur {n} »), `score.team` (« Équipe » / « Team »), `scores.result.*` (sous « Équipe ») et les lignes de `score_lines`
+et de `conquest_lines`, coupées en libellé, compte et points.
 
 ## Interface
 
 - **Ligne** : un triangle à gauche, puis les sept cellules (C5 à C8, `ScoreRow::cells`). Un clic n'importe où sur la ligne la déplie ou la
   replie (C9, `ScoreRow::toggle`). Triangle dessiné par egui (`paint_default_icon`), sans glyphe à vérifier.
 - **Joueurs trop longs** : coupés par « … », texte entier au survol. Vérification à l'œil.
-- **Détail** (C10 à C12, `ScoreRow::detail`) : un cadre sous la ligne, sur toute la largeur, qui défile avec le tableau. Il est dessiné
-  après le tableau, car `egui_extras` coupe ce qui dépasse d'une cellule (vu sur la maquette).
+- **Détail** (C10 à C12, `ScoreRow::detail`), habillé comme sur la maquette (D4) : un cadre sombre sous la ligne, sur toute la largeur, qui
+  défile avec le tableau. Vérification à l'œil contre la maquette :
+  - en tête de colonne, le médaillon du héros (`hero_image`), la place en pastille, le nom, et dessous le héros et le niveau ; l'équipe a son
+    initiale cerclée d'or ;
+  - la colonne du vainqueur sur un fond doré léger, bordé d'or ;
+  - les points alignés à droite, les zéros atténués, le titre en pastille dorée, les comptes et le joueur retenu en petit et gris ;
+  - un filet entre les lignes, un filet doré au-dessus du total, écrit plus gros ;
+  - à droite, le bloc « Conquête » du solo et de la coopération.
+- Le détail est dessiné après le tableau, car `egui_extras` coupe ce qui dépasse d'une cellule (vu sur la maquette).
 - **Fenêtre** : 1 180 points de large par défaut au lieu de 900, dans la limite de l'écran ; si le détail à quatre joueurs n'y tient pas, il
   défile horizontalement. Vérification à l'œil en 1600 × 900 et 1280 × 800.
-- Le tableau du détail et celui de la fenêtre de fin sortent des mêmes fonctions (`screen/score.rs`), pour ne pas diverger ; la maquette
-  les copie en partie.
+- La fenêtre de fin garde son aspect. Le détail lit les mêmes fonctions (`score_lines`, `conquest_lines`, `signed` de `screen/score.rs`), et
+  C10 à C12 vérifient que les valeurs sont les mêmes.
 
 **Partie préparée** : `scores-remplis` (existe), dont le fichier de démonstration gagne R, E et T. On y vérifie la ligne, les trois
 détails, le tri et les filtres.
@@ -196,15 +214,18 @@ détails, le tri et les filtres.
 ## Hors périmètre
 
 - Raison de la fin de partie dans le détail.
+- Habiller de même la fenêtre de fin.
 - Statistiques par joueur, graphiques, effacement ou export du tableau.
 - Recalcul des titres des parties d'avant.
 
 ## Questions ouvertes
 
-- **Q1** — Score d'une partie à plusieurs : le meilleur score **humain** (proposé), ou celui du vainqueur, ordinateur compris ?
-- **Q2** — Retirer la colonne et le filtre Joueur fantôme, qui passe dans le détail (proposé), ou les garder ?
-- **Q3** — Une seule partie dépliée à la fois (proposé), ou plusieurs ?
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-23) — Score d'une partie à plusieurs : le meilleur score humain. Cas : C8, C16, L4.
+- **D2** (Mathieu, 2026-12-23) — La colonne et le filtre Joueur fantôme disparaissent ; le fantôme est dans le détail. Cas : C5, C11, C12.
+- **D3** (Mathieu, 2026-12-23) — Une seule partie dépliée à la fois. Cas : C9.
+- **D4** (Mathieu, 2026-12-23) — Le premier détail de la maquette, un tableau de texte, était trop brut : il est habillé (Interface). Cas
+  modifiés : C10 à C12.
