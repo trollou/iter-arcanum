@@ -38,7 +38,7 @@ champs nouveaux (`deck_cards`, `provisional_score`) servent au joueur heuristiqu
 
 ## Avenant 1 (fils 4 et 5)
 
-Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section « Avenant 1 »).
+Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section Historique : avenant 1).
 
 | # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
 |---|---|---|---|---|---|
@@ -56,7 +56,7 @@ Neuf étapes de plus, Opus effort medium, sur la même branche (spec, section «
 
 ## Avenant 2 (fils 6 et 7)
 
-Opus effort medium, sur la même branche (spec, section « Avenant 2 »).
+Opus effort medium, sur la même branche (spec, section Historique : avenant 2).
 
 | # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
 |---|---|---|---|---|---|
@@ -78,7 +78,7 @@ Opus effort medium, sur la même branche (spec, section « Avenant 2 »).
 
 ## Avenant 3 (fils 8 et 9)
 
-Opus effort medium, sur la même branche (spec, section « Avenant 3 »). Maquette : `maquette/201-cites`.
+Opus effort medium, sur la même branche (spec, section Historique : avenant 3). Maquette : `maquette/201-cites`.
 
 | # | Étape | Cas | Rouge attendu | Fichiers | Modèle |
 |---|---|---|---|---|---|
