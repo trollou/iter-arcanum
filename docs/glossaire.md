@@ -50,6 +50,10 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Once a turn / Once a Round (Skill) | Une fois par tour / une fois par manche | `SkillUsage::Turn` / `Round` (spec 051) |
 | Flip (a Skill token) face down | Retourner (une compétence) | `SkillState::Flipped` (spec 051) |
 | Competitive / cooperative interactive Skill | Compétence compétitive / coopérative | `Skill::is_cooperative` (spec 051) |
+| Healing Ritual / Source Freeze / Mana Exploit | Rituel de souffrance / Source gelée / Mana imposé (tuiles françaises) | compétences compétitives (spec #206) |
+| Prayer of Weather | Prière du temps (nom à confirmer, spec #206, Q3) | compétence compétitive (spec #206) |
+| (interactive Skills and Spells, competitive) | Interactions : compétences et sorts contre les autres joueurs | option du scénario (spec #206) |
+| (what another player did to you) | Effet subi | effets subis du joueur (spec #206) |
 | Put (a Skill token) in the center | Poser (une compétence) au centre | `SkillState::InCenter` (spec 058) |
 | Secondary advantage (of an interactive Skill) | Avantage différé | `CenterAdvantage` (spec 058) |
 | Return (a Skill token to its owner) | Rendre (une compétence) | `CenterAdvantageUsed` par un allié (spec #267) |

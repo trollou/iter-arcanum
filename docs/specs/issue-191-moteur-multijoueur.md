@@ -35,6 +35,7 @@ joueurs (#194) s'appuient sur ce moteur.
   peut prendre ; pas de révélation du fantôme à plusieurs.
 - **Sorts compétitifs** : la Première reconnaissance les exclut déjà (`SpellSet`, spec 064) ; on garde
   (MKUE p. 16, *No Interactive Spells* ; D2, issue #206).
+  Correction (spec #206) : le code ne les exclut pas, elle a les 20 sorts, avec leurs seuls effets de solo.
 - **Tactiques** (MKUE p. 4, 3) : chaque manche, le joueur à la plus faible Gloire choisit le premier, puis
   le suivant ; à égalité, celui qui est plus bas dans l'ordre du tour choisit d'abord (première manche : le
   dernier à avoir choisi son héros). Le nouvel ordre du tour suit les numéros des tactiques. Les tactiques
