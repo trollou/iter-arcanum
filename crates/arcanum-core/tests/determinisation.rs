@@ -222,25 +222,21 @@ fn redraws_rival_hand_and_deck() {
 // C4 — Le deck et les compétences du fantôme, les piles de compétences : leur ordre seul.
 #[test]
 fn redraws_dummy() {
-    let state = cooperatif::two();
+    let state = started(&GameConfig::solo(3, Scenario::solo_conquest(), Hero::Tovak));
     let dummy = |state: &GameState| state.dummy().expect("fantôme").clone();
     let draws = draws(&state);
     for draw in &draws {
         assert_eq!(sorted(dummy(draw).deck()), sorted(dummy(&state).deck()));
         assert_eq!(sorted(dummy(draw).skills()), sorted(dummy(&state).skills()));
         assert_eq!(dummy(draw).discard(), dummy(&state).discard());
-        for player in [LEA, SAM] {
-            assert_eq!(
-                sorted(draw.skill_pile(player)),
-                sorted(state.skill_pile(player))
-            );
-        }
+        assert_eq!(
+            sorted(draw.skill_pile(SOLO)),
+            sorted(state.skill_pile(SOLO))
+        );
     }
     assert!(varies(&draws, |draw| dummy(draw).deck().to_vec()));
     assert!(varies(&draws, |draw| dummy(draw).skills().to_vec()));
-    for player in [LEA, SAM] {
-        assert!(varies(&draws, |draw| draw.skill_pile(player).to_vec()));
-    }
+    assert!(varies(&draws, |draw| draw.skill_pile(SOLO).to_vec()));
 }
 
 // C4 — MKUE p. 4, 2.c à 2.g : les pioches communes, leur ordre seul ; les offres ne bougent pas.
@@ -349,29 +345,31 @@ fn redraws_enemies() {
         .to_vec()));
 }
 
-// C4 — MKUE p. 13, 4 : les jetons déjà répartis d'un assaut coopératif sont publics, même face cachée.
+// C4 — MKUE p. 13 : les jetons déjà répartis d'un assaut coopératif sont publics, même face cachée ;
+// avant la répartition, ils sont tirés comme les autres.
 #[test]
 fn shared_defenders_stay() {
-    let state = cooperatif::accepted_two();
-    // Un quatrième défenseur, face cachée, hors des parts : la case redevient face cachée.
-    let token = state.enemy_pile(EnemyColor::Violet)[0];
-    let hidden = Event::DefenderPlaced {
-        token,
-        hex: arene::CITY,
-    };
-    let state = apply(state, &hidden);
-    let shared: Vec<_> = [LEA, SAM]
+    let hidden = cooperatif::GARRISON
         .iter()
-        .flat_map(|&player| cooperatif::share_of(&state, player))
-        .collect();
-    assert_eq!(shared.len(), 3);
-    for draw in draws(&state) {
-        let tokens = draw.enemy_tokens_at(arene::CITY);
-        assert_eq!(tokens.len(), state.enemy_tokens_at(arene::CITY).len());
-        for token in &shared {
-            assert!(tokens.contains(token), "{token:?} dans {tokens:?}");
-        }
+        .fold(cooperatif::two_with(&[]), |state, &color| {
+            let token = state.enemy_pile(color)[0];
+            let hex = arene::CITY;
+            apply(state, &Event::DefenderPlaced { token, hex })
+        });
+    let proposed = cooperatif::act(&hidden, cooperatif::propose(&[(LEA, 2), (SAM, 1)]));
+    let shared = cooperatif::act(&proposed, cooperatif::ACCEPT);
+    let garrison = |state: &GameState| state.enemy_tokens_at(arene::CITY).to_vec();
+    for state in [&hidden, &shared] {
+        assert!(state.is_face_down(arene::CITY));
+        assert_eq!(garrison(state).len(), 3);
     }
+    assert_eq!(cooperatif::share_of(&shared, LEA).len(), 2);
+    assert!(varies(&draws(&hidden), garrison));
+    assert!(
+        draws(&shared)
+            .iter()
+            .all(|draw| garrison(draw) == garrison(&shared))
+    );
 }
 
 // C4 — MKUE p. 9 : la pile de ruines et les ruines face cachée, confondues ; une ruine visible reste.
