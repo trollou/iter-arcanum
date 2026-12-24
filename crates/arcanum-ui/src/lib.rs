@@ -27,6 +27,7 @@ mod logging;
 mod menu_bar;
 mod new_game;
 mod preferences;
+mod prepared;
 mod saves;
 mod screen;
 mod session;
@@ -117,20 +118,20 @@ pub use menu_bar::{
     MenuBar, MenuEntry, MenuItem, MenuState, TurnProgress, TurnStep, TurnStepState, menu_bar,
 };
 pub use new_game::{
-    AiLevelOption, CooperativeAssaultOption, DummyHeroItem, DummyOption, HeroChoice, HeroSheet,
-    InvalidSeed, MAX_PLAYERS, NAME_MAX_CHARS, NewGameContext, NewGameForm, NewGameScreen,
-    NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet, PlayerChip, PlayerCountButton,
-    PlayerEntry, PlayerRow, PlayersStep, SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet,
-    SeatButtons, SeatChoice, SeatToggle, SheetFact, SheetSection, StartButton, StepTab,
-    TutorialOption, dummy_hero, form_config, form_of, hero_sheet, name_ai_seats, new_game_screen,
-    parse_seed, scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario,
-    sheet_keys_of_scenario_several, tutorial_applies,
+    AiLevelOption, CheckedOption, DummyHeroItem, DummyOption, HeroChoice, HeroSheet, InvalidSeed,
+    MAX_PLAYERS, NAME_MAX_CHARS, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet,
+    NewGameStep, OptionsSheet, OwnCardSheet, PlayerChip, PlayerCountButton, PlayerEntry, PlayerRow,
+    PlayersStep, SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet, SeatButtons, SeatChoice,
+    SeatToggle, SheetFact, SheetSection, StartButton, StepTab, TutorialOption, dummy_hero,
+    form_config, form_of, hero_sheet, name_ai_seats, new_game_screen, parse_seed, scenario_sheet,
+    sheet_keys_of_hero, sheet_keys_of_scenario, sheet_keys_of_scenario_several, tutorial_applies,
 };
 pub use preferences::{
     AiSpeedOption, CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow,
     VolumeSlider, choose_config_dir, launch_preferences, preferences_window, user_config_dir,
     volume_value_label,
 };
+pub use prepared::{PreparedGame, PreparedGameError, prepare_game, take_load_argument};
 pub use saves::{
     SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, choose_saves_dir, choose_scores_dir, display_date,
     save_stem, saved_at, user_data_dir,
@@ -141,24 +142,26 @@ pub use screen::{
     BoardActionKind, BoostChoice, Button, CardChoiceWindow, CardInfo, CastChoice, CastDestination,
     CastPicks, CellMark, Clock, CombatChoice, CombatScreen, Command, CooperativeBanner,
     CooperativeDraft, CooperativeInvite, CooperativePanel, CrystalButton, CrystalChoice,
-    CrystalGroup, DUMMY_FLIP_SECONDS, DamageButton, DamageGroup, DestinationChoice, DiscardChoice,
-    DiscardPrompt, DiscardToggle, DuelAction, DuelFighter, DuelResult, DuelScreen, DuelTargetRow,
-    DummyCrystals, DummyFlip, DummyPile, DummySection, EffectButton, EffectCondition, EffectFace,
-    EndTurnChoice, EndTurnPrompt, EnemyCard, FameBar, GainChoice, GameScreen, GladeMenu,
-    GladeOption, HandCard, HandOver, HealingButton, HeroPortrait, HistorySection, IconLine,
-    InProgressPanel, InventoryLine, LevelCard, LevelChoiceWindow, LevelRow, ManaChoice, ManaPrompt,
-    MeditationCard, MeditationWindow, OfferCardView, OfferColumn, OfferedSkillLine, OfferedSkills,
-    OffersWindow, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS,
-    PaidMana, PhaseStep, PileCell, PlayedLine, PreviousTurnWindow, PrimaryButton, ProposalRow,
+    CrystalGroup, DUMMY_FLIP_SECONDS, DamageButton, DamageGroup, DestinationChoice, DetailCell,
+    DetailColumn, DetailConquest, DetailRow, DiscardChoice, DiscardPrompt, DiscardToggle,
+    DuelAction, DuelFighter, DuelResult, DuelScreen, DuelTargetRow, DummyCrystals, DummyFlip,
+    DummyPile, DummySection, EffectButton, EffectCondition, EffectFace, EndTurnChoice,
+    EndTurnPrompt, EnemyCard, FameBar, GainChoice, GameScreen, GladeMenu, GladeOption, HandCard,
+    HandOver, HealingButton, HeroPortrait, HistorySection, IconLine, InProgressPanel,
+    InventoryLine, LevelCard, LevelChoiceWindow, LevelRow, ManaChoice, ManaPrompt, MeditationCard,
+    MeditationWindow, OfferCardView, OfferColumn, OfferedSkillLine, OfferedSkills, OffersWindow,
+    PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana,
+    PhaseStep, PileCell, PlayedLine, PreviousTurnWindow, PrimaryButton, ProposalRow,
     ProposalWindow, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RepetitionWindow,
-    ScoreColumn, ScoreHeader, ScoreRow, ScoreTable, ScoreTableRow, ScoreWindow, ScoresWindow,
-    ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, SiteMenu, SkillChoice, SkillLine,
-    SkillOffer, SkillsSection, SourceDie, SourceLine, StepState, StrongButton, TacticCard,
-    TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine, TokenView,
-    TurnOrderCard, TurnOrderSection, UnitLine, UnitsSection, combat_screen, cooperative_hand_over,
-    discard_window, duel_effect_targets, duel_shown_actions, dummy_discard_window,
-    dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text, game_screen,
-    offers_window, offers_window_in, pile_cell_step, primary_armed, struck_enemies,
+    RivalEffectLine, RivalEffects, RivalWindow, ScoreColumn, ScoreDetail, ScoreHeader, ScoreRow,
+    ScoreTable, ScoreTableRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
+    SetDicePrompt, ShownHandView, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection,
+    SourceDie, SourceLine, StepState, StrongButton, SufferedNote, TacticCard, TacticDecision,
+    TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine, TokenView, TurnOrderCard,
+    TurnOrderSection, UnitLine, UnitsSection, combat_screen, cooperative_hand_over, discard_window,
+    duel_effect_targets, duel_shown_actions, dummy_discard_window, dummy_flip_animated,
+    dummy_flip_pending, dummy_section_at, effect_text, game_screen, offers_window,
+    offers_window_in, pile_cell_step, primary_armed, struck_enemies,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};

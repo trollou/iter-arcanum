@@ -61,6 +61,7 @@ pub(super) fn skill_actions(state: &GameState, player: PlayerId) -> Vec<Action> 
                 || matches!(effect, Effect::ThrowWounds(count)
                     if p.hand.iter().filter(|card| card.card().is_wound()).count()
                         < usize::from(count))
+                || !rival_option_open(state, p, owned.skill, effect)
                 || !effect_playable(state, p, effect, &[])
             {
                 continue;
@@ -216,6 +217,15 @@ fn skill_targets(
                 .map(|color| Some(SkillTarget::Color(color)))
                 .collect(),
         ),
+        // Texte de Mana imposé (spec #206) : une couleur autre que l'or, noir compris.
+        Effect::ManaExploit => skill_targets(state, p, Effect::ManaOverload),
+        // Texte du Rituel de souffrance (spec #206) : un des héros les plus proches.
+        Effect::GiveWound { .. } => Some(
+            closest_heroes(state, p)
+                .into_iter()
+                .map(|player| Some(SkillTarget::Player(player)))
+                .collect(),
+        ),
         // Compendium, *Resistance Break* S2, S3 : un ennemi pas vaincu, avec des résistances qui
         // comptent maintenant.
         Effect::ResistanceBreak => Some(match moment(p) {
@@ -230,6 +240,33 @@ fn skill_targets(
             Moment::Free | Moment::Engaging => Vec::new(),
         }),
         _ => None,
+    }
+}
+
+/// Spec #206 : ce que l'annonce de la fin de la manche change aux compétences compétitives
+/// (Compendium, *Skill Tokens* S5 ; *Healing Ritual* O5) : plus de Blessure donnée ni de Source
+/// gelée ; les deux Blessures du Rituel de souffrance vont alors à la pile, seulement alors. Il faut
+/// en avoir assez en main.
+fn rival_option_open(state: &GameState, p: &PlayerState, skill: Skill, effect: Effect) -> bool {
+    match effect {
+        Effect::GiveWound { thrown } => {
+            state.interactions_open()
+                && p.hand.iter().filter(|card| card.card().is_wound()).count() > usize::from(thrown)
+        }
+        Effect::ThrowWounds(count) if skill == Skill::HealingRitual => {
+            count == 1 || !state.interactions_open()
+        }
+        Effect::SourceFreeze => state.interactions_open(),
+        _ => true,
+    }
+}
+
+/// Danse de la pluie : −2 ce tour, cité comprise, jamais sous 1 (texte ; Compendium, *Prayer of
+/// Weather* S1).
+pub(in crate::engine) fn prayer_of_weather() -> Modifier {
+    Modifier {
+        source: ModifierSource::Skill(Skill::PrayerOfWeather),
+        ..calm_weather(CALM_NOW)
     }
 }
 

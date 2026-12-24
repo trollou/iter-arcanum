@@ -143,7 +143,7 @@ pub(super) fn altar_payments(
         .into_iter()
         .filter(|payment| matches!(payment, ManaPayment::Die(_)))
         .collect();
-    let free_dice = (DICE_PER_TURN + usize::from(p.extra_dice)).saturating_sub(p.dice_taken.len());
+    let free_dice = state.dice_limit_of(p).saturating_sub(p.dice_taken.len());
     let crystals = usize::from(p.inventory.crystals(color));
     let time = p.gold_time(p.combat_time(state.time_of_day));
     let tokens = p

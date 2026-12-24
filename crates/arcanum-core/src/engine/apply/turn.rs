@@ -163,7 +163,13 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         .offer(Offer::Units)
         .iter()
         .any(|card| card.unit().is_some());
+    // Spec #206 : les mains montrées pendant ce tour ne le sont plus.
+    state.shown_hands.retain(|shown| shown.by != *player);
     if let Some(p) = state.player_mut(*player) {
+        // Spec #206 : ce qu'il a subi depuis son dernier tour est lu ; une Malédiction de mana peut le
+        // blesser de nouveau au tour suivant.
+        p.suffered.clear();
+        p.cursed.clear();
         // Spec #313 : le tour précédent, avant que la zone de jeu soit défaussée.
         record_previous_turn(p);
         // MKUE p. 11, 3.b : dans l'ordre où les cartes ont été jouées.
@@ -330,6 +336,9 @@ fn apply_round_started(state: &mut GameState, round: u32, time_of_day: TimeOfDay
         // Spec 058 (Compendium, *Skill Tokens* S4) : la fin de la manche efface les
         // avantages du centre.
         p.center_advantages.clear();
+        // Spec #206 : avec elles, ce qu'elles ont déjà puni.
+        p.exploited.clear();
+        p.cursed.clear();
     }
     // Spec 060 (MKUE p. 4, 3) : le choix des tactiques ouvre la manche.
     state.tactic_choice = !offered_tactics(state).is_empty();
@@ -349,6 +358,8 @@ fn apply_round_announced(state: &mut GameState, player: &PlayerId) {
     if state.is_multiplayer()
         && let Some(p) = state.player_mut(*player)
     {
+        // Spec #206 : ce qu'il a subi est lu, comme à la fin d'un tour.
+        p.suffered.clear();
         record_previous_turn(p);
     }
 }

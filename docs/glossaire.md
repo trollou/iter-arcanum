@@ -50,6 +50,10 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Once a turn / Once a Round (Skill) | Une fois par tour / une fois par manche | `SkillUsage::Turn` / `Round` (spec 051) |
 | Flip (a Skill token) face down | Retourner (une compétence) | `SkillState::Flipped` (spec 051) |
 | Competitive / cooperative interactive Skill | Compétence compétitive / coopérative | `Skill::is_cooperative` (spec 051) |
+| Healing Ritual / Source Freeze / Mana Exploit | Rituel de souffrance / Source gelée / Mana imposé (tuiles françaises) | `Skill::HealingRitual`, `SourceFreeze`, `ManaExploit` ; `SkillDefinition::competitive` (spec #206) |
+| Prayer of Weather | Danse de la pluie (tuile française) | `Skill::PrayerOfWeather` (spec #206) |
+| (interactive Skills and Spells, competitive) | Interactions : compétences et sorts contre les autres joueurs | `Scenario::with_interactions` (spec #206) |
+| (what another player did to you) | Effet subi | `Suffered` (spec #206) |
 | Put (a Skill token) in the center | Poser (une compétence) au centre | `SkillState::InCenter` (spec 058) |
 | Secondary advantage (of an interactive Skill) | Avantage différé | `CenterAdvantage` (spec 058) |
 | Return (a Skill token to its owner) | Rendre (une compétence) | `CenterAdvantageUsed` par un allié (spec #267) |
@@ -512,9 +516,11 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par joueur humain de ce poste dans chaque partie. |
+| Tableau des scores | `ScoreTable` (persistance), `ScoresWindow` (UI) | Les parties terminées, une ligne par partie, dépliable (spec #307). |
 | Fichier des scores | `scores.json` | Fichier JSON du tableau, dans le dossier des scores (`ARCANUM_SCORES_DIR`, `scores/` du dépôt lancé par cargo, sinon du dossier de données). |
 | Partie inscrite | `ScoreRecord` | Ce que le fichier garde d'une partie terminée. |
+| Détail d'une partie | `ScoreDetail` (UI) | Le décompte de chaque joueur, sous la ligne dépliée (spec #307). |
+| Vainqueur (colonne) | `ScoreColumn::Winner` | Le ou les premiers d'une partie compétitive, « Équipe » pour une coopération accomplie (spec #307). |
 | Identifiant de partie | `GameId` | Texte tiré à la nouvelle partie, écrit dans ses sauvegardes ; une partie ne s'inscrit qu'une fois. |
 | Temps de jeu | `played_seconds` | Secondes passées dans la partie, fenêtre active, jusqu'à sa fin. |
 

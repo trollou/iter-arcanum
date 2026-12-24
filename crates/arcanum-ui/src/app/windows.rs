@@ -33,6 +33,19 @@ fn title_min_width(ctx: &egui::Context, title: &str) -> f32 {
 }
 
 impl IterArcanumApp {
+    /// Les médaillons du détail d'une partie du tableau des scores (spec #307).
+    fn score_portraits(&mut self, ctx: &egui::Context) -> super::score_detail::Portraits {
+        let medallion = egui::Rect::from_min_size(
+            egui::Pos2::ZERO,
+            egui::Vec2::splat(super::score_detail::MEDALLION),
+        );
+        arcanum_core::Hero::ALL.map(|hero| {
+            let (image, color) = (crate::hero_image(hero), crate::hero_color(hero));
+            let paint = self.paint_in(ctx, image, color, medallion, ctx.pixels_per_point());
+            (hero, paint)
+        })
+    }
+
     /// Fenêtres communes au lancement et à la partie : chargement (spec 024) et nouvelle partie
     /// (spec 065).
     pub(super) fn windows(&mut self, ctx: &egui::Context) {
@@ -95,7 +108,9 @@ impl IterArcanumApp {
         }
         // Spec #74 : le tableau des scores, par-dessus la partie ou le lancement.
         if let Some(window) = self.client.scores_window(&self.catalog) {
-            clicked = super::scores::scores_window(ctx, &window, &self.catalog).or(clicked);
+            let portraits = self.score_portraits(ctx);
+            clicked =
+                super::scores::scores_window(ctx, &window, &portraits, &self.catalog).or(clicked);
         }
         if let Some(deadline) = self.volume_save_at {
             let now = ctx.input(|input| input.time);
@@ -731,6 +746,79 @@ pub(super) fn card_choice_window(
         })
         .and_then(|response| response.inner)
         .flatten()
+}
+
+/// La fenêtre de la victime ou du lanceur d'un sort contre les autres joueurs (spec #206, C61,
+/// C62) : les mains montrées, puis les cartes, les unités ou les cristaux au choix, et « Aucun ».
+pub(super) fn rival_window(
+    ctx: &egui::Context,
+    window: &crate::RivalWindow,
+    thumbnails: &Thumbnails,
+    catalog: &Catalog,
+) -> Option<Command> {
+    let (max_width, max_height) = window_limits(ctx);
+    let mut clicked = None;
+    egui::Window::new(&window.title)
+        // egui garde la largeur d'une fenêtre : une par titre, comme `token_window`.
+        .id(egui::Id::unique(("rival_window", &window.title)))
+        .min_width(title_min_width(ctx, &window.title))
+        .collapsible(false)
+        .resizable(false)
+        .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
+        .max_width(max_width)
+        .show(ctx, |ui| {
+            egui::ScrollArea::vertical()
+                .max_height(max_height)
+                .show(ui, |ui| {
+                    // Le choix d'abord : sous une main montrée, il faudrait défiler pour « Aucun ».
+                    let choosing = !window.cards.is_empty() || !window.crystals.is_empty();
+                    if !choosing {
+                        shown_hands(ui, window, max_width, thumbnails, catalog);
+                    }
+                    if !window.cards.is_empty() {
+                        let id = egui::Id::unique("rival_cards");
+                        clicked =
+                            card_rows(ui, id, None, &window.cards, max_width, thumbnails, catalog);
+                    }
+                    ui.horizontal_wrapped(|ui| {
+                        for button in &window.crystals {
+                            super::bottom_panel::mana_swatch(ui, button.color);
+                            let label =
+                                super::widgets::rich_text(ui.style(), &button.label, catalog);
+                            if ui.button(label).clicked() {
+                                clicked = Some(button.command);
+                            }
+                            ui.add_space(6.0);
+                        }
+                    });
+                    if let Some(decline) = &window.decline
+                        && shortcut_button(ui, &decline.label, decline.shortcut.as_deref(), catalog)
+                            .clicked()
+                    {
+                        clicked = Some(decline.command);
+                    }
+                    if choosing && !window.hands.is_empty() {
+                        ui.separator();
+                        shown_hands(ui, window, max_width, thumbnails, catalog);
+                    }
+                });
+        });
+    clicked
+}
+
+/// Les mains montrées par Lecture d'esprit (spec #206, C62), sans bouton.
+fn shown_hands(
+    ui: &mut egui::Ui,
+    window: &crate::RivalWindow,
+    max_width: f32,
+    thumbnails: &Thumbnails,
+    catalog: &Catalog,
+) {
+    for (index, hand) in window.hands.iter().enumerate() {
+        ui.label(&hand.text);
+        let id = egui::Id::unique(("rival_hand", index));
+        card_rows(ui, id, None, &hand.cards, max_width, thumbnails, catalog);
+    }
 }
 
 /// Taille d'une tactique dans la grille du choix (spec 060).

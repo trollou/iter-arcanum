@@ -238,11 +238,18 @@ fn use_skill_events(
         });
     }
     let center_color = match (effect, target) {
-        (Effect::ManaOverload, Some(SkillTarget::Color(color))) => Some(*color),
+        (Effect::ManaOverload | Effect::ManaExploit, Some(SkillTarget::Color(color))) => {
+            Some(*color)
+        }
         _ => None,
     };
     // Spec 058 (MKUE p. 5, 4.b) : une coopérative est posée au centre.
-    if skill.definition().cooperative {
+    // Spec #206 : une compétitive aussi, tant qu'elle peut toucher les autres (Compendium, *Skill
+    // Tokens* S5) ; le Rituel de souffrance agit une fois pour toutes, il est retourné.
+    let competitive = skill.definition().competitive
+        && *skill != Skill::HealingRitual
+        && state.interactions_open();
+    if skill.definition().cooperative || competitive {
         events.push(Event::SkillPlacedInCenter {
             player,
             skill: *skill,

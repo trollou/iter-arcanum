@@ -14,6 +14,7 @@ mod mana;
 mod map;
 mod player_event;
 mod progression;
+mod rivals;
 mod sites;
 mod turn;
 mod units;
@@ -34,6 +35,7 @@ enum Theme {
     Units,
     Sites,
     Progression,
+    Rivals,
 }
 
 /// D'où une carte action est détruite (spec 056).
@@ -50,6 +52,65 @@ pub const EVENT_FORMAT_VERSION: u16 = 2;
 /// Fait accompli, hasard déjà résolu.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Event {
+    // Spec #206 : ce qu'un joueur fait aux autres.
+    /// Une Blessure en main de `to`, sans jet ni parade ; `payment` : la couleur du mana que `to`
+    /// vient d'utiliser, si c'est son propre paiement que l'effet de `from` punit.
+    WoundGiven {
+        from: PlayerId,
+        to: PlayerId,
+        source: crate::RivalSource,
+        payment: Option<ManaColor>,
+    },
+    /// Fuite de mana : `player` perd ce cristal, tiré au hasard, par le sort `spell` de `by`.
+    CrystalLost {
+        by: PlayerId,
+        spell: CardId,
+        player: PlayerId,
+        color: BasicColor,
+    },
+    /// Lecture d'esprit : `player` n'a pas de carte de la couleur et montre sa main à tous, jusqu'à
+    /// la fin du tour de `by`.
+    HandRevealed {
+        by: PlayerId,
+        player: PlayerId,
+        cards: Vec<CardId>,
+    },
+    /// Lecture d'esprit : `player` défausse cette carte de sa main.
+    CardDiscardedByOther {
+        by: PlayerId,
+        spell: CardId,
+        player: PlayerId,
+        card: CardId,
+    },
+    /// Vol d'esprit : `card`, défaussée par `from`, va dans la main de `to` sous le nom `gained` (le
+    /// numéro d'exemplaire change si `to` l'a déjà).
+    CardStolen {
+        spell: CardId,
+        from: PlayerId,
+        to: PlayerId,
+        card: CardId,
+        gained: CardId,
+    },
+    /// Flux d'énergie : `by` épuise cette unité de `owner`, sans utiliser sa capacité.
+    UnitSpentByOther {
+        by: PlayerId,
+        spell: CardId,
+        owner: PlayerId,
+        unit: UnitCard,
+    },
+    /// La suite d'un sort contre les autres joueurs attend des réponses.
+    RivalEffectStarted {
+        effect: crate::RivalEffect,
+    },
+    /// Fuite de mana : le lanceur prend un des cristaux perdus (le gain suit).
+    LostCrystalTaken {
+        player: PlayerId,
+        color: BasicColor,
+    },
+    /// Le lanceur ne prend rien, ou n'épuise pas d'unité chez l'adversaire en cours.
+    InteractionDeclined {
+        player: PlayerId,
+    },
     // Spec #197 : assaut coopératif de cité.
     CooperativeAssaultProposed {
         initiator: PlayerId,
@@ -1090,6 +1151,7 @@ impl Event {
             Theme::Units => units::blocks_undo(self),
             Theme::Sites => sites::blocks_undo(self),
             Theme::Progression => progression::blocks_undo(self),
+            Theme::Rivals => rivals::blocks_undo(self),
         }
     }
 
@@ -1111,6 +1173,7 @@ impl Event {
             Theme::Units => units::frontier_reason(self),
             Theme::Sites => sites::frontier_reason(self),
             Theme::Progression => progression::frontier_reason(self),
+            Theme::Rivals => rivals::frontier_reason(self),
         })
     }
 
@@ -1305,6 +1368,15 @@ impl Event {
             | Event::CenterSkillReturned { .. }
             | Event::SkillToCommonOffer { .. }
             | Event::SkillPileShuffled { .. } => Theme::Progression,
+            Event::WoundGiven { .. }
+            | Event::CrystalLost { .. }
+            | Event::HandRevealed { .. }
+            | Event::CardDiscardedByOther { .. }
+            | Event::CardStolen { .. }
+            | Event::UnitSpentByOther { .. }
+            | Event::RivalEffectStarted { .. }
+            | Event::LostCrystalTaken { .. }
+            | Event::InteractionDeclined { .. } => Theme::Rivals,
         }
     }
 
@@ -1336,6 +1408,7 @@ pub fn filter_event(event: &Event, viewer: PlayerId) -> PlayerEvent {
         Theme::Units => units::filter(event, viewer),
         Theme::Sites => sites::filter(event, viewer),
         Theme::Progression => progression::filter(event, viewer),
+        Theme::Rivals => rivals::filter(event),
     }
 }
 

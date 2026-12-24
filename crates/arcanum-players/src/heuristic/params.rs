@@ -49,6 +49,12 @@ pub struct NoteParams {
     pub opponents: f64,
     pub team: f64,
     pub duel_opportunity: f64,
+    /// Spec #206 : chaque Blessure donnée, cristal perdu ou unité épuisée chez un adversaire ce tour.
+    pub setbacks: f64,
+    /// Spec #206 (C67) : un jeton de mana promis à chaque tour à venir de la manche.
+    pub future_mana: f64,
+    /// Spec #206 (C68) : une unité disponible pour un tour à venir de la manche, par niveau.
+    pub ready_units: f64,
     pub turn: f64,
     /// Une Blessure attendue d'une attaque non parée, en cours de combat.
     pub expected_wound: f64,
@@ -250,6 +256,9 @@ impl AiParams {
             ("note.opponents", note.opponents),
             ("note.team", note.team),
             ("note.duel_opportunity", note.duel_opportunity),
+            ("note.setbacks", note.setbacks),
+            ("note.future_mana", note.future_mana),
+            ("note.ready_units", note.ready_units),
             ("note.turn", note.turn),
             ("note.expected_wound", note.expected_wound),
             ("note.card_values.basic_action", values.basic_action),

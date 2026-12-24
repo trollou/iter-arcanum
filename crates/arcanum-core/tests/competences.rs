@@ -13,28 +13,34 @@ use arene::*;
 
 // --- Contenu et mise en place ---
 
-// C1 — MKUE p. 3 ; Compendium, *Skill Tokens* S5 : dix compétences par héros, dont la coopérative.
+// C1 — MKUE p. 3 ; Compendium, *Skill Tokens* S5 : onze compétences par héros, dont une coopérative
+// et une compétitive (spec #206).
 #[test]
-fn skills_content_has_ten_skills_per_hero() {
+fn skills_content_has_eleven_skills_per_hero() {
     for hero in Hero::ALL {
         let skills: Vec<Skill> = Skill::ALL
             .into_iter()
             .filter(|skill| skill.hero() == hero)
             .collect();
-        assert_eq!(skills.len(), 10, "{hero:?}");
+        assert_eq!(skills.len(), 11, "{hero:?}");
         let cooperative = skills
             .iter()
             .filter(|skill| skill.definition().cooperative)
             .count();
         assert_eq!(cooperative, 1, "{hero:?}");
+        let competitive = skills
+            .iter()
+            .filter(|skill| skill.definition().competitive)
+            .count();
+        assert_eq!(competitive, 1, "{hero:?}");
     }
 }
 
-// C1 — spec 058 (spec 051 C1 mis à jour) : les 40 compétences sont jouables, plus aucune
+// C1 — spec 058 (spec 051 C1 mis à jour) : les compétences (44 avec la spec #206) sont jouables, plus aucune
 // `Unsupported` ; celles qui ne s'utilisent pas seules ont des options.
 #[test]
 fn all_skills_are_supported() {
-    assert_eq!(Skill::ALL.len(), 40);
+    assert_eq!(Skill::ALL.len(), 44);
     for skill in Skill::ALL {
         assert_ne!(
             skill.definition().effect,
@@ -101,7 +107,7 @@ fn pile_of(events: &[Event]) -> Vec<Skill> {
         .unwrap_or_default()
 }
 
-// C2 — MKUE p. 3 ; ADR 0007 : les dix compétences du héros, mélangées par leur usage.
+// C2 — MKUE p. 3 ; ADR 0007 : les dix compétences du héros en solo, mélangées par leur usage.
 #[test]
 fn setup_shuffles_the_hero_skill_pile() {
     let config = tovak(7);
@@ -110,7 +116,7 @@ fn setup_shuffles_the_hero_skill_pile() {
     sorted.sort();
     let mut own: Vec<Skill> = Skill::ALL
         .into_iter()
-        .filter(|skill| skill.hero() == Hero::Tovak)
+        .filter(|skill| skill.hero() == Hero::Tovak && !skill.definition().competitive)
         .collect();
     own.sort();
     assert_eq!(sorted, own);

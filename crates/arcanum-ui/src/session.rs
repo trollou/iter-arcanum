@@ -105,6 +105,8 @@ pub struct GameSession {
     hurried: Option<PlayerId>,
     /// Spec #313 : l'ordinateur dont la pause de fin de tour est en cours ; pas sauvegardée.
     ai_pause: Option<PlayerId>,
+    /// Spec #206 (C62) : les mains montrées ce tour que le lanceur a déjà vues ; pas sauvegardé.
+    hands_seen: usize,
     /// Spec #313 : le journal lu jusqu'ici pour trouver la fin d'un tour d'ordinateur.
     ai_pause_scanned: usize,
     /// Spec #200 (C22) : depuis combien de temps l'ordinateur doit répondre.
@@ -230,6 +232,7 @@ impl GameSession {
             ai_hold: Duration::ZERO,
             hurried: None,
             ai_pause: None,
+            hands_seen: 0,
             ai_pause_scanned: runner_len,
             ai_waiting: Duration::ZERO,
             ai_pace: crate::AiPace::default(),
@@ -636,6 +639,7 @@ impl GameSession {
         self.departure.scan(self.runner.log().entries(), fighter);
         self.record_ai_move(departure_before);
         self.note_ai_pause();
+        self.note_shown_hands();
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -1312,6 +1316,9 @@ impl GameSession {
                 self.stop_explanations();
             }
             Command::CloseScore => self.score_closed = true,
+            Command::CloseShownHands => {
+                self.hands_seen = self.runner.state().shown_hands().len();
+            }
             Command::HurryAi => self.hurry_ai(),
             Command::EndAiPause => self.ai_pause = None,
             Command::RevealHand => {
@@ -1332,6 +1339,7 @@ impl GameSession {
             | Command::ChooseStep(_)
             | Command::ToggleDummy
             | Command::ToggleCooperativeAssault
+            | Command::ToggleInteractions
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame
@@ -1351,6 +1359,7 @@ impl GameSession {
             | Command::CloseScores
             | Command::SortScores(_)
             | Command::FilterScores(..)
+            | Command::ToggleScoreDetail(_)
             | Command::SetLanguage(_)
             | Command::SetFullscreenAtLaunch(_)
             | Command::SetAnimations(_)
@@ -1716,8 +1725,8 @@ impl GameSession {
 }
 
 /// La ligne du tableau des scores d'une partie finie avec un décompte (spec #74) ; `None` sinon
-/// (bac à sable, Q1). Les joueurs humains de ce poste ont chacun une ligne (Q5), première place en
-/// solo ; à plusieurs, leur nom, leur total et leur place (spec #192, C5).
+/// (bac à sable, Q1). Chaque joueur, humain ou ordinateur, y est : première place en solo ; à
+/// plusieurs, son nom, son total et sa place (spec #192, C5), son niveau et ses titres (spec #307).
 fn score_record(
     view: &PlayerView,
     game_id: &GameId,
@@ -1743,13 +1752,12 @@ fn score_record(
             scenario,
             played_seconds,
             dummy_hero: team.and(view.dummy.as_ref()).map(|dummy| dummy.hero),
-            outcome: team.map(|team| {
-                if team.success {
-                    Outcome::Accomplished
-                } else {
-                    Outcome::Failed
-                }
-            }),
+            // Spec #307 (C3) : une conquête compétitive a aussi son issue.
+            outcome: team
+                .map(|team| team.success)
+                .or(standings.all_cities_conquered)
+                .map(outcome_of),
+            team: team.cloned(),
             players,
         });
     }
@@ -1761,21 +1769,30 @@ fn score_record(
         scenario,
         played_seconds,
         dummy_hero: view.dummy.as_ref().map(|dummy| dummy.hero),
-        outcome: score.conquest.map(|conquest| {
-            if conquest.all_conquered {
-                Outcome::Accomplished
-            } else {
-                Outcome::Failed
-            }
-        }),
+        outcome: score
+            .conquest
+            .map(|conquest| outcome_of(conquest.all_conquered)),
+        team: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,
             rank: 1,
             total: score.total(),
             score,
+            player: Some(view.player),
+            ai: None,
+            titles: Vec::new(),
+            city_title: None,
         }],
     })
+}
+
+fn outcome_of(success: bool) -> Outcome {
+    if success {
+        Outcome::Accomplished
+    } else {
+        Outcome::Failed
+    }
 }
 
 /// Spec #192, C5 : une ligne par joueur, dans l'ordre du décompte ; sa place est 1 + le nombre de
@@ -1800,6 +1817,10 @@ fn standing_lines(
                 rank: u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
                 total: standing.total,
                 score: standing.score,
+                player: Some(standing.player),
+                ai: crate::screen::ai_level(view, standing.player),
+                titles: standing.titles.clone(),
+                city_title: standing.city_title,
             })
         })
         .collect()

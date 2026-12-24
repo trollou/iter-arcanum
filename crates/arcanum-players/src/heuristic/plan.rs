@@ -4,7 +4,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use arcanum_core::{Action, FrontierReason, Hex, PlayerView, SimNode, SimStep};
+use arcanum_core::{
+    Action, CardId, CardPlay, DeedCard, Effect, FrontierReason, Hex, ManaPayment, OpponentView,
+    PlayerView, SimNode, SimStep, Spell,
+};
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
@@ -433,12 +436,47 @@ fn frontier_value_from(
     // En plein combat, la note du nœud de départ ne voit pas encore les Blessures à venir
     // (convocation d'un ennemi, dé) : la frontière y vaut en plus `frontier.combat` (fil 3).
     let in_combat = if fighting(view) { frontier.combat } else { 0.0 };
-    base + entry.unwrap_or(0.0) + reasons_value + in_combat + known_gain(action, params)
+    base + entry.unwrap_or(0.0) + reasons_value + in_combat + known_gain(view, action, params)
+}
+
+/// Ce qu'un sort contre les autres joueurs donne à coup sûr, lu dans ce qui est public (spec #206, C56) :
+/// Lecture d'esprit, un cristal et la défausse probable de chaque adversaire (C69) ; Fuite de mana, une perte par adversaire (un cristal ou une Blessure) et
+/// un des cristaux perdus. Moins les cristaux qui le paient.
+fn rival_spell_gain(view: &PlayerView, card: CardId, play: &CardPlay, params: &AiParams) -> f64 {
+    let note = &params.note;
+    let (crystals, setbacks) = match card.effect(*play) {
+        Some(Effect::GainCrystal(color)) if card.card() == DeedCard::Spell(Spell::MindRead) => (
+            i8::from(!view.inventory.is_full(color)),
+            view.opponents.iter().map(probable_discard).sum(),
+        ),
+        Some(Effect::OthersOnly) => {
+            let held = |rival: &OpponentView| rival.inventory.total() > 0;
+            (
+                i8::from(view.opponents.iter().any(held)),
+                view.opponents.len() as f64,
+            )
+        }
+        _ => return 0.0,
+    };
+    let paid = i8::from(matches!(
+        play,
+        CardPlay::Cast {
+            mana: ManaPayment::Crystal,
+            ..
+        }
+    ));
+    note.crystals * f64::from(crystals - paid) + note.setbacks * setbacks
+}
+
+/// La chance qu'un adversaire ait une carte de la couleur nommée, d'après la seule taille de sa main :
+/// quatre couleurs, prises pour également probables.
+fn probable_discard(rival: &OpponentView) -> f64 {
+    1.0 - 0.75_f64.powf(rival.hand_size as f64)
 }
 
 /// Ce que le coup nomme : une carte, une unité, une compétence ; ou ce qu'il coûte à coup sûr
 /// (piller un village : Réputation −1, spec 041).
-fn known_gain(action: &Action, params: &AiParams) -> f64 {
+fn known_gain(view: &PlayerView, action: &Action, params: &AiParams) -> f64 {
     let note = &params.note;
     match action {
         Action::GainAdvancedAction { card }
@@ -467,6 +505,9 @@ fn known_gain(action: &Action, params: &AiParams) -> f64 {
                     .iter()
                     .filter(|card| !card.card().is_wound())
                     .count() as f64
+        }
+        Action::PlayCard { card, play } if card.card().is_spell() => {
+            rival_spell_gain(view, *card, play, params)
         }
         _ => 0.0,
     }

@@ -386,6 +386,7 @@ pub(super) fn spell_mana_prompt(
             continue;
         }
         let label = payment_label(view, *mana, color, catalog);
+        let label = with_payment_wounds(label, view, [color], catalog);
         // Deux dés de la même couleur paient pareil : un bouton suffit.
         if !payments.iter().any(|button| button.label == label) {
             payments.push(Button {

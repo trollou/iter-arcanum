@@ -122,10 +122,16 @@ pub fn game_config(config: &ArenaConfig, game: u64) -> GameConfig {
             })
         })
         .collect();
+    let scenario = Scenario::of(config.scenario);
+    let scenario = if config.interactions {
+        scenario.with_interactions()
+    } else {
+        scenario
+    };
     GameConfig {
         heroes,
         seats,
-        ..GameConfig::solo(seed, Scenario::of(config.scenario), Hero::Arythea)
+        ..GameConfig::solo(seed, scenario, Hero::Arythea)
     }
 }
 

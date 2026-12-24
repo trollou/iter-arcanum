@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet};
 
 use crate::{
-    Direction, Feature, Hex, Map, Modifier, ModifierKind, Site, SpaceContent, Terrain,
-    TerrainChange,
+    Direction, Feature, Hex, Map, Modifier, ModifierKind, ModifierSource, Site, SpaceContent,
+    Terrain, TerrainChange,
 };
 
 /// Moment de la journée, côté visible du plateau Jour/Nuit.
@@ -38,7 +38,16 @@ pub struct MoveRules {
     pub terrain_modifiers: Vec<ModifierKind>,
     /// Distorsion spatiale en cours : les cases à 2 sont voisines, rien ne provoque (spec 057).
     pub space_bending: bool,
+    /// Danse de la pluie du joueur (spec #206) : elle baisse aussi le coût d'une cité (Compendium,
+    /// *Prayer of Weather* S1), au contraire de Temps calme.
+    pub city_reduced: bool,
+    /// Danse de la pluie d'un autre joueur (spec #206) : +1 après tout le reste, jamais au-delà de
+    /// 5 (Compendium, *Prayer of Weather* S2).
+    pub raised: bool,
 }
+
+/// Le coût le plus haut d'une case quand un effet l'augmente (Compendium, *Prayer of Weather* S2).
+const HIGHEST_COST: u8 = 5;
 
 impl From<TimeOfDay> for MoveRules {
     fn from(time: TimeOfDay) -> Self {
@@ -46,6 +55,8 @@ impl From<TimeOfDay> for MoveRules {
             time,
             terrain_modifiers: Vec::new(),
             space_bending: false,
+            city_reduced: false,
+            raised: false,
         }
     }
 }
@@ -77,6 +88,10 @@ impl MoveRules {
             space_bending: modifiers
                 .iter()
                 .any(|modifier| modifier.kind == ModifierKind::SpaceBending),
+            city_reduced: modifiers.iter().any(|modifier| {
+                modifier.source == ModifierSource::Skill(crate::Skill::PrayerOfWeather)
+            }),
+            raised: false,
         }
     }
 
@@ -102,7 +117,21 @@ impl MoveRules {
                 _ => None,
             })
             .collect();
-        best_cost(printed, &changes)
+        best_cost(printed, &changes).map(|cost| self.with_raise(cost))
+    }
+
+    /// Le coût d'une cité (MKUE p. 7, 3.a, note) : 2 quel que soit son terrain, sauf Danse de la
+    /// pluie.
+    fn city_cost(&self) -> u8 {
+        self.with_raise(if self.city_reduced { 1 } else { 2 })
+    }
+
+    fn with_raise(&self, cost: u8) -> u8 {
+        if self.raised {
+            cost.saturating_add(1).min(HIGHEST_COST)
+        } else {
+            cost
+        }
     }
 }
 
@@ -157,9 +186,8 @@ fn cost_under(space: SpaceContent, rules: &MoveRules) -> MoveCost {
         Some(Feature::Site(site)) => Some(site),
         _ => None,
     };
-    // MKUE p. 7, 3.a, note : une cité coûte 2 quel que soit son terrain.
     let points = if matches!(site, Some(Site::City(_))) {
-        2
+        rules.city_cost()
     } else {
         match rules.terrain_cost(space.terrain) {
             Some(points) => points,

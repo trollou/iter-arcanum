@@ -128,6 +128,8 @@ pub enum Command {
     CloseScore,
     /// Spec #192 : « Voir ma main » du bandeau de passage.
     RevealHand,
+    /// Spec #206 (C62) : « Fermer » des mains montrées par Lecture d'esprit.
+    CloseShownHands,
     /// Spec #200 (C20) : « Accélérer » : le reste du tour de l'ordinateur se joue sans animation.
     HurryAi,
     /// Spec #313 (C8) : « Suivant » : termine la pause de fin de tour de l'ordinateur.
@@ -160,6 +162,8 @@ pub enum Command {
     ToggleDummy,
     /// Spec #274 : coche ou décoche l'assaut coopératif de cité (étape Options, Conquête).
     ToggleCooperativeAssault,
+    /// Spec #206 (C57) : la case des compétences et sorts contre les autres joueurs.
+    ToggleInteractions,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
     /// Spec #156 : « Suivant » d'une bulle, ou « Terminer le tutoriel » sur la dernière.
@@ -231,6 +235,8 @@ pub enum Command {
     CloseScores,
     SortScores(ScoreColumn),
     FilterScores(ScoreColumn, Option<usize>),
+    /// Spec #307 : déplier la partie n° i du fichier des scores lu, ou la replier.
+    ToggleScoreDetail(usize),
     /// Choisir la langue des préférences : sa place dans la liste des langues disponibles, `None`
     /// pour la langue du système. Une place et non la `Language`, pour que `Command` reste `Copy`.
     SetLanguage(Option<usize>),
@@ -642,7 +648,8 @@ pub enum EffectFace {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EffectButton {
     pub face: EffectFace,
-    /// « ÷2 » quand l'effet compte à moitié (spec 032).
+    /// « ÷2 » quand l'effet compte à moitié (spec 032), « · 1 Blessure(s) » quand son mana en
+    /// coûte (spec #206, C59).
     pub mark: Option<String>,
     /// Pastille du mana à payer : effet renforcé, option payante, capacité d'unité.
     pub color: Option<ManaColor>,
@@ -1221,6 +1228,8 @@ pub struct SkillsSection {
     pub skills: Vec<SkillLine>,
     /// Spec #267 : les compétences coopératives de vos alliés, à leur rendre ; `None` sans elles.
     pub offered: Option<OfferedSkills>,
+    /// Spec #206 (C58) : les effets des autres en place contre le joueur ; `None` sans eux.
+    pub rivals: Option<super::RivalEffects>,
 }
 
 /// La section « Offert par vos alliés » (spec #267, C16), sous les compétences du joueur.

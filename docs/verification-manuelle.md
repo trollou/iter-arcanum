@@ -4,7 +4,8 @@ Les tests couvrent `game_screen` et `board_screen`, pas le dessin egui. Chaque s
 vérification à l'œil, avec des captures jointes à la PR ou déposées dans les fichiers du projet. Sans écran (conteneur cloud),
 `scripts/verif-manuelle.sh` fait tout : serveur X virtuel (Xvfb), clics et touches (xdotool), captures (ImageMagick).
 
-Linux seulement. Sous Windows, lancer `cargo run -p arcanum-ui` et regarder.
+Le script est pour Linux seulement. Sur un poste avec écran (Windows, Linux, macOS), lancer `cargo run -p arcanum-ui` et regarder,
+au besoin depuis une partie préparée (`--load`, voir plus bas).
 
 ## En bref
 
@@ -32,6 +33,17 @@ d'une **partie préparée** au lieu de jouer jusqu'à la bonne situation (issue 
 ```sh
 $S charger combat-deux-ennemis   # lance le jeu et charge cette partie
 ```
+
+Sur un poste avec écran, sans le script (issue #348) :
+
+```sh
+cargo run -p arcanum-ui --release -- --load combat-deux-ennemis
+```
+
+La partie s'ouvre directement. Ses sauvegardes et ses scores vont dans `target/parties-preparees/<nom>/` : la partie en cours
+(`saves/`) et le tableau des scores (`scores/`) du dépôt ne changent pas ; ils ne sont pas proposés non plus pendant ce
+lancement. Chaque lancement repart de la situation du tableau ci-dessous. Un nom inconnu, ou `--load` seul, écrit la liste des
+noms dans le terminal et les logs (`logs/`).
 
 `charger` arrête d'abord un jeu déjà lancé, puis démarre avec un dossier de sauvegardes neuf (`target/verif-manuelle/sauvegardes/`,
 `ARCANUM_SAVE_DIR`) qui ne contient que cette partie, et appuie sur Ctrl+O, qui sur l'écran de nouvelle partie fait comme
@@ -90,7 +102,7 @@ coordonnée à relever (issue privée 294). Les sauvegardes faites ensuite (Ctrl
 | `conquete-derniere-cite` | **Conquête en solitaire**, Arythea, jour, manche 3, Lève-tôt prise, fantôme Goldyx. Cité bleue conquise en (2, 1) (3 Boucliers) ; cité rouge niveau 8 (royaume 8) en A + B (4, −5), défendue par le seul Minotaure, face visible, 3 Boucliers du joueur dessus ; figurine voisine (3, −4). Main : Marche, Détermination, Rage, Célérité, Endurance ; un cristal bleu et un rouge. Panneau « Cités conquises : 1/2 » ; Marche, assaut ; parer 5 (Détermination renforcée, cristal bleu) ; attaquer 5 (Rage renforcée, cristal rouge, et Célérité de côté) ; finir le combat : bandeau « Toutes les cités sont conquises… », « 2/2 » ; fin du tour sans tour du fantôme, « Dernier tour » ; fin du dernier tour : fenêtre de fin, « Mission accomplie ! » et les douze lignes (spec 064, C28 à C30). |
 | `conquete-accomplie` | `conquete-derniere-cite` jouée jusqu'au bout (Marche, assaut, Minotaure vaincu posé en phase d'attaque, fin du combat, fin du tour, Célérité de côté, fin du dernier tour). La fenêtre de fin s'ouvre au chargement : « Mission accomplie ! », manches non jouées (3) : 90 ; la fermer, la rouvrir par « Score final » (spec 064, C30). |
 | `conquete-echouee` | **Conquête en solitaire**, Arythea, nuit, manche 6, fantôme Goldyx qui a retourné tout son deck et annoncé la fin de la manche : ce tour est le dernier. Cité bleue conquise en (2, 1). Finir le tour : fenêtre de fin, « La dernière manche est jouée. », « Mission échouée… », cités conquises (1) : 10, les quatre autres lignes à 0 (spec 064, C31). |
-| `scores-remplis` | Bac à sable, Arythea, début du tour sur le village ; **fichier des scores de démonstration** de 12 parties (`scripts/parties/scores/scores-remplis.json` : deux scénarios, quatre héros, avec et sans fantôme, accomplies et échouées, de 2025 à septembre 2026). Menu, « Tableau des scores… » : tri au clic sur chaque en-tête (« ⏶ » / « ⏷ »), filtres sous les en-têtes, détail du décompte au survol d'un score (spec #74). Avec `conquete-echouee`, dont le fichier des scores est vide : finir le tour, puis « Tableau des scores… » de la fenêtre de fin montre la nouvelle ligne (spec #74, L1). |
+| `scores-remplis` | Bac à sable, Arythea, début du tour sur le village ; **fichier des scores de démonstration** de 15 parties (`scripts/parties/scores/scores-remplis.json` : 12 en solo, deux scénarios, quatre héros, avec et sans fantôme, accomplies et échouées, de 2025 à septembre 2026 ; trois à plusieurs avec ordinateurs, en décembre 2026 : Première reconnaissance, Conquête éclair à quatre, Coopération totale). Menu, « Tableau des scores… » : tri au clic sur chaque en-tête (« ⏶ » / « ⏷ »), filtres sous les en-têtes, un clic sur une ligne la déplie : décompte de chaque joueur, vainqueur sur fond doré, bloc « Conquête » du solo et de la coopération (specs #74 et #307). Avec `conquete-echouee`, dont le fichier des scores est vide : finir le tour, puis « Tableau des scores… » de la fenêtre de fin montre la nouvelle ligne (spec #74, L1). |
 | `ecran-partage-debut` | **Première reconnaissance à 3** (Léa Arythea, Sam Tovak, Max Goldyx), graine 7, juste après la mise en place : **bandeau de Max** (dernier choisi, il prend sa tactique le premier), main cachée, plateau visible. « Voir ma main » (Entrée, Espace) ouvre la fenêtre des tactiques ; une fois prise, bandeau de Sam, puis « Prise par Max » sur sa tactique (spec #192, C17 à C19). |
 | `ecran-partage-tour` | La même, tactiques prises (Max Départ flamboyant, Sam Planification, Léa Lève-tôt), premier tour de Léa joué (une case depuis le portail), Bouclier de Léa posé en décor sur le village (2, −3) : **bandeau de Sam**. Encarts « Ordre du tour » Léa, Sam, Max, liseré sur Sam ; en-tête « Sam · Tovak » ; figurines de Léa et Sam voisines, Max au portail ; drapeau d'Arythea sur le village ; infobulle « Léa (Arythea) » sur sa case (spec #192, C12, C15, C21). |
 | `ecran-partage-fin` | **Première reconnaissance à 2** (Léa Arythea, Sam Tovak), manche 3, la dernière à deux (Jour), Léa a vidé son deck et annoncé la fin de la manche : **bandeau de Sam**, puis « Léa a annoncé la fin de la manche : c'est votre dernier tour. » sous les encarts. Jouer une carte (ou en défausser une), « Finir le tour » : fenêtre de fin, vainqueur et tableau à deux colonnes (spec #192, C12, C23). |
@@ -118,6 +130,10 @@ coordonnée à relever (issue privée 294). Les sauvegardes faites ensuite (Ctrl
 | `ordinateur-unites` | Conquête éclair, Ordinateur 2 (Tovak) avec les Paysans, les Herboristes et Motivation, au tour de Léa : sur plusieurs tours, ses unités activées et sa compétence utilisée pulsent, ses gains volent de sa figurine vers leur place (C16, C18). Le joueur aléatoire ne gagne presque jamais un combat : le départ des ennemis de son combat (C17) se vérifie seulement s'il en gagne un. |
 | `ordinateur-deux-humains` | Conquête éclair, Léa, Sam et Ordinateur 3 (Goldyx), au tour de Sam (bandeau) : « Finir le tour » de Sam, le côté de l'ordinateur sans main humaine, puis le bandeau de Léa (C13). Spec #313 : ce bandeau dit d'abord « Ordinateur 3 a fini son tour. » et laisse le côté de l'ordinateur à l'écran jusqu'à « Voir ma main » (C12, QS1) ; « Défausse » et « Tour précédent » sur les encarts de Sam et de l'ordinateur (C18, L2). |
 | `ordinateur-duel` | `duel-attaque` où Sam est Ordinateur 2 : jouer Marche, entrer sur sa case, « Attaquer Ordinateur 2 » : ses réponses dans l'écran du combat entre joueurs, Ctrl+Z grisé pendant sa décision et jamais sur sa réponse (C23). |
+| `competition-competences` | **Effets contre les autres joueurs** (spec #206) : Conquête éclair avec interactions, Léa (Arythea : Rituel de souffrance, Mana imposé, deux Blessures) et Sam (Goldyx : Source gelée, un cristal bleu), au tour de Léa. Les boutons du Rituel nomment Sam (C60) ; Mana imposé, rouge ; « Finir le tour » : **bandeau de Sam** avec « Depuis votre dernier tour » (C63). Chez Sam : « Effets contre vous » sous ses compétences (C58), « · 1 Blessure(s) » sur Endurance (C59) ; Source gelée, puis finir le tour. Chez Léa : ses dés grisés ; finir le tour. Chez Sam : « Finir le tour » grisé et sa raison, un cristal par couleur visible (C64). |
+| `competition-meteo` | **Danse de la pluie** (spec #206) : Léa (Norowas) et Sam (Tovak) à côté de la cité bleue. Danse de la pluie, Marche : les coûts des cases baissent ; « Finir le tour » : chez Sam, « Effets contre vous » et les coûts augmentés, cité comprise (C58). |
+| `competition-sorts` | **Sorts contre les autres joueurs** (spec #206), de nuit, trois humains : Léa (Tovak) a Lecture d'esprit, Fuite de mana et leur mana. Vol d'esprit, bleu : **bandeau de Sam**, sa fenêtre de défausse sans fermeture (C61) ; puis chez Léa la main de Max et la carte à voler, ou « Aucun » (C62). Fuite de mana : le cristal rouge de Sam, à prendre, et « Chaque autre joueur perd un cristal… » dans la zone de jeu (C65). |
+| `competition-energie` | **Flux d'énergie** (spec #206), Léa contre deux ordinateurs Normal : l'encart « Depuis votre dernier tour » dès l'ouverture, fermé par la première action (C63). Flux d'énergie sur les Paysans épuisés : une fenêtre par ordinateur, son unité à épuiser ou « Aucun » (C62) ; « Finir le tour » : le tour des ordinateurs, leurs faits (C66). |
 | `assaut-cooperatif-conquete-eclair` | **Conquête éclair à 2 avec l'option** (Léa Arythea, Sam Tovak), manche 1 (Jour), tactiques prises, Léa la première ; cité verte niveau 3 en A + B (4, −5), ses trois défenseurs face visible ; Léa (3, −4) et Sam (4, −6) voisins, mains de `assaut-cooperatif-combats` (Marche ×2, Rage, Détermination, Endurance) : **bandeau de Léa**. Bouton « Proposer un assaut coopératif » ; proposer (Léa 2, Sam 1) ; bandeau de Sam, accepter ; encart de l'ordre du tour de Sam « Assaut coopératif : passe son prochain tour » ; assaut de Léa puis de Sam ; Boucliers de chacun sur la cité. La case de l'étape Options se voit dans « Nouvelle partie… » (spec #274, C5, C12, C16). |
 | `tactiques-jour` | **Première reconnaissance**, **Tovak**, manche 1, jour. Figurine sur le village (2, −3). **S'arrête sur la fenêtre du choix de la tactique** : les six tactiques de Jour en 2 lignes de 3, un clic (ou les touches 1 à 6) encadre, « Prendre cette tactique » (ou Entrée) prend ; la main est visible dessous. Faux départ (boutons « ☐ Défausser » dans la main, bandeau), Vol de mana (dés cliquables dans la Source), Départ flamboyant, Au bon moment (bouton dans le panneau) (spec 060). |
 | `tactiques-manche-3` | Même départ, **manche 3** (Jour), Planification et Préparation retirées aux manches d'avant. **S'arrête sur la fenêtre du choix** : un trou à la place 4 (Planification), les autres tactiques à leur place (spec 060). |
@@ -141,7 +157,8 @@ comme l'arène des tests : tuiles de campagne 1 et 2 posées, le reste de la pio
 la suite du hasard reprise après elle. Elles sont **générées et vérifiées** par `crates/arcanum-persistance/tests/parties_preparees.rs` : le test
 échoue si un fichier ne correspond plus à sa construction (format des événements changé, par exemple), ou si la partie chargée
 n'est plus dans la situation du tableau. Régénérer avec
-`ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees` et relire le diff.
+`ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match` (sans les tests de chargement, qui liraient un
+fichier à moitié écrit), relire le diff, puis relancer le fichier sans la variable.
 
 Une partie commence au début du tour (issue privée 296) : rien dans « Ce tour » ni bandeau de niveau venus de sa construction. Les
 événements qui posent la situation (cristaux, unités, sites conquis avant) se terminent par `turn_start`, la gloire et le niveau

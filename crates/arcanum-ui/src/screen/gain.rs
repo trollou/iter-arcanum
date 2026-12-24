@@ -255,14 +255,16 @@ pub(super) fn gain_mana_prompt(
         .into_iter()
         .map(|(mana, extra, index)| {
             let first = payment_label(view, mana, card_color, catalog);
-            let label = match (extra, extra_color) {
-                (Some(extra), Some(color)) => {
-                    format!("{first} · {}", payment_label(view, extra, color, catalog))
-                }
-                _ => first,
+            let (label, extra) = match (extra, extra_color) {
+                (Some(extra), Some(color)) => (
+                    format!("{first} · {}", payment_label(view, extra, color, catalog)),
+                    Some(color),
+                ),
+                _ => (first, None),
             };
+            let colors = std::iter::once(card_color).chain(extra);
             Button {
-                label,
+                label: with_payment_wounds(label, view, colors, catalog),
                 command: Command::Play(index),
                 shortcut: None,
             }

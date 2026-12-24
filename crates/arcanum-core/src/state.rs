@@ -91,6 +91,10 @@ pub struct GameState {
     pub(crate) cooperative_assault: Option<crate::CooperativeAssault>,
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition, pour l'initiateur.
     pub(crate) cooperative_refusal: Option<PlayerId>,
+    /// Spec #206 : la suite en attente d'un sort contre les autres joueurs.
+    pub(crate) rival_effect: Option<crate::RivalEffect>,
+    /// Spec #206 : les mains montrées par Lecture d'esprit, jusqu'à la fin du tour du lanceur.
+    pub(crate) shown_hands: Vec<crate::ShownHand>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -302,6 +306,14 @@ pub(crate) struct PlayerState {
     pub(crate) draw_stopped: Option<usize>,
     /// Le choix de Provisions attend, avant le tour (spec 060, C31) ; posé par `start_turn`.
     pub(crate) sparing_pending: bool,
+    /// Spec #206 : ce que les autres lui ont fait depuis la fin de son dernier tour ; vidé à la fin
+    /// de son tour.
+    pub(crate) suffered: Vec<crate::Suffered>,
+    /// Spec #206 : les couleurs déjà punies par Mana imposé, et le propriétaire de l'effet ;
+    /// oubliées quand la compétence revient.
+    pub(crate) exploited: Vec<(PlayerId, ManaColor)>,
+    /// Spec #206 : les lanceurs dont la Malédiction de mana l'a déjà blessé ce tour.
+    pub(crate) cursed: Vec<PlayerId>,
 }
 
 /// Le choix en attente de Méditation (spec 057) : `pick` cartes parmi `cards` (toutes, si elles
@@ -755,6 +767,102 @@ impl GameState {
         self.players.len() > 1
     }
 
+    /// Spec #206 : la partie se joue avec les compétences et les sorts contre les autres joueurs.
+    pub fn interactions(&self) -> bool {
+        self.is_multiplayer()
+            && !self.is_cooperative()
+            && self
+                .scenario()
+                .is_some_and(|scenario| scenario.interactions())
+    }
+
+    /// Spec #206 (Compendium, *Skill Tokens* S5, *End of Round* S2) : un effet nouveau touche les
+    /// autres joueurs, tant que ni la fin de la manche ni celle de la partie n'est annoncée ; public.
+    pub fn interactions_open(&self) -> bool {
+        self.interactions()
+            && !self.round_end_announced()
+            && self.last_turn == LastTurn::NotAnnounced
+    }
+
+    /// Spec #206 : la suite en attente d'un sort contre les autres joueurs, publique.
+    pub fn rival_effect(&self) -> Option<&crate::RivalEffect> {
+        self.rival_effect.as_ref()
+    }
+
+    /// Spec #206 : les mains montrées par Lecture d'esprit, publiques.
+    pub fn shown_hands(&self) -> &[crate::ShownHand] {
+        &self.shown_hands
+    }
+
+    /// Spec #206 : ce que les autres ont fait au joueur depuis la fin de son dernier tour, public.
+    pub fn suffered(&self, player: PlayerId) -> &[crate::Suffered] {
+        self.player(player).map_or(&[], |p| p.suffered.as_slice())
+    }
+
+    /// Spec #206 : les Malédictions de mana des autres, publiques.
+    pub fn curses(&self, player: PlayerId) -> Vec<crate::ManaCurseView> {
+        self.rivals_of(player)
+            .flat_map(|(owner, rival)| {
+                rival
+                    .modifiers
+                    .iter()
+                    .filter_map(move |modifier| match modifier.kind {
+                        crate::ModifierKind::ManaCurse(color) => {
+                            Some(crate::ManaCurseView { owner, color })
+                        }
+                        _ => None,
+                    })
+            })
+            .collect()
+    }
+
+    /// Spec #206 : les Blessures que prendrait maintenant `player` en utilisant un mana de `color`.
+    pub fn payment_wounds(&self, player: PlayerId, color: ManaColor) -> usize {
+        self.mana_punishments(player, color).len()
+    }
+
+    /// Spec #206 : les effets des autres qui blessent `player` s'il utilise maintenant un mana de
+    /// `color` (la couleur finale, jamais l'or) : Mana imposé d'une autre couleur, une fois par
+    /// couleur ; Malédiction de mana de cette couleur, une fois par tour. Rien en défense partielle,
+    /// qui n'est pas le tour du défenseur (Compendium, *Skill Tokens* S6).
+    pub(crate) fn mana_punishments(
+        &self,
+        player: PlayerId,
+        color: ManaColor,
+    ) -> Vec<(PlayerId, crate::RivalSource)> {
+        let Some(p) = self.player(player) else {
+            return Vec::new();
+        };
+        if color == ManaColor::Gold || self.partial_defender(player) {
+            return Vec::new();
+        }
+        let mut punishments = Vec::new();
+        for (owner, rival) in self.rivals_of(player) {
+            let exploited = rival.center_advantages.iter().any(|advantage| {
+                advantage.skill == crate::Skill::ManaExploit
+                    && advantage.color.is_some_and(|chosen| chosen != color)
+            });
+            if exploited && !p.exploited.contains(&(owner, color)) {
+                let source = crate::RivalSource::Skill(crate::Skill::ManaExploit);
+                punishments.push((owner, source));
+            }
+            let curse = rival.modifiers.iter().find_map(|modifier| {
+                match (modifier.kind, modifier.source) {
+                    (crate::ModifierKind::ManaCurse(cursed), crate::ModifierSource::Card(card))
+                        if ManaColor::Basic(cursed) == color =>
+                    {
+                        Some(crate::RivalSource::Card(card))
+                    }
+                    _ => None,
+                }
+            });
+            if let Some(source) = curse.filter(|_| !p.cursed.contains(&owner)) {
+                punishments.push((owner, source));
+            }
+        }
+        punishments
+    }
+
     /// Source : couleur de chaque dé, dans l'ordre du lancer ; publique.
     pub fn source(&self) -> &[ManaColor] {
         &self.source
@@ -774,7 +882,42 @@ impl GameState {
     /// Nombre de dés que le joueur peut prendre ce tour : un, plus les dés de plus (spec 025) ;
     /// public.
     pub fn dice_limit(&self, player: PlayerId) -> usize {
-        DICE_PER_TURN + self.player(player).map_or(0, |p| usize::from(p.extra_dice))
+        self.player(player)
+            .map_or(DICE_PER_TURN, |p| self.dice_limit_of(p))
+    }
+
+    /// `dice_limit` d'un état provisoire de paiement. Spec #206 (Compendium, *Source Freeze* S1) :
+    /// la Source gelée d'un autre retire le dé du tour, pas les dés de plus.
+    pub(crate) fn dice_limit_of(&self, p: &PlayerState) -> usize {
+        let freezes = |q: &PlayerState| {
+            q.center_advantages
+                .iter()
+                .any(|advantage| advantage.skill == crate::Skill::SourceFreeze)
+        };
+        let usual = if !freezes(p) && self.players.iter().any(freezes) {
+            0
+        } else {
+            DICE_PER_TURN
+        };
+        usual + usize::from(p.extra_dice)
+    }
+
+    /// Spec #206 : la compétence compétitive `skill` d'un autre joueur que `player` est au centre.
+    fn rival_center_skill(&self, player: PlayerId, skill: crate::Skill) -> bool {
+        self.rivals_of(player).any(|(_, rival)| {
+            rival
+                .center_advantages
+                .iter()
+                .any(|advantage| advantage.skill == skill)
+        })
+    }
+
+    /// Les autres joueurs, dans l'ordre des numéros.
+    fn rivals_of(&self, player: PlayerId) -> impl Iterator<Item = (PlayerId, &PlayerState)> {
+        (0u8..)
+            .map(PlayerId)
+            .zip(&self.players)
+            .filter(move |&(id, _)| id != player)
     }
 
     /// Dés mis sur une couleur ce tour : leur position dans la Source ; publics (spec 025).
@@ -801,7 +944,10 @@ impl GameState {
     /// Les règles de déplacement du joueur : le moment de la journée et ses modificateurs de terrain
     /// (spec 052).
     pub fn move_rules(&self, player: PlayerId) -> MoveRules {
-        MoveRules::new(self.time_of_day, self.modifiers(player))
+        MoveRules {
+            raised: self.rival_center_skill(player, crate::Skill::PrayerOfWeather),
+            ..MoveRules::new(self.time_of_day, self.modifiers(player))
+        }
     }
 
     /// Effets en cours du joueur, dans l'ordre où ils ont été posés ; publics (spec 052).

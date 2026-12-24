@@ -179,7 +179,14 @@ pub(crate) fn show_side(
     screen.inventory = shown.inventory;
     screen.tokens = shown.tokens;
     screen.units = shown.units;
-    screen.skills = shown.skills;
+    // Spec #206 : « Effets contre vous » ne parle que du joueur de l'écran.
+    screen.skills = shown.skills.and_then(|section| {
+        let section = SkillsSection {
+            rivals: None,
+            ..section
+        };
+        (!section.skills.is_empty() || section.offered.is_some()).then_some(section)
+    });
     screen.deck = shown.deck;
     screen.play_area_title = catalog.format("play_area.title_of", &[("name", &name)]);
     screen.play_area = shown.play_area;

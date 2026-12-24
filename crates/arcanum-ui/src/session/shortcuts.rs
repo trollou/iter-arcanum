@@ -43,7 +43,7 @@ impl GameSession {
             return;
         }
         // Spec #200 (C20) : Espace vaut « Accélérer » pendant le tour de l'ordinateur.
-        if shortcut == Shortcut::RevealHand && self.ai_on_turn().is_some() {
+        if shortcut == Shortcut::RevealHand && self.ai_playing().is_some() {
             self.command(Command::HurryAi);
             return;
         }
@@ -159,6 +159,9 @@ impl GameSession {
             self.command(Command::ClosePreviousTurn);
         } else if self.offers_open {
             self.offers_open = false;
+        } else if self.shown_hands_open() {
+            // Spec #206 (C62) : Échap vaut « Fermer » sur les mains montrées.
+            self.command(Command::CloseShownHands);
         } else {
             return false;
         }

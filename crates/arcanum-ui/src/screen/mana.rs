@@ -7,7 +7,10 @@ use super::*;
 /// Raison d'un bouton payant grisé : plus de dé ce tour, ou aucun mana de cette couleur.
 pub(super) fn missing_mana(view: &PlayerView, color: BasicColor, catalog: &Catalog) -> String {
     let name = color_name(color, catalog);
-    if view.dice_taken.len() >= view.dice_limit {
+    // Spec #206 : le dé du tour n'est pas pris, un autre joueur l'interdit.
+    if source_frozen(view) && view.dice_taken.is_empty() && view.dice_limit == 0 {
+        catalog.text("competition.freeze")
+    } else if view.dice_taken.len() >= view.dice_limit {
         catalog.format("play.strong_die_taken", &[("color", &name)])
     } else {
         catalog.format("play.strong_no_mana", &[("color", &name)])
@@ -424,7 +427,7 @@ pub(super) fn mana_prompt(
                     .unwrap_or_default(),
             };
             Button {
-                label,
+                label: with_payment_wounds(label, view, color.map(ManaColor::Basic), catalog),
                 command: Command::Play(index),
                 shortcut: None,
             }
@@ -548,10 +551,15 @@ pub(super) fn extra_mana_prompt(
         prompt.payments = found
             .into_iter()
             .map(|(mana, extra, index)| Button {
-                label: format!(
-                    "{} · {}",
-                    payment_label(view, mana, card_color, catalog),
-                    payment_label(view, extra, extra_color, catalog)
+                label: with_payment_wounds(
+                    format!(
+                        "{} · {}",
+                        payment_label(view, mana, card_color, catalog),
+                        payment_label(view, extra, extra_color, catalog)
+                    ),
+                    view,
+                    [card_color, extra_color],
+                    catalog,
                 ),
                 command: Command::Play(index),
                 shortcut: None,
