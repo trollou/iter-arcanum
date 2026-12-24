@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use arcanum_core::{
-    Action, CardId, CardPlay, Effect, FrontierReason, Hex, ManaPayment, OpponentView, PlayerView,
-    SimNode, SimStep,
+    Action, CardId, CardPlay, DeedCard, Effect, FrontierReason, Hex, ManaPayment, OpponentView,
+    PlayerView, SimNode, SimStep, Spell,
 };
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
@@ -440,17 +440,20 @@ fn frontier_value_from(
 }
 
 /// Ce qu'un sort contre les autres joueurs donne à coup sûr, lu dans ce qui est public (spec #206, C56) :
-/// Lecture d'esprit, un cristal ; Fuite de mana, une perte par adversaire (un cristal ou une Blessure) et
+/// Lecture d'esprit, un cristal et la défausse probable de chaque adversaire (C69) ; Fuite de mana, une perte par adversaire (un cristal ou une Blessure) et
 /// un des cristaux perdus. Moins les cristaux qui le paient.
 fn rival_spell_gain(view: &PlayerView, card: CardId, play: &CardPlay, params: &AiParams) -> f64 {
     let note = &params.note;
     let (crystals, setbacks) = match card.effect(*play) {
-        Some(Effect::GainCrystal(color)) => (i8::from(!view.inventory.is_full(color)), 0),
+        Some(Effect::GainCrystal(color)) if card.card() == DeedCard::Spell(Spell::MindRead) => (
+            i8::from(!view.inventory.is_full(color)),
+            view.opponents.iter().map(probable_discard).sum(),
+        ),
         Some(Effect::OthersOnly) => {
             let held = |rival: &OpponentView| rival.inventory.total() > 0;
             (
                 i8::from(view.opponents.iter().any(held)),
-                view.opponents.len(),
+                view.opponents.len() as f64,
             )
         }
         _ => return 0.0,
@@ -462,7 +465,13 @@ fn rival_spell_gain(view: &PlayerView, card: CardId, play: &CardPlay, params: &A
             ..
         }
     ));
-    note.crystals * f64::from(crystals - paid) + note.setbacks * setbacks as f64
+    note.crystals * f64::from(crystals - paid) + note.setbacks * setbacks
+}
+
+/// La chance qu'un adversaire ait une carte de la couleur nommée, d'après la seule taille de sa main :
+/// quatre couleurs, prises pour également probables.
+fn probable_discard(rival: &OpponentView) -> f64 {
+    1.0 - 0.75_f64.powf(rival.hand_size as f64)
 }
 
 /// Ce que le coup nomme : une carte, une unité, une compétence ; ou ce qu'il coûte à coup sûr

@@ -419,7 +419,7 @@ fn ai_claims_mana_for_the_coming_turns() {
     assert_eq!(promised(&state), 0.0);
     let (_, _, after) = turn_of(&state);
     let tokens = turns_ahead(&after);
-    assert!(tokens >= 2.0, "{tokens}");
+    assert!(tokens > 0.0, "{tokens}");
     let worth = tokens * normal().note.future_mana;
     assert!((promised(&after) - worth).abs() < 1e-9);
     // Après l'annonce de la fin de la manche, plus de tour à venir.

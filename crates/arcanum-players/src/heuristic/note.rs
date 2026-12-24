@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario, Skill,
-    SkillState, TurnFact, routes_avoiding,
+    CardId, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView, PlayerView,
+    Scenario, Skill, SkillState, TurnFact, routes_avoiding,
 };
 
 use super::fight::OutlookMemo;
@@ -115,6 +115,7 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
         + params.setbacks * setbacks(view) as f64
+        + coming_turns(view, params)
 }
 
 /// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
@@ -321,6 +322,36 @@ fn setbacks(view: &PlayerView) -> usize {
             )
         })
         .count()
+}
+
+/// Les tours que le joueur peut encore jouer dans la manche après celui-ci, d'après sa pioche (spec
+/// #206, C67) : 0 une fois la fin de la manche annoncée.
+fn turns_ahead(view: &PlayerView) -> usize {
+    if view.round_announced_by.is_some() {
+        return 0;
+    }
+    view.deck_cards.len().div_ceil(view.hand_limit.max(1))
+}
+
+/// Ce qui ne servira qu'aux tours à venir de la manche : les jetons promis par Puits de mana (C67) et les
+/// unités disponibles, par niveau (C68).
+fn coming_turns(view: &PlayerView, params: &NoteParams) -> f64 {
+    let turns = turns_ahead(view);
+    if turns == 0 {
+        return 0.0;
+    }
+    let claimed = view
+        .modifiers
+        .iter()
+        .filter(|modifier| matches!(modifier.kind, ModifierKind::ManaClaimPerTurn(_)))
+        .count();
+    let ready: u32 = view
+        .units
+        .iter()
+        .filter(|unit| unit.ready && !unit.is_wounded())
+        .map(|unit| u32::from(unit.card.unit.definition().level))
+        .sum();
+    params.future_mana * (claimed * turns) as f64 + params.ready_units * f64::from(ready)
 }
 
 /// Les ressources du tour : points, mana, attaque et parade accumulées.
