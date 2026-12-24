@@ -395,6 +395,70 @@ fn ai_meltdown_ignores_the_generator() {
     assert!(lost.iter().any(|color| *color != lost[0]), "{lost:?}");
 }
 
+/// La part du poids `clear` dans la note de fin du tour de A.
+fn part_of(state: &GameState, clear: fn(&mut AiParams)) -> f64 {
+    let params = normal();
+    let mut without = params.clone();
+    clear(&mut without);
+    let seen = view(state, A);
+    turn_end_note(&seen, &params) - turn_end_note(&seen, &without)
+}
+
+/// Les tours que A peut encore jouer après celui-ci : sa pioche, par mains entières.
+fn turns_ahead(state: &GameState) -> f64 {
+    let seen = view(state, A);
+    seen.deck_cards.len().div_ceil(seen.hand_limit) as f64
+}
+
+// C67 — Carte Mana Claim : sans besoin de mana ce tour, le dé gardé pour les tours suivants.
+#[test]
+fn ai_claims_mana_for_the_coming_turns() {
+    let state = source(&day(2), &[RED, RED, GREEN, WHITE, BLUE]);
+    let state = armed(&with_hand(&state, A, &[]), Spell::ManaClaim);
+    let promised = |state: &GameState| part_of(state, |params| params.note.future_mana = 0.0);
+    assert_eq!(promised(&state), 0.0);
+    let (_, _, after) = turn_of(&state);
+    let tokens = turns_ahead(&after);
+    assert!(tokens >= 2.0, "{tokens}");
+    let worth = tokens * normal().note.future_mana;
+    assert!((promised(&after) - worth).abs() < 1e-9);
+    // Après l'annonce de la fin de la manche, plus de tour à venir.
+    assert_eq!(promised(&announced(&after, B)), 0.0);
+}
+
+// C68 — Carte Energy Flow : une unité redevenue disponible servira à un tour à venir.
+#[test]
+fn ai_values_a_ready_unit_for_the_coming_turns() {
+    let guards = unit(Unit::UtemGuardsmen, 1);
+    let ready = recruited(&day(2), A, guards);
+    let tired = spent(&ready, A, guards);
+    let part = |state: &GameState| part_of(state, |params| params.note.ready_units = 0.0);
+    // Niveau II.
+    assert!((part(&ready) - 2.0 * normal().note.ready_units).abs() < 1e-9);
+    assert_eq!(part(&tired), 0.0);
+    assert_eq!(part(&announced(&ready, B)), 0.0);
+}
+
+// C69 — Carte Mind Read : plus un adversaire a de cartes, plus il en défaussera sans doute une.
+#[test]
+fn ai_counts_the_probable_discard() {
+    let march = |copy| basic(BasicAction::March, copy);
+    let worth = |hand: &[CardId]| {
+        let state = with_hand(&with_hand(&day(2), A, &[]), B, hand);
+        let state = armed(&state, Spell::MindRead);
+        let action = cast_action(&state, Spell::MindRead, false, option_of(BasicColor::Blue));
+        frontier_worth(&state, &action).0
+    };
+    let setbacks = normal().note.setbacks;
+    let one = worth(&[march(1)]);
+    let two = worth(&[march(1), march(2)]);
+    // 1 − 3/4, puis 1 − 9/16.
+    assert!(
+        (two - one - setbacks * (0.4375 - 0.25)).abs() < 1e-9,
+        "{one} {two}"
+    );
+}
+
 // Spec #206, A1 à A5 — L'arène joue avec les interactions sur demande, et la commande de rejeu le dit.
 #[test]
 fn arena_plays_with_interactions() {

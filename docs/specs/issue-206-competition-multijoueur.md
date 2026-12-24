@@ -232,6 +232,13 @@ A, B, C, D : joueurs dans l'ordre du tour. Sauf mention contraire : Conquête é
 - **C55** — Son tour suivant sous Source gelée se finit : il prend le cristal (`ai_takes_the_frozen_crystal`).
 - **C56** — Information cachée : deux états identiques sauf les mains adverses donnent la même valeur à Lecture d'esprit, et deux états identiques
   sauf le générateur la même valeur à Fuite de mana (`ai_mind_read_ignores_hidden_hands`, `ai_meltdown_ignores_the_generator`).
+- **C67** — Puits de mana : la note compte les jetons promis aux tours à venir de la manche (`future_mana` par jeton). Tours à venir : la pioche
+  divisée par la limite de main, arrondie au-dessus ; 0 une fois la fin de la manche annoncée. Sans besoin de mana ce tour, l'ordinateur garde
+  le dé pour les tours suivants (`ai_claims_mana_for_the_coming_turns`) — D6.
+- **C68** — Flux d'énergie : une unité disponible et non blessée vaut `ready_units` par niveau tant qu'il reste un tour à venir ; redressée, elle
+  vaut donc même sans servir ce tour (`ai_values_a_ready_unit_for_the_coming_turns`) — D6.
+- **C69** — Lecture d'esprit : la note compte la défausse probable de chaque adversaire, d'après la seule taille de sa main (public) : `setbacks`
+  fois 1 − (3/4)^cartes (`ai_counts_the_probable_discard`). Le contenu des mains reste ignoré (C56) — D6.
 
 ### Écran
 
@@ -448,3 +455,6 @@ Aucune.
 - **D3** (Mathieu, 2026-12-23) — *Prayer of Weather* s'appelle « Danse de la pluie », le nom de la tuile française.
 - **D4** (Mathieu, 2026-12-23) — Source gelée : si le tour suivant du propriétaire est passé, il perd le cristal. Cas : C45.
 - **Spec validée** par Mathieu le 2026-12-23.
+- **D5** (Mathieu, 2026-12-24) — L'ajout du fil 2 est gardé : les ordinateurs comptent le cristal à venir de Source gelée. Cas : C53.
+- **D6** (Mathieu, 2026-12-24) — Les trois sorts sous la moitié d'A5 sont corrigés avant la fusion : la note regarde les tours à venir de la
+  manche, puis A1 à A5 sont mesurés de nouveau. Cas : C67 à C69.
