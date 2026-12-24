@@ -1,5 +1,6 @@
 name: CI
 
+# Lecture seule : la CI ne fait que compiler et tester (alerte code scanning 1).
 permissions:
   contents: read
 
