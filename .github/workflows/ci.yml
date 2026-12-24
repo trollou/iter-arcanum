@@ -1,5 +1,9 @@
 name: CI
 
+# Lecture seule : la CI ne fait que compiler et tester (alerte code scanning 1).
+permissions:
+  contents: read
+
 # Dépôt public : minutes illimitées, Windows et macOS compris (spec 082, Q6 ; spec #7, Q2).
 # - PR : Linux, Windows et macOS au complet, une fois la PR prête (un brouillon ne lance rien), sauf si
 #   elle ne touche que de la doc (filtre `paths` ci-dessous, issue #72) ;
