@@ -1,6 +1,6 @@
 # #302 — Déterminisation : un état plausible depuis la vue du joueur
 
-- Statut : validée (Mathieu, 2026-12-24)
+- Statut : implémentée (validée par Mathieu, 2026-12-24)
 - Issue : #302 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #201 (simulateur scellé, ADR 0011), #299 (arène), #191 (vue à plusieurs), #197 (assaut coopératif), #206 (main montrée), 060 (Provisions)
 - Livret : MKUE p. 3 (pioches, piles, main), p. 4 (2.c à 2.g), p. 5 (*"Gain" Effects* 3, *Reverting*), p. 13 (2.d), p. 15 (décompte)
@@ -114,6 +114,16 @@ classé visible ou caché.
 - **A2** — Un tirage coûte moins de 50 µs en moyenne en release, sur ces mêmes parties.
 - **A3** — Normal ne perd pas en force avec C8 : Conquête en solitaire, 100 parties, mêmes graines avant et après ; Gloire moyenne à 3 points près (deux
   fois l'erreur entre deux séries), et cités prises pas moins nombreuses à l'erreur près.
+
+**Mesures** (2026-12-24, sur le code de la spec) :
+
+| Critère | Résultat | |
+|---|---|---|
+| A1 | Hasard : 34 790 états tirés, 0 écart, 393 suites finies sur 394 (l'autre au plafond de 5 000 coups) ; Normal : 7 740 états, 0 écart, 86 sur 86 | atteint |
+| A2 | 20 µs par tirage (Hasard) et 40 µs (Normal), d'autres calculs en parallèle ; 18 à 19 µs sur la maquette, seule | atteint |
+| A3 | Gloire moyenne 39,4 avant et 40,4 après (écart type 11), cités prises 1 puis 2, graines 1 à 100 ; aucune anomalie | atteint |
+
+Commande de A1 et A2 : `cargo test --release -p arcanum-players --test determinisation -- --ignored --nocapture` (10 minutes).
 
 ### Tests existants modifiés
 
