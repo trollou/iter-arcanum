@@ -317,6 +317,9 @@ Source gelée, Danse de la pluie et Mana imposé : au moins 16 sur 17 à 2, touj
 vingt et un possesseurs n'ont jamais eu ensemble la carte, le mana vert et une unité épuisée ; il est lancé 8 fois sur 11 quand il peut l'être.
 Poids posés du premier coup (`future_mana` 0,4, `ready_units` 0,2), non réglés.
 
+La note sert aussi hors compétition : en Conquête en solitaire, Gloire 40,2 ± 1,6 contre 41,3 ± 1,5 sur `main` (60 parties, graines 9101 à 9160) ;
+en Coopération éclair à 2, 26,3 contre 26,5 (30 parties, graines 9201 à 9230). Pas d'écart mesurable.
+
 Repère pris à la rédaction sur `main` (17d34a8), Conquête éclair, deux Normal, 12 parties, graines 1 à 12 : Gloire 25,4 et 27,9, p99 292 et
 311 ms, 0,0 et 0,1 cité prise. Trop court pour servir de référence : A1 à A5 se mesurent de nouveau des deux côtés.
 
