@@ -2,11 +2,11 @@
 
 **Website: [trollou.github.io/iter-arcanum](https://trollou.github.io/iter-arcanum/)**
 
-*Iter Arcanum* (Latin for "the journey of the arcana") is a desktop game, solo or for 2 to 4 players on one screen, **heavily inspired by the Mage Knight board game**. You play a hero who explores a realm, fights enemies, recruits units, conquers sites and grows stronger, turn after turn, by playing cards.
+*Iter Arcanum* (Latin for "the journey of the arcana") is a desktop game, solo or for 2 to 4 players, human or computer, on one screen, **heavily inspired by the Mage Knight board game**. You play a hero who explores a realm, fights enemies, recruits units, conquers sites and grows stronger, turn after turn, by playing cards.
 
 It runs on **Windows**, **Linux** and **macOS**, in **English** or **French** (your system language by default). **Menu > Preferences…** (**Ctrl+,**) changes the language, full screen and sound volumes.
 
-This is a work in progress, at version 0.5.0: two solo scenarios, two competitive scenarios (for 2 to 4 players on a shared screen) and two cooperative scenarios (for 2 or 3 players) of the base game are playable from start to finish, with all the cards of the base game (see below).
+This is a work in progress, at version 0.6.0: two solo scenarios, two competitive scenarios (for 2 to 4 players on a shared screen) and two cooperative scenarios (for 2 or 3 players) of the base game are playable from start to finish, with friends or computer players, and with all the cards of the base game (see below).
 
 > Unofficial, free and non-commercial fan project, not affiliated with or endorsed by WizKids or any publisher of Mage Knight. It contains no official artwork from the game. See [NOTICE](NOTICE).
 
@@ -16,6 +16,8 @@ This is a work in progress, at version 0.5.0: two solo scenarios, two competitiv
 - **Play a full solo game** of one of two scenarios of the base game: "First Reconnaissance" (explore until you discover a city, then play the final turn) or "Solo Conquest" (find and conquer the two cities of the region within six rounds), against the Ghost player who sets the pace, and get your final score.
 - **Play against friends** on one screen, 2 to 4 players taking turns: "Blitz Conquest" or "Full Conquest" (the highest final score wins), with combat between players and the players' names, tactics and turn order shown on screen.
 - **Play with friends** as one team, 2 or 3 players: "Blitz Cooperation" or "Full Cooperation" (conquer every city together, one team score), with cooperative city assaults, also available as an option in the competitive scenarios.
+- **Play with or against the computer**: in any game for several players, each seat except one can go to a computer player, at the Random, Easy or Normal level. The game pauses after each computer turn, so you can see what was played.
+- **Hinder your opponents** in competitive games, with one more skill per hero and four spells aimed at the other players (an option, on by default).
 - **Pick your hero** among the four of the base game, and the scenario (or a training "sandbox" without enemies).
 - **Choose a tactic** at the start of each round, and gain **skills** as your hero levels up.
 - **Move** across a hexagonal map, by day and by night, with terrain costs that differ between the two.
@@ -28,11 +30,12 @@ This is a work in progress, at version 0.5.0: two solo scenarios, two competitiv
 - **Recruit units** and use them in combat.
 - **Play through several rounds**, alternating day and night.
 - **Save, load and undo** decision by decision.
+- **Compare your games** in the scoreboard: one row per game, with every player's score breakdown.
 
 ### Not there yet
 
 - The other scenarios of the base game, and the content of the expansions (heroes, enemies, cards), are not playable yet.
-- No computer opponents besides the Ghost player, no online play.
+- No computer player stronger than the Normal level, no online play.
 - The look is still evolving: a more polished map view is planned.
 
 ## Running the game
@@ -84,7 +87,7 @@ On macOS, keyboard shortcuts written « Ctrl+… » in this page use **Cmd** and
 
 ## Getting started
 
-At launch, the **New game** screen lets you choose the hero, the scenario and, optionally, a seed: the same seed gives the same game, so you can replay it. Leave it empty for a random game. New to the game? With "First Reconnaissance", keep the **Tutorial** option checked: it guides you through your first three turns, with Tovak.
+At launch, the **New game** screen lets you choose the hero, the scenario and, optionally, a seed: the same seed gives the same game, so you can replay it. Leave it empty for a random game. With several players, choose for each seat whether a human or the computer plays it. New to the game? With "First Reconnaissance", keep the **Tutorial** option checked: it guides you through your first three turns, with Tovak.
 
 Then, each turn: play cards to get movement, influence, attack or block, move your hero, explore, fight, and end your turn to draw new cards.
 
