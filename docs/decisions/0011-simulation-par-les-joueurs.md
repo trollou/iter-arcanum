@@ -49,7 +49,7 @@ aucun moyen de simuler. Trois voies :
 - Chaque événement qui bloque le retour en arrière doit avoir une sorte de frontière (`Event::frontier_reason`) : un
   `match` exhaustif l'impose à chaque événement nouveau.
 
-## Complément : la déterminisation (spec #302, à valider)
+## Complément : la déterminisation (spec #302, validée le 2026-12-24)
 
 - `SimNode::determinize(graine)` rend un `GameState` où tout ce que le joueur ne voit pas est tiré au hasard. C'est le seul état complet qu'un
   joueur peut recevoir : il ne contient plus de secret, et la vraie partie reste scellée.

@@ -1,6 +1,6 @@
 # #302 — Déterminisation : un état plausible depuis la vue du joueur
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-24)
 - Issue : #302 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #201 (simulateur scellé, ADR 0011), #299 (arène), #191 (vue à plusieurs), #197 (assaut coopératif), #206 (main montrée), 060 (Provisions)
 - Livret : MKUE p. 3 (pioches, piles, main), p. 4 (2.c à 2.g), p. 5 (*"Gain" Effects* 3, *Reverting*), p. 13 (2.d), p. 15 (décompte)
@@ -31,7 +31,7 @@ triche. Le joueur humain ne voit aucun changement, à une correction du décompt
 Deux termes nouveaux au glossaire : **déterminisation** et **place connue**.
 
 **Le tirage.** Le moteur part de sa copie scellée (`SimNode`, ADR 0011) et **remélange entre elles les choses cachées**, au lieu de
-reconstruire un `GameState` depuis `PlayerView` (Q1). Chaque réserve est triée avant son tirage : le résultat ne dépend que de
+reconstruire un `GameState` depuis `PlayerView` (D1). Chaque réserve est triée avant son tirage : le résultat ne dépend que de
 l'ensemble des objets et des places, jamais de l'ordre vrai. L'état rendu ne contient plus de secret, donc un joueur peut le recevoir :
 `SimNode::determinize(graine) -> GameState`. La graine vient du joueur, jamais du générateur de la partie.
 
@@ -46,7 +46,7 @@ l'ensemble des objets et des places, jamais de l'ordre vrai. L'état rendu ne co
 | Pile de ruines et ruines face cachée | ces jetons, confondus |
 | Graine des sièges automatiques | remise à 0 |
 
-**Places connues** (Q2). Deux données nouvelles dans l'état, tenues par `apply` : les cartes de chaque joueur, et celles des pioches
+**Places connues** (D2). Deux données nouvelles dans l'état, tenues par `apply` : les cartes de chaque joueur, et celles des pioches
 communes, dont la place cachée est connue de tous.
 
 - Retenues : carte gagnée sur le deck ou en main, Blessure prise en main ou donnée par un adversaire, carte reprise en main devant tous,
@@ -151,12 +151,14 @@ caché à la fois. L'ADR 0011 est complété : un joueur peut recevoir un `GameS
 
 ## Questions ouvertes
 
-- **Q1** — Partir de la copie scellée du moteur plutôt que de `PlayerView`, comme l'écrit l'issue ? Recommandé : oui. C2 prouve l'absence de
-  fuite, et la vue n'a pas à porter tout l'état.
-- **Q2** — Suivre les places connues, ou les oublier ? Recommandé : les suivre ; sinon l'ordinateur oublierait le sort qu'il vient de poser sur son
-  deck, et la main qu'on lui a montrée.
-- **Q3** — Corriger ici les deux défauts trouvés sur les cartes sous Provisions (C8 et C10) ? Recommandé : oui, C1 en dépend.
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+Spec validée telle quelle ; aucun cas modifié.
+
+- **D1** (Mathieu, 2026-12-24) — Le tirage part de la copie scellée du moteur, pas de `PlayerView` comme l'écrivait l'issue : C2 prouve l'absence
+  de fuite, et la vue n'a pas à porter tout l'état.
+- **D2** (Mathieu, 2026-12-24) — Les places connues sont suivies : sinon l'ordinateur oublierait le sort qu'il vient de poser sur son deck, et la main
+  qu'on lui a montrée (C5, C6, C11, C12).
+- **D3** (Mathieu, 2026-12-24) — Les deux défauts trouvés sur les cartes sous Provisions sont corrigés dans cette spec (C8, C10), car C1 en dépend.
