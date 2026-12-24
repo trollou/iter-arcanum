@@ -10,7 +10,14 @@ pub(super) fn card_actions(
     rngs: &mut GameRngs,
 ) -> Result<Vec<Event>, ActionError> {
     match action {
-        Action::PlayCard { card, play } => play_card_events(state, player, card, play, rngs),
+        Action::PlayCard { card, play } => {
+            let mut events = play_card_events(state, player, card, play, rngs)?;
+            // Spec #206 : ce que le sort fait aux autres joueurs.
+            events.extend(rival_spell_events(
+                state, player, *card, play, &events, rngs,
+            ));
+            Ok(events)
+        }
         // Spec 042 : la carte, puis l'unité rendue disponible.
         Action::PlayCardOnUnit { card, play, target } => {
             let mut events = play_card_events(state, player, card, play, rngs)?;

@@ -255,6 +255,20 @@ pub enum Action {
     /// Ajouter l'attaque différée du Bouclier ardent à l'attaque en cours de la phase d'attaque
     /// (spec 054).
     UseDeferredAttack,
+    /// Prendre le cristal de la Source gelée, d'une couleur de base visible dans la Source ; la
+    /// compétence revient, retournée (spec #206).
+    TakeFrozenCrystal { color: BasicColor },
+    /// Fuite de mana : prendre un des cristaux perdus par les autres (spec #206).
+    TakeLostCrystal { color: BasicColor },
+    /// Lecture d'esprit : la victime défausse cette carte de sa main (spec #206, D2).
+    DiscardForRival { card: CardId },
+    /// Vol d'esprit : prendre en main cette action défaussée par `from` (spec #206).
+    StealCard { from: PlayerId, card: CardId },
+    /// Flux d'énergie : épuiser cette unité de `owner` (spec #206).
+    SpendRivalUnit { owner: PlayerId, unit: UnitCard },
+    /// Ne prendre aucun cristal, aucune carte, ou n'épuiser aucune unité de cet adversaire (spec
+    /// #206).
+    DeclineInteraction,
 }
 
 /// La cible d'une compétence du second lot (spec 058).
@@ -268,6 +282,8 @@ pub enum SkillTarget {
     Color(ManaColor),
     /// Le dé de la Source relancé par Embrasure de la Source, par sa position.
     Die(u8),
+    /// Le héros le plus proche que blesse Rituel de souffrance (spec #206).
+    Player(PlayerId),
 }
 
 /// Qui reçoit les dégâts d'un ennemi non paré (MKUE p. 9, *Assign Damage Phase* 3 à 5).

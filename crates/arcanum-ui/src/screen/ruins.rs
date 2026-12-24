@@ -144,7 +144,12 @@ pub(super) fn altar_lines(
                 payments: tributes
                     .iter()
                     .map(|&(index, mana)| Button {
-                        label: payment_text(view, color, mana, catalog),
+                        label: with_payment_wounds(
+                            payment_text(view, color, mana, catalog),
+                            view,
+                            [ManaColor::Basic(color)],
+                            catalog,
+                        ),
                         command: Command::Play(index),
                         // Spec 071, C22 : 1 à 9, comme la touche.
                         shortcut: crate::take_label_of(

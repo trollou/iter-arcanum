@@ -28,6 +28,16 @@ pub struct PlayerView {
     /// comparent les joueurs.
     pub provisional_score: FinalScore,
     pub has_pending_decision: bool,
+    /// Spec #206, tout public : un effet nouveau touche les autres joueurs ; la suite en attente
+    /// d'un sort ; les mains montrées ; ce que les autres lui ont fait depuis son dernier tour ; les
+    /// Malédictions de mana contre lui ; les Blessures que lui coûterait un mana de chaque couleur
+    /// (seulement celles qui en coûtent).
+    pub interactions_open: bool,
+    pub rival_effect: Option<crate::RivalEffect>,
+    pub shown_hands: Vec<crate::ShownHand>,
+    pub suffered: Vec<crate::Suffered>,
+    pub curses: Vec<crate::ManaCurseView>,
+    pub payment_wounds: Vec<(ManaColor, usize)>,
     /// Public, forme du plateau de jeu comprise.
     pub scenario: Option<Scenario>,
     pub hero: Option<Hero>,
@@ -533,6 +543,7 @@ impl PlayerView {
                 unit_offer: self.unit_offer(),
                 offer_units_fight: self.unit_offer()
                     && (combat.is_none() || self.burning.is_none()),
+                interactions: self.interactions_open,
             },
         )
     }
@@ -581,6 +592,16 @@ fn base_view(
         },
         provisional_score: final_score(state, player),
         has_pending_decision: decision.is_some_and(|d| d.player == player),
+        interactions_open: state.interactions_open(),
+        rival_effect: state.rival_effect().cloned(),
+        shown_hands: state.shown_hands().to_vec(),
+        suffered: state.suffered(player).to_vec(),
+        curses: state.curses(player),
+        payment_wounds: ManaColor::ALL
+            .into_iter()
+            .map(|color| (color, state.payment_wounds(player, color)))
+            .filter(|&(_, wounds)| wounds > 0)
+            .collect(),
         scenario: state.scenario().copied(),
         hero: state.hero(player),
         map: state.map().clone(),

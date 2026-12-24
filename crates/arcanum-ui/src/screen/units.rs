@@ -319,12 +319,13 @@ pub(super) fn unit_prompt(
                 .iter()
                 .map(|&color| ManaColor::Basic(color)),
         );
+        let paid: Vec<(&ManaPayment, ManaColor)> = mana.iter().zip(colors).collect();
         parts.extend(
-            mana.iter()
-                .zip(colors)
-                .map(|(payment, color)| payment_label(view, *payment, color, catalog)),
+            paid.iter()
+                .map(|(payment, color)| payment_label(view, **payment, *color, catalog)),
         );
-        let label = parts.join(" · ");
+        let colors = paid.iter().map(|(_, color)| *color);
+        let label = with_payment_wounds(parts.join(" · "), view, colors, catalog);
         // Deux dés de la même couleur paient pareil : un bouton suffit.
         if !buttons.iter().any(|button| button.label == label) {
             buttons.push(Button {

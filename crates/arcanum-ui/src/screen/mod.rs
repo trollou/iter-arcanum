@@ -40,6 +40,7 @@ mod panels;
 mod play_area;
 mod players;
 mod ritual;
+mod rivals;
 mod ruins;
 mod score;
 mod score_detail;
@@ -106,6 +107,9 @@ pub(crate) use players::{
     ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
 };
 use ritual::*;
+use rivals::*;
+pub use rivals::{RivalEffectLine, RivalEffects, RivalWindow, ShownHandView, SufferedNote};
+pub(crate) use rivals::{discard_title, suffered_note};
 use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
 pub(crate) use score::reopen_score_button;
@@ -350,6 +354,16 @@ pub struct GameScreen {
     pub ai_banner: Option<AiBanner>,
     /// Spec #313 (C7) : « Ordinateur 2 a fini son tour. » et « Suivant » ; rempli par la session.
     pub ai_pause: Option<AiPauseBanner>,
+    /// Spec #206 (C61, C62) : la réponse attendue à un sort contre les autres joueurs : la carte de
+    /// la victime, ou la suite du lanceur.
+    pub rival_window: Option<RivalWindow>,
+    /// Spec #206 : « Sam choisit une carte à défausser », pour les autres.
+    pub rival_waiting: Option<String>,
+    /// Spec #206 (C62) : une ligne par main montrée, jusqu'à la fin du tour du lanceur.
+    pub shown_hands: Vec<String>,
+    /// Spec #206 (C63) : ce que les autres ont fait au joueur, au début de son tour ; posé par la
+    /// session quand aucun bandeau de passage ne le dit.
+    pub suffered: Option<SufferedNote>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -722,6 +736,9 @@ pub fn game_screen(
             announce: announce_prompt.as_ref().filter(|_| !confirming),
             game_over: message.is_some(),
             attack_player: attack_player.as_ref(),
+            frozen_crystal: matches!(mode, ScreenMode::Normal)
+                .then(|| frozen_crystal_reason(legal_actions, catalog))
+                .flatten(),
         },
         catalog,
     );
@@ -893,6 +910,10 @@ pub fn game_screen(
         hidden_hand: None,
         ai_banner: None,
         ai_pause: None,
+        rival_window: rival_window(view, legal_actions, catalog),
+        rival_waiting: rival_waiting(view, catalog),
+        shown_hands: shown_hand_lines(view, catalog),
+        suffered: None,
     };
     // Spec 075, C31 : les confirmations s'ouvrent à côté de la case du site.
     if screen.burn_confirm.is_some() || screen.adventure_confirm.is_some() {

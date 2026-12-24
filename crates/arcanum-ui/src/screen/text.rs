@@ -120,6 +120,12 @@ pub fn effect_text(effect: Effect, catalog: &Catalog) -> String {
         Effect::SourceOpening => return catalog.text("effect.source_opening"),
         Effect::CalmWeather => return catalog.text("effect.calm_weather"),
         Effect::ManaOverload => return catalog.text("effect.mana_overload"),
+        // Spec #206 : les choix du Rituel ont leurs libellés à eux ; les autres, l'effet pour le
+        // joueur, le texte entier étant dans l'infobulle.
+        Effect::GiveWound { .. } => return catalog.text("skill.healing_ritual.text"),
+        Effect::SourceFreeze => return catalog.text("effect.source_freeze"),
+        Effect::PrayerOfWeather => return catalog.text("effect.calm_weather"),
+        Effect::ManaExploit => return catalog.text("effect.mana_overload"),
         // Spec 040 : Menace renforcée et Nobles manières.
         Effect::InfluenceReputation { amount, reputation } => {
             return catalog.format(

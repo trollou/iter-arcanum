@@ -166,6 +166,17 @@ pub(in crate::engine) fn play_card_events(
             &mut inventory,
         )?);
     }
+    // Spec #206 : les Blessures de ces paiements sont là avant l'effet, qui peut les compter.
+    let punished;
+    let p = if events
+        .iter()
+        .any(|event| matches!(event, Event::WoundGiven { .. }))
+    {
+        punished = events.iter().fold(state.clone(), apply);
+        punished.player(player).ok_or(ActionError::NotLegal)?
+    } else {
+        p
+    };
     // Spec 057 : Restauration et Renaissance, le Soin selon le terrain de la case du héros.
     let forest = hero_in_forest(state, p);
     let played = match effect {

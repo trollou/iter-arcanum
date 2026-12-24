@@ -83,7 +83,8 @@
               "blitz": "Blitz",
               "player_combat": true,
               "team": false,
-              "cooperative_assault": false
+              "cooperative_assault": false,
+              "interactions": false
             },
             "heroes": [
               "Arythea",

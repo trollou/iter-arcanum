@@ -22,6 +22,7 @@ pub(super) fn spell_option_label(
     strong: bool,
     option: u8,
     combat: Option<&Combat>,
+    interactions: bool,
     catalog: &Catalog,
 ) -> String {
     let Some(definition) = card.card().definition() else {
@@ -42,6 +43,10 @@ pub(super) fn spell_option_label(
         return label;
     }
     let points = against_combat(points, combat);
+    // Spec #206 (C65) : « rien en solo » seulement dans une partie sans interactions.
+    if points == Effect::OthersOnly && interactions {
+        return catalog.text("effect.others_lose_crystal");
+    }
     let kinds = effect.option_modifiers(option);
     if options.len() == 1
         && (!kinds.is_empty() || !has_points(points))
@@ -245,8 +250,14 @@ fn cast_buttons(
         let strong = black.is_some();
         let mut parts = Vec::new();
         if choice.option.is_none() {
-            let label =
-                spell_option_label(choice.card, strong, option, ongoing(Some(view)), catalog);
+            let label = spell_option_label(
+                choice.card,
+                strong,
+                option,
+                ongoing(Some(view)),
+                with_interactions(view),
+                catalog,
+            );
             parts.push(catalog.format(
                 if strong { "play.strong" } else { "play.basic" },
                 &[("effect", &label)],
@@ -297,7 +308,8 @@ fn cast_buttons(
         if let (Some(extra), Some(color)) = (extra_mana, effect.option_mana(option)) {
             parts.push(payment_label(view, extra, ManaColor::Basic(color), catalog));
         }
-        let label = parts.join(" · ");
+        let colors = cast_colors(definition, strong, option);
+        let label = with_payment_wounds(parts.join(" · "), view, colors, catalog);
         // Deux dés de la même couleur paient pareil, et les arrivées viennent après : un bouton
         // suffit.
         if !buttons.iter().any(|button| button.label == label) {
@@ -309,6 +321,23 @@ fn cast_buttons(
         }
     }
     buttons
+}
+
+/// Les couleurs que coûte un lancer : celle du sort, le noir s'il est renforcé, le mana en plus de
+/// l'option (spec #206, C59).
+fn cast_colors(
+    definition: arcanum_core::CardDefinition,
+    strong: bool,
+    option: u8,
+) -> impl Iterator<Item = ManaColor> {
+    let effect = if strong {
+        definition.strong
+    } else {
+        definition.basic
+    };
+    std::iter::once(ManaColor::Basic(definition.color))
+        .chain(strong.then_some(ManaColor::Black))
+        .chain(effect.option_mana(option).map(ManaColor::Basic))
 }
 
 /// Le lancer `play` sans son arrivée : ce que fixe le choix du paiement (issue privée 257).
@@ -518,10 +547,13 @@ pub(super) fn spell_effects(
             .zip(options)
             .map(|(option, &points)| {
                 let combat = ongoing(view);
-                let label = spell_option_label(card, strong, option, combat, catalog);
+                let interactions = view.is_some_and(with_interactions);
+                let label = spell_option_label(card, strong, option, combat, interactions, catalog);
                 let points = against_combat(points, combat);
                 let kinds = effect.option_modifiers(option);
-                let face = if kinds.is_empty() && has_points(points) {
+                let face = if points == Effect::OthersOnly {
+                    EffectFace::Text(label.clone())
+                } else if kinds.is_empty() && has_points(points) {
                     effects_face(points, catalog)
                 } else {
                     EffectFace::Text(label.clone())
@@ -578,10 +610,15 @@ pub(super) fn spell_effects(
                         tooltip = format!("{tooltip}\n{reason}");
                     }
                 }
+                let halved = view.and_then(|view| halved(points, view, catalog));
+                // Spec #206 (C59) : la Blessure que coûterait le mana.
+                let wounds = view.filter(|_| command.is_some()).and_then(|view| {
+                    payment_wounds_mark(view, cast_colors(definition, strong, option), catalog)
+                });
                 EffectButton {
                     condition: None,
                     face,
-                    mark: view.and_then(|view| halved(points, view, catalog)),
+                    mark: joined_marks(halved, wounds),
                     color,
                     command,
                     tooltip,

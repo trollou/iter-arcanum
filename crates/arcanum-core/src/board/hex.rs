@@ -72,6 +72,12 @@ impl Hex {
         Direction::ALL.map(|direction| self.neighbor(direction))
     }
 
+    /// Le nombre de cases entre les deux, à vol d'oiseau : 1 pour une voisine.
+    pub fn distance(self, other: Hex) -> u32 {
+        let (dq, dr) = (self.q - other.q, self.r - other.r);
+        (dq.unsigned_abs() + dr.unsigned_abs() + (dq + dr).unsigned_abs()) / 2
+    }
+
     pub fn is_adjacent(self, other: Hex) -> bool {
         self.neighbors().contains(&other)
     }

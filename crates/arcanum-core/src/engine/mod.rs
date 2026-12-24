@@ -18,10 +18,10 @@ use crate::state::PlayerState;
 use crate::turn_fact::turn_fact;
 use crate::{
     Action, ActionError, Artifact, ArtifactChoices, AttackKind, BasicColor, BasicEffect,
-    BoostTarget, CardId, CardPlay, Cost, DICE_PER_TURN, DeedDeck, DieSetting, Effect, Element,
-    EnemyColor, EnemyToken, Event, Feature, GameConfig, GameContent, GameEndReason, GameRngs,
-    GameState, HealingTarget, Hex, Interaction, Inventory, LastTurn, MAX_LEVEL, ManaColor,
-    ManaPayment, MoveCost, PlayedCard, PlayerId, RngUsage, Route, STARTING_HAND_LIMIT, ScenarioEnd,
+    BoostTarget, CardId, CardPlay, Cost, DeedDeck, DieSetting, Effect, Element, EnemyColor,
+    EnemyToken, Event, Feature, GameConfig, GameContent, GameEndReason, GameRngs, GameState,
+    HealingTarget, Hex, Interaction, Inventory, LastTurn, MAX_LEVEL, ManaColor, ManaPayment,
+    MoveCost, PlayedCard, PlayerId, RngUsage, Route, STARTING_HAND_LIMIT, ScenarioEnd,
     SidewaysEffect, Site, TileDeck, TileId, TilePosition, TimeOfDay, level_token, mine_color,
     move_cost, provoked, roll_die, roll_source, source_size, tile,
 };
@@ -198,12 +198,18 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
     // la coopérative gardée et la compétitive retirée (Compendium, *Skill Tokens* S5) ; à
     // plusieurs, sans les interactives (MKUE p. 16 ; spec #191, D2).
     // Spec #267 : en coopératif, la coopérative reste (MKUE p. 3 ; Compendium, *Skill Tokens* S5).
+    // Spec #206 : en compétition, la compétitive reste avec l'option (MKUE p. 3).
     let cooperative = scenario.scoring() == crate::FinalScoring::Cooperative;
     let solo = players.len() == 1 || cooperative;
     for &(player, hero) in &players {
         let mut skill_pile: Vec<Skill> = Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == hero && (solo || !skill.definition().cooperative))
+            .filter(|skill| {
+                let definition = skill.definition();
+                skill.hero() == hero
+                    && (solo || !definition.cooperative)
+                    && (!definition.competitive || (!solo && scenario.interactions()))
+            })
             .collect();
         skill_pile.shuffle(rngs.rng(RngUsage::SkillPile(player)));
         events.push(Event::SkillPileShuffled {
@@ -240,7 +246,9 @@ fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
     // plusieurs, aucune (spec #198, C6).
     let mut skills: Vec<Skill> = Skill::ALL
         .into_iter()
-        .filter(|skill| skill.hero() == hero && config.heroes.len() == 1)
+        .filter(|skill| {
+            skill.hero() == hero && config.heroes.len() == 1 && !skill.definition().competitive
+        })
         .collect();
     skills.shuffle(rng);
     let mut deck = hero.dummy_deck();

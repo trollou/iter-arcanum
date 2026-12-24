@@ -1064,7 +1064,12 @@
     "resistance_break": "One enemy: Armor −1 per resistance",
     "source_opening": "Reroll a Source die",
     "calm_weather": "Terrain costs −2 this turn (min 1)",
-    "mana_overload": "A mana token of the chosen color"
+    "mana_overload": "A mana token of the chosen color",
+    "source_freeze": "Usual die forbidden to others",
+    "give_wound": "One Wound to {player}",
+    "wound_to_pile": "One Wound to the pile",
+    "wounds_to_pile_and_hero": "Two Wounds: one to the pile, one to {player}",
+    "others_lose_crystal": "Each other player loses a crystal or takes a Wound"
   },
   "play": {
     "basic": "Play: {effect}",
@@ -1552,7 +1557,9 @@
       "dummy_required": "This scenario is played with the Dummy player.",
       "no_dummy_several": "No dummy player with several players.",
       "cooperative_assault": "Cooperative city assault",
-      "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance."
+      "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance.",
+      "interactions": "Skills and spells against other players",
+      "interactions_help": "Each hero has one more skill, aimed at the others, and four spells can harm them. Uncheck for a friendlier game."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
@@ -1946,7 +1953,12 @@
     "burned": "Monastery burned",
     "card_destroyed": "{card} thrown away",
     "crystals_returned": "Crystals returned: {count}",
-    "enemy_destroyed": "{enemy} destroyed"
+    "enemy_destroyed": "{enemy} destroyed",
+    "wound_given": "Wound given to {player}",
+    "crystal_lost": "{player}: {color} crystal lost",
+    "card_discarded": "{player}: {card} discarded",
+    "card_stolen": "{card} stolen from {player}",
+    "unit_spent": "{player}: {unit} spent"
   },
   "turn_progress": {
     "movement": "Movement",
@@ -2165,6 +2177,10 @@
       "name": "Ritual of Pain",
       "text": "Once per Round, outside combat: destroy up to two Wounds from your hand, then put the skill in the center. On your next turn, you may take it back, flipped, to play a Wound sideways like any other card: it gives 3 points instead of 1."
     },
+    "healing_ritual": {
+      "name": "Healing Ritual",
+      "text": "Once per Round, outside combat, by flipping it: destroy up to two Wounds from your hand. One of them goes to the hand of the closest hero."
+    },
     "freezing_power": {
       "name": "Freezing Power",
       "text": "Once per turn: [[siege_attack]]Siege Attack 1, or [[siege_ice_attack]]Siege Ice Attack 1."
@@ -2204,6 +2220,10 @@
     "source_opening": {
       "name": "Source Opening",
       "text": "Once per Round: you may reroll a Source die, then put the skill in the center. On your next turn, take it back, flipped, to use one more Source die of a basic color, and gain a crystal of that color."
+    },
+    "source_freeze": {
+      "name": "Source Freeze",
+      "text": "Once per Round: put the skill on the Source. Other players can no longer use their usual die. On your next turn, gain a crystal of a basic color shown in the Source, then take the skill back, flipped."
     },
     "day_sharpshooting": {
       "name": "Day Sharpshooting",
@@ -2245,6 +2265,10 @@
       "name": "Calming the Weather",
       "text": "Once per Round: this turn, every terrain costs you 2 Move points less, but not below 1. Put the skill in the center. On your next turn, take it back, flipped, so that every terrain costs 1 point less, but not below 1."
     },
+    "prayer_of_weather": {
+      "name": "Prayer of Weather",
+      "text": "Once per Round: until the start of your next turn, every terrain costs you 2 points less, but not below 1, and costs other players 1 point more, but not above 5."
+    },
     "double_time": {
       "name": "Double Time",
       "text": "Once per turn: [[move]]Move 2 by day, or [[move]]Move 1 at night."
@@ -2284,6 +2308,10 @@
     "mana_overload": {
       "name": "Mana Overload",
       "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped."
+    },
+    "mana_exploit": {
+      "name": "Mana Exploit",
+      "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of it. Until the start of your next turn, another player who uses mana of a different color on their turn takes a Wound, only one per color."
     },
     "title": "Skills",
     "once_a_turn": "Once a turn",
@@ -2610,6 +2638,33 @@
       "hand": "Hand: {count}",
       "fame": "[[fame]]Fame {fame} · level {level}"
     }
+  },
+  "competition": {
+    "curse": "One Wound per turn for {color} mana",
+    "against_title": "Effects against you",
+    "in_place": "Active until your next turn",
+    "freeze": "Usual Source die forbidden",
+    "weather": "Terrain costs +1 (max 5)",
+    "exploit": "One Wound per color other than {color}",
+    "payment_wound": "{count} Wound(s)",
+    "take_crystal": "Take a {color} crystal",
+    "freeze_first": "First take the crystal from {skill}.",
+    "discard_title": "{player}'s {skill}: discard a card",
+    "hand_shown": "{player} has no such color and shows their hand.",
+    "steal_title": "Steal a discarded card",
+    "crystal_title": "Take one of the lost crystals",
+    "unit_title": "Spend one of {player}'s units",
+    "unit_spend": "Spend",
+    "decline": "None",
+    "waiting": "{player} is choosing a card to discard"
+  },
+  "suffered": {
+    "title": "Since your last turn",
+    "wound": "{player}, {source}: {count} Wound(s) taken",
+    "crystal": "{player}, {source}: {color} crystal lost",
+    "discard": "{player}, {source}: {card} discarded",
+    "stolen": "{player}, {source}: {card} stolen",
+    "unit": "{player}, {source}: {unit} spent"
   },
   "cooperative": {
     "propose": "Propose a cooperative assault",
