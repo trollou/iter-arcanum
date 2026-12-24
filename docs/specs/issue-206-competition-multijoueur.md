@@ -293,6 +293,30 @@ souffrance 7 sur 8, Source gelée 7 sur 8, Fuite de mana 9 sur 13 ; sous la moit
 
 À 4 (48 parties), les huit sont à la moitié ou plus (Puits de mana 3 sur 6, les autres au moins 5 sur 6).
 
+**Après la correction C67 à C69** (2026-12-24, D6 ; même `main`, mêmes graines, plus 6101 à 6200 en confirmation) :
+
+| Critère | Mesure | Résultat |
+|---|---|---|
+| A1 | Normal gagne 69 % de 100 parties (29 sur 50 en premier siège, 40 sur 50 en second) | atteint |
+| A2 | Graines neuves : Gloire 23,8 ± 0,7 contre 23,6 ± 0,7 sur `main` ; cités prises 0,07 contre 0,04, révélées 1,40 contre 1,40 | atteint |
+| A3 | 160 parties, aucune anomalie | atteint |
+| A4 | p99 à 2 : 286 ms contre 292 (−2 %, 100 parties) ; à 4 : 502 contre 463 (+8 %, 48 parties) | atteint, à 4 toujours de justesse |
+| A5 | Tableau suivant | sept sur huit à 2, huit sur huit à 4 |
+
+A5, possesseurs qui l'ont utilisé au moins une fois ; entre parenthèses, ceux qui ont pu le jouer :
+
+| Effet | Avant, à 2 (100 parties) | Après, à 2 (200 parties) | Après, à 4 (48 parties) |
+|---|---|---|---|
+| Lecture d'esprit | 4 sur 10 (6) | 15 sur 22 (18) | 9 sur 10 (9) |
+| Flux d'énergie | 4 sur 12 (10) | 8 sur 21 (11) | 7 sur 9 (7) |
+| Puits de mana | 2 sur 8 (8) | 12 sur 18 (16) | 6 sur 7 (6) |
+| Fuite de mana | 9 sur 13 (12) | 15 sur 22 (18) | 7 sur 8 (8) |
+| Rituel de souffrance | 7 sur 8 (7) | 16 sur 23 (16) | 8 sur 10 (8) |
+
+Source gelée, Danse de la pluie et Mana imposé : au moins 16 sur 17 à 2, toujours à 4. **Flux d'énergie** reste sous la moitié à 2 : dix des
+vingt et un possesseurs n'ont jamais eu ensemble la carte, le mana vert et une unité épuisée ; il est lancé 8 fois sur 11 quand il peut l'être.
+Poids posés du premier coup (`future_mana` 0,4, `ready_units` 0,2), non réglés.
+
 Repère pris à la rédaction sur `main` (17d34a8), Conquête éclair, deux Normal, 12 parties, graines 1 à 12 : Gloire 25,4 et 27,9, p99 292 et
 311 ms, 0,0 et 0,1 cité prise. Trop court pour servir de référence : A1 à A5 se mesurent de nouveau des deux côtés.
 

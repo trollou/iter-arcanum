@@ -106,3 +106,12 @@ Contrôle des champs de la vue lus par le fil 3 : C57, `Scenario::with_interacti
   fenêtre ; le bouton de Source gelée portait la phrase destinée aux autres joueurs. Les tests passaient.
 - **Interface précisée dans la spec** : Rituel de souffrance en boutons directs, quatre libellés de plus.
 - **Parties préparées** : chaque main a cinq cartes distinctes, sans quoi la pioche de la mise en place peut y ajouter un double.
+
+### Correction d'A5 (2026-12-24)
+
+- Demandée par Mathieu avant la fusion (D6) : C67 à C69, trois tests rouges, puis `coming_turns` et `probable_discard`.
+- **Mesures** : A1, graines 8001 à 8100 ; A2 et A5, 6001 à 6200 ; A3, 9001 à 9005 ; A4, 6101 à 6200 à 2 et 7001 à 7048 à 4, branche et `main` en
+  alternance par lots, sans autre calcul. Le dépouillement d'A5 (possédé, jouable, utilisé), refait à partir des traces, retrouve les nombres
+  du fil 2 sur les mêmes graines.
+- Une unité disponible a désormais un prix : la note peut retenir Normal de l'épuiser. Effet sur son usage des unités non mesuré ; la Gloire ne
+  baisse pas.
