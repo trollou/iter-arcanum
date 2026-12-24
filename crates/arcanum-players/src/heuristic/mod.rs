@@ -18,7 +18,7 @@ pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,
     PlannerParams, RallyParams, RuleParams,
 };
-pub use plan::{Plan, frontier_value, plan};
+pub use plan::{Line, Plan, frontier_value, plan, plan_ends, plan_lines};
 pub use prospect::prospect;
 pub use rules::{Ruling, rule};
 

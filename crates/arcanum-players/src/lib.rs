@@ -6,6 +6,7 @@ pub mod grouping;
 pub mod heuristic;
 pub mod oracle;
 mod random;
+pub mod search;
 mod threaded;
 
 pub use random::RandomPlayer;

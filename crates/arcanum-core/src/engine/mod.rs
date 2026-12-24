@@ -861,5 +861,7 @@ pub fn simulate(
     rngs: &mut GameRngs,
 ) -> Result<GameState, ActionError> {
     let events = decide(state, player, action, rngs)?;
+    // Maquette #303 : comme la boucle de partie, qui engage les combats forcés.
+    let events = crate::runner::with_forced_engagement(state, player, events, rngs);
     Ok(events.iter().fold(state.clone(), apply))
 }

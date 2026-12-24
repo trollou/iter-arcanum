@@ -34,6 +34,152 @@ struct Candidate {
     /// Sa note de fin du tour, calculée avec `value` (avenant 1 : une fois par nœud).
     end: f64,
     first: usize,
+    /// Maquette #303 : les coups joués depuis la racine.
+    path: Trail,
+}
+
+/// Maquette #303 : une suite de coups, partagée entre les nœuds qui la prolongent.
+type Trail = Option<Rc<Step>>;
+
+struct Step {
+    action: Action,
+    before: Trail,
+}
+
+fn extend(before: &Trail, action: &Action) -> Trail {
+    Some(Rc::new(Step {
+        action: action.clone(),
+        before: before.clone(),
+    }))
+}
+
+fn actions(trail: &Trail) -> Vec<Action> {
+    let mut actions = Vec::new();
+    let mut step = trail.as_ref();
+    while let Some(here) = step {
+        actions.push(here.action.clone());
+        step = here.before.as_ref();
+    }
+    actions.reverse();
+    actions
+}
+
+/// Maquette #303 : le meilleur d'un choix de la racine, avec la suite qui y mène (son premier coup
+/// compris, et le coup de la frontière s'il y en a un).
+#[derive(Clone, Debug)]
+pub struct Line {
+    pub choice: usize,
+    pub value: f64,
+    pub depth: u32,
+    pub actions: Vec<Action>,
+}
+
+/// Maquette #303 : toutes les destinations atteintes par `plan`, chacune avec sa meilleure suite, la
+/// meilleure d'abord. Une destination : la case, le coup qui atteint la frontière (sans ses
+/// variantes de paiement ni de défausse), les unités, les ennemis vaincus.
+pub fn plan_ends(
+    root: &SimNode,
+    params: &AiParams,
+    forbidden: &[usize],
+) -> (Vec<(String, Line)>, usize) {
+    let mut rng = <ChaCha8Rng as rand::SeedableRng>::seed_from_u64(0);
+    let mut lines = Vec::new();
+    let mut ends = HashMap::new();
+    let plan = plan_full(
+        root,
+        params,
+        &mut rng,
+        forbidden,
+        Some(&mut lines),
+        Some(&mut ends),
+    );
+    let legal = root.legal_actions();
+    let mut ends: Vec<(String, Line)> = ends
+        .into_iter()
+        .filter_map(|(key, best): (String, Best)| {
+            let actions = actions(&best.path);
+            let choice = legal
+                .iter()
+                .position(|known| Some(known) == actions.first())?;
+            Some((
+                key,
+                Line {
+                    choice,
+                    value: best.value,
+                    depth: best.depth,
+                    actions,
+                },
+            ))
+        })
+        .collect();
+    if ends.is_empty() {
+        let action = legal[plan.choice].clone();
+        ends.push((
+            "seul".into(),
+            Line {
+                choice: plan.choice,
+                value: 0.0,
+                depth: 1,
+                actions: vec![action],
+            },
+        ));
+    }
+    ends.sort_by(|(a_key, a), (b_key, b)| {
+        b.value
+            .total_cmp(&a.value)
+            .then(a.depth.cmp(&b.depth))
+            .then(a.choice.cmp(&b.choice))
+            .then(a_key.cmp(b_key))
+    });
+    (ends, plan.nodes)
+}
+
+/// La destination d'une feuille : où en est `view`, et le coup qui y atteint une frontière.
+fn end_key(view: &PlayerView, frontier: Option<&Action>) -> String {
+    let last = match frontier {
+        None => "arrêt".to_string(),
+        Some(action) => {
+            let name = format!("{action:?}");
+            let kind: String = name.chars().take_while(|c| c.is_alphanumeric()).collect();
+            match action {
+                Action::EndTurn { .. } | Action::PlayCard { .. } | Action::ActivateUnit { .. } => {
+                    kind
+                }
+                _ => name,
+            }
+        }
+    };
+    let (won, left) = view.combat.as_ref().map_or((0, 0), |combat| {
+        (usize::from(combat.ended), combat.enemies.len())
+    });
+    format!(
+        "{:?} {last} u{} g{} c{won}/{left}",
+        view.figure,
+        view.units.len(),
+        view.fame
+    )
+}
+
+/// Maquette #303 : les suites de `plan`, la meilleure d'abord ; et les coups simulés.
+pub fn plan_lines(root: &SimNode, params: &AiParams, forbidden: &[usize]) -> (Vec<Line>, usize) {
+    let mut rng = <ChaCha8Rng as rand::SeedableRng>::seed_from_u64(0);
+    let mut lines = Vec::new();
+    let plan = plan_with(root, params, &mut rng, forbidden, Some(&mut lines));
+    if lines.is_empty() {
+        lines.push(Line {
+            choice: plan.choice,
+            value: 0.0,
+            depth: 1,
+            actions: root
+                .legal_actions()
+                .get(plan.choice)
+                .cloned()
+                .into_iter()
+                .collect(),
+        });
+    }
+    lines.sort_by(|a, b| b.value.total_cmp(&a.value).then(a.depth.cmp(&b.depth)));
+    (lines, plan.nodes)
 }
 
 impl Candidate {
@@ -58,6 +204,27 @@ impl Candidate {
 /// Choisit l'action de la décision `root` (voir le pseudo-algorithme de la spec), sans jouer
 /// d'abord une action légale de `forbidden` (écartée par une règle).
 pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: &[usize]) -> Plan {
+    plan_with(root, params, rng, forbidden, None)
+}
+
+fn plan_with(
+    root: &SimNode,
+    params: &AiParams,
+    rng: &mut ChaCha8Rng,
+    forbidden: &[usize],
+    lines: Option<&mut Vec<Line>>,
+) -> Plan {
+    plan_full(root, params, rng, forbidden, lines, None)
+}
+
+fn plan_full(
+    root: &SimNode,
+    params: &AiParams,
+    rng: &mut ChaCha8Rng,
+    forbidden: &[usize],
+    lines: Option<&mut Vec<Line>>,
+    ends: Option<&mut HashMap<String, Best>>,
+) -> Plan {
     let view = root.view();
     let legal = root.legal_actions();
     let groups = group_actions(&view, &legal);
@@ -79,6 +246,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
     }
     let planner = &params.planner;
     let mut search = Search::new(&view, &legal, groups.len(), params, forbidden);
+    search.ends = ends.is_some().then(HashMap::new);
     let (value, end) = notes(&view, params, &search.memo);
     let mut beam = vec![Candidate {
         node: Rc::new(root.clone()),
@@ -86,6 +254,7 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         value,
         end,
         first: ROOT,
+        path: None,
     }];
     let mut depth = 0;
     while !beam.is_empty() {
@@ -95,11 +264,29 @@ pub fn plan(root: &SimNode, params: &AiParams, rng: &mut ChaCha8Rng, forbidden: 
         };
         if planner.horizon.is_some_and(|horizon| depth >= horizon) {
             for leaf in &candidates {
-                search.best[leaf.first].offer(leaf.value, depth);
+                search.best[leaf.first].offer(leaf.value, depth, &leaf.path);
             }
             break;
         }
         beam = search.keep_best(candidates, depth);
+    }
+    if let (Some(ends), Some(found)) = (ends, search.ends.take()) {
+        *ends = found;
+    }
+    if let Some(lines) = lines {
+        lines.extend(
+            search
+                .best
+                .iter()
+                .enumerate()
+                .filter(|(_, best)| best.value > f64::NEG_INFINITY)
+                .map(|(index, best)| Line {
+                    choice: groups[index].representative,
+                    value: best.value,
+                    depth: best.depth,
+                    actions: actions(&best.path),
+                }),
+        );
     }
     let choice = pick(&search.best, planner.noise, rng)
         .map_or(first_choice, |index| groups[index].representative);
@@ -130,9 +317,26 @@ struct Search<'a> {
     best: Vec<Best>,
     nodes: usize,
     duplicates: usize,
+    /// Maquette #303 : la meilleure feuille par destination, si on la demande.
+    ends: Option<HashMap<String, Best>>,
 }
 
 impl<'a> Search<'a> {
+    fn note_end(
+        &mut self,
+        view: &PlayerView,
+        frontier: Option<&Action>,
+        value: f64,
+        depth: u32,
+        path: &Trail,
+    ) {
+        if let Some(ends) = &mut self.ends {
+            ends.entry(end_key(view, frontier))
+                .or_insert(Best::NONE)
+                .offer(value, depth, path);
+        }
+    }
+
     fn new(
         view: &PlayerView,
         legal: &[Action],
@@ -152,6 +356,7 @@ impl<'a> Search<'a> {
             best: vec![Best::NONE; choices],
             nodes: 0,
             duplicates: 0,
+            ends: None,
         }
     }
 
@@ -202,6 +407,7 @@ impl<'a> Search<'a> {
         depth: u32,
         level: &mut Seen,
     ) -> Option<Candidate> {
+        let path = extend(&parent.path, action);
         // L2 : un coup refusé est écarté.
         let node = match parent.node.play(action).ok()? {
             SimStep::Frontier(reasons) => {
@@ -213,7 +419,8 @@ impl<'a> Search<'a> {
                     self.params,
                     &self.memo,
                 );
-                self.best[first].offer(value, depth);
+                self.best[first].offer(value, depth, &path);
+                self.note_end(&parent.view, Some(action), value, depth, &path);
                 return None;
             }
             SimStep::Continue(node) => Rc::new(node),
@@ -228,7 +435,8 @@ impl<'a> Search<'a> {
         let (value, end) = notes(&view, self.params, &self.memo);
         if !node.deciding() {
             // L3, L6 : partie finie ou décision d'un autre joueur.
-            self.best[first].offer(value, depth);
+            self.best[first].offer(value, depth, &path);
+            self.note_end(&view, None, value, depth, &path);
             return None;
         }
         // Ouvrir un combat vaut au moins son issue estimée, que la recherche atteigne sa fin ou
@@ -236,7 +444,8 @@ impl<'a> Search<'a> {
         if !self.in_fight
             && let Some(gain) = threshold_gain(&view, self.params, &self.memo)
         {
-            self.best[first].offer(end + gain, depth);
+            self.best[first].offer(end + gain, depth, &path);
+            self.note_end(&view, None, end + gain, depth, &path);
         }
         Some(Candidate {
             node,
@@ -244,6 +453,7 @@ impl<'a> Search<'a> {
             value,
             end,
             first,
+            path,
         })
     }
 
@@ -252,7 +462,8 @@ impl<'a> Search<'a> {
     fn settle<'b>(&mut self, nodes: impl Iterator<Item = &'b Candidate>, depth: u32) {
         for node in nodes.filter(|node| node.first != ROOT) {
             if (self.opened || !engaged(&node.view)) && !awaited(&node.view) {
-                self.best[node.first].offer(node.settled(), depth);
+                self.best[node.first].offer(node.settled(), depth, &node.path);
+                self.note_end(&node.view, None, node.settled(), depth, &node.path);
             }
         }
     }
@@ -283,7 +494,8 @@ impl<'a> Search<'a> {
         // au profit de cartes jouées de même note). Pas en combat ni juste avant : une suite arrêtée
         // en plein combat n'est pas une façon de finir le tour.
         for pruned in pruned.iter().filter(|pruned| !pruned.is_in_combat()) {
-            self.best[pruned.first].offer(pruned.settled(), depth);
+            self.best[pruned.first].offer(pruned.settled(), depth, &pruned.path);
+            self.note_end(&pruned.view, None, pruned.settled(), depth, &pruned.path);
         }
         kept
     }
@@ -327,23 +539,29 @@ impl Seen {
 }
 
 /// La meilleure feuille d'un choix de la racine : sa valeur, et la profondeur où elle est atteinte.
-#[derive(Clone, Copy)]
+#[derive(Clone)]
 struct Best {
     value: f64,
     depth: u32,
+    path: Trail,
 }
 
 impl Best {
     const NONE: Best = Best {
         value: f64::NEG_INFINITY,
         depth: u32::MAX,
+        path: None,
     };
 
     /// À valeur égale, la feuille la moins profonde : la suite la plus courte vers le même
     /// résultat (fil 3 : deux Herboristes qui se redressent l'un l'autre sans fin).
-    fn offer(&mut self, value: f64, depth: u32) {
+    fn offer(&mut self, value: f64, depth: u32, path: &Trail) {
         if value > self.value || (value == self.value && depth < self.depth) {
-            *self = Best { value, depth };
+            *self = Best {
+                value,
+                depth,
+                path: path.clone(),
+            };
         }
     }
 }
