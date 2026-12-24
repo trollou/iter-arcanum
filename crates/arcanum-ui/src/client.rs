@@ -241,6 +241,7 @@ impl ClientSession {
             Command::CloseScores => self.scores.close(),
             Command::SortScores(column) => self.scores.sort_by(column),
             Command::FilterScores(column, choice) => self.scores.filter(column, choice),
+            Command::ToggleScoreDetail(game) => self.scores.toggle_detail(game),
             _ => return false,
         }
         true
@@ -769,6 +770,7 @@ impl ClientSession {
             Command::ToggleCooperativeAssault => {
                 form.cooperative_assault = !form.cooperative_assault;
             }
+            Command::ToggleInteractions => form.interactions = !form.interactions,
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,
@@ -893,6 +895,16 @@ impl ClientSession {
         if let Some(path) = self.autosave.as_ref().map(|auto| auto.path.clone()) {
             self.load_from(&path);
         }
+    }
+
+    /// Ouvre une partie préparée au lancement ; sans elle, l'écran de nouvelle partie le dit
+    /// (issue #348).
+    pub fn open_at_launch(mut self, path: Option<&Path>) -> Self {
+        match path {
+            Some(path) => self.load_from(path),
+            None => self.notice = Some("load.failed"),
+        }
+        self
     }
 
     /// Charge une sauvegarde ; en cas d'échec, l'écran de nouvelle partie reste (spec 024).

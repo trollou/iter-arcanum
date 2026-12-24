@@ -226,7 +226,11 @@ pub(in crate::engine) fn effect_events(
         | Effect::ResistanceBreak
         | Effect::SourceOpening
         | Effect::CalmWeather
-        | Effect::ManaOverload => {}
+        | Effect::ManaOverload
+        | Effect::GiveWound { .. }
+        | Effect::SourceFreeze
+        | Effect::PrayerOfWeather
+        | Effect::ManaExploit => {}
         // Spec 058 : Rituel de guérison, dans la pile des Blessures (Compendium, *Ritual of Pain*
         // S1).
         Effect::ThrowWounds(count) => events.extend((0..count).map(|_| Event::WoundThrownAway {

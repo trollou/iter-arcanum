@@ -1329,6 +1329,8 @@ pub(crate) struct PlayMoment<'a> {
     /// maintenant, hors d'un combat sans unités (Appel aux armes).
     pub(crate) unit_offer: bool,
     pub(crate) offer_units_fight: bool,
+    /// Spec #206 : les effets nouveaux touchent les autres joueurs (Fuite de mana de base).
+    pub(crate) interactions: bool,
 }
 
 impl PlayMoment<'_> {
@@ -1437,7 +1439,7 @@ impl PlayMoment<'_> {
             ModifierKind::UnitFromOffer => self.offer_units_fight,
             ModifierKind::RecruitFromOffer => self.unit_offer,
             ModifierKind::DrawBonus(_) => true,
-            ModifierKind::ManaClaimPerTurn(_) => false,
+            ModifierKind::ManaClaimPerTurn(_) | ModifierKind::ManaCurse(_) => false,
             // Spec 055 : un à-côté des amulettes, qui se jouent pour leurs jetons.
             ModifierKind::DayRules | ModifierKind::NightMana => false,
             // Spec 055 : du mana, à tout moment.
@@ -1557,6 +1559,8 @@ fn points_serve(effect: Effect, moment: PlayMoment<'_>) -> bool {
             | Effect::InfluenceAndFame { .. }
     );
     match moment.combat {
+        // Spec #206 : Fuite de mana de base, à tout moment, contre les autres joueurs.
+        _ if effect == Effect::OthersOnly => moment.interactions,
         Some(combat) => match effect {
             // Spec 053 : Marche revigorante, son Mouvement seul (MKUE p. 8, 6).
             Effect::Move(_) | Effect::MoveAndHeal { .. } => {
@@ -1699,14 +1703,18 @@ pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
         | Effect::InteractionInfluence(_)
         | Effect::MovePerUnit { .. }
         | Effect::DiscardWoundToDraw
-        | Effect::ThrowWounds(_) => false,
+        | Effect::ThrowWounds(_)
+        | Effect::GiveWound { .. } => false,
         // Spec 058 : le Vol, hors combat (en phase de mouvement) ; Botte secrète à toute phase ;
         // les coopératives, à tout moment.
         Effect::Flight { .. } => false,
         Effect::ResistanceBreak
         | Effect::SourceOpening
         | Effect::CalmWeather
-        | Effect::ManaOverload => true,
+        | Effect::ManaOverload
+        | Effect::SourceFreeze
+        | Effect::PrayerOfWeather
+        | Effect::ManaExploit => true,
         // Spec 055 : comme Tourbillon, en phase à distance ou de parade ; la Bannière de courage
         // renforcée, hors combat.
         Effect::CancelAttacks(_) => matches!(

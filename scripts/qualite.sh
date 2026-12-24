@@ -108,7 +108,7 @@ if command -v cargo-machete >/dev/null 2>&1; then
     inutiles=$(cargo machete 2>/dev/null | grep -E '^\s+[a-z0-9_-]+$' | wc -l)
     mesure dependances_inutilisees "$inutiles"
 else
-    absent "cargo machete" "cargo install --locked cargo-machete"
+    absent "cargo machete" "cargo install --locked cargo-machete --version '~0.9'"
 fi
 
 # --- Couverture (option, cargo llvm-cov) ----------------------------------------

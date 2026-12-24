@@ -49,10 +49,10 @@ impl GameSession {
             section.skipped = self.skipped_turn(catalog);
         }
         // Spec #313 (C7) : pendant sa pause, le côté de l'ordinateur tel qu'à la fin de son tour ;
-        // spec #200 (C12) : pendant son tour, son côté.
+        // spec #200 (C12) : pendant son tour, son côté, sauf quand un humain décide.
         if let Some(ai) = self.ai_pause {
             crate::screen::show_side(&mut screen, &view, ai, SideTurn::Previous, catalog);
-        } else if let Some(ai) = self.ai_on_turn() {
+        } else if let Some(ai) = self.ai_playing() {
             crate::screen::show_side(&mut screen, &view, ai, SideTurn::Current, catalog);
         }
         // Spec #200 (C20, C22) : « réfléchit… » et « Accélérer », hors de la pause (spec #313,
@@ -60,6 +60,11 @@ impl GameSession {
         screen.ai_banner = self
             .ai_banner(&view, catalog)
             .filter(|_| self.ai_pause.is_none());
+        // Spec #206 (C62) : « Fermer » referme les mains montrées, déjà vues.
+        if view.rival_effect.is_none() && !self.shown_hands_open() {
+            screen.rival_window = None;
+        }
+        screen.suffered = self.suffered_at_turn_start(&view, catalog);
         // Spec #313 (C10, C11) : aucune fenêtre de choix, ni la fenêtre de fin, pendant la pause.
         if self.ai_pause.is_some() {
             screen.tactic_choice = None;
@@ -68,6 +73,7 @@ impl GameSession {
             screen.cooperative_proposal = None;
             screen.score_window = None;
             screen.reopen_score = None;
+            screen.rival_window = None;
         }
         // Spec #200 (C21) : aucune fenêtre de choix n'attend l'ordinateur.
         if self.deciding_ai().is_some() {
@@ -75,6 +81,7 @@ impl GameSession {
             screen.attendance = None;
             screen.cooperative = None;
             screen.cooperative_proposal = None;
+            screen.rival_window = None;
         }
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
@@ -85,6 +92,8 @@ impl GameSession {
             // Spec #197 (C33) : la réponse attend aussi « Voir ma main ».
             screen.cooperative = None;
             screen.cooperative_proposal = None;
+            // Spec #206 (C61) : la défausse et le vol aussi.
+            screen.rival_window = None;
             // Spec #252 (C35, C36) : le combat tel que le joueur le verra, résultat compris.
             let view = self.view();
             let duel = self.shown_result().map(|result| &result.view);
@@ -92,6 +101,7 @@ impl GameSession {
                 &view,
                 Some(duel.unwrap_or(&view)),
                 player,
+                self.acted_this_turn(player),
                 catalog,
             ));
         }

@@ -144,18 +144,30 @@ impl GameSession {
         if !self.has_ai() || self.phase != Phase::Playing {
             return None;
         }
+        // Un défenseur en défense complète finit son tour pendant celui de l'agresseur (spec #194) :
+        // seule la fin du tour du joueur dont c'est le tour compte, ou son annonce de la fin de la
+        // manche, qui en tient lieu (MKUE p. 6, 3).
+        let mut ended = Vec::new();
         self.runner
             .log()
             .entries()
             .iter()
             .rev()
             .find_map(|entry| match entry.event {
-                Event::TurnStarted { player, .. } => Some(Some(player)),
-                Event::TurnEnded { .. } => Some(None),
+                Event::TurnStarted { player, .. } => Some(player),
+                Event::TurnEnded { player } | Event::EndOfRoundAnnounced { player } => {
+                    ended.push(player);
+                    None
+                }
                 _ => None,
             })
-            .flatten()
-            .filter(|&player| !self.is_human(player))
+            .filter(|player| !ended.contains(player) && !self.is_human(*player))
+    }
+
+    /// L'ordinateur dont c'est le tour, hors des décisions d'un humain (défense, assaut
+    /// coopératif) : l'écran montre son côté et propose « Accélérer » (C12, C20).
+    pub(super) fn ai_playing(&self) -> Option<PlayerId> {
+        self.ai_on_turn().filter(|_| self.deciding_ai().is_some())
     }
 
     /// Retient le joueur humain qui décide : l'écran reste sur lui pendant les décisions de
@@ -412,14 +424,14 @@ impl GameSession {
     /// Spec #200 (C20, C22) : la barre d'action pendant une décision de l'ordinateur.
     pub(super) fn ai_banner(&self, view: &PlayerView, catalog: &Catalog) -> Option<AiBanner> {
         let deciding = self.deciding_ai().filter(|_| self.phase == Phase::Playing);
-        let on_turn = self.ai_on_turn();
-        if deciding.is_none() && on_turn.is_none() {
+        let playing = self.ai_playing();
+        if deciding.is_none() && playing.is_none() {
             return None;
         }
         let thinking = deciding
             .filter(|_| self.ai_hold.is_zero() && self.ai_waiting >= THINKING_DELAY)
             .map(|ai| catalog.format("ai.thinking", &[("name", &display_name(view, ai, catalog))]));
-        let hurry = on_turn.map(|_| Button {
+        let hurry = playing.map(|_| Button {
             label: catalog.text("ai.hurry"),
             command: Command::HurryAi,
             shortcut: shortcut_label(Shortcut::RevealHand, catalog),
@@ -429,18 +441,18 @@ impl GameSession {
 
     /// C20 : « Accélérer » pendant le tour de l'ordinateur.
     pub(super) fn hurry_ai(&mut self) {
-        if let Some(player) = self.ai_on_turn() {
+        if let Some(player) = self.ai_playing() {
             self.hurried = Some(player);
             self.ai_hold = Duration::ZERO;
         }
     }
 
     /// Spec #200 (C12) : le joueur dont les panneaux montrent le côté : l'ordinateur dont c'est
-    /// le tour, sinon le joueur de l'écran.
+    /// le tour, sauf pendant une décision d'un humain, sinon le joueur de l'écran.
     pub fn shown_player(&self) -> PlayerId {
         // Spec #313 (C7) : pendant sa pause, l'ordinateur qui vient de jouer.
         self.ai_pause
-            .or_else(|| self.ai_on_turn())
+            .or_else(|| self.ai_playing())
             .unwrap_or_else(|| self.screen_player())
     }
 

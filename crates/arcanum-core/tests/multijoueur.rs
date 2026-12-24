@@ -190,8 +190,8 @@ fn first_reconnaissance_size_follows_player_count() {
     }
 }
 
-// C4 — MKUE p. 3 ; p. 16 (D2) : 11 jetons, moins les deux interactives (la compétitive n'est pas
-// dans le contenu), soit 9.
+// C4 — MKUE p. 3 ; p. 16 (D2) : 11 jetons, moins les deux interactives, soit 9 ; sans l'option des
+// interactions (spec #206, C2).
 #[test]
 fn each_player_has_nine_skills_without_interactive() {
     let (_, state) = start(&[Arythea, Tovak, Goldyx, Norowas]);
@@ -199,7 +199,10 @@ fn each_player_has_nine_skills_without_interactive() {
         let pile = state.skill_pile(player);
         assert_eq!(pile.len(), 9, "{hero:?}");
         assert!(pile.iter().all(|skill| skill.hero() == hero));
-        assert!(pile.iter().all(|skill| !skill.definition().cooperative));
+        assert!(pile.iter().all(|skill| {
+            let definition = skill.definition();
+            !definition.cooperative && !definition.competitive
+        }));
     }
 }
 

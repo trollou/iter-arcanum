@@ -462,6 +462,8 @@ fn ready_unit_buttons(
             ));
         }
         let label = catalog.format(key, &[("effect", &parts.join(" · "))]);
+        let paid = payment.and(color).map(ManaColor::Basic);
+        let label = with_payment_wounds(label, view, paid, catalog);
         if !buttons.iter().any(|button| button.label == label) {
             buttons.push(Button {
                 label,

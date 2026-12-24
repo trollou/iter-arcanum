@@ -239,6 +239,12 @@ pub(super) fn live_effects(
                     view,
                     legal_actions,
                 ));
+                // Spec #206 (C59) : la Blessure que coûterait le mana.
+                let colors = std::iter::once(definition.color)
+                    .chain(definition.strong.option_mana(option))
+                    .map(ManaColor::Basic);
+                let wounds = payment_wounds_mark(view, colors, catalog);
+                button.mark = joined_marks(button.mark.take(), wounds);
             } else if playable {
                 let reason = strong_reason(card, *effect, definition.color, view, catalog);
                 button.tooltip = with_reason(button.tooltip.clone(), Some(reason));
@@ -252,6 +258,10 @@ pub(super) fn live_effects(
         .zip(basic.iter_mut().skip(free))
     {
         button.command = paid.enabled.then_some(paid.command);
+        if paid.enabled {
+            let wounds = payment_wounds_mark(view, [ManaColor::Basic(paid.color)], catalog);
+            button.mark = joined_marks(button.mark.take(), wounds);
+        }
         button.tooltip = with_reason(button.tooltip.clone(), paid.tooltip);
     }
     (basic, strong)
@@ -404,6 +414,17 @@ fn option_buttons(
                 option: Some(option),
             }),
         };
+        // Spec #206 (C59) : la Blessure que coûterait le mana de la capacité et de l'option.
+        let mark = |effect: Effect, usable: bool| {
+            let extra = chosen
+                .extra_mana
+                .iter()
+                .map(|&color| ManaColor::Basic(color));
+            let wounds = usable
+                .then(|| payment_wounds_mark(view, printed.mana.into_iter().chain(extra), catalog))
+                .flatten();
+            joined_marks(halved_mark(effect, view, catalog), wounds)
+        };
         // Spec 053 : une option sans points se nomme par le texte de la capacité.
         let written = unit_option_text(unit, ability, printed, chosen, catalog);
         // Issue #208 : la valeur que le moteur comptera, bonus de l'unité compris.
@@ -417,7 +438,7 @@ fn option_buttons(
                 || effect_face(effect, catalog),
                 |text| EffectFace::Text(without_mana(text, printed)),
             ),
-            mark: halved_mark(effect, view, catalog),
+            mark: mark(effect, !found(false).is_empty()),
             color: printed.mana,
             command: command(&found(false)),
             tooltip: written.unwrap_or_else(|| {
@@ -437,7 +458,7 @@ fn option_buttons(
             buttons.push(EffectButton {
                 condition: effect_condition(effect, catalog),
                 face: effect_face(effect, catalog),
-                mark: halved_mark(effect, view, catalog),
+                mark: mark(effect, true),
                 color: printed.mana,
                 command: command(&led),
                 tooltip: with_bonus(

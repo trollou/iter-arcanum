@@ -64,7 +64,7 @@ fn registry() -> Registry {
         CardDestination, CardPlay, CityRule, Columns, CombatPhase, CommonCard, CommonDeck,
         CountrysideOrder, DeedCard, DestroyedFrom, DummyHeroChoice, DummyRule, DuelPhase, DuelTarget, DuelUnitChange, Effect, Element,
         Enemy, EnemyColor, FinalScoring, GameEndReason, Hero, ManaColor, ManaPayment, MapShape,
-        ModifierSource, Resistance,
+        ModifierSource, Resistance, RivalSource, RivalStage,
         Offer, PolarSource, RuinToken, ScenarioEnd, ScenarioId, Seat, SidewaysEffect, Site, Skill, Spell,
         SpellSet, Tactic, TacticOrder, TacticRemoval, TacticRule, TileId, TimeOfDay, Unit,
         WoundPile, Event,

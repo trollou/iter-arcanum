@@ -172,6 +172,7 @@ enum GameWindow<'a> {
     Meditation(&'a MeditationWindow),
     Score(&'a ScoreWindow),
     PreviousTurn(&'a crate::PreviousTurnWindow),
+    Rival(&'a crate::RivalWindow),
 }
 
 /// Les fenêtres du panneau latéral, dans l'ordre d'affichage (issue #166).
@@ -180,7 +181,7 @@ fn game_windows<'a>(
     offers: Option<&'a OffersWindow>,
     discard: Option<&'a CardChoiceWindow>,
     previous_turn: Option<&'a crate::PreviousTurnWindow>,
-) -> [Option<GameWindow<'a>>; 21] {
+) -> [Option<GameWindow<'a>>; 22] {
     let card = |window: &'a Option<CardChoiceWindow>, id| {
         window
             .as_ref()
@@ -200,6 +201,8 @@ fn game_windows<'a>(
             .cooperative_proposal
             .as_ref()
             .map(GameWindow::Cooperative),
+        // Spec #206 (C61, C62) : la réponse au sort d'un joueur contre les autres.
+        screen.rival_window.as_ref().map(GameWindow::Rival),
         // Spec 045 : l'offrande à l'autel.
         screen.altar_window.as_ref().map(GameWindow::Altar),
         // Spec 044 : la couleur du cristal d'un dé or, avant l'artefact.
@@ -267,6 +270,7 @@ impl IterArcanumApp {
                 ui.label(line);
             }
         }
+        self.rival_notes(ui, screen);
         // Spec #10, C8 : la Source est dans la barre de menu ; un seul trait avant le joueur.
         ui.separator();
         // Joueur (C23, C24).
@@ -381,6 +385,27 @@ impl IterArcanumApp {
         clicked
     }
 
+    /// Spec #206 (C61 à C63) : ce que les autres vous ont fait depuis votre dernier tour, la victime
+    /// attendue et les mains montrées à tous.
+    fn rival_notes(&self, ui: &mut egui::Ui, screen: &GameScreen) {
+        let wrapped = |ui: &mut egui::Ui, line: &str| {
+            ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
+        };
+        if let Some(note) = &screen.suffered {
+            ui.add_space(4.0);
+            egui::Frame::group(ui.style()).show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.strong(&note.title);
+                for line in &note.lines {
+                    wrapped(ui, line);
+                }
+            });
+        }
+        for line in screen.rival_waiting.iter().chain(&screen.shown_hands) {
+            wrapped(ui, line);
+        }
+    }
+
     pub(super) fn side_panel(&mut self, ui: &mut egui::Ui, screen: &GameScreen) {
         let Some(game) = self.client.game() else {
             return;
@@ -479,6 +504,12 @@ impl IterArcanumApp {
             GameWindow::TacticDecision(window) => tactic_decision_window(ctx, window),
             GameWindow::Meditation(window) => meditation_window(ctx, window, catalog),
             GameWindow::Score(window) => score_window(ctx, window, catalog),
+            GameWindow::Rival(window) => {
+                let hands = window.hands.iter().flat_map(|hand| &hand.cards);
+                let cards = window.cards.iter().chain(hands);
+                let thumbnails = self.thumbnails(ctx, cards.map(|card| card.illustration));
+                super::windows::rival_window(ctx, window, &thumbnails, &self.catalog)
+            }
             GameWindow::PreviousTurn(window) => self.previous_turn_window(ctx, window),
         }
     }

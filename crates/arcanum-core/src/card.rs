@@ -329,6 +329,19 @@ pub enum Effect {
     CalmWeather,
     /// Un jeton de la couleur choisie, sauf or (Surcharge de mana, spec 058).
     ManaOverload,
+    /// Jeter `thrown` Blessures de la main dans la pile, et en donner une de plus au héros visé, un
+    /// des plus proches (Rituel de souffrance, spec #206).
+    GiveWound {
+        thrown: u8,
+    },
+    /// Le dé habituel de la Source interdit aux autres ; un cristal au tour suivant (Source
+    /// gelée, spec #206).
+    SourceFreeze,
+    /// Terrains et cités −2 ce tour, +1 pour les autres (Danse de la pluie, spec #206).
+    PrayerOfWeather,
+    /// Un jeton de la couleur choisie, sauf or ; une Blessure aux autres par autre couleur (Mana
+    /// imposé, spec #206).
+    ManaExploit,
     /// Jusqu'à ce nombre d'ennemis choisis n'attaquent pas ce combat (Bannière de peur
     /// renforcée, spec 055).
     CancelAttacks(u8),
@@ -619,7 +632,11 @@ impl Effect {
             | Effect::ResistanceBreak
             | Effect::SourceOpening
             | Effect::CalmWeather
-            | Effect::ManaOverload => None,
+            | Effect::ManaOverload
+            | Effect::GiveWound { .. }
+            | Effect::SourceFreeze
+            | Effect::PrayerOfWeather
+            | Effect::ManaExploit => None,
             Effect::GainToken(_)
             | Effect::BannerAssigned
             | Effect::AmuletOfSun { .. }

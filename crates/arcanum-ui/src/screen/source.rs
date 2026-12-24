@@ -37,8 +37,10 @@ pub(super) fn source_line(
             .iter()
             .find(|(die, _)| *die == index)
             .map(|(_, command)| *command),
-        // Spec 058, C6 : Magie inutile à +3, plus de dé ce tour.
-        forbidden: view.source_dice_forbidden,
+        // Spec 058, C6 : Magie inutile à +3, plus de dé ce tour ; spec #206 (C58) : la Source
+        // gelée d'un autre, sauf s'il reste un dé de plus à prendre.
+        forbidden: view.source_dice_forbidden
+            || (rivals::source_frozen(view) && view.dice_taken.len() >= view.dice_limit),
         checked: checked.contains(&index),
         ..source_die(color, time, catalog)
     };

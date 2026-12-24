@@ -21,6 +21,11 @@
         opponents: -0.5,
         team: 0.5,
         duel_opportunity: 1.0,
+        // Blessure donnée, cristal perdu ou unité épuisée chez un adversaire (spec #206).
+        setbacks: 0.5,
+        // Pour les tours à venir de la manche : un jeton promis, une unité disponible par niveau (spec #206).
+        future_mana: 0.4,
+        ready_units: 0.2,
         turn: 0.05,
         expected_wound: -1.5,
         card_values: (

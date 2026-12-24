@@ -7,8 +7,9 @@
 //! (Conquête éclair), défenseurs Grey, Grey, Brown.
 
 use arcanum_core::{
-    Action, BasicColor, CityPoints, CooperativeAssaultOffer, Event, GameEndReason, GameState, Hex,
-    PlayerId, Scenario, apply, final_score, view,
+    Action, BasicAction, BasicColor, CardPlay, CityPoints, CooperativeAssaultOffer, Event,
+    GameEndReason, GameState, Hex, ManaColor, ManaPayment, PlayerId, RivalSource, Scenario, Skill,
+    SkillTarget, apply, final_score, legal_actions, view,
 };
 
 mod arene;
@@ -297,4 +298,73 @@ fn last_city_by_competitive_cooperative_assault() {
         .collect();
     assert_eq!(ended, [LEA, SAM, LEA]);
     assert!(all.contains(&Event::RoundOrderTokenFlippedBack { player: SAM }));
+}
+
+// Spec #206, C47 — Compendium, *Skill Tokens* S6 : la part d'un invité compte pour son tour.
+#[test]
+fn cooperative_share_suffers_turn_effects() {
+    let scenario = Scenario::blitz_conquest()
+        .with_cooperative_assault()
+        .with_interactions();
+    let red = ManaColor::Basic(BasicColor::Red);
+    let green = ManaColor::Basic(BasicColor::Green);
+    let state = apply(
+        conquest(scenario, 2, 3),
+        &Event::SkillGained {
+            player: LEA,
+            skill: Skill::ManaExploit,
+        },
+    );
+    let state = act(
+        &state,
+        Action::UseSkill {
+            skill: Skill::ManaExploit,
+            option: 0,
+            unit: None,
+            target: Some(SkillTarget::Color(red)),
+        },
+    );
+    let state = act(&state, propose(&[(LEA, 2), (SAM, 1)]));
+    let (_, state) = fight_all(&act(&state, ACCEPT));
+    assert_eq!(picker(&state), SAM);
+    let mana_draw = arene::card(BasicAction::ManaDraw, 1);
+    let white = ManaColor::Basic(BasicColor::White);
+    let state = [
+        Event::CardDrawn {
+            player: SAM,
+            card: mana_draw,
+        },
+        Event::ManaTokenGained {
+            player: SAM,
+            color: white,
+        },
+    ]
+    .iter()
+    .fold(enter(&state), apply);
+    let state = act(&state, Action::StartCombat);
+    assert_eq!(state.payment_wounds(SAM, green), 1);
+    let paid = legal_actions(&state, SAM)
+        .into_iter()
+        .find(|action| {
+            matches!(
+                action,
+                Action::PlayCard {
+                    card,
+                    play: CardPlay::Strong {
+                        mana: ManaPayment::Token,
+                        ..
+                    },
+                } if *card == mana_draw
+            )
+        })
+        .unwrap_or_else(|| panic!("Source de mana : {:?}", legal_actions(&state, SAM)));
+    let events = events_of(&state, &paid);
+    assert!(events.contains(&Event::WoundGiven {
+        from: LEA,
+        to: SAM,
+        source: RivalSource::Skill(Skill::ManaExploit),
+        payment: Some(white),
+    }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.combat(SAM).expect("combat").wounds_to_hand, 1);
 }

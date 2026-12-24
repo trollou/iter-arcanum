@@ -3,7 +3,8 @@
 //! `scripts/parties/` et chargées par `scripts/verif-manuelle.sh charger <nom>`.
 //!
 //! Si un test échoue après un changement voulu (format des événements, contenu), régénérer avec
-//! `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees` et relire le diff.
+//! `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match` et relire le diff
+//! (`match` : sans les tests de chargement, qui liraient un fichier à moitié écrit).
 
 use std::fs;
 use std::path::PathBuf;
@@ -26,6 +27,11 @@ use BasicAction::*;
 
 /// Date des parties préparées : fixe, pour que le fichier ne change pas à chaque génération.
 const SAVED_AT: &str = "2026-01-01T00:00:00+00:00";
+
+/// Une compétence du héros dans une partie en solo : la compétitive n'y est pas (spec #206).
+fn solo_skill(skill: arcanum_core::Skill, hero: arcanum_core::Hero) -> bool {
+    skill.hero() == hero && !skill.definition().competitive
+}
 
 /// La vraie mise en place du bac à sable avec Arythea, graine 0 : la configuration, ses
 /// événements et les positions des générateurs après elle. La suite d'une partie préparée tire
@@ -530,7 +536,7 @@ fn skills() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Tovak && !owned.contains(skill))
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Tovak) && !owned.contains(skill))
             .collect(),
     });
     events.extend(owned.map(|skill| Event::SkillGained {
@@ -747,7 +753,7 @@ fn dummy_set_up() -> Event {
         crystals: vec![BasicColor::Green, BasicColor::Green, BasicColor::Blue],
         skills: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Goldyx)
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Goldyx))
             .collect(),
         deck: dummy_deck(arcanum_core::Hero::Goldyx),
     }
@@ -853,7 +859,7 @@ fn dummy_skill() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Tovak)
+            .filter(|skill| solo_skill(*skill, arcanum_core::Hero::Tovak))
             .collect(),
     });
     events.push(dummy_set_up());
@@ -1117,7 +1123,9 @@ fn vitrine_plateau() -> Vec<Event> {
         player: SOLO,
         order: Skill::ALL
             .into_iter()
-            .filter(|skill| skill.hero() == arcanum_core::Hero::Arythea && !owned.contains(skill))
+            .filter(|skill| {
+                solo_skill(*skill, arcanum_core::Hero::Arythea) && !owned.contains(skill)
+            })
             .collect(),
     });
     events.extend(owned.map(|skill| Event::SkillGained {
@@ -2341,6 +2349,219 @@ fn ai_duel() -> (Vec<Event>, RngPositions) {
         }
     }
     (events, rngs)
+}
+
+/// Spec #206 : Conquête éclair avec interactions, à plusieurs, les tactiques prises dans l'ordre
+/// des places (de jour, Lève-tôt, Planification, Départ flamboyant) : au tour de Léa.
+fn rivals_turn(
+    names: &[&str],
+    heroes: &[arcanum_core::Hero],
+    seats: Vec<arcanum_core::Seat>,
+    decor: impl FnOnce(&mut Vec<Event>),
+) -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::*;
+    let scenario = Scenario::blitz_conquest().with_interactions();
+    let (mut events, mut rngs) = seated_setup(scenario, names, heroes, seats);
+    decor(&mut events);
+    for _ in names {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        let day = state.time_of_day() == arcanum_core::TimeOfDay::Day;
+        let tactic = match picker {
+            LEA if day => EarlyBird,
+            SAM if day => Planning,
+            _ if day => GreatStart,
+            LEA => FromTheDusk,
+            SAM => LongNight,
+            _ => ManaSearch,
+        };
+        shared_tactic(&mut events, &mut rngs, tactic);
+    }
+    (events, rngs.positions())
+}
+
+/// `competition-competences` : Léa (Arythea) a Rituel de souffrance, Mana imposé et deux
+/// Blessures ; Sam (Goldyx) a Source gelée, un cristal bleu et de quoi le dépenser.
+fn rival_skills() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Skill::*;
+    rivals_turn(&["Léa", "Sam"], &[Arythea, Goldyx], Vec::new(), |events| {
+        with_hand(
+            events,
+            SAM,
+            &[
+                card(Stamina, 1),
+                card(Rage, 1),
+                card(March, 1),
+                card(ManaDraw, 1),
+                card(Promise, 1),
+            ],
+        );
+        for (player, skill) in [
+            (LEA, HealingRitual),
+            (LEA, ManaExploit),
+            (SAM, SourceFreeze),
+        ] {
+            events.push(Event::SkillGained { player, skill });
+        }
+        events.push(Event::DuelWoundsTaken {
+            player: LEA,
+            wounds: vec![wound(1), wound(2)],
+        });
+        events.push(Event::CrystalGained {
+            player: SAM,
+            color: BasicColor::Blue,
+        });
+    })
+}
+
+/// `competition-meteo` : Léa (Norowas) a Danse de la pluie ; Sam (Tovak) et elle sont à côté de la
+/// cité bleue.
+fn rival_weather() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    rivals_turn(&["Léa", "Sam"], &[Norowas, Tovak], Vec::new(), |events| {
+        for player in [LEA, SAM] {
+            with_hand(
+                events,
+                player,
+                &[
+                    card(March, 1),
+                    card(March, 2),
+                    card(Stamina, 1),
+                    card(Rage, 1),
+                    card(Promise, 1),
+                ],
+            );
+        }
+        events.extend(shared_city(TileId::Core(6), CITY_POSITION, CITY, 3));
+        for (player, hex) in [(LEA, COOP_SAM_HEX), (SAM, NEAR_CITY)] {
+            events.push(Event::HeroFigurePlaced { player, hex });
+        }
+        events.push(Event::SkillGained {
+            player: LEA,
+            skill: arcanum_core::Skill::PrayerOfWeather,
+        });
+    })
+}
+
+/// `competition-sorts` : de nuit, Léa (Tovak) a Lecture d'esprit, Fuite de mana et leur mana ; Sam
+/// a deux cartes bleues et un cristal, Max n'a pas de carte bleue ni de cristal.
+fn rival_spells() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Spell::{ManaMeltdown, MindRead};
+    let names = ["Léa", "Sam", "Max"];
+    rivals_turn(&names, &[Tovak, Goldyx, Norowas], Vec::new(), |events| {
+        with_hand(
+            events,
+            LEA,
+            &[
+                spell_card(MindRead),
+                spell_card(ManaMeltdown),
+                card(March, 1),
+                card(Rage, 1),
+                card(Promise, 1),
+            ],
+        );
+        with_hand(
+            events,
+            SAM,
+            &[
+                card(Stamina, 1),
+                card(Determination, 1),
+                card(March, 1),
+                card(Rage, 1),
+                card(Rage, 2),
+            ],
+        );
+        with_hand(
+            events,
+            MAX,
+            &[
+                card(March, 1),
+                card(March, 2),
+                card(Rage, 1),
+                card(Rage, 2),
+                card(Swiftness, 1),
+            ],
+        );
+        shared_at_round(events, 2, arcanum_core::TimeOfDay::Night);
+        events.push(Event::CrystalGained {
+            player: SAM,
+            color: BasicColor::Red,
+        });
+        for spell in [MindRead, ManaMeltdown] {
+            let color = spell_card(spell)
+                .card()
+                .definition()
+                .expect("un sort")
+                .color;
+            events.push(token_for(LEA, color));
+        }
+        events.push(Event::ManaTokenGained {
+            player: LEA,
+            color: arcanum_core::ManaColor::Black,
+        });
+    })
+}
+
+/// `competition-energie` : Léa (Tovak) contre deux ordinateurs Normal ; elle a Flux d'énergie, son
+/// mana et une unité épuisée, chacun d'eux une unité ; Ordinateur 2 lui a donné une Blessure.
+fn rival_energy() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Hero::*;
+    use arcanum_core::Spell::EnergyFlow;
+    let seats = vec![
+        arcanum_core::Seat::Human,
+        leveled_ai_seat(arcanum_core::AiLevel::Normal, 75),
+        leveled_ai_seat(arcanum_core::AiLevel::Normal, 76),
+    ];
+    let unit = |unit| UnitCard { unit, copy: 0 };
+    rivals_turn(
+        &["Léa", "", ""],
+        &[Tovak, Arythea, Norowas],
+        seats,
+        |events| {
+            with_hand(
+                events,
+                LEA,
+                &[
+                    spell_card(EnergyFlow),
+                    card(March, 1),
+                    card(Rage, 1),
+                    card(Promise, 1),
+                    card(Stamina, 1),
+                ],
+            );
+            let owned = [
+                (LEA, unit(Unit::Peasants)),
+                (SAM, unit(Unit::UtemGuardsmen)),
+                (MAX, unit(Unit::Herbalists)),
+            ];
+            for (player, card) in owned {
+                let state = events.iter().fold(GameState::default(), apply);
+                events.extend(recruited_units(&state, player, &[card]));
+            }
+            events.push(Event::UnitActivated {
+                enemy: None,
+                player: LEA,
+                unit: unit(Unit::Peasants),
+                ability: 0,
+                option: 0,
+                effect: arcanum_core::Effect::Nothing,
+            });
+            let color = spell_card(EnergyFlow)
+                .card()
+                .definition()
+                .expect("un sort")
+                .color;
+            events.push(token_for(LEA, color));
+            events.push(Event::WoundGiven {
+                from: SAM,
+                to: LEA,
+                source: arcanum_core::RivalSource::Skill(arcanum_core::Skill::HealingRitual),
+                payment: None,
+            });
+        },
+    )
 }
 
 fn prepared() -> Vec<Prepared> {
@@ -4032,7 +4253,7 @@ fn prepared() -> Vec<Prepared> {
         },
         Prepared {
             // Spec #74 : bac à sable en cours, avec le fichier des scores de démonstration
-            // (`scripts/parties/scores/scores-remplis.json`, 12 parties).
+            // (`scripts/parties/scores/scores-remplis.json`, 15 parties).
             name: "scores-remplis",
             rngs: None,
             events: arena(
@@ -4500,6 +4721,73 @@ fn prepared() -> Vec<Prepared> {
                 assert_eq!(state.figure(SAM), Some(DUEL_PLAIN));
             },
         },
+        Prepared {
+            // Spec #206 (C58 à C60, C64) : le Rituel de souffrance, Mana imposé, Source gelée.
+            name: "competition-competences",
+            rngs: Some(rival_skills().1),
+            events: rival_skills().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.skills(LEA).len(), 2);
+                assert_eq!(state.skills(SAM).len(), 1);
+                assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                    action,
+                    Action::UseSkill {
+                        skill: arcanum_core::Skill::HealingRitual,
+                        target: Some(arcanum_core::SkillTarget::Player(SAM)),
+                        ..
+                    }
+                )));
+            },
+        },
+        Prepared {
+            // Spec #206 (C58) : Danse de la pluie à côté d'une cité.
+            name: "competition-meteo",
+            rngs: Some(rival_weather().1),
+            events: rival_weather().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.figure(LEA), Some(COOP_SAM_HEX));
+                assert_eq!(state.figure(SAM), Some(NEAR_CITY));
+            },
+        },
+        Prepared {
+            // Spec #206 (C61, C62) : Vol d'esprit et Fuite de mana, à trois humains, de nuit.
+            name: "competition-sorts",
+            rngs: Some(rival_spells().1),
+            events: rival_spells().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                for spell in [
+                    arcanum_core::Spell::MindRead,
+                    arcanum_core::Spell::ManaMeltdown,
+                ] {
+                    assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                        action,
+                        Action::PlayCard { card, .. } if *card == spell_card(spell)
+                    )));
+                }
+            },
+        },
+        Prepared {
+            // Spec #206 (C62, C63) : Flux d'énergie contre deux ordinateurs, une Blessure subie.
+            name: "competition-energie",
+            rngs: Some(rival_energy().1),
+            events: rival_energy().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                assert_eq!(state.suffered(LEA).len(), 1);
+                assert!(legal_actions(state, LEA).iter().any(|action| matches!(
+                    action,
+                    Action::PlayCard { card, .. }
+                        if *card == spell_card(arcanum_core::Spell::EnergyFlow)
+                )));
+            },
+        },
     ]
 }
 
@@ -4529,7 +4817,7 @@ fn expected_file(game: &SaveGame, name: &str) -> String {
 }
 
 const HINT: &str = "partie préparée périmée : régénérer avec \
-ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees";
+ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-persistance --test parties_preparees match";
 
 #[test]
 fn prepared_games_match_their_construction() {
@@ -4616,8 +4904,193 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
 }
 
-/// Spec #74 : le fichier des scores de `scores-remplis`, 12 parties (deux scénarios, quatre
-/// héros, avec et sans fantôme, accomplies et échouées), posé par `verif-manuelle.sh charger`.
+/// Un joueur d'une partie à plusieurs de démonstration ; `counts` : sorts, actions avancées,
+/// artefacts, cristaux, niveaux d'unités, Boucliers, Boucliers d'aventure, Blessures.
+fn demo_player(
+    player: u8,
+    (name, hero, ai): (&str, arcanum_core::Hero, Option<arcanum_core::AiLevel>),
+    (rank, total): (u32, i64),
+    fame: u32,
+    counts: [u32; 8],
+) -> ScoreRecordPlayer {
+    let [
+        spells,
+        advanced_actions,
+        artifacts,
+        crystals,
+        unit_levels,
+        shields,
+        adventure_shields,
+        wounds,
+    ] = counts;
+    ScoreRecordPlayer {
+        name: name.to_owned(),
+        hero,
+        rank,
+        total,
+        score: arcanum_core::FinalScore {
+            fame,
+            crystals,
+            wounds,
+            advanced_actions,
+            spells,
+            unit_levels,
+            artifacts,
+            shields,
+            adventure_shields,
+            conquest: None,
+            cities: None,
+        },
+        player: Some(PlayerId(player)),
+        ai,
+        titles: Vec::new(),
+        city_title: None,
+    }
+}
+
+/// Spec #307 : les parties R (Première reconnaissance), E (Conquête éclair) et T (Coopération
+/// totale) de la spec, avec leur décompte complet.
+fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
+    use arcanum_core::{
+        Achievement::*, AiLevel, CityPoints, ConquestScore, Hero::*, TeamAchievement, TeamScore,
+    };
+    let game = |id: &str, ended_at: &str, scenario, played_seconds, players| ScoreRecord {
+        game_id: GameId(id.to_owned()),
+        ended_at: ended_at.to_owned(),
+        scenario,
+        played_seconds,
+        dummy_hero: None,
+        outcome: None,
+        team: None,
+        players,
+    };
+    let lea = ("Léa", Arythea, None);
+    let max = ("Max", Goldyx, None);
+    let ai = |hero, level| ("", hero, Some(level));
+
+    let reconnaissance = game(
+        "demo-12",
+        "2026-12-19T21:10:00+01:00",
+        ScenarioId::FirstReconnaissance,
+        5200,
+        vec![
+            ScoreRecordPlayer {
+                titles: vec![(Knowledge, 3), (Adventurer, 3)],
+                ..demo_player(0, lea, (1, 68), 38, [2, 3, 1, 4, 5, 3, 2, 1])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Leader, 3), (Conqueror, 3), (Beating, -3)],
+                ..demo_player(
+                    1,
+                    ai(Tovak, AiLevel::Easy),
+                    (2, 49),
+                    31,
+                    [1, 1, 0, 2, 7, 4, 1, 3],
+                )
+            },
+        ],
+    );
+
+    let mut blitz = game(
+        "demo-13",
+        "2026-12-20T17:42:00+01:00",
+        ScenarioId::BlitzConquest,
+        11400,
+        vec![
+            ScoreRecordPlayer {
+                titles: vec![(Knowledge, 3)],
+                ..demo_player(0, lea, (2, 91), 52, [2, 4, 1, 3, 8, 4, 1, 2])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Loot, 3), (Adventurer, 3)],
+                ..demo_player(1, max, (3, 88), 47, [3, 2, 2, 6, 6, 2, 3, 0])
+            },
+            ScoreRecordPlayer {
+                titles: vec![(Leader, 3), (Conqueror, 3), (Beating, -3)],
+                city_title: Some(5),
+                ..demo_player(
+                    2,
+                    ai(Tovak, AiLevel::Normal),
+                    (1, 95),
+                    61,
+                    [1, 3, 0, 1, 10, 5, 1, 4],
+                )
+            },
+            demo_player(
+                3,
+                ai(Norowas, AiLevel::Easy),
+                (4, 51),
+                35,
+                [1, 2, 1, 2, 5, 1, 2, 1],
+            ),
+        ],
+    );
+    blitz.outcome = Some(Outcome::Accomplished);
+    for (line, (leader, contributor)) in
+        blitz
+            .players
+            .iter_mut()
+            .zip([(1, 1), (0, 1), (1, 0), (0, 0)])
+    {
+        line.score.cities = Some(CityPoints {
+            leader,
+            contributor,
+        });
+    }
+
+    let mut cooperation = game(
+        "demo-14",
+        "2026-12-21T22:05:00+01:00",
+        ScenarioId::FullCooperation,
+        13100,
+        vec![
+            demo_player(0, lea, (1, 156), 55, [2, 3, 1, 4, 6, 3, 2, 1]),
+            demo_player(
+                1,
+                ai(Goldyx, AiLevel::Normal),
+                (1, 156),
+                49,
+                [3, 2, 2, 2, 8, 4, 1, 2],
+            ),
+        ],
+    );
+    cooperation.dummy_hero = Some(Norowas);
+    cooperation.outcome = Some(Outcome::Accomplished);
+    cooperation.team = Some(TeamScore {
+        base_fame: 49,
+        base_player: PlayerId(1),
+        achievements: [
+            (Knowledge, 8, 1),
+            (Loot, 5, 1),
+            (Leader, 8, 1),
+            (Conqueror, 8, 1),
+            (Adventurer, 4, 0),
+            (Beating, -4, 1),
+        ]
+        .map(|(achievement, points, player)| TeamAchievement {
+            achievement,
+            points,
+            player: PlayerId(player),
+        })
+        .to_vec(),
+        conquest: ConquestScore {
+            conquered: 2,
+            cities: 2,
+            unplayed_rounds: 1,
+            dummy_deck: 3,
+            round_announced: true,
+            all_conquered: true,
+            everyone_leader: Some(true),
+        },
+        total: 156,
+        success: true,
+    });
+    vec![reconnaissance, blitz, cooperation]
+}
+
+/// Specs #74 et #307 : le fichier des scores de `scores-remplis`, 15 parties (12 en solo : deux
+/// scénarios, quatre héros, avec et sans fantôme, accomplies et échouées ; trois à plusieurs),
+/// posé par `verif-manuelle.sh charger`.
 fn demo_scores() -> Vec<ScoreRecord> {
     use arcanum_core::{ConquestScore, FinalScore, Hero};
     let heroes = [Hero::Arythea, Hero::Goldyx, Hero::Norowas, Hero::Tovak];
@@ -4672,15 +5145,21 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 } else {
                     Outcome::Failed
                 }),
+                team: None,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,
                     rank: 1,
                     total: score.total(),
                     score,
+                    player: None,
+                    ai: None,
+                    titles: Vec::new(),
+                    city_title: None,
                 }],
             }
         })
+        .chain(demo_multiplayer_scores())
         .collect()
 }
 
@@ -4703,6 +5182,6 @@ fn demo_scores_file_matches_its_construction() {
         fs::read_to_string(&path).unwrap_or_else(|_| panic!("{} absent : {HINT}", path.display()));
     assert!(found == expected, "{} : {HINT}", path.display());
     let table = scores::load(&path).expect("fichier lisible");
-    assert_eq!(table.games.len(), 12);
+    assert_eq!(table.games.len(), 15);
     assert!(table.unreadable.is_empty());
 }

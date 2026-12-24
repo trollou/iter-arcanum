@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, DeedCard, Feature, Hex, Map, MoveRules, OpponentView, PlayerView, Scenario,
-    routes_avoiding,
+    CardId, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView, PlayerView,
+    Scenario, Skill, SkillState, TurnFact, routes_avoiding,
 };
 
 use super::fight::OutlookMemo;
@@ -106,7 +106,7 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.cards * deck_quality(view, params)
         + params.wound_in_hand * wounds_in_hand as f64
         + params.units * units(view, params)
-        + params.crystals * f64::from(view.inventory.total())
+        + params.crystals * f64::from(view.inventory.total() + frozen_crystal(view))
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
         + goal_term(view, all, memo, &[])
@@ -114,6 +114,8 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
+        + params.setbacks * setbacks(view) as f64
+        + coming_turns(view, params)
 }
 
 /// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
@@ -184,6 +186,15 @@ fn skills(view: &PlayerView, params: &NoteParams) -> f64 {
                 .unwrap_or(params.skill_value)
         })
         .sum()
+}
+
+/// Spec #206 (A5) : le cristal que donnera au tour suivant sa Source gelée, posée au centre.
+fn frozen_crystal(view: &PlayerView) -> u32 {
+    let waiting = view
+        .skills
+        .iter()
+        .any(|skill| skill.skill == Skill::SourceFreeze && skill.state == SkillState::InCenter);
+    u32::from(waiting)
 }
 
 /// Toutes les cartes du joueur : main, pioche, défausse et zone de jeu.
@@ -295,6 +306,52 @@ fn duel_opportunity(view: &PlayerView, scenario: Option<Scenario>, params: &Note
             })
         })
         .fold(0.0, f64::max)
+}
+
+/// Spec #206 : les Blessures données, les cristaux perdus et les unités épuisées chez les adversaires
+/// ce tour.
+fn setbacks(view: &PlayerView) -> usize {
+    view.turn_facts
+        .iter()
+        .filter(|fact| {
+            matches!(
+                fact,
+                TurnFact::WoundGiven { .. }
+                    | TurnFact::CrystalLost { .. }
+                    | TurnFact::UnitSpent { .. }
+            )
+        })
+        .count()
+}
+
+/// Les tours que le joueur peut encore jouer dans la manche après celui-ci, d'après sa pioche (spec
+/// #206, C67) : 0 une fois la fin de la manche annoncée.
+fn turns_ahead(view: &PlayerView) -> usize {
+    if view.round_announced_by.is_some() {
+        return 0;
+    }
+    view.deck_size.div_ceil(view.hand_limit.max(1))
+}
+
+/// Ce qui ne servira qu'aux tours à venir de la manche : les jetons promis par Puits de mana (C67) et les
+/// unités disponibles, par niveau (C68).
+fn coming_turns(view: &PlayerView, params: &NoteParams) -> f64 {
+    let turns = turns_ahead(view);
+    if turns == 0 {
+        return 0.0;
+    }
+    let claimed = view
+        .modifiers
+        .iter()
+        .filter(|modifier| matches!(modifier.kind, ModifierKind::ManaClaimPerTurn(_)))
+        .count();
+    let ready: u32 = view
+        .units
+        .iter()
+        .filter(|unit| unit.ready && !unit.is_wounded())
+        .map(|unit| u32::from(unit.card.unit.definition().level))
+        .sum();
+    params.future_mana * (claimed * turns) as f64 + params.ready_units * f64::from(ready)
 }
 
 /// Les ressources du tour : points, mana, attaque et parade accumulées.

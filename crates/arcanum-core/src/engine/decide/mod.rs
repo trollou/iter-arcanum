@@ -11,6 +11,7 @@ mod duel;
 mod mana;
 mod map;
 mod progression;
+mod rivals;
 mod sites;
 mod turn;
 mod units;
@@ -22,6 +23,7 @@ use duel::*;
 use mana::*;
 use map::*;
 use progression::*;
+use rivals::*;
 use sites::*;
 use turn::*;
 use units::*;
@@ -52,7 +54,7 @@ pub(crate) fn decide_unchecked(
         events.extend(decide(&opened, player, action, rngs)?);
         return Ok(events);
     }
-    let events = theme_events(state, player, action, rngs)?;
+    let events = with_rival_wounds(state, theme_events(state, player, action, rngs)?);
     let events = with_duel_unit_effects(state, player, action, events);
     // Spec #194 (D2) : la fin du tour du défenseur complet rend la main à l'agresseur, sans
     // commencer le tour suivant.
@@ -100,6 +102,12 @@ fn theme_events(
         Action::ProposeCooperativeAssault { .. }
         | Action::AnswerCooperativeAssault { .. }
         | Action::GiveUpCooperativeAssault => cooperative_actions(state, player, action, rngs),
+        Action::TakeFrozenCrystal { .. }
+        | Action::TakeLostCrystal { .. }
+        | Action::DiscardForRival { .. }
+        | Action::StealCard { .. }
+        | Action::SpendRivalUnit { .. }
+        | Action::DeclineInteraction => rival_actions(state, player, action),
         Action::AttackPlayer { .. }
         | Action::AttendDuel { .. }
         | Action::DeclareDuelAttack

@@ -96,16 +96,71 @@ impl GameSession {
             && self.revealed != Some(player);
         shown.then_some(player)
     }
+
+    /// Spec #206 (C63) : `player` a déjà joué dans son tour en cours.
+    pub(super) fn acted_this_turn(&self, player: PlayerId) -> bool {
+        let entries = self.runner.log().entries();
+        let started = entries.iter().rev().find_map(|entry| match entry.event {
+            Event::TurnStarted { player, .. } => Some((player, entry.decision)),
+            _ => None,
+        });
+        started.is_some_and(|(turn, decision)| {
+            turn == player && entries.last().is_some_and(|last| last.decision > decision)
+        })
+    }
+
+    /// Spec #206 (C63) : un humain seul contre des ordinateurs lit les effets subis au début de son
+    /// tour, jusqu'à sa première action ; à plusieurs humains, dans le bandeau de passage.
+    pub(super) fn suffered_at_turn_start(
+        &self,
+        view: &PlayerView,
+        catalog: &Catalog,
+    ) -> Option<crate::SufferedNote> {
+        let player = self.screen_player();
+        let starting = self.human_count() == 1
+            && self.phase == Phase::Playing
+            && self.ai_pause.is_none()
+            && self.runner.state().active_player() == player
+            && !self.acted_this_turn(player);
+        starting
+            .then(|| crate::screen::suffered_note(view, catalog))
+            .flatten()
+    }
+
+    /// Spec #206 (C62) : le lanceur a des mains montrées à voir, sans rien à répondre.
+    pub(super) fn shown_hands_open(&self) -> bool {
+        let state = self.runner.state();
+        let player = self.screen_player();
+        state.rival_effect().is_none()
+            && state.shown_hands().len() > self.hands_seen
+            && state.shown_hands().iter().any(|hand| hand.by == player)
+    }
+
+    /// Spec #206 (C62) : le choix de la carte volée montre déjà les mains ; elles se cachent à la
+    /// fin du tour du lanceur.
+    pub(super) fn note_shown_hands(&mut self) {
+        let state = self.runner.state();
+        let shown = state.shown_hands().len();
+        let stealing = state
+            .rival_effect()
+            .is_some_and(|effect| matches!(effect.stage, arcanum_core::RivalStage::Steal { .. }));
+        self.hands_seen = if stealing {
+            shown
+        } else {
+            self.hands_seen.min(shown)
+        };
+    }
 }
 
 /// Spec #192 (C17, D3) : « Sam, à vous de jouer », et « Voir ma main » (Entrée). Spec #252 (C35,
 /// C36) : dans un combat entre joueurs, `duel` est la vue qui le montre (le résultat pas encore vu
 /// s'il y en a un) : la consigne situe le joueur, le résumé dit ce qui s'est passé depuis son
-/// dernier coup.
+/// dernier coup. `mid_turn` : le joueur a déjà joué dans son tour (spec #206, C63).
 pub(super) fn hand_over_screen(
     view: &PlayerView,
     duel: Option<&PlayerView>,
     player: PlayerId,
+    mid_turn: bool,
     catalog: &Catalog,
 ) -> crate::HandOver {
     let situation = duel.and_then(|seen| {
@@ -119,7 +174,17 @@ pub(super) fn hand_over_screen(
     let situation = situation.or_else(|| {
         crate::screen::cooperative_hand_over(view, player, catalog).map(|hint| (hint, Vec::new()))
     });
-    let (hint, since) = situation.unwrap_or_else(|| (catalog.text("hand_over.hint"), Vec::new()));
+    // Spec #206 (C61) : la carte à défausser pour le sort d'un autre.
+    let situation = situation.or_else(|| {
+        crate::screen::discard_title(view, player, catalog).map(|hint| (hint, Vec::new()))
+    });
+    let (hint, mut since) =
+        situation.unwrap_or_else(|| (catalog.text("hand_over.hint"), Vec::new()));
+    // Spec #206 (C63) : ce que les autres lui ont fait, déjà lu une fois son tour entamé.
+    if !mid_turn && let Some(note) = crate::screen::suffered_note(view, catalog) {
+        since.push(note.title);
+        since.extend(note.lines);
+    }
     crate::HandOver {
         player,
         hero: hero_of(view, player),

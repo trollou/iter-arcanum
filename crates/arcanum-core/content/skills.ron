@@ -1,7 +1,7 @@
-// Les compétences du solo (spec 051), texte dans ../mage-knight/docs/regles/cartes/heros-et-competences.md : dix par héros, la coopérative
-// gardée et la compétitive retirée (Compendium, Skill Tokens S5).
+// Les compétences (specs 051, 058 et #206), texte dans ../mage-knight/docs/regles/cartes/heros-et-competences.md : onze par héros, dont
+// une coopérative (solo, coopération) et une compétitive (parties compétitives ; Compendium, Skill Tokens S5).
 // usage : Turn (une fois par tour), Round (une fois par manche, ou au centre pour une coopérative), Permanent.
-// cooperative : casque blanc (une par héros) ; out_of_combat : « sauf pendant un combat » (icône de la main).
+// cooperative : casque blanc (une par héros) ; competitive : casque noir (une par héros, spec #206) ; out_of_combat : « sauf pendant un combat » (icône de la main).
 // effect : Options([...]) une option au choix ; DayNight([(jour, nuit), ...]) idem, valeur selon le moment de la journée ;
 // Sideways : une carte jouée de côté vaut plus (spec 058, valeurs en Rust) ; Payment : un mana payé autrement
 // (Invocation, Polarisation : proposés dans les paiements) ; Leadership : un bonus porté par
@@ -33,6 +33,10 @@
         hero: Arythea, usage: Round, cooperative: true, out_of_combat: true,
         effect: Options([ThrowWounds(0), ThrowWounds(1), ThrowWounds(2)]),
     ),
+    HealingRitual: (
+        hero: Arythea, usage: Round, competitive: true, out_of_combat: true,
+        effect: Options([ThrowWounds(1), ThrowWounds(2), GiveWound(thrown: 0), GiveWound(thrown: 1)]),
+    ),
     // --- Goldyx ---
     FreezingPower: (hero: Goldyx, usage: Turn, effect: Options([SiegeAttack(1), SiegeIceAttack(1)])),
     PotionMaking: (hero: Goldyx, usage: Round, out_of_combat: true, effect: Options([Heal(2)])),
@@ -44,6 +48,7 @@
     Flight: (hero: Goldyx, usage: Round, effect: Options([Flight(spaces: 1, cost: 0), Flight(spaces: 2, cost: 2)])),
     UniversalPower: (hero: Goldyx, usage: Turn, effect: Sideways),
     SourceOpening: (hero: Goldyx, usage: Round, cooperative: true, effect: Options([SourceOpening])),
+    SourceFreeze: (hero: Goldyx, usage: Round, competitive: true, effect: Options([SourceFreeze])),
     // --- Norowas ---
     DaySharpshooting: (hero: Norowas, usage: Turn, effect: DayNight([(RangedAttack(2), RangedAttack(1))])),
     BrightNegotiation: (hero: Norowas, usage: Turn, effect: DayNight([(Influence(3), Influence(2))])),
@@ -58,6 +63,7 @@
     Leadership: (hero: Norowas, usage: Turn, effect: Leadership),
     BondsOfLoyalty: (hero: Norowas, usage: Permanent, effect: Permanent),
     CalmingTheWeather: (hero: Norowas, usage: Round, cooperative: true, effect: Options([CalmWeather])),
+    PrayerOfWeather: (hero: Norowas, usage: Round, competitive: true, effect: Options([PrayerOfWeather])),
     // --- Tovak ---
     DoubleTime: (hero: Tovak, usage: Turn, effect: DayNight([(Move(2), Move(1))])),
     NightSharpshooting: (hero: Tovak, usage: Turn, effect: DayNight([(RangedAttack(1), RangedAttack(2))])),
@@ -69,4 +75,5 @@
     IDontGiveADamn: (hero: Tovak, usage: Turn, effect: Sideways),
     WhoNeedsMagic: (hero: Tovak, usage: Turn, effect: Sideways),
     ManaOverload: (hero: Tovak, usage: Round, cooperative: true, effect: Options([ManaOverload])),
+    ManaExploit: (hero: Tovak, usage: Round, competitive: true, effect: Options([ManaExploit])),
 }

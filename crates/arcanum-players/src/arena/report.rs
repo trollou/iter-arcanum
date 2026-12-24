@@ -114,6 +114,8 @@ pub struct ConfigSummary {
     pub max_decisions: usize,
     /// Spec #201 : le fichier de paramètres de chaque siège (`--params`), ou `null`.
     pub params: Vec<Option<String>>,
+    /// Spec #206 : avec les compétences et sorts contre les autres joueurs.
+    pub interactions: bool,
 }
 
 /// Le rapport d'une série.
@@ -279,6 +281,7 @@ pub(super) fn build_report(
             games: config.games,
             seed: config.seed,
             max_decisions: config.max_decisions,
+            interactions: config.interactions,
             params: (0..config.seats.len())
                 .map(|index| {
                     config
@@ -317,6 +320,9 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
         if let Some(seat) = seat {
             command += &format!(" --params {}={}", index + 1, seat.path.display());
         }
+    }
+    if config.interactions {
+        command += " --interactions";
     }
     command + &format!(" --seed {} --games 1", config.seed.wrapping_add(game))
 }

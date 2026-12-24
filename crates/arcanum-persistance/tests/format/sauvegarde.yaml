@@ -332,6 +332,11 @@ Effect:
   - SourceOpening
   - CalmWeather
   - ManaOverload
+  - GiveWound:
+      thrown: u8
+  - SourceFreeze
+  - PrayerOfWeather
+  - ManaExploit
   - CancelAttacks: u8
   - ReadyAllUnits
   - SwordDiscard
@@ -391,6 +396,43 @@ EnemyToken:
   enemy: Enemy
   copy: u8
 Event:
+  - WoundGiven:
+      from: PlayerId
+      to: PlayerId
+      source: RivalSource
+      payment: Option<ManaColor>
+  - CrystalLost:
+      by: PlayerId
+      spell: CardId
+      player: PlayerId
+      color: BasicColor
+  - HandRevealed:
+      by: PlayerId
+      player: PlayerId
+      cards: Vec<CardId>
+  - CardDiscardedByOther:
+      by: PlayerId
+      spell: CardId
+      player: PlayerId
+      card: CardId
+  - CardStolen:
+      spell: CardId
+      from: PlayerId
+      to: PlayerId
+      card: CardId
+      gained: CardId
+  - UnitSpentByOther:
+      by: PlayerId
+      spell: CardId
+      owner: PlayerId
+      unit: UnitCard
+  - RivalEffectStarted:
+      effect: RivalEffect
+  - LostCrystalTaken:
+      player: PlayerId
+      color: BasicColor
+  - InteractionDeclined:
+      player: PlayerId
   - CooperativeAssaultProposed:
       initiator: PlayerId
       city: Hex
@@ -1032,6 +1074,26 @@ Resistance:
   - Physical
   - Fire
   - Ice
+RivalEffect:
+  caster: PlayerId
+  spell: CardId
+  stage: RivalStage
+RivalSource:
+  - Skill: Skill
+  - Card: CardId
+RivalStage:
+  - Discards:
+      color: BasicColor
+      victims: Vec<PlayerId>
+      discarded: Vec<(PlayerId, CardId)>
+      steal: bool
+  - Steal:
+      cards: Vec<(PlayerId, CardId)>
+  - LostCrystals:
+      colors: Vec<BasicColor>
+  - Units:
+      max_level: u8
+      opponents: Vec<PlayerId>
 RuinToken:
   - GreenAltar
   - BlueAltar
@@ -1084,6 +1146,7 @@ Scenario:
   player_combat: bool
   team: bool
   cooperative_assault: bool
+  interactions: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed
@@ -1129,6 +1192,7 @@ Skill:
   - Invocation
   - Polarization
   - RitualOfPain
+  - HealingRitual
   - FreezingPower
   - PotionMaking
   - WhiteCrystalCraft
@@ -1139,6 +1203,7 @@ Skill:
   - Flight
   - UniversalPower
   - SourceOpening
+  - SourceFreeze
   - DaySharpshooting
   - BrightNegotiation
   - Inspiration
@@ -1149,6 +1214,7 @@ Skill:
   - Leadership
   - BondsOfLoyalty
   - CalmingTheWeather
+  - PrayerOfWeather
   - DoubleTime
   - NightSharpshooting
   - ColdSwordsmanship
@@ -1159,6 +1225,7 @@ Skill:
   - IDontGiveADamn
   - WhoNeedsMagic
   - ManaOverload
+  - ManaExploit
 SkillMana:
   color: ManaColor
   payment: ManaPayment

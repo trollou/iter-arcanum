@@ -12,6 +12,7 @@ mod dummy;
 mod mana;
 mod map;
 mod progression;
+mod rivals;
 mod sites;
 mod turn;
 mod units;
@@ -24,6 +25,7 @@ use dummy::*;
 use mana::*;
 use map::*;
 use progression::*;
+use rivals::*;
 use sites::*;
 use turn::*;
 use units::*;
@@ -88,6 +90,15 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::CooperativeAssaultTurn { .. }
         | Event::CooperativeAssaultGivenUp { .. }
         | Event::CooperativeAssaultCombatsEnded => cooperative_event(&mut state, event),
+        Event::WoundGiven { .. }
+        | Event::CrystalLost { .. }
+        | Event::HandRevealed { .. }
+        | Event::CardDiscardedByOther { .. }
+        | Event::CardStolen { .. }
+        | Event::UnitSpentByOther { .. }
+        | Event::RivalEffectStarted { .. }
+        | Event::LostCrystalTaken { .. }
+        | Event::InteractionDeclined { .. } => rival_event(&mut state, event),
         Event::DuelStarted { .. }
         | Event::DuelAttended { .. }
         | Event::RoundOrderTokenFlipped { .. }
@@ -353,6 +364,10 @@ fn add_effect_points(p: &mut PlayerState, effect: Effect) {
         | Effect::SourceOpening
         | Effect::CalmWeather
         | Effect::ManaOverload
+        | Effect::GiveWound { .. }
+        | Effect::SourceFreeze
+        | Effect::PrayerOfWeather
+        | Effect::ManaExploit
         | Effect::CancelAttacks(_)
         | Effect::ReadyAllUnits
         | Effect::SwordDiscard

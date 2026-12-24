@@ -54,7 +54,7 @@ fn essai() {
         .ok()
         .and_then(|v| v.parse().ok())
         .unwrap_or(5);
-    let base = ArenaConfig::new(
+    let mut base = ArenaConfig::new(
         arcanum_core::ScenarioId::ALL[0],
         vec![SeatSpec::Level(AiLevel::Random)],
     );
@@ -62,10 +62,24 @@ fn essai() {
         Ok("normal") => AiLevel::Normal,
         _ => AiLevel::Random,
     };
+    // Compétences et sorts contre les autres joueurs (spec #206).
+    base.interactions = std::env::var("INTERACTIONS").is_ok();
+    // `MORCEAU=2/4` : la deuxième de quatre parts des configurations, pour lancer en parallèle.
+    let (part, parts) = std::env::var("MORCEAU").ok().map_or((1, 1), |v| {
+        let (part, parts) = v.split_once('/').unwrap();
+        (
+            part.parse::<usize>().unwrap(),
+            parts.parse::<usize>().unwrap(),
+        )
+    });
+    let mut shown = 0u64;
     let mut bad: BTreeMap<String, usize> = BTreeMap::new();
     let (mut states, mut changed, mut nanos, mut clone_nanos) = (0u64, 0u64, 0u128, 0u128);
     let (mut continued, mut finished, mut steps) = (0u64, 0u64, 0usize);
-    for config in every_configuration(level, &base) {
+    for (index, config) in every_configuration(level, &base).into_iter().enumerate() {
+        if index % parts != part - 1 {
+            continue;
+        }
         let (mut here, mut wrong) = (0u64, 0u64);
         for game in 0..games {
             let game = game_config(&config, game);
@@ -104,6 +118,17 @@ fn essai() {
                         "légales",
                         legal_actions(&a, player) == legal_actions(state, player),
                     );
+                    // Une main montrée (Lecture d'esprit) reste celle de son joueur.
+                    for hand in state.shown_hands() {
+                        let stays = |s: &GameState| {
+                            hand.cards
+                                .iter()
+                                .filter(|c| s.hand(hand.player).contains(c))
+                                .count()
+                        };
+                        shown += 1;
+                        note("main montrée", stays(&a) == stays(state));
+                    }
                     // Aucune fuite : retirer d'un état déjà tiré ou du vrai donne le même état.
                     let direct = redrawn(state, 7);
                     note("fuite", redrawn(&a, 7) == direct);
@@ -138,5 +163,58 @@ fn essai() {
         clone_nanos / u128::from(states)
     );
     println!("{continued} suites jouées, {finished} finies, {steps} coups");
+    println!("{shown} mains montrées vérifiées");
     println!("écarts : {bad:#?}");
+}
+
+/// Places connues : un sort acheté reste sur le deck, une main montrée reste en main, un mélange
+/// fait tout oublier.
+#[test]
+#[ignore = "essai de faisabilité de la spec #302"]
+fn places_connues() {
+    use arcanum_core::{CardId, CommonCard, Event, Offer, apply, new_game};
+    let base = ArenaConfig::new(
+        arcanum_core::ScenarioId::FullConquest,
+        vec![SeatSpec::Level(AiLevel::Random); 2],
+    );
+    let config = game_config(&base, 0);
+    let state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    let me = pending_decision(&state).unwrap().player;
+    let other = PlayerId(1 - me.0);
+    let CommonCard::Deed(spell) = state.offer(Offer::Spells)[0] else {
+        unreachable!()
+    };
+    let bought = apply(
+        state.clone(),
+        &Event::SpellBought {
+            player: me,
+            card: spell,
+            cost: 0,
+        },
+    );
+    let tops = |state: &GameState| -> Vec<CardId> {
+        (0..40)
+            .map(|seed| redrawn(state, seed).deck(me)[0])
+            .collect()
+    };
+    assert!(tops(&bought).iter().all(|&top| top == spell));
+    let order = bought.deck(me).to_vec();
+    let mixed = apply(bought, &Event::DeckReshuffled { player: me, order });
+    assert!(tops(&mixed).iter().any(|&top| top != spell));
+
+    let hand = state.hand(other).to_vec();
+    let hands = |state: &GameState| {
+        (0..40)
+            .filter(|&s| redrawn(state, s).hand(other) == hand)
+            .count()
+    };
+    assert!(hands(&state) < 5);
+    let shown = Event::HandRevealed {
+        by: me,
+        player: other,
+        cards: hand.clone(),
+    };
+    assert_eq!(hands(&apply(state, &shown)), 40);
 }

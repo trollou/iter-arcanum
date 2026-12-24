@@ -9,6 +9,7 @@ mod cooperative;
 mod duel;
 mod mana;
 mod maximal;
+mod rivals;
 mod sites;
 mod skills;
 mod spells;
@@ -23,6 +24,7 @@ pub(crate) use cooperative::*;
 use duel::*;
 pub(super) use mana::*;
 pub(super) use maximal::*;
+pub(super) use rivals::*;
 pub use sites::*;
 pub(super) use skills::*;
 pub use spells::*;
@@ -174,6 +176,10 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
+    // Spec #206 (L12) : la réponse à un sort contre les autres joueurs, rien d'autre.
+    if let Some(effect) = &state.rival_effect {
+        return rival_effect_actions(state, player, effect);
+    }
     // Spec #198 (L4) : le retrait de tactique en attente, rien d'autre.
     if !state.team_removal.is_empty() {
         return state
@@ -334,6 +340,7 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
             actions.extend(unit_actions(state, player));
             // Spec 051 : les compétences, après les unités.
             actions.extend(skill_actions(state, player));
+            actions.extend(frozen_crystal_actions(state, player));
             // Spec 057 : Appel à la gloire, en combat aussi.
             actions.extend(recruit_actions(state, player));
             // Spec 052 : les conversions, après les cartes et les unités.
@@ -360,10 +367,14 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     }
     // Spec 040 : l'interaction est l'action du tour ; restent les cartes et la fin du tour (MKUE
     // p. 6, 6.d).
+    // Spec #206 : le cristal de Source gelée se prend avant la fin du tour ou l'annonce.
+    let frozen = frozen_crystal_actions(state, player);
     if p.interaction.is_some() {
         let mut actions = card_actions(state, player);
         actions.extend(unit_actions(state, player));
         actions.extend(skill_actions(state, player));
+        let may_end = frozen.is_empty();
+        actions.extend(frozen);
         actions.extend(healing_actions(state, player));
         actions.extend(recruit_actions(state, player));
         actions.extend(purchase_actions(state, player));
@@ -373,7 +384,9 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
         actions.extend(long_night_action(p));
         actions.extend(mana_search_actions(state, p));
         actions.extend(meditation_actions(p));
-        actions.extend(end_turn_actions(state, player));
+        if may_end {
+            actions.extend(end_turn_actions(state, player));
+        }
         return actions;
     }
     // Spec #191 (MKUE p. 7, 8.e) : sur la case d'un autre joueur, aucune action du site ni défi.
@@ -388,6 +401,8 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     actions.extend(card_actions(state, player));
     actions.extend(unit_actions(state, player));
     actions.extend(skill_actions(state, player));
+    let may_end = frozen.is_empty();
+    actions.extend(frozen);
     actions.extend(healing_actions(state, player));
     // Spec 057 : Appel à la gloire, hors de toute interaction.
     actions.extend(recruit_actions(state, player));
@@ -442,10 +457,11 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     // ou repartir ; pas de fin du tour.
     match attackable_player(state, player) {
         Some(defender) => actions.push(Action::AttackPlayer { defender }),
-        None => actions.extend(end_turn_actions(state, player)),
+        None if may_end => actions.extend(end_turn_actions(state, player)),
+        None => {}
     }
     // Spec 023 : en dernier, pour que le joueur « premier choix » joue ses cartes avant.
-    if can_announce_end_of_round(state, player) {
+    if may_end && can_announce_end_of_round(state, player) {
         actions.push(Action::AnnounceEndOfRound);
     }
     actions

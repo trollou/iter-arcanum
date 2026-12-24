@@ -6,6 +6,7 @@ use std::collections::BTreeSet;
 use rand::SeedableRng;
 use rand::seq::SliceRandom;
 
+use crate::engine::{cooperative_candidates, holds_a_deed};
 use crate::{
     AiSeat, CardId, CommonCard, CommonDeck, CountrysideOrder, DeedDeck, EnemyColor, Event, GameRng,
     GameState, PlayerId, RuinToken, Seat, SimNode, TileDeck, TileId, TileKind, removed_tiles,
@@ -26,8 +27,16 @@ fn redraw<T: Ord + Copy>(slots: Vec<&mut T>, rng: &mut GameRng) {
 pub(crate) fn determinize(state: &GameState, viewer: PlayerId, seed: u64) -> GameState {
     let mut rng = GameRng::seed_from_u64(seed);
     let rng = &mut rng;
+    // Le livret rend public qu'un partenaire est invitable (MKUE p. 13, 2.d) : le tirage le garde.
+    let deeds: Vec<(PlayerId, bool)> = cooperative_candidates(state, viewer)
+        .into_iter()
+        .map(|id| (id, holds_a_deed(state, id)))
+        .collect();
     let mut state = state.clone();
     redraw_players(&mut state, viewer, rng);
+    for (player, holds) in deeds {
+        keep_hand_kind(&mut state, player, holds, rng);
+    }
     if let Some(dummy) = state.dummy.as_mut() {
         redraw(dummy.deck.iter_mut().collect(), rng);
         redraw(dummy.skills.iter_mut().collect(), rng);
@@ -79,6 +88,36 @@ fn redraw_players(state: &mut GameState, viewer: PlayerId, rng: &mut GameRng) {
         p.deck = DeedDeck::new(deck);
         redraw(p.skill_pile.iter_mut().collect(), rng);
     }
+}
+
+/// Échange des cartes cachées entre la main et le reste, pour que la main contienne une carte autre
+/// qu'une Blessure (`holds`) ou seulement des Blessures.
+fn keep_hand_kind(state: &mut GameState, player: PlayerId, holds: bool, rng: &mut GameRng) {
+    if holds && holds_a_deed(state, player) {
+        return;
+    }
+    let Some(p) = state.player_mut(player) else {
+        return;
+    };
+    let known = &p.known_cards;
+    let mut deck = p.deck.cards().to_vec();
+    let mut outside: Vec<&mut CardId> = deck
+        .iter_mut()
+        .chain(p.tactic.iter_mut().flat_map(|t| t.stored.iter_mut()))
+        .filter(|card| !known.contains(card) && card.card().is_wound() != holds)
+        .collect();
+    outside.shuffle(rng);
+    let mut inside: Vec<&mut CardId> = p
+        .hand
+        .iter_mut()
+        .filter(|card| !known.contains(card) && card.card().is_wound() == holds)
+        .collect();
+    inside.shuffle(rng);
+    let count = if holds { 1 } else { inside.len() };
+    for (hand, other) in inside.into_iter().zip(outside).take(count) {
+        std::mem::swap(hand, other);
+    }
+    p.deck = DeedDeck::new(deck);
 }
 
 /// Les tuiles de la pioche, parmi celles qui ne sont pas posées ; mêmes dos, même nombre de cités.
@@ -145,7 +184,9 @@ fn redraw_enemies(state: &mut GameState, rng: &mut GameRng) {
 pub(crate) fn track_known(state: &mut GameState, event: &Event) {
     let (player, placed): (PlayerId, &[CardId]) = match event {
         Event::CardsPlacedOnDeck { player, order, .. } => (*player, order),
-        Event::CardsReturnedToHand { player, cards } => (*player, cards),
+        Event::CardsReturnedToHand { player, cards }
+        | Event::HandRevealed { player, cards, .. } => (*player, cards),
+        Event::CardStolen { to, gained, .. } => (*to, std::slice::from_ref(gained)),
         Event::SteadyTempoKept { player, card, .. }
         | Event::SpellBought { player, card, .. }
         | Event::AdvancedActionBought { player, card, .. }

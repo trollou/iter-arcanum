@@ -4,16 +4,19 @@
 
 mod support;
 
-use support::scenarios::{assert_sheets_complete, form_screen, french, launch, session_of_log};
+use support::scenarios::{
+    assert_sheets_complete, end_window_and_score_row, form_screen, french, launch, session_of_log,
+};
 
 use arcanum_core::{
     BasicColor, Event, GameConfig, GameEndReason, GameState, Hero, Hex, PlayerId, Scenario,
     ScenarioId, apply, new_game, view,
 };
 use arcanum_i18n::Catalog;
+use arcanum_persistance::scores::{self, Outcome, SCORES_FILE};
 use arcanum_ui::{
-    BoardCamera, Command, GameScreen, NewGameSheet, NewGameStep, ScreenMode, ScreenPhase,
-    board_players, board_screen, game_screen, hex_center,
+    BoardCamera, Command, GameScreen, GameSession, NewGameSheet, NewGameStep, ScreenMode,
+    ScreenPhase, board_players, board_screen, game_screen, hex_center,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -141,11 +144,8 @@ fn shield(player: PlayerId, hex: Hex) -> Event {
     }
 }
 
-// C28 — MKUE p. 19, *Scoring* ; carte de score : l'exemple de C20 (Conquête totale à 3), dans la
-// fenêtre de fin.
-#[test]
-fn final_window_lists_city_points() {
-    let catalog = french();
+/// L'exemple de C20 (Conquête totale à 3), finie sans la dernière cité.
+fn failed_full_conquest() -> GameSession {
     let [blue, red, green] = CITIES;
     let mut events = setup(Scenario::full_conquest(), 3);
     events.extend([
@@ -178,7 +178,14 @@ fn final_window_lists_city_points() {
     events.push(Event::GameEnded {
         reason: GameEndReason::LastRound,
     });
-    let mut session = session_of_log(events, 3);
+    session_of_log(events, 3)
+}
+
+// C28 — MKUE p. 19, *Scoring* ; carte de score : l'exemple de C20, dans la fenêtre de fin.
+#[test]
+fn final_window_lists_city_points() {
+    let catalog = french();
+    let mut session = failed_full_conquest();
     session.run_frame();
     let window = session
         .screen(&catalog)
@@ -231,10 +238,8 @@ fn final_window_lists_city_points() {
     assert_eq!(table.rows[8].cells, totals);
 }
 
-// C28 — MKUE p. 19 : toutes les cités conquises, « Mission accomplie ! » au-dessus du tableau.
-#[test]
-fn final_window_shows_accomplished_mission() {
-    let catalog = french();
+/// Conquête éclair à deux, toutes les cités conquises, chacun Seigneur d'une.
+fn accomplished_blitz() -> GameSession {
     let mut events = setup(Scenario::blitz_conquest(), 2);
     for (hex, leader) in [(CITIES[0], LEA), (CITIES[1], SAM)] {
         events.extend([
@@ -250,7 +255,14 @@ fn final_window_shows_accomplished_mission() {
     events.push(Event::GameEnded {
         reason: GameEndReason::AllCitiesConquered,
     });
-    let mut session = session_of_log(events, 2);
+    session_of_log(events, 2)
+}
+
+// C28 — MKUE p. 19 : toutes les cités conquises, « Mission accomplie ! » au-dessus du tableau.
+#[test]
+fn final_window_shows_accomplished_mission() {
+    let catalog = french();
+    let mut session = accomplished_blitz();
     session.run_frame();
     let window = session
         .screen(&catalog)
@@ -272,6 +284,82 @@ fn final_window_shows_accomplished_mission() {
         "{:?}",
         cities.cells
     );
+}
+
+// Spec #307, C3 — MKUE p. 19 : une conquête compétitive inscrit son issue ; Première
+// reconnaissance à plusieurs n'en a pas.
+#[test]
+fn competitive_conquest_has_outcome() {
+    let recorded = |session: GameSession| {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let mut session = session.with_scores_dir(Some(dir.path().to_path_buf()));
+        session.run_frame();
+        scores::load(&dir.path().join(SCORES_FILE))
+            .expect("fichier des scores")
+            .games
+            .remove(0)
+            .outcome
+    };
+    assert_eq!(recorded(accomplished_blitz()), Some(Outcome::Accomplished));
+    assert_eq!(recorded(failed_full_conquest()), Some(Outcome::Failed));
+    let mut events = setup(Scenario::first_reconnaissance(), 2);
+    events.push(Event::GameEnded {
+        reason: GameEndReason::LastRound,
+    });
+    assert_eq!(recorded(session_of_log(events, 2)), None);
+}
+
+// Spec #307, C10 — MKUE p. 15, p. 19 : le détail d'une partie compétitive a les points, les titres
+// et les totaux de sa fenêtre de fin.
+#[test]
+fn competitive_detail_matches_end_window() {
+    let catalog = french();
+    let (end, row) = end_window_and_score_row(failed_full_conquest(), &catalog);
+    let table = end.table.expect("tableau à plusieurs");
+    let detail = row.detail.expect("ligne dépliée");
+    let names: Vec<String> = detail
+        .columns
+        .iter()
+        .map(|column| format!("{} ({})", column.name, column.subtitle))
+        .collect();
+    assert_eq!(names, table.columns);
+    let (cities, achievements) = detail.rows.split_last().expect("des lignes");
+    assert_eq!(achievements.len(), 7);
+    for (row, end) in achievements.iter().zip(&table.rows) {
+        assert_eq!(row.label, end.label);
+        let cells: Vec<String> = row
+            .cells
+            .iter()
+            .map(|cell| match &cell.title {
+                Some(title) => format!("{} ({title})", cell.points),
+                None => cell.points.clone(),
+            })
+            .collect();
+        assert_eq!(cells, end.cells, "{}", row.label);
+    }
+    assert_eq!(cities.label, table.rows[7].label);
+    let cities: Vec<(&str, Option<&str>, Option<&str>)> = cities
+        .cells
+        .iter()
+        .map(|cell| {
+            (
+                cell.points.as_str(),
+                cell.title.as_deref(),
+                cell.note.as_deref(),
+            )
+        })
+        .collect();
+    // Les valeurs de `final_window_lists_city_points`.
+    assert_eq!(
+        cities,
+        [
+            ("14", Some("titre +5"), Some("Seigneur 2 · contributeur 0")),
+            ("4", None, Some("Seigneur 0 · contributeur 1")),
+            ("0", None, Some("Seigneur 0 · contributeur 0")),
+        ]
+    );
+    assert_eq!(detail.total_label, table.rows[8].label);
+    assert_eq!(detail.totals, table.rows[8].cells);
 }
 
 // --- Panneau et bandeaux (C29, C30) ---
