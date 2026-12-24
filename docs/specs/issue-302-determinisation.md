@@ -1,83 +1,162 @@
 # #302 — Déterminisation : un état plausible depuis la vue du joueur
 
-- Statut : brouillon (rédaction en pause depuis le 2026-12-23 : les issues restantes de la v0.6.0 passent avant)
+- Statut : à valider
 - Issue : #302 (Epic #301, milestone v0.7.0)
-- Dépend de : spec #201 (simulateur scellé, ADR 0011), #299 (arène), #191 (vue à plusieurs), 060 (Provisions)
-- Livret : MKUE p. 3 (piles, pioches, main), p. 4 (2.c à 2.g), p. 5 (*"Gain" Effects* 3, *Reverting*)
-- Crates touchées : arcanum-core ; arcanum-players (tests)
+- Dépend de : spec #201 (simulateur scellé, ADR 0011), #299 (arène), #191 (vue à plusieurs), #197 (assaut coopératif), #206 (main montrée), 060 (Provisions)
+- Livret : MKUE p. 3 (pioches, piles, main), p. 4 (2.c à 2.g), p. 5 (*"Gain" Effects* 3, *Reverting*), p. 13 (2.d), p. 15 (décompte)
+- Crates touchées : arcanum-core ; arcanum-players (joueur heuristique, tests)
 - Maquette : branche `maquette/302-determinisation`
 - Sans objet : Actions et événements, Libellés, Interface, Raccourcis clavier
 
 ## Objectif
 
 Donner à un joueur automatique des états de partie complets et plausibles : ce qu'il voit y est exact, tout ce qu'il ne voit
-pas y est tiré au hasard parmi ce qui reste possible. L'ISMCTS (#303) y simulera au-delà du premier point de non-retour,
-sans triche. Le joueur humain ne voit aucun changement, au décompte de C9 près.
+pas y est tiré au hasard parmi ce qui reste possible. L'ISMCTS (#303) y simulera au-delà du premier point de non-retour, sans
+triche. Le joueur humain ne voit aucun changement, à une correction du décompte près (C10).
 
-## Solution envisagée
+## Règles
 
-Le moteur part de sa copie scellée de l'état (`SimNode`, ADR 0011) et **remélange entre elles les choses cachées**, au lieu de
-reconstruire un `GameState` champ par champ depuis `PlayerView`. Chaque réserve est triée avant son tirage : le résultat ne
-dépend que de l'ensemble des objets possibles et des places, jamais de l'ordre vrai. L'état rendu ne contient plus de secret,
-donc un joueur peut le recevoir (`SimNode::determinize(graine)`). Cet écart à la lettre de l'issue est la question Q1.
+- **Ce qui est caché** (MKUE p. 3 ; p. 4, 2.c à 2.g) : main des autres, ordre des decks, pioches, piles de jetons, tuiles non
+  posées, jetons face cachée. Les défausses sont consultables (Compendium, *Miscellaneous* S2) : le contenu d'un deck, main
+  comprise pour les autres, se déduit donc des cartes visibles.
+- **Pioches communes** (Compendium, *Miscellaneous* S18) : jamais remélangées. Une carte remise dessous y garde sa place.
+- **Carte gagnée** (MKUE p. 5, *"Gain" Effects* 3) : posée devant tous, sa place est connue de tous.
+- **Provisions** (spec 060, Q4) : les cartes sous la tactique ne sont connues de personne, leur propriétaire compris.
+- **Héros invitable** (MKUE p. 13, 2.d) : pouvoir l'inviter apprend au joueur actif qu'il a en main une carte autre qu'une Blessure ;
+  ne pas le pouvoir, toutes les autres conditions remplies, lui apprend qu'il n'en a pas. Le tirage garde ce fait (C9).
+- **Décompte** (MKUE p. 15) : il porte sur toutes les cartes du joueur, celles sous Provisions comprises.
+
+## Modèle
+
+Deux termes nouveaux au glossaire : **déterminisation** et **place connue**.
+
+**Le tirage.** Le moteur part de sa copie scellée (`SimNode`, ADR 0011) et **remélange entre elles les choses cachées**, au lieu de
+reconstruire un `GameState` depuis `PlayerView` (Q1). Chaque réserve est triée avant son tirage : le résultat ne dépend que de
+l'ensemble des objets et des places, jamais de l'ordre vrai. L'état rendu ne contient plus de secret, donc un joueur peut le recevoir :
+`SimNode::determinize(graine) -> GameState`. La graine vient du joueur, jamais du générateur de la partie.
 
 | Caché | Tiré parmi |
 |---|---|
-| Deck du joueur, ses cartes sous Provisions | ses cartes non visibles |
-| Main, deck et Provisions d'un autre joueur | ses cartes non visibles, main et deck confondus |
+| Deck du joueur, ses cartes sous Provisions | ses cartes non visibles, deck et Provisions confondus |
+| Main, deck et Provisions d'un autre joueur | ses cartes non visibles, les trois confondus |
 | Deck et compétences du fantôme, piles de compétences | leur contenu, ordre seul |
 | Pioches communes | leur contenu, ordre seul |
-| Pioche de tuiles | tuiles ni posées ni connues ; mêmes dos, même nombre de cités ; l'ordre par numéro de la Première reconnaissance est public et ne bouge pas |
+| Pioche de tuiles | tuiles ni posées ni connues, écartées comprises ; mêmes dos, même nombre de cités. L'ordre par numéro de la Première reconnaissance est public et ne bouge pas |
 | Piles d'ennemis et défenseurs face cachée | jetons de même couleur, pile et cases confondues ; les jetons déjà répartis d'un assaut coopératif sont publics |
 | Pile de ruines et ruines face cachée | ces jetons, confondus |
 | Graine des sièges automatiques | remise à 0 |
 
-**Places connues.** Une carte posée devant tous dans un endroit caché garde sa place : carte gagnée sur le deck, Temporisation,
-Méditation, carte ou Blessure prise en main devant tous, carte remise sous sa pioche commune. L'état suit ces cartes par
-`apply` ; un mélange qui les contient les oublie. Le journal étant rejoué au chargement, le format de sauvegarde ne devrait
-pas changer (à vérifier).
+**Places connues** (Q2). Deux données nouvelles dans l'état, tenues par `apply` : les cartes de chaque joueur, et celles des pioches
+communes, dont la place cachée est connue de tous.
 
-## Comportements envisagés
+- Retenues : carte gagnée sur le deck ou en main, Blessure prise en main ou donnée par un adversaire, carte reprise en main devant tous,
+  Temporisation, Méditation, main montrée et carte volée par Lecture d'esprit, carte remise sous sa pioche commune.
+- Oubliées : cartes d'un mélange du deck ou de la Longue Nuit ; toutes celles du joueur quand il cherche une carte dans son deck ou y mélange des cartes.
+- Une carte qui passe du deck à la main reste connue : chacun sait que la carte du dessus vient d'être piochée.
+- Une Blessure donnée peut ne pas être posée : la place est retenue là où `apply` pose la carte, jamais déduite après coup de sa place
+  réelle, ce qui serait une fuite.
 
-À détailler et à nommer à la reprise.
+**Essai de faisabilité.** Sur la maquette : `crates/arcanum-players/tests/essai_determinisation.rs` (commande en tête), un tirage à chaque
+décision, les 16 configurations de l'arène, C1, C2 et C7 vérifiés à chaque fois.
 
-- **C1** — La vue et les actions légales du joueur sont les mêmes dans l'état tiré et dans le vrai.
-- **C2** — Aucune fuite : retirer avec la graine g depuis un état déjà tiré, ou depuis le vrai, donne le même état.
-- **C3** — Même graine, même état ; sur plusieurs graines, chaque possibilité sort.
-- **C4** — Une ligne du tableau, un test : rien ne se perd ni ne se double.
-- **C5** — Une carte à place connue ne bouge pas ; après un mélange, elle est tirée comme les autres.
-- **C6** — Une partie se joue jusqu'à sa fin depuis un état tiré, dans tous les scénarios.
-- **C7** — Tout champ nouveau de l'état doit être classé visible ou caché, sinon le code ne compile pas.
-- **C8** — `PlayerView::deck_cards` contient aussi les cartes sous Provisions. Aujourd'hui, leur absence permet de les déduire,
-  alors que personne ne les connaît (spec 060, Q4).
-- **C9** — `final_score` compte les cartes sous Provisions. Aujourd'hui, elles manquent au décompte provisoire et à celui d'une
-  partie finie en cours de manche. À vérifier aussi : la carte écartée par Distorsion temporelle.
-- **C10** — Les places connues ne comptent pas dans `SimNode::same_state` : Facile et Normal gardent leurs doublons.
+| Joueur | Parties | États tirés | Écarts | Suites jouées jusqu'à la fin |
+|---|---|---|---|---|
+| Aléatoire, sans interactions | 80 | 35 779 | 0 | 403 sur 404 |
+| Aléatoire, avec interactions | 128 | 52 785 | 0 | 600 sur 601 |
+| Normal, avec interactions | 16 | 7 838 | 0 | 90 sur 90 |
+| Normal, coopérations seules | 20 | 11 134 | 0 | 124 sur 124 |
 
-## Essai de faisabilité
+- Les deux suites non finies ont atteint le plafond de 5 000 coups au hasard, sans erreur.
+- L'essai a d'abord trouvé des écarts, tous corrigés : décompte (C10) et héros invitable (C9, vu seulement avec Normal).
+- Coût en release, un seul essai à la fois : 18 à 19 µs par tirage, dont 5 µs de copie de l'état.
+- Aucune main montrée ne s'est présentée : C5 la couvre par un état posé.
+- La maquette apporte `determinize.rs`, le suivi des places connues, C8 à C11 et l'essai lui-même, à reprendre après les tests rouges.
 
-`crates/arcanum-players/tests/essai_determinisation.rs` de la maquette (commande en tête), avec `determinize.rs` à reprendre.
+## Comportements attendus
 
-- Joueur aléatoire, 16 configurations de l'arène, 5 parties chacune, un tirage par décision : 35 779 états, aucun écart pour C1
-  (une fois C8 et C9 corrigés ; 123 écarts de décompte avant C9) ni pour C2.
-- C6 : 404 suites jouées au hasard, sans erreur ; 403 finies, une arrêtée au plafond de 5 000 coups.
-- Coût en release : 16 µs par tirage, dont 4 µs de copie de l'état.
-- Niveau Normal, une partie par configuration : essai coupé à 5 minutes, 10 configurations sur 16 vues, 4 525 états sans écart.
-- Tests existants : les 3 245 restent verts sur la maquette, C8 et C9 compris.
-- L'essai a lancé `simulate`, qui n'engage pas les combats forcés comme le fait la boucle de partie : à voir avec #303.
+Tests dans `crates/arcanum-core/tests/determinisation.rs`, sauf mention contraire.
+
+- **C1** — Étant donné une partie en cours, quand le moteur tire un état pour le joueur qui décide, alors sa vue et ses actions légales y
+  sont les mêmes que dans la vraie partie (`drawn_state_looks_the_same_to_the_player`).
+- **C2** — Aucune fuite : deux états qui ne diffèrent que par le caché donnent le même état tiré à graine égale ; en particulier, tirer avec
+  la graine b depuis un état déjà tiré avec a revient à tirer avec b depuis le vrai (`draw_does_not_depend_on_the_hidden_truth`).
+- **C3** — Même graine, même état ; sur 200 graines, chaque carte du deck passe au moins une fois au-dessus
+  (`same_seed_same_draw`, `every_card_can_come_on_top`).
+- **C4** — Une ligne du tableau, un test : ce qui est caché change d'une graine à l'autre, rien ne se perd ni ne se double, et ce qui est
+  public (tailles, dos, nombre de cités, couleurs, parts d'un assaut, ordre des tuiles de la Première reconnaissance) ne bouge pas
+  (`redraws_own_deck`, `redraws_rival_hand_and_deck`, `redraws_dummy`, `redraws_common_decks`, `redraws_tiles`, `redraws_enemies`,
+  `redraws_ruins`, `resets_ai_seeds`).
+- **C5** — Une carte à place connue ne bouge pas : sort acheté sur le deck, Blessure prise en main par un adversaire, main montrée par Lecture
+  d'esprit, carte remise sous sa pioche. Un cas par événement cité au Modèle (`known_cards_stay_in_place`) — MKUE p. 5, *"Gain" Effects* 3.
+- **C6** — Après un mélange de son deck, une carte connue est tirée comme les autres (`shuffle_forgets_known_cards`).
+- **C7** — Une partie se joue jusqu'à sa fin depuis un état tiré, par des joueurs aléatoires, sans erreur, dans chaque scénario
+  (`drawn_game_can_be_finished`, arcanum-players, `tests/determinisation.rs`).
+- **C8** — `PlayerView::deck_cards` contient aussi les cartes sous Provisions, triées avec les autres ; `deck_size` reste la taille du deck. Aujourd'hui,
+  leur absence permet à l'ordinateur de les déduire (`deck_cards_hide_the_stored_ones`). Le joueur heuristique lit `deck_size` pour savoir si son deck
+  est vide et compter ses tours : il reprend toujours ses cartes de Provisions quand le deck est vide (`tactic_effect_rules`) — spec 060, Q4.
+- **C9** — Coopération, Léa peut proposer un assaut à Sam, dont la main et le deck contiennent des Blessures : dans chaque état tiré, Sam a en main une
+  carte autre qu'une Blessure et reste invitable. S'il n'a que des Blessures en main, il n'est invitable dans aucun
+  (`drawn_partner_stays_invitable`, `drawn_partner_stays_uninvitable`) — MKUE p. 13, 2.d.
+- **C10** — `final_score` compte les cartes sous Provisions et la carte écartée par Distorsion temporelle. Aujourd'hui, elles manquent au décompte
+  provisoire et à celui d'une partie finie en cours de manche (`score_counts_stored_and_set_aside_cards`) — MKUE p. 15.
+- **C11** — Deux nœuds du simulateur qui ne diffèrent que par les places connues restent le même état (`SimNode::same_state`) : Facile et Normal gardent leurs
+  doublons (`known_cards_do_not_split_duplicates`, `tests/simulateur.rs`).
+- **C12** — Une Blessure donnée à un joueur que son paiement a déjà puni ne pose rien, et aucune place n'est retenue
+  (`wound_not_given_is_not_known`) — spec #206.
+
+Par construction, sans test : le tirage décompose `GameState` et `PlayerState` sans `..`, donc un champ ajouté plus tard ne compile qu'une fois
+classé visible ou caché.
+
+### Critères mesurés
+
+- **A1** — L'essai repris en test `#[ignore]` : 16 configurations, interactions permises, 5 parties avec le joueur aléatoire et 1 avec Normal,
+  graines à partir de 0 : aucun écart sur C1 et C2, aucune erreur dans une suite jouée.
+- **A2** — Un tirage coûte moins de 50 µs en moyenne en release, sur ces mêmes parties.
+- **A3** — Normal ne perd pas en force avec C8 : Conquête en solitaire, 100 parties, mêmes graines avant et après ; Gloire moyenne à 3 points près (deux
+  fois l'erreur entre deux séries), et cités prises pas moins nombreuses à l'erreur près.
+
+### Tests existants modifiés
+
+- `tactic_effect_rules` (`crates/arcanum-players/tests/heuristique.rs`) : son « deck vide » vide `deck_cards` ; il met aussi `deck_size` à 0 (C8).
+
+## Cas limites et refus
+
+- **L1** — Réserve d'une seule carte ou vide : rendue telle quelle.
+- **L2** — Aucune décision en attente (partie finie) : pas de simulateur, donc pas de tirage, comme aujourd'hui (`Simulator::new`).
+- **L3** — Décision hors du tour du joueur (Blessures à répartir, réponse à un assaut) : le tirage se fait pour celui qui décide.
+- **L4** — Le tirage ne déduit rien des choix passés ni des invitations possibles aux tours précédents : il est uniforme, sauf le fait gardé par C9.
+
+## Interactions avec l'existant
+
+| Point | Question | Cas |
+|---|---|---|
+| Nombre de joueurs | Solo, à plusieurs et coopération : main des autres, fantôme, assaut en cours | C4, C7, C9 |
+| Ordinateur | Facile et Normal n'utilisent pas le tirage ; seule leur lecture du deck change | C8, C11, A3 |
+| Retour en arrière | Les places connues se recalculent en rejouant le journal, comme le reste de l'état | — |
+| Sauvegarde | Format inchangé : seul le journal est enregistré, l'état est rejoué au chargement | — |
+| Temps de calcul | Copie de l'état un peu plus grosse ; tirage seulement à la demande | A2 |
+
+Non concernés : tutoriel et explications.
+
+## Information cachée
+
+La vue ne gagne aucun champ ; `deck_cards` en dit moins qu'avant (C8). C2 est le cas « deux états identiques sauf l'information cachée » pour tout le
+caché à la fois. L'ADR 0011 est complété : un joueur peut recevoir un `GameState`, mais seulement tiré.
 
 ## Hors périmètre
 
-- Déduire la main d'un adversaire de ses choix : tirage uniforme. Recherche, budget de temps et niveaux : #303.
+- Recherche, budget de temps, niveaux Difficile et Expert : #303. `simulate` n'engage pas les combats forcés comme la boucle de partie : à traiter
+  avec #303, qui jouera sur ces états.
+- Déduire la main d'un adversaire de ses choix.
 
 ## Questions ouvertes
 
-- **Q1** — Partir de la copie scellée du moteur plutôt que de `PlayerView` ? Recommandé : C2 prouve l'absence de fuite et la vue
-  n'a pas à porter tout l'état.
-- **Q2** — Suivre les places connues, ou les oublier ? Recommandé : les suivre ; sinon l'ordinateur oublierait le sort qu'il
-  vient de poser sur son deck.
+- **Q1** — Partir de la copie scellée du moteur plutôt que de `PlayerView`, comme l'écrit l'issue ? Recommandé : oui. C2 prouve l'absence de
+  fuite, et la vue n'a pas à porter tout l'état.
+- **Q2** — Suivre les places connues, ou les oublier ? Recommandé : les suivre ; sinon l'ordinateur oublierait le sort qu'il vient de poser sur son
+  deck, et la main qu'on lui a montrée.
+- **Q3** — Corriger ici les deux défauts trouvés sur les cartes sous Provisions (C8 et C10) ? Recommandé : oui, C1 en dépend.
 
-## Reste à faire pour la rédaction
+## Décisions
 
-- Compléter selon le gabarit : règles, critères mesurés, tests existants modifiés, interactions, information cachée.
-- Glossaire, index par notion et complément à l'ADR 0011.
+Aucune pour l'instant.
