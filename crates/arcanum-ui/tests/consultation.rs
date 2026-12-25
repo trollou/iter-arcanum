@@ -81,17 +81,63 @@ fn pass_turn(session: &mut GameSession) {
     play_first(session, |action| matches!(action, Action::EndTurn { .. }));
 }
 
-// Spec #192, C17 : sa propre défausse ne s'ouvre pas sous le bandeau de passage.
+/// Une commande de jeu qui ouvrirait un choix : bloquée, les boutons du Menu ne changent pas.
+#[track_caller]
+fn assert_game_command_blocked(session: &mut GameSession) {
+    let before = session.controls(&french());
+    session.command(Command::OpenManaSearch);
+    assert_eq!(session.controls(&french()), before);
+}
+
+// Spec #192, C17 : aucun choix de jeu sous le bandeau de passage.
 #[test]
-fn hand_over_blocks_the_own_discard() {
+fn hand_over_blocks_game_commands() {
+    let mut session = prepared("conquete-cite-partagee");
+    assert!(session.hand_over().is_some());
+    assert_game_command_blocked(&mut session);
+}
+
+// Spec #192, C17 ; issue #386 : la défausse du joueur qui arrive s'ouvre (D), sa main reste cachée.
+#[test]
+fn hand_over_opens_the_own_discard() {
     let mut session = prepared("conquete-cite-partagee");
     let player = session.hand_over().expect("le bandeau");
     pass_turn(&mut session);
     pass_turn(&mut session);
     assert_eq!(session.hand_over(), Some(player));
     assert!(!session.view().discard.is_empty());
-    session.command(Command::OpenDiscard);
+    session.shortcut(Shortcut::Discard);
+    assert!(session.discard_window(&french()).is_some());
+    assert!(session.screen(&french()).hand.is_empty());
+    session.shortcut(Shortcut::Discard);
     assert!(session.discard_window(&french()).is_none());
+}
+
+/// O ouvre puis ferme la fenêtre Offres.
+#[track_caller]
+fn assert_o_toggles_the_offers(session: &mut GameSession) {
+    session.shortcut(Shortcut::Offers);
+    assert!(session.offers_window(&french()).is_some());
+    session.shortcut(Shortcut::Offers);
+    assert!(session.offers_window(&french()).is_none());
+}
+
+// Spec #192, C17 ; issue #386.
+#[test]
+fn hand_over_toggles_the_offers_with_o() {
+    let mut session = prepared("conquete-cite-partagee");
+    assert!(session.hand_over().is_some());
+    assert_o_toggles_the_offers(&mut session);
+}
+
+// Spec #313, C10 ; issue #386.
+#[test]
+fn ai_pause_toggles_the_offers_with_o() {
+    let mut session = prepared("ordinateur-solo");
+    pass_turn(&mut session);
+    until_ai_pause(&mut session);
+    assert_o_toggles_the_offers(&mut session);
+    assert_game_command_blocked(&mut session);
 }
 
 // Spec #192, C17 ; issue #386 : « Offres… » s'ouvre et se ferme sous le bandeau de passage.

@@ -196,6 +196,7 @@ mod tests {
                 Command::ClosePreviousTurn,
                 Command::OpenOffers,
                 Command::CloseOffers,
+                Command::OpenDiscard,
                 Command::OpenDummyDiscard,
                 Command::RevealHand,
             ]
