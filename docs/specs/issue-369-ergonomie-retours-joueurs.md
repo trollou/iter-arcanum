@@ -1,6 +1,6 @@
 # #369 — Ergonomie : dernier tour, points à générer, validation des choix
 
-- Statut : validée (Mathieu, 2026-12-25)
+- Statut : implémentée (PR #370), validée (Mathieu, 2026-12-25)
 - Issue : #369 (milestone v0.7.0)
 - Dépend de : spec #277 (combat), spec #20 (fenêtres de choix), spec 060 (tactiques), spec #198 (fantôme à plusieurs),
   spec #192 (annonce nommée), spec 074 (barre de menu) ; toutes implémentées
@@ -78,7 +78,7 @@ Départ : bac à sable, partie `combat-deux-ennemis`, Rôdeurs (armure 3, attaqu
 
 - **C8** — Phase de parade : la carte des Rôdeurs a pour valeur à atteindre « À parer : 4 » avec l'icône de parade, celle des
   Creuseurs « À parer : 3 ». Chevaucheurs de loups (attaque 3, vifs) : « À parer : 6 ([[swift]], 2 × 3) ». Un ennemi paré,
-  vaincu, ou qui n'attaque pas n'en a pas. (`block_goal_on_each_attacker`) — MKUE p. 9, *Block Phase*
+  vaincu, qui n'attaque pas, ou dont la parade a échoué n'en a pas. (`block_goal_on_each_attacker`) — MKUE p. 9, *Block Phase*
 - **C9** — Phases à distance et d'attaque : « À vaincre : 3 » sur chaque ennemi qu'une attaque de la phase peut viser
   (`Combat::attack_targets`), avec l'icône de la phase, l'armure étant celle qui compte (réduite par Bouclier de glace :
   « À vaincre : 1 »). Rien en phase des dégâts. (`attack_goal_on_each_target`) — MKUE p. 10, *Attack Phase*
@@ -238,3 +238,11 @@ Aucune.
 - **D3** (Mathieu, 2026-12-25) — « Encadrer puis valider » vaut aussi pour les fenêtres de récompense. Les deux autres
   fenêtres du même type, l'effet « gagner » et Préparation, suivent (confirmé à la validation). Cas : C19.
 - **D4** (Mathieu, 2026-12-25) — Une seule spec pour les trois retours.
+
+Précisions de l'implémentation (2026-12-25) :
+
+- **Une seule fenêtre de choix à la fois**, dans l'ordre des actions légales (artefact, sort, niveau pair, action avancée, unité,
+  effet « gagner », Préparation) : écran, touches et encadré lisent la même fonction (`open_choice`).
+- **Unité à renvoyer** (C20) : pendant ce choix, encadrer une autre unité le quitte.
+- **Barre de menu pendant la pause d'un ordinateur ou le bandeau de passage** : L3 ne porte que sur le bandeau ; la barre dit déjà
+  « (dernier tour) » pour le joueur qui va jouer.

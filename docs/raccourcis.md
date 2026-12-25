@@ -45,15 +45,14 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Échap | Annuler le choix de la carte d'un effet « gagner » (Entraînement, Don pour la magie renforcé, Livre de sagesse) | Fenêtre de choix d'un effet « gagner » ouverte | [#20](specs/issue-20-obtention-des-cartes.md) |
 | D | Ouvrir ou fermer la fenêtre de la défausse | Partie, hors mode choix, défausse non vide | [073](specs/073-panneaux.md) |
 | Échap | Fermer la fenêtre de la défausse (avant la fenêtre Offres) | Fenêtre de la défausse ouverte | [073](specs/073-panneaux.md) |
-| 1, 2, 3 | Prendre la carte en 1re, 2e, 3e place | Fenêtre du niveau pair, une compétence encadrée (prend aussi la compétence) ; fenêtre de choix d'une récompense ou d'un effet « gagner » | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
+| 1 à 9 | Encadrer la carte de cette place (sans effet sur une carte refusée ou une place vide) | Fenêtre du niveau pair, une compétence encadrée ; fenêtre de choix d'une récompense (artefact, sort, action avancée, unité), d'un effet « gagner » ou de Préparation ; les récompenses dans l'ordre où elles se présentent, jamais deux à la fois | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md), [#369](specs/issue-369-ergonomie-retours-joueurs.md) |
+| Entrée | « Valider » : prendre la carte encadrée, avec la compétence au niveau pair (sans jeton de commandement libre pour une unité : choisir l'unité à renvoyer) | Mêmes fenêtres, une carte encadrée | [#369](specs/issue-369-ergonomie-retours-joueurs.md) |
 | 1 à 6 | Encadrer la tactique de ce numéro (sans effet sur une place vide) ; les autres touches de jeu n'agissent pas | Fenêtre du choix de la tactique ouverte | [060](specs/060-tactiques.md) |
-| Entrée | Prendre la tactique encadrée | Fenêtre du choix de la tactique ouverte, une tactique encadrée | [060](specs/060-tactiques.md) |
+| Entrée | « Valider » : prendre la tactique encadrée | Fenêtre du choix de la tactique ouverte, une tactique encadrée | [060](specs/060-tactiques.md), [#369](specs/issue-369-ergonomie-retours-joueurs.md) |
 | Échap | Annuler le choix des dés d'Appel du mana ou des cartes de Méditation nocturne | Partie, en mode choix des dés ou des cartes d'une tactique | [060](specs/060-tactiques.md) |
 | I | Interagir avec les habitants | Partie, quand le bouton est actif, hors mode choix | [040](specs/040-interaction-et-reputation.md) |
 | Échap | Quitter le menu du site (recrutement, soins, achats), comme le bouton bulle : l'interaction est reprise si rien n'y a été fait, sinon le menu se replie ; sans effet sur un menu déjà replié | Partie, menu du site ouvert, hors mode choix, après les fenêtres ouvertes par-dessus | [075](specs/075-plateau-isometrique.md), issue #367 |
-| 1, 2, 3 | Prendre le 1er, le 2e, le 3e artefact tiré (trois pour deux artefacts gagnés aux ruines, spec 045) | Choix d'artefact en attente (avant celui d'une action avancée) | [041](specs/041-villages-et-monasteres.md), [045](specs/045-ruines.md) |
 | Échap | Annuler l'incendie du monastère | Partie, en confirmation de l'incendie | [041](specs/041-villages-et-monasteres.md) |
-| 1, 2, 3 | Prendre le 1er, 2e, 3e sort de l'offre | Choix du sort de la récompense (après celui d'un artefact, avant celui d'une action avancée) | [043](specs/043-sites-fortifies.md) |
 | Échap | Annuler le choix du mana d'un sort acheté | Partie, en choix du mana de l'achat | [043](specs/043-sites-fortifies.md) |
 | E | Entrer dans le site d'aventure (ouvre la confirmation) | Partie, quand le bouton est actif, hors mode choix | [044](specs/044-sites-d-aventure.md) |
 | Échap | Annuler l'entrée dans le site d'aventure | Partie, en confirmation de l'entrée | [044](specs/044-sites-d-aventure.md) |
@@ -61,7 +60,6 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | E | Faire une offrande à l'autel (ouvre la fenêtre des paiements), comme « Entrer dans » | Partie, sur un autel, bouton actif, hors mode choix | [045](specs/045-ruines.md) |
 | 1 à 9 | Choisir le paiement de l'offrande | Fenêtre de l'offrande | [045](specs/045-ruines.md) |
 | Échap | Fermer la fenêtre de l'offrande | Fenêtre de l'offrande | [045](specs/045-ruines.md) |
-| 1, 2, 3 | Prendre la 1re, 2e, 3e unité de l'offre (sans jeton libre : choisir l'unité à renvoyer) | Choix de l'unité de récompense (après tous les autres choix de la fin du tour) | [045](specs/045-ruines.md) |
 | Échap | Revenir du choix de l'unité à renvoyer au choix de l'unité de récompense | Choix de l'unité à renvoyer pour une récompense | [045](specs/045-ruines.md) |
 | Entrée, Espace | « Voir ma main » du bandeau de passage ; pendant le bandeau, seules les touches du Menu (Ctrl+S, Ctrl+O, Ctrl+Q, F11, Ctrl+,) et du plateau agissent | Partie à plusieurs, bandeau de passage affiché | [#192](specs/issue-192-ecran-partage.md) |
 | Espace | « Accélérer » : le reste du tour de l'ordinateur se joue sans animation ; jamais en même temps que « Voir ma main » | Partie, tour d'un ordinateur, hors bandeau de passage | [#200](specs/issue-200-sieges-ia.md) |

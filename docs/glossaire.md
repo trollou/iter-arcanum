@@ -504,7 +504,7 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre ») peut s'y ajouter. |
+| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre », « Recruter »…) peut s'y ajouter. |
 | Fenêtre de choix | `CardChoiceWindow` (UI) | Fenêtre qui ne montre que les cartes à prendre maintenant, en cartes hors zone : artefact, sort, action avancée ou unité d'une récompense, carte d'un effet « gagner ». |
 | Fenêtre du niveau pair | `LevelChoiceWindow` (UI) | Fenêtre d'un niveau pair : compétences proposées, puis actions avancées de l'offre ; la compétence encadrée dit quelles cartes se prennent. |
 

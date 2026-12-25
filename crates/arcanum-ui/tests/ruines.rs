@@ -751,6 +751,15 @@ fn validating_a_unit_without_token_asks_for_a_disband() {
     session.shortcut(Shortcut::Cancel);
     assert!(session.screen(&catalog).disband_prompt.is_none());
     assert!(session.screen(&catalog).unit_reward.is_some());
+    // Encadrer une autre unité quitte aussi le choix du renvoi, commencé pour la première.
+    session.command(Command::ChooseDisband(offer[0]));
+    session.shortcut(Shortcut::Take(2));
+    let screen = session.screen(&catalog);
+    assert!(screen.disband_prompt.is_none());
+    assert_eq!(
+        framed_places(&screen.unit_reward.expect("ouverte").cards),
+        [1]
+    );
     session.command(Command::ChooseDisband(offer[0]));
     session.command(Command::Play(index_of(&choosing, &wanted)));
     session.run_frame();
