@@ -823,7 +823,7 @@ pub(super) fn level_choice_window(
             usage: usage_text(skill, catalog),
             text: catalog.text(&skill.text_key()),
             selected: selected.is_some_and(|(chosen, _)| *chosen == skill),
-            select: (takeable && !choice.cards.is_empty()).then_some(Command::SelectSkill(skill)),
+            select: takeable.then_some(Command::SelectSkill(skill)),
             note: (!takeable).then_some(own_note).flatten(),
         }
     };
@@ -854,6 +854,6 @@ pub(super) fn level_choice_window(
         common_note,
         hint: (choosing_skill && selected.is_none() && !choice.cards.is_empty())
             .then(|| catalog.text("level_choice.skill_first")),
-        validate: None,
+        validate: Some(super::choices::validate_button(choice.alone, catalog)),
     })
 }

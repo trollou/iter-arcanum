@@ -67,6 +67,7 @@ use board_actions::board_action_buttons;
 pub(crate) use board_actions::show_fold_shortcut;
 use boost::*;
 use choices::*;
+pub(crate) use choices::{ChoiceKind, OpenChoice, open_choice};
 pub use combat::*;
 pub(crate) use cooperative::share_line;
 pub use cooperative::{
@@ -130,6 +131,7 @@ use tactics::*;
 pub use text::effect_text;
 use text::*;
 pub(crate) use text::{card_effect_texts, card_strong_text};
+pub(crate) use turn_order::round_last_turn;
 use turn_order::turn_order_section;
 pub use types::*;
 use units::*;
@@ -767,7 +769,7 @@ pub fn game_screen(
         }),
         last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
-        round_last_turn: None,
+        round_last_turn: round_last_turn(view, catalog),
         cities_progress: cities_progress(view, catalog),
         level_gained: level_gained_banners(view, message.is_none(), catalog),
         new_round: (message.is_none()

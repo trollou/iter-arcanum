@@ -19,6 +19,7 @@ use jiff::ZonedDateTime;
 use crate::departure::DepartureTracker;
 use crate::dummy_turn::DummyTurnTracker;
 use crate::explanation::EXPLANATIONS;
+use crate::screen::{ChoiceKind, OpenChoice, open_choice};
 use crate::tutorial::{StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep, TutorialTarget};
 use crate::{Button, MenuEntry, MenuItem, shortcut_label};
 use crate::{
@@ -133,6 +134,9 @@ pub struct GameSession {
     phase: Phase,
     /// Mode choix de la carte à défausser (spec 013) ou fin du tour (spec 016), propre à l'écran.
     mode: ScreenMode,
+    /// Spec #369 : la place de la carte encadrée dans la fenêtre de choix ouverte, que « Valider »
+    /// prend. Hors de `mode`, qu'un effet « gagner » occupe déjà.
+    framed_card: Option<usize>,
     /// Ennemis cochés et « Voir le plateau » pendant le combat (spec 031).
     combat: CombatChoice,
     /// Spec #228 (C28) : les unités de l'autre joueur cochées comme cibles des effets.
@@ -250,6 +254,7 @@ impl GameSession {
             revealed: None,
             phase: Phase::Playing,
             mode: ScreenMode::Normal,
+            framed_card: None,
             combat: CombatChoice::default(),
             duel_targets: Vec::new(),
             duel_results: Vec::new(),
@@ -524,8 +529,14 @@ impl GameSession {
                 crate::tutorial::targets(step.id, &self.view())
             }
             (ScreenMode::EndingTurn(_), _) => vec![TutorialTarget::Button(Command::ConfirmEndTurn)],
-            // 2.16 : la compétence encadrée, « Prendre » dans l'offre la confirme.
-            (ScreenMode::ChoosingLevelSkill(_), _) => vec![TutorialTarget::LevelOffer],
+            // 2.16 : la compétence encadrée, puis une carte de l'offre, puis « Valider » (spec #369,
+            // C24).
+            (ScreenMode::ChoosingLevelSkill(_), _) => {
+                vec![
+                    self.validate_command()
+                        .map_or(TutorialTarget::LevelOffer, TutorialTarget::Button),
+                ]
+            }
             _ => vec![TutorialTarget::Button(Command::Play(0))],
         }
     }
@@ -945,15 +956,41 @@ impl GameSession {
             .then(|| offers_window_in(&view, &legal, &self.mode, catalog))
     }
 
-    /// Choix d'une action avancée en attente (spec 050), après ceux de l'artefact (spec 041) et du
-    /// sort (spec 043).
-    fn is_choosing_advanced_action(&self) -> bool {
-        let view = self.view();
-        view.advanced_action_choices > 0
-            && view.drawn_artifacts.is_empty()
-            && view.spell_choices == 0
-            // Spec 051, C6 : la compétence du niveau d'abord.
-            && view.skill_choice.is_empty()
+    /// Spec #369 : la fenêtre de choix d'une carte ouverte, s'il y en a une.
+    fn open_choice(&self) -> Option<OpenChoice> {
+        open_choice(&self.view(), &self.legal_actions(), &self.mode)
+    }
+
+    /// Spec #369 : ce que « Valider » joue : la carte encadrée si elle est encore prenable (L6), ou
+    /// la compétence seule, offre d'actions avancées vide.
+    fn validate_command(&self) -> Option<Command> {
+        self.open_choice()?.validates(self.framed_card)
+    }
+
+    /// Spec #369 : la carte encadrée après `command` : une carte refusée laisse l'encadré en place,
+    /// une autre compétence le garde si elle permet la carte (C17).
+    fn frame_card(&mut self, command: Command) {
+        match command {
+            Command::SelectCard(place) => {
+                let takeable = self
+                    .open_choice()
+                    .is_some_and(|choice| choice.command_of(place).is_some());
+                if takeable {
+                    self.framed_card = Some(place);
+                    // Spec 045, C39 : une autre unité que celle dont on choisissait le renvoi.
+                    if matches!(self.mode, ScreenMode::Disbanding(_)) {
+                        self.mode = ScreenMode::Normal;
+                    }
+                }
+            }
+            Command::SelectSkill(_) => {
+                let kept = self.open_choice().zip(self.framed_card);
+                self.framed_card = kept
+                    .filter(|(choice, place)| choice.command_of(*place).is_some())
+                    .map(|(_, place)| place);
+            }
+            _ => {}
+        }
     }
 
     /// Spec #20, C5 : la compétence encadrée, puis l'action avancée, légale une fois la
@@ -984,45 +1021,6 @@ impl GameSession {
         {
             self.command(Command::Play(index));
         }
-    }
-
-    /// Spec #20, C10 : pendant le choix d'une compétence de niveau pair, 1 à 3 prennent la carte de
-    /// cette place si la compétence encadrée la laisse prendre ; les autres touches de jeu n'agissent
-    /// pas.
-    fn level_shortcut(&mut self, shortcut: Shortcut) {
-        let Shortcut::Take(place) = shortcut else {
-            return;
-        };
-        let card = self
-            .view()
-            .offers
-            .get(&arcanum_core::Offer::AdvancedActions)
-            .and_then(|offer| offer.get(usize::from(place).wrapping_sub(1)))
-            .and_then(|card| card.deed());
-        if let Some(card) = card {
-            self.take_level_reward(card);
-        }
-    }
-
-    /// Choix de l'unité de la récompense en attente (spec 045), après tous les autres choix de la
-    /// fin du tour.
-    fn is_choosing_unit_reward(&self) -> bool {
-        let view = self.view();
-        view.unit_choices > 0
-            && view.drawn_artifacts.is_empty()
-            && view.spell_choices == 0
-            && view.advanced_action_choices == 0
-    }
-
-    /// Choix du sort de la récompense en attente, après celui de l'artefact (spec 043).
-    fn is_choosing_spell(&self) -> bool {
-        let view = self.view();
-        view.spell_choices > 0 && view.drawn_artifacts.is_empty()
-    }
-
-    /// Choix de l'artefact de la récompense en attente (spec 041).
-    fn is_choosing_artifact(&self) -> bool {
-        !self.view().drawn_artifacts.is_empty()
     }
 
     /// Spec #277 (C19) : sans attaque en cours, déclare l'attaque contre `token` ; tant qu'aucune
@@ -1195,6 +1193,10 @@ impl GameSession {
             || self.blocked_by_explanation(command)
         {
             return;
+        }
+        // Spec #369 : l'encadré ne survit qu'à ses deux gestes.
+        if !matches!(command, Command::SelectCard(_) | Command::SelectSkill(_)) {
+            self.framed_card = None;
         }
         // Spec #277 (C29) : le bilan des coups reçus montre ce qui suit cette commande.
         self.combat.taken_from = Some(self.view().combat.map_or(0, |combat| combat.history.len()));
@@ -1381,8 +1383,11 @@ impl GameSession {
             // Spec 060 : la tactique encadrée, les cartes et les dés cochés.
             Command::SelectTactic(tactic) => self.mode = ScreenMode::ChoosingTactic(tactic),
             // Spec #20 : la compétence encadrée n'est jouée qu'avec la carte (Q1).
-            Command::SelectSkill(skill) => self.mode = ScreenMode::ChoosingLevelSkill(skill),
-            Command::SelectCard(_) => {}
+            Command::SelectSkill(skill) => {
+                self.mode = ScreenMode::ChoosingLevelSkill(skill);
+                self.frame_card(command);
+            }
+            Command::SelectCard(_) => self.frame_card(command),
             Command::TakeLevelReward(card) => self.take_level_reward(card),
             Command::ToggleTacticCard(card) => {
                 let mut picks = match &self.mode {

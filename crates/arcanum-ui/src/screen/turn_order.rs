@@ -187,6 +187,34 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
     })
 }
 
+/// Spec #369, C1 à C5 (MKUE p. 6, 3) : « Dernier tour de la manche : Léa a annoncé la fin »,
+/// pendant le dernier tour de la manche du joueur de l'écran. `None` quand ce n'est pas son tour,
+/// entre deux manches, la partie finie, ou si Au bon moment lui donne un tour de plus.
+pub(crate) fn round_last_turn(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    let playing = view.current_player == Some(view.player)
+        && view.game_end.is_none()
+        && view.tactic_choice.is_empty()
+        && view.team_removal.is_empty()
+        && !view.banner_reclaim
+        && !view.tactic.as_ref().is_some_and(|tactic| tactic.right_moment)
+        // Spec #206 : il répond au sort d'un autre, dont c'est le tour.
+        && view
+            .rival_effect
+            .as_ref()
+            .is_none_or(|effect| effect.caster == view.player);
+    if !playing {
+        return None;
+    }
+    let name = if view.dummy.as_ref().is_some_and(|dummy| dummy.announced) {
+        catalog.text("round.last_turn.dummy")
+    } else {
+        view.round_announced_by
+            .filter(|&announcer| several(view) && announcer != view.player)
+            .map(|announcer| display_name(view, announcer, catalog))?
+    };
+    Some(catalog.format("round.last_turn.banner", &[("name", &name)]))
+}
+
 /// Les encarts : à plusieurs, `turn_order` (MKUE p. 4, 4.a) ; en solo avec fantôme, l'ordre de
 /// la manche (spec 061) ; en solo sans fantôme, aucun.
 pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderSection> {

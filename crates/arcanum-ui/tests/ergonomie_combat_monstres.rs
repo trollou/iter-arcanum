@@ -824,14 +824,14 @@ fn attack_goal_on_each_target() {
         Some(attack_icon(AttackKind::Ranged, Element::Physical))
     );
 
-    let damage = done(&to_block_phase(&ranged), Action::NextCombatPhase);
+    let damage = assigning_prowlers();
     assert_eq!(
         current_phase(&damage),
         Some(arcanum_core::CombatPhase::AssignDamage)
     );
-    assert_eq!(goals(&shown(&damage, &catalog)), [None, None]);
+    assert_eq!(goals(&shown(&damage, &catalog)), [None]);
 
-    let attack = skip_to_attack_phase(&damage);
+    let attack = skip_to_attack_phase(&ranged);
     let screen = shown(&attack, &catalog);
     assert_eq!(goals(&screen), both_goals);
     assert_eq!(
@@ -917,7 +917,7 @@ fn no_counter_without_a_goal() {
     let block = to_block_phase(&fighting_prowlers());
     let blocked = shown(&prowlers_blocked(&block), &catalog);
     assert_eq!((expected(&blocked), goals(&blocked)), (None, vec![None]));
-    let damage = shown(&done(&block, Action::NextCombatPhase), &catalog);
+    let damage = shown(&assigning_prowlers(), &catalog);
     assert_eq!((expected(&damage), goals(&damage)), (None, vec![None]));
 
     let attack = skip_to_attack_phase(&fighting_prowlers());

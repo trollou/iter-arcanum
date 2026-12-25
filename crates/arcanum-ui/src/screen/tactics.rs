@@ -70,14 +70,11 @@ pub(super) fn tactic_window(
     Some(TacticWindow {
         title: catalog.format("tactic.choose_title", &[("time", &time)]),
         slots,
-        take: Some(PurchaseButton {
-            primary: false,
-            card: None,
-            label: catalog.text("tactic.take"),
-            command: selected.map(|(_, index)| Command::Play(index)),
-            tooltip: None,
-            shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        }),
+        // Spec #369, C23 : « Valider », comme les fenêtres de choix.
+        take: Some(super::choices::validate_button(
+            selected.map(|(_, index)| Command::Play(index)),
+            catalog,
+        )),
     })
 }
 
@@ -375,20 +372,23 @@ pub(super) fn tactic_decision(
     let take = index_of(legal_actions, &Action::SparingPower { take: true });
     let store = index_of(legal_actions, &Action::SparingPower { take: false });
     if take.is_some() || store.is_some() {
-        let count = view
-            .tactic
-            .as_ref()
-            .map_or(0, |tactic| tactic.stored)
-            .to_string();
+        let stored = view.tactic.as_ref().map_or(0, |tactic| tactic.stored);
+        let count = stored.to_string();
+        // Spec #369, C6, C7 : la dernière occasion de prendre les cartes posées.
+        let last_chance = stored > 0 && super::round_last_turn(view, catalog).is_some();
         return Some(TacticDecision {
-            warning: None,
+            warning: last_chance
+                .then(|| catalog.format("tactic.sparing_last_turn", &[("count", &count)])),
             text: catalog.format("tactic.sparing_prompt", &[("count", &count)]),
             buttons: vec![
                 purchase(catalog.text("tactic.sparing_store"), store),
-                purchase(
-                    catalog.format("tactic.sparing_take", &[("count", &count)]),
-                    take,
-                ),
+                PurchaseButton {
+                    primary: last_chance,
+                    ..purchase(
+                        catalog.format("tactic.sparing_take", &[("count", &count)]),
+                        take,
+                    )
+                },
             ],
         });
     }

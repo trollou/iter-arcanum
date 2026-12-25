@@ -35,6 +35,13 @@ impl OpenChoice {
     pub(crate) fn command_of(&self, place: usize) -> Option<Command> {
         self.cards.get(place).and_then(|(_, command)| *command)
     }
+
+    /// Ce que joue « Valider », la carte de cette place encadrée.
+    pub(crate) fn validates(&self, framed: Option<usize>) -> Option<Command> {
+        framed
+            .and_then(|place| self.command_of(place))
+            .or(self.alone)
+    }
 }
 
 /// Le choix de carte en attente : l'artefact, le sort, le niveau pair, puis l'action avancée et
@@ -144,11 +151,6 @@ pub(crate) fn open_choice(
                 .collect(),
         ),
     };
-    // SOUCHE (tests rouges) : aucune carte ne se prend encore.
-    let cards = cards
-        .into_iter()
-        .map(|(card, _)| (card, None))
-        .collect::<Vec<_>>();
     let alone = match super::skills::framed_skill(view, mode) {
         Some(&(skill, _)) if kind == ChoiceKind::Level && cards.is_empty() => {
             play(Action::ChooseSkill { skill })
@@ -231,7 +233,7 @@ pub(super) fn card_choice_window(
     Some(CardChoiceWindow {
         title,
         cards: choice_cards(choice, None, catalog),
-        validate: None,
+        validate: Some(validate_button(choice.alone, catalog)),
         close,
     })
 }
