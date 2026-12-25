@@ -247,7 +247,7 @@ fn tutorial_played_through_the_screen_reaches_the_end() {
             );
         }
     }
-    // « Prendre » dans l'offre du niveau pair envoie la compétence puis l'action avancée d'un
+    // « Valider » dans la fenêtre du niveau pair envoie la compétence puis l'action avancée d'un
     // même clic : une seule étape 2.16 (issue #248), donc tout le script est montré.
     let expected: Vec<&str> = TUTORIAL_SCRIPT.iter().map(|step| step.id).collect();
     assert_eq!(steps, expected);

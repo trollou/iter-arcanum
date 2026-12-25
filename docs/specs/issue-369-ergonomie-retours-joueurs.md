@@ -246,3 +246,8 @@ Précisions de l'implémentation (2026-12-25) :
 - **Unité à renvoyer** (C20) : pendant ce choix, encadrer une autre unité le quitte.
 - **Barre de menu pendant la pause d'un ordinateur ou le bandeau de passage** : L3 ne porte que sur le bandeau ; la barre dit déjà
   « (dernier tour) » pour le joueur qui va jouer.
+- **Touches** (C21) : 1 à 9 au lieu de 1 à 3, car Préparation montre jusqu'à une dizaine de cartes.
+- **Touche dite au survol** : le comportement C22 de la spec 071 est retiré pour les cartes à choisir, qui n'ont plus de bouton
+  « Prendre » pour porter « Raccourci : 2 » ; il reste pour la couleur du cristal et les paiements de l'offrande. Ses trois tests
+  sont supprimés (`numbered_choices_show_shortcut`, `spell_take_shows_shortcut`, `unit_reward_take_shows_shortcut`). Choix du
+  coordinateur (cartes sans rappel des touches, comme sur la maquette), facile à changer, pas encore confirmé par Mathieu.

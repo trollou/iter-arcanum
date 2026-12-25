@@ -525,7 +525,7 @@ pub(super) fn offers_window(
 }
 
 /// Fenêtre « Récompense : prenez un artefact » (spec 041) : un artefact par colonne, nom, texte et
-/// « Prendre » ; elle ne se ferme pas, le choix est obligatoire.
+/// « Valider » ; elle ne se ferme pas, le choix est obligatoire.
 /// La fenêtre du choix de la couleur du cristal (spec 044, C46) : un bouton par couleur, grisé
 /// si l'inventaire en est plein.
 pub(super) fn crystal_window(
@@ -839,7 +839,7 @@ const TACTIC_CARD: Vec2 = vec2(230.0, 120.0);
 const TACTIC_NUMBER_SIZE: f32 = 36.0;
 
 /// La fenêtre du choix de la tactique (spec 060) : 2 lignes de 3, chaque tactique à la place de
-/// son numéro, un trou pour une tactique retirée ; un clic l'encadre, « Prendre » la prend.
+/// son numéro, un trou pour une tactique retirée ; un clic l'encadre, « Valider » la prend.
 pub(super) fn tactic_window(
     ctx: &egui::Context,
     window: &TacticWindow,

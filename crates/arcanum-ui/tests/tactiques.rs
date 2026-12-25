@@ -143,7 +143,7 @@ fn purchase_labels(buttons: &[PurchaseButton]) -> Vec<(&str, Option<Command>)> {
 // --- Fenêtre du choix ---
 
 // Spec 060 C1 — MKUE p. 4, 3.a ; p. 3 : au début de la manche, les six tactiques du moment, chacune
-// à la place de son numéro (grille 2 × 3), rien d'encadré, « Prendre » grisé.
+// à la place de son numéro (grille 2 × 3), rien d'encadré, « Valider » grisé.
 #[test]
 fn tactic_window_shows_six_day_tactics_in_place() {
     let catalog = french();
@@ -208,7 +208,7 @@ fn removed_tactic_leaves_a_hole() {
     assert_eq!(numbers, [Some(1), Some(2), Some(3), None, Some(5), Some(6)]);
 }
 
-// Spec 060 C1, C3 — Interface : un clic encadre la tactique, « Prendre » la prend.
+// Spec 060 C1, C3 — Interface : un clic encadre la tactique, « Valider » la prend.
 #[test]
 fn framed_tactic_is_taken_by_the_take_button() {
     let catalog = french();

@@ -1367,7 +1367,7 @@ pub struct TacticCard {
     pub number: u8,
     pub name: String,
     pub text: String,
-    /// Encadrée : celle que « Prendre » prendrait.
+    /// Encadrée : celle que « Valider » prendrait.
     pub selected: bool,
     /// Le clic qui l'encadre ; `None` si elle n'est pas proposée (prise par un autre joueur).
     pub select: Option<Command>,

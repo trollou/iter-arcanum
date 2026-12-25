@@ -335,7 +335,7 @@ impl GameScreen {
 }
 
 /// La fenêtre de la défausse (C35) : ses cartes, la dernière défaussée en tête, lisibles comme
-/// dans les fenêtres de choix mais sans « Prendre » (issue #153) ; aucune fenêtre quand la
+/// dans les fenêtres de choix mais sans « Valider » (issue #153) ; aucune fenêtre quand la
 /// défausse est vide (C36).
 pub fn discard_window(view: &PlayerView, catalog: &Catalog) -> Option<CardChoiceWindow> {
     pile_window(catalog.text("discard.title"), &view.discard, catalog)
