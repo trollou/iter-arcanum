@@ -160,3 +160,19 @@ fn normal_seat_survives_save() {
         .expect("reprise");
     assert_eq!(reloaded.state().seats(), seats.as_slice());
 }
+
+// Spec #303, C10 : de même pour Difficile et Expert.
+#[test]
+fn hard_seat_survives_save() {
+    let seat = |level, seed| Seat::Ai(AiSeat { level, seed });
+    let seats = vec![seat(AiLevel::Hard, 78), seat(AiLevel::Expert, 79)];
+    let runner = GameRunner::new(config(seats.clone()), Vec::new());
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game = SaveGame::from_runner(&runner, SAVED_AT).expect("sauvegarde");
+    let path = arcanum_persistance::save(dir.path(), "difficile", &game).expect("écriture");
+    let reloaded = load(&path)
+        .expect("lecture")
+        .resume(Vec::new())
+        .expect("reprise");
+    assert_eq!(reloaded.state().seats(), seats.as_slice());
+}

@@ -7,7 +7,8 @@ use std::rc::Rc;
 use arcanum_core::{Action, Player, Seat};
 
 use crate::AiBanner;
-use arcanum_players::{Threaded, ai_player};
+use arcanum_players::search::search_threads;
+use arcanum_players::{Threaded, ai_player_on};
 
 use super::*;
 
@@ -67,6 +68,10 @@ impl Player for GatedAi {
         self.gate.moved.set(true);
         Some(choice)
     }
+
+    fn cancel(&mut self) {
+        self.inner.cancel();
+    }
 }
 
 /// Les joueurs de la boucle, ce que la session en garde, et la barrière commune, d'après les
@@ -77,6 +82,9 @@ pub(super) fn seats_for(
     resume_point: u64,
 ) -> (Vec<Box<dyn Player>>, Vec<SeatHandle>, Rc<AiGate>) {
     let gate = Rc::new(AiGate::default());
+    // Spec #303 (C17) : une recherche prend la moitié des cœurs, le reste est à l'écran et au système.
+    let threads =
+        search_threads(std::thread::available_parallelism().map_or(1, std::num::NonZero::get));
     let count = config.map_or(1, |config| config.heroes.len().max(1));
     let (players, handles) = (0..count)
         .map(|index| {
@@ -94,7 +102,7 @@ pub(super) fn seats_for(
                 }
                 Seat::Ai(ai) => (
                     Box::new(GatedAi {
-                        inner: Threaded::new(ai_player(&ai, resume_point)),
+                        inner: Threaded::new(ai_player_on(&ai, resume_point, threads)),
                         gate: Rc::clone(&gate),
                     }) as Box<dyn Player>,
                     SeatHandle::Ai,

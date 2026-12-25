@@ -22,6 +22,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Ordinateur (joueur automatique), « Ordinateur n » par défaut | `arcanum-players`, `ai_player` (spec #200) |
 | — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
 | — | Niveaux de l'ordinateur Facile et Normal, joués par le joueur heuristique | `AiLevel::Easy`, `AiLevel::Normal`, `arcanum_players::heuristic::HeuristicPlayer` (spec #201) |
+| — | Niveaux de l'ordinateur Difficile et Expert, une recherche entre stratégies sur des états tirés | `AiLevel::Hard`, `AiLevel::Expert`, `arcanum_players::search::SearchPlayer` (spec #303) |
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
 | — | Pause de fin de tour : après le tour d'un ordinateur, l'écran reste sur son côté jusqu'à « Suivant » ; préférence « Pause après chaque tour de l'ordinateur » | `GameSession::ai_pause`, `Preferences::ai_turn_pause` (spec #313) |
@@ -38,6 +39,10 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Planificateur : recherche en faisceau des suites de coups du tour, qui joue le premier coup de la meilleure | `heuristic::plan` (spec #201) |
 | — | Valeur espérée : valeur d'un coup qui atteint une frontière, faute de pouvoir le simuler | `heuristic` (spec #201) |
 | — | Paramètres du joueur heuristique : poids et réglages d'un niveau, dans un fichier RON | `AiParams`, `content/ai/facile.ron`, `normal.ron` (spec #201) |
+| — | Recherche plate : à une décision, plusieurs suites de coups sont jouées sur les mêmes états tirés ; la meilleure en moyenne gagne | `arcanum_players::search` (spec #303) |
+| — | Stratégie (d'un ordinateur) : jeu de poids qui propose ses propres suites à la recherche : Normal, cités, recrutement, exploration, audace | `arcanum_players::search` (spec #303) |
+| — | Simulation : une suite jouée dans un état tiré, puis la politique jusqu'à la fin de l'horizon (quelques tours), et la note obtenue | `arcanum_players::search` (spec #303) |
+| — | Politique : planificateur rapide qui joue la suite d'une simulation, pour tous les joueurs | `arcanum_players::search` (spec #303) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |

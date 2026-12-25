@@ -853,7 +853,8 @@ pub(crate) fn decision_and_legal(state: &GameState) -> Option<(PendingDecision, 
     })
 }
 
-/// Joue une action sur une copie de l'état, sans journal (pour le MCTS).
+/// Joue une action sur une copie de l'état, sans journal, comme la boucle de partie : un combat forcé
+/// s'engage dans la même décision (spec #303, C3).
 pub fn simulate(
     state: &GameState,
     player: PlayerId,
@@ -861,5 +862,6 @@ pub fn simulate(
     rngs: &mut GameRngs,
 ) -> Result<GameState, ActionError> {
     let events = decide(state, player, action, rngs)?;
+    let events = crate::runner::with_forced_engagement(state, player, events, rngs);
     Ok(events.iter().fold(state.clone(), apply))
 }

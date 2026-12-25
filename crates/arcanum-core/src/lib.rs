@@ -120,7 +120,7 @@ pub use scenario::{
     BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape,
     PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
-pub use simulator::{FrontierReason, SimNode, SimStep, Simulator};
+pub use simulator::{FrontierReason, Interrupt, SimNode, SimStep, Simulator};
 pub use skill::{
     CenterAdvantage, CenterSkillView, CommonSkillView, OwnedSkill, Skill, SkillDefinition,
     SkillEffect, SkillOption, SkillState, SkillUsage, SkillView,

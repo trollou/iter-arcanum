@@ -55,11 +55,20 @@ pub enum AiLevel {
     Random,
     Easy,
     Normal,
+    /// Spec #303 : une recherche entre stratégies ; Expert a le plus gros budget.
+    Hard,
+    Expert,
 }
 
 impl AiLevel {
-    /// Les niveaux, dans l'ordre du menu (spec #201, D3 : Facile, Normal, Hasard).
-    pub const ALL: [AiLevel; 3] = [AiLevel::Easy, AiLevel::Normal, AiLevel::Random];
+    /// Les niveaux, dans l'ordre du menu (spec #201, D3 ; spec #303, C1).
+    pub const ALL: [AiLevel; 5] = [
+        AiLevel::Easy,
+        AiLevel::Normal,
+        AiLevel::Hard,
+        AiLevel::Expert,
+        AiLevel::Random,
+    ];
 }
 
 /// Spec #200 : ce que la vue dit d'un siège, sans la graine de l'ordinateur.

@@ -2708,7 +2708,9 @@
     "level": {
       "random": "Random",
       "easy": "Easy",
-      "normal": "Normal"
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
     },
     "thinking": "{name} is thinking…",
     "hurry": "Hurry",
