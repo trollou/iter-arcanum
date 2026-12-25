@@ -318,6 +318,7 @@ fn write_result(path: &std::path::Path, config: &ArenaConfig, report: &GameRepor
         line.insert("series".into(), serde_json::json!(config.series));
         line.insert("scenario".into(), scenario_name(config.scenario).into());
         line.insert("players".into(), config.player_names().into());
+        line.insert("interactions".into(), config.interactions.into());
     }
     let _guard = RESULTS.lock().unwrap_or_else(PoisonError::into_inner);
     let written = std::fs::OpenOptions::new()

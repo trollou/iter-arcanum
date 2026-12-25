@@ -12,6 +12,10 @@ on:
     branches: ["mesures/**"]
 permissions:
   contents: read
+# Une exécution à la fois, sans couper celle en cours : huit machines au plus en tout.
+concurrency:
+  group: mesures
+  cancel-in-progress: false
 env:
   SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
   LOTS: 8

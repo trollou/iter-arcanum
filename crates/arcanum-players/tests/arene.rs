@@ -1297,11 +1297,11 @@ fn scratch(name: &str) -> std::path::PathBuf {
 fn search_seat_plays_with_the_given_params() {
     let dir = scratch("search-params");
     let mut params = SearchParams::embedded(AiLevel::Hard).expect("Difficile");
-    params.rollouts = 4;
-    params.rollouts_per_turn = 4;
-    params.horizon = 1;
+    // Sans simulation, le joueur suit Normal : loin des paramètres embarqués.
+    params.rollouts = 0;
+    params.rollouts_per_turn = 0;
     let config = ArenaConfig {
-        max_decisions: 30,
+        max_decisions: 80,
         search_params: vec![Some(SearchSeatParams {
             path: dir.join("hard.ron"),
             params: params.clone(),
@@ -1338,6 +1338,14 @@ fn search_seat_plays_with_the_given_params() {
         .map(|record| record.chosen as u64)
         .collect();
     assert_eq!(chosen, played);
+    let game = game_config(&config, 0);
+    let mut embedded = GameRunner::new(game, vec![ai_player(&ai, 0) as Box<dyn Player>]);
+    while embedded.decision_log().len() < chosen.len() {
+        embedded.step().expect("partie jouable");
+    }
+    let records = embedded.decision_log().entries().iter();
+    let default: Vec<u64> = records.map(|record| record.chosen as u64).collect();
+    assert_ne!(chosen, default, "le réglage ne change rien");
     assert_eq!(
         report.config.params[0].as_deref(),
         dir.join("hard.ron").to_str()
@@ -1440,6 +1448,7 @@ fn results_are_written_as_each_game_ends() {
     assert_eq!(lines[3]["series"], "watch");
     assert_eq!(lines[3]["scenario"], "first-reconnaissance");
     assert_eq!(lines[3]["players"][0], "watcher");
+    assert_eq!(lines[3]["interactions"], false);
     assert_eq!(lines[3]["seed"], 9);
     assert_eq!(lines[3]["outcome"], "Finished");
     assert!(lines[3]["seats"][0]["fame"].is_u64());
@@ -1484,7 +1493,9 @@ fn series_file_is_read() {
 // Issue #371 : les lots couvrent chaque partie une fois, avec des durées voisines.
 #[test]
 fn batches_cover_every_game_and_balance_time() {
-    let text = "long solo-conquest normal 1..2 10\nshort solo-conquest normal 1..20 1\n";
+    // La série longue en second : sans tri, ses parties iraient toutes au même lot.
+    let text = "short solo-conquest normal 1..19 1\nlong solo-conquest normal 1..1 19\n\
+                medium solo-conquest normal 1..2 10\n";
     let read = series::parse(text).expect("fichier");
     let batches: Vec<Vec<ArenaConfig>> = (1..=2).map(|i| series::batch(&read, i, 2)).collect();
     let mut games = Vec::new();
@@ -1492,11 +1503,15 @@ fn batches_cover_every_game_and_balance_time() {
         let mut seconds = 0;
         for config in batch {
             let name = config.series.clone().expect("série");
-            seconds += if name == "long" { 10 } else { 1 };
+            seconds += match name.as_str() {
+                "long" => 19,
+                "medium" => 10,
+                _ => 1,
+            };
             assert_eq!(config.games, 1);
             games.push((name, config.seed));
         }
-        assert_eq!(seconds, 20);
+        assert_eq!(seconds, 29);
     }
     games.sort();
     games.dedup();
@@ -1557,4 +1572,128 @@ fn repository_series_file_is_readable() {
         .join("../../scripts/series/difficile-expert.txt");
     let read = series::load(&file).expect("fichier de séries");
     assert!(read.iter().any(|one| one.name == "A1-expert"));
+}
+
+fn result_line(
+    scenario: &str,
+    players: [&str; 2],
+    seed: u64,
+    won: [bool; 2],
+    fames: [u32; 2],
+    cities: [u32; 2],
+) -> String {
+    let seat = |i: usize| {
+        serde_json::json!({"fame": fames[i], "score": fames[i], "won": won[i],
+            "cities_conquered": cities[i]})
+    };
+    serde_json::json!({
+        "series": "s", "scenario": scenario, "players": players, "seed": seed,
+        "outcome": "Finished", "seats": [seat(0), seat(1)],
+    })
+    .to_string()
+}
+
+// Issue #371 (A2) : le bilan compte des parties, pas des sièges : la cité prise en coopération n'a
+// qu'un Seigneur, et les deux sièges d'une partie ne sont pas indépendants.
+#[test]
+fn merge_counts_games_not_seats() {
+    let lines: Vec<String> = (1..=4)
+        .map(|seed| {
+            let won = seed <= 2;
+            let lord = if won { [1, 0] } else { [0, 1] };
+            result_line(
+                "blitz-cooperation",
+                ["hard", "hard"],
+                seed,
+                [won, won],
+                [20, 30],
+                lord,
+            )
+        })
+        .collect();
+    let text = merge::merge(&lines, &[]);
+    assert!(
+        text.contains("| s | hard | 4 | 50 % ± 25 | 25.0 ± 0.0 | 25.0 ± 0.0 | 100 % |"),
+        "{text}"
+    );
+}
+
+// Issue #371 : deux réglages différents ne se confondent pas, même de même nom de fichier, ni avec
+// le niveau embarqué.
+#[test]
+fn players_with_different_params_keep_different_names() {
+    let dir = scratch("names");
+    let params = std::fs::read_to_string(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("content/ai/normal.ron"),
+    )
+    .expect("paramètres");
+    for sub in ["a", "b"] {
+        std::fs::create_dir_all(dir.join(sub)).expect("dossier");
+        std::fs::write(dir.join(sub).join("normal.ron"), &params).expect("fichier");
+    }
+    let file = dir.join("results.jsonl");
+    let (a, b) = (dir.join("a/normal.ron"), dir.join("b/normal.ron"));
+    let text = format!(
+        "s blitz-conquest normal={},normal={} 1..1\ns blitz-conquest normal,random 2..2\n",
+        a.display(),
+        b.display()
+    );
+    let configs: Vec<ArenaConfig> = series::batch(&series::parse(&text).expect("séries"), 1, 1)
+        .into_iter()
+        .map(|config| ArenaConfig {
+            max_decisions: 2,
+            results: Some(file.clone()),
+            ..config
+        })
+        .collect();
+    arena::run_many(&configs, 1);
+    let mut players: Vec<String> = std::fs::read_to_string(&file)
+        .expect("résultats")
+        .lines()
+        .flat_map(|line| {
+            let line: serde_json::Value = serde_json::from_str(line).expect("JSON");
+            line["players"].as_array().expect("joueurs").clone()
+        })
+        .map(|name| name.as_str().expect("nom").to_string())
+        .collect();
+    players.sort();
+    players.dedup();
+    assert_eq!(players.len(), 4, "{players:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Issue #371 : une partie anormale est signalée et ne compte pas dans les moyennes ; les parties
+// avec et sans `--interactions` ne se confondent pas.
+#[test]
+fn merge_leaves_anomalies_out_and_separates_interactions() {
+    let line = |seed| {
+        result_line(
+            "blitz-conquest",
+            ["hard", "normal"],
+            seed,
+            [true, false],
+            [30, 10],
+            [0, 0],
+        )
+    };
+    let mut capped: serde_json::Value = serde_json::from_str(&line(2)).expect("JSON");
+    capped["outcome"] = "DecisionCap".into();
+    capped["seats"][0]["fame"] = 900.into();
+    let mut interacting: serde_json::Value = serde_json::from_str(&line(1)).expect("JSON");
+    interacting["interactions"] = true.into();
+    interacting["seats"][0]["fame"] = 50.into();
+    let lines = vec![line(1), capped.to_string(), interacting.to_string()];
+    let text = merge::merge(&lines, &[]);
+    assert!(
+        text.contains("| s | hard | 1 | 100 % ± 0 | 30.0 |"),
+        "{text}"
+    );
+    assert!(
+        text.contains("| s (interactions) | hard | 1 | 100 % ± 0 | 50.0 |"),
+        "{text}"
+    );
+    assert!(
+        text.contains("s: 1 anomalies left out, seeds [2]"),
+        "{text}"
+    );
 }

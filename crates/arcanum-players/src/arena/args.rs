@@ -82,6 +82,16 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         }
     }
     if !merge.is_empty() {
+        let other = values
+            .keys()
+            .copied()
+            .find(|&name| name != "--series")
+            .or((!params.is_empty()).then_some("--params"))
+            .or(interactions.then_some("--interactions"))
+            .or(json.then_some("--json"));
+        if let Some(name) = other {
+            return Err(format!("{name} is not allowed with --merge."));
+        }
         return Ok(Command::Merge {
             files: merge,
             series: values.get("--series").map(PathBuf::from),
@@ -211,7 +221,7 @@ const VALUED: [&str; 14] = [
 ];
 
 /// Ce qu'un fichier de séries dit lui-même, ou ne permet pas.
-const SERIES_REFUSES: [&str; 7] = [
+const SERIES_REFUSES: [&str; 8] = [
     "--scenario",
     "--seats",
     "--level",
@@ -219,6 +229,7 @@ const SERIES_REFUSES: [&str; 7] = [
     "--games",
     "--seed",
     "--traces",
+    "--trace-games",
 ];
 
 /// Les configurations d'un fichier de séries : toutes, ou celles d'un lot (`i/n`).
@@ -657,6 +668,12 @@ mod tests {
             assert_eq!(config.threads, 3);
         }
         assert_eq!(run(&format!("--series {file}")).0.len(), 4);
+        let (configs, _) = run(&format!(
+            "--series {file} --search-threads 2 --interactions --max-decisions 9"
+        ));
+        let config = &configs[0];
+        assert_eq!((config.search_threads, config.max_decisions), (2, 9));
+        assert!(config.interactions);
         match parse(&args(&format!("--merge a --merge b --series {file}"))) {
             Ok(Command::Merge { files, series }) => {
                 assert_eq!(files, [PathBuf::from("a"), PathBuf::from("b")]);
@@ -665,6 +682,17 @@ mod tests {
             other => panic!("{other:?}"),
         }
         for (line, expected) in [
+            (
+                format!("--series {file} --traces t --trace-games 2"),
+                "--traces",
+            ),
+            (format!("--series {file} --trace-games 2"), "--trace-games"),
+            (
+                "--merge a --scenario solo-conquest".to_string(),
+                "--scenario",
+            ),
+            ("--merge a --batch 9/2".to_string(), "--batch"),
+            ("--merge a --params 1=x.ron".to_string(), "--params"),
             (format!("--series {file} --batch 3/2"), "--batch"),
             (format!("--series {file} --batch 0/2"), "--batch"),
             (format!("--series {file} --batch x"), "--batch"),

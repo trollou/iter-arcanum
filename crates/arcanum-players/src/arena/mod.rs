@@ -152,16 +152,15 @@ impl ArenaConfig {
             .or_else(|| search.map(|seat| seat.path.as_path()))
     }
 
-    /// Issue #371 : les noms des joueurs pour un bilan : le fichier de paramètres d'un siège, sans
-    /// son extension, sinon son niveau.
+    /// Issue #371 : les noms des joueurs pour un bilan : le fichier de paramètres d'un siège, tel
+    /// qu'il est donné (deux réglages ne se confondent pas), sinon son niveau.
     pub(crate) fn player_names(&self) -> Vec<String> {
         self.seats
             .iter()
             .enumerate()
             .map(|(index, spec)| {
                 self.params_path(index)
-                    .and_then(Path::file_stem)
-                    .map_or_else(|| spec.name(), |stem| stem.to_string_lossy().into_owned())
+                    .map_or_else(|| spec.name(), |path| path.display().to_string())
             })
             .collect()
     }

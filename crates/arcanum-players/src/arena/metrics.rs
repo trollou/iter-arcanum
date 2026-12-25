@@ -210,6 +210,29 @@ mod tests {
         );
     }
 
+    // Issue #371 : ce qu'un siège décide pendant le tour d'un autre n'est pas l'attente de son tour.
+    #[test]
+    fn turn_waits_ignore_decisions_during_another_turn() {
+        let config = crate::arena::ArenaConfig::new(
+            arcanum_core::ScenarioId::FirstReconnaissance,
+            vec![crate::arena::SeatSpec::Level(arcanum_core::AiLevel::Random)],
+        );
+        let game = crate::arena::game_config(&config, 0);
+        let arcanum_core::Seat::Ai(ai) = game.seats[0] else {
+            panic!("siège automatique");
+        };
+        let mut runner = arcanum_core::GameRunner::new(game, vec![crate::ai_player(&ai, 0)]);
+        while runner.decision_log().len() < 10 {
+            runner.step().expect("partie jouable");
+        }
+        let mut record = runner.decision_log().entries()[9].clone();
+        record.player = ME;
+        record.view.current_player = Some(ME);
+        let mut elsewhere = record.clone();
+        elsewhere.view.current_player = Some(OTHER);
+        assert_eq!(turn_waits(&[record, elsewhere], &[7, 100], ME), vec![7]);
+    }
+
     // Issue #333 : cités révélées dans la partie, et prises par chaque Seigneur.
     #[test]
     fn cities_are_counted_from_the_log() {
