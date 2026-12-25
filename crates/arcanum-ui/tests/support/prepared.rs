@@ -9,7 +9,13 @@ const SAVED_AT: &str = "2026-01-01T00:00:00+00:00";
 /// Range la sauvegarde `saved` sous `path`, sans ce que la session tire de l'horloge : la date,
 /// l'identifiant de partie (dérivé du journal au chargement) et le temps de jeu.
 pub fn write_prepared(saved: &Path, path: &Path) {
-    std::fs::copy(saved, path).expect("partie préparée écrite");
+    let mut game = arcanum_persistance::load(saved).expect("sauvegarde lue");
+    game.summary.saved_at = SAVED_AT.to_string();
+    game.game_id = None;
+    game.played_seconds = 0;
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let written = arcanum_persistance::save(dir.path(), "prepared", &game).expect("réécrite");
+    std::fs::copy(written, path).expect("partie préparée écrite");
 }
 
 /// Le fichier `path` ne porte rien de l'heure de sa génération.
