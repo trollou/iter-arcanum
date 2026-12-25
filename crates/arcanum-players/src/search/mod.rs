@@ -39,6 +39,10 @@ pub fn preferred(values: &[Vec<f64>], margin: f64) -> usize {
     let Some(normal) = values.first().filter(|normal| !normal.is_empty()) else {
         return 0;
     };
+    // Un seul tirage ne mesure pas l'erreur : aucun gain n'y est clair (C13).
+    if margin > 0.0 && normal.len() < 2 {
+        return 0;
+    }
     let count = normal.len() as f64;
     let mut best = (0, 0.0);
     for (index, line) in values.iter().enumerate().skip(1) {
@@ -48,7 +52,7 @@ pub fn preferred(values: &[Vec<f64>], margin: f64) -> usize {
         let gaps: Vec<f64> = line.iter().zip(normal).map(|(a, b)| a - b).collect();
         let gain = mean(&gaps);
         let spread = gaps.iter().map(|gap| (gap - gain).powi(2)).sum::<f64>();
-        // L'erreur type de la moyenne ; un seul tirage ne la mesure pas.
+        // L'erreur type de la moyenne.
         let error = (spread / (count - 1.0).max(1.0) / count).sqrt();
         if gain > (margin * error).max(TIE) && gain > best.1 {
             best = (index, gain);
@@ -288,10 +292,13 @@ impl SearchPlayer {
             && let Ok(SimStep::Continue(next)) = root.play(action)
             && next.deciding()
         {
-            if let Some(aim) = &mut segment.aim
-                && aim.rest.pop_front().as_ref() != Some(action)
-            {
-                aim.rest.clear();
+            if let Some(aim) = &mut segment.aim {
+                if aim.rest.pop_front().as_ref() != Some(action) {
+                    aim.rest.clear();
+                } else if aim.rest.is_empty() {
+                    // Arrivé avant la frontière : Normal reprend la main.
+                    segment.aim = None;
+                }
             }
             segment.expected = next;
             self.segment = Some(segment);

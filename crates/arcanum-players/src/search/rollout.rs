@@ -9,6 +9,7 @@ use arcanum_core::{
 };
 
 use crate::heuristic::{AiParams, Ruling, plan_moves, rule, turn_end_note};
+use crate::random::ends_turn;
 
 /// Plafond de coups d'une simulation, contre une boucle sans fin.
 const MAX_STEPS: usize = 5_000;
@@ -73,7 +74,7 @@ impl Rollout<'_> {
                     continue;
                 }
             }
-            if player == self.me && matches!(action, Action::EndTurn { .. }) {
+            if player == self.me && ends_turn(&action) {
                 turns += 1;
                 if turns >= self.horizon {
                     break;

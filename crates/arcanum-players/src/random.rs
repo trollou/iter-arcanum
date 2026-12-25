@@ -22,7 +22,8 @@ impl RandomPlayer {
     }
 }
 
-fn ends_turn(action: &Action) -> bool {
+/// MKUE p. 6, 3 : l'annonce de la fin de la manche tient lieu de tour.
+pub(crate) fn ends_turn(action: &Action) -> bool {
     matches!(action, Action::EndTurn { .. } | Action::AnnounceEndOfRound)
 }
 
