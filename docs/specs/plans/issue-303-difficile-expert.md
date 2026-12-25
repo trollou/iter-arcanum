@@ -18,3 +18,29 @@
 
 ## Notes de fils et mesures intermédiaires
 
+### Réglages essayés
+
+Duels en Conquête éclair contre Normal, 50 à 60 parties par réglage (graines 5000 et suivantes), donc ± 6 à 7 points : ces séries départagent mal
+des réglages voisins. Référence `d` : 24 simulations par décision, 72 par tour, horizon 3, politique à 1 suite, 4 en combat, 20 nœuds.
+
+| Réglage | Ce qui change | Victoires |
+|---|---|---|
+| `d` (retenu pour Difficile) | | 68 % |
+| `f` | 48 et 144 simulations, horizon 2, politique à 2 suites, 8 en combat, 40 nœuds | 65 % |
+| `g` | 48 et 144 simulations | 67 % |
+| `x` | 160 simulations par décision | 62 % |
+| `h5` | `g` avec horizon 5 | 70 % |
+| `m` | `g` avec une politique de 2 suites, 8 en combat, 150 nœuds, sans marge | 75 % |
+| `m1` (retenu pour Expert) | `m` avec une marge d'une erreur type (C13) | 72 % |
+| `m1r128` | `m1` avec 128 simulations | 64 % |
+| `m1wide` | `m1` avec deux fois plus de destinations et de simulations | 71 % |
+| `m1h5` | `m1` avec horizon 5 | 66 % |
+| `n400` | `m1` avec une politique de 4 suites, 16 en combat, 400 nœuds | 70 % |
+
+Lecture : tous les réglages battent Normal à peu près autant. Multiplier les simulations ou allonger l'horizon n'ajoute rien de mesurable ; une politique
+simulée plus soigneuse est la seule piste qui paraisse aider. En solitaire, un horizon d'un tour fait moins bien que Normal (35,1 contre 39,4 de Gloire).
+
+### Attente par tour (A5)
+
+Deux fils, comme sur une machine à 4 cœurs. Au-delà des recherches, les plans revus à chaque coup pèsent jusqu'à la moitié des pires tours. Ne plus
+chercher de nouveau quand une seule suite existe a été essayé : aucun gain sur les pires tours, non gardé.
