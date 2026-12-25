@@ -1,5 +1,6 @@
 //! Issues #365 et #386 : ce qui agit sous le bandeau de passage et pendant la pause de
-//! l'ordinateur, dans une partie. Les listes sont testées dans `session/consultation.rs`. Les parties viennent de `scripts/parties/`.
+//! l'ordinateur, dans une partie. Les listes sont testées dans `session/consultation.rs`. Les
+//! parties viennent de `scripts/parties/`.
 
 use std::path::Path;
 use std::time::{Duration, Instant};
