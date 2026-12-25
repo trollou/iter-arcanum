@@ -810,6 +810,23 @@ fn block_goal_on_each_attacker() {
     assert_eq!(goals(&screen), [Some("À parer : 6 ([[swift]], 2 × 3)")]);
 }
 
+// Spec #369, C8, C10 — MKUE p. 9, *Block Phase* : une parade ratée ne se retente pas, plus rien à
+// atteindre contre cet ennemi ; le compteur passe à l'autre.
+#[test]
+fn failed_block_leaves_no_goal() {
+    let catalog = french();
+    let failed = |state: &GameState| {
+        let state = done(state, declare_block(prowlers()));
+        let state = done(&state, option(card(Rage, 1), 1));
+        shown(&done(&state, Action::ResolveBlock), &catalog)
+    };
+    let alone = failed(&to_block_phase(&fighting_prowlers()));
+    assert_eq!((expected(&alone), goals(&alone)), (None, vec![None]));
+    let both = failed(&to_block_phase(&fighting_both()));
+    assert_eq!(goals(&both), [None, Some("À parer : 3")]);
+    assert_eq!(expected(&both), Some("0 / 3"));
+}
+
 // Spec #369, C9 — MKUE p. 10, *Attack Phase* : l'armure à atteindre sur chaque cible possible, avec
 // l'icône de la phase ; rien en phase des dégâts ni sur un ennemi vaincu.
 #[test]

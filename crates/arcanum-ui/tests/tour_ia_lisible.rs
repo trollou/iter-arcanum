@@ -902,8 +902,24 @@ fn pause_after_announcement() {
         Some("Rien de marquant")
     );
     assert!(screen.ai_pause.is_some());
-    // Spec #369, L3 : la pause montre le tour de l'ordinateur, pas le dernier tour du joueur.
-    assert_eq!(screen.round_last_turn, None);
+}
+
+// Spec #369, L3 (MKUE p. 6, 3) : la pause montre le tour de l'ordinateur ; le bandeau du dernier
+// tour de Léa attend « Suivant ».
+#[test]
+fn last_turn_banner_waits_for_the_end_of_the_pause() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    play_until(&mut session, &mut lea, |session| {
+        paused(session) && session.view().round_announced_by == Some(AI)
+    });
+    assert_eq!(session.screen(&catalog).round_last_turn, None);
+    session.command(Command::EndAiPause);
+    session.run_frame();
+    assert_eq!(
+        session.screen(&catalog).round_last_turn.as_deref(),
+        Some("Dernier tour de la manche : Ordinateur 2 a annoncé la fin")
+    );
 }
 
 // Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour

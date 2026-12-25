@@ -978,6 +978,10 @@ fn round_last_turn_banner_names_the_announcer() {
     view.current_player = Some(LEA);
     assert_eq!(banner(&view), None);
     view.current_player = Some(SAM);
+    // C5 : la manche finie, la reprise des bannières précède la manche suivante.
+    view.banner_reclaim = true;
+    assert_eq!(banner(&view), None);
+    view.banner_reclaim = false;
     view.round_announced_by = Some(SAM);
     assert_eq!(banner(&view), None);
 }

@@ -199,6 +199,9 @@ fn enemy_that_does_not_attack_has_no_block_nor_stakes() {
     let enemy = &combat.enemies[0];
     assert!(enemy.block.is_none());
     assert!(enemy.stakes.is_empty());
+    // Spec #369, C8 : ni valeur à atteindre, ni compteur.
+    assert_eq!(enemy.goal, None);
+    assert_eq!(combat.expected, None);
     assert!(
         status_of(&combat, prowlers()).contains("n'attaque pas"),
         "{:?}",
