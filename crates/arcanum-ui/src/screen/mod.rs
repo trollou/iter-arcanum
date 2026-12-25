@@ -64,6 +64,7 @@ pub(crate) use ai_side::{SideTurn, has_previous_turn, show_side};
 pub(crate) use artifacts::artifact_enemy_toggles;
 use artifacts::*;
 use board_actions::board_action_buttons;
+pub(crate) use board_actions::show_fold_shortcut;
 use boost::*;
 use choices::*;
 pub use combat::*;

@@ -43,6 +43,10 @@ impl GameSession {
         }
         if let Some(menu) = &mut screen.site_menu {
             menu.open = !self.site_menu_folded;
+            // Issue #367 : Échap ne fait que replier.
+            if menu.open {
+                crate::screen::show_fold_shortcut(&mut screen.board_actions, catalog);
+            }
         }
         // Spec #355 : la liste ouverte, tant que son lieu a des unités.
         screen.recruit_open = self.open_recruit_place(|hex| {

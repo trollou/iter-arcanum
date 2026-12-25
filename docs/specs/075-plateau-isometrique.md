@@ -267,7 +267,10 @@ Tests dans `crates/arcanum-ui/tests/plateau_isometrique.rs`, sauf mention. Les c
   recrutement et d'achat d'aujourd'hui, dans le même ordre ; `Command::ToggleSiteMenu` le replie puis le déplie ; il
   disparaît avec l'interaction (`site_menu_lists_interaction_options`). Issue privée 307 : le replier quand rien n'a encore été
   joué ni acheté dans l'interaction la reprend, comme Ctrl+Z, pour pouvoir encore se déplacer
-  (`folding_untouched_interaction_cancels_it`, spec 040 C18 bis).
+  (`folding_untouched_interaction_cancels_it`, spec 040 C18 bis). Issue #367 : Échap fait de même sur le menu ouvert, après
+  avoir fermé une fenêtre ouverte par-dessus, et ne rouvre pas un menu replié ; l'infobulle du bouton bulle dit
+  « Raccourci : Échap » tant que le menu est ouvert (`escape_cancels_untouched_interaction`,
+  `escape_folds_the_site_menu_and_never_reopens_it`, `escape_closes_the_offers_before_the_site_menu`).
 - **C31** — La confirmation de l'incendie (partie préparée `monastere`, monastère (5, −6)) est attachée à la case du
   monastère, avec ses deux boutons (`burn_confirmation_is_anchored_to_the_site`).
 - **C32** — Le panneau de droite n'a plus de section Ici ; les boutons de soin hors combat suivent la ligne des points
