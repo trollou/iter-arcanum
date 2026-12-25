@@ -193,15 +193,10 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
 pub(crate) fn round_last_turn(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     let playing = view.current_player == Some(view.player)
         && view.game_end.is_none()
-        && view.tactic_choice.is_empty()
         && view.team_removal.is_empty()
+        // La manche est finie, l'annonce ne s'efface qu'au début de la suivante.
         && !view.banner_reclaim
-        && !view.tactic.as_ref().is_some_and(|tactic| tactic.right_moment)
-        // Spec #206 : il répond au sort d'un autre, dont c'est le tour.
-        && view
-            .rival_effect
-            .as_ref()
-            .is_none_or(|effect| effect.caster == view.player);
+        && !view.tactic.as_ref().is_some_and(|tactic| tactic.right_moment);
     if !playing {
         return None;
     }
@@ -209,7 +204,7 @@ pub(crate) fn round_last_turn(view: &PlayerView, catalog: &Catalog) -> Option<St
         catalog.text("round.last_turn.dummy")
     } else {
         view.round_announced_by
-            .filter(|&announcer| several(view) && announcer != view.player)
+            .filter(|&announcer| announcer != view.player)
             .map(|announcer| display_name(view, announcer, catalog))?
     };
     Some(catalog.format("round.last_turn.banner", &[("name", &name)]))

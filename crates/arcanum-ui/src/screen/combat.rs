@@ -312,7 +312,6 @@ pub fn combat_screen(
         enemies,
         in_progress: in_progress_panel(combat, view, legal_actions, catalog),
         expected: opening(combat, &targetable)
-            .filter(|_| !victory)
             .and_then(|combat| in_progress_panel(&combat, view, legal_actions, catalog)),
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
