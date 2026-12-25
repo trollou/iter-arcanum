@@ -12,7 +12,7 @@ use arcanum_core::{
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::goals::{entry_gain, threshold_gain};
+use super::goals::{besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use super::rules::{MAX_TURN_STEPS, walks};
@@ -665,7 +665,7 @@ fn frontier_value_from(
         .iter()
         .map(|reason| match reason {
             FrontierReason::TurnEnd => 0.0,
-            FrontierReason::Tile => frontier.tile,
+            FrontierReason::Tile => frontier.tile * besieging(view, params),
             FrontierReason::Enemies { .. } if entry.is_some() => 0.0,
             FrontierReason::Enemies { colors } => colors
                 .iter()

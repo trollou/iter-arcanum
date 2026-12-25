@@ -137,9 +137,14 @@ fn siege_weights_start_three_rounds_from_the_end() {
         phases(Scenario::blitz_cooperation(), 2),
         [Growth, Siege, Siege, Siege]
     );
+    // À plusieurs, la Première reconnaissance n'a que trois manches ; ici avec des cités ouvertes, seul.
     let mut short = opening_view(Scenario::solo_conquest(), 1);
     let cities = short.scenario.expect("un scénario").cities();
-    short.scenario = Some(Scenario::first_reconnaissance().with_cities(cities));
+    short.scenario = Some(
+        Scenario::first_reconnaissance()
+            .for_players(2)
+            .with_cities(cities),
+    );
     let rounds = short.scenario.expect("un scénario").rounds();
     assert!(rounds <= 3, "{rounds} manches");
     short.round = 1;

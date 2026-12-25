@@ -14,7 +14,7 @@ pub use threaded::Threaded;
 
 use arcanum_core::{AiLevel, AiSeat, Player};
 use heuristic::{AiParams, HeuristicPlayer};
-use search::{SearchParams, SearchPlayer};
+use search::{Campaign, SearchParams, SearchPlayer};
 
 /// Le joueur d'un siège automatique. Son générateur est graine par `seat.seed` et `resume_point`
 /// (0 pour une partie neuve, la taille du journal à la reprise) : même partie neuve, mêmes coups ;
@@ -33,22 +33,15 @@ pub fn ai_player_on(seat: &AiSeat, resume_point: u64, threads: usize) -> Box<dyn
             Some(params) => heuristic_player(seat, resume_point, params),
             None => Box::new(RandomPlayer::new(seed)),
         },
-        AiLevel::Hard | AiLevel::Expert => {
-            match (
-                AiParams::embedded(AiLevel::Normal),
-                SearchParams::embedded(seat.level),
-            ) {
-                (Some(normal), Some(params)) => {
-                    Box::new(SearchPlayer::new(seed, normal, params, threads))
-                }
-                _ => Box::new(RandomPlayer::new(seed)),
-            }
-        }
+        AiLevel::Hard | AiLevel::Expert => match SearchParams::embedded(seat.level) {
+            Some(params) => search_player(seat, resume_point, params, threads),
+            None => Box::new(RandomPlayer::new(seed)),
+        },
     }
 }
 
 /// Issue #371 : le joueur qui cherche d'un siège, avec ces paramètres (l'arène, `--params`) ; les
-/// poids restent ceux de Normal, et la graine celle d'`ai_player`.
+/// poids restent ceux de Normal et de la campagne (spec #358), et la graine celle d'`ai_player`.
 pub fn search_player(
     seat: &AiSeat,
     resume_point: u64,
@@ -56,12 +49,10 @@ pub fn search_player(
     threads: usize,
 ) -> Box<dyn Player + Send> {
     match AiParams::embedded(AiLevel::Normal) {
-        Some(normal) => Box::new(SearchPlayer::new(
-            mix(seat.seed, resume_point),
-            normal,
-            params,
-            threads,
-        )),
+        Some(normal) => Box::new(
+            SearchPlayer::new(mix(seat.seed, resume_point), normal, params, threads)
+                .with_campaign(Campaign::embedded()),
+        ),
         None => Box::new(RandomPlayer::new(mix(seat.seed, resume_point))),
     }
 }

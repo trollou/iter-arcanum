@@ -4,13 +4,13 @@
 use std::collections::HashSet;
 
 use arcanum_core::{
-    BasicColor, CityRule, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature,
-    Hex, Offer, PlayerView, Site, TilePosition, Unit, recruit_place,
+    BasicColor, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex,
+    Offer, PlayerView, Site, TilePosition, Unit, recruit_place,
 };
 
 use super::estimate::round_influence;
 use super::fight::{Fight, FightRules, Resources};
-use super::note::{ChoiceMemo, distance, goal_term, rampaging};
+use super::note::{ChoiceMemo, cities_open, distance, goal_term, rampaging};
 use super::params::AiParams;
 use super::prospect::garrison;
 
@@ -47,7 +47,10 @@ pub(super) fn goals(
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
-            urgency * weights.exploration * explore.map_or(0.0, |cost| nearness(cost, reach)),
+            besieging(view, params)
+                * urgency
+                * weights.exploration
+                * explore.map_or(0.0, |cost| nearness(cost, reach)),
         ))
         .chain(
             combats(view, params, &travel, memo, without)
@@ -60,6 +63,17 @@ pub(super) fn goals(
                 .map(|value| urgency * weights.recruitment * value),
         );
     combine(values, weights.runner_up)
+}
+
+/// Spec #358 : le facteur de l'exploration, but et tuile révélée, tant qu'une cité connue reste à
+/// prendre ; 1 sinon, même si d'autres sont encore cachées (L4).
+pub(super) fn besieging(view: &PlayerView, params: &AiParams) -> f64 {
+    let standing = view.cities.values().any(|city| city.leader.is_none());
+    if standing && cities_open(view) {
+        params.goals.besieging
+    } else {
+        1.0
+    }
 }
 
 /// Les couleurs des jetons tirés en entrant dans un site d'aventure non conquis (spec 044, cartes
@@ -337,10 +351,7 @@ fn cities(
     memo: &ChoiceMemo,
     without: &[Hex],
 ) -> Vec<f64> {
-    if !view
-        .scenario
-        .is_some_and(|scenario| scenario.cities() != CityRule::Closed)
-    {
+    if !cities_open(view) {
         return Vec::new();
     }
     let reach = params.goals.reach;

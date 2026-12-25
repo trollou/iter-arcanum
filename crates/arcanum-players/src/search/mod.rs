@@ -77,6 +77,25 @@ struct Prepared {
     destinations: usize,
 }
 
+/// Les stratégies d'une recherche, à partir des poids `base` : ceux-ci d'abord, puis leurs variantes.
+fn strategies(base: &AiParams, search: &SearchParams) -> Vec<Prepared> {
+    let prepared = |weights: AiParams, destinations| Prepared {
+        policy: AiParams {
+            planner: search.policy.clone(),
+            ..weights.clone()
+        },
+        params: weights,
+        destinations,
+    };
+    let variants = search
+        .strategies
+        .iter()
+        .map(|strategy| prepared(strategy.applied_to(base), strategy.destinations));
+    std::iter::once(prepared(base.clone(), search.destinations))
+        .chain(variants)
+        .collect()
+}
+
 /// Le segment de tour que la recherche a réglé : `aim` à atteindre, ou `None` pour suivre Normal.
 struct Segment {
     aim: Option<Aim>,
@@ -101,7 +120,11 @@ struct Contender {
 
 pub struct SearchPlayer {
     params: SearchParams,
-    /// Normal d'abord, puis les stratégies des paramètres.
+    /// Les poids de Normal, et ceux de la campagne si le joueur la suit (spec #358).
+    normal: AiParams,
+    campaign: Option<Campaign>,
+    phase: Phase,
+    /// Les poids en cours d'abord, puis les stratégies des paramètres.
     strategies: Vec<Prepared>,
     threads: usize,
     rng: ChaCha8Rng,
@@ -116,24 +139,12 @@ impl SearchPlayer {
     /// `normal` : les poids, et le juge des simulations ; `threads` : les fils d'une recherche, qui ne
     /// changent pas son choix (C4).
     pub fn new(seed: u64, normal: AiParams, params: SearchParams, threads: usize) -> Self {
-        let prepared = |weights: AiParams, destinations| Prepared {
-            policy: AiParams {
-                planner: params.policy.clone(),
-                ..weights.clone()
-            },
-            params: weights,
-            destinations,
-        };
-        let mut strategies = vec![prepared(normal.clone(), params.destinations)];
-        strategies.extend(
-            params
-                .strategies
-                .iter()
-                .map(|strategy| prepared(strategy.applied_to(&normal), strategy.destinations)),
-        );
         Self {
+            strategies: strategies(&normal, &params),
             params,
-            strategies,
+            normal,
+            campaign: None,
+            phase: Phase::Normal,
             threads: threads.max(1),
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
@@ -144,21 +155,32 @@ impl SearchPlayer {
     }
 
     /// Spec #358 : le même joueur, dont les poids suivent la campagne.
-    pub fn with_campaign(self, _campaign: Campaign) -> Self {
-        self
+    pub fn with_campaign(self, campaign: Campaign) -> Self {
+        Self {
+            campaign: Some(campaign),
+            ..self
+        }
     }
 
-    /// Les poids en cours, ceux de Normal ou de la campagne : pour les tests et les mesures.
+    /// Les poids en cours, ceux de Normal ou de la campagne : la première stratégie, et le juge.
     pub fn weights(&self) -> &AiParams {
-        self.normal()
+        &self.strategies[0].params
+    }
+
+    /// Prend les poids de la manche de `view`.
+    fn enter_phase(&mut self, view: &PlayerView) {
+        let phase = Phase::of(view);
+        if let Some(campaign) = &self.campaign
+            && phase != self.phase
+        {
+            let weights = campaign.weights(&self.normal, phase);
+            self.strategies = strategies(&weights, &self.params);
+            self.phase = phase;
+        }
     }
 
     pub fn stats(&self) -> SearchStats {
         self.stats
-    }
-
-    fn normal(&self) -> &AiParams {
-        &self.strategies[0].params
     }
 
     /// Le choix d'une décision que les règles laissent ouverte.
@@ -186,7 +208,7 @@ impl SearchPlayer {
             }
             // Sans bruit, le générateur ne sert pas.
             let mut rng = ChaCha8Rng::seed_from_u64(0);
-            plan_until(root, self.normal(), &mut rng, forbidden, stop).choice
+            plan_until(root, self.weights(), &mut rng, forbidden, stop).choice
         })
     }
 
@@ -271,7 +293,7 @@ impl SearchPlayer {
                 .collect();
             let rollout = Rollout {
                 me: root.player(),
-                judge: self.normal(),
+                judge: self.weights(),
                 others: &self.strategies[0].policy,
                 horizon: self.params.horizon,
                 interrupt: stop,
@@ -371,7 +393,11 @@ impl Player for SearchPlayer {
         let root = simulator.root();
         self.segment
             .take_if(|segment| !segment.expected.same_state(root));
-        let choice = match rule(view, legal_actions, self.normal()) {
+        // Une recherche garde ses poids jusqu'à la fin de son segment (L1).
+        if self.segment.is_none() {
+            self.enter_phase(view);
+        }
+        let choice = match rule(view, legal_actions, self.weights()) {
             Ruling::Play(index) => index,
             Ruling::Plan { forbidden } => {
                 self.planned(root, view.turn, &forbidden, simulator.interrupt())
