@@ -9,11 +9,11 @@ on:
   # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
   # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
   push:
-    branches: ["mesures/**"]
+    branches: ["mesures/**", "chore/371-mesures"]
 permissions:
   contents: read
 env:
-  SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
+  SERIES: ${{ inputs.series || 'scripts/series/essai.txt' }}
   LOTS: 8
 jobs:
   lot:
