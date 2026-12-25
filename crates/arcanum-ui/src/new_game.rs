@@ -165,6 +165,8 @@ pub(crate) fn ai_level_key(level: AiLevel) -> &'static str {
         AiLevel::Random => "ai.level.random",
         AiLevel::Easy => "ai.level.easy",
         AiLevel::Normal => "ai.level.normal",
+        AiLevel::Hard => "ai.level.hard",
+        AiLevel::Expert => "ai.level.expert",
     }
 }
 

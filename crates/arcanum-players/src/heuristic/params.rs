@@ -180,12 +180,12 @@ impl AiParams {
         AiParams::from_ron(&text)
     }
 
-    /// Les paramètres embarqués d'un niveau du joueur heuristique ; `None` pour le Hasard.
+    /// Les paramètres embarqués d'un niveau du joueur heuristique ; `None` pour les autres.
     pub fn embedded(level: AiLevel) -> Option<AiParams> {
         let text = match level {
             AiLevel::Easy => EASY,
             AiLevel::Normal => NORMAL,
-            AiLevel::Random => return None,
+            AiLevel::Random | AiLevel::Hard | AiLevel::Expert => return None,
         };
         // Invariant : les fichiers embarqués sont lus et validés par un test (C11).
         Some(AiParams::from_ron(text).expect("paramètres embarqués valides"))

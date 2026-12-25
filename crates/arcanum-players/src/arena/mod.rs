@@ -175,6 +175,8 @@ pub fn level_name(level: AiLevel) -> &'static str {
         AiLevel::Random => "random",
         AiLevel::Easy => "easy",
         AiLevel::Normal => "normal",
+        AiLevel::Hard => "hard",
+        AiLevel::Expert => "expert",
     }
 }
 

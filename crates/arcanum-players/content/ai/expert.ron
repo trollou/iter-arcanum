@@ -1,0 +1,25 @@
+// Spec #303 : la recherche du niveau Expert. Les poids sont ceux de Normal (normal.ron).
+(
+    destinations: 3,
+    strategies: [
+        // Cités.
+        (destinations: 2, city_reward: 4.0, expected_wound: 0.5),
+        // Recrutement.
+        (destinations: 2, recruitment: 3.0),
+        // Exploration.
+        (destinations: 2, exploration: 2.5),
+        // Audace.
+        (destinations: 2, expected_wound: 0.4),
+    ],
+    rollouts: 48,
+    rollouts_per_turn: 144,
+    horizon: 3,
+    margin: 1.0,
+    policy: (
+        horizon: None,
+        beam_width: 2,
+        combat_beam_width: 8,
+        max_nodes: 60,
+        noise: 0.0,
+    ),
+)

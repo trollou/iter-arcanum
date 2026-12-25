@@ -55,6 +55,9 @@ pub enum AiLevel {
     Random,
     Easy,
     Normal,
+    /// Spec #303 : une recherche entre stratégies ; Expert a le plus gros budget.
+    Hard,
+    Expert,
 }
 
 impl AiLevel {
