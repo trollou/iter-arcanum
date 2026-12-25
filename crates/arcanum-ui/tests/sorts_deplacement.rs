@@ -911,7 +911,7 @@ fn offers_window_leaves_room_for_the_disband() {
         &state,
         &cast(call, 0, true, CastTargets::default()),
     ));
-    let mut session = session_of(events);
+    let mut session = session_of(events.clone());
     session.command(Command::OpenOffers);
     assert!(session.offers_window(&catalog).is_some());
     session.command(Command::ChooseDisband(offered));
@@ -919,5 +919,17 @@ fn offers_window_leaves_room_for_the_disband() {
     assert!(session.screen(&catalog).disband_prompt.is_some());
     session.shortcut(Shortcut::Cancel);
     assert_eq!(session.screen(&catalog).disband_prompt, None);
+    assert!(session.offers_window(&catalog).is_some());
+    // Le renvoi joué, la fenêtre revient aussi.
+    session.command(Command::ChooseDisband(offered));
+    let recruit = Action::RecruitUnit {
+        unit: offered,
+        disband: Some(peasants),
+        bonds: false,
+    };
+    let recruiting = events.iter().fold(GameState::default(), apply);
+    session.command(Command::Play(index_of(&recruiting, &recruit)));
+    session.run_frame();
+    assert_eq!(session.view().units[0].card, offered);
     assert!(session.offers_window(&catalog).is_some());
 }
