@@ -1,0 +1,30 @@
+# Provisoire, jamais fusionné : séries de parties de la spec #303 (branche maquette/303-mesures).
+name: Mesures 303
+on:
+  push:
+    branches: [maquette/303-mesures]
+permissions:
+  contents: read
+concurrency:
+  group: mesures-303
+  cancel-in-progress: true
+jobs:
+  mesures:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        part: [0, 1, 2, 3, 4, 5, 6, 7]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - run: |
+          cargo test --release -p arcanum-players --test essai303 --no-run
+          cp "$(ls target/release/deps/essai303-* | grep -v '\.d$' | head -1)" essai
+      - run: mesures/lancer.sh ${{ matrix.part }} 8

@@ -9,3 +9,4 @@ __pycache__/
 # Première barrière ; le test crates/arcanum-core/tests/depot_public.rs est la seconde.
 /docs/regles/
 *.pdf
+mesures/*.ron
