@@ -15,7 +15,7 @@ use arcanum_ui::{
 };
 
 mod support;
-use support::prepared::{assert_stable, write_prepared};
+use support::prepared::check_prepared;
 use support::{play, session_of};
 
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -670,22 +670,19 @@ fn combat_prepared_game_opens_on_ranged_phase() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = explained(combat_events()).with_saves_dir(Some(dir.path().to_path_buf()));
     start_combat(&mut session, ORCS_2);
-    if std::env::var_os("ARCANUM_REGENERER_DOCS").is_some() {
-        session.command(Command::Save);
-        let saved = std::fs::read_dir(dir.path())
-            .expect("dossier")
-            .map(|entry| entry.expect("entrée").path())
-            .find(|path| !path.ends_with("auto.json"))
-            .expect("sauvegarde écrite");
-        write_prepared(&saved, &path);
-    }
+    session.command(Command::Save);
+    let saved = std::fs::read_dir(dir.path())
+        .expect("dossier")
+        .map(|entry| entry.expect("entrée").path())
+        .find(|path| !path.ends_with("auto.json"))
+        .expect("sauvegarde écrite");
+    check_prepared(&saved, &path);
     let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
         panic!(
             "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test explications)",
             path.display()
         )
     });
-    assert_stable(&path);
     // L1 : l'explication se cherche à la première image de la partie chargée.
     prepared.run_frame();
     assert_eq!(prepared.explanation(), Some("combat_ranged"));

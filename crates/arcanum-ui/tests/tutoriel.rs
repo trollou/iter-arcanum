@@ -13,7 +13,7 @@ use arcanum_ui::{
 };
 
 mod support;
-use support::prepared::{assert_stable, write_prepared};
+use support::prepared::check_prepared;
 
 use BasicAction::*;
 
@@ -885,7 +885,6 @@ fn tutorial_prepared_games_start_their_turn() {
         .join("..")
         .join("scripts")
         .join("parties");
-    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     for (name, step, turn) in [
@@ -895,16 +894,13 @@ fn tutorial_prepared_games_start_their_turn() {
         follow_to(&mut session, step);
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
-        if regenerate {
-            write_prepared(&auto, &path);
-        }
+        check_prepared(&auto, &path);
         let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
                 "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
                 path.display()
             )
         });
-        assert_stable(&path);
         assert_eq!(step_id(&prepared), Some(step), "{name}");
         assert_eq!(prepared.view().turn, turn, "{name}");
         assert_eq!(
@@ -913,6 +909,26 @@ fn tutorial_prepared_games_start_their_turn() {
             "{name} périmée : régénérer"
         );
     }
+}
+
+/// Issue #379 : une partie préparée ne garde rien de l'heure de sa génération, ni la date, ni
+/// l'identifiant de partie, ni le temps de jeu (non nul sur une machine lente).
+#[test]
+fn prepared_game_keeps_nothing_of_its_generation_time() {
+    let path = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties")
+        .join("tutoriel-tour-2.json");
+    let mut later = arcanum_persistance::load(&path).expect("partie préparée");
+    later.summary.saved_at = "2030-05-06T07:08:09+00:00".to_string();
+    later.game_id = Some(arcanum_persistance::GameId(
+        "tirée de l'horloge".to_string(),
+    ));
+    later.played_seconds = 42;
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let saved = arcanum_persistance::save(dir.path(), "later", &later).expect("sauvegarde");
+    check_prepared(&saved, &path);
 }
 
 /// C10 : l'écran se construit sur les actions filtrées : en 1.3, la fenêtre du mana n'offre que le
@@ -952,30 +968,25 @@ fn explanation_prepared_games_follow_the_tutorial() {
         .join("..")
         .join("scripts")
         .join("parties");
-    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     follow_to(&mut session, "e1");
     session.command(Command::TutorialNext);
     let check = |session: &mut GameSession, name: &str, shown: &str| {
         let path = parties.join(format!("{name}.json"));
-        if regenerate {
-            session.command(Command::Save);
-            let saved = std::fs::read_dir(dir.path())
-                .expect("dossier")
-                .map(|entry| entry.expect("entrée").path())
-                .find(|path| !path.ends_with("auto.json"))
-                .expect("sauvegarde écrite");
-            write_prepared(&saved, &path);
-            std::fs::remove_file(&saved).expect("sauvegarde retirée");
-        }
+        session.command(Command::Save);
+        let saved = std::fs::read_dir(dir.path())
+            .expect("dossier")
+            .map(|entry| entry.expect("entrée").path())
+            .find(|path| !path.ends_with("auto.json"))
+            .expect("sauvegarde écrite");
+        check_prepared(&saved, &path);
         let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
                 "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
                 path.display()
             )
         });
-        assert_stable(&path);
         prepared.run_frame();
         assert_eq!(prepared.explanation(), Some(shown), "{name}");
         assert_eq!(
