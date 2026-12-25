@@ -25,4 +25,8 @@ pub trait Player {
         let _ = simulator;
         self.request(view, legal_actions);
     }
+
+    /// Spec #303 (C8) : la demande en cours n'a plus cours (retour en arrière). Un joueur qui réfléchit
+    /// longtemps s'arrête là ; les autres n'ont rien à faire.
+    fn cancel(&mut self) {}
 }

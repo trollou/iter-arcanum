@@ -340,6 +340,10 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         let count = state
             .deck(player)
             .iter()
+            // Spec #302 (C10) : les cartes sous Provisions, et la carte écartée par Distorsion
+            // temporelle.
+            .chain(state.tactic(player).into_iter().flat_map(|t| &t.stored))
+            .chain(state.set_aside(player))
             .chain(state.hand(player))
             .chain(state.discard_pile(player))
             .chain(state.play_area(player).iter().map(|played| &played.card))

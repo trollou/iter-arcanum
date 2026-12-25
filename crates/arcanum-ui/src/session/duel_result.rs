@@ -157,4 +157,10 @@ impl GameSession {
             None => None,
         }
     }
+
+    /// Spec #355 : l'écran montre un combat entre joueurs, résultat compris ; pas celui, fini, dont
+    /// il ne reste que les suites (`duel_screen_view`).
+    pub(super) fn duel_on_screen(&self, view: &PlayerView) -> bool {
+        self.shown_result().is_some() || (view.duel.is_some() && !finished_duel(view))
+    }
 }

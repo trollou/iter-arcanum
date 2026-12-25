@@ -28,7 +28,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
 
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
-  --seats <level>,...      one level per seat (easy, normal, random); required unless
+  --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
                            --scenario all
   --level <level>          with all: the level of every seat (default random)
   --params <n>=<file.ron>  parameters of seat n (from 1), an easy or normal seat; repeatable
@@ -446,6 +446,20 @@ mod tests {
         assert_eq!(seat.path, file);
         assert_eq!(seat.params.planner.horizon, Some(1));
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Spec #303, C11 et L3 : les niveaux `hard` et `expert`, sans `--params`.
+    #[test]
+    fn arena_knows_the_new_levels() {
+        let (configs, _) = run("--scenario blitz-conquest --seats hard,expert");
+        let seats = &configs[0].seats;
+        assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Hard)));
+        assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Expert)));
+        assert_eq!(run("--scenario all --level hard").0.len(), 16);
+        let refused = parse(&args(
+            "--scenario solo-conquest --seats hard --params 1=x.ron",
+        ));
+        assert!(refused.is_err_and(|error| error.contains("not easy or normal")));
     }
 
     // Spec #201, L5 : `--params` refusé nomme l'argument, rien n'est joué.

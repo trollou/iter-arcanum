@@ -1,0 +1,25 @@
+// Spec #303 : la recherche du niveau Difficile. Les poids sont ceux de Normal (normal.ron).
+(
+    destinations: 2,
+    strategies: [
+        // Cités.
+        (destinations: 1, city_reward: 4.0, expected_wound: 0.5),
+        // Exploration.
+        (destinations: 1, exploration: 2.5),
+        // Audace.
+        (destinations: 1, expected_wound: 0.4),
+        // Recrutement.
+        (destinations: 1, recruitment: 3.0),
+    ],
+    rollouts: 24,
+    rollouts_per_turn: 72,
+    horizon: 3,
+    margin: 1.0,
+    policy: (
+        horizon: None,
+        beam_width: 1,
+        combat_beam_width: 4,
+        max_nodes: 20,
+        noise: 0.0,
+    ),
+)

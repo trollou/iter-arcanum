@@ -34,6 +34,12 @@
   },
   "board": {
     "recenter": "Recenter the board",
+    "recruit": {
+      "title": "Recruit: {site}",
+      "count": "Units in the offer you can recruit here: {count}",
+      "click": "Click to see them",
+      "none": "No Unit in the offer can be recruited here"
+    },
     "hover": {
       "hero": "Your hero",
       "forbidden": "Beyond the coastline: no tile can be placed here",
@@ -1577,7 +1583,7 @@
     "cooperative_only": "This scenario is for 2 or 3 players.",
     "recap_players": "{scenario} · {count} players",
     "recap_players_cooperative": "{scenario} · {count} players · cooperative assault",
-    "hero_taken": "Taken by {name}",
+    "hero_swap": "Swap with {name}",
     "player_chip": "{n} {name}: {hero}",
     "seat_human": "Human",
     "seat_ai": "Computer",
@@ -2702,7 +2708,9 @@
     "level": {
       "random": "Random",
       "easy": "Easy",
-      "normal": "Normal"
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
     },
     "thinking": "{name} is thinking…",
     "hurry": "Hurry",

@@ -397,6 +397,18 @@ pub(super) fn cast_destinations(
         .collect()
 }
 
+/// Spec #355, C12 : le sort choisi mène à une arrivée sur le plateau, choix du paiement compris.
+pub(super) fn choosing_cast_space(legal_actions: &[Action], mode: &ScreenMode) -> bool {
+    let choice = match *mode {
+        ScreenMode::ChoosingDestination(stage) => stage.choice,
+        ScreenMode::Casting(choice) => choice,
+        _ => return false,
+    };
+    matching(legal_actions, choice).iter().any(
+        |(_, play)| matches!(play, CardPlay::Cast { targets, .. } if targets.destination.is_some()),
+    )
+}
+
 /// Les choix d'un sort de la spec 057, dans le bandeau : l'arrivée (site ou terrain, et la case),
 /// les unités visées, les ennemis d'Ailes de la nuit et leur coût en Mouvement, le dé de Puits de
 /// mana.

@@ -13,6 +13,7 @@
 # Code de sortie : 0 si tout est vert, 1 sinon (avec --rouge : 0 si au moins un
 # test échoue et que tout compile, 1 sinon).
 # Sous Windows, les tests sont sautés : l'antivirus bloque leurs exécutables.
+# Dans un fil cloud, compile sans informations de débogage ni incrémental (issue #359).
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
@@ -36,6 +37,21 @@ installer_alsa() {
 }
 installer_alsa
 
+# Issue #359 : le disque d'un fil cloud est petit et target/ a pu le remplir. Ailleurs,
+# le poste garde ses réglages ; une variable déjà posée reste prioritaire.
+if [ "${CLAUDE_CODE_REMOTE:-}" = "true" ]; then
+    export CARGO_PROFILE_DEV_DEBUG="${CARGO_PROFILE_DEV_DEBUG:-0}"
+    export CARGO_INCREMENTAL="${CARGO_INCREMENTAL:-0}"
+fi
+
+# Après un échec : un disque plein fait échouer l'édition de liens sans le dire.
+signaler_disque_plein() {
+    local libre
+    libre=$(df -Pk "${CARGO_TARGET_DIR:-.}" 2>/dev/null | awk 'NR == 2 { print $4 }')
+    [ -n "$libre" ] && [ "$libre" -lt $((2 * 1024 * 1024)) ] || return 0
+    echo "disque presque plein ($((libre / 1024)) Mo libres) : lancer cargo clean, puis relancer"
+}
+
 # --rouge : tous les tests en échec de tous les binaires (--no-fail-fast, sinon
 # cargo s'arrête au premier fichier rouge et le compte est faux). Un échec de
 # compilation n'est pas un rouge : il est signalé comme tel. Des arguments après
@@ -47,7 +63,11 @@ if [ "${1:-}" = "--rouge" ]; then
         set -- --workspace
     fi
     sortie=$(mktemp)
-    trap 'rm -f "$sortie"' EXIT
+    finir_rouge() { # <code de sortie>
+        rm -f "$sortie"
+        [ "$1" -eq 0 ] || signaler_disque_plein
+    }
+    trap 'finir_rouge $?' EXIT
     RUST_BACKTRACE=0 cargo test "$@" --no-fail-fast --message-format=short >"$sortie" 2>&1
     if grep -q '^error: could not compile' "$sortie"; then
         echo "rouge : la compilation échoue, ce n'est pas un rouge (squelette todo!() d'abord) :"
@@ -121,4 +141,5 @@ else
     echec=1
 fi
 
+[ "$echec" -eq 0 ] || signaler_disque_plein
 exit "$echec"
