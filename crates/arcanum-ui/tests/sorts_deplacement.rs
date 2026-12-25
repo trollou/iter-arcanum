@@ -9,8 +9,8 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BoardCamera, BoardInput, CastChoice, CastDestination, CastPicks, Command, DestinationChoice,
-    EndTurnChoice, GameScreen, ScreenMode, ScreenPhase, board_screen, game_screen, hex_center,
-    offers_window_in, repository_assets_dir,
+    EndTurnChoice, GameScreen, ScreenMode, ScreenPhase, Shortcut, board_screen, game_screen,
+    hex_center, offers_window_in, repository_assets_dir,
 };
 use eframe::egui::{Rect, pos2, vec2};
 
@@ -887,4 +887,37 @@ fn rebirth_targets_are_ticked_on_unit_lines() {
             .all(|set| set.len() == 3 && units.iter().all(|unit| set.contains(unit))),
         "{all:?}"
     );
+}
+
+// Issue #391 — spec 057 C18 (écran) : pendant le choix de l'unité à renvoyer, la fenêtre Offres ne
+// couvre ni la consigne ni les unités ; « Annuler » (Échap) la rend.
+#[test]
+fn offers_window_leaves_room_for_the_disband() {
+    let catalog = french();
+    let call = spell(CallToArms);
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let offered = UnitCard::new(Unit::Foresters, 1);
+    let mut extra = unit_events(&[peasants], &[offered]);
+    extra.push(black_token());
+    extra.extend([crystal(BasicColor::White), crystal(BasicColor::White)]);
+    let mut events = decor_events(
+        TimeOfDay::Night,
+        &[call, card(March, 1)],
+        Sandbox::default().dice,
+        extra,
+    );
+    let state = events.iter().fold(GameState::default(), apply);
+    events.extend(events_of(
+        &state,
+        &cast(call, 0, true, CastTargets::default()),
+    ));
+    let mut session = session_of(events);
+    session.command(Command::OpenOffers);
+    assert!(session.offers_window(&catalog).is_some());
+    session.command(Command::ChooseDisband(offered));
+    assert_eq!(session.offers_window(&catalog), None);
+    assert!(session.screen(&catalog).disband_prompt.is_some());
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(session.screen(&catalog).disband_prompt, None);
+    assert!(session.offers_window(&catalog).is_some());
 }
