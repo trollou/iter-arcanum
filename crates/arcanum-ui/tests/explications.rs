@@ -15,6 +15,7 @@ use arcanum_ui::{
 };
 
 mod support;
+use support::prepared::{assert_stable, write_prepared};
 use support::{play, session_of};
 
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -676,7 +677,7 @@ fn combat_prepared_game_opens_on_ranged_phase() {
             .map(|entry| entry.expect("entrée").path())
             .find(|path| !path.ends_with("auto.json"))
             .expect("sauvegarde écrite");
-        std::fs::rename(&saved, &path).expect("partie préparée écrite");
+        write_prepared(&saved, &path);
     }
     let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
         panic!(
@@ -684,6 +685,7 @@ fn combat_prepared_game_opens_on_ranged_phase() {
             path.display()
         )
     });
+    assert_stable(&path);
     // L1 : l'explication se cherche à la première image de la partie chargée.
     prepared.run_frame();
     assert_eq!(prepared.explanation(), Some("combat_ranged"));

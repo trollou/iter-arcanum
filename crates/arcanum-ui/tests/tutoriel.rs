@@ -12,6 +12,9 @@ use arcanum_ui::{
     tutorial_config,
 };
 
+mod support;
+use support::prepared::{assert_stable, write_prepared};
+
 use BasicAction::*;
 
 /// Graine de l'horloge des tests : jamais celle du tutoriel.
@@ -893,7 +896,7 @@ fn tutorial_prepared_games_start_their_turn() {
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
         if regenerate {
-            std::fs::copy(&auto, &path).expect("partie préparée écrite");
+            write_prepared(&auto, &path);
         }
         let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
@@ -901,6 +904,7 @@ fn tutorial_prepared_games_start_their_turn() {
                 path.display()
             )
         });
+        assert_stable(&path);
         assert_eq!(step_id(&prepared), Some(step), "{name}");
         assert_eq!(prepared.view().turn, turn, "{name}");
         assert_eq!(
@@ -962,7 +966,8 @@ fn explanation_prepared_games_follow_the_tutorial() {
                 .map(|entry| entry.expect("entrée").path())
                 .find(|path| !path.ends_with("auto.json"))
                 .expect("sauvegarde écrite");
-            std::fs::rename(&saved, &path).expect("partie préparée écrite");
+            write_prepared(&saved, &path);
+            std::fs::remove_file(&saved).expect("sauvegarde retirée");
         }
         let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
@@ -970,6 +975,7 @@ fn explanation_prepared_games_follow_the_tutorial() {
                 path.display()
             )
         });
+        assert_stable(&path);
         prepared.run_frame();
         assert_eq!(prepared.explanation(), Some(shown), "{name}");
         assert_eq!(
