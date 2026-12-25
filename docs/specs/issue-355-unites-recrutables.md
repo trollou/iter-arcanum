@@ -1,6 +1,6 @@
 # #355 — Unités recrutables d'un lieu, vues de loin
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-25)
 - Issue : #355 (sans Epic, milestone v0.7.0)
 - Dépend de : spec 042 (recruter), 075 (boutons du plateau, menu du site), #20 (carte au survol), 062 (cités), #198 (forteresse d'un allié)
 - Livret : MKUE p. 8 (*Interacting with Locals*, 1, 4.a et 4.e)
@@ -70,7 +70,7 @@ Offre des cas C1 à C6 : Paysans (village), Illusionnistes (tour de mage, monast
 - **C10** — Cliquée, elle ouvre la liste et ne déplace pas le héros, même sur une case atteignable ; à côté d'elle, la case garde son clic. Sous un
   bouton d'action qui la recouvre, c'est le bouton qui agit (`mark_click_does_not_move`) — D1.
 - **C11** — Sans unité recrutable : pastille pâle « 0 », infobulle « Aucune unité de l'offre ne se recrute ici », clic sans effet, déplacement
-  compris (`empty_place_only_says_so`) — Q1.
+  compris (`empty_place_only_says_so`) — D4.
 - **C12** — Aucune pastille pendant un combat (« Voir le plateau » compris), ni pendant le choix d'une arrivée sur le plateau (Voyage souterrain, Vol…),
   où elle prendrait le clic d'une case (`no_mark_while_fighting_or_landing`).
 - **C13** — Pendant une interaction, pas de pastille sur ce lieu, dont le menu dit déjà tout ; les autres restent (`no_mark_under_the_site_menu`).
@@ -165,8 +165,7 @@ lieu.
 
 ## Questions ouvertes
 
-- **Q1** — Un lieu sans unité recrutable montre-t-il une pastille pâle « 0 », ou rien ? Proposé et dessiné : « 0 », qui évite d'aller vérifier et
-  distingue ce lieu d'un site non conquis. En contrepartie, le plateau est un peu plus chargé. Cas : C11, C19, L3.
+Aucune.
 
 ## Décisions
 
@@ -175,3 +174,5 @@ lieu.
 - **D2** (Mathieu, 2026-12-24) — Lieu non conquis : ni pastille ni liste. Cas : C3, C6.
 - **D3** (Mathieu, 2026-12-24) — Coût imprimé seul, sans la Réputation : son bonus ne s'applique qu'une fois par tour, alors qu'on peut faire
   plusieurs achats. Cas : C15.
+- **D4** (Mathieu, 2026-12-25) — Un lieu sans unité recrutable garde une pastille pâle « 0 » : on n'a pas à aller vérifier, et il se distingue d'un
+  site non conquis. Cas : C11, C19, L3.
