@@ -157,11 +157,17 @@ impl ArenaReport {
             seat.thinking_us = 0;
             seat.max_thinking_us = 0;
             seat.thinking_each_us.clear();
+            seat.max_turn_wait_us = 0;
+            seat.turn_waits_us.clear();
         }
         for seat in &mut report.seats {
             seat.mean_thinking_us = None;
             seat.max_thinking_us = 0;
             seat.thinking_p99_us = None;
+            seat.mean_turn_wait_us = None;
+            seat.turn_wait_p99_us = None;
+            seat.max_turn_wait_us = 0;
+            seat.worst_turn_seed = None;
         }
         report
     }
@@ -197,6 +203,21 @@ fn percentile_99(mut values: Vec<u64>) -> Option<u64> {
     values.sort_unstable();
     let rank = (values.len() * 99).div_ceil(100).max(1);
     values.get(rank - 1).copied()
+}
+
+/// Les attentes par tour du siège `index` sur la série, chacune avec la graine de sa partie.
+fn turn_waits(games: &[GameReport], index: usize) -> impl Iterator<Item = (u64, u64)> + '_ {
+    games.iter().flat_map(move |game| {
+        game.seats[index]
+            .turn_waits_us
+            .iter()
+            .map(move |&wait| (wait, game.seed))
+    })
+}
+
+/// La plus longue ; à égalité, la première graine.
+fn worst_turn(games: &[GameReport], index: usize) -> Option<(u64, u64)> {
+    turn_waits(games, index).max_by_key(|&(wait, seed)| (wait, std::cmp::Reverse(seed)))
 }
 
 /// Le rapport de la série à partir des parties jouées, dans l'ordre des k.
@@ -265,10 +286,17 @@ pub(super) fn build_report(
                 fight_win_rate: ratio(|r| r.fights_won, |r| r.fights_started),
                 idle_adventure_rate: ratio(|r| r.idle_adventure_turns, |r| r.turns),
                 mean_cities_conquered: count_mean(|r| r.cities_conquered),
-                mean_turn_wait_us: None,
-                turn_wait_p99_us: None,
-                max_turn_wait_us: 0,
-                worst_turn_seed: None,
+                mean_turn_wait_us: mean_sd(
+                    &turn_waits(&games, index)
+                        .map(|(wait, _)| wait as f64)
+                        .collect::<Vec<_>>(),
+                )
+                .0,
+                turn_wait_p99_us: percentile_99(
+                    turn_waits(&games, index).map(|(wait, _)| wait).collect(),
+                ),
+                max_turn_wait_us: worst_turn(&games, index).map_or(0, |(wait, _)| wait),
+                worst_turn_seed: worst_turn(&games, index).map(|(_, seed)| seed),
             }
         })
         .collect();
@@ -301,10 +329,8 @@ pub(super) fn build_report(
             params: (0..config.seats.len())
                 .map(|index| {
                     config
-                        .params
-                        .get(index)
-                        .and_then(Option::as_ref)
-                        .map(|seat| seat.path.display().to_string())
+                        .params_path(index)
+                        .map(|path| path.display().to_string())
                 })
                 .collect(),
         },
@@ -332,9 +358,9 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
         let heroes: Vec<&str> = heroes.iter().map(|&h| hero_name(h)).collect();
         command += &format!(" --heroes {}", heroes.join(","));
     }
-    for (index, seat) in config.params.iter().enumerate() {
-        if let Some(seat) = seat {
-            command += &format!(" --params {}={}", index + 1, seat.path.display());
+    for index in 0..config.seats.len() {
+        if let Some(path) = config.params_path(index) {
+            command += &format!(" --params {}={}", index + 1, path.display());
         }
     }
     if config.interactions {
@@ -413,6 +439,16 @@ pub fn summary(report: &ArenaReport) -> String {
             )),
             format_args!("{:.1}", seat.max_thinking_us as f64 / 1000.0),
         ));
+        // Issue #371.
+        if let Some(seed) = seat.worst_turn_seed {
+            let seconds = |us: f64| format!("{:.2}", us / 1_000_000.0);
+            lines.push(format!(
+                "  wait per turn: mean {} s, p99 {} s, max {} s (seed {seed})",
+                or_dash(seat.mean_turn_wait_us, seconds),
+                or_dash(seat.turn_wait_p99_us.map(|v| v as f64), seconds),
+                seconds(seat.max_turn_wait_us as f64),
+            ));
+        }
         // Issue #333.
         lines.push(format!(
             "  per game: {} fights started ({} won), {} cities taken; {} of turns end on an \

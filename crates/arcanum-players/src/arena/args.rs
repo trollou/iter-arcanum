@@ -6,10 +6,11 @@ use std::path::{Path, PathBuf};
 use arcanum_core::{AiLevel, Hero, ScenarioId};
 
 use crate::heuristic::AiParams;
+use crate::search::SearchParams;
 
 use super::{
-    ArenaConfig, DEFAULT_MAX_DECISIONS, SeatParams, SeatSpec, TraceConfig, TraceGames,
-    every_configuration, hero_name, level_name, player_counts, scenario_name,
+    ArenaConfig, DEFAULT_MAX_DECISIONS, SearchSeatParams, SeatParams, SeatSpec, TraceConfig,
+    TraceGames, every_configuration, hero_name, level_name, player_counts, scenario_name, series,
 };
 
 /// Ce que demande la ligne de commande.
@@ -31,18 +32,24 @@ pub enum Command {
 pub const USAGE: &str = "\
 Usage: arena --scenario <name> [--seats <level>,...] [options]
 
+  --series <file>          instead of --scenario: the series of this file, one per line:
+                           name scenario seats first..last [seconds-per-game]
+  --batch <i/n>            with --series: only play batch i of n, batches of similar duration
+  --merge <file>           sum up this results file; repeatable; with --series: count missing games
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
   --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
                            --scenario all
   --level <level>          with all: the level of every seat (default random)
-  --params <n>=<file.ron>  parameters of seat n (from 1), an easy or normal seat; repeatable
+  --params <n>=<file.ron>  parameters of seat n (from 1), not a random seat; repeatable
   --heroes <hero>,...      arythea, goldyx, norowas, tovak; one per seat (default: drawn per game)
   --games <n>              games (per configuration with all; default 1)
   --seed <g>               seed of game 0; game k uses g + k (default 1)
   --interactions           skills and spells against other players (competitive scenarios)
   --max-decisions <n>      decisions after which a game is stuck (default 10000)
   --threads <n>            games played in parallel (default: number of cores)
+  --search-threads <n>     threads of one search of a hard or expert seat (default 1)
+  --results <file.jsonl>   append one line per game as soon as it ends
   --json                   write the report as one line of JSON
   --traces <dir>           write one JSONL file per game into this directory
   --trace-games <n|p%>     only trace the first n games, or the first p percent
@@ -56,6 +63,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut json = false;
     let mut interactions = false;
     let mut params: Vec<&str> = Vec::new();
+    let mut merge: Vec<PathBuf> = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -63,6 +71,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--json" => json = true,
             "--interactions" => interactions = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
+            "--merge" => merge.push(iter.next().ok_or("--merge needs a value.")?.into()),
             name if VALUED.contains(&name) => {
                 let value = iter
                     .next()
@@ -72,7 +81,43 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             other => return Err(format!("unknown argument: {other}")),
         }
     }
-    let scenario = *values.get("--scenario").ok_or("--scenario is required.")?;
+    if !merge.is_empty() {
+        return Ok(Command::Merge {
+            files: merge,
+            series: values.get("--series").map(PathBuf::from),
+        });
+    }
+    let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
+    let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
+    let threads = positive(&values, "--threads", default_threads)?;
+    let search_threads = positive(&values, "--search-threads", 1)?;
+    let runtime = ArenaConfig {
+        max_decisions: usize::try_from(max_decisions).unwrap_or(usize::MAX),
+        threads: usize::try_from(threads).unwrap_or(1),
+        search_threads: usize::try_from(search_threads).unwrap_or(1),
+        results: values.get("--results").map(PathBuf::from),
+        interactions,
+        ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
+    };
+    if let Some(file) = values.get("--series") {
+        let refused = SERIES_REFUSES
+            .iter()
+            .find(|name| values.contains_key(*name));
+        if let Some(name) = refused
+            .copied()
+            .or((!params.is_empty()).then_some("--params"))
+        {
+            return Err(format!("{name} is not allowed with --series."));
+        }
+        let configs = series_configs(file, values.get("--batch").copied(), &runtime)?;
+        return Ok(Command::Run { configs, json });
+    }
+    if values.contains_key("--batch") {
+        return Err("--batch only goes with --series.".to_string());
+    }
+    let scenario = *values
+        .get("--scenario")
+        .ok_or("--scenario or --series is required.")?;
     let games = positive(&values, "--games", 1)?;
     let seed = match values.get("--seed") {
         Some(seed) => seed
@@ -80,9 +125,6 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             .map_err(|_| format!("--seed must be an integer: {seed}"))?,
         None => 1,
     };
-    let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
-    let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
-    let threads = positive(&values, "--threads", default_threads)?;
     let traces = match (values.get("--traces"), values.get("--trace-games")) {
         (None, Some(_)) => return Err("--trace-games needs --traces.".to_string()),
         (None, None) => None,
@@ -94,11 +136,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let base = ArenaConfig {
         games,
         seed,
-        max_decisions: usize::try_from(max_decisions).unwrap_or(usize::MAX),
-        threads: usize::try_from(threads).unwrap_or(1),
         traces,
-        interactions,
-        ..ArenaConfig::new(ScenarioId::Sandbox, Vec::new())
+        ..runtime
     };
     let configs = if scenario == "all" {
         if values.contains_key("--seats") {
@@ -140,12 +179,13 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             Some(list) => Some(heroes(list, seats.len())?),
             None => None,
         };
-        let params = seat_params(&params, &seats)?;
+        let (params, search_params) = seat_params(&params, &seats)?;
         vec![ArenaConfig {
             scenario: id,
             seats,
             heroes,
             params,
+            search_params,
             ..base
         }]
     };
@@ -153,7 +193,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
 }
 
 /// Arguments suivis d'une valeur.
-const VALUED: [&str; 10] = [
+const VALUED: [&str; 14] = [
     "--scenario",
     "--seats",
     "--level",
@@ -164,7 +204,50 @@ const VALUED: [&str; 10] = [
     "--threads",
     "--traces",
     "--trace-games",
+    "--search-threads",
+    "--results",
+    "--series",
+    "--batch",
 ];
+
+/// Ce qu'un fichier de séries dit lui-même, ou ne permet pas.
+const SERIES_REFUSES: [&str; 7] = [
+    "--scenario",
+    "--seats",
+    "--level",
+    "--heroes",
+    "--games",
+    "--seed",
+    "--traces",
+];
+
+/// Les configurations d'un fichier de séries : toutes, ou celles d'un lot (`i/n`).
+fn series_configs(
+    file: &str,
+    batch: Option<&str>,
+    runtime: &ArenaConfig,
+) -> Result<Vec<ArenaConfig>, String> {
+    let series = series::load(Path::new(file))?;
+    let (batch, batches) = match batch {
+        None => (1, 1),
+        Some(text) => text
+            .split_once('/')
+            .and_then(|(i, n)| Some((i.parse::<usize>().ok()?, n.parse::<usize>().ok()?)))
+            .filter(|&(i, n)| (1..=n).contains(&i))
+            .ok_or_else(|| format!("--batch must be i/n with 1 <= i <= n: {text}"))?,
+    };
+    Ok(series::batch(&series, batch, batches)
+        .into_iter()
+        .map(|config| ArenaConfig {
+            max_decisions: runtime.max_decisions,
+            threads: runtime.threads,
+            search_threads: runtime.search_threads,
+            results: runtime.results.clone(),
+            interactions: runtime.interactions,
+            ..config
+        })
+        .collect())
+}
 
 fn positive(values: &BTreeMap<&str, &str>, name: &str, default: u64) -> Result<u64, String> {
     match values.get(name) {
@@ -184,9 +267,13 @@ fn level(name: &str) -> Result<AiLevel, String> {
         .ok_or_else(|| format!("unknown level: {name}"))
 }
 
-/// Spec #201 : les `--params <n>=<fichier>`, lus et validés, un par siège au plus.
-fn seat_params(given: &[&str], seats: &[SeatSpec]) -> Result<Vec<Option<SeatParams>>, String> {
+/// Les paramètres des sièges : ceux des heuristiques, et ceux des sièges qui cherchent.
+type Params = (Vec<Option<SeatParams>>, Vec<Option<SearchSeatParams>>);
+
+/// Spec #201, issue #371 : les `--params <n>=<fichier>`, lus et validés, un par siège au plus.
+fn seat_params(given: &[&str], seats: &[SeatSpec]) -> Result<Params, String> {
     let mut params: Vec<Option<SeatParams>> = vec![None; seats.len()];
+    let mut search: Vec<Option<SearchSeatParams>> = vec![None; seats.len()];
     for value in given {
         let refused = || {
             format!(
@@ -201,27 +288,37 @@ fn seat_params(given: &[&str], seats: &[SeatSpec]) -> Result<Vec<Option<SeatPara
             .filter(|&n| (1..=seats.len()).contains(&n))
             .ok_or_else(refused)?
             - 1;
+        if params[index].is_some() || search[index].is_some() {
+            return Err(format!("--params gives seat {seat} twice."));
+        }
+        let path = PathBuf::from(file);
+        let unreadable = |error: String| format!("--params {seat}: {}: {error}", path.display());
         match seats[index] {
-            SeatSpec::Level(AiLevel::Easy | AiLevel::Normal) => {}
+            SeatSpec::Level(AiLevel::Easy | AiLevel::Normal) => {
+                let loaded =
+                    AiParams::load(&path).map_err(|error| unreadable(error.to_string()))?;
+                params[index] = Some(SeatParams {
+                    path,
+                    params: loaded,
+                });
+            }
+            SeatSpec::Level(AiLevel::Hard | AiLevel::Expert) => {
+                let loaded =
+                    SearchParams::load(&path).map_err(|error| unreadable(error.to_string()))?;
+                search[index] = Some(SearchSeatParams {
+                    path,
+                    params: loaded,
+                });
+            }
             ref other => {
                 return Err(format!(
-                    "--params {seat}: seat {seat} is {}, not easy or normal.",
+                    "--params {seat}: seat {seat} is {}, which has no parameters.",
                     other.name()
                 ));
             }
         }
-        if params[index].is_some() {
-            return Err(format!("--params gives seat {seat} twice."));
-        }
-        let path = PathBuf::from(file);
-        let loaded = AiParams::load(&path)
-            .map_err(|error| format!("--params {seat}: {}: {error}", path.display()))?;
-        params[index] = Some(SeatParams {
-            path,
-            params: loaded,
-        });
     }
-    Ok(params)
+    Ok((params, search))
 }
 
 fn heroes(list: &str, seats: usize) -> Result<Vec<Hero>, String> {
@@ -280,6 +377,16 @@ pub fn prepare_traces(dir: &Path) -> Result<(), String> {
     }
     std::fs::create_dir_all(dir)
         .map_err(|error| format!("--traces cannot be created: {} ({error})", dir.display()))
+}
+
+/// Issue #371 : vérifie avant de jouer que le fichier des résultats peut être écrit.
+pub fn prepare_results(file: &Path) -> Result<(), String> {
+    std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(file)
+        .map(drop)
+        .map_err(|error| format!("--results cannot be written: {} ({error})", file.display()))
 }
 
 #[cfg(test)]
@@ -636,6 +743,8 @@ mod tests {
         std::fs::write(&file, "x").expect("fichier");
         assert!(prepare_traces(&file).is_err());
         assert!(prepare_traces(&file.join("below")).is_err());
+        assert!(prepare_results(&base).is_err());
+        assert_eq!(prepare_results(&base.join("results.jsonl")), Ok(()));
         let dir = base.join("new");
         assert_eq!(prepare_traces(&dir), Ok(()));
         assert!(dir.is_dir());

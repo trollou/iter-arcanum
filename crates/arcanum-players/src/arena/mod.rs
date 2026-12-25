@@ -8,7 +8,7 @@ mod play;
 mod report;
 pub mod series;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
@@ -139,6 +139,31 @@ impl ArenaConfig {
             series: None,
             interactions: false,
         }
+    }
+}
+
+impl ArenaConfig {
+    /// Issue #371 : le fichier de paramètres d'un siège, quel que soit son niveau.
+    pub(crate) fn params_path(&self, seat: usize) -> Option<&Path> {
+        let heuristic = self.params.get(seat).and_then(Option::as_ref);
+        let search = self.search_params.get(seat).and_then(Option::as_ref);
+        heuristic
+            .map(|seat| seat.path.as_path())
+            .or_else(|| search.map(|seat| seat.path.as_path()))
+    }
+
+    /// Issue #371 : les noms des joueurs pour un bilan : le fichier de paramètres d'un siège, sans
+    /// son extension, sinon son niveau.
+    pub(crate) fn player_names(&self) -> Vec<String> {
+        self.seats
+            .iter()
+            .enumerate()
+            .map(|(index, spec)| {
+                self.params_path(index)
+                    .and_then(Path::file_stem)
+                    .map_or_else(|| spec.name(), |stem| stem.to_string_lossy().into_owned())
+            })
+            .collect()
     }
 }
 

@@ -1518,10 +1518,11 @@ fn merge_groups_results_by_series_and_player() {
         line(1, ["normal", "hard"], [20, 40], 1),
         "{\"series\": \"du".to_string(),
     ];
-    let expected =
-        series::parse("duel blitz-conquest hard,normal 1..2\nduel blitz-conquest normal,hard 1..2\n\
-         lost solo-conquest normal 1..3\n")
-            .expect("séries");
+    let expected = series::parse(
+        "duel blitz-conquest hard,normal 1..2\nduel blitz-conquest normal,hard 1..2\n\
+         lost solo-conquest normal 1..3\n",
+    )
+    .expect("séries");
     let text = merge::merge(&lines, &expected);
     let row = |series: &str, player: &str| {
         text.lines()

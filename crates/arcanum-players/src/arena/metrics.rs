@@ -87,6 +87,23 @@ pub(super) fn idle_adventure_turns(records: &[DecisionRecord], player: PlayerId)
     count(turns.values().filter(|turn| turn.is_idle()))
 }
 
+/// Issue #371 : l'attente de chaque tour de `player`, somme de la réflexion de ses décisions pendant
+/// ce tour. Ce qu'il décide pendant le tour d'un autre n'est pas de son tour.
+pub(super) fn turn_waits(
+    records: &[DecisionRecord],
+    thinking_us: &[u64],
+    player: PlayerId,
+) -> Vec<u64> {
+    let mut turns: BTreeMap<(u32, u32), u64> = BTreeMap::new();
+    for (record, &thinking_us) in records.iter().zip(thinking_us) {
+        let view = &record.view;
+        if record.player == player && view.current_player == Some(player) {
+            *turns.entry((view.round, view.turn)).or_default() += thinking_us;
+        }
+    }
+    turns.into_values().collect()
+}
+
 /// Les cités entrées en jeu.
 pub(super) fn cities_revealed<'a>(events: impl Iterator<Item = &'a Event>) -> u32 {
     count(events.filter(|event| matches!(event, Event::CityPlaced { .. })))
