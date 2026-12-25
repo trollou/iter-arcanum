@@ -395,6 +395,14 @@ pub(crate) fn recruitable_units(state: &GameState, player: PlayerId) -> Vec<Unit
     offered_units(state, site)
 }
 
+/// Spec #355 : les lieux du plateau où ce joueur peut recruter, sans y être, et les unités de
+/// l'offre qui s'y recrutent, dans l'ordre de l'offre (MKUE p. 8, 1 et 4.a ; mêmes lieux que
+/// `interaction_site`). Calculé depuis la vue, à la demande de l'écran : la vue, que l'ordinateur
+/// calcule à chaque coup simulé, n'en porte rien.
+pub fn recruit_places(_view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> {
+    BTreeMap::new()
+}
+
 /// Les unités de l'offre dont un lieu de recrutement est `site` (toutes pour `None`).
 fn offered_units(state: &GameState, site: Option<RecruitSite>) -> Vec<UnitCard> {
     state

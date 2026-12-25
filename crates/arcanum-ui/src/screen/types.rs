@@ -120,6 +120,10 @@ pub enum Command {
     /// Le bouton bulle pendant une interaction : replier ou déplier le menu du site (spec 075,
     /// C30).
     ToggleSiteMenu,
+    /// Spec #355 : ouvrir ou fermer la liste des unités recrutables de ce lieu.
+    ToggleRecruitPlace(Hex),
+    /// Spec #355 : fermer cette liste.
+    CloseRecruitPlace,
     /// « Annuler » une parade insuffisante : revenir en arrière jusqu'avant « Parer » (spec 070).
     CancelBlock,
     /// « Annuler » une attaque insuffisante : revenir en arrière jusqu'avant « Attaquer ».
@@ -1165,6 +1169,28 @@ pub struct SiteMenu {
     pub title: String,
     /// Replié par le bouton bulle (`Command::ToggleSiteMenu`).
     pub open: bool,
+}
+
+/// Spec #355 : un lieu où recruter, vu de loin : sa pastille et sa liste.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecruitPlace {
+    pub hex: Hex,
+    /// « Recrutement : Village ».
+    pub title: String,
+    /// Infobulle de la pastille.
+    pub tooltip: Vec<String>,
+    pub units: Vec<RecruitLine>,
+    /// Sans unité recrutable : « Aucune unité de l'offre ne se recrute ici ».
+    pub empty: Option<String>,
+    pub close: Button,
+}
+
+/// Une unité de la liste : son nom, son coût imprimé et sa carte au survol.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecruitLine {
+    pub name: String,
+    pub cost: crate::IconValue,
+    pub card: OfferCardView,
 }
 
 /// Fenêtre du choix en attente de Rituel de sang renforcé (spec 056, C4, C5) : les six couleurs de

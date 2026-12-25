@@ -166,6 +166,9 @@ pub struct BoardInput<'a> {
     /// Boutons d'action à poser sur leur case (spec 075, C24) ; vides hors partie et en mode fin
     /// du tour (C33).
     pub actions: &'a [BoardActionButton],
+    /// Spec #355 : les lieux de recrutement, et celui dont la liste est ouverte.
+    pub recruit_places: &'a [crate::RecruitPlace],
+    pub recruit_open: Option<Hex>,
     /// Case du menu du site ou d'une confirmation, à côté de laquelle ils s'ouvrent (spec 075,
     /// C30, C31).
     pub site_anchor: Option<Hex>,
@@ -460,11 +463,24 @@ pub struct BoardScreen {
     pub click: Option<Command>,
     /// Boutons d'action posés sur leur case, de taille fixe (spec 075, C24 à C29).
     pub actions: Vec<BoardAction>,
+    /// Spec #355 : pastilles des lieux de recrutement.
+    pub recruit_marks: Vec<RecruitMark>,
+    /// Spec #355 : coin haut gauche de la liste ouverte.
+    pub recruit_anchor: Option<Pos2>,
     /// Coin haut gauche du menu du site ou de la confirmation, à côté de sa case (C30, C31).
     pub site_anchor: Option<Pos2>,
     /// Arrivées d'un déplacement par effet, mises en évidence comme les cases atteignables (spec
     /// 057, issue privée 257).
     pub destination_marks: Vec<Hovered>,
+}
+
+/// Spec #355 : la pastille d'un lieu de recrutement, icône puis nombre d'unités.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecruitMark {
+    pub hex: Hex,
+    pub rect: Rect,
+    pub count: usize,
+    pub open: bool,
 }
 
 /// Diamètre d'un bouton d'action du plateau, en points, quel que soit le zoom (spec 075, C28).
@@ -886,6 +902,8 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         click,
         actions,
         site_anchor: input.site_anchor.map(|hex| site_anchor(input, hex)),
+        recruit_marks: Vec::new(),
+        recruit_anchor: None,
         destination_marks,
     }
 }

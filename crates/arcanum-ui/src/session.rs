@@ -1289,6 +1289,7 @@ impl GameSession {
                     self.site_menu_folded = !self.site_menu_folded;
                 }
             }
+            Command::ToggleRecruitPlace(_) | Command::CloseRecruitPlace => {}
             Command::CloseDuelResult => self.close_duel_result(),
             Command::ToggleCombatBoard => {
                 self.combat.viewing_board = !self.combat.viewing_board;

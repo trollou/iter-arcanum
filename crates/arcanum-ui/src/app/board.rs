@@ -278,6 +278,8 @@ impl IterArcanumApp {
                 &[]
             },
             site_anchor: site_anchor.filter(|_| with_actions),
+            recruit_places: &game_screen.recruit_places,
+            recruit_open: game_screen.recruit_open,
             time,
             walk,
             departure,

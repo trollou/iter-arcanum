@@ -1,9 +1,12 @@
-//! Scénarios de la spec 042 (Unités).
+//! Scénarios de la spec 042 (Unités), et lieux de recrutement vus de loin (spec #355).
+
+use std::collections::BTreeMap;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, CardPlay, CommonCard, CommonDeck, DamageTarget,
-    Effect, Enemy, EnemyToken, Event, GameState, HealingTarget, Hex, ManaColor, ManaPayment, Offer,
-    OwnedUnit, SidewaysEffect, Site, Unit, UnitCard, apply, legal_actions,
+    Effect, Enemy, EnemyToken, Event, GameConfig, GameState, HealingTarget, Hero, Hex, ManaColor,
+    ManaPayment, Offer, OwnedUnit, PlayerId, Scenario, SidewaysEffect, Site, TileId, Unit,
+    UnitCard, apply, legal_actions, recruit_places,
 };
 
 use BasicAction::*;
@@ -1761,4 +1764,189 @@ fn view_lists_units_recruitable_here_whatever_the_influence() {
         arcanum_core::view(&white, SOLO).recruitable_units,
         offered_units(&state)
     );
+}
+
+// --- Lieux de recrutement vus de loin (spec #355) ---
+
+fn gunners() -> UnitCard {
+    unit(Unit::AmotepGunners, 1)
+}
+
+/// L'offre des cas C1 à C6 de la spec #355.
+fn four_units() -> Vec<UnitCard> {
+    vec![peasants(), illusionists(), guardsmen(), gunners()]
+}
+
+fn places(state: &GameState) -> BTreeMap<Hex, Vec<UnitCard>> {
+    recruit_places(&arcanum_core::view(state, SOLO))
+}
+
+/// Campagnes 3 et 4 posées, ces sites conquis par le joueur, les autres défendus.
+fn fortified(figure: Hex, conquered: &[Hex]) -> Fortified {
+    let defended = Fortified::default();
+    Fortified {
+        figure,
+        keep: defended.keep.filter(|_| !conquered.contains(&KEEP)),
+        tower: defended.tower.filter(|_| !conquered.contains(&MAGE_TOWER)),
+        conquered: conquered.to_vec(),
+        offer: four_units(),
+        ..defended
+    }
+}
+
+/// La cité de `tile` conquise par le joueur, la figurine sur `figure`.
+fn city_of(tile: TileId, figure: Hex) -> Vec<Event> {
+    let mut events = conquered_city(tile, figure, 1, SOLO, Units::default().hand);
+    events.extend(unit_events(&[], &four_units()));
+    events
+}
+
+/// La même partie à deux dans `scenario`, les sites et la cité conquis par l'autre joueur.
+fn conquered_by_other(events: Vec<Event>, scenario: Scenario) -> GameState {
+    const OTHER: PlayerId = PlayerId(1);
+    let events: Vec<Event> = events
+        .into_iter()
+        .map(|event| match event {
+            Event::GameStarted { config } => Event::GameStarted {
+                config: GameConfig {
+                    scenario,
+                    heroes: vec![Hero::Arythea, Hero::Tovak],
+                    ..config
+                },
+            },
+            Event::SiteConquered { hex, .. } => Event::SiteConquered { player: OTHER, hex },
+            Event::CityShieldPlaced { hex, enemy, .. } => Event::CityShieldPlaced {
+                player: OTHER,
+                hex,
+                enemy,
+            },
+            Event::CityConquered { hex, .. } => Event::CityConquered { hex, leader: OTHER },
+            other => other,
+        })
+        .collect();
+    state_of(&events)
+}
+
+// Spec #355, C1 — MKUE p. 8, 4.a.
+#[test]
+fn village_lists_its_units_from_afar() {
+    let state = Units {
+        figure: Hex::ORIGIN,
+        offer: four_units(),
+        ..Units::default()
+    }
+    .state();
+    assert_eq!(
+        places(&state),
+        BTreeMap::from([(VILLAGE, vec![peasants(), guardsmen()])])
+    );
+}
+
+// Spec #355, C2 et L2 — MKUE p. 8, 1 : l'action avancée du monastère dans l'offre d'unités n'est
+// pas une unité.
+#[test]
+fn burned_monastery_is_not_a_recruit_place() {
+    let state = Monastery {
+        figure: VILLAGE,
+        offer: four_units(),
+        ..Monastery::default()
+    }
+    .state();
+    assert_eq!(places(&state).get(&MONASTERY), Some(&vec![illusionists()]));
+    let burned = apply(
+        state,
+        &Event::MonasteryBurned {
+            player: SOLO,
+            hex: MONASTERY,
+        },
+    );
+    assert_eq!(
+        places(&burned).into_keys().collect::<Vec<_>>(),
+        vec![VILLAGE]
+    );
+}
+
+// Spec #355, C3 et D2 — MKUE p. 8, 1.
+#[test]
+fn fortified_sites_count_once_conquered() {
+    let defended = places(&fortified(VILLAGE, &[]).state());
+    assert!(defended.contains_key(&VILLAGE));
+    assert!(!defended.contains_key(&KEEP));
+    assert!(!defended.contains_key(&MAGE_TOWER));
+
+    let conquered = places(&fortified(VILLAGE, &[KEEP, MAGE_TOWER]).state());
+    assert_eq!(conquered.get(&KEEP), Some(&vec![guardsmen(), gunners()]));
+    assert_eq!(conquered.get(&MAGE_TOWER), Some(&vec![illusionists()]));
+}
+
+// Spec #355, C4 — MKUE p. 8, 1 ; p. 8, *Combat with Enemies*, 1.a.
+#[test]
+fn other_players_keep_is_not_a_recruit_place() {
+    let sites = places(&conquered_by_other(
+        fortified(VILLAGE, &[KEEP, MAGE_TOWER]).events(),
+        Scenario::full_conquest(),
+    ));
+    assert!(!sites.contains_key(&KEEP));
+    assert_eq!(sites.get(&MAGE_TOWER), Some(&vec![illusionists()]));
+    let city = places(&conquered_by_other(
+        city_of(TileId::Core(6), VILLAGE),
+        Scenario::full_conquest(),
+    ));
+    assert_eq!(city.get(&CITY), Some(&vec![gunners()]));
+}
+
+// Spec #355, C5 — Compendium, *Cooperative Scenarios* S9.
+#[test]
+fn allied_keep_is_a_recruit_place() {
+    let sites = places(&conquered_by_other(
+        fortified(VILLAGE, &[KEEP]).events(),
+        Scenario::full_cooperation(),
+    ));
+    assert_eq!(sites.get(&KEEP), Some(&vec![guardsmen(), gunners()]));
+}
+
+// Spec #355, C6 — MKUE p. 8, 4.e.
+#[test]
+fn white_city_lists_every_unit() {
+    let blue = places(&state_of(&city_of(TileId::Core(6), VILLAGE)));
+    assert_eq!(blue.get(&CITY), Some(&vec![gunners()]));
+    let white = places(&state_of(&city_of(TileId::Core(7), VILLAGE)));
+    assert_eq!(white.get(&CITY), Some(&four_units()));
+
+    // Défendue, puis fermée : la cité de la Première reconnaissance ne se conquiert pas.
+    for scenario in [Scenario::sandbox(), Scenario::first_reconnaissance()] {
+        let city = places(
+            &City {
+                scenario,
+                ..City::default()
+            }
+            .state(),
+        );
+        assert!(city.contains_key(&VILLAGE));
+        assert!(!city.contains_key(&CITY));
+    }
+}
+
+// Spec #355, C7 — MKUE p. 8, 1 et 4.a : la liste vue de loin est celle de l'interaction sur place.
+#[test]
+fn places_match_the_interaction() {
+    let monastery = Monastery {
+        offer: four_units(),
+        ..Monastery::default()
+    };
+    let conquered = [KEEP, MAGE_TOWER];
+    let cases = [
+        (VILLAGE, fortified(VILLAGE, &conquered).state()),
+        (MONASTERY, monastery.state()),
+        (KEEP, fortified(KEEP, &conquered).state()),
+        (MAGE_TOWER, fortified(MAGE_TOWER, &conquered).state()),
+        (CITY, state_of(&city_of(TileId::Core(6), CITY))),
+        (CITY, state_of(&city_of(TileId::Core(7), CITY))),
+    ];
+    for (hex, state) in cases {
+        let from_afar = places(&state);
+        let there = arcanum_core::view(&done(&state, Action::Interact), SOLO).recruitable_units;
+        assert!(!there.is_empty(), "{hex:?}");
+        assert_eq!(from_afar.get(&hex), Some(&there), "{hex:?}");
+    }
 }
