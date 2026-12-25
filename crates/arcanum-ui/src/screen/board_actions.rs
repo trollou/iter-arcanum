@@ -6,7 +6,7 @@ use arcanum_i18n::Catalog;
 
 use super::{BoardActionButton, BoardActionKind, Button, Command, GameScreen, PurchaseButton};
 use crate::enemy_text::token_names;
-use crate::hover_text;
+use crate::{Shortcut, hover_text, shortcut_label};
 
 /// Les boutons du plateau d'un écran de partie hors des modes : d'abord ceux du lieu du héros
 /// (interagir, piller, incendier, entrer, offrande), puis « Défier » sur chaque ennemi défiable
@@ -158,6 +158,20 @@ fn tooltip<const N: usize>(
         .chain(warnings.into_iter().flatten().map(str::to_owned))
         .chain(hover_text(None, shortcut, catalog))
         .collect()
+}
+
+/// « Raccourci : Échap » dans l'infobulle du bouton bulle, tant que le menu du site est ouvert
+/// (issue #367).
+pub(crate) fn show_fold_shortcut(buttons: &mut [BoardActionButton], catalog: &Catalog) {
+    let shortcut = shortcut_label(Shortcut::Cancel, catalog);
+    for button in buttons
+        .iter_mut()
+        .filter(|button| button.command == Some(Command::ToggleSiteMenu))
+    {
+        button
+            .tooltip
+            .extend(hover_text(None, shortcut.as_deref(), catalog));
+    }
 }
 
 pub(crate) fn label_key(kind: BoardActionKind) -> &'static str {
