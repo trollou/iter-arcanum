@@ -2702,7 +2702,9 @@
     "level": {
       "random": "Hasard",
       "easy": "Facile",
-      "normal": "Normal"
+      "normal": "Normal",
+      "hard": "Difficile",
+      "expert": "Expert"
     },
     "thinking": "{name} réfléchit…",
     "hurry": "Accélérer",

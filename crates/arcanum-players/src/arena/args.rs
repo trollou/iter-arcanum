@@ -28,7 +28,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
 
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
-  --seats <level>,...      one level per seat (easy, normal, random); required unless
+  --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
                            --scenario all
   --level <level>          with all: the level of every seat (default random)
   --params <n>=<file.ron>  parameters of seat n (from 1), an easy or normal seat; repeatable

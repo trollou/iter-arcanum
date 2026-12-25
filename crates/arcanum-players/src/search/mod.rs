@@ -261,6 +261,10 @@ impl SearchPlayer {
                 interrupt: stop,
             };
             let results = spread(self.threads, &jobs, |&(index, seed)| {
+                // Interrompue, la recherche ne rend plus rien d'utile (C8).
+                if stop.raised() {
+                    return 0.0;
+                }
                 let Contender { strategy, line } = &contenders[index];
                 let mine = &self.strategies[*strategy].policy;
                 rollout.value(root.determinize(seed), &line.actions, mine, seed)

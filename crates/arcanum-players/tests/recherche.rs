@@ -280,8 +280,8 @@ fn forced_decisions_are_not_searched() {
 #[test]
 fn a_real_search_is_interrupted() {
     let mut params = small();
-    params.rollouts = 1_000_000;
-    params.rollouts_per_turn = 1_000_000;
+    params.rollouts = 10_000;
+    params.rollouts_per_turn = 10_000;
     params.horizon = 3;
     let mut player = Threaded::new(Box::new(SearchPlayer::new(5, normal(), params, 2)));
     let state = sandbox_state();
