@@ -1115,6 +1115,8 @@ pub struct CardChoiceWindow {
     /// « Valider », grisé tant qu'aucune carte n'est encadrée ; absent d'une fenêtre de
     /// consultation.
     pub validate: Option<PurchaseButton>,
+    /// Issue #377 : « Choisir l'unité à renvoyer » et « Annuler », à la place de « Valider ».
+    pub prompt: Option<DiscardPrompt>,
     /// « Renoncer » (unité d'une récompense), « Annuler » (effet « gagner ») ; rien pour un choix
     /// qu'on ne refuse pas.
     pub close: Option<Button>,

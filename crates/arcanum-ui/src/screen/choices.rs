@@ -244,6 +244,7 @@ pub(super) fn card_choice_window(
         title,
         cards: choice_cards(choice, None, catalog),
         validate: Some(validate_button(choice.alone, catalog)),
+        prompt: None,
         close,
     })
 }
