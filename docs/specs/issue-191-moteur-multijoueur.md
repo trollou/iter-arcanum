@@ -197,7 +197,8 @@ Norowas (`Hero::ALL`).
 **Persistance**
 - **C29** — Une partie à 3 se sauvegarde et se recharge à l'identique (`arcanum-persistance/tests`).
 - **C30** — Une sauvegarde solo d'avant cette spec (format 1) se recharge par la migration : un seul
-  joueur, son héros, partie identique (témoins de format, spec #52). Migration retirée après la v0.6.0, qui ne garde plus la v0.3.0.
+  joueur, son héros, partie identique (témoins de format, spec #52). Migration retirée en 0.7.0, qui ne charge plus les
+  sauvegardes de la v0.3.0.
 
 ### Départ et préconditions
 

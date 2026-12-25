@@ -131,8 +131,8 @@ fn migration_chain_matches_supported_versions() {
     }
 }
 
-// Spec #74 C8 : une sauvegarde de v0.4.0, sans identifiant ni temps de jeu, se charge ; son
-// identifiant, dérivé du journal, est stable d'un chargement à l'autre et propre à la partie.
+// Spec #74 C8 : une sauvegarde sans identifiant ni temps de jeu (partie préparée, témoin de la v0.4.0) se
+// charge ; son identifiant, dérivé du journal, est stable d'un chargement à l'autre et propre à la partie.
 #[test]
 fn legacy_save_gets_stable_game_id() {
     let paths = witnesses("v0.4.0");
