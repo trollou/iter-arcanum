@@ -975,9 +975,11 @@ impl GameSession {
     fn frame_card(&mut self, command: Command) {
         match command {
             Command::SelectCard(place) => {
-                let takeable = self
-                    .open_choice()
-                    .is_some_and(|choice| choice.command_of(place).is_some());
+                // Issue #377 : l'unité dont on choisit le renvoi est déjà encadrée.
+                let takeable = self.open_choice().is_some_and(|choice| {
+                    choice.command_of(place).is_some()
+                        && choice.disbanding_place(&self.mode) != Some(place)
+                });
                 if takeable {
                     self.framed_card = Some(place);
                     // Spec 045, C39 : une autre unité que celle dont on choisissait le renvoi.

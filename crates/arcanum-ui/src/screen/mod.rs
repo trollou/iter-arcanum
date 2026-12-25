@@ -283,7 +283,7 @@ pub struct GameScreen {
     /// En interaction : « Recruter : Gardes d'Utem (5) », un par unité de l'offre recrutable dans
     /// ce lieu (spec 042), grisé quand l'Influence manque (issue privée 341).
     pub recruit: Vec<PurchaseButton>,
-    /// Bandeau du choix de l'unité à renvoyer (spec 042).
+    /// Bandeau du choix de l'unité à renvoyer d'un recrutement (spec 042).
     pub disband_prompt: Option<DiscardPrompt>,
     /// La section « Unités » du panneau (spec 042).
     pub units: UnitsSection,
