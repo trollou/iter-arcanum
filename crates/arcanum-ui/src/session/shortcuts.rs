@@ -159,7 +159,7 @@ impl GameSession {
             self.command(Command::CloseDiscard);
         } else if self.previous_turn_open.is_some() {
             self.command(Command::ClosePreviousTurn);
-        } else if self.offers_open {
+        } else if self.offers_shown() {
             self.offers_open = false;
         } else if self.shown_hands_open() {
             // Spec #206 (C62) : Échap vaut « Fermer » sur les mains montrées.
