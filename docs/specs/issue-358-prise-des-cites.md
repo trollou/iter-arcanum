@@ -1,6 +1,6 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
-- Statut : validée (Mathieu, 2026-12-25)
+- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-25 ; A1 manqué de peu, les autres critères atteints
 - Issue : #358 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
@@ -176,7 +176,7 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
 - **C9**, **C10** — Retirés (D3).
 - **C11** — Dans l'arène, un siège Difficile ou Expert joue avec les poids de campagne, `--params` donné ou non (`arena_hard_seat_uses_campaign_weights`).
 - **C12** — Difficile, budget minimal, finit une partie de Conquête en solitaire et une de Coopération éclair sans anomalie (couvert par
-  `hard_plays_every_scenario`, spec #303, C9, inchangé).
+  `hard_plays_every_scenario`, spec #303, C9, avec les poids de campagne).
 
 ### Critères mesurés
 
@@ -192,9 +192,34 @@ parties sont trop longues pour une grande série.
 - **A6** — Difficile contre Normal, Conquête éclair, 200 parties : remesuré sans seuil (demande de Mathieu, spec #303, D6). Cette spec ne le change pas (C4) ;
   l'écart attendu est celui d'aujourd'hui, aux corrections de la relecture de #303 près.
 
+### Résultats
+
+Mesures du 2026-12-25, Difficile, graines 20000 et suivantes (`scripts/series/prise-des-cites.txt` et `prise-des-cites-suite.txt`) ; ± : erreur
+de la moyenne.
+
+| Critère | Résultat | Cible | |
+|---|---|---|---|
+| A1, solitaire, une cité prise | 6 % (100 parties), 8 % (200 de plus), soit 7 % ± 2 | 8 % | manqué de peu |
+| A2, coopération, une cité prise | 11 % (100 parties), 16 % (200 de plus), soit 14 % ± 2 | 12 % | atteint sur 300, pas sur 100 |
+| A3, victoires | 0 en 600 parties | sans seuil | #387 |
+| A4, Gloire en solitaire | 45,1 ± 1,3 et 44,7 ± 1,0 | au moins 40,2 | atteint |
+| A5, Difficile, 99e centile, avant / après | solitaire 5,3 s / 5,7 s (12 parties), coopération 7,3 s / 8,6 s (7 parties) | au plus + 20 % | atteint |
+| A5, Expert, 99e centile, avant / après | solitaire 10,2 s / 11,4 s (14 parties), coopération 15,0 s / 10,7 s (2 parties) | au plus + 20 % | atteint |
+| A6, Difficile contre Normal | 62 % ± 3 (200 parties) | sans seuil | inchangé |
+
+- Les 100 premières parties ne tranchaient pas à 3 points près : 200 parties neuves ont été ajoutées à A1 et à A2, et toutes comptent.
+- Mêmes 100 graines en solitaire, Difficile d'avant la spec : une cité prise dans 1 % des parties, Gloire 44,4 ± 1,2. Le gain est donc réel, plus petit
+  que les 12 % des essais. Le score final, lui, baisse : 67,3 ± 2,1 au lieu de 74,5 ± 1,8.
+- D3 ne coûte rien : avec l'estimation de nuit de la maquette (forteresses et tours de mage), sur ces mêmes graines, une cité est prise dans 7 % des
+  parties au lieu de 6 %.
+- A5 : les deux versions côte à côte sur la même machine, deux fils de calcul chacune. Une première série de quatre parties d'Expert en solitaire
+  donnait 7,5 s / 9,7 s (+ 29 %) ; les 14 suivantes, sur d'autres graines, + 12 %.
+
 ### Tests existants modifiés
 
-À la rédaction, aucun : les tests qui construisent `SearchPlayer::new` (`crates/arcanum-players/tests/recherche.rs`) jouent avec les poids qu'on
+`hard_plays_every_scenario` (`crates/arcanum-players/tests/recherche.rs`) joue maintenant avec les poids de campagne, pour couvrir C12.
+
+Aucun autre : les tests qui construisent `SearchPlayer::new` (`crates/arcanum-players/tests/recherche.rs`) jouent avec les poids qu'on
 leur donne. Une suite de coups figée en Conquête en solitaire ou en coopération par Difficile changerait : le signaler dans la PR.
 
 ## Cas limites et refus

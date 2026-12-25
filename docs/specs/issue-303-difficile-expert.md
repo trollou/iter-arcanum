@@ -1,6 +1,6 @@
 # #303 — Niveaux Difficile et Expert de l'ordinateur
 
-- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-25 ; A1 manqué et A5 partiel, à mesurer à nouveau après l'issue #358 (D6, D7)
+- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-25 ; A1 manqué et A5 partiel ; mesurés à nouveau après la spec #358 : toujours 62 % contre Normal
 - Issue : #303 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #302 (états tirés), #201 (joueur heuristique, simulateur scellé, ADR 0011), #300 (choix regroupés), #299 (arène), #200 (sièges, `Threaded`)
 - Livret : MKUE p. 5 (*Reverting*), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
