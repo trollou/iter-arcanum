@@ -9,7 +9,27 @@ use arcanum_players::heuristic::{AiParams, HeuristicPlayer};
 use arcanum_players::search::{SearchParams, SearchPlayer};
 use arcanum_players::ai_seed;
 
-fn player(spec: &str, seed: u64) -> Box<dyn Player> {
+/// Des poids différents selon la manche : `a.ron@1,b.ron@3`.
+struct Phased(Vec<(u32, Box<dyn Player>)>, usize);
+impl Player for Phased {
+    fn request(&mut self, v: &PlayerView, l: &[Action]) { self.0[0].1.request(v, l) }
+    fn poll(&mut self) -> Option<usize> { self.0[self.1].1.poll() }
+    fn simulates(&self) -> bool { true }
+    fn request_with_simulator(&mut self, v: &PlayerView, l: &[Action], s: Simulator) {
+        self.1 = self.0.iter().rposition(|(r, _)| *r <= v.round.max(1)).unwrap_or(0);
+        self.0[self.1].1.request_with_simulator(v, l, s)
+    }
+}
+
+pub fn player(spec: &str, seed: u64) -> Box<dyn Player> {
+    if spec.contains('@') {
+        let (level, phases) = spec.split_once('+').map_or(("", spec), |(a, b)| (a, b));
+        return Box::new(Phased(phases.split(',').map(|one| {
+            let (file, round) = one.split_once('@').unwrap();
+            let spec = if level.is_empty() { file.to_string() } else { format!("{level}+{file}") };
+            (round.parse().unwrap(), player(&spec, seed))
+        }).collect(), 0));
+    }
     let (search, weights) = match spec.split_once('+') {
         Some((level, file)) => (Some(level), file),
         None if spec == "hard" || spec == "expert" || spec.ends_with(".search.ron") => (Some(spec), "normal"),
@@ -62,7 +82,8 @@ fn play(coop: bool, spec: &str, seed: u64) -> Game {
         ..GameConfig::solo(seed, scenario, Hero::Arythea)
     };
     let mut runner = GameRunner::new(config, players);
-    loop {
+    let stop: u32 = std::env::var("STOP").ok().and_then(|s| s.parse().ok()).unwrap_or(99);
+    while runner.state().round() < stop {
         match runner.step() {
             Ok(StepOutcome::Finished) => break,
             Ok(_) => {}

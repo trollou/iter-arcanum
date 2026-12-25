@@ -74,6 +74,12 @@ fn main() {
         out.lock().unwrap().push((entry, state.cities()[&h].shields.len(), state.cities()[&h].leader.is_some(), turns.len(), v.fame));
     }); });
     let out = out.into_inner().unwrap();
+    for (low, high) in [(1, 3), (4, 4), (5, 5), (6, 10)] {
+        let class: Vec<_> = out.iter().filter(|o| (low..=high).contains(&o.0.1)).collect();
+        let n = class.len().max(1) as f64;
+        println!("  niveau {low}-{high} : {} parties, défenseurs {:.2}, prise {:.0} %", class.len(), class.iter().map(|o| o.1 as f64).sum::<f64>() / n,
+            100. * class.iter().filter(|o| o.2).count() as f64 / n);
+    }
     let n = out.len() as f64;
     let m = |f: &dyn Fn(&((u32, u8, usize), usize, bool, usize, u32)) -> f64| out.iter().map(f).sum::<f64>() / n;
     println!("{} {} manche {round} niveau {level} : {} parties, héros G{:.1} n{:.1} u{:.1} ; défenseurs {:.2} ; prise {:.0} % ; en {:.1} tours ; Gloire {:.1}", a[0], a[1], out.len(),
