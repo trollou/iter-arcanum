@@ -308,8 +308,8 @@ Réponses de Mathieu (2026-10-25), toutes les propositions acceptées :
 
 1. **Q1** — Repos reporté à la spec 034 (Blessures).
 2. **Q2** — Une seule action `EndTurn { discard }`, toutes les défausses possibles en actions légales. La décision en deux temps
-   attend la spec du premier joueur automatique (Mathieu, 2026-11-13, issue #3) : 1 023 fins de tour pour une main de 10,
-   calculées en 2 ms, sans gêne pour le joueur humain.
+   est abandonnée (Mathieu, 2026-12-25, issue #3) : les joueurs automatiques regroupent les actions équivalentes (spec #300),
+   et 1 023 fins de tour pour une main de 10, calculées en 2 ms, sont sans gêne pour le joueur humain.
 3. **Q3** — Règle « jouer ou défausser au moins une carte » appliquée dès maintenant.
 4. **Q4** — Deck et main vides : « Partie terminée » jusqu'à la fin de manche (spec 023).
 5. **Q5** — Numéro du tour dans l'état, affiché « Jour · Tour 2 ». Avec les manches (spec 023), la ligne pourra montrer aussi le numéro

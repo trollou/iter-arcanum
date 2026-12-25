@@ -78,7 +78,7 @@ dans l'écran.
 |---|---|---|
 | `Command::SetPlayerCount(n)` | 1 à 4 lignes ; une ligne ajoutée prend le premier héros libre de `Hero::ALL` | le scénario ou le tutoriel impose un joueur (L1) |
 | `Command::SelectPlayer(i)` | étape Héros : le joueur dont on choisit le héros | `i` hors des joueurs |
-| `Command::ChooseHero(h)` (existe) | donne `h` au joueur sélectionné | `h` pris par un autre joueur (L2) |
+| `Command::ChooseHero(h)` (existe) | donne `h` au joueur sélectionné ; si un autre joueur l'a, les deux échangent (L2) | jamais |
 | `Command::RevealHand` | lève le bandeau de passage : `revealed` = joueur de l'écran | pas de bandeau |
 
 La saisie d'un nom passe par le champ lui-même (comme la graine, spec 065), pas par une commande.
@@ -113,8 +113,8 @@ Norowas (`Hero::ALL`), noms « Léa », « Sam », « Max ».
 - **C8** — Passer à 3 joueurs : trois lignes, héros Arythea, puis les deux premiers libres de `Hero::ALL` ;
   revenir à 2 retire la dernière ligne (`player_count_adds_free_heroes`).
 - **C9** — Étape Héros à 2 : une pastille par joueur (« 1 Léa : Arythea », « 2 Sam : Tovak »), la première
-  sélectionnée ; cliquer Goldyx le donne au joueur sélectionné ; le héros d'un autre joueur est grisé, son
-  accroche remplacée par « Pris par Sam » (`hero_step_assigns_selected_player`).
+  sélectionnée ; cliquer Goldyx le donne au joueur sélectionné ; le héros d'un autre joueur a son
+  accroche remplacée par « Échanger avec Sam » (amendé, issue #364) (`hero_step_assigns_selected_player`).
 - **C10** — Commencer à 3 (Première reconnaissance, tutoriel décoché) : la configuration a les trois héros dans
   l'ordre des lignes, les trois noms tels que saisis (espaces de bord retirés), pas de joueur fantôme
   (`form_config_multiplayer`). Un nom de plus de 20 caractères est coupé à 20 par le champ (vérification à
@@ -206,7 +206,10 @@ graines : aucune précondition ne dépend du hasard.
 - **L1** — Bac à sable, Conquête en solitaire ou tutoriel coché : nombre de joueurs grisé à 1, avec
   « Ce scénario se joue seul. » ou « Imposé par le tutoriel. » ; les lignes déjà saisies restent dans le
   formulaire et reviennent si l'on repasse à Première reconnaissance sans tutoriel (`solo_scenarios_lock_one_player`).
-- **L2** — Cliquer le héros d'un autre joueur ne change rien (`taken_hero_not_assignable`).
+- **L2** — Choisir le héros d'un autre joueur (clic, ↑ ou ↓) échange les deux héros (`taken_hero_is_swapped`) : à 4,
+  où tous les héros sont pris, chacun peut encore changer (`four_players_can_still_change_heroes`). Amendé le
+  2026-12-25 (issue #364) : le refus d'origine figeait l'écran à 4 joueurs. Une ligne mise de côté par un scénario solo
+  (L1) échange aussi, pour ne pas revenir avec un héros en double (`solo_choice_never_duplicates_a_kept_row`).
 - **L3** — Deux joueurs du même nom : permis ; l'écran les distingue par le héros (« Léa · Arythea »)
   (`same_names_allowed`).
 - **L4** — Nom fait d'espaces seulement : vide, donc « Joueur 2 » à l'affichage (`blank_name_uses_default`).
@@ -238,7 +241,7 @@ Nouvelles clés (fr ; en) :
 | `new_game.player_name` | Nom du joueur {n} | Player {n}'s name |
 | `new_game.solo_only` | Ce scénario se joue seul. | This scenario is played alone. |
 | `new_game.recap_players` | {scenario} · {count} joueurs | {scenario} · {count} players |
-| `new_game.hero_taken` | Pris par {name} | Taken by {name} |
+| `new_game.hero_swap` | Échanger avec {name} | Swap with {name} |
 | `new_game.player_chip` | {n} {name} : {hero} | {n} {name}: {hero} |
 | `new_game.options.no_dummy_several` | Pas de joueur fantôme à plusieurs. | No dummy player with several players. |
 | `player.default_name` | Joueur {n} | Player {n} |
@@ -284,7 +287,7 @@ Aucun symbole nouveau : seulement lettres, chiffres, « · », « : », « + »,
   dessous une ligne par joueur, « Nom du joueur n » et son champ (20 caractères au plus, indication
   « Joueur n ») ; à droite, la fiche du scénario comme à l'étape Scénario. Mise en page : vérification à l'œil.
 - **Étape Héros à plusieurs** (C9, L2) : au-dessus de la liste des héros, une pastille par joueur
-  (`new_game.player_chip`), celle sélectionnée en couleur d'accent ; héros pris grisés avec « Pris par … ».
+  (`new_game.player_chip`), celle sélectionnée en couleur d'accent ; héros d'un autre joueur avec « Échanger avec … ».
   En solo, rien ne change (spec 078).
 - **Étape Options à plusieurs** (C11) et récapitulatif.
 - **Bandeau de passage** (C17, C18, C19, C20, `GameScreen::hand_over`) : à la place de la section Main du panneau
