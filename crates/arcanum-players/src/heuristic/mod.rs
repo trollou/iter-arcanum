@@ -34,6 +34,7 @@ pub struct HeuristicPlayer {
     params: AiParams,
     rng: ChaCha8Rng,
     choice: Option<usize>,
+    turn: (u32, u32),
 }
 
 impl HeuristicPlayer {
@@ -42,6 +43,7 @@ impl HeuristicPlayer {
             params,
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
+            turn: (0, 0),
         }
     }
 
@@ -77,6 +79,10 @@ impl Player for HeuristicPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
+        if self.params.goals.others < 1.0 && self.turn != (view.round, view.turn) && view.figure.is_some() {
+            self.turn = (view.round, view.turn);
+            self.params.goals.aim = goals::choose_aim(view, &self.params, self.params.goals.aim);
+        }
         self.choice = Some(match rule(view, legal_actions, &self.params) {
             Ruling::Play(index) => index,
             Ruling::Plan { forbidden } => {

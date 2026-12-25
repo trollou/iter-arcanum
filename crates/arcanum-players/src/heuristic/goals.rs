@@ -35,34 +35,77 @@ pub(super) fn goals(
     without: &[Hex],
     urgency: f64,
 ) -> f64 {
+    let values = targets(view, params, memo, without, urgency);
+    let aimed = params.goals.aim.filter(|aim| values.iter().any(|(t, v)| t == aim && *v > 0.0));
+    combine(
+        values.into_iter().map(|(target, value)| match aimed {
+            Some(aim) if aim != target => value * params.goals.others,
+            _ => value,
+        }),
+        params.goals.runner_up,
+    )
+}
+
+/// Essai #358 : ce que vise un but, pour le suivre d'un tour à l'autre.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Target {
+    City(Hex),
+    Explore,
+    Fight(Hex),
+    Recruit(Hex),
+}
+
+/// Le but à suivre : celui d'avant, sauf si un autre vaut `switch` fois plus.
+pub(super) fn choose_aim(view: &PlayerView, params: &AiParams, old: Option<Target>) -> Option<Target> {
+    let mut params = params.clone();
+    params.goals.aim = None;
+    let urgency = 1.0
+        + params.goals.urgency
+            * view.scenario.map_or(0.0, |s| f64::from(view.round.max(1) - 1) / f64::from(s.rounds().max(1)));
+    let values = targets(view, &params, &ChoiceMemo::default(), &[], urgency);
+    let best = values.iter().filter(|(_, v)| *v > 0.0).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    match values.iter().find(|(t, _)| Some(*t) == old) {
+        Some(known) if known.1 > 0.0 && known.1 * params.goals.switch >= best.1 => old,
+        _ => Some(best.0),
+    }
+}
+
+fn targets(
+    view: &PlayerView,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+    without: &[Hex],
+    urgency: f64,
+) -> Vec<(Target, f64)> {
     let Some(figure) = view.figure else {
-        return 0.0;
+        return Vec::new();
     };
     let travel = memo.travel.travel(view, figure);
     let explore = travel.explore;
     let travel = travel.costs;
     let weights = &params.goals;
     let reach = weights.reach;
-    let values = cities(view, params, &travel, memo, without)
+    cities(view, params, &travel, memo, without)
         .into_iter()
-        .map(|value| weights.cities * value)
-        .chain(std::iter::once(
+        .map(|(hex, value)| (Target::City(hex), weights.cities * value))
+        .chain(std::iter::once((
+            Target::Explore,
             besieging(view, params)
                 * urgency
                 * weights.exploration
                 * explore.map_or(0.0, |cost| nearness(cost, reach)),
-        ))
+        )))
         .chain(
             combats(view, params, &travel, memo, without)
                 .into_iter()
-                .map(|value| weights.combat * value),
+                .map(|(hex, value)| (Target::Fight(hex), weights.combat * value)),
         )
         .chain(
             recruitment(view, params, &travel)
                 .into_iter()
-                .map(|value| urgency * weights.recruitment * value),
-        );
-    combine(values, weights.runner_up)
+                .map(|(hex, value)| (Target::Recruit(hex), urgency * weights.recruitment * value)),
+        )
+        .collect()
 }
 
 /// Essai #358 : l'exploration compte moins tant qu'une cité connue reste à prendre.
@@ -268,7 +311,7 @@ fn combats(
     travel: &[(Hex, u32)],
     memo: &ChoiceMemo,
     without: &[Hex],
-) -> Vec<f64> {
+) -> Vec<(Hex, f64)> {
     let errant = rampaging(view)
         .into_iter()
         .filter(|hex| !without.contains(hex))
@@ -309,26 +352,27 @@ fn fight_goals(
     travel: &[(Hex, u32)],
     memo: &ChoiceMemo,
     fights: impl Iterator<Item = (Approach, Fight)>,
-) -> Vec<f64> {
-    let reachable: Vec<(u32, Fight)> = fights
+) -> Vec<(Hex, f64)> {
+    let reachable: Vec<(u32, Hex, Fight)> = fights
         .filter_map(|(approach, fight)| {
+            let (Approach::Next(at) | Approach::On(at)) = approach;
             let cost = match approach {
                 Approach::Next(hex) => cheapest(travel, |to| to.is_adjacent(hex)),
                 Approach::On(hex) => cheapest(travel, |to| to == hex),
             }?;
             // Trop loin pour valoir quelque chose : son issue n'est pas estimée (A6).
-            (nearness(cost, params.goals.reach) > 0.0).then_some((cost, fight))
+            (nearness(cost, params.goals.reach) > 0.0).then_some((cost, at, fight))
         })
         .collect();
     if reachable.is_empty() {
         return Vec::new();
     }
-    let fights: Vec<&Fight> = reachable.iter().map(|(_, fight)| fight).collect();
+    let fights: Vec<&Fight> = reachable.iter().map(|(_, _, fight)| fight).collect();
     memo.outlooks
         .typical(view, &fights, params)
         .into_iter()
         .zip(&reachable)
-        .map(|(value, &(cost, _))| value.max(0.0) * nearness(cost, params.goals.reach))
+        .map(|(value, &(cost, at, _))| (at, value.max(0.0) * nearness(cost, params.goals.reach)))
         .collect()
 }
 
@@ -363,7 +407,7 @@ fn cities(
     travel: &[(Hex, u32)],
     memo: &ChoiceMemo,
     without: &[Hex],
-) -> Vec<f64> {
+) -> Vec<(Hex, f64)> {
     if !view
         .scenario
         .is_some_and(|scenario| scenario.cities() != CityRule::Closed)
@@ -397,7 +441,7 @@ fn cities(
                 }
                 _ => alone,
             };
-            Some((best.max(0.0) + params.goals.siege) * near)
+            Some((hex, (best.max(0.0) + params.goals.siege) * near))
         })
         .collect()
 }
@@ -543,7 +587,7 @@ fn recruit_site(view: &PlayerView, hex: Hex, site: Site) -> Option<Option<Recrui
 /// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure.
 /// Valeur : niveau × `units` × part des manches restantes, moins celle de l'unité renvoyée faute
 /// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : Influence estimée / coût.
-fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
+fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<(Hex, f64)> {
     let Some(bonus) = view.reputation_bonus else {
         return Vec::new();
     };
@@ -603,7 +647,7 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
                 })
                 .fold(0.0, f64::max);
             let cost = cheapest(travel, |to| to == hex)?;
-            Some(best * nearness(cost, params.goals.reach))
+            Some((hex, best * nearness(cost, params.goals.reach)))
         })
         .collect()
 }

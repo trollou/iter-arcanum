@@ -11,3 +11,12 @@ Essais de faisabilité de la spec #358 (branche jamais fusionnée). Depuis la ra
 
 `n` : Normal et l'assaut de nuit ; `y` : buts de siège ; `nj`, `yj` : sans l'assaut de nuit. `poids.py <sortie> clé=valeur…` dérive un
 fichier de `normal.ron`.
+
+Réglage retenu : `croissance.ron` puis `siege.ron` dans les trois dernières manches (graines neuves) :
+
+    $E/essai_cites solo hard+$P/croissance.ron@1,$P/siege.ron@4 13000 60
+    $E/essai_cites coop hard+$P/croissance.ron@1,$P/siege.ron@2 13100 32
+    STOP=4 $E/essai_cites solo $P/croissance.ron 4000 64         # arrêt au début de la manche 4
+
+`recherche.py` : la recherche automatique de réglages (chemins `/tmp/mk.py` = `poids.py`, `/tmp/v`). Le but suivi d'un tour à l'autre
+(`goals.others`, `goals.switch`, `goals::choose_aim`) et `KEEP` n'apportent rien : ne pas les reprendre.

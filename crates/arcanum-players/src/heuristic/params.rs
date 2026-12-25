@@ -105,6 +105,13 @@ pub struct GoalParams {
     /// Essai #358 : facteur de l'exploration tant qu'une cité connue reste à prendre.
     #[serde(default = "one")]
     pub besieging: f64,
+    /// Essai #358 : le but suivi, la part des autres tant qu'il tient, et l'écart qui le fait changer.
+    #[serde(skip)]
+    pub aim: Option<super::goals::Target>,
+    #[serde(default = "one")]
+    pub others: f64,
+    #[serde(default = "one")]
+    pub switch: f64,
     /// Essai #358 : estimer l'assaut d'un site aux défenseurs cachés.
     #[serde(default)]
     pub night_assaults: bool,
