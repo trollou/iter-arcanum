@@ -36,7 +36,10 @@ pub(super) fn goals(
     urgency: f64,
 ) -> f64 {
     let values = targets(view, params, memo, without, urgency);
-    let aimed = params.goals.aim.filter(|aim| values.iter().any(|(t, v)| t == aim && *v > 0.0));
+    let aimed = params
+        .goals
+        .aim
+        .filter(|aim| values.iter().any(|(t, v)| t == aim && *v > 0.0));
     combine(
         values.into_iter().map(|(target, value)| match aimed {
             Some(aim) if aim != target => value * params.goals.others,
@@ -56,14 +59,23 @@ pub enum Target {
 }
 
 /// Le but à suivre : celui d'avant, sauf si un autre vaut `switch` fois plus.
-pub(super) fn choose_aim(view: &PlayerView, params: &AiParams, old: Option<Target>) -> Option<Target> {
+pub(super) fn choose_aim(
+    view: &PlayerView,
+    params: &AiParams,
+    old: Option<Target>,
+) -> Option<Target> {
     let mut params = params.clone();
     params.goals.aim = None;
     let urgency = 1.0
         + params.goals.urgency
-            * view.scenario.map_or(0.0, |s| f64::from(view.round.max(1) - 1) / f64::from(s.rounds().max(1)));
+            * view.scenario.map_or(0.0, |s| {
+                f64::from(view.round.max(1) - 1) / f64::from(s.rounds().max(1))
+            });
     let values = targets(view, &params, &ChoiceMemo::default(), &[], urgency);
-    let best = values.iter().filter(|(_, v)| *v > 0.0).max_by(|a, b| a.1.total_cmp(&b.1))?;
+    let best = values
+        .iter()
+        .filter(|(_, v)| *v > 0.0)
+        .max_by(|a, b| a.1.total_cmp(&b.1))?;
     match values.iter().find(|(t, _)| Some(*t) == old) {
         Some(known) if known.1 > 0.0 && known.1 * params.goals.switch >= best.1 => old,
         _ => Some(best.0),

@@ -79,7 +79,10 @@ impl Player for HeuristicPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
-        if self.params.goals.others < 1.0 && self.turn != (view.round, view.turn) && view.figure.is_some() {
+        if self.params.goals.others < 1.0
+            && self.turn != (view.round, view.turn)
+            && view.figure.is_some()
+        {
             self.turn = (view.round, view.turn);
             self.params.goals.aim = goals::choose_aim(view, &self.params, self.params.goals.aim);
         }
