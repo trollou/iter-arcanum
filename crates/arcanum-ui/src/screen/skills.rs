@@ -589,6 +589,11 @@ pub(super) fn skill_destinations(
         .collect()
 }
 
+/// Spec #355, C12 : la compétence choisie attend une case d'arrivée.
+pub(super) fn choosing_skill_space(legal_actions: &[Action], mode: &ScreenMode) -> bool {
+    !skill_destinations(skill_targeting(mode, legal_actions).as_ref(), legal_actions).is_empty()
+}
+
 /// Les dés de la Source cliquables : relancé par Embrasure de la Source, ou pris en plus avec son
 /// avantage (spec 058, C39).
 pub(super) fn skill_die_picks(

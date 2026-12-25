@@ -162,6 +162,9 @@ impl GameSession {
         } else if self.shown_hands_open() {
             // Spec #206 (C62) : Échap vaut « Fermer » sur les mains montrées.
             self.command(Command::CloseShownHands);
+        } else if self.recruit_open.is_some() {
+            // Spec #355, C17 : après les fenêtres.
+            self.recruit_open = None;
         } else {
             return false;
         }
