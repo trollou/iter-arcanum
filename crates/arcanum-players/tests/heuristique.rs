@@ -1327,6 +1327,56 @@ fn recruit_site_attracts() {
     assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
 }
 
+/// La note du recrutement vers les lieux de `view` : la part du but `recruitment` dans la note.
+fn recruit_part(view: &PlayerView, params: &AiParams) -> f64 {
+    let mut without = params.clone();
+    without.goals.recruitment = 0.0;
+    let mut view = view.clone();
+    view.hand = influence_hand().to_vec();
+    view.deck_cards.clear();
+    note(&view, params) - note(&view, &without)
+}
+
+// Issue #363 — MKUE p. 8, 1 : une tour de mage conquise par un autre joueur attire aussi.
+#[test]
+fn conquered_mage_tower_of_another_player_attracts() {
+    let params = normal();
+    let mut view = recruit_view(&[Unit::Illusionists], &[]);
+    // Le monastère, où se recrutent aussi les Illusionnistes, est incendié.
+    view.burned_monasteries.push(MONASTERY);
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.shields.insert(MAGE_TOWER, PlayerId(1));
+    assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #363 — Compendium, *Scenarios* S9 (spec #198) : la forteresse d'un allié attire, celle
+// d'un adversaire non.
+#[test]
+fn allied_keep_attracts_but_not_an_opponents() {
+    let params = normal();
+    let mut view = recruit_view(&[Unit::UtemSwordsmen], &[]);
+    view.shields.insert(KEEP, PlayerId(1));
+    view.scenario = Some(Scenario::blitz_conquest());
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.scenario = Some(Scenario::blitz_cooperation());
+    assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #363 — Compendium, *Cities* S19 (spec 062) : une cité conquise attire, quel que soit son
+// Seigneur.
+#[test]
+fn conquered_city_of_another_leader_attracts() {
+    let params = normal();
+    let mut view = view(&City::default().state(), SOLO);
+    view.tile_deck = Default::default();
+    view.offers = recruit_view(&[Unit::AltemMages], &[]).offers;
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.cities
+        .values_mut()
+        .for_each(|city| city.leader = Some(PlayerId(1)));
+    assert!(recruit_part(&view, &params) > 0.0);
+}
+
 // C44 — MKUE p. 5, 4.a : sans jeton libre, la valeur est celle de la nouvelle unité moins celle de
 // l'unité renvoyée ; au village, avec l'Influence, Normal recrute plutôt que de finir le tour.
 #[test]
