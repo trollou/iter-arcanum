@@ -504,9 +504,17 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre ») peut s'y ajouter. |
+| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre », « Recruter »…) peut s'y ajouter. |
 | Fenêtre de choix | `CardChoiceWindow` (UI) | Fenêtre qui ne montre que les cartes à prendre maintenant, en cartes hors zone : artefact, sort, action avancée ou unité d'une récompense, carte d'un effet « gagner ». |
 | Fenêtre du niveau pair | `LevelChoiceWindow` (UI) | Fenêtre d'un niveau pair : compétences proposées, puis actions avancées de l'offre ; la compétence encadrée dit quelles cartes se prennent. |
+
+### Ergonomie d'après les joueurs (spec #369)
+
+| Français | Code | Sens |
+|---|---|---|
+| Bandeau du dernier tour | `GameScreen::round_last_turn` (UI) | Bande sous la barre de menu pendant le dernier tour de la manche du joueur de l'écran. |
+| Valeur à atteindre | `EnemyCard::goal` (UI) | « À parer : 4 » ou « À vaincre : 3 », en évidence sur la carte d'un ennemi. |
+| Carte encadrée | `GameSession::framed_card` (UI) | La carte choisie dans une fenêtre de choix, pas encore prise : « Valider » la prend. |
 
 ### Préférences (spec 080)
 

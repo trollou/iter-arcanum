@@ -139,10 +139,10 @@ fn offers_window_lists_the_three_offers() {
 }
 
 // Choix de l'action avancée, la compétence du niveau déjà prise (partie sauvegardée entre les
-// deux) : spec #20 (test modifié), dans la fenêtre du niveau pair, un « Prendre » par carte ; la
-// fenêtre Offres ne s'ouvre pas.
+// deux) : spec #20, dans la fenêtre du niveau pair ; spec #369, C18 (test modifié) : les cartes
+// s'encadrent aussitôt, au lieu d'un « Prendre » chacune ; la fenêtre Offres ne s'ouvre pas.
 #[test]
-fn choice_window_offers_take_buttons() {
+fn choice_window_frames_cards_at_once() {
     let catalog = french();
     let session = opened(true);
     assert!(session.offers_window(&catalog).is_none());
@@ -156,23 +156,19 @@ fn choice_window_offers_take_buttons() {
     );
     assert!(window.revealed.is_empty());
     assert_eq!(window.hint, None);
-    let takes: Vec<Option<Command>> = window
+    let selects: Vec<Option<Command>> = window
         .advanced_actions
         .iter()
-        .map(|shown| shown.take.command)
+        .map(|shown| shown.select)
         .collect();
     assert_eq!(
-        takes,
-        [
-            Some(Command::Play(0)),
-            Some(Command::Play(1)),
-            Some(Command::Play(2))
-        ]
+        selects,
+        [0, 1, 2].map(|place| Some(Command::SelectCard(place)))
     );
 }
 
-// Raccourcis : O ouvre et ferme, Échap ferme ; pendant le choix, ni l'un ni l'autre, 2 prend la
-// deuxième carte.
+// Raccourcis : O ouvre et ferme, Échap ferme ; pendant le choix, ni l'un ni l'autre, 2 encadre
+// la deuxième carte et Entrée la prend (spec #369, C21, test modifié).
 #[test]
 fn offers_shortcuts() {
     let catalog = french();
@@ -196,6 +192,9 @@ fn offers_shortcuts() {
     assert!(session.offers_window(&catalog).is_none());
     assert!(session.screen(&catalog).level_choice.is_some());
     session.shortcut(Shortcut::Take(2));
+    session.run_frame();
+    assert!(!session.view().hand.contains(&second));
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     assert!(session.view().hand.contains(&second));
     assert!(session.screen(&catalog).level_choice.is_none());
@@ -233,24 +232,6 @@ fn hand_shows_advanced_action_color_and_artifact_text() {
     assert!(card.plays.is_empty() && card.strong_plays.is_empty());
     assert!(!card.sideways.is_empty());
     assert_eq!(screen.bottom_buttons[0].label, "Offres…");
-}
-
-// Spec 071, C22 : « Prendre » de la 2e action avancée dit « Raccourci : 2 » ; spec #20 (test
-// modifié) : dans la fenêtre du niveau pair.
-#[test]
-fn numbered_choices_show_shortcut() {
-    let catalog = french();
-    let session = opened(true);
-    let window = session
-        .screen(&catalog)
-        .level_choice
-        .expect("fenêtre du niveau pair");
-    let keys: Vec<Option<String>> = window
-        .advanced_actions
-        .iter()
-        .map(|shown| shown.take.shortcut.clone())
-        .collect();
-    assert_eq!(keys, [Some("1".into()), Some("2".into()), Some("3".into())]);
 }
 
 // Spec #20, C18 : la fenêtre Offres ne s'ouvre qu'à la demande ; ouverte pendant le choix d'un

@@ -495,7 +495,7 @@ impl IterArcanumApp {
         // droite : le nom, tronqué au besoin, prend la place qui reste à gauche.
         let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
         // Issue #69 : les boutons du mode choix (« Défausser », « Détruire ») se posent en haut à
-        // droite, comme le bouton « Défausser » de la fin du tour et « Prendre » des fenêtres.
+        // droite, comme le bouton « Défausser » de la fin du tour.
         let choosing = card.basic_effects.is_empty()
             && card.strong_effects.is_empty()
             && card.unit_plays.is_empty()

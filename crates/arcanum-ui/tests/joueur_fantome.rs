@@ -25,7 +25,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::{play, session_of};
+use support::{bar_of, play, session_of};
 
 use arcanum_core::BasicAction::{
     Concentration, Determination, Improvisation, March, Promise, Rage, Stamina, Swiftness,
@@ -254,15 +254,21 @@ fn dummy_discard_window_lists_cards() {
     let state = state_of(&events);
     let window = dummy_discard_window(&view(&state, SOLO), &catalog).expect("la fenêtre");
     assert_eq!(window.title, "Défausse du joueur fantôme");
-    let names: Vec<&str> = window.cards.iter().map(|card| card.name.as_str()).collect();
+    let names: Vec<&str> = window
+        .cards
+        .iter()
+        .map(|shown| shown.card.name.as_str())
+        .collect();
     assert_eq!(
         names,
         ["Promesse", "Endurance", "Marche", "Célérité", "Rage"]
     );
     // Issue #153 : les effets se lisent dans la fenêtre.
-    assert!(window.cards.iter().all(|card| card.lines.len() == 2
-        && card.lines.iter().all(|line| !line.is_empty())
-        && card.take.is_none()));
+    assert!(window.cards.iter().all(|shown| shown.card.lines.len() == 2
+        && shown.card.lines.iter().all(|line| !line.is_empty())
+        && shown.card.take.is_none()
+        && shown.select.is_none()));
+    assert_eq!(window.validate, None);
     assert_eq!(
         window.close.as_ref().map(|close| close.command),
         Some(Command::CloseDiscard)
@@ -336,6 +342,96 @@ fn dummy_announcement_line() {
         Some("A annoncé la fin de la manche : c'est votre dernier tour.")
     );
     assert!(!has_announce(&screen));
+}
+
+// --- Spec #369 : bandeau du dernier tour de la manche ---
+
+const DUMMY_ANNOUNCED: &str = "Dernier tour de la manche : le joueur fantôme a annoncé la fin";
+
+/// Le fantôme a annoncé la fin de la manche, le joueur a pris `tactic`.
+fn dummy_announced(tactic: Tactic) -> Vec<Event> {
+    let mut events = then(decor(), Action::ChooseTactic { tactic });
+    events.push(Event::DummyAnnouncedEndOfRound);
+    events
+}
+
+fn banner(events: &[Event]) -> Option<String> {
+    screen_of(events, &french()).round_last_turn
+}
+
+fn round_line(events: &[Event]) -> String {
+    bar_of(&view(&state_of(events), SOLO), &french()).round
+}
+
+// Spec #369, C1 — MKUE p. 6, 3 : le bandeau nomme le fantôme, cartes jouées ou non ; rien avant
+// l'annonce.
+#[test]
+fn round_last_turn_banner_names_the_dummy() {
+    assert_eq!(banner(&dummy_played_first()), None);
+    let events = dummy_announced(Tactic::Planning);
+    assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+    let events = then(events, sideways(card(March, 1)));
+    assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+}
+
+// Spec #369, C3 — MKUE p. 6, 3 : la barre de menu dit le dernier tour au lieu du numéro.
+#[test]
+fn menu_bar_says_last_turn_of_the_round() {
+    assert_eq!(round_line(&dummy_played_first()), "Manche 1/4 (tour 1)");
+    assert_eq!(
+        round_line(&dummy_announced(Tactic::Planning)),
+        "Manche 1/4 (dernier tour)"
+    );
+}
+
+// Spec #369, C4 — carte *The Right Moment* ; Compendium, *Tactic Cards* : un tour de plus suit, le
+// tour en cours n'est pas le dernier ; le bandeau revient au tour de plus.
+#[test]
+fn right_moment_hides_the_last_turn_banner() {
+    let events = dummy_announced(Tactic::TheRightMoment);
+    assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+    let events = then(events, Action::AnnounceRightMoment);
+    assert_eq!(banner(&events), None);
+    assert_eq!(round_line(&events), "Manche 1/4 (tour 1)");
+    let events = then(events, sideways(card(March, 1)));
+    let end = legal_actions(&state_of(&events), SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::EndTurn { .. }))
+        .expect("la fin du tour");
+    let events = then(events, end);
+    assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+    assert_eq!(round_line(&events), "Manche 1/4 (dernier tour)");
+}
+
+// Spec #369, C5 — MKUE p. 6, 3 : ni entre deux manches, ni pendant le retrait d'une tactique, ni la
+// partie finie.
+#[test]
+fn no_last_turn_banner_between_rounds() {
+    let catalog = french();
+    let events = dummy_announced(Tactic::Planning);
+    let shown = |view: &arcanum_core::PlayerView| {
+        let phase = ScreenPhase::Playing { legal_actions: &[] };
+        game_screen(view, phase, &ScreenMode::Normal, &catalog).round_last_turn
+    };
+    let playing = view(&state_of(&events), SOLO);
+    assert_eq!(shown(&playing).as_deref(), Some(DUMMY_ANNOUNCED));
+    let mut removing = playing.clone();
+    removing.team_removal = vec![Tactic::EarlyBird];
+    assert_eq!(shown(&removing), None);
+    let mut finished = playing;
+    finished.game_end = Some(arcanum_core::GameEndReason::LastRound);
+    assert_eq!(shown(&finished), None);
+
+    let mut events = events;
+    events.extend([
+        Event::RoundEnded { round: 1 },
+        Event::RoundStarted {
+            round: 2,
+            time_of_day: TimeOfDay::Night,
+        },
+    ]);
+    assert_eq!(banner(&events), None);
+    assert_eq!(round_line(&events), "Manche 2/4 (tour 1)");
 }
 
 // --- Spec #21 : barres du deck et de la défausse ---

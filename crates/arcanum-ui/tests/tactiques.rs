@@ -3,13 +3,13 @@
 //! Longue Nuit, raccourcis 1 à 6 et Entrée.
 
 use arcanum_core::{
-    Action, BasicColor, CardId, Event, GameState, Hero, ManaColor, Scenario, Tactic, TimeOfDay,
-    apply, legal_actions, view,
+    Action, BasicColor, CardId, Event, GameState, Hero, ManaColor, PlayerId, Scenario, Tactic,
+    TimeOfDay, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     Button, Command, GameScreen, ManaChoice, PurchaseButton, ScreenMode, ScreenPhase, Shortcut,
-    game_screen, repository_assets_dir,
+    TacticDecision, game_screen, repository_assets_dir,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -18,7 +18,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::{bar_of, session_of};
+use support::{bar_of, frame_last_then_validate, session_of, validate_of};
 
 use arcanum_core::BasicAction::{
     Concentration, March, Promise, Rage, Stamina, Swiftness, Threaten,
@@ -143,7 +143,7 @@ fn purchase_labels(buttons: &[PurchaseButton]) -> Vec<(&str, Option<Command>)> {
 // --- Fenêtre du choix ---
 
 // Spec 060 C1 — MKUE p. 4, 3.a ; p. 3 : au début de la manche, les six tactiques du moment, chacune
-// à la place de son numéro (grille 2 × 3), rien d'encadré, « Prendre » grisé.
+// à la place de son numéro (grille 2 × 3), rien d'encadré, « Valider » grisé.
 #[test]
 fn tactic_window_shows_six_day_tactics_in_place() {
     let catalog = french();
@@ -172,11 +172,16 @@ fn tactic_window_shows_six_day_tactics_in_place() {
     let steal = window.slots[2].as_ref().expect("Vol de mana");
     assert_eq!(steal.text, catalog.text("tactic.mana_steal.text"));
     assert_eq!(steal.select, Some(Command::SelectTactic(Tactic::ManaSteal)));
-    assert_eq!(
-        window.take.as_ref().expect("Prendre").label,
-        "Prendre cette tactique"
-    );
-    assert_eq!(window.take.as_ref().expect("Prendre").command, None);
+    assert_eq!(window.take.as_ref().expect("Valider").command, None);
+}
+
+// Spec #369, C23 (D2) : le bouton de la fenêtre de la tactique dit « Valider ».
+#[test]
+fn tactic_window_says_validate() {
+    let window = screen_of(&decor(TimeOfDay::Day), &french())
+        .tactic_choice
+        .expect("la fenêtre du choix");
+    assert_eq!(validate_of(window.take.as_ref()), ("Valider", None));
 }
 
 // Spec 060 C6, C7 — MKUE p. 19, *Special Rules* : une tactique retirée laisse un trou à sa place ;
@@ -203,7 +208,7 @@ fn removed_tactic_leaves_a_hole() {
     assert_eq!(numbers, [Some(1), Some(2), Some(3), None, Some(5), Some(6)]);
 }
 
-// Spec 060 C1, C3 — Interface : un clic encadre la tactique, « Prendre » la prend.
+// Spec 060 C1, C3 — Interface : un clic encadre la tactique, « Valider » la prend.
 #[test]
 fn framed_tactic_is_taken_by_the_take_button() {
     let catalog = french();
@@ -457,7 +462,8 @@ fn stolen_die_pays_in_the_mana_choice() {
 }
 
 // Spec 060 C30 — Interface : Préparation, la fenêtre des cartes du deck ; issue #114 : chaque
-// carte s'y lit (nom et textes) et se prend par « Prendre », comme dans les autres choix de carte.
+// carte s'y lit (nom et textes) ; spec #369, C19 (test modifié) : elle s'encadre, puis « Valider »
+// la prend, comme dans les autres choix de carte.
 #[test]
 fn preparation_lists_deck_cards() {
     let catalog = french();
@@ -479,13 +485,15 @@ fn preparation_lists_deck_cards() {
         .count();
     assert!(offered < deck.len());
     assert_eq!(window.cards.len(), offered);
-    let first = &window.cards[0];
-    let take = first.take.as_ref().expect("« Prendre » sur la carte");
-    assert_eq!(take.label, "Prendre");
+    let mut session = session_of(events.clone());
+    session.command(Command::SelectCard(0));
+    let framed = session.screen(&catalog).preparation.expect("ouverte");
+    let take = play(&events, &Action::PrepareCard { card: deck[0] });
     assert_eq!(
-        take.command,
-        play(&events, &Action::PrepareCard { card: deck[0] })
+        validate_of(framed.validate.as_ref()),
+        ("Valider", Some(take))
     );
+    let first = &window.cards[0].card;
     assert_eq!(first.name, catalog.text(deck[0].card().label_key()));
     assert!(
         first.lines.iter().any(|line| !line.is_empty()),
@@ -494,6 +502,15 @@ fn preparation_lists_deck_cards() {
     );
     // Un choix qu'on ne refuse pas : pas de bouton de fermeture.
     assert_eq!(window.close, None);
+}
+
+// Spec #369, C19 — carte *Preparation* : la carte du deck s'encadre, puis se valide.
+#[test]
+fn choice_windows_frame_then_validate() {
+    let mut session = session_of(taken(TimeOfDay::Night, Tactic::Preparation));
+    let before = session.view().hand.len();
+    frame_last_then_validate(&mut session, |screen| screen.preparation, &french());
+    assert_eq!(session.view().hand.len(), before + 1);
 }
 
 // Spec 060 C20, C35 : Au bon moment, son bouton, puis le rappel et la tactique retournée.
@@ -740,6 +757,69 @@ fn sparing_power_window_before_the_turn() {
         screen.tactic.expect("la tactique").notes,
         ["Dessous : 1 carte(s)"]
     );
+}
+
+/// Spec #369 : la fenêtre de Provisions avant ce tour, `stored` cartes dessous ; `last` : un autre
+/// joueur a annoncé la fin de la manche.
+fn provisions(last: bool, stored: usize) -> TacticDecision {
+    let state = state_of(&taken(TimeOfDay::Night, Tactic::SparingPower));
+    let mut view = view(&state, SOLO);
+    if last {
+        let other = PlayerId(1);
+        view.turn_order = vec![SOLO, other];
+        view.round_announced_by = Some(other);
+    }
+    view.tactic.as_mut().expect("Provisions").stored = stored;
+    let legal = legal_actions(&state, SOLO);
+    let phase = ScreenPhase::Playing {
+        legal_actions: &legal,
+    };
+    game_screen(&view, phase, &ScreenMode::Normal, &french())
+        .tactic_decision
+        .expect("la fenêtre de Provisions")
+}
+
+fn emphasized(decision: &TacticDecision) -> Vec<bool> {
+    let primary = |button: &PurchaseButton| button.primary;
+    decision.buttons.iter().map(primary).collect()
+}
+
+// Spec #369, C6 — carte *Sparing Power* ; MKUE p. 6, 3 : avant le dernier tour de la manche, la
+// fenêtre de Provisions le dit et met « Retourner et prendre » en avant ; « Poser » reste permis.
+#[test]
+fn sparing_power_warns_on_the_last_turn() {
+    let decision = provisions(true, 5);
+    assert_eq!(
+        decision.warning.as_deref(),
+        Some("Dernier tour de la manche : dernière occasion de prendre ces 5 carte(s) en main.")
+    );
+    assert_eq!(decision.buttons[1].label, "Retourner et prendre 5 carte(s)");
+    assert_eq!(emphasized(&decision), [false, true]);
+    assert!(decision.buttons[0].command.is_some());
+}
+
+// Spec #369, C7 — carte *Sparing Power* : ni avant un autre tour, ni sans carte dessous ; jamais
+// pour Longue Nuit.
+#[test]
+fn sparing_power_warns_only_with_cards_on_the_last_turn() {
+    for (last, stored) in [(false, 5), (true, 0)] {
+        let decision = provisions(last, stored);
+        assert_eq!(decision.warning, None);
+        assert_eq!(emphasized(&decision), [false, false]);
+    }
+    let state = state_of(&long_night_paused());
+    let legal = legal_actions(&state, SOLO);
+    let mut view = view(&state, SOLO);
+    view.turn_order = vec![SOLO, PlayerId(1)];
+    view.round_announced_by = Some(PlayerId(1));
+    let phase = ScreenPhase::Playing {
+        legal_actions: &legal,
+    };
+    let decision = game_screen(&view, phase, &ScreenMode::Normal, &french())
+        .tactic_decision
+        .expect("la fenêtre de Longue Nuit");
+    assert_eq!(decision.warning, None);
+    assert_eq!(emphasized(&decision), [false, false]);
 }
 
 // Spec 060 C33 — Interface : deck vide, « Poser » est grisé.

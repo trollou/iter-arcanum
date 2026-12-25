@@ -70,14 +70,11 @@ pub(super) fn tactic_window(
     Some(TacticWindow {
         title: catalog.format("tactic.choose_title", &[("time", &time)]),
         slots,
-        take: Some(PurchaseButton {
-            primary: false,
-            card: None,
-            label: catalog.text("tactic.take"),
-            command: selected.map(|(_, index)| Command::Play(index)),
-            tooltip: None,
-            shortcut: shortcut_label(Shortcut::Confirm, catalog),
-        }),
+        // Spec #369, C23 : « Valider », comme les fenêtres de choix.
+        take: Some(super::choices::validate_button(
+            selected.map(|(_, index)| Command::Play(index)),
+            catalog,
+        )),
     })
 }
 
@@ -355,37 +352,6 @@ pub(super) fn tactic_prompt(
     })
 }
 
-/// Préparation : les cartes du deck (C30), lisibles et prises par « Prendre » comme dans les
-/// autres fenêtres de choix (issue #114).
-pub(super) fn preparation_window(
-    view: &PlayerView,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> Option<CardChoiceWindow> {
-    if view.preparation_choice.is_empty() {
-        return None;
-    }
-    Some(CardChoiceWindow {
-        title: catalog.text("tactic.preparation_prompt"),
-        cards: view
-            .preparation_choice
-            .iter()
-            .filter_map(|&card| {
-                let index = index_of(legal_actions, &Action::PrepareCard { card })?;
-                Some(OfferCardView {
-                    take: Some(Button {
-                        label: catalog.text("offers.take"),
-                        command: Command::Play(index),
-                        shortcut: None,
-                    }),
-                    ..super::hand::window_card(card, catalog)
-                })
-            })
-            .collect(),
-        close: None,
-    })
-}
-
 fn purchase(label: String, command: Option<usize>) -> PurchaseButton {
     PurchaseButton {
         primary: false,
@@ -406,24 +372,29 @@ pub(super) fn tactic_decision(
     let take = index_of(legal_actions, &Action::SparingPower { take: true });
     let store = index_of(legal_actions, &Action::SparingPower { take: false });
     if take.is_some() || store.is_some() {
-        let count = view
-            .tactic
-            .as_ref()
-            .map_or(0, |tactic| tactic.stored)
-            .to_string();
+        let stored = view.tactic.as_ref().map_or(0, |tactic| tactic.stored);
+        let count = stored.to_string();
+        // Spec #369, C6, C7 : la dernière occasion de prendre les cartes posées.
+        let last_chance = stored > 0 && super::round_last_turn(view, catalog).is_some();
         return Some(TacticDecision {
+            warning: last_chance
+                .then(|| catalog.format("tactic.sparing_last_turn", &[("count", &count)])),
             text: catalog.format("tactic.sparing_prompt", &[("count", &count)]),
             buttons: vec![
                 purchase(catalog.text("tactic.sparing_store"), store),
-                purchase(
-                    catalog.format("tactic.sparing_take", &[("count", &count)]),
-                    take,
-                ),
+                PurchaseButton {
+                    primary: last_chance,
+                    ..purchase(
+                        catalog.format("tactic.sparing_take", &[("count", &count)]),
+                        take,
+                    )
+                },
             ],
         });
     }
     let decline = index_of(legal_actions, &Action::DeclineLongNight)?;
     Some(TacticDecision {
+        warning: None,
         text: catalog.text("tactic.long_night_prompt"),
         buttons: vec![
             purchase(
