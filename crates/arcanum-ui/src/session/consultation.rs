@@ -43,6 +43,7 @@ fn board_consultation(command: Command) -> bool {
         command,
         Command::ToggleRecruitPlace(_)
             | Command::CloseRecruitPlace
+            | Command::OpenDiscard
             | Command::CloseDiscard
             | Command::OpenOffers
             | Command::CloseOffers
@@ -73,7 +74,6 @@ impl Moment {
                     || matches!(
                         command,
                         Command::EndAiPause
-                            | Command::OpenDiscard
                             | Command::RevealHand
                             | Command::OpenPlayerDiscard(_)
                             | Command::OpenPreviousTurn(_)
@@ -87,7 +87,6 @@ impl Moment {
                         command,
                         Command::TutorialNext
                             | Command::QuitTutorial
-                            | Command::OpenDiscard
                             | Command::ToggleCombatBoard
                             | Command::CloseScore
                     )

@@ -145,8 +145,8 @@ Norowas (`Hero::ALL`), noms « Léa », « Sam », « Max ».
 - **C17** — Au passage de Léa à Sam : bandeau « Sam, à vous de jouer », main cachée (aucune carte dans la section
   Main, `GameScreen::hand` vide et `GameScreen::hand_over` présent), aucune commande de jeu ni touche de jeu
   n'agit, sauf la caméra du plateau, le Menu (sauvegarder, charger, quitter, préférences), le bouton
-  « Voir ma main » (`hand_hidden_until_revealed`) et les consultations publiques : fenêtre Offres (ouvrir et fermer,
-  issue #386), unités recrutables (spec #355), défausses et tour précédent des autres joueurs (issue #322), défausse du
+  « Voir ma main » (`hand_hidden_until_revealed`) et les consultations publiques : fenêtre Offres (O) et défausse
+  du joueur qui arrive (D), sans montrer sa main (issue #386), unités recrutables (spec #355), défausses et tour précédent des autres joueurs (issue #322), défausse du
   joueur fantôme (issue #386).
 - **C18** — « Voir ma main » (ou Entrée, ou Espace) : la main de Sam s'affiche, les actions reprennent ; Sam
   rejoue après Au bon moment (spec #191 C10) : pas de nouveau bandeau (`reveal_shows_hand_once_per_player`).
@@ -324,7 +324,7 @@ Aucun symbole nouveau : seulement lettres, chiffres, « · », « : », « + »,
 | 1 à 4 | Sélectionner le joueur dont on choisit le héros | Écran de nouvelle partie, étape Héros, à plusieurs, hors champ de saisie |
 | ← / → | Passer à l'étape d'avant ou d'après : Scénario, Joueurs, Héros, Options (ligne existante, étape ajoutée) | Écran de nouvelle partie, hors champ de saisie |
 
-Pendant le bandeau, les autres touches de jeu n'agissent pas (C17) ; Ctrl+S, Ctrl+O, Ctrl+Q, F11, Ctrl+, et les
+Pendant le bandeau, les autres touches de jeu n'agissent pas (C17, sauf O et D, issue #386) ; Ctrl+S, Ctrl+O, Ctrl+Q, F11, Ctrl+, et les
 touches du plateau (flèches, + / -, Début) agissent. Reportées dans `docs/raccourcis.md`.
 
 ## Hors périmètre

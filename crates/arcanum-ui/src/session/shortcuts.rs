@@ -14,12 +14,13 @@ impl GameSession {
             return;
         }
         // Spec #192 (C17, C18) : pendant le bandeau, Entrée montre la main ; seules les touches du
-        // Menu agissent encore.
+        // Menu et des consultations (O, D, issue #386) agissent encore.
         if self.hand_over().is_some() {
             match shortcut {
                 Shortcut::Confirm | Shortcut::RevealHand => self.command(Command::RevealHand),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
+                Shortcut::Offers | Shortcut::Discard => self.consultation_shortcut(shortcut),
                 // Issue #322 : Échap ferme les fenêtres de consultation ouvertes.
                 Shortcut::Cancel => {
                     self.close_window();
@@ -29,11 +30,11 @@ impl GameSession {
             return;
         }
         // Spec #313 (C8, C10) : pendant la pause, Entrée vaut « Suivant » ; seules les touches du
-        // Menu, D (sa défausse, issue #386) et Échap (fenêtres de consultation) agissent encore.
+        // Menu, O, D (issue #386) et Échap (fenêtres de consultation) agissent encore.
         if self.ai_pause.is_some() {
             match shortcut {
                 Shortcut::Confirm => self.command(Command::EndAiPause),
-                Shortcut::Discard => self.board_shortcut(shortcut),
+                Shortcut::Offers | Shortcut::Discard => self.consultation_shortcut(shortcut),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
                 Shortcut::Cancel => {
@@ -88,6 +89,18 @@ impl GameSession {
             return;
         }
         self.board_shortcut(shortcut);
+    }
+
+    /// Issue #386 : O et D là où l'on ne fait que consulter. Par les commandes, pour garder leurs
+    /// conditions (pas d'Offres pendant un choix de carte).
+    fn consultation_shortcut(&mut self, shortcut: Shortcut) {
+        if shortcut == Shortcut::Discard {
+            self.board_shortcut(shortcut);
+        } else if self.offers_open {
+            self.command(Command::CloseOffers);
+        } else {
+            self.command(Command::OpenOffers);
+        }
     }
 
     /// Donne la touche à la fenêtre de choix ouverte, la plus prioritaire d'abord ; `false` s'il
