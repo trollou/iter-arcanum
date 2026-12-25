@@ -175,7 +175,7 @@ mod tests {
             .collect()
     }
 
-    // Spec #192, C17 ; spec #355, C20.
+    // Spec #192, C17 ; spec #355, C20 ; issue #386.
     #[test]
     fn hand_over_allows() {
         assert_eq!(
@@ -191,12 +191,15 @@ mod tests {
                 Command::OpenPlayerDiscard(OTHER),
                 Command::OpenPreviousTurn(OTHER),
                 Command::ClosePreviousTurn,
+                Command::OpenOffers,
+                Command::CloseOffers,
+                Command::OpenDummyDiscard,
                 Command::RevealHand,
             ]
         );
     }
 
-    // Spec #313, C10.
+    // Spec #313, C10 ; issue #386.
     #[test]
     fn ai_pause_allows() {
         assert_eq!(
@@ -214,6 +217,8 @@ mod tests {
                 Command::ClosePreviousTurn,
                 Command::OpenOffers,
                 Command::CloseOffers,
+                Command::OpenDiscard,
+                Command::OpenDummyDiscard,
                 Command::RevealHand,
                 Command::EndAiPause,
             ]
