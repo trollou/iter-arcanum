@@ -56,3 +56,10 @@ aucun moyen de simuler. Trois voies :
 - Le tirage part de la copie scellée, pas de la vue. La garantie est une propriété testée : deux états qui ne diffèrent que par le caché donnent
   le même état à graine égale.
 - Un champ ajouté à l'état doit être classé visible ou caché : le tirage le décompose sans `..`, sinon le code ne compile pas.
+
+## Complément : simuler au-delà des frontières (spec #303, validée le 2026-12-25)
+
+- Les niveaux Difficile et Expert jouent avec `simulate` des états rendus par `determinize`, tous joueurs compris, chacun d'après sa vue de l'état
+  tiré. `simulate` engage les combats forcés, comme la boucle de partie.
+- Une réflexion peut durer des secondes : le `Simulator` porte un signal d'arrêt (`Interrupt`), et le trait `Player` gagne `cancel()`, sans effet
+  par défaut, que la boucle appelle à un retour en arrière. Les enveloppes (`Threaded`, `GatedAi`) le transmettent.

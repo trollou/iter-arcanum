@@ -22,6 +22,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Ordinateur (joueur automatique), « Ordinateur n » par défaut | `arcanum-players`, `ai_player` (spec #200) |
 | — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
 | — | Niveaux de l'ordinateur Facile et Normal, joués par le joueur heuristique | `AiLevel::Easy`, `AiLevel::Normal`, `arcanum_players::heuristic::HeuristicPlayer` (spec #201) |
+| — | Niveaux de l'ordinateur Difficile et Expert, une recherche entre stratégies sur des états tirés | `AiLevel::Hard`, `AiLevel::Expert`, `arcanum_players::search::SearchPlayer` (spec #303) |
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
 | — | Pause de fin de tour : après le tour d'un ordinateur, l'écran reste sur son côté jusqu'à « Suivant » ; préférence « Pause après chaque tour de l'ordinateur » | `GameSession::ai_pause`, `Preferences::ai_turn_pause` (spec #313) |
