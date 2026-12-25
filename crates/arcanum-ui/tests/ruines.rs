@@ -18,7 +18,10 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::{LabelAndCommand, board_input, labels_and_commands, session_of};
+use support::{
+    LabelAndCommand, board_input, frame_last_then_validate, framed_places, labels_and_commands,
+    selects, session_of, validate_of,
+};
 
 use arcanum_core::BasicAction::*;
 
@@ -589,16 +592,17 @@ fn artifact_window_keeps_two() {
         .artifact_choice
         .expect("choix d'artefact");
     assert_eq!(window.cards.len(), 3);
-    assert!(window.cards.iter().all(|card| card.take.is_some()));
+    assert!(window.cards.iter().all(|card| card.select.is_some()));
 
     let kept = done(&choosing, Action::TakeArtifact { card: drawn[0] });
     let window = screen_of(&kept, &catalog)
         .artifact_choice
         .expect("le second choix reste");
     assert_eq!(window.cards.len(), 2);
-    assert!(window.cards.iter().all(|card| card.take.is_some()));
+    assert!(window.cards.iter().all(|card| card.select.is_some()));
 
-    // 3 prend le troisième artefact tiré.
+    // Spec #369, C19 et C22 (test modifié) : la troisième encadrée puis validée ; la seconde
+    // fenêtre s'ouvre sans carte encadrée.
     let mut session = session_of(events_after(
         Ruins {
             token: RuinToken::BrownRed,
@@ -609,15 +613,27 @@ fn artifact_window_keeps_two() {
         .events(),
         &[end_turn(&state)],
     ));
-    session.shortcut(Shortcut::Take(3));
-    session.run_frame();
+    frame_last_then_validate(&mut session, |screen| screen.artifact_choice, &catalog);
     assert_eq!(session.view().drawn_artifacts, drawn[..2]);
+    let second = session
+        .screen(&catalog)
+        .artifact_choice
+        .expect("le second choix");
+    assert_eq!(framed_places(&second.cards), [0usize; 0]);
+    assert_eq!(validate_of(second.validate.as_ref()), ("Valider", None));
+    // Spec #369, C21 : 2 encadre, Entrée prend.
+    session.shortcut(Shortcut::Take(2));
+    session.shortcut(Shortcut::Confirm);
+    session.run_frame();
+    assert!(session.view().drawn_artifacts.is_empty());
+    assert!(session.view().hand.contains(&drawn[1]));
 }
 
 // --- C39 : récompense unité ---
 
 // C39 — MKUE p. 11, 5.d ; Q4. Spec #20, C12 (test modifié : la fenêtre de choix au lieu de la
-// fenêtre Offres) : les unités de l'offre seulement, « Prendre » sur chacune ; 1 à 3.
+// fenêtre Offres) : les unités de l'offre seulement. Spec #369, C19, C21 (test modifié) : un clic
+// ou 1 à 3 encadrent, « Valider » ou Entrée prennent.
 #[test]
 fn unit_reward_in_choice_window() {
     let catalog = french();
@@ -651,22 +667,28 @@ fn unit_reward_in_choice_window() {
             .all(|card| card.take.is_none())
     );
     for (place, (card, &unit)) in window.cards.iter().zip(&offer).enumerate() {
-        assert_eq!(card.name, catalog.text(unit.unit.label_key()));
+        assert_eq!(card.card.name, catalog.text(unit.unit.label_key()));
+        session.command(Command::SelectCard(place));
+        let framed = session.screen(&catalog).unit_reward.expect("ouverte");
         let wanted = Action::TakeUnitReward {
             unit,
             disband: None,
         };
-        let take = card.take.as_ref().expect("bouton Prendre");
+        assert_eq!(framed_places(&framed.cards), [place]);
         assert_eq!(
-            take.label_and_command(),
-            ("Prendre", &Command::Play(index_of(&choosing, &wanted)))
+            validate_of(framed.validate.as_ref()),
+            ("Valider", Some(Command::Play(index_of(&choosing, &wanted))))
         );
-        assert_eq!(take.shortcut, Some((place + 1).to_string()));
     }
-    // Échap ne ferme pas la fenêtre ; 2 prend la deuxième unité.
+    // Échap ne ferme pas la fenêtre et retire l'encadré ; 2 puis Entrée prennent la deuxième
+    // unité.
     session.shortcut(Shortcut::Cancel);
     assert!(session.screen(&catalog).unit_reward.is_some());
+    session.shortcut(Shortcut::Confirm);
     session.shortcut(Shortcut::Take(2));
+    session.run_frame();
+    assert!(session.view().units.is_empty());
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     let seen = session.view();
     assert_eq!(seen.units.len(), 1);
@@ -675,10 +697,11 @@ fn unit_reward_in_choice_window() {
     assert!(session.offers_window(&catalog).is_none());
 }
 
-// C39 — MKUE p. 11, 5.d ; Q4. Spec #20, C12 (test modifié : la fenêtre de choix) : sans jeton
-// libre, « Prendre » ouvre le choix de l'unité à renvoyer, et « Renoncer » est proposé.
+// Spec 045, C39 — MKUE p. 11, 5.d ; Q4. Spec #369, C20 (test modifié, ex-
+// `unit_reward_window_without_free_token`) : sans jeton libre, « Valider » ouvre le choix de
+// l'unité à renvoyer, et « Renoncer » reste un clic simple.
 #[test]
-fn unit_reward_window_without_free_token() {
+fn validating_a_unit_without_token_asks_for_a_disband() {
     let catalog = french();
     let offer = units(2);
     let start = Ruins {
@@ -696,12 +719,6 @@ fn unit_reward_window_without_free_token() {
         .screen(&catalog)
         .unit_reward
         .expect("fenêtre de l'unité");
-    let take = window.cards[0].take.as_ref().expect("bouton Prendre");
-    assert_eq!(
-        take.label_and_command(),
-        ("Prendre", &Command::ChooseDisband(offer[0]))
-    );
-    assert_eq!(take.shortcut.as_deref(), Some("1"));
     assert_eq!(
         window.close.as_ref().map(Button::label_and_command),
         Some((
@@ -710,7 +727,13 @@ fn unit_reward_window_without_free_token() {
         ))
     );
 
-    session.command(Command::ChooseDisband(offer[0]));
+    session.command(Command::SelectCard(0));
+    let framed = session.screen(&catalog).unit_reward.expect("ouverte");
+    assert_eq!(
+        validate_of(framed.validate.as_ref()),
+        ("Valider", Some(Command::ChooseDisband(offer[0])))
+    );
+    session.shortcut(Shortcut::Confirm);
     let screen = session.screen(&catalog);
     assert!(screen.disband_prompt.is_some());
     let wanted = Action::TakeUnitReward {
@@ -728,6 +751,15 @@ fn unit_reward_window_without_free_token() {
     session.shortcut(Shortcut::Cancel);
     assert!(session.screen(&catalog).disband_prompt.is_none());
     assert!(session.screen(&catalog).unit_reward.is_some());
+    // Encadrer une autre unité quitte aussi le choix du renvoi, commencé pour la première.
+    session.command(Command::ChooseDisband(offer[0]));
+    session.shortcut(Shortcut::Take(2));
+    let screen = session.screen(&catalog);
+    assert!(screen.disband_prompt.is_none());
+    assert_eq!(
+        framed_places(&screen.unit_reward.expect("ouverte").cards),
+        [1]
+    );
     session.command(Command::ChooseDisband(offer[0]));
     session.command(Command::Play(index_of(&choosing, &wanted)));
     session.run_frame();
@@ -754,7 +786,11 @@ fn unit_reward_leaves_out_monastery_card() {
         .screen(&catalog)
         .unit_reward
         .expect("fenêtre de l'unité");
-    let names: Vec<&str> = window.cards.iter().map(|card| card.name.as_str()).collect();
+    let names: Vec<&str> = window
+        .cards
+        .iter()
+        .map(|card| card.card.name.as_str())
+        .collect();
     let wanted: Vec<String> = offer
         .iter()
         .map(|unit| catalog.text(unit.unit.label_key()))
@@ -830,26 +866,31 @@ fn advanced_action_reward_in_choice_window() {
         .expect("fenêtre de la récompense");
     assert_eq!(window.title, "Récompense : prenez une action avancée");
     assert_eq!(window.close, None);
-    let shown: Vec<(String, Option<Command>)> = window
+    let shown: Vec<String> = window
         .cards
         .iter()
-        .map(|card| {
-            (
-                card.name.clone(),
-                card.take.as_ref().map(|button| button.command),
-            )
-        })
+        .map(|card| card.card.name.clone())
         .collect();
-    let wanted: Vec<(String, Option<Command>)> = offer
+    let wanted: Vec<String> = offer
         .iter()
-        .map(|&card| {
-            (
-                catalog.text(card.card().label_key()),
-                Some(Command::Play(index_of(&choosing, &gain(card)))),
-            )
-        })
+        .map(|&card| catalog.text(card.card().label_key()))
         .collect();
     assert_eq!(shown, wanted);
+    // Spec #369, C19 (test modifié) : encadrée, puis validée.
+    assert_eq!(selects(&window.cards).len(), 3);
+    let mut session = session;
+    session.command(Command::SelectCard(0));
+    let framed = session
+        .screen(&catalog)
+        .advanced_action_reward
+        .expect("ouverte");
+    assert_eq!(
+        validate_of(framed.validate.as_ref()),
+        (
+            "Valider",
+            Some(Command::Play(index_of(&choosing, &gain(offer[0]))))
+        )
+    );
 
     // La récompense prise, sa fenêtre se ferme et celle du niveau pair suit ; la fenêtre Offres
     // reste fermée.
@@ -908,7 +949,7 @@ fn choice_cards_match_offer_cards() {
         &catalog,
     );
     let in_offers = &offers.columns[0].cards[1];
-    let in_choice = &window.cards[1];
+    let in_choice = &window.cards[1].card;
     assert_eq!(
         (
             &in_choice.name,
@@ -957,31 +998,47 @@ fn altar_payments_show_shortcut() {
     assert_eq!(window.cancel.shortcut.as_deref(), Some("Échap"));
 }
 
-// Spec 071, C22 : « Prendre » des unités de récompense disent 1 et 2.
+// Spec #369, C19 — MKUE p. 11, 5.b, 5.d : action avancée et unité d'une récompense ; l'artefact est
+// dans `artifact_window_keeps_two`, les autres fenêtres dans leurs fichiers.
 #[test]
-fn unit_reward_take_shows_shortcut() {
+fn choice_windows_frame_then_validate() {
     let catalog = french();
-    let start = Ruins {
-        token: RuinToken::GreyViolet,
-        conquered: true,
-        offer: units(2),
-        ..Ruins::default()
+    let advanced = advanced_actions(3);
+    let units = units(2);
+    let after_turn = |start: Ruins, more: &[Action]| {
+        let state = start.state();
+        let mut actions = vec![end_turn(&state)];
+        actions.extend(more.iter().cloned());
+        session_of(events_after(start.events(), &actions))
     };
-    let state = start.state();
-    let session = session_of(events_after(start.events(), &[end_turn(&state)]));
-    // Spec #20, C12 (test modifié) : dans la fenêtre de choix.
-    let window = session
-        .screen(&catalog)
-        .unit_reward
-        .expect("fenêtre de l'unité");
-    let keys: Vec<Option<String>> = window
-        .cards
-        .iter()
-        .map(|card| {
-            card.take
-                .as_ref()
-                .and_then(|button| button.shortcut.clone())
-        })
-        .collect();
-    assert_eq!(keys, [Some("1".into()), Some("2".into())]);
+    let mut session = after_turn(
+        Ruins {
+            token: RuinToken::GreenRed,
+            conquered: true,
+            artifacts: artifacts(2),
+            advanced: advanced.clone(),
+            ..Ruins::default()
+        },
+        &[Action::TakeArtifact {
+            card: artifacts(2)[0],
+        }],
+    );
+    frame_last_then_validate(
+        &mut session,
+        |screen| screen.advanced_action_reward,
+        &catalog,
+    );
+    assert!(session.view().hand.contains(&advanced[2]));
+
+    let mut session = after_turn(
+        Ruins {
+            token: RuinToken::GreyViolet,
+            conquered: true,
+            offer: units.clone(),
+            ..Ruins::default()
+        },
+        &[],
+    );
+    frame_last_then_validate(&mut session, |screen| screen.unit_reward, &catalog);
+    assert_eq!(session.view().units[0].card, units[1]);
 }

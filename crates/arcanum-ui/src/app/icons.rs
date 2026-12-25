@@ -48,6 +48,24 @@ impl IterArcanumApp {
         Some(response)
     }
 
+    /// Icône puis valeur en gras, à la taille de texte `size` : ce qu'il faut générer en combat
+    /// (spec #369), le nom en infobulle.
+    pub(super) fn icon_goal(&mut self, ui: &mut egui::Ui, value: &IconValue, size: f32) {
+        ui.scope(|ui| {
+            ui.style_mut().override_font_id = Some(egui::FontId::proportional(size));
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 5.0;
+                let shown = match self.icon_image(ui, value.icon.image(), size * 1.15) {
+                    Some(_) => value.value.clone(),
+                    None => value.fallback_text(),
+                };
+                self.marked_label(ui, &shown, |text| egui::RichText::new(text).strong());
+            });
+        })
+        .response
+        .on_hover_text(&value.tooltip);
+    }
+
     /// Icône puis valeur, le nom en infobulle ; sans fichier, « Mouvement 3 » (L1).
     pub(super) fn icon_value(&mut self, ui: &mut egui::Ui, value: &IconValue, strong: bool) {
         let size = icon_size(ui);

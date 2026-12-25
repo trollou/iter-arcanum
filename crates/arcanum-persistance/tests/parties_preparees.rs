@@ -777,6 +777,48 @@ fn dummy_announcing() -> Vec<Event> {
     )
 }
 
+/// Spec #369 : `dummy_announcing` jouée jusqu'à la manche 2 (Nuit), Provisions prise, une carte
+/// posée dessous avant chaque tour ; s'arrête sur la fenêtre de Provisions du dernier tour, le
+/// fantôme ayant annoncé la fin de la manche.
+fn sparing_power_last_turn() -> Vec<Event> {
+    use arcanum_core::Tactic;
+    let mut events = dummy_announcing();
+    loop {
+        let state = events.iter().fold(GameState::default(), apply);
+        let legal = legal_actions(&state, SOLO);
+        let first = |wanted: fn(&Action) -> bool| legal.iter().find(|&action| wanted(action));
+        let store = first(|action| matches!(action, Action::SparingPower { take: false }));
+        if store.is_some()
+            && view(&state, SOLO)
+                .dummy
+                .is_some_and(|dummy| dummy.announced)
+        {
+            return events;
+        }
+        // Une carte jouée de côté par tour, la fin du tour dès qu'elle est permise.
+        let action = store
+            .or(first(|action| {
+                matches!(
+                    action,
+                    Action::ChooseTactic {
+                        tactic: Tactic::SparingPower
+                    }
+                )
+            }))
+            .or(
+                first(|action| matches!(action, Action::EndTurn { .. })).filter(|_| {
+                    !view(&state, SOLO).play_area.is_empty() || view(&state, SOLO).hand.is_empty()
+                }),
+            )
+            .cloned()
+            .unwrap_or_else(|| {
+                let hand = state.hand(SOLO);
+                sideways(*hand.first().expect("une carte à jouer"))
+            });
+        events = then_played(events, &[action]);
+    }
+}
+
 /// Spec #21 : `dummy_decor`, le deck du fantôme posé pour un tour visible : il a déjà retourné
 /// Détermination, Menace, Tranquillité (Goldyx n'a pas Concentration) ; son deck commence par Rage,
 /// Célérité, Marche (verte : 2 de plus pour ses 2 cristaux verts), Endurance, Promesse. Le joueur
@@ -4159,6 +4201,23 @@ fn prepared() -> Vec<Prepared> {
                 .map(|color| dummy.crystals(color))
                 .sum();
                 assert_eq!(crystals, 4);
+            },
+        },
+        Prepared {
+            // Spec #369, C6 : manche 2, Nuit, Provisions prise, des cartes dessous, le fantôme
+            // ayant annoncé ; la fenêtre de Provisions du dernier tour attend.
+            name: "provisions-dernier-tour",
+            rngs: None,
+            events: sparing_power_last_turn(),
+            check: |runner| {
+                let state = runner.state();
+                let view = view(state, SOLO);
+                assert_eq!((view.round, view.turn), (2, 6));
+                assert_eq!(view.tactic.map(|tactic| tactic.stored), Some(5));
+                assert!(view.dummy.is_some_and(|dummy| dummy.announced));
+                let legal = legal_actions(state, SOLO);
+                assert!(legal.contains(&Action::SparingPower { take: true }));
+                assert!(legal.contains(&Action::SparingPower { take: false }));
             },
         },
         Prepared {

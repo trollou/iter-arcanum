@@ -76,10 +76,7 @@ pub fn offers_window_in(
             .map_or(&[][..], Vec::as_slice)
             .iter()
             .map(|&card| {
-                let mut shown = match card {
-                    CommonCard::Deed(deed) => super::hand::window_card(deed, catalog),
-                    CommonCard::Unit(unit) => unit_card(unit, catalog),
-                };
+                let mut shown = common_card(card, catalog);
                 if let Some(learn) = learn_button(card, view, legal_actions, catalog) {
                     shown.take = Some(learn);
                 } else if let Some(cast) =
@@ -149,44 +146,22 @@ fn learn_button(
     })
 }
 
-/// « Prendre » une unité de récompense (spec 045, C39) : aussitôt avec un jeton de commandement
-/// libre, sinon le choix de l'unité à renvoyer.
-pub(super) fn unit_reward_take(
-    unit: UnitCard,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> Option<Button> {
+/// Prendre une unité de récompense (spec 045, C39) : aussitôt avec un jeton de commandement libre,
+/// sinon le choix de l'unité à renvoyer.
+pub(super) fn unit_reward_command(unit: UnitCard, legal_actions: &[Action]) -> Option<Command> {
     let free = Action::TakeUnitReward {
         unit,
         disband: None,
     };
-    let command = match legal_actions.iter().position(|action| *action == free) {
-        Some(index) => Command::Play(index),
+    match legal_actions.iter().position(|action| *action == free) {
+        Some(index) => Some(Command::Play(index)),
         None => legal_actions
             .iter()
             .any(|action| {
                 matches!(action, Action::TakeUnitReward { unit: u, disband: Some(_) } if *u == unit)
             })
-            .then_some(Command::ChooseDisband(unit))?,
-    };
-    // Spec 071, C22 : la place de l'unité parmi celles proposées, comme la touche
-    // (`GameSession::take_unit_reward`).
-    let mut offered: Vec<UnitCard> = Vec::new();
-    for action in legal_actions {
-        if let Action::TakeUnitReward { unit, .. } = action
-            && !offered.contains(unit)
-        {
-            offered.push(*unit);
-        }
+            .then_some(Command::ChooseDisband(unit)),
     }
-    Some(Button {
-        label: catalog.text("reward.take"),
-        command,
-        shortcut: offered
-            .iter()
-            .position(|other| *other == unit)
-            .and_then(|place| crate::take_label(place + 1, catalog)),
-    })
 }
 
 /// « Utiliser : Attaque à distance 2 », une par capacité d'une unité de l'offre activable avec
@@ -274,32 +249,10 @@ pub(super) fn choosing_level(view: &PlayerView) -> Option<u8> {
     even.get(taken).copied()
 }
 
-pub(super) fn offer_card(
-    card: CommonCard,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> OfferCardView {
+/// Une carte des offres, hors zone, sans bouton.
+pub(super) fn common_card(card: CommonCard, catalog: &Catalog) -> OfferCardView {
     match card {
-        CommonCard::Deed(deed) => {
-            let take = legal_actions
-                .iter()
-                .position(|action| *action == Action::GainAdvancedAction { card: deed })
-                .map(|index| Button {
-                    label: catalog.text("offers.take"),
-                    command: Command::Play(index),
-                    // Spec 071, C22 : 1 à 3, comme la touche.
-                    shortcut: crate::take_label_of(
-                        legal_actions,
-                        index,
-                        |action| matches!(action, Action::GainAdvancedAction { .. }),
-                        catalog,
-                    ),
-                });
-            OfferCardView {
-                take,
-                ..super::hand::window_card(deed, catalog)
-            }
-        }
+        CommonCard::Deed(deed) => super::hand::window_card(deed, catalog),
         CommonCard::Unit(unit) => unit_card(unit, catalog),
     }
 }

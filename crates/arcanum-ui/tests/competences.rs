@@ -7,8 +7,8 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Command, GameScreen, LevelChoiceWindow, ScreenMode, ScreenPhase, Shortcut, SkillLine,
-    SkillOffer, SkillsSection, game_screen, repository_assets_dir,
+    Command, GameScreen, GameSession, LevelChoiceWindow, ScreenMode, ScreenPhase, Shortcut,
+    SkillLine, SkillOffer, SkillsSection, game_screen, repository_assets_dir,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -17,6 +17,7 @@ mod arene;
 use arene::*;
 
 mod support;
+use support::{framed_places, selects, validate_of};
 
 use BasicAction::*;
 
@@ -515,21 +516,12 @@ fn advanced_offer(state: &GameState) -> Vec<CardId> {
         .collect()
 }
 
-/// La commande de « Prendre » de chaque carte, `None` quand il est grisé.
-fn takes(window: &LevelChoiceWindow) -> Vec<Option<Command>> {
-    window
-        .advanced_actions
-        .iter()
-        .map(|shown| shown.take.command)
-        .collect()
-}
-
 fn pair(state: &GameState) -> Vec<Skill> {
     view(state, SOLO).skill_choice
 }
 
 // Spec #20, C1 — MKUE p. 11, 6.b : au niveau 2, une seule fenêtre, les deux compétences non
-// encadrées, puis les actions avancées, « Prendre » grisé, et la ligne d'aide ; la fenêtre Offres
+// encadrées, puis les actions avancées, pas encore prenables, et la ligne d'aide ; la fenêtre Offres
 // ne s'ouvre pas (test modifié : remplace `skill_choice_window_at_even_level`).
 #[test]
 fn even_level_opens_one_level_window() {
@@ -564,7 +556,6 @@ fn even_level_opens_one_level_window() {
     let first = &window.revealed[0];
     assert_eq!(first.text, catalog.text(&pair[0].text_key()));
     assert!(!first.usage.is_empty());
-    assert_eq!(first.take, None);
     assert!(window.common.is_empty());
     assert_eq!(window.advanced_actions_title, "Actions avancées");
     let names: Vec<&str> = window
@@ -573,9 +564,13 @@ fn even_level_opens_one_level_window() {
         .map(|shown| shown.card.name.as_str())
         .collect();
     assert_eq!(names, ["Boule écrasante", "Récit héroïque", "Régénération"]);
-    assert!(window.advanced_actions.iter().all(|shown| {
-        shown.take.label == "Prendre" && shown.take.command.is_none() && shown.card.take.is_none()
-    }));
+    // Spec #369 (test modifié) : plus de « Prendre » sur les cartes.
+    assert!(
+        window
+            .advanced_actions
+            .iter()
+            .all(|shown| shown.select.is_none() && shown.card.take.is_none())
+    );
     assert_eq!(
         window.hint.as_deref(),
         Some("Choisissez d'abord une compétence.")
@@ -600,20 +595,18 @@ fn revealed_skill_lets_any_advanced_action_be_taken() {
     let selected: Vec<bool> = window.revealed.iter().map(|offer| offer.selected).collect();
     assert_eq!(selected, [true, false]);
     assert_eq!(window.hint, None);
-    let offer = advanced_offer(&state);
+    // Spec #369 (test modifié) : elles s'encadrent au lieu de se prendre.
     assert_eq!(
-        takes(&window),
-        offer
-            .iter()
-            .map(|&card| Some(Command::TakeLevelReward(card)))
-            .collect::<Vec<_>>()
+        selects(&window.advanced_actions),
+        [0, 1, 2].map(|place| Some(Command::SelectCard(place)))
     );
 }
 
-// Spec #20, C3 — MKUE p. 11, 6.b ; FAQ p3 : une compétence de l'offre commune encadrée ne laisse
-// prendre que la dernière place ; les autres disent pourquoi.
+// Spec #369, C16 (test modifié : encadrer au lieu de prendre) ; spec #20, C3 — MKUE p. 11, 6.b ;
+// FAQ p3 : une compétence de l'offre commune encadrée ne laisse encadrer que la dernière place ;
+// les autres disent pourquoi.
 #[test]
-fn common_skill_leaves_only_lowest_advanced_action() {
+fn common_skill_leaves_only_the_lowest_card() {
     let catalog = french();
     let (_, state) = level_two(&[Skill::HotSwordsmanship]);
     let hot = Skill::HotSwordsmanship;
@@ -627,17 +620,16 @@ fn common_skill_leaves_only_lowest_advanced_action() {
             None
         )]
     );
-    let offer = advanced_offer(&state);
     assert_eq!(
-        takes(&window),
-        [None, None, Some(Command::TakeLevelReward(offer[2]))]
+        selects(&window.advanced_actions),
+        [None, None, Some(Command::SelectCard(2))]
     );
     let note =
         "Prendre une compétence de l'offre commune impose l'action avancée en dernière place.";
     let tooltips: Vec<Option<&str>> = window
         .advanced_actions
         .iter()
-        .map(|shown| shown.take.tooltip.as_deref())
+        .map(|shown| shown.tooltip.as_deref())
         .collect();
     assert_eq!(tooltips, [Some(note), Some(note), None]);
 }
@@ -665,19 +657,66 @@ fn changing_skill_plays_nothing() {
         .map(|offer| offer.selected)
         .collect();
     assert_eq!(selected, [false, true, false]);
-    assert!(takes(&window).iter().all(Option::is_some));
+    assert!(
+        selects(&window.advanced_actions)
+            .iter()
+            .all(Option::is_some)
+    );
 }
 
-// Spec #20, C5 — MKUE p. 11, 6.b : « Prendre » joue la compétence encadrée puis la carte.
+/// La fenêtre du niveau pair de la session.
+#[track_caller]
+fn level_choice(session: &GameSession, catalog: &Catalog) -> LevelChoiceWindow {
+    session
+        .screen(catalog)
+        .level_choice
+        .expect("la fenêtre du niveau pair")
+}
+
+// Spec #369, C14 — MKUE p. 11, 6.b : à l'ouverture, rien d'encadré, des cartes lisibles sans
+// commande, « Valider » grisé.
 #[test]
-fn take_level_reward_plays_skill_then_card() {
+fn level_window_starts_without_a_frame() {
+    let catalog = french();
+    let (events, _) = level_two(&[]);
+    let window = level_choice(&support::session_of(events), &catalog);
+    assert!(window.revealed.iter().all(|offer| !offer.selected));
+    assert_eq!(selects(&window.advanced_actions), [None; 3]);
+    assert_eq!(framed_places(&window.advanced_actions), [0usize; 0]);
+    assert!(
+        window
+            .advanced_actions
+            .iter()
+            .all(|shown| shown.tooltip.is_none() && shown.card.take.is_none())
+    );
+    assert_eq!(
+        window.hint.as_deref(),
+        Some("Choisissez d'abord une compétence.")
+    );
+    assert_eq!(validate_of(window.validate.as_ref()), ("Valider", None));
+}
+
+// Spec #369, C15 (test modifié, ex-`take_level_reward_plays_skill_then_card` : l'encadré avant de
+// jouer) ; spec #20, C5 — MKUE p. 11, 6.b : compétence et carte encadrées, rien n'est joué ;
+// « Valider » joue la compétence puis la carte.
+#[test]
+fn validate_takes_skill_and_card() {
     let catalog = french();
     let (events, state) = level_two(&[]);
     let pair = pair(&state);
     let heroic_tale = advanced_offer(&state)[1];
     let mut session = support::session_of(events);
+    let before = session.runner().log().len();
     session.command(Command::SelectSkill(pair[0]));
-    session.command(Command::TakeLevelReward(heroic_tale));
+    session.command(Command::SelectCard(1));
+    session.run_frame();
+    assert_eq!(session.runner().log().len(), before);
+    let window = level_choice(&session, &catalog);
+    assert!(window.revealed[0].selected);
+    assert_eq!(framed_places(&window.advanced_actions), [1]);
+    let (_, command) = validate_of(window.validate.as_ref());
+    assert_eq!(command, Some(Command::TakeLevelReward(heroic_tale)));
+    session.command(command.expect("« Valider » actif"));
     session.run_frame();
     let seen = session.view();
     assert_eq!(
@@ -746,13 +785,45 @@ fn own_skill_cannot_be_selected() {
             .all(|offer| !offer.selected)
     );
     assert!(window.hint.is_some());
-    assert!(takes(&window).iter().all(Option::is_none));
+    assert!(
+        selects(&window.advanced_actions)
+            .iter()
+            .all(Option::is_none)
+    );
 }
 
-// Spec #20, C7 — spec 051 C9 : offre d'actions avancées vide, la section est absente et chaque
-// compétence prenable porte « Prendre », qui joue la compétence seule.
+// Spec #369, C17 — MKUE p. 11, 6.b : changer de compétence garde la carte encadrée si elle reste
+// permise, et la retire sinon ; elle ne revient pas avec la première compétence.
 #[test]
-fn empty_offer_takes_skill_alone() {
+fn changing_skill_keeps_an_allowed_card() {
+    let catalog = french();
+    let (events, state) = level_two(&[Skill::HotSwordsmanship]);
+    let pair = pair(&state);
+    let offer = advanced_offer(&state);
+    let mut session = support::session_of(events);
+    let mut after = |command: Command| {
+        session.command(command);
+        let window = level_choice(&session, &catalog);
+        let (_, validate) = validate_of(window.validate.as_ref());
+        (framed_places(&window.advanced_actions), validate)
+    };
+    let taking = |place: usize| (vec![place], Some(Command::TakeLevelReward(offer[place])));
+    let hot = Command::SelectSkill(Skill::HotSwordsmanship);
+    after(Command::SelectSkill(pair[0]));
+    assert_eq!(after(Command::SelectCard(1)), taking(1));
+    assert_eq!(after(Command::SelectSkill(pair[1])), taking(1));
+    assert_eq!(after(hot), (Vec::new(), None));
+    assert_eq!(after(Command::SelectSkill(pair[0])), (Vec::new(), None));
+    // La dernière place, que l'offre commune permet, reste.
+    assert_eq!(after(Command::SelectCard(2)), taking(2));
+    assert_eq!(after(hot), taking(2));
+}
+
+// Spec #369, C18 (test modifié, ex-`empty_offer_takes_skill_alone` : encadrer puis valider) ; spec
+// #20, C7 — spec 051 C9 : offre d'actions avancées vide, la section est absente, un clic encadre
+// la compétence et « Valider » la prend seule.
+#[test]
+fn skill_alone_is_validated_too() {
     let catalog = french();
     let config = tovak();
     let offer: Vec<arcanum_core::CommonCard> = new_game(&config, &mut config.rngs())
@@ -767,36 +838,48 @@ fn empty_offer_takes_skill_alone() {
             card,
         })
         .collect();
-    let (_, state) = level_up(&[], 3, emptied);
+    let (events, state) = level_up(&[], 3, emptied);
     let pair = pair(&state);
     let window = level_window(&state, &ScreenMode::Normal, &catalog);
     assert!(window.advanced_actions.is_empty());
     assert_eq!(window.hint, None);
-    for (offer, skill) in window.revealed.iter().zip(&pair) {
-        assert_eq!(offer.select, None);
-        assert_eq!(
-            offer
-                .take
-                .as_ref()
-                .map(|button| (button.label.as_str(), button.command)),
-            Some((
-                "Prendre",
-                Command::Play(index_of(&state, &Action::ChooseSkill { skill: *skill }))
-            ))
-        );
-    }
+    let framing: Vec<Option<Command>> = window.revealed.iter().map(|offer| offer.select).collect();
+    assert_eq!(
+        framing,
+        [0, 1].map(|place| Some(Command::SelectSkill(pair[place])))
+    );
+    let mut session = support::session_of(events);
+    session.command(Command::SelectSkill(pair[1]));
+    let window = level_choice(&session, &catalog);
+    assert!(window.revealed[1].selected);
+    session.shortcut(Shortcut::Confirm);
+    session.run_frame();
+    let skills: Vec<Skill> = session
+        .view()
+        .skills
+        .iter()
+        .map(|owned| owned.skill)
+        .collect();
+    assert_eq!(skills, [pair[1]]);
 }
 
 // Spec #20, C8 — spec 051 C10 : deux niveaux pairs d'un coup ; la fenêtre du niveau 4 suit celle
-// du niveau 2, sans compétence encadrée d'avance.
+// du niveau 2, sans compétence encadrée d'avance ; spec #369, C22 (test modifié) : ni carte.
 #[test]
-fn second_even_level_starts_unselected() {
+fn next_window_starts_without_a_frame() {
     let catalog = french();
     let (events, state) = level_up(&[], 15, Vec::new());
     let first = pair(&state);
     let mut session = support::session_of(events);
     session.command(Command::SelectSkill(first[0]));
-    session.command(Command::TakeLevelReward(advanced_offer(&state)[0]));
+    session.command(Command::SelectCard(0));
+    let window = level_choice(&session, &catalog);
+    let (_, command) = validate_of(window.validate.as_ref());
+    assert_eq!(
+        command,
+        Some(Command::TakeLevelReward(advanced_offer(&state)[0]))
+    );
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     let window = session
         .screen(&catalog)
@@ -817,12 +900,17 @@ fn second_even_level_starts_unselected() {
             .all(|offer| !offer.selected)
     );
     assert!(window.hint.is_some());
+    session.command(Command::SelectSkill(second[0]));
+    let window = level_choice(&session, &catalog);
+    assert_eq!(framed_places(&window.advanced_actions), [0usize; 0]);
+    assert_eq!(validate_of(window.validate.as_ref()), ("Valider", None));
 }
 
-// Spec #20, C10, C19 — spec 071, C22 : 1 à 3 prennent la carte de cette place une fois une
-// compétence encadrée ; sans encadré, ou sur une carte grisée, rien ; O n'ouvre pas les offres.
+// Spec #369, C21 (test modifié, ex-`level_window_shortcuts`) ; spec #20, C10, C19 : 1 à 3 encadrent
+// la carte de cette place une fois une compétence encadrée, Entrée valide ; sans encadré, ou sur
+// une carte refusée, rien ; O n'ouvre pas les offres.
 #[test]
-fn level_window_shortcuts() {
+fn number_frames_and_enter_validates() {
     let catalog = french();
     let (events, state) = level_two(&[Skill::HotSwordsmanship]);
     let offer = advanced_offer(&state);
@@ -834,20 +922,17 @@ fn level_window_shortcuts() {
     assert_eq!(session.runner().log().len(), before);
     assert!(session.offers_window(&catalog).is_none());
     session.command(Command::SelectSkill(Skill::HotSwordsmanship));
-    let window = session
-        .screen(&catalog)
-        .level_choice
-        .expect("la fenêtre du niveau pair");
-    let keys: Vec<Option<&str>> = window
-        .advanced_actions
-        .iter()
-        .map(|shown| shown.take.shortcut.as_deref())
-        .collect();
-    assert_eq!(keys, [None, None, Some("3")]);
+    session.shortcut(Shortcut::Confirm);
     session.shortcut(Shortcut::Take(1));
+    session.shortcut(Shortcut::Take(3));
+    // Une carte refusée ou une place vide ne retire pas l'encadré.
+    session.shortcut(Shortcut::Take(1));
+    session.shortcut(Shortcut::Take(4));
     session.run_frame();
     assert_eq!(session.runner().log().len(), before);
-    session.shortcut(Shortcut::Take(3));
+    let window = level_choice(&session, &catalog);
+    assert_eq!(framed_places(&window.advanced_actions), [2]);
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     let seen = session.view();
     assert!(seen.hand.contains(&offer[2]));
@@ -858,4 +943,25 @@ fn level_window_shortcuts() {
             .collect::<Vec<_>>(),
         [Skill::HotSwordsmanship]
     );
+}
+
+// Spec #369, C15, Interactions : toute autre commande efface la carte encadrée, L5 : un double-clic
+// l'encadre seulement, L6 : une place sans carte prenable est ignorée.
+#[test]
+fn another_command_clears_the_framed_card() {
+    let catalog = french();
+    let (events, state) = level_two(&[]);
+    let mut session = support::session_of(events);
+    let before = session.runner().log().len();
+    let framed =
+        |session: &GameSession| framed_places(&level_choice(session, &catalog).advanced_actions);
+    session.command(Command::SelectSkill(pair(&state)[0]));
+    session.command(Command::SelectCard(1));
+    session.command(Command::SelectCard(1));
+    session.command(Command::SelectCard(7));
+    session.run_frame();
+    assert_eq!(framed(&session), [1]);
+    assert_eq!(session.runner().log().len(), before);
+    session.command(Command::OpenDiscard);
+    assert_eq!(framed(&session), [0usize; 0]);
 }

@@ -710,7 +710,7 @@ fn opponent_discard_window() {
     assert_eq!(window.title, "Défausse de Ordinateur 2");
     assert_eq!(window.cards.len(), pile.len());
     assert_eq!(
-        window.cards.first().map(|card| card.name.clone()),
+        window.cards.first().map(|shown| shown.card.name.clone()),
         pile.last()
             .map(|card| catalog.text(card.card().label_key())),
         "la dernière posée en tête"
@@ -902,6 +902,24 @@ fn pause_after_announcement() {
         Some("Rien de marquant")
     );
     assert!(screen.ai_pause.is_some());
+}
+
+// Spec #369, L3 (MKUE p. 6, 3) : la pause montre le tour de l'ordinateur ; le bandeau du dernier
+// tour de Léa attend « Suivant ».
+#[test]
+fn last_turn_banner_waits_for_the_end_of_the_pause() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    play_until(&mut session, &mut lea, |session| {
+        paused(session) && session.view().round_announced_by == Some(AI)
+    });
+    assert_eq!(session.screen(&catalog).round_last_turn, None);
+    session.command(Command::EndAiPause);
+    session.run_frame();
+    assert_eq!(
+        session.screen(&catalog).round_last_turn.as_deref(),
+        Some("Dernier tour de la manche : Ordinateur 2 a annoncé la fin")
+    );
 }
 
 // Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour
