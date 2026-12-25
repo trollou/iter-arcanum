@@ -144,8 +144,10 @@ Norowas (`Hero::ALL`), noms « Léa », « Sam », « Max ».
   de Sam (sa main, ses points) ; les actions jouées passent par la poignée de Sam (`screen_follows_current_player`).
 - **C17** — Au passage de Léa à Sam : bandeau « Sam, à vous de jouer », main cachée (aucune carte dans la section
   Main, `GameScreen::hand` vide et `GameScreen::hand_over` présent), aucune commande de jeu ni touche de jeu
-  n'agit, sauf la caméra du plateau, le Menu (sauvegarder, charger, quitter, préférences) et le bouton
-  « Voir ma main » (`hand_hidden_until_revealed`).
+  n'agit, sauf la caméra du plateau, le Menu (sauvegarder, charger, quitter, préférences), le bouton
+  « Voir ma main » (`hand_hidden_until_revealed`) et les consultations publiques : fenêtre Offres (ouvrir et fermer,
+  issue #386), unités recrutables (spec #355), défausses et tour précédent des autres joueurs (issue #322), défausse du
+  joueur fantôme (issue #386).
 - **C18** — « Voir ma main » (ou Entrée, ou Espace) : la main de Sam s'affiche, les actions reprennent ; Sam
   rejoue après Au bon moment (spec #191 C10) : pas de nouveau bandeau (`reveal_shows_hand_once_per_player`).
 - **C19** — Choix des tactiques : le bandeau précède le choix de chaque joueur (la fenêtre du choix ne s'ouvre

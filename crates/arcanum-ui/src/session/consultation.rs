@@ -41,7 +41,11 @@ fn menu(command: Command) -> bool {
 fn board_consultation(command: Command) -> bool {
     matches!(
         command,
-        Command::ToggleRecruitPlace(_) | Command::CloseRecruitPlace | Command::CloseDiscard
+        Command::ToggleRecruitPlace(_)
+            | Command::CloseRecruitPlace
+            | Command::CloseDiscard
+            | Command::OpenOffers
+            | Command::CloseOffers
     )
 }
 
@@ -61,6 +65,7 @@ impl Moment {
                             | Command::OpenPlayerDiscard(_)
                             | Command::OpenPreviousTurn(_)
                             | Command::ClosePreviousTurn
+                            | Command::OpenDummyDiscard
                     )
             }
             Moment::AiPause => {
@@ -68,12 +73,12 @@ impl Moment {
                     || matches!(
                         command,
                         Command::EndAiPause
+                            | Command::OpenDiscard
                             | Command::RevealHand
                             | Command::OpenPlayerDiscard(_)
                             | Command::OpenPreviousTurn(_)
                             | Command::ClosePreviousTurn
-                            | Command::OpenOffers
-                            | Command::CloseOffers
+                            | Command::OpenDummyDiscard
                     )
             }
             Moment::Explanation => {
@@ -82,8 +87,6 @@ impl Moment {
                         command,
                         Command::TutorialNext
                             | Command::QuitTutorial
-                            | Command::OpenOffers
-                            | Command::CloseOffers
                             | Command::OpenDiscard
                             | Command::ToggleCombatBoard
                             | Command::CloseScore

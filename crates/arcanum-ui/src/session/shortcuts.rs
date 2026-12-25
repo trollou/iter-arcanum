@@ -29,10 +29,11 @@ impl GameSession {
             return;
         }
         // Spec #313 (C8, C10) : pendant la pause, Entrée vaut « Suivant » ; seules les touches du
-        // Menu et Échap (fenêtres de consultation) agissent encore.
+        // Menu, D (sa défausse, issue #386) et Échap (fenêtres de consultation) agissent encore.
         if self.ai_pause.is_some() {
             match shortcut {
                 Shortcut::Confirm => self.command(Command::EndAiPause),
+                Shortcut::Discard => self.board_shortcut(shortcut),
                 Shortcut::Save => self.command(Command::Save),
                 Shortcut::OpenLoad => self.command(Command::OpenLoad),
                 Shortcut::Cancel => {
