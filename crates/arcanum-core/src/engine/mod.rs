@@ -60,7 +60,7 @@ pub use legal::{
     ALTAR_FAME, CITY_ADVANCED_ACTION_COST, CITY_ARTIFACT_COST, CITY_ELITE_UNIT_COST,
     MONASTERY_ADVANCED_ACTION_COST, MONASTERY_HEALING_COST, SPELL_COST, VILLAGE_HEALING_COST,
     bonds_cost, end_turn_allowed, glade_wound_available, leadership_effect, legal_actions,
-    wings_of_night_cost,
+    recruit_places, wings_of_night_cost,
 };
 pub(crate) use legal::{
     after_forced_withdrawal, combinations, cooperative_assault_offer, cooperative_candidates,

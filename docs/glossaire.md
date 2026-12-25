@@ -560,6 +560,8 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Brouillard | `FOG_IMAGE` (UI) | Silhouette d'un ennemi face cachée, teintée à la couleur de sa pile. |
 | Bouton d'action du plateau | `BoardAction` (UI) | Bouton rond à icône posé sur la case concernée : défier, engager le combat, interagir, piller, incendier, entrer, offrande. |
 | Menu du site | (UI) | Options d'une interaction en cours (recruter, acheter), ouvertes à côté de la case du site. |
+| Pastille de recrutement | `RecruitMark` (UI) | Gélule posée sur un lieu où le joueur peut recruter : un casque et le nombre d'unités de l'offre qui s'y recrutent (spec #355). Pas un terme du livret. |
+| Liste de recrutement | `RecruitPlace` (UI) | Unités de l'offre recrutables dans un lieu, avec leur coût imprimé, ouvertes par sa pastille sans y être ; consultation seule (spec #355). |
 
 ### Exploration (spec 015)
 

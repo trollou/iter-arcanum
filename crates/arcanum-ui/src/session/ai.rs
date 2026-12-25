@@ -361,6 +361,8 @@ impl GameSession {
                     | Command::Recenter
                     | Command::ToggleFullscreen
                     | Command::OpenOffers
+                    | Command::ToggleRecruitPlace(_)
+                    | Command::CloseRecruitPlace
                     | Command::CloseOffers
                     | Command::CloseDiscard
                     | Command::OpenPlayerDiscard(_)

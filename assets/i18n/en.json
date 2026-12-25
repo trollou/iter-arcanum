@@ -34,6 +34,12 @@
   },
   "board": {
     "recenter": "Recenter the board",
+    "recruit": {
+      "title": "Recruit: {site}",
+      "count": "Units in the offer you can recruit here: {count}",
+      "click": "Click to see them",
+      "none": "No Unit in the offer can be recruited here"
+    },
     "hover": {
       "hero": "Your hero",
       "forbidden": "Beyond the coastline: no tile can be placed here",
