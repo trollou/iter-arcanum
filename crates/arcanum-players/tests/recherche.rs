@@ -2,12 +2,16 @@
 //! tirés.
 
 use std::collections::BTreeSet;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 use arcanum_core::{
     Action, AiLevel, BasicAction, Event, EventLog, GameConfig, GameRunner, GameState, Hero,
-    Interrupt, Player, Scenario, Simulator, StepOutcome, TileId, apply, decide, legal_actions,
-    new_game, pending_decision, view,
+    Interrupt, Player, Scenario, ScenarioId, Simulator, StepOutcome, TileId, apply, decide,
+    legal_actions, new_game, pending_decision, view,
 };
+use arcanum_players::Threaded;
+use arcanum_players::arena::{ArenaConfig, GameOutcome, SeatSpec, every_configuration, run_many};
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{AiParams, Ruling, plan, rule};
 use arcanum_players::search::{
@@ -272,6 +276,28 @@ fn forced_decisions_are_not_searched() {
     }
 }
 
+// C8 — Fermer la partie arrête une vraie recherche, même au budget démesuré.
+#[test]
+fn a_real_search_is_interrupted() {
+    let mut params = small();
+    params.rollouts = 1_000_000;
+    params.rollouts_per_turn = 1_000_000;
+    params.horizon = 3;
+    let mut player = Threaded::new(Box::new(SearchPlayer::new(5, normal(), params, 2)));
+    let state = sandbox_state();
+    let simulator = Simulator::new(&state).expect("une décision");
+    player.request_with_simulator(&view(&state, SOLO), &legal_actions(&state, SOLO), simulator);
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(player.poll(), None, "il réfléchit");
+    let start = Instant::now();
+    drop(player);
+    assert!(
+        start.elapsed() < Duration::from_millis(100),
+        "{:?}",
+        start.elapsed()
+    );
+}
+
 // C14 — Entre deux frontières, seul le premier coup lance des simulations.
 #[test]
 fn one_search_per_segment() {
@@ -392,4 +418,46 @@ fn clearly_better_line_wins() {
 fn search_uses_half_the_cores() {
     let threads: Vec<usize> = [1, 2, 3, 4, 8, 32].map(search_threads).to_vec();
     assert_eq!(threads, [1, 1, 1, 2, 4, 4]);
+}
+
+// C9 — Un siège qui cherche, budget minimal, parmi des sièges aléatoires : chaque scénario se joue
+// jusqu'à sa fin à chaque nombre de joueurs, sans anomalie.
+#[test]
+fn hard_plays_every_scenario() {
+    let seat = || SeatSpec::Custom {
+        name: "hard-minimal".into(),
+        make: Arc::new(|seed| {
+            let mut weights = normal();
+            weights.planner.beam_width = 1;
+            weights.planner.combat_beam_width = 2;
+            weights.planner.max_nodes = 12;
+            let mut params = small();
+            params.destinations = 2;
+            params.strategies.truncate(1);
+            params.strategies[0].destinations = 1;
+            params.rollouts = 3;
+            params.rollouts_per_turn = 3;
+            params.policy.beam_width = 1;
+            params.policy.max_nodes = 4;
+            Box::new(SearchPlayer::new(seed, weights, params, 1))
+        }),
+    };
+    let base = ArenaConfig::new(ScenarioId::Sandbox, Vec::new());
+    let configs: Vec<ArenaConfig> = every_configuration(AiLevel::Random, &base)
+        .into_iter()
+        .map(|mut config| {
+            config.seats[0] = seat();
+            config
+        })
+        .collect();
+    let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
+    for (config, report) in configs.iter().zip(run_many(&configs, threads)) {
+        let table = format!("{:?} à {}", config.scenario, config.seats.len());
+        assert!(
+            report.anomalies.is_empty(),
+            "{table} : {:?}",
+            report.anomalies
+        );
+        assert_eq!(report.games[0].outcome, GameOutcome::Finished, "{table}");
+    }
 }

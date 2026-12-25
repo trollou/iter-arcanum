@@ -92,6 +92,29 @@ impl SearchParams {
     }
 
     pub fn validate(&self) -> Result<(), SearchParamsError> {
-        todo!()
+        for (name, count) in [
+            ("destinations", self.destinations),
+            ("horizon", self.horizon as usize),
+        ] {
+            if count == 0 {
+                return Err(SearchParamsError::Zero(name));
+            }
+        }
+        let positive = |value: f64| value.is_finite() && value >= 0.0;
+        if !positive(self.margin) {
+            return Err(SearchParamsError::OutOfRange("margin"));
+        }
+        let factors = self.strategies.iter().flat_map(|strategy| {
+            [
+                strategy.city_reward,
+                strategy.recruitment,
+                strategy.exploration,
+                strategy.expected_wound,
+            ]
+        });
+        if !factors.into_iter().all(positive) {
+            return Err(SearchParamsError::OutOfRange("strategies"));
+        }
+        self.policy.validate().map_err(SearchParamsError::Policy)
     }
 }

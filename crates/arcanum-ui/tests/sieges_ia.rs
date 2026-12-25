@@ -1039,8 +1039,8 @@ fn seats_of(client: &ClientSession) -> Vec<SeatChoice> {
 const RANDOM_AI: SeatChoice = SeatChoice::Ai(AiLevel::Random);
 const NORMAL_AI: SeatChoice = SeatChoice::Ai(AiLevel::Normal);
 
-// Spec #201, C31 (D3) : un siège passé à l'ordinateur propose Facile, Normal, Hasard, dans cet
-// ordre, Normal sélectionné ; choisir Facile le met dans la configuration.
+// Spec #201, C31 (D3) ; spec #303, C1 : un siège passé à l'ordinateur propose Facile, Normal,
+// Difficile, Expert, Hasard, dans cet ordre, Normal sélectionné ; choisir Facile le met dans la configuration.
 #[test]
 fn ai_levels_in_new_game_menu() {
     let catalog = french();
@@ -1057,7 +1057,13 @@ fn ai_levels_in_new_game_menu() {
         .collect();
     assert_eq!(
         levels,
-        [("Facile", false), ("Normal", true), ("Hasard", false)]
+        [
+            ("Facile", false),
+            ("Normal", true),
+            ("Difficile", false),
+            ("Expert", false),
+            ("Hasard", false)
+        ]
     );
     client.command(seat.levels[0].command);
     assert_eq!(
@@ -1066,36 +1072,39 @@ fn ai_levels_in_new_game_menu() {
     );
 }
 
-// Spec #201, C32 : l'encart d'un siège Normal porte « Ordinateur, niveau Normal ».
+// Spec #201, C32 : l'encart d'un siège Normal porte « Ordinateur, niveau Normal » ; spec #303, C2 :
+// de même pour Difficile et Expert.
 #[test]
 fn ai_seat_shows_its_level() {
     let catalog = french();
+    let seat = |level| seat_text(&catalog, level);
+    assert_eq!(seat(AiLevel::Normal), "Ordinateur, niveau Normal");
+    assert_eq!(seat(AiLevel::Hard), "Ordinateur, niveau Difficile");
+    assert_eq!(seat(AiLevel::Expert), "Ordinateur, niveau Expert");
+}
+
+/// Ce que l'encart d'un ordinateur de ce niveau dit de son siège.
+fn seat_text(catalog: &Catalog, level: AiLevel) -> String {
     let config = GameConfig {
-        seats: vec![
-            Seat::Human,
-            Seat::Ai(AiSeat {
-                level: AiLevel::Normal,
-                seed: 11,
-            }),
-        ],
+        seats: vec![Seat::Human, Seat::Ai(AiSeat { level, seed: 11 })],
         ..config()
     };
     let mut session = GameSession::new(config).with_ai_pace(no_pause());
     session.run_frame();
     let ai = session
-        .screen(&catalog)
+        .screen(catalog)
         .turn_order
         .expect("encarts à deux")
         .cards
         .into_iter()
         .find(|card| card.player == Some(AI))
         .expect("encart de l'ordinateur");
-    assert_eq!(ai.seat.as_deref(), Some("Ordinateur, niveau Normal"));
+    ai.seat.expect("le niveau du siège")
 }
 
 // Spec #200, C26 : sous chaque nom, « Humain » et « Ordinateur » ; « Ordinateur » montre la liste
 // des niveaux et l'indication « Ordinateur n ». Spec #201 (D3) : le bouton passe le siège en
-// Normal, et la liste a trois niveaux (C31).
+// Normal ; spec #303 (C1) : la liste a cinq niveaux.
 #[test]
 fn seat_choice_per_line() {
     let catalog = french();
@@ -1123,10 +1132,16 @@ fn seat_choice_per_line() {
         .collect();
     assert_eq!(
         levels,
-        [("Facile", false), ("Normal", false), ("Hasard", true)]
+        [
+            ("Facile", false),
+            ("Normal", false),
+            ("Difficile", false),
+            ("Expert", false),
+            ("Hasard", true)
+        ]
     );
     assert_eq!(
-        seat.levels[2].command,
+        seat.levels[4].command,
         Command::SetAiLevel(1, AiLevel::Random)
     );
     assert_eq!(row.hint, "Ordinateur 2");
