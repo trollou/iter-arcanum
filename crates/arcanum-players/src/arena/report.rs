@@ -219,7 +219,7 @@ pub(super) fn build_report(
             let ratio = |part: fn(&SeatResult) -> u32, whole: fn(&SeatResult) -> u32| {
                 let sum = |f: fn(&SeatResult) -> u32| results.iter().map(|r| f64::from(f(r))).sum();
                 let (part, whole): (f64, f64) = (sum(part), sum(whole));
-                (whole > 0.0).then(|| part / whole)
+                (whole > 0.0).then_some(part / whole)
             };
             let all = games.iter().map(|g| &g.seats[index]);
             let decisions: u64 = all.clone().map(|r| u64::from(r.decisions)).sum();
@@ -227,7 +227,7 @@ pub(super) fn build_report(
             let legal: u64 = all.clone().map(|r| r.legal_total).sum();
             let choices: u64 = all.clone().map(|r| r.choices_total).sum();
             let per_decision =
-                |total: u64| (decisions > 0).then(|| total as f64 / decisions as f64);
+                |total: u64| (decisions > 0).then_some(total as f64 / decisions as f64);
             SeatStats {
                 level: spec.name(),
                 win_rate: (!wins.is_empty())
@@ -236,7 +236,7 @@ pub(super) fn build_report(
                 sd_fame,
                 mean_score,
                 sd_score,
-                mean_thinking_us: (decisions > 0).then(|| thinking as f64 / decisions as f64),
+                mean_thinking_us: (decisions > 0).then_some(thinking as f64 / decisions as f64),
                 max_thinking_us: all.clone().map(|r| r.max_thinking_us).max().unwrap_or(0),
                 mean_legal: per_decision(legal),
                 max_legal: all.clone().map(|r| r.legal_max).max().unwrap_or(0),

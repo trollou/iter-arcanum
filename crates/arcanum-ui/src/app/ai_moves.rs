@@ -42,7 +42,7 @@ fn progress(animation: &AiAnimation, started: f64, now: f64, scale: f64) -> Opti
     let begin = started + animation.delay.as_secs_f64() * scale;
     let duration = animation.duration.as_secs_f64() * scale;
     let elapsed = now - begin;
-    (elapsed >= 0.0 && elapsed < duration).then(|| (elapsed / duration) as f32)
+    (elapsed >= 0.0 && elapsed < duration).then_some((elapsed / duration) as f32)
 }
 
 impl IterArcanumApp {
