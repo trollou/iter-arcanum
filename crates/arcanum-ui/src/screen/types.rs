@@ -1113,7 +1113,7 @@ pub struct CardChoiceWindow {
     pub title: String,
     pub cards: Vec<ChoiceCard>,
     /// « Valider », grisé tant qu'aucune carte n'est encadrée ; absent d'une fenêtre de
-    /// consultation.
+    /// consultation et pendant le choix de l'unité à renvoyer.
     pub validate: Option<PurchaseButton>,
     /// Issue #377 : « Choisir l'unité à renvoyer » et « Annuler », à la place de « Valider ».
     pub prompt: Option<DiscardPrompt>,
