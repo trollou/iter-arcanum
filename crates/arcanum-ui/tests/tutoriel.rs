@@ -927,8 +927,11 @@ fn prepared_game_keeps_nothing_of_its_generation_time() {
     ));
     later.played_seconds = 42;
     let dir = tempfile::tempdir().expect("dossier temporaire");
+    // Une copie : un autre test écrit la partie du dépôt pendant la régénération.
+    let copy = dir.path().join("copie.json");
+    std::fs::copy(&path, &copy).expect("copie");
     let saved = arcanum_persistance::save(dir.path(), "later", &later).expect("sauvegarde");
-    check_prepared(&saved, &path);
+    check_prepared(&saved, &copy);
 }
 
 /// C10 : l'écran se construit sur les actions filtrées : en 1.3, la fenêtre du mana n'offre que le
