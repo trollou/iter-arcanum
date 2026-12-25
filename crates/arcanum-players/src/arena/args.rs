@@ -25,6 +25,8 @@ pub enum Command {
     Merge {
         files: Vec<PathBuf>,
         series: Option<PathBuf>,
+        /// Les séries attendues sont jouées avec `--interactions`.
+        interactions: bool,
     },
 }
 
@@ -36,6 +38,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
                            name scenario seats first..last [seconds-per-game]
   --batch <i/n>            with --series: only play batch i of n, batches of similar duration
   --merge <file>           sum up this results file; repeatable; with --series: count missing games
+                           (add --interactions if the series were played with it)
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
   --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
@@ -87,12 +90,12 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             .copied()
             .find(|&name| name != "--series")
             .or((!params.is_empty()).then_some("--params"))
-            .or(interactions.then_some("--interactions"))
             .or(json.then_some("--json"));
         if let Some(name) = other {
             return Err(format!("{name} is not allowed with --merge."));
         }
         return Ok(Command::Merge {
+            interactions,
             files: merge,
             series: values.get("--series").map(PathBuf::from),
         });
@@ -675,12 +678,20 @@ mod tests {
         assert_eq!((config.search_threads, config.max_decisions), (2, 9));
         assert!(config.interactions);
         match parse(&args(&format!("--merge a --merge b --series {file}"))) {
-            Ok(Command::Merge { files, series }) => {
+            Ok(Command::Merge { files, series, .. }) => {
                 assert_eq!(files, [PathBuf::from("a"), PathBuf::from("b")]);
                 assert!(series.is_some());
             }
             other => panic!("{other:?}"),
         }
+        // Les parties attendues sont celles jouées avec `--interactions`.
+        assert!(matches!(
+            parse(&args("--merge a --interactions")),
+            Ok(Command::Merge {
+                interactions: true,
+                ..
+            })
+        ));
         for (line, expected) in [
             (
                 format!("--series {file} --traces t --trace-games 2"),

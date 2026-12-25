@@ -6,9 +6,12 @@ use std::process::ExitCode;
 use arcanum_players::arena::{self, args, merge, series};
 
 /// Issue #371 : écrit le bilan des fichiers de résultats.
-fn merge_files(files: &[PathBuf], series: Option<PathBuf>) -> ExitCode {
+fn merge_files(files: &[PathBuf], series: Option<PathBuf>, interactions: bool) -> ExitCode {
     let read = || -> Result<String, String> {
-        let expected = series.map_or(Ok(Vec::new()), |file| series::load(&file))?;
+        let mut expected = series.map_or(Ok(Vec::new()), |file| series::load(&file))?;
+        for one in &mut expected {
+            one.config.interactions = interactions;
+        }
         let mut lines = Vec::new();
         for file in files {
             let text = std::fs::read_to_string(file)
@@ -37,7 +40,11 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(args::Command::Run { configs, json }) => (configs, json),
-        Ok(args::Command::Merge { files, series }) => return merge_files(&files, series),
+        Ok(args::Command::Merge {
+            files,
+            series,
+            interactions,
+        }) => return merge_files(&files, series, interactions),
         Err(message) => {
             eprintln!("{message}\n\n{}", args::USAGE);
             return ExitCode::from(2);
