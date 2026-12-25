@@ -15,91 +15,86 @@ pub(super) enum Moment {
     DuelResult,
 }
 
+/// Le Menu, la fenêtre et les sauvegardes : à tous les moments. Hors sauvegardes, `ClientSession`
+/// les traite avant la partie.
+fn menu(command: Command) -> bool {
+    matches!(
+        command,
+        Command::Save
+            | Command::OpenLoad
+            | Command::Load(_)
+            | Command::CloseLoad
+            | Command::OpenNewGame
+            | Command::OpenAbout
+            | Command::CloseAbout
+            | Command::OpenPreferences
+            | Command::ClosePreferences
+            | Command::OpenScores
+            | Command::CloseScores
+            | Command::Quit
+            | Command::Recenter
+            | Command::ToggleFullscreen
+    )
+}
+
+/// Ce qui se consulte sur l'écran de partie, et que le résultat d'un combat remplace.
+fn board_consultation(command: Command) -> bool {
+    matches!(
+        command,
+        Command::ToggleRecruitPlace(_) | Command::CloseRecruitPlace | Command::CloseDiscard
+    )
+}
+
 impl Moment {
+    /// Une consultation nouvelle s'ajoute à `menu` ou à `board_consultation` ; ici, seulement ce
+    /// qui est propre à un moment.
     pub(super) fn allows(self, command: Command) -> bool {
+        if menu(command) {
+            return true;
+        }
         match self {
-            Moment::HandOver => matches!(
-                command,
-                Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::OpenPreferences
-                    | Command::OpenScores
-                    | Command::Quit
-                    | Command::OpenPlayerDiscard(_)
-                    | Command::CloseDiscard
-                    | Command::OpenPreviousTurn(_)
-                    | Command::ClosePreviousTurn
-                    | Command::ToggleRecruitPlace(_)
-                    | Command::CloseRecruitPlace
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
-            ),
-            Moment::AiPause => matches!(
-                command,
-                Command::EndAiPause
-                    | Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::CloseAbout
-                    | Command::OpenPreferences
-                    | Command::ClosePreferences
-                    | Command::OpenScores
-                    | Command::CloseScores
-                    | Command::Quit
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
-                    | Command::OpenOffers
-                    | Command::ToggleRecruitPlace(_)
-                    | Command::CloseRecruitPlace
-                    | Command::CloseOffers
-                    | Command::CloseDiscard
-                    | Command::OpenPlayerDiscard(_)
-                    | Command::OpenPreviousTurn(_)
-                    | Command::ClosePreviousTurn
-            ),
-            Moment::Explanation => matches!(
-                command,
-                Command::TutorialNext
-                    | Command::QuitTutorial
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenOffers
-                    | Command::ToggleRecruitPlace(_)
-                    | Command::CloseRecruitPlace
-                    | Command::CloseOffers
-                    | Command::OpenDiscard
-                    | Command::CloseDiscard
-                    | Command::ToggleCombatBoard
-                    | Command::CloseScore
-            ),
+            Moment::HandOver => {
+                board_consultation(command)
+                    || matches!(
+                        command,
+                        Command::RevealHand
+                            | Command::OpenPlayerDiscard(_)
+                            | Command::OpenPreviousTurn(_)
+                            | Command::ClosePreviousTurn
+                    )
+            }
+            Moment::AiPause => {
+                board_consultation(command)
+                    || matches!(
+                        command,
+                        Command::EndAiPause
+                            | Command::RevealHand
+                            | Command::OpenPlayerDiscard(_)
+                            | Command::OpenPreviousTurn(_)
+                            | Command::ClosePreviousTurn
+                            | Command::OpenOffers
+                            | Command::CloseOffers
+                    )
+            }
+            Moment::Explanation => {
+                board_consultation(command)
+                    || matches!(
+                        command,
+                        Command::TutorialNext
+                            | Command::QuitTutorial
+                            | Command::OpenOffers
+                            | Command::CloseOffers
+                            | Command::OpenDiscard
+                            | Command::ToggleCombatBoard
+                            | Command::CloseScore
+                    )
+            }
             Moment::DuelResult => matches!(
                 command,
                 Command::CloseDuelResult
                     | Command::ToggleCombatBoard
                     | Command::Undo
                     | Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::OpenPreferences
-                    | Command::OpenScores
-                    | Command::Quit
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
             ),
         }
     }
@@ -148,6 +143,31 @@ mod tests {
         Command::CancelChoice,
         Command::OpenAnnounce,
     ];
+
+    const WINDOW: [Command; 10] = [
+        Command::OpenNewGame,
+        Command::OpenAbout,
+        Command::CloseAbout,
+        Command::OpenPreferences,
+        Command::ClosePreferences,
+        Command::OpenScores,
+        Command::CloseScores,
+        Command::Quit,
+        Command::Recenter,
+        Command::ToggleFullscreen,
+    ];
+
+    #[test]
+    fn window_commands_are_allowed_at_every_moment() {
+        for moment in [
+            Moment::HandOver,
+            Moment::AiPause,
+            Moment::Explanation,
+            Moment::DuelResult,
+        ] {
+            assert!(WINDOW.into_iter().all(|command| moment.allows(command)));
+        }
+    }
 
     fn allowed(moment: Moment) -> Vec<Command> {
         GAME.into_iter()
