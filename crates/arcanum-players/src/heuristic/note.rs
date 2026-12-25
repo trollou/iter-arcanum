@@ -330,7 +330,7 @@ fn turns_ahead(view: &PlayerView) -> usize {
     if view.round_announced_by.is_some() {
         return 0;
     }
-    view.deck_cards.len().div_ceil(view.hand_limit.max(1))
+    view.deck_size.div_ceil(view.hand_limit.max(1))
 }
 
 /// Ce qui ne servira qu'aux tours à venir de la manche : les jetons promis par Puits de mana (C67) et les

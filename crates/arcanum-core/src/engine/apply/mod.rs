@@ -9,6 +9,7 @@ mod combat;
 mod cooperative;
 mod duel;
 mod dummy;
+mod known;
 mod mana;
 mod map;
 mod progression;
@@ -81,6 +82,8 @@ pub fn apply(mut state: GameState, event: &Event) -> GameState {
 fn apply_event(mut state: GameState, event: &Event) -> GameState {
     // Spec #197 : les fins de tour de l'assaut coopératif, et sa fin.
     cooperative_turn_events(&mut state, event);
+    // Spec #302 : les places connues de tous.
+    known::known_places(&mut state, event);
     // Aiguillage exhaustif : un nouvel événement doit être rangé dans un thème.
     match event {
         Event::CooperativeAssaultProposed { .. }

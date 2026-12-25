@@ -5,10 +5,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
-    GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario, ScenarioId,
-    SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, apply, final_score, legal_actions,
-    view,
+    Action, BasicAction, BasicColor, CardId, DeedCard, Enemy, EnemyColor, Event, FrontierReason,
+    GameConfig, GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario,
+    ScenarioId, SimNode, SimStep, Simulator, Spell, StepOutcome, TileId, TimeOfDay, apply,
+    final_score, legal_actions, view,
 };
 
 use BasicAction::*;
@@ -312,6 +312,42 @@ fn frequent_differences_change_the_fingerprint() {
     let other = place([discarded[0], discarded[2]]);
     assert!(!one.same_state(&other));
     assert_ne!(one.fingerprint(), other.fingerprint());
+}
+
+// C11 — Spec #302 : deux états qui ne diffèrent que par les places connues sont le même nœud. Le sort
+// acheté est connu sur le deck ; remis dans le même ordre par un mélange, il ne l'est plus.
+#[test]
+fn known_cards_do_not_split_duplicates() {
+    let spells = vec![CardId::new(DeedCard::Spell(Spell::ALL[0]), 1)];
+    let bought = Fortified {
+        figure: NEAR_KEEP,
+        spells: spells.clone(),
+        ..Fortified::default()
+    }
+    .state();
+    let bought = apply(
+        bought,
+        &Event::SpellBought {
+            player: SOLO,
+            card: spells[0],
+            cost: 0,
+        },
+    );
+    assert_eq!(bought.deck(SOLO)[0], spells[0]);
+    let order = bought.deck(SOLO).to_vec();
+    let mixed = apply(
+        bought.clone(),
+        &Event::DeckReshuffled {
+            player: SOLO,
+            order,
+        },
+    );
+    let draw = |state: &GameState, seed| root(state).determinize(seed).deck(SOLO)[0];
+    assert!((0..40).all(|seed| draw(&bought, seed) == spells[0]));
+    assert!((0..40).any(|seed| draw(&mixed, seed) != spells[0]));
+    let (bought, mixed) = (root(&bought), root(&mixed));
+    assert_eq!(bought.fingerprint(), mixed.fingerprint());
+    assert!(bought.same_state(&mixed));
 }
 
 // C46 — Spec #201 (D9) : les cases entrées pendant le tour, remises à 0 au tour suivant.

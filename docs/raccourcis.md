@@ -41,6 +41,7 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Échap | Fermer la fenêtre de nouvelle partie | Partie en cours, fenêtre de nouvelle partie ouverte (sans effet au lancement) | [065](specs/065-nouvelle-partie.md) |
 | O | Ouvrir ou fermer la fenêtre Offres (consultation) | Partie, hors mode choix et hors choix de carte (niveau pair, récompense, effet « gagner ») | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
 | Échap | Fermer la fenêtre Offres | Fenêtre Offres ouverte | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
+| Échap | Fermer la liste des unités recrutables d'un lieu (après les fenêtres, avant d'annuler un choix en cours) | Liste ouverte par une pastille de recrutement du plateau | [#355](specs/issue-355-unites-recrutables.md) |
 | Échap | Annuler le choix de la carte d'un effet « gagner » (Entraînement, Don pour la magie renforcé, Livre de sagesse) | Fenêtre de choix d'un effet « gagner » ouverte | [#20](specs/issue-20-obtention-des-cartes.md) |
 | D | Ouvrir ou fermer la fenêtre de la défausse | Partie, hors mode choix, défausse non vide | [073](specs/073-panneaux.md) |
 | Échap | Fermer la fenêtre de la défausse (avant la fenêtre Offres) | Fenêtre de la défausse ouverte | [073](specs/073-panneaux.md) |
@@ -49,6 +50,7 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Entrée | Prendre la tactique encadrée | Fenêtre du choix de la tactique ouverte, une tactique encadrée | [060](specs/060-tactiques.md) |
 | Échap | Annuler le choix des dés d'Appel du mana ou des cartes de Méditation nocturne | Partie, en mode choix des dés ou des cartes d'une tactique | [060](specs/060-tactiques.md) |
 | I | Interagir avec les habitants | Partie, quand le bouton est actif, hors mode choix | [040](specs/040-interaction-et-reputation.md) |
+| Échap | Quitter le menu du site (recrutement, soins, achats), comme le bouton bulle : l'interaction est reprise si rien n'y a été fait, sinon le menu se replie ; sans effet sur un menu déjà replié | Partie, menu du site ouvert, hors mode choix, après les fenêtres ouvertes par-dessus | [075](specs/075-plateau-isometrique.md), issue #367 |
 | 1, 2, 3 | Prendre le 1er, le 2e, le 3e artefact tiré (trois pour deux artefacts gagnés aux ruines, spec 045) | Choix d'artefact en attente (avant celui d'une action avancée) | [041](specs/041-villages-et-monasteres.md), [045](specs/045-ruines.md) |
 | Échap | Annuler l'incendie du monastère | Partie, en confirmation de l'incendie | [041](specs/041-villages-et-monasteres.md) |
 | 1, 2, 3 | Prendre le 1er, 2e, 3e sort de l'offre | Choix du sort de la récompense (après celui d'un artefact, avant celui d'une action avancée) | [043](specs/043-sites-fortifies.md) |

@@ -166,6 +166,9 @@ pub struct BoardInput<'a> {
     /// Boutons d'action à poser sur leur case (spec 075, C24) ; vides hors partie et en mode fin
     /// du tour (C33).
     pub actions: &'a [BoardActionButton],
+    /// Spec #355 : les lieux de recrutement, et celui dont la liste est ouverte.
+    pub recruit_places: &'a [crate::RecruitPlace],
+    pub recruit_open: Option<Hex>,
     /// Case du menu du site ou d'une confirmation, à côté de laquelle ils s'ouvrent (spec 075,
     /// C30, C31).
     pub site_anchor: Option<Hex>,
@@ -460,11 +463,54 @@ pub struct BoardScreen {
     pub click: Option<Command>,
     /// Boutons d'action posés sur leur case, de taille fixe (spec 075, C24 à C29).
     pub actions: Vec<BoardAction>,
+    /// Spec #355 : pastilles des lieux de recrutement.
+    pub recruit_marks: Vec<RecruitMark>,
+    /// Spec #355 : coin haut gauche de la liste ouverte.
+    pub recruit_anchor: Option<Pos2>,
     /// Coin haut gauche du menu du site ou de la confirmation, à côté de sa case (C30, C31).
     pub site_anchor: Option<Pos2>,
     /// Arrivées d'un déplacement par effet, mises en évidence comme les cases atteignables (spec
     /// 057, issue privée 257).
     pub destination_marks: Vec<Hovered>,
+}
+
+/// Spec #355 : la pastille d'un lieu de recrutement, icône puis nombre d'unités.
+#[derive(Clone, Debug, PartialEq)]
+pub struct RecruitMark {
+    pub hex: Hex,
+    pub rect: Rect,
+    pub count: usize,
+    pub open: bool,
+}
+
+/// En bas à gauche de la case, sous le drapeau : ni le site, ni la figurine du joueur (à droite),
+/// ni la pastille de coût (en bas à droite) n'y sont.
+const RECRUIT_MARK: Vec2 = vec2(-0.36, 0.5);
+
+fn recruit_marks(input: &BoardInput<'_>) -> Vec<RecruitMark> {
+    let BoardInput { camera, area, .. } = *input;
+    // Suit le zoom, entre une taille encore cliquable et celle des boutons d'action.
+    let height = (camera.zoom * 0.42).clamp(15.0, 26.0);
+    input
+        .recruit_places
+        .iter()
+        .map(|place| RecruitMark {
+            hex: place.hex,
+            rect: Rect::from_center_size(
+                camera.to_screen(area, hex_center(place.hex) + RECRUIT_MARK),
+                vec2(height * 1.75, height),
+            ),
+            count: place.units.len(),
+            open: input.recruit_open == Some(place.hex),
+        })
+        .filter(|mark| area.width() > 0.0 && mark.rect.intersects(area))
+        .collect()
+}
+
+/// C9 : « Cliquez pour les voir » disparaît quand la liste du lieu est ouverte.
+fn recruit_tooltip(place: &crate::RecruitPlace, open: Option<Hex>) -> Vec<String> {
+    let lines = if open == Some(place.hex) { 1 } else { 2 };
+    place.tooltip.iter().take(lines).cloned().collect()
 }
 
 /// Diamètre d'un bouton d'action du plateau, en points, quel que soit le zoom (spec 075, C28).
@@ -842,6 +888,36 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
     let slabs = slabs(input, &hexes);
     // Spec 075, C27 : un bouton d'action passe avant la case qu'il recouvre, clic et infobulle.
     let actions = place_actions(input);
+    let recruit_marks = recruit_marks(input);
+    // Spec #355, C9, C10 : la pastille passe avant sa case, et sous un bouton d'action.
+    let mark_place = input
+        .cursor
+        .and_then(|cursor| recruit_marks.iter().find(|mark| mark.rect.contains(cursor)))
+        .and_then(|mark| {
+            input
+                .recruit_places
+                .iter()
+                .find(|place| place.hex == mark.hex)
+        });
+    let (hovered, hover_lines, hover_alert, route, route_assault, click) = match mark_place {
+        Some(place) => (
+            None,
+            recruit_tooltip(place, input.recruit_open),
+            None,
+            vec![],
+            false,
+            // C11 : sans unité, la pastille prend le clic sans rien faire.
+            (!place.units.is_empty()).then_some(Command::ToggleRecruitPlace(place.hex)),
+        ),
+        None => (
+            hovered,
+            hover_lines,
+            hover_alert,
+            route,
+            route_assault,
+            click,
+        ),
+    };
     let (hovered, hover_lines, hover_alert, route, route_assault, click) =
         match input.cursor.and_then(|cursor| {
             actions
@@ -886,6 +962,8 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         click,
         actions,
         site_anchor: input.site_anchor.map(|hex| site_anchor(input, hex)),
+        recruit_marks,
+        recruit_anchor: input.recruit_open.map(|hex| site_anchor(input, hex)),
         destination_marks,
     }
 }

@@ -34,6 +34,12 @@
   },
   "board": {
     "recenter": "Recentrer le plateau",
+    "recruit": {
+      "title": "Recrutement : {site}",
+      "count": "Unités de l'offre recrutables ici : {count}",
+      "click": "Cliquez pour les voir",
+      "none": "Aucune unité de l'offre ne se recrute ici"
+    },
     "hover": {
       "hero": "Votre héros",
       "forbidden": "Au-delà de la côte : aucune tuile ne peut être posée ici",
