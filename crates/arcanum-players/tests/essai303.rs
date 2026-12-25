@@ -25,7 +25,11 @@ fn seat(name: &str) -> SeatSpec {
                     let mut normal = AiParams::embedded(AiLevel::Normal).unwrap();
                     normal.note.opponents = var("OPP", normal.note.opponents);
                     normal.planner.max_nodes = var("NOEUDS", normal.planner.max_nodes);
-                    Box::new(SearchPlayer::new(seed, normal, params.clone(), cores))
+                    Box::new(Chrono {
+                        inner: Box::new(SearchPlayer::new(seed, normal, params.clone(), cores)),
+                        turn: 0,
+                        spent: 0.0,
+                    })
                 }),
             }
         }
@@ -128,4 +132,66 @@ fn essai() {
         );
     }
     let _ = Mutex::new(());
+}
+
+/// Cumule la réflexion d'un tour entier (A5) et l'écrit dans le fichier TOURS.
+struct Chrono {
+    inner: Box<SearchPlayer>,
+    turn: u32,
+    spent: f64,
+}
+impl Chrono {
+    fn flush(&mut self) {
+        if let Ok(file) = std::env::var("TOURS") {
+            use std::io::Write;
+            if self.spent > 0.0 {
+                std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(true)
+                    .open(file)
+                    .unwrap()
+                    .write_all(
+                        format!(
+                            "{} {} {:.3}\n",
+                            var("NOM", "?".to_string()),
+                            self.turn,
+                            self.spent
+                        )
+                        .as_bytes(),
+                    )
+                    .unwrap();
+            }
+        }
+        self.spent = 0.0;
+    }
+}
+impl Drop for Chrono {
+    fn drop(&mut self) {
+        self.flush();
+    }
+}
+impl arcanum_core::Player for Chrono {
+    fn request(&mut self, v: &arcanum_core::PlayerView, l: &[arcanum_core::Action]) {
+        self.inner.request(v, l);
+    }
+    fn poll(&mut self) -> Option<usize> {
+        self.inner.poll()
+    }
+    fn simulates(&self) -> bool {
+        true
+    }
+    fn request_with_simulator(
+        &mut self,
+        v: &arcanum_core::PlayerView,
+        l: &[arcanum_core::Action],
+        s: arcanum_core::Simulator,
+    ) {
+        if v.turn != self.turn {
+            self.flush();
+            self.turn = v.turn;
+        }
+        let start = std::time::Instant::now();
+        self.inner.request_with_simulator(v, l, s);
+        self.spent += start.elapsed().as_secs_f64();
+    }
 }

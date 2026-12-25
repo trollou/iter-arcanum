@@ -1,9 +1,8 @@
-d-normal blitz mesures/d_h3n20.ron normal 5000 5059
-g-normal blitz mesures/g_h3r48n20.ron normal 5000 5059
-gopp-normal blitz mesures/g_h3r48n20.ron normal 5000 5059 OPP=-1.0
-f-normal blitz mesures/f_h2r48.ron normal 5000 5059
-h5-normal blitz mesures/h5r48n20.ron normal 5000 5059
-m-normal blitz mesures/m_h3r48n150.ron normal 5000 5059
-x-normal blitz mesures/x_h3r160.ron normal 5000 5059
-x-solo solo mesures/x_h3r160.ron normal 1000 1059
-h5-solo solo mesures/h5r48n20.ron normal 1000 1059
+d0-normal blitz mesures/d0.ron normal 5000 5059
+g0-normal blitz mesures/g0.ron normal 5000 5059
+m1-normal blitz mesures/m1.ron normal 5000 5059
+n400-normal blitz mesures/n400.ron normal 5000 5059
+m1r128-normal blitz mesures/m1r128.ron normal 5000 5049
+m1h5-normal blitz mesures/m1h5.ron normal 5000 5049
+m1wide-normal blitz mesures/m1wide.ron normal 5000 5049
+m1-solo solo mesures/m1.ron normal 1000 1059
