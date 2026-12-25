@@ -2088,6 +2088,8 @@ fn tactic_effect_rules() {
     announced.round_announced_by = Some(SOLO);
     let mut empty = seen.clone();
     empty.deck_cards.clear();
+    // Spec #302 (C8) : les cartes sous Provisions sont dans `deck_cards`, pas dans `deck_size`.
+    empty.deck_size = 0;
     for view in [&announced, &empty] {
         assert_eq!(
             ruled_among(view, &legal),

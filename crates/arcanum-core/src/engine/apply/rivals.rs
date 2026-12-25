@@ -113,7 +113,10 @@ fn apply_wound_given(
         return;
     };
     p.wounds_given = p.wounds_given.saturating_add(1);
-    p.hand.push(CardId::new(DeedCard::Wound, p.wounds_given));
+    let wound = CardId::new(DeedCard::Wound, p.wounds_given);
+    p.hand.push(wound);
+    // Spec #302 : posée devant tous, sa place est connue.
+    p.known_cards.insert(wound);
     p.wounds_received_hand += 1;
     if let Some(combat) = p.combat.as_mut().filter(|combat| !combat.ended) {
         combat.wounds_to_hand += 1;
