@@ -68,8 +68,8 @@ Fin de PR A : `scripts/verifier.sh` vert, PR ouverte, CI (si quota revenu) ou ac
 
 - **Blessure dans `DeedCard`** (A1) : le choix fait en A1 se propage partout ; à trancher avant d'écrire A2.
 - **Nombre d'actions légales** : un `DeclareAttack` par sous-ensemble d'ennemis ciblables (au plus 2^n − 1). Avec des ennemis
-  errants seuls, n ≤ 3 en pratique ; une cité a au plus 5 défenseurs (31 déclarations), sans gêne : le découpage attend la
-  spec du premier joueur automatique, avec la fin du tour (Mathieu, 2026-11-13, issue #3).
+  errants seuls, n ≤ 3 en pratique ; une cité a au plus 5 défenseurs (31 déclarations), sans gêne : le découpage est
+  abandonné, comme celui de la fin du tour (Mathieu, 2026-12-25, issue #3).
 - **Historique par ennemi** (B2) : il se déduit des événements du combat ; si le journal filtré ne suffit pas, l'état du combat
   gardera la liste des attaques et parades résolues (donnée de plus, à signaler dans la PR).
 - **Parcours J2** : il ne provoque pas d'ennemi ; aucun changement attendu. S'il en provoquait un, ajuster le trajet scripté et le
