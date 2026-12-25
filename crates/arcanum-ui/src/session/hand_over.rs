@@ -5,9 +5,8 @@ use super::consultation::Moment;
 use super::*;
 
 impl GameSession {
-    /// Spec #192 (C17, D5, L6) : pendant le bandeau de passage, seuls « Voir ma main » et le Menu
-    /// agissent (sauvegarder, charger, nouvelle partie, quitter, préférences, plateau), et, issue
-    /// #322, les fenêtres de défausse et de tour précédent des autres joueurs, publiques.
+    /// Spec #192 (C17, D5, L6) : pendant le bandeau de passage, seules les commandes de
+    /// `Moment::HandOver` agissent.
     pub(super) fn blocked_by_hand_over(&self, command: Command) -> bool {
         self.hand_over().is_some() && !Moment::HandOver.allows(command)
     }

@@ -41,7 +41,12 @@ fn menu(command: Command) -> bool {
 fn board_consultation(command: Command) -> bool {
     matches!(
         command,
-        Command::ToggleRecruitPlace(_) | Command::CloseRecruitPlace | Command::CloseDiscard
+        Command::ToggleRecruitPlace(_)
+            | Command::CloseRecruitPlace
+            | Command::OpenDiscard
+            | Command::CloseDiscard
+            | Command::OpenOffers
+            | Command::CloseOffers
     )
 }
 
@@ -61,6 +66,7 @@ impl Moment {
                             | Command::OpenPlayerDiscard(_)
                             | Command::OpenPreviousTurn(_)
                             | Command::ClosePreviousTurn
+                            | Command::OpenDummyDiscard
                     )
             }
             Moment::AiPause => {
@@ -72,8 +78,7 @@ impl Moment {
                             | Command::OpenPlayerDiscard(_)
                             | Command::OpenPreviousTurn(_)
                             | Command::ClosePreviousTurn
-                            | Command::OpenOffers
-                            | Command::CloseOffers
+                            | Command::OpenDummyDiscard
                     )
             }
             Moment::Explanation => {
@@ -82,9 +87,6 @@ impl Moment {
                         command,
                         Command::TutorialNext
                             | Command::QuitTutorial
-                            | Command::OpenOffers
-                            | Command::CloseOffers
-                            | Command::OpenDiscard
                             | Command::ToggleCombatBoard
                             | Command::CloseScore
                     )
@@ -175,7 +177,7 @@ mod tests {
             .collect()
     }
 
-    // Spec #192, C17 ; spec #355, C20.
+    // Spec #192, C17 ; spec #355, C20 ; issue #386.
     #[test]
     fn hand_over_allows() {
         assert_eq!(
@@ -191,12 +193,16 @@ mod tests {
                 Command::OpenPlayerDiscard(OTHER),
                 Command::OpenPreviousTurn(OTHER),
                 Command::ClosePreviousTurn,
+                Command::OpenOffers,
+                Command::CloseOffers,
+                Command::OpenDiscard,
+                Command::OpenDummyDiscard,
                 Command::RevealHand,
             ]
         );
     }
 
-    // Spec #313, C10.
+    // Spec #313, C10 ; issue #386.
     #[test]
     fn ai_pause_allows() {
         assert_eq!(
@@ -214,6 +220,8 @@ mod tests {
                 Command::ClosePreviousTurn,
                 Command::OpenOffers,
                 Command::CloseOffers,
+                Command::OpenDiscard,
+                Command::OpenDummyDiscard,
                 Command::RevealHand,
                 Command::EndAiPause,
             ]

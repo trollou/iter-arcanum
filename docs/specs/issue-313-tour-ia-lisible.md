@@ -157,7 +157,8 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
   (`pause_after_each_ai_turn`). Un tour de plus de l'ordinateur (Au bon moment, The Right Moment, spec 060) est suivi
   d'une pause comme un autre.
 - **C10** — **Ce qui agit pendant la pause** : comme pendant une décision de l'ordinateur (spec #200 C21) : la caméra,
-  le Menu, la fenêtre Offres, et les boutons des encarts (défausse, tour précédent, C11, C12) ; aucune commande de jeu
+  le Menu, la fenêtre Offres, les boutons des encarts (défausse, joueur fantôme compris, tour précédent, C11, C12)
+  et sa propre défausse (touche D ; O ouvre aussi les Offres, issue #386) ; aucune commande de jeu
   de Léa, aucune fenêtre de choix (tactiques, récompenses) ne s'ouvre ; « Accélérer » n'est pas proposé ; Ctrl+Z ne
   reprend rien (spec #200 C23) (`pause_blocks_game_commands`).
 - **C11** — **Fin de manche et fin de partie** : quand le tour de l'ordinateur est le dernier de la manche, la pause
