@@ -15,8 +15,8 @@ use jiff::ZonedDateTime;
 
 use crate::new_game::{
     MAX_PLAYERS, NAME_MAX_CHARS, PlayerEntry, SEED_MAX_CHARS, active_players, count_allowed,
-    dummy_hero, first_free_hero, form_config, form_of, hero_taken_by, selected_player,
-    several_only, tutorial_applies,
+    dummy_hero, first_free_hero, form_config, form_of, selected_player, several_only,
+    tutorial_applies,
 };
 use crate::screen::ScoresBrowser;
 use crate::{
@@ -748,14 +748,7 @@ impl ClientSession {
         };
         match command {
             Command::ChooseHero(hero) => {
-                // Spec #192 (L2) : le héros d'un autre joueur ne se donne pas.
-                let selected = selected_player(form);
-                if hero_taken_by(form, hero, selected).is_some() {
-                    return;
-                }
-                if let Some(player) = form.players.get_mut(selected) {
-                    player.hero = hero;
-                }
+                choose_hero(form, hero);
                 // Spec 061, C41 : le héros du fantôme n'est jamais celui du joueur.
                 form.dummy_hero = dummy_hero(form);
             }
@@ -805,13 +798,8 @@ impl ClientSession {
             }
             NewGameStep::Hero => {
                 let index = Hero::ALL.iter().position(|h| *h == form.hero());
-                let selected = selected_player(form);
-                // Spec #192 (L2) : le héros d'un autre joueur ne se coche pas.
-                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i))
-                    && hero_taken_by(form, hero, selected).is_none()
-                    && let Some(player) = form.players.get_mut(selected)
-                {
-                    player.hero = hero;
+                if let Some(&hero) = neighbour(index).and_then(|i| Hero::ALL.get(i)) {
+                    choose_hero(form, hero);
                 }
             }
             NewGameStep::Players | NewGameStep::Options => {}
@@ -985,6 +973,20 @@ fn choose_scenario(form: &mut NewGameForm, scenario: ScenarioId) {
     // Spec #198 (C33) : une coopération à 4 passe à 3.
     if !count_allowed(form, form.players.len()) && form.players.len() > 3 {
         set_player_count(form, 3);
+    }
+}
+
+/// Spec #192 (L2, issue #364) : donne `hero` au joueur sélectionné ; s'il est à un autre, les deux
+/// joueurs échangent leurs héros. Cherche aussi dans les lignes mises de côté par un scénario solo
+/// (L1), pour qu'elles ne reviennent pas avec un héros en double.
+fn choose_hero(form: &mut NewGameForm, hero: Hero) {
+    let selected = selected_player(form);
+    let previous = form.hero();
+    if let Some(other) = form.players.iter_mut().find(|player| player.hero == hero) {
+        other.hero = previous;
+    }
+    if let Some(player) = form.players.get_mut(selected) {
+        player.hero = hero;
     }
 }
 

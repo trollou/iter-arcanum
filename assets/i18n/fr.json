@@ -1577,7 +1577,7 @@
     "cooperative_only": "Ce scénario se joue à 2 ou 3 joueurs.",
     "recap_players": "{scenario} · {count} joueurs",
     "recap_players_cooperative": "{scenario} · {count} joueurs · assaut coopératif",
-    "hero_taken": "Pris par {name}",
+    "hero_swap": "Échanger avec {name}",
     "player_chip": "{n} {name} : {hero}",
     "seat_human": "Humain",
     "seat_ai": "Ordinateur",
