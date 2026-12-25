@@ -8,12 +8,14 @@ use arcanum_core::{
     Action, AiLevel, Event, GameRunner, GameState, Hero, Player, PlayerId, PlayerView, ScenarioId,
     Seat, StepOutcome, final_score, final_standings,
 };
-use arcanum_players::ai_player;
 use arcanum_players::arena::{
-    self, ArenaConfig, ArenaReport, GameOutcome, SeatSpec, TraceConfig, TraceGames,
-    check_legal_actions, check_replay, game_config, replay_command, summary,
+    self, ArenaConfig, ArenaReport, GameOutcome, SearchSeatParams, SeatSpec, TraceConfig,
+    TraceGames, check_legal_actions, check_replay, game_config, merge, replay_command, series,
+    summary,
 };
 use arcanum_players::grouping::group_actions;
+use arcanum_players::search::SearchParams;
+use arcanum_players::{ai_player, search_player};
 
 fn random(n: usize) -> Vec<SeatSpec> {
     vec![SeatSpec::Level(AiLevel::Random); n]
@@ -1279,4 +1281,263 @@ fn heuristic_plays_every_seat_of_every_scenario() {
             report.anomalies
         );
     }
+}
+
+/// Un dossier de test neuf, propre à `name`.
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("arene-371-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).expect("dossier");
+    dir
+}
+
+// Issue #371 : un siège Difficile joue avec les paramètres lus par `--params`, comme le joueur
+// construit avec eux.
+#[test]
+fn search_seat_plays_with_the_given_params() {
+    let dir = scratch("search-params");
+    let mut params = SearchParams::embedded(AiLevel::Hard).expect("Difficile");
+    params.rollouts = 4;
+    params.rollouts_per_turn = 4;
+    params.horizon = 1;
+    let config = ArenaConfig {
+        max_decisions: 30,
+        search_params: vec![Some(SearchSeatParams {
+            path: dir.join("hard.ron"),
+            params: params.clone(),
+        })],
+        traces: Some(TraceConfig {
+            dir: dir.clone(),
+            games: TraceGames::All,
+        }),
+        ..ArenaConfig::new(
+            ScenarioId::SoloConquest,
+            vec![SeatSpec::Level(AiLevel::Hard)],
+        )
+    };
+    let report = arena::run(&config);
+    let trace = std::fs::read_to_string(dir.join("game-0-seed-1.jsonl")).expect("trace");
+    let chosen: Vec<u64> = trace
+        .lines()
+        .map(|line| serde_json::from_str::<serde_json::Value>(line).expect("JSON"))
+        .filter(|line| line["type"] == "decision")
+        .map(|line| line["chosen"].as_u64().expect("choix"))
+        .collect();
+    let game = game_config(&config, 0);
+    let Seat::Ai(ai) = game.seats[0] else {
+        panic!("siège automatique");
+    };
+    let mut runner = GameRunner::new(game, vec![search_player(&ai, 0, params, 1)]);
+    while runner.decision_log().len() < chosen.len() {
+        runner.step().expect("partie jouable");
+    }
+    let played: Vec<u64> = runner
+        .decision_log()
+        .entries()
+        .iter()
+        .map(|record| record.chosen as u64)
+        .collect();
+    assert_eq!(chosen, played);
+    assert_eq!(
+        report.config.params[0].as_deref(),
+        dir.join("hard.ron").to_str()
+    );
+    let command = replay_command(&config, 0);
+    assert!(command.contains("--params 1="), "{command}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Issue #371 : l'attente d'un tour est la somme des décisions du siège pendant ce tour ; en
+// coopération, les tours de deux sièges ne s'additionnent pas.
+#[test]
+fn waits_are_summed_by_turn_and_seat() {
+    let slow = || custom("slow", |seed| Box::new(Slow(random_player(seed))));
+    let config = ArenaConfig {
+        seed: 4,
+        max_decisions: 80,
+        ..ArenaConfig::new(ScenarioId::BlitzCooperation, vec![slow(), slow()])
+    };
+    let report = arena::run(&config);
+    let game = game_config(&config, 0);
+    let players = game
+        .seats
+        .iter()
+        .map(|seat| match seat {
+            Seat::Ai(ai) => ai_player(ai, 0) as Box<dyn Player>,
+            Seat::Human => panic!("sièges automatiques"),
+        })
+        .collect();
+    let mut runner = GameRunner::new(game, players);
+    while runner.decision_log().len() < 80 {
+        runner.step().expect("partie jouable");
+    }
+    for (index, seat) in report.games[0].seats.iter().enumerate() {
+        let player = PlayerId(u8::try_from(index).expect("siège"));
+        // Les décisions de chacun de ses tours, d'après une partie rejouée à part.
+        let mut turns = std::collections::BTreeMap::new();
+        for record in runner.decision_log().entries() {
+            if record.player == player && record.view.current_player == Some(player) {
+                *turns
+                    .entry((record.view.round, record.view.turn))
+                    .or_insert(0u64) += 1;
+            }
+        }
+        assert!(turns.len() > 1, "{turns:?}");
+        assert_eq!(seat.turn_waits_us.len(), turns.len());
+        for (wait, decisions) in seat.turn_waits_us.iter().zip(turns.values()) {
+            assert!(*wait >= 5_000 * decisions);
+        }
+        assert!(seat.turn_waits_us.iter().sum::<u64>() <= seat.thinking_us);
+        let worst = *seat.turn_waits_us.iter().max().expect("tours");
+        assert_eq!(seat.max_turn_wait_us, worst);
+        let stats = &report.seats[index];
+        assert_eq!(stats.max_turn_wait_us, worst);
+        assert_eq!(stats.turn_wait_p99_us, Some(worst));
+        assert_eq!(stats.worst_turn_seed, Some(4));
+        let mean = seat.turn_waits_us.iter().sum::<u64>() as f64 / turns.len() as f64;
+        assert_eq!(stats.mean_turn_wait_us, Some(mean));
+    }
+    let text = summary(&report);
+    assert!(text.contains("wait per turn"), "{text}");
+    assert!(text.contains("(seed 4)"), "{text}");
+    let bare = report.without_timings();
+    assert_eq!(bare.seats[0].max_turn_wait_us, 0);
+    assert_eq!(bare.seats[0].worst_turn_seed, None);
+}
+
+// Issue #371 : la ligne d'une partie est écrite dès qu'elle finit, et les séries s'ajoutent au
+// même fichier.
+#[test]
+fn results_are_written_as_each_game_ends() {
+    let dir = scratch("results");
+    let file = dir.join("results.jsonl");
+    let seen = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let (counted, read) = (Arc::clone(&seen), file.clone());
+    let watcher = custom("watcher", move |seed| {
+        let lines = std::fs::read_to_string(&read).map_or(0, |text| text.lines().count());
+        counted.lock().expect("compte").push(lines);
+        random_player(seed)
+    });
+    let config = ArenaConfig {
+        games: 3,
+        results: Some(file.clone()),
+        series: Some("watch".to_string()),
+        ..ArenaConfig::new(ScenarioId::FirstReconnaissance, vec![watcher])
+    };
+    arena::run(&config);
+    assert_eq!(*seen.lock().expect("compte"), [0, 1, 2]);
+    arena::run(&ArenaConfig {
+        games: 1,
+        seed: 9,
+        ..config
+    });
+    let lines: Vec<serde_json::Value> = std::fs::read_to_string(&file)
+        .expect("résultats")
+        .lines()
+        .map(|line| serde_json::from_str(line).expect("JSON"))
+        .collect();
+    assert_eq!(lines.len(), 4);
+    assert_eq!(lines[3]["series"], "watch");
+    assert_eq!(lines[3]["scenario"], "first-reconnaissance");
+    assert_eq!(lines[3]["players"][0], "watcher");
+    assert_eq!(lines[3]["seed"], 9);
+    assert_eq!(lines[3]["outcome"], "Finished");
+    assert!(lines[3]["seats"][0]["fame"].is_u64());
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+// Issue #371 : chaque ligne donne une série, avec son nom, ses sièges et ses graines.
+#[test]
+fn series_file_is_read() {
+    let text = "# duels\n\nduel blitz-conquest hard,normal 7000..7009 30\n\
+                solo solo-conquest expert 1..2\n";
+    let read = series::parse(text).expect("fichier");
+    assert_eq!(read.len(), 2);
+    assert_eq!(
+        (read[0].name.as_str(), read[0].seconds_per_game),
+        ("duel", 30)
+    );
+    assert_eq!((read[0].config.seed, read[0].config.games), (7000, 10));
+    assert_eq!(read[0].config.scenario, ScenarioId::BlitzConquest);
+    assert_eq!(read[1].seconds_per_game, 1);
+    assert_eq!(read[1].config.seats.len(), 1);
+    for (line, expected) in [
+        ("a solo-conquest normal", "line 1"),
+        ("a solo-conquest normal 5..1", "seeds"),
+        ("a nowhere normal 1..2", "nowhere"),
+        ("a solo-conquest normal=missing.ron 1..2", "missing.ron"),
+        ("a solo-conquest normal 1..2 fast", "seconds"),
+    ] {
+        let error = series::parse(line).expect_err(line);
+        assert!(error.contains(expected), "{line} : {error}");
+        assert!(error.contains("line 1"), "{line} : {error}");
+    }
+}
+
+// Issue #371 : les lots couvrent chaque partie une fois, avec des durées voisines.
+#[test]
+fn batches_cover_every_game_and_balance_time() {
+    let text = "long solo-conquest normal 1..2 10\nshort solo-conquest normal 1..20 1\n";
+    let read = series::parse(text).expect("fichier");
+    let batches: Vec<Vec<ArenaConfig>> = (1..=2).map(|i| series::batch(&read, i, 2)).collect();
+    let mut games = Vec::new();
+    for batch in &batches {
+        let mut seconds = 0;
+        for config in batch {
+            let name = config.series.clone().expect("série");
+            seconds += if name == "long" { 10 } else { 1 };
+            assert_eq!(config.games, 1);
+            games.push((name, config.seed));
+        }
+        assert_eq!(seconds, 20);
+    }
+    games.sort();
+    games.dedup();
+    assert_eq!(games.len(), 22);
+}
+
+// Issue #371 : le bilan réunit les lots par série et par joueur, quel que soit son siège, et dit
+// les parties manquantes.
+#[test]
+fn merge_groups_results_by_series_and_player() {
+    let line = |seed: u64, players: [&str; 2], fames: [u32; 2], won: usize| {
+        serde_json::json!({
+            "series": "duel", "scenario": "blitz-conquest", "players": players, "seed": seed,
+            "outcome": "Finished",
+            "seats": [
+                {"fame": fames[0], "score": fames[0], "won": won == 0, "cities_conquered": 1},
+                {"fame": fames[1], "score": fames[1], "won": won == 1, "cities_conquered": 0},
+            ],
+        })
+        .to_string()
+    };
+    let lines = vec![
+        line(1, ["hard", "normal"], [30, 10], 0),
+        line(1, ["normal", "hard"], [20, 40], 1),
+        // La même partie rejouée ne compte qu'une fois.
+        line(1, ["normal", "hard"], [20, 40], 1),
+        "{\"series\": \"du".to_string(),
+    ];
+    let expected =
+        series::parse("duel blitz-conquest hard,normal 1..2\nduel blitz-conquest normal,hard 1..2\n\
+         lost solo-conquest normal 1..3\n")
+            .expect("séries");
+    let text = merge::merge(&lines, &expected);
+    let row = |series: &str, player: &str| {
+        text.lines()
+            .find(|line| line.starts_with(&format!("| {series} | {player} |")))
+            .unwrap_or_else(|| panic!("{series} {player} : {text}"))
+            .to_string()
+    };
+    assert_eq!(
+        row("duel", "hard"),
+        "| duel | hard | 2 | 100 % ± 0 | 35.0 ± 5.0 | 35.0 ± 5.0 | 50 % |"
+    );
+    assert_eq!(
+        row("duel", "normal"),
+        "| duel | normal | 2 | 0 % ± 0 | 15.0 ± 5.0 | 15.0 ± 5.0 | 50 % |"
+    );
+    assert!(text.contains("duel: 2 of 4 games"), "{text}");
+    assert!(text.contains("lost: 0 of 3 games"), "{text}");
+    assert!(text.contains("1 unreadable line"), "{text}");
 }

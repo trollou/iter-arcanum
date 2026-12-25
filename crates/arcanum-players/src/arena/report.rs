@@ -44,6 +44,10 @@ pub struct SeatResult {
     pub idle_adventure_turns: u32,
     /// Issue #333 : cités dont il est devenu le Seigneur.
     pub cities_conquered: u32,
+    /// Issue #371 : la plus longue attente d'un de ses tours, et l'attente de chacun.
+    pub max_turn_wait_us: u64,
+    #[serde(skip)]
+    pub turn_waits_us: Vec<u64>,
     /// Le temps de réflexion de chaque décision, pour le centile de la série ; hors du rapport
     /// JSON (une ligne par décision serait trop longue : la trace les porte déjà).
     #[serde(skip)]
@@ -92,6 +96,11 @@ pub struct SeatStats {
     pub fight_win_rate: Option<f64>,
     pub idle_adventure_rate: Option<f64>,
     pub mean_cities_conquered: Option<f64>,
+    /// Issue #371 : attente d'un de ses tours (moyenne, 99e centile, pire) et la graine du pire.
+    pub mean_turn_wait_us: Option<f64>,
+    pub turn_wait_p99_us: Option<u64>,
+    pub max_turn_wait_us: u64,
+    pub worst_turn_seed: Option<u64>,
 }
 
 /// Une partie anormale et la commande qui la rejoue seule (C10).
@@ -114,6 +123,8 @@ pub struct ConfigSummary {
     pub max_decisions: usize,
     /// Spec #201 : le fichier de paramètres de chaque siège (`--params`), ou `null`.
     pub params: Vec<Option<String>>,
+    /// Issue #371 : les fils d'une recherche, qui changent l'attente mais pas les coups.
+    pub search_threads: usize,
     /// Spec #206 : avec les compétences et sorts contre les autres joueurs.
     pub interactions: bool,
 }
@@ -254,6 +265,10 @@ pub(super) fn build_report(
                 fight_win_rate: ratio(|r| r.fights_won, |r| r.fights_started),
                 idle_adventure_rate: ratio(|r| r.idle_adventure_turns, |r| r.turns),
                 mean_cities_conquered: count_mean(|r| r.cities_conquered),
+                mean_turn_wait_us: None,
+                turn_wait_p99_us: None,
+                max_turn_wait_us: 0,
+                worst_turn_seed: None,
             }
         })
         .collect();
@@ -282,6 +297,7 @@ pub(super) fn build_report(
             seed: config.seed,
             max_decisions: config.max_decisions,
             interactions: config.interactions,
+            search_threads: config.search_threads,
             params: (0..config.seats.len())
                 .map(|index| {
                     config

@@ -69,6 +69,8 @@ pub enum SearchParamsError {
     Policy(AiParamsError),
     #[error("invalid RON: {0}")]
     Ron(String),
+    #[error("cannot read the file: {0}")]
+    Read(String),
 }
 
 impl SearchParams {
@@ -78,6 +80,13 @@ impl SearchParams {
             ron::from_str(text).map_err(|error| SearchParamsError::Ron(error.to_string()))?;
         params.validate()?;
         Ok(params)
+    }
+
+    /// Lit et valide un fichier de paramètres.
+    pub fn load(path: &std::path::Path) -> Result<SearchParams, SearchParamsError> {
+        let text = std::fs::read_to_string(path)
+            .map_err(|error| SearchParamsError::Read(error.to_string()))?;
+        SearchParams::from_ron(&text)
     }
 
     /// Les paramètres embarqués d'un niveau ; `None` pour un niveau qui ne cherche pas.

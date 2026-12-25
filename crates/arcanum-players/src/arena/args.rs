@@ -20,6 +20,11 @@ pub enum Command {
         configs: Vec<ArenaConfig>,
         json: bool,
     },
+    /// Issue #371 : réunit les résultats de plusieurs lots.
+    Merge {
+        files: Vec<PathBuf>,
+        series: Option<PathBuf>,
+    },
 }
 
 /// L'usage de `arena`.
@@ -456,10 +461,126 @@ mod tests {
         assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Hard)));
         assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Expert)));
         assert_eq!(run("--scenario all --level hard").0.len(), 16);
-        let refused = parse(&args(
-            "--scenario solo-conquest --seats hard --params 1=x.ron",
+    }
+
+    // Issue #371 : `--params` accepte aussi un siège Difficile ou Expert (remplace le refus de la
+    // limite L3 de la spec #303).
+    #[test]
+    fn search_params_are_read() {
+        let dir = scratch("search-params");
+        let file = search_params_file(&dir, "hard.ron", |params| params.horizon = 1);
+        let line = format!(
+            "--scenario blitz-conquest --seats normal,expert --params 2={}",
+            file.display()
+        );
+        let (configs, _) = run(&line);
+        let config = &configs[0];
+        assert!(config.params.iter().all(Option::is_none));
+        let seat = config.search_params[1].as_ref().expect("siège 2");
+        assert_eq!((seat.path.clone(), seat.params.horizon), (file, 1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    // Issue #371 : les erreurs de `SearchParams`, avec l'argument et le fichier.
+    #[test]
+    fn bad_search_params_are_refused() {
+        let dir = scratch("bad-search-params");
+        let zero = search_params_file(&dir, "zero.ron", |params| params.horizon = 0);
+        let normal = params_file(&dir, "normal.ron", None);
+        let missing = dir.join("missing.ron");
+        for (file, expected) in [
+            (zero, "horizon must be at least 1"),
+            (normal, "invalid RON"),
+            (missing, "cannot read"),
+        ] {
+            let line = format!(
+                "--scenario solo-conquest --seats hard --params 1={}",
+                file.display()
+            );
+            match parse(&args(&line)) {
+                Err(message) => {
+                    assert!(message.contains(expected), "{line} : {message}");
+                    assert!(message.contains("--params 1"), "{line} : {message}");
+                }
+                Ok(command) => panic!("{line} accepté : {command:?}"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    fn search_params_file(
+        dir: &Path,
+        name: &str,
+        change: impl Fn(&mut crate::search::SearchParams),
+    ) -> PathBuf {
+        let mut params = crate::search::SearchParams::embedded(AiLevel::Hard).expect("Difficile");
+        change(&mut params);
+        let path = dir.join(name);
+        std::fs::write(&path, ron::to_string(&params).expect("RON")).expect("fichier");
+        path
+    }
+
+    // Issue #371 : fils d'une recherche (un par défaut) et fichier de résultats.
+    #[test]
+    fn search_threads_and_results_are_read() {
+        let (configs, _) = run("--scenario solo-conquest --seats hard");
+        assert_eq!(configs[0].search_threads, 1);
+        assert!(configs[0].results.is_none());
+        let (configs, _) =
+            run("--scenario solo-conquest --seats hard --search-threads 2 --results out.jsonl");
+        assert_eq!(configs[0].search_threads, 2);
+        assert_eq!(configs[0].results, Some(PathBuf::from("out.jsonl")));
+    }
+
+    // Issue #371 : `--series` et `--batch` donnent les parties d'un lot ; `--merge` réunit des
+    // résultats ; chaque refus nomme l'argument.
+    #[test]
+    fn series_batch_and_merge_are_read() {
+        let dir = scratch("series");
+        let file = dir.join("series.txt");
+        std::fs::write(&file, "a solo-conquest normal 1..4\n").expect("fichier");
+        let file = file.display();
+        let (configs, _) = run(&format!(
+            "--series {file} --batch 1/2 --results r.jsonl --threads 3"
         ));
-        assert!(refused.is_err_and(|error| error.contains("not easy or normal")));
+        assert_eq!(configs.len(), 2);
+        for config in &configs {
+            assert_eq!(config.series.as_deref(), Some("a"));
+            assert_eq!(config.results, Some(PathBuf::from("r.jsonl")));
+            assert_eq!(config.threads, 3);
+        }
+        assert_eq!(run(&format!("--series {file}")).0.len(), 4);
+        match parse(&args(&format!("--merge a --merge b --series {file}"))) {
+            Ok(Command::Merge { files, series }) => {
+                assert_eq!(files, [PathBuf::from("a"), PathBuf::from("b")]);
+                assert!(series.is_some());
+            }
+            other => panic!("{other:?}"),
+        }
+        for (line, expected) in [
+            (format!("--series {file} --batch 3/2"), "--batch"),
+            (format!("--series {file} --batch 0/2"), "--batch"),
+            (format!("--series {file} --batch x"), "--batch"),
+            (
+                "--scenario solo-conquest --seats hard --batch 1/2".to_string(),
+                "--batch",
+            ),
+            (
+                format!("--series {file} --scenario solo-conquest"),
+                "--series",
+            ),
+            ("--series nowhere.txt".to_string(), "nowhere.txt"),
+            (
+                "--scenario solo-conquest --seats hard --search-threads 0".to_string(),
+                "--search-threads",
+            ),
+        ] {
+            match parse(&args(&line)) {
+                Err(message) => assert!(message.contains(expected), "{line} : {message}"),
+                Ok(command) => panic!("{line} accepté : {command:?}"),
+            }
+        }
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     // Spec #201, L5 : `--params` refusé nomme l'argument, rien n'est joué.

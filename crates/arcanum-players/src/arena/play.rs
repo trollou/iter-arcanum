@@ -423,6 +423,8 @@ fn measure(
                 fights_won: fights.1,
                 idle_adventure_turns: metrics::idle_adventure_turns(records, player),
                 cities_conquered: metrics::cities_conquered(events(), player),
+                max_turn_wait_us: 0,
+                turn_waits_us: Vec::new(),
                 thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
             }
         })

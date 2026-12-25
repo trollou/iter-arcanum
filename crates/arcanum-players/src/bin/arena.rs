@@ -12,6 +12,7 @@ fn main() -> ExitCode {
             return ExitCode::SUCCESS;
         }
         Ok(args::Command::Run { configs, json }) => (configs, json),
+        Ok(args::Command::Merge { .. }) => return ExitCode::from(2),
         Err(message) => {
             eprintln!("{message}\n\n{}", args::USAGE);
             return ExitCode::from(2);
