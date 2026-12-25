@@ -3,7 +3,7 @@
 use std::io::Write;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Instant;
 
 use arcanum_core::{
@@ -17,9 +17,12 @@ use rand_chacha::ChaCha8Rng;
 
 use super::metrics;
 use super::report::{build_report, game_line};
-use super::{ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name};
+use super::{
+    ArenaConfig, ArenaReport, GameOutcome, GameReport, SeatResult, SeatSpec, hero_name,
+    scenario_name,
+};
 use crate::grouping::group_actions;
-use crate::{ai_player, ai_seed, heuristic_player};
+use crate::{ai_player_on, ai_seed, heuristic_player, search_player};
 
 /// Sépare le tirage des héros de toute autre graine tirée de la graine de partie (D3, ADR 0007).
 const HERO_DRAW: u64 = 0x4845_524F_4553;
@@ -241,10 +244,14 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
                         level: *level,
                         seed,
                     };
-                    // Spec #201 : `--params` remplace les paramètres embarqués du niveau.
-                    match config.params.get(index).and_then(Option::as_ref) {
-                        Some(seat) => heuristic_player(&ai, 0, seat.params.clone()),
-                        None => ai_player(&ai, 0),
+                    // Spec #201, issue #371 : `--params` remplace les paramètres embarqués.
+                    let threads = config.search_threads;
+                    let heuristic = config.params.get(index).and_then(Option::as_ref);
+                    let search = config.search_params.get(index).and_then(Option::as_ref);
+                    match (heuristic, search) {
+                        (Some(seat), _) => heuristic_player(&ai, 0, seat.params.clone()),
+                        (None, Some(seat)) => search_player(&ai, 0, seat.params.clone(), threads),
+                        (None, None) => ai_player_on(&ai, 0, threads),
                     }
                 }
             };
@@ -294,7 +301,34 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
     {
         write_traces(&traces.dir, &report, runner, &timings);
     }
+    if let Some(results) = &config.results {
+        write_result(results, config, &report);
+    }
     (report, checked)
+}
+
+/// Une partie à la fois dans le fichier des résultats.
+static RESULTS: Mutex<()> = Mutex::new(());
+
+/// Issue #371 : ajoute la ligne de la partie finie au fichier des résultats, d'une seule écriture :
+/// une série interrompue garde ce qui est joué.
+fn write_result(path: &std::path::Path, config: &ArenaConfig, report: &GameReport) {
+    let mut line = game_line(report);
+    if let Some(line) = line.as_object_mut() {
+        line.insert("series".into(), serde_json::json!(config.series));
+        line.insert("scenario".into(), scenario_name(config.scenario).into());
+        line.insert("players".into(), config.player_names().into());
+        line.insert("interactions".into(), config.interactions.into());
+    }
+    let _guard = RESULTS.lock().unwrap_or_else(PoisonError::into_inner);
+    let written = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+        .and_then(|mut file| file.write_all(format!("{line}\n").as_bytes()));
+    if let Err(error) = written {
+        eprintln!("cannot write {}: {error}", path.display());
+    }
 }
 
 /// Fait avancer la partie jusqu'à sa fin ou une anomalie.
@@ -377,6 +411,7 @@ fn measure(
             .map(|entry| &entry.event)
     };
     let records = runner.map_or(&[][..], |runner| runner.decision_log().entries());
+    let thinking = thinking_by_decision(records, timings);
     let seats = (0..players)
         .map(|index| {
             let player = PlayerId(u8::try_from(index).unwrap_or(u8::MAX));
@@ -395,6 +430,7 @@ fn measure(
                     .count()
             });
             let fights = metrics::fights(events(), player);
+            let turn_waits = metrics::turn_waits(records, &thinking, player);
             SeatResult {
                 won,
                 fame: state.map_or(0, |state| state.fame(player)),
@@ -423,6 +459,8 @@ fn measure(
                 fights_won: fights.1,
                 idle_adventure_turns: metrics::idle_adventure_turns(records, player),
                 cities_conquered: metrics::cities_conquered(events(), player),
+                max_turn_wait_us: turn_waits.iter().copied().max().unwrap_or(0),
+                turn_waits_us: turn_waits,
                 thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
             }
         })
@@ -437,7 +475,7 @@ fn measure(
         }),
         rounds: state.map_or(0, GameState::round),
         cities_revealed: metrics::cities_revealed(events()),
-        slow_decisions: metrics::slow_decisions(records, &thinking_by_decision(records, timings)),
+        slow_decisions: metrics::slow_decisions(records, &thinking),
         seats,
     }
 }

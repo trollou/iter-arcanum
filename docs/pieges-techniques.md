@@ -12,9 +12,11 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - **apt** : `http://archive.ubuntu.com` est refusé ; passer les sources en https
   (`sed -i 's#http://#https://#' /etc/apt/sources.list.d/*.sources`), puis `apt-get update`.
 - **Disque** : `target/` peut dépasser 60 Go (49 Go sans rien de spécial, plus avec la couverture et la vérification à
-  l'œil) et remplir le disque : la compilation ou l'édition de liens échoue alors sans raison claire. Remède :
-  `cargo clean`, puis `CARGO_INCREMENTAL=0`, ou d'avance dans `~/.cargo/config.toml` : `incremental = false` sous
-  `[build]` et `debug = 0` sous `[profile.dev]`. La couverture se lance avec `CARGO_PROFILE_DEV_DEBUG=0` (`scripts/qualite.sh` le fait).
+  l'œil) et remplir le disque : la compilation ou l'édition de liens échoue alors sans raison claire. Dans un fil cloud,
+  `scripts/verifier.sh` compile sans informations de débogage ni incrémental (issue #359), et après un échec il signale un
+  disque presque plein (moins de 2 Go libres). Remède : `cargo clean`. Pour un `cargo` lancé à la main dans un fil,
+  poser les mêmes `CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0` : avec d'autres réglages, tout est recompilé en double.
+  La couverture se lance avec `CARGO_PROFILE_DEV_DEBUG=0` (`scripts/qualite.sh` le fait).
 - **Mesure de temps** (critère A6 de la spec #201, temps de réflexion d'un joueur) : les machines des fils n'ont pas la
   même vitesse (p99 de 255 ms ou de 340 ms pour le même code). Ne comparer que l'avant et l'après mesurés sur la même
   machine, l'un après l'autre, sans compilation ni autre série en parallèle.

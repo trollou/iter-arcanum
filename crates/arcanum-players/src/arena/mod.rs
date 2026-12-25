@@ -2,16 +2,19 @@
 //! rend des statistiques par siège et la liste des anomalies du moteur.
 
 pub mod args;
+pub mod merge;
 mod metrics;
 mod play;
 mod report;
+pub mod series;
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
 
 use crate::heuristic::AiParams;
+use crate::search::SearchParams;
 
 pub use metrics::{SLOW_DECISION_US, SlowDecision};
 pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
@@ -90,6 +93,14 @@ pub struct ArenaConfig {
     /// Spec #201 (`--params`) : les paramètres qui remplacent ceux d'un siège Facile ou Normal,
     /// par siège ; vide ou `None` : les paramètres embarqués du niveau.
     pub params: Vec<Option<SeatParams>>,
+    /// Issue #371 (`--params`) : de même pour un siège Difficile ou Expert.
+    pub search_params: Vec<Option<SearchSeatParams>>,
+    /// Issue #371 (`--search-threads`) : les fils d'une recherche, qui ne changent pas ses coups.
+    pub search_threads: usize,
+    /// Issue #371 (`--results`) : une ligne ajoutée à ce fichier dès qu'une partie finit.
+    pub results: Option<PathBuf>,
+    /// Issue #371 : le nom de la série d'un fichier de séries, repris dans ces lignes.
+    pub series: Option<String>,
     /// Spec #206 (`--interactions`) : avec les compétences et sorts contre les autres joueurs, dans les
     /// scénarios compétitifs ; sans effet ailleurs.
     pub interactions: bool,
@@ -100,6 +111,13 @@ pub struct ArenaConfig {
 pub struct SeatParams {
     pub path: PathBuf,
     pub params: AiParams,
+}
+
+/// Issue #371 : les paramètres d'un siège Difficile ou Expert lus d'un fichier.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SearchSeatParams {
+    pub path: PathBuf,
+    pub params: SearchParams,
 }
 
 impl ArenaConfig {
@@ -115,8 +133,36 @@ impl ArenaConfig {
             threads: 1,
             traces: None,
             params: Vec::new(),
+            search_params: Vec::new(),
+            search_threads: 1,
+            results: None,
+            series: None,
             interactions: false,
         }
+    }
+}
+
+impl ArenaConfig {
+    /// Issue #371 : le fichier de paramètres d'un siège, quel que soit son niveau.
+    pub(crate) fn params_path(&self, seat: usize) -> Option<&Path> {
+        let heuristic = self.params.get(seat).and_then(Option::as_ref);
+        let search = self.search_params.get(seat).and_then(Option::as_ref);
+        heuristic
+            .map(|seat| seat.path.as_path())
+            .or_else(|| search.map(|seat| seat.path.as_path()))
+    }
+
+    /// Issue #371 : les noms des joueurs pour un bilan : le fichier de paramètres d'un siège, tel
+    /// qu'il est donné (deux réglages ne se confondent pas), sinon son niveau.
+    pub(crate) fn player_names(&self) -> Vec<String> {
+        self.seats
+            .iter()
+            .enumerate()
+            .map(|(index, spec)| {
+                self.params_path(index)
+                    .map_or_else(|| spec.name(), |path| path.display().to_string())
+            })
+            .collect()
     }
 }
 
@@ -175,6 +221,8 @@ pub fn level_name(level: AiLevel) -> &'static str {
         AiLevel::Random => "random",
         AiLevel::Easy => "easy",
         AiLevel::Normal => "normal",
+        AiLevel::Hard => "hard",
+        AiLevel::Expert => "expert",
     }
 }
 

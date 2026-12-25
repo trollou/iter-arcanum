@@ -48,3 +48,18 @@ aucun moyen de simuler. Trois voies :
   simulateur restant la partie exacte en deçà. C'est une piste, pas une contrainte : la v0.7.0 y repensera librement.
 - Chaque événement qui bloque le retour en arrière doit avoir une sorte de frontière (`Event::frontier_reason`) : un
   `match` exhaustif l'impose à chaque événement nouveau.
+
+## Complément : la déterminisation (spec #302, validée le 2026-12-24)
+
+- `SimNode::determinize(graine)` rend un `GameState` où tout ce que le joueur ne voit pas est tiré au hasard. C'est le seul état complet qu'un
+  joueur peut recevoir : il ne contient plus de secret, et la vraie partie reste scellée.
+- Le tirage part de la copie scellée, pas de la vue. La garantie est une propriété testée : deux états qui ne diffèrent que par le caché donnent
+  le même état à graine égale.
+- Un champ ajouté à l'état doit être classé visible ou caché : le tirage le décompose sans `..`, sinon le code ne compile pas.
+
+## Complément : simuler au-delà des frontières (spec #303, validée le 2026-12-25)
+
+- Les niveaux Difficile et Expert jouent avec `simulate` des états rendus par `determinize`, tous joueurs compris, chacun d'après sa vue de l'état
+  tiré. `simulate` engage les combats forcés, comme la boucle de partie.
+- Une réflexion peut durer des secondes : le `Simulator` porte un signal d'arrêt (`Interrupt`), et le trait `Player` gagne `cancel()`, sans effet
+  par défaut, que la boucle appelle à un retour en arrière. Les enveloppes (`Threaded`, `GatedAi`) le transmettent.

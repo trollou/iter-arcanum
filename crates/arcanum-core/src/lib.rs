@@ -12,6 +12,7 @@ mod content;
 mod cooperative;
 mod crystal;
 mod deck;
+mod determinize;
 mod duel;
 mod dummy;
 mod enemy;
@@ -81,7 +82,8 @@ pub use engine::{
     ALTAR_FAME, CITY_ADVANCED_ACTION_COST, CITY_ARTIFACT_COST, CITY_ELITE_UNIT_COST, DecisionKind,
     MONASTERY_ADVANCED_ACTION_COST, MONASTERY_HEALING_COST, PendingDecision, SPELL_COST,
     VILLAGE_HEALING_COST, apply, bonds_cost, decide, end_turn_allowed, glade_wound_available,
-    leadership_effect, legal_actions, new_game, pending_decision, simulate, wings_of_night_cost,
+    leadership_effect, legal_actions, new_game, pending_decision, recruit_places, simulate,
+    wings_of_night_cost,
 };
 pub use event::{DestroyedFrom, EVENT_FORMAT_VERSION, Event, PlayerEvent, filter_event};
 pub use exploration::{
@@ -118,7 +120,7 @@ pub use scenario::{
     BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape,
     PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
-pub use simulator::{FrontierReason, SimNode, SimStep, Simulator};
+pub use simulator::{FrontierReason, Interrupt, SimNode, SimStep, Simulator};
 pub use skill::{
     CenterAdvantage, CenterSkillView, CommonSkillView, OwnedSkill, Skill, SkillDefinition,
     SkillEffect, SkillOption, SkillState, SkillUsage, SkillView,

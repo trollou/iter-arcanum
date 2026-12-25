@@ -91,6 +91,8 @@ pub struct GameState {
     pub(crate) cooperative_assault: Option<crate::CooperativeAssault>,
     /// Spec #197 (C8) : l'invité qui a refusé la dernière proposition, pour l'initiateur.
     pub(crate) cooperative_refusal: Option<PlayerId>,
+    /// Spec #302 : les cartes remises sous leur pioche commune, à une place connue de tous.
+    pub(crate) known_common: BTreeSet<CommonCard>,
     /// Spec #206 : la suite en attente d'un sort contre les autres joueurs.
     pub(crate) rival_effect: Option<crate::RivalEffect>,
     /// Spec #206 : les mains montrées par Lecture d'esprit, jusqu'à la fin du tour du lanceur.
@@ -306,6 +308,9 @@ pub(crate) struct PlayerState {
     pub(crate) draw_stopped: Option<usize>,
     /// Le choix de Provisions attend, avant le tour (spec 060, C31) ; posé par `start_turn`.
     pub(crate) sparing_pending: bool,
+    /// Spec #302 : les cartes du deck ou de la main dont la place est connue de tous ; une carte
+    /// jouée ou défaussée peut y rester jusqu'au prochain mélange.
+    pub(crate) known_cards: BTreeSet<CardId>,
     /// Spec #206 : ce que les autres lui ont fait depuis la fin de son dernier tour ; vidé à la fin
     /// de son tour.
     pub(crate) suffered: Vec<crate::Suffered>,

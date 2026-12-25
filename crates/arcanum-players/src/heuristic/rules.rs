@@ -243,7 +243,7 @@ fn sparing_power(view: &PlayerView, legal: &[Action]) -> Option<usize> {
     if !offered {
         return None;
     }
-    let take = view.deck_cards.is_empty() || view.round_announced_by.is_some();
+    let take = view.deck_size == 0 || view.round_announced_by.is_some();
     legal
         .iter()
         .position(|action| *action == Action::SparingPower { take })

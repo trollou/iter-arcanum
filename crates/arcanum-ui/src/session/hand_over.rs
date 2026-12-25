@@ -25,6 +25,8 @@ impl GameSession {
                     | Command::CloseDiscard
                     | Command::OpenPreviousTurn(_)
                     | Command::ClosePreviousTurn
+                    | Command::ToggleRecruitPlace(_)
+                    | Command::CloseRecruitPlace
                     | Command::Recenter
                     | Command::ToggleFullscreen
             )

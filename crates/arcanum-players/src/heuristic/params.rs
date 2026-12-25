@@ -164,6 +164,25 @@ pub enum AiParamsError {
     Read(String),
 }
 
+impl PlannerParams {
+    /// Les règles de cohérence du planificateur (spec #201, C12).
+    pub fn validate(&self) -> Result<(), AiParamsError> {
+        if self.beam_width == 0 {
+            return Err(AiParamsError::BeamWidth);
+        }
+        if self.max_nodes == 0 {
+            return Err(AiParamsError::MaxNodes);
+        }
+        if self.horizon == Some(0) {
+            return Err(AiParamsError::Horizon);
+        }
+        if !self.noise.is_finite() || self.noise < 0.0 {
+            return Err(AiParamsError::Noise(self.noise));
+        }
+        Ok(())
+    }
+}
+
 impl AiParams {
     /// Lit et valide des paramètres écrits en RON.
     pub fn from_ron(text: &str) -> Result<AiParams, AiParamsError> {
@@ -180,12 +199,12 @@ impl AiParams {
         AiParams::from_ron(&text)
     }
 
-    /// Les paramètres embarqués d'un niveau du joueur heuristique ; `None` pour le Hasard.
+    /// Les paramètres embarqués d'un niveau du joueur heuristique ; `None` pour les autres.
     pub fn embedded(level: AiLevel) -> Option<AiParams> {
         let text = match level {
             AiLevel::Easy => EASY,
             AiLevel::Normal => NORMAL,
-            AiLevel::Random => return None,
+            AiLevel::Random | AiLevel::Hard | AiLevel::Expert => return None,
         };
         // Invariant : les fichiers embarqués sont lus et validés par un test (C11).
         Some(AiParams::from_ron(text).expect("paramètres embarqués valides"))
@@ -193,19 +212,7 @@ impl AiParams {
 
     /// Les règles de cohérence (spec #201, C12).
     pub fn validate(&self) -> Result<(), AiParamsError> {
-        let planner = &self.planner;
-        if planner.beam_width == 0 {
-            return Err(AiParamsError::BeamWidth);
-        }
-        if planner.max_nodes == 0 {
-            return Err(AiParamsError::MaxNodes);
-        }
-        if planner.horizon == Some(0) {
-            return Err(AiParamsError::Horizon);
-        }
-        if !planner.noise.is_finite() || planner.noise < 0.0 {
-            return Err(AiParamsError::Noise(planner.noise));
-        }
+        self.planner.validate()?;
         let goals = &self.goals;
         for (name, value) in [
             ("goals.runner_up", goals.runner_up),

@@ -10,9 +10,9 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BOARD_ACTION_DIAMETER, BREATHING_PERIOD, BoardActionKind, BoardCamera, BoardInput, BoardScreen,
-    Command, EndTurnChoice, GameScreen, HeroWalk, Overlay, OverlayKind, ScreenMode, ScreenPhase,
-    WALK_STEP_SECONDS, animation_repaint, board_screen, game_screen, hex_center,
-    repository_assets_dir,
+    Command, EndTurnChoice, GameScreen, GameSession, HeroWalk, Overlay, OverlayKind, ScreenMode,
+    ScreenPhase, Shortcut, WALK_STEP_SECONDS, animation_repaint, board_screen, game_screen,
+    hex_center, repository_assets_dir,
 };
 use eframe::egui::{Pos2, Rect, pos2, vec2};
 
@@ -347,6 +347,70 @@ fn folding_untouched_interaction_cancels_it() {
     );
 }
 
+/// Le menu du site : ouvert, replié, ou absent hors interaction.
+fn site_menu_open(session: &GameSession, catalog: &Catalog) -> Option<bool> {
+    session.screen(catalog).site_menu.map(|menu| menu.open)
+}
+
+// Issue #367 — MKUE p. 7, 1 : Échap quitte le menu comme le bouton bulle ; rien n'a été fait,
+// l'interaction est reprise.
+#[test]
+fn escape_cancels_untouched_interaction() {
+    let catalog = french();
+    let mut session = session_of(Units::default().events());
+    play(&mut session, &basic(card(BasicAction::March, 1)));
+    play(&mut session, &Action::Interact);
+    session.shortcut(Shortcut::Cancel);
+    session.run_frame();
+    assert_eq!(site_menu_open(&session, &catalog), None);
+    assert!(
+        session
+            .legal_actions()
+            .iter()
+            .any(|action| matches!(action, Action::MoveHero { .. })),
+        "le héros peut de nouveau se déplacer"
+    );
+}
+
+// Issue #367 : une carte jouée dans l'interaction, Échap replie le menu sans rien reprendre ; il ne
+// le rouvre pas, et l'infobulle de la bulle ne parle plus d'Échap.
+#[test]
+fn escape_folds_the_site_menu_and_never_reopens_it() {
+    let catalog = french();
+    let mut session = session_of(Units::default().events());
+    play(&mut session, &Action::Interact);
+    play(&mut session, &basic(card(BasicAction::Promise, 1)));
+    let influence = session.view().influence_points;
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(site_menu_open(&session, &catalog), Some(false));
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(site_menu_open(&session, &catalog), Some(false));
+    assert!(session.view().interaction.is_some());
+    assert_eq!(session.view().influence_points, influence);
+    let bubble = session
+        .screen(&catalog)
+        .board_actions
+        .into_iter()
+        .find(|button| button.kind == BoardActionKind::Interact)
+        .expect("bouton bulle");
+    assert_eq!(bubble.tooltip, ["Interaction : Village"]);
+}
+
+// Issue #367 : Échap ferme d'abord la fenêtre ouverte par-dessus le menu.
+#[test]
+fn escape_closes_the_offers_before_the_site_menu() {
+    let catalog = french();
+    let mut session = session_of(Units::default().events());
+    play(&mut session, &Action::Interact);
+    session.shortcut(Shortcut::Offers);
+    session.shortcut(Shortcut::Cancel);
+    assert!(session.offers_window(&catalog).is_none());
+    assert_eq!(site_menu_open(&session, &catalog), Some(true));
+    session.shortcut(Shortcut::Cancel);
+    session.run_frame();
+    assert_eq!(site_menu_open(&session, &catalog), None);
+}
+
 #[test]
 fn site_menu_lists_interaction_options() {
     let catalog = french();
@@ -376,7 +440,11 @@ fn site_menu_lists_interaction_options() {
     assert_eq!(bubble.len(), 1);
     assert_eq!(bubble[0].hex, VILLAGE);
     assert_eq!(bubble[0].command, Some(Command::ToggleSiteMenu));
-    assert_eq!(bubble[0].tooltip, ["Interaction : Village"]);
+    // Issue #367 : Échap replie le menu ouvert, l'infobulle le dit.
+    assert_eq!(
+        bubble[0].tooltip,
+        ["Interaction : Village", "Raccourci : Échap"]
+    );
     // Issue privée 307 : une carte jouée dans l'interaction, pour que replier le menu ne la reprenne pas.
     play(&mut session, &basic(card(BasicAction::Promise, 1)));
     session.command(Command::ToggleSiteMenu);

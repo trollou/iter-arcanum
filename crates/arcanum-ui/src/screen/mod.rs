@@ -39,6 +39,7 @@ mod offers;
 mod panels;
 mod play_area;
 mod players;
+pub(crate) mod recruit;
 mod ritual;
 mod rivals;
 mod ruins;
@@ -63,6 +64,7 @@ pub(crate) use ai_side::{SideTurn, has_previous_turn, show_side};
 pub(crate) use artifacts::artifact_enemy_toggles;
 use artifacts::*;
 use board_actions::board_action_buttons;
+pub(crate) use board_actions::show_fold_shortcut;
 use boost::*;
 use choices::*;
 pub use combat::*;
@@ -302,6 +304,10 @@ pub struct GameScreen {
     pub cast_destinations: Vec<CastDestination>,
     /// Pendant une interaction, le menu du site à côté de sa case (spec 075, C30).
     pub site_menu: Option<SiteMenu>,
+    /// Spec #355 : les lieux de recrutement du plateau, avec leur pastille.
+    pub recruit_places: Vec<RecruitPlace>,
+    /// Spec #355 : la case dont la liste est ouverte.
+    pub recruit_open: Option<Hex>,
     /// Case où s'attachent les confirmations de l'incendie et de l'entrée (spec 075, C31).
     pub site_prompt_hex: Option<Hex>,
     /// « Ce tour » (C28).
@@ -886,6 +892,8 @@ pub fn game_screen(
                 title,
                 open: true,
             }),
+        recruit_places: recruit::recruit_places(view, legal_actions, mode, catalog),
+        recruit_open: None,
         site_prompt_hex: None,
         this_turn_title: catalog.text("panel.this_turn"),
         turn_facts: turn_fact_lines(view, catalog),

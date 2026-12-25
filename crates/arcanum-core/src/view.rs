@@ -22,7 +22,8 @@ pub struct PlayerView {
     pub hand: Vec<CardId>,
     pub deck_size: usize,
     /// Spec #201 (D2) : les cartes de sa pioche, triées, jamais leur ordre ; le joueur les connaît
-    /// par différence (cartes possédées moins main, défausse et zone de jeu).
+    /// par différence (cartes possédées moins main, défausse et zone de jeu). Celles sous Provisions y
+    /// sont aussi : personne ne sait lesquelles (spec #302, C8), d'où `deck_size` à part.
     pub deck_cards: Vec<CardId>,
     /// Spec #201 (D2) : son décompte si la partie finissait maintenant, sans les titres qui
     /// comparent les joueurs.
@@ -587,6 +588,8 @@ fn base_view(
         deck_size: state.deck(player).len(),
         deck_cards: {
             let mut cards = state.deck(player).to_vec();
+            // Spec #302 (C8) : les cartes sous Provisions, que personne ne connaît.
+            cards.extend(state.tactic(player).into_iter().flat_map(|t| &t.stored));
             cards.sort_unstable();
             cards
         },

@@ -80,6 +80,26 @@ empreinte, v3.2) et vérifie la signature. Elle lit le secret **`SIGNPATH_API_TO
 `release-signing` sur un tag final, `test-signing` en essai à blanc, rien sur un tag `-rc.N`. `publier` lit aussi le
 secret, pour la ligne de signature en tête des notes.
 
+## Mesures de l'ordinateur
+
+`.github/workflows/mesures.yml` (« Mesures », issue #371) joue des séries longues de l'arène sur huit machines
+(`max-parallel: 8` et une seule exécution à la fois, pour laisser des places à la CI des PR ; GitHub ne garde qu'une
+exécution en attente, un troisième lancement annule la deuxième), sans secret (`contents: read`). Il lit un fichier de
+séries (`scripts/series/difficile-expert.txt` par défaut : les critères A1 à A4 de la spec #303), le découpe en huit
+lots de durées voisines (`arena --series … --batch i/8`), puis réunit les lots (`arena --merge`). Résultats : le tableau
+dans le résumé de l'exécution et dans le journal du job « Bilan » (un fil cloud le lit là : il ne télécharge pas les
+artefacts), et les artefacts `bilan` (`bilan.md`, `resultats.jsonl`, une ligne par partie) et `lot-1` à `lot-8` (les
+parties finies, même si un lot est interrompu).
+
+Il ne part jamais tout seul :
+
+- onglet Actions, « Mesures », « Run workflow » (choisir la branche et le fichier de séries), une fois le fichier sur
+  `main` ;
+- avant cela, pousser une branche `mesures/<sujet>`, qui lance la série par défaut ; la supprimer ensuite.
+
+Les temps d'attente ne s'y mesurent pas : la vitesse des machines de GitHub varie. Les mesurer en local, avec `--threads
+1 --search-threads 2` sur quatre cœurs (spec #303, A5).
+
 ## Contrôle qualité
 
 Les outils de qualité (couverture `llvm-cov`, duplication `jscpd`, `cargo machete`, `cargo deny`) ne tournent pas
