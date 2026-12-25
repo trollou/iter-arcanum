@@ -276,6 +276,9 @@ impl GameRunner {
         self.decisions.pop();
         self.state = before;
         self.requested_at = None;
+        for player in &mut self.players {
+            player.cancel();
+        }
         ::log::debug!(
             "retour en arrière : décision n°{} reprise",
             self.next_decision

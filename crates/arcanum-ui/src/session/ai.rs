@@ -67,6 +67,10 @@ impl Player for GatedAi {
         self.gate.moved.set(true);
         Some(choice)
     }
+
+    fn cancel(&mut self) {
+        self.inner.cancel();
+    }
 }
 
 /// Les joueurs de la boucle, ce que la session en garde, et la barrière commune, d'après les
