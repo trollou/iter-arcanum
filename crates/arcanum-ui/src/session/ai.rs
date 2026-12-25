@@ -10,6 +10,7 @@ use crate::AiBanner;
 use arcanum_players::search::search_threads;
 use arcanum_players::{Threaded, ai_player_on};
 
+use super::consultation::Moment;
 use super::*;
 
 /// Spec #200 (C22) : « réfléchit… » ne s'affiche qu'après ce temps d'attente de sa réponse, pour
@@ -341,34 +342,7 @@ impl GameSession {
     /// Spec #313 (C10) : pendant la pause, seuls « Suivant », le Menu, la caméra et les fenêtres
     /// de consultation agissent, comme pendant une décision de l'ordinateur.
     pub(super) fn blocked_by_ai_pause(&self, command: Command) -> bool {
-        self.ai_pause.is_some()
-            && !matches!(
-                command,
-                Command::EndAiPause
-                    | Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::CloseAbout
-                    | Command::OpenPreferences
-                    | Command::ClosePreferences
-                    | Command::OpenScores
-                    | Command::CloseScores
-                    | Command::Quit
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
-                    | Command::OpenOffers
-                    | Command::ToggleRecruitPlace(_)
-                    | Command::CloseRecruitPlace
-                    | Command::CloseOffers
-                    | Command::CloseDiscard
-                    | Command::OpenPlayerDiscard(_)
-                    | Command::OpenPreviousTurn(_)
-                    | Command::ClosePreviousTurn
-            )
+        self.ai_pause.is_some() && !Moment::AiPause.allows(command)
     }
 
     /// Spec #313 (C7, C9, C11) : la pause commence, préférence cochée, quand un ordinateur a

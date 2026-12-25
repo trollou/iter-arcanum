@@ -491,7 +491,8 @@ pub(super) fn recruit_buttons(
     buttons
 }
 
-/// « Choisir l'unité à renvoyer », pendant le choix ; ignoré si le recrutement n'est plus légal.
+/// Le bandeau « Choisir l'unité à renvoyer » d'un recrutement, pendant le choix ; ignoré si le
+/// recrutement n'est plus légal. Pour une récompense, la consigne est dans la fenêtre (issue #377).
 pub(super) fn disband_prompt(
     mode: &ScreenMode,
     legal_actions: &[Action],
@@ -506,18 +507,22 @@ pub(super) fn disband_prompt(
             matches!(
                 action,
                 Action::RecruitUnit { unit, disband: Some(_), bonds: false }
-                    | Action::TakeUnitReward { unit, disband: Some(_) }
                     if *unit == recruited
             )
         })
-        .then(|| DiscardPrompt {
-            text: catalog.text("units.disband_prompt"),
-            cancel: Button {
-                label: catalog.text("discard_choice.cancel"),
-                command: Command::CancelChoice,
-                shortcut: shortcut_label(Shortcut::Cancel, catalog),
-            },
-        })
+        .then(|| disband_instruction(catalog))
+}
+
+/// « Choisir l'unité à renvoyer » et « Annuler ».
+pub(super) fn disband_instruction(catalog: &Catalog) -> DiscardPrompt {
+    DiscardPrompt {
+        text: catalog.text("units.disband_prompt"),
+        cancel: Button {
+            label: catalog.text("discard_choice.cancel"),
+            command: Command::CancelChoice,
+            shortcut: shortcut_label(Shortcut::Cancel, catalog),
+        },
+    }
 }
 
 /// « Soin : 2 », à la suite des points du tour quand il y en a (spec 042, Q1).

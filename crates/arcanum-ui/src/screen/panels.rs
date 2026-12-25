@@ -378,6 +378,7 @@ pub(super) fn pile_window(
             })
             .collect(),
         validate: None,
+        prompt: None,
         close: Some(Button {
             label: catalog.text("offers.close"),
             command: Command::CloseDiscard,

@@ -699,7 +699,8 @@ fn unit_reward_in_choice_window() {
 
 // Spec 045, C39 — MKUE p. 11, 5.d ; Q4. Spec #369, C20 (test modifié, ex-
 // `unit_reward_window_without_free_token`) : sans jeton libre, « Valider » ouvre le choix de
-// l'unité à renvoyer, et « Renoncer » reste un clic simple.
+// l'unité à renvoyer, et « Renoncer » reste un clic simple. Issue #377 (test modifié) : la consigne
+// est dans la fenêtre, plus dans un bandeau qui la recouvre.
 #[test]
 fn validating_a_unit_without_token_asks_for_a_disband() {
     let catalog = french();
@@ -735,7 +736,16 @@ fn validating_a_unit_without_token_asks_for_a_disband() {
     );
     session.shortcut(Shortcut::Confirm);
     let screen = session.screen(&catalog);
-    assert!(screen.disband_prompt.is_some());
+    let window = screen.unit_reward.as_ref().expect("ouverte");
+    let prompt = window.prompt.as_ref().expect("consigne du renvoi");
+    assert_eq!(prompt.text, "Choisir l'unité à renvoyer");
+    assert_eq!(
+        prompt.cancel.label_and_command(),
+        ("Annuler", &Command::CancelChoice)
+    );
+    assert_eq!(window.validate, None);
+    assert!(window.close.is_some());
+    assert_eq!(screen.disband_prompt, None);
     let wanted = Action::TakeUnitReward {
         unit: offer[0],
         disband: Some(peasants()),
@@ -749,21 +759,48 @@ fn validating_a_unit_without_token_asks_for_a_disband() {
     );
     // Échap revient au choix de l'unité, sans rien jouer.
     session.shortcut(Shortcut::Cancel);
-    assert!(session.screen(&catalog).disband_prompt.is_none());
-    assert!(session.screen(&catalog).unit_reward.is_some());
+    let window = session.screen(&catalog).unit_reward.expect("ouverte");
+    assert_eq!(window.prompt, None);
+    assert!(window.validate.is_some());
     // Encadrer une autre unité quitte aussi le choix du renvoi, commencé pour la première.
     session.command(Command::ChooseDisband(offer[0]));
     session.shortcut(Shortcut::Take(2));
-    let screen = session.screen(&catalog);
-    assert!(screen.disband_prompt.is_none());
-    assert_eq!(
-        framed_places(&screen.unit_reward.expect("ouverte").cards),
-        [1]
-    );
+    let window = session.screen(&catalog).unit_reward.expect("ouverte");
+    assert_eq!(window.prompt, None);
+    assert_eq!(framed_places(&window.cards), [1]);
     session.command(Command::ChooseDisband(offer[0]));
     session.command(Command::Play(index_of(&choosing, &wanted)));
     session.run_frame();
     assert_eq!(session.view().units[0].card, offer[0]);
+}
+
+// Issue #377 — spec #369, C20 : l'unité choisie reste encadrée pendant le choix du renvoi, même
+// après une consultation ; la recliquer ne quitte pas ce choix.
+#[test]
+fn chosen_unit_stays_framed_while_choosing_the_disband() {
+    let catalog = french();
+    let start = Ruins {
+        token: RuinToken::GreyViolet,
+        conquered: true,
+        owned: vec![peasants()],
+        offer: units(2),
+        ..Ruins::default()
+    };
+    let state = start.state();
+    let mut session = session_of(events_after(start.events(), &[end_turn(&state)]));
+    let assert_choosing = |session: &arcanum_ui::GameSession| {
+        let window = session.screen(&catalog).unit_reward.expect("ouverte");
+        assert_eq!(framed_places(&window.cards), [1]);
+        assert!(window.prompt.is_some());
+    };
+    session.command(Command::SelectCard(1));
+    session.shortcut(Shortcut::Confirm);
+    assert_choosing(&session);
+    session.command(Command::OpenDiscard);
+    session.command(Command::CloseDiscard);
+    assert_choosing(&session);
+    session.command(Command::SelectCard(1));
+    assert_choosing(&session);
 }
 
 // Spec #20, C13 — spec 045 : une action avancée de monastère de l'offre d'unités n'est pas une

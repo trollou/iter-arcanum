@@ -42,6 +42,16 @@ impl OpenChoice {
             .and_then(|place| self.command_of(place))
             .or(self.alone)
     }
+
+    /// Issue #377 : la place de l'unité de récompense pour laquelle on choisit qui renvoyer.
+    pub(crate) fn disbanding_place(&self, mode: &ScreenMode) -> Option<usize> {
+        let ScreenMode::Disbanding(unit) = *mode else {
+            return None;
+        };
+        self.cards
+            .iter()
+            .position(|(_, command)| *command == Some(Command::ChooseDisband(unit)))
+    }
 }
 
 /// La fenêtre de choix qui attend : l'artefact, le sort, le niveau pair, puis l'action avancée et
@@ -240,10 +250,19 @@ pub(super) fn card_choice_window(
         }),
         _ => None,
     };
+    let mut cards = choice_cards(choice, None, catalog);
+    // Issue #377 : pendant le choix de l'unité à renvoyer, celle qu'on prend reste encadrée.
+    let disbanding = choice.disbanding_place(mode);
+    if let Some(card) = disbanding.and_then(|place| cards.get_mut(place)) {
+        card.selected = true;
+    }
     Some(CardChoiceWindow {
         title,
-        cards: choice_cards(choice, None, catalog),
-        validate: Some(validate_button(choice.alone, catalog)),
+        cards,
+        validate: disbanding
+            .is_none()
+            .then(|| validate_button(choice.alone, catalog)),
+        prompt: disbanding.map(|_| super::units::disband_instruction(catalog)),
         close,
     })
 }

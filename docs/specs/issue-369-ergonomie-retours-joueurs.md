@@ -243,7 +243,9 @@ Précisions de l'implémentation (2026-12-25) :
 
 - **Une seule fenêtre de choix à la fois**, dans l'ordre des actions légales (artefact, sort, niveau pair, action avancée, unité,
   effet « gagner », Préparation) : écran, touches et encadré lisent la même fonction (`open_choice`).
-- **Unité à renvoyer** (C20) : pendant ce choix, encadrer une autre unité le quitte.
+- **Unité à renvoyer** (C20) : pendant ce choix, encadrer une autre unité le quitte. Depuis l'issue #377, l'unité choisie reste
+  encadrée, « Choisir l'unité à renvoyer » et « Annuler » remplacent « Valider » dans la fenêtre (plus de bandeau par-dessus),
+  et la fenêtre se place au-dessus du panneau des unités.
 - **Barre de menu pendant la pause d'un ordinateur ou le bandeau de passage** : L3 ne porte que sur le bandeau ; la barre dit déjà
   « (dernier tour) » pour le joueur qui va jouer.
 - **Touches** (C21) : 1 à 9 au lieu de 1 à 3, car Préparation montre jusqu'à une dizaine de cartes.

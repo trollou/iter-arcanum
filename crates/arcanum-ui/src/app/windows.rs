@@ -715,15 +715,24 @@ pub(super) fn card_choice_window(
     ctx: &egui::Context,
     window: &CardChoiceWindow,
     id: &'static str,
+    panel_top: f32,
     thumbnails: &Thumbnails,
     catalog: &Catalog,
 ) -> Option<Command> {
-    let (max_width, max_height) = window_limits(ctx);
+    let (max_width, mut max_height) = window_limits(ctx);
+    let mut area = ctx.content_rect();
+    // Issue #377 : les unités à renvoyer se cliquent dans le panneau du bas, la fenêtre reste
+    // au-dessus.
+    if window.prompt.is_some() {
+        max_height = (max_height - (area.bottom() - panel_top)).max(100.0);
+        area.max.y = panel_top;
+    }
     egui::Window::new(&window.title)
         .id(egui::Id::unique(id))
         .min_width(title_min_width(ctx, &window.title))
         .collapsible(false)
         .resizable(false)
+        .constrain_to(area)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .max_width(max_width)
         .show(ctx, |ui| {
@@ -752,6 +761,19 @@ pub(super) fn card_choice_window(
                 );
                 let mut beside = ui.new_child(egui::UiBuilder::new().max_rect(row));
                 clicked = close(&mut beside).or(clicked);
+            } else if let Some(prompt) = &window.prompt {
+                // Issue #377 : sur la rangée des boutons, sans agrandir la fenêtre.
+                ui.horizontal_wrapped(|ui| {
+                    clicked = close(ui).or(clicked);
+                    ui.add_space(12.0);
+                    ui.strong(&prompt.text);
+                    let cancel = &prompt.cancel;
+                    if shortcut_button(ui, &cancel.label, cancel.shortcut.as_deref(), catalog)
+                        .clicked()
+                    {
+                        clicked = Some(cancel.command);
+                    }
+                });
             } else {
                 clicked = close(ui).or(clicked);
             }

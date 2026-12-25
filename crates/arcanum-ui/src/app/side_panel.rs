@@ -462,7 +462,9 @@ impl IterArcanumApp {
         .into_iter()
         .flatten()
         {
-            if let Some(command) = self.show_window(ui.ctx(), window) {
+            // Le panneau du bas commence sous celui-ci.
+            let panel_top = ui.max_rect().bottom();
+            if let Some(command) = self.show_window(ui.ctx(), window, panel_top) {
                 clicked = Some(command);
             }
         }
@@ -473,7 +475,13 @@ impl IterArcanumApp {
     }
 
     /// Affiche une fenêtre du panneau latéral et rend la commande cliquée (issue #166).
-    fn show_window(&mut self, ctx: &egui::Context, window: GameWindow) -> Option<Command> {
+    /// `panel_top` : le haut du panneau du bas.
+    fn show_window(
+        &mut self,
+        ctx: &egui::Context,
+        window: GameWindow,
+        panel_top: f32,
+    ) -> Option<Command> {
         let catalog = &self.catalog;
         match window {
             GameWindow::Offers(window) => {
@@ -483,7 +491,7 @@ impl IterArcanumApp {
             }
             GameWindow::CardChoice(window, id) => {
                 let thumbnails = self.choice_thumbnails(ctx, window);
-                card_choice_window(ctx, window, id, &thumbnails, &self.catalog)
+                card_choice_window(ctx, window, id, panel_top, &thumbnails, &self.catalog)
             }
             GameWindow::LevelChoice(window) => {
                 let illustrations = window.advanced_actions.iter();
