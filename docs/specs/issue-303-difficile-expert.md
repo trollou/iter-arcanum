@@ -208,8 +208,8 @@ Mesures du 2026-12-25, graines 7000 et suivantes, jamais vues pendant le réglag
 
 - **L1** — Machine à un seul cœur : même choix, plus lentement (C4).
 - **L2** — Un coup d'une suite devient illégal dans un état tiré : la simulation reprend un plan depuis cet état.
-- **L3** — `--params` de l'arène reste refusé pour un siège qui n'est ni `easy` ni `normal`, leurs paramètres n'ayant pas la même forme (#304 pourra
-  l'ouvrir).
+- **L3** — `--params` de l'arène attend, pour un siège `hard` ou `expert`, un fichier de `SearchParams` (issue #371), et pour `easy` ou `normal` un
+  fichier d'`AiParams` ; un siège `random` n'en a pas.
 
 ## Interactions avec l'existant
 
