@@ -14,6 +14,9 @@ const COMBAT_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 const CURRENT_PHASE: Color32 = Color32::from_rgb(0x4D, 0x8B, 0xE0);
 const DONE_PHASE: Color32 = Color32::from_rgb(0x5A, 0xA0, 0x5A);
 const DEFEATED_TOKEN_SIZE: f32 = 40.0;
+/// Tailles de texte de « 0 / 4 » et de « À parer : 4 » (spec #369).
+const COUNTER_TEXT: f32 = 20.0;
+const GOAL_TEXT: f32 = 17.0;
 /// Spec #277 (C13) : l'étape suivante, qui se clique.
 const NEXT_PHASE: Color32 = CHOICE_STROKE;
 /// Spec #277 (C29) : le bilan des coups reçus.
@@ -304,7 +307,7 @@ impl IterArcanumApp {
                     if let Some(cost) = &combat.no_block_cost {
                         ui.colored_label(CHOICE_STROKE, cost);
                     }
-                    None
+                    app.in_progress_lines(ui, combat)
                 };
                 clicked = left.or(clicked);
                 clicked
@@ -383,9 +386,10 @@ impl IterArcanumApp {
     /// qui s'appliquent, total et ce qui manque (spec #277, C21), conversion.
     fn in_progress_lines(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
         let mut clicked = None;
-        let panel = combat.in_progress.as_ref()?;
+        // Spec #369, C10, C11 : avant la première carte, le compteur à 0 contre un seul ennemi.
+        let panel = combat.in_progress.as_ref().or(combat.expected.as_ref())?;
         ui.horizontal_wrapped(|ui| {
-            self.icon_value(ui, &panel.total, true);
+            self.icon_goal(ui, &panel.total, COUNTER_TEXT);
             if let Some(needed) = &panel.needed {
                 ui.label(needed);
             }
@@ -520,6 +524,14 @@ impl IterArcanumApp {
                                     self.icon_row(ui, &summoned.abilities);
                                     ui.weak(&summoned.note);
                                 });
+                        }
+                        // Spec #369, C8, C9 : ce qu'il faut générer, en évidence.
+                        if let Some(goal) = &enemy.goal {
+                            Frame::new()
+                                .stroke(Stroke::new(1.5, CHOICE_STROKE))
+                                .corner_radius(4.0)
+                                .inner_margin(egui::Margin::symmetric(6, 3))
+                                .show(ui, |ui| self.icon_goal(ui, goal, GOAL_TEXT));
                         }
                         for line in &enemy.stakes {
                             self.marked_label(ui, line, egui::RichText::new);

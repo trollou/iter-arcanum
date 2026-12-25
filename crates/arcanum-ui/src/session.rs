@@ -1382,6 +1382,7 @@ impl GameSession {
             Command::SelectTactic(tactic) => self.mode = ScreenMode::ChoosingTactic(tactic),
             // Spec #20 : la compétence encadrée n'est jouée qu'avec la carte (Q1).
             Command::SelectSkill(skill) => self.mode = ScreenMode::ChoosingLevelSkill(skill),
+            Command::SelectCard(_) => {}
             Command::TakeLevelReward(card) => self.take_level_reward(card),
             Command::ToggleTacticCard(card) => {
                 let mut picks = match &self.mode {

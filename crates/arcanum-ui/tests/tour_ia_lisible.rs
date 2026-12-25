@@ -710,7 +710,7 @@ fn opponent_discard_window() {
     assert_eq!(window.title, "Défausse de Ordinateur 2");
     assert_eq!(window.cards.len(), pile.len());
     assert_eq!(
-        window.cards.first().map(|card| card.name.clone()),
+        window.cards.first().map(|shown| shown.card.name.clone()),
         pile.last()
             .map(|card| catalog.text(card.card().label_key())),
         "la dernière posée en tête"
@@ -902,6 +902,8 @@ fn pause_after_announcement() {
         Some("Rien de marquant")
     );
     assert!(screen.ai_pause.is_some());
+    // Spec #369, L3 : la pause montre le tour de l'ordinateur, pas le dernier tour du joueur.
+    assert_eq!(screen.round_last_turn, None);
 }
 
 // Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour

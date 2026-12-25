@@ -1047,6 +1047,11 @@ fn ranged_phase_warns_about_summon() {
     assert_eq!(shown(&state, &catalog).summon_warning, None);
 }
 
+/// « À parer : 4 », la valeur à atteindre de l'ennemi (spec #369).
+fn goal_of(enemy: &arcanum_ui::EnemyCard) -> Option<&str> {
+    enemy.goal.as_ref().map(|goal| goal.value.as_str())
+}
+
 // Spec 033 C29
 #[test]
 fn block_phase_shows_summoned_monster_and_stakes() {
@@ -1073,20 +1078,17 @@ fn block_phase_shows_summoned_monster_and_stakes() {
         summoners.block.as_ref().map(|button| button.label.as_str()),
         Some("Parer")
     );
-    // Spec 070, C6 et C16 : « Parer » seul, l'enjeu sur deux lignes.
+    // Spec 070, C6 et C16 : « Parer » seul ; spec #369, C8 (test modifié) : « À parer » dans la
+    // valeur à atteindre.
+    assert_eq!(goal_of(summoners), Some("À parer : 5"));
     assert_eq!(
         summoners.stakes,
-        [
-            "À parer : 5",
-            "Si non paré : 10 ([[brutal]], 2 × 5) dégâts, 5 blessure(s)"
-        ]
+        ["Si non paré : 10 ([[brutal]], 2 × 5) dégâts, 5 blessure(s)"]
     );
+    assert_eq!(goal_of(&screen.enemies[1]), Some("À parer : 4"));
     assert_eq!(
         screen.enemies[1].stakes,
-        [
-            "À parer : 4",
-            "Si non paré : 8 ([[brutal]], 2 × 4) dégâts, 4 blessure(s)"
-        ]
+        ["Si non paré : 8 ([[brutal]], 2 × 4) dégâts, 4 blessure(s)"]
     );
 }
 
@@ -1097,12 +1099,15 @@ fn swift_block_shows_doubled_target() {
     let catalog = french();
     let state = fighting_with(&[card(March, 1)], &[(wolf_riders(), ORCS_2)], &[]);
     let state = done(&state, Action::NextCombatPhase);
+    // Spec #369, C8 (test modifié) : « À parer » dans la valeur à atteindre.
+    let screen = shown(&state, &catalog);
     assert_eq!(
-        shown(&state, &catalog).enemies[0].stakes,
-        [
-            "À parer : 6 ([[swift]], 2 × 3)",
-            "Si non paré : 3 dégâts, 2 blessure(s)"
-        ]
+        goal_of(&screen.enemies[0]),
+        Some("À parer : 6 ([[swift]], 2 × 3)")
+    );
+    assert_eq!(
+        screen.enemies[0].stakes,
+        ["Si non paré : 3 dégâts, 2 blessure(s)"]
     );
     let state = done(
         &state,

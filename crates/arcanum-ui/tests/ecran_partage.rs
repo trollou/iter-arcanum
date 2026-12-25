@@ -962,6 +962,50 @@ fn announcer_named_to_others() {
     assert_eq!(turn_order_of(&screen_of(&view, &catalog)).announced, None);
 }
 
+// Spec #369, C2 — MKUE p. 6, 3 : le bandeau du dernier tour nomme qui a annoncé ; rien pour
+// l'annonceur, ni sans annonce, ni pendant le tour d'un autre (L3).
+#[test]
+fn round_last_turn_banner_names_the_announcer() {
+    let catalog = french();
+    let mut view = in_play().view();
+    let banner = |view: &_| screen_of(view, &catalog).round_last_turn;
+    assert_eq!(banner(&view), None);
+    view.round_announced_by = Some(LEA);
+    assert_eq!(
+        banner(&view).as_deref(),
+        Some("Dernier tour de la manche : Léa a annoncé la fin")
+    );
+    view.current_player = Some(LEA);
+    assert_eq!(banner(&view), None);
+    view.current_player = Some(SAM);
+    view.round_announced_by = Some(SAM);
+    assert_eq!(banner(&view), None);
+}
+
+// Spec #369, L3 — MKUE p. 6, 3 : pas de bandeau du dernier tour sous le bandeau de passage.
+#[test]
+fn no_last_turn_banner_during_the_hand_over() {
+    let catalog = french();
+    let mut events: Vec<Event> = in_play()
+        .runner()
+        .log()
+        .entries()
+        .iter()
+        .map(|entry| entry.event.clone())
+        .collect();
+    events.push(Event::EndOfRoundAnnounced { player: LEA });
+    let mut session = session_of_log(events, 2);
+    let screen = session.screen(&catalog);
+    assert!(screen.hand_over.is_some());
+    assert_eq!(screen.round_last_turn, None);
+    reveal(&mut session);
+    let screen = session.screen(&catalog);
+    assert_eq!(
+        screen.round_last_turn.as_deref(),
+        Some("Dernier tour de la manche : Léa a annoncé la fin")
+    );
+}
+
 // C13 — MKUE p. 18 : la ligne du dernier tour de la partie vaut pour le joueur de l'écran ;
 // jamais « joueur fantôme » à plusieurs.
 #[test]

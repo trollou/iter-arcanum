@@ -49,6 +49,8 @@ mod windows;
 
 const SIDE_PANEL_WIDTH: f32 = 340.0;
 const CHOICE_STROKE: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4C);
+/// Le bandeau du dernier tour de la manche (spec #369).
+const LAST_TURN_FILL: Color32 = Color32::from_rgb(0xB8, 0x5C, 0x00);
 const SWATCH_STROKE: Color32 = Color32::from_rgb(0x9A, 0xA0, 0xA6);
 const TILE_STROKE: Color32 = Color32::from_rgb(0x2B, 0x22, 0x1A);
 /// Anneau d'un pas qui provoque un ennemi errant (spec 030, C24).
@@ -505,6 +507,22 @@ impl IterArcanumApp {
             ctx.request_repaint_after(delay);
         }
         self.menu_bar_panel(ui, Some(&game_screen.source));
+        // Spec #369, C1 : une bande sous la barre de menu, qui prend sa place, en combat aussi.
+        if let Some(line) = &game_screen.round_last_turn {
+            egui::Panel::top("round_last_turn")
+                .resizable(false)
+                .frame(Frame::NONE.fill(LAST_TURN_FILL).inner_margin(5.0))
+                .show(ui, |ui| {
+                    ui.vertical_centered(|ui| {
+                        ui.label(
+                            egui::RichText::new(line)
+                                .size(17.0)
+                                .strong()
+                                .color(Color32::WHITE),
+                        )
+                    })
+                });
+        }
         // Spec 073 : le panneau du bas sur toute la largeur, le panneau de droite au-dessus.
         egui::Panel::bottom("bottom_panel")
             .resizable(false)

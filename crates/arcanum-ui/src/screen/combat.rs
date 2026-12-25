@@ -66,6 +66,9 @@ pub struct CombatScreen {
     pub enemies: Vec<EnemyCard>,
     /// L'attaque ou la parade en cours.
     pub in_progress: Option<InProgressPanel>,
+    /// Le panneau de l'attaque ou de la parade qui s'ouvrirait, à 0 point (« 0 / 4 »), contre un
+    /// seul ennemi (spec #369, C10 à C13).
+    pub expected: Option<InProgressPanel>,
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
     pub knocked_out: Option<String>,
     /// En phase d'assignation des dégâts : un bloc par ennemi dont les dégâts sont à assigner
@@ -171,9 +174,11 @@ pub struct EnemyCard {
     pub block: Option<Button>,
     /// La créature invoquée par cet Invocateur, pendant la parade et les dégâts (spec 033).
     pub summoned: Option<SummonedCard>,
-    /// « À parer : 14 (vif, 2 × 7) » puis « Si non paré : 7 dégâts, 4 blessure(s) », en phase de
-    /// parade pour un ennemi qui attaque, ni paré ni vaincu (spec 033, Q4 ; spec 070, C16) ; vide
-    /// sinon.
+    /// « À parer : 14 (vif, 2 × 7) » ou « À vaincre : 3 », en évidence sur la carte (spec #369, C8,
+    /// C9), avec l'icône de la phase.
+    pub goal: Option<crate::IconValue>,
+    /// « Si non paré : 7 dégâts, 4 blessure(s) », en phase de parade pour un ennemi qui attaque, ni
+    /// paré ni vaincu (spec 033, Q4 ; spec 070, C16) ; vide sinon.
     pub stakes: Vec<String>,
     /// « Dans ce combat (2) », replié par défaut ; rien sans ligne (spec 070, C15).
     pub history_title: Option<String>,
@@ -306,6 +311,7 @@ pub fn combat_screen(
         summon_warning: summon_warning(combat, catalog),
         enemies,
         in_progress: in_progress_panel(combat, view, legal_actions, catalog),
+        expected: None,
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
             catalog.format(
@@ -454,6 +460,7 @@ fn enemy_card(context: &EnemyContext, enemy: &CombatEnemy, catalog: &Catalog) ->
                 abilities: token_ability_icons(token, catalog),
                 note: catalog.text("combat.enemy.summoned_note"),
             }),
+            goal: None,
             stakes: (combat.phase == CombatPhase::Block && !enemy.defeated && !enemy.blocked)
                 .then(|| stakes(enemy, view.armor, catalog))
                 .flatten()

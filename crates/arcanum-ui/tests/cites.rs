@@ -352,8 +352,9 @@ fn enemy_card(state: &GameState, wanted: EnemyToken, catalog: &Catalog) -> arcan
     .expect("ennemi du combat")
 }
 
-fn stakes(enemy: &arcanum_ui::EnemyCard) -> Vec<String> {
-    enemy.stakes.clone()
+/// La valeur à atteindre (spec #369, C8 : « À parer » n'est plus dans l'enjeu).
+fn goal(enemy: &arcanum_ui::EnemyCard) -> Option<&str> {
+    enemy.goal.as_ref().map(|goal| goal.value.as_str())
 }
 
 // C39 — Écran de combat : armure et attaque modifiées par la cité, comme les réductions ;
@@ -375,17 +376,9 @@ fn combat_shows_city_bonus() {
     let mages = enemy_card(&blue, token(Enemy::IceMages, 1), &catalog);
     let status = mages.status.clone().unwrap_or_default();
     assert!(status.contains("Attaque 7 (au lieu de 5)"), "{status}");
-    assert!(
-        stakes(&mages).contains(&"À parer : 7".to_string()),
-        "{:?}",
-        mages.stakes
-    );
+    assert_eq!(goal(&mages), Some("À parer : 7"));
     let freezers = enemy_card(&blue, token(Enemy::Freezers, 1), &catalog);
-    assert!(
-        stakes(&freezers).contains(&"À parer : 10 ([[swift]], 2 × 5)".to_string()),
-        "{:?}",
-        freezers.stakes
-    );
+    assert_eq!(goal(&freezers), Some("À parer : 10 ([[swift]], 2 × 5)"));
 
     // Cité rouge : Gardiens (attaque physique 3) brutaux.
     let red = to_block_phase(&city_combat(TileId::Core(8), vec![guardsmen()]));
@@ -402,7 +395,8 @@ fn combat_shows_city_bonus() {
         Some("S'il n'est pas paré, il inflige le double de son attaque.")
     );
     assert!(
-        stakes(&guards)
+        guards
+            .stakes
             .iter()
             .any(|line| line.starts_with("Si non paré : 6 ([[brutal]], 2 × 3)")),
         "{:?}",

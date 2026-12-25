@@ -370,8 +370,14 @@ pub(super) fn pile_window(
         cards: pile
             .iter()
             .rev()
-            .map(|&card| super::hand::window_card(card, catalog))
+            .map(|&card| ChoiceCard {
+                card: super::hand::window_card(card, catalog),
+                selected: false,
+                select: None,
+                tooltip: None,
+            })
             .collect(),
+        validate: None,
         close: Some(Button {
             label: catalog.text("offers.close"),
             command: Command::CloseDiscard,
