@@ -318,7 +318,7 @@ fn known_city_dampens_exploration() {
 // C11 — Un siège Difficile ou Expert de l'arène joue avec les poids de campagne, `--params` ou non.
 #[test]
 fn arena_hard_seat_uses_campaign_weights() {
-    let dir = std::env::temp_dir().join(format!("arene-358-{}", std::process::id()));
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("arene-358");
     for (level, params) in [
         (AiLevel::Hard, Some(follower())),
         (AiLevel::Expert, Some(follower())),
