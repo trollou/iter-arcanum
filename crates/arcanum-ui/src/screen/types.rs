@@ -1177,11 +1177,9 @@ pub struct RecruitPlace {
     pub hex: Hex,
     /// « Recrutement : Village ».
     pub title: String,
-    /// Infobulle de la pastille.
+    /// Infobulle de la pastille ; la seconde ligne invite à cliquer, tant que la liste est fermée.
     pub tooltip: Vec<String>,
     pub units: Vec<RecruitLine>,
-    /// Sans unité recrutable : « Aucune unité de l'offre ne se recrute ici ».
-    pub empty: Option<String>,
     pub close: Button,
 }
 

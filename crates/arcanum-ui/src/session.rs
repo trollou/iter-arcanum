@@ -36,6 +36,7 @@ use hand_over::hand_over_screen;
 mod ai;
 mod duel_result;
 mod hand_over;
+mod recruit;
 mod screen;
 mod shortcuts;
 
@@ -164,6 +165,9 @@ pub struct GameSession {
     previous_turn_open: Option<PlayerId>,
     /// Menu du site replié par le bouton bulle, jusqu'à la fin de l'interaction (spec 075, C30).
     site_menu_folded: bool,
+    /// Spec #355 : le lieu dont la liste des unités recrutables est ouverte, et le joueur de
+    /// l'écran qui l'a ouverte.
+    recruit_open: Option<(PlayerId, Hex)>,
     /// Taille du journal au dernier `Play` : les pas joués depuis forment le trajet (spec 075).
     walk_log_from: Option<usize>,
     /// Une parade vient d'être validée : si tout est paré, on passe aussitôt à l'attaque.
@@ -262,6 +266,7 @@ impl GameSession {
             player_discard_open: None,
             previous_turn_open: None,
             site_menu_folded: false,
+            recruit_open: None,
             walk_log_from: None,
             chain_to_attack: false,
             walk: None,
@@ -640,6 +645,7 @@ impl GameSession {
         self.record_ai_move(departure_before);
         self.note_ai_pause();
         self.note_shown_hands();
+        self.close_lost_recruit_list();
         self.dummy_turn.scan(self.runner.log().entries());
         // Avant la sauvegarde automatique : celle du début du tour porte la nouvelle étape.
         self.advance_tutorial();
@@ -823,6 +829,7 @@ impl GameSession {
                 self.notice = None;
                 self.score_closed = false;
                 self.offers_open = false;
+                self.recruit_open = None;
                 self.walk = None;
                 self.walk_log_from = None;
                 self.departure = DepartureTracker::from_log_len(self.runner.log().len());
@@ -1139,6 +1146,8 @@ impl GameSession {
                     | Command::Load(_)
                     | Command::CloseLoad
                     | Command::OpenOffers
+                    | Command::ToggleRecruitPlace(_)
+                    | Command::CloseRecruitPlace
                     | Command::CloseOffers
                     | Command::OpenDiscard
                     | Command::CloseDiscard
@@ -1289,7 +1298,8 @@ impl GameSession {
                     self.site_menu_folded = !self.site_menu_folded;
                 }
             }
-            Command::ToggleRecruitPlace(_) | Command::CloseRecruitPlace => {}
+            Command::ToggleRecruitPlace(hex) => self.toggle_recruit_place(hex),
+            Command::CloseRecruitPlace => self.recruit_open = None,
             Command::CloseDuelResult => self.close_duel_result(),
             Command::ToggleCombatBoard => {
                 self.combat.viewing_board = !self.combat.viewing_board;

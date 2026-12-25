@@ -399,8 +399,40 @@ pub(crate) fn recruitable_units(state: &GameState, player: PlayerId) -> Vec<Unit
 /// l'offre qui s'y recrutent, dans l'ordre de l'offre (MKUE p. 8, 1 et 4.a ; mêmes lieux que
 /// `interaction_site`). Calculé depuis la vue, à la demande de l'écran : la vue, que l'ordinateur
 /// calcule à chaque coup simulé, n'en porte rien.
-pub fn recruit_places(_view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> {
-    BTreeMap::new()
+pub fn recruit_places(view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> {
+    let team = view.scenario.is_some_and(|scenario| scenario.team());
+    let open = |hex: Hex, site: Site| match site {
+        Site::Monastery => !view.burned_monasteries.contains(&hex),
+        Site::Keep => view
+            .shields
+            .get(&hex)
+            .is_some_and(|owner| team || *owner == view.player),
+        Site::MageTower => view.shields.contains_key(&hex),
+        Site::City(_) => view
+            .cities
+            .get(&hex)
+            .is_some_and(|city| city.is_conquered()),
+        _ => true,
+    };
+    view.map
+        .tiles()
+        .flat_map(|(position, _)| position.hexes())
+        .filter_map(|hex| match view.map.space(hex)?.feature? {
+            Feature::Site(site) if open(hex, site) => Some((hex, recruit_site(site)?)),
+            _ => None,
+        })
+        .map(|(hex, site)| {
+            let units = view
+                .offers
+                .get(&Offer::Units)
+                .into_iter()
+                .flatten()
+                .filter_map(|card| card.unit())
+                .filter(|unit| site.is_none_or(|s| unit.unit.definition().recruit.contains(&s)))
+                .collect();
+            (hex, units)
+        })
+        .collect()
 }
 
 /// Les unités de l'offre dont un lieu de recrutement est `site` (toutes pour `None`).

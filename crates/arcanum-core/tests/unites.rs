@@ -1772,6 +1772,9 @@ fn gunners() -> UnitCard {
     unit(Unit::AmotepGunners, 1)
 }
 
+/// Le village de la campagne 2 (`docs/reference/bac-a-sable.md`).
+const OTHER_VILLAGE: Hex = Hex::new(4, -2);
+
 /// L'offre des cas C1 à C6 de la spec #355.
 fn four_units() -> Vec<UnitCard> {
     vec![peasants(), illusionists(), guardsmen(), gunners()]
@@ -1836,9 +1839,10 @@ fn village_lists_its_units_from_afar() {
         ..Units::default()
     }
     .state();
+    let village = vec![peasants(), guardsmen()];
     assert_eq!(
         places(&state),
-        BTreeMap::from([(VILLAGE, vec![peasants(), guardsmen()])])
+        BTreeMap::from([(VILLAGE, village.clone()), (OTHER_VILLAGE, village)])
     );
 }
 
@@ -1862,7 +1866,7 @@ fn burned_monastery_is_not_a_recruit_place() {
     );
     assert_eq!(
         places(&burned).into_keys().collect::<Vec<_>>(),
-        vec![VILLAGE]
+        vec![VILLAGE, OTHER_VILLAGE]
     );
 }
 

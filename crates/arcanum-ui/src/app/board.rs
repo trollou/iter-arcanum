@@ -322,6 +322,20 @@ impl IterArcanumApp {
         {
             clicked = Some(command);
         }
+        if let Some(place) = game_screen
+            .recruit_places
+            .iter()
+            .find(|place| game_screen.recruit_open == Some(place.hex))
+            && let Some(anchor) = screen.recruit_anchor
+        {
+            let arts = self.thumbnails(
+                ui.ctx(),
+                place.units.iter().map(|line| line.card.illustration),
+            );
+            if let Some(command) = self.recruit_panel(ui.ctx(), anchor, area, place, &arts) {
+                clicked = Some(command);
+            }
+        }
         if let Some(command) = clicked {
             self.client.command(command);
             ui.ctx().request_repaint();
@@ -497,10 +511,128 @@ impl IterArcanumApp {
                 COST_BADGE_TEXT,
             );
         }
+        for mark in &screen.recruit_marks {
+            self.paint_recruit_mark(ui, &painter, mark, pixels_per_point);
+        }
         // Boutons d'action, par-dessus tout, voile de nuit compris (spec 075, L8).
         for action in &screen.actions {
             self.paint_board_action(ui, &painter, action, pixels_per_point);
         }
+    }
+
+    /// Spec #355 : une pastille de recrutement, icône d'unité puis nombre ; pâlie à zéro.
+    fn paint_recruit_mark(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        mark: &crate::RecruitMark,
+        pixels_per_point: f32,
+    ) {
+        let height = mark.rect.height();
+        let some = mark.count > 0;
+        let stroke = if mark.open {
+            Stroke::new(2.0, Color32::WHITE)
+        } else if some {
+            Stroke::new(1.5, CHOICE_STROKE)
+        } else {
+            Stroke::new(1.0, COST_BADGE_DIMMED)
+        };
+        painter.rect(
+            mark.rect,
+            height / 2.0,
+            ACTION_FILL,
+            stroke,
+            egui::StrokeKind::Inside,
+        );
+        let icon = Rect::from_center_size(
+            mark.rect.left_center() + vec2(height * 0.55, 0.0),
+            Vec2::splat(height * 0.72),
+        );
+        let tint = if some {
+            Color32::WHITE
+        } else {
+            Color32::from_gray(140)
+        };
+        let image = crate::ImageId::new("ui", "unit");
+        if let ImagePaint::Texture(texture) =
+            self.paint_of(ui, image, ACTION_FILL, icon, pixels_per_point)
+        {
+            painter.image(texture, icon, full_uv(), tint);
+        }
+        painter.text(
+            mark.rect.right_center() - vec2(height * 0.52, 0.0),
+            egui::Align2::CENTER_CENTER,
+            mark.count.to_string(),
+            egui::FontId::proportional(height * 0.78),
+            if some {
+                COST_BADGE_FILL
+            } else {
+                COST_BADGE_DIMMED
+            },
+        );
+    }
+
+    /// Spec #355 : la liste des unités recrutables d'un lieu, à côté de sa case. Consultation
+    /// seule : seul « Fermer » se clique ; la carte entière au survol d'une ligne.
+    fn recruit_panel(
+        &mut self,
+        ctx: &egui::Context,
+        anchor: Pos2,
+        area: Rect,
+        place: &crate::RecruitPlace,
+        arts: &super::Thumbnails,
+    ) -> Option<Command> {
+        let mut clicked = None;
+        egui::Area::new(egui::Id::unique("recruit_panel"))
+            .order(egui::Order::Foreground)
+            .fixed_pos(anchor)
+            .constrain_to(area)
+            .show(ctx, |ui| {
+                egui::Frame::popup(ui.style())
+                    .stroke(Stroke::new(1.0, CHOICE_STROKE))
+                    .show(ui, |ui| {
+                        ui.set_width(RECRUIT_PANEL_WIDTH);
+                        ui.horizontal(|ui| {
+                            ui.strong(&place.title);
+                            ui.with_layout(
+                                egui::Layout::right_to_left(egui::Align::Center),
+                                |ui| {
+                                    if shortcut_button(
+                                        ui,
+                                        &place.close.label,
+                                        place.close.shortcut.as_deref(),
+                                        &self.catalog,
+                                    )
+                                    .clicked()
+                                    {
+                                        clicked = Some(place.close.command);
+                                    }
+                                },
+                            );
+                        });
+                        for line in &place.units {
+                            let row = ui
+                                .horizontal(|ui| {
+                                    if let Some(&texture) = arts.get(&line.card.illustration) {
+                                        ui.add(
+                                            egui::Image::new(texture)
+                                                .fit_to_exact_size(RECRUIT_ART)
+                                                .corner_radius(3.0),
+                                        );
+                                    }
+                                    ui.label(&line.name);
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| self.icon_value(ui, &line.cost, true),
+                                    );
+                                })
+                                .response;
+                            ui.interact(row.rect, row.id.with("carte"), Sense::hover())
+                                .on_hover_ui(|ui| lone_card(ui, &line.card, arts, &self.catalog));
+                        }
+                    });
+            });
+        clicked
     }
 
     /// Un bouton d'action : disque sombre (rouge pour « Engager le combat »), bord doré, icône ;
@@ -681,6 +813,10 @@ fn site_panel(
         });
     clicked
 }
+
+/// Spec #355 : largeur de la liste, et bande de l'unité (2,4:1).
+const RECRUIT_PANEL_WIDTH: f32 = 290.0;
+const RECRUIT_ART: Vec2 = vec2(77.0, 32.0);
 
 /// Largeur du menu du site, en points.
 const SITE_PANEL_WIDTH: f32 = 240.0;

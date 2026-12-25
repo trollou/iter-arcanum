@@ -44,6 +44,13 @@ impl GameSession {
         if let Some(menu) = &mut screen.site_menu {
             menu.open = !self.site_menu_folded;
         }
+        // Spec #355 : la liste ouverte, tant que son lieu a des unités.
+        screen.recruit_open = self.open_recruit_place(|hex| {
+            screen
+                .recruit_places
+                .iter()
+                .any(|place| place.hex == hex && !place.units.is_empty())
+        });
         // Spec #194 : le tour passé d'un joueur au jeton retourné, annoncé à celui qui joue.
         if let Some(section) = &mut screen.turn_order {
             section.skipped = self.skipped_turn(catalog);

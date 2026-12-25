@@ -39,6 +39,7 @@ mod offers;
 mod panels;
 mod play_area;
 mod players;
+pub(crate) mod recruit;
 mod ritual;
 mod rivals;
 mod ruins;
@@ -890,7 +891,7 @@ pub fn game_screen(
                 title,
                 open: true,
             }),
-        recruit_places: Vec::new(),
+        recruit_places: recruit::recruit_places(view, legal_actions, mode, catalog),
         recruit_open: None,
         site_prompt_hex: None,
         this_turn_title: catalog.text("panel.this_turn"),

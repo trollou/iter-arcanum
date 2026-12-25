@@ -29,6 +29,9 @@ use support::{board_input, play, session_of};
 
 // --- Outils ---
 
+/// Le village de la campagne 2 (`docs/reference/bac-a-sable.md`).
+const OTHER_VILLAGE: Hex = Hex::new(4, -2);
+
 fn catalog(language: &str) -> Catalog {
     Catalog::load(
         &repository_assets_dir().join("i18n"),
@@ -246,7 +249,7 @@ fn each_place_shows_its_count() {
         .map(|mark| (mark.hex, mark.count))
         .collect();
     counts.sort_unstable();
-    assert_eq!(counts, [(VILLAGE, 2), (MONASTERY, 1)]);
+    assert_eq!(counts, [(VILLAGE, 2), (OTHER_VILLAGE, 2), (MONASTERY, 1)]);
 }
 
 // Spec #355, C9.
@@ -294,24 +297,48 @@ fn mark_click_does_not_move() {
     );
 }
 
-// Spec #355, C10 : sous un bouton d'action de taille fixe, au petit zoom, c'est le bouton qui agit.
+// Spec #355, C10 : au bord haut de la zone, « Interagir » descend sur la pastille ; c'est le bouton
+// qui agit.
 #[test]
 fn action_button_wins_over_the_mark() {
     let session = session_of(two_places(VILLAGE, &three_units()));
-    let covered = (10_u8..60).find_map(|zoom| {
-        let zoom = f32::from(zoom);
-        let rect = mark(&session, zoom, VILLAGE).rect;
-        let button = board(&session, zoom, None).actions.into_iter().find(|b| {
-            b.button.command.is_some()
-                && b.center.distance(b.center.clamp(rect.min, rect.max)) < 1.0
-        })?;
-        Some((zoom, button))
-    });
-    let (zoom, button) = covered.expect("un zoom où le bouton touche la pastille");
-    assert_eq!(
-        board(&session, zoom, Some(button.center)).click,
-        button.button.command
+    let catalog = french();
+    let screen = session.screen(&catalog);
+    let (seen, legal) = (session.view(), session.legal_actions());
+    // Le centre du village 5 points au-dessus du bord haut : sa pastille, plus bas, reste visible.
+    let below = area().center() + vec2(0.0, area().height() / 2.0 + 5.0);
+    let camera = BoardCamera {
+        center: camera(40.0).to_board(area(), below),
+        zoom: 40.0,
+    };
+    let board = |cursor| {
+        board_screen(
+            &BoardInput {
+                actions: &screen.board_actions,
+                recruit_places: &screen.recruit_places,
+                ..board_input(&seen, &legal, camera, area(), cursor)
+            },
+            &catalog,
+        )
+    };
+    let drawn = board(None);
+    let mark = drawn
+        .recruit_marks
+        .iter()
+        .find(|mark| mark.hex == VILLAGE)
+        .expect("la pastille du village");
+    let button = drawn
+        .actions
+        .iter()
+        .find(|action| action.button.hex == VILLAGE)
+        .expect("« Interagir »");
+    let shared = button.center.clamp(mark.rect.min, mark.rect.max);
+    assert!(
+        button.center.distance(shared) < button.radius,
+        "le bouton recouvre la pastille"
     );
+    assert!(button.button.command.is_some());
+    assert_eq!(board(Some(shared)).click, button.button.command);
 }
 
 // Spec #355, C11, D4 et L3 : offre vide, la pastille pâle ne fait que le dire, même sur une case
@@ -352,7 +379,7 @@ fn no_mark_while_fighting_or_landing() {
         }
         .events(),
     );
-    assert_eq!(marked(&session), [VILLAGE]);
+    assert_eq!(marked(&session), [VILLAGE, OTHER_VILLAGE]);
     play(&mut session, &challenge(ORCS_2));
     assert!(marked(&session).is_empty());
     session.command(Command::ToggleCombatBoard);
@@ -372,7 +399,10 @@ fn no_mark_while_fighting_or_landing() {
         color: BasicColor::Green,
     });
     let state = state_of(&events);
-    assert_eq!(hexes(&screen_in(&state, &ScreenMode::Normal)), [VILLAGE]);
+    assert_eq!(
+        hexes(&screen_in(&state, &ScreenMode::Normal)),
+        [VILLAGE, OTHER_VILLAGE]
+    );
     let landing = screen_in(
         &state,
         &ScreenMode::Casting(CastChoice {
@@ -393,7 +423,10 @@ fn no_mark_while_fighting_or_landing() {
             skill: Skill::Flight,
         },
     );
-    assert_eq!(hexes(&screen_in(&state, &ScreenMode::Normal)), [VILLAGE]);
+    assert_eq!(
+        hexes(&screen_in(&state, &ScreenMode::Normal)),
+        [VILLAGE, OTHER_VILLAGE]
+    );
     let landing = screen_in(
         &state,
         &ScreenMode::ChoosingSkillTarget(SkillChoice {
@@ -412,9 +445,9 @@ fn no_mark_under_the_site_menu() {
     let mut session = session_of(two_places(VILLAGE, &three_units()));
     let mut before = marked(&session);
     before.sort_unstable();
-    assert_eq!(before, [VILLAGE, MONASTERY]);
+    assert_eq!(before, [VILLAGE, OTHER_VILLAGE, MONASTERY]);
     play(&mut session, &Action::Interact);
-    assert_eq!(marked(&session), [MONASTERY]);
+    assert_eq!(marked(&session), [OTHER_VILLAGE, MONASTERY]);
 }
 
 // Spec #355, C14 : pendant la défausse de fin de tour, la case n'a plus de clic, la pastille si.
@@ -614,7 +647,7 @@ fn list_closes_with_its_mark() {
     assert!(marked(&session).is_empty());
     session.command(Command::CancelChoice);
     session.run_frame();
-    assert_eq!(marked(&session), [VILLAGE]);
+    assert_eq!(marked(&session), [VILLAGE, OTHER_VILLAGE]);
     assert_eq!(opened(&session), None);
 }
 
