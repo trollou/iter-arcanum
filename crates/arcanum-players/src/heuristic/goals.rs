@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use arcanum_core::{
     BasicColor, CityRule, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature,
-    Hex, Offer, PlayerView, RecruitSite, Site, TilePosition, Unit,
+    Hex, Offer, PlayerView, Site, TilePosition, Unit, recruit_place,
 };
 
 use super::estimate::round_influence;
@@ -491,28 +491,6 @@ pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Opti
     })
 }
 
-/// Le lieu de recrutement d'un site où le héros peut interagir (MKUE p. 8, 4) : village,
-/// monastère non incendié, forteresse, tour de mage ou cité conquises par lui. `Some(None)` : toutes
-/// les unités (cité blanche, MKUE p. 8, 4.e).
-fn recruit_site(view: &PlayerView, hex: Hex, site: Site) -> Option<Option<RecruitSite>> {
-    let own = view.shields.get(&hex) == Some(&view.player);
-    let city_own = view
-        .cities
-        .get(&hex)
-        .is_some_and(|city| city.leader == Some(view.player));
-    match site {
-        Site::Village => Some(Some(RecruitSite::Village)),
-        Site::Monastery if !view.burned_monasteries.contains(&hex) => {
-            Some(Some(RecruitSite::Monastery))
-        }
-        Site::Keep if own => Some(Some(RecruitSite::Keep)),
-        Site::MageTower if own => Some(Some(RecruitSite::MageTower)),
-        Site::City(BasicColor::White) if city_own => Some(None),
-        Site::City(_) if city_own => Some(Some(RecruitSite::City)),
-        _ => None,
-    }
-}
-
 /// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure.
 /// Valeur : niveau × `units` × part des manches restantes, moins celle de l'unité renvoyée faute
 /// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : Influence estimée / coût.
@@ -559,7 +537,7 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
             else {
                 return None;
             };
-            let place = recruit_site(view, hex, site)?;
+            let place = recruit_place(view, hex, site)?;
             let best = offer
                 .iter()
                 .map(|unit| unit.definition())
