@@ -237,6 +237,12 @@ impl GameSession {
                     self.command(command);
                 }
             }
+            // Issue #367 : Échap replie le menu du site, comme le bouton bulle, sans le rouvrir.
+            (Shortcut::Cancel, ScreenMode::Normal)
+                if self.view().interaction.is_some() && !self.site_menu_folded =>
+            {
+                self.command(Command::ToggleSiteMenu);
+            }
             (Shortcut::Cancel, _) => self.command(Command::CancelChoice),
             (Shortcut::Undo, _) => self.command(Command::Undo),
             (Shortcut::Save, _) => self.command(Command::Save),
