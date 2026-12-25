@@ -130,7 +130,12 @@ enum Supply {
     Real(Mana),
     /// Main type : `count` sources, chacune la moyenne des cartes, et autant d'effets renforcés
     /// que de `mana`, couleurs ignorées.
-    Typical { count: usize, mana: f64 },
+    /// Essai #358 : `kept`, les cartes gardées en main, jouées telles quelles.
+    Typical {
+        count: usize,
+        mana: f64,
+        kept: Vec<Powerable>,
+    },
 }
 
 /// Le mana du tour (MKUE p. 5, *Using Mana*).
@@ -424,10 +429,26 @@ impl Resources {
     /// pioche ; pioche vide, de toutes ses cartes (la manche suivante). Un dé de la Source : les
     /// jetons de ce tour auront disparu.
     pub fn typical(view: &PlayerView) -> Resources {
+        let mana = 1.0 + f64::from(view.inventory.total());
+        if keeps_hand(view) {
+            let mut cards: Vec<DeedCard> = view.deck_cards.iter().map(|card| card.card()).collect();
+            cards.sort_unstable();
+            let kept = view.hand.iter().map(|card| Powerable::of_card(card.card()));
+            let supply = Supply::Typical {
+                count: view
+                    .hand_limit
+                    .saturating_sub(view.hand.len())
+                    .min(view.deck_size),
+                mana,
+                kept: kept.collect(),
+            };
+            return Resources::of(view, &cards, supply);
+        }
         let cards = typical_cards(view);
         let supply = Supply::Typical {
             count: view.hand_limit.min(cards.len()),
-            mana: 1.0 + f64::from(view.inventory.total()),
+            mana,
+            kept: Vec::new(),
         };
         Resources::of(view, &cards, supply)
     }
@@ -480,8 +501,24 @@ impl Resources {
                     })
                     .collect()
             }
-            &Supply::Typical { count, mana } => {
+            Supply::Typical { count, mana, kept } => {
+                let (count, mut mana) = (*count, *mana);
                 let each = 1.0 / self.cards.len().max(1) as f64;
+                let mut kept: Vec<(Source, Source)> =
+                    kept.iter().map(|card| card.sources(resisted)).collect();
+                kept.sort_by(|(_, a), (_, b)| b.largest().total_cmp(&a.largest()));
+                let kept: Vec<Source> = kept
+                    .into_iter()
+                    .map(|(free, gain)| {
+                        let share = if gain.largest() > 0.0 {
+                            mana.min(1.0)
+                        } else {
+                            0.0
+                        };
+                        mana -= share;
+                        free.plus(gain, share)
+                    })
+                    .collect();
                 let share = (mana / count.max(1) as f64).min(1.0);
                 let average = self.cards.iter().fold(Source::default(), |sum, card| {
                     let (free, gain) = card.sources(resisted);
@@ -490,7 +527,10 @@ impl Resources {
                 let units = units
                     .iter()
                     .map(|unit| Source::new(&unit.powered, resisted));
-                std::iter::repeat_n(average, count).chain(units).collect()
+                std::iter::repeat_n(average, count)
+                    .chain(kept)
+                    .chain(units)
+                    .collect()
             }
         };
         sources.extend(self.skills.iter().map(|(day, night)| {
@@ -544,6 +584,22 @@ fn ready_skills(view: &PlayerView) -> impl Iterator<Item = Skill> + '_ {
         .filter(|skill| skill.state == SkillState::Ready)
         .map(|skill| skill.skill)
 }
+
+/// Essai #358 : la manche continue avec cette main ; sinon le prochain combat se mène avec une main neuve.
+fn keeps_hand(view: &PlayerView) -> bool {
+    KEEP.load(std::sync::atomic::Ordering::Relaxed)
+        && view.round_announced_by.is_none()
+        && view
+            .hand
+            .iter()
+            .filter(|card| !card.card().is_wound())
+            .count()
+            + view.deck_size
+            >= 3
+}
+
+/// Essai #358 : interrupteur de l'essai (variable KEEP).
+pub static KEEP: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// Les cartes dont la main type est la moyenne.
 fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
@@ -755,6 +811,7 @@ impl Fight {
 /// Ce dont dépend la main type.
 #[derive(PartialEq, Eq, Hash)]
 struct HandKey {
+    kept: Option<Vec<DeedCard>>,
     cards: Vec<DeedCard>,
     limit: usize,
     crystals: u32,
@@ -766,6 +823,11 @@ struct HandKey {
 impl HandKey {
     fn of(view: &PlayerView) -> HandKey {
         HandKey {
+            kept: keeps_hand(view).then(|| {
+                let mut kept: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
+                kept.sort_unstable();
+                kept
+            }),
             cards: typical_cards(view),
             limit: view.hand_limit,
             crystals: view.inventory.total(),

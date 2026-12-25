@@ -11,7 +11,7 @@ mod plan;
 mod prospect;
 mod rules;
 
-pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook};
+pub use fight::{FightRules, Foe, KEEP, Outlook, Resources, Stakes, outlook};
 pub use goals::threshold_outcome;
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{

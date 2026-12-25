@@ -47,7 +47,10 @@ pub(super) fn goals(
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
-            besieging(view, params) * urgency * weights.exploration * explore.map_or(0.0, |cost| nearness(cost, reach)),
+            besieging(view, params)
+                * urgency
+                * weights.exploration
+                * explore.map_or(0.0, |cost| nearness(cost, reach)),
         ))
         .chain(
             combats(view, params, &travel, memo, without)
@@ -162,7 +165,9 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
     };
     // Essai #358 : la nuit, les défenseurs sont cachés jusqu'à l'engagement ; leur couleur suffit.
     let hidden: Vec<EnemyColor> = if view.combat.is_none() {
-        let colors = hexes.iter().filter_map(|hex| view.face_down_defenders.get(hex));
+        let colors = hexes
+            .iter()
+            .filter_map(|hex| view.face_down_defenders.get(hex));
         colors.flatten().copied().collect()
     } else {
         Vec::new()
