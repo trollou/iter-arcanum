@@ -63,7 +63,11 @@ if [ "${1:-}" = "--rouge" ]; then
         set -- --workspace
     fi
     sortie=$(mktemp)
-    trap 'code=$?; rm -f "$sortie"; [ "$code" -eq 0 ] || signaler_disque_plein' EXIT
+    finir_rouge() { # <code de sortie>
+        rm -f "$sortie"
+        [ "$1" -eq 0 ] || signaler_disque_plein
+    }
+    trap 'finir_rouge $?' EXIT
     RUST_BACKTRACE=0 cargo test "$@" --no-fail-fast --message-format=short >"$sortie" 2>&1
     if grep -q '^error: could not compile' "$sortie"; then
         echo "rouge : la compilation échoue, ce n'est pas un rouge (squelette todo!() d'abord) :"
