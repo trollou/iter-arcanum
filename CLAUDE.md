@@ -39,7 +39,8 @@ Le cycle est toujours le même :
 3. **Code minimal** pour les faire passer.
 4. **Refactor** avec les tests au vert.
 5. **Vérifier** avant de déclarer une tâche terminée : `fmt`, `clippy` et `test` (voir Commandes), tous au vert.
-6. **Rétrospective** Bilan de fin de spec, avant de clore le fil d'implémentation : points à améliorer (méthode, optimisation du code et ses tests, optimisation contexte et tokens…), en s'appuyant sur `scripts/qualite.sh` (taille, complexité, duplication comparées à la référence, puis `--enregistrer` ; `--couverture` en fin de milestone : `docs/qualite/README.md`). Une issue GitHub par point réel, confirmé avec Mathieu, avec le label `bilan` (`docs/issues.md`) ; s'il n'y a rien, le dire explicitement dans le compte rendu.
+6. **Relecture** du code par un fil neuf, avant la fusion de toute PR de spec ou d'issue qui change du code : le skill `relecture` (`.claude/skills/relecture/SKILL.md`), qui part de la spec, vérifie que le code y est conforme et éprouve les tests. Le relecteur ne pousse rien ; le fil qui a écrit le code corrige.
+7. **Rétrospective** Bilan de fin de spec, avant de clore le fil d'implémentation : points à améliorer (méthode, optimisation du code et ses tests, optimisation contexte et tokens…), en s'appuyant sur `scripts/qualite.sh` (taille, complexité, duplication comparées à la référence, puis `--enregistrer` ; `--couverture` en fin de milestone : `docs/qualite/README.md`). Une issue GitHub par point réel, confirmé avec Mathieu, avec le label `bilan` (`docs/issues.md`) ; s'il n'y a rien, le dire explicitement dans le compte rendu.
 
 Règles qui en découlent :
 
@@ -81,7 +82,8 @@ iter-arcanum/
 │   ├── specs/          # une spec par fonctionnalité (issue-<N>-<sujet>.md) ; PLAN.md archivé
 │   ├── decisions/      # décisions d'architecture (ADR)
 │   └── glossaire.md
-└── .claude/rules/      # règles propres à chaque crate, chargées à la demande
+├── .claude/rules/      # règles propres à chaque crate, chargées à la demande
+└── .claude/skills/     # procédures que Claude charge à la demande : relecture (relire une PR avant sa fusion)
 ```
 
 - Dépendances : `arcanum-ui` → `arcanum-persistance`, `arcanum-i18n`, `arcanum-audio`, `arcanum-players` → `arcanum-core`. Jamais l'inverse ; `arcanum-core` ne dépend de rien du projet.
