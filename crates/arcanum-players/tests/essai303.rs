@@ -191,7 +191,13 @@ impl arcanum_core::Player for Chrono {
             self.turn = v.turn;
         }
         let start = std::time::Instant::now();
+        let before = self.inner.stats();
         self.inner.request_with_simulator(v, l, s);
-        self.spent += start.elapsed().as_secs_f64();
+        let t = start.elapsed().as_secs_f64();
+        self.spent += t;
+        if std::env::var("DETAIL").is_ok() {
+            let after = self.inner.stats();
+            println!("DET {} {}s{:?} {:.3} {} {}", v.round, v.turn, v.player, t, after.searches - before.searches, after.rollouts - before.rollouts);
+        }
     }
 }
