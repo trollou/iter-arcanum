@@ -1306,6 +1306,14 @@ fn recruit_view(offer: &[Unit], owned: &[Unit]) -> PlayerView {
     view
 }
 
+/// La même vue sans unité, figurine sur `figure`. Les tests des sites fortifiés la posent sur le
+/// site : les trajets de l'ordinateur n'entrent sur aucun d'eux, même conquis.
+fn recruit_view_at(figure: Hex, offer: &[Unit]) -> PlayerView {
+    let mut view = view(&recruit_state(figure, &[], offer, &[]), SOLO);
+    view.tile_deck = Default::default();
+    view
+}
+
 fn influence_hand() -> [CardId; 3] {
     [
         card(BasicAction::Promise, 1),
@@ -1327,21 +1335,20 @@ fn recruit_site_attracts() {
     assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
 }
 
-/// La note du recrutement vers les lieux de `view` : la part du but `recruitment` dans la note.
+/// La part du seul recrutement dans la note de `view` : les autres buts, qui le masqueraient, à 0.
 fn recruit_part(view: &PlayerView, params: &AiParams) -> f64 {
-    let mut without = params.clone();
-    without.goals.recruitment = 0.0;
-    let mut view = view.clone();
-    view.hand = influence_hand().to_vec();
-    view.deck_cards.clear();
-    note(&view, params) - note(&view, &without)
+    let mut only = params.clone();
+    only.goals.cities = 0.0;
+    only.goals.exploration = 0.0;
+    only.goals.combat = 0.0;
+    goal_part_with(view, &influence_hand(), &only)
 }
 
 // Issue #363 — MKUE p. 8, 1 : une tour de mage conquise par un autre joueur attire aussi.
 #[test]
 fn conquered_mage_tower_of_another_player_attracts() {
     let params = normal();
-    let mut view = recruit_view(&[Unit::Illusionists], &[]);
+    let mut view = recruit_view_at(MAGE_TOWER, &[Unit::Illusionists]);
     // Le monastère, où se recrutent aussi les Illusionnistes, est incendié.
     view.burned_monasteries.push(MONASTERY);
     assert_eq!(recruit_part(&view, &params), 0.0);
@@ -1354,7 +1361,7 @@ fn conquered_mage_tower_of_another_player_attracts() {
 #[test]
 fn allied_keep_attracts_but_not_an_opponents() {
     let params = normal();
-    let mut view = recruit_view(&[Unit::UtemSwordsmen], &[]);
+    let mut view = recruit_view_at(KEEP, &[Unit::UtemSwordsmen]);
     view.shields.insert(KEEP, PlayerId(1));
     view.scenario = Some(Scenario::blitz_conquest());
     assert_eq!(recruit_part(&view, &params), 0.0);
@@ -1367,7 +1374,11 @@ fn allied_keep_attracts_but_not_an_opponents() {
 #[test]
 fn conquered_city_of_another_leader_attracts() {
     let params = normal();
-    let mut view = view(&City::default().state(), SOLO);
+    let city = City {
+        figure: CITY,
+        ..City::default()
+    };
+    let mut view = view(&city.state(), SOLO);
     view.tile_deck = Default::default();
     view.offers = recruit_view(&[Unit::AltemMages], &[]).offers;
     assert_eq!(recruit_part(&view, &params), 0.0);

@@ -201,7 +201,8 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
   Aucun but ne doit valoir plus que sa réalisation : les poids `combat` et `cities` restent au plus à 1, sinon le héros garde
   le but et refuse le coup qui le réalise (C40, C44, C71).
 - **Recrutement** : la meilleure unité des offres qui se recrute à ce site, sur un site où le héros peut interagir (village,
-  monastère non incendié, forteresse, tour de mage ou cité conquises par lui ; rien sur la Réputation X). Valeur d'une unité :
+  monastère non incendié, forteresse conquise par lui ou, en coopération, par un allié, tour de mage ou cité conquise par
+  n'importe qui, comme le moteur, issue #363 ; rien sur la Réputation X). Valeur d'une unité :
   niveau × `units` × part des manches restantes (`1 − (manche − 1) / manches`). Coût : son Influence moins le bonus de
   Réputation, au moins 0. Influence estimée (`estimate.rs`) : la main, plus `deck_share` × la pioche, les points du tour, les
   unités et les compétences prêtes ; la plus grande valeur de chaque carte, au moins 1 de côté.

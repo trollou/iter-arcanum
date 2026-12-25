@@ -395,18 +395,19 @@ pub(crate) fn recruitable_units(state: &GameState, player: PlayerId) -> Vec<Unit
     offered_units(state, site)
 }
 
-/// Spec #355 : les lieux du plateau où ce joueur peut recruter, sans y être, et les unités de
-/// l'offre qui s'y recrutent, dans l'ordre de l'offre (MKUE p. 8, 1 et 4.a ; mêmes lieux que
-/// `interaction_site`). Calculé depuis la vue, à la demande de l'écran : la vue, que l'ordinateur
-/// calcule à chaque coup simulé, n'en porte rien.
-pub fn recruit_places(view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> {
-    let team = view.scenario.is_some_and(|scenario| scenario.team());
-    let open = |hex: Hex, site: Site| match site {
+/// Ce qui se recrute dans le `site` de la case `hex` pour ce joueur, sans y être (MKUE p. 8, 1
+/// et 4.a ; mêmes lieux que `interaction_site`) : `None` s'il n'y recrute pas, `Some(None)` pour
+/// toutes les unités. Pour l'écran (spec #355) et les buts de l'ordinateur, très souvent calculés.
+pub fn recruit_place(
+    view: &crate::PlayerView,
+    hex: Hex,
+    site: Site,
+) -> Option<Option<RecruitSite>> {
+    let open = match site {
         Site::Monastery => !view.burned_monasteries.contains(&hex),
-        Site::Keep => view
-            .shields
-            .get(&hex)
-            .is_some_and(|owner| team || *owner == view.player),
+        Site::Keep => view.shields.get(&hex).is_some_and(|owner| {
+            *owner == view.player || view.scenario.is_some_and(|scenario| scenario.team())
+        }),
         Site::MageTower => view.shields.contains_key(&hex),
         Site::City(_) => view
             .cities
@@ -414,11 +415,18 @@ pub fn recruit_places(view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> 
             .is_some_and(|city| city.is_conquered()),
         _ => true,
     };
+    open.then(|| recruit_site(site)).flatten()
+}
+
+/// Spec #355 : les lieux du plateau où ce joueur peut recruter, sans y être, et les unités de
+/// l'offre qui s'y recrutent, dans l'ordre de l'offre. Calculé depuis la vue, à la demande de
+/// l'écran : la vue, que l'ordinateur calcule à chaque coup simulé, n'en porte rien.
+pub fn recruit_places(view: &crate::PlayerView) -> BTreeMap<Hex, Vec<UnitCard>> {
     view.map
         .tiles()
         .flat_map(|(position, _)| position.hexes())
         .filter_map(|hex| match view.map.space(hex)?.feature? {
-            Feature::Site(site) if open(hex, site) => Some((hex, recruit_site(site)?)),
+            Feature::Site(site) => Some((hex, recruit_place(view, hex, site)?)),
             _ => None,
         })
         .map(|(hex, site)| {
