@@ -19,6 +19,7 @@ impl GameSession {
         // Spec #252 (C25, C30, C31) : le résultat pas encore vu, ou le plateau une fois vu.
         let aftermath = self.duel_screen_view(&mut view, &legal, catalog);
         let mut screen = game_screen(&view, phase, &self.mode, catalog);
+        self.show_framed_card(&mut screen, &view, &legal);
         screen.duel_aftermath = aftermath;
         if let Some(result) = self.shown_result() {
             screen.duel = crate::screen::duel_screen(&result.view, &[], catalog);
@@ -43,7 +44,18 @@ impl GameSession {
         }
         if let Some(menu) = &mut screen.site_menu {
             menu.open = !self.site_menu_folded;
+            // Issue #367 : Échap ne fait que replier.
+            if menu.open {
+                crate::screen::show_fold_shortcut(&mut screen.board_actions, catalog);
+            }
         }
+        // Spec #355 : la liste ouverte, tant que son lieu a des unités.
+        screen.recruit_open = self.open_recruit_place(|hex| {
+            screen
+                .recruit_places
+                .iter()
+                .any(|place| place.hex == hex && !place.units.is_empty())
+        });
         // Spec #194 : le tour passé d'un joueur au jeton retourné, annoncé à celui qui joue.
         if let Some(section) = &mut screen.turn_order {
             section.skipped = self.skipped_turn(catalog);
@@ -67,6 +79,8 @@ impl GameSession {
         screen.suffered = self.suffered_at_turn_start(&view, catalog);
         // Spec #313 (C10, C11) : aucune fenêtre de choix, ni la fenêtre de fin, pendant la pause.
         if self.ai_pause.is_some() {
+            // Spec #369, L3 : le tour montré est celui de l'ordinateur.
+            screen.round_last_turn = None;
             screen.tactic_choice = None;
             screen.attendance = None;
             screen.cooperative = None;
@@ -86,6 +100,8 @@ impl GameSession {
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
             screen.hand.clear();
+            // Spec #369, L3 : son tour commence à « Voir ma main ».
+            screen.round_last_turn = None;
             // C19 : le choix de la tactique attend « Voir ma main ».
             screen.tactic_choice = None;
             screen.attendance = None;
@@ -127,5 +143,42 @@ impl GameSession {
             }
         }
         screen
+    }
+
+    /// Spec #369 : l'encadré de la carte choisie et ce que « Valider » joue, dans la fenêtre de
+    /// choix ouverte.
+    fn show_framed_card(&self, screen: &mut GameScreen, view: &PlayerView, legal: &[Action]) {
+        let Some(place) = self.framed_card else {
+            return;
+        };
+        let Some(choice) = open_choice(view, legal, &self.mode) else {
+            return;
+        };
+        let Some(command) = choice.command_of(place) else {
+            return;
+        };
+        let (cards, validate) = if let Some(window) = &mut screen.level_choice {
+            (&mut window.advanced_actions, &mut window.validate)
+        } else if let Some(window) = [
+            &mut screen.artifact_choice,
+            &mut screen.spell_choice,
+            &mut screen.advanced_action_reward,
+            &mut screen.unit_reward,
+            &mut screen.gain_choice,
+            &mut screen.preparation,
+        ]
+        .into_iter()
+        .find_map(Option::as_mut)
+        {
+            (&mut window.cards, &mut window.validate)
+        } else {
+            return;
+        };
+        if let Some(card) = cards.get_mut(place) {
+            card.selected = true;
+        }
+        if let Some(validate) = validate {
+            validate.command = Some(command);
+        }
     }
 }

@@ -165,6 +165,8 @@ pub(crate) fn ai_level_key(level: AiLevel) -> &'static str {
         AiLevel::Random => "ai.level.random",
         AiLevel::Easy => "ai.level.easy",
         AiLevel::Normal => "ai.level.normal",
+        AiLevel::Hard => "ai.level.hard",
+        AiLevel::Expert => "ai.level.expert",
     }
 }
 
@@ -677,14 +679,15 @@ pub fn new_game_screen(
     let heroes = Hero::ALL
         .into_iter()
         .map(|hero| {
-            // Spec #192 (C9, L2) : le héros d'un autre joueur est grisé, « Pris par Sam ».
+            // Spec #192 (C9, L2) : le héros d'un autre joueur s'échange, « Échanger avec
+            // Sam » (issue #364).
             let taken = hero_taken_by(form, hero, selected);
             HeroChoice {
                 hero,
                 name: catalog.text(hero.label_key()),
                 tagline: match taken {
                     Some(index) => catalog.format(
-                        "new_game.hero_taken",
+                        "new_game.hero_swap",
                         &[("name", &entry_name(index, &form.players[index], catalog))],
                     ),
                     None => catalog.text(&sheet_key(hero.label_key(), "tagline")),
@@ -693,7 +696,7 @@ pub fn new_game_screen(
                 image: hero_image(hero),
                 fallback: hero_color(hero),
                 selected: shown_hero(form) == hero,
-                enabled: (!tutorial || hero == crate::tutorial::TUTORIAL_HERO) && taken.is_none(),
+                enabled: !tutorial || hero == crate::tutorial::TUTORIAL_HERO,
                 command: Command::ChooseHero(hero),
             }
         })

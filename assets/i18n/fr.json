@@ -34,6 +34,12 @@
   },
   "board": {
     "recenter": "Recentrer le plateau",
+    "recruit": {
+      "title": "Recrutement : {site}",
+      "count": "Unités de l'offre recrutables ici : {count}",
+      "click": "Cliquez pour les voir",
+      "none": "Aucune unité de l'offre ne se recrute ici"
+    },
     "hover": {
       "hero": "Votre héros",
       "forbidden": "Au-delà de la côte : aucune tuile ne peut être posée ici",
@@ -1163,6 +1169,10 @@
     "skipped_assault": "{name} passe son tour (assaut coopératif)"
   },
   "round": {
+    "last_turn": {
+      "banner": "Dernier tour de la manche : {name} a annoncé la fin",
+      "dummy": "le joueur fantôme"
+    },
     "announce": {
       "button": "Annoncer la fin de la manche",
       "optional": "Votre deck est vide : vous pouvez annoncer la fin de la manche au lieu de jouer ce tour.",
@@ -1389,6 +1399,7 @@
       "summons": "[[summon]] : {monster} invoqué",
       "summoned_note": "retirée après les dégâts, sans gloire",
       "stakes_block": "À parer : {block}",
+      "armor_goal": "À vaincre : {armor}",
       "stakes_damage": "Si non paré : {damage} dégâts, {wounds} blessure(s)",
       "swift_block": "{block} ([[swift]], 2 × {attack})",
       "brutal_damage": "{damage} ([[brutal]], 2 × {attack})",
@@ -1577,7 +1588,7 @@
     "cooperative_only": "Ce scénario se joue à 2 ou 3 joueurs.",
     "recap_players": "{scenario} · {count} joueurs",
     "recap_players_cooperative": "{scenario} · {count} joueurs · assaut coopératif",
-    "hero_taken": "Pris par {name}",
+    "hero_swap": "Échanger avec {name}",
     "player_chip": "{n} {name} : {hero}",
     "seat_human": "Humain",
     "seat_ai": "Ordinateur",
@@ -1796,7 +1807,6 @@
   "reward": {
     "pending": "Récompense en fin de tour : {count} artefact(s)",
     "choose_artifact": "Récompense : prenez un artefact",
-    "take": "Prendre",
     "choose_spell": "Récompense : prenez un sort",
     "pending_spell": "Récompense en fin de tour : {count} sort(s)",
     "die": "Dé de récompense : {color}, {reward}",
@@ -1977,6 +1987,7 @@
   "menu": {
     "title": "Menu",
     "round": "Manche {round}/{limit} (tour {number})",
+    "round_last": "Manche {round}/{limit} (dernier tour)",
     "fullscreen": "Plein écran",
     "quit": "Quitter",
     "tiles": {
@@ -2069,6 +2080,7 @@
     "space": "{place} ({q}, {r})"
   },
   "choice": {
+    "validate": "Valider",
     "token_color": "Rituel de sang : couleur du jeton ({left} à choisir)",
     "crystal": "Rituel de sang : payer un mana de base pour un cristal ?",
     "decline": "Non merci"
@@ -2401,7 +2413,6 @@
       "text": "Avant chacun de vos tours, au choix : posez face cachée sous cette carte la carte du dessus de votre deck, ou retournez la tactique et prenez en main toutes les cartes posées dessous."
     },
     "choose_title": "Choisir une tactique ({time})",
-    "take": "Prendre cette tactique",
     "flipped": "Retournée : a servi",
     "number": "N° {number}",
     "rethink_prompt": "Faux départ : cochez jusqu'à 3 cartes à défausser",
@@ -2422,6 +2433,7 @@
     "meditation_confirm": "Remélanger et piocher {count} carte(s)",
     "stored": "Dessous : {count} carte(s)",
     "sparing_prompt": "Provisions ({count} carte(s) dessous) : avant ce tour",
+    "sparing_last_turn": "Dernier tour de la manche : dernière occasion de prendre ces {count} carte(s) en main.",
     "sparing_store": "Poser la carte du dessus du deck",
     "sparing_take": "Retourner et prendre {count} carte(s)",
     "taken_by": "Prise par {name}",
@@ -2702,7 +2714,9 @@
     "level": {
       "random": "Hasard",
       "easy": "Facile",
-      "normal": "Normal"
+      "normal": "Normal",
+      "hard": "Difficile",
+      "expert": "Expert"
     },
     "thinking": "{name} réfléchit…",
     "hurry": "Accélérer",

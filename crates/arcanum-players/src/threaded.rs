@@ -2,7 +2,7 @@ use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
 
-use arcanum_core::{Action, Player, PlayerView, Simulator};
+use arcanum_core::{Action, Interrupt, Player, PlayerView, Simulator};
 
 /// Une demande numérotée : une réponse à une demande dépassée (retour en arrière, nouvelle
 /// demande) est ignorée.
@@ -22,6 +22,8 @@ pub struct Threaded {
     answers: Receiver<(u64, usize)>,
     next_id: u64,
     thread: Option<JoinHandle<()>>,
+    /// Spec #303 (C8) : arrête la réflexion de la dernière demande.
+    interrupt: Interrupt,
     /// Le joueur enveloppé simule (spec #201) : su avant qu'il parte dans son fil.
     simulates: bool,
 }
@@ -66,6 +68,7 @@ impl Threaded {
             requests: Some(requests),
             answers,
             next_id: 0,
+            interrupt: Interrupt::default(),
             thread: Some(thread),
             simulates,
         }
@@ -74,7 +77,9 @@ impl Threaded {
 
 impl Threaded {
     fn send(&mut self, view: &PlayerView, legal_actions: &[Action], simulator: Option<Simulator>) {
-        self.next_id += 1;
+        self.cancel();
+        self.interrupt = Interrupt::default();
+        let simulator = simulator.map(|simulator| simulator.with_interrupt(self.interrupt.clone()));
         if let Some(requests) = &self.requests {
             // Le fil arrêté (joueur en panique) : la demande reste sans réponse, comme un humain absent.
             let _ = requests.send(Request {
@@ -113,11 +118,19 @@ impl Player for Threaded {
         }
         None
     }
+
+    fn cancel(&mut self) {
+        self.interrupt.raise();
+        // La réponse d'une demande sans cours est ignorée.
+        self.next_id += 1;
+    }
 }
 
 impl Drop for Threaded {
     fn drop(&mut self) {
-        // Fermer le canal des demandes arrête le fil à sa prochaine vérification.
+        // Fermer le canal des demandes arrête le fil à sa prochaine vérification ; le signal, un calcul
+        // en cours.
+        self.interrupt.raise();
         self.requests = None;
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();

@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use arcanum_core::{
     Action, AiLevel, AiSeat, GameConfig, GameRunner, GameState, Hero, Player, PlayerId, PlayerView,
-    Scenario, ScenarioId, Seat, StepOutcome, apply, new_game, view,
+    Scenario, ScenarioId, Seat, Simulator, StepOutcome, apply, new_game, view,
 };
 use arcanum_players::{RandomPlayer, Threaded, ai_player};
 
@@ -195,6 +195,88 @@ fn threaded_player_never_blocks() {
     assert_eq!(choice, 1);
     drop(player);
     assert!(dropped.load(Ordering::SeqCst), "le fil s'est arrêté");
+}
+
+/// Un joueur qui calcule sans répondre tant que sa demande a cours, comme une longue recherche.
+struct Thinking {
+    started: Arc<AtomicBool>,
+}
+
+impl Player for Thinking {
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {}
+
+    fn poll(&mut self) -> Option<usize> {
+        Some(0)
+    }
+
+    fn simulates(&self) -> bool {
+        true
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        _view: &PlayerView,
+        _legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        self.started.store(true, Ordering::SeqCst);
+        // Borne : un signal jamais levé fait échouer le test au lieu de le bloquer.
+        let end = Instant::now() + Duration::from_secs(3);
+        while !simulator.interrupt().raised() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
+}
+
+// Spec #303, C8 : une longue réflexion s'arrête en moins de 100 ms à la fermeture de la partie, à un
+// retour en arrière, et devant une demande plus récente ; sa réponse est ignorée. La meilleure de cinq
+// mesures : une machine de CI chargée peut suspendre un fil plus de 100 ms.
+#[test]
+fn long_thinking_is_interrupted() {
+    let config = GameConfig::solo(1, Scenario::first_reconnaissance(), Hero::Arythea);
+    let state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    let once = |stop: fn(Threaded)| {
+        let started = Arc::new(AtomicBool::new(false));
+        let mut player = Threaded::new(Box::new(Thinking {
+            started: Arc::clone(&started),
+        }));
+        let simulator = Simulator::new(&state).expect("décision");
+        player.request_with_simulator(&some_view(), &[end_turn()], simulator);
+        while !started.load(Ordering::SeqCst) {
+            std::thread::yield_now();
+        }
+        let start = Instant::now();
+        stop(player);
+        start.elapsed()
+    };
+    let limit = Duration::from_millis(100);
+    let stopped = |stop: fn(Threaded)| {
+        let mut best = Duration::MAX;
+        for _ in 0..5 {
+            best = best.min(once(stop));
+            if best < limit {
+                break;
+            }
+        }
+        best
+    };
+    let closed = stopped(drop);
+    assert!(closed < limit, "{closed:?}");
+    let undone = stopped(|mut player| {
+        player.cancel();
+        std::thread::sleep(Duration::from_millis(20));
+        assert_eq!(player.poll(), None, "la réponse n'a plus cours");
+    });
+    assert!(undone < limit, "{undone:?}");
+    let replaced = stopped(|mut player| {
+        player.request(&some_view(), &[end_turn()]);
+        while player.poll().is_none() {
+            std::thread::yield_now();
+        }
+    });
+    assert!(replaced < limit, "{replaced:?}");
 }
 
 /// Reconnaît une sorte de décision à l'une de ses actions légales.

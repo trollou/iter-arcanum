@@ -120,6 +120,10 @@ pub enum Command {
     /// Le bouton bulle pendant une interaction : replier ou déplier le menu du site (spec 075,
     /// C30).
     ToggleSiteMenu,
+    /// Spec #355 : ouvrir ou fermer la liste des unités recrutables de ce lieu.
+    ToggleRecruitPlace(Hex),
+    /// Spec #355 : fermer cette liste.
+    CloseRecruitPlace,
     /// « Annuler » une parade insuffisante : revenir en arrière jusqu'avant « Parer » (spec 070).
     CancelBlock,
     /// « Annuler » une attaque insuffisante : revenir en arrière jusqu'avant « Attaquer ».
@@ -257,6 +261,9 @@ pub enum Command {
     SelectTactic(arcanum_core::Tactic),
     /// Encadrer cette compétence dans la fenêtre du niveau pair, sans rien jouer (spec #20, Q1).
     SelectSkill(arcanum_core::Skill),
+    /// Encadrer la carte de cette place dans la fenêtre de choix ouverte, sans rien jouer (spec
+    /// #369) ; sans effet sur une carte refusée.
+    SelectCard(usize),
     /// Prendre cette action avancée au niveau pair : la compétence encadrée, puis la carte
     /// (spec #20, C5).
     TakeLevelReward(CardId),
@@ -1097,13 +1104,17 @@ pub struct PurchaseButton {
     pub primary: bool,
 }
 
-/// Fenêtre de choix (spec #20) : seulement les cartes à prendre maintenant, en cartes hors zone,
-/// chacune avec « Prendre » : artefact (spec 041), sort (spec 043), action avancée ou unité d'une
-/// récompense (spec 045), carte d'un effet « gagner » (spec 056).
+/// Fenêtre de choix (spec #20) : seulement les cartes à prendre maintenant, en cartes hors zone ;
+/// un clic encadre, « Valider » prend (spec #369) : artefact (spec 041), sort (spec 043), action
+/// avancée ou unité d'une récompense (spec 045), carte d'un effet « gagner » (spec 056),
+/// Préparation (spec 060). Les fenêtres de consultation (défausses) la réutilisent.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct CardChoiceWindow {
     pub title: String,
-    pub cards: Vec<super::OfferCardView>,
+    pub cards: Vec<ChoiceCard>,
+    /// « Valider », grisé tant qu'aucune carte n'est encadrée ; absent d'une fenêtre de
+    /// consultation.
+    pub validate: Option<PurchaseButton>,
     /// « Renoncer » (unité d'une récompense), « Annuler » (effet « gagner ») ; rien pour un choix
     /// qu'on ne refuse pas.
     pub close: Option<Button>,
@@ -1165,6 +1176,26 @@ pub struct SiteMenu {
     pub title: String,
     /// Replié par le bouton bulle (`Command::ToggleSiteMenu`).
     pub open: bool,
+}
+
+/// Spec #355 : un lieu où recruter, vu de loin : sa pastille et sa liste.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecruitPlace {
+    pub hex: Hex,
+    /// « Recrutement : Village ».
+    pub title: String,
+    /// Infobulle de la pastille ; la seconde ligne invite à cliquer, tant que la liste est fermée.
+    pub tooltip: Vec<String>,
+    pub units: Vec<RecruitLine>,
+    pub close: Button,
+}
+
+/// Une unité de la liste : son nom, son coût imprimé et sa carte au survol.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RecruitLine {
+    pub name: String,
+    pub cost: crate::IconValue,
+    pub card: OfferCardView,
 }
 
 /// Fenêtre du choix en attente de Rituel de sang renforcé (spec 056, C4, C5) : les six couleurs de
@@ -1268,7 +1299,8 @@ pub struct SkillLine {
 }
 
 /// Fenêtre du niveau pair (spec #20, C1 à C8) : les compétences révélées, l'offre commune et sa
-/// note, puis l'offre d'actions avancées, « Prendre » actif selon la compétence encadrée.
+/// note, puis l'offre d'actions avancées, dont les cartes s'encadrent selon la compétence encadrée,
+/// et « Valider » (spec #369).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LevelChoiceWindow {
     /// « Niveau 2 : choisir une compétence et une action avancée ».
@@ -1283,22 +1315,28 @@ pub struct LevelChoiceWindow {
     /// « Actions avancées ».
     pub advanced_actions_title: String,
     /// L'offre d'actions avancées dans son ordre ; vide quand elle l'est (C7).
-    pub advanced_actions: Vec<LevelCard>,
+    pub advanced_actions: Vec<ChoiceCard>,
     /// « Choisissez d'abord une compétence. », tant qu'aucune n'est encadrée.
     pub hint: Option<String>,
+    /// « Valider » : la compétence et la carte encadrées, ou la compétence seule quand l'offre est
+    /// vide (spec #369).
+    pub validate: Option<PurchaseButton>,
 }
 
-/// Une action avancée de la fenêtre du niveau pair : la carte hors zone (sans `take`), et
-/// « Prendre », grisé (sans commande) tant que la compétence encadrée ne la laisse pas prendre,
-/// avec la note de l'offre commune en infobulle (C3).
+/// Une carte d'une fenêtre de choix (spec #369) : la carte hors zone, encadrée ou non, la commande
+/// qui l'encadre quand elle peut se prendre, sinon l'infobulle qui dit pourquoi (note de l'offre
+/// commune, spec #20, C3).
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct LevelCard {
+pub struct ChoiceCard {
+    /// Sans `take` : « Valider » est sous les cartes.
     pub card: super::OfferCardView,
-    pub take: PurchaseButton,
+    pub selected: bool,
+    pub select: Option<Command>,
+    pub tooltip: Option<String>,
 }
 
 /// Une compétence proposée : nom, fréquence, texte ; encadrée ou non, la commande qui l'encadre
-/// quand elle est prenable, « Prendre » quand l'offre d'actions avancées est vide (C7).
+/// quand elle est prenable.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct SkillOffer {
     pub skill: arcanum_core::Skill,
@@ -1307,7 +1345,6 @@ pub struct SkillOffer {
     pub text: String,
     pub selected: bool,
     pub select: Option<Command>,
-    pub take: Option<Button>,
     /// « Compétence de votre héros : pas prenable ici ».
     pub note: Option<String>,
 }
@@ -1318,7 +1355,7 @@ pub struct SkillOffer {
 pub struct TacticWindow {
     pub title: String,
     pub slots: Vec<Option<TacticCard>>,
-    /// « Prendre cette tactique », grisé tant qu'aucune n'est encadrée ; absent pendant le
+    /// « Valider », grisé tant qu'aucune n'est encadrée ; absent pendant le
     /// retrait de tactique de l'équipe, où un clic sur une tactique la retire (spec #198, C37).
     pub take: Option<PurchaseButton>,
 }
@@ -1330,7 +1367,7 @@ pub struct TacticCard {
     pub number: u8,
     pub name: String,
     pub text: String,
-    /// Encadrée : celle que « Prendre » prendrait.
+    /// Encadrée : celle que « Valider » prendrait.
     pub selected: bool,
     /// Le clic qui l'encadre ; `None` si elle n'est pas proposée (prise par un autre joueur).
     pub select: Option<Command>,
@@ -1359,6 +1396,9 @@ pub struct TacticLine {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TacticDecision {
     pub text: String,
+    /// « Dernier tour de la manche : dernière occasion de prendre ces 5 carte(s) en main. », avant
+    /// le dernier tour de la manche (Provisions, spec #369).
+    pub warning: Option<String>,
     pub buttons: Vec<PurchaseButton>,
 }
 

@@ -1105,10 +1105,13 @@ fn discard_window_lists_cards() {
     assert_eq!(window.title, "Défausse");
     // L'ordre (la dernière défaussée en tête) est vérifié par `dummy_discard_window_lists_cards`.
     assert_eq!(window.cards.len(), discard.len());
-    assert!(window.cards.iter().all(|card| !card.name.is_empty()));
+    assert!(window.cards.iter().all(|shown| !shown.card.name.is_empty()));
     // Issue #153 : les effets se lisent sans « i », comme dans les fenêtres de choix, et rien
-    // ne se prend.
-    for card in &window.cards {
+    // ne se prend ni ne s'encadre (spec #369).
+    assert_eq!(window.validate, None);
+    for shown in &window.cards {
+        assert_eq!((shown.select, shown.selected), (None, false));
+        let card = &shown.card;
         assert_eq!(card.lines.len(), 2, "effets de base et renforcé : {card:?}");
         assert!(card.lines.iter().all(|line| !line.is_empty()));
         assert!(card.take.is_none() && card.uses.is_empty());

@@ -3,13 +3,15 @@
 //! `GameSession`, sans fenêtre (ADR 0006).
 
 use arcanum_core::{
-    Action, BasicAction, CardId, CombatRecord, DamageTarget, DeedCard, EnemyToken, Event,
-    GameState, InProgress, UndoStatus, Unit, UnitCard, apply, legal_actions, view,
+    Action, AttackKind, BasicAction, CardId, CombatRecord, DamageTarget, DeedCard, Element,
+    EnemyToken, Event, GameState, InProgress, UndoStatus, Unit, UnitCard, apply, legal_actions,
+    view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Button, CombatChoice, CombatScreen, Command, GameSession, Shortcut, StepState, combat_screen,
-    primary_armed, repository_assets_dir, struck_enemies, wound_flights,
+    Button, CombatChoice, CombatScreen, Command, GameSession, Icon, Shortcut, StepState,
+    attack_icon, block_icon, combat_screen, primary_armed, repository_assets_dir, struck_enemies,
+    wound_flights,
 };
 use eframe::egui::{Rect, pos2};
 
@@ -753,4 +755,191 @@ fn validating_the_last_block_moves_on_to_the_attack() {
     enter(&mut session);
     session.run_frame();
     assert_eq!(phase(&session), Some(arcanum_core::CombatPhase::Attack));
+}
+
+// --- Spec #369 : valeur à atteindre et compteur avant la première carte ---
+
+/// « À parer : 4 » ou « À vaincre : 3 » de chaque ennemi du combat.
+fn goals(screen: &CombatScreen) -> Vec<Option<&str>> {
+    screen
+        .enemies
+        .iter()
+        .map(|enemy| enemy.goal.as_ref().map(|goal| goal.value.as_str()))
+        .collect()
+}
+
+/// L'icône de la valeur à atteindre du premier ennemi.
+fn goal_icon(screen: &CombatScreen) -> Option<Icon> {
+    screen.enemies[0].goal.as_ref().map(|goal| goal.icon)
+}
+
+/// Le compteur montré avant la première carte.
+fn expected(screen: &CombatScreen) -> Option<&str> {
+    screen
+        .expected
+        .as_ref()
+        .map(|panel| panel.total.value.as_str())
+}
+
+/// Les Rôdeurs parés par deux Rage (Parade 2 chacune).
+fn prowlers_blocked(state: &GameState) -> GameState {
+    let state = done(state, declare_block(prowlers()));
+    let state = done(&state, option(card(Rage, 1), 1));
+    let state = done(&state, option(card(Rage, 2), 1));
+    done(&state, Action::ResolveBlock)
+}
+
+// Spec #369, C8 — MKUE p. 9, *Block Phase* : la parade à atteindre sur chaque attaquant, plus sur
+// un ennemi paré.
+#[test]
+fn block_goal_on_each_attacker() {
+    let catalog = french();
+    let state = to_block_phase(&fighting_both());
+    let screen = shown(&state, &catalog);
+    assert_eq!(goals(&screen), [Some("À parer : 4"), Some("À parer : 3")]);
+    assert_eq!(goal_icon(&screen), Some(block_icon(Element::Physical)));
+    assert!(screen.enemies.iter().all(|enemy| enemy.stakes.len() == 1));
+
+    let state = prowlers_blocked(&state);
+    let screen = shown(&state, &catalog);
+    assert_eq!(goals(&screen), [None, Some("À parer : 3")]);
+
+    // Vif : le double (MKUE p. 9, *Block Phase* 6.a).
+    let state = fight(VILLAGE, &hand(), &[(wolf_riders(), ORCS_2)], &[ORCS_2]);
+    let screen = shown(&to_block_phase(&state), &catalog);
+    assert_eq!(goals(&screen), [Some("À parer : 6 ([[swift]], 2 × 3)")]);
+}
+
+// Spec #369, C8, C10 — MKUE p. 9, *Block Phase* : une parade ratée ne se retente pas, plus rien à
+// atteindre contre cet ennemi ; le compteur passe à l'autre.
+#[test]
+fn failed_block_leaves_no_goal() {
+    let catalog = french();
+    let failed = |state: &GameState| {
+        let state = done(state, declare_block(prowlers()));
+        let state = done(&state, option(card(Rage, 1), 1));
+        shown(&done(&state, Action::ResolveBlock), &catalog)
+    };
+    let alone = failed(&to_block_phase(&fighting_prowlers()));
+    assert_eq!((expected(&alone), goals(&alone)), (None, vec![None]));
+    let both = failed(&to_block_phase(&fighting_both()));
+    assert_eq!(goals(&both), [None, Some("À parer : 3")]);
+    assert_eq!(expected(&both), Some("0 / 3"));
+}
+
+// Spec #369, C9 — MKUE p. 10, *Attack Phase* : l'armure à atteindre sur chaque cible possible, avec
+// l'icône de la phase ; rien en phase des dégâts ni sur un ennemi vaincu.
+#[test]
+fn attack_goal_on_each_target() {
+    let catalog = french();
+    let both_goals = [Some("À vaincre : 3"), Some("À vaincre : 3")];
+    let ranged = fighting_both();
+    let screen = shown(&ranged, &catalog);
+    assert_eq!(goals(&screen), both_goals);
+    assert_eq!(
+        goal_icon(&screen),
+        Some(attack_icon(AttackKind::Ranged, Element::Physical))
+    );
+
+    let damage = assigning_prowlers();
+    assert_eq!(
+        current_phase(&damage),
+        Some(arcanum_core::CombatPhase::AssignDamage)
+    );
+    assert_eq!(goals(&shown(&damage, &catalog)), [None]);
+
+    let attack = skip_to_attack_phase(&ranged);
+    let screen = shown(&attack, &catalog);
+    assert_eq!(goals(&screen), both_goals);
+    assert_eq!(
+        goal_icon(&screen),
+        Some(attack_icon(AttackKind::Melee, Element::Physical))
+    );
+    let state = done(&attack, declare(&[prowlers()]));
+    let state = done(&state, option(card(Rage, 1), 0));
+    let state = done(&state, sideways_attack(card(March, 1)));
+    let state = done(&state, Action::ResolveAttack);
+    let screen = shown(&state, &catalog);
+    assert_eq!(goals(&screen), [None, Some("À vaincre : 3")]);
+}
+
+// Spec #369, C10 — MKUE p. 9, *Block Phase* : contre un seul attaquant, le compteur avant la
+// première carte, celui de la parade à 0 point ; une fois Rage jouée, il laisse la place.
+#[test]
+fn single_attacker_shows_the_counter_at_once() {
+    let catalog = french();
+    let state = to_block_phase(&fighting_prowlers());
+    let screen = shown(&state, &catalog);
+    assert_eq!(screen.in_progress, None);
+    assert_eq!(expected(&screen), Some("0 / 4"));
+    let opened = done(&state, declare_block(prowlers()));
+    assert_eq!(screen.expected, shown(&opened, &catalog).in_progress);
+
+    let state = done(&state, option(card(Rage, 1), 1));
+    let screen = shown(&state, &catalog);
+    assert_eq!(screen.expected, None);
+    let panel = screen.in_progress.expect("parade en cours");
+    assert_eq!(panel.total.value, "2 / 4");
+
+    // Les lignes utiles y sont aussi : Vif.
+    let state = fight(VILLAGE, &hand(), &[(wolf_riders(), ORCS_2)], &[ORCS_2]);
+    let panel = shown(&to_block_phase(&state), &catalog)
+        .expected
+        .expect("compteur");
+    assert_eq!(panel.total.value, "0 / 6");
+    assert_eq!(
+        panel.swift.as_deref(),
+        Some("[[swift]] : il faut parer le double de son attaque, 2 × 3 = 6")
+    );
+}
+
+// Spec #369, C11 — MKUE p. 9-10, *Ranged and Siege Attack Phase*, *Attack Phase* : contre une seule
+// cible, le compteur et l'armure avant la première carte.
+#[test]
+fn single_target_shows_the_counter_at_once() {
+    let catalog = french();
+    let ranged = fighting_prowlers();
+    for state in [ranged.clone(), skip_to_attack_phase(&ranged)] {
+        let screen = shown(&state, &catalog);
+        assert_eq!(expected(&screen), Some("0 / 3"));
+        let needed = screen.expected.and_then(|panel| panel.needed);
+        assert_eq!(needed.as_deref(), Some("Rôdeurs : armure 3"));
+    }
+}
+
+// Spec #369, C12 (D1) — MKUE p. 9, *Block Phase* : contre plusieurs ennemis, le compteur attend
+// « Parer » ou « Cibler » ; un des deux paré, il vaut pour l'autre.
+#[test]
+fn several_enemies_wait_for_the_choice() {
+    let catalog = french();
+    let ranged = fighting_both();
+    let block = to_block_phase(&ranged);
+    for state in [&ranged, &block, &skip_to_attack_phase(&ranged)] {
+        assert_eq!(expected(&shown(state, &catalog)), None);
+    }
+    let blocking = shown(&done(&block, declare_block(prowlers())), &catalog);
+    assert_eq!(blocking.expected, None);
+    let panel = blocking.in_progress.expect("parade en cours");
+    assert_eq!(panel.total.value, "0 / 4");
+
+    let screen = shown(&prowlers_blocked(&block), &catalog);
+    assert_eq!(expected(&screen), Some("0 / 3"));
+}
+
+// Spec #369, C13 — MKUE p. 9-10 : tous parés ou vaincus, ou en phase des dégâts, plus rien à
+// atteindre.
+#[test]
+fn no_counter_without_a_goal() {
+    let catalog = french();
+    let block = to_block_phase(&fighting_prowlers());
+    let blocked = shown(&prowlers_blocked(&block), &catalog);
+    assert_eq!((expected(&blocked), goals(&blocked)), (None, vec![None]));
+    let damage = shown(&assigning_prowlers(), &catalog);
+    assert_eq!((expected(&damage), goals(&damage)), (None, vec![None]));
+
+    let attack = skip_to_attack_phase(&fighting_prowlers());
+    let state = done(&attack, option(card(Rage, 1), 0));
+    let state = done(&state, sideways_attack(card(March, 1)));
+    let won = shown(&done(&state, Action::ResolveAttack), &catalog);
+    assert_eq!((expected(&won), goals(&won)), (None, vec![None]));
 }

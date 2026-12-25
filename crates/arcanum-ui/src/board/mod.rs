@@ -23,9 +23,9 @@ pub use screen::{
     ANIMATION_SCALE_ENV_VAR, BOARD_ACTION_DIAMETER, BREATHING_AMPLITUDE, BREATHING_PERIOD,
     BoardAction, BoardDeparture, BoardInput, BoardMovement, BoardPlayer, BoardScreen,
     DEPARTURE_SECONDS, DepartingEnemy, EnemyAlert, ExploreGhost, HeroWalk, HexDrawing, Hovered,
-    MoveMark, OVERLAY_MIN_ZOOM, Overlay, OverlayKind, RuinPip, RuinTokenMark, SLAB_DEPTH, Slab,
-    TileOutline, WALK_STEP_SECONDS, animation_repaint, animation_scale, animation_time,
-    board_animated, board_players, board_screen,
+    MoveMark, OVERLAY_MIN_ZOOM, Overlay, OverlayKind, RecruitMark, RuinPip, RuinTokenMark,
+    SLAB_DEPTH, Slab, TileOutline, WALK_STEP_SECONDS, animation_repaint, animation_scale,
+    animation_time, board_animated, board_players, board_screen,
 };
 pub(crate) use screen::{feature_key, terrain_key};
 pub use site_call::{SITE_CALL_SECONDS, SiteCall};

@@ -161,6 +161,15 @@ fn reduced_armor_shown_on_enemy_and_needed() {
     // En phase d'attaque, ce qu'il faut atteindre est l'armure effective.
     let state = done(&state, Action::ResolveBlock);
     let state = skip_to_attack_phase(&state);
+    // Spec #369, C9 : la valeur à atteindre aussi.
+    let combat = combat_of(&state, &catalog);
+    assert_eq!(
+        combat.enemies[0]
+            .goal
+            .as_ref()
+            .map(|goal| goal.value.as_str()),
+        Some("À vaincre : 1")
+    );
     let state = done(&state, declare(&[prowlers()]));
     let combat = combat_of(&state, &catalog);
     let needed = combat
@@ -190,6 +199,9 @@ fn enemy_that_does_not_attack_has_no_block_nor_stakes() {
     let enemy = &combat.enemies[0];
     assert!(enemy.block.is_none());
     assert!(enemy.stakes.is_empty());
+    // Spec #369, C8 : ni valeur à atteindre, ni compteur.
+    assert_eq!(enemy.goal, None);
+    assert_eq!(combat.expected, None);
     assert!(
         status_of(&combat, prowlers()).contains("n'attaque pas"),
         "{:?}",

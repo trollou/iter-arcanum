@@ -18,7 +18,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::session_of;
+use support::{frame_last_then_validate, session_of, validate_of};
 
 use AdvancedAction::*;
 use arcanum_core::BasicAction::{Determination, Improvisation, March, Promise, Rage, Threaten};
@@ -162,21 +162,37 @@ fn offer_take(window: &OffersWindow, name: &str) -> Option<(String, Command)> {
         .map(|button| (button.label.clone(), button.command))
 }
 
-/// Le bouton « Prendre » de cette carte de la fenêtre de choix.
-fn take_of(window: &CardChoiceWindow, name: &str) -> Option<(String, Command)> {
-    window
-        .cards
+/// Spec #369 (tests modifiés) : ce que joue « Valider », la carte de ce nom encadrée.
+fn validated(events: Vec<Event>, choice: GainChoice, name: &str, catalog: &Catalog) -> Command {
+    let mut session = session_of(events);
+    session.command(Command::ChooseGain(choice));
+    let window = |session: &arcanum_ui::GameSession| {
+        session
+            .screen(catalog)
+            .gain_choice
+            .expect("fenêtre de choix de la carte")
+    };
+    let place = names(&window(&session))
         .iter()
-        .find(|card| card.name == name)
-        .unwrap_or_else(|| panic!("carte de la fenêtre : {name}"))
-        .take
-        .as_ref()
-        .map(|button| (button.label.clone(), button.command))
+        .position(|shown| *shown == name)
+        .unwrap_or_else(|| panic!("carte de la fenêtre : {name}"));
+    session.command(Command::SelectCard(place));
+    let (label, command) = {
+        let framed = window(&session);
+        let (label, command) = validate_of(framed.validate.as_ref());
+        (label.to_owned(), command)
+    };
+    assert_eq!(label, "Valider");
+    command.expect("« Valider » actif")
 }
 
 /// Les noms des cartes de la fenêtre de choix.
 fn names(window: &CardChoiceWindow) -> Vec<&str> {
-    window.cards.iter().map(|card| card.name.as_str()).collect()
+    window
+        .cards
+        .iter()
+        .map(|shown| shown.card.name.as_str())
+        .collect()
 }
 
 fn basic_play(
@@ -329,13 +345,15 @@ fn training_chooses_destroyed_card_then_offer_card() {
     let path_finding = advanced(PathFinding);
     assert_eq!(names(&window), [catalog.text("card.path_finding.name")]);
     assert_eq!(
-        take_of(&window, &catalog.text("card.path_finding.name")),
-        Some((
-            "Prendre".to_string(),
-            Command::Play(index_of(
-                &state,
-                &basic_play(training, Some(march), Some(path_finding), None)
-            ))
+        validated(
+            training_events(),
+            chosen,
+            &catalog.text("card.path_finding.name"),
+            &catalog
+        ),
+        Command::Play(index_of(
+            &state,
+            &basic_play(training, Some(march), Some(path_finding), None)
         ))
     );
     assert_eq!(
@@ -401,9 +419,11 @@ fn strong_training_chooses_offer_card_then_mana() {
         gain: Some(fire_bolt),
         ..chosen
     };
+    let fire_bolt_name = catalog.text("card.fire_bolt.name");
+    assert!(names(&window).contains(&fire_bolt_name.as_str()));
     assert_eq!(
-        take_of(&window, &catalog.text("card.fire_bolt.name")).map(|(_, command)| command),
-        Some(Command::ChooseGain(with_gain))
+        validated(training_events(), chosen, &fire_bolt_name, &catalog),
+        Command::ChooseGain(with_gain)
     );
     let screen = screen_in(&state, &ScreenMode::ChoosingGain(with_gain), &catalog);
     let prompt = screen.mana_prompt.expect("choix du mana");
@@ -433,7 +453,7 @@ fn strong_training_chooses_offer_card_then_mana() {
 fn strong_magic_talent_chooses_spell_in_offers() {
     let catalog = french();
     let talent = advanced(MagicTalent);
-    let state = Decor {
+    let events = Decor {
         hand: vec![talent],
         spells: vec![
             spell(Spell::Fireball),
@@ -443,7 +463,8 @@ fn strong_magic_talent_chooses_spell_in_offers() {
         extra: vec![crystal(BasicColor::Red)],
         ..Decor::default()
     }
-    .state();
+    .events();
+    let state = state_of(&events);
     let shown = screen_of(&state, &catalog);
     let card_shown = hand_card(&shown, talent);
     let red = strong_option(talent, Effect::GainSpell(BasicColor::Red));
@@ -464,8 +485,8 @@ fn strong_magic_talent_chooses_spell_in_offers() {
     // Spec #20, C15 (test modifié) : la fenêtre de choix ne montre que le sort rouge.
     let window = gain_window(&state, &ScreenMode::ChoosingGain(start), &catalog);
     assert_eq!(names(&window), [spell_name(Spell::Fireball, &catalog)]);
-    let fireball =
-        take_of(&window, &spell_name(Spell::Fireball, &catalog)).map(|(_, command)| command);
+    let name = spell_name(Spell::Fireball, &catalog);
+    let fireball = Some(validated(events, start, &name, &catalog));
     let action = played(&state, fireball);
     assert!(
         matches!(
@@ -917,4 +938,21 @@ fn play_area_names_strong_maximal_effect_target_and_effect() {
         line.ends_with(": Marche 2 fois (Mouvement 4, Mouvement 4), détruite"),
         "{line}"
     );
+}
+
+// Spec #369, C19 — carte Entraînement ; Compendium, *Training* S3 : la carte gagnée s'encadre, puis
+// se valide.
+#[test]
+fn choice_windows_frame_then_validate() {
+    let mut session = session_of(training_events());
+    session.command(Command::ChooseGain(GainChoice {
+        card: advanced(Training),
+        option: 0,
+        strong: false,
+        discard: Some(card(March, 1)),
+        gain: None,
+    }));
+    let before = session.view().discard.len();
+    frame_last_then_validate(&mut session, |screen| screen.gain_choice, &french());
+    assert_eq!(session.view().discard.len(), before + 1);
 }

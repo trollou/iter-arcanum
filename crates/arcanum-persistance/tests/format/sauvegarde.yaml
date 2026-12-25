@@ -35,6 +35,8 @@ AiLevel:
   - Random
   - Easy
   - Normal
+  - Hard
+  - Expert
 AiSeat:
   level: AiLevel
   seed: u64

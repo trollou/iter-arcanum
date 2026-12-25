@@ -546,8 +546,8 @@ fn player_count_adds_free_heroes() {
     assert_eq!(heroes_of(&client).len(), 4, "4 joueurs au plus");
 }
 
-// C9 : une pastille par joueur, la sélectionnée reçoit le héros cliqué ; le héros d'un autre est
-// grisé, « Pris par Sam ». Touches 1 à 4 : sélectionner un joueur.
+// C9 : une pastille par joueur, la sélectionnée reçoit le héros cliqué ; le héros d'un autre
+// propose l'échange, « Échanger avec Sam » (issue #364). Touches 1 à 4 : sélectionner un joueur.
 #[test]
 fn hero_step_assigns_selected_player() {
     let catalog = french();
@@ -563,8 +563,8 @@ fn hero_step_assigns_selected_player() {
     assert_eq!(screen.player_chips[1].shortcut.as_deref(), Some("2"));
     let tovak = screen.heroes.iter().find(|choice| choice.hero == Tovak);
     let tovak = tovak.expect("Tovak");
-    assert!(!tovak.enabled);
-    assert_eq!(tovak.tagline, "Pris par Sam");
+    assert!(tovak.enabled);
+    assert_eq!(tovak.tagline, "Échanger avec Sam");
     client.command(Command::ChooseHero(Goldyx));
     assert_eq!(heroes_of(&client), [Goldyx, Tovak]);
     client.shortcut(Shortcut::Take(2));
@@ -578,21 +578,50 @@ fn hero_step_assigns_selected_player() {
         .collect();
     assert_eq!(selected, [Tovak]);
     let goldyx = screen.heroes.iter().find(|choice| choice.hero == Goldyx);
-    assert_eq!(goldyx.expect("Goldyx").tagline, "Pris par Léa");
+    assert_eq!(goldyx.expect("Goldyx").tagline, "Échanger avec Léa");
     client.command(Command::ChooseHero(Norowas));
     assert_eq!(heroes_of(&client), [Goldyx, Norowas]);
 }
 
-// L2 : le héros d'un autre joueur ne se donne pas.
+// L2 (issue #364) : choisir le héros d'un autre joueur échange les deux héros.
 #[test]
-fn taken_hero_not_assignable() {
+fn taken_hero_is_swapped() {
     let mut client = lea_and_sam();
     client.command(Command::SelectPlayer(1));
     client.command(Command::ChooseHero(Arythea));
-    assert_eq!(heroes_of(&client), [Arythea, Tovak]);
+    assert_eq!(heroes_of(&client), [Tovak, Arythea]);
     client.command(Command::SelectPlayer(5));
     client.command(Command::ChooseHero(Goldyx));
-    assert_eq!(heroes_of(&client), [Arythea, Goldyx], "sélection inchangée");
+    assert_eq!(heroes_of(&client), [Tovak, Goldyx], "sélection inchangée");
+}
+
+// L2 (issue #364) : à 4, tous les héros sont pris et chacun peut encore changer, au clic comme
+// avec ↑ et ↓.
+#[test]
+fn four_players_can_still_change_heroes() {
+    let mut client = launch();
+    client.command(Command::SetPlayerCount(4));
+    client.command(Command::ChooseStep(NewGameStep::Hero));
+    assert_eq!(heroes_of(&client), [Arythea, Goldyx, Norowas, Tovak]);
+    let screen = form_screen(&client, &french());
+    assert!(screen.heroes.iter().all(|choice| choice.enabled));
+    client.command(Command::ChooseHero(Tovak));
+    assert_eq!(heroes_of(&client), [Tovak, Goldyx, Norowas, Arythea]);
+    client.shortcut(Shortcut::PreviousChoice);
+    assert_eq!(heroes_of(&client), [Norowas, Goldyx, Tovak, Arythea]);
+    client.shortcut(Shortcut::NextChoice);
+    assert_eq!(heroes_of(&client), [Tovak, Goldyx, Norowas, Arythea]);
+}
+
+// L1, L2 (issue #364) : un héros choisi dans un scénario solo, pris par une ligne mise de côté,
+// ne se retrouve pas en double au retour à plusieurs.
+#[test]
+fn solo_choice_never_duplicates_a_kept_row() {
+    let mut client = lea_and_sam();
+    client.command(Command::ChooseScenario(ScenarioId::Sandbox));
+    client.command(Command::ChooseHero(Tovak));
+    client.command(Command::ChooseScenario(ScenarioId::FirstReconnaissance));
+    assert_eq!(heroes_of(&client), [Tovak, Arythea]);
 }
 
 // C10 : la configuration a les héros dans l'ordre des lignes, les noms sans espaces de bord et
@@ -931,6 +960,54 @@ fn announcer_named_to_others() {
     view.round_announced_by = Some(LEA);
     view.game_end = Some(GameEndReason::LastRound);
     assert_eq!(turn_order_of(&screen_of(&view, &catalog)).announced, None);
+}
+
+// Spec #369, C2 — MKUE p. 6, 3 : le bandeau du dernier tour nomme qui a annoncé ; rien pour
+// l'annonceur, ni sans annonce, ni pendant le tour d'un autre (L3).
+#[test]
+fn round_last_turn_banner_names_the_announcer() {
+    let catalog = french();
+    let mut view = in_play().view();
+    let banner = |view: &_| screen_of(view, &catalog).round_last_turn;
+    assert_eq!(banner(&view), None);
+    view.round_announced_by = Some(LEA);
+    assert_eq!(
+        banner(&view).as_deref(),
+        Some("Dernier tour de la manche : Léa a annoncé la fin")
+    );
+    view.current_player = Some(LEA);
+    assert_eq!(banner(&view), None);
+    view.current_player = Some(SAM);
+    // C5 : la manche finie, la reprise des bannières précède la manche suivante.
+    view.banner_reclaim = true;
+    assert_eq!(banner(&view), None);
+    view.banner_reclaim = false;
+    view.round_announced_by = Some(SAM);
+    assert_eq!(banner(&view), None);
+}
+
+// Spec #369, L3 — MKUE p. 6, 3 : pas de bandeau du dernier tour sous le bandeau de passage.
+#[test]
+fn no_last_turn_banner_during_the_hand_over() {
+    let catalog = french();
+    let mut events: Vec<Event> = in_play()
+        .runner()
+        .log()
+        .entries()
+        .iter()
+        .map(|entry| entry.event.clone())
+        .collect();
+    events.push(Event::EndOfRoundAnnounced { player: LEA });
+    let mut session = session_of_log(events, 2);
+    let screen = session.screen(&catalog);
+    assert!(screen.hand_over.is_some());
+    assert_eq!(screen.round_last_turn, None);
+    reveal(&mut session);
+    let screen = session.screen(&catalog);
+    assert_eq!(
+        screen.round_last_turn.as_deref(),
+        Some("Dernier tour de la manche : Léa a annoncé la fin")
+    );
 }
 
 // C13 — MKUE p. 18 : la ligne du dernier tour de la partie vaut pour le joueur de l'écran ;

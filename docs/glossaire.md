@@ -22,6 +22,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Ordinateur (joueur automatique), « Ordinateur n » par défaut | `arcanum-players`, `ai_player` (spec #200) |
 | — | Niveau de l'ordinateur : Hasard | `AiLevel::Random`, `RandomPlayer` (spec #200) |
 | — | Niveaux de l'ordinateur Facile et Normal, joués par le joueur heuristique | `AiLevel::Easy`, `AiLevel::Normal`, `arcanum_players::heuristic::HeuristicPlayer` (spec #201) |
+| — | Niveaux de l'ordinateur Difficile et Expert, une recherche entre stratégies sur des états tirés | `AiLevel::Hard`, `AiLevel::Expert`, `arcanum_players::search::SearchPlayer` (spec #303) |
 | — | Vitesse de l'ordinateur : Lente, Normale, Rapide | `AiSpeed`, `AiPace` (spec #200) |
 | — | Accélérer (le reste du tour de l'ordinateur sans animation) | `Command::HurryAi` (spec #200) |
 | — | Pause de fin de tour : après le tour d'un ordinateur, l'écran reste sur son côté jusqu'à « Suivant » ; préférence « Pause après chaque tour de l'ordinateur » | `GameSession::ai_pause`, `Preferences::ai_turn_pause` (spec #313) |
@@ -32,10 +33,16 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Règle de défausse : défausse de fin de tour fixée par le regroupement au lieu d'être cherchée | `group_actions` (spec #300) |
 | — | Simulateur : copie scellée de la partie où un joueur automatique essaie ses coups jusqu'au premier point de non-retour, sans voir au-delà (ADR 0011) | `Simulator`, `SimNode` (spec #201) |
 | — | Frontière : point de non-retour atteint par une simulation, avec ses raisons (fin du tour, tuile, ennemis, cartes, hasard, autre joueur), jamais leur contenu | `SimStep::Frontier`, `FrontierReason` (spec #201) |
+| — | Déterminisation : tirage au hasard de tout ce qu'un joueur ne voit pas, parmi ce qui reste possible ; le résultat est un état tiré | `SimNode::determinize` (spec #302) |
+| — | Place connue : place, dans un deck, une main ou une pioche, d'une carte posée là devant tous ; un mélange la fait oublier | `known_cards`, `known_common` (spec #302) |
 | — | Note de situation : valeur d'une vue pour le joueur heuristique ; note de fin du tour : sans les ressources du tour | `heuristic::note` (spec #201) |
 | — | Planificateur : recherche en faisceau des suites de coups du tour, qui joue le premier coup de la meilleure | `heuristic::plan` (spec #201) |
 | — | Valeur espérée : valeur d'un coup qui atteint une frontière, faute de pouvoir le simuler | `heuristic` (spec #201) |
 | — | Paramètres du joueur heuristique : poids et réglages d'un niveau, dans un fichier RON | `AiParams`, `content/ai/facile.ron`, `normal.ron` (spec #201) |
+| — | Recherche plate : à une décision, plusieurs suites de coups sont jouées sur les mêmes états tirés ; la meilleure en moyenne gagne | `arcanum_players::search` (spec #303) |
+| — | Stratégie (d'un ordinateur) : jeu de poids qui propose ses propres suites à la recherche : Normal, cités, recrutement, exploration, audace | `arcanum_players::search` (spec #303) |
+| — | Simulation : une suite jouée dans un état tiré, puis la politique jusqu'à la fin de l'horizon (quelques tours), et la note obtenue | `arcanum_players::search` (spec #303) |
+| — | Politique : planificateur rapide qui joue la suite d'une simulation, pour tous les joueurs | `arcanum_players::search` (spec #303) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |
@@ -497,9 +504,17 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre ») peut s'y ajouter. |
+| Carte hors zone | `OfferCardView` (UI) | Une carte montrée hors de la zone du joueur (spec #32) : cadre de la main, nom, bande, texte de base, séparation et texte renforcé, sans bouton d'effet ; seul un bouton de choix (« Prendre », « Recruter »…) peut s'y ajouter. |
 | Fenêtre de choix | `CardChoiceWindow` (UI) | Fenêtre qui ne montre que les cartes à prendre maintenant, en cartes hors zone : artefact, sort, action avancée ou unité d'une récompense, carte d'un effet « gagner ». |
 | Fenêtre du niveau pair | `LevelChoiceWindow` (UI) | Fenêtre d'un niveau pair : compétences proposées, puis actions avancées de l'offre ; la compétence encadrée dit quelles cartes se prennent. |
+
+### Ergonomie d'après les joueurs (spec #369)
+
+| Français | Code | Sens |
+|---|---|---|
+| Bandeau du dernier tour | `GameScreen::round_last_turn` (UI) | Bande sous la barre de menu pendant le dernier tour de la manche du joueur de l'écran. |
+| Valeur à atteindre | `EnemyCard::goal` (UI) | « À parer : 4 » ou « À vaincre : 3 », en évidence sur la carte d'un ennemi. |
+| Carte encadrée | `GameSession::framed_card` (UI) | La carte choisie dans une fenêtre de choix, pas encore prise : « Valider » la prend. |
 
 ### Préférences (spec 080)
 
@@ -552,6 +567,8 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Brouillard | `FOG_IMAGE` (UI) | Silhouette d'un ennemi face cachée, teintée à la couleur de sa pile. |
 | Bouton d'action du plateau | `BoardAction` (UI) | Bouton rond à icône posé sur la case concernée : défier, engager le combat, interagir, piller, incendier, entrer, offrande. |
 | Menu du site | (UI) | Options d'une interaction en cours (recruter, acheter), ouvertes à côté de la case du site. |
+| Pastille de recrutement | `RecruitMark` (UI) | Gélule posée sur un lieu où le joueur peut recruter : un casque et le nombre d'unités de l'offre qui s'y recrutent (spec #355). Pas un terme du livret. |
+| Liste de recrutement | `RecruitPlace` (UI) | Unités de l'offre recrutables dans un lieu, avec leur coût imprimé, ouvertes par sa pastille sans y être ; consultation seule (spec #355). |
 
 ### Exploration (spec 015)
 

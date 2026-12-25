@@ -1,0 +1,17 @@
+# Les critères mesurés de la spec #303 (A1 à A4), à rejouer pour l'issue #358.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+# Deux lignes d'un même nom alternent les places ; la durée ne sert qu'à équilibrer les lots.
+A1-difficile      blitz-conquest    hard,normal   7000..7099  46
+A1-difficile      blitz-conquest    normal,hard   7000..7099  46
+A1-expert         blitz-conquest    expert,hard   7000..7099  177
+A1-expert         blitz-conquest    hard,expert   7000..7099  177
+A2-coop-normal    blitz-cooperation normal,normal 7000..7099  18
+A2-coop-difficile blitz-cooperation hard,hard     7000..7099  60
+A2-coop-expert    blitz-cooperation expert,expert 7000..7099  245
+A3-solo-normal    solo-conquest     normal        7000..7099  9
+A3-solo-difficile solo-conquest     hard          7000..7099  33
+A3-solo-expert    solo-conquest     expert        7000..7099  110
+A4-difficile      blitz-conquest    hard,easy     7000..7049  40
+A4-difficile      blitz-conquest    easy,hard     7000..7049  40
+A4-normal         blitz-conquest    normal,easy   7000..7049  12
+A4-normal         blitz-conquest    easy,normal   7000..7049  12

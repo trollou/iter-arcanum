@@ -1,0 +1,428 @@
+//! Spec #303 : le joueur des niveaux Difficile et Expert, une recherche entre stratégies. Au premier
+//! coup d'un segment de tour (entre deux points de non-retour), les meilleures suites de Normal et de
+//! ses variantes sont jouées sur les mêmes états tirés (spec #302), puis poursuivies par le planificateur
+//! pour tous les joueurs ; la meilleure moyenne gagne. Il ne lit que sa vue, le simulateur scellé et ces
+//! états tirés (ADR 0011).
+
+mod params;
+mod rollout;
+
+pub use params::{SearchParams, SearchParamsError, Strategy};
+pub use rollout::policy_moves;
+
+use std::collections::VecDeque;
+
+use arcanum_core::{Action, Interrupt, Player, PlayerView, SimNode, SimStep, Simulator};
+use rand::{RngExt, SeedableRng};
+use rand_chacha::ChaCha8Rng;
+
+use crate::heuristic::{AiParams, End, Line, Ruling, plan_lines, plan_until, rule};
+use rollout::{Rollout, spread};
+
+/// Ce que la recherche a fait depuis le début : pour les tests et les mesures.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SearchStats {
+    pub searches: usize,
+    /// Les recherches qui ont préféré une autre suite que celle de Normal.
+    pub overruled: usize,
+    pub rollouts: usize,
+}
+
+/// Les fils d'une recherche à l'écran : la moitié des cœurs, un au moins et quatre au plus (D5).
+pub fn search_threads(cores: usize) -> usize {
+    (cores / 2).clamp(1, 4)
+}
+
+/// La suite retenue, d'après les notes de chacune sur les mêmes tirages ; la première est celle de Normal.
+/// Une suite jouée moins longtemps que les autres (écartée en route) ne gagne pas.
+pub fn preferred(values: &[Vec<f64>], margin: f64) -> usize {
+    let Some(normal) = values.first().filter(|normal| !normal.is_empty()) else {
+        return 0;
+    };
+    // Un seul tirage ne mesure pas l'erreur : aucun gain n'y est clair (C13).
+    if margin > 0.0 && normal.len() < 2 {
+        return 0;
+    }
+    let count = normal.len() as f64;
+    let mut best = (0, 0.0);
+    for (index, line) in values.iter().enumerate().skip(1) {
+        if line.len() < normal.len() {
+            continue;
+        }
+        let gaps: Vec<f64> = line.iter().zip(normal).map(|(a, b)| a - b).collect();
+        let gain = mean(&gaps);
+        let spread = gaps.iter().map(|gap| (gap - gain).powi(2)).sum::<f64>();
+        // L'erreur type de la moyenne.
+        let error = (spread / (count - 1.0).max(1.0) / count).sqrt();
+        if gain > (margin * error).max(TIE) && gain > best.1 {
+            best = (index, gain);
+        }
+    }
+    best.0
+}
+
+/// En deçà, deux notes sont égales : l'écart ne vient que des arrondis.
+const TIE: f64 = 1e-9;
+
+fn mean(values: &[f64]) -> f64 {
+    values.iter().sum::<f64>() / values.len().max(1) as f64
+}
+
+/// Une stratégie prête : ses poids, ceux de son joueur simulé, et les destinations qu'elle propose.
+struct Prepared {
+    params: AiParams,
+    policy: AiParams,
+    destinations: usize,
+}
+
+/// Le segment de tour que la recherche a réglé : `aim` à atteindre, ou `None` pour suivre Normal.
+struct Segment {
+    aim: Option<Aim>,
+    /// La décision où mène le dernier coup joué ; toute autre (retour en arrière) ferme le segment.
+    expected: SimNode,
+}
+
+/// Une destination choisie contre l'avis de Normal.
+#[derive(Clone)]
+struct Aim {
+    strategy: usize,
+    end: End,
+    /// Les coups qu'il reste à jouer, si aucun plan plus récent n'y mène.
+    rest: VecDeque<Action>,
+}
+
+/// Une suite à comparer, et la stratégie qui la propose.
+struct Contender {
+    strategy: usize,
+    line: Line,
+}
+
+pub struct SearchPlayer {
+    params: SearchParams,
+    /// Normal d'abord, puis les stratégies des paramètres.
+    strategies: Vec<Prepared>,
+    threads: usize,
+    rng: ChaCha8Rng,
+    choice: Option<usize>,
+    segment: Option<Segment>,
+    /// Le tour en cours et les simulations qu'il a coûtées (D2).
+    spent: (u32, usize),
+    stats: SearchStats,
+}
+
+impl SearchPlayer {
+    /// `normal` : les poids, et le juge des simulations ; `threads` : les fils d'une recherche, qui ne
+    /// changent pas son choix (C4).
+    pub fn new(seed: u64, normal: AiParams, params: SearchParams, threads: usize) -> Self {
+        let prepared = |weights: AiParams, destinations| Prepared {
+            policy: AiParams {
+                planner: params.policy.clone(),
+                ..weights.clone()
+            },
+            params: weights,
+            destinations,
+        };
+        let mut strategies = vec![prepared(normal.clone(), params.destinations)];
+        strategies.extend(
+            params
+                .strategies
+                .iter()
+                .map(|strategy| prepared(strategy.applied_to(&normal), strategy.destinations)),
+        );
+        Self {
+            params,
+            strategies,
+            threads: threads.max(1),
+            rng: ChaCha8Rng::seed_from_u64(seed),
+            choice: None,
+            segment: None,
+            spent: (0, 0),
+            stats: SearchStats::default(),
+        }
+    }
+
+    pub fn stats(&self) -> SearchStats {
+        self.stats
+    }
+
+    fn normal(&self) -> &AiParams {
+        &self.strategies[0].params
+    }
+
+    /// Le choix d'une décision que les règles laissent ouverte.
+    fn planned(
+        &mut self,
+        root: &SimNode,
+        turn: u32,
+        forbidden: &[usize],
+        stop: &Interrupt,
+    ) -> usize {
+        if self.segment.is_none() {
+            self.open_segment(root, turn, forbidden, stop);
+        }
+        let aimed = match &mut self.segment {
+            Some(Segment { aim: Some(aim), .. }) => {
+                let params = &self.strategies[aim.strategy].params;
+                aim.next(root, params, forbidden, stop)
+            }
+            _ => None,
+        };
+        aimed.unwrap_or_else(|| {
+            // Destination perdue, ou celle de Normal, qui revoit la sienne à chaque coup.
+            if let Some(segment) = &mut self.segment {
+                segment.aim = None;
+            }
+            // Sans bruit, le générateur ne sert pas.
+            let mut rng = ChaCha8Rng::seed_from_u64(0);
+            plan_until(root, self.normal(), &mut rng, forbidden, stop).choice
+        })
+    }
+
+    /// Compare les suites du segment qui commence. Sans choix ou sans budget, il ne s'ouvre pas : le
+    /// joueur suit Normal, et la prochaine décision pourra chercher.
+    fn open_segment(&mut self, root: &SimNode, turn: u32, forbidden: &[usize], stop: &Interrupt) {
+        if self.spent.0 != turn {
+            self.spent = (turn, 0);
+        }
+        let left = self.params.rollouts_per_turn.saturating_sub(self.spent.1);
+        let budget = self.params.rollouts.min(left);
+        // De quoi essayer la suite de Normal et une autre, au moins.
+        if budget < 2 {
+            return;
+        }
+        let mut contenders = self.contenders(root, forbidden, stop);
+        if contenders.len() < 2 {
+            return;
+        }
+        contenders.truncate(budget);
+        let values = self.compare(root, &contenders, budget, stop);
+        let done: usize = values.iter().map(Vec::len).sum();
+        let winner = preferred(&values, self.params.margin);
+        self.spent.1 += done;
+        self.stats.searches += 1;
+        self.stats.rollouts += done;
+        self.stats.overruled += usize::from(winner != 0);
+        let aim = (winner != 0).then(|| {
+            let Contender { strategy, line } = contenders.swap_remove(winner);
+            Aim {
+                strategy,
+                end: line.end,
+                rest: line.actions.into(),
+            }
+        });
+        self.segment = Some(Segment {
+            aim,
+            expected: root.clone(),
+        });
+    }
+
+    /// Les meilleures destinations de chaque stratégie, celle de Normal en tête, sans doublon.
+    fn contenders(&self, root: &SimNode, forbidden: &[usize], stop: &Interrupt) -> Vec<Contender> {
+        let lines = spread(self.threads, &self.strategies, |strategy| {
+            let mut lines = plan_lines(root, &strategy.params, forbidden, stop);
+            lines.truncate(strategy.destinations);
+            lines
+        });
+        let mut contenders: Vec<Contender> = Vec::new();
+        for (strategy, lines) in lines.into_iter().enumerate() {
+            for line in lines {
+                if !contenders.iter().any(|known| known.line.end == line.end) {
+                    contenders.push(Contender { strategy, line });
+                }
+            }
+        }
+        contenders
+    }
+
+    /// Joue les suites sur les mêmes états tirés, au plus `budget` simulations ; à chaque passe, la
+    /// moitié la moins bonne est écartée, jamais celle de Normal, qu'il faut battre.
+    fn compare(
+        &mut self,
+        root: &SimNode,
+        contenders: &[Contender],
+        budget: usize,
+        stop: &Interrupt,
+    ) -> Vec<Vec<f64>> {
+        let mut values: Vec<Vec<f64>> = vec![Vec::new(); contenders.len()];
+        let mut alive: Vec<usize> = (0..contenders.len()).collect();
+        let rounds = contenders.len().next_power_of_two().trailing_zeros().max(1) as usize;
+        let mut done = 0;
+        for _ in 0..rounds {
+            let draws = (budget / rounds / alive.len()).max(1);
+            if done + draws * alive.len() > budget {
+                break;
+            }
+            let seeds: Vec<u64> = (0..draws).map(|_| self.rng.random()).collect();
+            let jobs: Vec<(usize, u64)> = seeds
+                .iter()
+                .flat_map(|&seed| alive.iter().map(move |&index| (index, seed)))
+                .collect();
+            let rollout = Rollout {
+                me: root.player(),
+                judge: self.normal(),
+                others: &self.strategies[0].policy,
+                horizon: self.params.horizon,
+                interrupt: stop,
+            };
+            let results = spread(self.threads, &jobs, |&(index, seed)| {
+                // Interrompue, la recherche ne rend plus rien d'utile (C8).
+                if stop.raised() {
+                    return 0.0;
+                }
+                let Contender { strategy, line } = &contenders[index];
+                let mine = &self.strategies[*strategy].policy;
+                rollout.value(root.determinize(seed), &line.actions, mine, seed)
+            });
+            done += jobs.len();
+            for ((index, _), value) in jobs.into_iter().zip(results) {
+                values[index].push(value);
+            }
+            alive.sort_by(|&a, &b| mean(&values[b]).total_cmp(&mean(&values[a])));
+            alive.truncate(alive.len().div_ceil(2));
+            if !alive.contains(&0) {
+                alive.push(0);
+            }
+        }
+        values
+    }
+
+    /// Le segment après `action` : il continue jusqu'au prochain point de non-retour.
+    fn follow(&mut self, root: &SimNode, action: &Action) {
+        if let Some(mut segment) = self.segment.take()
+            && let Ok(SimStep::Continue(next)) = root.play(action)
+            && next.deciding()
+        {
+            if let Some(aim) = &mut segment.aim {
+                if aim.rest.pop_front().as_ref() != Some(action) {
+                    aim.rest.clear();
+                } else if aim.rest.is_empty() {
+                    // Arrivé avant la frontière : Normal reprend la main.
+                    segment.aim = None;
+                }
+            }
+            segment.expected = next;
+            self.segment = Some(segment);
+        }
+    }
+}
+
+impl Aim {
+    /// Le prochain coup vers la destination : celui d'un plan neuf, qui profite du budget de chaque
+    /// décision, sinon celui de la suite retenue. `None` si plus rien n'y mène.
+    fn next(
+        &mut self,
+        root: &SimNode,
+        params: &AiParams,
+        forbidden: &[usize],
+        stop: &Interrupt,
+    ) -> Option<usize> {
+        let legal = root.legal_actions();
+        let place = |action: Option<&Action>| {
+            legal
+                .iter()
+                .position(|known| Some(known) == action)
+                .filter(|index| !forbidden.contains(index))
+        };
+        let fresh = plan_lines(root, params, forbidden, stop)
+            .into_iter()
+            .find(|line| line.end == self.end);
+        if let Some(line) = fresh
+            && let Some(index) = place(line.actions.first())
+        {
+            self.rest = line.actions.into();
+            return Some(index);
+        }
+        place(self.rest.front())
+    }
+}
+
+impl Player for SearchPlayer {
+    /// Sans simulateur (jamais dans une partie) : la première action.
+    fn request(&mut self, _view: &PlayerView, _legal_actions: &[Action]) {
+        self.choice = Some(0);
+    }
+
+    fn poll(&mut self) -> Option<usize> {
+        self.choice.take()
+    }
+
+    fn simulates(&self) -> bool {
+        true
+    }
+
+    fn request_with_simulator(
+        &mut self,
+        view: &PlayerView,
+        legal_actions: &[Action],
+        simulator: Simulator,
+    ) {
+        let root = simulator.root();
+        self.segment
+            .take_if(|segment| !segment.expected.same_state(root));
+        let choice = match rule(view, legal_actions, self.normal()) {
+            Ruling::Play(index) => index,
+            Ruling::Plan { forbidden } => {
+                self.planned(root, view.turn, &forbidden, simulator.interrupt())
+            }
+        };
+        match legal_actions.get(choice) {
+            // Une réflexion interrompue n'a rien décidé.
+            Some(action) if !simulator.interrupt().raised() => self.follow(root, action),
+            _ => self.segment = None,
+        }
+        self.choice = Some(choice);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{
+        AiLevel, GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game,
+        simulate,
+    };
+
+    // Spec #303, C14 — La destination visée atteinte avant la frontière (budget du planificateur épuisé),
+    // Normal reprend la main au lieu de la viser encore.
+    #[test]
+    fn reached_destination_hands_back_to_normal() {
+        let config = GameConfig::solo(3, Scenario::first_reconnaissance(), Hero::Tovak);
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        let played = |state: &GameState| {
+            legal_actions(state, PlayerId::SOLO)
+                .into_iter()
+                .find(|action| matches!(action, Action::PlayCard { .. }))
+        };
+        while played(&state).is_none() {
+            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
+            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
+        }
+        let action = played(&state).expect("une carte à jouer");
+        let simulator = Simulator::new(&state).expect("une décision");
+        let root = simulator.root();
+        let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        let params = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+        let end = plan_lines(root, &normal, &[], &Interrupt::default())
+            .remove(0)
+            .end;
+        let mut player = SearchPlayer::new(1, normal, params, 1);
+        let mut aim_after = |rest: &[&Action]| {
+            player.segment = Some(Segment {
+                aim: Some(Aim {
+                    strategy: 1,
+                    end: end.clone(),
+                    rest: rest.iter().map(|&action| action.clone()).collect(),
+                }),
+                expected: root.clone(),
+            });
+            player.follow(root, &action);
+            let segment = player.segment.as_ref().expect("le segment continue");
+            segment.aim.is_some()
+        };
+        assert!(aim_after(&[&action, &action]), "il reste un coup");
+        assert!(!aim_after(&[&action]), "arrivé");
+    }
+}

@@ -13,6 +13,25 @@ struct Proposable {
 /// Spec #197 (MKUE p. 13, 1, 2.a à 2.d ; Compendium, *Cities* S9, S10) : les cités voisines de
 /// `player` qu'il peut proposer d'attaquer avec des héros invitables.
 fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
+    let mut cities = candidates(state, player);
+    for city in &mut cities {
+        city.partners.retain(|&id| holds_a_deed(state, id));
+    }
+    cities.retain(|city| !city.partners.is_empty());
+    cities
+}
+
+/// Spec #302 : les partenaires dont `player` sait, par ce qu'il peut proposer, s'ils ont en main une
+/// carte autre qu'une Blessure.
+pub(crate) fn cooperative_candidates(state: &GameState, player: PlayerId) -> Vec<PlayerId> {
+    let cities = candidates(state, player);
+    let all: std::collections::BTreeSet<PlayerId> =
+        cities.into_iter().flat_map(|city| city.partners).collect();
+    all.into_iter().collect()
+}
+
+/// [`proposable`], sans regarder la main des partenaires.
+fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
@@ -47,7 +66,7 @@ fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
             let partners: Vec<PlayerId> = state
                 .order_after(player)
                 .into_iter()
-                .filter(|&id| id != player && invitable(state, id, city))
+                .filter(|&id| id != player && beside(state, id, city))
                 .collect();
             (defenders >= 2 && !partners.is_empty()).then_some(Proposable {
                 city,
@@ -58,14 +77,20 @@ fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
         .collect()
 }
 
-/// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible, une carte autre
-/// qu'une Blessure en main ; avoir déjà joué ne compte pas (*Cities* S16).
-fn invitable(state: &GameState, player: PlayerId, city: Hex) -> bool {
+/// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible ; avoir déjà joué ne
+/// compte pas (*Cities* S16).
+fn beside(state: &GameState, player: PlayerId, city: Hex) -> bool {
     state.player(player).is_some_and(|p| {
-        p.figure.is_some_and(|hex| hex.is_adjacent(city))
-            && !p.round_order_flipped
-            && p.hand.iter().any(|card| !card.card().is_wound())
+        p.figure.is_some_and(|hex| hex.is_adjacent(city)) && !p.round_order_flipped
     })
+}
+
+/// MKUE p. 13, 2.d : une carte autre qu'une Blessure en main.
+pub(crate) fn holds_a_deed(state: &GameState, player: PlayerId) -> bool {
+    state
+        .hand(player)
+        .iter()
+        .any(|card| !card.card().is_wound())
 }
 
 /// Spec #197 (C2) : ce que `player` peut proposer, pour sa vue : la première cité.

@@ -743,9 +743,13 @@ fn book_of_wisdom_gain_in_choice_window() {
     let window = screen_in(&state, &ScreenMode::ChoosingGain(choice), &catalog)
         .gain_choice
         .expect("fenêtre de choix de la carte");
-    let names: Vec<&str> = window.cards.iter().map(|card| card.name.as_str()).collect();
+    let names: Vec<&str> = window
+        .cards
+        .iter()
+        .map(|shown| shown.card.name.as_str())
+        .collect();
     assert_eq!(names, [catalog.text(blood_rage.card().label_key())]);
-    assert!(window.cards[0].take.is_some());
+    assert!(window.cards[0].select.is_some());
 }
 
 // Spec 055 C25 — Anneau de rubis renforcé : « illimité (rouge) » dans le choix du mana.

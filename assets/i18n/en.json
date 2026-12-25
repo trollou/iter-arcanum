@@ -34,6 +34,12 @@
   },
   "board": {
     "recenter": "Recenter the board",
+    "recruit": {
+      "title": "Recruit: {site}",
+      "count": "Units in the offer you can recruit here: {count}",
+      "click": "Click to see them",
+      "none": "No Unit in the offer can be recruited here"
+    },
     "hover": {
       "hero": "Your hero",
       "forbidden": "Beyond the coastline: no tile can be placed here",
@@ -1163,6 +1169,10 @@
     "skipped_assault": "{name} skips this turn (cooperative assault)"
   },
   "round": {
+    "last_turn": {
+      "banner": "Last turn of the round: {name} announced the end",
+      "dummy": "the dummy player"
+    },
     "announce": {
       "button": "Announce the end of the round",
       "optional": "Your deck is empty: you may announce the end of the round instead of playing this turn.",
@@ -1389,6 +1399,7 @@
       "summons": "[[summon]]: {monster} summoned",
       "summoned_note": "removed after damage, no Fame",
       "stakes_block": "To block: {block}",
+      "armor_goal": "To defeat: {armor}",
       "stakes_damage": "If unblocked: {damage} damage, {wounds} wound(s)",
       "swift_block": "{block} ([[swift]], 2 × {attack})",
       "brutal_damage": "{damage} ([[brutal]], 2 × {attack})",
@@ -1577,7 +1588,7 @@
     "cooperative_only": "This scenario is for 2 or 3 players.",
     "recap_players": "{scenario} · {count} players",
     "recap_players_cooperative": "{scenario} · {count} players · cooperative assault",
-    "hero_taken": "Taken by {name}",
+    "hero_swap": "Swap with {name}",
     "player_chip": "{n} {name}: {hero}",
     "seat_human": "Human",
     "seat_ai": "Computer",
@@ -1796,7 +1807,6 @@
   "reward": {
     "pending": "Reward at end of turn: {count} Artifact(s)",
     "choose_artifact": "Reward: take one Artifact",
-    "take": "Take",
     "choose_spell": "Reward: take one Spell",
     "pending_spell": "Reward at end of turn: {count} Spell(s)",
     "die": "Reward die: {color}, {reward}",
@@ -1977,6 +1987,7 @@
   "menu": {
     "title": "Menu",
     "round": "Round {round}/{limit} (turn {number})",
+    "round_last": "Round {round}/{limit} (last turn)",
     "fullscreen": "Full screen",
     "quit": "Quit",
     "tiles": {
@@ -2069,6 +2080,7 @@
     "space": "{place} ({q}, {r})"
   },
   "choice": {
+    "validate": "Confirm",
     "token_color": "Blood Ritual: token color ({left} left)",
     "crystal": "Blood Ritual: pay a basic mana for a crystal?",
     "decline": "No thanks"
@@ -2401,7 +2413,6 @@
       "text": "Before each of your turns, choose one: put the top card of your deck face down under this card, or flip the Tactic and take all the cards under it into your hand."
     },
     "choose_title": "Choose a Tactic ({time})",
-    "take": "Take this Tactic",
     "flipped": "Flipped: used",
     "number": "No. {number}",
     "rethink_prompt": "Rethink: check up to 3 cards to discard",
@@ -2422,6 +2433,7 @@
     "meditation_confirm": "Shuffle back and draw {count} card(s)",
     "stored": "Under it: {count} card(s)",
     "sparing_prompt": "Sparing Power ({count} card(s) under it): before this turn",
+    "sparing_last_turn": "Last turn of the round: last chance to take these {count} card(s) into your hand.",
     "sparing_store": "Put the top card of the deck here",
     "sparing_take": "Flip and take {count} card(s)",
     "taken_by": "Taken by {name}",
@@ -2702,7 +2714,9 @@
     "level": {
       "random": "Random",
       "easy": "Easy",
-      "normal": "Normal"
+      "normal": "Normal",
+      "hard": "Hard",
+      "expert": "Expert"
     },
     "thinking": "{name} is thinking…",
     "hurry": "Hurry",

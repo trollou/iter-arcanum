@@ -6,6 +6,7 @@ pub mod grouping;
 pub mod heuristic;
 pub mod oracle;
 mod random;
+pub mod search;
 mod threaded;
 
 pub use random::RandomPlayer;
@@ -13,11 +14,18 @@ pub use threaded::Threaded;
 
 use arcanum_core::{AiLevel, AiSeat, Player};
 use heuristic::{AiParams, HeuristicPlayer};
+use search::{SearchParams, SearchPlayer};
 
 /// Le joueur d'un siège automatique. Son générateur est graine par `seat.seed` et `resume_point`
 /// (0 pour une partie neuve, la taille du journal à la reprise) : même partie neuve, mêmes coups ;
 /// même sauvegarde rechargée, même suite (spec #200, C5, C6).
 pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
+    ai_player_on(seat, resume_point, 1)
+}
+
+/// Spec #303 (C17) : le même joueur, dont chaque recherche prend `threads` fils ; ses coups n'en
+/// dépendent pas (C4).
+pub fn ai_player_on(seat: &AiSeat, resume_point: u64, threads: usize) -> Box<dyn Player + Send> {
     let seed = mix(seat.seed, resume_point);
     match seat.level {
         AiLevel::Random => Box::new(RandomPlayer::new(seed)),
@@ -25,6 +33,36 @@ pub fn ai_player(seat: &AiSeat, resume_point: u64) -> Box<dyn Player + Send> {
             Some(params) => heuristic_player(seat, resume_point, params),
             None => Box::new(RandomPlayer::new(seed)),
         },
+        AiLevel::Hard | AiLevel::Expert => {
+            match (
+                AiParams::embedded(AiLevel::Normal),
+                SearchParams::embedded(seat.level),
+            ) {
+                (Some(normal), Some(params)) => {
+                    Box::new(SearchPlayer::new(seed, normal, params, threads))
+                }
+                _ => Box::new(RandomPlayer::new(seed)),
+            }
+        }
+    }
+}
+
+/// Issue #371 : le joueur qui cherche d'un siège, avec ces paramètres (l'arène, `--params`) ; les
+/// poids restent ceux de Normal, et la graine celle d'`ai_player`.
+pub fn search_player(
+    seat: &AiSeat,
+    resume_point: u64,
+    params: SearchParams,
+    threads: usize,
+) -> Box<dyn Player + Send> {
+    match AiParams::embedded(AiLevel::Normal) {
+        Some(normal) => Box::new(SearchPlayer::new(
+            mix(seat.seed, resume_point),
+            normal,
+            params,
+            threads,
+        )),
+        None => Box::new(RandomPlayer::new(mix(seat.seed, resume_point))),
     }
 }
 

@@ -94,30 +94,8 @@ impl GameSession {
     pub(super) fn choice_window_shortcut(&mut self, shortcut: Shortcut) -> bool {
         if self.view().crystal_choices > 0 {
             self.crystal_shortcut(shortcut);
-        } else if self.is_choosing_artifact() {
-            // Spec 041 : 1 et 2 prennent un artefact tiré, dans l'ordre du tirage.
-            if let Shortcut::Take(place) = shortcut {
-                self.take_nth(place, |action| {
-                    matches!(action, Action::TakeArtifact { .. })
-                });
-            }
-        } else if self.is_choosing_spell() {
-            // Spec 043 : 1, 2 et 3 prennent un sort de l'offre.
-            if let Shortcut::Take(place) = shortcut {
-                self.take_nth(place, |action| matches!(action, Action::TakeSpell { .. }));
-            }
-        } else if !self.view().skill_choice.is_empty() {
-            // Spec #20 : la fenêtre du niveau pair.
-            self.level_shortcut(shortcut);
-        } else if self.is_choosing_advanced_action() {
-            // Spec 050 : 1, 2 et 3 prennent une carte ; O, Échap, Fin et Entrée n'agissent pas.
-            if let Shortcut::Take(place) = shortcut {
-                self.take_nth(place, |action| {
-                    matches!(action, Action::GainAdvancedAction { .. })
-                });
-            }
-        } else if self.is_choosing_unit_reward() {
-            self.unit_reward_shortcut(shortcut);
+        } else if let Some(choice) = self.open_choice() {
+            return self.card_choice_shortcut(shortcut, choice.kind);
         } else if !self.view().tactic_choice.is_empty() {
             self.tactic_shortcut(shortcut);
         } else {
@@ -140,14 +118,24 @@ impl GameSession {
         }
     }
 
-    /// Spec 045 : pendant le choix de l'unité de récompense, 1, 2 et 3 prennent une unité de
-    /// l'offre (ou ouvrent le choix de l'unité à renvoyer) ; Échap quitte ce choix-là.
-    pub(super) fn unit_reward_shortcut(&mut self, shortcut: Shortcut) {
+    /// Spec #369, C21 : dans une fenêtre de choix, 1 à 9 encadrent la carte de cette place et Entrée
+    /// valide. Les autres touches de jeu n'agissent pas dans une récompense ; l'effet « gagner » et
+    /// Préparation, choix du tour, les laissent au plateau (`false`).
+    fn card_choice_shortcut(&mut self, shortcut: Shortcut, kind: ChoiceKind) -> bool {
         match shortcut {
-            Shortcut::Take(place) => self.take_unit_reward(place),
-            Shortcut::Cancel => self.command(Command::CancelChoice),
-            _ => {}
+            Shortcut::Take(place) => {
+                self.command(Command::SelectCard(usize::from(place).wrapping_sub(1)));
+            }
+            Shortcut::Confirm => {
+                if let Some(command) = self.validate_command() {
+                    self.command(command);
+                }
+            }
+            // Spec 045 : Échap quitte le choix de l'unité à renvoyer.
+            Shortcut::Cancel if kind == ChoiceKind::Unit => self.command(Command::CancelChoice),
+            _ => return !matches!(kind, ChoiceKind::Gain | ChoiceKind::Preparation),
         }
+        true
     }
 
     /// Échap ferme la fenêtre de la défausse (spec 073), puis celle des Offres (spec 050), avant
@@ -162,6 +150,9 @@ impl GameSession {
         } else if self.shown_hands_open() {
             // Spec #206 (C62) : Échap vaut « Fermer » sur les mains montrées.
             self.command(Command::CloseShownHands);
+        } else if self.recruit_open.is_some() {
+            // Spec #355, C17 : après les fenêtres.
+            self.recruit_open = None;
         } else {
             return false;
         }
@@ -234,6 +225,12 @@ impl GameSession {
                     self.command(command);
                 }
             }
+            // Issue #367 : Échap replie le menu du site, comme le bouton bulle, sans le rouvrir.
+            (Shortcut::Cancel, ScreenMode::Normal)
+                if self.view().interaction.is_some() && !self.site_menu_folded =>
+            {
+                self.command(Command::ToggleSiteMenu);
+            }
             (Shortcut::Cancel, _) => self.command(Command::CancelChoice),
             (Shortcut::Undo, _) => self.command(Command::Undo),
             (Shortcut::Save, _) => self.command(Command::Save),
@@ -299,31 +296,6 @@ impl GameSession {
             .map(|(index, _)| index)
         {
             self.command(Command::Play(index));
-        }
-    }
-
-    /// Prend la `place`-ième (à partir de 1) unité de l'offre proposée en récompense ; sans jeton
-    /// libre, ouvre le choix de l'unité à renvoyer (spec 045, C39).
-    pub(super) fn take_unit_reward(&mut self, place: u8) {
-        let legal = self.legal_actions();
-        let mut offered = Vec::new();
-        for action in &legal {
-            if let Action::TakeUnitReward { unit, .. } = action
-                && !offered.contains(unit)
-            {
-                offered.push(*unit);
-            }
-        }
-        let Some(&unit) = offered.get(usize::from(place).wrapping_sub(1)) else {
-            return;
-        };
-        let free = Action::TakeUnitReward {
-            unit,
-            disband: None,
-        };
-        match legal.iter().position(|action| *action == free) {
-            Some(index) => self.command(Command::Play(index)),
-            None => self.command(Command::ChooseDisband(unit)),
         }
     }
 }

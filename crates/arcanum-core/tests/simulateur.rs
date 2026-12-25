@@ -5,10 +5,10 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, Enemy, EnemyColor, Event, FrontierReason, GameConfig,
-    GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken, Scenario, ScenarioId,
-    SimNode, SimStep, Simulator, StepOutcome, TileId, TimeOfDay, apply, final_score, legal_actions,
-    view,
+    Action, BasicAction, BasicColor, CardId, DeedCard, Enemy, EnemyColor, Event, FrontierReason,
+    GameConfig, GameRngs, GameRunner, GameState, Hero, ManaColor, Player, PlayerView, RuinToken,
+    Scenario, ScenarioId, SimNode, SimStep, Simulator, Spell, StepOutcome, TileId, TimeOfDay,
+    apply, final_score, legal_actions, simulate, view,
 };
 
 use BasicAction::*;
@@ -249,6 +249,51 @@ fn visible_combat_is_fully_simulated() {
     panic!("le combat ne finit pas");
 }
 
+// Spec #303, C3 — `simulate` rend l'état de la boucle de partie : un défi qui ne laisse que « Engager
+// le combat » l'engage dans la même décision (issue #117).
+#[test]
+fn simulate_engages_forced_combats() {
+    let events = arena_events(HILL, &move_hand(), &[(prowlers(), ORCS_2)], &[]);
+    let (mut runner, puppet) = runner(events);
+    let mut rngs = GameRngs::new(0);
+    let simulated = simulate(runner.state(), SOLO, &challenge(ORCS_2), &mut rngs).expect("défi");
+    play(&mut runner, &puppet, challenge(ORCS_2));
+    assert!(
+        view(runner.state(), SOLO).combat.is_some(),
+        "le défi engage le combat"
+    );
+    assert_eq!(&simulated, runner.state());
+}
+
+// Spec #303, C8 — Un retour en arrière dit aux joueurs que la demande en cours n'a plus cours.
+#[test]
+fn undo_cancels_the_pending_request() {
+    struct Cancelled(Rc<RefCell<usize>>);
+    impl Player for Cancelled {
+        fn request(&mut self, _view: &PlayerView, _legal: &[Action]) {}
+        fn poll(&mut self) -> Option<usize> {
+            None
+        }
+        fn cancel(&mut self) {
+            *self.0.borrow_mut() += 1;
+        }
+    }
+    let state = arena_events(VILLAGE, &[card(March, 1)], &[], &[]);
+    let (mut started, puppet) = runner(state);
+    play(&mut started, &puppet, basic(card(March, 1)));
+    let count = Rc::new(RefCell::new(0));
+    let mut resumed = GameRunner::resume(
+        started.log().clone(),
+        started.rng_positions(),
+        vec![Box::new(Cancelled(Rc::clone(&count)))],
+    )
+    .expect("reprise");
+    resumed.step().expect("demande");
+    assert_eq!(*count.borrow(), 0);
+    resumed.undo().expect("une carte jouée se reprend");
+    assert_eq!(*count.borrow(), 1);
+}
+
 // C35 — Deux cartes jouées dans les deux ordres mènent au même état (à l'ordre près de la zone de
 // jeu) ; jouer une autre carte mène à un autre état.
 #[test]
@@ -312,6 +357,42 @@ fn frequent_differences_change_the_fingerprint() {
     let other = place([discarded[0], discarded[2]]);
     assert!(!one.same_state(&other));
     assert_ne!(one.fingerprint(), other.fingerprint());
+}
+
+// C11 — Spec #302 : deux états qui ne diffèrent que par les places connues sont le même nœud. Le sort
+// acheté est connu sur le deck ; remis dans le même ordre par un mélange, il ne l'est plus.
+#[test]
+fn known_cards_do_not_split_duplicates() {
+    let spells = vec![CardId::new(DeedCard::Spell(Spell::ALL[0]), 1)];
+    let bought = Fortified {
+        figure: NEAR_KEEP,
+        spells: spells.clone(),
+        ..Fortified::default()
+    }
+    .state();
+    let bought = apply(
+        bought,
+        &Event::SpellBought {
+            player: SOLO,
+            card: spells[0],
+            cost: 0,
+        },
+    );
+    assert_eq!(bought.deck(SOLO)[0], spells[0]);
+    let order = bought.deck(SOLO).to_vec();
+    let mixed = apply(
+        bought.clone(),
+        &Event::DeckReshuffled {
+            player: SOLO,
+            order,
+        },
+    );
+    let draw = |state: &GameState, seed| root(state).determinize(seed).deck(SOLO)[0];
+    assert!((0..40).all(|seed| draw(&bought, seed) == spells[0]));
+    assert!((0..40).any(|seed| draw(&mixed, seed) != spells[0]));
+    let (bought, mixed) = (root(&bought), root(&mixed));
+    assert_eq!(bought.fingerprint(), mixed.fingerprint());
+    assert!(bought.same_state(&mixed));
 }
 
 // C46 — Spec #201 (D9) : les cases entrées pendant le tour, remises à 0 au tour suivant.
