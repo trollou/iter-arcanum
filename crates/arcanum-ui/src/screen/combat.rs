@@ -66,6 +66,9 @@ pub struct CombatScreen {
     pub enemies: Vec<EnemyCard>,
     /// L'attaque ou la parade en cours.
     pub in_progress: Option<InProgressPanel>,
+    /// Le panneau de l'attaque ou de la parade qui s'ouvrirait, à 0 point (« 0 / 4 »), contre un
+    /// seul ennemi (spec #369, C10 à C13).
+    pub expected: Option<InProgressPanel>,
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
     pub knocked_out: Option<String>,
     /// En phase d'assignation des dégâts : un bloc par ennemi dont les dégâts sont à assigner
@@ -171,9 +174,11 @@ pub struct EnemyCard {
     pub block: Option<Button>,
     /// La créature invoquée par cet Invocateur, pendant la parade et les dégâts (spec 033).
     pub summoned: Option<SummonedCard>,
-    /// « À parer : 14 (vif, 2 × 7) » puis « Si non paré : 7 dégâts, 4 blessure(s) », en phase de
-    /// parade pour un ennemi qui attaque, ni paré ni vaincu (spec 033, Q4 ; spec 070, C16) ; vide
-    /// sinon.
+    /// « À parer : 14 (vif, 2 × 7) » ou « À vaincre : 3 », en évidence sur la carte (spec #369, C8,
+    /// C9), avec l'icône de la phase.
+    pub goal: Option<crate::IconValue>,
+    /// « Si non paré : 7 dégâts, 4 blessure(s) », en phase de parade pour un ennemi qui attaque, ni
+    /// paré ni vaincu (spec 033, Q4 ; spec 070, C16) ; vide sinon.
     pub stakes: Vec<String>,
     /// « Dans ce combat (2) », replié par défaut ; rien sans ligne (spec 070, C15).
     pub history_title: Option<String>,
@@ -306,6 +311,8 @@ pub fn combat_screen(
         summon_warning: summon_warning(combat, catalog),
         enemies,
         in_progress: in_progress_panel(combat, view, legal_actions, catalog),
+        expected: opening(combat, &targetable)
+            .and_then(|combat| in_progress_panel(&combat, view, legal_actions, catalog)),
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
             catalog.format(
@@ -454,6 +461,7 @@ fn enemy_card(context: &EnemyContext, enemy: &CombatEnemy, catalog: &Catalog) ->
                 abilities: token_ability_icons(token, catalog),
                 note: catalog.text("combat.enemy.summoned_note"),
             }),
+            goal: goal(combat, enemy, targetable, catalog),
             stakes: (combat.phase == CombatPhase::Block && !enemy.defeated && !enemy.blocked)
                 .then(|| stakes(enemy, view.armor, catalog))
                 .flatten()
@@ -851,6 +859,81 @@ fn no_block_cost(view: &PlayerView, combat: &Combat, catalog: &Catalog) -> Optio
     })
 }
 
+/// Spec #369, C10 à C13 : le combat tel qu'à l'ouverture de la seule attaque ou parade possible, à
+/// 0 point ; `None` s'il en reste plusieurs, aucune, ou s'il y en a une en cours.
+fn opening(combat: &Combat, targetable: &[EnemyToken]) -> Option<Combat> {
+    if combat.in_progress.is_some() {
+        return None;
+    }
+    let points = arcanum_core::ElementPoints::default();
+    let in_progress = match combat.phase {
+        CombatPhase::Block => {
+            let [target] = blockable(combat)[..] else {
+                return None;
+            };
+            InProgress::Block { target, points }
+        }
+        CombatPhase::RangedAndSiege | CombatPhase::Attack => {
+            let &[target] = targetable else {
+                return None;
+            };
+            InProgress::Attack {
+                targets: vec![target],
+                points,
+            }
+        }
+        CombatPhase::AssignDamage => return None,
+    };
+    Some(Combat {
+        in_progress: Some(in_progress),
+        ..combat.clone()
+    })
+}
+
+/// Spec #369, C8, C9 : ce qu'il faut générer contre cet ennemi dans cette phase (MKUE p. 9, *Block
+/// Phase* ; p. 10, *Attack Phase*).
+fn goal(
+    combat: &Combat,
+    enemy: &CombatEnemy,
+    targetable: &[EnemyToken],
+    catalog: &Catalog,
+) -> Option<crate::IconValue> {
+    let attack = |kind, tooltip| {
+        targetable.contains(&enemy.token).then(|| {
+            let armor = enemy.effective_armor().to_string();
+            (
+                crate::attack_icon(kind, Element::Physical),
+                tooltip,
+                catalog.format("combat.enemy.armor_goal", &[("armor", &armor)]),
+            )
+        })
+    };
+    let (icon, tooltip, value) = match combat.phase {
+        CombatPhase::Block => blockable(combat).contains(&enemy.token).then_some((
+            crate::block_icon(Element::Physical),
+            "icon.block.physical",
+            block_goal(enemy, catalog)?,
+        )),
+        CombatPhase::RangedAndSiege => attack(AttackKind::Ranged, "icon.ranged_or_siege"),
+        CombatPhase::Attack => attack(AttackKind::Melee, "icon.attack.physical"),
+        CombatPhase::AssignDamage => None,
+    }?;
+    Some(crate::IconValue {
+        icon,
+        value,
+        tooltip: catalog.text(tooltip),
+        rule: None,
+    })
+}
+
+/// Les ennemis qu'on peut encore parer : ils attaquent, ni parés, ni vaincus, ni parade échouée.
+fn blockable(combat: &Combat) -> Vec<EnemyToken> {
+    unblocked_attackers(combat)
+        .filter(|enemy| !enemy.block_failed)
+        .map(|enemy| enemy.token)
+        .collect()
+}
+
 /// Spec #277 (C20) : la consigne de la barre ; contre un seul ennemi, elle le nomme.
 fn hint(combat: &Combat, index: usize, targetable: &[EnemyToken], catalog: &Catalog) -> String {
     let only = |tokens: Vec<EnemyToken>| match tokens[..] {
@@ -861,16 +944,7 @@ fn hint(combat: &Combat, index: usize, targetable: &[EnemyToken], catalog: &Cata
         CombatPhase::RangedAndSiege => {
             only(targetable.to_vec()).map(|name| ("combat.hint.ranged_one", name))
         }
-        CombatPhase::Block => only(
-            combat
-                .enemies
-                .iter()
-                .filter(|enemy| !enemy.defeated && !enemy.blocked && !enemy.block_failed)
-                .filter(|enemy| !enemy.does_not_attack() && enemy.damage().is_some())
-                .map(|enemy| enemy.token)
-                .collect(),
-        )
-        .map(|name| ("combat.hint.block_one", name)),
+        CombatPhase::Block => only(blockable(combat)).map(|name| ("combat.hint.block_one", name)),
         CombatPhase::Attack => {
             only(targetable.to_vec()).map(|name| ("combat.hint.attack_one", name))
         }
@@ -1039,15 +1113,13 @@ fn summon_warning(combat: &Combat, catalog: &Catalog) -> Option<String> {
         .then(|| catalog.format("combat.summon_warning", &[("enemies", &names.join(", "))]))
 }
 
-/// « À parer : 14 (vif, 2 × 7) », puis « Si non paré : 8 (brutal, 2 × 4) dégâts, 4 blessure(s) »
-/// (spec 033, Q4 ; spec 070, C16) ; `None` pour un Invocateur sans créature.
+/// « À parer : 14 (vif, 2 × 7) » (spec 033, Q4) ; `None` pour un Invocateur sans créature.
 ///
 /// Spec 062 : l'attaque et les capacités qui comptent, bonus de la cité compris.
-fn stakes(enemy: &CombatEnemy, armor: u8, catalog: &Catalog) -> Option<Vec<String>> {
-    let attack = enemy.effective_attack()?.to_string();
+fn block_goal(enemy: &CombatEnemy, catalog: &Catalog) -> Option<String> {
     let block = enemy.block_needed()?.to_string();
-    let damage = enemy.damage()?.to_string();
     let block = if enemy.has_ability(EnemyAbility::Swift) {
+        let attack = enemy.effective_attack()?.to_string();
         catalog.format(
             "combat.enemy.swift_block",
             &[("attack", &attack), ("block", &block)],
@@ -1055,7 +1127,17 @@ fn stakes(enemy: &CombatEnemy, armor: u8, catalog: &Catalog) -> Option<Vec<Strin
     } else {
         block
     };
+    Some(catalog.format("combat.enemy.stakes_block", &[("block", &block)]))
+}
+
+/// « Si non paré : 8 (brutal, 2 × 4) dégâts, 4 blessure(s) » (spec 033, Q4 ; spec 070, C16) ;
+/// `None` pour un Invocateur sans créature.
+///
+/// Spec 062 : l'attaque et les capacités qui comptent, bonus de la cité compris.
+fn stakes(enemy: &CombatEnemy, armor: u8, catalog: &Catalog) -> Option<Vec<String>> {
+    let damage = enemy.damage()?.to_string();
     let damage = if enemy.has_ability(EnemyAbility::Brutal) {
+        let attack = enemy.effective_attack()?.to_string();
         catalog.format(
             "combat.enemy.brutal_damage",
             &[("attack", &attack), ("damage", &damage)],
@@ -1063,16 +1145,13 @@ fn stakes(enemy: &CombatEnemy, armor: u8, catalog: &Catalog) -> Option<Vec<Strin
     } else {
         damage
     };
-    Some(vec![
-        catalog.format("combat.enemy.stakes_block", &[("block", &block)]),
-        catalog.format(
-            "combat.enemy.stakes_damage",
-            &[
-                ("damage", &damage),
-                ("wounds", &enemy.wounds_if_unblocked(armor)?.to_string()),
-            ],
-        ),
-    ])
+    Some(vec![catalog.format(
+        "combat.enemy.stakes_damage",
+        &[
+            ("damage", &damage),
+            ("wounds", &enemy.wounds_if_unblocked(armor)?.to_string()),
+        ],
+    )])
 }
 
 /// « paré » ou « vaincu », et ce qui l'empêche d'être ciblé ; `None` s'il n'y a rien à dire

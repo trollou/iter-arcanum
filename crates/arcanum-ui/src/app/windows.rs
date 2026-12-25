@@ -8,7 +8,7 @@ use eframe::egui::{self, Color32, Sense, TextStyle, Vec2, vec2};
 use arcanum_i18n::Catalog;
 
 use super::widgets::color_swatch;
-use super::window_cards::{card_rows, level_card_rows, natural_width, window_limits};
+use super::window_cards::{card_rows, choice_card_rows, natural_width, window_limits};
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
     AboutWindow, AltarWindow, AttendanceWindow, Button, CARD_GAP, CardChoiceWindow, Command,
@@ -525,7 +525,7 @@ pub(super) fn offers_window(
 }
 
 /// Fenêtre « Récompense : prenez un artefact » (spec 041) : un artefact par colonne, nom, texte et
-/// « Prendre » ; elle ne se ferme pas, le choix est obligatoire.
+/// « Valider » ; elle ne se ferme pas, le choix est obligatoire.
 /// La fenêtre du choix de la couleur du cristal (spec 044, C46) : un bouton par couleur, grisé
 /// si l'inventaire en est plein.
 pub(super) fn crystal_window(
@@ -727,22 +727,35 @@ pub(super) fn card_choice_window(
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .max_width(max_width)
         .show(ctx, |ui| {
-            egui::ScrollArea::vertical()
+            let mut clicked = egui::ScrollArea::vertical()
                 .max_height(max_height)
                 .show(ui, |ui| {
                     let id = egui::Id::unique(("choice_rows", id));
-                    let mut clicked =
-                        card_rows(ui, id, None, &window.cards, max_width, thumbnails, catalog);
-                    // Spec #20 : « Renoncer » ou « Annuler » sous les cartes.
-                    if let Some(close) = &window.close
-                        && shortcut_button(ui, &close.label, close.shortcut.as_deref(), catalog)
-                            .clicked()
-                    {
-                        clicked = Some(close.command);
-                    }
-                    clicked
+                    choice_card_rows(ui, id, &window.cards, max_width, thumbnails, catalog)
                 })
-                .inner
+                .inner;
+            // Spec #369, L4 : sous la zone qui défile, toujours visibles ; « Valider » au centre,
+            // « Renoncer » ou « Annuler » (spec #20) à gauche.
+            ui.add_space(4.0);
+            let close = |ui: &mut egui::Ui| {
+                let close = window.close.as_ref()?;
+                shortcut_button(ui, &close.label, close.shortcut.as_deref(), catalog)
+                    .clicked()
+                    .then_some(close.command)
+            };
+            if let Some(validate) = &window.validate {
+                let top = ui.cursor().top();
+                clicked = validate_button(ui, validate, catalog).or(clicked);
+                let row = egui::Rect::from_min_max(
+                    egui::pos2(ui.min_rect().left(), top),
+                    ui.min_rect().max,
+                );
+                let mut beside = ui.new_child(egui::UiBuilder::new().max_rect(row));
+                clicked = close(&mut beside).or(clicked);
+            } else {
+                clicked = close(ui).or(clicked);
+            }
+            clicked
         })
         .and_then(|response| response.inner)
         .flatten()
@@ -826,7 +839,7 @@ const TACTIC_CARD: Vec2 = vec2(230.0, 120.0);
 const TACTIC_NUMBER_SIZE: f32 = 36.0;
 
 /// La fenêtre du choix de la tactique (spec 060) : 2 lignes de 3, chaque tactique à la place de
-/// son numéro, un trou pour une tactique retirée ; un clic l'encadre, « Prendre » la prend.
+/// son numéro, un trou pour une tactique retirée ; un clic l'encadre, « Valider » la prend.
 pub(super) fn tactic_window(
     ctx: &egui::Context,
     window: &TacticWindow,
@@ -851,19 +864,7 @@ pub(super) fn tactic_window(
             // Spec #198 (C37) : pendant le retrait de l'équipe, un clic suffit, pas de bouton.
             if let Some(button) = &window.take {
                 ui.add_space(4.0);
-                ui.vertical_centered(|ui| {
-                    let take = enabled_shortcut_button(
-                        ui,
-                        button.command.is_some(),
-                        &button.label,
-                        button.shortcut.as_deref(),
-                        catalog,
-                    );
-                    super::tutorial::mark_command(ui, button.command, take.rect);
-                    if take.clicked() {
-                        clicked = button.command;
-                    }
-                });
+                clicked = validate_button(ui, button, catalog).or(clicked);
             }
         });
     clicked
@@ -942,12 +943,24 @@ pub(super) fn tactic_decision_window(
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
+            // Spec #369, C6 : avant le dernier tour de la manche.
+            if let Some(warning) = &window.warning {
+                ui.label(
+                    egui::RichText::new(warning)
+                        .strong()
+                        .color(ui.visuals().warn_fg_color),
+                );
+                ui.add_space(4.0);
+            }
             ui.horizontal(|ui| {
                 for button in &window.buttons {
-                    if ui
-                        .add_enabled(button.command.is_some(), egui::Button::new(&button.label))
-                        .clicked()
-                    {
+                    let shown = if button.primary {
+                        egui::Button::new(egui::RichText::new(&button.label).strong())
+                            .stroke(egui::Stroke::new(2.0, super::CHOICE_STROKE))
+                    } else {
+                        egui::Button::new(&button.label)
+                    };
+                    if ui.add_enabled(button.command.is_some(), shown).clicked() {
                         clicked = button.command;
                     }
                 }
@@ -969,7 +982,8 @@ const LEVEL_WINDOW_HEIGHT: f32 = 560.0;
 /// Fenêtre du niveau pair (spec #20, maquette) : en haut du plateau, compétences révélées et
 /// offre commune côte à côte (la note sous l'offre commune), une tuile par compétence qu'un clic
 /// encadre comme une tactique ; dessous, « Actions avancées », l'aide tant que rien n'est encadré,
-/// et l'offre en cartes hors zone, « Prendre » grisé pour les cartes que la compétence ne laisse pas.
+/// et l'offre en cartes hors zone, grisées quand la compétence ne les laisse pas prendre ; « Valider »
+/// reste sous la zone qui défile (spec #369).
 pub(super) fn level_choice_window(
     ctx: &egui::Context,
     window: &LevelChoiceWindow,
@@ -1060,7 +1074,7 @@ pub(super) fn level_choice_window(
                         });
                         let id = egui::Id::unique("level_choice_rows");
                         let width = row_width(window.advanced_actions.len()).min(max_width);
-                        if let Some(command) = level_card_rows(
+                        if let Some(command) = choice_card_rows(
                             ui,
                             id,
                             &window.advanced_actions,
@@ -1077,12 +1091,36 @@ pub(super) fn level_choice_window(
                         super::tutorial::mark(ui, crate::TutorialTarget::LevelOffer, offer);
                     }
                 });
+            // Spec #369, L4 : sous la zone qui défile, toujours visible.
+            if let Some(validate) = &window.validate {
+                ui.add_space(4.0);
+                clicked = validate_button(ui, validate, catalog).or(clicked);
+            }
         });
     clicked
 }
 
-/// Une rangée de tuiles de compétence ; rend la commande cliquée (encadrer, ou « Prendre » quand
-/// l'offre d'actions avancées est vide, C7).
+/// « Valider », au centre sous les cartes (spec #369), comme dans la fenêtre de la tactique.
+fn validate_button(
+    ui: &mut egui::Ui,
+    button: &crate::PurchaseButton,
+    catalog: &Catalog,
+) -> Option<Command> {
+    ui.vertical_centered(|ui| {
+        let response = enabled_shortcut_button(
+            ui,
+            button.command.is_some(),
+            &button.label,
+            button.shortcut.as_deref(),
+            catalog,
+        );
+        super::tutorial::mark_command(ui, button.command, response.rect);
+        response.clicked().then_some(button.command).flatten()
+    })
+    .inner
+}
+
+/// Une rangée de tuiles de compétence ; rend la commande cliquée (encadrer).
 fn skill_row(
     ui: &mut egui::Ui,
     offers: &[SkillOffer],
@@ -1131,18 +1169,13 @@ fn skill_tile(ui: &mut egui::Ui, offer: &SkillOffer, catalog: &Catalog) -> Optio
                 ui.set_width(SKILL_TILE_WIDTH);
                 // La tuile entière se clique : pas de curseur de sélection de texte dessus.
                 ui.style_mut().interaction.selectable_labels = false;
-                ui.add_enabled_ui(offer.select.is_some() || offer.take.is_some(), |ui| {
+                ui.add_enabled_ui(offer.select.is_some(), |ui| {
                     ui.horizontal(|ui| {
                         ui.strong(&offer.name);
                         ui.weak(&offer.usage);
                     });
                     super::icons::marked_label(ui, &offer.text, egui::RichText::new, catalog);
                 });
-                if let Some(take) = &offer.take
-                    && shortcut_button(ui, &take.label, take.shortcut.as_deref(), catalog).clicked()
-                {
-                    clicked = Some(take.command);
-                }
                 if let Some(note) = &offer.note {
                     ui.add(egui::Label::new(egui::RichText::new(note).weak().italics()).wrap());
                 }

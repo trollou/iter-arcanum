@@ -205,22 +205,22 @@ fn choosing_spell() -> GameState {
     )
 }
 
-// Spec #32 C5 : la carte du choix du sort est celle de l'offre, à « Prendre » près.
+// Spec #32 C5 : la carte du choix du sort est celle de l'offre (spec #369, test modifié : plus de
+// « Prendre » à retirer).
 #[test]
 fn spell_choice_card_matches_offer_card() {
     let catalog = french();
     let state = choosing_spell();
-    let mut chosen = screen_of(&state, &catalog)
+    let chosen = screen_of(&state, &catalog)
         .spell_choice
         .expect("choix du sort")
         .cards
         .into_iter()
+        .map(|shown| shown.card)
         .find(|card| card.name == "Éclair de feu")
         .expect("Éclair de feu");
-    let mut offered = offer_card(&with_offers(), 1, "Éclair de feu", &catalog);
+    let offered = offer_card(&with_offers(), 1, "Éclair de feu", &catalog);
     assert_eq!(chosen.color, Some(BasicColor::Red));
-    chosen.take = None;
-    offered.take = None;
     assert_eq!(chosen, offered);
 }
 
@@ -245,6 +245,7 @@ fn artifact_choice_card_reads_like_hand_artifact() {
         .expect("choix de l'artefact")
         .cards
         .into_iter()
+        .map(|shown| shown.card)
         .find(|card| card.name == "Anneau de rubis")
         .expect("Anneau de rubis");
     assert_eq!(ring.color, None);

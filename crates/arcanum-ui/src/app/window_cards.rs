@@ -9,13 +9,15 @@ use arcanum_i18n::Catalog;
 use super::Thumbnails;
 use super::bottom_panel::{art_band, card_content_size, card_frame, mana_swatch, strong_separator};
 use super::icons::marked_label;
-use super::widgets::enabled_shortcut_button;
-use crate::{CARD_GAP, Command, LevelCard, OfferCardView, cards_per_row, row_width};
+use super::widgets::shortcut_button;
+use crate::{Button, CARD_GAP, ChoiceCard, Command, OfferCardView, cards_per_row, row_width};
 
 /// Place gardée autour d'une fenêtre : elle ne dépasse jamais l'écran (L1, L2).
 const SCREEN_MARGIN: f32 = 32.0;
 /// Hauteur gardée hors des cartes : barre de titre, boutons du bas et marges (L2).
 const WINDOW_CHROME: f32 = 110.0;
+/// Une carte refusée, quand une autre peut se prendre (spec #369, C16).
+const REFUSED_OPACITY: f32 = 0.45;
 
 /// La largeur et la hauteur maximales d'une fenêtre de cartes, et celle de sa zone qui défile.
 pub(super) fn window_limits(ctx: &egui::Context) -> (f32, f32) {
@@ -44,34 +46,69 @@ pub(super) fn card_rows(
     thumbnails: &Thumbnails,
     catalog: &Catalog,
 ) -> Option<Command> {
-    rows(ui, id, peer, cards, offer_parts, width, thumbnails, catalog)
+    rows(ui, id, peer, cards, width, |ui, card, height| {
+        window_card(ui, card, card.take.as_ref(), height, thumbnails, catalog)
+    })
 }
 
-/// L'offre d'actions avancées de la fenêtre du niveau pair (spec #20) : comme `card_rows`, mais
-/// « Prendre » peut être grisé, avec son infobulle (C3, C4).
-pub(super) fn level_card_rows(
+/// Les cartes d'une fenêtre de choix (spec #369) : comme `card_rows`, mais la carte entière se
+/// clique et s'encadre. Une carte refusée se grise quand une autre peut se prendre, et dit
+/// pourquoi au survol ; sinon elle reste lisible.
+pub(super) fn choice_card_rows(
     ui: &mut egui::Ui,
     id: egui::Id,
-    cards: &[LevelCard],
+    cards: &[ChoiceCard],
     width: f32,
     thumbnails: &Thumbnails,
     catalog: &Catalog,
 ) -> Option<Command> {
-    rows(ui, id, None, cards, level_parts, width, thumbnails, catalog)
+    let choosable = cards.iter().any(|shown| shown.select.is_some());
+    rows(ui, id, None, cards, width, |ui, shown, height| {
+        choice_card(ui, shown, choosable, height, thumbnails, catalog)
+    })
 }
 
-fn offer_parts(card: &OfferCardView) -> (&OfferCardView, Option<Take<'_>>) {
-    (card, card.take.as_ref().map(Take::from))
-}
-
-fn level_parts(shown: &LevelCard) -> (&OfferCardView, Option<Take<'_>>) {
-    let take = Take {
-        label: &shown.take.label,
-        shortcut: shown.take.shortcut.as_deref(),
-        command: shown.take.command,
-        tooltip: shown.take.tooltip.as_deref(),
-    };
-    (&shown.card, Some(take))
+/// Une carte à encadrer ; rend sa hauteur naturelle et la commande cliquée.
+fn choice_card(
+    ui: &mut egui::Ui,
+    shown: &ChoiceCard,
+    choosable: bool,
+    height: f32,
+    thumbnails: &Thumbnails,
+    catalog: &Catalog,
+) -> (f32, Option<Command>) {
+    let drawn = ui.scope(|ui| {
+        if choosable {
+            // La carte entière se clique : pas de curseur de sélection de texte dessus.
+            ui.style_mut().interaction.selectable_labels = false;
+            if shown.select.is_none() {
+                ui.set_opacity(REFUSED_OPACITY);
+            }
+        }
+        window_card(ui, &shown.card, None, height, thumbnails, catalog).0
+    });
+    let natural = drawn.inner;
+    let rect = drawn.response.rect;
+    if shown.selected {
+        ui.painter().rect_stroke(
+            rect,
+            6.0,
+            egui::Stroke::new(3.0, ui.visuals().selection.stroke.color),
+            egui::StrokeKind::Inside,
+        );
+    }
+    let id = drawn.response.id.with("choice");
+    if let Some(select) = shown.select {
+        let response = ui
+            .interact(rect, id, egui::Sense::click())
+            .on_hover_cursor(egui::CursorIcon::PointingHand);
+        return (natural, response.clicked().then_some(select));
+    }
+    if let Some(tooltip) = &shown.tooltip {
+        ui.interact(rect, id, egui::Sense::hover())
+            .on_hover_text(tooltip);
+    }
+    (natural, None)
 }
 
 /// Une carte seule, sans bouton : l'infobulle d'un achat de carte (spec #20, C21 à C23, L4).
@@ -84,36 +121,15 @@ pub(super) fn lone_card(
     window_card(ui, card, None, 0.0, thumbnails, catalog);
 }
 
-/// Le bouton de choix d'une carte : actif avec sa commande, grisé sans elle.
-struct Take<'a> {
-    label: &'a str,
-    shortcut: Option<&'a str>,
-    command: Option<Command>,
-    /// Dite au survol, bouton grisé compris (C3).
-    tooltip: Option<&'a str>,
-}
-
-impl<'a> From<&'a crate::Button> for Take<'a> {
-    fn from(button: &'a crate::Button) -> Self {
-        Self {
-            label: &button.label,
-            shortcut: button.shortcut.as_deref(),
-            command: Some(button.command),
-            tooltip: None,
-        }
-    }
-}
-
-#[allow(clippy::too_many_arguments)]
-fn rows<'a, T>(
+/// Des éléments en rangées ; `draw` en dessine un à la hauteur de sa rangée, et rend sa hauteur
+/// naturelle et la commande cliquée.
+fn rows<T>(
     ui: &mut egui::Ui,
     id: egui::Id,
     peer: Option<egui::Id>,
-    cards: &'a [T],
-    parts: impl Fn(&'a T) -> (&'a OfferCardView, Option<Take<'a>>),
+    cards: &[T],
     width: f32,
-    thumbnails: &Thumbnails,
-    catalog: &Catalog,
+    draw: impl Fn(&mut egui::Ui, &T, f32) -> (f32, Option<Command>),
 ) -> Option<Command> {
     let mut clicked = None;
     let per_row = cards_per_row(width);
@@ -130,8 +146,7 @@ fn rows<'a, T>(
         ui.horizontal_top(|ui| {
             ui.spacing_mut().item_spacing.x = CARD_GAP;
             for item in row {
-                let (card, take) = parts(item);
-                let (natural, command) = window_card(ui, card, take, height, thumbnails, catalog);
+                let (natural, command) = draw(ui, item, height);
                 tallest = tallest.max(natural);
                 clicked = command.or(clicked);
             }
@@ -150,7 +165,7 @@ fn rows<'a, T>(
 fn window_card(
     ui: &mut egui::Ui,
     card: &OfferCardView,
-    take: Option<Take<'_>>,
+    take: Option<&Button>,
     height: f32,
     thumbnails: &Thumbnails,
     catalog: &Catalog,
@@ -163,24 +178,11 @@ fn window_card(
                 ui.spacing_mut().item_spacing.y = 3.0;
                 let row = vec2(ui.available_width(), ui.spacing().interact_size.y);
                 ui.allocate_ui_with_layout(row, Layout::right_to_left(Align::Center), |ui| {
-                    if let Some(take) = &take {
-                        let enabled = take.command.is_some();
-                        let response = enabled_shortcut_button(
-                            ui,
-                            enabled,
-                            take.label,
-                            take.shortcut,
-                            catalog,
-                        );
-                        let response = match take.tooltip {
-                            Some(tooltip) => response
-                                .on_hover_text(tooltip)
-                                .on_disabled_hover_text(tooltip),
-                            None => response,
-                        };
-                        if response.clicked() {
-                            clicked = take.command;
-                        }
+                    if let Some(take) = take
+                        && shortcut_button(ui, &take.label, take.shortcut.as_deref(), catalog)
+                            .clicked()
+                    {
+                        clicked = Some(take.command);
                     }
                     // Spec 041 : « monastère », une action avancée de l'offre d'unités.
                     if let Some(mark) = &card.mark {

@@ -348,12 +348,21 @@ fn offer_card_has_its_illustration() {
 
     let artifact = DeedCard::Artifact(Artifact::ALL[0]);
     view.drawn_artifacts = vec![deed(artifact)];
-    view.spell_choices = 1;
     let screen = screen_of(&view, &catalog);
     let artifacts = screen.artifact_choice.expect("choix de l'artefact");
-    assert_eq!(artifacts.cards[0].illustration, card_illustration(artifact));
+    assert_eq!(
+        artifacts.cards[0].card.illustration,
+        card_illustration(artifact)
+    );
+    // Spec #369 (test modifié) : une seule fenêtre de choix à la fois, comme les actions légales.
+    view.drawn_artifacts.clear();
+    view.spell_choices = 1;
+    let screen = screen_of(&view, &catalog);
     let spells = screen.spell_choice.expect("choix du sort");
-    assert_eq!(spells.cards[0].illustration, card_illustration(fireball));
+    assert_eq!(
+        spells.cards[0].card.illustration,
+        card_illustration(fireball)
+    );
 }
 
 // Spec 072, C7 : une ligne d'unité porte l'illustration de son unité.

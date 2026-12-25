@@ -190,7 +190,7 @@ fn game_windows<'a>(
     [
         // Spec 050 : la fenêtre Offres, ouverte d'office pendant le choix d'une action avancée.
         offers.map(GameWindow::Offers),
-        // Spec 073, issue #153 : la défausse, une fenêtre de choix de carte sans « Prendre ».
+        // Spec 073, issue #153 : la défausse, une fenêtre de choix de carte sans « Valider ».
         discard.map(|window| GameWindow::CardChoice(window, "discard_window")),
         // Spec #313 (C21) : le tour précédent d'un autre joueur, une fenêtre de consultation.
         previous_turn.map(GameWindow::PreviousTurn),
@@ -559,7 +559,10 @@ impl IterArcanumApp {
 
     /// Les vignettes d'une fenêtre de choix de l'artefact ou du sort (spec 072, C6).
     fn choice_thumbnails(&mut self, ctx: &egui::Context, window: &CardChoiceWindow) -> Thumbnails {
-        self.thumbnails(ctx, window.cards.iter().map(|card| card.illustration))
+        self.thumbnails(
+            ctx,
+            window.cards.iter().map(|shown| shown.card.illustration),
+        )
     }
 
     /// La section du joueur fantôme (spec 061, C37) : petit portrait et nom, puis son tempo.

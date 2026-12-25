@@ -18,9 +18,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::Catalog;
 use arcanum_ui::{
-    BoardActionButton, BoardActionKind, BoardCamera, BoardInput, BoardMovement, Button, Command,
-    CrystalButton, GameScreen, GameSession, MenuBar, MenuState, PurchaseButton, controls_screen,
-    human_player, menu_bar,
+    BoardActionButton, BoardActionKind, BoardCamera, BoardInput, BoardMovement, Button,
+    CardChoiceWindow, ChoiceCard, Command, CrystalButton, GameScreen, GameSession, MenuBar,
+    MenuState, PurchaseButton, controls_screen, human_player, menu_bar,
 };
 use eframe::egui::{Pos2, Rect};
 
@@ -493,4 +493,60 @@ pub fn state_with(
 pub fn two_points() -> GameState {
     let march = CardId::new(DeedCard::Basic(BasicAction::March), 1);
     state_with(&sandbox_tiles(), Hex::ORIGIN, &[march], &[march])
+}
+
+/// Spec #369 : la commande qui encadre chaque carte d'une fenêtre de choix, `None` pour une carte
+/// refusée.
+pub fn selects(cards: &[ChoiceCard]) -> Vec<Option<Command>> {
+    cards.iter().map(|shown| shown.select).collect()
+}
+
+/// Spec #369 : la place des cartes encadrées.
+pub fn framed_places(cards: &[ChoiceCard]) -> Vec<usize> {
+    cards
+        .iter()
+        .enumerate()
+        .filter(|(_, shown)| shown.selected)
+        .map(|(place, _)| place)
+        .collect()
+}
+
+/// Le libellé et la commande de « Valider » (spec #369).
+#[track_caller]
+pub fn validate_of(button: Option<&PurchaseButton>) -> (&str, Option<Command>) {
+    let button = button.expect("« Valider »");
+    assert_eq!(button.shortcut.as_deref(), Some("Entrée"));
+    (&button.label, button.command)
+}
+
+/// Spec #369, C19 : dans la fenêtre de choix ouverte, rien n'est encadré ; un clic encadre la
+/// première carte, un second déplace l'encadré sur la dernière, sans rien jouer ; « Valider »
+/// prend la dernière.
+#[track_caller]
+pub fn frame_last_then_validate(
+    session: &mut GameSession,
+    window: fn(GameScreen) -> Option<CardChoiceWindow>,
+    catalog: &Catalog,
+) {
+    let shown = |session: &GameSession| window(session.screen(catalog)).expect("fenêtre de choix");
+    let before = session.runner().log().len();
+    let opened = shown(session);
+    let last = opened.cards.len() - 1;
+    let all: Vec<_> = (0..=last)
+        .map(|place| Some(Command::SelectCard(place)))
+        .collect();
+    assert_eq!(selects(&opened.cards), all);
+    assert!(opened.cards.iter().all(|shown| shown.card.take.is_none()));
+    assert_eq!(framed_places(&opened.cards), Vec::<usize>::new());
+    assert_eq!(validate_of(opened.validate.as_ref()), ("Valider", None));
+    for place in [0, last] {
+        session.command(Command::SelectCard(place));
+        session.run_frame();
+        assert_eq!(framed_places(&shown(session).cards), [place]);
+    }
+    assert_eq!(session.runner().log().len(), before, "rien n'est joué");
+    let framed = shown(session);
+    let (_, command) = validate_of(framed.validate.as_ref());
+    session.command(command.expect("« Valider » actif"));
+    session.run_frame();
 }
