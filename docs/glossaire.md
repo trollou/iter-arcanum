@@ -501,6 +501,14 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Fenêtre de choix | `CardChoiceWindow` (UI) | Fenêtre qui ne montre que les cartes à prendre maintenant, en cartes hors zone : artefact, sort, action avancée ou unité d'une récompense, carte d'un effet « gagner ». |
 | Fenêtre du niveau pair | `LevelChoiceWindow` (UI) | Fenêtre d'un niveau pair : compétences proposées, puis actions avancées de l'offre ; la compétence encadrée dit quelles cartes se prennent. |
 
+### Ergonomie d'après les joueurs (spec #369)
+
+| Français | Code | Sens |
+|---|---|---|
+| Bandeau du dernier tour | `GameScreen::round_last_turn` (UI) | Bande sous la barre de menu pendant le dernier tour de la manche du joueur de l'écran. |
+| Valeur à atteindre | `EnemyCard::goal` (UI) | « À parer : 4 » ou « À vaincre : 3 », en évidence sur la carte d'un ennemi. |
+| Carte encadrée | `GameSession::framed_card` (UI) | La carte choisie dans une fenêtre de choix, pas encore prise : « Valider » la prend. |
+
 ### Préférences (spec 080)
 
 | Français | Code | Sens |
