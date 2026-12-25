@@ -144,7 +144,8 @@ C1 à C11 valent quelle que soit la méthode. C12 à C17 sont ceux de la méthod
   entier (`search_ignores_hidden_information`, modèle : spec #201, C23).
 - **C7** — Une décision réglée par une règle, ou à un seul choix, ne lance aucune simulation (`forced_decisions_are_not_searched`).
 - **C8** — Un retour en arrière ou la fermeture de la partie pendant une longue réflexion l'interrompt en moins de 100 ms. Aujourd'hui, `Threaded`
-  attend la fin du calcul en cours, ce qui figerait l'écran plusieurs secondes (`long_thinking_is_interrupted`).
+  attend la fin du calcul en cours, ce qui figerait l'écran plusieurs secondes (`long_thinking_is_interrupted`). À l'écran, seule la fermeture
+  (retour au menu, chargement) peut l'interrompre : « Revenir en arrière » est grisé quand l'ordinateur décide (spec #200, C23).
 - **C9** — Un siège Difficile, budget minimal, finit une partie de chaque scénario à chaque nombre de joueurs, sans anomalie
   (`hard_plays_every_scenario`).
 - **C10** — Une sauvegarde garde les niveaux Difficile et Expert ; une sauvegarde de la v0.6.0 se charge sans changement (`hard_seat_survives_save`).
@@ -179,18 +180,21 @@ Mesures du 2026-12-25, graines 7000 et suivantes, jamais vues pendant le réglag
 
 | Critère | Résultat | Cible | |
 |---|---|---|---|
-| A1, Difficile contre Normal | 60 % ± 4 (152 parties) | 65 % | manqué |
-| A1, Expert contre Difficile | 57 % ± 4 (152 parties) | 65 % | manqué |
-| A2, solitaire : une cité prise / victoires | Normal 1 %, Difficile 3 %, Expert 3 % / 0 | sans seuil | #358 |
-| A2, coopération : une cité prise / victoires | Normal 0 %, Difficile 3 %, Expert 0 % / 0 | sans seuil | #358 |
-| A3, Gloire en solitaire | Normal 39,4 ± 1,6, Difficile 41,2 ± 1,4, Expert 43,9 ± 1,5 | au moins Normal | atteint |
-| A4, contre Facile | Difficile 81 % ± 5, Normal 65 % ± 6 | au moins Normal | atteint |
+| A1, Difficile contre Normal | 62 % ± 3 | 65 % | manqué |
+| A1, Expert contre Difficile | 58 % ± 3 | 65 % | manqué |
+| A2, solitaire : une cité prise / victoires | Normal 1 %, Difficile 4 %, Expert 2 % / 0 | sans seuil | #358 |
+| A2, coopération : une cité prise / victoires | Normal 0 %, Difficile 2 %, Expert 0 % / 0 | sans seuil | #358 |
+| A3, Gloire en solitaire | Normal 38,9 ± 1,3, Difficile 41,4 ± 1,2, Expert 42,9 ± 1,3 | au moins Normal | atteint |
+| A4, contre Facile | Difficile 83 % ± 4, Normal 65 % ± 5 | au moins Normal | atteint |
 | A5, duel, 99e centile | Difficile 2,6 s, Expert 14,8 s | 5 s, 15 s | atteint |
 | A5, solitaire, 99e centile | Difficile 5,3 s, Expert 9,6 s | 5 s, 15 s | manqué de peu pour Difficile |
 | A5, coopération, 99e centile | Difficile 9,8 s, Expert 25 s | 5 s, 15 s | manqué |
 
-- A2 à A4 : environ 75 parties par série. Expert y est mesuré avec une marge nulle au lieu d'une erreur type (`margin`, C13) ; en duel contre
-  Difficile, les deux marges donnent le même résultat (57 %).
+- A1 : 200 parties par série ; A2 à A4 : 100. Expert, en A2 et A3, est mesuré avec une marge nulle au lieu d'une erreur type (`margin`, C13) ; en duel contre
+  Difficile, les deux marges donnent le même résultat (57 % et 58 %).
+- Ces mesures précèdent trois corrections de la relecture, qui changent quelques coups : l'annonce de la fin de la manche compte comme un tour de
+  l'horizon (MKUE p. 6, 3), un tirage unique ne donne jamais de gain clair (C13), et Normal reprend la main une fois la destination atteinte.
+  La prochaine mesure (D6) les prend en compte.
 - A5 : deux fils de calcul. Expert, en solitaire et en coopération, n'est mesuré que sur deux parties chacun.
 - La part de l'horizon et celle des stratégies : avec un horizon d'un tour, la recherche marque moins que Normal en solitaire (35,1 de Gloire).
 - Plus de calcul n'aide presque plus : tous les réglages essayés gagnent entre 62 % et 75 % des duels contre Normal, à ± 7 points.
@@ -212,7 +216,7 @@ Mesures du 2026-12-25, graines 7000 et suivantes, jamais vues pendant le réglag
 | Point | Question | Cas |
 |---|---|---|
 | Nombre de joueurs | Solo, duel et coopération, chacun avec son but | A1 à A3, C9 |
-| Retour en arrière | Interrompt la réflexion en cours | C8 |
+| Retour en arrière | Interrompt la réflexion en cours dans le moteur ; grisé à l'écran pendant qu'elle dure | C8 |
 | Sauvegarde | Deux variantes ajoutées, sans migration | C10 |
 | Temps de calcul | L'arène joue une partie par cœur : un seul fil par décision | C4, A5 |
 
@@ -238,7 +242,7 @@ level ».
 - **Encart** : le niveau du siège (C2, `PlayerView::seats`, `player.ai`).
 - **Réflexion** : « {name} réfléchit… » (`ai.thinking`) existe déjà et suffit pour une attente de quelques secondes (vérification à l'œil).
 - **Partie préparée** : `ordinateur-difficile`, comme `ordinateur-normal` avec un siège Difficile : durée du tour, écran fluide pendant la réflexion,
-  Ctrl+Z et retour au menu pendant qu'il réfléchit (C8).
+  retour au menu pendant qu'il réfléchit, « Revenir en arrière » grisé (C8).
 
 ## Hors périmètre
 

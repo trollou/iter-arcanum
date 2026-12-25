@@ -39,7 +39,6 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Planificateur : recherche en faisceau des suites de coups du tour, qui joue le premier coup de la meilleure | `heuristic::plan` (spec #201) |
 | — | Valeur espérée : valeur d'un coup qui atteint une frontière, faute de pouvoir le simuler | `heuristic` (spec #201) |
 | — | Paramètres du joueur heuristique : poids et réglages d'un niveau, dans un fichier RON | `AiParams`, `content/ai/facile.ron`, `normal.ron` (spec #201) |
-| — | Niveaux de l'ordinateur Difficile et Expert, joués par le joueur chercheur | `AiLevel::Hard`, `AiLevel::Expert`, `arcanum_players::search::SearchPlayer` (spec #303) |
 | — | Recherche plate : à une décision, plusieurs suites de coups sont jouées sur les mêmes états tirés ; la meilleure en moyenne gagne | `arcanum_players::search` (spec #303) |
 | — | Stratégie (d'un ordinateur) : jeu de poids qui propose ses propres suites à la recherche : Normal, cités, recrutement, exploration, audace | `arcanum_players::search` (spec #303) |
 | — | Simulation : une suite jouée dans un état tiré, puis la politique jusqu'à la fin de l'horizon (quelques tours), et la note obtenue | `arcanum_players::search` (spec #303) |
