@@ -61,6 +61,7 @@ struct Game {
     fame: f64,
     log: String,
     secs: f64,
+    turns: Vec<(u32, usize, usize)>,
 }
 
 const NAMES: [&str; 13] = [
@@ -116,6 +117,22 @@ fn play(coop: bool, spec: &str, seed: u64) -> Game {
             v.reputation.value() as f64,
         ]);
     }
+    // Ce que rapporte chaque tour : du premier état d'un tour au premier du suivant.
+    let mut starts: Vec<&PlayerView> = Vec::new();
+    for r in &mine {
+        if starts.last().is_none_or(|v| (v.round, v.turn) != (r.view.round, r.view.turn)) && r.view.tactic.is_some() {
+            starts.push(&r.view);
+        }
+    }
+    for w in starts.windows(2) {
+        let (a, b) = (w[0], w[1]);
+        let cards = |v: &PlayerView| v.hand.iter().chain(&v.deck_cards).chain(&v.discard).chain(v.play_area.iter().map(|p| &p.card)).filter(|c| !c.card().is_wound()).count();
+        let tiles = |v: &PlayerView| v.tile_deck.countryside + v.tile_deck.core;
+        let units = |v: &PlayerView| v.units.iter().map(|u| u32::from(u.card.unit.definition().level)).sum::<u32>();
+        let kind = if b.fame > a.fame { 0 } else if units(b) > units(a) { 1 } else if cards(b) > cards(a) { 2 }
+            else if tiles(b) < tiles(a) { 3 } else if b.figure != a.figure { 4 } else { 5 };
+        game.turns.push((a.round, kind, a.hand.len()));
+    }
     let (mut round, mut turn) = (0, 0);
     for r in records {
         let v = &r.view;
@@ -170,6 +187,12 @@ fn main() {
             format!("{:.1}", v.iter().sum::<f64>() / v.len().max(1) as f64)
         }).collect();
         println!("{} ({}) {}", r + 1, rows.len(), cells.join(" | "));
+    }
+    println!("tours : Gloire | unité | carte | tuile | déplacement seul | rien");
+    for r in 1..=6 {
+        let here: Vec<_> = games.iter().flat_map(|g| &g.turns).filter(|t| t.0 == r).collect();
+        let part = |k| 100 * here.iter().filter(|t| t.1 == k).count() / here.len().max(1);
+        println!("t{r} ({}) {:?}", here.len(), (0..6).map(part).collect::<Vec<_>>());
     }
     let n = games.len() as f64;
     let mean = |f: &dyn Fn(&Game) -> f64| games.iter().map(f).sum::<f64>() / n;
