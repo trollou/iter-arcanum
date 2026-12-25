@@ -6,3 +6,4 @@ m1r128-normal blitz mesures/m1r128.ron normal 5000 5049
 m1h5-normal blitz mesures/m1h5.ron normal 5000 5049
 m1wide-normal blitz mesures/m1wide.ron normal 5000 5049
 m1-solo solo mesures/m1.ron normal 1000 1059
+m-d blitz mesures/m_h3r48n150.ron mesures/d_h3n20.ron 5000 5049
