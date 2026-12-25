@@ -1,6 +1,6 @@
 # #369 — Ergonomie : dernier tour, points à générer, validation des choix
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-25)
 - Issue : #369 (milestone v0.7.0)
 - Dépend de : spec #277 (combat), spec #20 (fenêtres de choix), spec 060 (tactiques), spec #198 (fantôme à plusieurs),
   spec #192 (annonce nommée), spec 074 (barre de menu) ; toutes implémentées
@@ -233,8 +233,8 @@ Aucune.
 
 - **D1** (Mathieu, 2026-12-25) — Contre plusieurs ennemis, « À parer » en évidence suffit ; le compteur attend le clic sur
   « Parer ». Même mise en évidence pour l'attaque. Cas : C8, C9, C12.
-- **D2** (Mathieu, 2026-12-25) — Le bouton s'appelle « Valider », comme dans les autres fenêtres. Lecture du fil : la fenêtre de
-  la tactique, qui disait « Prendre cette tactique », prend le même libellé. Cas : C15, C19, C23.
-- **D3** (Mathieu, 2026-12-25) — « Encadrer puis valider » vaut aussi pour les fenêtres de récompense. Le fil y ajoute les deux
-  autres fenêtres du même type, l'effet « gagner » et Préparation. Cas : C19.
+- **D2** (Mathieu, 2026-12-25) — Le bouton s'appelle « Valider », comme dans les autres fenêtres. La fenêtre de la
+  tactique, qui disait « Prendre cette tactique », prend le même libellé (confirmé à la validation). Cas : C15, C19, C23.
+- **D3** (Mathieu, 2026-12-25) — « Encadrer puis valider » vaut aussi pour les fenêtres de récompense. Les deux autres
+  fenêtres du même type, l'effet « gagner » et Préparation, suivent (confirmé à la validation). Cas : C19.
 - **D4** (Mathieu, 2026-12-25) — Une seule spec pour les trois retours.
