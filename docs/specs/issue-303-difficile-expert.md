@@ -1,6 +1,6 @@
 # #303 — Niveaux Difficile et Expert de l'ordinateur
 
-- Statut : validée (Mathieu, 2026-12-25)
+- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-25 ; A1 manqué et A5 partiel, à mesurer à nouveau après l'issue #358 (D6, D7)
 - Issue : #303 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #302 (états tirés), #201 (joueur heuristique, simulateur scellé, ADR 0011), #300 (choix regroupés), #299 (arène), #200 (sièges, `Threaded`)
 - Livret : MKUE p. 5 (*Reverting*), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
@@ -172,6 +172,29 @@ Sur des graines jamais vues pendant le réglage.
 - **A4** — Difficile contre Facile, Conquête éclair, 100 parties : au moins autant de victoires que Normal contre Facile.
 - **A5** — Attente d'un tour complet de l'ordinateur, sur 4 cœurs, 99e centile : 5 s pour Difficile, 15 s pour Expert (D2).
 
+### Résultats
+
+Mesures du 2026-12-25, graines 7000 et suivantes, jamais vues pendant le réglage ; ± : erreur de la moyenne. Réglages essayés :
+`docs/specs/plans/issue-303-difficile-expert.md`.
+
+| Critère | Résultat | Cible | |
+|---|---|---|---|
+| A1, Difficile contre Normal | 60 % ± 4 (152 parties) | 65 % | manqué |
+| A1, Expert contre Difficile | 57 % ± 4 (152 parties) | 65 % | manqué |
+| A2, solitaire : une cité prise / victoires | Normal 1 %, Difficile 3 %, Expert 3 % / 0 | sans seuil | #358 |
+| A2, coopération : une cité prise / victoires | Normal 0 %, Difficile 3 %, Expert 0 % / 0 | sans seuil | #358 |
+| A3, Gloire en solitaire | Normal 39,4 ± 1,6, Difficile 41,2 ± 1,4, Expert 43,9 ± 1,5 | au moins Normal | atteint |
+| A4, contre Facile | Difficile 81 % ± 5, Normal 65 % ± 6 | au moins Normal | atteint |
+| A5, duel, 99e centile | Difficile 2,6 s, Expert 14,8 s | 5 s, 15 s | atteint |
+| A5, solitaire, 99e centile | Difficile 5,3 s, Expert 9,6 s | 5 s, 15 s | manqué de peu pour Difficile |
+| A5, coopération, 99e centile | Difficile 9,8 s, Expert 25 s | 5 s, 15 s | manqué |
+
+- A2 à A4 : environ 75 parties par série. Expert y est mesuré avec une marge nulle au lieu d'une erreur type (`margin`, C13) ; en duel contre
+  Difficile, les deux marges donnent le même résultat (57 %).
+- A5 : deux fils de calcul. Expert, en solitaire et en coopération, n'est mesuré que sur deux parties chacun.
+- La part de l'horizon et celle des stratégies : avec un horizon d'un tour, la recherche marque moins que Normal en solitaire (35,1 de Gloire).
+- Plus de calcul n'aide presque plus : tous les réglages essayés gagnent entre 62 % et 75 % des duels contre Normal, à ± 7 points.
+
 ### Tests existants modifiés
 
 - `ai_levels_in_new_game_menu` et `seat_choice_per_line` (`crates/arcanum-ui/tests/sieges_ia.rs`) : la liste passe de trois à cinq niveaux.
@@ -238,3 +261,6 @@ Aucune.
 - **D4** (Mathieu, 2026-12-25) — Cités : les objectifs de 50 % et 75 % de victoires en solo et en coopération sont portés par l'issue #358, dans la
   v0.7.0, juste après cette spec. Ici, A2 mesure les cités et les victoires sans seuil.
 - **D5** (Mathieu, 2026-12-25) — Cœurs : la moitié des cœurs de la machine, quatre au plus. Cas : C4, C17.
+- **D6** (Mathieu, 2026-12-25) — Force : l'écart entre Difficile et Normal est encore trop faible. Les deux niveaux restent, A1 est mesuré à nouveau
+  après l'issue #358 ; si l'écart ne suffit toujours pas, des améliorations sont à chercher.
+- **D7** (Mathieu, 2026-12-25) — Attente : le dépassement mesuré en solitaire et en coopération (A5) est accepté.
