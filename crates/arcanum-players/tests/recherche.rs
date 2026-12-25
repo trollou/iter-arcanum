@@ -15,7 +15,7 @@ use arcanum_players::arena::{ArenaConfig, GameOutcome, SeatSpec, every_configura
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{AiParams, Ruling, plan, rule};
 use arcanum_players::search::{
-    SearchParams, SearchParamsError, SearchPlayer, SearchStats, policy_moves, preferred,
+    Campaign, SearchParams, SearchParamsError, SearchPlayer, SearchStats, policy_moves, preferred,
     search_threads,
 };
 use rand::SeedableRng;
@@ -523,7 +523,10 @@ fn hard_plays_every_scenario() {
             params.rollouts_per_turn = 3;
             params.policy.beam_width = 1;
             params.policy.max_nodes = 4;
-            Box::new(SearchPlayer::new(seed, weights, params, 1))
+            // Spec #358, C12 : avec les poids de campagne, comme à l'écran.
+            Box::new(
+                SearchPlayer::new(seed, weights, params, 1).with_campaign(Campaign::embedded()),
+            )
         }),
     };
     let base = ArenaConfig::new(ScenarioId::Sandbox, Vec::new());

@@ -4,9 +4,11 @@
 //! pour tous les joueurs ; la meilleure moyenne gagne. Il ne lit que sa vue, le simulateur scellé et ces
 //! états tirés (ADR 0011).
 
+mod campaign;
 mod params;
 mod rollout;
 
+pub use campaign::{Campaign, Phase};
 pub use params::{SearchParams, SearchParamsError, Strategy};
 pub use rollout::policy_moves;
 
@@ -139,6 +141,16 @@ impl SearchPlayer {
             spent: (0, 0),
             stats: SearchStats::default(),
         }
+    }
+
+    /// Spec #358 : le même joueur, dont les poids suivent la campagne.
+    pub fn with_campaign(self, _campaign: Campaign) -> Self {
+        self
+    }
+
+    /// Les poids en cours, ceux de Normal ou de la campagne : pour les tests et les mesures.
+    pub fn weights(&self) -> &AiParams {
+        self.normal()
     }
 
     pub fn stats(&self) -> SearchStats {

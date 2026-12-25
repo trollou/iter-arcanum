@@ -68,6 +68,12 @@ pub struct NoteParams {
     pub wounded_unit_factor: f64,
     /// La main de référence de l'occasion d'attaque (`duel_opportunity`).
     pub duel_reference_hand: f64,
+    /// Spec #358 : chaque défenseur de cité vaincu, acquis d'un tour à l'autre.
+    #[serde(default)]
+    pub defenders: f64,
+    /// Spec #358 : en moins, chaque tuile encore dans la pioche d'un scénario de cités à prendre.
+    #[serde(default)]
+    pub tiles: f64,
 }
 
 /// Le terme « buts » (avenant 1) : le poids de chaque sorte de but, la part du deuxième but, la
@@ -93,6 +99,13 @@ pub struct GoalParams {
     pub city_reward: f64,
     /// L'attirance vers un équipier au pied d'une cité (avenant 3).
     pub rally: RallyParams,
+    /// Spec #358 : facteur de l'exploration tant qu'une cité connue reste à prendre.
+    #[serde(default = "unchanged")]
+    pub besieging: f64,
+}
+
+fn unchanged() -> f64 {
+    1.0
 }
 
 /// Le facteur de la part d'un assaut coopératif : `beside` quand un équipier est au pied de la cité,
@@ -158,6 +171,8 @@ pub enum AiParamsError {
     OutOfRange(String, f64),
     #[error("{0} must be a finite number")]
     NotFinite(String),
+    #[error("unknown weight: {0}")]
+    Unknown(String),
     #[error("invalid RON: {0}")]
     Ron(String),
     #[error("cannot read the file: {0}")]
