@@ -10,39 +10,16 @@ use crate::LoadError;
 /// migre pas.
 pub type Migration = fn(Value) -> Result<Value, String>;
 
-/// Format de la plus ancienne des trois dernières versions publiées (v0.3.0). Ne change qu'à la
+/// Format de la plus ancienne des trois dernières versions publiées (v0.4.0). Ne change qu'à la
 /// release (`docs/release.md`).
-pub const OLDEST_SUPPORTED_FORMAT: u16 = 1;
+pub const OLDEST_SUPPORTED_FORMAT: u16 = 2;
 
-/// Format de la dernière version publiée (v0.5.0, inchangé depuis v0.4.0). Ne change qu'à la release.
+/// Format de la dernière version publiée (v0.6.0, inchangé depuis v0.4.0). Ne change qu'à la release.
 pub const PREVIOUS_RELEASE_FORMAT: u16 = 2;
 
-/// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT`.
-pub const MIGRATIONS: &[Migration] = &[heroes_list];
-
-/// Format 1 → 2 (spec #191, D1) : le héros de la configuration devient la liste des héros, d'un
-/// seul joueur, dans `GameStarted` ; de même pour le résumé (spec #192, C4).
-fn heroes_list(mut value: Value) -> Result<Value, String> {
-    let summary = value
-        .get_mut("summary")
-        .and_then(Value::as_object_mut)
-        .ok_or("résumé absent")?;
-    let hero = summary.remove("hero").ok_or("héros du résumé absent")?;
-    summary.insert("heroes".to_string(), Value::Array(vec![hero]));
-    let events = value
-        .get_mut("events")
-        .and_then(Value::as_array_mut)
-        .ok_or("journal absent")?;
-    for saved in events {
-        let Some(config) = saved.pointer_mut("/event/GameStarted/config") else {
-            continue;
-        };
-        let config = config.as_object_mut().ok_or("configuration illisible")?;
-        let hero = config.remove("hero").ok_or("héros absent")?;
-        config.insert("heroes".to_string(), Value::Array(vec![hero]));
-    }
-    Ok(value)
-}
+/// La chaîne, la première migration partant de `OLDEST_SUPPORTED_FORMAT` ; vide tant que les versions
+/// gardées ont le format courant.
+pub const MIGRATIONS: &[Migration] = &[];
 
 /// Les formats que `load` sait lire : les vrais (`Formats::SUPPORTED`), ou ceux d'un test.
 #[derive(Clone, Copy, Debug)]

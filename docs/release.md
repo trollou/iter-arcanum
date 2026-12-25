@@ -77,7 +77,9 @@ des versions gardées se chargent. Juste après le tag, dans la PR qui passe à 
 2. `PREVIOUS_RELEASE_FORMAT` (`src/migration.rs`) prend la valeur de `EVENT_FORMAT_VERSION`.
 3. S'il y a alors plus de trois versions gardées : supprimer les témoins et l'empreinte de la plus ancienne, donner à
    `OLDEST_SUPPORTED_FORMAT` le format de la nouvelle plus ancienne, et retirer de `MIGRATIONS` les migrations qui partent
-   d'un format plus ancien. Le test `migration_chain_matches_supported_versions` vérifie l'accord.
+   d'un format plus ancien. Le test `migration_chain_matches_supported_versions` vérifie l'accord. Une partie préparée
+   restée dans un format qui n'est plus gardé (champ `version` de `scripts/parties/*.json`) se régénère, et son témoin se retire :
+   elle n'a pas été écrite par la version publiée (v0.6.0 : `explications-combat`).
 
 Un correctif `X.Y.Z+1` compte comme une version publiée s'il change le format ; sinon, ses sauvegardes sont celles de
 `X.Y.Z`.

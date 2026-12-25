@@ -1,9 +1,11 @@
 {
-  "version": 1,
+  "version": 2,
   "summary": {
-    "saved_at": "2026-12-04T20:30:00+00:00",
+    "saved_at": "2026-12-25T14:54:08+00:00",
     "scenario": "Sandbox",
-    "hero": "Arythea",
+    "heroes": [
+      "Arythea"
+    ],
     "round": 1,
     "round_limit": 4,
     "time_of_day": "Day",
@@ -46,10 +48,19 @@
                   "count": 1
                 }
               },
-              "spells": "All"
+              "spells": "All",
+              "blitz": "None",
+              "player_combat": false,
+              "team": false,
+              "cooperative_assault": false,
+              "interactions": false
             },
-            "hero": "Arythea",
-            "dummy_hero": "Random"
+            "heroes": [
+              "Arythea"
+            ],
+            "dummy_hero": "Random",
+            "player_names": [],
+            "seats": []
           }
         }
       }
@@ -760,6 +771,6 @@
       }
     }
   ],
-  "game_id": "e35bfde19f1f258c9d19dd8c09924f0c",
+  "game_id": "15cc54d3d5f8a4c40536cb9defa9e544",
   "explained": []
 }
