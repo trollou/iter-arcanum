@@ -1472,6 +1472,13 @@ fn series_file_is_read() {
         assert!(error.contains(expected), "{line} : {error}");
         assert!(error.contains("line 1"), "{line} : {error}");
     }
+    // Un même nom réunit ses lignes au bilan : un seul scénario par nom.
+    let mixed = "a solo-conquest normal 1..2\na blitz-conquest normal,hard 1..2\n";
+    let error = series::parse(mixed).expect_err("deux scénarios");
+    assert!(
+        error.contains("line 2") && error.contains("scenario"),
+        "{error}"
+    );
 }
 
 // Issue #371 : les lots couvrent chaque partie une fois, avec des durées voisines.

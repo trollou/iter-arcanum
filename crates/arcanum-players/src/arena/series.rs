@@ -19,12 +19,26 @@ pub struct Series {
 /// Lit un fichier de séries : `nom scénario sièges premier..dernier [secondes]`, `#` en commentaire.
 /// Les sièges sont ceux de `--seats`, `niveau=fichier.ron` valant aussi `--params`.
 pub fn parse(text: &str) -> Result<Vec<Series>, String> {
-    text.lines()
-        .enumerate()
-        .map(|(number, line)| (number + 1, line.trim()))
-        .filter(|(_, line)| !line.is_empty() && !line.starts_with('#'))
-        .map(|(number, line)| one(line).map_err(|error| format!("line {number}: {error}")))
-        .collect()
+    let mut series: Vec<Series> = Vec::new();
+    for (number, line) in (1..).zip(text.lines().map(str::trim)) {
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let refused = |error: String| format!("line {number}: {error}");
+        let read = one(line).map_err(refused)?;
+        // Le bilan réunit les lignes d'un même nom : elles sont du même scénario.
+        if series
+            .iter()
+            .any(|other| other.name == read.name && other.config.scenario != read.config.scenario)
+        {
+            return Err(refused(format!(
+                "series {} already has another scenario",
+                read.name
+            )));
+        }
+        series.push(read);
+    }
+    Ok(series)
 }
 
 /// Lit le fichier de séries `file`.

@@ -1,3 +1,0 @@
-essai solo-conquest normal 1..10 9
-essai blitz-conquest hard,normal 1..2 46
-essai blitz-conquest normal,hard 1..2 46
