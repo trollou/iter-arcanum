@@ -86,7 +86,7 @@ secret, pour la ligne de signature en tête des notes.
 (`max-parallel: 8`, pour laisser des places à la CI des PR), sans secret (`contents: read`). Il lit un fichier de séries
 (`scripts/series/difficile-expert.txt` par défaut : les critères A1 à A4 de la spec #303), le découpe en huit lots de durées
 voisines (`arena --series … --batch i/8`), puis réunit les lots (`arena --merge`). Résultats : le tableau dans le résumé de
-l'exécution, et les artefacts `bilan` (`bilan.md`, `resultats.jsonl`, une ligne par partie) et `lot-1` à `lot-8` (les parties
+l'exécution et dans le journal du job « Bilan » (un fil cloud le lit là : il ne télécharge pas les artefacts), et les artefacts `bilan` (`bilan.md`, `resultats.jsonl`, une ligne par partie) et `lot-1` à `lot-8` (les parties
 finies, même si un lot est interrompu).
 
 Il ne part jamais tout seul :

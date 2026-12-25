@@ -64,7 +64,8 @@ jobs:
           merge=()
           for file in lots/*.jsonl; do merge+=(--merge "$file"); done
           cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md
-          cat bilan.md >> "$GITHUB_STEP_SUMMARY"
+          # Aussi dans le journal : un fil cloud ne peut pas télécharger les artefacts.
+          tee -a "$GITHUB_STEP_SUMMARY" < bilan.md
           cat lots/*.jsonl > resultats.jsonl
       - uses: actions/upload-artifact@v7
         with:
