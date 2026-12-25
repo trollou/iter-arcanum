@@ -44,14 +44,14 @@ impl OpenChoice {
     }
 }
 
-/// Le choix de carte en attente : l'artefact, le sort, le niveau pair, puis l'action avancée et
+/// La fenêtre de choix qui attend : l'artefact, le sort, le niveau pair, puis l'action avancée et
 /// l'unité d'une récompense (MKUE p. 11, 5 et 6.b ; spec 045, C41), l'effet « gagner » et
 /// Préparation.
-pub(crate) fn open_choice(
+fn choice_kind(
     view: &PlayerView,
     legal_actions: &[Action],
     mode: &ScreenMode,
-) -> Option<OpenChoice> {
+) -> Option<ChoiceKind> {
     let kind = if !view.drawn_artifacts.is_empty() {
         ChoiceKind::Artifact
     } else if view.spell_choices > 0 {
@@ -71,6 +71,16 @@ pub(crate) fn open_choice(
     } else {
         return None;
     };
+    Some(kind)
+}
+
+/// Le choix de carte en attente, ses cartes et leurs commandes.
+pub(crate) fn open_choice(
+    view: &PlayerView,
+    legal_actions: &[Action],
+    mode: &ScreenMode,
+) -> Option<OpenChoice> {
+    let kind = choice_kind(view, legal_actions, mode)?;
     let play = |wanted: Action| {
         legal_actions
             .iter()

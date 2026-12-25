@@ -3,7 +3,7 @@ lignes_src 91593
 lignes_tests 137324
 plus_gros_fichier 2936
 fichiers_trop_longs 2
-fonctions_trop_longues 55
+fonctions_trop_longues 54
 fonctions_trop_complexes 7
 plus_longue_fonction 514
 plus_complexe_fonction 49
