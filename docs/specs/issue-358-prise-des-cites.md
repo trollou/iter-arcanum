@@ -1,6 +1,6 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-25)
 - Issue : #358 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 8, 1 (défenseurs), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
@@ -14,7 +14,7 @@ Dans les scénarios sans adversaire où il faut prendre des cités, Difficile et
 ne presque jamais essayer, et leur héros progresse un peu plus vite.
 
 L'objectif de départ (50 % de victoires pour Difficile, 75 % pour Expert) **n'est pas atteint** : aucun essai n'a donné une seule victoire. La spec
-vise un premier palier, des parties où une cité est prise (Q1).
+vise un premier palier, des parties où une cité est prise (D2) ; les victoires sont portées par l'issue #387.
 
 ## Règles
 
@@ -192,8 +192,8 @@ parties sont trop longues pour une grande série.
 - **A4** — Conquête en solitaire, Gloire moyenne au moins égale à celle de Difficile d'aujourd'hui moins l'erreur de la série (41,4 ± 1,2).
 - **A5** — Attente d'un tour, 99e centile : pas plus de 20 % au-dessus d'aujourd'hui (spec #303, A5), Difficile et Expert.
 
-L'écart entre Difficile et Normal en duel (spec #303, D6) ne change pas avec cette spec (C4) : il est à remesurer seulement pour les corrections de la
-relecture de #303.
+- **A6** — Difficile contre Normal, Conquête éclair, 200 parties : remesuré sans seuil (demande de Mathieu, spec #303, D6). Cette spec ne le change pas (C4) ;
+  l'écart attendu est celui d'aujourd'hui, aux corrections de la relecture de #303 près.
 
 ### Tests existants modifiés
 
@@ -224,16 +224,16 @@ La vue ne gagne aucun champ. Défenseurs face cachée : C10. Tuiles : seul leur 
 
 ## Hors périmètre
 
-- Gagner ces scénarios : dépend de Q1.
+- Gagner ces scénarios (50 % et 75 % de victoires) : issue #387.
 - Creuser l'écart entre Difficile et Normal en duel.
 - Changer Facile et Normal.
 
 ## Questions ouvertes
 
-- **Q1** — Que faire de l'objectif de 50 % et 75 % ? (a) Valider cette spec comme premier palier, et ouvrir une issue de recherche sans milestone pour les
-  victoires (recommandé) ; (b) reporter toute l'issue après la v0.7.0, sans rien coder ; (c) continuer les essais, sans piste nette aujourd'hui.
+Aucune.
 
 ## Décisions
 
 - **D1** (Mathieu, 2026-12-25) — Après un premier essai sans succès, continuer à chercher comment faire progresser le héros plus vite, puis écrire la spec avec
   des objectifs tirés des mesures.
+- **D2** (Mathieu, 2026-12-25) — La spec est validée comme premier palier, sans victoire attendue ; l'objectif de 50 % et 75 % passe à l'issue #387.
