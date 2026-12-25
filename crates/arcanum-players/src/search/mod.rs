@@ -366,3 +366,56 @@ impl Player for SearchPlayer {
         self.choice = Some(choice);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{
+        AiLevel, GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game,
+        simulate,
+    };
+
+    // Spec #303, C14 — La destination visée atteinte avant la frontière (budget du planificateur épuisé),
+    // Normal reprend la main au lieu de la viser encore.
+    #[test]
+    fn reached_destination_hands_back_to_normal() {
+        let config = GameConfig::solo(3, Scenario::first_reconnaissance(), Hero::Tovak);
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        let played = |state: &GameState| {
+            legal_actions(state, PlayerId::SOLO)
+                .into_iter()
+                .find(|action| matches!(action, Action::PlayCard { .. }))
+        };
+        while played(&state).is_none() {
+            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
+            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
+        }
+        let action = played(&state).expect("une carte à jouer");
+        let simulator = Simulator::new(&state).expect("une décision");
+        let root = simulator.root();
+        let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        let params = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+        let end = plan_lines(root, &normal, &[], &Interrupt::default())
+            .remove(0)
+            .end;
+        let mut player = SearchPlayer::new(1, normal, params, 1);
+        let mut aim_after = |rest: &[&Action]| {
+            player.segment = Some(Segment {
+                aim: Some(Aim {
+                    strategy: 1,
+                    end: end.clone(),
+                    rest: rest.iter().map(|&action| action.clone()).collect(),
+                }),
+                expected: root.clone(),
+            });
+            player.follow(root, &action);
+            let segment = player.segment.as_ref().expect("le segment continue");
+            segment.aim.is_some()
+        };
+        assert!(aim_after(&[&action, &action]), "il reste un coup");
+        assert!(!aim_after(&[&action]), "arrivé");
+    }
+}

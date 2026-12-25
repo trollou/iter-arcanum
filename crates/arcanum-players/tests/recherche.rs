@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use arcanum_core::{
     Action, AiLevel, BasicAction, Event, EventLog, GameConfig, GameRunner, GameState, Hero,
     Interrupt, Player, Scenario, ScenarioId, Simulator, StepOutcome, TileId, apply, decide,
-    legal_actions, new_game, pending_decision, view,
+    legal_actions, new_game, pending_decision, simulate, view,
 };
 use arcanum_players::Threaded;
 use arcanum_players::arena::{ArenaConfig, GameOutcome, SeatSpec, every_configuration, run_many};
@@ -245,6 +245,58 @@ fn policy_plays_from_each_players_view() {
     assert_ne!(moves, policy(&otherwise));
 }
 
+// C16 — L'adversaire simulé non plus ne voit pas ce qui lui est caché, la main du joueur comprise.
+#[test]
+fn simulated_opponent_plays_from_its_own_view() {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak],
+        ..GameConfig::solo(4, Scenario::of(ScenarioId::BlitzConquest), Hero::Arythea)
+    };
+    let mut rngs = config.rngs();
+    let mut state = new_game(&config, &mut rngs)
+        .iter()
+        .fold(GameState::default(), apply);
+    // Au premier tour du deuxième joueur, tactiques prises.
+    let playing = |state: &GameState| {
+        let player = pending_decision(state).expect("la partie continue").player;
+        let legal = legal_actions(state, player);
+        let cards = legal
+            .iter()
+            .any(|action| matches!(action, Action::PlayCard { .. }));
+        (player, legal, cards)
+    };
+    let first = loop {
+        let (player, legal, cards) = playing(&state);
+        if cards {
+            break player;
+        }
+        state = simulate(&state, player, &legal[0], &mut rngs).expect("légale");
+    };
+    let opponent = loop {
+        let (player, legal, _) = playing(&state);
+        if player != first {
+            break player;
+        }
+        let ending = |action: &&Action| matches!(action, Action::EndTurn { .. });
+        let action = legal.iter().find(ending).unwrap_or(&legal[0]);
+        state = simulate(&state, player, action, &mut rngs).expect("légale");
+    };
+    let simulator = Simulator::new(&state).expect("une décision");
+    let (one, other) = (
+        simulator.root().determinize(1),
+        simulator.root().determinize(2),
+    );
+    assert_ne!(
+        view(&one, first).hand,
+        view(&other, first).hand,
+        "la main cachée diffère"
+    );
+    assert_eq!(view(&one, opponent), view(&other, opponent));
+    let policy = |state: &GameState| policy_moves(state, &normal(), &Interrupt::default());
+    assert!(!policy(&one).is_empty());
+    assert_eq!(policy(&one), policy(&other));
+}
+
 // --- Quand chercher ---
 
 // C7 — Une décision réglée par une règle (la tactique) ou à un seul choix ne lance aucune simulation.
@@ -386,14 +438,16 @@ fn unclear_gain_keeps_the_normal_line() {
     assert_eq!(preferred(&[normal.clone(), equal], 1.0), 0);
     let best = vec![3.0, 11.0, 3.0, 11.0];
     assert_eq!(preferred(&[normal.clone(), better, best], 1.0), 2);
+    // Un seul tirage ne mesure pas l'erreur : le gain n'est jamais clair, sauf sans marge.
+    assert_eq!(preferred(&[vec![1.0], vec![2.0]], 1.0), 0);
+    assert_eq!(preferred(&[vec![1.0], vec![2.0]], 0.0), 1);
     // Écartée en route, après un seul tirage chanceux.
     assert_eq!(preferred(&[normal, vec![50.0]], 1.0), 0);
 }
 
-// C12 — Première reconnaissance, Marche jouée au village : explorer rapporte un point de Gloire (MKUE
-// p. 18), mais Normal, qui craint ici les tuiles, le classe après. Les états tirés le lui montrent.
-#[test]
-fn clearly_better_line_wins() {
+/// Première reconnaissance, au village : explorer rapporte un point de Gloire (MKUE p. 18), mais ce
+/// Normal-là, qui craint les tuiles, le classe après.
+fn timid() -> (AiParams, GameState) {
     let state = Sandbox {
         scenario: Scenario::first_reconnaissance().without_dummy(),
         figure: Some(VILLAGE),
@@ -401,12 +455,19 @@ fn clearly_better_line_wins() {
         next: vec![TileId::Countryside(3)],
         ..Sandbox::default()
     };
-    let state = state.events().iter().fold(GameState::default(), apply);
-    let state = done(&state, basic(card(BasicAction::March, 1)));
     let mut timid = normal();
     timid.frontier.tile = -50.0;
     timid.goals.exploration = 0.0;
     timid.note.score = 5.0;
+    let state = state.events().iter().fold(GameState::default(), apply);
+    (timid, state)
+}
+
+// C12 — Marche jouée, Normal n'explore pas ; les états tirés lui montrent que c'est mieux.
+#[test]
+fn clearly_better_line_wins() {
+    let (timid, state) = timid();
+    let state = done(&state, basic(card(BasicAction::March, 1)));
     let explores = |params: SearchParams| {
         let mut player = SearchPlayer::new(5, timid.clone(), params, 1);
         let action = chosen(&mut player, &state);
@@ -418,6 +479,22 @@ fn clearly_better_line_wins() {
     spent.rollouts_per_turn = 0;
     assert!(!explores(spent), "Normal n'explore pas");
     assert!(explores(wide));
+}
+
+// C14 — Après le premier coup, les suivants mènent à la destination choisie contre l'avis de Normal.
+#[test]
+fn next_moves_reach_the_chosen_destination() {
+    let (timid, state) = timid();
+    let mut wide = small();
+    wide.destinations = 20;
+    wide.rollouts = 200;
+    let mut player = SearchPlayer::new(5, timid, wide, 1);
+    let moves = segment(&mut player, state);
+    assert!(moves.len() > 1, "{moves:?}");
+    assert_eq!(player.stats().searches, 1);
+    assert_eq!(player.stats().overruled, 1);
+    let last = moves.last().map(|(action, _)| action);
+    assert!(matches!(last, Some(Action::Explore { .. })), "{moves:?}");
 }
 
 // C17 — La moitié des cœurs, un au moins, quatre au plus (D5).

@@ -115,3 +115,77 @@ pub(super) fn spread<T: Sync, R: Send>(
     done.sort_by_key(|(index, _)| *index);
     done.into_iter().map(|(_, result)| result).collect()
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{AiLevel, GameConfig, Hero, Scenario, apply, legal_actions, new_game};
+
+    fn params() -> AiParams {
+        let mut params = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        params.planner.beam_width = 1;
+        params.planner.combat_beam_width = 2;
+        params.planner.max_nodes = 20;
+        params
+    }
+
+    /// Une partie en solitaire, jouée en finissant ses tours, à la première décision où `ready`.
+    fn state_where(ready: impl Fn(&[Action]) -> bool) -> GameState {
+        let config = GameConfig::solo(3, Scenario::first_reconnaissance(), Hero::Tovak);
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        loop {
+            let player = pending_decision(&state).expect("la partie continue").player;
+            let legal = legal_actions(&state, player);
+            if ready(&legal) {
+                return state;
+            }
+            // La dernière fin de tour défausse le plus.
+            let ending = |action: &&Action| matches!(action, Action::EndTurn { .. });
+            let action = legal.iter().rfind(ending).unwrap_or(&legal[0]);
+            state = simulate(&state, player, action, &mut rngs).expect("légale");
+        }
+    }
+
+    fn value(state: &GameState, line: &[Action]) -> f64 {
+        let params = params();
+        let rollout = Rollout {
+            me: PlayerId::SOLO,
+            judge: &params,
+            others: &params,
+            horizon: 1,
+            interrupt: &Interrupt::default(),
+        };
+        rollout.value(state.clone(), line, &params, 7)
+    }
+
+    // Spec #303 — MKUE p. 6, 3 : l'annonce de la fin de la manche tient lieu de tour ; l'horizon la compte.
+    #[test]
+    fn announcing_the_round_end_is_a_turn() {
+        let announce = Action::AnnounceEndOfRound;
+        let state = state_where(|legal| legal.contains(&announce));
+        let mut rngs = GameRngs::new(7);
+        let after = simulate(&state, PlayerId::SOLO, &announce, &mut rngs).expect("légale");
+        let expected = turn_end_note(&view(&after, PlayerId::SOLO), &params());
+        assert_eq!(value(&state, &[announce]), expected);
+    }
+
+    // Spec #303, L2 — Un coup devenu illégal dans l'état tiré : un plan neuf depuis cet état.
+    #[test]
+    fn illegal_move_is_replaced_by_a_fresh_plan() {
+        let playing = |legal: &[Action]| {
+            legal
+                .iter()
+                .any(|action| matches!(action, Action::PlayCard { .. }))
+        };
+        let state = state_where(playing);
+        let illegal = Action::AnnounceEndOfRound;
+        assert!(!legal_actions(&state, PlayerId::SOLO).contains(&illegal));
+        let planned = value(&state, &[]);
+        let untouched = turn_end_note(&view(&state, PlayerId::SOLO), &params());
+        assert_ne!(planned, untouched, "le tour a été joué");
+        assert_eq!(value(&state, &[illegal]), planned);
+    }
+}
