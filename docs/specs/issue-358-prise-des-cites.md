@@ -1,23 +1,66 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
-- Statut : brouillon (essai de faisabilité fait ; aucune méthode essayée n'approche l'objectif, voir Q1)
+- Statut : à valider
 - Issue : #358 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 8, 1 (défenseurs), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
 - Crates touchées : arcanum-players
 - Maquette : branche `maquette/358-prise-des-cites`, mode d'emploi dans `essais-358/LISEZMOI.md`
-
-Les sections Modèle, Comportements attendus et suivantes seront écrites une fois Q1 tranchée.
+- Sans objet : Actions et événements, Libellés, Interface, Raccourcis clavier
 
 ## Objectif
 
-Difficile et Expert gagnent les scénarios qui demandent de prendre toutes les cités : Conquête en solitaire et Coopération éclair à deux.
-Objectif de Mathieu : 50 % de victoires pour Difficile, 75 % pour Expert.
+Dans les scénarios sans adversaire où il faut prendre des cités, Difficile et Expert les assaillent pour de bon dans les dernières manches, au lieu de
+ne presque jamais essayer, et leur héros progresse un peu plus vite.
+
+L'objectif de départ (50 % de victoires pour Difficile, 75 % pour Expert) **n'est pas atteint** : aucun essai n'a donné une seule victoire. La spec
+vise un premier palier, des parties où une cité est prise (Q1).
+
+## Règles
+
+- **Défenseurs d'une cité** (MKUE p. 8, 1) : la nuit, un défenseur encore face cachée est estimé par la moyenne des jetons de sa couleur, comme dans un
+  site d'aventure (spec #201, avenant 2). Rien d'autre ne change : l'ordinateur joue avec les actions existantes.
+
+## Modèle
+
+- **Poids de campagne** : des écarts aux poids de Normal, dans un fichier embarqué `crates/arcanum-players/content/ai/campagne.ron`, en deux jeux :
+  - **croissance**, dès la première manche ;
+  - **siège**, qui complète la croissance dans les **trois dernières manches** du scénario (à partir de la manche 4 en Conquête en solitaire, 2 en
+    Coopération éclair).
+- **Quand** : Difficile ou Expert, scénario où des cités sont à prendre (`CityRule::Levels`) et sans adversaire (seul, ou en équipe).
+- **Où** : ils remplacent les poids de Normal partout dans la recherche (Normal en tête, stratégies, joueurs simulés, juge). Une recherche garde
+  les poids de la manche où elle commence.
+- **Deux termes nouveaux de la note**, nuls hors siège : `defenders` par défenseur de cité vaincu, `tiles` en moins par tuile encore dans la pioche.
+  Ils restent acquis d'un tour à l'autre.
+- **`besieging`** : facteur du but d'exploration et de la valeur d'une tuile révélée tant qu'une cité connue reste à prendre.
+
+Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
+
+| Poids | Normal | Croissance | Siège |
+|---|---|---|---|
+| `note.level_progress` | 3 | 9,33 | 9,33 |
+| `note.units` | 3 | 2,34 | 2,34 |
+| `note.reputation` | 0,5 | 0,7 | 0,7 |
+| `note.round_reserve` | 0,1 | 0,24 | 0,24 |
+| `goals.combat` | 1 | 1,06 | 1,06 |
+| `goals.runner_up` | 0,25 | 0,18 | 0,18 |
+| `goals.reach` | 20 | 17,87 | 17,87 |
+| `goals.urgency` | 1 | 0,51 | 0,51 |
+| `goals.deck_share` | 0,5 | 0,49 | 0,49 |
+| `goals.city_reward` | 10 | 15,4 | 30 |
+| `goals.exploration` | 2,5 | 2,5 | 5 |
+| `note.expected_wound` | -1,5 | -1,5 | -0,8 |
+| `note.defenders` | 0 | 0 | 10 |
+| `note.tiles` | 0 | 0 | 2 |
+| `goals.besieging` | 1 | 1 | 0,3 |
+
+La maquette apporte les deux termes de la note, `besieging`, l'assaut de nuit et les outils de mesure. **Ne pas reprendre** le but suivi d'un tour à
+l'autre ni les cartes gardées en main, sans effet.
 
 ## Essai de faisabilité
 
-Conquête en solitaire sauf mention contraire, un fil de calcul par partie. Graines 9000 et suivantes pour essayer, 9500 et suivantes pour
-confirmer. Sur 32 à 40 parties, un pourcentage proche de 5 % a une erreur de 3 à 4 points.
+Conquête en solitaire sauf mention contraire, un fil de calcul par partie. Sur 32 à 40 parties, un pourcentage proche de 5 % a une erreur de
+3 à 4 points ; sur 60 parties, 12 % à ± 4 ; sur 32, 19 % à ± 7.
 
 ### Pourquoi l'ordinateur ne prend pas les cités
 
@@ -49,7 +92,29 @@ confirmer. Sur 32 à 40 parties, un pourcentage proche de 5 % a une erreur de 3 
 4. **La nuit, il ne sait pas estimer l'assaut.** Les défenseurs encore face cachée ne sont comptés que par la couleur de leur jeton
    (`frontier.enemies`), jamais par l'issue du combat.
 
-### Ce qui a été essayé
+### Réglage retenu
+
+Trouvé en essayant 27 réglages où une dizaine de poids changent ensemble, puis mesuré sur des graines jamais vues. À la fin de la manche 3, la
+croissance gagne 1,4 à 1,9 de Gloire (164 parties) ; les autres réglages ne se distinguent pas de Normal.
+
+| Scénario | Joueur | Graines | Gloire | Assauts par partie | Une cité prise | Victoires |
+|---|---|---|---|---|---|---|
+| Solitaire | Poids de Normal | 11000 (60) | 39,2 | 0,02 | 0 % | 0 |
+| | Croissance seule | 11000 (60) | 42,3 | 0,05 | 0 % | 0 |
+| | Croissance puis siège | 11000 (60) | 41,0 | 0,45 | 12 % | 0 |
+| | Croissance puis siège | 12000 (60) | 40,6 | 0,70 | 12 % | 0 |
+| | Poids de Normal puis siège | 12000 (60) | 36,9 | 0,80 | 7 % | 0 |
+| | Difficile aujourd'hui | 11100 (32) | 46,1 | 0 | 0 % | 0 |
+| | Difficile, croissance puis siège | 11100 (32) | 47,1 | 0,50 | 6 % | 0 |
+| | Difficile, croissance puis siège | 13000 (60) | 48,3 | 0,45 | 12 % | 0 |
+| Coopération éclair | Poids de Normal | 11300 (32) | 22,0 | 0,16 | 3 % | 0 |
+| | Croissance puis siège | 11300 (32) | 22,2 | 1,03 | 12 % | 0 |
+| | Difficile, croissance puis siège | 13100 (32) | 27,5 | 1,88 | 19 % | 0 |
+
+En duel, la croissance seule donne à Difficile 62 % ± 8 de victoires contre Normal (40 parties), comme aujourd'hui (62 % ± 3) : elle ne creuse pas
+l'écart entre les deux niveaux, et reste donc réservée aux scénarios sans adversaire.
+
+### Essais sans effet
 
 | Essai | Graines | Gloire | Parties avec une cité prise | Victoires |
 |---|---|---|---|---|
@@ -69,6 +134,8 @@ confirmer. Sur 32 à 40 parties, un pourcentage proche de 5 % a une erreur de 3 
 - **Assaut de nuit** seul : aucun effet mesurable (5 % sans, 2 % avec, buts de siège, 40 parties).
 - **Cartes gardées en main** : les combats à venir sont estimés avec elles, et non plus avec une main moyenne. Aucun effet mesurable.
 - **Découvrir plus vite** (exploration plus forte dès le début) : la première cité vient une manche plus tôt, mais le héros perd un niveau.
+- **But suivi d'un tour à l'autre** : le but choisi au début d'un tour est gardé, les autres valant 30 ou 60 % de leur valeur, sauf si l'un vaut nettement
+  plus. Pas de gain à la fin de la manche 3 (13,8 à 14,3 de Gloire contre 15,6, 32 parties).
 - **Autres poids** (niveau, Blessures, portée, combats, unités, deuxième but) et faisceau deux fois plus large : aucun ne fait progresser
   le héros nettement plus vite pendant les trois premières manches (32 parties chacun).
 - **Coopération éclair** : avec les buts de siège dès la manche 2, Normal prend une cité dans 1 partie sur 12, contre 0 sur 24 aujourd'hui.
@@ -83,17 +150,90 @@ Conquête éclair contre Normal, mêmes graines, places alternées :
 | Difficile, buts de siège dès la manche 2 | 39 | 45 % ± 8 |
 | Difficile, assaut de nuit seul | 40 | 66 % ± 8 |
 
-Viser les cités affaiblit l'ordinateur en duel : ces buts sont à réserver au solitaire et à la coopération. **Cette spec ne creusera donc pas
-l'écart entre Difficile et Normal** en duel, sauf si le héros progresse plus vite.
+Viser les cités affaiblit l'ordinateur en duel : ces buts sont réservés aux scénarios sans adversaire. **Cette spec ne creuse pas l'écart entre
+Difficile et Normal** en duel.
 
 ### Lecture
 
-- L'objectif de 50 % n'est pas à portée d'un réglage ni d'un but de plus : il manque environ une manche d'avance au héros.
-- Ce qui paraît le plus utile est de le faire progresser plus vite : suivre un but sur plusieurs tours (un combat, un recrutement, puis une cité) au lieu
-  de le choisir de nouveau à chaque tour. Pas encore essayé. Un héros plus fort servirait aussi en duel.
+Une victoire demande deux cités, la seconde de niveau 8 ; en moyenne une seule est découverte à la fin de la partie, et le héros n'a le niveau pour la
+première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun réglage ni but de plus n'a donnée.
+
+## Comportements attendus
+
+- **C1** — `campagne.ron` se lit et passe la validation ; une valeur non finie, ou un poids inconnu, est refusé (`embedded_campaign_weights_are_valid`,
+  `invalid_campaign_weights_are_refused`).
+- **C2** — Conquête en solitaire : poids de croissance aux manches 1 à 3, croissance et siège aux manches 4 à 6 (`siege_weights_start_three_rounds_from_the_end`).
+- **C3** — Coopération éclair : croissance à la manche 1, croissance et siège aux manches 2 à 4 (même test, paramétré).
+- **C4** — Conquête éclair et Conquête totale (adversaires), Première reconnaissance (aucune cité à prendre) : poids de Normal à toutes les manches
+  (`campaign_weights_need_cities_and_no_opponent`).
+- **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée
+  (`normal_ignores_campaign_weights`).
+- **C6** — Défenseurs vaincus : avec les poids de siège, la note de deux états identiques sauf un défenseur de cité vaincu de plus diffère de `defenders`
+  (`defeated_defender_stays_in_the_note`).
+- **C7** — Tuiles : une tuile de moins dans la pioche ajoute `tiles` à la note ; rien sans cité à prendre (`revealed_tile_stays_in_the_note`).
+- **C8** — Une cité connue reste à prendre : le but d'exploration et la valeur d'une tuile révélée sont multipliés par `besieging` ; toutes les cités
+  connues prises, par 1 (`known_city_dampens_exploration`).
+- **C9** — La nuit, au pied d'une cité aux défenseurs face cachée, engager l'assaut vaut l'issue moyenne des jetons de chaque couleur : une main qui
+  gagne contre tous les jetons possibles l'engage, une main sans attaque ne l'engage pas (`night_assault_is_estimated`) — MKUE p. 8, 1.
+- **C10** — Aucune fuite : deux états identiques sauf les jetons face cachée des défenseurs donnent la même estimation et la même suite de coups
+  (`night_assault_ignores_the_hidden_tokens`, modèle : spec #201, C65).
+- **C11** — Dans l'arène, un siège Difficile ou Expert joue avec les poids de campagne, `--params` donné ou non (`arena_hard_seat_uses_campaign_weights`).
+- **C12** — Difficile, budget minimal, finit une partie de Conquête en solitaire et une de Coopération éclair sans anomalie (couvert par
+  `hard_plays_every_scenario`, spec #303, C9, inchangé).
+
+### Critères mesurés
+
+Avec l'arène, sur des graines jamais vues (20000 et suivantes), Difficile sauf mention contraire. Pour Expert, seul A5 est exigé : ses
+parties sont trop longues pour une grande série.
+
+- **A1** — Conquête en solitaire, 100 parties : une cité prise dans au moins 8 % des parties (4 % aujourd'hui, spec #303, A2).
+- **A2** — Coopération éclair à deux, 100 parties : une cité prise dans au moins 12 % des parties (2 % aujourd'hui).
+- **A3** — Victoires des mêmes parties : mesurées, sans seuil.
+- **A4** — Conquête en solitaire, Gloire moyenne au moins égale à celle de Difficile d'aujourd'hui moins l'erreur de la série (41,4 ± 1,2).
+- **A5** — Attente d'un tour, 99e centile : pas plus de 20 % au-dessus d'aujourd'hui (spec #303, A5), Difficile et Expert.
+
+L'écart entre Difficile et Normal en duel (spec #303, D6) ne change pas avec cette spec (C4) : il est à remesurer seulement pour les corrections de la
+relecture de #303.
+
+### Tests existants modifiés
+
+À la rédaction, aucun : les tests qui construisent `SearchPlayer::new` (`crates/arcanum-players/tests/recherche.rs`) jouent avec les poids qu'on
+leur donne. Une suite de coups figée en Conquête en solitaire ou en coopération par Difficile changerait : le signaler dans la PR.
+
+## Cas limites et refus
+
+- **L1** — Une recherche en cours au changement de manche garde ses poids ; la suivante prend ceux de la nouvelle manche.
+- **L2** — Partie chargée au milieu d'une manche : les poids se déduisent de la vue (scénario, manche), rien n'est sauvegardé.
+- **L3** — Scénario de trois manches ou moins : siège dès la première manche.
+- **L4** — Toutes les cités du plateau prises, d'autres encore cachées : l'exploration reprend tout son poids (C8).
+
+## Interactions avec l'existant
+
+| Point | Question | Cas |
+|---|---|---|
+| Nombre de joueurs | Solo et équipe concernés, duels non | C2 à C4 |
+| Assaut coopératif | Mêmes règles de proposition et d'acceptation (spec #201, C72 à C75), poids différents | C3, A2 |
+| Sauvegarde | Aucun champ ajouté | L2 |
+| Temps de calcul | Plus d'assauts, donc plus de combats longs | A5 |
+
+Non concernés : retour en arrière, tutoriel et explications.
+
+## Information cachée
+
+La vue ne gagne aucun champ. Défenseurs face cachée : C10. Tuiles : seul leur nombre dans la pioche compte (C7).
+
+## Hors périmètre
+
+- Gagner ces scénarios : dépend de Q1.
+- Creuser l'écart entre Difficile et Normal en duel.
+- Changer Facile et Normal.
 
 ## Questions ouvertes
 
-- **Q1** — Quelle suite pour cette spec ? (a) Poursuivre les essais sur la progression du héros, puis écrire la spec avec des objectifs tirés
-  des mesures (recommandé) ; (b) une spec réduite, qui garde l'estimation de l'assaut de nuit, sans promesse de victoire ;
-  (c) reporter l'issue après la v0.7.0.
+- **Q1** — Que faire de l'objectif de 50 % et 75 % ? (a) Valider cette spec comme premier palier, et ouvrir une issue de recherche sans milestone pour les
+  victoires (recommandé) ; (b) reporter toute l'issue après la v0.7.0, sans rien coder ; (c) continuer les essais, sans piste nette aujourd'hui.
+
+## Décisions
+
+- **D1** (Mathieu, 2026-12-25) — Après un premier essai sans succès, continuer à chercher comment faire progresser le héros plus vite, puis écrire la spec avec
+  des objectifs tirés des mesures.
