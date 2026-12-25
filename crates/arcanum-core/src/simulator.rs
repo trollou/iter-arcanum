@@ -3,6 +3,8 @@
 //! jamais voir l'état : seulement sa vue, ses actions légales et la sorte des frontières.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::engine::{decide_unchecked, decision_and_legal};
 use crate::runner::with_forced_engagement;
@@ -48,10 +50,26 @@ pub struct SimNode {
     known: Option<(PendingDecision, Vec<Action>)>,
 }
 
+/// Spec #303 (C8) : le signal qu'une demande n'a plus cours, levé par qui l'a faite et lu par le joueur
+/// qui réfléchit. Ses copies partagent le même signal ; levé, il le reste.
+#[derive(Clone, Debug, Default)]
+pub struct Interrupt(Arc<AtomicBool>);
+
+impl Interrupt {
+    pub fn raise(&self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+
+    pub fn raised(&self) -> bool {
+        self.0.load(Ordering::Relaxed)
+    }
+}
+
 /// La racine d'une simulation : la décision en cours d'un joueur, sur une copie de l'état.
 #[derive(Clone, Debug)]
 pub struct Simulator {
     root: SimNode,
+    interrupt: Interrupt,
 }
 
 impl Simulator {
@@ -64,7 +82,18 @@ impl Simulator {
                 player: known.0.player,
                 known: Some(known),
             },
+            interrupt: Interrupt::default(),
         })
+    }
+
+    /// Spec #303 : la même simulation, que `interrupt` peut arrêter.
+    pub fn with_interrupt(self, interrupt: Interrupt) -> Self {
+        Self { interrupt, ..self }
+    }
+
+    /// Le signal d'arrêt de cette demande ; jamais levé par défaut.
+    pub fn interrupt(&self) -> &Interrupt {
+        &self.interrupt
     }
 
     /// Le nœud de départ : la décision demandée.
