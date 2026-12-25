@@ -407,6 +407,70 @@ impl Player for SearchPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn card_to_play(state: &GameState) -> Option<Action> {
+        legal_actions(state, PlayerId::SOLO)
+            .into_iter()
+            .find(|action| matches!(action, Action::PlayCard { .. }))
+    }
+
+    /// Une partie en solitaire de `scenario`, à la première décision où jouer une carte.
+    fn ready_to_play(scenario: Scenario) -> GameState {
+        let config = GameConfig::solo(3, scenario, Hero::Tovak);
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        while card_to_play(&state).is_none() {
+            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
+            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
+        }
+        state
+    }
+
+    // Spec #358, Modèle, « Où » — Au siège, tout part des poids de campagne : les stratégies, leurs joueurs
+    // simulés et le juge. Comme un joueur dont ce seraient les poids de Normal.
+    #[test]
+    fn whole_search_uses_campaign_weights() {
+        let state = ready_to_play(Scenario::solo_conquest());
+        let simulator = Simulator::new(&state).expect("une décision");
+        let root = simulator.root();
+        let mut view = root.view();
+        view.round = 5;
+        let mut normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        normal.planner.beam_width = 2;
+        normal.planner.max_nodes = 40;
+        let mut params = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+        params.horizon = 1;
+        let siege = Campaign::embedded().weights(&normal, Phase::Siege);
+        let mut campaign =
+            SearchPlayer::new(1, normal, params.clone(), 1).with_campaign(Campaign::embedded());
+        campaign.follow_campaign(&view);
+        let variants = params.strategies.iter();
+        let expected: Vec<AiParams> = std::iter::once(siege.clone())
+            .chain(variants.map(|strategy| strategy.applied_to(&siege)))
+            .collect();
+        let used = |weights: fn(&Prepared) -> &AiParams| {
+            let strategies = campaign.strategies.iter().map(weights);
+            strategies.cloned().collect::<Vec<AiParams>>()
+        };
+        assert_eq!(used(|strategy| &strategy.params), expected);
+        let policies: Vec<AiParams> = expected
+            .into_iter()
+            .map(|weights| AiParams {
+                planner: params.policy.clone(),
+                ..weights
+            })
+            .collect();
+        assert_eq!(used(|strategy| &strategy.policy), policies);
+        // Le juge.
+        let mut plain = SearchPlayer::new(1, siege, params, 1);
+        let stop = Interrupt::default();
+        let contenders = plain.contenders(root, &[], &stop);
+        assert!(contenders.len() >= 2);
+        let expected = plain.compare(root, &contenders, 8, &stop);
+        assert_eq!(campaign.compare(root, &contenders, 8, &stop), expected);
+    }
     use arcanum_core::{
         AiLevel, GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game,
         simulate,
@@ -416,21 +480,8 @@ mod tests {
     // Normal reprend la main au lieu de la viser encore.
     #[test]
     fn reached_destination_hands_back_to_normal() {
-        let config = GameConfig::solo(3, Scenario::first_reconnaissance(), Hero::Tovak);
-        let mut rngs = config.rngs();
-        let mut state = new_game(&config, &mut rngs)
-            .iter()
-            .fold(GameState::default(), apply);
-        let played = |state: &GameState| {
-            legal_actions(state, PlayerId::SOLO)
-                .into_iter()
-                .find(|action| matches!(action, Action::PlayCard { .. }))
-        };
-        while played(&state).is_none() {
-            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
-            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
-        }
-        let action = played(&state).expect("une carte à jouer");
+        let state = ready_to_play(Scenario::first_reconnaissance());
+        let action = card_to_play(&state).expect("une carte à jouer");
         let simulator = Simulator::new(&state).expect("une décision");
         let root = simulator.root();
         let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");

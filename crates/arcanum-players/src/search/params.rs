@@ -1,5 +1,5 @@
 //! Spec #303 : les paramètres d'un niveau qui cherche (`content/ai/difficile.ron`, `expert.ron`). Ses
-//! poids sont ceux de Normal ; ces fichiers ne disent que ce que la recherche essaie, et combien.
+//! poids sont ceux de Normal ou de la campagne (`campaign.rs`) ; ces fichiers ne disent que ce que la recherche essaie, et combien.
 
 use arcanum_core::AiLevel;
 use serde::{Deserialize, Serialize};

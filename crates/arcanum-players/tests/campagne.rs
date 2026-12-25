@@ -2,9 +2,9 @@
 //! adversaire.
 
 use arcanum_core::{
-    Action, AiLevel, AiSeat, FrontierReason, GameConfig, GameRunner, GameState, Hero, Player,
-    PlayerId, PlayerView, Scenario, ScenarioId, Seat, Simulator, apply, legal_actions, new_game,
-    view,
+    Action, AiLevel, AiSeat, BasicAction, BasicColor, EnemyColor, FrontierReason, GameConfig,
+    GameRunner, GameState, Hero, Hex, Player, PlayerId, PlayerView, Scenario, ScenarioId, Seat,
+    Simulator, apply, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::arena::{
@@ -19,6 +19,8 @@ use arcanum_players::search::{Campaign, Phase, SearchParams, SearchPlayer};
 mod arene;
 
 use arene::*;
+#[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
+mod cooperatif;
 
 fn normal() -> AiParams {
     AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal")
@@ -228,6 +230,27 @@ fn normal_ignores_campaign_weights() {
     }
 }
 
+// Modèle, « Où » — MKUE p. 13 : proposer un assaut coopératif se juge aussi avec les poids de campagne. Une
+// part gagnée au prix de Blessures ne vaut le coup qu'au siège.
+#[test]
+fn cooperative_proposal_uses_campaign_weights() {
+    let state = cooperatif::two_with(&[EnemyColor::Violet, EnemyColor::White]);
+    let player = pending_decision(&state).expect("une décision").player;
+    let legal = legal_actions(&state, player);
+    let mut view = view(&state, player);
+    view.round = 4;
+    view.hand = (1..=5).map(|copy| card(BasicAction::Rage, copy)).collect();
+    let proposes = |mut searcher: SearchPlayer| {
+        let simulator = Simulator::new(&state).expect("une décision");
+        searcher.request_with_simulator(&view, &legal, simulator);
+        let choice = searcher.poll().expect("réponse immédiate");
+        matches!(legal[choice], Action::ProposeCooperativeAssault { .. })
+    };
+    let plain = || SearchPlayer::new(5, normal(), follower(), 1);
+    assert!(!proposes(plain()));
+    assert!(proposes(plain().with_campaign(Campaign::embedded())));
+}
+
 // --- Note ---
 
 /// Une cité à trois défenseurs, le héros au village, dans un scénario où elle est à prendre.
@@ -297,6 +320,15 @@ fn known_city_dampens_exploration() {
         0.3 * goal(&standing, &full)
     ));
     assert!(close(goal(&taken, &params), goal(&taken, &full)));
+    // L'une prise, l'autre encore debout : il reste une cité à prendre.
+    let mut one_left = standing.clone();
+    let mut other = taken.cities[&CITY].clone();
+    other.color = BasicColor::Red;
+    one_left.cities.insert(Hex::new(20, 20), other);
+    assert!(close(
+        goal(&one_left, &params),
+        0.3 * goal(&one_left, &full)
+    ));
 
     // La valeur d'une tuile révélée, à sa frontière.
     let explore = Action::Explore {
