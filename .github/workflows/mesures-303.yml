@@ -26,5 +26,5 @@ jobs:
           toolchain: stable
       - run: |
           cargo test --release -p arcanum-players --test essai303 --no-run
-          cp "$(ls target/release/deps/essai303-* | grep -v '\.d$' | head -1)" essai
+          cp "$(find target/release -name 'essai303-*' -type f -executable | head -1)" essai
       - run: mesures/lancer.sh ${{ matrix.part }} 8
