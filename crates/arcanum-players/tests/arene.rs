@@ -1542,3 +1542,12 @@ fn merge_groups_results_by_series_and_player() {
     assert!(text.contains("lost: 0 of 3 games"), "{text}");
     assert!(text.contains("1 unreadable line"), "{text}");
 }
+
+// Issue #371 : le fichier de séries du dépôt, celui que lance le workflow par défaut, se lit.
+#[test]
+fn repository_series_file_is_readable() {
+    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/series/difficile-expert.txt");
+    let read = series::load(&file).expect("fichier de séries");
+    assert!(read.iter().any(|one| one.name == "A1-expert"));
+}

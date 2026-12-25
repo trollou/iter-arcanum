@@ -1,0 +1,74 @@
+# Séries longues de l'arène (issue #371), lancées à la main : voir docs/ci.md.
+name: Mesures
+on:
+  workflow_dispatch:
+    inputs:
+      series:
+        description: Fichier de séries
+        default: scripts/series/difficile-expert.txt
+  # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
+  # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
+  push:
+    branches: ["mesures/**"]
+permissions:
+  contents: read
+env:
+  SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
+  LOTS: 8
+jobs:
+  lot:
+    name: Lot ${{ matrix.lot }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      # Huit machines au plus : le reste des places reste à la CI des PR.
+      max-parallel: 8
+      matrix:
+        lot: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - run: cargo build --release -p arcanum-players --bin arena
+      - name: Jouer le lot
+        timeout-minutes: 330
+        run: target/release/arena --series "$SERIES" --batch "${{ matrix.lot }}/$LOTS" --results "lot-${{ matrix.lot }}.jsonl"
+      # Même interrompu, le lot garde les parties finies.
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: lot-${{ matrix.lot }}
+          path: lot-${{ matrix.lot }}.jsonl
+  bilan:
+    name: Bilan
+    needs: lot
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: lot-*
+          path: lots
+          merge-multiple: true
+      - run: |
+          merge=()
+          for file in lots/*.jsonl; do merge+=(--merge "$file"); done
+          cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md
+          cat bilan.md >> "$GITHUB_STEP_SUMMARY"
+          cat lots/*.jsonl > resultats.jsonl
+      - uses: actions/upload-artifact@v7
+        with:
+          name: bilan
+          path: |
+            bilan.md
+            resultats.jsonl
