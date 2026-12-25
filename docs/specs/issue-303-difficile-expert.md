@@ -1,6 +1,6 @@
 # #303 — Niveaux Difficile et Expert de l'ordinateur
 
-- Statut : à valider (Q1 à Q5 à trancher)
+- Statut : validée (Mathieu, 2026-12-25)
 - Issue : #303 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #302 (états tirés), #201 (joueur heuristique, simulateur scellé, ADR 0011), #300 (choix regroupés), #299 (arène), #200 (sièges, `Threaded`)
 - Livret : MKUE p. 5 (*Reverting*), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
@@ -13,7 +13,7 @@
 L'ordinateur gagne deux niveaux au-dessus de Normal. **Difficile** bat nettement Normal, **Expert** bat nettement Difficile. Tous deux sont mesurés
 sur le but du scénario, pas seulement sur la Gloire. L'attente reste supportable pour un humain à l'écran.
 
-Mathieu fixe les objectifs de jeu ; l'essai de faisabilité dit quelle méthode les approche (Q1).
+Mathieu fixe les objectifs de jeu ; l'essai de faisabilité dit quelle méthode les approche (D1).
 
 ## Objectifs de jeu
 
@@ -30,7 +30,7 @@ Proposés par Mathieu le 2026-12-24. La colonne Normal est mesurée.
   en solitaire, et une seule en 60 Coopérations éclair.
 - **Le héros de Normal est trop faible pour cela.** Posé au pied d'une cité de niveau 5 au début des manches 4 à 6 (43 assauts, 16 parties, oracle
   `cities`), il a en moyenne le niveau 4,4 et 2,2 unités, et vainc 0,7 défenseur sur 3 ; une seule cité est prise en un assaut.
-- 50 % et 75 % restent les objectifs de Difficile et d'Expert. Deux paliers se mesurent avant : la part des parties où **une** cité est prise, puis où
+- 50 % et 75 % restent les objectifs de Difficile et d'Expert, portés par l'issue #358 (D4). Deux paliers se mesurent avant : la part des parties où **une** cité est prise, puis où
   **toutes** le sont.
 
 ## Essai de faisabilité
@@ -56,10 +56,11 @@ ses poids (cités, recrutement, exploration, audace).
 | **Stratégies, trois tours** | **46,2 ± 2,2** | **77,8 ± 3,4** | 316 s |
 
 Sur les mêmes graines, la recherche entre stratégies gagne 5,3 ± 2,0 de Gloire par partie de plus que Normal. C'est le meilleur de plusieurs réglages
-essayés sur ces graines : une série sur 40 graines neuves (3000 à 3039) est en cours pour le confirmer.
+essayés sur ces graines, donc confirmé sur 40 graines neuves (3000 à 3039) : 45,2 ± 2,1 de Gloire contre 39,0 ± 1,6, soit 6,2 ± 2,4 de plus par partie,
+et un score de 75,0 contre 63,7.
 
 Sur 80 parties (graines 1000 à 1079) : Normal fait 38,8 ± 1,5 de Gloire, 39,1 avec quatre fois plus de coups simulés, et 34,7 s'il suit sa suite sans
-la revoir à chaque coup. Aucun de ces joueurs, stratégies comprises, ne prend une cité dans cette série.
+la revoir à chaque coup. Aucun joueur de cette section ne prend une cité.
 
 ### Conquête éclair à deux, contre Normal
 
@@ -96,7 +97,7 @@ Aucune partie n'est gagnée, quel que soit le réglage.
 - **Les victoires en solo et en coopération ne le sont pas.** Il faut deux cités, et la recherche ne propose que des suites d'un tour : elle ne sait
   pas qu'un héros doit se renforcer, puis assaillir la même cité plusieurs tours de suite (un défenseur vaincu le reste).
 - **Attente.** Une recherche entre stratégies coûte en moyenne 11 s de calcul par tour en solitaire, 17 s en duel, et 67 s dans le pire coup. Répartie
-  sur quatre cœurs, la moyenne passe à 3 à 5 s (estimation), mais les pires tours dépassent 5 s : le budget par tour (Q2) doit les couper.
+  sur quatre cœurs, la moyenne passe à 3 à 5 s (estimation), mais les pires tours dépassent 5 s : le budget par tour (D2) doit les couper.
 - **Non mesuré** : Difficile contre Facile, la coopération, l'écart entre Difficile et Expert, et l'arbre de la recherche académique (codé dans la
   maquette, `tree_search`).
 
@@ -112,7 +113,7 @@ Aucune règle ne change. Les nouveaux niveaux choisissent parmi les actions lég
 - **`simulate`** engage les combats forcés comme la boucle de partie (`with_forced_engagement`), ce qu'elle ne fait pas aujourd'hui (spec #302, Hors
   périmètre).
 
-La suite décrit la méthode proposée en Q1, celle de la maquette (`SearchPlayer`), à reprendre après les tests.
+La suite décrit la méthode retenue (D1), celle de la maquette (`SearchPlayer`), à reprendre après les tests.
 
 - **Quand chercher** : une fois par segment de tour, c'est-à-dire entre deux frontières. Les règles de Normal (`heuristic::rules`) passent d'abord, et
   une décision réglée par elles ne se cherche pas.
@@ -125,12 +126,12 @@ La suite décrit la méthode proposée en Q1, celle de la maquette (`SearchPlaye
 - **Ensuite** : les coups du segment visent la destination choisie, avec un plan revu à chaque coup, comme Normal.
 - **Paramètres** : un fichier RON par niveau (`content/ai/difficile.ron`, `expert.ron`) : stratégies, nombre de suites, de simulations par décision et
   par tour, horizon, budget de la politique. **Expert** ne diffère que par ces nombres.
-- **Budget** : compté en simulations, jamais en temps, pour que le choix ne dépende pas de la machine (Q3). Le plafond par tour borne l'attente (Q2) ;
+- **Budget** : compté en simulations, jamais en temps, pour que le choix ne dépende pas de la machine (D3). Le plafond par tour borne l'attente (D2) ;
   une fois épuisé, le joueur finit son tour comme Normal.
 
 ## Comportements attendus
 
-C1 à C11 valent quelle que soit la méthode. C12 à C16 sont ceux de la méthode proposée en Q1.
+C1 à C11 valent quelle que soit la méthode. C12 à C17 sont ceux de la méthode retenue (D1).
 
 - **C1** — Menu de nouvelle partie : un siège passé à l'ordinateur propose Facile, Normal, Difficile, Expert, Hasard, Normal sélectionné
   (`ai_levels_in_new_game_menu`, réécrit).
@@ -148,16 +149,28 @@ C1 à C11 valent quelle que soit la méthode. C12 à C16 sont ceux de la méthod
   (`hard_plays_every_scenario`).
 - **C10** — Une sauvegarde garde les niveaux Difficile et Expert ; une sauvegarde de la v0.6.0 se charge sans changement (`hard_seat_survives_save`).
 - **C11** — L'arène accepte `hard` et `expert` dans `--seats` et `--level` (`arena_knows_the_new_levels`).
+- **C12** — Une suite nettement meilleure dans tous les états tirés est choisie, même si le planificateur la classait après celle de Normal
+  (`clearly_better_line_wins`).
+- **C13** — Un gain inférieur à une erreur type laisse la suite de Normal (`unclear_gain_keeps_the_normal_line`).
+- **C14** — Entre deux frontières, seul le premier coup lance des simulations ; les suivants mènent à la destination choisie
+  (`one_search_per_segment`).
+- **C15** — Le plafond de simulations d'un tour épuisé, le joueur joue les coups de Normal jusqu'à la fin du tour
+  (`spent_budget_plays_like_normal`).
+- **C16** — Dans une simulation, chaque joueur, adversaire compris, ne choisit que d'après sa propre vue de l'état tiré
+  (`policy_plays_from_each_players_view`).
+- **C17** — À l'écran, une recherche prend la moitié des cœurs de la machine, un au moins et quatre au plus ; dans l'arène, un seul
+  (`search_uses_half_the_cores`).
 
 ### Critères mesurés
 
 Sur des graines jamais vues pendant le réglage.
 
 - **A1** — Duels : Difficile contre Normal, puis Expert contre Difficile, Conquête éclair à deux, 200 parties, sièges alternés : au moins 65 %.
-- **A2** — Conquête en solitaire et Coopération éclair à deux, 100 parties : parties où une cité est prise, puis victoires. Seuils : Q4.
+- **A2** — Conquête en solitaire et Coopération éclair à deux, 100 parties : parties où une cité est prise, puis victoires. Mesuré sans seuil (D4,
+  issue #358).
 - **A3** — Conquête en solitaire, Gloire moyenne au moins égale à celle de Normal, 100 parties : une force gagnée en duel ne se paie pas ailleurs.
 - **A4** — Difficile contre Facile, Conquête éclair, 100 parties : au moins autant de victoires que Normal contre Facile.
-- **A5** — Attente d'un tour complet de l'ordinateur, sur 4 cœurs, 99e centile : 5 s pour Difficile, 15 s pour Expert (Q2).
+- **A5** — Attente d'un tour complet de l'ordinateur, sur 4 cœurs, 99e centile : 5 s pour Difficile, 15 s pour Expert (D2).
 
 ### Tests existants modifiés
 
@@ -207,23 +220,21 @@ level ».
 ## Hors périmètre
 
 - Réglage fin par auto-jeu et classement Elo : #304. L'arbre (`tree_search` de la maquette) peut y être comparé à budget égal.
-- Apprendre à l'ordinateur à préparer un assaut de cité sur plusieurs tours : confié à une issue à part (Q4).
+- Apprendre à l'ordinateur à préparer un assaut de cité sur plusieurs tours : issue #358 (D4).
 - Apprentissage (imitation, renforcement, réseau) : écarté par Mathieu le 2026-12-17.
 
 ## Questions ouvertes
 
-- **Q1 — Méthode** : Difficile et Expert cherchent entre plusieurs stratégies, avec le même code et un budget plus grand pour Expert ?
-  **Recommandé** : c'est le seul essai qui dépasse Normal en solitaire. L'écart entre Difficile et Expert reste à prouver (A1) : si le budget ne suffit pas à le
-  faire, la spec reviendra devant Mathieu.
-- **Q2 — Attente** : au plus 5 s par tour pour Difficile et 15 s pour Expert, par ordinateur qui joue, sur une machine à quatre cœurs ?
-  **Recommandé** : oui.
-- **Q3 — Reproductibilité** : garder « même sauvegarde, mêmes coups », donc un budget en simulations et non en secondes ? Une machine deux fois plus
-  lente attend alors deux fois plus. **Recommandé** : oui.
-- **Q4 — Cités** : 50 % et 75 % de victoires en solo et en coopération demandent à l'ordinateur de préparer un assaut sur plusieurs tours, un travail
-  différent de la recherche. Le faire dans une issue à part, dans la v0.7.0, juste après celle-ci ? Ici, A2 mesurerait les cités sans seuil, et
-  l'issue suivante porterait les 50 % et 75 %. **Recommandé** : oui.
-- **Q5 — Cœurs** : la moitié des cœurs de la machine, quatre au plus ? **Recommandé** : oui.
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-25) — Méthode : Difficile et Expert cherchent entre plusieurs stratégies, avec le même code et un budget plus grand pour
+  Expert. L'écart entre les deux reste à prouver (A1) : si le budget ne suffit pas à le faire, la spec revient devant Mathieu. Cas : C12 à C16.
+- **D2** (Mathieu, 2026-12-25) — Attente : au plus 5 s par tour pour Difficile et 15 s pour Expert, par ordinateur qui joue, sur une machine à quatre
+  cœurs. Cas : C15, A5.
+- **D3** (Mathieu, 2026-12-25) — Reproductibilité : « même sauvegarde, mêmes coups », donc un budget en simulations et non en secondes. Une machine
+  deux fois plus lente attend deux fois plus. Cas : C4, C5.
+- **D4** (Mathieu, 2026-12-25) — Cités : les objectifs de 50 % et 75 % de victoires en solo et en coopération sont portés par l'issue #358, dans la
+  v0.7.0, juste après cette spec. Ici, A2 mesure les cités et les victoires sans seuil.
+- **D5** (Mathieu, 2026-12-25) — Cœurs : la moitié des cœurs de la machine, quatre au plus. Cas : C4, C17.
