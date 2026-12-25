@@ -915,7 +915,12 @@ fn dummy_skill() -> Vec<Event> {
 
 /// Issue #378 : `dummy_skill`, le fantôme a annoncé la fin de la manche, les Rôdeurs défiés.
 fn last_turn_combat() -> Vec<Event> {
-    todo!()
+    let mut events = dummy_skill();
+    events.push(Event::DummyAnnouncedEndOfRound);
+    then_played(
+        events,
+        &[Action::Challenge { enemy: ORCS_2 }, Action::StartCombat],
+    )
 }
 
 /// Issue #92 : `dummy_skill` jouée jusqu'à la fenêtre du niveau 2 (spec #20) : une compétence de
