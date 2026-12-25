@@ -548,7 +548,7 @@ fn ready_skills(view: &PlayerView) -> impl Iterator<Item = Skill> + '_ {
 /// Les cartes dont la main type est la moyenne.
 fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
     let mut cards = view.hand.clone();
-    if view.deck_cards.is_empty() {
+    if view.deck_size == 0 {
         cards.extend(&view.discard);
         cards.extend(view.play_area.iter().map(|played| played.card));
     } else {

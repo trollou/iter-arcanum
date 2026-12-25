@@ -32,6 +32,8 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Règle de défausse : défausse de fin de tour fixée par le regroupement au lieu d'être cherchée | `group_actions` (spec #300) |
 | — | Simulateur : copie scellée de la partie où un joueur automatique essaie ses coups jusqu'au premier point de non-retour, sans voir au-delà (ADR 0011) | `Simulator`, `SimNode` (spec #201) |
 | — | Frontière : point de non-retour atteint par une simulation, avec ses raisons (fin du tour, tuile, ennemis, cartes, hasard, autre joueur), jamais leur contenu | `SimStep::Frontier`, `FrontierReason` (spec #201) |
+| — | Déterminisation : tirage au hasard de tout ce qu'un joueur ne voit pas, parmi ce qui reste possible ; le résultat est un état tiré | `SimNode::determinize` (spec #302) |
+| — | Place connue : place, dans un deck, une main ou une pioche, d'une carte posée là devant tous ; un mélange la fait oublier | `known_cards`, `known_common` (spec #302) |
 | — | Note de situation : valeur d'une vue pour le joueur heuristique ; note de fin du tour : sans les ressources du tour | `heuristic::note` (spec #201) |
 | — | Planificateur : recherche en faisceau des suites de coups du tour, qui joue le premier coup de la meilleure | `heuristic::plan` (spec #201) |
 | — | Valeur espérée : valeur d'un coup qui atteint une frontière, faute de pouvoir le simuler | `heuristic` (spec #201) |

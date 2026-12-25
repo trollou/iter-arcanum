@@ -109,7 +109,8 @@ Gloire, niveau, réputation, unité, cristal, Blessure, cité, combat entre joue
 Trois champs ajoutés à `PlayerView`, publics pour le joueur lui-même (déductibles de ce qu'il a vu) :
 
 - `deck_cards: Vec<CardId>` : les cartes de sa pioche, **triées** (jamais leur ordre). Le joueur connaît sa pioche par
-  différence (cartes possédées moins main, défausse et zone de jeu) ; sans ce champ, la note ignorerait les Blessures et
+  différence (cartes possédées moins main, défausse et zone de jeu ; celles sous Provisions y sont depuis la spec #302, C8) ;
+  sans ce champ, la note ignorerait les Blessures et
   les bonnes cartes de la pioche.
 - `provisional_score: FinalScore` : son décompte si la partie finissait maintenant (`final_score(state, player)`, sans
   les titres qui comparent les joueurs) : Gloire, Hauts Faits, points de conquête ou de cités selon le scénario.
