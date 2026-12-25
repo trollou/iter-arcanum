@@ -69,7 +69,7 @@ pub(super) fn goals(
 /// prendre ; 1 sinon, même si d'autres sont encore cachées (L4).
 pub(super) fn besieging(view: &PlayerView, params: &AiParams) -> f64 {
     let standing = view.cities.values().any(|city| city.leader.is_none());
-    if standing && cities_open(view) {
+    if standing {
         params.goals.besieging
     } else {
         1.0

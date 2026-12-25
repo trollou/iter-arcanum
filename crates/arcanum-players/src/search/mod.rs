@@ -123,7 +123,6 @@ pub struct SearchPlayer {
     /// Les poids de Normal, et ceux de la campagne si le joueur la suit (spec #358).
     normal: AiParams,
     campaign: Option<Campaign>,
-    phase: Phase,
     /// Les poids en cours d'abord, puis les stratégies des paramètres.
     strategies: Vec<Prepared>,
     threads: usize,
@@ -144,7 +143,6 @@ impl SearchPlayer {
             params,
             normal,
             campaign: None,
-            phase: Phase::Normal,
             threads: threads.max(1),
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
@@ -167,15 +165,12 @@ impl SearchPlayer {
         &self.strategies[0].params
     }
 
-    /// Prend les poids de la manche de `view`.
-    fn enter_phase(&mut self, view: &PlayerView) {
-        let phase = Phase::of(view);
-        if let Some(campaign) = &self.campaign
-            && phase != self.phase
-        {
-            let weights = campaign.weights(&self.normal, phase);
+    /// Prend les poids de la manche de `view`. Une recherche n'en change pas en route : la manche ne
+    /// tourne qu'à une frontière, qui ferme le segment (spec #358, L1).
+    fn follow_campaign(&mut self, view: &PlayerView) {
+        if let Some(campaign) = &self.campaign {
+            let weights = campaign.weights(&self.normal, Phase::of(view));
             self.strategies = strategies(&weights, &self.params);
-            self.phase = phase;
         }
     }
 
@@ -393,10 +388,7 @@ impl Player for SearchPlayer {
         let root = simulator.root();
         self.segment
             .take_if(|segment| !segment.expected.same_state(root));
-        // Une recherche garde ses poids jusqu'à la fin de son segment (L1).
-        if self.segment.is_none() {
-            self.enter_phase(view);
-        }
+        self.follow_campaign(view);
         let choice = match rule(view, legal_actions, self.weights()) {
             Ruling::Play(index) => index,
             Ruling::Plan { forbidden } => {
