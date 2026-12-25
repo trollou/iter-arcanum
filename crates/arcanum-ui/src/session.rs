@@ -35,11 +35,14 @@ use ai::{AiGate, SeatHandle};
 use hand_over::hand_over_screen;
 
 mod ai;
+mod consultation;
 mod duel_result;
 mod hand_over;
 mod recruit;
 mod screen;
 mod shortcuts;
+
+use consultation::Moment;
 
 /// Raccourcis clavier de la fin du tour (spec 016), traduits depuis les touches par l'application.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -1134,24 +1137,7 @@ impl GameSession {
     /// Spec #157, C6 : sous une explication, seules la bulle et les commandes qui ne jouent pas
     /// agissent (sauvegarde, chargement, consultation).
     fn blocked_by_explanation(&self, command: Command) -> bool {
-        self.explanation.is_some()
-            && !matches!(
-                command,
-                Command::TutorialNext
-                    | Command::QuitTutorial
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenOffers
-                    | Command::ToggleRecruitPlace(_)
-                    | Command::CloseRecruitPlace
-                    | Command::CloseOffers
-                    | Command::OpenDiscard
-                    | Command::CloseDiscard
-                    | Command::ToggleCombatBoard
-                    | Command::CloseScore
-            )
+        self.explanation.is_some() && !Moment::Explanation.allows(command)
     }
 
     /// Actions légales du moteur, sans le filtre du tutoriel.

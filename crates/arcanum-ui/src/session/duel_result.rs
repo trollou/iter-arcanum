@@ -1,6 +1,7 @@
 //! Spec #252 (C26 à C31, L2 à L4) : le résultat d'un combat entre joueurs, vu une fois par
 //! chacun. La mémoire vit dans la session, jamais dans la sauvegarde.
 
+use super::consultation::Moment;
 use super::*;
 
 /// Un résultat que `player` n'a pas encore vu : le combat tel qu'il a fini, dans sa vue.
@@ -98,25 +99,7 @@ impl GameSession {
     /// L4 : pendant le panneau, seuls « Continuer », « Voir le plateau », le retour en arrière
     /// et les commandes du Menu agissent.
     pub(super) fn blocked_by_duel_result(&self, command: Command) -> bool {
-        self.shown_result().is_some()
-            && !matches!(
-                command,
-                Command::CloseDuelResult
-                    | Command::ToggleCombatBoard
-                    | Command::Undo
-                    | Command::RevealHand
-                    | Command::Save
-                    | Command::OpenLoad
-                    | Command::Load(_)
-                    | Command::CloseLoad
-                    | Command::OpenNewGame
-                    | Command::OpenAbout
-                    | Command::OpenPreferences
-                    | Command::OpenScores
-                    | Command::Quit
-                    | Command::Recenter
-                    | Command::ToggleFullscreen
-            )
+        self.shown_result().is_some() && !Moment::DuelResult.allows(command)
     }
 
     /// Spec #252 (C34) : plusieurs humains devant le même écran.
