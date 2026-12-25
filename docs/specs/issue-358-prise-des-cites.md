@@ -3,7 +3,7 @@
 - Statut : validée (Mathieu, 2026-12-25)
 - Issue : #358 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
-- Livret : MKUE p. 8, 1 (défenseurs), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
+- Livret : MKUE p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
 - Crates touchées : arcanum-players
 - Maquette : branche `maquette/358-prise-des-cites`, mode d'emploi dans `essais-358/LISEZMOI.md`
 - Sans objet : Actions et événements, Libellés, Interface, Raccourcis clavier
@@ -18,8 +18,8 @@ vise un premier palier, des parties où une cité est prise (D2) ; les victoires
 
 ## Règles
 
-- **Défenseurs d'une cité** (MKUE p. 8, 1) : la nuit, un défenseur encore face cachée est estimé par la moyenne des jetons de sa couleur, comme dans un
-  site d'aventure (spec #201, avenant 2). Rien d'autre ne change : l'ordinateur joue avec les actions existantes.
+- **Défenseurs d'une cité** : retournés dès qu'un héros est à côté, même la nuit (carte City, *even at Night* ; spec 062). Au pied d'une cité, l'ordinateur
+  les voit donc toujours : un assaut de nuit s'estime comme de jour. Rien ne change : l'ordinateur joue avec les actions existantes.
 
 ## Modèle
 
@@ -54,8 +54,8 @@ Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
 | `note.tiles` | 0 | 0 | 2 |
 | `goals.besieging` | 1 | 1 | 0,3 |
 
-La maquette apporte les deux termes de la note, `besieging`, l'assaut de nuit et les outils de mesure. **Ne pas reprendre** le but suivi d'un tour à
-l'autre ni les cartes gardées en main, sans effet.
+La maquette apporte les deux termes de la note, `besieging` et les outils de mesure. **Ne pas reprendre** le but suivi d'un tour à
+l'autre ni les cartes gardées en main, sans effet, ni l'assaut de nuit (D3).
 
 ## Essai de faisabilité
 
@@ -89,8 +89,8 @@ Conquête en solitaire sauf mention contraire, un fil de calcul par partie. Sur 
    au moins, que Normal n'a qu'à la fin de la manche 5.
 3. **Un tiers de ses tours ne rapporte rien** : ni Gloire, ni unité, ni carte, ni tuile (31 à 41 % selon la manche, 32 parties). C'est la réserve
    la plus visible pour progresser plus vite.
-4. **La nuit, il ne sait pas estimer l'assaut.** Les défenseurs encore face cachée ne sont comptés que par la couleur de leur jeton
-   (`frontier.enemies`), jamais par l'issue du combat.
+4. **La nuit, il ne sait pas estimer l'assaut d'une forteresse ou d'une tour de mage**, dont les défenseurs restent face cachée : ils ne sont comptés
+   que par la couleur de leur jeton (`frontier.enemies`). Une cité n'est pas concernée (D3).
 
 ### Réglage retenu
 
@@ -173,10 +173,7 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
 - **C7** — Tuiles : une tuile de moins dans la pioche ajoute `tiles` à la note ; rien sans cité à prendre (`revealed_tile_stays_in_the_note`).
 - **C8** — Une cité connue reste à prendre : le but d'exploration et la valeur d'une tuile révélée sont multipliés par `besieging` ; toutes les cités
   connues prises, par 1 (`known_city_dampens_exploration`).
-- **C9** — La nuit, au pied d'une cité aux défenseurs face cachée, engager l'assaut vaut l'issue moyenne des jetons de chaque couleur : une main qui
-  gagne contre tous les jetons possibles l'engage, une main sans attaque ne l'engage pas (`night_assault_is_estimated`) — MKUE p. 8, 1.
-- **C10** — Aucune fuite : deux états identiques sauf les jetons face cachée des défenseurs donnent la même estimation et la même suite de coups
-  (`night_assault_ignores_the_hidden_tokens`, modèle : spec #201, C65).
+- **C9**, **C10** — Retirés (D3).
 - **C11** — Dans l'arène, un siège Difficile ou Expert joue avec les poids de campagne, `--params` donné ou non (`arena_hard_seat_uses_campaign_weights`).
 - **C12** — Difficile, budget minimal, finit une partie de Conquête en solitaire et une de Coopération éclair sans anomalie (couvert par
   `hard_plays_every_scenario`, spec #303, C9, inchangé).
@@ -220,7 +217,7 @@ Non concernés : retour en arrière, tutoriel et explications.
 
 ## Information cachée
 
-La vue ne gagne aucun champ. Défenseurs face cachée : C10. Tuiles : seul leur nombre dans la pioche compte (C7).
+La vue ne gagne aucun champ. Tuiles : seul leur nombre dans la pioche compte (C7).
 
 ## Hors périmètre
 
@@ -237,3 +234,5 @@ Aucune.
 - **D1** (Mathieu, 2026-12-25) — Après un premier essai sans succès, continuer à chercher comment faire progresser le héros plus vite, puis écrire la spec avec
   des objectifs tirés des mesures.
 - **D2** (Mathieu, 2026-12-25) — La spec est validée comme premier palier, sans victoire attendue ; l'objectif de 50 % et 75 % passe à l'issue #387.
+- **D3** (Mathieu, 2026-12-25) — L'estimation d'un assaut de nuit contre des défenseurs face cachée (C9, C10) est retirée : ce cas n'arrive jamais
+  devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable.
