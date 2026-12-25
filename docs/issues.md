@@ -131,7 +131,7 @@ un fichier Markdown** (Mathieu, 2026-11-11) :
 
 - l'issue porte son type, `question ouverte` et `réservé` (Claude ne la traite pas d'elle-même), sans milestone tant qu'elle
   n'est pas planifiée ;
-- le Markdown (spec, doc, transcription) n'en garde qu'un renvoi court : « à revoir avec le premier joueur automatique (issue #3) » ;
+- le Markdown (spec, doc, transcription) n'en garde qu'un renvoi court : « à revoir avec le premier joueur automatique (issue #N) » ;
 - quand le point est tranché, la décision va dans la doc concernée, avec la date, et l'issue est fermée.
 
 Les questions d'une spec **en cours de rédaction** restent dans sa section « Questions ouvertes », tranchées à la relecture de
