@@ -68,6 +68,12 @@ pub struct NoteParams {
     pub wounded_unit_factor: f64,
     /// La main de référence de l'occasion d'attaque (`duel_opportunity`).
     pub duel_reference_hand: f64,
+    /// Essai #358 : chaque tuile révélée, dans un scénario de cités à prendre.
+    #[serde(default)]
+    pub tiles: f64,
+    /// Essai #358 : chaque défenseur d'une cité déjà vaincu.
+    #[serde(default)]
+    pub defenders: f64,
 }
 
 /// Le terme « buts » (avenant 1) : le poids de chaque sorte de but, la part du deuxième but, la
@@ -93,6 +99,19 @@ pub struct GoalParams {
     pub city_reward: f64,
     /// L'attirance vers un équipier au pied d'une cité (avenant 3).
     pub rally: RallyParams,
+    /// Essai #358 : ce que vaut d'être au pied d'une cité à prendre, en plus de l'issue de l'assaut.
+    #[serde(default)]
+    pub siege: f64,
+    /// Essai #358 : facteur de l'exploration tant qu'une cité connue reste à prendre.
+    #[serde(default = "one")]
+    pub besieging: f64,
+    /// Essai #358 : estimer l'assaut d'un site aux défenseurs cachés.
+    #[serde(default)]
+    pub night_assaults: bool,
+}
+
+fn one() -> f64 {
+    1.0
 }
 
 /// Le facteur de la part d'un assaut coopératif : `beside` quand un équipier est au pied de la cité,

@@ -12,7 +12,7 @@ use arcanum_core::{
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::goals::{entry_gain, threshold_gain};
+use super::goals::{besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use super::rules::{MAX_TURN_STEPS, walks};
@@ -654,6 +654,13 @@ fn frontier_value_from(
         arrived.figure = Some(to);
         return notes(&arrived, params, memo).0;
     }
+    // Essai #358 : engager des défenseurs cachés vaut l'issue estimée, pas la couleur des jetons.
+    if matches!(action, Action::StartCombat)
+        && params.goals.night_assaults
+        && !view.face_down_defenders.is_empty()
+    {
+        return end + threshold_gain(view, params, memo).unwrap_or(-10.0);
+    }
     let frontier = &params.frontier;
     // Avenant 2 : entrer dans un site d'aventure vaut l'issue du combat, pas la couleur tirée.
     let entry = matches!(action, Action::EnterAdventureSite)
@@ -665,7 +672,7 @@ fn frontier_value_from(
         .iter()
         .map(|reason| match reason {
             FrontierReason::TurnEnd => 0.0,
-            FrontierReason::Tile => frontier.tile,
+            FrontierReason::Tile => frontier.tile * besieging(view, params),
             FrontierReason::Enemies { .. } if entry.is_some() => 0.0,
             FrontierReason::Enemies { colors } => colors
                 .iter()

@@ -47,7 +47,7 @@ pub(super) fn goals(
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
-            urgency * weights.exploration * explore.map_or(0.0, |cost| nearness(cost, reach)),
+            besieging(view, params) * urgency * weights.exploration * explore.map_or(0.0, |cost| nearness(cost, reach)),
         ))
         .chain(
             combats(view, params, &travel, memo, without)
@@ -60,6 +60,19 @@ pub(super) fn goals(
                 .map(|value| urgency * weights.recruitment * value),
         );
     combine(values, weights.runner_up)
+}
+
+/// Essai #358 : l'exploration compte moins tant qu'une cité connue reste à prendre.
+pub(super) fn besieging(view: &PlayerView, params: &AiParams) -> f64 {
+    let standing = view.cities.values().any(|city| city.leader.is_none());
+    let goal = view
+        .scenario
+        .is_some_and(|scenario| scenario.cities() != CityRule::Closed);
+    if standing && goal {
+        params.goals.besieging
+    } else {
+        1.0
+    }
 }
 
 /// Les couleurs des jetons tirés en entrant dans un site d'aventure non conquis (spec 044, cartes
@@ -147,8 +160,16 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
         ),
         Some(_) => return None,
     };
-    let hidden = |hex| view.face_down_defenders.contains_key(hex);
-    if known.is_empty() || hexes.iter().any(hidden) {
+    // Essai #358 : la nuit, les défenseurs sont cachés jusqu'à l'engagement ; leur couleur suffit.
+    let hidden: Vec<EnemyColor> = if view.combat.is_none() {
+        let colors = hexes.iter().filter_map(|hex| view.face_down_defenders.get(hex));
+        colors.flatten().copied().collect()
+    } else {
+        Vec::new()
+    };
+    if (known.is_empty() && hidden.is_empty())
+        || (!params.goals.night_assaults && !hidden.is_empty())
+    {
         return None;
     }
     // Un assaut peut provoquer des ennemis errants : les règles sont celles du site.
@@ -161,7 +182,8 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
     let reward = match site {
         // La part d'un assaut coopératif ne rapporte que sa fraction de la cité.
         Some(Site::City(_)) => {
-            let share = known.len() as f64 / garrison(view, known.len()) as f64;
+            let fought = known.len() + hidden.len();
+            let share = fought as f64 / garrison(view, fought) as f64;
             params.goals.city_reward * share
         }
         site => site
@@ -171,7 +193,7 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
     };
     let fight = Fight {
         known,
-        hidden: Vec::new(),
+        hidden,
         rules: FightRules::at(site, view.time_of_day),
         reward,
     };
@@ -370,7 +392,7 @@ fn cities(
                 }
                 _ => alone,
             };
-            Some(best.max(0.0) * near)
+            Some((best.max(0.0) + params.goals.siege) * near)
         })
         .collect()
 }

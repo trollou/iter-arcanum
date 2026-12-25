@@ -116,6 +116,20 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
         + params.setbacks * setbacks(view) as f64
         + coming_turns(view, params)
+        + campaign(view, params)
+}
+
+/// Essai #358 : ce qui est acquis vers la prise des cités, tuiles révélées et défenseurs vaincus.
+fn campaign(view: &PlayerView, params: &NoteParams) -> f64 {
+    if !view
+        .scenario
+        .is_some_and(|scenario| scenario.cities() != arcanum_core::CityRule::Closed)
+    {
+        return 0.0;
+    }
+    let hidden = view.tile_deck.countryside + view.tile_deck.core;
+    let shields: usize = view.cities.values().map(|city| city.shields.len()).sum();
+    params.defenders * shields as f64 - params.tiles * hidden as f64
 }
 
 /// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :
