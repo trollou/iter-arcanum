@@ -1,6 +1,6 @@
 # #355 — Unités recrutables d'un lieu, vues de loin
 
-- Statut : validée (Mathieu, 2026-12-25)
+- Statut : implémentée (PR #362), validée (Mathieu, 2026-12-25)
 - Issue : #355 (sans Epic, milestone v0.7.0)
 - Dépend de : spec 042 (recruter), 075 (boutons du plateau, menu du site), #20 (carte au survol), 062 (cités), #198 (forteresse d'un allié)
 - Livret : MKUE p. 8 (*Interacting with Locals*, 1, 4.a et 4.e)
@@ -72,7 +72,7 @@ Offre des cas C1 à C6 : Paysans (village), Illusionnistes (tour de mage, monast
 - **C11** — Sans unité recrutable : pastille pâle « 0 », infobulle « Aucune unité de l'offre ne se recrute ici », clic sans effet, déplacement
   compris (`empty_place_only_says_so`) — D4.
 - **C12** — Aucune pastille pendant un combat (« Voir le plateau » compris), ni pendant le choix d'une arrivée sur le plateau (Voyage souterrain, Vol…),
-  où elle prendrait le clic d'une case (`no_mark_while_fighting_or_landing`).
+  choix du paiement compris, où elle prendrait le clic d'une case (`no_mark_while_fighting_or_landing`).
 - **C13** — Pendant une interaction, pas de pastille sur ce lieu, dont le menu dit déjà tout ; les autres restent (`no_mark_under_the_site_menu`).
 - **C14** — Pendant la défausse de fin de tour, les pastilles restent et s'ouvrent : c'est le moment de choisir les cartes à garder
   (`marks_stay_while_ending_the_turn`).
@@ -137,7 +137,7 @@ Clés réutilisées : `site.*` pour le nom du lieu (« Village », « Cité blan
 
 ## Interface
 
-Captures de la maquette : `captures/i355-plateau.png`, `i355-liste.png`, `i355-carte.png`, `i355-zero.png` (pastilles à 0) des
+Captures du jeu : `captures/i355-code-liste.png`, `i355-code-cite-blanche.png`, `i355-code-tour-conquise.png`. Captures de la maquette : `captures/i355-plateau.png`, `i355-liste.png`, `i355-carte.png`, `i355-zero.png` (pastilles à 0) des
 fichiers du projet.
 
 - **Pastille** : gélule sombre à bord doré, un casque et le nombre, en bas à gauche de la case. Ni le site, ni le drapeau, ni la figurine du joueur, ni

@@ -41,6 +41,7 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Échap | Fermer la fenêtre de nouvelle partie | Partie en cours, fenêtre de nouvelle partie ouverte (sans effet au lancement) | [065](specs/065-nouvelle-partie.md) |
 | O | Ouvrir ou fermer la fenêtre Offres (consultation) | Partie, hors mode choix et hors choix de carte (niveau pair, récompense, effet « gagner ») | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
 | Échap | Fermer la fenêtre Offres | Fenêtre Offres ouverte | [050](specs/050-offres-et-cartes-gagnees.md), [#20](specs/issue-20-obtention-des-cartes.md) |
+| Échap | Fermer la liste des unités recrutables d'un lieu (après les fenêtres, avant d'annuler un choix en cours) | Liste ouverte par une pastille de recrutement du plateau | [#355](specs/issue-355-unites-recrutables.md) |
 | Échap | Annuler le choix de la carte d'un effet « gagner » (Entraînement, Don pour la magie renforcé, Livre de sagesse) | Fenêtre de choix d'un effet « gagner » ouverte | [#20](specs/issue-20-obtention-des-cartes.md) |
 | D | Ouvrir ou fermer la fenêtre de la défausse | Partie, hors mode choix, défausse non vide | [073](specs/073-panneaux.md) |
 | Échap | Fermer la fenêtre de la défausse (avant la fenêtre Offres) | Fenêtre de la défausse ouverte | [073](specs/073-panneaux.md) |
