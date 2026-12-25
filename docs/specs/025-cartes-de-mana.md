@@ -185,7 +185,8 @@ paiement : dés dans l'ordre de la Source, cristal, jeton), options renforcées 
 elle et chacun de ses choix, dans l'ordre de la main), puis de côté. Pour Source de mana et Attraction de mana renforcées, chaque dé
 (ou paire de dés, dans l'ordre de la Source) et chaque couleur de base. Les `EndTurn` : sans reprise d'abord, puis une reprise par
 carte de la main, chacune avec ses défausses (016). Le nombre d'actions grandit vite : une main de 5 cartes de mana, 3 dés, quelques
-cristaux et jetons donne quelques centaines d'actions, ce qui reste raisonnable pour l'énumération exhaustive (à revoir avec le premier joueur automatique, issue #3).
+cristaux et jetons donne quelques centaines d'actions, ce qui reste raisonnable pour l'énumération exhaustive (gardée telle quelle : les joueurs automatiques
+regroupent les actions équivalentes, spec #300 ; Mathieu, 2026-12-25, issue #3).
 
 ## Comportements attendus
 
