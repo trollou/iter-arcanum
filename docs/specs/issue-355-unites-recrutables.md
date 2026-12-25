@@ -161,7 +161,7 @@ lieu.
 - Dire si le joueur aurait assez d'Influence ou un jeton de commandement libre.
 - Les autres achats d'un lieu (soins, sorts, artefacts, actions avancées).
 - L'ordinateur ne compte pour ses buts de recrutement que les tours de mage et les cités qu'il a lui-même conquises (`recruit_site`,
-  `heuristic/goals.rs`), alors que le livret lui ouvre aussi celles des autres. À corriger à part, après la spec #303 qui travaille dans cette crate.
+  `heuristic/goals.rs`), alors que le livret lui ouvre aussi celles des autres. À corriger à part (issue #363).
 
 ## Questions ouvertes
 
