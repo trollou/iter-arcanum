@@ -137,7 +137,8 @@ Clés réutilisées : `site.*` pour le nom du lieu (« Village », « Cité blan
 
 ## Interface
 
-Captures de la maquette : `captures/i355-plateau.png`, `i355-liste.png`, `i355-carte.png` des fichiers du projet.
+Captures de la maquette : `captures/i355-plateau.png`, `i355-liste.png`, `i355-carte.png`, `i355-zero.png` (pastilles à 0) des
+fichiers du projet.
 
 - **Pastille** : gélule sombre à bord doré, un casque et le nombre, en bas à gauche de la case. Ni le site, ni le drapeau, ni la figurine du joueur, ni
   le coût de déplacement ne sont là. Sa taille suit le zoom, de 15 à 26 points de haut. Pâle à 0, bord blanc quand sa liste est ouverte
