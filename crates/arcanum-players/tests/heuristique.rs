@@ -1306,6 +1306,14 @@ fn recruit_view(offer: &[Unit], owned: &[Unit]) -> PlayerView {
     view
 }
 
+/// La même vue sans unité, figurine sur `figure`. Les tests des sites fortifiés la posent sur le
+/// site : les trajets de l'ordinateur n'entrent sur aucun d'eux, même conquis.
+fn recruit_view_at(figure: Hex, offer: &[Unit]) -> PlayerView {
+    let mut view = view(&recruit_state(figure, &[], offer, &[]), SOLO);
+    view.tile_deck = Default::default();
+    view
+}
+
 fn influence_hand() -> [CardId; 3] {
     [
         card(BasicAction::Promise, 1),
@@ -1325,6 +1333,59 @@ fn recruit_site_attracts() {
     assert_eq!(goal_part_with(&guardsmen, &[wound(1)], &params), 0.0);
     let swordsmen = recruit_view(&[Unit::UtemSwordsmen], &[]);
     assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
+}
+
+/// La part du seul recrutement dans la note de `view` : les autres buts, qui le masqueraient, à 0.
+fn recruit_part(view: &PlayerView, params: &AiParams) -> f64 {
+    let mut only = params.clone();
+    only.goals.cities = 0.0;
+    only.goals.exploration = 0.0;
+    only.goals.combat = 0.0;
+    goal_part_with(view, &influence_hand(), &only)
+}
+
+// Issue #363 — MKUE p. 8, 1 : une tour de mage conquise par un autre joueur attire aussi.
+#[test]
+fn conquered_mage_tower_of_another_player_attracts() {
+    let params = normal();
+    let mut view = recruit_view_at(MAGE_TOWER, &[Unit::Illusionists]);
+    // Le monastère, où se recrutent aussi les Illusionnistes, est incendié.
+    view.burned_monasteries.push(MONASTERY);
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.shields.insert(MAGE_TOWER, PlayerId(1));
+    assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #363 — Compendium, *Scenarios* S9 (spec #198) : la forteresse d'un allié attire, celle
+// d'un adversaire non.
+#[test]
+fn allied_keep_attracts_but_not_an_opponents() {
+    let params = normal();
+    let mut view = recruit_view_at(KEEP, &[Unit::UtemSwordsmen]);
+    view.shields.insert(KEEP, PlayerId(1));
+    view.scenario = Some(Scenario::blitz_conquest());
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.scenario = Some(Scenario::blitz_cooperation());
+    assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #363 — Compendium, *Cities* S19 (spec 062) : une cité conquise attire, quel que soit son
+// Seigneur.
+#[test]
+fn conquered_city_of_another_leader_attracts() {
+    let params = normal();
+    let city = City {
+        figure: CITY,
+        ..City::default()
+    };
+    let mut view = view(&city.state(), SOLO);
+    view.tile_deck = Default::default();
+    view.offers = recruit_view(&[Unit::AltemMages], &[]).offers;
+    assert_eq!(recruit_part(&view, &params), 0.0);
+    view.cities
+        .values_mut()
+        .for_each(|city| city.leader = Some(PlayerId(1)));
+    assert!(recruit_part(&view, &params) > 0.0);
 }
 
 // C44 — MKUE p. 5, 4.a : sans jeton libre, la valeur est celle de la nouvelle unité moins celle de
