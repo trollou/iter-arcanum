@@ -172,8 +172,14 @@ pub fn menu_bar(
             }),
         },
         round: {
+            // Spec #369, C3 : « (dernier tour) » au lieu du numéro.
+            let key = if crate::screen::round_last_turn(view, catalog).is_some() {
+                "menu.round_last"
+            } else {
+                "menu.round"
+            };
             let round = catalog.format(
-                "menu.round",
+                key,
                 &[
                     ("round", &view.round.to_string()),
                     ("limit", &round_limit.to_string()),

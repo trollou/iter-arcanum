@@ -108,17 +108,14 @@ fn offered(session: &GameSession, catalog: &Catalog) -> Vec<(Spot, Command)> {
     }
     if let Some(level) = &screen.level_choice {
         for skill in level.revealed.iter().chain(&level.common) {
-            let take = skill.take.as_ref().map(|button| button.command);
-            found.extend(
-                [skill.select, take]
-                    .into_iter()
-                    .flatten()
-                    .map(|command| (Spot::LevelSkills, command)),
-            );
+            found.extend(skill.select.map(|command| (Spot::LevelSkills, command)));
         }
         for card in &level.advanced_actions {
-            found.extend(card.take.command.map(|command| (Spot::LevelOffer, command)));
+            found.extend(card.select.map(|command| (Spot::LevelOffer, command)));
         }
+        // Spec #369, C24 (test modifié) : « Valider » prend la compétence et la carte encadrées.
+        let validate = level.validate.iter().filter_map(|button| button.command);
+        found.extend(validate.map(|command| (Spot::Elsewhere, command)));
     }
     if let Some(combat) = session.combat_screen(catalog) {
         // Spec #277 : le bouton principal, les étapes, l'annulation et les cartes d'ennemi.
@@ -250,7 +247,7 @@ fn tutorial_played_through_the_screen_reaches_the_end() {
             );
         }
     }
-    // « Prendre » dans l'offre du niveau pair envoie la compétence puis l'action avancée d'un
+    // « Valider » dans la fenêtre du niveau pair envoie la compétence puis l'action avancée d'un
     // même clic : une seule étape 2.16 (issue #248), donc tout le script est montré.
     let expected: Vec<&str> = TUTORIAL_SCRIPT.iter().map(|step| step.id).collect();
     assert_eq!(steps, expected);

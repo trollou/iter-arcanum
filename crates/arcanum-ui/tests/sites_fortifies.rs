@@ -19,7 +19,7 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::{board_input, labels_and_commands, play, session_of};
+use support::{board_input, frame_last_then_validate, play, selects, session_of};
 
 use arcanum_core::BasicAction::*;
 
@@ -711,7 +711,7 @@ fn choosing_spell() -> GameState {
 }
 
 // C43 — Fin du tour avec une récompense sort : la fenêtre montre les sorts de l'offre, nom et
-// texte, « Prendre » sous chacun.
+// texte ; spec #369, C19 (test modifié) : chacun s'encadre.
 #[test]
 fn spell_choice_window() {
     let catalog = french();
@@ -720,32 +720,16 @@ fn spell_choice_window() {
         .spell_choice
         .expect("fenêtre de récompense");
     assert_eq!(window.title, "Récompense : prenez un sort");
-    let names: Vec<&str> = window.cards.iter().map(|card| card.name.as_str()).collect();
-    assert_eq!(names, ["Éclair de feu", "Tempête de neige", "Exposition"]);
-    assert!(!window.cards[0].lines.is_empty());
-    let takes: Vec<_> = window
+    let names: Vec<&str> = window
         .cards
         .iter()
-        .map(|card| card.take.clone().expect("Prendre"))
+        .map(|card| card.card.name.as_str())
         .collect();
-    let commands: Vec<_> = [fireball(), snowstorm(), expose()]
-        .into_iter()
-        .map(|card| Command::Play(index_of(&state, &Action::TakeSpell { card })))
-        .collect();
+    assert_eq!(names, ["Éclair de feu", "Tempête de neige", "Exposition"]);
+    assert!(!window.cards[0].card.lines.is_empty());
     assert_eq!(
-        labels_and_commands(&takes),
-        commands
-            .iter()
-            .map(|command| ("Prendre", command))
-            .collect::<Vec<_>>()
-    );
-    // Spec 071, C22 : 1 à 3, dans l'ordre de l'offre.
-    assert_eq!(
-        takes
-            .iter()
-            .map(|button| button.shortcut.as_deref())
-            .collect::<Vec<_>>(),
-        [Some("1"), Some("2"), Some("3")]
+        selects(&window.cards),
+        [0, 1, 2].map(|place| Some(Command::SelectCard(place)))
     );
     // Sans récompense en attente, pas de fenêtre.
     let before = tower_conquered_this_turn()
@@ -754,13 +738,27 @@ fn spell_choice_window() {
     assert_eq!(screen_of(&before, &catalog).spell_choice, None);
 }
 
-// Raccourcis 1 à 3 (spec 043, *Raccourcis clavier*) : prendre le 2e sort de l'offre.
+// Spec #369, C19 — MKUE p. 11, 5.c : le sort d'une récompense s'encadre, puis se valide.
 #[test]
-fn key_two_takes_the_second_spell() {
+fn choice_windows_frame_then_validate() {
+    let mut session = session_of(tower_conquered_this_turn());
+    play(&mut session, &basic(card(March, 1)));
+    play(&mut session, &end_turn());
+    frame_last_then_validate(&mut session, |screen| screen.spell_choice, &french());
+    assert!(session.runner().state().hand(SOLO).contains(&expose()));
+}
+
+// Raccourcis (spec 043, *Raccourcis clavier* ; spec #369, C21, test modifié) : 2 encadre le 2e sort
+// de l'offre, Entrée le prend.
+#[test]
+fn key_two_then_enter_take_the_second_spell() {
     let mut session = session_of(tower_conquered_this_turn());
     play(&mut session, &basic(card(March, 1)));
     play(&mut session, &end_turn());
     session.shortcut(Shortcut::Take(2));
+    session.run_frame();
+    assert_eq!(session.runner().state().spell_choices(SOLO), 1);
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     let state = session.runner().state();
     assert_eq!(state.spell_choices(SOLO), 0);
@@ -807,23 +805,4 @@ fn default_fonts_draw_crossed_swords() {
         "{:?}",
         fonts.font_data.keys().collect::<Vec<_>>()
     );
-}
-
-// Spec 071, C22 : « Prendre » des sorts de l'offre disent 1, 2 et 3.
-#[test]
-fn spell_take_shows_shortcut() {
-    let catalog = french();
-    let window = screen_of(&choosing_spell(), &catalog)
-        .spell_choice
-        .expect("fenêtre de récompense");
-    let keys: Vec<Option<String>> = window
-        .cards
-        .iter()
-        .map(|card| {
-            card.take
-                .as_ref()
-                .and_then(|button| button.shortcut.clone())
-        })
-        .collect();
-    assert_eq!(keys, [Some("1".into()), Some("2".into()), Some("3".into())]);
 }

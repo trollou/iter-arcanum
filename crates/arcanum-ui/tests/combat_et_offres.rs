@@ -258,21 +258,20 @@ fn enemy_history_title_counts_lines() {
     );
 }
 
-// C16 — Spec 033, Q4 : l'enjeu de la parade sur deux lignes ; Chevaucheurs de loups, attaque 3,
-// vifs.
+// C16 — Spec 033, Q4 : l'enjeu de la parade ; Chevaucheurs de loups, attaque 3, vifs. Spec #369, C8
+// (test modifié, ex-`block_stakes_on_two_lines`) : « À parer » passe dans la valeur à atteindre.
 #[test]
-fn block_stakes_on_two_lines() {
+fn block_stakes_say_the_cost_of_not_blocking() {
     let catalog = french();
     let state = arena_with(&[(wolf_riders(), ORCS_2)]);
     let state = done(&state, Action::Challenge { enemy: ORCS_2 });
     let state = done(&state, Action::StartCombat);
     let state = done(&state, Action::NextCombatPhase);
+    let riders = &shown(&state, &catalog).enemies[0];
+    assert_eq!(riders.stakes, ["Si non paré : 3 dégâts, 2 blessure(s)"]);
     assert_eq!(
-        shown(&state, &catalog).enemies[0].stakes,
-        [
-            "À parer : 6 ([[swift]], 2 × 3)",
-            "Si non paré : 3 dégâts, 2 blessure(s)"
-        ]
+        riders.goal.as_ref().map(|goal| goal.value.as_str()),
+        Some("À parer : 6 ([[swift]], 2 × 3)")
     );
 }
 

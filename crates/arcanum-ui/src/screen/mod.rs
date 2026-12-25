@@ -67,6 +67,7 @@ use board_actions::board_action_buttons;
 pub(crate) use board_actions::show_fold_shortcut;
 use boost::*;
 use choices::*;
+pub(crate) use choices::{ChoiceKind, OpenChoice, open_choice};
 pub use combat::*;
 pub(crate) use cooperative::share_line;
 pub use cooperative::{
@@ -130,6 +131,7 @@ use tactics::*;
 pub use text::effect_text;
 use text::*;
 pub(crate) use text::{card_effect_texts, card_strong_text};
+pub(crate) use turn_order::round_last_turn;
 use turn_order::turn_order_section;
 pub use types::*;
 use units::*;
@@ -144,6 +146,8 @@ pub struct GameScreen {
     pub last_turn: Option<String>,
     /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064).
     pub last_turn_next: Option<String>,
+    /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
+    pub round_last_turn: Option<String>,
     /// « Cités conquises : 1/2 », sous la ligne de la manche (spec 064, C28).
     pub cities_progress: Option<String>,
     /// Un bandeau par niveau gagné à la fin du tour d'avant, jusqu'à la première décision du tour
@@ -749,6 +753,10 @@ pub fn game_screen(
         catalog,
     );
     let round_end_confirm = announce_prompt.clone().filter(|_| confirming);
+    // Spec #369 : la fenêtre de choix ouverte, une à la fois.
+    let choice = open_choice(view, legal_actions, mode);
+    let card_choice =
+        |kind| card_choice_window(choice.as_ref(), kind, legal_actions, mode, catalog);
     let mut screen = GameScreen {
         hand_over: None,
         title: catalog.text("app.title"),
@@ -761,6 +769,7 @@ pub fn game_screen(
         }),
         last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
+        round_last_turn: round_last_turn(view, catalog),
         cities_progress: cities_progress(view, catalog),
         level_gained: level_gained_banners(view, message.is_none(), catalog),
         new_round: (message.is_none()
@@ -822,13 +831,13 @@ pub fn game_screen(
         glade_token: glade_token(view, message.is_none(), catalog),
         // Spec 045 : après une ruine conquise, une seule ligne pour toute la récompense du jeton.
         reward_pending: reward_pending(view, catalog).filter(|_| !replaced_by_ruin_rewards(view)),
-        artifact_choice: artifact_choice(view, legal_actions, catalog),
+        artifact_choice: card_choice(ChoiceKind::Artifact),
         spell_reward_pending: spell_reward_pending(view, catalog)
             .filter(|_| !replaced_by_ruin_rewards(view)),
-        spell_choice: spell_choice(view, legal_actions, catalog),
-        advanced_action_reward: advanced_action_reward(view, legal_actions, catalog),
-        unit_reward: unit_reward(view, legal_actions, catalog),
-        gain_choice: gain_choice(view, legal_actions, mode, catalog),
+        spell_choice: card_choice(ChoiceKind::Spell),
+        advanced_action_reward: card_choice(ChoiceKind::AdvancedAction),
+        unit_reward: card_choice(ChoiceKind::Unit),
+        gain_choice: card_choice(ChoiceKind::Gain),
         withdrawal: withdrawal(view, catalog),
         keep_hand_limit: keep_hand_limit(view, catalog),
         level_stats: level_stats(view, catalog),
@@ -873,7 +882,7 @@ pub fn game_screen(
             .or_else(|| skill_unit_prompt(mode, legal_actions, catalog)),
         units: units_section(view, legal_actions, mode, catalog),
         skills: skills_section(view, legal_actions, catalog),
-        level_choice: level_choice_window(view, legal_actions, mode, catalog),
+        level_choice: level_choice_window(view, choice.as_ref(), mode, catalog),
         unit_prompt: unit_prompt(view, legal_actions, mode, catalog),
         player_level: player_level(view, catalog),
         player_fame: player_fame(view, catalog),
@@ -902,7 +911,7 @@ pub fn game_screen(
         round_end_confirm,
         tactic_choice: tactic_window(view, legal_actions, mode, catalog),
         tactic_prompt: tactic_prompt(view, legal_actions, mode, catalog),
-        preparation: preparation_window(view, legal_actions, catalog),
+        preparation: card_choice(ChoiceKind::Preparation),
         tactic_decision: tactic_decision(view, legal_actions, catalog),
         tactic: tactic_line(view, legal_actions, catalog),
         dummy: dummy_section(view, catalog),

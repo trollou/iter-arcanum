@@ -20,7 +20,10 @@ mod arene;
 use arene::*;
 
 mod support;
-use support::{LabelAndCommand, board_input, labels_and_commands, session_of};
+use support::{
+    LabelAndCommand, board_input, frame_last_then_validate, labels_and_commands, selects,
+    session_of,
+};
 
 use BasicAction::*;
 
@@ -425,7 +428,8 @@ fn choosing_artifact() -> Vec<Event> {
     events
 }
 
-// C40 — MKUE p. 11, 5.b : deux artefacts tirés, nom et texte, « Prendre » sous chacun.
+// C40 — MKUE p. 11, 5.b : deux artefacts tirés, nom et texte ; spec #369, C19 (test modifié) :
+// chacun s'encadre.
 #[test]
 fn artifact_choice_window() {
     let catalog = french();
@@ -434,52 +438,48 @@ fn artifact_choice_window() {
         .artifact_choice
         .expect("fenêtre de récompense");
     assert_eq!(window.title, "Récompense : prenez un artefact");
-    let names: Vec<&str> = window.cards.iter().map(|card| card.name.as_str()).collect();
+    let names: Vec<&str> = window
+        .cards
+        .iter()
+        .map(|card| card.card.name.as_str())
+        .collect();
     assert_eq!(names, ["Anneau de rubis", "Amulette du soleil"]);
     assert!(
         window.cards[0]
+            .card
             .lines
             .iter()
             // Spec 055 : l'artefact est codé, son texte écrit seul (test modifié, C1).
             .any(|line| *line == catalog.text("card.ruby_ring.basic_text")),
         "{:?}",
-        window.cards[0].lines
+        window.cards[0].card.lines
     );
-    let takes: Vec<_> = window
-        .cards
-        .iter()
-        .map(|card| card.take.clone().expect("Prendre"))
-        .collect();
     assert_eq!(
-        labels_and_commands(&takes),
-        [
-            (
-                "Prendre",
-                &Command::Play(index_of(
-                    &state,
-                    &Action::TakeArtifact { card: ruby_ring() }
-                ))
-            ),
-            (
-                "Prendre",
-                &Command::Play(index_of(
-                    &state,
-                    &Action::TakeArtifact {
-                        card: amulet_of_sun()
-                    }
-                ))
-            ),
-        ]
+        selects(&window.cards),
+        [0, 1].map(|place| Some(Command::SelectCard(place)))
     );
     // Sans tirage, pas de fenêtre.
     assert_eq!(screen_of(&at_monastery(), &catalog).artifact_choice, None);
 }
 
-// Raccourcis 1 et 2 (spec 041, *Raccourcis clavier*) : prendre le 2e artefact tiré.
+// Spec #369, C19 — MKUE p. 11, 5.b : l'artefact d'une récompense s'encadre, puis se valide.
 #[test]
-fn key_two_takes_the_second_artifact() {
+fn choice_windows_frame_then_validate() {
+    let mut session = session_of(choosing_artifact());
+    frame_last_then_validate(&mut session, |screen| screen.artifact_choice, &french());
+    let state = session.runner().state();
+    assert!(state.hand(SOLO).contains(&amulet_of_sun()));
+}
+
+// Raccourcis (spec 041, *Raccourcis clavier* ; spec #369, C21, test modifié) : 2 encadre le 2e
+// artefact tiré, Entrée le prend.
+#[test]
+fn key_two_then_enter_take_the_second_artifact() {
     let mut session = session_of(choosing_artifact());
     session.shortcut(Shortcut::Take(2));
+    session.run_frame();
+    assert_eq!(session.runner().state().drawn_artifacts(SOLO).len(), 2);
+    session.shortcut(Shortcut::Confirm);
     session.run_frame();
     let state = session.runner().state();
     assert!(state.drawn_artifacts(SOLO).is_empty());
@@ -566,24 +566,4 @@ fn plunder_button_at_turn_start() {
     let played = done(&state, basic(card(March, 1)));
     assert_eq!(screen_of(&played, &catalog).plunder, None);
     assert_eq!(screen_of(&at_monastery(), &catalog).plunder, None);
-}
-
-// Spec 071, C22 : « Prendre » du 1er et du 2e artefact disent 1 et 2.
-#[test]
-fn artifact_take_shows_shortcut() {
-    let catalog = french();
-    let state = choosing_artifact().iter().fold(GameState::default(), apply);
-    let window = screen_of(&state, &catalog)
-        .artifact_choice
-        .expect("fenêtre de récompense");
-    let keys: Vec<Option<String>> = window
-        .cards
-        .iter()
-        .map(|card| {
-            card.take
-                .as_ref()
-                .and_then(|button| button.shortcut.clone())
-        })
-        .collect();
-    assert_eq!(keys, [Some("1".into()), Some("2".into())]);
 }

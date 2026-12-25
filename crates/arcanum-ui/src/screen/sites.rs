@@ -21,22 +21,6 @@ fn legal_button(legal_actions: &[Action], wanted: &Action, label: String) -> Opt
         })
 }
 
-/// « Prendre » un artefact ou un sort tiré, avec sa touche 1 à 3 (spec 071, C22).
-fn take_button(
-    legal_actions: &[Action],
-    wanted: &Action,
-    same_kind: fn(&Action) -> bool,
-    catalog: &Catalog,
-) -> Option<Button> {
-    legal_button(legal_actions, wanted, catalog.text("reward.take")).map(|button| Button {
-        shortcut: match button.command {
-            Command::Play(index) => crate::take_label_of(legal_actions, index, same_kind, catalog),
-            _ => None,
-        },
-        ..button
-    })
-}
-
 /// « Piller le village (2 cartes, Réputation −1) », au début du tour (Compendium, *Turn Start* S1).
 pub(super) fn plunder_button(legal_actions: &[Action], catalog: &Catalog) -> Option<Button> {
     legal_button(
@@ -277,34 +261,8 @@ pub(super) fn reward_pending(view: &PlayerView, catalog: &Catalog) -> Option<Str
     })
 }
 
-/// La fenêtre du choix de l'artefact (MKUE p. 11, 5.b) : les artefacts tirés dans l'ordre du
-/// tirage, nom et texte, « Prendre » sous chacun.
-pub(super) fn artifact_choice(
-    view: &PlayerView,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> Option<CardChoiceWindow> {
-    (!view.drawn_artifacts.is_empty()).then(|| CardChoiceWindow {
-        title: catalog.text("reward.choose_artifact"),
-        cards: view
-            .drawn_artifacts
-            .iter()
-            .map(|&card| OfferCardView {
-                take: take_button(
-                    legal_actions,
-                    &Action::TakeArtifact { card },
-                    |action| matches!(action, Action::TakeArtifact { .. }),
-                    catalog,
-                ),
-                ..super::hand::window_card(card, catalog)
-            })
-            .collect(),
-        close: None,
-    })
-}
-
 /// Les sorts de l'offre, dans l'ordre : leur couleur, et leur nom (spec 043).
-fn offered_spells(view: &PlayerView) -> Vec<CardId> {
+pub(super) fn offered_spells(view: &PlayerView) -> Vec<CardId> {
     view.offers
         .get(&Offer::Spells)
         .into_iter()
@@ -414,31 +372,6 @@ pub(super) fn spell_reward_pending(view: &PlayerView, catalog: &Catalog) -> Opti
             "reward.pending_spell",
             &[("count", &view.spell_rewards.to_string())],
         )
-    })
-}
-
-/// La fenêtre du choix du sort (MKUE p. 11, 5.c) : les sorts de l'offre, nom et texte,
-/// « Prendre » sous chacun (spec 043, C43).
-pub(super) fn spell_choice(
-    view: &PlayerView,
-    legal_actions: &[Action],
-    catalog: &Catalog,
-) -> Option<CardChoiceWindow> {
-    (view.spell_choices > 0).then(|| CardChoiceWindow {
-        title: catalog.text("reward.choose_spell"),
-        cards: offered_spells(view)
-            .into_iter()
-            .map(|card| OfferCardView {
-                take: take_button(
-                    legal_actions,
-                    &Action::TakeSpell { card },
-                    |action| matches!(action, Action::TakeSpell { .. }),
-                    catalog,
-                ),
-                ..super::hand::window_card(card, catalog)
-            })
-            .collect(),
-        close: None,
     })
 }
 

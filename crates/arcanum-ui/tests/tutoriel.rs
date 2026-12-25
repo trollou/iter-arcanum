@@ -771,7 +771,8 @@ fn end_turn_target_follows_the_window() {
     );
 }
 
-/// Interface, 2.16 : la compétence encadrée, la cible passe à l'offre, où « Prendre » la confirme.
+/// Interface, 2.16 : la compétence encadrée, la cible passe à l'offre ; spec #369, C24 (test
+/// modifié) : une carte encadrée aussi, à « Valider ».
 #[test]
 fn level_skill_target_moves_to_the_offer_once_framed() {
     let mut session = tutorial_session();
@@ -787,6 +788,23 @@ fn level_skill_target_moves_to_the_offer_once_framed() {
         .expect("une compétence offerte");
     session.command(Command::SelectSkill(skill));
     assert_eq!(bubble(&session).targets, [TutorialTarget::LevelOffer]);
+    let window = |session: &GameSession| {
+        session
+            .screen(&french())
+            .level_choice
+            .expect("la fenêtre du niveau pair")
+    };
+    let card = window(&session)
+        .advanced_actions
+        .iter()
+        .find_map(|shown| shown.select)
+        .expect("une carte à encadrer");
+    session.command(card);
+    let validate = window(&session)
+        .validate
+        .and_then(|button| button.command)
+        .expect("« Valider » actif");
+    assert_eq!(bubble(&session).targets, [TutorialTarget::Button(validate)]);
 }
 
 /// Interface : chaque étape a une cible, sauf B1 et E1 (bulles au centre).

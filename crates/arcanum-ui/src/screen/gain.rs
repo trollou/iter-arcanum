@@ -2,8 +2,6 @@
 //! action avancée de sa couleur, Don pour la magie renforcé prend un sort de la couleur payée ; le
 //! mana de l'effet renforcé vient en dernier.
 
-use arcanum_core::CommonCard;
-
 use super::*;
 
 /// Étape du choix d'une carte d'offre.
@@ -273,31 +271,23 @@ pub(super) fn gain_mana_prompt(
     Some(prompt)
 }
 
-/// « Prendre » une carte de l'offre pendant le choix (C24, C29) : seules les cartes permises.
+/// Prendre une carte de l'offre pendant le choix (C24, C29) : seules les cartes permises.
 pub(super) fn gain_take(
-    card: CommonCard,
+    deed: CardId,
     view: &PlayerView,
     legal_actions: &[Action],
     mode: &ScreenMode,
-    catalog: &Catalog,
-) -> Option<Button> {
-    let CommonCard::Deed(deed) = card else {
-        return None;
-    };
+) -> Option<Command> {
     let (choice, candidates, stage) = active_gain(mode, legal_actions)?;
     if stage != GainStage::Offer || !candidates.iter().any(|found| found.gain == deed) {
         return None;
     }
-    Some(Button {
-        label: catalog.text("offers.take"),
-        command: gain_command(
-            legal_actions,
-            &view.source,
-            GainChoice {
-                gain: Some(deed),
-                ..choice
-            },
-        ),
-        shortcut: None,
-    })
+    Some(gain_command(
+        legal_actions,
+        &view.source,
+        GainChoice {
+            gain: Some(deed),
+            ..choice
+        },
+    ))
 }
