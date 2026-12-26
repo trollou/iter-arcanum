@@ -2527,3 +2527,17 @@ fn essai_402() {
         println!("C6 {n} {:?} engagé par Léa {:?} neuf {:?} sans errant {:?}", names(&none, SAM), v(&engaged), v(&fresh), v(&none));
     }
 }
+
+#[test]
+fn essai_402_assomme() {
+    use arcanum_core::{BasicColor, Site};
+    let view = fighter(&rages(2));
+    for color in [BasicColor::Blue, BasicColor::White, BasicColor::Red, BasicColor::Green] {
+        for knockout in [f64::INFINITY, 6.0, 5.0] {
+            let rules = FightRules::at(Some(Site::City(color)), view.time_of_day);
+            let stakes = Stakes { reward: 10.0, knockout, ..STAKES };
+            let out = outlook(&Resources::real(&view), &[(1.0, vec![plain_foe(3.0, 10.0)])], rules, &stakes);
+            println!("{color:?} {knockout} {:?}", (out.victory, out.wounds, out.value));
+        }
+    }
+}
