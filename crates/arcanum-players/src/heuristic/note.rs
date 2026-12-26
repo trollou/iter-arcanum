@@ -278,8 +278,9 @@ fn travel_costs(
         .collect()
 }
 
-/// Issue #388 : les forteresses, tours de mage et cités conquises, cases ordinaires de leur terrain,
-/// sans la forteresse d'un adversaire, où entrer est un assaut (spec #191).
+/// Issue #388 : les cases à Bouclier et les cités conquises, sans la forteresse d'un adversaire, où
+/// entrer est un assaut (spec #191). Les trajets n'en retiennent que les sites fortifiés, devenus
+/// des cases ordinaires de leur terrain.
 fn passable_sites(view: &PlayerView) -> Vec<Hex> {
     let team = view.scenario.is_some_and(|scenario| scenario.team());
     let opponents_keep = |hex: Hex, owner: PlayerId| {

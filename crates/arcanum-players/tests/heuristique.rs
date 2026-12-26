@@ -1353,6 +1353,12 @@ fn conquered_mage_tower_of_another_player_attracts() {
     assert_eq!(recruit_part(&view, &params), 0.0);
     view.shields.insert(MAGE_TOWER, PlayerId(1));
     assert!(recruit_part(&view, &params) > 0.0);
+    // Il y est encore : seule une forteresse se ferme ainsi.
+    let mut owner = self::view(&cooperatif::two(), SOLO).opponents[0].clone();
+    owner.player = PlayerId(1);
+    owner.figure = Some(MAGE_TOWER);
+    view.opponents = vec![owner];
+    assert!(recruit_part(&view, &params) > 0.0);
 }
 
 // Issue #363 — Compendium, *Scenarios* S9 (spec #198) : la forteresse d'un allié attire, celle
@@ -1366,6 +1372,29 @@ fn allied_keep_attracts_but_not_an_opponents() {
     assert_eq!(recruit_part(&view, &params), 0.0);
     view.scenario = Some(Scenario::blitz_cooperation());
     assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #388 — spec #198, C19 : en équipe, tant que son propriétaire s'y trouve, on n'entre pas
+// dans la forteresse d'un allié : elle n'attire pas.
+#[test]
+fn allied_keep_with_its_owner_inside_does_not_attract() {
+    let params = normal();
+    let mut seen = recruit_view_at(NEAR_KEEP, &[Unit::UtemSwordsmen]);
+    seen.shields.insert(KEEP, PlayerId(1));
+    seen.scenario = Some(Scenario::blitz_cooperation());
+    let mut ally = view(&cooperatif::two(), SOLO).opponents[0].clone();
+    ally.player = PlayerId(1);
+    ally.figure = Some(KEEP);
+    seen.opponents = vec![ally.clone()];
+    assert_eq!(recruit_part(&seen, &params), 0.0);
+    ally.figure = Some(NEAR_TOWER);
+    seen.opponents = vec![ally.clone()];
+    assert!(recruit_part(&seen, &params) > 0.0);
+    // Ma forteresse, lui dedans : j'y entre.
+    ally.figure = Some(KEEP);
+    seen.opponents = vec![ally];
+    seen.shields.insert(KEEP, SOLO);
+    assert!(recruit_part(&seen, &params) > 0.0);
 }
 
 // Issue #363 — Compendium, *Cities* S19 (spec 062) : une cité conquise attire, quel que soit son
