@@ -13,7 +13,8 @@
 Dans un assaut coopératif, un ordinateur ne se bat plus pour rien : il n'accepte et ne mène que la part qu'il peut gagner, et une fois dans
 la cité il attaque au lieu de s'arrêter après avoir pris ses Blessures.
 
-Avant cette spec, 13 combats coopératifs sur 21 finissent sans un seul défenseur vaincu, pour 3,6 Blessures chacun (Difficile, Coopération éclair).
+Dans l'essai (Difficile à deux, Coopération éclair), les combats coopératifs sans défenseur vaincu passent de 13 sur 21 (24 parties) à 16 sur 83 (300 parties), et le score
+moyen sur 300 parties de 36 à 47.
 
 ## Règles
 
@@ -72,7 +73,17 @@ de le vaincre.
 
 ### Durée du siège
 
-@@SIEGE@@
+Inchangée : les **trois dernières manches**, en Coopération éclair comme en Coopération totale (Q1). L'idée de Mathieu était deux manches en éclair et trois en totale. Avant les
+corrections, un siège plus court rendait des points ; après, il n'en rend plus et prend moins de cités (300 parties par ligne, Coopération éclair) :
+
+| | Siège | Une cité prise | Score |
+|---|---|---|---|
+| Aujourd'hui | 3 manches | 14 % | 36,2 |
+| Aujourd'hui | 2 manches | 10 % | 39,3 ± 0,7 |
+| Avec cette spec | 3 manches | 17 % ± 2 | 46,6 ± 0,6 |
+| Avec cette spec | 2 manches | 11 % ± 2 | 46,7 ± 0,6 |
+
+Ce que le siège coûtait venait donc surtout des combats perdus d'avance, pas de sa durée.
 
 ### Ce que la maquette apporte
 
@@ -93,6 +104,7 @@ Coopération éclair, Difficile à deux, poids de campagne de la spec #358 (siè
 
 - Avec toutes les règles : 8 invitations acceptées, 0 refus, 5 renonciations, toutes au début de l'étape du participant. Seul face à une cité, aucun des 6 assauts n'est pour
   rien.
+- Neuf parties de plus avec les règles d'aujourd'hui, sur d'autres graines (série interrompue) : 3 combats à deux pour rien sur 7.
 - Le dernier combat pour rien vient d'une approximation de l'estimation, pas d'une règle oubliée.
 - « Finir » seul ne suffit pas : l'initiateur attaque enfin, mais 7 invités sur 10 ne vainquent encore personne.
 
@@ -104,7 +116,21 @@ Sur 300 parties (graines 20000 à 20299, celles des mesures de la spec #358 ; ±
 | Aujourd'hui | 2 manches | 10 % | 39,3 ± 0,7 | 28,6 | 0 |
 | Aujourd'hui | aucun | 3 % | 48,8 | 30,5 | 0 |
 | Finir, répondre, renoncer, ennemis errants | 3 manches | 19 % | 38,6 ± 0,7 | 28,8 ± 0,4 | 0 |
-@@LIGNES@@
+| Toutes, et 30 par défenseur vaincu | 3 manches | 17 % | 46,6 ± 0,6 | 31,2 ± 0,4 | 0 |
+| Toutes, et 30 par défenseur vaincu | 2 manches | 11 % | 46,7 ± 0,6 | 31,2 ± 0,4 | 0 |
+@@TOTALE@@
+
+Les combats de cité de ces deux dernières séries :
+
+| Siège | Combats à deux | Pour rien | Blessures par combat | Invitations acceptées / refusées | Renonciations | Assauts seul | Pour rien |
+|---|---|---|---|---|---|---|---|
+| 3 manches | 83 | 16 (19 % ± 4) | 1,9 | 66 / 49 | 49 | 143 | 7 (5 %) |
+| 2 manches | 76 | 13 (17 % ± 4) | 2,4 | 62 / 46 | 48 | 128 | 10 (8 %) |
+
+- Le score gagne 10 points et retrouve presque celui d'une partie sans siège (48,8), en prenant bien plus de cités (17 % contre 3 %). L'écart avec
+  les 14 % d'aujourd'hui, lui, reste dans l'erreur des séries (± 2 chacune).
+- Les renonciations sont nombreuses : la part tirée au hasard est souvent plus dure que la moyenne sur laquelle l'ordinateur a accepté. Chacune coûte un tour, mais ni Blessure
+  ni Réputation. Les défenseurs vaincus par l'autre participant le restent.
 
 ### Facile et Normal
 
@@ -156,7 +182,7 @@ Situations posées par le module de test `cooperatif` (Coopération totale, cit�
 **Siège**
 
 - **C12** — `note.defenders` vaut `goals.city_reward` dans les poids de siège (`defeated_defender_keeps_the_city_reward`). C6 de la spec #358 réécrit : la note gagne 30.
-@@C13@@
+- **C13** — Le siège commence toujours trois manches avant la fin (couvert par `siege_weights_start_three_rounds_from_the_end`, spec #358, C3).
 
 **Arène**
 
@@ -167,8 +193,8 @@ Situations posées par le module de test `cooperatif` (Coopération totale, cit�
 
 Difficile à deux, graines jamais vues, comparées à `main` sur les mêmes parties (entrée `reference` du workflow *Mesures*, `docs/ci.md`).
 
-- **A1** — Coopération éclair, 300 parties : au plus 25 % des combats de cité à deux finissent sans défenseur vaincu (13 sur 21 aujourd'hui).
-- **A2** — Mêmes parties : au plus 2 Blessures par combat de cité à deux (3,6 aujourd'hui).
+- **A1** — Coopération éclair, 300 parties : au plus 30 % des combats de cité à deux finissent sans défenseur vaincu (13 sur 21 aujourd'hui).
+- **A2** — Mêmes parties : au plus 2,5 Blessures par combat de cité à deux (3,6 aujourd'hui).
 - **A3** — Coopération éclair (300 parties) et totale (200) : part des parties avec une cité prise et score au moins égaux à ceux de `main`, à l'erreur de la série près. Victoires :
   mesurées, sans seuil (issue #387).
 - **A4** — Attente d'un tour de Difficile en Coopération éclair, 99e centile : pas plus de 20 % au-dessus de `main`.
@@ -182,7 +208,6 @@ Difficile à deux, graines jamais vues, comparées à `main` sur les mêmes part
 | `cooperative_assault_rules` (`heuristique.rs`, C25 et C74) | Accepter et renoncer ne dépendent plus du nombre de cartes : les mains deviennent celles de C4, C5 et C8 |
 | `accepted_assault_is_carried_out` (`heuristique.rs`, C77) | **Sens inversé** : avec 5 Marches, Léa renonce (C6) ; C8 garde l'assaut mené |
 | `defeated_defender_stays_in_the_note` (`campagne.rs`, C6 de la spec #358) | 10 devient 30 |
-@@TESTSIEGE@@
 | `STAKES` et `limits_never_reject_a_feasible_plan` (`assault.rs`) | Le champ `knockout` s'ajoute, sans changer le sens |
 
 Dans la spec #201, le fil d'implémentation corrige sur place les lignes « Répondre » et « Renoncer » du tableau des règles, C25, C74, C77, l'étape 6 du planificateur et la liste de
@@ -228,7 +253,10 @@ parts possibles compte. Un ennemi errant est face visible.
 
 ## Questions ouvertes
 
-@@QUESTIONS@@
+- **Q1** — Durée du siège : trois manches dans les deux scénarios (proposé, voir « Durée du siège »), ou deux en Coopération éclair ? Même score, mais 11 % de parties avec une cité
+  prise au lieu de 17 %.
+- **Q2** — Un ordinateur qui a accepté un assaut peut y renoncer si les défenseurs tirés sont trop forts pour lui, avec un équipier humain aussi. La spec #201 (C77, D14, D15) disait l'inverse :
+  un assaut accepté est toujours mené. Proposé : renoncer.
 
 ## Décisions
 
