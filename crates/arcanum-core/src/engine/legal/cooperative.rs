@@ -55,7 +55,7 @@ fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     let mut cities: Vec<Hex> = state
         .cities
         .iter()
-        .filter(|(hex, city)| hex.is_adjacent(figure) && !city.is_conquered())
+        .filter(|(_, city)| !city.is_conquered())
         .map(|(&hex, _)| hex)
         .collect();
     cities.sort();
@@ -68,13 +68,40 @@ fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
                 .into_iter()
                 .filter(|&id| id != player && beside(state, id, city))
                 .collect();
-            (defenders >= 2 && !partners.is_empty()).then_some(Proposable {
+            // Spec #273 : voisin de la cité, ou capable d'y entrer avec Attaque souterraine.
+            (defenders >= 2
+                && !partners.is_empty()
+                && (crate::steps(figure, state.move_rules(player).space_bending).contains(&city)
+                    || !attacks_underground(state, player, city).is_empty()))
+            .then_some(Proposable {
                 city,
                 defenders,
                 partners,
             })
         })
         .collect()
+}
+
+/// Spec #273 (MKUE p. 13, 2.c, note) : les façons de lancer Attaque souterraine vers `city`.
+fn attacks_underground(state: &GameState, player: PlayerId, city: Hex) -> Vec<Action> {
+    card_actions(state, player)
+        .into_iter()
+        .filter(|action| leaves(action) == Some(city))
+        .collect()
+}
+
+/// L'arrivée d'une carte qui déplace la figurine.
+fn leaves(action: &Action) -> Option<Hex> {
+    match action {
+        Action::PlayCard {
+            card,
+            play: play @ crate::CardPlay::Cast { targets, .. },
+        } => match card.effect(*play) {
+            Some(Effect::UndergroundMove { .. } | Effect::FlyMove { .. }) => targets.destination,
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 /// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible ; avoir déjà joué ne
@@ -235,6 +262,8 @@ pub(super) fn cooperative_available_actions(
 /// unités, les compétences, la Source et les soins, puis entrer dans la cité ou renoncer (D2).
 fn before_entering(state: &GameState, player: PlayerId, p: &PlayerState, city: Hex) -> Vec<Action> {
     let mut actions = card_actions(state, player);
+    // Spec #273 : aucun sort n'emmène ailleurs que dans la cité (reste la compétence Vol).
+    actions.retain(|action| leaves(action).is_none_or(|to| to == city));
     actions.extend(unit_actions(state, player));
     actions.extend(skill_actions(state, player));
     actions.extend(healing_actions(state, player));
@@ -244,12 +273,7 @@ fn before_entering(state: &GameState, player: PlayerId, p: &PlayerState, city: H
             .filter(|&(to, _)| to == city)
             .map(|(to, _)| Action::MoveHero { to }),
     );
-    actions.extend(
-        affordable_routes(state, player)
-            .into_iter()
-            .filter(|route| route.to == city)
-            .map(|route| Action::FollowRoute { to: route.to }),
-    );
+    // Spec #273 : pas de trajet, deux pas au moins n'entrent jamais directement dans la cité.
     actions.extend(keep_die_action(p));
     actions.extend(right_moment_action(p));
     actions.push(Action::GiveUpCooperativeAssault);

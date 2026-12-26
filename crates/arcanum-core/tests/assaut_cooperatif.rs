@@ -1040,3 +1040,218 @@ fn undo_stops_at_assault_milestones() {
     }
     assert!(!Event::CooperativeAssaultGivenUp { player: SAM }.blocks_undo());
 }
+
+// --- Essai #273 : proposer de loin avec Attaque souterraine ---
+// Lancer : cargo test -p arcanum-core --test assaut_cooperatif essai_273 -- --nocapture
+
+fn underground() -> arcanum_core::CardId {
+    arcanum_core::CardId::new(
+        arcanum_core::DeedCard::Spell(arcanum_core::Spell::UndergroundTravel),
+        1,
+    )
+}
+
+/// `card` dans la main de `player`, un cristal vert et, si `black`, un jeton de mana noir.
+fn armed(state: GameState, player: PlayerId, black: bool) -> GameState {
+    let mut events = vec![
+        Event::DuelWoundsTaken {
+            player,
+            wounds: vec![underground()],
+        },
+        Event::CrystalGained {
+            player,
+            color: BasicColor::Green,
+        },
+    ];
+    if black {
+        events.push(Event::ManaTokenGained {
+            player,
+            color: arcanum_core::ManaColor::Black,
+        });
+    }
+    events.iter().fold(state, apply)
+}
+
+/// Comme `two`, de nuit (posée avant le choix des tactiques) : Léa puis Sam.
+fn two_by_night() -> GameState {
+    let state = [
+        Event::RoundStarted {
+            round: 2,
+            time_of_day: arcanum_core::TimeOfDay::Night,
+        },
+        Event::DummyTacticDrawn {
+            tactic: Tactic::LongNight,
+        },
+    ]
+    .iter()
+    .fold(start(Scenario::full_cooperation(), 2), apply);
+    let state = take(&state, SAM, Tactic::ManaSearch);
+    let state = take(&state, LEA, Tactic::FromTheDusk);
+    assert_eq!(picker(&state), LEA);
+    let state = with_city(state, &GARRISON);
+    placed(&placed(&state, LEA, NEAR_CITY), SAM, SAM_HEX)
+}
+
+fn casts(state: &GameState, player: PlayerId) -> Vec<(Hex, Action)> {
+    legal_actions(state, player)
+        .into_iter()
+        .filter_map(|action| match &action {
+            Action::PlayCard {
+                card,
+                play: CardPlay::Cast { targets, .. },
+            } if *card == underground() => targets.destination.map(|to| (to, action.clone())),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn essai_273() {
+    let base = two();
+    let dark = two_by_night();
+    for dist in 0..=4 {
+        let mut n = 0;
+        for space in (-9..=9)
+            .flat_map(|q| (-9..=9).map(move |r| Hex::new(q, r)))
+            .filter(|&hex| base.map().space(hex).is_some())
+            .collect::<Vec<_>>()
+        {
+            let d = {
+                let (q, r) = (space.q - CITY.q, space.r - CITY.r);
+                (q.abs() + r.abs() + (q + r).abs()) / 2
+            };
+            if d != dist || space == SAM_HEX || space == CITY {
+                continue;
+            }
+            for (label, time) in [("jour", false), ("nuit", true)] {
+                let state = placed(if time { &dark } else { &base }, LEA, space);
+                let state = armed(state, LEA, true);
+                let count = if picker(&state) == LEA {
+                    proposals(&state, LEA).len()
+                } else {
+                    99
+                };
+                println!("distance {dist} {space:?} {label} : {count} propositions");
+                n += 1;
+            }
+        }
+        println!("--- {dist} : {n}");
+    }
+}
+
+/// De loin : Léa au village, de nuit, avec le sort, propose (2, 1) ; Sam accepte ; elle lance le sort.
+#[test]
+fn essai_273_deroule() {
+    let start = Hex::new(2, -3);
+    let state = armed(placed(&two_by_night(), LEA, start), LEA, true);
+    let state = act(&act(&state, propose(&[(LEA, 2), (SAM, 1)])), ACCEPT);
+    let points = move_points(&state, 5);
+    println!("pas avec 5 points {:?}", moves(&points, LEA));
+    let cast = casts(&state, LEA)
+        .into_iter()
+        .find(|(to, _)| *to == CITY)
+        .expect("cité")
+        .1;
+    let state = act(&roaming(state), cast);
+    println!(
+        "défi {}",
+        legal_actions(&state, LEA).contains(&Action::Challenge { enemy: ROAMING })
+    );
+    println!("vue de Sam {:?}", view(&state, SAM).cooperative_assault);
+    let state = act(&state, Action::StartCombat);
+    println!(
+        "ennemis {:?}",
+        state
+            .combat(LEA)
+            .expect("combat")
+            .enemies
+            .iter()
+            .map(|e| (e.token.enemy(), e.site_fortified))
+            .collect::<Vec<_>>()
+    );
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player: LEA,
+            phase: arcanum_core::CombatPhase::Attack,
+        },
+    );
+    let state = act(&state, Action::EndCombat);
+    assert_eq!(picker(&state), SAM);
+    let state = act(&enter(&state), Action::StartCombat);
+    println!(
+        "ennemis de Sam {:?}",
+        state
+            .combat(SAM)
+            .expect("combat")
+            .enemies
+            .iter()
+            .map(|e| (e.token.enemy(), e.site_fortified))
+            .collect::<Vec<_>>()
+    );
+    let state = apply(
+        state,
+        &Event::CombatPhaseStarted {
+            player: SAM,
+            phase: arcanum_core::CombatPhase::Attack,
+        },
+    );
+    let events = events_of(&state, &Action::EndCombat);
+    println!("fin {events:?}");
+}
+
+/// Un invité voisin avec le sort : où le sort peut-il l'emmener avant son entrée ? (défaut de la spec #197)
+#[test]
+fn essai_273_invite() {
+    let (_, state) = fight_all(&act(
+        &act(
+            &armed(two_by_night(), SAM, true),
+            propose(&[(LEA, 2), (SAM, 1)]),
+        ),
+        ACCEPT,
+    ));
+    assert_eq!(picker(&state), SAM);
+    let to: std::collections::BTreeSet<_> =
+        casts(&state, SAM).into_iter().map(|(to, _)| to).collect();
+    println!("arrivées du sort de Sam {to:?}");
+}
+
+/// Distorsion spatiale lancée, puis proposer à deux cases ; une seconde cité à portée du sort.
+#[test]
+fn essai_273_distorsion_et_deux_cites() {
+    let bending = arcanum_core::CardId::new(
+        arcanum_core::DeedCard::Spell(arcanum_core::Spell::SpaceBending),
+        1,
+    );
+    let state = placed(&two(), LEA, Hex::new(2, -3));
+    let state = [
+        Event::DuelWoundsTaken {
+            player: LEA,
+            wounds: vec![bending],
+        },
+        Event::CrystalGained {
+            player: LEA,
+            color: BasicColor::Blue,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    println!("avant le sort {}", proposals(&state, LEA).len());
+    let cast = legal_actions(&state, LEA)
+        .into_iter()
+        .find(|action| {
+            matches!(action,
+        Action::PlayCard { card, play: CardPlay::Cast { black: None, .. } } if *card == bending)
+        })
+        .expect("Distorsion spatiale");
+    let state = act(&state, cast);
+    println!("après le sort {}", proposals(&state, LEA).len());
+    let state = act(&act(&state, propose(&[(LEA, 2), (SAM, 1)])), ACCEPT);
+    let state = move_points(&state, 5);
+    println!("pas {:?}", moves(&state, LEA));
+    let state = act(&state, Action::MoveHero { to: CITY });
+    println!(
+        "entrée, départ {:?}",
+        state.assault(LEA).map(|assault| assault.from)
+    );
+}
