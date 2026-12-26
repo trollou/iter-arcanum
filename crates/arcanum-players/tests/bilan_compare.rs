@@ -101,7 +101,7 @@ fn unreadable_reference_line_is_reported() {
 // L'exécutable ne compare que si `--before` est donné : sans lui, le bilan ne change pas.
 #[test]
 fn arena_compares_only_with_before() {
-    let dir = std::env::temp_dir().join(format!("arena-compare-{}", std::process::id()));
+    let dir = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("arena-compare");
     std::fs::create_dir_all(&dir).expect("dossier");
     let (before, after) = (dir.join("before.jsonl"), dir.join("after.jsonl"));
     std::fs::write(&before, game(1, 10, None, false, 0).to_string()).expect("référence");
@@ -117,8 +117,20 @@ fn arena_compares_only_with_before() {
         String::from_utf8(output.stdout).expect("UTF-8")
     };
     let (alone, compared) = (bilan(false), bilan(true));
+    // Une référence illisible ne donne pas un tableau vide.
+    std::fs::remove_file(&before).expect("référence");
+    let refused = std::process::Command::new(env!("CARGO_BIN_EXE_arena"))
+        .arg("--merge")
+        .arg(&after)
+        .arg("--before")
+        .arg(&before)
+        .output()
+        .expect("arena");
     let _ = std::fs::remove_dir_all(&dir);
     assert!(!alone.contains("Before → after"), "{alone}");
     assert!(compared.starts_with(alone.trim_end()), "{compared}");
     has(&compared, "| s | hard | Fame | 1 | 10.0 | 13.0 | +3.0 |");
+    assert_eq!(refused.status.code(), Some(2), "{refused:?}");
+    let error = String::from_utf8_lossy(&refused.stderr);
+    assert!(error.contains("--before cannot read"), "{error}");
 }

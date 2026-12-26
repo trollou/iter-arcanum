@@ -98,7 +98,8 @@ l'écart calculé partie par partie avec son erreur, pour la Gloire, le score, l
 (`arena --merge … --before …`). Les lots gardent aussi `avant-i.jsonl` (réunis dans `avant.jsonl`). Le temps de calcul
 double, dans la même limite de 330 minutes par lot : au besoin, raccourcir le fichier de séries. La référence doit savoir
 lire le fichier de séries et les paramètres de la branche mesurée ; sinon chaque lot échoue avant de jouer, avec un
-message. Elle doit dater au moins de l'issue #371 (`--series`).
+message. Elle doit être sur une branche ou une
+étiquette du dépôt, et dater au moins de l'issue #371 (`--series`).
 
 Il ne part jamais tout seul :
 

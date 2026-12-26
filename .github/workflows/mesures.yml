@@ -46,7 +46,16 @@ jobs:
         with:
           ref: ${{ inputs.reference }}
           path: reference
+          fetch-depth: 0
           persist-credentials: false
+      # La référence est compilée et exécutée : seulement un commit d'une branche ou d'une étiquette
+      # du dépôt, pas le SHA d'une PR venue d'un fork.
+      - if: inputs.reference != ''
+        run: |
+          if [ -z "$(git -C reference for-each-ref --contains HEAD refs/remotes refs/tags)" ]; then
+            echo "::error::La version de référence $REFERENCE n'est sur aucune branche ni étiquette du dépôt."
+            exit 1
+          fi
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
           toolchain: stable
@@ -96,7 +105,13 @@ jobs:
           merge-multiple: true
       - run: |
           merge=()
-          for file in lots/lot-*.jsonl; do merge+=(--merge "$file"); done
+          for file in lots/lot-*.jsonl; do
+            if [ -e "$file" ]; then merge+=(--merge "$file"); fi
+          done
+          if [ "${#merge[@]}" -eq 0 ]; then
+            echo "::error::Aucune partie jouée par la version mesurée : voir les lots (série refusée, référence ${REFERENCE:-aucune}, ou limite de temps)."
+            exit 1
+          fi
           for file in lots/avant-*.jsonl; do
             if [ -e "$file" ]; then
               merge+=(--before "$file")
@@ -106,9 +121,6 @@ jobs:
           cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md
           # Aussi dans le journal : un fil cloud ne peut pas télécharger les artefacts.
           tee -a "$GITHUB_STEP_SUMMARY" < bilan.md
-          if [ -n "$REFERENCE" ] && [ ! -e avant.jsonl ]; then
-            echo "::warning::Aucun résultat de la version de référence $REFERENCE : pas de comparaison."
-          fi
           cat lots/lot-*.jsonl > resultats.jsonl
       - uses: actions/upload-artifact@v7
         with:
