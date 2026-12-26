@@ -1,7 +1,7 @@
 {
   "version": 2,
   "summary": {
-    "saved_at": "2026-12-25T14:54:08+00:00",
+    "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "Sandbox",
     "heroes": [
       "Arythea"
@@ -771,6 +771,5 @@
       }
     }
   ],
-  "game_id": "15cc54d3d5f8a4c40536cb9defa9e544",
   "explained": []
 }

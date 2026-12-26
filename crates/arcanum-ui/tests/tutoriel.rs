@@ -12,6 +12,9 @@ use arcanum_ui::{
     tutorial_config,
 };
 
+mod support;
+use support::prepared::check_prepared;
+
 use BasicAction::*;
 
 /// Graine de l'horloge des tests : jamais celle du tutoriel.
@@ -882,7 +885,6 @@ fn tutorial_prepared_games_start_their_turn() {
         .join("..")
         .join("scripts")
         .join("parties");
-    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     for (name, step, turn) in [
@@ -892,9 +894,7 @@ fn tutorial_prepared_games_start_their_turn() {
         follow_to(&mut session, step);
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
-        if regenerate {
-            std::fs::copy(&auto, &path).expect("partie préparée écrite");
-        }
+        check_prepared(&auto, &path);
         let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
                 "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
@@ -911,6 +911,29 @@ fn tutorial_prepared_games_start_their_turn() {
     }
 }
 
+/// Issue #379 : une partie préparée ne garde rien de l'heure de sa génération, ni la date, ni
+/// l'identifiant de partie, ni le temps de jeu (non nul sur une machine lente).
+#[test]
+fn prepared_game_keeps_nothing_of_its_generation_time() {
+    let path = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties")
+        .join("tutoriel-tour-2.json");
+    let mut later = arcanum_persistance::load(&path).expect("partie préparée");
+    later.summary.saved_at = "2030-05-06T07:08:09+00:00".to_string();
+    later.game_id = Some(arcanum_persistance::GameId(
+        "tirée de l'horloge".to_string(),
+    ));
+    later.played_seconds = 42;
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    // Une copie : un autre test écrit la partie du dépôt pendant la régénération.
+    let copy = dir.path().join("copie.json");
+    std::fs::copy(&path, &copy).expect("copie");
+    let saved = arcanum_persistance::save(dir.path(), "later", &later).expect("sauvegarde");
+    check_prepared(&saved, &copy);
+}
+
 /// Issue #378 : `tutoriel-niveau-2`, le tutoriel suivi jusqu'au choix du niveau 2 (étape 2.16)
 /// puis enregistré. Régénérer avec `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test
 /// tutoriel`.
@@ -924,9 +947,7 @@ fn tutorial_prepared_game_offers_the_level_choice() {
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     follow_to(&mut session, "s2_16");
-    if std::env::var_os("ARCANUM_REGENERER_DOCS").is_some() {
-        save_as(&mut session, dir.path(), &path);
-    }
+    check_saved(&mut session, dir.path(), &path);
     let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
         panic!(
             "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
@@ -943,15 +964,15 @@ fn tutorial_prepared_game_offers_the_level_choice() {
     assert_eq!(prepared.view(), session.view(), "périmée : régénérer");
 }
 
-/// Enregistre la partie par la commande « Enregistrer » et la range sous `path`.
-fn save_as(session: &mut GameSession, saves: &std::path::Path, path: &std::path::Path) {
+/// Enregistre la partie par la commande « Enregistrer » et la compare à celle de `path`.
+fn check_saved(session: &mut GameSession, saves: &std::path::Path, path: &std::path::Path) {
     session.command(Command::Save);
     let saved = std::fs::read_dir(saves)
         .expect("dossier")
         .map(|entry| entry.expect("entrée").path())
         .find(|path| !path.ends_with("auto.json"))
         .expect("sauvegarde écrite");
-    std::fs::rename(&saved, path).expect("partie préparée écrite");
+    check_prepared(&saved, path);
 }
 
 /// C10 : l'écran se construit sur les actions filtrées : en 1.3, la fenêtre du mana n'offre que le
@@ -991,16 +1012,13 @@ fn explanation_prepared_games_follow_the_tutorial() {
         .join("..")
         .join("scripts")
         .join("parties");
-    let regenerate = std::env::var_os("ARCANUM_REGENERER_DOCS").is_some();
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
     follow_to(&mut session, "e1");
     session.command(Command::TutorialNext);
     let check = |session: &mut GameSession, name: &str, shown: &str| {
         let path = parties.join(format!("{name}.json"));
-        if regenerate {
-            save_as(session, dir.path(), &path);
-        }
+        check_saved(session, dir.path(), &path);
         let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
                 "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",

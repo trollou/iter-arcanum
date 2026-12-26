@@ -1,7 +1,7 @@
 {
   "version": 2,
   "summary": {
-    "saved_at": "2026-12-10T18:06:20+00:00",
+    "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "FirstReconnaissance",
     "heroes": [
       "Tovak"
@@ -61,13 +61,17 @@
               "cities": "Closed",
               "spells": "All",
               "blitz": "None",
-              "player_combat": false
+              "player_combat": false,
+              "team": false,
+              "cooperative_assault": false,
+              "interactions": false
             },
             "heroes": [
               "Tovak"
             ],
             "dummy_hero": "Random",
-            "player_names": []
+            "player_names": [],
+            "seats": []
           }
         }
       }
@@ -1834,7 +1838,7 @@
       }
     },
     {
-      "decision": 14,
+      "decision": 13,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -1864,7 +1868,7 @@
       }
     },
     {
-      "decision": 15,
+      "decision": 14,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -1894,7 +1898,7 @@
       }
     },
     {
-      "decision": 16,
+      "decision": 15,
       "event": {
         "UnitActivated": {
           "player": 0,
@@ -1915,7 +1919,7 @@
       }
     },
     {
-      "decision": 17,
+      "decision": 16,
       "event": {
         "EnemyBlocked": {
           "player": 0,
@@ -1927,7 +1931,7 @@
       }
     },
     {
-      "decision": 18,
+      "decision": 17,
       "event": {
         "CombatPhaseStarted": {
           "player": 0,
@@ -1936,7 +1940,7 @@
       }
     },
     {
-      "decision": 19,
+      "decision": 18,
       "event": {
         "AttackDeclared": {
           "player": 0,
@@ -1950,7 +1954,7 @@
       }
     },
     {
-      "decision": 20,
+      "decision": 18,
       "event": {
         "DieTaken": {
           "player": 0,
@@ -1962,7 +1966,7 @@
       }
     },
     {
-      "decision": 20,
+      "decision": 18,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -1999,7 +2003,7 @@
       }
     },
     {
-      "decision": 21,
+      "decision": 19,
       "event": {
         "EnemiesDefeated": {
           "player": 0,
@@ -2014,7 +2018,7 @@
       }
     },
     {
-      "decision": 21,
+      "decision": 19,
       "event": {
         "ReputationChanged": {
           "player": 0,
@@ -2023,7 +2027,7 @@
       }
     },
     {
-      "decision": 22,
+      "decision": 20,
       "event": {
         "CombatEnded": {
           "player": 0
@@ -2031,7 +2035,7 @@
       }
     },
     {
-      "decision": 23,
+      "decision": 21,
       "event": {
         "DieReturned": {
           "player": 0,
@@ -2041,7 +2045,7 @@
       }
     },
     {
-      "decision": 23,
+      "decision": 21,
       "event": {
         "TurnEnded": {
           "player": 0
@@ -2049,7 +2053,7 @@
       }
     },
     {
-      "decision": 23,
+      "decision": 21,
       "event": {
         "LevelGained": {
           "player": 0,
@@ -2058,7 +2062,7 @@
       }
     },
     {
-      "decision": 23,
+      "decision": 21,
       "event": {
         "SkillsRevealed": {
           "player": 0,
@@ -2070,7 +2074,7 @@
       }
     },
     {
-      "decision": 24,
+      "decision": 22,
       "event": {
         "SkillGained": {
           "player": 0,
@@ -2079,7 +2083,7 @@
       }
     },
     {
-      "decision": 24,
+      "decision": 22,
       "event": {
         "SkillToCommonOffer": {
           "skill": "MotivationTovak"
@@ -2087,7 +2091,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "OfferCardGained": {
           "player": 0,
@@ -2105,7 +2109,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "OfferCardDealt": {
           "offer": "AdvancedActions",
@@ -2121,7 +2125,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2135,7 +2139,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2149,7 +2153,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2163,7 +2167,7 @@
       }
     },
     {
-      "decision": 25,
+      "decision": 23,
       "event": {
         "TurnStarted": {
           "player": 0,
@@ -2172,7 +2176,7 @@
       }
     },
     {
-      "decision": 26,
+      "decision": 24,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -2199,7 +2203,7 @@
       }
     },
     {
-      "decision": 27,
+      "decision": 25,
       "event": {
         "Explored": {
           "player": 0,
@@ -2214,7 +2218,7 @@
       }
     },
     {
-      "decision": 27,
+      "decision": 25,
       "event": {
         "TileRevealed": {
           "tile": {
@@ -2230,7 +2234,7 @@
       }
     },
     {
-      "decision": 27,
+      "decision": 25,
       "event": {
         "DefenderPlaced": {
           "token": {
@@ -2245,7 +2249,7 @@
       }
     },
     {
-      "decision": 27,
+      "decision": 25,
       "event": {
         "FameGained": {
           "player": 0,
@@ -2254,7 +2258,7 @@
       }
     },
     {
-      "decision": 28,
+      "decision": 26,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -2281,7 +2285,7 @@
       }
     },
     {
-      "decision": 29,
+      "decision": 27,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -2308,7 +2312,7 @@
       }
     },
     {
-      "decision": 30,
+      "decision": 28,
       "event": {
         "CardPlayed": {
           "player": 0,
@@ -2335,7 +2339,7 @@
       }
     },
     {
-      "decision": 31,
+      "decision": 29,
       "event": {
         "HeroMoved": {
           "player": 0,
@@ -2352,7 +2356,7 @@
       }
     },
     {
-      "decision": 31,
+      "decision": 29,
       "event": {
         "HeroMoved": {
           "player": 0,
@@ -2369,7 +2373,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "TurnEnded": {
           "player": 0
@@ -2377,7 +2381,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "CrystalGained": {
           "player": 0,
@@ -2386,7 +2390,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2400,7 +2404,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2414,7 +2418,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2428,7 +2432,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "CardDrawn": {
           "player": 0,
@@ -2442,7 +2446,7 @@
       }
     },
     {
-      "decision": 32,
+      "decision": 30,
       "event": {
         "TurnStarted": {
           "player": 0,
@@ -2451,6 +2455,5 @@
       }
     }
   ],
-  "game_id": "3e0c31673b44bc3370fa98e55f9d2917",
   "explained": []
 }
