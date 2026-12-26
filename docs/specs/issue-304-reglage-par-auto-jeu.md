@@ -71,6 +71,10 @@ Mesuré ensuite sur des graines jamais vues, Conquête éclair à deux, places a
 
   En Première reconnaissance, où aucune cité n'est à prendre, il n'y a pas de gain : elle garde les poids de Normal.
 
+**Un second réglage ajoute peu.** Reparti des poids du premier (33 660 parties), il gagne 52 % ± 3 contre lui (Normal, 400 parties) ; Expert avec ses poids gagne 75 % ± 4 contre
+Difficile d'aujourd'hui, au lieu de 71 % sur les mêmes graines (150 parties). L'écart est dans l'erreur des séries. Une exécution d'environ 30 000 parties suffit donc ; une seconde ne se lance que si
+A1 est manqué. Une de ses parties a fini par une anomalie, dont la maquette n'a pas noté la graine : l'outil la note (C6), et l'anomalie devient une issue `Bug` si elle revient.
+
 ### Adversaire du réglage
 
 Deux façons d'essayer une variante ont été comparées : contre sa variante opposée (cinq machines), ou les deux contre un groupe d'adversaires, Normal et quatre caractères différents
