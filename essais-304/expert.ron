@@ -1,0 +1,55 @@
+// Spec #303 : la recherche du niveau Expert. Les poids sont ceux de Normal
+// (normal.ron), ou de la campagne (campagne.ron, spec #358).
+(
+    destinations: 2,
+    strategies: [
+        // Cités.
+        (destinations: 1, city_reward: 4.0, expected_wound: 0.5),
+        // Exploration.
+        (destinations: 1, exploration: 2.5),
+        // Audace.
+        (destinations: 1, expected_wound: 0.4),
+        // Recrutement.
+        (destinations: 1, recruitment: 3.0),
+    ],
+    rollouts: 48,
+    rollouts_per_turn: 144,
+    horizon: 3,
+    margin: 1.0,
+    weights: {
+        "frontier.cards": 0.1967,
+        "frontier.combat": -3.0066,
+        "frontier.tile": 0.7426,
+        "goals.cities": 0.4785,
+        "goals.city_reward": 8.3385,
+        "goals.combat": 0.8654,
+        "goals.deck_share": 0.5526,
+        "goals.exploration": 1.1059,
+        "goals.reach": 16.6472,
+        "goals.recruitment": 0.8676,
+        "goals.runner_up": 0.1501,
+        "goals.urgency": 0.4725,
+        "note.card_values.advanced_action": 4.2748,
+        "note.card_values.artifact": 3.5906,
+        "note.card_values.spell": 5.0369,
+        "note.cards": 0.6187,
+        "note.crystals": 0.4965,
+        "note.duel_opportunity": 0.8117,
+        "note.expected_wound": -1.1644,
+        "note.level_progress": 3.9944,
+        "note.opponents": -0.4428,
+        "note.reputation": 0.4772,
+        "note.round_reserve": 0.1092,
+        "note.skill": 0.6803,
+        "note.skill_value": 2.3441,
+        "note.units": 1.7335,
+        "note.wound_in_hand": -0.5538,
+    },
+    policy: (
+        horizon: None,
+        beam_width: 2,
+        combat_beam_width: 8,
+        max_nodes: 150,
+        noise: 0.0,
+    ),
+)

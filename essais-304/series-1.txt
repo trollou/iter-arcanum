@@ -7,5 +7,9 @@ T2-expert         blitz-conquest expert=essais-304/expert.ron,hard=essais-304/di
 T2-expert         blitz-conquest hard=essais-304/difficile.ron,expert=essais-304/expert.ron        52100..52174 177
 T3-expert         blitz-conquest expert=essais-304/expert.ron,hard                                 52100..52174 177
 T3-expert         blitz-conquest hard,expert=essais-304/expert.ron                                 52100..52174 177
-T4-normal         blitz-conquest normal=essais-304/normal.ron,normal                               52100..52299 13
-T4-normal         blitz-conquest normal,normal=essais-304/normal.ron                               52100..52299 13
+T4-normal         blitz-conquest normal=essais-304/normal-tous.ron,normal                               52100..52299 13
+T4-normal         blitz-conquest normal,normal=essais-304/normal-tous.ron                               52100..52299 13
+T5-normal-duel    blitz-conquest normal=essais-304/normal-duel.ron,normal                          52100..52199 13
+T5-normal-duel    blitz-conquest normal,normal=essais-304/normal-duel.ron                          52100..52199 13
+T6-normal-groupe  blitz-conquest normal=essais-304/normal-groupe.ron,normal                        52100..52199 13
+T6-normal-groupe  blitz-conquest normal,normal=essais-304/normal-groupe.ron                        52100..52199 13
