@@ -386,7 +386,7 @@ de la carte (les autres joueurs y restent nommés). Nouvelles clés (fr ; en à 
 - **Renaissance, Flux d'énergie** : unités cibles cochées dans le panneau du bas, niveaux comptés (C11, C26, actions légales).
 - **Appel aux armes** : avec `UnitFromOffer`, bouton « Utiliser » sur les unités de l'offre dans la fenêtre des offres, qui ouvre
   leurs capacités comme pour une unité possédée (C17) ; **Appel à la gloire** : bouton « Recruter (gratuit) », puis l'unité à
-  renvoyer s'il le faut (C18).
+  renvoyer s'il le faut (C18) ; la fenêtre Offres s'efface pendant ce choix et revient ensuite (issue #391).
 - **Méditation** : fenêtre avec les cartes tirées ou à choisir, deux boutons « Sur le deck », « Sous le deck », ordre par
   glisser ou flèches (C19, C20, `PlayerView` cartes en attente) ; mise en page : vérification à l'œil.
 - **Puits de mana** : choix du dé dans la Source, puis des deux options (C23, C24) ; dé gardé montré à côté de la Source avec

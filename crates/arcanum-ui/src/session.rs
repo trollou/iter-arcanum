@@ -955,8 +955,14 @@ impl GameSession {
         let view = self.view();
         let legal = self.legal_actions();
         // Spec #20, C18 : seulement à la demande ; chaque choix de carte a sa fenêtre.
-        self.offers_open
+        self.offers_shown()
             .then(|| offers_window_in(&view, &legal, &self.mode, catalog))
+    }
+
+    /// Issue #391 : ouverte, mais effacée le temps de choisir l'unité à renvoyer, dont elle
+    /// couvrirait la consigne et les boutons ; « Annuler » la rend.
+    fn offers_shown(&self) -> bool {
+        self.offers_open && !matches!(self.mode, ScreenMode::Disbanding(_))
     }
 
     /// Spec #369 : la fenêtre de choix d'une carte ouverte, s'il y en a une.

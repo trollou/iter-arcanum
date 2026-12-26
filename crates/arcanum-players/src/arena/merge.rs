@@ -37,11 +37,13 @@ struct Seat {
     cities_conquered: u32,
 }
 
-/// Le bilan, en Markdown, des lignes de résultats : par série et par joueur, victoires, Gloire,
-/// score et cités, avec l'erreur type de la moyenne. `expected` : les séries voulues, pour compter
-/// les parties manquantes. Une partie écrite deux fois ne compte qu'une fois.
-pub fn merge(lines: &[String], expected: &[Series]) -> String {
-    let mut games: BTreeMap<(String, String, Vec<String>, u64), Line> = BTreeMap::new();
+/// Une partie : série, scénario, joueurs et graine. Deux versions jouent les mêmes clés.
+type Key = (String, String, Vec<String>, u64);
+
+/// Les parties des lignes de résultats, et le nombre de lignes illisibles. Une partie écrite deux
+/// fois ne compte qu'une fois.
+fn read(lines: &[String]) -> (BTreeMap<Key, Line>, usize) {
+    let mut games = BTreeMap::new();
     let mut unreadable = 0;
     for text in lines.iter().filter(|line| !line.trim().is_empty()) {
         match serde_json::from_str::<Line>(text) {
@@ -60,6 +62,14 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
             Err(_) => unreadable += 1,
         }
     }
+    (games, unreadable)
+}
+
+/// Le bilan, en Markdown, des lignes de résultats : par série et par joueur, victoires, Gloire,
+/// score et cités, avec l'erreur type de la moyenne. `expected` : les séries voulues, pour compter
+/// les parties manquantes.
+pub fn merge(lines: &[String], expected: &[Series]) -> String {
+    let (games, unreadable) = read(lines);
     let mut players: BTreeMap<(&str, &str), Vec<Sample>> = BTreeMap::new();
     let mut played: BTreeMap<&str, u64> = BTreeMap::new();
     let mut anomalies: BTreeMap<&str, Vec<u64>> = BTreeMap::new();
@@ -69,10 +79,7 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
             anomalies.entry(series).or_default().push(line.seed);
             continue;
         }
-        let mut names: Vec<&str> = line.players.iter().map(String::as_str).collect();
-        names.sort_unstable();
-        names.dedup();
-        for name in names {
+        for name in line.names() {
             players
                 .entry((series, name))
                 .or_default()
@@ -117,6 +124,127 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
         text.push(format!("- {unreadable} unreadable line(s) left out"));
     }
     text.join("\n")
+}
+
+impl Line {
+    fn finished(&self) -> bool {
+        self.outcome == "Finished"
+    }
+
+    /// Les joueurs de la partie, une fois chacun.
+    fn names(&self) -> Vec<&str> {
+        let mut names: Vec<&str> = self.players.iter().map(String::as_str).collect();
+        names.sort_unstable();
+        names.dedup();
+        names
+    }
+}
+
+/// Une mesure d'une partie pour un joueur, et si elle se lit en pourcentage.
+type Measure = (&'static str, bool, fn(&Sample) -> Option<f64>);
+
+const MEASURES: [Measure; 4] = [
+    ("Fame", false, |sample| Some(sample.fame)),
+    ("Score", false, |sample| sample.score),
+    ("Wins", true, |sample| sample.won),
+    ("Took a city", true, |sample| {
+        Some(f64::from(u8::from(sample.city)))
+    }),
+];
+
+/// Issue #398 : la comparaison, en Markdown, de deux versions de l'ordinateur sur les mêmes parties,
+/// finies des deux côtés. L'écart est la moyenne des différences partie par partie, avec son erreur
+/// type.
+pub fn compare(before: &[String], after: &[String]) -> String {
+    let (before, unreadable) = read(before);
+    let (after, _) = read(after);
+    let mut pairs: BTreeMap<(&str, &str), Vec<(Sample, Sample)>> = BTreeMap::new();
+    // Parties finies sans homologue : avant seulement, après seulement.
+    let mut alone: BTreeMap<&str, (u64, u64)> = BTreeMap::new();
+    let mut anomalies: BTreeMap<&str, Vec<u64>> = BTreeMap::new();
+    for (key, old) in &before {
+        if !old.finished() {
+            anomalies.entry(&key.0).or_default().push(old.seed);
+        } else if !after.get(key).is_some_and(Line::finished) {
+            alone.entry(&key.0).or_default().0 += 1;
+        }
+    }
+    for (key, new) in after.iter().filter(|(_, line)| line.finished()) {
+        let Some(old) = before.get(key).filter(|line| line.finished()) else {
+            alone.entry(&key.0).or_default().1 += 1;
+            continue;
+        };
+        for name in new.names() {
+            pairs
+                .entry((&key.0, name))
+                .or_default()
+                .push((Sample::of(old, name), Sample::of(new, name)));
+        }
+    }
+    let mut text = vec![
+        "Before → after on the same games (gap: after − before, game by game)".to_string(),
+        String::new(),
+        "| Series | Player | Measure | Games | Before | After | Gap |".to_string(),
+        "|---|---|---|---|---|---|---|".to_string(),
+    ];
+    for ((series, player), samples) in &pairs {
+        for (name, percent, value) in MEASURES {
+            let values: Vec<(f64, f64)> = samples
+                .iter()
+                .filter_map(|(old, new)| Some((value(old)?, value(new)?)))
+                .collect();
+            if values.is_empty() {
+                continue;
+            }
+            let n = values.len() as f64;
+            let before = values.iter().map(|pair| pair.0).sum::<f64>() / n;
+            let after = values.iter().map(|pair| pair.1).sum::<f64>() / n;
+            let gaps: Vec<f64> = values.iter().map(|(old, new)| new - old).collect();
+            let (before, after, gap) = if percent {
+                (
+                    format!("{:.0} %", 100.0 * before),
+                    format!("{:.0} %", 100.0 * after),
+                    gap(&gaps, 100.0, 0) + " pts",
+                )
+            } else {
+                (
+                    format!("{before:.1}"),
+                    format!("{after:.1}"),
+                    gap(&gaps, 1.0, 1),
+                )
+            };
+            text.push(format!(
+                "| {series} | {player} | {name} | {} | {before} | {after} | {gap} |",
+                values.len()
+            ));
+        }
+    }
+    text.push(String::new());
+    for (series, (old, new)) in alone {
+        text.push(format!(
+            "- {series}: {old} game(s) only before, {new} only after"
+        ));
+    }
+    for (series, seeds) in anomalies {
+        text.push(format!(
+            "- {series}: {} anomalies before, seeds {seeds:?}",
+            seeds.len()
+        ));
+    }
+    if unreadable > 0 {
+        text.push(format!("- {unreadable} unreadable line(s) left out before"));
+    }
+    text.join("\n")
+}
+
+/// L'écart moyen, signé, et son erreur type ; sans erreur pour une seule partie.
+fn gap(gaps: &[f64], scale: f64, decimals: usize) -> String {
+    let (mean, error) = mean_error(gaps);
+    let mean = format!("{:+.decimals$}", scale * mean);
+    match error {
+        Some(error) => format!("{mean} ± {:.decimals$}", scale * error),
+        None => mean,
+    }
 }
 
 /// Ce qu'une partie dit d'un joueur : une seule observation, car ses sièges n'y sont pas
@@ -182,15 +310,22 @@ fn rate(wins: &[f64]) -> String {
     format!("{:.0} % ± {:.0}", 100.0 * rate, 100.0 * error)
 }
 /// La moyenne et son erreur type (écart type d'échantillon), sans erreur pour une seule valeur.
+fn mean_error(values: &[f64]) -> (f64, Option<f64>) {
+    let n = values.len() as f64;
+    let mean = values.iter().sum::<f64>() / n;
+    let error = (values.len() > 1).then(|| {
+        let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0);
+        (variance / n).sqrt()
+    });
+    (mean, error)
+}
+
 fn mean(values: &[f64]) -> String {
     if values.is_empty() {
         return "—".to_string();
     }
-    let n = values.len() as f64;
-    let mean = values.iter().sum::<f64>() / n;
-    if values.len() < 2 {
-        return format!("{mean:.1}");
+    match mean_error(values) {
+        (mean, Some(error)) => format!("{mean:.1} ± {error:.1}"),
+        (mean, None) => format!("{mean:.1}"),
     }
-    let variance = values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / (n - 1.0);
-    format!("{mean:.1} ± {:.1}", (variance / n).sqrt())
 }

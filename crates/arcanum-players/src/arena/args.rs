@@ -24,6 +24,8 @@ pub enum Command {
     /// Issue #371 : réunit les résultats de plusieurs lots.
     Merge {
         files: Vec<PathBuf>,
+        /// Issue #398 : les résultats de la version de référence, à comparer à ceux de `files`.
+        before: Vec<PathBuf>,
         series: Option<PathBuf>,
         /// Les séries attendues sont jouées avec `--interactions`.
         interactions: bool,
@@ -39,6 +41,8 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --batch <i/n>            with --series: only play batch i of n, batches of similar duration
   --merge <file>           sum up this results file; repeatable; with --series: count missing games
                            (add --interactions if the series were played with it)
+  --before <file>          with --merge: results of a reference version on the same games, to
+                           compare them game by game; repeatable
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
   --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
@@ -67,6 +71,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut interactions = false;
     let mut params: Vec<&str> = Vec::new();
     let mut merge: Vec<PathBuf> = Vec::new();
+    let mut before: Vec<PathBuf> = Vec::new();
     let mut iter = args.iter();
     while let Some(arg) = iter.next() {
         match arg.as_str() {
@@ -75,6 +80,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--interactions" => interactions = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
             "--merge" => merge.push(iter.next().ok_or("--merge needs a value.")?.into()),
+            "--before" => before.push(iter.next().ok_or("--before needs a value.")?.into()),
             name if VALUED.contains(&name) => {
                 let value = iter
                     .next()
@@ -97,8 +103,12 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         return Ok(Command::Merge {
             interactions,
             files: merge,
+            before,
             series: values.get("--series").map(PathBuf::from),
         });
+    }
+    if !before.is_empty() {
+        return Err("--before only goes with --merge.".to_string());
     }
     let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
     let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
@@ -684,6 +694,14 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // Issue #398 : les résultats de la version de référence, à part.
+        match parse(&args("--merge a --before b --before c")) {
+            Ok(Command::Merge { files, before, .. }) => {
+                assert_eq!(files, [PathBuf::from("a")]);
+                assert_eq!(before, [PathBuf::from("b"), PathBuf::from("c")]);
+            }
+            other => panic!("{other:?}"),
+        }
         // Les parties attendues sont celles jouées avec `--interactions`.
         assert!(matches!(
             parse(&args("--merge a --interactions")),
@@ -703,6 +721,10 @@ mod tests {
                 "--scenario",
             ),
             ("--merge a --batch 9/2".to_string(), "--batch"),
+            (
+                "--scenario solo-conquest --seats hard --before b".to_string(),
+                "--before",
+            ),
             ("--merge a --params 1=x.ron".to_string(), "--params"),
             (format!("--series {file} --batch 3/2"), "--batch"),
             (format!("--series {file} --batch 0/2"), "--batch"),
