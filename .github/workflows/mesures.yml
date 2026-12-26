@@ -64,8 +64,8 @@ jobs:
       - name: Régler
         if: startsWith(inputs.series, 'reglage')
         run: |
-          mode=duel; if [ "${{ matrix.lot }}" -gt 5 ]; then mode=groupe; fi
-          target/release/reglage --minutes "${SERIES#reglage }" --seed "${{ matrix.lot }}" --mode "$mode" --out "lot-${{ matrix.lot }}.json"
+          mode=duel; if [ "${{ matrix.lot }}" -gt 4 ]; then mode=groupe; fi
+          target/release/reglage --minutes "${SERIES#reglage }" --seed "2${{ matrix.lot }}" --from essais-304/tous.json --mode "$mode" --out "lot-${{ matrix.lot }}.json"
           echo "POIDS $mode $(cat "lot-${{ matrix.lot }}.json")"
       - if: inputs.reference != ''
         run: cargo build --release -p arcanum-players --bin arena --manifest-path reference/Cargo.toml --target-dir target-reference

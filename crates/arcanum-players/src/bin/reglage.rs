@@ -1,6 +1,6 @@
 //! Maquette #304 : réglage des poids par auto-jeu (SPSA) en Conquête éclair à deux.
 //! `cargo run --release -p arcanum-players --bin reglage -- --minutes 60 --seed 1 --mode duel|groupe
-//!  [--out reglage-1.ron] [--threads 4] [--planner rapide|normal]`
+//!  [--out reglage-1.ron] [--threads 4] [--planner rapide|normal] [--from poids.json]`
 //! Puis `reglage --moyenne a.json b.json…` : la moyenne des poids de plusieurs réglages, en RON.
 
 use std::collections::BTreeMap;
@@ -136,8 +136,17 @@ fn main() {
     let gain: f64 = option("--gain", "0.02").parse().expect("pas");
     let duel = option("--mode", "duel") == "duel";
     let out = option("--out", "reglage.json");
-    let base = normal(option("--planner", "rapide") == "rapide");
+    let mut base = normal(option("--planner", "rapide") == "rapide");
     let pool = pool(&base);
+    // `--from poids.json` : repart de ces poids ; le groupe d'adversaires reste celui de Normal.
+    let from = option("--from", "");
+    if !from.is_empty() {
+        let text = std::fs::read_to_string(from).expect("lisible");
+        let weights: BTreeMap<String, f64> = serde_json::from_str(&text).expect("JSON");
+        for (name, value) in weights {
+            *base.weight_mut(&name).expect("poids connu") = value;
+        }
+    }
     let mut rng = ChaCha8Rng::seed_from_u64(seed);
     let mut x = vec![0.0f64; TUNED.len()];
     let mut average = vec![0.0f64; TUNED.len()];
