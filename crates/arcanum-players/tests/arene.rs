@@ -638,6 +638,13 @@ const SHORT_SERIES: [(ScenarioId, usize); 10] = [
     (ScenarioId::FullCooperation, 2),
 ];
 
+/// Limite de temps d'une série, sans objet sous `cargo llvm-cov` : le code instrumenté est deux
+/// fois plus lent et la mesure de couverture s'arrêterait là (issue #383).
+fn assert_in_time(start: Instant, limit: Duration) {
+    let elapsed = start.elapsed();
+    assert!(cfg!(coverage) || elapsed < limit, "{elapsed:?}");
+}
+
 #[test]
 fn short_series_has_no_anomaly() {
     let threads = std::thread::available_parallelism().map_or(1, |n| n.get());
@@ -660,11 +667,7 @@ fn short_series_has_no_anomaly() {
             report.anomalies
         );
     }
-    assert!(
-        start.elapsed() < Duration::from_secs(10),
-        "{:?}",
-        start.elapsed()
-    );
+    assert_in_time(start, Duration::from_secs(10));
 }
 
 // Spec #299, C13 : le JSON du rapport, une ligne, aux clés fixées (lues par #304).
@@ -1244,11 +1247,7 @@ fn heuristic_short_series_has_no_anomaly() {
             "{level:?} : partie finie"
         );
     }
-    assert!(
-        start.elapsed() < Duration::from_secs(30),
-        "{:?}",
-        start.elapsed()
-    );
+    assert_in_time(start, Duration::from_secs(30));
 }
 
 // Spec #201, C28 — Tous les scénarios à tous les sièges : un siège Normal parmi des sièges

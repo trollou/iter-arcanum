@@ -55,6 +55,9 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses).
 
 Consignes d'écriture :
 
+- **Situation de départ** (« Étant donné … ») : elle peut arriver en jeu. Le cas cite la règle, la spec ou le test qui le montre ; s'il
+  n'y en a pas, le fil de rédaction le vérifie dans le code avant la validation. Exemple à ne pas refaire : un assaut de nuit contre une
+  cité aux défenseurs encore face cachée, alors qu'ils sont retournés dès qu'un héros est à côté (spec 062, C7 ; issue #397).
 - **« Comme aujourd'hui », « inchangé »** : vérifié dans le code, avec le test ou la spec qui le prouve.
 - **Exemple chiffré** : repris du contenu avec son identifiant (`crates/arcanum-core/content/*.ron`, `docs/reference/bac-a-sable.md`), jamais inventé.
 - **Carte, unité ou effet cité** : jouable dans la situation décrite (phase, combat ou non, Jour ou Nuit, mana) et possible pour ce héros
@@ -152,6 +155,7 @@ plan (`plans/_gabarit.md`), créé au besoin. Un avenant corrige le texte en pla
 Contrôles du fil de rédaction ; retirer cette section une fois faits.
 
 - [ ] Après la dernière décision, tous les cas, limites et invariants relus ; ceux qu'elle contredit sont corrigés et cités (issue #319).
+- [ ] Chaque cas part d'une situation qui peut arriver en jeu, montrée par une règle, une spec, un test ou le code.
 - [ ] Chaque point d'Interface a son cas, son champ de vue et ses clés.
 - [ ] Chaque libellé, exemple et « comme aujourd'hui » vérifié dans les fichiers de `main`.
 - [ ] Tests existants modifiés et interactions recherchés dans le code, pas de mémoire.

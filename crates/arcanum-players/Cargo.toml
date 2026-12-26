@@ -24,3 +24,7 @@ path = "src/bin/arena.rs"
 [[bin]]
 name = "oracle"
 path = "src/bin/oracle.rs"
+
+# Issue #383 : `cargo llvm-cov` définit `cfg(coverage)`, que les tests de temps de l'arène consultent.
+[lints.rust]
+unexpected_cfgs = { level = "warn", check-cfg = ["cfg(coverage)"] }

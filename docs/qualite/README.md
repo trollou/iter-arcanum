@@ -14,6 +14,8 @@
 - **Fin de milestone** (ou d'Epic), en plus : `scripts/qualite.sh --couverture --enregistrer`. La couverture rejoue tous
   les tests instrumentés (4 à 5 minutes, plus d'1 Go de compilation, libéré à la fin) : trop long pour
   chaque spec. Sans `--couverture`, `--enregistrer` garde la couverture de la référence.
+  Le code instrumenté est plus lent : un test qui mesure un temps se passe de sa limite quand `cfg(coverage)` est
+  défini (ses autres vérifications restent ; `assert_in_time`, `crates/arcanum-players/tests/arene.rs`).
 
 Le détail (fichiers trop longs, fonctions trop longues ou complexes, clones du code de production)
 est écrit dans `target/qualite/details.txt` ; seules les mesures s'affichent.
