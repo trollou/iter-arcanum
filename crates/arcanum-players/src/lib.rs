@@ -49,10 +49,13 @@ pub fn search_player(
     threads: usize,
 ) -> Box<dyn Player + Send> {
     match AiParams::embedded(AiLevel::Normal) {
-        Some(normal) => Box::new(
+        Some(mut normal) => Box::new({
+            for (name, &value) in &params.weights {
+                *normal.weight_mut(name).expect("poids connu") = value;
+            }
             SearchPlayer::new(mix(seat.seed, resume_point), normal, params, threads)
-                .with_campaign(Campaign::embedded()),
-        ),
+                .with_campaign(Campaign::embedded())
+        }),
         None => Box::new(RandomPlayer::new(mix(seat.seed, resume_point))),
     }
 }

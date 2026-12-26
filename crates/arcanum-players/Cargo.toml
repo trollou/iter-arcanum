@@ -20,6 +20,11 @@ thiserror.workspace = true
 name = "arena"
 path = "src/bin/arena.rs"
 
+# Maquette #304.
+[[bin]]
+name = "reglage"
+path = "src/bin/reglage.rs"
+
 # Issue #333 : les oracles du diagnostic des ordinateurs.
 [[bin]]
 name = "oracle"

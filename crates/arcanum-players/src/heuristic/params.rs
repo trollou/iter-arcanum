@@ -305,7 +305,7 @@ impl AiParams {
     }
 
     /// Spec #358 : le poids simple de ce nom ; `None` s'il n'existe pas.
-    pub(crate) fn weight_mut(&mut self, name: &str) -> Option<&mut f64> {
+    pub fn weight_mut(&mut self, name: &str) -> Option<&mut f64> {
         self.named_weights()
             .into_iter()
             .find_map(|(known, weight)| (known == name).then_some(weight))

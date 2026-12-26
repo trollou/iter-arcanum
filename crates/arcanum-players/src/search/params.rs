@@ -24,6 +24,9 @@ pub struct SearchParams {
     pub horizon: u32,
     /// Une suite ne remplace celle de Normal que si elle la dépasse de tant d'erreurs types.
     pub margin: f64,
+    /// Maquette #304 : poids de Normal remplacés, ceux d'un réglage.
+    #[serde(default)]
+    pub weights: std::collections::BTreeMap<String, f64>,
     /// Le planificateur des joueurs simulés.
     pub policy: PlannerParams,
 }

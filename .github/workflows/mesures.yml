@@ -59,10 +59,18 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
           toolchain: stable
-      - run: cargo build --release -p arcanum-players --bin arena
+      - run: cargo build --release -p arcanum-players --bin arena --bin reglage
+      # Maquette #304 : series = « reglage <minutes> » lance le réglage au lieu des parties.
+      - name: Régler
+        if: startsWith(inputs.series, 'reglage')
+        run: |
+          mode=duel; if [ "${{ matrix.lot }}" -gt 5 ]; then mode=groupe; fi
+          target/release/reglage --minutes "${SERIES#reglage }" --seed "${{ matrix.lot }}" --mode "$mode" --out "lot-${{ matrix.lot }}.json"
+          echo "POIDS $mode $(cat "lot-${{ matrix.lot }}.json")"
       - if: inputs.reference != ''
         run: cargo build --release -p arcanum-players --bin arena --manifest-path reference/Cargo.toml --target-dir target-reference
       - name: Jouer le lot
+        if: "!startsWith(inputs.series, 'reglage')"
         timeout-minutes: 330
         # La référence d'abord : elle lit le fichier de séries et les paramètres de la version
         # mesurée, et échoue tout de suite (code 2) si elle ne le peut pas. Ses anomalies (code 1)
@@ -89,7 +97,7 @@ jobs:
   bilan:
     name: Bilan
     needs: lot
-    if: always()
+    if: always() && !startsWith(inputs.series, 'reglage')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
