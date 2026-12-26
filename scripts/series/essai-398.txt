@@ -1,3 +1,0 @@
-# Essai temporaire (issue #398)
-duel blitz-conquest hard,normal 1..4 40
-solo solo-conquest normal 1..12 9
