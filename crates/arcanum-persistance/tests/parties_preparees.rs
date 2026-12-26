@@ -913,6 +913,16 @@ fn dummy_skill() -> Vec<Event> {
     )
 }
 
+/// Issue #378 : `dummy_skill`, le fantôme a annoncé la fin de la manche, les Rôdeurs défiés.
+fn last_turn_combat() -> Vec<Event> {
+    let mut events = dummy_skill();
+    events.push(Event::DummyAnnouncedEndOfRound);
+    then_played(
+        events,
+        &[Action::Challenge { enemy: ORCS_2 }, Action::StartCombat],
+    )
+}
+
 /// Issue #92 : `dummy_skill` jouée jusqu'à la fenêtre du niveau 2 (spec #20) : une compétence de
 /// Goldyx déjà dans l'offre commune, les Rôdeurs vaincus (+2 gloire), Célérité jouée de côté et
 /// fin du tour lancée.
@@ -4254,6 +4264,18 @@ fn prepared() -> Vec<Prepared> {
                 assert!(state.common_skills().is_empty());
                 let legal = legal_actions(state, SOLO);
                 assert!(legal.contains(&Action::Challenge { enemy: ORCS_2 }));
+            },
+        },
+        Prepared {
+            // Issue #378 : `fantome-competence`, le fantôme ayant annoncé la fin de la manche, les
+            // Rôdeurs défiés : le bandeau du dernier tour (spec #369) pendant un combat.
+            name: "dernier-tour-combat",
+            rngs: None,
+            events: last_turn_combat(),
+            check: |runner| {
+                let state = runner.state();
+                assert!(view(state, SOLO).dummy.is_some_and(|dummy| dummy.announced));
+                assert!(state.combat(SOLO).is_some());
             },
         },
         Prepared {

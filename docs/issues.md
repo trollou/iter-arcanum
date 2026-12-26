@@ -158,9 +158,9 @@ laissée `à trancher`), sauf si plusieurs se regroupent naturellement (même co
    contient `Closes #<n°>`.
 3. Si la correction change le comportement du jeu au-delà d'une spec : mettre la spec à jour dans la même PR, ou marquer
    l'issue « blocked by » l'issue de la spec à venir.
-4. **Relecture** (Mathieu, 2026-12-25) : dès que la PR est prête et change du code, un fil neuf la relit avec le skill
-   `relecture` (`.claude/skills/relecture/SKILL.md`). Le fil de l'issue corrige ses constats et ajoute à la PR la ligne
-   `Relecture : <n> points, <n> corrigés`. Pas de fusion avant.
+4. **Relecture** (Mathieu, 2026-12-25) : dès que la PR est prête et change du code, un sous-agent du fil de l'issue la relit
+   avec le skill `relecture` (`.claude/skills/relecture/SKILL.md` ; consigne fixe, Mathieu, 2026-12-26). Le fil corrige ses
+   constats et copie le rapport dans la PR, avec la suite donnée à chacun. Pas de fusion avant.
 5. **Fusion** : sans question ouverte (solution donnée par l'issue, aucun choix de règle), le fil fusionne lui-même, en squash,
    une fois la relecture faite et la CI verte (une PR de doc seule n'a ni l'une ni l'autre). Sinon Mathieu fusionne.
 6. **Fermeture** : par la PR (`Closes`), ou à la main avec le motif (`completed`, `not planned`, `duplicate`) et une ligne qui

@@ -1,7 +1,7 @@
 {
   "version": 2,
   "summary": {
-    "saved_at": "2026-12-16T06:16:47+00:00",
+    "saved_at": "2026-01-01T00:00:00+00:00",
     "scenario": "FirstReconnaissance",
     "heroes": [
       "Tovak"
@@ -63,13 +63,15 @@
               "blitz": "None",
               "player_combat": false,
               "team": false,
-              "cooperative_assault": false
+              "cooperative_assault": false,
+              "interactions": false
             },
             "heroes": [
               "Tovak"
             ],
             "dummy_hero": "Random",
-            "player_names": []
+            "player_names": [],
+            "seats": []
           }
         }
       }
@@ -2174,6 +2176,5 @@
       }
     }
   ],
-  "game_id": "e5dca9d6a7cfbc7cdb7da1b35249fb78",
   "tutorial": 26
 }
