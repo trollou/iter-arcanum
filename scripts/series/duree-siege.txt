@@ -1,0 +1,5 @@
+# Essai de la spec #358 (branche jamais fusionnée) : siège de deux manches en Coopération éclair (graines de
+# A2), de trois en Coopération totale (jamais mesurée jusqu'ici).
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+eclair-siege-2 blitz-cooperation hard,hard 20000..20299 75
+totale-siege-3 full-cooperation  hard,hard 20000..20199 200

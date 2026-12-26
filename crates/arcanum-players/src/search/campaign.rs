@@ -13,6 +13,11 @@ const CAMPAIGN: &str = include_str!("../../content/ai/campagne.ron");
 /// Le siège dure les dernières manches d'un scénario en équipe (MKUE p. 20).
 const SIEGE_ROUNDS: u32 = 3;
 
+/// Essai (branche jamais fusionnée) : deux manches de siège en Coopération éclair, trois en totale.
+fn siege_rounds(rounds: u8) -> u32 {
+    if rounds <= 4 { 2 } else { SIEGE_ROUNDS }
+}
+
 /// Les poids qu'appelle une manche.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
@@ -33,7 +38,9 @@ impl Phase {
         let alone = view.opponents.is_empty() || scenario.team();
         if !alone || scenario.cities() == CityRule::Closed {
             Phase::Normal
-        } else if scenario.team() && view.round + SIEGE_ROUNDS > u32::from(scenario.rounds()) {
+        } else if scenario.team()
+            && view.round + siege_rounds(scenario.rounds()) > u32::from(scenario.rounds())
+        {
             Phase::Siege
         } else {
             Phase::Growth
