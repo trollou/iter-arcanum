@@ -432,11 +432,12 @@ mod tests {
     // simulés et le juge. Comme un joueur dont ce seraient les poids de Normal.
     #[test]
     fn whole_search_uses_campaign_weights() {
-        let state = ready_to_play(Scenario::solo_conquest());
+        // Seul dans un scénario d'équipe : la phase ne regarde que le scénario (D4).
+        let state = ready_to_play(Scenario::blitz_cooperation());
         let simulator = Simulator::new(&state).expect("une décision");
         let root = simulator.root();
         let mut view = root.view();
-        view.round = 5;
+        view.round = 3;
         let mut normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
         normal.planner.beam_width = 2;
         normal.planner.max_nodes = 40;

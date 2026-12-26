@@ -126,31 +126,24 @@ fn invalid_campaign_weights_are_refused() {
 
 // --- Manches et scénarios ---
 
-// C2, C3 — MKUE p. 19 et 20 : croissance, puis siège dans les trois dernières manches. L3 : trois
-// manches ou moins, siège dès la première.
+// C2, D4 — MKUE p. 19 : seul, la croissance dure toute la partie.
+#[test]
+fn solo_conquest_never_sieges() {
+    assert_eq!(phases(Scenario::solo_conquest(), 1), [Phase::Growth; 6]);
+}
+
+// C3 — MKUE p. 20 : en équipe, croissance, puis siège dans les trois dernières manches.
 #[test]
 fn siege_weights_start_three_rounds_from_the_end() {
     use Phase::{Growth, Siege};
     assert_eq!(
-        phases(Scenario::solo_conquest(), 1),
-        [Growth, Growth, Growth, Siege, Siege, Siege]
-    );
-    assert_eq!(
         phases(Scenario::blitz_cooperation(), 2),
         [Growth, Siege, Siege, Siege]
     );
-    // À plusieurs, la Première reconnaissance n'a que trois manches ; ici avec des cités ouvertes, seul.
-    let mut short = opening_view(Scenario::solo_conquest(), 1);
-    let cities = short.scenario.expect("un scénario").cities();
-    short.scenario = Some(
-        Scenario::first_reconnaissance()
-            .for_players(2)
-            .with_cities(cities),
+    assert_eq!(
+        phases(Scenario::full_cooperation(), 2),
+        [Growth, Growth, Growth, Siege, Siege, Siege]
     );
-    let rounds = short.scenario.expect("un scénario").rounds();
-    assert!(rounds <= 3, "{rounds} manches");
-    short.round = 1;
-    assert_eq!(Phase::of(&short), Siege);
 }
 
 // C4 — Des adversaires, ou aucune cité à prendre : les poids de Normal à toutes les manches.
@@ -180,16 +173,17 @@ fn follower() -> SearchParams {
     params
 }
 
-// C2, L2 — Le joueur prend les poids de la manche à chaque recherche ; un joueur neuf (partie
+// C3, L2 — Le joueur prend les poids de la manche à chaque recherche ; un joueur neuf (partie
 // rechargée) aussi, d'après sa seule vue.
 #[test]
 fn search_player_follows_the_campaign() {
     let campaign = Campaign::embedded();
     let new = || SearchPlayer::new(5, normal(), follower(), 1).with_campaign(Campaign::embedded());
-    let state = opening(Scenario::solo_conquest(), 1);
-    let legal = legal_actions(&state, PlayerId::SOLO);
+    let state = opening(Scenario::blitz_cooperation(), 2);
+    let seat = pending_decision(&state).expect("une décision").player;
+    let legal = legal_actions(&state, seat);
     let weights = |player: &mut SearchPlayer, round: u32| {
-        let mut view = view(&state, PlayerId::SOLO);
+        let mut view = view(&state, seat);
         view.round = round;
         let simulator = Simulator::new(&state).expect("une décision");
         player.request_with_simulator(&view, &legal, simulator);
@@ -198,9 +192,9 @@ fn search_player_follows_the_campaign() {
     let growth = campaign.weights(&normal(), Phase::Growth);
     assert_ne!(growth, normal());
     let mut player = new();
-    assert_eq!(weights(&mut player, 3), growth);
-    assert_eq!(weights(&mut player, 4), siege());
-    assert_eq!(weights(&mut new(), 5), siege());
+    assert_eq!(weights(&mut player, 1), growth);
+    assert_eq!(weights(&mut player, 2), siege());
+    assert_eq!(weights(&mut new(), 3), siege());
     let mut plain = SearchPlayer::new(5, normal(), follower(), 1);
     assert_eq!(weights(&mut plain, 4), normal());
 }
