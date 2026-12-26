@@ -156,7 +156,11 @@ fn main() {
                 .map(|_| if rng.random::<bool>() { 1.0 } else { -1.0 })
                 .collect();
             let side = |sign: f64| {
-                let moved: Vec<f64> = x.iter().zip(&delta).map(|(x, d)| x + sign * C * d).collect();
+                let moved: Vec<f64> = x
+                    .iter()
+                    .zip(&delta)
+                    .map(|(x, d)| x + sign * C * d)
+                    .collect();
                 at(&base, &moved)
             };
             let (plus, minus) = (side(1.0), side(-1.0));
@@ -189,7 +193,9 @@ fn main() {
                 };
                 let score = |seat: usize| game.seats[seat].score.unwrap_or(0) as f64;
                 let gap = score(0) - score(1);
-                0.5 * gap.partial_cmp(&0.0).map_or(0.0, |order| f64::from(order as i8))
+                0.5 * gap
+                    .partial_cmp(&0.0)
+                    .map_or(0.0, |order| f64::from(order as i8))
                     + 0.5 * (gap / 25.0).tanh()
             })
             .collect();
