@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, CityRule, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView,
-    PlayerView, Scenario, Skill, SkillState, TurnFact, routes_avoiding,
+    CardId, CityRule, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView, PlayerId,
+    PlayerView, Scenario, Site, Skill, SkillState, TurnFact, routes_ending_in,
 };
 
 use super::fight::OutlookMemo;
@@ -43,14 +43,15 @@ pub(super) struct ChoiceMemo {
 }
 
 /// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
-/// pas ; les trajets ne dépendent que de la case de la figurine, des ennemis errants et des
-/// règles de déplacement en cours. Le plateau est gardé et comparé par prudence.
+/// pas ; les trajets ne dépendent que de la case de la figurine, des ennemis errants, des sites
+/// conquis et des règles de déplacement en cours. Le plateau est gardé et comparé par prudence.
 #[derive(Default)]
 pub(super) struct TravelMemo(RefCell<Vec<TravelEntry>>);
 
 struct TravelEntry {
     figure: Hex,
     rampaging: Vec<Hex>,
+    conquered: Vec<Hex>,
     rules: MoveRules,
     map: Map,
     travel: Travel,
@@ -66,9 +67,11 @@ pub(super) struct Travel {
 impl TravelMemo {
     pub(super) fn travel(&self, view: &PlayerView, figure: Hex) -> Travel {
         let rampaging = rampaging(view);
+        let conquered = passable_sites(view);
         let known = self.0.borrow().iter().find_map(|entry| {
             (entry.figure == figure
                 && entry.rampaging == rampaging
+                && entry.conquered == conquered
                 && entry.rules == view.move_rules
                 && entry.map == view.map)
                 .then(|| entry.travel.clone())
@@ -76,7 +79,7 @@ impl TravelMemo {
         if let Some(travel) = known {
             return travel;
         }
-        let costs = travel_costs(view, figure, &rampaging);
+        let costs = travel_costs(view, figure, &rampaging, &conquered);
         let travel = Travel {
             explore: exploration_cost(view, &costs),
             costs: Rc::new(costs),
@@ -84,6 +87,7 @@ impl TravelMemo {
         self.0.borrow_mut().push(TravelEntry {
             figure,
             rampaging,
+            conquered,
             rules: view.move_rules.clone(),
             map: view.map.clone(),
             travel: travel.clone(),
@@ -253,15 +257,48 @@ fn round_reserve(view: &PlayerView) -> f64 {
 }
 
 /// Le coût du trajet le moins cher vers chaque case atteignable, la case de la figurine comprise
-/// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030).
-fn travel_costs(view: &PlayerView, figure: Hex, rampaging: &[Hex]) -> Vec<(Hex, u32)> {
+/// (coût 0) : les trajets de l'écran (spec 017), qui évitent les ennemis errants (spec 030) et
+/// passent par les sites conquis.
+fn travel_costs(
+    view: &PlayerView,
+    figure: Hex,
+    rampaging: &[Hex],
+    conquered: &[Hex],
+) -> Vec<(Hex, u32)> {
+    let routes = routes_ending_in(
+        &view.map,
+        figure,
+        &view.move_rules,
+        rampaging,
+        &[],
+        conquered,
+    );
     std::iter::once((figure, 0))
-        .chain(
-            routes_avoiding(&view.map, figure, &view.move_rules, rampaging)
-                .into_iter()
-                .map(|route| (route.to, route.cost)),
-        )
+        .chain(routes.into_iter().map(|route| (route.to, route.cost)))
         .collect()
+}
+
+/// Issue #388 : les forteresses, tours de mage et cités conquises, cases ordinaires de leur terrain,
+/// sans la forteresse d'un adversaire, où entrer est un assaut (spec #191).
+fn passable_sites(view: &PlayerView) -> Vec<Hex> {
+    let team = view.scenario.is_some_and(|scenario| scenario.team());
+    let opponents_keep = |hex: Hex, owner: PlayerId| {
+        !team
+            && owner != view.player
+            && view.map.space(hex).and_then(|space| space.feature)
+                == Some(Feature::Site(Site::Keep))
+    };
+    let shielded = view
+        .shields
+        .iter()
+        .filter(|&(&hex, &owner)| !opponents_keep(hex, owner))
+        .map(|(&hex, _)| hex);
+    let cities = view
+        .cities
+        .iter()
+        .filter(|(_, city)| city.is_conquered())
+        .map(|(&hex, _)| hex);
+    shielded.chain(cities).collect()
 }
 
 /// Les cases des ennemis errants (hors sites fortifiés et sites d'aventure), que les trajets
@@ -390,4 +427,30 @@ fn turn_resources(view: &PlayerView) -> f64 {
         + view.mana_tokens.len() as f64
         + f64::from(view.healing_points)
         + in_progress
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{GameConfig, Hero, apply, new_game, view};
+
+    // Issue #388 — pendant un choix, un coup simulé peut conquérir un site sans bouger la
+    // figurine : les trajets calculés avant ne servent plus.
+    #[test]
+    fn travel_is_recomputed_after_a_conquest() {
+        let config = GameConfig::solo(3, Scenario::sandbox(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(Default::default(), apply);
+        let mut view = view(&state, PlayerId::SOLO);
+        let figure = Hex::new(0, 0);
+        let memo = TravelMemo::default();
+        let before = memo.travel(&view, figure);
+        assert!(Rc::ptr_eq(&before.costs, &memo.travel(&view, figure).costs));
+        view.shields.insert(Hex::new(1, 0), PlayerId::SOLO);
+        assert!(!Rc::ptr_eq(
+            &before.costs,
+            &memo.travel(&view, figure).costs
+        ));
+    }
 }

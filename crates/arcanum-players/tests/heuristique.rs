@@ -1394,8 +1394,15 @@ const NEAR_CITY: Hex = Hex::new(3, -4);
 /// à côté de la forteresse : 6 points en passant par elle, 8 par la forêt. Le jeton est posé hors
 /// du plateau pour n'avoir qu'une case voisine.
 fn behind_keep_part(shield: Option<PlayerId>, scenario: Scenario) -> f64 {
-    let mut view = recruit_view_at(NEAR_KEEP, &[]);
-    view.time_of_day = TimeOfDay::Night;
+    let night = Fortified {
+        figure: NEAR_KEEP,
+        time: TimeOfDay::Night,
+        keep: None,
+        tower: None,
+        ..Fortified::default()
+    };
+    let mut view = view(&night.state(), SOLO);
+    view.tile_deck = Default::default();
     view.scenario = Some(scenario);
     view.enemy_tokens.insert(
         Hex::new(8, -4),
