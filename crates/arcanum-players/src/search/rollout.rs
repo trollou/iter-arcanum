@@ -31,7 +31,7 @@ pub fn policy_moves(state: &GameState, params: &AiParams, interrupt: &Interrupt)
 /// Ce que toutes les simulations d'une recherche partagent.
 pub(super) struct Rollout<'a> {
     pub me: PlayerId,
-    /// Le juge : les poids de Normal, quelle que soit la stratégie.
+    /// Le juge : les poids en cours (Normal ou campagne), quelle que soit la stratégie.
     pub judge: &'a AiParams,
     /// Les joueurs simulés autres que `me`.
     pub others: &'a AiParams,

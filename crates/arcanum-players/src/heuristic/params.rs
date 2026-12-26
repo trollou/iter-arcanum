@@ -68,6 +68,12 @@ pub struct NoteParams {
     pub wounded_unit_factor: f64,
     /// La main de référence de l'occasion d'attaque (`duel_opportunity`).
     pub duel_reference_hand: f64,
+    /// Spec #358 : chaque défenseur de cité vaincu, acquis d'un tour à l'autre.
+    #[serde(default)]
+    pub defenders: f64,
+    /// Spec #358 : en moins, chaque tuile encore dans la pioche d'un scénario de cités à prendre.
+    #[serde(default)]
+    pub tiles: f64,
 }
 
 /// Le terme « buts » (avenant 1) : le poids de chaque sorte de but, la part du deuxième but, la
@@ -93,6 +99,13 @@ pub struct GoalParams {
     pub city_reward: f64,
     /// L'attirance vers un équipier au pied d'une cité (avenant 3).
     pub rally: RallyParams,
+    /// Spec #358 : facteur de l'exploration tant qu'une cité connue reste à prendre.
+    #[serde(default = "unchanged")]
+    pub besieging: f64,
+}
+
+fn unchanged() -> f64 {
+    1.0
 }
 
 /// Le facteur de la part d'un assaut coopératif : `beside` quand un équipier est au pied de la cité,
@@ -158,6 +171,8 @@ pub enum AiParamsError {
     OutOfRange(String, f64),
     #[error("{0} must be a finite number")]
     NotFinite(String),
+    #[error("unknown weight: {0}")]
+    Unknown(String),
     #[error("invalid RON: {0}")]
     Ron(String),
     #[error("cannot read the file: {0}")]
@@ -232,62 +247,82 @@ impl AiParams {
         }
     }
 
-    /// Chaque poids, nommé comme dans le fichier.
+    /// Chaque poids simple (hors des tables), nommé comme dans le fichier.
+    fn named_weights(&mut self) -> [(&'static str, &mut f64); 44] {
+        let note = &mut self.note;
+        let values = &mut note.card_values;
+        let frontier = &mut self.frontier;
+        let goals = &mut self.goals;
+        [
+            ("goals.cities", &mut goals.cities),
+            ("goals.exploration", &mut goals.exploration),
+            ("goals.combat", &mut goals.combat),
+            ("goals.recruitment", &mut goals.recruitment),
+            ("goals.runner_up", &mut goals.runner_up),
+            ("goals.reach", &mut goals.reach),
+            ("goals.urgency", &mut goals.urgency),
+            ("goals.deck_share", &mut goals.deck_share),
+            ("goals.city_reward", &mut goals.city_reward),
+            ("goals.besieging", &mut goals.besieging),
+            ("goals.rally.beside", &mut goals.rally.beside),
+            ("goals.rally.per_hex", &mut goals.rally.per_hex),
+            ("goals.rally.far", &mut goals.rally.far),
+            ("note.score", &mut note.score),
+            ("note.level_progress", &mut note.level_progress),
+            ("note.skill", &mut note.skill),
+            ("note.cards", &mut note.cards),
+            ("note.wound_in_hand", &mut note.wound_in_hand),
+            ("note.units", &mut note.units),
+            ("note.crystals", &mut note.crystals),
+            ("note.reputation", &mut note.reputation),
+            ("note.round_reserve", &mut note.round_reserve),
+            ("note.opponents", &mut note.opponents),
+            ("note.team", &mut note.team),
+            ("note.duel_opportunity", &mut note.duel_opportunity),
+            ("note.setbacks", &mut note.setbacks),
+            ("note.future_mana", &mut note.future_mana),
+            ("note.ready_units", &mut note.ready_units),
+            ("note.turn", &mut note.turn),
+            ("note.expected_wound", &mut note.expected_wound),
+            ("note.card_values.basic_action", &mut values.basic_action),
+            (
+                "note.card_values.advanced_action",
+                &mut values.advanced_action,
+            ),
+            ("note.card_values.spell", &mut values.spell),
+            ("note.card_values.artifact", &mut values.artifact),
+            ("note.skill_value", &mut note.skill_value),
+            ("note.wounded_unit_factor", &mut note.wounded_unit_factor),
+            ("note.duel_reference_hand", &mut note.duel_reference_hand),
+            ("note.defenders", &mut note.defenders),
+            ("note.tiles", &mut note.tiles),
+            ("frontier.tile", &mut frontier.tile),
+            ("frontier.cards", &mut frontier.cards),
+            ("frontier.random", &mut frontier.random),
+            ("frontier.other_player", &mut frontier.other_player),
+            ("frontier.combat", &mut frontier.combat),
+        ]
+    }
+
+    /// Spec #358 : le poids simple de ce nom ; `None` s'il n'existe pas.
+    pub(crate) fn weight_mut(&mut self, name: &str) -> Option<&mut f64> {
+        self.named_weights()
+            .into_iter()
+            .find_map(|(known, weight)| (known == name).then_some(weight))
+    }
+
+    /// Chaque poids et sa valeur, tables comprises.
     fn weights(&self) -> Vec<(String, f64)> {
         let note = &self.note;
-        let values = &note.card_values;
-        let frontier = &self.frontier;
-        let goals = &self.goals;
-        let named = [
-            ("goals.cities", goals.cities),
-            ("goals.exploration", goals.exploration),
-            ("goals.combat", goals.combat),
-            ("goals.recruitment", goals.recruitment),
-            ("goals.runner_up", goals.runner_up),
-            ("goals.reach", goals.reach),
-            ("goals.urgency", goals.urgency),
-            ("goals.deck_share", goals.deck_share),
-            ("goals.city_reward", goals.city_reward),
-            ("goals.rally.beside", goals.rally.beside),
-            ("goals.rally.per_hex", goals.rally.per_hex),
-            ("goals.rally.far", goals.rally.far),
-            ("note.score", note.score),
-            ("note.level_progress", note.level_progress),
-            ("note.skill", note.skill),
-            ("note.cards", note.cards),
-            ("note.wound_in_hand", note.wound_in_hand),
-            ("note.units", note.units),
-            ("note.crystals", note.crystals),
-            ("note.reputation", note.reputation),
-            ("note.round_reserve", note.round_reserve),
-            ("note.opponents", note.opponents),
-            ("note.team", note.team),
-            ("note.duel_opportunity", note.duel_opportunity),
-            ("note.setbacks", note.setbacks),
-            ("note.future_mana", note.future_mana),
-            ("note.ready_units", note.ready_units),
-            ("note.turn", note.turn),
-            ("note.expected_wound", note.expected_wound),
-            ("note.card_values.basic_action", values.basic_action),
-            ("note.card_values.advanced_action", values.advanced_action),
-            ("note.card_values.spell", values.spell),
-            ("note.card_values.artifact", values.artifact),
-            ("note.skill_value", note.skill_value),
-            ("note.wounded_unit_factor", note.wounded_unit_factor),
-            ("note.duel_reference_hand", note.duel_reference_hand),
-            ("frontier.tile", frontier.tile),
-            ("frontier.cards", frontier.cards),
-            ("frontier.random", frontier.random),
-            ("frontier.other_player", frontier.other_player),
-            ("frontier.combat", frontier.combat),
-        ];
-        let mut weights: Vec<(String, f64)> = named
+        let mut copy = self.clone();
+        let mut weights: Vec<(String, f64)> = copy
+            .named_weights()
             .into_iter()
-            .map(|(name, value)| (name.to_string(), value))
+            .map(|(name, value)| (name.to_string(), *value))
             .collect();
         let keyed = |name: &str, key: String, value: f64| (format!("{name}.{key}"), value);
         weights.extend(
-            values
+            note.card_values
                 .overrides
                 .iter()
                 .map(|(card, &v)| keyed("note.card_values.overrides", format!("{card:?}"), v)),
@@ -298,12 +333,12 @@ impl AiParams {
                 .map(|(skill, &v)| keyed("note.skill_overrides", format!("{skill:?}"), v)),
         );
         weights.extend(
-            goals
+            self.goals
                 .site_rewards
                 .iter()
                 .map(|(site, &v)| keyed("goals.site_rewards", format!("{site:?}"), v)),
         );
-        weights.extend(frontier.enemies.iter().flat_map(|(color, value)| {
+        weights.extend(self.frontier.enemies.iter().flat_map(|(color, value)| {
             [
                 keyed("frontier.enemies", format!("{color:?}.base"), value.base),
                 keyed(

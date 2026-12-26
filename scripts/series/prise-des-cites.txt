@@ -1,0 +1,7 @@
+# Les critères mesurés de la spec #358 (A1 à A4, A6), sur des graines jamais vues pendant le réglage.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+# Deux lignes d'un même nom se cumulent ; la durée ne sert qu'à équilibrer les lots.
+A1-solo-difficile solo-conquest     hard        20000..20099  45
+A2-coop-difficile blitz-cooperation hard,hard   20000..20099  75
+A6-difficile      blitz-conquest    hard,normal 20000..20099  46
+A6-difficile      blitz-conquest    normal,hard 20000..20099  46

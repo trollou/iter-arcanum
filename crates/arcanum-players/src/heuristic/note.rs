@@ -5,8 +5,8 @@ use std::cell::RefCell;
 use std::rc::Rc;
 
 use arcanum_core::{
-    CardId, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView, PlayerView,
-    Scenario, Skill, SkillState, TurnFact, routes_avoiding,
+    CardId, CityRule, DeedCard, Feature, Hex, Map, ModifierKind, MoveRules, OpponentView,
+    PlayerView, Scenario, Skill, SkillState, TurnFact, routes_avoiding,
 };
 
 use super::fight::OutlookMemo;
@@ -116,6 +116,23 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
         + params.setbacks * setbacks(view) as f64
         + coming_turns(view, params)
+        + campaign(view, params)
+}
+
+/// Spec #358 : ce qui est acquis vers la prise des cités, défenseurs vaincus et tuiles révélées.
+fn campaign(view: &PlayerView, params: &NoteParams) -> f64 {
+    if !cities_open(view) {
+        return 0.0;
+    }
+    let defeated: usize = view.cities.values().map(|city| city.shields.len()).sum();
+    let hidden = view.tile_deck.countryside + view.tile_deck.core;
+    params.defenders * defeated as f64 - params.tiles * hidden as f64
+}
+
+/// Des cités sont-elles à prendre dans ce scénario ?
+pub(super) fn cities_open(view: &PlayerView) -> bool {
+    view.scenario
+        .is_some_and(|scenario| scenario.cities() != CityRule::Closed)
 }
 
 /// Le terme « buts », l'exploration et le recrutement plus pressants à chaque manche ; `without` :

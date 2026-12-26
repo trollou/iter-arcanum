@@ -1,4 +1,5 @@
-// Spec #303 : la recherche du niveau Difficile. Les poids sont ceux de Normal (normal.ron).
+// Spec #303 : la recherche du niveau Difficile. Les poids sont ceux de Normal
+// (normal.ron), ou de la campagne (campagne.ron, spec #358).
 (
     destinations: 2,
     strategies: [

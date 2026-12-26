@@ -4,9 +4,11 @@
 //! pour tous les joueurs ; la meilleure moyenne gagne. Il ne lit que sa vue, le simulateur scellé et ces
 //! états tirés (ADR 0011).
 
+mod campaign;
 mod params;
 mod rollout;
 
+pub use campaign::{Campaign, Phase};
 pub use params::{SearchParams, SearchParamsError, Strategy};
 pub use rollout::policy_moves;
 
@@ -75,6 +77,25 @@ struct Prepared {
     destinations: usize,
 }
 
+/// Les stratégies d'une recherche, à partir des poids `base` : ceux-ci d'abord, puis leurs variantes.
+fn strategies(base: &AiParams, search: &SearchParams) -> Vec<Prepared> {
+    let prepared = |weights: AiParams, destinations| Prepared {
+        policy: AiParams {
+            planner: search.policy.clone(),
+            ..weights.clone()
+        },
+        params: weights,
+        destinations,
+    };
+    let variants = search
+        .strategies
+        .iter()
+        .map(|strategy| prepared(strategy.applied_to(base), strategy.destinations));
+    std::iter::once(prepared(base.clone(), search.destinations))
+        .chain(variants)
+        .collect()
+}
+
 /// Le segment de tour que la recherche a réglé : `aim` à atteindre, ou `None` pour suivre Normal.
 struct Segment {
     aim: Option<Aim>,
@@ -99,7 +120,10 @@ struct Contender {
 
 pub struct SearchPlayer {
     params: SearchParams,
-    /// Normal d'abord, puis les stratégies des paramètres.
+    /// Les poids de Normal, et ceux de la campagne si le joueur la suit (spec #358).
+    normal: AiParams,
+    campaign: Option<Campaign>,
+    /// Les poids en cours d'abord, puis les stratégies des paramètres.
     strategies: Vec<Prepared>,
     threads: usize,
     rng: ChaCha8Rng,
@@ -114,24 +138,11 @@ impl SearchPlayer {
     /// `normal` : les poids, et le juge des simulations ; `threads` : les fils d'une recherche, qui ne
     /// changent pas son choix (C4).
     pub fn new(seed: u64, normal: AiParams, params: SearchParams, threads: usize) -> Self {
-        let prepared = |weights: AiParams, destinations| Prepared {
-            policy: AiParams {
-                planner: params.policy.clone(),
-                ..weights.clone()
-            },
-            params: weights,
-            destinations,
-        };
-        let mut strategies = vec![prepared(normal.clone(), params.destinations)];
-        strategies.extend(
-            params
-                .strategies
-                .iter()
-                .map(|strategy| prepared(strategy.applied_to(&normal), strategy.destinations)),
-        );
         Self {
+            strategies: strategies(&normal, &params),
             params,
-            strategies,
+            normal,
+            campaign: None,
             threads: threads.max(1),
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
@@ -141,12 +152,30 @@ impl SearchPlayer {
         }
     }
 
-    pub fn stats(&self) -> SearchStats {
-        self.stats
+    /// Spec #358 : le même joueur, dont les poids suivent la campagne.
+    pub fn with_campaign(self, campaign: Campaign) -> Self {
+        Self {
+            campaign: Some(campaign),
+            ..self
+        }
     }
 
-    fn normal(&self) -> &AiParams {
+    /// Les poids en cours, ceux de Normal ou de la campagne : la première stratégie, et le juge.
+    pub fn weights(&self) -> &AiParams {
         &self.strategies[0].params
+    }
+
+    /// Prend les poids de la manche de `view`. Une recherche n'en change pas en route : la manche ne
+    /// tourne qu'à une frontière, qui ferme le segment (spec #358, L1).
+    fn follow_campaign(&mut self, view: &PlayerView) {
+        if let Some(campaign) = &self.campaign {
+            let weights = campaign.weights(&self.normal, Phase::of(view));
+            self.strategies = strategies(&weights, &self.params);
+        }
+    }
+
+    pub fn stats(&self) -> SearchStats {
+        self.stats
     }
 
     /// Le choix d'une décision que les règles laissent ouverte.
@@ -174,7 +203,7 @@ impl SearchPlayer {
             }
             // Sans bruit, le générateur ne sert pas.
             let mut rng = ChaCha8Rng::seed_from_u64(0);
-            plan_until(root, self.normal(), &mut rng, forbidden, stop).choice
+            plan_until(root, self.weights(), &mut rng, forbidden, stop).choice
         })
     }
 
@@ -259,7 +288,7 @@ impl SearchPlayer {
                 .collect();
             let rollout = Rollout {
                 me: root.player(),
-                judge: self.normal(),
+                judge: self.weights(),
                 others: &self.strategies[0].policy,
                 horizon: self.params.horizon,
                 interrupt: stop,
@@ -359,7 +388,8 @@ impl Player for SearchPlayer {
         let root = simulator.root();
         self.segment
             .take_if(|segment| !segment.expected.same_state(root));
-        let choice = match rule(view, legal_actions, self.normal()) {
+        self.follow_campaign(view);
+        let choice = match rule(view, legal_actions, self.weights()) {
             Ruling::Play(index) => index,
             Ruling::Plan { forbidden } => {
                 self.planned(root, view.turn, &forbidden, simulator.interrupt())
@@ -377,6 +407,71 @@ impl Player for SearchPlayer {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn card_to_play(state: &GameState) -> Option<Action> {
+        legal_actions(state, PlayerId::SOLO)
+            .into_iter()
+            .find(|action| matches!(action, Action::PlayCard { .. }))
+    }
+
+    /// Une partie en solitaire de `scenario`, à la première décision où jouer une carte.
+    fn ready_to_play(scenario: Scenario) -> GameState {
+        let config = GameConfig::solo(3, scenario, Hero::Tovak);
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        while card_to_play(&state).is_none() {
+            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
+            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
+        }
+        state
+    }
+
+    // Spec #358, Modèle, « Où » — Au siège, tout part des poids de campagne : les stratégies, leurs joueurs
+    // simulés et le juge. Comme un joueur dont ce seraient les poids de Normal.
+    #[test]
+    fn whole_search_uses_campaign_weights() {
+        // Seul dans un scénario d'équipe : la phase ne regarde que le scénario (D4).
+        let state = ready_to_play(Scenario::blitz_cooperation());
+        let simulator = Simulator::new(&state).expect("une décision");
+        let root = simulator.root();
+        let mut view = root.view();
+        view.round = 3;
+        let mut normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        normal.planner.beam_width = 2;
+        normal.planner.max_nodes = 40;
+        let mut params = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+        params.horizon = 1;
+        let siege = Campaign::embedded().weights(&normal, Phase::Siege);
+        let mut campaign =
+            SearchPlayer::new(1, normal, params.clone(), 1).with_campaign(Campaign::embedded());
+        campaign.follow_campaign(&view);
+        let variants = params.strategies.iter();
+        let expected: Vec<AiParams> = std::iter::once(siege.clone())
+            .chain(variants.map(|strategy| strategy.applied_to(&siege)))
+            .collect();
+        let used = |weights: fn(&Prepared) -> &AiParams| {
+            let strategies = campaign.strategies.iter().map(weights);
+            strategies.cloned().collect::<Vec<AiParams>>()
+        };
+        assert_eq!(used(|strategy| &strategy.params), expected);
+        let policies: Vec<AiParams> = expected
+            .into_iter()
+            .map(|weights| AiParams {
+                planner: params.policy.clone(),
+                ..weights
+            })
+            .collect();
+        assert_eq!(used(|strategy| &strategy.policy), policies);
+        // Le juge.
+        let mut plain = SearchPlayer::new(1, siege, params, 1);
+        let stop = Interrupt::default();
+        let contenders = plain.contenders(root, &[], &stop);
+        assert!(contenders.len() >= 2);
+        let expected = plain.compare(root, &contenders, 8, &stop);
+        assert_eq!(campaign.compare(root, &contenders, 8, &stop), expected);
+    }
     use arcanum_core::{
         AiLevel, GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game,
         simulate,
@@ -386,21 +481,8 @@ mod tests {
     // Normal reprend la main au lieu de la viser encore.
     #[test]
     fn reached_destination_hands_back_to_normal() {
-        let config = GameConfig::solo(3, Scenario::first_reconnaissance(), Hero::Tovak);
-        let mut rngs = config.rngs();
-        let mut state = new_game(&config, &mut rngs)
-            .iter()
-            .fold(GameState::default(), apply);
-        let played = |state: &GameState| {
-            legal_actions(state, PlayerId::SOLO)
-                .into_iter()
-                .find(|action| matches!(action, Action::PlayCard { .. }))
-        };
-        while played(&state).is_none() {
-            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
-            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
-        }
-        let action = played(&state).expect("une carte à jouer");
+        let state = ready_to_play(Scenario::first_reconnaissance());
+        let action = card_to_play(&state).expect("une carte à jouer");
         let simulator = Simulator::new(&state).expect("une décision");
         let root = simulator.root();
         let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");

@@ -1,0 +1,3 @@
+# Spec #358 : parties ajoutées à A1 et A2 (prise-des-cites.txt), 100 parties ne tranchaient pas à 3 points près.
+A1-suite solo-conquest     hard      20100..20299  45
+A2-suite blitz-cooperation hard,hard 20100..20299  75
