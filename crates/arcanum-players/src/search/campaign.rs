@@ -33,7 +33,15 @@ impl Phase {
         let alone = view.opponents.is_empty() || scenario.team();
         if !alone || scenario.cities() == CityRule::Closed {
             Phase::Normal
-        } else if scenario.team() && view.round + SIEGE_ROUNDS > u32::from(scenario.rounds()) {
+        } else if scenario.team()
+            && view.round
+                + (if crate::heuristic::trial("siege2") {
+                    2
+                } else {
+                    SIEGE_ROUNDS
+                })
+                > u32::from(scenario.rounds())
+        {
             Phase::Siege
         } else {
             Phase::Growth

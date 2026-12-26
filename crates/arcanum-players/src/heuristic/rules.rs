@@ -37,7 +37,7 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         answer_assault(view, legal, params),
         attend_duel(view, legal, params),
         propose_assault(view, legal, params, &mut forbidden),
-        give_up_assault(view, legal, &mut forbidden),
+        give_up_assault(view, legal, params, &mut forbidden),
         cap_moves(view, legal, &mut forbidden),
         ready_twin(view, legal, &mut forbidden),
         discard_for_rival(legal, params),
@@ -254,9 +254,21 @@ fn sparing_power(view: &PlayerView, legal: &[Action]) -> Option<usize> {
         })
 }
 
+/// Essai #402 : les règles en essai, `ESSAI=accepter,renoncer`.
+pub(crate) fn trial(name: &str) -> bool {
+    static TRIAL: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    TRIAL
+        .get_or_init(|| std::env::var("ESSAI").unwrap_or_default())
+        .split(',')
+        .any(|one| one == name)
+}
+
 /// Répondre à une invitation : accepter avec assez de cartes non-Blessure en main.
 fn answer_assault(view: &PlayerView, legal: &[Action], params: &AiParams) -> Option<usize> {
-    let accept = non_wounds(&view.hand) >= params.rules.assault_min_hand;
+    let mut accept = non_wounds(&view.hand) >= params.rules.assault_min_hand;
+    if trial("accepter") && view.cooperative_assault.is_some() {
+        accept = super::goals::own_share_outcome(view, params).is_some_and(|value| value > 0.0);
+    }
     legal
         .iter()
         .position(|action| *action == Action::AnswerCooperativeAssault { accept })
@@ -427,12 +439,15 @@ fn spend_rival_unit(legal: &[Action]) -> Option<usize> {
 fn give_up_assault(
     view: &PlayerView,
     legal: &[Action],
+    params: &AiParams,
     forbidden: &mut Vec<usize>,
 ) -> Option<usize> {
     let index = legal
         .iter()
         .position(|action| *action == Action::GiveUpCooperativeAssault)?;
-    if non_wounds(&view.hand) == 0 {
+    let lost = trial("renoncer")
+        && super::goals::own_share_outcome(view, params).is_none_or(|value| value <= 0.0);
+    if lost || non_wounds(&view.hand) == 0 {
         Some(index)
     } else {
         forbidden.push(index);

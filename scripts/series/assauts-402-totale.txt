@@ -1,0 +1,2 @@
+# Essai #402 : coopération totale, les graines des mesures de durée du siège (200 parties).
+totale full-cooperation hard,hard 20000..20199 150

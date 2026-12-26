@@ -660,7 +660,9 @@ fn frontier_value_from(
         .then(|| entry_gain(view, params, memo))
         .flatten();
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
-    let base = if turn_end { end } else { note };
+    // Essai #402 : finir le combat abandonne la suite que la note du nœud compte encore.
+    let stops = super::rules::trial("finir") && *action == Action::EndCombat;
+    let base = if turn_end || stops { end } else { note };
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {
@@ -681,7 +683,11 @@ fn frontier_value_from(
         .sum();
     // En plein combat, la note du nœud de départ ne voit pas encore les Blessures à venir
     // (convocation d'un ennemi, dé) : la frontière y vaut en plus `frontier.combat` (fil 3).
-    let in_combat = if fighting(view) { frontier.combat } else { 0.0 };
+    let in_combat = if fighting(view) && !stops {
+        frontier.combat
+    } else {
+        0.0
+    };
     base + entry.unwrap_or(0.0) + reasons_value + in_combat + known_gain(view, action, params)
 }
 

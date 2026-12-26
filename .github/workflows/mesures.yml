@@ -6,6 +6,9 @@ on:
       series:
         description: Fichier de séries
         default: scripts/series/difficile-expert.txt
+      essai:
+        description: Règles en essai (issue 402), par exemple finir,accepter,renoncer
+        default: ""
   # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
   # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
   push:
@@ -19,6 +22,7 @@ concurrency:
 env:
   SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
   LOTS: 8
+  ESSAI: ${{ inputs.essai }}
 jobs:
   lot:
     name: Lot ${{ matrix.lot }}

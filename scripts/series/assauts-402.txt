@@ -1,0 +1,2 @@
+# Essai #402 : coopération éclair, les graines des mesures de la spec #358 (300 parties).
+eclair blitz-cooperation hard,hard 20000..20299 75

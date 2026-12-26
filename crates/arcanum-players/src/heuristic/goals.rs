@@ -417,7 +417,11 @@ pub(super) fn share_outcome(
     (hex, color): (Hex, BasicColor),
     share: usize,
 ) -> Option<f64> {
-    let fights = Garrison::of(view, hex, color).shares(view, params, share);
+    let mut fights = Garrison::of(view, hex, color).shares(view, params, share);
+    let followers = provoked_by_entry(view, hex);
+    for fight in &mut fights {
+        fight.known.extend(followers.iter().copied());
+    }
     let missing = CITY_COST.saturating_sub(view.move_points);
     Resources::after_moving(view, missing)
         .iter()
@@ -428,6 +432,98 @@ pub(super) fn share_outcome(
             mean(&outcomes.collect::<Vec<f64>>())
         })
         .reduce(f64::max)
+}
+
+/// Essai #402 : les ennemis errants que provoque l'entrée dans cette cité (MKUE p. 13, 6.c), sauf ceux
+/// qu'un participant précédent a déjà engagés.
+fn provoked_by_entry(view: &PlayerView, city: Hex) -> Vec<Enemy> {
+    let Some(figure) = view.figure.filter(|_| super::rules::trial("errants")) else {
+        return Vec::new();
+    };
+    let engaged = view.cooperative_assault.iter().flat_map(|a| &a.engaged);
+    let engaged: Vec<Hex> = engaged.copied().collect();
+    arcanum_core::provoked(figure, city, &rampaging(view))
+        .into_iter()
+        .filter(|hex| !engaged.contains(hex))
+        .flat_map(|hex| enemies(view.enemy_tokens.get(&hex)))
+        .collect()
+}
+
+/// Essai #402 : l'issue de sa part d'un assaut coopératif, une fois payée l'entrée : la part tirée si elle
+/// l'est, sinon la moyenne des parts possibles ; `None` si la main ne permet pas d'entrer.
+pub fn own_share_outcome(view: &PlayerView, params: &AiParams) -> Option<f64> {
+    let assault = view.cooperative_assault.as_ref()?;
+    let color = view.cities.get(&assault.city)?.color;
+    let memo = ChoiceMemo::default();
+    let drawn = to_fight(view, assault.city);
+    if drawn.is_empty() {
+        let own = assault
+            .shares
+            .iter()
+            .find(|s| s.player == view.player)?
+            .count;
+        return share_outcome(view, params, &memo, (assault.city, color), usize::from(own));
+    }
+    let count = view
+        .enemy_tokens
+        .get(&assault.city)
+        .map_or(1, Vec::len)
+        .max(1);
+    let reward = params.goals.city_reward * drawn.len() as f64 / count as f64;
+    let mut known = drawn;
+    known.extend(provoked_by_entry(view, assault.city));
+    let fight = Fight {
+        reward,
+        known,
+        hidden: Vec::new(),
+        rules: FightRules::at(Some(Site::City(color)), view.time_of_day),
+    };
+    let missing = CITY_COST.saturating_sub(view.move_points);
+    Resources::after_moving(view, missing)
+        .iter()
+        .map(|resources| memo.outlooks.value(view, &fight, params, resources))
+        .reduce(f64::max)
+}
+
+/// Essai #402 : ce qu'une décision d'assaut de cité vaut, pour le relevé des traces.
+pub fn assault_estimate(
+    view: &PlayerView,
+    action: &arcanum_core::Action,
+    params: &AiParams,
+) -> Option<(&'static str, Option<f64>)> {
+    use arcanum_core::Action;
+    match action {
+        Action::ProposeCooperativeAssault { city, shares } => {
+            let color = view.cities.get(city)?.color;
+            let own = shares.iter().find(|(player, _)| *player == view.player)?.1;
+            Some((
+                "propose",
+                share_outcome(
+                    view,
+                    params,
+                    &ChoiceMemo::default(),
+                    (*city, color),
+                    usize::from(own),
+                ),
+            ))
+        }
+        Action::AnswerCooperativeAssault { .. } => {
+            Some(("answer", own_share_outcome(view, params)))
+        }
+        _ if view.cooperative_assault.as_ref().is_some_and(|a| {
+            a.current_participant() == Some(view.player)
+                && !a.given_up.contains(&view.player)
+                && view.figure != Some(a.city)
+        }) =>
+        {
+            Some(("drawn", own_share_outcome(view, params)))
+        }
+        _ => {
+            let (fight, _) = threshold_fight(view, params)?;
+            fight.rules.city?;
+            Some(("entry", threshold_outcome(view, params)))
+        }
+    }
 }
 
 fn mean(values: &[f64]) -> f64 {

@@ -548,6 +548,9 @@ fn write_traces(
         return;
     };
     let mut out = std::io::BufWriter::new(file);
+    let campaign = crate::search::Campaign::embedded();
+    let normal =
+        crate::heuristic::AiParams::embedded(arcanum_core::AiLevel::Normal).expect("normal");
     let records = runner.decision_log().entries();
     let thinking = thinking_by_decision(records, timings);
     for (n, (record, thinking_us)) in records.iter().zip(thinking).enumerate() {
@@ -561,6 +564,11 @@ fn write_traces(
             legal_actions: &record.legal_actions,
             chosen: record.chosen,
             thinking_us,
+            assault: crate::heuristic::assault_estimate(
+                &record.view,
+                &record.legal_actions[record.chosen],
+                &campaign.weights(&normal, crate::search::Phase::of(&record.view)),
+            ),
         };
         match serde_json::to_string(&line) {
             Ok(line) => {
@@ -590,4 +598,5 @@ struct DecisionLine<'a> {
     legal_actions: &'a [Action],
     chosen: usize,
     thinking_us: u64,
+    assault: Option<(&'static str, Option<f64>)>,
 }

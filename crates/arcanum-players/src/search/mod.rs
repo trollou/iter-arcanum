@@ -395,6 +395,48 @@ impl Player for SearchPlayer {
                 self.planned(root, view.turn, &forbidden, simulator.interrupt())
             }
         };
+        if std::env::var_os("SUIVI").is_some()
+            && let Some(combat) = view.combat.as_ref()
+            && !combat.ended
+            && combat.enemies.iter().any(|enemy| enemy.city.is_some())
+        {
+            let forbidden = match rule(view, legal_actions, self.weights()) {
+                Ruling::Plan { forbidden } => forbidden,
+                Ruling::Play(_) => Vec::new(),
+            };
+            let lines = plan_lines(root, self.weights(), &forbidden, simulator.interrupt());
+            let short =
+                |action: &Action| format!("{action:?}").chars().take(110).collect::<String>();
+            let shown: Vec<String> = lines
+                .iter()
+                .take(3)
+                .map(|line| {
+                    format!(
+                        "    {:.2} {:?} [{}]",
+                        line.value,
+                        line.end,
+                        line.actions
+                            .iter()
+                            .map(short)
+                            .collect::<Vec<_>>()
+                            .join(" / ")
+                    )
+                })
+                .collect();
+            eprintln!(
+                "manche {} tour {} joueur {} {:?} suite {:?} vise {} -> {}\n{}",
+                view.round,
+                view.turn,
+                view.player.0,
+                combat.phase,
+                crate::heuristic::prospect(view, self.weights()),
+                self.segment
+                    .as_ref()
+                    .is_some_and(|segment| segment.aim.is_some()),
+                short(&legal_actions[choice]),
+                shown.join("\n"),
+            );
+        }
         match legal_actions.get(choice) {
             // Une réflexion interrompue n'a rien décidé.
             Some(action) if !simulator.interrupt().raised() => self.follow(root, action),
