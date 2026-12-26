@@ -1,0 +1,11 @@
+# Maquette #304 : effet des poids réglés en duel (graines jamais vues par le réglage).
+T0-difficile      blitz-conquest hard,normal                                                       52100..52199 46
+T0-difficile      blitz-conquest normal,hard                                                       52100..52199 46
+T1-difficile      blitz-conquest hard=essais-304/difficile.ron,normal                              52100..52199 46
+T1-difficile      blitz-conquest normal,hard=essais-304/difficile.ron                              52100..52199 46
+T2-expert         blitz-conquest expert=essais-304/expert.ron,hard=essais-304/difficile.ron        52100..52174 177
+T2-expert         blitz-conquest hard=essais-304/difficile.ron,expert=essais-304/expert.ron        52100..52174 177
+T3-expert         blitz-conquest expert=essais-304/expert.ron,hard                                 52100..52174 177
+T3-expert         blitz-conquest hard,expert=essais-304/expert.ron                                 52100..52174 177
+T4-normal         blitz-conquest normal=essais-304/normal.ron,normal                               52100..52299 13
+T4-normal         blitz-conquest normal,normal=essais-304/normal.ron                               52100..52299 13

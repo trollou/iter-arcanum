@@ -1,0 +1,21 @@
+# Maquette #304 : tournoi des cinq niveaux d'aujourd'hui, chaque paire aux deux places.
+random-easy blitz-conquest random,easy 53000..53049 4
+random-easy blitz-conquest easy,random 53000..53049 4
+random-normal blitz-conquest random,normal 53000..53049 8
+random-normal blitz-conquest normal,random 53000..53049 8
+random-hard blitz-conquest random,hard 53000..53049 41
+random-hard blitz-conquest hard,random 53000..53049 41
+random-expert blitz-conquest random,expert 53000..53049 141
+random-expert blitz-conquest expert,random 53000..53049 141
+easy-normal blitz-conquest easy,normal 53000..53049 10
+easy-normal blitz-conquest normal,easy 53000..53049 10
+easy-hard blitz-conquest easy,hard 53000..53049 43
+easy-hard blitz-conquest hard,easy 53000..53049 43
+easy-expert blitz-conquest easy,expert 53000..53049 143
+easy-expert blitz-conquest expert,easy 53000..53049 143
+normal-hard blitz-conquest normal,hard 53000..53049 47
+normal-hard blitz-conquest hard,normal 53000..53049 47
+normal-expert blitz-conquest normal,expert 53000..53049 147
+normal-expert blitz-conquest expert,normal 53000..53049 147
+hard-expert blitz-conquest hard,expert 53000..53049 180
+hard-expert blitz-conquest expert,hard 53000..53049 180
