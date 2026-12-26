@@ -1,6 +1,6 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
-- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-25 ; A1 manqué de peu, les autres critères atteints
+- Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-26 ; A1 manqué, accepté (D4), les autres critères atteints
 - Issue : #358 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
@@ -10,8 +10,8 @@
 
 ## Objectif
 
-Dans les scénarios sans adversaire où il faut prendre des cités, Difficile et Expert les assaillent pour de bon dans les dernières manches, au lieu de
-ne presque jamais essayer, et leur héros progresse un peu plus vite.
+Dans les scénarios sans adversaire où il faut prendre des cités, le héros de Difficile et d'Expert progresse un peu plus vite. En coopération, ils
+assaillent en plus les cités pour de bon dans les dernières manches, au lieu de ne presque jamais essayer (D4).
 
 L'objectif de départ (50 % de victoires pour Difficile, 75 % pour Expert) **n'est pas atteint** : aucun essai n'a donné une seule victoire. La spec
 vise un premier palier, des parties où une cité est prise (D2) ; les victoires sont portées par l'issue #387.
@@ -25,8 +25,8 @@ vise un premier palier, des parties où une cité est prise (D2) ; les victoires
 
 - **Poids de campagne** : des écarts aux poids de Normal, dans un fichier embarqué `crates/arcanum-players/content/ai/campagne.ron`, en deux jeux :
   - **croissance**, dès la première manche ;
-  - **siège**, qui complète la croissance dans les **trois dernières manches** du scénario (à partir de la manche 4 en Conquête en solitaire, 2 en
-    Coopération éclair).
+  - **siège**, **en équipe seulement** (D4), qui complète la croissance dans les **trois dernières manches** du scénario (à partir de la manche 2 en
+    Coopération éclair, 4 en Coopération totale). En solitaire, la croissance dure toute la partie.
 - **Quand** : Difficile ou Expert, scénario où des cités sont à prendre (`CityRule::Levels`) et sans adversaire (seul, ou en équipe).
 - **Où** : ils remplacent les poids de Normal partout dans la recherche (Normal en tête, stratégies, joueurs simulés, juge). Une recherche garde
   les poids de la manche où elle commence.
@@ -162,8 +162,9 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
 
 - **C1** — `campagne.ron` se lit et passe la validation ; une valeur non finie, ou un poids inconnu, est refusé (`embedded_campaign_weights_are_valid`,
   `invalid_campaign_weights_are_refused`).
-- **C2** — Conquête en solitaire : poids de croissance aux manches 1 à 3, croissance et siège aux manches 4 à 6 (`siege_weights_start_three_rounds_from_the_end`).
-- **C3** — Coopération éclair : croissance à la manche 1, croissance et siège aux manches 2 à 4 (même test, paramétré).
+- **C2** — Conquête en solitaire : poids de croissance aux six manches, jamais de siège (`solo_conquest_never_sieges`).
+- **C3** — Coopération éclair : croissance à la manche 1, croissance et siège aux manches 2 à 4 ; Coopération totale : croissance aux manches 1 à 3,
+  croissance et siège aux manches 4 à 6 (`siege_weights_start_three_rounds_from_the_end`).
 - **C4** — Conquête éclair et Conquête totale (adversaires), Première reconnaissance (aucune cité à prendre) : poids de Normal à toutes les manches
   (`campaign_weights_need_cities_and_no_opponent`).
 - **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée
@@ -194,26 +195,38 @@ parties sont trop longues pour une grande série.
 
 ### Résultats
 
-Mesures du 2026-12-25, Difficile, graines 20000 et suivantes (`scripts/series/prise-des-cites.txt` et `prise-des-cites-suite.txt`) ; ± : erreur
-de la moyenne.
+Mesures des 2026-12-25 et 26, Difficile, graines 20000 et suivantes (`scripts/series/prise-des-cites.txt` et `prise-des-cites-suite.txt`) ; ± :
+erreur de la moyenne. Le réglage retenu (D4) : croissance seule en solitaire, croissance puis siège en coopération.
 
 | Critère | Résultat | Cible | |
 |---|---|---|---|
-| A1, solitaire, une cité prise | 6 % (100 parties), 8 % (200 de plus), soit 7 % ± 2 | 8 % | manqué de peu |
+| A1, solitaire, une cité prise | 5 % (300 parties) | 8 % | manqué, accepté (D4) |
 | A2, coopération, une cité prise | 11 % (100 parties), 16 % (200 de plus), soit 14 % ± 2 | 12 % | atteint sur 300, pas sur 100 |
-| A3, victoires | 0 en 600 parties | sans seuil | #387 |
-| A4, Gloire en solitaire | 45,1 ± 1,3 et 44,7 ± 1,0 | au moins 40,2 | atteint |
+| A3, victoires | 0 en 600 parties, aucune non plus dans les essais de D4 | sans seuil | #387 |
+| A4, Gloire en solitaire | 47,0 ± 0,8 (300 parties) | au moins 40,2 | atteint |
 | A5, Difficile, 99e centile, avant / après | solitaire 5,3 s / 5,7 s (12 parties), coopération 7,3 s / 8,6 s (7 parties) | au plus + 20 % | atteint |
 | A5, Expert, 99e centile, avant / après | solitaire 10,2 s / 11,4 s (14 parties), coopération 15,0 s / 10,7 s (2 parties) | au plus + 20 % | atteint |
 | A6, Difficile contre Normal | 62 % ± 3 (200 parties) | sans seuil | inchangé |
 
 - Les 100 premières parties ne tranchaient pas à 3 points près : 200 parties neuves ont été ajoutées à A1 et à A2, et toutes comptent.
-- Mêmes 100 graines en solitaire, Difficile d'avant la spec : une cité prise dans 1 % des parties, Gloire 44,4 ± 1,2. Le gain est donc réel, plus petit
-  que les 12 % des essais. Le score final, lui, baisse : 67,3 ± 2,1 au lieu de 74,5 ± 1,8.
-- D3 ne coûte rien : avec l'estimation de nuit de la maquette (forteresses et tours de mage), sur ces mêmes graines, une cité est prise dans 7 % des
-  parties au lieu de 6 %.
+- **Avec ou sans siège** (D4), 300 parties par case, mêmes graines :
+
+  | | Croissance seule | Croissance puis siège |
+  |---|---|---|
+  | Solitaire, une cité prise | 5 % | 7 % |
+  | Solitaire, score | 77,8 | 68,2 |
+  | Solitaire, Gloire | 47,0 | 44,8 |
+  | Coopération, une cité prise | 3 % | 14 % |
+  | Coopération, score | 48,8 | 36,2 |
+  | Coopération, Gloire | 30,5 | 28,1 |
+
+  Le siège accepte plus de Blessures et perd plus de combats. En solitaire, 5 % et 7 % ne se départagent pas.
+- Difficile d'avant la spec, en solitaire, sur les 100 premières graines : une cité prise dans 1 % des parties, Gloire 44,4 ± 1,2, score 74,5 ± 1,8.
+- D3 ne coûte rien : avec l'estimation de nuit de la maquette (forteresses et tours de mage) et le siège, en solitaire, sur ces 100 graines, une
+  cité est prise dans 7 % des parties au lieu de 6 %.
 - A5 : les deux versions côte à côte sur la même machine, deux fils de calcul chacune. Une première série de quatre parties d'Expert en solitaire
-  donnait 7,5 s / 9,7 s (+ 29 %) ; les 14 suivantes, sur d'autres graines, + 12 %.
+  donnait 7,5 s / 9,7 s (+ 29 %) ; les 14 suivantes, sur d'autres graines, + 12 %. Les attentes en solitaire
+  ont été mesurées avec le siège, avant D4 ; elles n'ont pas été reprises sans lui.
 
 ### Tests existants modifiés
 
@@ -226,14 +239,14 @@ leur donne. Une suite de coups figée en Conquête en solitaire ou en coopérati
 
 - **L1** — Une recherche en cours au changement de manche garde ses poids ; la suivante prend ceux de la nouvelle manche.
 - **L2** — Partie chargée au milieu d'une manche : les poids se déduisent de la vue (scénario, manche), rien n'est sauvegardé.
-- **L3** — Scénario de trois manches ou moins : siège dès la première manche.
+- **L3** — Retiré (D4) : aucun scénario en équipe n'a trois manches ou moins.
 - **L4** — Toutes les cités du plateau prises, d'autres encore cachées : l'exploration reprend tout son poids (C8).
 
 ## Interactions avec l'existant
 
 | Point | Question | Cas |
 |---|---|---|
-| Nombre de joueurs | Solo et équipe concernés, duels non | C2 à C4 |
+| Nombre de joueurs | Solitaire : croissance seule ; équipe : croissance puis siège ; duels : rien | C2 à C4 |
 | Assaut coopératif | Mêmes règles de proposition et d'acceptation (spec #201, C72 à C75), poids différents | C3, A2 |
 | Sauvegarde | Aucun champ ajouté | L2 |
 | Temps de calcul | Plus d'assauts, donc plus de combats longs | A5 |
@@ -261,3 +274,6 @@ Aucune.
 - **D2** (Mathieu, 2026-12-25) — La spec est validée comme premier palier, sans victoire attendue ; l'objectif de 50 % et 75 % passe à l'issue #387.
 - **D3** (Mathieu, 2026-12-25) — L'estimation d'un assaut de nuit contre des défenseurs face cachée (C9, C10) est retirée : ce cas n'arrive jamais
   devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable.
+- **D4** (Mathieu, 2026-12-26) — Le siège ne vaut qu'en coopération. En solitaire, il coûte environ 10 points de score sans gain net de cités ; en
+  coopération, il fait passer les parties avec une cité prise de 3 % à 14 % (Résultats). La cible de A1 reste manquée, ce choix l'accepte. Cas
+  modifiés : C2, C3, L3.
