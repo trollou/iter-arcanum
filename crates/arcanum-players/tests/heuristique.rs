@@ -2449,3 +2449,81 @@ fn frontier_in_combat_costs_more() {
         "{gap} {notes}"
     );
 }
+
+// Essai #402 : les situations des cas de la spec, lancées avec et sans ESSAI=finir,accepter,renoncer,errants,assomme.
+#[test]
+fn essai_402() {
+    use arcanum_core::{CombatPhase, EnemyColor};
+    use arcanum_players::heuristic::own_share_outcome;
+    use cooperatif::*;
+    let marches = |n: u16| -> Vec<CardId> { (1..=n).map(|c| card(BasicAction::March, c)).collect() };
+    let names = |state: &GameState, player| {
+        share_of(state, player).iter().map(|t| format!("{:?}", t)).collect::<Vec<_>>()
+    };
+    // Fin de combat.
+    for (tag, hand) in [("1 rage", 1), ("2 rages", 2), ("3 rages", 3), ("4 rages", 4), ("5 rages", 5)] {
+        let state = act(&two_with(&[EnemyColor::Violet, EnemyColor::Violet]), propose(&[(LEA, 1), (SAM, 1)]));
+        let state = act(&state, ACCEPT);
+        let state = dealt(veteran(state, LEA), LEA, &[marches(2), rages(hand)].concat(), &rages(5));
+        let state = enter(&state);
+        let state = act(&state, Action::StartCombat);
+        let state = apply(state, &Event::CombatPhaseStarted { player: LEA, phase: CombatPhase::Attack });
+        println!("C1 {tag} {:?} -> {:?}", names(&state, LEA), decided(&state, LEA));
+    }
+    // Répondre.
+    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    let vet = veteran(invited.clone(), SAM);
+    for (tag, state, hand) in [("5 marches", &invited, marches(5)), ("5 rages", &invited, rages(5)), ("vet 5 marches", &vet, marches(5)), ("vet 5 rages", &vet, rages(5)), ("vet 2 rages+1 marche", &vet, [rages(2), marches(1)].concat()), ("vet 4 rages + marche", &vet, [rages(4), marches(1)].concat()), ("vet 6 rages + marche", &vet, [rages(6), marches(1)].concat())] {
+        let mut seen = view(state, SAM);
+        seen.hand = hand.clone();
+        println!("C2 {tag} {:?} {:?}", own_share_outcome(&seen, &normal()), ruled_action(state, |v| v.hand = hand.clone()));
+    }
+    // Renoncer.
+    for (tag, vet, hand) in [("5 marches", false, marches(5)), ("vet 5 rages+marche", true, [rages(5), marches(1)].concat()), ("vet 8 rages", true, rages(8)), ("vet 5 marches", true, marches(5))] {
+        let state = if vet { veteran(accepted_two(), LEA) } else { accepted_two() };
+        let state = dealt(state, LEA, &hand, &rages(5));
+        println!("C3 {tag} {:?} {:?} {:?}", names(&state, LEA), own_share_outcome(&view(&state, LEA), &normal()), decided(&state, LEA));
+    }
+    // Ennemi errant provoqué.
+    let roaming_hex = Hex::new(3, -5);
+    for n in 1..=8 {
+        let base = act(&two_with(&[EnemyColor::Violet, EnemyColor::Violet]), propose(&[(LEA, 1), (SAM, 1)]));
+        let hand = [marches(1), rages(n)].concat();
+        let base = dealt(veteran(act(&base, ACCEPT), LEA), LEA, &hand, &rages(5));
+        let token = base.enemy_pile(EnemyColor::Green)[0];
+        let with = apply(base.clone(), &Event::EnemyTokenPlaced { token, hex: roaming_hex });
+        let v = |s: &GameState| own_share_outcome(&view(s, LEA), &normal());
+        println!("C4 {n} rages {token:?} sans {:?} avec {:?} -> {:?}", v(&base), v(&with), decided(&with, LEA));
+    }
+    // Ennemi errant qui renverse l'issue ; un ennemi déjà engagé par Léa ne compte plus pour Sam.
+    for nth in 0..4 {
+        for (vet, n) in [(false, 3), (false, 4), (false, 5), (true, 3), (true, 5)] {
+            let base = act(&two_with(&[EnemyColor::Violet, EnemyColor::Violet]), propose(&[(LEA, 1), (SAM, 1)]));
+            let hand = [marches(1), rages(n)].concat();
+            let base = act(&base, ACCEPT);
+            let base = if vet { veteran(base, LEA) } else { base };
+            let base = dealt(base, LEA, &hand, &rages(5));
+            let mut with = base.clone();
+            for k in 0..=nth {
+                let token = with.enemy_pile(EnemyColor::Green)[0];
+                let hex = if k == nth { roaming_hex } else { Hex::new(-2 - k as i32, 0) };
+                with = apply(with, &Event::EnemyTokenPlaced { token, hex });
+            }
+            let v = |s: &GameState| own_share_outcome(&view(s, LEA), &normal());
+            println!("C5 vet {vet} {n} rages {:?} sans {:?} avec {:?}", with.enemy_tokens_at(roaming_hex), v(&base), v(&with));
+        }
+    }
+    for n in [2, 3, 5] {
+        let before = accepted_two();
+        let token = before.enemy_pile(EnemyColor::Green)[0];
+        let place = |s: GameState| apply(s, &Event::EnemyTokenPlaced { token, hex: roaming_hex });
+        let hand = [marches(1), rages(n)].concat();
+        let sam = |s: GameState| dealt(veteran(s, SAM), SAM, &hand, &rages(5));
+        let (_, engaged) = fight(&place(before.clone()), |enemy| enemy.hex == CITY);
+        let engaged = sam(engaged);
+        let fresh = sam(place(fight_all(&before).1));
+        let none = sam(fight_all(&before).1);
+        let v = |s: &GameState| own_share_outcome(&view(s, SAM), &normal());
+        println!("C6 {n} {:?} engagé par Léa {:?} neuf {:?} sans errant {:?}", names(&none, SAM), v(&engaged), v(&fresh), v(&none));
+    }
+}
