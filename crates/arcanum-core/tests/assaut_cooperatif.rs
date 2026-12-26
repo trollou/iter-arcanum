@@ -1255,3 +1255,25 @@ fn essai_273_distorsion_et_deux_cites() {
         state.assault(LEA).map(|assault| assault.from)
     );
 }
+
+/// Les terrains autour de la case d'où le sort n'atteint pas la cité, et Vol avant d'entrer.
+#[test]
+fn essai_273_terrains_et_vol() {
+    let state = two_by_night();
+    for (q, r) in [(4, -2), (4, -3), (4, -4), (3, -3), (3, -4)] {
+        let hex = Hex::new(q, r);
+        println!("{hex:?} {:?}", state.map().space(hex));
+    }
+    let state = apply(
+        sam_to_attack(),
+        &Event::SkillGained {
+            player: SAM,
+            skill: arcanum_core::Skill::Flight,
+        },
+    );
+    for action in legal_actions(&state, SAM) {
+        if format!("{action:?}").contains("Flight") {
+            println!("{action:?}");
+        }
+    }
+}
