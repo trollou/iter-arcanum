@@ -304,6 +304,12 @@ fn play_game(config: &ArenaConfig, game: u64) -> (GameReport, bool) {
     if let Some(results) = &config.results {
         write_result(results, config, &report);
     }
+    if let Some(runner) = runner
+        .as_ref()
+        .filter(|_| std::env::var_os("ASSAUTS").is_some())
+    {
+        print_assaults(&report, runner);
+    }
     (report, checked)
 }
 
@@ -329,6 +335,69 @@ fn write_result(path: &std::path::Path, config: &ArenaConfig, report: &GameRepor
     if let Err(error) = written {
         eprintln!("cannot write {}: {error}", path.display());
     }
+}
+
+/// Essai #402 : une ligne par combat de cité sur la sortie d'erreur, pour les séries sans traces.
+fn print_assaults(report: &GameReport, runner: &GameRunner) {
+    let campaign = crate::search::Campaign::embedded();
+    let normal = crate::heuristic::AiParams::embedded(arcanum_core::AiLevel::Normal)
+        .expect("paramètres de Normal");
+    let mut fights: std::collections::BTreeMap<_, (serde_json::Value, usize, usize)> =
+        std::collections::BTreeMap::new();
+    let wounds = |view: &PlayerView| {
+        let cards = view
+            .hand
+            .iter()
+            .chain(&view.discard)
+            .chain(&view.deck_cards);
+        cards.filter(|card| card.card().is_wound()).count()
+            + view
+                .units
+                .iter()
+                .map(|unit| unit.wounds as usize)
+                .sum::<usize>()
+    };
+    let (mut given_up, mut refused, mut accepted) = (0, 0, 0);
+    for record in runner.decision_log().entries() {
+        let view = &record.view;
+        match record.legal_actions.get(record.chosen) {
+            Some(Action::GiveUpCooperativeAssault) => given_up += 1,
+            Some(Action::AnswerCooperativeAssault { accept: true }) => accepted += 1,
+            Some(Action::AnswerCooperativeAssault { accept: false }) => refused += 1,
+            _ => {}
+        }
+        let Some(combat) = &view.combat else {
+            continue;
+        };
+        if combat.duel.is_some() || combat.enemies.iter().all(|enemy| enemy.city.is_none()) {
+            continue;
+        }
+        let key = (view.round, view.turn, record.player);
+        let entry = fights.entry(key).or_insert_with(|| {
+            let weights = campaign.weights(&normal, crate::search::Phase::of(view));
+            let role = match &view.cooperative_assault {
+                None => "seul",
+                Some(assault) if assault.initiator == record.player => "initiateur",
+                Some(_) => "invité",
+            };
+            let line = serde_json::json!({
+                "seed": report.seed, "manche": view.round, "role": role, "niveau": view.level,
+                "main": view.hand.len(),
+                "estime": crate::heuristic::threshold_outcome(view, &weights),
+                "blessures": wounds(view),
+            });
+            (line, 0, 0)
+        });
+        let city = combat.enemies.iter().filter(|enemy| enemy.city.is_some());
+        entry.1 = entry.1.max(city.filter(|enemy| enemy.defeated).count());
+        entry.2 = wounds(view);
+    }
+    for (mut line, defeated, after) in fights.into_values() {
+        line["vaincus"] = defeated.into();
+        line["apres"] = after.into();
+        eprintln!("ASSAUT {line}");
+    }
+    eprintln!("REPONSES oui {accepted} non {refused} renonce {given_up}");
 }
 
 /// Fait avancer la partie jusqu'à sa fin ou une anomalie.

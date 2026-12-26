@@ -95,6 +95,14 @@ impl Campaign {
                 *weight = value;
             }
         }
+        // Essai #402 : ce qu'un défenseur vaincu garde dans la note.
+        if phase == Phase::Siege {
+            for value in [15, 20, 30] {
+                if crate::heuristic::trial(&format!("acquis{value}")) {
+                    params.note.defenders = f64::from(value);
+                }
+            }
+        }
         params
     }
 }

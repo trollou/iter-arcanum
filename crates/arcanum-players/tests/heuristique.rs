@@ -440,6 +440,7 @@ const STAKES: Stakes = Stakes {
     reward: 0.0,
     wound: 1.0,
     armor: 2.0,
+    knockout: f64::INFINITY,
 };
 
 /// L'issue contre cet ennemi, sur la case du site `site`.

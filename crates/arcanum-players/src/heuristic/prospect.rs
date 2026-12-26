@@ -26,6 +26,7 @@ struct Planned {
     options: Vec<Vec<Fate>>,
     spoils: Spoils,
     armor: f64,
+    knockout: f64,
     plans: Rc<Vec<AssaultPlan>>,
 }
 
@@ -47,6 +48,7 @@ impl PlanMemo {
                 && one.options == options
                 && one.spoils == spoils
                 && one.armor == stakes.armor
+                && one.knockout == stakes.knockout
         };
         if let Some(same) = known.iter().find(same) {
             return Rc::clone(&same.plans);
@@ -58,6 +60,7 @@ impl PlanMemo {
             options: options.to_vec(),
             spoils,
             armor: stakes.armor,
+            knockout: stakes.knockout,
             plans: Rc::clone(&plans),
         });
         plans
@@ -83,6 +86,7 @@ pub(super) fn prospect_with(view: &PlayerView, params: &AiParams, memo: &PlanMem
         reward: 0.0,
         wound: params.note.expected_wound.abs(),
         armor: f64::from(view.armor),
+        knockout: super::fight::knockout(view),
     };
     let site = combat_site(view, combat);
     let spoils = spoils(view, params, combat, site);
@@ -311,6 +315,7 @@ mod tests {
             reward: 0.0,
             wound: 1.0,
             armor: 2.0,
+            knockout: f64::INFINITY,
         };
         let memo = PlanMemo::default();
         let best = |each| {

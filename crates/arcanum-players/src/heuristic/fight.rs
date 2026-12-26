@@ -88,6 +88,8 @@ pub struct Stakes {
     pub wound: f64,
     /// L'armure du héros.
     pub armor: f64,
+    /// Essai #402 : les Blessures qui l'assomment (sa limite de main), il perd alors sa main.
+    pub knockout: f64,
 }
 
 /// L'issue estimée : la probabilité de victoire, les Blessures attendues du héros et la valeur
@@ -748,8 +750,21 @@ impl Fight {
             reward: self.reward,
             wound: params.note.expected_wound.abs(),
             armor: f64::from(view.armor),
+            knockout: knockout(view),
         }
     }
+}
+
+/// Essai #402 : les Blessures de plus qui assomment le héros (MKUE p. 9).
+pub(super) fn knockout(view: &PlayerView) -> f64 {
+    if !super::rules::trial("assomme") {
+        return f64::INFINITY;
+    }
+    let taken = view
+        .combat
+        .as_ref()
+        .map_or(0, |combat| combat.wounds_to_hand as usize);
+    view.hand_limit.saturating_sub(taken) as f64
 }
 
 /// Ce dont dépend la main type.

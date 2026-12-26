@@ -23,6 +23,7 @@ env:
   SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
   LOTS: 8
   ESSAI: ${{ inputs.essai }}
+  ASSAUTS: 1
 jobs:
   lot:
     name: Lot ${{ matrix.lot }}

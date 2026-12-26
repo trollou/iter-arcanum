@@ -81,7 +81,24 @@ impl Rollout<'_> {
                 }
             }
         }
-        turn_end_note(&view(&state, self.me), self.judge)
+        let seen = view(&state, self.me);
+        if std::env::var_os("JUGE").is_some() {
+            let cities: Vec<_> = seen
+                .cities
+                .values()
+                .map(|c| (c.level, c.shields.len(), c.leader.is_some()))
+                .collect();
+            let mut without = self.judge.clone();
+            without.goals.cities = 0.0;
+            eprintln!(
+                "JUGE note {:.1} sans but de cité {:.1} gloire {} cités {:?}",
+                turn_end_note(&seen, self.judge),
+                turn_end_note(&seen, &without),
+                seen.fame,
+                cities
+            );
+        }
+        turn_end_note(&seen, self.judge)
     }
 }
 

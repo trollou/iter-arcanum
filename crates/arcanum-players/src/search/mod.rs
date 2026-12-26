@@ -227,6 +227,19 @@ impl SearchPlayer {
         let values = self.compare(root, &contenders, budget, stop);
         let done: usize = values.iter().map(Vec::len).sum();
         let winner = preferred(&values, self.params.margin);
+        if std::env::var_os("SUIVI").is_some() && root.view().cooperative_assault.is_some() {
+            eprintln!("RECHERCHE joueur {} gagnant {winner}", root.player().0);
+            for (value, contender) in values.iter().zip(&contenders) {
+                eprintln!(
+                    "   moyenne {:.2} ({}) stratégie {} plan {:.2} {:?}",
+                    mean(value),
+                    value.len(),
+                    contender.strategy,
+                    contender.line.value,
+                    contender.line.end
+                );
+            }
+        }
         self.spent.1 += done;
         self.stats.searches += 1;
         self.stats.rollouts += done;
