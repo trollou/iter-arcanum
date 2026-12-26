@@ -15,12 +15,6 @@
         "goals.city_reward": 15.4,
     },
     // En plus, dans les trois dernières manches : découvrir les cités et les assaillir.
-    siege: {
-        "goals.city_reward": 30.0,
-        "goals.exploration": 5.0,
-        "goals.besieging": 0.3,
-        "note.expected_wound": -0.8,
-        "note.defenders": 10.0,
-        "note.tiles": 2.0,
-    },
+    // Essai : croissance seule, sans siège.
+    siege: {},
 )

@@ -1,0 +1,4 @@
+# Essai de la spec #358 (branche jamais fusionnée) : la croissance sans le siège, graines de A1 et A2.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+croissance-solo solo-conquest     hard      20000..20299  40
+croissance-coop blitz-cooperation hard,hard 20000..20299  70
