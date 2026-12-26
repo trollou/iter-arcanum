@@ -10,7 +10,7 @@ use crate::heuristic::{AiParams, AiParamsError};
 
 const CAMPAIGN: &str = include_str!("../../content/ai/campagne.ron");
 
-/// Le siège dure les dernières manches du scénario (MKUE p. 19 et 20).
+/// Le siège dure les dernières manches d'un scénario en équipe (MKUE p. 20).
 const SIEGE_ROUNDS: u32 = 3;
 
 /// Les poids qu'appelle une manche.
@@ -19,7 +19,8 @@ pub enum Phase {
     /// Ceux de Normal : des adversaires, ou aucune cité à prendre.
     Normal,
     Growth,
-    /// La croissance, complétée pour prendre les cités.
+    /// La croissance, complétée pour prendre les cités : en équipe seulement. En solitaire, elle
+    /// coûte du score sans gain net de cités (D4).
     Siege,
 }
 
@@ -32,7 +33,7 @@ impl Phase {
         let alone = view.opponents.is_empty() || scenario.team();
         if !alone || scenario.cities() == CityRule::Closed {
             Phase::Normal
-        } else if view.round + SIEGE_ROUNDS > u32::from(scenario.rounds()) {
+        } else if scenario.team() && view.round + SIEGE_ROUNDS > u32::from(scenario.rounds()) {
             Phase::Siege
         } else {
             Phase::Growth

@@ -14,7 +14,7 @@
         "goals.deck_share": 0.49,
         "goals.city_reward": 15.4,
     },
-    // En plus, dans les trois dernières manches : découvrir les cités et les assaillir.
+    // En plus, en équipe seulement, dans les trois dernières manches : découvrir les cités et les assaillir.
     siege: {
         "goals.city_reward": 30.0,
         "goals.exploration": 5.0,
