@@ -1,0 +1,3 @@
+# Essai de la spec #358 (branche jamais fusionnée) : Coopération totale, la croissance sans le siège.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+totale-sans-siege full-cooperation hard,hard 20000..20199 200
