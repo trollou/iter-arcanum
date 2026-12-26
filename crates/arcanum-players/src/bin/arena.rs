@@ -44,6 +44,7 @@ fn main() -> ExitCode {
             files,
             series,
             interactions,
+            ..
         }) => return merge_files(&files, series, interactions),
         Err(message) => {
             eprintln!("{message}\n\n{}", args::USAGE);

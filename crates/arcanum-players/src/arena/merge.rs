@@ -119,6 +119,11 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
     text.join("\n")
 }
 
+/// Issue #398 : la comparaison, en Markdown, de deux versions de l'ordinateur sur les mêmes parties.
+pub fn compare(_before: &[String], _after: &[String]) -> String {
+    todo!()
+}
+
 /// Ce qu'une partie dit d'un joueur : une seule observation, car ses sièges n'y sont pas
 /// indépendants (en coopération, la victoire est commune).
 struct Sample {

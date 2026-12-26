@@ -24,6 +24,8 @@ pub enum Command {
     /// Issue #371 : réunit les résultats de plusieurs lots.
     Merge {
         files: Vec<PathBuf>,
+        /// Issue #398 : les résultats de la version de référence, à comparer à ceux de `files`.
+        before: Vec<PathBuf>,
         series: Option<PathBuf>,
         /// Les séries attendues sont jouées avec `--interactions`.
         interactions: bool,
@@ -97,6 +99,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         return Ok(Command::Merge {
             interactions,
             files: merge,
+            before: Vec::new(),
             series: values.get("--series").map(PathBuf::from),
         });
     }
@@ -684,6 +687,14 @@ mod tests {
             }
             other => panic!("{other:?}"),
         }
+        // Issue #398 : les résultats de la version de référence, à part.
+        match parse(&args("--merge a --before b --before c")) {
+            Ok(Command::Merge { files, before, .. }) => {
+                assert_eq!(files, [PathBuf::from("a")]);
+                assert_eq!(before, [PathBuf::from("b"), PathBuf::from("c")]);
+            }
+            other => panic!("{other:?}"),
+        }
         // Les parties attendues sont celles jouées avec `--interactions`.
         assert!(matches!(
             parse(&args("--merge a --interactions")),
@@ -703,6 +714,10 @@ mod tests {
                 "--scenario",
             ),
             ("--merge a --batch 9/2".to_string(), "--batch"),
+            (
+                "--scenario solo-conquest --seats hard --before b".to_string(),
+                "--before",
+            ),
             ("--merge a --params 1=x.ron".to_string(), "--params"),
             (format!("--series {file} --batch 3/2"), "--batch"),
             (format!("--series {file} --batch 0/2"), "--batch"),
