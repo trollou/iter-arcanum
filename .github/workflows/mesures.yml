@@ -6,6 +6,11 @@ on:
       series:
         description: Fichier de séries
         default: scripts/series/difficile-expert.txt
+      reference:
+        description: >-
+          Version à comparer (branche, tag ou SHA complet), vide pour aucune. Le temps de calcul
+          double, et un lot reste limité à 330 minutes.
+        default: ""
   # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
   # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
   push:
@@ -19,6 +24,7 @@ concurrency:
 env:
   SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
   LOTS: 8
+  REFERENCE: ${{ inputs.reference }}
 jobs:
   lot:
     name: Lot ${{ matrix.lot }}
@@ -34,19 +40,43 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # Après la version mesurée : son extraction viderait le dossier.
+      - uses: actions/checkout@v7
+        if: inputs.reference != ''
+        with:
+          ref: ${{ inputs.reference }}
+          path: reference
+          persist-credentials: false
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
           toolchain: stable
       - run: cargo build --release -p arcanum-players --bin arena
+      - if: inputs.reference != ''
+        run: cargo build --release -p arcanum-players --bin arena --manifest-path reference/Cargo.toml --target-dir target-reference
       - name: Jouer le lot
         timeout-minutes: 330
-        run: target/release/arena --series "$SERIES" --batch "${{ matrix.lot }}/$LOTS" --results "lot-${{ matrix.lot }}.jsonl"
+        # La référence d'abord : elle lit le fichier de séries et les paramètres de la version
+        # mesurée, et échoue tout de suite (code 2) si elle ne le peut pas. Ses anomalies (code 1)
+        # sont comptées au bilan sans faire échouer le lot.
+        run: |
+          play=(--series "$SERIES" --batch "${{ matrix.lot }}/$LOTS")
+          if [ -n "$REFERENCE" ]; then
+            code=0
+            target-reference/release/arena "${play[@]}" --results "avant-${{ matrix.lot }}.jsonl" || code=$?
+            if [ "$code" -eq 2 ]; then
+              echo "::error::La version de référence $REFERENCE refuse $SERIES (message ci-dessus) : choisir une version plus récente ou un fichier de séries qu'elle sait lire."
+            fi
+            if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
+          fi
+          target/release/arena "${play[@]}" --results "lot-${{ matrix.lot }}.jsonl"
       # Même interrompu, le lot garde les parties finies.
       - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: lot-${{ matrix.lot }}
-          path: lot-${{ matrix.lot }}.jsonl
+          path: |
+            lot-${{ matrix.lot }}.jsonl
+            avant-${{ matrix.lot }}.jsonl
   bilan:
     name: Bilan
     needs: lot
@@ -66,14 +96,24 @@ jobs:
           merge-multiple: true
       - run: |
           merge=()
-          for file in lots/*.jsonl; do merge+=(--merge "$file"); done
+          for file in lots/lot-*.jsonl; do merge+=(--merge "$file"); done
+          for file in lots/avant-*.jsonl; do
+            if [ -e "$file" ]; then
+              merge+=(--before "$file")
+              cat "$file" >> avant.jsonl
+            fi
+          done
           cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md
           # Aussi dans le journal : un fil cloud ne peut pas télécharger les artefacts.
           tee -a "$GITHUB_STEP_SUMMARY" < bilan.md
-          cat lots/*.jsonl > resultats.jsonl
+          if [ -n "$REFERENCE" ] && [ ! -e avant.jsonl ]; then
+            echo "::warning::Aucun résultat de la version de référence $REFERENCE : pas de comparaison."
+          fi
+          cat lots/lot-*.jsonl > resultats.jsonl
       - uses: actions/upload-artifact@v7
         with:
           name: bilan
           path: |
             bilan.md
             resultats.jsonl
+            avant.jsonl

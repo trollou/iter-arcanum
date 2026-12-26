@@ -39,7 +39,10 @@ fn gap_is_computed_game_by_game() {
     has(&text, "| s | hard | Fame | 2 | 30.0 | 34.0 | +4.0 ± 0.0 |");
     has(&text, "| s | hard | Score | 2 | 65.0 | 60.0 | -5.0 ± 1.0 |");
     has(&text, "| s | hard | Wins | 2 | 0 % | 50 % | +50 ± 50 pts |");
-    has(&text, "| s | hard | Took a city | 2 | 0 % | 100 % | +100 ± 0 pts |");
+    has(
+        &text,
+        "| s | hard | Took a city | 2 | 0 % | 100 % | +100 ± 0 pts |",
+    );
 }
 
 // Seules les parties finies des deux côtés se comparent ; les autres sont comptées à part.
@@ -72,4 +75,50 @@ fn measure_without_values_has_no_row() {
     );
     assert!(!text.contains("| Score |"), "{text}");
     has(&text, "| s | hard | Fame | 1 | 10.0 | 10.0 | +0.0 |");
+}
+
+// Une partie anormale après la modification ne se compare pas : sa référence reste seule.
+#[test]
+fn anomaly_after_is_not_compared() {
+    let mut capped = game(2, 900, Some(900), true, 1);
+    capped["outcome"] = "DecisionCap".into();
+    let before = [
+        game(1, 10, Some(10), false, 0),
+        game(2, 20, Some(20), false, 0),
+    ];
+    let text = compare(&before, &[game(1, 12, Some(12), false, 0), capped]);
+    has(&text, "| s | hard | Fame | 1 | 10.0 | 12.0 | +2.0 |");
+    has(&text, "- s: 1 game(s) only before, 0 only after");
+}
+
+// Une ligne coupée de la référence est signalée.
+#[test]
+fn unreadable_reference_line_is_reported() {
+    let text = merge::compare(&["{\"series\": \"s".to_string()], &[]);
+    has(&text, "- 1 unreadable line(s) left out before");
+}
+
+// L'exécutable ne compare que si `--before` est donné : sans lui, le bilan ne change pas.
+#[test]
+fn arena_compares_only_with_before() {
+    let dir = std::env::temp_dir().join(format!("arena-compare-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("dossier");
+    let (before, after) = (dir.join("before.jsonl"), dir.join("after.jsonl"));
+    std::fs::write(&before, game(1, 10, None, false, 0).to_string()).expect("référence");
+    std::fs::write(&after, game(1, 13, None, false, 0).to_string()).expect("résultats");
+    let bilan = |with_before: bool| {
+        let mut arena = std::process::Command::new(env!("CARGO_BIN_EXE_arena"));
+        arena.arg("--merge").arg(&after);
+        if with_before {
+            arena.arg("--before").arg(&before);
+        }
+        let output = arena.output().expect("arena");
+        assert!(output.status.success(), "{output:?}");
+        String::from_utf8(output.stdout).expect("UTF-8")
+    };
+    let (alone, compared) = (bilan(false), bilan(true));
+    let _ = std::fs::remove_dir_all(&dir);
+    assert!(!alone.contains("Before → after"), "{alone}");
+    assert!(compared.starts_with(alone.trim_end()), "{compared}");
+    has(&compared, "| s | hard | Fame | 1 | 10.0 | 13.0 | +3.0 |");
 }

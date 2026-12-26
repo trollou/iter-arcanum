@@ -91,6 +91,15 @@ dans le résumé de l'exécution et dans le journal du job « Bilan » (un fil c
 artefacts), et les artefacts `bilan` (`bilan.md`, `resultats.jsonl`, une ligne par partie) et `lot-1` à `lot-8` (les
 parties finies, même si un lot est interrompu).
 
+**Comparer deux versions** (issue #398) : l'entrée facultative « reference » (branche, tag ou SHA complet ; vide, rien ne
+change) fait jouer à chaque lot les mêmes parties (séries, graines, fichiers de paramètres de la branche mesurée) avec
+la version de référence, puis avec la version mesurée. Le bilan ajoute un tableau, par série et joueur : avant, après et
+l'écart calculé partie par partie avec son erreur, pour la Gloire, le score, les victoires et les cités prises
+(`arena --merge … --before …`). Les lots gardent aussi `avant-i.jsonl` (réunis dans `avant.jsonl`). Le temps de calcul
+double, dans la même limite de 330 minutes par lot : au besoin, raccourcir le fichier de séries. La référence doit savoir
+lire le fichier de séries et les paramètres de la branche mesurée ; sinon chaque lot échoue avant de jouer, avec un
+message. Elle doit dater au moins de l'issue #371 (`--series`).
+
 Il ne part jamais tout seul :
 
 - onglet Actions, « Mesures », « Run workflow » (choisir la branche et le fichier de séries), une fois le fichier sur

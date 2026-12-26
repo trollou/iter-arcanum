@@ -5,20 +5,36 @@ use std::process::ExitCode;
 
 use arcanum_players::arena::{self, args, merge, series};
 
+/// Les lignes des fichiers de résultats de l'argument `argument`.
+fn read_lines(argument: &str, files: &[PathBuf]) -> Result<Vec<String>, String> {
+    let mut lines = Vec::new();
+    for file in files {
+        let text = std::fs::read_to_string(file)
+            .map_err(|error| format!("{argument} cannot read {}: {error}", file.display()))?;
+        lines.extend(text.lines().map(str::to_string));
+    }
+    Ok(lines)
+}
+
 /// Issue #371 : écrit le bilan des fichiers de résultats.
-fn merge_files(files: &[PathBuf], series: Option<PathBuf>, interactions: bool) -> ExitCode {
+fn merge_files(
+    files: &[PathBuf],
+    before: &[PathBuf],
+    series: Option<PathBuf>,
+    interactions: bool,
+) -> ExitCode {
     let read = || -> Result<String, String> {
         let mut expected = series.map_or(Ok(Vec::new()), |file| series::load(&file))?;
         for one in &mut expected {
             one.config.interactions = interactions;
         }
-        let mut lines = Vec::new();
-        for file in files {
-            let text = std::fs::read_to_string(file)
-                .map_err(|error| format!("--merge cannot read {}: {error}", file.display()))?;
-            lines.extend(text.lines().map(str::to_string));
+        let lines = read_lines("--merge", files)?;
+        let mut text = merge::merge(&lines, &expected);
+        if !before.is_empty() {
+            let reference = read_lines("--before", before)?;
+            text = format!("{text}\n\n{}", merge::compare(&reference, &lines));
         }
-        Ok(merge::merge(&lines, &expected))
+        Ok(text)
     };
     match read() {
         Ok(text) => {
@@ -42,10 +58,10 @@ fn main() -> ExitCode {
         Ok(args::Command::Run { configs, json }) => (configs, json),
         Ok(args::Command::Merge {
             files,
+            before,
             series,
             interactions,
-            ..
-        }) => return merge_files(&files, series, interactions),
+        }) => return merge_files(&files, &before, series, interactions),
         Err(message) => {
             eprintln!("{message}\n\n{}", args::USAGE);
             return ExitCode::from(2);
