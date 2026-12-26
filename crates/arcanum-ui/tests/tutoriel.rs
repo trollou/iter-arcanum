@@ -934,6 +934,47 @@ fn prepared_game_keeps_nothing_of_its_generation_time() {
     check_prepared(&saved, &copy);
 }
 
+/// Issue #378 : `tutoriel-niveau-2`, le tutoriel suivi jusqu'au choix du niveau 2 (étape 2.16)
+/// puis enregistré. Régénérer avec `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test
+/// tutoriel`.
+#[test]
+fn tutorial_prepared_game_offers_the_level_choice() {
+    let path = repository_assets_dir()
+        .join("..")
+        .join("scripts")
+        .join("parties")
+        .join("tutoriel-niveau-2.json");
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "s2_16");
+    check_saved(&mut session, dir.path(), &path);
+    let prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
+        panic!(
+            "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
+            path.display()
+        )
+    });
+    assert_eq!(step_id(&prepared), Some("s2_16"));
+    assert!(
+        prepared
+            .legal_actions()
+            .iter()
+            .all(|action| matches!(action, Action::ChooseSkill { .. }))
+    );
+    assert_eq!(prepared.view(), session.view(), "périmée : régénérer");
+}
+
+/// Enregistre la partie par la commande « Enregistrer » et la compare à celle de `path`.
+fn check_saved(session: &mut GameSession, saves: &std::path::Path, path: &std::path::Path) {
+    session.command(Command::Save);
+    let saved = std::fs::read_dir(saves)
+        .expect("dossier")
+        .map(|entry| entry.expect("entrée").path())
+        .find(|path| !path.ends_with("auto.json"))
+        .expect("sauvegarde écrite");
+    check_prepared(&saved, path);
+}
+
 /// C10 : l'écran se construit sur les actions filtrées : en 1.3, la fenêtre du mana n'offre que le
 /// dé bleu, et son bouton joue l'action acceptée.
 #[test]
@@ -977,13 +1018,7 @@ fn explanation_prepared_games_follow_the_tutorial() {
     session.command(Command::TutorialNext);
     let check = |session: &mut GameSession, name: &str, shown: &str| {
         let path = parties.join(format!("{name}.json"));
-        session.command(Command::Save);
-        let saved = std::fs::read_dir(dir.path())
-            .expect("dossier")
-            .map(|entry| entry.expect("entrée").path())
-            .find(|path| !path.ends_with("auto.json"))
-            .expect("sauvegarde écrite");
-        check_prepared(&saved, &path);
+        check_saved(session, dir.path(), &path);
         let mut prepared = GameSession::from_save(&path).unwrap_or_else(|error| {
             panic!(
                 "{} : {error:?} (ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel)",
