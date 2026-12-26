@@ -14,7 +14,7 @@ Dans un assaut coopératif, un ordinateur ne se bat plus pour rien : il n'accept
 la cité il attaque au lieu de s'arrêter après avoir pris ses Blessures.
 
 Dans l'essai (Difficile à deux, Coopération éclair), les combats coopératifs sans défenseur vaincu passent de 13 sur 21 (24 parties) à 16 sur 83 (300 parties), et le score
-moyen sur 300 parties de 36 à 47.
+moyen sur 300 parties de 36 à 47. En Coopération totale, il passe de 48 à 62.
 
 ## Règles
 
@@ -118,17 +118,25 @@ Sur 300 parties (graines 20000 à 20299, celles des mesures de la spec #358 ; ±
 | Finir, répondre, renoncer, ennemis errants | 3 manches | 19 % | 38,6 ± 0,7 | 28,8 ± 0,4 | 0 |
 | Toutes, et 30 par défenseur vaincu | 3 manches | 17 % | 46,6 ± 0,6 | 31,2 ± 0,4 | 0 |
 | Toutes, et 30 par défenseur vaincu | 2 manches | 11 % | 46,7 ± 0,6 | 31,2 ± 0,4 | 0 |
-@@TOTALE@@
 
-Les combats de cité de ces deux dernières séries :
+Coopération totale, 200 parties (graines 20000 à 20199) :
 
-| Siège | Combats à deux | Pour rien | Blessures par combat | Invitations acceptées / refusées | Renonciations | Assauts seul | Pour rien |
+| Règles | Siège | Une cité prise | Score | Gloire | Victoires |
+|---|---|---|---|---|---|
+| Aujourd'hui | 3 manches | 45 % | 47,7 ± 1,4 | 37,1 | 0 |
+| Aujourd'hui | aucun | 31 % | 64,2 ± 0,9 | 41,6 | 0 |
+| Toutes, et 30 par défenseur vaincu | 3 manches | 50 % | 62,0 ± 0,9 | 42,8 ± 0,7 | 0 |
+
+Les combats de cité des trois séries avec toutes les règles :
+
+| Série | Combats à deux | Pour rien | Blessures par combat | Invitations acceptées / refusées | Renonciations | Assauts seul | Pour rien |
 |---|---|---|---|---|---|---|---|
-| 3 manches | 83 | 16 (19 % ± 4) | 1,9 | 66 / 49 | 49 | 143 | 7 (5 %) |
-| 2 manches | 76 | 13 (17 % ± 4) | 2,4 | 62 / 46 | 48 | 128 | 10 (8 %) |
+| Éclair, 3 manches | 83 | 16 (19 % ± 4) | 1,9 | 66 / 49 | 49 | 143 | 7 (5 %) |
+| Éclair, 2 manches | 76 | 13 (17 % ± 4) | 2,4 | 62 / 46 | 48 | 128 | 10 (8 %) |
+| Totale, 3 manches | 137 | 26 (19 % ± 3) | 1,8 | 93 / 75 | 49 | 296 | 5 (2 %) |
 
-- Le score gagne 10 points et retrouve presque celui d'une partie sans siège (48,8), en prenant bien plus de cités (17 % contre 3 %). L'écart avec
-  les 14 % d'aujourd'hui, lui, reste dans l'erreur des séries (± 2 chacune).
+- Le score gagne 10 points en éclair et 14 en totale. Il retrouve presque celui d'une partie sans siège (48,8 et 64,2), en prenant bien plus de cités (17 % contre 3 %, 50 %
+  contre 31 %). L'écart de cités avec aujourd'hui (14 % et 45 %), lui, reste dans l'erreur des séries.
 - Les renonciations sont nombreuses : la part tirée au hasard est souvent plus dure que la moyenne sur laquelle l'ordinateur a accepté. Chacune coûte un tour, mais ni Blessure
   ni Réputation. Les défenseurs vaincus par l'autre participant le restent.
 
@@ -253,7 +261,7 @@ parts possibles compte. Un ennemi errant est face visible.
 
 ## Questions ouvertes
 
-- **Q1** — Durée du siège : trois manches dans les deux scénarios (proposé, voir « Durée du siège »), ou deux en Coopération éclair ? Même score, mais 11 % de parties avec une cité
+- **Q1** — Durée du siège : trois manches dans les deux scénarios (proposé, voir « Durée du siège » ; trois en totale dans les deux cas), ou deux en Coopération éclair ? Même score, mais 11 % de parties avec une cité
   prise au lieu de 17 %.
 - **Q2** — Un ordinateur qui a accepté un assaut peut y renoncer si les défenseurs tirés sont trop forts pour lui, avec un équipier humain aussi. La spec #201 (C77, D14, D15) disait l'inverse :
   un assaut accepté est toujours mené. Proposé : renoncer.
