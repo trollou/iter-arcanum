@@ -1,0 +1,5 @@
+# Maquette #304 : le second réglage contre le premier, puis Expert avec ses poids (mêmes graines que T3).
+X1-second  blitz-conquest normal=essais-304/normal-second.ron,normal=essais-304/normal-tous.ron 56000..56199 13
+X1-second  blitz-conquest normal=essais-304/normal-tous.ron,normal=essais-304/normal-second.ron 56000..56199 13
+X2-expert  blitz-conquest expert=essais-304/expert-second.ron,hard      52100..52174 177
+X2-expert  blitz-conquest hard,expert=essais-304/expert-second.ron      52100..52174 177
