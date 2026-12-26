@@ -1,0 +1,8 @@
+# Maquette #304 : les mêmes poids à trois, en Conquête totale et en Première reconnaissance.
+B-trois  blitz-conquest       normal=essais-304/normal-tous.ron,normal,normal 55000..55029 20
+B-trois  blitz-conquest       normal,normal=essais-304/normal-tous.ron,normal 55000..55029 20
+B-trois  blitz-conquest       normal,normal,normal=essais-304/normal-tous.ron 55000..55029 20
+F-totale full-conquest        normal=essais-304/normal-tous.ron,normal        55000..55039 25
+F-totale full-conquest        normal,normal=essais-304/normal-tous.ron        55000..55039 25
+P-reco   first-reconnaissance normal=essais-304/normal-tous.ron,normal        55000..55039 8
+P-reco   first-reconnaissance normal,normal=essais-304/normal-tous.ron        55000..55039 8
