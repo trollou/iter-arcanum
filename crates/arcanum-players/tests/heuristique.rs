@@ -2687,16 +2687,22 @@ fn a_unit_paying_the_entry_does_not_fight() {
     let share = share_with(&hand, peasants);
     assert_eq!(share, paid_share(&hand));
     assert!(share <= 0.0 && fighting > 0.0, "{share} {fighting}");
+    // Aussi quand une unité épuisée la précède.
+    let second = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Catapults), unit(Unit::Peasants)];
+        v.units[0].ready = false;
+    });
+    assert_eq!(second, paid_share(&hand));
 }
 
-// MKUE p. 9, 3.b — Une Blessure ne se joue pas de côté : il faut deux cartes pour entrer.
+// MKUE p. 7, 2.c — Une Blessure ne se joue pas de côté : il faut deux cartes pour entrer.
 #[test]
 fn a_wound_pays_nothing() {
     let hand = [rages(4), vec![wound(1)]].concat();
     assert_eq!(share_with(&hand, |_| {}), paid_share(&rages(2)));
 }
 
-// MKUE p. 4, 2.g — Une unité ou une compétence déjà utilisée ne paie rien.
+// MKUE p. 5, *Activating Units* et *Using Skills* — Déjà utilisée, ou l'unité blessée : rien à payer.
 #[test]
 fn a_spent_source_pays_nothing() {
     let hand = rages(3);
@@ -2708,6 +2714,11 @@ fn a_spent_source_pays_nothing() {
         v.skills = vec![skill];
     });
     assert_eq!(spent, share_with(&hand, |_| {}));
+    let wounded = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Peasants)];
+        v.units[0].wounds = 1;
+    });
+    assert_eq!(wounded, share_with(&hand, |_| {}));
 }
 
 // Cartes de compétence — Mouvement 2 le jour (Au pas de course) ou la nuit (Sentiers obscurs).
@@ -2778,7 +2789,8 @@ fn a_sideways_skill_pays_with_one_card() {
         let share = share_with(&rages(3), |v| v.skills = vec![ready_skill(skill)]);
         assert_eq!(share, paid_share(&rages(2)), "{skill:?}");
     }
-    // Rituel de guérison : sa Blessure de côté n'est qu'un avantage du centre, pas le sien.
+    // Rituel de guérison : sa Blessure de côté ne vaut 3 qu'une fois la compétence posée au centre (spec 058, G),
+    // ce que l'estimation ne compte pas.
     let hand = [rages(3), vec![wound(1)]].concat();
     let ritual = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::RitualOfPain)]);
     assert_eq!(ritual, share_with(&hand, |_| {}));
@@ -2786,6 +2798,24 @@ fn a_sideways_skill_pays_with_one_card() {
     let hand = [rages(3), vec![wound(1)]].concat();
     let share = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::PowerOfPain)]);
     assert_eq!(share, paid_share(&rages(3)));
+}
+
+// Carte Marche revigorante — Son Mouvement 2 paie seul l'entrée, sans mana.
+#[test]
+fn refreshing_walk_pays_alone() {
+    let walk = CardId::new(DeedCard::Advanced(AdvancedAction::RefreshingWalk), 1);
+    let hand = [rages(3), vec![walk]].concat();
+    assert_eq!(share_with(&hand, |_| {}), paid_share(&rages(3)));
+}
+
+// Carte Improvisation — Elle demande une autre carte non-Blessure à défausser : seule, elle ne paie pas
+// l'entrée.
+#[test]
+fn improvisation_alone_does_not_pay_the_entry() {
+    use cooperatif::*;
+    let hand = [card(BasicAction::Improvisation, 1), wound(1)];
+    let state = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    assert_eq!(own_share_outcome(&view(&state, LEA), &normal()), None);
 }
 
 // MKUE p. 7, 3.a — Avec ses Paysans pour entrer, Normal entre dans la cité et vainc les Mages de feu.
