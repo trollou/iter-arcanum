@@ -33,8 +33,10 @@ impl Phase {
             return Phase::Normal;
         };
         let alone = view.opponents.is_empty() || scenario.team();
-        if !alone || scenario.cities() == CityRule::Closed {
+        if scenario.cities() == CityRule::Closed {
             Phase::Normal
+        } else if !alone {
+            Phase::Duel
         } else if scenario.team() && view.round + SIEGE_ROUNDS > u32::from(scenario.rounds()) {
             Phase::Siege
         } else {
@@ -62,11 +64,7 @@ impl Campaign {
         // Invariant : les paramètres de Normal sont embarqués et validés par un test.
         let mut params = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
         for changes in [&campaign.growth, &campaign.siege] {
-            for (name, &value) in changes {
-                let weight = params.weight_mut(name);
-                *weight.ok_or_else(|| AiParamsError::Unknown(name.clone()))? = value;
-            }
-            params.validate()?;
+            params = params.with_weights(changes)?;
         }
         Ok(campaign)
     }
@@ -76,7 +74,8 @@ impl Campaign {
         Campaign::from_ron(CAMPAIGN).expect("poids de campagne embarqués valides")
     }
 
-    /// Les poids de `phase`, à partir de ceux de `normal`.
+    /// Les poids de `phase`, à partir de ceux de `normal`. Ceux de duel sont propres au niveau
+    /// (`SearchParams::duel`) : la campagne n'y change rien.
     pub fn weights(&self, normal: &AiParams, phase: Phase) -> AiParams {
         let changes: &[&Changes] = match phase {
             Phase::Normal | Phase::Duel => &[],

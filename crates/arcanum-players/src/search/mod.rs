@@ -169,7 +169,12 @@ impl SearchPlayer {
     /// tourne qu'à une frontière, qui ferme le segment (spec #358, L1).
     fn follow_campaign(&mut self, view: &PlayerView) {
         if let Some(campaign) = &self.campaign {
-            let weights = campaign.weights(&self.normal, Phase::of(view));
+            let weights = match Phase::of(view) {
+                // Validés à la lecture (C12) ; sinon ceux de Normal.
+                Phase::Duel => self.normal.with_weights(&self.params.duel),
+                phase => Ok(campaign.weights(&self.normal, phase)),
+            };
+            let weights = weights.unwrap_or_else(|_| self.normal.clone());
             self.strategies = strategies(&weights, &self.params);
         }
     }

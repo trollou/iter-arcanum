@@ -1,5 +1,6 @@
 //! Spec #303 : les paramètres d'un niveau qui cherche (`content/ai/difficile.ron`, `expert.ron`). Ses
-//! poids sont ceux de Normal ou de la campagne (`campaign.rs`) ; ces fichiers ne disent que ce que la recherche essaie, et combien.
+//! poids sont ceux de Normal, de la campagne (`campaign.rs`) ou de `duel` ; le reste dit ce que la recherche
+//! essaie, et combien.
 
 use std::collections::BTreeMap;
 
@@ -132,6 +133,11 @@ impl SearchParams {
         if !factors.into_iter().all(positive) {
             return Err(SearchParamsError::OutOfRange("strategies"));
         }
+        // Invariant : les paramètres de Normal sont embarqués et validés par un test.
+        let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        normal
+            .with_weights(&self.duel)
+            .map_err(SearchParamsError::Duel)?;
         self.policy.validate().map_err(SearchParamsError::Policy)
     }
 }
