@@ -11,9 +11,10 @@ use arcanum_core::{
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{
-    AiParams, AiParamsError, FightRules, Foe, Outlook, Resources, Ruling, Stakes, frontier_value,
-    note, outlook, own_share_outcome, plan, prospect, rule, turn_end_note,
+    AiParams, AiParamsError, FightRules, Foe, HeuristicPlayer, Outlook, Resources, Ruling, Stakes,
+    frontier_value, note, outlook, own_share_outcome, plan, prospect, rule, turn_end_note,
 };
+use arcanum_players::search::{SearchParams, SearchPlayer};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -1841,18 +1842,16 @@ fn planned_walks_are_capped() {
     assert!(result.nodes < 4_000, "{}", result.nodes);
 }
 
-/// L'action que joue Normal : ses règles, puis le planificateur sans les actions écartées.
+/// L'action que joue Normal.
 fn decided(state: &GameState, player: PlayerId) -> Action {
-    let params = normal();
+    decided_by(&mut HeuristicPlayer::new(1, normal()), state, player)
+}
+
+fn decided_by(by: &mut dyn Player, state: &GameState, player: PlayerId) -> Action {
     let legal = legal_actions(state, player);
-    let choice = match rule(&view(state, player), &legal, &params) {
-        Ruling::Play(index) => index,
-        Ruling::Plan { forbidden } => {
-            let simulator = Simulator::new(state).expect("une décision attend");
-            plan(simulator.root(), &params, &mut rng(1), &forbidden).choice
-        }
-    };
-    legal[choice].clone()
+    let simulator = Simulator::new(state).expect("une décision attend");
+    by.request_with_simulator(&view(state, player), &legal, simulator);
+    legal[by.poll().expect("réponse immédiate")].clone()
 }
 
 /// Deux Herboristes, le premier épuisé à gagner un jeton vert.
@@ -2593,6 +2592,65 @@ fn winnable_share_is_carried_out() {
     played_until(state, LEA, |state| {
         state.fame(LEA) > fame && state.figure(LEA) == Some(CITY)
     });
+}
+
+// C8 (spec #402) — Une part gagnable le reste jusqu'à l'entrée : il ne dépense pas avant d'entrer les cartes
+// qui la gagnent, pour renoncer ensuite ; Difficile non plus.
+#[test]
+fn winnable_share_is_not_spent_before_entering() {
+    use cooperatif::*;
+    let hand = [
+        BasicAction::ManaDraw,
+        BasicAction::Swiftness,
+        BasicAction::Stamina,
+        BasicAction::Determination,
+        BasicAction::Tranquility,
+        BasicAction::Promise,
+    ]
+    .map(|action| card(action, 1));
+    let start = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    let mut hard = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+    hard.rollouts = 0;
+    hard.rollouts_per_turn = 0;
+    let players: [Box<dyn Player>; 2] = [
+        Box::new(HeuristicPlayer::new(1, normal())),
+        Box::new(SearchPlayer::new(1, normal(), hard, 1)),
+    ];
+    for mut player in players {
+        let mut state = start.clone();
+        for _ in 0..20 {
+            if state.figure(LEA) == Some(CITY) {
+                break;
+            }
+            let action = decided_by(player.as_mut(), &state, LEA);
+            assert_ne!(action, Action::GiveUpCooperativeAssault);
+            state = act(&state, action);
+        }
+        assert_eq!(state.figure(LEA), Some(CITY));
+    }
+}
+
+// Modèle, « Une seule estimation » (spec #402) — Une part qui vaut juste 0 est refusée, et on y renonce.
+#[test]
+fn worthless_share_is_lost() {
+    use cooperatif::*;
+    // Des Blessures gratuites : une part qu'on ne vainc pas vaut 0.
+    let mut params = normal();
+    params.note.expected_wound = 0.0;
+    let ruled = |state: &GameState, player| {
+        let mut seen = view(state, player);
+        seen.hand = marches(5);
+        assert_eq!(own_share_outcome(&seen, &params), Some(0.0));
+        let legal = legal_actions(state, player);
+        match rule(&seen, &legal, &params) {
+            Ruling::Play(index) => legal[index].clone(),
+            other => panic!("aucune règle : {other:?}"),
+        }
+    };
+    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(ruled(&invited, SAM), REFUSE);
+    let accepted = accepted_two();
+    assert_eq!(ruled(&accepted, LEA), Action::GiveUpCooperativeAssault);
 }
 
 /// Une case voisine de Léa, de Sam et de la cité.

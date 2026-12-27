@@ -793,17 +793,16 @@ type Encounters = Rc<Vec<(f64, Encounter)>>;
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    /// Avec l'armure du héros et les Blessures qui l'assomment (leurs bits), dont dépendent les plans
-    /// d'assaut.
-    encounters: RefCell<HashMap<(FightKey, [u64; 2]), Encounters>>,
+    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut ; sa limite de main aussi, mais
+    /// elle ne change pas pendant un choix.
+    encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }
 
 impl OutlookMemo {
     fn encounters(&self, view: &PlayerView, fight: &Fight, stakes: &Stakes) -> Encounters {
         let mut known = self.encounters.borrow_mut();
-        let hero = [stakes.armor, stakes.knockout].map(f64::to_bits);
-        let entry = known.entry((fight.key(), hero));
+        let entry = known.entry((fight.key(), stakes.armor.to_bits()));
         Rc::clone(entry.or_insert_with(|| {
             let draws = sampled(draws(view, &fight.known, &fight.hidden));
             Rc::new(encounters(draws, fight.rules, stakes))

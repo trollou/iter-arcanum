@@ -86,7 +86,7 @@ pub(super) fn prospect_with(view: &PlayerView, params: &AiParams, memo: &PlanMem
         reward: 0.0,
         wound: params.note.expected_wound.abs(),
         armor: f64::from(view.armor),
-        knockout: (view.hand_limit as f64 - f64::from(combat.wounds_to_hand)).max(0.0),
+        knockout: view.hand_limit as f64 - f64::from(combat.wounds_to_hand),
     };
     let site = combat_site(view, combat);
     let spoils = spoils(view, params, combat, site);

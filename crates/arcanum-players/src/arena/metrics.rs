@@ -349,6 +349,7 @@ mod tests {
             start(ME, &[(CITY, 2), (AT, 3)]),
             // Ce qui arrive à un autre ne compte pas.
             wounded(OTHER, 1),
+            defeated(OTHER, 2),
             ended(OTHER),
             defeated(ME, 3),
             wounded(ME, 2),
