@@ -12,9 +12,12 @@ Usage:
   play FILE [COMMAND...]                 continue the game saved in FILE
 
 Each COMMAND is one argument, run in order; the first refused one stops the run:
-  WORDS    play the action whose text contains all these words, e.g. \"march move\"
+  WORDS    play the action whose text contains all these words, e.g. \"march move\";
+           a text whose kind (up to the first space or bracket) is the first
+           word is preferred, and a turn ends only with \"end...\"
   undo     take back the last decision
-  ?WORDS   list the actions containing these words (? alone: all of them)
+  ?WORDS   list the actions containing these words, up to 60 of a kind;
+           replaces the list shown at the end
   map      also show the map and the offers
   quiet    do not list the actions at the end
 

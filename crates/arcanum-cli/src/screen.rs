@@ -8,7 +8,7 @@ use arcanum_core::{
 };
 use serde_json::Value;
 
-use crate::choice::contains_all;
+use crate::choice::{contains_all, kind};
 use crate::text::{card_names, compact};
 
 /// Actions montrées par genre à la fin d'une commande, et après `?`.
@@ -294,8 +294,7 @@ pub fn actions(texts: &[String], words: &str, limit: usize) -> Vec<String> {
         if !contains_all(&text.to_lowercase(), &words) {
             continue;
         }
-        let end = text.find([' ', '(', '[']).unwrap_or(text.len());
-        let (kind, rest) = text.split_at(end);
+        let (kind, rest) = text.split_at(kind(text).len());
         let rest = rest.trim_start();
         match kinds.iter_mut().find(|(known, _)| *known == kind) {
             Some((_, rests)) if rests.contains(&rest) => {}
@@ -312,7 +311,7 @@ pub fn actions(texts: &[String], words: &str, limit: usize) -> Vec<String> {
         let mut line = format!("  {kind} {}", shown.join(" | "));
         if rests.len() > limit {
             let hidden = rests.len() - limit;
-            line += &format!(" … {hidden} more, see ?{}", kind.to_lowercase());
+            line += &format!(" … {hidden} more, add words to ?{}", kind.to_lowercase());
         }
         lines.push(line.trim_end().to_string());
     }
@@ -362,7 +361,7 @@ mod tests {
             vec![
                 "ACTIONS",
                 "  move 1,0 | 0,1",
-                "  Skill (a) | (b) … 1 more, see ?skill",
+                "  Skill (a) | (b) … 1 more, add words to ?skill",
                 "  Rest",
             ]
         );

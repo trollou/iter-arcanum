@@ -8,7 +8,17 @@ use arcanum_cli::game::{Clock, Outcome, run};
 use jiff::ZonedDateTime;
 
 fn main() -> ExitCode {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let args: Result<Vec<String>, _> = std::env::args_os()
+        .skip(1)
+        .map(|arg| arg.into_string())
+        .collect();
+    let args = match args {
+        Ok(args) => args,
+        Err(arg) => {
+            eprintln!("not a valid text argument: {}", arg.display());
+            return ExitCode::from(2);
+        }
+    };
     let clock = Clock {
         // Comme les sauvegardes du client (`arcanum_ui::saved_at`).
         saved_at: ZonedDateTime::now()

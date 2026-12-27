@@ -21,19 +21,24 @@ ordinaire, que le jeu sait charger. Seule l'étape d'un tutoriel en cours est pe
 
 | Commande (un argument chacune) | Effet |
 |---|---|
-| des mots | joue l'action dont le texte contient tous ces mots, sans tenir compte de l'ordre ni des majuscules |
+| des mots | joue l'action dont le texte contient tous ces mots, majuscules ou non |
 | `undo` | reprend la dernière décision, même jouée par un appel d'avant (règles du retour en arrière du jeu) |
-| `?mots` | liste **toutes** les actions légales qui contiennent ces mots ; `?` seul les liste toutes |
+| `?mots` | liste à cet instant les actions légales qui contiennent ces mots (`?` seul : toutes), au plus 60 par genre ; remplace la liste de la fin |
 | `map` | ajoute les offres et la carte, comme au départ |
 | `quiet` | n'affiche pas les actions à la fin |
 
+`undo`, `map` et `quiet` s'écrivent en minuscules.
+
 - **Commande ambiguë** : si les mots désignent plusieurs actions, ou aucune, rien n'est joué. `play` cite les possibilités et
   abandonne les commandes suivantes ; celles d'avant restent jouées. Le texte exact d'une action passe toujours avant les textes
-  qui le contiennent, et un texte qui commence par le premier mot passe avant les autres.
-- **Fin du tour** : `end[]` sans défausse, `end[March,Rage]` avec (cartes par ordre alphabétique, sans espace). `end` seul ne
+  qui le contiennent, et les actions du genre
+  nommé par le premier mot (le début du texte, jusqu'à une espace ou un crochet : `March`, `move`, `end`) passent avant les autres.
+- **Relire la ligne `>`** : elle dit ce qui a été joué. Une action recopiée mais devenue illégale peut désigner une autre carte qui
+  contient les mêmes mots (Effet maximum joué avec March, par exemple) ; `undo` la reprend.
+- **Fin du tour** : elle ne se joue que si la commande commence par `end`. `end[]` sans défausse, `end[March,Rage]` avec (cartes par ordre alphabétique, sans espace). `end` seul ne
   suffit que s'il n'y a qu'une façon de finir.
 - **Liste courte** : celle de la fin de l'affichage regroupe les actions comme pour les ordinateurs (spec #300). Elle omet les
-  coups dominés et la plupart des défausses, qui restent jouables : `?mots` les montre.
+  coups dominés et la plupart des défausses, qui restent jouables : `?mots` les montre ; avec trop de réponses, ajouter des mots.
 - **Noms** : ceux du code (glossaire). `#2` est le numéro du jeton d'ennemi ou de l'unité, pour distinguer deux semblables.
 - **Code de sortie** : 0 ; 1 si une commande est refusée ; 2 pour un argument ou un fichier invalide (le fichier reste intact).
 

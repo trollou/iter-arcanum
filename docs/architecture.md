@@ -22,7 +22,7 @@ arcanum-cli ──► arcanum-persistance, arcanum-players, arcanum-core   (outi
 |---|---|---|
 | `arcanum-core` | Règles, état, contenu (cartes, tuiles, scénarios). Pur : ni UI, ni fichiers, ni horloge. | `rand`, `rand_chacha`, `thiserror`, `log`, `serde`, `ron` |
 | `arcanum-i18n` | Catalogue de libellés chargé depuis `assets/i18n/<langue>.json`. | `serde_json`, `thiserror`, `log` |
-| `arcanum-persistance` | Sauvegardes JSON (journal + positions des générateurs, spec 038) : `SaveGame`, `save`, `save_auto`, `load`, `list` dans un dossier donné (spec 024), migration des sauvegardes des versions publiées gardées (spec #52). Module `preferences` : fichier des préférences (spec 080), volumes compris (spec 081). | `serde`, `serde_json`, `thiserror`, `log` |
+| `arcanum-persistance` | Sauvegardes JSON (journal + positions des générateurs, spec 038) : `SaveGame`, `save`, `save_auto`, `save_at` (un fichier précis), `load`, `list` dans un dossier donné (spec 024), migration des sauvegardes des versions publiées gardées (spec #52). Module `preferences` : fichier des préférences (spec 080), volumes compris (spec 081). | `serde`, `serde_json`, `thiserror`, `log` |
 | `arcanum-audio` | Son (spec 081, ADR 0010) : directeur pur, banque de sons, lecteurs (Kira ou muet). Écoute la partie, ne la change jamais. | `kira` (sans options par défaut : `cpal`, `ogg`, `vorbis`), `thiserror`, `log` |
 | `arcanum-ui` | Client eframe/egui : affichage et saisie, logs techniques, icône, dossier des sauvegardes. Exécutable `iter-arcanum`. | `eframe`, `egui_extras`, `directories`, `jiff` |
 

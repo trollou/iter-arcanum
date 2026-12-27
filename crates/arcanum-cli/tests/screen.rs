@@ -3,7 +3,10 @@
 use std::path::Path;
 
 use arcanum_cli::screen::{event, map, situation};
-use arcanum_core::{CardId, CombatPhase, DeedCard, Hex, PlayerEvent, PlayerId, PlayerView, view};
+use arcanum_core::{
+    BasicColor, CardId, CombatPhase, DeedCard, EnemyModifier, EnemyModifierKind, Hex, ManaColor,
+    ModifierSource, PlayerEvent, PlayerId, PlayerView, view,
+};
 use arcanum_persistance::load;
 
 /// La vue de la partie préparée `name`.
@@ -59,6 +62,55 @@ fn a_combat_tells_the_state_of_each_enemy() {
 }
 
 #[test]
+fn a_combat_tells_what_changes_an_enemy() {
+    let mut view = prepared("explications-combat");
+    let enemy = &mut view.combat.as_mut().unwrap().enemies[0];
+    enemy.modifiers = vec![EnemyModifier {
+        kind: EnemyModifierKind::DoesNotAttack,
+        source: ModifierSource::Card(CardId::new(DeedCard::Wound, 0)),
+    }];
+    enemy.city = Some(BasicColor::Blue);
+    let lines = situation(&view);
+    let foe = line(&lines, "  Prowlers");
+    assert!(foe.contains("bonus of the Blue city"), "{foe}");
+    assert!(
+        foe.contains("changed by ") && foe.contains("DoesNotAttack"),
+        "{foe}"
+    );
+}
+
+#[test]
+fn the_end_of_the_round_is_announced() {
+    let mut view = prepared("fantome-annonce");
+    view.dummy.as_mut().unwrap().announced = false;
+    assert!(!situation(&view)[0].contains("END OF ROUND ANNOUNCED"));
+    view.dummy.as_mut().unwrap().announced = true;
+    assert!(situation(&view)[0].contains("END OF ROUND ANNOUNCED"));
+}
+
+#[test]
+fn skills_are_listed() {
+    let view = prepared("competences-arythea");
+    let lines = situation(&view);
+    let skills = line(&lines, "SKILLS");
+    for skill in &view.skills {
+        assert!(skills.contains(&format!("{:?}", skill.skill)), "{skills}");
+    }
+}
+
+#[test]
+fn the_map_lists_ruins_and_cities() {
+    let ruins = prepared("ruines-autel");
+    let (hex, _) = ruins.ruins.first_key_value().unwrap();
+    line(&map(&ruins), &format!("  {},{} ruins", hex.q, hex.r));
+    let city = prepared("cite-blanche");
+    let (hex, state) = city.cities.first_key_value().unwrap();
+    let lines = map(&city);
+    let text = line(&lines, &format!("  {},{} city", hex.q, hex.r));
+    assert!(text.contains(&format!("level={}", state.level)), "{text}");
+}
+
+#[test]
 fn the_map_places_the_hero_enemies_and_shields() {
     let mut view = prepared("explications-combat");
     view.shields.insert(Hex::new(1, -3), PlayerId(0));
@@ -105,4 +157,10 @@ fn an_event_says_only_what_is_new() {
         cost: 2,
     };
     assert_eq!(event(&moved), None);
+    let taken = PlayerEvent::DieTaken {
+        player: PlayerId(0),
+        die: 0,
+        color: ManaColor::Gold,
+    };
+    assert_eq!(event(&taken), None);
 }

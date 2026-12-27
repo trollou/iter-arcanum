@@ -9,6 +9,14 @@ pub struct Unclear {
     pub candidates: Vec<String>,
 }
 
+/// Le genre des fins de tour.
+const END: &str = "end";
+
+/// Le genre d'une action : le début de son texte (carte jouée, `move`, `end`…).
+pub fn kind(text: &str) -> &str {
+    text.split([' ', '(', '[']).next().unwrap_or(text)
+}
+
 /// L'indice de l'action désignée par `command` : son texte exact, sinon tous les mots de la
 /// commande. `groups` réunit les actions équivalentes, qui ne font qu'un choix.
 pub fn choose(command: &str, texts: &[String], groups: &[ActionGroup]) -> Result<usize, Unclear> {
@@ -18,16 +26,15 @@ pub fn choose(command: &str, texts: &[String], groups: &[ActionGroup]) -> Result
         return Ok(exact);
     }
     let words: Vec<&str> = command.split_whitespace().collect();
+    let first = words.first().map_or("", |word| kind(word));
     let mut matching: Vec<usize> = (0..texts.len())
         .filter(|&i| contains_all(&texts_lower[i], &words))
+        // Un tour fini ne se reprend pas : le nom d'une carte défaussée ne suffit pas à le finir.
+        .filter(|&i| first == END || kind(&texts_lower[i]) != END)
         .collect();
-    let starts = |i: &usize| {
-        words
-            .first()
-            .is_some_and(|w| texts_lower[*i].starts_with(w))
-    };
-    if matching.iter().any(starts) {
-        matching.retain(starts);
+    let named = |i: &usize| kind(&texts_lower[*i]) == first;
+    if matching.iter().any(named) {
+        matching.retain(named);
     }
     // Une action par choix : la première qui correspond, pas toujours le représentant du groupe.
     let mut choices: Vec<usize> = Vec::new();
@@ -128,6 +135,29 @@ mod tests {
     fn two_copies_left_out_by_the_grouping_are_one_choice() {
         let texts = ["March side Move".to_string(), "March side Move".to_string()];
         assert_eq!(choose("march move", &texts, &[]), Ok(0));
+    }
+
+    #[test]
+    fn a_turn_ends_only_when_asked() {
+        let choices: &[&[&str]] = &[&["end[]"], &["end[Wound]"], &["StartCombat"]];
+        assert_eq!(chosen("wound", choices), Err(Vec::new()));
+        assert_eq!(chosen("end wound", choices), Ok("end[Wound]".into()));
+    }
+
+    #[test]
+    fn the_first_word_must_be_a_whole_kind_to_be_preferred() {
+        let choices: &[&[&str]] = &[&["ManaPull Basic"], &["Rage Strong(mana)"]];
+        assert!(chosen("mana", choices).is_err());
+    }
+
+    #[test]
+    fn a_distinct_action_left_out_by_the_grouping_makes_the_command_unclear() {
+        let texts = ["Rage weak".to_string(), "Rage strong".to_string()];
+        let groups = [ActionGroup {
+            representative: 1,
+            members: vec![1],
+        }];
+        assert!(choose("rage", &texts, &groups).is_err());
     }
 
     #[test]

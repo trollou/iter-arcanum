@@ -205,7 +205,8 @@ impl Table {
     fn act(&mut self, command: &str, out: &mut Vec<String>) -> Result<(), String> {
         let legal = legal_actions(self.runner.state(), ME);
         let texts: Vec<String> = legal.iter().map(action_text).collect();
-        // Sans les règles qui choisissent à la place du joueur, la défausse de fin de tour surtout.
+        // Les seules équivalences exactes : les règles des ordinateurs (défausse, dés posés)
+        // choisiraient à la place du joueur.
         let groups = group_actions_with(&self.view(), &legal, &GroupingRules::EXACT);
         let index = choose(command, &texts, &groups)
             .map_err(|unclear| refusal(command, &unclear.candidates))?;

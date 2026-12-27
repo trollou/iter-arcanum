@@ -165,6 +165,17 @@ fn an_unreadable_file_is_an_error() {
     assert!(matches!(result, Err(PlayError::Load(_))));
 }
 
+#[test]
+fn a_tutorial_in_progress_becomes_an_ordinary_game() {
+    let dir = TempDir::new().unwrap();
+    let file = prepared(&dir, "tutoriel-tour-2");
+    assert!(load(&file).unwrap().tutorial.is_some());
+    let runner = load(&file).unwrap().resume(Vec::new()).unwrap();
+    let card = arcanum_cli::text::compact(&view(runner.state(), PlayerId(0)).hand[0]);
+    setup(&file, &[&format!("end[{card}]")]);
+    assert_eq!(load(&file).unwrap().tutorial, None);
+}
+
 // P3
 
 #[test]
@@ -302,8 +313,9 @@ fn undo_takes_back_the_last_decision_even_from_an_earlier_run() {
     setup(&file, &["new", "Tovak", "5", "EarlyBird"]);
     let before = load(&file).unwrap();
     setup(&file, &["Swiftness side Move"]);
-    let (result, _) = play(&file, &["undo"]);
+    let (result, out) = play(&file, &["undo"]);
     assert_eq!(result, Ok(Outcome::Done));
+    assert!(out.starts_with("> undo"), "{out}");
     assert_eq!(load(&file).unwrap(), before);
 }
 
@@ -349,6 +361,23 @@ fn quiet_and_filter_replace_the_final_list() {
     assert_eq!(out.matches("ACTIONS").count(), 1, "{out}");
     assert!(out.contains("side Move") && !out.contains("end["), "{out}");
     assert!(play(&file, &["map"]).1.contains("MAP"));
+}
+
+#[test]
+fn lists_are_cut_later_when_asked() {
+    // Une main d'artefacts : des centaines de fins de tour.
+    let dir = TempDir::new().unwrap();
+    let file = prepared(&dir, "artefacts");
+    let ends = |args: &[&str]| {
+        let out = play(&file, args).1;
+        let line = out.lines().find(|line| line.starts_with("  end")).unwrap();
+        assert!(line.contains(" more, add words to ?end"), "{line}");
+        line.matches(" | ").count() + 1
+    };
+    assert_eq!(ends(&["?end"]), 60);
+    let out = play(&file, &["?"]).1;
+    let short = play(&file, &[]).1;
+    assert!(short.len() < out.len() / 2, "{short}");
 }
 
 #[test]
@@ -412,4 +441,15 @@ fn exit_codes_tell_success_refusal_and_error() {
     assert_eq!(code(&["new", "Tovak", "5"]), (Some(0), false, true));
     assert_eq!(code(&["fly"]), (Some(1), false, true));
     assert_eq!(code(&["new", "Tovak", "5"]), (Some(2), true, false));
+}
+
+#[cfg(unix)]
+#[test]
+fn an_argument_that_is_not_text_is_an_error() {
+    use std::os::unix::ffi::OsStrExt;
+    let run = Command::new(env!("CARGO_BIN_EXE_play"))
+        .arg(std::ffi::OsStr::from_bytes(b"\xff.json"))
+        .output()
+        .unwrap();
+    assert_eq!(run.status.code(), Some(2));
 }
