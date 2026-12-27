@@ -20,7 +20,9 @@
         "goals.exploration": 5.0,
         "goals.besieging": 0.3,
         "note.expected_wound": -0.8,
-        "note.defenders": 10.0,
+        // Autant que `goals.city_reward` : le défenseur vaincu garde ce que valait l'envie de le vaincre (spec
+        // #402).
+        "note.defenders": 30.0,
         "note.tiles": 2.0,
     },
 )

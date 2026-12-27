@@ -11,9 +11,10 @@ use arcanum_core::{
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
 use arcanum_players::heuristic::{
-    AiParams, AiParamsError, FightRules, Foe, Outlook, Resources, Ruling, Stakes, frontier_value,
-    note, outlook, plan, prospect, rule, turn_end_note,
+    AiParams, AiParamsError, FightRules, Foe, HeuristicPlayer, Outlook, Resources, Ruling, Stakes,
+    frontier_value, note, outlook, own_share_outcome, plan, prospect, rule, turn_end_note,
 };
+use arcanum_players::search::{SearchParams, SearchPlayer};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -440,6 +441,7 @@ const STAKES: Stakes = Stakes {
     reward: 0.0,
     wound: 1.0,
     armor: 2.0,
+    knockout: f64::INFINITY,
 };
 
 /// L'issue contre cet ennemi, sur la case du site `site`.
@@ -989,6 +991,61 @@ fn exploration_ignores_the_hidden_tile() {
     let countryside = explored(TileId::Countryside(3));
     assert_eq!(explored(TileId::Core(1)), countryside);
     assert_eq!(explored(TileId::Core(6)), countryside);
+}
+
+/// La part du but « explorer » seul, figurine sur `figure`, `next` dans la pioche ; `revealed` : les
+/// tuiles du dessus déjà posées.
+fn exploration_part(
+    scenario: Scenario,
+    figure: Hex,
+    revealed: &[(TileId, TilePosition)],
+    next: TileId,
+) -> f64 {
+    let mut params = normal();
+    params.goals.cities = 0.0;
+    params.goals.combat = 0.0;
+    params.goals.recruitment = 0.0;
+    let mut deck: Vec<TileId> = revealed.iter().map(|&(tile, _)| tile).collect();
+    deck.push(next);
+    let mut events = arena_events(figure, &[], &[], &deck);
+    events.extend(
+        revealed
+            .iter()
+            .map(|&(tile, position)| Event::TileRevealed { tile, position }),
+    );
+    let mut view = view(&state_of(&events), SOLO);
+    view.scenario = Some(scenario);
+    goal_part(&view, &params)
+}
+
+// Issue #412 — MKUE p. 7, 5.e : au bord de la tuile A, l'emplacement voisin ne touche qu'une tuile. Une
+// tuile de campagne s'y pose, une tuile royaume non : le but est alors un pas plus loin, à la
+// clairière, au bord d'un emplacement qui en touche deux.
+#[test]
+fn exploration_goal_needs_enough_neighbor_tiles() {
+    let (edge, glade) = (Hex::new(4, -2), Hex::new(4, -3));
+    let part = |figure: Hex, next: TileId| {
+        exploration_part(Scenario::first_reconnaissance(), figure, &[], next)
+    };
+    let (countryside, core) = (TileId::Countryside(3), TileId::Core(1));
+    let here = part(edge, countryside);
+    assert!(here > 0.0);
+    assert_eq!(part(glade, core), here);
+    let waiting = part(edge, core);
+    assert!(0.0 < waiting && waiting < here, "{waiting} ≥ {here}");
+}
+
+// Issue #412 — MKUE p. 14, *Wedge Map* : le seul emplacement qui touche deux tuiles est sur la côte ;
+// en coin standard, une tuile royaume ne s'y pose pas et explorer n'attire plus.
+#[test]
+fn exploration_goal_skips_the_coastline_for_a_core_tile() {
+    let edge = Hex::new(4, -2);
+    let revealed = [(TileId::Countryside(3), TilePosition::from_lattice(1, 1))];
+    let part = |scenario: Scenario, next: TileId| exploration_part(scenario, edge, &revealed, next);
+    let conquest = Scenario::solo_conquest;
+    assert!(part(conquest(), TileId::Countryside(4)) > 0.0);
+    assert!(part(Scenario::first_reconnaissance(), TileId::Core(1)) > 0.0);
+    assert_eq!(part(conquest(), TileId::Core(1)), 0.0);
 }
 
 // C66 — MKUE p. 7, 5.g : au village, à deux cases d'une cité que la main type entame, Normal fait le
@@ -1840,18 +1897,16 @@ fn planned_walks_are_capped() {
     assert!(result.nodes < 4_000, "{}", result.nodes);
 }
 
-/// L'action que joue Normal : ses règles, puis le planificateur sans les actions écartées.
+/// L'action que joue Normal.
 fn decided(state: &GameState, player: PlayerId) -> Action {
-    let params = normal();
+    decided_by(&mut HeuristicPlayer::new(1, normal()), state, player)
+}
+
+fn decided_by(by: &mut dyn Player, state: &GameState, player: PlayerId) -> Action {
     let legal = legal_actions(state, player);
-    let choice = match rule(&view(state, player), &legal, &params) {
-        Ruling::Play(index) => index,
-        Ruling::Plan { forbidden } => {
-            let simulator = Simulator::new(state).expect("une décision attend");
-            plan(simulator.root(), &params, &mut rng(1), &forbidden).choice
-        }
-    };
-    legal[choice].clone()
+    let simulator = Simulator::new(state).expect("une décision attend");
+    by.request_with_simulator(&view(state, player), &legal, simulator);
+    legal[by.poll().expect("réponse immédiate")].clone()
 }
 
 /// Deux Herboristes, le premier épuisé à gagner un jeton vert.
@@ -2319,24 +2374,15 @@ fn veteran(state: GameState, player: PlayerId) -> GameState {
 #[test]
 fn cooperative_assault_rules() {
     use cooperatif::*;
-    // L'invité : accepte avec 4 cartes non-Blessure, refuse avec 1.
-    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    // L'invité : accepte une part gagnable, refuse une part perdue (spec #402, C4 et C5).
+    let invited = veteran(act(&two(), propose(&[(LEA, 2), (SAM, 1)])), SAM);
     assert_eq!(picker(&invited), SAM);
-    let cards = |count: usize| {
-        (1..=count as u16)
-            .map(|copy| card(BasicAction::March, copy))
-            .collect::<Vec<_>>()
-    };
-    assert_eq!(ruled_action(&invited, |v| v.hand = cards(4)), ACCEPT);
-    assert_eq!(
-        ruled_action(&invited, |v| {
-            v.hand = cards(1);
-            v.hand.push(wound(1));
-        }),
-        REFUSE
-    );
-    // Il ne renonce pas avec une carte non-Blessure en main.
-    let accepted = accepted_two();
+    let winning = |v: &mut PlayerView| v.hand = [rages(4), marches(1)].concat();
+    assert_eq!(ruled_action(&invited, winning), ACCEPT);
+    assert_eq!(ruled_action(&invited, |v| v.hand = marches(5)), REFUSE);
+    // Il ne renonce pas à une part gagnable (spec #402, C8).
+    let hand = [rages(3), marches(1)].concat();
+    let accepted = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
     let (ruling_now, legal) = ruling(&accepted, |_| {});
     if let Some(give_up) = legal
         .iter()
@@ -2452,22 +2498,584 @@ fn refused_assault_is_not_proposed_again() {
     );
 }
 
-// C77 — D14 : l'assaut accepté est mené, même avec une main trop faible pour y gagner. Sans cela, Normal
-// jouait toutes ses cartes de côté, puis renonçait la main vide.
-#[test]
-fn accepted_assault_is_carried_out() {
+// --- Assauts perdus d'avance (spec #402) ---
+
+fn marches(count: u16) -> Vec<CardId> {
+    (1..=count)
+        .map(|copy| card(BasicAction::March, copy))
+        .collect()
+}
+
+/// Deux défenseurs, un pour Léa (les Mages de feu) et un pour Sam ; l'assaut est accepté, à Léa d'entrer.
+fn one_each() -> GameState {
+    use arcanum_core::EnemyColor::Violet;
     use cooperatif::*;
-    let marches: Vec<CardId> = (1..=5).map(|copy| card(BasicAction::March, copy)).collect();
-    let mut state = dealt(accepted_two(), LEA, &marches, &rages(5));
-    for _ in 0..10 {
-        if state.figure(LEA) == Some(CITY) {
+    let state = act(&two_with(&[Violet; 2]), propose(&[(LEA, 1), (SAM, 1)]));
+    let state = act(&state, ACCEPT);
+    assert_eq!(names(&state, LEA), [arcanum_core::Enemy::FireMages]);
+    state
+}
+
+fn names(state: &GameState, player: PlayerId) -> Vec<arcanum_core::Enemy> {
+    let share = cooperatif::share_of(state, player);
+    share.iter().map(|token| token.enemy()).collect()
+}
+
+/// Léa au niveau 7, dans la cité contre les Mages de feu, en phase d'attaque avec `count` Rages.
+fn fire_mages_attack_phase(count: u16) -> GameState {
+    use cooperatif::*;
+    let hand = [marches(2), rages(count)].concat();
+    let state = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    let state = act(&enter(&state), Action::StartCombat);
+    let phase = arcanum_core::CombatPhase::Attack;
+    apply(state, &Event::CombatPhaseStarted { player: LEA, phase })
+}
+
+/// Joue les décisions de Normal jusqu'à ce que `done` soit vrai ; le tour ne doit pas passer avant.
+fn played_until(mut state: GameState, player: PlayerId, done: impl Fn(&GameState) -> bool) {
+    for _ in 0..30 {
+        if done(&state) {
             return;
         }
-        let action = decided(&state, LEA);
-        assert_ne!(action, Action::GiveUpCooperativeAssault);
-        state = act(&state, action);
+        assert_eq!(cooperatif::picker(&state), player, "il a fini trop tôt");
+        state = cooperatif::act(&state, decided(&state, player));
     }
-    panic!("Léa n'entre pas dans la cité");
+    panic!("jamais atteint");
+}
+
+// C1 (spec #402) — MKUE p. 10, *Attack Phase* : sa part à portée de main, il attaque au lieu de finir le
+// combat, qui est une frontière dans un assaut à deux.
+#[test]
+fn cooperative_fight_is_fought_to_the_end() {
+    use cooperatif::LEA;
+    let state = fire_mages_attack_phase(3);
+    let fame = state.fame(LEA);
+    assert_ne!(decided(&state, LEA), Action::EndCombat);
+    played_until(state, LEA, |state| state.fame(LEA) > fame);
+}
+
+// C2 (spec #402) — Avec deux Rages, les Mages de feu sont hors de portée : il finit le combat.
+#[test]
+fn hopeless_cooperative_fight_ends() {
+    let state = fire_mages_attack_phase(2);
+    assert_eq!(decided(&state, cooperatif::LEA), Action::EndCombat);
+}
+
+// C3 (spec #402) — Finir le combat abandonne la suite : la frontière perd exactement son issue ; rien
+// quand tous les ennemis sont vaincus. Les autres frontières la gardent.
+#[test]
+fn ending_a_fight_drops_its_prospect() {
+    use arcanum_core::CombatPhase::Attack;
+    let params = normal();
+    let reasons = [FrontierReason::OtherPlayer];
+    let drop = |view: &PlayerView| {
+        let worth = |action| frontier_value(view, &reasons, &action, &params);
+        worth(Action::NextCombatPhase) - worth(Action::EndCombat)
+    };
+    let standing = in_combat(Attack, &rages(2), |_| {});
+    let ahead = prospect(&standing, &params).expect("un combat en cours");
+    assert!(ahead > 0.0);
+    assert!((drop(&standing) - ahead).abs() < 1e-9, "{ahead}");
+    let beaten = in_combat(Attack, &rages(2), |c| c.enemies[0].defeated = true);
+    assert_eq!(drop(&beaten), 0.0);
+}
+
+// C4 (spec #402) — MKUE p. 13, 3.c : un défenseur sur trois, cinq Marches : la part est perdue, il refuse.
+#[test]
+fn invitee_refuses_a_lost_share() {
+    use cooperatif::*;
+    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(picker(&invited), SAM);
+    assert_eq!(ruled_action(&invited, |v| v.hand = marches(5)), REFUSE);
+    // L1 — Sans carte pour payer l'entrée non plus.
+    let wounds = |v: &mut PlayerView| v.hand = (1..=5).map(wound).collect();
+    assert_eq!(ruled_action(&invited, wounds), REFUSE);
+}
+
+/// La main de C5 : elle gagne une part inconnue d'un défenseur, au niveau 7.
+fn accepts_one_of_three(hand: &[CardId]) -> bool {
+    use cooperatif::*;
+    let invited = veteran(act(&two(), propose(&[(LEA, 2), (SAM, 1)])), SAM);
+    ruled_action(&invited, |v| v.hand = hand.to_vec()) == ACCEPT
+}
+
+// C5 (spec #402) — Même invitation, au niveau 7 avec quatre Rages et une Marche : il accepte.
+#[test]
+fn invitee_accepts_a_winnable_share() {
+    assert!(accepts_one_of_three(&[rages(4), marches(1)].concat()));
+}
+
+// C6 (spec #402, D2) — Deux défenseurs et cinq Marches : il renonce sans jouer de carte, au lieu d'entrer.
+#[test]
+fn lost_share_is_given_up() {
+    use cooperatif::*;
+    let state = dealt(accepted_two(), LEA, &marches(5), &rages(5));
+    assert_eq!(decided(&state, LEA), Action::GiveUpCooperativeAssault);
+    // L1 — Sans carte pour payer l'entrée non plus.
+    let wounded = wounds_only(&state, LEA);
+    assert_eq!(decided(&wounded, LEA), Action::GiveUpCooperativeAssault);
+}
+
+// C7 (spec #402) — Les défenseurs tirés comptent, pas leur moyenne : devant les Glaceurs et les Mages de
+// glace, la main qui accepterait une part inconnue renonce.
+#[test]
+fn drawn_share_replaces_the_average() {
+    use arcanum_core::Enemy::{Freezers, IceMages};
+    use cooperatif::*;
+    let hand = [rages(5), marches(1)].concat();
+    assert!(accepts_one_of_three(&hand));
+    let state = dealt(veteran(accepted_two(), LEA), LEA, &hand, &rages(5));
+    assert_eq!(names(&state, LEA), [Freezers, IceMages]);
+    assert_eq!(decided(&state, LEA), Action::GiveUpCooperativeAssault);
+    // Sept Rages gagnent en moyenne une part de deux défenseurs, pas celle-ci.
+    let hand = [rages(7), marches(1)].concat();
+    let mut seen = view(&dealt(state, LEA, &hand, &rages(5)), LEA);
+    let drawn = own_share_outcome(&seen, &normal()).expect("l'entrée est payée");
+    let assault = seen.cooperative_assault.as_mut().expect("assaut accepté");
+    assault.shares.iter_mut().for_each(|s| s.enemies.clear());
+    let average = own_share_outcome(&seen, &normal()).expect("l'entrée est payée");
+    assert!(drawn < 0.0 && average > 0.0, "{drawn} {average}");
+}
+
+// C8 (spec #402) — Sa part est gagnable : renoncer est écarté, il entre et vainc les Mages de feu.
+#[test]
+fn winnable_share_is_carried_out() {
+    use cooperatif::*;
+    let hand = [rages(3), marches(1)].concat();
+    let state = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    let fame = state.fame(LEA);
+    played_until(state, LEA, |state| {
+        state.fame(LEA) > fame && state.figure(LEA) == Some(CITY)
+    });
+}
+
+// C8 (spec #402) — Une part gagnable le reste jusqu'à l'entrée : il ne dépense pas avant d'entrer les cartes
+// qui la gagnent, pour renoncer ensuite ; Difficile non plus.
+#[test]
+fn winnable_share_is_not_spent_before_entering() {
+    use cooperatif::*;
+    let hand = [
+        BasicAction::ManaDraw,
+        BasicAction::Swiftness,
+        BasicAction::Stamina,
+        BasicAction::Determination,
+        BasicAction::Tranquility,
+        BasicAction::Promise,
+    ]
+    .map(|action| card(action, 1));
+    let start = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    let mut hard = SearchParams::embedded(AiLevel::Hard).expect("paramètres de Difficile");
+    hard.rollouts = 0;
+    hard.rollouts_per_turn = 0;
+    let players: [Box<dyn Player>; 2] = [
+        Box::new(HeuristicPlayer::new(1, normal())),
+        Box::new(SearchPlayer::new(1, normal(), hard, 1)),
+    ];
+    for mut player in players {
+        let mut state = start.clone();
+        for _ in 0..20 {
+            if state.figure(LEA) == Some(CITY) {
+                break;
+            }
+            let action = decided_by(player.as_mut(), &state, LEA);
+            assert_ne!(action, Action::GiveUpCooperativeAssault);
+            state = act(&state, action);
+        }
+        assert_eq!(state.figure(LEA), Some(CITY));
+    }
+}
+
+// --- Unités et compétences pour payer l'entrée (issue #408) ---
+
+/// La part de Léa (les Mages de feu), au niveau 7 avec `hand`, `change` appliqué à sa vue.
+fn share_with(hand: &[CardId], change: impl FnOnce(&mut PlayerView)) -> f64 {
+    use cooperatif::*;
+    let state = dealt(veteran(one_each(), LEA), LEA, hand, &rages(5));
+    let mut seen = view(&state, LEA);
+    change(&mut seen);
+    own_share_outcome(&seen, &normal()).expect("l'entrée est payée")
+}
+
+/// La part avec `hand`, l'entrée déjà payée.
+fn paid_share(hand: &[CardId]) -> f64 {
+    share_with(hand, |v| v.move_points = 2)
+}
+
+fn unit(card: Unit) -> OwnedUnit {
+    OwnedUnit::recruited(UnitCard::new(card, 1))
+}
+
+fn ready_skill(skill: Skill) -> SkillView {
+    SkillView {
+        skill,
+        state: SkillState::Ready,
+        usable: Vec::new(),
+        unsupported: false,
+        motivation_blocked: false,
+        cards: Vec::new(),
+        units: Vec::new(),
+        targets: Vec::new(),
+    }
+}
+
+// MKUE p. 7, 3.a — Une unité de Mouvement 2 paie l'entrée : la main reste entière pour le combat.
+#[test]
+fn a_unit_pays_the_entry() {
+    let hand = rages(3);
+    assert!(share_with(&hand, |_| {}) <= 0.0);
+    assert!(paid_share(&hand) > 0.0);
+    for card in [Unit::Peasants, Unit::Foresters] {
+        let share = share_with(&hand, |v| v.units = vec![unit(card)]);
+        assert_eq!(share, paid_share(&hand), "{card:?}");
+    }
+}
+
+// MKUE p. 5, *Activating Units* — L'unité qui paie l'entrée ne combat plus.
+#[test]
+fn a_unit_paying_the_entry_does_not_fight() {
+    let hand = rages(2);
+    let peasants = |v: &mut PlayerView| v.units = vec![unit(Unit::Peasants)];
+    let fighting = share_with(&hand, |v| {
+        v.move_points = 2;
+        peasants(v);
+    });
+    let share = share_with(&hand, peasants);
+    assert_eq!(share, paid_share(&hand));
+    assert!(share <= 0.0 && fighting > 0.0, "{share} {fighting}");
+    // Aussi quand une unité épuisée la précède.
+    let second = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Catapults), unit(Unit::Peasants)];
+        v.units[0].ready = false;
+    });
+    assert_eq!(second, paid_share(&hand));
+}
+
+// MKUE p. 7, 2.c — Une Blessure ne se joue pas de côté : il faut deux cartes pour entrer.
+#[test]
+fn a_wound_pays_nothing() {
+    let hand = [rages(4), vec![wound(1)]].concat();
+    assert_eq!(share_with(&hand, |_| {}), paid_share(&rages(2)));
+}
+
+// MKUE p. 5, *Activating Units* et *Using Skills* — Déjà utilisée, ou l'unité blessée : rien à payer.
+#[test]
+fn a_spent_source_pays_nothing() {
+    let hand = rages(3);
+    let spent = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Peasants)];
+        v.units[0].ready = false;
+        let mut skill = ready_skill(Skill::DoubleTime);
+        skill.state = SkillState::UsedThisTurn;
+        v.skills = vec![skill];
+    });
+    assert_eq!(spent, share_with(&hand, |_| {}));
+    let wounded = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Peasants)];
+        v.units[0].wounds = 1;
+    });
+    assert_eq!(wounded, share_with(&hand, |_| {}));
+}
+
+// Cartes de compétence — Mouvement 2 le jour (Au pas de course) ou la nuit (Sentiers obscurs).
+#[test]
+fn a_move_skill_pays_the_entry() {
+    use arcanum_core::TimeOfDay;
+    let hand = rages(3);
+    for (skill, time) in [
+        (Skill::DoubleTime, TimeOfDay::Day),
+        (Skill::DarkPaths, TimeOfDay::Night),
+    ] {
+        let share = share_with(&hand, |v| {
+            v.time_of_day = time;
+            v.skills = vec![ready_skill(skill)];
+        });
+        let paid = share_with(&hand, |v| {
+            v.time_of_day = time;
+            v.move_points = 2;
+        });
+        assert_eq!(share, paid, "{skill:?}");
+    }
+}
+
+// Cartes de compétence — Mouvement 1 la nuit (Au pas de course) ou le jour (Sentiers obscurs) : il
+// reste une carte à dépenser.
+#[test]
+fn a_move_skill_of_one_point_needs_a_card() {
+    use arcanum_core::TimeOfDay;
+    for (skill, time) in [
+        (Skill::DoubleTime, TimeOfDay::Night),
+        (Skill::DarkPaths, TimeOfDay::Day),
+    ] {
+        let share = share_with(&rages(4), |v| {
+            v.time_of_day = time;
+            v.skills = vec![ready_skill(skill)];
+        });
+        let paid = share_with(&rages(3), |v| {
+            v.time_of_day = time;
+            v.move_points = 2;
+        });
+        assert_eq!(share, paid, "{skill:?}");
+    }
+}
+
+// Carte de compétence *Forward March* — 1 point par unité disponible, qui reste disponible.
+#[test]
+fn forward_march_pays_without_spending_the_units() {
+    let hand = rages(3);
+    let two = || vec![unit(Unit::Herbalists), unit(Unit::Herbalists)];
+    let share = share_with(&hand, |v| {
+        v.units = two();
+        v.skills = vec![ready_skill(Skill::ForwardMarch)];
+    });
+    let paid = share_with(&hand, |v| {
+        v.units = two();
+        v.move_points = 2;
+    });
+    assert_eq!(share, paid);
+    // Sans unité disponible, rien.
+    let alone = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::ForwardMarch)]);
+    assert_eq!(alone, share_with(&hand, |_| {}));
+}
+
+// Cartes de compétence — Une carte jouée de côté vaut 2 : une seule paie l'entrée.
+#[test]
+fn a_sideways_skill_pays_with_one_card() {
+    for skill in [Skill::IDontGiveADamn, Skill::WhoNeedsMagic] {
+        let share = share_with(&rages(3), |v| v.skills = vec![ready_skill(skill)]);
+        assert_eq!(share, paid_share(&rages(2)), "{skill:?}");
+    }
+    // Rituel de guérison : sa Blessure de côté ne vaut 3 qu'une fois la compétence posée au centre (spec 058, G),
+    // ce que l'estimation ne compte pas.
+    let hand = [rages(3), vec![wound(1)]].concat();
+    let ritual = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::RitualOfPain)]);
+    assert_eq!(ritual, share_with(&hand, |_| {}));
+    // Souffrance sublimée : la Blessure paie.
+    let hand = [rages(3), vec![wound(1)]].concat();
+    let share = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::PowerOfPain)]);
+    assert_eq!(share, paid_share(&rages(3)));
+}
+
+// Carte Marche revigorante — Son Mouvement 2 paie seul l'entrée, sans mana.
+#[test]
+fn refreshing_walk_pays_alone() {
+    let walk = CardId::new(DeedCard::Advanced(AdvancedAction::RefreshingWalk), 1);
+    let hand = [rages(3), vec![walk]].concat();
+    assert_eq!(share_with(&hand, |_| {}), paid_share(&rages(3)));
+}
+
+// Carte Improvisation — Elle demande une autre carte non-Blessure à défausser : seule, elle ne paie pas
+// l'entrée.
+#[test]
+fn improvisation_alone_does_not_pay_the_entry() {
+    use cooperatif::*;
+    let hand = [card(BasicAction::Improvisation, 1), wound(1)];
+    let state = dealt(veteran(one_each(), LEA), LEA, &hand, &rages(5));
+    assert_eq!(own_share_outcome(&view(&state, LEA), &normal()), None);
+}
+
+// MKUE p. 7, 3.a — Avec ses Paysans pour entrer, Normal entre dans la cité et vainc les Mages de feu.
+#[test]
+fn entry_paid_by_a_unit_is_carried_out() {
+    use cooperatif::*;
+    let state = dealt(veteran(one_each(), LEA), LEA, &rages(3), &rages(5));
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = [
+        Event::CommonDeckShuffled {
+            deck: arcanum_core::CommonDeck::RegularUnits,
+            order: vec![arcanum_core::CommonCard::Unit(peasants)],
+        },
+        Event::OfferCardDealt {
+            offer: Offer::Units,
+            card: arcanum_core::CommonCard::Unit(peasants),
+        },
+        Event::UnitRecruited {
+            player: LEA,
+            unit: peasants,
+            cost: 0,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    assert_eq!(view(&state, LEA).units, [unit(Unit::Peasants)]);
+    let fame = state.fame(LEA);
+    played_until(state, LEA, |state| {
+        state.fame(LEA) > fame && state.figure(LEA) == Some(CITY)
+    });
+}
+
+// Modèle, « Une seule estimation » (spec #402) — Une part qui vaut juste 0 est refusée, et on y renonce.
+#[test]
+fn worthless_share_is_lost() {
+    use cooperatif::*;
+    // Des Blessures gratuites : une part qu'on ne vainc pas vaut 0.
+    let mut params = normal();
+    params.note.expected_wound = 0.0;
+    let ruled = |state: &GameState, player| {
+        let mut seen = view(state, player);
+        seen.hand = marches(5);
+        assert_eq!(own_share_outcome(&seen, &params), Some(0.0));
+        let legal = legal_actions(state, player);
+        match rule(&seen, &legal, &params) {
+            Ruling::Play(index) => legal[index].clone(),
+            other => panic!("aucune règle : {other:?}"),
+        }
+    };
+    let invited = act(&two(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(ruled(&invited, SAM), REFUSE);
+    let accepted = accepted_two();
+    assert_eq!(ruled(&accepted, LEA), Action::GiveUpCooperativeAssault);
+}
+
+/// Une case voisine de Léa, de Sam et de la cité.
+const BETWEEN: Hex = Hex::new(3, -5);
+
+/// `enemy` errant sur `BETWEEN`.
+fn roaming(state: GameState, enemy: arcanum_core::Enemy) -> GameState {
+    // Une pile se prend par le dessus : les jetons qui le précèdent vont au loin.
+    let mut state = state;
+    for far in 0.. {
+        let token = state.enemy_pile(enemy.definition().color)[0];
+        let found = token.enemy() == enemy;
+        let hex = if found {
+            BETWEEN
+        } else {
+            Hex::new(-2 - far, 0)
+        };
+        state = apply(state, &Event::EnemyTokenPlaced { token, hex });
+        if found {
+            break;
+        }
+    }
+    state
+}
+
+// C9 (spec #402) — MKUE p. 13, 6.c : un ennemi errant à côté de Léa et de la cité se bat avec sa part.
+#[test]
+fn provoked_enemy_counts_in_the_share() {
+    use cooperatif::LEA;
+    let hand = [rages(4), marches(1)].concat();
+    let alone = dealt(one_each(), LEA, &hand, &rages(5));
+    let provoking = roaming(alone.clone(), arcanum_core::Enemy::Diggers);
+    let share = |view: &PlayerView| own_share_outcome(view, &normal());
+    assert_eq!(share(&view(&alone, LEA)), Some(4.0));
+    let mut seen = view(&provoking, LEA);
+    assert_eq!(share(&seen), Some(-1.5));
+    assert_eq!(decided(&provoking, LEA), Action::GiveUpCooperativeAssault);
+    // L6 — Distorsion spatiale : l'entrée ne provoque personne.
+    seen.move_rules.space_bending = true;
+    assert_eq!(share(&seen), Some(4.0));
+}
+
+// C9 (spec #402) — L'ennemi errant compte aussi avant le tirage, pour qui propose et pour qui répond.
+#[test]
+fn provoked_enemy_counts_before_the_draw() {
+    use cooperatif::*;
+    let hand = [rages(4), marches(1)].concat();
+    let invited = veteran(act(&two(), propose(&[(LEA, 2), (SAM, 1)])), SAM);
+    let share = |state: &GameState| {
+        let mut seen = view(state, SAM);
+        seen.hand = hand.clone();
+        own_share_outcome(&seen, &normal()).expect("l'entrée est payée")
+    };
+    let provoking = roaming(invited.clone(), arcanum_core::Enemy::Diggers);
+    assert!(share(&provoking) < share(&invited));
+}
+
+// C10 (spec #402) — Compendium, *Cities* S12 : l'ennemi errant que Léa a engagé ne se bat plus avec la
+// part de Sam, même encore debout.
+#[test]
+fn engaged_enemy_does_not_count_twice() {
+    use cooperatif::*;
+    let hand = [rages(3), marches(1)].concat();
+    let share = |state: GameState| {
+        let state = dealt(veteran(state, SAM), SAM, &hand, &rages(5));
+        own_share_outcome(&view(&state, SAM), &normal()).expect("l'entrée est payée")
+    };
+    let roam = |state| roaming(state, arcanum_core::Enemy::Diggers);
+    let (_, engaged) = fight(&roam(accepted_two()), |enemy| enemy.hex == CITY);
+    assert!(!engaged.enemy_tokens_at(BETWEEN).is_empty());
+    let none = share(sam_to_attack());
+    assert_eq!(share(engaged), none);
+    // Arrivé après l'entrée de Léa, il compterait.
+    assert!(share(roam(sam_to_attack())) < none);
+}
+
+// C11 (spec #402) — MKUE p. 9, 5.c : assommé, le héros n'a plus sa main pour attaquer. Cinq Blessures
+// (attaque 10, armure 2) avant l'attaque de deux Rages.
+#[test]
+fn knocked_out_hero_does_not_attack() {
+    use arcanum_core::{BasicColor, Site};
+    let view = fighter(&rages(2));
+    for color in [BasicColor::Blue, BasicColor::White] {
+        let rules = FightRules::at(Some(Site::City(color)), view.time_of_day);
+        let victory = |knockout: f64| {
+            let stakes = Stakes {
+                reward: 10.0,
+                knockout,
+                ..STAKES
+            };
+            let foes = [(1.0, vec![plain_foe(3.0, 10.0)])];
+            outlook(&Resources::real(&view), &foes, rules, &stakes).victory
+        };
+        assert_eq!((victory(6.0), victory(5.0)), (1.0, 0.0), "{color:?}");
+    }
+    // Toxique met autant de Blessures dans la défausse : elles n'assomment pas (quatre en main).
+    let poison = able_foe(3.0, 8.0, arcanum_core::EnemyAbility::Poison);
+    let stakes = Stakes {
+        reward: 10.0,
+        knockout: 5.0,
+        ..STAKES
+    };
+    let rules = FightRules::at(Some(Site::City(BasicColor::Blue)), view.time_of_day);
+    let hit = outlook(
+        &Resources::real(&view),
+        &[(1.0, vec![poison])],
+        rules,
+        &stakes,
+    );
+    assert_eq!((hit.victory, hit.wounds), (1.0, 8.0));
+}
+
+// C11 (spec #402) — La limite est celle du niveau du héros : cinq au niveau 1, six à partir du 5.
+#[test]
+fn knockout_follows_the_level() {
+    use cooperatif::*;
+    let state = dealt(one_each(), LEA, &[rages(4), marches(1)].concat(), &[]);
+    let share = |limit| {
+        let mut seen = view(&state, LEA);
+        // Une Blessure par point d'attaque : les Mages de feu en font six et plus.
+        seen.armor = 1;
+        seen.hand_limit = limit;
+        own_share_outcome(&seen, &normal()).expect("l'entrée est payée")
+    };
+    assert!(share(20) > share(5), "{} {}", share(20), share(5));
+}
+
+// C11 (spec #402) — MKUE p. 9, 5.c : la suite d'un combat engagé compte les Blessures déjà prises ;
+// l'attaque avant les dégâts reste permise.
+#[test]
+fn knockout_counts_the_wounds_of_the_fight() {
+    use arcanum_core::CombatPhase::{AssignDamage, Block, RangedAndSiege};
+    let mut params = normal();
+    params.note.expected_wound = -0.1;
+    // Les Rôdeurs (attaque 4) : deux Blessures à un héros d'armure 2, dont la limite de main est 5.
+    let wins = |phase, hand: &[CardId], taken: u32| {
+        let seen = in_combat(phase, hand, |c| c.wounds_to_hand = taken);
+        assert_eq!(seen.hand_limit, 5);
+        prospect(&seen, &params).expect("un combat en cours") > 0.0
+    };
+    assert!(wins(Block, &rages(2), 2));
+    assert!(!wins(Block, &rages(2), 3));
+    assert!(wins(AssignDamage, &rages(2), 2));
+    assert!(!wins(AssignDamage, &rages(2), 3));
+    // Rapidité renforcée (Attaque à distance 3) avant les dégâts.
+    let mut shot = in_combat(RangedAndSiege, &[card(BasicAction::Swiftness, 1)], |c| {
+        c.wounds_to_hand = 3;
+    });
+    shot.source_dice_forbidden = false;
+    shot.mana_tokens
+        .push(ManaColor::Basic(arcanum_core::BasicColor::White));
+    assert!(prospect(&shot, &params).expect("un combat en cours") > 0.0);
 }
 
 // C78 — MKUE p. 7, 3.a : entrer dans la cité coûte 2 points de déplacement. La main qui gagne sa part

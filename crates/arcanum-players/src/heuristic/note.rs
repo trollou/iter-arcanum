@@ -39,12 +39,13 @@ pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> 
 pub(super) struct ChoiceMemo {
     pub(super) travel: TravelMemo,
     pub(super) outlooks: OutlookMemo,
-    plans: PlanMemo,
+    pub(super) plans: PlanMemo,
 }
 
 /// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change
 /// pas ; les trajets ne dépendent que de la case de la figurine, des ennemis errants, des sites
-/// conquis et des règles de déplacement en cours. Le plateau est gardé et comparé par prudence.
+/// conquis et des règles de déplacement en cours. Le plateau est gardé et comparé par prudence ;
+/// la prochaine tuile, dont dépend `Travel::explore`, ne change qu'avec lui.
 #[derive(Default)]
 pub(super) struct TravelMemo(RefCell<Vec<TravelEntry>>);
 

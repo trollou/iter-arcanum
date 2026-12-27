@@ -152,7 +152,6 @@ pub struct EnemyValue {
 pub struct RuleParams {
     #[serde(default)]
     pub tactics: BTreeMap<Tactic, f64>,
-    pub assault_min_hand: usize,
     pub full_defense_hand: usize,
 }
 

@@ -90,7 +90,6 @@
             Preparation: 3.5,
             SparingPower: 4.0,
         },
-        assault_min_hand: 3,
         full_defense_hand: 2,
     ),
 )

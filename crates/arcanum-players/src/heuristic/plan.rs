@@ -15,6 +15,7 @@ use rand_chacha::ChaCha8Rng;
 use super::goals::{besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
+use super::prospect::prospect_with;
 use super::rules::{MAX_TURN_STEPS, walks};
 use crate::grouping::group_actions;
 
@@ -313,8 +314,8 @@ struct Search<'a> {
     in_fight: bool,
     /// Le héros est en combat, ou des ennemis l'attendent.
     opened: bool,
-    /// Renoncer à l'assaut accepté est écarté à toute profondeur, pas seulement en premier coup : sinon
-    /// il jouait toutes ses cartes pour en avoir le droit (C77, D14).
+    /// Renoncer à une part gagnable est écarté à toute profondeur, pas seulement en premier coup : c'est la
+    /// règle qui en décide (spec #402), pas la valeur d'une suite.
     promised: bool,
     memo: ChoiceMemo,
     /// La meilleure feuille de chaque choix de la racine.
@@ -539,7 +540,7 @@ fn engaged(view: &PlayerView) -> bool {
 
 /// Attendu dans une cité : son assaut coopératif est accepté, il n'y est pas encore entré (MKUE p. 13,
 /// 6.b). Une suite arrêtée là ne vaut rien : ce serait renoncer.
-fn awaited(view: &PlayerView) -> bool {
+pub(super) fn awaited(view: &PlayerView) -> bool {
     view.cooperative_assault.as_ref().is_some_and(|assault| {
         assault.current_participant() == Some(view.player)
             && !assault.given_up.contains(&view.player)
@@ -660,7 +661,14 @@ fn frontier_value_from(
         .then(|| entry_gain(view, params, memo))
         .flatten();
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
-    let base = if turn_end { end } else { note };
+    let base = if turn_end {
+        end
+    } else if *action == Action::EndCombat {
+        // Spec #402 : finir le combat abandonne sa suite, que la note du nœud compte encore.
+        note - prospect_with(view, params, &memo.plans).unwrap_or(0.0)
+    } else {
+        note
+    };
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {

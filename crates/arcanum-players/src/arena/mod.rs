@@ -16,7 +16,7 @@ use arcanum_core::{AiLevel, Hero, Player, PlayerCount, Scenario, ScenarioId};
 use crate::heuristic::AiParams;
 use crate::search::SearchParams;
 
-pub use metrics::{SLOW_DECISION_US, SlowDecision};
+pub use metrics::{SLOW_DECISION_US, SlowDecision, TeamCityFights};
 pub use play::{check_legal_actions, check_replay, game_config, run, run_many};
 pub use report::{
     Anomaly, ArenaReport, ConfigSummary, GameOutcome, GameReport, SeatResult, SeatStats,

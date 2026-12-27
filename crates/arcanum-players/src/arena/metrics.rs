@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 
 use arcanum_core::{Action, DecisionRecord, EnemyToken, Event, Hex, PlayerId};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 
 /// Au-delà, une décision est signalée comme lente (spec #201, A6).
 pub const SLOW_DECISION_US: u64 = 1_000_000;
@@ -49,6 +49,83 @@ pub(super) fn fights<'a>(events: impl Iterator<Item = &'a Event>, player: Player
         }
     }
     (started, won)
+}
+
+/// Spec #402 : les combats d'un siège contre des défenseurs d'une cité, dans un assaut coopératif.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TeamCityFights {
+    pub started: u32,
+    /// Ceux où il n'a vaincu aucun défenseur.
+    pub fruitless: u32,
+    /// Les Blessures prises pendant ces combats, celles de ses unités comprises.
+    pub wounds: u32,
+}
+
+/// Les combats de cité de `player` dans des assauts coopératifs, renoncer n'en étant pas un.
+pub(super) fn team_city_fights<'a>(
+    events: impl Iterator<Item = &'a Event>,
+    player: PlayerId,
+) -> TeamCityFights {
+    let mut fights = TeamCityFights::default();
+    // La cité de la dernière proposition, et l'assaut qui en est né tant qu'il dure.
+    let mut proposed = None;
+    let mut assailed = None;
+    // Les défenseurs du combat en cours, et s'il en a vaincu un.
+    let mut current: Option<(Vec<EnemyToken>, bool)> = None;
+    for event in events {
+        match event {
+            Event::CooperativeAssaultProposed { city, .. } => proposed = Some(*city),
+            Event::CooperativeAssaultStarted { .. } => assailed = proposed,
+            Event::CooperativeAssaultCombatsEnded => assailed = None,
+            Event::CombatStarted { player: p, enemies } if *p == player => {
+                let defenders: Vec<EnemyToken> = enemies
+                    .iter()
+                    .filter(|(hex, _)| Some(*hex) == assailed)
+                    .map(|&(_, token)| token)
+                    .collect();
+                if !defenders.is_empty() {
+                    fights.started += 1;
+                    current = Some((defenders, false));
+                }
+            }
+            Event::CombatEnded { player: p } if *p == player => {
+                fights.fruitless += u32::from(current.take().is_some_and(|(_, won)| !won));
+            }
+            _ => {
+                if let Some((defenders, won)) = &mut current {
+                    *won |= defeated_by(event, player)
+                        .iter()
+                        .any(|token| defenders.contains(token));
+                    fights.wounds += wounds_of(event, player);
+                }
+            }
+        }
+    }
+    fights
+}
+
+/// Les ennemis que `player` vainc par cet événement.
+fn defeated_by(event: &Event, player: PlayerId) -> &[EnemyToken] {
+    match event {
+        Event::EnemiesDefeated {
+            player: p, enemies, ..
+        } if *p == player => enemies,
+        Event::EnemyDestroyed { player: p, enemy } if *p == player => std::slice::from_ref(enemy),
+        _ => &[],
+    }
+}
+
+/// Les Blessures que `player` et ses unités prennent par cet événement.
+fn wounds_of(event: &Event, player: PlayerId) -> u32 {
+    let (p, wounds) = match event {
+        Event::WoundsTaken { player, wounds, .. }
+        | Event::PoisonWoundsDiscarded { player, wounds, .. } => (player, count(wounds.iter())),
+        Event::WoundFromCard { player, .. } => (player, 1),
+        Event::DamageAssignedToUnit { player, wounds, .. }
+        | Event::UnitWounded { player, wounds, .. } => (player, u32::from(*wounds)),
+        _ => return 0,
+    };
+    if *p == player { wounds } else { 0 }
 }
 
 /// Un tour en cours de lecture.
@@ -145,7 +222,7 @@ fn count<T>(items: impl Iterator<Item = T>) -> u32 {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use arcanum_core::{BasicColor, Enemy};
+    use arcanum_core::{BasicColor, CardId, DeedCard, Enemy, Unit, UnitCard};
 
     const ME: PlayerId = PlayerId(0);
     const OTHER: PlayerId = PlayerId(1);
@@ -231,6 +308,101 @@ mod tests {
         let mut elsewhere = record.clone();
         elsewhere.view.current_player = Some(OTHER);
         assert_eq!(turn_waits(&[record, elsewhere], &[7, 100], ME), vec![7]);
+    }
+
+    // Spec #402, C14 : les combats de cité d'un assaut coopératif, ceux sans défenseur vaincu et leurs
+    // Blessures ; ni les assauts seul, ni l'ennemi errant, ni les combats des autres.
+    #[test]
+    fn city_fights_are_counted() {
+        const CITY: Hex = Hex { q: 4, r: 0 };
+        let start = |player, foes: &[(Hex, u8)]| Event::CombatStarted {
+            player,
+            enemies: foes.iter().map(|&(hex, copy)| (hex, token(copy))).collect(),
+        };
+        let ended = |player| Event::CombatEnded { player };
+        let wounded = |player, count: u16| Event::WoundsTaken {
+            player,
+            enemy: token(0),
+            wounds: (0..count)
+                .map(|copy| CardId::new(DeedCard::Wound, copy))
+                .collect(),
+        };
+        let proposed = Event::CooperativeAssaultProposed {
+            initiator: ME,
+            city: CITY,
+            shares: vec![(ME, 1), (OTHER, 1)],
+        };
+        let agreed = Event::CooperativeAssaultStarted { shares: Vec::new() };
+        let unit = UnitCard::new(Unit::Peasants, 1);
+        let events = [
+            // Seul, après un refus.
+            proposed.clone(),
+            start(ME, &[(CITY, 0)]),
+            wounded(ME, 1),
+            ended(ME),
+            // À deux : l'ennemi errant défié d'abord, puis la cité, pour rien, trois sortes de Blessures.
+            proposed.clone(),
+            agreed.clone(),
+            start(ME, &[(AT, 1)]),
+            wounded(ME, 1),
+            ended(ME),
+            start(ME, &[(CITY, 2), (AT, 3)]),
+            // Ce qui arrive à un autre ne compte pas.
+            wounded(OTHER, 1),
+            defeated(OTHER, 2),
+            ended(OTHER),
+            defeated(ME, 3),
+            wounded(ME, 2),
+            Event::PoisonWoundsDiscarded {
+                player: ME,
+                enemy: token(2),
+                wounds: vec![CardId::new(DeedCard::Wound, 9)],
+            },
+            Event::WoundFromCard {
+                player: ME,
+                card: CardId::new(DeedCard::Wound, 10),
+                wound: CardId::new(DeedCard::Wound, 11),
+            },
+            Event::DamageAssignedToUnit {
+                player: ME,
+                enemy: token(2),
+                unit,
+                wounds: 1,
+            },
+            Event::UnitWounded {
+                player: ME,
+                unit,
+                wounds: 1,
+            },
+            ended(ME),
+            wounded(ME, 1),
+            // L'autre vainc un défenseur par une attaque.
+            start(OTHER, &[(CITY, 4)]),
+            wounded(OTHER, 1),
+            defeated(OTHER, 4),
+            ended(OTHER),
+            Event::CooperativeAssaultCombatsEnded,
+            // Un deuxième assaut : un défenseur détruit par un sort.
+            proposed,
+            agreed,
+            start(ME, &[(CITY, 5), (CITY, 6)]),
+            Event::EnemyDestroyed {
+                player: ME,
+                enemy: token(6),
+            },
+            ended(ME),
+            Event::CooperativeAssaultCombatsEnded,
+            // Seul ensuite.
+            start(ME, &[(CITY, 5)]),
+            ended(ME),
+        ];
+        let counted = |started, fruitless, wounds| TeamCityFights {
+            started,
+            fruitless,
+            wounds,
+        };
+        assert_eq!(team_city_fights(events.iter(), ME), counted(2, 1, 6));
+        assert_eq!(team_city_fights(events.iter(), OTHER), counted(1, 0, 1));
     }
 
     // Issue #333 : cités révélées dans la partie, et prises par chaque Seigneur.

@@ -3,8 +3,8 @@
 
 use arcanum_core::{
     Action, AiLevel, AiSeat, BasicAction, BasicColor, EnemyColor, FrontierReason, GameConfig,
-    GameRunner, GameState, Hero, Hex, Player, PlayerId, PlayerView, Scenario, ScenarioId, Seat,
-    Simulator, apply, legal_actions, new_game, pending_decision, view,
+    GameRunner, GameState, Hero, Hex, NextTile, Player, PlayerId, PlayerView, Scenario, ScenarioId,
+    Seat, Simulator, apply, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::arena::{
@@ -91,7 +91,7 @@ fn embedded_campaign_weights_are_valid() {
     };
     assert_eq!(cities(&normal()), [10.0, 2.5, 1.0, -1.5, 0.0, 0.0]);
     assert_eq!(cities(&growth), [15.4, 2.5, 1.0, -1.5, 0.0, 0.0]);
-    assert_eq!(cities(&siege), [30.0, 5.0, 0.3, -0.8, 10.0, 2.0]);
+    assert_eq!(cities(&siege), [30.0, 5.0, 0.3, -0.8, 30.0, 2.0]);
 }
 
 // C1 — Un poids inconnu, une valeur non finie ou hors bornes, une rubrique en trop : refusés.
@@ -264,8 +264,15 @@ fn defeated_defender_stays_in_the_note() {
     let city = defeated.cities.get_mut(&CITY).expect("la cité");
     city.shields.push(SOLO);
     let gain = |params: &AiParams| turn_end_note(&defeated, params) - turn_end_note(&base, params);
-    assert!(close(gain(&siege()), 10.0), "{}", gain(&siege()));
+    assert!(close(gain(&siege()), 30.0), "{}", gain(&siege()));
     assert!(close(gain(&normal()), 0.0));
+}
+
+// C12 (spec #402) — Au siège, un défenseur vaincu garde dans la note autant que l'envie de prendre la cité.
+#[test]
+fn defeated_defender_keeps_the_city_reward() {
+    let siege = siege();
+    assert_eq!(siege.note.defenders, siege.goals.city_reward);
 }
 
 // C7 — Une tuile de moins dans la pioche vaut `tiles` ; rien si le scénario n'a pas de cité à prendre.
@@ -303,6 +310,7 @@ fn known_city_dampens_exploration() {
     none.goals.exploration = 0.0;
     let mut standing = city_view();
     standing.tile_deck.countryside = 1;
+    standing.next_tile = NextTile::Countryside;
     let mut taken = standing.clone();
     taken.cities.get_mut(&CITY).expect("la cité").leader = Some(SOLO);
     let goal = |view: &PlayerView, params: &AiParams| {
