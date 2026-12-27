@@ -91,6 +91,13 @@ Ce que le siège coûtait venait donc surtout des combats perdus d'avance, pas d
 situations des cas (`essai_402` et `essai_402_assomme`, à la fin de `tests/heuristique.rs`). **Ne pas reprendre** : la variable `ESSAI` et `trial`, `SUIVI`, `JUGE`, `ASSAUTS`, `assault_estimate`, la
 règle `malus`.
 
+**Précisé au codage**, d'après le livret et les règles ci-dessus :
+
+- Seules les Blessures prises en main assomment (MKUE p. 9, 5.c) : celles qu'un Toxique met dans la défausse n'y comptent pas. La maquette comptait
+  les deux.
+- La part tirée rapporte sa fraction de la cité entière, comme pendant le combat, même après la part d'un autre. La maquette la rapportait aux seuls
+  défenseurs encore debout, ce qui surestimait la part du deuxième participant.
+
 ## Essai de faisabilité
 
 Coopération éclair, Difficile à deux, poids de campagne de la spec #358 (siège de trois manches). Un combat « pour rien » : aucun défenseur vaincu.

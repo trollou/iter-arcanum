@@ -50,7 +50,7 @@ Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
 | `goals.city_reward` | 10 | 15,4 | 30 |
 | `goals.exploration` | 2,5 | 2,5 | 5 |
 | `note.expected_wound` | -1,5 | -1,5 | -0,8 |
-| `note.defenders` | 0 | 0 | 10 |
+| `note.defenders` | 0 | 0 | 10 (30 depuis [#402](issue-402-assauts-perdus.md)) |
 | `note.tiles` | 0 | 0 | 2 |
 | `goals.besieging` | 1 | 1 | 0,3 |
 
