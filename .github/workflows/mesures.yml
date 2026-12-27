@@ -1,6 +1,11 @@
-# Séries longues de l'arène (issue #371), lancées à la main : voir docs/ci.md.
+# Séries longues de l'arène (issue #371), lancées à la main ; réglage des poids et garde-fou du lundi (spec #304).
+# Voir docs/ci.md.
 name: Mesures
 on:
+  # Le garde-fou : `main` contre la dernière version publiée, la nuit du dimanche au lundi, quand
+  # aucun fil n'attend une mesure (GitHub ne garde qu'une exécution en attente).
+  schedule:
+    - cron: "0 3 * * 1"
   workflow_dispatch:
     inputs:
       series:
@@ -11,6 +16,14 @@ on:
           Version à comparer (branche, tag ou SHA complet), vide pour aucune. Le temps de calcul
           double, et un lot reste limité à 330 minutes.
         default: ""
+      tune:
+        description: >-
+          Plan de réglage (scripts/reglage/duel.ron), vide pour jouer les séries. Chaque machine règle
+          de son côté, le bilan fait la moyenne.
+        default: ""
+      tune_games:
+        description: Parties de réglage par machine (environ 80 minutes pour 3750)
+        default: "3750"
   # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
   # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
   push:
@@ -22,13 +35,53 @@ concurrency:
   group: mesures
   cancel-in-progress: false
 env:
-  SERIES: ${{ inputs.series || 'scripts/series/difficile-expert.txt' }}
+  GUARD: scripts/series/garde-fou.txt
+  SERIES: ${{ inputs.series || (github.event_name == 'schedule' && 'scripts/series/garde-fou.txt') || 'scripts/series/difficile-expert.txt' }}
   LOTS: 8
-  REFERENCE: ${{ inputs.reference }}
+  TUNE: ${{ inputs.tune }}
+  TUNE_GAMES: ${{ inputs.tune_games }}
 jobs:
+  # Ce qu'il y a à jouer : le lundi, rien si l'ordinateur n'a pas changé de la semaine.
+  prepare:
+    name: Préparation
+    runs-on: ubuntu-latest
+    outputs:
+      play: ${{ steps.choose.outputs.play }}
+      reference: ${{ steps.choose.outputs.reference }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: choose
+        env:
+          EVENT: ${{ github.event_name }}
+          REFERENCE: ${{ inputs.reference }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          play=true
+          if [ "$EVENT" = schedule ]; then
+            # Huit jours : l'heure de départ varie d'un lundi à l'autre.
+            changes=$(git log --since="8 days ago" --format=%h -- crates/arcanum-core crates/arcanum-players)
+            REFERENCE=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)
+            if [ -z "$changes" ]; then
+              echo "::notice::Rien n'a changé dans arcanum-core ni arcanum-players : rien à jouer."
+              play=false
+            elif ! git cat-file -e "$REFERENCE:crates/arcanum-players/src/arena/series.rs"; then
+              echo "::notice::$REFERENCE ne sait pas lire un fichier de séries (issue #371) : rien à comparer."
+              play=false
+            fi
+          fi
+          echo "play=$play" >> "$GITHUB_OUTPUT"
+          echo "reference=$REFERENCE" >> "$GITHUB_OUTPUT"
   lot:
     name: Lot ${{ matrix.lot }}
+    needs: prepare
+    if: needs.prepare.outputs.play == 'true'
     runs-on: ubuntu-latest
+    env:
+      # Un réglage ne se compare à rien.
+      REFERENCE: ${{ !inputs.tune && needs.prepare.outputs.reference || '' }}
     timeout-minutes: 355
     strategy:
       fail-fast: false
@@ -42,15 +95,15 @@ jobs:
           persist-credentials: false
       # Après la version mesurée : son extraction viderait le dossier.
       - uses: actions/checkout@v7
-        if: inputs.reference != ''
+        if: env.REFERENCE != ''
         with:
-          ref: ${{ inputs.reference }}
+          ref: ${{ env.REFERENCE }}
           path: reference
           fetch-depth: 0
           persist-credentials: false
       # La référence est compilée et exécutée : seulement un commit d'une branche ou d'une étiquette
       # du dépôt, pas le SHA d'une PR venue d'un fork.
-      - if: inputs.reference != ''
+      - if: env.REFERENCE != ''
         run: |
           if [ -z "$(git -C reference for-each-ref --contains HEAD refs/remotes refs/tags)" ]; then
             echo "::error::La version de référence $REFERENCE n'est sur aucune branche ni étiquette du dépôt."
@@ -59,10 +112,15 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
           toolchain: stable
-      - run: cargo build --release -p arcanum-players --bin arena
-      - if: inputs.reference != ''
+      - run: cargo build --release -p arcanum-players --bin arena --bin tune
+      - name: Régler
+        if: env.TUNE != ''
+        timeout-minutes: 330
+        run: target/release/tune --plan "$TUNE" --games "$TUNE_GAMES" --seed "${{ matrix.lot }}" --out "lot-${{ matrix.lot }}.ron"
+      - if: env.REFERENCE != ''
         run: cargo build --release -p arcanum-players --bin arena --manifest-path reference/Cargo.toml --target-dir target-reference
       - name: Jouer le lot
+        if: env.TUNE == ''
         timeout-minutes: 330
         # La référence d'abord : elle lit le fichier de séries et les paramètres de la version
         # mesurée, et échoue tout de suite (code 2) si elle ne le peut pas. Ses anomalies (code 1)
@@ -85,12 +143,15 @@ jobs:
           name: lot-${{ matrix.lot }}
           path: |
             lot-${{ matrix.lot }}.jsonl
+            lot-${{ matrix.lot }}.ron
             avant-${{ matrix.lot }}.jsonl
   bilan:
     name: Bilan
-    needs: lot
-    if: always()
+    needs: [prepare, lot]
+    if: always() && needs.prepare.outputs.play == 'true'
     runs-on: ubuntu-latest
+    env:
+      REFERENCE: ${{ needs.prepare.outputs.reference }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -103,7 +164,24 @@ jobs:
           pattern: lot-*
           path: lots
           merge-multiple: true
-      - run: |
+      - name: Moyenne des réglages
+        if: env.TUNE != ''
+        run: |
+          average=()
+          for file in lots/lot-*.ron; do
+            # Vide : machine arrêtée avant le premier dixième.
+            if [ -s "$file" ]; then average+=(--average "$file"); fi
+          done
+          if [ "${#average[@]}" -eq 0 ]; then
+            echo "::error::Aucun réglage : voir les lots (plan refusé, ou limite de temps)."
+            exit 1
+          fi
+          cargo run --release -q -p arcanum-players --bin tune -- "${average[@]}" > bilan.md
+          cat bilan.md
+          { echo '```'; cat bilan.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Bilan des séries
+        if: env.TUNE == ''
+        run: |
           merge=()
           for file in lots/lot-*.jsonl; do
             if [ -e "$file" ]; then merge+=(--merge "$file"); fi
@@ -118,11 +196,18 @@ jobs:
               cat "$file" >> avant.jsonl
             fi
           done
-          cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md
+          if [ "$SERIES" = scripts/series/classement.txt ]; then merge+=(--ranking); fi
+          # Le garde-fou juge : code 3 si un niveau a baissé, et l'exécution échoue après avoir écrit le bilan.
+          if [ "$SERIES" = "$GUARD" ] && [ -e avant.jsonl ]; then merge+=(--check); fi
+          code=0
+          cargo run --release -q -p arcanum-players --bin arena -- "${merge[@]}" --series "$SERIES" > bilan.md || code=$?
           # Aussi dans le journal : un fil cloud ne peut pas télécharger les artefacts.
           tee -a "$GITHUB_STEP_SUMMARY" < bilan.md
           cat lots/lot-*.jsonl > resultats.jsonl
+          if [ "$code" -eq 3 ]; then echo "::error::Un niveau est plus faible que dans $REFERENCE : voir « Check » à la fin du bilan."; fi
+          exit "$code"
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: bilan
           path: |
