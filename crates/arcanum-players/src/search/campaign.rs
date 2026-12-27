@@ -16,8 +16,10 @@ const SIEGE_ROUNDS: u32 = 3;
 /// Les poids qu'appelle une manche.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Phase {
-    /// Ceux de Normal : des adversaires, ou aucune cité à prendre.
+    /// Ceux de Normal : aucune cité à prendre.
     Normal,
+    /// Spec #304 : ceux de duel du niveau (`SearchParams::duel`), des cités disputées à des adversaires.
+    Duel,
     Growth,
     /// La croissance, complétée pour prendre les cités : en équipe seulement. En solitaire, elle
     /// coûte du score sans gain net de cités (D4).
@@ -77,7 +79,7 @@ impl Campaign {
     /// Les poids de `phase`, à partir de ceux de `normal`.
     pub fn weights(&self, normal: &AiParams, phase: Phase) -> AiParams {
         let changes: &[&Changes] = match phase {
-            Phase::Normal => &[],
+            Phase::Normal | Phase::Duel => &[],
             Phase::Growth => &[&self.growth],
             Phase::Siege => &[&self.growth, &self.siege],
         };
