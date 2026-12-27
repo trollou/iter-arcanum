@@ -50,7 +50,9 @@ ni pour les autres frontières. Un combat dont tous les ennemis sont vaincus a u
 ### Une seule estimation de sa part
 
 Proposer, répondre et renoncer se jugent avec la même estimation, celle de la proposition d'aujourd'hui (spec #201, C74 et C78) : la main, les unités et le mana réels, une
-fois payés les points de déplacement qui manquent pour entrer. Elle change sur trois points :
+fois payés les points de déplacement qui manquent pour entrer (MKUE p. 7, 3.a). Les payent : une carte (effet de base, ou jouée de côté, qu'une
+compétence peut faire valoir 2), une unité prête de Mouvement, qui ne combat alors plus, ou une compétence prête qui donne du Mouvement (issue #408).
+Les effets qui demandent un mana ne sont pas comptés, ni Improvisation seule, qui demande une autre carte (dans le combat : issue #411). Elle change sur trois points :
 
 - **Défenseurs** : ceux de sa part s'ils sont déjà tirés ; sinon, comme aujourd'hui, la moyenne des parts possibles.
 - **Ennemis errants** que l'entrée provoquerait, sauf ceux qu'un participant précédent a déjà engagés : ajoutés à la part, comptés comme un défenseur.
