@@ -108,6 +108,10 @@ lire le fichier de séries et les paramètres de la branche mesurée ; sinon cha
 message. Elle doit être sur une branche ou une
 étiquette du dépôt, et dater au moins de l'issue #371 (`--series`).
 
+**Quand le lancer** (issue #409) : les séries longues d'une spec se lancent une fois les constats de la relecture
+traités, sur le code final (un défaut trouvé à la relecture obligerait à les annuler et à les relancer). Avant la
+relecture, seule une petite série d'essai, pour voir tôt un critère manqué.
+
 Il ne part jamais tout seul :
 
 - onglet Actions, « Mesures », « Run workflow » (choisir la branche et le fichier de séries), une fois le fichier sur
