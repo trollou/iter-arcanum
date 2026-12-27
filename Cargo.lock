@@ -110,6 +110,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "arcanum-cli"
+version = "0.7.0-dev"
+dependencies = [
+ "arcanum-core",
+ "arcanum-persistance",
+ "arcanum-players",
+ "jiff",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "arcanum-core"
 version = "0.7.0-dev"
 dependencies = [
