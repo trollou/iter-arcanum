@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use arcanum_core::{
-    AttackKind, BasicColor, BasicEffect, DeedCard, Effect, Efficiency, Element, Enemy,
+    AttackKind, BasicColor, BasicEffect, Cost, DeedCard, Effect, Efficiency, Element, Enemy,
     EnemyAbility, EnemyAttack, EnemyColor, ManaColor, PlayerView, Resistance, Site, Skill,
     SkillEffect, SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
 };
@@ -565,11 +565,21 @@ fn move_sources(view: &PlayerView, hand: &[DeedCard]) -> Vec<(u32, Spent)> {
         .collect()
 }
 
-/// Les points de déplacement de l'effet de base d'une action.
+/// Les points de déplacement que l'effet de base d'une action donne à elle seule ; 0 si elle demande
+/// une autre carte à défausser (Improvisation : deux cartes dépensées, comme deux cartes de côté).
 fn moves(card: DeedCard) -> u32 {
     let Some(definition) = card
         .definition()
         .filter(|_| !matches!(card, DeedCard::Spell(_)))
+        .filter(|definition| {
+            matches!(
+                definition.basic,
+                BasicEffect::Options {
+                    cost: Cost::None,
+                    ..
+                }
+            )
+        })
     else {
         return 0;
     };
@@ -577,6 +587,7 @@ fn moves(card: DeedCard) -> u32 {
         .map_while(|option| definition.basic.option(option))
         .filter_map(|effect| match effect.resolved() {
             Effect::Move(amount) => Some(u32::from(amount)),
+            Effect::MoveAndHeal { movement, .. } => Some(u32::from(movement)),
             _ => None,
         })
         .max()
