@@ -195,13 +195,14 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
 | `exploration` | d'où explorer un emplacement libre du plateau de jeu, s'il reste des tuiles | 1 |
 | `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité moins celle de l'unité renvoyée faute de jeton de commandement libre, × `min(1, influence estimée / coût)` |
 
-- **Proximité** : `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_avoiding` : ni
-  ennemi errant, ni site fortifié traversé). Une pente constante fait valoir chaque pas pareil, même loin.
+- **Proximité** : `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_ending_in` : ni
+  ennemi errant, ni site fortifié traversé sauf conquis, cité comprise, issue #388 ; jamais la forteresse d'un adversaire,
+  où entrer est un assaut). Une pente constante fait valoir chaque pas pareil, même loin.
 - **Urgence** : `1 + urgency × manche / manches` multiplie l'exploration et le recrutement, **pas** les combats ni les cités.
   Aucun but ne doit valoir plus que sa réalisation : les poids `combat` et `cities` restent au plus à 1, sinon le héros garde
   le but et refuse le coup qui le réalise (C40, C44, C71).
 - **Recrutement** : la meilleure unité des offres qui se recrute à ce site, sur un site où le héros peut interagir (village,
-  monastère non incendié, forteresse conquise par lui ou, en coopération, par un allié, tour de mage ou cité conquise par
+  monastère non incendié, forteresse conquise par lui ou, en coopération, par un allié qui ne s'y trouve pas, tour de mage ou cité conquise par
   n'importe qui, comme le moteur, issue #363 ; rien sur la Réputation X). Valeur d'une unité :
   niveau × `units` × part des manches restantes (`1 − (manche − 1) / manches`). Coût : son Influence moins le bonus de
   Réputation, au moins 0. Influence estimée (`estimate.rs`) : la main, plus `deck_share` × la pioche, les points du tour, les

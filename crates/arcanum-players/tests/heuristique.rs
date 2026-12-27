@@ -1306,8 +1306,7 @@ fn recruit_view(offer: &[Unit], owned: &[Unit]) -> PlayerView {
     view
 }
 
-/// La même vue sans unité, figurine sur `figure`. Les tests des sites fortifiés la posent sur le
-/// site : les trajets de l'ordinateur n'entrent sur aucun d'eux, même conquis.
+/// La même vue sans unité, figurine sur `figure`.
 fn recruit_view_at(figure: Hex, offer: &[Unit]) -> PlayerView {
     let mut view = view(&recruit_state(figure, &[], offer, &[]), SOLO);
     view.tile_deck = Default::default();
@@ -1344,15 +1343,21 @@ fn recruit_part(view: &PlayerView, params: &AiParams) -> f64 {
     goal_part_with(view, &influence_hand(), &only)
 }
 
-// Issue #363 — MKUE p. 8, 1 : une tour de mage conquise par un autre joueur attire aussi.
+// Issues #363 et #388 — MKUE p. 8, 1 : une tour de mage conquise par un autre joueur attire aussi.
 #[test]
 fn conquered_mage_tower_of_another_player_attracts() {
     let params = normal();
-    let mut view = recruit_view_at(MAGE_TOWER, &[Unit::Illusionists]);
+    let mut view = recruit_view_at(NEAR_TOWER, &[Unit::Illusionists]);
     // Le monastère, où se recrutent aussi les Illusionnistes, est incendié.
     view.burned_monasteries.push(MONASTERY);
     assert_eq!(recruit_part(&view, &params), 0.0);
     view.shields.insert(MAGE_TOWER, PlayerId(1));
+    assert!(recruit_part(&view, &params) > 0.0);
+    // Il y est encore : seule une forteresse se ferme ainsi.
+    let mut owner = self::view(&cooperatif::two(), SOLO).opponents[0].clone();
+    owner.player = PlayerId(1);
+    owner.figure = Some(MAGE_TOWER);
+    view.opponents = vec![owner];
     assert!(recruit_part(&view, &params) > 0.0);
 }
 
@@ -1361,12 +1366,35 @@ fn conquered_mage_tower_of_another_player_attracts() {
 #[test]
 fn allied_keep_attracts_but_not_an_opponents() {
     let params = normal();
-    let mut view = recruit_view_at(KEEP, &[Unit::UtemSwordsmen]);
+    let mut view = recruit_view_at(NEAR_KEEP, &[Unit::UtemSwordsmen]);
     view.shields.insert(KEEP, PlayerId(1));
     view.scenario = Some(Scenario::blitz_conquest());
     assert_eq!(recruit_part(&view, &params), 0.0);
     view.scenario = Some(Scenario::blitz_cooperation());
     assert!(recruit_part(&view, &params) > 0.0);
+}
+
+// Issue #388 — spec #198, C19 : en équipe, tant que son propriétaire s'y trouve, on n'entre pas
+// dans la forteresse d'un allié : elle n'attire pas.
+#[test]
+fn allied_keep_with_its_owner_inside_does_not_attract() {
+    let params = normal();
+    let mut seen = recruit_view_at(NEAR_KEEP, &[Unit::UtemSwordsmen]);
+    seen.shields.insert(KEEP, PlayerId(1));
+    seen.scenario = Some(Scenario::blitz_cooperation());
+    let mut ally = view(&cooperatif::two(), SOLO).opponents[0].clone();
+    ally.player = PlayerId(1);
+    ally.figure = Some(KEEP);
+    seen.opponents = vec![ally.clone()];
+    assert_eq!(recruit_part(&seen, &params), 0.0);
+    ally.figure = Some(NEAR_TOWER);
+    seen.opponents = vec![ally.clone()];
+    assert!(recruit_part(&seen, &params) > 0.0);
+    // Ma forteresse, lui dedans : j'y entre.
+    ally.figure = Some(KEEP);
+    seen.opponents = vec![ally];
+    seen.shields.insert(KEEP, SOLO);
+    assert!(recruit_part(&seen, &params) > 0.0);
 }
 
 // Issue #363 — Compendium, *Cities* S19 (spec 062) : une cité conquise attire, quel que soit son
@@ -1375,7 +1403,7 @@ fn allied_keep_attracts_but_not_an_opponents() {
 fn conquered_city_of_another_leader_attracts() {
     let params = normal();
     let city = City {
-        figure: CITY,
+        figure: NEAR_CITY,
         ..City::default()
     };
     let mut view = view(&city.state(), SOLO);
@@ -1386,6 +1414,68 @@ fn conquered_city_of_another_leader_attracts() {
         .values_mut()
         .for_each(|city| city.leader = Some(PlayerId(1)));
     assert!(recruit_part(&view, &params) > 0.0);
+}
+
+/// La colline de la cité (côté S-O), voisine de la cité.
+const NEAR_CITY: Hex = Hex::new(3, -4);
+
+/// La part du combat contre un ennemi errant que seule la case (7, −4) touche, la nuit, figurine
+/// à côté de la forteresse : 6 points en passant par elle, 8 par la forêt. Le jeton est posé hors
+/// du plateau pour n'avoir qu'une case voisine.
+fn behind_keep_part(shield: Option<PlayerId>, scenario: Scenario) -> f64 {
+    let night = Fortified {
+        figure: NEAR_KEEP,
+        time: TimeOfDay::Night,
+        keep: None,
+        tower: None,
+        ..Fortified::default()
+    };
+    let mut view = view(&night.state(), SOLO);
+    view.tile_deck = Default::default();
+    view.scenario = Some(scenario);
+    view.enemy_tokens.insert(
+        Hex::new(8, -4),
+        vec![token(arcanum_core::Enemy::Prowlers, 1)],
+    );
+    if let Some(owner) = shield {
+        view.shields.insert(KEEP, owner);
+    }
+    let mut only = normal();
+    only.goals.cities = 0.0;
+    only.goals.exploration = 0.0;
+    only.goals.recruitment = 0.0;
+    goal_part_with(&view, &rages(5), &only)
+}
+
+// Issue #388 — MKUE p. 7, 4.a : une forteresse conquise est une case ordinaire de son terrain, les
+// trajets la traversent ; celle d'un adversaire est un assaut, ils ne la traversent pas
+// (spec #191) ; celle d'un allié, si (Compendium, *Scenarios* S9).
+#[test]
+fn travel_crosses_a_conquered_keep_but_not_an_opponents() {
+    let conquest = Scenario::blitz_conquest();
+    let closed = behind_keep_part(None, conquest);
+    assert!(closed > 0.0);
+    assert!(behind_keep_part(Some(SOLO), conquest) > closed);
+    assert_eq!(behind_keep_part(Some(PlayerId(1)), conquest), closed);
+    assert!(behind_keep_part(Some(PlayerId(1)), Scenario::blitz_cooperation()) > closed);
+}
+
+// Issue #388 — MKUE p. 7, 3.a (spec 062) : une cité conquise se traverse, une autre non.
+#[test]
+fn travel_crosses_a_conquered_city_only() {
+    let city = City {
+        figure: NEAR_CITY,
+        ..City::default()
+    };
+    let mut view = view(&city.state(), SOLO);
+    view.tile_deck = Default::default();
+    view.offers = recruit_view(&[Unit::SavageMonks], &[]).offers;
+    // Le monastère, de l'autre côté de la cité.
+    let closed = recruit_part(&view, &normal());
+    view.cities
+        .values_mut()
+        .for_each(|city| city.leader = Some(SOLO));
+    assert!(recruit_part(&view, &normal()) > closed);
 }
 
 // C44 — MKUE p. 5, 4.a : sans jeton libre, la valeur est celle de la nouvelle unité moins celle de

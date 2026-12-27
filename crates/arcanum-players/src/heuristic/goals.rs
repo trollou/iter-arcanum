@@ -549,6 +549,9 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
                 return None;
             };
             let place = recruit_place(view, hex, site)?;
+            if site == Site::Keep && owner_inside(view, hex) {
+                return None;
+            }
             let best = offer
                 .iter()
                 .map(|unit| unit.definition())
@@ -568,4 +571,14 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
             Some(best * nearness(cost, params.goals.reach))
         })
         .collect()
+}
+
+/// Issue #388 (spec #198, C19) : le propriétaire de la forteresse de cette case s'y trouve : le
+/// héros n'y entre pas.
+fn owner_inside(view: &PlayerView, hex: Hex) -> bool {
+    view.shields.get(&hex).is_some_and(|&owner| {
+        view.opponents
+            .iter()
+            .any(|other| other.player == owner && other.figure == Some(hex))
+    })
 }
