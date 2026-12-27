@@ -1,6 +1,6 @@
 # #304 — Régler les ordinateurs par auto-jeu et classer les niveaux
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-27) ; à coder après la fusion du code de la spec #402
 - Issue : #304 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #402 (à fusionner avant tout réglage définitif), #303 (recherche, objectifs des niveaux), #358 (poids par phase), #371 et #398 (séries
   longues, deux versions comparées), #299 (arène)
@@ -123,7 +123,7 @@ cargo run --release -p arcanum-players --bin tune -- --average reglage-1.ron --a
 
 ### Les poids de duel d'Expert
 
-- `SearchParams` gagne un champ `duel` : des poids de Normal remplacés, nommés comme dans `campagne.ron`. Vide par défaut ; seul `expert.ron` le remplit (Q1).
+- `SearchParams` gagne un champ `duel` : des poids de Normal remplacés, nommés comme dans `campagne.ron`. Vide par défaut ; seul `expert.ron` le remplit (D1).
 - **Quand** : une phase `Duel` s'ajoute à celles de la spec #358, quand des adversaires se disputent des cités (Conquête éclair ou totale), de deux à quatre joueurs.
   En Première reconnaissance, en solitaire et en coopération, rien ne change.
 - **Où** : partout dans la recherche d'Expert, comme les poids de campagne (suites, stratégies, joueurs simulés, juge).
@@ -209,7 +209,7 @@ remplacement des poids en solitaire (`search_player`), l'arrêt au temps (`--min
 Après la fusion du code de la spec #402. Graines 70000 et suivantes, jamais vues ; Conquête éclair à deux, places alternées, sauf mention contraire.
 
 - **A1** — Expert contre Difficile, 300 parties : au moins 65 % (52 % aujourd'hui, 71 % dans l'essai). ± 3.
-- **A2** — Difficile contre Normal, 300 parties : mesuré ; en dessous de 62 %, la question de Q1 revient devant Mathieu.
+- **A2** — Difficile contre Normal, 300 parties : mesuré ; en dessous de 62 %, le choix de D1 revient devant Mathieu.
 - **A3** — Classement (`classement.txt`) : au moins 90 points entre deux niveaux qui se suivent, de Facile à Expert.
 - **A4** — Pas une spécialité contre un seul adversaire : Expert contre quatre variantes de Normal jamais vues par le réglage (cités, exploration, audace, recrutement), 50 parties chacune : au
   moins autant de victoires au total qu'Expert d'aujourd'hui sur les mêmes parties, à l'erreur près.
@@ -262,11 +262,11 @@ La vue ne gagne aucun champ : seuls des poids changent.
 
 ## Questions ouvertes
 
-- **Q1** — Quel niveau reçoit les poids réglés ? **Expert seul** (proposé) : Difficile reste à 64 % contre Normal et Expert passe à 71 % contre Difficile. Difficile et Expert : Difficile monte à 74 %
-  contre Normal, mais Expert ne gagne plus que 57 % contre lui.
-- **Q2** — Garde-fou automatique chaque semaine (proposé), ou seulement lancé à la main avant une version ? Le dépôt étant public, les machines sont gratuites.
-- **Q3** — L'issue demandait de régler contre un groupe d'adversaires. Proposé : régler les variantes l'une contre l'autre, qui marche mieux dans l'essai, et garder le groupe pour vérifier le résultat (A4).
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-27) — Les poids réglés vont à **Expert seul**. Difficile, Normal et Facile gardent les leurs. Donnés aussi à Difficile, ils le portaient à 74 % contre Normal, mais
+  Expert ne gagnait plus que 57 % contre lui. Cas : C9 à C12, A1, A2.
+- **D2** (Mathieu, 2026-12-27) — Le garde-fou tourne **chaque lundi**, sans être lancé à la main. Cas : C18 à C20, A7.
+- **D3** (Mathieu, 2026-12-27) — Le réglage oppose **deux variantes l'une à l'autre**, et non un groupe d'adversaires comme le demandait l'issue ; le groupe sert à vérifier le résultat. Cas : C5, A4.
