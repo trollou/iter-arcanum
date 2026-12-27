@@ -77,6 +77,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut values: BTreeMap<&str, &str> = BTreeMap::new();
     let mut json = false;
     let mut interactions = false;
+    let (mut ranking, mut check) = (false, false);
     let mut params: Vec<&str> = Vec::new();
     let mut merge: Vec<PathBuf> = Vec::new();
     let mut before: Vec<PathBuf> = Vec::new();
@@ -86,6 +87,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => json = true,
             "--interactions" => interactions = true,
+            "--ranking" => ranking = true,
+            "--check" => check = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
             "--merge" => merge.push(iter.next().ok_or("--merge needs a value.")?.into()),
             "--before" => before.push(iter.next().ok_or("--before needs a value.")?.into()),
@@ -108,17 +111,26 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if let Some(name) = other {
             return Err(format!("{name} is not allowed with --merge."));
         }
+        if check && before.is_empty() {
+            return Err("--check needs --before.".to_string());
+        }
         return Ok(Command::Merge {
             interactions,
-            ranking: false,
-            check: false,
+            ranking,
+            check,
             files: merge,
             before,
             series: values.get("--series").map(PathBuf::from),
         });
     }
-    if !before.is_empty() {
-        return Err("--before only goes with --merge.".to_string());
+    for (name, given) in [
+        ("--before", !before.is_empty()),
+        ("--ranking", ranking),
+        ("--check", check),
+    ] {
+        if given {
+            return Err(format!("{name} only goes with --merge."));
+        }
     }
     let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
     let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);

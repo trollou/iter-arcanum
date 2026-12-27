@@ -36,7 +36,7 @@
     // Écart essayé, en logarithme : chaque poids est multiplié ou divisé par e^0,25.
     spread: 0.25,
     step: 0.02,
-    // Celui de Facile, sans son bruit : des parties trois fois plus rapides que celles de Normal.
+    // Celui de Facile, sans son bruit : des parties deux à trois fois plus rapides que celles de Normal.
     planner: (
         horizon: None,
         beam_width: 4,
