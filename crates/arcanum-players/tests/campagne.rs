@@ -3,8 +3,8 @@
 
 use arcanum_core::{
     Action, AiLevel, AiSeat, BasicAction, BasicColor, EnemyColor, FrontierReason, GameConfig,
-    GameRunner, GameState, Hero, Hex, Player, PlayerId, PlayerView, Scenario, ScenarioId, Seat,
-    Simulator, apply, legal_actions, new_game, pending_decision, view,
+    GameRunner, GameState, Hero, Hex, NextTile, Player, PlayerId, PlayerView, Scenario, ScenarioId,
+    Seat, Simulator, apply, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::arena::{
@@ -310,6 +310,7 @@ fn known_city_dampens_exploration() {
     none.goals.exploration = 0.0;
     let mut standing = city_view();
     standing.tile_deck.countryside = 1;
+    standing.next_tile = NextTile::Countryside;
     let mut taken = standing.clone();
     taken.cities.get_mut(&CITY).expect("la cité").leader = Some(SOLO);
     let goal = |view: &PlayerView, params: &AiParams| {
