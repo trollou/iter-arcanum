@@ -211,7 +211,8 @@ Aucune touche ajoutée ni modifiée : seul le libellé du modificateur change so
 Aucune. Tranchées par Mathieu le 2026-11-25, qui a retenu chaque recommandation :
 
 - **Q1** : appel direct à CoreFoundation, aucune dépendance nouvelle.
-- **Q2** : CI macOS à chaque PR prête et à chaque fusion sur `main`, comme Linux et Windows.
+- **Q2** : CI macOS à chaque PR prête et à chaque fusion sur `main`, comme Linux et Windows. Depuis, macOS n'est plus
+  lancé sur les PR, faute de runners (`docs/ci.md`).
 - **Q3** : workflow de capture `capture-macos.yml`, lancé à la main (section Interface).
 - **Q4** : seul le libellé « Cmd+… » change, aucune touche ajoutée.
 - **Q5** : logs dans `~/Library/Logs/iter-arcanum/`.

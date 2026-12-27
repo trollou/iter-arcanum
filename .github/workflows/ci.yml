@@ -5,10 +5,11 @@ permissions:
   contents: read
 
 # Dépôt public : minutes illimitées, Windows et macOS compris (spec 082, Q6 ; spec #7, Q2).
-# - PR : Linux, Windows et macOS au complet, une fois la PR prête (un brouillon ne lance rien), sauf si
-#   elle ne touche que de la doc (filtre `paths` ci-dessous, issue #72) ;
+# - PR : Linux et Windows, une fois la PR prête (un brouillon ne lance rien), sauf si elle ne touche que
+#   de la doc (filtre `paths` ci-dessous, issue #72). Pas macOS : ses runners manquent trop souvent, et
+#   le job annulé met la PR en échec (docs/ci.md) ;
 # - main : à chaque fusion, les trois OS, ce qui enregistre aussi le cache ;
-# - à la main (onglet Actions) : tout, sur les trois OS.
+# - à la main (onglet Actions, sur une branche au choix) et release (workflow_call) : les trois OS.
 on:
   pull_request:
     # ready_for_review : le passage de brouillon à prête lance la CI.
@@ -60,8 +61,8 @@ jobs:
       fail-fast: false
       matrix:
         # macos-15 : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Épinglé plutôt que
-        # macos-latest (macos-26), dont les runners manquent souvent (issue #139).
-        os: [ubuntu-latest, windows-latest, macos-15]
+        # macos-latest (macos-26), dont les runners manquent encore plus souvent (issue #139).
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-15"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
