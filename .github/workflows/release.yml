@@ -43,7 +43,10 @@ jobs:
       - id: version
         env:
           TAG: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
-        run: echo "version=$(scripts/controler-version.sh "$TAG")" >> "$GITHUB_OUTPUT"
+        # Affectation à part : dans echo "$(…)", l'échec du script serait perdu et le tag refusé passerait.
+        run: |
+          version="$(scripts/controler-version.sh "$TAG")"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
       # E2 (D5) : licences, interdits, sources et avis de sécurité, bloquants.
       # Binaire officiel de cargo-deny, empreinte vérifiée, au lieu de cargo-deny-action : l'action
       # construit une image Docker depuis Docker Hub, qui a refusé le tag v0.5.0 (401 puis 429).
