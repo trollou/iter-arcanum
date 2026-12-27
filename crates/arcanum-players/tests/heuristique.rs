@@ -993,6 +993,61 @@ fn exploration_ignores_the_hidden_tile() {
     assert_eq!(explored(TileId::Core(6)), countryside);
 }
 
+/// La part du but « explorer » seul, figurine sur `figure`, `next` dans la pioche ; `revealed` : les
+/// tuiles du dessus déjà posées.
+fn exploration_part(
+    scenario: Scenario,
+    figure: Hex,
+    revealed: &[(TileId, TilePosition)],
+    next: TileId,
+) -> f64 {
+    let mut params = normal();
+    params.goals.cities = 0.0;
+    params.goals.combat = 0.0;
+    params.goals.recruitment = 0.0;
+    let mut deck: Vec<TileId> = revealed.iter().map(|&(tile, _)| tile).collect();
+    deck.push(next);
+    let mut events = arena_events(figure, &[], &[], &deck);
+    events.extend(
+        revealed
+            .iter()
+            .map(|&(tile, position)| Event::TileRevealed { tile, position }),
+    );
+    let mut view = view(&state_of(&events), SOLO);
+    view.scenario = Some(scenario);
+    goal_part(&view, &params)
+}
+
+// Issue #412 — MKUE p. 7, 5.e : au bord de la tuile A, l'emplacement voisin ne touche qu'une tuile. Une
+// tuile de campagne s'y pose, une tuile royaume non : le but est alors un pas plus loin, à la
+// clairière, au bord d'un emplacement qui en touche deux.
+#[test]
+fn exploration_goal_needs_enough_neighbor_tiles() {
+    let (edge, glade) = (Hex::new(4, -2), Hex::new(4, -3));
+    let part = |figure: Hex, next: TileId| {
+        exploration_part(Scenario::first_reconnaissance(), figure, &[], next)
+    };
+    let (countryside, core) = (TileId::Countryside(3), TileId::Core(1));
+    let here = part(edge, countryside);
+    assert!(here > 0.0);
+    assert_eq!(part(glade, core), here);
+    let waiting = part(edge, core);
+    assert!(0.0 < waiting && waiting < here, "{waiting} ≥ {here}");
+}
+
+// Issue #412 — MKUE p. 14, *Wedge Map* : le seul emplacement qui touche deux tuiles est sur la côte ;
+// en coin standard, une tuile royaume ne s'y pose pas et explorer n'attire plus.
+#[test]
+fn exploration_goal_skips_the_coastline_for_a_core_tile() {
+    let edge = Hex::new(4, -2);
+    let revealed = [(TileId::Countryside(3), TilePosition::from_lattice(1, 1))];
+    let part = |scenario: Scenario, next: TileId| exploration_part(scenario, edge, &revealed, next);
+    let conquest = Scenario::solo_conquest;
+    assert!(part(conquest(), TileId::Countryside(4)) > 0.0);
+    assert!(part(Scenario::first_reconnaissance(), TileId::Core(1)) > 0.0);
+    assert_eq!(part(conquest(), TileId::Core(1)), 0.0);
+}
+
 // C66 — MKUE p. 7, 5.g : au village, à deux cases d'une cité que la main type entame, Normal fait le
 // pas qui révèle les défenseurs ; ce pas vaut la note de la case d'arrivée.
 #[test]
