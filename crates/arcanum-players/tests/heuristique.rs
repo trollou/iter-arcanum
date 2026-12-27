@@ -2630,6 +2630,172 @@ fn winnable_share_is_not_spent_before_entering() {
     }
 }
 
+// --- Unités et compétences pour payer l'entrée (issue #408) ---
+
+/// La part de Léa (les Mages de feu), au niveau 7 avec `hand`, `change` appliqué à sa vue.
+fn share_with(hand: &[CardId], change: impl FnOnce(&mut PlayerView)) -> f64 {
+    use cooperatif::*;
+    let state = dealt(veteran(one_each(), LEA), LEA, hand, &rages(5));
+    let mut seen = view(&state, LEA);
+    change(&mut seen);
+    own_share_outcome(&seen, &normal()).expect("l'entrée est payée")
+}
+
+/// La part avec `hand`, l'entrée déjà payée.
+fn paid_share(hand: &[CardId]) -> f64 {
+    share_with(hand, |v| v.move_points = 2)
+}
+
+fn unit(card: Unit) -> OwnedUnit {
+    OwnedUnit::recruited(UnitCard::new(card, 1))
+}
+
+fn ready_skill(skill: Skill) -> SkillView {
+    SkillView {
+        skill,
+        state: SkillState::Ready,
+        usable: Vec::new(),
+        unsupported: false,
+        motivation_blocked: false,
+        cards: Vec::new(),
+        units: Vec::new(),
+        targets: Vec::new(),
+    }
+}
+
+// MKUE p. 7, 3.a — Une unité de Mouvement 2 paie l'entrée : la main reste entière pour le combat.
+#[test]
+fn a_unit_pays_the_entry() {
+    let hand = rages(3);
+    assert!(share_with(&hand, |_| {}) <= 0.0);
+    assert!(paid_share(&hand) > 0.0);
+    for card in [Unit::Peasants, Unit::Foresters] {
+        let share = share_with(&hand, |v| v.units = vec![unit(card)]);
+        assert_eq!(share, paid_share(&hand), "{card:?}");
+    }
+}
+
+// MKUE p. 5, *Activating Units* — L'unité qui paie l'entrée ne combat plus.
+#[test]
+fn a_unit_paying_the_entry_does_not_fight() {
+    let hand = rages(2);
+    let peasants = |v: &mut PlayerView| v.units = vec![unit(Unit::Peasants)];
+    let fighting = share_with(&hand, |v| {
+        v.move_points = 2;
+        peasants(v);
+    });
+    let share = share_with(&hand, peasants);
+    assert_eq!(share, paid_share(&hand));
+    assert!(share <= 0.0 && fighting > 0.0, "{share} {fighting}");
+}
+
+// MKUE p. 4, 2.g — Une unité ou une compétence déjà utilisée ne paie rien.
+#[test]
+fn a_spent_source_pays_nothing() {
+    let hand = rages(3);
+    let spent = share_with(&hand, |v| {
+        v.units = vec![unit(Unit::Peasants)];
+        v.units[0].ready = false;
+        let mut skill = ready_skill(Skill::DoubleTime);
+        skill.state = SkillState::UsedThisTurn;
+        v.skills = vec![skill];
+    });
+    assert_eq!(spent, share_with(&hand, |_| {}));
+}
+
+// Cartes de compétence — Mouvement 2 le jour (Au pas de course) ou la nuit (Sentiers obscurs).
+#[test]
+fn a_move_skill_pays_the_entry() {
+    use arcanum_core::TimeOfDay;
+    let hand = rages(3);
+    for (skill, time) in [
+        (Skill::DoubleTime, TimeOfDay::Day),
+        (Skill::DarkPaths, TimeOfDay::Night),
+    ] {
+        let share = share_with(&hand, |v| {
+            v.time_of_day = time;
+            v.skills = vec![ready_skill(skill)];
+        });
+        let paid = share_with(&hand, |v| {
+            v.time_of_day = time;
+            v.move_points = 2;
+        });
+        assert_eq!(share, paid, "{skill:?}");
+    }
+}
+
+// Cartes de compétence — Mouvement 1 la nuit (Au pas de course) ou le jour (Sentiers obscurs) : il
+// reste une carte à dépenser.
+#[test]
+fn a_move_skill_of_one_point_needs_a_card() {
+    use arcanum_core::TimeOfDay;
+    for (skill, time) in [
+        (Skill::DoubleTime, TimeOfDay::Night),
+        (Skill::DarkPaths, TimeOfDay::Day),
+    ] {
+        let share = share_with(&rages(4), |v| {
+            v.time_of_day = time;
+            v.skills = vec![ready_skill(skill)];
+        });
+        let paid = share_with(&rages(3), |v| {
+            v.time_of_day = time;
+            v.move_points = 2;
+        });
+        assert_eq!(share, paid, "{skill:?}");
+    }
+}
+
+// Carte de compétence *Forward March* — 1 point par unité disponible, qui reste disponible.
+#[test]
+fn forward_march_pays_without_spending_the_units() {
+    let hand = rages(3);
+    let two = || vec![unit(Unit::Herbalists), unit(Unit::Herbalists)];
+    let share = share_with(&hand, |v| {
+        v.units = two();
+        v.skills = vec![ready_skill(Skill::ForwardMarch)];
+    });
+    let paid = share_with(&hand, |v| {
+        v.units = two();
+        v.move_points = 2;
+    });
+    assert_eq!(share, paid);
+    // Sans unité disponible, rien.
+    let alone = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::ForwardMarch)]);
+    assert_eq!(alone, share_with(&hand, |_| {}));
+}
+
+// Cartes de compétence — Une carte jouée de côté vaut 2 : une seule paie l'entrée.
+#[test]
+fn a_sideways_skill_pays_with_one_card() {
+    for skill in [Skill::IDontGiveADamn, Skill::WhoNeedsMagic] {
+        let share = share_with(&rages(3), |v| v.skills = vec![ready_skill(skill)]);
+        assert_eq!(share, paid_share(&rages(2)), "{skill:?}");
+    }
+    // Souffrance sublimée : la Blessure paie.
+    let hand = [rages(3), vec![wound(1)]].concat();
+    let share = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::PowerOfPain)]);
+    assert_eq!(share, paid_share(&rages(3)));
+}
+
+// MKUE p. 7, 3.a — Avec ses Paysans pour entrer, Normal entre dans la cité et vainc les Mages de feu.
+#[test]
+fn entry_paid_by_a_unit_is_carried_out() {
+    use cooperatif::*;
+    let state = dealt(veteran(one_each(), LEA), LEA, &rages(3), &rages(5));
+    let state = apply(
+        state,
+        &Event::UnitRecruited {
+            player: LEA,
+            unit: UnitCard::new(Unit::Peasants, 1),
+            cost: 0,
+        },
+    );
+    let fame = state.fame(LEA);
+    played_until(state, LEA, |state| {
+        state.fame(LEA) > fame && state.figure(LEA) == Some(CITY)
+    });
+}
+
 // Modèle, « Une seule estimation » (spec #402) — Une part qui vaut juste 0 est refusée, et on y renonce.
 #[test]
 fn worthless_share_is_lost() {
