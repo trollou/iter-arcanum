@@ -11,12 +11,48 @@ pub struct Unclear {
 
 /// L'indice de l'action désignée par `command` : son texte exact, sinon tous les mots de la
 /// commande. `groups` réunit les actions équivalentes, qui ne font qu'un choix.
-pub fn choose(
-    _command: &str,
-    _texts: &[String],
-    _groups: &[ActionGroup],
-) -> Result<usize, Unclear> {
-    todo!()
+pub fn choose(command: &str, texts: &[String], groups: &[ActionGroup]) -> Result<usize, Unclear> {
+    let command = command.to_lowercase();
+    let texts_lower: Vec<String> = texts.iter().map(|text| text.to_lowercase()).collect();
+    if let Some(exact) = texts_lower.iter().position(|text| *text == command) {
+        return Ok(exact);
+    }
+    let words: Vec<&str> = command.split_whitespace().collect();
+    let mut matching: Vec<usize> = (0..texts.len())
+        .filter(|&i| contains_all(&texts_lower[i], &words))
+        .collect();
+    let starts = |i: &usize| {
+        words
+            .first()
+            .is_some_and(|w| texts_lower[*i].starts_with(w))
+    };
+    if matching.iter().any(starts) {
+        matching.retain(starts);
+    }
+    // Une action par choix : la première qui correspond, pas toujours le représentant du groupe.
+    let mut choices: Vec<usize> = Vec::new();
+    let mut seen: Vec<&ActionGroup> = Vec::new();
+    for &index in &matching {
+        match groups.iter().find(|group| group.members.contains(&index)) {
+            Some(group) if seen.contains(&group) => {}
+            Some(group) => {
+                seen.push(group);
+                choices.push(index);
+            }
+            None => choices.push(index),
+        }
+    }
+    match choices[..] {
+        [index] => Ok(index),
+        _ => Err(Unclear {
+            candidates: choices.iter().map(|&i| texts[i].clone()).collect(),
+        }),
+    }
+}
+
+/// `text`, en minuscules, contient-il tous ces mots ?
+pub fn contains_all(text: &str, words: &[&str]) -> bool {
+    words.iter().all(|word| text.contains(word))
 }
 
 #[cfg(test)]

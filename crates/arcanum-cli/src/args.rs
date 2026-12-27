@@ -4,6 +4,8 @@ use std::path::PathBuf;
 
 use arcanum_core::Hero;
 
+use crate::text::compact;
+
 pub const USAGE: &str = "\
 Usage:
   play FILE new HERO SEED [COMMAND...]   start a Solo Conquest game, saved in FILE
@@ -44,8 +46,54 @@ pub enum Command {
     Quiet,
 }
 
-pub fn parse(_args: &[String]) -> Result<Invocation, String> {
-    todo!()
+pub fn parse(args: &[String]) -> Result<Invocation, String> {
+    let (file, rest) = args.split_first().ok_or("FILE is missing")?;
+    if ["--help", "-h"].contains(&file.as_str()) {
+        return Ok(Invocation::Help);
+    }
+    let (new, commands) = match rest {
+        [word, hero, seed, commands @ ..] if word == "new" => {
+            (Some(new_game(hero, seed)?), commands)
+        }
+        [word, ..] if word == "new" => return Err("new needs HERO and SEED".into()),
+        commands => (None, commands),
+    };
+    Ok(Invocation::Play {
+        file: file.into(),
+        new,
+        commands: commands
+            .iter()
+            .map(|c| command(c))
+            .collect::<Result<_, _>>()?,
+    })
+}
+
+fn new_game(hero: &str, seed: &str) -> Result<NewGame, String> {
+    let named = Hero::ALL
+        .into_iter()
+        .find(|known| compact(known).eq_ignore_ascii_case(hero));
+    Ok(NewGame {
+        hero: named.ok_or_else(|| {
+            let known = Hero::ALL.map(|hero| compact(&hero));
+            format!("unknown hero {hero}: one of {}", known.join(", "))
+        })?,
+        seed: seed
+            .parse()
+            .map_err(|_| format!("SEED must be a whole number, not {seed}"))?,
+    })
+}
+
+fn command(text: &str) -> Result<Command, String> {
+    Ok(match text.trim() {
+        "" => return Err("a command is empty".into()),
+        "undo" => Command::Undo,
+        "map" => Command::Map,
+        "quiet" => Command::Quiet,
+        text => match text.strip_prefix('?') {
+            Some(words) => Command::List(words.into()),
+            None => Command::Act(text.into()),
+        },
+    })
 }
 
 #[cfg(test)]

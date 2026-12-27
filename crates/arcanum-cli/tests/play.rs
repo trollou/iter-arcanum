@@ -28,6 +28,12 @@ fn play(file: &Path, args: &[&str]) -> (Result<Outcome, PlayError>, String) {
     (result, out.join("\n"))
 }
 
+/// Une préparation du test : elle doit réussir.
+fn setup(file: &Path, args: &[&str]) {
+    let (result, out) = play(file, args);
+    assert_eq!(result, Ok(Outcome::Done), "{out}");
+}
+
 fn prepared_dir() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/parties")
 }
@@ -77,13 +83,13 @@ fn new_never_replaces_a_file() {
 fn commands_in_one_or_several_runs_give_the_same_game() {
     let dir = TempDir::new().unwrap();
     let (once, twice) = (dir.path().join("a.json"), dir.path().join("b.json"));
-    play(
+    setup(
         &once,
-        &["new", "Tovak", "5", "EarlyBird", "March side Move"],
+        &["new", "Tovak", "5", "EarlyBird", "Swiftness side Move"],
     );
-    play(&twice, &["new", "Tovak", "5", "EarlyBird"]);
+    setup(&twice, &["new", "Tovak", "5", "EarlyBird"]);
     let before = events(&twice);
-    let (result, out) = play(&twice, &["March side Move"]);
+    let (result, out) = play(&twice, &["Swiftness side Move"]);
     assert_eq!(result, Ok(Outcome::Done), "{out}");
     assert!(events(&twice) > before);
     assert_eq!(load(&once).unwrap(), load(&twice).unwrap());
@@ -98,7 +104,7 @@ fn a_game_from_the_client_keeps_its_identity() {
         .with_game(GameId("abc".into()), 90)
         .with_explained(Some(vec!["first_night".into()]));
     fs::write(&file, serde_json::to_string(&game).unwrap()).unwrap();
-    let (result, out) = play(&file, &["end[]"]);
+    let (result, out) = play(&file, &["end[March]"]);
     assert_eq!(result, Ok(Outcome::Done), "{out}");
     let saved = load(&file).unwrap();
     assert!(saved.events.len() > game.events.len());
@@ -113,7 +119,7 @@ fn an_old_game_keeps_the_identity_of_its_journal() {
     let dir = TempDir::new().unwrap();
     let file = prepared(&dir, "forteresse");
     let id = load(&file).unwrap().game_id();
-    play(&file, &["end[]"]);
+    setup(&file, &["end[March]"]);
     assert_eq!(load(&file).unwrap().game_id(), id);
 }
 
@@ -130,10 +136,10 @@ fn looking_does_not_rewrite_the_file() {
 #[test]
 fn games_with_other_players_are_refused() {
     let dir = TempDir::new().unwrap();
-    for name in ["conquete-cote", "ordinateur-solo"] {
+    for name in ["ecran-partage-tour", "ordinateur-solo"] {
         let file = prepared(&dir, name);
         let before = fs::read_to_string(&file).unwrap();
-        let (result, _) = play(&file, &["end[]"]);
+        let (result, _) = play(&file, &["end[March]"]);
         assert_eq!(result, Err(PlayError::NotSolo), "{name}");
         assert_eq!(fs::read_to_string(&file).unwrap(), before, "{name}");
     }
@@ -152,14 +158,21 @@ fn an_unreadable_file_is_an_error() {
 fn an_unclear_command_stops_the_run_and_keeps_what_was_played() {
     let dir = TempDir::new().unwrap();
     let (stopped, played) = (dir.path().join("a.json"), dir.path().join("b.json"));
-    play(&played, &["new", "Tovak", "5", "EarlyBird"]);
+    setup(&played, &["new", "Tovak", "5", "EarlyBird"]);
     let (result, out) = play(
         &stopped,
-        &["new", "Tovak", "5", "EarlyBird", "side", "March side Move"],
+        &[
+            "new",
+            "Tovak",
+            "5",
+            "EarlyBird",
+            "side",
+            "Swiftness side Move",
+        ],
     );
     assert_eq!(result, Ok(Outcome::Refused));
     assert!(
-        out.contains("March side Move"),
+        out.contains("Swiftness side Move"),
         "les choix sont cités : {out}"
     );
     assert_eq!(load(&stopped).unwrap(), load(&played).unwrap());
@@ -223,15 +236,30 @@ fn different_choices_have_different_texts_all_game_long() {
     }
 }
 
+#[test]
+fn asking_lists_every_action_the_short_list_leaves_out() {
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("game.json");
+    setup(&file, &["new", "Tovak", "5", "EarlyBird"]);
+    let swiftness = |args: &[&str]| {
+        let out = play(&file, args).1;
+        let line = out.lines().find(|line| line.starts_with("  Swiftness"));
+        line.unwrap().to_string()
+    };
+    // Le regroupement de la spec #300 écarte ce coup, dominé ; il reste jouable.
+    assert!(!swiftness(&[]).contains("side Move"));
+    assert!(swiftness(&["?swiftness"]).contains("side Move"));
+}
+
 // P4
 
 #[test]
 fn undo_takes_back_the_last_decision_even_from_an_earlier_run() {
     let dir = TempDir::new().unwrap();
     let file = dir.path().join("game.json");
-    play(&file, &["new", "Tovak", "5", "EarlyBird"]);
+    setup(&file, &["new", "Tovak", "5", "EarlyBird"]);
     let before = load(&file).unwrap();
-    play(&file, &["March side Move"]);
+    setup(&file, &["Swiftness side Move"]);
     let (result, _) = play(&file, &["undo"]);
     assert_eq!(result, Ok(Outcome::Done));
     assert_eq!(load(&file).unwrap(), before);
@@ -241,9 +269,9 @@ fn undo_takes_back_the_last_decision_even_from_an_earlier_run() {
 fn a_refused_undo_stops_the_run() {
     let dir = TempDir::new().unwrap();
     let file = prepared(&dir, "forteresse");
-    play(&file, &["end[]"]);
+    setup(&file, &["end[March]"]);
     let before = load(&file).unwrap();
-    let (result, _) = play(&file, &["undo", "end[]"]);
+    let (result, _) = play(&file, &["undo", "end[March]"]);
     assert_eq!(result, Ok(Outcome::Refused));
     assert_eq!(load(&file).unwrap(), before);
 }
@@ -254,7 +282,7 @@ fn a_refused_undo_stops_the_run() {
 fn a_run_shows_events_situation_and_actions() {
     let dir = TempDir::new().unwrap();
     let file = dir.path().join("game.json");
-    play(&file, &["new", "Tovak", "5"]);
+    setup(&file, &["new", "Tovak", "5"]);
     let (_, out) = play(&file, &["EarlyBird"]);
     assert!(out.contains("> ChooseTactic(EarlyBird)"), "{out}");
     assert!(out.contains("TacticChosen"), "{out}");
@@ -268,9 +296,9 @@ fn a_run_shows_events_situation_and_actions() {
 fn quiet_and_filter_replace_the_final_list() {
     let dir = TempDir::new().unwrap();
     let file = dir.path().join("game.json");
-    play(&file, &["new", "Tovak", "5", "EarlyBird"]);
+    setup(&file, &["new", "Tovak", "5", "EarlyBird"]);
     assert!(!play(&file, &["quiet"]).1.contains("ACTIONS"));
-    let (_, out) = play(&file, &["?march side"]);
+    let (_, out) = play(&file, &["?swiftness side"]);
     assert_eq!(out.matches("ACTIONS").count(), 1, "{out}");
     assert!(out.contains("side Move") && !out.contains("end["), "{out}");
     assert!(play(&file, &["map"]).1.contains("MAP"));
@@ -279,7 +307,7 @@ fn quiet_and_filter_replace_the_final_list() {
 #[test]
 fn a_combat_shows_its_enemies_as_the_actions_name_them() {
     let dir = TempDir::new().unwrap();
-    let file = prepared(&dir, "combat-deux-ennemis");
+    let file = prepared(&dir, "explications-combat");
     let state = load(&file).unwrap().resume(Vec::new()).unwrap();
     let combat = view(state.state(), PlayerId(0)).combat.unwrap();
     let (_, out) = play(&file, &["quiet"]);
@@ -301,7 +329,7 @@ fn a_finished_game_shows_its_score() {
         if last.contains("GAME OVER") {
             break;
         }
-        last = play(&file, &["end[]"]).1;
+        last = play(&file, &["end[March]"]).1;
         game = load(&file).unwrap();
     }
     assert_eq!(result, Ok(Outcome::Done));
@@ -311,7 +339,7 @@ fn a_finished_game_shows_its_score() {
         last.contains(&format!("GAME OVER score {}", score.total())),
         "{last}"
     );
-    assert_eq!(play(&file, &["end[]"]).0, Ok(Outcome::Refused));
+    assert_eq!(play(&file, &["end[March]"]).0, Ok(Outcome::Refused));
 }
 
 // P7
