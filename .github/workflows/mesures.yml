@@ -135,7 +135,11 @@ jobs:
             fi
             if [ "$code" -ne 0 ] && [ "$code" -ne 1 ]; then exit "$code"; fi
           fi
-          target/release/arena "${play[@]}" --results "lot-${{ matrix.lot }}.jsonl"
+          code=0
+          target/release/arena "${play[@]}" --results "lot-${{ matrix.lot }}.jsonl" || code=$?
+          # Le garde-fou ne juge que les anomalies nouvelles, au bilan ; ailleurs, toute anomalie se voit.
+          if [ "$code" -eq 1 ] && [ "$SERIES" = "$GUARD" ] && [ -n "$REFERENCE" ]; then code=0; fi
+          exit "$code"
       # Même interrompu, le lot garde les parties finies.
       - uses: actions/upload-artifact@v7
         if: always()

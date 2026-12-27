@@ -55,6 +55,11 @@ fn check_reports_a_drop() {
     assert!(check(&before, &shifted(2)).is_empty());
     assert!(check(&before, &shifted(-3)).is_empty());
     assert!(check(&before, &before).is_empty());
+    // De part et d'autre du seuil : 2,4 erreurs, puis 2,6.
+    let near = |drop: i64| solo(move |k| 500 - drop + if k % 2 == 0 { 100 } else { -100 });
+    let before = solo(|_| 500);
+    assert!(check(&before, &near(24)).is_empty());
+    assert_eq!(check(&before, &near(26)).len(), 1);
 
     let alerts = check(&duels(65), &duels(50));
     assert_eq!(alerts.len(), 1, "{alerts:?}");

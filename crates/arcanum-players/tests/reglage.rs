@@ -84,6 +84,9 @@ fn repository_tuning_plan_is_valid() {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/reglage/duel.ron");
     let plan = TuningPlan::load(&file).expect("plan du dépôt");
     assert_eq!((plan.scenario, plan.weights.len()), (BLITZ, 27));
+    // Les parties se jouent avec le planificateur réduit du plan.
+    assert_eq!(plan.base().expect("départ").planner, plan.planner);
+    assert_ne!(plan.planner, normal().planner);
 }
 
 // --- Réglage ---
@@ -324,6 +327,26 @@ fn tuning_seeds_are_set_aside() {
     all.dedup();
     assert_eq!(all.len(), 100);
     assert!(all[0] >= 1_000_000_000);
+}
+
+// Modèle, « Où » — Deux machines, de graines différentes, essaient des directions différentes.
+#[test]
+fn each_seed_tries_its_own_directions() {
+    let plan = plan("\"note.units\"");
+    let directions = |seed| {
+        let mut tried = Vec::new();
+        let judge = |trials: &[Trial]| {
+            tried.extend(
+                trials
+                    .iter()
+                    .map(|trial| weight(&trial.plus, "note.units") > 3.0),
+            );
+            vec![Ok(0.0); trials.len()]
+        };
+        tune(&plan, 200, seed, judge, |_| {});
+        tried
+    };
+    assert_ne!(directions(1), directions(2));
 }
 
 // L1 — Les poids sont donnés à chaque dixième du réglage, le dernier étant le résultat.
