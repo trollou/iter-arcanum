@@ -1,6 +1,6 @@
 # #402 — L'ordinateur n'entre plus dans un assaut perdu d'avance
 
-- Statut : validée (Mathieu, 2026-12-27)
+- Statut : validée (Mathieu, 2026-12-27), implémentée le 2026-12-27 (PR #404) ; A2 manqué de peu, à accepter par Mathieu, les autres critères atteints
 - Issue : #402 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #358 (poids de campagne), #201 (note, frontières, assaut estimé, assaut coopératif), #197 et #274 (assaut coopératif)
 - Livret : MKUE p. 9 (*Assign Damage Phase*, 5.c), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*)
@@ -217,6 +217,26 @@ Difficile à deux, graines jamais vues, comparées à `main` sur les mêmes part
 - **A4** — Attente d'un tour de Difficile en Coopération éclair, 99e centile : pas plus de 20 % au-dessus de `main`.
 - **A5** — Normal, Conquête en solitaire, 100 parties : score au moins égal à celui de `main`, à l'erreur près. Difficile contre Normal, Conquête éclair, 200 parties : mesuré, sans
   seuil.
+
+### Résultats
+
+Code final, graines jamais utilisées pour régler (30000 et suivantes), mêmes parties sur `main`, workflow *Mesures* ; A4 en local (graines 31000 et suivantes), les deux versions en même temps.
+
+| Critère | Série | `main` | Avec la spec | Écart | Verdict |
+|---|---|---|---|---|---|
+| A1, combats à deux sans défenseur vaincu | Coopération éclair, 300 parties, 134 combats | non compté | 20 % | | tenu (30 % au plus) |
+| A2, Blessures par combat à deux | mêmes parties | non compté | 2,7 | | **manqué de peu** (2,5 au plus) |
+| A3, score | éclair, 300 parties | 35,5 | 44,8 | +9,4 ± 0,8 | tenu |
+| A3, parties avec une cité prise | éclair, 300 parties | 14 % | 18 % | +5 ± 3 points | tenu |
+| A3, score | totale, 200 parties | 48,0 | 61,5 | +13,5 ± 1,4 | tenu |
+| A3, parties avec une cité prise | totale, 200 parties | 48 % | 66 % | +17 ± 4 points | tenu |
+| A3, victoires | éclair et totale | 0 | 0 | | mesuré (issue #387) |
+| A4, attente d'un tour, 99e centile de chaque siège | éclair, 16 parties | 7,0 et 8,9 s | 7,0 et 7,0 s | | tenu |
+| A5, score de Normal | Conquête en solitaire, 100 parties | 61,7 | 61,5 | -0,3 ± 0,3 | tenu, à l'erreur près |
+| A5, victoires de Difficile contre Normal | Conquête éclair, 200 parties | 62 % | 62 % | 0 ± 3 points | mesuré |
+
+`main` ne compte pas les combats à deux : les 3,6 Blessures de A2 viennent de l'essai, sur 21 combats. Le compte prend toutes les Blessures du combat, y compris celles des unités
+et celles qu'un Toxique met dans la défausse. En Coopération totale (172 combats) : 25 % sans défenseur vaincu et 3,0 Blessures par combat, sans critère.
 
 ### Tests existants modifiés
 
