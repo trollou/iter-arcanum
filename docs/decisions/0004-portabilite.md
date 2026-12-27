@@ -23,7 +23,7 @@ la CI est le seul banc d'essai de macOS.
 
 ## Conséquences
 
-- La CI (`.github/workflows/ci.yml`) lance `clippy` et `test` sur Linux et Windows à chaque PR prête, et aussi sur macOS (Apple
-  Silicon) à chaque fusion sur `main` et à chaque release ; `fmt` sous Linux (`docs/ci.md`).
+- La CI (`.github/workflows/ci.yml`) lance `clippy` et `test` sur Linux et Windows à chaque PR prête et à chaque fusion sur
+  `main`, et sur macOS (Apple Silicon) une fois par semaine sur `main` et à chaque release ; `fmt` sous Linux (`docs/ci.md`).
 - Sans Mac, la vérification à l'œil sous macOS passe par le workflow manuel `capture-macos.yml` (spec #7, Q3).
 - Le paquet macOS (`.app`, signature, binaire universel) relève du mécanisme de release (issue #33).

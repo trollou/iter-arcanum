@@ -6,14 +6,14 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et hors des PR sous macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, issue #139). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, issue #139). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
 doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 
 - **Sur une pull request prête**, Linux et Windows, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
   lesquels le son (cpal, ALSA) ne compile pas (spec 081) ; `scripts/verifier.sh` fait de même dans un fil.
-- **Pas de macOS sur les PR** : GitHub manque de runners macOS, et un job resté 15 min sans runner est annulé, ce qui met
+- **Pas de macOS sur les PR ni à chaque fusion** (Mathieu, 2026-12-27) : GitHub manque de runners macOS, et un job resté 15 min sans runner est annulé, ce qui met
   l'exécution en échec et envoie un email sans que le code soit en cause. Une PR qui touche du code propre à macOS
   (`#[cfg(target_os = "macos")]`, dossiers, langue du système, touches) ou une dépendance de l'affichage ou du son se
   vérifie à la main avant la fusion : onglet Actions, « CI », « Run workflow », choisir la branche. Le job macOS
@@ -30,9 +30,10 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 - **Un brouillon ne lance rien** : la CI part quand la PR passe « prête » (`ready_for_review`), puis à
   chaque push tant qu'elle reste prête (l'exécution précédente est annulée). Les fils ouvrent leur PR en
   brouillon et la passent prête à la toute fin, une fois le dernier fil de la spec fini.
-- **Sur `main`, à chaque fusion**, les trois OS au complet ; c'est aussi ce passage qui enregistre le cache. C'est là que
-  se voit une erreur propre à macOS : si ce job est rouge, regarder s'il a tourné (étape en échec, à corriger) ou s'il a
-  été annulé faute de runner (« The job was not acquired by Runner », rien à corriger).
+- **Sur `main`, à chaque fusion**, Linux et Windows ; c'est aussi ce passage qui enregistre leur cache.
+- **Sur `main`, chaque lundi** (4 h 17 UTC), macOS seul. C'est là que se voit une erreur propre à macOS, au pire une
+  semaine après la fusion : si ce job est rouge, regarder s'il a tourné (étape en échec, à corriger) ou s'il a été annulé
+  faute de runner (« The job was not acquired by Runner » : rien à corriger, le relancer).
 - **À la main** (onglet Actions) et **à la release** (`release.yml`), sur les trois OS, au complet.
 - **Garde-fou du dépôt public** : `cargo test` comprend `crates/arcanum-core/tests/depot_public.rs`, qui
   refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/`,
