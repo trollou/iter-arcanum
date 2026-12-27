@@ -2689,6 +2689,13 @@ fn a_unit_paying_the_entry_does_not_fight() {
     assert!(share <= 0.0 && fighting > 0.0, "{share} {fighting}");
 }
 
+// MKUE p. 9, 3.b — Une Blessure ne se joue pas de côté : il faut deux cartes pour entrer.
+#[test]
+fn a_wound_pays_nothing() {
+    let hand = [rages(4), vec![wound(1)]].concat();
+    assert_eq!(share_with(&hand, |_| {}), paid_share(&rages(2)));
+}
+
 // MKUE p. 4, 2.g — Une unité ou une compétence déjà utilisée ne paie rien.
 #[test]
 fn a_spent_source_pays_nothing() {
@@ -2771,6 +2778,10 @@ fn a_sideways_skill_pays_with_one_card() {
         let share = share_with(&rages(3), |v| v.skills = vec![ready_skill(skill)]);
         assert_eq!(share, paid_share(&rages(2)), "{skill:?}");
     }
+    // Rituel de guérison : sa Blessure de côté n'est qu'un avantage du centre, pas le sien.
+    let hand = [rages(3), vec![wound(1)]].concat();
+    let ritual = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::RitualOfPain)]);
+    assert_eq!(ritual, share_with(&hand, |_| {}));
     // Souffrance sublimée : la Blessure paie.
     let hand = [rages(3), vec![wound(1)]].concat();
     let share = share_with(&hand, |v| v.skills = vec![ready_skill(Skill::PowerOfPain)]);
@@ -2782,14 +2793,25 @@ fn a_sideways_skill_pays_with_one_card() {
 fn entry_paid_by_a_unit_is_carried_out() {
     use cooperatif::*;
     let state = dealt(veteran(one_each(), LEA), LEA, &rages(3), &rages(5));
-    let state = apply(
-        state,
-        &Event::UnitRecruited {
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = [
+        Event::CommonDeckShuffled {
+            deck: arcanum_core::CommonDeck::RegularUnits,
+            order: vec![arcanum_core::CommonCard::Unit(peasants)],
+        },
+        Event::OfferCardDealt {
+            offer: Offer::Units,
+            card: arcanum_core::CommonCard::Unit(peasants),
+        },
+        Event::UnitRecruited {
             player: LEA,
-            unit: UnitCard::new(Unit::Peasants, 1),
+            unit: peasants,
             cost: 0,
         },
-    );
+    ]
+    .iter()
+    .fold(state, apply);
+    assert_eq!(view(&state, LEA).units, [unit(Unit::Peasants)]);
     let fame = state.fame(LEA);
     played_until(state, LEA, |state| {
         state.fame(LEA) > fame && state.figure(LEA) == Some(CITY)
