@@ -91,7 +91,7 @@ fn embedded_campaign_weights_are_valid() {
     };
     assert_eq!(cities(&normal()), [10.0, 2.5, 1.0, -1.5, 0.0, 0.0]);
     assert_eq!(cities(&growth), [15.4, 2.5, 1.0, -1.5, 0.0, 0.0]);
-    assert_eq!(cities(&siege), [30.0, 5.0, 0.3, -0.8, 10.0, 2.0]);
+    assert_eq!(cities(&siege), [30.0, 5.0, 0.3, -0.8, 30.0, 2.0]);
 }
 
 // C1 — Un poids inconnu, une valeur non finie ou hors bornes, une rubrique en trop : refusés.
@@ -264,8 +264,15 @@ fn defeated_defender_stays_in_the_note() {
     let city = defeated.cities.get_mut(&CITY).expect("la cité");
     city.shields.push(SOLO);
     let gain = |params: &AiParams| turn_end_note(&defeated, params) - turn_end_note(&base, params);
-    assert!(close(gain(&siege()), 10.0), "{}", gain(&siege()));
+    assert!(close(gain(&siege()), 30.0), "{}", gain(&siege()));
     assert!(close(gain(&normal()), 0.0));
+}
+
+// C12 (spec #402) — Au siège, un défenseur vaincu garde dans la note autant que l'envie de prendre la cité.
+#[test]
+fn defeated_defender_keeps_the_city_reward() {
+    let siege = siege();
+    assert_eq!(siege.note.defenders, siege.goals.city_reward);
 }
 
 // C7 — Une tuile de moins dans la pioche vaut `tiles` ; rien si le scénario n'a pas de cité à prendre.

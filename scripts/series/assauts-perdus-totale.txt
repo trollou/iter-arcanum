@@ -1,0 +1,2 @@
+# Le critère A3 de la spec #402 en Coopération totale (voir assauts-perdus.txt).
+A3-totale full-cooperation hard,hard 30000..30199 150

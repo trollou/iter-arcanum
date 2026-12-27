@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde::Deserialize;
 
+use super::metrics::TeamCityFights;
 use super::series::Series;
 
 /// Le nom d'une série au bilan : avec et sans `--interactions`, ce ne sont pas les mêmes parties.
@@ -35,6 +36,9 @@ struct Seat {
     score: Option<i64>,
     won: Option<bool>,
     cities_conquered: u32,
+    /// Absent des résultats d'avant la spec #402.
+    #[serde(default)]
+    team_city_fights: Option<TeamCityFights>,
 }
 
 /// Une partie : série, scénario, joueurs et graine. Deux versions jouent les mêmes clés.
@@ -87,8 +91,10 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
         }
     }
     let mut text = vec![
-        "| Series | Player | Games | Wins | Fame | Score | Took a city |".to_string(),
-        "|---|---|---|---|---|---|---|".to_string(),
+        "| Series | Player | Games | Wins | Fame | Score | Took a city | Team city fights | None \
+         defeated | Wounds per fight |"
+            .to_string(),
+        "|---|---|---|---|---|---|---|---|---|---|".to_string(),
     ];
     for ((series, player), samples) in &players {
         let wins: Vec<f64> = samples.iter().filter_map(|sample| sample.won).collect();
@@ -96,12 +102,13 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
         let scores: Vec<f64> = samples.iter().filter_map(|sample| sample.score).collect();
         let cities = samples.iter().filter(|sample| sample.city).count();
         text.push(format!(
-            "| {series} | {player} | {} | {} | {} | {} | {:.0} % |",
+            "| {series} | {player} | {} | {} | {} | {} | {:.0} % | {} |",
             samples.len(),
             rate(&wins),
             mean(&fames),
             mean(&scores),
             100.0 * cities as f64 / samples.len() as f64,
+            team_fights(samples),
         ));
     }
     text.push(String::new());
@@ -254,6 +261,8 @@ struct Sample {
     fame: f64,
     score: Option<f64>,
     city: bool,
+    /// En tout, tous ses sièges ensemble.
+    fights: TeamCityFights,
 }
 
 impl Sample {
@@ -294,8 +303,33 @@ impl Sample {
             } else {
                 seats.iter().any(|seat| took(seat))
             },
+            fights: total(seats.iter().filter_map(|seat| seat.team_city_fights)),
         }
     }
+}
+
+fn total(fights: impl Iterator<Item = TeamCityFights>) -> TeamCityFights {
+    fights.fold(TeamCityFights::default(), |sum, one| TeamCityFights {
+        started: sum.started + one.started,
+        fruitless: sum.fruitless + one.fruitless,
+        wounds: sum.wounds + one.wounds,
+    })
+}
+
+/// Spec #402 : les combats de cité à plusieurs, la part sans défenseur vaincu et les Blessures par
+/// combat ; « — » sans combat.
+fn team_fights(samples: &[Sample]) -> String {
+    let all = total(samples.iter().map(|sample| sample.fights));
+    if all.started == 0 {
+        return "— | — | —".to_string();
+    }
+    let per_fight = |count: u32| f64::from(count) / f64::from(all.started);
+    format!(
+        "{} | {:.0} % | {:.1}",
+        all.started,
+        100.0 * per_fight(all.fruitless),
+        per_fight(all.wounds)
+    )
 }
 
 /// Le taux de victoire et son erreur type ; « — » si la victoire est sans objet. Une partie vaut la
@@ -309,6 +343,7 @@ fn rate(wins: &[f64]) -> String {
     let error = (rate * (1.0 - rate) / n).sqrt();
     format!("{:.0} % ± {:.0}", 100.0 * rate, 100.0 * error)
 }
+
 /// La moyenne et son erreur type (écart type d'échantillon), sans erreur pour une seule valeur.
 fn mean_error(values: &[f64]) -> (f64, Option<f64>) {
     let n = values.len() as f64;

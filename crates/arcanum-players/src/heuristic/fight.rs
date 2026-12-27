@@ -88,6 +88,8 @@ pub struct Stakes {
     pub wound: f64,
     /// L'armure du héros.
     pub armor: f64,
+    /// Les Blessures en main qui l'assomment : il défausse alors sa main (MKUE p. 9, 5.c).
+    pub knockout: f64,
 }
 
 /// L'issue estimée : la probabilité de victoire, les Blessures attendues du héros et la valeur
@@ -599,17 +601,22 @@ impl Foe {
         }
     }
 
-    /// Les Blessures du héros s'il n'est pas paré : son attaque, double si Brutal, par tranche
-    /// d'armure ; Toxique, chacune compte double (MKUE p. 9, *Assign Damage* ; p. 24).
-    pub(super) fn wounds(&self, armor: f64) -> f64 {
+    /// Les Blessures que le héros prend en main s'il n'est pas paré : son attaque, double si Brutal, par
+    /// tranche d'armure (MKUE p. 9, *Assign Damage* ; p. 24). Elles seules l'assomment (5.c).
+    pub(super) fn wounds_to_hand(&self, armor: f64) -> f64 {
         let brutal = if self.has(EnemyAbility::Brutal) {
             2.0
         } else {
             1.0
         };
-        let wounds = (brutal * self.attack / armor.max(1.0) - EPSILON)
+        (brutal * self.attack / armor.max(1.0) - EPSILON)
             .ceil()
-            .max(0.0);
+            .max(0.0)
+    }
+
+    /// Toutes ses Blessures : Toxique en met autant dans la défausse.
+    pub(super) fn wounds(&self, armor: f64) -> f64 {
+        let wounds = self.wounds_to_hand(armor);
         if self.has(EnemyAbility::Poison) {
             2.0 * wounds
         } else {
@@ -748,6 +755,7 @@ impl Fight {
             reward: self.reward,
             wound: params.note.expected_wound.abs(),
             armor: f64::from(view.armor),
+            knockout: view.hand_limit as f64,
         }
     }
 }
@@ -785,7 +793,8 @@ type Encounters = Rc<Vec<(f64, Encounter)>>;
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut.
+    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut ; sa limite de main aussi, mais
+    /// elle ne change pas pendant un choix.
     encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }

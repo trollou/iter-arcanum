@@ -18,7 +18,7 @@ use arcanum_core::{Action, Interrupt, Player, PlayerView, SimNode, SimStep, Simu
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
-use crate::heuristic::{AiParams, End, Line, Ruling, plan_lines, plan_until, rule};
+use crate::heuristic::{AiParams, End, Line, Ruling, plan_lines, plan_until, rule_from};
 use rollout::{Rollout, spread};
 
 /// Ce que la recherche a fait depuis le début : pour les tests et les mesures.
@@ -389,7 +389,7 @@ impl Player for SearchPlayer {
         self.segment
             .take_if(|segment| !segment.expected.same_state(root));
         self.follow_campaign(view);
-        let choice = match rule(view, legal_actions, self.weights()) {
+        let choice = match rule_from(root, view, legal_actions, self.weights()) {
             Ruling::Play(index) => index,
             Ruling::Plan { forbidden } => {
                 self.planned(root, view.turn, &forbidden, simulator.interrupt())
