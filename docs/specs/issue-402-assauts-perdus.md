@@ -1,6 +1,6 @@
 # #402 — L'ordinateur n'entre plus dans un assaut perdu d'avance
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-27)
 - Issue : #402 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #358 (poids de campagne), #201 (note, frontières, assaut estimé, assaut coopératif), #197 et #274 (assaut coopératif)
 - Livret : MKUE p. 9 (*Assign Damage Phase*, 5.c), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*)
@@ -73,7 +73,7 @@ de le vaincre.
 
 ### Durée du siège
 
-Inchangée : les **trois dernières manches**, en Coopération éclair comme en Coopération totale (Q1). L'idée de Mathieu était deux manches en éclair et trois en totale. Avant les
+Inchangée : les **trois dernières manches**, en Coopération éclair comme en Coopération totale (D1). L'idée de Mathieu était deux manches en éclair et trois en totale. Avant les
 corrections, un siège plus court rendait des points ; après, il n'en rend plus et prend moins de cités (300 parties par ligne, Coopération éclair) :
 
 | | Siège | Une cité prise | Score |
@@ -219,7 +219,7 @@ Difficile à deux, graines jamais vues, comparées à `main` sur les mêmes part
 | `STAKES` et `limits_never_reject_a_feasible_plan` (`assault.rs`) | Le champ `knockout` s'ajoute, sans changer le sens |
 
 Dans la spec #201, le fil d'implémentation corrige sur place les lignes « Répondre » et « Renoncer » du tableau des règles, C25, C74, C77, l'étape 6 du planificateur et la liste de
-`rules`, avec un renvoi ici ; D14 et D15 y restent, complétées par la décision de Mathieu sur cette spec.
+`rules`, avec un renvoi ici ; D14 et D15 y restent, avec un renvoi à D2.
 
 Une suite de coups figée d'un ordinateur dans un assaut, ou après de lourdes Blessures, peut changer : le signaler dans la PR.
 
@@ -261,11 +261,12 @@ parts possibles compte. Un ennemi errant est face visible.
 
 ## Questions ouvertes
 
-- **Q1** — Durée du siège : trois manches dans les deux scénarios (proposé, voir « Durée du siège » ; trois en totale dans les deux cas), ou deux en Coopération éclair ? Même score, mais 11 % de parties avec une cité
-  prise au lieu de 17 %.
-- **Q2** — Un ordinateur qui a accepté un assaut peut y renoncer si les défenseurs tirés sont trop forts pour lui, avec un équipier humain aussi. La spec #201 (C77, D14, D15) disait l'inverse :
-  un assaut accepté est toujours mené. Proposé : renoncer.
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-27) — Le siège garde trois manches dans les deux scénarios (Q1). Deux manches en Coopération éclair donnent le même score, mais 11 % de parties avec une
+  cité prise au lieu de 17 %. Cas : C13.
+- **D2** (Mathieu, 2026-12-27) — Un ordinateur qui a accepté un assaut y renonce avant d'entrer si les défenseurs tirés sont trop forts pour lui, avec un équipier humain aussi (Q2). Cela
+  remplace la règle « l'assaut accepté est mené » de la spec #201 (C77, D15). Cas : C6 à C8.
+- **Spec validée** telle quelle par Mathieu le 2026-12-27.
