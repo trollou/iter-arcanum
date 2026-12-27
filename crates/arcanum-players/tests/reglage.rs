@@ -160,8 +160,31 @@ fn tuned_weights_stay_valid() {
     let result = tune(&plan, 20_000, 1, judge, |_| {});
     let tuned = normal().with_weights(&result.weights).expect("valides");
     assert_eq!(result.weights["goals.runner_up"], 1.0);
-    assert!(result.weights["note.units"] > 3.0);
+    // `note.units` part de 3 et ne dépasse pas douze fois son départ.
+    assert!((30.0..37.0).contains(&result.weights["note.units"]));
     assert!(weight(&tuned, "note.wound_in_hand") < 0.0);
+}
+
+// Modèle, « Résultat » — Le résultat est la moyenne des poids de la seconde moitié ; le pas décroît.
+#[test]
+fn result_averages_the_second_half() {
+    let plan = plan("\"note.units\"");
+    // Le centre des variantes à chaque fournée, en logarithme : où en est le réglage.
+    let mut centers: Vec<f64> = Vec::new();
+    let judge = |trials: &[Trial]| {
+        let units = |params: &AiParams| weight(params, "note.units").ln();
+        centers.push((units(&trials[0].plus) + units(&trials[0].minus)) / 2.0);
+        let up = |trial: &Trial| 0.01 * (units(&trial.plus) - units(&trial.minus)).signum();
+        trials.iter().map(|trial| Ok(up(trial))).collect()
+    };
+    let result = tune(&plan, 1_200, 1, judge, |_| {});
+    assert_eq!(centers.len(), 100);
+    // Le centre après la dernière fournée n'est vu d'aucun essai : 49 sur 50.
+    let half = centers[51..].iter().sum::<f64>() / 49.0;
+    let found = result.weights["note.units"].ln();
+    let step = centers[99] - centers[98];
+    assert!((found - half).abs() < step, "{found} au lieu de {half}");
+    assert!(step > 0.0 && step < 0.95 * (centers[1] - centers[0]));
 }
 
 fn trial() -> Trial {

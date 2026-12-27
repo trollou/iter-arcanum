@@ -145,8 +145,8 @@ impl Match {
 fn fit(matches: &[Match], players: usize) -> (Vec<f64>, Vec<f64>) {
     let mut strengths = vec![0.0; players];
     let mut variances = vec![0.0; players];
-    // Le pas borné mène en quelques dizaines d'itérations même à un écart extrême.
-    for _ in 0..200 {
+    // Une dizaine d'itérations suffisent ; la limite n'est qu'une sécurité.
+    for _ in 0..100 {
         let mut slope = vec![0.0; players];
         let mut information = vec![vec![0.0; players]; players];
         for one in matches {
@@ -168,7 +168,7 @@ fn fit(matches: &[Match], players: usize) -> (Vec<f64>, Vec<f64>) {
         let mut largest: f64 = 0.0;
         for (i, row) in covariance.iter().enumerate() {
             let step: f64 = row.iter().zip(&slope).map(|(c, s)| c * s).sum();
-            strengths[i] += step.clamp(-1.0, 1.0);
+            strengths[i] += step;
             variances[i] = row[i];
             largest = largest.max(step.abs());
         }
@@ -206,14 +206,11 @@ pub fn ranking(lines: &[String]) -> Ranking {
             error: Some(variance.sqrt() * elo_per_logit()),
         })
         .collect();
-    // Sans aucun duel, il n'y a rien à classer.
-    if !ranks.is_empty() {
-        ranks.push(Rank {
-            player: REFERENCE.to_string(),
-            elo: REFERENCE_ELO,
-            error: None,
-        });
-    }
+    ranks.push(Rank {
+        player: REFERENCE.to_string(),
+        elo: REFERENCE_ELO,
+        error: None,
+    });
     ranks.sort_by(|a, b| b.elo.total_cmp(&a.elo));
     let unranked: BTreeSet<&String> = apart.iter().flat_map(|(pair, _)| pair.iter()).collect();
     Ranking {

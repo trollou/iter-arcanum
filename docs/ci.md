@@ -112,7 +112,27 @@ message. Elle doit être sur une branche ou une
 traités, sur le code final (un défaut trouvé à la relecture obligerait à les annuler et à les relancer). Avant la
 relecture, seule une petite série d'essai, pour voir tôt un critère manqué.
 
-Il ne part jamais tout seul :
+**Garde-fou du lundi** (spec #304) : chaque lundi à 3 h UTC, il joue `scripts/series/garde-fou.txt` (score de chaque
+niveau seul, victoires de chacun contre le niveau en dessous) avec `main` et avec la dernière version publiée. Le bilan
+finit par « Check » (`arena --check`) : une baisse de plus de 2,5 erreurs, ou une anomalie que la référence n'avait pas,
+fait échouer l'exécution, et GitHub prévient par courriel. Le job « Préparation » ne joue rien si arcanum-core et
+arcanum-players n'ont pas changé de la semaine, ou si la version publiée est trop ancienne pour lire un fichier de
+séries (jusqu'à la v0.7.0). Une baisse voulue alerte jusqu'à la version suivante. Le même contrôle se lance à la main
+avant de fusionner une PR qui touche l'ordinateur : ce fichier de séries, et `main` en « reference ». GitHub suspend le
+déclencheur après 60 jours sans activité dans le dépôt ; un clic dans l'onglet Actions le réactive.
+
+**Régler les poids d'Expert** (spec #304) : l'entrée « tune » (`scripts/reglage/duel.ron`) remplace les séries par un
+réglage de « tune_games » parties sur chacune des huit machines (3750 : environ 80 minutes), et le bilan écrit la moyenne
+des poids, à coller dans `duel` de `crates/arcanum-players/content/ai/expert.ron`, avec l'accord des huit réglages. En
+local : `cargo run --release -p arcanum-players --bin tune -- --help`. Les graines à partir d'un milliard sont réservées
+au réglage : un fichier de séries n'a pas le droit d'y toucher. Avant de garder des poids, comparer le jeu avant et
+après sur les mêmes graines, relire quelques parties tracées (un réglage peut exploiter un défaut du moteur), puis
+mesurer sur des graines jamais vues.
+
+**Classement des niveaux** (spec #304) : la série `scripts/series/classement.txt` ajoute au bilan les points Elo
+(`arena --ranking`), à recopier dans `docs/reference/niveaux-ordinateur.md`.
+
+En dehors du lundi, il ne part jamais tout seul :
 
 - onglet Actions, « Mesures », « Run workflow » (choisir la branche et le fichier de séries), une fois le fichier sur
   `main` ;

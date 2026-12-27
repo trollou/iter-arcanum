@@ -67,6 +67,21 @@ fn check_reports_a_drop() {
     assert!(check(&duels(50), &duels(65)).is_empty());
 }
 
+// C18 — Un fichier de paramètres, dont le niveau est inconnu, est jugé, et non son adversaire.
+#[test]
+fn check_judges_a_parameter_file() {
+    let named = |wins| -> Vec<String> {
+        let lines = duels(wins).into_iter();
+        lines
+            .map(|line| line.replace("\"hard\"", "\"x.ron\""))
+            .collect()
+    };
+    let alerts = check(&named(80), &named(40));
+    assert_eq!(alerts.len(), 1, "{alerts:?}");
+    assert!(alerts[0].contains("s, x.ron: Wins"), "{alerts:?}");
+    assert!(check(&named(40), &named(80)).is_empty());
+}
+
 // C18 — Un duel se juge aux victoires, une partie seul au score.
 #[test]
 fn check_reads_one_measure_per_series() {

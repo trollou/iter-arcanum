@@ -174,7 +174,7 @@ struct Change {
     before: String,
     after: String,
     gap: String,
-    /// La baisse, en erreurs types ; `None` pour une hausse, ou une seule partie, dont l'erreur est inconnue.
+    /// La baisse, en erreurs types, négative pour une hausse ; `None` pour une seule partie, dont l'erreur est inconnue.
     drop: Option<f64>,
 }
 
@@ -209,7 +209,7 @@ impl Change {
             } else {
                 gap(&gaps, 1.0, 1)
             },
-            drop: error.filter(|_| mean < 0.0).map(|error| -mean / error),
+            drop: error.map(|error| -mean / error),
         })
     }
 }
