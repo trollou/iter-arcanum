@@ -1,6 +1,6 @@
 # #273 — Proposer un assaut coopératif de loin
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-27)
 - Issue : #273 (milestone v0.7.0)
 - Dépend de : spec #197 (assaut coopératif : tout le déroulé), 057 (Voyage souterrain, Distorsion spatiale), 062 (assaut d'une cité par Attaque souterraine), 058 (Vol)
 - Livret : MKUE p. 13, *Cooperative City Assault*, 2.c et 6.c
@@ -19,11 +19,11 @@ sort Voyage souterrain : jusqu'à 3 cases révélées, finir sur un site fortifi
 
 - **Proposer de loin** (MKUE p. 13, 2.c, note ; Compendium, *Cities* S10) : réservé à l'initiateur. Ses autres conditions restent celles de la spec #197 (p. 13, 2.a, 2.b ;
   personne d'autre sur sa case). Les invités, eux, sont toujours **à côté** de la cité (p. 13, 2.d).
-- **« Peut atteindre la cité »** : le livret ne dit pas comment le vérifier. Ici, le sort doit être **lançable vers cette cité au moment de proposer** (Q1) : en main, ou
+- **« Peut atteindre la cité »** : le livret ne dit pas comment le vérifier. Ici, le sort doit être **lançable vers cette cité au moment de proposer** (D1) : en main, ou
   dans l'offre avec Don pour la magie (action avancée : défausser une carte pour lancer un sort de l'offre comme s'il était en main), mana vert et mana noir payables, donc de nuit
   (MKUE p. 5, *Using Mana*, 2.a), et chemin permis par la carte. Il n'est ni lancé ni payé en proposant : un refus ne coûte rien.
 - **Distorsion spatiale** (sort : ce tour, les cases à 2 cases de distance comptent comme voisines) : le livret ne cite qu'Attaque souterraine, le compendium (*Cities* S10) admet les deux
-  pour l'initiateur. Une fois ce sort lancé, une cité à 2 cases compte comme voisine (Q2) ; l'entrée coûte ses 2 points de déplacement.
+  pour l'initiateur. Une fois ce sort lancé, une cité à 2 cases compte comme voisine (D2) ; l'entrée coûte ses 2 points de déplacement.
 - **Entrer** (p. 13, 6.c) : *directly to the city*, sans autre déplacement. De loin, le seul moyen est donc le sort. Il remplace les 2 points de déplacement et ne provoque aucun
   ennemi errant (*Underground Attack* S2) ; ceux qui sont voisins de la cité peuvent encore être défiés.
 - **Fortifications** (*Underground Attack* S1) : ignorées pour le lanceur seul. Celles des invités comptent (un effet ne passe pas aux suivants, spec #197).
@@ -84,7 +84,7 @@ trois défenseurs face visible, Sam à côté), **Léa au village `(2, -3)`, à 
 - **C4** — Sort dans l'offre, Don pour la magie joué en défaussant une carte verte : proposition possible (`remote_proposal_with_a_spell_from_the_offer`) — spec 054.
 - **C5** — Sam à 2 cases de la cité, avec le sort et le mana : pas invitable (`invitee_must_stand_next_to_the_city`) — p. 13, 2.d ; *Cities* S10.
 - **C6** — De jour, Léa à 2 cases, Distorsion spatiale en main : aucune proposition ; lancée : les deux partages, sans `by_spell`. Acceptée, elle entre d'un pas pour 2 points
-  (`space_bending_makes_the_city_adjacent`) — *Cities* S10 ; Q2.
+  (`space_bending_makes_the_city_adjacent`) — *Cities* S10 ; D2.
 - **C7** — À trois, deux cités de tuiles voisines : Léa à côté de la première avec Sam, la seconde à portée du sort avec Max à côté. Deux offres, la cité voisine d'abord, et des
   propositions pour chacune (`two_cities_give_two_offers`).
 
@@ -110,7 +110,7 @@ trois défenseurs face visible, Sam à côté), **Léa au village `(2, -3)`, à 
 **Ordinateur** (`crates/arcanum-players/tests/heuristique.rs`)
 
 - **C17** — Léa, ordinateur qui gagnerait sa part, ne propose pas de loin : la proposition est écartée. Avec Distorsion spatiale lancée, il la juge comme voisin de la cité
-  (`computer_does_not_propose_from_afar`) — Q3.
+  (`computer_does_not_propose_from_afar`) — D3.
 - **C18** — Sam, ordinateur invité de loin, répond comme à la même proposition faite par une voisine (`computer_answers_a_remote_invitation`).
 
 **Écran** (`crates/arcanum-ui/tests/assaut_cooperatif.rs`)
@@ -183,18 +183,18 @@ cité, puis le retour au village après un combat fini sans vaincre.
 
 ## Hors périmètre
 
-- Un ordinateur qui propose de loin (Q3).
+- Un ordinateur qui propose de loin (D3).
 - Lancer le sort automatiquement après l'accord : le joueur peut vouloir se soigner ou préparer son mana avant.
 - Attaque souterraine contre un joueur (spec #194) ou Volkare.
 
 ## Questions ouvertes
 
-- **Q1** — Quand peut-on proposer de loin ? Proposé : seulement si le sort peut être lancé tout de suite, carte et mana prêts ; le joueur prépare donc son mana avant de proposer. L'autre lecture,
-  avoir la carte en main suffit, laisserait un assaut accepté sans initiateur capable d'entrer : les invités perdraient leur prochain tour pour une cité qui ne peut plus tomber.
-- **Q2** — Accepter aussi Distorsion spatiale, que le compendium cite et pas le livret ? Proposé : oui.
-- **Q3** — L'ordinateur propose-t-il aussi de loin ? Proposé : non. Il faut un sort précis sur vingt, la nuit, du mana noir et un équipier déjà à côté de la cité : trop rare pour peser dans une partie, et
-  son estimation devrait compter à part le sort et le mana dépensés. Il répond en revanche normalement aux invitations.
+Aucune.
 
-## Décisions
+## Décisions (Mathieu, 2026-12-27 ; spec validée telle que proposée)
 
-Aucune pour l'instant.
+- **D1** — On propose de loin seulement si le sort peut être lancé tout de suite, carte et mana prêts : le joueur prépare son mana avant. Se contenter de la carte en main laisserait des
+  assauts acceptés que l'initiateur ne peut pas mener, et les invités perdraient leur prochain tour pour une cité qui ne peut plus tomber. Cas : C1 à C4.
+- **D2** — Distorsion spatiale, une fois lancée, permet aussi de proposer à 2 cases, comme l'admet le compendium. Cas : C6.
+- **D3** — L'ordinateur ne propose pas de loin : il faut un sort précis sur vingt, la nuit, du mana noir et un équipier déjà à côté de la cité, et son estimation devrait compter à part le sort et
+  le mana dépensés. Il répond normalement aux invitations. Cas : C17, C18.
