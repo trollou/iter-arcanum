@@ -89,7 +89,7 @@ enum LastMove {
 }
 
 impl End {
-    fn new(view: &PlayerView, frontier: Option<&Action>) -> Self {
+    pub(super) fn new(view: &PlayerView, frontier: Option<&Action>) -> Self {
         let last = match frontier {
             None => LastMove::Stopped,
             Some(
@@ -155,6 +155,18 @@ pub fn plan_until(
     interrupt: &Interrupt,
 ) -> Plan {
     search_turn(root, params, rng, forbidden, interrupt, false).0
+}
+
+/// Essai #387 : le choix et la suite qui le vaut.
+pub(super) fn plan_and_line(
+    root: &SimNode,
+    params: &AiParams,
+    rng: &mut ChaCha8Rng,
+    forbidden: &[usize],
+    interrupt: &Interrupt,
+) -> (Plan, Option<Line>) {
+    let (plan, line, _) = search_turn(root, params, rng, forbidden, interrupt, false);
+    (plan, line)
 }
 
 /// Spec #303 : la meilleure suite vers chaque destination, celle que `plan` choisit d'abord, puis les
@@ -232,6 +244,7 @@ fn search_turn(
     with_ends: bool,
 ) -> (Plan, Option<Line>, Ends) {
     let view = root.view();
+    let params = &super::essai::budget(&view, params);
     let legal = root.legal_actions();
     let groups = group_actions(&view, &legal);
     let allowed = groups
@@ -650,6 +663,14 @@ fn frontier_value_from(
     params: &AiParams,
     memo: &ChoiceMemo,
 ) -> f64 {
+    if super::essai::on("EX_NIGHT")
+        && matches!(reasons, [FrontierReason::Enemies { .. }])
+        && view.combat.is_none()
+        && let [hex] = view.enemies_to_fight.as_slice()
+        && let Some(gain) = super::goals::hidden_assault_gain(view, *hex, params, memo)
+    {
+        return note + gain;
+    }
     if let Some(to) = revealing_step(action, reasons) {
         let mut arrived = view.clone();
         arrived.figure = Some(to);

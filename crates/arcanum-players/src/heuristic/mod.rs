@@ -3,6 +3,7 @@
 
 mod assault;
 mod estimate;
+pub mod essai;
 mod fight;
 mod goals;
 mod note;
@@ -34,6 +35,8 @@ pub struct HeuristicPlayer {
     params: AiParams,
     rng: ChaCha8Rng,
     choice: Option<usize>,
+    /// Essai #387 : la suite choisie au coup précédent, son état attendu et sa valeur.
+    kept: Option<(arcanum_core::SimNode, std::collections::VecDeque<Action>, f64)>,
 }
 
 impl HeuristicPlayer {
@@ -42,6 +45,7 @@ impl HeuristicPlayer {
             params,
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
+            kept: None,
         }
     }
 
@@ -81,14 +85,39 @@ impl Player for HeuristicPlayer {
             match rule_from(simulator.root(), view, legal_actions, &self.params) {
                 Ruling::Play(index) => index,
                 Ruling::Plan { forbidden } => {
-                    plan_until(
-                        simulator.root(),
-                        &self.params,
-                        &mut self.rng,
-                        &forbidden,
-                        simulator.interrupt(),
-                    )
-                    .choice
+                    let params = self.params.clone();
+                    let verified = essai::on("EX_VERIF")
+                        .then(|| {
+                            essai::verified_choice(
+                                &mut self.kept,
+                                &simulator,
+                                legal_actions,
+                                &params,
+                                &forbidden,
+                            )
+                        })
+                        .flatten();
+                    if let Some(index) = verified {
+                        index
+                    } else if essai::on("EX_KEEP") {
+                        essai::keep_line(
+                            &mut self.kept,
+                            &simulator,
+                            legal_actions,
+                            &params,
+                            &mut self.rng,
+                            &forbidden,
+                        )
+                    } else {
+                        plan_until(
+                            simulator.root(),
+                            &params,
+                            &mut self.rng,
+                            &forbidden,
+                            simulator.interrupt(),
+                        )
+                        .choice
+                    }
                 }
             },
         );

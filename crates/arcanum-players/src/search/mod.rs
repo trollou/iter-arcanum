@@ -18,6 +18,7 @@ use arcanum_core::{Action, Interrupt, Player, PlayerView, SimNode, SimStep, Simu
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
+use crate::heuristic::essai;
 use crate::heuristic::{AiParams, End, Line, Ruling, plan_lines, plan_until, rule_from};
 use rollout::{Rollout, spread};
 
@@ -260,6 +261,15 @@ impl SearchPlayer {
                 }
             }
         }
+        if essai::on("EX_HARD") {
+            for line in essai::whole_lines(root, &self.strategies[0].params, forbidden, stop) {
+                match contenders.iter_mut().find(|known| known.line.end == line.end) {
+                    Some(known) if known.line.value < line.value => known.line = line,
+                    Some(_) => {}
+                    None => contenders.push(Contender { strategy: 0, line }),
+                }
+            }
+        }
         contenders
     }
 
@@ -352,6 +362,11 @@ impl Aim {
                 .position(|known| Some(known) == action)
                 .filter(|index| !forbidden.contains(index))
         };
+        if essai::on("EX_HARD")
+            && let Some(index) = place(self.rest.front())
+        {
+            return Some(index);
+        }
         let fresh = plan_lines(root, params, forbidden, stop)
             .into_iter()
             .find(|line| line.end == self.end);
