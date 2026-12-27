@@ -1,0 +1,47 @@
+// Spec #304 : le plan qui règle les poids de duel d'Expert (`duel` de content/ai/expert.ron). Mode d'emploi : docs/ci.md.
+(
+    scenario: BlitzConquest,
+    // Les poids de Normal à régler ; `note.score` fixe l'échelle des autres.
+    weights: [
+        "goals.cities",
+        "goals.city_reward",
+        "goals.exploration",
+        "goals.combat",
+        "goals.recruitment",
+        "goals.runner_up",
+        "goals.reach",
+        "goals.urgency",
+        "goals.deck_share",
+        "note.level_progress",
+        "note.skill",
+        "note.skill_value",
+        "note.cards",
+        "note.wound_in_hand",
+        "note.units",
+        "note.crystals",
+        "note.reputation",
+        "note.round_reserve",
+        "note.opponents",
+        "note.duel_opportunity",
+        "note.expected_wound",
+        "note.card_values.advanced_action",
+        "note.card_values.spell",
+        "note.card_values.artifact",
+        "frontier.tile",
+        "frontier.cards",
+        "frontier.combat",
+    ],
+    // Poids de départ qui diffèrent de ceux de Normal.
+    start: {},
+    // Écart essayé, en logarithme : chaque poids est multiplié ou divisé par e^0,25.
+    spread: 0.25,
+    step: 0.02,
+    // Celui de Facile, sans son bruit : des parties trois fois plus rapides que celles de Normal.
+    planner: (
+        horizon: None,
+        beam_width: 4,
+        combat_beam_width: 16,
+        max_nodes: 1000,
+        noise: 0.0,
+    ),
+)

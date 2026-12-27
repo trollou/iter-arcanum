@@ -8,6 +8,10 @@ use super::args::{self, Command};
 /// Au-delà, une plage de graines est une faute de frappe.
 const MAX_GAMES: u64 = 1_000_000;
 
+/// Spec #304 : à partir de là, les graines sont celles du réglage (`tune`) ; une mesure n'y touche pas, sans
+/// quoi elle confirmerait un réglage sur ses propres parties.
+pub const TUNING_SEEDS: u64 = 1_000_000_000;
+
 /// Une ligne du fichier : une série nommée, et la durée d'une de ses parties (pour équilibrer les lots).
 #[derive(Clone, Debug)]
 pub struct Series {

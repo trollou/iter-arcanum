@@ -8,6 +8,7 @@ pub mod oracle;
 mod random;
 pub mod search;
 mod threaded;
+pub mod tuning;
 
 pub use random::RandomPlayer;
 pub use threaded::Threaded;
