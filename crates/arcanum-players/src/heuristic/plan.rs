@@ -540,7 +540,7 @@ fn engaged(view: &PlayerView) -> bool {
 
 /// Attendu dans une cité : son assaut coopératif est accepté, il n'y est pas encore entré (MKUE p. 13,
 /// 6.b). Une suite arrêtée là ne vaut rien : ce serait renoncer.
-fn awaited(view: &PlayerView) -> bool {
+pub(super) fn awaited(view: &PlayerView) -> bool {
     view.cooperative_assault.as_ref().is_some_and(|assault| {
         assault.current_participant() == Some(view.player)
             && !assault.given_up.contains(&view.player)

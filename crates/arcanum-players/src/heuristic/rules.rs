@@ -4,13 +4,15 @@
 use std::collections::HashMap;
 
 use arcanum_core::{
-    Action, BasicColor, CardId, DeedCard, Hex, ManaColor, OwnedUnit, PlayerId, PlayerView,
-    TimeOfDay, UnitCard,
+    Action, BasicColor, CardId, DeedCard, Hex, ManaColor, OwnedUnit, PlayerId, PlayerView, SimNode,
+    SimStep, TimeOfDay, UnitCard,
 };
 
 use super::goals::{own_share_outcome, share_outcome};
 use super::note::{ChoiceMemo, card_value};
 use super::params::AiParams;
+use super::plan::awaited;
+use crate::grouping::group_actions;
 
 /// Ce que décide une règle.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -49,6 +51,47 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         Some(index) => Ruling::Play(index),
         None => Ruling::Plan { forbidden },
     }
+}
+
+/// `rule` pour la décision `root`, qui écarte aussi ce qu'elle ne peut voir sans essayer le coup.
+pub fn rule_from(root: &SimNode, view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
+    match rule(view, legal, params) {
+        Ruling::Plan { mut forbidden } => {
+            forbidden.extend(squandering(root, view, legal, params, &forbidden));
+            Ruling::Plan { forbidden }
+        }
+        play => play,
+    }
+}
+
+/// Spec #402, C8 : attendu dans la cité pour une part gagnable, les coups après lesquels elle ne l'est
+/// plus. Le planificateur croit encore entrer ; à la décision suivante, il faudrait renoncer.
+fn squandering(
+    root: &SimNode,
+    view: &PlayerView,
+    legal: &[Action],
+    params: &AiParams,
+    forbidden: &[usize],
+) -> Vec<usize> {
+    // La part est gagnable quand la règle vient d'écarter de renoncer ; sinon, rien à essayer.
+    let promised = forbidden
+        .iter()
+        .any(|&index| legal[index] == Action::GiveUpCooperativeAssault);
+    if !promised {
+        return Vec::new();
+    }
+    let loses = |index: &usize| {
+        let Ok(SimStep::Continue(next)) = root.play(&legal[*index]) else {
+            return false;
+        };
+        let after = next.view();
+        awaited(&after) && !share_is_winnable(&after, params)
+    };
+    group_actions(view, legal)
+        .into_iter()
+        .map(|group| group.representative)
+        .filter(loses)
+        .collect()
 }
 
 fn non_wounds(cards: &[CardId]) -> usize {

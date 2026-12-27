@@ -20,7 +20,7 @@ pub use params::{
 };
 pub use plan::{End, Line, Plan, frontier_value, plan, plan_lines, plan_moves, plan_until};
 pub use prospect::prospect;
-pub use rules::{Ruling, rule};
+pub use rules::{Ruling, rule, rule_from};
 
 use arcanum_core::{Action, Player, PlayerView, Simulator};
 use rand::SeedableRng;
@@ -77,18 +77,20 @@ impl Player for HeuristicPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
-        self.choice = Some(match rule(view, legal_actions, &self.params) {
-            Ruling::Play(index) => index,
-            Ruling::Plan { forbidden } => {
-                plan_until(
-                    simulator.root(),
-                    &self.params,
-                    &mut self.rng,
-                    &forbidden,
-                    simulator.interrupt(),
-                )
-                .choice
-            }
-        });
+        self.choice = Some(
+            match rule_from(simulator.root(), view, legal_actions, &self.params) {
+                Ruling::Play(index) => index,
+                Ruling::Plan { forbidden } => {
+                    plan_until(
+                        simulator.root(),
+                        &self.params,
+                        &mut self.rng,
+                        &forbidden,
+                        simulator.interrupt(),
+                    )
+                    .choice
+                }
+            },
+        );
     }
 }

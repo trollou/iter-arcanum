@@ -97,6 +97,8 @@ règle `malus`.
   les deux.
 - La part tirée rapporte sa fraction de la cité entière, comme pendant le combat, même après la part d'un autre. La maquette la rapportait aux seuls
   défenseurs encore debout, ce qui surestimait la part du deuxième participant.
+- Une part gagnable le reste jusqu'à l'entrée (C8) : avant d'entrer, l'ordinateur écarte tout coup après lequel elle ne se gagnerait plus. Sans cela, il
+  jouait des cartes utiles au combat, puis renonçait (`winnable_share_is_not_spent_before_entering`) : 36 fois sur 300 mains tirées au hasard, 0 avec.
 
 ## Essai de faisabilité
 
