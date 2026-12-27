@@ -1,0 +1,93 @@
+//! Quelle action une commande désigne.
+
+use arcanum_players::grouping::ActionGroup;
+
+/// Une commande qui ne désigne pas une seule action : les textes des choix possibles, aucun si
+/// rien ne correspond.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Unclear {
+    pub candidates: Vec<String>,
+}
+
+/// L'indice de l'action désignée par `command` : son texte exact, sinon tous les mots de la
+/// commande. `groups` réunit les actions équivalentes, qui ne font qu'un choix.
+pub fn choose(
+    _command: &str,
+    _texts: &[String],
+    _groups: &[ActionGroup],
+) -> Result<usize, Unclear> {
+    todo!()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Chaque ligne est un choix ; les textes d'une ligne sont des actions équivalentes.
+    fn chosen(command: &str, choices: &[&[&str]]) -> Result<String, Vec<String>> {
+        let mut texts = Vec::new();
+        let mut groups = Vec::new();
+        for choice in choices {
+            let members: Vec<usize> = (texts.len()..texts.len() + choice.len()).collect();
+            texts.extend(choice.iter().map(|t| t.to_string()));
+            groups.push(ActionGroup {
+                representative: members[0],
+                members,
+            });
+        }
+        choose(command, &texts, &groups)
+            .map(|index| texts[index].clone())
+            .map_err(|unclear| unclear.candidates)
+    }
+
+    #[test]
+    fn exact_text_wins_over_longer_ones() {
+        let choices: &[&[&str]] = &[&["end[March]"], &["end[]"], &["end[] tempo"]];
+        assert_eq!(chosen("END[]", choices), Ok("end[]".into()));
+    }
+
+    #[test]
+    fn words_match_in_any_order() {
+        let choices: &[&[&str]] = &[&["March side Move"], &["March side Attack"]];
+        assert_eq!(chosen("move march", choices), Ok("March side Move".into()));
+    }
+
+    #[test]
+    fn a_text_starting_with_the_first_word_is_preferred() {
+        let choices: &[&[&str]] = &[&["move 1,0"], &["March side Move 1,0"]];
+        assert_eq!(chosen("move 1,0", choices), Ok("move 1,0".into()));
+        assert_eq!(chosen("move 1", choices), Ok("move 1,0".into()));
+    }
+
+    #[test]
+    fn several_choices_are_listed_not_played() {
+        let choices: &[&[&str]] = &[&["end[March]"], &["end[Rage]"], &["StartCombat"]];
+        assert_eq!(
+            chosen("end", choices),
+            Err(vec!["end[March]".into(), "end[Rage]".into()])
+        );
+    }
+
+    #[test]
+    fn equivalent_actions_are_one_choice() {
+        let choices: &[&[&str]] = &[&["Dice(0)", "Dice(1)"], &["Dice(2)"]];
+        assert_eq!(chosen("dice(1", choices), Ok("Dice(1)".into()));
+        assert_eq!(chosen("dice", &choices[..1]), Ok("Dice(0)".into()));
+    }
+
+    #[test]
+    fn an_action_left_out_by_the_grouping_still_counts() {
+        let texts = ["Rage weak".to_string(), "Rage strong".to_string()];
+        let groups = [ActionGroup {
+            representative: 1,
+            members: vec![1],
+        }];
+        assert_eq!(choose("rage weak", &texts, &groups), Ok(0));
+        assert_eq!(choose("weak", &texts, &groups), Ok(0));
+    }
+
+    #[test]
+    fn nothing_matches() {
+        assert_eq!(chosen("fly", &[&["move 1,0"]]), Err(Vec::new()));
+    }
+}

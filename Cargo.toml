@@ -2,6 +2,7 @@
 resolver = "3"
 members = [
     "crates/arcanum-audio",
+    "crates/arcanum-cli",
     "crates/arcanum-core",
     "crates/arcanum-i18n",
     "crates/arcanum-persistance",
