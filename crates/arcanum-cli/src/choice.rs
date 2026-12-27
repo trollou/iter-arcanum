@@ -39,6 +39,8 @@ pub fn choose(command: &str, texts: &[String], groups: &[ActionGroup]) -> Result
                 seen.push(group);
                 choices.push(index);
             }
+            // Hors des groupes, deux exemplaires d'une carte ont le même texte.
+            None if choices.iter().any(|&i| texts[i] == texts[index]) => {}
             None => choices.push(index),
         }
     }
@@ -120,6 +122,12 @@ mod tests {
         }];
         assert_eq!(choose("rage weak", &texts, &groups), Ok(0));
         assert_eq!(choose("weak", &texts, &groups), Ok(0));
+    }
+
+    #[test]
+    fn two_copies_left_out_by_the_grouping_are_one_choice() {
+        let texts = ["March side Move".to_string(), "March side Move".to_string()];
+        assert_eq!(choose("march move", &texts, &[]), Ok(0));
     }
 
     #[test]
