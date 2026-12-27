@@ -5,6 +5,7 @@ pub mod args;
 pub mod merge;
 mod metrics;
 mod play;
+pub mod ranking;
 mod report;
 pub mod series;
 

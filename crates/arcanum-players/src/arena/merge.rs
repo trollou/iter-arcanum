@@ -244,6 +244,11 @@ pub fn compare(before: &[String], after: &[String]) -> String {
     text.join("\n")
 }
 
+/// Spec #304 : le garde-fou. Ce qui s'est dégradé de `before` à `after`, une ligne par alerte.
+pub fn check(_before: &[String], _after: &[String]) -> Vec<String> {
+    todo!()
+}
+
 /// L'écart moyen, signé, et son erreur type ; sans erreur pour une seule partie.
 fn gap(gaps: &[f64], scale: f64, decimals: usize) -> String {
     let (mean, error) = mean_error(gaps);

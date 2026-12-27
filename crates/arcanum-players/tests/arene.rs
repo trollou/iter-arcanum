@@ -1564,13 +1564,30 @@ fn merge_groups_results_by_series_and_player() {
     assert!(text.contains("1 unreadable line"), "{text}");
 }
 
-// Issue #371 : le fichier de séries du dépôt, celui que lance le workflow par défaut, se lit.
+// Issue #371 : le fichier de séries du dépôt, celui que lance le workflow par défaut, se lit. Spec #304,
+// C20 : ceux du garde-fou et du classement aussi, assez longs pour ce qu'ils mesurent.
 #[test]
 fn repository_series_file_is_readable() {
-    let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../scripts/series/difficile-expert.txt");
-    let read = series::load(&file).expect("fichier de séries");
-    assert!(read.iter().any(|one| one.name == "A1-expert"));
+    let load = |name: &str| {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../scripts/series")
+            .join(name);
+        let read = series::load(&file).unwrap_or_else(|error| panic!("{error}"));
+        let mut games: std::collections::BTreeMap<String, u64> = Default::default();
+        for one in read {
+            *games.entry(one.name).or_default() += one.config.games;
+        }
+        games
+    };
+    assert!(load("difficile-expert.txt").contains_key("A1-expert"));
+    let guard = load("garde-fou.txt");
+    // Quatre niveaux seuls, trois contre le niveau en dessous.
+    assert_eq!(guard.len(), 7, "{guard:?}");
+    assert!(guard.values().all(|&games| games >= 100), "{guard:?}");
+    let ranking = load("classement.txt");
+    // Chaque paire des cinq niveaux.
+    assert_eq!(ranking.len(), 10, "{ranking:?}");
+    assert_eq!(ranking.values().sum::<u64>(), 1000);
 }
 
 fn result_line(
