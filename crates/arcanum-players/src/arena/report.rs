@@ -2,6 +2,7 @@
 
 use serde::Serialize;
 
+use super::metrics::TeamCityFights;
 use super::{ArenaConfig, SeatSpec, SlowDecision, hero_name, scenario_name};
 
 /// Les décisions lentes citées par le résumé, les pires d'abord ; le rapport JSON les a toutes.
@@ -44,6 +45,8 @@ pub struct SeatResult {
     pub idle_adventure_turns: u32,
     /// Issue #333 : cités dont il est devenu le Seigneur.
     pub cities_conquered: u32,
+    /// Spec #402 : ses combats d'un assaut coopératif contre des défenseurs de la cité.
+    pub team_city_fights: TeamCityFights,
     /// Issue #371 : la plus longue attente d'un de ses tours, et l'attente de chacun.
     pub max_turn_wait_us: u64,
     #[serde(skip)]

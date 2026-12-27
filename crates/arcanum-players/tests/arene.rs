@@ -1553,11 +1553,11 @@ fn merge_groups_results_by_series_and_player() {
     };
     assert_eq!(
         row("duel", "hard"),
-        "| duel | hard | 2 | 100 % ± 0 | 35.0 ± 5.0 | 35.0 ± 5.0 | 50 % |"
+        "| duel | hard | 2 | 100 % ± 0 | 35.0 ± 5.0 | 35.0 ± 5.0 | 50 % | — | — | — |"
     );
     assert_eq!(
         row("duel", "normal"),
-        "| duel | normal | 2 | 0 % ± 0 | 15.0 ± 5.0 | 15.0 ± 5.0 | 50 % |"
+        "| duel | normal | 2 | 0 % ± 0 | 15.0 ± 5.0 | 15.0 ± 5.0 | 50 % | — | — | — |"
     );
     assert!(text.contains("duel: 2 of 4 games"), "{text}");
     assert!(text.contains("lost: 0 of 3 games"), "{text}");
@@ -1615,6 +1615,40 @@ fn merge_counts_games_not_seats() {
         text.contains("| s | hard | 4 | 50 % ± 25 | 25.0 ± 0.0 | 25.0 ± 0.0 | 100 % |"),
         "{text}"
     );
+}
+
+// Spec #402, C14 : le bilan additionne les combats de cité à deux de tous les sièges d'un joueur ; une
+// ligne d'une version qui ne les compte pas encore est laissée de côté.
+#[test]
+fn city_fights_are_counted() {
+    let line = |seed, fights: Option<[[u32; 3]; 2]>| {
+        let line = result_line(
+            "blitz-cooperation",
+            ["hard", "hard"],
+            seed,
+            [false, false],
+            [20, 30],
+            [0, 0],
+        );
+        let mut line: serde_json::Value = serde_json::from_str(&line).expect("JSON");
+        for (seat, [started, fruitless, wounds]) in fights.into_iter().flatten().enumerate() {
+            line["seats"][seat]["team_city_fights"] = serde_json::json!({
+                "started": started, "fruitless": fruitless, "wounds": wounds,
+            });
+        }
+        line.to_string()
+    };
+    let lines = [
+        line(1, Some([[2, 1, 5], [1, 0, 0]])),
+        line(2, Some([[1, 0, 1], [0, 0, 0]])),
+        line(3, None),
+    ];
+    let text = merge::merge(&lines, &[]);
+    assert!(
+        text.contains("| Team city fights | None defeated | Wounds per fight |"),
+        "{text}"
+    );
+    assert!(text.contains(" | 0 % | 4 | 25 % | 1.5 |"), "{text}");
 }
 
 // Issue #371 : deux réglages différents ne se confondent pas, même de même nom de fichier, ni avec

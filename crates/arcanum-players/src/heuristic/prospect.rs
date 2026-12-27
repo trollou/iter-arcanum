@@ -83,6 +83,7 @@ pub(super) fn prospect_with(view: &PlayerView, params: &AiParams, memo: &PlanMem
         reward: 0.0,
         wound: params.note.expected_wound.abs(),
         armor: f64::from(view.armor),
+        knockout: f64::INFINITY,
     };
     let site = combat_site(view, combat);
     let spoils = spoils(view, params, combat, site);
@@ -311,6 +312,7 @@ mod tests {
             reward: 0.0,
             wound: 1.0,
             armor: 2.0,
+            knockout: f64::INFINITY,
         };
         let memo = PlanMemo::default();
         let best = |each| {

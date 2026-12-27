@@ -430,6 +430,12 @@ pub(super) fn share_outcome(
         .reduce(f64::max)
 }
 
+/// L'issue de sa part de l'assaut coopératif en cours, avec la main réelle une fois payée l'entrée ; `None`
+/// sans part, ou si la main ne permet pas d'entrer.
+pub fn own_share_outcome(_view: &PlayerView, _params: &AiParams) -> Option<f64> {
+    None
+}
+
 fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len().max(1) as f64
 }

@@ -12,7 +12,7 @@ mod prospect;
 mod rules;
 
 pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook};
-pub use goals::threshold_outcome;
+pub use goals::{own_share_outcome, threshold_outcome};
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
 pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,

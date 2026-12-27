@@ -335,6 +335,7 @@ mod tests {
             reward: 10.0,
             wound: 2.0,
             armor: 3.0,
+            knockout: f64::INFINITY,
         };
         let (mut feasible, mut rejected) = (0, 0);
         for _ in 0..300 {

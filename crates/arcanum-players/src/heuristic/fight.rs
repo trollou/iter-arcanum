@@ -88,6 +88,8 @@ pub struct Stakes {
     pub wound: f64,
     /// L'armure du héros.
     pub armor: f64,
+    /// Les Blessures en main qui l'assomment : il défausse alors sa main (MKUE p. 9, 5.c).
+    pub knockout: f64,
 }
 
 /// L'issue estimée : la probabilité de victoire, les Blessures attendues du héros et la valeur
@@ -748,6 +750,7 @@ impl Fight {
             reward: self.reward,
             wound: params.note.expected_wound.abs(),
             armor: f64::from(view.armor),
+            knockout: f64::INFINITY,
         }
     }
 }
