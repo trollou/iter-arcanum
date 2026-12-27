@@ -68,6 +68,11 @@ fn one(line: &str) -> Result<Series, String> {
         .and_then(|(first, last)| Some((first.parse::<u64>().ok()?, last.parse::<u64>().ok()?)))
         .filter(|(first, last)| first <= last && last - first < MAX_GAMES)
         .ok_or_else(|| format!("seeds must be first..last: {seeds}"))?;
+    if last >= TUNING_SEEDS {
+        return Err(format!(
+            "seeds from {TUNING_SEEDS} are kept for tuning: {seeds}"
+        ));
+    }
     let seconds_per_game = match seconds {
         None => 1,
         Some(text) => text

@@ -47,7 +47,10 @@ pub enum PlanError {
 impl TuningPlan {
     /// Lit et valide un plan écrit en RON.
     pub fn from_ron(text: &str) -> Result<TuningPlan, PlanError> {
-        ron::from_str(text).map_err(|error| PlanError::Ron(error.to_string()))
+        let plan: TuningPlan =
+            ron::from_str(text).map_err(|error| PlanError::Ron(error.to_string()))?;
+        plan.validate()?;
+        Ok(plan)
     }
 
     pub fn load(path: &Path) -> Result<TuningPlan, PlanError> {
@@ -66,5 +69,40 @@ impl TuningPlan {
         }
         .with_weights(&self.start)
         .map_err(PlanError::Params)
+    }
+
+    /// Les paramètres `base` dont chaque poids réglé est multiplié par l'exponentielle de son écart : il
+    /// garde son signe, et une part reste entre 0 et 1 (C4).
+    pub(super) fn moved(&self, base: &AiParams, drift: &[f64]) -> AiParams {
+        let mut params = base.clone();
+        for (name, x) in self.weights.iter().zip(drift) {
+            if let Some(weight) = params.weight_mut(name) {
+                *weight *= x.exp();
+                if matches!(name.as_str(), "goals.runner_up" | "goals.deck_share") {
+                    *weight = weight.min(1.0);
+                }
+            }
+        }
+        params
+    }
+
+    fn validate(&self) -> Result<(), PlanError> {
+        for (name, value) in [("spread", self.spread), ("step", self.step)] {
+            if !(value.is_finite() && value > 0.0) {
+                return Err(PlanError::NotPositive(name, value));
+            }
+        }
+        let mut base = self.base()?;
+        for name in &self.weights {
+            if name == "note.score" {
+                return Err(PlanError::Unit);
+            }
+            match base.weight_mut(name) {
+                None => return Err(PlanError::Params(AiParamsError::Unknown(name.clone()))),
+                Some(weight) if *weight == 0.0 => return Err(PlanError::Zero(name.clone())),
+                Some(_) => {}
+            }
+        }
+        Ok(())
     }
 }
