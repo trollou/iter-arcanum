@@ -26,6 +26,7 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 - `docs/reference/bac-a-sable.md` : coordonnées `(q, r)` des cases et `(i, j)` des emplacements du bac à sable, avec terrain et site. **La lire au lieu de recalculer** depuis `tiles.ron` (page générée et vérifiée par un test).
 - `docs/issues.md` : planifier (milestones, Epics, champs Priority, Effort et Rank), ouvrir, classer (type, labels), traiter et fermer une issue, et lier une spec à son issue. **À lire au début d'un fil d'issue ou de spec.** Une issue `réservé` n'est pas traitée par Claude.
 - `docs/verification-manuelle.md` : vérifier l'UI à l'œil sous Linux sans écran avec `scripts/verif-manuelle.sh` (Xvfb, clics, captures), au besoin depuis une partie préparée (`charger <nom>` : combat, Blessures…).
+- `docs/reference/parties/` : trois parties gagnées en Conquête en solitaire, à comparer aux ordinateurs (#387).
 - `docs/jouer-en-ligne-de-commande.md` : jouer une partie, ou reprendre une sauvegarde, sans écran avec `play` (crate `arcanum-cli`).
 - `docs/pieges-techniques.md` : pièges connus (fil cloud, Xvfb, egui, dépendances), à lire quand un outil se comporte bizarrement.
 - `docs/decisions/pistes-ecartees.md` : idées étudiées puis écartées (iced, graphify, FLUX…), à ne pas reproposer sans fait nouveau.
