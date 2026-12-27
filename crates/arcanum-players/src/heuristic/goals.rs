@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use arcanum_core::{
     BasicColor, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex,
-    Offer, PlayerView, Site, TilePosition, Unit, provoked, recruit_place,
+    Offer, Placement, PlayerView, Site, TilePosition, Unit, placement, provoked, recruit_place,
 };
 
 use super::estimate::round_influence;
@@ -540,18 +540,20 @@ impl Garrison {
     }
 }
 
-/// Explorer : le coût de la case la plus proche d'où explorer un emplacement libre du plateau de jeu
-/// du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
+/// Explorer : le coût de la case la plus proche d'où poser la prochaine tuile (voisine d'une case d'un
+/// emplacement permis, MKUE p. 7, 5.a et 5.e ; issue #412), tant que la pioche de tuiles a des tuiles.
 pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Option<u32> {
     if view.tile_deck.countryside + view.tile_deck.core == 0 {
         return None;
     }
-    let shape = view.scenario.map(|scenario| scenario.shape());
+    let shape = view.scenario?.shape();
     let unexplored: HashSet<Hex> = view
         .map
         .free_neighbor_positions()
         .into_iter()
-        .filter(|&position| shape.is_none_or(|shape| shape.allows(position)))
+        .filter(|&position| {
+            placement(&view.map, shape, position, view.next_tile) == Placement::Allowed
+        })
         .flat_map(TilePosition::hexes)
         .collect();
     cheapest(travel, |hex| {

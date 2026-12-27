@@ -192,7 +192,7 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
 | `combat` : ennemis errants visibles (MKUE p. 7, 4.c) | voisine de leur case | `max(0, issue du combat)` avec la main type |
 | `combat` : défenseurs visibles ou cachés d'une forteresse ou d'une tour de mage (MKUE p. 8, 1) | voisine du site | idem, avec la récompense du site (`site_rewards`) |
 | `combat` : site d'aventure non conquis | le site | idem ; des ruines face cachée ne disent pas leurs ennemis et ne comptent pas |
-| `exploration` | d'où explorer un emplacement libre du plateau de jeu, s'il reste des tuiles | 1 |
+| `exploration` | d'où explorer un emplacement où la prochaine tuile peut être posée (MKUE p. 7, 5.a et 5.e, et p. 14 ; issue #412), s'il reste des tuiles dans la pioche | 1 |
 | `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité moins celle de l'unité renvoyée faute de jeton de commandement libre, × `min(1, influence estimée / coût)` |
 
 - **Proximité** : `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_ending_in` : ni
