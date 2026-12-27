@@ -150,9 +150,12 @@ fn debug<T: Debug>(value: &T) -> String {
 
 fn fight(combat: &Combat) -> Vec<String> {
     let mut lines = vec![format!(
-        "COMBAT {} {}",
+        "COMBAT {}{}",
         compact(&combat.phase),
-        combat.in_progress.as_ref().map(compact).unwrap_or_default()
+        combat
+            .in_progress
+            .as_ref()
+            .map_or(String::new(), |points| format!(" {}", compact(points)))
     )];
     for foe in &combat.enemies {
         let mut line = format!("  {}", enemy(&foe.token));
@@ -372,6 +375,8 @@ mod tests {
             actions(&all, "move MARCH", 9),
             vec!["ACTIONS", "  March side Move"]
         );
+        let twice = texts(&["March side Move", "March side Move"]);
+        assert_eq!(actions(&twice, "", 9), vec!["ACTIONS", "  March side Move"]);
         assert_eq!(actions(&all, "fly", 9), vec!["ACTIONS", "  none"]);
     }
 }

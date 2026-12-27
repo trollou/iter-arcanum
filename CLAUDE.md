@@ -26,6 +26,7 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 - `docs/reference/bac-a-sable.md` : coordonnées `(q, r)` des cases et `(i, j)` des emplacements du bac à sable, avec terrain et site. **La lire au lieu de recalculer** depuis `tiles.ron` (page générée et vérifiée par un test).
 - `docs/issues.md` : planifier (milestones, Epics, champs Priority, Effort et Rank), ouvrir, classer (type, labels), traiter et fermer une issue, et lier une spec à son issue. **À lire au début d'un fil d'issue ou de spec.** Une issue `réservé` n'est pas traitée par Claude.
 - `docs/verification-manuelle.md` : vérifier l'UI à l'œil sous Linux sans écran avec `scripts/verif-manuelle.sh` (Xvfb, clics, captures), au besoin depuis une partie préparée (`charger <nom>` : combat, Blessures…).
+- `docs/jouer-en-ligne-de-commande.md` : jouer une partie, ou reprendre une sauvegarde, sans écran avec `play` (crate `arcanum-cli`).
 - `docs/pieges-techniques.md` : pièges connus (fil cloud, Xvfb, egui, dépendances), à lire quand un outil se comporte bizarrement.
 - `docs/decisions/pistes-ecartees.md` : idées étudiées puis écartées (iced, graphify, FLUX…), à ne pas reproposer sans fait nouveau.
 - `docs/qualite/README.md` : rapport de qualité du code (`scripts/qualite.sh`) pour le bilan de fin de spec, et sa référence.
@@ -69,6 +70,7 @@ iter-arcanum/
 │   ├── arcanum-i18n/        # libellés par langue
 │   ├── arcanum-audio/       # son : directeur pur, banque de sons, lecteur Kira ou muet (spec 081)
 │   ├── arcanum-players/     # joueurs automatiques (plus tard)
+│   ├── arcanum-cli/         # outil de développement : jouer en ligne de commande (issue #422)
 │   └── arcanum-ui/          # client eframe/egui : affichage et saisie uniquement
 ├── assets/i18n/        # un JSON par langue : fr.json (référence), en.json…
 ├── assets/sounds/      # musiques, ambiances, effets en Ogg Vorbis ; licence de chaque fichier dans LICENSES.md
@@ -86,7 +88,7 @@ iter-arcanum/
 └── .claude/skills/     # procédures que Claude charge à la demande : relecture (relire une PR avant sa fusion)
 ```
 
-- Dépendances : `arcanum-ui` → `arcanum-persistance`, `arcanum-i18n`, `arcanum-audio`, `arcanum-players` → `arcanum-core`. Jamais l'inverse ; `arcanum-core` ne dépend de rien du projet.
+- Dépendances : `arcanum-ui` → `arcanum-persistance`, `arcanum-i18n`, `arcanum-audio`, `arcanum-players` → `arcanum-core`. Jamais l'inverse ; `arcanum-core` ne dépend de rien du projet. `arcanum-cli` (outil) dépend d'`arcanum-persistance`, `arcanum-players` et `arcanum-core` ; rien n'en dépend.
 - **Son** : `arcanum-audio` écoute la partie (événements filtrés pour le joueur) et ne la change jamais ; seul `main.rs` ouvre la carte son. Voir `docs/decisions/0010-audio.md`.
 - **Event sourcing léger** : l'état ne change que par des événements historisés, produits par le moteur à partir d'actions validées. Voir `docs/decisions/0001-event-sourcing.md`.
 - **Joueurs enfichables** : humain, règles, heuristique, MCTS ou LLM passent tous par le trait `Player` (vue filtrée + actions légales → choix). Voir `docs/decisions/0002-interface-joueurs.md`.

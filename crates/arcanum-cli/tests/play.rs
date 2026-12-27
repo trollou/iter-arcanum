@@ -7,8 +7,8 @@ use std::process::Command;
 use arcanum_cli::game::{Clock, Outcome, PlayError, run};
 use arcanum_cli::text::action_text;
 use arcanum_core::{
-    Action, AiLevel, AiSeat, GameConfig, GameRunner, Hero, PlayerId, PlayerView, Scenario,
-    ScenarioId, StepOutcome, legal_actions, view,
+    Action, AiLevel, AiSeat, Event, GameConfig, GameRunner, Hero, PlayerId, PlayerView, Scenario,
+    ScenarioId, Seat, StepOutcome, legal_actions, view,
 };
 use arcanum_persistance::{GameId, SaveGame, load};
 use arcanum_players::ai_player;
@@ -146,6 +146,19 @@ fn games_with_other_players_are_refused() {
 }
 
 #[test]
+fn a_game_played_by_the_computer_alone_is_refused() {
+    let dir = TempDir::new().unwrap();
+    let file = prepared(&dir, "forteresse");
+    let mut game = load(&file).unwrap();
+    if let Event::GameStarted { config } = &mut game.events[0].event {
+        let level = AiLevel::Normal;
+        config.seats = vec![Seat::Ai(AiSeat { level, seed: 1 })];
+    }
+    fs::write(&file, serde_json::to_string(&game).unwrap()).unwrap();
+    assert_eq!(play(&file, &[]).0, Err(PlayError::NotSolo));
+}
+
+#[test]
 fn an_unreadable_file_is_an_error() {
     let dir = TempDir::new().unwrap();
     let (result, _) = play(&dir.path().join("absent.json"), &[]);
@@ -182,7 +195,36 @@ fn an_unclear_command_stops_the_run_and_keeps_what_was_played() {
     assert!(out.contains("no action"), "{out}");
 }
 
-/// Les décisions de `runner` où deux choix différents ont le même texte.
+#[test]
+fn an_end_of_turn_is_never_chosen_for_the_player() {
+    // Le tour fini ne se reprend pas : `end` cite les défausses, même celles que le regroupement
+    // écarte de la liste courte.
+    let dir = TempDir::new().unwrap();
+    let file = prepared(&dir, "forteresse");
+    let (result, out) = play(&file, &["end"]);
+    assert_eq!(result, Ok(Outcome::Refused));
+    let refused = out
+        .lines()
+        .find(|line| line.starts_with("REFUSED"))
+        .unwrap();
+    assert!(refused.contains("end[March] | "), "{refused}");
+    assert!(refused.ends_with("| …"), "{refused}");
+    assert_eq!(refused.matches(" | ").count(), 12, "{refused}");
+}
+
+#[test]
+fn a_die_color_is_never_chosen_for_the_player() {
+    // Tirage du mana renforcé : la règle des dés posés, faite pour les ordinateurs, n'en garderait
+    // qu'un choix (spec #300, D5).
+    let dir = TempDir::new().unwrap();
+    let file = dir.path().join("game.json");
+    setup(&file, &["new", "Tovak", "4", "EarlyBird"]);
+    let (result, out) = play(&file, &["ManaDraw strong"]);
+    assert_eq!(result, Ok(Outcome::Refused), "{out}");
+    assert!(out.contains("set_dice=[color=Red die=0]"), "{out}");
+}
+
+/// Les textes communs à deux choix différents.
 fn same_texts(view: &PlayerView, legal: &[Action]) -> Vec<String> {
     let groups = group_actions_with(view, legal, &GroupingRules::EXACT);
     let mut texts: Vec<String> = groups
@@ -284,7 +326,12 @@ fn a_run_shows_events_situation_and_actions() {
     let file = dir.path().join("game.json");
     setup(&file, &["new", "Tovak", "5"]);
     let (_, out) = play(&file, &["EarlyBird"]);
-    assert!(out.contains("> ChooseTactic(EarlyBird)"), "{out}");
+    // La mise en place, elle, ne se raconte pas de nouveau.
+    assert!(
+        out.starts_with("> ChooseTactic(EarlyBird)\n  . TacticChosen"),
+        "{out}"
+    );
+    assert!(!out.contains("GameStarted"), "{out}");
     assert!(out.contains("TacticChosen"), "{out}");
     assert!(out.contains("R1 T1 Day"), "{out}");
     assert!(out.contains("HAND "), "{out}");
@@ -339,7 +386,9 @@ fn a_finished_game_shows_its_score() {
         last.contains(&format!("GAME OVER score {}", score.total())),
         "{last}"
     );
-    assert_eq!(play(&file, &["end[March]"]).0, Ok(Outcome::Refused));
+    let (result, out) = play(&file, &["end[March]"]);
+    assert_eq!(result, Ok(Outcome::Refused));
+    assert!(!out.contains("ACTIONS"), "{out}");
 }
 
 // P7
