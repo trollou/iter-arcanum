@@ -8,7 +8,7 @@ use arcanum_core::{
     TimeOfDay, UnitCard,
 };
 
-use super::goals::share_outcome;
+use super::goals::{own_share_outcome, share_outcome};
 use super::note::{ChoiceMemo, card_value};
 use super::params::AiParams;
 
@@ -37,7 +37,7 @@ pub fn rule(view: &PlayerView, legal: &[Action], params: &AiParams) -> Ruling {
         answer_assault(view, legal, params),
         attend_duel(view, legal, params),
         propose_assault(view, legal, params, &mut forbidden),
-        give_up_assault(view, legal, &mut forbidden),
+        give_up_assault(view, legal, params, &mut forbidden),
         cap_moves(view, legal, &mut forbidden),
         ready_twin(view, legal, &mut forbidden),
         discard_for_rival(legal, params),
@@ -254,12 +254,25 @@ fn sparing_power(view: &PlayerView, legal: &[Action]) -> Option<usize> {
         })
 }
 
-/// Répondre à une invitation : accepter avec assez de cartes non-Blessure en main.
+/// Spec #402 : sa part de l'assaut coopératif en cours se gagne avec la main réelle, une fois payée
+/// l'entrée.
+fn share_is_winnable(view: &PlayerView, params: &AiParams) -> bool {
+    own_share_outcome(view, params).is_some_and(|value| value > 0.0)
+}
+
+/// Répondre à une invitation : accepter si sa part se gagne.
 fn answer_assault(view: &PlayerView, legal: &[Action], params: &AiParams) -> Option<usize> {
-    let accept = non_wounds(&view.hand) >= params.rules.assault_min_hand;
-    legal
-        .iter()
-        .position(|action| *action == Action::AnswerCooperativeAssault { accept })
+    let answer = |accept| {
+        legal
+            .iter()
+            .position(|action| *action == Action::AnswerCooperativeAssault { accept })
+    };
+    let refuse = answer(false)?;
+    if share_is_winnable(view, params) {
+        answer(true)
+    } else {
+        Some(refuse)
+    }
 }
 
 /// Défense d'un combat entre joueurs : complète avec peu de cartes, sinon partielle.
@@ -423,19 +436,20 @@ fn spend_rival_unit(legal: &[Action]) -> Option<usize> {
     extreme(units, false)
 }
 
-/// Renoncer à l'assaut : seulement sans carte non-Blessure en main.
+/// Renoncer à l'assaut avant d'entrer : quand sa part est perdue d'avance (spec #402, D2), écarté sinon.
 fn give_up_assault(
     view: &PlayerView,
     legal: &[Action],
+    params: &AiParams,
     forbidden: &mut Vec<usize>,
 ) -> Option<usize> {
     let index = legal
         .iter()
         .position(|action| *action == Action::GiveUpCooperativeAssault)?;
-    if non_wounds(&view.hand) == 0 {
-        Some(index)
-    } else {
+    if share_is_winnable(view, params) {
         forbidden.push(index);
         None
+    } else {
+        Some(index)
     }
 }

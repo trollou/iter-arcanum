@@ -39,7 +39,7 @@ pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> 
 pub(super) struct ChoiceMemo {
     pub(super) travel: TravelMemo,
     pub(super) outlooks: OutlookMemo,
-    plans: PlanMemo,
+    pub(super) plans: PlanMemo,
 }
 
 /// Les trajets déjà calculés pendant un choix (avenant 1) : sans frontière, le plateau ne change

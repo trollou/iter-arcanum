@@ -2573,6 +2573,14 @@ fn drawn_share_replaces_the_average() {
     let state = dealt(veteran(accepted_two(), LEA), LEA, &hand, &rages(5));
     assert_eq!(names(&state, LEA), [Freezers, IceMages]);
     assert_eq!(decided(&state, LEA), Action::GiveUpCooperativeAssault);
+    // Sept Rages gagnent en moyenne une part de deux défenseurs, pas celle-ci.
+    let hand = [rages(7), marches(1)].concat();
+    let mut seen = view(&dealt(state, LEA, &hand, &rages(5)), LEA);
+    let drawn = own_share_outcome(&seen, &normal()).expect("l'entrée est payée");
+    let assault = seen.cooperative_assault.as_mut().expect("assaut accepté");
+    assault.shares.iter_mut().for_each(|s| s.enemies.clear());
+    let average = own_share_outcome(&seen, &normal()).expect("l'entrée est payée");
+    assert!(drawn < 0.0 && average > 0.0, "{drawn} {average}");
 }
 
 // C8 (spec #402) — Sa part est gagnable : renoncer est écarté, il entre et vainc les Mages de feu.
@@ -2680,6 +2688,21 @@ fn knocked_out_hero_does_not_attack() {
         };
         assert_eq!((victory(6.0), victory(5.0)), (1.0, 0.0), "{color:?}");
     }
+    // Toxique met autant de Blessures dans la défausse : elles n'assomment pas (quatre en main).
+    let poison = able_foe(3.0, 8.0, arcanum_core::EnemyAbility::Poison);
+    let stakes = Stakes {
+        reward: 10.0,
+        knockout: 5.0,
+        ..STAKES
+    };
+    let rules = FightRules::at(Some(Site::City(BasicColor::Blue)), view.time_of_day);
+    let hit = outlook(
+        &Resources::real(&view),
+        &[(1.0, vec![poison])],
+        rules,
+        &stakes,
+    );
+    assert_eq!((hit.victory, hit.wounds), (1.0, 8.0));
 }
 
 // C11 (spec #402) — La limite est celle du niveau du héros : cinq au niveau 1, six à partir du 5.
@@ -2698,7 +2721,7 @@ fn knockout_follows_the_level() {
 }
 
 // C11 (spec #402) — MKUE p. 9, 5.c : la suite d'un combat engagé compte les Blessures déjà prises ;
-// l'attaque avant les dégâts reste permise, et la Blessure d'un Toxique dans la défausse ne compte pas.
+// l'attaque avant les dégâts reste permise.
 #[test]
 fn knockout_counts_the_wounds_of_the_fight() {
     use arcanum_core::CombatPhase::{AssignDamage, Block, RangedAndSiege};

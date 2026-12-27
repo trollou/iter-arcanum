@@ -61,12 +61,71 @@ pub struct TeamCityFights {
     pub wounds: u32,
 }
 
-/// Les combats de cité de `player` dans des assauts coopératifs.
+/// Les combats de cité de `player` dans des assauts coopératifs, renoncer n'en étant pas un.
 pub(super) fn team_city_fights<'a>(
-    _events: impl Iterator<Item = &'a Event>,
-    _player: PlayerId,
+    events: impl Iterator<Item = &'a Event>,
+    player: PlayerId,
 ) -> TeamCityFights {
-    TeamCityFights::default()
+    let mut fights = TeamCityFights::default();
+    // La cité de la dernière proposition, et l'assaut qui en est né tant qu'il dure.
+    let mut proposed = None;
+    let mut assailed = None;
+    // Les défenseurs du combat en cours, et s'il en a vaincu un.
+    let mut current: Option<(Vec<EnemyToken>, bool)> = None;
+    for event in events {
+        match event {
+            Event::CooperativeAssaultProposed { city, .. } => proposed = Some(*city),
+            Event::CooperativeAssaultStarted { .. } => assailed = proposed,
+            Event::CooperativeAssaultCombatsEnded => assailed = None,
+            Event::CombatStarted { player: p, enemies } if *p == player => {
+                let defenders: Vec<EnemyToken> = enemies
+                    .iter()
+                    .filter(|(hex, _)| Some(*hex) == assailed)
+                    .map(|&(_, token)| token)
+                    .collect();
+                if !defenders.is_empty() {
+                    fights.started += 1;
+                    current = Some((defenders, false));
+                }
+            }
+            Event::CombatEnded { player: p } if *p == player => {
+                fights.fruitless += u32::from(current.take().is_some_and(|(_, won)| !won));
+            }
+            _ => {
+                if let Some((defenders, won)) = &mut current {
+                    *won |= defeated_by(event, player)
+                        .iter()
+                        .any(|token| defenders.contains(token));
+                    fights.wounds += wounds_of(event, player);
+                }
+            }
+        }
+    }
+    fights
+}
+
+/// Les ennemis que `player` vainc par cet événement.
+fn defeated_by(event: &Event, player: PlayerId) -> &[EnemyToken] {
+    match event {
+        Event::EnemiesDefeated {
+            player: p, enemies, ..
+        } if *p == player => enemies,
+        Event::EnemyDestroyed { player: p, enemy } if *p == player => std::slice::from_ref(enemy),
+        _ => &[],
+    }
+}
+
+/// Les Blessures que `player` et ses unités prennent par cet événement.
+fn wounds_of(event: &Event, player: PlayerId) -> u32 {
+    let (p, wounds) = match event {
+        Event::WoundsTaken { player, wounds, .. }
+        | Event::PoisonWoundsDiscarded { player, wounds, .. } => (player, count(wounds.iter())),
+        Event::WoundFromCard { player, .. } => (player, 1),
+        Event::DamageAssignedToUnit { player, wounds, .. }
+        | Event::UnitWounded { player, wounds, .. } => (player, u32::from(*wounds)),
+        _ => return 0,
+    };
+    if *p == player { wounds } else { 0 }
 }
 
 /// Un tour en cours de lecture.
@@ -288,6 +347,9 @@ mod tests {
             wounded(ME, 1),
             ended(ME),
             start(ME, &[(CITY, 2), (AT, 3)]),
+            // Ce qui arrive à un autre ne compte pas.
+            wounded(OTHER, 1),
+            ended(OTHER),
             defeated(ME, 3),
             wounded(ME, 2),
             Event::PoisonWoundsDiscarded {

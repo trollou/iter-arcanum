@@ -19,13 +19,14 @@ pub fn prospect(view: &PlayerView, params: &AiParams) -> Option<f64> {
     prospect_with(view, params, &PlanMemo::default())
 }
 
-/// Des plans, et ce dont ils dépendent : les ennemis, les sorts qui leur sont ouverts, la récompense et
-/// l'armure du héros.
+/// Des plans, et ce dont ils dépendent : les ennemis, les sorts qui leur sont ouverts, la récompense,
+/// l'armure du héros et les Blessures qui l'assomment.
 struct Planned {
     foes: Vec<Foe>,
     options: Vec<Vec<Fate>>,
     spoils: Spoils,
     armor: f64,
+    knockout: f64,
     plans: Rc<Vec<AssaultPlan>>,
 }
 
@@ -47,6 +48,7 @@ impl PlanMemo {
                 && one.options == options
                 && one.spoils == spoils
                 && one.armor == stakes.armor
+                && one.knockout == stakes.knockout
         };
         if let Some(same) = known.iter().find(same) {
             return Rc::clone(&same.plans);
@@ -58,6 +60,7 @@ impl PlanMemo {
             options: options.to_vec(),
             spoils,
             armor: stakes.armor,
+            knockout: stakes.knockout,
             plans: Rc::clone(&plans),
         });
         plans
@@ -83,7 +86,7 @@ pub(super) fn prospect_with(view: &PlayerView, params: &AiParams, memo: &PlanMem
         reward: 0.0,
         wound: params.note.expected_wound.abs(),
         armor: f64::from(view.armor),
-        knockout: f64::INFINITY,
+        knockout: (view.hand_limit as f64 - f64::from(combat.wounds_to_hand)).max(0.0),
     };
     let site = combat_site(view, combat);
     let spoils = spoils(view, params, combat, site);
@@ -323,5 +326,32 @@ mod tests {
                 .value
         };
         assert_eq!((best(5.0), best(10.0)), (7.0, 12.0));
+    }
+
+    // Spec #402, C11 — Les Blessures déjà prises changent d'une suite à l'autre pendant un choix : les plans
+    // gardés pour un héros encore loin d'être assommé ne valent pas pour l'autre.
+    #[test]
+    fn kept_plans_depend_on_the_knockout() {
+        let foe = Foe {
+            armor: 3.0,
+            attack: 4.0,
+            element: Element::Physical,
+            abilities: Vec::new(),
+            resistances: Vec::new(),
+            fame: 5.0,
+        };
+        let memo = PlanMemo::default();
+        let plans = |knockout| {
+            let stakes = Stakes {
+                reward: 0.0,
+                wound: 1.0,
+                armor: 2.0,
+                knockout,
+            };
+            let fates = [vec![Fate::Defeated]];
+            let foes = std::slice::from_ref(&foe);
+            memo.plans(foes, &fates, Spoils::default(), &stakes).len()
+        };
+        assert_eq!((plans(3.0), plans(2.0)), (1, 0));
     }
 }

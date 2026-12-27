@@ -601,17 +601,22 @@ impl Foe {
         }
     }
 
-    /// Les Blessures du héros s'il n'est pas paré : son attaque, double si Brutal, par tranche
-    /// d'armure ; Toxique, chacune compte double (MKUE p. 9, *Assign Damage* ; p. 24).
-    pub(super) fn wounds(&self, armor: f64) -> f64 {
+    /// Les Blessures que le héros prend en main s'il n'est pas paré : son attaque, double si Brutal, par
+    /// tranche d'armure (MKUE p. 9, *Assign Damage* ; p. 24). Elles seules l'assomment (5.c).
+    pub(super) fn wounds_to_hand(&self, armor: f64) -> f64 {
         let brutal = if self.has(EnemyAbility::Brutal) {
             2.0
         } else {
             1.0
         };
-        let wounds = (brutal * self.attack / armor.max(1.0) - EPSILON)
+        (brutal * self.attack / armor.max(1.0) - EPSILON)
             .ceil()
-            .max(0.0);
+            .max(0.0)
+    }
+
+    /// Toutes ses Blessures : Toxique en met autant dans la défausse.
+    pub(super) fn wounds(&self, armor: f64) -> f64 {
+        let wounds = self.wounds_to_hand(armor);
         if self.has(EnemyAbility::Poison) {
             2.0 * wounds
         } else {
@@ -750,7 +755,7 @@ impl Fight {
             reward: self.reward,
             wound: params.note.expected_wound.abs(),
             armor: f64::from(view.armor),
-            knockout: f64::INFINITY,
+            knockout: view.hand_limit as f64,
         }
     }
 }
@@ -788,15 +793,17 @@ type Encounters = Rc<Vec<(f64, Encounter)>>;
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut.
-    encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
+    /// Avec l'armure du héros et les Blessures qui l'assomment (leurs bits), dont dépendent les plans
+    /// d'assaut.
+    encounters: RefCell<HashMap<(FightKey, [u64; 2]), Encounters>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }
 
 impl OutlookMemo {
     fn encounters(&self, view: &PlayerView, fight: &Fight, stakes: &Stakes) -> Encounters {
         let mut known = self.encounters.borrow_mut();
-        let entry = known.entry((fight.key(), stakes.armor.to_bits()));
+        let hero = [stakes.armor, stakes.knockout].map(f64::to_bits);
+        let entry = known.entry((fight.key(), hero));
         Rc::clone(entry.or_insert_with(|| {
             let draws = sampled(draws(view, &fight.known, &fight.hidden));
             Rc::new(encounters(draws, fight.rules, stakes))
