@@ -1,6 +1,6 @@
 # #402 — L'ordinateur n'entre plus dans un assaut perdu d'avance
 
-- Statut : validée (Mathieu, 2026-12-27), implémentée le 2026-12-27 (PR #404) ; A2 manqué de peu, à accepter par Mathieu, les autres critères atteints
+- Statut : validée (Mathieu, 2026-12-27), implémentée le 2026-12-27 (PR #404) ; A2 manqué de peu, accepté (D3), les autres critères atteints
 - Issue : #402 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #358 (poids de campagne), #201 (note, frontières, assaut estimé, assaut coopératif), #197 et #274 (assaut coopératif)
 - Livret : MKUE p. 9 (*Assign Damage Phase*, 5.c), p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*)
@@ -298,4 +298,5 @@ Aucune.
   cité prise au lieu de 17 %. Cas : C13.
 - **D2** (Mathieu, 2026-12-27) — Un ordinateur qui a accepté un assaut y renonce avant d'entrer si les défenseurs tirés sont trop forts pour lui, avec un équipier humain aussi (Q2). Cela
   remplace la règle « l'assaut accepté est mené » de la spec #201 (C77, D15). Cas : C6 à C8.
+- **D3** (Mathieu, 2026-12-27) — A2 est accepté à 2,7 Blessures par combat, pour 2,5 au plus demandés (Résultats).
 - **Spec validée** telle quelle par Mathieu le 2026-12-27.
