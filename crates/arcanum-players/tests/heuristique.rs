@@ -772,6 +772,17 @@ fn fortified_site_without_siege() {
     assert!(siege > melee, "{siege} ≤ {melee}");
 }
 
+// Issue #435 — MKUE p. 7, 4.a : l'assaut commence par une entrée, 3 points sur cette colline. Cinq Rages y
+// passent trois cartes et perdent le combat ; huit gardent de quoi le gagner.
+#[test]
+fn fortified_site_counts_its_entry() {
+    let params = normal();
+    let mut keep = golem_keep();
+    assert_eq!(goal_part_with(&keep, &rages(5), &params), 0.0);
+    keep.hand_limit = 8;
+    assert!(goal_part_with(&keep, &rages(8), &params) > 0.0);
+}
+
 // C42 — D7 : un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses
 // couleurs (définitions − défausses − jetons visibles) : défausser les moins dangereux des marron
 // (Gargouilles et Minotaures) fait baisser la valeur du donjon.
@@ -1502,6 +1513,81 @@ fn recruit_site_attracts() {
     assert_eq!(goal_part_with(&guardsmen, &[wound(1)], &params), 0.0);
     let swordsmen = recruit_view(&[Unit::UtemSwordsmen], &[]);
     assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
+}
+
+/// La part des buts dans la note de fin du tour.
+fn end_goal_part(view: &PlayerView, params: &AiParams) -> f64 {
+    let mut none = params.clone();
+    none.goals.recruitment = 0.0;
+    turn_end_note(view, params) - turn_end_note(view, &none)
+}
+
+/// Le héros au pied du village, `hand` en main, `deck` à piocher, des Gardes (5 d'Influence) à recruter.
+fn before_guardsmen(hand: Vec<CardId>, deck: Vec<CardId>) -> PlayerView {
+    let mut view = recruit_view(&[Unit::UtemGuardsmen], &[]);
+    view.deck_size = deck.len();
+    (view.hand, view.deck_cards) = (hand, deck);
+    view
+}
+
+// Issue #435 — MKUE p. 8, 4.a : une unité se paie en un tour. Deux Marches et des Blessures à piocher
+// n'y suffisent jamais, même si la manche entière réunit 5 points : la graine 60010 gardait Difficile onze
+// tours au même village.
+#[test]
+fn unit_is_paid_with_one_hand_not_with_the_round() {
+    let params = normal();
+    let wounds = |count: u16| (1..=count).map(wound);
+    let mut deck = marches(8).split_off(2);
+    deck.extend(wounds(18));
+    let poor = before_guardsmen(marches(2), deck);
+    assert_eq!(end_goal_part(&poor, &params), 0.0);
+    let rich = before_guardsmen(marches(2), influence_hand().to_vec());
+    assert!(end_goal_part(&rich, &params) > 0.0);
+}
+
+// Issue #435 — Les cartes gardées ne se remplacent pas : une main pleine de cartes sans Influence éloigne
+// l'unité, la même pioche derrière une main vide la rapproche.
+#[test]
+fn cards_kept_in_hand_are_not_drawn_again() {
+    let params = normal();
+    let deck = || (1..=10).map(|n| card(BasicAction::Promise, n)).collect();
+    let mut kept = before_guardsmen(marches(3), deck());
+    kept.hand.extend([wound(1), wound(2)]);
+    let empty = before_guardsmen(Vec::new(), deck());
+    let (kept, empty) = (
+        end_goal_part(&kept, &params),
+        end_goal_part(&empty, &params),
+    );
+    assert!(kept < empty, "{kept} ≥ {empty}");
+}
+
+// Issue #435 — MKUE p. 11, *End of the Turn* : l'Influence du tour disparaît à sa fin ; elle ne rapproche
+// l'unité que pendant le tour.
+#[test]
+fn unspent_influence_only_counts_during_the_turn() {
+    let params = normal();
+    let wounds: Vec<CardId> = (1..=5).map(wound).collect();
+    let mut view = before_guardsmen(wounds.clone(), wounds);
+    assert_eq!(recruit_only(&view, &params), 0.0);
+    view.influence_points = 4;
+    assert!(recruit_only(&view, &params) > 0.0);
+    assert_eq!(end_goal_part(&view, &params), 0.0);
+}
+
+/// La part du recrutement dans la note en cours de tour, main et pioche gardées.
+fn recruit_only(view: &PlayerView, params: &AiParams) -> f64 {
+    let mut none = params.clone();
+    none.goals.recruitment = 0.0;
+    note(view, params) - note(view, &none)
+}
+
+// Issue #435 — Pioche vide, la prochaine main vient de la manche suivante, de toutes les cartes.
+#[test]
+fn empty_deck_hopes_for_the_next_round() {
+    let params = normal();
+    let mut view = before_guardsmen(Vec::new(), Vec::new());
+    view.discard = (1..=5).map(|n| card(BasicAction::Promise, n)).collect();
+    assert!(end_goal_part(&view, &params) > 0.0);
 }
 
 /// La part du seul recrutement dans la note de `view` : les autres buts, qui le masqueraient, à 0.
