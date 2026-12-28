@@ -228,6 +228,28 @@ Après la fusion du code de la spec #402. Graines 70000 et suivantes, jamais vue
 
 Une suite de coups figée d'Expert en duel changerait : le signaler dans la PR.
 
+### Résultats
+
+Poids réglés le 2026-12-27 (30 000 parties, aucune anomalie), sur `main` avec la spec #402 et les issues #408 et #412, avant le correctif #424 des
+assauts de nuit. Mesures du 2026-12-28, graines jamais vues ; « avant » : `main`, sur les mêmes parties.
+
+| Critère | Résultat | Avant | |
+|---|---|---|---|
+| A1, Expert contre Difficile (300) | 69 % ± 3 ; score 60,1 | 60 % ; 54,4 | atteint |
+| A2, Difficile contre Normal (300) | 62 % ± 3 | 62 % (rien n'a changé) | juste au seuil |
+| A3, écarts du classement | Facile à Normal 102, Normal à Difficile **85**, Difficile à Expert 145 | 164, 131, 33 | manqué de 5 points, erreur ± 26 |
+| A4, Expert contre quatre variantes de Normal (200) | 86 % ± 2 | 80 % | atteint |
+| A5, un Expert contre deux Difficile (90) | 47 % ± 5 | 38 % | atteint |
+| A5, Conquête totale à deux (100) | 73 % ± 4, une cité prise 15 % | 62 %, 10 % | atteint |
+| A6, attente d'un tour, 99e centile (quatre parties, cent tours) | 13,9 s | 12,1 s | atteint (15 s) |
+
+Les victoires sont celles du bilan de l'arène, où une victoire partagée compte pour chacun ; comptée pour moitié, A1 vaut 68,5 % et A2 61,5 %.
+
+**Ce que le réglage a trouvé** (douze parties contre Difficile, mêmes graines, en local) : Expert engage plus de combats (3,8 → 6,0 par partie, presque tous
+gagnés), entre plus souvent dans les sites d'aventure (0,6 → 2,2), explore un peu moins (3,4 → 2,4 tuiles) et achète moins d'actions
+avancées. Trois parties relues, dont deux perdues : aucun défaut du moteur exploité. Dans l'une (graine 73010), Expert finit la partie par six tours
+presque sans rien faire, défaut déjà vu chez Difficile.
+
 ## Cas limites et refus
 
 - **L1** — Réglage interrompu (limite de temps de GitHub) : les poids sont écrits à chaque dixième du réglage ; la moyenne se fait avec ce qui existe.
