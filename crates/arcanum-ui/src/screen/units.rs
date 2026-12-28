@@ -142,6 +142,10 @@ fn unit_line(
         .collect();
     UnitLine {
         card: owned.card,
+        info: OfferCardView {
+            lines: Vec::new(),
+            ..super::offers::unit_card(owned.card, catalog)
+        },
         text: catalog.format(
             "units.line",
             &[

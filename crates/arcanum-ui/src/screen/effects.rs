@@ -149,6 +149,7 @@ pub(super) fn idle_effects(
                 face,
                 mark: view.and_then(|view| halved_mark(*effect, view, catalog)),
                 color: mana.map(ManaColor::Basic),
+                second_color: None,
                 command: None,
                 tooltip,
             };
@@ -176,6 +177,7 @@ pub(super) fn idle_effects(
                 // Spec #11 C8, C10 : seul le mana en plus de l'option (Magie pure) ; le titre du bloc
                 // porte la couleur de la carte.
                 color: definition.strong.option_mana(option).map(ManaColor::Basic),
+                second_color: None,
                 command: None,
                 tooltip,
             }
@@ -355,6 +357,7 @@ pub(super) fn unit_effects(
                 )),
                 mark: None,
                 color: printed.mana,
+                second_color: None,
                 command: None,
                 tooltip: catalog.text("units.unsupported"),
             });
@@ -440,6 +443,7 @@ fn option_buttons(
             ),
             mark: mark(effect, !found(false).is_empty()),
             color: printed.mana,
+            second_color: None,
             command: command(&found(false)),
             tooltip: written.unwrap_or_else(|| {
                 with_bonus(
@@ -460,6 +464,7 @@ fn option_buttons(
                 face: effect_face(effect, catalog),
                 mark: mark(effect, true),
                 color: printed.mana,
+                second_color: None,
                 command: command(&led),
                 tooltip: with_bonus(
                     catalog.format(

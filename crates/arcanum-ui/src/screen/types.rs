@@ -660,6 +660,8 @@ pub struct EffectButton {
     pub mark: Option<String>,
     /// Pastille du mana à payer : effet renforcé, option payante, capacité d'unité.
     pub color: Option<ManaColor>,
+    /// Seconde pastille, pour une option qui coûte deux manas (Mages d'Altem, Feu glacé 9).
+    pub second_color: Option<ManaColor>,
     pub command: Option<Command>,
     /// « Jouer : Attaque 2 », puis la raison du grisé s'il y en a une.
     pub tooltip: String,
@@ -1058,6 +1060,8 @@ pub struct UnitsSection {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnitLine {
     pub card: UnitCard,
+    /// La fiche que montre le « i » de la tuile (issue #417).
+    pub info: OfferCardView,
     /// « Paysans · niveau I » (spec 071, C13).
     pub text: String,
     /// L'icône Armure et l'armure de l'unité.
