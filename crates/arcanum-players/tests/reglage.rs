@@ -142,12 +142,12 @@ fn tuning_moves_towards_a_known_optimum() {
 // C4 — Un poids garde son signe, et une part reste entre 0 et 1, si loin que le réglage la pousse.
 #[test]
 fn tuned_weights_stay_valid() {
-    let names = "\"goals.runner_up\", \"goals.deck_share\", \"note.wound_in_hand\", \"note.units\"";
+    let names = "\"goals.runner_up\", \"note.wound_in_hand\", \"note.units\"";
     let plan = plan(names);
-    // Le plus grand `runner_up`, `deck_share` et `units` l'emportent toujours.
+    // Le plus grand `runner_up` et `units` l'emportent toujours.
     let judge = |trials: &[Trial]| {
         let sum = |params: &AiParams| {
-            ["goals.runner_up", "goals.deck_share", "note.units"]
+            ["goals.runner_up", "note.units"]
                 .map(|name| weight(params, name).ln())
                 .iter()
                 .sum::<f64>()

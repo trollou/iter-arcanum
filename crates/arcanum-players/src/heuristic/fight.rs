@@ -430,9 +430,20 @@ impl Resources {
     /// pioche ; pioche vide, de toutes ses cartes (la manche suivante). Un dé de la Source : les
     /// jetons de ce tour auront disparu.
     pub fn typical(view: &PlayerView) -> Resources {
+        Resources::typical_after(view, 0)
+    }
+
+    /// Issue #435 : la main type une fois payés `cost` points de déplacement pour entrer, chaque carte
+    /// en donnant la moyenne.
+    fn typical_after(view: &PlayerView, cost: u32) -> Resources {
         let cards = typical_cards(view);
+        let points: u32 = cards.iter().map(|&card| move_value(card)).sum();
+        let spent = f64::from(cost) * cards.len() as f64 / f64::from(points.max(1));
         let supply = Supply::Typical {
-            count: view.hand_limit.min(cards.len()),
+            count: view
+                .hand_limit
+                .min(cards.len())
+                .saturating_sub(spent.round() as usize),
             mana: 1.0 + f64::from(view.inventory.total()),
         };
         Resources::of(view, &cards, supply, &[])
@@ -526,12 +537,7 @@ fn move_sources(view: &PlayerView, hand: &[DeedCard]) -> Vec<(u32, Spent)> {
             (0..skill.sideways_options())
                 .filter_map(move |option| skill.sideways_value(option, card, None))
         });
-        let plain = if card.is_wound() {
-            0
-        } else {
-            moves(card).max(1)
-        };
-        let points = boosted.map(u32::from).fold(plain, u32::max);
+        let points = boosted.map(u32::from).fold(move_value(card), u32::max);
         (points, Spent::Card(index))
     });
     let units = ready_units(view).map(|(index, card)| {
@@ -563,6 +569,15 @@ fn move_sources(view: &PlayerView, hand: &[DeedCard]) -> Vec<(u32, Spent)> {
         .chain(skills)
         .filter(|&(points, _)| points > 0)
         .collect()
+}
+
+/// Les points de déplacement d'une carte, effet de base ou jouée de côté ; rien pour une Blessure.
+fn move_value(card: DeedCard) -> u32 {
+    if card.is_wound() {
+        0
+    } else {
+        moves(card).max(1)
+    }
 }
 
 /// Les points de déplacement que l'effet de base d'une action donne à elle seule ; 0 si elle demande
@@ -858,6 +873,9 @@ impl HandKey {
 /// Un combat : ennemis connus, couleurs des jetons cachés, règles, récompense (ses bits).
 type FightKey = (Vec<Enemy>, Vec<EnemyColor>, FightRules, u64);
 
+/// L'issue de chaque combat, par points d'entrée payés.
+type EnteredFights = HashMap<(FightKey, u32), f64>;
+
 type Encounters = Rc<Vec<(f64, Encounter)>>;
 
 /// Les issues déjà estimées pendant un choix (A6). Les jetons inconnus n'y changent pas : en
@@ -867,7 +885,7 @@ pub(super) struct OutlookMemo {
     /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut ; sa limite de main aussi, mais
     /// elle ne change pas pendant un choix.
     encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
-    typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
+    typical: RefCell<HashMap<HandKey, EnteredFights>>,
 }
 
 impl OutlookMemo {
@@ -898,21 +916,23 @@ impl OutlookMemo {
         self.value(view, fight, params, &Resources::real(view))
     }
 
-    /// La valeur de chaque combat avec la main type.
+    /// La valeur de chaque combat avec la main type, une fois payés ses points d'entrée.
     pub(super) fn typical(
         &self,
         view: &PlayerView,
-        fights: &[&Fight],
+        fights: &[(&Fight, u32)],
         params: &AiParams,
     ) -> Vec<f64> {
         let mut hands = self.typical.borrow_mut();
         let known = hands.entry(HandKey::of(view)).or_default();
-        let mut resources = None;
+        let mut resources: HashMap<u32, Resources> = HashMap::new();
         fights
             .iter()
-            .map(|fight| {
-                *known.entry(fight.key()).or_insert_with(|| {
-                    let resources = resources.get_or_insert_with(|| Resources::typical(view));
+            .map(|&(fight, entry)| {
+                *known.entry((fight.key(), entry)).or_insert_with(|| {
+                    let resources = resources
+                        .entry(entry)
+                        .or_insert_with(|| Resources::typical_after(view, entry));
                     self.value(view, fight, params, resources)
                 })
             })

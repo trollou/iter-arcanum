@@ -112,7 +112,7 @@ fn invalid_params_are_refused() {
         }),
         Err(AiParamsError::NotFinite(_))
     ));
-    // Avenant 1 : la section `goals`, ses poids finis, `runner_up` et `deck_share` dans [0, 1].
+    // Avenant 1 : la section `goals`, ses poids finis, `runner_up` dans [0, 1].
     for (name, change) in [
         (
             "combat",
@@ -142,7 +142,6 @@ fn invalid_params_are_refused() {
             (|p: &mut AiParams| p.goals.runner_up = 1.5) as fn(&mut AiParams),
         ),
         ("runner_up", |p: &mut AiParams| p.goals.runner_up = -0.1),
-        ("deck_share", |p: &mut AiParams| p.goals.deck_share = 2.0),
     ] {
         assert!(matches!(
             refused(change),
@@ -756,19 +755,20 @@ fn golem_keep() -> PlayerView {
 
 // C41 — D11 (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) : sans siège, l'attraction d'une forteresse
 // suit l'issue de parer puis attaquer (cinq Rages : 12 d'attaque, divisée par deux, et une
-// Blessure) ; un siège qui suffit (Catapultes) l'augmente.
+// Blessure) ; un siège qui suffit (Catapultes) l'augmente. Huit cartes : trois paient l'entrée (issue #435).
 #[test]
 fn fortified_site_without_siege() {
     let params = normal();
     let mut keep = golem_keep();
+    keep.hand_limit = 8;
     assert_eq!(
         goal_part_with(&keep, &[card(BasicAction::March, 1)], &params),
         0.0
     );
-    let melee = goal_part_with(&keep, &rages(5), &params);
+    let melee = goal_part_with(&keep, &rages(8), &params);
     assert!(melee > 0.0);
     keep.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Catapults, 1))];
-    let siege = goal_part_with(&keep, &rages(5), &params);
+    let siege = goal_part_with(&keep, &rages(8), &params);
     assert!(siege > melee, "{siege} ≤ {melee}");
 }
 
@@ -1530,16 +1530,15 @@ fn before_guardsmen(hand: Vec<CardId>, deck: Vec<CardId>) -> PlayerView {
     view
 }
 
-// Issue #435 — MKUE p. 8, 4.a : une unité se paie en un tour. Deux Marches et des Blessures à piocher
-// n'y suffisent jamais, même si la manche entière réunit 5 points : la graine 60010 gardait Difficile onze
-// tours au même village.
+// Issue #435 — MKUE p. 8, 4.a : une unité se paie en un tour. Une main de deux Marches et trois Blessures n'y
+// suffit pas, même si la manche entière réunit les 5 points : à la graine 60010, Difficile restait onze tours
+// au même village.
 #[test]
 fn unit_is_paid_with_one_hand_not_with_the_round() {
     let params = normal();
-    let wounds = |count: u16| (1..=count).map(wound);
-    let mut deck = marches(8).split_off(2);
-    deck.extend(wounds(18));
-    let poor = before_guardsmen(marches(2), deck);
+    let mut hand = marches(2);
+    hand.extend((1..=3).map(wound));
+    let poor = before_guardsmen(hand, marches(8).split_off(2));
     assert_eq!(end_goal_part(&poor, &params), 0.0);
     let rich = before_guardsmen(marches(2), influence_hand().to_vec());
     assert!(end_goal_part(&rich, &params) > 0.0);
