@@ -6,7 +6,7 @@ use arcanum_core::{
     Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor,
     Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator,
     Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit,
-    UnitCard, apply, decide, legal_actions, new_game, pending_decision, view,
+    UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -3482,25 +3482,85 @@ fn turn_end_discard_costs_round_reserve() {
     assert!(discarded < kept, "{discarded} < {kept}");
 }
 
+/// La valeur d'une fin de tour qui jette `discard`, et une Blessure de `glade` sur la clairière.
+fn turn_end_worth(view: &PlayerView, discard: Vec<CardId>, glade: Option<WoundPile>) -> f64 {
+    let action = Action::EndTurn {
+        discard,
+        reclaim: None,
+        glade,
+        steady_tempo: false,
+    };
+    frontier_value(view, &[FrontierReason::TurnEnd], &action, &normal())
+}
+
+/// Ce que valent deux Blessures jetées avec une Marche, au-delà de la Marche seule.
+fn two_wounds_rested(view: &PlayerView) -> f64 {
+    let march = card(BasicAction::March, 1);
+    turn_end_worth(view, vec![march, wound(1), wound(2)], None)
+        - turn_end_worth(view, vec![march], None)
+}
+
 // C82 (issue #435) — MKUE p. 6, 7.a : se reposer jette autant de Blessures qu'on veut avec une carte. Chacune
 // vaut ce qu'elle coûtait en main ; la note du nœud de départ ne le voit pas.
 #[test]
 fn wounds_discarded_by_a_rest_leave_the_hand() {
-    let params = normal();
     let lea = real_view(Scenario::solo_conquest(), 1);
-    let worth = |discard: Vec<CardId>| {
-        let action = Action::EndTurn {
-            discard,
-            reclaim: None,
-            glade: None,
-            steady_tempo: false,
-        };
-        frontier_value(&lea, &[FrontierReason::TurnEnd], &action, &params)
-    };
-    let march = card(BasicAction::March, 1);
-    let gap = worth(vec![march, wound(1), wound(2)]) - worth(vec![march]);
-    let relief = -2.0 * params.note.wound_in_hand;
+    let relief = -2.0 * normal().note.wound_in_hand;
+    let gap = two_wounds_rested(&lea);
     assert!(relief > 0.0 && (gap - relief).abs() < 1e-9, "{gap}");
+}
+
+// C83 (issue #435) — MKUE p. 11, *Wounds and Healing* 1.c : à la fin de la manche, la main retourne dans le
+// paquet. Au dernier tour, annoncé par un joueur ou par le fantôme, ou au dernier de la partie, jeter ses
+// Blessures ne sert à rien.
+#[test]
+fn a_rest_is_worth_nothing_on_the_last_turn() {
+    let lea = real_view(Scenario::solo_conquest(), 1);
+    let mut announced = lea.clone();
+    announced.round_announced_by = Some(SOLO);
+    assert_eq!(two_wounds_rested(&announced), 0.0);
+    let mut dummy = lea.clone();
+    dummy.dummy.as_mut().expect("un joueur fantôme").announced = true;
+    assert_eq!(two_wounds_rested(&dummy), 0.0);
+    let mut last = lea.clone();
+    last.on_last_turn = true;
+    assert_eq!(two_wounds_rested(&last), 0.0);
+}
+
+// C84 (issue #435) — MKUE p. 11, 4.a : la clairière retire la Blessure du jeu : elle ne coûte plus au score, et
+// quitte la main si elle en vient.
+#[test]
+fn a_wound_thrown_on_the_glade_leaves_the_deck() {
+    let mut lea = real_view(Scenario::solo_conquest(), 1);
+    lea.provisional_score.wounds = 2;
+    let params = normal();
+    let gain =
+        |glade| turn_end_worth(&lea, vec![], Some(glade)) - turn_end_worth(&lea, vec![], None);
+    let score = 2.0 * params.note.score;
+    let (hand, pile) = (gain(WoundPile::Hand), gain(WoundPile::DiscardPile));
+    assert!((pile - score).abs() < 1e-9, "{pile}");
+    assert!(
+        (hand - score + params.note.wound_in_hand).abs() < 1e-9,
+        "{hand}"
+    );
+}
+
+// C84 (issue #435) — Sur la clairière, une Rage et une Blessure en main, Normal retire la Blessure du jeu au
+// lieu de se reposer, ce qui la garderait dans son paquet.
+#[test]
+fn hero_throws_his_wound_on_the_glade() {
+    let hand = [card(BasicAction::Rage, 1), wound(1)];
+    let mut state = recruit_state(GLADE, &hand, &[], &[]);
+    let wounds = |state: &GameState| view(state, SOLO).provisional_score.wounds;
+    let (before, turn) = (wounds(&state), view(&state, SOLO).turn);
+    for _ in 0..10 {
+        if view(&state, SOLO).turn != turn {
+            break;
+        }
+        let action = planned(&state, &normal(), 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    assert_eq!(wounds(&state), before - 1);
 }
 
 // C82 (issue #435) — MKUE p. 6, 7.a : une carte et quatre Blessures en main, rien d'autre à faire : Normal les
