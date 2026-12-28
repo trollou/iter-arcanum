@@ -959,6 +959,115 @@ fn harmless_draw_is_not_worth_a_challenge() {
     assert_ne!(action, Action::Challenge { enemy: ORCS_2 });
 }
 
+// --- Assaut de nuit d'un défenseur face cachée (spec #358, C9, C10, C13) ---
+
+/// Au pied d'une forteresse, la nuit, son défenseur face cachée (MKUE p. 8, 1).
+fn night_keep(hand: Vec<CardId>) -> Fortified {
+    Fortified {
+        figure: NEAR_KEEP,
+        time: TimeOfDay::Night,
+        hand,
+        tower: None,
+        ..Fortified::default()
+    }
+}
+
+/// Normal assaille-t-il la forteresse pendant ce tour ?
+fn assaults_the_keep_by_night(hand: Vec<CardId>) -> bool {
+    let mut state = night_keep(hand).state();
+    let turn = view(&state, SOLO).turn;
+    for _ in 0..40 {
+        if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+            break;
+        }
+        let action = planned(&state, &normal(), 1);
+        if action == (Action::MoveHero { to: KEEP }) {
+            return true;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    false
+}
+
+// C9 — La nuit, Normal assaille une forteresse dont sa main vainc les défenseurs possibles (huit
+// Rages), pas celle qu'aucun ne craint (deux Marches de plus).
+#[test]
+fn hero_assaults_a_hidden_keep_his_hand_wins() {
+    let mut strong = vec![
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+        card(BasicAction::Stamina, 1),
+    ];
+    strong.extend(rages(8));
+    assert!(assaults_the_keep_by_night(strong));
+    assert!(!assaults_the_keep_by_night(vec![
+        card(BasicAction::March, 1),
+        card(BasicAction::March, 2),
+        card(BasicAction::March, 3),
+        card(BasicAction::Stamina, 1),
+    ]));
+}
+
+/// La vue du héros entré dans la forteresse, avant `StartCombat` : huit Rages, pioche vide, aucune
+/// tuile à explorer, la forteresse seul but.
+fn before_the_night_assault() -> PlayerView {
+    let decor = night_keep(rages(8));
+    let state = decor.state();
+    let mut view = view(&state, SOLO);
+    view.figure = Some(KEEP);
+    view.enemies_to_fight = vec![KEEP];
+    view.hand_limit = 8;
+    view.deck_cards.clear();
+    view.tile_deck = Default::default();
+    view
+}
+
+fn night_assault_worth(view: &PlayerView, params: &AiParams) -> f64 {
+    let reasons = [FrontierReason::Enemies {
+        colors: vec![arcanum_core::EnemyColor::Grey],
+    }];
+    frontier_value(view, &reasons, &Action::StartCombat, params)
+}
+
+// C10 — L'issue estimée remplace la valeur de la couleur du jeton et le but de la forteresse : ni
+// l'une ni l'autre ne pèsent plus.
+#[test]
+fn night_assault_replaces_the_color_and_the_goal() {
+    let view = before_the_night_assault();
+    let params = normal();
+    let worth = night_assault_worth(&view, &params);
+
+    let mut feared = params.clone();
+    for value in feared.frontier.enemies.values_mut() {
+        value.base -= 100.0;
+    }
+    assert_eq!(night_assault_worth(&view, &feared), worth);
+
+    let mut coveted = params.clone();
+    coveted.goals.combat = params.goals.combat / 2.0;
+    let other = night_assault_worth(&view, &coveted);
+    assert!((other - worth).abs() < 1e-9, "{other} ≠ {worth}");
+    // L'issue est bien comptée : sans les Rages, l'assaut vaut moins.
+    let mut unarmed = view.clone();
+    unarmed.hand = vec![card(BasicAction::March, 1)];
+    assert!(night_assault_worth(&unarmed, &params) < worth);
+}
+
+// C13 — MKUE p. 7, 4.c : un ennemi errant provoqué par l'assaut est combattu avec les défenseurs,
+// et compte dans l'issue.
+#[test]
+fn night_assault_counts_the_provoked_enemy() {
+    let view = before_the_night_assault();
+    let mut provoked = view.clone();
+    let hex = Hex::new(8, -4);
+    provoked.enemy_tokens.insert(hex, vec![prowlers()]);
+    provoked.enemies_to_fight.push(hex);
+    let params = normal();
+    let alone = night_assault_worth(&view, &params);
+    let both = night_assault_worth(&provoked, &params);
+    assert!(both > alone, "{both} ≤ {alone}");
+}
+
 // --- Cités (avenant 3) ---
 
 /// La valeur d'`action` depuis `state`, qui doit atteindre une frontière.
