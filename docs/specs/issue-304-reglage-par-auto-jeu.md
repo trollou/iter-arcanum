@@ -292,3 +292,5 @@ Aucune.
   Expert ne gagnait plus que 57 % contre lui. Cas : C9 à C12, A1, A2.
 - **D2** (Mathieu, 2026-12-27) — Le garde-fou tourne **chaque lundi**, sans être lancé à la main. Cas : C18 à C20, A7.
 - **D3** (Mathieu, 2026-12-27) — Le réglage oppose **deux variantes l'une à l'autre**, et non un groupe d'adversaires comme le demandait l'issue ; le groupe sert à vérifier le résultat. Cas : C5, A4.
+- **D4** (Mathieu, 2026-12-28) — L'écart entre Normal et Difficile reste tel quel : A2 juste au seuil (62 %) et A3 manqué de 5 points (85 au lieu de 90) sont acceptés, et Expert
+  reste seul réglé. Cas : A2, A3.
