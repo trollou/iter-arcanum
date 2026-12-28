@@ -297,3 +297,7 @@ Aucune.
   | Difficile | 41000 à 41149 | 47,0 → 48,0 (+ 1,0 ± 0,6) | 76,9 → 80,1 (+ 3,1 ± 0,9) |
 
   Parties avec une cité prise : Normal 1 % → 0 %, Difficile 2 % → 3 % (pas d'écart mesurable). Temps de calcul non mesuré à part.
+
+  **Facile** garde la correction (défaut de calcul, pas un choix de niveau ; arbitrage du fil coordinateur, 2026-12-28). Même méthode, graines 40000
+  à 40399 : Gloire 29,8 → 30,4 (+ 0,6 ± 0,2), score 47,8 → 49,0 (+ 1,2 ± 0,3). Normal contre Facile, Conquête éclair, 400 parties (graines 42000 à
+  42199, places alternées) : Normal gagne 66 % avant comme après (écart 0 ± 1 point), dans la cible de 65 à 70 % (spec #201, A2).
