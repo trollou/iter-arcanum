@@ -689,13 +689,13 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
         .collect()
 }
 
-/// Issue #435 : à quel point cette Influence paie ce coût : tout à fait si elle y suffit, pas du tout à la
-/// moitié. Une unité qu'aucune main ne paie gardait le héros à ses pieds.
+/// Issue #435 : à quel point cette Influence paie ce coût : 1 si elle y suffit, 0 à la moitié, négatif en
+/// dessous (un but négatif ne compte pas). Une unité qu'aucune main ne paie gardait le héros à ses pieds.
 fn affordable(influence: f64, cost: f64) -> f64 {
-    if cost > 0.0 {
-        (2.0 * influence / cost - 1.0).clamp(0.0, 1.0)
-    } else {
+    if influence >= cost {
         1.0
+    } else {
+        2.0 * influence / cost - 1.0
     }
 }
 

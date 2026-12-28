@@ -783,6 +783,46 @@ fn fortified_site_counts_its_entry() {
     assert!(goal_part_with(&keep, &rages(8), &params) > 0.0);
 }
 
+// Issue #435 — Une carte de déplacement paie plus de l'entrée : à combat égal (jouée de côté), des Marches
+// attirent plus que des Promesses.
+#[test]
+fn movement_cards_pay_the_entry() {
+    let params = normal();
+    let mut keep = golem_keep();
+    keep.hand_limit = 8;
+    let with = |action: BasicAction| {
+        let mut hand = rages(5);
+        hand.extend((1..=5).map(|copy| card(action, copy)));
+        goal_part_with(&keep, &hand, &params)
+    };
+    let (marches, promises) = (with(BasicAction::March), with(BasicAction::Promise));
+    assert!(marches > promises, "{marches} ≤ {promises}");
+}
+
+// Issue #435 — Deux sites au même défenseur, une colline (3 points) et un désert (5) : chacun garde l'issue de
+// sa propre entrée.
+#[test]
+fn each_site_counts_its_own_entry() {
+    let mut params = normal();
+    params.goals.runner_up = 1.0;
+    let golems = Some((token(arcanum_core::Enemy::Golems, 1), true));
+    let part = |keep, tower| {
+        let state = Fortified {
+            keep,
+            tower,
+            ..Fortified::default()
+        };
+        let mut view = view(&state.state(), SOLO);
+        view.tile_deck = Default::default();
+        view.hand_limit = 8;
+        goal_part_with(&view, &rages(8), &params)
+    };
+    let (keep, tower) = (part(golems, None), part(None, golems));
+    let both = part(golems, golems);
+    assert!(keep > tower, "{keep} ≤ {tower}");
+    assert!((both - (keep + tower)).abs() < 1e-9, "{both}");
+}
+
 // C42 — D7 : un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses
 // couleurs (définitions − défausses − jetons visibles) : défausser les moins dangereux des marron
 // (Gargouilles et Minotaures) fait baisser la valeur du donjon.
@@ -1580,13 +1620,53 @@ fn recruit_only(view: &PlayerView, params: &AiParams) -> f64 {
     note(view, params) - note(view, &none)
 }
 
-// Issue #435 — Pioche vide, la prochaine main vient de la manche suivante, de toutes les cartes.
+// Issue #435 — Pendant le tour aussi, la main suivante compte : jouer ses cartes n'éloigne pas l'unité.
+#[test]
+fn next_hand_counts_during_the_turn() {
+    let deck = (1..=5).map(|n| card(BasicAction::Promise, n)).collect();
+    let view = before_guardsmen(Vec::new(), deck);
+    assert!(recruit_only(&view, &normal()) > 0.0);
+}
+
+// Issue #435 — On ne pioche pas plus de cartes qu'il n'en reste.
+#[test]
+fn next_hand_draws_the_cards_left() {
+    let one = || marches(1);
+    let params = normal();
+    let last_card = before_guardsmen(Vec::new(), one());
+    assert_eq!(end_goal_part(&last_card, &params), 0.0);
+    let mut last_discard = before_guardsmen(Vec::new(), Vec::new());
+    last_discard.discard = one();
+    assert_eq!(end_goal_part(&last_discard, &params), 0.0);
+}
+
+// Issue #435 — Pioche vide, la prochaine main vient de la manche suivante, de toutes les cartes : défausse et
+// zone de jeu.
 #[test]
 fn empty_deck_hopes_for_the_next_round() {
     let params = normal();
+    let promises = (1..=5).map(|n| card(BasicAction::Promise, n));
     let mut view = before_guardsmen(Vec::new(), Vec::new());
-    view.discard = (1..=5).map(|n| card(BasicAction::Promise, n)).collect();
+    view.discard = promises.clone().collect();
     assert!(end_goal_part(&view, &params) > 0.0);
+    view.discard.clear();
+    let play = CardPlay::Sideways(arcanum_core::SidewaysEffect::Influence);
+    view.play_area = promises
+        .map(|card| arcanum_core::PlayedCard {
+            card,
+            play,
+            effect: arcanum_core::Effect::Influence(1),
+        })
+        .collect();
+    assert!(end_goal_part(&view, &params) > 0.0);
+}
+
+// Issue #435 — Une unité que la Réputation offre attire même sans Influence.
+#[test]
+fn free_unit_attracts_without_influence() {
+    let mut view = before_guardsmen(vec![wound(1)], vec![wound(2)]);
+    view.reputation_bonus = Some(5);
+    assert!(end_goal_part(&view, &normal()) > 0.0);
 }
 
 /// La part du seul recrutement dans la note de `view` : les autres buts, qui le masqueraient, à 0.
