@@ -20,6 +20,22 @@ fn number(name: &str) -> Option<usize> {
     std::env::var(name).ok()?.parse().ok()
 }
 
+/// L'attirance minimale vers une cité à prendre, à partir de la manche `EX_FROM`.
+pub(super) fn pull(view: &PlayerView) -> f64 {
+    static PULL: OnceLock<(usize, f64)> = OnceLock::new();
+    let &(from, pull) = PULL.get_or_init(|| {
+        let pull = std::env::var("EX_PULL").ok().and_then(|v| v.parse().ok());
+        (number("EX_FROM").unwrap_or(99), pull.unwrap_or(0.0))
+    });
+    static LEVEL: OnceLock<usize> = OnceLock::new();
+    let level = *LEVEL.get_or_init(|| number("EX_LEVEL").unwrap_or(0));
+    if view.round as usize >= from && usize::from(view.level) >= level {
+        pull
+    } else {
+        0.0
+    }
+}
+
 /// (distance d'une cité, facteur du budget, largeur, largeur en combat)
 fn boost() -> &'static (i32, usize, Option<usize>, Option<usize>) {
     static BOOST: OnceLock<(i32, usize, Option<usize>, Option<usize>)> = OnceLock::new();
@@ -42,6 +58,24 @@ pub fn budget(view: &PlayerView, params: &AiParams) -> AiParams {
             .iter()
             .any(|(&hex, city)| city.leader.is_none() && distance(figure, hex) <= reach)
     });
+    // Fin de partie : d'autres poids à partir de la manche `EX_FROM`, une cité connue restant à prendre.
+    let known = view.cities.values().any(|city| city.leader.is_none());
+    if number("EX_FROM").is_some_and(|from| view.round as usize >= from) && known {
+        let real = |name: &str| std::env::var(name).ok().and_then(|v| v.parse::<f64>().ok());
+        if let Some(v) = real("EX_REWARD") {
+            params.goals.city_reward = v;
+        }
+        if let Some(v) = real("EX_WOUND") {
+            params.note.expected_wound = -v;
+            params.note.wound_in_hand = -v / 1.5;
+        }
+        if let Some(v) = real("EX_EXPLO") {
+            params.goals.exploration *= v;
+        }
+        if let Some(v) = real("EX_RECRUIT") {
+            params.goals.recruitment *= v;
+        }
+    }
     if near && params.planner.max_nodes >= 2000 {
         params.planner.max_nodes *= factor;
         if let Some(beam) = beam {
@@ -342,6 +376,18 @@ pub fn verified_choice(
 ) -> Option<usize> {
     let root = simulator.root();
     let interrupt = simulator.interrupt();
+    // `EX_NEAR` : seulement à ce nombre de cases d'une cité à prendre, ou en combat dans une cité.
+    if let Some(near) = number("EX_NEAR") {
+        let view = root.view();
+        let figure = view.figure?;
+        let close = view.cities.iter().any(|(&hex, city)| {
+            city.leader.is_none() && distance(figure, hex) <= near as i32
+        });
+        if !close {
+            *kept = None;
+            return None;
+        }
+    }
     let (mut rest, value) = match kept.take() {
         Some((expected, rest, value)) if expected.same_state(root) => (rest, value),
         _ => {

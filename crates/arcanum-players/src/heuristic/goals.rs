@@ -381,7 +381,7 @@ fn cities(
                 }
                 _ => alone,
             };
-            Some(best.max(0.0) * near)
+            Some(best.max(super::essai::pull(view)) * near)
         })
         .collect()
 }

@@ -88,6 +88,28 @@ fn main() {
                 args[1].rsplit('/').next().unwrap(),
                 final_score(state, PlayerId::SOLO).total()
             );
+            if std::env::var("EX_TOURS").is_ok() {
+                println!("  {}", serde_json::to_string(&format!("{:?}", final_score(state, PlayerId::SOLO))).unwrap());
+                println!("  MOI {:?}", {
+                    let end = game.clone().resume(vec![]).unwrap();
+                    final_score(end.state(), PlayerId::SOLO)
+                });
+                let events = json(runner.log().entries().iter().map(|e| e.event.clone()));
+                let mut begins: Vec<usize> = (0..events.len())
+                    .filter(|&n| events[n]["TurnStarted"]["player"] == 0)
+                    .collect();
+                begins.push(events.len());
+                let idx: usize = args[5].parse().unwrap();
+                for pair in begins[idx..].windows(2) {
+                    let chunk = &events[pair[0]..pair[1]];
+                    let extra: Vec<String> = chunk.iter().filter_map(|v| {
+                        let (k, b) = v.as_object()?.iter().next()?;
+                        ["RoundEnded", "RoundStarted", "UnitRecruited", "TileRevealed", "HeroMoved", "SpellBought", "AdvancedActionBought", "EndOfRoundAnnounced"].contains(&k.as_str()).then(|| if k == "HeroMoved" { "pas".into() } else { format!("{k}{}", b.to_string().replace(['"', ' '], "")).chars().take(60).collect::<String>() })
+                    }).collect();
+                    let cards = chunk.iter().filter(|v| !v["CardPlayed"].is_null()).count();
+                    println!("   · cartes {cards} {} || {}", summary(chunk), extra.join(" "));
+                }
+            }
         }
         return;
     }
