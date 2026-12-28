@@ -1,6 +1,6 @@
 # #426 — Difficile et Expert : juger une position avec un modèle entraîné
 
-- Statut : à valider
+- Statut : validée le 2026-12-28 (Mathieu), à coder
 - Issue : #426 (Epic #301, milestone v0.7.0)
 - Dépend de : #424 (assauts de nuit) et spec #304 (poids de duel, réglage, garde-fou), fusionnées le 2026-12-28 ; #303 (recherche), #358 (campagne)
 - Livret : MKUE p. 15 (*Achievements Scoring*) et p. 19 et 20 (scénarios), seulement pour le score que le modèle prédit
@@ -118,7 +118,7 @@ Trois modèles, joués en Conquête en solitaire par Difficile sur les graines 9
 |---|---|---|
 | Conquête en solitaire | Juge de solitaire | Juge de solitaire |
 | Conquête éclair et totale, avec adversaires | Note d'aujourd'hui | Juge de duel |
-| Coopération éclair et totale | Note d'aujourd'hui, poids de campagne (spec #358) | Pareil (Q1) |
+| Coopération éclair et totale | Note d'aujourd'hui, poids de campagne (spec #358) | Pareil (D1) |
 | Première reconnaissance | Note d'aujourd'hui | Note d'aujourd'hui |
 
 - **Il ne remplace que la note finale d'une simulation.** Les suites proposées, les quatre stratégies et les joueurs simulés gardent leurs poids : ceux de Normal, de
@@ -292,14 +292,13 @@ La vue ne gagne aucun champ, et le juge ne lit qu'elle : C8.
 
 ## Questions ouvertes
 
-- **Q1 — Brancher le juge en coopération, pour Expert ?** Recommandé : **non**. Il y marque 3,4 points de plus par joueur, mais l'équipe prend environ un tiers de
-  cités en moins, alors qu'elles sont le but du scénario. L'autre choix accepte cette baisse pour un meilleur score, puisque l'ordinateur ne gagne de toute façon pas encore
-  ces parties.
-- **Q2 — Pour quels niveaux ?** Recommandé : **Difficile et Expert en solitaire, Expert seul en duel**, là où un gain est mesuré.
-- **Q3 — Modèle linéaire plutôt que réseau de neurones ?** Recommandé : **linéaire**. Il prédit aussi bien, s'entraîne en quelques secondes sur des parties déjà
-  jouées, se relit (chaque coefficient a un sens) et n'ajoute aucune dépendance.
+Aucune.
 
 ## Décisions
 
-Aucune encore. La spec suit les recommandations de Q1 à Q3, à confirmer par Mathieu. À sa demande (2026-12-28), le juge a été essayé avec Expert en coopération et en
-duel : le juge de duel en vient.
+- **D1** (Mathieu, 2026-12-28) — **Pas de juge en coopération** : Expert y marque 3,4 points de plus par joueur, mais l'équipe prend environ un tiers de cités en
+  moins, alors qu'elles sont le but du scénario. Cas : C5, A4.
+- **D2** (Mathieu, 2026-12-28) — Le juge sert à **Difficile et Expert en solitaire, à Expert seul en duel**, là où un gain est mesuré. L'essai d'Expert en duel et en
+  coopération a été fait à sa demande. Cas : C5, A1, A2, A8.
+- **D3** (Mathieu, 2026-12-28) — **Modèle linéaire**, pas de réseau de neurones : il prédit aussi bien, s'entraîne en quelques secondes sur des parties déjà jouées,
+  se relit (chaque coefficient a un sens) et n'ajoute aucune dépendance. Cas : C2, C12.
