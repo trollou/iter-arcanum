@@ -22,6 +22,7 @@ pub(super) fn units_section(
     view: &PlayerView,
     legal_actions: &[Action],
     mode: &ScreenMode,
+    picking: Option<(UnitCard, u8, ManaColor)>,
     catalog: &Catalog,
 ) -> UnitsSection {
     let disbanding = match mode {
@@ -65,6 +66,7 @@ pub(super) fn units_section(
             .map(|owned| {
                 let line = unit_line(owned, view, legal_actions, disbanding, catalog);
                 UnitLine {
+                    tokens: token_picker(owned.card, legal_actions, picking, catalog),
                     spell_target: spell_target(owned.card),
                     disband: line
                         .disband
@@ -193,6 +195,66 @@ fn unit_line(
         effects: unit_effects(owned, view, legal_actions, catalog),
         heal: None,
     }
+}
+
+/// « 2 jetons : » et ses six couleurs (issue #417) : la première ouvre le choix de la seconde, qui
+/// joue la paire.
+fn token_picker(
+    unit: UnitCard,
+    legal_actions: &[Action],
+    picking: Option<(UnitCard, u8, ManaColor)>,
+    catalog: &Catalog,
+) -> Option<TokenPicker> {
+    let abilities = &unit.unit.definition().abilities;
+    let index = abilities
+        .iter()
+        .position(super::unit_face::gains_any_tokens)?;
+    let ability = u8::try_from(index).unwrap_or(u8::MAX);
+    // La paire de chaque activation légale, avec son index.
+    let pairs: Vec<(usize, ManaColor, ManaColor)> = activations(legal_actions, unit, ability)
+        .into_iter()
+        .filter_map(|(index, action)| {
+            let Action::ActivateUnit { option, .. } = action else {
+                return None;
+            };
+            match abilities[usize::from(ability)]
+                .options()
+                .get(usize::from(*option))?
+                .effect
+            {
+                Effect::GainTokens(first, second) => Some((index, first, second)),
+                _ => None,
+            }
+        })
+        .collect();
+    let holds = |color| pairs.iter().any(|&(_, a, b)| a == color || b == color);
+    let chosen = picking
+        .filter(|&(picked, at, first)| picked == unit && at == ability && holds(first))
+        .map(|(_, _, first)| first);
+    let command = |color: ManaColor| match chosen {
+        Some(first) => pairs
+            .iter()
+            .find(|&&(_, a, b)| (a, b) == (first, color) || (a, b) == (color, first))
+            .map(|&(index, ..)| Command::Play(index)),
+        None => holds(color).then_some(Command::PickToken {
+            unit,
+            ability,
+            color,
+        }),
+    };
+    Some(TokenPicker {
+        prompt: catalog.text("units.tokens_prompt"),
+        chosen,
+        undo: catalog.text("units.token_undo"),
+        colors: ManaColor::ALL
+            .iter()
+            .map(|&color| PickerColor {
+                color,
+                command: command(color),
+                tooltip: super::source::mana_name(color, catalog),
+            })
+            .collect(),
+    })
 }
 
 /// Le bouton d'une capacité : une seule action légale la joue aussitôt, plusieurs ouvrent le

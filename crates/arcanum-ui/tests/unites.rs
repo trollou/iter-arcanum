@@ -664,15 +664,17 @@ fn panel_greys_unaffordable_recruits() {
             ("Recruter : Herboristes (3)", None),
         ]
     );
-    // Spec #20, C23 (test modifié) : la carte de l'unité en infobulle, au lieu du texte.
-    let lines = screen.recruit[1]
+    // Spec #20, C23 (test modifié) : la carte de l'unité en infobulle, au lieu du texte ;
+    // issue #417 : sa fiche en icônes.
+    let rows: Vec<String> = screen.recruit[1]
         .card
         .as_ref()
-        .map(|card| card.lines.clone())
+        .and_then(|card| card.unit.as_ref())
+        .map(|unit| unit.rows.iter().map(|row| row.tooltip.clone()).collect())
         .unwrap_or_default();
     assert!(
-        lines.contains(&catalog.text(&Unit::Herbalists.ability_key(0))),
-        "{lines:?}"
+        rows.contains(&catalog.text(&Unit::Herbalists.ability_key(0))),
+        "{rows:?}"
     );
 
     // Jetons tous pris mais Influence suffisante : actif, il mène au renvoi (spec 042, C41).
@@ -705,20 +707,28 @@ fn gardes_utem_offer_line_shows_swift_icon() {
     }
     .state();
     let window = arcanum_ui::offers_window(&arcanum_core::view(&state, SOLO), &[], &catalog);
-    let line = window
+    // Issue #417 (test modifié) : la valeur en icône et l'icône Vif après elle, le texte écrit en
+    // infobulle.
+    let row = window
         .columns
         .iter()
         .flat_map(|column| &column.cards)
-        .flat_map(|card| &card.lines)
-        .find(|line| line.contains("double contre"))
+        .filter_map(|card| card.unit.as_ref())
+        .flat_map(|unit| &unit.rows)
+        .find(|row| row.tooltip.contains("double contre"))
         .expect("ligne de la Parade vive");
-    assert_eq!(line, "Parade 4, double contre un ennemi [[swift]]Vif");
+    assert_eq!(
+        row.tooltip,
+        "Parade 4, double contre un ennemi [[swift]]Vif"
+    );
     let swift = arcanum_ui::Icon::Ability(arcanum_core::EnemyAbility::Swift);
     assert!(
-        arcanum_ui::icon_pieces(line, &catalog).iter().any(
-            |piece| matches!(piece, arcanum_ui::ValuePiece::Icon(value) if value.icon == swift)
+        matches!(
+            &row.chips[..],
+            [arcanum_ui::UnitChip::Effect { condition: Some(condition), .. }]
+                if condition.icon.icon == swift
         ),
-        "{line}"
+        "{row:?}"
     );
 }
 
@@ -862,10 +872,11 @@ fn owned_unit_has_its_card() {
     .state();
     let info = &screen_of(&state, &catalog).units.units[0].info;
     assert_eq!(info.name, "Guerriers d'Utem");
+    let face = info.unit.as_ref().expect("la fiche");
     assert!(
-        info.lines
-            .contains(&"Attaque ou Parade 6, l'unité est blessée".to_owned()),
-        "{:?}",
-        info.lines
+        face.rows
+            .iter()
+            .any(|row| row.tooltip == "Attaque ou Parade 6, l'unité est blessée"),
+        "{face:?}"
     );
 }

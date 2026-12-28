@@ -392,6 +392,20 @@ pub fn game_screen(
     mode: &ScreenMode,
     catalog: &Catalog,
 ) -> GameScreen {
+    // Issue #417 : le premier jeton pris, le reste de l'écran est celui du mode normal.
+    let picking = match mode {
+        ScreenMode::PickingToken {
+            unit,
+            ability,
+            first,
+        } => Some((*unit, *ability, *first)),
+        _ => None,
+    };
+    let mode = if picking.is_some() {
+        &ScreenMode::Normal
+    } else {
+        mode
+    };
     // Spec 023 : sans scénario (partie pas commencée), la manche en cours tient lieu de limite.
     let round_limit = view
         .scenario
@@ -415,7 +429,7 @@ pub fn game_screen(
         .iter()
         .any(|action| matches!(action, Action::EndTurn { .. }));
     let (choice, ending, mana_choice) = match mode {
-        ScreenMode::Normal | ScreenMode::PickingToken { .. } => (None, None, None),
+        ScreenMode::Normal => (None, None, None),
         ScreenMode::ChoosingDiscard(choice) => (Some((*choice, false)), None, None),
         ScreenMode::ChoosingStrongDiscard(choice) => (Some((*choice, true)), None, None),
         // Sans fin de tour légale (partie finie), le mode est ignoré.
@@ -445,6 +459,7 @@ pub fn game_screen(
         | ScreenMode::Boosting(_)
         | ScreenMode::ConfirmingEndOfRound
         | ScreenMode::ChoosingUnitAbility { .. }
+        | ScreenMode::PickingToken { .. }
         | ScreenMode::Disbanding(_)
         | ScreenMode::ConfirmingBurn
         | ScreenMode::ConfirmingAdventure
@@ -882,7 +897,7 @@ pub fn game_screen(
             .or_else(|| assign_prompt(mode, legal_actions, catalog))
             // Spec 051, C22 : l'unité visée par Inspiration.
             .or_else(|| skill_unit_prompt(mode, legal_actions, catalog)),
-        units: units_section(view, legal_actions, mode, catalog),
+        units: units_section(view, legal_actions, mode, picking, catalog),
         skills: skills_section(view, legal_actions, catalog),
         level_choice: level_choice_window(view, choice.as_ref(), mode, catalog),
         unit_prompt: unit_prompt(view, legal_actions, mode, catalog),

@@ -1465,7 +1465,17 @@ impl GameSession {
                     option,
                 };
             }
-            Command::PickToken { .. } => {}
+            Command::PickToken {
+                unit,
+                ability,
+                color,
+            } => {
+                self.mode = ScreenMode::PickingToken {
+                    unit,
+                    ability,
+                    first: color,
+                };
+            }
             Command::ChooseDisband(unit) => self.mode = ScreenMode::Disbanding(unit),
             Command::ChooseSpellMana(card) => {
                 let buyable = self

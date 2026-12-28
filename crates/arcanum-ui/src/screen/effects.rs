@@ -34,7 +34,7 @@ pub(super) fn effect_face(effect: Effect, catalog: &Catalog) -> EffectFace {
 
 /// « ×2 si » et l'icône Vif après la valeur d'une Parade vive (spec #27, C13) ; rien pour les
 /// autres effets.
-fn effect_condition(effect: Effect, catalog: &Catalog) -> Option<EffectCondition> {
+pub(super) fn effect_condition(effect: Effect, catalog: &Catalog) -> Option<EffectCondition> {
     matches!(effect, Effect::SwiftBlock(_)).then(|| EffectCondition {
         text: catalog.text("effect.double_if"),
         icon: crate::enemy_icon_value(Icon::Ability(EnemyAbility::Swift), "", catalog),
@@ -365,6 +365,10 @@ pub(super) fn unit_effects(
     let mut buttons = Vec::new();
     for (index, printed) in unit.unit.definition().abilities.iter().enumerate() {
         let ability = u8::try_from(index).unwrap_or(u8::MAX);
+        // Issue #417 : les deux jetons se choisissent par leurs couleurs (`tokens`).
+        if super::unit_face::gains_any_tokens(printed) {
+            continue;
+        }
         if !printed.is_supported() {
             buttons.push(EffectButton {
                 condition: None,
@@ -394,7 +398,7 @@ pub(super) fn unit_effects(
 
 /// Le texte d'une capacité à mana sans « (mana blanc) » devant : la pastille le dit (spec #11,
 /// C13, C14).
-fn without_mana(text: String, printed: &UnitAbility) -> String {
+pub(super) fn without_mana(text: String, printed: &UnitAbility) -> String {
     match (printed.mana, text.strip_prefix('(')) {
         (Some(_), Some(rest)) => rest
             .split_once(") ")

@@ -8,6 +8,7 @@ use eframe::egui::{
 };
 
 use super::icons::{icon_size, icon_tooltip, marked_label};
+use super::unit_card::unit_name;
 use super::widgets::{
     mana_color, reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button,
 };
@@ -15,12 +16,14 @@ use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
     CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
-    SKILLS_WIDTH, SkillsSection, UnitLine, band_uv, bottom_section_widths, card_height,
-    crystal_image, fan_layout, hover_text, row_width,
+    SKILLS_WIDTH, SkillsSection, TokenPicker, UnitLine, band_uv, bottom_section_widths,
+    card_height, crystal_image, fan_layout, hover_text, row_width,
 };
 use crate::{CardInfo, Icon};
 use arcanum_core::ManaColor;
 
+/// Côté d'un jeton à cliquer : les six tiennent sur une carte.
+const TOKEN_BUTTON: f32 = 26.0;
 /// Durée du glissement d'une carte vers sa place (spec 073, « Animation »).
 const SLIDE_SECONDS: f32 = 0.15;
 /// Largeur d'une section Unités vide : « Unités : 0/1 » et « Aucune unité ».
@@ -681,12 +684,14 @@ impl IterArcanumApp {
                 clicked = toggle_button(ui, toggle).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                let elite = line.info.unit.as_ref().is_some_and(|unit| unit.elite);
                 // Le « i » juste après le nom, qui se tronque avant lui, comme sur une carte.
                 let reserved =
                     INFO_ICON + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
                 ui.scope(|ui| {
                     ui.set_max_width((ui.available_width() - reserved).max(0.0));
-                    ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).truncate());
+                    let name = unit_name(ui, &line.text, elite);
+                    ui.add(egui::Label::new(name).truncate());
                 });
                 self.unit_info_button(ui, line);
             });
@@ -721,8 +726,43 @@ impl IterArcanumApp {
             }
         }
         if line.disband.is_none() {
+            if let Some(picker) = &line.tokens {
+                clicked = self.token_picker(ui, picker).or(clicked);
+            }
             clicked = self.effect_buttons(ui, &line.effects).or(clicked);
         }
+        clicked
+    }
+
+    /// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
+    /// prise n'est pas marquée : on peut la prendre une seconde fois.
+    fn token_picker(&mut self, ui: &mut egui::Ui, picker: &TokenPicker) -> Option<Command> {
+        let mut clicked = None;
+        ui.horizontal(|ui| {
+            ui.label(&picker.prompt);
+            if let Some(chosen) = picker.chosen {
+                if token_button(ui, chosen, true)
+                    .on_hover_text(&picker.undo)
+                    .clicked()
+                {
+                    clicked = Some(Command::CancelChoice);
+                }
+                ui.weak("+ …");
+            }
+        });
+        ui.horizontal(|ui| {
+            ui.spacing_mut().item_spacing.x = 3.0;
+            for choice in &picker.colors {
+                let tooltip = rich_text(ui.style(), &choice.tooltip, &self.catalog);
+                let response = token_button(ui, choice.color, choice.command.is_some())
+                    .on_hover_text(tooltip.clone())
+                    .on_disabled_hover_text(tooltip);
+                super::tutorial::mark_command(ui, choice.command, response.rect);
+                if response.clicked() {
+                    clicked = choice.command;
+                }
+            }
+        });
         clicked
     }
 
@@ -1314,6 +1354,28 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
         mana_color(color),
         Stroke::new(1.0, SWATCH_STROKE),
     );
+}
+
+/// Un jeton de mana à cliquer : sa pastille dans un bouton carré.
+fn token_button(ui: &mut egui::Ui, color: ManaColor, enabled: bool) -> egui::Response {
+    ui.add_enabled_ui(enabled, |ui| {
+        ui.spacing_mut().button_padding = Vec2::ZERO;
+        let size = Vec2::splat(TOKEN_BUTTON);
+        let response = ui.add(egui::Button::new("").min_size(size));
+        let fill = if enabled {
+            mana_color(color)
+        } else {
+            mana_color(color).gamma_multiply(0.4)
+        };
+        ui.painter().circle(
+            response.rect.center(),
+            TOKEN_BUTTON * 0.3,
+            fill,
+            Stroke::new(1.0, SWATCH_STROKE),
+        );
+        response
+    })
+    .inner
 }
 
 /// L'infobulle d'un bouton du bas : sa raison, puis sa touche (spec 071).
