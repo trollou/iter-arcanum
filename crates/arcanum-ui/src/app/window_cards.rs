@@ -238,6 +238,9 @@ fn window_card(
                     }
                 }
                 // Spec 057 : les capacités d'une unité de l'offre (Appel aux armes).
+                if let Some(picker) = &card.tokens {
+                    clicked = super::bottom_panel::token_picker(ui, picker, catalog).or(clicked);
+                }
                 for button in &card.uses {
                     if ui
                         .add(

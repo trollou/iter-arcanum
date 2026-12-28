@@ -213,8 +213,8 @@ fn unit_line(
 }
 
 /// « 2 jetons : » et ses six couleurs (issue #417) : la première ouvre le choix de la seconde, qui
-/// joue la paire.
-fn token_picker(
+/// joue la paire. Sur la tuile et, avec Appel aux armes, sur la carte de l'offre (issue #430).
+pub(super) fn token_picker(
     unit: UnitCard,
     legal_actions: &[Action],
     picking: Option<(UnitCard, u8, ManaColor)>,

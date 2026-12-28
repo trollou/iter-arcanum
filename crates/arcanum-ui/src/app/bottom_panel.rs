@@ -731,42 +731,10 @@ impl IterArcanumApp {
         }
         if line.disband.is_none() {
             if let Some(picker) = &line.tokens {
-                clicked = self.token_picker(ui, picker).or(clicked);
+                clicked = token_picker(ui, picker, &self.catalog).or(clicked);
             }
             clicked = self.effect_buttons(ui, &line.effects).or(clicked);
         }
-        clicked
-    }
-
-    /// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
-    /// prise n'est pas marquée : on peut la prendre une seconde fois.
-    fn token_picker(&mut self, ui: &mut egui::Ui, picker: &TokenPicker) -> Option<Command> {
-        let mut clicked = None;
-        ui.horizontal(|ui| {
-            ui.label(&picker.prompt);
-            if let Some(chosen) = picker.chosen {
-                if token_button(ui, chosen, true)
-                    .on_hover_text(&picker.undo)
-                    .clicked()
-                {
-                    clicked = Some(Command::CancelChoice);
-                }
-                ui.weak("+ …");
-            }
-        });
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 3.0;
-            for choice in &picker.colors {
-                let tooltip = rich_text(ui.style(), &choice.tooltip, &self.catalog);
-                let response = token_button(ui, choice.color, choice.command.is_some())
-                    .on_hover_text(tooltip.clone())
-                    .on_disabled_hover_text(tooltip);
-                super::tutorial::mark_command(ui, choice.command, response.rect);
-                if response.clicked() {
-                    clicked = choice.command;
-                }
-            }
-        });
         clicked
     }
 
@@ -1357,6 +1325,42 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
         mana_color(color),
         Stroke::new(1.0, SWATCH_STROKE),
     );
+}
+
+/// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
+/// prise n'est pas marquée : on peut la prendre une seconde fois.
+pub(super) fn token_picker(
+    ui: &mut egui::Ui,
+    picker: &TokenPicker,
+    catalog: &arcanum_i18n::Catalog,
+) -> Option<Command> {
+    let mut clicked = None;
+    ui.horizontal(|ui| {
+        ui.label(&picker.prompt);
+        if let Some(chosen) = picker.chosen {
+            if token_button(ui, chosen, true)
+                .on_hover_text(&picker.undo)
+                .clicked()
+            {
+                clicked = Some(Command::CancelChoice);
+            }
+            ui.weak("+ …");
+        }
+    });
+    ui.horizontal(|ui| {
+        ui.spacing_mut().item_spacing.x = 3.0;
+        for choice in &picker.colors {
+            let tooltip = rich_text(ui.style(), &choice.tooltip, catalog);
+            let response = token_button(ui, choice.color, choice.command.is_some())
+                .on_hover_text(tooltip.clone())
+                .on_disabled_hover_text(tooltip);
+            super::tutorial::mark_command(ui, choice.command, response.rect);
+            if response.clicked() {
+                clicked = choice.command;
+            }
+        }
+    });
+    clicked
 }
 
 /// Un jeton de mana à cliquer : sa pastille dans un bouton carré.

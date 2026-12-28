@@ -155,7 +155,9 @@ et derrière le « i », le texte écrit de la capacité au survol de sa ligne (
 
 Les **deux jetons** des Mages d'Altem se choisissent sur la tuile : « 2 jetons : » et les six couleurs. Le premier clic montre
 le jeton à côté de la consigne (un clic dessus le retire, Échap aussi) sans marquer sa couleur, qui peut être reprise ; le
-second joue la paire.
+second joue la paire. Avec Appel aux armes, les Mages d'Altem de l'offre se choisissent de même sur leur carte de la fenêtre
+Offres (issue #430), à la place d'un « Utiliser » ; Échap retire d'abord le jeton pris, puis ferme la fenêtre, et fermer la
+fenêtre abandonne ce jeton.
 
 ### Panneau de droite
 
