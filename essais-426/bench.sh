@@ -1,0 +1,1 @@
+cd /tmp/j; for l in 1 2 3 4; do for p in "arythea-95001 12" "arythea-95001 17" "arythea-95001 24" "goldyx-95002 11" "goldyx-95002 16" "goldyx-95002 22" "tovak-95000 12" "tovak-95000 18" "tovak-95000 24"; do for m in h hs2f; do echo "$m $p $l"; done; done; done | xargs -P4 -L1 sh -c 'nice ./suite $1.json $0.ron $2 $3 >> bench/$0'
