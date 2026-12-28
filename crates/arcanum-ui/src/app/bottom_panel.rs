@@ -860,10 +860,9 @@ impl IterArcanumApp {
                             let response = card_frame().inner_margin(4.0).show(ui, |ui| {
                                 ui.set_width(ui.available_width());
                                 ui.spacing_mut().item_spacing.y = 2.0;
-                                ui.add(
-                                    egui::Label::new(egui::RichText::new(&line.text).strong())
-                                        .wrap(),
-                                );
+                                // La couleur de Surcharge de mana est balisée.
+                                let name = |text: String| egui::RichText::new(text).strong();
+                                marked_label(ui, &line.text, name, &self.catalog);
                                 self.effect_buttons(ui, line.advantage.as_slice())
                             });
                             clicked = response.inner.or(clicked);

@@ -2195,7 +2195,8 @@
     },
     "ritual_of_pain": {
       "name": "Ritual of Pain",
-      "text": "Once per Round, outside combat: destroy up to two Wounds from your hand, then put the skill in the center. On your next turn, you may take it back, flipped, to play a Wound sideways like any other card: it gives 3 points instead of 1."
+      "text": "Once per Round, outside combat: destroy up to two Wounds from your hand, then put the skill in the center. On your next turn, you may take it back, flipped, to play a Wound sideways like any other card: it gives 3 points instead of 1.",
+      "coop_text": "Once per Round, outside combat: its owner destroys up to two Wounds from their hand, then offers it to their allies. Until the owner's next turn, an ally may return it, flipped, to play a Wound sideways, in combat too: it gives 3 points instead of 1."
     },
     "healing_ritual": {
       "name": "Healing Ritual",
@@ -2239,7 +2240,8 @@
     },
     "source_opening": {
       "name": "Source Opening",
-      "text": "Once per Round: you may reroll a Source die, then put the skill in the center. On your next turn, take it back, flipped, to use one more Source die of a basic color, and gain a crystal of that color."
+      "text": "Once per Round: you may reroll a Source die, then put the skill in the center. On your next turn, take it back, flipped, to use one more Source die of a basic color, and gain a crystal of that color.",
+      "coop_text": "Once per Round: its owner may reroll a Source die, then offers it to their allies. Until the owner's next turn, an ally may return it, flipped, to use one more Source die of a basic color: the owner gains a crystal of that color. The ally chooses at the end of their turn whether to reroll that die."
     },
     "source_freeze": {
       "name": "Source Freeze",
@@ -2283,7 +2285,8 @@
     },
     "calming_the_weather": {
       "name": "Calming the Weather",
-      "text": "Once per Round: this turn, every terrain costs you 2 Move points less, but not below 1. Put the skill in the center. On your next turn, take it back, flipped, so that every terrain costs 1 point less, but not below 1."
+      "text": "Once per Round: this turn, every terrain costs you 2 Move points less, but not below 1. Put the skill in the center. On your next turn, take it back, flipped, so that every terrain costs 1 point less, but not below 1.",
+      "coop_text": "Once per Round: this turn, every terrain costs its owner 2 Move points less, but not below 1, then they offer it to their allies. Until the owner's next turn, an ally may return it, flipped: for the rest of that ally's turn, every terrain costs them 1 point less, but not below 1."
     },
     "prayer_of_weather": {
       "name": "Prayer of Weather",
@@ -2327,7 +2330,8 @@
     },
     "mana_overload": {
       "name": "Mana Overload",
-      "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped."
+      "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped.",
+      "coop_text": "Once per Round: its owner chooses a color other than <gold>gold</gold>, gains a mana token of that color, then offers it to their allies with that color. Until the owner's next turn, the first ally who uses a mana of that color to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block gets 4 more from it, with nothing to ask for, and the skill comes back to its owner flipped."
     },
     "mana_exploit": {
       "name": "Mana Exploit",
