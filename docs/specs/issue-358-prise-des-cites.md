@@ -50,7 +50,7 @@ Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
 | `goals.runner_up` | 0,25 | 0,18 | 0,18 |
 | `goals.reach` | 20 | 17,87 | 17,87 |
 | `goals.urgency` | 1 | 0,51 | 0,51 |
-| `goals.deck_share` (retiré par l'issue #435) | 0,5 | 0,49 | 0,49 |
+| `goals.deck_share` | 0,5 | 0,49 | 0,49 |
 | `goals.city_reward` | 10 | 15,4 | 30 |
 | `goals.exploration` | 2,5 | 2,5 | 5 |
 | `note.expected_wound` | -1,5 | -1,5 | -0,8 |

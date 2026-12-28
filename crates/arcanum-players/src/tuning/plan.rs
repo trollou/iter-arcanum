@@ -78,7 +78,7 @@ impl TuningPlan {
         for (name, x) in self.weights.iter().zip(drift) {
             if let Some(weight) = params.weight_mut(name) {
                 *weight *= x.exp();
-                if name == "goals.runner_up" {
+                if matches!(name.as_str(), "goals.runner_up" | "goals.deck_share") {
                     *weight = weight.min(1.0);
                 }
             }

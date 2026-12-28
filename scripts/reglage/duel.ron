@@ -11,6 +11,7 @@
         "goals.runner_up",
         "goals.reach",
         "goals.urgency",
+        "goals.deck_share",
         "note.level_progress",
         "note.skill",
         "note.skill_value",

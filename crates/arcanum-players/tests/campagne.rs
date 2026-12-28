@@ -76,6 +76,7 @@ fn embedded_campaign_weights_are_valid() {
         assert_eq!((note.reputation, note.round_reserve), (0.7, 0.24));
         assert_eq!((goals.combat, goals.runner_up), (1.06, 0.18));
         assert_eq!((goals.reach, goals.urgency), (17.87, 0.51));
+        assert_eq!(goals.deck_share, 0.49);
     }
     let cities = |params: &AiParams| {
         let (note, goals) = (&params.note, &params.goals);

@@ -10,7 +10,7 @@ use arcanum_core::{
 };
 
 use super::fight::OutlookMemo;
-use super::goals::{GoalTerm, exploration_cost, goals};
+use super::goals::{exploration_cost, goals};
 use super::params::{AiParams, NoteParams};
 use super::prospect::{PlanMemo, prospect_with, spoils_won};
 
@@ -21,17 +21,16 @@ pub fn note(view: &PlayerView, params: &AiParams) -> f64 {
 
 /// La note à la fin du tour : les points du tour disparaissent (MKUE p. 11, *End of the Turn*).
 pub fn turn_end_note(view: &PlayerView, params: &AiParams) -> f64 {
-    turn_end_with(view, params, &ChoiceMemo::default()).0
+    turn_end_with(view, params, &ChoiceMemo::default())
 }
 
 /// La note et la note de fin du tour d'une vue, d'un seul calcul (avenant 1, coût d'un coup).
 pub(super) fn notes(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> (f64, f64) {
-    let (end, goals) = turn_end_with(view, params, memo);
+    let end = turn_end_with(view, params, memo);
     let weights = &params.note;
     // En combat, l'issue de la suite, Blessures à venir comprises (avenant 3).
     let ahead = prospect_with(view, params, &memo.plans).unwrap_or(0.0);
-    let turn = goals.now - goals.end + weights.turn * turn_resources(view);
-    (end + turn + ahead, end)
+    (end + weights.turn * turn_resources(view) + ahead, end)
 }
 
 /// Ce qui est déjà calculé pendant un choix : trajets, issues des combats et plans
@@ -98,17 +97,15 @@ impl TravelMemo {
     }
 }
 
-/// La note de fin du tour, et son terme « buts ».
-fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> (f64, GoalTerm) {
+fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
     let params = &all.note;
-    let goals = goal_term(view, all, memo, &[]);
     let scenario = view.scenario;
     let wounds_in_hand = view
         .hand
         .iter()
         .filter(|card| card.card().is_wound())
         .count();
-    let end = params.score * view.provisional_score.total() as f64
+    params.score * view.provisional_score.total() as f64
         + params.level_progress * level_progress(view)
         + params.skill * skills(view, params)
         + params.cards * deck_quality(view, params)
@@ -117,15 +114,14 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> (f64, 
         + params.crystals * f64::from(view.inventory.total() + frozen_crystal(view))
         + params.reputation * f64::from(view.reputation.value())
         + params.round_reserve * round_reserve(view)
-        + goals.end
+        + goal_term(view, all, memo, &[])
         + spoils_won(view, all)
         + params.opponents * best_opponent_fame(view, scenario)
         + params.team * team_fame(view, scenario)
         + params.duel_opportunity * duel_opportunity(view, scenario, params)
         + params.setbacks * setbacks(view) as f64
         + coming_turns(view, params)
-        + campaign(view, params);
-    (end, goals)
+        + campaign(view, params)
 }
 
 /// Spec #358 : ce qui est acquis vers la prise des cités, défenseurs vaincus et tuiles révélées.
@@ -151,7 +147,7 @@ pub(super) fn goal_term(
     all: &AiParams,
     memo: &ChoiceMemo,
     without: &[Hex],
-) -> GoalTerm {
+) -> f64 {
     let urgency = 1.0 + all.goals.urgency * round_progress(view, view.scenario);
     goals(view, all, memo, without, urgency)
 }

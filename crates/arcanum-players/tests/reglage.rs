@@ -83,7 +83,7 @@ fn repository_tuning_plan_is_valid() {
     let file =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/reglage/duel.ron");
     let plan = TuningPlan::load(&file).expect("plan du dépôt");
-    assert_eq!((plan.scenario, plan.weights.len()), (BLITZ, 26));
+    assert_eq!((plan.scenario, plan.weights.len()), (BLITZ, 27));
     // Les parties se jouent avec le planificateur réduit du plan.
     assert_eq!(plan.base().expect("départ").planner, plan.planner);
     assert_ne!(plan.planner, normal().planner);
@@ -142,12 +142,12 @@ fn tuning_moves_towards_a_known_optimum() {
 // C4 — Un poids garde son signe, et une part reste entre 0 et 1, si loin que le réglage la pousse.
 #[test]
 fn tuned_weights_stay_valid() {
-    let names = "\"goals.runner_up\", \"note.wound_in_hand\", \"note.units\"";
+    let names = "\"goals.runner_up\", \"goals.deck_share\", \"note.wound_in_hand\", \"note.units\"";
     let plan = plan(names);
-    // Le plus grand `runner_up` et `units` l'emportent toujours.
+    // Le plus grand `runner_up`, `deck_share` et `units` l'emportent toujours.
     let judge = |trials: &[Trial]| {
         let sum = |params: &AiParams| {
-            ["goals.runner_up", "note.units"]
+            ["goals.runner_up", "goals.deck_share", "note.units"]
                 .map(|name| weight(params, name).ln())
                 .iter()
                 .sum::<f64>()

@@ -89,6 +89,8 @@ pub struct GoalParams {
     /// Portée de la proximité d'un but, en points de déplacement : au-delà, 0.
     pub reach: f64,
     pub urgency: f64,
+    /// Part de la pioche dans les estimations de la manche, dans `[0, 1]`.
+    pub deck_share: f64,
     /// Valeur des récompenses d'un site conquis, par site (0 par défaut).
     #[serde(default)]
     pub site_rewards: BTreeMap<Site, f64>,
@@ -226,9 +228,13 @@ impl AiParams {
     pub fn validate(&self) -> Result<(), AiParamsError> {
         self.planner.validate()?;
         let goals = &self.goals;
-        if !(0.0..=1.0).contains(&goals.runner_up) {
-            let name = "goals.runner_up".to_string();
-            return Err(AiParamsError::OutOfRange(name, goals.runner_up));
+        for (name, value) in [
+            ("goals.runner_up", goals.runner_up),
+            ("goals.deck_share", goals.deck_share),
+        ] {
+            if !(0.0..=1.0).contains(&value) {
+                return Err(AiParamsError::OutOfRange(name.to_string(), value));
+            }
         }
         match self
             .weights()
@@ -241,7 +247,7 @@ impl AiParams {
     }
 
     /// Chaque poids simple (hors des tables), nommé comme dans le fichier.
-    fn named_weights(&mut self) -> [(&'static str, &mut f64); 43] {
+    fn named_weights(&mut self) -> [(&'static str, &mut f64); 44] {
         let note = &mut self.note;
         let values = &mut note.card_values;
         let frontier = &mut self.frontier;
@@ -254,6 +260,7 @@ impl AiParams {
             ("goals.runner_up", &mut goals.runner_up),
             ("goals.reach", &mut goals.reach),
             ("goals.urgency", &mut goals.urgency),
+            ("goals.deck_share", &mut goals.deck_share),
             ("goals.city_reward", &mut goals.city_reward),
             ("goals.besieging", &mut goals.besieging),
             ("goals.rally.beside", &mut goals.rally.beside),

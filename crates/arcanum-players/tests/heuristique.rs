@@ -112,7 +112,7 @@ fn invalid_params_are_refused() {
         }),
         Err(AiParamsError::NotFinite(_))
     ));
-    // Avenant 1 : la section `goals`, ses poids finis, `runner_up` dans [0, 1].
+    // Avenant 1 : la section `goals`, ses poids finis, `runner_up` et `deck_share` dans [0, 1].
     for (name, change) in [
         (
             "combat",
@@ -142,6 +142,7 @@ fn invalid_params_are_refused() {
             (|p: &mut AiParams| p.goals.runner_up = 1.5) as fn(&mut AiParams),
         ),
         ("runner_up", |p: &mut AiParams| p.goals.runner_up = -0.1),
+        ("deck_share", |p: &mut AiParams| p.goals.deck_share = 2.0),
     ] {
         assert!(matches!(
             refused(change),
@@ -755,72 +756,20 @@ fn golem_keep() -> PlayerView {
 
 // C41 — D11 (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) : sans siège, l'attraction d'une forteresse
 // suit l'issue de parer puis attaquer (cinq Rages : 12 d'attaque, divisée par deux, et une
-// Blessure) ; un siège qui suffit (Catapultes) l'augmente. Huit cartes : trois paient l'entrée (issue #435).
+// Blessure) ; un siège qui suffit (Catapultes) l'augmente.
 #[test]
 fn fortified_site_without_siege() {
     let params = normal();
     let mut keep = golem_keep();
-    keep.hand_limit = 8;
     assert_eq!(
         goal_part_with(&keep, &[card(BasicAction::March, 1)], &params),
         0.0
     );
-    let melee = goal_part_with(&keep, &rages(8), &params);
+    let melee = goal_part_with(&keep, &rages(5), &params);
     assert!(melee > 0.0);
     keep.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Catapults, 1))];
-    let siege = goal_part_with(&keep, &rages(8), &params);
+    let siege = goal_part_with(&keep, &rages(5), &params);
     assert!(siege > melee, "{siege} ≤ {melee}");
-}
-
-// Issue #435 — MKUE p. 7, 4.a : l'assaut commence par une entrée, 3 points sur cette colline. Cinq Rages y
-// passent trois cartes et perdent le combat ; huit gardent de quoi le gagner.
-#[test]
-fn fortified_site_counts_its_entry() {
-    let params = normal();
-    let mut keep = golem_keep();
-    assert_eq!(goal_part_with(&keep, &rages(5), &params), 0.0);
-    keep.hand_limit = 8;
-    assert!(goal_part_with(&keep, &rages(8), &params) > 0.0);
-}
-
-// Issue #435 — Une carte de déplacement paie plus de l'entrée : à combat égal (jouée de côté), des Marches
-// attirent plus que des Promesses.
-#[test]
-fn movement_cards_pay_the_entry() {
-    let params = normal();
-    let mut keep = golem_keep();
-    keep.hand_limit = 8;
-    let with = |action: BasicAction| {
-        let mut hand = rages(5);
-        hand.extend((1..=5).map(|copy| card(action, copy)));
-        goal_part_with(&keep, &hand, &params)
-    };
-    let (marches, promises) = (with(BasicAction::March), with(BasicAction::Promise));
-    assert!(marches > promises, "{marches} ≤ {promises}");
-}
-
-// Issue #435 — Deux sites au même défenseur, une colline (3 points) et un désert (5) : chacun garde l'issue de
-// sa propre entrée.
-#[test]
-fn each_site_counts_its_own_entry() {
-    let mut params = normal();
-    params.goals.runner_up = 1.0;
-    let golems = Some((token(arcanum_core::Enemy::Golems, 1), true));
-    let part = |keep, tower| {
-        let state = Fortified {
-            keep,
-            tower,
-            ..Fortified::default()
-        };
-        let mut view = view(&state.state(), SOLO);
-        view.tile_deck = Default::default();
-        view.hand_limit = 8;
-        goal_part_with(&view, &rages(8), &params)
-    };
-    let (keep, tower) = (part(golems, None), part(None, golems));
-    let both = part(golems, golems);
-    assert!(keep > tower, "{keep} ≤ {tower}");
-    assert!((both - (keep + tower)).abs() < 1e-9, "{both}");
 }
 
 // C42 — D7 : un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses
@@ -1102,49 +1051,6 @@ fn night_assault_replaces_the_color_and_the_goal() {
     let mut unarmed = view.clone();
     unarmed.hand = vec![card(BasicAction::March, 1)];
     assert!(night_assault_worth(&unarmed, &params) < worth);
-}
-
-/// La même vue, de l'Influence jouée et un village proche : l'unité, trop chère pour la main seule, attire plus
-/// pendant le tour qu'à sa fin.
-fn with_influence_played(view: &PlayerView) -> PlayerView {
-    let mut view = view.clone();
-    view.offers = recruit_view(&[Unit::UtemGuardsmen], &[]).offers;
-    view.reputation_bonus = Some(-5);
-    view.influence_points = 5;
-    view
-}
-
-/// Les mêmes poids, l'attrait des combats réduit de moitié : le but d'un combat remplacé par son issue ne doit
-/// plus compter.
-fn less_eager(params: &AiParams) -> AiParams {
-    let mut less = params.clone();
-    less.goals.combat /= 2.0;
-    less
-}
-
-// Issue #435 — L'entrée d'un site et l'assaut de nuit se jugent en cours de tour : ils retirent le but tel que la
-// note du tour le compte, Influence jouée comprise.
-#[test]
-fn entries_replace_the_goal_of_the_turn() {
-    let params = normal();
-    let night = with_influence_played(&before_the_night_assault());
-    let (worth, other) = (
-        night_assault_worth(&night, &params),
-        night_assault_worth(&night, &less_eager(&params)),
-    );
-    assert!((other - worth).abs() < 1e-9, "{other} ≠ {worth}");
-    let state = Adventure {
-        hand: rages(8),
-        ..Adventure::default()
-    };
-    let mut site = with_influence_played(&view(&state.state(), SOLO));
-    site.deck_cards.clear();
-    let reasons = [FrontierReason::Enemies {
-        colors: vec![arcanum_core::EnemyColor::Brown],
-    }];
-    let entry = |params| frontier_value(&site, &reasons, &Action::EnterAdventureSite, params);
-    let (worth, other) = (entry(&params), entry(&less_eager(&params)));
-    assert!((other - worth).abs() < 1e-9, "{other} ≠ {worth}");
 }
 
 // C13 — MKUE p. 7, 4.c : un ennemi errant provoqué par l'assaut est combattu avec les défenseurs,
@@ -1586,7 +1492,7 @@ fn influence_hand() -> [CardId; 3] {
 }
 
 // C43 — MKUE p. 8, 4.a : un village dont l'offre a une unité qui s'y recrute attire un héros qui a
-// l'Influence (d'une main, issue #435) et un jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute
+// l'Influence de la manche et un jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute
 // pas au village.
 #[test]
 fn recruit_site_attracts() {
@@ -1596,155 +1502,6 @@ fn recruit_site_attracts() {
     assert_eq!(goal_part_with(&guardsmen, &[wound(1)], &params), 0.0);
     let swordsmen = recruit_view(&[Unit::UtemSwordsmen], &[]);
     assert_eq!(goal_part_with(&swordsmen, &influence_hand(), &params), 0.0);
-}
-
-/// La part des buts dans la note de fin du tour.
-fn end_goal_part(view: &PlayerView, params: &AiParams) -> f64 {
-    let mut none = params.clone();
-    none.goals.recruitment = 0.0;
-    turn_end_note(view, params) - turn_end_note(view, &none)
-}
-
-/// Le héros au pied du village, `hand` en main, `deck` à piocher, des Gardes (5 d'Influence) à recruter.
-fn before_guardsmen(hand: Vec<CardId>, deck: Vec<CardId>) -> PlayerView {
-    let mut view = recruit_view(&[Unit::UtemGuardsmen], &[]);
-    view.deck_size = deck.len();
-    (view.hand, view.deck_cards) = (hand, deck);
-    view
-}
-
-// Issue #435 — MKUE p. 8, 4.a : une unité se paie en un tour. Une main de deux Marches et trois Blessures n'y
-// suffit pas, même si la manche entière réunit les 5 points : à la graine 60010, Difficile restait onze tours
-// au même village.
-#[test]
-fn unit_is_paid_with_one_hand_not_with_the_round() {
-    let params = normal();
-    let mut hand = marches(2);
-    hand.extend((1..=3).map(wound));
-    let poor = before_guardsmen(hand, marches(8).split_off(2));
-    assert_eq!(end_goal_part(&poor, &params), 0.0);
-    let rich = before_guardsmen(marches(2), influence_hand().to_vec());
-    assert!(end_goal_part(&rich, &params) > 0.0);
-}
-
-// Issue #435 — Les cartes gardées ne se remplacent pas : une main pleine de cartes sans Influence éloigne
-// l'unité, la même pioche derrière une main vide la rapproche.
-#[test]
-fn cards_kept_in_hand_are_not_drawn_again() {
-    let params = normal();
-    let deck = || (1..=10).map(|n| card(BasicAction::Promise, n)).collect();
-    let mut kept = before_guardsmen(marches(3), deck());
-    kept.hand.extend([wound(1), wound(2)]);
-    let empty = before_guardsmen(Vec::new(), deck());
-    let (kept, empty) = (
-        end_goal_part(&kept, &params),
-        end_goal_part(&empty, &params),
-    );
-    assert!(kept < empty, "{kept} ≥ {empty}");
-}
-
-// Issue #435 — MKUE p. 11, *End of the Turn* : l'Influence du tour disparaît à sa fin ; elle ne rapproche
-// l'unité que pendant le tour.
-#[test]
-fn unspent_influence_only_counts_during_the_turn() {
-    let params = normal();
-    let wounds: Vec<CardId> = (1..=5).map(wound).collect();
-    let mut view = before_guardsmen(wounds.clone(), wounds);
-    assert_eq!(recruit_only(&view, &params), 0.0);
-    view.influence_points = 4;
-    assert!(recruit_only(&view, &params) > 0.0);
-    assert_eq!(end_goal_part(&view, &params), 0.0);
-}
-
-/// La part du recrutement dans la note en cours de tour, main et pioche gardées.
-fn recruit_only(view: &PlayerView, params: &AiParams) -> f64 {
-    let mut none = params.clone();
-    none.goals.recruitment = 0.0;
-    note(view, params) - note(view, &none)
-}
-
-// Issue #435 — Pendant le tour aussi, la main suivante compte : jouer ses cartes n'éloigne pas l'unité.
-#[test]
-fn next_hand_counts_during_the_turn() {
-    let deck = (1..=5).map(|n| card(BasicAction::Promise, n)).collect();
-    let view = before_guardsmen(Vec::new(), deck);
-    assert!(recruit_only(&view, &normal()) > 0.0);
-}
-
-// Issue #435 — On ne pioche pas plus de cartes qu'il n'en reste.
-#[test]
-fn next_hand_draws_the_cards_left() {
-    let one = || marches(1);
-    let params = normal();
-    let last_card = before_guardsmen(Vec::new(), one());
-    assert_eq!(end_goal_part(&last_card, &params), 0.0);
-    let mut last_discard = before_guardsmen(Vec::new(), Vec::new());
-    last_discard.discard = one();
-    assert_eq!(end_goal_part(&last_discard, &params), 0.0);
-}
-
-// Issue #435 — Pioche vide, la prochaine main vient de la manche suivante, de toutes les cartes : défausse et
-// zone de jeu.
-#[test]
-fn empty_deck_hopes_for_the_next_round() {
-    let params = normal();
-    let promises = (1..=5).map(|n| card(BasicAction::Promise, n));
-    let mut view = before_guardsmen(Vec::new(), Vec::new());
-    view.discard = promises.clone().collect();
-    assert!(end_goal_part(&view, &params) > 0.0);
-    view.discard.clear();
-    let play = CardPlay::Sideways(arcanum_core::SidewaysEffect::Influence);
-    view.play_area = promises
-        .map(|card| arcanum_core::PlayedCard {
-            card,
-            play,
-            effect: arcanum_core::Effect::Influence(1),
-        })
-        .collect();
-    assert!(end_goal_part(&view, &params) > 0.0);
-}
-
-// Issue #435 — Une unité prête et une compétence s'ajoutent à la main. Une compétence déjà utilisée ce tour est de
-// nouveau prête au suivant ; retournée, non.
-#[test]
-fn units_and_skills_add_their_influence() {
-    let params = normal();
-    let wounds = |from: u16| (from..from + 5).map(wound).collect();
-    let poor = || {
-        let mut view = before_guardsmen(wounds(1), wounds(6));
-        view.command_tokens = 2;
-        view
-    };
-    assert_eq!(end_goal_part(&poor(), &params), 0.0);
-    // À eux seuls : 3 pour Négociation claire (de jour), 2 pour des Paysans, devant des Herboristes à 3.
-    let mut unit = poor();
-    unit.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Peasants, 1))];
-    unit.offers = recruit_view(&[Unit::Herbalists], &[]).offers;
-    assert!(end_goal_part(&unit, &params) > 0.0);
-    assert!(recruit_only(&unit, &params) > 0.0);
-    let with = |state: SkillState| {
-        let mut view = poor();
-        let skill = ready_skill(Skill::BrightNegotiation);
-        view.skills = vec![SkillView { state, ..skill }];
-        view
-    };
-    let ready = end_goal_part(&with(SkillState::Ready), &params);
-    assert!(ready > 0.0);
-    let used = with(SkillState::UsedThisTurn);
-    assert_eq!(end_goal_part(&used, &params), ready);
-    assert_eq!(end_goal_part(&with(SkillState::Flipped), &params), 0.0);
-    // Pendant ce tour, elle ne s'ajoute pas aux points qu'elle vient de donner.
-    let mut spent = used;
-    spent.influence_points = 3;
-    assert!((recruit_only(&spent, &params) - ready).abs() < 1e-9);
-}
-
-// Issue #435 — Une unité que la Réputation offre attire même sans Influence.
-#[test]
-fn free_unit_attracts_without_influence() {
-    let mut view = before_guardsmen(vec![wound(1)], vec![wound(2)]);
-    view.reputation_bonus = Some(5);
-    assert!(end_goal_part(&view, &normal()) > 0.0);
 }
 
 /// La part du seul recrutement dans la note de `view` : les autres buts, qui le masqueraient, à 0.
@@ -3500,7 +3257,7 @@ fn two_wounds_rested(view: &PlayerView) -> f64 {
         - turn_end_worth(view, vec![march], None)
 }
 
-// C82 (issue #435) — MKUE p. 6, 7.a : se reposer jette autant de Blessures qu'on veut avec une carte. Chacune
+// C79 (issue #435) — MKUE p. 6, 7.a : se reposer jette autant de Blessures qu'on veut avec une carte. Chacune
 // vaut ce qu'elle coûtait en main ; la note du nœud de départ ne le voit pas.
 #[test]
 fn wounds_discarded_by_a_rest_leave_the_hand() {
@@ -3510,7 +3267,7 @@ fn wounds_discarded_by_a_rest_leave_the_hand() {
     assert!(relief > 0.0 && (gap - relief).abs() < 1e-9, "{gap}");
 }
 
-// C83 (issue #435) — MKUE p. 11, *Wounds and Healing* 1.c : à la fin de la manche, la main retourne dans le
+// C80 (issue #435) — MKUE p. 11, *Wounds and Healing* 1.c : à la fin de la manche, la main retourne dans le
 // paquet. Au dernier tour, annoncé par un joueur ou par le fantôme, ou au dernier de la partie, jeter ses
 // Blessures ne sert à rien.
 #[test]
@@ -3527,7 +3284,7 @@ fn a_rest_is_worth_nothing_on_the_last_turn() {
     assert_eq!(two_wounds_rested(&last), 0.0);
 }
 
-// C84 (issue #435) — MKUE p. 11, 4.a : la clairière retire la Blessure du jeu : elle ne coûte plus au score, et
+// C81 (issue #435) — MKUE p. 11, 4.a : la clairière retire la Blessure du jeu : elle ne coûte plus au score, et
 // quitte la main si elle en vient.
 #[test]
 fn a_wound_thrown_on_the_glade_leaves_the_deck() {
@@ -3545,7 +3302,7 @@ fn a_wound_thrown_on_the_glade_leaves_the_deck() {
     );
 }
 
-// C84 (issue #435) — Sur la clairière, une Rage et une Blessure en main, Normal retire la Blessure du jeu au
+// C81 (issue #435) — Sur la clairière, une Rage et une Blessure en main, Normal retire la Blessure du jeu au
 // lieu de se reposer, ce qui la garderait dans son paquet.
 #[test]
 fn hero_throws_his_wound_on_the_glade() {
@@ -3563,7 +3320,7 @@ fn hero_throws_his_wound_on_the_glade() {
     assert_eq!(wounds(&state), before - 1);
 }
 
-// C82 (issue #435) — MKUE p. 6, 7.a : une carte et quatre Blessures en main, rien d'autre à faire : Normal les
+// C79 (issue #435) — MKUE p. 6, 7.a : une carte et quatre Blessures en main, rien d'autre à faire : Normal les
 // jette toutes au lieu de passer ses tours avec.
 #[test]
 fn hero_rests_with_a_hand_of_wounds() {

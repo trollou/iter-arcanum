@@ -51,6 +51,7 @@
         runner_up: 0.25,
         reach: 20.0,
         urgency: 1.0,
+        deck_share: 0.5,
         // Un sort ou un artefact ; les deux ; deux cristaux ; un artefact et trois cristaux.
         site_rewards: {
             Dungeon: 5.0,

@@ -5,11 +5,10 @@ use std::collections::HashSet;
 
 use arcanum_core::{
     BasicColor, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex,
-    MoveCost, Offer, Placement, PlayerView, Site, TilePosition, Unit, move_cost, placement,
-    provoked, recruit_place,
+    Offer, Placement, PlayerView, Site, TilePosition, Unit, placement, provoked, recruit_place,
 };
 
-use super::estimate::Influence;
+use super::estimate::round_influence;
 use super::fight::{Fight, FightRules, Resources};
 use super::note::{ChoiceMemo, cities_open, distance, goal_term, rampaging};
 use super::params::AiParams;
@@ -21,14 +20,6 @@ use super::prospect::garrison;
 /// sur place, ou bloqué derrière un lac (fil 3).
 fn nearness(cost: u32, reach: f64) -> f64 {
     (1.0 - f64::from(cost) / reach.max(1.0)).max(0.0)
-}
-
-/// Le terme « buts », en cours de tour et à la fin du tour : ils ne diffèrent que par l'Influence déjà
-/// jouée, qui rapproche une unité pendant le tour et disparaît à sa fin (issue #435).
-#[derive(Clone, Copy, Debug, Default)]
-pub(super) struct GoalTerm {
-    pub(super) now: f64,
-    pub(super) end: f64,
 }
 
 /// Le terme « buts » : chaque but vaut `poids × valeur × proximité`, la valeur étant l'issue estimée d'un
@@ -43,16 +34,16 @@ pub(super) fn goals(
     memo: &ChoiceMemo,
     without: &[Hex],
     urgency: f64,
-) -> GoalTerm {
+) -> f64 {
     let Some(figure) = view.figure else {
-        return GoalTerm::default();
+        return 0.0;
     };
     let travel = memo.travel.travel(view, figure);
     let explore = travel.explore;
     let travel = travel.costs;
     let weights = &params.goals;
     let reach = weights.reach;
-    let others: Vec<f64> = cities(view, params, &travel, memo, without)
+    let values = cities(view, params, &travel, memo, without)
         .into_iter()
         .map(|value| weights.cities * value)
         .chain(std::iter::once(
@@ -66,17 +57,12 @@ pub(super) fn goals(
                 .into_iter()
                 .map(|value| weights.combat * value),
         )
-        .collect();
-    let recruits = recruitment(view, params, &travel);
-    let with = |recruit: fn(&GoalTerm) -> f64| {
-        let recruits = recruits.iter().map(recruit);
-        let recruits = recruits.map(|value| urgency * weights.recruitment * value);
-        combine(others.iter().copied().chain(recruits), weights.runner_up)
-    };
-    GoalTerm {
-        now: with(|recruit| recruit.now),
-        end: with(|recruit| recruit.end),
-    }
+        .chain(
+            recruitment(view, params, &travel)
+                .into_iter()
+                .map(|value| urgency * weights.recruitment * value),
+        );
+    combine(values, weights.runner_up)
 }
 
 /// Spec #358 : le facteur de l'exploration, but et tuile révélée, tant qu'une cité connue reste à
@@ -151,7 +137,7 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
     if fight.hidden.is_empty() {
         return None;
     }
-    let goal = goal_term(view, params, memo, &[]).now - goal_term(view, params, memo, &[hex]).now;
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &[hex]);
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -169,7 +155,7 @@ pub(super) fn assault_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMe
     let mut fight = site_fight(view, params, hex, site)?;
     // Les ennemis visibles des cases à combattre : ceux que l'assaut provoque (le caché n'y est pas).
     fight.known = hexes.iter().flat_map(|&hex| to_fight(view, hex)).collect();
-    let goal = goal_term(view, params, memo, &[]).now - goal_term(view, params, memo, hexes).now;
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, hexes);
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -261,8 +247,7 @@ pub(super) fn threshold_gain(
     if outcome <= 0.0 {
         return None;
     }
-    // Les buts de fin du tour, note à laquelle ce gain s'ajoute ; ouvrir le combat a déjà perdu l'Influence.
-    let goal = goal_term(view, params, memo, &[]).end - goal_term(view, params, memo, &hexes).end;
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &hexes);
     Some(outcome - goal)
 }
 
@@ -330,46 +315,26 @@ fn fight_goals(
     memo: &ChoiceMemo,
     fights: impl Iterator<Item = (Approach, Fight)>,
 ) -> Vec<f64> {
-    let reachable: Vec<(u32, (Fight, u32))> = fights
+    let reachable: Vec<(u32, Fight)> = fights
         .filter_map(|(approach, fight)| {
-            let (cost, entry) = match approach {
-                Approach::Next(hex) => (
-                    cheapest(travel, |to| to.is_adjacent(hex)),
-                    assault_cost(view, hex),
-                ),
-                Approach::On(hex) => (cheapest(travel, |to| to == hex), 0),
-            };
-            let cost = cost?;
+            let cost = match approach {
+                Approach::Next(hex) => cheapest(travel, |to| to.is_adjacent(hex)),
+                Approach::On(hex) => cheapest(travel, |to| to == hex),
+            }?;
             // Trop loin pour valoir quelque chose : son issue n'est pas estimée (A6).
-            (nearness(cost, params.goals.reach) > 0.0).then_some((cost, (fight, entry)))
+            (nearness(cost, params.goals.reach) > 0.0).then_some((cost, fight))
         })
         .collect();
     if reachable.is_empty() {
         return Vec::new();
     }
-    let fights: Vec<(&Fight, u32)> = reachable
-        .iter()
-        .map(|(_, (fight, entry))| (fight, *entry))
-        .collect();
+    let fights: Vec<&Fight> = reachable.iter().map(|(_, fight)| fight).collect();
     memo.outlooks
         .typical(view, &fights, params)
         .into_iter()
         .zip(&reachable)
         .map(|(value, &(cost, _))| value.max(0.0) * nearness(cost, params.goals.reach))
         .collect()
-}
-
-/// Issue #435 : les points de déplacement qu'une main dépense pour entrer dans ce site fortifié depuis une
-/// case voisine (MKUE p. 7, 4.a) ; 0 pour un ennemi errant, qui se défie sans bouger.
-fn assault_cost(view: &PlayerView, hex: Hex) -> u32 {
-    let cost = view
-        .map
-        .space(hex)
-        .map(|space| move_cost(space, &view.move_rules));
-    match cost {
-        Some(MoveCost::Fortified(points)) => u32::from(points),
-        _ => 0,
-    }
 }
 
 /// Le meilleur but plus `runner_up` × le deuxième, sans les buts nuls ou négatifs.
@@ -423,7 +388,7 @@ fn cities(
             let garrison = Garrison::of(view, hex, city.color);
             let outcome = |share| {
                 let fights = garrison.shares(view, params, share);
-                let fights: Vec<(&Fight, u32)> = fights.iter().map(|fight| (fight, 0)).collect();
+                let fights: Vec<&Fight> = fights.iter().collect();
                 mean(&memo.outlooks.typical(view, &fights, params))
             };
             let alone = outcome(garrison.count());
@@ -616,8 +581,8 @@ pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Opti
 
 /// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure.
 /// Valeur : niveau × `units` × part des manches restantes, moins celle de l'unité renvoyée faute
-/// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : `affordable`.
-fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<GoalTerm> {
+/// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : Influence estimée / coût.
+fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
     let Some(bonus) = view.reputation_bonus else {
         return Vec::new();
     };
@@ -652,7 +617,7 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
     } else {
         0.0
     };
-    let influence = Influence::of(view);
+    let influence = round_influence(view, params.goals.deck_share);
     let sites = view.map.tiles().flat_map(|(position, _)| position.hexes());
     sites
         .filter_map(|hex| {
@@ -671,33 +636,18 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
                 .map(|definition| {
                     let gain = worth(definition.level) - disbanded;
                     let cost = (f64::from(definition.influence) - f64::from(bonus)).max(0.0);
-                    let worth = |influence| gain.max(0.0) * affordable(influence, cost);
-                    GoalTerm {
-                        now: worth(influence.now),
-                        end: worth(influence.next),
-                    }
+                    let feasibility = if cost > 0.0 {
+                        (influence / cost).min(1.0)
+                    } else {
+                        1.0
+                    };
+                    gain.max(0.0) * feasibility
                 })
-                .fold(GoalTerm::default(), |best, unit| GoalTerm {
-                    now: best.now.max(unit.now),
-                    end: best.end.max(unit.end),
-                });
-            let near = nearness(cheapest(travel, |to| to == hex)?, params.goals.reach);
-            Some(GoalTerm {
-                now: best.now * near,
-                end: best.end * near,
-            })
+                .fold(0.0, f64::max);
+            let cost = cheapest(travel, |to| to == hex)?;
+            Some(best * nearness(cost, params.goals.reach))
         })
         .collect()
-}
-
-/// Issue #435 : à quel point cette Influence paie ce coût : 1 si elle y suffit, 0 à la moitié, négatif en
-/// dessous (un but négatif ne compte pas). Une unité qu'aucune main ne paie gardait le héros à ses pieds.
-fn affordable(influence: f64, cost: f64) -> f64 {
-    if influence >= cost {
-        1.0
-    } else {
-        2.0 * influence / cost - 1.0
-    }
 }
 
 /// Issue #388 (spec #198, C19) : le propriétaire de la forteresse de cette case s'y trouve : le
