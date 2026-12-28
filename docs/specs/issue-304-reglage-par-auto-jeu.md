@@ -1,6 +1,6 @@
 # #304 — Régler les ordinateurs par auto-jeu et classer les niveaux
 
-- Statut : validée (Mathieu, 2026-12-27) ; à coder après la fusion du code de la spec #402
+- Statut : validée (Mathieu, 2026-12-27), implémentée le 2026-12-28 (PR #406) ; A2 au seuil et A3 manqué de peu, acceptés (D4), les autres critères atteints
 - Issue : #304 (Epic #301, milestone v0.7.0)
 - Dépend de : spec #402 (à fusionner avant tout réglage définitif), #303 (recherche, objectifs des niveaux), #358 (poids par phase), #371 et #398 (séries
   longues, deux versions comparées), #299 (arène)
@@ -245,6 +245,18 @@ assauts de nuit. Mesures du 2026-12-28, graines jamais vues ; « avant » : `mai
 | A7, garde-fou (version affaiblie : Normal à 200 coups simulés) | baisse signalée : score de Normal seul 67,3 → 52,1 (− 15,2 ± 2,1) ; version contre elle-même : rien de signalé | — | atteint |
 
 Les victoires sont celles du bilan de l'arène, où une victoire partagée compte pour chacun ; comptée pour moitié, A1 vaut 68,5 % et A2 61,5 %.
+
+**Contrôle avec le correctif #424** (fusionné après le réglage ; mêmes graines que ci-dessus, exécution 52245066341). Le réglage n'est pas refait :
+
+| Critère | Sans #424 | Avec #424 |
+|---|---|---|
+| A1 (300) | 69 % ± 3 ; score 60,1 | 70 % ± 3 ; score 61,5 |
+| A2 (300) | 62 % ± 3 | 64 % ± 3 |
+| A5, un Expert contre deux Difficile (90) | 47 % ± 5 | 46 % ± 5 |
+| A5, Conquête totale à deux (100) | 73 % ± 4, une cité prise 15 % | 61 % ± 5, une cité prise 21 % |
+
+En Conquête totale, Expert fait donc jeu égal avec ses anciens poids (62 %, mesurés sans #424), à l'erreur près : le gain de la première série n'est pas
+confirmé. A3, A4 et A6 n'ont pas été remesurés avec #424.
 
 **Ce que le réglage a trouvé** (douze parties contre Difficile, mêmes graines, en local) : Expert engage plus de combats (3,8 → 6,0 par partie, presque tous
 gagnés), entre plus souvent dans les sites d'aventure (0,6 → 2,2), explore un peu moins (3,4 → 2,4 tuiles) et achète moins d'actions
