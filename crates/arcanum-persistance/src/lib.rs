@@ -195,18 +195,19 @@ pub fn save(dir: &Path, stem: &str, game: &SaveGame) -> Result<PathBuf, SaveErro
         path = dir.join(format!("{stem}-{suffix}.{EXTENSION}"));
         suffix += 1;
     }
-    write(&path, game)?;
+    save_at(&path, game)?;
     Ok(path)
 }
 
 /// Écrit la sauvegarde automatique, qui remplace la précédente.
 pub fn save_auto(dir: &Path, game: &SaveGame) -> Result<PathBuf, SaveError> {
     let path = dir.join(format!("{AUTOSAVE_NAME}.{EXTENSION}"));
-    write(&path, game)?;
+    save_at(&path, game)?;
     Ok(path)
 }
 
-fn write(path: &Path, game: &SaveGame) -> Result<(), SaveError> {
+/// Écrit la partie dans ce fichier précis, en le remplaçant (issue #422).
+pub fn save_at(path: &Path, game: &SaveGame) -> Result<(), SaveError> {
     let text = serde_json::to_string_pretty(game)
         .map_err(|error| SaveError::Serialize(error.to_string()))?;
     fs::write(path, text).map_err(|error| SaveError::Io(error.to_string()))?;
