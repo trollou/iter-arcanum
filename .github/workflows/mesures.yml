@@ -209,7 +209,7 @@ jobs:
           tee -a "$GITHUB_STEP_SUMMARY" < bilan.md
           cat lots/lot-*.jsonl > resultats.jsonl
           # Maquette #426 : écarts par graine, dans le journal.
-          if [ "$SERIES" = essais-426/expert.txt ]; then python3 essais-426/expert.py resultats.jsonl; fi
+          if [[ "$SERIES" = essais-426/expert* ]]; then python3 essais-426/expert.py resultats.jsonl; fi
           if [ "$code" -eq 3 ]; then echo "::error::Un niveau est plus faible que dans $REFERENCE : voir « Check » à la fin du bilan."; fi
           exit "$code"
       - uses: actions/upload-artifact@v7

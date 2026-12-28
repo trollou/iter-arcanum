@@ -1,0 +1,5 @@
+# Suite d'expert.txt (spec #426) : juge de coopération qui vise aussi les cités (c3f, 30 points par cité), et duels de confirmation.
+EC0 blitz-cooperation expert=essais-426/e.ron,expert=essais-426/e.ron        99250..99399 360
+EC3 blitz-cooperation expert=essais-426/ec3f.ron,expert=essais-426/ec3f.ron  99250..99399 400
+EDa blitz-conquest expert=essais-426/ed2f.ron,expert=essais-426/e.ron        99250..99399 330
+EDb blitz-conquest expert=essais-426/e.ron,expert=essais-426/ed2f.ron        99250..99399 330

@@ -2,13 +2,14 @@
 import os
 os.environ["OPENBLAS_NUM_THREADS"]="1"
 import sys,json,os,glob,collections,numpy as np
+BONUS=float(os.environ.get('CITE',0))  # points ajoutés à chacun par cité prise par l'équipe
 out,mode=sys.argv[1:3];X=[];Y=[];G=[];W=[]
 for a in sys.argv[3:]:
     d,_,w=a.partition(':');w=float(w or 1)
     res={}
     for l in open(f'/tmp/j/res/{d}.jsonl'):
         g=json.loads(l)
-        if g['outcome']=='Finished': res[g['seed']]=[s['score'] for s in g['seats']]
+        if g['outcome']=='Finished': res[g['seed']]=[s['score']+BONUS*sum(x['cities_conquered'] for x in g['seats']) for s in g['seats']]
     for f in glob.glob(f'/tmp/j/feat/{d}/*'):
         n=int(f.split('/')[-1]);seed,seat=n//10,n%10
         if seed not in res: continue

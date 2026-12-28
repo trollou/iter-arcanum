@@ -11,3 +11,5 @@ Base : `feature/304-reglage-par-auto-jeu` et `main` du 2026-12-28, plus la corre
 - `work.sh`, `add.sh`, `next.sh` : file d'attente des parties. `cmp.py` : écarts par graine. `suite.rs` (arcanum-persistance, exemple) :
   finir une partie de référence depuis un tour.
 - `resultats/` : une ligne par partie. S0/U0 sans juge, T2f/U2f avec s2f, T2 avec s2, S2 avec m2, C0/C2 coopération, Da/Db duel, E0/E2 Expert.
+- Expert en coopération et en duel : `expert.txt` (graines 99100, juges `c2f` et `d2f`, résultat dans `resultats/expert-99100.txt`), puis `expert2.txt`
+  (graines 99250, `c3f` : appris avec `CITE=30`, soit 30 points par cité prise par l'équipe). Workflow « Mesures » sur cette branche ; `expert.py` donne les écarts.
