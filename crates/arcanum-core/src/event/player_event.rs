@@ -3,7 +3,7 @@
 use super::*;
 
 /// Un événement tel qu'un joueur a le droit de le voir.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize)]
 pub enum PlayerEvent {
     // Spec #206 : ce qu'un joueur fait aux autres.
     /// Une Blessure en main de `to`, sans jet ni parade ; `payment` : la couleur du mana que `to`
