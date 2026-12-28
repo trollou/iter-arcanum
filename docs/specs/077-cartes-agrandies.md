@@ -61,7 +61,8 @@ dans la bande, centrée verticalement, en coordonnées de texture (0 en haut, 1 
 
 **Cartes plus grandes** (Q2)
 
-`CARD_WIDTH` passe de 200 à 216 points et `CARD_HEIGHT` de 212 à 240. Les cas C9 à C12 bis de la spec 073 gardent leurs
+`CARD_WIDTH` passe de 200 à 216 points et `CARD_HEIGHT` de 212 à 240, puis **220** (issue #420 : le panneau du bas
+laissait du vide sous les cartes simples alors que le panneau de droite défilait). Les cas C9 à C12 bis de la spec 073 gardent leurs
 situations, avec les nombres recalculés ; leurs tests sont **modifiés** (voir « Tests existants modifiés »).
 
 - **C3** — Largeurs (073 C9) : 2 unités et 5 cartes dans 1 600 points tiennent à leur largeur naturelle (440 et 1 112) ;
@@ -74,7 +75,7 @@ situations, avec les nombres recalculés ; leurs tests sont **modifiés** (voir 
 - **C6** — (073 C12) Survoler la dernière ne change rien ; 4 cartes dans 300 points, la 2e survolée : 0, 0, 84, 84
   (`fan_layout_last_and_too_narrow`). La carte sous le pointeur reste la même aux abscisses 10, 70, 599, 200 et 330
   (`card_under_pointer_is_the_top_one`, inchangé : ses nombres tombent juste avec 216).
-- **C7** — Hauteur d'une carte survolée (073 C12 bis) : un contenu de 150 points donne 240 (jamais plus petite), un
+- **C7** — Hauteur d'une carte survolée (073 C12 bis) : un contenu de 150 points donne 220 (jamais plus petite), un
   contenu de 300 points donne 300, plafonné à 260 si la fenêtre n'a que 260 points au-dessus du bas de la carte
   (`hovered_card_grows_to_its_content`).
 
@@ -89,10 +90,10 @@ recalculés (C3 à C7) : `section_widths_share_space`, `fan_layout_overlaps_when
 
 - **L1** — Une carte ou une unité sans image (actions avancées, sorts, artefacts aujourd'hui) : pas de bande, le texte
   commence sous le nom, comme aujourd'hui (spec 072, C9 : aucune image demandée).
-- **L2** — Une carte dont le contenu dépasse 240 points (actions avancées au texte long, unité avec bannière) : coupée et
+- **L2** — Une carte dont le contenu dépasse 220 points (actions avancées au texte long, unité avec bannière) : coupée et
   marquée « … », elle grandit au survol (spec 073, C12 bis, ici C7), sans autre changement.
 - **L3** — Une Blessure en mode choix (défausse, Concentration) garde ses boutons sous l'image : l'image a un côté fixe
-  (180 points) qui leur laisse la place. En fin du tour, sa case « Défausser » est dans l'en-tête, comme celle des autres
+  (160 points) qui leur laisse la place. En fin du tour, sa case « Défausser » est dans l'en-tête, comme celle des autres
   cartes (issue privée 282).
 - **L4** — L'image ne porte aucune action : la cliquer fait comme cliquer le fond de la carte (rien).
 
@@ -118,9 +119,9 @@ Tailles en points d'egui.
   (bouton « i » à droite du nom, sauf un artefact) et le bloc renforcé s'ouvre sur « —— pastille Renforcé —— ».
 - **Unité** (panneau du bas, et sous la main au combat) : même bande sous l'en-tête ; armure, résistances et état dessous,
   sur toute la largeur ; bannière et boutons ensuite (vérification à l'œil, partie préparée `unites`).
-- **Carte plus grande** : 216 × 240 au lieu de 200 × 212 (C3 à C7) ; le panneau du bas prend 28 points de hauteur de plus
-  au plateau (vérification à l'œil).
-- **Blessure** : sous son nom, son image seule, **180 × 180, centrée**, non recadrée (C1, L3 ; vérification à l'œil,
+- **Taille de la carte** : 216 × 220 (C3 à C7 ; 216 × 240 avant l'issue #420, 200 × 212 avant cette spec). Les cartes
+  d'action de base tiennent (vérification à l'œil) ; un texte long (sort, artefact) peut être coupé (L2).
+- **Blessure** : sous son nom, son image seule, **160 × 160, centrée**, non recadrée (C1, L3 ; vérification à l'œil,
   `main-blessures`).
 - **Pas d'image agrandie au survol** (Q3) : la bande suffit.
 - **Fenêtre Offres et fenêtres de choix** (artefact, sort) : inchangées dans cette spec, vignette de 64 en haut à droite
