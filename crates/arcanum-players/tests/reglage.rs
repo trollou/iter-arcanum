@@ -83,7 +83,7 @@ fn repository_tuning_plan_is_valid() {
     let file =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/reglage/duel.ron");
     let plan = TuningPlan::load(&file).expect("plan du dépôt");
-    assert_eq!((plan.scenario, plan.weights.len()), (BLITZ, 27));
+    assert_eq!((plan.scenario, plan.weights.len()), (BLITZ, 26));
     // Les parties se jouent avec le planificateur réduit du plan.
     assert_eq!(plan.base().expect("départ").planner, plan.planner);
     assert_ne!(plan.planner, normal().planner);
