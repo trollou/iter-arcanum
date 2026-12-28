@@ -288,3 +288,12 @@ Aucune.
 - **D5** (Mathieu, 2026-12-27, issue #424) — D3 est annulée : mesurée sur le score et sur plus de parties que devant les cités, l'estimation de
   l'assaut de nuit apporte un petit gain (Normal, Conquête en solitaire, 96 parties : + 2,6 ± 1,1 de score ; Difficile, 24 parties :
   + 1,5 ± 1,4, non concluant). C9 et C10 sont rétablis, C13 ajouté.
+
+  Confirmé sur le code final, Conquête en solitaire, graines neuves, avant → après sur les mêmes parties (le 2026-12-28) :
+
+  | Niveau | Graines | Gloire | Score |
+  |---|---|---|---|
+  | Normal | 40000 à 40399 | 41,8 → 42,7 (+ 0,9 ± 0,3) | 65,7 → 67,6 (+ 1,9 ± 0,4) |
+  | Difficile | 41000 à 41149 | 47,0 → 48,0 (+ 1,0 ± 0,6) | 76,9 → 80,1 (+ 3,1 ± 0,9) |
+
+  Parties avec une cité prise : Normal 1 % → 0 %, Difficile 2 % → 3 % (pas d'écart mesurable). Temps de calcul non mesuré à part.
