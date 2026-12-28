@@ -173,7 +173,7 @@ remplacement des poids en solitaire (`search_player`), l'arrêt au temps (`--min
 - **C2** — Même plan, même graine, même nombre de parties : mêmes poids avec un fil de calcul ou quatre (`tuning_does_not_depend_on_threads`).
 - **C3** — Étant donné des parties remplacées par une fonction connue (la meilleure variante gagne plus souvent), le réglage se rapproche de l'optimum pour les poids qui comptent
   (`tuning_moves_towards_a_known_optimum`).
-- **C4** — Un poids réglé garde son signe, et `goals.runner_up` et `goals.deck_share` restent entre 0 et 1 : le résultat passe `AiParams::validate` (`tuned_weights_stay_valid`).
+- **C4** — Un poids réglé garde son signe, et `goals.runner_up` reste entre 0 et 1 (`goals.deck_share` aussi, jusqu'à l'issue #435 qui l'a retiré) : le résultat passe `AiParams::validate` (`tuned_weights_stay_valid`).
 - **C5** — Les deux variantes d'un essai jouent la même graine aux deux places, donc avec les mêmes héros par place (`variants_swap_seats`).
 - **C6** — Une partie qui finit par une anomalie ne fait bouger aucun poids ; elle est comptée, avec sa graine (`anomalous_games_do_not_move_weights`).
 - **C7** — La moyenne de deux réglages à 2 et 8 donne 4 ; des fichiers qui ne règlent pas les mêmes poids sont refusés (`average_is_geometric`).

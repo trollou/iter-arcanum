@@ -193,7 +193,7 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
 | `combat` : défenseurs visibles ou cachés d'une forteresse ou d'une tour de mage (MKUE p. 8, 1) | voisine du site | idem, avec la récompense du site (`site_rewards`) |
 | `combat` : site d'aventure non conquis | le site | idem ; des ruines face cachée ne disent pas leurs ennemis et ne comptent pas |
 | `exploration` | d'où explorer un emplacement où la prochaine tuile peut être posée (MKUE p. 7, 5.a et 5.e, et p. 14 ; issue #412), s'il reste des tuiles dans la pioche | 1 |
-| `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité moins celle de l'unité renvoyée faute de jeton de commandement libre, × `min(1, influence estimée / coût)` |
+| `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité moins celle de l'unité renvoyée faute de jeton de commandement libre, × faisabilité (ci-dessous) |
 
 - **Proximité** : `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_ending_in` : ni
   ennemi errant, ni site fortifié traversé sauf conquis, cité comprise, issue #388 ; jamais la forteresse d'un adversaire,
@@ -205,8 +205,15 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
   monastère non incendié, forteresse conquise par lui ou, en coopération, par un allié qui ne s'y trouve pas, tour de mage ou cité conquise par
   n'importe qui, comme le moteur, issue #363 ; rien sur la Réputation X). Valeur d'une unité :
   niveau × `units` × part des manches restantes (`1 − (manche − 1) / manches`). Coût : son Influence moins le bonus de
-  Réputation, au moins 0. Influence estimée (`estimate.rs`) : la main, plus `deck_share` × la pioche, les points du tour, les
-  unités et les compétences prêtes ; la plus grande valeur de chaque carte, au moins 1 de côté.
+  Réputation, au moins 0. Influence estimée
+  (`estimate.rs`) : celle **d'une main**, car une unité se paie en un tour (issue #435). Pendant le tour, la main et les points
+  déjà joués, ou la main suivante si elle promet plus ; en fin de tour, la main suivante seule : les cartes gardées et, pour
+  chaque carte à piocher, la moyenne de la pioche (pioche vide, de toutes les cartes : la manche suivante). Plus les unités et
+  les compétences prêtes ; la plus grande valeur de chaque carte, au moins 1 de côté. Faisabilité :
+  `2 × influence / coût − 1`, entre 0 et 1 : une main qui n'en réunit que la moitié ne vaut rien.
+- **Entrée d'un site fortifié** (issue #435) : l'assaut d'une forteresse ou d'une tour de mage commence par une entrée (MKUE
+  p. 7, 4.a). Son issue est celle de la main type **moins les cartes qui la paient** (coût de la case / déplacement moyen d'une
+  carte, arrondi). Une cité garde la main type entière (non mesuré).
 
 #### Issue d'un combat (`fight.rs`)
 
@@ -378,13 +385,13 @@ premiers coups sans choisir, contre des boucles sans fin d'actions gratuites :
 - `planner` : `horizon` (`Some(n)` ou `None`), `beam_width`, `combat_beam_width`, `max_nodes`, `noise` ;
 - `note` : un poids par terme du tableau (`expected_wound` : le coût d'une Blessure estimée), les valeurs des cartes par catégorie
   et leurs surcharges, la valeur d'une compétence et ses surcharges, le facteur d'une unité blessée, la main de référence du duel ;
-- `goals` : `cities`, `exploration`, `combat`, `recruitment`, `runner_up`, `reach`, `urgency`, `deck_share`, `site_rewards`
+- `goals` : `cities`, `exploration`, `combat`, `recruitment`, `runner_up`, `reach`, `urgency`, `site_rewards`
   (`Site` → valeur, défaut 0), `city_reward` (la conquête d'une cité, défaut 0), `rally` (`beside`, `per_hex`, `far`) ;
 - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`, `other_player`, `combat` ;
 - `rules` : `tactics` (`Tactic` → valeur), `full_defense_hand`.
 
 Validation (`AiParamsError`, `thiserror`) : `beam_width` ≥ 1, `max_nodes` ≥ 1, `horizon` ≥ 1 s'il est donné, `noise` ≥ 0 et
-fini, `runner_up` et `deck_share` dans `[0, 1]`, tout poids fini.
+fini, `runner_up` dans `[0, 1]`, tout poids fini.
 
 **Niveaux** : les poids se règlent dans l'arène sans nouvelle validation (D6). Facile a les poids de Normal et prévoit moins loin
 (D13).
@@ -534,14 +541,21 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   siège qui suffit l'augmente (`fortified_site_without_siege`) — D11.
 - **C42** — Un site d'aventure non conquis vaut d'après les jetons encore inconnus de ses couleurs : retirer les plus
   faibles de la pile (dans la défausse) fait baisser sa valeur (`hidden_defenders_use_unknown_tokens`, D7).
-- **C43** — Un village dont l'offre a une unité qui s'y recrute attire un héros qui a l'Influence de la manche et un
+- **C43** — Un village dont l'offre a une unité qui s'y recrute attire un héros qui a l'Influence (d'une main, issue #435) et un
   jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute pas au village (`recruit_site_attracts`).
 - **C44** — Sans jeton libre, la valeur est celle de la nouvelle unité moins celle de l'unité renvoyée : une unité moins
   bonne que la plus faible n'attire pas ; au village, avec l'Influence, Normal recrute plutôt que de finir le tour
   (`recruit_counts_disbanded_unit`).
 - **C45** — La même unité attire moins à la dernière manche qu'à la première (`recruit_value_fades_with_rounds`).
 - **C57** — La main type est de `hand_limit` cartes : une main de 2 cartes fortes et une pioche de 8 Blessures n'attirent
-  pas vers un ennemi d'armure 6, qu'elles atteignaient avec `deck_share` (`goals_use_a_typical_hand`).
+  pas vers un ennemi d'armure 6, qu'elles atteignaient avec la moitié de la pioche (`goals_use_a_typical_hand`).
+- **C79** — Issue #435 : une unité qu'une main ne paie pas n'attire pas, même si la manche entière y suffirait
+  (`unit_is_paid_with_one_hand_not_with_the_round`) ; une main gardée sans Influence l'éloigne
+  (`cards_kept_in_hand_are_not_drawn_again`) ; l'Influence jouée ne compte que pendant le tour
+  (`unspent_influence_only_counts_during_the_turn`) ; pioche vide, la manche suivante compte
+  (`empty_deck_hopes_for_the_next_round`).
+- **C80** — Issue #435 : cinq cartes qui gagneraient contre une forteresse mais dont trois paient l'entrée n'y attirent pas
+  (`fortified_site_counts_its_entry`).
 - **C58** — Sur un site d'aventure que la main type ne gagne pas, la note de fin du tour est plus haute sur une case vers
   un autre but que sur le site (`unwinnable_site_does_not_hold_the_hero`).
 - **C70** — Une cité qu'aucune main type n'entame n'attire pas (`unwinnable_city_does_not_attract`).
