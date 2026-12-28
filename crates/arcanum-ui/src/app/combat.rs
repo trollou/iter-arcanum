@@ -386,6 +386,11 @@ impl IterArcanumApp {
     /// qui s'appliquent, total et ce qui manque (spec #277, C21), conversion.
     fn in_progress_lines(&mut self, ui: &mut egui::Ui, combat: &CombatScreen) -> Option<Command> {
         let mut clicked = None;
+        // Issue #419 : la conversion qui attend le choix des cibles, grisée.
+        if let Some(awaiting) = &combat.awaiting_conversion {
+            ui.add_enabled(false, egui::Button::new(&awaiting.label))
+                .on_disabled_hover_text(&awaiting.tooltip);
+        }
         // Spec #369, C10, C11 : avant la première carte, le compteur à 0 contre un seul ennemi.
         let panel = combat.in_progress.as_ref().or(combat.expected.as_ref())?;
         ui.horizontal_wrapped(|ui| {

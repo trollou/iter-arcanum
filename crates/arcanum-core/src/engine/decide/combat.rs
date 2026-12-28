@@ -56,7 +56,8 @@ pub(super) fn combat_actions(
         Action::SpendMoveAsAttack => {
             let p = state.player(player).ok_or(ActionError::NotLegal)?;
             let combat = p.combat.as_ref().ok_or(ActionError::NotLegal)?;
-            let (kind, _) = move_conversion(p, combat).ok_or(ActionError::NotLegal)?;
+            let (kind, _) = move_conversion(&p.modifiers, p.move_points, combat)
+                .ok_or(ActionError::NotLegal)?;
             Ok(vec![Event::MoveSpentAsAttack {
                 player,
                 ranged: kind != AttackKind::Melee,
@@ -65,7 +66,8 @@ pub(super) fn combat_actions(
         Action::SpendInfluenceAsBlock => {
             let p = state.player(player).ok_or(ActionError::NotLegal)?;
             let combat = p.combat.as_ref().ok_or(ActionError::NotLegal)?;
-            let element = influence_conversion(p, combat).ok_or(ActionError::NotLegal)?;
+            let element = influence_conversion(&p.modifiers, p.influence_points, combat)
+                .ok_or(ActionError::NotLegal)?;
             Ok(vec![Event::InfluenceSpentAsBlock { player, element }])
         }
         // Spec 054 : l'attaque différée du Bouclier ardent, sans mana.

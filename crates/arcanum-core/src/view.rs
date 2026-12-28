@@ -464,6 +464,23 @@ pub struct ForcedWithdrawalPreview {
 }
 
 impl PlayerView {
+    /// Issue #419 : une conversion (spec 052 : Agilité, Diplomatie) deviendrait-elle possible en
+    /// faisant cette déclaration d'attaque ou de parade ? Faux pour toute autre action, ou hors
+    /// d'un combat.
+    pub fn conversion_after(&self, declaration: &Action) -> bool {
+        let Some(mut combat) = self.combat.clone() else {
+            return false;
+        };
+        match declaration {
+            Action::DeclareAttack { targets } => combat.declare_attack(targets),
+            Action::DeclareBlock { target } => combat.declare_block(*target),
+            _ => return false,
+        }
+        crate::combat::move_conversion(&self.modifiers, self.move_points, &combat).is_some()
+            || crate::combat::influence_conversion(&self.modifiers, self.influence_points, &combat)
+                .is_some()
+    }
+
     /// Issue #208 : l'Armure de l'unité qui compte, bannière et bonus du tour compris (Bannière de
     /// gloire), pour que l'écran montre le bonus.
     pub fn unit_armor(&self, unit: crate::UnitCard) -> u8 {

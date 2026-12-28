@@ -1462,6 +1462,8 @@
     "move_as_attack": "Mouvement en Attaque ({move} restant)",
     "move_as_ranged": "2 Mouvement en Attaque à distance ({move} restant)",
     "influence_as_block": "Influence en Parade ({influence} restante)",
+    "choose_targets_first": "Choisissez d'abord les cibles",
+    "choose_block_first": "Choisissez d'abord l'attaque à parer",
     "use_deferred_attack": "Ajouter l'{attack}",
     "primary": {
       "to_block": "Passer à la parade",
