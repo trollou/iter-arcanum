@@ -43,6 +43,9 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Stratégie (d'un ordinateur) : jeu de poids qui propose ses propres suites à la recherche : Normal, cités, recrutement, exploration, audace | `arcanum_players::search` (spec #303) |
 | — | Simulation : une suite jouée dans un état tiré, puis la politique jusqu'à la fin de l'horizon (quelques tours), et la note obtenue | `arcanum_players::search` (spec #303) |
 | — | Politique : planificateur rapide qui joue la suite d'une simulation, pour tous les joueurs | `arcanum_players::search` (spec #303) |
+| — | Juge entraîné : formule apprise sur des parties jouées, qui prédit le score final d'une position ; il note les simulations en Conquête en solitaire | `arcanum_players::search::Judge`, `content/ai/juge.ron` (spec #426) |
+| — | Grandeur : fait de la vue que lit le juge entraîné (niveau, unités, cités révélées…), jamais une estimation de l'ordinateur | `content/ai/juge.ron` (spec #426) |
+| — | Entraînement : parties jouées par l'ordinateur puis régression, qui donnent les coefficients du juge ; un plan d'entraînement dit lesquelles | exécutable `train`, `scripts/entrainement/*.ron` (spec #426) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |
 | Discard pile | Défausse | `DiscardPile` |
