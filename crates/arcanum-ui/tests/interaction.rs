@@ -57,24 +57,27 @@ fn hand() -> [CardId; 4] {
     ]
 }
 
-// C26
+// C26 ; issue #421 : « +bonus (réputation) » après l'Influence.
 #[test]
 fn panel_shows_reputation() {
     let catalog = french();
-    let state = with_reputation(arena(VILLAGE, &hand(), &[]), 2);
-    assert_eq!(
-        screen_of(&state, &catalog).reputation,
-        "Réputation : +2 · bonus d'interaction +1"
-    );
+    let note = |state: &GameState| {
+        let note = screen_of(state, &catalog).reputation;
+        (note.text, note.tooltip)
+    };
+    let state = arena(VILLAGE, &hand(), &[]);
+    assert_eq!(note(&state), ("+0 (réputation 0)".into(), None));
+    let state = with_reputation(state, 2);
+    assert_eq!(note(&state), ("+1 (réputation +2)".into(), None));
     let state = with_reputation(state, -6);
-    assert_eq!(
-        screen_of(&state, &catalog).reputation,
-        "Réputation : −4 · bonus d'interaction −2"
-    );
+    assert_eq!(note(&state), ("−2 (réputation −4)".into(), None));
     let state = with_reputation(state, -9);
     assert_eq!(
-        screen_of(&state, &catalog).reputation,
-        "Réputation : X · interaction impossible"
+        note(&state),
+        (
+            "(réputation X)".into(),
+            Some("Interaction impossible".into())
+        )
     );
 }
 

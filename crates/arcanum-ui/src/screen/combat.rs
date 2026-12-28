@@ -69,6 +69,8 @@ pub struct CombatScreen {
     /// Le panneau de l'attaque ou de la parade qui s'ouvrirait, à 0 point (« 0 / 4 »), contre un
     /// seul ennemi (spec #369, C10 à C13).
     pub expected: Option<InProgressPanel>,
+    /// Issue #419 : à plusieurs cibles, la conversion qui attend leur choix, grisée.
+    pub awaiting_conversion: Option<AwaitingConversion>,
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
     pub knocked_out: Option<String>,
     /// En phase d'assignation des dégâts : un bloc par ennemi dont les dégâts sont à assigner
@@ -130,6 +132,13 @@ pub enum StepState {
 pub struct ActionButton {
     pub label: String,
     pub command: Option<Command>,
+}
+
+/// Une conversion montrée grisée : son libellé et, au survol, ce qu'il faut faire d'abord.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AwaitingConversion {
+    pub label: String,
+    pub tooltip: String,
 }
 
 /// La carte d'un ennemi du combat.
@@ -313,6 +322,7 @@ pub fn combat_screen(
         in_progress: in_progress_panel(combat, view, legal_actions, catalog),
         expected: opening(combat, &targetable)
             .and_then(|combat| in_progress_panel(&combat, view, legal_actions, catalog)),
+        awaiting_conversion: awaiting_conversion(view, combat, legal_actions, catalog),
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
             catalog.format(
@@ -1445,6 +1455,58 @@ fn deferred_attack_button(
     })
 }
 
+/// Issue #419 : le libellé du bouton de conversion de l'attaque de cette phase.
+fn move_as_attack_key(phase: CombatPhase) -> &'static str {
+    if phase == CombatPhase::RangedAndSiege {
+        "combat.move_as_ranged"
+    } else {
+        "combat.move_as_attack"
+    }
+}
+
+/// Issue #419 : à plusieurs cibles (ou attaques à parer), aucune conversion n'est légale avant ce
+/// choix (contre une seule, l'ouverture implicite de la spec #277 la rend légale) : on l'annonce si
+/// l'une des déclarations légales la permettrait.
+fn awaiting_conversion(
+    view: &PlayerView,
+    combat: &Combat,
+    legal_actions: &[Action],
+    catalog: &Catalog,
+) -> Option<AwaitingConversion> {
+    let converts = |action: &Action| {
+        matches!(
+            action,
+            Action::SpendMoveAsAttack | Action::SpendInfluenceAsBlock
+        )
+    };
+    if legal_actions.iter().any(converts)
+        || !legal_actions
+            .iter()
+            .any(|action| view.conversion_after(action))
+    {
+        return None;
+    }
+    let (key, name, points, tooltip) = if combat.phase == CombatPhase::Block {
+        (
+            "combat.influence_as_block",
+            "influence",
+            view.influence_points.to_string(),
+            "combat.choose_block_first",
+        )
+    } else {
+        (
+            move_as_attack_key(combat.phase),
+            "move",
+            view.move_points.to_string(),
+            "combat.choose_targets_first",
+        )
+    };
+    Some(AwaitingConversion {
+        label: catalog.format(key, &[(name, &points)]),
+        tooltip: catalog.text(tooltip),
+    })
+}
+
 /// L'attaque ou la parade en cours : cartes, ce qu'il faut atteindre, total et « Valider », ou
 /// « Annuler » si elle ne suffit pas (spec 070).
 fn in_progress_panel(
@@ -1511,11 +1573,7 @@ fn in_progress_panel(
                 },
                 conversion: conversion(
                     Action::SpendMoveAsAttack,
-                    if combat.phase == CombatPhase::RangedAndSiege {
-                        "combat.move_as_ranged"
-                    } else {
-                        "combat.move_as_attack"
-                    },
+                    move_as_attack_key(combat.phase),
                     "move",
                     view.move_points.to_string(),
                 ),

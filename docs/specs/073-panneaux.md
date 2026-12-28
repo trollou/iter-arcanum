@@ -69,7 +69,7 @@ bouton d'effet, fait du tour.
 
 ### Cartes posées en rangée et chevauchement
 
-Une carte de la main et une unité ont la même taille, 200 × 212 points (216 × 240 depuis la spec 077, qui recalcule les
+Une carte de la main et une unité ont la même taille, 200 × 212 points (216 × 220 depuis la spec 077 et l'issue #420, la spec 077 recalculant les
 nombres de C9 à C12 bis dans ses cas C3 à C7), et se posent en rangée, côte à côte avec un écart
 de 8 points.
 
@@ -142,6 +142,22 @@ mana qu'elle coûte. Un clic sur une option joue la capacité s'il n'y a qu'une 
 ouvre le choix de la capacité (`ScreenMode::ChoosingUnitAbility`, spec 042) déjà réduit à cette option. Une capacité pas
 encore codée garde son bouton texte grisé et son infobulle « pas encore disponible ». En mode choix de l'unité à renvoyer,
 le bouton « Renvoyer » remplace les boutons d'effet.
+
+Ce que coûte une option se voit (issue #417) : une option qui demande un mana en plus (Mages d'Altem) porte la pastille de
+ce mana, deux pastilles pour deux manas, et son infobulle dit « Mana à payer : … » ; une capacité qui blesse l'unité
+(Guerriers d'Utem) porte la marque « · unité blessée » et son infobulle « L'unité reçoit une Blessure. ». Après le nom,
+un « i » ouvre la fiche de l'unité, la même qu'à recruter (spec 050) ; il se ferme comme celui d'une carte.
+
+La **fiche d'unité** (issue #417) est la même partout (Offres, recrutement, « i ») et se lit en icônes : nom,
+niveau et coût ; illustration ; Armure, résistances et lieux de recrutement ; puis une ligne par coût (les coûts qui donnent
+la même chose réunis : « bleu ou rouge »), avec du texte pour ce que les icônes ne disent pas, et, dans les Offres
+et derrière le « i », le texte écrit de la capacité au survol de sa ligne (pas dans une fiche elle-même en infobulle). Le nom d'une unité d'élite est doré, sur la fiche comme sur la tuile.
+
+Les **deux jetons** des Mages d'Altem se choisissent sur la tuile : « 2 jetons : » et les six couleurs. Le premier clic montre
+le jeton à côté de la consigne (un clic dessus le retire, Échap aussi) sans marquer sa couleur, qui peut être reprise ; le
+second joue la paire. Avec Appel aux armes, les Mages d'Altem de l'offre se choisissent de même sur leur carte de la fenêtre
+Offres (issue #430), à la place d'un « Utiliser » ; Échap retire d'abord le jeton pris, puis ferme la fenêtre, et fermer la
+fenêtre abandonne ce jeton.
 
 ### Panneau de droite
 
@@ -242,7 +258,7 @@ Panneau du bas :
 
 - **C7** — La section Unités vient avant la Main ; la section Compétences n'existe pas encore (`bottom_panel_sections`).
 - **C8** — Sans unité, la section Unités dit « Unités : 0/1 » et « Aucune unité » (`empty_units_section`).
-- Avec les cartes de 216 × 240 de la spec 077, les nombres de C9 à C12 bis ci-dessous sont ceux de ses cas C3 à C7.
+- Avec les cartes de 216 × 220 (spec 077, issue #420), les nombres de C9 à C12 bis ci-dessous sont ceux de ses cas C3 à C7.
 - **C9** — Largeurs : 2 unités et 5 cartes dans 1 600 points tiennent à leur largeur naturelle (408 et 1 032) ; 3 unités et
   7 cartes dans 1 228 points se partagent en proportion, la section Unités gardant au moins 400 (`section_widths_share_space`).
 - **C10** — Chevauchement : 7 cartes dans 600 points se posent à 0, 67, 133, 200, 267, 333, 400 ; 5 cartes dans 1 032 points

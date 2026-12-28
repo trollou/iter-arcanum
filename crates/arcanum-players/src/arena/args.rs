@@ -29,6 +29,10 @@ pub enum Command {
         series: Option<PathBuf>,
         /// Les séries attendues sont jouées avec `--interactions`.
         interactions: bool,
+        /// Spec #304 : ajoute le classement des joueurs.
+        ranking: bool,
+        /// Spec #304 : juge si la version de `files` est plus faible que celle de `before`.
+        check: bool,
     },
 }
 
@@ -43,6 +47,9 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
                            (add --interactions if the series were played with it)
   --before <file>          with --merge: results of a reference version on the same games, to
                            compare them game by game; repeatable
+  --ranking                with --merge: add the Elo ranking of the players of two-player games
+  --check                  with --merge and --before: exit with code 3 if a player got weaker (a drop
+                           of more than 2.5 errors) or a new anomaly appeared
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
                            full-conquest, blitz-cooperation, full-cooperation, or all
   --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
@@ -62,13 +69,15 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --trace-games <n|p%>     only trace the first n games, or the first p percent
   --help                   show this help
 
-Exit code: 0 without anomaly, 1 with at least one, 2 for refused arguments.";
+Exit code: 0 without anomaly, 1 with at least one, 2 for refused arguments, 3 for a drop
+found by --check.";
 
 /// Lit les arguments (sans le nom de l'exécutable) ; un refus est un message en anglais.
 pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut values: BTreeMap<&str, &str> = BTreeMap::new();
     let mut json = false;
     let mut interactions = false;
+    let (mut ranking, mut check) = (false, false);
     let mut params: Vec<&str> = Vec::new();
     let mut merge: Vec<PathBuf> = Vec::new();
     let mut before: Vec<PathBuf> = Vec::new();
@@ -78,6 +87,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => json = true,
             "--interactions" => interactions = true,
+            "--ranking" => ranking = true,
+            "--check" => check = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
             "--merge" => merge.push(iter.next().ok_or("--merge needs a value.")?.into()),
             "--before" => before.push(iter.next().ok_or("--before needs a value.")?.into()),
@@ -100,15 +111,26 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if let Some(name) = other {
             return Err(format!("{name} is not allowed with --merge."));
         }
+        if check && before.is_empty() {
+            return Err("--check needs --before.".to_string());
+        }
         return Ok(Command::Merge {
             interactions,
+            ranking,
+            check,
             files: merge,
             before,
             series: values.get("--series").map(PathBuf::from),
         });
     }
-    if !before.is_empty() {
-        return Err("--before only goes with --merge.".to_string());
+    for (name, given) in [
+        ("--before", !before.is_empty()),
+        ("--ranking", ranking),
+        ("--check", check),
+    ] {
+        if given {
+            return Err(format!("{name} only goes with --merge."));
+        }
     }
     let max_decisions = positive(&values, "--max-decisions", DEFAULT_MAX_DECISIONS as u64)?;
     let default_threads = std::thread::available_parallelism().map_or(1, |n| n.get() as u64);
@@ -710,7 +732,23 @@ mod tests {
                 ..
             })
         ));
+        // Spec #304 : le classement et le garde-fou, à la demande.
         for (line, expected) in [
+            ("--merge a", (false, false)),
+            ("--merge a --ranking", (true, false)),
+            ("--merge a --before b --check", (false, true)),
+        ] {
+            match parse(&args(line)) {
+                Ok(Command::Merge { ranking, check, .. }) => {
+                    assert_eq!((ranking, check), expected, "{line}");
+                }
+                other => panic!("{line} : {other:?}"),
+            }
+        }
+        for (line, expected) in [
+            ("--merge a --check".to_string(), "--before"),
+            (format!("--series {file} --ranking"), "--ranking"),
+            (format!("--series {file} --check"), "--check"),
             (
                 format!("--series {file} --traces t --trace-games 2"),
                 "--traces",

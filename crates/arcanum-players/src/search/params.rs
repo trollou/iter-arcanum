@@ -1,5 +1,8 @@
 //! Spec #303 : les paramètres d'un niveau qui cherche (`content/ai/difficile.ron`, `expert.ron`). Ses
-//! poids sont ceux de Normal ou de la campagne (`campaign.rs`) ; ces fichiers ne disent que ce que la recherche essaie, et combien.
+//! poids sont ceux de Normal, de la campagne (`campaign.rs`) ou de `duel` ; le reste dit ce que la recherche
+//! essaie, et combien.
+
+use std::collections::BTreeMap;
 
 use arcanum_core::AiLevel;
 use serde::{Deserialize, Serialize};
@@ -24,6 +27,10 @@ pub struct SearchParams {
     pub horizon: u32,
     /// Une suite ne remplace celle de Normal que si elle la dépasse de tant d'erreurs types.
     pub margin: f64,
+    /// Spec #304 : des poids de Normal remplacés quand des adversaires disputent des cités (`Phase::Duel`),
+    /// nommés comme dans `campagne.ron`.
+    #[serde(default)]
+    pub duel: BTreeMap<String, f64>,
     /// Le planificateur des joueurs simulés.
     pub policy: PlannerParams,
 }
@@ -67,6 +74,8 @@ pub enum SearchParamsError {
     OutOfRange(&'static str),
     #[error("policy: {0}")]
     Policy(AiParamsError),
+    #[error("duel: {0}")]
+    Duel(AiParamsError),
     #[error("invalid RON: {0}")]
     Ron(String),
     #[error("cannot read the file: {0}")]
@@ -124,6 +133,11 @@ impl SearchParams {
         if !factors.into_iter().all(positive) {
             return Err(SearchParamsError::OutOfRange("strategies"));
         }
+        // Invariant : les paramètres de Normal sont embarqués et validés par un test.
+        let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        normal
+            .with_weights(&self.duel)
+            .map_err(SearchParamsError::Duel)?;
         self.policy.validate().map_err(SearchParamsError::Policy)
     }
 }

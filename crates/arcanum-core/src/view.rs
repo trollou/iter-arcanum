@@ -173,6 +173,8 @@ pub struct PlayerView {
     /// Bonus de limite de main d'une cité conquise à portée (spec 062) : +1 avec un Bouclier,
     /// +2 pour le Seigneur.
     pub city_hand_bonus: usize,
+    /// Spec 057 : les cartes en plus de Méditation à la prochaine pioche (issue #421).
+    pub draw_bonus: usize,
     /// Spec 045 : les ruines non conquises, par case, avec leur jeton face visible, ou `None` face
     /// cachée ; le nombre de jetons de la pile (son ordre reste caché).
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
@@ -393,6 +395,12 @@ pub struct OpponentView {
     pub move_points: u32,
     pub influence_points: i32,
     pub mana_tokens: Vec<ManaColor>,
+    /// Issue #421, public : de quoi détailler sa limite de main (forteresses, cité,
+    /// Méditation) et son emplacement de Loyauté sans faille occupé.
+    pub keep_hand_bonus: usize,
+    pub city_hand_bonus: usize,
+    pub draw_bonus: usize,
+    pub bonds_unit: Option<crate::UnitCard>,
     /// Spec #313 : son dernier tour terminé, cartes jouées et faits ; `None` avant son premier
     /// tour fini (issue #321).
     pub previous_turn: Option<crate::TurnRecord>,
@@ -464,6 +472,23 @@ pub struct ForcedWithdrawalPreview {
 }
 
 impl PlayerView {
+    /// Issue #419 : une conversion (spec 052 : Agilité, Diplomatie) deviendrait-elle possible en
+    /// faisant cette déclaration d'attaque ou de parade ? Faux pour toute autre action, ou hors
+    /// d'un combat.
+    pub fn conversion_after(&self, declaration: &Action) -> bool {
+        let Some(mut combat) = self.combat.clone() else {
+            return false;
+        };
+        match declaration {
+            Action::DeclareAttack { targets } => combat.declare_attack(targets),
+            Action::DeclareBlock { target } => combat.declare_block(*target),
+            _ => return false,
+        }
+        crate::combat::move_conversion(&self.modifiers, self.move_points, &combat).is_some()
+            || crate::combat::influence_conversion(&self.modifiers, self.influence_points, &combat)
+                .is_some()
+    }
+
     /// Issue #208 : l'Armure de l'unité qui compte, bannière et bonus du tour compris (Bannière de
     /// gloire), pour que l'écran montre le bonus.
     pub fn unit_armor(&self, unit: crate::UnitCard) -> u8 {
@@ -702,6 +727,7 @@ fn base_view(
         reward_die: state.reward_die(player),
         keep_hand_bonus: state.keep_hand_bonus(player),
         city_hand_bonus: state.city_hand_bonus(player),
+        draw_bonus: state.player(player).map_or(0, |p| p.draw_bonus()),
         ruins: state
             .ruins()
             .iter()
@@ -904,6 +930,10 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             influence_points: state.influence_points(other),
             mana_tokens: state.mana_tokens(other).to_vec(),
             previous_turn: state.previous_turn(other),
+            keep_hand_bonus: state.keep_hand_bonus(other),
+            city_hand_bonus: state.city_hand_bonus(other),
+            draw_bonus: state.player(other).map_or(0, |p| p.draw_bonus()),
+            bonds_unit: state.bonds_unit(other),
         })
         .collect()
 }

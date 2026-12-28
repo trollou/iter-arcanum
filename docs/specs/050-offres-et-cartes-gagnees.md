@@ -275,6 +275,8 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses).
   « Pioche : {count} »), `offers.take` (« Prendre »), `offers.choose_advanced_action` (`{level}` : « Niveau {level} : choisissez une
   action avancée »), `offers.button` (« Offres… »), `unit.cost` (`{influence}`), `unit.level` (`{level}`), `unit.armor` (`{armor}`),
   `unit.recruit.<lieu>`, `unit.elite`, `unit.regular`.
+  Depuis l'issue #417, la fiche d'unité se lit en icônes ([spec #73](073-panneaux.md), « Unité ») : `unit.cost` et
+  `unit.level` ont disparu.
 
 ## Interface
 

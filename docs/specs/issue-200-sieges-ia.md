@@ -10,6 +10,8 @@
 - Crates touchées : arcanum-core (sièges, vue), arcanum-players (créée : joueur aléatoire, fil de réflexion),
   arcanum-persistance (préférences), arcanum-i18n (libellés), arcanum-ui (écran)
 
+> **Modifiée par l'issue #421** (2026-12-28). `hand.title_of` devient « Main de {name} : {count}/{limit} », le calcul de la limite en infobulle.
+
 ## Objectif
 
 À la création d'une partie, chaque siège est tenu par un humain ou par l'ordinateur. Le premier joueur automatique

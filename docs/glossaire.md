@@ -43,8 +43,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | — | Stratégie (d'un ordinateur) : jeu de poids qui propose ses propres suites à la recherche : Normal, cités, recrutement, exploration, audace | `arcanum_players::search` (spec #303) |
 | — | Simulation : une suite jouée dans un état tiré, puis la politique jusqu'à la fin de l'horizon (quelques tours), et la note obtenue | `arcanum_players::search` (spec #303) |
 | — | Politique : planificateur rapide qui joue la suite d'une simulation, pour tous les joueurs | `arcanum_players::search` (spec #303) |
-| — | Juge entraîné : formule apprise sur des parties jouées, qui prédit le score final d'une position ; il note les simulations en Conquête en solitaire | `arcanum_players::search::Judge`, `content/ai/juge.ron` (spec #426) |
-| — | Grandeur : fait de la vue que lit le juge entraîné (niveau, unités, cités révélées…), jamais une estimation de l'ordinateur | `content/ai/juge.ron` (spec #426) |
+| — | Réglage (par auto-jeu) : recherche automatique des poids d'un ordinateur, en faisant jouer deux variantes l'une contre l'autre ; un plan de réglage dit lesquels | exécutable `tune`, `scripts/reglage/*.ron` (spec #304) |
+| — | Poids de duel : poids d'Expert quand des adversaires se disputent des cités, au lieu de ceux de Normal | `SearchParams::duel`, `Phase::Duel` (spec #304) |
+| — | Classement des niveaux : points Elo tirés d'un tournoi, Normal à 1000 | `arena --merge … --ranking` (spec #304) |
+| — | Juge entraîné : formule apprise sur des parties jouées, qui prédit le score final d'une position (en duel, l'écart de score) ; il note les simulations de Difficile et d'Expert en Conquête en solitaire, et d'Expert en duel | `arcanum_players::search::Judge`, `content/ai/juge-solitaire.ron`, `juge-duel.ron` (spec #426) |
+| — | Grandeur : fait de la vue que lit le juge entraîné (niveau, unités, cités révélées…), jamais une estimation de l'ordinateur | `content/ai/juge-*.ron` (spec #426) |
 | — | Entraînement : parties jouées par l'ordinateur puis régression, qui donnent les coefficients du juge ; un plan d'entraînement dit lesquelles | exécutable `train`, `scripts/entrainement/*.ron` (spec #426) |
 | Flip over (cards from the Dummy's Deed deck) | Retourner (des cartes du deck du fantôme) | `DummyTurnPlayed::cards` (spec 061) |
 | Deed deck | Deck | `DeedDeck` |

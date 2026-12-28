@@ -263,7 +263,7 @@ fn screen_at_start_shows_hand_and_play_buttons() {
 
     // Spec #33 C11 (D13) : « (prototype) » retiré du titre.
     assert_eq!(screen.title, "Iter Arcanum");
-    assert_eq!(screen.hand_title, "Main");
+    assert_eq!(screen.hand_title, format!("Main : {}/5", screen.hand.len()));
     assert_eq!(screen.hand.len(), 5);
     assert_eq!(screen.hand_empty, None);
     assert_eq!(screen.deck, "Deck : 11 carte(s)");

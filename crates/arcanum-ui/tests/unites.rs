@@ -1,10 +1,10 @@
 //! Scénarios de la spec 042 (Unités) côté affichage.
 
-use arcanum_core::UndoStatus;
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardPlay, DamageTarget, Effect, Enemy, Event, GameEndReason,
     GameState, ManaPayment, Site, Unit, UnitCard, apply, final_score, legal_actions, view,
 };
+use arcanum_core::{ManaColor, UndoStatus};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     AbilityButton, CombatChoice, Command, GameScreen, ScreenMode, ScreenPhase, combat_screen,
@@ -664,15 +664,17 @@ fn panel_greys_unaffordable_recruits() {
             ("Recruter : Herboristes (3)", None),
         ]
     );
-    // Spec #20, C23 (test modifié) : la carte de l'unité en infobulle, au lieu du texte.
-    let lines = screen.recruit[1]
+    // Spec #20, C23 (test modifié) : la carte de l'unité en infobulle, au lieu du texte ;
+    // issue #417 : sa fiche en icônes.
+    let rows: Vec<String> = screen.recruit[1]
         .card
         .as_ref()
-        .map(|card| card.lines.clone())
+        .and_then(|card| card.unit.as_ref())
+        .map(|unit| unit.rows.iter().map(|row| row.tooltip.clone()).collect())
         .unwrap_or_default();
     assert!(
-        lines.contains(&catalog.text(&Unit::Herbalists.ability_key(0))),
-        "{lines:?}"
+        rows.contains(&catalog.text(&Unit::Herbalists.ability_key(0))),
+        "{rows:?}"
     );
 
     // Jetons tous pris mais Influence suffisante : actif, il mène au renvoi (spec 042, C41).
@@ -705,20 +707,28 @@ fn gardes_utem_offer_line_shows_swift_icon() {
     }
     .state();
     let window = arcanum_ui::offers_window(&arcanum_core::view(&state, SOLO), &[], &catalog);
-    let line = window
+    // Issue #417 (test modifié) : la valeur en icône et l'icône Vif après elle, le texte écrit en
+    // infobulle.
+    let row = window
         .columns
         .iter()
         .flat_map(|column| &column.cards)
-        .flat_map(|card| &card.lines)
-        .find(|line| line.contains("double contre"))
+        .filter_map(|card| card.unit.as_ref())
+        .flat_map(|unit| &unit.rows)
+        .find(|row| row.tooltip.contains("double contre"))
         .expect("ligne de la Parade vive");
-    assert_eq!(line, "Parade 4, double contre un ennemi [[swift]]Vif");
+    assert_eq!(
+        row.tooltip,
+        "Parade 4, double contre un ennemi [[swift]]Vif"
+    );
     let swift = arcanum_ui::Icon::Ability(arcanum_core::EnemyAbility::Swift);
     assert!(
-        arcanum_ui::icon_pieces(line, &catalog).iter().any(
-            |piece| matches!(piece, arcanum_ui::ValuePiece::Icon(value) if value.icon == swift)
+        matches!(
+            &row.chips[..],
+            [arcanum_ui::UnitChip::Effect { condition: Some(condition), .. }]
+                if condition.icon.icon == swift
         ),
-        "{line}"
+        "{row:?}"
     );
 }
 
@@ -771,4 +781,102 @@ fn swift_block_button_shows_condition() {
             format!("Parade {amount}, double contre Vif")
         );
     }
+}
+
+/// Les boutons d'effet de l'unique unité de la zone.
+fn buttons_of(state: &GameState, catalog: &Catalog) -> Vec<arcanum_ui::EffectButton> {
+    screen_of(state, catalog).units.units[0].effects.clone()
+}
+
+// Issue #417 — la capacité qui blesse l'unité le dit, sur le bouton et dans son infobulle, même
+// grisée (Compendium, *UTEM SWORDSMEN* S2).
+#[test]
+fn wounding_ability_says_the_unit_is_wounded() {
+    let catalog = french();
+    let state = Units {
+        owned: vec![UnitCard::new(Unit::UtemSwordsmen, 1)],
+        ..Units::default()
+    }
+    .state();
+    let buttons = buttons_of(&state, &catalog);
+    let marks: Vec<Option<&str>> = buttons.iter().map(|b| b.mark.as_deref()).collect();
+    // « Attaque ou Parade 3 », puis « Attaque ou Parade 6, l'unité est blessée ».
+    assert_eq!(
+        marks,
+        [None, None, Some("· unité blessée"), Some("· unité blessée")]
+    );
+    assert!(buttons[2].command.is_none(), "grisé hors combat");
+    for (button, wounds) in buttons.iter().zip([false, false, true, true]) {
+        assert_eq!(
+            button.tooltip.contains("L'unité reçoit une Blessure."),
+            wounds,
+            "{}",
+            button.tooltip
+        );
+    }
+}
+
+// Issue #417 — spec 073, « Effets » : la pastille du mana payé en plus, et l'infobulle le dit
+// (Mages d'Altem : Feu glacé 5 sans mana, 7 avec un bleu ou un rouge, 9 avec les deux).
+#[test]
+fn priced_options_show_their_extra_mana() {
+    let catalog = french();
+    let state = Units {
+        owned: vec![UnitCard::new(Unit::AltemMages, 1)],
+        level: 9,
+        ..Units::default()
+    }
+    .state();
+    let buttons = buttons_of(&state, &catalog);
+    let priced: Vec<_> = buttons
+        .iter()
+        .filter(|button| matches!(button.face, arcanum_ui::EffectFace::Icon(_)))
+        .collect();
+    let blue = Some(ManaColor::Basic(BasicColor::Blue));
+    let red = Some(ManaColor::Basic(BasicColor::Red));
+    let colors: Vec<_> = priced.iter().map(|b| (b.color, b.second_color)).collect();
+    assert_eq!(
+        colors,
+        [
+            (None, None),
+            (None, None),
+            (blue, None),
+            (blue, None),
+            (red, None),
+            (red, None),
+            (blue, red),
+            (blue, red),
+        ]
+    );
+    assert!(!priced[0].tooltip.contains("Mana à payer"));
+    assert!(
+        priced[2]
+            .tooltip
+            .contains("Mana à payer : <blue>bleu</blue>")
+    );
+    assert!(
+        priced[6]
+            .tooltip
+            .contains("Mana à payer : <blue>bleu</blue>, <red>rouge</red>")
+    );
+}
+
+// Issue #417 — une unité possédée montre sa fiche, la même qu'à recruter.
+#[test]
+fn owned_unit_has_its_card() {
+    let catalog = french();
+    let state = Units {
+        owned: vec![UnitCard::new(Unit::UtemSwordsmen, 1)],
+        ..Units::default()
+    }
+    .state();
+    let info = &screen_of(&state, &catalog).units.units[0].info;
+    assert_eq!(info.name, "Guerriers d'Utem");
+    let face = info.unit.as_ref().expect("la fiche");
+    assert!(
+        face.rows
+            .iter()
+            .any(|row| row.tooltip == "Attaque ou Parade 6, l'unité est blessée"),
+        "{face:?}"
+    );
 }

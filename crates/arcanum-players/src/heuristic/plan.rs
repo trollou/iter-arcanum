@@ -12,7 +12,7 @@ use arcanum_core::{
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::goals::{besieging, entry_gain, threshold_gain};
+use super::goals::{assault_gain, besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use super::prospect::prospect_with;
@@ -657,9 +657,12 @@ fn frontier_value_from(
     }
     let frontier = &params.frontier;
     // Avenant 2 : entrer dans un site d'aventure vaut l'issue du combat, pas la couleur tirée.
-    let entry = matches!(action, Action::EnterAdventureSite)
-        .then(|| entry_gain(view, params, memo))
-        .flatten();
+    // Spec #358, C9 : de même engager un assaut de nuit, dont le défenseur est encore caché.
+    let entry = match action {
+        Action::EnterAdventureSite => entry_gain(view, params, memo),
+        Action::StartCombat => assault_gain(view, params, memo),
+        _ => None,
+    };
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
     let base = if turn_end {
         end

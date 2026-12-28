@@ -304,10 +304,21 @@ impl AiParams {
     }
 
     /// Spec #358 : le poids simple de ce nom ; `None` s'il n'existe pas.
-    pub(crate) fn weight_mut(&mut self, name: &str) -> Option<&mut f64> {
+    pub fn weight_mut(&mut self, name: &str) -> Option<&mut f64> {
         self.named_weights()
             .into_iter()
             .find_map(|(known, weight)| (known == name).then_some(weight))
+    }
+
+    /// Ces paramètres avec les poids `changes` remplacés, nommés comme dans le fichier, et validés.
+    pub fn with_weights(&self, changes: &BTreeMap<String, f64>) -> Result<AiParams, AiParamsError> {
+        let mut params = self.clone();
+        for (name, &value) in changes {
+            let weight = params.weight_mut(name);
+            *weight.ok_or_else(|| AiParamsError::Unknown(name.clone()))? = value;
+        }
+        params.validate()?;
+        Ok(params)
     }
 
     /// Chaque poids et sa valeur, tables comprises.

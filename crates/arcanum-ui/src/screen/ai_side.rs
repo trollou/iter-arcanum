@@ -4,7 +4,9 @@
 //! Spec #313 : pendant sa pause de fin de tour, sa zone de jeu et ses faits sont ceux de son tour
 //! précédent, que montre aussi la fenêtre « Tour précédent de … » de chaque autre joueur.
 
-use arcanum_core::{OpponentView, PlayerId, SkillEffect, SkillView};
+use arcanum_core::{OpponentView, PlayerId, SkillEffect, SkillView, Tactic};
+
+use super::level::HandLimit;
 
 use super::*;
 
@@ -87,8 +89,10 @@ fn side_view(view: &PlayerView, other: &OpponentView, turn: SideTurn) -> PlayerV
     side.advanced_action_rewards = 0;
     side.unit_rewards = 0;
     side.reward_die = None;
-    side.keep_hand_bonus = 0;
-    side.city_hand_bonus = 0;
+    side.keep_hand_bonus = other.keep_hand_bonus;
+    side.city_hand_bonus = other.city_hand_bonus;
+    side.draw_bonus = other.draw_bonus;
+    side.bonds_unit = other.bonds_unit;
     side.combat = None;
     side.assault = None;
     side.adventure = None;
@@ -165,10 +169,20 @@ pub(crate) fn show_side(
     screen.hidden_hand = Some(other.hand_size);
     screen.hand = Vec::new();
     screen.hand_empty = None;
+    // Sa tactique est publique, mais la vue de côté n'en a pas en cours.
+    let limit = HandLimit {
+        planning: other.tactic == Some(Tactic::Planning),
+        ..HandLimit::of(&side_view(view, other, turn))
+    };
     screen.hand_title = catalog.format(
         "hand.title_of",
-        &[("name", &name), ("count", &other.hand_size.to_string())],
+        &[
+            ("name", &name),
+            ("count", &other.hand_size.to_string()),
+            ("limit", &limit.total().to_string()),
+        ],
     );
+    screen.hand_tooltip = limit.tooltip(catalog);
     screen.portrait = shown.portrait;
     screen.player_level = shown.player_level;
     screen.player_fame = shown.player_fame;
@@ -221,4 +235,99 @@ pub(crate) fn show_side(
     screen.altar_warning = None;
     screen.board_actions = Vec::new();
     screen.site_menu = None;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{GameConfig, GameState, Hero, Scenario, Tactic, UnitCard};
+
+    fn french() -> Catalog {
+        Catalog::load(
+            &crate::repository_assets_dir().join("i18n"),
+            &arcanum_i18n::Language("fr".into()),
+        )
+        .expect("fr.json du dépôt")
+    }
+
+    // Issue #421 : « Main de … » et « Unités » de l'autre joueur, bonus et Loyauté compris.
+    #[test]
+    fn other_player_hand_limit_and_bonds_slot() {
+        let config = GameConfig {
+            heroes: vec![Hero::Arythea, Hero::Norowas],
+            ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
+        };
+        let state = arcanum_core::new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(GameState::default(), arcanum_core::apply);
+        let view = arcanum_core::view(&state, PlayerId(0));
+        let mut other = view.opponents[0].clone();
+        let unit = UnitCard {
+            unit: arcanum_core::Unit::Peasants,
+            copy: 0,
+        };
+        other.units = vec![arcanum_core::OwnedUnit {
+            card: unit,
+            ready: true,
+            wounds: 0,
+            damaged: false,
+            banner: None,
+            banner_flipped: false,
+        }];
+        other.bonds_unit = Some(unit);
+        other.skills = vec![arcanum_core::OwnedSkill {
+            skill: arcanum_core::Skill::BondsOfLoyalty,
+            state: arcanum_core::SkillState::Ready,
+        }];
+        other.hand_size = 3;
+        other.city_hand_bonus = 2;
+        other.draw_bonus = 2;
+        other.tactic = Some(Tactic::Planning);
+        let mut view = view;
+        view.opponents = vec![other];
+        let catalog = french();
+        let mut screen = game_screen(
+            &view,
+            ScreenPhase::Playing { legal_actions: &[] },
+            &ScreenMode::Normal,
+            &catalog,
+        );
+        show_side(
+            &mut screen,
+            &view,
+            view.opponents[0].player,
+            SideTurn::Current,
+            &catalog,
+        );
+        assert!(
+            screen.hand_title.ends_with(": 3/7"),
+            "{}",
+            screen.hand_title
+        );
+        assert_eq!(
+            screen.hand_tooltip,
+            "Limite de main : 7\nNiveau 1 : 5\nCité : +2\nProchaine pioche : +2 \
+             (Méditation)\nProchaine pioche : +1 si au moins 2 cartes gardées (Planification)"
+        );
+        assert_eq!(screen.units.header, "Unités : 0/1 +1");
+        assert!(
+            screen.units.header_tooltip.contains("occupé"),
+            "{}",
+            screen.units.header_tooltip
+        );
+        // La forteresse, quand elle donne le plus grand bonus.
+        view.opponents[0].keep_hand_bonus = 3;
+        show_side(
+            &mut screen,
+            &view,
+            view.opponents[0].player,
+            SideTurn::Current,
+            &catalog,
+        );
+        assert!(
+            screen.hand_title.ends_with(": 3/8"),
+            "{}",
+            screen.hand_title
+        );
+    }
 }

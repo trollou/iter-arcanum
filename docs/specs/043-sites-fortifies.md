@@ -16,6 +16,8 @@
   *Influence* S5, S7 ; *Mana* S4 ; *Miscellaneous* S7, S10
 - Crates touchées : arcanum-core (règles), arcanum-ui, arcanum-persistance (parties préparées), `assets/i18n/`
 
+> **Modifiée par l'issue #421** (2026-12-28). C44 : la ligne `level.hand_limit_keep` disparaît ; le bonus est compté dans le titre « Main » et détaillé dans son infobulle (`hand_title_counts_keep_hand_limit`).
+
 ## Objectif
 
 Les forteresses et les tours de mage cessent d'être des cases fermées. Chacune reçoit un **défenseur** face cachée quand sa tuile

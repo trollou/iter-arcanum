@@ -202,7 +202,7 @@ fn fame_line_starts_with_icon() {
     assert_eq!(screen.player_level, "Niveau 10");
 }
 
-// Spec 071, C5 : l'icône Armure et l'armure du héros, puis la limite de main et les jetons.
+// Spec 071, C5 : l'icône Armure et l'armure du héros, seules (issue #421).
 #[test]
 fn level_stats_start_with_armor_icon() {
     let catalog = french();
@@ -213,7 +213,7 @@ fn level_stats_start_with_armor_icon() {
         stats.icons,
         [value(Icon::Armor, &view.armor.to_string(), "Armure")]
     );
-    assert_eq!(stats.text, "Limite de main 5 · Jetons de commandement 1");
+    assert_eq!(stats.text, "");
 }
 
 // --- Écran de combat ---

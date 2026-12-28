@@ -1,9 +1,8 @@
 //! Fenêtre Offres (spec 050) : les trois offres et le choix de l'action avancée d'un niveau pair.
 
-use arcanum_core::{CommonCard, Offer, UnitCard, UnitRank};
+use arcanum_core::{CommonCard, Offer, UnitCard};
 
 use super::*;
-use crate::enemy_text::resistance_key;
 
 /// La fenêtre Offres, déjà traduite : consultation seulement, toujours fermable (spec #20, C18).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -36,11 +35,16 @@ pub struct OfferCardView {
     pub illustration: crate::Illustration,
     /// « Utiliser : … », une par capacité d'une unité de l'offre avec Appel aux armes (spec 057).
     pub uses: Vec<Button>,
+    /// « 2 jetons : » et ses six couleurs, à la place d'un « Utiliser » : les Mages d'Altem de
+    /// l'offre avec Appel aux armes (issue #430).
+    pub tokens: Option<super::TokenPicker>,
     /// Le titre de la séparation, comme en main (spec #32) : « Renforcé », le nom renforcé d'un
     /// sort, « si détruit » pour un artefact ; vide pour une unité.
     pub strong_heading: String,
     /// Les pastilles de la séparation (spec #32) ; vides pour un artefact et une unité.
     pub strong_colors: Vec<ManaColor>,
+    /// La fiche d'une unité, dessinée à la place des lignes, alors vides (issue #417).
+    pub unit: Option<Box<super::UnitFace>>,
 }
 
 /// Calculée depuis la vue et les actions légales (les effets du tour qui agissent sur l'offre).
@@ -59,9 +63,17 @@ pub fn offers_window(
 pub fn offers_window_in(
     view: &PlayerView,
     legal_actions: &[Action],
-    _mode: &ScreenMode,
+    mode: &ScreenMode,
     catalog: &Catalog,
 ) -> OffersWindow {
+    let picking = match mode {
+        ScreenMode::PickingToken {
+            unit,
+            ability,
+            first,
+        } => Some((*unit, *ability, *first)),
+        _ => None,
+    };
     let view_modifiers: Vec<ModifierKind> = view
         .modifiers
         .iter()
@@ -88,6 +100,10 @@ pub fn offers_window_in(
                 // Spec 057 : Appel aux armes et Appel à la gloire.
                 if let CommonCard::Unit(unit) = card {
                     shown.uses = offer_unit_uses(unit, legal_actions, catalog);
+                    // Issue #430 : sans activation légale, pas de couleurs grisées.
+                    shown.tokens =
+                        super::units::token_picker(unit, legal_actions, picking, catalog)
+                            .filter(|picker| picker.colors.iter().any(|c| c.command.is_some()));
                     if let Some(recruit) =
                         free_recruit_take(unit, &view_modifiers, legal_actions, catalog)
                     {
@@ -166,10 +182,12 @@ pub(super) fn unit_reward_command(unit: UnitCard, legal_actions: &[Action]) -> O
 
 /// « Utiliser : Attaque à distance 2 », une par capacité d'une unité de l'offre activable avec
 /// Appel aux armes (spec 057, C17) : une seule activation légale la joue, plusieurs ouvrent le
-/// choix comme pour une unité possédée.
+/// choix comme pour une unité possédée. Les « 2 jetons au choix » se prennent aux six couleurs
+/// (issue #430).
 fn offer_unit_uses(unit: UnitCard, legal_actions: &[Action], catalog: &Catalog) -> Vec<Button> {
-    let abilities = unit.unit.definition().abilities.len();
-    (0..abilities)
+    let abilities = &unit.unit.definition().abilities;
+    (0..abilities.len())
+        .filter(|&index| !super::unit_face::gains_any_tokens(&abilities[index]))
         .filter_map(|index| {
             let ability = u8::try_from(index).ok()?;
             let found: Vec<usize> = legal_actions
@@ -257,56 +275,20 @@ pub(super) fn common_card(card: CommonCard, catalog: &Catalog) -> OfferCardView 
     }
 }
 
-/// Une unité : régulière ou élite, niveau, coût, armure, résistances, lieux de recrutement, puis
-/// ses capacités, un texte écrit par nous (spec 050, Q1).
+/// Une unité, par sa fiche en icônes (spec 050, Q1 ; issue #417).
 pub(super) fn unit_card(card: UnitCard, catalog: &Catalog) -> OfferCardView {
-    let definition = card.unit.definition();
-    let join = |items: Vec<String>| items.join(", ");
-    let rank = match definition.rank {
-        UnitRank::Regular => catalog.text("unit.regular"),
-        UnitRank::Elite => catalog.text("unit.elite"),
-    };
-    let level = catalog.format("unit.level", &[("level", roman(definition.level))]);
-    let mut lines = vec![
-        format!("{rank} · {level}"),
-        catalog.format(
-            "unit.cost",
-            &[("influence", &definition.influence.to_string())],
-        ),
-        catalog.format("unit.armor", &[("armor", &definition.armor.to_string())]),
-    ];
-    if !definition.resistances.is_empty() {
-        let list = join(
-            definition
-                .resistances
-                .iter()
-                .map(|&resistance| catalog.text(resistance_key(resistance)))
-                .collect(),
-        );
-        lines.push(catalog.format("enemy.resistances", &[("list", &list)]));
-    }
-    let sites = join(
-        definition
-            .recruit
-            .iter()
-            .map(|site| catalog.text(site.label_key()))
-            .collect(),
-    );
-    lines.push(catalog.format("unit.recruit_sites", &[("list", &sites)]));
-    lines.extend(
-        (0..definition.abilities.len())
-            .map(|ability| catalog.text(&card.unit.ability_key(ability))),
-    );
     OfferCardView {
         name: catalog.text(card.unit.label_key()),
         color: None,
-        lines,
+        lines: Vec::new(),
         take: None,
         mark: None,
         illustration: crate::unit_illustration(card.unit),
         uses: Vec::new(),
+        tokens: None,
         strong_heading: String::new(),
         strong_colors: Vec::new(),
+        unit: Some(Box::new(super::unit_face::unit_face(card, catalog))),
     }
 }
 

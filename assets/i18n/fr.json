@@ -20,7 +20,15 @@
   "hand": {
     "empty": "Aucune carte en main",
     "title": "Main",
-    "title_of": "Main de {name} : {count} carte(s)"
+    "title_of": "Main de {name} : {count}/{limit}",
+    "count": "Main : {count}/{limit}",
+    "limit": "Limite de main : {limit}",
+    "limit_level": "Niveau {level} : {limit}",
+    "limit_keep": "Forteresses : +{bonus}",
+    "limit_city": "Cité : +{bonus}",
+    "limit_ignored": "(non compté : seul le plus grand bonus compte)",
+    "next_meditation": "Prochaine pioche : +{bonus} (Méditation)",
+    "next_planning": "Prochaine pioche : +1 si au moins 2 cartes gardées (Planification)"
   },
   "deck": {
     "count": "Deck : {count} carte(s)"
@@ -1462,6 +1470,8 @@
     "move_as_attack": "Mouvement en Attaque ({move} restant)",
     "move_as_ranged": "2 Mouvement en Attaque à distance ({move} restant)",
     "influence_as_block": "Influence en Parade ({influence} restante)",
+    "choose_targets_first": "Choisissez d'abord les cibles",
+    "choose_block_first": "Choisissez d'abord l'attaque à parer",
     "use_deferred_attack": "Ajouter l'{attack}",
     "primary": {
       "to_block": "Passer à la parade",
@@ -1499,8 +1509,9 @@
     "pending": "Niveau {level} à la fin du tour"
   },
   "reputation": {
-    "line": "Réputation : {reputation} · bonus d'interaction {bonus}",
-    "line_x": "Réputation : X · interaction impossible"
+    "note": "{bonus} (réputation {reputation})",
+    "note_x": "(réputation X)",
+    "blocked": "Interaction impossible"
   },
   "interaction": {
     "button": "Interagir avec les habitants",
@@ -1509,12 +1520,8 @@
     "city_shields": "Boucliers dans la cité : Influence +{bonus}"
   },
   "level": {
-    "stats": "Limite de main {hand_limit} · Jetons de commandement {command}",
     "gained": "Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus",
     "gained_even": "Niveau {level} : une compétence et une action avancée gagnées",
-    "hand_limit_keep": "Limite de main : {limit} (+{bonus} forteresse)",
-    "hand_limit_city": "Limite de main : {limit} (+{bonus} cité)",
-    "next": "Niveau {level} : {reward}",
     "row": "Niveau {level} ({fame} Gloire) : {reward}",
     "track_title": "Progression du héros",
     "current": "(niveau actuel)",
@@ -1605,6 +1612,7 @@
     "nothing_this_turn": "Rien de marquant"
   },
   "unit": {
+    "cost_hint": "Coût de recrutement (Influence)",
     "peasants": {
       "name": "Paysans",
       "ability_1": "Attaque ou Parade 2",
@@ -1714,8 +1722,6 @@
       "ability_2": "Parade 8, double contre un ennemi [[swift]]Vif",
       "ability_3": "(mana <green>vert</green>) Vos unités gagnent toutes les résistances ce tour"
     },
-    "cost": "Coût : [[influence]]Influence {influence}",
-    "level": "Niveau {level}",
     "armor": "[[armor]]Armure {armor}",
     "recruit": {
       "village": "Village",
@@ -1724,12 +1730,22 @@
       "mage_tower": "Tour de mage",
       "city": "Cité"
     },
-    "recruit_sites": "Recrutement : {list}",
     "elite": "Élite",
     "regular": "Régulière"
   },
   "units": {
+    "any_tokens": "2 jetons au choix",
+    "tokens_prompt": "2 jetons :",
+    "token_undo": "Retirer ce jeton",
+    "wounds_short": "blesse l'unité",
+    "or": "ou",
+    "extra_mana": "Mana à payer : {colors}",
+    "wound_mark": "· unité blessée",
+    "wounds_itself": "L'unité reçoit une Blessure.",
     "header": "Unités : {count}/{command}",
+    "tokens_line": "Niveau {level} : {command} jeton(s) de commandement",
+    "bonds_free": "Loyauté sans faille : 1 emplacement, libre (recrutement −5)",
+    "bonds_used": "Loyauté sans faille : 1 emplacement, occupé ({name})",
     "line": "{name} · niveau {level}",
     "ready": "Disponible",
     "spent": "Épuisée",
@@ -2187,7 +2203,8 @@
     },
     "ritual_of_pain": {
       "name": "Rituel de guérison",
-      "text": "Une fois par manche, hors combat : détruisez jusqu'à deux Blessures de votre main, puis posez la compétence au centre. À votre tour suivant, vous pouvez la reprendre, retournée, pour jouer une Blessure de côté comme une autre carte : elle donne 3 points au lieu de 1."
+      "text": "Une fois par manche, hors combat : détruisez jusqu'à deux Blessures de votre main, puis posez la compétence au centre. À votre tour suivant, vous pouvez la reprendre, retournée, pour jouer une Blessure de côté comme une autre carte : elle donne 3 points au lieu de 1.",
+      "coop_text": "Une fois par manche, hors combat : son propriétaire détruit jusqu'à deux Blessures de sa main, puis l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée, pour jouer une Blessure de côté, en combat aussi : elle donne 3 points au lieu de 1."
     },
     "healing_ritual": {
       "name": "Rituel de souffrance",
@@ -2231,7 +2248,8 @@
     },
     "source_opening": {
       "name": "Embrasure de la Source",
-      "text": "Une fois par manche : vous pouvez relancer un dé de la Source, puis posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base, et gagner un cristal de cette couleur."
+      "text": "Une fois par manche : vous pouvez relancer un dé de la Source, puis posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base, et gagner un cristal de cette couleur.",
+      "coop_text": "Une fois par manche : son propriétaire peut relancer un dé de la Source, puis l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base : son propriétaire gagne un cristal de cette couleur. L'allié choisit à la fin de son tour de relancer ce dé ou non."
     },
     "source_freeze": {
       "name": "Source gelée",
@@ -2275,7 +2293,8 @@
     },
     "calming_the_weather": {
       "name": "Temps calme",
-      "text": "Une fois par manche : ce tour-ci, chaque terrain vous coûte 2 points de Mouvement de moins, sans descendre sous 1. Posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour que chaque terrain coûte 1 point de moins, sans descendre sous 1."
+      "text": "Une fois par manche : ce tour-ci, chaque terrain vous coûte 2 points de Mouvement de moins, sans descendre sous 1. Posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour que chaque terrain coûte 1 point de moins, sans descendre sous 1.",
+      "coop_text": "Une fois par manche : pendant ce tour, chaque terrain coûte à son propriétaire 2 points de Mouvement de moins, sans descendre sous 1, puis il l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée : pour le reste du tour de cet allié, chaque terrain lui coûte 1 point de moins, sans descendre sous 1."
     },
     "prayer_of_weather": {
       "name": "Danse de la pluie",
@@ -2319,7 +2338,8 @@
     },
     "mana_overload": {
       "name": "Surcharge de mana",
-      "text": "Une fois par manche : choisissez une couleur autre que l'<gold>or</gold> et gagnez un jeton de mana de cette couleur, puis posez la compétence au centre avec cette couleur. La prochaine fois que vous renforcez avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade, elle donne 4 de plus, et la compétence vous revient retournée."
+      "text": "Une fois par manche : choisissez une couleur autre que l'<gold>or</gold> et gagnez un jeton de mana de cette couleur, puis posez la compétence au centre avec cette couleur. La prochaine fois que vous renforcez avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade, elle donne 4 de plus, et la compétence vous revient retournée.",
+      "coop_text": "Une fois par manche : son propriétaire choisit une couleur autre que l'<gold>or</gold>, gagne un jeton de mana de cette couleur, puis l'offre à ses alliés avec cette couleur. Jusqu'à son prochain tour, le premier allié qui renforce avec un mana de cette couleur une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade y gagne 4, sans rien avoir à demander, et la compétence revient retournée à son propriétaire."
     },
     "mana_exploit": {
       "name": "Mana imposé",
@@ -2357,8 +2377,6 @@
     "keep_die": "Garder ce dé tel quel",
     "no_dice": "Magie inutile : plus de dé de la Source ce tour",
     "interaction_influence": "Influence d'interaction : {amount}",
-    "bonds_token": "Jeton de Loyauté : recrutement −5",
-    "bonds_token_used": "Jeton de Loyauté : {name}",
     "bonds_recruit": "Recruter sous Loyauté : {name} ({cost})",
     "sideways": "De côté : {value}",
     "with_leadership": "Avec Charisme : {effect}"

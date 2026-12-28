@@ -765,17 +765,21 @@ fn key_two_then_enter_take_the_second_spell() {
     assert!(state.hand(SOLO).contains(&snowstorm()));
 }
 
-// C44 — Près d'une forteresse possédée, « Limite de main : 6 (+1 forteresse) » ; ailleurs, rien.
+// C44 — Près d'une forteresse possédée, la limite de main du titre « Main » compte le bonus, que
+// l'infobulle détaille ; ailleurs, la limite du niveau seule (issue #421).
 #[test]
-fn panel_shows_keep_hand_limit() {
+fn hand_title_counts_keep_hand_limit() {
     let catalog = french();
-    let near = own_keep(NEAR_KEEP).state();
+    let near = screen_of(&own_keep(NEAR_KEEP).state(), &catalog);
+    let count = near.hand.len();
+    assert_eq!(near.hand_title, format!("Main : {count}/6"));
     assert_eq!(
-        screen_of(&near, &catalog).keep_hand_limit.as_deref(),
-        Some("Limite de main : 6 (+1 forteresse)")
+        near.hand_tooltip,
+        "Limite de main : 6\nNiveau 1 : 5\nForteresses : +1"
     );
-    let far = own_keep(TWO_FROM_KEEP).state();
-    assert_eq!(screen_of(&far, &catalog).keep_hand_limit, None);
+    let far = screen_of(&own_keep(TWO_FROM_KEEP).state(), &catalog);
+    assert_eq!(far.hand_title, format!("Main : {}/5", far.hand.len()));
+    assert_eq!(far.hand_tooltip, "Limite de main : 5\nNiveau 1 : 5");
 }
 
 // C45 — La récompense du tour s'annonce « Récompense en fin de tour : 1 sort(s) ».

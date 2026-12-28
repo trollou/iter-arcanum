@@ -1,0 +1,14 @@
+# Le garde-fou de la spec #304 : chaque lundi, `main` comparée à la dernière version publiée (docs/ci.md). Le score de
+# chaque niveau seul, et ses victoires contre le niveau en dessous. Avant de fusionner une PR qui touche
+# l'ordinateur : le même fichier, avec `main` en référence.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+seul-facile        solo-conquest  easy          80000..80099  4
+seul-normal        solo-conquest  normal        80000..80099  10
+seul-difficile     solo-conquest  hard          80000..80099  35
+seul-expert        solo-conquest  expert        80000..80099  110
+normal-facile      blitz-conquest normal,easy   80000..80049  12
+normal-facile      blitz-conquest easy,normal   80000..80049  12
+difficile-normal   blitz-conquest hard,normal   80000..80049  46
+difficile-normal   blitz-conquest normal,hard   80000..80049  46
+expert-difficile   blitz-conquest expert,hard   80000..80049  177
+expert-difficile   blitz-conquest hard,expert   80000..80049  177

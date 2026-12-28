@@ -387,23 +387,3 @@ pub(super) fn withdrawal(view: &PlayerView, catalog: &Catalog) -> Option<String>
         })
         .map(|_| catalog.text("assault.withdrew"))
 }
-
-/// « Limite de main : 6 (+1 forteresse) », près d'une forteresse possédée (spec 043, C44) ;
-/// « Limite de main : 7 (+2 cité) » quand le bonus d'une cité conquise est le plus grand (spec 062,
-/// C41 : seul le plus grand compte).
-pub(super) fn keep_hand_limit(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    let (key, bonus) = if view.city_hand_bonus > view.keep_hand_bonus {
-        ("level.hand_limit_city", view.city_hand_bonus)
-    } else {
-        ("level.hand_limit_keep", view.keep_hand_bonus)
-    };
-    (bonus > 0).then(|| {
-        catalog.format(
-            key,
-            &[
-                ("limit", &(view.hand_limit + bonus).to_string()),
-                ("bonus", &bonus.to_string()),
-            ],
-        )
-    })
-}

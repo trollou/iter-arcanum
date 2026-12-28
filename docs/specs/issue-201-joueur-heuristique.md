@@ -322,11 +322,12 @@ Vaut pour un défi, une provocation, un site fortifié à défenseurs visibles e
 la valeur de chaque raison (`frontier` des paramètres ; les cartes piochées à la fin du tour ne comptent pas), plus
 `frontier.combat` en plein combat (convocation, dé), plus le **gain connu** du coup : la carte, l'unité, la compétence ou
 l'artefact qu'il nomme, ou ce qu'il coûte à coup sûr (piller un village : Réputation ; finir le tour en défaussant :
-`round_reserve` par carte non-Blessure). Deux exceptions :
+`round_reserve` par carte non-Blessure). Trois exceptions :
 
 - **Entrer dans un site d'aventure** dont les ennemis sont à tirer vaut la note du nœud **sans le but de ce site**, plus l'issue
   avec la main réelle, au lieu de `frontier.enemies` : sinon la même Gloire compterait deux fois. Des ruines face cachée gardent
   `frontier.enemies`.
+- **Engager un assaut de nuit** contre un défenseur face cachée se vaut de même, par son issue estimée (spec #358, C9, issue #424).
 - **Un déplacement dont la seule raison est `Enemies`** vaut la note de la vue de départ, figurine sur la case d'arrivée : révéler
   les défenseurs voisins ne les fait pas combattre.
 

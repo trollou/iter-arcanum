@@ -85,6 +85,11 @@ impl GameSession {
         if !global && self.choice_window_shortcut(shortcut) {
             return;
         }
+        // Issue #430 : le jeton pris se repose d'abord, la fenêtre Offres reste.
+        if shortcut == Shortcut::Cancel && matches!(self.mode, ScreenMode::PickingToken { .. }) {
+            self.command(Command::CancelChoice);
+            return;
+        }
         if shortcut == Shortcut::Cancel && self.close_window() {
             return;
         }

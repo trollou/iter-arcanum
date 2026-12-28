@@ -18,6 +18,8 @@
   d'effets](../decisions/0008-moteur-d-effets.md) (modificateurs, durée « tour suivant »)
 - Crates touchées : arcanum-core (règles, contenu), arcanum-ui, arcanum-persistance (parties préparées), `assets/i18n/`
 
+> **Modifiée par l'issue #421** (2026-12-28). C30 : la ligne `skill.bonds_token` disparaît ; le titre des unités devient « Unités : n/m +1 », l'infobulle disant si l'emplacement de Loyauté est libre ou occupé. Une future source d'emplacement s'ajoutera de même.
+
 ## Objectif
 
 Les **17 compétences** que la spec 051 laissait « Pas encore disponible » servent enfin. Elles demandent chacune une règle

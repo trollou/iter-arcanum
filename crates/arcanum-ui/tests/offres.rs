@@ -118,24 +118,15 @@ fn offers_window_lists_the_three_offers() {
             .iter()
             .any(|line| line.contains("pas encore codé"))
     );
-    // Une unité dit si elle est régulière, son coût et ses lieux de recrutement.
-    let unit = &window.columns[2].cards[0];
-    assert!(unit.lines.iter().any(|line| line.contains("Régulière")));
-    // Issue #150 : le coût et l'armure avec leur icône.
-    assert!(
-        unit.lines
-            .iter()
-            .any(|line| line.starts_with("Coût : [[influence]]Influence ")),
-        "{:?}",
-        unit.lines
-    );
-    assert!(
-        unit.lines
-            .iter()
-            .any(|line| line.starts_with("[[armor]]Armure ")),
-        "{:?}",
-        unit.lines
-    );
+    // Une unité dit si elle est régulière, son coût et ses lieux de recrutement ; issue #417 (test
+    // modifié) : par sa fiche en icônes (`fiche_unite`), plus par des lignes de texte.
+    let unit = window.columns[2].cards[0]
+        .unit
+        .as_ref()
+        .expect("la fiche de l'unité");
+    assert_eq!(unit.rank, "Régulière");
+    assert!(!unit.cost.value.is_empty() && !unit.armor.value.is_empty());
+    assert!(!unit.sites.is_empty());
 }
 
 // Choix de l'action avancée, la compétence du niveau déjà prise (partie sauvegardée entre les
