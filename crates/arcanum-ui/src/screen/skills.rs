@@ -38,8 +38,17 @@ pub(super) fn skill_tooltip(skill: Skill, cooperative: bool, catalog: &Catalog) 
     )
 }
 
+/// Le nom, suivi de la couleur marquée pour Surcharge de mana : « Surcharge de mana (rouge) ».
+pub(super) fn marked_name(skill: Skill, color: Option<ManaColor>, catalog: &Catalog) -> String {
+    let name = catalog.text(&skill.label_key());
+    match color {
+        Some(color) => format!("{name} ({})", super::source::mana_name(color, catalog)),
+        None => name,
+    }
+}
+
 /// Coopération totale ou éclair (spec #267) : les coopératives vont aux alliés.
-fn is_cooperative(view: &PlayerView) -> bool {
+pub(super) fn is_cooperative(view: &PlayerView) -> bool {
     view.scenario
         .is_some_and(|scenario| scenario.scoring() == arcanum_core::FinalScoring::Cooperative)
 }
@@ -653,7 +662,7 @@ fn offered_skills(
             let text = catalog.format(
                 "skill.center_of",
                 &[
-                    ("skill", &catalog.text(&skill.label_key())),
+                    ("skill", &marked_name(skill, center.color, catalog)),
                     ("player", &display_name(view, center.owner, catalog)),
                 ],
             );

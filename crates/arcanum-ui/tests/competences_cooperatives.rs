@@ -6,6 +6,7 @@ mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
 
+use arcanum_core::{BasicColor, ManaColor};
 use arcanum_core::{Event, GameState, PlayerId, Skill, apply, legal_actions, view};
 use arcanum_i18n::Catalog;
 use arcanum_ui::{Command, EffectFace, GameScreen, ScreenMode, ScreenPhase, game_screen};
@@ -206,6 +207,12 @@ fn cooperative_tooltips_tell_the_ally_effect() {
         assert!(text.contains("allié"), "{text}");
         assert!(!text.contains("À votre tour suivant"), "{text}");
     }
+    // Spec #267 : un mana de la couleur, pas le jeton du propriétaire.
+    let overload = coop_text(Skill::ManaOverload);
+    assert!(
+        overload.contains("avec un mana de cette couleur"),
+        "{overload}"
+    );
     // Spec #267, D3 : le cristal va au propriétaire, pas à l'allié qui prend le dé.
     let source = coop_text(Skill::SourceOpening);
     assert!(
@@ -231,5 +238,65 @@ fn level_window_tells_the_ally_effect() {
     assert_eq!(
         window.revealed[1].text,
         french().text(&Skill::DarkPaths.text_key())
+    );
+}
+
+// Spec #267, *Interface* — La couleur de Surcharge de mana se lit chez l'allié (ligne offerte, et
+// « Effets en cours » à son tour) ; son propriétaire, qui n'a pas l'avantage (C9), ne le voit pas.
+#[test]
+fn mana_overload_color_is_shown_to_allies_only() {
+    let state = [
+        Event::SkillGained {
+            player: LEA,
+            skill: Skill::ManaOverload,
+        },
+        Event::SkillPlacedInCenter {
+            player: LEA,
+            skill: Skill::ManaOverload,
+            color: Some(ManaColor::Basic(BasicColor::Red)),
+        },
+    ]
+    .iter()
+    .fold(three_at_lea(), apply);
+    let advantage = "Avantage de Surcharge de mana (<red>rouge</red>)".to_owned();
+    let effects = |screen: &GameScreen| {
+        screen
+            .modifiers
+            .as_ref()
+            .map_or_else(Vec::new, |list| list.lines.clone())
+    };
+    let owner = screen_in(&state, LEA, &ScreenMode::Normal);
+    assert!(!effects(&owner).contains(&advantage));
+
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), MAX);
+    let ally = screen_in(&state, MAX, &ScreenMode::Normal);
+    assert!(effects(&ally).contains(&advantage), "{:?}", effects(&ally));
+    let line = &ally
+        .skills
+        .as_ref()
+        .unwrap()
+        .offered
+        .as_ref()
+        .unwrap()
+        .lines[0];
+    assert_eq!(line.text, "Surcharge de mana (<red>rouge</red>) de Léa");
+    // Hors de son tour, pas d'effet en cours chez l'allié.
+    let waiting = screen_in(&state, SAM, &ScreenMode::Normal);
+    assert!(!effects(&waiting).contains(&advantage));
+}
+
+// Spec #267, *Interface* — Les autres coopératives, au choix de l'allié, ont leur bouton et pas de
+// ligne dans « Effets en cours » tant qu'il ne les a pas rendues.
+#[test]
+fn offered_ritual_is_not_an_effect_in_progress() {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let state = with_wounds(end_turn(&state), MAX, &[1]);
+    let screen = screen_in(&state, MAX, &ScreenMode::Normal);
+    let advantage = "Avantage de Rituel de guérison".to_owned();
+    assert!(
+        screen
+            .modifiers
+            .is_none_or(|list| !list.lines.contains(&advantage))
     );
 }

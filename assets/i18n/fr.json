@@ -2331,7 +2331,7 @@
     "mana_overload": {
       "name": "Surcharge de mana",
       "text": "Une fois par manche : choisissez une couleur autre que l'<gold>or</gold> et gagnez un jeton de mana de cette couleur, puis posez la compétence au centre avec cette couleur. La prochaine fois que vous renforcez avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade, elle donne 4 de plus, et la compétence vous revient retournée.",
-      "coop_text": "Une fois par manche : son propriétaire choisit une couleur autre que l'<gold>or</gold>, gagne un jeton de mana de cette couleur, puis l'offre à ses alliés avec cette couleur. Jusqu'à son prochain tour, le premier allié qui renforce avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade y gagne 4, sans rien avoir à demander, et la compétence revient retournée à son propriétaire."
+      "coop_text": "Une fois par manche : son propriétaire choisit une couleur autre que l'<gold>or</gold>, gagne un jeton de mana de cette couleur, puis l'offre à ses alliés avec cette couleur. Jusqu'à son prochain tour, le premier allié qui renforce avec un mana de cette couleur une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade y gagne 4, sans rien avoir à demander, et la compétence revient retournée à son propriétaire."
     },
     "mana_exploit": {
       "name": "Mana imposé",

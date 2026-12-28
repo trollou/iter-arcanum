@@ -1,5 +1,7 @@
 //! Zone de jeu : cartes jouées et jetons de mana (specs 013, 025).
 
+use arcanum_core::Skill;
+
 use super::*;
 
 /// La ligne « Jetons : », s'il y en a (spec 025).
@@ -27,16 +29,24 @@ pub(super) fn token_line(view: &PlayerView, catalog: &Catalog) -> Option<TokenLi
 /// « Effets en cours » : une ligne par modificateur (spec 052, C4), puis les avantages du centre
 /// de ce tour et « plus de dé de la Source » (spec 058, C6, C37).
 pub(super) fn modifier_list(view: &PlayerView, catalog: &Catalog) -> Option<ModifierList> {
-    let mut extra: Vec<String> = view
-        .center_advantages
-        .iter()
-        .filter(|advantage| advantage.active && !advantage.used)
-        .map(|advantage| {
-            let mut name = catalog.text(&advantage.skill.label_key());
-            // Surcharge de mana : la couleur choisie.
-            if let Some(color) = advantage.color {
-                name = format!("{name} ({})", super::source::mana_name(color, catalog));
-            }
+    // En coopératif, l'avantage va à l'allié qui joue, jamais au propriétaire (spec #267, C9).
+    let open: Vec<(Skill, Option<ManaColor>)> = if super::skills::is_cooperative(view) {
+        view.center_skills
+            .iter()
+            .filter(|center| center.can_return && center.color.is_some())
+            .map(|center| (center.skill, center.color))
+            .collect()
+    } else {
+        view.center_advantages
+            .iter()
+            .filter(|advantage| advantage.active && !advantage.used)
+            .map(|advantage| (advantage.skill, advantage.color))
+            .collect()
+    };
+    let mut extra: Vec<String> = open
+        .into_iter()
+        .map(|(skill, color)| {
+            let name = super::skills::marked_name(skill, color, catalog);
             super::skills::advantage_label(&name, catalog)
         })
         .collect();

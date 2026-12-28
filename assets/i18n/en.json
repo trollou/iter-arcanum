@@ -2331,7 +2331,7 @@
     "mana_overload": {
       "name": "Mana Overload",
       "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped.",
-      "coop_text": "Once per Round: its owner chooses a color other than <gold>gold</gold>, gains a mana token of that color, then offers it to their allies with that color. Until the owner's next turn, the first ally who uses that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block gets 4 more from it, with nothing to ask for, and the skill comes back to its owner flipped."
+      "coop_text": "Once per Round: its owner chooses a color other than <gold>gold</gold>, gains a mana token of that color, then offers it to their allies with that color. Until the owner's next turn, the first ally who uses a mana of that color to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block gets 4 more from it, with nothing to ask for, and the skill comes back to its owner flipped."
     },
     "mana_exploit": {
       "name": "Mana Exploit",

@@ -238,13 +238,13 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 ## Interface
 
 - **Section « Offert par vos alliés »** (`skill.offered_title`, D4) sous les compétences du joueur, seulement si une compétence d'un
-  allié est au centre : une ligne `skill.center_of` par compétence, infobulle du texte coopératif de la compétence
+  allié est au centre : une ligne `skill.center_of` par compétence (Surcharge de mana avec sa couleur, « Surcharge de mana (rouge) de Léa »), infobulle du texte coopératif de la compétence
   (issue #418), le même sur la ligne du propriétaire, dans la fenêtre du niveau pair et sur le bouton d'avantage ; pour le
   Rituel, Embrasure et Temps calme rendables maintenant, le bouton `skill.advantage`, qui ouvre le choix de la carte ou
   du dé comme en solo, ou applique tout de suite le −1 de Temps calme (C16, `PlayerView::center_skills`). Placement : vérification à l'œil.
 - **Ligne du propriétaire** : `skill.in_center_ally` en coopératif (C17).
 - **Effets en cours** : le −1 de Temps calme (ligne de modificateur existante) et l'avantage de Surcharge ouvert
-  (`skill.advantage` avec la couleur) du joueur du tour, comme en solo (C15, `PlayerView::center_advantages`).
+  (`skill.advantage` avec la couleur) du joueur du tour, jamais chez le propriétaire, comme en solo (C15, `PlayerView::center_advantages`).
 - **Inventaire du propriétaire** : son cristal d'Embrasure se voit dans son encart (existant, vérification à l'œil).
 
 Partie préparée (`docs/verification-manuelle.md`) :
