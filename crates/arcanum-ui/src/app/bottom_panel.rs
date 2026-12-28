@@ -188,7 +188,6 @@ impl IterArcanumApp {
                 ui.set_width(widths[0]);
                 ui.strong(&screen.units.header)
                     .on_hover_text(&screen.units.header_tooltip);
-                // Spec 058, C30 : l'emplacement de Loyauté sans faille, libre ou occupé.
                 if let Some(note) = &units_excluded {
                     ui.add(egui::Label::new(note).wrap());
                 } else if let Some(empty) = &screen.units.empty {

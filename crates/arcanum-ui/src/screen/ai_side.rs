@@ -91,6 +91,7 @@ fn side_view(view: &PlayerView, other: &OpponentView, turn: SideTurn) -> PlayerV
     side.reward_die = None;
     side.keep_hand_bonus = other.keep_hand_bonus;
     side.city_hand_bonus = other.city_hand_bonus;
+    side.draw_bonus = other.draw_bonus;
     side.bonds_unit = other.bonds_unit;
     side.combat = None;
     side.assault = None;
@@ -168,10 +169,8 @@ pub(crate) fn show_side(
     screen.hidden_hand = Some(other.hand_size);
     screen.hand = Vec::new();
     screen.hand_empty = None;
-    // Ses bonus de prochaine pioche sont publics, mais la vue de côté n'a ni modificateurs ni
-    // tactique en cours.
+    // Sa tactique est publique, mais la vue de côté n'en a pas en cours.
     let limit = HandLimit {
-        draw: other.draw_bonus,
         planning: other.tactic == Some(Tactic::Planning),
         ..HandLimit::of(&side_view(view, other, turn))
     };
@@ -315,6 +314,20 @@ mod tests {
             screen.units.header_tooltip.contains("occupé"),
             "{}",
             screen.units.header_tooltip
+        );
+        // La forteresse, quand elle donne le plus grand bonus.
+        view.opponents[0].keep_hand_bonus = 3;
+        show_side(
+            &mut screen,
+            &view,
+            view.opponents[0].player,
+            SideTurn::Current,
+            &catalog,
+        );
+        assert!(
+            screen.hand_title.ends_with(": 3/8"),
+            "{}",
+            screen.hand_title
         );
     }
 }

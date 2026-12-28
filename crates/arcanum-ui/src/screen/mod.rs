@@ -165,7 +165,7 @@ pub struct GameScreen {
     pub points: IconLine,
     /// L'armure du héros, en icône (spec 071, C5).
     pub level_stats: IconLine,
-    /// « Réputation : +2 · bonus d'interaction +1 », ou « Réputation : X · … » (spec 040).
+    /// « +1 (réputation +2) » après l'Influence, ou « (réputation X) » (spec 040, issue #421).
     pub reputation: ReputationNote,
     /// « Influence d'interaction : 2 », à côté de l'Influence (Fortune clinquante, spec 058, C18).
     pub interaction_influence: Option<String>,
@@ -242,8 +242,8 @@ pub struct GameScreen {
     pub withdrawal: Option<String>,
     /// « Niveau 3 à la fin du tour », quand une ligne de la piste de gloire est franchie (spec 035).
     pub fame_pending: Option<String>,
-    /// « Main : 5/5 » : les cartes en main sur la limite de la prochaine pioche, bonus de forteresse
-    /// ou de cité compris (issue #421).
+    /// « Main : 5/5 » : les cartes en main sur la limite du niveau, bonus de forteresse ou de cité
+    /// compris (issue #421).
     pub hand_title: String,
     /// Issue #421 : le calcul de la limite de main, en infobulle du titre ; vide sans limite.
     pub hand_tooltip: String,

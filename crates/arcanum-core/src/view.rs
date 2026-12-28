@@ -173,6 +173,8 @@ pub struct PlayerView {
     /// Bonus de limite de main d'une cité conquise à portée (spec 062) : +1 avec un Bouclier,
     /// +2 pour le Seigneur.
     pub city_hand_bonus: usize,
+    /// Spec 057 : les cartes en plus de Méditation à la prochaine pioche (issue #421).
+    pub draw_bonus: usize,
     /// Spec 045 : les ruines non conquises, par case, avec leur jeton face visible, ou `None` face
     /// cachée ; le nombre de jetons de la pile (son ordre reste caché).
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
@@ -725,6 +727,7 @@ fn base_view(
         reward_die: state.reward_die(player),
         keep_hand_bonus: state.keep_hand_bonus(player),
         city_hand_bonus: state.city_hand_bonus(player),
+        draw_bonus: state.player(player).map_or(0, |p| p.draw_bonus()),
         ruins: state
             .ruins()
             .iter()

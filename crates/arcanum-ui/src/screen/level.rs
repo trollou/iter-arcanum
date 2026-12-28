@@ -1,6 +1,6 @@
 //! Gloire et niveau du panneau latéral, bandeau du changement de niveau (spec 035).
 
-use arcanum_core::{GameContent, LevelReward, ModifierKind, PlayerView, Tactic, level_token};
+use arcanum_core::{GameContent, LevelReward, PlayerView, Tactic, level_token};
 use arcanum_i18n::Catalog;
 
 use super::IconLine;
@@ -71,14 +71,7 @@ impl HandLimit {
             base: view.hand_limit,
             keep: view.keep_hand_bonus,
             city: view.city_hand_bonus,
-            draw: view
-                .modifiers
-                .iter()
-                .map(|modifier| match modifier.kind {
-                    ModifierKind::DrawBonus(bonus) => usize::from(bonus),
-                    _ => 0,
-                })
-                .sum(),
+            draw: view.draw_bonus,
             planning: view
                 .tactic
                 .as_ref()
