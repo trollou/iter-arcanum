@@ -93,10 +93,30 @@ impl Rollout<'_> {
             }
         }
         if let Some(model) = self.learned {
-            return model.judge(&state, self.me);
+            return learned_value(model, &state, self.me);
         }
         turn_end_note(&view(&state, self.me), self.judge)
     }
+}
+
+/// Essai (#426) : le score final réel d'une partie finie, sinon celui que prédit le modèle.
+fn learned_value(model: &crate::heuristic::judge::Model, state: &GameState, me: PlayerId) -> f64 {
+    let seen = view(state, me);
+    if seen.game_end.is_none() {
+        return model.predict(&seen);
+    }
+    let standings = arcanum_core::final_standings(state);
+    if let Some(team) = &standings.team {
+        return team.total as f64;
+    }
+    let total = |p: &arcanum_core::PlayerStanding| p.total as f64;
+    if model.margin {
+        let (mine, others): (Vec<_>, Vec<_>) =
+            standings.players.iter().partition(|p| p.player == me);
+        return mine.into_iter().map(total).sum::<f64>()
+            - others.into_iter().map(total).fold(0.0, f64::max);
+    }
+    seen.provisional_score.total() as f64
 }
 
 /// `work` sur chaque élément, réparti entre `threads` fils ; les résultats dans l'ordre des éléments.
@@ -169,6 +189,7 @@ mod tests {
         let rollout = Rollout {
             me: PlayerId::SOLO,
             judge: &params,
+            learned: None,
             others: &params,
             horizon: 1,
             interrupt: &Interrupt::default(),

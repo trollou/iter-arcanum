@@ -1,0 +1,42 @@
+solo tout
+0.001 rmse 14.92 R2 par manche -0.23 0.07 0.32 0.54 0.71 0.88
+0.01 rmse 14.89 R2 par manche -0.23 0.07 0.32 0.54 0.71 0.88
+0.03 rmse 14.86 R2 par manche -0.23 0.07 0.32 0.53 0.71 0.88
+0.1 rmse 14.84 R2 par manche -0.22 0.07 0.30 0.52 0.71 0.88
+0.3 rmse 14.85 R2 par manche -0.20 0.07 0.27 0.50 0.70 0.88
+640 parties 24012 positions, a 0.1
+solo faits
+0.001 rmse 15.13 R2 par manche -0.25 0.04 0.31 0.52 0.70 0.87
+0.01 rmse 15.11 R2 par manche -0.25 0.04 0.31 0.52 0.70 0.87
+0.03 rmse 15.08 R2 par manche -0.25 0.04 0.30 0.51 0.70 0.87
+0.1 rmse 15.06 R2 par manche -0.24 0.05 0.28 0.50 0.70 0.87
+0.3 rmse 15.08 R2 par manche -0.21 0.06 0.26 0.47 0.68 0.87
+640 parties 24012 positions, a 0.1
+coop faits
+0.001 rmse 12.46 R2 par manche 0.08 0.36 0.61 0.83
+0.01 rmse 12.41 R2 par manche 0.08 0.36 0.62 0.83
+0.03 rmse 12.37 R2 par manche 0.08 0.37 0.62 0.83
+0.1 rmse 12.30 R2 par manche 0.09 0.37 0.62 0.84
+0.3 rmse 12.24 R2 par manche 0.10 0.38 0.62 0.84
+380 parties 19464 positions, a 0.3
+coop tout
+0.001 rmse 12.45 R2 par manche 0.07 0.36 0.62 0.83
+0.01 rmse 12.38 R2 par manche 0.07 0.37 0.62 0.83
+0.03 rmse 12.33 R2 par manche 0.08 0.37 0.62 0.83
+0.1 rmse 12.25 R2 par manche 0.09 0.38 0.63 0.84
+0.3 rmse 12.17 R2 par manche 0.10 0.39 0.63 0.84
+380 parties 19464 positions, a 0.3
+duel faits
+0.001 rmse 19.05 R2 par manche 0.10 0.34 0.56 0.78
+0.01 rmse 19.01 R2 par manche 0.10 0.35 0.56 0.78
+0.03 rmse 18.98 R2 par manche 0.10 0.35 0.56 0.78
+0.1 rmse 18.96 R2 par manche 0.10 0.35 0.56 0.78
+0.3 rmse 19.02 R2 par manche 0.10 0.36 0.56 0.77
+480 parties 25597 positions, a 0.1
+duel tout
+0.001 rmse 18.96 R2 par manche 0.10 0.35 0.56 0.77
+0.01 rmse 18.91 R2 par manche 0.10 0.35 0.56 0.77
+0.03 rmse 18.88 R2 par manche 0.10 0.35 0.57 0.78
+0.1 rmse 18.86 R2 par manche 0.11 0.36 0.57 0.78
+0.3 rmse 18.92 R2 par manche 0.11 0.36 0.56 0.77
+480 parties 25597 positions, a 0.1
