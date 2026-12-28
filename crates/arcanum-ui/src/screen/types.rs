@@ -200,6 +200,12 @@ pub enum Command {
         /// Le choix réduit à cette option, depuis son bouton d'effet (spec 073, C22).
         option: Option<u8>,
     },
+    /// Choisir le premier des deux jetons de cette capacité (issue #417).
+    PickToken {
+        unit: UnitCard,
+        ability: u8,
+        color: ManaColor,
+    },
     /// Recruter cette unité, jetons de commandement tous pris : choisir l'unité à renvoyer.
     ChooseDisband(UnitCard),
     /// Demander la confirmation de l'incendie du monastère (spec 041).
@@ -305,6 +311,13 @@ pub enum ScreenMode {
         unit: UnitCard,
         ability: u8,
         option: Option<u8>,
+    },
+    /// Le premier des deux jetons d'une unité est choisi (Mages d'Altem, issue #417) ; le reste de
+    /// l'écran est celui du mode normal.
+    PickingToken {
+        unit: UnitCard,
+        ability: u8,
+        first: ManaColor,
     },
     /// Choix de l'unité à renvoyer pour recruter celle-ci (spec 042).
     Disbanding(UnitCard),
@@ -1059,6 +1072,8 @@ pub struct UnitsSection {
 /// Une unité de la zone, déjà traduite.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnitLine {
+    /// Le choix des deux jetons (Mages d'Altem), à la place de leurs boutons (issue #417).
+    pub tokens: Option<TokenPicker>,
     pub card: UnitCard,
     /// La fiche que montre le « i » de la tuile (issue #417).
     pub info: OfferCardView,
@@ -1471,5 +1486,23 @@ pub struct DummyCrystals {
     pub title: String,
     pub crystals: Vec<BasicColor>,
     /// « bleu : 1, vert : 2 ».
+    pub tooltip: String,
+}
+
+/// « 2 jetons : » et les six couleurs, sur la tuile de l'unité (issue #417). La couleur déjà prise
+/// reste cliquable et sans marque : on peut la prendre deux fois.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TokenPicker {
+    pub prompt: String,
+    /// Le premier jeton, montré à côté de la consigne ; un clic dessus le retire.
+    pub chosen: Option<ManaColor>,
+    pub undo: String,
+    pub colors: Vec<PickerColor>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PickerColor {
+    pub color: ManaColor,
+    pub command: Option<Command>,
     pub tooltip: String,
 }

@@ -41,6 +41,8 @@ pub struct OfferCardView {
     pub strong_heading: String,
     /// Les pastilles de la séparation (spec #32) ; vides pour un artefact et une unité.
     pub strong_colors: Vec<ManaColor>,
+    /// La fiche d'une unité, dessinée à la place des lignes, alors vides (issue #417).
+    pub unit: Option<Box<super::UnitFace>>,
 }
 
 /// Calculée depuis la vue et les actions légales (les effets du tour qui agissent sur l'offre).
@@ -307,6 +309,7 @@ pub(super) fn unit_card(card: UnitCard, catalog: &Catalog) -> OfferCardView {
         uses: Vec::new(),
         strong_heading: String::new(),
         strong_colors: Vec::new(),
+        unit: None,
     }
 }
 

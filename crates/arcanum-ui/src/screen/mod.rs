@@ -55,6 +55,7 @@ mod tactics;
 mod text;
 mod turn_order;
 mod types;
+mod unit_face;
 mod units;
 
 pub(crate) use adventure::adventure_reward;
@@ -134,6 +135,7 @@ pub(crate) use text::{card_effect_texts, card_strong_text};
 pub(crate) use turn_order::round_last_turn;
 use turn_order::turn_order_section;
 pub use types::*;
+pub use unit_face::{UnitChip, UnitFace, UnitRow};
 use units::*;
 
 /// Ce que la fenêtre affiche, déjà traduit.
@@ -413,7 +415,7 @@ pub fn game_screen(
         .iter()
         .any(|action| matches!(action, Action::EndTurn { .. }));
     let (choice, ending, mana_choice) = match mode {
-        ScreenMode::Normal => (None, None, None),
+        ScreenMode::Normal | ScreenMode::PickingToken { .. } => (None, None, None),
         ScreenMode::ChoosingDiscard(choice) => (Some((*choice, false)), None, None),
         ScreenMode::ChoosingStrongDiscard(choice) => (Some((*choice, true)), None, None),
         // Sans fin de tour légale (partie finie), le mode est ignoré.

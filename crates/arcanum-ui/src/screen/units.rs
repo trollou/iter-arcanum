@@ -141,6 +141,7 @@ fn unit_line(
         })
         .collect();
     UnitLine {
+        tokens: None,
         card: owned.card,
         info: super::offers::unit_card(owned.card, catalog),
         text: catalog.format(

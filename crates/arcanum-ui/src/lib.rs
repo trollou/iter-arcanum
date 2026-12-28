@@ -151,17 +151,18 @@ pub use screen::{
     InventoryLine, LevelChoiceWindow, LevelRow, ManaChoice, ManaPrompt, MeditationCard,
     MeditationWindow, OfferCardView, OfferColumn, OfferedSkillLine, OfferedSkills, OffersWindow,
     PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana,
-    PhaseStep, PileCell, PlayedLine, PreviousTurnWindow, PrimaryButton, ProposalRow,
+    PhaseStep, PickerColor, PileCell, PlayedLine, PreviousTurnWindow, PrimaryButton, ProposalRow,
     ProposalWindow, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RecruitLine,
     RecruitPlace, RepetitionWindow, RivalEffectLine, RivalEffects, RivalWindow, ScoreColumn,
     ScoreDetail, ScoreHeader, ScoreRow, ScoreTable, ScoreTableRow, ScoreWindow, ScoresWindow,
     ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, ShownHandView, SiteMenu, SkillChoice,
     SkillLine, SkillOffer, SkillsSection, SourceDie, SourceLine, StepState, StrongButton,
     SufferedNote, TacticCard, TacticDecision, TacticLine, TacticWindow, TokenButton, TokenChoice,
-    TokenLine, TokenView, TurnOrderCard, TurnOrderSection, UnitLine, UnitsSection, combat_screen,
-    cooperative_hand_over, discard_window, duel_effect_targets, duel_shown_actions,
-    dummy_discard_window, dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text,
-    game_screen, offers_window, offers_window_in, pile_cell_step, primary_armed, struck_enemies,
+    TokenLine, TokenPicker, TokenView, TurnOrderCard, TurnOrderSection, UnitChip, UnitFace,
+    UnitLine, UnitRow, UnitsSection, combat_screen, cooperative_hand_over, discard_window,
+    duel_effect_targets, duel_shown_actions, dummy_discard_window, dummy_flip_animated,
+    dummy_flip_pending, dummy_section_at, effect_text, game_screen, offers_window,
+    offers_window_in, pile_cell_step, primary_armed, struck_enemies,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};
