@@ -1605,6 +1605,7 @@
     "nothing_this_turn": "Rien de marquant"
   },
   "unit": {
+    "cost_hint": "Coût de recrutement (Influence)",
     "peasants": {
       "name": "Paysans",
       "ability_1": "Attaque ou Parade 2",
@@ -1714,8 +1715,6 @@
       "ability_2": "Parade 8, double contre un ennemi [[swift]]Vif",
       "ability_3": "(mana <green>vert</green>) Vos unités gagnent toutes les résistances ce tour"
     },
-    "cost": "Coût : [[influence]]Influence {influence}",
-    "level": "Niveau {level}",
     "armor": "[[armor]]Armure {armor}",
     "recruit": {
       "village": "Village",
@@ -1724,11 +1723,18 @@
       "mage_tower": "Tour de mage",
       "city": "Cité"
     },
-    "recruit_sites": "Recrutement : {list}",
     "elite": "Élite",
     "regular": "Régulière"
   },
   "units": {
+    "any_tokens": "2 jetons au choix",
+    "tokens_prompt": "2 jetons :",
+    "token_undo": "Retirer ce jeton",
+    "wounds_short": "blesse l'unité",
+    "or": "ou",
+    "extra_mana": "Mana à payer : {colors}",
+    "wound_mark": "· unité blessée",
+    "wounds_itself": "L'unité reçoit une Blessure.",
     "header": "Unités : {count}/{command}",
     "line": "{name} · niveau {level}",
     "ready": "Disponible",

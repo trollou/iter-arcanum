@@ -105,6 +105,7 @@ pub(super) fn artifact_effects(
             face: EffectFace::Text(face),
             mark: None,
             color: None,
+            second_color: None,
             command: view
                 .zip(legal_actions)
                 .and_then(|(view, legal)| artifact_command(card, strong, 0, view, legal)),

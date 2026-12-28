@@ -1605,6 +1605,7 @@
     "nothing_this_turn": "Nothing notable"
   },
   "unit": {
+    "cost_hint": "Recruitment cost (Influence)",
     "peasants": {
       "name": "Peasants",
       "ability_1": "Attack or Block 2",
@@ -1714,8 +1715,6 @@
       "ability_2": "Block 8, doubled against a [[swift]]Swift enemy",
       "ability_3": "(<green>green</green> mana) Your Units gain all resistances this turn"
     },
-    "cost": "Cost: [[influence]]Influence {influence}",
-    "level": "Level {level}",
     "armor": "[[armor]]Armor {armor}",
     "recruit": {
       "village": "Village",
@@ -1724,11 +1723,18 @@
       "mage_tower": "Mage Tower",
       "city": "City"
     },
-    "recruit_sites": "Recruit: {list}",
     "elite": "Elite",
     "regular": "Regular"
   },
   "units": {
+    "any_tokens": "2 tokens of any colours",
+    "tokens_prompt": "2 tokens:",
+    "token_undo": "Take this token back",
+    "wounds_short": "wounds the unit",
+    "or": "or",
+    "extra_mana": "Mana to pay: {colors}",
+    "wound_mark": "· wounds unit",
+    "wounds_itself": "The unit takes a Wound.",
     "header": "Units: {count}/{command}",
     "line": "{name} · level {level}",
     "ready": "Ready",

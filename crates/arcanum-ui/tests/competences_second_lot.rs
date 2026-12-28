@@ -1066,3 +1066,75 @@ fn greyed_sideways_skill_keeps_its_values() {
     assert_eq!(faces, ["De côté : 2", "De côté : 3"]);
     assert!(who_needs_magic.options.iter().all(|b| b.command.is_none()));
 }
+
+// Issue #417 — le bouton « Avec Charisme » d'une capacité qui blesse l'unité le dit aussi.
+#[test]
+fn leadership_button_of_a_wounding_ability_says_so() {
+    let catalog = french();
+    let swordsmen = arcanum_core::UnitCard::new(arcanum_core::Unit::UtemSwordsmen, 1);
+    let state = Units {
+        owned: vec![swordsmen],
+        placed: vec![(prowlers(), ORCS_2)],
+        ..Units::default()
+    }
+    .state();
+    let state = done(&state, challenge(ORCS_2));
+    let state = owning(done(&state, Action::StartCombat), &[Skill::Leadership]);
+    let state = to_block_phase(&state);
+    let state = done(&state, declare_block(prowlers()));
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    let led: Vec<(bool, bool)> = screen.units.units[0]
+        .effects
+        .iter()
+        .filter(|button| button.tooltip.starts_with("Avec Charisme"))
+        .map(|button| {
+            (
+                button.mark.as_deref() == Some("· unité blessée"),
+                button.tooltip.contains("L'unité reçoit une Blessure."),
+            )
+        })
+        .collect();
+    // Parade 3, puis Parade 6 qui blesse.
+    assert_eq!(led, [(false, false), (true, true)]);
+}
+
+// Issue #417 — les boutons « Avec Charisme » des Mages d'Altem montrent aussi le mana en plus.
+#[test]
+fn leadership_buttons_of_priced_options_show_their_mana() {
+    use arcanum_core::{BasicColor, ManaColor};
+    let catalog = french();
+    let mages = arcanum_core::UnitCard::new(arcanum_core::Unit::AltemMages, 1);
+    let state = Units {
+        level: 9,
+        owned: vec![mages],
+        placed: vec![(prowlers(), ORCS_2)],
+        ..Units::default()
+    }
+    .state();
+    let state = [BasicColor::Blue, BasicColor::Red]
+        .into_iter()
+        .fold(state, |state, color| {
+            apply(
+                state,
+                &Event::CrystalGained {
+                    player: SOLO,
+                    color,
+                },
+            )
+        });
+    let state = done(&state, challenge(ORCS_2));
+    let state = owning(done(&state, Action::StartCombat), &[Skill::Leadership]);
+    let state = to_block_phase(&state);
+    let state = done(&state, declare_block(prowlers()));
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    let led: Vec<_> = screen.units.units[0]
+        .effects
+        .iter()
+        .filter(|button| button.tooltip.starts_with("Avec Charisme"))
+        .map(|button| (button.color, button.second_color))
+        .collect();
+    let blue = Some(ManaColor::Basic(BasicColor::Blue));
+    let red = Some(ManaColor::Basic(BasicColor::Red));
+    // Parade de feu glacé 5, 7 (bleu), 7 (rouge), 9 (les deux).
+    assert_eq!(led, [(None, None), (blue, None), (red, None), (blue, red)]);
+}

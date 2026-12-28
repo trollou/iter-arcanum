@@ -201,6 +201,7 @@ pub(super) fn frozen_crystal_buttons(
                     },
                     mark: None,
                     color: None,
+                    second_color: None,
                     command: Some(Command::Play(index)),
                     tooltip: label,
                 })

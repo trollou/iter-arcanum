@@ -34,7 +34,7 @@ pub(super) fn effect_face(effect: Effect, catalog: &Catalog) -> EffectFace {
 
 /// « ×2 si » et l'icône Vif après la valeur d'une Parade vive (spec #27, C13) ; rien pour les
 /// autres effets.
-fn effect_condition(effect: Effect, catalog: &Catalog) -> Option<EffectCondition> {
+pub(super) fn effect_condition(effect: Effect, catalog: &Catalog) -> Option<EffectCondition> {
     matches!(effect, Effect::SwiftBlock(_)).then(|| EffectCondition {
         text: catalog.text("effect.double_if"),
         icon: crate::enemy_icon_value(Icon::Ability(EnemyAbility::Swift), "", catalog),
@@ -74,6 +74,23 @@ fn with_bonus(label: String, printed: Effect, boosted: Effect, catalog: &Catalog
         "{label}\n{}",
         catalog.format("units.bonus", &[("bonus", &bonus.to_string())])
     )
+}
+
+/// L'infobulle d'une option d'unité, puis à la ligne ce qu'elle coûte en plus : le mana payé
+/// au-delà de celui de la capacité, la Blessure de l'unité (issue #417).
+fn with_costs(label: String, extra: &[ManaColor], wounding: bool, catalog: &Catalog) -> String {
+    let mut lines = vec![label];
+    if !extra.is_empty() {
+        let colors: Vec<String> = extra
+            .iter()
+            .map(|&color| super::source::mana_name(color, catalog))
+            .collect();
+        lines.push(catalog.format("units.extra_mana", &[("colors", &colors.join(", "))]));
+    }
+    if wounding {
+        lines.push(catalog.text("units.wounds_itself"));
+    }
+    lines.join("\n")
 }
 
 /// L'infobulle, puis la raison du grisé à la ligne.
@@ -149,6 +166,7 @@ pub(super) fn idle_effects(
                 face,
                 mark: view.and_then(|view| halved_mark(*effect, view, catalog)),
                 color: mana.map(ManaColor::Basic),
+                second_color: None,
                 command: None,
                 tooltip,
             };
@@ -176,6 +194,7 @@ pub(super) fn idle_effects(
                 // Spec #11 C8, C10 : seul le mana en plus de l'option (Magie pure) ; le titre du bloc
                 // porte la couleur de la carte.
                 color: definition.strong.option_mana(option).map(ManaColor::Basic),
+                second_color: None,
                 command: None,
                 tooltip,
             }
@@ -346,6 +365,10 @@ pub(super) fn unit_effects(
     let mut buttons = Vec::new();
     for (index, printed) in unit.unit.definition().abilities.iter().enumerate() {
         let ability = u8::try_from(index).unwrap_or(u8::MAX);
+        // Issue #417 : les deux jetons se choisissent par leurs couleurs (`tokens`).
+        if super::unit_face::gains_any_tokens(printed) {
+            continue;
+        }
         if !printed.is_supported() {
             buttons.push(EffectButton {
                 condition: None,
@@ -355,6 +378,7 @@ pub(super) fn unit_effects(
                 )),
                 mark: None,
                 color: printed.mana,
+                second_color: None,
                 command: None,
                 tooltip: catalog.text("units.unsupported"),
             });
@@ -374,7 +398,7 @@ pub(super) fn unit_effects(
 
 /// Le texte d'une capacité à mana sans « (mana blanc) » devant : la pastille le dit (spec #11,
 /// C13, C14).
-fn without_mana(text: String, printed: &UnitAbility) -> String {
+pub(super) fn without_mana(text: String, printed: &UnitAbility) -> String {
     match (printed.mana, text.strip_prefix('(')) {
         (Some(_), Some(rest)) => rest
             .split_once(") ")
@@ -392,6 +416,8 @@ fn option_buttons(
     catalog: &Catalog,
 ) -> Vec<EffectButton> {
     let mut buttons = Vec::new();
+    // Issue #417 : la capacité qui blesse l'unité se voit sans survol et se dit en infobulle.
+    let wounding = printed.wounds_unit();
     for (option, chosen) in (0u8..).zip(printed.options()) {
         // Spec 058 (Q6) : avec Charisme, un second bouton à la valeur augmentée.
         let found = |led: bool| -> Vec<usize> {
@@ -414,17 +440,25 @@ fn option_buttons(
                 option: Some(option),
             }),
         };
+        // Le mana de la capacité, puis celui que l'option paie en plus (Mages d'Altem).
+        let extra: Vec<ManaColor> = chosen
+            .extra_mana
+            .iter()
+            .map(|&color| ManaColor::Basic(color))
+            .collect();
+        let colors: Vec<ManaColor> = printed.mana.into_iter().chain(extra.clone()).collect();
         // Spec #206 (C59) : la Blessure que coûterait le mana de la capacité et de l'option.
         let mark = |effect: Effect, usable: bool| {
-            let extra = chosen
-                .extra_mana
-                .iter()
-                .map(|&color| ManaColor::Basic(color));
             let wounds = usable
-                .then(|| payment_wounds_mark(view, printed.mana.into_iter().chain(extra), catalog))
+                .then(|| payment_wounds_mark(view, colors.iter().copied(), catalog))
                 .flatten();
-            joined_marks(halved_mark(effect, view, catalog), wounds)
+            let unit_wound = wounding.then(|| catalog.text("units.wound_mark"));
+            joined_marks(
+                joined_marks(halved_mark(effect, view, catalog), unit_wound),
+                wounds,
+            )
         };
+        let costs = |label: String| with_costs(label, &extra, wounding, catalog);
         // Spec 053 : une option sans points se nomme par le texte de la capacité.
         let written = unit_option_text(unit, ability, printed, chosen, catalog);
         // Issue #208 : la valeur que le moteur comptera, bonus de l'unité compris.
@@ -439,16 +473,17 @@ fn option_buttons(
                 |text| EffectFace::Text(without_mana(text, printed)),
             ),
             mark: mark(effect, !found(false).is_empty()),
-            color: printed.mana,
+            color: colors.first().copied(),
+            second_color: colors.get(1).copied(),
             command: command(&found(false)),
-            tooltip: written.unwrap_or_else(|| {
+            tooltip: costs(written.unwrap_or_else(|| {
                 with_bonus(
                     marked_effect_text(effect, view, catalog),
                     chosen.effect,
                     effect,
                     catalog,
                 )
-            }),
+            })),
         });
         let led = found(true);
         let phase = view.combat.as_ref().map(|combat| combat.phase);
@@ -459,9 +494,10 @@ fn option_buttons(
                 condition: effect_condition(effect, catalog),
                 face: effect_face(effect, catalog),
                 mark: mark(effect, true),
-                color: printed.mana,
+                color: colors.first().copied(),
+                second_color: colors.get(1).copied(),
                 command: command(&led),
-                tooltip: with_bonus(
+                tooltip: costs(with_bonus(
                     catalog.format(
                         "skill.with_leadership",
                         &[("effect", &marked_effect_text(effect, view, catalog))],
@@ -469,7 +505,7 @@ fn option_buttons(
                     led_effect,
                     effect,
                     catalog,
-                ),
+                )),
             });
         }
     }

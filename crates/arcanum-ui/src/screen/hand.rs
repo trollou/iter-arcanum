@@ -324,6 +324,7 @@ pub(super) fn window_card(card: CardId, catalog: &Catalog) -> OfferCardView {
         uses: Vec::new(),
         strong_heading: strong_heading(card, catalog),
         strong_colors: strong_colors(card),
+        unit: None,
     }
 }
 
