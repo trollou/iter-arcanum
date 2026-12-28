@@ -227,10 +227,11 @@ fn fan_layout_last_and_too_narrow() {
 
 // Spec 073, « Carte survolée » : celle du dessus sous le pointeur, la survolée comptant comme celle
 // du dessus.
-// Spec 073 C12 bis (remarque de Mathieu : Cristallisation tronquée), nombres de la spec 077 C7.
+// Spec 073 C12 bis (remarque de Mathieu : Cristallisation tronquée), nombres de la spec 077 C7
+// (208 de haut depuis l'issue #420).
 #[test]
 fn hovered_card_grows_to_its_content() {
-    assert_eq!(card_height(150.0, 800.0), 240.0);
+    assert_eq!(card_height(150.0, 800.0), 208.0);
     assert_eq!(card_height(300.0, 800.0), 300.0);
     assert_eq!(card_height(300.0, 260.0), 260.0);
 }
