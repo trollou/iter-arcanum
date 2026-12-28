@@ -155,7 +155,8 @@ fn offer_unit_has_no_strong_block() {
     let card = offer_card(&with_offers(), 2, "Paysans", &catalog);
     assert_eq!(card.strong_heading, "");
     assert!(card.strong_colors.is_empty());
-    assert!(!card.lines.is_empty());
+    // Issue #417 (test modifié) : la fiche en icônes remplace les lignes.
+    assert!(card.unit.is_some() && card.lines.is_empty());
 }
 
 // Spec #32 C4 : l'action avancée d'un monastère garde sa marque et se lit comme en main.

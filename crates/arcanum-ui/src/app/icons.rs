@@ -226,6 +226,27 @@ impl IterArcanumApp {
         );
         ui.ctx()
             .data_mut(|data| data.insert_temp(egui::Id::unique(MARKER_ICONS), textures));
+        // Les images des fiches d'unité (issue #417), dessinées elles aussi sans l'application.
+        let size = icon_size(ui);
+        let images = Icon::all()
+            .into_iter()
+            .map(Icon::image)
+            .chain(ManaColor::ALL.map(crystal_image))
+            .chain([CRYSTAL_EMPTY_IMAGE])
+            .chain(
+                ["village", "monastery", "keep", "mage_tower", "city_blue"]
+                    .map(|stem| ImageId::new("site", stem)),
+            );
+        let textures = CardIcons(
+            images
+                .filter_map(|image| {
+                    self.icon_texture(ui, image, size)
+                        .map(|texture| (image, texture))
+                })
+                .collect(),
+        );
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::unique(CARD_ICONS), textures));
     }
 
     /// Une rangée d'icônes sans valeur (capacités d'un ennemi, spec #27) ; rien si elle est vide.
@@ -373,6 +394,22 @@ impl IterArcanumApp {
 }
 
 const MARKER_ICONS: &str = "marker_icons";
+const CARD_ICONS: &str = "card_icons";
+
+/// Les textures des fiches d'unité (`store_marker_icons`).
+#[derive(Clone, Default)]
+pub(super) struct CardIcons(std::collections::HashMap<ImageId, TextureId>);
+
+impl CardIcons {
+    pub(super) fn read(ctx: &egui::Context) -> Self {
+        ctx.data(|data| data.get_temp(egui::Id::unique(CARD_ICONS)))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn get(&self, image: ImageId) -> Option<TextureId> {
+        self.0.get(&image).copied()
+    }
+}
 
 /// Un morceau de texte estompé, pour `marked_label`.
 pub(super) fn weak_text(text: String) -> egui::RichText {

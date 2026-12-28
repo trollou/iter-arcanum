@@ -212,6 +212,7 @@ fn option_buttons(
         face: EffectFace::Text(face),
         mark: None,
         color: None,
+        second_color: None,
         command,
         tooltip,
     };
@@ -263,6 +264,7 @@ fn option_buttons(
                 face: effect_face(effect, catalog),
                 mark: None,
                 color: None,
+                second_color: None,
                 command,
                 // Spec #206 : le bouton ne dit que l'effet pour son joueur.
                 tooltip: if competitive {
@@ -299,6 +301,7 @@ fn healing_ritual_buttons(
         face: EffectFace::Text(text),
         mark: None,
         color: None,
+        second_color: None,
         command,
         tooltip: catalog.text(&skill.text_key()),
     };
@@ -696,6 +699,7 @@ fn ally_advantage(
         face: EffectFace::Text(text.clone()),
         mark: None,
         color: None,
+        second_color: None,
         command: Some(command),
         tooltip: text,
     })

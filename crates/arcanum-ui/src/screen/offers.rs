@@ -1,9 +1,8 @@
 //! Fenêtre Offres (spec 050) : les trois offres et le choix de l'action avancée d'un niveau pair.
 
-use arcanum_core::{CommonCard, Offer, UnitCard, UnitRank};
+use arcanum_core::{CommonCard, Offer, UnitCard};
 
 use super::*;
-use crate::enemy_text::resistance_key;
 
 /// La fenêtre Offres, déjà traduite : consultation seulement, toujours fermable (spec #20, C18).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -41,6 +40,8 @@ pub struct OfferCardView {
     pub strong_heading: String,
     /// Les pastilles de la séparation (spec #32) ; vides pour un artefact et une unité.
     pub strong_colors: Vec<ManaColor>,
+    /// La fiche d'une unité, dessinée à la place des lignes, alors vides (issue #417).
+    pub unit: Option<Box<super::UnitFace>>,
 }
 
 /// Calculée depuis la vue et les actions légales (les effets du tour qui agissent sur l'offre).
@@ -257,56 +258,19 @@ pub(super) fn common_card(card: CommonCard, catalog: &Catalog) -> OfferCardView 
     }
 }
 
-/// Une unité : régulière ou élite, niveau, coût, armure, résistances, lieux de recrutement, puis
-/// ses capacités, un texte écrit par nous (spec 050, Q1).
+/// Une unité, par sa fiche en icônes (spec 050, Q1 ; issue #417).
 pub(super) fn unit_card(card: UnitCard, catalog: &Catalog) -> OfferCardView {
-    let definition = card.unit.definition();
-    let join = |items: Vec<String>| items.join(", ");
-    let rank = match definition.rank {
-        UnitRank::Regular => catalog.text("unit.regular"),
-        UnitRank::Elite => catalog.text("unit.elite"),
-    };
-    let level = catalog.format("unit.level", &[("level", roman(definition.level))]);
-    let mut lines = vec![
-        format!("{rank} · {level}"),
-        catalog.format(
-            "unit.cost",
-            &[("influence", &definition.influence.to_string())],
-        ),
-        catalog.format("unit.armor", &[("armor", &definition.armor.to_string())]),
-    ];
-    if !definition.resistances.is_empty() {
-        let list = join(
-            definition
-                .resistances
-                .iter()
-                .map(|&resistance| catalog.text(resistance_key(resistance)))
-                .collect(),
-        );
-        lines.push(catalog.format("enemy.resistances", &[("list", &list)]));
-    }
-    let sites = join(
-        definition
-            .recruit
-            .iter()
-            .map(|site| catalog.text(site.label_key()))
-            .collect(),
-    );
-    lines.push(catalog.format("unit.recruit_sites", &[("list", &sites)]));
-    lines.extend(
-        (0..definition.abilities.len())
-            .map(|ability| catalog.text(&card.unit.ability_key(ability))),
-    );
     OfferCardView {
         name: catalog.text(card.unit.label_key()),
         color: None,
-        lines,
+        lines: Vec::new(),
         take: None,
         mark: None,
         illustration: crate::unit_illustration(card.unit),
         uses: Vec::new(),
         strong_heading: String::new(),
         strong_colors: Vec::new(),
+        unit: Some(Box::new(super::unit_face::unit_face(card, catalog))),
     }
 }
 

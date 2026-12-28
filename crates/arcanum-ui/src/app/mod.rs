@@ -43,6 +43,7 @@ mod score_detail;
 mod scores;
 mod side_panel;
 mod tutorial;
+mod unit_card;
 mod widgets;
 mod window_cards;
 mod windows;

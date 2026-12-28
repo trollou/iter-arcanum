@@ -143,6 +143,20 @@ ouvre le choix de la capacité (`ScreenMode::ChoosingUnitAbility`, spec 042) dé
 encore codée garde son bouton texte grisé et son infobulle « pas encore disponible ». En mode choix de l'unité à renvoyer,
 le bouton « Renvoyer » remplace les boutons d'effet.
 
+Ce que coûte une option se voit (issue #417) : une option qui demande un mana en plus (Mages d'Altem) porte la pastille de
+ce mana, deux pastilles pour deux manas, et son infobulle dit « Mana à payer : … » ; une capacité qui blesse l'unité
+(Guerriers d'Utem) porte la marque « · unité blessée » et son infobulle « L'unité reçoit une Blessure. ». Après le nom,
+un « i » ouvre la fiche de l'unité, la même qu'à recruter (spec 050) ; il se ferme comme celui d'une carte.
+
+La **fiche d'unité** (issue #417) est la même partout (Offres, recrutement, « i ») et se lit en icônes : nom,
+niveau et coût ; illustration ; Armure, résistances et lieux de recrutement ; puis une ligne par coût (les coûts qui donnent
+la même chose réunis : « bleu ou rouge »), avec du texte pour ce que les icônes ne disent pas, et, dans les Offres
+et derrière le « i », le texte écrit de la capacité au survol de sa ligne (pas dans une fiche elle-même en infobulle). Le nom d'une unité d'élite est doré, sur la fiche comme sur la tuile.
+
+Les **deux jetons** des Mages d'Altem se choisissent sur la tuile : « 2 jetons : » et les six couleurs. Le premier clic montre
+le jeton à côté de la consigne (un clic dessus le retire, Échap aussi) sans marquer sa couleur, qui peut être reprise ; le
+second joue la paire.
+
 ### Panneau de droite
 
 De haut en bas :

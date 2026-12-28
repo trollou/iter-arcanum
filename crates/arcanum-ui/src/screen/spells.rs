@@ -632,6 +632,7 @@ pub(super) fn spell_effects(
                     face,
                     mark: joined_marks(halved, wounds),
                     color,
+                    second_color: None,
                     command,
                     tooltip,
                 }
