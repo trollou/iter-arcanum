@@ -141,6 +141,24 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
+/// Spec #358, C9 : engager, de nuit, l'assaut d'une forteresse ou d'une tour de mage au défenseur
+/// face cachée ; ce que le combat ajoute à la note, comme `entry_gain`, ennemis errants provoqués
+/// compris. `None` sans défenseur caché à combattre.
+pub(super) fn assault_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> Option<f64> {
+    let hexes = &view.enemies_to_fight;
+    let &hex = hexes
+        .iter()
+        .find(|hex| view.face_down_defenders.contains_key(hex))?;
+    let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
+        return None;
+    };
+    let mut fight = site_fight(view, params, hex, site)?;
+    // Les ennemis visibles des cases à combattre : ceux que l'assaut provoque (le caché n'y est pas).
+    fight.known = hexes.iter().flat_map(|&hex| to_fight(view, hex)).collect();
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, hexes);
+    Some(memo.outlooks.real(view, &fight, params) - goal)
+}
+
 /// Le combat au seuil duquel est le héros, avec ses cases : des ennemis connus à combattre, ou un
 /// combat engagé dont rien n'est encore joué. `None` si un défenseur est encore face cachée (sa
 /// révélation est une frontière) ou contre un héros.

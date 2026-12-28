@@ -1061,11 +1061,11 @@ fn night_assault_counts_the_provoked_enemy() {
     let mut provoked = view.clone();
     let hex = Hex::new(8, -4);
     provoked.enemy_tokens.insert(hex, vec![prowlers()]);
-    provoked.enemies_to_fight.push(hex);
+    provoked.enemies_to_fight.insert(0, hex);
     let params = normal();
     let alone = night_assault_worth(&view, &params);
     let both = night_assault_worth(&provoked, &params);
-    assert!(both > alone, "{both} ≤ {alone}");
+    assert!(both > alone + 0.5, "{both} ≤ {alone} + 0,5");
 }
 
 // --- Cités (avenant 3) ---

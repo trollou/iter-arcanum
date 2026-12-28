@@ -1,7 +1,7 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
 - Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-26 ; A1 manqué, accepté (D4), les autres critères atteints
-- Issue : #358 (Epic #301, milestone v0.7.0)
+- Issue : #358 (Epic #301, milestone v0.7.0), avenant de l'issue #424 (assaut de nuit : C9, C10, C13, D5)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
 - Crates touchées : arcanum-players
@@ -20,6 +20,10 @@ vise un premier palier, des parties où une cité est prise (D2) ; les victoires
 
 - **Défenseurs d'une cité** : retournés dès qu'un héros est à côté, même la nuit (carte City, *even at Night* ; spec 062). Au pied d'une cité, l'ordinateur
   les voit donc toujours : un assaut de nuit s'estime comme de jour. Rien ne change : l'ordinateur joue avec les actions existantes.
+- **Défenseurs d'une forteresse ou d'une tour de mage, la nuit** (MKUE p. 8, 1) : ils restent face cachée jusqu'à l'engagement. Quand l'ordinateur
+  envisage d'engager ce combat, il le vaut par son **issue estimée** avec la main réelle, moyenne des tirages possibles de la couleur, ennemis
+  errants provoqués compris, à la place du but de ce site et de la valeur de la couleur du jeton. Cette règle vaut pour **tous les niveaux qui
+  planifient** et tous les scénarios (D5).
 
 ## Modèle
 
@@ -174,7 +178,11 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
 - **C7** — Tuiles : une tuile de moins dans la pioche ajoute `tiles` à la note ; rien sans cité à prendre (`revealed_tile_stays_in_the_note`).
 - **C8** — Une cité connue reste à prendre : le but d'exploration et la valeur d'une tuile révélée sont multipliés par `besieging` ; toutes les cités
   connues prises, par 1 (`known_city_dampens_exploration`).
-- **C9**, **C10** — Retirés (D3).
+- **C9** — La nuit, Normal assaille une forteresse au défenseur caché que sa main vainc, pas avec une main qui n'en vainc aucun
+  (`hero_assaults_a_hidden_keep_his_hand_wins`).
+- **C10** — La valeur d'engager cet assaut ne dépend ni des poids `frontier.enemies` ni du poids du but de ce combat : l'issue estimée les remplace
+  (`night_assault_replaces_the_color_and_the_goal`).
+- **C13** — Un ennemi errant provoqué par l'assaut compte dans l'issue (`night_assault_counts_the_provoked_enemy`).
 - **C11** — Dans l'arène, un siège Difficile ou Expert joue avec les poids de campagne, `--params` donné ou non (`arena_hard_seat_uses_campaign_weights`).
 - **C12** — Difficile, budget minimal, finit une partie de Conquête en solitaire et une de Coopération éclair sans anomalie (couvert par
   `hard_plays_every_scenario`, spec #303, C9, avec les poids de campagne).
@@ -277,3 +285,6 @@ Aucune.
 - **D4** (Mathieu, 2026-12-26) — Le siège ne vaut qu'en coopération. En solitaire, il coûte environ 10 points de score sans gain net de cités ; en
   coopération, il fait passer les parties avec une cité prise de 3 % à 14 % (Résultats). La cible de A1 reste manquée, ce choix l'accepte. Cas
   modifiés : C2, C3, L3.
+- **D5** (Mathieu, 2026-12-27, issue #424) — D3 est annulée : mesurée sur le score et sur plus de parties que devant les cités, l'estimation de
+  l'assaut de nuit apporte un petit gain (Normal, Conquête en solitaire, 96 parties : + 2,6 ± 1,1 de score ; Difficile, 24 parties :
+  + 1,5 ± 1,4, non concluant). C9 et C10 sont rétablis, C13 ajouté.
