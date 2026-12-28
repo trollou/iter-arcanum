@@ -650,6 +650,14 @@ fn frontier_value_from(
     params: &AiParams,
     memo: &ChoiceMemo,
 ) -> f64 {
+    // Essai (#424) : ouvrir le combat d'un site au défenseur face cachée vaut l'issue du combat.
+    if matches!(reasons, [FrontierReason::Enemies { .. }])
+        && view.combat.is_none()
+        && let [hex] = view.enemies_to_fight.as_slice()
+        && let Some(gain) = super::goals::hidden_assault_gain(view, *hex, params, memo)
+    {
+        return note + gain;
+    }
     if let Some(to) = revealing_step(action, reasons) {
         let mut arrived = view.clone();
         arrived.figure = Some(to);

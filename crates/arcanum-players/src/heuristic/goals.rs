@@ -641,3 +641,22 @@ fn owner_inside(view: &PlayerView, hex: Hex) -> bool {
             .any(|other| other.player == owner && other.figure == Some(hex))
     })
 }
+
+/// Essai (#424) : ce qu'entrer dans une forteresse ou une tour au défenseur face cachée ajoute à la note.
+pub(super) fn hidden_assault_gain(
+    view: &PlayerView,
+    hex: Hex,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+) -> Option<f64> {
+    let Some(Feature::Site(site @ (Site::Keep | Site::MageTower))) = view.map.space(hex)?.feature
+    else {
+        return None;
+    };
+    let fight = site_fight(view, params, hex, site)?;
+    if fight.hidden.is_empty() {
+        return None;
+    }
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &[hex]);
+    Some(memo.outlooks.real(view, &fight, params) - goal)
+}

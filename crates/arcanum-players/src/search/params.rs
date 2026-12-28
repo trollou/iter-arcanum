@@ -31,6 +31,9 @@ pub struct SearchParams {
     /// nommés comme dans `campagne.ron`.
     #[serde(default)]
     pub duel: BTreeMap<String, f64>,
+    /// Essai (#387) : le fichier du juge entraîné.
+    #[serde(default)]
+    pub judge: Option<String>,
     /// Le planificateur des joueurs simulés.
     pub policy: PlannerParams,
 }

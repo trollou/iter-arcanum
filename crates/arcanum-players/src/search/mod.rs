@@ -132,6 +132,8 @@ pub struct SearchPlayer {
     /// Le tour en cours et les simulations qu'il a coûtées (D2).
     spent: (u32, usize),
     stats: SearchStats,
+    recorder: crate::heuristic::judge::Recorder,
+    learned: Option<std::sync::Arc<crate::heuristic::judge::Model>>,
 }
 
 impl SearchPlayer {
@@ -139,6 +141,8 @@ impl SearchPlayer {
     /// changent pas son choix (C4).
     pub fn new(seed: u64, normal: AiParams, params: SearchParams, threads: usize) -> Self {
         Self {
+            recorder: crate::heuristic::judge::Recorder::new(seed),
+            learned: params.judge.as_deref().map(crate::heuristic::judge::load),
             strategies: strategies(&normal, &params),
             params,
             normal,
@@ -294,6 +298,7 @@ impl SearchPlayer {
             let rollout = Rollout {
                 me: root.player(),
                 judge: self.weights(),
+                learned: self.learned.as_deref(),
                 others: &self.strategies[0].policy,
                 horizon: self.params.horizon,
                 interrupt: stop,
@@ -390,6 +395,7 @@ impl Player for SearchPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
+        self.recorder.see(view);
         let root = simulator.root();
         self.segment
             .take_if(|segment| !segment.expected.same_state(root));

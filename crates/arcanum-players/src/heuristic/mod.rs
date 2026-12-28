@@ -5,6 +5,7 @@ mod assault;
 mod estimate;
 mod fight;
 mod goals;
+pub mod judge;
 mod note;
 mod params;
 mod plan;
@@ -34,6 +35,7 @@ pub struct HeuristicPlayer {
     params: AiParams,
     rng: ChaCha8Rng,
     choice: Option<usize>,
+    recorder: judge::Recorder,
 }
 
 impl HeuristicPlayer {
@@ -42,6 +44,7 @@ impl HeuristicPlayer {
             params,
             rng: ChaCha8Rng::seed_from_u64(seed),
             choice: None,
+            recorder: judge::Recorder::new(seed),
         }
     }
 
@@ -77,6 +80,7 @@ impl Player for HeuristicPlayer {
         legal_actions: &[Action],
         simulator: Simulator,
     ) {
+        self.recorder.see(view);
         self.choice = Some(
             match rule_from(simulator.root(), view, legal_actions, &self.params) {
                 Ruling::Play(index) => index,

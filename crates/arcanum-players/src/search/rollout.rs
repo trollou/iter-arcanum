@@ -33,6 +33,7 @@ pub(super) struct Rollout<'a> {
     pub me: PlayerId,
     /// Le juge : les poids en cours (Normal ou campagne), quelle que soit la stratégie.
     pub judge: &'a AiParams,
+    pub learned: Option<&'a crate::heuristic::judge::Model>,
     /// Les joueurs simulés autres que `me`.
     pub others: &'a AiParams,
     pub horizon: u32,
@@ -47,6 +48,7 @@ impl Rollout<'_> {
         let mut queue: VecDeque<Action> = line.iter().cloned().collect();
         let mut owner = self.me;
         let mut turns = 0;
+        let mut stop_at = None;
         for _ in 0..MAX_STEPS {
             if self.interrupt.raised() {
                 break;
@@ -55,6 +57,12 @@ impl Rollout<'_> {
                 break;
             };
             let player = decision.player;
+            // Juge entraîné : les récompenses de fin de tour choisies, jusqu'au prochain joueur ou tour.
+            if let Some(ended) = stop_at
+                && (state.round(), state.turn(), player) != ended
+            {
+                break;
+            }
             if player != owner {
                 queue.clear();
                 owner = player;
@@ -66,6 +74,7 @@ impl Rollout<'_> {
             let Some(action) = queue.pop_front() else {
                 break;
             };
+            let before = (state.round(), state.turn(), player);
             match simulate(&state, player, &action, &mut rngs) {
                 Ok(next) => state = next,
                 // L2 : ce que la suite supposait n'est pas vrai de ce tirage, un plan neuf la remplace.
@@ -76,10 +85,15 @@ impl Rollout<'_> {
             }
             if player == self.me && ends_turn(&action) {
                 turns += 1;
-                if turns >= self.horizon {
+                if turns >= self.horizon && self.learned.is_some() {
+                    stop_at = Some(before);
+                } else if turns >= self.horizon {
                     break;
                 }
             }
+        }
+        if let Some(model) = self.learned {
+            return model.judge(&state, self.me);
         }
         turn_end_note(&view(&state, self.me), self.judge)
     }
