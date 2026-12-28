@@ -48,6 +48,8 @@ En local (Linux, fil cloud) : `cargo build -p arcanum-ui --release`, puis
    label de PR en « Changes », « Bug fixes » et « Tooling and documentation » (`.github/release.yml`, issue #64). Elles
    sont en anglais (issue #81) : une entrée par PR, son titre, écrit en anglais (`docs/issues.md`, Labels) ; relire la
    liste du brouillon et corriger dans la PR tout titre resté en français avant de publier.
+   Si la version change l'ordinateur, refaire aussi le classement des niveaux (`docs/reference/niveaux-ordinateur.md`,
+   qui dit comment) par une PR, avant ou juste après le tag.
 4. **Billet du blog** (spec #112) : le fil de livraison propose, dans une PR à part, `site/blog/vX.Y.0.html` (titre
    « Iter Arcanum X.Y.0 », date, trois à six nouveautés pour le joueur tirées des notes de version et des specs
    fusionnées, une capture si la version change ce qu'on voit, lien vers `releases/tag/vX.Y.0`), en copiant le billet

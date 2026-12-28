@@ -13,7 +13,7 @@ use arcanum_core::{
 use arcanum_players::Threaded;
 use arcanum_players::arena::{ArenaConfig, GameOutcome, SeatSpec, every_configuration, run_many};
 use arcanum_players::grouping::group_actions;
-use arcanum_players::heuristic::{AiParams, Ruling, plan, rule};
+use arcanum_players::heuristic::{AiParams, AiParamsError, Ruling, plan, rule};
 use arcanum_players::search::{
     Campaign, SearchParams, SearchParamsError, SearchPlayer, SearchStats, policy_moves, preferred,
     search_threads,
@@ -102,6 +102,33 @@ fn embedded_search_params_are_valid() {
     assert_eq!(expert.validate(), Ok(()));
     assert!(expert.rollouts >= hard.rollouts && expert.horizon >= hard.horizon);
     assert_eq!(SearchParams::embedded(AiLevel::Normal), None);
+    // Spec #304, D1 : Expert seul a des poids de duel.
+    assert!(!expert.duel.is_empty());
+    assert!(hard.duel.is_empty());
+}
+
+// Spec #304, C12 — Un poids de duel inconnu, non fini ou hors bornes est refusé.
+#[test]
+fn invalid_duel_weights_are_refused() {
+    let with = |name: &str, value: f64| {
+        let mut params = small();
+        params.duel.insert(name.to_string(), value);
+        params.validate()
+    };
+    let refused = |error| Err(SearchParamsError::Duel(error));
+    assert_eq!(with("note.units", 2.0), Ok(()));
+    assert_eq!(
+        with("note.unit", 2.0),
+        refused(AiParamsError::Unknown("note.unit".into()))
+    );
+    assert_eq!(
+        with("note.units", f64::INFINITY),
+        refused(AiParamsError::NotFinite("note.units".into()))
+    );
+    assert_eq!(
+        with("goals.runner_up", 1.5),
+        refused(AiParamsError::OutOfRange("goals.runner_up".into(), 1.5))
+    );
 }
 
 #[test]

@@ -1,0 +1,12 @@
+# Critères A1, A2 et A5 de la spec #304, sur des graines jamais vues par le réglage. A5 se compare aux poids d'avant :
+# `main` d'avant la spec en référence (docs/ci.md).
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+A1-expert     blitz-conquest expert,hard        70000..70149  177
+A1-expert     blitz-conquest hard,expert        70000..70149  177
+A2-difficile  blitz-conquest hard,normal        70000..70149  46
+A2-difficile  blitz-conquest normal,hard        70000..70149  46
+A5-trois      blitz-conquest expert,hard,hard   71000..71029  280
+A5-trois      blitz-conquest hard,expert,hard   71000..71029  280
+A5-trois      blitz-conquest hard,hard,expert   71000..71029  280
+A5-totale     full-conquest  expert,hard        72000..72049  300
+A5-totale     full-conquest  hard,expert        72000..72049  300

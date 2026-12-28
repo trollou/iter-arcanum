@@ -8,6 +8,10 @@ use super::args::{self, Command};
 /// Au-delà, une plage de graines est une faute de frappe.
 const MAX_GAMES: u64 = 1_000_000;
 
+/// Spec #304 : à partir de là, les graines sont celles du réglage (`tune`) ; une mesure n'y touche pas, sans
+/// quoi elle confirmerait un réglage sur ses propres parties.
+pub const TUNING_SEEDS: u64 = 1_000_000_000;
+
 /// Une ligne du fichier : une série nommée, et la durée d'une de ses parties (pour équilibrer les lots).
 #[derive(Clone, Debug)]
 pub struct Series {
@@ -64,6 +68,11 @@ fn one(line: &str) -> Result<Series, String> {
         .and_then(|(first, last)| Some((first.parse::<u64>().ok()?, last.parse::<u64>().ok()?)))
         .filter(|(first, last)| first <= last && last - first < MAX_GAMES)
         .ok_or_else(|| format!("seeds must be first..last: {seeds}"))?;
+    if last >= TUNING_SEEDS {
+        return Err(format!(
+            "seeds from {TUNING_SEEDS} are kept for tuning: {seeds}"
+        ));
+    }
     let seconds_per_game = match seconds {
         None => 1,
         Some(text) => text

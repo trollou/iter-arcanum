@@ -146,21 +146,114 @@ fn siege_weights_start_three_rounds_from_the_end() {
     );
 }
 
-// C4 — Des adversaires, ou aucune cité à prendre : les poids de Normal à toutes les manches.
+/// Vérifie que `scenario` à `players` joueurs garde `expected` à toutes les manches.
+fn assert_phase(scenario: Scenario, players: usize, expected: Phase) {
+    let phases = phases(scenario, players);
+    assert!(!phases.is_empty());
+    assert!(
+        phases.iter().all(|&phase| phase == expected),
+        "{:?} à {players} : {phases:?}",
+        scenario.id()
+    );
+}
+
+// C4 — Des adversaires, ou aucune cité à prendre : jamais les poids de campagne.
 #[test]
 fn campaign_weights_need_cities_and_no_opponent() {
+    for (scenario, players, expected) in [
+        (Scenario::blitz_conquest(), 2, Phase::Duel),
+        (Scenario::full_conquest(), 3, Phase::Duel),
+        (Scenario::first_reconnaissance(), 1, Phase::Normal),
+        (Scenario::first_reconnaissance(), 2, Phase::Normal),
+    ] {
+        assert_phase(scenario, players, expected);
+    }
+}
+
+// Spec #304, C9 — MKUE p. 19 : des cités disputées à des adversaires, toute la partie ; sans adversaire
+// ou sans cité à prendre, les phases d'avant.
+#[test]
+fn duel_weights_need_an_opponent_and_cities() {
+    assert_phase(Scenario::blitz_conquest(), 2, Phase::Duel);
+    assert_phase(Scenario::full_conquest(), 3, Phase::Duel);
     for (scenario, players) in [
-        (Scenario::blitz_conquest(), 2),
-        (Scenario::full_conquest(), 3),
         (Scenario::first_reconnaissance(), 1),
         (Scenario::first_reconnaissance(), 2),
+        (Scenario::solo_conquest(), 1),
+        (Scenario::blitz_cooperation(), 2),
+        (Scenario::full_cooperation(), 3),
     ] {
         let phases = phases(scenario, players);
-        assert!(!phases.is_empty());
-        assert!(
-            phases.iter().all(|&phase| phase == Phase::Normal),
-            "{:?} à {players} : {phases:?}",
-            scenario.id()
+        assert!(!phases.contains(&Phase::Duel), "{phases:?}");
+    }
+}
+
+/// Les poids d'un joueur du niveau de recherche `level`, sans simulation, à l'ouverture de `scenario`.
+fn opening_weights(level: AiLevel, scenario: Scenario, players: usize) -> AiParams {
+    let params = SearchParams {
+        rollouts: 0,
+        ..SearchParams::embedded(level).expect("un niveau qui cherche")
+    };
+    let mut player = SearchPlayer::new(5, normal(), params, 1).with_campaign(Campaign::embedded());
+    let state = opening(scenario, players);
+    let seat = pending_decision(&state).expect("une décision").player;
+    let simulator = Simulator::new(&state).expect("une décision");
+    player.request_with_simulator(&view(&state, seat), &legal_actions(&state, seat), simulator);
+    player.weights().clone()
+}
+
+// Spec #304, C10 — Expert prend ses poids de duel contre des adversaires, et ceux de la campagne seul.
+#[test]
+fn expert_uses_duel_weights_only_against_opponents() {
+    let expert = SearchParams::embedded(AiLevel::Expert).expect("Expert");
+    let duel = opening_weights(AiLevel::Expert, Scenario::blitz_conquest(), 2);
+    assert_ne!(duel, normal());
+    let mut expected = duel.clone();
+    for (name, value) in &expert.duel {
+        let weight = expected.weight_mut(name).expect("poids connu");
+        assert_eq!(weight, value, "{name}");
+        *weight = *normal().weight_mut(name).expect("poids connu");
+    }
+    // Les autres poids sont ceux de Normal.
+    assert_eq!(expected, normal());
+    assert_eq!(
+        opening_weights(AiLevel::Expert, Scenario::solo_conquest(), 1),
+        Campaign::embedded().weights(&normal(), Phase::Growth)
+    );
+    assert_eq!(
+        opening_weights(AiLevel::Expert, Scenario::first_reconnaissance(), 2),
+        normal()
+    );
+}
+
+// Spec #304, C11 (D1) — Difficile garde en duel les poids de Normal ; Facile et Normal gardent les leurs.
+#[test]
+fn other_levels_keep_their_weights() {
+    let blitz = Scenario::blitz_conquest;
+    assert_eq!(opening_weights(AiLevel::Hard, blitz(), 2), normal());
+    for level in [AiLevel::Easy, AiLevel::Normal] {
+        let params = AiParams::embedded(level).expect("paramètres du niveau");
+        let first_choices = |player: Box<dyn Player>| {
+            let config = GameConfig {
+                heroes: vec![Hero::Arythea, Hero::Tovak],
+                player_names: vec!["A".to_string(); 2],
+                ..GameConfig::solo(7, blitz(), Hero::Arythea)
+            };
+            let rival = AiSeat {
+                level: AiLevel::Random,
+                seed: 3,
+            };
+            let mut runner = GameRunner::new(config, vec![player, ai_player(&rival, 0)]);
+            while runner.decision_log().len() < 40 {
+                runner.step().expect("partie jouable");
+            }
+            let records = runner.decision_log().entries().iter();
+            records.map(|record| record.chosen).collect::<Vec<_>>()
+        };
+        assert_eq!(
+            first_choices(ai_player(&AiSeat { level, seed: 7 }, 0)),
+            first_choices(Box::new(HeuristicPlayer::new(7, params))),
+            "{level:?}"
         );
     }
 }
