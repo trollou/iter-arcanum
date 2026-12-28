@@ -1,0 +1,30 @@
+| Series | Player | Games | Wins | Fame | Score | Took a city | Team city fights | None defeated | Wounds per fight |
+|---|---|---|---|---|---|---|---|---|---|
+| EC0 | essais-426/e.ron | 150 | 0 % ± 0 | 32.4 ± 0.6 | 48.3 ± 0.8 | 23 % | 62 | 24 % | 2.5 |
+| EC3 | essais-426/ec3f.ron | 150 | 0 % ± 0 | 33.3 ± 0.6 | 49.1 ± 1.0 | 22 % | 77 | 26 % | 2.6 |
+| EDa | essais-426/e.ron | 150 | 51 % ± 4 | 30.2 ± 0.8 | 56.9 ± 1.4 | 7 % | — | — | — |
+| EDa | essais-426/ed2f.ron | 150 | 50 % ± 4 | 30.7 ± 0.8 | 55.9 ± 1.3 | 3 % | — | — | — |
+| EDb | essais-426/e.ron | 150 | 43 % ± 4 | 29.3 ± 0.8 | 53.9 ± 1.5 | 7 % | — | — | — |
+| EDb | essais-426/ed2f.ron | 150 | 58 % ± 4 | 32.3 ± 0.7 | 59.7 ± 1.3 | 4 % | — | — | — |
+
+- EC0: 150 of 150 games
+- EC3: 150 of 150 games
+- EDa: 150 of 150 games
+- EDb: 150 of 150 games
+coop, paires 150
+  score          48.29 ->    49.10  +0.81 ± 1.15
+  gloire         32.43 ->    33.30  +0.87 ± 0.76
+  cites           0.23 ->     0.22  -0.01 ± 0.04
+  gagnees         0.00 ->     0.00  +0.00 ± 0.00
+  decouvertes     1.75 ->     1.71  -0.04 ± 0.05
+  combats         5.07 ->     5.32  +0.25 ± 0.11
+  unites          3.44 ->     3.34  -0.09 ± 0.09
+  calcul        365.32 ->   371.99  +6.67 ± 17.45
+duel, parties 300
+  victoires du juge 54 % ± 3
+  score               57.80 contre   55.40  +2.39 ± 1.50
+  fame                31.49 contre   29.72  +1.77 ± 0.79
+  cities_conquered     0.04 contre    0.07  -0.04 ± 0.02
+  fights_won           5.39 contre    5.05  +0.34 ± 0.15
+  units_recruited      3.43 contre    3.35  +0.08 ± 0.11
+anomalies []
