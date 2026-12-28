@@ -2195,7 +2195,8 @@
     },
     "ritual_of_pain": {
       "name": "Rituel de guérison",
-      "text": "Une fois par manche, hors combat : détruisez jusqu'à deux Blessures de votre main, puis posez la compétence au centre. À votre tour suivant, vous pouvez la reprendre, retournée, pour jouer une Blessure de côté comme une autre carte : elle donne 3 points au lieu de 1."
+      "text": "Une fois par manche, hors combat : détruisez jusqu'à deux Blessures de votre main, puis posez la compétence au centre. À votre tour suivant, vous pouvez la reprendre, retournée, pour jouer une Blessure de côté comme une autre carte : elle donne 3 points au lieu de 1.",
+      "coop_text": "Une fois par manche, hors combat : son propriétaire détruit jusqu'à deux Blessures de sa main, puis l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée, pour jouer une Blessure de côté, en combat aussi : elle donne 3 points au lieu de 1."
     },
     "healing_ritual": {
       "name": "Rituel de souffrance",
@@ -2239,7 +2240,8 @@
     },
     "source_opening": {
       "name": "Embrasure de la Source",
-      "text": "Une fois par manche : vous pouvez relancer un dé de la Source, puis posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base, et gagner un cristal de cette couleur."
+      "text": "Une fois par manche : vous pouvez relancer un dé de la Source, puis posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base, et gagner un cristal de cette couleur.",
+      "coop_text": "Une fois par manche : son propriétaire peut relancer un dé de la Source, puis l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée, pour utiliser un dé de plus de la Source, d'une couleur de base : son propriétaire gagne un cristal de cette couleur. L'allié choisit à la fin de son tour de relancer ce dé ou non."
     },
     "source_freeze": {
       "name": "Source gelée",
@@ -2283,7 +2285,8 @@
     },
     "calming_the_weather": {
       "name": "Temps calme",
-      "text": "Une fois par manche : ce tour-ci, chaque terrain vous coûte 2 points de Mouvement de moins, sans descendre sous 1. Posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour que chaque terrain coûte 1 point de moins, sans descendre sous 1."
+      "text": "Une fois par manche : ce tour-ci, chaque terrain vous coûte 2 points de Mouvement de moins, sans descendre sous 1. Posez la compétence au centre. À votre tour suivant, reprenez-la, retournée, pour que chaque terrain coûte 1 point de moins, sans descendre sous 1.",
+      "coop_text": "Une fois par manche : pendant ce tour, chaque terrain coûte à son propriétaire 2 points de Mouvement de moins, sans descendre sous 1, puis il l'offre à ses alliés. Jusqu'à son prochain tour, un allié peut la lui rendre, retournée : pour le reste du tour de cet allié, chaque terrain lui coûte 1 point de moins, sans descendre sous 1."
     },
     "prayer_of_weather": {
       "name": "Danse de la pluie",
@@ -2327,7 +2330,8 @@
     },
     "mana_overload": {
       "name": "Surcharge de mana",
-      "text": "Une fois par manche : choisissez une couleur autre que l'<gold>or</gold> et gagnez un jeton de mana de cette couleur, puis posez la compétence au centre avec cette couleur. La prochaine fois que vous renforcez avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade, elle donne 4 de plus, et la compétence vous revient retournée."
+      "text": "Une fois par manche : choisissez une couleur autre que l'<gold>or</gold> et gagnez un jeton de mana de cette couleur, puis posez la compétence au centre avec cette couleur. La prochaine fois que vous renforcez avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade, elle donne 4 de plus, et la compétence vous revient retournée.",
+      "coop_text": "Une fois par manche : son propriétaire choisit une couleur autre que l'<gold>or</gold>, gagne un jeton de mana de cette couleur, puis l'offre à ses alliés avec cette couleur. Jusqu'à son prochain tour, le premier allié qui renforce avec ce mana une carte qui donne du [[move]]Mouvement, de l'[[influence]]Influence, une [[attack]]Attaque ou une [[block]]Parade y gagne 4, sans rien avoir à demander, et la compétence revient retournée à son propriétaire."
     },
     "mana_exploit": {
       "name": "Mana imposé",

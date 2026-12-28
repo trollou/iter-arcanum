@@ -18,13 +18,23 @@ fn usage_text(skill: Skill, catalog: &Catalog) -> String {
     }
 }
 
+/// En coopératif, une coopérative va à un allié : un second texte le dit (issue #418).
+fn skill_text(skill: Skill, cooperative: bool, catalog: &Catalog) -> String {
+    let key = skill.text_key();
+    if cooperative && skill.definition().cooperative {
+        catalog.text(&key.replace(".text", ".coop_text"))
+    } else {
+        catalog.text(&key)
+    }
+}
+
 /// Le nom, puis le texte : l'infobulle de la ligne. Le texte dit déjà la fréquence et « hors
 /// combat » (spec #68), qui ne se répètent pas au-dessus de lui (issue #105).
-pub(super) fn skill_tooltip(skill: Skill, catalog: &Catalog) -> String {
+pub(super) fn skill_tooltip(skill: Skill, cooperative: bool, catalog: &Catalog) -> String {
     format!(
         "{}\n{}",
         catalog.text(&skill.label_key()),
-        catalog.text(&skill.text_key())
+        skill_text(skill, cooperative, catalog)
     )
 }
 
@@ -650,10 +660,10 @@ fn offered_skills(
             OfferedSkillLine {
                 skill,
                 text,
-                tooltip: skill_tooltip(skill, catalog),
+                tooltip: skill_tooltip(skill, is_cooperative(view), catalog),
                 advantage: center
                     .can_return
-                    .then(|| ally_advantage(skill, legal_actions, catalog))
+                    .then(|| ally_advantage(skill, view, legal_actions, catalog))
                     .flatten(),
             }
         })
@@ -668,6 +678,7 @@ fn offered_skills(
 /// l'action de compétence (dé d'Embrasure, Temps calme) ; rien pour Surcharge de mana, d'office.
 fn ally_advantage(
     skill: Skill,
+    view: &PlayerView,
     legal_actions: &[Action],
     catalog: &Catalog,
 ) -> Option<EffectButton> {
@@ -693,15 +704,14 @@ fn ally_advantage(
             })),
         }
     }?;
-    let text = advantage_text(skill, catalog);
     Some(EffectButton {
         condition: None,
-        face: EffectFace::Text(text.clone()),
+        face: EffectFace::Text(advantage_text(skill, catalog)),
         mark: None,
         color: None,
         second_color: None,
         command: Some(command),
-        tooltip: text,
+        tooltip: skill_tooltip(skill, is_cooperative(view), catalog),
     })
 }
 
@@ -733,7 +743,7 @@ pub(super) fn skills_section(
                 usage: usage_text(owned.skill, catalog),
                 state: state_text(owned, view, catalog),
                 options: option_buttons(owned, view, legal_actions, catalog),
-                tooltip: skill_tooltip(owned.skill, catalog),
+                tooltip: skill_tooltip(owned.skill, is_cooperative(view), catalog),
             })
             .collect(),
     })
@@ -825,7 +835,7 @@ pub(super) fn level_choice_window(
             skill,
             name: catalog.text(&skill.label_key()),
             usage: usage_text(skill, catalog),
-            text: catalog.text(&skill.text_key()),
+            text: skill_text(skill, is_cooperative(view), catalog),
             selected: selected.is_some_and(|(chosen, _)| *chosen == skill),
             select: takeable.then_some(Command::SelectSkill(skill)),
             note: (!takeable).then_some(own_note).flatten(),

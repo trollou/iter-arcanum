@@ -91,7 +91,7 @@ pub(super) fn rival_effects(view: &PlayerView, catalog: &Catalog) -> Option<Riva
             (Skill::ManaExploit, Some(color)) => colored("competition.exploit", color),
             _ => String::new(),
         },
-        tooltip: super::skills::skill_tooltip(center.skill, catalog),
+        tooltip: super::skills::skill_tooltip(center.skill, false, catalog),
     });
     let curse = CardId::new(DeedCard::Spell(Spell::ManaClaim), 0);
     let curses = view.curses.iter().map(|cursed| RivalEffectLine {

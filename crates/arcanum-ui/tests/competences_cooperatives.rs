@@ -6,9 +6,7 @@ mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
 
-use arcanum_core::{
-    Event, GameState, PlayerId, Skill, apply, legal_actions, view,
-};
+use arcanum_core::{Event, GameState, PlayerId, Skill, apply, legal_actions, view};
 use arcanum_i18n::Catalog;
 use arcanum_ui::{Command, EffectFace, GameScreen, ScreenMode, ScreenPhase, game_screen};
 

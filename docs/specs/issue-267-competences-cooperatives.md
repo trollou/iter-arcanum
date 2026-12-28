@@ -214,6 +214,10 @@ Une compétence posée au centre est publique (MKUE p. 5, 4.b : *announce it lou
 | `skill.offered_title` | — | Offert par vos alliés | Offered by your allies |
 | `skill.center_of` | `{skill}`, `{player}` | {skill} de {player} | {player}'s {skill} |
 
+Issue #418 : en coopératif, chaque coopérative a un second texte, `skill.<id>.coop_text`, qui remplace
+`skill.<id>.text` : ce que fait le propriétaire, puis ce qu'un allié obtient (cristal compris pour Embrasure), à la
+troisième personne pour se lire chez l'un comme chez l'autre. Le texte du solo ne change pas.
+
 Exemples : `skill.center_of` avec « Rituel de guérison » et « Léa » donne « Rituel de guérison de Léa », en « Léa's
 Ritual of Pain ». Aucun caractère hors des polices.
 
@@ -234,7 +238,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 ## Interface
 
 - **Section « Offert par vos alliés »** (`skill.offered_title`, D4) sous les compétences du joueur, seulement si une compétence d'un
-  allié est au centre : une ligne `skill.center_of` par compétence, infobulle du texte de la compétence ; pour le
+  allié est au centre : une ligne `skill.center_of` par compétence, infobulle du texte coopératif de la compétence
+  (issue #418), le même sur la ligne du propriétaire, dans la fenêtre du niveau pair et sur le bouton d'avantage ; pour le
   Rituel, Embrasure et Temps calme rendables maintenant, le bouton `skill.advantage`, qui ouvre le choix de la carte ou
   du dé comme en solo, ou applique tout de suite le −1 de Temps calme (C16, `PlayerView::center_skills`). Placement : vérification à l'œil.
 - **Ligne du propriétaire** : `skill.in_center_ally` en coopératif (C17).

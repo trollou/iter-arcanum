@@ -209,6 +209,10 @@ fn skill_in_center_and_its_advantage() {
         line(&screen, Skill::RitualOfPain).state.as_deref(),
         Some("Au centre : avantage au prochain tour")
     );
+    // Issue #418 : en solo, le texte reste celui du solo.
+    let solo_text = catalog.text(&Skill::RitualOfPain.text_key());
+    let tooltip = &line(&screen, Skill::RitualOfPain).tooltip;
+    assert!(tooltip.ends_with(&solo_text), "{tooltip}");
     // Pas d'avantage le tour même (Q1).
     let advantage = "Avantage de Rituel de guérison";
     assert!(
