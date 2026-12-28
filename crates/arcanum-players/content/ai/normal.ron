@@ -5,7 +5,7 @@
         horizon: None,
         beam_width: 8,
         combat_beam_width: 64,
-        max_nodes: 4000,
+        max_nodes: 200,
         noise: 0.0,
     ),
     note: (
