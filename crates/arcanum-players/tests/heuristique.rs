@@ -3482,6 +3482,47 @@ fn turn_end_discard_costs_round_reserve() {
     assert!(discarded < kept, "{discarded} < {kept}");
 }
 
+// C82 (issue #435) — MKUE p. 6, 7.a : se reposer jette autant de Blessures qu'on veut avec une carte. Chacune
+// vaut ce qu'elle coûtait en main ; la note du nœud de départ ne le voit pas.
+#[test]
+fn wounds_discarded_by_a_rest_leave_the_hand() {
+    let params = normal();
+    let lea = real_view(Scenario::solo_conquest(), 1);
+    let worth = |discard: Vec<CardId>| {
+        let action = Action::EndTurn {
+            discard,
+            reclaim: None,
+            glade: None,
+            steady_tempo: false,
+        };
+        frontier_value(&lea, &[FrontierReason::TurnEnd], &action, &params)
+    };
+    let march = card(BasicAction::March, 1);
+    let gap = worth(vec![march, wound(1), wound(2)]) - worth(vec![march]);
+    let relief = -2.0 * params.note.wound_in_hand;
+    assert!(relief > 0.0 && (gap - relief).abs() < 1e-9, "{gap}");
+}
+
+// C82 (issue #435) — MKUE p. 6, 7.a : une carte et quatre Blessures en main, rien d'autre à faire : Normal les
+// jette toutes au lieu de passer ses tours avec.
+#[test]
+fn hero_rests_with_a_hand_of_wounds() {
+    let mut hand: Vec<CardId> = (1..=4).map(wound).collect();
+    hand.push(card(BasicAction::Rage, 1));
+    let mut state = recruit_state(PLAIN_SW, &hand, &[], &[]);
+    assert!(view(&state, SOLO).deck_size > 0);
+    for _ in 0..10 {
+        let action = planned(&state, &normal(), 1);
+        if let Action::EndTurn { discard, .. } = &action {
+            let wounds = discard.iter().filter(|card| card.card().is_wound());
+            assert_eq!(wounds.count(), 4, "{discard:?}");
+            return;
+        }
+        state = played_by_engine(&state, &action).1;
+    }
+    panic!("le tour ne finit pas");
+}
+
 // C34 (fil 3) — Une frontière atteinte en plein combat vaut en plus `frontier.combat` : la note
 // n'y voit pas encore les Blessures à venir.
 #[test]
