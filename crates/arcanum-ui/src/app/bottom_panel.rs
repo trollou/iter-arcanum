@@ -42,8 +42,8 @@ const INFO_ICON: f32 = 16.0;
 const INFO_WIDTH: f32 = 260.0;
 /// Hauteur de la bande d'illustration d'une carte posée, sur toute sa largeur (spec 077).
 const ART_BAND_HEIGHT: f32 = 84.0;
-/// Côté de l'image d'une Blessure, seule sous son nom (spec 077) : la carte moins la place du nom
-/// et des boutons d'un choix.
+/// Côté de l'image d'une Blessure, seule sous son nom (spec 077) : la carte moins la place de son
+/// en-tête et des marges.
 const WOUND_ART: f32 = CARD_HEIGHT - 60.0;
 /// Fond d'une carte : opaque, pour cacher celle qu'elle couvre.
 /// Rouge clair de l'alerte de retraite forcée (spec #221).
