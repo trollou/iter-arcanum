@@ -23,7 +23,7 @@ vise un premier palier, des parties où une cité est prise (D2) ; les victoires
 - **Défenseurs d'une forteresse ou d'une tour de mage, la nuit** (MKUE p. 8, 1) : ils restent face cachée jusqu'à l'engagement. Quand l'ordinateur
   envisage d'engager ce combat, il le vaut par son **issue estimée** avec la main réelle, moyenne des tirages possibles de la couleur, ennemis
   errants provoqués compris, à la place du but de ce site et de la valeur de la couleur du jeton. Cette règle vaut pour **tous les niveaux qui
-  planifient** et tous les scénarios (D5).
+  planifient** (Facile compris, qui partage le planificateur) et tous les scénarios (D5).
 
 ## Modèle
 
@@ -59,7 +59,7 @@ Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
 | `goals.besieging` | 1 | 1 | 0,3 |
 
 La maquette apporte les deux termes de la note, `besieging` et les outils de mesure. **Ne pas reprendre** le but suivi d'un tour à
-l'autre ni les cartes gardées en main, sans effet, ni l'assaut de nuit (D3).
+l'autre ni les cartes gardées en main, sans effet. L'assaut de nuit, écarté d'abord (D3), est rétabli (D5).
 
 ## Essai de faisabilité
 
@@ -171,7 +171,7 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
   croissance et siège aux manches 4 à 6 (`siege_weights_start_three_rounds_from_the_end`).
 - **C4** — Conquête éclair et Conquête totale (adversaires), Première reconnaissance (aucune cité à prendre) : poids de Normal à toutes les manches
   (`campaign_weights_need_cities_and_no_opponent`).
-- **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée
+- **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée, hors assaut de nuit (C9)
   (`normal_ignores_campaign_weights`).
 - **C6** — Défenseurs vaincus : avec les poids de siège, la note de deux états identiques sauf un défenseur de cité vaincu de plus diffère de `defenders`
   (`defeated_defender_stays_in_the_note`).
@@ -269,7 +269,7 @@ La vue ne gagne aucun champ. Tuiles : seul leur nombre dans la pioche compte (C7
 
 - Gagner ces scénarios (50 % et 75 % de victoires) : issue #387.
 - Creuser l'écart entre Difficile et Normal en duel.
-- Changer Facile et Normal.
+- Changer les poids de Facile et de Normal (l'assaut de nuit, C9, change en revanche leurs coups).
 
 ## Questions ouvertes
 
@@ -281,7 +281,7 @@ Aucune.
   des objectifs tirés des mesures.
 - **D2** (Mathieu, 2026-12-25) — La spec est validée comme premier palier, sans victoire attendue ; l'objectif de 50 % et 75 % passe à l'issue #387.
 - **D3** (Mathieu, 2026-12-25) — L'estimation d'un assaut de nuit contre des défenseurs face cachée (C9, C10) est retirée : ce cas n'arrive jamais
-  devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable.
+  devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable. **Annulée par D5.**
 - **D4** (Mathieu, 2026-12-26) — Le siège ne vaut qu'en coopération. En solitaire, il coûte environ 10 points de score sans gain net de cités ; en
   coopération, il fait passer les parties avec une cité prise de 3 % à 14 % (Résultats). La cible de A1 reste manquée, ce choix l'accepte. Cas
   modifiés : C2, C3, L3.

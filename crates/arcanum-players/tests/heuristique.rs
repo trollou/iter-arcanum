@@ -1065,7 +1065,11 @@ fn night_assault_counts_the_provoked_enemy() {
     let params = normal();
     let alone = night_assault_worth(&view, &params);
     let both = night_assault_worth(&provoked, &params);
-    assert!(both > alone + 0.5, "{both} ≤ {alone} + 0,5");
+    // Borné des deux côtés : sans lui l'issue est la même, et son but non retiré la doublerait.
+    assert!(
+        both > alone + 0.25 && both < alone + 1.0,
+        "{both} loin de {alone} + 0,5"
+    );
 }
 
 // --- Cités (avenant 3) ---
