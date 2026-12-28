@@ -57,18 +57,20 @@ impl Influence {
                     .map(|option| of_effect(option.effect))
                     .fold(0.0, f64::max)
             });
-        let skills = view
-            .skills
-            .iter()
-            .filter(|skill| skill.state == SkillState::Ready)
-            .map(|skill| {
-                let options = skill.skill.definition().options();
-                options
-                    .iter()
-                    .map(|option| of_effect(option.effect(view.time_of_day)))
-                    .fold(0.0, f64::max)
-            });
-        let others = units.chain(skills).sum::<f64>();
+        let units = units.sum::<f64>();
+        let skills = |usable: fn(SkillState) -> bool| {
+            view.skills
+                .iter()
+                .filter(|skill| usable(skill.state))
+                .map(|skill| {
+                    let options = skill.skill.definition().options();
+                    options
+                        .iter()
+                        .map(|option| of_effect(option.effect(view.time_of_day)))
+                        .fold(0.0, f64::max)
+                })
+                .sum::<f64>()
+        };
         let hand = cards(&view.hand);
         let next = if view.deck_cards.is_empty() {
             let played: Vec<CardId> = view.play_area.iter().map(|played| played.card).collect();
@@ -80,10 +82,17 @@ impl Influence {
             let drawn = view.hand_limit.saturating_sub(view.hand.len()).min(deck);
             hand + drawn as f64 * cards(&view.deck_cards) / deck as f64
         };
-        let turn = hand + f64::from(view.influence_points.max(0));
+        // Une compétence utilisée ce tour est de nouveau prête au suivant.
+        let next = next
+            + units
+            + skills(|state| matches!(state, SkillState::Ready | SkillState::UsedThisTurn));
+        let turn = hand
+            + f64::from(view.influence_points.max(0))
+            + units
+            + skills(|state| state == SkillState::Ready);
         Influence {
-            now: others + turn.max(next),
-            next: others + next,
+            now: turn.max(next),
+            next,
         }
     }
 }

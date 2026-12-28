@@ -151,7 +151,7 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
     if fight.hidden.is_empty() {
         return None;
     }
-    let goal = goal_term(view, params, memo, &[]).end - goal_term(view, params, memo, &[hex]).end;
+    let goal = goal_term(view, params, memo, &[]).now - goal_term(view, params, memo, &[hex]).now;
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -169,7 +169,7 @@ pub(super) fn assault_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMe
     let mut fight = site_fight(view, params, hex, site)?;
     // Les ennemis visibles des cases à combattre : ceux que l'assaut provoque (le caché n'y est pas).
     fight.known = hexes.iter().flat_map(|&hex| to_fight(view, hex)).collect();
-    let goal = goal_term(view, params, memo, &[]).end - goal_term(view, params, memo, hexes).end;
+    let goal = goal_term(view, params, memo, &[]).now - goal_term(view, params, memo, hexes).now;
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -261,6 +261,7 @@ pub(super) fn threshold_gain(
     if outcome <= 0.0 {
         return None;
     }
+    // Les buts de fin du tour, note à laquelle ce gain s'ajoute ; ouvrir le combat a déjà perdu l'Influence.
     let goal = goal_term(view, params, memo, &[]).end - goal_term(view, params, memo, &hexes).end;
     Some(outcome - goal)
 }

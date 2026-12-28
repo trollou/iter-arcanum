@@ -1104,6 +1104,49 @@ fn night_assault_replaces_the_color_and_the_goal() {
     assert!(night_assault_worth(&unarmed, &params) < worth);
 }
 
+/// La même vue, de l'Influence jouée et un village proche : l'unité, trop chère pour la main seule, attire plus
+/// pendant le tour qu'à sa fin.
+fn with_influence_played(view: &PlayerView) -> PlayerView {
+    let mut view = view.clone();
+    view.offers = recruit_view(&[Unit::UtemGuardsmen], &[]).offers;
+    view.reputation_bonus = Some(-5);
+    view.influence_points = 5;
+    view
+}
+
+/// Les mêmes poids, l'attrait des combats réduit de moitié : le but d'un combat remplacé par son issue ne doit
+/// plus compter.
+fn less_eager(params: &AiParams) -> AiParams {
+    let mut less = params.clone();
+    less.goals.combat /= 2.0;
+    less
+}
+
+// Issue #435 — L'entrée d'un site et l'assaut de nuit se jugent en cours de tour : ils retirent le but tel que la
+// note du tour le compte, Influence jouée comprise.
+#[test]
+fn entries_replace_the_goal_of_the_turn() {
+    let params = normal();
+    let night = with_influence_played(&before_the_night_assault());
+    let (worth, other) = (
+        night_assault_worth(&night, &params),
+        night_assault_worth(&night, &less_eager(&params)),
+    );
+    assert!((other - worth).abs() < 1e-9, "{other} ≠ {worth}");
+    let state = Adventure {
+        hand: rages(8),
+        ..Adventure::default()
+    };
+    let mut site = with_influence_played(&view(&state.state(), SOLO));
+    site.deck_cards.clear();
+    let reasons = [FrontierReason::Enemies {
+        colors: vec![arcanum_core::EnemyColor::Brown],
+    }];
+    let entry = |params| frontier_value(&site, &reasons, &Action::EnterAdventureSite, params);
+    let (worth, other) = (entry(&params), entry(&less_eager(&params)));
+    assert!((other - worth).abs() < 1e-9, "{other} ≠ {worth}");
+}
+
 // C13 — MKUE p. 7, 4.c : un ennemi errant provoqué par l'assaut est combattu avec les défenseurs,
 // et compte dans l'issue.
 #[test]
@@ -1543,7 +1586,7 @@ fn influence_hand() -> [CardId; 3] {
 }
 
 // C43 — MKUE p. 8, 4.a : un village dont l'offre a une unité qui s'y recrute attire un héros qui a
-// l'Influence de la manche et un jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute
+// l'Influence (d'une main, issue #435) et un jeton libre ; pas sans l'Influence, ni si l'unité ne se recrute
 // pas au village.
 #[test]
 fn recruit_site_attracts() {
@@ -1659,6 +1702,41 @@ fn empty_deck_hopes_for_the_next_round() {
         })
         .collect();
     assert!(end_goal_part(&view, &params) > 0.0);
+}
+
+// Issue #435 — Une unité prête et une compétence s'ajoutent à la main. Une compétence déjà utilisée ce tour est de
+// nouveau prête au suivant ; retournée, non.
+#[test]
+fn units_and_skills_add_their_influence() {
+    let params = normal();
+    let wounds = |from: u16| (from..from + 5).map(wound).collect();
+    let poor = || {
+        let mut view = before_guardsmen(wounds(1), wounds(6));
+        view.command_tokens = 2;
+        view
+    };
+    assert_eq!(end_goal_part(&poor(), &params), 0.0);
+    // À eux seuls : 3 pour Négociation claire (de jour), 2 pour des Paysans, devant des Herboristes à 3.
+    let mut unit = poor();
+    unit.units = vec![OwnedUnit::recruited(UnitCard::new(Unit::Peasants, 1))];
+    unit.offers = recruit_view(&[Unit::Herbalists], &[]).offers;
+    assert!(end_goal_part(&unit, &params) > 0.0);
+    assert!(recruit_only(&unit, &params) > 0.0);
+    let with = |state: SkillState| {
+        let mut view = poor();
+        let skill = ready_skill(Skill::BrightNegotiation);
+        view.skills = vec![SkillView { state, ..skill }];
+        view
+    };
+    let ready = end_goal_part(&with(SkillState::Ready), &params);
+    assert!(ready > 0.0);
+    let used = with(SkillState::UsedThisTurn);
+    assert_eq!(end_goal_part(&used, &params), ready);
+    assert_eq!(end_goal_part(&with(SkillState::Flipped), &params), 0.0);
+    // Pendant ce tour, elle ne s'ajoute pas aux points qu'elle vient de donner.
+    let mut spent = used;
+    spent.influence_points = 3;
+    assert!((recruit_only(&spent, &params) - ready).abs() < 1e-9);
 }
 
 // Issue #435 — Une unité que la Réputation offre attire même sans Influence.

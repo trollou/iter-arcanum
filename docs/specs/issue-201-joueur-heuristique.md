@@ -209,7 +209,7 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
   (`estimate.rs`) : celle **d'une main**, car une unité se paie en un tour (issue #435). Pendant le tour, la main et les points
   déjà joués, ou la main suivante si elle promet plus ; en fin de tour, la main suivante seule : les cartes gardées et, pour
   chaque carte à piocher, la moyenne de la pioche (pioche vide, de toutes les cartes : la manche suivante). Plus les unités et
-  les compétences prêtes ; la plus grande valeur de chaque carte, au moins 1 de côté. Faisabilité :
+  les compétences prêtes (au tour suivant, celles utilisées ce tour le sont de nouveau) ; la plus grande valeur de chaque carte, au moins 1 de côté. Faisabilité :
   `2 × influence / coût − 1`, entre 0 et 1 : une main qui n'en réunit que la moitié ne vaut rien.
 - **Entrée d'un site fortifié** (issue #435) : l'assaut d'une forteresse ou d'une tour de mage commence par une entrée (MKUE
   p. 7, 4.a). Son issue est celle de la main type **moins les cartes qui la paient** (coût de la case / déplacement moyen d'une
@@ -549,16 +549,21 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 - **C45** — La même unité attire moins à la dernière manche qu'à la première (`recruit_value_fades_with_rounds`).
 - **C57** — La main type est de `hand_limit` cartes : une main de 2 cartes fortes et une pioche de 8 Blessures n'attirent
   pas vers un ennemi d'armure 6, qu'elles atteignaient avec la moitié de la pioche (`goals_use_a_typical_hand`).
-- **C79** — Issue #435 : une unité qu'une main ne paie pas n'attire pas, même si la manche entière y suffirait
-  (`unit_is_paid_with_one_hand_not_with_the_round`) ; une main gardée sans Influence l'éloigne
-  (`cards_kept_in_hand_are_not_drawn_again`) ; l'Influence jouée ne compte que pendant le tour
-  (`unspent_influence_only_counts_during_the_turn`) ; pioche vide, la manche suivante compte
-  (`empty_deck_hopes_for_the_next_round`).
-- **C80** — Issue #435 : cinq cartes qui gagneraient contre une forteresse mais dont trois paient l'entrée n'y attirent pas
-  (`fortified_site_counts_its_entry`).
 - **C58** — Sur un site d'aventure que la main type ne gagne pas, la note de fin du tour est plus haute sur une case vers
   un autre but que sur le site (`unwinnable_site_does_not_hold_the_hero`).
 - **C70** — Une cité qu'aucune main type n'entame n'attire pas (`unwinnable_city_does_not_attract`).
+- **C79** — Issue #435 : une unité qu'une main ne paie pas n'attire pas, même si la manche entière y suffirait
+  (`unit_is_paid_with_one_hand_not_with_the_round`) ; une main gardée sans Influence l'éloigne
+  (`cards_kept_in_hand_are_not_drawn_again`) ; l'Influence jouée ne compte que pendant le tour
+  (`unspent_influence_only_counts_during_the_turn`), la main suivante aussi pendant le tour
+  (`next_hand_counts_during_the_turn`) ; on ne pioche que les cartes qui restent (`next_hand_draws_the_cards_left`) ; pioche
+  vide, la manche suivante compte (`empty_deck_hopes_for_the_next_round`) ; unités et compétences s'ajoutent
+  (`units_and_skills_add_their_influence`) ; une unité offerte attire sans Influence (`free_unit_attracts_without_influence`).
+- **C80** — Issue #435 : cinq cartes qui gagneraient contre une forteresse mais dont trois paient l'entrée n'y attirent pas
+  (`fortified_site_counts_its_entry`) ; une carte de déplacement en paie plus (`movement_cards_pay_the_entry`) ; chaque site
+  garde l'issue de sa propre entrée (`each_site_counts_its_own_entry`).
+- **C81** — Issue #435 : l'entrée et l'assaut de nuit retirent le but tel que la note du tour le compte
+  (`entries_replace_the_goal_of_the_turn`).
 - **C71** — À la dernière manche, au pied d'un ennemi que sa main vainc sans Blessure, Normal finit le combat au lieu de
   garder le but (`hero_takes_what_he_covets`).
 
