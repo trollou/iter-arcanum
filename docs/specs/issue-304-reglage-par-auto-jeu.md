@@ -242,6 +242,7 @@ assauts de nuit. Mesures du 2026-12-28, graines jamais vues ; « avant » : `mai
 | A5, un Expert contre deux Difficile (90) | 47 % ± 5 | 38 % | atteint |
 | A5, Conquête totale à deux (100) | 73 % ± 4, une cité prise 15 % | 62 %, 10 % | atteint |
 | A6, attente d'un tour, 99e centile (quatre parties, cent tours) | 13,9 s | 12,1 s | atteint (15 s) |
+| A7, garde-fou (version affaiblie : Normal à 200 coups simulés) | baisse signalée : score de Normal seul 67,3 → 52,1 (− 15,2 ± 2,1) ; version contre elle-même : rien de signalé | — | atteint |
 
 Les victoires sont celles du bilan de l'arène, où une victoire partagée compte pour chacun ; comptée pour moitié, A1 vaut 68,5 % et A2 61,5 %.
 
