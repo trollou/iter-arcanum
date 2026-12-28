@@ -9,10 +9,11 @@ use crate::{
 };
 use crate::{
     Assault, BasicColor, CardId, Combat, CommonCard, CommonDeck, Effect, EnemyColor, EnemyToken,
-    FinalScore, FinalScoring, GameContent, GameEndReason, GameState, Hero, Hex, Interaction,
-    Inventory, LastTurn, ManaChoice, ManaColor, Map, Meditation, Modifier, ModifierKind, MoveRules,
-    NextTile, Offer, OwnedUnit, PlayedCard, PlayerId, Reputation, RuinToken, Scenario, Tactic,
-    TacticSlot, TacticView, TileDeckCounts, TimeOfDay, TurnFact, final_score, next_tile,
+    FinalScore, FinalScoring, GameContent, GameEndReason, GameState, Hero, Hex, InProgress,
+    Interaction, Inventory, LastTurn, ManaChoice, ManaColor, Map, Meditation, Modifier,
+    ModifierKind, MoveRules, NextTile, Offer, OwnedUnit, PlayedCard, PlayerId, Reputation,
+    RuinToken, Scenario, Tactic, TacticSlot, TacticView, TileDeckCounts, TimeOfDay, TurnFact,
+    final_score, next_tile,
 };
 
 /// Ce qu'un joueur a le droit de connaître de l'état.
@@ -464,6 +465,34 @@ pub struct ForcedWithdrawalPreview {
 }
 
 impl PlayerView {
+    /// Issue #419 : une conversion (spec 052 : Agilité, Diplomatie) deviendrait-elle possible en
+    /// faisant cette déclaration d'attaque ou de parade ? Faux pour toute autre action, ou hors
+    /// d'un combat.
+    pub fn conversion_after(&self, declaration: &Action) -> bool {
+        let Some(combat) = &self.combat else {
+            return false;
+        };
+        let points = crate::ElementPoints::default();
+        let in_progress = match declaration {
+            Action::DeclareAttack { targets } => InProgress::Attack {
+                targets: targets.clone(),
+                points,
+            },
+            Action::DeclareBlock { target } => InProgress::Block {
+                target: *target,
+                points,
+            },
+            _ => return false,
+        };
+        let combat = crate::Combat {
+            in_progress: Some(in_progress),
+            ..combat.clone()
+        };
+        crate::combat::move_conversion(&self.modifiers, self.move_points, &combat).is_some()
+            || crate::combat::influence_conversion(&self.modifiers, self.influence_points, &combat)
+                .is_some()
+    }
+
     /// Issue #208 : l'Armure de l'unité qui compte, bannière et bonus du tour compris (Bannière de
     /// gloire), pour que l'écran montre le bonus.
     pub fn unit_armor(&self, unit: crate::UnitCard) -> u8 {

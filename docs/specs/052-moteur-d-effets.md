@@ -343,6 +343,9 @@ contre `cartes/actions-avancees.md` (version LL pour Agilité).
   `is_safe_space` sur `PlayerView::move_rules` et la carte de la vue).
 - **Combat** : boutons `combat.move_as_attack` ou `move_as_ranged` dans une attaque en cours, `combat.influence_as_block` dans une
   parade en cours, quand l'action est légale (C28, C29, C31 ; actions légales) ; un clic = un point (Q4).
+- **Avant le choix des cibles** (issue #419) : à plusieurs cibles (ou plusieurs attaques à parer), aucune conversion n'est
+  encore légale ; le bouton est montré grisé, avec « Choisissez d'abord les cibles » (ou « l'attaque à parer ») au survol,
+  si l'une des déclarations possibles la permettrait.
 - **Texte des cartes** : une carte dont une option pose un modificateur montre en main, dans les offres et dans l'infobulle de la
   zone de jeu son texte écrit (`card.<carte>.basic_text` / `strong_text`), le texte calculé ne disant que ses points (« Mouvement
   2 ») ; ajout du fil écran (2026-11-12).

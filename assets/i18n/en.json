@@ -1462,6 +1462,8 @@
     "move_as_attack": "Move as Attack ({move} left)",
     "move_as_ranged": "2 Move as Ranged Attack ({move} left)",
     "influence_as_block": "Influence as Block ({influence} left)",
+    "choose_targets_first": "Choose your targets first",
+    "choose_block_first": "Choose the attack to block first",
     "use_deferred_attack": "Add {attack}",
     "primary": {
       "to_block": "Move on to blocking",
