@@ -69,6 +69,8 @@ pub struct CombatScreen {
     /// Le panneau de l'attaque ou de la parade qui s'ouvrirait, à 0 point (« 0 / 4 »), contre un
     /// seul ennemi (spec #369, C10 à C13).
     pub expected: Option<InProgressPanel>,
+    /// Issue #419 : à plusieurs cibles, la conversion qui attend leur choix, grisée.
+    pub awaiting_conversion: Option<AwaitingConversion>,
     /// « Assommé : 6 Blessures reçues dans ce combat. » (la limite de main du niveau), sous le titre de la phase (spec 034).
     pub knocked_out: Option<String>,
     /// En phase d'assignation des dégâts : un bloc par ennemi dont les dégâts sont à assigner
@@ -130,6 +132,13 @@ pub enum StepState {
 pub struct ActionButton {
     pub label: String,
     pub command: Option<Command>,
+}
+
+/// Une conversion montrée grisée : son libellé et, au survol, ce qu'il faut faire d'abord.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AwaitingConversion {
+    pub label: String,
+    pub tooltip: String,
 }
 
 /// La carte d'un ennemi du combat.
@@ -313,6 +322,7 @@ pub fn combat_screen(
         in_progress: in_progress_panel(combat, view, legal_actions, catalog),
         expected: opening(combat, &targetable)
             .and_then(|combat| in_progress_panel(&combat, view, legal_actions, catalog)),
+        awaiting_conversion: None,
         // Spec 035 : le seuil est la limite de main du niveau.
         knocked_out: combat.knocked_out.then(|| {
             catalog.format(

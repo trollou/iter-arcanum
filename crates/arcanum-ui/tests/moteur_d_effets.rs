@@ -2,8 +2,8 @@
 //! case non sécurisée, conversions en combat, retraite forcée et Temporisation à la fin du tour.
 
 use arcanum_core::{
-    Action, AdvancedAction, CardId, CardPlay, GameState, Hex, ManaPayment, UndoStatus, Unit,
-    UnitCard, legal_actions, view,
+    Action, AdvancedAction, CardId, CardPlay, Enemy, EnemyToken, GameState, Hex, ManaPayment,
+    UndoStatus, Unit, UnitCard, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -403,6 +403,100 @@ fn block_shows_influence_as_block_button() {
         button.command,
         Command::Play(index_of(&state, &Action::SpendInfluenceAsBlock))
     );
+}
+
+// --- Conversion avant le choix des cibles (issue #419) ---
+
+/// Agilité (renforcée si `strong`) jouée avant de défier ces ennemis, Marche jouée dans le combat.
+fn agility_crowd(strong: bool, enemies: [EnemyToken; 2]) -> GameState {
+    let agility = advanced(Agility);
+    let placed = enemies.map(|enemy| (enemy, ORCS_2));
+    let state = arena(VILLAGE, &[agility, card(March, 1)], &placed);
+    let play = if strong {
+        strong_option(agility, WHITE_DIE, 0)
+    } else {
+        basic(agility)
+    };
+    let state = done(&state, play);
+    let state = done(&state, challenge(ORCS_2));
+    let state = done(&state, Action::StartCombat);
+    done(&state, basic(card(March, 1)))
+}
+
+// Issue #419 : contre deux ennemis, le bouton est montré grisé avant le choix des cibles.
+#[test]
+fn attack_announces_move_conversion_before_targets() {
+    let catalog = french();
+    let state = skip_to_attack_phase(&agility_crowd(false, [prowlers(), diggers()]));
+    let combat = combat_of(&state, &catalog);
+    let announced = combat.awaiting_conversion.expect("bouton grisé");
+    assert_eq!(announced.label, "Mouvement en Attaque (2 restant)");
+    assert_eq!(announced.tooltip, "Choisissez d'abord les cibles");
+
+    // Une cible choisie : le vrai bouton remplace le grisé.
+    let state = done(&state, declare(&[diggers()]));
+    let combat = combat_of(&state, &catalog);
+    assert_eq!(combat.awaiting_conversion, None);
+    assert!(
+        combat
+            .in_progress
+            .and_then(|panel| panel.conversion)
+            .is_some()
+    );
+}
+
+// Issue #419 : contre un seul ennemi, le bouton de la spec #369 suffit.
+#[test]
+fn single_enemy_has_no_greyed_conversion() {
+    let catalog = french();
+    let state = skip_to_attack_phase(&agility_fight(false));
+    let state = done(&state, basic(card(March, 1)));
+    let combat = combat_of(&state, &catalog);
+    assert!(combat.expected.and_then(|panel| panel.conversion).is_some());
+    assert_eq!(combat.awaiting_conversion, None);
+}
+
+// Issue #419 : en attaque à distance avec Agilité renforcée, grisé aussi ; rien si toutes les
+// cibles sont fortifiées (Compendium, *Agility* S2), ni avec Agilité de base.
+#[test]
+fn ranged_phase_announces_only_a_possible_conversion() {
+    let catalog = french();
+    let announced = |state: &GameState| {
+        combat_of(state, &catalog)
+            .awaiting_conversion
+            .map(|button| button.label)
+    };
+    assert_eq!(
+        announced(&agility_crowd(true, [prowlers(), diggers()])).as_deref(),
+        Some("2 Mouvement en Attaque à distance (2 restant)")
+    );
+    let twin = token(Enemy::Diggers, 2);
+    assert_eq!(announced(&agility_crowd(true, [diggers(), twin])), None);
+    assert_eq!(
+        announced(&agility_crowd(false, [prowlers(), diggers()])),
+        None
+    );
+}
+
+// Issue #419 : de même pour Diplomatie avec plusieurs attaques à parer.
+#[test]
+fn block_announces_influence_conversion_before_the_attacker() {
+    let catalog = french();
+    let diplomacy = advanced(Diplomacy);
+    let promise = card(Promise, 1);
+    let state = to_block_phase(&fight(
+        VILLAGE,
+        &[diplomacy, promise],
+        &[(prowlers(), ORCS_2), (diggers(), ORCS_2)],
+        &[ORCS_2],
+    ));
+    assert_eq!(combat_of(&state, &catalog).awaiting_conversion, None);
+    let state = done(&state, basic(diplomacy));
+    let announced = combat_of(&state, &catalog)
+        .awaiting_conversion
+        .expect("bouton grisé");
+    assert_eq!(announced.label, "Influence en Parade (2 restante)");
+    assert_eq!(announced.tooltip, "Choisissez d'abord l'attaque à parer");
 }
 
 // --- Fin du tour (C21, C26, C39, C40) ---
