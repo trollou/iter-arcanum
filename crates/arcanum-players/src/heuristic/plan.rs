@@ -754,14 +754,12 @@ fn known_gain(view: &PlayerView, action: &Action, params: &AiParams) -> f64 {
             note.units * f64::from(unit.unit.definition().level)
         }
         Action::PlunderVillage => -note.reputation,
-        // Les cartes défaussées en fin de tour quittent la réserve de la manche : sans ce coût, la
-        // note du nœud de départ ne voit pas la défausse (fil 3).
+        // Les cartes défaussées en fin de tour quittent la réserve de la manche (fil 3), les Blessures la main
+        // (issue #435) : la note du nœud de départ ne voit pas la défausse.
         Action::EndTurn { discard, .. } => {
-            -note.round_reserve
-                * discard
-                    .iter()
-                    .filter(|card| !card.card().is_wound())
-                    .count() as f64
+            let wounds = discard.iter().filter(|card| card.card().is_wound()).count();
+            let useful = discard.len() - wounds;
+            -note.round_reserve * useful as f64 - note.wound_in_hand * wounds as f64
         }
         Action::PlayCard { card, play } if card.card().is_spell() => {
             rival_spell_gain(view, *card, play, params)
