@@ -185,5 +185,9 @@ mod tests {
             "Limite de main : 8\nNiveau 3 : 5\nForteresses : +3\nCité : +2 (non compté : seul le \
              plus grand bonus compte)"
         );
+        // À égalité, un seul des deux est marqué.
+        let limit = HandLimit { keep: 2, ..limit };
+        assert_eq!(limit.total(), 7);
+        assert_eq!(limit.tooltip(&french()).matches("non compté").count(), 1);
     }
 }
