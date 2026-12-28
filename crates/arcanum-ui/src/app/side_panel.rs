@@ -285,12 +285,11 @@ impl IterArcanumApp {
             egui::pos2(ui.max_rect().right(), ui.cursor().min.y),
         ));
         self.icon_line(ui, &screen.level_stats, false);
-        ui.add(egui::Label::new(&screen.reputation.text).wrap());
-        // Spec 062, C40 : le bonus des Boucliers d'une cité, sous la réputation.
+        self.points_line(ui, &screen.points, &screen.reputation);
+        // Spec 062, C40 : le bonus des Boucliers d'une cité, sous l'Influence et la réputation.
         if let Some(line) = &screen.city_shields {
             ui.label(line);
         }
-        self.icon_line(ui, &screen.points, true);
         // Spec 058, C18 : l'Influence d'interaction de Fortune clinquante.
         if let Some(line) = &screen.interaction_influence {
             ui.label(line);
@@ -313,10 +312,7 @@ impl IterArcanumApp {
         }
         // Spec 075, C32 : les actions du lieu sont sur le plateau ; spec #23 : les soins sur les
         // cartes et les unités.
-        for line in [&screen.fame_pending, &screen.keep_hand_limit]
-            .into_iter()
-            .flatten()
-        {
+        if let Some(line) = &screen.fame_pending {
             ui.add(egui::Label::new(line).wrap());
         }
         ui.horizontal(|ui| {
@@ -734,8 +730,7 @@ impl IterArcanumApp {
     }
 }
 
-/// La barre de Gloire, la table des niveaux en infobulle, et la ligne du niveau suivant
-/// (spec #102).
+/// La barre de Gloire, la table des niveaux en infobulle (spec #102).
 fn fame_bar(ui: &mut egui::Ui, bar: &FameBar) {
     let width = ui.available_width();
     let (rect, response) =
@@ -765,7 +760,4 @@ fn fame_bar(ui: &mut egui::Ui, bar: &FameBar) {
             }
         }
     });
-    if let Some(next) = &bar.next_level {
-        ui.weak(next);
-    }
 }

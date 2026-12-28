@@ -927,10 +927,10 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             influence_points: state.influence_points(other),
             mana_tokens: state.mana_tokens(other).to_vec(),
             previous_turn: state.previous_turn(other),
-            keep_hand_bonus: 0,
-            city_hand_bonus: 0,
-            draw_bonus: 0,
-            bonds_unit: None,
+            keep_hand_bonus: state.keep_hand_bonus(other),
+            city_hand_bonus: state.city_hand_bonus(other),
+            draw_bonus: state.player(other).map_or(0, |p| p.draw_bonus()),
+            bonds_unit: state.bonds_unit(other),
         })
         .collect()
 }

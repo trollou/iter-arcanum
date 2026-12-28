@@ -27,17 +27,32 @@ fn minus(value: i32) -> String {
     format!("\u{2212}{}", value.unsigned_abs())
 }
 
-/// « Réputation : +2 · bonus d'interaction +1 », ou « Réputation : X · interaction impossible ».
-pub(super) fn reputation_line(view: &PlayerView, catalog: &Catalog) -> String {
+/// « +1 (réputation +2) » : le bonus d'interaction et la réputation, ou « (réputation X) » quand
+/// l'interaction est impossible (issue #421).
+pub(super) fn reputation_note(view: &PlayerView, catalog: &Catalog) -> ReputationNote {
     match view.reputation_bonus {
-        Some(bonus) => catalog.format(
-            "reputation.line",
-            &[
-                ("reputation", &signed(i32::from(view.reputation.value()))),
-                ("bonus", &signed(i32::from(bonus))),
-            ],
-        ),
-        None => catalog.text("reputation.line_x"),
+        Some(bonus) => ReputationNote {
+            text: catalog.format(
+                "reputation.note",
+                &[
+                    // Le bonus suit la valeur de l'Influence : son signe même à zéro.
+                    (
+                        "bonus",
+                        &if bonus == 0 {
+                            "+0".to_string()
+                        } else {
+                            signed(i32::from(bonus))
+                        },
+                    ),
+                    ("reputation", &signed(i32::from(view.reputation.value()))),
+                ],
+            ),
+            tooltip: None,
+        },
+        None => ReputationNote {
+            text: catalog.text("reputation.note_x"),
+            tooltip: Some(catalog.text("reputation.blocked")),
+        },
     }
 }
 

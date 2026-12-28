@@ -349,7 +349,7 @@ fn opponent_view_carries_hand_limit_and_bonds() {
     // La forteresse de la tuile campagne 3, comme le décor de tactiques.rs.
     let (position, keep) = (
         arcanum_core::TilePosition::from_lattice(2, 0),
-        arcanum_core::Hex::new(1, -3),
+        arcanum_core::Hex::new(7, -5),
     );
     let unit = arcanum_core::UnitCard {
         unit: arcanum_core::Unit::Peasants,

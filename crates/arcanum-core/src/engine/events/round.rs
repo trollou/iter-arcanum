@@ -215,7 +215,7 @@ fn player_new_round(
         .take(draw_limit(state, player, p))
         .map(|&card| Event::CardDrawn { player, card })
         .collect();
-    let bonus_used = !drawn.is_empty() && draw_bonus(p) > 0;
+    let bonus_used = !drawn.is_empty() && p.draw_bonus() > 0;
     events.push(Event::DeckShuffled { player, order });
     events.extend(drawn);
     if bonus_used {

@@ -4,7 +4,9 @@
 //! Spec #313 : pendant sa pause de fin de tour, sa zone de jeu et ses faits sont ceux de son tour
 //! précédent, que montre aussi la fenêtre « Tour précédent de … » de chaque autre joueur.
 
-use arcanum_core::{OpponentView, PlayerId, SkillEffect, SkillView};
+use arcanum_core::{OpponentView, PlayerId, SkillEffect, SkillView, Tactic};
+
+use super::level::HandLimit;
 
 use super::*;
 
@@ -87,8 +89,9 @@ fn side_view(view: &PlayerView, other: &OpponentView, turn: SideTurn) -> PlayerV
     side.advanced_action_rewards = 0;
     side.unit_rewards = 0;
     side.reward_die = None;
-    side.keep_hand_bonus = 0;
-    side.city_hand_bonus = 0;
+    side.keep_hand_bonus = other.keep_hand_bonus;
+    side.city_hand_bonus = other.city_hand_bonus;
+    side.bonds_unit = other.bonds_unit;
     side.combat = None;
     side.assault = None;
     side.adventure = None;
@@ -165,10 +168,22 @@ pub(crate) fn show_side(
     screen.hidden_hand = Some(other.hand_size);
     screen.hand = Vec::new();
     screen.hand_empty = None;
+    // Ses bonus de prochaine pioche sont publics, mais la vue de côté n'a ni modificateurs ni
+    // tactique en cours.
+    let limit = HandLimit {
+        draw: other.draw_bonus,
+        planning: other.tactic == Some(Tactic::Planning),
+        ..HandLimit::of(&side_view(view, other, turn))
+    };
     screen.hand_title = catalog.format(
         "hand.title_of",
-        &[("name", &name), ("count", &other.hand_size.to_string())],
+        &[
+            ("name", &name),
+            ("count", &other.hand_size.to_string()),
+            ("limit", &limit.total().to_string()),
+        ],
     );
+    screen.hand_tooltip = limit.tooltip(catalog);
     screen.portrait = shown.portrait;
     screen.player_level = shown.player_level;
     screen.player_fame = shown.player_fame;

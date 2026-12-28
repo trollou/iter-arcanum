@@ -12,6 +12,8 @@
   Texte des cartes : `docs/regles/cartes/actions-de-base.md` (Menace, Nobles manières)
 - Crates touchées : arcanum-core (règles, contenu), arcanum-ui, arcanum-persistance (une partie préparée), `assets/i18n/`
 
+> **Modifiée par l'issue #421** (2026-12-28). C26 : `reputation.line` et `reputation.line_x` deviennent « +y (réputation x) » après l'icône Influence, « (réputation X) » avec « Interaction impossible » en infobulle.
+
 ## Objectif
 
 Le héros a une **réputation**, sur la piste de réputation, qui part de 0. Battre des ennemis errants la fait monter, Menace

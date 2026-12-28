@@ -43,24 +43,50 @@ pub(super) fn units_section(
                 command: Command::ToggleCastUnit(unit),
             })
     };
+    // Issue #421 : les jetons du niveau, puis les emplacements en plus, chacun avec sa source.
+    let mut slots = vec![catalog.format(
+        "units.tokens_line",
+        &[
+            ("level", &view.level.to_string()),
+            ("command", &view.command_tokens.to_string()),
+        ],
+    )];
+    // Spec 058, C30 : l'emplacement de Loyauté sans faille, libre ou occupé (issue #26).
+    if view
+        .skills
+        .iter()
+        .any(|owned| owned.skill == arcanum_core::Skill::BondsOfLoyalty)
+    {
+        slots.push(match view.bonds_unit {
+            None => catalog.text("units.bonds_free"),
+            Some(unit) => catalog.format(
+                "units.bonds_used",
+                &[("name", &catalog.text(unit.unit.label_key()))],
+            ),
+        });
+    }
+    let mut header = catalog.format(
+        "units.header",
+        &[
+            // Issue #26 : l'unité sous Loyauté ne prend pas de jeton ordinaire.
+            (
+                "count",
+                &view
+                    .units
+                    .iter()
+                    .filter(|owned| Some(owned.card) != view.bonds_unit)
+                    .count()
+                    .to_string(),
+            ),
+            ("command", &view.command_tokens.to_string()),
+        ],
+    );
+    if slots.len() > 1 {
+        header = format!("{header} +{}", slots.len() - 1);
+    }
     UnitsSection {
-        header_tooltip: String::new(),
-        header: catalog.format(
-            "units.header",
-            &[
-                // Issue #26 : l'unité sous Loyauté ne prend pas de jeton ordinaire.
-                (
-                    "count",
-                    &view
-                        .units
-                        .iter()
-                        .filter(|owned| Some(owned.card) != view.bonds_unit)
-                        .count()
-                        .to_string(),
-                ),
-                ("command", &view.command_tokens.to_string()),
-            ],
-        ),
+        header,
+        header_tooltip: slots.join("\n"),
         units: view
             .units
             .iter()
@@ -103,18 +129,6 @@ pub(super) fn units_section(
             })
             .collect(),
         empty: view.units.is_empty().then(|| catalog.text("units.none")),
-        // Spec 058, C30 : le jeton de Loyauté sans faille, libre ou occupé (issue #26).
-        bonds_token: view
-            .skills
-            .iter()
-            .any(|owned| owned.skill == arcanum_core::Skill::BondsOfLoyalty)
-            .then(|| match view.bonds_unit {
-                None => catalog.text("skill.bonds_token"),
-                Some(unit) => catalog.format(
-                    "skill.bonds_token_used",
-                    &[("name", &catalog.text(unit.unit.label_key()))],
-                ),
-            }),
     }
 }
 
