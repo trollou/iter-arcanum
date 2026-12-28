@@ -1408,7 +1408,13 @@ impl GameSession {
             Command::OpenOffers => {
                 self.offers_open = !crate::screen::choosing_card(&self.view());
             }
-            Command::CloseOffers => self.offers_open = false,
+            Command::CloseOffers => {
+                self.offers_open = false;
+                // Issue #430 : le jeton pris sur une carte de l'offre ne reste pas en attente.
+                if matches!(self.mode, ScreenMode::PickingToken { .. }) {
+                    self.mode = ScreenMode::Normal;
+                }
+            }
             // Spec 073 : la fenêtre de la défausse (étape 10).
             Command::OpenDiscard => {
                 self.close_piles();
