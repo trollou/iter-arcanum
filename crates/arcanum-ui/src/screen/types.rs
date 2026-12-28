@@ -312,8 +312,8 @@ pub enum ScreenMode {
         ability: u8,
         option: Option<u8>,
     },
-    /// Le premier des deux jetons d'une unité est choisi (Mages d'Altem, issue #417) ; le reste de
-    /// l'écran est celui du mode normal.
+    /// Le premier des deux jetons d'une unité est choisi (Mages d'Altem, issue #417) ;
+    /// l'écran reste celui du mode normal.
     PickingToken {
         unit: UnitCard,
         ability: u8,

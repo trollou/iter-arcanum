@@ -1,13 +1,13 @@
 //! Issue #417 : la fiche d'unité en icônes, et le choix des deux jetons des Mages d'Altem.
 
 use arcanum_core::{
-    Action, BasicColor, Effect, Element, Event, GameState, ManaColor, RecruitSite, Unit, UnitCard,
-    apply, legal_actions, view,
+    Action, BasicColor, Effect, Element, Event, EventLog, GameRunner, GameState, ManaColor,
+    RecruitSite, RngPositions, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Command, EffectFace, GameScreen, Icon, ImageId, ScreenMode, ScreenPhase, TokenPicker, UnitChip,
-    UnitFace, UnitRow, game_screen, repository_assets_dir,
+    Command, EffectFace, GameScreen, GameSession, Icon, ImageId, ScreenMode, ScreenPhase, Shortcut,
+    TokenPicker, UnitChip, UnitFace, UnitRow, game_screen, human_player, repository_assets_dir,
 };
 
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -244,6 +244,73 @@ fn the_second_token_plays_the_pair_even_twice_the_same() {
     }
 }
 
+/// Une partie ouverte sur les Mages d'Altem possédés.
+fn session() -> GameSession {
+    let mut log = EventLog::default();
+    let events = Units {
+        level: 9,
+        owned: vec![UnitCard::new(Unit::AltemMages, 1)],
+        ..Units::default()
+    }
+    .events();
+    for event in events {
+        log.push(0, event);
+    }
+    let (player, human) = human_player();
+    let runner = GameRunner::resume(log, RngPositions::new(), vec![Box::new(player)])
+        .expect("journal valide");
+    let mut session = GameSession::with_runner(runner, human);
+    session.run_frame();
+    session
+}
+
+fn shown(session: &GameSession) -> TokenPicker {
+    picker(&session.screen(&french())).clone()
+}
+
+// De bout en bout dans la session : un jeton, retiré d'un clic ou par Échap, puis deux.
+#[test]
+fn the_session_picks_takes_back_and_plays_tokens() {
+    let mut session = session();
+    let red = shown(&session).colors[0].command.expect("le rouge");
+    session.command(red);
+    assert_eq!(shown(&session).chosen, Some(RED));
+    session.command(Command::CancelChoice);
+    assert_eq!(shown(&session).chosen, None);
+    session.command(red);
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(shown(&session).chosen, None);
+    session.command(red);
+    // Deux fois le rouge.
+    session.command(shown(&session).colors[0].command.expect("encore le rouge"));
+    session.run_frame();
+    let screen = session.screen(&french());
+    assert!(picker(&screen).colors.iter().all(|c| c.command.is_none()));
+    assert_eq!(screen.tokens.expect("jetons gagnés").tokens.len(), 2);
+}
+
+// Le premier jeton d'un exemplaire ne s'affiche pas sur l'autre.
+#[test]
+fn a_picked_token_belongs_to_its_unit() {
+    let state = Units {
+        level: 9,
+        owned: vec![
+            UnitCard::new(Unit::AltemMages, 1),
+            UnitCard::new(Unit::AltemMages, 2),
+        ],
+        ..Units::default()
+    }
+    .state();
+    let screen = screen_in(&state, &pick(RED));
+    let chosen: Vec<_> = screen
+        .units
+        .units
+        .iter()
+        .map(|line| line.tokens.as_ref().and_then(|picker| picker.chosen))
+        .collect();
+    assert_eq!(chosen, [Some(RED), None]);
+}
+
 // Le premier jeton choisi ne change rien d'autre à l'écran.
 #[test]
 fn picking_a_token_keeps_the_rest_of_the_screen() {
@@ -255,6 +322,9 @@ fn picking_a_token_keeps_the_rest_of_the_screen() {
         picking.units.units[0].effects,
         normal.units.units[0].effects
     );
+    // Au village, ce que seul le mode normal montre.
+    assert!(normal.interact.is_some());
+    assert_eq!(picking.interact, normal.interact);
 }
 
 #[test]

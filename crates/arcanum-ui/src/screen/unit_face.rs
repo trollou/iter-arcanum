@@ -175,10 +175,7 @@ fn rows(card: UnitCard, index: usize, printed: &UnitAbility, catalog: &Catalog) 
             .collect();
         let words = (!modifiers.is_empty()).then(|| modifiers.join(", "));
         let new = row(mana, chips, words);
-        match rows
-            .last_mut()
-            .filter(|last| last.chips == new.chips && !new.mana.is_empty())
-        {
+        match rows.last_mut().filter(|last| last.chips == new.chips) {
             Some(last) => last.mana.extend(new.mana),
             None => rows.push(new),
         }

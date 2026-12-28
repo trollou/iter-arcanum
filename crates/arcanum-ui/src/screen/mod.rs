@@ -392,7 +392,8 @@ pub fn game_screen(
     mode: &ScreenMode,
     catalog: &Catalog,
 ) -> GameScreen {
-    // Issue #417 : le premier jeton pris, le reste de l'écran est celui du mode normal.
+    // Issue #417 : le premier jeton pris, ce que l'écran montre reste celui du mode normal (retour
+    // en arrière et sauvegarde attendent la fin du choix, comme pour les autres : spec 024, L7).
     let picking = match mode {
         ScreenMode::PickingToken {
             unit,

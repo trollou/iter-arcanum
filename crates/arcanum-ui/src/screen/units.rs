@@ -229,7 +229,7 @@ fn token_picker(
         .collect();
     let holds = |color| pairs.iter().any(|&(_, a, b)| a == color || b == color);
     let chosen = picking
-        .filter(|&(picked, at, first)| picked == unit && at == ability && holds(first))
+        .filter(|&(picked, _, first)| picked == unit && holds(first))
         .map(|(_, _, first)| first);
     let command = |color: ManaColor| match chosen {
         Some(first) => pairs

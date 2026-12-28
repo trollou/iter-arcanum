@@ -405,6 +405,9 @@ impl IterArcanumApp {
                     .order(egui::Order::Foreground)
                     .fixed_pos(card.min)
                     .show(ui.ctx(), |ui| {
+                        // Sans cette place prise, la zone est vide pour egui, et les boutons
+                        // grisés n'ont pas d'infobulle (issue #417).
+                        ui.expand_to_include_rect(card);
                         self.card_in(ui, card, id.with(("card", index)), |app, ui| {
                             draw(app, ui, index)
                         })
