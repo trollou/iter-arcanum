@@ -56,3 +56,69 @@ pub(super) fn level_gained_banners(
         })
         .collect()
 }
+
+/// Issue #421 : les parts de la limite de main d'un joueur.
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct HandLimit {
+    pub level: u8,
+    /// Celle du jeton de niveau.
+    pub base: usize,
+    pub keep: usize,
+    pub city: usize,
+    /// Méditation : la prochaine pioche seulement.
+    pub draw: usize,
+    /// Planification : la prochaine pioche seulement.
+    pub planning: bool,
+}
+
+impl HandLimit {
+    pub fn total(&self) -> usize {
+        todo!()
+    }
+
+    pub fn tooltip(&self, _catalog: &Catalog) -> String {
+        todo!()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn french() -> Catalog {
+        Catalog::load(
+            &crate::repository_assets_dir().join("i18n"),
+            &arcanum_i18n::Language("fr".into()),
+        )
+        .expect("fr.json du dépôt")
+    }
+
+    // Compendium, End of Turn S8 : de la forteresse et de la cité, seul le plus grand compte.
+    #[test]
+    fn hand_tooltip_keeps_only_the_greatest_bonus() {
+        let limit = HandLimit {
+            level: 3,
+            base: 5,
+            keep: 1,
+            city: 2,
+            ..HandLimit::default()
+        };
+        assert_eq!(limit.total(), 7);
+        assert_eq!(
+            limit.tooltip(&french()),
+            "Limite de main : 7\nNiveau 3 : 5\nForteresses : +1 (non compté : seul le plus grand \
+             bonus compte)\nCité : +2"
+        );
+        let limit = HandLimit {
+            keep: 3,
+            city: 2,
+            ..limit
+        };
+        assert_eq!(limit.total(), 8);
+        assert_eq!(
+            limit.tooltip(&french()),
+            "Limite de main : 8\nNiveau 3 : 5\nForteresses : +3\nCité : +2 (non compté : seul le \
+             plus grand bonus compte)"
+        );
+    }
+}

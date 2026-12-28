@@ -341,3 +341,61 @@ fn empty_turn_is_a_previous_turn() {
     );
     assert_eq!(opponent(&state, LEA, SAM).previous_turn, None);
 }
+
+// Issue #421 — MKUE p. 11, 7.b : de quoi détailler la limite de main d'un autre joueur et son
+// emplacement de Loyauté, données publiques (boucliers, cartes jouées, unité sous le jeton).
+#[test]
+fn opponent_view_carries_hand_limit_and_bonds() {
+    // La forteresse de la tuile campagne 3, comme le décor de tactiques.rs.
+    let (position, keep) = (
+        arcanum_core::TilePosition::from_lattice(2, 0),
+        arcanum_core::Hex::new(1, -3),
+    );
+    let unit = arcanum_core::UnitCard {
+        unit: arcanum_core::Unit::Peasants,
+        copy: 0,
+    };
+    let meditation = CardId::new(DeedCard::Spell(arcanum_core::Spell::Meditation), 1);
+    let play = CardPlay::Cast {
+        option: 0,
+        mana: arcanum_core::ManaPayment::Crystal,
+        black: None,
+        extra_mana: None,
+        enemy: None,
+        from_offer: false,
+        targets: arcanum_core::CastTargets::default(),
+    };
+    let state = applied(
+        two_players(),
+        &[
+            Event::TilePlaced {
+                tile: arcanum_core::TileId::Countryside(3),
+                position,
+            },
+            Event::SiteConquered {
+                player: SAM,
+                hex: keep,
+            },
+            Event::HeroFigurePlaced {
+                player: SAM,
+                hex: keep,
+            },
+            Event::CardDrawn {
+                player: SAM,
+                card: meditation,
+            },
+            Event::CardPlayed {
+                player: SAM,
+                card: meditation,
+                play,
+                effect: meditation.effect(play).expect("effet de Méditation"),
+            },
+            Event::UnitUnderBonds { player: SAM, unit },
+        ],
+    );
+    let sam = opponent(&state, LEA, SAM);
+    assert_eq!(sam.keep_hand_bonus, 1);
+    assert_eq!(sam.city_hand_bonus, 0);
+    assert_eq!(sam.draw_bonus, 2);
+    assert_eq!(sam.bonds_unit, Some(unit));
+}

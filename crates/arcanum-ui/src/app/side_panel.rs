@@ -285,7 +285,7 @@ impl IterArcanumApp {
             egui::pos2(ui.max_rect().right(), ui.cursor().min.y),
         ));
         self.icon_line(ui, &screen.level_stats, false);
-        ui.add(egui::Label::new(&screen.reputation).wrap());
+        ui.add(egui::Label::new(&screen.reputation.text).wrap());
         // Spec 062, C40 : le bonus des Boucliers d'une cité, sous la réputation.
         if let Some(line) = &screen.city_shields {
             ui.label(line);

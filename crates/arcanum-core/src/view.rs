@@ -393,6 +393,12 @@ pub struct OpponentView {
     pub move_points: u32,
     pub influence_points: i32,
     pub mana_tokens: Vec<ManaColor>,
+    /// Issue #421, public : de quoi détailler sa limite de main (forteresses, cité,
+    /// Méditation) et son emplacement de Loyauté sans faille occupé.
+    pub keep_hand_bonus: usize,
+    pub city_hand_bonus: usize,
+    pub draw_bonus: usize,
+    pub bonds_unit: Option<crate::UnitCard>,
     /// Spec #313 : son dernier tour terminé, cartes jouées et faits ; `None` avant son premier
     /// tour fini (issue #321).
     pub previous_turn: Option<crate::TurnRecord>,
@@ -921,6 +927,10 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             influence_points: state.influence_points(other),
             mana_tokens: state.mana_tokens(other).to_vec(),
             previous_turn: state.previous_turn(other),
+            keep_hand_bonus: 0,
+            city_hand_bonus: 0,
+            draw_bonus: 0,
+            bonds_unit: None,
         })
         .collect()
 }

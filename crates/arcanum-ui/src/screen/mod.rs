@@ -166,7 +166,7 @@ pub struct GameScreen {
     /// Armure en icône, puis « Limite de main 5 · Jetons de commandement 2 » (spec 035 ; spec 071, C5).
     pub level_stats: IconLine,
     /// « Réputation : +2 · bonus d'interaction +1 », ou « Réputation : X · … » (spec 040).
-    pub reputation: String,
+    pub reputation: ReputationNote,
     /// « Influence d'interaction : 2 », à côté de l'Influence (Fortune clinquante, spec 058, C18).
     pub interaction_influence: Option<String>,
     /// « Boucliers dans la cité : Influence +3 », sous la réputation, pendant l'interaction dans une
@@ -246,6 +246,8 @@ pub struct GameScreen {
     /// « Niveau 3 à la fin du tour », quand une ligne de la piste de gloire est franchie (spec 035).
     pub fame_pending: Option<String>,
     pub hand_title: String,
+    /// Issue #421 : le calcul de la limite de main, en infobulle du titre ; vide sans limite.
+    pub hand_tooltip: String,
     pub hand: Vec<HandCard>,
     /// Présent quand la main est vide.
     pub hand_empty: Option<String>,
@@ -808,7 +810,10 @@ pub fn game_screen(
             ],
             text: healing_points(view, catalog).unwrap_or_default(),
         },
-        reputation: reputation_line(view, catalog),
+        reputation: ReputationNote {
+            text: reputation_line(view, catalog),
+            tooltip: None,
+        },
         city_shields: city_shields_line(view, catalog),
         interaction_influence: (view.interaction_influence > 0).then(|| {
             catalog.format(
@@ -863,6 +868,7 @@ pub fn game_screen(
             .pending_level
             .map(|level| catalog.format("fame.pending", &[("level", &level.to_string())])),
         hand_title: catalog.text("hand.title"),
+        hand_tooltip: String::new(),
         hand_empty: hand.is_empty().then(|| catalog.text("hand.empty")),
         hand,
         sideways_title: catalog.text("play.sideways"),

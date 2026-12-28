@@ -222,3 +222,84 @@ pub(crate) fn show_side(
     screen.board_actions = Vec::new();
     screen.site_menu = None;
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{GameConfig, GameState, Hero, Scenario, Tactic, UnitCard};
+
+    fn french() -> Catalog {
+        Catalog::load(
+            &crate::repository_assets_dir().join("i18n"),
+            &arcanum_i18n::Language("fr".into()),
+        )
+        .expect("fr.json du dépôt")
+    }
+
+    // Issue #421 : « Main de … » et « Unités » de l'autre joueur, bonus et Loyauté compris.
+    #[test]
+    fn other_player_hand_limit_and_bonds_slot() {
+        let config = GameConfig {
+            heroes: vec![Hero::Arythea, Hero::Norowas],
+            ..GameConfig::solo(7, Scenario::first_reconnaissance(), Hero::Arythea)
+        };
+        let state = arcanum_core::new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(GameState::default(), arcanum_core::apply);
+        let view = arcanum_core::view(&state, PlayerId(0));
+        let mut other = view.opponents[0].clone();
+        let unit = UnitCard {
+            unit: arcanum_core::Unit::Peasants,
+            copy: 0,
+        };
+        other.units = vec![arcanum_core::OwnedUnit {
+            card: unit,
+            ready: true,
+            wounds: 0,
+            damaged: false,
+            banner: None,
+            banner_flipped: false,
+        }];
+        other.bonds_unit = Some(unit);
+        other.skills = vec![arcanum_core::OwnedSkill {
+            skill: arcanum_core::Skill::BondsOfLoyalty,
+            state: arcanum_core::SkillState::Ready,
+        }];
+        other.hand_size = 3;
+        other.city_hand_bonus = 2;
+        other.draw_bonus = 2;
+        other.tactic = Some(Tactic::Planning);
+        let mut view = view;
+        view.opponents = vec![other];
+        let catalog = french();
+        let mut screen = game_screen(
+            &view,
+            ScreenPhase::Playing { legal_actions: &[] },
+            &ScreenMode::Normal,
+            &catalog,
+        );
+        show_side(
+            &mut screen,
+            &view,
+            view.opponents[0].player,
+            SideTurn::Current,
+            &catalog,
+        );
+        assert!(
+            screen.hand_title.ends_with(": 3/7"),
+            "{}",
+            screen.hand_title
+        );
+        assert_eq!(
+            screen.hand_tooltip,
+            "Limite de main : 7\nNiveau 1 : 5\nCité : +2\nProchaine pioche : +2 \
+             (Méditation)\nProchaine pioche : +1 si au moins 2 cartes gardées (Planification)"
+        );
+        assert_eq!(screen.units.header, "Unités : 0/1 +1");
+        assert!(
+            screen.units.header_tooltip.contains("occupé"),
+            "{}",
+            screen.units.header_tooltip
+        );
+    }
+}

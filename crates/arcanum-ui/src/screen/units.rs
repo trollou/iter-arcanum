@@ -44,6 +44,7 @@ pub(super) fn units_section(
             })
     };
     UnitsSection {
+        header_tooltip: String::new(),
         header: catalog.format(
             "units.header",
             &[

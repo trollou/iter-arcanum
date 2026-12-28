@@ -65,20 +65,19 @@ fn panel_shows_fame_level_and_stats() {
     // dessiné). Spec 071, C5 : icône Armure, lue ici par son texte de repli.
     assert_eq!(screen.player_level, "Niveau 3");
     assert_eq!(screen.player_fame.value, "9 / 15");
-    assert_eq!(
-        screen.level_stats.fallback_text(),
-        "Armure 3 · Limite de main 5 · Jetons de commandement 2"
-    );
+    // Issue #421 : la limite de main et les jetons sont au panneau du bas.
+    assert_eq!(screen.level_stats.fallback_text(), "Armure 3");
+    assert_eq!(screen.hand_title, "Main : 1/5");
+    assert_eq!(screen.units.header, "Unités : 0/2");
     assert_eq!(screen.fame_pending, None);
 
     let state = arena_at(VILLAGE, &[card(March, 1)], &[], 104, 10);
     let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
     assert_eq!(screen.player_level, "Niveau 10");
     assert_eq!(screen.player_fame.value, "104");
-    assert_eq!(
-        screen.level_stats.fallback_text(),
-        "Armure 4 · Limite de main 7 · Jetons de commandement 5"
-    );
+    assert_eq!(screen.level_stats.fallback_text(), "Armure 4");
+    assert_eq!(screen.hand_title, "Main : 1/7");
+    assert_eq!(screen.units.header, "Unités : 0/5");
 }
 
 // Spec 035 C16
@@ -205,12 +204,11 @@ fn fame_bar_fills_toward_next_level() {
     assert_eq!(screen.player_fame.value, "6 / 8");
 }
 
-// Spec #102 C2 — Compendium, Miscellaneous S8 (9) : au niveau 10, barre pleine, pas de suivant.
+// Spec #102 C2 — Compendium, Miscellaneous S8 (9) : au niveau 10, barre pleine.
 #[test]
 fn fame_bar_full_at_top_level() {
     let screen = bar_at(104, 10);
     assert_eq!(screen.fame_bar.fraction(), 1.0);
-    assert_eq!(screen.fame_bar.next_level, None);
     assert_eq!(screen.player_fame.value, "104");
 }
 
@@ -227,35 +225,9 @@ fn fame_bar_follows_pending_level() {
     assert_eq!((screen.fame_bar.gained, screen.fame_bar.span), (2, 11));
     assert_eq!(screen.player_fame.value, "26 / 35");
     assert_eq!(
-        screen.fame_bar.next_level.as_deref(),
-        Some("Niveau 6 : une compétence et une action avancée")
-    );
-    assert_eq!(
         screen.fame_pending.as_deref(),
         Some("Niveau 5 à la fin du tour")
     );
-}
-
-// Spec #102 C4 — MKUE p. 11, 6.a et 6.b : ce que donne le niveau suivant.
-#[test]
-fn next_level_line_says_what_it_brings() {
-    let cases = [
-        (0, 1, "Niveau 2 : une compétence et une action avancée"),
-        (
-            6,
-            2,
-            "Niveau 3 : armure 3, un jeton de commandement de plus",
-        ),
-        (
-            16,
-            4,
-            "Niveau 5 : limite de main 6, un jeton de commandement de plus",
-        ),
-    ];
-    for (fame, level, expected) in cases {
-        let screen = bar_at(fame, level);
-        assert_eq!(screen.fame_bar.next_level.as_deref(), Some(expected));
-    }
 }
 
 // Spec #102 C5 — MKUE p. 3 ; p. 11, 6 : les dix niveaux, le niveau actuel marqué.
@@ -288,7 +260,7 @@ fn level_table_lists_ten_levels_and_marks_current() {
 
 // Spec #102 C6
 #[test]
-fn next_level_line_in_english() {
+fn level_table_in_english() {
     let english = Catalog::load(
         &repository_assets_dir().join("i18n"),
         &Language("en".into()),
@@ -296,8 +268,11 @@ fn next_level_line_in_english() {
     .expect("en.json du dépôt");
     let state = arena_at(VILLAGE, &[card(March, 1)], &[], 6, 2);
     let screen = screen_of(&state, &ScreenMode::Normal, &english);
-    assert_eq!(
-        screen.fame_bar.next_level.as_deref(),
-        Some("Level 3: armor 3, one more Command token")
+    assert!(
+        screen.fame_bar.table[2]
+            .text
+            .ends_with("armor 3, one more Command token"),
+        "{}",
+        screen.fame_bar.table[2].text
     );
 }

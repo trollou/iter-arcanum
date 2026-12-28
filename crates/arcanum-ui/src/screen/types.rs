@@ -1055,6 +1055,14 @@ pub struct HeroPortrait {
     pub name: String,
 }
 
+/// Issue #421 : « +1 (réputation 2) », après l'Influence.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ReputationNote {
+    pub text: String,
+    /// « Interaction impossible », sur la case X.
+    pub tooltip: Option<String>,
+}
+
 /// Section « Unités » du panneau latéral (spec 042).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UnitsSection {
@@ -1067,6 +1075,8 @@ pub struct UnitsSection {
     /// « Jeton de Loyauté : recrutement −5 » : l'emplacement libre de Loyauté sans faille (spec
     /// 058, C30).
     pub bonds_token: Option<String>,
+    /// Issue #421 : d'où vient chaque jeton de commandement et chaque emplacement en plus.
+    pub header_tooltip: String,
 }
 
 /// Une unité de la zone, déjà traduite.

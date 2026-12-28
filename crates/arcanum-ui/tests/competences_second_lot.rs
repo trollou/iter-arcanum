@@ -939,9 +939,10 @@ fn bonds_of_loyalty_token_and_recruit() {
     let catalog = french();
     let state = bonded(&[], &[crossbowmen(), herbalists()]);
     let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    assert_eq!(screen.units.header, "Unités : 0/1 +1");
     assert_eq!(
-        screen.units.bonds_token.as_deref(),
-        Some("Jeton de Loyauté : recrutement −5")
+        screen.units.header_tooltip,
+        "Niveau 1 : 1 jeton(s) de commandement\nLoyauté sans faille : 1 emplacement, libre (recrutement −5)"
     );
     let recruit = |unit, bonds| Action::RecruitUnit {
         unit,
@@ -977,8 +978,8 @@ fn bonds_of_loyalty_token_and_recruit() {
     let screen = screen_of(&after, &ScreenMode::Normal, &catalog);
     // Issue #26 : le jeton occupé reste affiché et nomme son unité.
     assert_eq!(
-        screen.units.bonds_token.as_deref(),
-        Some("Jeton de Loyauté : Arbalétriers d'Utem")
+        screen.units.header_tooltip,
+        "Niveau 1 : 1 jeton(s) de commandement\nLoyauté sans faille : 1 emplacement, occupé (Arbalétriers d'Utem)"
     );
     assert!(
         !screen
@@ -1003,7 +1004,7 @@ fn bonds_unit_not_counted_in_units_header() {
         },
     );
     let screen = screen_of(&after, &ScreenMode::Normal, &catalog);
-    assert_eq!(screen.units.header, "Unités : 0/1");
+    assert_eq!(screen.units.header, "Unités : 0/1 +1");
     assert_eq!(screen.units.units.len(), 1);
 }
 
