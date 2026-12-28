@@ -69,7 +69,7 @@ bouton d'effet, fait du tour.
 
 ### Cartes posées en rangée et chevauchement
 
-Une carte de la main et une unité ont la même taille, 200 × 212 points (216 × 240 depuis la spec 077, qui recalcule les
+Une carte de la main et une unité ont la même taille, 200 × 212 points (216 × 208 depuis la spec 077 et l'issue #420, la spec 077 recalculant les
 nombres de C9 à C12 bis dans ses cas C3 à C7), et se posent en rangée, côte à côte avec un écart
 de 8 points.
 
@@ -256,7 +256,7 @@ Panneau du bas :
 
 - **C7** — La section Unités vient avant la Main ; la section Compétences n'existe pas encore (`bottom_panel_sections`).
 - **C8** — Sans unité, la section Unités dit « Unités : 0/1 » et « Aucune unité » (`empty_units_section`).
-- Avec les cartes de 216 × 240 de la spec 077, les nombres de C9 à C12 bis ci-dessous sont ceux de ses cas C3 à C7.
+- Avec les cartes de 216 × 208 (spec 077, issue #420), les nombres de C9 à C12 bis ci-dessous sont ceux de ses cas C3 à C7.
 - **C9** — Largeurs : 2 unités et 5 cartes dans 1 600 points tiennent à leur largeur naturelle (408 et 1 032) ; 3 unités et
   7 cartes dans 1 228 points se partagent en proportion, la section Unités gardant au moins 400 (`section_widths_share_space`).
 - **C10** — Chevauchement : 7 cartes dans 600 points se posent à 0, 67, 133, 200, 267, 333, 400 ; 5 cartes dans 1 032 points
