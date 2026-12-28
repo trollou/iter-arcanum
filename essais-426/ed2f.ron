@@ -1,0 +1,59 @@
+// Spec #303 : la recherche du niveau Expert. Les poids sont ceux de Normal
+// (normal.ron), de la campagne (campagne.ron, spec #358), ou
+// ceux de `duel` quand des adversaires disputent des cités.
+(
+    destinations: 2,
+    strategies: [
+        // Cités.
+        (destinations: 1, city_reward: 4.0, expected_wound: 0.5),
+        // Exploration.
+        (destinations: 1, exploration: 2.5),
+        // Audace.
+        (destinations: 1, expected_wound: 0.4),
+        // Recrutement.
+        (destinations: 1, recruitment: 3.0),
+    ],
+    rollouts: 48,
+    rollouts_per_turn: 144,
+    horizon: 3,
+    margin: 1.0,
+    judge: Some("essais-426/modeles/d2f.json"),
+    // Spec #304 : poids réglés par auto-jeu en Conquête éclair à deux, 30 000 parties le 2026-12-27 (`tune`,
+    // scripts/reglage/duel.ron, graines 1 à 8).
+    duel: {
+        "frontier.cards": 0.2094,
+        "frontier.combat": -2.8168,
+        "frontier.tile": 1.1288,
+        "goals.cities": 0.8639,
+        "goals.city_reward": 7.0157,
+        "goals.combat": 0.7422,
+        "goals.deck_share": 0.6218,
+        "goals.exploration": 0.8601,
+        "goals.reach": 15.2411,
+        "goals.recruitment": 0.8515,
+        "goals.runner_up": 0.1623,
+        "goals.urgency": 0.5090,
+        "note.card_values.advanced_action": 3.9400,
+        "note.card_values.artifact": 3.8373,
+        "note.card_values.spell": 6.1458,
+        "note.cards": 0.8383,
+        "note.crystals": 0.4131,
+        "note.duel_opportunity": 0.7060,
+        "note.expected_wound": -1.1373,
+        "note.level_progress": 3.9369,
+        "note.opponents": -0.4813,
+        "note.reputation": 0.2808,
+        "note.round_reserve": 0.1037,
+        "note.skill": 1.3968,
+        "note.skill_value": 3.5256,
+        "note.units": 1.9069,
+        "note.wound_in_hand": -0.5562,
+    },
+    policy: (
+        horizon: None,
+        beam_width: 2,
+        combat_beam_width: 8,
+        max_nodes: 150,
+        noise: 0.0,
+    ),
+)

@@ -1,0 +1,5 @@
+# Expert avec et sans le juge (spec #426), à la demande de Mathieu : à lancer sur cette branche, « Mesures ».
+EC0 blitz-cooperation expert=essais-426/e.ron,expert=essais-426/e.ron        99100..99249 320
+EC2 blitz-cooperation expert=essais-426/ec2f.ron,expert=essais-426/ec2f.ron  99100..99249 330
+EDa blitz-conquest expert=essais-426/ed2f.ron,expert=essais-426/e.ron        99100..99249 330
+EDb blitz-conquest expert=essais-426/e.ron,expert=essais-426/ed2f.ron        99100..99249 330
