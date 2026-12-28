@@ -1,5 +1,5 @@
-//! Barre de Gloire sous le portrait du héros (spec #102) : progression vers le niveau suivant, ce
-//! qu'il apporte, et la table des dix niveaux en infobulle.
+//! Barre de Gloire sous le portrait du héros (spec #102) : progression vers le niveau suivant, et
+//! la table des dix niveaux et de ce qu'ils apportent en infobulle.
 
 use arcanum_core::{GameContent, LevelReward, MAX_LEVEL, PlayerView};
 use arcanum_i18n::Catalog;
@@ -13,8 +13,6 @@ pub struct FameBar {
     pub span: u32,
     /// Une ligne franchie pendant ce tour : barre jaune pleine, remplissage blanc doré (Q1, C3).
     pub pending: bool,
-    /// « Niveau 3 : armure 3, un jeton de commandement de plus », absente au niveau 10 (C4).
-    pub next_level: Option<String>,
     /// « Progression du héros », titre de l'infobulle (C5).
     pub title: String,
     /// « (niveau actuel) », après la ligne marquée (C5).
@@ -62,16 +60,6 @@ pub(super) fn fame_bar(view: &PlayerView, catalog: &Catalog) -> FameBar {
         Some(to) => (view.fame.saturating_sub(from).min(to - from), to - from),
         None => (1, 1),
     };
-    let next_level = (level < MAX_LEVEL).then(|| {
-        let next = level + 1;
-        catalog.format(
-            "level.next",
-            &[
-                ("level", &next.to_string()),
-                ("reward", &reward(next, catalog)),
-            ],
-        )
-    });
     let table = (1..=MAX_LEVEL)
         .map(|row| LevelRow {
             text: catalog.format(
@@ -89,7 +77,6 @@ pub(super) fn fame_bar(view: &PlayerView, catalog: &Catalog) -> FameBar {
         gained,
         span,
         pending: view.pending_level.is_some(),
-        next_level,
         title: catalog.text("level.track_title"),
         current_note: catalog.text("level.current"),
         table,

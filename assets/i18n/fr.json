@@ -20,7 +20,15 @@
   "hand": {
     "empty": "Aucune carte en main",
     "title": "Main",
-    "title_of": "Main de {name} : {count} carte(s)"
+    "title_of": "Main de {name} : {count}/{limit}",
+    "count": "Main : {count}/{limit}",
+    "limit": "Limite de main : {limit}",
+    "limit_level": "Niveau {level} : {limit}",
+    "limit_keep": "Forteresses : +{bonus}",
+    "limit_city": "Cité : +{bonus}",
+    "limit_ignored": "(non compté : seul le plus grand bonus compte)",
+    "next_meditation": "Prochaine pioche : +{bonus} (Méditation)",
+    "next_planning": "Prochaine pioche : +1 si au moins 2 cartes gardées (Planification)"
   },
   "deck": {
     "count": "Deck : {count} carte(s)"
@@ -1501,8 +1509,9 @@
     "pending": "Niveau {level} à la fin du tour"
   },
   "reputation": {
-    "line": "Réputation : {reputation} · bonus d'interaction {bonus}",
-    "line_x": "Réputation : X · interaction impossible"
+    "note": "{bonus} (réputation {reputation})",
+    "note_x": "(réputation X)",
+    "blocked": "Interaction impossible"
   },
   "interaction": {
     "button": "Interagir avec les habitants",
@@ -1511,12 +1520,8 @@
     "city_shields": "Boucliers dans la cité : Influence +{bonus}"
   },
   "level": {
-    "stats": "Limite de main {hand_limit} · Jetons de commandement {command}",
     "gained": "Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus",
     "gained_even": "Niveau {level} : une compétence et une action avancée gagnées",
-    "hand_limit_keep": "Limite de main : {limit} (+{bonus} forteresse)",
-    "hand_limit_city": "Limite de main : {limit} (+{bonus} cité)",
-    "next": "Niveau {level} : {reward}",
     "row": "Niveau {level} ({fame} Gloire) : {reward}",
     "track_title": "Progression du héros",
     "current": "(niveau actuel)",
@@ -1738,6 +1743,9 @@
     "wound_mark": "· unité blessée",
     "wounds_itself": "L'unité reçoit une Blessure.",
     "header": "Unités : {count}/{command}",
+    "tokens_line": "Niveau {level} : {command} jeton(s) de commandement",
+    "bonds_free": "Loyauté sans faille : 1 emplacement, libre (recrutement −5)",
+    "bonds_used": "Loyauté sans faille : 1 emplacement, occupé ({name})",
     "line": "{name} · niveau {level}",
     "ready": "Disponible",
     "spent": "Épuisée",
@@ -2369,8 +2377,6 @@
     "keep_die": "Garder ce dé tel quel",
     "no_dice": "Magie inutile : plus de dé de la Source ce tour",
     "interaction_influence": "Influence d'interaction : {amount}",
-    "bonds_token": "Jeton de Loyauté : recrutement −5",
-    "bonds_token_used": "Jeton de Loyauté : {name}",
     "bonds_recruit": "Recruter sous Loyauté : {name} ({cost})",
     "sideways": "De côté : {value}",
     "with_leadership": "Avec Charisme : {effect}"

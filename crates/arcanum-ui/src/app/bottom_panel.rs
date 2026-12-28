@@ -186,11 +186,8 @@ impl IterArcanumApp {
         ui.horizontal_top(|ui| {
             ui.vertical(|ui| {
                 ui.set_width(widths[0]);
-                ui.strong(&screen.units.header);
-                // Spec 058, C30 : l'emplacement de Loyauté sans faille, libre ou occupé.
-                if let Some(token) = &screen.units.bonds_token {
-                    ui.add(egui::Label::new(token).wrap());
-                }
+                ui.strong(&screen.units.header)
+                    .on_hover_text(&screen.units.header_tooltip);
                 if let Some(note) = &units_excluded {
                     ui.add(egui::Label::new(note).wrap());
                 } else if let Some(empty) = &screen.units.empty {
@@ -227,7 +224,10 @@ impl IterArcanumApp {
             ui.add_space(SECTION_GAP);
             ui.vertical(|ui| {
                 ui.set_width(widths[1].max(EMPTY_UNITS_WIDTH));
-                ui.strong(&screen.hand_title);
+                let title = ui.strong(&screen.hand_title);
+                if !screen.hand_tooltip.is_empty() {
+                    title.on_hover_text(&screen.hand_tooltip);
+                }
                 // Spec #98 : la place de chaque carte, d'où partira son vol vers la zone de jeu.
                 self.hand_rects_before = std::mem::take(&mut self.hand_rects);
                 if let Some(hand_over) = &screen.hand_over {

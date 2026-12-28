@@ -245,6 +245,19 @@ fn taken_tactic_goes_to_the_side_panel() {
     assert!(line.buttons.is_empty());
 }
 
+// Issue #421 — FAQ p1 : Planification ne vaut que pour la pioche, l'infobulle le dit.
+#[test]
+fn hand_tooltip_announces_planning_draw() {
+    let screen = screen_of(&taken(TimeOfDay::Day, Tactic::Planning), &french());
+    assert!(
+        screen
+            .hand_tooltip
+            .ends_with("Prochaine pioche : +1 si au moins 2 cartes gardées (Planification)"),
+        "{}",
+        screen.hand_tooltip
+    );
+}
+
 // Spec 060, Raccourcis : 1 à 6 encadrent la tactique de ce numéro, Entrée la prend ; les autres
 // touches de jeu n'agissent pas, et un numéro retiré non plus.
 #[test]

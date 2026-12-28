@@ -20,7 +20,15 @@
   "hand": {
     "empty": "No card in hand",
     "title": "Hand",
-    "title_of": "{name}'s hand: {count} card(s)"
+    "title_of": "{name}'s hand: {count}/{limit}",
+    "count": "Hand: {count}/{limit}",
+    "limit": "Hand limit: {limit}",
+    "limit_level": "Level {level}: {limit}",
+    "limit_keep": "Keeps: +{bonus}",
+    "limit_city": "City: +{bonus}",
+    "limit_ignored": "(not counted: only the greatest bonus applies)",
+    "next_meditation": "Next draw: +{bonus} (Meditation)",
+    "next_planning": "Next draw: +1 if you keep at least 2 cards (Planning)"
   },
   "deck": {
     "count": "Deck: {count} card(s)"
@@ -1501,8 +1509,9 @@
     "pending": "Level {level} at the end of the turn"
   },
   "reputation": {
-    "line": "Reputation: {reputation} · interaction bonus {bonus}",
-    "line_x": "Reputation: X · no interaction"
+    "note": "{bonus} (reputation {reputation})",
+    "note_x": "(reputation X)",
+    "blocked": "No interaction"
   },
   "interaction": {
     "button": "Interact with the locals",
@@ -1511,12 +1520,8 @@
     "city_shields": "Shields in the city: Influence +{bonus}"
   },
   "level": {
-    "stats": "Hand limit {hand_limit} · Command tokens {command}",
     "gained": "Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token",
     "gained_even": "Level {level}: a Skill and an Advanced Action gained",
-    "hand_limit_keep": "Hand limit: {limit} (+{bonus} keep)",
-    "hand_limit_city": "Hand limit: {limit} (+{bonus} city)",
-    "next": "Level {level}: {reward}",
     "row": "Level {level} ({fame} Fame): {reward}",
     "track_title": "Hero progression",
     "current": "(current level)",
@@ -1738,6 +1743,9 @@
     "wound_mark": "· wounds unit",
     "wounds_itself": "The unit takes a Wound.",
     "header": "Units: {count}/{command}",
+    "tokens_line": "Level {level}: {command} Command token(s)",
+    "bonds_free": "Bonds of Loyalty: 1 slot, free (recruit for 5 less)",
+    "bonds_used": "Bonds of Loyalty: 1 slot, taken ({name})",
     "line": "{name} · level {level}",
     "ready": "Ready",
     "spent": "Spent",
@@ -2369,8 +2377,6 @@
     "keep_die": "Keep this die as it is",
     "no_dice": "Who Needs Magic: no Source die this turn",
     "interaction_influence": "Interaction Influence: {amount}",
-    "bonds_token": "Loyalty token: recruit for 5 less",
-    "bonds_token_used": "Loyalty token: {name}",
     "bonds_recruit": "Recruit under Loyalty: {name} ({cost})",
     "sideways": "Sideways: {value}",
     "with_leadership": "With Leadership: {effect}"

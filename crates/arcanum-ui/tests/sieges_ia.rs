@@ -679,7 +679,7 @@ fn panels_show_ai_side_during_its_turn() {
     assert!(screen.hand.is_empty(), "aucune carte de Léa à l'écran");
     assert_eq!(
         screen.hand_title,
-        format!("Main de Ordinateur 2 : {} carte(s)", ai.hand_size)
+        format!("Main de Ordinateur 2 : {}/5", ai.hand_size)
     );
     assert_eq!(
         screen

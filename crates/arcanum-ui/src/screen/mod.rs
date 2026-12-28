@@ -163,10 +163,10 @@ pub struct GameScreen {
     pub inventory: InventoryLine,
     /// Points de mouvement et d'influence du tour (spec 013), en icônes, puis le Soin (spec 071, C3).
     pub points: IconLine,
-    /// Armure en icône, puis « Limite de main 5 · Jetons de commandement 2 » (spec 035 ; spec 071, C5).
+    /// L'armure du héros, en icône (spec 071, C5).
     pub level_stats: IconLine,
-    /// « Réputation : +2 · bonus d'interaction +1 », ou « Réputation : X · … » (spec 040).
-    pub reputation: String,
+    /// « +1 (réputation +2) » après l'Influence, ou « (réputation X) » (spec 040, issue #421).
+    pub reputation: ReputationNote,
     /// « Influence d'interaction : 2 », à côté de l'Influence (Fortune clinquante, spec 058, C18).
     pub interaction_influence: Option<String>,
     /// « Boucliers dans la cité : Influence +3 », sous la réputation, pendant l'interaction dans une
@@ -240,12 +240,13 @@ pub struct GameScreen {
     /// « Assaut repoussé : retour sur la case de départ », après une retraite, jusqu'à la fin du
     /// tour (spec 043, C40).
     pub withdrawal: Option<String>,
-    /// « Limite de main : 6 (+1 forteresse) », près d'une forteresse possédée (spec 043, C44), ou
-    /// « Limite de main : 7 (+2 cité) » près d'une cité conquise (spec 062, C41).
-    pub keep_hand_limit: Option<String>,
     /// « Niveau 3 à la fin du tour », quand une ligne de la piste de gloire est franchie (spec 035).
     pub fame_pending: Option<String>,
+    /// « Main : 5/5 » : les cartes en main sur la limite du niveau, bonus de forteresse ou de cité
+    /// compris (issue #421).
     pub hand_title: String,
+    /// Issue #421 : le calcul de la limite de main, en infobulle du titre ; vide sans limite.
+    pub hand_tooltip: String,
     pub hand: Vec<HandCard>,
     /// Présent quand la main est vide.
     pub hand_empty: Option<String>,
@@ -775,6 +776,7 @@ pub fn game_screen(
     let choice = open_choice(view, legal_actions, mode);
     let card_choice =
         |kind| card_choice_window(choice.as_ref(), kind, legal_actions, mode, catalog);
+    let (hand_title, hand_tooltip) = level::hand_title(view, view.hand.len(), catalog);
     let mut screen = GameScreen {
         hand_over: None,
         title: catalog.text("app.title"),
@@ -808,7 +810,7 @@ pub fn game_screen(
             ],
             text: healing_points(view, catalog).unwrap_or_default(),
         },
-        reputation: reputation_line(view, catalog),
+        reputation: reputation_note(view, catalog),
         city_shields: city_shields_line(view, catalog),
         interaction_influence: (view.interaction_influence > 0).then(|| {
             catalog.format(
@@ -857,12 +859,12 @@ pub fn game_screen(
         unit_reward: card_choice(ChoiceKind::Unit),
         gain_choice: card_choice(ChoiceKind::Gain),
         withdrawal: withdrawal(view, catalog),
-        keep_hand_limit: keep_hand_limit(view, catalog),
         level_stats: level_stats(view, catalog),
         fame_pending: view
             .pending_level
             .map(|level| catalog.format("fame.pending", &[("level", &level.to_string())])),
-        hand_title: catalog.text("hand.title"),
+        hand_title,
+        hand_tooltip,
         hand_empty: hand.is_empty().then(|| catalog.text("hand.empty")),
         hand,
         sideways_title: catalog.text("play.sideways"),

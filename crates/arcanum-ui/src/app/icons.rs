@@ -10,7 +10,8 @@ use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 
 use crate::{
     CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, Icon, IconButton, IconLine,
-    IconValue, ImageId, ImagePaint, InventoryLine, TokenLine, ValuePiece, crystal_image,
+    IconValue, ImageId, ImagePaint, InventoryLine, ReputationNote, TokenLine, ValuePiece,
+    crystal_image,
 };
 use arcanum_core::ManaColor;
 
@@ -271,6 +272,29 @@ impl IterArcanumApp {
             if !line.text.is_empty() {
                 let text = egui::RichText::new(&line.text);
                 ui.add(egui::Label::new(if strong { text.strong() } else { text }).wrap());
+            }
+        });
+    }
+
+    /// Les points du tour : après l'Influence, le bonus d'interaction et la réputation (issue
+    /// #421), puis le Soin.
+    pub(super) fn points_line(
+        &mut self,
+        ui: &mut egui::Ui,
+        line: &IconLine,
+        note: &ReputationNote,
+    ) {
+        ui.horizontal_wrapped(|ui| {
+            for value in &line.icons {
+                self.icon_value(ui, value, true);
+            }
+            let response = ui.label(&note.text);
+            if let Some(tooltip) = &note.tooltip {
+                response.on_hover_text(tooltip);
+            }
+            if !line.text.is_empty() {
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).wrap());
             }
         });
     }

@@ -933,3 +933,16 @@ fn offers_window_leaves_room_for_the_disband() {
     assert_eq!(session.view().units[0].card, offered);
     assert!(session.offers_window(&catalog).is_some());
 }
+
+// Issue #421 : Méditation ne change pas la limite du titre « Main », l'infobulle la signale pour la
+// prochaine pioche.
+#[test]
+fn hand_tooltip_announces_meditation_draw() {
+    let state = meditating(false);
+    let screen = screen_in(&state, &ScreenMode::Normal, &french());
+    assert_eq!(screen.hand_title, format!("Main : {}/5", screen.hand.len()));
+    assert_eq!(
+        screen.hand_tooltip,
+        "Limite de main : 5\nNiveau 1 : 5\nProchaine pioche : +2 (Méditation)"
+    );
+}

@@ -341,7 +341,7 @@ pub(in crate::engine) fn turn_end_rewards(
     let kept = p.hand.len() - discard.len();
     let limit = usize::from(level_token(reached).hand_limit)
         + state.hand_bonus(player)
-        + draw_bonus(p)
+        + p.draw_bonus()
         + planning_bonus(p, kept);
     let count = limit.saturating_sub(kept);
     // Spec 041 : la récompense artefact, après le bénéfice de la case et avant le
@@ -464,7 +464,7 @@ pub(in crate::engine) fn level_choices_next(state: &GameState, player: PlayerId)
 /// La limite de main d'une pioche : celle du niveau, plus le bonus des forteresses possédées
 /// (spec 043) ou d'une cité conquise (spec 062).
 pub(in crate::engine) fn draw_limit(state: &GameState, player: PlayerId, p: &PlayerState) -> usize {
-    usize::from(p.level_token().hand_limit) + state.hand_bonus(player) + draw_bonus(p)
+    usize::from(p.level_token().hand_limit) + state.hand_bonus(player) + p.draw_bonus()
 }
 
 /// La limite de la pioche de fin de tour, la main gardée étant la main actuelle : celle de
@@ -485,18 +485,6 @@ fn planning_bonus(p: &PlayerState, kept: usize) -> usize {
         .as_ref()
         .is_some_and(|tactic| tactic.tactic == Tactic::Planning);
     usize::from(planning && kept >= 2)
-}
-
-/// Spec 057 : les cartes en plus de Méditation pour la prochaine pioche, cumulées (Compendium,
-/// *Meditation* O3).
-pub(super) fn draw_bonus(p: &PlayerState) -> usize {
-    p.modifiers
-        .iter()
-        .map(|modifier| match modifier.kind {
-            ModifierKind::DrawBonus(bonus) => usize::from(bonus),
-            _ => 0,
-        })
-        .sum()
 }
 
 /// Spec 057 (carte ; Compendium, *Time Bending* S7) : avec Distorsion temporelle en cours, les
@@ -630,7 +618,7 @@ pub(in crate::engine) fn turn_end_draw(
         .map(|&card| Event::CardDrawn { player, card })
         .collect();
     // Spec 057 : les cartes en plus de Méditation servent à la première pioche qui tire.
-    if !events.is_empty() && state.player(player).is_some_and(|p| draw_bonus(p) > 0) {
+    if !events.is_empty() && state.player(player).is_some_and(|p| p.draw_bonus() > 0) {
         events.push(Event::DrawBonusUsed { player });
     }
     // Spec 060 (Q5 ; MKUE p. 11, 7.d, note) : le deck épuisé avant la limite, la pioche s'arrête

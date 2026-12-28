@@ -10,6 +10,8 @@
   Compendium, *End of Turn* S6, S7, *Miscellaneous* S8 (9)
 - Crates touchées : arcanum-core (règles, contenu), arcanum-ui, arcanum-persistance (une partie préparée), `assets/i18n/` (fr.json et en.json)
 
+> **Modifiée par l'issue #421** (2026-12-28). C15 : `level.stats` disparaît ; la limite de main est au titre « Main : 5/5 » du panneau du bas, les jetons de commandement au titre « Unités », chacun avec son calcul en infobulle.
+
 ## Objectif
 
 La gloire gagnée en combat fait maintenant **changer de niveau** le héros, à la fin du tour où elle franchit une ligne de la piste de

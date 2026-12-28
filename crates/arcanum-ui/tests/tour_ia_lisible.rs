@@ -645,6 +645,13 @@ fn pause_merges_with_hand_over() {
                 assert_eq!(hand_over.title, format!("{name}, à vous de jouer"));
                 assert_eq!(hand_over.reveal.label, "Voir ma main");
                 assert_eq!(screen.ai_pause, None, "pas de « Suivant »");
+                // Issue #421 : les panneaux montrent l'ordinateur, sa main reste comptée.
+                assert!(
+                    screen.hand_title.starts_with("Main de Ordinateur 3 : "),
+                    "{}",
+                    screen.hand_title
+                );
+                assert!(!screen.hand_tooltip.is_empty());
                 session.command(Command::RevealHand);
                 assert_eq!(session.ai_pause(), None);
                 assert_eq!(session.shown_player(), hand_over.player);
