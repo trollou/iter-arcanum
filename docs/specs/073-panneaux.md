@@ -143,6 +143,11 @@ ouvre le choix de la capacité (`ScreenMode::ChoosingUnitAbility`, spec 042) dé
 encore codée garde son bouton texte grisé et son infobulle « pas encore disponible ». En mode choix de l'unité à renvoyer,
 le bouton « Renvoyer » remplace les boutons d'effet.
 
+Ce que coûte une option se voit (issue #417) : une option qui demande un mana en plus (Mages d'Altem) porte la pastille de
+ce mana, deux pastilles pour deux manas, et son infobulle dit « Mana à payer : … » ; une capacité qui blesse l'unité
+(Guerriers d'Utem) porte la marque « · unité blessée » et son infobulle « L'unité reçoit une Blessure. ». Après le nom,
+un « i » ouvre la fiche de l'unité, la même qu'à recruter (spec 050) ; il se ferme comme celui d'une carte.
+
 ### Panneau de droite
 
 De haut en bas :

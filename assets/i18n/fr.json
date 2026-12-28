@@ -1729,6 +1729,9 @@
     "regular": "Régulière"
   },
   "units": {
+    "extra_mana": "Mana à payer : {colors}",
+    "wound_mark": "· unité blessée",
+    "wounds_itself": "L'unité reçoit une Blessure.",
     "header": "Unités : {count}/{command}",
     "line": "{name} · niveau {level}",
     "ready": "Disponible",

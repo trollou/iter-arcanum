@@ -11,6 +11,7 @@ use super::icons::{icon_size, icon_tooltip, marked_label};
 use super::widgets::{
     mana_color, reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button,
 };
+use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
     CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
@@ -614,16 +615,7 @@ impl IterArcanumApp {
     /// au-dessus du bouton ; une seule ouverte à la fois, fermée par un clic ailleurs, Échap ou un
     /// second clic.
     fn info_button(&mut self, ui: &mut egui::Ui, card: &HandCard, info: &CardInfo) {
-        let tooltip = self.catalog.text(Icon::Info.name_key());
-        let widget = match self.icon_texture(ui, Icon::Info.image(), INFO_ICON) {
-            Some(texture) => egui::Button::image(egui::Image::from_texture(SizedTexture::new(
-                texture,
-                Vec2::splat(INFO_ICON),
-            )))
-            .frame(false),
-            None => egui::Button::new(tooltip.as_str()),
-        };
-        let response = ui.add(widget).on_hover_text(&tooltip);
+        let response = self.info_icon(ui);
         // Un identifiant par carte, pas par widget : la fenêtre reste ouverte quand la carte
         // agrandie au survol retombe dans la rangée (spec 073, C12 bis).
         egui::Popup::from_toggle_button_response(&response)
@@ -638,6 +630,31 @@ impl IterArcanumApp {
                 ui.strong(&info.strong_title);
                 marked_label(ui, &info.strong, egui::RichText::new, &self.catalog);
             });
+    }
+
+    /// Le « i » d'une unité possédée et sa fiche, la même qu'à recruter (issue #417).
+    fn unit_info_button(&mut self, ui: &mut egui::Ui, line: &UnitLine) {
+        let response = self.info_icon(ui);
+        let thumbnails = self.thumbnails(ui.ctx(), [line.illustration]);
+        egui::Popup::from_toggle_button_response(&response)
+            .id(Id::unique(("unit_info", line.card)))
+            .align(egui::RectAlign::TOP_START)
+            .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
+            .show(|ui| lone_card(ui, &line.info, &thumbnails, &self.catalog));
+    }
+
+    /// Le bouton « i », son nom en infobulle.
+    fn info_icon(&mut self, ui: &mut egui::Ui) -> egui::Response {
+        let tooltip = self.catalog.text(Icon::Info.name_key());
+        let widget = match self.icon_texture(ui, Icon::Info.image(), INFO_ICON) {
+            Some(texture) => egui::Button::image(egui::Image::from_texture(SizedTexture::new(
+                texture,
+                Vec2::splat(INFO_ICON),
+            )))
+            .frame(false),
+            None => egui::Button::new(tooltip.as_str()),
+        };
+        ui.add(widget).on_hover_text(&tooltip)
     }
 
     /// Une unité posée (spec 073, « Unité ») : en-tête, bande d'illustration (spec 077), armure et
@@ -664,7 +681,14 @@ impl IterArcanumApp {
                 clicked = toggle_button(ui, toggle).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).truncate());
+                // Le « i » juste après le nom, qui se tronque avant lui, comme sur une carte.
+                let reserved =
+                    INFO_ICON + 2.0 * ui.spacing().button_padding.x + ui.spacing().item_spacing.x;
+                ui.scope(|ui| {
+                    ui.set_max_width((ui.available_width() - reserved).max(0.0));
+                    ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).truncate());
+                });
+                self.unit_info_button(ui, line);
             });
         });
         if let Some(texture) = self.illustration_texture(ui.ctx(), line.illustration) {
@@ -871,9 +895,12 @@ impl IterArcanumApp {
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = EFFECT_GAP;
             ui.spacing_mut().button_padding = Vec2::new(EFFECT_PADDING, 1.0);
-            // Spec #11 : le mana en plus, « pastille : effet ».
+            // Spec #11 : le mana en plus, « pastille : effet » ; deux pastilles pour deux manas.
             if let Some(color) = button.color {
                 mana_swatch(ui, color);
+                if let Some(second) = button.second_color {
+                    mana_swatch(ui, second);
+                }
                 ui.label(":");
             }
             let image = |texture| {
@@ -1267,7 +1294,10 @@ fn effect_button_width(
         2.0 * EFFECT_GAP + text_width(ui, &condition.text, egui::TextStyle::Body) + EFFECT_ICON
     });
     let swatch = if button.color.is_some() {
-        icon_size(ui) * 0.6 + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP
+        let second = button
+            .second_color
+            .map_or(0.0, |_| icon_size(ui) * 0.6 + EFFECT_GAP);
+        icon_size(ui) * 0.6 + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP + second
     } else {
         0.0
     };

@@ -1729,6 +1729,9 @@
     "regular": "Regular"
   },
   "units": {
+    "extra_mana": "Mana to pay: {colors}",
+    "wound_mark": "· wounds unit",
+    "wounds_itself": "The unit takes a Wound.",
     "header": "Units: {count}/{command}",
     "line": "{name} · level {level}",
     "ready": "Ready",
