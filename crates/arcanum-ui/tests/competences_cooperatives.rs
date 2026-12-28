@@ -7,10 +7,10 @@ mod arene;
 mod cooperatif;
 
 use arcanum_core::{
-    Action, Event, GameState, PlayerId, Scenario, Skill, apply, legal_actions, view,
+    Event, GameState, PlayerId, Skill, apply, legal_actions, view,
 };
 use arcanum_i18n::Catalog;
-use arcanum_ui::{Command, GameScreen, ScreenMode, ScreenPhase, game_screen};
+use arcanum_ui::{Command, EffectFace, GameScreen, ScreenMode, ScreenPhase, game_screen};
 
 use arene::wound;
 use cooperatif::*;
@@ -66,6 +66,25 @@ fn sam_with_two_skills() -> GameState {
     with_wounds(state, SAM, &[1, 2])
 }
 
+const COOPERATIVE: [Skill; 4] = [
+    Skill::RitualOfPain,
+    Skill::SourceOpening,
+    Skill::CalmingTheWeather,
+    Skill::ManaOverload,
+];
+
+fn coop_text(skill: Skill) -> String {
+    french().text(&skill.text_key().replace(".text", ".coop_text"))
+}
+
+fn coop_tooltip(skill: Skill) -> String {
+    format!(
+        "{}\n{}",
+        french().text(&skill.label_key()),
+        coop_text(skill)
+    )
+}
+
 // C16 — Sam voit « Rituel de guérison de Léa » et « Embrasure de la Source de Max », chacune
 // avec son bouton d'avantage, qui ouvre le choix de la carte ou du dé.
 #[test]
@@ -88,7 +107,9 @@ fn ally_center_skill_buttons() {
         "Avantage d'Embrasure de la Source",
     ]) {
         let button = line.advantage.as_ref().expect("le bouton");
-        assert_eq!(button.tooltip, label);
+        // Issue #418 (test modifié : l'infobulle répétait `label`) : elle dit l'effet.
+        assert_eq!(button.face, EffectFace::Text(label.into()));
+        assert_eq!(button.tooltip, coop_tooltip(line.skill));
         assert!(matches!(
             button.command,
             Some(Command::ChooseSkillTarget(choice)) if choice.skill == line.skill
@@ -167,5 +188,50 @@ fn owner_sees_skill_waiting_for_ally() {
     );
 }
 
-#[allow(dead_code)]
-fn unused(_: Scenario, _: Action) {}
+// Issue #418 — En coopération, le texte d'une coopérative dit ce que l'allié obtient, à la place
+// du « à votre tour suivant » du solo ; Surcharge de mana comprise, sans bouton.
+#[test]
+fn cooperative_tooltips_tell_the_ally_effect() {
+    for skill in COOPERATIVE {
+        let state = centered(three_at_lea(), LEA, skill);
+        let owner = screen_in(&state, LEA, &ScreenMode::Normal)
+            .skills
+            .expect("la section");
+        assert_eq!(owner.skills[0].tooltip, coop_tooltip(skill), "{skill:?}");
+        let ally = screen_in(&state, SAM, &ScreenMode::Normal)
+            .skills
+            .expect("la section")
+            .offered
+            .expect("l'offre");
+        assert_eq!(ally.lines[0].tooltip, coop_tooltip(skill), "{skill:?}");
+        let text = coop_text(skill);
+        assert!(text.contains("allié"), "{text}");
+        assert!(!text.contains("À votre tour suivant"), "{text}");
+    }
+    // Spec #267, D3 : le cristal va au propriétaire, pas à l'allié qui prend le dé.
+    let source = coop_text(Skill::SourceOpening);
+    assert!(
+        source.contains("son propriétaire gagne un cristal"),
+        "{source}"
+    );
+}
+
+// Issue #418 — La fenêtre du niveau pair donne le même texte.
+#[test]
+fn level_window_tells_the_ally_effect() {
+    let state = apply(
+        three_at_lea(),
+        &Event::SkillsRevealed {
+            player: LEA,
+            skills: vec![Skill::SourceOpening, Skill::DarkPaths],
+        },
+    );
+    let window = screen_in(&state, LEA, &ScreenMode::Normal)
+        .level_choice
+        .expect("la fenêtre du niveau pair");
+    assert_eq!(window.revealed[0].text, coop_text(Skill::SourceOpening));
+    assert_eq!(
+        window.revealed[1].text,
+        french().text(&Skill::DarkPaths.text_key())
+    );
+}
