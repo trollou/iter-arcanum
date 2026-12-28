@@ -325,6 +325,8 @@ Nouvelles clés (fr ; en à l'avenant). Le signe « − » est déjà affiché p
   réutilisent `terrain.*` (valeurs relues à l'écriture des libellés, issue privée 127).
 - `combat.move_as_attack` : « Mouvement en Attaque ({move} restant) » ; `combat.move_as_ranged` : « 2 Mouvement en Attaque à
   distance ({move} restant) » ; `combat.influence_as_block` : « Influence en Parade ({influence} restante) ».
+- `combat.choose_targets_first` : « Choisissez d'abord les cibles » ; `combat.choose_block_first` : « Choisissez d'abord l'attaque
+  à parer » (issue #419).
 - `end_turn.forced_withdrawal` : « Retraite forcée : {count} case(s), {count} Blessure(s) en main » ;
   `end_turn.steady_tempo` : « Garder Temporisation sous le deck » ; `end_turn.steady_tempo_strong` : « Garder Temporisation sur le
   deck ».
