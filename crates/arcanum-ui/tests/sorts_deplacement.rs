@@ -1066,6 +1066,9 @@ fn the_session_picks_the_offered_mages_tokens() {
     };
     session.command(blue(&session));
     assert_eq!(shown(&session).expect("les couleurs").chosen, Some(BLUE));
+    // Seul Échap repose le jeton.
+    session.shortcut(Shortcut::Save);
+    assert_eq!(shown(&session).expect("les couleurs").chosen, Some(BLUE));
     session.shortcut(Shortcut::Cancel);
     assert_eq!(shown(&session).expect("les couleurs").chosen, None);
     session.shortcut(Shortcut::Cancel);
