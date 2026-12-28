@@ -41,8 +41,13 @@ pub(super) fn value_in_card(ui: &mut egui::Ui, icons: &CardIcons, value: &IconVa
         ui.spacing_mut().item_spacing.x = 2.0;
         match icons.get(value.icon.image()) {
             Some(texture) => {
+                // L'icône avant sa valeur, aussi dans l'en-tête, rempli de droite à gauche.
+                let reversed = ui.layout().prefer_right_to_left();
+                if reversed && !value.value.is_empty() {
+                    ui.label(&value.value);
+                }
                 icon_tooltip(image(ui, texture), value);
-                if !value.value.is_empty() {
+                if !reversed && !value.value.is_empty() {
                     ui.label(&value.value);
                 }
             }
@@ -57,7 +62,12 @@ pub(super) fn value_in_card(ui: &mut egui::Ui, icons: &CardIcons, value: &IconVa
 fn named_image(ui: &mut egui::Ui, icons: &CardIcons, art: ImageId, name: &str) {
     match icons.get(art) {
         Some(texture) => {
-            image(ui, texture).on_hover_text(name);
+            // Les images de sites sont fines : un peu plus grandes que les icônes.
+            let size = Vec2::splat(icon_size(ui) * 1.4);
+            ui.add(
+                egui::Image::from_texture(SizedTexture::new(texture, size)).sense(Sense::hover()),
+            )
+            .on_hover_text(name);
         }
         None => {
             ui.small(name);
@@ -133,9 +143,14 @@ fn chip_face(ui: &mut egui::Ui, chip: &UnitChip, icons: &CardIcons, catalog: &Ca
         UnitChip::Effect { face, condition } => {
             match face {
                 EffectFace::Icon(value) => value_in_card(ui, icons, value),
-                EffectFace::Crystal { color, label } => {
-                    named_image(ui, icons, crystal_image(*color), label);
-                }
+                EffectFace::Crystal { color, label } => match icons.get(crystal_image(*color)) {
+                    Some(texture) => {
+                        image(ui, texture).on_hover_text(label);
+                    }
+                    None => {
+                        ui.label(label);
+                    }
+                },
                 EffectFace::Text(text) => marked_label(ui, text, egui::RichText::new, catalog),
             }
             if let Some(condition) = condition {
