@@ -248,7 +248,7 @@ Mesurés le 2026-12-29, sur le code relu, contre le `main` de départ. Exécutio
 | A3, parties avec une cité prise | Difficile 4 %, puis 4 % (+1 ± 1 point) ; Expert 4 %, puis 8 % (+4 ± 2) ; aucune victoire | Atteint |
 | A4, 22 séries de vingt parties | Écart nul partout | Atteint |
 | A5, 99e centile de l'attente d'un tour | Difficile 4,68 s, puis 4,47 s (40 parties) ; Expert en duel, moyenne des deux places, 9,6 s, puis 10,4 s (8 parties) ; Expert seul 9,67 s, puis 12,17 s (64 parties) : +26 % | Tenu, sauf **Expert seul, manqué** |
-| A6, Expert seul, 64 mêmes parties | +1,7 ± 0,3 combat engagé, +1,4 ± 0,3 gagné, +2,8 ± 0,4 tours, +0,3 ± 0,1 cité découverte, autant d'unités ; trois parties relues (dont une perdue de 26 points sur l'ancienne) : pas de défaut du moteur exploité | Fait en partie : cartes, tuiles et Blessures non comptées |
+| A6, Expert seul, 64 mêmes parties | +1,7 ± 0,3 combat engagé, +1,4 ± 0,3 gagné, +2,8 ± 0,4 tours, +0,3 ± 0,1 cité découverte, +0,5 ± 0,2 tuile posée, +0,7 ± 0,2 Bouclier, +0,3 ± 0,1 artefact ; autant d'unités, d'actions avancées, de sorts et de Blessures. Trois parties relues (dont une 26 points sous l'ancienne) : pas de défaut du moteur exploité | Fait |
 | A7 | Prévu une fois A1 atteint | Sans objet |
 | A8, A9 | En cours | |
 
