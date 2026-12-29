@@ -1,6 +1,6 @@
 # #273 — Proposer un assaut coopératif de loin
 
-- Statut : validée (Mathieu, 2026-12-27)
+- Statut : validée (Mathieu, 2026-12-27) ; C23 ajouté en codant (2026-12-29), à accepter par Mathieu avec la PR #405
 - Issue : #273 (milestone v0.7.0)
 - Dépend de : spec #197 (assaut coopératif : tout le déroulé), 057 (Voyage souterrain, Distorsion spatiale), 062 (assaut d'une cité par Attaque souterraine), 058 (Vol)
 - Livret : MKUE p. 13, *Cooperative City Assault*, 2.c et 6.c

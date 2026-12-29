@@ -369,3 +369,18 @@ fn cooperative_share_suffers_turn_effects() {
     let state = events.iter().fold(state, apply);
     assert_eq!(state.combat(SAM).expect("combat").wounds_to_hand, 1);
 }
+
+// L3 (spec #273) — Dans une Conquête, l'option ouvre aussi la proposition de loin.
+#[test]
+fn competitive_option_allows_a_remote_proposal() {
+    let bent = |scenario: Scenario| {
+        let state = placed(&conquest(scenario, 2, 3), LEA, REMOTE_VILLAGE);
+        let state = holding(state, LEA, &[spell(arcanum_core::Spell::SpaceBending)]);
+        let state = with_crystal(state, LEA, BasicColor::Blue);
+        assert!(proposals(&state, LEA).is_empty());
+        bend_space(&state)
+    };
+    let with = bent(Scenario::blitz_conquest().with_cooperative_assault());
+    assert_eq!(proposals(&with, LEA).len(), 2);
+    assert!(proposals(&bent(Scenario::blitz_conquest()), LEA).is_empty());
+}

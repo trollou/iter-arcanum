@@ -764,6 +764,24 @@ fn green_city_is_not_a_swamp() {
     assert!(destinations(&state, underground, false).contains(&behind));
 }
 
+// C3 (spec #273) — spec 057, Voyage souterrain : un marais ordinaire, ici un village, n'est pas franchissable.
+#[test]
+fn ordinary_swamp_stays_out_of_underground_travel() {
+    let underground = spell(UndergroundTravel);
+    let state = City {
+        tile: arcanum_core::TileId::Core(5),
+        hand: vec![underground],
+        ..City::default()
+    }
+    .events()
+    .iter()
+    .fold(GameState::default(), apply);
+    let village = Hex::new(5, -6);
+    let space = state.map().space(village).expect("case posée");
+    assert_eq!(space.terrain, arcanum_core::Terrain::Swamp);
+    assert!(!destinations(&state, underground, false).contains(&village));
+}
+
 // --- Ailes du vent et Ailes de la nuit ---
 
 fn distance(a: Hex, b: Hex) -> i32 {
