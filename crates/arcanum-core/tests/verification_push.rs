@@ -93,7 +93,11 @@ impl Depot {
     }
 
     fn activer(&self) {
-        assert!(self.lancer("bash", &["scripts/activer-hooks.sh"]).status.success());
+        assert!(
+            self.lancer("bash", &["scripts/activer-hooks.sh"])
+                .status
+                .success()
+        );
     }
 
     fn pousser(&self) -> bool {
@@ -103,7 +107,9 @@ impl Depot {
     }
 
     fn verifier(&self) -> bool {
-        self.lancer("bash", &["scripts/verifier.sh"]).status.success()
+        self.lancer("bash", &["scripts/verifier.sh"])
+            .status
+            .success()
     }
 
     fn casser(&self, casse: bool) {
