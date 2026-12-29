@@ -385,15 +385,15 @@ impl Judge {
         Judge::from_ron(&text)
     }
 
-    /// Le juge en RON, une grandeur par ligne.
+    /// Le juge en RON, une grandeur par ligne, arrondi à cinq décimales.
     pub fn to_ron(&self) -> String {
         let names = self.predicts.names().into_iter();
         let features: String = names
             .zip(&self.weights)
-            .map(|(name, (a, b))| format!("        (\"{name}\", {a:?}, {b:?}),\n"))
+            .map(|(name, (a, b))| format!("        (\"{name}\", {a:.5}, {b:.5}),\n"))
             .collect();
         format!(
-            "(\n    predicts: {:?},\n    constant: {:?},\n    features: [\n{features}    ],\n)\n",
+            "(\n    predicts: {:?},\n    constant: {:.5},\n    features: [\n{features}    ],\n)\n",
             self.predicts, self.constant
         )
     }

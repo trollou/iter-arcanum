@@ -1,0 +1,12 @@
+// Spec #426 : ce dont apprend le juge de solitaire (`train --plan`) ; docs/ci.md, « Entraîner le juge ». Parties d'un lot,
+// pour chacune des huit machines du workflow « Mesures ».
+(
+    predicts: Score,
+    scenario: SoloConquest,
+    generations: [
+        // Des parties variées, sans juge.
+        (players: [(level: Normal, params: Some("normal-reduit.ron"))], games: 60, weight: 1.0),
+        // Des parties du joueur qui a le premier juge, appris de la première génération seule.
+        (players: [(level: Hard, params: Some("difficile-allege.ron"), judge: Some("solitaire-1.ron"))], games: 20, weight: 10.0),
+    ],
+)

@@ -12,6 +12,10 @@ const MAX_GAMES: u64 = 1_000_000;
 /// quoi elle confirmerait un réglage sur ses propres parties.
 pub const TUNING_SEEDS: u64 = 1_000_000_000;
 
+/// Spec #426 : à partir de là, celles de l'entraînement du juge (`train`) ; `tune` n'y arriverait qu'avec `--seed`
+/// 99900.
+pub const TRAINING_SEEDS: u64 = 1_000_000_000_000;
+
 /// Une ligne du fichier : une série nommée, et la durée d'une de ses parties (pour équilibrer les lots).
 #[derive(Clone, Debug)]
 pub struct Series {
