@@ -9,14 +9,14 @@ mod cooperatif;
 mod support;
 
 use arcanum_core::{
-    Action, GameState, Hex, PlayerId, Scenario, UndoStatus, free_positions_touching, legal_actions,
-    view,
+    Action, BasicColor, GameState, Hex, PlayerId, Scenario, UndoStatus, free_positions_touching,
+    legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BoardCamera, BoardScreen, CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode,
-    ScreenPhase, board_screen, combat_screen, cooperative_hand_over, game_screen, hex_center,
-    proposing_cooperative_assault, repository_assets_dir, token_names,
+    ScreenPhase, board_screen, combat_screen, cooperative_entry_city, cooperative_hand_over,
+    game_screen, hex_center, proposing_cooperative_assault, repository_assets_dir, token_names,
 };
 
 use eframe::egui::{Pos2, Rect, pos2, vec2};
@@ -538,4 +538,49 @@ fn remote_initiator_sees_no_movement_cost() {
     let screen = board(&state, LEA, elsewhere);
     assert!(!says_cost(&screen));
     assert!(screen.route.is_empty());
+}
+
+// Issue #450 — Distorsion spatiale met la cité à un pas (spec #273, C6) : on y entre en marchant,
+// son coût et son trajet restent.
+#[test]
+fn space_bending_keeps_the_city_cost() {
+    let state = holding(
+        with_crystal(
+            placed(&two_by_night(), LEA, REMOTE_VILLAGE),
+            LEA,
+            BasicColor::Blue,
+        ),
+        LEA,
+        &[spell(arcanum_core::Spell::SpaceBending)],
+    );
+    let state = act(&bend_space(&state), propose(&[(LEA, 2), (SAM, 1)]));
+    let state = move_points(&act(&state, ACCEPT), 3);
+    let screen = board(&state, LEA, CITY);
+    assert!(says_cost(&screen));
+    assert_eq!(screen.route.len(), 2);
+}
+
+// Issue #450 — une autre cible d'assaut, interdite elle aussi, ne l'annonce plus.
+#[test]
+fn entry_awaited_hides_the_other_assault_warning() {
+    let state = two_cities();
+    let assault = french().text("board.hover.assault");
+    let proposal = proposals(&state, LEA)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ProposeCooperativeAssault { city, .. } if *city == CITY)
+        })
+        .expect("assaut de la cité voisine");
+    let state = act(&state, proposal);
+    let state = act(&state, ACCEPT);
+    let screen = board(&state, picker(&state), OTHER_CITY);
+    assert!(!screen.hover_lines.contains(&assault));
+}
+
+// Issue #450 — l'invité qui attend son tour d'assaut garde un plateau ordinaire.
+#[test]
+fn only_the_current_participant_is_restricted() {
+    let state = accepted_two();
+    assert_eq!(cooperative_entry_city(&view(&state, LEA)), Some(CITY));
+    assert_eq!(cooperative_entry_city(&view(&state, SAM)), None);
 }
