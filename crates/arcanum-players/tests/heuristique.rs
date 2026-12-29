@@ -3360,3 +3360,42 @@ fn frontier_in_combat_costs_more() {
         "{gap} {notes}"
     );
 }
+
+// --- Proposer de loin (spec #273) ---
+
+/// Les propositions légales sont toutes écartées du choix de Léa.
+fn sets_proposals_aside(state: &GameState) -> bool {
+    let (ruling, legal) = ruling(state, |v| v.hand = rages(5));
+    let mut proposals = (0..legal.len())
+        .filter(|&i| matches!(legal[i], Action::ProposeCooperativeAssault { .. }))
+        .peekable();
+    assert!(proposals.peek().is_some());
+    matches!(&ruling, Ruling::Plan { forbidden } if proposals.all(|i| forbidden.contains(&i)))
+}
+
+// C17 (spec #273, D3) — Léa gagnerait sa part, mais ne propose pas de loin ; à côté de la cité, si.
+#[test]
+fn computer_does_not_propose_from_afar() {
+    use cooperatif::*;
+    let state = veteran(remote(), LEA);
+    assert!(sets_proposals_aside(&state));
+    let near = placed(&state, LEA, NEAR_CITY);
+    assert!(!sets_proposals_aside(&near));
+    // Distorsion spatiale lancée, la cité à deux cases est jugée comme voisine.
+    let bending = spell(arcanum_core::Spell::SpaceBending);
+    let state = with_crystal(holding(state, LEA, &[bending]), LEA, BasicColor::Blue);
+    assert!(!sets_proposals_aside(&bend_space(&state)));
+}
+
+// C18 (spec #273) — Invité de loin, Sam répond comme à la même proposition faite par une voisine.
+#[test]
+fn computer_answers_a_remote_invitation() {
+    use cooperatif::*;
+    let near = placed(&remote(), LEA, NEAR_CITY);
+    for start in [near, remote()] {
+        let invited = veteran(act(&start, propose(&[(LEA, 2), (SAM, 1)])), SAM);
+        let winning = |v: &mut PlayerView| v.hand = [rages(5), marches(1)].concat();
+        assert_eq!(ruled_action(&invited, winning), ACCEPT);
+        assert_eq!(ruled_action(&invited, |v| v.hand = marches(5)), REFUSE);
+    }
+}

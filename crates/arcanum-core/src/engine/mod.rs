@@ -63,7 +63,7 @@ pub use legal::{
     recruit_place, recruit_places, wings_of_night_cost,
 };
 pub(crate) use legal::{
-    after_forced_withdrawal, combinations, cooperative_assault_offer, cooperative_candidates,
+    after_forced_withdrawal, combinations, cooperative_assault_offers, cooperative_candidates,
     forced_withdrawal_path, holds_a_deed, must_announce_end_of_round, recruitable_units,
     skill_choice_cards, turn_action_taken, wings_of_night_castable,
 };

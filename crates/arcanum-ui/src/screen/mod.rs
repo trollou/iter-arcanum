@@ -475,7 +475,7 @@ pub fn game_screen(
         | ScreenMode::ChoosingLevelSkill(_)
         | ScreenMode::PickingTacticCards(_)
         | ScreenMode::PickingTacticDice(_)
-        | ScreenMode::ProposingCooperativeAssault(_) => (None, None, None),
+        | ScreenMode::ProposingCooperativeAssault { .. } => (None, None, None),
     };
     // Spec 025 : un choix de dés qui ne mène plus à aucune action légale est ignoré.
     let set_choice = match mode {

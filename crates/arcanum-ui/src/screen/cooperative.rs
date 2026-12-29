@@ -113,6 +113,8 @@ pub struct ProposalWindow {
     pub defenders: String,
     pub rows: Vec<ProposalRow>,
     pub total_hint: Option<String>,
+    /// Spec #273 (C19) : de loin, le sort qui fera entrer dans la cité.
+    pub by_spell: Option<String>,
     pub rules_hint: String,
     pub send: PurchaseButton,
     pub cancel: Button,
@@ -182,12 +184,12 @@ pub(super) fn cooperative_banner(
         .into_iter()
         .collect();
     let buttons: Vec<PurchaseButton> = view
-        .cooperative_assault_offer
-        .as_ref()
-        .map(|_| {
+        .cooperative_assault_offers
+        .first()
+        .map(|offer| {
             button(
                 catalog.text("cooperative.propose"),
-                Some(Command::OpenCooperativeProposal),
+                Some(Command::OpenCooperativeProposal(offer.city)),
                 None,
             )
         })
@@ -264,10 +266,13 @@ pub(super) fn proposal_window(
     mode: &ScreenMode,
     catalog: &Catalog,
 ) -> Option<ProposalWindow> {
-    let ScreenMode::ProposingCooperativeAssault(draft) = mode else {
+    let ScreenMode::ProposingCooperativeAssault { city, draft } = mode else {
         return None;
     };
-    let offer = view.cooperative_assault_offer.as_ref()?;
+    let offer = view
+        .cooperative_assault_offers
+        .iter()
+        .find(|offer| offer.city == *city)?;
     let (city, level) = city_name(view, offer.city, catalog);
     let players = std::iter::once(view.player).chain(offer.partners.iter().copied());
     let rows = players
@@ -323,6 +328,7 @@ pub(super) fn proposal_window(
         total_hint: send
             .is_none()
             .then(|| catalog.format("cooperative.total_hint", &[("count", &defenders)])),
+        by_spell: None,
         rules_hint: catalog.text("cooperative.rules_hint"),
         send: button(catalog.text("cooperative.send"), send, None),
         cancel: Button {

@@ -123,4 +123,7 @@ pub struct CooperativeAssaultOffer {
     pub defenders: u8,
     /// Les héros invitables, dans l'ordre du tour à partir du joueur.
     pub partners: Vec<PlayerId>,
+    /// Spec #273 (C1) : la cité est hors de portée d'un pas, le joueur y entrera avec Attaque
+    /// souterraine.
+    pub by_spell: bool,
 }

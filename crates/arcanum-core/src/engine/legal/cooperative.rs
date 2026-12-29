@@ -93,25 +93,30 @@ pub(crate) fn holds_a_deed(state: &GameState, player: PlayerId) -> bool {
         .any(|card| !card.card().is_wound())
 }
 
-/// Spec #197 (C2) : ce que `player` peut proposer, pour sa vue : la première cité.
+/// Spec #197 (C2), #273 : ce que `player` peut proposer, pour sa vue, cité par cité.
 /// `decision` : la décision en attente, déjà calculée par la vue.
-pub(crate) fn cooperative_assault_offer(
+pub(crate) fn cooperative_assault_offers(
     state: &GameState,
     player: PlayerId,
     decision: Option<PendingDecision>,
-) -> Option<CooperativeAssaultOffer> {
+) -> Vec<CooperativeAssaultOffer> {
     if decision.map(|decision| decision.player) != Some(player) {
-        return None;
+        return Vec::new();
     }
-    let first = proposable(state, player).into_iter().next()?;
-    let city = state.city(first.city)?;
-    Some(CooperativeAssaultOffer {
-        city: first.city,
-        color: city.color,
-        level: city.level,
-        defenders: u8::try_from(first.defenders).unwrap_or(u8::MAX),
-        partners: first.partners,
-    })
+    proposable(state, player)
+        .into_iter()
+        .filter_map(|proposable| {
+            let city = state.city(proposable.city)?;
+            Some(CooperativeAssaultOffer {
+                city: proposable.city,
+                color: city.color,
+                level: city.level,
+                defenders: u8::try_from(proposable.defenders).unwrap_or(u8::MAX),
+                partners: proposable.partners,
+                by_spell: false,
+            })
+        })
+        .collect()
 }
 
 /// Spec #197 (C1, MKUE p. 13, 3.a et 3.b) : chaque groupe d'invités, dans l'ordre du tour, et

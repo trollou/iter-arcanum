@@ -1809,6 +1809,51 @@ fn cooperative_accepted() -> (Vec<Event>, GameRngs) {
     (events, rngs)
 }
 
+/// Spec #273 : Coopération totale à 2, manche 2 (Nuit), Léa (Au crépuscule) puis Sam (Appel du mana), le
+/// fantôme Longue Nuit ; la cité bleue niveau 5 ; Sam voisin sur `COOP_SAM_HEX`, Léa au village, à
+/// deux cases, avec Voyage souterrain, un cristal vert et un jeton noir : au tour de Léa.
+fn cooperative_from_afar() -> (Vec<Event>, GameRngs) {
+    use arcanum_core::{DeedCard, Hero::*, ManaColor, Spell, Tactic, TimeOfDay};
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::full_cooperation(),
+        &["Léa", "Sam"],
+        &[Arythea, Tovak],
+    );
+    let hand = [
+        CardId::new(DeedCard::Spell(Spell::UndergroundTravel), 1),
+        card(March, 1),
+        card(Rage, 1),
+        card(Determination, 1),
+        card(Stamina, 1),
+    ];
+    with_hand(&mut events, LEA, &hand);
+    let hand = [
+        card(March, 1),
+        card(March, 2),
+        card(Rage, 1),
+        card(Determination, 1),
+        card(Stamina, 1),
+    ];
+    with_hand(&mut events, SAM, &hand);
+    shared_at_round(&mut events, 2, TimeOfDay::Night);
+    with_dummy_draw(&mut events, Tactic::LongNight);
+    cooperative_city(&mut events);
+    for (player, hex) in [(LEA, VILLAGE), (SAM, COOP_SAM_HEX)] {
+        events.push(Event::HeroFigurePlaced { player, hex });
+    }
+    events.push(Event::CrystalGained {
+        player: LEA,
+        color: BasicColor::Green,
+    });
+    events.push(Event::ManaTokenGained {
+        player: LEA,
+        color: ManaColor::Black,
+    });
+    shared_tactic(&mut events, &mut rngs, Tactic::ManaSearch);
+    shared_tactic(&mut events, &mut rngs, Tactic::FromTheDusk);
+    (events, rngs)
+}
+
 /// Spec #274 : Conquête éclair à 2 avec l'option, Léa (Arythea) et Sam (Tovak), Léa la première ;
 /// la cité de niveau 3 aux défenseurs Gris, Gris, Brun ; Léa et Sam voisins ; mains comme
 /// `cooperative_accepted` : au tour de Léa, avant toute proposition.
@@ -4672,10 +4717,9 @@ fn prepared() -> Vec<Prepared> {
             check: |runner| {
                 let state = runner.state();
                 assert_eq!(view(state, LEA).current_player, Some(MAX));
-                let offer = view(state, MAX)
-                    .cooperative_assault_offer
-                    .expect("l'offre de Max");
-                assert_eq!((offer.defenders, offer.partners), (3, vec![SAM, LEA]));
+                let offers = view(state, MAX).cooperative_assault_offers;
+                let offer = offers.first().expect("l'offre de Max");
+                assert_eq!((offer.defenders, &offer.partners[..]), (3, &[SAM, LEA][..]));
             },
         },
         Prepared {
@@ -4687,15 +4731,29 @@ fn prepared() -> Vec<Prepared> {
             check: |runner| {
                 let state = runner.state();
                 assert_eq!(view(state, LEA).current_player, Some(LEA));
-                let offer = view(state, LEA)
-                    .cooperative_assault_offer
-                    .expect("l'offre de Léa");
-                assert_eq!((offer.defenders, offer.partners), (3, vec![SAM]));
+                let offers = view(state, LEA).cooperative_assault_offers;
+                let offer = offers.first().expect("l'offre de Léa");
+                assert_eq!((offer.defenders, &offer.partners[..]), (3, &[SAM][..]));
                 assert!(
                     state
                         .scenario()
                         .is_some_and(|scenario| scenario.cooperative_assault_allowed())
                 );
+            },
+        },
+        Prepared {
+            // Spec #273 (C1, C19) : au tour de Léa, à deux cases de la cité, prête à lancer Attaque
+            // souterraine.
+            name: "assaut-cooperatif-de-loin",
+            rngs: Some(cooperative_from_afar().1.positions()),
+            events: cooperative_from_afar().0,
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(view(state, LEA).current_player, Some(LEA));
+                let offers = view(state, LEA).cooperative_assault_offers;
+                let offer = offers.first().expect("l'offre de Léa");
+                assert!(offer.by_spell);
+                assert_eq!((offer.defenders, &offer.partners[..]), (3, &[SAM][..]));
             },
         },
         Prepared {
@@ -4995,6 +5053,29 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
         }
     }
     assert!(wrong.is_empty(), "{}", wrong.join("\n"));
+}
+
+// Spec #273 (C16) — Sauvegardée entre l'accord et le sort : même état, le sort toujours lançable.
+#[test]
+fn remote_assault_save() {
+    let (mut events, mut rngs) = cooperative_from_afar();
+    let shares = vec![(LEA, 2), (SAM, 1)];
+    let proposal = Action::ProposeCooperativeAssault { city: CITY, shares };
+    let accept = Action::AnswerCooperativeAssault { accept: true };
+    cooperative_act(&mut events, &mut rngs, proposal);
+    cooperative_act(&mut events, &mut rngs, accept);
+    let runner = runner_of(&events, Some(rngs.positions()));
+    let game = SaveGame::from_runner(&runner, SAVED_AT).expect("partie commencée");
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = save(dir.path(), "partie", &game).expect("sauvegarde écrite");
+    let loaded = load(&path).expect("sauvegarde lue");
+    let reloaded = loaded.resume(Vec::new()).expect("partie reprise");
+    assert_eq!(reloaded.state(), runner.state());
+    assert!(view(reloaded.state(), SAM).cooperative_by_spell);
+    let legal = legal_actions(reloaded.state(), LEA);
+    assert!(legal.iter().any(|action| matches!(action,
+        Action::PlayCard { play: arcanum_core::CardPlay::Cast { targets, .. }, .. }
+            if targets.destination == Some(CITY))));
 }
 
 /// Un joueur d'une partie à plusieurs de démonstration ; `counts` : sorts, actions avancées,
