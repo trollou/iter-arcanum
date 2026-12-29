@@ -1,0 +1,3 @@
+# Essai jetable de la spec #426 : le juge de duel fait-il éviter la prise d'une cité ? À retirer.
+essai-duel  blitz-conquest  expert,expert=scripts/series/expert-sans-juge.ron  110000..110199  250
+essai-duel  blitz-conquest  expert=scripts/series/expert-sans-juge.ron,expert  110000..110199  250
