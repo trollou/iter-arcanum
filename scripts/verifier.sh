@@ -165,6 +165,8 @@ else
 fi
 
 if [ "$echec" -ne 0 ]; then
+    # Un vert plus ancien sur les mêmes fichiers ne vaut plus.
+    rm -f "$verifie"
     signaler_disque_plein
 elif [ -n "$empreinte_avant" ]; then
     echo "$empreinte_avant" >"$verifie"

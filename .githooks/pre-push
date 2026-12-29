@@ -1,7 +1,12 @@
 #!/usr/bin/env bash
 # Vérifie avant chaque push (issue #455) : un fil cloud de projet ne lance aucun hook de
 # .claude/settings.json. Activé par scripts/activer-hooks.sh ; ne pas contourner avec --no-verify.
-cd "$(git rev-parse --show-toplevel)" || exit 1
+# Une suppression (sha nul) ou un tag n'envoie pas les fichiers en cours : rien à vérifier.
+a_verifier=""
+while read -r _ sha ref _; do
+    [[ "$sha" =~ ^0+$ || "$ref" == refs/tags/* ]] || a_verifier=oui
+done
+[ -n "$a_verifier" ] || exit 0
 # Git peut poser GIT_DIR pour ses hooks ; les tests qui lancent git ne doivent pas en hériter.
 unset $(git rev-parse --local-env-vars)
 bash scripts/verifier.sh --si-besoin 1>&2 || {

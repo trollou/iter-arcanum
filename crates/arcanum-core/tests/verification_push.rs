@@ -226,3 +226,45 @@ fn push_from_a_linked_worktree_does_not_leak_git_variables() {
     let appels = fs::read_to_string(depot.racine.join("appels")).unwrap();
     assert!(appels.lines().all(|l| l.ends_with(' ')), "{appels}");
 }
+
+#[test]
+fn push_is_refused_when_the_last_verification_of_these_files_failed() {
+    let depot = Depot::new("rouge");
+    depot.activer();
+    assert!(depot.verifier());
+    depot.casser(true);
+    assert!(!depot.verifier());
+    assert!(!depot.pousser());
+}
+
+#[test]
+fn verifier_run_by_hand_always_runs() {
+    let depot = Depot::new("main");
+    assert!(depot.verifier());
+    assert!(depot.verifier());
+    assert_eq!(depot.verifications(), 2);
+}
+
+#[test]
+fn verification_leaves_the_index_alone() {
+    let depot = Depot::new("index");
+    fs::write(depot.travail.join("nouveau.rs"), "non suivi").unwrap();
+    assert!(depot.verifier());
+    assert_eq!(
+        depot.git(&["status", "--porcelain", "nouveau.rs"]),
+        "?? nouveau.rs"
+    );
+}
+
+/// Une suppression de branche ou un tag n'envoie pas les fichiers en cours.
+#[test]
+fn deleting_a_branch_or_pushing_a_tag_runs_no_verification() {
+    let depot = Depot::new("refs");
+    depot.git(&["push", "-q", "origin", "HEAD:refs/heads/vieille"]);
+    depot.activer();
+    depot.casser(true);
+    depot.git(&["tag", "v1"]);
+    depot.git(&["push", "-q", "origin", "v1"]);
+    depot.git(&["push", "-q", "origin", "--delete", "vieille"]);
+    assert_eq!(depot.verifications(), 0);
+}
