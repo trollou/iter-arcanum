@@ -45,8 +45,8 @@ pub(super) struct Rollout<'a> {
 
 impl Rollout<'_> {
     /// Joue `line` depuis l'état tiré `state`, puis `mine` pour le joueur et `others` pour les autres,
-    /// chacun avec sa vue, jusqu'à la fin de l'horizon : la note de fin du tour du joueur, ou la valeur que donne le juge au début
-    /// de la décision suivante, récompenses du tour choisies.
+    /// chacun avec sa vue, jusqu'à la fin de l'horizon : la note de fin du tour du joueur, ou la valeur que donne
+    /// le juge au début de la décision suivante, récompenses du tour choisies.
     pub fn value(&self, mut state: GameState, line: &[Action], mine: &AiParams, seed: u64) -> f64 {
         let mut rngs = GameRngs::new(seed);
         let mut queue: VecDeque<Action> = line.iter().cloned().collect();
@@ -62,7 +62,9 @@ impl Rollout<'_> {
                 break;
             };
             let player = decision.player;
-            let now = (state.round(), state.turn(), player);
+            // Un tour de plus (Distorsion temporelle) garde le numéro du tour.
+            let extra = state.extra_turn(player);
+            let now = (state.round(), state.turn(), player, extra);
             if last.is_some_and(|last| last != now) {
                 break;
             }

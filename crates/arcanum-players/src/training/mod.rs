@@ -29,12 +29,13 @@ struct Observed {
     inner: Box<dyn Player + Send>,
     predicts: Target,
     rows: Rows,
-    turn: Option<(u32, u32)>,
+    /// Le tour déjà noté : manche, numéro, et si c'est un tour de plus (Distorsion temporelle), qui garde ce numéro.
+    turn: Option<(u32, u32, bool)>,
 }
 
 impl Observed {
     fn see(&mut self, view: &PlayerView) {
-        let turn = Some((view.round, view.turn));
+        let turn = Some((view.round, view.turn, view.extra_turn));
         if self.turn == turn {
             return;
         }
