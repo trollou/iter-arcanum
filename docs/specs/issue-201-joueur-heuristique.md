@@ -305,8 +305,8 @@ ennemis. Parer avec toute sa main n'a donc pas la même valeur que garder de quo
    ouvert pendant ce choix, qui ont offert leur valeur au seuil.
 5. La valeur d'un choix de la racine est celle de sa meilleure feuille, plus un **bruit** uniforme dans `[0, noise)`. Le plus
    grand l'emporte ; à égalité, la feuille la moins profonde, puis le premier choix regroupé.
-6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), et renoncer à une part gagnable d'un assaut accepté
-   ([#402](issue-402-assauts-perdus.md), C8). Une suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
+6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), redresser une unité par sa jumelle, sauf vers la
+   plus utile (D10), et renoncer à une part gagnable d'un assaut accepté ([#402](issue-402-assauts-perdus.md), C8). Une suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
 
 **Seuil d'un combat contre des ennemis connus** (D12) : un nœud est au seuil si des ennemis sont à combattre
 (`enemies_to_fight`), ou si le combat en cours est dans sa première phase sans rien de joué ; pas si un défenseur est encore face
@@ -654,7 +654,7 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 - **C48** — Avec deux Herboristes, un prêt et un épuisé, Normal finit son tour sans redresser l'un par l'autre
   (`twin_units_do_not_ready_each_other_forever`, `tests/heuristique.rs`).
 - **C49** — La règle écarte le redressement d'une unité par sa jumelle dans le même état ; pas si la cible est blessée
-  (`readying_an_identical_unit_is_forbidden`).
+  (`readying_an_identical_unit_is_forbidden`) ni si elle est d'un autre type (`readying_another_kind_of_unit_is_allowed`).
 - **C62** — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou porte une bannière, pas
   l'inverse (`twins_that_differ_are_readied_one_way_only`).
 - **C82** — Dans une simulation de Difficile ou d'Expert, deux Herboristes dont un est lié par Loyauté sans faille ne se

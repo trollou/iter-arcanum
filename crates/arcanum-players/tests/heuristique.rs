@@ -2024,6 +2024,12 @@ fn decided_by(by: &mut dyn Player, state: &GameState, player: PlayerId) -> Actio
 
 /// Deux Herboristes, le premier épuisé à gagner un jeton vert.
 fn tired_herbalist() -> GameState {
+    beside_a_herbalist(Unit::Herbalists, 2)
+}
+
+/// Une unité épuisée par sa capacité `ability`, à côté d'un Herboriste prêt.
+fn beside_a_herbalist(tired: Unit, ability: u8) -> GameState {
+    let tired = UnitCard::new(tired, 1);
     let state = Fortified {
         figure: PLAIN_SW,
         hand: vec![
@@ -2035,19 +2041,17 @@ fn tired_herbalist() -> GameState {
         ],
         keep: None,
         tower: None,
-        owned: (1..=2)
-            .map(|copy| UnitCard::new(Unit::Herbalists, copy))
-            .collect(),
+        owned: vec![tired, UnitCard::new(Unit::Herbalists, 2)],
         ..Fortified::default()
     }
     .state();
-    let token = legal_actions(&state, SOLO)
+    let activation = legal_actions(&state, SOLO)
         .into_iter()
         .find(|action| {
-            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
+            matches!(action, Action::ActivateUnit { unit, ability: used, .. } if *unit == tired && *used == ability)
         })
-        .expect("Herboriste prêt");
-    played_by_engine(&state, &token).1
+        .expect("unité prête");
+    played_by_engine(&state, &activation).1
 }
 
 fn readies(action: &Action) -> bool {
@@ -2082,10 +2086,13 @@ fn twin_units_do_not_ready_each_other_forever() {
 /// L'état des deux Herboristes, l'indice du redressement, et si la règle l'écarte une fois la vue
 /// changée ; l'unité active est `units[1]`, sa cible `units[0]`.
 fn readying_is_forbidden(adjust: impl Fn(&mut PlayerView)) -> bool {
-    let state = tired_herbalist();
-    let legal = legal_actions(&state, SOLO);
+    readying_is_forbidden_in(&tired_herbalist(), adjust)
+}
+
+fn readying_is_forbidden_in(state: &GameState, adjust: impl Fn(&mut PlayerView)) -> bool {
+    let legal = legal_actions(state, SOLO);
     let ready = legal.iter().position(readies).expect("redressement légal");
-    let mut view = view(&state, SOLO);
+    let mut view = view(state, SOLO);
     adjust(&mut view);
     match rule(&view, &legal, &normal()) {
         Ruling::Plan { forbidden } => forbidden.contains(&ready),
@@ -2099,6 +2106,15 @@ fn readying_is_forbidden(adjust: impl Fn(&mut PlayerView)) -> bool {
 fn readying_an_identical_unit_is_forbidden() {
     assert!(readying_is_forbidden(|_| {}));
     assert!(!readying_is_forbidden(|view| view.units[0].wounds = 1));
+}
+
+// C49 — Spec #201 (D10) : une unité d'un autre type n'est pas une jumelle, un Herboriste peut la redresser.
+#[test]
+fn readying_another_kind_of_unit_is_allowed() {
+    assert!(!readying_is_forbidden_in(
+        &beside_a_herbalist(Unit::Peasants, 1),
+        |_| {}
+    ));
 }
 
 // C62 — Spec #201 (D10, complété) : une bannière ou Loyauté sans faille distinguent les jumelles, mais
