@@ -1357,6 +1357,10 @@ pub(super) fn cooperative_window(
                     egui::Label::new(egui::RichText::new(hint).color(super::CHOICE_STROKE)).wrap(),
                 );
             }
+            if let Some(line) = &window.by_spell {
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(line).wrap());
+            }
             ui.add_space(4.0);
             ui.add(egui::Label::new(egui::RichText::new(&window.rules_hint).weak()).wrap());
             ui.add_space(6.0);

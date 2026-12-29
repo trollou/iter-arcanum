@@ -3385,6 +3385,10 @@ fn computer_does_not_propose_from_afar() {
     let bending = spell(arcanum_core::Spell::SpaceBending);
     let state = with_crystal(holding(state, LEA, &[bending]), LEA, BasicColor::Blue);
     assert!(!sets_proposals_aside(&bend_space(&state)));
+    // Une seconde cité offerte de loin n'empêche pas de proposer celle d'à côté.
+    let state = veteran(two_cities(), LEA);
+    let proposed = ruled_action(&state, |v| v.hand = rages(8));
+    assert!(matches!(proposed, Action::ProposeCooperativeAssault { city, .. } if city == CITY));
 }
 
 // C18 (spec #273) — Invité de loin, Sam répond comme à la même proposition faite par une voisine.

@@ -4,7 +4,7 @@
 - Issue : #273 (milestone v0.7.0)
 - Dépend de : spec #197 (assaut coopératif : tout le déroulé), 057 (Voyage souterrain, Distorsion spatiale), 062 (assaut d'une cité par Attaque souterraine), 058 (Vol)
 - Livret : MKUE p. 13, *Cooperative City Assault*, 2.c et 6.c
-- Compendium : *Cities* S10 ; *Underground Attack* S1, S2, S4
+- Compendium : *Cities* S10 ; *Underground Attack* S1, S2, S4 ; *Underground Travel* S4 ; *Invocation* S2
 - Crates touchées : arcanum-core, arcanum-players, arcanum-i18n (libellés), arcanum-persistance (partie préparée), arcanum-ui
 - Maquette : branche `maquette/273-assaut-de-loin` (Essai de faisabilité)
 - Implémentation en **un fil** (Effort Medium)
@@ -28,6 +28,11 @@ sort Voyage souterrain : jusqu'à 3 cases révélées, finir sur un site fortifi
   ennemi errant (*Underground Attack* S2) ; ceux qui sont voisins de la cité peuvent encore être défiés.
 - **Fortifications** (*Underground Attack* S1) : ignorées pour le lanceur seul. Celles des invités comptent (un effet ne passe pas aux suivants, spec #197).
 - **Échec** (p. 13, 7.a ; carte) : l'initiateur revient sur la case d'où il a lancé le sort.
+
+### Défaut de la spec 057 corrigé ici
+
+Trouvé à l'implémentation (C7) : le moteur refusait d'aller sous la **cité verte** ou de l'attaquer par le sort, parce que sa case est dessinée sur un marais. Une cité n'est jamais un marais
+(*Underground Attack* S4, *Underground Travel* S4). Cas : C23.
 
 ### Défaut de la spec #197 corrigé ici
 
@@ -99,6 +104,9 @@ trois défenseurs face visible, Sam à côté), **Léa au village `(2, -3)`, à 
 - **C13** — Avant d'entrer, un participant voisin de la cité, avec Voyage souterrain, Ailes du vent et la compétence Vol : aucune de ces actions ne mène ailleurs que dans la cité ; Attaque
   souterraine vers la cité reste permise (`no_effect_moves_a_participant_elsewhere`) — p. 13, 6.c ; spec #197, L7 et D4.
 
+- **C23** — De nuit, au village, la cité **verte** à deux cases : Attaque souterraine peut la viser, et Voyage souterrain passe dessous jusqu'à la forêt derrière elle
+  (`green_city_is_not_a_swamp`, `sorts_deplacement.rs`) — *Underground Attack* S4 ; *Underground Travel* S4.
+
 **Vue, information, sauvegarde**
 
 - **C14** — De la proposition à l'entrée de Léa, la vue de tous dit que l'initiateur entre par le sort (`PlayerView::cooperative_by_spell`) ; plus après son entrée, ni si elle a renoncé
@@ -142,11 +150,12 @@ Hors périmètre.
 
 | Point | Question | Cas |
 |---|---|---|
-| Spec #402 (ordinateur, pas encore codée) | Elle change l'estimation d'une part, pas les cités proposées. Les deux touchent `propose_assault` et l'accord des invités : coder celle-ci après | C17, C18 |
+| Spec #402 (ordinateur) | Elle change l'estimation d'une part, pas les cités proposées ni la réponse des invités | C17, C18 |
 | Ordinateur, boucle sans fin | Une proposition écartée n'est jamais jouée | C17 |
 | Joueur aléatoire | Il peut proposer de loin puis renoncer : légal | C9 |
 | Retour en arrière | La proposition reste un point de non-retour ; le sort lancé pour entrer se reprend comme l'entrée à pied | C8 |
 | Sauvegarde | Format inchangé | C16 |
+| Invocation (compétence d'Arythea : défausser une carte pour un mana) | Le sort ne se défausse pas pour payer son propre mana (`spell_does_not_pay_for_itself`) | C2 |
 | Temps de calcul | Recherche du sort limitée (Modèle, Coût) | — |
 
 Non concernés : tutoriel et explications (aucun texte sur l'assaut coopératif), joueur fantôme.

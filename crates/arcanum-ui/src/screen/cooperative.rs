@@ -144,6 +144,11 @@ fn city_key(color: BasicColor) -> &'static str {
     }
 }
 
+/// Spec #273 : « Attaque souterraine », le sort qui fait entrer de loin dans la cité.
+fn entry_spell(catalog: &Catalog) -> String {
+    catalog.text(arcanum_core::Spell::UndergroundTravel.strong_name_key())
+}
+
 fn button(label: String, command: Option<Command>, tooltip: Option<String>) -> PurchaseButton {
     PurchaseButton {
         label,
@@ -185,15 +190,21 @@ pub(super) fn cooperative_banner(
         .collect();
     let buttons: Vec<PurchaseButton> = view
         .cooperative_assault_offers
-        .first()
+        .iter()
         .map(|offer| {
+            // Spec #273 (C20) : la cité est nommée quand il y a le choix.
+            let label = if view.cooperative_assault_offers.len() > 1 {
+                let city = catalog.text(city_key(offer.color));
+                catalog.format("cooperative.propose_city", &[("city", &city)])
+            } else {
+                catalog.text("cooperative.propose")
+            };
             button(
-                catalog.text("cooperative.propose"),
+                label,
                 Some(Command::OpenCooperativeProposal(offer.city)),
                 None,
             )
         })
-        .into_iter()
         .collect();
     (!lines.is_empty() || !buttons.is_empty()).then_some(CooperativeBanner { lines, buttons })
 }
@@ -214,6 +225,14 @@ fn assault_banner(
                 ("level", &level.to_string()),
             ],
         )];
+        // Spec #273 (C21).
+        if view.cooperative_by_spell {
+            let name = display_name(view, assault.initiator, catalog);
+            lines.push(catalog.format(
+                "cooperative.invitation_by_spell",
+                &[("name", &name), ("spell", &entry_spell(catalog))],
+            ));
+        }
         lines.extend(assault.shares.iter().map(|share| {
             let name = display_name(view, share.player, catalog);
             if share.count == 1 {
@@ -245,7 +264,15 @@ fn assault_banner(
         && view.figure != Some(assault.city)
         && view.combat.is_none();
     entering.then(|| CooperativeBanner {
-        lines: vec![catalog.text("cooperative.enter")],
+        // Spec #273 (C22) : seul l'initiateur peut venir de loin, et il entre le premier.
+        lines: vec![if view.cooperative_by_spell {
+            catalog.format(
+                "cooperative.enter_by_spell",
+                &[("spell", &entry_spell(catalog))],
+            )
+        } else {
+            catalog.text("cooperative.enter")
+        }],
         buttons: play(legal_actions, &Action::GiveUpCooperativeAssault)
             .map(|command| {
                 button(
@@ -257,6 +284,17 @@ fn assault_banner(
             .into_iter()
             .collect(),
     })
+}
+
+/// Le mode qui ouvre la fenêtre de proposition de `city`, sa répartition par défaut.
+pub fn proposing_cooperative_assault(
+    view: &PlayerView,
+    city: arcanum_core::Hex,
+) -> Option<ScreenMode> {
+    let mut offers = view.cooperative_assault_offers.iter();
+    let offer = offers.find(|offer| offer.city == city)?;
+    let draft = CooperativeDraft::new(offer);
+    Some(ScreenMode::ProposingCooperativeAssault { city, draft })
 }
 
 /// La fenêtre de proposition, dans le mode qui porte sa répartition (C32).
@@ -328,7 +366,9 @@ pub(super) fn proposal_window(
         total_hint: send
             .is_none()
             .then(|| catalog.format("cooperative.total_hint", &[("count", &defenders)])),
-        by_spell: None,
+        by_spell: offer
+            .by_spell
+            .then(|| catalog.format("cooperative.by_spell", &[("spell", &entry_spell(catalog))])),
         rules_hint: catalog.text("cooperative.rules_hint"),
         send: button(catalog.text("cooperative.send"), send, None),
         cancel: Button {

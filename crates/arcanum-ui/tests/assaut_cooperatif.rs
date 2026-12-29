@@ -11,7 +11,8 @@ use arcanum_core::{Action, GameState, Hex, PlayerId, Scenario, UndoStatus, legal
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode, ScreenPhase, combat_screen,
-    cooperative_hand_over, game_screen, repository_assets_dir, token_names,
+    cooperative_hand_over, game_screen, proposing_cooperative_assault, repository_assets_dir,
+    token_names,
 };
 
 use arene::{CITY, NEAR_CITY};
@@ -372,10 +373,7 @@ fn cooperative_assault_panel() {
 
 /// La fenêtre de proposition de `player` pour la cité `city`, sa répartition par défaut.
 fn window_of(state: &GameState, player: PlayerId, city: Hex) -> arcanum_ui::ProposalWindow {
-    let offers = view(state, player).cooperative_assault_offers;
-    let offer = offers.iter().find(|offer| offer.city == city);
-    let draft = CooperativeDraft::new(offer.expect("offre de cette cité"));
-    let mode = ScreenMode::ProposingCooperativeAssault { city, draft };
+    let mode = proposing_cooperative_assault(&view(state, player), city).expect("offre");
     screen_in(state, player, &mode)
         .cooperative_proposal
         .expect("fenêtre de proposition")
@@ -413,13 +411,13 @@ fn one_proposal_button_per_city() {
                 Some(Command::OpenCooperativeProposal(CITY))
             ),
             (
-                "Proposer un assaut coopératif : Cité verte",
+                "Proposer un assaut coopératif : Cité rouge",
                 Some(Command::OpenCooperativeProposal(OTHER_CITY))
             ),
         ]
     );
     let window = window_of(&state, LEA, OTHER_CITY);
-    assert_eq!(window.title, "Assaut coopératif : Cité verte, niveau 5");
+    assert_eq!(window.title, "Assaut coopératif : Cité rouge, niveau 5");
     assert!(window.send.command.is_some());
     assert_eq!(
         window_of(&state, LEA, CITY).title,

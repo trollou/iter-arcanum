@@ -8,10 +8,12 @@ struct Proposable {
     city: Hex,
     defenders: usize,
     partners: Vec<PlayerId>,
+    /// Spec #273 : hors de portée d'un pas, elle s'attaque par Attaque souterraine.
+    by_spell: bool,
 }
 
-/// Spec #197 (MKUE p. 13, 1, 2.a à 2.d ; Compendium, *Cities* S9, S10) : les cités voisines de
-/// `player` qu'il peut proposer d'attaquer avec des héros invitables.
+/// Spec #197, #273 (MKUE p. 13, 1, 2.a à 2.d ; Compendium, *Cities* S9, S10) : les cités que `player`
+/// peut proposer d'attaquer avec des héros invitables ; celles à un pas d'abord, puis par coordonnées.
 fn proposable(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     let mut cities = candidates(state, player);
     for city in &mut cities {
@@ -52,29 +54,96 @@ fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     if !allowed {
         return Vec::new();
     }
-    let mut cities: Vec<Hex> = state
+    let mut cities: Vec<(bool, Hex)> = state
         .cities
         .iter()
-        .filter(|(hex, city)| hex.is_adjacent(figure) && !city.is_conquered())
-        .map(|(&hex, _)| hex)
+        .filter(|(_, city)| !city.is_conquered())
+        .map(|(&hex, _)| (!one_step_away(state, player, hex), hex))
         .collect();
     cities.sort();
     cities
         .into_iter()
-        .filter_map(|city| {
+        .filter_map(|(by_spell, city)| {
             let defenders = state.enemy_tokens_at(city).len();
             let partners: Vec<PlayerId> = state
                 .order_after(player)
                 .into_iter()
                 .filter(|&id| id != player && beside(state, id, city))
                 .collect();
-            (defenders >= 2 && !partners.is_empty()).then_some(Proposable {
+            // Le sort se cherche en dernier : c'est ce qui coûte.
+            let proposable = defenders >= 2
+                && !partners.is_empty()
+                && (!by_spell || attacks_underground(state, p, city));
+            proposable.then_some(Proposable {
                 city,
                 defenders,
                 partners,
+                by_spell,
             })
         })
         .collect()
+}
+
+/// Spec #273 : la cité est voisine de la figurine, ou à deux cases avec Distorsion spatiale
+/// (Compendium, *Cities* S10).
+pub(crate) fn one_step_away(state: &GameState, player: PlayerId, city: Hex) -> bool {
+    let bending = state.move_rules(player).space_bending;
+    state
+        .figure(player)
+        .is_some_and(|figure| crate::steps(figure, bending).contains(&city))
+}
+
+/// Spec #273 (MKUE p. 13, 2.c, note) : Attaque souterraine se lance maintenant vers `city`, de la main
+/// ou de l'offre de sorts.
+fn attacks_underground(state: &GameState, p: &PlayerState, city: Hex) -> bool {
+    let spell = DeedCard::Spell(crate::Spell::UndergroundTravel);
+    let Some(definition) = spell.definition() else {
+        return false;
+    };
+    let talented = p
+        .modifiers
+        .iter()
+        .any(|modifier| modifier.kind == ModifierKind::CastFromOffer(definition.color));
+    let offered = state
+        .offer(Offer::Spells)
+        .iter()
+        .filter(|_| talented)
+        .filter_map(|card| card.deed());
+    let held = p.hand.iter().copied().map(|card| (card, false));
+    // Ce seul sort : énumérer toutes les cartes coûterait à chaque vue.
+    let casts = held
+        .chain(offered.map(|card| (card, true)))
+        .filter(|(card, _)| card.card() == spell)
+        .flat_map(|(card, from_offer)| cast_actions(state, p, card, definition, from_offer))
+        .collect();
+    legal_among(with_choices(state, p, casts))
+        .iter()
+        .any(|action| arrival(action) == Some(city))
+}
+
+/// La case où un sort ou une compétence emmène la figurine.
+fn arrival(action: &Action) -> Option<Hex> {
+    match action {
+        Action::PlayCard {
+            play: CardPlay::Cast { targets, .. },
+            ..
+        } => targets.destination,
+        Action::UseSkill {
+            target: Some(SkillTarget::Space(hex)),
+            ..
+        } => Some(*hex),
+        _ => None,
+    }
+}
+
+/// Spec #273 (C14) : l'initiateur, pas encore entré dans la cité, y viendra par Attaque souterraine.
+/// Public : proposer de loin le montre.
+pub(crate) fn cooperative_by_spell(state: &GameState) -> bool {
+    state.cooperative_assault.as_ref().is_some_and(|assault| {
+        assault.current == 0
+            && state.figure(assault.initiator) != Some(assault.city)
+            && !one_step_away(state, assault.initiator, assault.city)
+    })
 }
 
 /// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible ; avoir déjà joué ne
@@ -113,7 +182,7 @@ pub(crate) fn cooperative_assault_offers(
                 level: city.level,
                 defenders: u8::try_from(proposable.defenders).unwrap_or(u8::MAX),
                 partners: proposable.partners,
-                by_spell: false,
+                by_spell: proposable.by_spell,
             })
         })
         .collect()
@@ -238,22 +307,18 @@ pub(super) fn cooperative_available_actions(
 
 /// MKUE p. 13, 6.b et 6.c ; Compendium, *Cities* S9, S18 : avant d'entrer, les cartes, les
 /// unités, les compétences, la Source et les soins, puis entrer dans la cité ou renoncer (D2).
+/// Spec #273 : directement dans la cité, donc ni trajet (deux pas au moins), ni effet qui mène ailleurs.
 fn before_entering(state: &GameState, player: PlayerId, p: &PlayerState, city: Hex) -> Vec<Action> {
     let mut actions = card_actions(state, player);
     actions.extend(unit_actions(state, player));
     actions.extend(skill_actions(state, player));
+    actions.retain(|action| arrival(action).is_none_or(|to| to == city));
     actions.extend(healing_actions(state, player));
     actions.extend(
         affordable_moves(state, player)
             .into_iter()
             .filter(|&(to, _)| to == city)
             .map(|(to, _)| Action::MoveHero { to }),
-    );
-    actions.extend(
-        affordable_routes(state, player)
-            .into_iter()
-            .filter(|route| route.to == city)
-            .map(|route| Action::FollowRoute { to: route.to }),
     );
     actions.extend(keep_die_action(p));
     actions.extend(right_moment_action(p));

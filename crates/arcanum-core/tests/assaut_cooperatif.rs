@@ -1079,12 +1079,29 @@ fn remote_proposal_needs_a_castable_spell() {
     let with_spell = holding(village.clone(), LEA, &[underground()]);
     let green = |state| with_crystal(state, LEA, BasicColor::Green);
     let black = |state| with_black_token(state, LEA);
+    // Les dés verts de la Source, pris par Sam : ils paieraient le sort.
+    let no_green_die = |state: GameState| {
+        let dice = state.source().to_vec();
+        (0..)
+            .zip(dice)
+            .fold(state, |state, (die, color)| match color {
+                arcanum_core::ManaColor::Basic(BasicColor::Green) => apply(
+                    state,
+                    &Event::DieTaken {
+                        player: SAM,
+                        die,
+                        color,
+                    },
+                ),
+                _ => state,
+            })
+    };
     let by_day = armed(placed(&two(), LEA, REMOTE_VILLAGE), LEA);
     for (state, missing) in [
         (by_day, "la nuit"),
         (black(green(village)), "le sort"),
         (green(with_spell.clone()), "le mana noir"),
-        (black(with_spell.clone()), "le mana vert"),
+        (no_green_die(black(with_spell.clone())), "le mana vert"),
     ] {
         assert!(proposals(&state, LEA).is_empty(), "sans {missing}");
         assert!(offers(&state, LEA).is_empty(), "sans {missing}");
@@ -1110,6 +1127,9 @@ fn remote_proposal_with_a_spell_from_the_offer() {
     assert_eq!(offers(&state, LEA), [(CITY, true)]);
     let accepted = act(&act(&state, propose(&[(LEA, 2), (SAM, 1)])), ACCEPT);
     assert_eq!(enter_by_spell(&accepted).figure(LEA), Some(CITY));
+    // Une carte blanche défaussée ne donne que les sorts blancs.
+    let white = magic_talent_with(arcanum_core::BasicAction::Swiftness);
+    assert!(proposals(&white, LEA).is_empty());
 }
 
 // C5 (spec #273) — MKUE p. 13, 2.d ; Compendium, *Cities* S10 : les invités sont à côté de la cité.
@@ -1314,6 +1334,37 @@ fn remote_initiator_without_mana_can_only_give_up() {
     );
     assert!(flights(&state, LEA).is_empty());
     assert!(legal_actions(&state, LEA).contains(&Action::GiveUpCooperativeAssault));
+}
+
+// C2 (spec #273) — Compendium, *Invocation* S2 : le sort ne se défausse pas pour payer son propre mana vert ;
+// une autre carte, si.
+#[test]
+fn spell_does_not_pay_for_itself() {
+    let state = placed(&two_by_night(), LEA, REMOTE_VILLAGE);
+    let hand = state.hand(LEA).to_vec();
+    let state = hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player: LEA, card })
+    });
+    let state = [
+        Event::SkillGained {
+            player: LEA,
+            skill: arcanum_core::Skill::Invocation,
+        },
+        Event::DieTaken {
+            player: LEA,
+            die: 0,
+            color: state.source()[0],
+        },
+    ]
+    .iter()
+    .fold(with_black_token(state, LEA), apply);
+    let state = holding(state, LEA, &[underground()]);
+    assert!(proposals(&state, LEA).is_empty());
+    let march = arene::card(arcanum_core::BasicAction::March, 9);
+    assert_eq!(
+        proposals(&holding(state, LEA, &[march]), LEA),
+        both_splits()
+    );
 }
 
 // L2 (spec #273) — MKUE p. 13, 2.c : un autre joueur sur sa case, pas de proposition de loin non plus.

@@ -1615,12 +1615,8 @@ impl GameSession {
             }
             // Spec #197 (C32) : la fenêtre de proposition et sa répartition.
             Command::OpenCooperativeProposal(city) => {
-                let offers = self.view().cooperative_assault_offers;
-                if let Some(offer) = offers.iter().find(|offer| offer.city == city) {
-                    self.mode = ScreenMode::ProposingCooperativeAssault {
-                        city,
-                        draft: crate::CooperativeDraft::new(offer),
-                    };
+                if let Some(mode) = crate::proposing_cooperative_assault(&self.view(), city) {
+                    self.mode = mode;
                 }
             }
             Command::ToggleCooperativeInvite(row) => {

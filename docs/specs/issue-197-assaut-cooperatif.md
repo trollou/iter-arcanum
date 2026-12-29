@@ -32,7 +32,7 @@ tous ses défenseurs sont vaincus.
   encore fait l'action de son tour (`turn_action_taken` faux : il peut s'être déplacé), sa figurine est voisine d'une
   cité non conquise qui a encore des défenseurs, et aucun autre joueur n'est sur sa case. Il n'a pas besoin de carte
   autre qu'une Blessure en main (le livret ne le demande qu'aux invités).
-  La note de 2.c (proposer de loin grâce à Attaque souterraine) est hors périmètre (D4, issue #273).
+  La note de 2.c (proposer de loin grâce à Attaque souterraine) : [spec #273](issue-273-assaut-cooperatif-de-loin.md).
 - **Héros invitables** (p. 13, 2.d ; *Cities* S10) : voisin de la cité, jeton d'ordre du tour face visible, au moins
   une carte autre qu'une Blessure en main. Peu importe qu'il ait déjà joué ce tour-ci de l'ordre du tour (*Cities*
   S16 : A, qui a joué, accepte). Il faut au moins un héros invitable.
@@ -323,13 +323,14 @@ Trouvés par `grep -rn` à la rédaction (gabarit) ; liste à refaire au fil de 
   (`no_proposal_after_the_turn_action`) — p. 13, 2.b.
 - **L4** — Un autre joueur sur la case de Léa (Sam y est arrivé, retraite forcée en attente), ou Léa pas voisine de la
   cité, ou cité conquise : pas de proposition (`no_proposal_from_a_shared_or_far_space`) — p. 13, 2.c ; *Cities* S9.
+  Depuis la spec #273, pas voisine, elle propose si Attaque souterraine peut l'y mener.
 - **L5** — Inviter un héros non voisin ou au jeton retourné : refusé (`decide`) (`inviting_an_unsuitable_hero_refused`).
 - **L6** — Une part nulle, un total autre que les défenseurs restants, un joueur deux fois, l'initiateur absent ou
   pas en premier : refusé (`malformed_shares_refused`) ; une cité à un seul défenseur restant : pas de proposition
   (`one_defender_left_allows_no_cooperative_assault`) — p. 13, 3.b.
 - **L7** — Participant en cours : un pas vers une autre case que la cité est refusé, comme l'exploration et toute
   action autre que les cartes, les unités, les compétences, la Source et l'entrée (`only_entering_is_allowed`) —
-  *Cities* S9 ; *Movement* S3.
+  *Cities* S9 ; *Movement* S3. Les sorts et la compétence Vol qui mènent ailleurs aussi, depuis la spec #273.
 - **L8** — Pendant l'assaut, seul le participant en cours (puis celui dont c'est la fin de tour) a une décision ; les
   autres, même l'initiateur après son combat, n'ont aucune action légale (`only_the_current_participant_acts`).
 - **L9** — Retour en arrière : ne remonte pas avant la proposition, une réponse, le tirage ou le passage à un autre
@@ -351,7 +352,7 @@ participant reste cachée aux autres (bandeau de passage à chaque changement de
 
 Champs de la vue ajoutés :
 
-- `PlayerView::cooperative_assault_offer` : `Option<CooperativeAssaultOffer>` (cité, couleur et niveau, défenseurs
+- `PlayerView::cooperative_assault_offers` (une liste depuis la spec #273) : `CooperativeAssaultOffer` (cité, couleur et niveau, défenseurs
   restants, partenaires invitables dans l'ordre du tour), seulement pour le joueur qui peut proposer (C2, C31, C32).
 - `PlayerView::cooperative_assault` : `Option<CooperativeAssaultView>` (cité, initiateur, parts dans l'ordre des
   assauts avec leurs jetons, réponses, participant en cours, étape, renonciations) (C30, C33, C36, C38).
@@ -472,7 +473,7 @@ combat entre joueurs, qui n'ont pas de touche (`docs/raccourcis.md`).
 ## Hors périmètre
 
 - Assaut coopératif en compétitif « si les joueurs sont d'accord » (p. 13, 1) : D1, issue #274.
-- Proposer de loin grâce à Attaque souterraine (p. 13, 2.c, note) : issue #273 (D4).
+- Proposer de loin grâce à Attaque souterraine (p. 13, 2.c, note) : D4, fait par la spec #273.
 - Assauts coopératifs contre Volkare et les chefs de faction (extensions).
 - Joueurs automatiques qui proposent ou répondent (v0.6.0).
 
@@ -490,6 +491,6 @@ Aucune.
   S11) : tour en plus de l'initiateur après toutes les fins de tour ; jeton de l'invité remis face visible (C28,
   C29).
 - **D4 — Attaque souterraine** : proposer de loin est hors périmètre, reporté à l'issue #273 (`question ouverte`,
-  `réservé`) ; le sort reste utilisable pour entrer depuis une case voisine.
+  `réservé`) ; le sort reste utilisable pour entrer depuis une case voisine. Fait par la spec #273.
 - **D5 — Découpage** : Effort High, deux fils de code : moteur et persistance (C1 à C30, L1 à L12), puis écran (C31
   à C38), parties préparées, vérification à l'œil et docs.

@@ -813,7 +813,7 @@ fn base_view(
             .cooperative_refusal()
             .filter(|_| player == state.active_player()),
         cooperative_assault: state.cooperative_assault().cloned(),
-        cooperative_by_spell: false,
+        cooperative_by_spell: crate::engine::cooperative_by_spell(state),
         round_order_flip: state.round_order_flip(player),
         damage_previews: crate::combat::damage_previews(state, player),
         undamageable_units: state

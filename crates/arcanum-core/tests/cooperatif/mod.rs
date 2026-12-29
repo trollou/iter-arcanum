@@ -544,22 +544,28 @@ pub fn bend_space(state: &GameState) -> GameState {
     act(state, cast)
 }
 
-/// Léa au village, de nuit, le mana prêt, Voyage souterrain dans l'offre de sorts ; elle vient de jouer
-/// Don pour la magie en défaussant une Marche.
+/// `magic_talent_with` une Marche, verte comme Voyage souterrain.
 pub fn remote_with_magic_talent() -> GameState {
+    magic_talent_with(arcanum_core::BasicAction::March)
+}
+
+/// Léa au village, de nuit, le mana prêt, Voyage souterrain et Ailes du vent dans l'offre de sorts ;
+/// elle vient de jouer Don pour la magie en défaussant `discarded`.
+pub fn magic_talent_with(discarded: arcanum_core::BasicAction) -> GameState {
     let talent = arcanum_core::DeedCard::Advanced(arcanum_core::AdvancedAction::MagicTalent);
     let talent = arcanum_core::CardId::new(talent, 1);
-    let march = crate::arene::card(arcanum_core::BasicAction::March, 9);
+    let discarded = crate::arene::card(discarded, 9);
     let state = placed(&two_by_night(), LEA, REMOTE_VILLAGE);
-    let state = holding(state, LEA, &[talent, march]);
+    let state = holding(state, LEA, &[talent, discarded]);
     let state = with_black_token(with_crystal(state, LEA, BasicColor::Green), LEA);
-    let state = crate::arene::spell_offer(&[underground()])
-        .iter()
-        .fold(state, apply);
+    let state =
+        crate::arene::spell_offer(&[underground(), spell(arcanum_core::Spell::WingsOfWind)])
+            .iter()
+            .fold(state, apply);
     assert!(proposals(&state, LEA).is_empty());
     let play = CardPlay::Basic {
         option: 0,
-        discard: Some(march),
+        discard: Some(discarded),
         mana: None,
         with: None,
         gain: None,
@@ -572,16 +578,16 @@ pub fn remote_with_magic_talent() -> GameState {
 pub const OTHER_CITY: Hex = Hex::new(2, -6);
 
 /// À trois, de nuit : Léa à côté de `CITY` avec Sam, prête à lancer Attaque souterraine vers
-/// `OTHER_CITY` (verte, niveau 5, deux défenseurs), à trois cases d'elle ; Max à côté de celle-ci.
+/// `OTHER_CITY` (rouge, niveau 5, deux défenseurs), à trois cases d'elle ; Max à côté de celle-ci.
 pub fn two_cities() -> GameState {
     let mut state = [
         Event::TileRevealed {
-            tile: TileId::Core(5),
+            tile: TileId::Core(8),
             position: arcanum_core::TilePosition::from_lattice(0, 2),
         },
         Event::CityPlaced {
             hex: OTHER_CITY,
-            color: BasicColor::Green,
+            color: BasicColor::Red,
             level: 5,
         },
     ]
