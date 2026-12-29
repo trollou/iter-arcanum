@@ -197,7 +197,8 @@ pub(crate) fn wings_of_night_castable(state: &GameState, p: &PlayerState) -> boo
 
 /// Les arrivées de Voyage souterrain (spec 057 ; carte ; Compendium, *Underground Travel* S1 à
 /// S4) : 3 cases au plus par des cases révélées, ni marais ni lac (le littoral compte comme un
-/// lac) ; une case sécurisée sans ennemi errant, ou pour l'Attaque souterraine un site fortifié non
+/// lac), sauf une cité, quel que soit le terrain dessiné dessous (*Underground Attack* S4) ; une
+/// case sécurisée sans ennemi errant, ou pour l'Attaque souterraine un site fortifié non
 /// conquis (*Underground Attack* S1, S3).
 pub(super) fn underground_destinations(
     state: &GameState,
@@ -210,10 +211,11 @@ pub(super) fn underground_destinations(
     let rampaging = rampaging_enemies(state);
     let conquered = state.conquered_sites();
     crate::reach(&state.map, from, 3, |space| {
-        !matches!(
-            space.terrain,
-            crate::Terrain::Swamp | crate::Terrain::Lake | crate::Terrain::Sea
-        )
+        matches!(space.feature, Some(Feature::Site(Site::City(_))))
+            || !matches!(
+                space.terrain,
+                crate::Terrain::Swamp | crate::Terrain::Lake | crate::Terrain::Sea
+            )
     })
     .into_iter()
     .map(|(hex, _)| hex)

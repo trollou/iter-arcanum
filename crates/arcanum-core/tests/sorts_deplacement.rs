@@ -745,6 +745,25 @@ fn underground_attack_assaults_a_city() {
     assert!(combat.enemies.iter().all(|enemy| !enemy.site_fortified));
 }
 
+// C23 (spec #273) — Compendium, *Underground Attack* S4, *Underground Travel* S4 : une cité n'est jamais un
+// marais, pas même la verte ; on l'attaque, et on passe dessous (la forêt derrière elle, à trois cases).
+#[test]
+fn green_city_is_not_a_swamp() {
+    let underground = spell(UndergroundTravel);
+    let mut events = City {
+        tile: arcanum_core::TileId::Core(5),
+        time: TimeOfDay::Night,
+        hand: vec![underground],
+        ..City::default()
+    }
+    .events();
+    events.push(black_token());
+    let state = events.iter().fold(GameState::default(), apply);
+    assert!(destinations(&state, underground, true).contains(&CITY));
+    let behind = Hex::new(4, -6);
+    assert!(destinations(&state, underground, false).contains(&behind));
+}
+
 // --- Ailes du vent et Ailes de la nuit ---
 
 fn distance(a: Hex, b: Hex) -> i32 {
