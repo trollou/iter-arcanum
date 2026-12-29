@@ -251,7 +251,7 @@ Mesurés le 2026-12-29, sur le code relu, contre le `main` de départ. Exécutio
 | A6, Expert seul, 64 mêmes parties | +1,7 ± 0,3 combat engagé, +1,4 ± 0,3 gagné, +2,8 ± 0,4 tours, +0,3 ± 0,1 cité découverte, +0,5 ± 0,2 tuile posée, +0,7 ± 0,2 Bouclier, +0,3 ± 0,1 artefact ; autant d'unités, d'actions avancées, de sorts et de Blessures. Trois parties relues (dont une 26 points sous l'ancienne) : pas de défaut du moteur exploité | Fait |
 | A7, Difficile en solitaire, 200 parties (graines 140000 à 140199) | Avec l'assaut de cité cherché à part : score -1,4 ± 1,4, une cité prise dans 9 parties au lieu de 11 | Mesuré : aucun gain, noté dans #387 |
 | A8, Expert avec le juge de duel contre Expert sans | Éclair à deux, 800 parties : 56 % ± 2 de victoires contre 46 % ± 2. À trois, 90 parties : 37 % ± 5. Totale à deux, 100 parties, sans seuil : 53 % ± 5. Cité prise, avec contre sans : 5 % contre 4 % (éclair), 10 % contre 3 % (à trois), 14 % contre 21 % (totale) | Atteint |
-| A9 | En cours | |
+| A9, classement | Expert 1331 ± 34 (1230 ± 29 le 2026-12-28), Difficile 1126 ± 28 (1085 ± 26) : `docs/reference/niveaux-ordinateur.md` | Atteint |
 
 - **Un essai plus favorable n'est pas compté** : sur d'autres graines (110000 à 110399), avant la correction du tour supplémentaire, Difficile gagnait +3,6 ± 1,2.
 - **A5 d'Expert seul** a été refait : 16 parties donnaient +20,2 %, trop peu pour un 99e centile. Une décision de 328 s y est apparue, d'un défaut de `main`
