@@ -3,7 +3,7 @@
 use std::path::{Path, PathBuf};
 
 use arcanum_core::{AiLevel, ScenarioId};
-use arcanum_players::arena::series;
+use arcanum_players::arena::{ArenaConfig, SeatSpec, run, series};
 use arcanum_players::heuristic::AiParams;
 use arcanum_players::search::{Judge, Judges, SearchParams, Target};
 use arcanum_players::training::{
@@ -156,8 +156,19 @@ fn training_does_not_depend_on_threads() {
     assert_ne!(one, train(&plan, 2, 1, |_| {}));
     assert_eq!(one.games, 12);
     assert!(one.anomalies.is_empty(), "{:?}", one.anomalies);
-    // MKUE p. 19 : six manches, de plusieurs tours.
-    assert!(one.turns > 12 * 6, "{}", one.turns);
+    // Une position par tour, une autre au choix de la tactique de chacune des six manches (MKUE p. 19), et une à
+    // chaque annonce de la fin d'une manche, qui n'est pas un tour joué.
+    let mut turns = 0;
+    for seed in seeds(&plan, 1).concat() {
+        let random = SeatSpec::Level(AiLevel::Random);
+        let config = ArenaConfig {
+            seed,
+            ..ArenaConfig::new(ScenarioId::SoloConquest, vec![random])
+        };
+        turns += u64::from(run(&config).games[0].seats[0].turns);
+    }
+    let extra = one.turns - turns;
+    assert!((12 * 6..12 * 7).contains(&extra), "{extra}");
 }
 
 // L5 — Les sommes sont données à chaque dixième des parties, les dernières étant le résultat.
@@ -361,6 +372,26 @@ fn constant_features_get_no_weight() {
     assert_eq!(weights(&judge, "armor"), (0.0, 0.0));
     assert_eq!(weights(&judge, "level"), (0.0, 0.0));
     assert_ne!(weights(&judge, "units"), (0.0, 0.0));
+}
+
+// C13 — De même un produit qui ne varie pas : ici la partie est toujours finie, le temps restant toujours nul.
+#[test]
+fn constant_products_get_no_weight() {
+    let mut sums = Sums::new(Target::Score, ScenarioId::SoloConquest);
+    let names = Target::Score.names();
+    let units = names
+        .iter()
+        .position(|name| *name == "units")
+        .expect("connue");
+    for game in 0..50_u32 {
+        let mut features = vec![0.0; names.len()];
+        features[units] = f64::from(game % 4);
+        let outcome = 10.0 + 2.0 * features[units];
+        let row = Row { round: 6, features };
+        sums.add_game(u64::from(game), 1.0, &[vec![row]], &[outcome]);
+    }
+    let found = weights(&sums.train().expect("juge").judge, "units");
+    assert!((found.0 - 2.0).abs() < 0.01 && found.1 == 0.0, "{found:?}");
 }
 
 // C11 — Deux lots réunis donnent le même juge que les mêmes parties en un seul, aux arrondis près.

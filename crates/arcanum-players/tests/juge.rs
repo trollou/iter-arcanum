@@ -206,6 +206,9 @@ fn features_read_the_view() {
     let mut announced = seen.clone();
     announced.round_announced_by = Some(PlayerId(0));
     assert_eq!(feature(&announced, "last_turn"), 1.0);
+    let mut by_dummy = seen.clone();
+    by_dummy.dummy.as_mut().expect("un fantôme").announced = true;
+    assert_eq!(feature(&by_dummy, "last_turn"), 1.0);
     let mut ending = seen.clone();
     ending.on_last_turn = true;
     assert_eq!(feature(&ending, "last_turn"), 1.0);

@@ -35,7 +35,7 @@ struct Observed {
 impl Observed {
     fn see(&mut self, view: &PlayerView) {
         let turn = Some((view.round, view.turn));
-        if self.turn == turn || view.figure.is_none() {
+        if self.turn == turn {
             return;
         }
         self.turn = turn;

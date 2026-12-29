@@ -19,6 +19,7 @@ pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,
     PlannerParams, RallyParams, RuleParams,
 };
+pub(crate) use plan::last_turn_of_round;
 pub use plan::{End, Line, Plan, frontier_value, plan, plan_lines, plan_moves, plan_until};
 pub use prospect::prospect;
 pub use rules::{Ruling, rule, rule_from};

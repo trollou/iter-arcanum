@@ -10,7 +10,7 @@ use arcanum_core::{
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 
-use crate::heuristic::{distance, owned_cards, rampaging};
+use crate::heuristic::{distance, last_turn_of_round, owned_cards, rampaging};
 
 const SOLO: &str = include_str!("../../content/ai/juge-solitaire.ron");
 const DUEL: &str = include_str!("../../content/ai/juge-duel.ron");
@@ -54,9 +54,7 @@ const FEATURES: [Feature; 41] = [
     ("round", |p| f64::from(p.view.round)),
     ("cards_left", |p| cards_left(p.view)),
     ("day", |p| flag(p.view.time_of_day == TimeOfDay::Day)),
-    ("last_turn", |p| {
-        flag(p.view.on_last_turn || p.view.round_announced_by.is_some())
-    }),
+    ("last_turn", |p| flag(last_turn_of_round(p.view))),
     ("fame", |p| f64::from(p.view.fame)),
     ("fame_to_level", |p| {
         let missing = |next| f64::from(next) - f64::from(p.view.fame);
