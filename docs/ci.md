@@ -129,6 +129,15 @@ au réglage : un fichier de séries n'a pas le droit d'y toucher. Avant de garde
 après sur les mêmes graines, relire quelques parties tracées (un réglage peut exploiter un défaut du moteur), puis
 mesurer sur des graines jamais vues.
 
+**Entraîner le juge** (spec #426) : l'entrée « train » (`scripts/entrainement/solitaire.ron` ou `duel.ron`) remplace les
+séries par des parties dont apprend un juge ; chaque machine joue celles du plan avec ses graines, et le bilan écrit le
+juge, à copier dans `crates/arcanum-players/content/ai/juge-solitaire.ron` ou `juge-duel.ron`, avec la part des écarts de
+score qu'il explique à chaque manche. En local : `cargo run --release -p arcanum-players --bin train -- --help`. La seconde
+génération du plan joue avec un premier juge (`scripts/entrainement/solitaire-1.ron`, `duel-1.ron`), appris de la première
+seule ; pour le refaire quand les grandeurs changent, entraîner sur une copie du plan sans cette seconde génération.
+Les graines à partir de mille milliards sont réservées à l'entraînement. Un nouveau juge ne remplace l'ancien que
+s'il marque mieux sur des graines neuves (`scripts/series/juge.txt`, `juge-duel.txt`).
+
 **Classement des niveaux** (spec #304) : la série `scripts/series/classement.txt` ajoute au bilan les points Elo
 (`arena --ranking`), à recopier dans `docs/reference/niveaux-ordinateur.md`.
 

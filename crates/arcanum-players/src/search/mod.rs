@@ -5,16 +5,20 @@
 //! états tirés (ADR 0011).
 
 mod campaign;
+mod judge;
 mod params;
 mod rollout;
 
 pub use campaign::{Campaign, Phase};
-pub use params::{SearchParams, SearchParamsError, Strategy};
+pub use judge::{Judge, JudgeError, Target};
+pub use params::{Judges, SearchParams, SearchParamsError, Strategy};
 pub use rollout::policy_moves;
 
 use std::collections::VecDeque;
 
-use arcanum_core::{Action, Interrupt, Player, PlayerView, SimNode, SimStep, Simulator};
+use arcanum_core::{
+    Action, Interrupt, Player, PlayerView, ScenarioId, SimNode, SimStep, Simulator,
+};
 use rand::{RngExt, SeedableRng};
 use rand_chacha::ChaCha8Rng;
 
@@ -123,6 +127,9 @@ pub struct SearchPlayer {
     /// Les poids de Normal, et ceux de la campagne si le joueur la suit (spec #358).
     normal: AiParams,
     campaign: Option<Campaign>,
+    /// Spec #426 : les juges entraînés, sans adversaire et contre des adversaires.
+    solo_judge: Option<Judge>,
+    duel_judge: Option<Judge>,
     /// Les poids en cours d'abord, puis les stratégies des paramètres.
     strategies: Vec<Prepared>,
     threads: usize,
@@ -140,6 +147,8 @@ impl SearchPlayer {
     pub fn new(seed: u64, normal: AiParams, params: SearchParams, threads: usize) -> Self {
         Self {
             strategies: strategies(&normal, &params),
+            solo_judge: params.judges.solo.then(Judge::solo),
+            duel_judge: params.judges.duel.then(Judge::duel),
             params,
             normal,
             campaign: None,
@@ -160,14 +169,35 @@ impl SearchPlayer {
         }
     }
 
-    /// Les poids en cours, ceux de Normal ou de la campagne : la première stratégie, et le juge.
+    /// Spec #426 : le même joueur, avec `judge` là où sert un juge qui prédit la même chose (l'entraînement).
+    pub fn with_judge(mut self, judge: Judge) -> Self {
+        match judge.predicts() {
+            Target::Score => self.solo_judge = Some(judge),
+            Target::Margin => self.duel_judge = Some(judge),
+        }
+        self
+    }
+
+    /// Le juge entraîné qui note les simulations de cette partie ; `None` : la note des poids en cours.
+    pub fn judge(&self, view: &PlayerView) -> Option<&Judge> {
+        if Phase::of(view) == Phase::Duel {
+            return self.duel_judge.as_ref();
+        }
+        // Pas de juge en équipe, où il coûterait des cités (D1), ni au bac à sable (L3).
+        view.scenario
+            .filter(|scenario| scenario.id() == ScenarioId::SoloConquest)
+            .and(self.solo_judge.as_ref())
+    }
+
+    /// Les poids en cours, ceux de Normal ou de la campagne : la première stratégie, et la note des simulations sans
+    /// juge entraîné.
     pub fn weights(&self) -> &AiParams {
         &self.strategies[0].params
     }
 
     /// Prend les poids de la manche de `view`. Une recherche n'en change pas en route : la manche ne
     /// tourne qu'à une frontière, qui ferme le segment (spec #358, L1).
-    fn follow_campaign(&mut self, view: &PlayerView) {
+    pub(crate) fn follow_campaign(&mut self, view: &PlayerView) {
         if let Some(campaign) = &self.campaign {
             let weights = match Phase::of(view) {
                 // Validés à la lecture (C12) ; sinon ceux de Normal.
@@ -280,6 +310,7 @@ impl SearchPlayer {
         let mut values: Vec<Vec<f64>> = vec![Vec::new(); contenders.len()];
         let mut alive: Vec<usize> = (0..contenders.len()).collect();
         let rounds = contenders.len().next_power_of_two().trailing_zeros().max(1) as usize;
+        let view = root.view();
         let mut done = 0;
         for _ in 0..rounds {
             let draws = (budget / rounds / alive.len()).max(1);
@@ -293,7 +324,8 @@ impl SearchPlayer {
                 .collect();
             let rollout = Rollout {
                 me: root.player(),
-                judge: self.weights(),
+                note: self.weights(),
+                judge: self.judge(&view),
                 others: &self.strategies[0].policy,
                 horizon: self.params.horizon,
                 interrupt: stop,
@@ -414,21 +446,27 @@ mod tests {
     use super::*;
 
     fn card_to_play(state: &GameState) -> Option<Action> {
-        legal_actions(state, PlayerId::SOLO)
+        let player = pending_decision(state)?.player;
+        legal_actions(state, player)
             .into_iter()
             .find(|action| matches!(action, Action::PlayCard { .. }))
     }
 
     /// Une partie en solitaire de `scenario`, à la première décision où jouer une carte.
     fn ready_to_play(scenario: Scenario) -> GameState {
-        let config = GameConfig::solo(3, scenario, Hero::Tovak);
+        first_card(&GameConfig::solo(3, scenario, Hero::Tovak))
+    }
+
+    /// La partie de `config` à la première décision où jouer une carte.
+    fn first_card(config: &GameConfig) -> GameState {
         let mut rngs = config.rngs();
-        let mut state = new_game(&config, &mut rngs)
+        let mut state = new_game(config, &mut rngs)
             .iter()
             .fold(GameState::default(), apply);
         while card_to_play(&state).is_none() {
-            let first = legal_actions(&state, PlayerId::SOLO).remove(0);
-            state = simulate(&state, PlayerId::SOLO, &first, &mut rngs).expect("légale");
+            let player = pending_decision(&state).expect("la partie continue").player;
+            let first = legal_actions(&state, player).remove(0);
+            state = simulate(&state, player, &first, &mut rngs).expect("légale");
         }
         state
     }
@@ -478,9 +516,56 @@ mod tests {
         assert_eq!(campaign.compare(root, &contenders, 8, &stop), expected);
     }
     use arcanum_core::{
-        AiLevel, GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game,
-        simulate,
+        AiLevel, GameConfig, GameState, Hero, Scenario, apply, legal_actions, new_game,
+        pending_decision, simulate,
     };
+
+    // Spec #426, C6 — Le juge ne change ni les suites comparées ni les joueurs simulés, seulement leur note.
+    #[test]
+    fn judge_does_not_change_the_contenders() {
+        let duel = GameConfig {
+            heroes: vec![Hero::Arythea, Hero::Tovak],
+            player_names: vec!["A".to_string(); 2],
+            ..GameConfig::solo(3, Scenario::blitz_conquest(), Hero::Arythea)
+        };
+        let solo = GameConfig::solo(3, Scenario::solo_conquest(), Hero::Tovak);
+        for config in [solo, duel] {
+            let state = first_card(&config);
+            let simulator = Simulator::new(&state).expect("une décision");
+            let root = simulator.root();
+            let mut normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+            normal.planner.beam_width = 2;
+            normal.planner.max_nodes = 40;
+            let stop = Interrupt::default();
+            let search = |judges: Judges| {
+                let mut params =
+                    SearchParams::embedded(AiLevel::Expert).expect("paramètres d'Expert");
+                params.horizon = 1;
+                params.policy.max_nodes = 20;
+                params.judges = judges;
+                let mut player = SearchPlayer::new(1, normal.clone(), params, 1)
+                    .with_campaign(Campaign::embedded());
+                player.follow_campaign(&root.view());
+                let contenders = player.contenders(root, &[], &stop);
+                let values = player.compare(root, &contenders, 8, &stop);
+                let ends: Vec<_> = contenders
+                    .into_iter()
+                    .map(|contender| (contender.strategy, contender.line.end))
+                    .collect();
+                let policies: Vec<AiParams> =
+                    player.strategies.into_iter().map(|s| s.policy).collect();
+                (ends, policies, values)
+            };
+            let (ends, policies, notes) = search(Judges::default());
+            let judged = search(Judges {
+                solo: true,
+                duel: true,
+            });
+            assert!(ends.len() >= 2);
+            assert_eq!((judged.0, judged.1), (ends, policies));
+            assert_ne!(judged.2, notes, "le juge note les simulations");
+        }
+    }
 
     // Spec #303, C14 — La destination visée atteinte avant la frontière (budget du planificateur épuisé),
     // Normal reprend la main au lieu de la viser encore.

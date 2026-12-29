@@ -4,27 +4,20 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 use std::time::Instant;
 
+use arcanum_players::output;
 use arcanum_players::tuning::{self, Trial, Tuning, TuningPlan, args};
 
-/// Écrit les poids réglés d'un coup : un réglage interrompu garde le dernier dixième en entier.
+/// Écrit les poids réglés.
 fn save(out: &Path, tuning: &Tuning) -> Result<(), String> {
     let text = ron::ser::to_string_pretty(tuning, ron::ser::PrettyConfig::default())
         .map_err(|error| error.to_string())?;
-    let partial = out.with_extension("partial");
-    std::fs::write(&partial, text)
-        .and_then(|()| std::fs::rename(&partial, out))
-        .map_err(|error| format!("--out cannot be written: {} ({error})", out.display()))
+    output::save(out, &text)
 }
 
 fn tune(plan: &Path, games: u64, seed: u64, threads: usize, out: &Path) -> Result<(), String> {
     let plan =
         TuningPlan::load(plan).map_err(|error| format!("--plan {}: {error}", plan.display()))?;
-    // Un fichier impossible à écrire se dit avant de jouer.
-    std::fs::OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(out)
-        .map_err(|error| format!("--out cannot be written: {} ({error})", out.display()))?;
+    output::check_writable(out)?;
     let start = Instant::now();
     let judge = |trials: &[Trial]| tuning::play(plan.scenario, trials, threads);
     let mut saved = Ok(());

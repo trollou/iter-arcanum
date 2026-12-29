@@ -1,0 +1,27 @@
+# Spec #426, A1 à A4 : à jouer avec `main` en référence. Les juges servent en solitaire (A1, A2) ; ailleurs, rien ne doit
+# changer (A4 : écart nul partout).
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+A1-solo-difficile  solo-conquest  hard    100000..100399  35
+A2-solo-expert     solo-conquest  expert  100000..100199  110
+A4-seul-facile          solo-conquest        easy           100000..100019  4
+A4-seul-normal          solo-conquest        normal         100000..100019  10
+A4-eclair-normal        blitz-conquest       normal,easy    100000..100019  12
+A4-eclair-difficile     blitz-conquest       hard,hard      100000..100019  80
+A4-totale-difficile     full-conquest        hard,normal    100000..100019  90
+A4-totale-facile        full-conquest        normal,easy    100000..100019  25
+A4-equipe-easy          blitz-cooperation    easy,easy      100000..100019  10
+A4-equipe-normal        blitz-cooperation    normal,normal  100000..100019  18
+A4-equipe-hard          blitz-cooperation    hard,hard      100000..100019  60
+A4-equipe-expert        blitz-cooperation    expert,expert  100000..100019  245
+A4-equipe-totale-easy   full-cooperation     easy,easy      100000..100019  20
+A4-equipe-totale-normal full-cooperation     normal,normal  100000..100019  35
+A4-equipe-totale-hard   full-cooperation     hard,hard      100000..100019  120
+A4-equipe-totale-expert full-cooperation     expert,expert  100000..100019  480
+A4-recon-easy           first-reconnaissance easy           100000..100019  4
+A4-recon-deux-easy      first-reconnaissance easy,easy      100000..100019  8
+A4-recon-normal         first-reconnaissance normal         100000..100019  8
+A4-recon-deux-normal    first-reconnaissance normal,normal  100000..100019  16
+A4-recon-hard           first-reconnaissance hard           100000..100019  20
+A4-recon-deux-hard      first-reconnaissance hard,hard      100000..100019  40
+A4-recon-expert         first-reconnaissance expert         100000..100019  70
+A4-recon-deux-expert    first-reconnaissance expert,expert  100000..100019  140
