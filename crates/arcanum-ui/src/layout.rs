@@ -3,8 +3,10 @@
 
 /// Largeur d'une carte de la main ou d'une unité, en points (spec 077).
 pub const CARD_WIDTH: f32 = 216.0;
-/// Hauteur d'une carte de la main ou d'une unité, en points (spec 077).
-pub const CARD_HEIGHT: f32 = 240.0;
+/// Hauteur d'une carte de la main ou d'une unité, en points (spec 077, réduite par l'issue #420 :
+/// les cartes d'action de base
+/// tiennent, le plateau et le panneau de droite gagnent la place).
+pub const CARD_HEIGHT: f32 = 220.0;
 /// Écart entre deux cartes posées côte à côte, sans chevauchement.
 pub const CARD_GAP: f32 = 8.0;
 /// Largeur gardée par une section quand la place manque : deux cartes.

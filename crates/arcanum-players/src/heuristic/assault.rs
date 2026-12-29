@@ -88,6 +88,7 @@ struct Harm {
     walled: bool,
     block: f64,
     wounds: f64,
+    to_hand: f64,
     paralyzes: bool,
 }
 
@@ -98,6 +99,7 @@ impl Harm {
             walled: foe.has(EnemyAbility::Fortified),
             block: foe.block_needed(),
             wounds,
+            to_hand: foe.wounds_to_hand(armor),
             paralyzes: wounds > 0.0 && foe.has(EnemyAbility::Paralyze),
         }
     }
@@ -123,6 +125,7 @@ impl AssaultPlan {
             resisted: [false; 4],
         };
         let mut paralyzed = false;
+        let mut to_hand = 0.0;
         let mut prize = 0.0;
         for (index, ((foe, harm), &fate)) in foes.iter().zip(harms).zip(fates).enumerate() {
             match fate {
@@ -141,11 +144,13 @@ impl AssaultPlan {
             }
             if fate.hits() {
                 plan.outcome.wounds += harm.wounds;
+                to_hand += harm.to_hand;
                 paralyzed |= harm.paralyzes;
             }
         }
-        // Une Blessure d'un Paralysant défausse la main avant l'attaque.
-        if paralyzed && plan.melee > 0.0 {
+        // Une Blessure d'un Paralysant, ou le héros assommé (MKUE p. 9, 5.c), défausse la main avant
+        // l'attaque.
+        if (paralyzed || to_hand >= stakes.knockout) && plan.melee > 0.0 {
             return None;
         }
         let won = fates.iter().all(|fate| fate.is_defeated());
@@ -335,6 +340,7 @@ mod tests {
             reward: 10.0,
             wound: 2.0,
             armor: 3.0,
+            knockout: f64::INFINITY,
         };
         let (mut feasible, mut rejected) = (0, 0);
         for _ in 0..300 {

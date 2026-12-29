@@ -15,6 +15,8 @@
   *Movement* S4, S8 ; *End of Turn* S5, S8 ; *Influence* S1, S7, S10 ; *Forced Withdrawal* S2, S4 ; *Final Scoring* S2
 - Crates touchées : arcanum-core (contenu, règles, vue), arcanum-persistance (tests, parties préparées), arcanum-i18n (libellés), arcanum-ui
 
+> **Modifiée par l'issue #421** (2026-12-28). C41 : la ligne `level.hand_limit_city` disparaît ; le bonus est compté dans le titre « Main » et détaillé dans son infobulle.
+
 ## Objectif
 
 Les cités cessent d'être des cases fermées. Révélée, une cité reçoit ses **défenseurs** selon son **niveau** et sa couleur, face

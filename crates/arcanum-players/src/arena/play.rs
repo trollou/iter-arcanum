@@ -459,6 +459,7 @@ fn measure(
                 fights_won: fights.1,
                 idle_adventure_turns: metrics::idle_adventure_turns(records, player),
                 cities_conquered: metrics::cities_conquered(events(), player),
+                team_city_fights: metrics::team_city_fights(events(), player),
                 max_turn_wait_us: turn_waits.iter().copied().max().unwrap_or(0),
                 turn_waits_us: turn_waits,
                 thinking_each_us: timings[index].iter().map(|m| m.thinking_us).collect(),
@@ -590,4 +591,52 @@ struct DecisionLine<'a> {
     legal_actions: &'a [Action],
     chosen: usize,
     thinking_us: u64,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{Enemy, EnemyToken, EventLog, Hex, ScenarioId, new_game};
+
+    // Spec #402, C14 : les combats de cité à plusieurs d'un siège vont dans son rapport, lus dans le
+    // journal de la partie.
+    #[test]
+    fn seat_report_has_its_team_city_fights() {
+        let hard = SeatSpec::Level(arcanum_core::AiLevel::Random);
+        let config = ArenaConfig::new(ScenarioId::BlitzCooperation, vec![hard.clone(), hard]);
+        let game = game_config(&config, 0);
+        let city = Hex { q: 4, r: 0 };
+        let (player, other) = (PlayerId(1), PlayerId(0));
+        let fight = [
+            Event::CooperativeAssaultProposed {
+                initiator: player,
+                city,
+                shares: vec![(player, 1), (other, 1)],
+            },
+            Event::CooperativeAssaultStarted { shares: Vec::new() },
+            Event::CombatStarted {
+                player,
+                enemies: vec![(city, EnemyToken::new(Enemy::FireMages, 1))],
+            },
+            Event::CombatEnded { player },
+        ];
+        let mut log = EventLog::default();
+        let opening = new_game(&game, &mut game.rngs());
+        for event in opening.into_iter().chain(fight) {
+            log.push(0, event);
+        }
+        let runner = GameRunner::resume(log, Default::default(), Vec::new()).expect("reprise");
+        let report = measure(
+            0,
+            1,
+            Vec::new(),
+            GameOutcome::DecisionCap,
+            &game.scenario,
+            Some(&runner),
+            &[Vec::new(), Vec::new()],
+        );
+        let fights = report.seats.iter().map(|seat| seat.team_city_fights);
+        let counted: Vec<(u32, u32)> = fights.map(|f| (f.started, f.fruitless)).collect();
+        assert_eq!(counted, [(0, 0), (1, 1)]);
+    }
 }

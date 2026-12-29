@@ -1002,3 +1002,24 @@ fn view_shows_city_points_for_everyone() {
         assert_eq!((progress.conquered, progress.cities), (2, 3));
     }
 }
+
+// Issue #421 — Compendium, *End of Turn* S8 : le bonus de cité d'un autre joueur est dans la vue.
+#[test]
+fn opponent_view_carries_city_hand_bonus() {
+    let (first, state) = shared_city(1);
+    let state = enter_city(&state);
+    let bonus = state.city_hand_bonus(first);
+    assert!(bonus > 0);
+    let viewer = state
+        .turn_order()
+        .iter()
+        .copied()
+        .find(|&player| player != first)
+        .expect("un autre joueur");
+    let opponent = arcanum_core::view(&state, viewer)
+        .opponents
+        .into_iter()
+        .find(|opponent| opponent.player == first)
+        .expect("dans la vue");
+    assert_eq!(opponent.city_hand_bonus, bonus);
+}

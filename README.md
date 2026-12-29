@@ -1,5 +1,7 @@
 # Iter Arcanum
 
+![banner](site/images/banner.jpg)
+
 **Website: [trollou.github.io/iter-arcanum](https://trollou.github.io/iter-arcanum/)**
 
 *Iter Arcanum* (Latin for "the journey of the arcana") is a desktop game, solo or for 2 to 4 players, human or computer, on one screen, **heavily inspired by the Mage Knight board game**. You play a hero who explores a realm, fights enemies, recruits units, conquers sites and grows stronger, turn after turn, by playing cards.

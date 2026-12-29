@@ -6,15 +6,16 @@ use std::mem::Discriminant;
 use std::rc::Rc;
 
 use arcanum_core::{
-    Action, CardId, CardPlay, DeedCard, Effect, FrontierReason, Hex, Interrupt, ManaPayment,
-    OpponentView, PlayerView, SimNode, SimStep, Spell,
+    Action, CardId, CardPlay, DeedCard, Effect, FinalScore, FrontierReason, Hex, Interrupt,
+    ManaPayment, OpponentView, PlayerView, SimNode, SimStep, Spell, WoundPile,
 };
 use rand::RngExt;
 use rand_chacha::ChaCha8Rng;
 
-use super::goals::{besieging, entry_gain, threshold_gain};
+use super::goals::{assault_gain, besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
+use super::prospect::prospect_with;
 use super::rules::{MAX_TURN_STEPS, walks};
 use crate::grouping::group_actions;
 
@@ -313,8 +314,8 @@ struct Search<'a> {
     in_fight: bool,
     /// Le héros est en combat, ou des ennemis l'attendent.
     opened: bool,
-    /// Renoncer à l'assaut accepté est écarté à toute profondeur, pas seulement en premier coup : sinon
-    /// il jouait toutes ses cartes pour en avoir le droit (C77, D14).
+    /// Renoncer à une part gagnable est écarté à toute profondeur, pas seulement en premier coup : c'est la
+    /// règle qui en décide (spec #402), pas la valeur d'une suite.
     promised: bool,
     memo: ChoiceMemo,
     /// La meilleure feuille de chaque choix de la racine.
@@ -539,7 +540,7 @@ fn engaged(view: &PlayerView) -> bool {
 
 /// Attendu dans une cité : son assaut coopératif est accepté, il n'y est pas encore entré (MKUE p. 13,
 /// 6.b). Une suite arrêtée là ne vaut rien : ce serait renoncer.
-fn awaited(view: &PlayerView) -> bool {
+pub(super) fn awaited(view: &PlayerView) -> bool {
     view.cooperative_assault.as_ref().is_some_and(|assault| {
         assault.current_participant() == Some(view.player)
             && !assault.given_up.contains(&view.player)
@@ -656,11 +657,21 @@ fn frontier_value_from(
     }
     let frontier = &params.frontier;
     // Avenant 2 : entrer dans un site d'aventure vaut l'issue du combat, pas la couleur tirée.
-    let entry = matches!(action, Action::EnterAdventureSite)
-        .then(|| entry_gain(view, params, memo))
-        .flatten();
+    // Spec #358, C9 : de même engager un assaut de nuit, dont le défenseur est encore caché.
+    let entry = match action {
+        Action::EnterAdventureSite => entry_gain(view, params, memo),
+        Action::StartCombat => assault_gain(view, params, memo),
+        _ => None,
+    };
     let turn_end = reasons.contains(&FrontierReason::TurnEnd);
-    let base = if turn_end { end } else { note };
+    let base = if turn_end {
+        end
+    } else if *action == Action::EndCombat {
+        // Spec #402 : finir le combat abandonne sa suite, que la note du nœud compte encore.
+        note - prospect_with(view, params, &memo.plans).unwrap_or(0.0)
+    } else {
+        note
+    };
     let reasons_value: f64 = reasons
         .iter()
         .map(|reason| match reason {
@@ -720,6 +731,24 @@ fn probable_discard(rival: &OpponentView) -> f64 {
     1.0 - 0.75_f64.powf(rival.hand_size as f64)
 }
 
+/// Le joueur finit-il son dernier tour de la manche ? Sa main retournera dans son paquet, Blessures comprises
+/// (MKUE p. 11, *Wounds and Healing* 1.c).
+fn last_turn_of_round(view: &PlayerView) -> bool {
+    view.round_announced_by.is_some()
+        || view.on_last_turn
+        || view.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+}
+
+/// Les points que rend au score une Blessure retirée du jeu (MKUE p. 11, 4.a).
+fn wound_score(view: &PlayerView) -> f64 {
+    let score = view.provisional_score;
+    let cleaned = FinalScore {
+        wounds: score.wounds.saturating_sub(1),
+        ..score
+    };
+    (cleaned.total() - score.total()) as f64
+}
+
 /// Ce que le coup nomme : une carte, une unité, une compétence ; ou ce qu'il coûte à coup sûr
 /// (piller un village : Réputation −1, spec 041).
 fn known_gain(view: &PlayerView, action: &Action, params: &AiParams) -> f64 {
@@ -743,14 +772,22 @@ fn known_gain(view: &PlayerView, action: &Action, params: &AiParams) -> f64 {
             note.units * f64::from(unit.unit.definition().level)
         }
         Action::PlunderVillage => -note.reputation,
-        // Les cartes défaussées en fin de tour quittent la réserve de la manche : sans ce coût, la
-        // note du nœud de départ ne voit pas la défausse (fil 3).
-        Action::EndTurn { discard, .. } => {
-            -note.round_reserve
-                * discard
-                    .iter()
-                    .filter(|card| !card.card().is_wound())
-                    .count() as f64
+        // La note du nœud de départ ne voit pas la fin du tour : les cartes défaussées quittent la réserve de
+        // la manche (fil 3), les Blessures la main, ou le jeu sur la clairière (issue #435).
+        Action::EndTurn { discard, glade, .. } => {
+            let rested = discard.iter().filter(|card| card.card().is_wound()).count();
+            let useful = discard.len() - rested;
+            let relieved = if last_turn_of_round(view) {
+                0
+            } else {
+                rested + usize::from(*glade == Some(WoundPile::Hand))
+            };
+            let removed = if glade.is_some() {
+                note.score * wound_score(view)
+            } else {
+                0.0
+            };
+            removed - note.round_reserve * useful as f64 - note.wound_in_hand * relieved as f64
         }
         Action::PlayCard { card, play } if card.card().is_spell() => {
             rival_spell_gain(view, *card, play, params)

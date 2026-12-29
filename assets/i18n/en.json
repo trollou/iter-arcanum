@@ -20,7 +20,15 @@
   "hand": {
     "empty": "No card in hand",
     "title": "Hand",
-    "title_of": "{name}'s hand: {count} card(s)"
+    "title_of": "{name}'s hand: {count}/{limit}",
+    "count": "Hand: {count}/{limit}",
+    "limit": "Hand limit: {limit}",
+    "limit_level": "Level {level}: {limit}",
+    "limit_keep": "Keeps: +{bonus}",
+    "limit_city": "City: +{bonus}",
+    "limit_ignored": "(not counted: only the greatest bonus applies)",
+    "next_meditation": "Next draw: +{bonus} (Meditation)",
+    "next_planning": "Next draw: +1 if you keep at least 2 cards (Planning)"
   },
   "deck": {
     "count": "Deck: {count} card(s)"
@@ -1462,6 +1470,8 @@
     "move_as_attack": "Move as Attack ({move} left)",
     "move_as_ranged": "2 Move as Ranged Attack ({move} left)",
     "influence_as_block": "Influence as Block ({influence} left)",
+    "choose_targets_first": "Choose your targets first",
+    "choose_block_first": "Choose the attack to block first",
     "use_deferred_attack": "Add {attack}",
     "primary": {
       "to_block": "Move on to blocking",
@@ -1499,8 +1509,9 @@
     "pending": "Level {level} at the end of the turn"
   },
   "reputation": {
-    "line": "Reputation: {reputation} · interaction bonus {bonus}",
-    "line_x": "Reputation: X · no interaction"
+    "note": "{bonus} (reputation {reputation})",
+    "note_x": "(reputation X)",
+    "blocked": "No interaction"
   },
   "interaction": {
     "button": "Interact with the locals",
@@ -1509,12 +1520,8 @@
     "city_shields": "Shields in the city: Influence +{bonus}"
   },
   "level": {
-    "stats": "Hand limit {hand_limit} · Command tokens {command}",
     "gained": "Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token",
     "gained_even": "Level {level}: a Skill and an Advanced Action gained",
-    "hand_limit_keep": "Hand limit: {limit} (+{bonus} keep)",
-    "hand_limit_city": "Hand limit: {limit} (+{bonus} city)",
-    "next": "Level {level}: {reward}",
     "row": "Level {level} ({fame} Fame): {reward}",
     "track_title": "Hero progression",
     "current": "(current level)",
@@ -1605,6 +1612,7 @@
     "nothing_this_turn": "Nothing notable"
   },
   "unit": {
+    "cost_hint": "Recruitment cost (Influence)",
     "peasants": {
       "name": "Peasants",
       "ability_1": "Attack or Block 2",
@@ -1714,8 +1722,6 @@
       "ability_2": "Block 8, doubled against a [[swift]]Swift enemy",
       "ability_3": "(<green>green</green> mana) Your Units gain all resistances this turn"
     },
-    "cost": "Cost: [[influence]]Influence {influence}",
-    "level": "Level {level}",
     "armor": "[[armor]]Armor {armor}",
     "recruit": {
       "village": "Village",
@@ -1724,12 +1730,22 @@
       "mage_tower": "Mage Tower",
       "city": "City"
     },
-    "recruit_sites": "Recruit: {list}",
     "elite": "Elite",
     "regular": "Regular"
   },
   "units": {
+    "any_tokens": "2 tokens of any colours",
+    "tokens_prompt": "2 tokens:",
+    "token_undo": "Take this token back",
+    "wounds_short": "wounds the unit",
+    "or": "or",
+    "extra_mana": "Mana to pay: {colors}",
+    "wound_mark": "· wounds unit",
+    "wounds_itself": "The unit takes a Wound.",
     "header": "Units: {count}/{command}",
+    "tokens_line": "Level {level}: {command} Command token(s)",
+    "bonds_free": "Bonds of Loyalty: 1 slot, free (recruit for 5 less)",
+    "bonds_used": "Bonds of Loyalty: 1 slot, taken ({name})",
     "line": "{name} · level {level}",
     "ready": "Ready",
     "spent": "Spent",
@@ -2187,7 +2203,8 @@
     },
     "ritual_of_pain": {
       "name": "Ritual of Pain",
-      "text": "Once per Round, outside combat: destroy up to two Wounds from your hand, then put the skill in the center. On your next turn, you may take it back, flipped, to play a Wound sideways like any other card: it gives 3 points instead of 1."
+      "text": "Once per Round, outside combat: destroy up to two Wounds from your hand, then put the skill in the center. On your next turn, you may take it back, flipped, to play a Wound sideways like any other card: it gives 3 points instead of 1.",
+      "coop_text": "Once per Round, outside combat: its owner destroys up to two Wounds from their hand, then offers it to their allies. Until the owner's next turn, an ally may return it, flipped, to play a Wound sideways, in combat too: it gives 3 points instead of 1."
     },
     "healing_ritual": {
       "name": "Healing Ritual",
@@ -2231,7 +2248,8 @@
     },
     "source_opening": {
       "name": "Source Opening",
-      "text": "Once per Round: you may reroll a Source die, then put the skill in the center. On your next turn, take it back, flipped, to use one more Source die of a basic color, and gain a crystal of that color."
+      "text": "Once per Round: you may reroll a Source die, then put the skill in the center. On your next turn, take it back, flipped, to use one more Source die of a basic color, and gain a crystal of that color.",
+      "coop_text": "Once per Round: its owner may reroll a Source die, then offers it to their allies. Until the owner's next turn, an ally may return it, flipped, to use one more Source die of a basic color: the owner gains a crystal of that color. The ally chooses at the end of their turn whether to reroll that die."
     },
     "source_freeze": {
       "name": "Source Freeze",
@@ -2275,7 +2293,8 @@
     },
     "calming_the_weather": {
       "name": "Calming the Weather",
-      "text": "Once per Round: this turn, every terrain costs you 2 Move points less, but not below 1. Put the skill in the center. On your next turn, take it back, flipped, so that every terrain costs 1 point less, but not below 1."
+      "text": "Once per Round: this turn, every terrain costs you 2 Move points less, but not below 1. Put the skill in the center. On your next turn, take it back, flipped, so that every terrain costs 1 point less, but not below 1.",
+      "coop_text": "Once per Round: this turn, every terrain costs its owner 2 Move points less, but not below 1, then they offer it to their allies. Until the owner's next turn, an ally may return it, flipped: for the rest of that ally's turn, every terrain costs them 1 point less, but not below 1."
     },
     "prayer_of_weather": {
       "name": "Prayer of Weather",
@@ -2319,7 +2338,8 @@
     },
     "mana_overload": {
       "name": "Mana Overload",
-      "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped."
+      "text": "Once per Round: choose a color other than <gold>gold</gold> and gain a mana token of that color, then put the skill in the center with that color. The next time you use that mana to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block, it gives 4 more, and the skill comes back to you flipped.",
+      "coop_text": "Once per Round: its owner chooses a color other than <gold>gold</gold>, gains a mana token of that color, then offers it to their allies with that color. Until the owner's next turn, the first ally who uses a mana of that color to power a card that gives [[move]]Move, [[influence]]Influence, an [[attack]]Attack or a [[block]]Block gets 4 more from it, with nothing to ask for, and the skill comes back to its owner flipped."
     },
     "mana_exploit": {
       "name": "Mana Exploit",
@@ -2357,8 +2377,6 @@
     "keep_die": "Keep this die as it is",
     "no_dice": "Who Needs Magic: no Source die this turn",
     "interaction_influence": "Interaction Influence: {amount}",
-    "bonds_token": "Loyalty token: recruit for 5 less",
-    "bonds_token_used": "Loyalty token: {name}",
     "bonds_recruit": "Recruit under Loyalty: {name} ({cost})",
     "sideways": "Sideways: {value}",
     "with_leadership": "With Leadership: {effect}"

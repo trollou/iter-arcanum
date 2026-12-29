@@ -122,6 +122,9 @@ fn hand_hidden_until_revealed() {
     assert_eq!(hand_over.title, "Sam, à vous de jouer");
     assert_eq!(hand_over.reveal.label, "Voir ma main");
     assert_eq!(hand_over.reveal.command, Command::RevealHand);
+    // Issue #421 : ni compte ni limite tant que la main est cachée.
+    assert_eq!(screen.hand_title, "Main");
+    assert_eq!(screen.hand_tooltip, "");
     assert!(screen.hand.is_empty(), "main cachée");
     assert!(session.legal_actions().is_empty());
     let len = session.runner().log().len();

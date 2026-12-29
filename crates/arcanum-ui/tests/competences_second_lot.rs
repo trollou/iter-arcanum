@@ -209,6 +209,10 @@ fn skill_in_center_and_its_advantage() {
         line(&screen, Skill::RitualOfPain).state.as_deref(),
         Some("Au centre : avantage au prochain tour")
     );
+    // Issue #418 : en solo, le texte reste celui du solo.
+    let solo_text = catalog.text(&Skill::RitualOfPain.text_key());
+    let tooltip = &line(&screen, Skill::RitualOfPain).tooltip;
+    assert!(tooltip.ends_with(&solo_text), "{tooltip}");
     // Pas d'avantage le tour même (Q1).
     let advantage = "Avantage de Rituel de guérison";
     assert!(
@@ -935,9 +939,10 @@ fn bonds_of_loyalty_token_and_recruit() {
     let catalog = french();
     let state = bonded(&[], &[crossbowmen(), herbalists()]);
     let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    assert_eq!(screen.units.header, "Unités : 0/1 +1");
     assert_eq!(
-        screen.units.bonds_token.as_deref(),
-        Some("Jeton de Loyauté : recrutement −5")
+        screen.units.header_tooltip,
+        "Niveau 1 : 1 jeton(s) de commandement\nLoyauté sans faille : 1 emplacement, libre (recrutement −5)"
     );
     let recruit = |unit, bonds| Action::RecruitUnit {
         unit,
@@ -973,8 +978,8 @@ fn bonds_of_loyalty_token_and_recruit() {
     let screen = screen_of(&after, &ScreenMode::Normal, &catalog);
     // Issue #26 : le jeton occupé reste affiché et nomme son unité.
     assert_eq!(
-        screen.units.bonds_token.as_deref(),
-        Some("Jeton de Loyauté : Arbalétriers d'Utem")
+        screen.units.header_tooltip,
+        "Niveau 1 : 1 jeton(s) de commandement\nLoyauté sans faille : 1 emplacement, occupé (Arbalétriers d'Utem)"
     );
     assert!(
         !screen
@@ -999,7 +1004,7 @@ fn bonds_unit_not_counted_in_units_header() {
         },
     );
     let screen = screen_of(&after, &ScreenMode::Normal, &catalog);
-    assert_eq!(screen.units.header, "Unités : 0/1");
+    assert_eq!(screen.units.header, "Unités : 0/1 +1");
     assert_eq!(screen.units.units.len(), 1);
 }
 
@@ -1065,4 +1070,76 @@ fn greyed_sideways_skill_keeps_its_values() {
         .collect();
     assert_eq!(faces, ["De côté : 2", "De côté : 3"]);
     assert!(who_needs_magic.options.iter().all(|b| b.command.is_none()));
+}
+
+// Issue #417 — le bouton « Avec Charisme » d'une capacité qui blesse l'unité le dit aussi.
+#[test]
+fn leadership_button_of_a_wounding_ability_says_so() {
+    let catalog = french();
+    let swordsmen = arcanum_core::UnitCard::new(arcanum_core::Unit::UtemSwordsmen, 1);
+    let state = Units {
+        owned: vec![swordsmen],
+        placed: vec![(prowlers(), ORCS_2)],
+        ..Units::default()
+    }
+    .state();
+    let state = done(&state, challenge(ORCS_2));
+    let state = owning(done(&state, Action::StartCombat), &[Skill::Leadership]);
+    let state = to_block_phase(&state);
+    let state = done(&state, declare_block(prowlers()));
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    let led: Vec<(bool, bool)> = screen.units.units[0]
+        .effects
+        .iter()
+        .filter(|button| button.tooltip.starts_with("Avec Charisme"))
+        .map(|button| {
+            (
+                button.mark.as_deref() == Some("· unité blessée"),
+                button.tooltip.contains("L'unité reçoit une Blessure."),
+            )
+        })
+        .collect();
+    // Parade 3, puis Parade 6 qui blesse.
+    assert_eq!(led, [(false, false), (true, true)]);
+}
+
+// Issue #417 — les boutons « Avec Charisme » des Mages d'Altem montrent aussi le mana en plus.
+#[test]
+fn leadership_buttons_of_priced_options_show_their_mana() {
+    use arcanum_core::{BasicColor, ManaColor};
+    let catalog = french();
+    let mages = arcanum_core::UnitCard::new(arcanum_core::Unit::AltemMages, 1);
+    let state = Units {
+        level: 9,
+        owned: vec![mages],
+        placed: vec![(prowlers(), ORCS_2)],
+        ..Units::default()
+    }
+    .state();
+    let state = [BasicColor::Blue, BasicColor::Red]
+        .into_iter()
+        .fold(state, |state, color| {
+            apply(
+                state,
+                &Event::CrystalGained {
+                    player: SOLO,
+                    color,
+                },
+            )
+        });
+    let state = done(&state, challenge(ORCS_2));
+    let state = owning(done(&state, Action::StartCombat), &[Skill::Leadership]);
+    let state = to_block_phase(&state);
+    let state = done(&state, declare_block(prowlers()));
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    let led: Vec<_> = screen.units.units[0]
+        .effects
+        .iter()
+        .filter(|button| button.tooltip.starts_with("Avec Charisme"))
+        .map(|button| (button.color, button.second_color))
+        .collect();
+    let blue = Some(ManaColor::Basic(BasicColor::Blue));
+    let red = Some(ManaColor::Basic(BasicColor::Red));
+    // Parade de feu glacé 5, 7 (bleu), 7 (rouge), 9 (les deux).
+    assert_eq!(led, [(None, None), (blue, None), (red, None), (blue, red)]);
 }

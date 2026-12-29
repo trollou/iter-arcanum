@@ -1,7 +1,7 @@
 # #358 — Difficile et Expert : préparer la prise des cités
 
 - Statut : validée (Mathieu, 2026-12-25), implémentée le 2026-12-26 ; A1 manqué, accepté (D4), les autres critères atteints
-- Issue : #358 (Epic #301, milestone v0.7.0)
+- Issue : #358 (Epic #301, milestone v0.7.0), avenant de l'issue #424 (assaut de nuit : C9, C10, C13, D5)
 - Dépend de : spec #303 (recherche entre stratégies), #201 (note, buts, assaut estimé), #371 (outils de mesure)
 - Livret : MKUE p. 10 (*City Assaults*), p. 13 (*Cooperative City Assault*), p. 19 et 20 (scénarios)
 - Crates touchées : arcanum-players
@@ -20,6 +20,10 @@ vise un premier palier, des parties où une cité est prise (D2) ; les victoires
 
 - **Défenseurs d'une cité** : retournés dès qu'un héros est à côté, même la nuit (carte City, *even at Night* ; spec 062). Au pied d'une cité, l'ordinateur
   les voit donc toujours : un assaut de nuit s'estime comme de jour. Rien ne change : l'ordinateur joue avec les actions existantes.
+- **Défenseurs d'une forteresse ou d'une tour de mage, la nuit** (MKUE p. 8, 1) : ils restent face cachée jusqu'à l'engagement. Quand l'ordinateur
+  envisage d'engager ce combat, il le vaut par son **issue estimée** avec la main réelle, moyenne des tirages possibles de la couleur, ennemis
+  errants provoqués compris, à la place du but de ce site et de la valeur de la couleur du jeton. Cette règle vaut pour **tous les niveaux qui
+  planifient** (Facile compris, qui partage le planificateur) et tous les scénarios (D5).
 
 ## Modèle
 
@@ -50,12 +54,12 @@ Valeurs de départ, celles des mesures (les autres poids sont ceux de Normal) :
 | `goals.city_reward` | 10 | 15,4 | 30 |
 | `goals.exploration` | 2,5 | 2,5 | 5 |
 | `note.expected_wound` | -1,5 | -1,5 | -0,8 |
-| `note.defenders` | 0 | 0 | 10 |
+| `note.defenders` | 0 | 0 | 10 (30 depuis [#402](issue-402-assauts-perdus.md)) |
 | `note.tiles` | 0 | 0 | 2 |
 | `goals.besieging` | 1 | 1 | 0,3 |
 
 La maquette apporte les deux termes de la note, `besieging` et les outils de mesure. **Ne pas reprendre** le but suivi d'un tour à
-l'autre ni les cartes gardées en main, sans effet, ni l'assaut de nuit (D3).
+l'autre ni les cartes gardées en main, sans effet. L'assaut de nuit, écarté d'abord (D3), est rétabli (D5).
 
 ## Essai de faisabilité
 
@@ -167,14 +171,18 @@ première qu'à la manche 5. Il manque plus d'une manche d'avance, qu'aucun rég
   croissance et siège aux manches 4 à 6 (`siege_weights_start_three_rounds_from_the_end`).
 - **C4** — Conquête éclair et Conquête totale (adversaires), Première reconnaissance (aucune cité à prendre) : poids de Normal à toutes les manches
   (`campaign_weights_need_cities_and_no_opponent`).
-- **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée
+- **C5** — Facile et Normal gardent leurs poids dans tous les scénarios : même suite de coups qu'avant la spec pour une graine donnée, hors assaut de nuit (C9)
   (`normal_ignores_campaign_weights`).
 - **C6** — Défenseurs vaincus : avec les poids de siège, la note de deux états identiques sauf un défenseur de cité vaincu de plus diffère de `defenders`
   (`defeated_defender_stays_in_the_note`).
 - **C7** — Tuiles : une tuile de moins dans la pioche ajoute `tiles` à la note ; rien sans cité à prendre (`revealed_tile_stays_in_the_note`).
 - **C8** — Une cité connue reste à prendre : le but d'exploration et la valeur d'une tuile révélée sont multipliés par `besieging` ; toutes les cités
   connues prises, par 1 (`known_city_dampens_exploration`).
-- **C9**, **C10** — Retirés (D3).
+- **C9** — La nuit, Normal assaille une forteresse au défenseur caché que sa main vainc, pas avec une main qui n'en vainc aucun
+  (`hero_assaults_a_hidden_keep_his_hand_wins`).
+- **C10** — La valeur d'engager cet assaut ne dépend ni des poids `frontier.enemies` ni du poids du but de ce combat : l'issue estimée les remplace
+  (`night_assault_replaces_the_color_and_the_goal`).
+- **C13** — Un ennemi errant provoqué par l'assaut compte dans l'issue (`night_assault_counts_the_provoked_enemy`).
 - **C11** — Dans l'arène, un siège Difficile ou Expert joue avec les poids de campagne, `--params` donné ou non (`arena_hard_seat_uses_campaign_weights`).
 - **C12** — Difficile, budget minimal, finit une partie de Conquête en solitaire et une de Coopération éclair sans anomalie (couvert par
   `hard_plays_every_scenario`, spec #303, C9, avec les poids de campagne).
@@ -261,7 +269,7 @@ La vue ne gagne aucun champ. Tuiles : seul leur nombre dans la pioche compte (C7
 
 - Gagner ces scénarios (50 % et 75 % de victoires) : issue #387.
 - Creuser l'écart entre Difficile et Normal en duel.
-- Changer Facile et Normal.
+- Changer les poids de Facile et de Normal (l'assaut de nuit, C9, change en revanche leurs coups).
 
 ## Questions ouvertes
 
@@ -273,7 +281,23 @@ Aucune.
   des objectifs tirés des mesures.
 - **D2** (Mathieu, 2026-12-25) — La spec est validée comme premier palier, sans victoire attendue ; l'objectif de 50 % et 75 % passe à l'issue #387.
 - **D3** (Mathieu, 2026-12-25) — L'estimation d'un assaut de nuit contre des défenseurs face cachée (C9, C10) est retirée : ce cas n'arrive jamais
-  devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable.
+  devant une cité. Dans la maquette, elle ne servait qu'aux forteresses et aux tours de mage, sans effet mesurable. **Annulée par D5.**
 - **D4** (Mathieu, 2026-12-26) — Le siège ne vaut qu'en coopération. En solitaire, il coûte environ 10 points de score sans gain net de cités ; en
   coopération, il fait passer les parties avec une cité prise de 3 % à 14 % (Résultats). La cible de A1 reste manquée, ce choix l'accepte. Cas
   modifiés : C2, C3, L3.
+- **D5** (Mathieu, 2026-12-27, issue #424) — D3 est annulée : mesurée sur le score et sur plus de parties que devant les cités, l'estimation de
+  l'assaut de nuit apporte un petit gain (Normal, Conquête en solitaire, 96 parties : + 2,6 ± 1,1 de score ; Difficile, 24 parties :
+  + 1,5 ± 1,4, non concluant). C9 et C10 sont rétablis, C13 ajouté.
+
+  Confirmé sur le code final, Conquête en solitaire, graines neuves, avant → après sur les mêmes parties (le 2026-12-28) :
+
+  | Niveau | Graines | Gloire | Score |
+  |---|---|---|---|
+  | Normal | 40000 à 40399 | 41,8 → 42,7 (+ 0,9 ± 0,3) | 65,7 → 67,6 (+ 1,9 ± 0,4) |
+  | Difficile | 41000 à 41149 | 47,0 → 48,0 (+ 1,0 ± 0,6) | 76,9 → 80,1 (+ 3,1 ± 0,9) |
+
+  Parties avec une cité prise : Normal 1 % → 0 %, Difficile 2 % → 3 % (pas d'écart mesurable). Temps de calcul non mesuré à part.
+
+  **Facile** garde la correction (défaut de calcul, pas un choix de niveau ; arbitrage du fil coordinateur, 2026-12-28). Même méthode, graines 40000
+  à 40399 : Gloire 29,8 → 30,4 (+ 0,6 ± 0,2), score 47,8 → 49,0 (+ 1,2 ± 0,3). Normal contre Facile, Conquête éclair, 400 parties (graines 42000 à
+  42199, places alternées) : Normal gagne 66 % avant comme après (écart 0 ± 1 point), dans la cible de 65 à 70 % (spec #201, A2).

@@ -220,6 +220,7 @@ pub(super) fn boost_hand_card(
                             face,
                             mark: None,
                             color: None,
+                            second_color: None,
                             command: Some(boost_command(
                                 legal_actions,
                                 &view.source,

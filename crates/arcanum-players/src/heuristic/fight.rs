@@ -9,9 +9,9 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use arcanum_core::{
-    AttackKind, BasicColor, BasicEffect, DeedCard, Effect, Efficiency, Element, Enemy,
+    AttackKind, BasicColor, BasicEffect, Cost, DeedCard, Effect, Efficiency, Element, Enemy,
     EnemyAbility, EnemyAttack, EnemyColor, ManaColor, PlayerView, Resistance, Site, Skill,
-    SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
+    SkillEffect, SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
 };
 
 use super::assault::{AssaultPlan, ReadyHand, assault_plans};
@@ -88,6 +88,8 @@ pub struct Stakes {
     pub wound: f64,
     /// L'armure du héros.
     pub armor: f64,
+    /// Les Blessures en main qui l'assomment : il défausse alors sa main (MKUE p. 9, 5.c).
+    pub knockout: f64,
 }
 
 /// L'issue estimée : la probabilité de victoire, les Blessures attendues du héros et la valeur
@@ -113,6 +115,15 @@ pub struct Resources {
     supply: Supply,
     /// Les options des compétences prêtes, de jour puis de nuit.
     skills: Vec<(Powers, Powers)>,
+}
+
+/// Ce que coûte une source de points de déplacement : la carte de ce rang dans la main, l'unité de
+/// ce rang, ou rien qui serve au combat (compétence).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Spent {
+    Card(usize),
+    Unit(usize),
+    Skill,
 }
 
 /// Une carte ou une unité : ses options sans mana, et avec un mana de sa couleur.
@@ -384,40 +395,35 @@ impl Resources {
     /// La main réelle, pour un combat de ce tour.
     pub fn real(view: &PlayerView) -> Resources {
         let hand: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
-        Resources::of(view, &hand, Supply::Real(Mana::of(view)))
+        Resources::of(view, &hand, Supply::Real(Mana::of(view)), &[])
     }
 
-    /// Les mains réelles possibles une fois payés `cost` points de déplacement : sans une carte dont
-    /// l'effet de base y suffit, ou sans autant de cartes jouées de côté (MKUE p. 4 et p. 7, 3).
+    /// Les ressources réelles possibles une fois payés `cost` points de déplacement, 2 au plus
+    /// (MKUE p. 4 et p. 7, 3) : sans les cartes ou l'unité dépensées par une source qui y suffit
+    /// seule, ou par deux sources d'un point (issue #408).
     pub(super) fn after_moving(view: &PlayerView, cost: u32) -> Vec<Resources> {
         let hand: Vec<DeedCard> = view.hand.iter().map(|card| card.card()).collect();
-        let playable: Vec<usize> = (0..hand.len())
-            .filter(|&index| !hand[index].is_wound())
-            .collect();
-        let without = |spent: &[usize]| {
+        let without = |spent: &[Spent]| {
             let kept = hand.iter().enumerate();
             let kept: Vec<DeedCard> = kept
-                .filter(|(index, _)| !spent.contains(index))
+                .filter(|(index, _)| !spent.contains(&Spent::Card(*index)))
                 .map(|(_, &card)| card)
                 .collect();
-            Resources::of(view, &kept, Supply::Real(Mana::of(view)))
+            Resources::of(view, &kept, Supply::Real(Mana::of(view)), spent)
         };
-        match cost {
-            0 => vec![without(&[])],
-            _ => {
-                let one = playable
-                    .iter()
-                    .filter(|&&index| cost == 1 || moves(hand[index]) >= cost)
-                    .map(|&index| without(&[index]));
-                let two = playable
-                    .iter()
-                    .enumerate()
-                    .flat_map(|(rank, &a)| playable[rank + 1..].iter().map(move |&b| [a, b]))
-                    .filter(|_| cost == 2)
-                    .map(|pair| without(&pair));
-                one.chain(two).collect()
-            }
+        if cost == 0 {
+            return vec![without(&[])];
         }
+        let sources = move_sources(view, &hand);
+        let (alone, partial): (Vec<_>, Vec<_>) =
+            sources.into_iter().partition(|&(points, _)| points >= cost);
+        // `partial` n'a que des sources d'un point, et `cost` vaut alors 2 : toute paire suffit.
+        let one = alone.iter().map(|&(_, spent)| without(&[spent]));
+        let two = partial
+            .iter()
+            .enumerate()
+            .flat_map(|(rank, &(_, a))| partial[rank + 1..].iter().map(move |&(_, b)| [a, b]));
+        one.chain(two.map(|pair| without(&pair))).collect()
     }
 
     /// La main type d'un tour à venir : `hand_limit` fois la carte moyenne de la main et de la
@@ -429,10 +435,11 @@ impl Resources {
             count: view.hand_limit.min(cards.len()),
             mana: 1.0 + f64::from(view.inventory.total()),
         };
-        Resources::of(view, &cards, supply)
+        Resources::of(view, &cards, supply, &[])
     }
 
-    fn of(view: &PlayerView, cards: &[DeedCard], supply: Supply) -> Resources {
+    /// Les unités de `spent` ne combattent pas.
+    fn of(view: &PlayerView, cards: &[DeedCard], supply: Supply, spent: &[Spent]) -> Resources {
         let skills = ready_skills(view).map(|skill| {
             let options = skill.definition().options();
             let at = |time| Powers::of_effects(options.iter().map(|o| o.effect(time)));
@@ -441,7 +448,10 @@ impl Resources {
         Resources {
             computed: RefCell::default(),
             cards: cards.iter().copied().map(Powerable::of_card).collect(),
-            units: ready_units(view).map(Powerable::of_unit).collect(),
+            units: ready_units(view)
+                .filter(|(index, _)| !spent.contains(&Spent::Unit(*index)))
+                .map(|(_, card)| Powerable::of_unit(card))
+                .collect(),
             supply,
             skills: skills.collect(),
         }
@@ -504,11 +514,72 @@ impl Resources {
     }
 }
 
-/// Les points de déplacement de l'effet de base d'une action.
+/// Ce qui peut donner des points de déplacement avant d'entrer, avec ce qu'il donne : cartes, effet
+/// de base ou jouées de côté (MKUE p. 7, 3), unités et compétences prêtes (issue #408). Sans mana :
+/// renforcer une carte ou Pouvoir universel est ignoré ; aucune unité n'en demande pour se déplacer.
+fn move_sources(view: &PlayerView, hand: &[DeedCard]) -> Vec<(u32, Spent)> {
+    let sideways: Vec<Skill> = ready_skills(view)
+        .filter(|skill| skill.definition().effect == SkillEffect::Sideways)
+        .collect();
+    let cards = hand.iter().enumerate().map(|(index, &card)| {
+        let boosted = sideways.iter().flat_map(|skill| {
+            (0..skill.sideways_options())
+                .filter_map(move |option| skill.sideways_value(option, card, None))
+        });
+        let plain = if card.is_wound() {
+            0
+        } else {
+            moves(card).max(1)
+        };
+        let points = boosted.map(u32::from).fold(plain, u32::max);
+        (points, Spent::Card(index))
+    });
+    let units = ready_units(view).map(|(index, card)| {
+        let abilities = card.unit.definition().abilities.iter();
+        let points = abilities
+            .flat_map(|ability| ability.options())
+            .map(|option| match option.effect.resolved() {
+                Effect::Move(amount) => u32::from(amount),
+                _ => 0,
+            })
+            .max();
+        (points.unwrap_or(0), Spent::Unit(index))
+    });
+    let ready = ready_units(view).count() as u32;
+    let skills = ready_skills(view).map(|skill| {
+        let options = skill.definition().options().iter();
+        let points = options
+            .map(|option| match option.effect(view.time_of_day).resolved() {
+                Effect::Move(amount) => u32::from(amount),
+                // Plafonné à 3 : au-dessus de ce que coûte une entrée.
+                Effect::MovePerUnit { .. } => ready,
+                _ => 0,
+            })
+            .max();
+        (points.unwrap_or(0), Spent::Skill)
+    });
+    cards
+        .chain(units)
+        .chain(skills)
+        .filter(|&(points, _)| points > 0)
+        .collect()
+}
+
+/// Les points de déplacement que l'effet de base d'une action donne à elle seule ; 0 si elle demande
+/// une autre carte à défausser (Improvisation : deux cartes dépensées, comme deux cartes de côté).
 fn moves(card: DeedCard) -> u32 {
     let Some(definition) = card
         .definition()
         .filter(|_| !matches!(card, DeedCard::Spell(_)))
+        .filter(|definition| {
+            matches!(
+                definition.basic,
+                BasicEffect::Options {
+                    cost: Cost::None,
+                    ..
+                }
+            )
+        })
     else {
         return 0;
     };
@@ -516,6 +587,7 @@ fn moves(card: DeedCard) -> u32 {
         .map_while(|option| definition.basic.option(option))
         .filter_map(|effect| match effect.resolved() {
             Effect::Move(amount) => Some(u32::from(amount)),
+            Effect::MoveAndHeal { movement, .. } => Some(u32::from(movement)),
             _ => None,
         })
         .max()
@@ -530,12 +602,13 @@ pub(super) fn resisted<'a>(
         .map(|element| attack_efficiency(element, resistances.clone()) == Efficiency::Halved)
 }
 
-/// Les unités qui peuvent combattre.
-fn ready_units(view: &PlayerView) -> impl Iterator<Item = UnitCard> + '_ {
+/// Les unités qui peuvent combattre, avec leur rang.
+fn ready_units(view: &PlayerView) -> impl Iterator<Item = (usize, UnitCard)> + '_ {
     view.units
         .iter()
-        .filter(|unit| unit.ready && !unit.is_wounded())
-        .map(|unit| unit.card)
+        .enumerate()
+        .filter(|(_, unit)| unit.ready && !unit.is_wounded())
+        .map(|(index, unit)| (index, unit.card))
 }
 
 fn ready_skills(view: &PlayerView) -> impl Iterator<Item = Skill> + '_ {
@@ -599,17 +672,22 @@ impl Foe {
         }
     }
 
-    /// Les Blessures du héros s'il n'est pas paré : son attaque, double si Brutal, par tranche
-    /// d'armure ; Toxique, chacune compte double (MKUE p. 9, *Assign Damage* ; p. 24).
-    pub(super) fn wounds(&self, armor: f64) -> f64 {
+    /// Les Blessures que le héros prend en main s'il n'est pas paré : son attaque, double si Brutal, par
+    /// tranche d'armure (MKUE p. 9, *Assign Damage* ; p. 24). Elles seules l'assomment (5.c).
+    pub(super) fn wounds_to_hand(&self, armor: f64) -> f64 {
         let brutal = if self.has(EnemyAbility::Brutal) {
             2.0
         } else {
             1.0
         };
-        let wounds = (brutal * self.attack / armor.max(1.0) - EPSILON)
+        (brutal * self.attack / armor.max(1.0) - EPSILON)
             .ceil()
-            .max(0.0);
+            .max(0.0)
+    }
+
+    /// Toutes ses Blessures : Toxique en met autant dans la défausse.
+    pub(super) fn wounds(&self, armor: f64) -> f64 {
+        let wounds = self.wounds_to_hand(armor);
         if self.has(EnemyAbility::Poison) {
             2.0 * wounds
         } else {
@@ -748,6 +826,7 @@ impl Fight {
             reward: self.reward,
             wound: params.note.expected_wound.abs(),
             armor: f64::from(view.armor),
+            knockout: view.hand_limit as f64,
         }
     }
 }
@@ -770,7 +849,7 @@ impl HandKey {
             limit: view.hand_limit,
             crystals: view.inventory.total(),
             armor: view.armor,
-            units: ready_units(view).collect(),
+            units: ready_units(view).map(|(_, card)| card).collect(),
             skills: ready_skills(view).collect(),
         }
     }
@@ -785,7 +864,8 @@ type Encounters = Rc<Vec<(f64, Encounter)>>;
 /// révéler un est une frontière, et un ennemi vaincu passe du plateau de jeu à la défausse.
 #[derive(Default)]
 pub(super) struct OutlookMemo {
-    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut.
+    /// Avec l'armure du héros (ses bits), dont dépendent les plans d'assaut ; sa limite de main aussi, mais
+    /// elle ne change pas pendant un choix.
     encounters: RefCell<HashMap<(FightKey, u64), Encounters>>,
     typical: RefCell<HashMap<HandKey, HashMap<FightKey, f64>>>,
 }

@@ -9,8 +9,8 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BoardCamera, BoardInput, CastChoice, CastDestination, CastPicks, Command, DestinationChoice,
-    EndTurnChoice, GameScreen, ScreenMode, ScreenPhase, Shortcut, board_screen, game_screen,
-    hex_center, offers_window_in, repository_assets_dir,
+    EndTurnChoice, GameScreen, GameSession, OfferCardView, OffersWindow, ScreenMode, ScreenPhase,
+    Shortcut, board_screen, game_screen, hex_center, offers_window_in, repository_assets_dir,
 };
 use eframe::egui::{Rect, pos2, vec2};
 
@@ -932,4 +932,182 @@ fn offers_window_leaves_room_for_the_disband() {
     session.run_frame();
     assert_eq!(session.view().units[0].card, offered);
     assert!(session.offers_window(&catalog).is_some());
+}
+
+// Issue #421 : Méditation ne change pas la limite du titre « Main », l'infobulle la signale pour la
+// prochaine pioche.
+#[test]
+fn hand_tooltip_announces_meditation_draw() {
+    let state = meditating(false);
+    let screen = screen_in(&state, &ScreenMode::Normal, &french());
+    assert_eq!(screen.hand_title, format!("Main : {}/5", screen.hand.len()));
+    assert_eq!(
+        screen.hand_tooltip,
+        "Limite de main : 5\nNiveau 1 : 5\nProchaine pioche : +2 (Méditation)"
+    );
+}
+
+/// Appel aux armes lancé (effet de base), les Mages d'Altem dans l'offre.
+fn calling_the_mages() -> (Vec<Event>, GameState) {
+    let call = spell(CallToArms);
+    let mut extra = unit_events(&[], &[offered_mages()]);
+    extra.extend([crystal(BasicColor::White), crystal(BasicColor::White)]);
+    let mut events = decor_events(
+        TimeOfDay::Day,
+        &[call, card(March, 1)],
+        Sandbox::default().dice,
+        extra,
+    );
+    let state = events.iter().fold(GameState::default(), apply);
+    events.extend(events_of(
+        &state,
+        &cast(call, 0, false, CastTargets::default()),
+    ));
+    let state = events.iter().fold(GameState::default(), apply);
+    (events, state)
+}
+
+fn offered_mages() -> UnitCard {
+    UnitCard::new(Unit::AltemMages, 1)
+}
+
+fn mages_card(window: &OffersWindow) -> &OfferCardView {
+    &window.columns[2].cards[0]
+}
+
+fn mages_offer(state: &GameState, mode: &ScreenMode) -> OfferCardView {
+    let window = offers_window_in(
+        &view(state, SOLO),
+        &legal_actions(state, SOLO),
+        mode,
+        &french(),
+    );
+    mages_card(&window).clone()
+}
+
+const BLUE: ManaColor = ManaColor::Basic(BasicColor::Blue);
+
+fn picking_blue() -> ScreenMode {
+    ScreenMode::PickingToken {
+        unit: offered_mages(),
+        ability: 0,
+        first: BLUE,
+    }
+}
+
+// Issue #430 : les Mages d'Altem de l'offre, avec Appel aux armes, choisissent leurs deux jetons
+// comme sur leur tuile, sans la liste des 21 paires.
+#[test]
+fn offered_mages_pick_tokens_with_six_colors() {
+    let (_, state) = calling_the_mages();
+    let shown = mages_offer(&state, &ScreenMode::Normal);
+    let picker = shown.tokens.as_ref().expect("les six couleurs");
+    assert_eq!(picker.chosen, None);
+    let colors: Vec<_> = picker.colors.iter().map(|choice| choice.color).collect();
+    assert_eq!(colors, ManaColor::ALL);
+    for choice in &picker.colors {
+        assert_eq!(
+            choice.command,
+            Some(Command::PickToken {
+                unit: offered_mages(),
+                ability: 0,
+                color: choice.color,
+            })
+        );
+    }
+    // Hors combat, seuls les jetons servent : plus de « Utiliser » qui ouvre la liste des paires.
+    assert!(shown.uses.is_empty(), "{:?}", shown.uses);
+}
+
+#[test]
+fn offered_mages_second_token_plays_the_pair() {
+    let (_, state) = calling_the_mages();
+    let picker = mages_offer(&state, &picking_blue())
+        .tokens
+        .expect("les six couleurs");
+    assert_eq!(picker.chosen, Some(BLUE));
+    assert!(
+        picker
+            .colors
+            .iter()
+            .all(|choice| matches!(choice.command, Some(Command::Play(_)))),
+        "{picker:?}"
+    );
+}
+
+// Sans Appel aux armes, l'offre ne montre pas de jetons à prendre.
+#[test]
+fn offered_mages_show_no_tokens_without_call_to_arms() {
+    let state = state_of(
+        TimeOfDay::Day,
+        &[card(March, 1)],
+        Sandbox::default().dice,
+        unit_events(&[], &[offered_mages()]),
+    );
+    let shown = mages_offer(&state, &ScreenMode::Normal);
+    assert_eq!(shown.tokens, None);
+    assert!(shown.uses.is_empty());
+}
+
+// De bout en bout : un jeton, retiré par Échap (la fenêtre reste), puis les deux.
+#[test]
+fn the_session_picks_the_offered_mages_tokens() {
+    let (events, _) = calling_the_mages();
+    let mut session = session_of(events);
+    session.command(Command::OpenOffers);
+    let shown = |session: &GameSession| {
+        let window = session.offers_window(&french()).expect("Offres ouvertes");
+        mages_card(&window).tokens.clone()
+    };
+    let blue = |session: &GameSession| {
+        shown(session).expect("les couleurs").colors[1]
+            .command
+            .expect("le bleu")
+    };
+    session.command(blue(&session));
+    assert_eq!(shown(&session).expect("les couleurs").chosen, Some(BLUE));
+    // Seul Échap repose le jeton.
+    session.shortcut(Shortcut::Save);
+    assert_eq!(shown(&session).expect("les couleurs").chosen, Some(BLUE));
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(shown(&session).expect("les couleurs").chosen, None);
+    session.shortcut(Shortcut::Cancel);
+    assert_eq!(session.offers_window(&french()), None);
+    session.command(Command::OpenOffers);
+    session.command(blue(&session));
+    session.command(blue(&session));
+    session.run_frame();
+    let screen = session.screen(&french());
+    assert_eq!(screen.tokens.expect("jetons gagnés").tokens.len(), 2);
+    assert_eq!(shown(&session), None);
+}
+
+// Fermer la fenêtre abandonne le premier jeton : rien de caché ne grise Sauvegarder.
+#[test]
+fn closing_the_offers_drops_the_picked_token() {
+    let (events, _) = calling_the_mages();
+    let mut session = session_of(events);
+    session.command(Command::OpenOffers);
+    let normal = session.controls(&french());
+    session.command(Command::PickToken {
+        unit: offered_mages(),
+        ability: 0,
+        color: BLUE,
+    });
+    assert_ne!(session.controls(&french()), normal);
+    session.command(Command::CloseOffers);
+    assert_eq!(session.controls(&french()), normal);
+}
+
+// Fermer la fenêtre ne quitte pas un autre choix en cours.
+#[test]
+fn closing_the_offers_keeps_another_choice() {
+    let (events, _) = calling_the_mages();
+    let mut session = session_of(events);
+    session.command(Command::OpenOffers);
+    session.command(Command::OpenEndTurn);
+    let ending = session.controls(&french());
+    session.command(Command::CloseOffers);
+    assert_eq!(session.controls(&french()), ending);
+    assert!(!ending.save.enabled);
 }

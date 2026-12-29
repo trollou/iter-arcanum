@@ -100,6 +100,12 @@ impl GameSession {
         // Spec #192 (C17) : le bandeau cache la main du joueur qui arrive.
         if let Some(player) = self.hand_over() {
             screen.hand.clear();
+            // Issue #421 : ni compte ni limite tant que la main est cachée.
+            // La pause d'un ordinateur fondue avec le bandeau (spec #313, C12) montre son côté.
+            if screen.hidden_hand.is_none() {
+                screen.hand_title = catalog.text("hand.title");
+                screen.hand_tooltip.clear();
+            }
             // Spec #369, L3 : son tour commence à « Voir ma main ».
             screen.round_last_turn = None;
             // C19 : le choix de la tactique attend « Voir ma main ».

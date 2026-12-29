@@ -10,7 +10,8 @@ use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 
 use crate::{
     CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, Icon, IconButton, IconLine,
-    IconValue, ImageId, ImagePaint, InventoryLine, TokenLine, ValuePiece, crystal_image,
+    IconValue, ImageId, ImagePaint, InventoryLine, ReputationNote, TokenLine, ValuePiece,
+    crystal_image,
 };
 use arcanum_core::ManaColor;
 
@@ -226,6 +227,27 @@ impl IterArcanumApp {
         );
         ui.ctx()
             .data_mut(|data| data.insert_temp(egui::Id::unique(MARKER_ICONS), textures));
+        // Les images des fiches d'unité (issue #417), dessinées elles aussi sans l'application.
+        let size = icon_size(ui);
+        let images = Icon::all()
+            .into_iter()
+            .map(Icon::image)
+            .chain(ManaColor::ALL.map(crystal_image))
+            .chain([CRYSTAL_EMPTY_IMAGE])
+            .chain(
+                ["village", "monastery", "keep", "mage_tower", "city_blue"]
+                    .map(|stem| ImageId::new("site", stem)),
+            );
+        let textures = CardIcons(
+            images
+                .filter_map(|image| {
+                    self.icon_texture(ui, image, size)
+                        .map(|texture| (image, texture))
+                })
+                .collect(),
+        );
+        ui.ctx()
+            .data_mut(|data| data.insert_temp(egui::Id::unique(CARD_ICONS), textures));
     }
 
     /// Une rangée d'icônes sans valeur (capacités d'un ennemi, spec #27) ; rien si elle est vide.
@@ -250,6 +272,29 @@ impl IterArcanumApp {
             if !line.text.is_empty() {
                 let text = egui::RichText::new(&line.text);
                 ui.add(egui::Label::new(if strong { text.strong() } else { text }).wrap());
+            }
+        });
+    }
+
+    /// Les points du tour : après l'Influence, le bonus d'interaction et la réputation (issue
+    /// #421), puis le Soin.
+    pub(super) fn points_line(
+        &mut self,
+        ui: &mut egui::Ui,
+        line: &IconLine,
+        note: &ReputationNote,
+    ) {
+        ui.horizontal_wrapped(|ui| {
+            for value in &line.icons {
+                self.icon_value(ui, value, true);
+            }
+            let response = ui.label(&note.text);
+            if let Some(tooltip) = &note.tooltip {
+                response.on_hover_text(tooltip);
+            }
+            if !line.text.is_empty() {
+                ui.add_space(4.0);
+                ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).wrap());
             }
         });
     }
@@ -373,6 +418,22 @@ impl IterArcanumApp {
 }
 
 const MARKER_ICONS: &str = "marker_icons";
+const CARD_ICONS: &str = "card_icons";
+
+/// Les textures des fiches d'unité (`store_marker_icons`).
+#[derive(Clone, Default)]
+pub(super) struct CardIcons(std::collections::HashMap<ImageId, TextureId>);
+
+impl CardIcons {
+    pub(super) fn read(ctx: &egui::Context) -> Self {
+        ctx.data(|data| data.get_temp(egui::Id::unique(CARD_ICONS)))
+            .unwrap_or_default()
+    }
+
+    pub(super) fn get(&self, image: ImageId) -> Option<TextureId> {
+        self.0.get(&image).copied()
+    }
+}
 
 /// Un morceau de texte estompé, pour `marked_label`.
 pub(super) fn weak_text(text: String) -> egui::RichText {

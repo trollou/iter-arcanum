@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use arcanum_core::{
     BasicColor, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex,
-    Offer, PlayerView, Site, TilePosition, Unit, recruit_place,
+    Offer, Placement, PlayerView, Site, TilePosition, Unit, placement, provoked, recruit_place,
 };
 
 use super::estimate::round_influence;
@@ -138,6 +138,24 @@ pub(super) fn entry_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo
         return None;
     }
     let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, &[hex]);
+    Some(memo.outlooks.real(view, &fight, params) - goal)
+}
+
+/// Spec #358, C9 : engager, de nuit, l'assaut d'une forteresse ou d'une tour de mage au défenseur
+/// face cachée ; ce que le combat ajoute à la note, comme `entry_gain`, ennemis errants provoqués
+/// compris. `None` sans défenseur caché à combattre.
+pub(super) fn assault_gain(view: &PlayerView, params: &AiParams, memo: &ChoiceMemo) -> Option<f64> {
+    let hexes = &view.enemies_to_fight;
+    let &hex = hexes
+        .iter()
+        .find(|hex| view.face_down_defenders.contains_key(hex))?;
+    let Some(Feature::Site(site)) = view.map.space(hex)?.feature else {
+        return None;
+    };
+    let mut fight = site_fight(view, params, hex, site)?;
+    // Les ennemis visibles des cases à combattre : ceux que l'assaut provoque (le caché n'y est pas).
+    fight.known = hexes.iter().flat_map(|&hex| to_fight(view, hex)).collect();
+    let goal = goal_term(view, params, memo, &[]) - goal_term(view, params, memo, hexes);
     Some(memo.outlooks.real(view, &fight, params) - goal)
 }
 
@@ -418,6 +436,46 @@ pub(super) fn share_outcome(
     share: usize,
 ) -> Option<f64> {
     let fights = Garrison::of(view, hex, color).shares(view, params, share);
+    entry_outcome(view, params, memo, hex, fights)
+}
+
+/// Spec #402 : l'issue de sa part de l'assaut coopératif en cours, avec la main réelle une fois payée
+/// l'entrée : contre ses défenseurs s'ils sont tirés, sinon la moyenne des parts possibles. `None` sans
+/// part, ou si la main ne permet pas d'entrer.
+pub fn own_share_outcome(view: &PlayerView, params: &AiParams) -> Option<f64> {
+    let assault = view.cooperative_assault.as_ref()?;
+    let (city, player) = (assault.city, view.player);
+    let color = view.cities.get(&city)?.color;
+    let own = assault.shares.iter().find(|share| share.player == player)?;
+    let memo = ChoiceMemo::default();
+    if own.enemies.is_empty() {
+        let count = usize::from(own.count);
+        return share_outcome(view, params, &memo, (city, color), count);
+    }
+    let known: Vec<Enemy> = own.enemies.iter().map(|token| token.enemy()).collect();
+    let part = known.len() as f64 / garrison(view, known.len()) as f64;
+    let fight = Fight {
+        known,
+        hidden: Vec::new(),
+        rules: FightRules::at(Some(Site::City(color)), view.time_of_day),
+        reward: params.goals.city_reward * part,
+    };
+    entry_outcome(view, params, &memo, city, vec![fight])
+}
+
+/// L'issue moyenne de ces combats dans `city`, avec ceux que l'entrée provoque, une fois celle-ci payée
+/// de la meilleure façon ; `None` si la main ne permet pas d'entrer.
+fn entry_outcome(
+    view: &PlayerView,
+    params: &AiParams,
+    memo: &ChoiceMemo,
+    city: Hex,
+    mut fights: Vec<Fight>,
+) -> Option<f64> {
+    let provoked = provoked_by_entry(view, city);
+    for fight in &mut fights {
+        fight.known.extend(&provoked);
+    }
     let missing = CITY_COST.saturating_sub(view.move_points);
     Resources::after_moving(view, missing)
         .iter()
@@ -428,6 +486,23 @@ pub(super) fn share_outcome(
             mean(&outcomes.collect::<Vec<f64>>())
         })
         .reduce(f64::max)
+}
+
+/// Les ennemis errants que provoque l'entrée dans cette cité (MKUE p. 13, 6.c), sauf ceux qu'un participant
+/// précédent a déjà engagés (Compendium, *Cities* S12) ; aucun avec Distorsion spatiale.
+fn provoked_by_entry(view: &PlayerView, city: Hex) -> Vec<Enemy> {
+    let Some(figure) = view.figure.filter(|_| !view.move_rules.space_bending) else {
+        return Vec::new();
+    };
+    let engaged = |hex: &Hex| {
+        let assault = view.cooperative_assault.as_ref();
+        assault.is_some_and(|assault| assault.engaged.contains(hex))
+    };
+    provoked(figure, city, &rampaging(view))
+        .into_iter()
+        .filter(|hex| !engaged(hex))
+        .flat_map(|hex| enemies(view.enemy_tokens.get(&hex)))
+        .collect()
 }
 
 fn mean(values: &[f64]) -> f64 {
@@ -483,18 +558,20 @@ impl Garrison {
     }
 }
 
-/// Explorer : le coût de la case la plus proche d'où explorer un emplacement libre du plateau de jeu
-/// du scénario (voisine d'une de ses cases), tant que la pioche de tuiles a des tuiles.
+/// Explorer : le coût de la case la plus proche d'où poser la prochaine tuile (voisine d'une case d'un
+/// emplacement permis, MKUE p. 7, 5.a et 5.e ; issue #412), tant que la pioche de tuiles a des tuiles.
 pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Option<u32> {
     if view.tile_deck.countryside + view.tile_deck.core == 0 {
         return None;
     }
-    let shape = view.scenario.map(|scenario| scenario.shape());
+    let shape = view.scenario?.shape();
     let unexplored: HashSet<Hex> = view
         .map
         .free_neighbor_positions()
         .into_iter()
-        .filter(|&position| shape.is_none_or(|shape| shape.allows(position)))
+        .filter(|&position| {
+            placement(&view.map, shape, position, view.next_tile) == Placement::Allowed
+        })
         .flat_map(TilePosition::hexes)
         .collect();
     cheapest(travel, |hex| {

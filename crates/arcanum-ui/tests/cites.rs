@@ -577,10 +577,10 @@ fn city_interaction_buttons() {
 
 // --- Limite de main ---
 
-// C41 — Panneau : « Limite de main : 7 (+2 cité) » près d'une cité dont on est le Seigneur ; la
+// C41 — Titre « Main » : limite 7 près d'une cité dont on est le Seigneur (issue #421) ; la
 // pioche de fin du tour en tient compte.
 #[test]
-fn hand_limit_city_line() {
+fn hand_title_counts_city_hand_limit() {
     let catalog = french();
     let near = state_of(&conquered_city(
         TileId::Core(6),
@@ -589,9 +589,11 @@ fn hand_limit_city_line() {
         SOLO,
         City::default().hand,
     ));
+    let screen = screen_of(&near, &catalog);
+    assert_eq!(screen.hand_title, format!("Main : {}/7", screen.hand.len()));
     assert_eq!(
-        screen_of(&near, &catalog).keep_hand_limit.as_deref(),
-        Some("Limite de main : 7 (+2 cité)")
+        screen.hand_tooltip,
+        "Limite de main : 7\nNiveau 1 : 5\nCité : +2"
     );
     // Une Marche jouée, rien défaussé : 4 cartes gardées, 3 piochées.
     let played = done(&near, basic(card(March, 1)));
@@ -610,7 +612,8 @@ fn hand_limit_city_line() {
     );
     // Loin de la cité, rien.
     let far = state_of(&conquered_city(TileId::Core(6), VILLAGE, 2, SOLO, vec![]));
-    assert_eq!(screen_of(&far, &catalog).keep_hand_limit, None);
+    let screen = screen_of(&far, &catalog);
+    assert_eq!(screen.hand_tooltip, "Limite de main : 5\nNiveau 1 : 5");
 }
 
 // Historique : la conquête d'une cité s'écrit « Cité bleue conquise ».

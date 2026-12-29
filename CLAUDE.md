@@ -5,7 +5,7 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 ## Le projet
 
 - **Rust** (édition 2024, toolchain stable), UI **egui** via **eframe**.
-- Plateformes : **Windows, Linux et macOS**, à égalité (macOS depuis la spec #7, vérifié par la CI et le workflow manuel `capture-macos.yml` : personne n'a de Mac). Le jeu doit compiler, passer les tests et tourner sur les trois.
+- Plateformes : **Windows, Linux et macOS**, à égalité (macOS depuis la spec #7, vérifié par la CI chaque semaine et à chaque release, et par le workflow manuel `capture-macos.yml` : personne n'a de Mac). Le jeu doit compiler, passer les tests et tourner sur les trois.
 - **Matériel de tiers dans le dépôt voisin** : le livret, la FAQ, le compendium, les scans et leurs transcriptions ne sont pas redistribuables et ne sont **jamais** dans ce dépôt public. Ils vivent dans le dépôt privé `trollou/mage-knight`, cloné à côté de celui-ci (`../mage-knight/`, même dossier parent ; un fil cloud a `/home/user/iter-arcanum` et `/home/user/mage-knight`). Les chemins `../mage-knight/docs/regles/…` ci-dessous y renvoient. Un contributeur qui n'a pas ce dépôt lit les renvois `MKUE p. 7, 5.a` dans son propre livret : le jeu compile et les tests passent sans lui.
 - Règles du jeu : livret `../mage-knight/docs/regles/mkue-rulebook.pdf`, transcrit page par page dans `../mage-knight/docs/regles/livret/` (`p01.md` à `p24.md`). **Lire la transcription, pas le PDF** : partir du sommaire `../mage-knight/docs/regles/livret/README.md`, n'ouvrir que les pages utiles, et le PDF seulement pour une illustration. En cas de doute sur une règle, citer la page et le paragraphe du livret (ex. `MKUE p. 7, 5.a`) plutôt que deviner ; si elle reste ambiguë, demander à Mathieu.
 - Walkthrough : le *Game Walkthrough* (première édition), qui présente les règles dans l'ordre où on les rencontre en jouant la Première reconnaissance, est transcrit page par page dans `../mage-knight/docs/regles/walkthrough/` (`p01.md` à `p20.md`, sommaire `README.md`). Il sert au tutoriel guidé (Epic #97) ; pour une règle, le livret fait foi. Citer `Walkthrough p. 8, Rampaging Enemies`.
@@ -26,6 +26,8 @@ Jeu PC **Iter Arcanum**, inspiré du jeu de plateau **Mage Knight** (édition Ul
 - `docs/reference/bac-a-sable.md` : coordonnées `(q, r)` des cases et `(i, j)` des emplacements du bac à sable, avec terrain et site. **La lire au lieu de recalculer** depuis `tiles.ron` (page générée et vérifiée par un test).
 - `docs/issues.md` : planifier (milestones, Epics, champs Priority, Effort et Rank), ouvrir, classer (type, labels), traiter et fermer une issue, et lier une spec à son issue. **À lire au début d'un fil d'issue ou de spec.** Une issue `réservé` n'est pas traitée par Claude.
 - `docs/verification-manuelle.md` : vérifier l'UI à l'œil sous Linux sans écran avec `scripts/verif-manuelle.sh` (Xvfb, clics, captures), au besoin depuis une partie préparée (`charger <nom>` : combat, Blessures…).
+- `docs/reference/parties/` : trois parties gagnées en Conquête en solitaire, à comparer aux ordinateurs (#387).
+- `docs/jouer-en-ligne-de-commande.md` : jouer une partie, ou reprendre une sauvegarde, sans écran avec `play` (crate `arcanum-cli`).
 - `docs/pieges-techniques.md` : pièges connus (fil cloud, Xvfb, egui, dépendances), à lire quand un outil se comporte bizarrement.
 - `docs/decisions/pistes-ecartees.md` : idées étudiées puis écartées (iced, graphify, FLUX…), à ne pas reproposer sans fait nouveau.
 - `docs/qualite/README.md` : rapport de qualité du code (`scripts/qualite.sh`) pour le bilan de fin de spec, et sa référence.
@@ -39,7 +41,7 @@ Le cycle est toujours le même :
 3. **Code minimal** pour les faire passer.
 4. **Refactor** avec les tests au vert.
 5. **Vérifier** avant de déclarer une tâche terminée : `fmt`, `clippy` et `test` (voir Commandes), tous au vert. Avant la relecture, **éprouver les conditions nouvelles** : retirer une à une chaque condition ajoutée par le code (garde, `if`, filtre, terme d'un `&&`), lancer les tests concernés, puis la remettre. Si aucun test n'échoue, ajouter le test (la spec ou l'issue demande ce comportement) ou enlever la condition. La relecture garde son propre contrôle.
-6. **Relecture** du code par un relecteur qui ne l'a pas écrit (un sous-agent du fil de code, ou un fil neuf pour une grosse spec), avant la fusion de toute PR de spec ou d'issue qui change du code : le skill `relecture` (`.claude/skills/relecture/SKILL.md`), qui part de la spec, vérifie que le code y est conforme et éprouve les tests. Le relecteur ne pousse rien ; le fil qui a écrit le code corrige.
+6. **Relecture** du code par un relecteur qui ne l'a pas écrit (un sous-agent du fil de code, ou un fil neuf pour une grosse spec), avant la fusion de toute PR de spec ou d'issue qui change du code : le skill `relecture` (`.claude/skills/relecture/SKILL.md`), qui part de la spec, vérifie que le code y est conforme et éprouve les tests. Le relecteur ne pousse rien ; le fil qui a écrit le code corrige. Les longues séries de mesures d'une spec (workflow *Mesures* ou arène en local) se lancent une fois ses constats traités, sur le code final ; avant la relecture, seule une petite série d'essai, pour voir tôt un critère manqué.
 7. **Rétrospective** Bilan de fin de spec, avant de clore le fil d'implémentation : points à améliorer (méthode, optimisation du code et ses tests, optimisation contexte et tokens…), en s'appuyant sur `scripts/qualite.sh` (taille, complexité, duplication comparées à la référence, puis `--enregistrer` ; `--couverture` en fin de milestone : `docs/qualite/README.md`). Une issue GitHub par point réel, confirmé avec Mathieu, avec le label `bilan` (`docs/issues.md`) ; s'il n'y a rien, le dire explicitement dans le compte rendu.
 
 Règles qui en découlent :
@@ -69,6 +71,7 @@ iter-arcanum/
 │   ├── arcanum-i18n/        # libellés par langue
 │   ├── arcanum-audio/       # son : directeur pur, banque de sons, lecteur Kira ou muet (spec 081)
 │   ├── arcanum-players/     # joueurs automatiques (plus tard)
+│   ├── arcanum-cli/         # outil de développement : jouer en ligne de commande (issue #422)
 │   └── arcanum-ui/          # client eframe/egui : affichage et saisie uniquement
 ├── assets/i18n/        # un JSON par langue : fr.json (référence), en.json…
 ├── assets/sounds/      # musiques, ambiances, effets en Ogg Vorbis ; licence de chaque fichier dans LICENSES.md
@@ -86,7 +89,7 @@ iter-arcanum/
 └── .claude/skills/     # procédures que Claude charge à la demande : relecture (relire une PR avant sa fusion)
 ```
 
-- Dépendances : `arcanum-ui` → `arcanum-persistance`, `arcanum-i18n`, `arcanum-audio`, `arcanum-players` → `arcanum-core`. Jamais l'inverse ; `arcanum-core` ne dépend de rien du projet.
+- Dépendances : `arcanum-ui` → `arcanum-persistance`, `arcanum-i18n`, `arcanum-audio`, `arcanum-players` → `arcanum-core`. Jamais l'inverse ; `arcanum-core` ne dépend de rien du projet. `arcanum-cli` (outil) dépend d'`arcanum-persistance`, `arcanum-players` et `arcanum-core` ; rien n'en dépend.
 - **Son** : `arcanum-audio` écoute la partie (événements filtrés pour le joueur) et ne la change jamais ; seul `main.rs` ouvre la carte son. Voir `docs/decisions/0010-audio.md`.
 - **Event sourcing léger** : l'état ne change que par des événements historisés, produits par le moteur à partir d'actions validées. Voir `docs/decisions/0001-event-sourcing.md`.
 - **Joueurs enfichables** : humain, règles, heuristique, MCTS ou LLM passent tous par le trait `Player` (vue filtrée + actions légales → choix). Voir `docs/decisions/0002-interface-joueurs.md`.
@@ -136,7 +139,7 @@ Dans un fil, vérifier avec `scripts/verifier.sh` (bash, donc Git Bash sous Wind
 - **Toute PR porte `Closes #N`** (ou `Fixes #N`) dans sa description, dès sa création, pour chaque issue qu'elle règle, y compris la PR de rédaction d'une spec, qui deviendra celle de son implémentation : GitHub lie ainsi l'issue à la PR (suivi du projet) et la ferme à la fusion. Après la fusion, vérifier que l'issue est fermée ; sinon la fermer en renvoyant à la PR (`docs/issues.md`).
 - Ouvrir la PR **en brouillon** une fois `scripts/verifier.sh` vert en local, et ne la passer « prête » qu'à la toute fin (dernier fil d'une spec en plusieurs fils) : un brouillon ne lance pas la CI.
 - Seul Mathieu fusionne une pull request, et seulement si la CI est verte, sauf la PR d'une issue sans question ouverte, que le fil fusionne lui-même (`docs/issues.md`). Pas de `push --force` ni de réécriture d'historique sur `main`.
-- La CI (`.github/workflows/ci.yml`) tourne sous Linux, Windows et macOS sur chaque PR prête qui ne touche pas que la doc (filtre de chemins, issue #72), et sur `main` à chaque fusion ; un brouillon ne lance rien. Détail (déclencheurs, cache, Dependabot, suppression des branches à la fusion) : `docs/ci.md`, à mettre à jour dans la PR qui change `.github/`. Release (tag `vX.Y.Z`, correctif) : `docs/release.md`.
+- La CI (`.github/workflows/ci.yml`) tourne sous Linux et Windows sur chaque PR prête qui ne touche pas que la doc (filtre de chemins, issue #72) et sur `main` à chaque fusion, et sous macOS une fois par semaine sur `main` et à la release ; un brouillon ne lance rien. Détail (déclencheurs, cache, Dependabot, suppression des branches à la fusion) : `docs/ci.md`, à mettre à jour dans la PR qui change `.github/`. Release (tag `vX.Y.Z`, correctif) : `docs/release.md`.
 - Messages de commit en français, à l'impératif, une première ligne courte qui cite la spec ou l'issue concernée (ex. `Implémente la spec #32 Cartes des fenêtres`).
 - Un commit = une étape cohérente (spec, tests, implémentation, refactor). Ne pas mélanger plusieurs specs dans un même commit. Les commits locaux peuvent être rouges (tests en phase TDD) ; on ne pousse que du vert.
 - Fins de ligne en LF, imposées par `.gitattributes`. `target/` n'est jamais versionné.

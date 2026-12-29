@@ -13,6 +13,8 @@
 - Maquette : [planche des icônes](images/071-icones/planche.png) et les SVG proposés dans
   [`images/071-icones/`](images/071-icones/)
 
+> **Modifiée par l'issue #421** (2026-12-28). C5 : après l'icône Armure, plus de texte sur la limite de main ni les jetons de commandement.
+
 ## Objectif
 
 Deuxième lot de la refonte de l'interface : moins de texte. Les valeurs du jeu (Mouvement, Influence, Armure, Gloire, attaques

@@ -1,0 +1,23 @@
+# Le classement des niveaux (spec #304) : chaque paire en Conquête éclair, 50 parties à chaque place. À lancer avec
+# l'entrée « Mesures » ordinaire, qui ajoute le classement au bilan ; résultat dans docs/reference/niveaux-ordinateur.md.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+random-easy    blitz-conquest random,easy    81000..81049  4
+random-easy    blitz-conquest easy,random    81000..81049  4
+random-normal  blitz-conquest random,normal  81000..81049  8
+random-normal  blitz-conquest normal,random  81000..81049  8
+random-hard    blitz-conquest random,hard    81000..81049  41
+random-hard    blitz-conquest hard,random    81000..81049  41
+random-expert  blitz-conquest random,expert  81000..81049  141
+random-expert  blitz-conquest expert,random  81000..81049  141
+easy-normal    blitz-conquest easy,normal    81000..81049  12
+easy-normal    blitz-conquest normal,easy    81000..81049  12
+easy-hard      blitz-conquest easy,hard      81000..81049  45
+easy-hard      blitz-conquest hard,easy      81000..81049  45
+easy-expert    blitz-conquest easy,expert    81000..81049  145
+easy-expert    blitz-conquest expert,easy    81000..81049  145
+normal-hard    blitz-conquest normal,hard    81000..81049  49
+normal-hard    blitz-conquest hard,normal    81000..81049  49
+normal-expert  blitz-conquest normal,expert  81000..81049  149
+normal-expert  blitz-conquest expert,normal  81000..81049  149
+hard-expert    blitz-conquest hard,expert    81000..81049  182
+hard-expert    blitz-conquest expert,hard    81000..81049  182

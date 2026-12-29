@@ -6,6 +6,8 @@
 - Livret : MKUE p. 3 (*Fame and Reputation board*, *Player Area*) ; p. 11 (*End of the Turn* 6.a et 6.b)
 - Crates touchées : arcanum-ui, assets/i18n
 
+> **Modifiée par l'issue #421** (2026-12-28). C4, C6 et Q3 : la ligne du niveau suivant sous la barre (`level.next`) est retirée ; l'infobulle de la barre liste déjà les gains.
+
 ## Objectif
 
 Sous le portrait du héros, une barre montre la Gloire gagnée depuis le niveau atteint et ce qu'il reste jusqu'au suivant ;

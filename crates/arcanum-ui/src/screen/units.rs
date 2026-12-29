@@ -22,6 +22,7 @@ pub(super) fn units_section(
     view: &PlayerView,
     legal_actions: &[Action],
     mode: &ScreenMode,
+    picking: Option<(UnitCard, u8, ManaColor)>,
     catalog: &Catalog,
 ) -> UnitsSection {
     let disbanding = match mode {
@@ -42,29 +43,57 @@ pub(super) fn units_section(
                 command: Command::ToggleCastUnit(unit),
             })
     };
+    // Issue #421 : les jetons du niveau, puis les emplacements en plus, chacun avec sa source.
+    let mut slots = vec![catalog.format(
+        "units.tokens_line",
+        &[
+            ("level", &view.level.to_string()),
+            ("command", &view.command_tokens.to_string()),
+        ],
+    )];
+    // Spec 058, C30 : l'emplacement de Loyauté sans faille, libre ou occupé (issue #26).
+    if view
+        .skills
+        .iter()
+        .any(|owned| owned.skill == arcanum_core::Skill::BondsOfLoyalty)
+    {
+        slots.push(match view.bonds_unit {
+            None => catalog.text("units.bonds_free"),
+            Some(unit) => catalog.format(
+                "units.bonds_used",
+                &[("name", &catalog.text(unit.unit.label_key()))],
+            ),
+        });
+    }
+    let mut header = catalog.format(
+        "units.header",
+        &[
+            // Issue #26 : l'unité sous Loyauté ne prend pas de jeton ordinaire.
+            (
+                "count",
+                &view
+                    .units
+                    .iter()
+                    .filter(|owned| Some(owned.card) != view.bonds_unit)
+                    .count()
+                    .to_string(),
+            ),
+            ("command", &view.command_tokens.to_string()),
+        ],
+    );
+    if slots.len() > 1 {
+        header = format!("{header} +{}", slots.len() - 1);
+    }
     UnitsSection {
-        header: catalog.format(
-            "units.header",
-            &[
-                // Issue #26 : l'unité sous Loyauté ne prend pas de jeton ordinaire.
-                (
-                    "count",
-                    &view
-                        .units
-                        .iter()
-                        .filter(|owned| Some(owned.card) != view.bonds_unit)
-                        .count()
-                        .to_string(),
-                ),
-                ("command", &view.command_tokens.to_string()),
-            ],
-        ),
+        header,
+        header_tooltip: slots.join("\n"),
         units: view
             .units
             .iter()
             .map(|owned| {
                 let line = unit_line(owned, view, legal_actions, disbanding, catalog);
                 UnitLine {
+                    tokens: token_picker(owned.card, legal_actions, picking, catalog),
                     spell_target: spell_target(owned.card),
                     disband: line
                         .disband
@@ -100,18 +129,6 @@ pub(super) fn units_section(
             })
             .collect(),
         empty: view.units.is_empty().then(|| catalog.text("units.none")),
-        // Spec 058, C30 : le jeton de Loyauté sans faille, libre ou occupé (issue #26).
-        bonds_token: view
-            .skills
-            .iter()
-            .any(|owned| owned.skill == arcanum_core::Skill::BondsOfLoyalty)
-            .then(|| match view.bonds_unit {
-                None => catalog.text("skill.bonds_token"),
-                Some(unit) => catalog.format(
-                    "skill.bonds_token_used",
-                    &[("name", &catalog.text(unit.unit.label_key()))],
-                ),
-            }),
     }
 }
 
@@ -141,7 +158,9 @@ fn unit_line(
         })
         .collect();
     UnitLine {
+        tokens: None,
         card: owned.card,
+        info: super::offers::unit_card(owned.card, catalog),
         text: catalog.format(
             "units.line",
             &[
@@ -191,6 +210,66 @@ fn unit_line(
         effects: unit_effects(owned, view, legal_actions, catalog),
         heal: None,
     }
+}
+
+/// « 2 jetons : » et ses six couleurs (issue #417) : la première ouvre le choix de la seconde, qui
+/// joue la paire. Sur la tuile et, avec Appel aux armes, sur la carte de l'offre (issue #430).
+pub(super) fn token_picker(
+    unit: UnitCard,
+    legal_actions: &[Action],
+    picking: Option<(UnitCard, u8, ManaColor)>,
+    catalog: &Catalog,
+) -> Option<TokenPicker> {
+    let abilities = &unit.unit.definition().abilities;
+    let index = abilities
+        .iter()
+        .position(super::unit_face::gains_any_tokens)?;
+    let ability = u8::try_from(index).unwrap_or(u8::MAX);
+    // La paire de chaque activation légale, avec son index.
+    let pairs: Vec<(usize, ManaColor, ManaColor)> = activations(legal_actions, unit, ability)
+        .into_iter()
+        .filter_map(|(index, action)| {
+            let Action::ActivateUnit { option, .. } = action else {
+                return None;
+            };
+            match abilities[usize::from(ability)]
+                .options()
+                .get(usize::from(*option))?
+                .effect
+            {
+                Effect::GainTokens(first, second) => Some((index, first, second)),
+                _ => None,
+            }
+        })
+        .collect();
+    let holds = |color| pairs.iter().any(|&(_, a, b)| a == color || b == color);
+    let chosen = picking
+        .filter(|&(picked, _, first)| picked == unit && holds(first))
+        .map(|(_, _, first)| first);
+    let command = |color: ManaColor| match chosen {
+        Some(first) => pairs
+            .iter()
+            .find(|&&(_, a, b)| (a, b) == (first, color) || (a, b) == (color, first))
+            .map(|&(index, ..)| Command::Play(index)),
+        None => holds(color).then_some(Command::PickToken {
+            unit,
+            ability,
+            color,
+        }),
+    };
+    Some(TokenPicker {
+        prompt: catalog.text("units.tokens_prompt"),
+        chosen,
+        undo: catalog.text("units.token_undo"),
+        colors: ManaColor::ALL
+            .iter()
+            .map(|&color| PickerColor {
+                color,
+                command: command(color),
+                tooltip: super::source::mana_name(color, catalog),
+            })
+            .collect(),
+    })
 }
 
 /// Le bouton d'une capacité : une seule action légale la joue aussitôt, plusieurs ouvrent le

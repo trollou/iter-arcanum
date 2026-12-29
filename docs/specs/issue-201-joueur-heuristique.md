@@ -192,7 +192,7 @@ Le terme vaut **le meilleur but plus `runner_up` × le deuxième** : le deuxièm
 | `combat` : ennemis errants visibles (MKUE p. 7, 4.c) | voisine de leur case | `max(0, issue du combat)` avec la main type |
 | `combat` : défenseurs visibles ou cachés d'une forteresse ou d'une tour de mage (MKUE p. 8, 1) | voisine du site | idem, avec la récompense du site (`site_rewards`) |
 | `combat` : site d'aventure non conquis | le site | idem ; des ruines face cachée ne disent pas leurs ennemis et ne comptent pas |
-| `exploration` | d'où explorer un emplacement libre du plateau de jeu, s'il reste des tuiles | 1 |
+| `exploration` | d'où explorer un emplacement où la prochaine tuile peut être posée (MKUE p. 7, 5.a et 5.e, et p. 14 ; issue #412), s'il reste des tuiles dans la pioche | 1 |
 | `recruitment` (MKUE p. 8, 4.a) | le site où l'unité se recrute | valeur de l'unité moins celle de l'unité renvoyée faute de jeton de commandement libre, × `min(1, influence estimée / coût)` |
 
 - **Proximité** : `max(0, 1 − coût / reach)`, coût = points de déplacement du trajet le moins cher (`routes_ending_in` : ni
@@ -305,8 +305,8 @@ ennemis. Parer avec toute sa main n'a donc pas la même valeur que garder de quo
    ouvert pendant ce choix, qui ont offert leur valeur au seuil.
 5. La valeur d'un choix de la racine est celle de sa meilleure feuille, plus un **bruit** uniforme dans `[0, noise)`. Le plus
    grand l'emporte ; à égalité, la feuille la moins profonde, puis le premier choix regroupé.
-6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), et renoncer à un assaut accepté (C77). Une
-   suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
+6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), et renoncer à une part gagnable d'un assaut accepté
+   ([#402](issue-402-assauts-perdus.md), C8). Une suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
 
 **Seuil d'un combat contre des ennemis connus** (D12) : un nœud est au seuil si des ennemis sont à combattre
 (`enemies_to_fight`), ou si le combat en cours est dans sa première phase sans rien de joué ; pas si un défenseur est encore face
@@ -322,11 +322,14 @@ Vaut pour un défi, une provocation, un site fortifié à défenseurs visibles e
 la valeur de chaque raison (`frontier` des paramètres ; les cartes piochées à la fin du tour ne comptent pas), plus
 `frontier.combat` en plein combat (convocation, dé), plus le **gain connu** du coup : la carte, l'unité, la compétence ou
 l'artefact qu'il nomme, ou ce qu'il coûte à coup sûr (piller un village : Réputation ; finir le tour en défaussant :
-`round_reserve` par carte non-Blessure). Deux exceptions :
+`round_reserve` par carte non-Blessure, moins ce que coûtait en main chaque Blessure jetée, `wound_in_hand` : le repos,
+MKUE p. 6, 7.a, issue #435 ; rien au dernier tour de la manche, où la main retourne dans le paquet ; sur la clairière, la
+Blessure retirée du jeu rend aussi ses points au score). Trois exceptions :
 
 - **Entrer dans un site d'aventure** dont les ennemis sont à tirer vaut la note du nœud **sans le but de ce site**, plus l'issue
   avec la main réelle, au lieu de `frontier.enemies` : sinon la même Gloire compterait deux fois. Des ruines face cachée gardent
   `frontier.enemies`.
+- **Engager un assaut de nuit** contre un défenseur face cachée se vaut de même, par son issue estimée (spec #358, C9, issue #424).
 - **Un déplacement dont la seule raison est `Enemies`** vaut la note de la vue de départ, figurine sur la case d'arrivée : révéler
   les défenseurs voisins ne les fait pas combattre.
 
@@ -356,8 +359,8 @@ Celles où la frontière tombe dès le premier coup et où la valeur espérée n
 | Provisions | `SparingPower` | poser tant que la pioche a des cartes et que la fin de manche n'est pas annoncée ; sinon prendre |
 | Retrait de tactique (coopération) | `RemoveTactic` | la tactique proposée de plus faible valeur |
 | Proposer un assaut coopératif | `ProposeCooperativeAssault` | si sa part se gagne avec la main réelle, une fois payés les 2 points de déplacement de l'entrée (MKUE p. 7, 3.a) ; parts au plus près de l'égalité, puis la meilleure issue ; plus aucune proposition du tour après un refus |
-| Répondre à une invitation | `AnswerCooperativeAssault` | accepter si la main a au moins `assault_min_hand` cartes non-Blessure |
-| Renoncer à l'assaut | `GiveUpCooperativeAssault` | seulement sans carte non-Blessure en main, sans vider sa main pour en avoir le droit |
+| Répondre à une invitation | `AnswerCooperativeAssault` | accepter si sa part se gagne avec la main réelle ([#402](issue-402-assauts-perdus.md), « Une seule estimation de sa part ») ; sinon refuser |
+| Renoncer à l'assaut | `GiveUpCooperativeAssault` | avant d'entrer, si sa part, tirée, ne se gagne pas ou si la main ne permet pas d'entrer ; écarté sinon ([#402](issue-402-assauts-perdus.md), D2) |
 | Défense d'un combat entre joueurs | `AttendDuel` | défense complète si la main a au plus `full_defense_hand` cartes non-Blessure, sinon partielle |
 
 Une règle choisit parmi les actions légales ; si aucune ne correspond, le planificateur décide. Deux règles **écartent** des
@@ -380,7 +383,7 @@ premiers coups sans choisir, contre des boucles sans fin d'actions gratuites :
 - `goals` : `cities`, `exploration`, `combat`, `recruitment`, `runner_up`, `reach`, `urgency`, `deck_share`, `site_rewards`
   (`Site` → valeur, défaut 0), `city_reward` (la conquête d'une cité, défaut 0), `rally` (`beside`, `per_hex`, `far`) ;
 - `frontier` : `tile`, `enemies` (`EnemyColor` → valeur de base et pente par niveau), `cards`, `random`, `other_player`, `combat` ;
-- `rules` : `tactics` (`Tactic` → valeur), `assault_min_hand`, `full_defense_hand`.
+- `rules` : `tactics` (`Tactic` → valeur), `full_defense_hand`.
 
 Validation (`AiParamsError`, `thiserror`) : `beam_width` ≥ 1, `max_nodes` ≥ 1, `horizon` ≥ 1 s'il est donné, `noise` ≥ 0 et
 fini, `runner_up` et `deck_share` dans `[0, 1]`, tout poids fini.
@@ -615,6 +618,14 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   un tour entier, coup après coup (`heuristic_ignores_hidden_information`).
 - **C33** — Finir le tour en défaussant une carte non-Blessure vaut moins que sans défausse : `round_reserve` par carte
   (`turn_end_discard_costs_round_reserve`).
+- **C79** — Issue #435 : une Blessure jetée en se reposant vaut ce qu'elle coûtait en main
+  (`wounds_discarded_by_a_rest_leave_the_hand`) ; une carte et quatre Blessures en main, Normal les jette toutes
+  (`hero_rests_with_a_hand_of_wounds`).
+- **C80** — Issue #435 : au dernier tour de la manche (annoncé par un joueur ou le fantôme) ou de la partie, jeter ses
+  Blessures ne vaut rien (`a_rest_is_worth_nothing_on_the_last_turn`) — MKUE p. 11, *Wounds and Healing* 1.c.
+- **C81** — Issue #435 : la Blessure jetée sur la clairière rend ses points au score et, prise en main, ce qu'elle y coûtait
+  (`a_wound_thrown_on_the_glade_leaves_the_deck`) ; Normal la préfère au repos (`hero_throws_his_wound_on_the_glade`) —
+  MKUE p. 11, 4.a.
 - **C34** — Une frontière atteinte en plein combat vaut en plus `frontier.combat` (`frontier_in_combat_costs_more`).
 - **C36** — Sur une main de deux cartes jouables sans frontière, le planificateur écarte au moins un doublon
   (`Plan::duplicates` ≥ 1), et choisit la même action qu'avec un faisceau assez large pour tout garder
@@ -631,8 +642,8 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   prend la carte de plus grande valeur ; Appel du mana (tactique de Nuit) relance le dé or ; Longue Nuit est utilisée quand la
   défausse a une Marche, refusée quand elle n'a que des Blessures (`tactic_rules`) — spec 060, `cartes/tactiques.md`.
   Vol de mana, Méditation nocturne, Provisions et retrait d'une tactique suivent le tableau (`tactic_effect_rules`).
-- **C25** — Assaut coopératif (spec #197) : invité avec 4 cartes non-Blessure, Normal accepte ; avec 1, refuse ; il ne renonce
-  pas avec une carte non-Blessure (`cooperative_assault_rules`) — MKUE p. 13. Défense d'un combat entre joueurs : complète avec au
+- **C25** — Assaut coopératif (spec #197) : invité, Normal accepte une part qu'il peut gagner et refuse une part perdue ; il ne renonce
+  pas à une part gagnable (`cooperative_assault_rules`, réécrit par [#402](issue-402-assauts-perdus.md), C4, C5 et C8) — MKUE p. 13. Défense d'un combat entre joueurs : complète avec au
   plus `full_defense_hand` cartes non-Blessure, sinon partielle (`duel_defense_follows_the_hand`) — MKUE p. 12.
 - **C26** — Le module `heuristic` ne lit jamais l'état : aucun de ses fichiers sources ne nomme `GameState`
   (`heuristic_never_names_game_state`, lecture des sources par le test).
@@ -651,8 +662,8 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   au pied de la même cité, et y reste au tour suivant (`hero_joins_a_teammate_at_a_city`).
 - **C76** — Une proposition refusée n'est pas refaite pendant le tour (`refused_assault_is_not_proposed_again`) — MKUE
   p. 13, 3.c.
-- **C77** — L'assaut accepté est mené, même avec une main trop faible pour y gagner : Normal entre dans la cité au lieu de
-  jouer toutes ses cartes de côté pour avoir le droit de renoncer (`accepted_assault_is_carried_out`) — D14.
+- **C77** — Remplacé par [#402](issue-402-assauts-perdus.md), C6 à C8 (D2) : un assaut accepté n'est mené que si la part tirée se gagne ; sinon Normal
+  renonce sans jouer de carte (`lost_share_is_given_up`, `winnable_share_is_carried_out`).
 - **C78** — L'issue de sa part se juge une fois payés les 2 points de déplacement de l'entrée
   (`proposal_counts_the_way_in`) — MKUE p. 7, 3.a.
 
@@ -904,9 +915,10 @@ Aucune.
   pied d'une cité et tient sa part d'un assaut coopératif. La prise d'une cité par un ordinateur seul, ou par deux
   ordinateurs, est mesurée et rapportée sans seuil, plutôt qu'exigée : aucun essai ne montre encore qu'un chantier de plus
   (rendez-vous à deux, cartes gardées pour l'assaut, héros plus fort) aboutit. Cas : C74, C75 ; critères A11, A12.
+  Depuis [#402](issue-402-assauts-perdus.md) (D2), il ne tient sa part que si elle se gagne.
 - **Avenant 3 validé** par Mathieu le 2026-12-23 (D14).
 - **D15 — Règles ajoutées au fil 9** (2026-12-23) : une proposition d'assaut refusée n'est pas refaite du tour, l'assaut accepté est
   mené, la proposition compte le coût d'entrée dans la cité, et la limite de 20 pas (D9) vaut aussi dans les suites essayées.
-  Cas : C76, C77, C78, C47 complété.
+  Cas : C76, C77, C78, C47 complété. « L'assaut accepté est mené » est remplacé par [#402](issue-402-assauts-perdus.md), D2.
 - **D16 — Deux cibles manquées de peu, acceptées** (2026-12-23, D4) : A6 en Coopération éclair (p99 de 284 et 309 ms pour 250) et
   A10 (68 % sur les graines 1 à 50 pour 70 %, 78 % sur 160 autres). Aucun cas modifié.

@@ -1,0 +1,7 @@
+# Les critères mesurés de la spec #402 (A1 à A3 en Coopération éclair, A5), sur des graines jamais vues, à comparer
+# à une version de référence (docs/ci.md). La Coopération totale est à part, pour tenir dans la limite d'un lot.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+A1-A3-eclair blitz-cooperation hard,hard   30000..30299  75
+A5-normal    solo-conquest     normal      30000..30099  10
+A5-duel      blitz-conquest    hard,normal 30000..30099  46
+A5-duel      blitz-conquest    normal,hard 30000..30099  46

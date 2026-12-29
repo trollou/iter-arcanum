@@ -445,6 +445,18 @@ impl PlayerState {
 }
 
 impl PlayerState {
+    /// Spec 057 : les cartes en plus de Méditation pour la prochaine pioche, cumulées (Compendium,
+    /// *Meditation* O3).
+    pub(crate) fn draw_bonus(&self) -> usize {
+        self.modifiers
+            .iter()
+            .map(|modifier| match modifier.kind {
+                crate::ModifierKind::DrawBonus(bonus) => usize::from(bonus),
+                _ => 0,
+            })
+            .sum()
+    }
+
     /// Le jeton de niveau en vigueur : armure, limite de main non modifiée (spec 035).
     pub(crate) fn level_token(&self) -> LevelToken {
         level_token(self.level)

@@ -6,11 +6,10 @@ mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
 
-use arcanum_core::{
-    Action, Event, GameState, PlayerId, Scenario, Skill, apply, legal_actions, view,
-};
+use arcanum_core::{BasicColor, ManaColor};
+use arcanum_core::{Event, GameState, PlayerId, Skill, apply, legal_actions, view};
 use arcanum_i18n::Catalog;
-use arcanum_ui::{Command, GameScreen, ScreenMode, ScreenPhase, game_screen};
+use arcanum_ui::{Command, EffectFace, GameScreen, ScreenMode, ScreenPhase, game_screen};
 
 use arene::wound;
 use cooperatif::*;
@@ -66,6 +65,25 @@ fn sam_with_two_skills() -> GameState {
     with_wounds(state, SAM, &[1, 2])
 }
 
+const COOPERATIVE: [Skill; 4] = [
+    Skill::RitualOfPain,
+    Skill::SourceOpening,
+    Skill::CalmingTheWeather,
+    Skill::ManaOverload,
+];
+
+fn coop_text(skill: Skill) -> String {
+    french().text(&skill.text_key().replace(".text", ".coop_text"))
+}
+
+fn coop_tooltip(skill: Skill) -> String {
+    format!(
+        "{}\n{}",
+        french().text(&skill.label_key()),
+        coop_text(skill)
+    )
+}
+
 // C16 — Sam voit « Rituel de guérison de Léa » et « Embrasure de la Source de Max », chacune
 // avec son bouton d'avantage, qui ouvre le choix de la carte ou du dé.
 #[test]
@@ -88,7 +106,9 @@ fn ally_center_skill_buttons() {
         "Avantage d'Embrasure de la Source",
     ]) {
         let button = line.advantage.as_ref().expect("le bouton");
-        assert_eq!(button.tooltip, label);
+        // Issue #418 (test modifié : l'infobulle répétait `label`) : elle dit l'effet.
+        assert_eq!(button.face, EffectFace::Text(label.into()));
+        assert_eq!(button.tooltip, coop_tooltip(line.skill));
         assert!(matches!(
             button.command,
             Some(Command::ChooseSkillTarget(choice)) if choice.skill == line.skill
@@ -167,5 +187,116 @@ fn owner_sees_skill_waiting_for_ally() {
     );
 }
 
-#[allow(dead_code)]
-fn unused(_: Scenario, _: Action) {}
+// Issue #418 — En coopération, le texte d'une coopérative dit ce que l'allié obtient, à la place
+// du « à votre tour suivant » du solo ; Surcharge de mana comprise, sans bouton.
+#[test]
+fn cooperative_tooltips_tell_the_ally_effect() {
+    for skill in COOPERATIVE {
+        let state = centered(three_at_lea(), LEA, skill);
+        let owner = screen_in(&state, LEA, &ScreenMode::Normal)
+            .skills
+            .expect("la section");
+        assert_eq!(owner.skills[0].tooltip, coop_tooltip(skill), "{skill:?}");
+        let ally = screen_in(&state, SAM, &ScreenMode::Normal)
+            .skills
+            .expect("la section")
+            .offered
+            .expect("l'offre");
+        assert_eq!(ally.lines[0].tooltip, coop_tooltip(skill), "{skill:?}");
+        let text = coop_text(skill);
+        assert!(text.contains("allié"), "{text}");
+        assert!(!text.contains("À votre tour suivant"), "{text}");
+    }
+    // Spec #267 : un mana de la couleur, pas le jeton du propriétaire.
+    let overload = coop_text(Skill::ManaOverload);
+    assert!(
+        overload.contains("avec un mana de cette couleur"),
+        "{overload}"
+    );
+    // Spec #267, D3 : le cristal va au propriétaire, pas à l'allié qui prend le dé.
+    let source = coop_text(Skill::SourceOpening);
+    assert!(
+        source.contains("son propriétaire gagne un cristal"),
+        "{source}"
+    );
+}
+
+// Issue #418 — La fenêtre du niveau pair donne le même texte.
+#[test]
+fn level_window_tells_the_ally_effect() {
+    let state = apply(
+        three_at_lea(),
+        &Event::SkillsRevealed {
+            player: LEA,
+            skills: vec![Skill::SourceOpening, Skill::DarkPaths],
+        },
+    );
+    let window = screen_in(&state, LEA, &ScreenMode::Normal)
+        .level_choice
+        .expect("la fenêtre du niveau pair");
+    assert_eq!(window.revealed[0].text, coop_text(Skill::SourceOpening));
+    assert_eq!(
+        window.revealed[1].text,
+        french().text(&Skill::DarkPaths.text_key())
+    );
+}
+
+// Spec #267, *Interface* — La couleur de Surcharge de mana se lit chez l'allié (ligne offerte, et
+// « Effets en cours » à son tour) ; son propriétaire, qui n'a pas l'avantage (C9), ne le voit pas.
+#[test]
+fn mana_overload_color_is_shown_to_allies_only() {
+    let state = [
+        Event::SkillGained {
+            player: LEA,
+            skill: Skill::ManaOverload,
+        },
+        Event::SkillPlacedInCenter {
+            player: LEA,
+            skill: Skill::ManaOverload,
+            color: Some(ManaColor::Basic(BasicColor::Red)),
+        },
+    ]
+    .iter()
+    .fold(three_at_lea(), apply);
+    let advantage = "Avantage de Surcharge de mana (<red>rouge</red>)".to_owned();
+    let effects = |screen: &GameScreen| {
+        screen
+            .modifiers
+            .as_ref()
+            .map_or_else(Vec::new, |list| list.lines.clone())
+    };
+    let owner = screen_in(&state, LEA, &ScreenMode::Normal);
+    assert!(!effects(&owner).contains(&advantage));
+
+    let state = end_turn(&state);
+    assert_eq!(picker(&state), MAX);
+    let ally = screen_in(&state, MAX, &ScreenMode::Normal);
+    assert!(effects(&ally).contains(&advantage), "{:?}", effects(&ally));
+    let line = &ally
+        .skills
+        .as_ref()
+        .unwrap()
+        .offered
+        .as_ref()
+        .unwrap()
+        .lines[0];
+    assert_eq!(line.text, "Surcharge de mana (<red>rouge</red>) de Léa");
+    // Hors de son tour, pas d'effet en cours chez l'allié.
+    let waiting = screen_in(&state, SAM, &ScreenMode::Normal);
+    assert!(!effects(&waiting).contains(&advantage));
+}
+
+// Spec #267, *Interface* — Les autres coopératives, au choix de l'allié, ont leur bouton et pas de
+// ligne dans « Effets en cours » tant qu'il ne les a pas rendues.
+#[test]
+fn offered_ritual_is_not_an_effect_in_progress() {
+    let state = centered(three_at_lea(), LEA, Skill::RitualOfPain);
+    let state = with_wounds(end_turn(&state), MAX, &[1]);
+    let screen = screen_in(&state, MAX, &ScreenMode::Normal);
+    let advantage = "Avantage de Rituel de guérison".to_owned();
+    assert!(
+        screen
+            .modifiers
+            .is_none_or(|list| !list.lines.contains(&advantage))
+    );
+}

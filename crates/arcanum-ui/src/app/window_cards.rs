@@ -8,7 +8,8 @@ use arcanum_i18n::Catalog;
 
 use super::Thumbnails;
 use super::bottom_panel::{art_band, card_content_size, card_frame, mana_swatch, strong_separator};
-use super::icons::marked_label;
+use super::icons::{CardIcons, marked_label};
+use super::unit_card::{unit_body, unit_name, value_in_card};
 use super::widgets::shortcut_button;
 use crate::{Button, CARD_GAP, ChoiceCard, Command, OfferCardView, cards_per_row, row_width};
 
@@ -184,6 +185,9 @@ fn window_card(
                     {
                         clicked = Some(take.command);
                     }
+                    if let Some(unit) = &card.unit {
+                        value_in_card(ui, &CardIcons::read(ui.ctx()), &unit.cost);
+                    }
                     // Spec 041 : « monastère », une action avancée de l'offre d'unités.
                     if let Some(mark) = &card.mark {
                         ui.small(mark);
@@ -193,14 +197,31 @@ fn window_card(
                             mana_swatch(ui, ManaColor::Basic(color));
                         }
                         // Tronqué, le nom entier s'affiche au survol (L4).
-                        ui.add(
-                            egui::Label::new(egui::RichText::new(&card.name).strong()).truncate(),
-                        );
+                        match &card.unit {
+                            Some(unit) => {
+                                ui.scope(|ui| {
+                                    let level =
+                                        ui.spacing().item_spacing.x + 2.5 * ui.spacing().icon_width;
+                                    ui.set_max_width((ui.available_width() - level).max(0.0));
+                                    let name = unit_name(ui, &card.name, unit.elite);
+                                    ui.add(egui::Label::new(name).truncate())
+                                        .on_hover_text(&unit.rank);
+                                });
+                                ui.weak(&unit.level);
+                            }
+                            None => {
+                                let name = egui::RichText::new(&card.name).strong();
+                                ui.add(egui::Label::new(name).truncate());
+                            }
+                        }
                     });
                 });
                 // Spec 077, C2 : la bande sous le nom, rien de réservé sans image (L3).
                 if let Some(&texture) = thumbnails.get(&card.illustration) {
                     art_band(ui, texture);
+                }
+                if let Some(unit) = &card.unit {
+                    unit_body(ui, unit, catalog);
                 }
                 match card.lines.as_slice() {
                     [basic, strong] if !card.strong_heading.is_empty() => {
@@ -217,6 +238,9 @@ fn window_card(
                     }
                 }
                 // Spec 057 : les capacités d'une unité de l'offre (Appel aux armes).
+                if let Some(picker) = &card.tokens {
+                    clicked = super::bottom_panel::token_picker(ui, picker, catalog).or(clicked);
+                }
                 for button in &card.uses {
                     if ui
                         .add(

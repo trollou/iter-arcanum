@@ -322,8 +322,10 @@ pub(super) fn window_card(card: CardId, catalog: &Catalog) -> OfferCardView {
         mark: None,
         illustration: crate::card_illustration(card.card()),
         uses: Vec::new(),
+        tokens: None,
         strong_heading: strong_heading(card, catalog),
         strong_colors: strong_colors(card),
+        unit: None,
     }
 }
 

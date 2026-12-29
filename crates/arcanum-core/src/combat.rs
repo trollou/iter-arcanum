@@ -1754,11 +1754,15 @@ pub(crate) fn is_playable_in_combat(effect: Effect, combat: &Combat) -> bool {
 /// *Agility* S1, S2) : un `Convert` depuis le Mouvement, une attaque en cours qui accepte son
 /// Attaque 1 (en phase d'attaque à distance, une attaque à distance contre des cibles non
 /// fortifiées), assez de points ; la moins chère. Rend le genre de l'attaque et le taux.
-pub(crate) fn move_conversion(p: &PlayerState, combat: &Combat) -> Option<(AttackKind, u8)> {
+pub(crate) fn move_conversion(
+    modifiers: &[Modifier],
+    move_points: u32,
+    combat: &Combat,
+) -> Option<(AttackKind, u8)> {
     if !matches!(combat.in_progress, Some(InProgress::Attack { .. })) {
         return None;
     }
-    p.modifiers
+    modifiers
         .iter()
         .filter_map(|modifier| match modifier.kind {
             ModifierKind::Convert {
@@ -1775,7 +1779,7 @@ pub(crate) fn move_conversion(p: &PlayerState, combat: &Combat) -> Option<(Attac
                 element,
                 kind,
             };
-            p.move_points >= u32::from(rate) && is_playable_in_combat(attack, combat)
+            move_points >= u32::from(rate) && is_playable_in_combat(attack, combat)
         })
         .min_by_key(|&(_, _, rate)| rate)
         .map(|(_, kind, rate)| (kind, rate))
@@ -1784,16 +1788,20 @@ pub(crate) fn move_conversion(p: &PlayerState, combat: &Combat) -> Option<(Attac
 /// La conversion de l'Influence en Parade possible maintenant (Diplomatie, spec 052 ; Compendium,
 /// *Diplomacy* S1) : un `Convert` depuis l'Influence, une parade en cours, assez de points. Rend
 /// l'élément de la Parade.
-pub(crate) fn influence_conversion(p: &PlayerState, combat: &Combat) -> Option<Element> {
+pub(crate) fn influence_conversion(
+    modifiers: &[Modifier],
+    influence_points: i32,
+    combat: &Combat,
+) -> Option<Element> {
     if !matches!(combat.in_progress, Some(InProgress::Block { .. })) {
         return None;
     }
-    p.modifiers.iter().find_map(|modifier| match modifier.kind {
+    modifiers.iter().find_map(|modifier| match modifier.kind {
         ModifierKind::Convert {
             from: PointPool::Influence,
             to: ConvertedPoints::Block { element },
             rate,
-        } if p.influence_points >= i32::from(rate) => Some(element),
+        } if influence_points >= i32::from(rate) => Some(element),
         _ => None,
     })
 }
@@ -1801,10 +1809,10 @@ pub(crate) fn influence_conversion(p: &PlayerState, combat: &Combat) -> Option<E
 /// Les conversions légales en combat (spec 052) : Mouvement en Attaque, Influence en Parade.
 pub(crate) fn conversion_actions(p: &PlayerState, combat: &Combat) -> Vec<Action> {
     let mut actions = Vec::new();
-    if move_conversion(p, combat).is_some() {
+    if move_conversion(&p.modifiers, p.move_points, combat).is_some() {
         actions.push(Action::SpendMoveAsAttack);
     }
-    if influence_conversion(p, combat).is_some() {
+    if influence_conversion(&p.modifiers, p.influence_points, combat).is_some() {
         actions.push(Action::SpendInfluenceAsBlock);
     }
     actions

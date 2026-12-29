@@ -20,6 +20,11 @@ thiserror.workspace = true
 name = "arena"
 path = "src/bin/arena.rs"
 
+# Spec #304 : le réglage des poids par auto-jeu.
+[[bin]]
+name = "tune"
+path = "src/bin/tune.rs"
+
 # Issue #333 : les oracles du diagnostic des ordinateurs.
 [[bin]]
 name = "oracle"

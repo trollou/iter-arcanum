@@ -6,14 +6,18 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux, Windows et macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, dont les runners manquent souvent : jobs annulés après 15 min sans runner, issue #139). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, issue #139). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
-doc seule (issue #72) : attendre trois OS pour une ligne de README ne sert à rien.
+doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 
-- **Sur une pull request prête**, Linux, Windows et macOS au complet, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
-  lesquels le son (cpal, ALSA) ne compile pas (spec 081) ; `scripts/verifier.sh` fait de même dans un fil. Le job
-  macOS n'installe rien (CoreAudio est fourni).
+- **Sur une pull request prête**, Linux et Windows, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
+  lesquels le son (cpal, ALSA) ne compile pas (spec 081) ; `scripts/verifier.sh` fait de même dans un fil.
+- **Pas de macOS sur les PR ni à chaque fusion** (Mathieu, 2026-12-27) : GitHub manque de runners macOS, et un job resté 15 min sans runner est annulé, ce qui met
+  l'exécution en échec et envoie un email sans que le code soit en cause. Une PR qui touche du code propre à macOS
+  (`#[cfg(target_os = "macos")]`, dossiers, langue du système, touches) ou une dépendance de l'affichage ou du son se
+  vérifie à la main avant la fusion : onglet Actions, « CI », « Run workflow », choisir la branche. Le job macOS
+  n'installe rien (CoreAudio est fourni).
 - **Une PR de doc seule ne lance rien** (filtre `paths` du déclencheur `pull_request`, issue #72) : le Markdown
   (`README.md`, `CLAUDE.md`, `docs/**.md`…), `.claude/`, `LICENSE` et `NOTICE`. Restent dans la CI les fichiers lus
   par un test : `docs/reference/bac-a-sable.md` (et son SVG), `docs/verification-manuelle.md`, tout `assets/`
@@ -26,12 +30,15 @@ doc seule (issue #72) : attendre trois OS pour une ligne de README ne sert à ri
 - **Un brouillon ne lance rien** : la CI part quand la PR passe « prête » (`ready_for_review`), puis à
   chaque push tant qu'elle reste prête (l'exécution précédente est annulée). Les fils ouvrent leur PR en
   brouillon et la passent prête à la toute fin, une fois le dernier fil de la spec fini.
-- **Sur `main`, à chaque fusion**, les trois OS au complet ; c'est aussi ce passage qui enregistre le cache.
-- **À la main** (onglet Actions), sur les trois OS, au complet.
+- **Sur `main`, à chaque fusion**, Linux et Windows ; c'est aussi ce passage qui enregistre leur cache.
+- **Sur `main`, chaque lundi** (4 h 17 UTC), macOS seul. C'est là que se voit une erreur propre à macOS, au pire une
+  semaine après la fusion : si ce job est rouge, regarder s'il a tourné (étape en échec, à corriger) ou s'il a été annulé
+  faute de runner (« The job was not acquired by Runner » : rien à corriger, le relancer).
+- **À la main** (onglet Actions) et **à la release** (`release.yml`), sur les trois OS, au complet.
 - **Garde-fou du dépôt public** : `cargo test` comprend `crates/arcanum-core/tests/depot_public.rs`, qui
   refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/`,
   `docs/specs/images/` et `site/images/`, fichier de plus de 5 Mo ; spec 082, C4 et C5 ; spec #112, C1).
-- **Une PR qui ne touche que le site** (`site/**`) lance la CI des trois OS : `crates/arcanum-core/tests/site.rs` lit
+- **Une PR qui ne touche que le site** (`site/**`) lance la CI : `crates/arcanum-core/tests/site.rs` lit
   ses fichiers (liens, billets listés, poids des images ; spec #112).
 
 ## Capture macOS
@@ -101,7 +108,31 @@ lire le fichier de séries et les paramètres de la branche mesurée ; sinon cha
 message. Elle doit être sur une branche ou une
 étiquette du dépôt, et dater au moins de l'issue #371 (`--series`).
 
-Il ne part jamais tout seul :
+**Quand le lancer** (issue #409) : les séries longues d'une spec se lancent une fois les constats de la relecture
+traités, sur le code final (un défaut trouvé à la relecture obligerait à les annuler et à les relancer). Avant la
+relecture, seule une petite série d'essai, pour voir tôt un critère manqué.
+
+**Garde-fou du lundi** (spec #304) : chaque lundi à 3 h UTC, il joue `scripts/series/garde-fou.txt` (score de chaque
+niveau seul, victoires de chacun contre le niveau en dessous) avec `main` et avec la dernière version publiée. Le bilan
+finit par « Check » (`arena --check`) : une baisse de plus de 2,5 erreurs, ou une anomalie que la référence n'avait pas,
+fait échouer l'exécution, et GitHub prévient par courriel. Le job « Préparation » ne joue rien si arcanum-core et
+arcanum-players n'ont pas changé de la semaine, ou si la version publiée est trop ancienne pour lire un fichier de
+séries (jusqu'à la v0.7.0). Une baisse voulue alerte jusqu'à la version suivante. Le même contrôle se lance à la main
+avant de fusionner une PR qui touche l'ordinateur : ce fichier de séries, et `main` en « reference ». GitHub suspend le
+déclencheur après 60 jours sans activité dans le dépôt ; un clic dans l'onglet Actions le réactive.
+
+**Régler les poids d'Expert** (spec #304) : l'entrée « tune » (`scripts/reglage/duel.ron`) remplace les séries par un
+réglage de « tune_games » parties sur chacune des huit machines (3750 : environ 80 minutes), et le bilan écrit la moyenne
+des poids, à coller dans `duel` de `crates/arcanum-players/content/ai/expert.ron`, avec l'accord des huit réglages. En
+local : `cargo run --release -p arcanum-players --bin tune -- --help`. Les graines à partir d'un milliard sont réservées
+au réglage : un fichier de séries n'a pas le droit d'y toucher. Avant de garder des poids, comparer le jeu avant et
+après sur les mêmes graines, relire quelques parties tracées (un réglage peut exploiter un défaut du moteur), puis
+mesurer sur des graines jamais vues.
+
+**Classement des niveaux** (spec #304) : la série `scripts/series/classement.txt` ajoute au bilan les points Elo
+(`arena --ranking`), à recopier dans `docs/reference/niveaux-ordinateur.md`.
+
+En dehors du lundi, il ne part jamais tout seul :
 
 - onglet Actions, « Mesures », « Run workflow » (choisir la branche et le fichier de séries), une fois le fichier sur
   `main` ;
@@ -127,9 +158,6 @@ Sans ce réglage, le disque du runner Linux ne suffisait plus (PR privée 222, �
 perdu à la création du dépôt public, il a été remis par l'issue #57.
 
 ## Branches
-
-Une PR dont seul le job macOS manque (runners indisponibles) ou attend encore est fusionnable si Linux et Windows sont
-verts (Mathieu, 2026-12-15) : macOS ne bloque pas une fusion.
 
 GitHub supprime la branche à la fusion de la PR (« Automatically delete head branches »). Pour un plan à
 plusieurs PR intermédiaires, restaurer la branche depuis la PR fusionnée ou la recréer depuis `main`.
