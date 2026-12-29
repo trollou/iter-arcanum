@@ -124,7 +124,7 @@ fn a_unit_is_worth_more_early() {
     ));
     let gain = |alone: &PlayerView| {
         let mut with = alone.clone();
-        with.units.push(unit.clone());
+        with.units.push(unit);
         judge.predict(&with) - judge.predict(alone)
     };
     let mut seen = opening_view(Scenario::solo_conquest(), 1);
