@@ -1,3 +1,0 @@
-# Essai jetable de la spec #426 : choisir le juge, sur d'autres graines que les critères. À retirer.
-essai-difficile  solo-conquest  hard    110000..110399  35
-essai-expert     solo-conquest  expert  110000..110099  110
