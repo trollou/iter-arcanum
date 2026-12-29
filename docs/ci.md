@@ -147,8 +147,15 @@ En dehors du lundi, il ne part jamais tout seul :
   `main` ;
 - avant cela, pousser une branche `mesures/<sujet>`, qui lance la série par défaut ; la supprimer ensuite.
 
-Les temps d'attente ne s'y mesurent pas : la vitesse des machines de GitHub varie. Les mesurer en local, avec `--threads
-1 --search-threads 2` sur quatre cœurs (spec #303, A5).
+**Attente d'un tour** (issue #457) : le bilan donne, par série et par joueur, l'attente moyenne, le 99e centile et le
+plus long tour avec sa graine et, à plusieurs,
+l'ordre des sièges (les anomalies comprises) ; avec une référence, avant, après et l'écart en pourcentage, sur
+les parties finies des deux côtés. Une référence d'avant l'issue #457 ne donne que le plus long tour. Ces secondes ne
+valent pas un temps de jeu : plusieurs parties tournent à la fois sur chaque machine, et les machines de GitHub
+diffèrent. Seul l'écart se lit, chaque lot jouant les mêmes graines avec les deux versions sur sa machine, l'une après
+l'autre ; il reste un bruit fort sur une série courte : la même version jouée deux fois sur une machine à quatre cœurs
+a donné +17 % de moyenne en Difficile (8 parties) et -27 % de 99e centile en Normal (16 parties). Pour un critère
+d'attente serré, mesurer en local, avec `--threads 1 --search-threads 2` sur quatre cœurs (spec #303, A5).
 
 ## Contrôle qualité
 

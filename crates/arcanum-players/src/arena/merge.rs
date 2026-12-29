@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use super::level_name;
 use super::metrics::TeamCityFights;
+use super::report::percentile_99;
 use super::series::Series;
 
 /// Le nom d'une série au bilan : avec et sans `--interactions`, ce ne sont pas les mêmes parties.
@@ -41,6 +42,11 @@ pub(super) struct Seat {
     /// Absent des résultats d'avant la spec #402.
     #[serde(default)]
     team_city_fights: Option<TeamCityFights>,
+    /// Issue #457 : le pire tour, et chaque tour (absent d'une version d'avant).
+    #[serde(default)]
+    max_turn_wait_us: Option<u64>,
+    #[serde(default)]
+    turn_waits_us: Vec<u64>,
 }
 
 /// Une partie : série, scénario, joueurs et graine. Deux versions jouent les mêmes clés.
@@ -113,6 +119,7 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
             team_fights(samples),
         ));
     }
+    text.extend(wait_table(&games));
     text.push(String::new());
     let mut wanted: BTreeMap<String, u64> = BTreeMap::new();
     for series in expected {
@@ -270,6 +277,7 @@ pub fn compare(before: &[String], after: &[String]) -> String {
             }
         }
     }
+    text.extend(wait_changes(&before, &after));
     text.push(String::new());
     for (series, (old, new)) in alone {
         text.push(format!(
@@ -286,6 +294,162 @@ pub fn compare(before: &[String], after: &[String]) -> String {
         text.push(format!("- {unreadable} unreadable line(s) left out before"));
     }
     text.join("\n")
+}
+
+/// Les attentes d'un joueur sur une série, en microsecondes.
+#[derive(Default)]
+struct Waits {
+    turns: Vec<u64>,
+    longest: Option<Longest>,
+}
+
+/// Le plus long tour et de quoi retrouver sa partie : sa graine et, à plusieurs, l'ordre des
+/// sièges, car une série rejoue ses graines dans chaque ordre.
+struct Longest {
+    wait: u64,
+    seed: u64,
+    seats: Option<String>,
+}
+
+impl Waits {
+    /// Tous les sièges de `name` dans `line`.
+    fn add(&mut self, line: &Line, name: &str) {
+        for (_, seat) in line
+            .players
+            .iter()
+            .zip(&line.seats)
+            .filter(|(player, _)| *player == name)
+        {
+            self.turns.extend(&seat.turn_waits_us);
+            // À égalité, la première graine.
+            if let Some(wait) = seat.max_turn_wait_us
+                && self.longest.as_ref().is_none_or(|worst| {
+                    wait > worst.wait || (wait == worst.wait && line.seed < worst.seed)
+                })
+            {
+                self.longest = Some(Longest {
+                    wait,
+                    seed: line.seed,
+                    seats: (line.players.len() > 1).then(|| line.players.join(",")),
+                });
+            }
+        }
+    }
+
+    fn mean(&self) -> Option<f64> {
+        let n = self.turns.len();
+        (n > 0).then(|| self.turns.iter().sum::<u64>() as f64 / n as f64)
+    }
+
+    fn p99(&self) -> Option<f64> {
+        percentile_99(self.turns.clone()).map(|wait| wait as f64)
+    }
+}
+
+fn seconds(us: Option<f64>) -> String {
+    us.map_or_else(|| "—".to_string(), |us| format!("{:.2}", us / 1_000_000.0))
+}
+
+fn longest(turn: Option<&Longest>) -> String {
+    let Some(turn) = turn else {
+        return "—".to_string();
+    };
+    let seats = turn
+        .seats
+        .as_ref()
+        .map_or_else(String::new, |seats| format!(", {seats}"));
+    format!(
+        "{} (seed {}{seats})",
+        seconds(Some(turn.wait as f64)),
+        turn.seed
+    )
+}
+
+/// Issue #457 : l'attente d'un tour par série et par joueur, anomalies comprises (un tour qui ne
+/// finit pas est le pire), comme au résumé de l'arène. Rien si les résultats n'en ont aucune.
+fn wait_table(games: &BTreeMap<Key, Line>) -> Vec<String> {
+    let mut players: BTreeMap<(&str, &str), Waits> = BTreeMap::new();
+    for ((series, ..), line) in games {
+        for name in line.names() {
+            players.entry((series, name)).or_default().add(line, name);
+        }
+    }
+    players.retain(|_, waits| waits.longest.is_some());
+    if players.is_empty() {
+        return Vec::new();
+    }
+    let mut text = vec![
+        String::new(),
+        "Wait per turn, in seconds".to_string(),
+        String::new(),
+        "| Series | Player | Turns | Mean | p99 | Longest |".to_string(),
+        "|---|---|---|---|---|---|".to_string(),
+    ];
+    for ((series, player), waits) in players {
+        text.push(format!(
+            "| {series} | {player} | {} | {} | {} | {} |",
+            waits.turns.len(),
+            seconds(waits.mean()),
+            seconds(waits.p99()),
+            longest(waits.longest.as_ref()),
+        ));
+    }
+    text
+}
+
+/// L'attente avant et après, sur les parties finies des deux côtés ; l'écart en pourcentage de
+/// l'avant.
+fn wait_changes(before: &BTreeMap<Key, Line>, after: &BTreeMap<Key, Line>) -> Vec<String> {
+    let mut players: BTreeMap<(&str, &str), (Waits, Waits)> = BTreeMap::new();
+    for (key, new) in after.iter().filter(|(_, line)| line.finished()) {
+        let Some(old) = before.get(key).filter(|line| line.finished()) else {
+            continue;
+        };
+        for name in new.names() {
+            let (before, after) = players.entry((&key.0, name)).or_default();
+            before.add(old, name);
+            after.add(new, name);
+        }
+    }
+    players.retain(|_, (before, after)| before.longest.is_some() || after.longest.is_some());
+    if players.is_empty() {
+        return Vec::new();
+    }
+    let mut text = vec![
+        String::new(),
+        "Wait per turn, in seconds, on the same games".to_string(),
+        String::new(),
+        "| Series | Player | Wait | Before | After | Gap |".to_string(),
+        "|---|---|---|---|---|---|".to_string(),
+    ];
+    let gap = |before: Option<f64>, after: Option<f64>| match (before, after) {
+        (Some(before), Some(after)) if before > 0.0 => {
+            format!("{:+.0} %", 100.0 * (after - before) / before)
+        }
+        _ => "—".to_string(),
+    };
+    for ((series, player), (before, after)) in players {
+        let mut row = |measure: &str, old: String, new: String, change: String| {
+            text.push(format!(
+                "| {series} | {player} | {measure} | {old} | {new} | {change} |"
+            ));
+        };
+        for (measure, value) in [
+            ("Mean", Waits::mean as fn(&Waits) -> Option<f64>),
+            ("p99", Waits::p99),
+        ] {
+            let (old, new) = (value(&before), value(&after));
+            row(measure, seconds(old), seconds(new), gap(old, new));
+        }
+        let worst = |waits: &Waits| waits.longest.as_ref().map(|turn| turn.wait as f64);
+        row(
+            "Longest",
+            longest(before.longest.as_ref()),
+            longest(after.longest.as_ref()),
+            gap(worst(&before), worst(&after)),
+        );
+    }
+    text
 }
 
 /// Au-delà de tant d'erreurs types, une baisse est signalée.

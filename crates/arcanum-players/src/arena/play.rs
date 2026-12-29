@@ -319,6 +319,12 @@ fn write_result(path: &std::path::Path, config: &ArenaConfig, report: &GameRepor
         line.insert("scenario".into(), scenario_name(config.scenario).into());
         line.insert("players".into(), config.player_names().into());
         line.insert("interactions".into(), config.interactions.into());
+        // Issue #457 : chaque attente, pour la moyenne et le centile du bilan.
+        if let Some(seats) = line.get_mut("seats").and_then(|seats| seats.as_array_mut()) {
+            for (seat, result) in seats.iter_mut().zip(&report.seats) {
+                seat["turn_waits_us"] = result.turn_waits_us.clone().into();
+            }
+        }
     }
     let _guard = RESULTS.lock().unwrap_or_else(PoisonError::into_inner);
     let written = std::fs::OpenOptions::new()
