@@ -1,6 +1,6 @@
 # #426 — Difficile et Expert : juger une position avec un modèle entraîné
 
-- Statut : validée le 2026-12-28 (Mathieu), à coder
+- Statut : validée le 2026-12-28 (Mathieu), implémentée le 2026-12-29 (PR #428) ; A1 et l'attente d'Expert seul (A5) manqués, écarts acceptés (D4)
 - Issue : #426 (Epic #301, milestone v0.7.0)
 - Dépend de : #424 (assauts de nuit) et spec #304 (poids de duel, réglage, garde-fou), fusionnées le 2026-12-28 ; #303 (recherche), #358 (campagne)
 - Livret : MKUE p. 15 (*Achievements Scoring*) et p. 19 et 20 (scénarios), seulement pour le score que le modèle prédit
