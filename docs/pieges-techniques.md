@@ -5,6 +5,9 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 
 ## Fil cloud (conteneur Linux sans écran)
 
+- **Hooks de `.claude/settings.json`** : un fil cloud d'un projet claude.ai n'en lance aucun, même avec un seul dépôt
+  (doc Claude Code, « What threads pick up from your repositories »). La vérification avant push passe donc par le hook
+  git `.githooks/pre-push` (CLAUDE.md, Hooks).
 - **Branches et tags** : le proxy git n'autorise que la branche du fil. `git push origin --delete <branche>` et le push
   d'un tag sont refusés (HTTP 403) : Mathieu pose les tags (`docs/release.md`) ; GitHub supprime les branches à la
   fusion (`docs/ci.md`). Le push forcé est refusé lui aussi : pour remettre une branche à jour, fusionner `main` plutôt
@@ -47,8 +50,8 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 
 ## Rust et dépendances
 
-- **Hook `cargo fmt`** : il ne part qu'après Edit ou Write ; un `.rs` écrit par heredoc n'est pas formaté. Lancer
-  `cargo fmt --all` avant un commit, même « Tests rouges ».
+- **Hook `cargo fmt`** : il ne part qu'après Edit ou Write (un `.rs` écrit par heredoc n'est pas formaté), et jamais
+  dans un fil cloud de projet. Lancer `cargo fmt --all` avant un commit, même « Tests rouges ».
 - **egui** : `ui.set_min_height(h)` réserve `h` **depuis le curseur** (sous le contenu déjà posé), pas depuis le haut du
   `Ui`. Pour allonger un cadre jusqu'à une hauteur : `ui.expand_to_include_y(ui.min_rect().top() + h)`
   (`window_cards.rs`).

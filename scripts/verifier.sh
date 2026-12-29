@@ -4,6 +4,9 @@
 # But : qu'un fil ne relise pas des centaines de lignes de sortie cargo.
 #
 # Usage : scripts/verifier.sh          fmt, clippy et test
+#         scripts/verifier.sh --si-besoin
+#                                      idem, sauf si ces mêmes fichiers viennent d'être
+#                                      vérifiés au vert (hook pre-push, issue #455)
 #         scripts/verifier.sh --rouge  liste et compte les tests en échec, pour le
 #                                      commit « Tests rouges : … » (issues privées 106, 120)
 #         scripts/verifier.sh --rouge -p arcanum-ui [--test preferences]
@@ -17,6 +20,26 @@
 
 set -u
 cd "$(dirname "$0")/.." || exit 1
+# Issue #455 : le hook pre-push du dépôt, inactif dans un clone neuf.
+bash scripts/activer-hooks.sh 2>/dev/null
+
+# Empreinte des fichiers de travail (suivis ou non, hors fichiers ignorés), par un index jetable
+# pour ne pas toucher à celui du dépôt ; vide hors d'un dépôt git. Le dernier passage au vert la note.
+empreinte() {
+    local index
+    git rev-parse --git-dir >/dev/null 2>&1 || return
+    index=$(mktemp) || return
+    cp -p "$(git rev-parse --git-path index)" "$index" 2>/dev/null || rm -f "$index"
+    GIT_INDEX_FILE="$index" git add -A >/dev/null 2>&1 && GIT_INDEX_FILE="$index" git write-tree 2>/dev/null
+    rm -f "$index"
+}
+verifie=$(git rev-parse --git-path arcanum-verifie 2>/dev/null)
+empreinte_avant=$(empreinte)
+if [ "${1:-}" = "--si-besoin" ] && [ -n "$empreinte_avant" ] &&
+    [ "$(cat "$verifie" 2>/dev/null)" = "$empreinte_avant" ]; then
+    echo "vérification : déjà au vert sur ces fichiers"
+    exit 0
+fi
 
 # Spec 081 (Q9) : sous Linux, le son (cpal, ALSA) demande libasound2-dev et pkg-config pour
 # compiler. Installés s'ils manquent, comme Xvfb par verif-manuelle.sh.
@@ -141,5 +164,11 @@ else
     echec=1
 fi
 
-[ "$echec" -eq 0 ] || signaler_disque_plein
+if [ "$echec" -ne 0 ]; then
+    # Un vert plus ancien sur les mêmes fichiers ne vaut plus.
+    rm -f "$verifie"
+    signaler_disque_plein
+elif [ -n "$empreinte_avant" ]; then
+    echo "$empreinte_avant" >"$verifie"
+fi
 exit "$echec"
