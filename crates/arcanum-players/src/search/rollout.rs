@@ -241,6 +241,30 @@ mod tests {
         );
     }
 
+    // Spec #426, C4 — Distorsion temporelle : le tour de plus qui suit la fin du tour est la décision suivante. Il garde
+    // le numéro du tour et le joueur, et se juge à son début, pas une fois joué.
+    #[test]
+    fn extra_turn_is_judged_at_its_start() {
+        let ending = |action: &Action| ends_turn(action);
+        let state = state_where(|legal| legal.iter().any(ending));
+        let pending = Event::CardsReturnedToHand {
+            player: PlayerId::SOLO,
+            cards: Vec::new(),
+        };
+        let state = apply(state, &pending);
+        let legal = legal_actions(&state, PlayerId::SOLO);
+        // Celle qui garde le plus de cartes, à jouer au tour de plus.
+        let end = legal.into_iter().find(ending).expect("une fin de tour");
+        let after = simulate(&state, PlayerId::SOLO, &end, &mut GameRngs::new(7)).expect("légale");
+        assert!(after.extra_turn(PlayerId::SOLO));
+        assert_eq!((after.turn(), after.round()), (state.turn(), state.round()));
+        let judge = judge(Target::Score, &[("cards_left", 1.0)]);
+        assert_eq!(
+            judged_value(&state, &[end], Some(&judge)),
+            judge.value(&after, PlayerId::SOLO)
+        );
+    }
+
     // Spec #426, C3 — MKUE p. 15 : la partie finie dans la simulation a son score, ou son écart, sans prédiction.
     #[test]
     fn finished_game_is_scored_not_predicted() {

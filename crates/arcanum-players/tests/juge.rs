@@ -1,7 +1,9 @@
 //! Spec #426 : le juge entraîné de Difficile et Expert.
 
 use arcanum_core::{
-    AiLevel, GameConfig, GameState, Hero, PlayerId, PlayerView, Scenario, Simulator, apply,
+    AdvancedAction, AiLevel, Artifact, BasicColor, CardId, CityState, DeedCard, Event, GameConfig,
+    GameState, Hero, Hex, OwnedSkill, OwnedUnit, PlayerId, PlayerView, Reputation, Scenario,
+    Simulator, Skill, SkillState, Spell, TileDeckCounts, TimeOfDay, Unit, UnitCard, apply,
     legal_actions, new_game, pending_decision, simulate, view,
 };
 use arcanum_players::heuristic::AiParams;
@@ -239,6 +241,144 @@ fn duel_features_read_the_leading_opponent() {
     ];
     let read = names.map(|name| feature(&seen, name));
     assert_eq!(read, [9.0, 4.0, 3.0, 1.0, 1.0]);
+}
+
+/// Le début d'une partie de `scenario` après `events`, vu par le premier joueur.
+fn view_after(scenario: Scenario, players: usize, events: &[Event]) -> PlayerView {
+    let state = events.iter().fold(opening(scenario, players), apply);
+    view(&state, PlayerId(0))
+}
+
+fn owned_skill() -> OwnedSkill {
+    OwnedSkill {
+        skill: Skill::DarkPaths,
+        state: SkillState::Ready,
+    }
+}
+
+fn crystals(player: PlayerId, count: usize) -> Vec<Event> {
+    let colors = [BasicColor::Red, BasicColor::Blue, BasicColor::Green];
+    let gained = |&color: &BasicColor| Event::CrystalGained { player, color };
+    colors.iter().cycle().take(count).map(gained).collect()
+}
+
+// Modèle, « Grandeurs » — Chaque fait du joueur vient du sien : des valeurs toutes différentes entre voisins.
+#[test]
+fn each_feature_reads_its_own_fact() {
+    let mut events = crystals(PlayerId(0), 5);
+    events.extend(
+        [Skill::DarkPaths, Skill::BurningPower].map(|skill| Event::SkillGained {
+            player: PlayerId(0),
+            skill,
+        }),
+    );
+    let mut seen = view_after(Scenario::solo_conquest(), 1, &events);
+    let check = |seen: &PlayerView, expected: &[(&str, f64)]| {
+        for (name, value) in expected {
+            assert_eq!(feature(seen, name), *value, "{name}");
+        }
+    };
+    let near = seen.figure.expect("sur le portail");
+    let away = |steps: i32| Hex::new(near.q - steps, near.r);
+    seen.round = 3;
+    seen.fame = 11;
+    seen.next_level_fame = Some(15);
+    seen.level = 4;
+    seen.command_tokens = 7;
+    seen.reputation = Reputation::new(-3);
+    seen.tile_deck = TileDeckCounts {
+        countryside: 6,
+        core: 2,
+    };
+    // Deux sorts, trois artefacts, une action avancée ; chacun dans une autre pile.
+    let spell = |copy| CardId::new(DeedCard::Spell(Spell::Fireball), copy);
+    seen.hand.extend([spell(1), spell(2)]);
+    let ring = |copy| CardId::new(DeedCard::Artifact(Artifact::RubyRing), copy);
+    seen.discard.extend([1, 2, 3].map(ring));
+    seen.discard
+        .push(CardId::new(DeedCard::Advanced(AdvancedAction::IceBolt), 1));
+    // Des ennemis errants à 1, 3, 6 et 7 cases.
+    seen.enemy_tokens = [1, 3, 6, 7]
+        .map(|steps| (away(steps), vec![prowlers()]))
+        .into();
+    seen.shields = [(away(1), PlayerId(0)), (away(2), PlayerId(0))].into();
+    let score = seen.provisional_score.total() as f64;
+    let left = (seen.deck_size + seen.hand.len()) as f64;
+    check(
+        &seen,
+        &[
+            ("score", score),
+            ("round", 3.0),
+            ("cards_left", left),
+            ("day", 1.0),
+            ("fame", 11.0),
+            ("fame_to_level", 4.0),
+            ("level", 4.0),
+            ("command_tokens", 7.0),
+            ("reputation", -3.0),
+            ("skills", 2.0),
+            ("advanced_actions", 1.0),
+            ("spells", 2.0),
+            ("artifacts", 3.0),
+            ("crystals", 5.0),
+            ("shields", 2.0),
+            ("countryside_tiles", 6.0),
+            ("core_tiles", 2.0),
+            ("rampaging_within_3", 2.0),
+            ("rampaging_within_6", 3.0),
+            ("rampaging", 4.0),
+        ],
+    );
+    seen.time_of_day = TimeOfDay::Night;
+    seen.next_level_fame = None;
+    check(&seen, &[("day", 0.0), ("fame_to_level", 0.0)]);
+}
+
+// Modèle, « Grandeurs » — De même chez les adversaires, à deux et à trois.
+#[test]
+fn each_duel_feature_reads_the_opponents() {
+    let me = PlayerId(0);
+    let rivals = [PlayerId(1), PlayerId(2)];
+    let events = [crystals(rivals[0], 2), crystals(rivals[1], 3)].concat();
+    let mut seen = view_after(Scenario::blitz_conquest(), 3, &events);
+    let near = Hex::new(0, 0);
+    seen.figure = Some(near);
+    let city_hex = Hex::new(9, 0);
+    let mut city = CityState::new(BasicColor::Blue, 5);
+    city.shields = vec![me, rivals[0], rivals[0], me, me];
+    seen.cities = [(city_hex, city)].into();
+    let peasants = |count| vec![OwnedUnit::recruited(UnitCard::new(Unit::Peasants, 1)); count];
+    let [one, other] = &mut seen.opponents[..] else {
+        panic!("deux adversaires");
+    };
+    (one.figure, other.figure) = (Some(Hex::new(4, 0)), Some(Hex::new(2, 0)));
+    (one.units, other.units) = (peasants(1), peasants(3));
+    (one.skills, other.skills) = (vec![owned_skill(); 2], Vec::new());
+    (one.deck_size, one.hand_size) = (8, 1);
+    (other.deck_size, other.hand_size) = (6, 5);
+    let expected = [
+        ("rival_unit_levels", 3.0),
+        ("rival_skills", 2.0),
+        ("rival_crystals", 3.0),
+        ("rival_cards_left", 11.0),
+        ("rival_distance", 2.0),
+        ("rival_city_distance", 5.0),
+        ("own_defeated_defenders", 3.0),
+        ("defeated_defenders", 5.0),
+        ("own_cities", 0.0),
+        ("taken_cities", 0.0),
+    ];
+    for (name, value) in expected {
+        assert_eq!(feature(&seen, name), value, "{name}");
+    }
+    // Prise par un adversaire, puis par le joueur.
+    for (leader, own) in [(rivals[0], 0.0), (me, 1.0)] {
+        for city in seen.cities.values_mut() {
+            city.leader = Some(leader);
+        }
+        assert_eq!(feature(&seen, "taken_cities"), 1.0);
+        assert_eq!(feature(&seen, "own_cities"), own);
+    }
 }
 
 // Modèle, « Ce qu'il prédit » — Le score, ou l'écart avec le meilleur adversaire.

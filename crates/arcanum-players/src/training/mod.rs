@@ -170,3 +170,58 @@ pub fn train(plan: &TrainingPlan, seed: u64, threads: usize, mut save: impl FnMu
     }
     sums
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{
+        GameConfig, GameState, Hero, PlayerId, Scenario, apply, legal_actions, new_game, view,
+    };
+
+    /// Un joueur qui simule, et ne choisit rien.
+    struct Simulates;
+
+    impl Player for Simulates {
+        fn request(&mut self, _: &PlayerView, _: &[Action]) {}
+
+        fn poll(&mut self) -> Option<usize> {
+            None
+        }
+
+        fn simulates(&self) -> bool {
+            true
+        }
+    }
+
+    // C10 — Une position par tour, aussi pour un joueur qui simule ; le tour de plus de Distorsion temporelle, qui
+    // garde le numéro du tour, en est un.
+    #[test]
+    fn each_turn_of_a_searching_player_is_learned() {
+        let config = GameConfig::solo(3, Scenario::solo_conquest(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(GameState::default(), apply);
+        let rows = Rows::default();
+        let mut player = Observed {
+            inner: Box::new(Simulates),
+            predicts: Target::Score,
+            rows: rows.clone(),
+            turn: None,
+        };
+        assert!(player.simulates());
+        let mut seen = view(&state, PlayerId::SOLO);
+        let legal = legal_actions(&state, PlayerId::SOLO);
+        let mut count_after = |seen: &PlayerView| {
+            let simulator = Simulator::new(&state).expect("une décision");
+            player.request_with_simulator(seen, &legal, simulator);
+            rows.lock().expect("un seul fil").len()
+        };
+        assert_eq!(count_after(&seen), 1);
+        assert_eq!(count_after(&seen), 1);
+        seen.extra_turn = true;
+        assert_eq!(count_after(&seen), 2);
+        assert_eq!(count_after(&seen), 2);
+        (seen.extra_turn, seen.turn) = (false, seen.turn + 1);
+        assert_eq!(count_after(&seen), 3);
+    }
+}

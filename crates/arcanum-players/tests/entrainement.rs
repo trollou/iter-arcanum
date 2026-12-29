@@ -171,6 +171,17 @@ fn training_does_not_depend_on_threads() {
     assert!((12 * 6..12 * 7).contains(&extra), "{extra}");
 }
 
+// C12 — Le poids d'une génération compte dans les sommes, pas dans le nombre de parties ou de tours.
+#[test]
+fn generation_weight_reaches_the_sums() {
+    let plan = quick("Score", "SoloConquest", 1);
+    let mut even = plan.clone();
+    even.generations[1].weight = 1.0;
+    let (one, other) = (train(&plan, 1, 2, |_| {}), train(&even, 1, 2, |_| {}));
+    assert_eq!((one.games, one.turns), (other.games, other.turns));
+    assert_ne!(one, other);
+}
+
 // L5 — Les sommes sont données à chaque dixième des parties, les dernières étant le résultat.
 #[test]
 fn sums_are_saved_along_the_way() {

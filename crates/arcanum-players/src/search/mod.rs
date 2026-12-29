@@ -197,7 +197,7 @@ impl SearchPlayer {
 
     /// Prend les poids de la manche de `view`. Une recherche n'en change pas en route : la manche ne
     /// tourne qu'à une frontière, qui ferme le segment (spec #358, L1).
-    fn follow_campaign(&mut self, view: &PlayerView) {
+    pub(crate) fn follow_campaign(&mut self, view: &PlayerView) {
         if let Some(campaign) = &self.campaign {
             let weights = match Phase::of(view) {
                 // Validés à la lecture (C12) ; sinon ceux de Normal.

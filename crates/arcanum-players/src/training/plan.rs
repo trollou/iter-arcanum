@@ -158,16 +158,46 @@ impl PlayerFile {
             Judge::load(&dir.join(path)).map_err(|error| refused(format!("{at}.judge"), error))
         });
         let judge = judge.transpose()?;
-        // Invariant : les paramètres de Normal sont embarqués et validés par un test.
-        let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
         Ok(Arc::new(move |seed| {
-            let player = SearchPlayer::new(seed, normal.clone(), params.clone(), 1)
-                .with_campaign(Campaign::embedded());
-            let player = match &judge {
-                Some(judge) => player.with_judge(judge.clone()),
-                None => player,
-            };
+            let player = search_player(seed, params.clone(), judge.clone());
             Box::new(player) as Box<dyn Player + Send>
         }))
+    }
+}
+
+/// Difficile ou Expert, qui suit la campagne comme en jeu, avec le juge du plan.
+fn search_player(seed: u64, params: SearchParams, judge: Option<Judge>) -> SearchPlayer {
+    // Invariant : les paramètres de Normal sont embarqués et validés par un test.
+    let normal = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+    let player = SearchPlayer::new(seed, normal, params, 1).with_campaign(Campaign::embedded());
+    match judge {
+        Some(judge) => player.with_judge(judge),
+        None => player,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{GameConfig, GameState, Hero, PlayerId, Scenario, apply, new_game, view};
+
+    // C9 — Le joueur de la seconde génération a le juge du plan, et suit la campagne comme en jeu.
+    #[test]
+    fn searching_player_has_the_judge_of_the_plan() {
+        let config = GameConfig::solo(3, Scenario::solo_conquest(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(GameState::default(), apply);
+        let seen = view(&state, PlayerId::SOLO);
+        let mut params = SearchParams::embedded(AiLevel::Hard).expect("Difficile");
+        params.judges = Default::default();
+        let zeros = vec![(0.0, 0.0); Target::Score.names().len()];
+        let judge = Judge::new(Target::Score, 1.0, &zeros).expect("valide");
+        let mut player = search_player(1, params.clone(), Some(judge.clone()));
+        assert_eq!(player.judge(&seen), Some(&judge));
+        assert_eq!(search_player(1, params, None).judge(&seen), None);
+        let normal = player.weights().clone();
+        player.follow_campaign(&seen);
+        assert_ne!(player.weights(), &normal);
     }
 }
