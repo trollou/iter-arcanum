@@ -278,12 +278,15 @@ pub struct PlayerView {
     /// Spec #198, public : l'ordre du tour avec la place du joueur fantôme à plusieurs, une fois
     /// toutes les tactiques prises (`GameState::turn_seats`).
     pub turn_seats: Vec<crate::TurnSeat>,
-    /// Spec #197 (C2) : l'assaut coopératif que le joueur peut proposer ; `None` sinon.
-    pub cooperative_assault_offer: Option<crate::CooperativeAssaultOffer>,
+    /// Spec #197 (C2), #273 (C7) : les assauts coopératifs que le joueur peut proposer, une cité
+    /// chacun : celles à un pas d'abord.
+    pub cooperative_assault_offers: Vec<crate::CooperativeAssaultOffer>,
     /// Spec #197 (C8, C34) : l'invité qui a refusé la dernière proposition du joueur.
     pub cooperative_refusal: Option<PlayerId>,
     /// Spec #197 (C30), public : l'assaut coopératif en cours, la même vue pour tous.
     pub cooperative_assault: Option<crate::CooperativeAssault>,
+    /// Spec #273 (C14), public : l'initiateur, pas encore entré, viendra avec Attaque souterraine.
+    pub cooperative_by_spell: bool,
     /// Spec #197 (C35) : la cause du jeton d'ordre du tour retourné du joueur.
     pub round_order_flip: Option<crate::RoundOrderFlip>,
     /// Spec #277 (C8) : pendant l'assignation, ce que ferait chaque `AssignDamage` légale.
@@ -803,13 +806,14 @@ fn base_view(
         round_order_flipped: state.round_order_flipped(player),
         team_removal: state.team_removal().to_vec(),
         turn_seats: state.turn_seats(),
-        cooperative_assault_offer: crate::engine::cooperative_assault_offer(
+        cooperative_assault_offers: crate::engine::cooperative_assault_offers(
             state, player, decision,
         ),
         cooperative_refusal: state
             .cooperative_refusal()
             .filter(|_| player == state.active_player()),
         cooperative_assault: state.cooperative_assault().cloned(),
+        cooperative_by_spell: crate::engine::cooperative_by_spell(state),
         round_order_flip: state.round_order_flip(player),
         damage_previews: crate::combat::damage_previews(state, player),
         undamageable_units: state

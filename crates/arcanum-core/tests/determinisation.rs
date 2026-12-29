@@ -897,3 +897,112 @@ fn drawn_partner_stays_uninvitable() {
     }
     assert!(varies(&draws, |draw| sorted(draw.hand(SAM))));
 }
+
+// --- Proposer de loin (spec #273) ---
+
+/// `state`, Léa n'ayant en main que Voyage souterrain et deux cartes, piochés : personne ne les connaît.
+/// Son deck : ses autres cartes.
+fn hiding_the_spell(state: &GameState) -> GameState {
+    let hand = [
+        cooperatif::underground(),
+        arene::card(BasicAction::March, 1),
+        arene::card(BasicAction::Rage, 1),
+    ];
+    let deck = (2..=9).map(|copy| arene::card(BasicAction::Rage, copy));
+    let mut state = state.clone();
+    for card in state.hand(LEA).to_vec() {
+        state = apply(state, &Event::CardDiscarded { player: LEA, card });
+    }
+    let mut events = vec![Event::DeckShuffled {
+        player: LEA,
+        order: hand.into_iter().chain(deck).collect(),
+    }];
+    events.extend(hand.map(|card| Event::CardDrawn { player: LEA, card }));
+    after(&state, &events)
+}
+
+fn keeps_the_spell(draw: &GameState) -> bool {
+    draw.hand(LEA).contains(&cooperatif::underground())
+}
+
+fn propose_to_sam(state: &GameState) -> GameState {
+    let state = cooperatif::act(state, cooperatif::propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(cooperatif::picker(&state), SAM);
+    state
+}
+
+// C15 (spec #273) — MKUE p. 13, 2.c, note : proposer de loin montre le sort ; tout tirage le garde dans la
+// main de Léa. Ses autres cartes restent cachées.
+#[test]
+fn remote_proposal_makes_the_spell_known() {
+    let state = propose_to_sam(&hiding_the_spell(&cooperatif::remote()));
+    let draws = draws(&state);
+    assert!(draws.iter().all(keeps_the_spell));
+    assert!(varies(&draws, |draw| sorted(draw.hand(LEA))));
+}
+
+// C15 (spec #273) — Même refusée : à son tour suivant, Sam le sait encore.
+#[test]
+fn refused_remote_proposal_keeps_the_spell_known() {
+    let state = propose_to_sam(&hiding_the_spell(&cooperatif::remote()));
+    let state = cooperatif::act(&state, cooperatif::REFUSE);
+    let march = arene::card(BasicAction::March, 1);
+    let sideways = CardPlay::Sideways(SidewaysEffect::Move);
+    let state = cooperatif::act(
+        &state,
+        Action::PlayCard {
+            card: march,
+            play: sideways,
+        },
+    );
+    let state = cooperatif::end_turn(&state);
+    assert_eq!(cooperatif::picker(&state), SAM);
+    assert!(keeps_the_spell(&state));
+    assert!(draws(&state).iter().all(keeps_the_spell));
+}
+
+// C15, L4 (spec #273) — Voisine de la cité, Léa n'a rien montré, même avec le sort en main ; ni quand elle
+// vient avec Distorsion spatiale.
+#[test]
+fn nearby_proposal_does_not_reveal_the_spell() {
+    let near = cooperatif::placed(&cooperatif::remote(), LEA, arene::NEAR_CITY);
+    let bent = after(
+        &cooperatif::remote(),
+        &[
+            Event::DuelWoundsTaken {
+                player: LEA,
+                wounds: vec![cooperatif::spell(Spell::SpaceBending)],
+            },
+            Event::CrystalGained {
+                player: LEA,
+                color: arcanum_core::BasicColor::Blue,
+            },
+        ],
+    );
+    for state in [near, cooperatif::bend_space(&bent)] {
+        let state = propose_to_sam(&hiding_the_spell(&state));
+        assert!(!draws(&state).iter().all(keeps_the_spell));
+    }
+}
+
+// C15 (spec #273) — Le sort dans l'offre : elle n'a montré aucune carte de sa main.
+#[test]
+fn remote_proposal_from_the_offer_reveals_no_card() {
+    let state = cooperatif::remote_with_magic_talent();
+    let hand = [1, 2, 3].map(|copy| arene::card(BasicAction::Rage, copy));
+    let deck = (1..=9).map(|copy| arene::card(BasicAction::March, copy));
+    let mut events: Vec<Event> = state
+        .hand(LEA)
+        .iter()
+        .map(|&card| Event::CardDiscarded { player: LEA, card })
+        .collect();
+    events.push(Event::DeckShuffled {
+        player: LEA,
+        order: hand.into_iter().chain(deck).collect(),
+    });
+    events.extend(hand.map(|card| Event::CardDrawn { player: LEA, card }));
+    let draws = draws(&propose_to_sam(&after(&state, &events)));
+    for card in hand {
+        assert!(!draws.iter().all(|draw| draw.hand(LEA).contains(&card)));
+    }
+}

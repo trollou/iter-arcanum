@@ -38,14 +38,15 @@ fn competitive_option_allows_cooperative_assault() {
         ]
     );
     assert_eq!(
-        view(&state, LEA).cooperative_assault_offer,
-        Some(CooperativeAssaultOffer {
+        view(&state, LEA).cooperative_assault_offers,
+        [CooperativeAssaultOffer {
             city: CITY,
             color: BasicColor::Green,
             level: 3,
             defenders: 3,
             partners: vec![SAM],
-        })
+            by_spell: false,
+        }]
     );
 }
 
@@ -54,7 +55,7 @@ fn competitive_option_allows_cooperative_assault() {
 fn full_conquest_option_allows_cooperative_assault() {
     let state = conquest(Scenario::full_conquest().with_cooperative_assault(), 2, 4);
     assert_eq!(proposals(&state, LEA).len(), 2);
-    assert!(view(&state, LEA).cooperative_assault_offer.is_some());
+    assert!(view(&state, LEA).cooperative_assault_offers.len() == 1);
 }
 
 // C3 — MKUE p. 13, 1 : sans l'option, comme avant.
@@ -63,7 +64,7 @@ fn no_cooperative_assault_without_the_option() {
     let state = conquest(Scenario::blitz_conquest(), 2, 3);
     assert!(proposals(&state, LEA).is_empty());
     assert!(refused(&state, LEA, &propose(&[(LEA, 1), (SAM, 2)])));
-    assert!(view(&state, LEA).cooperative_assault_offer.is_none());
+    assert!(view(&state, LEA).cooperative_assault_offers.is_empty());
 }
 
 // C4 — spec #52 : la valeur par défaut d'une sauvegarde d'avant.
@@ -367,4 +368,19 @@ fn cooperative_share_suffers_turn_effects() {
     }));
     let state = events.iter().fold(state, apply);
     assert_eq!(state.combat(SAM).expect("combat").wounds_to_hand, 1);
+}
+
+// L3 (spec #273) — Dans une Conquête, l'option ouvre aussi la proposition de loin.
+#[test]
+fn competitive_option_allows_a_remote_proposal() {
+    let bent = |scenario: Scenario| {
+        let state = placed(&conquest(scenario, 2, 3), LEA, REMOTE_VILLAGE);
+        let state = holding(state, LEA, &[spell(arcanum_core::Spell::SpaceBending)]);
+        let state = with_crystal(state, LEA, BasicColor::Blue);
+        assert!(proposals(&state, LEA).is_empty());
+        bend_space(&state)
+    };
+    let with = bent(Scenario::blitz_conquest().with_cooperative_assault());
+    assert_eq!(proposals(&with, LEA).len(), 2);
+    assert!(proposals(&bent(Scenario::blitz_conquest()), LEA).is_empty());
 }

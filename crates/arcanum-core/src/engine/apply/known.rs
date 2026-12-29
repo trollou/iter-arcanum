@@ -51,6 +51,19 @@ pub(super) fn known_places(state: &mut GameState, event: &Event) {
                 know(state, *player, &[card]);
             }
         }
+        // Spec #273 (MKUE p. 13, 2.c, note) : proposer de loin montre le sort, s'il est en main.
+        Event::CooperativeAssaultProposed {
+            initiator, city, ..
+        } if !one_step_away(state, *initiator, *city) => {
+            let spell = DeedCard::Spell(crate::Spell::UndergroundTravel);
+            let shown: Vec<CardId> = state
+                .hand(*initiator)
+                .iter()
+                .copied()
+                .filter(|card| card.card() == spell)
+                .collect();
+            know(state, *initiator, &shown);
+        }
         // Compendium, *Miscellaneous* S18 : sous une pioche jamais remélangée.
         Event::OfferCardReturned { card, .. } => {
             state.known_common.insert(*card);

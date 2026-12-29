@@ -410,3 +410,193 @@ pub fn conquest(scenario: Scenario, players: usize, level: u8) -> GameState {
         state
     }
 }
+
+// --- Proposer de loin (spec #273) ---
+
+/// Le village à deux cases de la cité, d'où Léa propose de loin.
+pub const REMOTE_VILLAGE: Hex = Hex::new(2, -3);
+
+pub fn spell(spell: arcanum_core::Spell) -> arcanum_core::CardId {
+    arcanum_core::CardId::new(arcanum_core::DeedCard::Spell(spell), 1)
+}
+
+pub fn underground() -> arcanum_core::CardId {
+    spell(arcanum_core::Spell::UndergroundTravel)
+}
+
+/// État posé : `cards` en main de `player`, en plus.
+pub fn holding(state: GameState, player: PlayerId, cards: &[arcanum_core::CardId]) -> GameState {
+    apply(
+        state,
+        &Event::DuelWoundsTaken {
+            player,
+            wounds: cards.to_vec(),
+        },
+    )
+}
+
+/// État posé : un cristal de `color`.
+pub fn with_crystal(state: GameState, player: PlayerId, color: BasicColor) -> GameState {
+    apply(state, &Event::CrystalGained { player, color })
+}
+
+/// État posé : un jeton de mana noir.
+pub fn with_black_token(state: GameState, player: PlayerId) -> GameState {
+    let color = arcanum_core::ManaColor::Black;
+    apply(state, &Event::ManaTokenGained { player, color })
+}
+
+/// De quoi lancer Attaque souterraine de nuit : le sort, un cristal vert et un jeton noir.
+pub fn armed(state: GameState, player: PlayerId) -> GameState {
+    let state = holding(state, player, &[underground()]);
+    with_black_token(with_crystal(state, player, BasicColor::Green), player)
+}
+
+/// Coopération totale à `players`, de nuit (posée avant le choix des tactiques), au tour de Léa ; la
+/// cité et les héros comme dans `two` et `three_at_lea`. La Source n'a pas de dé noir.
+pub fn by_night(players: usize) -> GameState {
+    let mut state = [
+        Event::RoundStarted {
+            round: 2,
+            time_of_day: arcanum_core::TimeOfDay::Night,
+        },
+        Event::DummyTacticDrawn {
+            tactic: Tactic::LongNight,
+        },
+    ]
+    .iter()
+    .fold(start(Scenario::full_cooperation(), players), apply);
+    for _ in 0..players {
+        let tactic = match picker(&state) {
+            LEA => Tactic::FromTheDusk,
+            SAM => Tactic::ManaSearch,
+            _ => Tactic::MidnightMeditation,
+        };
+        state = take(&state, picker(&state), tactic);
+    }
+    assert_eq!(picker(&state), LEA);
+    assert!(!state.source().contains(&arcanum_core::ManaColor::Black));
+    let state = with_city(state, &GARRISON);
+    let state = placed(&placed(&state, LEA, NEAR_CITY), SAM, SAM_HEX);
+    if players == 3 {
+        placed(&state, MAX, MAX_HEX)
+    } else {
+        state
+    }
+}
+
+/// `two`, de nuit.
+pub fn two_by_night() -> GameState {
+    by_night(2)
+}
+
+/// Léa au village, à deux cases de la cité, de nuit, prête à lancer Attaque souterraine ; Sam voisin.
+pub fn remote() -> GameState {
+    armed(placed(&two_by_night(), LEA, REMOTE_VILLAGE), LEA)
+}
+
+/// `remote`, la proposition de Léa (Léa 2, Sam 1) acceptée : à Léa d'entrer.
+pub fn remote_accepted() -> GameState {
+    let state = act(&remote(), propose(&[(LEA, 2), (SAM, 1)]));
+    act(&state, ACCEPT)
+}
+
+/// Les sorts et compétences légaux qui déplacent `player`, avec leur arrivée.
+pub fn flights(state: &GameState, player: PlayerId) -> Vec<(Hex, Action)> {
+    legal_actions(state, player)
+        .into_iter()
+        .filter_map(|action| {
+            let to = match &action {
+                Action::PlayCard {
+                    play: CardPlay::Cast { targets, .. },
+                    ..
+                } => targets.destination,
+                Action::UseSkill {
+                    target: Some(arcanum_core::SkillTarget::Space(to)),
+                    ..
+                } => Some(*to),
+                _ => None,
+            };
+            to.map(|to| (to, action))
+        })
+        .collect()
+}
+
+/// Le participant en cours lance Attaque souterraine vers la cité.
+pub fn enter_by_spell(state: &GameState) -> GameState {
+    let (_, cast) = flights(state, picker(state))
+        .into_iter()
+        .find(|(to, _)| *to == CITY)
+        .expect("Attaque souterraine vers la cité");
+    act(state, cast)
+}
+
+/// Lance l'effet de base de Distorsion spatiale, payé d'un cristal bleu.
+pub fn bend_space(state: &GameState) -> GameState {
+    let bending = spell(arcanum_core::Spell::SpaceBending);
+    let cast = legal_actions(state, picker(state))
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::PlayCard { card, play: CardPlay::Cast { black: None, .. } }
+                if *card == bending)
+        })
+        .expect("Distorsion spatiale");
+    act(state, cast)
+}
+
+/// `magic_talent_with` une Marche, verte comme Voyage souterrain.
+pub fn remote_with_magic_talent() -> GameState {
+    magic_talent_with(arcanum_core::BasicAction::March)
+}
+
+/// Léa au village, de nuit, le mana prêt, Voyage souterrain et Ailes du vent dans l'offre de sorts ;
+/// elle vient de jouer Don pour la magie en défaussant `discarded`.
+pub fn magic_talent_with(discarded: arcanum_core::BasicAction) -> GameState {
+    let talent = arcanum_core::DeedCard::Advanced(arcanum_core::AdvancedAction::MagicTalent);
+    let talent = arcanum_core::CardId::new(talent, 1);
+    let discarded = crate::arene::card(discarded, 9);
+    let state = placed(&two_by_night(), LEA, REMOTE_VILLAGE);
+    let state = holding(state, LEA, &[talent, discarded]);
+    let state = with_black_token(with_crystal(state, LEA, BasicColor::Green), LEA);
+    let state =
+        crate::arene::spell_offer(&[underground(), spell(arcanum_core::Spell::WingsOfWind)])
+            .iter()
+            .fold(state, apply);
+    assert!(proposals(&state, LEA).is_empty());
+    let play = CardPlay::Basic {
+        option: 0,
+        discard: Some(discarded),
+        mana: None,
+        with: None,
+        gain: None,
+        die: None,
+    };
+    act(&state, Action::PlayCard { card: talent, play })
+}
+
+/// La seconde cité de `two_cities`, d'une tuile voisine de celle de `CITY`.
+pub const OTHER_CITY: Hex = Hex::new(2, -6);
+
+/// À trois, de nuit : Léa à côté de `CITY` avec Sam, prête à lancer Attaque souterraine vers
+/// `OTHER_CITY` (rouge, niveau 5, deux défenseurs), à trois cases d'elle ; Max à côté de celle-ci.
+pub fn two_cities() -> GameState {
+    let mut state = [
+        Event::TileRevealed {
+            tile: TileId::Core(8),
+            position: arcanum_core::TilePosition::from_lattice(0, 2),
+        },
+        Event::CityPlaced {
+            hex: OTHER_CITY,
+            color: BasicColor::Red,
+            level: 5,
+        },
+    ]
+    .iter()
+    .fold(armed(by_night(3), LEA), apply);
+    for _ in 0..2 {
+        let token = state.enemy_pile(EnemyColor::Violet)[0];
+        let hex = OTHER_CITY;
+        state = apply(state, &Event::DefenderPlaced { token, hex });
+    }
+    placed(&state, MAX, Hex::new(2, -5))
+}

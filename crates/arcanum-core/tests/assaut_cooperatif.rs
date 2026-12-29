@@ -50,16 +50,17 @@ fn suitable_heroes_and_offer_in_view() {
     wanted.sort_by_key(|action| format!("{action:?}"));
     assert_eq!(got, wanted);
     assert_eq!(
-        view(&state, MAX).cooperative_assault_offer,
-        Some(CooperativeAssaultOffer {
+        view(&state, MAX).cooperative_assault_offers,
+        [CooperativeAssaultOffer {
             city: CITY,
             color: BasicColor::Blue,
             level: 5,
             defenders: 3,
             partners: vec![SAM, LEA],
-        })
+            by_spell: false,
+        }]
     );
-    assert_eq!(view(&state, SAM).cooperative_assault_offer, None);
+    assert!(view(&state, SAM).cooperative_assault_offers.is_empty());
 }
 
 // C3 — MKUE p. 13, 2.b : se déplacer d'abord n'empêche pas de proposer.
@@ -74,7 +75,7 @@ fn moving_first_still_allows_a_proposal() {
 fn hero_without_non_wound_card_is_not_suitable() {
     let state = wounds_only(&two(), SAM);
     assert!(proposals(&state, LEA).is_empty());
-    assert_eq!(view(&state, LEA).cooperative_assault_offer, None);
+    assert!(view(&state, LEA).cooperative_assault_offers.is_empty());
 }
 
 // C5 — MKUE p. 13, 2.d : le jeton d'ordre du tour retourné, pas invitable.
@@ -205,7 +206,7 @@ fn malformed_shares_refused() {
 fn one_defender_left_allows_no_cooperative_assault() {
     let state = two_with(&[EnemyColor::Violet]);
     assert!(proposals(&state, LEA).is_empty());
-    assert_eq!(view(&state, LEA).cooperative_assault_offer, None);
+    assert!(view(&state, LEA).cooperative_assault_offers.is_empty());
 }
 
 // --- Répondre ---
@@ -1039,4 +1040,338 @@ fn undo_stops_at_assault_milestones() {
         assert!(event.blocks_undo(), "{event:?}");
     }
     assert!(!Event::CooperativeAssaultGivenUp { player: SAM }.blocks_undo());
+}
+
+// --- Proposer de loin (spec #273) ---
+
+/// Les cités de l'offre de `player`, et si elle passe par le sort.
+fn offers(state: &GameState, player: PlayerId) -> Vec<(Hex, bool)> {
+    view(state, player)
+        .cooperative_assault_offers
+        .iter()
+        .map(|offer| (offer.city, offer.by_spell))
+        .collect()
+}
+
+fn both_splits() -> Vec<Action> {
+    vec![
+        propose(&[(LEA, 1), (SAM, 2)]),
+        propose(&[(LEA, 2), (SAM, 1)]),
+    ]
+}
+
+// C1 (spec #273) — MKUE p. 13, 2.c, note : l'initiateur peut proposer de loin grâce à Attaque
+// souterraine. Voisine, l'offre ne le dit pas, même avec le sort (L4).
+#[test]
+fn initiator_may_propose_from_afar_with_underground_attack() {
+    let state = remote();
+    assert_eq!(proposals(&state, LEA), both_splits());
+    assert_eq!(offers(&state, LEA), [(CITY, true)]);
+    let near = placed(&state, LEA, NEAR_CITY);
+    assert_eq!(proposals(&near, LEA), both_splits());
+    assert_eq!(offers(&near, LEA), [(CITY, false)]);
+}
+
+// C2 (spec #273) — MKUE p. 5, *Using Mana*, 2.a : le sort en main, la nuit, le mana vert et le noir.
+#[test]
+fn remote_proposal_needs_a_castable_spell() {
+    let village = placed(&two_by_night(), LEA, REMOTE_VILLAGE);
+    let with_spell = holding(village.clone(), LEA, &[underground()]);
+    let green = |state| with_crystal(state, LEA, BasicColor::Green);
+    let black = |state| with_black_token(state, LEA);
+    // Les dés verts de la Source, pris par Sam : ils paieraient le sort.
+    let no_green_die = |state: GameState| {
+        let dice = state.source().to_vec();
+        (0..)
+            .zip(dice)
+            .fold(state, |state, (die, color)| match color {
+                arcanum_core::ManaColor::Basic(BasicColor::Green) => apply(
+                    state,
+                    &Event::DieTaken {
+                        player: SAM,
+                        die,
+                        color,
+                    },
+                ),
+                _ => state,
+            })
+    };
+    let by_day = armed(placed(&two(), LEA, REMOTE_VILLAGE), LEA);
+    for (state, missing) in [
+        (by_day, "la nuit"),
+        (black(green(village)), "le sort"),
+        (green(with_spell.clone()), "le mana noir"),
+        (no_green_die(black(with_spell.clone())), "le mana vert"),
+    ] {
+        assert!(proposals(&state, LEA).is_empty(), "sans {missing}");
+        assert!(offers(&state, LEA).is_empty(), "sans {missing}");
+    }
+    assert_eq!(proposals(&black(green(with_spell)), LEA), both_splits());
+}
+
+// C3 (spec #273) — carte : trois cases au plus, ni marais ni lac. La case (4, -2) est à trois cases, par
+// le lac (4, -4) seulement.
+#[test]
+fn remote_proposal_stays_within_the_spell_range() {
+    let count = |q, r| proposals(&placed(&remote(), LEA, Hex::new(q, r)), LEA).len();
+    assert_eq!(count(1, -2), 2, "à trois cases");
+    assert_eq!(count(0, -1), 0, "à quatre cases");
+    assert_eq!(count(4, -2), 0, "derrière le lac");
+}
+
+// C4 (spec #273) — spec 054 : avec Don pour la magie, un sort de l'offre se lance comme de la main.
+#[test]
+fn remote_proposal_with_a_spell_from_the_offer() {
+    let state = remote_with_magic_talent();
+    assert_eq!(proposals(&state, LEA), both_splits());
+    assert_eq!(offers(&state, LEA), [(CITY, true)]);
+    let accepted = act(&act(&state, propose(&[(LEA, 2), (SAM, 1)])), ACCEPT);
+    assert_eq!(enter_by_spell(&accepted).figure(LEA), Some(CITY));
+    // Une carte blanche défaussée ne donne que les sorts blancs.
+    let white = magic_talent_with(arcanum_core::BasicAction::Swiftness);
+    assert!(proposals(&white, LEA).is_empty());
+}
+
+// C5 (spec #273) — MKUE p. 13, 2.d ; Compendium, *Cities* S10 : les invités sont à côté de la cité.
+#[test]
+fn invitee_must_stand_next_to_the_city() {
+    let state = armed(placed(&two_by_night(), SAM, REMOTE_VILLAGE), SAM);
+    assert!(proposals(&state, LEA).is_empty());
+    assert!(offers(&state, LEA).is_empty());
+}
+
+// C6 (spec #273) — Compendium, *Cities* S10 (D2) : Distorsion spatiale lancée, la cité à deux cases est
+// voisine ; l'entrée coûte ses 2 points.
+#[test]
+fn space_bending_makes_the_city_adjacent() {
+    let state = placed(&two(), LEA, REMOTE_VILLAGE);
+    let state = holding(state, LEA, &[spell(arcanum_core::Spell::SpaceBending)]);
+    let state = with_crystal(state, LEA, BasicColor::Blue);
+    assert!(proposals(&state, LEA).is_empty());
+    let state = bend_space(&state);
+    assert_eq!(proposals(&state, LEA), both_splits());
+    assert_eq!(offers(&state, LEA), [(CITY, false)]);
+    let state = act(&act(&state, propose(&[(LEA, 2), (SAM, 1)])), ACCEPT);
+    assert!(!view(&state, SAM).cooperative_by_spell);
+    assert!(moves(&move_points(&state, 1), LEA).is_empty());
+    let state = move_points(&state, 2);
+    assert_eq!(moves(&state, LEA), [Action::MoveHero { to: CITY }]);
+    let state = act(&state, Action::MoveHero { to: CITY });
+    assert_eq!(state.move_points(LEA), 0);
+}
+
+// C7 (spec #273) — Deux cités de tuiles voisines, à trois joueurs : une offre chacune, celle à un pas
+// d'abord, même si l'autre a de plus petites coordonnées.
+#[test]
+fn two_cities_give_two_offers() {
+    let state = two_cities();
+    assert_eq!(offers(&state, LEA), [(CITY, false), (OTHER_CITY, true)]);
+    assert!(OTHER_CITY < CITY);
+    let partners: Vec<_> = view(&state, LEA)
+        .cooperative_assault_offers
+        .into_iter()
+        .map(|offer| offer.partners)
+        .collect();
+    assert_eq!(partners, [[SAM], [MAX]]);
+    let legal = proposals(&state, LEA);
+    assert!(legal.contains(&propose(&[(LEA, 2), (SAM, 1)])));
+    assert!(legal.contains(&Action::ProposeCooperativeAssault {
+        city: OTHER_CITY,
+        shares: vec![(LEA, 1), (MAX, 1)],
+    }));
+}
+
+// C8 (spec #273) — MKUE p. 13, 3.c : refusée, la proposition de loin n'a rien coûté.
+#[test]
+fn refused_remote_proposal_costs_nothing() {
+    let before = remote();
+    let state = act(&act(&before, propose(&[(LEA, 2), (SAM, 1)])), REFUSE);
+    assert_eq!(picker(&state), LEA);
+    assert_eq!(state.hand(LEA), before.hand(LEA));
+    assert_eq!(state.inventory(LEA), before.inventory(LEA));
+    assert_eq!(state.mana_tokens(LEA), before.mana_tokens(LEA));
+    assert_eq!(proposals(&state, LEA), both_splits());
+}
+
+// C9 (spec #273) — MKUE p. 13, 6.c : entrer directement dans la cité ; de loin, par le sort seulement.
+#[test]
+fn remote_initiator_enters_only_by_the_spell() {
+    let state = move_points(&remote_accepted(), 5);
+    assert!(moves(&state, LEA).is_empty());
+    let casts = flights(&state, LEA);
+    assert!(!casts.is_empty());
+    assert!(casts.iter().all(|(to, _)| *to == CITY), "{casts:?}");
+    assert!(legal_actions(&state, LEA).contains(&Action::GiveUpCooperativeAssault));
+}
+
+// C10 (spec #273) — Compendium, *Underground Attack* S2 : le sort entre sans payer ni provoquer ; un ennemi
+// errant voisin de la cité peut être défié.
+#[test]
+fn underground_attack_starts_the_share_without_provoking() {
+    let state = roaming(remote_accepted());
+    let (_, cast) = flights(&state, LEA).remove(0);
+    let events = events_of(&state, &cast);
+    assert!(events.contains(&Event::HeroMoved {
+        player: LEA,
+        from: REMOTE_VILLAGE,
+        to: CITY,
+        cost: 0,
+    }));
+    assert!(events.contains(&Event::AssaultStarted {
+        player: LEA,
+        site: CITY,
+        from: REMOTE_VILLAGE,
+    }));
+    assert!(events.contains(&Event::ReputationChanged {
+        player: LEA,
+        change: -1,
+    }));
+    assert!(provoked(&events, LEA).is_empty());
+    let state = events.iter().fold(state, apply);
+    assert!(legal_actions(&state, LEA).contains(&Action::Challenge { enemy: ROAMING }));
+}
+
+/// Le combat du participant en cours, dans la cité, porté en phase d'attaque.
+fn at_attack_phase(state: &GameState) -> GameState {
+    let player = picker(state);
+    let phase = arcanum_core::CombatPhase::Attack;
+    apply(
+        act(state, Action::StartCombat),
+        &Event::CombatPhaseStarted { player, phase },
+    )
+}
+
+fn site_fortified(state: &GameState, player: PlayerId) -> Vec<bool> {
+    let combat = state.combat(player).expect("combat");
+    let enemies = combat.enemies.iter();
+    enemies.map(|enemy| enemy.site_fortified).collect()
+}
+
+// C11 (spec #273) — Compendium, *Underground Attack* S1 : les fortifications du site, ignorées par Léa
+// seule.
+#[test]
+fn only_the_caster_ignores_site_fortifications() {
+    let state = at_attack_phase(&enter_by_spell(&remote_accepted()));
+    assert_eq!(site_fortified(&state, LEA), [false; 2]);
+    let state = act(&state, Action::EndCombat);
+    assert_eq!(picker(&state), SAM);
+    let state = at_attack_phase(&enter(&state));
+    assert_eq!(site_fortified(&state, SAM), [true]);
+}
+
+// C12 (spec #273) — MKUE p. 13, 7.a : l'assaut manqué, Léa revient d'où elle a lancé le sort.
+#[test]
+fn failed_remote_assault_returns_to_the_casting_space() {
+    let state = at_attack_phase(&enter_by_spell(&remote_accepted()));
+    let state = act(&state, Action::EndCombat);
+    let (_, state) = fight(&state, |_| false);
+    assert_eq!(state.figure(LEA), Some(REMOTE_VILLAGE));
+    assert_eq!(state.figure(SAM), Some(SAM_HEX));
+}
+
+// C13 (spec #273) — MKUE p. 13, 6.c ; spec #197, L7 : ni sort ni compétence n'emmène un participant ailleurs
+// que dans la cité.
+#[test]
+fn no_effect_moves_a_participant_elsewhere() {
+    let state = act(&two_by_night(), propose(&[(LEA, 2), (SAM, 1)]));
+    let (_, state) = fight_all(&act(&state, ACCEPT));
+    assert_eq!(picker(&state), SAM);
+    let wings = spell(arcanum_core::Spell::WingsOfWind);
+    let state = holding(armed(state, SAM), SAM, &[wings]);
+    let state = with_crystal(state, SAM, BasicColor::White);
+    let state = apply(
+        state,
+        &Event::SkillGained {
+            player: SAM,
+            skill: arcanum_core::Skill::Flight,
+        },
+    );
+    let state = move_points(&state, 3);
+    let casts = flights(&state, SAM);
+    assert!(!casts.is_empty());
+    assert!(casts.iter().all(|(to, _)| *to == CITY), "{casts:?}");
+    let state = enter_by_spell(&state);
+    assert_eq!(
+        state.assault(SAM).map(|assault| assault.from),
+        Some(SAM_HEX)
+    );
+}
+
+// C14 (spec #273) — Tous savent que l'initiatrice entrera par le sort, jusqu'à son entrée ou son
+// renoncement ; rien pour une voisine de la cité (L4).
+#[test]
+fn everyone_sees_the_entry_by_spell() {
+    let seen = |state: &GameState| [LEA, SAM].map(|id| view(state, id).cooperative_by_spell);
+    assert_eq!(seen(&remote()), [false; 2]);
+    let proposed = act(&remote(), propose(&[(LEA, 2), (SAM, 1)]));
+    assert_eq!(seen(&proposed), [true; 2]);
+    let accepted = act(&proposed, ACCEPT);
+    assert_eq!(seen(&accepted), [true; 2]);
+    let entered = enter_by_spell(&accepted);
+    assert_eq!(seen(&entered), [false; 2]);
+    let over = act(&at_attack_phase(&entered), Action::EndCombat);
+    assert_eq!(seen(&over), [false; 2]);
+    assert_eq!(
+        seen(&act(&accepted, Action::GiveUpCooperativeAssault)),
+        [false; 2]
+    );
+    let near = armed(two_by_night(), LEA);
+    assert_eq!(
+        seen(&act(&near, propose(&[(LEA, 2), (SAM, 1)]))),
+        [false; 2]
+    );
+}
+
+// L1 (spec #273) — Le mana dépensé autrement après l'accord : il ne reste qu'à renoncer.
+#[test]
+fn remote_initiator_without_mana_can_only_give_up() {
+    let state = apply(
+        remote_accepted(),
+        &Event::ManaTokenUsed {
+            player: LEA,
+            color: arcanum_core::ManaColor::Black,
+        },
+    );
+    assert!(flights(&state, LEA).is_empty());
+    assert!(legal_actions(&state, LEA).contains(&Action::GiveUpCooperativeAssault));
+}
+
+// C2 (spec #273) — Compendium, *Invocation* S2 : le sort ne se défausse pas pour payer son propre mana vert ;
+// une autre carte, si.
+#[test]
+fn spell_does_not_pay_for_itself() {
+    let state = placed(&two_by_night(), LEA, REMOTE_VILLAGE);
+    let hand = state.hand(LEA).to_vec();
+    let state = hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player: LEA, card })
+    });
+    let state = [
+        Event::SkillGained {
+            player: LEA,
+            skill: arcanum_core::Skill::Invocation,
+        },
+        Event::DieTaken {
+            player: LEA,
+            die: 0,
+            color: state.source()[0],
+        },
+    ]
+    .iter()
+    .fold(with_black_token(state, LEA), apply);
+    let state = holding(state, LEA, &[underground()]);
+    assert!(proposals(&state, LEA).is_empty());
+    let march = arene::card(arcanum_core::BasicAction::March, 9);
+    assert_eq!(
+        proposals(&holding(state, LEA, &[march]), LEA),
+        both_splits()
+    );
+}
+
+// L2 (spec #273) — MKUE p. 13, 2.c : un autre joueur sur sa case, pas de proposition de loin non plus.
+#[test]
+fn no_remote_proposal_from_a_shared_space() {
+    let state = armed(placed(&by_night(3), LEA, REMOTE_VILLAGE), LEA);
+    assert!(!proposals(&state, LEA).is_empty());
+    let shared = placed(&state, MAX, REMOTE_VILLAGE);
+    assert!(proposals(&shared, LEA).is_empty());
 }

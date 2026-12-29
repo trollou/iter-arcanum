@@ -7,13 +7,15 @@ mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
 
-use arcanum_core::{Action, GameState, PlayerId, Scenario, UndoStatus, legal_actions, view};
+use arcanum_core::{Action, GameState, Hex, PlayerId, Scenario, UndoStatus, legal_actions, view};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode, ScreenPhase, combat_screen,
-    cooperative_hand_over, game_screen, repository_assets_dir, token_names,
+    cooperative_hand_over, game_screen, proposing_cooperative_assault, repository_assets_dir,
+    token_names,
 };
 
+use arene::{CITY, NEAR_CITY};
 use cooperatif::*;
 
 fn french() -> Catalog {
@@ -79,7 +81,7 @@ fn propose_button_when_offered() {
     assert_eq!(banner.buttons[0].label, "Proposer un assaut coopératif");
     assert_eq!(
         banner.buttons[0].command,
-        Some(Command::OpenCooperativeProposal)
+        Some(Command::OpenCooperativeProposal(CITY))
     );
     // Léa n'a pas la main : pas d'offre, pas de bouton.
     assert!(screen_of(&state, LEA).cooperative.is_none());
@@ -98,7 +100,7 @@ fn propose_button_in_competitive_game() {
     assert_eq!(banner.buttons[0].label, "Proposer un assaut coopératif");
     assert_eq!(
         banner.buttons[0].command,
-        Some(Command::OpenCooperativeProposal)
+        Some(Command::OpenCooperativeProposal(CITY))
     );
     let state = conquest(Scenario::blitz_conquest(), 2, 3);
     assert!(screen_of(&state, LEA).cooperative.is_none());
@@ -109,14 +111,15 @@ fn propose_button_in_competitive_game() {
 #[test]
 fn proposal_window_builds_the_action() {
     let state = three();
-    let offer = view(&state, MAX)
-        .cooperative_assault_offer
-        .expect("offre de Max");
+    let offer = view(&state, MAX).cooperative_assault_offers.remove(0);
     let window_of = |draft: &CooperativeDraft| {
         screen_in(
             &state,
             MAX,
-            &ScreenMode::ProposingCooperativeAssault(draft.clone()),
+            &ScreenMode::ProposingCooperativeAssault {
+                city: CITY,
+                draft: draft.clone(),
+            },
         )
         .cooperative_proposal
         .expect("fenêtre de proposition")
@@ -363,5 +366,94 @@ fn cooperative_assault_panel() {
             title,
             vec!["Léa : 2, fini".into(), "Sam : 1, a renoncé".into()]
         ))
+    );
+}
+
+// --- Proposer de loin (spec #273) ---
+
+/// La fenêtre de proposition de `player` pour la cité `city`, sa répartition par défaut.
+fn window_of(state: &GameState, player: PlayerId, city: Hex) -> arcanum_ui::ProposalWindow {
+    let mode = proposing_cooperative_assault(&view(state, player), city).expect("offre");
+    screen_in(state, player, &mode)
+        .cooperative_proposal
+        .expect("fenêtre de proposition")
+}
+
+// C19 — le bouton est là de loin ; la fenêtre dit que Léa entrera par le sort, seulement de loin.
+#[test]
+fn proposal_window_names_the_spell() {
+    let state = remote();
+    let screen = screen_of(&state, LEA);
+    assert_eq!(labels(&screen), ["Proposer un assaut coopératif"]);
+    assert_eq!(
+        window_of(&state, LEA, CITY).by_spell.as_deref(),
+        Some("Vous n'êtes pas à côté de la cité : vous y entrerez avec Attaque souterraine.")
+    );
+    let near = placed(&state, LEA, NEAR_CITY);
+    assert_eq!(window_of(&near, LEA, CITY).by_spell, None);
+}
+
+// C20 — deux offres : un bouton par cité, à son nom, qui ouvre la fenêtre de la sienne.
+#[test]
+fn one_proposal_button_per_city() {
+    let state = two_cities();
+    let banner = screen_of(&state, LEA).cooperative.expect("bandeau");
+    let buttons: Vec<_> = banner
+        .buttons
+        .iter()
+        .map(|button| (button.label.as_str(), button.command))
+        .collect();
+    assert_eq!(
+        buttons,
+        [
+            (
+                "Proposer un assaut coopératif : Cité bleue",
+                Some(Command::OpenCooperativeProposal(CITY))
+            ),
+            (
+                "Proposer un assaut coopératif : Cité rouge",
+                Some(Command::OpenCooperativeProposal(OTHER_CITY))
+            ),
+        ]
+    );
+    let window = window_of(&state, LEA, OTHER_CITY);
+    assert_eq!(window.title, "Assaut coopératif : Cité rouge, niveau 5");
+    assert!(window.send.command.is_some());
+    assert_eq!(
+        window_of(&state, LEA, CITY).title,
+        "Assaut coopératif : Cité bleue, niveau 5"
+    );
+}
+
+// C21 — l'invité lit sous l'invitation que Léa entrera par le sort.
+#[test]
+fn invitation_names_the_spell() {
+    let line = "Léa n'est pas à côté de la cité et y entrera avec Attaque souterraine.";
+    let shares = propose(&[(LEA, 2), (SAM, 1)]);
+    let read = lines(&screen_of(&act(&remote(), shares.clone()), SAM));
+    assert_eq!(read[1], line);
+    let near = placed(&remote(), LEA, NEAR_CITY);
+    let read = lines(&screen_of(&act(&near, shares), SAM));
+    assert!(!read.contains(&line.to_string()));
+}
+
+// C22 — avant d'entrer, Léa venue de loin est invitée à lancer le sort ; Sam, ensuite, à entrer.
+#[test]
+fn remote_initiator_is_told_to_cast() {
+    let state = remote_accepted();
+    assert_eq!(
+        lines(&screen_of(&state, LEA)),
+        [
+            "Assaut coopératif : entrez dans la cité avec Attaque souterraine, aucun autre déplacement ni action."
+        ]
+    );
+    let state = act(&enter_by_spell(&state), Action::StartCombat);
+    let phase = arcanum_core::CombatPhase::Attack;
+    let attack = arcanum_core::Event::CombatPhaseStarted { player: LEA, phase };
+    let state = act(&arcanum_core::apply(state, &attack), Action::EndCombat);
+    assert_eq!(picker(&state), SAM);
+    assert_eq!(
+        lines(&screen_of(&state, SAM)),
+        ["Assaut coopératif : entrez dans la cité, aucun autre déplacement ni action."]
     );
 }

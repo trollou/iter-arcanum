@@ -343,6 +343,11 @@ fn propose_assault(
         return None;
     }
     forbidden.extend(proposals.iter().map(|(index, _)| *index));
+    // Spec #273 (D3) : jamais de loin ; sa part ne compte ni le sort ni le mana dépensés pour entrer.
+    let from_afar = |city: Hex| {
+        let mut offers = view.cooperative_assault_offers.iter();
+        offers.any(|offer| offer.city == city && offer.by_spell)
+    };
     // Refusée, elle n'est pas refaite ce tour : la réponse serait la même, sans fin.
     if view.cooperative_refusal.is_some() {
         return None;
@@ -361,6 +366,7 @@ fn propose_assault(
     // À égalité, la première.
     proposals
         .iter()
+        .filter(|(_, (city, _))| !from_afar(*city))
         .filter_map(|&(index, (city, shares))| {
             Some((index, spread(shares), outcome(city, shares)?))
         })
