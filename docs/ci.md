@@ -148,7 +148,8 @@ En dehors du lundi, il ne part jamais tout seul :
 - avant cela, pousser une branche `mesures/<sujet>`, qui lance la série par défaut ; la supprimer ensuite.
 
 **Attente d'un tour** (issue #457) : le bilan donne, par série et par joueur, l'attente moyenne, le 99e centile et le
-plus long tour avec sa graine (les anomalies comprises) ; avec une référence, avant, après et l'écart en pourcentage, sur
+plus long tour avec sa graine et, à plusieurs,
+l'ordre des sièges (les anomalies comprises) ; avec une référence, avant, après et l'écart en pourcentage, sur
 les parties finies des deux côtés. Une référence d'avant l'issue #457 ne donne que le plus long tour. Ces secondes ne
 valent pas un temps de jeu : plusieurs parties tournent à la fois sur chaque machine, et les machines de GitHub
 diffèrent. Seul l'écart se lit, chaque lot jouant les mêmes graines avec les deux versions sur sa machine, l'une après

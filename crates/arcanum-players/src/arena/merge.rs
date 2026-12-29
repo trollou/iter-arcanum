@@ -300,8 +300,15 @@ pub fn compare(before: &[String], after: &[String]) -> String {
 #[derive(Default)]
 struct Waits {
     turns: Vec<u64>,
-    /// Le plus long tour et la graine de sa partie ; à égalité, la première graine.
-    longest: Option<(u64, u64)>,
+    longest: Option<Longest>,
+}
+
+/// Le plus long tour et de quoi retrouver sa partie : sa graine et, à plusieurs, l'ordre des
+/// sièges, car une série rejoue ses graines dans chaque ordre.
+struct Longest {
+    wait: u64,
+    seed: u64,
+    seats: Option<String>,
 }
 
 impl Waits {
@@ -314,12 +321,17 @@ impl Waits {
             .filter(|(player, _)| *player == name)
         {
             self.turns.extend(&seat.turn_waits_us);
+            // À égalité, la première graine.
             if let Some(wait) = seat.max_turn_wait_us
-                && self
-                    .longest
-                    .is_none_or(|(worst, seed)| wait > worst || (wait == worst && line.seed < seed))
+                && self.longest.as_ref().is_none_or(|worst| {
+                    wait > worst.wait || (wait == worst.wait && line.seed < worst.seed)
+                })
             {
-                self.longest = Some((wait, line.seed));
+                self.longest = Some(Longest {
+                    wait,
+                    seed: line.seed,
+                    seats: (line.players.len() > 1).then(|| line.players.join(",")),
+                });
             }
         }
     }
@@ -338,10 +350,18 @@ fn seconds(us: Option<f64>) -> String {
     us.map_or_else(|| "—".to_string(), |us| format!("{:.2}", us / 1_000_000.0))
 }
 
-fn longest(wait: Option<(u64, u64)>) -> String {
-    wait.map_or_else(
-        || "—".to_string(),
-        |(wait, seed)| format!("{} (seed {seed})", seconds(Some(wait as f64))),
+fn longest(turn: Option<&Longest>) -> String {
+    let Some(turn) = turn else {
+        return "—".to_string();
+    };
+    let seats = turn
+        .seats
+        .as_ref()
+        .map_or_else(String::new, |seats| format!(", {seats}"));
+    format!(
+        "{} (seed {}{seats})",
+        seconds(Some(turn.wait as f64)),
+        turn.seed
     )
 }
 
@@ -371,7 +391,7 @@ fn wait_table(games: &BTreeMap<Key, Line>) -> Vec<String> {
             waits.turns.len(),
             seconds(waits.mean()),
             seconds(waits.p99()),
-            longest(waits.longest),
+            longest(waits.longest.as_ref()),
         ));
     }
     text
@@ -421,11 +441,11 @@ fn wait_changes(before: &BTreeMap<Key, Line>, after: &BTreeMap<Key, Line>) -> Ve
             let (old, new) = (value(&before), value(&after));
             row(measure, seconds(old), seconds(new), gap(old, new));
         }
-        let worst = |waits: &Waits| waits.longest.map(|(wait, _)| wait as f64);
+        let worst = |waits: &Waits| waits.longest.as_ref().map(|turn| turn.wait as f64);
         row(
             "Longest",
-            longest(before.longest),
-            longest(after.longest),
+            longest(before.longest.as_ref()),
+            longest(after.longest.as_ref()),
             gap(worst(&before), worst(&after)),
         );
     }

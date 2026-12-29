@@ -174,6 +174,65 @@ fn each_player_has_its_own_waits() {
          "max_turn_wait_us": 5_000_000, "turn_waits_us": [5_000_000]},
     ]);
     let text = merge::merge(&lines(&[duel]), &[]);
-    has(&text, "| s | hard | 1 | 1.00 | 1.00 | 1.00 (seed 1) |");
-    has(&text, "| s | normal | 1 | 5.00 | 5.00 | 5.00 (seed 1) |");
+    has(
+        &text,
+        "| s | hard | 1 | 1.00 | 1.00 | 1.00 (seed 1, hard,normal) |",
+    );
+    has(
+        &text,
+        "| s | normal | 1 | 5.00 | 5.00 | 5.00 (seed 1, hard,normal) |",
+    );
+}
+
+/// La même partie à deux, `players` dans l'ordre des sièges.
+fn duel(seed: u64, players: [&str; 2], wait: u64) -> serde_json::Value {
+    let mut duel = game(seed, &[wait]);
+    duel["players"] = serde_json::json!(players);
+    duel["seats"] = serde_json::json!([duel["seats"][0], duel["seats"][0]]);
+    duel
+}
+
+// Une série joue souvent les mêmes graines dans les deux ordres de sièges : la graine seule ne dit
+// pas quelle partie rejouer.
+#[test]
+fn longest_turn_of_a_duel_names_its_seats() {
+    let games = [
+        duel(7, ["hard", "normal"], 3_000_000),
+        duel(5, ["normal", "hard"], 3_000_000),
+    ];
+    let text = merge::merge(&lines(&games), &[]);
+    has(
+        &text,
+        "| s | hard | 2 | 3.00 | 3.00 | 3.00 (seed 5, normal,hard) |",
+    );
+}
+
+#[test]
+fn each_series_has_its_own_waits() {
+    let mut other = game(1, &[5_000_000]);
+    other["series"] = "t".into();
+    let games = [game(1, &[1_000_000]), other];
+    let table = merge::merge(&lines(&games), &[]);
+    let changes = merge::compare(&lines(&games), &lines(&games));
+    for (series, wait) in [("s", "1.00"), ("t", "5.00")] {
+        has(
+            &table,
+            &format!("| {series} | hard | 1 | {wait} | {wait} | {wait} (seed 1) |"),
+        );
+        has(
+            &changes,
+            &format!("| {series} | hard | Mean | {wait} | {wait} | +0 % |"),
+        );
+    }
+}
+
+// Une référence sans aucune attente : la version mesurée se lit quand même.
+#[test]
+fn reference_without_any_wait_still_shows_the_measured_one() {
+    let mut bare = game(1, &[]);
+    bare["seats"][0] = serde_json::json!(
+        {"fame": 10, "score": 10, "won": false, "cities_conquered": 0}
+    );
+    let text = merge::compare(&lines(&[bare]), &lines(&[game(1, &[1_000_000])]));
+    has(&text, "| s | hard | Longest | — | 1.00 (seed 1) | — |");
 }
