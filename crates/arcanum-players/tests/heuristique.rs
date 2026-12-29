@@ -3,10 +3,10 @@
 
 use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, BasicColor, CardId, CardPlay, DeedCard,
-    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor,
-    Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator,
-    Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit,
-    UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
+    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, Interrupt,
+    ManaColor, Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep,
+    Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay,
+    Unit, UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -14,7 +14,7 @@ use arcanum_players::heuristic::{
     AiParams, AiParamsError, FightRules, Foe, HeuristicPlayer, Outlook, Resources, Ruling, Stakes,
     frontier_value, note, outlook, own_share_outcome, plan, prospect, rule, turn_end_note,
 };
-use arcanum_players::search::{SearchParams, SearchPlayer};
+use arcanum_players::search::{SearchParams, SearchPlayer, policy_moves};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -3401,5 +3401,58 @@ fn computer_answers_a_remote_invitation() {
         let winning = |v: &mut PlayerView| v.hand = [rages(5), marches(1)].concat();
         assert_eq!(ruled_action(&invited, winning), ACCEPT);
         assert_eq!(ruled_action(&invited, |v| v.hand = marches(5)), REFUSE);
+    }
+}
+
+// Une simulation joue la suite entière, pas seulement son premier coup : deux Herboristes dont un est sous
+// Loyauté sans faille ne s'y redressent pas sans fin (Conquête en solitaire, graine 120052).
+#[test]
+fn simulated_player_does_not_ready_twins_forever() {
+    let bonded = Event::UnitUnderBonds {
+        player: SOLO,
+        unit: UnitCard::new(Unit::Herbalists, 1),
+    };
+    let tired = Fortified {
+        figure: PLAIN_SW,
+        hand: vec![
+            card(BasicAction::Rage, 1),
+            card(BasicAction::Determination, 1),
+        ],
+        keep: None,
+        tower: None,
+        owned: (1..=2)
+            .map(|copy| UnitCard::new(Unit::Herbalists, copy))
+            .collect(),
+        ..Fortified::default()
+    }
+    .state();
+    let tired = apply(tired, &bonded);
+    let token = legal_actions(&tired, SOLO)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
+        })
+        .expect("Herboriste prêt");
+    let tired = played_by_engine(&tired, &token).1;
+    let turn = view(&tired, SOLO).turn;
+    for level in [AiLevel::Hard, AiLevel::Expert] {
+        let search = SearchParams::embedded(level).expect("paramètres de recherche");
+        let params = AiParams {
+            planner: search.policy,
+            ..normal()
+        };
+        let mut state = tired.clone();
+        let mut readied = 0;
+        for _ in 0..10 {
+            if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+                break;
+            }
+            for action in policy_moves(&state, &params, &Interrupt::default()) {
+                readied += usize::from(readies(&action));
+                state = played_by_engine(&state, &action).1;
+            }
+        }
+        assert!(readied <= 1, "{level:?} : {readied} redressements");
+        assert_ne!(view(&state, SOLO).turn, turn, "{level:?} : le tour finit");
     }
 }
