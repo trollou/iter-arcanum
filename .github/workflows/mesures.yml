@@ -1,4 +1,5 @@
-# Séries longues de l'arène (issue #371), lancées à la main ; réglage des poids et garde-fou du lundi (spec #304).
+# Séries longues de l'arène (issue #371), lancées à la main ; réglage des poids et garde-fou du lundi (spec #304),
+# entraînement du juge (spec #426).
 # Voir docs/ci.md.
 name: Mesures
 on:
@@ -24,6 +25,11 @@ on:
       tune_games:
         description: Parties de réglage par machine (environ 80 minutes pour 3750)
         default: "3750"
+      train:
+        description: >-
+          Plan d'entraînement du juge (scripts/entrainement/solitaire.ron ou duel.ron), vide pour jouer les
+          séries. Chaque machine joue ses parties, le bilan en tire le juge.
+        default: ""
   # GitHub n'offre le bouton que pour un workflow présent sur `main` : d'ici là, et depuis une autre
   # branche que `main`, pousser une branche `mesures/…` lance la série par défaut.
   push:
@@ -40,6 +46,7 @@ env:
   LOTS: 8
   TUNE: ${{ inputs.tune }}
   TUNE_GAMES: ${{ inputs.tune_games }}
+  TRAIN: ${{ inputs.train }}
 jobs:
   # Ce qu'il y a à jouer : le lundi, rien si l'ordinateur n'a pas changé de la semaine.
   prepare:
@@ -80,8 +87,8 @@ jobs:
     if: needs.prepare.outputs.play == 'true'
     runs-on: ubuntu-latest
     env:
-      # Un réglage ne se compare à rien.
-      REFERENCE: ${{ !inputs.tune && needs.prepare.outputs.reference || '' }}
+      # Un réglage ou un entraînement ne se compare à rien.
+      REFERENCE: ${{ !inputs.tune && !inputs.train && needs.prepare.outputs.reference || '' }}
     timeout-minutes: 355
     strategy:
       fail-fast: false
@@ -112,15 +119,19 @@ jobs:
       - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
         with:
           toolchain: stable
-      - run: cargo build --release -p arcanum-players --bin arena --bin tune
+      - run: cargo build --release -p arcanum-players --bin arena --bin tune --bin train
       - name: Régler
         if: env.TUNE != ''
         timeout-minutes: 330
         run: target/release/tune --plan "$TUNE" --games "$TUNE_GAMES" --seed "${{ matrix.lot }}" --out "lot-${{ matrix.lot }}.ron"
+      - name: Entraîner
+        if: env.TUNE == '' && env.TRAIN != ''
+        timeout-minutes: 330
+        run: target/release/train --plan "$TRAIN" --seed "${{ matrix.lot }}" --out "lot-${{ matrix.lot }}.ron"
       - if: env.REFERENCE != ''
         run: cargo build --release -p arcanum-players --bin arena --manifest-path reference/Cargo.toml --target-dir target-reference
       - name: Jouer le lot
-        if: env.TUNE == ''
+        if: env.TUNE == '' && env.TRAIN == ''
         timeout-minutes: 330
         # La référence d'abord : elle lit le fichier de séries et les paramètres de la version
         # mesurée, et échoue tout de suite (code 2) si elle ne le peut pas. Ses anomalies (code 1)
@@ -183,8 +194,24 @@ jobs:
           cargo run --release -q -p arcanum-players --bin tune -- "${average[@]}" > bilan.md
           cat bilan.md
           { echo '```'; cat bilan.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: Juge entraîné
+        if: env.TUNE == '' && env.TRAIN != ''
+        run: |
+          merge=()
+          for file in lots/lot-*.ron; do
+            # Vide : machine arrêtée avant le premier dixième.
+            if [ -s "$file" ]; then merge+=(--merge "$file"); fi
+          done
+          if [ "${#merge[@]}" -eq 0 ]; then
+            echo "::error::Aucune partie apprise : voir les lots (plan refusé, ou limite de temps)."
+            exit 1
+          fi
+          echo "// Spec #426 : entraîné le $(date -u +%F) au commit ${GITHUB_SHA:0:7} ($TRAIN)." > bilan.md
+          cargo run --release -q -p arcanum-players --bin train -- "${merge[@]}" >> bilan.md
+          cat bilan.md
+          { echo '```'; cat bilan.md; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       - name: Bilan des séries
-        if: env.TUNE == ''
+        if: env.TUNE == '' && env.TRAIN == ''
         run: |
           merge=()
           for file in lots/lot-*.jsonl; do

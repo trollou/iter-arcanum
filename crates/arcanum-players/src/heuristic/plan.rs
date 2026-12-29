@@ -735,7 +735,7 @@ fn probable_discard(rival: &OpponentView) -> f64 {
 
 /// Le joueur finit-il son dernier tour de la manche ? Sa main retournera dans son paquet, Blessures comprises
 /// (MKUE p. 11, *Wounds and Healing* 1.c).
-fn last_turn_of_round(view: &PlayerView) -> bool {
+pub(crate) fn last_turn_of_round(view: &PlayerView) -> bool {
     view.round_announced_by.is_some()
         || view.on_last_turn
         || view.dummy.as_ref().is_some_and(|dummy| dummy.announced)

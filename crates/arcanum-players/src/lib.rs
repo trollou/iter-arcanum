@@ -5,9 +5,11 @@ pub mod arena;
 pub mod grouping;
 pub mod heuristic;
 pub mod oracle;
+pub mod output;
 mod random;
 pub mod search;
 mod threaded;
+pub mod training;
 pub mod tuning;
 
 pub use random::RandomPlayer;

@@ -14,10 +14,12 @@ mod rules;
 pub use fight::{FightRules, Foe, Outlook, Resources, Stakes, outlook};
 pub use goals::{own_share_outcome, threshold_outcome};
 pub use note::{card_value, distance, note, outcome_fame, turn_end_note};
+pub(crate) use note::{owned_cards, rampaging};
 pub use params::{
     AiParams, AiParamsError, CardValues, EnemyValue, FrontierParams, GoalParams, NoteParams,
     PlannerParams, RallyParams, RuleParams,
 };
+pub(crate) use plan::last_turn_of_round;
 pub use plan::{End, Line, Plan, frontier_value, plan, plan_lines, plan_moves, plan_until};
 pub use prospect::prospect;
 pub use rules::{Ruling, rule, rule_from};

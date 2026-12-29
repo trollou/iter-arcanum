@@ -31,8 +31,21 @@ pub struct SearchParams {
     /// nommés comme dans `campagne.ron`.
     #[serde(default)]
     pub duel: BTreeMap<String, f64>,
+    /// Spec #426 : les juges entraînés qui remplacent la note des simulations ; absents, aucun.
+    #[serde(default)]
+    pub judges: Judges,
     /// Le planificateur des joueurs simulés.
     pub policy: PlannerParams,
+}
+
+/// Où un niveau note ses simulations avec un juge entraîné (spec #426, D2).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct Judges {
+    /// Seul, des cités à prendre : `juge-solitaire.ron`.
+    pub solo: bool,
+    /// Des cités disputées à des adversaires : `juge-duel.ron`.
+    pub duel: bool,
 }
 
 /// Une stratégie : des poids de Normal multipliés, et les destinations qu'elle propose.

@@ -1,5 +1,6 @@
 // Spec #303 : la recherche du niveau Difficile. Les poids sont ceux de Normal
-// (normal.ron), ou de la campagne (campagne.ron, spec #358).
+// (normal.ron), ou de la campagne (campagne.ron, spec #358). Seul, le juge entraîné de
+// juge-solitaire.ron note les simulations (spec #426).
 (
     destinations: 2,
     strategies: [
@@ -16,6 +17,7 @@
     rollouts_per_turn: 72,
     horizon: 3,
     margin: 1.0,
+    judges: (solo: true),
     policy: (
         horizon: None,
         beam_width: 1,

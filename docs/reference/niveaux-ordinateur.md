@@ -3,28 +3,31 @@
 Classement des cinq niveaux entre eux (spec [#304](../specs/issue-304-reglage-par-auto-jeu.md)), refait à chaque version `X.Y.0` qui
 change l'ordinateur (`docs/release.md`).
 
-- **Version** : v0.7.0-dev, spec #304 (Expert a ses poids de duel), 2026-12-28.
+- **Version** : v0.7.0-dev, spec [#426](../specs/issue-426-juge-entraine.md) (Expert a son juge de duel entraîné), 2026-12-29.
 - **Parties** : Conquête éclair à deux, 100 par paire de niveaux, places alternées, graines 81000 à 81049.
 
 | Niveau | Elo | Écart avec le niveau en dessous |
 |---|---|---|
-| Expert | 1230 ± 29 | 145 |
-| Difficile | 1085 ± 26 | 85 |
-| Normal | 1000 | 102 |
-| Facile | 898 ± 27 | 805 |
-| Hasard | 94 ± 124 | |
+| Expert | 1331 ± 34 | 205 |
+| Difficile | 1126 ± 28 | 126 |
+| Normal | 1000 | 133 |
+| Facile | 867 ± 29 | 778 |
+| Hasard | 89 ± 125 | |
 
 Normal est placé à 1000 ; 100 points d'écart valent 64 % de victoires. Les points sont ceux qui expliquent le mieux toutes les parties
 ensemble. Hasard n'a gagné aucune partie : ses points ne disent que « bien en dessous ».
+
+Classement précédent (spec #304, 2026-12-28) : Expert 1230 ± 29, Difficile 1085 ± 26, Facile 898 ± 27. Tout l'écart ne vient pas du
+juge : l'assaut de nuit (#424) et le repos (#435) ont aussi changé les ordinateurs entre les deux.
 
 Victoires de la ligne contre la colonne, une victoire partagée comptant pour moitié :
 
 | | Expert | Difficile | Normal | Facile | Hasard |
 |---|---|---|---|---|---|
-| **Expert** | | 70 % ± 5 | 78 % ± 4 | 89 % ± 3 | 100 % |
-| **Difficile** | 31 % ± 5 | | 64 % ± 5 | 73 % ± 4 | 100 % |
-| **Normal** | 21 % ± 4 | 36 % ± 5 | | 65 % ± 5 | 100 % |
-| **Facile** | 11 % ± 3 | 27 % ± 4 | 35 % ± 5 | | 100 % |
+| **Expert** | | 75 % ± 4 | 88 % ± 3 | 96 % ± 2 | 100 % |
+| **Difficile** | 25 % ± 4 | | 68 % ± 5 | 80 % ± 4 | 100 % |
+| **Normal** | 12 % ± 3 | 31 % ± 5 | | 70 % ± 5 | 100 % |
+| **Facile** | 4 % ± 2 | 20 % ± 4 | 30 % ± 5 | | 100 % |
 | **Hasard** | 0 % | 0 % | 0 % | 0 % | |
 
 ## Le refaire
