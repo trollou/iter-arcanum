@@ -220,7 +220,7 @@ fn frozen_crystal(view: &PlayerView) -> u32 {
 }
 
 /// Toutes les cartes du joueur : main, pioche, défausse et zone de jeu.
-fn owned_cards(view: &PlayerView) -> impl Iterator<Item = CardId> + '_ {
+pub(crate) fn owned_cards(view: &PlayerView) -> impl Iterator<Item = CardId> + '_ {
     view.hand
         .iter()
         .chain(&view.deck_cards)
@@ -305,7 +305,7 @@ fn passable_sites(view: &PlayerView) -> Vec<Hex> {
 
 /// Les cases des ennemis errants (hors sites fortifiés et sites d'aventure), que les trajets
 /// évitent.
-pub(super) fn rampaging(view: &PlayerView) -> Vec<Hex> {
+pub(crate) fn rampaging(view: &PlayerView) -> Vec<Hex> {
     view.enemy_tokens
         .keys()
         .copied()

@@ -249,6 +249,49 @@ fn search_ignores_hidden_information() {
     assert_eq!(first, second);
 }
 
+// Spec #426, C8 — De même là où un juge entraîné note les simulations : seul en Conquête, et contre un adversaire
+// pour Expert.
+#[test]
+fn judged_search_ignores_hidden_information() {
+    let expert = SearchParams::embedded(AiLevel::Expert).expect("paramètres d'Expert");
+    for (scenario, players, judges) in [
+        (Scenario::solo_conquest(), 1, small().judges),
+        (Scenario::blitz_conquest(), 2, expert.judges),
+    ] {
+        let config = GameConfig {
+            heroes: vec![Hero::Goldyx, Hero::Tovak][..players].to_vec(),
+            player_names: vec!["A".to_string(); players],
+            ..GameConfig::solo(9, scenario, Hero::Goldyx)
+        };
+        let mut rngs = config.rngs();
+        let mut state = new_game(&config, &mut rngs)
+            .iter()
+            .fold(GameState::default(), apply);
+        loop {
+            let player = pending_decision(&state).expect("la partie continue").player;
+            let legal = legal_actions(&state, player);
+            if legal
+                .iter()
+                .any(|action| matches!(action, Action::PlayCard { .. }))
+            {
+                break;
+            }
+            state = simulate(&state, player, &legal[0], &mut rngs).expect("légale");
+        }
+        let simulator = Simulator::new(&state).expect("une décision");
+        let twins = [1, 2].map(|seed| simulator.root().determinize(seed));
+        assert_ne!(twins[0], twins[1]);
+        let [first, second] = twins.map(|twin| {
+            let params = SearchParams { judges, ..small() };
+            let mut player = searcher(params).with_campaign(Campaign::embedded());
+            assert!(player.judge(&simulator.root().view()).is_some());
+            segment(&mut player, twin)
+        });
+        assert!(first[0].1.rollouts > 0, "la recherche a eu lieu");
+        assert_eq!(first, second);
+    }
+}
+
 // C16 — Un joueur simulé choisit d'après sa vue : dans deux états qui ne diffèrent que par ce qu'il ne
 // voit pas, il joue pareil ; ce qu'il voit change ses coups.
 #[test]
