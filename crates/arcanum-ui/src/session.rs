@@ -1614,20 +1614,18 @@ impl GameSession {
                 self.mode = ScreenMode::Meditating(picked);
             }
             // Spec #197 (C32) : la fenêtre de proposition et sa répartition.
-            Command::OpenCooperativeProposal => {
-                if let Some(offer) = self.view().cooperative_assault_offer {
-                    self.mode = ScreenMode::ProposingCooperativeAssault(
-                        crate::CooperativeDraft::new(&offer),
-                    );
+            Command::OpenCooperativeProposal(city) => {
+                if let Some(mode) = crate::proposing_cooperative_assault(&self.view(), city) {
+                    self.mode = mode;
                 }
             }
             Command::ToggleCooperativeInvite(row) => {
-                if let ScreenMode::ProposingCooperativeAssault(draft) = &mut self.mode {
+                if let ScreenMode::ProposingCooperativeAssault { draft, .. } = &mut self.mode {
                     draft.toggle(usize::from(row));
                 }
             }
             Command::ChangeCooperativeCount { row, more } => {
-                if let ScreenMode::ProposingCooperativeAssault(draft) = &mut self.mode {
+                if let ScreenMode::ProposingCooperativeAssault { draft, .. } = &mut self.mode {
                     draft.change(usize::from(row), more);
                 }
             }

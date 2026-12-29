@@ -68,7 +68,8 @@ pensées », corrigé dans cette PR d'après le glossaire.
 ### Voyage souterrain et Attaque souterraine
 
 - **Base** (carte ; Compendium, *Underground Travel* S1 à S4) : jusqu'à **3 cases** révélées, sans dépenser de points de
-  Mouvement ; ni l'arrivée ni une case traversée n'est un marais ou un lac (le littoral, `Terrain::Sea`, compte comme un lac) ; les
+  Mouvement ; ni l'arrivée ni une case traversée n'est un marais ou un lac (le littoral, `Terrain::Sea`, compte comme un lac) ; une
+  cité n'est jamais un marais, même la verte (*Underground Travel* S4, *Underground Attack* S4 ; corrigé par la spec #273) ; les
   montagnes, sites et ennemis se traversent. Distance comptée sur le plus court chemin qui respecte ces interdits.
 - **Renforcé** (carte ; Compendium, *Underground Attack* S1 à S3) : mêmes cases, mais l'arrivée est un **site fortifié non
   conquis** (forteresse, tour de mage ; les cités attendent la spec 062). Le déplacement s'arrête, c'est un **assaut** (spec 043 :

@@ -73,7 +73,7 @@ pub use combat::*;
 pub(crate) use cooperative::share_line;
 pub use cooperative::{
     CooperativeBanner, CooperativeDraft, CooperativeInvite, CooperativePanel, ProposalRow,
-    ProposalWindow, cooperative_hand_over,
+    ProposalWindow, cooperative_hand_over, proposing_cooperative_assault,
 };
 use cooperative::{cooperative_banner, cooperative_panel, proposal_window};
 use duel::attendance_window;
@@ -475,7 +475,7 @@ pub fn game_screen(
         | ScreenMode::ChoosingLevelSkill(_)
         | ScreenMode::PickingTacticCards(_)
         | ScreenMode::PickingTacticDice(_)
-        | ScreenMode::ProposingCooperativeAssault(_) => (None, None, None),
+        | ScreenMode::ProposingCooperativeAssault { .. } => (None, None, None),
     };
     // Spec 025 : un choix de dés qui ne mène plus à aucune action légale est ignoré.
     let set_choice = match mode {
