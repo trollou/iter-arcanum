@@ -139,7 +139,7 @@ mod tests {
     use super::super::judge::Target;
     use super::*;
     use arcanum_core::{
-        AiLevel, Event, GameConfig, Hero, Scenario, apply, legal_actions, new_game,
+        AiLevel, BasicColor, Event, GameConfig, Hero, Scenario, apply, legal_actions, new_game,
     };
 
     fn params() -> AiParams {
@@ -259,15 +259,22 @@ mod tests {
             let mut state = new_game(&config, &mut rngs)
                 .iter()
                 .fold(GameState::default(), apply);
-            // Un combat gagné, pour que les scores diffèrent.
-            state = apply(
-                state,
-                &Event::EnemiesDefeated {
-                    player: PlayerId(0),
-                    enemies: Vec::new(),
-                    fame: 2,
-                },
+            // Un combat gagné, et des cristaux, qui donnent un titre à plusieurs mais pas seul (MKUE p. 15).
+            let mut events = vec![Event::EnemiesDefeated {
+                player: PlayerId(0),
+                enemies: Vec::new(),
+                fame: 2,
+            }];
+            events.extend(
+                [BasicColor::Red, BasicColor::Blue]
+                    .repeat(2)
+                    .into_iter()
+                    .map(|color| Event::CrystalGained {
+                        player: PlayerId(0),
+                        color,
+                    }),
             );
+            state = events.iter().fold(state, apply);
             let mut before = state.clone();
             while let Some(decision) = pending_decision(&state) {
                 let legal = legal_actions(&state, decision.player);

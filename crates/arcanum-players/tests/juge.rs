@@ -186,6 +186,29 @@ fn features_read_the_view() {
         read(&["weakest_city", "open_city_levels", "hidden_city_levels"]),
         [5.0, 5.0, 8.0]
     );
+    // Quatre unités de niveau 1 : prête, épuisée, prête mais blessée, épuisée et blessée.
+    let peasants = arcanum_core::UnitCard::new(arcanum_core::Unit::Peasants, 1);
+    let mut troop = seen.clone();
+    troop.units = [(true, 0), (false, 0), (true, 1), (false, 1)]
+        .map(|(ready, wounds)| arcanum_core::OwnedUnit {
+            ready,
+            wounds,
+            ..arcanum_core::OwnedUnit::recruited(peasants)
+        })
+        .to_vec();
+    let names = ["units", "unit_levels", "ready_unit_levels", "wounded_units"];
+    assert_eq!(
+        names.map(|name| feature(&troop, name)),
+        [4.0, 4.0, 1.0, 2.0]
+    );
+    // La fin annoncée, ou le dernier tour de la partie.
+    assert_eq!(feature(&seen, "last_turn"), 0.0);
+    let mut announced = seen.clone();
+    announced.round_announced_by = Some(PlayerId(0));
+    assert_eq!(feature(&announced, "last_turn"), 1.0);
+    let mut ending = seen.clone();
+    ending.on_last_turn = true;
+    assert_eq!(feature(&ending, "last_turn"), 1.0);
     let mut taken = seen.clone();
     for city in taken.cities.values_mut() {
         city.leader = Some(PlayerId(0));
