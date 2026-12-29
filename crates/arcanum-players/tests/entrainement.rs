@@ -345,6 +345,36 @@ fn training_recovers_a_known_formula() {
     assert_eq!(trained.ridge, 0.001);
 }
 
+// C14 — La part expliquée se mesure manche par manche, sur des parties que le juge n'a pas vues : du bruit pur n'est
+// pas expliqué, même avec beaucoup de grandeurs.
+#[test]
+fn explained_share_is_measured_on_unseen_games() {
+    let names = Target::Score.names();
+    let place = |name: &str| {
+        names
+            .iter()
+            .position(|known| *known == name)
+            .expect("connue")
+    };
+    let mut sums = Sums::new(Target::Score, ScenarioId::SoloConquest);
+    for game in 0..400 {
+        let mut rng = ChaCha8Rng::seed_from_u64(game);
+        let mut features: Vec<f64> = names.iter().map(|_| rng.random_range(-1.0..1.0)).collect();
+        (features[place("score")], features[place("units")]) = (0.0, 0.0);
+        let noise = rng.random_range(-10.0..10.0);
+        let row = |round, features| vec![vec![Row { round, features }]];
+        sums.add_game(game, 1.0, &row(1, features.clone()), &[noise]);
+        features = vec![0.0; names.len()];
+        features[place("units")] = rng.random_range(-100.0..100.0);
+        let outcome = 5.0 * features[place("units")] + noise;
+        sums.add_game(game, 1.0, &row(2, features), &[outcome]);
+    }
+    let explained = sums.train().expect("assez de parties").explained;
+    let shares: Vec<f64> = explained.iter().map(|(_, share)| *share).collect();
+    assert!((-1.0..0.1).contains(&shares[0]), "{shares:?}");
+    assert!(shares[1] > 0.98, "{shares:?}");
+}
+
 // Modèle, « L'entraînement » — Une partie de poids 10 compte autant que dix pareilles.
 #[test]
 fn heavier_games_count_more() {

@@ -262,10 +262,8 @@ impl Sums {
 
     /// Ajoute les parties d'un autre lot du même plan.
     pub fn merge(&mut self, other: &Sums) -> Result<(), TrainingError> {
-        let same = self.predicts == other.predicts
-            && self.scenario == other.scenario
-            && self.features == other.features;
-        if !same {
+        // Deux juges qui ne prédisent pas la même chose n'ont pas les mêmes grandeurs.
+        if self.scenario != other.scenario || self.features != other.features {
             return Err(TrainingError::Different);
         }
         for (key, moments) in &other.moments {
