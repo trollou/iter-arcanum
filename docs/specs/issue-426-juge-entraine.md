@@ -243,14 +243,13 @@ Mesurés le 2026-12-29, sur le code relu, contre le `main` de départ. Exécutio
 
 | Critère | Mesure | Verdict |
 |---|---|---|
-| A1, Difficile en solitaire, 400 parties | Score 83,9, puis 85,9 : +2,0 ± 1,2 | **Manqué** (il fallait +3 et deux erreurs) |
+| A1, Difficile en solitaire, 400 parties | Score 83,9, puis 85,9 : +2,0 ± 1,2 | **Manqué** (il fallait +3 et deux erreurs), accepté (D4) |
 | A2, Expert en solitaire, 200 parties | Score 87,8, puis 95,0 : +7,2 ± 1,6 | Atteint |
 | A3, parties avec une cité prise | Difficile 4 %, puis 4 % (+1 ± 1 point) ; Expert 4 %, puis 8 % (+4 ± 2) ; aucune victoire | Atteint |
 | A4, 22 séries de vingt parties | Écart nul partout | Atteint |
-| A5, 99e centile de l'attente d'un tour | Difficile 4,68 s, puis 4,47 s (40 parties) ; Expert en duel, moyenne des deux places, 9,6 s, puis 10,4 s (8 parties) ; Expert seul 9,67 s, puis 12,17 s (64 parties) : +26 % | Tenu, sauf **Expert seul, manqué** |
+| A5, 99e centile de l'attente d'un tour | Difficile 4,68 s, puis 4,47 s (40 parties) ; Expert en duel, moyenne des deux places, 9,6 s, puis 10,4 s (8 parties) ; Expert seul 9,67 s, puis 12,17 s (64 parties) : +26 % | Tenu, sauf **Expert seul, manqué**, accepté (D4) |
 | A6, Expert seul, 64 mêmes parties | +1,7 ± 0,3 combat engagé, +1,4 ± 0,3 gagné, +2,8 ± 0,4 tours, +0,3 ± 0,1 cité découverte, +0,5 ± 0,2 tuile posée, +0,7 ± 0,2 Bouclier, +0,3 ± 0,1 artefact ; autant d'unités, d'actions avancées, de sorts et de Blessures. Trois parties relues (dont une 26 points sous l'ancienne) : pas de défaut du moteur exploité | Fait |
-| A7 | Prévu une fois A1 atteint | Sans objet |
-| A8, A9 | En cours | |
+| A7, A8, A9 | En cours | |
 
 - **Un essai plus favorable n'est pas compté** : sur d'autres graines (110000 à 110399), avant la correction du tour supplémentaire, Difficile gagnait +3,6 ± 1,2.
 - **A5 d'Expert seul** a été refait : 16 parties donnaient +20,2 %, trop peu pour un 99e centile. Une décision de 328 s y est apparue, d'un défaut de `main`
@@ -323,3 +322,5 @@ Aucune.
   coopération a été fait à sa demande. Cas : C5, A1, A2, A8.
 - **D3** (Mathieu, 2026-12-28) — **Modèle linéaire**, pas de réseau de neurones : il prédit aussi bien, s'entraîne en quelques secondes sur des parties déjà jouées,
   se relit (chaque coefficient a un sens) et n'ajoute aucune dépendance. Cas : C2, C12.
+- **D4** (Mathieu, 2026-12-29) — **Le juge de solitaire reste branché pour Difficile et Expert**, malgré A1 manqué (+2,0 ± 1,2 au lieu de +3) : un petit gain reste un
+  gain, et Difficile n'attend pas plus. L'attente plus longue d'Expert seul (+26 % au 99e centile) est acceptée avec. Cas : A1, A5.
