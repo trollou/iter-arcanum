@@ -398,29 +398,31 @@ pub(super) fn walks(action: &Action) -> bool {
 /// n'a changé qu'un numéro d'exemplaire. Gratuit, il valait autant ou plus que finir le tour, et
 /// deux Herboristes se redressaient sans fin (spec #201, D10 ; issue #328).
 fn ready_twin(view: &PlayerView, legal: &[Action], forbidden: &mut Vec<usize>) -> Option<usize> {
+    forbidden.extend(
+        matching(legal, |action| readies_twin(view, action).then_some(())).map(|(index, ())| index),
+    );
+    None
+}
+
+/// Le redressement d'une unité par sa jumelle que `ready_twin` écarte.
+pub(super) fn readies_twin(view: &PlayerView, action: &Action) -> bool {
+    let Action::ActivateUnit {
+        unit,
+        target: Some(target),
+        ..
+    } = action
+    else {
+        return false;
+    };
     let owned = |card: UnitCard| view.units.iter().find(|unit| unit.card == card);
     // Ce qui rend une jumelle plus utile prête : Loyauté sans faille, puis une bannière. Redresser
     // n'est permis que vers la plus utile : un seul sens, donc aucune boucle. Une cible blessée ne
     // peut pas rendre la pareille.
     let rank = |unit: &OwnedUnit| (view.bonds_unit == Some(unit.card), unit.banner.is_some());
-    let twins = |unit: UnitCard, target: UnitCard| {
-        unit.unit == target.unit
-            && owned(unit)
-                .zip(owned(target))
-                .is_some_and(|(unit, target)| !target.is_wounded() && rank(target) <= rank(unit))
-    };
-    forbidden.extend(
-        matching(legal, |action| match action {
-            Action::ActivateUnit {
-                unit,
-                target: Some(target),
-                ..
-            } => twins(*unit, *target).then_some(()),
-            _ => None,
-        })
-        .map(|(index, ())| index),
-    );
-    None
+    unit.unit == target.unit
+        && owned(*unit)
+            .zip(owned(*target))
+            .is_some_and(|(unit, target)| !target.is_wounded() && rank(target) <= rank(unit))
 }
 
 /// Victime de Lecture d'esprit (spec #206, C49) : la carte de plus faible valeur.

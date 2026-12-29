@@ -16,7 +16,7 @@ use super::goals::{assault_gain, besieging, entry_gain, threshold_gain};
 use super::note::{ChoiceMemo, card_value, notes};
 use super::params::AiParams;
 use super::prospect::prospect_with;
-use super::rules::{MAX_TURN_STEPS, walks};
+use super::rules::{MAX_TURN_STEPS, readies_twin, walks};
 use crate::grouping::group_actions;
 
 /// Le choix du planificateur : l'indice de l'action légale jouée, le nombre de coups simulés, et
@@ -406,12 +406,14 @@ impl<'a> Search<'a> {
         Some(candidates)
     }
 
-    /// Un coup qu'aucune suite n'essaie : renoncer à l'assaut promis, ou marcher au-delà de la limite de
+    /// Un coup qu'aucune suite n'essaie : renoncer à l'assaut promis, marcher au-delà de la limite de
     /// pas du tour (chaque aller-retour gratuit est un état neuf, et le faisceau marchait jusqu'au bout
-    /// du budget, D9).
+    /// du budget, D9), ou redresser une jumelle (D10) : une simulation joue la suite entière, et deux
+    /// Herboristes dont un sous Loyauté sans faille s'y redressaient sans fin.
     fn is_barred(&self, view: &PlayerView, action: &Action) -> bool {
         (self.promised && *action == Action::GiveUpCooperativeAssault)
             || (view.turn_steps >= MAX_TURN_STEPS && walks(action))
+            || readies_twin(view, action)
     }
 
     /// Joue `action` : une feuille de `first`, ou le nœud rendu.

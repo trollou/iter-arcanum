@@ -3404,8 +3404,8 @@ fn computer_answers_a_remote_invitation() {
     }
 }
 
-// Une simulation joue la suite entière, pas seulement son premier coup : deux Herboristes dont un est sous
-// Loyauté sans faille ne s'y redressent pas sans fin (Conquête en solitaire, graine 120052).
+// C82 — Spec #201 (D10, issue #453) : une simulation joue la suite entière du plan, pas seulement son premier
+// coup : deux Herboristes dont un est sous Loyauté sans faille ne s'y redressent pas sans fin (Conquête en solitaire, graine 120052).
 #[test]
 fn simulated_player_does_not_ready_twins_forever() {
     let bonded = Event::UnitUnderBonds {
