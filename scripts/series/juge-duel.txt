@@ -1,0 +1,9 @@
+# Spec #426, A8 : Expert avec le juge de duel contre Expert sans, places alternées. Sans référence.
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+A8-eclair  blitz-conquest  expert,expert=scripts/series/expert-sans-juge.ron  100000..100399  250
+A8-eclair  blitz-conquest  expert=scripts/series/expert-sans-juge.ron,expert  100000..100399  250
+A8-trois   blitz-conquest  expert,expert=scripts/series/expert-sans-juge.ron,expert=scripts/series/expert-sans-juge.ron  100000..100029  450
+A8-trois   blitz-conquest  expert=scripts/series/expert-sans-juge.ron,expert,expert=scripts/series/expert-sans-juge.ron  100000..100029  450
+A8-trois   blitz-conquest  expert=scripts/series/expert-sans-juge.ron,expert=scripts/series/expert-sans-juge.ron,expert  100000..100029  450
+A8-totale  full-conquest   expert,expert=scripts/series/expert-sans-juge.ron  100000..100049  600
+A8-totale  full-conquest   expert=scripts/series/expert-sans-juge.ron,expert  100000..100049  600

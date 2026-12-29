@@ -5,8 +5,8 @@
     scenario: BlitzConquest,
     generations: [
         // Des parties variées, sans juge.
-        (players: [(level: Normal, params: Some("normal-reduit.ron")), (level: Normal, params: Some("normal-reduit.ron"))], games: 60, weight: 1.0),
+        (players: [(level: Normal, params: Some("normal-reduit.ron")), (level: Normal, params: Some("normal-reduit.ron"))], games: 150, weight: 1.0),
         // Des parties du joueur qui a le premier juge, appris de la première génération seule.
-        (players: [(level: Hard, params: Some("difficile-allege.ron"), judge: Some("duel-1.ron")), (level: Hard, params: Some("difficile-allege.ron"), judge: Some("duel-1.ron"))], games: 20, weight: 10.0),
+        (players: [(level: Hard, params: Some("difficile-allege.ron"), judge: Some("duel-1.ron")), (level: Hard, params: Some("difficile-allege.ron"), judge: Some("duel-1.ron"))], games: 50, weight: 10.0),
     ],
 )
