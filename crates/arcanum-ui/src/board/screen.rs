@@ -7,7 +7,7 @@ use arcanum_core::{
     Feature, Hero, Hex, Inventory, Map, MapShape, MoveCost, MoveRules, NextTile, Placement,
     PlayerId, Rampaging, Route, RuinToken, Site, SpaceContent, Terrain, TileId, TilePosition,
     free_positions_touching, is_safe_space, mine_color, move_cost, placement, provoked,
-    routes_ending_in,
+    routes_ending_in, steps,
 };
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -1334,11 +1334,12 @@ fn reachable_routes(input: &BoardInput<'_>) -> Vec<Route> {
 }
 
 /// Vrai si un assaut coopératif attend le joueur dans sa cité et que `hex` n'est pas cette cité,
-/// atteinte d'un pas : venu de loin, il n'entre que par un sort (spec #273).
+/// atteinte d'un pas (Distorsion spatiale comprise, spec #273) : venu de loin, il n'entre que par
+/// un sort.
 fn entry_elsewhere(movement: BoardMovement<'_>, figure: Hex, hex: Hex) -> bool {
-    movement
-        .entry_city
-        .is_some_and(|city| hex != city || !figure.is_adjacent(city))
+    movement.entry_city.is_some_and(|city| {
+        hex != city || !steps(figure, movement.move_rules.space_bending).contains(&city)
+    })
 }
 
 /// Jetons à marquer d'un « ! » : ceux que provoquerait un pas vers une voisine marquée, ou, après
@@ -1944,8 +1945,16 @@ fn move_lines(
         MoveCost::Fortified(_) => return vec![catalog.text("board.hover.fortified")],
     };
     let mut lines = Vec::new();
+    // Issue #450 : avant d'entrer dans la cité d'un assaut coopératif, rien sur les autres cases.
+    let elsewhere = input
+        .figure
+        .is_some_and(|figure| entry_elsewhere(movement, figure, hex));
     // Spec 043, C36 : l'assaut d'abord, puis la fortification du défenseur s'il en a un.
-    if is_assault_target(input, hex) && !movement.movement_ended && input.figure != Some(hex) {
+    if is_assault_target(input, hex)
+        && !movement.movement_ended
+        && !elsewhere
+        && input.figure != Some(hex)
+    {
         lines.push(catalog.text("board.hover.assault"));
         // Spec 062 : une cité a plusieurs défenseurs ; chaque sorte de fortification a sa ligne.
         let tokens = input.enemy_tokens.get(&hex).map_or(&[][..], Vec::as_slice);
@@ -1970,10 +1979,7 @@ fn move_lines(
         }
     }
     // Issue #450 : ni coût ni points manquants pour une case où l'on ne peut pas aller.
-    if input
-        .figure
-        .is_some_and(|figure| entry_elsewhere(movement, figure, hex))
-    {
+    if elsewhere {
         return lines;
     }
     lines.push(catalog.format("board.hover.move_cost", &[("cost", &cost.to_string())]));
