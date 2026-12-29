@@ -98,19 +98,19 @@ Trois modèles, joués en Conquête en solitaire par Difficile sur les graines 9
 - **Formule** : `score provisoire + constante + somme des (a + b × temps restant) × grandeur`. Le temps restant se compte en manches, la manche en cours pour la part
   du deck et de la main (ou du deck du fantôme) qui reste. C'est `b` qui dit qu'une unité vaut plus tôt que tard.
 - **Grandeurs** : une quarantaine de **faits** (une douzaine de plus en duel) lus dans la vue, jamais une estimation de l'ordinateur (forces, buts, note) :
-  - **temps** : manche, cartes du deck et de la main, Jour ou Nuit, dernier tour annoncé ;
+  - **temps** : temps restant, manche, cartes du deck et de la main, Jour ou Nuit, fin de la manche annoncée ou dernier tour ;
   - **héros** : score provisoire, Gloire, Gloire jusqu'au niveau suivant, niveau, Armure, limite de main, jetons de commandement, Réputation, compétences ;
   - **cartes et unités** : Blessures (toutes, en main), actions avancées, sorts, artefacts, nombre de cartes, cristaux ; unités, somme de leurs niveaux, celle des
     unités prêtes, unités blessées ;
   - **plateau** : jetons Bouclier, tuiles restantes (campagne, royaume), ennemis errants et défenseurs face cachée (à trois cases, à six, en tout), cités révélées et
-    prises, défenseurs de cité vaincus, distance à la cité la plus proche, niveaux des cités à prendre ;
+    prises, défenseurs de cité vaincus, distance à la cité la plus proche, niveaux des cités à prendre (révélées, à révéler) ;
   - **adversaires** (juge de duel) : Gloire, niveau, unités, compétences, cristaux, cartes restantes et Blessures visibles des plus avancés, leur distance au héros
-    et aux cités, jetons Bouclier de chacun.
+    et aux cités, leurs jetons Bouclier ; défenseurs vaincus et cités prises par le joueur lui-même.
 - **Partie finie dans la simulation** : pas de prédiction, le score final réel (en duel, l'écart réel).
 - **Fin de la simulation** : elle va jusqu'au début de la décision suivante, récompenses de fin de tour choisies comprises, au lieu de s'arrêter à la fin du tour :
   une carte gagnée se voit dans la note.
 - **Fichiers** : `juge-solitaire.ron` et `juge-duel.ron` dans `crates/arcanum-players/content/ai/`, embarqués. `difficile.ron` et `expert.ron` disent lesquels le
-  niveau utilise. Chacun nomme ses grandeurs avec leurs deux coefficients, et garde en tête la date, le nombre de parties et le commit de l'entraînement.
+  niveau utilise (`judges: (solo: true, duel: true)`). Chacun nomme ses grandeurs avec leurs deux coefficients, et garde en tête la date, le nombre de parties et le commit de l'entraînement.
 
 ### Où il sert
 
@@ -136,12 +136,14 @@ cargo run --release -p arcanum-players --bin train -- --merge sommes-1.ron --mer
 
 - **Plan** (RON), un par juge (`solitaire.ron`, `duel.ron`) : ce qu'il prédit (score, ou écart de score), scénario, joueurs (niveau, paramètres, juge éventuel),
   nombre de parties et poids de ces parties dans l'apprentissage.
-- **Une partie** donne une ligne par tour joué : les grandeurs au début du tour, et le score final de la partie.
+- **Une partie** donne une ligne par tour joué : les grandeurs au début du tour, et le score final de la partie. Le choix de la
+  tactique, où finit aussi une simulation, en donne une à chaque manche.
 - **Régression linéaire régularisée** (ridge) : elle n'a besoin que de sommes, qui s'additionnent d'une machine à l'autre. Un lot n'écrit donc que ses sommes, et
   `--merge` résout le système une fois. La force de la régularisation est choisie par validation croisée, cinq groupes de **parties** entières, jamais de tours d'une
   même partie des deux côtés.
 - **Deux générations** : d'abord des parties de l'ordinateur sans juge, puis des parties du joueur qui a ce premier juge, dix fois plus lourdes par tour. Dans
-  l'essai : 480 parties de Normal (planificateur réduit), puis 160 de Difficile allégé ; en duel, 400 puis 80.
+  l'essai : 480 parties de Normal (planificateur réduit), puis 160 de Difficile allégé ; en duel, 400 puis 80. Entraînement
+  définitif : 1 200 puis 400, pour chaque juge. Le premier juge est gardé à côté du plan (`solitaire-1.ron`, `duel-1.ron`).
 - **Graines** : à partir d'un milliard, comme le réglage de la spec #304, dans une plage à part. Une série de mesure n'y touche pas.
 - **Où** : « Mesures » gagne une entrée `train` (le plan ; vide, rien ne change), jouée par les huit machines comme `tune`. Le job « Bilan » écrit le modèle dans son
   journal, avec la part des écarts expliqués à chaque manche.
