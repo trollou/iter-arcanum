@@ -158,7 +158,9 @@ Solo d'abord, avec le joueur humain. Les joueurs automatiques viendront ensuite 
 
 ## Hooks
 
-Définis dans `.claude/settings.json` (exécutés par bash, donc Git Bash sous Windows) :
+Deux mécanismes lancent `scripts/verifier.sh`, soit `fmt --check`, `clippy` et `test` (garde-fou du dépôt public compris, tests sautés sous Windows où l'antivirus bloque leurs exécutables), et bloquent le push si l'un échoue : corriger, ne pas contourner (pas de `git push --no-verify`).
 
-- Après chaque modification d'un fichier `.rs` : `cargo fmt --all`.
-- Avant chaque `git push` : `scripts/verifier.sh`, soit `fmt --check`, `clippy` et `test` (garde-fou du dépôt public compris) (sauf sous Windows, où l'antivirus bloque les exécutables de test). Si l'un échoue, le push est bloqué : corriger, ne pas contourner.
+- **Hook git `pre-push`** (`.githooks/pre-push`, issue #455), quel que soit l'outil qui pousse. Il est activé (`core.hooksPath`) par `scripts/verifier.sh` et, dans un fil cloud, par la première compilation (`crates/arcanum-core/build.rs`). Un clone où rien n'a été compilé ni vérifié n'est pas protégé : lancer `scripts/verifier.sh` avant le premier push, même pour de la doc.
+- **Hooks de Claude Code** (`.claude/settings.json`, exécutés par bash, donc Git Bash sous Windows) : `cargo fmt --all` après chaque modification d'un fichier `.rs`, et `scripts/verifier.sh` avant chaque `git push`. **Aucun ne tourne dans un fil cloud d'un projet claude.ai** : y lancer `cargo fmt --all` avant un commit.
+
+Une vérification verte n'est pas refaite au push tant qu'aucun fichier n'a changé. Dans un fil, lancer `scripts/verifier.sh` avant `git push` (délai de 10 minutes) : lancée par le push, elle dépasserait le délai par défaut d'une commande.

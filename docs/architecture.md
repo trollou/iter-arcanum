@@ -35,6 +35,8 @@ Règles propres à chaque crate : `.claude/rules/`.
 
 Tous les types publics sont réexportés par `lib.rs` : `use arcanum_core::{…}` suffit, les modules sont privés.
 
+Son `build.rs` ne touche pas aux règles : dans un fil cloud, il active le hook git `pre-push` (issue #455, CLAUDE.md, Hooks).
+
 ### Le cycle d'une décision (ADR 0001 et 0002)
 
 ```
