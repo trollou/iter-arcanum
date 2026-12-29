@@ -160,10 +160,10 @@ pub use screen::{
     SourceDie, SourceLine, StepState, StrongButton, SufferedNote, TacticCard, TacticDecision,
     TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine, TokenPicker, TokenView,
     TurnOrderCard, TurnOrderSection, UnitChip, UnitFace, UnitLine, UnitRow, UnitsSection,
-    combat_screen, cooperative_hand_over, discard_window, duel_effect_targets, duel_shown_actions,
-    dummy_discard_window, dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text,
-    game_screen, offers_window, offers_window_in, pile_cell_step, primary_armed,
-    proposing_cooperative_assault, struck_enemies,
+    combat_screen, cooperative_entry_city, cooperative_hand_over, discard_window,
+    duel_effect_targets, duel_shown_actions, dummy_discard_window, dummy_flip_animated,
+    dummy_flip_pending, dummy_section_at, effect_text, game_screen, offers_window,
+    offers_window_in, pile_cell_step, primary_armed, proposing_cooperative_assault, struck_enemies,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};

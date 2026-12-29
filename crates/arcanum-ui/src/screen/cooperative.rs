@@ -260,10 +260,7 @@ fn assault_banner(
             ],
         });
     }
-    let entering = assault.current_participant() == Some(view.player)
-        && view.figure != Some(assault.city)
-        && view.combat.is_none();
-    entering.then(|| CooperativeBanner {
+    cooperative_entry_city(view).map(|_| CooperativeBanner {
         // Spec #273 (C22) : seul l'initiateur peut venir de loin, et il entre le premier.
         lines: vec![if view.cooperative_by_spell {
             catalog.format(
@@ -284,6 +281,16 @@ fn assault_banner(
             .into_iter()
             .collect(),
     })
+}
+
+/// Issue #450 : la cité où le joueur doit entrer avant tout autre déplacement (assaut
+/// coopératif accepté, spec #197).
+pub fn cooperative_entry_city(view: &PlayerView) -> Option<Hex> {
+    let assault = view.cooperative_assault.as_ref()?;
+    let entering = assault.current_participant() == Some(view.player)
+        && view.figure != Some(assault.city)
+        && view.combat.is_none();
+    entering.then_some(assault.city)
 }
 
 /// Le mode qui ouvre la fenêtre de proposition de `city`, sa répartition par défaut.

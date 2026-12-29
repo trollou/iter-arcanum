@@ -264,6 +264,7 @@ impl IterArcanumApp {
                     legal_actions: &legal_actions,
                     movement_ended: view.movement_ended,
                     enemies_to_fight: &view.enemies_to_fight,
+                    entry_city: crate::cooperative_entry_city(&view),
                 },
             ),
             enemy_tokens: &view.enemy_tokens,

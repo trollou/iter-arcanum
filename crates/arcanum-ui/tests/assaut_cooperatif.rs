@@ -6,14 +6,20 @@
 mod arene;
 #[path = "../../arcanum-core/tests/cooperatif/mod.rs"]
 mod cooperatif;
+mod support;
 
-use arcanum_core::{Action, GameState, Hex, PlayerId, Scenario, UndoStatus, legal_actions, view};
+use arcanum_core::{
+    Action, BasicColor, GameState, Hex, PlayerId, Scenario, UndoStatus, free_positions_touching,
+    legal_actions, view,
+};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode, ScreenPhase, combat_screen,
-    cooperative_hand_over, game_screen, proposing_cooperative_assault, repository_assets_dir,
-    token_names,
+    BoardCamera, BoardScreen, CombatChoice, Command, CooperativeDraft, GameScreen, ScreenMode,
+    ScreenPhase, board_screen, combat_screen, cooperative_entry_city, cooperative_hand_over,
+    game_screen, hex_center, proposing_cooperative_assault, repository_assets_dir, token_names,
 };
+
+use eframe::egui::{Pos2, Rect, pos2, vec2};
 
 use arene::{CITY, NEAR_CITY};
 use cooperatif::*;
@@ -456,4 +462,125 @@ fn remote_initiator_is_told_to_cast() {
         lines(&screen_of(&state, SAM)),
         ["Assaut coopératif : entrez dans la cité, aucun autre déplacement ni action."]
     );
+}
+
+/// Le plateau de `player`, la souris sur `cursor`.
+fn board(state: &GameState, player: PlayerId, cursor: Hex) -> BoardScreen {
+    let seen = view(state, player);
+    let legal = legal_actions(state, player);
+    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0));
+    let camera = BoardCamera {
+        center: Pos2::ZERO,
+        zoom: 30.0,
+    };
+    let cursor = camera.to_screen(area, hex_center(cursor));
+    board_screen(
+        &support::board_input(&seen, &legal, camera, area, Some(cursor)),
+        &french(),
+    )
+}
+
+fn marked(screen: &BoardScreen) -> Vec<Hex> {
+    screen.move_marks.iter().map(|mark| mark.hex).collect()
+}
+
+/// Une voisine de `player`, hors la cité, qui a une pastille dans `state`.
+fn other_neighbor(state: &GameState, player: PlayerId) -> Hex {
+    let figure = view(state, player).figure.expect("figurine posée");
+    *marked(&board(state, player, CITY))
+        .iter()
+        .find(|hex| **hex != CITY && figure.is_adjacent(**hex))
+        .expect("une autre voisine")
+}
+
+fn says_cost(screen: &BoardScreen) -> bool {
+    screen
+        .hover_lines
+        .iter()
+        .any(|line| line.contains("Coût") || line.contains("point(s)"))
+}
+
+// Issue #450 — un participant voisin : la pastille et l'infobulle de coût de la cité seules.
+#[test]
+fn adjacent_participant_sees_only_the_city_cost() {
+    let elsewhere = other_neighbor(&two(), LEA);
+    let state = accepted_two();
+    assert_eq!(marked(&board(&state, LEA, CITY)), [CITY]);
+    assert!(says_cost(&board(&state, LEA, CITY)));
+    let walking = board(&move_points(&state, 5), LEA, CITY);
+    assert_eq!(walking.route.len(), 2);
+    assert!(!says_cost(&board(&state, LEA, elsewhere)));
+}
+
+// Issue #450 — ni emplacement à explorer ni son coût, même d'une case qui en touche un.
+#[test]
+fn entry_awaited_hides_exploration() {
+    let state = sam_to_attack();
+    let seen = view(&state, SAM);
+    let figure = seen.figure.expect("figurine posée");
+    let free = free_positions_touching(&seen.map, figure)[0];
+    let screen = board(&state, SAM, free.center());
+    assert!(screen.explore_ghosts.is_empty());
+    assert_eq!(
+        screen.hover_lines,
+        [french().text("board.hover.free_position")]
+    );
+}
+
+// Issue #450 — venu de loin, l'initiateur n'entre que par le sort : aucun coût affiché.
+#[test]
+fn remote_initiator_sees_no_movement_cost() {
+    let elsewhere = other_neighbor(&move_points(&remote(), 3), LEA);
+    let state = move_points(&remote_accepted(), 3);
+    let screen = board(&state, LEA, CITY);
+    assert_eq!(marked(&screen), []);
+    assert!(!says_cost(&screen));
+    let screen = board(&state, LEA, elsewhere);
+    assert!(!says_cost(&screen));
+    assert!(screen.route.is_empty());
+}
+
+// Issue #450 — Distorsion spatiale met la cité à un pas (spec #273, C6) : on y entre en marchant,
+// son coût et son trajet restent.
+#[test]
+fn space_bending_keeps_the_city_cost() {
+    let state = holding(
+        with_crystal(
+            placed(&two_by_night(), LEA, REMOTE_VILLAGE),
+            LEA,
+            BasicColor::Blue,
+        ),
+        LEA,
+        &[spell(arcanum_core::Spell::SpaceBending)],
+    );
+    let state = act(&bend_space(&state), propose(&[(LEA, 2), (SAM, 1)]));
+    let state = move_points(&act(&state, ACCEPT), 3);
+    let screen = board(&state, LEA, CITY);
+    assert!(says_cost(&screen));
+    assert_eq!(screen.route.len(), 2);
+}
+
+// Issue #450 — une autre cible d'assaut, interdite elle aussi, ne l'annonce plus.
+#[test]
+fn entry_awaited_hides_the_other_assault_warning() {
+    let state = two_cities();
+    let assault = french().text("board.hover.assault");
+    let proposal = proposals(&state, LEA)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ProposeCooperativeAssault { city, .. } if *city == CITY)
+        })
+        .expect("assaut de la cité voisine");
+    let state = act(&state, proposal);
+    let state = act(&state, ACCEPT);
+    let screen = board(&state, picker(&state), OTHER_CITY);
+    assert!(!screen.hover_lines.contains(&assault));
+}
+
+// Issue #450 — l'invité qui attend son tour d'assaut garde un plateau ordinaire.
+#[test]
+fn only_the_current_participant_is_restricted() {
+    let state = accepted_two();
+    assert_eq!(cooperative_entry_city(&view(&state, LEA)), Some(CITY));
+    assert_eq!(cooperative_entry_city(&view(&state, SAM)), None);
 }

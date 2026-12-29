@@ -173,6 +173,7 @@ pub fn board_movement<'a>(view: &'a PlayerView, legal_actions: &'a [Action]) -> 
         legal_actions,
         movement_ended: view.movement_ended,
         enemies_to_fight: &view.enemies_to_fight,
+        entry_city: arcanum_ui::cooperative_entry_city(view),
     }
 }
 
