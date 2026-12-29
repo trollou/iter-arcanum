@@ -322,7 +322,9 @@ Vaut pour un défi, une provocation, un site fortifié à défenseurs visibles e
 la valeur de chaque raison (`frontier` des paramètres ; les cartes piochées à la fin du tour ne comptent pas), plus
 `frontier.combat` en plein combat (convocation, dé), plus le **gain connu** du coup : la carte, l'unité, la compétence ou
 l'artefact qu'il nomme, ou ce qu'il coûte à coup sûr (piller un village : Réputation ; finir le tour en défaussant :
-`round_reserve` par carte non-Blessure). Trois exceptions :
+`round_reserve` par carte non-Blessure, moins ce que coûtait en main chaque Blessure jetée, `wound_in_hand` : le repos,
+MKUE p. 6, 7.a, issue #435 ; rien au dernier tour de la manche, où la main retourne dans le paquet ; sur la clairière, la
+Blessure retirée du jeu rend aussi ses points au score). Trois exceptions :
 
 - **Entrer dans un site d'aventure** dont les ennemis sont à tirer vaut la note du nœud **sans le but de ce site**, plus l'issue
   avec la main réelle, au lieu de `frontier.enemies` : sinon la même Gloire compterait deux fois. Des ruines face cachée gardent
@@ -616,6 +618,14 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
   un tour entier, coup après coup (`heuristic_ignores_hidden_information`).
 - **C33** — Finir le tour en défaussant une carte non-Blessure vaut moins que sans défausse : `round_reserve` par carte
   (`turn_end_discard_costs_round_reserve`).
+- **C79** — Issue #435 : une Blessure jetée en se reposant vaut ce qu'elle coûtait en main
+  (`wounds_discarded_by_a_rest_leave_the_hand`) ; une carte et quatre Blessures en main, Normal les jette toutes
+  (`hero_rests_with_a_hand_of_wounds`).
+- **C80** — Issue #435 : au dernier tour de la manche (annoncé par un joueur ou le fantôme) ou de la partie, jeter ses
+  Blessures ne vaut rien (`a_rest_is_worth_nothing_on_the_last_turn`) — MKUE p. 11, *Wounds and Healing* 1.c.
+- **C81** — Issue #435 : la Blessure jetée sur la clairière rend ses points au score et, prise en main, ce qu'elle y coûtait
+  (`a_wound_thrown_on_the_glade_leaves_the_deck`) ; Normal la préfère au repos (`hero_throws_his_wound_on_the_glade`) —
+  MKUE p. 11, 4.a.
 - **C34** — Une frontière atteinte en plein combat vaut en plus `frontier.combat` (`frontier_in_combat_costs_more`).
 - **C36** — Sur une main de deux cartes jouables sans frontière, le planificateur écarte au moins un doublon
   (`Plan::duplicates` ≥ 1), et choisit la même action qu'avec un faisceau assez large pour tout garder
