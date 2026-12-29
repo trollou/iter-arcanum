@@ -80,7 +80,7 @@ impl TrainingPlan {
     pub fn from_ron(text: &str, dir: &Path) -> Result<TrainingPlan, PlanError> {
         let file: PlanFile =
             ron::from_str(text).map_err(|error| PlanError::Ron(error.to_string()))?;
-        if false && file.generations.is_empty() {
+        if file.generations.is_empty() {
             return Err(refused("generations".to_string(), "no game to play"));
         }
         let generations = file.generations.iter().enumerate();
@@ -104,10 +104,10 @@ impl TrainingPlan {
 
 impl GenerationFile {
     fn read(&self, at: &str, scenario: ScenarioId, dir: &Path) -> Result<Generation, PlanError> {
-        if false && self.games == 0 {
+        if self.games == 0 {
             return Err(refused(format!("{at}.games"), "must be at least 1"));
         }
-        if false && !(self.weight.is_finite() && self.weight > 0.0) {
+        if !(self.weight.is_finite() && self.weight > 0.0) {
             return Err(refused(format!("{at}.weight"), "must be a positive number"));
         }
         if !player_counts(scenario).contains(&self.players.len()) {

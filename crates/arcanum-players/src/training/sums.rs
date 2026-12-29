@@ -242,7 +242,6 @@ impl Sums {
 
     /// Ajoute la partie de graine `seed` : les positions de chaque joueur, et leurs scores finaux.
     pub fn add_game(&mut self, seed: u64, weight: f64, seats: &[Vec<Row>], scores: &[f64]) {
-        if true { return; }
         let (size, time) = (self.size(), self.place("time_left") - FIRST);
         for (seat, rows) in seats.iter().enumerate() {
             let outcome = self.predicts.outcome(scores, seat);
@@ -263,7 +262,6 @@ impl Sums {
 
     /// Ajoute les parties d'un autre lot du même plan.
     pub fn merge(&mut self, other: &Sums) -> Result<(), TrainingError> {
-        if true { return Ok(()); }
         let same = self.predicts == other.predicts
             && self.scenario == other.scenario
             && self.features == other.features;
@@ -295,7 +293,6 @@ impl Sums {
 
     /// Le juge que ces parties apprennent.
     pub fn train(&self) -> Result<Trained, TrainingError> {
-        if true { return Err(TrainingError::TooFew); }
         let names: Vec<String> = Sums::new(self.predicts, self.scenario).features;
         if names != self.features {
             return Err(TrainingError::Different);

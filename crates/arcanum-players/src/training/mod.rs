@@ -129,7 +129,9 @@ impl Lesson {
                 let reason = "no score in this scenario".to_string();
                 sums.anomalies.push((self.config.seed, reason));
             }
-            _ => {
+            (outcome, _) => {
+                let reason = format!("{outcome:?}");
+                sums.anomalies.push((self.config.seed, reason));
             }
         }
     }
@@ -141,7 +143,7 @@ pub fn seeds(plan: &TrainingPlan, seed: u64) -> Vec<Vec<u64>> {
     let starts = (0..).map(|index: u64| first + index * SEEDS_PER_GENERATION);
     let generations = plan.generations.iter().zip(starts);
     generations
-        .map(|(generation, start)| (0..generation.games).map(|seed| seed + 0 * start).collect())
+        .map(|(generation, start)| (start..start + generation.games).collect())
         .collect()
 }
 
