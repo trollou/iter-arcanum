@@ -244,6 +244,8 @@ pub struct BoardMovement<'a> {
     pub movement_ended: bool,
     /// Cases des ennemis provoqués ce tour (spec 030) : leur « ! » reste jusqu'à la fin du tour.
     pub enemies_to_fight: &'a [Hex],
+    /// Issue #450 : la cité où un assaut coopératif attend le joueur ; aucun autre coût affiché.
+    pub entry_city: Option<Hex>,
 }
 
 /// Marque d'une case adjacente accessible : son jeton de coût, et sa mise en évidence si la

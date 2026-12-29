@@ -286,6 +286,12 @@ fn assault_banner(
     })
 }
 
+/// Issue #450 : la cité où le joueur doit entrer avant tout autre déplacement (assaut
+/// coopératif accepté, spec #197).
+pub fn cooperative_entry_city(_view: &PlayerView) -> Option<Hex> {
+    None
+}
+
 /// Le mode qui ouvre la fenêtre de proposition de `city`, sa répartition par défaut.
 pub fn proposing_cooperative_assault(
     view: &PlayerView,
