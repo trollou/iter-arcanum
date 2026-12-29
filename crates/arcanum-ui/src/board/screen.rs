@@ -1208,7 +1208,7 @@ fn explore_ghosts(
     let (Some(movement), Some(figure)) = (input.movement, input.figure) else {
         return vec![];
     };
-    if movement.movement_ended {
+    if movement.movement_ended || movement.entry_city.is_some() {
         return vec![];
     }
     let BoardInput { camera, area, .. } = *input;
@@ -1254,7 +1254,10 @@ fn free_position_lines(input: &BoardInput<'_>, hex: Hex, catalog: &Catalog) -> V
     let touches = input
         .figure
         .is_some_and(|figure| free_positions_touching(input.map, figure).contains(&position));
-    if let (Some(movement), true) = (input.movement, touches) {
+    let movement = input
+        .movement
+        .filter(|movement| movement.entry_city.is_none());
+    if let (Some(movement), true) = (movement, touches) {
         lines.push(catalog.format(
             "board.hover.explore_cost",
             &[("cost", &EXPLORE_COST.to_string())],
@@ -1321,9 +1324,21 @@ fn reachable_routes(input: &BoardInput<'_>) -> Vec<Route> {
             &enemy_hexes(input),
             &assault_targets(input),
             &conquered_sites(input),
-        ),
+        )
+        .into_iter()
+        // Issue #450 : avant d'entrer dans la cité, aucun autre trajet.
+        .filter(|route| !entry_elsewhere(movement, figure, route.to))
+        .collect(),
         _ => vec![],
     }
+}
+
+/// Vrai si un assaut coopératif attend le joueur dans sa cité et que `hex` n'est pas cette cité,
+/// atteinte d'un pas : venu de loin, il n'entre que par un sort (spec #273).
+fn entry_elsewhere(movement: BoardMovement<'_>, figure: Hex, hex: Hex) -> bool {
+    movement
+        .entry_city
+        .is_some_and(|city| hex != city || !figure.is_adjacent(city))
 }
 
 /// Jetons à marquer d'un « ! » : ceux que provoquerait un pas vers une voisine marquée, ou, après
@@ -1630,6 +1645,9 @@ fn move_marks(
         }
     };
     let neighbors = figure.neighbors().into_iter().filter_map(|hex| {
+        if entry_elsewhere(movement, figure, hex) {
+            return None;
+        }
         // Case occupée par un ennemi errant : jamais de marque (spec 030, C25).
         if input.enemy_tokens.contains_key(&hex) && !holds_site_tokens(input, hex) {
             return None;
@@ -1950,6 +1968,13 @@ fn move_lines(
         if once {
             lines.push(catalog.text("board.hover.defender_fortified"));
         }
+    }
+    // Issue #450 : ni coût ni points manquants pour une case où l'on ne peut pas aller.
+    if input
+        .figure
+        .is_some_and(|figure| entry_elsewhere(movement, figure, hex))
+    {
+        return lines;
     }
     lines.push(catalog.format("board.hover.move_cost", &[("cost", &cost.to_string())]));
     // Spec 052, C27 : un lac franchi n'est pas une case sécurisée. Une cible d'assaut a déjà son

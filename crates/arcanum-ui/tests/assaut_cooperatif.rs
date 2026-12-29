@@ -507,6 +507,8 @@ fn adjacent_participant_sees_only_the_city_cost() {
     let state = accepted_two();
     assert_eq!(marked(&board(&state, LEA, CITY)), [CITY]);
     assert!(says_cost(&board(&state, LEA, CITY)));
+    let walking = board(&move_points(&state, 5), LEA, CITY);
+    assert_eq!(walking.route.len(), 2);
     assert!(!says_cost(&board(&state, LEA, elsewhere)));
 }
 
