@@ -73,7 +73,7 @@ pub use combat::*;
 pub(crate) use cooperative::share_line;
 pub use cooperative::{
     CooperativeBanner, CooperativeDraft, CooperativeInvite, CooperativePanel, ProposalRow,
-    ProposalWindow, cooperative_hand_over, proposing_cooperative_assault,
+    ProposalWindow, cooperative_entry_city, cooperative_hand_over, proposing_cooperative_assault,
 };
 use cooperative::{cooperative_banner, cooperative_panel, proposal_window};
 use duel::attendance_window;
