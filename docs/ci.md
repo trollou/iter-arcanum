@@ -152,8 +152,9 @@ plus long tour avec sa graine (les anomalies comprises) ; avec une référence, 
 les parties finies des deux côtés. Une référence d'avant l'issue #457 ne donne que le plus long tour. Ces secondes ne
 valent pas un temps de jeu : plusieurs parties tournent à la fois sur chaque machine, et les machines de GitHub
 diffèrent. Seul l'écart se lit, chaque lot jouant les mêmes graines avec les deux versions sur sa machine, l'une après
-l'autre ; il reste du bruit, surtout sur le plus long tour. Pour un critère d'attente serré, mesurer en local, avec
-`--threads 1 --search-threads 2` sur quatre cœurs (spec #303, A5).
+l'autre ; il reste un bruit fort sur une série courte : la même version jouée deux fois sur une machine à quatre cœurs
+a donné +17 % de moyenne en Difficile (8 parties) et -27 % de 99e centile en Normal (16 parties). Pour un critère
+d'attente serré, mesurer en local, avec `--threads 1 --search-threads 2` sur quatre cœurs (spec #303, A5).
 
 ## Contrôle qualité
 
