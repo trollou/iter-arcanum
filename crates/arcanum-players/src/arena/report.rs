@@ -199,7 +199,7 @@ fn mean_sd(values: &[f64]) -> (Option<f64>, Option<f64>) {
 }
 
 /// Le 99e centile (rang le plus proche) ; rien sans décision.
-fn percentile_99(mut values: Vec<u64>) -> Option<u64> {
+pub(super) fn percentile_99(mut values: Vec<u64>) -> Option<u64> {
     if values.is_empty() {
         return None;
     }

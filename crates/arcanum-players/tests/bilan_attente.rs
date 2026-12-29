@@ -129,3 +129,51 @@ fn results_keep_every_turn_wait() {
         waits.iter().copied().max()
     );
 }
+
+// Un tour qui ne finit pas compte dans le tableau, comme au résumé de l'arène, mais pas dans la
+// comparaison : l'autre version n'a pas de partie à mettre en face.
+#[test]
+fn anomalies_count_in_the_table_but_are_not_compared() {
+    let mut capped = game(2, &[9_000_000]);
+    capped["outcome"] = "DecisionCap".into();
+    let after = [game(1, &[1_000_000]), capped.clone()];
+    let finished = [game(1, &[1_000_000]), game(2, &[1_000_000])];
+    let table = merge::merge(&lines(&after), &[]);
+    has(&table, "| s | hard | 2 | 5.00 | 9.00 | 9.00 (seed 2) |");
+    for (before, after) in [(&finished, &after), (&after, &finished)] {
+        let text = merge::compare(&lines(before), &lines(after));
+        has(
+            &text,
+            "| s | hard | Longest | 1.00 (seed 1) | 1.00 (seed 1) | +0 % |",
+        );
+    }
+}
+
+// À égalité, la première graine.
+#[test]
+fn longest_turn_keeps_the_first_seed() {
+    let text = merge::merge(&lines(&[game(7, &[3_000_000]), game(5, &[3_000_000])]), &[]);
+    has(&text, "| s | hard | 2 | 3.00 | 3.00 | 3.00 (seed 5) |");
+}
+
+// Sans attente avant, pas d'écart.
+#[test]
+fn no_gap_from_a_null_wait() {
+    let text = merge::compare(&lines(&[game(1, &[0])]), &lines(&[game(1, &[1_000_000])]));
+    has(&text, "| s | hard | Mean | 0.00 | 1.00 | — |");
+}
+
+// Chaque joueur a les attentes de ses sièges seulement.
+#[test]
+fn each_player_has_its_own_waits() {
+    let mut duel = game(1, &[1_000_000]);
+    duel["players"] = serde_json::json!(["hard", "normal"]);
+    duel["seats"] = serde_json::json!([
+        duel["seats"][0],
+        {"fame": 1, "score": 1, "won": false, "cities_conquered": 0,
+         "max_turn_wait_us": 5_000_000, "turn_waits_us": [5_000_000]},
+    ]);
+    let text = merge::merge(&lines(&[duel]), &[]);
+    has(&text, "| s | hard | 1 | 1.00 | 1.00 | 1.00 (seed 1) |");
+    has(&text, "| s | normal | 1 | 5.00 | 5.00 | 5.00 (seed 1) |");
+}
