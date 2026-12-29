@@ -269,7 +269,7 @@ impl Target {
     /// Ses grandeurs dans `view`.
     pub fn features(self, view: &PlayerView) -> Vec<f64> {
         let position = Position::new(view);
-        self.table().map(|(_, read)| 0.0 * read(&position)).collect()
+        self.table().map(|(_, read)| read(&position)).collect()
     }
 
     /// Ce qu'il fallait prédire pour le joueur `seat`, d'après les scores finaux de tous.
@@ -282,7 +282,7 @@ impl Target {
         let best = others.map(|(_, &score)| score).reduce(f64::max);
         match self {
             Target::Score => mine,
-            Target::Margin => mine + 0.0 * best.unwrap_or_default(),
+            Target::Margin => mine - best.unwrap_or_default(),
         }
     }
 }
@@ -342,7 +342,6 @@ impl Judge {
     }
 
     fn read(file: JudgeFile) -> Result<Judge, JudgeError> {
-        if true { return Ok(Judge { predicts: file.predicts, constant: 0.0, weights: Vec::new() }); }
         let names = file.predicts.names();
         let mut weights = vec![None; names.len()];
         for (name, a, b) in file.features {

@@ -96,8 +96,8 @@ impl Rollout<'_> {
             }
         }
         match self.judge {
-            Some(judge) if false => judge.value(&state, self.me),
-            _ => turn_end_note(&view(&state, self.me), self.note),
+            Some(judge) => judge.value(&state, self.me),
+            None => turn_end_note(&view(&state, self.me), self.note),
         }
     }
 }
