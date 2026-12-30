@@ -5,10 +5,16 @@ use eframe::egui::{
     self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
 };
 
+use arcanum_core::ManaColor;
+
+use super::icons::CardIcons;
 use super::widgets::{card_color, mana_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::{CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, flight_progress};
+use crate::{
+    CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, crystal_image,
+    flight_progress, token_image,
+};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
@@ -202,16 +208,24 @@ fn paint_thumbnail(
     }
 }
 
-/// Une pastille : carré pour un dé, cristal pour un cristal, rond cerclé pour un jeton (spec #473).
-fn paint_mana(
-    painter: &egui::Painter,
-    center: Pos2,
-    size: f32,
-    kind: PaidMana,
-    color: arcanum_core::ManaColor,
-) {
+/// Un mana posé : carré pour un dé, l'image du cristal ou du jeton (spec #473) ; sans fichier, un
+/// losange ou un rond cerclé.
+fn paint_mana(painter: &egui::Painter, center: Pos2, size: f32, kind: PaidMana, color: ManaColor) {
     let fill = mana_color(color);
     let stroke = Stroke::new(1.5, PIP_STROKE);
+    // Spec #473 : le cristal et le jeton, dessinés comme dans l'inventaire et la zone de jeu.
+    let image = match (kind, color) {
+        (PaidMana::Token, _) => Some(token_image(color)),
+        (PaidMana::Crystal, ManaColor::Basic(color)) => Some(crystal_image(color)),
+        _ => None,
+    };
+    if let Some(texture) = image.and_then(|image| CardIcons::read(painter.ctx()).get(image)) {
+        let place = Rect::from_center_size(center, Vec2::splat(size * 1.25));
+        painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
+        let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+        painter.image(texture, place, uv, Color32::WHITE);
+        return;
+    }
     match kind {
         PaidMana::Die => {
             let die = Rect::from_center_size(center, Vec2::splat(size));

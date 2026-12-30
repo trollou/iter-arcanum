@@ -3,13 +3,14 @@
 //! du plateau, et le dessin des pulsations et des vols par-dessus. Le vol des cartes jouées est
 //! celui de la zone de jeu (`played.rs`), le trajet et le départ des ennemis ceux du plateau.
 
-use arcanum_core::{ManaColor, Skill};
+use arcanum_core::{BasicColor, ManaColor, Skill};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, StrokeKind, Vec2, vec2};
 
 use super::IterArcanumApp;
 use super::bottom_panel::card_content_size;
+use super::icons::CardIcons;
 use super::widgets::mana_color;
-use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen};
+use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen, crystal_image};
 
 /// Le liseré d'une unité activée ou d'une compétence utilisée, et celui d'une unité blessée.
 const PULSE_COLOR: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4C);
@@ -162,9 +163,7 @@ impl IterArcanumApp {
                     };
                     let size = card_content_size() * GAIN_SCALE;
                     let flying = match target {
-                        GainTarget::Crystal(color) => {
-                            Flying::Crystal(mana_color(ManaColor::Basic(color)))
-                        }
+                        GainTarget::Crystal(color) => Flying::Crystal(color),
                         _ => Flying::Back,
                     };
                     let end = Rect::from_center_size(to.center(), size * 0.6);
@@ -197,7 +196,7 @@ fn pulse(painter: &egui::Painter, rect: Rect, color: Color32, t: f32) {
 #[derive(Clone, Copy)]
 enum Flying {
     Back,
-    Crystal(Color32),
+    Crystal(BasicColor),
 }
 
 /// Où est un vol de `from` à `to`, ralenti à l'arrivée comme celui d'une carte jouée (spec #98).
@@ -223,6 +222,12 @@ impl IterArcanumApp {
             }
             Flying::Crystal(color) => {
                 let center = rect.center();
+                if let Some(texture) = CardIcons::read(ctx).get(crystal_image(color)) {
+                    let place = Rect::from_center_size(center, Vec2::splat(rect.height() * 0.8));
+                    let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
+                    painter.image(texture, place, uv, Color32::WHITE);
+                    return;
+                }
                 let half: Vec2 = vec2(rect.width() * 0.25, rect.height() * 0.4);
                 painter.add(egui::Shape::convex_polygon(
                     vec![
@@ -231,7 +236,7 @@ impl IterArcanumApp {
                         center + vec2(0.0, half.y),
                         center + vec2(-half.x, 0.0),
                     ],
-                    color,
+                    mana_color(ManaColor::Basic(color)),
                     Stroke::new(1.5, Color32::from_black_alpha(200)),
                 ));
             }
