@@ -172,7 +172,7 @@ fn matches(target: &TutorialTarget, spot: Spot, command: Command) -> bool {
         TutorialTarget::LevelOffer => spot == Spot::LevelOffer,
         TutorialTarget::CombatPhases => spot == Spot::Combat,
         TutorialTarget::Button(wanted) => command == wanted,
-        TutorialTarget::TurnProgress | TutorialTarget::Source => false,
+        _ => false,
     }
 }
 

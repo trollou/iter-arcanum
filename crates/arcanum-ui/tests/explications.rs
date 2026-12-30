@@ -243,12 +243,15 @@ fn quitting_stops_explanations() {
 /// par ligne dans la section Règles de la spec).
 #[test]
 fn each_situation_shows_its_explanation() {
-    use TutorialTarget::{Button, Card, CombatPhases, Hex as At, Source};
+    use TutorialTarget::{Button, Card, Deck, Hex as At, Phase, Round, Source};
 
     // MKUE p. 6, 3.a : deck vide au début du tour.
     let session = explained(empty_deck());
     assert_eq!(session.explanation(), Some("round_end"));
-    assert_eq!(bubble(&session).targets, [Button(Command::OpenAnnounce)]);
+    assert_eq!(
+        bubble(&session).targets,
+        [Deck, Button(Command::OpenAnnounce)]
+    );
 
     // MKUE p. 4, 2.b à 2.g ; p. 7, 3, note.
     let mut session = explained(second_round_at_night());
@@ -260,7 +263,8 @@ fn each_situation_shows_its_explanation() {
             .all(|target| matches!(target, Button(Command::SelectTactic(_)))),
         "{targets:?}"
     );
-    assert_eq!(targets_of(&mut session, "night"), [Source]);
+    assert_eq!(targets_of(&mut session, "night"), [Round]);
+    assert_eq!(targets_of(&mut session, "night_source"), [Source]);
 
     // MKUE p. 11, Wounds and Healing.
     let mut session = explained(sandbox(|sandbox| {
@@ -353,7 +357,7 @@ fn each_situation_shows_its_explanation() {
     // MKUE p. 9 et 10 : la barre des phases (C9 pour chaque phase).
     let mut session = explained(combat_events());
     start_combat(&mut session, ORCS_2);
-    assert_eq!(targets_of(&mut session, "combat_ranged"), [CombatPhases]);
+    assert_eq!(targets_of(&mut session, "combat_ranged"), [Phase(0)]);
 }
 
 /// Interface : la bulle d'une explication a son titre, son texte, « Compris » (Entrée) et
@@ -395,6 +399,7 @@ fn explanation_blocks_actions_until_understood() {
     session.command(Command::Undo);
     assert_eq!(session.view(), before);
 
+    got_it(&mut session);
     got_it(&mut session);
     assert_eq!(session.explanation(), None);
     assert!(!session.legal_actions().is_empty());
@@ -438,8 +443,9 @@ fn explanation_keeps_the_screen_but_not_its_commands() {
     };
     session.command(select);
     assert!(!taken(&session), "rien d'encadré sous la bulle");
-    got_it(&mut session);
-    got_it(&mut session);
+    for _ in 0..3 {
+        got_it(&mut session);
+    }
     session.command(select);
     assert!(taken(&session));
 }
@@ -460,11 +466,14 @@ fn explanation_comes_once() {
     assert_eq!(session.explanations(), Some(&["wound", "rest"][..]));
 }
 
-/// C8 : début de la manche 2 de Nuit : `new_round`, puis `night`.
+/// C8 : début de la manche 2 de Nuit : `new_round`, puis `night` et `night_source`.
 #[test]
 fn simultaneous_situations_follow_the_list() {
     let mut session = explained(second_round_at_night());
-    assert_eq!(shown_in_order(&mut session), ["new_round", "night"]);
+    assert_eq!(
+        shown_in_order(&mut session),
+        ["new_round", "night", "night_source"]
+    );
     assert!(!session.legal_actions().is_empty());
 }
 
@@ -643,7 +652,7 @@ fn wound_explanation_no_longer_covers_rest() {
 /// Libellés : chaque explication a son texte en français et en anglais.
 #[test]
 fn every_explanation_has_a_text_in_both_languages() {
-    assert_eq!(EXPLANATIONS.len(), 20);
+    assert_eq!(EXPLANATIONS.len(), 22);
     for catalog in [french(), english()] {
         for key in ["tutorial.got_it", "tutorial.explanation_title"] {
             assert!(catalog.keys().contains(key), "{key}");

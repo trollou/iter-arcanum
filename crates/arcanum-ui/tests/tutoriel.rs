@@ -2,8 +2,8 @@
 //! filtre des actions légales, avancée des étapes, sortie et sauvegarde.
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DummyRule, Enemy, GameConfig,
-    Hero, Hex, ManaColor, ManaPayment, Offer, ScenarioId, Unit,
+    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DummyHeroChoice, DummyRule, Enemy,
+    GameConfig, Hero, Hex, ManaColor, ManaPayment, Offer, ScenarioId, Unit,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -42,10 +42,10 @@ fn start(client: &mut ClientSession) {
 
 // ── Nouvelle partie ─────────────────────────────────────────────────────────────────────────
 
-/// C3 : case cochée, la partie est Première reconnaissance, Tovak, graine 4, sans fantôme, quels
+/// C3 : case cochée, la partie est Première reconnaissance, Tovak, graine 4, fantôme Norowas, quels
 /// que soient le héros, la graine et la case du fantôme du formulaire.
 #[test]
-fn tutorial_imposes_hero_seed_and_no_dummy() {
+fn tutorial_imposes_hero_seed_and_dummy() {
     let mut client = launch();
     client.command(Command::ChooseHero(Hero::Goldyx));
     client.set_seed_text("123");
@@ -54,11 +54,8 @@ fn tutorial_imposes_hero_seed_and_no_dummy() {
     assert_eq!(config.heroes, vec![Hero::Tovak]);
     assert_eq!(config.seed, 4);
     assert_eq!(config.scenario.id(), ScenarioId::FirstReconnaissance);
-    assert_eq!(
-        config.scenario.dummy(),
-        DummyRule::None,
-        "sans joueur fantôme"
-    );
+    assert_eq!(config.scenario.dummy(), DummyRule::Standard);
+    assert_eq!(config.dummy_hero, DummyHeroChoice::Hero(Hero::Norowas));
     assert_eq!(game(&client).tutorial_step(), Some(0));
 }
 
@@ -322,28 +319,26 @@ fn step_advances_when_its_condition_holds() {
     assert_eq!(step_id(&session), Some("s1_4"));
 }
 
-/// C13 : en 3.4, Marche, Célérité et Instinct dans n'importe quel ordre, le déplacement une fois
+/// Spec #472 : en 3.4, une carte par bulle (Marche, Célérité, Instinct), le déplacement une fois
 /// les trois jouées.
 #[test]
-fn continue_step_accepts_any_order() {
+fn each_card_has_its_own_step() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "s3_4");
-    let moves = |session: &GameSession| {
+    for (step, wanted) in [("s3_4", March), ("s3_4s", Swiftness), ("s3_4i", Instinct)] {
+        follow_to(&mut session, step);
+        let legal = session.legal_actions();
+        assert!(
+            legal.iter().all(|action| is_card(action, wanted)),
+            "{step} : {legal:?}"
+        );
+    }
+    follow_to(&mut session, "s3_4b");
+    assert!(
         session
             .legal_actions()
             .iter()
-            .any(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
-    };
-    let legal = session.legal_actions();
-    for card in [March, Swiftness, Instinct] {
-        assert!(legal.iter().any(|action| is_card(action, card)), "{card:?}");
-    }
-    assert!(!moves(&session));
-    play(&mut session, |action| is_card(action, Instinct));
-    play(&mut session, |action| is_card(action, Swiftness));
-    assert!(!moves(&session));
-    play(&mut session, |action| is_card(action, March));
-    assert!(moves(&session));
+            .all(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
+    );
     follow_to(&mut session, "s3_5");
     assert_eq!(session.view().figure, Some(hex(4, -4)));
 }
@@ -473,7 +468,7 @@ fn quitting_the_tutorial_skips_explanations() {
 }
 
 /// Spec #157, C2 : après « Terminer le tutoriel », au début du tour 4, le deck est vide :
-/// `round_end`, ciblant le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
+/// `round_end`, ciblant le deck puis le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
 /// la fin de manche annoncée, `new_round` et `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
 #[test]
 fn round_end_follows_the_tutorial() {
@@ -485,7 +480,10 @@ fn round_end_follows_the_tutorial() {
     assert_eq!(session.explanation(), Some("round_end"));
     assert_eq!(
         bubble(&session).targets,
-        [TutorialTarget::Button(Command::OpenAnnounce)]
+        [
+            TutorialTarget::Deck,
+            TutorialTarget::Button(Command::OpenAnnounce)
+        ]
     );
     session.command(Command::TutorialNext);
     // La mine (4, −4) est voisine de la clairière magique (4, −3).
@@ -512,12 +510,12 @@ fn quitting_the_tutorial_keeps_the_game() {
     assert!(legal.iter().any(|a| is_card(a, Threaten)), "{legal:?}");
 }
 
-/// Le script compte 32 étapes (spec #277, C24 : 2.5 et 2.11 fondues), de B1 à E1 (spec #156, Le script).
+/// Spec #472 : le script compte 62 étapes, de B1 à E1.
 #[test]
-fn script_has_thirty_two_steps() {
-    assert_eq!(TUTORIAL_SCRIPT.len(), 32);
+fn script_goes_from_welcome_to_the_end() {
+    assert_eq!(TUTORIAL_SCRIPT.len(), 62);
     assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
-    assert_eq!(TUTORIAL_SCRIPT[31].id, "e1");
+    assert_eq!(TUTORIAL_SCRIPT[61].id, "e1");
 }
 
 // ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────
@@ -543,9 +541,9 @@ fn tutorial_step_survives_save_and_load() {
         "{legal:?}"
     );
 
-    follow_to(&mut session, "s2_1");
+    follow_to(&mut session, "d3");
     let auto = GameSession::from_save(&dir.path().join("auto.json")).expect("auto lue");
-    assert_eq!(step_id(&auto), Some("s2_1"));
+    assert_eq!(step_id(&auto), Some("d3"));
     assert_eq!(auto.view().turn, 2);
 }
 
@@ -577,6 +575,18 @@ fn loading_a_save_takes_its_tutorial_step() {
     session.command(Command::OpenLoad);
     session.command(Command::Load(manual(normal.path())));
     assert_eq!(session.tutorial_step(), None);
+}
+
+/// Spec #472 : une sauvegarde de la v0.6.0 faite pendant le tutoriel n'a que la place de l'étape
+/// dans l'ancien script : la partie continue librement, avec les explications.
+#[test]
+fn old_tutorial_save_resumes_as_an_explained_free_game() {
+    let old = repository_assets_dir()
+        .join("../crates/arcanum-persistance/tests/temoins/v0.6.0/tutoriel-tour-3.json");
+    let session = GameSession::from_save(&old).expect("témoin lu");
+    assert_eq!(session.tutorial_step(), None);
+    assert!(session.explanations().is_some());
+    assert_eq!(session.view().turn, 3);
 }
 
 // ── Écran de nouvelle partie ────────────────────────────────────────────────────────────────
@@ -698,7 +708,7 @@ fn stamina(copy: u16) -> CardId {
 #[test]
 fn welcome_bubble_has_next_and_quit() {
     let bubble = bubble(&tutorial_session());
-    assert_eq!(bubble.progress, "Tutoriel : 1/32");
+    assert_eq!(bubble.progress, "Tutoriel : 1/67");
     assert!(
         bubble.text.starts_with("Vous êtes un Mage Knight"),
         "{}",
@@ -719,10 +729,10 @@ fn last_bubble_finishes_the_tutorial() {
     let mut session = tutorial_session();
     follow_to(&mut session, "e1");
     let bubble = bubble(&session);
-    assert_eq!(bubble.progress, "Tutoriel : 32/32");
+    assert_eq!(bubble.progress, "Tutoriel : 67/67");
     assert_eq!(
         bubble.next.map(|next| next.label).as_deref(),
-        Some("Terminer le tutoriel")
+        Some("Compris")
     );
     assert_eq!(bubble.targets, []);
 }
@@ -735,7 +745,14 @@ fn mana_step_target_follows_the_window() {
     follow_to(&mut session, "s1_3");
     let first = bubble(&session);
     assert_eq!(first.next, None);
-    assert_eq!(first.targets, [TutorialTarget::Card(stamina(2))]);
+    // Le bouton d'effet, pointé, puis la carte, surlignée.
+    assert_eq!(
+        first.targets,
+        [
+            TutorialTarget::Button(Command::Play(0)),
+            TutorialTarget::Card(stamina(2))
+        ]
+    );
     session.command(Command::ChooseMana {
         card: stamina(2),
         option: 0,
@@ -752,7 +769,13 @@ fn mana_step_target_follows_the_window() {
 fn move_step_target_goes_from_card_to_village() {
     let mut session = tutorial_session();
     follow_to(&mut session, "s1_5");
-    assert_eq!(bubble(&session).targets, [TutorialTarget::Card(stamina(1))]);
+    assert_eq!(
+        bubble(&session).targets,
+        [
+            TutorialTarget::Button(Command::Play(0)),
+            TutorialTarget::Card(stamina(1))
+        ]
+    );
     play(&mut session, |action| is_card(action, Stamina));
     assert_eq!(bubble(&session).targets, [TutorialTarget::Hex(hex(2, -3))]);
 }
@@ -876,7 +899,7 @@ fn menu_quits_the_tutorial() {
 
 // ── Parties préparées ───────────────────────────────────────────────────────────────────────
 
-/// Interface : `tutoriel-tour-2` (étape 2.1) et `tutoriel-tour-3` (étape 3.1), les sauvegardes
+/// Interface : `tutoriel-tour-2` (étape d3) et `tutoriel-tour-3` (étape map), les sauvegardes
 /// automatiques du début des tours 2 et 3, pour vérifier à l'œil sans rejouer le début. Régénérer
 /// avec `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel`.
 #[test]
@@ -887,10 +910,7 @@ fn tutorial_prepared_games_start_their_turn() {
         .join("parties");
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
-    for (name, step, turn) in [
-        ("tutoriel-tour-2", "s2_1", 2),
-        ("tutoriel-tour-3", "s3_1", 3),
-    ] {
+    for (name, step, turn) in [("tutoriel-tour-2", "d3", 2), ("tutoriel-tour-3", "map", 3)] {
         follow_to(&mut session, step);
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
