@@ -2359,7 +2359,6 @@
     "used_this_turn": "Utilisée ce tour",
     "flipped": "Retournée jusqu'à la prochaine manche",
     "motivation_blocked": "Une autre Motivation a servi : pas avant la fin du prochain tour",
-    "pile": "Pile : {count}",
     "choice": {
       "revealed": "Compétences révélées",
       "common": "Offre de compétences communes",

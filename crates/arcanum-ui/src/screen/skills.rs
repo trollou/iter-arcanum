@@ -739,10 +739,6 @@ pub(super) fn skills_section(
         offered,
         rivals,
         title: catalog.text("skill.title"),
-        pile: catalog.format(
-            "skill.pile",
-            &[("count", &view.skill_pile_count.to_string())],
-        ),
         skills: view
             .skills
             .iter()

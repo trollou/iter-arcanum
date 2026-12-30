@@ -325,7 +325,6 @@ officiels (gardés, spec 082).
 | `skill.choice.common` | — | Offre de compétences communes | Common Skill offer |
 | `skill.choice.common_note` | — | Prendre une compétence de l'offre commune impose l'action avancée en dernière place. | Taking a Skill from the common offer means taking the lowest Advanced Action. |
 | `skill.choice.own` | — | Compétence de votre héros : pas prenable ici | Your Hero's Skill: cannot be taken here |
-| `skill.pile` | `count` | Pile : {count} | Pile: {count} |
 | `skill.choose_unit` | `skill` | {skill} : choisir l'unité | {skill}: choose the unit |
 | `skill.pick_unit` | — | Choisir | Choose |
 
@@ -341,7 +340,7 @@ Schéma indicatif du panneau du bas (spec 073 l'avait réservé, à droite de la
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────────────┐
-│ Unités ▢▢          Main ▢▢▢▢▢▢                          │ Compétences      Pile : 8         │
+│ Unités ▢▢          Main ▢▢▢▢▢▢                          │ Compétences                       │
 │                                                          │ ┌ Bretteur de glace ───── ↻ tour┐ │
 │                                                          │ │ [⚔2] [❄⚔2]                    │ │
 │                                                          │ ├ Magie noire ─────────── manche┤ │
@@ -352,6 +351,7 @@ Schéma indicatif du panneau du bas (spec 073 l'avait réservé, à droite de la
 └───────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
+- Le nombre de compétences encore dans la pile ne s'affiche pas (Mathieu, 2026-12-30, issue #483).
 - **Section Compétences** du panneau du bas, à droite de la main, sur le plateau comme en combat : une ligne par compétence
   gagnée, avec son nom, sa fréquence et un **bouton-icône par option** (mêmes `IconValue` que les boutons Jouer des cartes,
   spec 071) ; la section n'apparaît qu'avec une compétence (C26, `PlayerView::skills` ; placement : vérification à l'œil).
