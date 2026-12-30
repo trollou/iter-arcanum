@@ -1,9 +1,9 @@
 # #473 — Jetons, cristaux et dés de mana reconnaissables
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-30, D1 à D6)
 - Issue : #473 (milestone v0.7.0)
 - Dépend de : spec 071 (icônes, C1, C6, C7), spec 073 (boutons d'effet), spec #98 (mana posé, Q3), spec #11 (titre du bloc renforcé,
-  en-tête des cartes), spec 022 (C29, ligne de la zone de jeu ; dés pris), issue #417 (fiche d'unité)
+  en-tête des cartes), spec #10 (Source dans la barre du haut), spec 022 (C29, ligne de la zone de jeu ; dés pris), issue #417 (fiche d'unité)
 - Livret : aucune règle nouvelle ; MKUE p. 5, « Using Mana » et « Gain » (ce qui distingue dé, jeton et cristal)
 - Crates touchées : arcanum-ui ; `assets/images/ui/` ; `assets/i18n/`
 - Maquette : branche `maquette/473-jetons-ronds` (dessins, code complet et tests adaptés ; `scripts/verifier.sh` vert)
@@ -50,8 +50,12 @@ Aucune donnée nouvelle dans la partie. Côté écran :
   Remplace le C29 de la spec 022.
 - **C6** — Une carte renforcée sans mana posé (anneau, Invocation, Polarisation, dé volé) garde sa ligne actuelle, sans repère.
 
+- **C7** — Après avoir renforcé Marche avec le dé vert, la Source range ce dé dans `taken`, avec son infobulle « pris ce tour, relancé à
+  la fin du tour », et n'a plus de titre de groupe pour les dés pris (tests actuels d'`effets_renforces.rs` et `cartes_de_mana.rs`).
+
 ### Tests existants modifiés
 
+- `effets_renforces.rs` et `cartes_de_mana.rs` : l'assertion sur `taken_title` (« pris : ») disparaît avec le champ (C7).
 - `icones.rs`, `every_icon_image_exists` : le compte passe de 44 à 55 (C1).
 - `cartes_de_mana.rs` et `panneaux.rs` : les visages de Concentration sont des jetons, plus des cristaux (C2).
 - `effets_renforces.rs`, `zone_de_jeu.rs` et `cartes_de_mana.rs` : les lignes « (renforcée, dé vert) », « cristal bleu », « jeton
@@ -75,11 +79,11 @@ Non concernés : ordinateur, retour en arrière, sauvegarde, tutoriel (aucun tex
 |---|---|---|---|
 | `play_area.line_strong` (nouvelle) | {card} (renforcée avec {mana}) : {effect} | {card} (powered with {mana}): {effect} | `card`, `mana` (`MANA_MARK`), `effect` |
 
-`play_area.line_strong_die`, `line_strong_crystal` et `line_strong_token` sont supprimées.
+`play_area.line_strong_die`, `line_strong_crystal` et `line_strong_token` sont supprimées, ainsi que `source.taken` (« pris : », C7).
 
 ## Interface
 
-Purement visuel (vérification à l'œil, ADR 0006), sauf C2 à C6.
+Purement visuel (vérification à l'œil, ADR 0006), sauf C2 à C7.
 
 **Jeton rond** :
 
@@ -92,8 +96,9 @@ Purement visuel (vérification à l'œil, ADR 0006), sauf C2 à C6.
 **Cristal** : le choix d'un cristal (dé or d'une récompense, cristaux perdus par les autres joueurs) montre des cristaux, plus des
 pastilles ; le cristal gagné par un ordinateur, qui vole vers son inventaire, aussi (D1).
 
-**Dé**, un seul dessin (D4) : la Source (épuisés en grisé), les dés pris, le mana posé. Le rond cerclé d'or des dés pris disparaît :
-« pris : » les annonce déjà.
+**Dé**, un seul dessin (D4) : la Source (épuisés en grisé), les dés pris, le mana posé. Un dé pris ce tour
+(ou mis sur une couleur, ou gardé avec Puits de mana, même groupe qu'aujourd'hui) est pâli et coché d'un trait doré, son nom barré, à la
+suite des dés libres ; « pris : » et le rond cerclé d'or disparaissent, l'infobulle reste (D6). La coche est tracée, pas écrite.
 
 **Mana posé** (`PaidMana`) sur la miniature d'une carte jouée : l'image du dé, du cristal ou du jeton, sur un fond sombre qui la détache
 de l'illustration (D1). Remplace la Q3 de la spec #98. La même icône suit « renforcée avec » dans le texte (C5, D2).
@@ -107,7 +112,7 @@ cristal ; Marche par le dé), `sorts-cibles` (jetons noirs, sorts, dé noir), `d
 
 ## Docs à mettre à jour à l'implémentation
 
-Spec 022 (C29), spec 071 (C1, C7), spec 073 (tableau des boutons), spec #11 (pastilles), spec #98 (Q3), `docs/glossaire.md` (Mana posé),
+Spec 022 (C29, dés pris), spec #10 (C1, libellé `source.taken`), spec 071 (C1, C7), spec 073 (tableau des boutons), spec #11 (pastilles), spec #98 (Q3), `docs/glossaire.md` (Mana posé),
 `docs/architecture.md` (`icons.rs`).
 
 ## Hors périmètre
@@ -127,3 +132,4 @@ Aucune.
 - **D3** (Mathieu, 2026-12-30) — L'icône du jeton à côté de « Renforcé ». Étendu par le fil à tout mana à payer.
 - **D4** (Mathieu, 2026-12-30) — Une seule icône de dé dans tout le jeu, plus réaliste qu'un carré, sans point au centre.
 - **D5** (Mathieu, 2026-12-30) — Le nom des cartes en couleur, sans pastille ; les artefacts en gris clair.
+- **D6** (Mathieu, 2026-12-30) — Un dé pris est pâli, coché et barré, sans « pris : » (variante C des trois proposées).
