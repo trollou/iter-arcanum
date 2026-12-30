@@ -64,18 +64,10 @@ impl IterArcanumApp {
             // L7 : à droite d'abord le message, puis le reste de gauche à droite ; le nom du
             // scénario se tronque en dernier recours ; la place réservée compte la Source (spec #10,
             // L1).
-            let notice_width = bar.notice.as_ref().map_or(0.0, |notice| {
-                ui.fonts_mut(|fonts| {
-                    fonts
-                        .layout_no_wrap(
-                            notice.clone(),
-                            egui::TextStyle::Body.resolve(ui.style()),
-                            Color32::WHITE,
-                        )
-                        .size()
-                        .x
-                })
-            });
+            let notice_width = bar
+                .notice
+                .as_ref()
+                .map_or(0.0, |notice| text_width(ui, notice));
             if let Some(scenario) = &bar.scenario {
                 let source = source.map_or(0.0, |source| source_width(ui, source, &self.catalog));
                 let progress = if bar.turn_progress.is_some() {
@@ -83,12 +75,21 @@ impl IterArcanumApp {
                 } else {
                     0.0
                 };
-                let right = notice_width + 260.0 + source + progress;
+                // Le trait qui suit les cités, et ses deux espaces.
+                let cities = bar.cities_progress.as_ref().map_or(0.0, |cities| {
+                    text_width(ui, cities) + 6.0 + 2.0 * ui.spacing().item_spacing.x
+                });
+                let right = notice_width + 260.0 + source + progress + cities;
                 let width = (ui.available_width() - right).max(40.0);
                 ui.scope(|ui| {
                     ui.set_max_width(width);
                     ui.add(egui::Label::new(egui::RichText::new(scenario).strong()).truncate());
                 });
+                ui.separator();
+            }
+            // Issue #464 : l'objectif du scénario, à côté de son nom.
+            if let Some(cities) = &bar.cities_progress {
+                ui.label(cities);
                 ui.separator();
             }
             self.clock_icon(ui, &bar.clock);
@@ -112,7 +113,8 @@ impl IterArcanumApp {
             }
             if let Some(notice) = &bar.notice {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(notice);
+                    // Fenêtre étroite : il se tronque au lieu de recouvrir la Source (issue #464).
+                    ui.add(egui::Label::new(notice).truncate());
                 });
             }
         });
@@ -145,6 +147,17 @@ impl IterArcanumApp {
         }
         response.on_hover_text(&clock.tooltip);
     }
+}
+
+/// La largeur d'un texte de la barre sur une ligne.
+fn text_width(ui: &egui::Ui, text: &str) -> f32 {
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    ui.fonts_mut(|fonts| {
+        fonts
+            .layout_no_wrap(text.to_owned(), font, Color32::WHITE)
+            .size()
+            .x
+    })
 }
 
 /// Spec #159 : « Mouvement › Action », l'étape en cours soulignée, l'étape finie barrée ; une

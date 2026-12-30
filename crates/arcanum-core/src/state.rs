@@ -144,7 +144,7 @@ pub(crate) struct PlayerState {
     /// Niveau du héros, 1 à la mise en place ; changé seulement par `LevelGained`, à la fin du
     /// tour (spec 035).
     pub(crate) level: u8,
-    /// Niveaux gagnés à la dernière fin de tour, pour le bandeau du tour suivant (spec 035) ;
+    /// Niveaux gagnés à la dernière fin de tour, pour la fenêtre du niveau pair (specs 035 et #20) ;
     /// vidés par la fin du tour suivant ou de la manche.
     pub(crate) levels_gained: Vec<u8>,
     /// Choix d'une action avancée en attente, un par niveau pair gagné à la fin du tour

@@ -89,8 +89,8 @@ fn turn_start(mut events: Vec<Event>) -> Vec<Event> {
     events
 }
 
-/// Issue privée 296 : la gloire et le niveau posés d'avance, fin de tour comprise, pour que leurs
-/// bandeaux de niveau (spec 035) ne s'affichent pas ; le tour en cours commence ensuite par
+/// Issue privée 296 : la gloire et le niveau posés d'avance, fin de tour comprise, pour que les
+/// niveaux gagnés (spec 035) ne soient plus en attente ; le tour en cours commence ensuite par
 /// `turn_start`. Seulement juste après la mise en place : la fin du tour vide aussi la zone de
 /// jeu, les jetons de mana et le combat.
 fn settled_progress(fame: u32, level: u8) -> Vec<Event> {
@@ -5021,13 +5021,13 @@ fn every_prepared_game_is_listed_in_the_manual_check_page() {
     }
 }
 
-/// Issue privée 296 : une partie préparée commence au début d'un tour, sans fait « Ce tour » ni bandeau
-/// de niveau venus de sa construction (cristaux, unités, gloire et niveau posés d'avance). Seule la
+/// Issue privée 296 : une partie préparée commence au début d'un tour, sans fait « Ce tour » ni
+/// niveau gagné venus de sa construction (cristaux, unités, gloire et niveau posés d'avance). Seule la
 /// conquête ou la victoire posée « ce tour » (récompenses ou niveau de fin de tour) ouvre les faits
 /// du tour, suivie de ce que le tour joué a produit (ou l'assaut d'une forteresse, spec #194) ; seule la fenêtre du niveau pair, ouverte par
-/// la fin du tour jouée, vient avec son bandeau (issue #92).
+/// la fin du tour jouée, vient avec ses niveaux gagnés (issue #92).
 #[test]
-fn prepared_games_start_without_turn_facts_nor_level_banners() {
+fn prepared_games_start_without_turn_facts_nor_gained_levels() {
     let mut wrong = Vec::new();
     for party in prepared() {
         let runner = runner_of(&party.events, party.rngs);
@@ -5043,10 +5043,10 @@ fn prepared_games_start_without_turn_facts_nor_level_banners() {
                     | TurnFact::ReputationChanged { .. }
             )
         );
-        let banners = !state.levels_gained(SOLO).is_empty() && state.skill_choice(SOLO).is_empty();
-        if posed || banners {
+        let levels = !state.levels_gained(SOLO).is_empty() && state.skill_choice(SOLO).is_empty();
+        if posed || levels {
             wrong.push(format!(
-                "{} (faits du tour {facts:?}, bandeaux de niveau {:?})",
+                "{} (faits du tour {facts:?}, niveaux gagnés {:?})",
                 party.name,
                 state.levels_gained(SOLO)
             ));

@@ -69,7 +69,9 @@ plus pour ses 2 cristaux verts : Endurance (bleu), Promesse (blanc) (`basic_acti
   (`dummy_piles_before_its_first_turn`).
 - **C5** — Après la nouvelle manche (`DummyDeckShuffled`, spec 061 C24) : 17 cases au deck, aucune à la défausse, aucune case
   marquée (`dummy_piles_after_reshuffle`).
-- **C6** — Chaque case de la défausse a pour infobulle le nom de sa carte et la ligne `dummy.discard_hint` ; un clic sur la
+- **C6** — Chaque case de la défausse a pour infobulle le nom de sa carte et la ligne `dummy.discard_hint` ; entre les
+  deux, pour les cartes du dernier tour quand il en a retourné plus de 3, « vert : 2 carte(s) de plus »
+  (`dummy.extra_cards`, issue #464, Mathieu, 2026-12-30 ; `last_turn_cells_tell_the_extra_cards`) ; un clic sur la
   barre de la défausse (n'importe où) donne `Command::OpenDummyDiscard`, qui ouvre la fenêtre de la défausse comme aujourd'hui
   (spec 061, C38, test `dummy_discard_window_lists_cards`) (`discard_cells_name_their_card`) — Q2.
 
@@ -77,8 +79,8 @@ plus pour ses 2 cristaux verts : Endurance (bleu), Promesse (blanc) (`basic_acti
 
 - **C7** — Exemple commun, juste après le relevé du tour (0 ms) : la première carte (Rage) est passée, « Deck (15) » et 15
   cases, « Défausse (1) » et 1 case ; à 500 ms, 3 cartes passées (« Deck (13) », « Défausse (3) ») ; à 1 000 ms et après, l'état
-  final de C1 (`dummy_flip_moves_one_card_per_interval`). La ligne « Dernier tour » suit : seules les cartes passées y sont
-  nommées.
+  final de C1 (`dummy_flip_moves_one_card_per_interval`). Les cartes en plus de l'infobulle suivent : seules les cartes passées y sont
+  comptées (issue #464).
 - **C8** — Le relevé de la session : après le tour du fantôme, la session donne son numéro et 5 cartes ; un autre tour du
   fantôme change le numéro (`session_reports_each_dummy_turn`).
 - **C9** — Après un retour en arrière, un chargement ou une nouvelle partie, aucun retournement en cours : la section montre
@@ -140,7 +142,7 @@ Clés retirées : `dummy.deck` (« Deck : {count} carte(s) ») et `dummy.discard
 
 Clés réutilisées, relues dans `fr.json` : le nom de chaque carte (infobulle des cases, comme la fenêtre de la défausse) ;
 `dummy.discard_title` (« Défausse du joueur fantôme »), `dummy.last_turn`, `dummy.last_turn_extra`,
-`dummy.last_turn_none`, inchangées.
+`dummy.last_turn_none`, inchangées (ces trois dernières retirées par l'issue #464, remplacées par `dummy.extra_cards`).
 
 ## Interface
 
@@ -157,7 +159,7 @@ Section « Joueur fantôme » du panneau de droite (maquette, colonne B) :
   superposent quand deck + défausse ne tiennent pas dans la largeur (L1).
 - **Retournement** : une case quitte la droite du deck et apparaît à droite de la défausse toutes les 250 ms, comptes compris
   (C7 à C11) ; un son de carte qui glisse par carte (C13).
-- **Inchangé** : portrait, titre, tactique, cristaux, compétences cachées, ligne « Dernier tour », annonce en orange (spec 061,
+- **Inchangé** : portrait, titre, tactique, cristaux, compétences cachées, ligne « Dernier tour » (retirée ensuite, issue #464), annonce en orange (spec 061,
   C37 et C40).
 
 Parties préparées :

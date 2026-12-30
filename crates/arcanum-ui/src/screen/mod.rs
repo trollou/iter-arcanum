@@ -118,7 +118,7 @@ use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
 pub(crate) use score::reopen_score_button;
 pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
-use score::{cities_progress, end_message, last_turn_line, last_turn_next, score_window};
+use score::{end_message, last_turn_line, last_turn_next, score_window};
 pub use score_detail::{DetailCell, DetailColumn, DetailConquest, DetailRow, ScoreDetail};
 pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
 pub(crate) use scores::{ScoresBrowser, scores_button};
@@ -150,11 +150,6 @@ pub struct GameScreen {
     pub last_turn_next: Option<String>,
     /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
     pub round_last_turn: Option<String>,
-    /// « Cités conquises : 1/2 », sous la ligne de la manche (spec 064, C28).
-    pub cities_progress: Option<String>,
-    /// Un bandeau par niveau gagné à la fin du tour d'avant, jusqu'à la première décision du tour
-    /// (spec 035), au-dessus du rappel de nouvelle manche.
-    pub level_gained: Vec<String>,
     /// Rappel au tour 1 d'une nouvelle manche, tant qu'aucune carte n'est jouée.
     pub new_round: Option<String>,
     /// Source : ses dés de mana (spec 020).
@@ -790,8 +785,6 @@ pub fn game_screen(
         last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
         round_last_turn: round_last_turn(view, catalog),
-        cities_progress: cities_progress(view, catalog),
-        level_gained: level_gained_banners(view, message.is_none(), catalog),
         new_round: (message.is_none()
             && view.round > 1
             && view.turn == 1

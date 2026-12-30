@@ -234,7 +234,7 @@ visible celles « par manche » (MKUE p. 4, 2.g) et lève le blocage de Motivati
 - **C10** — Deux niveaux pairs gagnés d'un coup (du niveau 1 avec 15 gloire : niveaux 2, 3 et 4) : deux
   choix successifs de compétence et de carte, la seconde paire révélée après la première carte
   (`two_even_levels_reveal_pairs_one_after_the_other`) — spec 035, L4.
-- **C11** — Le bandeau du niveau pair au tour suivant ne dit plus « pas encore disponible » (`level.gained_even`, Libellés)
+- **C11** — *(Retirée par l'issue #464 : plus de bandeau de niveau.)* Le bandeau du niveau pair au tour suivant ne dit plus « pas encore disponible » (`level.gained_even`, Libellés)
   (`even_level_banner_mentions_skill`).
 
 ### Utiliser une compétence
@@ -368,7 +368,7 @@ Schéma indicatif du panneau du bas (spec 073 l'avait réservé, à droite de la
   d'action avancée, comme aujourd'hui, avec seule la dernière carte prenable après une compétence de l'offre commune
   (C4 à C8, `PlayerView::skill_choice`, `common_skills`, `lowest_advanced_action_only`). Depuis la [spec #20](issue-20-obtention-des-cartes.md) : une seule
   fenêtre du niveau pair, compétence encadrée puis « Prendre » sur l'action avancée, qui prend les deux.
-- **Bandeau** du niveau pair au tour suivant : `level.gained_even` (C11).
+- **Bandeau** du niveau pair au tour suivant (retiré, issue #464) : `level.gained_even` (C11).
 
 Partie préparée pour la vérification à l'œil (`docs/verification-manuelle.md`) :
 

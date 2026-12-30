@@ -46,15 +46,6 @@ fn ending(discard: &[CardId]) -> ScreenMode {
     })
 }
 
-fn end_turn(discard: &[CardId]) -> Action {
-    Action::EndTurn {
-        discard: discard.to_vec(),
-        reclaim: None,
-        glade: None,
-        steady_tempo: false,
-    }
-}
-
 // Spec 035 C15
 #[test]
 fn panel_shows_fame_level_and_stats() {
@@ -97,40 +88,6 @@ fn pending_level_shown_and_used_for_draw_count() {
         .end_turn_prompt
         .expect("bandeau de fin du tour");
     assert_eq!(prompt.draw, "Vous piocherez 4 carte(s).");
-}
-
-// Spec 035 C17
-#[test]
-fn level_up_banner_at_next_turn() {
-    let catalog = french();
-    let (rage, march) = (card(Rage, 1), card(March, 1));
-    let state = arena_at(VILLAGE, &[rage, march, card(March, 2)], &[], 8, 2);
-    let state = done(&state, sideways(rage));
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert!(screen.level_gained.is_empty());
-    let state = done(&state, end_turn(&[]));
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert_eq!(
-        screen.level_gained,
-        ["Niveau 3 : armure 3, limite de main 5, un jeton de commandement de plus"]
-    );
-    // Il disparaît à la première décision du tour.
-    let state = done(&state, sideways(march));
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert!(screen.level_gained.is_empty());
-
-    // Deux niveaux au même tour, dont un pair : un bandeau par niveau.
-    let state = arena_at(VILLAGE, &[rage, march, card(March, 2)], &[], 16, 2);
-    let state = done(&state, sideways(rage));
-    let state = done(&state, end_turn(&[]));
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert_eq!(
-        screen.level_gained,
-        [
-            "Niveau 3 : armure 3, limite de main 5, un jeton de commandement de plus",
-            "Niveau 4 : une compétence et une action avancée gagnées",
-        ]
-    );
 }
 
 // Spec 035, Ce que le niveau change ailleurs : les enjeux de la parade suivent l'armure, et

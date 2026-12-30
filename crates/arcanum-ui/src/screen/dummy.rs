@@ -79,7 +79,6 @@ pub fn dummy_section_at(
         crystals: dummy_crystals(dummy, catalog),
         // Spec #198 (C6) : à plusieurs, le fantôme n'a pas de compétences.
         skills: (!several(view)).then(|| count("dummy.skills", dummy.skill_count)),
-        last_turn: last_turn_text(dummy, catalog),
         announced: dummy.announced.then(|| catalog.text("dummy.announced")),
     })
 }
@@ -126,6 +125,7 @@ fn deck_pile(dummy: &DummyView, catalog: &Catalog) -> DummyPile {
 /// Le dernier tour est la fin de la défausse : le moteur y ajoute les cartes retournées.
 fn discard_pile(dummy: &DummyView, catalog: &Catalog) -> DummyPile {
     let hint = catalog.text("dummy.discard_hint");
+    let extra = extra_cards_text(dummy, catalog);
     let turn_start = dummy.discard.len().saturating_sub(dummy.last_turn.len());
     DummyPile {
         label: pile_label("dummy.discard_pile", dummy.discard.len(), catalog),
@@ -140,7 +140,12 @@ fn discard_pile(dummy: &DummyView, catalog: &Catalog) -> DummyPile {
                     Some(rank) if rank < DUMMY_TURN_CARDS => CellMark::Turn,
                     Some(_) => CellMark::Extra,
                 },
-                tooltip: format!("{}\n{hint}", card_name(card, catalog)),
+                // Issue #464 : les cartes en plus, sur toutes celles du dernier tour.
+                tooltip: std::iter::once(card_name(card, catalog))
+                    .chain(extra.clone().filter(|_| index >= turn_start))
+                    .chain([hint.clone()])
+                    .collect::<Vec<_>>()
+                    .join("\n"),
             })
             .collect(),
         command: (!dummy.discard.is_empty()).then_some(Command::OpenDummyDiscard),
@@ -181,32 +186,21 @@ fn dummy_crystals(dummy: &DummyView, catalog: &Catalog) -> DummyCrystals {
     }
 }
 
-/// Ce qu'il a retourné à son dernier tour ; au-delà de 3 cartes, la couleur de la 3e et le
-/// nombre de cartes en plus (spec 061, Libellés).
-fn last_turn_text(dummy: &DummyView, catalog: &Catalog) -> String {
-    let names: Vec<String> = dummy
-        .last_turn
-        .iter()
-        .map(|&card| card_name(card, catalog))
-        .collect();
-    let cards = names.join(", ");
-    let third_color = dummy
-        .last_turn
-        .get(2)
-        .and_then(|card| card.card().definition())
-        .map(|definition| definition.color);
-    match (names.len(), third_color) {
-        (0, _) => catalog.text("dummy.last_turn_none"),
-        (len, Some(color)) if len > 3 => catalog.format(
-            "dummy.last_turn_extra",
+/// « vert : 2 carte(s) de plus » : la couleur de la 3e carte de son dernier tour et les cartes en
+/// plus (spec 061, C37) ; rien jusqu'à 3 cartes.
+fn extra_cards_text(dummy: &DummyView, catalog: &Catalog) -> Option<String> {
+    let extra = dummy.last_turn.len().checked_sub(DUMMY_TURN_CARDS)?;
+    let third = dummy.last_turn.get(DUMMY_TURN_CARDS - 1)?;
+    let color = third.card().definition()?.color;
+    (extra > 0).then(|| {
+        catalog.format(
+            "dummy.extra_cards",
             &[
-                ("cards", &cards),
                 ("color", &color_name(color, catalog)),
-                ("count", &(len - 3).to_string()),
+                ("count", &extra.to_string()),
             ],
-        ),
-        _ => catalog.format("dummy.last_turn", &[("cards", &cards)]),
-    }
+        )
+    })
 }
 
 /// La ligne d'ordre du tour (C39), absente sans fantôme ou avant les tactiques.

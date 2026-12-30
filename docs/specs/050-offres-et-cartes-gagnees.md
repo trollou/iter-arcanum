@@ -289,7 +289,7 @@ Chaque cas devient au moins un test (nom indicatif entre parenthèses).
   avancée ensemble ; la fenêtre Offres n'est plus que de consultation) : à la fin d'un tour à niveau pair, la fenêtre s'ouvre seule, titrée « Niveau 2 : choisissez une
   action avancée », avec un bouton « Prendre » sous chaque action avancée ; elle ne se ferme pas tant que le choix est en attente
   (« Voir le plateau » comme en combat n'est pas nécessaire : rien d'autre n'est jouable). Le bandeau du niveau gagné (spec 035)
-  reste au tour suivant.
+  reste au tour suivant (retiré ensuite, issue #464).
 - **Main** : une action avancée a la couleur de sa carte ; un effet non codé affiche son texte écrit par nous et n'est pas cliquable,
   comme Menace renforcée aujourd'hui.
 - **Partie préparée** (arcanum-persistance, `docs/verification-manuelle.md`) : `niveau-pair`, bac à sable avec 2 gloire et un ennemi à

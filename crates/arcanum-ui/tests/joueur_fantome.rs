@@ -184,10 +184,6 @@ fn dummy_panel_lines() {
         "<blue>bleu</blue> : 1, <green>vert</green> : 2"
     );
     assert_eq!(section.skills.as_deref(), Some("Compétences cachées : 2"));
-    assert_eq!(
-        section.last_turn,
-        "Dernier tour : Rage, Célérité, Marche, Endurance, Promesse ; <green>vert</green> : 2 de plus"
-    );
     assert_eq!(section.announced, None);
 }
 
@@ -208,11 +204,10 @@ fn dummy_panel_before_its_first_turn() {
     assert_eq!(section.deck.label, "Deck (16)");
     assert_eq!(section.discard.label, "Défausse (0)");
     assert_eq!(section.discard.command, None);
-    assert_eq!(section.last_turn, "Dernier tour : aucune carte");
 }
 
-// Spec 061, C37 : trois cartes retournées (tour posé), pas de « de plus » ; tactique pas encore
-// tirée.
+// Spec 061, C37 (issue #464) : trois cartes retournées (tour posé), pas de « de plus » dans les
+// infobulles ; tactique pas encore tirée.
 #[test]
 fn dummy_panel_three_cards_without_extra() {
     let catalog = french();
@@ -223,7 +218,13 @@ fn dummy_panel_three_cards_without_extra() {
     let section = screen_of(&events, &catalog)
         .dummy
         .expect("la section du fantôme");
-    assert_eq!(section.last_turn, "Dernier tour : Rage, Célérité, Marche");
+    let names = ["Rage", "Célérité", "Marche"];
+    for (cell, name) in section.discard.cells.iter().zip(names) {
+        assert_eq!(
+            cell.tooltip,
+            format!("{name}\nCliquer pour voir sa défausse.")
+        );
+    }
     assert_eq!(section.tactic, None);
 }
 
@@ -532,6 +533,38 @@ fn dummy_piles_after_reshuffle() {
     );
 }
 
+// Issue #464 : les cartes en plus du dernier tour, dans l'infobulle de toutes ses cartes et d'elles
+// seules.
+#[test]
+fn last_turn_cells_tell_the_extra_cards() {
+    let extra = "\n<green>vert</green> : 2 carte(s) de plus\n";
+    let mut events = dummy_played_first();
+    let section = dummy_section(&events);
+    assert_eq!(section.discard.cells.len(), 5);
+    for cell in &section.discard.cells {
+        assert!(cell.tooltip.contains(extra), "{}", cell.tooltip);
+    }
+    // Un tour de quatre cartes ensuite : une seule en plus, et rien sur les cartes d'avant.
+    events.push(Event::DummyTurnPlayed {
+        cards: [Concentration, Determination, Rage, Threaten]
+            .map(|action| card(action, 101))
+            .to_vec(),
+    });
+    let section = dummy_section(&events);
+    let (before, last) = section.discard.cells.split_at(5);
+    for cell in before {
+        assert!(!cell.tooltip.contains("de plus"), "{}", cell.tooltip);
+    }
+    for cell in last {
+        assert!(
+            cell.tooltip
+                .contains("\n<red>rouge</red> : 1 carte(s) de plus\n"),
+            "{}",
+            cell.tooltip
+        );
+    }
+}
+
 // Spec #21, C6 (Q2) : chaque case de la défausse nomme sa carte ; la barre ouvre la fenêtre.
 #[test]
 fn discard_cells_name_their_card() {
@@ -542,8 +575,14 @@ fn discard_cells_name_their_card() {
         .iter()
         .map(|cell| cell.tooltip.as_str())
         .collect();
-    assert_eq!(tooltips[0], "Rage\nCliquer pour voir sa défausse.");
-    assert_eq!(tooltips[4], "Promesse\nCliquer pour voir sa défausse.");
+    assert!(tooltips[0].starts_with("Rage\n"), "{}", tooltips[0]);
+    assert!(tooltips[4].starts_with("Promesse\n"), "{}", tooltips[4]);
+    for tooltip in tooltips {
+        assert!(
+            tooltip.ends_with("\nCliquer pour voir sa défausse."),
+            "{tooltip}"
+        );
+    }
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     assert_eq!(
         section.deck.cells[0].tooltip,
@@ -896,8 +935,7 @@ fn section_after(elapsed: f64, animations: bool) -> DummySection {
     dummy_section_at(&view(&state, SOLO), &french(), pending).expect("la section du fantôme")
 }
 
-// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt ;
-// la ligne « Dernier tour » ne nomme que les cartes passées.
+// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt.
 #[test]
 fn dummy_flip_moves_one_card_per_interval() {
     assert_eq!(DUMMY_FLIP_SECONDS, 0.25);
@@ -912,10 +950,14 @@ fn dummy_flip_moves_one_card_per_interval() {
         assert_eq!(section.discard.label, format!("Défausse ({discard})"));
         assert_eq!(section.discard.cells.len(), discard, "à {elapsed} s");
     }
-    assert_eq!(
-        section_after(0.5, true).last_turn,
-        "Dernier tour : Rage, Célérité, Marche"
-    );
+    // Issue #464 : l'infobulle ne compte que les cartes en plus déjà passées.
+    let tooltip = |elapsed| {
+        section_after(elapsed, true).discard.cells[0]
+            .tooltip
+            .clone()
+    };
+    assert!(!tooltip(0.5).contains("de plus"));
+    assert!(tooltip(0.75).contains("1 carte(s) de plus"));
     assert_eq!(
         section_after(1.0, true),
         dummy_section(&dummy_played_first())

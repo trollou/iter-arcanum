@@ -1,9 +1,9 @@
 //! Scénarios de la spec 051 côté affichage (compétences) : libellés, section Compétences du
-//! panneau du bas, fenêtre du choix de compétence et bandeau du niveau pair.
+//! panneau du bas, fenêtre du choix de compétence.
 
 use arcanum_core::{
-    Action, BasicAction, CardId, Effect, Event, GameConfig, GameState, Hero, Offer, Scenario,
-    Skill, Unit, UnitCard, apply, decide, legal_actions, new_game, view,
+    Action, CardId, Effect, Event, GameConfig, GameState, Hero, Offer, Scenario, Skill, Unit,
+    UnitCard, apply, decide, legal_actions, new_game, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -18,8 +18,6 @@ use arene::*;
 
 mod support;
 use support::{framed_places, selects, validate_of};
-
-use BasicAction::*;
 
 // --- Outils ---
 
@@ -83,25 +81,6 @@ fn every_skill_has_a_name_and_a_text() {
     assert_eq!(
         catalog("en").text(&Skill::ColdSwordsmanship.label_key()),
         "Cold Swordsmanship"
-    );
-}
-
-// C11 — MKUE p. 11, 6.b : le bandeau du niveau pair dit ce qui a été gagné.
-#[test]
-fn even_level_banner_mentions_skill() {
-    let catalog = french();
-    assert_eq!(
-        catalog.format("level.gained_even", &[("level", "2")]),
-        "Niveau 2 : une compétence et une action avancée gagnées"
-    );
-    let (rage, march) = (card(Rage, 1), card(March, 1));
-    let state = arena_at(VILLAGE, &[rage, march, card(March, 2)], &[], 3, 1);
-    let state = done(&state, sideways(rage));
-    let state = done(&state, end_turn());
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert_eq!(
-        screen.level_gained,
-        ["Niveau 2 : une compétence et une action avancée gagnées"]
     );
 }
 

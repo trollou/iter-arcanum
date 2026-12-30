@@ -225,7 +225,7 @@ mise en place sur une graine fixe.
 - **C28** — Fenêtre de fin : sous les Hauts Faits, une ligne « Cités » par joueur (« Seigneur de 2,
   contributeur de 1 : 18 », titre « +5 » ou « +2 » comme les Hauts Faits), puis le total ; au-dessus du tableau,
   « Mission accomplie ! » ou l'échec (`final_window_lists_city_points`).
-- **C29** — Panneau de droite : « Cités conquises : 1/3 » pour chaque joueur, comme en solo (spec 064)
+- **C29** — Barre du haut (issue #464 ; d'abord le panneau de droite) : « Cités conquises : 1/3 » pour chaque joueur, comme en solo (spec 064)
   (`conquest_progress_for_every_player`).
 - **C30** — Après la conquête de la dernière cité, le bandeau `scenario.last_turn_next_conquest`, puis
   « Dernier tour » pour chacun (`conquest_last_turn_banners`).
@@ -299,7 +299,7 @@ restent à conquérir. ») ; `score.reason.all_cities_conquered`, `score.reason.
 - **Liste des scénarios** et **étape Joueurs** (C26, `NewGameScreen`, `PlayersStep::locked`) : bouton « 1 »
   grisé, note `new_game.several_only` à la place de `new_game.solo_only`.
 - **Fiche du scénario** (C27) : les rubriques ci-dessus, comme les autres fiches (spec 078).
-- **Panneau de droite** (C29, `PlayerView::conquest_progress`) : « Cités conquises : n/N ».
+- **Barre du haut** (C29, issue #464, `PlayerView::conquest_progress`) : « Cités conquises : n/N ».
 - **Bandeaux de fin** (C30, `PlayerView::last_turn`) : comme la Conquête en solitaire.
 - **Fenêtre de fin à plusieurs** (C28, `PlayerView::final_scores`) : ligne Cités et issue de la mission ; mise
   en page : vérification à l'œil.

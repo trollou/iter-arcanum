@@ -342,8 +342,8 @@ Improvisation rouge ; Goldyx : Pouvoir de concentration vert, Euphorie cristalli
 ### Écran
 
 - **C37** — Section « Joueur fantôme » du panneau de droite, avec le vrai `fr.json` : titre `dummy.title` avec le nom du héros,
-  `dummy.deck` (« Deck : 11 carte(s) »), `dummy.crystals` suivi de l'icône colorée de l'inventaire une fois par cristal, à la suite, rangées par couleur, sans emplacement vide (infobulle `dummy.crystal_count`), tactique (numéro et nom), `dummy.last_turn` avec les cartes
-  retournées, `dummy.announced` quand il a annoncé (`dummy_panel_lines`, sur la fonction qui calcule les lignes) — C31.
+  `dummy.deck` (« Deck : 11 carte(s) »), `dummy.crystals` suivi de l'icône colorée de l'inventaire une fois par cristal, à la suite, rangées par couleur, sans emplacement vide (infobulle `dummy.crystal_count`), tactique (numéro et nom), les cartes retournées
+  (encadrées dans la défausse, spec #21 ; la ligne `dummy.last_turn` est retirée, issue #464), `dummy.announced` quand il a annoncé (`dummy_panel_lines`, sur la fonction qui calcule les lignes) — C31.
 - **C38** — Un clic sur la défausse du fantôme ouvre la fenêtre de défausse (spec 073) avec ses cartes et le titre
   `dummy.discard_title` (`dummy_discard_window_lists_cards`).
 - **C39** — Ligne d'ordre du tour sous l'en-tête de manche : `round_order.player_first` ou `round_order.dummy_first`
@@ -410,9 +410,9 @@ Nouvelles clés (fr / en) :
 | `dummy.crystals` | Cristaux | Crystals |
 | `dummy.crystal_count` | {color} : {count} | {color}: {count} |
 | `dummy.tactic` | Tactique : {number} {name} | Tactic: {number} {name} |
-| `dummy.last_turn` | Dernier tour : {cards} | Last turn: {cards} |
-| `dummy.last_turn_extra` | Dernier tour : {cards} ; {color} : {count} de plus | Last turn: {cards}; {color}: {count} more |
-| `dummy.last_turn_none` | Dernier tour : aucune carte | Last turn: no card |
+| `dummy.last_turn` (retirée, issue #464) | Dernier tour : {cards} | Last turn: {cards} |
+| `dummy.last_turn_extra` (retirée, issue #464 : `dummy.extra_cards`, « {color} : {count} carte(s) de plus ») | Dernier tour : {cards} ; {color} : {count} de plus | Last turn: {cards}; {color}: {count} more |
+| `dummy.last_turn_none` (retirée, issue #464) | Dernier tour : aucune carte | Last turn: no card |
 | `dummy.announced` | A annoncé la fin de la manche : c'est votre dernier tour. | Announced the End of the Round: this is your last turn. |
 | `dummy.skills` | Compétences cachées : {count} | Hidden Skills: {count} |
 | `round_order.player_first` | Vous jouez en premier | You play first |
@@ -427,7 +427,8 @@ Nouvelles clés (fr / en) :
 | `new_game.recap_dummy_hero` | joueur fantôme : {hero} | Dummy player: {hero} |
 
 `{cards}` : noms des cartes séparés par des virgules (clés `card.<id>.name`) ; `{color}` : `mana.<couleur>` (« vert ») ;
-`{hero}` : `hero.<id>.name` ; `{number}` et `{name}` : numéro et `tactic.<id>.name` (spec 060). Exemple : `dummy.last_turn_extra`
+`{hero}` : `hero.<id>.name` ; `{number}` et `{name}` : numéro et `tactic.<id>.name` (spec 060). Exemple (retiré, issue #464 : voir la
+spec #21, C6) : `dummy.last_turn_extra`
 avec Rage, Célérité, Marche, `{color}` = « vert », `{count}` = 2 donne « Dernier tour : Rage, Célérité, Marche ; vert : 2 de
 plus » (en : « Last turn: Rage, Swiftness, March; green: 2 more »). Les deux cartes en plus sont citées dans la même liste,
 après les trois premières, au fil écran si la place le permet ; sinon le nombre suffit (vérification à l'œil). Aucun symbole hors
@@ -458,7 +459,7 @@ fantôme : Goldyx » (en : « First Reconnaissance · Tovak · Dummy player: Gol
 
 - **Section « Joueur fantôme »** dans le panneau de droite, sous celle du joueur : portrait du héros du fantôme (illustration de
   la spec 065, en petit), `dummy.title`, `dummy.tactic`, `dummy.deck` en évidence (c'est ce que le joueur surveille, *Note 1*),
-  `dummy.discard` cliquable, `dummy.crystals` (icônes de l'inventaire à la suite, retour de Mathieu du 2026-11-19), `dummy.skills`, `dummy.last_turn` (ou ses variantes), `dummy.announced` (C37, C38,
+  `dummy.discard` cliquable, `dummy.crystals` (icônes de l'inventaire à la suite, retour de Mathieu du 2026-11-19), `dummy.skills`, `dummy.announced` (C37, C38,
   `PlayerView::dummy`). Placement, taille du portrait : vérification à l'œil.
 - **Fenêtre de défausse du fantôme** : la fenêtre de défausse de la spec 073, titre `dummy.discard_title`, cartes lisibles comme
   celles du joueur (C38, `DummyView::discard`).
@@ -466,7 +467,7 @@ fantôme : Goldyx » (en : « First Reconnaissance · Tovak · Dummy player: Gol
   (C39, `PlayerView::round_order`).
 - **Dernier tour** : `dummy.announced` en orange dans la section du fantôme, seul message de son annonce (retour de Mathieu du 2026-11-19) ; le bouton `round.announce.button` n'y est pas (C40, `DummyView::announced`).
   `round.announce.button` n'y est pas (C40, `DummyView::announced`).
-- **Tour du fantôme** : pas de fenêtre ni de pause ; son résultat se lit dans sa section (`dummy.last_turn`) dès que le tour du
+- **Tour du fantôme** : pas de fenêtre ni de pause ; son résultat se lit dans sa section (cartes encadrées de la défausse, spec #21) dès que le tour du
   joueur suivant commence (C37, Q4). Animation : spec 079 ou 084 si Mathieu le veut.
 - **Fenêtre de choix de la tactique** (spec 060) : inchangée ; le fantôme tire après le joueur, donc rien à griser.
 - **Écran de nouvelle partie** : étape « Options » (`new_game.step_options`) dans la barre d'étapes, après Héros (spec 078, Q2 de

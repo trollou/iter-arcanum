@@ -3,6 +3,7 @@
 use super::bottom_panel::bottom_hint;
 use super::widgets::rich_text;
 use super::widgets::shortcut_button;
+use arcanum_i18n::Catalog;
 use eframe::egui::{self, Color32, Rect, Sense, Vec2};
 
 use super::board::standing_image_rect;
@@ -46,7 +47,12 @@ const EXTRA_RING: Color32 = Color32::from_rgb(0xE5, 0x39, 0x35);
 
 /// Spec #21 : le deck et la défausse du fantôme, deux barres alignées d'une case par carte ; les
 /// cases se superposent quand elles ne tiennent pas (L1). Rend la commande de la défausse cliquée.
-fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Option<Command> {
+fn dummy_piles(
+    ui: &mut egui::Ui,
+    deck: &DummyPile,
+    discard: &DummyPile,
+    catalog: &Catalog,
+) -> Option<Command> {
     let font = egui::TextStyle::Body.resolve(ui.style());
     let strong = ui.visuals().strong_text_color();
     let labels = [deck, discard].map(|pile| {
@@ -117,7 +123,7 @@ fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Opti
                 .filter(|&index| cell_rect(index).contains(pointer))
         });
         let response = match hovered.and_then(|index| pile.cells.get(index)) {
-            Some(cell) => response.on_hover_text(&cell.tooltip),
+            Some(cell) => response.on_hover_text(rich_text(ui.style(), &cell.tooltip, catalog)),
             None => response,
         };
         if pile.command.is_some() {
@@ -130,19 +136,15 @@ fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Opti
     clicked
 }
 
-/// Bandeaux du haut du panneau : progression des cités (spec 064, C28), dernier tour (spec 063),
-/// niveaux gagnés (spec 035), nouvelle manche et ordre du tour (spec 061, C39).
+/// Bandeaux du haut du panneau : dernier tour (spec 063), nouvelle manche et ordre du tour
+/// (spec 061, C39).
 fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
     let strong = [&screen.last_turn, &screen.last_turn_next]
         .into_iter()
-        .flatten()
-        .chain(&screen.level_gained);
+        .flatten();
     let plain = [&screen.new_round, &screen.round_order]
         .into_iter()
         .flatten();
-    if let Some(progress) = &screen.cities_progress {
-        ui.label(progress);
-    }
     for line in strong {
         ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
     }
@@ -586,11 +588,11 @@ impl IterArcanumApp {
                 }
             });
         });
-        if let Some(command) = dummy_piles(ui, &dummy.deck, &dummy.discard) {
+        if let Some(command) = dummy_piles(ui, &dummy.deck, &dummy.discard, &self.catalog) {
             clicked = Some(command);
         }
         self.dummy_crystals(ui, &dummy.crystals);
-        for line in dummy.skills.iter().chain([&dummy.last_turn]) {
+        if let Some(line) = &dummy.skills {
             ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
         }
         if let Some(announced) = &dummy.announced {

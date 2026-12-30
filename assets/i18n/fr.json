@@ -1520,8 +1520,6 @@
     "city_shields": "Boucliers dans la cité : Influence +{bonus}"
   },
   "level": {
-    "gained": "Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus",
-    "gained_even": "Niveau {level} : une compétence et une action avancée gagnées",
     "row": "Niveau {level} ({fame} Gloire) : {reward}",
     "track_title": "Progression du héros",
     "current": "(niveau actuel)",
@@ -2471,9 +2469,7 @@
     "crystals": "Cristaux",
     "crystal_count": "{color} : {count}",
     "tactic": "Tactique : {number} {name}",
-    "last_turn": "Dernier tour : {cards}",
-    "last_turn_extra": "Dernier tour : {cards} ; {color} : {count} de plus",
-    "last_turn_none": "Dernier tour : aucune carte",
+    "extra_cards": "{color} : {count} carte(s) de plus",
     "announced": "A annoncé la fin de la manche : c'est votre dernier tour.",
     "skills": "Compétences cachées : {count}"
   },

@@ -64,19 +64,6 @@ pub(super) fn last_turn_next(view: &PlayerView, catalog: &Catalog) -> Option<Str
     })
 }
 
-/// « Cités conquises : 1/2 », pour un scénario de conquête (spec 064, C28).
-pub(super) fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    view.conquest.map(|progress| {
-        catalog.format(
-            "scenario.cities_progress",
-            &[
-                ("conquered", &progress.conquered.to_string()),
-                ("total", &progress.cities.to_string()),
-            ],
-        )
-    })
-}
-
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
 pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
     conquest
