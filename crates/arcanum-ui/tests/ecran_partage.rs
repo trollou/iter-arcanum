@@ -10,13 +10,13 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use arcanum_audio::{AudioCommand, AudioDirector, Cue, Landscape, SoundSituation};
+use arcanum_core::RoundOrder;
 use arcanum_core::ScenarioId;
 use arcanum_core::{
     Action, CardPlay, DummyRule, Event, EventLog, GameConfig, GameEndReason, GameRunner, Hero, Hex,
     PlayerEvent, PlayerId, RngPositions, Scenario, SidewaysEffect, Tactic, TimeOfDay, new_game,
     view,
 };
-use arcanum_core::{LastTurn, RoundOrder};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::scores::{self, SCORES_FILE};
 use arcanum_ui::{
@@ -1052,7 +1052,7 @@ fn multiplayer_texts_never_mention_dummy() {
     let mut session = in_play();
     reveal(&mut session);
     let mut view = session.view();
-    view.last_turn = LastTurn::Next;
+    view.last_turn_to_come = true;
     let screen = screen_of(&view, &catalog);
     assert_eq!(
         screen.last_turn_next.as_deref(),
