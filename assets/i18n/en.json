@@ -2469,9 +2469,7 @@
     "crystals": "Crystals",
     "crystal_count": "{color}: {count}",
     "tactic": "Tactic: {number} {name}",
-    "last_turn": "Last turn: {cards}",
-    "last_turn_extra": "Last turn: {cards}; {color}: {count} more",
-    "last_turn_none": "Last turn: no card",
+    "extra_cards": "{color}: {count} more card(s)",
     "announced": "Announced the End of the Round: this is your last turn.",
     "skills": "Hidden Skills: {count}"
   },

@@ -205,7 +205,7 @@ avec Arythea.
 - **L6** — Les touches ne jouent pas quand un champ de saisie a le focus (règle générale, `docs/raccourcis.md`) : F11 et Ctrl+Q
   dans le champ de la graine ne font rien.
 - **L7** — Nom de scénario long ou fenêtre étroite : la barre ne passe pas à la ligne ; le nom du scénario se tronque avec
-  « … » avant les autres éléments (vérification à l'œil).
+  « … » avant les autres éléments, puis le message de sauvegarde (issue #464) (vérification à l'œil).
 
 ## Information cachée
 

@@ -113,7 +113,8 @@ impl IterArcanumApp {
             }
             if let Some(notice) = &bar.notice {
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    ui.label(notice);
+                    // Fenêtre étroite : il se tronque au lieu de recouvrir la Source (issue #464).
+                    ui.add(egui::Label::new(notice).truncate());
                 });
             }
         });

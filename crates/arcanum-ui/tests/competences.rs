@@ -2,8 +2,8 @@
 //! panneau du bas, fenêtre du choix de compétence et bandeau du niveau pair.
 
 use arcanum_core::{
-    Action, BasicAction, CardId, Effect, Event, GameConfig, GameState, Hero, Offer, Scenario,
-    Skill, Unit, UnitCard, apply, decide, legal_actions, new_game, view,
+    Action, CardId, Effect, Event, GameConfig, GameState, Hero, Offer, Scenario, Skill, Unit,
+    UnitCard, apply, decide, legal_actions, new_game, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{

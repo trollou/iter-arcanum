@@ -2469,9 +2469,7 @@
     "crystals": "Cristaux",
     "crystal_count": "{color} : {count}",
     "tactic": "Tactique : {number} {name}",
-    "last_turn": "Dernier tour : {cards}",
-    "last_turn_extra": "Dernier tour : {cards} ; {color} : {count} de plus",
-    "last_turn_none": "Dernier tour : aucune carte",
+    "extra_cards": "{color} : {count} carte(s) de plus",
     "announced": "A annoncé la fin de la manche : c'est votre dernier tour.",
     "skills": "Compétences cachées : {count}"
   },

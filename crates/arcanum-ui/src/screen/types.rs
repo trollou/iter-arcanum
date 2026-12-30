@@ -1451,8 +1451,6 @@ pub struct DummySection {
     pub crystals: DummyCrystals,
     /// « Compétences cachées : 3 », en solo seulement (spec #198, C6).
     pub skills: Option<String>,
-    /// « Dernier tour : Rage, Célérité, Marche ».
-    pub last_turn: String,
     /// « A annoncé la fin de la manche : c'est votre dernier tour. », en orange (C40).
     pub announced: Option<String>,
 }
@@ -1474,7 +1472,7 @@ pub struct PileCell {
     /// La couleur de la carte ; aucune pour un dos de carte (deck).
     pub color: Option<BasicColor>,
     pub mark: CellMark,
-    /// Le nom de la carte et l'aide de la barre.
+    /// Le nom de la carte, les cartes en plus si elle est du dernier tour, et l'aide de la barre.
     pub tooltip: String,
 }
 
