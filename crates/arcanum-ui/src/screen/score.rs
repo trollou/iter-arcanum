@@ -92,12 +92,6 @@ pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec
         .collect()
 }
 
-/// Ligne « Dernier tour », sous la ligne de la manche, pendant le dernier tour.
-pub(super) fn last_turn_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    ((view.last_turn == LastTurn::Current || view.on_last_turn) && view.game_end.is_none())
-        .then(|| catalog.text("scenario.last_turn"))
-}
-
 /// Message de fin du panneau latéral, d'après la raison de la fin de partie.
 pub(super) fn end_message(reason: GameEndReason, catalog: &Catalog) -> String {
     match reason {

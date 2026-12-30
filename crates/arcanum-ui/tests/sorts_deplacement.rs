@@ -568,8 +568,6 @@ fn extra_turn_kept_die_and_set_aside_shown() {
         screen.set_aside.as_deref(),
         Some("Écartées jusqu'à la fin de la manche : Distorsion spatiale")
     );
-    // Pas le bandeau d'une nouvelle manche : la Source relancée est celle de la fin du tour.
-    assert_eq!(screen.new_round, None);
     assert!(
         screen
             .source

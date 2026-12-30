@@ -54,7 +54,6 @@ pub fn dummy_section_at(
     shown.discard.truncate(shown.discard.len() - pending);
     shown.last_turn.truncate(shown.last_turn.len() - pending);
     let dummy = &shown;
-    let count = |key: &str, count: usize| catalog.format(key, &[("count", &count.to_string())]);
     Some(DummySection {
         portrait: HeroPortrait {
             image: hero_figure_image(dummy.hero),
@@ -69,8 +68,6 @@ pub fn dummy_section_at(
         deck: deck_pile(dummy, catalog),
         discard: discard_pile(dummy, catalog),
         crystals: dummy_crystals(dummy, catalog),
-        // Spec #198 (C6) : à plusieurs, le fantôme n'a pas de compétences.
-        skills: (!several(view)).then(|| count("dummy.skills", dummy.skill_count)),
         announced: dummy.announced.then(|| catalog.text("dummy.announced")),
     })
 }

@@ -142,19 +142,6 @@ fn dummy_piles(
     clicked
 }
 
-/// Bandeaux du haut du panneau : dernier tour (spec 063) et nouvelle manche.
-fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
-    let strong = [&screen.last_turn, &screen.last_turn_next]
-        .into_iter()
-        .flatten();
-    for line in strong {
-        ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
-    }
-    if let Some(line) = &screen.new_round {
-        ui.add(egui::Label::new(line).wrap());
-    }
-}
-
 /// Spec #313 (C21) : la largeur de la fenêtre du tour précédent, celle d'une zone de jeu large.
 const PREVIOUS_TURN_WIDTH: f32 = 420.0;
 
@@ -255,7 +242,10 @@ impl IterArcanumApp {
                 .clicked()
                 .then_some(button.command)
         };
-        banners(ui, screen);
+        // Specs 063 et 064 : l'annonce du dernier tour de la partie.
+        if let Some(line) = &screen.last_turn_next {
+            ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
+        }
         if let Some(message) = &screen.message {
             ui.strong(message);
         }
@@ -724,9 +714,6 @@ impl IterArcanumApp {
                     name_label(ui, &dummy.title, None);
                 });
                 spread(ui, |ui| {
-                    if let Some(skills) = &dummy.skills {
-                        ui.label(skills);
-                    }
                     if let Some(tactic) = &dummy.tactic {
                         left(ui, |ui| ui.add(egui::Label::new(tactic).truncate()));
                     }

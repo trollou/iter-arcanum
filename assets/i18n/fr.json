@@ -381,7 +381,6 @@
       "several_scoring": "Gloire et Hauts Faits, avec les titres.\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
-    "last_turn": "Dernier tour",
     "solo_conquest": {
       "name": "Conquête en solitaire",
       "tagline": "Le scénario solo de référence",
@@ -1195,8 +1194,7 @@
       "confirm": "Confirmer",
       "cancel": "Annuler",
       "button_short": "Finir la manche…"
-    },
-    "new": "Nouvelle manche : la Source a été relancée et votre deck remélangé."
+    }
   },
   "end_turn": {
     "button": "Finir le tour…",
@@ -2473,8 +2471,7 @@
     "crystal_count": "{color} : {count}",
     "tactic": "Tactique : {number} {name}",
     "extra_cards": "{color} : {count} carte(s) de plus",
-    "announced": "A annoncé la fin de la manche : c'est votre dernier tour.",
-    "skills": "Compétences cachées : {count}"
+    "announced": "A annoncé la fin de la manche : c'est votre dernier tour."
   },
   "tutorial": {
     "next": "Suivant",

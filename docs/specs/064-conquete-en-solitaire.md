@@ -287,7 +287,7 @@ Interface (arcanum-ui, modèle d'écran) :
   fantôme (`solo_conquest_dummy_is_required`) — Q3.
 - **C28** — Barre du haut, après le nom du scénario (issue #464 ; d'abord dans le panneau) : `scenario.cities_progress`
   (« Cités conquises : 1/2 »), nourrie par `PlayerView::conquest` (`bar_shows_cities_progress`).
-- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest` ; pendant le dernier tour, la ligne `scenario.last_turn`
+- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest` ; pendant le dernier tour, la ligne `scenario.last_turn` (retirée, issue #470)
   (`panel_announces_last_turn_after_conquest`).
 - **C30** — Fenêtre de fin de C16 : la raison `score.reason.all_cities_conquered`, la ligne `score.outcome.success`, les sept
   lignes de la spec 063, les cinq lignes de conquête, le total, `score.no_titles_solo` (`end_window_shows_conquest_score`).
@@ -373,7 +373,7 @@ Textes obtenus : `scenario.cities_progress` avec 1 et 2 donne « Cités conquise
   du fantôme s'il est choisi.
 - **Barre du haut** : « Cités conquises : 1/2 » après le nom du scénario (C28, `PlayerView::conquest` ; issue #464).
 - **Panneau latéral** : après la conquête de la seconde cité, le bandeau `scenario.last_turn_next_conquest`, puis la ligne
-  « Dernier tour » pendant le dernier tour (C29, `PlayerView::last_turn` et `PlayerView::scenario`). Fin de partie : message
+  « Dernier tour » (retirée, issue #470) pendant le dernier tour (C29, `PlayerView::last_turn` et `PlayerView::scenario`). Fin de partie : message
   `game.finished` et bouton « Score final », comme la spec 063.
 - **Fenêtre de fin** (spec 063, même cadre) : la raison, la ligne de mission en gras sous la raison, les sept lignes des Hauts
   Faits, les cinq lignes de conquête, le total en gras, `score.no_titles_solo` en petit (C30, C31, `PlayerView::final_score` et

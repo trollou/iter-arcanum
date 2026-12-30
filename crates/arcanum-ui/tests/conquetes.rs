@@ -417,8 +417,8 @@ fn conquest_progress_for_every_player() {
     }
 }
 
-// C30 — MKUE p. 19, *Scenario End* : après la dernière cité, le bandeau, puis « Dernier tour »
-// au dernier tour de la partie, pour chacun.
+// C30 — MKUE p. 19, *Scenario End* : après la dernière cité, le bandeau, jusqu'au dernier
+// tour de la partie, pour chacun.
 #[test]
 fn conquest_last_turn_banners() {
     let catalog = french();
@@ -430,7 +430,6 @@ fn conquest_last_turn_banners() {
             Some("Toutes les cités sont conquises : après ce tour, encore un dernier tour."),
             "{player:?}"
         );
-        assert_eq!(screen.last_turn, None);
     }
     // Sam joue son dernier tour, puis Léa, le conquérant, le sien : le dernier de la partie.
     let state = [SAM, LEA].into_iter().fold(state, |state, player| {
@@ -438,12 +437,7 @@ fn conquest_last_turn_banners() {
     });
     for player in [LEA, SAM] {
         let screen = screen_of(&state, player, &catalog);
-        assert_eq!(
-            screen.last_turn.as_deref(),
-            Some("Dernier tour"),
-            "{player:?}"
-        );
-        assert_eq!(screen.last_turn_next, None);
+        assert_eq!(screen.last_turn_next, None, "{player:?}");
     }
 }
 
@@ -514,10 +508,10 @@ fn shared_city_tooltip_speaks_to_the_viewer() {
     );
 }
 
-// Issue #223 — MKUE p. 18 : à plusieurs, pendant son propre dernier tour, un joueur lit
-// « Dernier tour », même si d'autres jouent encore après lui ; avant, le bandeau d'annonce.
+// Issue #223 — MKUE p. 18 : à plusieurs, un joueur ne lit plus l'annonce pendant son
+// propre dernier tour, même si d'autres jouent encore après lui.
 #[test]
-fn own_last_turn_reads_last_turn() {
+fn own_last_turn_hides_the_announcement() {
     let catalog = french();
     let state = apply(blitz_with(2), &Event::LastTurnAnnounced { player: LEA });
     // Léa vient d'annoncer : ce n'est pas encore son dernier tour.
@@ -532,10 +526,8 @@ fn own_last_turn_reads_last_turn() {
         },
     );
     let sam = screen_of(&state, SAM, &catalog);
-    assert_eq!(sam.last_turn.as_deref(), Some("Dernier tour"));
     assert_eq!(sam.last_turn_next, None);
     // Léa, qui attend, lit encore l'annonce.
     let lea = screen_of(&state, LEA, &catalog);
-    assert_eq!(lea.last_turn, None);
     assert!(lea.last_turn_next.is_some());
 }

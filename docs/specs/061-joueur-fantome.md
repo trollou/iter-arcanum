@@ -413,7 +413,7 @@ Nouvelles clés (fr / en) :
 | `dummy.last_turn_extra` (retirée, issue #464 : `dummy.extra_cards`, « {color} : {count} carte(s) de plus ») | Dernier tour : {cards} ; {color} : {count} de plus | Last turn: {cards}; {color}: {count} more |
 | `dummy.last_turn_none` (retirée, issue #464) | Dernier tour : aucune carte | Last turn: no card |
 | `dummy.announced` | A annoncé la fin de la manche : c'est votre dernier tour. | Announced the End of the Round: this is your last turn. |
-| `dummy.skills` | Compétences cachées : {count} | Hidden Skills: {count} |
+| `dummy.skills` (retirée, issue #470) | Compétences cachées : {count} | Hidden Skills: {count} |
 | `new_game.step_options` | Options | Options |
 | `new_game.options.dummy` | Joueur fantôme | Dummy player |
 | `new_game.options.dummy_help` | Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme : conseillé pour une toute première partie. | It sets the pace of the Round. Without it, you play at your own pace: recommended for a very first game. |
@@ -456,7 +456,7 @@ fantôme : Goldyx » (en : « First Reconnaissance · Tovak · Dummy player: Gol
 
 - **Section « Joueur fantôme »** dans le panneau de droite, sous celle du joueur : portrait du héros du fantôme (illustration de
   la spec 065, en petit), `dummy.title`, `dummy.tactic`, `dummy.deck` en évidence (c'est ce que le joueur surveille, *Note 1*),
-  `dummy.discard` cliquable, les cristaux (icônes de l'inventaire à la suite, retour de Mathieu du 2026-11-19), `dummy.skills`, `dummy.announced` (C37, C38,
+  `dummy.discard` cliquable, les cristaux (icônes de l'inventaire à la suite, retour de Mathieu du 2026-11-19), `dummy.announced` (C37, C38,
   `PlayerView::dummy`). Placement, taille du portrait : vérification à l'œil.
 - **Fenêtre de défausse du fantôme** : la fenêtre de défausse de la spec 073, titre `dummy.discard_title`, cartes lisibles comme
   celles du joueur (C38, `DummyView::discard`).

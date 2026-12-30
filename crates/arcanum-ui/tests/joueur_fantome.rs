@@ -151,7 +151,7 @@ fn dummy_played_first() -> Vec<Event> {
 // --- Section du panneau ---
 
 // Spec 061, C37 (C31) — MKUE p. 15, *Note 1* : la section montre le héros, la tactique, le deck en
-// évidence, la défausse, les cristaux, les compétences cachées et le dernier tour.
+// évidence, la défausse, les cristaux et le dernier tour.
 #[test]
 fn dummy_panel_lines() {
     let catalog = french();
@@ -182,7 +182,6 @@ fn dummy_panel_lines() {
         section.crystals.tooltip,
         "<blue>bleu</blue> : 1, <green>vert</green> : 2"
     );
-    assert_eq!(section.skills.as_deref(), Some("Compétences cachées : 2"));
     assert_eq!(section.announced, None);
 }
 

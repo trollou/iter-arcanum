@@ -337,31 +337,6 @@ fn mandatory_announce_needs_no_confirmation() {
     );
 }
 
-// Spec 023 C24
-#[test]
-fn panel_announces_new_round() {
-    let catalog = french();
-    let state = exhausted_with(0);
-    assert_eq!(screen_of(&state, &catalog).new_round, None);
-
-    let state = announce(&state);
-    assert_eq!(
-        screen_of(&state, &catalog).new_round.as_deref(),
-        Some("Nouvelle manche : la Source a été relancée et votre deck remélangé.")
-    );
-
-    // Dès qu'une carte est jouée, la ligne disparaît.
-    let card: CardId = state.hand(SOLO)[0];
-    let played = act(
-        &state,
-        &Action::PlayCard {
-            card,
-            play: arcanum_core::CardPlay::Sideways(arcanum_core::SidewaysEffect::Influence),
-        },
-    );
-    assert_eq!(screen_of(&played, &catalog).new_round, None);
-}
-
 // Spec 023 C25
 #[test]
 fn board_is_veiled_at_night() {

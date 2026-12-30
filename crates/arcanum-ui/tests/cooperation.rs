@@ -224,8 +224,7 @@ fn screen_of(
     )
 }
 
-// C36 — MKUE p. 4, 3.c ; spec #192, #21 : l'encart du fantôme à sa place dans l'ordre du tour ;
-// à plusieurs, pas de ligne de compétences cachées (C6).
+// C36 — MKUE p. 4, 3.c ; spec #192, #21 : l'encart du fantôme à sa place dans l'ordre du tour.
 #[test]
 fn dummy_panel_in_turn_order() {
     let catalog = french();
@@ -258,8 +257,6 @@ fn dummy_panel_in_turn_order() {
             section.cards[2].tactic.as_deref(),
             Some("Tactique : 4 Planification")
         );
-        let dummy = screen.dummy.expect("section du fantôme");
-        assert_eq!(dummy.skills, None, "{player:?}");
     }
 }
 

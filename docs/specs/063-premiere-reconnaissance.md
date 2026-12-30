@@ -217,8 +217,8 @@ Interface (arcanum-ui, modèle d'écran) :
 
 - **C23** — Configuration par défaut : Première reconnaissance, Arythea ; le panneau affiche le nom du scénario
   (`default_config_is_first_reconnaissance`).
-- **C24** — Après C7, le bandeau `scenario.last_turn_next` ; pendant le dernier tour, la ligne `scenario.last_turn` sous la ligne de
-  la manche (`panel_announces_last_turn`).
+- **C24** — Après C7, le bandeau `scenario.last_turn_next` ; pendant le dernier tour, plus rien : la ligne `scenario.last_turn`
+  est retirée (issue #470, Mathieu, 2026-12-30) (`panel_announces_last_turn`).
 - **C25** — Partie terminée avec un score : la fenêtre de fin montre la raison, les sept lignes de l'exemple et le total ; « Voir le
   plateau » la ferme, le bouton « Score final » du panneau la rouvre (`end_window_shows_final_score`).
 - **C26** — Bac à sable terminé : le message « Partie terminée : la dernière manche est jouée. » comme avant, sans fenêtre de score
@@ -252,7 +252,7 @@ rien ne se pioche. Il ne révèle que des nombres (Blessures, cristaux), jamais 
 |---|---|---|---|
 | `scenario.first_reconnaissance.name` | — | Première reconnaissance | First Reconnaissance |
 | `scenario.last_turn_next` | — | Cité révélée : après ce tour, encore un dernier tour. | City revealed: one last turn after this one. |
-| `scenario.last_turn` | — | Dernier tour | Last turn |
+| `scenario.last_turn` (retirée, issue #470) | — | Dernier tour | Last turn |
 | `score.title` | — | Fin de partie | Game over |
 | `score.reason.city_revealed` | — | Une cité a été révélée et le dernier tour est joué. | A city has been revealed and the last turn is played. |
 | `score.reason.last_round` | — | La dernière manche est jouée. | The last round has been played. |
@@ -271,7 +271,7 @@ rien ne se pioche. Il ne révèle que des nombres (Blessures, cristaux), jamais 
 ## Interface
 
 - **Panneau latéral** : le nom du scénario en tête (nouveau : il n'apparaissait que dans la fenêtre de chargement) ; pendant le reste du tour qui révèle la cité, le bandeau
-  `scenario.last_turn_next` ; pendant le dernier tour, la ligne `scenario.last_turn` sous « Manche 2/4 · Nuit (tour 3) ».
+  `scenario.last_turn_next` ; pendant le dernier tour, la ligne `scenario.last_turn` sous « Manche 2/4 · Nuit (tour 3) » (retirée, issue #470).
 - **Fenêtre de fin** (partie terminée avec un décompte) : centrée sur le plateau, titre `score.title`, la raison, les sept lignes, le
   total en gras, `score.no_titles` en petit, et le bouton « Voir le plateau ». Fermée, le panneau garde le message de fin et un bouton
   « Score final » pour la rouvrir. Pas encore de « Nouvelle partie » (spec 065) : on quitte ou on charge une sauvegarde.
@@ -324,7 +324,7 @@ fenêtre de fin, la fermer, la rouvrir.
 
 - Le dernier tour est un état à trois valeurs (`LastTurn` : non annoncé, au tour suivant, en cours) : `LastTurnAnnounced` le passe
   à « au tour suivant », le `TurnStarted` qui suit à « en cours ». C'est ce qui distingue le bandeau `scenario.last_turn_next` de la
-  ligne `scenario.last_turn`.
+  ligne `scenario.last_turn` (retirée, issue #470).
 - `GameEnded` ferme aussi le tour pour le retour en arrière (comme `TurnEnded`) : la partie terminée se sauvegarde
   automatiquement, et Ctrl+Z dit « rien depuis le début du tour ».
 - Le score est `final_score(state, joueur)` (`FinalScore` : gloire, cristaux, Blessures ; points par `Achievement`), donné par la
