@@ -437,8 +437,8 @@ fn play_area_names_the_mana_paid() {
     assert_eq!(
         lines(&state),
         [
-            "Marche (renforcée, dé <green>vert</green>) : Mouvement 4",
-            "Endurance (renforcée, cristal <blue>bleu</blue>) : Mouvement 4"
+            "Marche (renforcée avec \u{FFFC}) : Mouvement 4",
+            "Endurance (renforcée avec \u{FFFC}) : Mouvement 4"
         ]
     );
     let gold = play(
@@ -450,7 +450,7 @@ fn play_area_names_the_mana_paid() {
     );
     assert_eq!(
         lines(&gold),
-        ["Promesse (renforcée, dé <gold>or</gold>) : Influence 4"]
+        ["Promesse (renforcée avec \u{FFFC}) : Influence 4"]
     );
 }
 

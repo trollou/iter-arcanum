@@ -418,7 +418,11 @@ pub(super) fn played_line(
                 // Spec #473 : l'icône du mana posé (`PlayedLine::mana`) prend la place du repère.
                 ManaPayment::Die(_) | ManaPayment::Crystal | ManaPayment::Token => catalog.format(
                     "play_area.line_strong",
-                    &[("card", &card), ("effect", &effect)],
+                    &[
+                        ("card", &card),
+                        ("mana", super::MANA_MARK),
+                        ("effect", &effect),
+                    ],
                 ),
                 // Spec 055 : le mana illimité ; spec 058 : Invocation et Polarisation, dont la
                 // compétence est dans « Ce tour » ; spec 060 : le dé volé, montré sur la tactique :

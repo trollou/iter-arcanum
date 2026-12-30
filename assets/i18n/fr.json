@@ -1116,7 +1116,7 @@
     "line_from_offer": "{card} (depuis l'offre) : {effect}",
     "line_sideways": "{card} : {effect} (de côté)",
     "line_discarding": "{card} : {effect}, {discarded} défaussée",
-    "line_strong": "{card} (renforcée avec [[mana]]) : {effect}",
+    "line_strong": "{card} (renforcée avec {mana}) : {effect}",
     "line_boosted": "{card} (renforcée gratuitement) : {effect}",
     "tokens": "Jetons :",
     "token_tooltip": "Jeton de mana {color} : à utiliser ce tour, rendu à la réserve à la fin du tour.",

@@ -12,7 +12,7 @@ use super::widgets::{card_color, mana_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
-    CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, crystal_image,
+    CardFlight, GameScreen, Icon, MANA_MARK, PaidMana, PlayedLine, card_flight, crystal_image,
     flight_progress, token_image,
 };
 
@@ -21,8 +21,6 @@ const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
 /// Le second liseré d'une carte renforcée.
 const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
 const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
-/// Le repère que remplace l'icône du mana posé (`play_area.line_strong`).
-const MANA_MARK: &str = "[[mana]]";
 /// L'icône « jouée de côté », au centre de la miniature (Q1).
 const SIDEWAYS_ICON: f32 = 22.0;
 
@@ -150,7 +148,7 @@ impl IterArcanumApp {
     }
 }
 
-/// Le texte de la ligne ; à la place du repère `[[mana]]`, l'icône du mana posé (spec #473).
+/// Le texte de la ligne ; à la place du repère `MANA_MARK`, l'icône du mana posé (spec #473).
 fn line_text(ui: &mut egui::Ui, line: &PlayedLine, catalog: &arcanum_i18n::Catalog) {
     let Some((before, after)) = line.text.split_once(MANA_MARK) else {
         let text = rich_text(ui.style(), &line.text, catalog);

@@ -432,7 +432,7 @@ fn mana_choice_lists_tokens() {
     let after = play(&state, token);
     assert_eq!(
         screen_of(&after, &catalog).play_area[0].text,
-        "Endurance (renforcée, jeton <blue>bleu</blue>) : Mouvement 4"
+        "Endurance (renforcée avec \u{FFFC}) : Mouvement 4"
     );
 }
 
@@ -936,7 +936,7 @@ fn concentration_mode_lists_targets() {
             .map(|line| line.text.as_str())
             .collect::<Vec<_>>(),
         [
-            "Concentration (renforcée, dé <green>vert</green>) : Effet renforcé d'une autre carte, gratuit, +2",
+            "Concentration (renforcée avec \u{FFFC}) : Effet renforcé d'une autre carte, gratuit, +2",
             "Marche (renforcée gratuitement) : Mouvement 6"
         ]
     );

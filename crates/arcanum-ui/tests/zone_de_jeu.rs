@@ -173,10 +173,7 @@ fn strong_with_die_puts_die_on_card() {
     let line = &lines(&state)[0];
     assert_eq!(line.mana, [(PaidMana::Die, basic(Green))]);
     assert!(line.strong);
-    assert_eq!(
-        line.text,
-        "Marche (renforcée, dé <green>vert</green>) : Mouvement 4"
-    );
+    assert_eq!(line.text, "Marche (renforcée avec \u{FFFC}) : Mouvement 4");
 }
 
 // Spec #98 C3 — MKUE p. 5, 1.b : le dé or garde sa face.

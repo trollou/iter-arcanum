@@ -873,6 +873,10 @@ pub struct Clock {
     pub tooltip: String,
 }
 
+/// Dans `PlayedLine::text`, la place de l'icône du mana posé (spec #473) : le caractère Unicode
+/// « objet de remplacement ».
+pub const MANA_MARK: &str = "\u{FFFC}";
+
 /// Une carte de la zone de jeu : sa ligne de texte (spec 073) et sa miniature (spec #98).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlayedLine {
