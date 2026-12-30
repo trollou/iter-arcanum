@@ -615,7 +615,7 @@ pub(super) fn spell_effects(
                     (None, true) => None,
                     (None, false) => Some(ManaColor::Basic(definition.color)),
                 };
-                let mut tooltip = super::text::effect_tooltip(
+                let tooltip = super::text::effect_tooltip(
                     card,
                     strong,
                     &face,
@@ -624,6 +624,7 @@ pub(super) fn spell_effects(
                     catalog,
                 );
                 let mut command = None;
+                let mut greyed = None;
                 if let (Some(view), Some(legal_actions)) = (view, legal_actions) {
                     let choice = CastChoice {
                         card,
@@ -634,7 +635,7 @@ pub(super) fn spell_effects(
                     command = cast_command(view, legal_actions, choice, catalog);
                     // MKUE p. 5, 2.a : pas de mana noir de jour.
                     let by_day = view.combat_time_of_day == TimeOfDay::Day;
-                    let reason = if command.is_some() {
+                    greyed = if command.is_some() {
                         None
                     } else if strong && by_day {
                         Some(catalog.text("spell.strong_needs_black"))
@@ -656,9 +657,6 @@ pub(super) fn spell_effects(
                     } else {
                         None
                     };
-                    if let Some(reason) = reason {
-                        tooltip = format!("{tooltip}\n{reason}");
-                    }
                 }
                 let halved = view.and_then(|view| halved(points, view, catalog));
                 // Spec #206 (C59) : la Blessure que coûterait le mana.
@@ -674,10 +672,17 @@ pub(super) fn spell_effects(
                     command,
                     tooltip,
                 };
-                if card.card() == DeedCard::Spell(Spell::MindRead) && interactions {
-                    return with_star(button, mind_read_lines(strong, catalog), catalog);
+                let mut button = if card.card() == DeedCard::Spell(Spell::MindRead) && interactions
+                {
+                    with_star(button, mind_read_lines(strong, catalog), catalog)
+                } else {
+                    super::effects::starred(button, card, strong, option, catalog)
+                };
+                // Spec 073 : la raison du grisé après les lignes d'étoile.
+                if let Some(reason) = greyed {
+                    button.tooltip = format!("{}\n{reason}", button.tooltip);
                 }
-                super::effects::starred(button, card, strong, option, catalog)
+                button
             })
             .collect()
     };
