@@ -1,6 +1,6 @@
 # #472 — Refonte du tutoriel
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-30)
 - Issue : #472 (milestone v0.7.0)
 - Dépend de : spec #156 (tutoriel guidé), spec #157 (explications à la première occurrence), spec 061 et #21 (joueur fantôme),
   spec #277 (combat contre les ennemis)
@@ -278,11 +278,5 @@ Aucune.
 - **D3** (Mathieu, 2026-12-30) — `s1_5` surligne aussi le mouvement du héros ; `rep` cite la cité parmi les assauts qui baissent la
   réputation (MKUE p. 13) ; `s2_1` dit que la carte passera de « Disponible » à « Épuisée ».
 - **D4** (Mathieu, 2026-12-30) — La note « Écran de combat étape 22 » de l'issue est une erreur de copier-coller : rien à faire.
-
-## Avant de demander la validation
-
-- [x] Après la dernière décision, tous les cas, limites et invariants relus ; ceux qu'elle contredit sont corrigés et cités (issue #319).
-- [x] Chaque cas part d'une situation qui peut arriver en jeu, montrée par une règle, une spec, un test ou le code.
-- [x] Chaque point d'Interface a son cas, son champ de vue et ses clés.
-- [x] Chaque libellé, exemple et « comme aujourd'hui » vérifié dans les fichiers de `main`.
-- [x] Tests existants modifiés et interactions recherchés dans le code, pas de mémoire.
+- **D5** (Mathieu, 2026-12-30) — Spec validée, avec la police `Ubuntu-Bold.ttf` et la reprise d'une sauvegarde de l'ancien tutoriel en
+  partie libre (C20).
