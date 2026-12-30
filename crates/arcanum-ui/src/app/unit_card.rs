@@ -161,8 +161,17 @@ fn chip_face(ui: &mut egui::Ui, chip: &UnitChip, icons: &CardIcons, catalog: &Ca
         }
         UnitChip::AnyTokens(count) => {
             for _ in 0..*count {
-                if let Some(texture) = icons.get(TOKEN_EMPTY_IMAGE) {
-                    image(ui, texture);
+                match icons.get(TOKEN_EMPTY_IMAGE) {
+                    Some(texture) => {
+                        image(ui, texture);
+                    }
+                    None => {
+                        let size = icon_size(ui);
+                        let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+                        let stroke = Stroke::new(1.0, SWATCH_STROKE);
+                        ui.painter()
+                            .circle_stroke(rect.center(), size * 0.4, stroke);
+                    }
                 }
             }
         }

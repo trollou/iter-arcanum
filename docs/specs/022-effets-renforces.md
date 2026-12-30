@@ -318,7 +318,7 @@ En anglais, l'ordre des mots diffère (« {color} die ») : les paramètres le p
   option jouable, avec une pastille de la couleur de la carte. Grisé avec une info-bulle quand on ne peut pas payer (C23).
 - **Choix du mana** : bandeau et boutons, comme le choix de la carte à défausser (spec 013) ; la carte en cours n'est plus listée dans
   la main ; pas de menu de côté pendant le choix.
-- **Source** : le dé pris passe après « pris : », cerclé, entre les dés utilisables et les épuisés, pour qu'on le repère (il reste à
+- **Source** : le dé pris passe, pâli et coché (spec [#473](issue-473-jetons-ronds.md), D6), entre les dés utilisables et les épuisés, pour qu'on le repère (il reste à
   sa place dans le moteur).
 - **Zone de jeu** : la ligne de la carte nomme le mana payé (C29).
 - Pas de clic sur un dé ni sur un cristal : on part toujours de la carte (Q3).

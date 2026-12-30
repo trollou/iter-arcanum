@@ -42,7 +42,8 @@ Aucune donnée nouvelle dans la partie. Côté écran :
 - **C2** — Étant donné Concentration en main, ses trois boutons de base ont pour visage un jeton bleu, blanc et rouge
   (`EffectFace::Token`), au texte de repli inchangé, « Jeton bleu » (`concentration_faces_are_tokens`).
 - **C3** — Étant donné Cristallisation en main, ses boutons gardent un visage de cristal (`EffectFace::Crystal`) ; de même le
-  cristal pris par Source gelée (tests actuels de `panneaux.rs`).
+  cristal pris par Source gelée (`paid_option_in_basic_block` de `panneaux.rs`,
+  `end_turn_explains_the_frozen_crystal` de `competition.rs`).
 - **C4** — La fiche des Illusionnistes montre un cristal blanc ; celle des Herboristes, dont la troisième capacité donne un jeton
   vert, un jeton vert (`unit_face_tells_tokens_from_crystals`).
 - **C5** — Une carte renforcée par un dé, un cristal ou un jeton a une seule forme de ligne : « Marche (renforcée avec ▢) :
@@ -112,7 +113,7 @@ cristal ; Marche par le dé), `sorts-cibles` (jetons noirs, sorts, dé noir), `d
 
 ## Docs à mettre à jour à l'implémentation
 
-Spec 022 (C29, dés pris), spec #10 (C1, libellé `source.taken`), spec 071 (C1, C7), spec 073 (tableau des boutons), spec #11 (pastilles), spec #98 (Q3), `docs/glossaire.md` (Mana posé),
+Spec 022 (C29, dés pris), spec #10 (C1, libellé `source.taken`), spec 071 (C1, C7), spec 073 (tableau des boutons), spec #11 (pastilles), spec #32 (en-tête des cartes), spec #98 (Q3), `docs/glossaire.md` (Mana posé),
 `docs/architecture.md` (`icons.rs`).
 
 ## Hors périmètre

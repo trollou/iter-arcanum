@@ -76,7 +76,7 @@ pub(super) fn source_width(ui: &egui::Ui, source: &SourceLine, catalog: &Catalog
         + keep
 }
 
-/// Largeur de la pastille d'un dé et de l'écart qui la sépare de son nom.
+/// Largeur de l'icône d'un dé et de l'écart qui la sépare de son nom.
 const DIE_SWATCH: f32 = DIE_SIZE + 3.0;
 /// Côté de l'icône d'un dé.
 const DIE_SIZE: f32 = 17.0;
@@ -93,7 +93,7 @@ fn text_width(ui: &egui::Ui, text: &str, style: egui::TextStyle) -> f32 {
         .x
 }
 
-/// Largeur d'un dé de la Source : pastille et nom, dans un bouton s'il est cliquable.
+/// Largeur d'un dé de la Source : icône et nom, dans un bouton s'il est cliquable.
 fn die_width(ui: &egui::Ui, die: &SourceDie, catalog: &Catalog) -> f32 {
     let name = crate::plain_text(&die.name, catalog);
     match die.pick {
@@ -109,7 +109,7 @@ fn die_width(ui: &egui::Ui, die: &SourceDie, catalog: &Catalog) -> f32 {
 /// Un dé : son icône et son nom, avec son info-bulle ; un bouton quand on peut le
 /// choisir (spec 025).
 ///
-/// Le nom reste sans couleur, la pastille la porte ; l'infobulle colore ses mots de couleur
+/// Le nom reste sans couleur, l'icône la porte ; l'infobulle colore ses mots de couleur
 /// (issue #106).
 fn source_die(
     ui: &mut egui::Ui,

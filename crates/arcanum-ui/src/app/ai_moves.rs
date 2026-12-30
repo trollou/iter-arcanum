@@ -6,10 +6,13 @@
 use arcanum_core::{BasicColor, ManaColor, Skill};
 use eframe::egui::{self, Color32, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
-use super::IterArcanumApp;
 use super::bottom_panel::card_content_size;
 use super::icons::paint_mana;
-use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen, PaidMana};
+use super::{IterArcanumApp, full_uv};
+use crate::{
+    AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen, ImagePaint, PaidMana,
+    crystal_image,
+};
 
 /// Le liseré d'une unité activée ou d'une compétence utilisée, et celui d'une unité blessée.
 const PULSE_COLOR: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4C);
@@ -221,8 +224,18 @@ impl IterArcanumApp {
             }
             Flying::Crystal(color) => {
                 let place = Rect::from_center_size(rect.center(), Vec2::splat(rect.height() * 0.8));
-                let color = ManaColor::Basic(color);
-                paint_mana(painter, place, PaidMana::Crystal, color, 255);
+                // À sa taille : la texture de `paint_mana`, faite pour le texte, serait floue ici.
+                let scale = ctx.pixels_per_point();
+                let image = crystal_image(color);
+                match self.paint_in(ctx, image, Color32::TRANSPARENT, place, scale) {
+                    ImagePaint::Texture(texture) => {
+                        painter.image(texture, place, full_uv(), Color32::WHITE);
+                    }
+                    ImagePaint::Fallback(_) | ImagePaint::Pending(_) => {
+                        let color = ManaColor::Basic(color);
+                        paint_mana(painter, place, PaidMana::Crystal, color, 255);
+                    }
+                }
             }
         }
     }

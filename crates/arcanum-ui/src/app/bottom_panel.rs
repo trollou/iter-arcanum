@@ -543,7 +543,7 @@ impl IterArcanumApp {
                     0.0
                 };
                 // Une Blessure ne se joue pas : grisée (spec 031).
-                let name = card_name(&card.name, card.color);
+                let name = card_name(&card.name, card.color, card.card.card().is_wound());
                 ui.scope(|ui| {
                     ui.set_max_width((ui.available_width() - reserved).max(0.0));
                     ui.add(
@@ -1214,7 +1214,7 @@ impl IterArcanumApp {
 }
 
 /// Le titre du bloc renforcé (spec #11, C7). Un sort : un trait, puis ses pastilles et son nom
-/// renforcé en gras. Une action : « —— pastille Renforcé —— » centré ; un artefact, « —— si
+/// renforcé en gras. Une action : « —— jeton Renforcé —— » centré ; un artefact, « —— si
 /// détruit —— », sans pastille. Partagé par la main et les fenêtres (spec #32).
 pub(super) fn strong_separator(
     ui: &mut egui::Ui,
@@ -1324,11 +1324,13 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
 /// Le nom d'un artefact, sans couleur : plus sombre que le blanc d'une carte blanche (spec #473).
 const COLORLESS_NAME: Color32 = Color32::from_rgb(0xB4, 0xB8, 0xC0);
 
-/// Le nom d'une carte dans sa couleur, sans pastille devant (spec #473).
-pub(super) fn card_name(name: &str, color: Option<BasicColor>) -> egui::RichText {
+/// Le nom d'une carte dans sa couleur, sans pastille devant (spec #473). Celui d'une Blessure reste
+/// sans couleur : posée ici, elle l'emporterait sur `weak`, qui la grise dans la main (spec 031).
+pub(super) fn card_name(name: &str, color: Option<BasicColor>, wound: bool) -> egui::RichText {
     let name = egui::RichText::new(name);
     match color {
         Some(color) => name.color(super::widgets::mana_text_color(ManaColor::Basic(color))),
+        None if wound => name,
         None => name.color(COLORLESS_NAME),
     }
 }

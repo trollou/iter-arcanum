@@ -3,7 +3,7 @@
 
 use eframe::egui::{self, Align, Layout, vec2};
 
-use arcanum_core::ManaColor;
+use arcanum_core::{DeedCard, ManaColor};
 use arcanum_i18n::Catalog;
 
 use super::Thumbnails;
@@ -160,7 +160,7 @@ fn rows<T>(
     clicked
 }
 
-/// Une carte : en-tête (pastille, nom, marque, et à droite le bouton, L4), bande, texte de base,
+/// Une carte : en-tête (nom dans sa couleur, marque, et à droite le bouton, L4), bande, texte de base,
 /// séparation de la main et texte renforcé, boutons « Utiliser ». Rend la hauteur naturelle de son
 /// contenu ; la carte est allongée jusqu'à `height`.
 fn window_card(
@@ -207,7 +207,9 @@ fn window_card(
                                 ui.weak(&unit.level);
                             }
                             None => {
-                                let name = card_name(&card.name, card.color).strong();
+                                let wound =
+                                    card.illustration == crate::card_illustration(DeedCard::Wound);
+                                let name = card_name(&card.name, card.color, wound).strong();
                                 ui.add(egui::Label::new(name).truncate());
                             }
                         }
