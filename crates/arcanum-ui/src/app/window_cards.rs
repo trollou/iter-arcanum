@@ -7,7 +7,7 @@ use arcanum_core::ManaColor;
 use arcanum_i18n::Catalog;
 
 use super::Thumbnails;
-use super::bottom_panel::{art_band, card_content_size, card_frame, mana_swatch, strong_separator};
+use super::bottom_panel::{art_band, card_content_size, card_dot, card_frame, strong_separator};
 use super::icons::{CardIcons, marked_label};
 use super::unit_card::{unit_body, unit_name, value_in_card};
 use super::widgets::shortcut_button;
@@ -194,7 +194,7 @@ fn window_card(
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                         if let Some(color) = card.color {
-                            mana_swatch(ui, ManaColor::Basic(color));
+                            card_dot(ui, color);
                         }
                         // Tronqué, le nom entier s'affiche au survol (L4).
                         match &card.unit {

@@ -21,6 +21,8 @@ const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
 /// Le second liseré d'une carte renforcée.
 const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
 const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
+/// Le repère que remplace l'icône du mana posé (`play_area.line_strong`).
+const MANA_MARK: &str = "[[mana]]";
 /// L'icône « jouée de côté », au centre de la miniature (Q1).
 const SIDEWAYS_ICON: f32 = 22.0;
 
@@ -133,8 +135,7 @@ impl IterArcanumApp {
                 }
                 ui.vertical(|ui| {
                     ui.add_space(4.0);
-                    let text = rich_text(ui.style(), &line.text, &self.catalog);
-                    ui.add(egui::Label::new(text).wrap());
+                    line_text(ui, line, &self.catalog);
                 });
             })
             .response;
@@ -147,6 +148,27 @@ impl IterArcanumApp {
         hover.on_hover_ui(|ui| lone_card(ui, &line.card_view, thumbnails, catalog));
         art
     }
+}
+
+/// Le texte de la ligne ; à la place du repère `[[mana]]`, l'icône du mana posé (spec #473).
+fn line_text(ui: &mut egui::Ui, line: &PlayedLine, catalog: &arcanum_i18n::Catalog) {
+    let Some((before, after)) = line.text.split_once(MANA_MARK) else {
+        let text = rich_text(ui.style(), &line.text, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let text = rich_text(ui.style(), before, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        let size = ui.text_style_height(&egui::TextStyle::Body);
+        for &(kind, color) in &line.mana {
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+            paint_mana(ui.painter(), rect.center(), size * 0.8, kind, color, false);
+        }
+        let text = rich_text(ui.style(), after, catalog);
+        ui.add(egui::Label::new(text).wrap());
+    });
 }
 
 /// La miniature : l'illustration, le liseré de la couleur de la carte, le liseré doré du
@@ -204,13 +226,20 @@ fn paint_thumbnail(
     for (index, &(kind, color)) in line.mana.iter().rev().enumerate() {
         let offset = index as f32 * (size + 2.0);
         let center = rect.right_bottom() - vec2(size * 0.5 + 3.0 + offset, size * 0.5 + 3.0);
-        paint_mana(painter, center, size, kind, color);
+        paint_mana(painter, center, size, kind, color, true);
     }
 }
 
 /// Un mana posé : carré pour un dé, l'image du cristal ou du jeton (spec #473) ; sans fichier, un
 /// losange ou un rond cerclé.
-fn paint_mana(painter: &egui::Painter, center: Pos2, size: f32, kind: PaidMana, color: ManaColor) {
+fn paint_mana(
+    painter: &egui::Painter,
+    center: Pos2,
+    size: f32,
+    kind: PaidMana,
+    color: ManaColor,
+    backed: bool,
+) {
     let fill = mana_color(color);
     let stroke = Stroke::new(1.5, PIP_STROKE);
     // Spec #473 : le cristal et le jeton, dessinés comme dans l'inventaire et la zone de jeu.
@@ -221,7 +250,9 @@ fn paint_mana(painter: &egui::Painter, center: Pos2, size: f32, kind: PaidMana, 
     };
     if let Some(texture) = image.and_then(|image| CardIcons::read(painter.ctx()).get(image)) {
         let place = Rect::from_center_size(center, Vec2::splat(size * 1.25));
-        painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
+        if backed {
+            painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
+        }
         let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
         painter.image(texture, place, uv, Color32::WHITE);
         return;

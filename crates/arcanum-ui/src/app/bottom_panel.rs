@@ -20,7 +20,7 @@ use crate::{
     card_height, crystal_image, fan_layout, hover_text, row_width, token_image,
 };
 use crate::{CardInfo, Icon};
-use arcanum_core::ManaColor;
+use arcanum_core::{BasicColor, ManaColor};
 
 /// Côté d'un jeton à cliquer : les six tiennent sur une carte.
 const TOKEN_BUTTON: f32 = 26.0;
@@ -537,7 +537,7 @@ impl IterArcanumApp {
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
                 if let Some(color) = card.color {
-                    mana_swatch(ui, ManaColor::Basic(color));
+                    card_dot(ui, color);
                 }
                 // Spec #11 : le « i » juste après le nom, qui se tronque avant lui (L1) ; posé à
                 // droite, il serait caché par la carte voisine qui chevauche.
@@ -1239,7 +1239,7 @@ pub(super) fn strong_separator(
     let row = ui.available_width();
     let spacing = ui.spacing().item_spacing.x;
     let label = text_width(ui, heading, egui::TextStyle::Body);
-    let swatches = colors.len() as f32 * (icon_size(ui) * 0.6 + spacing);
+    let swatches = colors.len() as f32 * (swatch_size(ui) + spacing);
     let side = ((row - label - swatches) / 2.0 - spacing).max(4.0);
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
     let line = |ui: &mut egui::Ui, width: f32| {
@@ -1311,30 +1311,40 @@ fn effect_button_width(
     let swatch = if button.color.is_some() {
         let second = button
             .second_color
-            .map_or(0.0, |_| icon_size(ui) * 0.6 + EFFECT_GAP);
-        icon_size(ui) * 0.6 + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP + second
+            .map_or(0.0, |_| swatch_size(ui) + EFFECT_GAP);
+        swatch_size(ui) + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP + second
     } else {
         0.0
     };
     swatch + face + 2.0 * EFFECT_PADDING + condition
 }
 
-/// Pastille d'une couleur de mana : celle d'une carte, du bloc renforcé, d'un bouton d'effet.
+/// Un mana à payer : le jeton de sa couleur (spec #473), pour le bloc renforcé et les options.
 pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
-    let size = icon_size(ui) * 0.6;
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    ui.painter().circle(
-        rect.center(),
-        size / 2.0,
-        mana_color(color),
-        Stroke::new(1.0, SWATCH_STROKE),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(swatch_size(ui)), Sense::hover());
+    paint_token(ui, rect, color, true);
 }
 
-/// Un jeton de mana rond, à la taille d'une icône (spec #473).
-pub(super) fn token_swatch(ui: &mut egui::Ui, color: ManaColor) {
+/// Pastille unie de la couleur d'une carte, devant son nom : ni un jeton ni un cristal.
+pub(super) fn card_dot(ui: &mut egui::Ui, color: BasicColor) {
+    let size = icon_size(ui) * 0.6;
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+    let stroke = Stroke::new(1.0, SWATCH_STROKE);
+    let fill = mana_color(ManaColor::Basic(color));
+    ui.painter().circle(rect.center(), size / 2.0, fill, stroke);
+}
+
+/// Un cristal à choisir, de sa couleur.
+pub(super) fn crystal_swatch(ui: &mut egui::Ui, color: BasicColor) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(icon_size(ui)), Sense::hover());
-    paint_token(ui, rect, color, true);
+    if let Some(texture) = super::icons::CardIcons::read(ui.ctx()).get(crystal_image(color)) {
+        let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+        ui.painter().image(texture, rect, uv, Color32::WHITE);
+    }
+}
+
+fn swatch_size(ui: &egui::Ui) -> f32 {
+    icon_size(ui) * 0.85
 }
 
 /// L'image d'un jeton de mana, pâlie si `enabled` est faux ; sans fichier, un rond de sa couleur.
