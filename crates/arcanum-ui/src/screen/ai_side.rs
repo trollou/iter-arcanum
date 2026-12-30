@@ -225,6 +225,8 @@ pub(crate) fn show_side(
     screen.discard_button = PurchaseButton {
         label: discard_label(other.discard.len(), catalog),
         command: (!other.discard.is_empty()).then_some(Command::OpenPlayerDiscard(player)),
+        // Sa touche ouvre la défausse du joueur de l'écran, dont l'encart reste (issue #468).
+        shortcut: None,
         ..shown.discard_button
     };
     // Aucun bouton de jeu : ceux de l'humain n'ont rien à faire pendant le tour de l'ordinateur.

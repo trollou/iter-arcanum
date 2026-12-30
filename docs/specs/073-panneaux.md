@@ -170,8 +170,8 @@ De haut en bas :
 3. **Source** : ses dés (spec 020), comme aujourd'hui.
 4. **Joueur** : portrait, nom et « Niveau 3 » ; à droite, l'icône Gloire et « 2 / 15 » (gloire, gloire du niveau suivant ;
    « 2 » seul au niveau 10) ; puis l'inventaire, la ligne de l'armure, la réputation, les points (Mouvement, Influence,
-   Soin), « Niveau 4 à la fin du tour » et la limite de main d'une forteresse s'il y a lieu ; enfin « Deck : 9 carte(s) » et le
-   bouton « Défausse : 2 carte(s) ».
+   Soin), « Niveau 4 à la fin du tour » et la limite de main d'une forteresse s'il y a lieu ; enfin « Deck 9 » et le
+   bouton « Défausse 2 ».
 5. **Ici** (provisoire, Q3 : ces boutons iront près de la case concernée sur le plateau, issue privée 169) : les actions du lieu, titre « Ici » seul, absent quand il n'y a rien : interaction (en-tête, bouton, avertissement),
    pillage, achats, recrutement, soins, incendie, entrée dans un site d'aventure, offrande, et leurs confirmations ; ennemis
    provoqués, « Défier … » et « Engager le combat ».

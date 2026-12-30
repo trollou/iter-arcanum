@@ -751,6 +751,8 @@ fn ai_side_discard_opens() {
     let button = session.screen(&catalog).discard_button;
     assert_eq!(button.label, format!("Défausse {count}"));
     assert_eq!(button.command, Some(Command::OpenPlayerDiscard(AI)));
+    // Issue #468 : la touche D ouvre toujours la défausse de Léa, dont l'encart reste affiché.
+    assert_eq!(button.shortcut, None);
 }
 
 // C21 : « Tour précédent » ouvre « Tour précédent de Ordinateur 2 » : ses cartes jouées puis ses

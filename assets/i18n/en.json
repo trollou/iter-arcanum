@@ -1166,7 +1166,7 @@
     "you": "You",
     "dummy": "Dummy",
     "ai_short": "AI {n}",
-    "previous_turn_short": "Last turn",
+    "previous_turn_short": "Prev. turn",
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
     "flipped": "Full defense: skips their next turn",

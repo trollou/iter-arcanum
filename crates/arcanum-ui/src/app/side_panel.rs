@@ -589,18 +589,15 @@ impl IterArcanumApp {
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let discard = &side.discard;
-                let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
-                if ui
-                    .add_enabled(
-                        discard.command.is_some(),
-                        egui::Button::new(
-                            egui::RichText::new(&discard.label).size(SMALL_BUTTON_TEXT),
-                        ),
-                    )
-                    .on_hover_text(&hint)
-                    .on_disabled_hover_text(&hint)
-                    .clicked()
-                {
+                let mut response = ui.add_enabled(
+                    discard.command.is_some(),
+                    egui::Button::new(egui::RichText::new(&discard.label).size(SMALL_BUTTON_TEXT)),
+                );
+                if discard.shortcut.is_some() {
+                    let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
+                    response = response.on_hover_text(&hint).on_disabled_hover_text(&hint);
+                }
+                if response.clicked() {
                     clicked = discard.command;
                 }
                 ui.label(&side.deck).rect

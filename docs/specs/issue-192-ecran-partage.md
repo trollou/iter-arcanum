@@ -258,6 +258,11 @@ Nouvelles clés (fr ; en) :
 | `hand_over.hint` | Votre main reste cachée jusque-là. | Your hand stays hidden until then. |
 | `turn_order.title` | Ordre du tour | Turn order |
 | `turn_order.cards` | Main {hand} · Deck {deck} | Hand {hand} · Deck {deck} |
+| `turn_order.level` | Niv. {level} | Lv. {level} |
+| `turn_order.reputation` | Rép. {amount} | Rep. {amount} |
+| `turn_order.you` | Vous | You |
+| `turn_order.dummy` | Fantôme | Dummy |
+| `turn_order.ai_short` | Ordi. {n} | AI {n} |
 | `turn_order.last_turn_played` | Dernier tour joué | Last turn played |
 | `turn_order.announced` | {name} a annoncé la fin de la manche : c'est votre dernier tour. | {name} announced the end of the round: this is your last turn. |
 | `tactic.taken_by` | Prise par {name} | Taken by {name} |
