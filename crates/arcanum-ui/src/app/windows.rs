@@ -868,6 +868,13 @@ pub(super) fn tactic_window(
     catalog: &Catalog,
 ) -> Option<Command> {
     let mut clicked = None;
+    // Issue #465 : les six places ont la hauteur de la tuile la plus haute, relevée à l'image
+    // d'avant (egui ne la connaît qu'après l'avoir dessinée).
+    let height_id = egui::Id::unique("tactic_card_height");
+    let height: f32 = ctx
+        .data(|data| data.get_temp(height_id))
+        .unwrap_or(TACTIC_CARD.y);
+    let mut tallest = TACTIC_CARD.y;
     egui::Window::new(&window.title)
         .id(egui::Id::unique("tactic_window"))
         .min_width(title_min_width(ctx, &window.title))
@@ -879,7 +886,9 @@ pub(super) fn tactic_window(
             for row in window.slots.chunks(3) {
                 ui.horizontal_top(|ui| {
                     for slot in row {
-                        clicked = tactic_card(ui, slot.as_ref(), catalog).or(clicked);
+                        let (command, needed) = tactic_card(ui, slot.as_ref(), height, catalog);
+                        clicked = command.or(clicked);
+                        tallest = tallest.max(needed);
                     }
                 });
             }
@@ -889,15 +898,26 @@ pub(super) fn tactic_window(
                 clicked = validate_button(ui, button, catalog).or(clicked);
             }
         });
+    if tallest != height {
+        ctx.data_mut(|data| data.insert_temp(height_id, tallest));
+        ctx.request_discard("hauteur des tuiles des tactiques");
+    }
     clicked
 }
 
-/// Une place de la grille : la tactique (grand numéro, nom, texte), ou un trou.
-fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) -> Option<Command> {
+/// Une place de la grille, haute de `height` : la tactique (grand numéro, nom, texte), ou un trou.
+/// Rend aussi la hauteur qu'il faut à son contenu.
+fn tactic_card(
+    ui: &mut egui::Ui,
+    card: Option<&TacticCard>,
+    height: f32,
+    catalog: &Catalog,
+) -> (Option<Command>, f32) {
     let Some(card) = card else {
         // Retirée de la partie : la place reste vide, les autres ne bougent pas.
-        ui.allocate_exact_size(TACTIC_CARD + Vec2::splat(12.0), Sense::hover());
-        return None;
+        let size = vec2(TACTIC_CARD.x, height) + Vec2::splat(12.0);
+        ui.allocate_exact_size(size, Sense::hover());
+        return (None, TACTIC_CARD.y);
     };
     let visuals = ui.visuals();
     let stroke = if card.selected {
@@ -910,15 +930,16 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
     } else {
         visuals.extreme_bg_color
     };
+    let mut needed = TACTIC_CARD.y;
     let response = egui::Frame::group(ui.style())
         .stroke(stroke)
         .fill(fill)
         .show(ui, |ui| {
             ui.set_width(TACTIC_CARD.x);
-            ui.set_height(TACTIC_CARD.y);
+            ui.set_min_height(height);
             let enabled = card.select.is_some();
             // Dans la rangée de la grille, le cadre hérite d'une mise en page horizontale.
-            ui.vertical(|ui| {
+            let content = ui.vertical(|ui| {
                 ui.set_width(TACTIC_CARD.x);
                 // La carte entière se clique : pas de curseur de sélection de texte dessus.
                 ui.style_mut().interaction.selectable_labels = false;
@@ -940,6 +961,7 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
                     ui.strong(taken);
                 }
             });
+            needed = content.response.rect.height();
         })
         .response;
     let response = ui.interact(response.rect, response.id.with("tactic"), Sense::click());
@@ -949,7 +971,8 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
             .clone()
             .on_hover_cursor(egui::CursorIcon::PointingHand);
     }
-    response.clicked().then_some(card.select).flatten()
+    let command = response.clicked().then_some(card.select).flatten();
+    (command, needed)
 }
 
 /// Provisions avant le tour, Longue Nuit pendant la pioche (spec 060) : le texte et deux boutons.
@@ -1485,11 +1508,13 @@ mod tests {
         let catalog = empty_catalog();
         let ctx = egui::Context::default();
         let mut heights = Vec::new();
+        let mut passes = 0;
         for _ in 0..4 {
             let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
                 tactic_window(ui.ctx(), &window, &catalog);
             });
             out.textures_delta.clear();
+            passes = out.platform_output.num_completed_passes;
             // Les cadres des tuiles : les rectangles de leur largeur.
             heights = out
                 .shapes
@@ -1510,5 +1535,7 @@ mod tests {
             heights.iter().all(|height| *height == heights[2]),
             "{heights:?}"
         );
+        // La hauteur trouvée, la fenêtre ne se redessine plus deux fois par image.
+        assert_eq!(passes, 1);
     }
 }
