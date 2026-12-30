@@ -734,7 +734,7 @@ impl IterArcanumApp {
         clicked
     }
 
-    /// La section Compétences (spec 051) : le titre et la pile, puis une ligne par compétence,
+    /// La section Compétences (spec 051) : le titre, puis une ligne par compétence,
     /// nom et fréquence, son état et ses boutons d'options ; le texte en infobulle.
     fn skills_column(&mut self, ui: &mut egui::Ui, section: &SkillsSection) -> Option<Command> {
         let mut clicked = None;
@@ -743,9 +743,6 @@ impl IterArcanumApp {
             let top = ui.cursor().min.y;
             ui.horizontal(|ui| {
                 ui.strong(&section.title);
-                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                    ui.weak(&section.pile);
-                });
             });
             // Issue privée 302 : la rangée du titre, plus haute que celui de la Main, ne doit pas pousser
             // la liste sous le bas de la fenêtre ; le surplus défile, barre toujours visible.

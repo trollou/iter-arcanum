@@ -2363,7 +2363,6 @@
     "used_this_turn": "Used this turn",
     "flipped": "Flipped until next Round",
     "motivation_blocked": "Another Motivation was used: not before the end of your next turn",
-    "pile": "Pile: {count}",
     "choice": {
       "revealed": "Revealed Skills",
       "common": "Common Skill offer",

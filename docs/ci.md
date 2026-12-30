@@ -24,8 +24,8 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
   (`assets/sounds/LICENSES.md`), ainsi que les fichiers non Markdown de `docs/` (images des specs, PDF égaré) et
   `docs/regles/`, que le garde-fou `depot_public.rs` inspecte. **Un test qui se met à lire un autre fichier de doc :
   l'ajouter aux exceptions de `ci.yml`.** Aucun check n'est exigé par la protection de `main` (le jeu de règles ne
-  fait qu'interdire suppression et push forcé) : une PR filtrée reste fusionnable. CodeQL (`codeql.yml`) saute de
-  même le Markdown, `.claude/`, `LICENSE` et `NOTICE`. Avant le push, `scripts/verifier.sh` (hook) garde le
+  fait qu'interdire suppression et push forcé) : une PR filtrée reste fusionnable. CodeQL a son propre filtre
+  (voir plus bas). Avant le push, `scripts/verifier.sh` (hook) garde le
   garde-fou du dépôt public pour toute PR.
 - **Un brouillon ne lance rien** : la CI part quand la PR passe « prête » (`ready_for_review`), puis à
   chaque push tant qu'elle reste prête (l'exécution précédente est annulée). Les fils ouvrent leur PR en
@@ -40,6 +40,15 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
   `docs/specs/images/` et `site/images/`, fichier de plus de 5 Mo ; spec 082, C4 et C5 ; spec #112, C1).
 - **Une PR qui ne touche que le site** (`site/**`) lance la CI : `crates/arcanum-core/tests/site.rs` lit
   ses fichiers (liens, billets listés, poids des images ; spec #112).
+
+## CodeQL
+
+`.github/workflows/codeql.yml` cherche des failles dans le code Rust et dans les workflows (alertes dans l'onglet
+Security, qu'un fil cloud ne peut pas lire : API refusée). Il part sur une PR prête et à chaque fusion sur `main`,
+seulement si elles touchent ce qu'il analyse : `**.rs`, les `Cargo.toml`, `Cargo.lock` ou `.github/`. Ni la doc, ni les
+images des specs, ni le site, ni un brouillon ne le lancent, et un nouveau push sur une PR annule l'analyse en cours
+(celle de Rust prend 6 à 9 minutes). Il tourne aussi chaque lundi (17 h 37 UTC) sur `main`, car ses règles évoluent, et
+à la main (onglet Actions).
 
 ## Capture macOS
 

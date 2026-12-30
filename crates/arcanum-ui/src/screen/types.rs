@@ -1356,8 +1356,6 @@ pub struct TokenButton {
 pub struct SkillsSection {
     /// « Compétences ».
     pub title: String,
-    /// « Pile : 8 » : les compétences encore dans la pile, jamais leur ordre.
-    pub pile: String,
     /// Dans l'ordre où elles ont été gagnées.
     pub skills: Vec<SkillLine>,
     /// Spec #267 : les compétences coopératives de vos alliés, à leur rendre ; `None` sans elles.
