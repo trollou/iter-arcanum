@@ -50,7 +50,7 @@ mod windows;
 
 const SIDE_PANEL_WIDTH: f32 = 340.0;
 const CHOICE_STROKE: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4C);
-/// Le bandeau du dernier tour de la manche (spec #369).
+/// Les bandeaux du dernier tour, de la manche (spec #369) et de la partie (issue #470).
 const LAST_TURN_FILL: Color32 = Color32::from_rgb(0xB8, 0x5C, 0x00);
 const SWATCH_STROKE: Color32 = Color32::from_rgb(0x9A, 0xA0, 0xA6);
 const TILE_STROKE: Color32 = Color32::from_rgb(0x2B, 0x22, 0x1A);
@@ -508,9 +508,14 @@ impl IterArcanumApp {
             ctx.request_repaint_after(delay);
         }
         self.menu_bar_panel(ui, Some(&game_screen.source));
-        // Spec #369, C1 : une bande sous la barre de menu, qui prend sa place, en combat aussi.
-        if let Some(line) = &game_screen.round_last_turn {
-            egui::Panel::top("round_last_turn")
+        // Spec #369, C1 : une bande sous la barre de menu, qui prend sa place, en combat aussi ;
+        // issue #470 : une autre pour la fin de la partie.
+        for (id, line) in [
+            ("last_turn_next", &game_screen.last_turn_next),
+            ("round_last_turn", &game_screen.round_last_turn),
+        ] {
+            let Some(line) = line else { continue };
+            egui::Panel::top(id)
                 .resizable(false)
                 .frame(Frame::NONE.fill(LAST_TURN_FILL).inner_margin(5.0))
                 .show(ui, |ui| {

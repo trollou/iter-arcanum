@@ -242,10 +242,6 @@ impl IterArcanumApp {
                 .clicked()
                 .then_some(button.command)
         };
-        // Specs 063 et 064 : l'annonce du dernier tour de la partie.
-        if let Some(line) = &screen.last_turn_next {
-            ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
-        }
         if let Some(message) = &screen.message {
             ui.strong(message);
         }

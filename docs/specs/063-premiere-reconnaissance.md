@@ -217,7 +217,8 @@ Interface (arcanum-ui, modèle d'écran) :
 
 - **C23** — Configuration par défaut : Première reconnaissance, Arythea ; le panneau affiche le nom du scénario
   (`default_config_is_first_reconnaissance`).
-- **C24** — Après C7, le bandeau `scenario.last_turn_next` ; pendant le dernier tour, plus rien : la ligne `scenario.last_turn`
+- **C24** — Après C7, le bandeau `scenario.last_turn_next`, orange sous la barre de menu comme celui de la spec #369
+  (issue #470) ; pendant le dernier tour, plus rien : la ligne `scenario.last_turn`
   est retirée (issue #470, Mathieu, 2026-12-30) (`panel_announces_last_turn`).
 - **C25** — Partie terminée avec un score : la fenêtre de fin montre la raison, les sept lignes de l'exemple et le total ; « Voir le
   plateau » la ferme, le bouton « Score final » du panneau la rouvre (`end_window_shows_final_score`).

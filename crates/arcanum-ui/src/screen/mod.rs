@@ -144,7 +144,8 @@ pub struct GameScreen {
     pub title: String,
     /// Portrait et nom du héros, en tête des données du joueur (spec 065).
     pub portrait: Option<HeroPortrait>,
-    /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064).
+    /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064), sous
+    /// la barre de menu (issue #470).
     pub last_turn_next: Option<String>,
     /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
     pub round_last_turn: Option<String>,
