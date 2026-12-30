@@ -1,6 +1,6 @@
 # #473 — Jetons, cristaux et dés de mana reconnaissables
 
-- Statut : validée (Mathieu, 2026-12-30, D1 à D6)
+- Statut : implémentée (validée par Mathieu, 2026-12-30, D1 à D6)
 - Issue : #473 (milestone v0.7.0)
 - Dépend de : spec 071 (icônes, C1, C6, C7), spec 073 (boutons d'effet), spec #98 (mana posé, Q3), spec #11 (titre du bloc renforcé,
   en-tête des cartes), spec #10 (Source dans la barre du haut), spec 022 (C29, ligne de la zone de jeu ; dés pris), issue #417 (fiche d'unité)

@@ -107,7 +107,7 @@ Rien de nouveau : la zone de jeu est publique (MKUE p. 3). Tout vient de `Player
 
 ## Libellés (i18n)
 
-Aucune clé nouvelle : les lignes gardent les clés `play_area.*` (`play_area.line`, `play_area.line_strong_die` :
+Aucune clé nouvelle (la spec [#473](issue-473-jetons-ronds.md) remplace depuis les `line_strong_*` par `play_area.line_strong`) : les lignes gardent les clés `play_area.*` (`play_area.line`, `play_area.line_strong_die` :
 « {card} (renforcée, dé {color}) : {effect} », avec `{color}` = « vert » donne « Marche (renforcée, dé vert) : Mouvement 4 »).
 La miniature et ses pastilles sont dessinées, sans texte ni symbole : rien à vérifier dans les polices.
 
@@ -160,6 +160,7 @@ Aucun.
 - **Q4** (Mathieu, 2026-12-03) : la carte du survol s'affiche sur le panneau.
 - **Q3** (Mathieu, 2026-12-03) : pastille du mana réellement dépensé (dé volé, Invocation, Polarisation : C13 à C15),
   rien pour l'anneau (L4). Deux symboles seulement : carré pour un dé, cristal pour un cristal comme pour un jeton.
+  Remplacé par la spec [#473](issue-473-jetons-ronds.md) (D1) : l'image du dé, du cristal ou du jeton, trois formes.
 
 ## Questions ouvertes
 

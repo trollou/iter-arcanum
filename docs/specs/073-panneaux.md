@@ -122,11 +122,12 @@ Un **bouton d'effet** (`EffectButton`) montre l'icône de l'effet suivie de sa v
 | `Move`, `Influence`, `InfluenceReputation`, `InfluenceInInteraction` | icône Mouvement ou Influence, points |
 | `Attack` | icône de sa sorte et de son élément (`attack_icon`), points |
 | `Block`, `SwiftBlock`, `IceBlockPerAbility` | icône de parade de son élément (`block_icon`), points |
-| `GainToken`, `GainCrystal` | cristal de la couleur (`crystal_image`), sans valeur |
+| `GainCrystal` | cristal de la couleur (`crystal_image`), sans valeur |
+| `GainToken` | jeton rond de la couleur (`token_image`), sans valeur (spec [#473](issue-473-jetons-ronds.md), C2) |
 | les autres (Soin, Piocher, Concentration, dés, unité, jetons multiples, option payante) | le texte de l'effet, comme aujourd'hui sans « Jouer : » |
 
 Son infobulle reprend le libellé d'aujourd'hui (« Jouer : Attaque 2 », « Renforcer : Attaque 4 »), puis la raison du grisé
-s'il y en a une (« Il faut un mana rouge… », spec 022). Un bouton renforcé porte la pastille de la couleur du mana, comme
+s'il y en a une (« Il faut un mana rouge… », spec 022). Un bouton renforcé porte la pastille (un jeton rond depuis la spec [#473](issue-473-jetons-ronds.md)) de la couleur du mana, comme
 aujourd'hui ; quand l'option demande un mana en plus (Magie pure, Talent magique, Mélodie du vent), la pastille est celle de
 ce mana, la couleur de la carte restant sur le titre « Renforcé » (issue privée 312).
 
@@ -297,7 +298,7 @@ Carte de la main :
   bouton Mouvement « 4 » est grisé avec l'infobulle « Renforcer : Mouvement 4 » puis la raison d'aujourd'hui
   (`play.strong_no_mana`) (`effect_button_tooltips`). Sans pastille verte depuis la spec [#11](issue-11-cartes-en-main-epurees.md).
 - **C16** — Tranquillité : boutons texte « Soin 1 » et « Piocher 1 carte(s) », renforcés « Soin 2 » et « Piocher 2 carte(s) » ;
-  Concentration : trois boutons cristal (bleu, blanc, rouge) sans valeur (`effect_buttons_without_icon`). Renforcés sans
+  Concentration : trois boutons jeton (bleu, blanc, rouge ; spec #473) sans valeur (`effect_buttons_without_icon`). Renforcés sans
   pastille depuis la spec [#11](issue-11-cartes-en-main-epurees.md).
 - **C17** — Une option payante (Cristallisation, spec 025) a son bouton dans le bloc renforcé, avec la pastille de la couleur
   à payer, comme aujourd'hui le bouton « Payer … » (`paid_option_in_strong_block`). **Remplacé** par la spec

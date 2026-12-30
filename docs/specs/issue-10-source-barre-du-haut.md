@@ -59,7 +59,7 @@ vérifie un comportement, pas une mise en page). Tout ce qui suit se vérifie à
 
 **Ce qui reste vrai, vérifié contre le code :**
 
-- **C1** — Les dés, leurs groupes (« pris : », « épuisé : »), leurs infobulles et leur ordre sont ceux de
+- **C1** — Les dés, leurs groupes (« pris : », supprimé par la spec [#473](issue-473-jetons-ronds.md), D6 ; « épuisé : »), leurs infobulles et leur ordre sont ceux de
   `GameScreen::source`, inchangée : tests existants de `crates/arcanum-ui/tests/source.rs`, `effets_renforces.rs`,
   `cartes_de_mana.rs`, `tactiques.rs`, `actions_avancees_mana.rs`, `sorts_deplacement.rs`, `competences_second_lot.rs`
   (qui lisent tous `screen.source` et ne bougent pas).
@@ -108,7 +108,6 @@ Aucune clé nouvelle. Clés réutilisées, telles quelles (relues dans `assets/i
 | Clé | fr | en |
 |---|---|---|
 | `source.title` | « Source » | « Source » |
-| `source.taken` | « pris : » | « taken: » |
 | `source.depleted` | « épuisé : » | « depleted: » |
 
 ## Interface
@@ -127,7 +126,7 @@ Parties préparées pour la vérification à l'œil (`docs/verification-manuelle
 | `tactiques-jour` | Vol de mana : les dés cliquables dans la barre, un clic prend le dé (C2) |
 | `actions-avancees-mana` | Tempête de mana sur un dé de la barre (C2) |
 | `competences-goldyx` | Embrasure de la Source : au tour suivant, le dé en plus et « Garder ce dé tel quel » dans la barre (C4, L2) |
-| `sorts-cibles` | Nuit : la Source dans la barre, le dé noir utilisable (C6) ; jouer un sort renforcé avec le dé noir le range dans « pris : » (C1) |
+| `sorts-cibles` | Nuit : la Source dans la barre, le dé noir utilisable (C6) ; jouer un sort renforcé avec le dé noir le pâlit, le coche et barre son nom (C1 ; spec #473, D6) |
 
 Aucune partie préparée ne part avec un dé épuisé (or de nuit, noir de jour) : le groupe « épuisé : », inchangé, n'est vu
 dans la barre que si une partie de la liste en tire un. Les lignes de `docs/verification-manuelle.md` disent « dans la

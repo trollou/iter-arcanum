@@ -319,7 +319,6 @@ Ajoutés dans `fr.json` et `en.json` (couleurs : clés `mana.*` de la spec 020).
 | `effect.boost` | `amount` | Renforcer une autre carte gratuitement, +{amount} | Power another card for free, +{amount} |
 | `play_area.tokens` | — | Jetons : | Tokens: |
 | `play_area.token_tooltip` | `color` | Jeton de mana {color} : à utiliser ce tour, rendu à la réserve à la fin du tour. | {color} mana token: use it this turn, returned to the bank at the end of the turn. |
-| `play_area.line_strong_token` | `card`, `color`, `effect` | {card} (renforcée, jeton {color}) : {effect} | {card} (powered, {color} token): {effect} |
 | `mana_choice.token` | `color` | Jeton {color} | {color} token |
 | `mana_choice.prompt_basic` | `card`, `effect` | {card} : {effect}. Choisissez le mana à payer. | {card}: {effect}. Choose the mana to pay. |
 | `play.strong_no_mana` (modifiée, 022) | `color` | Il faut un mana {color} : un dé {color} ou or de la Source, un cristal ou un jeton {color}. | You need {color} mana: a {color} or gold die from the Source, a {color} crystal or a {color} token. |
