@@ -241,7 +241,7 @@ Aucun champ de vue nouveau. Lus dans `PlayerView` : `dummy` (tactique, deck, dé
 - `tutorial.step.*` et `tutorial.explain.*` : tableaux ci-dessus pour le français, maquette pour l'anglais.
 - `tutorial.finish` : « Compris » / « Got it » (avant : « Terminer le tutoriel » / « End the tutorial »).
 - Dans les bulles, une valeur et son icône (« 2 [[move]] »), et les guillemets avec leur texte (« Offres… »), ne se coupent pas en
-  fin de ligne : espaces insécables.
+  fin de ligne : espaces insécables. Un signe double (« : ») ne passe pas non plus seul à la ligne (vérification à l'œil, bulle 15).
 
 ## Interface
 

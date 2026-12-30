@@ -466,7 +466,7 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Accroche | — (UI) | Ligne courte sous le nom d'un scénario ou d'un héros dans la liste de l'écran de nouvelle partie (spec 078). |
 | Conseil du Vide | — (texte) | *Council of the Void* (MKUE p. 22) : le pouvoir que servent les héros, cité dans leurs descriptions (spec 078). |
 | Tutoriel | `Tutorial` (UI) | Partie guidée de Première reconnaissance : héros, graine et options imposés, une bulle par étape, seule l'action attendue possible (spec #156). |
-| Étape du tutoriel | `TutorialStep` (UI) | Une bulle du tutoriel : explication seule (« Suivant ») ou action attendue, avec l'élément de l'écran surligné (spec #156). |
+| Étape du tutoriel | `TutorialStep` (UI) | Une étape du tutoriel : explication seule (« Suivant ») ou action attendue ; sa bulle, qui change avec la fenêtre de choix ouverte, a une cible pointée par la flèche et parfois d'autres seulement surlignées (specs #156 et #472). |
 | Explication (du tutoriel) | `Explanation` (UI) | Bulle « Compris » qui explique une situation la première fois qu'elle se présente, après les tours guidés du tutoriel (spec #157). |
 | Rupture | — (texte) | *The Breaking* (walkthrough p. 20) : le cataclysme d'où naît le chaos du pays (spec 078). |
 | Mue | — (texte) | *The Surge* (walkthrough p. 20) : l'évolution qui fait de Goldyx le plus puissant des Draconides (spec 078). |
