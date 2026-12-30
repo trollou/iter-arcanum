@@ -68,7 +68,8 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
   plateau, sur toute la largeur de la fenêtre. De gauche à droite :
   1. le bouton **Menu**, qui déroule la liste ci-dessous ;
   2. le **nom du scénario** (« Première reconnaissance ») ; le héros n'y est plus, son portrait et son nom sont dans le
-     panneau de droite (spec 073) ;
+     panneau de droite (spec 073) ; dans un scénario de conquête, « Cités conquises : 1/2 » le suit (spec 064, C28 ;
+     issue #464) ;
   3. l'**icône du jour ou de la nuit** (celle d'aujourd'hui, `time_of_day/day.svg` et `night.svg`, infobulle « Jour » ou
      « Nuit »), suivie de « Manche 1/4 (tour 3) » ;
   4. les **deux pioches de tuiles** : une icône de dos de tuile de campagne suivie de son nombre, puis une icône de dos de
@@ -112,7 +113,7 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
 
 L'en-tête provisoire du panneau de droite (spec 073, « Panneau de droite » point 1) disparaît : ligne « scénario · héros »,
 ligne de la manche, ligne de la pioche de tuiles, boutons Revenir en arrière, Sauvegarder, Charger…, Nouvelle partie… et
-Recentrer, message de la sauvegarde. Le panneau commence par les bandeaux (dernier tour, niveaux gagnés, nouvelle manche, fin
+Recentrer, message de la sauvegarde. Le panneau commence par les bandeaux (dernier tour jusqu'à l'issue #470, niveaux gagnés jusqu'à l'issue #464, nouvelle manche jusqu'à l'issue #470, fin
 de partie et « Score final »), qui restent à leur place, puis la Source.
 
 Les champs `GameScreen::scenario`, `time_of_day`, `clock` et `tile_deck` passent dans `MenuBar` (le contenu change : nom
@@ -204,7 +205,7 @@ avec Arythea.
 - **L6** — Les touches ne jouent pas quand un champ de saisie a le focus (règle générale, `docs/raccourcis.md`) : F11 et Ctrl+Q
   dans le champ de la graine ne font rien.
 - **L7** — Nom de scénario long ou fenêtre étroite : la barre ne passe pas à la ligne ; le nom du scénario se tronque avec
-  « … » avant les autres éléments (vérification à l'œil).
+  « … » avant les autres éléments, puis le message de sauvegarde (issue #464) (vérification à l'œil).
 
 ## Information cachée
 

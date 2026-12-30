@@ -128,10 +128,7 @@ pub(super) fn inventory_line(inventory: Inventory, catalog: &Catalog) -> Invento
             }
         })
         .collect();
-    InventoryLine {
-        title: catalog.text("inventory.title"),
-        groups,
-    }
+    InventoryLine { groups }
 }
 
 pub(super) fn source_die(color: ManaColor, time: TimeOfDay, catalog: &Catalog) -> SourceDie {

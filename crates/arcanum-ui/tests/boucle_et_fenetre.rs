@@ -266,7 +266,7 @@ fn screen_at_start_shows_hand_and_play_buttons() {
     assert_eq!(screen.hand_title, format!("Main : {}/5", screen.hand.len()));
     assert_eq!(screen.hand.len(), 5);
     assert_eq!(screen.hand_empty, None);
-    assert_eq!(screen.deck, "Deck : 11 carte(s)");
+    assert_eq!(screen.deck, "Deck 11");
     assert_eq!(screen.points.fallback_text(), "Mouvement 0 · Influence 0");
     assert!(screen.hand.iter().all(|card| card.sideways.len() == 2));
     assert_eq!(screen.message, None);
@@ -334,8 +334,8 @@ fn screen_at_end_has_no_button_and_announces_end() {
         Some("Partie terminée : la dernière manche est jouée.")
     );
     assert!(screen.hand.is_empty());
-    assert_eq!(screen.deck, "Deck : 0 carte(s)");
-    assert_eq!(screen.discard_button.label, "Défausse : 16 carte(s)");
+    assert_eq!(screen.deck, "Deck 0");
+    assert_eq!(screen.discard_button.label, "Défausse 16");
     assert_eq!(screen.points.fallback_text(), "Mouvement 0 · Influence 0");
 }
 
@@ -538,21 +538,15 @@ fn counted_labels_use_optional_plural_in_both_languages() {
     let one = [("count", "1")];
     let route = [("steps", "1"), ("cost", "2")];
     let french = catalog("fr");
-    assert_eq!(french.format("deck.count", &one), "Deck : 1 carte(s)");
-    assert_eq!(
-        french.format("discard.count", &one),
-        "Défausse : 1 carte(s)"
-    );
+    assert_eq!(french.format("deck.count", &one), "Deck 1");
+    assert_eq!(french.format("discard.count", &one), "Défausse 1");
     assert_eq!(
         french.format("board.hover.route", &route),
         "Trajet : 1 case(s), 2 points de mouvement"
     );
     let english = catalog("en");
-    assert_eq!(english.format("deck.count", &one), "Deck: 1 card(s)");
-    assert_eq!(
-        english.format("discard.count", &one),
-        "Discard pile: 1 card(s)"
-    );
+    assert_eq!(english.format("deck.count", &one), "Deck 1");
+    assert_eq!(english.format("discard.count", &one), "Discard 1");
     assert_eq!(
         english.format("board.hover.route", &route),
         "Route: 1 space(s), 2 Move points"

@@ -224,8 +224,7 @@ fn screen_of(
     )
 }
 
-// C36 — MKUE p. 4, 3.c ; spec #192, #21 : l'encart du fantôme à sa place dans l'ordre du tour ;
-// à plusieurs, pas de ligne de compétences cachées (C6).
+// C36 — MKUE p. 4, 3.c ; spec #192, #21 : l'encart du fantôme à sa place dans l'ordre du tour.
 #[test]
 fn dummy_panel_in_turn_order() {
     let catalog = french();
@@ -245,14 +244,19 @@ fn dummy_panel_in_turn_order() {
         let seats: Vec<Option<PlayerId>> = section.cards.iter().map(|card| card.player).collect();
         assert_eq!(seats, [Some(LEA), Some(MAX), None, Some(SAM)], "{player:?}");
         assert_eq!(section.cards[2].title, "Joueur fantôme : Norowas");
+        // Issue #468 : le fantôme a sa section ; les autres joueurs suivent, dans l'ordre des sièges.
+        let others: Vec<_> = section.others().iter().map(|card| card.player).collect();
+        let expected: Vec<_> = [LEA, SAM, MAX]
+            .into_iter()
+            .filter(|&other| other != player)
+            .map(Some)
+            .collect();
+        assert_eq!(others.len(), 2, "{player:?}");
+        assert!(expected.iter().all(|other| others.contains(other)));
         assert_eq!(
             section.cards[2].tactic.as_deref(),
             Some("Tactique : 4 Planification")
         );
-        // « Vous jouez en premier » reste au solo : à plusieurs, l'ordre se lit dans les encarts.
-        assert_eq!(screen.round_order, None, "{player:?}");
-        let dummy = screen.dummy.expect("section du fantôme");
-        assert_eq!(dummy.skills, None, "{player:?}");
     }
 }
 

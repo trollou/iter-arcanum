@@ -151,7 +151,7 @@ fn dummy_played_first() -> Vec<Event> {
 // --- Section du panneau ---
 
 // Spec 061, C37 (C31) — MKUE p. 15, *Note 1* : la section montre le héros, la tactique, le deck en
-// évidence, la défausse, les cristaux, les compétences cachées et le dernier tour.
+// évidence, la défausse, les cristaux et le dernier tour.
 #[test]
 fn dummy_panel_lines() {
     let catalog = french();
@@ -167,14 +167,13 @@ fn dummy_panel_lines() {
         .expect("la section du fantôme");
     assert_eq!(section.portrait.name, "Goldyx");
     assert_eq!(section.title, "Joueur fantôme : Goldyx");
-    assert_eq!(section.tactic.as_deref(), Some("Tactique : 2 Faux départ"));
+    assert_eq!(section.tactic.as_deref(), Some("Faux départ"));
     // Spec #21 : le deck et la défausse en barres (dummy_piles_show_one_cell_per_card).
     assert_eq!(section.deck.label, "Deck (11)");
     assert_eq!(section.discard.label, "Défausse (5)");
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     // Retour de Mathieu : l'icône colorée de l'inventaire, une par cristal, à la suite, rangées par
     // couleur, sans emplacement vide.
-    assert_eq!(section.crystals.title, "Cristaux");
     assert_eq!(
         section.crystals.crystals,
         [BasicColor::Blue, BasicColor::Green, BasicColor::Green]
@@ -182,11 +181,6 @@ fn dummy_panel_lines() {
     assert_eq!(
         section.crystals.tooltip,
         "<blue>bleu</blue> : 1, <green>vert</green> : 2"
-    );
-    assert_eq!(section.skills.as_deref(), Some("Compétences cachées : 2"));
-    assert_eq!(
-        section.last_turn,
-        "Dernier tour : Rage, Célérité, Marche, Endurance, Promesse ; <green>vert</green> : 2 de plus"
     );
     assert_eq!(section.announced, None);
 }
@@ -208,11 +202,10 @@ fn dummy_panel_before_its_first_turn() {
     assert_eq!(section.deck.label, "Deck (16)");
     assert_eq!(section.discard.label, "Défausse (0)");
     assert_eq!(section.discard.command, None);
-    assert_eq!(section.last_turn, "Dernier tour : aucune carte");
 }
 
-// Spec 061, C37 : trois cartes retournées (tour posé), pas de « de plus » ; tactique pas encore
-// tirée.
+// Spec 061, C37 (issue #464) : trois cartes retournées (tour posé), pas de « de plus » dans les
+// infobulles ; tactique pas encore tirée.
 #[test]
 fn dummy_panel_three_cards_without_extra() {
     let catalog = french();
@@ -223,12 +216,17 @@ fn dummy_panel_three_cards_without_extra() {
     let section = screen_of(&events, &catalog)
         .dummy
         .expect("la section du fantôme");
-    assert_eq!(section.last_turn, "Dernier tour : Rage, Célérité, Marche");
+    let names = ["Rage", "Célérité", "Marche"];
+    for (cell, name) in section.discard.cells.iter().zip(names) {
+        assert_eq!(
+            cell.tooltip,
+            format!("{name}\nCliquer pour voir sa défausse.")
+        );
+    }
     assert_eq!(section.tactic, None);
 }
 
-// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section, ni ligne d'ordre du
-// tour.
+// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section.
 #[test]
 fn no_dummy_section_without_dummy() {
     let catalog = french();
@@ -240,7 +238,6 @@ fn no_dummy_section_without_dummy() {
     .events();
     let screen = screen_of(&events, &catalog);
     assert_eq!(screen.dummy, None);
-    assert_eq!(screen.round_order, None);
 }
 
 // --- Fenêtre de la défausse ---
@@ -292,15 +289,23 @@ fn no_dummy_discard_window_when_empty() {
 
 // --- Ordre du tour ---
 
-// Spec 061, C39 — MKUE p. 4, 3.c : la ligne d'ordre du tour suit les deux tactiques.
+// Spec 061, C39 ; issue #468 — MKUE p. 4, 3.c : le ruban suit les deux tactiques.
 #[test]
-fn round_order_line() {
+fn ribbon_follows_the_round_order() {
     let catalog = french();
-    let dummy_first = screen_of(&dummy_played_first(), &catalog);
-    assert_eq!(
-        dummy_first.round_order.as_deref(),
-        Some("Le joueur fantôme joue en premier")
-    );
+    let ribbon = |events: &[Event]| -> Vec<(Option<String>, String)> {
+        screen_of(events, &catalog)
+            .turn_order
+            .expect("ruban")
+            .cards
+            .into_iter()
+            .map(|card| (card.number, card.chip))
+            .collect()
+    };
+    let seat = |number: Option<&str>, chip: &str| (number.map(str::to_owned), chip.to_owned());
+    let first = ribbon(&dummy_played_first());
+    assert_eq!(first[0], seat(Some("2"), "Fantôme"));
+    assert_eq!(first[1].1, "Vous");
     let player_first = then(
         decor(),
         Action::ChooseTactic {
@@ -308,11 +313,11 @@ fn round_order_line() {
         },
     );
     assert_eq!(
-        screen_of(&player_first, &catalog).round_order.as_deref(),
-        Some("Vous jouez en premier")
+        ribbon(&player_first),
+        [seat(Some("1"), "Vous"), seat(Some("3"), "Fantôme")]
     );
-    // Avant les tactiques, l'ordre n'est pas connu.
-    assert_eq!(screen_of(&decor(), &catalog).round_order, None);
+    // Avant sa tactique, pas de numéro.
+    assert!(ribbon(&decor()).contains(&seat(None, "Vous")));
 }
 
 // --- Dernier tour ---
@@ -372,6 +377,17 @@ fn round_last_turn_banner_names_the_dummy() {
     assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
     let events = then(events, sideways(card(March, 1)));
     assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+}
+
+// Issue #470 — MKUE p. 18, *Scenario End* : cité révélée après l'annonce du fantôme, la partie finit
+// avec la manche ; aucun autre dernier tour n'est promis.
+#[test]
+fn no_further_last_turn_promised_when_the_round_is_ending() {
+    let mut events = dummy_announced(Tactic::Planning);
+    events.push(Event::LastTurnAnnounced { player: SOLO });
+    let screen = screen_of(&events, &french());
+    assert_eq!(screen.round_last_turn.as_deref(), Some(DUMMY_ANNOUNCED));
+    assert_eq!(screen.last_turn_next, None);
 }
 
 // Spec #369, C3 — MKUE p. 6, 3 : la barre de menu dit le dernier tour au lieu du numéro.
@@ -532,6 +548,38 @@ fn dummy_piles_after_reshuffle() {
     );
 }
 
+// Issue #464 : les cartes en plus du dernier tour, dans l'infobulle de toutes ses cartes et d'elles
+// seules.
+#[test]
+fn last_turn_cells_tell_the_extra_cards() {
+    let extra = "\n<green>vert</green> : 2 carte(s) de plus\n";
+    let mut events = dummy_played_first();
+    let section = dummy_section(&events);
+    assert_eq!(section.discard.cells.len(), 5);
+    for cell in &section.discard.cells {
+        assert!(cell.tooltip.contains(extra), "{}", cell.tooltip);
+    }
+    // Un tour de quatre cartes ensuite : une seule en plus, et rien sur les cartes d'avant.
+    events.push(Event::DummyTurnPlayed {
+        cards: [Concentration, Determination, Rage, Threaten]
+            .map(|action| card(action, 101))
+            .to_vec(),
+    });
+    let section = dummy_section(&events);
+    let (before, last) = section.discard.cells.split_at(5);
+    for cell in before {
+        assert!(!cell.tooltip.contains("de plus"), "{}", cell.tooltip);
+    }
+    for cell in last {
+        assert!(
+            cell.tooltip
+                .contains("\n<red>rouge</red> : 1 carte(s) de plus\n"),
+            "{}",
+            cell.tooltip
+        );
+    }
+}
+
 // Spec #21, C6 (Q2) : chaque case de la défausse nomme sa carte ; la barre ouvre la fenêtre.
 #[test]
 fn discard_cells_name_their_card() {
@@ -542,8 +590,14 @@ fn discard_cells_name_their_card() {
         .iter()
         .map(|cell| cell.tooltip.as_str())
         .collect();
-    assert_eq!(tooltips[0], "Rage\nCliquer pour voir sa défausse.");
-    assert_eq!(tooltips[4], "Promesse\nCliquer pour voir sa défausse.");
+    assert!(tooltips[0].starts_with("Rage\n"), "{}", tooltips[0]);
+    assert!(tooltips[4].starts_with("Promesse\n"), "{}", tooltips[4]);
+    for tooltip in tooltips {
+        assert!(
+            tooltip.ends_with("\nCliquer pour voir sa défausse."),
+            "{tooltip}"
+        );
+    }
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     assert_eq!(
         section.deck.cells[0].tooltip,
@@ -896,8 +950,7 @@ fn section_after(elapsed: f64, animations: bool) -> DummySection {
     dummy_section_at(&view(&state, SOLO), &french(), pending).expect("la section du fantôme")
 }
 
-// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt ;
-// la ligne « Dernier tour » ne nomme que les cartes passées.
+// Spec #21, C7 : une carte passe du deck à la défausse toutes les 250 ms, la première aussitôt.
 #[test]
 fn dummy_flip_moves_one_card_per_interval() {
     assert_eq!(DUMMY_FLIP_SECONDS, 0.25);
@@ -912,10 +965,14 @@ fn dummy_flip_moves_one_card_per_interval() {
         assert_eq!(section.discard.label, format!("Défausse ({discard})"));
         assert_eq!(section.discard.cells.len(), discard, "à {elapsed} s");
     }
-    assert_eq!(
-        section_after(0.5, true).last_turn,
-        "Dernier tour : Rage, Célérité, Marche"
-    );
+    // Issue #464 : l'infobulle ne compte que les cartes en plus déjà passées.
+    let tooltip = |elapsed| {
+        section_after(elapsed, true).discard.cells[0]
+            .tooltip
+            .clone()
+    };
+    assert!(!tooltip(0.5).contains("de plus"));
+    assert!(tooltip(0.75).contains("1 carte(s) de plus"));
     assert_eq!(
         section_after(1.0, true),
         dummy_section(&dummy_played_first())

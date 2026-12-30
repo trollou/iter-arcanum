@@ -31,7 +31,7 @@
     "next_planning": "Prochaine pioche : +1 si au moins 2 cartes gardées (Planification)"
   },
   "deck": {
-    "count": "Deck : {count} carte(s)"
+    "count": "Deck {count}"
   },
   "game": {
     "finished": "Partie terminée",
@@ -380,8 +380,8 @@
       "several_game_end": "Une cité est révélée : tous les joueurs, celui qui l'a révélée compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 3e manche.",
       "several_scoring": "Gloire et Hauts Faits, avec les titres.\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
+    "last_turn": "Dernier tour de la partie",
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
-    "last_turn": "Dernier tour",
     "solo_conquest": {
       "name": "Conquête en solitaire",
       "tagline": "Le scénario solo de référence",
@@ -1130,7 +1130,7 @@
     "title_of": "Zone de jeu de {name}"
   },
   "discard": {
-    "count": "Défausse : {count} carte(s)",
+    "count": "Défausse {count}",
     "title": "Défausse",
     "title_of": "Défausse de {name}"
   },
@@ -1161,7 +1161,13 @@
   },
   "turn_order": {
     "title": "Ordre du tour",
-    "cards": "Main {hand} · Deck {deck} · Défausse {discard}",
+    "cards": "Main {hand} · Deck {deck}",
+    "level": "Niv. {level}",
+    "reputation": "Rép. {amount}",
+    "you": "Vous",
+    "dummy": "Fantôme",
+    "ai_short": "Ordi. {n}",
+    "previous_turn_short": "Tour préc.",
     "last_turn_played": "Dernier tour joué",
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
     "flipped": "Défense complète : passe son prochain tour",
@@ -1189,8 +1195,7 @@
       "confirm": "Confirmer",
       "cancel": "Annuler",
       "button_short": "Finir la manche…"
-    },
-    "new": "Nouvelle manche : la Source a été relancée et votre deck remélangé."
+    }
   },
   "end_turn": {
     "button": "Finir le tour…",
@@ -1242,7 +1247,6 @@
     "taken": "pris :"
   },
   "inventory": {
-    "title": "Inventaire",
     "crystals": {
       "red": "Cristaux rouges : {count} sur {limit}",
       "blue": "Cristaux bleus : {count} sur {limit}",
@@ -1520,8 +1524,6 @@
     "city_shields": "Boucliers dans la cité : Influence +{bonus}"
   },
   "level": {
-    "gained": "Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus",
-    "gained_even": "Niveau {level} : une compétence et une action avancée gagnées",
     "row": "Niveau {level} ({fame} Gloire) : {reward}",
     "track_title": "Progression du héros",
     "current": "(niveau actuel)",
@@ -2432,7 +2434,6 @@
     },
     "choose_title": "Choisir une tactique ({time})",
     "flipped": "Retournée : a servi",
-    "number": "N° {number}",
     "rethink_prompt": "Faux départ : cochez jusqu'à 3 cartes à défausser",
     "rethink_confirm": "Défausser et piocher {count} carte(s)",
     "steal_prompt": "Vol de mana : choisissez un dé de couleur de base",
@@ -2468,18 +2469,10 @@
     "deck_hint": "Cartes face cachée : leur ordre reste secret.",
     "discard_hint": "Cliquer pour voir sa défausse.",
     "discard_title": "Défausse du joueur fantôme",
-    "crystals": "Cristaux",
     "crystal_count": "{color} : {count}",
     "tactic": "Tactique : {number} {name}",
-    "last_turn": "Dernier tour : {cards}",
-    "last_turn_extra": "Dernier tour : {cards} ; {color} : {count} de plus",
-    "last_turn_none": "Dernier tour : aucune carte",
-    "announced": "A annoncé la fin de la manche : c'est votre dernier tour.",
-    "skills": "Compétences cachées : {count}"
-  },
-  "round_order": {
-    "player_first": "Vous jouez en premier",
-    "dummy_first": "Le joueur fantôme joue en premier"
+    "extra_cards": "{color} : {count} carte(s) de plus",
+    "announced": "A annoncé la fin de la manche : c'est votre dernier tour."
   },
   "tutorial": {
     "next": "Suivant",

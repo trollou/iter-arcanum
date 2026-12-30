@@ -170,8 +170,8 @@ De haut en bas :
 3. **Source** : ses dés (spec 020), comme aujourd'hui.
 4. **Joueur** : portrait, nom et « Niveau 3 » ; à droite, l'icône Gloire et « 2 / 15 » (gloire, gloire du niveau suivant ;
    « 2 » seul au niveau 10) ; puis l'inventaire, la ligne de l'armure, la réputation, les points (Mouvement, Influence,
-   Soin), « Niveau 4 à la fin du tour » et la limite de main d'une forteresse s'il y a lieu ; enfin « Deck : 9 carte(s) » et le
-   bouton « Défausse : 2 carte(s) ».
+   Soin), « Niveau 4 à la fin du tour » et la limite de main d'une forteresse s'il y a lieu ; enfin « Deck 9 » et le
+   bouton « Défausse 2 ».
 5. **Ici** (provisoire, Q3 : ces boutons iront près de la case concernée sur le plateau, issue privée 169) : les actions du lieu, titre « Ici » seul, absent quand il n'y a rien : interaction (en-tête, bouton, avertissement),
    pillage, achats, recrutement, soins, incendie, entrée dans un site d'aventure, offrande, et leurs confirmations ; ennemis
    provoqués, « Défier … » et « Engager le combat ».
@@ -311,8 +311,8 @@ Panneau de droite :
 
 - **C23** — L'en-tête du joueur montre le portrait, « Arythea », « Niveau 1 », l'icône Gloire et « 0 / 3 » ; au niveau 10, « 0 »
   seul après la gloire (`player_header`).
-- **C24** — « Deck : 11 carte(s) » et le bouton « Défausse : 0 carte(s) », grisé ; après une fin de tour qui défausse deux
-  cartes, « Défausse : 2 carte(s) » actif (`deck_and_discard_line`).
+- **C24** — « Deck 11 » et le bouton « Défausse 0 », grisé ; après une fin de tour qui défausse deux
+  cartes, « Défausse 2 » actif (`deck_and_discard_line` ; libellés raccourcis par l'issue #468).
 - **C25** — La section Ici n'existe pas loin de tout site et de tout ennemi ; sur le village (2, −3) voisin des Rôdeurs
   (3, −3), elle contient « Interagir avec les habitants », « Piller le village… » et « Défier Rôdeurs… », dans cet ordre
   (`here_section_lists_site_actions`).
@@ -374,7 +374,7 @@ récompenses en attente (C29), `combat` (C30, C34, C37). Le deck reste caché : 
 Valeurs relues dans `assets/i18n/fr.json` et `en.json` le 2026-11-10.
 
 Réutilisés : `hand.title` (« Main »), `hand.empty`, `units.header` (« Unités : {count}/{command} » ; `{count}` = 0,
-`{command}` = 1 donne « Unités : 0/1 » / « Units: 0/1 »), `deck.count`, `discard.count` (« Défausse : {count} carte(s) »,
+`{command}` = 1 donne « Unités : 0/1 » / « Units: 0/1 »), `deck.count`, `discard.count` (« Défausse {count} »,
 devenu le libellé du bouton), `play_area.title`, `play_area.token_tooltip` (jetons disponibles), `play.basic` et `play.strong`
 (infobulles des boutons d'effet), `round.announce.optional` et `.mandatory` (infobulle de « Finir la manche… »),
 `end_turn.confirm` et `end_turn.cancel`, `offers.button`, `offers.close` (« Fermer »), `site.conquered.*`.

@@ -127,7 +127,7 @@ Ajoutés dans `fr.json` et `en.json` :
 | `app.title` | — | Iter Arcanum (prototype) | Iter Arcanum (prototype) |
 | `hand.title` | — | Main | Hand |
 | `hand.empty` | — | Aucune carte en main | No card in hand |
-| `deck.count` | `count` | Deck : {count} carte(s) | Deck: {count} card(s) |
+| `deck.count` | `count` | Deck {count} | Deck {count} |
 | `toy.card.name` | `number` | Carte {number} | Card {number} |
 | `action.draw_card` | — | Piocher | Draw |
 | `game.finished` | — | Partie terminée | Game over |

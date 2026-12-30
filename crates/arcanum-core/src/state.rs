@@ -144,7 +144,7 @@ pub(crate) struct PlayerState {
     /// Niveau du héros, 1 à la mise en place ; changé seulement par `LevelGained`, à la fin du
     /// tour (spec 035).
     pub(crate) level: u8,
-    /// Niveaux gagnés à la dernière fin de tour, pour le bandeau du tour suivant (spec 035) ;
+    /// Niveaux gagnés à la dernière fin de tour, pour la fenêtre du niveau pair (specs 035 et #20) ;
     /// vidés par la fin du tour suivant ou de la manche.
     pub(crate) levels_gained: Vec<u8>,
     /// Choix d'une action avancée en attente, un par niveau pair gagné à la fin du tour
@@ -635,6 +635,18 @@ impl GameState {
             && !self.round_end_announced()
             && player == self.active
             && !self.last_turns_due.contains(&player)
+    }
+
+    /// Issue #470 (MKUE p. 18) : la fin de la partie est annoncée et `player` a encore un dernier
+    /// tour à jouer après celui-ci ; public. Faux si la fin de la manche était déjà annoncée : la
+    /// partie finit alors avec elle.
+    pub fn last_turn_to_come(&self, player: PlayerId) -> bool {
+        if self.is_multiplayer() {
+            self.last_turns_due.contains(&player)
+        } else {
+            self.last_turn == LastTurn::Next
+                && !self.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+        }
     }
 
     /// Raison de la fin de partie, une fois `GameEnded` appliqué ; publique (spec 063).

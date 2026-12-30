@@ -173,7 +173,6 @@ le pluriel a ses propres clés, sans accord calculé.
 
 | Clé | Paramètres | Français | English |
 |---|---|---|---|
-| `inventory.title` | — | Inventaire | Inventory |
 | `inventory.crystals.red` | `count`, `limit` | Cristaux rouges : {count} sur {limit} | Red crystals: {count} of {limit} |
 | `inventory.crystals.blue` | `count`, `limit` | Cristaux bleus : {count} sur {limit} | Blue crystals: {count} of {limit} |
 | `inventory.crystals.white` | `count`, `limit` | Cristaux blancs : {count} sur {limit} | White crystals: {count} of {limit} |

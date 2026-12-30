@@ -147,7 +147,7 @@ pub use screen::{
     DiscardChoice, DiscardPrompt, DiscardToggle, DuelAction, DuelFighter, DuelResult, DuelScreen,
     DuelTargetRow, DummyCrystals, DummyFlip, DummyPile, DummySection, EffectButton,
     EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, FameBar, GainChoice,
-    GameScreen, GladeMenu, GladeOption, HandCard, HandOver, HealingButton, HeroPortrait,
+    GameScreen, GladeMenu, GladeOption, HandCard, HandOver, HealingButton, HeroPortrait, HeroSide,
     HistorySection, IconLine, InProgressPanel, InventoryLine, LevelChoiceWindow, LevelRow,
     ManaChoice, ManaPrompt, MeditationCard, MeditationWindow, OfferCardView, OfferColumn,
     OfferedSkillLine, OfferedSkills, OffersWindow, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE,

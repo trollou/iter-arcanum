@@ -138,7 +138,7 @@ La suite d'arcanum-ui passe sur la maquette quand `stakes` et `take` y sont gard
 - **L1** — Distorsion temporelle (spec 057) annoncée pendant le dernier tour : le tour de plus n'est pas dans la vue avant
   d'avoir commencé, le bandeau reste donc pendant les deux tours. Accepté : c'est rare, et la manche finit bien après.
 - **L2** — Dernier tour de la **partie** (cité révélée, dernière cité conquise) : son message reste celui des specs 063 et 064,
-  en haut du panneau de droite. Il n'est jamais en même temps que celui de la manche à plusieurs
+  dans un bandeau orange à part sous la barre de menu (issue #470). Il n'est jamais en même temps que celui de la manche à plusieurs
   (`GameState::on_last_turn`).
 - **L3** — Tour d'un ordinateur, pause de fin de tour ou bandeau de passage : pas de bandeau du dernier tour, il ne concerne
   que le joueur qui joue.

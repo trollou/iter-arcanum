@@ -243,8 +243,8 @@ des ennemis 0,8 s, spec #5).
   du choix de Léa (`undo_never_takes_back_ai_reply`, `undo_disabled_while_ai_decides`) — MKUE p. 5.
 - **C24** — Un panneau ou un résultat que l'écran garde pour qu'un joueur le voie (résultat d'un combat entre joueurs,
   spec #252 C26) n'est jamais adressé à un siège automatique : il est vu d'office (`ai_skips_duel_result_panel`).
-- **C25** — Les encarts de l'ordre du tour portent le nom et le héros comme aujourd'hui, et pour un ordinateur la
-  ligne « Ordinateur, niveau Hasard » (`turn_order.ai`) ; le liseré entoure le joueur qui décide, humain ou ordinateur
+- **C25** — Les encarts de l'ordre du tour portent le nom et le héros comme aujourd'hui, et pour un ordinateur
+  « Ordinateur, niveau Hasard » (`turn_order.ai`) en infobulle de son nom (issue #468) ; le liseré entoure le joueur qui décide, humain ou ordinateur
   (`turn_order_marks_ai`, `PlayerView::seats`). Un ordinateur sans nom s'appelle « Ordinateur 2 »
   (`player.default_ai_name`, sa place).
 
@@ -341,7 +341,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 - `play_area.title` : « Zone de jeu » (zone de Léa, C12) ; les lignes `play_area.line*` et les faits du tour
   (spec 073) pour la zone de l'ordinateur.
 - `preferences.display` : « Affichage » (section de la vitesse, C28) ; `preferences.animations` : « Animations » (C19).
-- `deck.count` : « Deck : {count} carte(s) » (en-tête du côté de l'ordinateur, cible des cartes gagnées, C18).
+- `deck.count` : « Deck {count} » (en-tête du côté de l'ordinateur, cible des cartes gagnées, C18).
 
 | Élément affiché | Variante | Clé |
 |---|---|---|
@@ -357,12 +357,13 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   « Ordinateur » ; pour un ordinateur, une liste déroulante « Niveau » (Hasard seul). Mise en page : vérification à
   l'œil.
 - **Récapitulatif** (C27).
-- **Encarts de l'ordre du tour** (C25, `PlayerView::seats`) : la ligne « Ordinateur, niveau Hasard » sous le nom ;
+- **Encarts de l'ordre du tour** (C25, `PlayerView::seats`) : « Ordinateur, niveau Hasard » en infobulle du nom (issue #468) ;
   liseré sur le joueur qui décide.
 - **Côté de l'ordinateur** (C12, C13, `GameScreen::shown_player`, `OpponentView`) : panneau du bas avec sa main
   masquée titrée « Main de Ordinateur 1 : 4 carte(s) » (`hand.title_of`, `hand_size`), dos de carte en éventail à la
-  place des cartes, ses unités et compétences ; panneau de droite avec son en-tête, ses points et jetons, sa zone de
-  jeu et ses faits du tour. Mise en page : celle du joueur, vérification à l'œil.
+  place des cartes, ses unités et compétences ; panneau de droite avec sa zone de
+  jeu et ses faits du tour, son encart déplié à sa place avec ses points ; celui du joueur de l'écran reste en tête avec
+  ses propres valeurs (issue #468, `own_side_stays_during_ai_turn`). Mise en page : celle du joueur, vérification à l'œil.
 - **Animations de l'ordinateur** (C14 à C20) : vols de cartes (jouées, Blessures, gains), pulsation des unités et
   compétences, trajet de la figurine, départ des ennemis. Couleurs et dessin de la pulsation : vérification à l'œil.
 - **Barre d'action pendant une décision de l'ordinateur** (C20, C22) : « Ordinateur 1 réfléchit… » et, dans son tour,

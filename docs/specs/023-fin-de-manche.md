@@ -204,7 +204,7 @@ Affichage (arcanum-ui) :
   Échap revient au bandeau (`announcing_with_cards_asks_confirmation`) (Q2).
 - **C23 bis** — Deck et main vides : le bouton envoie `AnnounceEndOfRound` tout de suite, puisque c'est la seule action possible ; le
   bouton disparaît dès qu'une carte est jouée (`mandatory_announce_needs_no_confirmation`).
-- **C24** — Au tour 1 d'une manche autre que la première, tant qu'aucune carte n'est jouée, une ligne « Nouvelle manche : la Source a
+- **C24** — *(Retirée par l'issue #470, Mathieu, 2026-12-30, avec son libellé `round.new`.)* Au tour 1 d'une manche autre que la première, tant qu'aucune carte n'est jouée, une ligne « Nouvelle manche : la Source a
   été relancée et votre deck remélangé. » s'affiche sous la ligne du tour (`panel_announces_new_round`).
 - **C25** — De nuit, le plateau de jeu est couvert d'un voile sombre ; de jour, non (`board_is_veiled_at_night`, sur la fonction qui
   donne la couleur du voile selon le moment de la journée) (Q3).
@@ -251,7 +251,7 @@ Ajoutés ou modifiés dans `fr.json` et `en.json`.
 | `round.announce.cancel` | — | Annuler | Cancel |
 | `time_of_day.icon.day` | — | Jour | Day |
 | `time_of_day.icon.night` | — | Nuit | Night |
-| `round.new` | — | Nouvelle manche : la Source a été relancée et votre deck remélangé. | New round: the Source was rerolled and your deck reshuffled. |
+| `round.new` (retirée, issue #470) | — | Nouvelle manche : la Source a été relancée et votre deck remélangé. | New round: the Source was rerolled and your deck reshuffled. |
 | `game.last_round` | — | Partie terminée : la dernière manche est jouée. | Game over: the last round has been played. |
 
 `game.finished` reste pour une partie qui n'a plus de décision pour une autre raison.

@@ -949,7 +949,6 @@ pub struct CrystalGroup {
 /// Ligne « Inventaire » du panneau latéral (spec 021).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InventoryLine {
-    pub title: String,
     /// Une par couleur de base, dans l'ordre rouge, bleu, blanc, vert.
     pub groups: Vec<CrystalGroup>,
 }
@@ -970,12 +969,13 @@ pub struct HandOver {
     pub turn_over: Option<String>,
 }
 
-/// Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite.
+/// Spec #192 (C12, C14), issue #468 : le ruban « Ordre du tour », en tête du panneau de droite, et
+/// les encarts des autres joueurs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnOrderSection {
     /// « Ordre du tour ».
     pub title: String,
-    /// Un encart par joueur (et le fantôme en solo), dans l'ordre du tour.
+    /// Une carte par joueur (et le fantôme), dans l'ordre du tour.
     pub cards: Vec<TurnOrderCard>,
     /// « Sam a annoncé la fin de la manche : c'est votre dernier tour. », pour les autres.
     pub announced: Option<String>,
@@ -983,23 +983,86 @@ pub struct TurnOrderSection {
     pub skipped: Option<String>,
 }
 
-/// Spec #192 : l'encart court d'un joueur, ou du joueur fantôme (`player` vide).
+impl TurnOrderSection {
+    /// Issue #468 : les autres joueurs dans l'ordre des sièges, le même à chaque manche.
+    pub fn others(&self) -> Vec<&TurnOrderCard> {
+        let mut others: Vec<_> = self
+            .cards
+            .iter()
+            .filter(|card| card.player.is_some() && !card.own)
+            .collect();
+        others.sort_by_key(|card| card.player);
+        others
+    }
+}
+
+/// Issue #468 : ce que montre l'encart complet d'un joueur, celui de l'écran ou l'ordinateur qui
+/// joue.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeroSide {
+    pub portrait: Option<HeroPortrait>,
+    pub level: String,
+    pub fame: crate::IconValue,
+    pub fame_bar: super::FameBar,
+    pub level_stats: IconLine,
+    pub points: IconLine,
+    pub reputation: ReputationNote,
+    pub city_shields: Option<String>,
+    pub interaction_influence: Option<String>,
+    pub inventory: InventoryLine,
+    pub tactic: Option<TacticLine>,
+    pub deck: String,
+    pub discard: PurchaseButton,
+    pub set_aside: Option<String>,
+}
+
+impl HeroSide {
+    /// L'encart du joueur que montre l'écran.
+    pub fn of(screen: &super::GameScreen) -> Self {
+        HeroSide {
+            portrait: screen.portrait.clone(),
+            level: screen.player_level.clone(),
+            fame: screen.player_fame.clone(),
+            fame_bar: screen.fame_bar.clone(),
+            level_stats: screen.level_stats.clone(),
+            points: screen.points.clone(),
+            reputation: screen.reputation.clone(),
+            city_shields: screen.city_shields.clone(),
+            interaction_influence: screen.interaction_influence.clone(),
+            inventory: screen.inventory.clone(),
+            tactic: screen.tactic.clone(),
+            deck: screen.deck.clone(),
+            discard: screen.discard_button.clone(),
+            set_aside: screen.set_aside.clone(),
+        }
+    }
+}
+
+/// Spec #192 : un joueur, ou le joueur fantôme (`player` vide) : sa case du ruban et son encart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnOrderCard {
     pub player: Option<arcanum_core::PlayerId>,
+    /// Issue #468 : le joueur de l'écran, dont l'encart est le premier.
+    pub own: bool,
+    /// Issue #468 : son nom dans le ruban : « Vous », « Fantôme », « Ordi. 2 », « Léa ».
+    pub chip: String,
+    /// Issue #468 : le numéro de sa tactique dans le ruban, une fois prise.
+    pub number: Option<String>,
     /// Sa petite figurine (spec 061, 075).
     pub portrait: HeroPortrait,
     /// « Léa · Arythea », le héros seul pour le joueur en solo, « Joueur fantôme : Goldyx ».
     pub title: String,
-    /// « Tactique : 3 Planification », une fois prise.
+    /// « Tactique : 3 Planification », une fois prise (infobulle du ruban).
     pub tactic: Option<String>,
-    /// « Niveau 2 », pour un joueur.
+    /// « Planification », dans son encart déplié (le numéro est dans le ruban).
+    pub tactic_name: Option<String>,
+    /// « Niv. 2 », pour un joueur.
     pub level: Option<String>,
     /// L'icône Gloire et sa valeur, pour un joueur.
     pub fame: Option<crate::IconValue>,
-    /// « Réputation +1 », pour un joueur.
+    /// « Rép. +1 », pour un joueur.
     pub reputation: Option<String>,
-    /// « Main 5 · Deck 11 · Défausse 0 », pour un joueur.
+    /// « Main 5 · Deck 11 », pour un joueur.
     pub cards: Option<String>,
     /// Spec #200 (C25) : « Ordinateur, niveau Hasard », pour un ordinateur.
     pub seat: Option<String>,
@@ -1007,12 +1070,12 @@ pub struct TurnOrderCard {
     pub last_turn_played: Option<String>,
     /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».
     pub flipped: Option<String>,
-    /// Le joueur de l'écran : liseré à la couleur d'accent ; spec #200 (C25) : l'ordinateur qui
-    /// décide.
+    /// Le joueur actif, au liseré doré : l'ordinateur qui joue ou décide (spec #200, C25), sinon
+    /// le joueur de l'écran.
     pub current: bool,
-    /// Spec #313 (C18) : « Défausse », pour chaque autre joueur ; grisé si elle est vide.
+    /// Spec #313 (C18) : « Défausse 3 », pour chaque autre joueur ; grisé si elle est vide.
     pub discard: Option<PurchaseButton>,
-    /// Spec #313 (C18) : « Tour précédent », pour chaque autre joueur ; grisé avant son premier
+    /// Spec #313 (C18) : « Tour préc. », pour chaque autre joueur ; grisé avant son premier
     /// tour terminé.
     pub previous_turn: Option<PurchaseButton>,
 }
@@ -1410,8 +1473,6 @@ pub struct TacticCard {
 /// La tactique du joueur dans le panneau de droite (spec 060).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TacticLine {
-    /// « N° 3 »
-    pub number: String,
     pub name: String,
     /// Son texte, en infobulle.
     pub text: String,
@@ -1441,7 +1502,7 @@ pub struct DummySection {
     pub portrait: HeroPortrait,
     /// « Joueur fantôme : Goldyx ».
     pub title: String,
-    /// « Tactique : 2 Faux départ », une fois tirée.
+    /// « Faux départ », une fois tirée.
     pub tactic: Option<String>,
     /// « Deck (11) » et une case par carte, en dos de carte (MKUE p. 15, *Note 1* ; spec #21, C1).
     pub deck: DummyPile,
@@ -1449,10 +1510,6 @@ pub struct DummySection {
     /// sa défausse (spec 061, C38 ; spec #21, C6).
     pub discard: DummyPile,
     pub crystals: DummyCrystals,
-    /// « Compétences cachées : 3 », en solo seulement (spec #198, C6).
-    pub skills: Option<String>,
-    /// « Dernier tour : Rage, Célérité, Marche ».
-    pub last_turn: String,
     /// « A annoncé la fin de la manche : c'est votre dernier tour. », en orange (C40).
     pub announced: Option<String>,
 }
@@ -1474,7 +1531,7 @@ pub struct PileCell {
     /// La couleur de la carte ; aucune pour un dos de carte (deck).
     pub color: Option<BasicColor>,
     pub mark: CellMark,
-    /// Le nom de la carte et l'aide de la barre.
+    /// Le nom de la carte, les cartes en plus si elle est du dernier tour, et l'aide de la barre.
     pub tooltip: String,
 }
 
@@ -1493,8 +1550,6 @@ pub enum CellMark {
 /// par couleur, sans emplacement vide (retour de Mathieu).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DummyCrystals {
-    /// « Cristaux ».
-    pub title: String,
     pub crystals: Vec<BasicColor>,
     /// « bleu : 1, vert : 2 ».
     pub tooltip: String,

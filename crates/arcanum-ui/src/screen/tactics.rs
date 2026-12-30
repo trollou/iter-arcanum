@@ -460,10 +460,6 @@ pub(super) fn tactic_line(
     .flatten()
     .collect();
     Some(TacticLine {
-        number: catalog.format(
-            "tactic.number",
-            &[("number", &tactic.tactic.number().to_string())],
-        ),
         name: tactic_name(tactic.tactic, catalog),
         text: tactic_text(tactic.tactic, catalog),
         flipped: tactic.flipped.then(|| catalog.text("tactic.flipped")),

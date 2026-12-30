@@ -285,9 +285,9 @@ Interface (arcanum-ui, modèle d'écran) :
 - **C27** — Étape Options pour Conquête en solitaire : pas de case `new_game.options.dummy`, le texte
   `new_game.options.dummy_required` à sa place, la liste du héros du fantôme présente ; la partie se crée toujours avec le
   fantôme (`solo_conquest_dummy_is_required`) — Q3.
-- **C28** — Panneau : la ligne `scenario.cities_progress` (« Cités conquises : 1/2 ») sous la ligne de la manche, nourrie par
-  `PlayerView::conquest` (`panel_shows_cities_progress`).
-- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest` ; pendant le dernier tour, la ligne `scenario.last_turn`
+- **C28** — Barre du haut, après le nom du scénario (issue #464 ; d'abord dans le panneau) : `scenario.cities_progress`
+  (« Cités conquises : 1/2 »), nourrie par `PlayerView::conquest` (`bar_shows_cities_progress`).
+- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest`, orange sous la barre de menu (issue #470) ; pendant le dernier tour, la ligne `scenario.last_turn` (retirée en solo, issue #470)
   (`panel_announces_last_turn_after_conquest`).
 - **C30** — Fenêtre de fin de C16 : la raison `score.reason.all_cities_conquered`, la ligne `score.outcome.success`, les sept
   lignes de la spec 063, les cinq lignes de conquête, le total, `score.no_titles_solo` (`end_window_shows_conquest_score`).
@@ -328,7 +328,8 @@ La forme du plateau de jeu, lue par l'infobulle d'exploration, est déjà dans l
 
 ## Libellés (i18n)
 
-Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `scenario.last_turn` (« Dernier tour »), `score.title` (« Fin de
+Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `scenario.last_turn` (à plusieurs seulement depuis
+l'issue #470), `score.title` (« Fin de
 partie »), `score.reason.last_round` (« La dernière manche est jouée. »), `score.fame`, `score.knowledge`, `score.loot`,
 `score.leader`, `score.conqueror`, `score.adventurer`, `score.beating`, `score.total`, `score.show_board`, `score.reopen`
 (spec 063, valeurs inchangées), `game.finished` (« Partie terminée », message du panneau pour la fin par conquête),
@@ -371,9 +372,9 @@ Textes obtenus : `scenario.cities_progress` avec 1 et 2 donne « Cités conquise
   avec les neuf textes `scenario.solo_conquest.*` (C26, `ScenarioId::ALL`). Étape Options : titre de la case remplacé par le
   texte `new_game.options.dummy_required`, puis la liste du héros du fantôme (C27). Récapitulatif : comme aujourd'hui, le héros
   du fantôme s'il est choisi.
-- **Panneau latéral** : sous « Manche 2/6 · Nuit (tour 3) », la ligne « Cités conquises : 1/2 » (C28,
-  `PlayerView::conquest`) ; après la conquête de la seconde cité, le bandeau `scenario.last_turn_next_conquest`, puis la ligne
-  « Dernier tour » pendant le dernier tour (C29, `PlayerView::last_turn` et `PlayerView::scenario`). Fin de partie : message
+- **Barre du haut** : « Cités conquises : 1/2 » après le nom du scénario (C28, `PlayerView::conquest` ; issue #464).
+- **Panneau latéral** : après la conquête de la seconde cité, le bandeau `scenario.last_turn_next_conquest`, puis la ligne
+  « Dernier tour » (retirée, issue #470) pendant le dernier tour (C29, `PlayerView::last_turn` et `PlayerView::scenario`). Fin de partie : message
   `game.finished` et bouton « Score final », comme la spec 063.
 - **Fenêtre de fin** (spec 063, même cadre) : la raison, la ligne de mission en gras sous la raison, les sept lignes des Hauts
   Faits, les cinq lignes de conquête, le total en gras, `score.no_titles_solo` en petit (C30, C31, `PlayerView::final_score` et

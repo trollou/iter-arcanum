@@ -31,7 +31,7 @@
     "next_planning": "Next draw: +1 if you keep at least 2 cards (Planning)"
   },
   "deck": {
-    "count": "Deck: {count} card(s)"
+    "count": "Deck {count}"
   },
   "game": {
     "finished": "Game over",
@@ -380,8 +380,8 @@
       "several_game_end": "A city is revealed: all players, including whoever revealed it, play one last turn. If the Round ends during it, the game ends immediately.\nOtherwise, the game ends after the 3rd round.",
       "several_scoring": "Fame and Achievements, with titles.\nMost Fame wins; if tied, the victory is shared."
     },
+    "last_turn": "Last turn of the game",
     "last_turn_next": "City revealed: one last turn after this one.",
-    "last_turn": "Last turn",
     "solo_conquest": {
       "name": "Solo Conquest",
       "tagline": "The reference solo scenario",
@@ -1130,7 +1130,7 @@
     "title_of": "{name}'s play area"
   },
   "discard": {
-    "count": "Discard pile: {count} card(s)",
+    "count": "Discard {count}",
     "title": "Discard pile",
     "title_of": "{name}'s discard pile"
   },
@@ -1161,7 +1161,13 @@
   },
   "turn_order": {
     "title": "Turn order",
-    "cards": "Hand {hand} · Deck {deck} · Discard {discard}",
+    "cards": "Hand {hand} · Deck {deck}",
+    "level": "Lv. {level}",
+    "reputation": "Rep. {amount}",
+    "you": "You",
+    "dummy": "Dummy",
+    "ai_short": "AI {n}",
+    "previous_turn_short": "Prev. turn",
     "last_turn_played": "Last turn played",
     "announced": "{name} announced the end of the round: this is your last turn.",
     "flipped": "Full defense: skips their next turn",
@@ -1189,8 +1195,7 @@
       "confirm": "Confirm",
       "cancel": "Cancel",
       "button_short": "End the round…"
-    },
-    "new": "New round: the Source was rerolled and your deck reshuffled."
+    }
   },
   "end_turn": {
     "button": "End turn…",
@@ -1242,7 +1247,6 @@
     "taken": "taken:"
   },
   "inventory": {
-    "title": "Inventory",
     "crystals": {
       "red": "Red crystals: {count} of {limit}",
       "blue": "Blue crystals: {count} of {limit}",
@@ -1520,8 +1524,6 @@
     "city_shields": "Shields in the city: Influence +{bonus}"
   },
   "level": {
-    "gained": "Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token",
-    "gained_even": "Level {level}: a Skill and an Advanced Action gained",
     "row": "Level {level} ({fame} Fame): {reward}",
     "track_title": "Hero progression",
     "current": "(current level)",
@@ -2432,7 +2434,6 @@
     },
     "choose_title": "Choose a Tactic ({time})",
     "flipped": "Flipped: used",
-    "number": "No. {number}",
     "rethink_prompt": "Rethink: check up to 3 cards to discard",
     "rethink_confirm": "Discard and draw {count} card(s)",
     "steal_prompt": "Mana Steal: choose a basic-color die",
@@ -2468,18 +2469,10 @@
     "deck_hint": "Face-down cards: their order stays secret.",
     "discard_hint": "Click to see their discard pile.",
     "discard_title": "Dummy player's discard pile",
-    "crystals": "Crystals",
     "crystal_count": "{color}: {count}",
     "tactic": "Tactic: {number} {name}",
-    "last_turn": "Last turn: {cards}",
-    "last_turn_extra": "Last turn: {cards}; {color}: {count} more",
-    "last_turn_none": "Last turn: no card",
-    "announced": "Announced the End of the Round: this is your last turn.",
-    "skills": "Hidden Skills: {count}"
-  },
-  "round_order": {
-    "player_first": "You play first",
-    "dummy_first": "The Dummy player plays first"
+    "extra_cards": "{color}: {count} more card(s)",
+    "announced": "Announced the End of the Round: this is your last turn."
   },
   "tutorial": {
     "next": "Next",

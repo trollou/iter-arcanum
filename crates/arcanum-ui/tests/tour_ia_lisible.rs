@@ -684,10 +684,11 @@ fn turn_order_cards_have_discard_and_previous_turn() {
     let (mut session, mut lea) = started(config());
     let card = ai_card(&session, AI);
     let discard = card.discard.expect("« Défausse »");
-    assert_eq!(discard.label, "Défausse");
+    assert_eq!(discard.label, "Défausse 0");
     assert_eq!(discard.command, None, "défausse vide");
     let previous = card.previous_turn.expect("« Tour précédent »");
-    assert_eq!(previous.label, "Tour précédent");
+    assert_eq!(previous.label, "Tour préc.");
+    assert_eq!(previous.tooltip.as_deref(), Some("Tour précédent"));
     assert_eq!(previous.command, None, "aucun tour terminé");
     let own = ai_card(&session, LEA);
     assert_eq!((own.discard, own.previous_turn), (None, None));
@@ -740,7 +741,7 @@ fn opponent_discard_window() {
     assert_eq!(session.discard_window(&catalog), None, "joueur inconnu");
 }
 
-// C20 : pendant la pause, « Défausse : n carte(s) » du côté de l'ordinateur ouvre sa défausse.
+// C20 : pendant la pause, « Défausse n » du côté de l'ordinateur ouvre sa défausse.
 #[test]
 fn ai_side_discard_opens() {
     let catalog = french();
@@ -748,8 +749,10 @@ fn ai_side_discard_opens() {
     play_until(&mut session, &mut lea, paused_after_cards);
     let count = opponent(&session, AI).discard.len();
     let button = session.screen(&catalog).discard_button;
-    assert_eq!(button.label, format!("Défausse : {count} carte(s)"));
+    assert_eq!(button.label, format!("Défausse {count}"));
     assert_eq!(button.command, Some(Command::OpenPlayerDiscard(AI)));
+    // Issue #468 : la touche D ouvre toujours la défausse de Léa, dont l'encart reste affiché.
+    assert_eq!(button.shortcut, None);
 }
 
 // C21 : « Tour précédent » ouvre « Tour précédent de Ordinateur 2 » : ses cartes jouées puis ses
@@ -929,6 +932,39 @@ fn last_turn_banner_waits_for_the_end_of_the_pause() {
     );
 }
 
+// Issue #470 : « Dernier tour de la partie » attend aussi « Suivant ».
+#[test]
+fn game_last_turn_banner_waits_for_the_end_of_the_pause() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    // Au début d'un tour de Léa, l'annonce posée : l'ordinateur joue son dernier tour, puis elle.
+    play_until(&mut session, &mut lea, |session| {
+        matches!(
+            session.runner().log().entries().last(),
+            Some(entry) if matches!(entry.event, Event::TurnStarted { player: LEA, .. })
+        ) && !paused(session)
+    });
+    let mut log = arcanum_core::EventLog::default();
+    let mut decision = 0;
+    for entry in session.runner().log().entries() {
+        decision = entry.decision;
+        log.push(decision, entry.event.clone());
+    }
+    log.push(decision, Event::LastTurnAnnounced { player: LEA });
+    let mut session =
+        GameSession::from_log(log, arcanum_core::RngPositions::new()).expect("journal valide");
+    session.run_frame();
+    play_until(&mut session, &mut lea, paused);
+    assert!(session.view().on_last_turn);
+    assert_eq!(session.screen(&catalog).last_turn, None);
+    session.command(Command::EndAiPause);
+    session.run_frame();
+    assert_eq!(
+        session.screen(&catalog).last_turn.as_deref(),
+        Some("Dernier tour de la partie")
+    );
+}
+
 // Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour
 // précédent » de son encart est actif et la fenêtre dit « Rien de marquant ».
 #[test]
@@ -996,4 +1032,114 @@ fn hand_over_lets_consultation_windows_act() {
     session.shortcut(Shortcut::Cancel);
     assert_eq!(session.discard_window(&catalog), None);
     assert!(session.hand_over().is_some(), "le bandeau reste");
+}
+
+// Issue #468 : le ruban nomme les ordinateurs en court, et le nom complet reste sur l'encart ; les
+// encarts des autres joueurs suivent les sièges, pas l'ordre du tour.
+#[test]
+fn ribbon_names_and_fixed_places() {
+    let (mut session, mut lea) = started(config_two_ai());
+    let section = session.screen(&french()).turn_order.expect("ruban");
+    let chip = |player: PlayerId| {
+        section
+            .cards
+            .iter()
+            .find(|card| card.player == Some(player))
+            .map(|card| (card.chip.as_str(), card.own))
+    };
+    assert_eq!(chip(LEA), Some(("Vous", true)));
+    assert_eq!(chip(AI), Some(("Ordi. 2", false)));
+    assert_eq!(chip(AI_THIRD), Some(("Ordi. 3", false)));
+    let mut orders = std::collections::BTreeSet::new();
+    for _ in 0..400 {
+        let section = session.screen(&french()).turn_order.expect("ruban");
+        let others: Vec<_> = section.others().iter().map(|card| card.player).collect();
+        assert_eq!(others, [Some(AI), Some(AI_THIRD)]);
+        orders.insert(
+            section
+                .cards
+                .iter()
+                .map(|card| card.player)
+                .collect::<Vec<_>>(),
+        );
+        if orders.len() > 1 {
+            break;
+        }
+        let round = session.view().round;
+        play_until(&mut session, &mut lea, |session| {
+            session.view().round > round || paused(session)
+        });
+        idle_pause(&mut session);
+    }
+    assert!(
+        orders.len() > 1,
+        "l'ordre du tour a changé au moins une fois"
+    );
+}
+
+// Issue #468 : un ordinateur nommé garde son nom dans le ruban ; un humain sans nom n'est pas un
+// ordinateur.
+#[test]
+fn ribbon_keeps_entered_names() {
+    let chip = |session: &GameSession, player: PlayerId| {
+        let section = session.screen(&french()).turn_order.expect("ruban");
+        let card = section
+            .cards
+            .into_iter()
+            .find(|card| card.player == Some(player));
+        card.map(|card| card.chip)
+    };
+    let mut named = config_two_ai();
+    named.player_names[1] = "Hal".into();
+    let (session, _) = started(named);
+    assert_eq!(chip(&session, AI).as_deref(), Some("Hal"));
+    let mut humans = config_two_ai();
+    humans.seats[2] = arcanum_core::Seat::Human;
+    humans.player_names[0] = String::new();
+    let (session, _) = started(humans);
+    // Le siège qui choisit sa tactique le premier est « Vous » ; l'autre humain garde sa place.
+    assert_eq!(chip(&session, AI_THIRD).as_deref(), Some("Vous"));
+    assert_eq!(chip(&session, LEA).as_deref(), Some("Joueur 1"));
+}
+
+/// Passe la pause en cours, s'il y en a une.
+fn idle_pause(session: &mut GameSession) {
+    if paused(session) {
+        session.command(Command::EndAiPause);
+        frame(session);
+    }
+}
+
+// Issue #468 ; spec #200, C12 : pendant le tour d'un ordinateur, l'encart de Léa garde ses valeurs,
+// sans bouton de tactique, et le liseré passe sur l'ordinateur, pause comprise.
+#[test]
+fn own_side_stays_during_ai_turn() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    assert_eq!(session.screen(&catalog).own_side, None);
+    play_until(&mut session, &mut lea, paused_after_cards);
+    let screen = session.screen(&catalog);
+    let own = screen.own_side.expect("l'encart de Léa");
+    let view = session.view();
+    let name = |portrait: Option<arcanum_ui::HeroPortrait>| portrait.map(|hero| hero.name);
+    assert_eq!(name(own.portrait).as_deref(), Some("Léa · Arythea"));
+    assert_eq!(
+        name(screen.portrait).as_deref(),
+        Some("Ordinateur 2 · Tovak")
+    );
+    assert_eq!(own.deck, format!("Deck {}", view.deck_size));
+    assert_eq!(
+        own.discard.label,
+        format!("Défausse {}", view.discard.len())
+    );
+    assert!(own.tactic.expect("sa tactique").buttons.is_empty());
+    let current: Vec<_> = screen
+        .turn_order
+        .expect("ruban")
+        .cards
+        .into_iter()
+        .filter(|card| card.current)
+        .map(|card| card.player)
+        .collect();
+    assert_eq!(current, [Some(AI)]);
 }

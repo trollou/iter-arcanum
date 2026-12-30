@@ -10,13 +10,14 @@ use support::scenarios::{
 
 use arcanum_core::{
     BasicColor, Event, GameConfig, GameEndReason, GameState, Hero, Hex, PlayerId, Scenario,
-    ScenarioId, apply, new_game, view,
+    ScenarioId, UndoStatus, apply, new_game, view,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{self, Outcome, SCORES_FILE};
 use arcanum_ui::{
-    BoardCamera, Command, GameScreen, GameSession, NewGameSheet, NewGameStep, ScreenMode,
-    ScreenPhase, board_players, board_screen, game_screen, hex_center,
+    BoardCamera, Command, GameScreen, GameSession, MenuState, NewGameSheet, NewGameStep,
+    ScreenMode, ScreenPhase, board_players, board_screen, controls_screen, game_screen, hex_center,
+    menu_bar,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -376,7 +377,11 @@ fn screen_of(state: &GameState, player: PlayerId, catalog: &Catalog) -> GameScre
 
 /// Conquête éclair à deux, Léa à son tour, `conquered` des deux cités conquises par Léa.
 fn blitz_with(conquered: usize) -> GameState {
-    let mut events = setup(Scenario::blitz_conquest(), 2);
+    blitz_of(2, conquered)
+}
+
+fn blitz_of(players: usize, conquered: usize) -> GameState {
+    let mut events = setup(Scenario::blitz_conquest(), players);
     events.push(Event::TurnStarted {
         player: LEA,
         turn: 1,
@@ -394,24 +399,30 @@ fn blitz_with(conquered: usize) -> GameState {
     events.iter().fold(GameState::default(), apply)
 }
 
-// C29 — spec 064, C28 : « Cités conquises : n/N » pour chaque joueur.
+// C29 — spec 064, C28 : « Cités conquises : n/N » pour chaque joueur, dans la barre du haut
+// (issue #464).
 #[test]
 fn conquest_progress_for_every_player() {
     let catalog = french();
     let state = blitz_with(1);
     for player in [LEA, SAM] {
         assert_eq!(
-            screen_of(&state, player, &catalog)
-                .cities_progress
-                .as_deref(),
+            menu_bar(
+                &view(&state, player),
+                &controls_screen(UndoStatus::NothingSinceTurnStart, false, None, &catalog),
+                MenuState::default(),
+                &catalog,
+            )
+            .cities_progress
+            .as_deref(),
             Some("Cités conquises : 1/2"),
             "{player:?}"
         );
     }
 }
 
-// C30 — MKUE p. 19, *Scenario End* : après la dernière cité, le bandeau, puis « Dernier tour »
-// au dernier tour de la partie, pour chacun.
+// C30 — MKUE p. 19, *Scenario End* : après la dernière cité, le bandeau, jusqu'au dernier
+// tour de la partie, pour chacun.
 #[test]
 fn conquest_last_turn_banners() {
     let catalog = french();
@@ -423,7 +434,6 @@ fn conquest_last_turn_banners() {
             Some("Toutes les cités sont conquises : après ce tour, encore un dernier tour."),
             "{player:?}"
         );
-        assert_eq!(screen.last_turn, None);
     }
     // Sam joue son dernier tour, puis Léa, le conquérant, le sien : le dernier de la partie.
     let state = [SAM, LEA].into_iter().fold(state, |state, player| {
@@ -431,13 +441,22 @@ fn conquest_last_turn_banners() {
     });
     for player in [LEA, SAM] {
         let screen = screen_of(&state, player, &catalog);
-        assert_eq!(
-            screen.last_turn.as_deref(),
-            Some("Dernier tour"),
-            "{player:?}"
-        );
-        assert_eq!(screen.last_turn_next, None);
+        assert_eq!(screen.last_turn_next, None, "{player:?}");
     }
+    // Issue #470 : le bandeau du dernier tour, pour celle qui le joue seulement.
+    let last_turn = |state: &GameState, player| screen_of(state, player, &catalog).last_turn;
+    assert_eq!(
+        last_turn(&state, LEA).as_deref(),
+        Some("Dernier tour de la partie")
+    );
+    assert_eq!(last_turn(&state, SAM), None);
+    let ended = apply(
+        state,
+        &Event::GameEnded {
+            reason: GameEndReason::AllCitiesConquered,
+        },
+    );
+    assert_eq!(last_turn(&ended, LEA), None);
 }
 
 // Issue #223 — MKUE p. 10, *City Assaults* 2 : à plusieurs, l'infobulle d'une cité parle au
@@ -507,15 +526,17 @@ fn shared_city_tooltip_speaks_to_the_viewer() {
     );
 }
 
-// Issue #223 — MKUE p. 18 : à plusieurs, pendant son propre dernier tour, un joueur lit
-// « Dernier tour », même si d'autres jouent encore après lui ; avant, le bandeau d'annonce.
+// Issues #223 et #470 — MKUE p. 18 : à plusieurs, pendant son propre dernier tour, un joueur lit
+// « Dernier tour de la partie », même si d'autres jouent encore après lui ; avant, l'annonce.
 #[test]
-fn own_last_turn_reads_last_turn() {
+fn own_last_turn_replaces_the_announcement() {
     let catalog = french();
     let state = apply(blitz_with(2), &Event::LastTurnAnnounced { player: LEA });
     // Léa vient d'annoncer : ce n'est pas encore son dernier tour.
     assert!(!view(&state, LEA).on_last_turn);
-    assert!(screen_of(&state, LEA, &catalog).last_turn_next.is_some());
+    let lea = screen_of(&state, LEA, &catalog);
+    assert!(lea.last_turn_next.is_some());
+    assert_eq!(lea.last_turn, None);
     // Sam joue son dernier tour, Léa jouera le sien ensuite.
     let state = apply(
         state,
@@ -525,10 +546,48 @@ fn own_last_turn_reads_last_turn() {
         },
     );
     let sam = screen_of(&state, SAM, &catalog);
-    assert_eq!(sam.last_turn.as_deref(), Some("Dernier tour"));
     assert_eq!(sam.last_turn_next, None);
+    assert_eq!(sam.last_turn.as_deref(), Some("Dernier tour de la partie"));
     // Léa, qui attend, lit encore l'annonce.
     let lea = screen_of(&state, LEA, &catalog);
-    assert_eq!(lea.last_turn, None);
     assert!(lea.last_turn_next.is_some());
+    assert_eq!(lea.last_turn, None);
+}
+
+// Issue #470 — MKUE p. 18, *Scenario End* : à trois, celui qui a joué son dernier tour n'en attend
+// plus, même si la partie continue ; la partie finie, plus d'annonce pour personne.
+#[test]
+fn no_last_turn_promised_once_played() {
+    let catalog = french();
+    let next = |state: &GameState, player| screen_of(state, player, &catalog).last_turn_next;
+    let state = apply(blitz_of(3, 2), &Event::LastTurnAnnounced { player: LEA });
+    let state = [SAM, MAX].into_iter().fold(state, |state, player| {
+        apply(state, &Event::TurnStarted { player, turn: 2 })
+    });
+    assert_eq!(next(&state, SAM), None);
+    assert_eq!(next(&state, MAX), None);
+    assert!(next(&state, LEA).is_some());
+    let ended = apply(
+        state,
+        &Event::GameEnded {
+            reason: GameEndReason::AllCitiesConquered,
+        },
+    );
+    assert_eq!(next(&ended, LEA), None);
+}
+
+// Issue #470 — MKUE p. 4, 4.d : à plusieurs, la fin de la manche annoncée avant celle de la partie.
+#[test]
+fn no_last_turn_promised_after_the_end_of_round_announcement() {
+    let catalog = french();
+    let state = [
+        Event::EndOfRoundAnnounced { player: SAM },
+        Event::LastTurnAnnounced { player: LEA },
+    ]
+    .iter()
+    .fold(blitz_with(2), apply);
+    for player in [LEA, SAM] {
+        let screen = screen_of(&state, player, &catalog);
+        assert_eq!(screen.last_turn_next, None, "{player:?}");
+    }
 }
