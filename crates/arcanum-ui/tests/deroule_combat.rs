@@ -780,6 +780,31 @@ fn attack_shows_shared_resistances_and_calculation() {
     assert_eq!(panel.block_rule, None);
 }
 
+// Issue #476 : l'étoile d'abord, sans effacer « ÷2 » (spec 032).
+#[test]
+fn star_comes_before_the_halved_mark() {
+    let catalog = french();
+    let state = fighting_with(
+        &[card(Improvisation, 1), card(March, 1)],
+        &[(ironclads(), ORCS_2)],
+        &[],
+    );
+    let state = skip_to_attack_phase(&state);
+    let state = done(
+        &state,
+        Action::DeclareAttack {
+            targets: vec![foe(&state, ORCS_2)],
+        },
+    );
+    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
+    let marks: Vec<_> = held(&screen, card(Improvisation, 1))
+        .basic_effects
+        .iter()
+        .map(|button| button.mark.clone())
+        .collect();
+    assert_eq!(marks[2].as_deref(), Some("★ ÷2"));
+}
+
 // Spec 032 C19
 #[test]
 fn hand_marks_how_cards_will_count() {

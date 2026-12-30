@@ -627,7 +627,7 @@ pub(super) fn spell_effects(
                 let wounds = view.filter(|_| command.is_some()).and_then(|view| {
                     payment_wounds_mark(view, cast_colors(definition, strong, option), catalog)
                 });
-                EffectButton {
+                let button = EffectButton {
                     condition: None,
                     face,
                     mark: joined_marks(halved, wounds),
@@ -635,7 +635,8 @@ pub(super) fn spell_effects(
                     second_color: None,
                     command,
                     tooltip,
-                }
+                };
+                super::effects::starred(button, card, strong, option, catalog)
             })
             .collect()
     };

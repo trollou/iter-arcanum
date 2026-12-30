@@ -130,6 +130,18 @@ s'il y en a une (« Il faut un mana rouge… », spec 022). Un bouton renforcé 
 aujourd'hui ; quand l'option demande un mana en plus (Magie pure, Talent magique, Mélodie du vent), la pastille est celle de
 ce mana, la couleur de la carte restant sur le titre « Renforcé » (issue privée 312).
 
+**Une étoile « ★ »** suit la valeur (ou le cristal) d'un bouton à icône qui fait plus que ce qu'il montre (issue #476) :
+
+- le texte de l'effet le dit déjà en infobulle (réputation, gloire en interaction, Blessure, +1 par capacité) :
+  « Renforcer : Influence 5 ; Réputation −1 » ;
+- sinon, une ligne « ★ … » par effet en plus, avant la raison du grisé : effet qui dure ou modificateur de l'option (mêmes
+  textes que « Effets en cours »), autre carte à défausser (Improvisation), carte à reprendre en main (Euphorie cristalline).
+
+De même pour la carte que Concentration renforce (C19 bis). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
+ce qui se voit déjà à côté du bouton (pastille d'un mana en plus, « ×2 si », « unité blessée »)
+(`star_marks_an_effect_the_tooltip_completes`, `star_line_tells_what_the_effect_text_leaves_out`,
+`unstarred_icon_button_shows_its_whole_effect`).
+
 **Toutes les options sont montrées**, grisées quand le moteur ne les rend pas légales (aujourd'hui, une option illégale
 n'a pas de bouton) : la carte garde la même forme d'un moment à l'autre. Sans fichier d'icône, le bouton écrit le nom puis
 la valeur (spec 071, L1).
@@ -395,6 +407,11 @@ Nouveaux :
 | `end_turn.disabled.combat` | « Finissez d'abord le combat » | « Finish the combat first » | C30 |
 | `end_turn.disabled.choice` | « Terminez d'abord le choix en cours » | « Finish the current choice first » | C31, C34 |
 | `end_turn.disabled.game_over` | « La partie est terminée » | « The game is over » | C31 |
+| `play.star` | « ★ » | « ★ » | issue #476 |
+| `play.star_line` | « ★ {effect} » | « ★ {effect} » | issue #476 |
+| `play.star_discard` | « défausser une autre carte de la main » | « discard another card from your hand » | issue #476 |
+| `play.star_reclaim` | « fin du tour : défausser une autre carte, sauf une Blessure, pour la reprendre en main » | « end of turn: discard another card, except a Wound, to take this one back » | issue #476, effet de base |
+| `play.star_reclaim_strong` | « fin du tour : défausser une autre carte, Blessure comprise, pour la reprendre en main » | « end of turn: discard another card, Wounds included, to take this one back » | issue #476, effet renforcé |
 | `offers.disabled.combat` | « Impossible pendant un combat » | « Not during a combat » | C34 |
 | `discard.title` | « Défausse » | « Discard pile » | titre de la fenêtre |
 | `turn_fact.explored` | « Tuile révélée » | « Tile revealed » | |

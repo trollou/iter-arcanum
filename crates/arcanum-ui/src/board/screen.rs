@@ -1785,6 +1785,10 @@ fn hover_lines(
         } else if let Some(token) = token {
             lines.extend(token_lines(token, catalog));
         }
+        // Issue #475 : ce que rapporte une forteresse (MKUE p. 11).
+        if feature == Feature::Site(Site::Keep) {
+            lines.push(catalog.text("board.hover.keep"));
+        }
     } else {
         lines.push(terrain);
     }

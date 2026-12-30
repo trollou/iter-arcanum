@@ -1478,7 +1478,9 @@ pub struct TacticLine {
     pub text: String,
     /// « Retournée : a servi ».
     pub flipped: Option<String>,
-    /// Dé volé, cartes dessous, Au bon moment annoncé.
+    /// « Dessous : 2 carte(s) » (Provisions), sur la ligne du nom (issue #474).
+    pub stored: Option<String>,
+    /// Dé volé, Au bon moment annoncé.
     pub notes: Vec<String>,
     /// Ses boutons légaux : Au bon moment, Longue Nuit, Appel du mana, Méditation nocturne.
     pub buttons: Vec<Button>,

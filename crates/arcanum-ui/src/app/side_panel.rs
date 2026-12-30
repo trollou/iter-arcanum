@@ -632,8 +632,8 @@ impl IterArcanumApp {
                     &tactic.text,
                     &self.catalog,
                 ));
-                if let Some(flipped) = &tactic.flipped {
-                    ui.weak(flipped);
+                for state in tactic.stored.iter().chain(&tactic.flipped) {
+                    ui.weak(state);
                 }
             });
             return None;
