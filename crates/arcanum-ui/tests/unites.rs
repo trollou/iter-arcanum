@@ -816,6 +816,40 @@ fn wounding_ability_says_the_unit_is_wounded() {
     }
 }
 
+// Issue #479 — spec 073 : l'étoile de la seule option à icône qui pose un effet en plus (Bûcherons), et sa ligne
+// d'infobulle ; aucune sur les autres boutons d'unité.
+#[test]
+fn star_marks_a_unit_option_with_a_lasting_effect() {
+    let catalog = french();
+    let mut starred = Vec::new();
+    for unit in Unit::ALL {
+        let state = Units {
+            owned: vec![UnitCard::new(unit, 1)],
+            level: 9,
+            ..Units::default()
+        }
+        .state();
+        for button in buttons_of(&state, &catalog) {
+            if button
+                .mark
+                .as_deref()
+                .is_some_and(|mark| mark.contains('★'))
+                || button.tooltip.contains('★')
+            {
+                starred.push((unit, button.mark, button.tooltip));
+            }
+        }
+    }
+    assert_eq!(
+        starred,
+        [(
+            Unit::Foresters,
+            Some("★".to_string()),
+            "Mouvement 2\n★ Colline, Forêt, Marais : −1 (min. 0)".to_string()
+        )]
+    );
+}
+
 // Issue #417 — spec 073, « Effets » : la pastille du mana payé en plus, et l'infobulle le dit
 // (Mages d'Altem : Feu glacé 5 sans mana, 7 avec un bleu ou un rouge, 9 avec les deux).
 #[test]
