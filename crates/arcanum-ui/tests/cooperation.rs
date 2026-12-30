@@ -245,6 +245,15 @@ fn dummy_panel_in_turn_order() {
         let seats: Vec<Option<PlayerId>> = section.cards.iter().map(|card| card.player).collect();
         assert_eq!(seats, [Some(LEA), Some(MAX), None, Some(SAM)], "{player:?}");
         assert_eq!(section.cards[2].title, "Joueur fantôme : Norowas");
+        // Issue #468 : le fantôme a sa section ; les autres joueurs suivent, dans l'ordre des sièges.
+        let others: Vec<_> = section.others().iter().map(|card| card.player).collect();
+        let expected: Vec<_> = [LEA, SAM, MAX]
+            .into_iter()
+            .filter(|&other| other != player)
+            .map(Some)
+            .collect();
+        assert_eq!(others.len(), 2, "{player:?}");
+        assert!(expected.iter().all(|other| others.contains(other)));
         assert_eq!(
             section.cards[2].tactic.as_deref(),
             Some("Tactique : 4 Planification")

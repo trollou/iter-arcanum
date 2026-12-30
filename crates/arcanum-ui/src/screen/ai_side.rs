@@ -300,6 +300,18 @@ mod tests {
             &ScreenMode::Normal,
             &catalog,
         );
+        // Issue #468 : l'encart du joueur de l'écran reste, sans ses boutons de tactique.
+        screen.tactic = Some(TacticLine {
+            name: "Au bon moment".into(),
+            text: String::new(),
+            flipped: None,
+            notes: Vec::new(),
+            buttons: vec![Button {
+                label: "Annoncer".into(),
+                command: Command::EndAiPause,
+                shortcut: None,
+            }],
+        });
         show_side(
             &mut screen,
             &view,
@@ -307,6 +319,10 @@ mod tests {
             SideTurn::Current,
             &catalog,
         );
+        let own = screen.own_side.as_ref().expect("son encart");
+        let tactic = own.tactic.as_ref().expect("sa tactique");
+        assert_eq!(tactic.name, "Au bon moment");
+        assert!(tactic.buttons.is_empty());
         assert!(
             screen.hand_title.ends_with(": 3/7"),
             "{}",

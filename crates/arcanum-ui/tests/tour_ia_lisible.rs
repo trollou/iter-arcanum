@@ -1042,6 +1042,31 @@ fn ribbon_names_and_fixed_places() {
     );
 }
 
+// Issue #468 : un ordinateur nommé garde son nom dans le ruban ; un humain sans nom n'est pas un
+// ordinateur.
+#[test]
+fn ribbon_keeps_entered_names() {
+    let chip = |session: &GameSession, player: PlayerId| {
+        let section = session.screen(&french()).turn_order.expect("ruban");
+        let card = section
+            .cards
+            .into_iter()
+            .find(|card| card.player == Some(player));
+        card.map(|card| card.chip)
+    };
+    let mut named = config_two_ai();
+    named.player_names[1] = "Hal".into();
+    let (session, _) = started(named);
+    assert_eq!(chip(&session, AI).as_deref(), Some("Hal"));
+    let mut humans = config_two_ai();
+    humans.seats[2] = arcanum_core::Seat::Human;
+    humans.player_names[0] = String::new();
+    let (session, _) = started(humans);
+    // Le siège qui choisit sa tactique le premier est « Vous » ; l'autre humain garde sa place.
+    assert_eq!(chip(&session, AI_THIRD).as_deref(), Some("Vous"));
+    assert_eq!(chip(&session, LEA).as_deref(), Some("Joueur 1"));
+}
+
 /// Passe la pause en cours, s'il y en a une.
 fn idle_pause(session: &mut GameSession) {
     if paused(session) {
