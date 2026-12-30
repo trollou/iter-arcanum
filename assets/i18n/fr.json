@@ -1084,7 +1084,12 @@
     "give_wound": "Une Blessure à {player}",
     "wound_to_pile": "Une Blessure à la pile",
     "wounds_to_pile_and_hero": "Deux Blessures : une à la pile, une à {player}",
-    "others_lose_crystal": "Chaque autre joueur perd un cristal, ou prend une Blessure"
+    "others_lose_crystal": "Chaque autre joueur perd un cristal, ou prend une Blessure ; vous pouvez prendre un des cristaux perdus",
+    "all_wounds_per_crystal": "chaque joueur prend une Blessure par cristal {color}, puis vous gagnez deux cristaux {color}",
+    "per_enemy": "+{amount} par ennemi affronté",
+    "with_others": "{effect} ; {others}",
+    "others_wound_by_color": "une Blessure par tour à tout autre joueur qui utilise cette couleur",
+    "others_spend_unit": "vous pouvez épuiser une unité de niveau {level} au plus chez chaque autre joueur"
   },
   "play": {
     "star": "★",
@@ -1092,6 +1097,8 @@
     "star_discard": "défausser une autre carte de la main",
     "star_reclaim": "fin du tour : défausser une autre carte, sauf une Blessure, pour la reprendre en main",
     "star_reclaim_strong": "fin du tour : défausser une autre carte, Blessure comprise, pour la reprendre en main",
+    "star_others_discard": "chaque autre joueur défausse une carte de cette couleur, ou montre sa main",
+    "star_steal": "vous pouvez voler une des cartes action défaussées",
     "basic": "Jouer : {effect}",
     "basic_discarding": "Jouer : {effect}…",
     "sideways": "Jouer de côté",
@@ -2359,7 +2366,6 @@
     "used_this_turn": "Utilisée ce tour",
     "flipped": "Retournée jusqu'à la prochaine manche",
     "motivation_blocked": "Une autre Motivation a servi : pas avant la fin du prochain tour",
-    "pile": "Pile : {count}",
     "choice": {
       "revealed": "Compétences révélées",
       "common": "Offre de compétences communes",

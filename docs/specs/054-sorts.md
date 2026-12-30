@@ -391,7 +391,9 @@ fortifications des sites ce tour ; ennemis Armure -1 (min. 1) » (Compendium, *D
 - **Options** : Secousse (un ennemi, tous), Exposition de masse, Mur de flammes, Éclair de mana (une par couleur) par les boutons
   d'options existants (spec 073) ; option illégale grisée (C15, actions légales).
 - **Déluge de flammes** : en combat, ses boutons d'options disent le total avec les ennemis affrontés (Q4), « Attaque de feu 9 »
-  contre deux jetons ; hors combat, les points de base (issue privée 245, `flame_wave_buttons_show_total_with_enemies_faced`).
+  contre deux jetons ; hors combat, les points de base et « +2 par ennemi affronté » (`effect.per_enemy`,
+  « +{amount} per enemy faced » ; issue privée 245, `flame_wave_buttons_show_total_with_enemies_faced` ; issue #480,
+  `flame_wave_buttons_tell_the_bonus_out_of_combat`).
 - **Ennemis du combat** : « plus fortifié », « plus de résistances », « détruit » sur la carte de l'ennemi (C31,
   `PlayerView::combat`) ; placement : vérification à l'œil.
 - **Attaque différée** : bouton « Ajouter l'Attaque de feu 4 » sur l'écran de combat en phase d'attaque, tant que l'action est
