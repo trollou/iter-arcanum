@@ -13,8 +13,8 @@ use crate::random::ends_turn;
 
 use super::judge::Judge;
 
-/// Plafond de coups d'une simulation, contre une boucle sans fin. La plus longue mesurée en a 153 (issue #456 :
-/// 222 000 simulations, 102 parties de un à quatre joueurs).
+/// Plafond de coups d'une simulation, contre une boucle sans fin. La plus longue mesurée en a 161 (issue #456 :
+/// plus de 222 000 simulations, parties de un à quatre joueurs).
 const MAX_STEPS: usize = 500;
 
 /// Les coups du joueur dont `state` attend la décision, d'après sa seule vue (C16) : ceux de ses règles,
@@ -405,7 +405,7 @@ mod tests {
         assert_eq!(value, cut);
     }
 
-    // Issue #456 : le plafond reste loin de la plus longue simulation mesurée (153 coups) ; 300 ne sont
+    // Issue #456 : le plafond reste loin de la plus longue simulation mesurée (161 coups) ; 300 ne sont
     // pas coupés.
     #[test]
     fn long_simulation_is_not_cut() {
