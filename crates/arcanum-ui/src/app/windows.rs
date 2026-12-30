@@ -1454,4 +1454,61 @@ mod tests {
             token_window(ctx, &window, &catalog);
         }));
     }
+
+    // Issue #465 : un texte long n'agrandit pas sa seule tuile, les six restent égales.
+    #[test]
+    fn tactic_cards_share_the_height_of_the_tallest() {
+        let card = |number: u8, text: &str| TacticCard {
+            tactic: arcanum_core::Tactic::of(arcanum_core::TimeOfDay::Day)
+                .nth(usize::from(number) - 1)
+                .expect("six tactiques de jour"),
+            number,
+            name: "Tactique".into(),
+            text: text.into(),
+            selected: false,
+            select: None,
+            taken_by: None,
+        };
+        let long = "Un texte bien trop long pour la tuile. ".repeat(12);
+        let window = TacticWindow {
+            title: "Choisir une tactique".into(),
+            slots: vec![
+                Some(card(1, "Court.")),
+                Some(card(2, "Court.")),
+                Some(card(3, &long)),
+                Some(card(4, "Court.")),
+                Some(card(5, "Court.")),
+                Some(card(6, "Court.")),
+            ],
+            take: None,
+        };
+        let catalog = empty_catalog();
+        let ctx = egui::Context::default();
+        let mut heights = Vec::new();
+        for _ in 0..4 {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                tactic_window(ui.ctx(), &window, &catalog);
+            });
+            out.textures_delta.clear();
+            // Les cadres des tuiles : les rectangles de leur largeur.
+            heights = out
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::epaint::Shape::Rect(shape)
+                        if (shape.rect.width() - TACTIC_CARD.x).abs() < 20.0 =>
+                    {
+                        Some(shape.rect.height().round())
+                    }
+                    _ => None,
+                })
+                .collect();
+        }
+        assert_eq!(heights.len(), 6, "six tuiles : {heights:?}");
+        assert!(heights[2] > TACTIC_CARD.y + 20.0, "{heights:?}");
+        assert!(
+            heights.iter().all(|height| *height == heights[2]),
+            "{heights:?}"
+        );
+    }
 }
