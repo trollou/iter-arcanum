@@ -27,15 +27,17 @@ pub(super) fn player_fame(view: &PlayerView, catalog: &Catalog) -> crate::IconVa
     icon_value(Icon::Fame, value, catalog)
 }
 
-/// « Défausse : 2 carte(s) », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24, C36).
+/// « Défausse 2 ».
+pub(super) fn discard_label(cards: usize, catalog: &Catalog) -> String {
+    catalog.format("discard.count", &[("count", &cards.to_string())])
+}
+
+/// « Défausse 2 », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24, C36).
 pub(super) fn discard_button(view: &PlayerView, catalog: &Catalog) -> PurchaseButton {
     PurchaseButton {
         primary: false,
         card: None,
-        label: catalog.format(
-            "discard.count",
-            &[("count", &view.discard.len().to_string())],
-        ),
+        label: discard_label(view.discard.len(), catalog),
         command: (!view.discard.is_empty()).then_some(Command::OpenDiscard),
         tooltip: None,
         shortcut: shortcut_label(Shortcut::Discard, catalog),

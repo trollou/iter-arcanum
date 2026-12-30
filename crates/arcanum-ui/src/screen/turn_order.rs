@@ -1,6 +1,6 @@
-//! Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite ; un par
-//! joueur dans l'ordre du tour, ou le joueur et le fantôme en solo ; en coopération, le fantôme à
-//! sa place (spec #198).
+//! Spec #192 (C12, C14), issue #468 : le ruban de l'ordre du tour, en tête du panneau de droite, et
+//! l'encart court de chaque autre joueur ; en solo, le joueur et le fantôme ; en coopération, le
+//! fantôme à sa place (spec #198).
 
 use arcanum_core::{PlayerId, RoundOrder, Tactic, TurnSeat};
 
@@ -25,6 +25,18 @@ fn portrait_of(hero: arcanum_core::Hero, catalog: &Catalog) -> HeroPortrait {
     }
 }
 
+/// Issue #468 : le nom d'un joueur dans le ruban : « Vous », « Ordi. 2 » ou le nom saisi.
+fn chip_name(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> String {
+    if player == view.player {
+        return catalog.text("turn_order.you");
+    }
+    if ai_level(view, player).is_some() && player_name(view, player).trim().is_empty() {
+        let place = usize::from(player.0) + 1;
+        return catalog.format("turn_order.ai_short", &[("n", &place.to_string())]);
+    }
+    display_name(view, player, catalog)
+}
+
 /// Les données d'un joueur, lues dans la vue : la sienne ou celle d'un autre.
 struct Shown {
     hero: arcanum_core::Hero,
@@ -34,7 +46,6 @@ struct Shown {
     reputation: i8,
     hand: usize,
     deck: usize,
-    discard: usize,
     last_turn_played: bool,
     flipped: Option<arcanum_core::RoundOrderFlip>,
 }
@@ -49,7 +60,6 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
             reputation: view.reputation.value(),
             hand: view.hand.len(),
             deck: view.deck_size,
-            discard: view.discard.len(),
             last_turn_played: false,
             flipped: view.round_order_flipped.then_some(
                 view.round_order_flip
@@ -69,7 +79,6 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
         reputation: other.reputation.value(),
         hand: other.hand_size,
         deck: other.deck_size,
-        discard: other.discard.len(),
         last_turn_played: other.last_turn_played,
         flipped: other.round_order_flipped.then_some(
             other
@@ -79,19 +88,23 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
     })
 }
 
-/// L'encart d'un joueur : « Léa · Arythea », tactique, niveau, Gloire, Réputation, cartes.
+/// Un joueur : sa case du ruban et son encart court.
 fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option<TurnOrderCard> {
     let shown = shown(view, player)?;
     let (discard, previous_turn) = other_buttons(view, player, catalog).unzip();
     Some(TurnOrderCard {
         player: Some(player),
+        own: player == view.player,
+        chip: chip_name(view, player, catalog),
+        number: shown.tactic.map(|tactic| tactic.number().to_string()),
         portrait: portrait_of(shown.hero, catalog),
         title: name_and_hero(view, player, shown.hero, catalog),
         tactic: shown.tactic.map(|tactic| tactic_text(tactic, catalog)),
-        level: Some(catalog.format("panel.level", &[("level", &shown.level.to_string())])),
+        tactic_name: shown.tactic.map(|tactic| tactic_name(tactic, catalog)),
+        level: Some(catalog.format("turn_order.level", &[("level", &shown.level.to_string())])),
         fame: Some(icon_value(Icon::Fame, shown.fame.to_string(), catalog)),
         reputation: Some(catalog.format(
-            "effect.reputation",
+            "turn_order.reputation",
             &[("amount", &signed(i32::from(shown.reputation)))],
         )),
         cards: Some(catalog.format(
@@ -99,7 +112,6 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
             &[
                 ("hand", &shown.hand.to_string()),
                 ("deck", &shown.deck.to_string()),
-                ("discard", &shown.discard.to_string()),
             ],
         )),
         // Spec #200 (C25) : « Ordinateur, niveau Hasard ».
@@ -143,37 +155,43 @@ fn other_buttons(
         .opponents
         .iter()
         .find(|opponent| opponent.player == player)?;
-    let button = |key: &str, command: Option<Command>| PurchaseButton {
-        label: catalog.text(key),
+    let button = |label: String, tooltip: Option<String>, command| PurchaseButton {
+        label,
         command,
-        tooltip: None,
+        tooltip,
         card: None,
         shortcut: None,
         primary: false,
     };
     Some((
         button(
-            "discard.title",
+            discard_label(other.discard.len(), catalog),
+            None,
             (!other.discard.is_empty()).then_some(Command::OpenPlayerDiscard(player)),
         ),
         button(
-            "turn_order.previous_turn",
+            catalog.text("turn_order.previous_turn_short"),
+            Some(catalog.text("turn_order.previous_turn")),
             super::has_previous_turn(other).then_some(Command::OpenPreviousTurn(player)),
         ),
     ))
 }
 
-/// L'encart court du fantôme : son titre et sa tactique, le détail restant dans sa section.
+/// La case du fantôme dans le ruban ; son encart est sa section (spec 061).
 fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
     let dummy = view.dummy.as_ref()?;
     Some(TurnOrderCard {
         player: None,
+        own: false,
+        chip: catalog.text("turn_order.dummy"),
+        number: dummy.tactic.map(|tactic| tactic.number().to_string()),
         portrait: portrait_of(dummy.hero, catalog),
         title: catalog.format(
             "dummy.title",
             &[("hero", &catalog.text(dummy.hero.label_key()))],
         ),
         tactic: dummy.tactic.map(|tactic| tactic_text(tactic, catalog)),
+        tactic_name: None,
         level: None,
         fame: None,
         reputation: None,

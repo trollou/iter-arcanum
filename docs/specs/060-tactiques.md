@@ -366,7 +366,6 @@ recopier la carte (CLAUDE.md, *Assets et droits*). Clés nouvelles, en fr et en 
 | `tactic.choose_title` | `time` | Choisir une tactique ({time}) | Choose a Tactic ({time}) |
 | `tactic.take` | — | Prendre cette tactique | Take this Tactic |
 | `tactic.flipped` | — | Retournée : a servi | Flipped: used |
-| `tactic.number` | `number` | N° {number} | No. {number} |
 | `tactic.rethink_prompt` | — | Faux départ : cochez jusqu'à 3 cartes à défausser | Rethink: check up to 3 cards to discard |
 | `tactic.rethink_confirm` | `count` | Défausser et piocher {count} carte(s) | Discard and draw {count} card(s) |
 | `tactic.steal_prompt` | — | Vol de mana : choisissez un dé de couleur de base | Mana Steal: choose a basic-color die |
@@ -416,7 +415,7 @@ the Round. »). Aucun symbole hors des polices du jeu.
   de la Source cliquables, bandeau `tactic.steal_prompt` (C11) ; Préparation, fenêtre des cartes du deck (comme la fenêtre de la
   défausse, spec 073), bandeau `tactic.preparation_prompt` (C30, `PlayerView::preparation_choice`). Ces choix ne s'annulent pas :
   la tactique est prise.
-- **Tactique du joueur dans le panneau de droite**, section du joueur : numéro, nom, texte en infobulle ; `tactic.flipped` quand
+- **Tactique du joueur dans le panneau de droite**, section du joueur : nom (le numéro est dans le ruban, issue #468), texte en infobulle ; `tactic.flipped` quand
   elle est retournée ; le dé volé (`tactic.stolen_die`), le nombre de cartes sous Provisions ; ses boutons quand ils sont légaux :
   `tactic.right_moment_button` (rappel `tactic.right_moment_announced` ensuite), `tactic.long_night_button`,
   `tactic.mana_search_button` (dés de la Source cochables, bandeau `tactic.mana_search_prompt`, `tactic.mana_search_confirm`),

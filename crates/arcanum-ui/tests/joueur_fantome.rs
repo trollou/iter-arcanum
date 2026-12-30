@@ -167,14 +167,13 @@ fn dummy_panel_lines() {
         .expect("la section du fantôme");
     assert_eq!(section.portrait.name, "Goldyx");
     assert_eq!(section.title, "Joueur fantôme : Goldyx");
-    assert_eq!(section.tactic.as_deref(), Some("Tactique : 2 Faux départ"));
+    assert_eq!(section.tactic.as_deref(), Some("Faux départ"));
     // Spec #21 : le deck et la défausse en barres (dummy_piles_show_one_cell_per_card).
     assert_eq!(section.deck.label, "Deck (11)");
     assert_eq!(section.discard.label, "Défausse (5)");
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     // Retour de Mathieu : l'icône colorée de l'inventaire, une par cristal, à la suite, rangées par
     // couleur, sans emplacement vide.
-    assert_eq!(section.crystals.title, "Cristaux");
     assert_eq!(
         section.crystals.crystals,
         [BasicColor::Blue, BasicColor::Green, BasicColor::Green]
@@ -228,8 +227,7 @@ fn dummy_panel_three_cards_without_extra() {
     assert_eq!(section.tactic, None);
 }
 
-// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section, ni ligne d'ordre du
-// tour.
+// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section.
 #[test]
 fn no_dummy_section_without_dummy() {
     let catalog = french();
@@ -241,7 +239,6 @@ fn no_dummy_section_without_dummy() {
     .events();
     let screen = screen_of(&events, &catalog);
     assert_eq!(screen.dummy, None);
-    assert_eq!(screen.round_order, None);
 }
 
 // --- Fenêtre de la défausse ---
@@ -293,15 +290,23 @@ fn no_dummy_discard_window_when_empty() {
 
 // --- Ordre du tour ---
 
-// Spec 061, C39 — MKUE p. 4, 3.c : la ligne d'ordre du tour suit les deux tactiques.
+// Spec 061, C39 ; issue #468 — MKUE p. 4, 3.c : le ruban suit les deux tactiques.
 #[test]
-fn round_order_line() {
+fn ribbon_follows_the_round_order() {
     let catalog = french();
-    let dummy_first = screen_of(&dummy_played_first(), &catalog);
-    assert_eq!(
-        dummy_first.round_order.as_deref(),
-        Some("Le joueur fantôme joue en premier")
-    );
+    let ribbon = |events: &[Event]| -> Vec<(Option<String>, String)> {
+        screen_of(events, &catalog)
+            .turn_order
+            .expect("ruban")
+            .cards
+            .into_iter()
+            .map(|card| (card.number, card.chip))
+            .collect()
+    };
+    let seat = |number: Option<&str>, chip: &str| (number.map(str::to_owned), chip.to_owned());
+    let first = ribbon(&dummy_played_first());
+    assert_eq!(first[0], seat(Some("2"), "Fantôme"));
+    assert_eq!(first[1].1, "Vous");
     let player_first = then(
         decor(),
         Action::ChooseTactic {
@@ -309,11 +314,11 @@ fn round_order_line() {
         },
     );
     assert_eq!(
-        screen_of(&player_first, &catalog).round_order.as_deref(),
-        Some("Vous jouez en premier")
+        ribbon(&player_first),
+        [seat(Some("1"), "Vous"), seat(Some("3"), "Fantôme")]
     );
-    // Avant les tactiques, l'ordre n'est pas connu.
-    assert_eq!(screen_of(&decor(), &catalog).round_order, None);
+    // Avant sa tactique, pas de numéro.
+    assert!(ribbon(&decor()).contains(&seat(None, "Vous")));
 }
 
 // --- Dernier tour ---

@@ -299,7 +299,7 @@ Ajoutés dans `fr.json` et `en.json`. Les clés du jeu jouet (`toy.card.name`, `
 | `play_area.line_sideways` | `card`, `effect` | {card} : {effect} (de côté) | {card}: {effect} (sideways) |
 | `play_area.line_discarding` | `card`, `effect`, `discarded` | {card} : {effect}, {discarded} défaussée | {card}: {effect}, {discarded} discarded |
 | `points.line` | `move`, `influence` | Mouvement : {move} · Influence : {influence} | Move: {move} · Influence: {influence} |
-| `discard.count` | `count` | Défausse : {count} carte(s) | Discard pile: {count} card(s) |
+| `discard.count` | `count` | Défausse {count} | Discard {count} |
 
 Plus de deux options (Instinct, Polyvalence) : `effect.or` s'enchaîne (« Mouvement 2 ou Influence 2 ou Attaque 2 ou Parade 2 »).
 arcanum-core ne donne que les clés (`BasicAction::label_key()` → `card.march.name`), jamais de texte (ADR 0003). Les noms des couleurs ne sont

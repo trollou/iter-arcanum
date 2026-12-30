@@ -734,10 +734,10 @@ fn deck_and_discard_line() {
     let screen = screen_of(&state, &catalog);
     // La spec compte 11 cartes avec le deck d'Arythea ; celui de l'arène (Tovak, plus les
     // exemplaires de `move_hand`) en garde 12.
-    assert_eq!(screen.deck, "Deck : 12 carte(s)");
+    assert_eq!(screen.deck, "Deck 12");
     assert_eq!(
         labels_and_commands(std::slice::from_ref(&screen.discard_button)),
-        [("Défausse : 0 carte(s)", &None)]
+        [("Défausse 0", &None)]
     );
     let end_turn = legal_actions(&state, SOLO)
         .into_iter()
@@ -747,7 +747,7 @@ fn deck_and_discard_line() {
     let screen = screen_of(&state, &catalog);
     assert_eq!(
         labels_and_commands(std::slice::from_ref(&screen.discard_button)),
-        [("Défausse : 2 carte(s)", &Some(Command::OpenDiscard))]
+        [("Défausse 2", &Some(Command::OpenDiscard))]
     );
 }
 

@@ -238,7 +238,6 @@ fn taken_tactic_goes_to_the_side_panel() {
     let screen = screen_of(&taken(TimeOfDay::Day, Tactic::Planning), &catalog);
     assert_eq!(screen.tactic_choice, None);
     let line = screen.tactic.expect("la tactique du joueur");
-    assert_eq!(line.number, "N° 4");
     assert_eq!(line.name, "Planification");
     assert_eq!(line.text, catalog.text("tactic.planning.text"));
     assert_eq!(line.flipped, None);
@@ -444,10 +443,7 @@ fn stolen_die_shows_on_the_tactic() {
         ]
     );
     let line = screen.tactic.expect("la tactique");
-    assert_eq!(
-        (line.number.as_str(), line.name.as_str()),
-        ("N° 3", "Vol de mana")
-    );
+    assert_eq!(line.name.as_str(), "Vol de mana");
     assert_eq!(line.notes, ["Dé volé : <blue>bleu</blue>"]);
 }
 

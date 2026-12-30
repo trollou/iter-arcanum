@@ -9,9 +9,8 @@ use super::widgets::{card_color, mana_color};
 use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 
 use crate::{
-    CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, Icon, IconButton, IconLine,
-    IconValue, ImageId, ImagePaint, InventoryLine, ReputationNote, TokenLine, ValuePiece,
-    crystal_image,
+    CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, HeroSide, Icon, IconButton,
+    IconValue, ImageId, ImagePaint, InventoryLine, TokenLine, ValuePiece, crystal_image,
 };
 use arcanum_core::ManaColor;
 
@@ -262,76 +261,53 @@ impl IterArcanumApp {
         });
     }
 
-    /// Une ligne du panneau : ses icônes, puis son texte, replié s'il est long.
-    pub(super) fn icon_line(&mut self, ui: &mut egui::Ui, line: &IconLine, strong: bool) {
+    /// L'armure, puis les points du tour : après l'Influence, le bonus d'interaction et la
+    /// réputation (issue #421), puis le Soin.
+    pub(super) fn points_line(&mut self, ui: &mut egui::Ui, side: &HeroSide) {
         ui.horizontal_wrapped(|ui| {
-            for value in &line.icons {
-                self.icon_value(ui, value, strong);
+            for value in side.level_stats.icons.iter().chain(&side.points.icons) {
+                self.icon_value(ui, value, true);
                 ui.add_space(4.0);
             }
-            if !line.text.is_empty() {
-                let text = egui::RichText::new(&line.text);
-                ui.add(egui::Label::new(if strong { text.strong() } else { text }).wrap());
-            }
-        });
-    }
-
-    /// Les points du tour : après l'Influence, le bonus d'interaction et la réputation (issue
-    /// #421), puis le Soin.
-    pub(super) fn points_line(
-        &mut self,
-        ui: &mut egui::Ui,
-        line: &IconLine,
-        note: &ReputationNote,
-    ) {
-        ui.horizontal_wrapped(|ui| {
-            for value in &line.icons {
-                self.icon_value(ui, value, true);
-            }
+            let note = &side.reputation;
             let response = ui.label(&note.text);
             if let Some(tooltip) = &note.tooltip {
                 response.on_hover_text(tooltip);
             }
-            if !line.text.is_empty() {
+            if !side.points.text.is_empty() {
                 ui.add_space(4.0);
-                ui.add(egui::Label::new(egui::RichText::new(&line.text).strong()).wrap());
+                ui.add(egui::Label::new(egui::RichText::new(&side.points.text).strong()).wrap());
             }
         });
     }
 
-    /// Ligne « Inventaire » : par couleur, un cristal plein par cristal possédé, un emplacement
-    /// vide jusqu'à la limite (spec 021 ; spec 071, C6).
-    pub(super) fn inventory_line(&mut self, ui: &mut egui::Ui, inventory: &InventoryLine) {
-        ui.horizontal_wrapped(|ui| {
-            ui.label(&inventory.title);
-            for group in &inventory.groups {
-                self.crystal_group(ui, group);
-                ui.add_space(4.0);
-            }
-        });
+    /// L'inventaire : par couleur, un cristal plein par cristal possédé, un emplacement vide
+    /// jusqu'à la limite (spec 021 ; spec 071, C6).
+    pub(super) fn inventory_groups(&mut self, ui: &mut egui::Ui, inventory: &InventoryLine) {
+        for group in &inventory.groups {
+            self.crystal_group(ui, group);
+        }
     }
 
     /// Les cristaux du fantôme (spec 061, retour de Mathieu) : l'icône colorée une fois par
-    /// cristal, à la suite, sans emplacement vide.
+    /// cristal, à la suite, sans emplacement vide ; de droite à gauche, au bout de son titre.
     pub(super) fn dummy_crystals(&mut self, ui: &mut egui::Ui, crystals: &DummyCrystals) {
         let size = icon_size(ui);
-        ui.horizontal_wrapped(|ui| {
-            ui.label(&crystals.title);
-            for &color in &crystals.crystals {
-                let (cell, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-                match self.icon_texture(ui, crystal_image(ManaColor::Basic(color)), size) {
-                    Some(texture) => {
-                        ui.painter().image(texture, cell, full_uv(), Color32::WHITE);
-                    }
-                    None => paint_diamond(ui, cell, card_color(color), true),
+        ui.spacing_mut().item_spacing.x = 2.0;
+        for &color in crystals.crystals.iter().rev() {
+            let (cell, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+            match self.icon_texture(ui, crystal_image(ManaColor::Basic(color)), size) {
+                Some(texture) => {
+                    ui.painter().image(texture, cell, full_uv(), Color32::WHITE);
                 }
-                response.on_hover_text(super::widgets::rich_text(
-                    ui.style(),
-                    &crystals.tooltip,
-                    &self.catalog,
-                ));
+                None => paint_diamond(ui, cell, card_color(color), true),
             }
-        });
+            response.on_hover_text(super::widgets::rich_text(
+                ui.style(),
+                &crystals.tooltip,
+                &self.catalog,
+            ));
+        }
     }
 
     fn crystal_group(&mut self, ui: &mut egui::Ui, group: &CrystalGroup) {

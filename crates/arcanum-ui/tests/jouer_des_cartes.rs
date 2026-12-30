@@ -171,7 +171,7 @@ fn screen_shows_play_area_and_points() {
     let state = with_hand(&[march, rage, improvisation, swiftness]);
     let empty = screen_of(&state, None, &catalog);
     assert_eq!(empty.play_area_empty.as_deref(), Some("Aucune carte jouée"));
-    assert_eq!(empty.discard_button.label, "Défausse : 0 carte(s)");
+    assert_eq!(empty.discard_button.label, "Défausse 0");
 
     let state = play(
         &state,
@@ -227,7 +227,7 @@ fn screen_shows_play_area_and_points() {
     assert_eq!(screen.play_area_empty, None);
     // Spec 071, C3 : icônes, lues par leur texte de repli.
     assert_eq!(screen.points.fallback_text(), "Mouvement 5 · Influence 1");
-    assert_eq!(screen.discard_button.label, "Défausse : 1 carte(s)");
+    assert_eq!(screen.discard_button.label, "Défausse 1");
 }
 
 // Spec 013 C22

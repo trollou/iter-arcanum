@@ -125,18 +125,22 @@ Norowas (`Hero::ALL`), noms « Léa », « Sam », « Max ».
 
 **Écran de partie**
 
-- **C12** — Les encarts « Ordre du tour » en tête du panneau de droite, un par joueur dans l'ordre de
-  `PlayerView::turn_order` : nom et héros, tactique, niveau et Gloire, Réputation, cartes en main, deck et
-  défausse ; « Dernier tour joué » pour un joueur qui l'a joué (`OpponentView::last_turn_played`) ; liseré sur
-  le joueur de l'écran (`turn_order_cards_follow_round_order`). Fin de manche annoncée par Sam : sous les
-  encarts, « Sam a annoncé la fin de la manche : c'est votre dernier tour. » pour les autres
+- **C12** — En tête du panneau de droite, le **ruban** « Ordre du tour » (issue #468) : une case par joueur dans
+  l'ordre de `PlayerView::turn_order`, le numéro de sa tactique et son nom court (« Vous », « Ordi. 2 », « Fantôme » ou
+  le nom saisi ; nom complet et tactique en infobulle). Dessous, un encart par joueur, **toujours à la même place** d'une
+  manche à l'autre : le joueur de l'écran, le fantôme, puis les autres dans l'ordre des sièges
+  (`ribbon_names_and_fixed_places`). L'encart court d'un autre joueur a deux lignes : nom et héros, niveau, Gloire,
+  Réputation ; cartes en main, deck, défausse. « Dernier tour joué » pour un joueur qui l'a joué
+  (`OpponentView::last_turn_played`) ; liseré doré sur la case et l'encart du joueur actif
+  (`turn_order_cards_follow_round_order`). Fin de manche annoncée par Sam : sous le
+  ruban, « Sam a annoncé la fin de la manche : c'est votre dernier tour. » pour les autres
   (`announcer_named_to_others`, `PlayerView::round_announced_by`).
 - **C13** — À plusieurs, la ligne de dernier tour de la partie (spec 063, `score::last_turn_next`) apparaît
   pour le joueur de l'écran quand la vue le dit ; jamais « joueur fantôme » dans un texte à plusieurs
   (`multiplayer_texts_never_mention_dummy`) — MKUE p. 18.
-- **C14** — Solo avec fantôme : deux encarts, joueur puis fantôme si le joueur joue en premier, l'inverse sinon
-  (`PlayerView::round_order`) ; liseré sur le joueur ; section détaillée du joueur et section du fantôme
-  inchangées dessous (`solo_turn_order_cards`). Solo sans fantôme : aucun encart (`solo_without_dummy_no_cards`).
+- **C14** — Solo avec fantôme : deux cases dans le ruban, joueur puis fantôme si le joueur joue en premier, l'inverse
+  sinon (`PlayerView::round_order`, `solo_turn_order_cards`) ; dessous, l'encart du joueur puis celui du fantôme, dans
+  cet ordre dans les deux cas (issue #468). Solo sans fantôme : pas de ruban (`solo_without_dummy_no_cards`).
 - **C15** — En-tête de la section détaillée à plusieurs (`HeroPortrait::name`) : « Léa · Arythea » ; en solo, le
   héros seul comme aujourd'hui (spec 073 C23, test `player_header` de `panneaux.rs`, et `panel_shows_hero_portrait`
   de `nouvelle_partie.rs`, inchangés) (`header_names_screen_player`).
@@ -253,7 +257,12 @@ Nouvelles clés (fr ; en) :
 | `hand_over.reveal` | Voir ma main | Show my hand |
 | `hand_over.hint` | Votre main reste cachée jusque-là. | Your hand stays hidden until then. |
 | `turn_order.title` | Ordre du tour | Turn order |
-| `turn_order.cards` | Main {hand} · Deck {deck} · Défausse {discard} | Hand {hand} · Deck {deck} · Discard {discard} |
+| `turn_order.cards` | Main {hand} · Deck {deck} | Hand {hand} · Deck {deck} |
+| `turn_order.level` | Niv. {level} | Lv. {level} |
+| `turn_order.reputation` | Rép. {amount} | Rep. {amount} |
+| `turn_order.you` | Vous | You |
+| `turn_order.dummy` | Fantôme | Dummy |
+| `turn_order.ai_short` | Ordi. {n} | AI {n} |
 | `turn_order.last_turn_played` | Dernier tour joué | Last turn played |
 | `turn_order.announced` | {name} a annoncé la fin de la manche : c'est votre dernier tour. | {name} announced the end of the round: this is your last turn. |
 | `tactic.taken_by` | Prise par {name} | Taken by {name} |
@@ -275,7 +284,7 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
   Bac à sable et Conquête en solitaire gardent « Solo ».
 - `panel.level` : « Niveau {level} », `panel.fame` : « {fame} / {next} » (encarts, C12).
 - `dummy.title` : « Joueur fantôme : {hero} » (encart du fantôme, C14).
-- `dummy.tactic` : « Tactique : {number} {name} » (encarts, C12 ; « Tactique : 3 Planification »).
+- `dummy.tactic` : « Tactique : {number} {name} » (infobulle du ruban, C12 ; « Tactique : 3 Planification »).
 - `score.title`, `score.reason.*`, `score.knowledge`… et `score.total` « Score final : {score} » (fenêtre de fin
   à plusieurs, C23 : lignes des Hauts Faits reprises sans leurs parenthèses de compte, en tête de ligne du tableau).
 - `load.entry` : « {date} · {scenario} · {hero} · {line} », `{hero}` = les héros joints par « , »
@@ -296,10 +305,11 @@ Aucun symbole nouveau : seulement lettres, chiffres, « · », « : », « + »,
   du bas (les unités et les compétences, publiques, restent), sur toute sa hauteur : portrait du héros, titre en
   grand, indication, bouton « Voir ma main » (Entrée, Espace). Le plateau reste visible. Couleurs et
   taille : vérification à l'œil.
-- **Encarts « Ordre du tour »** (C12, C14, `turn_order`, `opponents`, `player_names`, `dummy`) : en tête du
-  panneau de droite, sous les bandeaux et avant la section détaillée ; une petite figurine (comme le fantôme,
-  spec 061), « nom · héros » en gras, tactique, puis deux lignes courtes. Liseré de 2 points à la couleur
-  d'accent autour de l'encart du joueur de l'écran (vérification à l'œil). Unités et compétences des autres :
+- **Ruban et encarts** (C12, C14, issue #468, `turn_order`, `opponents`, `player_names`, `dummy`) : le ruban, sous les
+  bandeaux, sur une ligne ; puis l'encart complet du joueur de l'écran (figurine, nom, niveau, Gloire et sa barre,
+  tactique, armure, points, réputation, cristaux, deck et défausse), celui du fantôme (spec 061), et un encart court par
+  autre joueur. Liseré doré de 2 points autour de la case et de l'encart du joueur actif, liseré gris autour des autres
+  (vérification à l'œil). Unités et compétences des autres :
   hors de cette spec (encart court), au survol de l'encart plus tard si besoin.
 - **En-tête de la section détaillée** (C15).
 - **Plateau** (C21) : figurines, drapeaux, infobulle.
@@ -353,7 +363,9 @@ Aucune.
 ## Décisions (Mathieu, 2026-12-08 : propositions acceptées)
 
 - **D1 — Disposition du panneau de droite** (Q1) : encarts courts de tous les joueurs en tête, dans l'ordre du tour,
-  liseré sur le joueur de l'écran ; section détaillée du joueur de l'écran dessous, toujours au même endroit.
+  liseré sur le joueur de l'écran ; section détaillée du joueur de l'écran dessous, toujours au même endroit. Remplacée
+  par l'issue #468 (Mathieu, 2026-12-30) : un ruban donne l'ordre, chaque joueur n'a plus qu'un encart, à place fixe, et
+  un liseré doré entoure celui du joueur actif.
 - **D2 — Noms dans la configuration** (Q2) : `GameConfig::player_names`, portés par `GameStarted` ; pas de migration
   nouvelle (format 2 pas encore publié).
 - **D3 — Libellé du bandeau** (Q3) : « Léa, à vous de jouer » (« {name}, your turn »), pour éviter l'élision.

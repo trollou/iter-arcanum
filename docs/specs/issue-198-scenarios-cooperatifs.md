@@ -358,8 +358,8 @@ final : {score} »), `score.outcome.failure` (« Mission échouée : des cités 
 spec #21 ; `dummy.announced` : « A annoncé la fin de la manche : c'est votre dernier tour. », juste à plusieurs aussi),
 `new_game.options.dummy_required` (« Ce scénario se joue avec le joueur fantôme. »), `new_game.options.dummy_hero`,
 `new_game.options.dummy_hero_random`. `dummy.skills` (« Compétences cachées : {count} ») ne s'affiche pas à plusieurs
-(C6). Les clés `round_order.player_first` / `dummy_first` (« Vous jouez en premier ») restent pour le solo : à
-plusieurs, l'ordre se lit dans les encarts (spec #192). Aucun symbole nouveau : lettres, chiffres, « + », « : »,
+(C6). Les clés `round_order.player_first` / `dummy_first` (« Vous jouez en premier ») sont retirées depuis (issue #468) :
+l'ordre se lit dans le ruban (spec #192). Aucun symbole nouveau : lettres, chiffres, « + », « : »,
 « ! » et parenthèses, déjà affichés.
 
 | Enregistrement affiché | Variante | Clé |

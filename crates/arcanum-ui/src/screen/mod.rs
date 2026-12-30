@@ -297,7 +297,7 @@ pub struct GameScreen {
     pub player_fame: crate::IconValue,
     /// Spec #102 : la barre de Gloire sous le portrait, et la table des niveaux en infobulle.
     pub fame_bar: FameBar,
-    /// « Défausse : 2 carte(s) », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24).
+    /// « Défausse 2 », qui ouvre la fenêtre de la défausse ; grisé sans carte (C24).
     pub discard_button: PurchaseButton,
     /// Boutons d'action posés sur les cases du plateau (spec 075, C24 à C29).
     pub board_actions: Vec<BoardActionButton>,
@@ -336,10 +336,10 @@ pub struct GameScreen {
     pub tactic: Option<TacticLine>,
     /// Spec 061 : la section du joueur fantôme, sous celle du joueur (C37).
     pub dummy: Option<DummySection>,
-    /// Spec 061 : « Vous jouez en premier » ou « Le joueur fantôme joue en premier » (C39).
-    pub round_order: Option<String>,
-    /// Spec #192 (C12, C14) : les encarts « Ordre du tour ».
+    /// Spec #192 (C12, C14), issue #468 : le ruban et les encarts des autres joueurs.
     pub turn_order: Option<TurnOrderSection>,
+    /// Issue #468 : l'encart du joueur de l'écran, quand l'écran montre le côté d'un ordinateur.
+    pub own_side: Option<HeroSide>,
     /// Spec #194 (C36) : le choix de défense du défenseur.
     pub attendance: Option<AttendanceWindow>,
     /// Spec #194 (C37 à C41) : la fenêtre du combat entre joueurs, à la place du plateau de jeu.
@@ -928,8 +928,8 @@ pub fn game_screen(
         tactic_decision: tactic_decision(view, legal_actions, catalog),
         tactic: tactic_line(view, legal_actions, catalog),
         dummy: dummy_section(view, catalog),
-        round_order: round_order_line(view, catalog),
         turn_order: turn_order_section(view, catalog),
+        own_side: None,
         attendance: attendance_window(view, legal_actions, catalog),
         duel: duel_screen(view, legal_actions, catalog),
         duel_aftermath: None,
