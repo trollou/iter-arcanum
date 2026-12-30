@@ -137,7 +137,8 @@ ce mana, la couleur de la carte restant sur le titre « Renforcé » (issue priv
 - sinon, une ligne « ★ … » par effet en plus, avant la raison du grisé : effet qui dure ou modificateur de l'option (mêmes
   textes que « Effets en cours »), autre carte à défausser (Improvisation), carte à reprendre en main (Euphorie cristalline).
 
-De même pour la carte que Concentration renforce (C19 bis). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
+De même pour la carte que Concentration renforce (C19 bis), et pour une option d'unité qui pose un effet en plus (Bûcherons ;
+issue #479, `star_marks_a_unit_option_with_a_lasting_effect`). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
 ce qui se voit déjà à côté du bouton (pastille d'un mana en plus, « ×2 si », « unité blessée »)
 (`star_marks_an_effect_the_tooltip_completes`, `star_line_tells_what_the_effect_text_leaves_out`,
 `unstarred_icon_button_shows_its_whole_effect`).

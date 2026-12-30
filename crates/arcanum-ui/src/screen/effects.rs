@@ -105,7 +105,7 @@ fn with_reason(label: String, reason: Option<String>) -> String {
 /// une ligne « ★ … » pour ce que le texte de l'effet ne dit pas : effet qui dure, carte à défausser
 /// ou à reprendre en main. Un bouton à texte dit déjà son effet.
 pub(super) fn starred(
-    mut button: EffectButton,
+    button: EffectButton,
     card: CardId,
     strong: bool,
     option: u8,
@@ -128,12 +128,7 @@ pub(super) fn starred(
     if cost == Cost::DiscardAnotherCard {
         lines.push(catalog.text("play.star_discard"));
     }
-    lines.extend(
-        effects
-            .option_modifiers(option)
-            .iter()
-            .map(|&kind| super::play_area::modifier_text(kind, catalog)),
-    );
+    lines.extend(modifier_texts(effects.option_modifiers(option), catalog));
     if definition.reclaim {
         // Spec 025 : seul l'effet renforcé laisse défausser une Blessure.
         lines.push(catalog.text(if strong {
@@ -145,6 +140,18 @@ pub(super) fn starred(
     if lines.is_empty() && !effects.option(option).is_some_and(says_more) {
         return button;
     }
+    with_star(button, lines, catalog)
+}
+
+fn modifier_texts(modifiers: &[ModifierKind], catalog: &Catalog) -> Vec<String> {
+    modifiers
+        .iter()
+        .map(|&kind| super::play_area::modifier_text(kind, catalog))
+        .collect()
+}
+
+/// Le bouton avec son étoile et une ligne d'infobulle « ★ … » par effet de `lines`.
+fn with_star(mut button: EffectButton, lines: Vec<String>, catalog: &Catalog) -> EffectButton {
     for line in lines {
         let line = catalog.format("play.star_line", &[("effect", &line)]);
         button.tooltip = format!("{}\n{line}", button.tooltip);
@@ -528,7 +535,7 @@ fn option_buttons(
         let written = unit_option_text(unit, ability, printed, chosen, catalog);
         // Issue #208 : la valeur que le moteur comptera, bonus de l'unité compris.
         let effect = view.unit_effect(unit, chosen.effect);
-        buttons.push(EffectButton {
+        let button = EffectButton {
             condition: written
                 .is_none()
                 .then(|| effect_condition(effect, catalog))
@@ -549,7 +556,16 @@ fn option_buttons(
                     catalog,
                 )
             })),
-        });
+        };
+        // Issue #479 : les Bûcherons ; un bouton à texte dit déjà ses effets.
+        let lines = modifier_texts(&chosen.modifiers, catalog);
+        buttons.push(
+            if lines.is_empty() || matches!(button.face, EffectFace::Text(_)) {
+                button
+            } else {
+                with_star(button, lines, catalog)
+            },
+        );
         let led = found(true);
         let phase = view.combat.as_ref().map(|combat| combat.phase);
         if let (false, Some(led_effect)) = (led.is_empty(), leadership_effect(chosen.effect, phase))
