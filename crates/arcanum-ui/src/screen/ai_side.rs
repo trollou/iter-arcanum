@@ -165,6 +165,17 @@ pub(crate) fn show_side(
     };
     let shown = side_screen(view, other, turn, catalog);
     let name = display_name(view, player, catalog);
+    // Issue #468 : l'encart du joueur de l'écran reste à sa place, sans bouton de jeu.
+    let mut own = HeroSide::of(screen);
+    if let Some(tactic) = &mut own.tactic {
+        tactic.buttons.clear();
+    }
+    screen.own_side = Some(own);
+    if let Some(section) = &mut screen.turn_order {
+        for card in &mut section.cards {
+            card.current = card.player == Some(player);
+        }
+    }
     screen.shown_player = player;
     screen.hidden_hand = Some(other.hand_size);
     screen.hand = Vec::new();
@@ -212,10 +223,7 @@ pub(crate) fn show_side(
     screen.set_aside = None;
     // Spec #313 (C20) : sa défausse, publique, s'ouvre comme celle de l'encart.
     screen.discard_button = PurchaseButton {
-        label: catalog.format(
-            "discard.count",
-            &[("count", &other.discard.len().to_string())],
-        ),
+        label: discard_label(other.discard.len(), catalog),
         command: (!other.discard.is_empty()).then_some(Command::OpenPlayerDiscard(player)),
         ..shown.discard_button
     };

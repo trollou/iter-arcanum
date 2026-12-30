@@ -949,7 +949,6 @@ pub struct CrystalGroup {
 /// Ligne « Inventaire » du panneau latéral (spec 021).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct InventoryLine {
-    pub title: String,
     /// Une par couleur de base, dans l'ordre rouge, bleu, blanc, vert.
     pub groups: Vec<CrystalGroup>,
 }
@@ -986,7 +985,13 @@ pub struct TurnOrderSection {
 impl TurnOrderSection {
     /// Issue #468 : les autres joueurs dans l'ordre des sièges, le même à chaque manche.
     pub fn others(&self) -> Vec<&TurnOrderCard> {
-        Vec::new()
+        let mut others: Vec<_> = self
+            .cards
+            .iter()
+            .filter(|card| card.player.is_some() && !card.own)
+            .collect();
+        others.sort_by_key(|card| card.player);
+        others
     }
 }
 
@@ -1008,6 +1013,28 @@ pub struct HeroSide {
     pub deck: String,
     pub discard: PurchaseButton,
     pub set_aside: Option<String>,
+}
+
+impl HeroSide {
+    /// L'encart du joueur que montre l'écran.
+    pub fn of(screen: &super::GameScreen) -> Self {
+        HeroSide {
+            portrait: screen.portrait.clone(),
+            level: screen.player_level.clone(),
+            fame: screen.player_fame.clone(),
+            fame_bar: screen.fame_bar.clone(),
+            level_stats: screen.level_stats.clone(),
+            points: screen.points.clone(),
+            reputation: screen.reputation.clone(),
+            city_shields: screen.city_shields.clone(),
+            interaction_influence: screen.interaction_influence.clone(),
+            inventory: screen.inventory.clone(),
+            tactic: screen.tactic.clone(),
+            deck: screen.deck.clone(),
+            discard: screen.discard_button.clone(),
+            set_aside: screen.set_aside.clone(),
+        }
+    }
 }
 
 /// Spec #192 : un joueur, ou le joueur fantôme (`player` vide) : sa case du ruban et son encart.
@@ -1443,8 +1470,6 @@ pub struct TacticCard {
 /// La tactique du joueur dans le panneau de droite (spec 060).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TacticLine {
-    /// « N° 3 »
-    pub number: String,
     pub name: String,
     /// Son texte, en infobulle.
     pub text: String,
@@ -1474,7 +1499,7 @@ pub struct DummySection {
     pub portrait: HeroPortrait,
     /// « Joueur fantôme : Goldyx ».
     pub title: String,
-    /// « Tactique : 2 Faux départ », une fois tirée.
+    /// « Faux départ », une fois tirée.
     pub tactic: Option<String>,
     /// « Deck (11) » et une case par carte, en dos de carte (MKUE p. 15, *Note 1* ; spec #21, C1).
     pub deck: DummyPile,
@@ -1524,8 +1549,6 @@ pub enum CellMark {
 /// par couleur, sans emplacement vide (retour de Mathieu).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DummyCrystals {
-    /// « Cristaux ».
-    pub title: String,
     pub crystals: Vec<BasicColor>,
     /// « bleu : 1, vert : 2 ».
     pub tooltip: String,

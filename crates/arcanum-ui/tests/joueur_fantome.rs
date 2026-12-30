@@ -174,7 +174,6 @@ fn dummy_panel_lines() {
     assert_eq!(section.discard.command, Some(Command::OpenDummyDiscard));
     // Retour de Mathieu : l'icône colorée de l'inventaire, une par cristal, à la suite, rangées par
     // couleur, sans emplacement vide.
-    assert_eq!(section.crystals.title, "Cristaux");
     assert_eq!(
         section.crystals.crystals,
         [BasicColor::Blue, BasicColor::Green, BasicColor::Green]
@@ -228,8 +227,7 @@ fn dummy_panel_three_cards_without_extra() {
     assert_eq!(section.tactic, None);
 }
 
-// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section, ni ligne d'ordre du
-// tour.
+// Spec 061, C37 : sans fantôme (bac à sable, ou case décochée), ni section.
 #[test]
 fn no_dummy_section_without_dummy() {
     let catalog = french();
@@ -317,7 +315,7 @@ fn ribbon_follows_the_round_order() {
     );
     assert_eq!(
         ribbon(&player_first),
-        [seat(Some("1"), "Vous"), seat(Some("2"), "Fantôme")]
+        [seat(Some("1"), "Vous"), seat(Some("3"), "Fantôme")]
     );
     // Avant sa tactique, pas de numéro.
     assert!(ribbon(&decor()).contains(&seat(None, "Vous")));

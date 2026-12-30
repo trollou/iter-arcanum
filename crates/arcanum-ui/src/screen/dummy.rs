@@ -1,7 +1,7 @@
-//! Spec 061 : le joueur fantôme dans le panneau de droite (section, ordre du tour) et la fenêtre
+//! Spec 061 : le joueur fantôme dans le panneau de droite (section) et la fenêtre
 //! de sa défausse.
 
-use arcanum_core::{DummyView, RoundOrder};
+use arcanum_core::DummyView;
 
 use super::*;
 
@@ -65,15 +65,7 @@ pub fn dummy_section_at(
             "dummy.title",
             &[("hero", &catalog.text(dummy.hero.label_key()))],
         ),
-        tactic: dummy.tactic.map(|tactic| {
-            catalog.format(
-                "dummy.tactic",
-                &[
-                    ("number", &tactic.number().to_string()),
-                    ("name", &tactic_name(tactic, catalog)),
-                ],
-            )
-        }),
+        tactic: dummy.tactic.map(|tactic| tactic_name(tactic, catalog)),
         deck: deck_pile(dummy, catalog),
         discard: discard_pile(dummy, catalog),
         crystals: dummy_crystals(dummy, catalog),
@@ -177,7 +169,6 @@ fn dummy_crystals(dummy: &DummyView, catalog: &Catalog) -> DummyCrystals {
         })
         .collect();
     DummyCrystals {
-        title: catalog.text("dummy.crystals"),
         crystals: held
             .iter()
             .flat_map(|&(color, count)| std::iter::repeat_n(color, usize::from(count)))
@@ -200,17 +191,6 @@ fn extra_cards_text(dummy: &DummyView, catalog: &Catalog) -> Option<String> {
                 ("count", &extra.to_string()),
             ],
         )
-    })
-}
-
-/// La ligne d'ordre du tour (C39), absente sans fantôme ou avant les tactiques.
-pub(super) fn round_order_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    // Spec #198 : à plusieurs, l'ordre se lit dans les encarts (spec #192).
-    view.round_order.filter(|_| !several(view)).map(|order| {
-        catalog.text(match order {
-            RoundOrder::PlayerFirst => "round_order.player_first",
-            RoundOrder::DummyFirst => "round_order.dummy_first",
-        })
     })
 }
 

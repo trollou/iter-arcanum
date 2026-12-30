@@ -16,24 +16,30 @@ use super::windows::{
 use super::{IterArcanumApp, Thumbnails, full_uv};
 use crate::{
     AltarWindow, AttendanceWindow, CardChoiceWindow, CellMark, Command, CrystalChoice, DummyPile,
-    DummySection, FameBar, GameScreen, HeroPortrait, ImageId, ImagePaint, LevelChoiceWindow,
-    MeditationWindow, OffersWindow, PILE_CELL_WIDTH, ReclaimWindow, RepetitionWindow, ScoreWindow,
-    TacticDecision, TacticWindow, TokenChoice, TurnOrderSection, pile_cell_step,
+    DummySection, FameBar, GameScreen, HeroSide, ImageId, ImagePaint, LevelChoiceWindow,
+    MeditationWindow, OffersWindow, PILE_CELL_WIDTH, PurchaseButton, ReclaimWindow,
+    RepetitionWindow, ScoreWindow, TacticDecision, TacticWindow, TokenChoice, TurnOrderCard,
+    TurnOrderSection, pile_cell_step,
 };
 
 /// Portrait du héros dans le panneau (spec 065).
 const PORTRAIT_SIZE: f32 = 48.0;
 /// Orange de l'annonce de la fin de la manche par le fantôme (spec 061, retour de Mathieu).
 const ANNOUNCEMENT: Color32 = Color32::from_rgb(0xF0, 0x8C, 0x2A);
-/// Portrait du héros du fantôme, plus petit (spec 061).
 /// Barre de Gloire (spec #102) : fine, dorée ; blanc doré pour la Gloire déjà gagnée vers le
 /// niveau d'après quand une ligne est franchie pendant le tour (Q1, teinte jugée à l'œil).
 const FAME_BAR_HEIGHT: f32 = 10.0;
 const FAME_BAR_TRACK: Color32 = Color32::from_rgb(0x3A, 0x33, 0x24);
 const FAME_BAR_FILL: Color32 = Color32::from_rgb(0xD6, 0xAA, 0x3C);
 const FAME_BAR_PENDING: Color32 = Color32::from_rgb(0xFF, 0xF1, 0xC4);
+/// Portrait du fantôme et des autres joueurs, plus petit (spec 061).
 const DUMMY_PORTRAIT_SIZE: f32 = 32.0;
-/// Spec #192 : le liseré de l'encart du joueur de l'écran, 2 points à la couleur d'accent.
+/// Issue #468 : le ruban de l'ordre du tour et la pastille du numéro de tactique (rayon).
+const RIBBON_HEIGHT: f32 = 28.0;
+const RIBBON_BADGE: f32 = 9.0;
+/// Texte des petits boutons de l'encart d'un autre joueur.
+const SMALL_BUTTON_TEXT: f32 = 11.0;
+/// Spec #192, issue #468 : le liseré du joueur actif, 2 points à la couleur d'accent.
 const TURN_ORDER_RING: f32 = 2.0;
 const TURN_ORDER_ACCENT: Color32 = Color32::from_rgb(0xE0, 0xB6, 0x4A);
 
@@ -136,19 +142,15 @@ fn dummy_piles(
     clicked
 }
 
-/// Bandeaux du haut du panneau : dernier tour (spec 063), nouvelle manche et ordre du tour
-/// (spec 061, C39).
+/// Bandeaux du haut du panneau : dernier tour (spec 063) et nouvelle manche.
 fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
     let strong = [&screen.last_turn, &screen.last_turn_next]
-        .into_iter()
-        .flatten();
-    let plain = [&screen.new_round, &screen.round_order]
         .into_iter()
         .flatten();
     for line in strong {
         ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
     }
-    for line in plain {
+    if let Some(line) = &screen.new_round {
         ui.add(egui::Label::new(line).wrap());
     }
 }
@@ -260,10 +262,8 @@ impl IterArcanumApp {
         if let Some(reopen) = &screen.reopen_score {
             clicked = button(self, ui, reopen).or(clicked);
         }
-        // Spec #192 (C12, C14, D1) : les encarts « Ordre du tour », en tête du panneau.
-        if let Some(section) = &screen.turn_order {
-            clicked = self.turn_order(ui, section).or(clicked);
-        }
+        // Issue #468 : le ruban de l'ordre du tour, puis un encart par joueur, à place fixe.
+        clicked = self.player_cards(ui, screen).or(clicked);
         // Spec #197 (C38) : l'assaut coopératif en cours, sous les encarts.
         if let Some(panel) = &screen.cooperative_panel {
             ui.add_space(4.0);
@@ -273,72 +273,6 @@ impl IterArcanumApp {
             }
         }
         self.rival_notes(ui, screen);
-        // Spec #10, C8 : la Source est dans la barre de menu ; un seul trait avant le joueur.
-        ui.separator();
-        // Joueur (C23, C24).
-        if let Some(portrait) = &screen.portrait {
-            self.portrait(ui, portrait, screen);
-        }
-        let top = ui.cursor().min;
-        self.inventory_line(ui, &screen.inventory);
-        // Spec #200 (C18) : où vole un cristal gagné par l'ordinateur.
-        self.ai_targets.inventory = Some(Rect::from_min_max(
-            top,
-            egui::pos2(ui.max_rect().right(), ui.cursor().min.y),
-        ));
-        self.icon_line(ui, &screen.level_stats, false);
-        self.points_line(ui, &screen.points, &screen.reputation);
-        // Spec 062, C40 : le bonus des Boucliers d'une cité, sous l'Influence et la réputation.
-        if let Some(line) = &screen.city_shields {
-            ui.label(line);
-        }
-        // Spec 058, C18 : l'Influence d'interaction de Fortune clinquante.
-        if let Some(line) = &screen.interaction_influence {
-            ui.label(line);
-        }
-        // Spec 060 : la tactique, son texte en infobulle, ce qu'elle porte et ses boutons.
-        if let Some(tactic) = &screen.tactic {
-            ui.horizontal_wrapped(|ui| {
-                ui.strong(format!("{} · {}", tactic.number, tactic.name))
-                    .on_hover_text(rich_text(ui.style(), &tactic.text, &self.catalog));
-                if let Some(flipped) = &tactic.flipped {
-                    ui.weak(flipped);
-                }
-            });
-            for note in &tactic.notes {
-                ui.add(egui::Label::new(rich_text(ui.style(), note, &self.catalog)).wrap());
-            }
-            for tactic_button in &tactic.buttons {
-                clicked = button(self, ui, tactic_button).or(clicked);
-            }
-        }
-        // Spec 075, C32 : les actions du lieu sont sur le plateau ; spec #23 : les soins sur les
-        // cartes et les unités.
-        if let Some(line) = &screen.fame_pending {
-            ui.add(egui::Label::new(line).wrap());
-        }
-        ui.horizontal(|ui| {
-            // Spec #200 (C18) : où vole une carte gagnée par l'ordinateur.
-            self.ai_targets.deck = Some(ui.label(&screen.deck).rect);
-            let discard = &screen.discard_button;
-            let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
-            if ui
-                .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
-                .on_hover_text(&hint)
-                .on_disabled_hover_text(&hint)
-                .clicked()
-            {
-                clicked = discard.command;
-            }
-        });
-        if let Some(set_aside) = &screen.set_aside {
-            ui.add(egui::Label::new(set_aside).wrap());
-        }
-        // Spec 061, C37 : le joueur fantôme, sous le joueur.
-        if let Some(dummy) = &screen.dummy {
-            ui.separator();
-            clicked = self.dummy_section(ui, dummy).or(clicked);
-        }
         // Zone de jeu : jetons, cartes jouées (C26, C27).
         ui.separator();
         ui.heading(&screen.play_area_title);
@@ -571,9 +505,201 @@ impl IterArcanumApp {
         )
     }
 
-    /// La section du joueur fantôme (spec 061, C37) : petit portrait et nom, puis son tempo.
-    fn dummy_section(&mut self, ui: &mut egui::Ui, dummy: &DummySection) -> Option<Command> {
+    /// Issue #468 : le ruban, l'encart du joueur de l'écran, celui du fantôme, puis les autres
+    /// joueurs dans l'ordre des sièges ; celui de l'ordinateur qui joue se déplie à sa place.
+    fn player_cards(&mut self, ui: &mut egui::Ui, screen: &GameScreen) -> Option<Command> {
         let mut clicked = None;
+        let shown = HeroSide::of(screen);
+        let section = screen.turn_order.as_ref();
+        if let Some(section) = section {
+            ribbon(ui, section);
+            // Spec #194 : le tour passé d'un joueur, puis l'annonce de fin de manche.
+            for line in section.skipped.iter().chain(&section.announced) {
+                announcement(ui, line);
+            }
+        }
+        let own = section.and_then(|section| section.cards.iter().find(|card| card.own));
+        // Sans ruban (solo sans fantôme), le joueur est toujours l'actif.
+        let active = own.is_none_or(|card| card.current);
+        let side = screen.own_side.as_ref().unwrap_or(&shown);
+        card_frame(ui, active, |ui| {
+            clicked = self
+                .hero_card(ui, side, own, screen.own_side.is_none())
+                .or(clicked);
+            if let Some(line) = &screen.fame_pending {
+                ui.add(egui::Label::new(line).wrap());
+            }
+        });
+        // Spec 061, C37 : le joueur fantôme, sous le joueur.
+        if let Some(dummy) = &screen.dummy {
+            card_frame(ui, false, |ui| {
+                clicked = self.dummy_section(ui, dummy).or(clicked);
+            });
+        }
+        for card in section.map(TurnOrderSection::others).unwrap_or_default() {
+            let playing = screen.own_side.is_some() && card.player == Some(screen.shown_player);
+            card_frame(ui, card.current, |ui| {
+                clicked = if playing {
+                    self.hero_card(ui, &shown, Some(card), true)
+                } else {
+                    self.other_card(ui, card)
+                }
+                .or(clicked);
+            });
+        }
+        clicked
+    }
+
+    /// L'encart complet d'un joueur (issue #468) : figurine, nom, niveau, Gloire et sa barre,
+    /// tactique ; armure, points et réputation ; cristaux, deck et défausse. `target` : c'est
+    /// lui que montre l'écran, où volent les gains de l'ordinateur (spec #200, C18).
+    fn hero_card(
+        &mut self,
+        ui: &mut egui::Ui,
+        side: &HeroSide,
+        card: Option<&TurnOrderCard>,
+        target: bool,
+    ) -> Option<Command> {
+        let mut clicked = None;
+        ui.horizontal(|ui| {
+            if let Some(portrait) = &side.portrait {
+                self.figure(ui, portrait.image, portrait.fallback, PORTRAIT_SIZE);
+            }
+            ui.vertical(|ui| {
+                spread(ui, |ui| {
+                    self.icon_value(ui, &side.fame, true);
+                    ui.label(&side.level);
+                    if let Some(portrait) = &side.portrait {
+                        name_label(ui, &portrait.name, card);
+                    }
+                });
+                fame_bar(ui, &side.fame_bar);
+                clicked = self.tactic_row(ui, side, card);
+            });
+        });
+        if let Some(tactic) = &side.tactic {
+            for note in &tactic.notes {
+                ui.add(egui::Label::new(rich_text(ui.style(), note, &self.catalog)).wrap());
+            }
+            for button in &tactic.buttons {
+                if shortcut_button(ui, &button.label, button.shortcut.as_deref(), &self.catalog)
+                    .clicked()
+                {
+                    clicked = Some(button.command);
+                }
+            }
+        }
+        self.points_line(ui, side);
+        // Spec 062, C40 : le bonus des Boucliers d'une cité ; spec 058, C18 : l'Influence
+        // d'interaction de Fortune clinquante.
+        for line in side.city_shields.iter().chain(&side.interaction_influence) {
+            ui.label(line);
+        }
+        let row = ui.horizontal(|ui| {
+            self.inventory_groups(ui, &side.inventory);
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                let discard = &side.discard;
+                let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
+                if ui
+                    .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
+                    .on_hover_text(&hint)
+                    .on_disabled_hover_text(&hint)
+                    .clicked()
+                {
+                    clicked = discard.command;
+                }
+                ui.label(&side.deck).rect
+            })
+            .inner
+        });
+        if target {
+            self.ai_targets.inventory = Some(row.response.rect);
+            self.ai_targets.deck = Some(row.inner);
+        }
+        if let Some(set_aside) = &side.set_aside {
+            ui.add(egui::Label::new(set_aside).wrap());
+        }
+        if let Some(card) = card {
+            card_notes(ui, card);
+        }
+        clicked
+    }
+
+    /// La tactique d'un encart complet, son texte en infobulle ; pour l'ordinateur qui joue, celle
+    /// de sa case du ruban et son bouton « Tour préc. ».
+    fn tactic_row(
+        &mut self,
+        ui: &mut egui::Ui,
+        side: &HeroSide,
+        card: Option<&TurnOrderCard>,
+    ) -> Option<Command> {
+        if let Some(tactic) = &side.tactic {
+            ui.horizontal_wrapped(|ui| {
+                ui.label(&tactic.name).on_hover_text(rich_text(
+                    ui.style(),
+                    &tactic.text,
+                    &self.catalog,
+                ));
+                if let Some(flipped) = &tactic.flipped {
+                    ui.weak(flipped);
+                }
+            });
+            return None;
+        }
+        let card = card.filter(|card| !card.own)?;
+        spread(ui, |ui| {
+            let clicked = card
+                .previous_turn
+                .as_ref()
+                .and_then(|button| small_button(ui, button));
+            if let Some(tactic) = &card.tactic {
+                left(ui, |ui| ui.add(egui::Label::new(tactic).truncate()));
+            }
+            clicked
+        })
+    }
+
+    /// L'encart court d'un autre joueur (spec #192, C12 ; issue #468), sur deux lignes.
+    fn other_card(&mut self, ui: &mut egui::Ui, card: &TurnOrderCard) -> Option<Command> {
+        let mut clicked = None;
+        ui.horizontal(|ui| {
+            self.figure(
+                ui,
+                card.portrait.image,
+                card.portrait.fallback,
+                DUMMY_PORTRAIT_SIZE,
+            );
+            ui.vertical(|ui| {
+                spread(ui, |ui| {
+                    if let Some(reputation) = &card.reputation {
+                        ui.label(reputation);
+                    }
+                    if let Some(fame) = &card.fame {
+                        self.icon_value(ui, fame, false);
+                    }
+                    if let Some(level) = &card.level {
+                        ui.label(level);
+                    }
+                    name_label(ui, &card.title, Some(card));
+                });
+                // Spec #313 (C18) : « Défausse » et « Tour préc. ».
+                spread(ui, |ui| {
+                    for button in card.previous_turn.iter().chain(&card.discard) {
+                        clicked = small_button(ui, button).or(clicked);
+                    }
+                    if let Some(cards) = &card.cards {
+                        left(ui, |ui| ui.label(cards));
+                    }
+                });
+            });
+        });
+        card_notes(ui, card);
+        clicked
+    }
+
+    /// L'encart du joueur fantôme (spec 061, C37) : petit portrait, nom, tactique et cristaux,
+    /// puis son tempo.
+    fn dummy_section(&mut self, ui: &mut egui::Ui, dummy: &DummySection) -> Option<Command> {
         ui.horizontal(|ui| {
             self.figure(
                 ui,
@@ -582,106 +708,23 @@ impl IterArcanumApp {
                 DUMMY_PORTRAIT_SIZE,
             );
             ui.vertical(|ui| {
-                ui.strong(&dummy.title);
-                if let Some(tactic) = &dummy.tactic {
-                    ui.label(tactic);
-                }
+                spread(ui, |ui| {
+                    self.dummy_crystals(ui, &dummy.crystals);
+                    name_label(ui, &dummy.title, None);
+                });
+                spread(ui, |ui| {
+                    if let Some(skills) = &dummy.skills {
+                        ui.label(skills);
+                    }
+                    if let Some(tactic) = &dummy.tactic {
+                        left(ui, |ui| ui.add(egui::Label::new(tactic).truncate()));
+                    }
+                });
             });
         });
-        if let Some(command) = dummy_piles(ui, &dummy.deck, &dummy.discard, &self.catalog) {
-            clicked = Some(command);
-        }
-        self.dummy_crystals(ui, &dummy.crystals);
-        if let Some(line) = &dummy.skills {
-            ui.add(egui::Label::new(rich_text(ui.style(), line, &self.catalog)).wrap());
-        }
+        let clicked = dummy_piles(ui, &dummy.deck, &dummy.discard, &self.catalog);
         if let Some(announced) = &dummy.announced {
-            ui.add(
-                egui::Label::new(egui::RichText::new(announced).strong().color(ANNOUNCEMENT))
-                    .wrap(),
-            );
-        }
-        clicked
-    }
-
-    /// Spec #192 : un encart court par joueur dans l'ordre du tour, liseré sur le joueur de l'écran ;
-    /// dessous, la fin de manche annoncée par un autre.
-    fn turn_order(&mut self, ui: &mut egui::Ui, section: &TurnOrderSection) -> Option<Command> {
-        let mut clicked = None;
-        ui.label(egui::RichText::new(&section.title).small().weak());
-        for card in &section.cards {
-            let stroke = if card.current {
-                egui::Stroke::new(TURN_ORDER_RING, TURN_ORDER_ACCENT)
-            } else {
-                egui::Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
-            };
-            egui::Frame::NONE
-                .stroke(stroke)
-                .corner_radius(egui::CornerRadius::same(6))
-                .inner_margin(egui::Margin::symmetric(6, 4))
-                .show(ui, |ui| {
-                    ui.set_width(ui.available_width());
-                    ui.horizontal(|ui| {
-                        self.figure(
-                            ui,
-                            card.portrait.image,
-                            card.portrait.fallback,
-                            DUMMY_PORTRAIT_SIZE,
-                        );
-                        ui.vertical(|ui| {
-                            ui.strong(&card.title);
-                            // Spec #200 (C25) : « Ordinateur, niveau Hasard ».
-                            if let Some(seat) = &card.seat {
-                                ui.small(seat);
-                            }
-                            if let Some(tactic) = &card.tactic {
-                                ui.label(tactic);
-                            }
-                            ui.horizontal_wrapped(|ui| {
-                                if let Some(level) = &card.level {
-                                    ui.label(level);
-                                }
-                                if let Some(fame) = &card.fame {
-                                    self.icon_value(ui, fame, false);
-                                }
-                                if let Some(reputation) = &card.reputation {
-                                    ui.label(reputation);
-                                }
-                            });
-                            if let Some(cards) = &card.cards {
-                                ui.small(cards);
-                            }
-                            // Spec #313 (C18) : « Défausse » et « Tour précédent » d'un autre.
-                            if card.discard.is_some() || card.previous_turn.is_some() {
-                                ui.horizontal_wrapped(|ui| {
-                                    for button in card.discard.iter().chain(&card.previous_turn) {
-                                        let widget = egui::Button::new(
-                                            egui::RichText::new(&button.label).small(),
-                                        );
-                                        if ui
-                                            .add_enabled(button.command.is_some(), widget)
-                                            .clicked()
-                                        {
-                                            clicked = button.command;
-                                        }
-                                    }
-                                });
-                            }
-                            if let Some(played) = &card.last_turn_played {
-                                ui.label(egui::RichText::new(played).color(ANNOUNCEMENT));
-                            }
-                            // Spec #194 (C42).
-                            if let Some(flipped) = &card.flipped {
-                                ui.label(egui::RichText::new(flipped).color(ANNOUNCEMENT));
-                            }
-                        });
-                    });
-                });
-            ui.add_space(2.0);
-        }
-        // Spec #194 : le tour passé d'un joueur, puis l'annonce de fin de manche.
-        for line in section.skipped.iter().chain(&section.announced) {
-            ui.add(egui::Label::new(egui::RichText::new(line).strong().color(ANNOUNCEMENT)).wrap());
+            announcement(ui, announced);
         }
         clicked
     }
@@ -714,21 +757,137 @@ impl IterArcanumApp {
             }
         }
     }
+}
 
-    /// Portrait du héros, son nom et « Niveau 3 » ; à droite, la Gloire (spec 073, C23).
-    fn portrait(&mut self, ui: &mut egui::Ui, portrait: &HeroPortrait, screen: &GameScreen) {
-        ui.horizontal(|ui| {
-            // La figurine debout, à ses proportions (spec 075).
-            self.figure(ui, portrait.image, portrait.fallback, PORTRAIT_SIZE);
-            ui.vertical(|ui| {
-                ui.strong(&portrait.name);
-                ui.label(&screen.player_level);
+/// Un encart du panneau : liseré doré autour du joueur actif, gris fin sinon, sans changer sa
+/// taille (issue #468).
+fn card_frame(ui: &mut egui::Ui, active: bool, add: impl FnOnce(&mut egui::Ui)) {
+    let response = egui::Frame::NONE
+        .inner_margin(egui::Margin::symmetric(7, 5))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            add(ui);
+        })
+        .response;
+    outline(ui, response.rect, active);
+}
+
+fn outline(ui: &egui::Ui, rect: Rect, active: bool) {
+    let stroke = if active {
+        egui::Stroke::new(TURN_ORDER_RING, TURN_ORDER_ACCENT)
+    } else {
+        egui::Stroke::new(1.0, ui.visuals().widgets.noninteractive.bg_stroke.color)
+    };
+    ui.painter()
+        .rect_stroke(rect, 6.0, stroke, egui::StrokeKind::Inside);
+}
+
+/// Une ligne remplie depuis la droite ; `left` y pose ensuite ce qui part de la gauche.
+fn spread<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.horizontal(|ui| {
+        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), add)
+            .inner
+    })
+    .inner
+}
+
+fn left<R>(ui: &mut egui::Ui, add: impl FnOnce(&mut egui::Ui) -> R) -> R {
+    ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), add)
+        .inner
+}
+
+/// Le nom d'un encart, tronqué s'il est long ; « Ordinateur, niveau Normal » en infobulle (spec
+/// #200, C25).
+fn name_label(ui: &mut egui::Ui, name: &str, card: Option<&TurnOrderCard>) {
+    let response = left(ui, |ui| {
+        ui.add(egui::Label::new(egui::RichText::new(name).strong()).truncate())
+    });
+    if let Some(seat) = card.and_then(|card| card.seat.as_ref()) {
+        response.on_hover_text(seat);
+    }
+}
+
+fn small_button(ui: &mut egui::Ui, button: &PurchaseButton) -> Option<Command> {
+    let widget = egui::Button::new(egui::RichText::new(&button.label).size(SMALL_BUTTON_TEXT));
+    let mut response = ui.add_enabled(button.command.is_some(), widget);
+    if let Some(tooltip) = &button.tooltip {
+        response = response
+            .on_hover_text(tooltip)
+            .on_disabled_hover_text(tooltip);
+    }
+    button.command.filter(|_| response.clicked())
+}
+
+fn announcement(ui: &mut egui::Ui, line: &str) {
+    ui.add(egui::Label::new(egui::RichText::new(line).strong().color(ANNOUNCEMENT)).wrap());
+}
+
+/// « Dernier tour joué » et le jeton retourné (spec #192, C12 ; spec #194, C42).
+fn card_notes(ui: &mut egui::Ui, card: &TurnOrderCard) {
+    for note in card.last_turn_played.iter().chain(&card.flipped) {
+        ui.add(egui::Label::new(egui::RichText::new(note).color(ANNOUNCEMENT)).wrap());
+    }
+}
+
+/// Issue #468 : le ruban de l'ordre du tour, une case par joueur : le numéro de sa tactique et son
+/// nom court ; son nom complet et sa tactique en infobulle.
+fn ribbon(ui: &mut egui::Ui, section: &TurnOrderSection) {
+    let gap = 4.0;
+    let count = section.cards.len().max(1) as f32;
+    let (row, _) = ui.allocate_exact_size(
+        Vec2::new(ui.available_width(), RIBBON_HEIGHT),
+        Sense::hover(),
+    );
+    let width = (row.width() - gap * (count - 1.0)) / count;
+    let font = egui::TextStyle::Body.resolve(ui.style());
+    for (index, card) in section.cards.iter().enumerate() {
+        let left = row.left() + index as f32 * (width + gap);
+        let rect =
+            Rect::from_min_size(egui::pos2(left, row.top()), Vec2::new(width, RIBBON_HEIGHT));
+        outline(ui, rect, card.current);
+        let color = if card.current {
+            ui.visuals().strong_text_color()
+        } else {
+            ui.visuals().text_color()
+        };
+        let badge = card
+            .number
+            .as_ref()
+            .map_or(0.0, |_| 2.0 * RIBBON_BADGE + gap);
+        let galley = egui::WidgetText::from(egui::RichText::new(&card.chip).color(color))
+            .into_galley(
+                ui,
+                Some(egui::TextWrapMode::Truncate),
+                width - badge - 10.0,
+                font.clone(),
+            );
+        let start = rect.center().x - (badge + galley.size().x) / 2.0;
+        if let Some(number) = &card.number {
+            let center = egui::pos2(start + RIBBON_BADGE, rect.center().y);
+            let (fill, ink) = if card.current {
+                (TURN_ORDER_ACCENT, Color32::BLACK)
+            } else {
+                (ui.visuals().widgets.inactive.bg_fill, Color32::WHITE)
+            };
+            ui.painter().circle_filled(center, RIBBON_BADGE, fill);
+            ui.painter().text(
+                center,
+                egui::Align2::CENTER_CENTER,
+                number,
+                font.clone(),
+                ink,
+            );
+        }
+        let text = egui::pos2(start + badge, rect.center().y - galley.size().y / 2.0);
+        ui.painter().galley(text, galley, color);
+        ui.interact(rect, ui.scope_id().with(("ribbon", index)), Sense::hover())
+            .on_hover_ui(|ui| {
+                ui.weak(&section.title);
+                ui.strong(&card.title);
+                if let Some(tactic) = &card.tactic {
+                    ui.label(tactic);
+                }
             });
-            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                self.icon_value(ui, &screen.player_fame, true);
-            });
-        });
-        fame_bar(ui, &screen.fame_bar);
     }
 }
 

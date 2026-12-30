@@ -113,7 +113,6 @@ fn panel_shows_inventory() {
     let catalog = french();
     let state = state_with(TileId::Countryside(2), &[(Green, 2), (Red, 3)]);
     let inventory = screen(&state, &catalog).inventory;
-    assert_eq!(inventory.title, "Inventaire");
     let groups: Vec<(BasicColor, u8, u8)> = inventory
         .groups
         .iter()
