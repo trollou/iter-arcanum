@@ -50,7 +50,7 @@ Rien de nouveau dans l'état du jeu. Côté client :
 cibles (`tutorial.rs`), bulle (`app/tutorial.rs`, `app/icons.rs`), marques des éléments d'écran, explications, sauvegarde, textes des
 deux langues, tests adaptés, parties préparées. À reprendre après les tests rouges, **sauf** la variable `ARCANUM_MAQUETTE_472` et
 `essai_472.rs`, propres à la maquette. Pas encore dans la maquette : la case du fantôme de C2, les tests de C5, C7 à C9, C12, C13 et C17,
-les espaces insécables, l'icône de Q1 et la mise à jour des docs.
+les espaces insécables et la mise à jour des docs.
 
 ### Le script
 
@@ -75,11 +75,11 @@ de couleur existants ; `**…**` est en gras. Les textes anglais sont dans la ma
 | 13 | `ui_source` | 5 | suivant | Source | La Source : des dés de mana, partagés par tous. À chaque tour, vous pouvez en prendre un pour obtenir un mana de sa couleur.<br>Quatre couleurs paient les cartes : <red>rouge</red>, <blue>bleu</blue>, <green>vert</green> et <white>blanc</white>. Le Jour, l'<gold>or</gold> remplace n'importe laquelle ; la Nuit, le <black>noir</black> renforce les sorts.<br>À la fin du tour, le dé pris est relancé et retourne dans la Source. Au début de chaque manche, tous les dés sont relancés. |
 | 14 | `s1_3` | 5 | action | effet renforcé ; carte | À vous de jouer ! L'effet renforcé d'Endurance donne 4 [[move]] au lieu de 2, contre un mana <blue>bleu</blue>. La Source a justement un dé <blue>bleu</blue> : il paiera l'effet.<br>**Cliquez sur l'effet renforcé d'Endurance.** |
 | 15 | `s1_4` | 6 | suivant | Chevaucheurs de loups ; Rôdeurs | Ces créatures au halo vert sont des ennemis errants. On peut les combattre de deux manières :<br>- en les défiant depuis une case voisine ;<br>- en les provoquant : vous passez d'une case voisine d'eux à une autre, et votre déplacement s'interrompt. |
-| 16 | `s1_5` | 7 | action | effet de base ; carte | Vous avez 4 [[move]]. Le village est à trois cases de plaine, à 2 [[move]] chacune : il vous en faut 6.<br>**Jouez l'effet de base de l'autre Endurance : 2 [[move]].** |
+| 16 | `s1_5` | 7 | action | effet de base ; carte, mouvement du héros | Vous avez 4 [[move]]. Le village est à trois cases de plaine, à 2 [[move]] chacune : il vous en faut 6.<br>**Jouez l'effet de base de l'autre Endurance : 2 [[move]].** |
 | 17 | `s1_5b` | 7 | action | case du village | 6 [[move]] : assez pour rejoindre le village. Le chemin proposé évite les Chevaucheurs de loups.<br>**Cliquez sur le village.** |
 | 18 | `s1_6` | 8 | action | bouton rond « Interagir » | Au village, votre action vous permet d'interagir avec les habitants. Commencer l'action termine le déplacement : les points de mouvement [[move]] restants sont perdus.<br>**Cliquez sur « Interagir ».** |
 | 19 | `inf` | 9 | suivant | icône d'influence du héros | Voici vos points d'influence [[influence]]. Ils paient ce que propose le site : des unités, du soin, des cartes. Ceux que vous ne dépensez pas sont perdus à la fin du tour. |
-| 20 | `rep` | 9 | suivant | réputation | Votre réputation ajoute ou retire de l'influence [[influence]] à chaque interaction. Débarrassez la région de ses ennemis errants et elle monte ; attaquez une forteresse ou une tour de mage et elle baisse. |
+| 20 | `rep` | 9 | suivant | réputation | Votre réputation ajoute ou retire de l'influence [[influence]] à chaque interaction. Débarrassez la région de ses ennemis errants et elle monte ; attaquez une forteresse, une tour de mage ou une cité et elle baisse. |
 | 21 | `s1_7` | 9 | action | effet de base ; carte, influence | Recruter les Paysans coûte 4 [[influence]]. Menace en donne 2.<br>**Jouez l'effet de base de Menace : 2 [[influence]].** |
 | 22 | `heal` | — | suivant | carte Tranquillité | Tranquillité sert d'habitude à soigner : chaque point de Soin retire une Blessure de votre main. Les Blessures viennent des combats ; elles ne se jouent pas et prennent la place de vos cartes. Vous n'en avez pas : cette carte peut servir autrement. |
 | 23 | `s1_8` | 10 | action | icône de côté ; carte, influence | Toute carte peut se jouer de côté [[sideways]], sans son effet, pour 1 [[move]], 1 [[influence]], 1 [[attack]] ou 1 [[block]].<br>**Jouez Tranquillité de côté : 1 [[influence]].** |
@@ -88,7 +88,7 @@ de couleur existants ; `**…**` est en gras. Les textes anglais sont dans la ma
 | 26 | `s1_10` | 12 | action | « Finir le tour » | Votre action est faite, le tour peut finir. Les cartes jouées iront à la défausse et vous repiocherez jusqu'à 5 cartes. Si vous avez utilisé un dé de la Source, il y retourne après avoir été relancé.<br>**Cliquez sur « Finir le tour ».** |
 | 27 | `d3` | — | suivant | deck et défausse du fantôme | Le joueur fantôme vient de jouer. Il retourne toujours 3 cartes de son deck, cerclées de blanc. La troisième était blanche et il a 2 cristaux <white>blancs</white> : il en a retourné 2 de plus, cerclées de rouge. |
 | 28 | `d4` | — | suivant | deck et défausse du fantôme | Quand son deck est vide au début de son tour, il annonce la fin de la manche : il vous reste alors un seul tour. Plus il a de cartes de la couleur de ses cristaux, plus vite cela arrive : gardez un œil sur son deck. |
-| 29 | `s2_1` | 13 | suivant | Paysans | Vos Paysans sont prêts. Utiliser une capacité les engage jusqu'à la manche suivante. |
+| 29 | `s2_1` | 13 | suivant | Paysans | Vos Paysans sont prêts : leur carte indique « Disponible ». Après avoir utilisé une de leurs capacités, elle indiquera « Épuisée » jusqu'à la manche suivante. |
 | 30 | `s2_2` | 14 | action | bouton rond « Défier » | Depuis une case voisine, vous pouvez défier un ennemi errant : c'est votre action du tour.<br>**Cliquez sur les épées pour défier les Chevaucheurs de loups.** |
 | 31 | `s2_3e` | 15 | suivant | encadré de l'ennemi | Votre adversaire : armure [[armor]] 4, attaque [[attack]] 3 et 3 de gloire [[fame]] si vous le battez. Certains ennemis ont en plus des capacités ou des résistances. Celui-ci est vif [[swift]] : survolez une icône pour lire sa règle. |
 | 32 | `s2_3` | 15 | suivant | barre des phases | Un combat suit toujours les mêmes phases, dans cet ordre. |
@@ -253,7 +253,6 @@ Aucun champ de vue nouveau. Lus dans `PlayerView` : `dummy` (tactique, deck, dé
   longue jusqu'à l'effet ; pour un bouton rond du plateau, bulle à droite ou à gauche pour ne cacher ni le héros ni l'ennemi.
 - **Plateau** : au début d'une étape qui vise une case, la vue glisse pour la montrer (`map`, `s3_2`…).
 - **Nouvelle partie** : « Le tutoriel se joue avec Tovak. » et « Imposé par le tutoriel. » en orange, plus grands.
-- **« À vaincre : 4 »** : icône d'armure à la place de celle d'attaque, en phase d'attaque (Q1).
 
 **Parties préparées** : `tutoriel-tour-2` (bulle `d3`), `tutoriel-niveau-2` (`s2_16`), `tutoriel-tour-3` (`map`),
 `explications-fin-de-manche` et `explications-nuit`, régénérées ; `docs/verification-manuelle.md` mis à jour.
@@ -268,20 +267,21 @@ renvoi à cette spec en tête des specs #156 et #157.
 
 ## Questions ouvertes
 
-- **Q1** — La note « Écran de combat étape 22 » de l'issue est coupée. Lecture retenue : l'icône d'armure devant « À vaincre : 4 ».
-- **Q2** — Avancement : garder « Tutoriel : n/67 » (proposé), le montrer par tour, ou l'enlever ?
-- **Q3** — `s1_4` : « défier » depuis la case voisine, « provoquer » en se déplaçant, à l'inverse du texte de l'issue (proposé, pour
-  suivre le glossaire et le bouton).
-
-Les remarques de Mathieu sur les captures numérotées de la maquette compléteront cette liste.
+Aucune.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2026-12-30) — Les 67 bulles, les écrans de nouvelle partie et les cinq explications montrées (`round_end`, `new_round`,
+  `night`, `night_source`, `combat_ranged`) sont validés sur les captures de la maquette. L'avancement « Tutoriel : n/67 » reste (C11).
+- **D2** (Mathieu, 2026-12-30) — `s1_4` validée telle quelle : « défier » depuis la case voisine, « provoquer » en se déplaçant,
+  comme le glossaire et le bouton.
+- **D3** (Mathieu, 2026-12-30) — `s1_5` surligne aussi le mouvement du héros ; `rep` cite la cité parmi les assauts qui baissent la
+  réputation (MKUE p. 13) ; `s2_1` dit que la carte passera de « Disponible » à « Épuisée ».
+- **D4** (Mathieu, 2026-12-30) — La note « Écran de combat étape 22 » de l'issue est une erreur de copier-coller : rien à faire.
 
 ## Avant de demander la validation
 
-- [ ] Après la dernière décision, tous les cas, limites et invariants relus ; ceux qu'elle contredit sont corrigés et cités (issue #319).
+- [x] Après la dernière décision, tous les cas, limites et invariants relus ; ceux qu'elle contredit sont corrigés et cités (issue #319).
 - [x] Chaque cas part d'une situation qui peut arriver en jeu, montrée par une règle, une spec, un test ou le code.
 - [x] Chaque point d'Interface a son cas, son champ de vue et ses clés.
 - [x] Chaque libellé, exemple et « comme aujourd'hui » vérifié dans les fichiers de `main`.
