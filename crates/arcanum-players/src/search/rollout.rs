@@ -13,8 +13,9 @@ use crate::random::ends_turn;
 
 use super::judge::Judge;
 
-/// Plafond de coups d'une simulation, contre une boucle sans fin.
-const MAX_STEPS: usize = 5_000;
+/// Plafond de coups d'une simulation, contre une boucle sans fin. La plus longue mesurée en a 153 (issue #456 :
+/// 222 000 simulations, 102 parties de un à quatre joueurs).
+const MAX_STEPS: usize = 500;
 
 /// Les coups du joueur dont `state` attend la décision, d'après sa seule vue (C16) : ceux de ses règles,
 /// sinon la suite de son planificateur. Vides sans décision.
