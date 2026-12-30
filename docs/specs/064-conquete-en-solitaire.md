@@ -328,7 +328,8 @@ La forme du plateau de jeu, lue par l'infobulle d'exploration, est déjà dans l
 
 ## Libellés (i18n)
 
-Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `scenario.last_turn` (« Dernier tour »), `score.title` (« Fin de
+Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `scenario.last_turn` (à plusieurs seulement depuis
+l'issue #470), `score.title` (« Fin de
 partie »), `score.reason.last_round` (« La dernière manche est jouée. »), `score.fame`, `score.knowledge`, `score.loot`,
 `score.leader`, `score.conqueror`, `score.adventurer`, `score.beating`, `score.total`, `score.show_board`, `score.reopen`
 (spec 063, valeurs inchangées), `game.finished` (« Partie terminée », message du panneau pour la fin par conquête),

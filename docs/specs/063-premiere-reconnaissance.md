@@ -218,7 +218,8 @@ Interface (arcanum-ui, modèle d'écran) :
 - **C23** — Configuration par défaut : Première reconnaissance, Arythea ; le panneau affiche le nom du scénario
   (`default_config_is_first_reconnaissance`).
 - **C24** — Après C7, le bandeau `scenario.last_turn_next`, orange sous la barre de menu comme celui de la spec #369
-  (issue #470) ; pendant le dernier tour, plus rien en solo ;
+  (issue #470), tant que le joueur a encore ce dernier tour à jouer (`PlayerView::last_turn_to_come` : pas si la fin
+  de la manche était déjà annoncée, la partie finit alors avec elle) ; pendant le dernier tour, plus rien en solo ;
   à plusieurs, le bandeau « Dernier tour de la partie » (`scenario.last_turn`) pour le joueur qui joue le sien, caché
   pendant la pause d'un ordinateur et le bandeau de passage (issue #470, Mathieu, 2026-12-30 ;
   `own_last_turn_replaces_the_announcement`) (`panel_announces_last_turn`).

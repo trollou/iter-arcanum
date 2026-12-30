@@ -2,7 +2,7 @@
 //! fin avec le décompte final.
 
 use arcanum_core::{
-    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerStanding,
+    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, PlayerStanding,
     PlayerView, ScenarioEnd, Standings, TeamScore,
 };
 use arcanum_i18n::Catalog;
@@ -55,7 +55,7 @@ pub(super) fn last_turn_next(view: &PlayerView, catalog: &Catalog) -> Option<Str
     let conquest = view
         .scenario
         .is_some_and(|scenario| scenario.end() == ScenarioEnd::AllCitiesConquered);
-    (view.last_turn == LastTurn::Next && !view.on_last_turn && view.game_end.is_none()).then(|| {
+    (view.last_turn_to_come && view.game_end.is_none()).then(|| {
         catalog.text(if conquest {
             "scenario.last_turn_next_conquest"
         } else {
