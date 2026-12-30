@@ -260,7 +260,7 @@ A, B, C, D : joueurs dans l'ordre du tour. Sauf mention contraire : Conquête é
   Dans cette partie seulement, les boutons disent aussi ce que les sorts font aux autres joueurs (issue #480) : Blessure de
   Malédiction de mana, unité épuisée par Flux et Vol d'énergie, Blessures de tous par Brûlure de mana
   (`spell_buttons_tell_what_they_do_to_the_others`) ; les cristaux de Lecture d'esprit ont une étoile
-  (`mind_read_crystals_are_starred_in_competition`).
+  (`mind_read_crystals_are_starred_in_competition`). La ligne d'un sort lancé, dans la zone de jeu, reprend le texte du bouton.
 - **C66** — Chaque effet subi, action et fait du tour a un libellé dans les deux langues (`interaction_texts_exist_in_both_languages`).
 
 ### Critères mesurés

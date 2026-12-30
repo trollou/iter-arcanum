@@ -681,6 +681,11 @@ fn mind_read_crystals_are_starred_in_competition() {
         assert!(button.tooltip.contains(discard), "{}", button.tooltip);
         assert!(button.tooltip.contains(steal), "{}", button.tooltip);
     }
+    // Spec 073 : les étoiles, puis la raison du grisé (de jour, pas de mana noir).
+    assert_eq!(
+        plain(&strong[0].tooltip),
+        format!("Renforcer : Cristal rouge\n{discard}\n{steal}\nRenforcé : mana noir, de nuit")
+    );
     for button in buttons_of(&friendly(), Spell::MindRead).concat() {
         assert_eq!(button.mark, None);
         assert!(!button.tooltip.contains('★'), "{}", button.tooltip);
