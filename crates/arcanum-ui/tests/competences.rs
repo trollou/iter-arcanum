@@ -19,8 +19,6 @@ use arene::*;
 mod support;
 use support::{framed_places, selects, validate_of};
 
-use BasicAction::*;
-
 // --- Outils ---
 
 fn catalog(language: &str) -> Catalog {

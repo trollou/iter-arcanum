@@ -390,7 +390,7 @@ plusieurs, l'ordre se lit dans les encarts (spec #192). Aucun symbole nouveau : 
 - **Bandeaux** (C39, C22 : `PlayerView::last_turn`) : annonce du fantôme, dernier tour.
 - **Fenêtre de fin** (C38, `PlayerView::final_scores`) : tableau par joueur et colonne Équipe ; mise en page :
   vérification à l'œil.
-- **Panneau de droite** : « Cités conquises : n/N » (`PlayerView::conquest_progress`, comme spec #193 C29).
+- **Barre du haut** (issue #464) : « Cités conquises : n/N » (`PlayerView::conquest_progress`, comme spec #193 C29).
 
 **Parties préparées** (`docs/verification-manuelle.md`) :
 

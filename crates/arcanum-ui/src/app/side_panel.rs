@@ -130,19 +130,15 @@ fn dummy_piles(ui: &mut egui::Ui, deck: &DummyPile, discard: &DummyPile) -> Opti
     clicked
 }
 
-/// Bandeaux du haut du panneau : progression des cités (spec 064, C28), dernier tour (spec 063),
-/// niveaux gagnés (spec 035), nouvelle manche et ordre du tour (spec 061, C39).
+/// Bandeaux du haut du panneau : dernier tour (spec 063), nouvelle manche et ordre du tour
+/// (spec 061, C39).
 fn banners(ui: &mut egui::Ui, screen: &GameScreen) {
     let strong = [&screen.last_turn, &screen.last_turn_next]
         .into_iter()
-        .flatten()
-        .chain(&screen.level_gained);
+        .flatten();
     let plain = [&screen.new_round, &screen.round_order]
         .into_iter()
         .flatten();
-    if let Some(progress) = &screen.cities_progress {
-        ui.label(progress);
-    }
     for line in strong {
         ui.add(egui::Label::new(egui::RichText::new(line).strong()).wrap());
     }

@@ -68,7 +68,8 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
   plateau, sur toute la largeur de la fenêtre. De gauche à droite :
   1. le bouton **Menu**, qui déroule la liste ci-dessous ;
   2. le **nom du scénario** (« Première reconnaissance ») ; le héros n'y est plus, son portrait et son nom sont dans le
-     panneau de droite (spec 073) ;
+     panneau de droite (spec 073) ; dans un scénario de conquête, « Cités conquises : 1/2 » le suit (spec 064, C28 ;
+     issue #464) ;
   3. l'**icône du jour ou de la nuit** (celle d'aujourd'hui, `time_of_day/day.svg` et `night.svg`, infobulle « Jour » ou
      « Nuit »), suivie de « Manche 1/4 (tour 3) » ;
   4. les **deux pioches de tuiles** : une icône de dos de tuile de campagne suivie de son nombre, puis une icône de dos de

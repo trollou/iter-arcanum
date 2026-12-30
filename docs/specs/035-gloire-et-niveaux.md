@@ -155,7 +155,8 @@ Interface (arcanum-ui, modèle d'écran) :
   (`panel_shows_fame_level_and_stats`).
 - **C16** — Ligne franchie pendant le tour : la ligne `fame.pending` (« Niveau 3 à la fin du tour ») sous `fame.line`, et le bandeau
   du mode fin du tour compte les cartes à piocher avec la nouvelle limite (`pending_level_shown_and_used_for_draw_count`).
-- **C17** — Au début du tour qui suit un changement de niveau, le bandeau `level.gained` (« Niveau 3 : armure 3, limite de main 5,
+- **C17** — *(Retirée par l'issue #464, 2026-12-30 : le bandeau répétait l'encart du joueur ; le code et les libellés
+  `level.gained` et `level.gained_even` n'existent plus.)* Au début du tour qui suit un changement de niveau, le bandeau `level.gained` (« Niveau 3 : armure 3, limite de main 5,
   un jeton de commandement de plus ») ; à un niveau pair, `level.gained_even` (« Niveau 2 : compétence et action avancée pas encore
   disponibles ») ; il disparaît à la première décision du tour, comme `round.new` (`level_up_banner_at_next_turn`).
 
@@ -183,8 +184,8 @@ Tout est public : gloire, niveau, armure, limite de main, jetons de commandement
 | `fame.line_max` | `fame` | Gloire : {fame} · Niveau 10 (maximum) | Fame: {fame} · Level 10 (maximum) |
 | `fame.pending` | `level` | Niveau {level} à la fin du tour | Level {level} at the end of the turn |
 | `level.stats` | `armor`, `hand_limit`, `command` | Armure {armor} · Limite de main {hand_limit} · Jetons de commandement {command} | Armor {armor} · Hand limit {hand_limit} · Command tokens {command} |
-| `level.gained` | `level`, `armor`, `hand_limit` | Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus | Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token |
-| `level.gained_even` | `level` | Niveau {level} : compétence et action avancée pas encore disponibles | Level {level}: Skill and Advanced Action not yet available |
+| `level.gained` (retirée, issue #464) | `level`, `armor`, `hand_limit` | Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus | Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token |
+| `level.gained_even` (retirée, issue #464) | `level` | Niveau {level} : compétence et action avancée pas encore disponibles | Level {level}: Skill and Advanced Action not yet available |
 
 Deux niveaux gagnés au même tour : un bandeau par niveau, l'un sous l'autre.
 
@@ -193,7 +194,7 @@ Deux niveaux gagnés au même tour : un bandeau par niveau, l'un sous l'autre.
 - **Panneau latéral** : `fame.line` remplace « Gloire : 2 » (031) à la même place, suivie de `level.stats` ; `fame.pending` en
   dessous quand une ligne est franchie pendant le tour.
 - **Mode fin du tour** (016) : « Vous piocherez N carte(s) » compte avec la limite du niveau à venir.
-- **Début du tour suivant** : bandeau `level.gained` ou `level.gained_even`, à la place de celui de la nouvelle manche quand les deux
+- **Début du tour suivant** (retiré, issue #464) : bandeau `level.gained` ou `level.gained_even`, à la place de celui de la nouvelle manche quand les deux
   tombent ensemble (`round.new` dessous).
 - Pas de dessin de la piste de gloire ni des jetons de niveau : visuels provisoires, du texte suffit.
 

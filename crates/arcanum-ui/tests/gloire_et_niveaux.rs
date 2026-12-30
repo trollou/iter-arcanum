@@ -46,15 +46,6 @@ fn ending(discard: &[CardId]) -> ScreenMode {
     })
 }
 
-fn end_turn(discard: &[CardId]) -> Action {
-    Action::EndTurn {
-        discard: discard.to_vec(),
-        reclaim: None,
-        glade: None,
-        steady_tempo: false,
-    }
-}
-
 // Spec 035 C15
 #[test]
 fn panel_shows_fame_level_and_stats() {
