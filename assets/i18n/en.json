@@ -49,6 +49,7 @@
       "none": "No Unit in the offer can be recruited here"
     },
     "hover": {
+      "keep": "End your turn on or next to a keep you own: hand limit +1 per keep you own",
       "hero": "Your hero",
       "forbidden": "Beyond the coastline: no tile can be placed here",
       "move_cost": "Move cost: {cost}",
@@ -1086,6 +1087,10 @@
     "others_lose_crystal": "Each other player loses a crystal or takes a Wound"
   },
   "play": {
+    "star": "★",
+    "star_line": "★ {effect}",
+    "star_discard": "discard another card from your hand",
+    "star_reclaim": "end of turn: discard another card to take this one back",
     "basic": "Play: {effect}",
     "basic_discarding": "Play: {effect}…",
     "sideways": "Play sideways",

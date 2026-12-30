@@ -307,6 +307,7 @@ mod tests {
             name: "Au bon moment".into(),
             text: String::new(),
             flipped: None,
+            stored: None,
             notes: Vec::new(),
             buttons: vec![Button {
                 label: "Annoncer".into(),

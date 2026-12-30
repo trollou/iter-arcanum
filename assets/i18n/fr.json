@@ -49,6 +49,7 @@
       "none": "Aucune unité de l'offre ne se recrute ici"
     },
     "hover": {
+      "keep": "Finir le tour sur une de vos forteresses ou à côté : limite de main +1 par forteresse possédée",
       "hero": "Votre héros",
       "forbidden": "Au-delà de la côte : aucune tuile ne peut être posée ici",
       "move_cost": "Coût de déplacement : {cost}",
@@ -1086,6 +1087,10 @@
     "others_lose_crystal": "Chaque autre joueur perd un cristal, ou prend une Blessure"
   },
   "play": {
+    "star": "★",
+    "star_line": "★ {effect}",
+    "star_discard": "défausser une autre carte de la main",
+    "star_reclaim": "fin du tour : défausser une autre carte pour la reprendre en main",
     "basic": "Jouer : {effect}",
     "basic_discarding": "Jouer : {effect}…",
     "sideways": "Jouer de côté",
