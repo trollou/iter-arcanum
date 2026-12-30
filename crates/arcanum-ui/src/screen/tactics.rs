@@ -463,6 +463,7 @@ pub(super) fn tactic_line(
         name: tactic_name(tactic.tactic, catalog),
         text: tactic_text(tactic.tactic, catalog),
         flipped: tactic.flipped.then(|| catalog.text("tactic.flipped")),
+        stored: None,
         notes,
         buttons,
     })

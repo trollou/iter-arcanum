@@ -854,10 +854,18 @@ fn concentration_mode_lists_targets() {
     assert_eq!(
         boost_tooltips(improvisation_card),
         [
-            "Renforcer avec Concentration : Mouvement 7",
-            "Renforcer avec Concentration : Influence 7"
+            // Issue #476 : l'étoile du bouton, et la carte à défausser qu'elle annonce.
+            "Renforcer avec Concentration : Mouvement 7\n★ défausser une autre carte de la main",
+            "Renforcer avec Concentration : Influence 7\n★ défausser une autre carte de la main"
         ]
     );
+    assert!(
+        improvisation_card
+            .strong_effects
+            .iter()
+            .all(|button| button.mark.as_deref() == Some("★"))
+    );
+    assert_eq!(hand_card(&screen, "Marche").strong_effects[0].mark, None);
     // Rage : Attaque renforcée, pas hors combat.
     let rage_card = hand_card(&screen, "Rage");
     assert!(rage_card.plays.is_empty() && rage_card.sideways.is_empty());
