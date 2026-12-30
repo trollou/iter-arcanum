@@ -859,6 +859,9 @@ fn shown_hands(
 /// Taille d'une tactique dans la grille du choix (spec 060).
 const TACTIC_CARD: Vec2 = vec2(230.0, 120.0);
 const TACTIC_NUMBER_SIZE: f32 = 36.0;
+/// Marge intérieure et contour d'une tuile, d'un côté : le contour épais de la tuile choisie
+/// prend sur la marge, pour que la tuile garde sa taille (issue #465).
+const TACTIC_EDGE: f32 = 7.0;
 
 /// La fenêtre du choix de la tactique (spec 060) : 2 lignes de 3, chaque tactique à la place de
 /// son numéro, un trou pour une tactique retirée ; un clic l'encadre, « Valider » la prend.
@@ -868,6 +871,13 @@ pub(super) fn tactic_window(
     catalog: &Catalog,
 ) -> Option<Command> {
     let mut clicked = None;
+    // Issue #465 : les six places ont la hauteur de la tuile la plus haute, relevée à l'image
+    // d'avant (egui ne la connaît qu'après l'avoir dessinée).
+    let height_id = egui::Id::unique("tactic_card_height");
+    let height: f32 = ctx
+        .data(|data| data.get_temp(height_id))
+        .unwrap_or(TACTIC_CARD.y);
+    let mut tallest = TACTIC_CARD.y;
     egui::Window::new(&window.title)
         .id(egui::Id::unique("tactic_window"))
         .min_width(title_min_width(ctx, &window.title))
@@ -879,7 +889,9 @@ pub(super) fn tactic_window(
             for row in window.slots.chunks(3) {
                 ui.horizontal_top(|ui| {
                     for slot in row {
-                        clicked = tactic_card(ui, slot.as_ref(), catalog).or(clicked);
+                        let (command, needed) = tactic_card(ui, slot.as_ref(), height, catalog);
+                        clicked = command.or(clicked);
+                        tallest = tallest.max(needed);
                     }
                 });
             }
@@ -889,15 +901,26 @@ pub(super) fn tactic_window(
                 clicked = validate_button(ui, button, catalog).or(clicked);
             }
         });
+    if tallest != height {
+        ctx.data_mut(|data| data.insert_temp(height_id, tallest));
+        ctx.request_discard("hauteur des tuiles des tactiques");
+    }
     clicked
 }
 
-/// Une place de la grille : la tactique (grand numéro, nom, texte), ou un trou.
-fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) -> Option<Command> {
+/// Une place de la grille, haute de `height` : la tactique (grand numéro, nom, texte), ou un trou.
+/// Rend aussi la hauteur qu'il faut à son contenu.
+fn tactic_card(
+    ui: &mut egui::Ui,
+    card: Option<&TacticCard>,
+    height: f32,
+    catalog: &Catalog,
+) -> (Option<Command>, f32) {
     let Some(card) = card else {
         // Retirée de la partie : la place reste vide, les autres ne bougent pas.
-        ui.allocate_exact_size(TACTIC_CARD + Vec2::splat(12.0), Sense::hover());
-        return None;
+        let size = vec2(TACTIC_CARD.x, height) + Vec2::splat(2.0 * TACTIC_EDGE);
+        ui.allocate_exact_size(size, Sense::hover());
+        return (None, TACTIC_CARD.y);
     };
     let visuals = ui.visuals();
     let stroke = if card.selected {
@@ -910,15 +933,17 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
     } else {
         visuals.extreme_bg_color
     };
+    let mut needed = TACTIC_CARD.y;
     let response = egui::Frame::group(ui.style())
         .stroke(stroke)
         .fill(fill)
+        .inner_margin(egui::Margin::same((TACTIC_EDGE - stroke.width) as i8))
         .show(ui, |ui| {
             ui.set_width(TACTIC_CARD.x);
-            ui.set_height(TACTIC_CARD.y);
+            ui.set_min_height(height);
             let enabled = card.select.is_some();
             // Dans la rangée de la grille, le cadre hérite d'une mise en page horizontale.
-            ui.vertical(|ui| {
+            let content = ui.vertical(|ui| {
                 ui.set_width(TACTIC_CARD.x);
                 // La carte entière se clique : pas de curseur de sélection de texte dessus.
                 ui.style_mut().interaction.selectable_labels = false;
@@ -940,6 +965,7 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
                     ui.strong(taken);
                 }
             });
+            needed = content.response.rect.height();
         })
         .response;
     let response = ui.interact(response.rect, response.id.with("tactic"), Sense::click());
@@ -949,7 +975,8 @@ fn tactic_card(ui: &mut egui::Ui, card: Option<&TacticCard>, catalog: &Catalog) 
             .clone()
             .on_hover_cursor(egui::CursorIcon::PointingHand);
     }
-    response.clicked().then_some(card.select).flatten()
+    let command = response.clicked().then_some(card.select).flatten();
+    (command, needed)
 }
 
 /// Provisions avant le tour, Longue Nuit pendant la pioche (spec 060) : le texte et deux boutons.
@@ -1453,5 +1480,140 @@ mod tests {
         assert!(!shows_elided_text(|ctx| {
             token_window(ctx, &window, &catalog);
         }));
+    }
+
+    /// Les hauteurs des cadres des tuiles : les rectangles de leur largeur.
+    fn card_heights(shapes: &[egui::epaint::ClippedShape]) -> Vec<f32> {
+        shapes
+            .iter()
+            .filter_map(|clipped| match &clipped.shape {
+                egui::epaint::Shape::Rect(shape)
+                    if (shape.rect.width() - TACTIC_CARD.x).abs() < 20.0 =>
+                {
+                    Some(shape.rect.height().round())
+                }
+                _ => None,
+            })
+            .collect()
+    }
+
+    // Issue #465 : une place vide tient la même place qu'une tuile, même haute.
+    #[test]
+    fn removed_tactic_keeps_a_place_as_tall_as_the_cards() {
+        let catalog = empty_catalog();
+        let long = "Un texte bien trop long pour la tuile. ".repeat(12);
+        // Où commence la tuile du numéro 4, sous une rangée de trois places.
+        let second_row_top = |first_row: [bool; 3]| {
+            let mut slots: Vec<Option<TacticCard>> = first_row
+                .into_iter()
+                .map(|present| present.then(|| long_card(1, &long)))
+                .collect();
+            slots.push(Some(long_card(4, &long)));
+            let window = TacticWindow {
+                title: "Choisir une tactique".into(),
+                slots,
+                take: None,
+            };
+            let ctx = egui::Context::default();
+            let mut top = None;
+            for _ in 0..4 {
+                let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                    tactic_window(ui.ctx(), &window, &catalog);
+                });
+                out.textures_delta.clear();
+                top = out
+                    .shapes
+                    .iter()
+                    .filter_map(|clipped| match &clipped.shape {
+                        egui::epaint::Shape::Rect(shape)
+                            if (shape.rect.width() - TACTIC_CARD.x).abs() < 20.0 =>
+                        {
+                            Some(shape.rect.top().round())
+                        }
+                        _ => None,
+                    })
+                    .reduce(f32::max);
+            }
+            top.expect("une tuile au moins")
+        };
+        // Une rangée pleine puis une rangée avec deux trous : la seconde commence au même endroit.
+        assert_eq!(
+            second_row_top([true; 3]),
+            second_row_top([false, false, false])
+        );
+    }
+
+    fn long_card(number: u8, text: &str) -> TacticCard {
+        TacticCard {
+            tactic: arcanum_core::Tactic::of(arcanum_core::TimeOfDay::Day)
+                .nth(usize::from(number) - 1)
+                .expect("six tactiques de jour"),
+            number,
+            name: "Tactique".into(),
+            text: text.into(),
+            selected: false,
+            select: None,
+            taken_by: None,
+        }
+    }
+
+    // Issue #465 : un texte long n'agrandit pas sa seule tuile, les six restent égales.
+    #[test]
+    fn tactic_cards_share_the_height_of_the_tallest() {
+        let card = |number: u8, text: &str| TacticCard {
+            tactic: arcanum_core::Tactic::of(arcanum_core::TimeOfDay::Day)
+                .nth(usize::from(number) - 1)
+                .expect("six tactiques de jour"),
+            number,
+            name: "Tactique".into(),
+            text: text.into(),
+            // Choisie, son contour est plus épais : elle ne doit pas grandir pour autant.
+            selected: number == 5,
+            select: None,
+            taken_by: None,
+        };
+        let long = "Un texte bien trop long pour la tuile. ".repeat(12);
+        let window = TacticWindow {
+            title: "Choisir une tactique".into(),
+            slots: vec![
+                Some(card(1, "Court.")),
+                Some(card(2, "Court.")),
+                Some(card(3, &long)),
+                Some(card(4, "Court.")),
+                Some(card(5, "Court.")),
+                Some(card(6, "Court.")),
+            ],
+            take: None,
+        };
+        let catalog = empty_catalog();
+        let ctx = egui::Context::default();
+        let mut heights = Vec::new();
+        let mut passes = 0;
+        for _ in 0..4 {
+            let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+                tactic_window(ui.ctx(), &window, &catalog);
+            });
+            out.textures_delta.clear();
+            passes = out.platform_output.num_completed_passes;
+            heights = card_heights(&out.shapes);
+        }
+        assert_eq!(heights.len(), 6, "six tuiles : {heights:?}");
+        assert!(heights[2] > TACTIC_CARD.y + 20.0, "{heights:?}");
+        assert!(
+            heights.iter().all(|height| *height == heights[2]),
+            "{heights:?}"
+        );
+        // La hauteur trouvée, la fenêtre ne se redessine plus deux fois par image.
+        assert_eq!(passes, 1);
+        // Le texte long disparu, les tuiles rétrécissent dès l'image suivante.
+        let mut window = window;
+        window.slots[2] = Some(card(3, "Court."));
+        let mut out = ctx.run_ui(egui::RawInput::default(), |ui| {
+            tactic_window(ui.ctx(), &window, &catalog);
+        });
+        out.textures_delta.clear();
+        let shrunk = card_heights(&out.shapes);
+        assert!(shrunk[0] < TACTIC_CARD.y + 20.0, "{shrunk:?}");
+        assert!(shrunk.iter().all(|h| *h == shrunk[0]), "{shrunk:?}");
     }
 }
