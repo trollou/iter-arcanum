@@ -311,8 +311,8 @@ Panneau de droite :
 
 - **C23** — L'en-tête du joueur montre le portrait, « Arythea », « Niveau 1 », l'icône Gloire et « 0 / 3 » ; au niveau 10, « 0 »
   seul après la gloire (`player_header`).
-- **C24** — « Deck : 11 carte(s) » et le bouton « Défausse : 0 carte(s) », grisé ; après une fin de tour qui défausse deux
-  cartes, « Défausse : 2 carte(s) » actif (`deck_and_discard_line`).
+- **C24** — « Deck 11 » et le bouton « Défausse 0 », grisé ; après une fin de tour qui défausse deux
+  cartes, « Défausse 2 » actif (`deck_and_discard_line` ; libellés raccourcis par l'issue #468).
 - **C25** — La section Ici n'existe pas loin de tout site et de tout ennemi ; sur le village (2, −3) voisin des Rôdeurs
   (3, −3), elle contient « Interagir avec les habitants », « Piller le village… » et « Défier Rôdeurs… », dans cet ordre
   (`here_section_lists_site_actions`).
@@ -374,7 +374,7 @@ récompenses en attente (C29), `combat` (C30, C34, C37). Le deck reste caché : 
 Valeurs relues dans `assets/i18n/fr.json` et `en.json` le 2026-11-10.
 
 Réutilisés : `hand.title` (« Main »), `hand.empty`, `units.header` (« Unités : {count}/{command} » ; `{count}` = 0,
-`{command}` = 1 donne « Unités : 0/1 » / « Units: 0/1 »), `deck.count`, `discard.count` (« Défausse : {count} carte(s) »,
+`{command}` = 1 donne « Unités : 0/1 » / « Units: 0/1 »), `deck.count`, `discard.count` (« Défausse {count} »,
 devenu le libellé du bouton), `play_area.title`, `play_area.token_tooltip` (jetons disponibles), `play.basic` et `play.strong`
 (infobulles des boutons d'effet), `round.announce.optional` et `.mandatory` (infobulle de « Finir la manche… »),
 `end_turn.confirm` et `end_turn.cancel`, `offers.button`, `offers.close` (« Fermer »), `site.conquered.*`.

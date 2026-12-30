@@ -1051,8 +1051,10 @@ pub struct TurnOrderCard {
     pub portrait: HeroPortrait,
     /// « Léa · Arythea », le héros seul pour le joueur en solo, « Joueur fantôme : Goldyx ».
     pub title: String,
-    /// « Tactique : 3 Planification », une fois prise.
+    /// « Tactique : 3 Planification », une fois prise (infobulle du ruban).
     pub tactic: Option<String>,
+    /// « Planification », dans son encart déplié (le numéro est dans le ruban).
+    pub tactic_name: Option<String>,
     /// « Niv. 2 », pour un joueur.
     pub level: Option<String>,
     /// L'icône Gloire et sa valeur, pour un joueur.

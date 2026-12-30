@@ -930,6 +930,8 @@ fn turn_order_cards_follow_round_order() {
     let lea = &section.cards[1];
     assert_eq!(lea.player, Some(LEA));
     assert_eq!(lea.tactic.as_deref(), Some("Tactique : 4 Planification"));
+    // Issue #468 : le numéro est dans le ruban, l'encart déplié n'a que le nom.
+    assert_eq!(lea.tactic_name.as_deref(), Some("Planification"));
     assert_eq!(lea.level.as_deref(), Some("Niv. 1"));
     assert_eq!(lea.reputation.as_deref(), Some("Rép. 0"));
     assert_eq!(lea.cards.as_deref(), Some("Main 5 · Deck 11"));

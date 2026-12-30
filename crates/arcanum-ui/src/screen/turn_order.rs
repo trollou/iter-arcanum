@@ -100,6 +100,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
         portrait: portrait_of(shown.hero, catalog),
         title: name_and_hero(view, player, shown.hero, catalog),
         tactic: shown.tactic.map(|tactic| tactic_text(tactic, catalog)),
+        tactic_name: shown.tactic.map(|tactic| tactic_name(tactic, catalog)),
         level: Some(catalog.format("turn_order.level", &[("level", &shown.level.to_string())])),
         fame: Some(icon_value(Icon::Fame, shown.fame.to_string(), catalog)),
         reputation: Some(catalog.format(
@@ -190,6 +191,7 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
             &[("hero", &catalog.text(dummy.hero.label_key()))],
         ),
         tactic: dummy.tactic.map(|tactic| tactic_text(tactic, catalog)),
+        tactic_name: None,
         level: None,
         fame: None,
         reputation: None,

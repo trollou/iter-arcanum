@@ -37,7 +37,7 @@ const DUMMY_PORTRAIT_SIZE: f32 = 32.0;
 /// Issue #468 : le ruban de l'ordre du tour et la pastille du numéro de tactique (rayon).
 const RIBBON_HEIGHT: f32 = 28.0;
 const RIBBON_BADGE: f32 = 9.0;
-/// Texte des petits boutons de l'encart d'un autre joueur.
+/// Texte des petits boutons des encarts.
 const SMALL_BUTTON_TEXT: f32 = 11.0;
 /// Spec #192, issue #468 : le liseré du joueur actif, 2 points à la couleur d'accent.
 const TURN_ORDER_RING: f32 = 2.0;
@@ -596,12 +596,21 @@ impl IterArcanumApp {
             ui.label(line);
         }
         let row = ui.horizontal(|ui| {
-            self.inventory_groups(ui, &side.inventory);
+            ui.scope(|ui| {
+                // Serrés, pour tenir sur la ligne avec le deck et la défausse à deux chiffres.
+                ui.spacing_mut().item_spacing.x = 1.0;
+                self.inventory_groups(ui, &side.inventory);
+            });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let discard = &side.discard;
                 let hint = bottom_hint(None, discard.shortcut.as_deref(), &self.catalog);
                 if ui
-                    .add_enabled(discard.command.is_some(), egui::Button::new(&discard.label))
+                    .add_enabled(
+                        discard.command.is_some(),
+                        egui::Button::new(
+                            egui::RichText::new(&discard.label).size(SMALL_BUTTON_TEXT),
+                        ),
+                    )
                     .on_hover_text(&hint)
                     .on_disabled_hover_text(&hint)
                     .clicked()
@@ -652,7 +661,7 @@ impl IterArcanumApp {
                 .previous_turn
                 .as_ref()
                 .and_then(|button| small_button(ui, button));
-            if let Some(tactic) = &card.tactic {
+            if let Some(tactic) = &card.tactic_name {
                 left(ui, |ui| ui.add(egui::Label::new(tactic).truncate()));
             }
             clicked
@@ -675,7 +684,9 @@ impl IterArcanumApp {
                         ui.label(reputation);
                     }
                     if let Some(fame) = &card.fame {
+                        ui.add_space(4.0);
                         self.icon_value(ui, fame, false);
+                        ui.add_space(4.0);
                     }
                     if let Some(level) = &card.level {
                         ui.label(level);
@@ -853,12 +864,12 @@ fn ribbon(ui: &mut egui::Ui, section: &TurnOrderSection) {
         let badge = card
             .number
             .as_ref()
-            .map_or(0.0, |_| 2.0 * RIBBON_BADGE + gap);
+            .map_or(0.0, |_| 2.0 * RIBBON_BADGE + 3.0);
         let galley = egui::WidgetText::from(egui::RichText::new(&card.chip).color(color))
             .into_galley(
                 ui,
                 Some(egui::TextWrapMode::Truncate),
-                width - badge - 10.0,
+                width - badge - 6.0,
                 font.clone(),
             );
         let start = rect.center().x - (badge + galley.size().x) / 2.0;

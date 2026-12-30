@@ -191,8 +191,8 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
 **Écran : l'encart de chaque autre joueur**
 
 - **C18** — **Boutons de l'encart** : à plusieurs, l'encart « Ordre du tour » (spec #192 C12) de chaque autre joueur,
-  humain ou ordinateur, porte deux boutons sous la ligne « Main · Deck · Défausse » : « Défausse » (`discard.title`)
-  et « Tour précédent » (`turn_order.previous_turn`). « Défausse » est grisé si sa défausse est vide
+  humain ou ordinateur, porte deux boutons après « Main · Deck » : « Défausse 3 » (`discard.count`)
+  et « Tour préc. » (`turn_order.previous_turn_short`, « Tour précédent » en infobulle ; issue #468). « Défausse » est grisé si sa défausse est vide
   (`OpponentView::discard`), « Tour précédent » s'il n'a fini aucun tour (`OpponentView::previous_turn` à `None`, C5) ; un tour fini sans carte ni fait
   (annonce de la fin de la manche, défausse seule) l'active, la fenêtre dit « Aucune carte jouée » et « Rien de marquant »
   (issue #321). Pendant le bandeau de passage (spec #192), ces boutons et Échap agissent (issue #322).
@@ -201,8 +201,8 @@ moteur un état posé par événements, comme `faits_du_tour.rs` (spec 073).
 - **C19** — **Défausse d'un autre joueur** : « Défausse » sur l'encart d'Ordinateur 2 ouvre la fenêtre « Défausse de
   Ordinateur 2 » (`discard.title_of`), ses cartes de la dernière posée à la première, comme la fenêtre de sa propre
   défausse (`pile_window`, spec 073) ; Fermer ou Échap la ferment (`opponent_discard_window`).
-- **C20** — **Défausse depuis le côté de l'ordinateur** : pendant son tour ou sa pause, le bouton « Défausse : n
-  carte(s) » (`discard.count`) de son côté, grisé depuis la spec #200 faute de contenu dans la vue, ouvre la même
+- **C20** — **Défausse depuis le côté de l'ordinateur** : pendant son tour ou sa pause, le bouton « Défausse n »
+  (`discard.count`) de son côté, grisé depuis la spec #200 faute de contenu dans la vue, ouvre la même
   fenêtre (`ai_side_discard_opens`).
 - **C21** — **Tour précédent** : « Tour précédent » sur l'encart d'Ordinateur 2 ouvre la fenêtre « Tour précédent de
   Ordinateur 2 » (`turn_order.previous_turn_title`) : ses cartes jouées en miniatures, comme dans la zone de jeu
@@ -272,7 +272,7 @@ apostrophe déjà dessinés).
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 
 - `discard.title` : « Défausse » (en « Discard pile ») : bouton de l'encart (C18).
-- `discard.count` : « Défausse : {count} carte(s) » : bouton du côté de l'ordinateur (C20), inchangé.
+- `discard.count` : « Défausse {count} » : bouton de chaque encart (C18, C20 ; libellé raccourci par l'issue #468).
 - `play_area.title_of` : « Zone de jeu de {name} » : zone de l'ordinateur pendant la pause (C7).
 - `panel.nothing_this_turn` : « Rien de marquant » : pause et fenêtre sans fait (C7, C21, L4).
 - `turn_fact.*` (`explored` « Tuile révélée », `defeated`, `fame`, `line_fame`, `reputation`, `wounds`, `healed`,
