@@ -427,7 +427,8 @@ Nouvelles clés (fr / en) :
 | `new_game.recap_dummy_hero` | joueur fantôme : {hero} | Dummy player: {hero} |
 
 `{cards}` : noms des cartes séparés par des virgules (clés `card.<id>.name`) ; `{color}` : `mana.<couleur>` (« vert ») ;
-`{hero}` : `hero.<id>.name` ; `{number}` et `{name}` : numéro et `tactic.<id>.name` (spec 060). Exemple : `dummy.last_turn_extra`
+`{hero}` : `hero.<id>.name` ; `{number}` et `{name}` : numéro et `tactic.<id>.name` (spec 060). Exemple (retiré, issue #464 : voir la
+spec #21, C6) : `dummy.last_turn_extra`
 avec Rage, Célérité, Marche, `{color}` = « vert », `{count}` = 2 donne « Dernier tour : Rage, Célérité, Marche ; vert : 2 de
 plus » (en : « Last turn: Rage, Swiftness, March; green: 2 more »). Les deux cartes en plus sont citées dans la même liste,
 après les trois premières, au fil écran si la place le permet ; sinon le nombre suffit (vérification à l'œil). Aucun symbole hors

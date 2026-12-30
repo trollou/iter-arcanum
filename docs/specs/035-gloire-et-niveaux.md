@@ -187,7 +187,7 @@ Tout est public : gloire, niveau, armure, limite de main, jetons de commandement
 | `level.gained` (retirée, issue #464) | `level`, `armor`, `hand_limit` | Niveau {level} : armure {armor}, limite de main {hand_limit}, un jeton de commandement de plus | Level {level}: armor {armor}, hand limit {hand_limit}, one more Command token |
 | `level.gained_even` (retirée, issue #464) | `level` | Niveau {level} : compétence et action avancée pas encore disponibles | Level {level}: Skill and Advanced Action not yet available |
 
-Deux niveaux gagnés au même tour : un bandeau par niveau, l'un sous l'autre.
+Deux niveaux gagnés au même tour : un bandeau par niveau, l'un sous l'autre (retiré, issue #464).
 
 ## Interface
 
@@ -241,10 +241,11 @@ Aucun : rien ne se choisit, le changement de niveau est automatique à la fin du
 
 ## Compte rendu d'implémentation
 
-- Le bandeau `level.gained` (C17) vient des niveaux gagnés à la dernière fin de tour, gardés dans l'état (`levels_gained`, vidés
+- (Bandeau retiré, issue #464.) Le bandeau `level.gained` (C17) vient des niveaux gagnés à la dernière fin de tour, gardés dans l'état (`levels_gained`, vidés
   par la fin du tour suivant ou de la manche). Il disparaît à la première décision du tour, repérée comme pour `round.new` : une
   carte jouée, un dé pris, un déplacement, une exploration ou un défi.
-- La partie préparée `niveau-3` est construite avec un `LevelGained` : elle s'ouvre donc sur le bandeau du niveau 2.
+- La partie préparée `niveau-3` est construite avec un `LevelGained` : elle s'ouvrait donc sur le bandeau du niveau 2
+  (retiré, issue #464).
 - Issue privée 87 (seuil de l'assommé) : traitée ici, C14 ; `combat.knocked_out` prend le paramètre `limit`.
 
 ## Questions ouvertes

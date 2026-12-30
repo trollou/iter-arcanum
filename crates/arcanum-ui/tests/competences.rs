@@ -1,5 +1,5 @@
 //! Scénarios de la spec 051 côté affichage (compétences) : libellés, section Compétences du
-//! panneau du bas, fenêtre du choix de compétence et bandeau du niveau pair.
+//! panneau du bas, fenêtre du choix de compétence.
 
 use arcanum_core::{
     Action, CardId, Effect, Event, GameConfig, GameState, Hero, Offer, Scenario, Skill, Unit,
