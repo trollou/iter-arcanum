@@ -49,8 +49,7 @@ Aucune donnée nouvelle dans la partie. Côté écran :
 
 ## Cas limites et refus
 
-- **L1** — Sans fichier d'image : un rond plein de la couleur pour un jeton, un losange pour un cristal, comme aujourd'hui dans la
-  zone de jeu.
+- **L1** — Sans fichier d'image : un rond plein de la couleur pour un jeton, un losange pour un cristal, comme aujourd'hui.
 
 ## Interactions avec l'existant
 
@@ -68,8 +67,9 @@ Tout est purement visuel (vérification à l'œil, ADR 0006), sauf les visages d
 - **Boutons d'effet** des cartes et des unités qui donnent un jeton (`EffectFace::Token`).
 - **Fiche d'une unité** : jeton de couleur, et deux ronds en pointillés pour « deux jetons au choix » (Mages d'Altem).
 - **Choix des couleurs** des Mages d'Altem et de Rituel de sang renforcé : les images des jetons, au lieu de pastilles unies.
-- **Mana posé** sur une carte jouée (`PaidMana`) : un rond cerclé pour un jeton, le losange restant au cristal et le carré au dé.
-  Remplace la Q3 de la spec #98.
+- **Mana posé** sur une carte jouée (`PaidMana`) : l'image du jeton, et celle du cristal au lieu du losange (D1), sur un fond sombre
+  qui les détache de l'illustration ; le carré reste au dé. Remplace la Q3 de la spec #98.
+- **Cristal gagné par un ordinateur**, qui vole vers son inventaire : l'image du cristal au lieu du losange (D1).
 
 La **pastille unie** (couleur d'une carte, mana à payer) reste un petit disque plat, sans bord biseauté, plus petit qu'un jeton : elle
 ne désigne ni un jeton ni un cristal, puisqu'on la paie avec l'un, l'autre ou un dé.
@@ -90,3 +90,8 @@ Spec 071 (C7), spec 073 (tableau des boutons), spec #98 (Q3), `docs/glossaire.md
 
 - **Q1** — La pastille unie (couleur de carte, mana à payer) reste-t-elle un disque plat ? Proposition : oui, le bord biseauté du jeton
   suffit à les distinguer sur la maquette.
+
+## Décisions
+
+- **D1** (Mathieu, 2026-12-30) — Sur une carte de la zone de jeu, le mana d'un cristal a la forme des cristaux, plus un losange.
+  Étendu par le fil au cristal gagné par un ordinateur, seul autre losange du jeu.
