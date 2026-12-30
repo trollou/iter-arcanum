@@ -420,9 +420,6 @@ pub(super) fn tactic_line(
             &[("color", &mana_name(color, catalog))],
         ));
     }
-    if tactic.stored > 0 {
-        notes.push(catalog.format("tactic.stored", &[("count", &tactic.stored.to_string())]));
-    }
     if tactic.right_moment {
         notes.push(catalog.text("tactic.right_moment_announced"));
     }
@@ -463,6 +460,8 @@ pub(super) fn tactic_line(
         name: tactic_name(tactic.tactic, catalog),
         text: tactic_text(tactic.tactic, catalog),
         flipped: tactic.flipped.then(|| catalog.text("tactic.flipped")),
+        stored: (tactic.stored > 0)
+            .then(|| catalog.format("tactic.stored", &[("count", &tactic.stored.to_string())])),
         notes,
         buttons,
     })

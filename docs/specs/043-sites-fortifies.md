@@ -17,6 +17,8 @@
 - Crates touchées : arcanum-core (règles), arcanum-ui, arcanum-persistance (parties préparées), `assets/i18n/`
 
 > **Modifiée par l'issue #421** (2026-12-28). C44 : la ligne `level.hand_limit_keep` disparaît ; le bonus est compté dans le titre « Main » et détaillé dans son infobulle (`hand_title_counts_keep_hand_limit`).
+>
+> **Modifiée par l'issue #475** (2026-12-30). C36 : l'infobulle de toute forteresse, conquise ou non, dit son bonus de limite de main, MKUE p. 11 (`board.hover.keep`, `hover_tells_the_keep_hand_limit_bonus`).
 
 ## Objectif
 
@@ -385,6 +387,7 @@ et `DefenderPlaced` filtré ne donnent que sa couleur, jusqu'à `EnemyTokenRevea
 | `site.conquered.keep` | — | Forteresse conquise | Conquered keep |
 | `site.conquered.mage_tower` | — | Tour de mage conquise | Conquered mage tower |
 | `board.hover.assault` | — | ⚔ Assaut : Réputation −1, combat obligatoire | ⚔ Assault: Reputation −1, mandatory combat |
+| `board.hover.keep` (issue #475) | — | Finir le tour sur une de vos forteresses ou à côté : limite de main +1 par forteresse possédée | End your turn on or next to a keep you own: hand limit +1 per keep you own |
 | `board.hover.defender_fortified` | — | Défenseur fortifié : siège seulement à distance | Fortified defender: siege only at range |
 | `board.hover.defender_fortified_twice` | — | Défenseur doublement fortifié : aucun tir à distance | Defender fortified twice: no ranged attack |
 | `board.hover.fortified` (changée) | — | Cité : l'assaut n'est pas encore disponible | City: assault not available yet |

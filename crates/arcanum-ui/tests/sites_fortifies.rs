@@ -270,6 +270,28 @@ fn hover_describes_fortified_sites() {
     assert_eq!(screen.hover_alert, None);
 }
 
+// Issue #475, C36 — MKUE p. 11 : l'infobulle d'une forteresse, conquise ou non, dit son bonus de
+// limite de main ; pas celle d'une tour de mage.
+#[test]
+fn hover_tells_the_keep_hand_limit_bonus() {
+    let catalog = french();
+    let bonus = "Finir le tour sur une de vos forteresses ou à côté : limite de main +1 par \
+                 forteresse possédée"
+        .to_string();
+    let unconquered = next_to_keep(Some((guardsmen(), false)));
+    let conquered = playing(own_keep(NEAR_KEEP), &[card(March, 1), card(March, 2)]);
+    for state in [&unconquered, &conquered] {
+        let lines = board(state, Some(KEEP), &catalog).hover_lines;
+        assert!(lines.contains(&bonus), "{lines:?}");
+    }
+    let lines = board(&unconquered, Some(MAGE_TOWER), &catalog).hover_lines;
+    assert!(
+        lines.iter().any(|line| line.starts_with("Tour de mage")),
+        "{lines:?}"
+    );
+    assert!(!lines.contains(&bonus), "{lines:?}");
+}
+
 // C37 — Une forteresse qu'on peut assaillir porte une pastille rouge « ⚔ coût », voisine ou au bout
 // d'un trajet ; au survol, le trajet est tracé en rouge.
 #[test]

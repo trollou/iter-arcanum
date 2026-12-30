@@ -891,11 +891,14 @@ impl IterArcanumApp {
     /// Un bouton d'effet (spec 073) : la pastille du mana à payer, puis l'icône et sa valeur, un
     /// cristal, ou le texte de l'effet ; grisé sans commande, l'infobulle dit pourquoi.
     fn effect_button(&mut self, ui: &mut egui::Ui, button: &EffectButton) -> Option<Command> {
-        let mark = button
-            .mark
-            .as_deref()
-            .map(|mark| format!(" {mark}"))
-            .unwrap_or_default();
+        // Issue #476 : l'étoile collée à la valeur, pour que les quatre options d'Improvisation
+        // tiennent sur une ligne.
+        let star = self.catalog.text("play.star");
+        let mark = match button.mark.as_deref() {
+            Some(mark) if mark.starts_with(&star) => mark.to_owned(),
+            Some(mark) => format!(" {mark}"),
+            None => String::new(),
+        };
         // Un bouton qui ne tient pas au bout de la ligne passe à la ligne suivante, plutôt que de
         // s'écraser en colonne ou de sortir de la carte, pastille comprise (spec #11, #13).
         let natural = effect_button_width(ui, button, &mark, &self.catalog);
