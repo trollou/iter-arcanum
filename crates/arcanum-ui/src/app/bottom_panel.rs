@@ -1322,12 +1322,15 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
     paint_token(ui, rect, color, true);
 }
 
-/// Essai (spec #473) : le nom d'une carte dans sa couleur, sans pastille devant.
+/// Le nom d'un artefact, sans couleur : plus sombre que le blanc d'une carte blanche (spec #473).
+const COLORLESS_NAME: Color32 = Color32::from_rgb(0xB4, 0xB8, 0xC0);
+
+/// Le nom d'une carte dans sa couleur, sans pastille devant (spec #473).
 pub(super) fn card_name(name: &str, color: Option<BasicColor>) -> egui::RichText {
     let name = egui::RichText::new(name);
     match color {
         Some(color) => name.color(super::widgets::mana_text_color(ManaColor::Basic(color))),
-        None => name,
+        None => name.color(COLORLESS_NAME),
     }
 }
 

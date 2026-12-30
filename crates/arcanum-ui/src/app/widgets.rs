@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
 
-use super::{CHOICE_STROKE, SWATCH_STROKE};
+use super::SWATCH_STROKE;
 use crate::{Command, DiscardToggle, ReclaimMenu, SourceDie, SourceLine, StrongButton, hover_text};
 use arcanum_core::{BasicColor, ManaColor};
 use arcanum_i18n::Catalog;
@@ -16,17 +16,6 @@ pub(super) const ON_PRIMARY: Color32 = Color32::from_rgb(0x1B, 0x1C, 0x1F);
 /// Le bouton principal : texte gras sur fond `PRIMARY_FILL`.
 pub(super) fn primary_button(text: egui::RichText) -> egui::Button<'static> {
     egui::Button::new(text.strong().color(ON_PRIMARY)).fill(PRIMARY_FILL)
-}
-
-/// Pastille de la couleur d'une carte.
-pub(super) fn color_swatch(ui: &mut egui::Ui, color: BasicColor) {
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(12.0), Sense::hover());
-    ui.painter().circle(
-        rect.center(),
-        6.0,
-        card_color(color),
-        Stroke::new(1.0, SWATCH_STROKE),
-    );
 }
 
 /// Ligne « Source » : les dés utilisables, puis les épuisés grisés (spec 020) ; renvoie le dé
@@ -91,7 +80,9 @@ pub(super) fn source_width(ui: &egui::Ui, source: &SourceLine, catalog: &Catalog
 }
 
 /// Largeur de la pastille d'un dé et de l'écart qui la sépare de son nom.
-const DIE_SWATCH: f32 = 14.0 + 3.0;
+const DIE_SWATCH: f32 = DIE_SIZE + 3.0;
+/// Côté de l'icône d'un dé.
+const DIE_SIZE: f32 = 17.0;
 
 /// Largeur d'un texte sur une ligne.
 fn text_width(ui: &egui::Ui, text: &str, style: egui::TextStyle) -> f32 {
@@ -118,7 +109,7 @@ fn die_width(ui: &egui::Ui, die: &SourceDie, catalog: &Catalog) -> f32 {
     }
 }
 
-/// Un dé : carré arrondi de sa couleur et son nom, avec son info-bulle ; un bouton quand on peut le
+/// Un dé : son icône et son nom, avec son info-bulle ; un bouton quand on peut le
 /// choisir (spec 025).
 ///
 /// Le nom reste sans couleur, la pastille la porte ; l'infobulle colore ses mots de couleur
@@ -130,23 +121,10 @@ fn source_die(
     catalog: &Catalog,
 ) -> Option<Command> {
     let name = crate::plain_text(&die.name, catalog);
-    let color = mana_color(die.color);
-    let fill = if depleted {
-        color.gamma_multiply(0.35)
-    } else {
-        color
-    };
     let mut clicked = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-        ui.painter().rect(
-            rect,
-            3.0,
-            fill,
-            Stroke::new(1.0, SWATCH_STROKE),
-            egui::StrokeKind::Inside,
-        );
+        die_face(ui, die.color, depleted);
         match die.pick {
             Some(command) => {
                 // Spec 060 : un dé coché pour Appel du mana.
@@ -170,24 +148,37 @@ fn source_die(
     clicked
 }
 
-/// Un dé pris ce tour : rond cerclé de sa couleur, pour le distinguer des dés libres (spec 022).
+/// L'icône d'un dé de mana, pâlie s'il est épuisé (spec #473) ; sans fichier, un carré arrondi.
+fn die_face(ui: &mut egui::Ui, color: ManaColor, depleted: bool) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(DIE_SIZE), Sense::hover());
+    match super::icons::CardIcons::read(ui.ctx()).get(crate::die_image(color)) {
+        Some(texture) => {
+            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            let tint = Color32::from_white_alpha(if depleted { 90 } else { 255 });
+            ui.painter().image(texture, rect, uv, tint);
+        }
+        None => {
+            let fill = mana_color(color).gamma_multiply(if depleted { 0.35 } else { 1.0 });
+            let stroke = Stroke::new(1.0, SWATCH_STROKE);
+            let square = rect.shrink(1.5);
+            ui.painter()
+                .rect(square, 3.0, fill, stroke, egui::StrokeKind::Inside);
+        }
+    }
+}
+
+/// Un dé pris ce tour : la même icône, après « pris : » (spec 022 ; spec #473).
 fn taken_die(ui: &mut egui::Ui, die: &SourceDie, catalog: &Catalog) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        let (rect, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
-        ui.painter().circle(
-            rect.center(),
-            5.0,
-            mana_color(die.color),
-            Stroke::new(2.0, CHOICE_STROKE),
-        );
+        die_face(ui, die.color, false);
         ui.label(crate::plain_text(&die.name, catalog));
     })
     .response
     .on_hover_text(rich_text(ui.style(), &die.tooltip, catalog));
 }
 
-/// Bouton « Renforcer » : pastille de la couleur à payer, grisé avec sa raison (spec 022).
+/// Bouton « Renforcer » : jeton de la couleur à payer, grisé avec sa raison (spec 022).
 /// Le libellé et la raison en infobulle colorent leurs mots de couleur (spec #68 ; issue #106).
 pub(super) fn strong_button(
     ui: &mut egui::Ui,
@@ -197,7 +188,7 @@ pub(super) fn strong_button(
     let mut chosen = None;
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        color_swatch(ui, button.color);
+        super::bottom_panel::mana_swatch(ui, ManaColor::Basic(button.color));
         // Repliable : « Renforcer : Mettre 2 dé(s) sur une couleur… » élargirait le panneau.
         let label = rich_text(ui.style(), &button.label, catalog);
         let mut response = ui.add_enabled(button.enabled, egui::Button::new(label).wrap());

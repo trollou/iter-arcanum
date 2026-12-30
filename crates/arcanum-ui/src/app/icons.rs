@@ -11,7 +11,7 @@ use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 use crate::{
     CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, HeroSide, Icon, IconButton,
     IconValue, ImageId, ImagePaint, InventoryLine, TOKEN_EMPTY_IMAGE, TokenLine, ValuePiece,
-    crystal_image, token_image,
+    crystal_image, die_image, token_image,
 };
 use arcanum_core::{BasicColor, ManaColor};
 
@@ -235,6 +235,7 @@ impl IterArcanumApp {
             .chain(BasicColor::ALL.map(crystal_image))
             .chain([TOKEN_EMPTY_IMAGE])
             .chain(ManaColor::ALL.map(token_image))
+            .chain(ManaColor::ALL.map(die_image))
             .chain(
                 ["village", "monastery", "keep", "mage_tower", "city_blue"]
                     .map(|stem| ImageId::new("site", stem)),

@@ -83,7 +83,7 @@ pub use icon::{
 };
 pub use icons::{
     COLOR_TAGS, CRYSTAL_EMPTY_IMAGE, ICON_MARKERS, Icon, IconButton, IconValue, TOKEN_EMPTY_IMAGE,
-    ValuePiece, attack_icon, block_icon, colored_text, crystal_image, enemy_icon_value,
+    ValuePiece, attack_icon, block_icon, colored_text, crystal_image, die_image, enemy_icon_value,
     hero_emblem, icon_pieces, icon_value, plain_text, token_image, ui_images,
 };
 pub use illustrations::{

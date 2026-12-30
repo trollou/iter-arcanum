@@ -480,6 +480,19 @@ pub fn token_image(color: ManaColor) -> ImageId {
     ImageId::new("ui", stem)
 }
 
+/// Dé de mana, le même partout : Source, dés pris, mana posé (spec #473).
+pub fn die_image(color: ManaColor) -> ImageId {
+    let stem = match color {
+        ManaColor::Basic(BasicColor::Red) => "die_red",
+        ManaColor::Basic(BasicColor::Blue) => "die_blue",
+        ManaColor::Basic(BasicColor::White) => "die_white",
+        ManaColor::Basic(BasicColor::Green) => "die_green",
+        ManaColor::Gold => "die_gold",
+        ManaColor::Black => "die_black",
+    };
+    ImageId::new("ui", stem)
+}
+
 /// Jeton de couleur libre (spec #473).
 pub const TOKEN_EMPTY_IMAGE: ImageId = ImageId::new("ui", "token_empty");
 
@@ -505,6 +518,7 @@ pub fn ui_images() -> Vec<ImageId> {
         .chain(BasicColor::ALL.map(crystal_image))
         .chain([CRYSTAL_EMPTY_IMAGE, TOKEN_EMPTY_IMAGE])
         .chain(ManaColor::ALL.map(token_image))
+        .chain(ManaColor::ALL.map(die_image))
         .chain(Hero::ALL.map(hero_emblem))
         .chain([Icon::Info.image()])
         .collect();

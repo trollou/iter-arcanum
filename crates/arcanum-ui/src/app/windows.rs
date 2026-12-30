@@ -7,7 +7,6 @@ use eframe::egui::{self, Color32, Sense, TextStyle, Vec2, vec2};
 
 use arcanum_i18n::Catalog;
 
-use super::widgets::color_swatch;
 use super::window_cards::{card_rows, choice_card_rows, natural_width, window_limits};
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
@@ -543,7 +542,7 @@ pub(super) fn crystal_window(
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 for button in &window.colors {
-                    color_swatch(ui, button.color);
+                    super::bottom_panel::crystal_swatch(ui, button.color);
                     if enabled_shortcut_button(
                         ui,
                         button.command.is_some(),

@@ -13,7 +13,7 @@ use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
     CardFlight, GameScreen, Icon, MANA_MARK, PaidMana, PlayedLine, card_flight, crystal_image,
-    flight_progress, token_image,
+    die_image, flight_progress, token_image,
 };
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
@@ -228,8 +228,8 @@ fn paint_thumbnail(
     }
 }
 
-/// Un mana posé : carré pour un dé, l'image du cristal ou du jeton (spec #473) ; sans fichier, un
-/// losange ou un rond cerclé.
+/// Un mana posé : l'image du dé, du cristal ou du jeton (spec #473) ; sans fichier, un
+/// carré, un losange ou un rond cerclé.
 fn paint_mana(
     painter: &egui::Painter,
     center: Pos2,
@@ -242,6 +242,7 @@ fn paint_mana(
     let stroke = Stroke::new(1.5, PIP_STROKE);
     // Spec #473 : le cristal et le jeton, dessinés comme dans l'inventaire et la zone de jeu.
     let image = match (kind, color) {
+        (PaidMana::Die, _) => Some(die_image(color)),
         (PaidMana::Token, _) => Some(token_image(color)),
         (PaidMana::Crystal, ManaColor::Basic(color)) => Some(crystal_image(color)),
         _ => None,
@@ -259,7 +260,6 @@ fn paint_mana(
         PaidMana::Die => {
             let die = Rect::from_center_size(center, Vec2::splat(size));
             painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
-            painter.circle_filled(center, size * 0.12, PIP_STROKE);
         }
         PaidMana::Token => {
             painter.circle(center, size * 0.5, fill, stroke);
