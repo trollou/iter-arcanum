@@ -113,7 +113,7 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
 
 L'en-tête provisoire du panneau de droite (spec 073, « Panneau de droite » point 1) disparaît : ligne « scénario · héros »,
 ligne de la manche, ligne de la pioche de tuiles, boutons Revenir en arrière, Sauvegarder, Charger…, Nouvelle partie… et
-Recentrer, message de la sauvegarde. Le panneau commence par les bandeaux (dernier tour, niveaux gagnés, nouvelle manche, fin
+Recentrer, message de la sauvegarde. Le panneau commence par les bandeaux (dernier tour, niveaux gagnés jusqu'à l'issue #464, nouvelle manche, fin
 de partie et « Score final »), qui restent à leur place, puis la Source.
 
 Les champs `GameScreen::scenario`, `time_of_day`, `clock` et `tile_deck` passent dans `MenuBar` (le contenu change : nom

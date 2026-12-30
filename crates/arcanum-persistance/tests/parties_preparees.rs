@@ -89,8 +89,8 @@ fn turn_start(mut events: Vec<Event>) -> Vec<Event> {
     events
 }
 
-/// Issue privée 296 : la gloire et le niveau posés d'avance, fin de tour comprise, pour que leurs
-/// bandeaux de niveau (spec 035) ne s'affichent pas ; le tour en cours commence ensuite par
+/// Issue privée 296 : la gloire et le niveau posés d'avance, fin de tour comprise, pour que les
+/// niveaux gagnés (spec 035) ne soient plus en attente ; le tour en cours commence ensuite par
 /// `turn_start`. Seulement juste après la mise en place : la fin du tour vide aussi la zone de
 /// jeu, les jetons de mana et le combat.
 fn settled_progress(fame: u32, level: u8) -> Vec<Event> {
