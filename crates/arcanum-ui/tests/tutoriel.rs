@@ -773,7 +773,8 @@ fn move_step_target_goes_from_card_to_village() {
         bubble(&session).targets,
         [
             TutorialTarget::Button(Command::Play(0)),
-            TutorialTarget::Card(stamina(1))
+            TutorialTarget::Card(stamina(1)),
+            TutorialTarget::Move
         ]
     );
     play(&mut session, |action| is_card(action, Stamina));

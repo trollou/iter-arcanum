@@ -468,6 +468,7 @@ pub enum TutorialTarget {
     Tiles,
     HeroCard,
     FameBar,
+    Move,
     Influence,
     Reputation,
     Deck,
@@ -531,7 +532,11 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
         "ui_source" => vec![Source],
         "s1_3" => play(BasicAction::Stamina),
         "s1_4" => vec![At(WOLF_RIDERS), At(PROWLERS)],
-        "s1_5" => play(BasicAction::Stamina),
+        "s1_5" => {
+            let mut found = play(BasicAction::Stamina);
+            found.push(TutorialTarget::Move);
+            found
+        }
         "s1_5b" => vec![At(VILLAGE)],
         "inf" => vec![Influence],
         "rep" => vec![Reputation],

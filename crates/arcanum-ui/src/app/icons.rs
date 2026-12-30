@@ -270,13 +270,14 @@ impl IterArcanumApp {
             for value in side.level_stats.icons.iter().chain(&side.points.icons) {
                 let start = ui.cursor().min;
                 self.icon_value(ui, value, true);
-                if value.icon == Icon::Influence {
+                let target = match value.icon {
+                    Icon::Move => Some(crate::TutorialTarget::Move),
+                    Icon::Influence => Some(crate::TutorialTarget::Influence),
+                    _ => None,
+                };
+                if let Some(target) = target {
                     let end = egui::pos2(ui.cursor().min.x, start.y + icon_size(ui));
-                    super::tutorial::mark(
-                        ui,
-                        crate::TutorialTarget::Influence,
-                        Rect::from_min_max(start, end),
-                    );
+                    super::tutorial::mark(ui, target, Rect::from_min_max(start, end));
                 }
                 ui.add_space(4.0);
             }
