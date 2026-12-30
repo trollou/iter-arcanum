@@ -137,7 +137,9 @@ ce mana, la couleur de la carte restant sur le titre « Renforcé » (issue priv
 - sinon, une ligne « ★ … » par effet en plus, avant la raison du grisé : effet qui dure ou modificateur de l'option (mêmes
   textes que « Effets en cours »), autre carte à défausser (Improvisation), carte à reprendre en main (Euphorie cristalline).
 
-De même pour la carte que Concentration renforce (C19 bis). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
+De même pour la carte que Concentration renforce (C19 bis), et pour une option d'unité qui pose un effet en plus (Bûcherons ;
+issue #479, `star_marks_a_unit_option_with_a_lasting_effect`), et pour les cristaux de Lecture d'esprit dans une partie avec
+interactions (issue #480, spec #206, C65). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
 ce qui se voit déjà à côté du bouton (pastille d'un mana en plus, « ×2 si », « unité blessée »)
 (`star_marks_an_effect_the_tooltip_completes`, `star_line_tells_what_the_effect_text_leaves_out`,
 `unstarred_icon_button_shows_its_whole_effect`).
@@ -412,6 +414,8 @@ Nouveaux :
 | `play.star_discard` | « défausser une autre carte de la main » | « discard another card from your hand » | issue #476 |
 | `play.star_reclaim` | « fin du tour : défausser une autre carte, sauf une Blessure, pour la reprendre en main » | « end of turn: discard another card, except a Wound, to take this one back » | issue #476, effet de base |
 | `play.star_reclaim_strong` | « fin du tour : défausser une autre carte, Blessure comprise, pour la reprendre en main » | « end of turn: discard another card, Wounds included, to take this one back » | issue #476, effet renforcé |
+| `play.star_others_discard` | « chaque autre joueur défausse une carte de cette couleur, ou montre sa main » | « each other player discards a card of that color, or shows their hand » | issue #480, Lecture d'esprit |
+| `play.star_steal` | « vous pouvez voler une des cartes action défaussées » | « you may steal one of the discarded Action cards » | issue #480, Vol d'esprit |
 | `offers.disabled.combat` | « Impossible pendant un combat » | « Not during a combat » | C34 |
 | `discard.title` | « Défausse » | « Discard pile » | titre de la fenêtre |
 | `turn_fact.explored` | « Tuile révélée » | « Tile revealed » | |

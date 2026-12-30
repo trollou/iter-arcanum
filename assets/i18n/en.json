@@ -1084,7 +1084,12 @@
     "give_wound": "One Wound to {player}",
     "wound_to_pile": "One Wound to the pile",
     "wounds_to_pile_and_hero": "Two Wounds: one to the pile, one to {player}",
-    "others_lose_crystal": "Each other player loses a crystal or takes a Wound"
+    "others_lose_crystal": "Each other player loses a crystal or takes a Wound; you may take one of the lost crystals",
+    "all_wounds_per_crystal": "each player takes a Wound per {color} crystal, then you gain two {color} crystals",
+    "per_enemy": "+{amount} per enemy faced",
+    "with_others": "{effect}; {others}",
+    "others_wound_by_color": "one Wound per turn to any other player who uses that color",
+    "others_spend_unit": "you may spend a Unit of level {level} or lower of each other player"
   },
   "play": {
     "star": "★",
@@ -1092,6 +1097,8 @@
     "star_discard": "discard another card from your hand",
     "star_reclaim": "end of turn: discard another card, except a Wound, to take this one back",
     "star_reclaim_strong": "end of turn: discard another card, Wounds included, to take this one back",
+    "star_others_discard": "each other player discards a card of that color, or shows their hand",
+    "star_steal": "you may steal one of the discarded Action cards",
     "basic": "Play: {effect}",
     "basic_discarding": "Play: {effect}…",
     "sideways": "Play sideways",
