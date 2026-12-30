@@ -969,12 +969,13 @@ pub struct HandOver {
     pub turn_over: Option<String>,
 }
 
-/// Spec #192 (C12, C14) : les encarts « Ordre du tour », en tête du panneau de droite.
+/// Spec #192 (C12, C14), issue #468 : le ruban « Ordre du tour », en tête du panneau de droite, et
+/// les encarts des autres joueurs.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnOrderSection {
     /// « Ordre du tour ».
     pub title: String,
-    /// Un encart par joueur (et le fantôme en solo), dans l'ordre du tour.
+    /// Une carte par joueur (et le fantôme), dans l'ordre du tour.
     pub cards: Vec<TurnOrderCard>,
     /// « Sam a annoncé la fin de la manche : c'est votre dernier tour. », pour les autres.
     pub announced: Option<String>,

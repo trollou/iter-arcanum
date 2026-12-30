@@ -259,6 +259,7 @@ Nouvelles clés (fr ; en) :
 | `ai.turn_over` | {name} a fini son tour. | {name} has finished their turn. |
 | `ai.next` | Suivant | Next |
 | `turn_order.previous_turn` | Tour précédent | Previous turn |
+| `turn_order.previous_turn_short` | Tour préc. | Prev. turn |
 | `turn_order.previous_turn_title` | Tour précédent de {name} | {name}'s previous turn |
 | `discard.title_of` | Défausse de {name} | {name}'s discard pile |
 | `preferences.ai_turn_pause` | Pause après chaque tour de l'ordinateur | Pause after each computer turn |
@@ -271,7 +272,6 @@ apostrophe déjà dessinés).
 
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 
-- `discard.title` : « Défausse » (en « Discard pile ») : bouton de l'encart (C18).
 - `discard.count` : « Défausse {count} » : bouton de chaque encart (C18, C20 ; libellé raccourci par l'issue #468).
 - `play_area.title_of` : « Zone de jeu de {name} » : zone de l'ordinateur pendant la pause (C7).
 - `panel.nothing_this_turn` : « Rien de marquant » : pause et fenêtre sans fait (C7, C21, L4).
@@ -288,8 +288,8 @@ Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` :
 |---|---|---|
 | Bandeau de pause | seul | `ai.turn_over` + bouton `ai.next` |
 | Bandeau de pause | fondu avec le bandeau de passage (C12) | `ai.turn_over` + `hand_over.title` + bouton `hand_over.reveal` |
-| Bouton de l'encart | Défausse (active ou grisée) | `discard.title` |
-| Bouton de l'encart | Tour précédent (actif ou grisé) | `turn_order.previous_turn` |
+| Bouton de l'encart | Défausse (active ou grisée) | `discard.count` |
+| Bouton de l'encart | Tour précédent (actif ou grisé) | `turn_order.previous_turn_short`, infobulle `turn_order.previous_turn` |
 | Titre de fenêtre | Défausse d'un autre joueur | `discard.title_of` |
 | Titre de fenêtre | Tour précédent | `turn_order.previous_turn_title` |
 | Contenu du tour précédent | cartes / faits / aucun fait | `play_area.line*` / `turn_fact.*` / `panel.nothing_this_turn` |

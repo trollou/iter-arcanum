@@ -455,7 +455,7 @@ fantôme : Goldyx » (en : « First Reconnaissance · Tovak · Dummy player: Gol
 ## Interface
 
 - **Section « Joueur fantôme »** dans le panneau de droite, sous celle du joueur : portrait du héros du fantôme (illustration de
-  la spec 065, en petit), `dummy.title`, `dummy.tactic`, `dummy.deck` en évidence (c'est ce que le joueur surveille, *Note 1*),
+  la spec 065, en petit), `dummy.title`, nom de sa tactique, `dummy.deck` en évidence (c'est ce que le joueur surveille, *Note 1*),
   `dummy.discard` cliquable, les cristaux (icônes de l'inventaire à la suite, retour de Mathieu du 2026-11-19), `dummy.skills`, `dummy.announced` (C37, C38,
   `PlayerView::dummy`). Placement, taille du portrait : vérification à l'œil.
 - **Fenêtre de défausse du fantôme** : la fenêtre de défausse de la spec 073, titre `dummy.discard_title`, cartes lisibles comme
