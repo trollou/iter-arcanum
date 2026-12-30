@@ -147,6 +147,8 @@ pub struct GameScreen {
     /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064), sous
     /// la barre de menu (issue #470).
     pub last_turn_next: Option<String>,
+    /// « Dernier tour de la partie », à plusieurs, pendant celui du joueur de l'écran (issue #470).
+    pub last_turn: Option<String>,
     /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
     pub round_last_turn: Option<String>,
     /// Source : ses dés de mana (spec 020).
@@ -780,6 +782,7 @@ pub fn game_screen(
             name: name_and_hero(view, view.player, hero, catalog),
         }),
         last_turn_next: last_turn_next(view, catalog),
+        last_turn: None,
         round_last_turn: round_last_turn(view, catalog),
         source: SourceLine {
             keep: keep_die_button(legal_actions, catalog),

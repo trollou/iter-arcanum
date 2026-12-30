@@ -380,6 +380,7 @@
       "several_game_end": "Une cité est révélée : tous les joueurs, celui qui l'a révélée compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 3e manche.",
       "several_scoring": "Gloire et Hauts Faits, avec les titres.\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
+    "last_turn": "Dernier tour de la partie",
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
     "solo_conquest": {
       "name": "Conquête en solitaire",

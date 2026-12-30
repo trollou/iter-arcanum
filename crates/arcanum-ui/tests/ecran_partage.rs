@@ -1015,6 +1015,35 @@ fn no_last_turn_banner_during_the_hand_over() {
     );
 }
 
+// Issue #470 — MKUE p. 18 : « Dernier tour de la partie » attend « Voir ma main », comme le bandeau
+// de la manche.
+#[test]
+fn no_game_last_turn_banner_during_the_hand_over() {
+    let catalog = french();
+    let mut events: Vec<Event> = in_play()
+        .runner()
+        .log()
+        .entries()
+        .iter()
+        .map(|entry| entry.event.clone())
+        .collect();
+    events.push(Event::LastTurnAnnounced { player: LEA });
+    events.push(Event::TurnStarted {
+        player: SAM,
+        turn: 2,
+    });
+    let mut session = session_of_log(events, 2);
+    let screen = session.screen(&catalog);
+    assert!(screen.hand_over.is_some());
+    assert_eq!(screen.last_turn, None);
+    reveal(&mut session);
+    let screen = session.screen(&catalog);
+    assert_eq!(
+        screen.last_turn.as_deref(),
+        Some("Dernier tour de la partie")
+    );
+}
+
 // C13 — MKUE p. 18 : la ligne du dernier tour de la partie vaut pour le joueur de l'écran ;
 // jamais « joueur fantôme » à plusieurs.
 #[test]

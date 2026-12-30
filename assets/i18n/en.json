@@ -380,6 +380,7 @@
       "several_game_end": "A city is revealed: all players, including whoever revealed it, play one last turn. If the Round ends during it, the game ends immediately.\nOtherwise, the game ends after the 3rd round.",
       "several_scoring": "Fame and Achievements, with titles.\nMost Fame wins; if tied, the victory is shared."
     },
+    "last_turn": "Last turn of the game",
     "last_turn_next": "City revealed: one last turn after this one.",
     "solo_conquest": {
       "name": "Solo Conquest",

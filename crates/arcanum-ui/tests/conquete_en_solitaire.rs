@@ -236,6 +236,8 @@ fn panel_announces_last_turn_after_conquest() {
     end_turn(&mut session);
     let screen = session.screen(&catalog);
     assert_eq!(screen.last_turn_next, None);
+    // Issue #470 : à plusieurs seulement (Mathieu, 2026-12-30).
+    assert_eq!(screen.last_turn, None);
 }
 
 // --- Fenêtre de fin ---
