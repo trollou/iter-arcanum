@@ -228,7 +228,7 @@ mise en place sur une graine fixe.
 - **C29** — Barre du haut (issue #464 ; d'abord le panneau de droite) : « Cités conquises : 1/3 » pour chaque joueur, comme en solo (spec 064)
   (`conquest_progress_for_every_player`).
 - **C30** — Après la conquête de la dernière cité, le bandeau `scenario.last_turn_next_conquest`, puis
-  « Dernier tour » (retirée, issue #470) pour chacun (`conquest_last_turn_banners`).
+  le bandeau « Dernier tour de la partie » (issue #470) pour chacun, à son tour (`conquest_last_turn_banners`).
 
 ### Tests existants touchés
 
@@ -289,7 +289,7 @@ existante `score.title_bonus` (« {points} (titre {bonus}) », relue dans `fr.js
 
 Clés réutilisées, relues dans `assets/i18n/fr.json` de `main` : `scenario.cities_progress` (« Cités conquises :
 {conquered}/{total} » → « Cités conquises : 1/3 ») ; `scenario.last_turn_next_conquest` (« Toutes les cités sont
-conquises : après ce tour, encore un dernier tour. ») ; `scenario.last_turn` (« Dernier tour », retirée, issue #470) ;
+conquises : après ce tour, encore un dernier tour. ») ; `scenario.last_turn` (« Dernier tour de la partie » depuis l'issue #470) ;
 `score.outcome.success` (« Mission accomplie ! ») et `score.outcome.failure` (« Mission échouée : des cités
 restent à conquérir. ») ; `score.reason.all_cities_conquered`, `score.reason.last_round`, `score.winner`,
 `score.shared_victory`. Aucun symbole nouveau : lettres, chiffres, « + », « : » et parenthèses, déjà affichés.

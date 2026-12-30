@@ -118,7 +118,7 @@ use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
 pub(crate) use score::reopen_score_button;
 pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
-use score::{end_message, last_turn_next, score_window};
+use score::{end_message, game_last_turn, last_turn_next, score_window};
 pub use score_detail::{DetailCell, DetailColumn, DetailConquest, DetailRow, ScoreDetail};
 pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
 pub(crate) use scores::{ScoresBrowser, scores_button};
@@ -782,7 +782,7 @@ pub fn game_screen(
             name: name_and_hero(view, view.player, hero, catalog),
         }),
         last_turn_next: last_turn_next(view, catalog),
-        last_turn: None,
+        last_turn: game_last_turn(view, catalog),
         round_last_turn: round_last_turn(view, catalog),
         source: SourceLine {
             keep: keep_die_button(legal_actions, catalog),

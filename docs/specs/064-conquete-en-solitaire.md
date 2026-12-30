@@ -287,7 +287,7 @@ Interface (arcanum-ui, modèle d'écran) :
   fantôme (`solo_conquest_dummy_is_required`) — Q3.
 - **C28** — Barre du haut, après le nom du scénario (issue #464 ; d'abord dans le panneau) : `scenario.cities_progress`
   (« Cités conquises : 1/2 »), nourrie par `PlayerView::conquest` (`bar_shows_cities_progress`).
-- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest`, orange sous la barre de menu (issue #470) ; pendant le dernier tour, la ligne `scenario.last_turn` (retirée, issue #470)
+- **C29** — Après C11, le bandeau `scenario.last_turn_next_conquest`, orange sous la barre de menu (issue #470) ; pendant le dernier tour, la ligne `scenario.last_turn` (retirée en solo, issue #470)
   (`panel_announces_last_turn_after_conquest`).
 - **C30** — Fenêtre de fin de C16 : la raison `score.reason.all_cities_conquered`, la ligne `score.outcome.success`, les sept
   lignes de la spec 063, les cinq lignes de conquête, le total, `score.no_titles_solo` (`end_window_shows_conquest_score`).

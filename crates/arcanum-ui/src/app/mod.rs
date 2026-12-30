@@ -512,6 +512,7 @@ impl IterArcanumApp {
         // issue #470 : une autre pour la fin de la partie.
         for (id, line) in [
             ("last_turn_next", &game_screen.last_turn_next),
+            ("last_turn", &game_screen.last_turn),
             ("round_last_turn", &game_screen.round_last_turn),
         ] {
             let Some(line) = line else { continue };

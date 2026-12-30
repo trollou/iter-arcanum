@@ -64,6 +64,13 @@ pub(super) fn last_turn_next(view: &PlayerView, catalog: &Catalog) -> Option<Str
     })
 }
 
+/// « Dernier tour de la partie » : à plusieurs, celui qui n'a pas annoncé n'a pas vu l'annonce,
+/// faite pendant le tour d'un autre (issue #470). En solo, l'annonce du tour d'avant suffit.
+pub(super) fn game_last_turn(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    // `on_last_turn` est toujours faux en solo.
+    (view.on_last_turn && view.game_end.is_none()).then(|| catalog.text("scenario.last_turn"))
+}
+
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
 pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec<String> {
     conquest

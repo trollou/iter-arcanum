@@ -518,7 +518,7 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 
 | Français | Code | Sens |
 |---|---|---|
-| Bandeau du dernier tour | `GameScreen::round_last_turn`, `last_turn_next` (UI) | Bande orange sous la barre de menu : dernier tour de la manche du joueur de l'écran, ou annonce du dernier tour de la partie. |
+| Bandeau du dernier tour | `GameScreen::round_last_turn`, `last_turn_next`, `last_turn` (UI) | Bande orange sous la barre de menu : dernier tour de la manche du joueur de l'écran, annonce du dernier tour de la partie, ou, à plusieurs, ce dernier tour. |
 | Valeur à atteindre | `EnemyCard::goal` (UI) | « À parer : 4 » ou « À vaincre : 3 », en évidence sur la carte d'un ennemi. |
 | Carte encadrée | `GameSession::framed_card` (UI) | La carte choisie dans une fenêtre de choix, pas encore prise : « Valider » la prend. |
 
