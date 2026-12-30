@@ -2,9 +2,9 @@
 //! dés mis sur une couleur (partie B), Concentration renforcée (partie C).
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard, DieSetting, Event,
-    GameConfig, GameState, Hero, Hex, ManaColor, ManaPayment, PlayerId, Scenario, TileId,
-    TilePosition, apply, decide, legal_actions, view,
+    Action, AdvancedAction, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard,
+    DieSetting, Event, GameConfig, GameState, Hero, Hex, ManaColor, ManaPayment, PlayerId,
+    Scenario, TileId, TilePosition, apply, decide, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -806,6 +806,29 @@ fn panel_shows_set_die() {
     assert_eq!(
         source.taken[0].tooltip,
         "Dé de mana <green>vert</green> : mis sur <green>vert</green> ce tour, rendu sans être relancé."
+    );
+}
+
+// Issue #476 : en mode Concentration, l'étoile et sa ligne sont celles de l'option renforcée.
+#[test]
+fn concentration_mode_stars_the_strong_option() {
+    let catalog = french();
+    let concentration = card(Concentration, 1);
+    let diplomacy = CardId::new(DeedCard::Advanced(AdvancedAction::Diplomacy), 1);
+    let state = state_with(
+        &[concentration, card(Threaten, 1), diplomacy],
+        &[basic(Green), GOLD, BLACK],
+    );
+    let mode = ScreenMode::Boosting(boost_start(concentration));
+    let screen = screen_in(&state, &mode, &catalog);
+    let threaten = hand_card(&screen, "Menace");
+    assert_eq!(threaten.strong_effects[0].mark.as_deref(), Some("★"));
+    assert_eq!(
+        boost_tooltips(hand_card(&screen, "Diplomatie")),
+        [
+            "Renforcer avec Concentration : Influence 6\n★ [[influence]]Influence en Parade de glace",
+            "Renforcer avec Concentration : Influence 6\n★ [[influence]]Influence en Parade de feu"
+        ]
     );
 }
 

@@ -424,6 +424,11 @@ fn star_marks_an_effect_the_tooltip_completes() {
         };
         assert_eq!(buttons[0].mark.as_deref(), Some("★"), "{starred:?}");
     }
+    // La Blessure ne vient qu'avec l'effet renforcé du sort.
+    for plain in [Spell::Fireball, Spell::Snowstorm] {
+        let held = held_alone(spell(plain), &catalog);
+        assert_eq!(held.basic_effects[0].mark, None, "{plain:?}");
+    }
 }
 
 // Un effet qui dure, une carte à défausser ou à reprendre : une ligne « ★ » le dit.
@@ -466,11 +471,21 @@ fn star_line_tells_what_the_effect_text_leaves_out() {
         )
     );
     // Le cristal d'Euphorie cristalline, de base (payé) comme renforcé.
-    for (mark, told) in marks(card(CrystalJoy, 1), &catalog) {
+    let joy = marks(card(CrystalJoy, 1), &catalog);
+    assert_eq!(joy.len(), 8);
+    for (index, (mark, told)) in joy.iter().enumerate() {
         assert_eq!(mark.as_deref(), Some("★"));
+        // Seul l'effet renforcé laisse défausser une Blessure (spec 025).
+        let wound = if index < 4 {
+            "sauf une Blessure"
+        } else {
+            "Blessure comprise"
+        };
         assert_eq!(
             told[1],
-            "★ fin du tour : défausser une autre carte pour la reprendre en main"
+            format!(
+                "★ fin du tour : défausser une autre carte, {wound}, pour la reprendre en main"
+            )
         );
     }
 }

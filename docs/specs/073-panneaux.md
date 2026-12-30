@@ -410,7 +410,8 @@ Nouveaux :
 | `play.star` | « ★ » | « ★ » | issue #476 |
 | `play.star_line` | « ★ {effect} » | « ★ {effect} » | issue #476 |
 | `play.star_discard` | « défausser une autre carte de la main » | « discard another card from your hand » | issue #476 |
-| `play.star_reclaim` | « fin du tour : défausser une autre carte pour la reprendre en main » | « end of turn: discard another card to take this one back » | issue #476 |
+| `play.star_reclaim` | « fin du tour : défausser une autre carte, sauf une Blessure, pour la reprendre en main » | « end of turn: discard another card, except a Wound, to take this one back » | issue #476, effet de base |
+| `play.star_reclaim_strong` | « fin du tour : défausser une autre carte, Blessure comprise, pour la reprendre en main » | « end of turn: discard another card, Wounds included, to take this one back » | issue #476, effet renforcé |
 | `offers.disabled.combat` | « Impossible pendant un combat » | « Not during a combat » | C34 |
 | `discard.title` | « Défausse » | « Discard pile » | titre de la fenêtre |
 | `turn_fact.explored` | « Tuile révélée » | « Tile revealed » | |

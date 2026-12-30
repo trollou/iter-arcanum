@@ -135,7 +135,12 @@ pub(super) fn starred(
             .map(|&kind| super::play_area::modifier_text(kind, catalog)),
     );
     if definition.reclaim {
-        lines.push(catalog.text("play.star_reclaim"));
+        // Spec 025 : seul l'effet renforcé laisse défausser une Blessure.
+        lines.push(catalog.text(if strong {
+            "play.star_reclaim_strong"
+        } else {
+            "play.star_reclaim"
+        }));
     }
     if lines.is_empty() && !effects.option(option).is_some_and(says_more) {
         return button;
