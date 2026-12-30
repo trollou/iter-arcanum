@@ -394,7 +394,6 @@ fn panel_shows_taken_die() {
         dice.iter().map(|die| die.name.clone()).collect::<Vec<_>>()
     };
     assert_eq!(names(&source.dice), ["<gold>or</gold>"]);
-    assert_eq!(source.taken_title.as_deref(), Some("pris :"));
     assert_eq!(names(&source.taken), ["<green>vert</green>"]);
     assert_eq!(
         source.taken[0].tooltip,

@@ -1241,8 +1241,7 @@
       "depleted": "Dé de mana {color} : épuisé, inutilisable {time_of_day_lower}.",
       "taken": "Dé de mana {color} : pris ce tour, relancé à la fin du tour.",
       "set": "Dé de mana {color} : mis sur {color} ce tour, rendu sans être relancé."
-    },
-    "taken": "pris :"
+    }
   },
   "inventory": {
     "crystals": {

@@ -800,7 +800,6 @@ fn panel_shows_set_die() {
         },
     );
     let source = screen_of(&state, &catalog).source;
-    assert_eq!(source.taken_title.as_deref(), Some("pris :"));
     assert_eq!(source.taken.len(), 1);
     assert_eq!(source.taken[0].color, basic(Green));
     assert_eq!(

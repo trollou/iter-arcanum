@@ -936,8 +936,6 @@ pub struct SourceLine {
     pub depleted_title: Option<String>,
     /// Dés épuisés, à part (MKUE p. 5, 3.c).
     pub depleted: Vec<SourceDie>,
-    /// « pris : », présent si un dé a été pris ce tour (spec 022).
-    pub taken_title: Option<String>,
     /// Dés pris ce tour, relancés à la fin du tour.
     pub taken: Vec<SourceDie>,
     /// « Garder ce dé tel quel » : le dé pris avec l'avantage d'Embrasure de la Source, pas

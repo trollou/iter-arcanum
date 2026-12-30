@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
 
-use super::SWATCH_STROKE;
+use super::{CHOICE_STROKE, SWATCH_STROKE};
 use crate::{Command, DiscardToggle, ReclaimMenu, SourceDie, SourceLine, StrongButton, hover_text};
 use arcanum_core::{BasicColor, ManaColor};
 use arcanum_i18n::Catalog;
@@ -32,11 +32,8 @@ pub(super) fn source_line(
         // Spec 058, C6 : plus de dé ce tour, les dés grisés comme épuisés.
         clicked = source_die(ui, die, die.forbidden, catalog).or(clicked);
     }
-    if let Some(title) = &source.taken_title {
-        ui.weak(title);
-        for die in &source.taken {
-            taken_die(ui, die, catalog);
-        }
+    for die in &source.taken {
+        taken_die(ui, die, catalog);
     }
     // Spec 058, C39 : le dé d'Embrasure de la Source, gardé tel quel à la fin du tour.
     if let Some(keep) = &source.keep
@@ -63,9 +60,9 @@ pub(super) fn source_width(ui: &egui::Ui, source: &SourceLine, catalog: &Catalog
         .chain(&source.taken)
         .chain(&source.depleted)
         .map(|die| die_width(ui, die, catalog) + spacing);
-    let titles = [&source.taken_title, &source.depleted_title]
-        .into_iter()
-        .flatten()
+    let titles = source
+        .depleted_title
+        .iter()
         .map(|title| text_width(ui, title, egui::TextStyle::Body) + spacing);
     let keep = source.keep.as_ref().map_or(0.0, |keep| {
         text_width(ui, &keep.label, egui::TextStyle::Button)
@@ -149,7 +146,7 @@ fn source_die(
 }
 
 /// L'icône d'un dé de mana, pâlie s'il est épuisé (spec #473) ; sans fichier, un carré arrondi.
-fn die_face(ui: &mut egui::Ui, color: ManaColor, depleted: bool) {
+fn die_face(ui: &mut egui::Ui, color: ManaColor, depleted: bool) -> egui::Rect {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(DIE_SIZE), Sense::hover());
     match super::icons::CardIcons::read(ui.ctx()).get(crate::die_image(color)) {
         Some(texture) => {
@@ -165,14 +162,25 @@ fn die_face(ui: &mut egui::Ui, color: ManaColor, depleted: bool) {
                 .rect(square, 3.0, fill, stroke, egui::StrokeKind::Inside);
         }
     }
+    rect
 }
 
-/// Un dé pris ce tour : la même icône, après « pris : » (spec 022 ; spec #473).
+/// Un dé pris ce tour : la même icône pâlie et cochée, son nom barré (spec 022 ; spec #473, D6).
 fn taken_die(ui: &mut egui::Ui, die: &SourceDie, catalog: &Catalog) {
     ui.horizontal(|ui| {
         ui.spacing_mut().item_spacing.x = 3.0;
-        die_face(ui, die.color, false);
-        ui.label(crate::plain_text(&die.name, catalog));
+        let rect = die_face(ui, die.color, true);
+        // Une coche tracée, pas un caractère : les polices d'egui ne l'ont pas toutes.
+        let at = |x: f32, y: f32| rect.min + rect.size() * Vec2::new(x, y);
+        for stroke in [
+            Stroke::new(4.0, Color32::from_black_alpha(200)),
+            Stroke::new(2.0, CHOICE_STROKE),
+        ] {
+            ui.painter()
+                .line(vec![at(0.2, 0.5), at(0.42, 0.75), at(0.9, 0.1)], stroke);
+        }
+        let name = egui::RichText::new(crate::plain_text(&die.name, catalog));
+        ui.label(name.weak().strikethrough());
     })
     .response
     .on_hover_text(rich_text(ui.style(), &die.tooltip, catalog));
