@@ -419,14 +419,17 @@ fn save_without_tutorial_has_no_field() {
     let path = save(dir.path(), "partie", &saved(&runner)).expect("sauvegarde écrite");
     let text = fs::read_to_string(&path).expect("lue");
     assert!(!text.contains("tutorial"), "{text}");
-    assert_eq!(load(&path).expect("lue").tutorial, None);
+    assert_eq!(load(&path).expect("lue").tutorial_step, None);
 
     let game = SaveGame {
-        tutorial: Some(12),
+        tutorial_step: Some("s2_1".to_string()),
         ..saved(&runner)
     };
     let path = save(dir.path(), "tutoriel", &game).expect("sauvegarde écrite");
-    assert_eq!(load(&path).expect("lue").tutorial, Some(12));
+    assert_eq!(
+        load(&path).expect("lue").tutorial_step.as_deref(),
+        Some("s2_1")
+    );
 }
 
 // Spec #157 C13 : hors explications, la sauvegarde n'a pas le champ ; sans le champ, pas

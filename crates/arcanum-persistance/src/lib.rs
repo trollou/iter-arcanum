@@ -55,6 +55,10 @@ pub struct SaveGame {
     /// format des événements ne change pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tutorial: Option<usize>,
+    /// Spec #472 : l'étape du tutoriel par son identifiant. `tutorial`, sa place dans le script
+    /// d'avant, n'est plus écrit : il dit seulement qu'une vieille partie était un tutoriel.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tutorial_step: Option<String>,
     /// Spec #157 : les explications du tutoriel déjà comprises, absentes hors explications. Hors
     /// du journal : le format des événements ne change pas.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -146,6 +150,7 @@ impl SaveGame {
             game_id: None,
             played_seconds: 0,
             tutorial: None,
+            tutorial_step: None,
             explained: None,
         })
     }

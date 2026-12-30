@@ -41,6 +41,7 @@ fn sample() -> SaveGame {
         game_id: Some(GameId("0f3a9c".to_string())),
         played_seconds: 60,
         tutorial: Some(4),
+        tutorial_step: Some("s1_5".to_string()),
         explained: Some(vec!["night".to_string()]),
     }
 }

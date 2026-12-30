@@ -44,12 +44,15 @@ pub enum StepKind {
 pub struct TutorialStep {
     pub id: &'static str,
     pub kind: StepKind,
+    /// Les bulles des fenêtres de choix que l'action ouvre, dans l'ordre (`s2_15_ok`).
+    pub windows: &'static [&'static str],
 }
 
 const fn next(id: &'static str) -> TutorialStep {
     TutorialStep {
         id,
         kind: StepKind::Next,
+        windows: &[],
     }
 }
 
@@ -61,6 +64,7 @@ const fn act(
     TutorialStep {
         id,
         kind: StepKind::Action { accepts, done },
+        windows: &[],
     }
 }
 
@@ -376,6 +380,7 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
     TutorialStep {
         id: "e1",
         kind: StepKind::Finish,
+        windows: &[],
     },
 ];
 
@@ -395,6 +400,36 @@ pub enum TutorialTarget {
     Unit(Unit),
     /// La barre des phases du combat.
     CombatPhases,
+    /// Une phase du combat dans cette barre, de 0 à 3 (spec #472).
+    Phase(usize),
+    /// Les encadrés des ennemis du combat.
+    Enemies,
+    /// Le bouton « Menu ».
+    Menu,
+    /// Le nom du scénario, dans la barre de menu.
+    Scenario,
+    /// La manche et le tour, dans la barre de menu.
+    Round,
+    /// Les tuiles restantes, dans la barre de menu.
+    Tiles,
+    /// L'encart du héros.
+    HeroCard,
+    /// Le niveau et la barre de gloire du héros.
+    FameBar,
+    /// Les points de mouvement du héros.
+    Move,
+    /// Les points d'influence du héros.
+    Influence,
+    Reputation,
+    /// Le deck du héros.
+    Deck,
+    /// Les cristaux et les jetons de mana du héros.
+    Crystals,
+    /// L'encart du joueur fantôme.
+    DummyCard,
+    DummyTactic,
+    /// Le deck et la défausse du joueur fantôme.
+    DummyPiles,
     /// Les compétences de la fenêtre du niveau pair.
     LevelSkills,
     /// L'offre d'actions avancées de la même fenêtre.
@@ -479,4 +514,12 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
         // 1.6, 1.9 et les boutons du combat : la seule action acceptée.
         _ => vec![accepted],
     }
+}
+
+/// Un mot d'une bulle : ce qui ne se coupe pas en fin de ligne, chaque morceau avec son gras.
+pub type BubbleWord = Vec<(crate::ValuePiece, bool)>;
+
+/// Les mots d'une ligne de bulle.
+pub fn bubble_words(_line: &str, _catalog: &arcanum_i18n::Catalog) -> Vec<BubbleWord> {
+    Vec::new()
 }

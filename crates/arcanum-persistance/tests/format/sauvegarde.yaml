@@ -1117,6 +1117,7 @@ SaveGame:
   game_id: Option<str>
   played_seconds: u64
   tutorial: Option<u64>
+  tutorial_step: Option<str>
   explained: Option<Vec<str>>
 SaveSummary:
   saved_at: str

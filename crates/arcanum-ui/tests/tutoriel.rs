@@ -2,14 +2,14 @@
 //! filtre des actions légales, avancée des étapes, sortie et sauvegarde.
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DummyRule, Enemy, GameConfig,
-    Hero, Hex, ManaColor, ManaPayment, Offer, ScenarioId, Unit,
+    Action, BasicAction, BasicColor, CardId, CardPlay, DeedCard, DummyHeroChoice, DummyRule, Enemy,
+    GameConfig, Hero, Hex, ManaColor, ManaPayment, Offer, ScenarioId, Unit,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     ClientSession, Command, GameSession, MenuItem, NewGameScreen, NewGameSheet, NewGameStep,
-    Shortcut, StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialTarget, repository_assets_dir,
-    tutorial_config,
+    Shortcut, StepKind, TUTORIAL_SCRIPT, TutorialBubble, TutorialStep, TutorialTarget, ValuePiece,
+    bubble_words, repository_assets_dir, tutorial_config,
 };
 
 mod support;
@@ -42,10 +42,10 @@ fn start(client: &mut ClientSession) {
 
 // ── Nouvelle partie ─────────────────────────────────────────────────────────────────────────
 
-/// C3 : case cochée, la partie est Première reconnaissance, Tovak, graine 4, sans fantôme, quels
+/// C3 : case cochée, la partie est Première reconnaissance, Tovak, graine 4, fantôme Norowas, quels
 /// que soient le héros, la graine et la case du fantôme du formulaire.
 #[test]
-fn tutorial_imposes_hero_seed_and_no_dummy() {
+fn tutorial_imposes_hero_seed_and_dummy() {
     let mut client = launch();
     client.command(Command::ChooseHero(Hero::Goldyx));
     client.set_seed_text("123");
@@ -54,11 +54,8 @@ fn tutorial_imposes_hero_seed_and_no_dummy() {
     assert_eq!(config.heroes, vec![Hero::Tovak]);
     assert_eq!(config.seed, 4);
     assert_eq!(config.scenario.id(), ScenarioId::FirstReconnaissance);
-    assert_eq!(
-        config.scenario.dummy(),
-        DummyRule::None,
-        "sans joueur fantôme"
-    );
+    assert_eq!(config.scenario.dummy(), DummyRule::Standard);
+    assert_eq!(config.dummy_hero, DummyHeroChoice::Hero(Hero::Norowas));
     assert_eq!(game(&client).tutorial_step(), Some(0));
 }
 
@@ -322,28 +319,26 @@ fn step_advances_when_its_condition_holds() {
     assert_eq!(step_id(&session), Some("s1_4"));
 }
 
-/// C13 : en 3.4, Marche, Célérité et Instinct dans n'importe quel ordre, le déplacement une fois
+/// Spec #472 : en 3.4, une carte par bulle (Marche, Célérité, Instinct), le déplacement une fois
 /// les trois jouées.
 #[test]
-fn continue_step_accepts_any_order() {
+fn each_card_has_its_own_step() {
     let mut session = tutorial_session();
-    follow_to(&mut session, "s3_4");
-    let moves = |session: &GameSession| {
+    for (step, wanted) in [("s3_4", March), ("s3_4s", Swiftness), ("s3_4i", Instinct)] {
+        follow_to(&mut session, step);
+        let legal = session.legal_actions();
+        assert!(
+            legal.iter().all(|action| is_card(action, wanted)),
+            "{step} : {legal:?}"
+        );
+    }
+    follow_to(&mut session, "s3_4b");
+    assert!(
         session
             .legal_actions()
             .iter()
-            .any(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
-    };
-    let legal = session.legal_actions();
-    for card in [March, Swiftness, Instinct] {
-        assert!(legal.iter().any(|action| is_card(action, card)), "{card:?}");
-    }
-    assert!(!moves(&session));
-    play(&mut session, |action| is_card(action, Instinct));
-    play(&mut session, |action| is_card(action, Swiftness));
-    assert!(!moves(&session));
-    play(&mut session, |action| is_card(action, March));
-    assert!(moves(&session));
+            .all(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
+    );
     follow_to(&mut session, "s3_5");
     assert_eq!(session.view().figure, Some(hex(4, -4)));
 }
@@ -430,7 +425,7 @@ fn tutorial_keeps_read_only_commands() {
 
 // ── Fin et sortie ───────────────────────────────────────────────────────────────────────────
 
-/// C18 : « Terminer le tutoriel » sur E1 rend la partie libre, retour en arrière compris.
+/// C18 : « Compris » sur E1 rend la partie libre, retour en arrière compris.
 #[test]
 fn finishing_the_tutorial_frees_the_game() {
     let catalog = french();
@@ -452,7 +447,7 @@ fn finishing_the_tutorial_frees_the_game() {
     assert!(session.controls(&catalog).undo.enabled);
 }
 
-/// Spec #157, C1 : « Terminer le tutoriel » active les explications, aucune encore comprise.
+/// Spec #157, C1 : « Compris » sur E1 active les explications, aucune encore comprise.
 #[test]
 fn finishing_the_tutorial_starts_explanations() {
     let mut session = tutorial_session();
@@ -472,8 +467,8 @@ fn quitting_the_tutorial_skips_explanations() {
     assert_eq!(session.explanation(), None);
 }
 
-/// Spec #157, C2 : après « Terminer le tutoriel », au début du tour 4, le deck est vide :
-/// `round_end`, ciblant le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
+/// Spec #157, C2 : après « Compris » sur E1, au début du tour 4, le deck est vide :
+/// `round_end`, ciblant le deck puis le bouton d'annonce, puis `site_glade` (clairière voisine de la mine) ;
 /// la fin de manche annoncée, `new_round` et `night` (MKUE p. 6, 3.a ; p. 4, 2.b à 2.g).
 #[test]
 fn round_end_follows_the_tutorial() {
@@ -485,7 +480,10 @@ fn round_end_follows_the_tutorial() {
     assert_eq!(session.explanation(), Some("round_end"));
     assert_eq!(
         bubble(&session).targets,
-        [TutorialTarget::Button(Command::OpenAnnounce)]
+        [
+            TutorialTarget::Deck,
+            TutorialTarget::Button(Command::OpenAnnounce)
+        ]
     );
     session.command(Command::TutorialNext);
     // La mine (4, −4) est voisine de la clairière magique (4, −3).
@@ -512,12 +510,13 @@ fn quitting_the_tutorial_keeps_the_game() {
     assert!(legal.iter().any(|a| is_card(a, Threaten)), "{legal:?}");
 }
 
-/// Le script compte 32 étapes (spec #277, C24 : 2.5 et 2.11 fondues), de B1 à E1 (spec #156, Le script).
+/// Spec #472 : le script compte 62 étapes, de B1 à E1.
 #[test]
-fn script_has_thirty_two_steps() {
-    assert_eq!(TUTORIAL_SCRIPT.len(), 32);
-    assert_eq!(TUTORIAL_SCRIPT[0].id, "b1");
-    assert_eq!(TUTORIAL_SCRIPT[31].id, "e1");
+fn script_goes_from_welcome_to_the_end() {
+    assert_eq!(TUTORIAL_SCRIPT.len(), 62);
+    let id = |step: Option<&TutorialStep>| step.map(|step| step.id);
+    assert_eq!(id(TUTORIAL_SCRIPT.first()), Some("b1"));
+    assert_eq!(id(TUTORIAL_SCRIPT.last()), Some("e1"));
 }
 
 // ── Sauvegarde ──────────────────────────────────────────────────────────────────────────────
@@ -535,6 +534,9 @@ fn tutorial_step_survives_save_and_load() {
         .map(|entry| entry.expect("entrée").path())
         .find(|path| !path.ends_with("auto.json"))
         .expect("sauvegarde écrite");
+    let written = arcanum_persistance::load(&manual).expect("sauvegarde lue");
+    assert_eq!(written.tutorial_step.as_deref(), Some("s1_5"));
+    assert_eq!(written.tutorial, None, "l'ancien champ n'est plus écrit");
     let reloaded = GameSession::from_save(&manual).expect("sauvegarde lue");
     assert_eq!(step_id(&reloaded), Some("s1_5"));
     let legal = reloaded.legal_actions();
@@ -543,9 +545,9 @@ fn tutorial_step_survives_save_and_load() {
         "{legal:?}"
     );
 
-    follow_to(&mut session, "s2_1");
+    follow_to(&mut session, "d3");
     let auto = GameSession::from_save(&dir.path().join("auto.json")).expect("auto lue");
-    assert_eq!(step_id(&auto), Some("s2_1"));
+    assert_eq!(step_id(&auto), Some("d3"));
     assert_eq!(auto.view().turn, 2);
 }
 
@@ -577,6 +579,33 @@ fn loading_a_save_takes_its_tutorial_step() {
     session.command(Command::OpenLoad);
     session.command(Command::Load(manual(normal.path())));
     assert_eq!(session.tutorial_step(), None);
+    assert_eq!(session.explanations(), None, "jamais un tutoriel");
+}
+
+/// Spec #472 : une sauvegarde de la v0.6.0 faite pendant le tutoriel n'a que la place de l'étape
+/// dans l'ancien script : la partie continue librement, avec les explications.
+#[test]
+fn old_tutorial_save_resumes_as_an_explained_free_game() {
+    let old = repository_assets_dir()
+        .join("../crates/arcanum-persistance/tests/temoins/v0.6.0/tutoriel-tour-3.json");
+    let session = GameSession::from_save(&old).expect("témoin lu");
+    assert_eq!(session.tutorial_step(), None);
+    assert!(session.explanations().is_some());
+    assert_eq!(session.view().turn, 3);
+}
+
+/// Spec #472, C20 : une étape inconnue (d'une autre version) continue de même en partie libre.
+#[test]
+fn unknown_tutorial_step_resumes_as_an_explained_free_game() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
+    follow_to(&mut session, "d3");
+    let mut save = arcanum_persistance::load(&dir.path().join("auto.json")).expect("auto lue");
+    save.tutorial_step = Some("inconnue".to_string());
+    let path = arcanum_persistance::save(dir.path(), "autre", &save).expect("sauvegarde écrite");
+    let session = GameSession::from_save(&path).expect("sauvegarde lue");
+    assert_eq!(session.tutorial_step(), None);
+    assert_eq!(session.explanations(), Some(&[][..]));
 }
 
 // ── Écran de nouvelle partie ────────────────────────────────────────────────────────────────
@@ -601,7 +630,8 @@ fn tutorial_checked_by_default() {
     );
 }
 
-/// C4 : case cochée, Tovak choisi et les autres héros grisés, la graine et le fantôme figés.
+/// C4 : case cochée, Tovak choisi et les autres héros grisés, la graine figée. Spec #472, C2 : le
+/// fantôme coché et figé, Norowas choisi, même si le formulaire en demandait un autre.
 #[test]
 fn tutorial_locks_other_choices() {
     let mut client = launch();
@@ -629,14 +659,26 @@ fn tutorial_locks_other_choices() {
         Some("Imposé par le tutoriel.")
     );
 
+    client.command(Command::ToggleDummy);
+    client.command(Command::ChooseDummyHero(DummyHeroChoice::Hero(
+        Hero::Arythea,
+    )));
     client.command(Command::ChooseStep(NewGameStep::Options));
     let screen = form_screen(&client);
     let NewGameSheet::Options(options) = screen.sheet else {
         panic!("étape Options");
     };
     let dummy = options.dummy.expect("case du fantôme");
-    assert!(!dummy.checked, "sans joueur fantôme");
+    assert!(dummy.checked, "avec joueur fantôme");
     assert!(!dummy.hero_enabled);
+    let selected: Vec<DummyHeroChoice> = dummy
+        .heroes
+        .iter()
+        .filter(|item| item.selected)
+        .map(|item| item.choice)
+        .collect();
+    assert_eq!(selected, [DummyHeroChoice::Hero(Hero::Norowas)]);
+    assert_eq!(dummy.hero_selected, "Norowas");
     assert_eq!(dummy.locked.as_deref(), Some("Imposé par le tutoriel."));
 }
 
@@ -698,7 +740,7 @@ fn stamina(copy: u16) -> CardId {
 #[test]
 fn welcome_bubble_has_next_and_quit() {
     let bubble = bubble(&tutorial_session());
-    assert_eq!(bubble.progress, "Tutoriel : 1/32");
+    assert_eq!(bubble.progress, "Tutoriel : 1/67");
     assert!(
         bubble.text.starts_with("Vous êtes un Mage Knight"),
         "{}",
@@ -713,16 +755,16 @@ fn welcome_bubble_has_next_and_quit() {
     assert_eq!(bubble.targets, []);
 }
 
-/// C18 : la dernière bulle a « Terminer le tutoriel ».
+/// Spec #472, C14 : la dernière bulle a « Compris ».
 #[test]
 fn last_bubble_finishes_the_tutorial() {
     let mut session = tutorial_session();
     follow_to(&mut session, "e1");
     let bubble = bubble(&session);
-    assert_eq!(bubble.progress, "Tutoriel : 32/32");
+    assert_eq!(bubble.progress, "Tutoriel : 67/67");
     assert_eq!(
         bubble.next.map(|next| next.label).as_deref(),
-        Some("Terminer le tutoriel")
+        Some("Compris")
     );
     assert_eq!(bubble.targets, []);
 }
@@ -735,7 +777,14 @@ fn mana_step_target_follows_the_window() {
     follow_to(&mut session, "s1_3");
     let first = bubble(&session);
     assert_eq!(first.next, None);
-    assert_eq!(first.targets, [TutorialTarget::Card(stamina(2))]);
+    // Le bouton d'effet, pointé, puis la carte, surlignée.
+    assert_eq!(
+        first.targets,
+        [
+            TutorialTarget::Button(Command::Play(0)),
+            TutorialTarget::Card(stamina(2))
+        ]
+    );
     session.command(Command::ChooseMana {
         card: stamina(2),
         option: 0,
@@ -752,7 +801,14 @@ fn mana_step_target_follows_the_window() {
 fn move_step_target_goes_from_card_to_village() {
     let mut session = tutorial_session();
     follow_to(&mut session, "s1_5");
-    assert_eq!(bubble(&session).targets, [TutorialTarget::Card(stamina(1))]);
+    assert_eq!(
+        bubble(&session).targets,
+        [
+            TutorialTarget::Button(Command::Play(0)),
+            TutorialTarget::Card(stamina(1)),
+            TutorialTarget::Move
+        ]
+    );
     play(&mut session, |action| is_card(action, Stamina));
     assert_eq!(bubble(&session).targets, [TutorialTarget::Hex(hex(2, -3))]);
 }
@@ -834,13 +890,15 @@ fn every_step_but_welcome_and_end_has_a_target() {
 fn every_step_has_a_text_in_both_languages() {
     for catalog in [french(), english()] {
         for step in &TUTORIAL_SCRIPT {
-            let key = format!("tutorial.step.{}", step.id);
-            assert!(catalog.keys().contains(&key), "{key}");
+            for id in std::iter::once(&step.id).chain(step.windows) {
+                let key = format!("tutorial.step.{id}");
+                assert!(catalog.keys().contains(&key), "{key}");
+            }
         }
     }
 }
 
-/// Raccourcis : Entrée vaut « Suivant », puis « Terminer le tutoriel ».
+/// Raccourcis : Entrée vaut « Suivant », puis « Compris ».
 #[test]
 fn enter_follows_the_bubble() {
     let mut session = tutorial_session();
@@ -874,9 +932,220 @@ fn menu_quits_the_tutorial() {
     assert_eq!(session.tutorial_bubble(&catalog), None);
 }
 
+// ── Bulles des fenêtres, texte des bulles, joueur fantôme (spec #472) ───────────────────────
+
+/// La bulle affichée est celle du texte `tutorial.step.<id>`.
+#[track_caller]
+fn shows(session: &GameSession, id: &str) {
+    let text = french().text(&format!("tutorial.step.{id}"));
+    assert_eq!(bubble(session).text, text, "bulle {id} attendue");
+}
+
+/// Spec #472, C7 : Lève-tôt encadrée, la bulle change et pointe « Valider », sans changer d'étape.
+#[test]
+fn tactic_bubble_follows_the_frame() {
+    use arcanum_core::Tactic::EarlyBird;
+    let mut session = tutorial_session();
+    follow_to(&mut session, "t1");
+    shows(&session, "t1");
+    assert_eq!(bubble(&session).progress, "Tutoriel : 2/67");
+    assert_eq!(
+        bubble(&session).targets,
+        [TutorialTarget::Button(Command::SelectTactic(EarlyBird))]
+    );
+    session.command(Command::SelectTactic(EarlyBird));
+    assert_eq!(step_id(&session), Some("t1"));
+    shows(&session, "t1_ok");
+    assert_eq!(bubble(&session).progress, "Tutoriel : 3/67");
+    let take = session
+        .screen(&french())
+        .tactic_choice
+        .and_then(|window| window.take)
+        .and_then(|take| take.command)
+        .expect("« Valider » actif");
+    assert_eq!(bubble(&session).targets, [TutorialTarget::Button(take)]);
+}
+
+/// Spec #472, C8 : la bulle de fin du tour 2 suit sa fenêtre, ouverte puis refermée ; au tour 1, la
+/// main vide, le tour finit en un clic.
+#[test]
+fn end_turn_bubble_follows_the_window() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s1_10");
+    assert_eq!(session.view().hand, []);
+    session.command(Command::OpenEndTurn);
+    session.run_frame();
+    assert_eq!(step_id(&session), Some("d3"));
+
+    follow_to(&mut session, "s2_15");
+    shows(&session, "s2_15");
+    session.command(Command::OpenEndTurn);
+    shows(&session, "s2_15_ok");
+    session.command(Command::CancelChoice);
+    shows(&session, "s2_15");
+}
+
+/// Spec #472, C9 : au niveau 2, la bulle suit la compétence puis la carte encadrées.
+#[test]
+fn level_bubble_follows_the_choice() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "s2_16");
+    shows(&session, "s2_16");
+    let skill = session
+        .legal_actions()
+        .iter()
+        .find_map(|action| match action {
+            Action::ChooseSkill { skill } => Some(*skill),
+            _ => None,
+        })
+        .expect("une compétence offerte");
+    session.command(Command::SelectSkill(skill));
+    shows(&session, "s2_16_card");
+    let card = session
+        .screen(&french())
+        .level_choice
+        .expect("la fenêtre du niveau pair")
+        .advanced_actions
+        .iter()
+        .find_map(|shown| shown.select)
+        .expect("une carte à encadrer");
+    session.command(card);
+    shows(&session, "s2_16_ok");
+}
+
+/// Spec #472, C12 : chaque bulle d'action, et elles seules, finit par une ligne en gras.
+#[test]
+fn action_bubbles_end_with_a_bold_line() {
+    for catalog in [french(), english()] {
+        for step in &TUTORIAL_SCRIPT {
+            let action = matches!(step.kind, StepKind::Action { .. });
+            for id in std::iter::once(&step.id).chain(step.windows) {
+                let text = catalog.text(&format!("tutorial.step.{id}"));
+                let last = text.lines().last().unwrap_or_default();
+                let bold = last.len() > 4 && last.starts_with("**") && last.ends_with("**");
+                assert_eq!(bold, action, "{id} : {text}");
+                let marks = text.matches("**").count();
+                assert_eq!(marks, if action { 2 } else { 0 }, "{id} : {text}");
+            }
+        }
+    }
+}
+
+/// Spec #472, Libellés : dans les bulles, une valeur et son icône, un guillemet et son texte, un
+/// signe double et le mot d'avant sont liés par une espace insécable.
+#[test]
+fn bubble_texts_keep_values_and_quotes_together() {
+    for catalog in [french(), english()] {
+        for key in catalog.keys() {
+            if !key.starts_with("tutorial.step.") && !key.starts_with("tutorial.explain.") {
+                continue;
+            }
+            let text = catalog.text(&key);
+            for (at, _) in text.match_indices(' ') {
+                let (before, after) = (&text[..at], &text[at + 1..]);
+                let value =
+                    before.ends_with(|c: char| c.is_ascii_digit()) && after.starts_with("[[");
+                let quote = before.ends_with('«') || after.starts_with('»');
+                let sign = after.starts_with([':', ';', '!', '?']);
+                assert!(!value && !quote && !sign, "{key} : « {before}␣{after} »");
+            }
+        }
+    }
+}
+
+/// Spec #472, Interface : une ligne de bulle se coupe aux espaces ordinaires seulement ; une icône
+/// ou un mot de couleur reste collé à ce qui le touche, et le gras traverse les icônes.
+#[test]
+fn bubble_line_breaks_only_at_plain_spaces() {
+    let words = bubble_words(
+        "Payez <blue>bleu</blue>, **jouez 2\u{a0}[[move]].**",
+        &french(),
+    );
+    let shown: Vec<Vec<(String, bool)>> = words
+        .iter()
+        .map(|word| {
+            word.iter()
+                .map(|(piece, bold)| {
+                    let text = match piece {
+                        ValuePiece::Text(text) => text.clone(),
+                        ValuePiece::Icon(value) => format!("{:?}", value.icon),
+                        ValuePiece::Colored { text, .. } => format!("<{text}>"),
+                    };
+                    (text, *bold)
+                })
+                .collect()
+        })
+        .collect();
+    let word = |pieces: &[(&str, bool)]| -> Vec<(String, bool)> {
+        pieces
+            .iter()
+            .map(|(text, bold)| (text.to_string(), *bold))
+            .collect()
+    };
+    assert_eq!(
+        shown,
+        [
+            word(&[("Payez", false)]),
+            word(&[("<bleu>", false), (",", false)]),
+            word(&[("jouez", true)]),
+            word(&[("2\u{a0}", true), ("Move", true), (".", true)]),
+        ]
+    );
+}
+
+/// Spec #472, C13 : ce que disent `d2` et `d3` du joueur fantôme est vrai (MKUE p. 15, Dummy
+/// Player).
+#[test]
+fn dummy_bubbles_tell_the_truth() {
+    let mut session = tutorial_session();
+    let dummy = |session: &GameSession| session.view().dummy.expect("joueur fantôme");
+    follow_to(&mut session, "d2");
+    assert_eq!(
+        dummy(&session).tactic,
+        Some(arcanum_core::Tactic::GreatStart)
+    );
+    assert_eq!(arcanum_core::Tactic::GreatStart.number(), 5);
+    follow_to(&mut session, "d3");
+    let dummy = dummy(&session);
+    assert_eq!(dummy.last_turn.len(), 5);
+    let third = dummy.last_turn[2].card().definition();
+    assert_eq!(third.map(|card| card.color), Some(BasicColor::White));
+    assert!(dummy.crystals.contains(&(BasicColor::White, 2)));
+}
+
+/// Spec #472, C17 : le deck du joueur fantôme vidé après `e1`, il annonce la fin de la manche :
+/// `dummy_round_end`, une seule fois (MKUE p. 15, Dummy Player).
+#[test]
+fn dummy_round_end_is_explained_once() {
+    let mut session = tutorial_session();
+    follow_to(&mut session, "e1");
+    session.command(Command::TutorialNext);
+    let mut shown = Vec::new();
+    while session.view().round == 1 {
+        while let Some(id) = session.explanation() {
+            let announced = session.view().dummy.expect("joueur fantôme").announced;
+            assert_eq!(
+                announced,
+                id == "dummy_round_end" || shown.contains(&"dummy_round_end")
+            );
+            if id == "dummy_round_end" {
+                assert_eq!(bubble(&session).targets, [TutorialTarget::DummyPiles]);
+            }
+            shown.push(id);
+            session.command(Command::TutorialNext);
+        }
+        play(&mut session, |action| {
+            matches!(action, Action::EndTurn { .. })
+        });
+    }
+    assert!(session.view().round > 1);
+    let count = shown.iter().filter(|id| **id == "dummy_round_end").count();
+    assert_eq!(count, 1, "{shown:?}");
+}
+
 // ── Parties préparées ───────────────────────────────────────────────────────────────────────
 
-/// Interface : `tutoriel-tour-2` (étape 2.1) et `tutoriel-tour-3` (étape 3.1), les sauvegardes
+/// Interface : `tutoriel-tour-2` (étape d3) et `tutoriel-tour-3` (étape map), les sauvegardes
 /// automatiques du début des tours 2 et 3, pour vérifier à l'œil sans rejouer le début. Régénérer
 /// avec `ARCANUM_REGENERER_DOCS=1 cargo test -p arcanum-ui --test tutoriel`.
 #[test]
@@ -887,10 +1156,7 @@ fn tutorial_prepared_games_start_their_turn() {
         .join("parties");
     let dir = tempfile::tempdir().expect("dossier temporaire");
     let mut session = tutorial_session().with_saves_dir(Some(dir.path().to_path_buf()));
-    for (name, step, turn) in [
-        ("tutoriel-tour-2", "s2_1", 2),
-        ("tutoriel-tour-3", "s3_1", 3),
-    ] {
+    for (name, step, turn) in [("tutoriel-tour-2", "d3", 2), ("tutoriel-tour-3", "map", 3)] {
         follow_to(&mut session, step);
         let auto = dir.path().join("auto.json");
         let path = parties.join(format!("{name}.json"));
