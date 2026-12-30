@@ -592,13 +592,17 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
     }
 }
 
-/// Les cases que le plateau amène à l'écran au début de l'étape.
+/// Les cases que le plateau amène à l'écran au début de l'étape : celles qu'elle vise, ou celle du
+/// bouton rond à cliquer, et leurs abords utiles (spec #472, L3).
 pub(crate) fn look_at(id: &str) -> Vec<Hex> {
     let around = |hex: Hex| std::iter::once(hex).chain(hex.neighbors()).collect();
     match id {
         "s1_4" => vec![PROWLERS, WOLF_RIDERS, VILLAGE],
         "s1_5b" => vec![PORTAL, VILLAGE],
+        "s1_6" => vec![VILLAGE],
+        "s2_2" => vec![VILLAGE, WOLF_RIDERS],
         "map" | "s3_2" | "s3_3" | "s3_3b" => around(NEW_TILE),
+        "s3_4b" | "mine" => vec![VILLAGE, MINE],
         _ => Vec::new(),
     }
 }
@@ -640,4 +644,28 @@ pub fn bubble_words(line: &str, catalog: &Catalog) -> Vec<BubbleWord> {
         word.retain(|(piece, _)| !matches!(piece, ValuePiece::Text(text) if text.is_empty()));
     }
     words
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Spec #472, L3 : une étape qui vise une case, ou un bouton posé sur une case, l'amène à
+    /// l'écran.
+    #[test]
+    fn every_step_on_the_board_shows_its_hexes() {
+        let mut session = crate::GameSession::new(tutorial_config());
+        session.run_frame();
+        let view = session.view();
+        for step in &TUTORIAL_SCRIPT {
+            let shown = look_at(step.id);
+            for target in targets(step.id, &view) {
+                if let TutorialTarget::Hex(hex) = target {
+                    assert!(shown.contains(&hex), "{} : {hex:?}", step.id);
+                }
+            }
+        }
+        assert!(look_at("s1_6").contains(&VILLAGE), "« Interagir »");
+        assert!(look_at("s2_2").contains(&WOLF_RIDERS), "« Défier »");
+    }
 }

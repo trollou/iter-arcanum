@@ -327,17 +327,33 @@ fn each_card_has_its_own_step() {
     for (step, wanted) in [("s3_4", March), ("s3_4s", Swiftness), ("s3_4i", Instinct)] {
         follow_to(&mut session, step);
         let legal = session.legal_actions();
+        // L'option 0 est le mouvement, la première d'Instinct.
         assert!(
-            legal.iter().all(|action| is_card(action, wanted)),
+            legal.iter().all(|action| {
+                is_card(action, wanted)
+                    && matches!(
+                        action,
+                        Action::PlayCard {
+                            play: CardPlay::Basic { option: 0, .. },
+                            ..
+                        }
+                    )
+            }),
             "{step} : {legal:?}"
         );
+        let before = session.view().move_points;
+        play_index(&mut session, 0);
+        assert_eq!(session.view().move_points, before + 2, "{step}");
     }
     follow_to(&mut session, "s3_4b");
-    assert!(
-        session
-            .legal_actions()
-            .iter()
-            .all(|action| matches!(action, Action::MoveHero { .. } | Action::FollowRoute { .. }))
+    let mut legal = session.legal_actions();
+    legal.sort_by_key(|action| matches!(action, Action::FollowRoute { .. }));
+    assert_eq!(
+        legal,
+        [
+            Action::MoveHero { to: hex(3, -4) },
+            Action::FollowRoute { to: hex(4, -4) }
+        ]
     );
     follow_to(&mut session, "s3_5");
     assert_eq!(session.view().figure, Some(hex(4, -4)));
@@ -888,6 +904,87 @@ fn every_step_but_welcome_and_end_has_a_target() {
         }
         follow(&mut session);
     }
+}
+
+/// Spec #472, « Le script », colonne « Pointe » : la cible de la flèche, puis ce qui est surligné,
+/// de chaque bulle sans action et des étapes d'action qui surlignent une carte ou une case.
+#[test]
+fn each_step_points_at_the_place_of_the_script() {
+    use TutorialTarget::{Hex as At, *};
+    let expected: &[(&str, &[TutorialTarget])] = &[
+        ("d1", &[DummyCard]),
+        ("d2", &[DummyTactic]),
+        ("s1_1", &[Hand]),
+        ("ui_hero", &[HeroCard]),
+        ("ui_menu", &[Menu]),
+        ("ui_scenario", &[Scenario]),
+        ("ui_round", &[Round]),
+        ("s1_2", &[TurnProgress]),
+        ("ui_tiles", &[Tiles]),
+        ("ui_source", &[Source]),
+        ("s1_4", &[At(hex(3, -3)), At(hex(1, -4))]),
+        ("inf", &[Influence]),
+        ("rep", &[Reputation]),
+        ("d3", &[DummyPiles]),
+        ("d4", &[DummyPiles]),
+        ("s2_1", &[Unit(arcanum_core::Unit::Peasants)]),
+        ("s2_3e", &[Enemies]),
+        ("s2_3", &[CombatPhases]),
+        ("s2_3a", &[Phase(0)]),
+        ("s2_3b", &[Phase(1)]),
+        ("s2_3c", &[Phase(2)]),
+        ("s2_3d", &[Phase(3)]),
+        ("lvl", &[FameBar]),
+        ("map", &[At(hex(4, -5))]),
+        ("s3_2", &[At(hex(4, -5))]),
+        ("s3_3", &[At(hex(5, -6))]),
+        ("s3_3b", &[At(hex(4, -4))]),
+        ("s3_4b", &[At(hex(4, -4))]),
+        ("mine", &[At(hex(4, -4))]),
+        ("mana", &[Crystals]),
+        ("cry", &[Crystals]),
+        ("off", &[Button(Command::OpenOffers)]),
+    ];
+    // Les étapes qui jouent une carte : son effet, puis elle, puis les points qu'elle donne.
+    let played: &[(&str, BasicAction, Option<TutorialTarget>)] = &[
+        ("s1_5", Stamina, Some(Move)),
+        ("s1_7", Threaten, Some(Influence)),
+        ("s1_8", Tranquility, Some(Influence)),
+        ("s1_8b", ManaDraw, Some(Influence)),
+        ("s2_4", Swiftness, None),
+        ("s2_6", ColdToughness, None),
+        ("s2_7", Rage, None),
+        ("s2_12", Rage, None),
+        ("s3_1", March, None),
+        ("s3_4", March, None),
+        ("s3_4s", Swiftness, None),
+        ("s3_4i", Instinct, None),
+    ];
+    let mut seen = 0;
+    let mut session = tutorial_session();
+    while let Some(step) = session.tutorial() {
+        let targets = bubble(&session).targets;
+        if let Some((_, wanted)) = expected.iter().find(|(id, _)| *id == step.id) {
+            assert_eq!(targets, *wanted, "{}", step.id);
+            seen += 1;
+        }
+        if let Some((_, wanted, points)) = played.iter().find(|(id, ..)| *id == step.id) {
+            let card = targets.get(1);
+            assert_eq!(targets[0], Button(Command::Play(0)), "{}", step.id);
+            assert!(
+                matches!(card, Some(Card(id)) if id.card() == DeedCard::Basic(*wanted)),
+                "{} : {card:?}",
+                step.id
+            );
+            assert_eq!(targets.get(2), points.as_ref(), "{}", step.id);
+            seen += 1;
+        }
+        if step.id == "e1" {
+            break;
+        }
+        follow(&mut session);
+    }
+    assert_eq!(seen, expected.len() + played.len());
 }
 
 /// Libellés : chaque étape a son texte en français et en anglais.

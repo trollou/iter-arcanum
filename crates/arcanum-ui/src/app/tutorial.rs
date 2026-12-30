@@ -74,6 +74,19 @@ pub(super) fn mark_command(ui: &egui::Ui, command: Option<Command>, rect: Rect) 
     }
 }
 
+/// La partie visible, dans la zone `board` du plateau, d'un élément qui y est dessiné.
+fn on_board(board: Rect, rect: Rect) -> Option<Rect> {
+    let visible = rect.intersect(board);
+    visible.is_positive().then_some(visible)
+}
+
+/// Relève un élément du plateau, s'il est dans sa zone (spec #472, L3).
+pub(super) fn mark_on_board(ui: &egui::Ui, board: Rect, target: TutorialTarget, rect: Rect) {
+    if let Some(visible) = on_board(board, rect) {
+        mark(ui, target, visible);
+    }
+}
+
 /// Le voile, le contour des cibles relevées et la bulle ; rend la commande cliquée.
 pub(super) fn paint(
     ctx: &egui::Context,
@@ -506,13 +519,26 @@ mod tests {
     /// va jusqu'à l'effet.
     #[test]
     fn bubble_stands_beside_the_card_and_points_at_its_effect() {
-        let card = Rect::from_min_size(pos2(400.0, 500.0), vec2(180.0, 260.0));
-        let effect = Rect::from_min_size(pos2(410.0, 700.0), vec2(160.0, 40.0));
+        let card = Rect::from_min_size(pos2(400.0, 300.0), vec2(180.0, 260.0));
+        // L'effet au bas de la carte : sans elle, la bulle irait juste dessous.
+        let effect = Rect::from_min_size(pos2(410.0, 515.0), vec2(160.0, 40.0));
         let (rect, tip) = place(SCREEN, BUBBLE, Some(effect), &[effect, card]);
-        assert!(!rect.intersects(card), "{rect:?}");
-        assert!(rect.left() > card.right() && rect.top() < card.bottom());
+        assert!(rect.left() > card.right(), "{rect:?}");
+        assert!(rect.y_range().contains(effect.center().y), "{rect:?}");
         let (point, _) = tip.expect("une pointe");
         assert!(effect.expand(4.0).contains(point), "{point:?}");
+    }
+
+    /// Spec #472, L3 : une case sortie du plateau par le joueur n'est pas relevée sur le panneau ;
+    /// à cheval, seule sa partie visible l'est.
+    #[test]
+    fn board_target_stays_inside_the_board() {
+        let board = Rect::from_min_size(Pos2::ZERO, vec2(500.0, 400.0));
+        let outside = Rect::from_min_size(pos2(520.0, 100.0), vec2(50.0, 50.0));
+        assert_eq!(on_board(board, outside), None);
+        let across = Rect::from_min_size(pos2(480.0, 100.0), vec2(50.0, 50.0));
+        let visible = Rect::from_min_max(pos2(480.0, 100.0), pos2(500.0, 150.0));
+        assert_eq!(on_board(board, across), Some(visible));
     }
 
     /// Spec #472, Interface : pour un bouton rond du plateau, la bulle est à droite ou à gauche.
