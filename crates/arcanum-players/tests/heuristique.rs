@@ -3,10 +3,10 @@
 
 use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, BasicColor, CardId, CardPlay, DeedCard,
-    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, ManaColor,
-    Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep, Simulator,
-    Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay, Unit,
-    UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
+    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, Interrupt,
+    ManaColor, Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep,
+    Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay,
+    Unit, UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -14,7 +14,7 @@ use arcanum_players::heuristic::{
     AiParams, AiParamsError, FightRules, Foe, HeuristicPlayer, Outlook, Resources, Ruling, Stakes,
     frontier_value, note, outlook, own_share_outcome, plan, prospect, rule, turn_end_note,
 };
-use arcanum_players::search::{SearchParams, SearchPlayer};
+use arcanum_players::search::{SearchParams, SearchPlayer, policy_moves};
 use rand::SeedableRng;
 use rand_chacha::ChaCha8Rng;
 
@@ -2024,6 +2024,12 @@ fn decided_by(by: &mut dyn Player, state: &GameState, player: PlayerId) -> Actio
 
 /// Deux Herboristes, le premier épuisé à gagner un jeton vert.
 fn tired_herbalist() -> GameState {
+    beside_a_herbalist(Unit::Herbalists, 2)
+}
+
+/// Une unité épuisée par sa capacité `ability`, à côté d'un Herboriste prêt.
+fn beside_a_herbalist(tired: Unit, ability: u8) -> GameState {
+    let tired = UnitCard::new(tired, 1);
     let state = Fortified {
         figure: PLAIN_SW,
         hand: vec![
@@ -2035,19 +2041,17 @@ fn tired_herbalist() -> GameState {
         ],
         keep: None,
         tower: None,
-        owned: (1..=2)
-            .map(|copy| UnitCard::new(Unit::Herbalists, copy))
-            .collect(),
+        owned: vec![tired, UnitCard::new(Unit::Herbalists, 2)],
         ..Fortified::default()
     }
     .state();
-    let token = legal_actions(&state, SOLO)
+    let activation = legal_actions(&state, SOLO)
         .into_iter()
         .find(|action| {
-            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
+            matches!(action, Action::ActivateUnit { unit, ability: used, .. } if *unit == tired && *used == ability)
         })
-        .expect("Herboriste prêt");
-    played_by_engine(&state, &token).1
+        .expect("unité prête");
+    played_by_engine(&state, &activation).1
 }
 
 fn readies(action: &Action) -> bool {
@@ -2082,10 +2086,13 @@ fn twin_units_do_not_ready_each_other_forever() {
 /// L'état des deux Herboristes, l'indice du redressement, et si la règle l'écarte une fois la vue
 /// changée ; l'unité active est `units[1]`, sa cible `units[0]`.
 fn readying_is_forbidden(adjust: impl Fn(&mut PlayerView)) -> bool {
-    let state = tired_herbalist();
-    let legal = legal_actions(&state, SOLO);
+    readying_is_forbidden_in(&tired_herbalist(), adjust)
+}
+
+fn readying_is_forbidden_in(state: &GameState, adjust: impl Fn(&mut PlayerView)) -> bool {
+    let legal = legal_actions(state, SOLO);
     let ready = legal.iter().position(readies).expect("redressement légal");
-    let mut view = view(&state, SOLO);
+    let mut view = view(state, SOLO);
     adjust(&mut view);
     match rule(&view, &legal, &normal()) {
         Ruling::Plan { forbidden } => forbidden.contains(&ready),
@@ -2099,6 +2106,15 @@ fn readying_is_forbidden(adjust: impl Fn(&mut PlayerView)) -> bool {
 fn readying_an_identical_unit_is_forbidden() {
     assert!(readying_is_forbidden(|_| {}));
     assert!(!readying_is_forbidden(|view| view.units[0].wounds = 1));
+}
+
+// C49 — Spec #201 (D10) : une unité d'un autre type n'est pas une jumelle, un Herboriste peut la redresser.
+#[test]
+fn readying_another_kind_of_unit_is_allowed() {
+    assert!(!readying_is_forbidden_in(
+        &beside_a_herbalist(Unit::Peasants, 1),
+        |_| {}
+    ));
 }
 
 // C62 — Spec #201 (D10, complété) : une bannière ou Loyauté sans faille distinguent les jumelles, mais
@@ -3401,5 +3417,58 @@ fn computer_answers_a_remote_invitation() {
         let winning = |v: &mut PlayerView| v.hand = [rages(5), marches(1)].concat();
         assert_eq!(ruled_action(&invited, winning), ACCEPT);
         assert_eq!(ruled_action(&invited, |v| v.hand = marches(5)), REFUSE);
+    }
+}
+
+// C82 — Spec #201 (D10, issue #453) : une simulation joue la suite entière du plan, pas seulement son premier
+// coup : deux Herboristes dont un est sous Loyauté sans faille ne s'y redressent pas sans fin (Conquête en solitaire, graine 120052).
+#[test]
+fn simulated_player_does_not_ready_twins_forever() {
+    let bonded = Event::UnitUnderBonds {
+        player: SOLO,
+        unit: UnitCard::new(Unit::Herbalists, 1),
+    };
+    let tired = Fortified {
+        figure: PLAIN_SW,
+        hand: vec![
+            card(BasicAction::Rage, 1),
+            card(BasicAction::Determination, 1),
+        ],
+        keep: None,
+        tower: None,
+        owned: (1..=2)
+            .map(|copy| UnitCard::new(Unit::Herbalists, copy))
+            .collect(),
+        ..Fortified::default()
+    }
+    .state();
+    let tired = apply(tired, &bonded);
+    let token = legal_actions(&tired, SOLO)
+        .into_iter()
+        .find(|action| {
+            matches!(action, Action::ActivateUnit { unit, ability: 2, .. } if unit.copy == 1)
+        })
+        .expect("Herboriste prêt");
+    let tired = played_by_engine(&tired, &token).1;
+    let turn = view(&tired, SOLO).turn;
+    for level in [AiLevel::Hard, AiLevel::Expert] {
+        let search = SearchParams::embedded(level).expect("paramètres de recherche");
+        let params = AiParams {
+            planner: search.policy,
+            ..normal()
+        };
+        let mut state = tired.clone();
+        let mut readied = 0;
+        for _ in 0..10 {
+            if view(&state, SOLO).turn != turn || pending_decision(&state).is_none() {
+                break;
+            }
+            for action in policy_moves(&state, &params, &Interrupt::default()) {
+                readied += usize::from(readies(&action));
+                state = played_by_engine(&state, &action).1;
+            }
+        }
+        assert!(readied <= 1, "{level:?} : {readied} redressements");
+        assert_ne!(view(&state, SOLO).turn, turn, "{level:?} : le tour finit");
     }
 }

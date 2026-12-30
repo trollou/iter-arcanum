@@ -305,8 +305,8 @@ ennemis. Parer avec toute sa main n'a donc pas la même valeur que garder de quo
    ouvert pendant ce choix, qui ont offert leur valeur au seuil.
 5. La valeur d'un choix de la racine est celle de sa meilleure feuille, plus un **bruit** uniforme dans `[0, noise)`. Le plus
    grand l'emporte ; à égalité, la feuille la moins profonde, puis le premier choix regroupé.
-6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), et renoncer à une part gagnable d'un assaut accepté
-   ([#402](issue-402-assauts-perdus.md), C8). Une suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
+6. **Écartés à toute profondeur** : un déplacement au-delà de 20 pas du tour (D9), redresser une unité par sa jumelle, sauf vers la
+   plus utile (D10), et renoncer à une part gagnable d'un assaut accepté ([#402](issue-402-assauts-perdus.md), C8). Une suite arrêtée avant d'entrer dans la cité d'un assaut accepté ne vaut rien.
 
 **Seuil d'un combat contre des ennemis connus** (D12) : un nœud est au seuil si des ennemis sont à combattre
 (`enemies_to_fight`), ou si le combat en cours est dans sa première phase sans rien de joué ; pas si un défenseur est encore face
@@ -369,7 +369,8 @@ premiers coups sans choisir, contre des boucles sans fin d'actions gratuites :
 - **Pas du tour** (D9, issue #327) : tout déplacement (`MoveHero`, `FollowRoute`) quand `turn_steps` atteint 20.
 - **Redressement entre jumelles** (D10, issue #328 ; Compendium, *Silver Units*, Herbalist S1 et S10) : entre deux unités du même
   type, un seul sens est permis, vers la plus utile (liée par Loyauté sans faille, puis porteuse d'une bannière) ; à égalité,
-  aucun. Une cible blessée reste permise : elle ne peut pas rendre la pareille.
+  aucun. Une cible blessée reste permise : elle ne peut pas rendre la pareille. La règle vaut aussi dans les suites que
+  le planificateur essaie (issue #453) : Difficile et Expert y jouent la suite entière d'un plan, pas seulement son premier coup.
 
 #### Paramètres et niveaux
 
@@ -653,9 +654,11 @@ Gloire 2) sur `ORCS_2` (3, -3), Creuseurs (`Diggers` : vert, armure 3, Fortifié
 - **C48** — Avec deux Herboristes, un prêt et un épuisé, Normal finit son tour sans redresser l'un par l'autre
   (`twin_units_do_not_ready_each_other_forever`, `tests/heuristique.rs`).
 - **C49** — La règle écarte le redressement d'une unité par sa jumelle dans le même état ; pas si la cible est blessée
-  (`readying_an_identical_unit_is_forbidden`).
+  (`readying_an_identical_unit_is_forbidden`) ni si elle est d'un autre type (`readying_another_kind_of_unit_is_allowed`).
 - **C62** — Entre jumelles, la règle permet de redresser celle qui est liée par Loyauté sans faille ou porte une bannière, pas
   l'inverse (`twins_that_differ_are_readied_one_way_only`).
+- **C82** — Dans une simulation de Difficile ou d'Expert, deux Herboristes dont un est lié par Loyauté sans faille ne se
+  redressent pas sans fin : un redressement au plus, puis le tour finit (`simulated_player_does_not_ready_twins_forever`) — D10.
 - **C74** — Proposer un assaut coopératif : oui avec une main qui gagne sa part, même quand le niveau du héros dépasse celui de
   la cité ; non avec une main de Blessures ; parts égales préférées (`cooperative_assault_rules`, C25 réécrit).
 - **C75** — Coopération éclair, un équipier au pied d'une cité, le héros à portée et sa part gagnable : Normal finit son tour
@@ -896,7 +899,8 @@ Aucune.
 - **D10 — Redressement entre jumelles** (2026-12-22, issue #328, validé par Mathieu le 2026-12-22) : une règle écarte le redressement
   d'une unité par une unité identique, qui ne change rien, plutôt qu'un plafond par tour comme D9, qui laisserait des
   coups inutiles avant de s'arrêter. Cas : C48, C49. **Complété** au fil 6 (validé par Mathieu le 2026-12-22) : entre
-  jumelles qu'une bannière ou Loyauté sans faille distingue, un seul sens de redressement est permis. Cas : C62.
+  jumelles qu'une bannière ou Loyauté sans faille distingue, un seul sens de redressement est permis. Cas : C62. **Étendu** aux suites du
+  plan (2026-12-29, issue #453) : la règle, limitée au premier coup, laissait la boucle dans les simulations. Cas : C82.
 - **D11 — Site fortifié selon le livret** (Q8, 2026-12-22) : une attaque de siège n'est exigée qu'en phase d'attaque à
   distance (MKUE p. 9, 3.a ; p. 10, *Attack Phase* 1.a) ; elle dispense de parer, elle n'est plus une condition de
   l'attraction d'une forteresse ou d'une tour de mage. Remplace la lecture de l'avenant 1. Cas : C41 réécrit, C53.

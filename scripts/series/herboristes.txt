@@ -1,0 +1,15 @@
+# Issue #453 : la règle des jumelles étendue aux suites du plan ne doit affaiblir aucun niveau, seul, en duel ni en
+# coopération, sur des graines jamais vues. À comparer à `main` d'avant la correction (docs/ci.md).
+# nom  scénario  sièges  premier..dernier  secondes-par-partie
+seul-normal       solo-conquest     normal        130000..130099  10
+seul-difficile    solo-conquest     hard          130000..130099  35
+seul-expert       solo-conquest     expert        130000..130099  110
+normal-facile     blitz-conquest    normal,easy   130000..130049  12
+normal-facile     blitz-conquest    easy,normal   130000..130049  12
+difficile-normal  blitz-conquest    hard,normal   130000..130049  46
+difficile-normal  blitz-conquest    normal,hard   130000..130049  46
+expert-difficile  blitz-conquest    expert,hard   130000..130049  177
+expert-difficile  blitz-conquest    hard,expert   130000..130049  177
+coop-normal       blitz-cooperation normal,normal 130000..130099  18
+coop-difficile    blitz-cooperation hard,hard     130000..130099  60
+coop-expert       blitz-cooperation expert,expert 130000..130049  245
