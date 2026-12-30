@@ -85,6 +85,9 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
     let (discard, previous_turn) = other_buttons(view, player, catalog).unzip();
     Some(TurnOrderCard {
         player: Some(player),
+        own: false,
+        chip: String::new(),
+        number: None,
         portrait: portrait_of(shown.hero, catalog),
         title: name_and_hero(view, player, shown.hero, catalog),
         tactic: shown.tactic.map(|tactic| tactic_text(tactic, catalog)),
@@ -168,6 +171,9 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
     let dummy = view.dummy.as_ref()?;
     Some(TurnOrderCard {
         player: None,
+        own: false,
+        chip: String::new(),
+        number: None,
         portrait: portrait_of(dummy.hero, catalog),
         title: catalog.format(
             "dummy.title",

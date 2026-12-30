@@ -983,23 +983,56 @@ pub struct TurnOrderSection {
     pub skipped: Option<String>,
 }
 
-/// Spec #192 : l'encart court d'un joueur, ou du joueur fantôme (`player` vide).
+impl TurnOrderSection {
+    /// Issue #468 : les autres joueurs dans l'ordre des sièges, le même à chaque manche.
+    pub fn others(&self) -> Vec<&TurnOrderCard> {
+        Vec::new()
+    }
+}
+
+/// Issue #468 : ce que montre l'encart complet d'un joueur, celui de l'écran ou l'ordinateur qui
+/// joue.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct HeroSide {
+    pub portrait: Option<HeroPortrait>,
+    pub level: String,
+    pub fame: crate::IconValue,
+    pub fame_bar: super::FameBar,
+    pub level_stats: IconLine,
+    pub points: IconLine,
+    pub reputation: ReputationNote,
+    pub city_shields: Option<String>,
+    pub interaction_influence: Option<String>,
+    pub inventory: InventoryLine,
+    pub tactic: Option<TacticLine>,
+    pub deck: String,
+    pub discard: PurchaseButton,
+    pub set_aside: Option<String>,
+}
+
+/// Spec #192 : un joueur, ou le joueur fantôme (`player` vide) : sa case du ruban et son encart.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TurnOrderCard {
     pub player: Option<arcanum_core::PlayerId>,
+    /// Issue #468 : le joueur de l'écran, dont l'encart est le premier.
+    pub own: bool,
+    /// Issue #468 : son nom dans le ruban : « Vous », « Fantôme », « Ordi. 2 », « Léa ».
+    pub chip: String,
+    /// Issue #468 : le numéro de sa tactique dans le ruban, une fois prise.
+    pub number: Option<String>,
     /// Sa petite figurine (spec 061, 075).
     pub portrait: HeroPortrait,
     /// « Léa · Arythea », le héros seul pour le joueur en solo, « Joueur fantôme : Goldyx ».
     pub title: String,
     /// « Tactique : 3 Planification », une fois prise.
     pub tactic: Option<String>,
-    /// « Niveau 2 », pour un joueur.
+    /// « Niv. 2 », pour un joueur.
     pub level: Option<String>,
     /// L'icône Gloire et sa valeur, pour un joueur.
     pub fame: Option<crate::IconValue>,
-    /// « Réputation +1 », pour un joueur.
+    /// « Rép. +1 », pour un joueur.
     pub reputation: Option<String>,
-    /// « Main 5 · Deck 11 · Défausse 0 », pour un joueur.
+    /// « Main 5 · Deck 11 », pour un joueur.
     pub cards: Option<String>,
     /// Spec #200 (C25) : « Ordinateur, niveau Hasard », pour un ordinateur.
     pub seat: Option<String>,
@@ -1007,12 +1040,12 @@ pub struct TurnOrderCard {
     pub last_turn_played: Option<String>,
     /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».
     pub flipped: Option<String>,
-    /// Le joueur de l'écran : liseré à la couleur d'accent ; spec #200 (C25) : l'ordinateur qui
-    /// décide.
+    /// Le joueur actif, au liseré doré : l'ordinateur qui joue ou décide (spec #200, C25), sinon
+    /// le joueur de l'écran.
     pub current: bool,
-    /// Spec #313 (C18) : « Défausse », pour chaque autre joueur ; grisé si elle est vide.
+    /// Spec #313 (C18) : « Défausse 3 », pour chaque autre joueur ; grisé si elle est vide.
     pub discard: Option<PurchaseButton>,
-    /// Spec #313 (C18) : « Tour précédent », pour chaque autre joueur ; grisé avant son premier
+    /// Spec #313 (C18) : « Tour préc. », pour chaque autre joueur ; grisé avant son premier
     /// tour terminé.
     pub previous_turn: Option<PurchaseButton>,
 }

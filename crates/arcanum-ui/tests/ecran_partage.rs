@@ -930,9 +930,9 @@ fn turn_order_cards_follow_round_order() {
     let lea = &section.cards[1];
     assert_eq!(lea.player, Some(LEA));
     assert_eq!(lea.tactic.as_deref(), Some("Tactique : 4 Planification"));
-    assert_eq!(lea.level.as_deref(), Some("Niveau 1"));
-    assert_eq!(lea.reputation.as_deref(), Some("Réputation 0"));
-    assert_eq!(lea.cards.as_deref(), Some("Main 5 · Deck 11 · Défausse 0"));
+    assert_eq!(lea.level.as_deref(), Some("Niv. 1"));
+    assert_eq!(lea.reputation.as_deref(), Some("Rép. 0"));
+    assert_eq!(lea.cards.as_deref(), Some("Main 5 · Deck 11"));
     assert_eq!(lea.last_turn_played, None);
     assert_eq!(section.announced, None);
     let mut view = session.view();

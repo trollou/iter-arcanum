@@ -340,6 +340,8 @@ pub struct GameScreen {
     pub round_order: Option<String>,
     /// Spec #192 (C12, C14) : les encarts « Ordre du tour ».
     pub turn_order: Option<TurnOrderSection>,
+    /// Issue #468 : l'encart du joueur de l'écran, quand l'écran montre le côté d'un ordinateur.
+    pub own_side: Option<HeroSide>,
     /// Spec #194 (C36) : le choix de défense du défenseur.
     pub attendance: Option<AttendanceWindow>,
     /// Spec #194 (C37 à C41) : la fenêtre du combat entre joueurs, à la place du plateau de jeu.
@@ -930,6 +932,7 @@ pub fn game_screen(
         dummy: dummy_section(view, catalog),
         round_order: round_order_line(view, catalog),
         turn_order: turn_order_section(view, catalog),
+        own_side: None,
         attendance: attendance_window(view, legal_actions, catalog),
         duel: duel_screen(view, legal_actions, catalog),
         duel_aftermath: None,
