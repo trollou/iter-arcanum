@@ -118,7 +118,7 @@ use ruins::*;
 pub(crate) use ruins::{enemy_groups_text, token_reward_text};
 pub(crate) use score::reopen_score_button;
 pub use score::{ScoreTable, ScoreTableRow, ScoreWindow};
-use score::{end_message, last_turn_line, last_turn_next, score_window};
+use score::{end_message, game_last_turn, last_turn_next, score_window};
 pub use score_detail::{DetailCell, DetailColumn, DetailConquest, DetailRow, ScoreDetail};
 pub use scores::{ScoreColumn, ScoreHeader, ScoreRow, ScoresWindow};
 pub(crate) use scores::{ScoresBrowser, scores_button};
@@ -144,14 +144,13 @@ pub struct GameScreen {
     pub title: String,
     /// Portrait et nom du héros, en tête des données du joueur (spec 065).
     pub portrait: Option<HeroPortrait>,
-    /// « Dernier tour », sous la ligne de la manche, pendant le dernier tour (spec 063).
-    pub last_turn: Option<String>,
-    /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064).
+    /// Bandeau du tour où la cité est révélée (spec 063), ou la dernière conquise (spec 064), sous
+    /// la barre de menu (issue #470).
     pub last_turn_next: Option<String>,
+    /// « Dernier tour de la partie », à plusieurs, pendant celui du joueur de l'écran (issue #470).
+    pub last_turn: Option<String>,
     /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
     pub round_last_turn: Option<String>,
-    /// Rappel au tour 1 d'une nouvelle manche, tant qu'aucune carte n'est jouée.
-    pub new_round: Option<String>,
     /// Source : ses dés de mana (spec 020).
     pub source: SourceLine,
     /// Inventaire : les cristaux (spec 021).
@@ -782,15 +781,9 @@ pub fn game_screen(
             fallback: hero_color(hero),
             name: name_and_hero(view, view.player, hero, catalog),
         }),
-        last_turn: last_turn_line(view, catalog),
         last_turn_next: last_turn_next(view, catalog),
+        last_turn: game_last_turn(view, catalog),
         round_last_turn: round_last_turn(view, catalog),
-        new_round: (message.is_none()
-            && view.round > 1
-            && view.turn == 1
-            && !view.extra_turn
-            && view.play_area.is_empty())
-        .then(|| catalog.text("round.new")),
         source: SourceLine {
             keep: keep_die_button(legal_actions, catalog),
             ..source_line(view, &picks, &checked_dice, catalog)

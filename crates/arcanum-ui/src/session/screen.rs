@@ -81,6 +81,7 @@ impl GameSession {
         if self.ai_pause.is_some() {
             // Spec #369, L3 : le tour montré est celui de l'ordinateur.
             screen.round_last_turn = None;
+            screen.last_turn = None;
             screen.tactic_choice = None;
             screen.attendance = None;
             screen.cooperative = None;
@@ -108,6 +109,7 @@ impl GameSession {
             }
             // Spec #369, L3 : son tour commence à « Voir ma main ».
             screen.round_last_turn = None;
+            screen.last_turn = None;
             // C19 : le choix de la tactique attend « Voir ma main ».
             screen.tactic_choice = None;
             screen.attendance = None;

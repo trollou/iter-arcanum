@@ -142,7 +142,7 @@ fn panel_announces_last_turn() {
         TileId::Core(5),
     ));
     let screen = session.screen(&catalog);
-    assert_eq!((screen.last_turn, screen.last_turn_next), (None, None));
+    assert_eq!(screen.last_turn_next, None);
 
     explore_city(&mut session);
     let screen = session.screen(&catalog);
@@ -150,11 +150,9 @@ fn panel_announces_last_turn() {
         screen.last_turn_next.as_deref(),
         Some("Cité révélée : après ce tour, encore un dernier tour.")
     );
-    assert_eq!(screen.last_turn, None);
 
     end_turn(&mut session);
     let screen = session.screen(&catalog);
-    assert_eq!(screen.last_turn.as_deref(), Some("Dernier tour"));
     assert_eq!(screen.last_turn_next, None);
 }
 

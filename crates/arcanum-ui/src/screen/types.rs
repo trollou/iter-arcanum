@@ -1510,8 +1510,6 @@ pub struct DummySection {
     /// sa défausse (spec 061, C38 ; spec #21, C6).
     pub discard: DummyPile,
     pub crystals: DummyCrystals,
-    /// « Compétences cachées : 3 », en solo seulement (spec #198, C6).
-    pub skills: Option<String>,
     /// « A annoncé la fin de la manche : c'est votre dernier tour. », en orange (C40).
     pub announced: Option<String>,
 }

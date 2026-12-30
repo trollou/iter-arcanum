@@ -380,8 +380,8 @@
       "several_game_end": "Une cité est révélée : tous les joueurs, celui qui l'a révélée compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 3e manche.",
       "several_scoring": "Gloire et Hauts Faits, avec les titres.\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
+    "last_turn": "Dernier tour de la partie",
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
-    "last_turn": "Dernier tour",
     "solo_conquest": {
       "name": "Conquête en solitaire",
       "tagline": "Le scénario solo de référence",
@@ -1195,8 +1195,7 @@
       "confirm": "Confirmer",
       "cancel": "Annuler",
       "button_short": "Finir la manche…"
-    },
-    "new": "Nouvelle manche : la Source a été relancée et votre deck remélangé."
+    }
   },
   "end_turn": {
     "button": "Finir le tour…",
@@ -2473,8 +2472,7 @@
     "crystal_count": "{color} : {count}",
     "tactic": "Tactique : {number} {name}",
     "extra_cards": "{color} : {count} carte(s) de plus",
-    "announced": "A annoncé la fin de la manche : c'est votre dernier tour.",
-    "skills": "Compétences cachées : {count}"
+    "announced": "A annoncé la fin de la manche : c'est votre dernier tour."
   },
   "tutorial": {
     "next": "Suivant",

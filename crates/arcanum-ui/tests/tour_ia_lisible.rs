@@ -932,6 +932,39 @@ fn last_turn_banner_waits_for_the_end_of_the_pause() {
     );
 }
 
+// Issue #470 : « Dernier tour de la partie » attend aussi « Suivant ».
+#[test]
+fn game_last_turn_banner_waits_for_the_end_of_the_pause() {
+    let catalog = french();
+    let (mut session, mut lea) = started(config());
+    // Au début d'un tour de Léa, l'annonce posée : l'ordinateur joue son dernier tour, puis elle.
+    play_until(&mut session, &mut lea, |session| {
+        matches!(
+            session.runner().log().entries().last(),
+            Some(entry) if matches!(entry.event, Event::TurnStarted { player: LEA, .. })
+        ) && !paused(session)
+    });
+    let mut log = arcanum_core::EventLog::default();
+    let mut decision = 0;
+    for entry in session.runner().log().entries() {
+        decision = entry.decision;
+        log.push(decision, entry.event.clone());
+    }
+    log.push(decision, Event::LastTurnAnnounced { player: LEA });
+    let mut session =
+        GameSession::from_log(log, arcanum_core::RngPositions::new()).expect("journal valide");
+    session.run_frame();
+    play_until(&mut session, &mut lea, paused);
+    assert!(session.view().on_last_turn);
+    assert_eq!(session.screen(&catalog).last_turn, None);
+    session.command(Command::EndAiPause);
+    session.run_frame();
+    assert_eq!(
+        session.screen(&catalog).last_turn.as_deref(),
+        Some("Dernier tour de la partie")
+    );
+}
+
 // Issue #321 : l'annonce de la fin de la manche finit un tour sans carte ni fait ; « Tour
 // précédent » de son encart est actif et la fenêtre dit « Rien de marquant ».
 #[test]

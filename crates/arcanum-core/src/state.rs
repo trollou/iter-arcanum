@@ -637,6 +637,18 @@ impl GameState {
             && !self.last_turns_due.contains(&player)
     }
 
+    /// Issue #470 (MKUE p. 18) : la fin de la partie est annoncée et `player` a encore un dernier
+    /// tour à jouer après celui-ci ; public. Faux si la fin de la manche était déjà annoncée : la
+    /// partie finit alors avec elle.
+    pub fn last_turn_to_come(&self, player: PlayerId) -> bool {
+        if self.is_multiplayer() {
+            self.last_turns_due.contains(&player)
+        } else {
+            self.last_turn == LastTurn::Next
+                && !self.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+        }
+    }
+
     /// Raison de la fin de partie, une fois `GameEnded` appliqué ; publique (spec 063).
     pub fn game_end(&self) -> Option<GameEndReason> {
         self.game_end

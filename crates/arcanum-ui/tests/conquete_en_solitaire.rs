@@ -216,8 +216,8 @@ fn bar_shows_cities_progress() {
     assert_eq!(sandbox.menu_bar(&catalog).cities_progress, None);
 }
 
-// C29 — MKUE p. 19, *Scenario End* : le bandeau après la conquête de la dernière cité, puis
-// « Dernier tour ».
+// C29 — MKUE p. 19, *Scenario End* : le bandeau après la conquête de la dernière cité, jusqu'au
+// dernier tour.
 #[test]
 fn panel_announces_last_turn_after_conquest() {
     let catalog = french();
@@ -233,11 +233,11 @@ fn panel_announces_last_turn_after_conquest() {
         session.menu_bar(&catalog).cities_progress.as_deref(),
         Some("Cités conquises : 2/2")
     );
-    assert_eq!(screen.last_turn, None);
     end_turn(&mut session);
     let screen = session.screen(&catalog);
-    assert_eq!(screen.last_turn.as_deref(), Some("Dernier tour"));
     assert_eq!(screen.last_turn_next, None);
+    // Issue #470 : à plusieurs seulement (Mathieu, 2026-12-30).
+    assert_eq!(screen.last_turn, None);
 }
 
 // --- Fenêtre de fin ---

@@ -2,7 +2,7 @@
 //! fin avec le décompte final.
 
 use arcanum_core::{
-    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, LastTurn, PlayerStanding,
+    Achievement, ConquestLine, ConquestScore, FinalScore, GameEndReason, PlayerStanding,
     PlayerView, ScenarioEnd, Standings, TeamScore,
 };
 use arcanum_i18n::Catalog;
@@ -55,13 +55,20 @@ pub(super) fn last_turn_next(view: &PlayerView, catalog: &Catalog) -> Option<Str
     let conquest = view
         .scenario
         .is_some_and(|scenario| scenario.end() == ScenarioEnd::AllCitiesConquered);
-    (view.last_turn == LastTurn::Next && !view.on_last_turn && view.game_end.is_none()).then(|| {
+    (view.last_turn_to_come && view.game_end.is_none()).then(|| {
         catalog.text(if conquest {
             "scenario.last_turn_next_conquest"
         } else {
             "scenario.last_turn_next"
         })
     })
+}
+
+/// « Dernier tour de la partie » : à plusieurs, celui qui n'a pas annoncé n'a pas vu l'annonce,
+/// faite pendant le tour d'un autre (issue #470). En solo, l'annonce du tour d'avant suffit.
+pub(super) fn game_last_turn(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    // `on_last_turn` est toujours faux en solo.
+    (view.on_last_turn && view.game_end.is_none()).then(|| catalog.text("scenario.last_turn"))
 }
 
 /// Les cinq lignes de conquête du décompte (spec 064), dans l'ordre de `ConquestLine::ALL`.
@@ -90,12 +97,6 @@ pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec
             catalog.format(key, &params)
         })
         .collect()
-}
-
-/// Ligne « Dernier tour », sous la ligne de la manche, pendant le dernier tour.
-pub(super) fn last_turn_line(view: &PlayerView, catalog: &Catalog) -> Option<String> {
-    ((view.last_turn == LastTurn::Current || view.on_last_turn) && view.game_end.is_none())
-        .then(|| catalog.text("scenario.last_turn"))
 }
 
 /// Message de fin du panneau latéral, d'après la raison de la fin de partie.

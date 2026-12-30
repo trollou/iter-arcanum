@@ -135,7 +135,8 @@ Norowas (`Hero::ALL`), noms « Léa », « Sam », « Max ».
   (`turn_order_cards_follow_round_order`). Fin de manche annoncée par Sam : sous le
   ruban, « Sam a annoncé la fin de la manche : c'est votre dernier tour. » pour les autres
   (`announcer_named_to_others`, `PlayerView::round_announced_by`).
-- **C13** — À plusieurs, la ligne de dernier tour de la partie (spec 063, `score::last_turn_next`) apparaît
+- **C13** — À plusieurs, le bandeau du dernier tour de la partie (spec 063, issue #470 ;
+  `score::last_turn_next`, `score::game_last_turn`) apparaît
   pour le joueur de l'écran quand la vue le dit ; jamais « joueur fantôme » dans un texte à plusieurs
   (`multiplayer_texts_never_mention_dummy`) — MKUE p. 18.
 - **C14** — Solo avec fantôme : deux cases dans le ruban, joueur puis fantôme si le joueur joue en premier, l'inverse

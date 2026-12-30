@@ -151,7 +151,7 @@ fn dummy_played_first() -> Vec<Event> {
 // --- Section du panneau ---
 
 // Spec 061, C37 (C31) — MKUE p. 15, *Note 1* : la section montre le héros, la tactique, le deck en
-// évidence, la défausse, les cristaux, les compétences cachées et le dernier tour.
+// évidence, la défausse, les cristaux et le dernier tour.
 #[test]
 fn dummy_panel_lines() {
     let catalog = french();
@@ -182,7 +182,6 @@ fn dummy_panel_lines() {
         section.crystals.tooltip,
         "<blue>bleu</blue> : 1, <green>vert</green> : 2"
     );
-    assert_eq!(section.skills.as_deref(), Some("Compétences cachées : 2"));
     assert_eq!(section.announced, None);
 }
 
@@ -378,6 +377,17 @@ fn round_last_turn_banner_names_the_dummy() {
     assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
     let events = then(events, sideways(card(March, 1)));
     assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
+}
+
+// Issue #470 — MKUE p. 18, *Scenario End* : cité révélée après l'annonce du fantôme, la partie finit
+// avec la manche ; aucun autre dernier tour n'est promis.
+#[test]
+fn no_further_last_turn_promised_when_the_round_is_ending() {
+    let mut events = dummy_announced(Tactic::Planning);
+    events.push(Event::LastTurnAnnounced { player: SOLO });
+    let screen = screen_of(&events, &french());
+    assert_eq!(screen.round_last_turn.as_deref(), Some(DUMMY_ANNOUNCED));
+    assert_eq!(screen.last_turn_next, None);
 }
 
 // Spec #369, C3 — MKUE p. 6, 3 : la barre de menu dit le dernier tour au lieu du numéro.

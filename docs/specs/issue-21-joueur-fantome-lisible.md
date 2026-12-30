@@ -159,7 +159,7 @@ Section « Joueur fantôme » du panneau de droite (maquette, colonne B) :
   superposent quand deck + défausse ne tiennent pas dans la largeur (L1).
 - **Retournement** : une case quitte la droite du deck et apparaît à droite de la défausse toutes les 250 ms, comptes compris
   (C7 à C11) ; un son de carte qui glisse par carte (C13).
-- **Inchangé** : portrait, titre, tactique, cristaux, compétences cachées, ligne « Dernier tour » (retirée ensuite, issue #464), annonce en orange (spec 061,
+- **Inchangé** : portrait, titre, tactique, cristaux, compétences cachées (retirées ensuite, issue #470), ligne « Dernier tour » (retirée ensuite, issue #464), annonce en orange (spec 061,
   C37 et C40).
 
 Parties préparées :
