@@ -2,25 +2,19 @@
 //! entière au survol, et son vol depuis la main.
 
 use eframe::egui::{
-    self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
+    self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
 };
 
-use arcanum_core::ManaColor;
-
-use super::icons::CardIcons;
-use super::widgets::{card_color, mana_color, rich_text};
+use super::icons::paint_mana;
+use super::widgets::{card_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::{
-    CardFlight, GameScreen, Icon, MANA_MARK, PaidMana, PlayedLine, card_flight, crystal_image,
-    die_image, flight_progress, token_image,
-};
+use crate::{CardFlight, GameScreen, Icon, MANA_MARK, PlayedLine, card_flight, flight_progress};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
 /// Le second liseré d'une carte renforcée.
 const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
-const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
 /// L'icône « jouée de côté », au centre de la miniature (Q1).
 const SIDEWAYS_ICON: f32 = 22.0;
 
@@ -162,7 +156,7 @@ fn line_text(ui: &mut egui::Ui, line: &PlayedLine, catalog: &arcanum_i18n::Catal
         let size = ui.text_style_height(&egui::TextStyle::Body);
         for &(kind, color) in &line.mana {
             let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-            paint_mana(ui.painter(), rect.center(), size * 0.8, kind, color, false);
+            paint_mana(ui.painter(), rect, kind, color, 255);
         }
         let text = rich_text(ui.style(), after, catalog);
         ui.add(egui::Label::new(text).wrap());
@@ -224,59 +218,9 @@ fn paint_thumbnail(
     for (index, &(kind, color)) in line.mana.iter().rev().enumerate() {
         let offset = index as f32 * (size + 2.0);
         let center = rect.right_bottom() - vec2(size * 0.5 + 3.0 + offset, size * 0.5 + 3.0);
-        paint_mana(painter, center, size, kind, color, true);
-    }
-}
-
-/// Un mana posé : l'image du dé, du cristal ou du jeton (spec #473) ; sans fichier, un
-/// carré, un losange ou un rond cerclé.
-fn paint_mana(
-    painter: &egui::Painter,
-    center: Pos2,
-    size: f32,
-    kind: PaidMana,
-    color: ManaColor,
-    backed: bool,
-) {
-    let fill = mana_color(color);
-    let stroke = Stroke::new(1.5, PIP_STROKE);
-    // Spec #473 : le cristal et le jeton, dessinés comme dans l'inventaire et la zone de jeu.
-    let image = match (kind, color) {
-        (PaidMana::Die, _) => Some(die_image(color)),
-        (PaidMana::Token, _) => Some(token_image(color)),
-        (PaidMana::Crystal, ManaColor::Basic(color)) => Some(crystal_image(color)),
-        _ => None,
-    };
-    if let Some(texture) = image.and_then(|image| CardIcons::read(painter.ctx()).get(image)) {
+        // Un fond sombre détache l'image de l'illustration (spec #473, D1).
+        painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
         let place = Rect::from_center_size(center, Vec2::splat(size * 1.25));
-        if backed {
-            painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
-        }
-        let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
-        painter.image(texture, place, uv, Color32::WHITE);
-        return;
-    }
-    match kind {
-        PaidMana::Die => {
-            let die = Rect::from_center_size(center, Vec2::splat(size));
-            painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
-        }
-        PaidMana::Token => {
-            painter.circle(center, size * 0.5, fill, stroke);
-            painter.circle_stroke(center, size * 0.3, Stroke::new(1.0, PIP_STROKE));
-        }
-        PaidMana::Crystal => {
-            let (h, w) = (size * 0.6, size * 0.4);
-            painter.add(Shape::convex_polygon(
-                vec![
-                    center + vec2(0.0, -h),
-                    center + vec2(w, 0.0),
-                    center + vec2(0.0, h),
-                    center + vec2(-w, 0.0),
-                ],
-                fill,
-                stroke,
-            ));
-        }
+        paint_mana(painter, place, kind, color, 255);
     }
 }

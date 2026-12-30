@@ -2,7 +2,7 @@
 
 use eframe::egui::{self, Color32, Sense, Stroke, Vec2};
 
-use super::{CHOICE_STROKE, SWATCH_STROKE};
+use super::CHOICE_STROKE;
 use crate::{Command, DiscardToggle, ReclaimMenu, SourceDie, SourceLine, StrongButton, hover_text};
 use arcanum_core::{BasicColor, ManaColor};
 use arcanum_i18n::Catalog;
@@ -145,23 +145,11 @@ fn source_die(
     clicked
 }
 
-/// L'icône d'un dé de mana, pâlie s'il est épuisé (spec #473) ; sans fichier, un carré arrondi.
+/// L'icône d'un dé de mana, pâlie s'il est épuisé (spec #473).
 fn die_face(ui: &mut egui::Ui, color: ManaColor, depleted: bool) -> egui::Rect {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(DIE_SIZE), Sense::hover());
-    match super::icons::CardIcons::read(ui.ctx()).get(crate::die_image(color)) {
-        Some(texture) => {
-            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-            let tint = Color32::from_white_alpha(if depleted { 90 } else { 255 });
-            ui.painter().image(texture, rect, uv, tint);
-        }
-        None => {
-            let fill = mana_color(color).gamma_multiply(if depleted { 0.35 } else { 1.0 });
-            let stroke = Stroke::new(1.0, SWATCH_STROKE);
-            let square = rect.shrink(1.5);
-            ui.painter()
-                .rect(square, 3.0, fill, stroke, egui::StrokeKind::Inside);
-        }
-    }
+    let opacity = if depleted { 90 } else { 255 };
+    super::icons::paint_mana(ui.painter(), rect, crate::PaidMana::Die, color, opacity);
     rect
 }
 

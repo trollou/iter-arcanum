@@ -7,17 +7,16 @@ use eframe::egui::{
     load::SizedTexture, pos2, vec2,
 };
 
-use super::icons::{icon_size, icon_tooltip, marked_label};
+use super::icons::{icon_size, icon_tooltip, marked_label, paint_mana};
 use super::unit_card::unit_name;
-use super::widgets::{
-    mana_color, reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button,
-};
+use super::widgets::{reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button};
 use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
-    CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
-    SKILLS_WIDTH, SkillsSection, TokenPicker, UnitLine, band_uv, bottom_section_widths,
-    card_height, crystal_image, fan_layout, hover_text, row_width, token_image,
+    CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, PaidMana,
+    SECTION_GAP, SKILLS_WIDTH, SkillsSection, TokenPicker, UnitLine, band_uv,
+    bottom_section_widths, card_height, crystal_image, fan_layout, hover_text, row_width,
+    token_image,
 };
 use crate::{CardInfo, Icon};
 use arcanum_core::{BasicColor, ManaColor};
@@ -1322,7 +1321,7 @@ fn effect_button_width(
 /// Un mana à payer : le jeton de sa couleur (spec #473), pour le bloc renforcé et les options.
 pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(swatch_size(ui)), Sense::hover());
-    paint_token(ui, rect, color, true);
+    paint_mana(ui.painter(), rect, PaidMana::Token, color, 255);
 }
 
 /// Le nom d'un artefact, sans couleur : plus sombre que le blanc d'une carte blanche (spec #473).
@@ -1340,35 +1339,12 @@ pub(super) fn card_name(name: &str, color: Option<BasicColor>) -> egui::RichText
 /// Un cristal à choisir, de sa couleur.
 pub(super) fn crystal_swatch(ui: &mut egui::Ui, color: BasicColor) {
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(icon_size(ui)), Sense::hover());
-    if let Some(texture) = super::icons::CardIcons::read(ui.ctx()).get(crystal_image(color)) {
-        let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-        ui.painter().image(texture, rect, uv, Color32::WHITE);
-    }
+    let color = ManaColor::Basic(color);
+    paint_mana(ui.painter(), rect, PaidMana::Crystal, color, 255);
 }
 
 fn swatch_size(ui: &egui::Ui) -> f32 {
     icon_size(ui) * 0.85
-}
-
-/// L'image d'un jeton de mana, pâlie si `enabled` est faux ; sans fichier, un rond de sa couleur.
-fn paint_token(ui: &egui::Ui, rect: egui::Rect, color: ManaColor, enabled: bool) {
-    match super::icons::CardIcons::read(ui.ctx()).get(token_image(color)) {
-        Some(texture) => {
-            let tint = if enabled {
-                Color32::WHITE
-            } else {
-                Color32::from_white_alpha(100)
-            };
-            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
-            ui.painter().image(texture, rect, uv, tint);
-        }
-        None => {
-            let fill = mana_color(color).gamma_multiply(if enabled { 1.0 } else { 0.4 });
-            let stroke = Stroke::new(1.0, SWATCH_STROKE);
-            ui.painter()
-                .circle(rect.center(), rect.width() * 0.4, fill, stroke);
-        }
-    }
 }
 
 /// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
@@ -1414,7 +1390,8 @@ fn token_button(ui: &mut egui::Ui, color: ManaColor, enabled: bool) -> egui::Res
         let size = Vec2::splat(TOKEN_BUTTON);
         let response = ui.add(egui::Button::new("").min_size(size));
         let place = egui::Rect::from_center_size(response.rect.center(), size * 0.75);
-        paint_token(ui, place, color, enabled);
+        let opacity = if enabled { 255 } else { 100 };
+        paint_mana(ui.painter(), place, PaidMana::Token, color, opacity);
         response
     })
     .inner

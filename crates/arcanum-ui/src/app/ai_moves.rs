@@ -4,13 +4,12 @@
 //! celui de la zone de jeu (`played.rs`), le trajet et le départ des ennemis ceux du plateau.
 
 use arcanum_core::{BasicColor, ManaColor, Skill};
-use eframe::egui::{self, Color32, Pos2, Rect, Stroke, StrokeKind, Vec2, vec2};
+use eframe::egui::{self, Color32, Pos2, Rect, Stroke, StrokeKind, Vec2};
 
 use super::IterArcanumApp;
 use super::bottom_panel::card_content_size;
-use super::icons::CardIcons;
-use super::widgets::mana_color;
-use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen, crystal_image};
+use super::icons::paint_mana;
+use crate::{AiAnimation, AiAnimationKind, AiMoveRecord, GainTarget, GameScreen, PaidMana};
 
 /// Le liseré d'une unité activée ou d'une compétence utilisée, et celui d'une unité blessée.
 const PULSE_COLOR: Color32 = Color32::from_rgb(0xF2, 0xC9, 0x4C);
@@ -221,24 +220,9 @@ impl IterArcanumApp {
                 self.paint_card_back(ctx, painter, rect);
             }
             Flying::Crystal(color) => {
-                let center = rect.center();
-                if let Some(texture) = CardIcons::read(ctx).get(crystal_image(color)) {
-                    let place = Rect::from_center_size(center, Vec2::splat(rect.height() * 0.8));
-                    let uv = Rect::from_min_max(Pos2::ZERO, Pos2::new(1.0, 1.0));
-                    painter.image(texture, place, uv, Color32::WHITE);
-                    return;
-                }
-                let half: Vec2 = vec2(rect.width() * 0.25, rect.height() * 0.4);
-                painter.add(egui::Shape::convex_polygon(
-                    vec![
-                        center + vec2(0.0, -half.y),
-                        center + vec2(half.x, 0.0),
-                        center + vec2(0.0, half.y),
-                        center + vec2(-half.x, 0.0),
-                    ],
-                    mana_color(ManaColor::Basic(color)),
-                    Stroke::new(1.5, Color32::from_black_alpha(200)),
-                ));
+                let place = Rect::from_center_size(rect.center(), Vec2::splat(rect.height() * 0.8));
+                let color = ManaColor::Basic(color);
+                paint_mana(painter, place, PaidMana::Crystal, color, 255);
             }
         }
     }

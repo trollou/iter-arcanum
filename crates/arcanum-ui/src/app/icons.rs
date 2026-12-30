@@ -10,8 +10,8 @@ use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 
 use crate::{
     CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, HeroSide, Icon, IconButton,
-    IconValue, ImageId, ImagePaint, InventoryLine, TOKEN_EMPTY_IMAGE, TokenLine, ValuePiece,
-    crystal_image, die_image, token_image,
+    IconValue, ImageId, ImagePaint, InventoryLine, PaidMana, TOKEN_EMPTY_IMAGE, TokenLine,
+    ValuePiece, crystal_image, die_image, token_image,
 };
 use arcanum_core::{BasicColor, ManaColor};
 
@@ -341,51 +341,16 @@ impl IterArcanumApp {
     }
 
     /// Ligne « Jetons : » : le jeton rond de chaque couleur, or et noir compris (spec 025 ;
-    /// spec #473).
-    pub(super) fn token_line(&mut self, ui: &mut egui::Ui, tokens: &TokenLine) {
+    /// spec #473), puis les jetons dépensés ce tour, grisés (spec 073, C26).
+    pub(super) fn token_line(&self, ui: &mut egui::Ui, tokens: &TokenLine) {
         let size = icon_size(ui);
         ui.horizontal_wrapped(|ui| {
             ui.label(&tokens.title);
-            for token in &tokens.tokens {
-                let texture = self.icon_texture(ui, token_image(token.color), size);
+            let available = tokens.tokens.iter().map(|token| (token, 255));
+            let spent = tokens.spent.iter().map(|token| (token, 70));
+            for (token, opacity) in available.chain(spent) {
                 let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-                match texture {
-                    Some(texture) => {
-                        ui.painter().image(texture, rect, full_uv(), Color32::WHITE);
-                    }
-                    None => {
-                        ui.painter().circle(
-                            rect.center(),
-                            6.0,
-                            mana_color(token.color),
-                            Stroke::new(1.0, SWATCH_STROKE),
-                        );
-                    }
-                }
-                response.on_hover_text(super::widgets::rich_text(
-                    ui.style(),
-                    &token.tooltip,
-                    &self.catalog,
-                ));
-            }
-            // Spec 073, C26 : les jetons dépensés ce tour, grisés.
-            for token in &tokens.spent {
-                let texture = self.icon_texture(ui, token_image(token.color), size);
-                let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-                let tint = Color32::from_white_alpha(70);
-                match texture {
-                    Some(texture) => {
-                        ui.painter().image(texture, rect, full_uv(), tint);
-                    }
-                    None => {
-                        ui.painter().circle(
-                            rect.center(),
-                            6.0,
-                            mana_color(token.color).gamma_multiply(0.35),
-                            Stroke::new(1.0, SWATCH_STROKE),
-                        );
-                    }
-                }
+                paint_mana(ui.painter(), rect, PaidMana::Token, token.color, opacity);
                 response.on_hover_text(super::widgets::rich_text(
                     ui.style(),
                     &token.tooltip,
@@ -393,6 +358,47 @@ impl IterArcanumApp {
                 ));
             }
         });
+    }
+}
+
+/// Un dé, un cristal ou un jeton de mana, le même dessin partout (spec #473), plus ou moins
+/// opaque ; sans fichier, un carré arrondi, un losange ou un rond cerclé (L1).
+pub(super) fn paint_mana(
+    painter: &egui::Painter,
+    rect: Rect,
+    kind: PaidMana,
+    color: ManaColor,
+    opacity: u8,
+) {
+    let image = match (kind, color) {
+        (PaidMana::Die, _) => Some(die_image(color)),
+        (PaidMana::Token, _) => Some(token_image(color)),
+        (PaidMana::Crystal, ManaColor::Basic(color)) => Some(crystal_image(color)),
+        (PaidMana::Crystal, _) => None,
+    };
+    if let Some(texture) = image.and_then(|image| CardIcons::read(painter.ctx()).get(image)) {
+        painter.image(texture, rect, full_uv(), Color32::from_white_alpha(opacity));
+        return;
+    }
+    let fill = mana_color(color).gamma_multiply_u8(opacity);
+    let stroke = Stroke::new(1.0, SWATCH_STROKE);
+    let center = rect.center();
+    let size = rect.width();
+    match kind {
+        PaidMana::Die => {
+            let square = rect.shrink(size * 0.1);
+            painter.rect(square, 3.0, fill, stroke, egui::StrokeKind::Inside);
+        }
+        PaidMana::Token => {
+            painter.circle(center, size * 0.4, fill, stroke);
+            painter.circle_stroke(center, size * 0.25, stroke);
+        }
+        PaidMana::Crystal => {
+            let half = Vec2::new(size * 0.3, size * 0.45);
+            let diamond = [(0.0, -1.0), (1.0, 0.0), (0.0, 1.0), (-1.0, 0.0)]
+                .map(|(x, y)| center + half * Vec2::new(x, y));
+            painter.add(egui::Shape::convex_polygon(diamond.to_vec(), fill, stroke));
+        }
     }
 }
 
