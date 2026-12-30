@@ -152,7 +152,8 @@ fn skills_section_lists_owned_skills() {
     let state = owning(state, &[Skill::DoubleTime, Skill::Inspiration]);
     let section = section(&state, &ScreenMode::Normal, &catalog);
     assert_eq!(section.title, "Compétences");
-    assert_eq!(section.pile, "Pile : 0");
+    // Issue #483 : le nombre de compétences restant dans la pile ne s'affiche pas.
+    assert!(!format!("{section:?}").contains("Pile"));
     let lines: Vec<(&str, &str, Option<&str>)> = section
         .skills
         .iter()
