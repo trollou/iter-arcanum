@@ -624,7 +624,8 @@ pub(super) fn token_window(
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
+            // Sur une seule ligne : repliée, elle séparerait un jeton de son bouton.
+            ui.horizontal(|ui| {
                 for button in &window.tokens {
                     super::bottom_panel::mana_swatch(ui, button.color);
                     if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog)
