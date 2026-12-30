@@ -38,7 +38,7 @@ fn size_id() -> Id {
 pub(super) fn begin(ctx: &egui::Context, targets: Vec<TutorialTarget>) {
     ctx.data_mut(|data| {
         data.insert_temp(wanted_id(), targets);
-        data.insert_temp(found_id(), Vec::<Rect>::new());
+        data.insert_temp(found_id(), Vec::<(usize, Rect)>::new());
     });
 }
 
@@ -46,17 +46,19 @@ pub(super) fn begin(ctx: &egui::Context, targets: Vec<TutorialTarget>) {
 pub(super) fn mark(ui: &egui::Ui, target: TutorialTarget, rect: Rect) {
     let ctx = ui.ctx();
     // Une cible recouverte par une autre couche (fenêtre ouverte) ne se surligne pas : le clic irait à la fenêtre.
+    // La bulle, elle, se déplacera : la compter la figerait sur sa cible.
+    let bubble = LayerId::new(Order::Tooltip, Id::unique("tutorial_bubble"));
     if ctx
         .layer_id_at(rect.center())
-        .is_some_and(|layer| layer != ui.layer_id())
+        .is_some_and(|layer| layer != ui.layer_id() && layer != bubble)
     {
         return;
     }
     ctx.data_mut(|data| {
         let wanted: Vec<TutorialTarget> = data.get_temp(wanted_id()).unwrap_or_default();
-        if wanted.contains(&target) {
-            data.get_temp_mut_or_default::<Vec<Rect>>(found_id())
-                .push(rect);
+        if let Some(rank) = wanted.iter().position(|wanted| *wanted == target) {
+            data.get_temp_mut_or_default::<Vec<(usize, Rect)>>(found_id())
+                .push((rank, rect));
         }
     });
 }
@@ -76,14 +78,22 @@ pub(super) fn paint(
     catalog: &Catalog,
 ) -> Option<Command> {
     let screen = ctx.content_rect();
-    let found: Vec<Rect> = ctx
+    let found: Vec<(usize, Rect)> = ctx
         .data(|data| data.get_temp(found_id()))
         .unwrap_or_default();
+    // La pointe vise la première cible de l'étape, les autres ne sont que surlignées.
+    let union = found
+        .iter()
+        .min_by_key(|(rank, _)| *rank)
+        .map(|(_, rect)| rect.expand(HALO).intersect(screen));
+    if let (Some(path), Some(at)) = (std::env::var_os("ARCANUM_MAQUETTE_472"), union) {
+        let at = at.center();
+        let _ = std::fs::write(path, format!("{} {}\n", at.x, at.y));
+    }
     let found: Vec<Rect> = found
         .into_iter()
-        .map(|rect| rect.expand(HALO).intersect(screen))
+        .map(|(_, rect)| rect.expand(HALO).intersect(screen))
         .collect();
-    let union = found.iter().copied().reduce(|a, b| a.union(b));
     veil(ctx, screen, &found);
     outline(ctx, &found, animations);
     let size: Vec2 = ctx
@@ -116,12 +126,9 @@ pub(super) fn paint(
                     egui::ScrollArea::vertical()
                         .max_height(screen.height() / 2.0)
                         .show(ui, |ui| {
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(&bubble.text).size(15.0).color(TEXT),
-                                )
-                                .wrap(),
-                            );
+                            for line in bubble.text.split('\n') {
+                                rich_line(ui, line, catalog);
+                            }
                         });
                     ui.add_space(8.0);
                     ui.horizontal(|ui| {
@@ -162,6 +169,24 @@ pub(super) fn paint(
         ctx.request_repaint();
     }
     clicked
+}
+
+/// Une ligne de la bulle : icônes, mots de couleur, et `**gras**` pour l'action à faire.
+fn rich_line(ui: &mut egui::Ui, line: &str, catalog: &Catalog) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(0.0, 3.0);
+        for (index, part) in line.split("**").enumerate() {
+            let bold = index % 2 == 1;
+            super::icons::marked_pieces(ui, part, catalog, &|text| {
+                let text = RichText::new(text).size(15.0).color(TEXT);
+                if bold {
+                    text.family(egui::FontFamily::Name("bold".into()))
+                } else {
+                    text
+                }
+            });
+        }
+    });
 }
 
 /// Le voile : tout l'écran assombri, fenêtres comprises, sauf sur chaque cible.
@@ -243,6 +268,12 @@ fn place(
         return (Rect::from_center_size(screen.center(), size), None);
     };
     let inside = screen.shrink(8.0);
+    // Un bouton dans une cible plus grande (l'effet d'une carte) : la bulle à côté de la grande,
+    // la pointe allongée jusqu'au bouton.
+    let outer = found
+        .iter()
+        .copied()
+        .find(|rect| *rect != target && rect.expand(8.0).contains_rect(target));
     let clamp_x = |x: f32| x.clamp(inside.left(), (inside.right() - size.x).max(inside.left()));
     let clamp_y = |y: f32| y.clamp(inside.top(), (inside.bottom() - size.y).max(inside.top()));
     let candidates = [
@@ -278,7 +309,49 @@ fn place(
     let fits = |rect: &Rect| {
         inside.contains_rect(*rect) && found.iter().all(|cible| !cible.intersects(*rect))
     };
-    let (side, rect) = candidates
+    let candidates = match outer {
+        // Un bouton rond du plateau : à côté, pour ne cacher ni la figurine ni l'ennemi.
+        None if target.width() < 80.0 && (target.width() - target.height()).abs() < 4.0 => {
+            let [below, above, right, left] = candidates;
+            vec![right, left, below, above]
+        }
+        None => candidates.to_vec(),
+        Some(outer) => {
+            let y = clamp_y(target.center().y - size.y / 2.0);
+            vec![
+                (Side::Right, pos2(outer.right() + GAP, y)),
+                (Side::Left, pos2(outer.left() - GAP - size.x, y)),
+            ]
+        }
+    };
+    // Puis les mêmes côtés, la bulle glissée le long de la cible pour éviter les autres.
+    let mut slid: Vec<(Side, Pos2)> = candidates.clone();
+    for step in 1..40 {
+        for sign in [-1.0, 1.0] {
+            let shift = sign * 20.0 * step as f32;
+            for (side, min) in &candidates {
+                let moved = match side {
+                    Side::Below | Side::Above => pos2(clamp_x(min.x + shift), min.y),
+                    _ => pos2(min.x, clamp_y(min.y + shift)),
+                };
+                let rect = Rect::from_min_size(moved, size);
+                let aligned = match side {
+                    Side::Below | Side::Above => {
+                        rect.x_range().contains(target.center().x - 16.0)
+                            && rect.x_range().contains(target.center().x + 16.0)
+                    }
+                    _ => {
+                        rect.y_range().contains(target.center().y - 16.0)
+                            && rect.y_range().contains(target.center().y + 16.0)
+                    }
+                };
+                if aligned {
+                    slid.push((*side, moved));
+                }
+            }
+        }
+    }
+    let (side, rect) = slid
         .iter()
         .map(|(side, min)| (*side, Rect::from_min_size(*min, size)))
         .find(|(_, rect)| fits(rect))

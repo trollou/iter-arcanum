@@ -199,7 +199,8 @@ pub enum ValuePiece {
 /// Les noms des repères d'icône `[[nom]]` d'un libellé, et leur icône : capacités des ennemis
 /// (spec #27, Q3 et Q4), puis points des textes de cartes, nommés comme leurs clés `effect.*`
 /// (spec #68, Q2).
-pub const ICON_MARKERS: [(&str, Icon); 29] = [
+pub const ICON_MARKERS: [(&str, Icon); 30] = [
+    ("sideways", Icon::Sideways),
     ("fortified", Icon::Ability(EnemyAbility::Fortified)),
     ("swift", Icon::Ability(EnemyAbility::Swift)),
     ("brutal", Icon::Ability(EnemyAbility::Brutal)),

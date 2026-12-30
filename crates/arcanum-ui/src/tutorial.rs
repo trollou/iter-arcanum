@@ -16,9 +16,9 @@ pub const TUTORIAL_HERO: Hero = Hero::Tovak;
 pub fn tutorial_config() -> GameConfig {
     GameConfig {
         seed: TUTORIAL_SEED,
-        scenario: Scenario::first_reconnaissance().without_dummy(),
+        scenario: Scenario::first_reconnaissance(),
         heroes: vec![TUTORIAL_HERO],
-        dummy_hero: Default::default(),
+        dummy_hero: arcanum_core::DummyHeroChoice::Hero(Hero::Norowas),
         player_names: Vec::new(),
         seats: Vec::new(),
     }
@@ -44,12 +44,15 @@ pub enum StepKind {
 pub struct TutorialStep {
     pub id: &'static str,
     pub kind: StepKind,
+    /// Les bulles des fenêtres de choix que l'action ouvre, dans l'ordre (« s1_3_die »).
+    pub windows: &'static [&'static str],
 }
 
 const fn next(id: &'static str) -> TutorialStep {
     TutorialStep {
         id,
         kind: StepKind::Next,
+        windows: &[],
     }
 }
 
@@ -61,7 +64,29 @@ const fn act(
     TutorialStep {
         id,
         kind: StepKind::Action { accepts, done },
+        windows: &[],
     }
+}
+
+const fn act_in(
+    id: &'static str,
+    windows: &'static [&'static str],
+    accepts: fn(&PlayerView, &Action) -> bool,
+    done: Option<fn(&PlayerView) -> bool>,
+) -> TutorialStep {
+    TutorialStep {
+        id,
+        kind: StepKind::Action { accepts, done },
+        windows,
+    }
+}
+
+/// Le nombre de bulles du script, fenêtres comprises, avant l'étape `index`.
+pub(crate) fn bubbles_before(index: usize) -> usize {
+    TUTORIAL_SCRIPT[..index]
+        .iter()
+        .map(|step| 1 + step.windows.len())
+        .sum()
 }
 
 // Coordonnées : docs/reference/bac-a-sable.md ; actions relevées sur la graine 4 (spec #156,
@@ -80,12 +105,6 @@ fn play_of(action: &Action, card: BasicAction) -> Option<&CardPlay> {
         Action::PlayCard { card: id, play } if id.card() == DeedCard::Basic(card) => Some(play),
         _ => None,
     }
-}
-
-fn in_hand(view: &PlayerView, card: BasicAction) -> bool {
-    view.hand
-        .iter()
-        .any(|id| id.card() == DeedCard::Basic(card))
 }
 
 fn basic(action: &Action, card: BasicAction, wanted: u8) -> bool {
@@ -197,15 +216,16 @@ fn s1_3(view: &PlayerView, action: &Action) -> bool {
 
 /// 1.5 : l'autre Endurance, puis le trajet par (0, −1) et (1, −2), qui évite les Chevaucheurs.
 fn s1_5(view: &PlayerView, action: &Action) -> bool {
-    if in_hand(view, BasicAction::Stamina) {
-        return basic(action, BasicAction::Stamina, 0);
-    }
     walk(
         view,
         action,
         PORTAL,
         &[Hex::new(0, -1), Hex::new(1, -2), VILLAGE],
     )
+}
+
+fn s1_5_card(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::Stamina, 0)
 }
 
 fn s1_6(_: &PlayerView, action: &Action) -> bool {
@@ -217,12 +237,12 @@ fn s1_7(_: &PlayerView, action: &Action) -> bool {
 }
 
 /// 1.8 : Tranquillité, puis Source de mana, de côté pour l'Influence.
-fn s1_8(view: &PlayerView, action: &Action) -> bool {
-    if in_hand(view, BasicAction::Tranquility) {
-        sideways_influence(action, BasicAction::Tranquility)
-    } else {
-        sideways_influence(action, BasicAction::ManaDraw)
-    }
+fn s1_8(_: &PlayerView, action: &Action) -> bool {
+    sideways_influence(action, BasicAction::Tranquility)
+}
+
+fn s1_8b(_: &PlayerView, action: &Action) -> bool {
+    sideways_influence(action, BasicAction::ManaDraw)
 }
 
 fn s1_9(_: &PlayerView, action: &Action) -> bool {
@@ -290,45 +310,67 @@ fn s3_2(_: &PlayerView, action: &Action) -> bool {
     matches!(action, Action::Explore { position } if TilePosition::from_center(NEW_TILE) == Some(*position))
 }
 
-/// 3.4 : Marche, Célérité et Instinct pour le Mouvement, dans n'importe quel ordre ; puis la
-/// mine par le village (3, −4).
-fn s3_4(view: &PlayerView, action: &Action) -> bool {
-    let cards = [
-        BasicAction::March,
-        BasicAction::Swiftness,
-        BasicAction::Instinct,
-    ];
-    if cards.iter().any(|card| in_hand(view, *card)) {
-        return cards.iter().any(|card| basic(action, *card, 0));
-    }
+/// 3.4 : Marche, Célérité puis Instinct pour le Mouvement, une bulle par carte ; puis la mine
+/// par le village (3, −4).
+fn s3_4_swiftness(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::Swiftness, 0)
+}
+
+fn s3_4_instinct(_: &PlayerView, action: &Action) -> bool {
+    basic(action, BasicAction::Instinct, 0)
+}
+
+fn s3_4b(view: &PlayerView, action: &Action) -> bool {
     walk(view, action, VILLAGE, &[Hex::new(3, -4), MINE])
 }
 
 /// Le script du tutoriel, dans l'ordre (spec #156, tableau « Le script »).
-pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
+pub const TUTORIAL_SCRIPT: [TutorialStep; 62] = [
     next("b1"),
-    act("t1", t1, Some(|view| view.tactic_choice.is_empty())),
-    next("s1_1"),
-    next("s1_2"),
-    act("s1_3", s1_3, Some(|view| view.move_points == 4)),
-    next("s1_4"),
-    act("s1_5", s1_5, Some(|view| view.figure == Some(VILLAGE))),
-    act("s1_6", s1_6, Some(|view| view.interaction.is_some())),
-    act("s1_7", s1_7, Some(|view| view.influence_points == 2)),
-    act("s1_8", s1_8, Some(|view| view.influence_points == 4)),
-    act(
-        "s1_9",
-        s1_9,
-        Some(|view| {
-            view.units
-                .iter()
-                .any(|unit| unit.card.unit == Unit::Peasants)
-        }),
+    act_in(
+        "t1",
+        &["t1_ok"],
+        t1,
+        Some(|view| view.tactic_choice.is_empty()),
     ),
-    act("s1_10", end_turn_keeping_cards, Some(|view| view.turn >= 2)),
+    next("d1"),
+    next("d2"),
+    next("s1_1"),
+    next("ui_hero"),
+    next("ui_menu"),
+    next("ui_scenario"),
+    next("ui_round"),
+    next("s1_2"),
+    next("ui_tiles"),
+    next("ui_source"),
+    act_in("s1_3", &[], s1_3, Some(|view| view.move_points == 4)),
+    next("s1_4"),
+    act("s1_5", s1_5_card, Some(|view| view.move_points == 6)),
+    act("s1_5b", s1_5, Some(|view| view.figure == Some(VILLAGE))),
+    act("s1_6", s1_6, Some(|view| view.interaction.is_some())),
+    next("inf"),
+    next("rep"),
+    act("s1_7", s1_7, Some(|view| view.influence_points == 2)),
+    next("heal"),
+    act("s1_8", s1_8, Some(|view| view.influence_points == 3)),
+    act("s1_8b", s1_8b, Some(|view| view.influence_points == 4)),
+    act("s1_9", s1_9, Some(|view| !view.units.is_empty())),
+    act_in(
+        "s1_10",
+        &[],
+        end_turn_keeping_cards,
+        Some(|view| view.turn >= 2),
+    ),
+    next("d3"),
+    next("d4"),
     next("s2_1"),
     act("s2_2", s2_2, Some(|view| view.combat.is_some())),
+    next("s2_3e"),
     next("s2_3"),
+    next("s2_3a"),
+    next("s2_3b"),
+    next("s2_3c"),
+    next("s2_3d"),
     act(
         "s2_4",
         next_phase,
@@ -343,7 +385,7 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
         next_phase,
         Some(|view| combat_phase(view) == Some(CombatPhase::Attack)),
     ),
-    act("s2_12", s2_12, Some(|view| attack_points(view) == 4)),
+    act_in("s2_12", &[], s2_12, Some(|view| attack_points(view) == 4)),
     act(
         "s2_13",
         s2_13,
@@ -358,12 +400,20 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
         s2_14,
         Some(|view| view.combat.as_ref().is_none_or(|combat| combat.ended)),
     ),
-    act(
+    next("lvl"),
+    act_in(
         "s2_15",
+        &["s2_15_ok"],
         end_turn_keeping_cards,
         Some(|view| !view.skill_choice.is_empty()),
     ),
-    act("s2_16", s2_16, Some(|view| view.turn >= 3)),
+    act_in(
+        "s2_16",
+        &["s2_16_card", "s2_16_ok"],
+        s2_16,
+        Some(|view| view.turn >= 3),
+    ),
+    next("map"),
     act("s3_1", s3_1, Some(|view| view.move_points == 2)),
     act(
         "s3_2",
@@ -371,11 +421,25 @@ pub const TUTORIAL_SCRIPT: [TutorialStep; 32] = [
         Some(|view| view.map.space(NEW_TILE).is_some()),
     ),
     next("s3_3"),
-    act("s3_4", s3_4, Some(|view| view.figure == Some(MINE))),
-    act("s3_5", end_turn_keeping_cards, Some(|view| view.turn >= 4)),
+    next("s3_3b"),
+    act("s3_4", s3_1, Some(|view| view.move_points == 2)),
+    act("s3_4s", s3_4_swiftness, Some(|view| view.move_points == 4)),
+    act("s3_4i", s3_4_instinct, Some(|view| view.move_points == 6)),
+    act("s3_4b", s3_4b, Some(|view| view.figure == Some(MINE))),
+    next("mine"),
+    next("mana"),
+    act_in(
+        "s3_5",
+        &["s3_5_ok"],
+        end_turn_keeping_cards,
+        Some(|view| view.turn >= 4),
+    ),
+    next("cry"),
+    next("off"),
     TutorialStep {
         id: "e1",
         kind: StepKind::Finish,
+        windows: &[],
     },
 ];
 
@@ -395,6 +459,22 @@ pub enum TutorialTarget {
     Unit(Unit),
     /// La barre des phases du combat.
     CombatPhases,
+    /// Maquette #472 : une phase du combat, un ennemi, et les zones de l'écran présentées.
+    Phase(usize),
+    Enemies,
+    Menu,
+    Scenario,
+    Round,
+    Tiles,
+    HeroCard,
+    FameBar,
+    Influence,
+    Reputation,
+    Deck,
+    Crystals,
+    DummyCard,
+    DummyTactic,
+    DummyPiles,
     /// Les compétences de la fenêtre du niveau pair.
     LevelSkills,
     /// L'offre d'actions avancées de la même fenêtre.
@@ -430,53 +510,84 @@ fn card_target(view: &PlayerView, card: BasicAction) -> Option<TutorialTarget> {
 /// Les cibles de l'étape `id` hors des fenêtres de choix (spec #156, tableau « Le script ») ;
 /// la session y substitue le bouton de la fenêtre ouverte.
 pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
-    use TutorialTarget::{Button, CombatPhases, Hand, Hex as At, LevelSkills};
+    use TutorialTarget::{Button, Hex as At, *};
     let accepted = Button(crate::Command::Play(0));
-    let cards = |cards: &[BasicAction]| -> Vec<TutorialTarget> {
-        cards
-            .iter()
-            .filter_map(|card| card_target(view, *card))
-            .collect()
-    };
-    let card_or =
-        |card: BasicAction, then: TutorialTarget| vec![card_target(view, card).unwrap_or(then)];
+    let card = |card: BasicAction| card_target(view, card);
+    // Le bouton d'effet, puis sa carte.
+    let play = |id: BasicAction| [Some(accepted), card(id)].into_iter().flatten().collect();
     match id {
-        "s1_1" => vec![Hand],
-        "s1_2" => vec![TutorialTarget::TurnProgress],
-        "s1_3" => cards(&[BasicAction::Stamina]),
-        "s1_4" => vec![At(WOLF_RIDERS), At(PROWLERS)],
-        "s1_5" => card_or(BasicAction::Stamina, At(VILLAGE)),
-        "s1_7" => cards(&[BasicAction::Threaten]),
-        "s1_8" => card_or(
-            BasicAction::Tranquility,
-            card_target(view, BasicAction::ManaDraw).unwrap_or(accepted),
-        ),
-        "s1_10" | "s2_15" | "s3_5" => vec![Button(crate::Command::OpenEndTurn)],
-        "s2_1" | "s2_8" => vec![TutorialTarget::Unit(Unit::Peasants)],
-        "s2_2" => vec![At(WOLF_RIDERS), accepted],
-        "s2_3" => vec![CombatPhases],
-        "s2_6" => cards(&[BasicAction::ColdToughness]),
-        "s2_7" | "s2_12" => cards(&[BasicAction::Rage]),
-        "s2_16" => vec![LevelSkills],
-        "s3_1" => [cards(&[BasicAction::March]), vec![At(NEW_TILE)]].concat(),
-        "s3_2" => vec![At(NEW_TILE)],
-        "s3_3" => vec![At(KEEP), At(MINE)],
-        "s3_4" => {
-            let left = cards(&[
-                BasicAction::March,
-                BasicAction::Swiftness,
-                BasicAction::Instinct,
-            ]);
-            if left.is_empty() {
-                vec![At(MINE)]
-            } else {
-                left
-            }
-        }
-        // T1 : un clic encadre Lève-tôt, puis « Valider » (la fenêtre de choix de la session).
-        "t1" => vec![Button(crate::Command::SelectTactic(Tactic::EarlyBird))],
         "b1" | "e1" => Vec::new(),
-        // 1.6, 1.9 et les boutons du combat : la seule action acceptée.
+        "t1" => vec![Button(crate::Command::SelectTactic(Tactic::EarlyBird))],
+        "d1" => vec![DummyCard],
+        "d2" => vec![DummyTactic],
+        "d3" | "d4" => vec![DummyPiles],
+        "s1_1" => vec![Hand],
+        "ui_hero" => vec![HeroCard],
+        "ui_menu" => vec![Menu],
+        "ui_scenario" => vec![Scenario],
+        "ui_round" => vec![Round],
+        "s1_2" => vec![TurnProgress],
+        "ui_tiles" => vec![Tiles],
+        "ui_source" => vec![Source],
+        "s1_3" => play(BasicAction::Stamina),
+        "s1_4" => vec![At(WOLF_RIDERS), At(PROWLERS)],
+        "s1_5" => play(BasicAction::Stamina),
+        "s1_5b" => vec![At(VILLAGE)],
+        "inf" => vec![Influence],
+        "rep" => vec![Reputation],
+        "s1_7" => vec![
+            accepted,
+            card(BasicAction::Threaten).unwrap_or(accepted),
+            Influence,
+        ],
+        "heal" => card(BasicAction::Tranquility).into_iter().collect(),
+        "s1_8" => vec![
+            accepted,
+            card(BasicAction::Tranquility).unwrap_or(accepted),
+            Influence,
+        ],
+        "s1_8b" => vec![
+            accepted,
+            card(BasicAction::ManaDraw).unwrap_or(accepted),
+            Influence,
+        ],
+        "s1_9" => vec![accepted, Influence],
+        "s1_10" | "s2_15" | "s3_5" => vec![Button(crate::Command::OpenEndTurn)],
+        "s2_1" => vec![TutorialTarget::Unit(arcanum_core::Unit::Peasants)],
+        "s2_3e" => vec![Enemies],
+        "s2_3" => vec![CombatPhases],
+        "s2_3a" => vec![Phase(0)],
+        "s2_3b" => vec![Phase(1)],
+        "s2_3c" => vec![Phase(2)],
+        "s2_3d" => vec![Phase(3)],
+        "s2_4" => vec![accepted, card(BasicAction::Swiftness).unwrap_or(accepted)],
+        "s2_6" => play(BasicAction::ColdToughness),
+        "s2_7" | "s2_12" => play(BasicAction::Rage),
+        "s2_8" => vec![accepted, TutorialTarget::Unit(arcanum_core::Unit::Peasants)],
+        "lvl" => vec![FameBar],
+        "s2_16" => vec![LevelSkills],
+        "map" => vec![At(NEW_TILE)],
+        "s3_1" => play(BasicAction::March),
+        "s3_2" => vec![accepted, At(NEW_TILE)],
+        "s3_3" => vec![At(KEEP)],
+        "s3_3b" => vec![At(MINE)],
+        "s3_4" => play(BasicAction::March),
+        "s3_4s" => play(BasicAction::Swiftness),
+        "s3_4i" => play(BasicAction::Instinct),
+        "s3_4b" | "mine" => vec![At(MINE)],
+        "mana" | "cry" => vec![Crystals],
+        "off" => vec![Button(crate::Command::OpenOffers)],
         _ => vec![accepted],
+    }
+}
+
+/// Les cases que le plateau amène à l'écran au début de l'étape.
+pub(crate) fn look_at(id: &str) -> Vec<Hex> {
+    let around = |hex: Hex| std::iter::once(hex).chain(hex.neighbors()).collect();
+    match id {
+        "s1_4" => vec![PROWLERS, WOLF_RIDERS, VILLAGE],
+        "s1_5b" => vec![PORTAL, VILLAGE],
+        "map" | "s3_2" | "s3_3" | "s3_3b" => around(NEW_TILE),
+        _ => Vec::new(),
     }
 }

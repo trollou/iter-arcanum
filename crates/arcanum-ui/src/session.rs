@@ -486,6 +486,17 @@ impl GameSession {
         }
         let index = self.tutorial?;
         let step = TUTORIAL_SCRIPT.get(index)?;
+        // La bulle de la fenêtre de choix ouverte, ou celle de l'étape.
+        let stage = match (&self.mode, step.id) {
+            (ScreenMode::Normal, _) => 0,
+            (ScreenMode::ChoosingLevelSkill(_), _) if self.validate_command().is_some() => 2,
+            _ => 1,
+        }
+        .min(step.windows.len());
+        let id = match stage {
+            0 => step.id,
+            stage => step.windows[stage - 1],
+        };
         let next = match step.kind {
             StepKind::Next => Some("tutorial.next"),
             StepKind::Finish => Some("tutorial.finish"),
@@ -495,11 +506,17 @@ impl GameSession {
             progress: catalog.format(
                 "tutorial.progress",
                 &[
-                    ("step", &(index + 1).to_string()),
-                    ("count", &TUTORIAL_SCRIPT.len().to_string()),
+                    (
+                        "step",
+                        &(crate::tutorial::bubbles_before(index) + stage + 1).to_string(),
+                    ),
+                    (
+                        "count",
+                        &crate::tutorial::bubbles_before(TUTORIAL_SCRIPT.len()).to_string(),
+                    ),
                 ],
             ),
-            text: catalog.text(&format!("tutorial.step.{}", step.id)),
+            text: catalog.text(&format!("tutorial.step.{id}")),
             next: next.map(|key| Button {
                 label: catalog.text(key),
                 command: Command::TutorialNext,

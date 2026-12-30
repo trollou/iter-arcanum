@@ -221,7 +221,15 @@ impl IterArcanumApp {
         if screen.step == NewGameStep::Hero
             && let Some(locked) = &screen.hero_locked
         {
-            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(locked)
+                        .size(18.0)
+                        .strong()
+                        .color(Color32::from_rgb(0xF0, 0x9A, 0x30)),
+                )
+                .wrap(),
+            );
         }
     }
 
@@ -255,7 +263,15 @@ impl IterArcanumApp {
             }
         });
         if let Some(locked) = &players.locked {
-            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+            ui.add(
+                egui::Label::new(
+                    RichText::new(locked)
+                        .size(18.0)
+                        .strong()
+                        .color(Color32::from_rgb(0xF0, 0x9A, 0x30)),
+                )
+                .wrap(),
+            );
         }
         ui.add_space(16.0);
         for row in &players.rows {

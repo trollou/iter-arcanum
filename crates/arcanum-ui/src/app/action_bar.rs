@@ -64,11 +64,11 @@ impl IterArcanumApp {
                 response = response.on_hover_text(tooltip);
             }
             if step.command.is_some() {
-                super::tutorial::mark_command(ui, step.command, response.rect);
                 if response.clicked() && armed {
                     clicked = step.command;
                 }
             }
+            super::tutorial::mark(ui, crate::TutorialTarget::Phase(index), response.rect);
             let rect = Rect::from_min_max(start, pos2(ui.cursor().min.x, start.y + 28.0));
             all = Some(all.map_or(rect, |known| known.union(rect)));
         }

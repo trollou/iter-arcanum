@@ -116,6 +116,19 @@ impl IterArcanumApp {
         }
         self.seen_tiles = tiles;
 
+        // Maquette #472 : l'étape du tutoriel amène sa case à l'écran, avec la place de la bulle.
+        let step = game.tutorial_step();
+        if step != self.looked_at {
+            self.looked_at = step;
+            let hexes = game
+                .tutorial()
+                .map(|step| crate::tutorial::look_at(step.id))
+                .unwrap_or_default();
+            if !hexes.is_empty() {
+                camera.reveal(area, &hexes);
+            }
+        }
+
         // Bornes de la caméra (spec 075, C5 à C7) : elles suivent le plateau et la zone.
         let bounds = CameraBounds::of(map, area);
         if self.recenter_requested || ui.input(|input| input.key_pressed(Key::Home)) {

@@ -24,6 +24,24 @@ use crate::{
 /// egui suit sinon le système, d'où un fond blanc sous Windows en mode clair (issue #66).
 pub fn apply_theme(ctx: &egui::Context) {
     ctx.set_theme(egui::ThemePreference::Dark);
+    // Maquette #472 : le gras de la bulle du tutoriel, Ubuntu Bold (UFL), et ses replis.
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(
+        "ubuntu_bold".into(),
+        std::sync::Arc::new(egui::FontData::from_static(include_bytes!(
+            "../../fonts/Ubuntu-Bold.ttf"
+        ))),
+    );
+    let mut bold = vec!["ubuntu_bold".to_string()];
+    bold.extend(
+        fonts.families[&egui::FontFamily::Proportional]
+            .iter()
+            .cloned(),
+    );
+    fonts
+        .families
+        .insert(egui::FontFamily::Name("bold".into()), bold);
+    ctx.set_fonts(fonts);
 }
 
 /// Textures des illustrations à dessiner dans une fenêtre (spec 072) : seulement celles chargées.
@@ -72,6 +90,8 @@ pub struct IterArcanumApp {
     catalog: Catalog,
     /// Calculé à la première image, quand la taille de la zone est connue.
     camera: Option<BoardCamera>,
+    /// Maquette #472 : l'étape du tutoriel dont la case a été amenée à l'écran.
+    looked_at: Option<usize>,
     /// Tuiles déjà posées à la dernière image, pour cadrer la nouvelle (issue #182).
     seen_tiles: Vec<arcanum_core::TilePosition>,
     recenter_requested: bool,
@@ -138,6 +158,7 @@ impl IterArcanumApp {
             client,
             catalog,
             camera: None,
+            looked_at: None,
             seen_tiles: Vec::new(),
             recenter_requested: false,
             images_dir,

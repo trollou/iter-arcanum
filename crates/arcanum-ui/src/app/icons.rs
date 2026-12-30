@@ -132,7 +132,9 @@ impl IterArcanumApp {
                         }
                         None => egui::Button::new(button.label.as_str()),
                     };
-                    if ui.add(widget).on_hover_text(&button.tooltip).clicked() {
+                    let response = ui.add(widget).on_hover_text(&button.tooltip);
+                    super::tutorial::mark_command(ui, Some(button.command), response.rect);
+                    if response.clicked() {
                         clicked = Some(button.command);
                     }
                 }
@@ -266,11 +268,21 @@ impl IterArcanumApp {
     pub(super) fn points_line(&mut self, ui: &mut egui::Ui, side: &HeroSide) {
         ui.horizontal_wrapped(|ui| {
             for value in side.level_stats.icons.iter().chain(&side.points.icons) {
+                let start = ui.cursor().min;
                 self.icon_value(ui, value, true);
+                if value.icon == Icon::Influence {
+                    let end = egui::pos2(ui.cursor().min.x, start.y + icon_size(ui));
+                    super::tutorial::mark(
+                        ui,
+                        crate::TutorialTarget::Influence,
+                        Rect::from_min_max(start, end),
+                    );
+                }
                 ui.add_space(4.0);
             }
             let note = &side.reputation;
             let response = ui.label(&note.text);
+            super::tutorial::mark(ui, crate::TutorialTarget::Reputation, response.rect);
             if let Some(tooltip) = &note.tooltip {
                 response.on_hover_text(tooltip);
             }
@@ -464,6 +476,59 @@ pub(super) fn marked_label(
             }
         }
     });
+}
+
+/// Les morceaux d'un texte à repères, posés à la suite dans une ligne déjà ouverte (bulle du
+/// tutoriel, fond clair : une pastille sombre sous chaque icône).
+pub(super) fn marked_pieces(
+    ui: &mut egui::Ui,
+    text: &str,
+    catalog: &arcanum_i18n::Catalog,
+    style: &dyn Fn(String) -> egui::RichText,
+) {
+    let icons: MarkerIcons = ui
+        .ctx()
+        .data(|data| data.get_temp(egui::Id::unique(MARKER_ICONS)))
+        .unwrap_or_default();
+    for piece in crate::icon_pieces(text, catalog) {
+        match piece {
+            ValuePiece::Text(words) => {
+                ui.add(egui::Label::new(style(words)).wrap());
+            }
+            // Le carré de couleur de la Source, puis le mot.
+            ValuePiece::Colored { text, color } => {
+                let (rect, _) = ui.allocate_exact_size(Vec2::new(16.0, 18.0), Sense::hover());
+                let square = Rect::from_center_size(rect.center(), Vec2::splat(12.0));
+                ui.painter()
+                    .rect_filled(square, 3.0, super::widgets::mana_color(color));
+                ui.painter().rect_stroke(
+                    square,
+                    3.0,
+                    Stroke::new(1.0, Color32::from_rgb(0x2A, 0x24, 0x1A)),
+                    egui::StrokeKind::Inside,
+                );
+                ui.add(egui::Label::new(style(text)).wrap());
+            }
+            ValuePiece::Icon(value) => match icons.0.get(&value.icon) {
+                Some(&texture) => {
+                    let (rect, response) =
+                        ui.allocate_exact_size(Vec2::new(22.0, 20.0), Sense::hover());
+                    ui.painter().rect_filled(
+                        rect.shrink2(Vec2::new(1.0, 0.0)),
+                        4.0,
+                        Color32::from_rgb(0x2A, 0x2C, 0x30),
+                    );
+                    let image = Rect::from_center_size(rect.center(), Vec2::splat(16.0));
+                    ui.painter()
+                        .image(texture, image, full_uv(), Color32::WHITE);
+                    icon_tooltip(response, &value);
+                }
+                None => {
+                    ui.label(style(value.tooltip.clone()));
+                }
+            },
+        }
+    }
 }
 
 /// L'infobulle d'une icône : son nom, ou son nom en gras et sa règle dessous, repliée (spec #27,
