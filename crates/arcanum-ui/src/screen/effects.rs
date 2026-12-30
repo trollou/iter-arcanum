@@ -151,7 +151,11 @@ fn modifier_texts(modifiers: &[ModifierKind], catalog: &Catalog) -> Vec<String> 
 }
 
 /// Le bouton avec son étoile et une ligne d'infobulle « ★ … » par effet de `lines`.
-fn with_star(mut button: EffectButton, lines: Vec<String>, catalog: &Catalog) -> EffectButton {
+pub(super) fn with_star(
+    mut button: EffectButton,
+    lines: Vec<String>,
+    catalog: &Catalog,
+) -> EffectButton {
     for line in lines {
         let line = catalog.format("play.star_line", &[("effect", &line)]);
         button.tooltip = format!("{}\n{line}", button.tooltip);

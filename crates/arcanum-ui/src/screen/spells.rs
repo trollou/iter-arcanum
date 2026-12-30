@@ -1,7 +1,7 @@
 //! Sorts (spec 054) : boutons d'effet d'un sort, bandeau du choix du mana et de l'ennemi visé,
 //! bouton « Lancer » de l'offre de sorts.
 
-use arcanum_core::{CastTargets, CommonCard, DeedCard};
+use arcanum_core::{CastTargets, CommonCard, DeedCard, Spell};
 
 use super::*;
 
@@ -47,6 +47,12 @@ pub(super) fn spell_option_label(
     if points == Effect::OthersOnly && interactions {
         return catalog.text("effect.others_lose_crystal");
     }
+    if let Effect::WoundsPerCrystal(color) = points
+        && interactions
+    {
+        let color = color_name(color, catalog);
+        return catalog.format("effect.all_wounds_per_crystal", &[("color", &color)]);
+    }
     let kinds = effect.option_modifiers(option);
     if options.len() == 1
         && (!kinds.is_empty() || !has_points(points))
@@ -58,12 +64,45 @@ pub(super) fn spell_option_label(
     if points != Effect::Nothing {
         parts.push(effect_text(points, catalog));
     }
+    if let Effect::AttackPerEnemy { per, .. } | Effect::BlockPerEnemy { per, .. } = points {
+        parts.push(catalog.format("effect.per_enemy", &[("amount", &per.to_string())]));
+    }
     parts.extend(
         kinds
             .iter()
             .map(|kind| super::play_area::modifier_text(*kind, catalog)),
     );
-    parts.join(", ")
+    let label = parts.join(", ");
+    match against_others(points, strong, catalog).filter(|_| interactions) {
+        Some(others) => catalog.format(
+            "effect.with_others",
+            &[("effect", &label), ("others", &others)],
+        ),
+        None => label,
+    }
+}
+
+/// Ce que l'effet d'un sort fait en plus aux autres joueurs (issue #480) : la Blessure de
+/// Malédiction de mana, l'unité épuisée par Flux et Vol d'énergie.
+fn against_others(effect: Effect, strong: bool, catalog: &Catalog) -> Option<String> {
+    match effect {
+        Effect::ClaimDie { .. } if strong => Some(catalog.text("effect.others_wound_by_color")),
+        Effect::ReadyAnyUnit { .. } => {
+            let level = if strong { "3" } else { "2" };
+            Some(catalog.format("effect.others_spend_unit", &[("level", level)]))
+        }
+        _ => None,
+    }
+}
+
+/// Les lignes d'étoile d'un cristal de Lecture d'esprit : la défausse des autres joueurs, et la
+/// carte volée par Vol d'esprit (issue #480).
+fn mind_read_lines(strong: bool, catalog: &Catalog) -> Vec<String> {
+    let mut lines = vec![catalog.text("play.star_others_discard")];
+    if strong {
+        lines.push(catalog.text("play.star_steal"));
+    }
+    lines
 }
 
 /// Le libellé écrit propre à une option, `basic_label_<n>` ou `strong_label_<n>` (n compté depuis
@@ -563,13 +602,12 @@ pub(super) fn spell_effects(
                 let label = spell_option_label(card, strong, option, combat, interactions, catalog);
                 let points = against_combat(points, combat);
                 let kinds = effect.option_modifiers(option);
-                let face = if points == Effect::OthersOnly {
-                    EffectFace::Text(label.clone())
-                } else if kinds.is_empty() && has_points(points) {
-                    effects_face(points, catalog)
-                } else {
-                    EffectFace::Text(label.clone())
-                };
+                // Issue #480 : un bouton à texte dit le libellé entier, autres joueurs compris.
+                let face = Some(points)
+                    .filter(|&points| kinds.is_empty() && has_points(points))
+                    .map(|points| effects_face(points, catalog))
+                    .filter(|face| !matches!(face, EffectFace::Text(_)))
+                    .unwrap_or_else(|| EffectFace::Text(label.clone()));
                 // Spec #11 C9 : le renforcé ne répète plus son mana (couleur et noir), dans le
                 // titre du bloc ; seul un mana en plus garde sa pastille.
                 let color = match (effect.option_mana(option), strong) {
@@ -636,6 +674,9 @@ pub(super) fn spell_effects(
                     command,
                     tooltip,
                 };
+                if card.card() == DeedCard::Spell(Spell::MindRead) && interactions {
+                    return with_star(button, mind_read_lines(strong, catalog), catalog);
+                }
                 super::effects::starred(button, card, strong, option, catalog)
             })
             .collect()
