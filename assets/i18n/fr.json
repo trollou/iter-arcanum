@@ -1122,9 +1122,7 @@
     "line_from_offer": "{card} (depuis l'offre) : {effect}",
     "line_sideways": "{card} : {effect} (de côté)",
     "line_discarding": "{card} : {effect}, {discarded} défaussée",
-    "line_strong_die": "{card} (renforcée, dé {color}) : {effect}",
-    "line_strong_crystal": "{card} (renforcée, cristal {color}) : {effect}",
-    "line_strong_token": "{card} (renforcée, jeton {color}) : {effect}",
+    "line_strong": "{card} (renforcée avec {mana}) : {effect}",
     "line_boosted": "{card} (renforcée gratuitement) : {effect}",
     "tokens": "Jetons :",
     "token_tooltip": "Jeton de mana {color} : à utiliser ce tour, rendu à la réserve à la fin du tour.",
@@ -1249,8 +1247,7 @@
       "depleted": "Dé de mana {color} : épuisé, inutilisable {time_of_day_lower}.",
       "taken": "Dé de mana {color} : pris ce tour, relancé à la fin du tour.",
       "set": "Dé de mana {color} : mis sur {color} ce tour, rendu sans être relancé."
-    },
-    "taken": "pris :"
+    }
   },
   "inventory": {
     "crystals": {

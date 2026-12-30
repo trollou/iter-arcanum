@@ -10,9 +10,10 @@ use super::{IterArcanumApp, SWATCH_STROKE, full_uv};
 
 use crate::{
     CRYSTAL_EMPTY_IMAGE, Command, CrystalGroup, DummyCrystals, HeroSide, Icon, IconButton,
-    IconValue, ImageId, ImagePaint, InventoryLine, TokenLine, ValuePiece, crystal_image,
+    IconValue, ImageId, ImagePaint, InventoryLine, TOKEN_EMPTY_IMAGE, TokenLine, ValuePiece,
+    crystal_image, die_image, token_image,
 };
-use arcanum_core::ManaColor;
+use arcanum_core::{BasicColor, ManaColor};
 
 /// Une icône occupe la hauteur du texte, un peu plus (spec 071, « Interface »).
 pub(super) fn icon_size(ui: &egui::Ui) -> f32 {
@@ -231,8 +232,10 @@ impl IterArcanumApp {
         let images = Icon::all()
             .into_iter()
             .map(Icon::image)
-            .chain(arcanum_core::BasicColor::ALL.map(crystal_image))
-            .chain([CRYSTAL_EMPTY_IMAGE])
+            .chain(BasicColor::ALL.map(crystal_image))
+            .chain([TOKEN_EMPTY_IMAGE])
+            .chain(ManaColor::ALL.map(token_image))
+            .chain(ManaColor::ALL.map(die_image))
             .chain(
                 ["village", "monastery", "keep", "mage_tower", "city_blue"]
                     .map(|stem| ImageId::new("site", stem)),
@@ -337,17 +340,14 @@ impl IterArcanumApp {
         response.on_hover_text(&group.tooltip);
     }
 
-    /// Ligne « Jetons : » : le cristal de la couleur de chaque jeton, or et noir compris (spec
-    /// 025 ; spec 071, C7).
+    /// Ligne « Jetons : » : le jeton rond de chaque couleur, or et noir compris (spec 025 ;
+    /// spec #473).
     pub(super) fn token_line(&mut self, ui: &mut egui::Ui, tokens: &TokenLine) {
         let size = icon_size(ui);
         ui.horizontal_wrapped(|ui| {
             ui.label(&tokens.title);
             for token in &tokens.tokens {
-                let texture = match token.color {
-                    ManaColor::Basic(color) => self.icon_texture(ui, crystal_image(color), size),
-                    _ => None,
-                };
+                let texture = self.icon_texture(ui, token_image(token.color), size);
                 let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
                 match texture {
                     Some(texture) => {
@@ -370,10 +370,7 @@ impl IterArcanumApp {
             }
             // Spec 073, C26 : les jetons dépensés ce tour, grisés.
             for token in &tokens.spent {
-                let texture = match token.color {
-                    ManaColor::Basic(color) => self.icon_texture(ui, crystal_image(color), size),
-                    _ => None,
-                };
+                let texture = self.icon_texture(ui, token_image(token.color), size);
                 let (rect, response) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
                 let tint = Color32::from_white_alpha(70);
                 match texture {

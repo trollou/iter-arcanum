@@ -5,6 +5,7 @@ use eframe::egui::{
     self, Color32, Frame, Margin, Sense, Stroke, TextureId, Vec2, load::SizedTexture,
 };
 
+use arcanum_core::ManaColor;
 use arcanum_i18n::Catalog;
 
 use super::SWATCH_STROKE;
@@ -12,7 +13,8 @@ use super::bottom_panel::mana_swatch;
 use super::icons::{CardIcons, icon_size, icon_tooltip, marked_label};
 use super::widgets::rich_text;
 use crate::{
-    CRYSTAL_EMPTY_IMAGE, EffectFace, IconValue, ImageId, UnitChip, UnitFace, UnitRow, crystal_image,
+    EffectFace, IconValue, ImageId, TOKEN_EMPTY_IMAGE, UnitChip, UnitFace, UnitRow, crystal_image,
+    token_image,
 };
 
 /// Le nom d'une unité d'élite.
@@ -143,15 +145,12 @@ fn chip_face(ui: &mut egui::Ui, chip: &UnitChip, icons: &CardIcons, catalog: &Ca
         UnitChip::Effect { face, condition } => {
             match face {
                 EffectFace::Icon(value) => value_in_card(ui, icons, value),
-                EffectFace::Crystal { color, label } | EffectFace::Token { color, label } => {
-                    match icons.get(crystal_image(*color)) {
-                        Some(texture) => {
-                            image(ui, texture).on_hover_text(label);
-                        }
-                        None => {
-                            ui.label(label);
-                        }
-                    }
+                EffectFace::Crystal { color, label } => {
+                    gain_image(ui, icons.get(crystal_image(*color)), label);
+                }
+                EffectFace::Token { color, label } => {
+                    let texture = icons.get(token_image(ManaColor::Basic(*color)));
+                    gain_image(ui, texture, label);
                 }
                 EffectFace::Text(text) => marked_label(ui, text, egui::RichText::new, catalog),
             }
@@ -162,10 +161,22 @@ fn chip_face(ui: &mut egui::Ui, chip: &UnitChip, icons: &CardIcons, catalog: &Ca
         }
         UnitChip::AnyTokens(count) => {
             for _ in 0..*count {
-                if let Some(texture) = icons.get(CRYSTAL_EMPTY_IMAGE) {
+                if let Some(texture) = icons.get(TOKEN_EMPTY_IMAGE) {
                     image(ui, texture);
                 }
             }
+        }
+    }
+}
+
+/// Le cristal ou le jeton gagné, son texte en infobulle ; sans image, le texte.
+fn gain_image(ui: &mut egui::Ui, texture: Option<egui::TextureId>, label: &str) {
+    match texture {
+        Some(texture) => {
+            image(ui, texture).on_hover_text(label);
+        }
+        None => {
+            ui.label(label);
         }
     }
 }

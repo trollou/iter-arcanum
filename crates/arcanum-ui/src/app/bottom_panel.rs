@@ -17,10 +17,10 @@ use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
     CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
     SKILLS_WIDTH, SkillsSection, TokenPicker, UnitLine, band_uv, bottom_section_widths,
-    card_height, crystal_image, fan_layout, hover_text, row_width,
+    card_height, crystal_image, fan_layout, hover_text, row_width, token_image,
 };
 use crate::{CardInfo, Icon};
-use arcanum_core::ManaColor;
+use arcanum_core::{BasicColor, ManaColor};
 
 /// Côté d'un jeton à cliquer : les six tiennent sur une carte.
 const TOKEN_BUTTON: f32 = 26.0;
@@ -536,9 +536,6 @@ impl IterArcanumApp {
                 clicked = healing_button(ui, heal, &self.catalog).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                if let Some(color) = card.color {
-                    mana_swatch(ui, ManaColor::Basic(color));
-                }
                 // Spec #11 : le « i » juste après le nom, qui se tronque avant lui (L1) ; posé à
                 // droite, il serait caché par la carte voisine qui chevauche.
                 let reserved = if card.info.is_some() {
@@ -547,7 +544,7 @@ impl IterArcanumApp {
                     0.0
                 };
                 // Une Blessure ne se joue pas : grisée (spec 031).
-                let name = egui::RichText::new(&card.name);
+                let name = card_name(&card.name, card.color);
                 ui.scope(|ui| {
                     ui.set_max_width((ui.available_width() - reserved).max(0.0));
                     ui.add(
@@ -940,8 +937,12 @@ impl IterArcanumApp {
                         None => egui::Button::new(plain.as_str()).wrap(),
                     }
                 }
-                EffectFace::Crystal { color, .. } | EffectFace::Token { color, .. } => {
-                    match self.icon_texture(ui, crystal_image(*color), EFFECT_ICON) {
+                face @ (EffectFace::Crystal { color, .. } | EffectFace::Token { color, .. }) => {
+                    let gain = match face {
+                        EffectFace::Token { .. } => token_image(ManaColor::Basic(*color)),
+                        _ => crystal_image(*color),
+                    };
+                    match self.icon_texture(ui, gain, EFFECT_ICON) {
                         // Spec #206 (C59) : la Blessure du paiement, à côté du cristal.
                         Some(texture) if !mark.is_empty() => {
                             egui::Button::image_and_text(image(texture), mark.trim_start())
@@ -1238,7 +1239,7 @@ pub(super) fn strong_separator(
     let row = ui.available_width();
     let spacing = ui.spacing().item_spacing.x;
     let label = text_width(ui, heading, egui::TextStyle::Body);
-    let swatches = colors.len() as f32 * (icon_size(ui) * 0.6 + spacing);
+    let swatches = colors.len() as f32 * (swatch_size(ui) + spacing);
     let side = ((row - label - swatches) / 2.0 - spacing).max(4.0);
     let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
     let line = |ui: &mut egui::Ui, width: f32| {
@@ -1310,24 +1311,64 @@ fn effect_button_width(
     let swatch = if button.color.is_some() {
         let second = button
             .second_color
-            .map_or(0.0, |_| icon_size(ui) * 0.6 + EFFECT_GAP);
-        icon_size(ui) * 0.6 + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP + second
+            .map_or(0.0, |_| swatch_size(ui) + EFFECT_GAP);
+        swatch_size(ui) + text_width(ui, ":", egui::TextStyle::Body) + 2.0 * EFFECT_GAP + second
     } else {
         0.0
     };
     swatch + face + 2.0 * EFFECT_PADDING + condition
 }
 
-/// Pastille d'une couleur de mana : celle d'une carte, du bloc renforcé, d'un bouton d'effet.
+/// Un mana à payer : le jeton de sa couleur (spec #473), pour le bloc renforcé et les options.
 pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
-    let size = icon_size(ui) * 0.6;
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    ui.painter().circle(
-        rect.center(),
-        size / 2.0,
-        mana_color(color),
-        Stroke::new(1.0, SWATCH_STROKE),
-    );
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(swatch_size(ui)), Sense::hover());
+    paint_token(ui, rect, color, true);
+}
+
+/// Le nom d'un artefact, sans couleur : plus sombre que le blanc d'une carte blanche (spec #473).
+const COLORLESS_NAME: Color32 = Color32::from_rgb(0xB4, 0xB8, 0xC0);
+
+/// Le nom d'une carte dans sa couleur, sans pastille devant (spec #473).
+pub(super) fn card_name(name: &str, color: Option<BasicColor>) -> egui::RichText {
+    let name = egui::RichText::new(name);
+    match color {
+        Some(color) => name.color(super::widgets::mana_text_color(ManaColor::Basic(color))),
+        None => name.color(COLORLESS_NAME),
+    }
+}
+
+/// Un cristal à choisir, de sa couleur.
+pub(super) fn crystal_swatch(ui: &mut egui::Ui, color: BasicColor) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(icon_size(ui)), Sense::hover());
+    if let Some(texture) = super::icons::CardIcons::read(ui.ctx()).get(crystal_image(color)) {
+        let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+        ui.painter().image(texture, rect, uv, Color32::WHITE);
+    }
+}
+
+fn swatch_size(ui: &egui::Ui) -> f32 {
+    icon_size(ui) * 0.85
+}
+
+/// L'image d'un jeton de mana, pâlie si `enabled` est faux ; sans fichier, un rond de sa couleur.
+fn paint_token(ui: &egui::Ui, rect: egui::Rect, color: ManaColor, enabled: bool) {
+    match super::icons::CardIcons::read(ui.ctx()).get(token_image(color)) {
+        Some(texture) => {
+            let tint = if enabled {
+                Color32::WHITE
+            } else {
+                Color32::from_white_alpha(100)
+            };
+            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            ui.painter().image(texture, rect, uv, tint);
+        }
+        None => {
+            let fill = mana_color(color).gamma_multiply(if enabled { 1.0 } else { 0.4 });
+            let stroke = Stroke::new(1.0, SWATCH_STROKE);
+            ui.painter()
+                .circle(rect.center(), rect.width() * 0.4, fill, stroke);
+        }
+    }
 }
 
 /// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
@@ -1366,23 +1407,14 @@ pub(super) fn token_picker(
     clicked
 }
 
-/// Un jeton de mana à cliquer : sa pastille dans un bouton carré.
+/// Un jeton de mana à cliquer : son image dans un bouton carré.
 fn token_button(ui: &mut egui::Ui, color: ManaColor, enabled: bool) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| {
         ui.spacing_mut().button_padding = Vec2::ZERO;
         let size = Vec2::splat(TOKEN_BUTTON);
         let response = ui.add(egui::Button::new("").min_size(size));
-        let fill = if enabled {
-            mana_color(color)
-        } else {
-            mana_color(color).gamma_multiply(0.4)
-        };
-        ui.painter().circle(
-            response.rect.center(),
-            TOKEN_BUTTON * 0.3,
-            fill,
-            Stroke::new(1.0, SWATCH_STROKE),
-        );
+        let place = egui::Rect::from_center_size(response.rect.center(), size * 0.75);
+        paint_token(ui, place, color, enabled);
         response
     })
     .inner

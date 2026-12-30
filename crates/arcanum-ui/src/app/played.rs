@@ -5,10 +5,16 @@ use eframe::egui::{
     self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
 };
 
+use arcanum_core::ManaColor;
+
+use super::icons::CardIcons;
 use super::widgets::{card_color, mana_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::{CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, flight_progress};
+use crate::{
+    CardFlight, GameScreen, Icon, MANA_MARK, PaidMana, PlayedLine, card_flight, crystal_image,
+    die_image, flight_progress, token_image,
+};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
@@ -127,8 +133,7 @@ impl IterArcanumApp {
                 }
                 ui.vertical(|ui| {
                     ui.add_space(4.0);
-                    let text = rich_text(ui.style(), &line.text, &self.catalog);
-                    ui.add(egui::Label::new(text).wrap());
+                    line_text(ui, line, &self.catalog);
                 });
             })
             .response;
@@ -141,6 +146,27 @@ impl IterArcanumApp {
         hover.on_hover_ui(|ui| lone_card(ui, &line.card_view, thumbnails, catalog));
         art
     }
+}
+
+/// Le texte de la ligne ; à la place du repère `MANA_MARK`, l'icône du mana posé (spec #473).
+fn line_text(ui: &mut egui::Ui, line: &PlayedLine, catalog: &arcanum_i18n::Catalog) {
+    let Some((before, after)) = line.text.split_once(MANA_MARK) else {
+        let text = rich_text(ui.style(), &line.text, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let text = rich_text(ui.style(), before, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        let size = ui.text_style_height(&egui::TextStyle::Body);
+        for &(kind, color) in &line.mana {
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+            paint_mana(ui.painter(), rect.center(), size * 0.8, kind, color, false);
+        }
+        let text = rich_text(ui.style(), after, catalog);
+        ui.add(egui::Label::new(text).wrap());
+    });
 }
 
 /// La miniature : l'illustration, le liseré de la couleur de la carte, le liseré doré du
@@ -198,27 +224,48 @@ fn paint_thumbnail(
     for (index, &(kind, color)) in line.mana.iter().rev().enumerate() {
         let offset = index as f32 * (size + 2.0);
         let center = rect.right_bottom() - vec2(size * 0.5 + 3.0 + offset, size * 0.5 + 3.0);
-        paint_mana(painter, center, size, kind, color);
+        paint_mana(painter, center, size, kind, color, true);
     }
 }
 
-/// Une pastille : carré pour un dé, cristal pour un cristal comme pour un jeton (Q3).
+/// Un mana posé : l'image du dé, du cristal ou du jeton (spec #473) ; sans fichier, un
+/// carré, un losange ou un rond cerclé.
 fn paint_mana(
     painter: &egui::Painter,
     center: Pos2,
     size: f32,
     kind: PaidMana,
-    color: arcanum_core::ManaColor,
+    color: ManaColor,
+    backed: bool,
 ) {
     let fill = mana_color(color);
     let stroke = Stroke::new(1.5, PIP_STROKE);
+    // Spec #473 : le cristal et le jeton, dessinés comme dans l'inventaire et la zone de jeu.
+    let image = match (kind, color) {
+        (PaidMana::Die, _) => Some(die_image(color)),
+        (PaidMana::Token, _) => Some(token_image(color)),
+        (PaidMana::Crystal, ManaColor::Basic(color)) => Some(crystal_image(color)),
+        _ => None,
+    };
+    if let Some(texture) = image.and_then(|image| CardIcons::read(painter.ctx()).get(image)) {
+        let place = Rect::from_center_size(center, Vec2::splat(size * 1.25));
+        if backed {
+            painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
+        }
+        let uv = Rect::from_min_max(Pos2::ZERO, pos2(1.0, 1.0));
+        painter.image(texture, place, uv, Color32::WHITE);
+        return;
+    }
     match kind {
         PaidMana::Die => {
             let die = Rect::from_center_size(center, Vec2::splat(size));
             painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
-            painter.circle_filled(center, size * 0.12, PIP_STROKE);
         }
-        PaidMana::Crystal | PaidMana::Token => {
+        PaidMana::Token => {
+            painter.circle(center, size * 0.5, fill, stroke);
+            painter.circle_stroke(center, size * 0.3, Stroke::new(1.0, PIP_STROKE));
+        }
+        PaidMana::Crystal => {
             let (h, w) = (size * 0.6, size * 0.4);
             painter.add(Shape::convex_polygon(
                 vec![
