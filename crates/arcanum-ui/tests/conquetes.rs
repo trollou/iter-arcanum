@@ -10,13 +10,14 @@ use support::scenarios::{
 
 use arcanum_core::{
     BasicColor, Event, GameConfig, GameEndReason, GameState, Hero, Hex, PlayerId, Scenario,
-    ScenarioId, apply, new_game, view,
+    ScenarioId, UndoStatus, apply, new_game, view,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{self, Outcome, SCORES_FILE};
 use arcanum_ui::{
-    BoardCamera, Command, GameScreen, GameSession, NewGameSheet, NewGameStep, ScreenMode,
-    ScreenPhase, board_players, board_screen, game_screen, hex_center,
+    BoardCamera, Command, GameScreen, GameSession, MenuState, NewGameSheet, NewGameStep,
+    ScreenMode, ScreenPhase, board_players, board_screen, controls_screen, game_screen, hex_center,
+    menu_bar,
 };
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -394,16 +395,22 @@ fn blitz_with(conquered: usize) -> GameState {
     events.iter().fold(GameState::default(), apply)
 }
 
-// C29 — spec 064, C28 : « Cités conquises : n/N » pour chaque joueur.
+// C29 — spec 064, C28 : « Cités conquises : n/N » pour chaque joueur, dans la barre du haut
+// (issue #464).
 #[test]
 fn conquest_progress_for_every_player() {
     let catalog = french();
     let state = blitz_with(1);
     for player in [LEA, SAM] {
         assert_eq!(
-            screen_of(&state, player, &catalog)
-                .cities_progress
-                .as_deref(),
+            menu_bar(
+                &view(&state, player),
+                &controls_screen(UndoStatus::NothingSinceTurnStart, false, None, &catalog),
+                MenuState::default(),
+                &catalog,
+            )
+            .cities_progress
+            .as_deref(),
             Some("Cités conquises : 1/2"),
             "{player:?}"
         );

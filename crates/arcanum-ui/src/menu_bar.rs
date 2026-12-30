@@ -43,6 +43,8 @@ pub struct MenuBar {
     pub items: Vec<MenuItem>,
     /// Le nom du scénario seul (C4).
     pub scenario: Option<String>,
+    /// « Cités conquises : 1/2 », pour un scénario de conquête (spec 064, C28 ; issue #464).
+    pub cities_progress: Option<String>,
     /// Soleil ou lune (C5).
     pub clock: Clock,
     /// « Manche 1/4 (tour 3) ».
@@ -164,6 +166,7 @@ pub fn menu_bar(
         scenario: view
             .scenario
             .map(|scenario| catalog.text(scenario.id().label_key())),
+        cities_progress: None,
         clock: Clock {
             time_of_day: view.time_of_day,
             tooltip: catalog.text(match view.time_of_day {

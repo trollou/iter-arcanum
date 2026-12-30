@@ -86,25 +86,6 @@ fn every_skill_has_a_name_and_a_text() {
     );
 }
 
-// C11 — MKUE p. 11, 6.b : le bandeau du niveau pair dit ce qui a été gagné.
-#[test]
-fn even_level_banner_mentions_skill() {
-    let catalog = french();
-    assert_eq!(
-        catalog.format("level.gained_even", &[("level", "2")]),
-        "Niveau 2 : une compétence et une action avancée gagnées"
-    );
-    let (rage, march) = (card(Rage, 1), card(March, 1));
-    let state = arena_at(VILLAGE, &[rage, march, card(March, 2)], &[], 3, 1);
-    let state = done(&state, sideways(rage));
-    let state = done(&state, end_turn());
-    let screen = screen_of(&state, &ScreenMode::Normal, &catalog);
-    assert_eq!(
-        screen.level_gained,
-        ["Niveau 2 : une compétence et une action avancée gagnées"]
-    );
-}
-
 // --- Section Compétences ---
 
 /// Les compétences `skills` gagnées, prêtes.

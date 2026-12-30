@@ -191,18 +191,18 @@ fn end_turn(session: &mut GameSession) {
     play(session, &action);
 }
 
-// C28 — la progression des cités sous la ligne de la manche.
+// C28 — la progression des cités, dans la barre du haut (issue #464).
 #[test]
-fn panel_shows_cities_progress() {
+fn bar_shows_cities_progress() {
     let catalog = french();
     let none = city_without_defenders(false);
     assert_eq!(
-        none.screen(&catalog).cities_progress.as_deref(),
+        none.menu_bar(&catalog).cities_progress.as_deref(),
         Some("Cités conquises : 0/2")
     );
     let one = city_without_defenders(true);
     assert_eq!(
-        one.screen(&catalog).cities_progress.as_deref(),
+        one.menu_bar(&catalog).cities_progress.as_deref(),
         Some("Cités conquises : 1/2")
     );
     // Aucune pour Première reconnaissance ni le bac à sable.
@@ -213,7 +213,7 @@ fn panel_shows_cities_progress() {
         }
         .events(),
     );
-    assert_eq!(sandbox.screen(&catalog).cities_progress, None);
+    assert_eq!(sandbox.menu_bar(&catalog).cities_progress, None);
 }
 
 // C29 — MKUE p. 19, *Scenario End* : le bandeau après la conquête de la dernière cité, puis
@@ -230,7 +230,7 @@ fn panel_announces_last_turn_after_conquest() {
         Some("Toutes les cités sont conquises : après ce tour, encore un dernier tour.")
     );
     assert_eq!(
-        screen.cities_progress.as_deref(),
+        session.menu_bar(&catalog).cities_progress.as_deref(),
         Some("Cités conquises : 2/2")
     );
     assert_eq!(screen.last_turn, None);
