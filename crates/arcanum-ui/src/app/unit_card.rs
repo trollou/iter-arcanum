@@ -143,14 +143,16 @@ fn chip_face(ui: &mut egui::Ui, chip: &UnitChip, icons: &CardIcons, catalog: &Ca
         UnitChip::Effect { face, condition } => {
             match face {
                 EffectFace::Icon(value) => value_in_card(ui, icons, value),
-                EffectFace::Crystal { color, label } => match icons.get(crystal_image(*color)) {
-                    Some(texture) => {
-                        image(ui, texture).on_hover_text(label);
+                EffectFace::Crystal { color, label } | EffectFace::Token { color, label } => {
+                    match icons.get(crystal_image(*color)) {
+                        Some(texture) => {
+                            image(ui, texture).on_hover_text(label);
+                        }
+                        None => {
+                            ui.label(label);
+                        }
                     }
-                    None => {
-                        ui.label(label);
-                    }
-                },
+                }
                 EffectFace::Text(text) => marked_label(ui, text, egui::RichText::new, catalog),
             }
             if let Some(condition) = condition {

@@ -940,7 +940,7 @@ impl IterArcanumApp {
                         None => egui::Button::new(plain.as_str()).wrap(),
                     }
                 }
-                EffectFace::Crystal { color, .. } => {
+                EffectFace::Crystal { color, .. } | EffectFace::Token { color, .. } => {
                     match self.icon_texture(ui, crystal_image(*color), EFFECT_ICON) {
                         // Spec #206 (C59) : la Blessure du paiement, à côté du cristal.
                         Some(texture) if !mark.is_empty() => {
@@ -1291,8 +1291,8 @@ fn effect_button_width(
                     egui::TextStyle::Button,
                 )
         }
-        EffectFace::Crystal { .. } if mark.is_empty() => EFFECT_ICON,
-        EffectFace::Crystal { .. } => {
+        EffectFace::Crystal { .. } | EffectFace::Token { .. } if mark.is_empty() => EFFECT_ICON,
+        EffectFace::Crystal { .. } | EffectFace::Token { .. } => {
             EFFECT_ICON
                 + ui.spacing().icon_spacing
                 + text_width(ui, mark.trim_start(), egui::TextStyle::Button)

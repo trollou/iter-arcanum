@@ -660,7 +660,12 @@ pub enum EffectFace {
     /// Jeton ou cristal gagné : le cristal de la couleur, sans valeur ; `label`, son texte de
     /// repli.
     Crystal {
-        color: ManaColor,
+        color: BasicColor,
+        label: String,
+    },
+    /// Jeton de mana gagné, rond (spec #473) ; `label`, son texte de repli.
+    Token {
+        color: BasicColor,
         label: String,
     },
     Text(String),
@@ -699,7 +704,9 @@ impl EffectButton {
     pub fn fallback_text(&self) -> String {
         let text = match &self.face {
             EffectFace::Icon(value) => value.fallback_text(),
-            EffectFace::Crystal { label, .. } | EffectFace::Text(label) => label.clone(),
+            EffectFace::Crystal { label, .. }
+            | EffectFace::Token { label, .. }
+            | EffectFace::Text(label) => label.clone(),
         };
         // Spec #27, C13 : « Parade 4 ×2 si Vif ».
         let text = match &self.condition {
@@ -866,6 +873,10 @@ pub struct Clock {
     /// « Jour » ou « Nuit ».
     pub tooltip: String,
 }
+
+/// Dans `PlayedLine::text`, la place de l'icône du mana posé (spec #473) : le caractère Unicode
+/// « objet de remplacement ».
+pub const MANA_MARK: &str = "\u{FFFC}";
 
 /// Une carte de la zone de jeu : sa ligne de texte (spec 073) et sa miniature (spec #98).
 #[derive(Clone, Debug, PartialEq, Eq)]

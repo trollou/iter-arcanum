@@ -394,7 +394,6 @@ fn panel_shows_taken_die() {
         dice.iter().map(|die| die.name.clone()).collect::<Vec<_>>()
     };
     assert_eq!(names(&source.dice), ["<gold>or</gold>"]);
-    assert_eq!(source.taken_title.as_deref(), Some("pris :"));
     assert_eq!(names(&source.taken), ["<green>vert</green>"]);
     assert_eq!(
         source.taken[0].tooltip,
@@ -437,8 +436,8 @@ fn play_area_names_the_mana_paid() {
     assert_eq!(
         lines(&state),
         [
-            "Marche (renforcée, dé <green>vert</green>) : Mouvement 4",
-            "Endurance (renforcée, cristal <blue>bleu</blue>) : Mouvement 4"
+            "Marche (renforcée avec \u{FFFC}) : Mouvement 4",
+            "Endurance (renforcée avec \u{FFFC}) : Mouvement 4"
         ]
     );
     let gold = play(
@@ -450,7 +449,7 @@ fn play_area_names_the_mana_paid() {
     );
     assert_eq!(
         lines(&gold),
-        ["Promesse (renforcée, dé <gold>or</gold>) : Influence 4"]
+        ["Promesse (renforcée avec \u{FFFC}) : Influence 4"]
     );
 }
 

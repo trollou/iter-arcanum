@@ -25,7 +25,7 @@ pub(super) fn effect_face(effect: Effect, catalog: &Catalog) -> EffectFace {
         Effect::SwiftBlock(amount) => icon(crate::block_icon(Element::Physical), amount),
         Effect::IceBlockPerAbility(amount) => icon(crate::block_icon(Element::Ice), amount),
         Effect::GainToken(color) | Effect::GainCrystal(color) => EffectFace::Crystal {
-            color: ManaColor::Basic(color),
+            color,
             label: effect_text(effect, catalog),
         },
         _ => EffectFace::Text(effect_text(effect, catalog)),
