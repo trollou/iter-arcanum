@@ -141,7 +141,8 @@ mod tests {
     use super::super::judge::Target;
     use super::*;
     use arcanum_core::{
-        AiLevel, BasicColor, Event, GameConfig, Hero, Scenario, apply, legal_actions, new_game,
+        AiLevel, BasicColor, CommonCard, CommonDeck, Event, GameConfig, Hero, Offer, Scenario,
+        Unit, UnitCard, apply, legal_actions, new_game,
     };
 
     fn params() -> AiParams {
@@ -333,6 +334,83 @@ mod tests {
                 assert_ne!(expected, 0.0);
             }
         }
+    }
+
+    /// Une partie avec deux Herboristes, et une suite de `moves` coups sans fin possible (chacun redresse
+    /// l'autre à tour de rôle, coups légaux), à la fin de laquelle le tour n'est pas fini.
+    fn back_and_forth(moves: usize) -> (GameState, Vec<Action>, GameState) {
+        let playing = |legal: &[Action]| {
+            legal
+                .iter()
+                .any(|action| matches!(action, Action::PlayCard { .. }))
+        };
+        let [first, second] = [1, 2].map(|copy| UnitCard::new(Unit::Herbalists, copy));
+        let mut events = vec![Event::CommonDeckShuffled {
+            deck: CommonDeck::RegularUnits,
+            order: vec![CommonCard::Unit(first), CommonCard::Unit(second)],
+        }];
+        for unit in [first, second] {
+            events.push(Event::OfferCardDealt {
+                offer: Offer::Units,
+                card: CommonCard::Unit(unit),
+            });
+            events.push(Event::UnitRecruited {
+                player: PlayerId::SOLO,
+                unit,
+                cost: 0,
+            });
+        }
+        let start = events.iter().fold(state_where(playing), apply);
+        let mut state = start.clone();
+        let mut line = Vec::new();
+        for index in 0..moves {
+            // Le premier coup épuise `first` ; ensuite chacun redresse celui qui vient de servir.
+            let (used, readied) = match index {
+                0 => (first, None),
+                odd if odd % 2 == 1 => (second, Some(first)),
+                _ => (first, Some(second)),
+            };
+            let action = legal_actions(&state, PlayerId::SOLO)
+                .into_iter()
+                .find(|action| {
+                    matches!(action, Action::ActivateUnit { unit, target, .. }
+                        if *unit == used && *target == readied)
+                })
+                .expect("Herboriste prêt");
+            state =
+                simulate(&state, PlayerId::SOLO, &action, &mut GameRngs::new(7)).expect("légale");
+            line.push(action);
+        }
+        (start, line, state)
+    }
+
+    /// La suite `line`, puis la fin du tour : la note de la simulation, et celle du tour fini.
+    fn value_then_end(start: &GameState, mut line: Vec<Action>, played: &GameState) -> (f64, f64) {
+        let legal = legal_actions(played, PlayerId::SOLO);
+        let end = legal.into_iter().rfind(ends_turn).expect("une fin de tour");
+        let ended = simulate(played, PlayerId::SOLO, &end, &mut GameRngs::new(7)).expect("légale");
+        line.push(end);
+        let note = turn_end_note(&view(&ended, PlayerId::SOLO), &params());
+        (value(start, &line), note)
+    }
+
+    // Issue #456 : une boucle sans fin ne retient pas la simulation, coupée et notée là où elle en est.
+    #[test]
+    fn endless_simulation_is_cut() {
+        let (start, line, played) = back_and_forth(1_000);
+        let cut = turn_end_note(&view(&played, PlayerId::SOLO), &params());
+        let (value, ended) = value_then_end(&start, line, &played);
+        assert_ne!(cut, ended, "la fin du tour change la note");
+        assert_eq!(value, cut);
+    }
+
+    // Issue #456 : le plafond reste loin de la plus longue simulation mesurée (153 coups) ; 300 ne sont
+    // pas coupés.
+    #[test]
+    fn long_simulation_is_not_cut() {
+        let (start, line, played) = back_and_forth(300);
+        let (value, ended) = value_then_end(&start, line, &played);
+        assert_eq!(value, ended);
     }
 
     // Spec #303 — MKUE p. 6, 3 : l'annonce de la fin de la manche tient lieu de tour ; l'horizon la compte.
