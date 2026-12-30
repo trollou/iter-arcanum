@@ -627,7 +627,7 @@ pub(super) fn token_window(
         .show(ctx, |ui| {
             ui.horizontal_wrapped(|ui| {
                 for button in &window.tokens {
-                    super::bottom_panel::mana_swatch(ui, button.color);
+                    super::bottom_panel::token_swatch(ui, button.color);
                     if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog)
                         .clicked()
                     {

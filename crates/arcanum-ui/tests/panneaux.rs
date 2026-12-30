@@ -71,7 +71,8 @@ fn held(screen: &GameScreen, card: CardId) -> &HandCard {
 #[derive(Debug, PartialEq)]
 enum Face {
     Icon(Icon, &'static str),
-    Crystal(ManaColor),
+    Crystal(BasicColor),
+    Token(BasicColor),
     Text(&'static str),
 }
 
@@ -81,7 +82,8 @@ fn summary(buttons: &[EffectButton]) -> Vec<(String, Option<ManaColor>, bool)> {
         .map(|button| {
             let face = match &button.face {
                 EffectFace::Icon(value) => format!("{:?} {}", value.icon, value.value),
-                EffectFace::Crystal { color, .. } => format!("{color:?}"),
+                EffectFace::Crystal { color, .. } => format!("cristal {color:?}"),
+                EffectFace::Token { color, .. } => format!("jeton {color:?}"),
                 EffectFace::Text(text) => text.clone(),
             };
             (face, button.color, button.command.is_some())
@@ -95,7 +97,8 @@ fn expected(buttons: &[(Face, Option<ManaColor>, bool)]) -> Vec<(String, Option<
         .map(|(face, color, enabled)| {
             let face = match face {
                 Face::Icon(icon, value) => format!("{icon:?} {value}"),
-                Face::Crystal(color) => format!("{color:?}"),
+                Face::Crystal(color) => format!("cristal {color:?}"),
+                Face::Token(color) => format!("jeton {color:?}"),
                 Face::Text(text) => (*text).to_string(),
             };
             (face, *color, *enabled)
@@ -413,17 +416,9 @@ fn effect_buttons_without_icon() {
     assert_eq!(
         summary(&concentration.basic_effects),
         expected(&[
-            (
-                Face::Crystal(ManaColor::Basic(BasicColor::Blue)),
-                None,
-                true
-            ),
-            (
-                Face::Crystal(ManaColor::Basic(BasicColor::White)),
-                None,
-                true
-            ),
-            (Face::Crystal(ManaColor::Basic(BasicColor::Red)), None, true),
+            (Face::Token(BasicColor::Blue), None, true),
+            (Face::Token(BasicColor::White), None, true),
+            (Face::Token(BasicColor::Red), None, true),
         ])
     );
 }
@@ -449,22 +444,10 @@ fn paid_option_in_basic_block() {
     assert_eq!(
         summary(&crystallize.basic_effects),
         expected(&[
-            (Face::Crystal(ManaColor::Basic(BasicColor::Red)), RED, true),
-            (
-                Face::Crystal(ManaColor::Basic(BasicColor::Blue)),
-                BLUE,
-                false
-            ),
-            (
-                Face::Crystal(ManaColor::Basic(BasicColor::White)),
-                white,
-                false
-            ),
-            (
-                Face::Crystal(ManaColor::Basic(BasicColor::Green)),
-                green,
-                false
-            ),
+            (Face::Crystal(BasicColor::Red), RED, true),
+            (Face::Crystal(BasicColor::Blue), BLUE, false),
+            (Face::Crystal(BasicColor::White), white, false),
+            (Face::Crystal(BasicColor::Green), green, false),
         ])
     );
     assert_eq!(

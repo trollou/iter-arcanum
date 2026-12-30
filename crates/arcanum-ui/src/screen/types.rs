@@ -657,10 +657,14 @@ pub struct CardInfo {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum EffectFace {
     Icon(crate::IconValue),
-    /// Jeton ou cristal gagné : le cristal de la couleur, sans valeur ; `label`, son texte de
-    /// repli.
+    /// Cristal gagné, dans sa couleur, sans valeur ; `label`, son texte de repli.
     Crystal {
-        color: ManaColor,
+        color: BasicColor,
+        label: String,
+    },
+    /// Jeton de mana gagné, rond (spec #473) ; `label`, son texte de repli.
+    Token {
+        color: BasicColor,
         label: String,
     },
     Text(String),
@@ -699,7 +703,9 @@ impl EffectButton {
     pub fn fallback_text(&self) -> String {
         let text = match &self.face {
             EffectFace::Icon(value) => value.fallback_text(),
-            EffectFace::Crystal { label, .. } | EffectFace::Text(label) => label.clone(),
+            EffectFace::Crystal { label, .. }
+            | EffectFace::Token { label, .. }
+            | EffectFace::Text(label) => label.clone(),
         };
         // Spec #27, C13 : « Parade 4 ×2 si Vif ».
         let text = match &self.condition {
@@ -886,7 +892,7 @@ pub struct PlayedLine {
 }
 
 /// D'où vient un mana posé sur une carte jouée (spec #98) : un carré pour un dé, un cristal pour
-/// un cristal comme pour un jeton (Q3).
+/// un cristal, un rond pour un jeton (spec #473).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PaidMana {
     Die,

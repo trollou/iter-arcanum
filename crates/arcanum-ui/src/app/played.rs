@@ -202,7 +202,7 @@ fn paint_thumbnail(
     }
 }
 
-/// Une pastille : carré pour un dé, cristal pour un cristal comme pour un jeton (Q3).
+/// Une pastille : carré pour un dé, cristal pour un cristal, rond cerclé pour un jeton (spec #473).
 fn paint_mana(
     painter: &egui::Painter,
     center: Pos2,
@@ -218,7 +218,11 @@ fn paint_mana(
             painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
             painter.circle_filled(center, size * 0.12, PIP_STROKE);
         }
-        PaidMana::Crystal | PaidMana::Token => {
+        PaidMana::Token => {
+            painter.circle(center, size * 0.5, fill, stroke);
+            painter.circle_stroke(center, size * 0.3, Stroke::new(1.0, PIP_STROKE));
+        }
+        PaidMana::Crystal => {
             let (h, w) = (size * 0.6, size * 0.4);
             painter.add(Shape::convex_polygon(
                 vec![

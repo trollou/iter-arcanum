@@ -196,7 +196,7 @@ pub(super) fn frozen_crystal_buttons(
                 Some(EffectButton {
                     condition: None,
                     face: EffectFace::Crystal {
-                        color: ManaColor::Basic(*color),
+                        color: *color,
                         label: label.clone(),
                     },
                     mark: None,

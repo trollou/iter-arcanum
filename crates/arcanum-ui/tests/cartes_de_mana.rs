@@ -1179,8 +1179,8 @@ fn computed_mana_text_is_color_tagged() {
         .map(|button| button.face.clone())
         .collect();
     assert!(
-        faces.contains(&arcanum_ui::EffectFace::Crystal {
-            color: ManaColor::Basic(Blue),
+        faces.contains(&arcanum_ui::EffectFace::Token {
+            color: Blue,
             label: "Jeton <blue>bleu</blue>".into(),
         }),
         "{faces:?}"

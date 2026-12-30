@@ -23,10 +23,10 @@ fn french() -> Catalog {
 fn every_icon_image_exists() {
     let images_dir = repository_assets_dir().join("images");
     let images = ui_images();
-    // 26 icônes nommées (spec 074, C8 : les deux dos de tuile), 6 cristaux pleins et
-    // l'emplacement vide, 4 emblèmes de héros ; le « i » des cartes de la main (spec #11).
+    // 26 icônes nommées (spec 074, C8 : les deux dos de tuile), 4 cristaux pleins et
+    // l'emplacement vide, 6 jetons et le jeton de couleur libre (spec #473), 4 emblèmes de héros ; le « i » des cartes de la main (spec #11).
     // Spec #27, C1 : les cinq capacités des ennemis et l'invocation.
-    assert_eq!(images.len(), 44);
+    assert_eq!(images.len(), 49);
     assert!(images.contains(&Icon::Info.image()));
     for icon in Icon::all() {
         assert!(

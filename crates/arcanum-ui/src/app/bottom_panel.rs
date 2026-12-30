@@ -17,7 +17,7 @@ use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
     CARD_HEIGHT, CARD_WIDTH, Command, EffectButton, EffectFace, GameScreen, HandCard, SECTION_GAP,
     SKILLS_WIDTH, SkillsSection, TokenPicker, UnitLine, band_uv, bottom_section_widths,
-    card_height, crystal_image, fan_layout, hover_text, row_width,
+    card_height, crystal_image, fan_layout, hover_text, row_width, token_image,
 };
 use crate::{CardInfo, Icon};
 use arcanum_core::ManaColor;
@@ -937,8 +937,12 @@ impl IterArcanumApp {
                         None => egui::Button::new(plain.as_str()).wrap(),
                     }
                 }
-                EffectFace::Crystal { color, .. } => {
-                    match self.icon_texture(ui, crystal_image(*color), EFFECT_ICON) {
+                face @ (EffectFace::Crystal { color, .. } | EffectFace::Token { color, .. }) => {
+                    let gain = match face {
+                        EffectFace::Token { .. } => token_image(ManaColor::Basic(*color)),
+                        _ => crystal_image(*color),
+                    };
+                    match self.icon_texture(ui, gain, EFFECT_ICON) {
                         // Spec #206 (C59) : la Blessure du paiement, à côté du cristal.
                         Some(texture) if !mark.is_empty() => {
                             egui::Button::image_and_text(image(texture), mark.trim_start())
@@ -1288,8 +1292,8 @@ fn effect_button_width(
                     egui::TextStyle::Button,
                 )
         }
-        EffectFace::Crystal { .. } if mark.is_empty() => EFFECT_ICON,
-        EffectFace::Crystal { .. } => {
+        EffectFace::Crystal { .. } | EffectFace::Token { .. } if mark.is_empty() => EFFECT_ICON,
+        EffectFace::Crystal { .. } | EffectFace::Token { .. } => {
             EFFECT_ICON
                 + ui.spacing().icon_spacing
                 + text_width(ui, mark.trim_start(), egui::TextStyle::Button)
@@ -1325,6 +1329,33 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
         mana_color(color),
         Stroke::new(1.0, SWATCH_STROKE),
     );
+}
+
+/// Un jeton de mana rond, à la taille d'une icône (spec #473).
+pub(super) fn token_swatch(ui: &mut egui::Ui, color: ManaColor) {
+    let (rect, _) = ui.allocate_exact_size(Vec2::splat(icon_size(ui)), Sense::hover());
+    paint_token(ui, rect, color, true);
+}
+
+/// L'image d'un jeton de mana, pâlie si `enabled` est faux ; sans fichier, un rond de sa couleur.
+fn paint_token(ui: &egui::Ui, rect: egui::Rect, color: ManaColor, enabled: bool) {
+    match super::icons::CardIcons::read(ui.ctx()).get(token_image(color)) {
+        Some(texture) => {
+            let tint = if enabled {
+                Color32::WHITE
+            } else {
+                Color32::from_white_alpha(100)
+            };
+            let uv = egui::Rect::from_min_max(egui::Pos2::ZERO, egui::pos2(1.0, 1.0));
+            ui.painter().image(texture, rect, uv, tint);
+        }
+        None => {
+            let fill = mana_color(color).gamma_multiply(if enabled { 1.0 } else { 0.4 });
+            let stroke = Stroke::new(1.0, SWATCH_STROKE);
+            ui.painter()
+                .circle(rect.center(), rect.width() * 0.4, fill, stroke);
+        }
+    }
 }
 
 /// « 2 jetons : », le premier choisi à côté, puis les six couleurs (issue #417). La couleur
@@ -1363,23 +1394,14 @@ pub(super) fn token_picker(
     clicked
 }
 
-/// Un jeton de mana à cliquer : sa pastille dans un bouton carré.
+/// Un jeton de mana à cliquer : son image dans un bouton carré.
 fn token_button(ui: &mut egui::Ui, color: ManaColor, enabled: bool) -> egui::Response {
     ui.add_enabled_ui(enabled, |ui| {
         ui.spacing_mut().button_padding = Vec2::ZERO;
         let size = Vec2::splat(TOKEN_BUTTON);
         let response = ui.add(egui::Button::new("").min_size(size));
-        let fill = if enabled {
-            mana_color(color)
-        } else {
-            mana_color(color).gamma_multiply(0.4)
-        };
-        ui.painter().circle(
-            response.rect.center(),
-            TOKEN_BUTTON * 0.3,
-            fill,
-            Stroke::new(1.0, SWATCH_STROKE),
-        );
+        let place = egui::Rect::from_center_size(response.rect.center(), size * 0.75);
+        paint_token(ui, place, color, enabled);
         response
     })
     .inner
