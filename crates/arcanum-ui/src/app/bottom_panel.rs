@@ -536,9 +536,6 @@ impl IterArcanumApp {
                 clicked = healing_button(ui, heal, &self.catalog).or(clicked);
             }
             ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                if let Some(color) = card.color {
-                    card_dot(ui, color);
-                }
                 // Spec #11 : le « i » juste après le nom, qui se tronque avant lui (L1) ; posé à
                 // droite, il serait caché par la carte voisine qui chevauche.
                 let reserved = if card.info.is_some() {
@@ -547,7 +544,7 @@ impl IterArcanumApp {
                     0.0
                 };
                 // Une Blessure ne se joue pas : grisée (spec 031).
-                let name = egui::RichText::new(&card.name);
+                let name = card_name(&card.name, card.color);
                 ui.scope(|ui| {
                     ui.set_max_width((ui.available_width() - reserved).max(0.0));
                     ui.add(
@@ -1325,13 +1322,13 @@ pub(super) fn mana_swatch(ui: &mut egui::Ui, color: ManaColor) {
     paint_token(ui, rect, color, true);
 }
 
-/// Pastille unie de la couleur d'une carte, devant son nom : ni un jeton ni un cristal.
-pub(super) fn card_dot(ui: &mut egui::Ui, color: BasicColor) {
-    let size = icon_size(ui) * 0.6;
-    let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
-    let stroke = Stroke::new(1.0, SWATCH_STROKE);
-    let fill = mana_color(ManaColor::Basic(color));
-    ui.painter().circle(rect.center(), size / 2.0, fill, stroke);
+/// Essai (spec #473) : le nom d'une carte dans sa couleur, sans pastille devant.
+pub(super) fn card_name(name: &str, color: Option<BasicColor>) -> egui::RichText {
+    let name = egui::RichText::new(name);
+    match color {
+        Some(color) => name.color(super::widgets::mana_text_color(ManaColor::Basic(color))),
+        None => name,
+    }
 }
 
 /// Un cristal à choisir, de sa couleur.
