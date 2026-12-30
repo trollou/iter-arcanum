@@ -165,8 +165,11 @@ impl SaveGame {
     }
 
     /// La sauvegarde avec l'étape du tutoriel en cours, ou sans (spec #156).
-    pub fn with_tutorial(self, tutorial: Option<usize>) -> SaveGame {
-        SaveGame { tutorial, ..self }
+    pub fn with_tutorial(self, tutorial_step: Option<String>) -> SaveGame {
+        SaveGame {
+            tutorial_step,
+            ..self
+        }
     }
 
     /// La sauvegarde avec les explications comprises, ou sans (spec #157).

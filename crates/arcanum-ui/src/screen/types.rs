@@ -170,7 +170,7 @@ pub enum Command {
     ToggleInteractions,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
-    /// Spec #156 : « Suivant » d'une bulle, ou « Terminer le tutoriel » sur la dernière.
+    /// Spec #156 : « Suivant » d'une bulle, ou « Compris » sur la dernière.
     TutorialNext,
     /// Spec #156 : « Quitter le tutoriel », à toute étape (C19).
     QuitTutorial,

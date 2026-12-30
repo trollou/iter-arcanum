@@ -539,6 +539,11 @@ fn tutorial_step_survives_save_and_load() {
     assert_eq!(written.tutorial, None, "l'ancien champ n'est plus écrit");
     let reloaded = GameSession::from_save(&manual).expect("sauvegarde lue");
     assert_eq!(step_id(&reloaded), Some("s1_5"));
+    assert_eq!(
+        reloaded.explanations(),
+        None,
+        "pas avant la fin du tutoriel"
+    );
     let legal = reloaded.legal_actions();
     assert!(
         legal.iter().all(|action| is_card(action, Stamina)),
@@ -1031,8 +1036,8 @@ fn action_bubbles_end_with_a_bold_line() {
     }
 }
 
-/// Spec #472, Libellés : dans les bulles, une valeur et son icône, un guillemet et son texte, un
-/// signe double et le mot d'avant sont liés par une espace insécable.
+/// Spec #472, Libellés : dans les bulles, une valeur et son icône, un guillemet et son texte
+/// sont liés par une espace insécable.
 #[test]
 fn bubble_texts_keep_values_and_quotes_together() {
     for catalog in [french(), english()] {
@@ -1046,19 +1051,18 @@ fn bubble_texts_keep_values_and_quotes_together() {
                 let value =
                     before.ends_with(|c: char| c.is_ascii_digit()) && after.starts_with("[[");
                 let quote = before.ends_with('«') || after.starts_with('»');
-                let sign = after.starts_with([':', ';', '!', '?']);
-                assert!(!value && !quote && !sign, "{key} : « {before}␣{after} »");
+                assert!(!value && !quote, "{key} : « {before}␣{after} »");
             }
         }
     }
 }
 
 /// Spec #472, Interface : une ligne de bulle se coupe aux espaces ordinaires seulement ; une icône
-/// ou un mot de couleur reste collé à ce qui le touche, et le gras traverse les icônes.
+/// ou un mot de couleur reste collé à ce qui le touche, un signe double au mot d'avant, et le gras traverse les icônes.
 #[test]
 fn bubble_line_breaks_only_at_plain_spaces() {
     let words = bubble_words(
-        "Payez <blue>bleu</blue>, **jouez 2\u{a0}[[move]].**",
+        "Payez <blue>bleu</blue> : **jouez 2\u{a0}[[move]].**",
         &french(),
     );
     let shown: Vec<Vec<(String, bool)>> = words
@@ -1086,7 +1090,7 @@ fn bubble_line_breaks_only_at_plain_spaces() {
         shown,
         [
             word(&[("Payez", false)]),
-            word(&[("<bleu>", false), (",", false)]),
+            word(&[("<bleu>", false), ("\u{a0}:", false)]),
             word(&[("jouez", true)]),
             word(&[("2\u{a0}", true), ("Move", true), (".", true)]),
         ]

@@ -1071,7 +1071,13 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             interactions: None,
         };
     }
-    let current = dummy_hero(form);
+    let tutorial = tutorial_applies(form);
+    // Spec #472, C2 : le fantôme imposé par le tutoriel.
+    let current = if tutorial {
+        DummyHeroChoice::Hero(crate::tutorial::TUTORIAL_DUMMY)
+    } else {
+        dummy_hero(form)
+    };
     let label = |choice: DummyHeroChoice| match choice {
         DummyHeroChoice::Random => catalog.text("new_game.options.dummy_hero_random"),
         DummyHeroChoice::Hero(hero) => catalog.text(hero.label_key()),
@@ -1091,12 +1097,11 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         })
         .collect();
     let required = !Scenario::of(form.scenario).dummy_optional();
-    let tutorial = tutorial_applies(form);
     OptionsSheet {
         dummy: Some(DummyOption {
             label: catalog.text("new_game.options.dummy"),
             required: required.then(|| catalog.text("new_game.options.dummy_required")),
-            checked: with_dummy(form) && !tutorial,
+            checked: with_dummy(form) || tutorial,
             command: Command::ToggleDummy,
             // L'aide d'habitude conseille de jouer sans lui : fausse quand il est obligatoire.
             help: catalog.text(if required {

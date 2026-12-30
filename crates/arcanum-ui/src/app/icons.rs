@@ -132,7 +132,9 @@ impl IterArcanumApp {
                         }
                         None => egui::Button::new(button.label.as_str()),
                     };
-                    if ui.add(widget).on_hover_text(&button.tooltip).clicked() {
+                    let response = ui.add(widget).on_hover_text(&button.tooltip);
+                    super::tutorial::mark_command(ui, Some(button.command), response.rect);
+                    if response.clicked() {
                         clicked = Some(button.command);
                     }
                 }
@@ -266,11 +268,22 @@ impl IterArcanumApp {
     pub(super) fn points_line(&mut self, ui: &mut egui::Ui, side: &HeroSide) {
         ui.horizontal_wrapped(|ui| {
             for value in side.level_stats.icons.iter().chain(&side.points.icons) {
+                let start = ui.cursor().min;
                 self.icon_value(ui, value, true);
+                let target = match value.icon {
+                    Icon::Move => Some(crate::TutorialTarget::Move),
+                    Icon::Influence => Some(crate::TutorialTarget::Influence),
+                    _ => None,
+                };
+                if let Some(target) = target {
+                    let end = egui::pos2(ui.cursor().min.x, start.y + icon_size(ui));
+                    super::tutorial::mark(ui, target, Rect::from_min_max(start, end));
+                }
                 ui.add_space(4.0);
             }
             let note = &side.reputation;
             let response = ui.label(&note.text);
+            super::tutorial::mark(ui, crate::TutorialTarget::Reputation, response.rect);
             if let Some(tooltip) = &note.tooltip {
                 response.on_hover_text(tooltip);
             }
@@ -464,6 +477,82 @@ pub(super) fn marked_label(
             }
         }
     });
+}
+
+/// Un mot d'une bulle du tutoriel, d'un seul bloc pour ne pas se couper en fin de ligne : textes,
+/// icônes sur une pastille sombre (la bulle est claire), carré de la Source devant un mot de
+/// couleur (spec #472).
+pub(super) fn bubble_word(ui: &mut egui::Ui, word: &crate::BubbleWord, color: Color32, size: f32) {
+    const HEIGHT: f32 = 20.0;
+    const ICON_WIDTH: f32 = 22.0;
+    const SQUARE_WIDTH: f32 = 16.0;
+    const DARK: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
+    let icons: MarkerIcons = ui
+        .ctx()
+        .data(|data| data.get_temp(egui::Id::unique(MARKER_ICONS)))
+        .unwrap_or_default();
+    let galley = |text: &str, bold: bool| {
+        let family = if bold {
+            egui::FontFamily::Name(super::BOLD.into())
+        } else {
+            egui::FontFamily::Proportional
+        };
+        ui.painter()
+            .layout_no_wrap(text.to_string(), egui::FontId::new(size, family), color)
+    };
+    // Le texte de chaque morceau (le nom d'une icône sans image), et sa place devant le texte.
+    let pieces: Vec<_> = word
+        .iter()
+        .map(|(piece, bold)| match piece {
+            ValuePiece::Text(text) => (piece, 0.0, Some(galley(text, *bold))),
+            ValuePiece::Colored { text, .. } => (piece, SQUARE_WIDTH, Some(galley(text, *bold))),
+            ValuePiece::Icon(value) if icons.0.contains_key(&value.icon) => {
+                (piece, ICON_WIDTH, None)
+            }
+            ValuePiece::Icon(value) => (piece, 0.0, Some(galley(&value.tooltip, *bold))),
+        })
+        .collect();
+    let width = pieces
+        .iter()
+        .map(|(_, before, text)| before + text.as_ref().map_or(0.0, |text| text.size().x))
+        .sum();
+    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, HEIGHT), Sense::hover());
+    let mut x = rect.left();
+    for (index, (piece, before, text)) in pieces.into_iter().enumerate() {
+        let slot = Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(before, HEIGHT));
+        match piece {
+            ValuePiece::Colored { color, .. } => {
+                let square = Rect::from_center_size(slot.center(), Vec2::splat(12.0));
+                ui.painter()
+                    .rect_filled(square, 3.0, super::widgets::mana_color(*color));
+                ui.painter().rect_stroke(
+                    square,
+                    3.0,
+                    Stroke::new(1.0, DARK),
+                    egui::StrokeKind::Inside,
+                );
+            }
+            ValuePiece::Icon(value) => {
+                if let Some(&texture) = icons.0.get(&value.icon) {
+                    ui.painter()
+                        .rect_filled(slot.shrink2(Vec2::new(1.0, 0.0)), 4.0, DARK);
+                    let image = Rect::from_center_size(slot.center(), Vec2::splat(16.0));
+                    ui.painter()
+                        .image(texture, image, full_uv(), Color32::WHITE);
+                    let id = ui.next_auto_id().with(index);
+                    icon_tooltip(ui.interact(slot, id, Sense::hover()), value);
+                }
+            }
+            ValuePiece::Text(_) => {}
+        }
+        x += before;
+        if let Some(text) = text {
+            let y = rect.center().y - text.size().y / 2.0;
+            x += text.size().x;
+            let at = egui::pos2(x - text.size().x, y);
+            ui.painter().galley(at, text, color);
+        }
+    }
 }
 
 /// L'infobulle d'une icône : son nom, ou son nom en gras et sa règle dessous, repliée (spec #27,

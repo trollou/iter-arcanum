@@ -168,6 +168,6 @@ pub use screen::{
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};
 pub use tutorial::{
-    BubbleWord, StepKind, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED, TutorialBubble,
-    TutorialStep, TutorialTarget, bubble_words, tutorial_config,
+    BubbleWord, StepKind, TUTORIAL_DUMMY, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED,
+    TutorialBubble, TutorialStep, TutorialTarget, bubble_words, tutorial_config,
 };

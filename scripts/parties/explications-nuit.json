@@ -26,7 +26,8 @@
     "common_deck/artifacts": "3",
     "common_deck/regular_units": "4",
     "ruin_pile": "1",
-    "skill_pile/0": "1"
+    "skill_pile/0": "1",
+    "dummy": "6"
   },
   "events": [
     {
@@ -57,7 +58,7 @@
                   "removal": "AllTaken"
                 }
               },
-              "dummy": "None",
+              "dummy": "Standard",
               "cities": "Closed",
               "spells": "All",
               "blitz": "None",
@@ -69,7 +70,9 @@
             "heroes": [
               "Tovak"
             ],
-            "dummy_hero": "Random",
+            "dummy_hero": {
+              "Hero": "Norowas"
+            },
             "player_names": [],
             "seats": []
           }
@@ -1454,11 +1457,142 @@
       }
     },
     {
+      "decision": 0,
+      "event": {
+        "DummySetUp": {
+          "hero": "Norowas",
+          "crystals": [
+            "White",
+            "White",
+            "Green"
+          ],
+          "skills": [
+            "MotivationNorowas",
+            "BondsOfLoyalty",
+            "BrightNegotiation",
+            "LeavesInTheWind",
+            "DaySharpshooting",
+            "WhisperInTheTreetops",
+            "CalmingTheWeather",
+            "ForwardMarch",
+            "Leadership",
+            "Inspiration"
+          ],
+          "deck": [
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "NobleManners"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Determination"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Improvisation"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rejuvenate"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Concentration"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 101
+            }
+          ]
+        }
+      }
+    },
+    {
       "decision": 1,
       "event": {
         "TacticChosen": {
           "player": 0,
           "tactic": "EarlyBird"
+        }
+      }
+    },
+    {
+      "decision": 1,
+      "event": {
+        "DummyTacticDrawn": {
+          "tactic": "GreatStart"
         }
       }
     },
@@ -1778,6 +1912,45 @@
     {
       "decision": 10,
       "event": {
+        "DummyTurnPlayed": {
+          "cards": [
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "NobleManners"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 101
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 10,
+      "event": {
         "TurnStarted": {
           "player": 0,
           "turn": 2
@@ -2091,6 +2264,14 @@
       }
     },
     {
+      "decision": 22,
+      "event": {
+        "DummySkillRevealed": {
+          "skill": "MotivationNorowas"
+        }
+      }
+    },
+    {
       "decision": 23,
       "event": {
         "OfferCardGained": {
@@ -2163,6 +2344,33 @@
             },
             "copy": 1
           }
+        }
+      }
+    },
+    {
+      "decision": 23,
+      "event": {
+        "DummyTurnPlayed": {
+          "cards": [
+            {
+              "card": {
+                "Basic": "Determination"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 102
+            }
+          ]
         }
       }
     },
@@ -2264,9 +2472,9 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "Swiftness"
+              "Basic": "March"
             },
-            "copy": 2
+            "copy": 1
           },
           "play": {
             "Basic": {
@@ -2291,9 +2499,9 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "Instinct"
+              "Basic": "Swiftness"
             },
-            "copy": 1
+            "copy": 2
           },
           "play": {
             "Basic": {
@@ -2318,7 +2526,7 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "March"
+              "Basic": "Instinct"
             },
             "copy": 1
           },
@@ -2448,9 +2656,75 @@
     {
       "decision": 30,
       "event": {
+        "DummyTurnPlayed": {
+          "cards": [
+            {
+              "card": {
+                "Basic": "Improvisation"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rejuvenate"
+              },
+              "copy": 101
+            }
+          ]
+        }
+      }
+    },
+    {
+      "decision": 30,
+      "event": {
         "TurnStarted": {
           "player": 0,
           "turn": 4
+        }
+      }
+    },
+    {
+      "decision": 31,
+      "event": {
+        "DummyTurnPlayed": {
+          "cards": [
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Concentration"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 101
+            }
+          ]
         }
       }
     },
@@ -2467,7 +2741,8 @@
       "event": {
         "TacticsRemoved": {
           "tactics": [
-            "EarlyBird"
+            "EarlyBird",
+            "GreatStart"
           ]
         }
       }
@@ -2570,15 +2845,12 @@
     {
       "decision": 31,
       "event": {
-        "OfferCardReturned": {
-          "offer": "AdvancedActions",
+        "DummyCardAdded": {
           "card": {
-            "Deed": {
-              "card": {
-                "Advanced": "Regeneration"
-              },
-              "copy": 1
-            }
+            "card": {
+              "Advanced": "Regeneration"
+            },
+            "copy": 1
           }
         }
       }
@@ -2612,6 +2884,14 @@
               "copy": 1
             }
           }
+        }
+      }
+    },
+    {
+      "decision": 31,
+      "event": {
+        "DummyCrystalGained": {
+          "color": "White"
         }
       }
     },
@@ -2653,15 +2933,15 @@
             },
             {
               "card": {
-                "Basic": "Swiftness"
+                "Basic": "March"
               },
-              "copy": 2
+              "copy": 1
             },
             {
               "card": {
-                "Basic": "Instinct"
+                "Basic": "Swiftness"
               },
-              "copy": 1
+              "copy": 2
             },
             {
               "card": {
@@ -2707,7 +2987,7 @@
             },
             {
               "card": {
-                "Basic": "March"
+                "Basic": "Instinct"
               },
               "copy": 1
             },
@@ -2772,9 +3052,9 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "Swiftness"
+              "Basic": "March"
             },
-            "copy": 2
+            "copy": 1
           }
         }
       }
@@ -2786,9 +3066,9 @@
           "player": 0,
           "card": {
             "card": {
-              "Basic": "Instinct"
+              "Basic": "Swiftness"
             },
-            "copy": 1
+            "copy": 2
           }
         }
       }
@@ -2818,6 +3098,117 @@
             },
             "copy": 1
           }
+        }
+      }
+    },
+    {
+      "decision": 31,
+      "event": {
+        "DummyDeckShuffled": {
+          "order": [
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Swiftness"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Advanced": "Regeneration"
+              },
+              "copy": 1
+            },
+            {
+              "card": {
+                "Basic": "Rage"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Crystallize"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Improvisation"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "NobleManners"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Determination"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Threaten"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Stamina"
+              },
+              "copy": 102
+            },
+            {
+              "card": {
+                "Basic": "Rejuvenate"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "Concentration"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "ManaDraw"
+              },
+              "copy": 101
+            },
+            {
+              "card": {
+                "Basic": "March"
+              },
+              "copy": 102
+            }
+          ]
         }
       }
     }
