@@ -377,7 +377,11 @@ fn screen_of(state: &GameState, player: PlayerId, catalog: &Catalog) -> GameScre
 
 /// Conquête éclair à deux, Léa à son tour, `conquered` des deux cités conquises par Léa.
 fn blitz_with(conquered: usize) -> GameState {
-    let mut events = setup(Scenario::blitz_conquest(), 2);
+    blitz_of(2, conquered)
+}
+
+fn blitz_of(players: usize, conquered: usize) -> GameState {
+    let mut events = setup(Scenario::blitz_conquest(), players);
     events.push(Event::TurnStarted {
         player: LEA,
         turn: 1,
@@ -548,4 +552,42 @@ fn own_last_turn_replaces_the_announcement() {
     let lea = screen_of(&state, LEA, &catalog);
     assert!(lea.last_turn_next.is_some());
     assert_eq!(lea.last_turn, None);
+}
+
+// Issue #470 — MKUE p. 18, *Scenario End* : à trois, celui qui a joué son dernier tour n'en attend
+// plus, même si la partie continue ; la partie finie, plus d'annonce pour personne.
+#[test]
+fn no_last_turn_promised_once_played() {
+    let catalog = french();
+    let next = |state: &GameState, player| screen_of(state, player, &catalog).last_turn_next;
+    let state = apply(blitz_of(3, 2), &Event::LastTurnAnnounced { player: LEA });
+    let state = [SAM, MAX].into_iter().fold(state, |state, player| {
+        apply(state, &Event::TurnStarted { player, turn: 2 })
+    });
+    assert_eq!(next(&state, SAM), None);
+    assert_eq!(next(&state, MAX), None);
+    assert!(next(&state, LEA).is_some());
+    let ended = apply(
+        state,
+        &Event::GameEnded {
+            reason: GameEndReason::AllCitiesConquered,
+        },
+    );
+    assert_eq!(next(&ended, LEA), None);
+}
+
+// Issue #470 — MKUE p. 4, 4.d : à plusieurs, la fin de la manche annoncée avant celle de la partie.
+#[test]
+fn no_last_turn_promised_after_the_end_of_round_announcement() {
+    let catalog = french();
+    let state = [
+        Event::EndOfRoundAnnounced { player: SAM },
+        Event::LastTurnAnnounced { player: LEA },
+    ]
+    .iter()
+    .fold(blitz_with(2), apply);
+    for player in [LEA, SAM] {
+        let screen = screen_of(&state, player, &catalog);
+        assert_eq!(screen.last_turn_next, None, "{player:?}");
+    }
 }

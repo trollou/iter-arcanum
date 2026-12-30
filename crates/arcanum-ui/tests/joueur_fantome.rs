@@ -379,6 +379,17 @@ fn round_last_turn_banner_names_the_dummy() {
     assert_eq!(banner(&events).as_deref(), Some(DUMMY_ANNOUNCED));
 }
 
+// Issue #470 — MKUE p. 18, *Scenario End* : cité révélée après l'annonce du fantôme, la partie finit
+// avec la manche ; aucun autre dernier tour n'est promis.
+#[test]
+fn no_further_last_turn_promised_when_the_round_is_ending() {
+    let mut events = dummy_announced(Tactic::Planning);
+    events.push(Event::LastTurnAnnounced { player: SOLO });
+    let screen = screen_of(&events, &french());
+    assert_eq!(screen.round_last_turn.as_deref(), Some(DUMMY_ANNOUNCED));
+    assert_eq!(screen.last_turn_next, None);
+}
+
 // Spec #369, C3 — MKUE p. 6, 3 : la barre de menu dit le dernier tour au lieu du numéro.
 #[test]
 fn menu_bar_says_last_turn_of_the_round() {
