@@ -1,6 +1,6 @@
 # #438 — Cités : niveaux réglables, couleurs au hasard
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2026-12-31)
 - Issue : #438 (milestone v0.8.0)
 - Dépend de : spec 062 (cités, niveaux, défenseurs), 064, #193 et #198 (scénarios à cités), 061 et #192 (étape Options), #307
   (détail du tableau des scores), 038 (un générateur par usage du hasard)
@@ -49,7 +49,7 @@ Termes du glossaire : Cité, Niveau de la cité, Carte de cité, Défenseur, Ré
   contenu de la case (`Map::space`) ou par `CityState::color` : les deux doivent toujours donner la même couleur (C8).
 - **Hasard** : un usage nouveau, le tirage de la carte de cité, avec son propre générateur (spec 038). Il ne décale aucun autre tirage :
   à graine égale, tuiles, dés et pioches sont les mêmes avec ou sans l'option (C10).
-- **Score inscrit** (`ScoreRecord`) : le réglage des niveaux s'il n'est pas 0, les niveaux obtenus, et l'option cités au hasard (Q1). Absents
+- **Score inscrit** (`ScoreRecord`) : le réglage des niveaux s'il n'est pas 0, les niveaux obtenus, et l'option cités au hasard (D3). Absents
   d'une partie d'avant.
 
 ## Actions et événements
@@ -225,12 +225,14 @@ Le tableau des scores se vérifie avec les parties de démonstration existantes,
 
 ## Questions ouvertes
 
-- **Q1 — Le tableau des scores garde-t-il ces réglages ?** Proposition : oui, dans le détail d'une partie, seulement quand ils diffèrent du
-  livret. Le décompte ne change pas avec le niveau : sans cette ligne, une victoire contre des cités très affaiblies se confond avec une
-  vraie. Les colonnes du tableau ne changent pas.
+Aucune.
 
 ## Décisions
 
 - **D1** (Mathieu, 2026-12-31) — Un réglage global des niveaux (« +1 », « +2 »), pas un niveau par cité : plus simple à l'écran. Cas : C1, C3,
   C4, C11 à C17, C20.
 - **D2** (Mathieu, 2026-12-31) — La Mégapole dans une issue à part (#502), traitée juste après #438.
+- **D3** (Mathieu, 2026-12-31, proposition retenue) — Le tableau des scores garde ces réglages dans le détail d'une partie, seulement quand ils
+  diffèrent du livret : le décompte ne change pas avec le niveau, et une victoire contre des cités très affaiblies se confondrait sinon avec
+  une vraie. Les colonnes du tableau ne changent pas. Cas : C20, C21.
+- **D4** (Mathieu, 2026-12-31, spec validée) — Le réglage peut aussi baisser les niveaux ; « Cités au hasard » est décochée par défaut.
