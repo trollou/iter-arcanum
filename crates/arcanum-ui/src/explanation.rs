@@ -32,6 +32,11 @@ fn night(view: &PlayerView, _: &[Action]) -> bool {
     view.time_of_day == TimeOfDay::Night
 }
 
+/// Le joueur fantôme a annoncé la fin de la manche : dernier tour du joueur.
+fn dummy_round_end(view: &PlayerView, _: &[Action]) -> bool {
+    view.dummy.as_ref().is_some_and(|dummy| dummy.announced)
+}
+
 /// La première carte de la main qui satisfait `kind`.
 fn first_in_hand(view: &PlayerView, kind: fn(DeedCard) -> bool) -> Option<CardId> {
     view.hand.iter().copied().find(|id| kind(id.card()))
@@ -199,10 +204,12 @@ fn city_revealed(view: &PlayerView, _: &[Action]) -> bool {
 }
 
 /// Les explications, dans l'ordre du tableau de la spec #157 : la première vraie s'affiche.
-pub const EXPLANATIONS: [Explanation; 20] = [
+pub const EXPLANATIONS: [Explanation; 22] = [
     explain("round_end", round_end),
+    explain("dummy_round_end", dummy_round_end),
     explain("new_round", new_round),
     explain("night", night),
+    explain("night_source", night),
     explain("wound", wound),
     explain("rest", rest),
     explain("combat_ranged", combat_ranged),
@@ -232,7 +239,14 @@ pub fn explanation(id: &str) -> Option<&'static Explanation> {
 pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
     let card = |kind| first_in_hand(view, kind).map(TutorialTarget::Card);
     let target = match id {
-        "round_end" => Some(TutorialTarget::Button(Command::OpenAnnounce)),
+        // Le deck à zéro d'abord, que pointe la bulle ; le bouton d'annonce aussi surligné.
+        "round_end" => {
+            return vec![
+                TutorialTarget::Deck,
+                TutorialTarget::Button(Command::OpenAnnounce),
+            ];
+        }
+        "dummy_round_end" => Some(TutorialTarget::DummyPiles),
         "new_round" => {
             return view
                 .tactic_choice
@@ -241,14 +255,16 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
                 .map(|(tactic, _)| TutorialTarget::Button(Command::SelectTactic(*tactic)))
                 .collect();
         }
-        "night" => Some(TutorialTarget::Source),
+        "night" => Some(TutorialTarget::Round),
+        "night_source" => Some(TutorialTarget::Source),
         "wound" => card(is_wound),
         "rest" => Some(TutorialTarget::Button(Command::OpenEndTurn)),
         "spell" => card(is_spell),
         "artifact" => card(is_artifact),
-        "combat_ranged" | "combat_block" | "combat_damage" | "combat_attack" => {
-            Some(TutorialTarget::CombatPhases)
-        }
+        "combat_ranged" => Some(TutorialTarget::Phase(0)),
+        "combat_block" => Some(TutorialTarget::Phase(1)),
+        "combat_damage" => Some(TutorialTarget::Phase(2)),
+        "combat_attack" => Some(TutorialTarget::Phase(3)),
         "city_revealed" => view.cities.keys().next().copied().map(TutorialTarget::Hex),
         _ => site_kind(id)
             .and_then(|kind| site_near(view, kind))

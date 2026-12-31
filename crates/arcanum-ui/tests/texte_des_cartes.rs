@@ -189,6 +189,7 @@ fn colored(text: &str, color: ManaColor) -> ValuePiece {
     ValuePiece::Colored {
         text: text.into(),
         color,
+        crystal: false,
     }
 }
 

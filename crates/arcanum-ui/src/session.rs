@@ -451,7 +451,7 @@ impl GameSession {
         }
     }
 
-    /// Spec #156 : « Suivant » passe à l'étape suivante, « Terminer le tutoriel » en sort (C8,
+    /// Spec #156 : « Suivant » passe à l'étape suivante, « Compris » en sort (C8,
     /// C18) ; sans effet pendant une étape d'action.
     fn tutorial_next(&mut self) {
         match self.tutorial().map(|step| step.kind) {
@@ -486,6 +486,17 @@ impl GameSession {
         }
         let index = self.tutorial?;
         let step = TUTORIAL_SCRIPT.get(index)?;
+        // La bulle de la fenêtre de choix ouverte, ou celle de l'étape.
+        let stage = match (&self.mode, step.id) {
+            (ScreenMode::Normal, _) => 0,
+            (ScreenMode::ChoosingLevelSkill(_), _) if self.validate_command().is_some() => 2,
+            _ => 1,
+        }
+        .min(step.windows.len());
+        let id = match stage {
+            0 => step.id,
+            stage => step.windows[stage - 1],
+        };
         let next = match step.kind {
             StepKind::Next => Some("tutorial.next"),
             StepKind::Finish => Some("tutorial.finish"),
@@ -495,11 +506,17 @@ impl GameSession {
             progress: catalog.format(
                 "tutorial.progress",
                 &[
-                    ("step", &(index + 1).to_string()),
-                    ("count", &TUTORIAL_SCRIPT.len().to_string()),
+                    (
+                        "step",
+                        &(crate::tutorial::bubbles_before(index) + stage + 1).to_string(),
+                    ),
+                    (
+                        "count",
+                        &crate::tutorial::bubbles_before(TUTORIAL_SCRIPT.len()).to_string(),
+                    ),
                 ],
             ),
-            text: catalog.text(&format!("tutorial.step.{}", step.id)),
+            text: catalog.text(&format!("tutorial.step.{id}")),
             next: next.map(|key| Button {
                 label: catalog.text(key),
                 command: Command::TutorialNext,
@@ -788,7 +805,7 @@ impl GameSession {
         fs::create_dir_all(dir).map_err(|error| SaveError::Io(error.to_string()))?;
         let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?
             .with_game(self.game_id.clone(), self.played_seconds())
-            .with_tutorial(self.tutorial)
+            .with_tutorial(self.tutorial().map(|step| step.id.to_string()))
             .with_explained(
                 self.explanations
                     .as_ref()
@@ -1875,12 +1892,20 @@ fn resume(path: &Path) -> Result<Resumed, LoadError> {
     let (players, seats, gate) = ai::seats_for(config.as_ref(), game.events.len() as u64);
     let game_id = game.game_id();
     let played_seconds = game.played_seconds;
-    let tutorial = game.tutorial;
-    let explained = game.explained.as_ref().map(|ids| {
-        ids.iter()
-            .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
-            .collect()
-    });
+    let tutorial = game
+        .tutorial_step
+        .as_ref()
+        .and_then(|id| TUTORIAL_SCRIPT.iter().position(|step| step.id == id));
+    // Spec #472 : un tutoriel dont l'étape n'existe plus continue en partie libre, expliquée.
+    let was_tutorial = game.tutorial.is_some() || game.tutorial_step.is_some();
+    let explained = match &game.explained {
+        Some(ids) => Some(
+            ids.iter()
+                .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
+                .collect(),
+        ),
+        None => (was_tutorial && tutorial.is_none()).then(Vec::new),
+    };
     let runner = game.resume(players)?;
     Ok(Resumed {
         runner,

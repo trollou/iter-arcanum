@@ -65,7 +65,7 @@ impl GameSession {
             self.command(Command::CloseScore);
             return;
         }
-        // Spec #156 : Entrée vaut « Suivant » ou « Terminer le tutoriel » de la bulle.
+        // Spec #156 : Entrée vaut « Suivant » ou « Compris » de la bulle.
         if shortcut == Shortcut::Confirm
             && (self.explanation.is_some()
                 || matches!(

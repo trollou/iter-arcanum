@@ -508,7 +508,7 @@ impl IterArcanumApp {
         // Sans ruban (solo sans fantôme), le joueur est toujours l'actif.
         let active = own.is_none_or(|card| card.current);
         let side = screen.own_side.as_ref().unwrap_or(&shown);
-        card_frame(ui, active, |ui| {
+        let rect = card_frame(ui, active, |ui| {
             clicked = self
                 .hero_card(ui, side, own, screen.own_side.is_none())
                 .or(clicked);
@@ -516,11 +516,13 @@ impl IterArcanumApp {
                 ui.add(egui::Label::new(line).wrap());
             }
         });
+        super::tutorial::mark(ui, crate::TutorialTarget::HeroCard, rect);
         // Spec 061, C37 : le joueur fantôme, sous le joueur.
         if let Some(dummy) = &screen.dummy {
-            card_frame(ui, false, |ui| {
+            let rect = card_frame(ui, false, |ui| {
                 clicked = self.dummy_section(ui, dummy).or(clicked);
             });
+            super::tutorial::mark(ui, crate::TutorialTarget::DummyCard, rect);
         }
         for card in section.map(TurnOrderSection::others).unwrap_or_default() {
             let playing = screen.own_side.is_some() && card.player == Some(screen.shown_player);
@@ -559,7 +561,14 @@ impl IterArcanumApp {
                         name_label(ui, &portrait.name, card);
                     }
                 });
+                let top = ui.cursor().min;
                 fame_bar(ui, &side.fame_bar);
+                let end = egui::pos2(ui.max_rect().right(), ui.cursor().min.y);
+                super::tutorial::mark(
+                    ui,
+                    crate::TutorialTarget::FameBar,
+                    Rect::from_min_max(top - egui::vec2(0.0, 20.0), end),
+                );
                 clicked = self.tactic_row(ui, side, card);
             });
         });
@@ -586,6 +595,7 @@ impl IterArcanumApp {
                 // Serrés, pour tenir sur la ligne avec le deck et la défausse à deux chiffres.
                 ui.spacing_mut().item_spacing.x = 1.0;
                 self.inventory_groups(ui, &side.inventory);
+                super::tutorial::mark(ui, crate::TutorialTarget::Crystals, ui.min_rect());
             });
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 let discard = &side.discard;
@@ -600,7 +610,9 @@ impl IterArcanumApp {
                 if response.clicked() {
                     clicked = discard.command;
                 }
-                ui.label(&side.deck).rect
+                let deck = ui.label(&side.deck).rect;
+                super::tutorial::mark(ui, crate::TutorialTarget::Deck, deck);
+                deck
             })
             .inner
         });
@@ -708,12 +720,20 @@ impl IterArcanumApp {
                 });
                 spread(ui, |ui| {
                     if let Some(tactic) = &dummy.tactic {
-                        left(ui, |ui| ui.add(egui::Label::new(tactic).truncate()));
+                        let rect = left(ui, |ui| ui.add(egui::Label::new(tactic).truncate())).rect;
+                        super::tutorial::mark(ui, crate::TutorialTarget::DummyTactic, rect);
                     }
                 });
             });
         });
+        let start = ui.cursor().min;
         let clicked = dummy_piles(ui, &dummy.deck, &dummy.discard, &self.catalog);
+        let end = egui::pos2(ui.max_rect().right(), ui.cursor().min.y);
+        super::tutorial::mark(
+            ui,
+            crate::TutorialTarget::DummyPiles,
+            Rect::from_min_max(start, end),
+        );
         if let Some(announced) = &dummy.announced {
             announcement(ui, announced);
         }
@@ -752,7 +772,7 @@ impl IterArcanumApp {
 
 /// Un encart du panneau : liseré doré autour du joueur actif, gris fin sinon, sans changer sa
 /// taille (issue #468).
-fn card_frame(ui: &mut egui::Ui, active: bool, add: impl FnOnce(&mut egui::Ui)) {
+fn card_frame(ui: &mut egui::Ui, active: bool, add: impl FnOnce(&mut egui::Ui)) -> Rect {
     let response = egui::Frame::NONE
         .inner_margin(egui::Margin::symmetric(7, 5))
         .show(ui, |ui| {
@@ -761,6 +781,7 @@ fn card_frame(ui: &mut egui::Ui, active: bool, add: impl FnOnce(&mut egui::Ui)) 
         })
         .response;
     outline(ui, response.rect, active);
+    response.rect
 }
 
 fn outline(ui: &egui::Ui, rect: Rect, active: bool) {
