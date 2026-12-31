@@ -52,6 +52,13 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
   `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`, puis `/usr/lib/wine/wine64 iter-arcanum.exe` sous
   `env -i` (HOME, PATH, DISPLAY, WINEPREFIX) : avec l'environnement du fil, Wine s'arrête sur `free(): invalid pointer`.
 
+## Git
+
+- **Reprendre une maquette** : copier ses fichiers (`git checkout <maquette> -- <chemins>`) remet leur ancienne version et
+  efface en silence ce que `main` y a changé depuis (spec #472, issue #486). La fusionner sans commiter, après le commit des
+  tests rouges, puis retirer ce qui ne sert pas. Contrôler ensuite, par rapport à `main`, que seuls les fichiers attendus
+  changent, et relire leurs lignes supprimées.
+
 ## Rust et dépendances
 
 - **Hook `cargo fmt`** : il ne part qu'après Edit ou Write (un `.rs` écrit par heredoc n'est pas formaté), et jamais
