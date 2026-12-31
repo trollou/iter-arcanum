@@ -552,20 +552,25 @@ mod tests {
         assert!(rect.right() < button.left(), "{rect:?}");
     }
 
-    /// Les cibles relevées quand une zone de la couche `covering` recouvre la cible.
-    fn found_under(covering: LayerId) -> Vec<(usize, Rect)> {
+    /// Les cibles relevées quand les couches de `images`, une liste par image, recouvrent la cible.
+    fn found_under(images: &[Vec<LayerId>]) -> Vec<(usize, Rect)> {
+        found_near(images, pos2(50.0, 50.0))
+    }
+
+    fn found_near(images: &[Vec<LayerId>], corner: Pos2) -> Vec<(usize, Rect)> {
         let ctx = egui::Context::default();
         let target = Rect::from_min_size(pos2(100.0, 100.0), vec2(50.0, 20.0));
-        // Trois images : egui mesure les zones, puis les place d'après l'image d'avant.
-        for _ in 0..3 {
+        for layers in images {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 begin(ui.ctx(), vec![TutorialTarget::Hand, TutorialTarget::Menu]);
                 mark(ui, TutorialTarget::Menu, target);
                 mark(ui, TutorialTarget::Source, target);
-                egui::Area::new(covering.id)
-                    .order(covering.order)
-                    .fixed_pos(pos2(50.0, 50.0))
-                    .show(ui.ctx(), |ui| ui.allocate_space(vec2(200.0, 200.0)));
+                for layer in layers {
+                    egui::Area::new(layer.id)
+                        .order(layer.order)
+                        .fixed_pos(corner)
+                        .show(ui.ctx(), |ui| ui.allocate_space(vec2(200.0, 200.0)));
+                }
             });
             output.textures_delta.clear();
         }
@@ -573,12 +578,40 @@ mod tests {
             .unwrap_or_default()
     }
 
+    fn window_layer() -> LayerId {
+        LayerId::new(Order::Middle, Id::unique("window"))
+    }
+
+    fn ranks(found: &[(usize, Rect)]) -> Vec<usize> {
+        found.iter().map(|(rank, _)| *rank).collect()
+    }
+
     /// Spec #472, L2 : la bulle posée sur sa cible ne la cache pas ; une fenêtre, si.
     #[test]
     fn bubble_never_hides_its_target() {
-        let found = found_under(bubble_layer());
-        assert_eq!(found.iter().map(|(rank, _)| *rank).collect::<Vec<_>>(), [1]);
-        let window = LayerId::new(Order::Middle, Id::unique("window"));
-        assert_eq!(found_under(window), []);
+        // Trois images : egui mesure les zones, puis les place d'après l'image d'avant.
+        assert_eq!(ranks(&found_under(&vec![vec![bubble_layer()]; 3])), [1]);
+        assert_eq!(found_under(&vec![vec![window_layer()]; 3]), []);
+    }
+
+    /// Issue #490 : la bulle posée sur une fenêtre qui cache la cible ne la découvre pas ; sinon
+    /// elle va et vient d'une image à l'autre.
+    #[test]
+    fn bubble_over_a_window_does_not_uncover_the_target() {
+        assert_eq!(
+            found_under(&vec![vec![window_layer(), bubble_layer()]; 3]),
+            []
+        );
+    }
+
+    /// Issue #490 : une fenêtre fermée ou posée ailleurs ne cache pas la cible sous la bulle.
+    #[test]
+    fn closed_or_distant_window_hides_nothing() {
+        let mut images = vec![vec![window_layer(), bubble_layer()]; 3];
+        images.extend(vec![vec![bubble_layer()]; 2]);
+        let closed = found_under(&images);
+        assert_eq!(ranks(&closed), [1]);
+        let distant = found_near(&vec![vec![window_layer()]; 3], pos2(300.0, 300.0));
+        assert_eq!(ranks(&distant), [1]);
     }
 }
