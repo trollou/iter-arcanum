@@ -246,6 +246,8 @@ fn finished_game_is_recorded() {
             dummy_hero: Some(Hero::Goldyx),
             outcome: Some(Outcome::Failed),
             team: None,
+            city_level: None,
+            random_cities: false,
             players: vec![ScoreRecordPlayer {
                 name: String::new(),
                 hero: Hero::Arythea,
@@ -420,6 +422,8 @@ fn three_games() -> Vec<ScoreRecord> {
             dummy_hero: dummy,
             outcome,
             team: None,
+            city_level: None,
+            random_cities: false,
             players: vec![ScoreRecordPlayer {
                 name: String::new(),
                 hero,

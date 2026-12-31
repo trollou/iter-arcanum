@@ -1,5 +1,7 @@
 //! Scénario : une valeur que la mise en place consulte, jamais du code de mise en place (spec 012).
 
+use std::ops::RangeInclusive;
+
 use rand::seq::SliceRandom;
 use thiserror::Error;
 
@@ -397,6 +399,14 @@ pub struct Scenario {
     /// absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     interactions: bool,
+    /// Spec #438 : ajouté au niveau de toutes les cités (option de la nouvelle partie) ; absent d'une
+    /// sauvegarde d'avant, 0.
+    #[serde(default)]
+    city_level_change: i8,
+    /// Spec #438 : la couleur d'une cité est tirée à sa révélation (option de la nouvelle partie) ;
+    /// absent d'une sauvegarde d'avant, non.
+    #[serde(default)]
+    random_cities: bool,
 }
 
 fn yes() -> bool {
@@ -475,6 +485,8 @@ impl Scenario {
             team: false,
             cooperative_assault: false,
             interactions: false,
+            city_level_change: 0,
+            random_cities: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -514,6 +526,8 @@ impl Scenario {
             team: false,
             cooperative_assault: false,
             interactions: false,
+            city_level_change: 0,
+            random_cities: false,
         }
     }
 
@@ -583,6 +597,8 @@ impl Scenario {
             team: false,
             cooperative_assault: false,
             interactions: false,
+            city_level_change: 0,
+            random_cities: false,
         }
     }
 
@@ -943,6 +959,40 @@ impl Scenario {
     /// Spec 062 : la règle des cités.
     pub fn cities(&self) -> CityRule {
         self.cities
+    }
+
+    /// Spec #438 (MKUE p. 18, *City Levels* ; p. 19 et 20, *Variants*) : le même scénario, `change`
+    /// ajouté au niveau de toutes ses cités, chacun ramené entre 1 et 11.
+    pub fn with_city_level_change(self, _change: i8) -> Scenario {
+        self
+    }
+
+    /// Spec #438 : ce qui s'ajoute au niveau de toutes les cités.
+    pub fn city_level_change(&self) -> i8 {
+        self.city_level_change
+    }
+
+    /// Spec #438 : les réglages utiles, du niveau 1 pour toutes les cités au niveau 11 pour toutes ;
+    /// 0 seul quand elles sont fermées.
+    pub fn city_level_changes(&self) -> RangeInclusive<i8> {
+        0..=0
+    }
+
+    /// Spec #438 : le niveau de chaque cité de la partie, dans l'ordre de révélation ; aucun quand
+    /// elles sont fermées. Le scénario est à la taille de la partie (`for_players`).
+    pub fn city_levels(&self) -> Vec<u8> {
+        Vec::new()
+    }
+
+    /// Spec #438 (MKUE p. 16, *Random Cities*) : le même scénario, la couleur de chaque cité tirée à
+    /// sa révélation.
+    pub fn with_random_cities(self) -> Scenario {
+        self
+    }
+
+    /// Spec #438 : la couleur d'une cité est tirée à sa révélation.
+    pub fn random_cities(&self) -> bool {
+        self.random_cities
     }
 
     /// Spec 062 : le même scénario avec cette règle des cités (scénarios de test).

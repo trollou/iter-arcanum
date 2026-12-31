@@ -766,9 +766,9 @@ fn options_step_toggles_dummy() {
     assert_eq!(client.game().expect("partie").view().dummy, None);
 }
 
-// Spec 061, C41 : le bac à sable n'a pas d'option.
+// Spec 061, C41 : le bac à sable n'a pas de fantôme ; spec #438 : il a les options des cités.
 #[test]
-fn sandbox_has_no_option() {
+fn sandbox_has_no_dummy_option() {
     let catalog = french();
     let mut client = launch(None);
     client.command(Command::ChooseScenario(ScenarioId::Sandbox));
@@ -776,10 +776,7 @@ fn sandbox_has_no_option() {
     let screen = screen_at(&client, &catalog);
     let options = options_of(&screen);
     assert_eq!(options.dummy, None);
-    assert_eq!(
-        options.none.as_deref(),
-        Some("Pas d'option pour ce scénario.")
-    );
+    assert_eq!(options.none, None);
     assert_eq!(screen.recap, "Bac à sable · Arythea");
 }
 

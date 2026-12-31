@@ -224,6 +224,11 @@ pub struct NewGameForm {
     pub cooperative_assault: bool,
     /// Spec #206 (D1) : compétences et sorts contre les autres joueurs, cochés par défaut.
     pub interactions: bool,
+    /// Spec #438 (D1) : ce qui s'ajoute au niveau de toutes les cités, tel que choisi ; borné selon
+    /// le scénario et les joueurs par `city_level_change`.
+    pub city_level_change: i8,
+    /// Spec #438 (D4) : cités au hasard, décochée par défaut.
+    pub random_cities: bool,
 }
 
 impl NewGameForm {
@@ -332,6 +337,8 @@ impl Default for NewGameForm {
             tutorial: true,
             cooperative_assault: true,
             interactions: true,
+            city_level_change: 0,
+            random_cities: false,
         }
     }
 }
@@ -509,7 +516,27 @@ pub struct CheckedOption {
     pub command: Command,
 }
 
-/// L'étape Options (spec 061) : la case du fantôme, ou « Pas d'option pour ce scénario. ».
+/// Spec #438 : « − » ou « + » du niveau des cités, grisé à la borne (C14).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityLevelButton {
+    pub enabled: bool,
+    pub command: Command,
+}
+
+/// Spec #438 : la ligne « Niveau des cités » de l'étape Options (C11 à C14).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CityLevelOption {
+    pub label: String,
+    pub help: String,
+    /// « +2 », « −1 », « 0 ».
+    pub change: String,
+    /// « Niveaux : 7, 10 », un niveau par cité.
+    pub result: String,
+    pub lower: CityLevelButton,
+    pub raise: CityLevelButton,
+}
+
+/// L'étape Options (spec 061) : la case du fantôme et les options du scénario.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionsSheet {
     pub dummy: Option<DummyOption>,
@@ -518,6 +545,10 @@ pub struct OptionsSheet {
     pub cooperative_assault: Option<Box<CheckedOption>>,
     /// Spec #206 (C57) : les compétences et sorts contre les autres joueurs, en compétition.
     pub interactions: Option<Box<CheckedOption>>,
+    /// Spec #438 : le niveau des cités, quand elles sont ouvertes.
+    pub city_level: Option<Box<CityLevelOption>>,
+    /// Spec #438 : les cités au hasard, quand elles sont ouvertes.
+    pub random_cities: Option<Box<CheckedOption>>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -1061,6 +1092,8 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                     command: Command::ToggleInteractions,
                 })
             }),
+            city_level: None,
+            random_cities: None,
         };
     }
     if !has_dummy(form.scenario) {
@@ -1069,6 +1102,8 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             none: Some(catalog.text("new_game.options.none")),
             cooperative_assault: None,
             interactions: None,
+            city_level: None,
+            random_cities: None,
         };
     }
     let tutorial = tutorial_applies(form);
@@ -1118,6 +1153,8 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         none: None,
         cooperative_assault: None,
         interactions: None,
+        city_level: None,
+        random_cities: None,
     }
 }
 

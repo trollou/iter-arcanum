@@ -1364,6 +1364,8 @@ impl GameSession {
             | Command::ToggleDummy
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
+            | Command::SetCityLevelChange(_)
+            | Command::ToggleRandomCities
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame
@@ -1801,6 +1803,8 @@ fn score_record(
                 .or(standings.all_cities_conquered)
                 .map(outcome_of),
             team: team.cloned(),
+            city_level: None,
+            random_cities: false,
             players,
         });
     }
@@ -1816,6 +1820,8 @@ fn score_record(
             .conquest
             .map(|conquest| outcome_of(conquest.all_conquered)),
         team: None,
+        city_level: None,
+        random_cities: false,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,

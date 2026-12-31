@@ -5136,6 +5136,8 @@ fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
         dummy_hero: None,
         outcome: None,
         team: None,
+        city_level: None,
+        random_cities: false,
         players,
     };
     let lea = ("Léa", Arythea, None);
@@ -5320,6 +5322,8 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     Outcome::Failed
                 }),
                 team: None,
+                city_level: None,
+                random_cities: false,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,

@@ -16,6 +16,8 @@ use crate::new_game::ai_level_key;
 pub struct ScoreDetail {
     /// « Joueur fantôme : Goldyx ».
     pub dummy: Option<String>,
+    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard ».
+    pub cities: Vec<String>,
     /// Une colonne par joueur dans l'ordre des places, puis l'équipe en coopération.
     pub columns: Vec<DetailColumn>,
     /// La Gloire, les six Hauts Faits, puis les cités d'une conquête compétitive.
@@ -137,6 +139,7 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
             let hero = catalog.text(hero.label_key());
             catalog.format("scores.dummy", &[("hero", &hero)])
         }),
+        cities: Vec::new(),
         columns: columns(game, &players, catalog),
         rows: rows(game, &players, catalog),
         total_label: catalog.text("scores.total"),
