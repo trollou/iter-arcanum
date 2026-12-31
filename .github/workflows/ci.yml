@@ -71,10 +71,10 @@ jobs:
         # Un tag de release arrive ici comme un push (workflow_call) : seul un push sur main est réduit.
         os: >-
           ${{ fromJSON(
-          github.event_name == 'schedule' && '["macos-latest"]'
+          github.event_name == 'schedule' && '["macos-26-intel"]'
           || github.event_name == 'pull_request' && '["ubuntu-latest"]'
           || github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest"]'
-          || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
+          || '["ubuntu-latest", "windows-latest", "macos-26-intel"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
