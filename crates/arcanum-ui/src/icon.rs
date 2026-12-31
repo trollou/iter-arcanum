@@ -84,3 +84,12 @@ pub fn viewport(
         }
     }
 }
+
+/// Taille à redonner à la fenêtre avant sa première image, ou `None` pour la laisser telle quelle.
+pub fn fullscreen_launch_size<Size>(
+    _windows: bool,
+    _fullscreen_at_launch: bool,
+    _monitor_size: Option<Size>,
+) -> Option<Size> {
+    None
+}
