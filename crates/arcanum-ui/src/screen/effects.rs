@@ -24,8 +24,12 @@ pub(super) fn effect_face(effect: Effect, catalog: &Catalog) -> EffectFace {
         Effect::Block { amount, element } => icon(crate::block_icon(element), amount),
         Effect::SwiftBlock(amount) => icon(crate::block_icon(Element::Physical), amount),
         Effect::IceBlockPerAbility(amount) => icon(crate::block_icon(Element::Ice), amount),
-        Effect::GainToken(color) | Effect::GainCrystal(color) => EffectFace::Crystal {
-            color: ManaColor::Basic(color),
+        Effect::GainToken(color) => EffectFace::Token {
+            color,
+            label: effect_text(effect, catalog),
+        },
+        Effect::GainCrystal(color) => EffectFace::Crystal {
+            color,
             label: effect_text(effect, catalog),
         },
         _ => EffectFace::Text(effect_text(effect, catalog)),
@@ -119,11 +123,12 @@ pub(super) fn starred(
     } else {
         definition.basic
     };
-    let (EffectFace::Icon(_) | EffectFace::Crystal { .. }, BasicEffect::Options { cost, .. }) =
-        (&button.face, effects)
-    else {
+    let BasicEffect::Options { cost, .. } = effects else {
         return button;
     };
+    if matches!(button.face, EffectFace::Text(_)) {
+        return button;
+    }
     let mut lines = Vec::new();
     if cost == Cost::DiscardAnotherCard {
         lines.push(catalog.text("play.star_discard"));

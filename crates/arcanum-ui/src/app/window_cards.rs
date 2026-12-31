@@ -3,11 +3,11 @@
 
 use eframe::egui::{self, Align, Layout, vec2};
 
-use arcanum_core::ManaColor;
+use arcanum_core::{DeedCard, ManaColor};
 use arcanum_i18n::Catalog;
 
 use super::Thumbnails;
-use super::bottom_panel::{art_band, card_content_size, card_frame, mana_swatch, strong_separator};
+use super::bottom_panel::{art_band, card_content_size, card_frame, card_name, strong_separator};
 use super::icons::{CardIcons, marked_label};
 use super::unit_card::{unit_body, unit_name, value_in_card};
 use super::widgets::shortcut_button;
@@ -160,7 +160,7 @@ fn rows<T>(
     clicked
 }
 
-/// Une carte : en-tête (pastille, nom, marque, et à droite le bouton, L4), bande, texte de base,
+/// Une carte : en-tête (nom dans sa couleur, marque, et à droite le bouton, L4), bande, texte de base,
 /// séparation de la main et texte renforcé, boutons « Utiliser ». Rend la hauteur naturelle de son
 /// contenu ; la carte est allongée jusqu'à `height`.
 fn window_card(
@@ -193,9 +193,6 @@ fn window_card(
                         ui.small(mark);
                     }
                     ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
-                        if let Some(color) = card.color {
-                            mana_swatch(ui, ManaColor::Basic(color));
-                        }
                         // Tronqué, le nom entier s'affiche au survol (L4).
                         match &card.unit {
                             Some(unit) => {
@@ -210,7 +207,9 @@ fn window_card(
                                 ui.weak(&unit.level);
                             }
                             None => {
-                                let name = egui::RichText::new(&card.name).strong();
+                                let wound =
+                                    card.illustration == crate::card_illustration(DeedCard::Wound);
+                                let name = card_name(&card.name, card.color, wound).strong();
                                 ui.add(egui::Label::new(name).truncate());
                             }
                         }

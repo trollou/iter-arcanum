@@ -259,9 +259,10 @@ Affichage (arcanum-ui) :
 - **C27** — Improvisation renforcée : d'abord le choix de la carte à défausser (013), puis, s'il y a plusieurs paiements, le choix du
   mana ; « Annuler » à chaque étape revient à l'écran normal (`improvisation_strong_chooses_discard_then_mana`).
 - **C28** — La ligne Source montre le dé pris après « pris : », cerclé ; son info-bulle dit « Dé de mana vert : pris ce tour, relancé à
-  la fin du tour. » (`panel_shows_taken_die`).
+  la fin du tour. » (`panel_shows_taken_die`). Depuis la spec [#473](issue-473-jetons-ronds.md) (C7, D6) : sans « pris : », le dé est pâli, coché et son nom barré.
 - **C29** — La zone de jeu dit avec quoi la carte a été renforcée : « Marche (renforcée, dé vert) : Mouvement 4 », « Endurance
   (renforcée, cristal bleu) : Mouvement 4 », « Promesse (renforcée, dé or) : Influence 4 » (`play_area_names_the_mana_paid`).
+  Remplacé par la spec [#473](issue-473-jetons-ronds.md) (C5) : « (renforcée avec ▢) », où ▢ est l'icône du mana payé.
 - **C30** — Avec le vrai `fr.json`, calculer l'écran pour une main de chaque héros, avec et sans mana, en mode choix du mana, avec un dé
   pris, ne relève aucun manque (`every_strong_effect_key_exists_in_french`).
 
@@ -305,10 +306,8 @@ Ajoutés dans `fr.json` et `en.json`. Couleurs au masculin (« dé », « crista
 | `mana_choice.gold_die` | `color` | Dé or (vaut {color}) | Gold die (as {color}) |
 | `mana_choice.crystal` | `color`, `count`, `limit` | Cristal {color} ({count} sur {limit}) | {color} crystal ({count} of {limit}) |
 | `mana_choice.cancel` | — | Annuler | Cancel |
-| `source.taken` | — | pris : | taken: |
 | `source.die.taken` | `color` | Dé de mana {color} : pris ce tour, relancé à la fin du tour. | {color} mana die: taken this turn, rerolled at the end of the turn. |
-| `play_area.line_strong_die` | `card`, `color`, `effect` | {card} (renforcée, dé {color}) : {effect} | {card} (powered, {color} die): {effect} |
-| `play_area.line_strong_crystal` | `card`, `color`, `effect` | {card} (renforcée, cristal {color}) : {effect} | {card} (powered, {color} crystal): {effect} |
+| `play_area.line_strong` (spec #473, remplace `line_strong_die` et `line_strong_crystal`) | `card`, `mana`, `effect` | {card} (renforcée avec {mana}) : {effect} | {card} (powered with {mana}): {effect} |
 | `card.strong_unsupported` | — | Renforcé : pas encore disponible | Powered: not yet available |
 
 En anglais, l'ordre des mots diffère (« {color} die ») : les paramètres le permettent sans code.
@@ -319,7 +318,7 @@ En anglais, l'ordre des mots diffère (« {color} die ») : les paramètres le p
   option jouable, avec une pastille de la couleur de la carte. Grisé avec une info-bulle quand on ne peut pas payer (C23).
 - **Choix du mana** : bandeau et boutons, comme le choix de la carte à défausser (spec 013) ; la carte en cours n'est plus listée dans
   la main ; pas de menu de côté pendant le choix.
-- **Source** : le dé pris passe après « pris : », cerclé, entre les dés utilisables et les épuisés, pour qu'on le repère (il reste à
+- **Source** : le dé pris passe, pâli et coché (spec [#473](issue-473-jetons-ronds.md), D6), entre les dés utilisables et les épuisés, pour qu'on le repère (il reste à
   sa place dans le moteur).
 - **Zone de jeu** : la ligne de la carte nomme le mana payé (C29).
 - Pas de clic sur un dé ni sur un cristal : on part toujours de la carte (Q3).

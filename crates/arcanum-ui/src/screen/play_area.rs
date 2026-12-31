@@ -415,35 +415,12 @@ pub(super) fn played_line(
         ),
         CardPlay::Strong { mana, .. } => {
             match mana {
-                // Le dé pris garde sa face jusqu'à la fin du tour, qui vide la zone de jeu.
-                ManaPayment::Die(die) => {
-                    let face = view
-                        .source
-                        .get(usize::from(die))
-                        .copied()
-                        .unwrap_or(ManaColor::Basic(card_color));
-                    catalog.format(
-                        "play_area.line_strong_die",
-                        &[
-                            ("card", &card),
-                            ("color", &mana_name(face, catalog)),
-                            ("effect", &effect),
-                        ],
-                    )
-                }
-                ManaPayment::Crystal => catalog.format(
-                    "play_area.line_strong_crystal",
+                // Spec #473 : l'icône du mana posé (`PlayedLine::mana`) prend la place du repère.
+                ManaPayment::Die(_) | ManaPayment::Crystal | ManaPayment::Token => catalog.format(
+                    "play_area.line_strong",
                     &[
                         ("card", &card),
-                        ("color", &color_name(card_color, catalog)),
-                        ("effect", &effect),
-                    ],
-                ),
-                ManaPayment::Token => catalog.format(
-                    "play_area.line_strong_token",
-                    &[
-                        ("card", &card),
-                        ("color", &color_name(card_color, catalog)),
+                        ("mana", super::MANA_MARK),
                         ("effect", &effect),
                     ],
                 ),

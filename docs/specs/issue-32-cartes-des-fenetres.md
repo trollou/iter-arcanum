@@ -28,7 +28,7 @@
 ## Objectif
 
 Dans la fenêtre Offres et dans les fenêtres de choix d'un artefact et d'un sort, chaque carte est **dessinée comme une
-carte de la main** : même cadre, même largeur (216 points), pastille et nom en en-tête, bande d'illustration sous le nom
+carte de la main** : même cadre, même largeur (216 points), nom en couleur en en-tête (spec [#473](issue-473-jetons-ronds.md)), bande d'illustration sous le nom
 quand la carte en a une, puis le texte de base, la séparation « —— (pastille) Renforcé —— » (le nom renforcé d'un sort,
 « si détruit » d'un artefact) et le texte renforcé. Les cartes d'une offre sont **posées en rangée**, une rangée par offre,
 au lieu de s'empiler en colonnes de 300 points avec une vignette de 64 en haut à droite.
@@ -178,7 +178,8 @@ nom de base (C2) ; seule `offers.rs` la lit dans `src`.
 ## Interface
 
 - **Carte d'une fenêtre** : le cadre d'une carte de la main (`card_frame`, fond, bordure, coins), 216 points de large
-  (`CARD_WIDTH`) ; en-tête : pastille de la couleur (`OfferCardView::color`), nom en gras, la marque « monastère »
+  (`CARD_WIDTH`) ; en-tête : nom en gras dans la couleur de la carte (`OfferCardView::color`), sans pastille depuis la
+  spec [#473](issue-473-jetons-ronds.md) (D5), la marque « monastère »
   (`mark`), et à droite le bouton `take` (L4) ; bande d'illustration de 202 × 84 recadrée au milieu (`art_band`, spec 077 C2 ; `illustration`) ; texte de
   base ; séparation et texte renforcé en grisé ; boutons « Utiliser » d'une unité (C1 à C6 ; vérification à l'œil, maquettes
   [Offres](images/issue-32-cartes-des-fenetres/maquette-offres.png)).

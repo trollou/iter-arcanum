@@ -1,11 +1,13 @@
 //! Spec 071 : icônes et raccourcis visibles, côté écran.
 
+use std::collections::BTreeSet;
 use std::fs;
 
-use arcanum_core::{AttackKind, Element, EnemyAbility, Hero, Resistance};
+use arcanum_core::{AttackKind, BasicColor, Element, EnemyAbility, Hero, ManaColor, Resistance};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Icon, IconValue, attack_icon, block_icon, hero_emblem, repository_assets_dir, ui_images,
+    CRYSTAL_EMPTY_IMAGE, Icon, IconValue, ImageId, TOKEN_EMPTY_IMAGE, attack_icon, block_icon,
+    crystal_image, die_image, hero_emblem, repository_assets_dir, token_image, ui_images,
 };
 
 fn french() -> Catalog {
@@ -23,10 +25,10 @@ fn french() -> Catalog {
 fn every_icon_image_exists() {
     let images_dir = repository_assets_dir().join("images");
     let images = ui_images();
-    // 26 icônes nommées (spec 074, C8 : les deux dos de tuile), 6 cristaux pleins et
-    // l'emplacement vide, 4 emblèmes de héros ; le « i » des cartes de la main (spec #11).
-    // Spec #27, C1 : les cinq capacités des ennemis et l'invocation.
-    assert_eq!(images.len(), 44);
+    // 32 icônes nommées (spec 074, C8 : les deux dos de tuile ; spec #27, C1 : les capacités des
+    // ennemis et l'invocation), 4 cristaux pleins et l'emplacement vide, 6 dés, 6 jetons et le
+    // jeton de couleur libre (spec #473, C1), 4 emblèmes de héros, le « i » des cartes (spec #11).
+    assert_eq!(images.len(), 55);
     assert!(images.contains(&Icon::Info.image()));
     for icon in Icon::all() {
         assert!(
@@ -38,6 +40,27 @@ fn every_icon_image_exists() {
         let path = image.path(&images_dir);
         let text = fs::read_to_string(&path).unwrap_or_else(|_| panic!("{path:?} manque"));
         assert!(text.starts_with("<svg"), "{path:?} n'est pas un SVG");
+    }
+}
+
+// Spec #473, C1 — MKUE p. 5, « Using Mana » : un dé, un jeton et un cristal de même couleur ne se
+// confondent pas, et aucun ne ressemble à celui d'une autre couleur.
+#[test]
+fn tokens_dice_and_crystals_have_distinct_images() {
+    let images: Vec<ImageId> = ManaColor::ALL
+        .into_iter()
+        .flat_map(|color| [token_image(color), die_image(color)])
+        .chain(BasicColor::ALL.map(crystal_image))
+        .chain([TOKEN_EMPTY_IMAGE, CRYSTAL_EMPTY_IMAGE])
+        .collect();
+    assert_eq!(images.len(), 18);
+    let known = ui_images();
+    let mut drawings = BTreeSet::new();
+    for image in &images {
+        assert!(known.contains(image), "{image:?} absente de ui_images");
+        let path = image.path(&repository_assets_dir().join("images"));
+        let drawing = fs::read_to_string(&path).unwrap_or_else(|_| panic!("{path:?} manque"));
+        assert!(drawings.insert(drawing), "{image:?} : dessin en double");
     }
 }
 

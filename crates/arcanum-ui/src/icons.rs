@@ -456,18 +456,45 @@ pub fn block_icon(element: Element) -> Icon {
     Icon::Block(element)
 }
 
-/// Cristal plein d'une couleur : les quatre couleurs de base, l'or et le noir des jetons.
-pub fn crystal_image(color: ManaColor) -> ImageId {
+/// Cristal plein d'une couleur de base : il n'y a de cristal ni or ni noir (MKUE p. 5, « Using Mana », 2).
+pub fn crystal_image(color: BasicColor) -> ImageId {
     let stem = match color {
-        ManaColor::Basic(BasicColor::Red) => "crystal_red",
-        ManaColor::Basic(BasicColor::Blue) => "crystal_blue",
-        ManaColor::Basic(BasicColor::White) => "crystal_white",
-        ManaColor::Basic(BasicColor::Green) => "crystal_green",
-        ManaColor::Gold => "crystal_gold",
-        ManaColor::Black => "crystal_black",
+        BasicColor::Red => "crystal_red",
+        BasicColor::Blue => "crystal_blue",
+        BasicColor::White => "crystal_white",
+        BasicColor::Green => "crystal_green",
     };
     ImageId::new("ui", stem)
 }
+
+/// Jeton de mana, rond pour ne pas se confondre avec un cristal (spec #473).
+pub fn token_image(color: ManaColor) -> ImageId {
+    let stem = match color {
+        ManaColor::Basic(BasicColor::Red) => "token_red",
+        ManaColor::Basic(BasicColor::Blue) => "token_blue",
+        ManaColor::Basic(BasicColor::White) => "token_white",
+        ManaColor::Basic(BasicColor::Green) => "token_green",
+        ManaColor::Gold => "token_gold",
+        ManaColor::Black => "token_black",
+    };
+    ImageId::new("ui", stem)
+}
+
+/// Dé de mana, le même partout : Source, dés pris, mana posé (spec #473).
+pub fn die_image(color: ManaColor) -> ImageId {
+    let stem = match color {
+        ManaColor::Basic(BasicColor::Red) => "die_red",
+        ManaColor::Basic(BasicColor::Blue) => "die_blue",
+        ManaColor::Basic(BasicColor::White) => "die_white",
+        ManaColor::Basic(BasicColor::Green) => "die_green",
+        ManaColor::Gold => "die_gold",
+        ManaColor::Black => "die_black",
+    };
+    ImageId::new("ui", stem)
+}
+
+/// Jeton de couleur libre (spec #473).
+pub const TOKEN_EMPTY_IMAGE: ImageId = ImageId::new("ui", "token_empty");
 
 /// Emplacement vide d'un cristal (C6).
 pub const CRYSTAL_EMPTY_IMAGE: ImageId = ImageId::new("ui", "crystal_empty");
@@ -488,8 +515,10 @@ pub fn ui_images() -> Vec<ImageId> {
     let images: BTreeSet<ImageId> = Icon::all()
         .into_iter()
         .map(Icon::image)
-        .chain(ManaColor::ALL.map(crystal_image))
-        .chain([CRYSTAL_EMPTY_IMAGE])
+        .chain(BasicColor::ALL.map(crystal_image))
+        .chain([CRYSTAL_EMPTY_IMAGE, TOKEN_EMPTY_IMAGE])
+        .chain(ManaColor::ALL.map(token_image))
+        .chain(ManaColor::ALL.map(die_image))
         .chain(Hero::ALL.map(hero_emblem))
         .chain([Icon::Info.image()])
         .collect();

@@ -432,7 +432,7 @@ fn mana_choice_lists_tokens() {
     let after = play(&state, token);
     assert_eq!(
         screen_of(&after, &catalog).play_area[0].text,
-        "Endurance (renforcée, jeton <blue>bleu</blue>) : Mouvement 4"
+        "Endurance (renforcée avec \u{FFFC}) : Mouvement 4"
     );
 }
 
@@ -800,7 +800,6 @@ fn panel_shows_set_die() {
         },
     );
     let source = screen_of(&state, &catalog).source;
-    assert_eq!(source.taken_title.as_deref(), Some("pris :"));
     assert_eq!(source.taken.len(), 1);
     assert_eq!(source.taken[0].color, basic(Green));
     assert_eq!(
@@ -967,7 +966,7 @@ fn concentration_mode_lists_targets() {
             .map(|line| line.text.as_str())
             .collect::<Vec<_>>(),
         [
-            "Concentration (renforcée, dé <green>vert</green>) : Effet renforcé d'une autre carte, gratuit, +2",
+            "Concentration (renforcée avec \u{FFFC}) : Effet renforcé d'une autre carte, gratuit, +2",
             "Marche (renforcée gratuitement) : Mouvement 6"
         ]
     );
@@ -1210,8 +1209,8 @@ fn computed_mana_text_is_color_tagged() {
         .map(|button| button.face.clone())
         .collect();
     assert!(
-        faces.contains(&arcanum_ui::EffectFace::Crystal {
-            color: ManaColor::Basic(Blue),
+        faces.contains(&arcanum_ui::EffectFace::Token {
+            color: Blue,
             label: "Jeton <blue>bleu</blue>".into(),
         }),
         "{faces:?}"

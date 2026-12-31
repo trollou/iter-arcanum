@@ -7,7 +7,6 @@ use eframe::egui::{self, Color32, Sense, TextStyle, Vec2, vec2};
 
 use arcanum_i18n::Catalog;
 
-use super::widgets::color_swatch;
 use super::window_cards::{card_rows, choice_card_rows, natural_width, window_limits};
 use super::{IterArcanumApp, Thumbnails};
 use crate::{
@@ -543,7 +542,7 @@ pub(super) fn crystal_window(
         .show(ctx, |ui| {
             ui.horizontal(|ui| {
                 for button in &window.colors {
-                    color_swatch(ui, button.color);
+                    super::bottom_panel::crystal_swatch(ui, button.color);
                     if enabled_shortcut_button(
                         ui,
                         button.command.is_some(),
@@ -625,7 +624,8 @@ pub(super) fn token_window(
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, vec2(0.0, 0.0))
         .show(ctx, |ui| {
-            ui.horizontal_wrapped(|ui| {
+            // Sur une seule ligne : repliée, elle séparerait un jeton de son bouton.
+            ui.horizontal(|ui| {
                 for button in &window.tokens {
                     super::bottom_panel::mana_swatch(ui, button.color);
                     if shortcut_button(ui, &button.label, button.shortcut.as_deref(), catalog)
@@ -817,7 +817,9 @@ pub(super) fn rival_window(
                     }
                     ui.horizontal_wrapped(|ui| {
                         for button in &window.crystals {
-                            super::bottom_panel::mana_swatch(ui, button.color);
+                            if let arcanum_core::ManaColor::Basic(color) = button.color {
+                                super::bottom_panel::crystal_swatch(ui, color);
+                            }
                             let label =
                                 super::widgets::rich_text(ui.style(), &button.label, catalog);
                             if ui.button(label).clicked() {

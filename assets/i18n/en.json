@@ -1129,9 +1129,7 @@
     "line_from_offer": "{card} (from the offer): {effect}",
     "line_sideways": "{card}: {effect} (sideways)",
     "line_discarding": "{card}: {effect}, {discarded} discarded",
-    "line_strong_die": "{card} (powered, {color} die): {effect}",
-    "line_strong_crystal": "{card} (powered, {color} crystal): {effect}",
-    "line_strong_token": "{card} (powered, {color} token): {effect}",
+    "line_strong": "{card} (powered with {mana}): {effect}",
     "line_boosted": "{card} (powered for free): {effect}",
     "tokens": "Tokens:",
     "token_tooltip": "{color} mana token: use it this turn, returned to the bank at the end of the turn.",
@@ -1256,8 +1254,7 @@
       "depleted": "{color} mana die: depleted, unusable {time_of_day_lower}.",
       "taken": "{color} mana die: taken this turn, rerolled at the end of the turn.",
       "set": "{color} mana die: set to {color} this turn, returned without reroll."
-    },
-    "taken": "taken:"
+    }
   },
   "inventory": {
     "crystals": {
