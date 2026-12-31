@@ -371,6 +371,28 @@ fn flame_wave_buttons_show_total_with_enemies_faced() {
     assert!(strong[1].contains("Parade de feu 11"), "{strong:?}");
 }
 
+// Spec 054 C14, issue #480
+#[test]
+fn flame_wave_buttons_tell_the_bonus_out_of_combat() {
+    // Carte ; hors combat, pas encore d'ennemi à compter : le bouton dit le bonus.
+    let catalog = french();
+    let flame_wall = spell(FlameWall);
+    let events = sandbox_events(TimeOfDay::Night, &[flame_wall], &[swordsmen()], vec![]);
+    let state = events.iter().fold(GameState::default(), apply);
+    let (basic, strong) = effects_of(&screen_of(&state, &catalog), flame_wall);
+    let labels = |buttons: &[EffectButton]| -> Vec<String> {
+        buttons.iter().map(EffectButton::fallback_text).collect()
+    };
+    assert_eq!(
+        labels(&strong),
+        [
+            "Attaque de feu 5, +2 par ennemi affronté",
+            "Parade de feu 7, +2 par ennemi affronté"
+        ]
+    );
+    assert!(basic.iter().all(|b| !b.fallback_text().contains("ennemi")));
+}
+
 // Spec 054 C15
 #[test]
 fn mana_bolt_options_greyed_by_phase() {

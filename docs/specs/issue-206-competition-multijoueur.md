@@ -257,6 +257,10 @@ A, B, C, D : joueurs dans l'ordre du tour. Sauf mention contraire : Conquête é
 - **C64** — Source gelée : le bouton « Finir le tour » est inactif et dit de prendre le cristal ; un bouton par couleur
   (`end_turn_explains_the_frozen_crystal`).
 - **C65** — « rien en solo » n'est plus montré pour Fuite de mana dans une partie avec interactions (`meltdown_text_is_not_solo_in_competition`).
+  Dans cette partie seulement, les boutons disent aussi ce que les sorts font aux autres joueurs (issue #480) : Blessure de
+  Malédiction de mana, unité épuisée par Flux et Vol d'énergie, Blessures de tous par Brûlure de mana
+  (`spell_buttons_tell_what_they_do_to_the_others`) ; les cristaux de Lecture d'esprit ont une étoile
+  (`mind_read_crystals_are_starred_in_competition`). La ligne d'un sort lancé, dans la zone de jeu, reprend le texte du bouton.
 - **C66** — Chaque effet subi, action et fait du tour a un libellé dans les deux langues (`interaction_texts_exist_in_both_languages`).
 
 ### Critères mesurés
@@ -403,7 +407,11 @@ changent pas. Clés réutilisées : `skill.center_of` (« {skill} de {player} »
 | `effect.wound_to_pile` | Une Blessure à la pile | One Wound to the pile | — |
 | `effect.wounds_to_pile_and_hero` | Deux Blessures : une à la pile, une à {player} | Two Wounds: one to the pile, one to {player} | player |
 | `effect.source_freeze` | Dé habituel interdit aux autres | Usual die forbidden to others | — |
-| `effect.others_lose_crystal` | Chaque autre joueur perd un cristal, ou prend une Blessure | Each other player loses a crystal or takes a Wound | — |
+| `effect.others_lose_crystal` | Chaque autre joueur perd un cristal, ou prend une Blessure ; vous pouvez prendre un des cristaux perdus | Each other player loses a crystal or takes a Wound; you may take one of the lost crystals | issue #480 |
+| `effect.all_wounds_per_crystal` | chaque joueur prend une Blessure par cristal {color}, puis vous gagnez deux cristaux {color} | each player takes a Wound per {color} crystal, then you gain two {color} crystals | issue #480 |
+| `effect.with_others` | {effect} ; {others} | {effect}; {others} | issue #480 |
+| `effect.others_wound_by_color` | une Blessure par tour à tout autre joueur qui utilise cette couleur | one Wound per turn to any other player who uses that color | issue #480 |
+| `effect.others_spend_unit` | vous pouvez épuiser une unité de niveau {level} au plus chez chaque autre joueur | you may spend a Unit of level {level} or lower of each other player | issue #480 |
 | `competition.against_title` | Effets contre vous | Effects against you | — |
 | `competition.in_place` | Agit jusqu'à votre prochain tour | Active until your next turn | — |
 | `competition.freeze` | Dé habituel de la Source interdit | Usual Source die forbidden | — |

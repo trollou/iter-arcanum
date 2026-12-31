@@ -478,7 +478,7 @@ impl IterArcanumApp {
             Stroke::new(1.0, SWATCH_STROKE)
         };
         // Dans la rangée des ennemis : la carte se lit de haut en bas.
-        enemy_card_frame(ui, stroke).show(ui, |ui| {
+        let shown = enemy_card_frame(ui, stroke).show(ui, |ui| {
             ui.vertical(|ui| {
                 ui.set_width(width);
                 ui.horizontal_top(|ui| {
@@ -584,6 +584,7 @@ impl IterArcanumApp {
                 }
             })
         });
+        super::tutorial::mark(ui, crate::TutorialTarget::Enemies, shown.response.rect);
         clicked
     }
 }

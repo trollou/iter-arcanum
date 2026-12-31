@@ -1,6 +1,7 @@
 # #156 — Tutoriel guidé
 
 - Statut : validée (Mathieu, 2026-12-03)
+- Remplacée en partie par la spec [#472](issue-472-refonte-du-tutoriel.md) : script, textes, cibles, joueur fantôme, étape sauvegardée
 - Issue : #156 (Epic #97 Tutoriel et aide aux règles en jeu, milestone v0.3.0)
 - Dépend de : spec 063 (Première reconnaissance), spec 078 et 061 (nouvelle partie en étapes, étapes Scénario et Options), spec #159
   (avancement du tour, que le tutoriel montre sans le redéfinir), spec 024 (retour en arrière), spec 028 et #74 (sauvegarde)

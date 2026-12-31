@@ -116,6 +116,19 @@ impl IterArcanumApp {
         }
         self.seen_tiles = tiles;
 
+        // Spec #472, L3 : une nouvelle étape du tutoriel amène sa case à l'écran, si elle n'y est pas.
+        let step = game.tutorial_step();
+        if step != self.looked_at {
+            self.looked_at = step;
+            let hexes = game
+                .tutorial()
+                .map(|step| crate::tutorial::look_at(step.id))
+                .unwrap_or_default();
+            if !hexes.is_empty() {
+                camera.reveal(area, &hexes);
+            }
+        }
+
         // Bornes de la caméra (spec 075, C5 à C7) : elles suivent le plateau et la zone.
         let bounds = CameraBounds::of(map, area);
         if self.recenter_requested || ui.input(|input| input.key_pressed(Key::Home)) {
@@ -367,8 +380,9 @@ impl IterArcanumApp {
         for hex in &screen.hexes {
             self.paint_hex(ui, &painter, hex, pixels_per_point, Color32::WHITE);
             // Spec #156 : une case visée par le tutoriel.
-            super::tutorial::mark(
+            super::tutorial::mark_on_board(
                 ui,
+                area,
                 crate::TutorialTarget::Hex(hex.hex),
                 Rect::from_points(&hex.corners),
             );
@@ -391,8 +405,9 @@ impl IterArcanumApp {
         for ghost in &screen.explore_ghosts {
             paint_ghost_ground(&painter, ghost);
             let corners: Vec<Pos2> = ghost.hexes.iter().flatten().copied().collect();
-            super::tutorial::mark(
+            super::tutorial::mark_on_board(
                 ui,
+                area,
                 crate::TutorialTarget::Hex(ghost.position.center()),
                 Rect::from_points(&corners),
             );
@@ -647,11 +662,14 @@ impl IterArcanumApp {
     ) {
         let enabled = action.button.command.is_some();
         // Spec #156 : Interagir, Défier, Explorer… visés par le tutoriel.
-        super::tutorial::mark_command(
-            ui,
-            action.button.command,
-            Rect::from_center_size(action.center, Vec2::splat(action.radius * 2.0)),
-        );
+        if let Some(command) = action.button.command {
+            super::tutorial::mark_on_board(
+                ui,
+                painter.clip_rect(),
+                crate::TutorialTarget::Button(command),
+                Rect::from_center_size(action.center, Vec2::splat(action.radius * 2.0)),
+            );
+        }
         let fill = match action.button.kind {
             BoardActionKind::StartCombat => ACTION_FIGHT_FILL,
             _ => ACTION_FILL,

@@ -416,7 +416,8 @@ the Round. »). Aucun symbole hors des polices du jeu.
   défausse, spec 073), bandeau `tactic.preparation_prompt` (C30, `PlayerView::preparation_choice`). Ces choix ne s'annulent pas :
   la tactique est prise.
 - **Tactique du joueur dans le panneau de droite**, section du joueur : nom (le numéro est dans le ruban, issue #468), texte en infobulle ; `tactic.flipped` quand
-  elle est retournée ; le dé volé (`tactic.stolen_die`), le nombre de cartes sous Provisions ; ses boutons quand ils sont légaux :
+  elle est retournée ; le nombre de cartes sous Provisions (`tactic.stored`), sur la ligne du nom (issue #474) ; le dé volé
+  (`tactic.stolen_die`), dessous ; ses boutons quand ils sont légaux :
   `tactic.right_moment_button` (rappel `tactic.right_moment_announced` ensuite), `tactic.long_night_button`,
   `tactic.mana_search_button` (dés de la Source cochables, bandeau `tactic.mana_search_prompt`, `tactic.mana_search_confirm`),
   `tactic.meditation_button` (cartes de la main cochables, `tactic.meditation_prompt`, `tactic.meditation_confirm`) (C12, C20,

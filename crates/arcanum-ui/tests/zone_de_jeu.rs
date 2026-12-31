@@ -11,8 +11,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    CARD_FLIGHT_SECONDS, CardFlight, GameScreen, PaidMana, PlayedLine, ScreenMode, ScreenPhase,
-    card_flight, card_illustration, flight_progress, game_screen, repository_assets_dir,
+    CARD_FLIGHT_SECONDS, CardFlight, GameScreen, MANA_MARK, PaidMana, PlayedLine, ScreenMode,
+    ScreenPhase, card_flight, card_illustration, flight_progress, game_screen,
+    repository_assets_dir,
 };
 use eframe::egui::{Rect, pos2, vec2};
 
@@ -173,10 +174,7 @@ fn strong_with_die_puts_die_on_card() {
     let line = &lines(&state)[0];
     assert_eq!(line.mana, [(PaidMana::Die, basic(Green))]);
     assert!(line.strong);
-    assert_eq!(
-        line.text,
-        "Marche (renforcée, dé <green>vert</green>) : Mouvement 4"
-    );
+    assert_eq!(line.text, "Marche (renforcée avec \u{FFFC}) : Mouvement 4");
 }
 
 // Spec #98 C3 — MKUE p. 5, 1.b : le dé or garde sa face.
@@ -219,6 +217,34 @@ fn strong_with_token_puts_token_on_card() {
     let lines = lines(&state);
     assert!(lines[0].mana.is_empty());
     assert_eq!(lines[1].mana, [(PaidMana::Token, basic(Red))]);
+}
+
+// Spec #473, C5 : une seule forme de ligne ; le repère laisse la place à l'icône du mana, dont
+// `mana` dit la sorte et la couleur.
+#[test]
+fn strong_line_leaves_room_for_the_mana_icon() {
+    let march = card(March, 1);
+    let start = || state_with(&[march], &[basic(Green), basic(Red)]);
+    let with_token = apply(
+        start(),
+        &Event::ManaTokenGained {
+            player: SOLO,
+            color: basic(Green),
+        },
+    );
+    for (state, payment, kind) in [
+        (start(), ManaPayment::Die(0), PaidMana::Die),
+        (start(), ManaPayment::Crystal, PaidMana::Crystal),
+        (with_token, ManaPayment::Token, PaidMana::Token),
+    ] {
+        let state = played(state, march, strong(payment), Effect::Move(4));
+        let line = &lines(&state)[0];
+        assert_eq!(
+            line.text,
+            format!("Marche (renforcée avec {MANA_MARK}) : Mouvement 4")
+        );
+        assert_eq!(line.mana, [(kind, basic(Green))]);
+    }
 }
 
 // Spec #98 C6 — MKUE p. 5, 2.b : un sort renforcé, sa couleur puis le noir.
@@ -382,6 +408,31 @@ fn endless_mana_puts_nothing_on_card() {
     let line = &lines(&state)[0];
     assert!(line.mana.is_empty());
     assert!(line.strong);
+}
+
+// Spec #473, C6 : sans mana de la Source, de l'inventaire ou de la zone de jeu, la ligne ne laisse
+// pas de place à une icône.
+#[test]
+fn line_without_spent_mana_has_no_mark() {
+    let rage = card(Rage, 1);
+    let wound = CardId::new(DeedCard::Wound, 1);
+    for mana in [
+        ManaPayment::Endless(basic(Red)),
+        ManaPayment::Invocation(wound),
+        ManaPayment::Polarized {
+            from: basic(Blue),
+            source: PolarSource::Crystal,
+        },
+        ManaPayment::StolenDie,
+    ] {
+        let state = played(
+            state_of(Hero::Arythea, &[rage, wound], &[basic(Green)]),
+            rage,
+            strong(mana),
+            attack(4),
+        );
+        assert_eq!(lines(&state)[0].text, "Rage : Attaque 4", "{mana:?}");
+    }
 }
 
 fn hand_rect(x: f32) -> Rect {

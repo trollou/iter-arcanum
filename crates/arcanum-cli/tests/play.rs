@@ -169,11 +169,11 @@ fn an_unreadable_file_is_an_error() {
 fn a_tutorial_in_progress_becomes_an_ordinary_game() {
     let dir = TempDir::new().unwrap();
     let file = prepared(&dir, "tutoriel-tour-2");
-    assert!(load(&file).unwrap().tutorial.is_some());
+    assert!(load(&file).unwrap().tutorial_step.is_some());
     let runner = load(&file).unwrap().resume(Vec::new()).unwrap();
     let card = arcanum_cli::text::compact(&view(runner.state(), PlayerId(0)).hand[0]);
     setup(&file, &[&format!("end[{card}]")]);
-    assert_eq!(load(&file).unwrap().tutorial, None);
+    assert_eq!(load(&file).unwrap().tutorial_step, None);
 }
 
 // P3

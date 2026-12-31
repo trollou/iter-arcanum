@@ -82,9 +82,9 @@ pub use icon::{
     window_icon,
 };
 pub use icons::{
-    COLOR_TAGS, CRYSTAL_EMPTY_IMAGE, ICON_MARKERS, Icon, IconButton, IconValue, ValuePiece,
-    attack_icon, block_icon, colored_text, crystal_image, enemy_icon_value, hero_emblem,
-    icon_pieces, icon_value, plain_text, ui_images,
+    COLOR_TAGS, CRYSTAL_EMPTY_IMAGE, ICON_MARKERS, Icon, IconButton, IconValue, TOKEN_EMPTY_IMAGE,
+    ValuePiece, attack_icon, block_icon, colored_text, crystal_image, die_image, enemy_icon_value,
+    hero_emblem, icon_pieces, icon_value, plain_text, token_image, ui_images,
 };
 pub use illustrations::{
     Illustration, IllustrationFamily, IllustrationIndex, card_illustration, hero_illustration,
@@ -149,25 +149,26 @@ pub use screen::{
     EffectCondition, EffectFace, EndTurnChoice, EndTurnPrompt, EnemyCard, FameBar, GainChoice,
     GameScreen, GladeMenu, GladeOption, HandCard, HandOver, HealingButton, HeroPortrait, HeroSide,
     HistorySection, IconLine, InProgressPanel, InventoryLine, LevelChoiceWindow, LevelRow,
-    ManaChoice, ManaPrompt, MeditationCard, MeditationWindow, OfferCardView, OfferColumn,
-    OfferedSkillLine, OfferedSkills, OffersWindow, PILE_CELL_GAP, PILE_CELL_MIN_VISIBLE,
-    PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana, PhaseStep, PickerColor, PileCell, PlayedLine,
-    PreviousTurnWindow, PrimaryButton, ProposalRow, ProposalWindow, PurchaseButton, ReclaimLine,
-    ReclaimMenu, ReclaimWindow, RecruitLine, RecruitPlace, RepetitionWindow, ReputationNote,
-    RivalEffectLine, RivalEffects, RivalWindow, ScoreColumn, ScoreDetail, ScoreHeader, ScoreRow,
-    ScoreTable, ScoreTableRow, ScoreWindow, ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice,
-    SetDicePrompt, ShownHandView, SiteMenu, SkillChoice, SkillLine, SkillOffer, SkillsSection,
-    SourceDie, SourceLine, StepState, StrongButton, SufferedNote, TacticCard, TacticDecision,
-    TacticLine, TacticWindow, TokenButton, TokenChoice, TokenLine, TokenPicker, TokenView,
-    TurnOrderCard, TurnOrderSection, UnitChip, UnitFace, UnitLine, UnitRow, UnitsSection,
-    combat_screen, cooperative_entry_city, cooperative_hand_over, discard_window,
-    duel_effect_targets, duel_shown_actions, dummy_discard_window, dummy_flip_animated,
-    dummy_flip_pending, dummy_section_at, effect_text, game_screen, offers_window,
-    offers_window_in, pile_cell_step, primary_armed, proposing_cooperative_assault, struck_enemies,
+    MANA_MARK, ManaChoice, ManaPrompt, MeditationCard, MeditationWindow, OfferCardView,
+    OfferColumn, OfferedSkillLine, OfferedSkills, OffersWindow, PILE_CELL_GAP,
+    PILE_CELL_MIN_VISIBLE, PILE_CELL_WIDTH, PRIMARY_GUARD_SECONDS, PaidMana, PhaseStep,
+    PickerColor, PileCell, PlayedLine, PreviousTurnWindow, PrimaryButton, ProposalRow,
+    ProposalWindow, PurchaseButton, ReclaimLine, ReclaimMenu, ReclaimWindow, RecruitLine,
+    RecruitPlace, RepetitionWindow, ReputationNote, RivalEffectLine, RivalEffects, RivalWindow,
+    ScoreColumn, ScoreDetail, ScoreHeader, ScoreRow, ScoreTable, ScoreTableRow, ScoreWindow,
+    ScoresWindow, ScreenMode, ScreenPhase, SetDiceChoice, SetDicePrompt, ShownHandView, SiteMenu,
+    SkillChoice, SkillLine, SkillOffer, SkillsSection, SourceDie, SourceLine, StepState,
+    StrongButton, SufferedNote, TacticCard, TacticDecision, TacticLine, TacticWindow, TokenButton,
+    TokenChoice, TokenLine, TokenPicker, TokenView, TurnOrderCard, TurnOrderSection, UnitChip,
+    UnitFace, UnitLine, UnitRow, UnitsSection, combat_screen, cooperative_entry_city,
+    cooperative_hand_over, discard_window, duel_effect_targets, duel_shown_actions,
+    dummy_discard_window, dummy_flip_animated, dummy_flip_pending, dummy_section_at, effect_text,
+    game_screen, offers_window, offers_window_in, pile_cell_step, primary_armed,
+    proposing_cooperative_assault, struck_enemies,
 };
 pub use session::{GameSession, Shortcut};
 pub use sound::{button_clicks, combat_outcome, damage_waiting, game_outcome, situation_of};
 pub use tutorial::{
-    StepKind, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED, TutorialBubble, TutorialStep,
-    TutorialTarget, tutorial_config,
+    BubbleWord, StepKind, TUTORIAL_DUMMY, TUTORIAL_HERO, TUTORIAL_SCRIPT, TUTORIAL_SEED,
+    TutorialBubble, TutorialStep, TutorialTarget, bubble_words, tutorial_config,
 };

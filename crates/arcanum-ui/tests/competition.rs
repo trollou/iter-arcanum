@@ -8,9 +8,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, GameScreen, GameSession, ManaChoice, NewGameSheet, NewGameStep,
-    OfferCardView, OptionsSheet, ScreenMode, ScreenPhase, SkillLine, form_config, form_of,
-    game_screen, repository_assets_dir,
+    ClientSession, Command, EffectButton, EffectFace, GameScreen, GameSession, ManaChoice,
+    NewGameSheet, NewGameStep, OfferCardView, OptionsSheet, ScreenMode, ScreenPhase, SkillLine,
+    form_config, form_of, game_screen, repository_assets_dir,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
@@ -535,6 +535,16 @@ fn end_turn_explains_the_frozen_crystal() {
     };
     let line = skill_line(&shown, Skill::SourceFreeze);
     assert_eq!(line.state, None);
+    // Spec #473, C3 : un cristal, pas un jeton.
+    let crystals: Vec<Option<BasicColor>> = line
+        .options
+        .iter()
+        .map(|button| match button.face {
+            EffectFace::Crystal { color, .. } => Some(color),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(crystals, [Some(BasicColor::Blue), Some(BasicColor::Green)]);
     assert_eq!(
         faces(&line),
         [
@@ -588,6 +598,108 @@ fn meltdown_text_is_not_solo_in_competition() {
         Spell::ManaMeltdown,
     );
     assert!(spell_texts(&screen(&friendly, A), meltdown).contains("rien en solo"));
+}
+
+/// Les boutons de l'effet de base et de l'effet renforcé de `spell`, dans la main de A.
+fn buttons_of(state: &GameState, of: Spell) -> [Vec<EffectButton>; 2] {
+    let shown = screen(&armed(state, of), A);
+    let card = shown.hand.iter().find(|c| c.card == spell(of));
+    let card = card.expect("en main");
+    [card.basic_effects.clone(), card.strong_effects.clone()]
+}
+
+fn labels_of(state: &GameState, of: Spell) -> [Vec<String>; 2] {
+    buttons_of(state, of).map(|buttons| buttons.iter().map(|b| plain(&b.fallback_text())).collect())
+}
+
+/// La même partie sans interactions entre joueurs.
+fn friendly() -> GameState {
+    with_tactics(set_up(Scenario::blitz_conquest(), 2))
+}
+
+// C65, issue #480 — le bouton dit ce que le sort fait aux autres joueurs, sauf sans interactions.
+#[test]
+fn spell_buttons_tell_what_they_do_to_the_others() {
+    let die = "Garder un dé de la Source : 3 jetons de sa couleur";
+    let die_each_turn = "Garder un dé de la Source : 1 jeton de sa couleur par tour";
+    let curse = "une Blessure par tour à tout autre joueur qui utilise cette couleur";
+    assert_eq!(
+        labels_of(&day(2), Spell::ManaClaim),
+        [
+            vec![die.to_string(), die_each_turn.to_string()],
+            vec![
+                format!("{die} ; {curse}"),
+                format!("{die_each_turn} ; {curse}")
+            ],
+        ]
+    );
+    assert_eq!(
+        labels_of(&friendly(), Spell::ManaClaim),
+        [[die, die_each_turn]; 2].map(|labels| labels.map(String::from).to_vec())
+    );
+
+    let ready = "rendre disponible une unité épuisée";
+    let healed = "rendre disponible une unité épuisée, et la soigner";
+    let spend = |level| {
+        format!("vous pouvez épuiser une unité de niveau {level} au plus chez chaque autre joueur")
+    };
+    assert_eq!(
+        labels_of(&day(2), Spell::EnergyFlow),
+        [
+            vec![format!("{ready} ; {}", spend(2))],
+            vec![format!("{healed} ; {}", spend(3))],
+        ]
+    );
+    assert_eq!(
+        labels_of(&friendly(), Spell::EnergyFlow),
+        [vec![ready.to_string()], vec![healed.to_string()]]
+    );
+
+    let [basic, strong] = labels_of(&day(2), Spell::ManaMeltdown);
+    assert_eq!(
+        basic,
+        [
+            "Chaque autre joueur perd un cristal, ou prend une Blessure ; \
+          vous pouvez prendre un des cristaux perdus"
+        ]
+    );
+    assert_eq!(
+        strong[0],
+        "chaque joueur prend une Blessure par cristal rouge, puis vous gagnez deux cristaux rouge"
+    );
+    let [_, strong] = labels_of(&friendly(), Spell::ManaMeltdown);
+    assert_eq!(
+        strong[0],
+        "une Blessure par cristal rouge, puis deux cristaux rouge"
+    );
+}
+
+// C65, issue #480 — les cristaux de Lecture d'esprit ont une étoile : les autres défaussent.
+#[test]
+fn mind_read_crystals_are_starred_in_competition() {
+    let discard = "★ chaque autre joueur défausse une carte de cette couleur, ou montre sa main";
+    let steal = "★ vous pouvez voler une des cartes action défaussées";
+    let [basic, strong] = buttons_of(&day(2), Spell::MindRead);
+    assert_eq!((basic.len(), strong.len()), (4, 4));
+    for button in &basic {
+        assert_eq!(button.mark.as_deref(), Some("★"));
+        assert!(button.tooltip.contains(discard), "{}", button.tooltip);
+        assert!(!button.tooltip.contains(steal), "{}", button.tooltip);
+    }
+    for button in &strong {
+        assert_eq!(button.mark.as_deref(), Some("★"));
+        assert!(button.tooltip.contains(discard), "{}", button.tooltip);
+        assert!(button.tooltip.contains(steal), "{}", button.tooltip);
+    }
+    // Spec 073 : les étoiles, puis la raison du grisé (de jour, pas de mana noir).
+    assert_eq!(
+        plain(&strong[0].tooltip),
+        format!("Renforcer : Cristal rouge\n{discard}\n{steal}\nRenforcé : mana noir, de nuit")
+    );
+    for button in buttons_of(&friendly(), Spell::MindRead).concat() {
+        assert_eq!(button.mark, None);
+        assert!(!button.tooltip.contains('★'), "{}", button.tooltip);
+    }
 }
 
 // C66 — les libellés du tableau de la spec, dans les deux langues, avec les mêmes paramètres.

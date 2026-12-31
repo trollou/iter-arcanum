@@ -215,7 +215,7 @@ pub(super) fn boost_hand_card(
                                 ),
                             ),
                         };
-                        EffectButton {
+                        let button = EffectButton {
                             condition: None,
                             face,
                             mark: None,
@@ -231,7 +231,8 @@ pub(super) fn boost_hand_card(
                                 },
                             )),
                             tooltip,
-                        }
+                        };
+                        super::effects::starred(button, card, !choice.basic, option, catalog)
                     })
                     .collect();
                 if choice.basic {

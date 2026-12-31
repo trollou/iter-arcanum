@@ -416,7 +416,7 @@ Nouvelles clés (fr / en) :
 | `dummy.skills` (retirée, issue #470) | Compétences cachées : {count} | Hidden Skills: {count} |
 | `new_game.step_options` | Options | Options |
 | `new_game.options.dummy` | Joueur fantôme | Dummy player |
-| `new_game.options.dummy_help` | Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme : conseillé pour une toute première partie. | It sets the pace of the Round. Without it, you play at your own pace: recommended for a very first game. |
+| `new_game.options.dummy_help` | Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme. | It sets the pace of the Round. Without it, you play at your own pace. |
 | `new_game.options.none` | Pas d'option pour ce scénario. | No option for this scenario. |
 | `new_game.recap_no_dummy` | sans joueur fantôme | without Dummy player |
 | `new_game.options.dummy_hero` | Héros du joueur fantôme | Dummy player's Hero |

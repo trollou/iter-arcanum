@@ -370,3 +370,166 @@ fn icon_effect_button_tooltip_names_its_option() {
     let held = held_alone(card(Rage, 1), &catalog);
     assert_eq!(held.basic_effects[0].tooltip, "Jouer : Attaque 2");
 }
+
+// --- Issue #476 : une étoile sur un bouton à icône qui fait plus que ce qu'il montre ---
+
+/// Les marques et les infobulles des boutons de base puis renforcés, sans la raison du grisé.
+fn marks(card: CardId, catalog: &Catalog) -> Vec<(Option<String>, Vec<String>)> {
+    let held = held_alone(card, catalog);
+    held.basic_effects
+        .iter()
+        .chain(&held.strong_effects)
+        .map(|button| {
+            let lines = button.tooltip.lines().map(str::to_owned);
+            let told = lines
+                .enumerate()
+                .filter(|(index, line)| *index == 0 || line.starts_with('★'))
+                .map(|(_, line)| line)
+                .collect();
+            (button.mark.clone(), told)
+        })
+        .collect()
+}
+
+fn told(mark: Option<&str>, lines: &[&str]) -> (Option<String>, Vec<String>) {
+    (
+        mark.map(str::to_owned),
+        lines.iter().map(|line| (*line).to_owned()).collect(),
+    )
+}
+
+// Le texte de l'effet dit déjà le reste : l'étoile seule.
+#[test]
+fn star_marks_an_effect_the_tooltip_completes() {
+    let catalog = french();
+    assert_eq!(
+        marks(card(Threaten, 1), &catalog),
+        [
+            told(None, &["Jouer : Influence 2"]),
+            told(Some("★"), &["Renforcer : Influence 5 ; Réputation −1"]),
+        ]
+    );
+    for (starred, strong) in [
+        (card(NobleManners, 1), false),
+        (card(NobleManners, 1), true),
+        (card(ColdToughness, 1), true),
+        (spell(Spell::Fireball), true),
+        (spell(Spell::Snowstorm), true),
+    ] {
+        let held = held_alone(starred, &catalog);
+        let buttons = if strong {
+            &held.strong_effects
+        } else {
+            &held.basic_effects
+        };
+        assert_eq!(buttons[0].mark.as_deref(), Some("★"), "{starred:?}");
+    }
+    // La Blessure ne vient qu'avec l'effet renforcé du sort.
+    for plain in [Spell::Fireball, Spell::Snowstorm] {
+        let held = held_alone(spell(plain), &catalog);
+        assert_eq!(held.basic_effects[0].mark, None, "{plain:?}");
+    }
+}
+
+// Un effet qui dure, une carte à défausser ou à reprendre : une ligne « ★ » le dit.
+#[test]
+fn star_line_tells_what_the_effect_text_leaves_out() {
+    let catalog = french();
+    assert_eq!(
+        marks(advanced(AdvancedAction::Intimidate), &catalog)[..2],
+        [
+            told(
+                Some("★"),
+                &["Jouer : Influence 4", "★ réputation −1 à la fin du tour"]
+            ),
+            told(
+                Some("★"),
+                &["Jouer : Attaque 3", "★ réputation −1 à la fin du tour"]
+            ),
+        ]
+    );
+    // Deux options à la même icône : l'infobulle les distingue.
+    let diplomacy = marks(advanced(AdvancedAction::Diplomacy), &catalog);
+    assert_eq!(
+        diplomacy[1..]
+            .iter()
+            .map(|(_, told)| told[1].as_str())
+            .collect::<Vec<_>>(),
+        [
+            "★ [[influence]]Influence en Parade de glace",
+            "★ [[influence]]Influence en Parade de feu"
+        ]
+    );
+    assert_eq!(
+        marks(card(Improvisation, 1), &catalog)[0],
+        told(
+            Some("★"),
+            &[
+                "Jouer : Mouvement 3…",
+                "★ défausser une autre carte de la main"
+            ]
+        )
+    );
+    // Le cristal d'Euphorie cristalline, de base (payé) comme renforcé.
+    let joy = marks(card(CrystalJoy, 1), &catalog);
+    assert_eq!(joy.len(), 8);
+    for (index, (mark, told)) in joy.iter().enumerate() {
+        assert_eq!(mark.as_deref(), Some("★"));
+        // Seul l'effet renforcé laisse défausser une Blessure (spec 025).
+        let wound = if index < 4 {
+            "sauf une Blessure"
+        } else {
+            "Blessure comprise"
+        };
+        assert_eq!(
+            told[1],
+            format!(
+                "★ fin du tour : défausser une autre carte, {wound}, pour la reprendre en main"
+            )
+        );
+    }
+}
+
+// Sur toutes les cartes : un bouton à icône sans étoile montre tout son effet ; un bouton à texte
+// n'en a jamais.
+#[test]
+fn unstarred_icon_button_shows_its_whole_effect() {
+    let catalog = french();
+    let cards = BasicAction::ALL
+        .map(|action| card(action, 1))
+        .into_iter()
+        .chain(AdvancedAction::ALL.map(advanced))
+        .chain(Spell::ALL.map(spell));
+    let mut starred = 0;
+    for card in cards {
+        let definition = card.card().definition().expect("une carte qui se joue");
+        let held = held_alone(card, &catalog);
+        for (strong, buttons) in [(false, &held.basic_effects), (true, &held.strong_effects)] {
+            let effects = if strong {
+                definition.strong
+            } else {
+                definition.basic
+            };
+            for (option, button) in (0u8..).zip(buttons) {
+                let star = button
+                    .mark
+                    .as_deref()
+                    .is_some_and(|mark| mark.contains('★'));
+                starred += usize::from(star);
+                match &button.face {
+                    EffectFace::Text(_) => assert!(!star, "{card:?} : {}", button.tooltip),
+                    EffectFace::Icon(value) if !star => {
+                        let first = button.tooltip.lines().next().unwrap_or_default();
+                        assert!(
+                            first.ends_with(&value.fallback_text()),
+                            "{card:?} : {first}"
+                        );
+                        assert!(effects.option_modifiers(option).is_empty(), "{card:?}");
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+    assert!(starred > 20, "{starred} boutons à étoile seulement");
+}

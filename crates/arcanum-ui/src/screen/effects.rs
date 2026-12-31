@@ -24,8 +24,12 @@ pub(super) fn effect_face(effect: Effect, catalog: &Catalog) -> EffectFace {
         Effect::Block { amount, element } => icon(crate::block_icon(element), amount),
         Effect::SwiftBlock(amount) => icon(crate::block_icon(Element::Physical), amount),
         Effect::IceBlockPerAbility(amount) => icon(crate::block_icon(Element::Ice), amount),
-        Effect::GainToken(color) | Effect::GainCrystal(color) => EffectFace::Crystal {
-            color: ManaColor::Basic(color),
+        Effect::GainToken(color) => EffectFace::Token {
+            color,
+            label: effect_text(effect, catalog),
+        },
+        Effect::GainCrystal(color) => EffectFace::Crystal {
+            color,
             label: effect_text(effect, catalog),
         },
         _ => EffectFace::Text(effect_text(effect, catalog)),
@@ -101,6 +105,81 @@ fn with_reason(label: String, reason: Option<String>) -> String {
     }
 }
 
+/// Issue #476 : l'étoile d'un bouton à icône qui fait plus que ce qu'il montre, et en infobulle,
+/// une ligne « ★ … » pour ce que le texte de l'effet ne dit pas : effet qui dure, carte à défausser
+/// ou à reprendre en main. Un bouton à texte dit déjà son effet.
+pub(super) fn starred(
+    button: EffectButton,
+    card: CardId,
+    strong: bool,
+    option: u8,
+    catalog: &Catalog,
+) -> EffectButton {
+    let Some(definition) = card.card().definition() else {
+        return button;
+    };
+    let effects = if strong {
+        definition.strong
+    } else {
+        definition.basic
+    };
+    let BasicEffect::Options { cost, .. } = effects else {
+        return button;
+    };
+    if matches!(button.face, EffectFace::Text(_)) {
+        return button;
+    }
+    let mut lines = Vec::new();
+    if cost == Cost::DiscardAnotherCard {
+        lines.push(catalog.text("play.star_discard"));
+    }
+    lines.extend(modifier_texts(effects.option_modifiers(option), catalog));
+    if definition.reclaim {
+        // Spec 025 : seul l'effet renforcé laisse défausser une Blessure.
+        lines.push(catalog.text(if strong {
+            "play.star_reclaim_strong"
+        } else {
+            "play.star_reclaim"
+        }));
+    }
+    if lines.is_empty() && !effects.option(option).is_some_and(says_more) {
+        return button;
+    }
+    with_star(button, lines, catalog)
+}
+
+fn modifier_texts(modifiers: &[ModifierKind], catalog: &Catalog) -> Vec<String> {
+    modifiers
+        .iter()
+        .map(|&kind| super::play_area::modifier_text(kind, catalog))
+        .collect()
+}
+
+/// Le bouton avec son étoile et une ligne d'infobulle « ★ … » par effet de `lines`.
+pub(super) fn with_star(
+    mut button: EffectButton,
+    lines: Vec<String>,
+    catalog: &Catalog,
+) -> EffectButton {
+    for line in lines {
+        let line = catalog.format("play.star_line", &[("effect", &line)]);
+        button.tooltip = format!("{}\n{line}", button.tooltip);
+    }
+    button.mark = joined_marks(Some(catalog.text("play.star")), button.mark);
+    button
+}
+
+/// Les effets à icône dont le texte dit plus que l'icône et ses points.
+fn says_more(effect: Effect) -> bool {
+    matches!(
+        effect,
+        Effect::InfluenceReputation { .. }
+            | Effect::InfluenceInInteraction { .. }
+            | Effect::IceBlockPerAbility(_)
+            | Effect::AttackWithWound { .. }
+    )
+}
+
 /// Les options de l'effet de base, hors options payantes (elles vont dans le bloc renforcé) et
 /// les options de l'effet renforcé, grisées : la carte pendant un choix, ou la forme d'une carte
 /// qui ne peut rien jouer.
@@ -170,6 +249,7 @@ pub(super) fn idle_effects(
                 command: None,
                 tooltip,
             };
+            let button = starred(button, card, false, option, catalog);
             match mana {
                 Some(_) => paid.push(button),
                 None => basic.push(button),
@@ -187,7 +267,7 @@ pub(super) fn idle_effects(
         strong.extend((0u8..).zip(options).map(|(option, effect)| {
             let face = face(*effect, true);
             let tooltip = effect_tooltip(card, true, &face, key, &text(*effect, true), catalog);
-            EffectButton {
+            let button = EffectButton {
                 condition: None,
                 face,
                 mark: view.and_then(|view| halved_mark(*effect, view, catalog)),
@@ -197,7 +277,8 @@ pub(super) fn idle_effects(
                 second_color: None,
                 command: None,
                 tooltip,
-            }
+            };
+            starred(button, card, true, option, catalog)
         }));
     }
     (basic, strong)
@@ -463,7 +544,7 @@ fn option_buttons(
         let written = unit_option_text(unit, ability, printed, chosen, catalog);
         // Issue #208 : la valeur que le moteur comptera, bonus de l'unité compris.
         let effect = view.unit_effect(unit, chosen.effect);
-        buttons.push(EffectButton {
+        let button = EffectButton {
             condition: written
                 .is_none()
                 .then(|| effect_condition(effect, catalog))
@@ -484,7 +565,16 @@ fn option_buttons(
                     catalog,
                 )
             })),
-        });
+        };
+        // Issue #479 : les Bûcherons ; un bouton à texte dit déjà ses effets.
+        let lines = modifier_texts(&chosen.modifiers, catalog);
+        buttons.push(
+            if lines.is_empty() || matches!(button.face, EffectFace::Text(_)) {
+                button
+            } else {
+                with_star(button, lines, catalog)
+            },
+        );
         let led = found(true);
         let phase = view.combat.as_ref().map(|combat| combat.phase);
         if let (false, Some(led_effect)) = (led.is_empty(), leadership_effect(chosen.effect, phase))

@@ -2,9 +2,9 @@
 //! dés mis sur une couleur (partie B), Concentration renforcée (partie C).
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard, DieSetting, Event,
-    GameConfig, GameState, Hero, Hex, ManaColor, ManaPayment, PlayerId, Scenario, TileId,
-    TilePosition, apply, decide, legal_actions, view,
+    Action, AdvancedAction, BasicAction, BasicColor, BoostTarget, CardId, CardPlay, DeedCard,
+    DieSetting, Event, GameConfig, GameState, Hero, Hex, ManaColor, ManaPayment, PlayerId,
+    Scenario, TileId, TilePosition, apply, decide, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -432,7 +432,7 @@ fn mana_choice_lists_tokens() {
     let after = play(&state, token);
     assert_eq!(
         screen_of(&after, &catalog).play_area[0].text,
-        "Endurance (renforcée, jeton <blue>bleu</blue>) : Mouvement 4"
+        "Endurance (renforcée avec \u{FFFC}) : Mouvement 4"
     );
 }
 
@@ -800,12 +800,34 @@ fn panel_shows_set_die() {
         },
     );
     let source = screen_of(&state, &catalog).source;
-    assert_eq!(source.taken_title.as_deref(), Some("pris :"));
     assert_eq!(source.taken.len(), 1);
     assert_eq!(source.taken[0].color, basic(Green));
     assert_eq!(
         source.taken[0].tooltip,
         "Dé de mana <green>vert</green> : mis sur <green>vert</green> ce tour, rendu sans être relancé."
+    );
+}
+
+// Issue #476 : en mode Concentration, l'étoile et sa ligne sont celles de l'option renforcée.
+#[test]
+fn concentration_mode_stars_the_strong_option() {
+    let catalog = french();
+    let concentration = card(Concentration, 1);
+    let diplomacy = CardId::new(DeedCard::Advanced(AdvancedAction::Diplomacy), 1);
+    let state = state_with(
+        &[concentration, card(Threaten, 1), diplomacy],
+        &[basic(Green), GOLD, BLACK],
+    );
+    let mode = ScreenMode::Boosting(boost_start(concentration));
+    let screen = screen_in(&state, &mode, &catalog);
+    let threaten = hand_card(&screen, "Menace");
+    assert_eq!(threaten.strong_effects[0].mark.as_deref(), Some("★"));
+    assert_eq!(
+        boost_tooltips(hand_card(&screen, "Diplomatie")),
+        [
+            "Renforcer avec Concentration : Influence 6\n★ [[influence]]Influence en Parade de glace",
+            "Renforcer avec Concentration : Influence 6\n★ [[influence]]Influence en Parade de feu"
+        ]
     );
 }
 
@@ -854,10 +876,18 @@ fn concentration_mode_lists_targets() {
     assert_eq!(
         boost_tooltips(improvisation_card),
         [
-            "Renforcer avec Concentration : Mouvement 7",
-            "Renforcer avec Concentration : Influence 7"
+            // Issue #476 : l'étoile du bouton, et la carte à défausser qu'elle annonce.
+            "Renforcer avec Concentration : Mouvement 7\n★ défausser une autre carte de la main",
+            "Renforcer avec Concentration : Influence 7\n★ défausser une autre carte de la main"
         ]
     );
+    assert!(
+        improvisation_card
+            .strong_effects
+            .iter()
+            .all(|button| button.mark.as_deref() == Some("★"))
+    );
+    assert_eq!(hand_card(&screen, "Marche").strong_effects[0].mark, None);
     // Rage : Attaque renforcée, pas hors combat.
     let rage_card = hand_card(&screen, "Rage");
     assert!(rage_card.plays.is_empty() && rage_card.sideways.is_empty());
@@ -936,7 +966,7 @@ fn concentration_mode_lists_targets() {
             .map(|line| line.text.as_str())
             .collect::<Vec<_>>(),
         [
-            "Concentration (renforcée, dé <green>vert</green>) : Effet renforcé d'une autre carte, gratuit, +2",
+            "Concentration (renforcée avec \u{FFFC}) : Effet renforcé d'une autre carte, gratuit, +2",
             "Marche (renforcée gratuitement) : Mouvement 6"
         ]
     );
@@ -1179,8 +1209,8 @@ fn computed_mana_text_is_color_tagged() {
         .map(|button| button.face.clone())
         .collect();
     assert!(
-        faces.contains(&arcanum_ui::EffectFace::Crystal {
-            color: ManaColor::Basic(Blue),
+        faces.contains(&arcanum_ui::EffectFace::Token {
+            color: Blue,
             label: "Jeton <blue>bleu</blue>".into(),
         }),
         "{faces:?}"

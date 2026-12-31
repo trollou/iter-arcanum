@@ -178,7 +178,7 @@ La PR d'implémentation la copie en `assets/images/ui/info.svg` et ajoute `Icon:
 
 ## Interface
 
-- **En-tête** : pastille, nom, puis le bouton « i », l'icône `Icon::Info` à la taille des icônes de côté (infobulle `card.info`), puis les icônes de côté ou la case
+- **En-tête** : nom dans sa couleur, sans pastille (spec [#473](issue-473-jetons-ronds.md), D5), puis le bouton « i », l'icône `Icon::Info` à la taille des icônes de côté (infobulle `card.info`), puis les icônes de côté ou la case
   « Défausser » à droite, comme aujourd'hui (C1, C4, C5 : pas de « i » sur une Blessure ni un artefact ; place : vérification
   à l'œil).
 - **Fenêtre du « i »** : au clic, au-dessus du bouton, par-dessus le reste ; le nom (en gras), le texte de base, un trait,
@@ -186,7 +186,7 @@ La PR d'implémentation la copie en `assets/images/ui/info.svg` et ajoute `Icon:
   l'œil, maquette [sorts](images/issue-11-cartes-en-main-epurees/maquette-sorts.png)).
 - **Corps d'une action ou d'un sort** : bande d'illustration (spec 077), puis les boutons de base, sans le texte au-dessus
   (`show_text` faux) ; la note de combat (« siège seulement », « Soin : pas en combat ») reste (C1 ; vérification à l'œil).
-- **Séparation d'une action** : un trait, la pastille de la carte, « Renforcé », un trait, centrés sur la largeur ; puis les
+- **Séparation d'une action** : un trait, la pastille de la carte (un jeton rond, comme tout mana à payer, spec [#473](issue-473-jetons-ronds.md), D3), « Renforcé », un trait, centrés sur la largeur ; puis les
   boutons renforcés (C7, `strong_heading`, `strong_colors` ; vérification à l'œil).
 - **Sort** : sous les boutons de base, un trait simple, puis une ligne avec les deux pastilles (couleur, noir) et le nom
   renforcé en gras ; puis ses boutons (C7 ; maquette [sorts](images/issue-11-cartes-en-main-epurees/maquette-sorts.png)).

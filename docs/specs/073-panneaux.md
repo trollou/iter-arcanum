@@ -122,13 +122,28 @@ Un **bouton d'effet** (`EffectButton`) montre l'icône de l'effet suivie de sa v
 | `Move`, `Influence`, `InfluenceReputation`, `InfluenceInInteraction` | icône Mouvement ou Influence, points |
 | `Attack` | icône de sa sorte et de son élément (`attack_icon`), points |
 | `Block`, `SwiftBlock`, `IceBlockPerAbility` | icône de parade de son élément (`block_icon`), points |
-| `GainToken`, `GainCrystal` | cristal de la couleur (`crystal_image`), sans valeur |
+| `GainCrystal` | cristal de la couleur (`crystal_image`), sans valeur |
+| `GainToken` | jeton rond de la couleur (`token_image`), sans valeur (spec [#473](issue-473-jetons-ronds.md), C2) |
 | les autres (Soin, Piocher, Concentration, dés, unité, jetons multiples, option payante) | le texte de l'effet, comme aujourd'hui sans « Jouer : » |
 
 Son infobulle reprend le libellé d'aujourd'hui (« Jouer : Attaque 2 », « Renforcer : Attaque 4 »), puis la raison du grisé
-s'il y en a une (« Il faut un mana rouge… », spec 022). Un bouton renforcé porte la pastille de la couleur du mana, comme
+s'il y en a une (« Il faut un mana rouge… », spec 022). Un bouton renforcé porte la pastille (un jeton rond depuis la spec [#473](issue-473-jetons-ronds.md)) de la couleur du mana, comme
 aujourd'hui ; quand l'option demande un mana en plus (Magie pure, Talent magique, Mélodie du vent), la pastille est celle de
 ce mana, la couleur de la carte restant sur le titre « Renforcé » (issue privée 312).
+
+**Une étoile « ★ »** suit la valeur (ou le cristal) d'un bouton à icône qui fait plus que ce qu'il montre (issue #476) :
+
+- le texte de l'effet le dit déjà en infobulle (réputation, gloire en interaction, Blessure, +1 par capacité) :
+  « Renforcer : Influence 5 ; Réputation −1 » ;
+- sinon, une ligne « ★ … » par effet en plus, avant la raison du grisé : effet qui dure ou modificateur de l'option (mêmes
+  textes que « Effets en cours »), autre carte à défausser (Improvisation), carte à reprendre en main (Euphorie cristalline).
+
+De même pour la carte que Concentration renforce (C19 bis), et pour une option d'unité qui pose un effet en plus (Bûcherons ;
+issue #479, `star_marks_a_unit_option_with_a_lasting_effect`), et pour les cristaux de Lecture d'esprit dans une partie avec
+interactions (issue #480, spec #206, C65). Pas d'étoile sur un bouton à texte, qui dit son effet, ni pour
+ce qui se voit déjà à côté du bouton (pastille d'un mana en plus, « ×2 si », « unité blessée »)
+(`star_marks_an_effect_the_tooltip_completes`, `star_line_tells_what_the_effect_text_leaves_out`,
+`unstarred_icon_button_shows_its_whole_effect`).
 
 **Toutes les options sont montrées**, grisées quand le moteur ne les rend pas légales (aujourd'hui, une option illégale
 n'a pas de bouton) : la carte garde la même forme d'un moment à l'autre. Sans fichier d'icône, le bouton écrit le nom puis
@@ -283,7 +298,7 @@ Carte de la main :
   bouton Mouvement « 4 » est grisé avec l'infobulle « Renforcer : Mouvement 4 » puis la raison d'aujourd'hui
   (`play.strong_no_mana`) (`effect_button_tooltips`). Sans pastille verte depuis la spec [#11](issue-11-cartes-en-main-epurees.md).
 - **C16** — Tranquillité : boutons texte « Soin 1 » et « Piocher 1 carte(s) », renforcés « Soin 2 » et « Piocher 2 carte(s) » ;
-  Concentration : trois boutons cristal (bleu, blanc, rouge) sans valeur (`effect_buttons_without_icon`). Renforcés sans
+  Concentration : trois boutons jeton (bleu, blanc, rouge ; spec #473) sans valeur (`effect_buttons_without_icon`). Renforcés sans
   pastille depuis la spec [#11](issue-11-cartes-en-main-epurees.md).
 - **C17** — Une option payante (Cristallisation, spec 025) a son bouton dans le bloc renforcé, avec la pastille de la couleur
   à payer, comme aujourd'hui le bouton « Payer … » (`paid_option_in_strong_block`). **Remplacé** par la spec
@@ -395,6 +410,13 @@ Nouveaux :
 | `end_turn.disabled.combat` | « Finissez d'abord le combat » | « Finish the combat first » | C30 |
 | `end_turn.disabled.choice` | « Terminez d'abord le choix en cours » | « Finish the current choice first » | C31, C34 |
 | `end_turn.disabled.game_over` | « La partie est terminée » | « The game is over » | C31 |
+| `play.star` | « ★ » | « ★ » | issue #476 |
+| `play.star_line` | « ★ {effect} » | « ★ {effect} » | issue #476 |
+| `play.star_discard` | « défausser une autre carte de la main » | « discard another card from your hand » | issue #476 |
+| `play.star_reclaim` | « fin du tour : défausser une autre carte, sauf une Blessure, pour la reprendre en main » | « end of turn: discard another card, except a Wound, to take this one back » | issue #476, effet de base |
+| `play.star_reclaim_strong` | « fin du tour : défausser une autre carte, Blessure comprise, pour la reprendre en main » | « end of turn: discard another card, Wounds included, to take this one back » | issue #476, effet renforcé |
+| `play.star_others_discard` | « chaque autre joueur défausse une carte de cette couleur, ou montre sa main » | « each other player discards a card of that color, or shows their hand » | issue #480, Lecture d'esprit |
+| `play.star_steal` | « vous pouvez voler une des cartes action défaussées » | « you may steal one of the discarded Action cards » | issue #480, Vol d'esprit |
 | `offers.disabled.combat` | « Impossible pendant un combat » | « Not during a combat » | C34 |
 | `discard.title` | « Défausse » | « Discard pile » | titre de la fenêtre |
 | `turn_fact.explored` | « Tuile révélée » | « Tile revealed » | |

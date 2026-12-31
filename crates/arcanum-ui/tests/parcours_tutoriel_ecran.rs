@@ -172,20 +172,26 @@ fn matches(target: &TutorialTarget, spot: Spot, command: Command) -> bool {
         TutorialTarget::LevelOffer => spot == Spot::LevelOffer,
         TutorialTarget::CombatPhases => spot == Spot::Combat,
         TutorialTarget::Button(wanted) => command == wanted,
-        TutorialTarget::TurnProgress | TutorialTarget::Source => false,
+        _ => false,
     }
 }
 
 /// Un clic du joueur qui suit la bulle : « Suivant », ou la première commande de l'écran que
 /// montre une de ses cibles (plateau compris). Panique si l'écran n'en propose aucune.
 fn click(session: &mut GameSession, catalog: &Catalog) -> Command {
+    let bubble = session.tutorial_bubble(catalog).expect("bulle");
+    click_on(session, catalog, &bubble.targets)
+}
+
+/// Le même clic, sur les seules cibles `targets` de la bulle.
+fn click_on(session: &mut GameSession, catalog: &Catalog, targets: &[TutorialTarget]) -> Command {
     let step = session.tutorial().expect("étape du tutoriel");
     let bubble = session.tutorial_bubble(catalog).expect("bulle");
     let command = match step.kind {
         StepKind::Next | StepKind::Finish => bubble.next.expect("« Suivant »").command,
         StepKind::Action { .. } => {
             let mut offered = offered(session, catalog);
-            for target in &bubble.targets {
+            for target in targets {
                 if let TutorialTarget::Hex(hex) = *target
                     && let Some(command) = board_click(session, hex, catalog)
                 {
@@ -195,8 +201,7 @@ fn click(session: &mut GameSession, catalog: &Catalog) -> Command {
             offered
                 .iter()
                 .find(|(spot, command)| {
-                    bubble
-                        .targets
+                    targets
                         .iter()
                         .any(|target| matches(target, *spot, *command))
                 })
@@ -204,7 +209,7 @@ fn click(session: &mut GameSession, catalog: &Catalog) -> Command {
                 .unwrap_or_else(|| {
                     panic!(
                         "étape {} : rien à l'écran pour {:?} parmi {offered:?}",
-                        step.id, bubble.targets
+                        step.id, targets
                     )
                 })
         }
@@ -262,7 +267,61 @@ fn tutorial_played_through_the_screen_reaches_the_end() {
             .any(|unit| unit.card.unit == Unit::Peasants)
     );
 
-    // « Terminer le tutoriel » rend la partie libre.
+    // « Compris » rend la partie libre.
     click(&mut session, &catalog);
     assert_eq!(session.tutorial_step(), None);
+}
+
+/// Spec #472, C5 : la première cible, que pointe la flèche, est l'élément à cliquer : un bouton, une
+/// case, ou une zone de la fenêtre du niveau 2 où tout choix est permis, jamais une carte entière.
+#[test]
+fn first_target_is_the_one_to_click() {
+    let catalog = french();
+    let mut session = GameSession::new(tutorial_config()).with_tutorial();
+    session.run_frame();
+    for _ in 0..200 {
+        let step = session.tutorial().expect("étape du tutoriel");
+        if step.id == "e1" {
+            return;
+        }
+        let bubble = session.tutorial_bubble(&catalog).expect("bulle");
+        let first: Vec<TutorialTarget> = bubble.targets.into_iter().take(1).collect();
+        if matches!(step.kind, StepKind::Action { .. }) {
+            assert!(
+                matches!(
+                    first[..],
+                    [TutorialTarget::Button(_)
+                        | TutorialTarget::Hex(_)
+                        | TutorialTarget::LevelSkills
+                        | TutorialTarget::LevelOffer]
+                ),
+                "{} : {first:?}",
+                step.id
+            );
+        }
+        click_on(&mut session, &catalog, &first);
+    }
+    panic!("E1 jamais atteinte");
+}
+
+/// Spec #472, C11 : suivi à l'écran, l'avancement compte chaque bulle, fenêtres comprises, de 1/67 à
+/// 67/67, sans trou ni retour.
+#[test]
+fn progress_counts_every_bubble() {
+    let catalog = french();
+    let mut session = GameSession::new(tutorial_config()).with_tutorial();
+    session.run_frame();
+    let mut shown: Vec<String> = Vec::new();
+    while let Some(step) = session.tutorial() {
+        let progress = session.tutorial_bubble(&catalog).expect("bulle").progress;
+        if shown.last() != Some(&progress) {
+            shown.push(progress);
+        }
+        if step.id == "e1" {
+            break;
+        }
+        click(&mut session, &catalog);
+    }
+    let expected: Vec<String> = (1..=67).map(|n| format!("Tutoriel : {n}/67")).collect();
+    assert_eq!(shown, expected);
 }

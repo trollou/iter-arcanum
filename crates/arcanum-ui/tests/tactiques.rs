@@ -739,6 +739,8 @@ fn sparing_power_window_before_the_turn() {
     let catalog = french();
     let events = taken(TimeOfDay::Night, Tactic::SparingPower);
     let screen = screen_of(&events, &catalog);
+    // Aucune carte dessous : rien à dire.
+    assert_eq!(screen.tactic.expect("la tactique").stored, None);
     let decision = screen.tactic_decision.expect("la fenêtre de Provisions");
     assert_eq!(
         decision.text,
@@ -762,10 +764,10 @@ fn sparing_power_window_before_the_turn() {
     let events = then(events, store);
     let screen = screen_of(&events, &catalog);
     assert_eq!(screen.tactic_decision, None);
-    assert_eq!(
-        screen.tactic.expect("la tactique").notes,
-        ["Dessous : 1 carte(s)"]
-    );
+    // Issue #474 : sur la ligne du nom, plus dans une ligne à part.
+    let line = screen.tactic.expect("la tactique");
+    assert_eq!(line.stored.as_deref(), Some("Dessous : 1 carte(s)"));
+    assert_eq!(line.notes, Vec::<String>::new());
 }
 
 /// Spec #369 : la fenêtre de Provisions avant ce tour, `stored` cartes dessous ; `last` : un autre
