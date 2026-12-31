@@ -6,7 +6,7 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, issue #139). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-latest`, Apple Silicon ; spec #7 ; choix de l'image : « Machines macOS » plus bas). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
 doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
@@ -50,10 +50,24 @@ images des specs, ni le site, ni un brouillon ne le lancent, et un nouveau push 
 (celle de Rust prend 6 à 9 minutes). Il tourne aussi chaque lundi (17 h 37 UTC) sur `main`, car ses règles évoluent, et
 à la main (onglet Actions).
 
+## Machines macOS
+
+GitHub manque de machines macOS : un job resté 15 min sans machine est annulé (« The job was not acquired by Runner »),
+sans que le code soit en cause. L'image a donc changé au gré des annulations mesurées sur nos jobs :
+
+| Image | Période | Jobs annulés faute de machine |
+|---|---|---|
+| `macos-latest` (macOS 26) | 1er et 2 décembre 2026 | 8 sur 29 (28 %) |
+| `macos-15` (issue #139) | 2 au 12 décembre 2026 | 17 sur 168 (10 %) |
+| `macos-15` | 22 au 31 décembre 2026 | 47 sur 120 (39 %) |
+
+D'où le retour à `macos-latest` le 2026-12-31. Avant de changer encore, refaire ce compte : un job annulé faute de
+machine a `runner_id` à 0 et a attendu 15 min. L'image se change dans `ci.yml`, `release.yml` et `capture-macos.yml`.
+
 ## Capture macOS
 
 `.github/workflows/capture-macos.yml` ne tourne jamais tout seul : onglet Actions, « Capture macOS », « Run workflow »,
-choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-15`, règle la langue
+choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-latest`, règle la langue
 préférée du runner, lance le jeu comme un jeu déployé (sans `cargo`, sans `--lang` ni variable de dossier), prend une
 capture d'écran au bout de 20 s et publie en artefact `capture-macos-<langue>` : `ecran.png`, les logs de
 `~/Library/Logs/iter-arcanum/` (langue détectée, dossiers) et la liste de `~/Library/Application Support/iter-arcanum/`.

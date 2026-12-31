@@ -65,15 +65,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Épinglé plutôt que
-        # macos-latest (macos-26), dont les runners manquent encore plus souvent (issue #139).
+        # macos-latest : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Choix entre
+        # macos-latest et macos-15 selon les machines disponibles chez GitHub : docs/ci.md, Machines macOS.
         # Un tag de release arrive ici comme un push (workflow_call) : seul un push sur main est réduit.
         os: >-
           ${{ fromJSON(
-          github.event_name == 'schedule' && '["macos-15"]'
+          github.event_name == 'schedule' && '["macos-latest"]'
           || (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
           && '["ubuntu-latest", "windows-latest"]'
-          || '["ubuntu-latest", "windows-latest", "macos-15"]') }}
+          || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
