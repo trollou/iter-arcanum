@@ -1,0 +1,67 @@
+name: Essai des files macOS
+# Branche d'essai, jamais fusionnée : mesure l'attente d'une machine selon l'image.
+on:
+  push:
+    branches: [essai/files-macos]
+permissions: {}
+jobs:
+  tour1:
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && uname -m
+  pause2:
+    needs: tour1
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 420
+  tour2:
+    needs: pause2
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && uname -m
+  pause3:
+    needs: tour2
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 420
+  tour3:
+    needs: pause3
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && uname -m
+  pause4:
+    needs: tour3
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - run: sleep 420
+  tour4:
+    needs: pause4
+    if: always()
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [macos-latest, macos-15-intel, macos-26-intel]
+    runs-on: ${{ matrix.image }}
+    timeout-minutes: 5
+    steps:
+      - run: sw_vers && uname -m
