@@ -153,7 +153,8 @@ chargé ; le dossier de configuration est un dossier temporaire (`tempfile`).
 - **C12 bis** (issue #489) — Sous Windows, la fenêtre ouverte en plein écran reçoit la taille de son écran avant sa
   première image, car eframe la ramène à sa taille normale (`fullscreen_launch_covers_the_screen_on_windows`). Sans la
   préférence, sur un autre système ou si l'écran est inconnu, rien ne change
-  (`launch_size_is_left_alone_without_fullscreen_or_off_windows`). F11 rend ensuite la fenêtre normale de 1280 × 800.
+  (`launch_size_is_left_alone_without_fullscreen_or_off_windows`). F11 rend ensuite la fenêtre normale (1280 × 800 à
+  100 %, bornée à l'écran).
 
 **La fenêtre**
 
