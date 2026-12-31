@@ -8,9 +8,9 @@ use arcanum_persistance::preferences::PREFERENCES_FILE;
 use arcanum_ui::{
     ANIMATION_SCALE_ENV_VAR, ASSETS_ENV_VAR, CONFIG_DIR_ENV_VAR, ClientSession, IterArcanumApp,
     LanguageChoices, SAVE_DIR_ENV_VAR, SCORES_DIR_ENV_VAR, animation_scale, assets_candidates,
-    choose_config_dir, choose_saves_dir, choose_scores_dir, find_assets_dir, init_logging,
-    launch_catalog, launch_preferences, prepare_game, system_language, take_load_argument,
-    user_config_dir, user_data_dir, viewport, window_icon,
+    choose_config_dir, choose_saves_dir, choose_scores_dir, find_assets_dir,
+    fullscreen_launch_size, init_logging, launch_catalog, launch_preferences, prepare_game,
+    system_language, take_load_argument, user_config_dir, user_data_dir, viewport, window_icon,
 };
 
 fn main() -> eframe::Result {
@@ -119,7 +119,18 @@ fn main() -> eframe::Result {
     eframe::run_native(
         &title,
         options,
-        Box::new(|creation| {
+        Box::new(move |creation| {
+            // Spec 080 (C12 bis) : la fenêtre, encore cachée, couvre tout l'écran sous Windows.
+            if let Some(window) = creation.winit_window()
+                && let Some(size) = fullscreen_launch_size(
+                    cfg!(windows),
+                    fullscreen_at_launch,
+                    window.current_monitor().map(|monitor| monitor.size()),
+                )
+            {
+                // Sans réponse sous Windows : la taille y est appliquée tout de suite.
+                let _ = window.request_inner_size(size);
+            }
             // Chargeurs d'images d'egui_extras : fichiers et SVG (spec 011).
             egui_extras::install_image_loaders(&creation.egui_ctx);
             // Thème sombre, même si le système est en clair (issue #66).

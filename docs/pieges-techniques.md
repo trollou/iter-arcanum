@@ -47,6 +47,10 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - Barre des tâches Linux pour une capture : Xvfb + openbox + tint2.
 - Une session `from_save` ou « Charger… » n'a sa décision en attente (actions légales) qu'après un `run_frame` : un
   test qui lit l'écran après chargement appelle `run_frame()` d'abord.
+- **Fenêtre sous Windows, depuis un fil cloud** (issue #489) : Wine sous Xvfb reproduit la taille et le plein écran.
+  `apt-get install wine64 mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, compiler pour cette cible avec
+  `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`, puis `/usr/lib/wine/wine64 iter-arcanum.exe` sous
+  `env -i` (HOME, PATH, DISPLAY, WINEPREFIX) : avec l'environnement du fil, Wine s'arrête sur `free(): invalid pointer`.
 
 ## Rust et dépendances
 

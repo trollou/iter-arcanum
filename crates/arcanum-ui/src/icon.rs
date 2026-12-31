@@ -85,11 +85,13 @@ pub fn viewport(
     }
 }
 
-/// Taille à redonner à la fenêtre avant sa première image, ou `None` pour la laisser telle quelle.
+/// Taille à redonner à la fenêtre avant sa première image, ou `None` pour la laisser telle quelle (spec 080, C12 bis).
+/// Sous Windows, eframe ouvre la fenêtre en plein écran puis lui redemande sa taille normale, et winit l'applique :
+/// une bande du bureau restait visible (issue #489).
 pub fn fullscreen_launch_size<Size>(
-    _windows: bool,
-    _fullscreen_at_launch: bool,
-    _monitor_size: Option<Size>,
+    windows: bool,
+    fullscreen_at_launch: bool,
+    monitor_size: Option<Size>,
 ) -> Option<Size> {
-    None
+    monitor_size.filter(|_| windows && fullscreen_at_launch)
 }
