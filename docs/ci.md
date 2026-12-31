@@ -6,13 +6,17 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-15`, Apple Silicon ; spec #7 ; épinglé plutôt que `macos-latest`, issue #139). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux, sous Windows à chaque fusion sur `main`, et une fois par semaine sous macOS (`macos-latest`, Apple Silicon ; spec #7 ; choix de l'image : « Machines macOS » plus bas). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
 doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 
-- **Sur une pull request prête**, Linux et Windows, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
+- **Sur une pull request prête**, Linux seul, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
   lesquels le son (cpal, ALSA) ne compile pas (spec 081) ; `scripts/verifier.sh` fait de même dans un fil.
+- **Pas de Windows sur les PR** (Mathieu, 2026-12-31) : il prend 13 min contre 7 sous Linux, surtout pour assembler
+  les quelque 200 exécutables de tests, et du 24 novembre au 31 décembre il n'a échoué seul que 5 fois sur environ 500, jamais pour
+  un bug du jeu. Une erreur propre à Windows se voit un quart d'heure après la fusion : le fil qui a fusionné la corrige.
+  Une PR qui touche du code propre à Windows se vérifie à la main avant la fusion, comme pour macOS ci-dessous.
 - **Pas de macOS sur les PR ni à chaque fusion** (Mathieu, 2026-12-27) : GitHub manque de runners macOS, et un job resté 15 min sans runner est annulé, ce qui met
   l'exécution en échec et envoie un email sans que le code soit en cause. Une PR qui touche du code propre à macOS
   (`#[cfg(target_os = "macos")]`, dossiers, langue du système, touches) ou une dépendance de l'affichage ou du son se
@@ -30,7 +34,7 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 - **Un brouillon ne lance rien** : la CI part quand la PR passe « prête » (`ready_for_review`), puis à
   chaque push tant qu'elle reste prête (l'exécution précédente est annulée). Les fils ouvrent leur PR en
   brouillon et la passent prête à la toute fin, une fois le dernier fil de la spec fini.
-- **Sur `main`, à chaque fusion**, Linux et Windows ; c'est aussi ce passage qui enregistre leur cache.
+- **Sur `main`, à chaque fusion**, Linux et Windows ; regarder que Windows est vert. C'est aussi ce passage qui enregistre leur cache.
 - **Sur `main`, chaque lundi** (4 h 17 UTC), macOS seul. C'est là que se voit une erreur propre à macOS, au pire une
   semaine après la fusion : si ce job est rouge, regarder s'il a tourné (étape en échec, à corriger) ou s'il a été annulé
   faute de runner (« The job was not acquired by Runner » : rien à corriger, le relancer).
@@ -50,10 +54,27 @@ images des specs, ni le site, ni un brouillon ne le lancent, et un nouveau push 
 (celle de Rust prend 6 à 9 minutes). Il tourne aussi chaque lundi (17 h 37 UTC) sur `main`, car ses règles évoluent, et
 à la main (onglet Actions).
 
+## Machines macOS
+
+GitHub manque de machines macOS : un job resté 15 min sans machine est annulé (« The job was not acquired by Runner »),
+sans que le code soit en cause. L'image a donc changé au gré des annulations mesurées sur nos jobs :
+
+| Image | Période | Jobs annulés faute de machine |
+|---|---|---|
+| `macos-latest` (macOS 26) | 1er et 2 décembre 2026 | 8 sur 29 (28 %) |
+| `macos-15` (issue #139) | 2 au 12 décembre 2026 | 17 sur 168 (10 %) |
+| `macos-15` | 22 au 31 décembre 2026 | 47 sur 120 (39 %) |
+
+Relevé du 2026-12-31 au matin : `macos-15`, 3 demandes annulées sur 7 ; `macos-latest`, 1 sur 10 ; Intel, 0 sur 13.
+D'où le retour à `macos-latest` ce jour-là. Les machines Intel (`macos-26-intel`) répondent mieux, mais ne conviennent
+pas : vérification en 29 min au lieu de 10, empaquetage en échec (`empaqueter.sh` lance un outil compilé pour Apple
+Silicon) et GitHub ne garantit l'architecture Intel que jusqu'à l'automne 2027. Avant de changer encore, refaire ce compte : un job annulé faute de
+machine a `runner_id` à 0 et a attendu 15 min. L'image se change dans `ci.yml`, `release.yml` et `capture-macos.yml`.
+
 ## Capture macOS
 
 `.github/workflows/capture-macos.yml` ne tourne jamais tout seul : onglet Actions, « Capture macOS », « Run workflow »,
-choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-15`, règle la langue
+choisir la branche et la langue (`fr-FR` ou `en-US`). Il compile le jeu en release sur `macos-latest`, règle la langue
 préférée du runner, lance le jeu comme un jeu déployé (sans `cargo`, sans `--lang` ni variable de dossier), prend une
 capture d'écran au bout de 20 s et publie en artefact `capture-macos-<langue>` : `ecran.png`, les logs de
 `~/Library/Logs/iter-arcanum/` (langue détectée, dossiers) et la liste de `~/Library/Application Support/iter-arcanum/`.

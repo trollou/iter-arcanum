@@ -1,6 +1,6 @@
 # Mises à jour automatiques des dépendances (Dependabot).
 # Économe en minutes GitHub Actions (issue privée 48) : chaque PR Dependabot lance la CI
-# Linux et Windows (elle touche Cargo.lock ou un workflow), donc on regroupe les
+# Linux (elle touche Cargo.lock ou un workflow), donc on regroupe les
 # mises à jour en peu de PR, une fois par semaine. Dependabot ouvre les PR le
 # dimanche soir ; la routine du lundi matin les trouve avec leur CI terminée.
 version: 2

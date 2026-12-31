@@ -5,9 +5,10 @@ permissions:
   contents: read
 
 # Dépôt public : minutes illimitées, Windows et macOS compris (spec 082, Q6 ; spec #7, Q2).
-# - PR : Linux et Windows, une fois la PR prête (un brouillon ne lance rien), sauf si elle ne touche que
+# - PR : Linux seul, une fois la PR prête (un brouillon ne lance rien), sauf si elle ne touche que
 #   de la doc (filtre `paths` ci-dessous, issue #72) ;
-# - main : à chaque fusion, Linux et Windows, ce qui enregistre aussi le cache ;
+# - main : à chaque fusion, Linux et Windows (deux fois plus long que Linux, il n'est plus attendu sur les
+#   PR ; docs/ci.md), ce qui enregistre aussi le cache ;
 # - chaque lundi, sur main : macOS seul. Ses runners manquent trop souvent pour le lancer à chaque PR et
 #   à chaque fusion : le job annulé met l'exécution en échec (docs/ci.md) ;
 # - à la main (onglet Actions, sur une branche au choix) et release (workflow_call) : les trois OS.
@@ -65,15 +66,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # macos-15 : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Épinglé plutôt que
-        # macos-latest (macos-26), dont les runners manquent encore plus souvent (issue #139).
+        # macos-latest : Apple Silicon ; rien à installer (CoreAudio est fourni, spec #7). Choix entre
+        # macos-latest et macos-15 selon les machines disponibles chez GitHub : docs/ci.md, Machines macOS.
         # Un tag de release arrive ici comme un push (workflow_call) : seul un push sur main est réduit.
         os: >-
           ${{ fromJSON(
-          github.event_name == 'schedule' && '["macos-15"]'
-          || (github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/main'))
-          && '["ubuntu-latest", "windows-latest"]'
-          || '["ubuntu-latest", "windows-latest", "macos-15"]') }}
+          github.event_name == 'schedule' && '["macos-latest"]'
+          || github.event_name == 'pull_request' && '["ubuntu-latest"]'
+          || github.event_name == 'push' && github.ref == 'refs/heads/main' && '["ubuntu-latest", "windows-latest"]'
+          || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
