@@ -4,8 +4,8 @@
 
 use arcanum_core::{
     Action, Artifact, BasicAction, BasicColor, CardId, CardPlay, DeedCard, EnemyToken, Event,
-    GameContent, Hex, Scenario, SidewaysEffect, Spell, TileId, TilePosition, TimeOfDay, Unit,
-    UnitCard,
+    GameContent, Hex, Scenario, SidewaysEffect, Spell, Tactic, TileId, TilePosition, TimeOfDay,
+    Unit, UnitCard,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{load, save};
@@ -255,13 +255,10 @@ fn each_situation_shows_its_explanation() {
 
     // MKUE p. 4, 2.b à 2.g ; p. 7, 3, note.
     let mut session = explained(second_round_at_night());
-    let targets = targets_of(&mut session, "new_round");
-    assert!(!targets.is_empty());
-    assert!(
-        targets
-            .iter()
-            .all(|target| matches!(target, Button(Command::SelectTactic(_)))),
-        "{targets:?}"
+    // Issue #493 : la fenêtre entière, pour que la bulle soit dessous.
+    assert_eq!(
+        targets_of(&mut session, "new_round"),
+        [TutorialTarget::Tactics]
     );
     assert_eq!(targets_of(&mut session, "night"), [Round]);
     assert_eq!(targets_of(&mut session, "night_source"), [Source]);
@@ -427,9 +424,7 @@ fn explanation_keeps_the_screen_but_not_its_commands() {
 
     let mut session = explained(second_round_at_night());
     assert_eq!(session.explanation(), Some("new_round"));
-    let Some(TutorialTarget::Button(select)) = bubble(&session).targets.first().copied() else {
-        panic!("une tactique surlignée");
-    };
+    let select = Command::SelectTactic(Tactic::LongNight);
     let taken = |session: &GameSession| {
         session
             .screen(&catalog)

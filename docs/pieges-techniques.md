@@ -47,6 +47,17 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - Barre des tâches Linux pour une capture : Xvfb + openbox + tint2.
 - Une session `from_save` ou « Charger… » n'a sa décision en attente (actions légales) qu'après un `run_frame` : un
   test qui lit l'écran après chargement appelle `run_frame()` d'abord.
+- **Fenêtre sous Windows, depuis un fil cloud** (issue #489) : Wine sous Xvfb reproduit la taille et le plein écran.
+  `apt-get install wine64 mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, compiler pour cette cible avec
+  `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`, puis `/usr/lib/wine/wine64 iter-arcanum.exe` sous
+  `env -i` (HOME, PATH, DISPLAY, WINEPREFIX) : avec l'environnement du fil, Wine s'arrête sur `free(): invalid pointer`.
+
+## Git
+
+- **Reprendre une maquette** : copier ses fichiers (`git checkout <maquette> -- <chemins>`) remet leur ancienne version et
+  efface en silence ce que `main` y a changé depuis (spec #472, issue #486). La fusionner sans commiter, après le commit des
+  tests rouges, puis retirer ce qui ne sert pas. Contrôler ensuite, par rapport à `main`, que seuls les fichiers attendus
+  changent, et relire leurs lignes supprimées.
 
 ## Rust et dépendances
 
@@ -55,6 +66,9 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - **egui** : `ui.set_min_height(h)` réserve `h` **depuis le curseur** (sous le contenu déjà posé), pas depuis le haut du
   `Ui`. Pour allonger un cadre jusqu'à une hauteur : `ui.expand_to_include_y(ui.min_rect().top() + h)`
   (`window_cards.rs`).
+- **egui** : l'infobulle d'un widget **grisé** (`on_disabled_hover_text`) s'ouvre d'après son seul rectangle, même s'il est
+  couvert par un autre widget de la même couche. Dans une carte posée en rangée, passer par `disabled_tooltip`
+  (`widgets.rs`, issue #494).
 - **jiff 1.0** : la doc en ligne parle souvent de 0.2. En 1.0, `Zoned` devient `ZonedDateTime` et
   `civil::DateTime::to_zoned` devient `to_zoned_datetime`. Formats : `%Y-%m-%dT%H:%M:%S%:z` (sauvegardes), `%.3f` pour les
   millisecondes (logs).
