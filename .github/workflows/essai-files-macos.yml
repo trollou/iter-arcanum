@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-latest, macos-15-intel, macos-26-intel]
+        image: [macos-15, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 5
     steps:
@@ -19,14 +19,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: sleep 420
+      - run: sleep 600
   tour2:
     needs: pause2
     if: always()
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-latest, macos-15-intel, macos-26-intel]
+        image: [macos-15, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 5
     steps:
@@ -36,14 +36,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: sleep 420
+      - run: sleep 600
   tour3:
     needs: pause3
     if: always()
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-latest, macos-15-intel, macos-26-intel]
+        image: [macos-15, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 5
     steps:
@@ -53,14 +53,14 @@ jobs:
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - run: sleep 420
+      - run: sleep 600
   tour4:
     needs: pause4
     if: always()
     strategy:
       fail-fast: false
       matrix:
-        image: [macos-latest, macos-15-intel, macos-26-intel]
+        image: [macos-15, macos-latest, macos-26-intel]
     runs-on: ${{ matrix.image }}
     timeout-minutes: 5
     steps:
