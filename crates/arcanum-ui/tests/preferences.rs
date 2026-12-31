@@ -16,8 +16,8 @@ use arcanum_persistance::preferences::{AiSpeed, PREFERENCES_FILE, Preferences};
 use arcanum_ui::{
     ClientSession, Command, GameSession, KEY_BINDINGS, KeyModifier, LanguageChoices, MenuBar,
     MenuItem, PreferencesWindow, Shortcut, WindowRequest, catalog_or_empty, choose_config_dir,
-    launch_catalog, launch_preferences, repository_assets_dir, shortcut_label, viewport,
-    window_icon,
+    fullscreen_launch_size, launch_catalog, launch_preferences, repository_assets_dir,
+    shortcut_label, viewport, window_icon,
 };
 use log::Level;
 use support::first_reconnaissance_config;
@@ -181,6 +181,24 @@ fn viewport_starts_fullscreen_when_preferred() {
         viewport("Iter Arcanum", window_icon(), false).fullscreen,
         Some(true)
     );
+}
+
+#[test]
+fn fullscreen_launch_covers_the_screen_on_windows() {
+    // Spec 080 C12 bis : eframe ramène la fenêtre à sa taille normale juste après l'avoir ouverte en plein écran.
+    assert_eq!(
+        fullscreen_launch_size(true, true, Some((1366, 768))),
+        Some((1366, 768))
+    );
+}
+
+#[test]
+fn launch_size_is_left_alone_without_fullscreen_or_off_windows() {
+    // Spec 080 C12 bis : fenêtre normale, autre système, ou écran inconnu.
+    let screen = Some((1366, 768));
+    assert_eq!(fullscreen_launch_size(true, false, screen), None);
+    assert_eq!(fullscreen_launch_size(false, true, screen), None);
+    assert_eq!(fullscreen_launch_size::<(u32, u32)>(true, true, None), None);
 }
 
 // --- La fenêtre : outils ---
