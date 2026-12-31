@@ -78,8 +78,8 @@ pub use explanation::{EXPLANATIONS, Explanation};
 pub use frame::{FrameOutcome, FrameReport, MAX_STEPS_PER_FRAME, run_frame, run_frame_limited};
 pub use human::{HumanHandle, HumanPlayer, HumanRequest, human_player};
 pub use icon::{
-    APP_ID, ICO_SIZES, ICON_SVG, IconError, WINDOW_ICON_SIZE, icon_ico_path, render_icon, viewport,
-    window_icon,
+    APP_ID, ICO_SIZES, ICON_SVG, IconError, WINDOW_ICON_SIZE, fullscreen_launch_size,
+    icon_ico_path, render_icon, viewport, window_icon,
 };
 pub use icons::{
     COLOR_TAGS, CRYSTAL_EMPTY_IMAGE, ICON_MARKERS, Icon, IconButton, IconValue, TOKEN_EMPTY_IMAGE,

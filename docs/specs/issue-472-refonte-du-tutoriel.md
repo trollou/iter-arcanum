@@ -137,7 +137,7 @@ où elles nomment l'influence, l'armure, la gloire ou un mana (textes dans la ma
 |---|---|---|
 | `round_end` | deck du héros ; « Finir la manche… » | Votre deck est vide. Au début d'un tel tour, vous pouvez annoncer la fin de la manche au lieu de jouer : vos cartes en main sont remélangées sans être jouées. Vous pouvez aussi jouer ce tour avec les cartes qui vous restent, et annoncer au tour suivant. |
 | `dummy_round_end` | deck du fantôme | Le deck du joueur fantôme est vide : il a annoncé la fin de la manche. Vous jouez encore ce tour, puis une nouvelle manche commence. |
-| `new_round` | tactiques disponibles | Nouvelle manche : votre deck est remélangé avec votre défausse et vos unités sont de nouveau prêtes. L'offre est renouvelée : unités, actions avancées et sorts, à voir avec le bouton « Offres… ». Choisissez une nouvelle tactique pour cette manche. |
+| `new_round` | fenêtre des tactiques (issue #493) | Nouvelle manche : votre deck est remélangé avec votre défausse et vos unités sont de nouveau prêtes. L'offre est renouvelée : unités, actions avancées et sorts, à voir avec le bouton « Offres… ». Choisissez une nouvelle tactique pour cette manche. |
 | `night` | manche et tour | C'est la Nuit : la lune remplace le soleil. La forêt coûte 5 [[move]] au lieu de 3, le désert 3 [[move]] au lieu de 5. |
 | `night_source` | Source | Au début de chaque manche, les dés de la Source sont relancés. La Nuit, les dés <gold>or</gold> ne servent plus ; les dés <black>noirs</black>, si : un mana <black>noir</black> paie l'effet renforcé des sorts, avec un mana de la couleur du sort. |
 | `combat_ranged` | phase 1 | Phase des attaques à distance : seules les attaques à distance [[ranged_attack]] et de siège [[siege_attack]] comptent. Un ennemi vaincu maintenant ne vous attaque pas. Vous rencontrerez parfois des ennemis fortifiés [[fortified]] : seules les attaques de siège [[siege_attack]] seront alors possibles. Si l'ennemi est doublement fortifié, il ne peut pas être ciblé pendant cette phase.<br>Rien à faire ? Passez à la parade. |
@@ -214,7 +214,8 @@ où elles nomment l'influence, l'armure, la gloire ou un mana (textes dans la ma
 - **L1** — L'explication `heal` vient sans Blessure en main : elle explique la carte, pas une situation subie. L'explication `wound`
   de la spec #157 reste, à la première Blessure.
 - **L2** — La bulle ne compte jamais comme un obstacle : si elle recouvre sa cible au moment où une fenêtre change, la cible reste
-  surlignée et la bulle se replace à côté (défaut trouvé sur la maquette à `s2_16_card`).
+  surlignée et la bulle se replace à côté (défaut trouvé sur la maquette à `s2_16_card`). Elle ne masque pas non plus une fenêtre :
+  une cible cachée par une fenêtre le reste, même quand la bulle est posée dessus (issue #490).
 - **L3** — Pendant `map`, le joueur déplace et zoome la vue librement ; au changement d'étape, la vue ne bouge que si la cible est
   hors de l'écran.
 
