@@ -490,6 +490,8 @@ pub enum TutorialTarget {
     DummyTactic,
     /// Le deck et la défausse du joueur fantôme.
     DummyPiles,
+    /// La fenêtre du choix de la tactique, entière (issue #493).
+    Tactics,
     /// Les compétences de la fenêtre du niveau pair.
     LevelSkills,
     /// L'offre d'actions avancées de la même fenêtre.

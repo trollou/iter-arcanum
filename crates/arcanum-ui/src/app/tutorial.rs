@@ -627,4 +627,47 @@ mod tests {
         let distant = found_near(&vec![vec![window_layer()]; 3], pos2(300.0, 300.0));
         assert_eq!(ranks(&distant), [1]);
     }
+
+    /// Issue #493 : la fenêtre des tactiques est une seule cible, « Valider » compris, et la bulle
+    /// tient dessous.
+    #[test]
+    fn bubble_stands_below_the_tactic_window() {
+        let catalog =
+            Catalog::from_json_str(arcanum_i18n::Language("fr".into()), "{}").expect("catalogue");
+        let height = |take: Option<crate::PurchaseButton>| {
+            let window = crate::TacticWindow {
+                title: "Choisir une tactique".into(),
+                slots: vec![None; 6],
+                take,
+            };
+            let ctx = egui::Context::default();
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(SCREEN),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    begin(ui.ctx(), vec![TutorialTarget::Tactics]);
+                    super::super::windows::tactic_window(ui.ctx(), &window, &catalog);
+                });
+                output.textures_delta.clear();
+            }
+            let found: Vec<(usize, Rect)> = ctx
+                .data(|data| data.get_temp(found_id()))
+                .unwrap_or_default();
+            assert_eq!(ranks(&found), [0]);
+            let (rect, _) = place(SCREEN, BUBBLE, pointed(&found), &[found[0].1]);
+            assert!(rect.top() > found[0].1.bottom(), "{rect:?}");
+            found[0].1.height()
+        };
+        let take = crate::PurchaseButton {
+            label: "Valider".into(),
+            command: None,
+            tooltip: None,
+            card: None,
+            shortcut: None,
+            primary: false,
+        };
+        assert!(height(Some(take)) > height(None) + 10.0);
+    }
 }

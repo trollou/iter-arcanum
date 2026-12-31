@@ -255,13 +255,10 @@ fn each_situation_shows_its_explanation() {
 
     // MKUE p. 4, 2.b à 2.g ; p. 7, 3, note.
     let mut session = explained(second_round_at_night());
-    let targets = targets_of(&mut session, "new_round");
-    assert!(!targets.is_empty());
-    assert!(
-        targets
-            .iter()
-            .all(|target| matches!(target, Button(Command::SelectTactic(_)))),
-        "{targets:?}"
+    // Issue #493 : la fenêtre entière, pour que la bulle soit dessous.
+    assert_eq!(
+        targets_of(&mut session, "new_round"),
+        [TutorialTarget::Tactics]
     );
     assert_eq!(targets_of(&mut session, "night"), [Round]);
     assert_eq!(targets_of(&mut session, "night_source"), [Source]);
