@@ -247,7 +247,7 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
             ];
         }
         "dummy_round_end" => Some(TutorialTarget::DummyPiles),
-        // La fenêtre entière : la bulle va dessous (issue #493).
+        // Tout le contenu de la fenêtre : la bulle va dessous (issue #493).
         "new_round" => Some(TutorialTarget::Tactics),
         "night" => Some(TutorialTarget::Round),
         "night_source" => Some(TutorialTarget::Source),

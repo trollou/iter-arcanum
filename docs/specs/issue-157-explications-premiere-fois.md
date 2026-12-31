@@ -94,7 +94,7 @@ entrer.
 | Identifiant | Situation (vue) | Cible surlignée |
 |---|---|---|
 | `round_end` | `AnnounceEndOfRound` parmi les actions légales | le bouton « Annoncer la fin de la manche » |
-| `new_round` | `round` ≥ 2 et `tactic_choice` non vide | la fenêtre des tactiques, entière ; la bulle est dessous (issue #493) |
+| `new_round` | `round` ≥ 2 et `tactic_choice` non vide | la fenêtre des tactiques (les cartes et « Valider ») ; la bulle est dessous (issue #493) |
 | `night` | `time_of_day` = Nuit | la Source |
 | `wound` | une Blessure dans `hand` | la première Blessure de la main |
 | `rest` | une Blessure dans `hand` et `can_rest` (spec #221) | le bouton « Fin du tour » |

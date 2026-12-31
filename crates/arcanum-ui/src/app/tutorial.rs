@@ -607,6 +607,13 @@ mod tests {
         assert_eq!(found_under(&vec![vec![window_layer()]; 3]), []);
     }
 
+    /// Issue #490 : une infobulle, de passage sous le pointeur, ne cache pas la cible.
+    #[test]
+    fn tooltip_never_hides_a_target() {
+        let tooltip = LayerId::new(Order::Tooltip, Id::unique("tooltip"));
+        assert_eq!(ranks(&found_under(&vec![vec![tooltip]; 3])), [1]);
+    }
+
     /// Issue #490 : la bulle posée sur une fenêtre qui cache la cible ne la découvre pas ; sinon
     /// elle va et vient d'une image à l'autre.
     #[test]
@@ -628,7 +635,7 @@ mod tests {
         assert_eq!(ranks(&distant), [1]);
     }
 
-    /// Issue #493 : la fenêtre des tactiques est une seule cible, « Valider » compris, et la bulle
+    /// Issue #493 : la fenêtre des tactiques est une seule cible, des tactiques à « Valider », et la bulle
     /// tient dessous.
     #[test]
     fn bubble_stands_below_the_tactic_window() {
