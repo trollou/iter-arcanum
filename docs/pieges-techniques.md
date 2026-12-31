@@ -59,6 +59,9 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - **egui** : `ui.set_min_height(h)` réserve `h` **depuis le curseur** (sous le contenu déjà posé), pas depuis le haut du
   `Ui`. Pour allonger un cadre jusqu'à une hauteur : `ui.expand_to_include_y(ui.min_rect().top() + h)`
   (`window_cards.rs`).
+- **egui** : l'infobulle d'un widget **grisé** (`on_disabled_hover_text`) s'ouvre d'après son seul rectangle, même s'il est
+  couvert par un autre widget de la même couche. Dans une carte posée en rangée, passer par `disabled_tooltip`
+  (`widgets.rs`, issue #494).
 - **jiff 1.0** : la doc en ligne parle souvent de 0.2. En 1.0, `Zoned` devient `ZonedDateTime` et
   `civil::DateTime::to_zoned` devient `to_zoned_datetime`. Formats : `%Y-%m-%dT%H:%M:%S%:z` (sauvegardes), `%.3f` pour les
   millisecondes (logs).
