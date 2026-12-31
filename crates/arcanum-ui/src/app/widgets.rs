@@ -310,6 +310,26 @@ pub(super) fn toggle_button(ui: &mut egui::Ui, toggle: &DiscardToggle) -> Option
         .then_some(toggle.command)
 }
 
+/// L'étiquette du contenu d'une carte posée qui n'est pas sous le pointeur.
+const COVERED_CARD: &str = "covered_card";
+
+/// Le contenu d'une carte posée en rangée ; `covered` : le pointeur n'est pas sur elle, ou il est
+/// sur une carte qui la couvre.
+pub(super) fn card_content(builder: egui::UiBuilder, covered: bool) -> egui::UiBuilder {
+    let _ = (covered, COVERED_CARD);
+    builder
+}
+
+/// L'infobulle d'un widget grisé. egui l'ouvre d'après son seul rectangle, même sous une autre
+/// carte de la même couche : une carte couverte n'en montre pas (spec 073, L2).
+pub(super) fn disabled_tooltip(
+    _ui: &egui::Ui,
+    response: egui::Response,
+    text: impl Into<egui::WidgetText>,
+) -> egui::Response {
+    response.on_disabled_hover_text(text)
+}
+
 /// Un bouton de l'écran, sa touche en infobulle (« Raccourci : Entrée », spec 071).
 pub(super) fn shortcut_button(
     ui: &mut egui::Ui,
@@ -337,5 +357,59 @@ pub(super) fn enabled_shortcut_button(
             .on_hover_text(text.clone())
             .on_disabled_hover_text(text),
         None => response,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use eframe::egui::{Rect, UiBuilder, pos2, vec2};
+
+    /// L'infobulle montrée quand le pointeur est sur le bouton grisé de deux cartes, la seconde
+    /// posée sur la première.
+    fn tooltip_over(covered: [bool; 2]) -> Vec<String> {
+        let ctx = egui::Context::default();
+        let card = Rect::from_min_size(pos2(10.0, 10.0), vec2(200.0, 100.0));
+        let mut texts = Vec::new();
+        // Le pointeur doit être resté immobile le temps du délai des infobulles.
+        for image in 0..4 {
+            let moved = (image == 0).then_some(egui::Event::PointerMoved(pos2(20.0, 20.0)));
+            let input = egui::RawInput {
+                time: Some(f64::from(image)),
+                events: moved.into_iter().collect(),
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(input, |ui| {
+                for (index, covered) in covered.into_iter().enumerate() {
+                    let builder = UiBuilder::new().id_salt(index).max_rect(card);
+                    let mut content = ui.new_child(card_content(builder, covered));
+                    let button = content.add_enabled(false, egui::Button::new("Bouton"));
+                    disabled_tooltip(&content, button, format!("infobulle {index}"));
+                }
+            });
+            out.textures_delta.clear();
+            texts = out
+                .shapes
+                .iter()
+                .filter_map(|clipped| match &clipped.shape {
+                    egui::epaint::Shape::Text(text) => Some(text.galley.text().to_owned()),
+                    _ => None,
+                })
+                .filter(|text| text.starts_with("infobulle"))
+                .collect();
+        }
+        texts
+    }
+
+    // Spec 073, L2 : le bouton grisé de la carte couverte ne prend pas la place de celui du dessus.
+    #[test]
+    fn disabled_button_of_covered_card_has_no_tooltip() {
+        assert_eq!(tooltip_over([true, false]), ["infobulle 1"]);
+    }
+
+    // La carte sous le pointeur garde les siennes, quel que soit l'ordre de dessin.
+    #[test]
+    fn disabled_button_of_card_under_pointer_keeps_its_tooltip() {
+        assert_eq!(tooltip_over([false, true]), ["infobulle 0"]);
     }
 }
