@@ -65,7 +65,10 @@ sans que le code soit en cause. L'image a donc changé au gré des annulations m
 | `macos-15` (issue #139) | 2 au 12 décembre 2026 | 17 sur 168 (10 %) |
 | `macos-15` | 22 au 31 décembre 2026 | 47 sur 120 (39 %) |
 
-D'où le retour à `macos-latest` le 2026-12-31. Avant de changer encore, refaire ce compte : un job annulé faute de
+Relevé du 2026-12-31 au matin : `macos-15`, 3 demandes annulées sur 7 ; `macos-latest`, 1 sur 10 ; Intel, 0 sur 13.
+D'où le retour à `macos-latest` ce jour-là. Les machines Intel (`macos-26-intel`) répondent mieux, mais ne conviennent
+pas : vérification en 29 min au lieu de 10, empaquetage en échec (`empaqueter.sh` lance un outil compilé pour Apple
+Silicon) et GitHub ne garantit l'architecture Intel que jusqu'à l'automne 2027. Avant de changer encore, refaire ce compte : un job annulé faute de
 machine a `runner_id` à 0 et a attendu 15 min. L'image se change dans `ci.yml`, `release.yml` et `capture-macos.yml`.
 
 ## Capture macOS
