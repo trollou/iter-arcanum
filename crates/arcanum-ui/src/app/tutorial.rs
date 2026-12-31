@@ -46,16 +46,29 @@ fn bubble_layer() -> LayerId {
     LayerId::new(Order::Tooltip, Id::unique("tutorial_bubble"))
 }
 
+/// La couche du dessus en `pos`, sans compter la bulle : elle se déplacera, et ne doit ni cacher sa
+/// cible ni masquer la fenêtre qui la cache (issue #490 ; `layer_id_at` rendrait la bulle).
+/// Les infobulles, du même ordre qu'elle, ne comptent pas non plus.
+fn layer_under_bubble(ctx: &egui::Context, pos: Pos2) -> Option<LayerId> {
+    ctx.memory(|memory| {
+        memory
+            .layer_ids()
+            .filter(|layer| {
+                layer.order < bubble_layer().order
+                    && memory.areas().is_visible(layer)
+                    && memory
+                        .area_rect(layer.id)
+                        .is_some_and(|area| area.contains(pos))
+            })
+            .last()
+    })
+}
+
 /// Relève `rect` si l'étape vise `target`.
 pub(super) fn mark(ui: &egui::Ui, target: TutorialTarget, rect: Rect) {
     let ctx = ui.ctx();
     // Une cible recouverte par une autre couche (fenêtre ouverte) ne se surligne pas : le clic irait à la fenêtre.
-    // La bulle, elle, se déplacera : la compter la figerait sur sa cible.
-    let bubble = bubble_layer();
-    if ctx
-        .layer_id_at(rect.center())
-        .is_some_and(|layer| layer != ui.layer_id() && layer != bubble)
-    {
+    if layer_under_bubble(ctx, rect.center()).is_some_and(|layer| layer != ui.layer_id()) {
         return;
     }
     ctx.data_mut(|data| {

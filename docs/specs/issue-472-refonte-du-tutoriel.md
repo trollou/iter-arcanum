@@ -214,7 +214,8 @@ où elles nomment l'influence, l'armure, la gloire ou un mana (textes dans la ma
 - **L1** — L'explication `heal` vient sans Blessure en main : elle explique la carte, pas une situation subie. L'explication `wound`
   de la spec #157 reste, à la première Blessure.
 - **L2** — La bulle ne compte jamais comme un obstacle : si elle recouvre sa cible au moment où une fenêtre change, la cible reste
-  surlignée et la bulle se replace à côté (défaut trouvé sur la maquette à `s2_16_card`).
+  surlignée et la bulle se replace à côté (défaut trouvé sur la maquette à `s2_16_card`). Elle ne masque pas non plus une fenêtre :
+  une cible cachée par une fenêtre le reste, même quand la bulle est posée dessus (issue #490).
 - **L3** — Pendant `map`, le joueur déplace et zoome la vue librement ; au changement d'étape, la vue ne bouge que si la cible est
   hors de l'écran.
 
