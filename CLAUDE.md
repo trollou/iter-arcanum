@@ -143,4 +143,6 @@ neuf ou un fil cloud, lancer soi-même `cargo fmt --all` avant un commit et `scr
 
 ## Périmètre
 
-Solo d'abord. Les joueurs automatiques passent par le trait `Player`, chacun avec sa spec. Pas de jeu en réseau.
+Le **jeu de base** de Mage Knight, sans les extensions : ses héros, cartes, tuiles, ennemis, scénarios et variantes. De 1 à
+4 joueurs, humains ou ordinateurs, sur un même écran ; pas de jeu en réseau. Le livret MKUE et les cartes couvrent aussi les
+extensions : ce qui vient d'elles est hors périmètre.
