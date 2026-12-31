@@ -193,13 +193,16 @@ pub enum ValuePiece {
     Colored {
         text: String,
         color: ManaColor,
+        /// Le mot nomme un cristal (`<white_crystal>`), pas un mana quelconque (spec #473).
+        crystal: bool,
     },
 }
 
 /// Les noms des repères d'icône `[[nom]]` d'un libellé, et leur icône : capacités des ennemis
 /// (spec #27, Q3 et Q4), puis points des textes de cartes, nommés comme leurs clés `effect.*`
 /// (spec #68, Q2).
-pub const ICON_MARKERS: [(&str, Icon); 29] = [
+pub const ICON_MARKERS: [(&str, Icon); 30] = [
+    ("sideways", Icon::Sideways),
     ("fortified", Icon::Ability(EnemyAbility::Fortified)),
     ("swift", Icon::Ability(EnemyAbility::Swift)),
     ("brutal", Icon::Ability(EnemyAbility::Brutal)),
@@ -286,8 +289,15 @@ pub const COLOR_TAGS: [(&str, ManaColor); 6] = [
 /// rien), ou un mot de couleur.
 enum Marked<'a> {
     Text(&'a str),
-    Icon { icon: Icon, before_word: bool },
-    Colored { text: &'a str, color: ManaColor },
+    Icon {
+        icon: Icon,
+        before_word: bool,
+    },
+    Colored {
+        text: &'a str,
+        color: ManaColor,
+        crystal: bool,
+    },
 }
 
 /// Un repère connu au début de `text` : `[[nom]]` ou `<nom>mot</nom>`, et ce qui reste après.
@@ -304,13 +314,17 @@ fn leading_mark(text: &str) -> Option<(Marked<'_>, &str)> {
     let after = text.strip_prefix('<')?;
     let end = after.find('>')?;
     let (name, inner) = (&after[..end], &after[end + 1..]);
-    let &(_, color) = COLOR_TAGS.iter().find(|(tag, _)| *tag == name)?;
+    let tag = name.strip_suffix("_crystal");
+    let &(_, color) = COLOR_TAGS
+        .iter()
+        .find(|(known, _)| *known == tag.unwrap_or(name))?;
     let close = format!("</{name}>");
     let stop = inner.find(&close)?;
     Some((
         Marked::Colored {
             text: &inner[..stop],
             color,
+            crystal: tag.is_some(),
         },
         &inner[stop + close.len()..],
     ))
@@ -351,9 +365,14 @@ pub fn icon_pieces(text: &str, catalog: &Catalog) -> Vec<ValuePiece> {
         .map(|piece| match piece {
             Marked::Text(text) => ValuePiece::Text(text.to_string()),
             Marked::Icon { icon, .. } => ValuePiece::Icon(enemy_icon_value(icon, "", catalog)),
-            Marked::Colored { text, color } => ValuePiece::Colored {
+            Marked::Colored {
+                text,
+                color,
+                crystal,
+            } => ValuePiece::Colored {
                 text: text.to_string(),
                 color,
+                crystal,
             },
         })
         .collect()
@@ -374,7 +393,7 @@ pub fn colored_text(text: &str, catalog: &Catalog) -> Vec<(String, Option<ManaCo
                 push(text, None);
                 after_name = false;
             }
-            Marked::Colored { text, color } => {
+            Marked::Colored { text, color, .. } => {
                 push(text, Some(color));
                 after_name = false;
             }

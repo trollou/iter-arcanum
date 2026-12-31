@@ -1,6 +1,7 @@
 # #157 — Explication à la première occurrence
 
 - Statut : validée (Mathieu, 2026-12-04)
+- Modifiée par la spec [#472](issue-472-refonte-du-tutoriel.md) : `dummy_round_end` et `night_source`, textes et cibles revus
 - Issue : #157 (Epic #97 Tutoriel et aide aux règles en jeu, milestone v0.3.0)
 - Dépend de : spec #156 (tutoriel guidé : bulle, voile, surlignage, filtre des actions, sauvegarde de l'étape)
 - Livret : MKUE p. 4 à 11 (règles expliquées, voir Règles), p. 18 (*First Reconnaissance*, fin du scénario) ; cartes de site

@@ -56,4 +56,6 @@ The game depends on Rust crates (egui, eframe, serde, ron, image and others)
 under permissive licenses compatible with the GPL v3; deny.toml lists the
 accepted licenses and `cargo deny check licenses` verifies them. The fonts
 embedded by egui are under their own licenses (Ubuntu Font License, SIL Open
-Font License, MIT, Apache 2.0).
+Font License, MIT, Apache 2.0). The bold font of the tutorial bubbles,
+crates/arcanum-ui/fonts/Ubuntu-Bold.ttf, is under the Ubuntu Font License 1.0
+(crates/arcanum-ui/fonts/UFL.txt).

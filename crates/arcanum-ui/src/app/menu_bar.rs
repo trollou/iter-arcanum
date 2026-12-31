@@ -33,7 +33,7 @@ impl IterArcanumApp {
     ) -> Option<Command> {
         let mut clicked = None;
         egui::MenuBar::new().ui(ui, |ui| {
-            ui.menu_button(&bar.title, |ui| {
+            let menu = ui.menu_button(&bar.title, |ui| {
                 for item in &bar.items {
                     match item {
                         MenuItem::Separator => {
@@ -60,6 +60,7 @@ impl IterArcanumApp {
                     }
                 }
             });
+            super::tutorial::mark(ui, crate::TutorialTarget::Menu, menu.response.rect);
             ui.separator();
             // L7 : à droite d'abord le message, puis le reste de gauche à droite ; le nom du
             // scénario se tronque en dernier recours ; la place réservée compte la Source (spec #10,
@@ -83,7 +84,9 @@ impl IterArcanumApp {
                 let width = (ui.available_width() - right).max(40.0);
                 ui.scope(|ui| {
                     ui.set_max_width(width);
-                    ui.add(egui::Label::new(egui::RichText::new(scenario).strong()).truncate());
+                    let label =
+                        ui.add(egui::Label::new(egui::RichText::new(scenario).strong()).truncate());
+                    super::tutorial::mark(ui, crate::TutorialTarget::Scenario, label.rect);
                 });
                 ui.separator();
             }
@@ -92,17 +95,30 @@ impl IterArcanumApp {
                 ui.label(cities);
                 ui.separator();
             }
+            let start = ui.cursor().min;
             self.clock_icon(ui, &bar.clock);
-            ui.label(&bar.round);
+            let round = ui.label(&bar.round).rect;
+            super::tutorial::mark(
+                ui,
+                crate::TutorialTarget::Round,
+                egui::Rect::from_min_max(start, round.max),
+            );
             // Spec #159 : où en est le tour, entre la manche et les pioches de tuiles.
             if let Some(progress) = &bar.turn_progress {
                 ui.separator();
                 turn_progress(ui, progress);
             }
             ui.separator();
+            let start = ui.cursor().min;
             for deck in &bar.tile_decks {
                 self.icon_value(ui, deck, false);
             }
+            let end = egui::pos2(ui.cursor().min.x - 6.0, start.y + 20.0);
+            super::tutorial::mark(
+                ui,
+                crate::TutorialTarget::Tiles,
+                egui::Rect::from_min_max(start, end),
+            );
             // Spec #10, C6 : la Source après les pioches de tuiles (Q1, retour de Mathieu).
             if let Some(source) = source {
                 ui.separator();

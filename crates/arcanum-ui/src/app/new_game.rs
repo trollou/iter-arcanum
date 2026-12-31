@@ -221,7 +221,7 @@ impl IterArcanumApp {
         if screen.step == NewGameStep::Hero
             && let Some(locked) = &screen.hero_locked
         {
-            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+            locked_note(ui, locked);
         }
     }
 
@@ -255,7 +255,7 @@ impl IterArcanumApp {
             }
         });
         if let Some(locked) = &players.locked {
-            ui.add(egui::Label::new(RichText::new(locked).size(14.0).color(MUTED)).wrap());
+            locked_note(ui, locked);
         }
         ui.add_space(16.0);
         for row in &players.rows {
@@ -594,6 +594,15 @@ fn header(ui: &mut egui::Ui, screen: &NewGameScreen, clicked: &mut Option<Comman
     });
 }
 
+/// Spec #472 : ce que le tutoriel impose, en orange pour être vu.
+fn locked_note(ui: &mut egui::Ui, text: &str) {
+    let text = RichText::new(text)
+        .size(18.0)
+        .strong()
+        .color(Color32::from_rgb(0xF0, 0x9A, 0x30));
+    ui.add(egui::Label::new(text).wrap());
+}
+
 /// L'étape Options à gauche (spec 061, C41) : la case du fantôme, puis la liste déroulante de son
 /// héros, grisée sans fantôme ; ou « Pas d'option pour ce scénario. ».
 fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Command>) {
@@ -627,7 +636,7 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     }
     // Spec #156, C4 : « Imposé par le tutoriel. »
     if let Some(locked) = &dummy.locked {
-        ui.label(RichText::new(locked).size(14.0).color(MUTED));
+        locked_note(ui, locked);
     }
     ui.add_space(12.0);
     ui.add_enabled_ui(dummy.hero_enabled, |ui| {
