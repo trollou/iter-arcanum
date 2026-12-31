@@ -476,7 +476,7 @@ pub struct DummyOption {
     pub required: Option<String>,
     pub checked: bool,
     pub command: Command,
-    /// Fiche de droite : ce qu'il fait, et le conseil pour une toute première partie.
+    /// Fiche de droite : ce qu'il fait, avec ou sans lui.
     pub help: String,
     /// « Héros du joueur fantôme ».
     pub hero_label: String,

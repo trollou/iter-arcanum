@@ -1580,7 +1580,7 @@
     "step_options": "Options",
     "options": {
       "dummy": "Joueur fantôme",
-      "dummy_help": "Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme : conseillé pour une toute première partie.",
+      "dummy_help": "Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme.",
       "none": "Pas d'option pour ce scénario.",
       "dummy_hero": "Héros du joueur fantôme",
       "dummy_hero_random": "Au hasard",

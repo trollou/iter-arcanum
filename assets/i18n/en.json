@@ -1580,7 +1580,7 @@
     "step_options": "Options",
     "options": {
       "dummy": "Dummy player",
-      "dummy_help": "It sets the pace of the Round. Without it, you play at your own pace: recommended for a very first game.",
+      "dummy_help": "It sets the pace of the Round. Without it, you play at your own pace.",
       "none": "No option for this scenario.",
       "dummy_hero": "Dummy player's Hero",
       "dummy_hero_random": "Random",

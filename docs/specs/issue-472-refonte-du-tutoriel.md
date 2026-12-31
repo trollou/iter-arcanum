@@ -239,6 +239,8 @@ Aucun champ de vue nouveau. Lus dans `PlayerView` : `dummy` (tactique, deck, dé
 ## Libellés (i18n)
 
 - `tutorial.step.*` et `tutorial.explain.*` : tableaux ci-dessus pour le français, maquette pour l'anglais.
+- `new_game.options.dummy_help` : le conseil de jouer sans le fantôme « pour une toute première partie » est retiré, puisque le tutoriel
+  l'impose (Mathieu, 2026-12-31).
 - `tutorial.finish` : « Compris » / « Got it » (avant : « Terminer le tutoriel » / « End the tutorial »).
 - Dans les bulles, une valeur et son icône (« 2 [[move]] »), et les guillemets avec leur texte (« Offres… »), ne se coupent pas en
   fin de ligne : espaces insécables. Un signe double (« : ») ne passe pas non plus seul à la ligne (vérification à l'œil, bulle 15).
