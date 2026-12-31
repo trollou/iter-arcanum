@@ -6,13 +6,17 @@ sert aux fils qui touchent `.github/` ou qui s'étonnent d'un check.
 
 ## Ce que lance la CI
 
-La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux et Windows, et une fois par semaine sous macOS (`macos-latest`, Apple Silicon ; spec #7 ; choix de l'image : « Machines macOS » plus bas). Sur un dépôt public,
+La CI (`.github/workflows/ci.yml`) lance `fmt`, `clippy` et `test` sous Linux, sous Windows à chaque fusion sur `main`, et une fois par semaine sous macOS (`macos-latest`, Apple Silicon ; spec #7 ; choix de l'image : « Machines macOS » plus bas). Sur un dépôt public,
 les minutes GitHub Actions sont illimitées, Windows et macOS compris (spec 082, Q6) : plus de passage de nuit, qui
 économisait le quota du dépôt privé (issues privées 48 et 305). Le filtre de chemins, retiré avec, est revenu pour la
 doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 
-- **Sur une pull request prête**, Linux et Windows, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
+- **Sur une pull request prête**, Linux seul, sauf si elle ne touche que de la doc. Le job Linux installe d'abord `libasound2-dev` et `pkg-config`, sans
   lesquels le son (cpal, ALSA) ne compile pas (spec 081) ; `scripts/verifier.sh` fait de même dans un fil.
+- **Pas de Windows sur les PR** (Mathieu, 2026-12-31) : il prend 13 min contre 7 sous Linux, surtout pour assembler
+  les quelque 200 exécutables de tests, et du 24 novembre au 31 décembre il n'a échoué seul que 5 fois sur environ 500, jamais pour
+  un bug du jeu. Une erreur propre à Windows se voit un quart d'heure après la fusion : le fil qui a fusionné la corrige.
+  Une PR qui touche du code propre à Windows se vérifie à la main avant la fusion, comme pour macOS ci-dessous.
 - **Pas de macOS sur les PR ni à chaque fusion** (Mathieu, 2026-12-27) : GitHub manque de runners macOS, et un job resté 15 min sans runner est annulé, ce qui met
   l'exécution en échec et envoie un email sans que le code soit en cause. Une PR qui touche du code propre à macOS
   (`#[cfg(target_os = "macos")]`, dossiers, langue du système, touches) ou une dépendance de l'affichage ou du son se
@@ -30,7 +34,7 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
 - **Un brouillon ne lance rien** : la CI part quand la PR passe « prête » (`ready_for_review`), puis à
   chaque push tant qu'elle reste prête (l'exécution précédente est annulée). Les fils ouvrent leur PR en
   brouillon et la passent prête à la toute fin, une fois le dernier fil de la spec fini.
-- **Sur `main`, à chaque fusion**, Linux et Windows ; c'est aussi ce passage qui enregistre leur cache.
+- **Sur `main`, à chaque fusion**, Linux et Windows ; regarder que Windows est vert. C'est aussi ce passage qui enregistre leur cache.
 - **Sur `main`, chaque lundi** (4 h 17 UTC), macOS seul. C'est là que se voit une erreur propre à macOS, au pire une
   semaine après la fusion : si ce job est rouge, regarder s'il a tourné (étape en échec, à corriger) ou s'il a été annulé
   faute de runner (« The job was not acquired by Runner » : rien à corriger, le relancer).
