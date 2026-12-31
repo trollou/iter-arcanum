@@ -16,7 +16,7 @@ branche.
 - **Par défaut, un sous-agent** (outil Agent) lancé par le fil qui a écrit le code (Mathieu, 2026-12-26 : un second fil
   encombre l'affichage de l'application).
 - **Grosse spec : un fil neuf**, indépendant, que Mathieu lit et à qui il peut répondre. Est grosse la spec codée en
-  plusieurs fils (`CLAUDE.md`, une grosse spec : plan de plus de 8 étapes, ou moteur et écran à la fois). Le fil de code ne
+  plusieurs fils (`docs/methode.md`, grosse spec : plan de plus de 8 étapes, ou moteur et écran à la fois). Le fil de code ne
   lance alors pas de sous-agent : il annonce la PR prête à relire.
 
 ### Lancer le sous-agent

@@ -6,6 +6,26 @@ ou un élément d'écran. Les principes sont dans `CLAUDE.md` et les ADR (`docs/
 **À tenir à jour** : toute PR qui ajoute un module, un type clé ou change une recette met cette fiche à jour dans la même PR.
 Dernière mise à jour : spec #201, simulateur scellé et joueur heuristique (`arcanum_core::simulator`, `arcanum_players::heuristic`).
 
+## Dépôt
+
+Les identifiants portent le nom du jeu depuis la spec 082 : crates `arcanum-*`, exécutable et dossiers de données
+`iter-arcanum`, variables d'environnement `ARCANUM_*`.
+
+```
+iter-arcanum/
+├── crates/             # le workspace Cargo (section suivante)
+├── assets/i18n/        # un JSON par langue : fr.json (référence), en.json…
+├── assets/images/      # visuels : SVG et illustrations générées (ADR 0009)
+├── assets/sounds/      # musiques, ambiances, effets en Ogg Vorbis ; licence de chaque fichier dans LICENSES.md
+├── scripts/            # outils de développement (verifier.sh, vérification manuelle sous Xvfb, empaquetage)
+├── packaging/          # modèles d'empaquetage des releases (Info.plist du paquet macOS)
+├── site/               # page web publiée sur GitHub Pages par pages.yml (HTML à la main, blog ; spec #112)
+├── docs/               # méthode, specs (issue-<N>-<sujet>.md, PLAN.md archivé), décisions (ADR), glossaire
+│   └── reference/      # sources des règles, index par notion, bac à sable (généré), tuiles, decks, variantes maison
+├── .claude/rules/      # règles propres à chaque crate, chargées à la demande
+└── .claude/skills/     # procédures chargées à la demande : relecture (relire une PR avant sa fusion)
+```
+
 ## Crates
 
 ```
@@ -35,7 +55,7 @@ Règles propres à chaque crate : `.claude/rules/`.
 
 Tous les types publics sont réexportés par `lib.rs` : `use arcanum_core::{…}` suffit, les modules sont privés.
 
-Son `build.rs` ne touche pas aux règles : dans un fil cloud, il active le hook git `pre-push` (issue #455, CLAUDE.md, Hooks).
+Son `build.rs` ne touche pas aux règles : dans un fil cloud, il active le hook git `pre-push` (issue #455, `docs/methode.md`, Hooks).
 
 ### Le cycle d'une décision (ADR 0001 et 0002)
 
