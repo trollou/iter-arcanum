@@ -65,7 +65,8 @@ Tests dans `crates/arcanum-ui/tests/icones.rs`, sauf mention.
 Jeu d'icônes :
 
 - **C1** — Chaque `Icon` a son fichier SVG dans `assets/images/ui/`, qui commence par `<svg`, et sa clé de nom en français
-  (`every_icon_image_exists`, `every_icon_has_a_name`), comme `every_board_image_exists` (spec 011).
+  (`every_icon_image_exists`, `every_icon_has_a_name`), comme `every_board_image_exists` (spec 011). Les jetons et
+  les dés ont aussi leur image depuis la spec [#473](issue-473-jetons-ronds.md) (C1).
 - **C2** — L'icône d'une attaque suit sa sorte et son élément : Attaque de feu → épée de feu, Attaque à distance de glace →
   arc de glace, Attaque de siège de feu glacé → catapulte de feu glacé ; une Parade de feu → rondache de feu
   (`attack_icon_follows_kind_and_element`, `block_icon_follows_element`).
@@ -82,7 +83,8 @@ Panneau latéral :
   infobulle inchangée (« Cristaux bleus : 2 sur 3 ») : la donnée ne change pas (`CrystalGroup`, spec 021), seul le dessin
   (vérification à l'œil).
 - **C7** — Les jetons de mana de la zone de jeu se dessinent avec le cristal de leur couleur (or et noir compris), infobulle
-  inchangée (`TokenView`, spec 025 ; vérification à l'œil).
+  inchangée (`TokenView`, spec 025 ; vérification à l'œil). Remplacé par la spec [#473](issue-473-jetons-ronds.md) : un jeton rond
+  (`token_image`).
 
 Écran de combat :
 

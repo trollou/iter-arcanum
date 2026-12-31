@@ -2,19 +2,19 @@
 //! entière au survol, et son vol depuis la main.
 
 use eframe::egui::{
-    self, Color32, Pos2, Rect, Sense, Shape, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
+    self, Color32, Pos2, Rect, Sense, Stroke, StrokeKind, TextureId, Vec2, pos2, vec2,
 };
 
-use super::widgets::{card_color, mana_color, rich_text};
+use super::icons::paint_mana;
+use super::widgets::{card_color, rich_text};
 use super::window_cards::lone_card;
 use super::{IterArcanumApp, Thumbnails};
-use crate::{CardFlight, GameScreen, Icon, PaidMana, PlayedLine, card_flight, flight_progress};
+use crate::{CardFlight, GameScreen, Icon, MANA_MARK, PlayedLine, card_flight, flight_progress};
 
 /// La miniature, recadrée au centre comme la bande des cartes (spec #9).
 const THUMBNAIL: Vec2 = vec2(64.0, 42.0);
 /// Le second liseré d'une carte renforcée.
 const STRONG_RING: Color32 = Color32::from_rgb(0xE8, 0xC0, 0x4A);
-const PIP_STROKE: Color32 = Color32::from_rgb(0x15, 0x15, 0x18);
 /// L'icône « jouée de côté », au centre de la miniature (Q1).
 const SIDEWAYS_ICON: f32 = 22.0;
 
@@ -127,8 +127,7 @@ impl IterArcanumApp {
                 }
                 ui.vertical(|ui| {
                     ui.add_space(4.0);
-                    let text = rich_text(ui.style(), &line.text, &self.catalog);
-                    ui.add(egui::Label::new(text).wrap());
+                    line_text(ui, line, &self.catalog);
                 });
             })
             .response;
@@ -141,6 +140,27 @@ impl IterArcanumApp {
         hover.on_hover_ui(|ui| lone_card(ui, &line.card_view, thumbnails, catalog));
         art
     }
+}
+
+/// Le texte de la ligne ; à la place du repère `MANA_MARK`, l'icône du mana posé (spec #473).
+fn line_text(ui: &mut egui::Ui, line: &PlayedLine, catalog: &arcanum_i18n::Catalog) {
+    let Some((before, after)) = line.text.split_once(MANA_MARK) else {
+        let text = rich_text(ui.style(), &line.text, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        return;
+    };
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 0.0;
+        let text = rich_text(ui.style(), before, catalog);
+        ui.add(egui::Label::new(text).wrap());
+        let size = ui.text_style_height(&egui::TextStyle::Body);
+        for &(kind, color) in &line.mana {
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(size), Sense::hover());
+            paint_mana(ui.painter(), rect, kind, color, 255);
+        }
+        let text = rich_text(ui.style(), after, catalog);
+        ui.add(egui::Label::new(text).wrap());
+    });
 }
 
 /// La miniature : l'illustration, le liseré de la couleur de la carte, le liseré doré du
@@ -198,38 +218,9 @@ fn paint_thumbnail(
     for (index, &(kind, color)) in line.mana.iter().rev().enumerate() {
         let offset = index as f32 * (size + 2.0);
         let center = rect.right_bottom() - vec2(size * 0.5 + 3.0 + offset, size * 0.5 + 3.0);
-        paint_mana(painter, center, size, kind, color);
-    }
-}
-
-/// Une pastille : carré pour un dé, cristal pour un cristal comme pour un jeton (Q3).
-fn paint_mana(
-    painter: &egui::Painter,
-    center: Pos2,
-    size: f32,
-    kind: PaidMana,
-    color: arcanum_core::ManaColor,
-) {
-    let fill = mana_color(color);
-    let stroke = Stroke::new(1.5, PIP_STROKE);
-    match kind {
-        PaidMana::Die => {
-            let die = Rect::from_center_size(center, Vec2::splat(size));
-            painter.rect(die, 3.0, fill, stroke, StrokeKind::Middle);
-            painter.circle_filled(center, size * 0.12, PIP_STROKE);
-        }
-        PaidMana::Crystal | PaidMana::Token => {
-            let (h, w) = (size * 0.6, size * 0.4);
-            painter.add(Shape::convex_polygon(
-                vec![
-                    center + vec2(0.0, -h),
-                    center + vec2(w, 0.0),
-                    center + vec2(0.0, h),
-                    center + vec2(-w, 0.0),
-                ],
-                fill,
-                stroke,
-            ));
-        }
+        // Un fond sombre détache l'image de l'illustration (spec #473, D1).
+        painter.circle_filled(center, size * 0.66, Color32::from_black_alpha(170));
+        let place = Rect::from_center_size(center, Vec2::splat(size * 1.25));
+        paint_mana(painter, place, kind, color, 255);
     }
 }

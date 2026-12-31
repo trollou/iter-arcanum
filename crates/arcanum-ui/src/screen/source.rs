@@ -49,7 +49,6 @@ pub(super) fn source_line(
         dice: usable.into_iter().map(die).collect(),
         depleted_title: (!depleted.is_empty()).then(|| catalog.text("source.depleted")),
         depleted: depleted.into_iter().map(die).collect(),
-        taken_title: (!taken.is_empty()).then(|| catalog.text("source.taken")),
         taken: taken
             .into_iter()
             .map(|(index, color)| {

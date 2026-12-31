@@ -170,6 +170,30 @@ fn unit_face_writes_only_what_icons_cannot_say() {
     let _ = RecruitSite::Village;
 }
 
+// Spec #473, C4 — MKUE p. 5, « Gain » : le cristal des Illusionnistes se garde, le jeton des
+// Herboristes se perd à la fin du tour.
+#[test]
+fn unit_face_tells_tokens_from_crystals() {
+    let gain = |unit| match face(unit).rows[2].chips[..] {
+        [UnitChip::Effect { ref face, .. }] => face.clone(),
+        ref chips => panic!("{chips:?}"),
+    };
+    assert!(matches!(
+        gain(Unit::Illusionists),
+        EffectFace::Crystal {
+            color: BasicColor::White,
+            ..
+        }
+    ));
+    assert!(matches!(
+        gain(Unit::Herbalists),
+        EffectFace::Token {
+            color: BasicColor::Green,
+            ..
+        }
+    ));
+}
+
 fn picker(screen: &GameScreen) -> &TokenPicker {
     screen.units.units[0].tokens.as_ref().expect("les jetons")
 }

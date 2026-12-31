@@ -8,9 +8,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ClientSession, Command, EffectButton, GameScreen, GameSession, ManaChoice, NewGameSheet,
-    NewGameStep, OfferCardView, OptionsSheet, ScreenMode, ScreenPhase, SkillLine, form_config,
-    form_of, game_screen, repository_assets_dir,
+    ClientSession, Command, EffectButton, EffectFace, GameScreen, GameSession, ManaChoice,
+    NewGameSheet, NewGameStep, OfferCardView, OptionsSheet, ScreenMode, ScreenPhase, SkillLine,
+    form_config, form_of, game_screen, repository_assets_dir,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
@@ -535,6 +535,16 @@ fn end_turn_explains_the_frozen_crystal() {
     };
     let line = skill_line(&shown, Skill::SourceFreeze);
     assert_eq!(line.state, None);
+    // Spec #473, C3 : un cristal, pas un jeton.
+    let crystals: Vec<Option<BasicColor>> = line
+        .options
+        .iter()
+        .map(|button| match button.face {
+            EffectFace::Crystal { color, .. } => Some(color),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(crystals, [Some(BasicColor::Blue), Some(BasicColor::Green)]);
     assert_eq!(
         faces(&line),
         [
