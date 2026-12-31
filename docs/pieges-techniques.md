@@ -7,7 +7,7 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 
 - **Hooks de `.claude/settings.json`** : un fil cloud d'un projet claude.ai n'en lance aucun, même avec un seul dépôt
   (doc Claude Code, « What threads pick up from your repositories »). La vérification avant push passe donc par le hook
-  git `.githooks/pre-push` (CLAUDE.md, Hooks).
+  git `.githooks/pre-push` (`docs/methode.md`, Hooks).
 - **Branches et tags** : le proxy git n'autorise que la branche du fil. `git push origin --delete <branche>` et le push
   d'un tag sont refusés (HTTP 403) : Mathieu pose les tags (`docs/release.md`) ; GitHub supprime les branches à la
   fusion (`docs/ci.md`). Le push forcé est refusé lui aussi : pour remettre une branche à jour, fusionner `main` plutôt
@@ -32,7 +32,7 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - **Compilation Windows depuis le cloud** : `apt install mingw-w64`, cible `x86_64-pc-windows-gnu`.
 - **OCR d'un PDF image** : `apt-get install tesseract-ocr`, pages à 300 dpi (`pdftoppm -r 300`), tesseract **une page à
   la fois avec `OMP_THREAD_LIMIT=1`** (~5 s par page) : vingt instances en parallèle se bloquent.
-- **Wiki fandom** (texte d'une carte, `CLAUDE.md`) : les pages HTML de
+- **Wiki fandom** (texte d'une carte, `docs/reference/sources-des-regles.md`) : les pages HTML de
   `unofficialmageknighttheboardgame.fandom.com` renvoient 403 (défi Cloudflare) et l'outil de lecture web échoue. Passer
   par l'API MediaWiki avec curl :
   - chercher le titre : `api.php?action=query&list=search&srsearch=Time%20Bending&format=json` (un sort a pour titre ses
@@ -51,6 +51,13 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
   `apt-get install wine64 mingw-w64`, `rustup target add x86_64-pc-windows-gnu`, compiler pour cette cible avec
   `CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=x86_64-w64-mingw32-gcc`, puis `/usr/lib/wine/wine64 iter-arcanum.exe` sous
   `env -i` (HOME, PATH, DISPLAY, WINEPREFIX) : avec l'environnement du fil, Wine s'arrête sur `free(): invalid pointer`.
+
+## Git
+
+- **Reprendre une maquette** : copier ses fichiers (`git checkout <maquette> -- <chemins>`) remet leur ancienne version et
+  efface en silence ce que `main` y a changé depuis (spec #472, issue #486). La fusionner sans commiter, après le commit des
+  tests rouges, puis retirer ce qui ne sert pas. Contrôler ensuite, par rapport à `main`, que seuls les fichiers attendus
+  changent, et relire leurs lignes supprimées.
 
 ## Rust et dépendances
 

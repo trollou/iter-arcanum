@@ -34,8 +34,8 @@ Termes du glossaire utilisés ; les nouveaux y sont ajoutés **avant** validatio
 Le découpage en tours est indicatif : écrire « après C3 », pas « au tour 2 ».
 
 **Essai de faisabilité** (parcours, ordinateur, coût incertain) : le mesurer avant la validation, sur une vingtaine de graines, et noter ici
-combien remplissent chaque précondition et l'ordre réel des événements cités. Le code d'essai va sur la branche de maquette (CLAUDE.md,
-« Maquette réutilisée »), avec en tête la commande qui le lance ; dire ici ce qu'elle apporte au code.
+combien remplissent chaque précondition et l'ordre réel des événements cités. Le code d'essai va sur la branche de maquette (`docs/methode.md`,
+Maquette réutilisée), avec en tête la commande qui le lance ; dire ici ce qu'elle apporte au code.
 
 ## Actions et événements
 

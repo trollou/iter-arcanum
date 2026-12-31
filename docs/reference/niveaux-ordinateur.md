@@ -3,13 +3,13 @@
 Classement des cinq niveaux entre eux (spec [#304](../specs/issue-304-reglage-par-auto-jeu.md)), refait à chaque version `X.Y.0` qui
 change l'ordinateur (`docs/release.md`).
 
-- **Version** : v0.7.0-dev, spec [#426](../specs/issue-426-juge-entraine.md) (Expert a son juge de duel entraîné), 2026-12-29.
+- **Version** : v0.7.0 (commit efabb21, dont le juge de duel d'Expert, spec [#426](../specs/issue-426-juge-entraine.md)), 2026-12-30.
 - **Parties** : Conquête éclair à deux, 100 par paire de niveaux, places alternées, graines 81000 à 81049.
 
 | Niveau | Elo | Écart avec le niveau en dessous |
 |---|---|---|
-| Expert | 1331 ± 34 | 205 |
-| Difficile | 1126 ± 28 | 126 |
+| Expert | 1333 ± 34 | 208 |
+| Difficile | 1125 ± 28 | 125 |
 | Normal | 1000 | 133 |
 | Facile | 867 ± 29 | 778 |
 | Hasard | 89 ± 125 | |
@@ -24,8 +24,8 @@ Victoires de la ligne contre la colonne, une victoire partagée comptant pour mo
 
 | | Expert | Difficile | Normal | Facile | Hasard |
 |---|---|---|---|---|---|
-| **Expert** | | 75 % ± 4 | 88 % ± 3 | 96 % ± 2 | 100 % |
-| **Difficile** | 25 % ± 4 | | 68 % ± 5 | 80 % ± 4 | 100 % |
+| **Expert** | | 76 % ± 4 | 88 % ± 3 | 96 % ± 2 | 100 % |
+| **Difficile** | 24 % ± 4 | | 68 % ± 5 | 80 % ± 4 | 100 % |
 | **Normal** | 12 % ± 3 | 31 % ± 5 | | 70 % ± 5 | 100 % |
 | **Facile** | 4 % ± 2 | 20 % ± 4 | 30 % ± 5 | | 100 % |
 | **Hasard** | 0 % | 0 % | 0 % | 0 % | |

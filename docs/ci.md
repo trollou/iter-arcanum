@@ -40,7 +40,7 @@ doc seule (issue #72) : attendre la CI pour une ligne de README ne sert à rien.
   faute de runner (« The job was not acquired by Runner » : rien à corriger, le relancer).
 - **À la main** (onglet Actions) et **à la release** (`release.yml`), sur les trois OS, au complet.
 - **Garde-fou du dépôt public** : `cargo test` comprend `crates/arcanum-core/tests/depot_public.rs`, qui
-  refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/`,
+  double `.gitignore` (`docs/regles/`, `*.pdf`) et refuse tout matériel de tiers suivi par git (`docs/regles/`, PDF, images hors de `assets/`,
   `docs/specs/images/` et `site/images/`, fichier de plus de 5 Mo ; spec 082, C4 et C5 ; spec #112, C1).
 - **Une PR qui ne touche que le site** (`site/**`) lance la CI : `crates/arcanum-core/tests/site.rs` lit
   ses fichiers (liens, billets listés, poids des images ; spec #112).

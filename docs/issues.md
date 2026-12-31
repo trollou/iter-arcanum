@@ -78,7 +78,7 @@ suivait la PR (le dernier fil d'implémentation pour une spec) les supprime donc
 ## Quand ouvrir une issue
 
 - **Fonctionnalité** à développer : une `Feature`, rattachée à son Epic et à un milestone.
-- **Bilan de fin de spec** : une issue par point réel, confirmé avec Mathieu (CLAUDE.md), label `bilan`.
+- **Bilan de fin de spec** : une issue par point réel, confirmé avec Mathieu (`docs/methode.md`, étape 7), label `bilan`.
 - **Bug** trouvé hors d'une spec.
 - **Règle à trancher** : livret ambigu, ou en contradiction avec la FAQ, une carte, une spec ou le code (label `règle`).
 - **Point ouvert** : voir [Points ouverts](#points-ouverts).
