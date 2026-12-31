@@ -401,17 +401,18 @@ fn random_cities_do_not_shift_other_draws() {
     assert_eq!(setup(solo.with_random_cities()), setup(solo));
 
     // À la révélation, seul le générateur des cartes de cité (et les piles des défenseurs) avance.
-    let positions = |scenario| {
+    let positions = |scenario, tile| {
         let mut rngs = GameRngs::new(5);
-        explore_cities(arena_in(scenario, &[TileId::Core(6)]), &mut rngs, 1);
+        explore_cities(arena_in(scenario, &[tile]), &mut rngs, 1);
         rngs.positions().into_keys().collect::<Vec<_>>()
     };
     let sandbox = Scenario::sandbox();
-    assert_eq!(positions(sandbox), []);
-    assert_eq!(
-        positions(sandbox.with_random_cities()),
-        [arcanum_core::RngUsage::CityCard]
-    );
+    let random = sandbox.with_random_cities();
+    let city = TileId::Core(6);
+    assert_eq!(positions(sandbox, city), []);
+    assert_eq!(positions(random, city), [arcanum_core::RngUsage::CityCard]);
+    // Une tuile sans cité ne tire rien.
+    assert_eq!(positions(random, TileId::Countryside(3)), []);
 }
 
 // L1 — Spec 033 ; spec 062, L1 : 13 jetons blancs demandés pour 10 ; les derniers viennent d'une
