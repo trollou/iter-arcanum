@@ -1,0 +1,38 @@
+name: Essai de l'éditeur de liens Windows
+# Branche d'essai, jamais fusionnée : compare la compilation des tests selon l'éditeur de liens.
+on:
+  push:
+    branches: [essai/windows-lien]
+permissions:
+  contents: read
+jobs:
+  mesure:
+    name: ${{ matrix.nom }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: actuel, lien: "", debug: line-tables-only }
+          - { nom: lld, lien: rust-lld, debug: line-tables-only }
+          - { nom: lld-sans-debug, lien: rust-lld, debug: "0" }
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@683b588c487a69d01f6c6ddf40f036ff682cc2c8
+        with:
+          toolchain: stable
+      - name: Mesurer
+        env:
+          CARGO_PROFILE_DEV_DEBUG: ${{ matrix.debug }}
+          LIEN: ${{ matrix.lien }}
+        run: |
+          if [ -n "$LIEN" ]; then export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER="$LIEN"; fi
+          # Premier passage : dépendances, que la CI prend dans son cache. Second : nos crates seules.
+          cargo test --workspace --no-run -q
+          cargo clean $(ls crates | sed 's/^/-p /')
+          debut=$SECONDS; cargo test --workspace --no-run -q; echo "MESURE compilation et liens : $((SECONDS-debut)) s"
+          debut=$SECONDS; cargo test --workspace -q > /dev/null; echo "MESURE execution : $((SECONDS-debut)) s"
