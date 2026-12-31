@@ -372,6 +372,7 @@ Combat :
 - **L1** — Fenêtre étroite (1 280 × 720) : les sections se partagent la largeur (C9), le panneau de droite défile au milieu, ses
   deux boutons restent visibles (vérification à l'œil).
 - **L2** — Une carte couverte n'est pas cliquable sous ses voisines : on la survole d'abord, elle s'affiche en entier (C11).
+  Elle ne montre pas non plus d'infobulle : seule la carte du dessus sous le pointeur en montre (issue #494).
   Ses boutons restent accessibles au clavier par les raccourcis existants seulement.
 - **L3** — Le dessin d'une carte dépasse 212 points (option longue sans icône, Concentration renforcée) : le texte se coupe
   à la ligne et le bas de la carte reste visible ; à vérifier à l'œil sur Concentration et Tranquillité.

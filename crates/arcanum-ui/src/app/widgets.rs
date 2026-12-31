@@ -189,7 +189,8 @@ pub(super) fn strong_button(
         let label = rich_text(ui.style(), &button.label, catalog);
         let mut response = ui.add_enabled(button.enabled, egui::Button::new(label).wrap());
         if let Some(tooltip) = &button.tooltip {
-            response = response.on_disabled_hover_text(rich_text(ui.style(), tooltip, catalog));
+            let text = rich_text(ui.style(), tooltip, catalog);
+            response = disabled_tooltip(ui, response, text);
         }
         if response.clicked() {
             chosen = Some(button.command);
@@ -316,17 +317,27 @@ const COVERED_CARD: &str = "covered_card";
 /// Le contenu d'une carte posée en rangée ; `covered` : le pointeur n'est pas sur elle, ou il est
 /// sur une carte qui la couvre.
 pub(super) fn card_content(builder: egui::UiBuilder, covered: bool) -> egui::UiBuilder {
-    let _ = (covered, COVERED_CARD);
-    builder
+    if covered {
+        builder.ui_stack_info(egui::UiStackInfo::default().with_tag(COVERED_CARD))
+    } else {
+        builder
+    }
 }
 
 /// L'infobulle d'un widget grisé. egui l'ouvre d'après son seul rectangle, même sous une autre
 /// carte de la même couche : une carte couverte n'en montre pas (spec 073, L2).
 pub(super) fn disabled_tooltip(
-    _ui: &egui::Ui,
+    ui: &egui::Ui,
     response: egui::Response,
     text: impl Into<egui::WidgetText>,
 ) -> egui::Response {
+    if ui
+        .stack()
+        .iter()
+        .any(|level| level.tags().contains(COVERED_CARD))
+    {
+        return response;
+    }
     response.on_disabled_hover_text(text)
 }
 

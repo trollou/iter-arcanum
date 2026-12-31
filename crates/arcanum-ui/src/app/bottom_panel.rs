@@ -9,7 +9,10 @@ use eframe::egui::{
 
 use super::icons::{icon_size, icon_tooltip, marked_label, paint_mana};
 use super::unit_card::unit_name;
-use super::widgets::{reclaim_menu, rich_text, shortcut_button, strong_button, toggle_button};
+use super::widgets::{
+    card_content, disabled_tooltip, reclaim_menu, rich_text, shortcut_button, strong_button,
+    toggle_button,
+};
 use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, RESISTANCE_TEXT, SWATCH_STROKE};
 use crate::{
@@ -374,17 +377,14 @@ impl IterArcanumApp {
         // la rangée. Aucune ne s'agrandit pendant qu'une liste déroulante est ouverte : son aire,
         // de même ordre et plus récente, couvrirait la liste (issue #24, Euphorie cristalline).
         let popup_open = egui::Popup::is_any_open(ui.ctx());
-        let hovered = ui
-            .ctx()
-            .pointer_hover_pos()
-            .filter(|_| !popup_open)
-            .and_then(|pointer| {
-                if rect.contains(pointer) {
-                    before.card_at(pointer.x - rect.left())
-                } else {
-                    previous.filter(|&k| lifted(k, before.positions[k]).contains(pointer))
-                }
-            });
+        let under_pointer = ui.ctx().pointer_hover_pos().and_then(|pointer| {
+            if rect.contains(pointer) {
+                before.card_at(pointer.x - rect.left())
+            } else {
+                previous.filter(|&k| lifted(k, before.positions[k]).contains(pointer))
+            }
+        });
+        let hovered = under_pointer.filter(|_| !popup_open);
         if hovered != previous {
             ui.data_mut(|data| data.insert_temp(id, hovered));
             ui.ctx().request_repaint();
@@ -398,6 +398,7 @@ impl IterArcanumApp {
                 layout.positions[index],
                 SLIDE_SECONDS,
             );
+            let covered = under_pointer != Some(index);
             let grows = hovered == Some(index) && heights[index] > CARD_HEIGHT;
             let (command, height) = if grows {
                 let card = lifted(index, x);
@@ -408,7 +409,7 @@ impl IterArcanumApp {
                         // Sans cette place prise, la zone est vide pour egui, et les boutons
                         // grisés n'ont pas d'infobulle (issue #417).
                         ui.expand_to_include_rect(card);
-                        self.card_in(ui, card, id.with(("card", index)), |app, ui| {
+                        self.card_in(ui, card, id.with(("card", index)), covered, |app, ui| {
                             draw(app, ui, index)
                         })
                     })
@@ -423,9 +424,13 @@ impl IterArcanumApp {
                         .layout(Layout::top_down(Align::Min)),
                 );
                 child.set_clip_rect(card.intersect(ui.clip_rect()));
-                self.card_in(&mut child, card, id.with(("card", index)), |app, ui| {
-                    draw(app, ui, index)
-                })
+                self.card_in(
+                    &mut child,
+                    card,
+                    id.with(("card", index)),
+                    covered,
+                    |app, ui| draw(app, ui, index),
+                )
             };
             clicked = clicked.or(command);
             measured[index] = height;
@@ -438,12 +443,14 @@ impl IterArcanumApp {
     }
 
     /// Une carte dans `card` : fond, bordure, contenu coupé à la carte et « … » s'il dépasse.
+    /// `covered` : la carte n'est pas celle du dessus sous le pointeur (issue #494).
     /// Rend la commande cliquée et la hauteur que demande le contenu, cadre compris.
     fn card_in(
         &mut self,
         ui: &mut egui::Ui,
         card: Rect,
         id: Id,
+        covered: bool,
         draw: impl FnOnce(&mut Self, &mut egui::Ui) -> Option<Command>,
     ) -> (Option<Command>, f32) {
         // Le fond de la carte prend les clics : ceux des cartes qu'elle couvre ne passent pas.
@@ -459,15 +466,14 @@ impl IterArcanumApp {
         let frame = CARD_MARGIN + CARD_STROKE;
         let inner = card.shrink(frame);
         // Hauteur libre pour mesurer le contenu ; seul ce qui tient dans la carte se voit.
-        let mut content = ui.new_child(
-            UiBuilder::new()
-                .id_salt(id.with("content"))
-                .max_rect(Rect::from_min_size(
-                    inner.min,
-                    vec2(inner.width(), f32::from(u16::MAX)),
-                ))
-                .layout(Layout::top_down(Align::Min)),
-        );
+        let builder = UiBuilder::new()
+            .id_salt(id.with("content"))
+            .max_rect(Rect::from_min_size(
+                inner.min,
+                vec2(inner.width(), f32::from(u16::MAX)),
+            ))
+            .layout(Layout::top_down(Align::Min));
+        let mut content = ui.new_child(card_content(builder, covered));
         content.set_clip_rect(inner.intersect(clip));
         content.set_width(inner.width());
         let command = draw(self, &mut content);
@@ -957,8 +963,8 @@ impl IterArcanumApp {
             let tooltip = rich_text(ui.style(), &button.tooltip, &self.catalog);
             let response = ui
                 .add_enabled(button.command.is_some(), widget)
-                .on_hover_text(tooltip.clone())
-                .on_disabled_hover_text(tooltip);
+                .on_hover_text(tooltip.clone());
+            let response = disabled_tooltip(ui, response, tooltip);
             if let Some(condition) = &button.condition {
                 self.effect_condition(ui, condition);
             }
@@ -1371,8 +1377,8 @@ pub(super) fn token_picker(
         for choice in &picker.colors {
             let tooltip = rich_text(ui.style(), &choice.tooltip, catalog);
             let response = token_button(ui, choice.color, choice.command.is_some())
-                .on_hover_text(tooltip.clone())
-                .on_disabled_hover_text(tooltip);
+                .on_hover_text(tooltip.clone());
+            let response = disabled_tooltip(ui, response, tooltip);
             super::tutorial::mark_command(ui, choice.command, response.rect);
             if response.clicked() {
                 clicked = choice.command;
@@ -1412,9 +1418,10 @@ fn healing_button(
     catalog: &arcanum_i18n::Catalog,
 ) -> Option<Command> {
     let text = rich_text(ui.style(), &heal.label, catalog);
-    ui.add_enabled(heal.command.is_some(), egui::Button::new(text))
-        .on_hover_text(&heal.tooltip)
-        .on_disabled_hover_text(&heal.tooltip)
+    let response = ui
+        .add_enabled(heal.command.is_some(), egui::Button::new(text))
+        .on_hover_text(&heal.tooltip);
+    disabled_tooltip(ui, response, &heal.tooltip)
         .clicked()
         .then_some(heal.command)
         .flatten()
