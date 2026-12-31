@@ -227,6 +227,25 @@ impl GameContent {
     /// cercles de sa figurine (MKUE p. 7, 5.g ; cartes de cité ; spec 062). Niveau hors de 1 à 11 :
     /// aucun.
     pub fn city_garrison(&self, color: BasicColor, level: u8) -> &[EnemyColor] {
+        // Mesure de la spec #502 : MEGAPOLE=n donne n défenseurs à la cité de niveau 8.
+        static COUNT: std::sync::LazyLock<Option<usize>> = std::sync::LazyLock::new(|| {
+            std::env::var("MEGAPOLE").ok().and_then(|n| n.parse().ok())
+        });
+        const ALL: [EnemyColor; 10] = [
+            EnemyColor::Violet,
+            EnemyColor::Brown,
+            EnemyColor::White,
+            EnemyColor::Violet,
+            EnemyColor::Brown,
+            EnemyColor::White,
+            EnemyColor::White,
+            EnemyColor::White,
+            EnemyColor::White,
+            EnemyColor::White,
+        ];
+        if let (Some(count), 8) = (*COUNT, level) {
+            return &ALL[..count.min(ALL.len())];
+        }
         let Some((_, levels)) = self.cities.iter().find(|(city, _)| *city == color) else {
             return &[];
         };
