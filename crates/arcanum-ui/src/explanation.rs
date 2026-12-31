@@ -3,7 +3,7 @@
 //! chaque situation se lit dans la vue et les actions légales.
 
 use arcanum_core::{
-    Action, CardId, CombatPhase, DeedCard, Feature, Hex, PlayerView, Site, TacticSlot, TimeOfDay,
+    Action, CardId, CombatPhase, DeedCard, Feature, Hex, PlayerView, Site, TimeOfDay,
 };
 
 use crate::{Command, TutorialTarget};
@@ -247,14 +247,8 @@ pub(crate) fn targets(id: &str, view: &PlayerView) -> Vec<TutorialTarget> {
             ];
         }
         "dummy_round_end" => Some(TutorialTarget::DummyPiles),
-        "new_round" => {
-            return view
-                .tactic_choice
-                .iter()
-                .filter(|(_, slot)| *slot == TacticSlot::Available)
-                .map(|(tactic, _)| TutorialTarget::Button(Command::SelectTactic(*tactic)))
-                .collect();
-        }
+        // La fenêtre entière : la bulle va dessous (issue #493).
+        "new_round" => Some(TutorialTarget::Tactics),
         "night" => Some(TutorialTarget::Round),
         "night_source" => Some(TutorialTarget::Source),
         "wound" => card(is_wound),

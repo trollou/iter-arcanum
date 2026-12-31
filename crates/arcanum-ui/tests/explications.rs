@@ -4,8 +4,8 @@
 
 use arcanum_core::{
     Action, Artifact, BasicAction, BasicColor, CardId, CardPlay, DeedCard, EnemyToken, Event,
-    GameContent, Hex, Scenario, SidewaysEffect, Spell, TileId, TilePosition, TimeOfDay, Unit,
-    UnitCard,
+    GameContent, Hex, Scenario, SidewaysEffect, Spell, Tactic, TileId, TilePosition, TimeOfDay,
+    Unit, UnitCard,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_persistance::{load, save};
@@ -424,9 +424,7 @@ fn explanation_keeps_the_screen_but_not_its_commands() {
 
     let mut session = explained(second_round_at_night());
     assert_eq!(session.explanation(), Some("new_round"));
-    let Some(TutorialTarget::Button(select)) = bubble(&session).targets.first().copied() else {
-        panic!("une tactique surlignée");
-    };
+    let select = Command::SelectTactic(Tactic::LongNight);
     let taken = |session: &GameSession| {
         session
             .screen(&catalog)

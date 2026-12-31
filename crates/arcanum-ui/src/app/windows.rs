@@ -902,6 +902,7 @@ pub(super) fn tactic_window(
                 ui.add_space(4.0);
                 clicked = validate_button(ui, button, catalog).or(clicked);
             }
+            super::tutorial::mark(ui, crate::TutorialTarget::Tactics, ui.min_rect());
         });
     if tallest != height {
         ctx.data_mut(|data| data.insert_temp(height_id, tallest));
