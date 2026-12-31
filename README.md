@@ -15,7 +15,7 @@ This is a work in progress, at version 0.7.0: two solo scenarios, two competitiv
 ## What you can do today
 
 - **Learn as you play** with a guided tutorial of the first three turns of "First Reconnaissance", then short explanations the first time a situation comes up.
-- **Play a full solo game** of one of two scenarios of the base game: "First Reconnaissance" (explore until you discover a city, then play the final turn) or "Solo Conquest" (find and conquer the two cities of the region within six rounds), against the Ghost player who sets the pace, and get your final score.
+- **Play a full solo game** of one of two scenarios of the base game: "First Reconnaissance" (explore until you discover a city, then play the final turn) or "Solo Conquest" (find and conquer the two cities of the region within six rounds), against the Dummy player who sets the pace, and get your final score.
 - **Play against friends** on one screen, 2 to 4 players taking turns: "Blitz Conquest" or "Full Conquest" (the highest final score wins), with combat between players and the players' names, tactics and turn order shown on screen.
 - **Play with friends** as one team, 2 or 3 players: "Blitz Cooperation" or "Full Cooperation" (conquer every city together, one team score), with cooperative city assaults, also available as an option in the competitive scenarios.
 - **Play with or against the computer**: in any game for several players, each seat except one can go to a computer player, at one of five levels: Random, Easy, Normal, Hard or Expert. The game pauses after each computer turn, so you can see what was played.
