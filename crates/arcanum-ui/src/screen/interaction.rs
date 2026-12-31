@@ -6,12 +6,18 @@ use super::*;
 use crate::board::feature_key;
 
 /// Un nombre signé : « +1 », « −2 » (signe moins typographique), « 0 ».
-pub(super) fn signed(value: i32) -> String {
+pub(crate) fn signed(value: i32) -> String {
     match value {
         v if v > 0 => format!("+{v}"),
         v if v < 0 => minus(v),
         _ => "0".to_string(),
     }
+}
+
+/// Spec #438 : les niveaux des cités, « 7, 10 ».
+pub(crate) fn city_levels_text(levels: &[u8]) -> String {
+    let levels: Vec<String> = levels.iter().map(u8::to_string).collect();
+    levels.join(", ")
 }
 
 /// Un nombre avec son signe s'il est négatif seulement : « 3 », « −2 ».

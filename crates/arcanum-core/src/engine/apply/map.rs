@@ -1,5 +1,7 @@
 //! `apply` : partie, carte, déplacement, jetons posés sur la carte et ruines.
 
+use std::collections::btree_map::Entry;
+
 use super::*;
 
 /// `apply_event` pour les événements de ce thème ; les autres ne changent rien ici.
@@ -113,12 +115,12 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                 state.face_down.insert(*hex);
             }
         }
-        // Spec 062 : la cité entre en jeu, sans Bouclier.
+        // Spec 062 : la cité entre en jeu, sans Bouclier ; spec #438 : la case prend sa couleur.
         Event::CityPlaced { hex, color, level } => {
-            state
-                .cities
-                .entry(*hex)
-                .or_insert_with(|| crate::CityState::new(*color, *level));
+            if let Entry::Vacant(free) = state.cities.entry(*hex) {
+                free.insert(crate::CityState::new(*color, *level));
+                state.map.set_city(*hex, *color);
+            }
         }
         Event::EnemyTokenRevealed { hex, token } => {
             if state.enemy_tokens_at(*hex).contains(token) {

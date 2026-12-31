@@ -4,6 +4,7 @@
 use arcanum_core::{Attendance, PlayerView, TimeOfDay};
 use arcanum_i18n::Catalog;
 
+use crate::screen::city_levels_text;
 use crate::{Clock, Command, ControlButton, Controls, Icon, IconValue, Shortcut, shortcut_label};
 
 /// Ce que la session sait en plus de la partie : fenêtre de nouvelle partie ouverte (L1) et
@@ -169,7 +170,7 @@ pub fn menu_bar(
             .scenario
             .map(|scenario| catalog.text(scenario.id().label_key())),
         cities_progress: cities_progress(view, catalog),
-        cities_tooltip: None,
+        cities_tooltip: cities_tooltip(view, catalog),
         clock: Clock {
             time_of_day: view.time_of_day,
             tooltip: catalog.text(match view.time_of_day {
@@ -225,6 +226,21 @@ fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<String> {
                 ("total", &progress.cities.to_string()),
             ],
         )
+    })
+}
+
+/// Spec #438 (C19) : un niveau par cité, dans l'ordre où elles se révèlent, puis le tirage de leur
+/// couleur.
+fn cities_tooltip(view: &PlayerView, catalog: &Catalog) -> Option<String> {
+    let scenario = view.conquest.and(view.scenario)?;
+    let levels = catalog.format(
+        "scenario.city_levels",
+        &[("levels", &city_levels_text(&scenario.city_levels()))],
+    );
+    Some(if scenario.random_cities() {
+        format!("{levels}\n{}", catalog.text("scenario.random_cities"))
+    } else {
+        levels
     })
 }
 

@@ -2,8 +2,8 @@
 //! avec la liste à gauche et la fiche à droite, calculé sans egui.
 
 use arcanum_core::{
-    AiLevel, AiSeat, BasicAction, BasicColor, CardId, DeedCard, DummyHeroChoice, DummyRule,
-    GameConfig, Hero, PlayerCount, Scenario, ScenarioId, Seat,
+    AiLevel, AiSeat, BasicAction, BasicColor, CardId, CityRule, DeedCard, DummyHeroChoice,
+    DummyRule, GameConfig, Hero, PlayerCount, Scenario, ScenarioId, Seat,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -11,7 +11,7 @@ use arcanum_players::ai_seed;
 use eframe::egui::Color32;
 
 use crate::controls::summary_without_date;
-use crate::screen::{card_effect_texts, card_strong_text};
+use crate::screen::{card_effect_texts, card_strong_text, city_levels_text, signed};
 use crate::{
     Button, Command, Illustration, ImageId, Shortcut, hero_color, hero_illustration, hero_image,
     shortcut_label,
@@ -938,7 +938,43 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
+/// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard ».
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
+    city_recap(form, catalog)
+        .into_iter()
+        .fold(game_recap(form, catalog), |recap, extra| {
+            appended(&recap, &extra, catalog)
+        })
+}
+
+/// Le séparateur « · » est celui du récapitulatif : le même libellé, appliqué une fois de plus.
+fn appended(recap: &str, extra: &str, catalog: &Catalog) -> String {
+    catalog.format(
+        "new_game.recap_choice",
+        &[("scenario", recap), ("hero", extra)],
+    )
+}
+
+/// Ce que les options des cités changent au scénario ; rien au réglage du livret.
+fn city_recap(form: &NewGameForm, catalog: &Catalog) -> Vec<String> {
+    if !city_options_offered(form) {
+        return Vec::new();
+    }
+    let change = city_level_change(form);
+    let level = (change != 0).then(|| {
+        catalog.format(
+            "new_game.recap_city_level",
+            &[("change", &signed(change.into()))],
+        )
+    });
+    let random = form
+        .random_cities
+        .then(|| catalog.text("new_game.recap_random_cities"));
+    level.into_iter().chain(random).collect()
+}
+
+/// Le scénario, le héros ou les joueurs, et leurs options.
+fn game_recap(form: &NewGameForm, catalog: &Catalog) -> String {
     // Spec #192 (C11) : « Première reconnaissance · 3 joueurs ».
     if several(form) {
         // Spec #200 (C27) : « Conquête éclair · 3 joueurs, dont 1 ordinateur(s) ».
@@ -1005,12 +1041,8 @@ fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
         )),
         _ => None,
     };
-    // Le séparateur « · » est celui du récapitulatif : le même libellé, appliqué une fois de plus.
     match extra {
-        Some(extra) => catalog.format(
-            "new_game.recap_choice",
-            &[("scenario", &base), ("hero", &extra)],
-        ),
+        Some(extra) => appended(&base, &extra, catalog),
         None => base,
     }
 }
@@ -1055,8 +1087,6 @@ pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
     }
 }
 
-/// L'étape Options (spec 061, C41) : la case du fantôme et la liste de son héros (« Au hasard »,
-/// puis les héros autres que celui du joueur, dans l'ordre de `Hero::ALL`).
 /// Spec #206 : les scénarios où les joueurs s'affrontent, qui ont l'option des interactions.
 fn competitive(scenario: ScenarioId) -> bool {
     matches!(
@@ -1070,42 +1100,94 @@ fn interactions_offered(form: &NewGameForm) -> bool {
     several(form) && competitive(form.scenario)
 }
 
+/// Spec #438 : le scénario du formulaire, à sa taille, sans les options des cités.
+fn sized_scenario(form: &NewGameForm) -> Scenario {
+    Scenario::of(form.scenario).for_players(active_players(form).len())
+}
+
+/// Spec #438 (C12) : les options des cités, partout où elles sont ouvertes.
+fn city_options_offered(form: &NewGameForm) -> bool {
+    sized_scenario(form).cities() != CityRule::Closed
+}
+
+/// Spec #438 (C15, L3) : le réglage du formulaire, ramené aux bornes du scénario et des joueurs ;
+/// le formulaire garde ce qui a été choisi.
+fn city_level_change(form: &NewGameForm) -> i8 {
+    let changes = sized_scenario(form).city_level_changes();
+    form.city_level_change
+        .clamp(*changes.start(), *changes.end())
+}
+
+/// Spec #438 (C11 à C14) : la ligne « Niveau des cités ».
+fn city_level_option(form: &NewGameForm, catalog: &Catalog) -> CityLevelOption {
+    let scenario = sized_scenario(form);
+    let changes = scenario.city_level_changes();
+    let change = city_level_change(form);
+    let button = |target: i8| CityLevelButton {
+        enabled: changes.contains(&target),
+        command: Command::SetCityLevelChange(target),
+    };
+    CityLevelOption {
+        label: catalog.text("new_game.options.city_level"),
+        help: catalog.text("new_game.options.city_level_help"),
+        change: signed(change.into()),
+        result: catalog.format(
+            "new_game.options.city_level_result",
+            &[(
+                "levels",
+                &city_levels_text(&scenario.with_city_level_change(change).city_levels()),
+            )],
+        ),
+        lower: button(change.saturating_sub(1)),
+        raise: button(change.saturating_add(1)),
+    }
+}
+
+/// L'étape Options : le joueur fantôme ou les cases à plusieurs, puis les cités.
 fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
+    let checked_option = |key: &str, checked, command| {
+        Box::new(CheckedOption {
+            label: catalog.text(&format!("new_game.options.{key}")),
+            help: catalog.text(&format!("new_game.options.{key}_help")),
+            checked,
+            command,
+        })
+    };
+    let cities = city_options_offered(form);
     // Spec #192 (C11) : pas de joueur fantôme à plusieurs, sauf en coopération (spec #198, C34).
-    if several(form) && !several_with_dummy(form) {
-        return OptionsSheet {
-            dummy: None,
-            none: Some(catalog.text("new_game.options.no_dummy_several")),
-            cooperative_assault: cooperative_assault_offered(form).then(|| {
-                Box::new(CheckedOption {
-                    label: catalog.text("new_game.options.cooperative_assault"),
-                    help: catalog.text("new_game.options.cooperative_assault_help"),
-                    checked: form.cooperative_assault,
-                    command: Command::ToggleCooperativeAssault,
-                })
-            }),
-            interactions: interactions_offered(form).then(|| {
-                Box::new(CheckedOption {
-                    label: catalog.text("new_game.options.interactions"),
-                    help: catalog.text("new_game.options.interactions_help"),
-                    checked: form.interactions,
-                    command: Command::ToggleInteractions,
-                })
-            }),
-            city_level: None,
-            random_cities: None,
-        };
+    let several_without_dummy = several(form) && !several_with_dummy(form);
+    OptionsSheet {
+        dummy: (!several_without_dummy && has_dummy(form.scenario))
+            .then(|| dummy_option(form, catalog)),
+        none: several_without_dummy.then(|| catalog.text("new_game.options.no_dummy_several")),
+        cooperative_assault: cooperative_assault_offered(form).then(|| {
+            checked_option(
+                "cooperative_assault",
+                form.cooperative_assault,
+                Command::ToggleCooperativeAssault,
+            )
+        }),
+        interactions: interactions_offered(form).then(|| {
+            checked_option(
+                "interactions",
+                form.interactions,
+                Command::ToggleInteractions,
+            )
+        }),
+        city_level: cities.then(|| Box::new(city_level_option(form, catalog))),
+        random_cities: cities.then(|| {
+            checked_option(
+                "random_cities",
+                form.random_cities,
+                Command::ToggleRandomCities,
+            )
+        }),
     }
-    if !has_dummy(form.scenario) {
-        return OptionsSheet {
-            dummy: None,
-            none: Some(catalog.text("new_game.options.none")),
-            cooperative_assault: None,
-            interactions: None,
-            city_level: None,
-            random_cities: None,
-        };
-    }
+}
+
+/// Spec 061 (C41) : la case du fantôme et la liste de son héros (« Au hasard », puis les héros
+/// autres que ceux des joueurs, dans l'ordre de `Hero::ALL`).
+fn dummy_option(form: &NewGameForm, catalog: &Catalog) -> DummyOption {
     let tutorial = tutorial_applies(form);
     // Spec #472, C2 : le fantôme imposé par le tutoriel.
     let current = if tutorial {
@@ -1132,29 +1214,22 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
         })
         .collect();
     let required = !Scenario::of(form.scenario).dummy_optional();
-    OptionsSheet {
-        dummy: Some(DummyOption {
-            label: catalog.text("new_game.options.dummy"),
-            required: required.then(|| catalog.text("new_game.options.dummy_required")),
-            checked: with_dummy(form) || tutorial,
-            command: Command::ToggleDummy,
-            // L'aide d'habitude conseille de jouer sans lui : fausse quand il est obligatoire.
-            help: catalog.text(if required {
-                "new_game.options.dummy_required"
-            } else {
-                "new_game.options.dummy_help"
-            }),
-            hero_label: catalog.text("new_game.options.dummy_hero"),
-            hero_selected: label(current),
-            hero_enabled: with_dummy(form) && !tutorial,
-            heroes,
-            locked: tutorial.then(|| catalog.text("new_game.tutorial_locked")),
+    DummyOption {
+        label: catalog.text("new_game.options.dummy"),
+        required: required.then(|| catalog.text("new_game.options.dummy_required")),
+        checked: with_dummy(form) || tutorial,
+        command: Command::ToggleDummy,
+        // L'aide d'habitude conseille de jouer sans lui : fausse quand il est obligatoire.
+        help: catalog.text(if required {
+            "new_game.options.dummy_required"
+        } else {
+            "new_game.options.dummy_help"
         }),
-        none: None,
-        cooperative_assault: None,
-        interactions: None,
-        city_level: None,
-        random_cities: None,
+        hero_label: catalog.text("new_game.options.dummy_hero"),
+        hero_selected: label(current),
+        hero_enabled: with_dummy(form) && !tutorial,
+        heroes,
+        locked: tutorial.then(|| catalog.text("new_game.tutorial_locked")),
     }
 }
 
@@ -1190,6 +1265,17 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     // Spec #206 (C57) : les interactions, si leur case est cochée.
     let scenario = if interactions_offered(form) && form.interactions {
         scenario.with_interactions()
+    } else {
+        scenario
+    };
+    // Spec #438 (C15, C16) : les options des cités, seulement si elles sont ouvertes.
+    let scenario = if city_options_offered(form) {
+        let scenario = scenario.with_city_level_change(city_level_change(form));
+        if form.random_cities {
+            scenario.with_random_cities()
+        } else {
+            scenario
+        }
     } else {
         scenario
     };
@@ -1270,6 +1356,9 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
         } else {
             defaults.interactions
         },
+        // Spec #438 (C18) : « Nouvelle partie… » reprend les options des cités.
+        city_level_change: config.scenario.city_level_change(),
+        random_cities: config.scenario.random_cities(),
         ..defaults
     }
 }

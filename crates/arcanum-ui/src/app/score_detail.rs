@@ -15,7 +15,8 @@ pub(super) const MEDALLION: f32 = 36.0;
 pub(super) type Portraits = [(Hero, ImagePaint); 4];
 
 const PADDING: f32 = 14.0;
-const DUMMY_LINE: f32 = 22.0;
+/// Une ligne au-dessus du tableau : le fantôme, les options des cités.
+const TOP_LINE: f32 = 22.0;
 const HEAD: f32 = 54.0;
 const LINE: f32 = 22.0;
 /// Ce qu'ajoute une note écrite sous les points.
@@ -42,8 +43,16 @@ const MUTED: Color32 = Color32::from_rgb(0x97, 0x95, 0x90);
 
 /// Hauteur du détail, marges comprises : elle ne dépend que du nombre de lignes.
 pub(super) fn height(detail: &ScoreDetail) -> f32 {
-    let dummy = detail.dummy.as_ref().map_or(0.0, |_| DUMMY_LINE);
-    8.0 + 2.0 * PADDING + dummy + HEAD + rows_height(detail) + TOTAL_LINE
+    8.0 + 2.0 * PADDING + top_height(detail) + HEAD + rows_height(detail) + TOTAL_LINE
+}
+
+/// Le joueur fantôme (spec #307), puis les options des cités (spec #438).
+fn top_lines(detail: &ScoreDetail) -> impl Iterator<Item = &String> {
+    detail.dummy.iter().chain(&detail.cities)
+}
+
+fn top_height(detail: &ScoreDetail) -> f32 {
+    top_lines(detail).count() as f32 * TOP_LINE
 }
 
 fn rows_height(detail: &ScoreDetail) -> f32 {
@@ -90,7 +99,7 @@ pub(super) fn show(
                 rect.height() - 2.0 * PADDING,
             );
             let (area, _) = ui.allocate_exact_size(size, egui::Sense::hover());
-            let head_top = area.top() + detail.dummy.as_ref().map_or(0.0, |_| DUMMY_LINE);
+            let head_top = area.top() + top_height(detail);
             Sheet {
                 painter: ui.painter(),
                 detail,
@@ -117,8 +126,9 @@ struct Sheet<'a> {
 
 impl Sheet<'_> {
     fn paint(&self, portraits: &Portraits) {
-        if let Some(dummy) = &self.detail.dummy {
-            self.text(self.area.left_top(), Align2::LEFT_TOP, dummy, 12.5, MUTED);
+        for (index, line) in top_lines(self.detail).enumerate() {
+            let at = self.area.left_top() + vec2(0.0, index as f32 * TOP_LINE);
+            self.text(at, Align2::LEFT_TOP, line, 12.5, MUTED);
         }
         for (index, column) in self.detail.columns.iter().enumerate() {
             if column.winner {

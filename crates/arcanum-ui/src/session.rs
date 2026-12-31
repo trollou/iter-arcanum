@@ -9,7 +9,7 @@ use arcanum_core::{
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{
-    Appended, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, append,
+    Appended, CityLevelRecord, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, append,
 };
 use arcanum_persistance::{
     GameId, LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto,
@@ -1779,7 +1779,14 @@ fn score_record(
     played_seconds: u64,
 ) -> Option<ScoreRecord> {
     view.game_end?;
-    let scenario = view.scenario.as_ref()?.id();
+    let played = view.scenario.as_ref()?;
+    let scenario = played.id();
+    // Spec #438 (C20, D3) : les options des cités, quand elles diffèrent du livret.
+    let city_level = (played.city_level_change() != 0).then(|| CityLevelRecord {
+        change: played.city_level_change(),
+        levels: played.city_levels(),
+    });
+    let random_cities = played.random_cities();
     if let Some(standings) = &view.final_scores {
         // Spec #198 (C32) : en coopération, chacun à la place 1 avec le score d'équipe, l'issue
         // de la mission et le héros du fantôme.
@@ -1803,8 +1810,8 @@ fn score_record(
                 .or(standings.all_cities_conquered)
                 .map(outcome_of),
             team: team.cloned(),
-            city_level: None,
-            random_cities: false,
+            city_level,
+            random_cities,
             players,
         });
     }
@@ -1820,8 +1827,8 @@ fn score_record(
             .conquest
             .map(|conquest| outcome_of(conquest.all_conquered)),
         team: None,
-        city_level: None,
-        random_cities: false,
+        city_level,
+        random_cities,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,

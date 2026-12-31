@@ -15,7 +15,7 @@ use arcanum_core::{
     ScenarioId, TileId, TilePosition, TurnFact, Unit, UnitCard, apply, decide, legal_actions,
     new_game, view,
 };
-use arcanum_persistance::scores::{self, Outcome, ScoreRecord, ScoreRecordPlayer};
+use arcanum_persistance::scores::{self, CityLevelRecord, Outcome, ScoreRecord, ScoreRecordPlayer};
 use arcanum_persistance::{GameId, SaveGame, load, save};
 
 // L'arène des tests de combat d'arcanum-core, partagée plutôt que recopiée (bilan de la spec 032).
@@ -501,6 +501,26 @@ fn city_in_view() -> Vec<Event> {
         ..Sandbox::default()
     }
     .events()
+}
+
+/// La graine de `cites-au-hasard`, qui tire la cité rouge.
+const RANDOM_CITY_SEED: u64 = 3;
+
+/// Spec #438 : Conquête en solitaire, niveaux +2 et cités au hasard, la tuile royaume 6 (cité bleue
+/// imprimée) prochaine de la pioche ; au village, une Marche pour explorer l'emplacement (1, 1).
+fn random_city_in_view() -> Vec<Event> {
+    let events = Sandbox {
+        scenario: Scenario::solo_conquest()
+            .without_dummy()
+            .with_city_level_change(2)
+            .with_random_cities(),
+        figure: Some(VILLAGE),
+        hand: conquest_hand(),
+        next: vec![TileId::Core(6), TileId::Countryside(3), TileId::Core(5)],
+        ..Sandbox::default()
+    }
+    .events();
+    with_seed(events, RANDOM_CITY_SEED)
 }
 
 /// Spec 051 : Tovak dans Première reconnaissance, sur le village voisin des Rôdeurs, niveau 3 avec
@@ -4017,6 +4037,35 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Spec #438 : niveaux 7 et 10, la cité rouge sort de la tuile de la cité bleue.
+            name: "cites-au-hasard",
+            rngs: None,
+            events: random_city_in_view(),
+            check: |runner| {
+                let state = runner.state();
+                let scenario = state.scenario().expect("un scénario");
+                assert_eq!(scenario.city_levels(), [7, 10]);
+                let march = decide(
+                    state,
+                    SOLO,
+                    &basic(card(March, 1)),
+                    &mut GameRngs::resume(RANDOM_CITY_SEED, &runner.rng_positions()),
+                )
+                .expect("légale");
+                let marched = march.iter().fold(state.clone(), apply);
+                let explore = Action::Explore {
+                    position: TilePosition::from_lattice(1, 1),
+                };
+                let mut rngs = GameRngs::resume(RANDOM_CITY_SEED, &runner.rng_positions());
+                let explored = decide(&marched, SOLO, &explore, &mut rngs).expect("légale");
+                let city = explored.iter().find_map(|event| match event {
+                    Event::CityPlaced { color, level, .. } => Some((*color, *level)),
+                    _ => None,
+                });
+                assert_eq!(city, Some((BasicColor::Red, 7)));
+            },
+        },
+        Prepared {
             // Spec 063 et 065 : partie terminée, la fenêtre de fin s'ouvre dès le chargement.
             name: "fin-de-partie",
             rngs: None,
@@ -5322,8 +5371,12 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     Outcome::Failed
                 }),
                 team: None,
-                city_level: None,
-                random_cities: false,
+                // Spec #438 : la dernière Conquête accomplie, contre des cités renforcées.
+                city_level: (i == 9).then(|| CityLevelRecord {
+                    change: 2,
+                    levels: vec![7, 10],
+                }),
+                random_cities: i == 9,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,

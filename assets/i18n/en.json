@@ -444,6 +444,8 @@
       "scoring": "One score for the team: the lowest fame, plus your best player in each achievement (no titles).\n+10 per conquered city, +10 if each of you leads a city, +15 if all are conquered.\nMission accomplished: +30 per unplayed round, +1 per card in the dummy's deck, +5 if the end of the round was not announced."
     },
     "cities_progress": "Cities conquered: {conquered}/{total}",
+    "city_levels": "City levels, in reveal order: {levels}",
+    "random_cities": "City colors drawn at random",
     "last_turn_next_conquest": "All cities are conquered: one last turn after this one."
   },
   "score": {
@@ -1368,6 +1370,8 @@
     "not_recorded": "Score not recorded (see the logs).",
     "ai_player": "{name} ({hero}, {level} level)",
     "dummy": "Dummy player: {hero}",
+    "city_level": "City level {change}: {levels}",
+    "random_cities": "Random cities",
     "no_winner": "—",
     "title_bonus": "title {bonus}",
     "hero_level": "{hero} · {level} level",
@@ -1581,7 +1585,6 @@
     "options": {
       "dummy": "Dummy player",
       "dummy_help": "It sets the pace of the Round. Without it, you play at your own pace.",
-      "none": "No option for this scenario.",
       "dummy_hero": "Dummy player's Hero",
       "dummy_hero_random": "Random",
       "dummy_required": "This scenario is played with the Dummy player.",
@@ -1589,10 +1592,17 @@
       "cooperative_assault": "Cooperative city assault",
       "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance.",
       "interactions": "Skills and spells against other players",
-      "interactions_help": "Each hero has one more skill, aimed at the others, and four spells can harm them. Uncheck for a friendlier game."
+      "interactions_help": "Each hero has one more skill, aimed at the others, and four spells can harm them. Uncheck for a friendlier game.",
+      "city_level": "City level",
+      "city_level_result": "Levels: {levels}",
+      "city_level_help": "Added to the level of every city in the scenario, between 1 and 11: the higher the level, the tougher the defenders. Scoring does not take it into account.",
+      "random_cities": "Random cities",
+      "random_cities_help": "Each city's color is drawn when its tile is revealed, instead of being the one on the tile. Its defenders, their bonus and what you can buy there follow the drawn color."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
+    "recap_city_level": "city level {change}",
+    "recap_random_cities": "random cities",
     "tutorial": "Tutorial",
     "tutorial_help": "A guided game to learn how to play, over the first three turns.",
     "tutorial_hero": "The tutorial is played with Tovak.",

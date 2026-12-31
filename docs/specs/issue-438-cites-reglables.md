@@ -1,6 +1,6 @@
 # #438 — Cités : niveaux réglables, couleurs au hasard
 
-- Statut : validée (Mathieu, 2026-12-31)
+- Statut : implémentée (validée par Mathieu le 2026-12-31)
 - Issue : #438 (milestone v0.8.0)
 - Dépend de : spec 062 (cités, niveaux, défenseurs), 064, #193 et #198 (scénarios à cités), 061 et #192 (étape Options), #307
   (détail du tableau des scores), 038 (un générateur par usage du hasard)

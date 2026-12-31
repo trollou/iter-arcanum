@@ -152,14 +152,8 @@ fn decide_explore(
     // Spec 043 : puis les défenseurs face cachée des sites fortifiés, retournés aussitôt
     // de jour s'ils touchent la figurine (Q4).
     // Spec 062 : la cité de la tuile et ses défenseurs, au niveau du scénario.
-    let placed = defenders(
-        tile,
-        *position,
-        next_city_level(state),
-        &mut piles,
-        &mut discards,
-        rngs,
-    );
+    let city = tile.is_city().then(|| next_city(state, rngs)).flatten();
+    let placed = defenders(tile, *position, city, &mut piles, &mut discards, rngs);
     let revealed = state
         .figure(player)
         .map(|figure| reveals_next_to(state, reveal_time(state, player), figure, &placed))

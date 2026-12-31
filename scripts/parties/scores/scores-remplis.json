@@ -301,6 +301,13 @@
       "scenario": "FirstReconnaissance"
     },
     {
+      "city_level": {
+        "change": 2,
+        "levels": [
+          7,
+          10
+        ]
+      },
       "dummy_hero": null,
       "ended_at": "2026-07-10T15:39:00+01:00",
       "game_id": "demo-09",
@@ -334,6 +341,7 @@
           "total": 243
         }
       ],
+      "random_cities": true,
       "scenario": "SoloConquest"
     },
     {

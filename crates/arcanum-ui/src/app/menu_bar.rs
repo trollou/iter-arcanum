@@ -92,7 +92,11 @@ impl IterArcanumApp {
             }
             // Issue #464 : l'objectif du scénario, à côté de son nom.
             if let Some(cities) = &bar.cities_progress {
-                ui.label(cities);
+                let label = ui.label(cities);
+                // Spec #438 (C19) : les niveaux des cités.
+                if let Some(tooltip) = &bar.cities_tooltip {
+                    label.on_hover_text(tooltip);
+                }
                 ui.separator();
             }
             let start = ui.cursor().min;
