@@ -9,7 +9,7 @@
   (libellés), arcanum-ui
 - Maquette : aucune
 - Sans objet : Raccourcis clavier (cases et boutons de la nouvelle partie, à la souris comme les autres options), Critères mesurés
-- Implémentation en **un fil** si la Mégapole part à part (Q1)
+- Implémentation en **un fil**
 
 ## Objectif
 
@@ -49,7 +49,7 @@ Termes du glossaire : Cité, Niveau de la cité, Carte de cité, Défenseur, Ré
   contenu de la case (`Map::space`) ou par `CityState::color` : les deux doivent toujours donner la même couleur (C8).
 - **Hasard** : un usage nouveau, le tirage de la carte de cité, avec son propre générateur (spec 038). Il ne décale aucun autre tirage :
   à graine égale, tuiles, dés et pioches sont les mêmes avec ou sans l'option (C10).
-- **Score inscrit** (`ScoreRecord`) : le réglage des niveaux s'il n'est pas 0, les niveaux obtenus, et l'option cités au hasard (Q2). Absents
+- **Score inscrit** (`ScoreRecord`) : le réglage des niveaux s'il n'est pas 0, les niveaux obtenus, et l'option cités au hasard (Q1). Absents
   d'une partie d'avant.
 
 ## Actions et événements
@@ -217,7 +217,7 @@ Le tableau des scores se vérifie avec les parties de démonstration existantes,
 
 ## Hors périmètre
 
-- **Mégapole** (MKUE p. 18, *Megapolis*) : issue à part (Q1).
+- **Mégapole** (MKUE p. 18, *Megapolis*) : issue #502 (D2).
 - Un niveau différent choisi pour chaque cité (D1).
 - Nombre de cités et de tuiles au choix : #442 (variante Plateau).
 - Réglage des ordinateurs à d'autres niveaux que ceux du livret : #387 vise les scénarios du livret.
@@ -225,11 +225,7 @@ Le tableau des scores se vérifie avec les parties de démonstration existantes,
 
 ## Questions ouvertes
 
-- **Q1 — La Mégapole à part ?** Proposition : oui, une issue `Feature` à elle, dans la v0.8.0, juste après #438 (Rank 15). Une cité sur deux
-  cases touche presque tout ce qui lit une cité : révélation, déplacement d'une moitié à l'autre, assaut depuis les deux cases,
-  deux bonus en même temps, assaut coopératif, achats des deux cartes, limite de main, dessin sur le plateau, estimation des
-  ordinateurs. Les deux options de cette spec se codent en un fil ; avec la Mégapole, il en faudrait trois ou quatre.
-- **Q2 — Le tableau des scores garde-t-il ces réglages ?** Proposition : oui, dans le détail d'une partie, seulement quand ils diffèrent du
+- **Q1 — Le tableau des scores garde-t-il ces réglages ?** Proposition : oui, dans le détail d'une partie, seulement quand ils diffèrent du
   livret. Le décompte ne change pas avec le niveau : sans cette ligne, une victoire contre des cités très affaiblies se confond avec une
   vraie. Les colonnes du tableau ne changent pas.
 
@@ -237,3 +233,4 @@ Le tableau des scores se vérifie avec les parties de démonstration existantes,
 
 - **D1** (Mathieu, 2026-12-31) — Un réglage global des niveaux (« +1 », « +2 »), pas un niveau par cité : plus simple à l'écran. Cas : C1, C3,
   C4, C11 à C17, C20.
+- **D2** (Mathieu, 2026-12-31) — La Mégapole dans une issue à part (#502), traitée juste après #438.

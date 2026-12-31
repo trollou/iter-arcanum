@@ -323,7 +323,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | City card (bonus, interaction) | Carte de cité ; bonus de la cité | `CityState::color` (spec 062) |
 | City leader | Seigneur de la cité (carte FR) | `CityState::leader` (spec 062) |
 | City figure (base circles) | Cercles de la figurine ; défenseurs de la cité | `cities.ron` (spec 062) |
-| Megapolis | Mégapole | — (hors périmètre, spec 062) |
+| Megapolis | Mégapole | — (issue #502) |
 | Random Cities | Cités au hasard (couleur de la cité tirée à sa révélation) | — (spec #438) |
 | Day/Night board | Plateau Jour/Nuit | — (la donnée est `TimeOfDay`) |
 | Reveal (a tile) | Révéler | `TileRevealed` |
