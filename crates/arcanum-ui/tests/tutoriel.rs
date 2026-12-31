@@ -1194,6 +1194,32 @@ fn bubble_line_breaks_only_at_plain_spaces() {
     );
 }
 
+/// Specs #472 et #473 : un mot de couleur porte la forme de ce qu'il nomme, un cristal ou un mana.
+#[test]
+fn crystals_keep_their_shape_in_bubbles() {
+    for catalog in [french(), english()] {
+        for (id, expected) in [
+            ("d3", vec![true]),
+            ("s3_3b", vec![true]),
+            ("mine", vec![true]),
+            ("cry", vec![true]),
+            ("mana", vec![false, false]),
+            ("s1_3", vec![false, false]),
+        ] {
+            let text = catalog.text(&format!("tutorial.step.{id}"));
+            let crystals: Vec<bool> = bubble_words(&text, &catalog)
+                .into_iter()
+                .flatten()
+                .filter_map(|(piece, _)| match piece {
+                    ValuePiece::Colored { crystal, .. } => Some(crystal),
+                    _ => None,
+                })
+                .collect();
+            assert_eq!(crystals, expected, "{id} : {text}");
+        }
+    }
+}
+
 /// Spec #472, C13 : ce que disent `d2` et `d3` du joueur fantôme est vrai (MKUE p. 15, Dummy
 /// Player).
 #[test]

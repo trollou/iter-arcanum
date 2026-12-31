@@ -1,6 +1,6 @@
-# Référence de scripts/qualite.sh : 1706eef 2026-12-30 ; une mesure par ligne.
-lignes_src 98897
-lignes_tests 145247
+# Référence de scripts/qualite.sh : 52d732b 2026-12-31 ; une mesure par ligne.
+lignes_src 99541
+lignes_tests 145723
 plus_gros_fichier 2944
 fichiers_trop_longs 2
 fonctions_trop_longues 53

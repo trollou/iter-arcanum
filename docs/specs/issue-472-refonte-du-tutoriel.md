@@ -247,8 +247,9 @@ Aucun champ de vue nouveau. Lus dans `PlayerView` : `dummy` (tactique, deck, dé
 
 - **Gras** : egui n'embarque pas de police grasse. Ajout d'`Ubuntu-Bold.ttf` (331 Ko, licence *Ubuntu Font License 1.0*, déjà
   acceptée pour la police d'egui), avec sa licence à côté et une ligne dans `NOTICE`. Utilisée seulement dans les bulles.
-- **Icônes dans les bulles** : sur une pastille sombre, pour rester lisibles sur le fond clair ; les couleurs de mana par un carré,
-  comme la Source (vérification à l'œil).
+- **Icônes dans les bulles** : sur une pastille sombre, pour rester lisibles sur le fond clair ; devant un mot de couleur, le dé de la
+  Source, ou un cristal quand la bulle parle d'un cristal (`d3`, `s3_3b`, `mine`, `cry` : repère `<white_crystal>`), chacun ayant la
+  même forme partout (spec #473).
 - **Flèche** : pointe la première cible, bulle à côté de la cible et jamais dessus ; pour une carte, bulle à côté de la carte et flèche
   longue jusqu'à l'effet ; pour un bouton rond du plateau, bulle à droite ou à gauche pour ne cacher ni le héros ni l'ennemi.
 - **Plateau** : au début d'une étape qui vise une case, la vue glisse pour la montrer (`map`, `s3_2`…).

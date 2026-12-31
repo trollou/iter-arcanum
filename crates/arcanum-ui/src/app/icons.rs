@@ -178,7 +178,7 @@ impl IterArcanumApp {
                     ValuePiece::Text(text) => {
                         ui.label(text);
                     }
-                    ValuePiece::Colored { text, color } => {
+                    ValuePiece::Colored { text, color, .. } => {
                         ui.colored_label(super::widgets::mana_text_color(*color), text);
                     }
                 }
@@ -468,7 +468,7 @@ pub(super) fn marked_label(
                 ValuePiece::Text(words) => {
                     ui.add(egui::Label::new(style(words)).wrap());
                 }
-                ValuePiece::Colored { text, color } => {
+                ValuePiece::Colored { text, color, .. } => {
                     let text = style(text).color(super::widgets::mana_text_color(color));
                     ui.add(egui::Label::new(text).wrap());
                 }
@@ -489,13 +489,13 @@ pub(super) fn marked_label(
 }
 
 /// Un mot d'une bulle du tutoriel, d'un seul bloc pour ne pas se couper en fin de ligne : textes,
-/// icônes sur une pastille sombre (la bulle est claire), dé de la Source devant un mot de
-/// couleur (specs #472 et #473).
+/// icônes sur une pastille sombre (la bulle est claire), dé de la Source, ou cristal, devant un mot
+/// de couleur (specs #472 et #473).
 pub(super) fn bubble_word(ui: &mut egui::Ui, word: &crate::BubbleWord, color: Color32, size: f32) {
     const HEIGHT: f32 = 20.0;
     const ICON_WIDTH: f32 = 22.0;
-    const DIE: f32 = 16.0;
-    const DIE_WIDTH: f32 = 19.0;
+    const MANA: f32 = 16.0;
+    const MANA_WIDTH: f32 = 19.0;
     const DARK: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x30);
     let icons: MarkerIcons = ui
         .ctx()
@@ -515,7 +515,7 @@ pub(super) fn bubble_word(ui: &mut egui::Ui, word: &crate::BubbleWord, color: Co
         .iter()
         .map(|(piece, bold)| match piece {
             ValuePiece::Text(text) => (piece, 0.0, Some(galley(text, *bold))),
-            ValuePiece::Colored { text, .. } => (piece, DIE_WIDTH, Some(galley(text, *bold))),
+            ValuePiece::Colored { text, .. } => (piece, MANA_WIDTH, Some(galley(text, *bold))),
             ValuePiece::Icon(value) if icons.0.contains_key(&value.icon) => {
                 (piece, ICON_WIDTH, None)
             }
@@ -531,9 +531,14 @@ pub(super) fn bubble_word(ui: &mut egui::Ui, word: &crate::BubbleWord, color: Co
     for (index, (piece, before, text)) in pieces.into_iter().enumerate() {
         let slot = Rect::from_min_size(egui::pos2(x, rect.top()), Vec2::new(before, HEIGHT));
         match piece {
-            ValuePiece::Colored { color, .. } => {
-                let die = Rect::from_center_size(slot.center(), Vec2::splat(DIE));
-                paint_mana(ui.painter(), die, PaidMana::Die, *color, 255);
+            ValuePiece::Colored { color, crystal, .. } => {
+                let kind = if *crystal {
+                    PaidMana::Crystal
+                } else {
+                    PaidMana::Die
+                };
+                let square = Rect::from_center_size(slot.center(), Vec2::splat(MANA));
+                paint_mana(ui.painter(), square, kind, *color, 255);
             }
             ValuePiece::Icon(value) => {
                 if let Some(&texture) = icons.0.get(&value.icon) {
