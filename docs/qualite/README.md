@@ -2,7 +2,7 @@
 
 `scripts/qualite.sh` mesure la qualité du code et la compare à une référence versionnée
 (`reference.txt`, ici). C'est un **rapport, jamais bloquant** : il alimente le bilan de fin de spec
-(CLAUDE.md, étape 6) et ne tourne pas dans la CI, pour ne consommer aucune minute.
+(`docs/methode.md`, étape 7) et ne tourne pas dans la CI, pour ne consommer aucune minute.
 
 ## Quand le lancer
 
