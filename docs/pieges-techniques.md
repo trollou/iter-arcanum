@@ -48,6 +48,13 @@ de chercher la cause. Une ligne par piège ; ajouter le sien dans la PR qui le d
 - Une session `from_save` ou « Charger… » n'a sa décision en attente (actions légales) qu'après un `run_frame` : un
   test qui lit l'écran après chargement appelle `run_frame()` d'abord.
 
+## Git
+
+- **Reprendre une maquette** : copier ses fichiers (`git checkout <maquette> -- <chemins>`) remet leur ancienne version et
+  efface en silence ce que `main` y a changé depuis (spec #472, issue #486). La fusionner sans commiter, après le commit des
+  tests rouges, puis retirer ce qui ne sert pas. Contrôler ensuite, par rapport à `main`, que seuls les fichiers attendus
+  changent, et relire leurs lignes supprimées.
+
 ## Rust et dépendances
 
 - **Hook `cargo fmt`** : il ne part qu'après Edit ou Write (un `.rs` écrit par heredoc n'est pas formaté), et jamais
