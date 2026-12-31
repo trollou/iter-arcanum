@@ -42,6 +42,10 @@ const LIST_WIDTH: f32 = 340.0;
 const LIST_PORTRAIT: f32 = 56.0;
 const SHEET_PORTRAIT: f32 = 300.0;
 const SEED_FIELD_WIDTH: f32 = 220.0;
+/// La place de « Votre partie : » dans l'en-tête, avant le récapitulatif.
+const RECAP_LABEL_WIDTH: f32 = 130.0;
+/// Côté des boutons « − » et « + » du niveau des cités.
+const STEP_BUTTON: f32 = 32.0;
 
 impl IterArcanumApp {
     /// L'écran plein, dans `ui` (la place sous la barre de menu) ; `enabled` est faux quand la
@@ -582,12 +586,14 @@ fn header(ui: &mut egui::Ui, screen: &NewGameScreen, clicked: &mut Option<Comman
                 .corner_radius(CornerRadius::same(8))
                 .inner_margin(Margin::symmetric(14, 8))
                 .show(ui, |ui| {
-                    ui.label(
-                        RichText::new(&screen.recap)
-                            .size(15.0)
-                            .strong()
-                            .color(STRONG),
-                    );
+                    // Spec #438 : avec toutes ses options, il passe à la ligne au lieu de couvrir
+                    // les étapes ; « Votre partie : » garde sa place à gauche.
+                    ui.set_max_width((ui.available_width() - RECAP_LABEL_WIDTH).max(200.0));
+                    let recap = RichText::new(&screen.recap)
+                        .size(15.0)
+                        .strong()
+                        .color(STRONG);
+                    ui.add(egui::Label::new(recap).wrap());
                 });
             ui.label(RichText::new(&screen.recap_label).size(15.0).color(MUTED));
         });
@@ -625,33 +631,37 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
 
 /// Spec #438 : « Niveau des cités [−] +2 [+] », et dessous les niveaux obtenus.
 fn city_level_option(ui: &mut egui::Ui, option: &CityLevelOption, clicked: &mut Option<Command>) {
-    ui.horizontal(|ui| {
-        ui.label(
-            RichText::new(&option.label)
-                .size(18.0)
-                .strong()
-                .color(STRONG),
-        );
-        ui.add_space(12.0);
-        let mut button = |ui: &mut egui::Ui, sign: &str, button: &CityLevelButton| {
-            let widget = egui::Button::new(RichText::new(sign).size(18.0).strong())
-                .min_size(vec2(32.0, 32.0));
-            if ui.add_enabled(button.enabled, widget).clicked() {
-                *clicked = Some(button.command);
-            }
-        };
-        button(ui, "\u{2212}", &option.lower);
-        // Largeur fixe : « + » ne bouge pas sous la souris quand le nombre change.
-        ui.add_sized(
-            vec2(32.0, 32.0),
-            egui::Label::new(
-                RichText::new(&option.change)
+    // Le libellé se centre sur la hauteur des boutons.
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = STEP_BUTTON;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(&option.label)
                     .size(18.0)
                     .strong()
                     .color(STRONG),
-            ),
-        );
-        button(ui, "+", &option.raise);
+            );
+            ui.add_space(12.0);
+            let mut button = |ui: &mut egui::Ui, sign: &str, button: &CityLevelButton| {
+                let widget = egui::Button::new(RichText::new(sign).size(18.0).strong())
+                    .min_size(Vec2::splat(STEP_BUTTON));
+                if ui.add_enabled(button.enabled, widget).clicked() {
+                    *clicked = Some(button.command);
+                }
+            };
+            button(ui, "\u{2212}", &option.lower);
+            // Largeur fixe : « + » ne bouge pas sous la souris quand le nombre change.
+            ui.add_sized(
+                Vec2::splat(STEP_BUTTON),
+                egui::Label::new(
+                    RichText::new(&option.change)
+                        .size(18.0)
+                        .strong()
+                        .color(STRONG),
+                ),
+            );
+            button(ui, "+", &option.raise);
+        });
     });
     ui.label(RichText::new(&option.result).size(15.0).color(MUTED));
 }
@@ -794,12 +804,13 @@ fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
                 .iter()
                 .map(|random| (&random.label, &random.help)),
         );
+    // Quatre aides et la graine tiennent en 1366 × 768 (spec #438).
     for (index, (label, help)) in helps.enumerate() {
         if index > 0 {
-            ui.add_space(24.0);
+            ui.add_space(16.0);
         }
-        ui.label(RichText::new(label).size(32.0).strong().color(TITLE));
-        ui.add_space(12.0);
+        ui.label(RichText::new(label).size(24.0).strong().color(TITLE));
+        ui.add_space(6.0);
         ui.add(egui::Label::new(RichText::new(help).size(17.0).color(BODY)).wrap());
     }
 }
