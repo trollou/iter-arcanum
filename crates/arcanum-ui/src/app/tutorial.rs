@@ -46,16 +46,29 @@ fn bubble_layer() -> LayerId {
     LayerId::new(Order::Tooltip, Id::unique("tutorial_bubble"))
 }
 
+/// La couche du dessus en `pos`, sans compter la bulle : elle se déplacera, et ne doit ni cacher sa
+/// cible ni masquer la fenêtre qui la cache (issue #490 ; `layer_id_at` rendrait la bulle).
+/// Les infobulles, du même ordre qu'elle, ne comptent pas non plus.
+fn layer_under_bubble(ctx: &egui::Context, pos: Pos2) -> Option<LayerId> {
+    ctx.memory(|memory| {
+        memory
+            .layer_ids()
+            .filter(|layer| {
+                layer.order < bubble_layer().order
+                    && memory.areas().is_visible(layer)
+                    && memory
+                        .area_rect(layer.id)
+                        .is_some_and(|area| area.contains(pos))
+            })
+            .last()
+    })
+}
+
 /// Relève `rect` si l'étape vise `target`.
 pub(super) fn mark(ui: &egui::Ui, target: TutorialTarget, rect: Rect) {
     let ctx = ui.ctx();
     // Une cible recouverte par une autre couche (fenêtre ouverte) ne se surligne pas : le clic irait à la fenêtre.
-    // La bulle, elle, se déplacera : la compter la figerait sur sa cible.
-    let bubble = bubble_layer();
-    if ctx
-        .layer_id_at(rect.center())
-        .is_some_and(|layer| layer != ui.layer_id() && layer != bubble)
-    {
+    if layer_under_bubble(ctx, rect.center()).is_some_and(|layer| layer != ui.layer_id()) {
         return;
     }
     ctx.data_mut(|data| {
@@ -552,20 +565,25 @@ mod tests {
         assert!(rect.right() < button.left(), "{rect:?}");
     }
 
-    /// Les cibles relevées quand une zone de la couche `covering` recouvre la cible.
-    fn found_under(covering: LayerId) -> Vec<(usize, Rect)> {
+    /// Les cibles relevées quand les couches de `images`, une liste par image, recouvrent la cible.
+    fn found_under(images: &[Vec<LayerId>]) -> Vec<(usize, Rect)> {
+        found_near(images, pos2(50.0, 50.0))
+    }
+
+    fn found_near(images: &[Vec<LayerId>], corner: Pos2) -> Vec<(usize, Rect)> {
         let ctx = egui::Context::default();
         let target = Rect::from_min_size(pos2(100.0, 100.0), vec2(50.0, 20.0));
-        // Trois images : egui mesure les zones, puis les place d'après l'image d'avant.
-        for _ in 0..3 {
+        for layers in images {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 begin(ui.ctx(), vec![TutorialTarget::Hand, TutorialTarget::Menu]);
                 mark(ui, TutorialTarget::Menu, target);
                 mark(ui, TutorialTarget::Source, target);
-                egui::Area::new(covering.id)
-                    .order(covering.order)
-                    .fixed_pos(pos2(50.0, 50.0))
-                    .show(ui.ctx(), |ui| ui.allocate_space(vec2(200.0, 200.0)));
+                for layer in layers {
+                    egui::Area::new(layer.id)
+                        .order(layer.order)
+                        .fixed_pos(corner)
+                        .show(ui.ctx(), |ui| ui.allocate_space(vec2(200.0, 200.0)));
+                }
             });
             output.textures_delta.clear();
         }
@@ -573,12 +591,90 @@ mod tests {
             .unwrap_or_default()
     }
 
+    fn window_layer() -> LayerId {
+        LayerId::new(Order::Middle, Id::unique("window"))
+    }
+
+    fn ranks(found: &[(usize, Rect)]) -> Vec<usize> {
+        found.iter().map(|(rank, _)| *rank).collect()
+    }
+
     /// Spec #472, L2 : la bulle posée sur sa cible ne la cache pas ; une fenêtre, si.
     #[test]
     fn bubble_never_hides_its_target() {
-        let found = found_under(bubble_layer());
-        assert_eq!(found.iter().map(|(rank, _)| *rank).collect::<Vec<_>>(), [1]);
-        let window = LayerId::new(Order::Middle, Id::unique("window"));
-        assert_eq!(found_under(window), []);
+        // Trois images : egui mesure les zones, puis les place d'après l'image d'avant.
+        assert_eq!(ranks(&found_under(&vec![vec![bubble_layer()]; 3])), [1]);
+        assert_eq!(found_under(&vec![vec![window_layer()]; 3]), []);
+    }
+
+    /// Issue #490 : une infobulle, de passage sous le pointeur, ne cache pas la cible.
+    #[test]
+    fn tooltip_never_hides_a_target() {
+        let tooltip = LayerId::new(Order::Tooltip, Id::unique("tooltip"));
+        assert_eq!(ranks(&found_under(&vec![vec![tooltip]; 3])), [1]);
+    }
+
+    /// Issue #490 : la bulle posée sur une fenêtre qui cache la cible ne la découvre pas ; sinon
+    /// elle va et vient d'une image à l'autre.
+    #[test]
+    fn bubble_over_a_window_does_not_uncover_the_target() {
+        assert_eq!(
+            found_under(&vec![vec![window_layer(), bubble_layer()]; 3]),
+            []
+        );
+    }
+
+    /// Issue #490 : une fenêtre fermée ou posée ailleurs ne cache pas la cible sous la bulle.
+    #[test]
+    fn closed_or_distant_window_hides_nothing() {
+        let mut images = vec![vec![window_layer(), bubble_layer()]; 3];
+        images.extend(vec![vec![bubble_layer()]; 2]);
+        let closed = found_under(&images);
+        assert_eq!(ranks(&closed), [1]);
+        let distant = found_near(&vec![vec![window_layer()]; 3], pos2(300.0, 300.0));
+        assert_eq!(ranks(&distant), [1]);
+    }
+
+    /// Issue #493 : la fenêtre des tactiques est une seule cible, des tactiques à « Valider », et la bulle
+    /// tient dessous.
+    #[test]
+    fn bubble_stands_below_the_tactic_window() {
+        let catalog =
+            Catalog::from_json_str(arcanum_i18n::Language("fr".into()), "{}").expect("catalogue");
+        let height = |take: Option<crate::PurchaseButton>| {
+            let window = crate::TacticWindow {
+                title: "Choisir une tactique".into(),
+                slots: vec![None; 6],
+                take,
+            };
+            let ctx = egui::Context::default();
+            for _ in 0..3 {
+                let input = egui::RawInput {
+                    screen_rect: Some(SCREEN),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    begin(ui.ctx(), vec![TutorialTarget::Tactics]);
+                    super::super::windows::tactic_window(ui.ctx(), &window, &catalog);
+                });
+                output.textures_delta.clear();
+            }
+            let found: Vec<(usize, Rect)> = ctx
+                .data(|data| data.get_temp(found_id()))
+                .unwrap_or_default();
+            assert_eq!(ranks(&found), [0]);
+            let (rect, _) = place(SCREEN, BUBBLE, pointed(&found), &[found[0].1]);
+            assert!(rect.top() > found[0].1.bottom(), "{rect:?}");
+            found[0].1.height()
+        };
+        let take = crate::PurchaseButton {
+            label: "Valider".into(),
+            command: None,
+            tooltip: None,
+            card: None,
+            shortcut: None,
+            primary: false,
+        };
+        assert!(height(Some(take)) > height(None) + 10.0);
     }
 }
