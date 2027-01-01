@@ -52,6 +52,7 @@ Fait : C1 à C25, C41, L1 à L4, A1 à A6. La maquette est fusionnée dans la br
 
 - L'arène a montré deux vainqueurs dans une partie : un joueur sans carte entrait par une compétence sur le portail occupé, puis annonçait
   la fin de la manche sans combat ni retraite. Il n'entre plus sur la case d'un autre (L1 ; spec #194, L15), dans tous les scénarios.
+  Puis une deuxième fois chez Expert, avec des cartes en main : arrivé par une unité, il annonçait. Ce n'est plus permis (L17).
 - Le même joueur peut encore se déplacer ailleurs avant d'annoncer, alors que MKUE p. 6, 3.b et 4 lui fait passer son tour : écart connu,
   hors de cette spec, signalé à Mathieu.
 - À quatre, la manche 1 éliminait des ordinateurs qui attaquaient les voisins du portail : voir « Essai de faisabilité » de la spec.

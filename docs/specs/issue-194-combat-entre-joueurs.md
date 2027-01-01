@@ -342,6 +342,8 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
   (`out_of_cards_during_interaction_still_ends_turn`), à la fin d'un assaut coopératif
   (`participant_out_of_cards_still_ends_turn`) et dans le dernier tour d'une manche déjà annoncée
   (`out_of_cards_in_last_turn_of_round_still_ends_turn`).
+- **L17** (spec #439, L1) — Arrivé sur la case d'un autre héros par une unité ou une compétence, sans carte jouée : il ne peut
+  plus annoncer la fin de la manche, il l'attaque ou finit son tour (p. 6, 6.b ; `no_announcement_from_another_heros_space`).
 
 ## Information cachée
 
