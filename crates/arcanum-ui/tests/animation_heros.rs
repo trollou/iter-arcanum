@@ -253,9 +253,9 @@ fn moving_hero_walks_two_steps_per_space() {
     let walked = [
         (-0.4, 0.0),
         (0.0, 0.0),
-        (0.275, 1.0),
-        (0.55, 2.0),
-        (0.825, 3.0),
+        (0.15, 1.0),
+        (0.3, 2.0),
+        (0.45, 3.0),
     ];
     for (elapsed, steps) in walked {
         let HeroMotion::Walk(walked) = at(elapsed) else {
@@ -263,7 +263,7 @@ fn moving_hero_walks_two_steps_per_space() {
         };
         assert!((walked - steps).abs() < 1e-3, "{walked} pas à {elapsed}");
     }
-    assert_eq!(at(1.1001), HeroMotion::Rest);
+    assert_eq!(at(0.6001), HeroMotion::Rest);
 }
 
 // C7.
@@ -284,7 +284,7 @@ fn move_restarts_the_sequence_clock() {
     let path = [a, b];
     let moving = at(b, 12.1, Some(&path));
     assert!(matches!(moving, HeroMotion::Walk(_)), "{moving:?}");
-    // Arrivée à 12,55 s : la séquence suivante commence 10,1 s plus tard.
+    // Arrivée à 12,3 s : la séquence suivante commence 10,1 s plus tard.
     let arrived = 12.0 + WALK_STEP_SECONDS;
     assert_eq!(at(b, arrived + 0.01, Some(&path)), HeroMotion::Rest);
     let before = at(b, arrived + SEQUENCE_START - 0.05, Some(&path));
