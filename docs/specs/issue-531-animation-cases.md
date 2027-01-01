@@ -28,20 +28,23 @@ Aucune règle du livret. Ce que la spec fixe :
 | Site | Animation | Rythme |
 |---|---|---|
 | Portail | La spirale tourne, son cœur blanc respire. | un tour en 6 s, sans arrêt |
-| Village | Des bouffées de fumée montent d'une petite cheminée (ajoutée au dessin), grossissent et s'effacent. | sans arrêt, 5 s par bouffée |
+| Village | Des bouffées de fumée montent de deux cheminées, grossissent et s'effacent. | sans arrêt, 5 s par bouffée |
 | Forteresse, cité, Mégapole | Les drapeaux ondulent. | sans arrêt |
 | Antre, Sombre Terrier | Des yeux clignent, parfois deux fois ; de temps en temps, ils disparaissent une seconde. | toutes les 3 à 6 s |
 | Tour de mage | La lumière du sommet enfle et retombe, des éclats scintillent. | 3 s |
 | Donjon | Les torches vacillent ; les yeux clignent comme ceux de l'antre. | sans arrêt |
 | Tombeau | De petites flammes vertes montent entre les tombes, la gemme du fronton luit. | 6 s par flamme |
 | Monastère | La cloche se balance 4 s. | toutes les 20 s |
+| Monastère incendié | Les braises rougeoient ; des étincelles et une fumée sombre montent des ruines. | sans arrêt |
 | Clairière | Les lucioles dérivent et scintillent, une onde s'élargit sur la source. | sans arrêt |
 | Mine | Un éclat passe d'un cristal à l'autre. | toutes les 9 s |
 | Ruines | Un corbeau sur l'arche se retourne et bat des ailes. | toutes les 11 s |
 
 - **Drapeau du héros** sur un site conquis : il ondule comme ceux de la forteresse.
 - **Site conquis** : un antre ou un Sombre Terrier conquis n'a plus d'yeux, animations coupées ou non, puisqu'on n'y entre plus (spec 044,
-  C19). Le donjon garde les siens : on y entre encore. La cloche d'un monastère incendié ne bouge plus.
+  C19). Le donjon garde les siens : on y entre encore.
+- **Monastère incendié** : il ne sert plus à rien (spec 041, Compendium, *Combat* S17) et prend son propre dessin, en ruine, dès que le
+  Bouclier est posé. Le drapeau du héros y reste.
 - **Décalage** : deux sites semblables ne bougent pas ensemble ; leur décalage vient de leur case.
 
 ### Créatures des cases vides
@@ -72,8 +75,9 @@ tous les ennemis d'une même pile, teinté comme aujourd'hui (spec 075, C18).
 ### Dessins refaits
 
 Plaine, désert, marais, terres désolées, lac, collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (vraie
-brèche), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de fleurs : D4) et Sombre Terrier
-(un arbre mort, des galeries entre ses racines : D5). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
+brèche), village (cinq maisons autour d'une place pavée, le puits au centre : D6), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de fleurs : D4) et Sombre Terrier
+(un arbre mort, des galeries entre ses racines : D5). Un dessin nouveau : le monastère incendié (toit effondré, clocher sans flèche,
+cloche tombée). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
 
 ## Modèle
 
@@ -88,6 +92,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 - **Images** : l'image entière d'un site reste `site/<site>.svg` (animations coupées, fiche d'une unité). Un site animé a en plus
   `site-anime/<site>/fond.svg`, sans ses parties mobiles, et une image par pièce. Le fond sert aussi à l'antre et au Sombre Terrier conquis.
+  Le monastère incendié est une image de site de plus, `site/monastery_burned.svg`.
   Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
 - **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
   sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
@@ -105,7 +110,8 @@ Données nouvelles, toutes dans arcanum-ui :
   reste entre 3 et 6 s (`den_eyes_blink_now_and_then`).
 - **C4** — Antre et Sombre Terrier conquis : image sans yeux, aucune pièce, animations permises ou non (`conquered_den_has_no_eyes`).
   Donjon conquis : ses yeux restent (`conquered_dungeon_keeps_its_eyes`).
-- **C5** — La cloche du monastère se balance 4 s sur 20 ; incendié, jamais (`burned_monastery_bell_is_still`).
+- **C5** — La cloche du monastère se balance 4 s sur 20 (`monastery_bell_swings_now_and_then`). Monastère incendié : image en ruine,
+  animations permises ou non, et ses braises au lieu de la cloche (`burned_monastery_lies_in_ruins`).
 - **C6** — Deux villages n'ont pas leurs bouffées au même endroit au même instant (`similar_sites_are_out_of_step`).
 - **C7** — Le drapeau d'un héros sur un site conquis ondule : sa hampe ne bouge pas, son bord libre si (`hero_flag_waves_from_its_pole`).
 - **C8** — Un site d'aventure dont les ennemis sont restés montre ces ennemis à la place du site (spec 044, C41) : aucune scène
@@ -130,7 +136,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Animations coupées, images
 
-- **C16** — Case « Animations » décochée : aucune scène, images entières (sauf C4), aucune image redemandée
+- **C16** — Case « Animations » décochée : aucune scène, images entières (le fond pour C4), aucune image redemandée
   (`no_board_animation_when_disabled`, étendu).
 - **C17** — Chaque image du plateau, pièces comprises, a son fichier SVG (`every_board_image_exists`, étendu).
 - **C18** — Toute pièce dessinée, à n'importe quel instant, fait partie des images chargées d'avance (`every_scene_part_is_preloaded`).
@@ -144,7 +150,8 @@ Données nouvelles, toutes dans arcanum-ui :
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
-porte toujours l'image entière, la scène s'y ajoute. Seul un antre ou un Sombre Terrier conquis change d'image (C4).
+porte toujours l'image entière, la scène s'y ajoute. Seuls un antre ou un Sombre Terrier conquis (C4) et un
+monastère incendié (C5) changent d'image.
 
 ## Cas limites et refus
 
@@ -183,7 +190,8 @@ Non concernés : nombre de joueurs, ordinateur, retour en arrière, sauvegarde, 
 dit par la seule animation : un site conquis porte aussi son drapeau). **Exception à M1** (« moins d'une seconde ») : ces mouvements ne
 montrent aucun changement ; ils restent discrets, et D2 limite le nombre de créatures.
 
-**Parties préparées** : aucune nouvelle. `vitrine-plateau` (grand plateau, cité), `forteresse` (brouillard), `monastere`, `donjon`,
+**Parties préparées** : aucune nouvelle. `vitrine-plateau` (grand plateau, cité), `forteresse` (brouillard), `monastere` (cloche, puis
+incendie), `donjon`,
 `sombre-terrier`, `clairiere`, `cite-cinq-defenseurs` (cinq brouillards), `megapole` (drapeaux des deux moitiés).
 
 ## Découpage
@@ -212,3 +220,4 @@ Aucune.
 - **D3** (Mathieu, 2027-01-01) — Le brouillard des monstres cachés s'anime aussi. Cas C14, C15.
 - **D4** (Mathieu, 2027-01-01) — Nouveau monastère, sans croix, avec deux vitraux sur la façade de droite et deux potées de fleurs.
 - **D5** (Mathieu, 2027-01-01) — Sombre Terrier : l'arbre mort (`racines` dans la maquette), parmi trois propositions (gouffre bordé de côtes géantes, ruche de cire).
+- **D6** (Mathieu, 2027-01-01) — Village redessiné autour d'une place, le puits au centre ; dessin propre au monastère incendié. Cas C5.
