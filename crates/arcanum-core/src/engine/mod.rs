@@ -65,7 +65,8 @@ pub use legal::{
 pub(crate) use legal::{
     after_forced_withdrawal, combinations, cooperative_assault_offers, cooperative_by_spell,
     cooperative_candidates, forced_withdrawal_path, holds_a_deed, must_announce_end_of_round,
-    recruitable_units, skill_choice_cards, turn_action_taken, wings_of_night_castable,
+    out_of_cards, recruitable_units, skill_choice_cards, turn_action_taken,
+    wings_of_night_castable,
 };
 
 /// Quel joueur doit choisir, et quel type de choix.
@@ -302,14 +303,13 @@ fn defender_color(site: Site) -> Option<EnemyColor> {
 /// jetons, pile de secours comprise (cartes de site, *When Revealed* ; specs 031, 033 et 043).
 /// Plus aucun jeton nulle part : le site reste sans défenseur (L4).
 ///
-/// Spec 062 : puis, avec `city_level` (le niveau que le scénario donne à la cité de la tuile ;
-/// `None` pour des cités fermées), la cité entre en jeu avec un défenseur par cercle de sa
-/// figurine (MKUE p. 7, 5.g ; carte City, *When Revealed*) ; plus aucun jeton, moins de défenseurs
-/// (L1).
+/// Spec 062 : puis, avec `city` (`None` pour des cités fermées), la cité de la tuile entre en jeu
+/// avec un défenseur par cercle de sa figurine (MKUE p. 7, 5.g ; carte City, *When Revealed*) ; plus
+/// aucun jeton, moins de défenseurs (L1).
 fn defenders(
     tile_id: TileId,
     position: TilePosition,
-    city_level: Option<u8>,
+    city: Option<NextCity>,
     piles: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     discards: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     rngs: &mut GameRngs,
@@ -328,13 +328,14 @@ fn defenders(
             place(&mut events, color, hex);
         }
     }
-    let Some(level) = city_level else {
+    let Some(NextCity { level, drawn }) = city else {
         return events;
     };
     for &(hex, site) in &sites {
-        let Site::City(color) = site else {
+        let Site::City(printed) = site else {
             continue;
         };
+        let color = drawn.unwrap_or(printed);
         events.push(Event::CityPlaced { hex, color, level });
         for &defender in GameContent::embedded().city_garrison(color, level) {
             place(&mut events, defender, hex);
@@ -594,6 +595,8 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
+        // Issue #504 (MKUE p. 6, 3.b) : sans carte au début du tour, il faut annoncer.
+        && !must_announce_end_of_round(p)
         && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
@@ -619,6 +622,8 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && !state.round_end_announced()
+        // Issue #504 : comme `attackable_player`.
+        && !state.player(player).is_some_and(must_announce_end_of_round)
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)
@@ -640,6 +645,34 @@ pub(crate) fn next_city_level(state: &GameState) -> Option<u8> {
         CityRule::Closed => None,
         CityRule::Levels(levels) => Some(levels.level(state.cities.len())),
     }
+}
+
+/// La prochaine cité révélée.
+#[derive(Clone, Copy)]
+struct NextCity {
+    level: u8,
+    /// La carte de cité tirée, ou rien : la couleur imprimée sur la tuile.
+    drawn: Option<BasicColor>,
+}
+
+/// Le niveau et la carte de la cité qu'une tuile révèle, `None` si les cités sont fermées. Avec les
+/// cités au hasard, la carte est tirée parmi celles qui ne sont pas en jeu (MKUE p. 16, *Random
+/// Cities* ; spec #438).
+fn next_city(state: &GameState, rngs: &mut GameRngs) -> Option<NextCity> {
+    let level = next_city_level(state)?;
+    let random = state
+        .scenario
+        .is_some_and(|scenario| scenario.random_cities());
+    let drawn = random
+        .then(|| {
+            let left: Vec<BasicColor> = BasicColor::ALL
+                .into_iter()
+                .filter(|color| state.cities.values().all(|city| city.color != *color))
+                .collect();
+            left.choose(rngs.rng(RngUsage::CityCard)).copied()
+        })
+        .flatten();
+    Some(NextCity { level, drawn })
 }
 
 /// Vrai si un pas vers cette case est un assaut : forteresse ou tour de mage non conquise

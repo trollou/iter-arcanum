@@ -107,6 +107,166 @@ fn entering_present_owners_keep_attacks_him() {
     );
 }
 
+/// État posé : `player` sans carte en main, ni dans son deck, ni dans sa zone de jeu.
+fn without_cards(state: GameState, player: PlayerId) -> GameState {
+    let cards: Vec<CardId> = state.play_area(player).iter().map(|p| p.card).collect();
+    // Reprendre des cartes jouées (Distorsion temporelle) donne aussi un tour supplémentaire.
+    let state = if cards.is_empty() {
+        state
+    } else {
+        apply(state, &Event::CardsReturnedToHand { player, cards })
+    };
+    let drawn = state.deck(player).to_vec();
+    let held: Vec<CardId> = state.hand(player).iter().chain(&drawn).copied().collect();
+    let drawn = drawn
+        .into_iter()
+        .map(|card| Event::CardDrawn { player, card });
+    let discarded = held
+        .into_iter()
+        .map(|card| Event::CardDiscarded { player, card });
+    let state = drawn
+        .chain(discarded)
+        .fold(state, |state, event| apply(state, &event));
+    assert!(state.deck(player).is_empty() && state.hand(player).is_empty());
+    assert!(state.play_area(player).is_empty());
+    state
+}
+
+// L15, issue #504 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer, pas attaquer.
+#[test]
+fn no_attack_when_end_of_round_must_be_announced() {
+    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
+    let state = without_cards(placed(&state, A, PLAIN), A);
+    assert!(!legal(&state).contains(&attack_b()));
+    assert!(!can_end_turn(&state));
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(picker(&state), B);
+}
+
+// L15, issue #504 — MKUE p. 6, 3.b ; p. 7, 8.b : entrer chez l'autre, présent, serait l'attaquer.
+#[test]
+fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
+    let state = move_points(&keep_of_b(), 3);
+    assert!(legal(&state).contains(&Action::MoveHero { to: KEEP }));
+    let state = without_cards(state, A);
+    assert!(
+        legal(&state)
+            .iter()
+            .any(|action| matches!(action, Action::MoveHero { .. }))
+    );
+    assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
+}
+
+/// État posé : A sur la case de B, une Bannière de protection pour seule carte et des Paysans ; A
+/// assigne la bannière.
+fn last_card_assigned(state: GameState) -> GameState {
+    let peasants = UnitCard::new(Unit::Peasants, 1);
+    let state = recruited(&without_cards(state, A), A, peasants);
+    let state = apply(
+        state,
+        &Event::CardDrawn {
+            player: A,
+            card: banner(),
+        },
+    );
+    let state = act(
+        &state,
+        Action::AssignBanner {
+            card: banner(),
+            unit: peasants,
+        },
+    );
+    assert!(state.hand(A).is_empty() && state.play_area(A).is_empty());
+    state
+}
+
+// L15, issue #504 — MKUE p. 6, 3 et 6.b : le tour commencé avec une carte, assignée depuis, se joue :
+// l'attaque reste permise.
+#[test]
+fn last_card_assigned_still_attacks() {
+    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
+    let state = last_card_assigned(placed(&state, A, PLAIN));
+    assert!(legal(&state).contains(&attack_b()));
+}
+
+// L16, issue #504 — MKUE p. 6, 3 : de même, sans combat possible, on finit son tour.
+#[test]
+fn last_card_assigned_still_ends_turn() {
+    let state = start(Scenario::blitz_conquest());
+    let state = last_card_assigned(placed(&state, A, PLAIN));
+    assert!(can_end_turn(&state));
+}
+
+// Issue #504 — MKUE p. 6, 3.d : la bannière assignée au tour d'avant ne compte plus ; B annonce, A
+// n'a plus rien, son dernier tour est passé.
+#[test]
+fn card_assigned_last_turn_does_not_save_the_final_turn() {
+    let state = start(Scenario::blitz_conquest());
+    let state = last_card_assigned(placed(&state, A, PLAIN));
+    let state = without_cards(act(&state, end_turn(&state)), B);
+    assert_eq!(picker(&state), B);
+    let events = events_of(&state, &Action::AnnounceEndOfRound);
+    assert!(events.contains(&Event::TurnForfeited { player: A }));
+}
+
+// L16, issue #504 — MKUE p. 6, 3 : la dernière Blessure soignée pendant le tour, on le finit.
+#[test]
+fn last_wound_healed_still_ends_turn() {
+    let wound = CardId::new(DeedCard::Wound, 1);
+    let state = without_cards(start(Scenario::blitz_conquest()), A);
+    let events = [
+        Event::CardDrawn {
+            player: A,
+            card: wound,
+        },
+        Event::WoundsHealed {
+            player: A,
+            wounds: vec![wound],
+        },
+    ];
+    let state = events.iter().fold(state, apply);
+    assert!(state.hand(A).is_empty());
+    assert!(can_end_turn(&state));
+}
+
+// L16, issue #504 — spec 040, L3 : plus d'annonce après l'interaction, on finit son tour.
+#[test]
+fn out_of_cards_during_interaction_still_ends_turn() {
+    let state = placed(&keep_of_b(), A, VILLAGE);
+    let state = without_cards(act(&state, Action::Interact), A);
+    assert!(can_end_turn(&state));
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// L16, issue #504 — MKUE p. 12, 3 : la dernière carte partie (Blessure soignée, bannière) après
+// l'attaque, l'annonce n'est plus permise ; chacun finit son tour.
+#[test]
+fn out_of_cards_after_duel_still_ends_turn() {
+    let state = duel_on(PLAIN, true);
+    let state = draw(state.clone()).iter().fold(state, apply);
+    let state = without_cards(state, B);
+    assert_eq!(picker(&state), B);
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), A);
+    let state = without_cards(state, A);
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    // Le tour de B est passé (défense complète) ; A doit alors annoncer.
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), A);
+    assert!(legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// L16, issue #504 — MKUE p. 6, 3 : dans le dernier tour de la manche déjà annoncée, la dernière
+// Blessure soignée n'empêche pas de finir le tour.
+#[test]
+fn out_of_cards_in_last_turn_of_round_still_ends_turn() {
+    let state = start(Scenario::blitz_conquest());
+    let state = apply(state, &Event::EndOfRoundAnnounced { player: B });
+    let state = without_cards(state, A);
+    assert!(can_end_turn(&state));
+}
+
 // --- Défense ---
 
 fn gained(state: &GameState, player: PlayerId, skill: Skill) -> GameState {

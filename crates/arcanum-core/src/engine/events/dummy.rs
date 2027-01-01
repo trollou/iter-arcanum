@@ -38,9 +38,7 @@ pub(in crate::engine) fn with_dummy_turns(
         // tour est passé ; `decide` complète la fin de la manche.
         if opens_turn
             && current.dummy.as_ref().is_some_and(|dummy| dummy.announced)
-            && current
-                .player(player)
-                .is_some_and(must_announce_end_of_round)
+            && current.player(player).is_some_and(out_of_cards)
         {
             result.push(Event::RoundEnded {
                 round: current.round,

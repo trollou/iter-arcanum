@@ -1,16 +1,17 @@
 # #502 — Mégapole : deux cités voisines qui n'en font qu'une
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2027-01-01)
 - Issue : #502 (milestone v0.8.0), détachée de #438 (spec #438, D2)
-- Dépend de : **spec #438, à fusionner avant le code** (niveaux réglables, tirage d'une carte de cité, ligne « Niveau des cités ») ;
+- Dépend de : spec #438, fusionnée (niveaux réglables, tirage d'une carte de cité, ligne « Niveau des cités ») ;
   spec 062 (cités), #28 (défenseurs sur le plateau), #197, #273 et #274 (assaut coopératif), 064, #193 et #198 (scénarios à cités),
   057 (Attaque souterraine, Restauration), #402 et #303 (assaut estimé par l'ordinateur)
 - Livret : MKUE p. 18, *Megapolis* ; p. 19 et 20, *Variants* ; p. 7, 5.f et 5.g ; p. 10, *City Assaults* ; p. 13, *Cooperative City
   Assault*. Compendium, *Cities* S19
 - Crates touchées : arcanum-core, arcanum-players (estimation, arène), arcanum-persistance (score inscrit, empreinte du format, parties
   préparées), arcanum-i18n (libellés), arcanum-ui, arcanum-cli (affichage)
-- Maquette : branche `maquette/502-megapole` : la limite des plans d'assaut de l'ordinateur (Critères mesurés, A1), à reprendre, et une
-  variable d'environnement `MEGAPOLE=n` pour mesurer, à ne pas reprendre
+- Maquette : branche `maquette/502-megapole`. À reprendre : les huit images des moitiés, avec `scripts/figurines/sites.py` et le README des
+  sites (C40), et la limite des plans d'assaut de l'ordinateur (Critères mesurés, A1). À ne pas reprendre : la variable d'environnement
+  `MEGAPOLE=n` de `content.rs`, qui n'a servi qu'à mesurer
 - Sans objet : Raccourcis clavier (case et boutons de la nouvelle partie, à la souris comme les autres options)
 - Implémentation en **deux fils** : moteur, ordinateurs et persistance, puis libellés, écran et parties préparées
 
@@ -27,7 +28,7 @@ est exactement celle de la spec #438.
   à sable (sa seule cité). Donc ni les parties à quatre cités (conquêtes à 4, Coopération totale à 3), ni Première reconnaissance.
 - **Une seule Mégapole** (D2) : la dernière cité du scénario (*always the last city revealed*). Les autres restent ordinaires.
 - **Niveau** (D1) : un réglage à elle, de **2 à 22**. Le livret dit 24, mais chaque moitié est une cité, et les figurines et cartes de cité
-  s'arrêtent au niveau 11 : 11 + 11 = 22 (Q1). Partage : la moitié arrondie au-dessus à gauche, l'autre à droite (9 = 5 + 4).
+  s'arrêtent au niveau 11 : 11 + 11 = 22 (D3). Partage : la moitié arrondie au-dessus à gauche, l'autre à droite (9 = 5 + 4).
 - **Révélation** : la **moitié gauche** est la cité de la tuile (ou la couleur tirée, avec les cités au hasard de #438). La **moitié droite**
   est tirée parmi les cartes de cité pas encore en jeu, moitié gauche comprise, et posée sur la case à l'**est** du centre. Le terrain de cette case ne
   compte plus. L'ennemi errant imprimé non plus : sur la tuile de la cité verte (royaume 5), aucun orque n'y est posé.
@@ -175,6 +176,9 @@ ou état posé). « Gauche » est le centre de la tuile, « droite » la case à
 - **C36** — Sauvegarder puis charger avant la révélation, entre deux assauts, puis conquise : même état, et la même moitié droite est tirée
   (`megapolis_save_round_trip`).
 
+- **C40** — Chaque moitié a son image, de sa couleur : `megapolis_left_blue` à gauche et `megapolis_right_red` à droite pour une Mégapole bleue et rouge ; une
+  cité ordinaire garde la sienne (`each_half_has_its_own_image`).
+
 ### Ordinateurs
 
 - **C37** — Un ordinateur voisin de la seule moitié droite estime l'assaut contre toute la garnison avec les deux bonus, et la valeur est la même que
@@ -209,6 +213,7 @@ La **force** des ordinateurs contre une Mégapole n'est ni mesurée ni promise, 
 - `every_new_game_key_exists_in_french` (`arcanum-ui/tests/nouvelle_partie.rs`) : clés ajoutées.
 - Constructions de `ScoreRecord` champ par champ (`arcanum-persistance/tests/scores.rs`, `parties_preparees.rs`,
   `arcanum-ui/tests/tableau_des_scores.rs`) : un champ de plus, vide.
+- `every_board_image_exists` (`arcanum-ui/tests/affichage_plateau.rs`) : 90 images au lieu de 82.
 - Empreinte du format (`arcanum-persistance/tests/format/sauvegarde.yaml`) : régénérée.
 
 ## Cas limites et refus
@@ -268,7 +273,9 @@ ligne par couleur ; `new_game.options.city_level_result`, `scenario.city_levels`
   ```
 
   À droite, l'aide, comme les autres options. Le compteur n'apparaît que si la case est cochée. Le tout doit tenir en 1366 × 768 : vérification à l'œil.
-- **Plateau de jeu** (`PlayerView::map`, `cities`, `enemy_tokens`, `face_down_defenders`) : l'image de chaque cité sur sa case ; sur chaque case, ses propres
+- **Plateau de jeu** (`PlayerView::map`, `cities`, `enemy_tokens`, `face_down_defenders`) : une image par moitié (C40), huit SVG au cadre plus large que
+  celui d'un site (240 × 240, 1,56 rayon, `assets/images/site/README.md`). Les deux se rejoignent sur le bord commun, au milieu d'une grande porte, à tout
+  zoom et sans filet entre elles. Sur chaque case, ses propres
   défenseurs, en arc comme aujourd'hui (cinq au plus, spec #28) ; une fois conquise, le drapeau du Seigneur sur les deux. L'infobulle est commune
   (C31). Pendant un assaut coopératif, les cases d'entrée montrées sont celles des moitiés voisines de la figurine. Vérification à l'œil.
 - **Combat** (`PlayerView::combat`) : jusqu'à dix ennemis, plus les errants ; leurs cartes doivent rester lisibles et accessibles en 1366 × 768, et les deux
@@ -280,7 +287,7 @@ ligne par couleur ; `new_game.options.city_level_result`, `scenario.city_levels`
 
 | Nom | Départ | À vérifier |
 |---|---|---|
-| `megapole` | Bac à sable, Mégapole 9, Arythea, jour, début du tour ; figurine à côté de l'emplacement libre, tuile royaume 5 (cité verte) sur la pioche | Explorer : deux images, six défenseurs, pas d'orque à l'est, infobulle commune ; s'approcher : tous retournés. « Nouvelle partie… » : l'option reprise |
+| `megapole` | Bac à sable, Mégapole 9, Arythea, jour, début du tour ; figurine à côté de l'emplacement libre, tuile royaume 5 (cité verte) sur la pioche | Explorer : les deux moitiés et leur porte commune, six défenseurs, pas d'orque à l'est, infobulle commune ; s'approcher : tous retournés. « Nouvelle partie… » : l'option reprise |
 | `megapole-assaut` | Bac à sable, Mégapole 22 (cinq défenseurs par moitié), défenseurs retournés, figurine voisine des deux moitiés, de quoi entrer | Choisir sa moitié ; écran de combat à dix ennemis, les deux bonus sur chacun |
 | `megapole-conquise` | Bac à sable, Mégapole bleue et blanche conquise par le joueur, figurine dans la moitié gauche, de l'Influence et un mana | Achats des deux couleurs, passage d'une moitié à l'autre, drapeaux, limite de main |
 
@@ -289,16 +296,18 @@ Le détail du score se vérifie avec une partie de démonstration existante, qui
 ## Hors périmètre
 
 - Deux Mégapoles dans une même partie (D2) ; le jeu en équipes, à qui le livret les destine surtout (MKUE p. 19, *Team Game*).
-- Niveaux 23 et 24 (Q1).
+- Niveaux 23 et 24 (D3).
 - Réglage des ordinateurs pour battre une Mégapole : #387 vise les scénarios du livret.
 
 ## Questions ouvertes
 
-- **Q1** — Le livret permet un niveau jusqu'à 24, donc 12 + 12, mais aucune carte ni figurine de cité ne va au-delà de 11, et ni la FAQ ni le
-  compendium n'en parlent. Proposition : s'arrêter à **22**, plutôt qu'inventer un niveau 12.
+Aucune.
 
 ## Décisions
 
 - **D1** (Mathieu, 2026-12-31) — Un réglage à part pour la Mégapole, de 2 à 22, qui part du niveau de la dernière cité ; le réglage global de #438 garde
   les autres cités. Cas : C2, C25 à C27.
 - **D2** (Mathieu, 2026-12-31) — Une seule Mégapole par partie, la dernière cité révélée. Cas : C4.
+- **D3** (Mathieu, 2027-01-01, spec validée) — Niveau **22 au plus**. Le livret dit 24, donc 12 + 12, mais aucune carte ni figurine de cité ne va
+  au-delà de 11, et ni la FAQ ni le compendium n'en parlent : on n'invente pas de niveau 12. Cas : C2, C27, L1.
+- **D4** (Mathieu, 2027-01-01) — Des illustrations dédiées aux Mégapoles, au lieu de deux images de cité côte à côte. Cas : C40.

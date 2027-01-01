@@ -9,9 +9,9 @@ use eframe::egui::{
 use super::IterArcanumApp;
 use super::widgets::{card_color, styled_rich_text};
 use crate::{
-    Button, CheckedOption, Command, HeroSheet, NAME_MAX_CHARS, NewGameScreen, NewGameSheet,
-    NewGameStep, OptionsSheet, PlayerChip, PlayersStep, SEED_MAX_CHARS, ScenarioSheet,
-    SheetSection, TutorialOption, hover_text,
+    Button, CheckedOption, CityLevelButton, CityLevelOption, Command, DummyOption, HeroSheet,
+    NAME_MAX_CHARS, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, PlayerChip,
+    PlayersStep, SEED_MAX_CHARS, ScenarioSheet, SheetSection, TutorialOption, hover_text,
 };
 use arcanum_i18n::Catalog;
 
@@ -42,6 +42,10 @@ const LIST_WIDTH: f32 = 340.0;
 const LIST_PORTRAIT: f32 = 56.0;
 const SHEET_PORTRAIT: f32 = 300.0;
 const SEED_FIELD_WIDTH: f32 = 220.0;
+/// La place de « Votre partie : » dans l'en-tête, avant le récapitulatif.
+const RECAP_LABEL_WIDTH: f32 = 130.0;
+/// Côté des boutons « − » et « + » du niveau des cités.
+const STEP_BUTTON: f32 = 32.0;
 
 impl IterArcanumApp {
     /// L'écran plein, dans `ui` (la place sous la barre de menu) ; `enabled` est faux quand la
@@ -582,12 +586,14 @@ fn header(ui: &mut egui::Ui, screen: &NewGameScreen, clicked: &mut Option<Comman
                 .corner_radius(CornerRadius::same(8))
                 .inner_margin(Margin::symmetric(14, 8))
                 .show(ui, |ui| {
-                    ui.label(
-                        RichText::new(&screen.recap)
-                            .size(15.0)
-                            .strong()
-                            .color(STRONG),
-                    );
+                    // Spec #438 : avec toutes ses options, il passe à la ligne au lieu de couvrir
+                    // les étapes ; « Votre partie : » garde sa place à gauche.
+                    ui.set_max_width((ui.available_width() - RECAP_LABEL_WIDTH).max(200.0));
+                    let recap = RichText::new(&screen.recap)
+                        .size(15.0)
+                        .strong()
+                        .color(STRONG);
+                    ui.add(egui::Label::new(recap).wrap());
                 });
             ui.label(RichText::new(&screen.recap_label).size(15.0).color(MUTED));
         });
@@ -603,18 +609,65 @@ fn locked_note(ui: &mut egui::Ui, text: &str) {
     ui.add(egui::Label::new(text).wrap());
 }
 
-/// L'étape Options à gauche (spec 061, C41) : la case du fantôme, puis la liste déroulante de son
-/// héros, grisée sans fantôme ; ou « Pas d'option pour ce scénario. ».
+/// L'étape Options à gauche : le joueur fantôme ou les cases à plusieurs, puis les cités (spec #438).
 fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Command>) {
     if let Some(none) = &sheet.none {
         ui.label(RichText::new(none).size(16.0).color(MUTED));
     }
-    for option in checked_options(sheet) {
+    for option in several_options(sheet) {
         checked_option_box(ui, option, clicked);
     }
-    let Some(dummy) = &sheet.dummy else {
-        return;
-    };
+    if let Some(dummy) = &sheet.dummy {
+        dummy_option(ui, dummy, clicked);
+    }
+    if let Some(level) = &sheet.city_level {
+        ui.add_space(20.0);
+        city_level_option(ui, level, clicked);
+    }
+    if let Some(random) = &sheet.random_cities {
+        checked_option_box(ui, random, clicked);
+    }
+}
+
+/// Spec #438 : « Niveau des cités [−] +2 [+] », et dessous les niveaux obtenus.
+fn city_level_option(ui: &mut egui::Ui, option: &CityLevelOption, clicked: &mut Option<Command>) {
+    // Le libellé se centre sur la hauteur des boutons.
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = STEP_BUTTON;
+        ui.horizontal(|ui| {
+            ui.label(
+                RichText::new(&option.label)
+                    .size(18.0)
+                    .strong()
+                    .color(STRONG),
+            );
+            ui.add_space(12.0);
+            let mut button = |ui: &mut egui::Ui, sign: &str, button: &CityLevelButton| {
+                let widget = egui::Button::new(RichText::new(sign).size(18.0).strong())
+                    .min_size(Vec2::splat(STEP_BUTTON));
+                if ui.add_enabled(button.enabled, widget).clicked() {
+                    *clicked = Some(button.command);
+                }
+            };
+            button(ui, "\u{2212}", &option.lower);
+            // Largeur fixe : « + » ne bouge pas sous la souris quand le nombre change.
+            ui.add_sized(
+                Vec2::splat(STEP_BUTTON),
+                egui::Label::new(
+                    RichText::new(&option.change)
+                        .size(18.0)
+                        .strong()
+                        .color(STRONG),
+                ),
+            );
+            button(ui, "+", &option.raise);
+        });
+    });
+    ui.label(RichText::new(&option.result).size(15.0).color(MUTED));
+}
+
+/// Spec 061 (C41) : la case du fantôme, puis la liste déroulante de son héros, grisée sans fantôme.
+fn dummy_option(ui: &mut egui::Ui, dummy: &DummyOption, clicked: &mut Option<Command>) {
     let mut checked = dummy.checked;
     // Spec 064, Q3 : fantôme obligatoire, le texte à la place de la case.
     if let Some(required) = &dummy.required {
@@ -710,7 +763,7 @@ fn tutorial_option(ui: &mut egui::Ui, option: &TutorialOption, clicked: &mut Opt
 
 /// Les cases d'une partie à plusieurs, de haut en bas : l'assaut coopératif (spec #274), les
 /// interactions (spec #206).
-fn checked_options(sheet: &OptionsSheet) -> impl Iterator<Item = &CheckedOption> {
+fn several_options(sheet: &OptionsSheet) -> impl Iterator<Item = &CheckedOption> {
     [&sheet.cooperative_assault, &sheet.interactions]
         .into_iter()
         .filter_map(|option| option.as_deref())
@@ -734,23 +787,31 @@ fn checked_option_box(ui: &mut egui::Ui, option: &CheckedOption, clicked: &mut O
     }
 }
 
-/// L'étape Options à droite : ce que fait le fantôme (spec 061, Interface), ou les cases à plusieurs.
+/// L'étape Options à droite : l'aide de chaque option, dans l'ordre de la liste.
 fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
-    for option in checked_options(sheet) {
-        ui.label(
-            RichText::new(&option.label)
-                .size(32.0)
-                .strong()
-                .color(TITLE),
+    let helps = several_options(sheet)
+        .map(|option| (&option.label, &option.help))
+        .chain(sheet.dummy.iter().map(|dummy| (&dummy.label, &dummy.help)))
+        .chain(
+            sheet
+                .city_level
+                .iter()
+                .map(|level| (&level.label, &level.help)),
+        )
+        .chain(
+            sheet
+                .random_cities
+                .iter()
+                .map(|random| (&random.label, &random.help)),
         );
-        ui.add_space(12.0);
-        ui.add(egui::Label::new(RichText::new(&option.help).size(17.0).color(BODY)).wrap());
-        ui.add_space(24.0);
-    }
-    if let Some(dummy) = &sheet.dummy {
-        ui.label(RichText::new(&dummy.label).size(32.0).strong().color(TITLE));
-        ui.add_space(12.0);
-        ui.add(egui::Label::new(RichText::new(&dummy.help).size(17.0).color(BODY)).wrap());
+    // Quatre aides et la graine tiennent en 1366 × 768 (spec #438).
+    for (index, (label, help)) in helps.enumerate() {
+        if index > 0 {
+            ui.add_space(16.0);
+        }
+        ui.label(RichText::new(label).size(24.0).strong().color(TITLE));
+        ui.add_space(6.0);
+        ui.add(egui::Label::new(RichText::new(help).size(17.0).color(BODY)).wrap());
     }
 }
 

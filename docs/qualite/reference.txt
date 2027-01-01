@@ -1,6 +1,6 @@
-# Référence de scripts/qualite.sh : 820b80f 2026-12-31 ; une mesure par ligne.
-lignes_src 99748
-lignes_tests 145736
+# Référence de scripts/qualite.sh : 113e6e7 2026-12-31 ; une mesure par ligne.
+lignes_src 100166
+lignes_tests 146707
 plus_gros_fichier 2944
 fichiers_trop_longs 2
 fonctions_trop_longues 54
@@ -8,9 +8,9 @@ fonctions_trop_complexes 8
 plus_longue_fonction 521
 plus_complexe_fonction 49
 duplication_src_lignes 866
-duplication_src_pct 0.87
-duplication_tests_lignes 4793
-duplication_tests_pct 3.29
+duplication_src_pct 0.86
+duplication_tests_lignes 4794
+duplication_tests_pct 3.27
 dependances_inutilisees 0
 couverture_arcanum_audio 76.0
 couverture_arcanum_cli 97.9

@@ -1150,6 +1150,8 @@ Scenario:
   team: bool
   cooperative_assault: bool
   interactions: bool
+  city_level_change: i8
+  random_cities: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed

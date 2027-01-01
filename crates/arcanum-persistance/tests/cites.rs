@@ -1,6 +1,9 @@
 //! Scénario de la spec 062 (Cités) côté sauvegarde.
 
-use arcanum_core::{CityRule, Event, EventLog, GameRunner, GameState, RngPositions, Scenario};
+use arcanum_core::{
+    Action, BasicAction, CityRule, Event, EventLog, GameRunner, GameState, Hex, RngPositions,
+    Scenario, TileId, TilePosition,
+};
 use arcanum_persistance::{SaveGame, load, save};
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
@@ -61,4 +64,70 @@ fn city_survives_save_and_load() {
         .expect("champ des cités");
     let old: Scenario = serde_json::from_value(old).expect("ancien scénario lu");
     assert_eq!(old.cities(), CityRule::Closed);
+}
+
+/// Sauvegarde puis recharge `runner`, avec un nouveau `Puppet`.
+fn reloaded(runner: &GameRunner) -> (GameRunner, Puppet) {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let game =
+        SaveGame::from_runner(runner, "2026-12-31T20:00:00+01:00").expect("partie commencée");
+    let path = save(dir.path(), "hasard", &game).expect("sauvegarde écrite");
+    let puppet = Puppet::default();
+    let runner = load(&path)
+        .expect("sauvegarde lue")
+        .resume(vec![Box::new(puppet.clone())])
+        .expect("partie reprise");
+    (runner, puppet)
+}
+
+// Spec #438, C22 — MKUE p. 16, *Random Cities* : la partie rechargée, avant ou après la révélation d'une
+// cité au hasard, a le même état et tire la même cité ensuite.
+#[test]
+fn random_cities_save_round_trip() {
+    let scenario = Scenario::sandbox()
+        .with_random_cities()
+        .with_city_level_change(2);
+    let march = |copy| card(BasicAction::March, copy);
+    let (mut original, puppet) = runner(
+        Sandbox {
+            scenario,
+            // Voisine des emplacements A + B et 2B.
+            figure: Some(Hex::new(2, -4)),
+            hand: vec![march(1), march(2)],
+            next: vec![TileId::Core(6), TileId::Core(5)],
+            ..Sandbox::default()
+        }
+        .events(),
+    );
+    play(&mut original, &puppet, basic(march(1)));
+    play(&mut original, &puppet, basic(march(2)));
+    for (revealed, position) in [CITY_POSITION, TilePosition::from_lattice(0, 2)]
+        .into_iter()
+        .enumerate()
+    {
+        let (mut copy, copy_puppet) = reloaded(&original);
+        assert_eq!(
+            copy.state(),
+            original.state(),
+            "{revealed} cité(s) révélée(s)"
+        );
+        assert_eq!(copy.state().scenario(), Some(&scenario));
+        play(&mut copy, &copy_puppet, Action::Explore { position });
+        play(&mut original, &puppet, Action::Explore { position });
+        assert_eq!(copy.state(), original.state());
+        assert_eq!(copy.rng_positions(), original.rng_positions());
+    }
+    let cities = original.state().cities();
+    let mut colors: Vec<_> = cities.values().map(|city| city.color).collect();
+    colors.dedup();
+    assert_eq!((cities.len(), colors.len()), (2, 2));
+    assert!(cities.values().all(|city| city.level == 7));
+
+    // Une sauvegarde d'avant : ni réglage, ni cités au hasard.
+    let mut old = serde_json::to_value(scenario).expect("scénario en JSON");
+    let fields = old.as_object_mut().expect("objet");
+    fields.remove("city_level_change").expect("réglage");
+    fields.remove("random_cities").expect("option");
+    let old: Scenario = serde_json::from_value(old).expect("ancien scénario lu");
+    assert_eq!(old, Scenario::sandbox());
 }

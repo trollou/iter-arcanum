@@ -93,6 +93,15 @@ pub fn check_legal_actions(legal: &[Action]) -> Option<GameOutcome> {
     legal.is_empty().then_some(GameOutcome::NoLegalAction)
 }
 
+/// Issue #504 : `NoLegalAction` si la partie s'est arrêtée sans fin de partie (plus d'action légale
+/// pour personne, donc plus de décision en attente).
+pub fn check_ended(state: &GameState) -> Option<GameOutcome> {
+    state
+        .game_end()
+        .is_none()
+        .then_some(GameOutcome::NoLegalAction)
+}
+
 /// `ReplayMismatch` si l'état rejoué depuis le journal diffère de celui de la partie (C9, C11).
 pub fn check_replay(replayed: &GameState, played: &GameState) -> Option<GameOutcome> {
     (replayed != played).then_some(GameOutcome::ReplayMismatch)
@@ -348,7 +357,9 @@ fn play_out(runner: &mut GameRunner, max_decisions: usize) -> GameOutcome {
                 return no_legal_action(runner)
                     .unwrap_or(GameOutcome::EngineError(error.to_string()));
             }
-            Ok(StepOutcome::Finished) => return GameOutcome::Finished,
+            Ok(StepOutcome::Finished) => {
+                return check_ended(runner.state()).unwrap_or(GameOutcome::Finished);
+            }
             Ok(StepOutcome::Advanced) => decisions += 1,
             Ok(StepOutcome::Waiting { .. }) => {
                 if let Some(outcome) = no_legal_action(runner) {
@@ -603,6 +614,23 @@ struct DecisionLine<'a> {
 mod tests {
     use super::*;
     use arcanum_core::{Enemy, EnemyToken, EventLog, Hex, ScenarioId, new_game};
+
+    // Spec #299, C9, issue #504 : plus de décision en attente, mais pas de fin de partie.
+    #[test]
+    fn stopped_game_is_not_finished() {
+        let random = SeatSpec::Level(arcanum_core::AiLevel::Random);
+        let config = ArenaConfig::new(ScenarioId::FirstReconnaissance, vec![random]);
+        let game = game_config(&config, 0);
+        let opening = new_game(&game, &mut game.rngs());
+        // Entre deux manches, sans la suivante : personne n'a d'action.
+        let mut log = EventLog::default();
+        for event in opening.into_iter().chain([Event::RoundEnded { round: 1 }]) {
+            log.push(0, event);
+        }
+        let mut runner = GameRunner::resume(log, Default::default(), Vec::new()).expect("reprise");
+        assert_eq!(pending_decision(runner.state()), None);
+        assert_eq!(play_out(&mut runner, 10), GameOutcome::NoLegalAction);
+    }
 
     // Spec #402, C14 : les combats de cité à plusieurs d'un siège vont dans son rapport, lus dans le
     // journal de la partie.

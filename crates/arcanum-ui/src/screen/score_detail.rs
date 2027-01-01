@@ -16,6 +16,8 @@ use crate::new_game::ai_level_key;
 pub struct ScoreDetail {
     /// « Joueur fantôme : Goldyx ».
     pub dummy: Option<String>,
+    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard ».
+    pub cities: Vec<String>,
     /// Une colonne par joueur dans l'ordre des places, puis l'équipe en coopération.
     pub columns: Vec<DetailColumn>,
     /// La Gloire, les six Hauts Faits, puis les cités d'une conquête compétitive.
@@ -137,6 +139,7 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
             let hero = catalog.text(hero.label_key());
             catalog.format("scores.dummy", &[("hero", &hero)])
         }),
+        cities: city_options(game, catalog),
         columns: columns(game, &players, catalog),
         rows: rows(game, &players, catalog),
         total_label: catalog.text("scores.total"),
@@ -153,6 +156,23 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
         },
         conquest: conquest.map(|conquest| conquest_block(&conquest, catalog)),
     }
+}
+
+/// Spec #438 (C20, D3) : ce que les options des cités ont changé au livret.
+fn city_options(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
+    let level = game.city_level.as_ref().map(|level| {
+        catalog.format(
+            "scores.city_level",
+            &[
+                ("change", &super::signed(level.change.into())),
+                ("levels", &super::city_levels_text(&level.levels)),
+            ],
+        )
+    });
+    let random = game
+        .random_cities
+        .then(|| catalog.text("scores.random_cities"));
+    level.into_iter().chain(random).collect()
 }
 
 fn columns(
