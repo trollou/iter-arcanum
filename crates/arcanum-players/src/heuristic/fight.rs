@@ -66,6 +66,17 @@ impl FightRules {
             },
         }
     }
+
+    /// Les règles d'un assaut contre une cité de ces couleurs, celles des deux moitiés d'une Mégapole
+    /// (spec #502).
+    pub fn in_city(colors: CityColors, time: TimeOfDay) -> FightRules {
+        FightRules {
+            fortified: true,
+            units: true,
+            time,
+            city: Some(colors),
+        }
+    }
 }
 
 /// Un ennemi à combattre, sans le bonus de la cité (`FightRules::city`).
@@ -634,7 +645,7 @@ fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
 
 impl Foe {
     /// Un ennemi ; s'il invoque, il attaque de `summoned`.
-    pub(super) fn new(enemy: Enemy, summoned: f64) -> Foe {
+    pub fn new(enemy: Enemy, summoned: f64) -> Foe {
         let definition = enemy.definition();
         Foe {
             armor: f64::from(definition.armor),

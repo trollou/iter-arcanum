@@ -379,4 +379,49 @@ mod tests {
         }
         assert!(feasible > 100 && rejected > 100, "{feasible} {rejected}");
     }
+
+    // Spec #502, C39 — MKUE p. 18 : une Mégapole a jusqu'à dix défenseurs. Jusqu'à cinq, un plan par sort
+    // de chacun ; au-delà, pas plus que pour cinq, et vaincre un seul défenseur reste proposé.
+    #[test]
+    fn large_garrison_keeps_the_plans_bounded() {
+        let stakes = Stakes {
+            reward: 10.0,
+            wound: 1.0,
+            armor: 2.0,
+            knockout: f64::INFINITY,
+        };
+        let garrison = |count: u8| -> Vec<Foe> {
+            (0..count)
+                .map(|rank| Foe {
+                    armor: 3.0 + f64::from(rank),
+                    attack: 1.0,
+                    element: Element::Physical,
+                    abilities: Vec::new(),
+                    resistances: Vec::new(),
+                    fame: 2.0,
+                })
+                .collect()
+        };
+        let plans = |foes: &[Foe]| {
+            let options = vec![Fate::BRIEF.to_vec(); foes.len()];
+            let none = f64::NEG_INFINITY;
+            ranked_plans(foes, &options, Spoils::default(), &stakes, none)
+        };
+        for count in 1..=5 {
+            assert_eq!(plans(&garrison(count)).len(), 4_usize.pow(count.into()));
+        }
+        // La main vainc l'un des plus faibles (armure 3 et 4), pas deux.
+        let hand = [Source {
+            attack: 4.0,
+            ..Source::default()
+        }];
+        for count in 6..=10 {
+            let foes = garrison(count);
+            let plans = plans(&foes);
+            assert!(plans.len() <= 1024, "{count} défenseurs : {}", plans.len());
+            let best = plans.iter().find(|plan| plan.is_carried_by(&hand, &foes));
+            let best = best.expect("tout laisser est toujours possible");
+            assert!(best.melee > 0.0, "{count} défenseurs : {best:?}");
+        }
+    }
 }
