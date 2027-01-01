@@ -206,7 +206,7 @@ pub struct HeroWalk<'a> {
     pub started: f64,
     /// Spec #200 (C15) : le joueur dont la figurine glisse (l'ordinateur pendant son tour).
     pub walker: PlayerId,
-    /// La durée d'un pas : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
+    /// La durée d'une case : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
     pub step_seconds: f64,
 }
 

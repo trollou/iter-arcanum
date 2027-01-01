@@ -70,7 +70,7 @@ arcanum-ui ──► arcanum-audio ──► arcanum-core
 - **`director`** (pur, sans I/O ni Kira, testé) : `AudioDirector::new(step_interval)` ; à chaque image,
   `update(situation, &[PlayerEvent]) -> Vec<AudioCommand>`. Il garde la musique et l'ambiance en cours, ne rend un
   changement que si la situation change, et traduit les événements en effets (table ci-dessous). `step_interval` est
-  la durée d'un pas de l'animation du trajet, donnée par arcanum-ui (`WALK_STEP_SECONDS`, spec 075), pour espacer les pas.
+  la durée d'une case de l'animation du trajet, donnée par arcanum-ui (`WALK_STEP_SECONDS`, spec 075), pour espacer les pas.
 - **`bank`** (I/O de fichiers, testé avec un dossier temporaire) : `SoundBank::scan(dir)` liste
   `music/`, `ambience/` et `effects/` ; un fichier manquant n'est pas une erreur (C24).
 - **`player`** : le trait `AudioPlayer` (`execute(&AudioCommand)`), `SilentPlayer` (ne fait rien) et `KiraPlayer`

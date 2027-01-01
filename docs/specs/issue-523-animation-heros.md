@@ -119,7 +119,8 @@ La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s »
   (`another_move_does_not_disturb_a_sequence`).
 - **L2** — Retour en arrière ou chargement pendant une marche : la figurine est aussitôt sur sa case (spec 075, L6 ;
   `walk_is_dropped_on_undo`, inchangé). Sa séquence se compte alors de cet instant
-  (`undone_move_restarts_the_sequence_clock`).
+  (`undone_move_restarts_the_sequence_clock`). Une partie nouvelle ou chargée par-dessus une autre repart du décalage de C10, et
+  son premier déplacement est animé (`every_shown_game_has_its_own_clocks`).
 - **L3** — Fenêtre sans focus : aucune image redemandée (spec 075, L7 ; `animation_repaints_only_with_focus`, inchangé).
 - **L4** — Plateau masqué (combat, fenêtre) pendant une séquence : le temps continue, rien n'est rejoué au retour (comme la spec #5, L2).
 - **L5** — Pièce absente ou illisible : l'image entière du héros, puis le disque de couleur de la spec 075 (vérification à l'œil).

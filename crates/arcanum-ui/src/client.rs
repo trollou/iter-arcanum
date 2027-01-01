@@ -383,7 +383,7 @@ impl ClientSession {
     /// Change à chaque partie mise à l'écran, nouvelle, reprise ou chargée par-dessus une autre, mais
     /// pas au retour en arrière : les horloges des figurines repartent alors (spec #523, L2).
     pub fn shown_game(&self) -> (u64, u64) {
-        (self.generation, 0)
+        (self.generation, self.game().map_or(0, GameSession::loads))
     }
 
     /// Texte du champ de la graine, fenêtre ouverte.
