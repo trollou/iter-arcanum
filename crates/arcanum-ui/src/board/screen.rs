@@ -358,7 +358,7 @@ pub struct Overlay {
     /// s'affaisse ; l'image garde sa largeur et s'écrase dans `rect`.
     pub sink: f32,
     /// Maquette : le mouvement d'une figurine articulée ; `None`, l'image fixe.
-    pub motion: Option<HeroMotion>,
+    pub motion: Option<(Hero, HeroMotion)>,
 }
 
 impl Overlay {
@@ -1054,15 +1054,14 @@ fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex
     Some(from + (to - from) * progress)
 }
 
-/// Maquette : ce que fait la figurine d'Arythea, la seule articulée. En déplacement, deux pas par
-/// case ; posée, une séquence toutes les 15 s depuis son arrivée.
+/// Maquette : ce que fait la figurine d'un héros. En déplacement, deux pas par case ; posée, une séquence toutes les 15 s depuis son arrivée.
 fn hero_motion(
     input: &BoardInput<'_>,
     hero: Hero,
     player: PlayerId,
     figure: Option<Hex>,
-) -> Option<HeroMotion> {
-    if hero != Hero::Arythea || !input.animations {
+) -> Option<(Hero, HeroMotion)> {
+    if !input.animations {
         return None;
     }
     let walk = input.walk.filter(|walk| walk.walker == player);
@@ -1070,12 +1069,12 @@ fn hero_motion(
         && walking_point_of(input, player, figure).is_some()
     {
         let hexes = (input.time - walk.started).max(0.0) / walk.step_seconds;
-        return Some(HeroMotion::Walk((2.0 * hexes) as f32));
+        return Some((hero, HeroMotion::Walk((2.0 * hexes) as f32)));
     }
     let arrived = walk.map_or(0.0, |walk| {
         walk.started + walk.path.len().saturating_sub(1) as f64 * walk.step_seconds
     });
-    Some(HeroMotion::idle(input.time - arrived))
+    Some((hero, HeroMotion::idle(input.time - arrived)))
 }
 
 /// Respiration de la figurine (C34) : sa hauteur multipliée par ce facteur, pieds posés.

@@ -548,13 +548,13 @@ impl IterArcanumApp {
         ui: &egui::Ui,
         painter: &egui::Painter,
         standing: Rect,
-        motion: crate::HeroMotion,
+        (hero, motion): (arcanum_core::Hero, crate::HeroMotion),
         tint: Color32,
         pixels_per_point: f32,
     ) -> bool {
         let (width, height) = crate::FIGURE_CANVAS;
         let mut meshes = Vec::new();
-        for part in crate::arythea_parts(motion) {
+        for part in crate::hero_parts(hero, motion) {
             let ImagePaint::Texture(texture) =
                 self.paint_of(ui, part.image, tint, standing, pixels_per_point)
             else {

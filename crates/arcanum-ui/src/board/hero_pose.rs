@@ -1,10 +1,12 @@
-//! Maquette : la figurine d'Arythea articulée, calculée sans egui hors géométrie. Ses pièces
-//! (`figure-arythea/*.svg`) partagent le gabarit 120 × 160 de la figurine ; chacune a sa
+//! Maquette : les figurines articulées des héros, calculées sans egui hors géométrie. Leurs pièces
+//! (`figure-<héros>/*.svg`) partagent le gabarit 120 × 160 de la figurine ; chacune a sa
 //! transformation à un instant donné.
 
 use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use eframe::egui::{Pos2, pos2};
+
+use arcanum_core::Hero;
 
 use super::ImageId;
 
@@ -211,8 +213,18 @@ fn flail(drive: &Drive, body: Affine) -> Flail {
     }
 }
 
+/// Les pièces d'un héros, de l'arrière vers l'avant.
+pub fn hero_parts(hero: Hero, motion: HeroMotion) -> Vec<HeroPart> {
+    match hero {
+        Hero::Arythea => arythea_parts(motion),
+        Hero::Tovak => tovak_parts(motion),
+        Hero::Goldyx => goldyx_parts(motion),
+        Hero::Norowas => norowas_parts(motion),
+    }
+}
+
 /// Les pièces d'Arythea, de l'arrière vers l'avant.
-pub fn arythea_parts(motion: HeroMotion) -> Vec<HeroPart> {
+fn arythea_parts(motion: HeroMotion) -> Vec<HeroPart> {
     let drive = Drive::at(motion);
     let Drive {
         sway, raise, blaze, ..
@@ -327,6 +339,501 @@ pub fn arythea_parts(motion: HeroMotion) -> Vec<HeroPart> {
         parts.push(pauldron);
         parts.extend(forearm);
         parts.push(head);
+    }
+    parts
+}
+
+/// Valeur à l'instant `time` d'une suite de poses clés (instant, valeur), d'un passage doux.
+fn keyed(time: f32, keys: &[(f32, f32)]) -> f32 {
+    let next = keys.partition_point(|(at, _)| *at <= time);
+    match (next.checked_sub(1).map(|index| keys[index]), keys.get(next)) {
+        (Some((from, a)), Some(&(to, b))) => a + (b - a) * ease(from, to, time),
+        (Some((_, value)), None) | (None, Some(&(_, value))) => value,
+        (None, None) => 0.0,
+    }
+}
+
+/// Le balancement de la marche, et l'instant de la séquence (0 hors d'elle).
+fn gait(motion: HeroMotion) -> (f32, f32) {
+    let time = match motion {
+        HeroMotion::Flourish(time) => time,
+        HeroMotion::Rest | HeroMotion::Walk(_) => 0.0,
+    };
+    (Drive::at(motion).sway, time)
+}
+
+/// Une pièce du dossier `dir`.
+fn piece(dir: &'static str, stem: &'static str, transform: Affine, opacity: f32) -> HeroPart {
+    HeroPart {
+        image: ImageId::new(dir, stem),
+        transform,
+        opacity,
+    }
+}
+
+/// Une pièce tournée et étirée sur place autour de son pivot.
+fn pivot(at: (f32, f32), degrees: f32, sx: f32, sy: f32) -> Affine {
+    Affine::place(at, pos2(at.0, at.1), degrees, sx, sy)
+}
+
+/// Un bras étiré pour que la main, en `hand` au repos, arrive en `target`.
+fn limb(shoulder: (f32, f32), hand: (f32, f32), target: Pos2) -> Affine {
+    let rest = (hand.0 - shoulder.0, hand.1 - shoulder.1);
+    let aim = (target.x - shoulder.0, target.y - shoulder.1);
+    let stretch = (aim.0.hypot(aim.1) / rest.0.hypot(rest.1)).max(0.45);
+    Affine::place(
+        (0.0, 0.0),
+        pos2(shoulder.0, shoulder.1),
+        aim.1.atan2(aim.0).to_degrees(),
+        stretch,
+        1.0,
+    )
+    .then(Affine::turn(-rest.1.atan2(rest.0).to_degrees(), 1.0, 1.0))
+    .then(Affine::shift(-shoulder.0, -shoulder.1))
+}
+
+/// L'allure d'un héros : inclinaison du corps, hauteur du rebond, hauteur du pied levé.
+struct Gait {
+    lean: f32,
+    bob: f32,
+    lift: f32,
+}
+
+impl Gait {
+    fn body(&self, sway: f32, tilt: f32, dy: f32, squash: f32) -> Affine {
+        Affine::place(
+            (60.0, 146.0),
+            pos2(60.0 + sway * 1.6, 146.0 - sway.abs() * self.bob + dy),
+            sway * self.lean + tilt,
+            1.0,
+            squash,
+        )
+    }
+
+    /// Jambe de hanche `x` ; `side` vaut 1 à gauche de l'image, -1 à droite.
+    fn leg(&self, x: f32, sway: f32, side: f32) -> Affine {
+        let raised = (sway * side).max(0.0);
+        Affine::place(
+            (x, 106.0),
+            pos2(x + sway * 1.2, 106.0 - raised * self.lift),
+            side * raised * 5.0,
+            1.0,
+            1.0 - 0.2 * raised,
+        )
+    }
+}
+
+const TOVAK: &str = "figure-tovak";
+const TOVAK_GAIT: Gait = Gait {
+    lean: 2.5,
+    bob: 3.0,
+    lift: 4.0,
+};
+
+/// L'épée de Tovak à un instant de « la garde » : ses deux mains, l'angle de la lame (0, pointe au
+/// sol) et l'inclinaison du corps qui suit le coup.
+fn tovak_sword(time: f32) -> (Pos2, f32, f32) {
+    let angle = keyed(
+        time,
+        &[
+            (1.8, 0.0),
+            (2.3, 128.0),
+            (2.45, 135.0),
+            (2.75, -100.0),
+            (2.95, -118.0),
+            (3.05, -128.0),
+            (3.35, 100.0),
+            (3.7, 108.0),
+            (4.3, 0.0),
+        ],
+    );
+    let x = keyed(
+        time,
+        &[
+            (1.8, 60.0),
+            (2.3, 42.0),
+            (2.45, 40.0),
+            (2.75, 80.0),
+            (3.05, 82.0),
+            (3.35, 40.0),
+            (3.7, 40.0),
+            (4.3, 60.0),
+        ],
+    );
+    let y = keyed(
+        time,
+        &[
+            (1.8, 73.0),
+            (2.3, 80.0),
+            (2.45, 79.0),
+            (2.6, 90.0),
+            (2.75, 84.0),
+            (3.05, 79.0),
+            (3.2, 90.0),
+            (3.35, 84.0),
+            (3.7, 84.0),
+            (4.0, 66.0),
+            (4.3, 73.0),
+        ],
+    );
+    (pos2(x, y), angle, (60.0 - x) * -0.22)
+}
+
+/// Tovak, « la garde » : deux coups d'épée, à droite puis à gauche, et la lame replantée.
+fn tovak_parts(motion: HeroMotion) -> Vec<HeroPart> {
+    let part = |stem, transform| piece(TOVAK, stem, transform, 1.0);
+    let (sway, time) = gait(motion);
+    let (grip, angle, tilt) = tovak_sword(time);
+    let guard = keyed(time, &[(1.8, 0.0), (2.2, 1.0), (3.7, 1.0), (4.3, 0.0)]);
+    let thump = keyed(time, &[(4.2, 0.0), (4.32, 1.0), (4.6, 0.0)]);
+    let body = TOVAK_GAIT.body(sway, tilt, 0.0, 1.0 - 0.03 * thump);
+    // En marche, l'épée quitte le sol, gardée contre lui.
+    let grip = pos2(grip.x, grip.y - 2.0 * sway.abs());
+    let sword = body.then(Affine::place(
+        (60.0, 73.0),
+        grip,
+        angle + sway * 2.0,
+        1.0,
+        1.0,
+    ));
+    let (left, right) = (pos2(grip.x - 6.0, grip.y), pos2(grip.x + 6.0, grip.y));
+
+    let mut parts = vec![
+        part("shadow", Affine::IDENTITY),
+        part(
+            "cape",
+            body.then(pivot(
+                (60.0, 58.0),
+                -sway * 4.0 - tilt * 0.9,
+                1.0 + 0.05 * sway.abs() + 0.06 * guard,
+                1.0,
+            )),
+        ),
+        part("leg-left", TOVAK_GAIT.leg(50.0, sway, 1.0)),
+        part("leg-right", TOVAK_GAIT.leg(70.0, sway, -1.0)),
+        part("torso", body),
+    ];
+    let mut weapon = Vec::new();
+    if (2.45..2.9).contains(&time) || (3.05..3.5).contains(&time) {
+        for index in (1..=6_u8).rev() {
+            let back = f32::from(index);
+            let (grip, angle, tilt) = tovak_sword(time - 0.018 * back);
+            weapon.push(piece(
+                TOVAK,
+                "trail",
+                TOVAK_GAIT.body(0.0, tilt, 0.0, 1.0).then(Affine::place(
+                    (60.0, 73.0),
+                    grip,
+                    angle,
+                    1.0,
+                    1.0,
+                )),
+                0.5 - 0.07 * back,
+            ));
+        }
+    }
+    weapon.push(part("sword", sword));
+    let arms = [
+        part(
+            "forearm-left",
+            body.then(limb((33.0, 74.0), (54.0, 73.0), left)),
+        ),
+        part(
+            "forearm-right",
+            body.then(limb((87.0, 74.0), (66.0, 73.0), right)),
+        ),
+        part("pauldron-left", body),
+        part("pauldron-right", body),
+    ];
+    let fists = [
+        part(
+            "fist-left",
+            body.then(Affine::shift(left.x - 54.0, left.y - 73.0)),
+        ),
+        part(
+            "fist-right",
+            body.then(Affine::shift(right.x - 66.0, right.y - 73.0)),
+        ),
+    ];
+    let head = part(
+        "head",
+        body.then(pivot((60.0, 62.0), -sway * 2.0 - tilt * 0.6, 1.0, 1.0)),
+    );
+    if guard > 0.4 {
+        parts.extend(arms);
+        parts.push(head);
+        parts.append(&mut weapon);
+        parts.extend(fists);
+    } else {
+        parts.append(&mut weapon);
+        parts.extend(arms);
+        parts.extend(fists);
+        parts.push(head);
+    }
+    parts
+}
+
+const GOLDYX: &str = "figure-goldyx";
+const GOLDYX_GAIT: Gait = Gait {
+    lean: 5.0,
+    bob: 2.5,
+    lift: 3.5,
+};
+
+/// L'orbe de Goldyx à un instant du « jongleur de mana » : sa place, sa part hors de la main et
+/// s'il passe derrière lui.
+fn goldyx_orb(time: f32) -> (Pos2, f32, bool) {
+    let out = keyed(time, &[(1.9, 0.0), (2.3, 1.0), (3.7, 1.0), (4.05, 0.0)]);
+    let (sin, cos) = (2.0 * TAU * ease(1.9, 4.0, time) - PI / 4.0).sin_cos();
+    let around = (60.0 + 64.0 * cos, 66.0 + 20.0 * sin - 8.0 * cos);
+    let at = pos2(
+        100.0 + (around.0 - 100.0) * out,
+        24.0 + (around.1 - 24.0) * out,
+    );
+    (at, out, out > 0.3 && sin < 0.0)
+}
+
+/// Goldyx, « le jongleur de mana » : l'orbe fait deux tours autour de lui, vert, blanc, bleu.
+fn goldyx_parts(motion: HeroMotion) -> Vec<HeroPart> {
+    let part = |stem, transform| piece(GOLDYX, stem, transform, 1.0);
+    let (sway, time) = gait(motion);
+    let (orb, out, behind) = goldyx_orb(time);
+    let flash = keyed(time, &[(3.95, 0.0), (4.1, 1.0), (4.6, 0.0)]);
+    let body = GOLDYX_GAIT.body(sway, 0.0, -1.5 * flash, 1.0);
+    let sweep = keyed(time, &[(1.8, 0.0), (2.1, 1.0), (3.9, 1.0), (4.4, 0.0)]);
+    let tail = sway * 12.0 + 14.0 * sweep * (TAU * (time - 1.8) / 1.25).sin();
+    let green = keyed(time, &[(2.1, 0.0), (2.4, 1.0), (2.8, 1.0), (3.05, 0.0)]);
+    let white = keyed(time, &[(2.8, 0.0), (3.05, 1.0), (3.45, 1.0), (3.7, 0.0)]);
+    let colors = [
+        ("glow-blue", "orb-blue", (1.0 - green - white).max(0.0)),
+        ("glow-green", "orb-green", green),
+        ("glow-white", "orb-white", white),
+    ];
+
+    let mut mana = Vec::new();
+    let glow = |at: Pos2, scale: f32, opacity: f32, mana: &mut Vec<HeroPart>| {
+        for (glow, _, share) in colors.iter().filter(|(_, _, share)| *share > 0.02) {
+            let place = Affine::place((100.0, 24.0), at, 0.0, scale, scale);
+            mana.push(piece(GOLDYX, glow, place, share * opacity));
+        }
+    };
+    if out > 0.3 {
+        for index in (1..=7_u8).rev() {
+            let back = f32::from(index);
+            let (at, ..) = goldyx_orb(time - 0.03 * back);
+            glow(at, 0.85 - 0.07 * back, 0.7 - 0.08 * back, &mut mana);
+        }
+    }
+    let at = body.apply(orb.x, orb.y);
+    glow(at, 1.0 + 0.25 * out + 0.9 * flash, 1.0, &mut mana);
+    for (_, orb, share) in colors.iter().filter(|(_, _, share)| *share > 0.02) {
+        let place = Affine::shift(at.x - 100.0, at.y - 24.0);
+        mana.push(piece(GOLDYX, orb, place, *share));
+    }
+
+    let foot = |x: f32, side: f32| {
+        let raised = (sway * side).max(0.0);
+        Affine::place(
+            (x, 140.0),
+            pos2(x + sway * 1.2, 140.0 - raised * GOLDYX_GAIT.lift),
+            side * raised * 4.0,
+            1.0,
+            1.0,
+        )
+    };
+    let mut parts = vec![part("shadow", Affine::IDENTITY)];
+    if behind {
+        parts.append(&mut mana);
+    }
+    parts.extend([
+        part("tail", body.then(pivot((46.0, 136.0), tail, 1.0, 1.0))),
+        part("foot-left", foot(45.0, 1.0)),
+        part("foot-right", foot(75.0, -1.0)),
+        part(
+            "robe",
+            body.then(pivot(
+                (60.0, 98.0),
+                -sway * 4.0,
+                1.0 + 0.03 * sway.abs(),
+                1.0,
+            )),
+        ),
+        part("torso", body),
+        part(
+            "arm-left",
+            body.then(pivot(
+                (42.0, 66.0),
+                sway * 8.0 + (48.0 + 8.0 * (5.0 * time).sin()) * out,
+                1.0,
+                1.0,
+            )),
+        ),
+    ]);
+    if out <= 0.3 {
+        parts.append(&mut mana);
+    }
+    parts.extend([
+        part(
+            "arm-right",
+            body.then(pivot(
+                (84.0, 70.0),
+                sway * 3.0 + 8.4 * out * (4.0 * time).sin() - 4.0 * flash,
+                1.0,
+                1.0 + 0.06 * flash,
+            )),
+        ),
+        // La tête suit l'orbe.
+        part(
+            "head",
+            body.then(pivot(
+                (60.0, 62.0),
+                -sway * 3.0 + (orb.x - 100.0) / 130.0 * out * 9.0,
+                1.0,
+                1.0,
+            )),
+        ),
+    ]);
+    parts.append(&mut mana);
+    parts
+}
+
+const NOROWAS: &str = "figure-norowas";
+const NOROWAS_GAIT: Gait = Gait {
+    lean: 2.0,
+    bob: 5.0,
+    lift: 5.0,
+};
+
+/// L'épée de Norowas à un instant de « l'escrimeur » : sa main et l'angle de la lame, qui fait
+/// deux tours avant de pointer vers le ciel.
+fn norowas_sword(time: f32) -> (Pos2, f32) {
+    let x = keyed(
+        time,
+        &[
+            (1.8, 34.0),
+            (2.3, 14.0),
+            (3.2, 24.0),
+            (3.75, 24.0),
+            (4.1, 47.0),
+            (4.5, 47.0),
+            (FLOURISH_SECONDS, 34.0),
+        ],
+    );
+    let y = keyed(
+        time,
+        &[
+            (1.8, 101.0),
+            (2.3, 66.0),
+            (3.2, 42.0),
+            (3.75, 42.0),
+            (4.1, 84.0),
+            (4.5, 84.0),
+            (FLOURISH_SECONDS, 101.0),
+        ],
+    );
+    let angle = keyed(
+        time,
+        &[
+            (1.9, 0.0),
+            (3.2, 870.0),
+            (4.5, 870.0),
+            (FLOURISH_SECONDS, 720.0),
+        ],
+    );
+    (pos2(x, y), angle)
+}
+
+/// Norowas, « l'escrimeur » : la lame tournoie, pointe vers le ciel avec un reflet, puis salue.
+fn norowas_parts(motion: HeroMotion) -> Vec<HeroPart> {
+    let part = |stem, transform| piece(NOROWAS, stem, transform, 1.0);
+    let (sway, time) = gait(motion);
+    let (hand, angle) = norowas_sword(time);
+    let raised = keyed(
+        time,
+        &[(1.8, 0.0), (2.3, 1.0), (4.5, 1.0), (FLOURISH_SECONDS, 0.0)],
+    );
+    let bow = keyed(time, &[(3.9, 0.0), (4.2, 1.0), (4.45, 1.0), (4.8, 0.0)]);
+    let wind = keyed(time, &[(1.9, 0.0), (2.4, 1.0), (3.2, 1.0), (3.7, 0.0)]) * (7.0 * time).sin();
+    let hand = pos2(hand.x - sway * 1.5, hand.y - sway.abs() * 2.0);
+    let body = NOROWAS_GAIT.body(sway, -2.0 * raised * (1.0 - bow), 0.0, 1.0 - 0.02 * bow);
+    let blade =
+        |hand: Pos2, angle: f32| body.then(Affine::place((34.0, 101.0), hand, angle, 1.0, 1.0));
+    let sword = blade(hand, angle);
+    let head = body.then(Affine::place(
+        (60.0, 62.0),
+        pos2(60.0, 62.0 + 2.5 * bow),
+        -sway * 2.0 + 4.0 * bow,
+        1.0,
+        1.0,
+    ));
+
+    let mut weapon = Vec::new();
+    if (2.0..3.25).contains(&time) {
+        for index in (1..=6_u8).rev() {
+            let back = f32::from(index);
+            let (hand, angle) = norowas_sword(time - 0.014 * back);
+            weapon.push(piece(
+                NOROWAS,
+                "trail",
+                blade(hand, angle),
+                0.5 - 0.07 * back,
+            ));
+        }
+    }
+    weapon.push(part("sword", sword));
+    let glint = keyed(time, &[(3.2, 0.0), (3.4, 1.0), (3.7, 0.0)]);
+    if glint > 0.02 {
+        // Le reflet court le long de la lame jusqu'à la pointe.
+        let left = 1.0 - ease(3.2, 3.65, time);
+        let at = sword.apply(8.0 + 10.0 * left, 146.0 - 16.0 * left);
+        let size = 1.3 * glint;
+        weapon.push(part(
+            "glint",
+            Affine::place((60.0, 80.0), at, 180.0 * (time - 3.2), size, size),
+        ));
+    }
+    let sleeve = part("sleeve", body.then(limb((40.0, 66.0), (34.0, 101.0), hand)));
+    let fist = part(
+        "hand",
+        body.then(Affine::shift(hand.x - 34.0, hand.y - 101.0)),
+    );
+
+    let mut parts = vec![
+        part("shadow", Affine::IDENTITY),
+        part(
+            "cape",
+            body.then(pivot(
+                (60.0, 56.0),
+                -sway * 6.0 + wind * 3.0,
+                1.0 + 0.1 * sway.abs() + 0.06 * raised,
+                1.0,
+            )),
+        ),
+        part(
+            "hair",
+            head.then(pivot(
+                (56.0, 14.0),
+                -sway * 9.0 + wind * 7.0 + 5.0 * raised,
+                1.0,
+                1.0,
+            )),
+        ),
+        part("leg-left", NOROWAS_GAIT.leg(52.0, sway, 1.0)),
+        part("leg-right", NOROWAS_GAIT.leg(68.0, sway, -1.0)),
+        part("torso", body),
+        part(
+            "arm-right",
+            body.then(pivot((82.0, 66.0), -sway * 2.0, 1.0, 1.0)),
+        ),
+    ];
+    let head = part("head", head);
+    if raised > 0.4 {
+        parts.extend([sleeve, head]);
+        parts.append(&mut weapon);
+        parts.push(fist);
+    } else {
+        parts.append(&mut weapon);
+        parts.extend([sleeve, fist, head]);
     }
     parts
 }
