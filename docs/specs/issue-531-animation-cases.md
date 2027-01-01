@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : validée (par Mathieu le 2027-01-01, décisions D1 à D7)
+- Statut : à valider (décisions D1 à D8 prises ; reste Q1)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -10,14 +10,14 @@
   arcanum-persistance
 - Maquette : branche `maquette/531-animation-cases`, dossier `scripts/figurines/maquette-cases/`. Ce n'est pas du Rust mais une page web :
   `node scripts/figurines/maquette-cases/build.js <sortie.html>`. Elle apporte les dessins refaits (`art.js`, `sites2.js`, au cadre des SVG du
-  jeu) et les gestes, écrits comme des fonctions du temps (`site`, `bete` et `brume` de `page.html`), à traduire en Rust
+  jeu), les jonctions (`jonctions.js`) et les gestes, écrits comme des fonctions du temps (`site`, `bete` et `brume` de `page.html`), à traduire en Rust
 - Sans objet : Actions et événements, Information cachée (le brouillard ne dépend que de la couleur de la pile, déjà visible), Libellés,
   Raccourcis clavier
 
 ## Objectif
 
 Le plateau prend vie : les sites s'animent, de petites créatures sortent sur les cases vides, le brouillard des monstres cachés ondule.
-Les dessins les plus rudimentaires sont refaits. Rien ne change dans la partie.
+Les dessins les plus rudimentaires sont refaits, et deux terrains voisins se rejoignent sans rupture nette. Rien ne change dans la partie.
 
 ## Règles
 
@@ -80,6 +80,23 @@ pavée, le puits au centre : D6), monastère (clocher, rosace, contreforts, cour
 fleurs : D4) et Sombre Terrier (un arbre mort, des galeries entre ses racines : D5). Un dessin nouveau : le monastère incendié (toit
 effondré, clocher sans flèche, cloche tombée). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
 
+### Jonctions entre terrains
+
+Entre deux cases voisines de terrains différents, la limite droite devient une lisière (D8) :
+
+- **Deux sols** : la limite serpente autour du bord, à 14 unités au plus (une case en fait 173 de large). Les deux couleurs se fondent ;
+  touffes, pierres et petits îlots de chaque terrain passent chez l'autre.
+- **Un sol et le lac** : une rive en pente douce, à peine sinueuse, toujours du côté du lac. L'eau s'éclaircit vers le bord, avec un filet
+  d'écume ; des roseaux ou des pierres selon le sol.
+- **Deux cases du même terrain** : rien.
+- **Aucune combinaison** : une image ne dépend que de son terrain, de son côté (six) et de ce qu'il y a en face, sol ou lac. Les deux
+  terrains d'un bord suivent la même courbe, propre à ce côté, et chacun apporte sa moitié. Aux sommets, la courbe entre deux sols revient
+  sur le bord et la rive recule de 8 unités : trois cases se rejoignent quels que soient leurs terrains.
+- **Seulement entre cases visibles** : rien vers la mer, ni vers une tuile pas encore révélée.
+
+Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les lisières (Q1) : noir à 7 % au lieu de 27 % autour d'une
+case, opacité de 35 % au lieu de 100 % autour d'une tuile. L'épaisseur ne change pas.
+
 ## Modèle
 
 Termes nouveaux du glossaire (section du code), ajoutés par cette PR :
@@ -88,6 +105,7 @@ Termes nouveaux du glossaire (section du code), ajoutés par cette PR :
 |---|---|---|
 | Scène (d'une case) | `HexScene` (UI) | Ce qui bouge sur une case : animation de son site, brouillard ou créature. Pas un terme du livret. |
 | Créature (d'ambiance) | `Critter` (UI) | Petite bête d'une case vide, sans effet sur la partie ; jamais un ennemi. Pas un terme du livret. |
+| Jonction (de terrains) | `TerrainSeam` (UI) | Lisière ou rive dessinée entre deux cases voisines de terrains différents. Pas un terme du livret. |
 
 Données nouvelles, toutes dans arcanum-ui :
 
@@ -95,6 +113,9 @@ Données nouvelles, toutes dans arcanum-ui :
   `site-anime/<site>/fond.svg`, sans ses parties mobiles, et une image par pièce. Le fond sert aussi à l'antre et au Sombre Terrier conquis.
   Le monastère incendié est une image de site de plus, `site/monastery_burned.svg`.
   Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
+- **Jonctions** : `seam/<terrain>/…`, 132 images : pour chacun des sept sols et chacun des six côtés, le débord, la lisière posée dessus et la
+  rive ; pour le lac, l'eau peu profonde de chaque côté. Un script les compose à partir des sols et d'une recette par terrain.
+  `BoardScreen` en donne la liste, dans l'ordre du dessin : eau peu profonde, débords, puis lisières et rives.
 - **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
   sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
   déforme.
@@ -135,6 +156,18 @@ Données nouvelles, toutes dans arcanum-ui :
   (`fog_says_nothing_of_the_enemy`).
 - **C15** — Chaque brouillard d'une cité bouge à son rythme (`city_fogs_are_out_of_step`).
 
+### Jonctions
+
+- **C19** — Deux cases voisines de sols différents : un débord et une lisière pour chacune, du côté de l'autre
+  (`two_grounds_meet_in_a_seam`).
+- **C20** — Un sol et un lac voisins : l'eau peu profonde du lac et la rive du sol, pas de lisière (`lake_gets_a_shore`).
+- **C21** — Aucune jonction entre deux cases du même terrain, vers la mer, ni vers un emplacement sans tuile
+  (`no_seam_without_a_different_revealed_neighbour`).
+- **C22** — Remplacer un sol par un autre chez le voisin ne change pas les images du terrain d'en face
+  (`seam_depends_only_on_its_own_terrain`).
+- **C23** — L'eau peu profonde vient avant les débords, et les débords avant les lisières et les rives (`seams_are_drawn_in_layers`).
+- **C24** — Les jonctions sont les mêmes, animations permises ou non (`seams_stay_without_animations`).
+
 ### Animations coupées, images
 
 - **C16** — Case « Animations » décochée : aucune scène, images entières (le fond pour C4), aucune image redemandée
@@ -147,7 +180,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 | Test | Pourquoi |
 |---|---|
-| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds et les pièces |
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 132 jonctions |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
@@ -164,6 +197,9 @@ monastère incendié (C5) changent d'image.
 - **L5** — Une pièce absente ou pas encore chargée : l'image entière du site ou du brouillard ; une créature n'est pas dessinée (vérification
   à l'œil).
 - **L6** — La nuit, les pièces prennent la teinte du voile comme le reste du plateau (vérification à l'œil).
+- **L7** — Explorer une tuile fait apparaître les jonctions avec ses voisines en même temps qu'elle (`exploring_adds_seams_with_neighbours`).
+- **L8** — Une image de jonction absente ou pas encore chargée : le bord droit d'aujourd'hui (vérification à l'œil).
+- **L9** — Zoom trop petit pour les éléments debout (`OVERLAY_MIN_ZOOM`) : pas de jonctions non plus (`no_seam_when_zoomed_out`).
 
 ## Interactions avec l'existant
 
@@ -171,6 +207,7 @@ monastère incendié (C5) changent d'image.
 |---|---|---|
 | Boutons et pastilles | Ils restent au-dessus des scènes ; une créature ne se survole pas et ne se clique pas | vérification à l'œil |
 | Décor de relief | Une créature passe devant le décor de sa case, derrière ce qui se tient sur les cases plus au sud | vérification à l'œil |
+| Trait, surbrillance et marques d'une case | Le trait, la case survolée et les cases à portée gardent leur hexagone droit, par-dessus les jonctions | vérification à l'œil |
 | Fiche d'une unité | Ses petites icônes de site prennent les dessins refaits | vérification à l'œil |
 | Temps de calcul | Le plateau est déjà redessiné 30 fois par seconde au plus (spec 075, L7) ; les pièces s'y ajoutent | A1 |
 
@@ -180,15 +217,18 @@ Non concernés : nombre de joueurs, ordinateur, retour en arrière, sauvegarde, 
 
 - **A1** — Plateau de Conquête entièrement révélé, en `--release` : préparer et peindre une image prend au plus 2 ms de plus qu'avec les
   animations coupées, moyenne sur 300 images.
+- **A2** — Même plateau, animations coupées : les jonctions ajoutent au plus 1 ms par image.
 
 ## Interface
 
 - **Scènes des sites** (C1 à C8 ; carte et Boucliers de `PlayerView`), **créatures** (C9 à C13 ; carte, figurines et jetons de
   `PlayerView`), **brouillard** (C14, C15 ; `BoardInput::face_down_defenders`).
-- **Dessins refaits** : vérification à l'œil, d'après la maquette, aux zooms 22, 40, 60 et 90.
+- **Jonctions** (C19 à C24 ; carte de `PlayerView`) : peintes avec le sol, sous le voile de nuit et sous les éléments debout.
+- **Dessins refaits et jonctions** : vérification à l'œil, d'après la maquette, aux zooms 22, 40, 60 et 90.
 
 **Ergonomie** (`docs/ergonomie.md`) : G8 (le brouillard ne trahit rien), G9 (les animations se coupent et n'empêchent rien), M2 (rien n'est
-dit par la seule animation : un site conquis porte aussi son drapeau). **Exception à M1** (« moins d'une seconde ») : ces mouvements ne
+dit par la seule animation : un site conquis porte aussi son drapeau). Le trait léger garde les cases faciles à compter, même entre deux
+prairies. **Exception à M1** (« moins d'une seconde ») : ces mouvements ne
 montrent aucun changement ; ils restent discrets, et D2 limite le nombre de créatures.
 
 **Parties préparées** : aucune nouvelle. `vitrine-plateau` (grand plateau, cité), `forteresse` (brouillard), `monastere` (cloche, puis
@@ -199,19 +239,20 @@ incendie), `donjon`,
 
 Deux fils d'implémentation (`docs/methode.md`) :
 
-1. Les dessins refaits, et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
+1. Les dessins refaits, les jonctions (C19 à C24, L7 à L9, A2), et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
    des dossiers d'images à jour.
 2. Les scènes, les créatures et le brouillard.
 
 ## Hors périmètre
 
-- La mer : elle borde tout le plateau, et la faire bouger attirerait l'œil hors du jeu.
+- La mer : elle borde tout le plateau, et la faire bouger attirerait l'œil hors du jeu. Elle garde aussi son bord droit.
 - Les monstres (issue #4), l'écran de combat, la page web.
 - Le son.
 
 ## Questions ouvertes
 
-Aucune.
+- **Q1** — Les traits entre les cases recoupent les lisières. Trois choix sur la maquette : trait léger (proposé, décrit plus haut), trait
+  d'aujourd'hui, ou aucun trait.
 
 ## Décisions
 
@@ -224,3 +265,5 @@ Aucune.
 - **D6** (Mathieu, 2027-01-01) — Village redessiné autour d'une place, le puits au centre ; dessin propre au monastère incendié. Cas C5.
 - **D7** (Mathieu, 2027-01-01) — Ruines : le temple effondré (`temple` dans la maquette), plutôt que la tête de colosse ; les
   premières ruines refaites juraient avec les autres bâtiments.
+- **D8** (Mathieu, 2027-01-01) — Jonctions entre terrains en lisière plutôt qu'en fondu, peu sinueuses et en pente douce au bord du lac,
+  étendues aux huit terrains. Elles ne dépendent que de leurs deux terrains, pour éviter la combinatoire. Cas C19 à C24.
