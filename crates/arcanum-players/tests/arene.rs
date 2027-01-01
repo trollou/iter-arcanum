@@ -10,8 +10,8 @@ use arcanum_core::{
 };
 use arcanum_players::arena::{
     self, ArenaConfig, ArenaReport, GameOutcome, SearchSeatParams, SeatSpec, TraceConfig,
-    TraceGames, check_legal_actions, check_replay, game_config, merge, replay_command, series,
-    summary,
+    TraceGames, check_ended, check_legal_actions, check_replay, game_config, merge, replay_command,
+    series, summary,
 };
 use arcanum_players::grouping::group_actions;
 use arcanum_players::search::SearchParams;
@@ -565,6 +565,17 @@ fn anomalies_are_classified() {
 fn detects_missing_legal_action() {
     assert_eq!(check_legal_actions(&[]), Some(GameOutcome::NoLegalAction));
     assert_eq!(check_legal_actions(&[Action::Interact]), None);
+}
+
+// Spec #299, C9, issue #504 : une partie arrêtée sans fin de partie est bloquée, pas finie.
+#[test]
+fn detects_game_stopped_before_its_end() {
+    let config = series(ScenarioId::FirstReconnaissance, 1, 1);
+    assert_eq!(check_ended(&final_state(&config, 0)), None);
+    assert_eq!(
+        check_ended(&GameState::default()),
+        Some(GameOutcome::NoLegalAction)
+    );
 }
 
 // Spec #299, C9 : le rejeu diffère de l'état joué.
