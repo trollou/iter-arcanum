@@ -123,6 +123,11 @@ Variantes écartées : [0,58 (maquette de la synthèse, trop inclinée)](images/
   120. La borne suit le plateau : elle baisse quand une tuile révélée l'agrandit.
 - **Cadrage** (`BoardCamera::initial`, Recentrer, touche Début) : calculé sur le plateau projeté, avec la marge actuelle et
   la hauteur des éléments debout en haut.
+- **Suivi de la zone** (issue #520) : tant que le joueur n'a ni glissé, ni zoomé, ni défilé (un geste qui ne change pas
+  la vue ne compte pas), le plateau est recadré dès que
+  la zone du plateau change de taille (panneau du bas qui prend sa hauteur à la première image, « Voir ma main »). Ensuite
+  la vue choisie ne bouge plus d'elle-même ; Recentrer et la touche Début rendent le suivi. Le défilement qui montre une
+  tuile révélée n'est pas un geste du joueur.
 - **Défilement** : le centre de la caméra ne sort pas du rectangle qui englobe les tuiles posées ; le plateau ne peut plus
   être perdu hors de l'écran.
 
@@ -199,6 +204,14 @@ Tests dans `crates/arcanum-ui/tests/plateau_isometrique.rs`, sauf mention. Les c
   (`zoom_floor_follows_the_map`).
 - **C7** — Glisser ou défiler loin dans une direction arrête le centre de la caméra au bord du rectangle des tuiles posées
   (`camera_center_stays_over_the_map`).
+- **C36** — Caméra non touchée : la zone change de taille, le cadrage est celui de la nouvelle zone ; à taille égale, un
+  défilement automatique reste (issue #520 ; `affichage_plateau.rs`,
+  `untouched_camera_frames_the_whole_map_again_when_area_shrinks`, `same_area_size_keeps_an_automatic_scroll`).
+- **C37** — Après un geste qui change la vue, un changement de taille ne bouge plus la caméra ; un geste sans effet ne
+  compte pas (`camera_taken_over_by_the_player_ignores_area_changes`,
+  `gesture_that_leaves_the_view_unchanged_keeps_following_the_area`).
+- **C38** — Recentrer recadre, et la caméra suit de nouveau la taille de la zone
+  (`recenter_makes_the_camera_follow_the_area_again`).
 
 ### Sol, mer, tranche
 

@@ -8,8 +8,8 @@ mod screen;
 mod site_call;
 
 pub use camera::{
-    ARROW_SCROLL_SPEED, BOARD_TILT, BoardCamera, CameraBounds, DEFAULT_ZOOM, FIT_ZOOM_OUT,
-    MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, STANDING_HEIGHT, ZOOM_STEP,
+    ARROW_SCROLL_SPEED, BOARD_TILT, BoardCamera, BoardFraming, CameraBounds, DEFAULT_ZOOM,
+    FIT_ZOOM_OUT, MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, STANDING_HEIGHT, ZOOM_STEP,
 };
 pub use geometry::{hex_center, hex_corners, point_to_hex};
 pub use images::{
