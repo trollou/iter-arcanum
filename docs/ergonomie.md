@@ -17,7 +17,7 @@ règle si elle le dit et le justifie ; l'exception est notée ici une fois la sp
 
 | Code | Règle | Source |
 |---|---|---|
-| G1 | **L'ordre des clics ne coûte rien.** Jouer une carte avant ou après un clic de préparation donne le même résultat ; un écart au livret pour cela va dans `reference/variantes-maison.md`. | M, #95 |
+| G1 | **Le joueur n'est pas puni pour avoir cliqué dans le mauvais ordre.** S'il veut parler aux villageois, il peut jouer sa carte d'influence puis cliquer « Interaction », ou l'inverse : il a autant d'influence dans les deux cas. Si le livret impose un ordre, on peut s'en écarter quand l'effet sur la partie est négligeable, avec l'accord de Mathieu, et on le note dans `reference/variantes-maison.md`. | M, #95 |
 | G2 | **Pas d'étape sans choix.** S'il n'y a qu'une suite possible, le jeu la prend ou la propose en un clic : cible unique visée d'office, main vide qui finit le tour directement, dernière parade qui mène à l'attaque. | M, #277 |
 | G3 | **Annuler plutôt que confirmer.** Une action coûteuse se voit avant le clic (marque, infobulle) et s'annule par Ctrl+Z. Une confirmation ne sert que si rien ne peut être repris : quitter, entrer dans un donjon, incendier. | M |
 | G4 | **Encadrer, puis valider**, quand une fenêtre fait choisir une carte, une compétence, une tactique ou une unité sans retour possible. Un choix court entre boutons simples (couleur d'un cristal) se fait en un clic. | M, #369 |
