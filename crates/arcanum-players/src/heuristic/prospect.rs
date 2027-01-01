@@ -176,8 +176,8 @@ impl Standing {
         // La créature invoquée attaque à la place de l'Invocateur.
         let attacker = enemy.attacker().unwrap_or(enemy.token);
         let mut foe = Foe::new(attacker.enemy(), summoned);
-        if let Some(city) = enemy.city {
-            foe.join_city(city);
+        for color in enemy.city.iter().flat_map(|city| city.iter()) {
+            foe.join_city(color);
         }
         foe.armor = f64::from(enemy.effective_armor());
         foe.resistances = enemy.effective_resistances();

@@ -5187,6 +5187,7 @@ fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
         team: None,
         city_level: None,
         random_cities: false,
+        megapolis: None,
         players,
     };
     let lea = ("Léa", Arythea, None);
@@ -5377,6 +5378,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     levels: vec![7, 10],
                 }),
                 random_cities: i == 9,
+                megapolis: None,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,

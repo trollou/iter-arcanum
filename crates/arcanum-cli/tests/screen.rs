@@ -69,7 +69,7 @@ fn a_combat_tells_what_changes_an_enemy() {
         kind: EnemyModifierKind::DoesNotAttack,
         source: ModifierSource::Card(CardId::new(DeedCard::Wound, 0)),
     }];
-    enemy.city = Some(BasicColor::Blue);
+    enemy.city = Some(BasicColor::Blue.into());
     let lines = situation(&view);
     let foe = line(&lines, "  Prowlers");
     assert!(foe.contains("bonus of the Blue city"), "{foe}");

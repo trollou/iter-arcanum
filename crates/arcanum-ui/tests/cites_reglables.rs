@@ -322,6 +322,38 @@ fn score_records_city_options() {
     assert!(record.random_cities);
 }
 
+// Spec #502, C35 — MKUE p. 18 : le niveau de la Mégapole est inscrit à part ; le réglage ne donne que
+// les autres cités ; en solitaire comme à plusieurs.
+#[test]
+fn score_records_the_megapolis() {
+    let megapolis = |scenario: Scenario| {
+        let scenario = scenario.with_city_level_change(2);
+        scenario.with_megapolis(9).expect("deux cités")
+    };
+    let other = |level| {
+        Some(CityLevelRecord {
+            change: 2,
+            levels: vec![level],
+        })
+    };
+    let (record, _) = recorded(solo_finished(megapolis(Scenario::solo_conquest())));
+    assert_eq!((record.megapolis, record.city_level), (Some(9), other(7)));
+
+    let config = GameConfig {
+        heroes: Hero::ALL[..2].to_vec(),
+        ..GameConfig::solo(7, megapolis(Scenario::blitz_conquest()), Hero::Arythea)
+    };
+    let mut events = new_game(&config, &mut config.rngs());
+    events.push(Event::GameEnded {
+        reason: GameEndReason::LastRound,
+    });
+    let (record, _) = recorded(session_of_log(events, 2));
+    assert_eq!((record.megapolis, record.city_level), (Some(9), other(5)));
+
+    let (record, _) = recorded(solo_finished(Scenario::solo_conquest()));
+    assert_eq!(record.megapolis, None);
+}
+
 // C21 — sans option, ou inscrite avant la spec : aucune ligne.
 #[test]
 fn score_without_city_options_shows_nothing() {

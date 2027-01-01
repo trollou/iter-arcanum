@@ -168,8 +168,8 @@ fn fight(combat: &Combat) -> Vec<String> {
                 line += &format!(" {word}");
             }
         }
-        if let Some(color) = &foe.city {
-            line += &format!(" bonus of the {} city", compact(color));
+        for color in foe.city.iter().flat_map(|city| city.iter()) {
+            line += &format!(" bonus of the {} city", compact(&color));
         }
         if !foe.modifiers.is_empty() {
             line += &format!(" changed by {}", joined(&foe.modifiers, ", "));

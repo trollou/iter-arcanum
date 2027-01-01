@@ -1812,6 +1812,7 @@ fn score_record(
             team: team.cloned(),
             city_level,
             random_cities,
+            megapolis: None,
             players,
         });
     }
@@ -1829,6 +1830,7 @@ fn score_record(
         team: None,
         city_level,
         random_cities,
+        megapolis: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,

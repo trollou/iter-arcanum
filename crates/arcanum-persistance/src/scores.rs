@@ -42,6 +42,9 @@ pub struct ScoreRecord {
     /// Spec #438 : la couleur des cités était tirée au hasard.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub random_cities: bool,
+    /// Spec #502 : le niveau de la Mégapole, seulement si la partie en avait une.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub megapolis: Option<u8>,
     /// Les joueurs de la partie, humains et ordinateurs (specs #192, #200).
     #[serde(default)]
     pub players: Vec<ScoreRecordPlayer>,
