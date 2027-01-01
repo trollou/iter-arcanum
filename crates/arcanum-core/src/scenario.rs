@@ -25,6 +25,8 @@ pub enum ScenarioId {
     FullCooperation,
     /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
     BlitzCooperation,
+    /// Maquette #439 : *One to Return* (MKUE p. 22).
+    OneToReturn,
 }
 
 impl ScenarioId {
@@ -52,6 +54,7 @@ impl ScenarioId {
             ScenarioId::FullConquest => "scenario.full_conquest.name",
             ScenarioId::FullCooperation => "scenario.full_cooperation.name",
             ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
+            ScenarioId::OneToReturn => "scenario.one_to_return.name",
         }
     }
 }
@@ -168,6 +171,8 @@ pub enum FinalScoring {
     /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
     /// temps (MKUE p. 20, *Scoring* ; spec #198).
     Cooperative,
+    /// Maquette #439 : sans décompte, gagne qui est sur le portail (MKUE p. 22).
+    OnPortal,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -680,7 +685,34 @@ impl Scenario {
             ScenarioId::FullConquest => Scenario::full_conquest(),
             ScenarioId::FullCooperation => Scenario::full_cooperation(),
             ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
+            ScenarioId::OneToReturn => Scenario::one_to_return(),
         }
+    }
+
+    /// Maquette #439 : *One to Return* (MKUE p. 22), à 2 joueurs ; `for_players` le met à la taille.
+    pub fn one_to_return() -> Scenario {
+        Scenario {
+            id: ScenarioId::OneToReturn,
+            tile_deck: TileDeckRecipe {
+                countryside: 7,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 1,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Levels(CityLevels {
+                levels: [3, 0, 0, 0],
+                count: 1,
+            }),
+            end: ScenarioEnd::RoundLimit,
+            scoring: FinalScoring::OnPortal,
+            ..Scenario::full_conquest()
+        }
+    }
+
+    /// Maquette #439 : le portail se ferme à la fin du premier Jour.
+    pub fn portal_closes(&self) -> bool {
+        self.scoring == FinalScoring::OnPortal
     }
 
     /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
@@ -849,7 +881,9 @@ impl Scenario {
     pub fn players(&self) -> PlayerCount {
         match self.id {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::OneToReturn => {
+                PlayerCount::Several
+            }
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }
@@ -937,6 +971,18 @@ impl Scenario {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
+            ScenarioId::OneToReturn => {
+                let core = u8::try_from(players - 1).unwrap_or(3);
+                Scenario {
+                    tile_deck: TileDeckRecipe {
+                        countryside: countryside(7, 8, 10),
+                        core_city: core,
+                        core_non_city: core,
+                        ..self.tile_deck
+                    },
+                    ..self
+                }
+            }
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {

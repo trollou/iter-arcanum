@@ -405,6 +405,7 @@ fn measure(
     runner: Option<&GameRunner>,
     timings: &[Vec<Measure>],
 ) -> GameReport {
+    trace_homecoming(seed, runner);
     let finished = outcome == GameOutcome::Finished;
     let state = runner.map(GameRunner::state);
     let standings = state.filter(|_| finished).map(final_standings);
@@ -495,6 +496,59 @@ fn max(measures: &[Measure], f: impl Fn(&Measure) -> u64) -> u64 {
     measures.iter().map(f).max().unwrap_or(0)
 }
 
+/// Maquette #439 : avec `RETOUR=1`, la distance au portail de chaque héros à la fin de chaque manche, et
+/// quand la dernière est annoncée.
+fn trace_homecoming(seed: u64, runner: Option<&GameRunner>) {
+    if std::env::var_os("RETOUR").is_none() {
+        return;
+    }
+    let Some(runner) = runner else { return };
+    let mut state = GameState::default();
+    let mut lines = Vec::new();
+    let mut duels = 0;
+    if std::env::var_os("RETOUR_FIN").is_some() {
+        for entry in runner.log().entries().iter().rev().take(40).rev() {
+            eprintln!("{:?}", entry.event);
+        }
+    }
+    for entry in runner.log().entries() {
+        let mark = match &entry.event {
+            Event::RoundEnded { round } => Some(format!("fin {round}")),
+            Event::EndOfRoundAnnounced { .. } if state.round() == 4 => Some("annonce".to_string()),
+            _ => None,
+        };
+        if matches!(entry.event, Event::DuelStarted { .. }) {
+            duels += 1;
+        }
+        state = arcanum_core::apply(state, &entry.event);
+        if let Some(mark) = mark {
+            let far: Vec<String> = (0..runner.state().turn_order().len())
+                .map(|index| {
+                    let player = PlayerId(u8::try_from(index).unwrap_or(0));
+                    state.figure(player).map_or("?".to_string(), |hex| {
+                        crate::heuristic::distance(hex, arcanum_core::Hex::ORIGIN).to_string()
+                    })
+                })
+                .collect();
+            lines.push(format!("{mark}: {}", far.join("/")));
+        }
+    }
+    let blocked = if state.game_end().is_none() {
+        let player = state.active_player();
+        format!(
+            " | BLOQUÉE : joueur {player:?}, main {}, deck {}",
+            state.hand(player).len(),
+            state.deck(player).len()
+        )
+    } else {
+        String::new()
+    };
+    eprintln!(
+        "graine {seed} | {} | duels {duels}{blocked}",
+        lines.join(" | ")
+    );
+}
+
 /// La victoire (sans objet si le scénario n'en a pas) et le score du joueur (MKUE p. 18 à 20).
 fn victory_and_score(
     scoring: FinalScoring,
@@ -518,9 +572,9 @@ fn victory_and_score(
         FinalScoring::None => (None, None),
         FinalScoring::AchievementsWithoutTitles => (None, score),
         FinalScoring::SoloConquest => (Some(solo.conquest.is_some_and(|c| c.all_conquered)), score),
-        FinalScoring::AchievementsWithTitles | FinalScoring::CompetitiveConquest => {
-            (Some(standings.winners.contains(&player)), score)
-        }
+        FinalScoring::AchievementsWithTitles
+        | FinalScoring::CompetitiveConquest
+        | FinalScoring::OnPortal => (Some(standings.winners.contains(&player)), score),
         FinalScoring::Cooperative => (
             Some(standings.team.as_ref().is_some_and(|team| team.success)),
             score,

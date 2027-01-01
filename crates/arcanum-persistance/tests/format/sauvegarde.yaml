@@ -1019,6 +1019,7 @@ FinalScoring:
   - AchievementsWithTitles
   - CompetitiveConquest
   - Cooperative
+  - OnPortal
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -1164,6 +1165,7 @@ ScenarioId:
   - FullConquest
   - FullCooperation
   - BlitzCooperation
+  - OneToReturn
 Seat:
   - Human
   - Ai: AiSeat

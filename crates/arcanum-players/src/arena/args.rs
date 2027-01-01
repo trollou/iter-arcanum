@@ -204,6 +204,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         }
         let id = ScenarioId::ALL
             .into_iter()
+            .chain([ScenarioId::OneToReturn])
             .find(|&id| scenario_name(id) == scenario)
             .ok_or_else(|| format!("unknown scenario for --scenario: {scenario}"))?;
         let seats = values

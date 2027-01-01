@@ -122,6 +122,52 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.setbacks * setbacks(view) as f64
         + coming_turns(view, params)
         + campaign(view, params)
+        + homecoming(view, memo)
+}
+
+/// Maquette #439 (MKUE p. 22) : quitter le portail le premier Jour, y revenir avant la fin. Réglage
+/// par `RETOUR_POIDS` (dernière manche, avant-dernière, portée).
+fn homecoming(view: &PlayerView, memo: &ChoiceMemo) -> f64 {
+    let Some(scenario) = view.scenario.filter(Scenario::portal_closes) else {
+        return 0.0;
+    };
+    let Some(figure) = view.figure else {
+        return 0.0;
+    };
+    static WEIGHTS: std::sync::OnceLock<[f64; 3]> = std::sync::OnceLock::new();
+    let [last, before, reach] = *WEIGHTS.get_or_init(|| {
+        let text = std::env::var("RETOUR_POIDS").unwrap_or_default();
+        let read: Vec<f64> = text
+            .split(',')
+            .filter_map(|part| part.parse().ok())
+            .collect();
+        read.try_into().unwrap_or([60.0, 0.0, 40.0])
+    });
+    let portal = Hex::ORIGIN;
+    let rounds = u32::from(scenario.rounds());
+    if view.round <= 1 {
+        return if figure == portal { -10.0 } else { 0.0 };
+    }
+    let weight = if view.round >= rounds {
+        last
+    } else if view.round + 1 == rounds {
+        before
+    } else {
+        return 0.0;
+    };
+    let travel = memo.travel.travel(view, figure);
+    let cost = travel.costs.iter().find(|(hex, _)| *hex == portal);
+    let Some(&(_, cost)) = cost else {
+        return 0.0;
+    };
+    let near = (1.0 - f64::from(cost) / reach).max(0.0);
+    // Un autre y est : la place n'est pas prise.
+    let taken = view
+        .opponents
+        .iter()
+        .any(|other| other.figure == Some(portal));
+    let home = if figure == portal && !taken { 0.5 } else { 0.0 };
+    weight * (near * 0.5 + home)
 }
 
 /// Spec #358 : ce qui est acquis vers la prise des cités, défenseurs vaincus et tuiles révélées.

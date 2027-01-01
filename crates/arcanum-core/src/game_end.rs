@@ -590,6 +590,20 @@ pub fn final_standings(state: &GameState) -> Standings {
             team: Some(team),
         };
     }
+    // Maquette #439 (MKUE p. 22) : gagne qui est sur le portail, sinon personne.
+    if state
+        .scenario()
+        .is_some_and(|scenario| scenario.portal_closes())
+    {
+        let home =
+            |standing: &&PlayerStanding| state.figure(standing.player) == Some(crate::Hex::ORIGIN);
+        return Standings {
+            winners: players.iter().filter(home).map(|s| s.player).collect(),
+            players,
+            all_cities_conquered: None,
+            team: None,
+        };
+    }
     let top = players.iter().map(|standing| standing.total).max();
     let winners = players
         .iter()

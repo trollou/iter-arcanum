@@ -564,7 +564,10 @@ pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> 
     let portal = matches!(
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(Site::Portal))
-    );
+    ) && !(state.round > 1
+        && state
+            .scenario
+            .is_some_and(|scenario| scenario.portal_closes()));
     // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
     let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
     // Spec #197 (MKUE p. 13, 6.d) : les participants de l'assaut coopératif s'y retrouvent.
