@@ -66,6 +66,7 @@ Regarder aussi les tests existants que la PR modifie : le changement est-il voul
 - Bugs : cas limites, plusieurs joueurs, joueur ordinateur, sauvegarde et chargement, retour en arrière, information cachée.
 - Clarté : noms du glossaire, fonctions trop longues, code en double, commentaires qui disent le pourquoi.
 - Règles du dépôt : `CLAUDE.md`, `.claude/rules/`, libellés dans `assets/i18n/`, portabilité, aucun matériel de tiers.
+- Ergonomie, si un écran change : `docs/ergonomie.md`, « En relisant une PR » ; citer le code de la règle.
 - Docs : `docs/architecture.md`, `docs/reference/index-par-notion.md`, `docs/glossaire.md` à jour et sans doublon.
 
 `/code-review` peut compléter cette étape sur un gros diff ; il ne remplace pas les étapes 1 à 3.

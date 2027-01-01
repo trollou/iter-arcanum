@@ -15,6 +15,7 @@ commencer. Une consigne nouvelle va dans le document de son sujet ; ici, au plus
 | Planifier, ouvrir, classer, traiter ou fermer une issue | `docs/issues.md`, au début d'un fil d'issue ou de spec |
 | Trouver une règle, un texte de carte, un terme | `docs/reference/sources-des-regles.md`, puis `docs/reference/index-par-notion.md` |
 | Nommer un terme du jeu | `docs/glossaire.md` |
+| Concevoir, vérifier ou relire un écran | `docs/ergonomie.md` |
 | S'orienter dans le code, ajouter une action, un événement ou un élément d'écran | `docs/architecture.md` |
 | Comprendre un choix d'architecture | `docs/decisions/` (ADR) |
 | Proposer une nouvelle idée technique | `docs/decisions/pistes-ecartees.md` d'abord |
