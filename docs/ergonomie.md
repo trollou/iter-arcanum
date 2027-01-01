@@ -1,6 +1,6 @@
 # Règles d'ergonomie et de gameplay
 
-- Statut : **proposée**, à valider par Mathieu (2027-01-01).
+- Statut : **validée** par Mathieu (2027-01-01, PR #517).
 
 Ce que tout écran du jeu respecte. Une spec, une vérification à l'œil ou une relecture cite la règle par son code (`B4`) ; un
 code ne change pas de sens et n'est pas réutilisé. Les lettres C, L, A, D et Q restent aux cas et décisions des specs. La
@@ -8,7 +8,7 @@ dernière colonne dit d'où vient la règle :
 
 - **M** : décision de Mathieu, avec la spec ou l'issue quand il y en a une ;
 - **J** : ce que le jeu fait déjà, pas encore écrit ;
-- **U** : usage courant des logiciels et des jeux, proposé ici.
+- **U** : usage courant des logiciels et des jeux.
 
 Un numéro entre crochets est l'issue d'un écart connu : ne pas copier cet écran comme modèle. Une spec peut s'écarter d'une
 règle si elle le dit et le justifie ; l'exception est notée ici une fois la spec validée.
@@ -48,7 +48,7 @@ règle si elle le dit et le justifie ; l'exception est notée ici une fois la sp
 | B2 | **« Annuler » à gauche, le bouton principal à droite**, côte à côte. | J [#511] |
 | B3 | **Un bouton dit ce qu'il fait** : un verbe, et la suite si elle surprend (« Passer à la parade », « Passer (fin du combat : nul) »). « … » à la fin s'il ouvre une fenêtre ou demande un choix de plus. | M, #252, #277 |
 | B4 | **Un bouton grisé dit pourquoi** en infobulle, la raison avant la touche. Une action impossible mais attendue se grise ; une action sans rapport avec le moment ne s'affiche pas. | J [#510] |
-| B5 | **Entrée avance, Échap recule**, partout : Entrée vaut le bouton principal, Échap vaut « Annuler » ou « Fermer », la fenêtre du dessus d'abord. Aucune des deux ne perd quelque chose sans retour. | J, U [#512] |
+| B5 | **Entrée avance, Échap recule**, partout : Entrée vaut le bouton principal, Échap vaut « Annuler » ou « Fermer », la fenêtre du dessus d'abord. Aucune des deux ne perd quelque chose sans retour. | M, #512 [#512] |
 | B6 | **Toute action de la souris fréquente a une touche**, dite en infobulle (« Raccourci : … ») et inscrite dans `raccourcis.md`. Jamais dans le libellé du bouton. Rien ne se fait qu'au clavier. | M, spec 071 |
 | B7 | **Un bouton qui change de sens sur place ignore un double-clic** : garde de 0,5 s (`primary_armed`). | M, #277 |
 | B8 | **Une cible se clique sans viser** : 24 points de côté au moins, ou assez d'espace autour. Les boutons d'effet des cartes, plus petits, sont l'exception admise. | U |
@@ -66,7 +66,7 @@ règle si elle le dit et le justifie ; l'exception est notée ici une fois la sp
 
 | Code | Règle | Source |
 |---|---|---|
-| K1 | **Une couleur, un sens** : or, l'action principale, ce qui est choisi ou en cours ; orange, une annonce ou une conséquence à voir ; rouge, le combat, la Blessure, la perte ; vert, ce qui est fait ou réussi ; gris, secondaire ou indisponible. Les couleurs du mana ne servent qu'au mana et aux cartes. | J, U [#509] |
+| K1 | **Une couleur, un sens** : or, l'action principale, ce qui est choisi ou en cours ; orange, une annonce ou une conséquence à voir ; rouge, le combat, la Blessure, la perte ; vert, ce qui est fait ou réussi ; gris, secondaire ou indisponible. Les couleurs du mana ne servent qu'au mana et aux cartes. | M, #509 [#509] |
 | K2 | **Une couleur a un nom dans le code.** On reprend une constante existante selon son rôle ; pas de nouvelle valeur hexadécimale pour un rôle qui en a déjà une. | U [#509] |
 | K3 | **La couleur ne porte jamais seule une information** : un mot, une forme ou une icône la double. | U [#516] |
 | K4 | **Une icône, un sens, dans tout le jeu**, avec son nom en infobulle. Une icône remplace un mot pour une valeur qui revient souvent ; un effet rare s'écrit. | M, spec 071, #27 |
@@ -87,7 +87,7 @@ Règles de forme et pluriels : `.claude/rules/i18n.md`. Termes : `glossaire.md`.
 
 | Code | Règle | Source |
 |---|---|---|
-| T1 | **Un geste, un mot** : « Valider » un choix, « Annuler » pour revenir, « Fermer » une consultation, « Renoncer » à une récompense. | J [#515] |
+| T1 | **Un geste, un mot** : « Valider » un choix, « Annuler » pour revenir, « Fermer » une consultation, « Renoncer » à une récompense. | M, #515 [#515] |
 | T2 | **Une consigne s'adresse au joueur** (« vous », impératif) et tient en une phrase. À plusieurs, elle nomme le joueur qui agit. | M, #130, #252 |
 | T3 | **Le texte parle du jeu sur PC**, pas du matériel sur la table. | M [#515] |
 | T4 | **Un refus dit quoi faire** : « Finissez d'abord le combat », pas « Action impossible ». | J |
