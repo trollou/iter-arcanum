@@ -466,11 +466,14 @@ fn play_moment<'a>(state: &GameState, p: &'a PlayerState) -> PlayMoment<'a> {
     }
 }
 
-/// Vrai si la case du héros est une forêt, site compris (Restauration, spec 057).
+/// Vrai si la case du héros est une forêt, site compris (Restauration, spec 057). Spec #502 : pas une
+/// cité, dont la moitié droite recouvre le terrain imprimé (MKUE p. 18, *Megapolis*).
 pub(in crate::engine) fn hero_in_forest(state: &GameState, p: &PlayerState) -> bool {
-    p.figure
-        .and_then(|hex| state.map.space(hex))
-        .is_some_and(|space| space.terrain == crate::Terrain::Forest)
+    p.figure.is_some_and(|hex| {
+        let space = state.map.space(hex);
+        space.is_some_and(|space| space.terrain == crate::Terrain::Forest)
+            && !crate::engine::is_city(state, hex)
+    })
 }
 
 /// Hors combat, Mouvement 1 et Influence 1 (spec 013) ; en combat, ni l'un ni l'autre (MKUE

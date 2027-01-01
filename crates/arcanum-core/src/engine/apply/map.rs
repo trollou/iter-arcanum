@@ -122,6 +122,24 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                 state.map.set_city(*hex, *color);
             }
         }
+        // Spec #502 (MKUE p. 18, *Megapolis*) : la cité gagne sa moitié droite, une seule fois.
+        Event::MegapolisPlaced {
+            city,
+            hex,
+            color,
+            level,
+        } => {
+            if let Some(city) = state.cities.get_mut(city)
+                && city.second.is_none()
+            {
+                city.second = Some(crate::CityHalf {
+                    hex: *hex,
+                    color: *color,
+                    level: *level,
+                });
+                state.map.set_city(*hex, *color);
+            }
+        }
         Event::EnemyTokenRevealed { hex, token } => {
             if state.enemy_tokens_at(*hex).contains(token) {
                 state.face_down.remove(hex);

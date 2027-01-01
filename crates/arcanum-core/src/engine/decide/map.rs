@@ -139,20 +139,24 @@ fn decide_explore(
             position: *position,
         },
     ];
+    // Spec 062 : la cité de la tuile, au niveau du scénario ; spec #502 : une Mégapole recouvre la
+    // case de sa moitié droite.
+    let city = next_city(state, tile, *position, rngs);
+    let covered = city.and_then(|city| city.right).map(|right| right.hex);
     // MKUE p. 7, 5.f : les ennemis errants de la tuile (spec 030).
     let mut piles = state.enemy_piles.clone();
     let mut discards = state.enemy_discards.clone();
     events.extend(rampaging_tokens(
         tile,
         *position,
+        covered,
         &mut piles,
         &mut discards,
         rngs,
     ));
     // Spec 043 : puis les défenseurs face cachée des sites fortifiés, retournés aussitôt
     // de jour s'ils touchent la figurine (Q4).
-    // Spec 062 : la cité de la tuile et ses défenseurs, au niveau du scénario.
-    let city = tile.is_city().then(|| next_city(state, rngs)).flatten();
+    // Spec 062 : puis ceux de la cité.
     let placed = defenders(tile, *position, city, &mut piles, &mut discards, rngs);
     let revealed = state
         .figure(player)

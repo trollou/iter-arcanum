@@ -1396,7 +1396,7 @@ impl GameState {
     }
 
     /// Les sites fortifiés conquis : forteresses et tours de mage qui portent un Bouclier
-    /// (spec 043), puis les cités conquises (spec 062).
+    /// (spec 043), puis les cités conquises (spec 062), les deux moitiés d'une Mégapole (spec #502).
     pub fn conquered_sites(&self) -> Vec<Hex> {
         let mut sites: Vec<Hex> = self
             .shields
@@ -1413,7 +1413,7 @@ impl GameState {
             self.cities
                 .iter()
                 .filter(|(_, city)| city.is_conquered())
-                .map(|(&hex, _)| hex),
+                .flat_map(|(&home, city)| city.hexes(home)),
         );
         sites
     }

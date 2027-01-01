@@ -61,7 +61,10 @@ pub struct CityState {
 /// La cité de cette case, depuis l'une ou l'autre moitié d'une Mégapole (spec #502), et la case où elle
 /// est rangée.
 pub(crate) fn city_of(cities: &BTreeMap<Hex, CityState>, hex: Hex) -> Option<(Hex, &CityState)> {
-    cities.get(&hex).map(|city| (hex, city))
+    cities
+        .iter()
+        .find(|(home, city)| city.hexes(**home).any(|one| one == hex))
+        .map(|(home, city)| (*home, city))
 }
 
 impl CityState {

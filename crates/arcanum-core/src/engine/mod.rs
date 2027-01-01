@@ -18,10 +18,10 @@ use crate::state::PlayerState;
 use crate::turn_fact::turn_fact;
 use crate::{
     Action, ActionError, Artifact, ArtifactChoices, AttackKind, BasicColor, BasicEffect,
-    BoostTarget, CardId, CardPlay, Cost, DeedDeck, DieSetting, Effect, Element, EnemyColor,
-    EnemyToken, Event, Feature, GameConfig, GameContent, GameEndReason, GameRngs, GameState,
-    HealingTarget, Hex, Interaction, Inventory, LastTurn, MAX_LEVEL, ManaColor, ManaPayment,
-    MoveCost, PlayedCard, PlayerId, RngUsage, Route, STARTING_HAND_LIMIT, ScenarioEnd,
+    BoostTarget, CardId, CardPlay, Cost, DeedDeck, DieSetting, Direction, Effect, Element,
+    EnemyColor, EnemyToken, Event, Feature, GameConfig, GameContent, GameEndReason, GameRngs,
+    GameState, HealingTarget, Hex, Interaction, Inventory, LastTurn, MAX_LEVEL, ManaColor,
+    ManaPayment, MoveCost, PlayedCard, PlayerId, RngUsage, Route, STARTING_HAND_LIMIT, ScenarioEnd,
     SidewaysEffect, Site, TileDeck, TileId, TilePosition, TimeOfDay, level_token, mine_color,
     move_cost, provoked, roll_die, roll_source, source_size, tile,
 };
@@ -179,6 +179,7 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         events.extend(rampaging_tokens(
             tile,
             position,
+            None,
             &mut piles,
             &mut discards,
             rngs,
@@ -305,7 +306,8 @@ fn defender_color(site: Site) -> Option<EnemyColor> {
 ///
 /// Spec 062 : puis, avec `city` (`None` pour des cités fermées), la cité de la tuile entre en jeu
 /// avec un défenseur par cercle de sa figurine (MKUE p. 7, 5.g ; carte City, *When Revealed*) ; plus
-/// aucun jeton, moins de défenseurs (L1).
+/// aucun jeton, moins de défenseurs (L1). Spec #502 : avec une moitié droite, chaque moitié a les
+/// siens, la gauche d'abord.
 fn defenders(
     tile_id: TileId,
     position: TilePosition,
@@ -328,17 +330,23 @@ fn defenders(
             place(&mut events, color, hex);
         }
     }
-    let Some(NextCity { level, drawn }) = city else {
+    let Some(NextCity { left, right }) = city else {
         return events;
     };
-    for &(hex, site) in &sites {
-        let Site::City(printed) = site else {
-            continue;
-        };
-        let color = drawn.unwrap_or(printed);
-        events.push(Event::CityPlaced { hex, color, level });
-        for &defender in GameContent::embedded().city_garrison(color, level) {
-            place(&mut events, defender, hex);
+    events.push(Event::CityPlaced {
+        hex: left.hex,
+        color: left.color,
+        level: left.level,
+    });
+    events.extend(right.map(|right| Event::MegapolisPlaced {
+        city: left.hex,
+        hex: right.hex,
+        color: right.color,
+        level: right.level,
+    }));
+    for half in std::iter::once(left).chain(right) {
+        for &defender in GameContent::embedded().city_garrison(half.color, half.level) {
+            place(&mut events, defender, half.hex);
         }
     }
     events
@@ -471,10 +479,12 @@ fn is_village_unit(card: CommonCard) -> bool {
 ///
 /// Une pile vide est refaite de sa défausse, mélangée avec le générateur de la pile (MKUE p. 3,
 /// *Enemy and Ruin token piles* ; spec 031) : `EnemyPileReshuffled` précède alors le jeton posé.
-/// `discards` perd la défausse reprise.
+/// `discards` perd la défausse reprise. Rien sur `covered`, que la moitié droite d'une Mégapole
+/// recouvre (MKUE p. 18 ; spec #502).
 fn rampaging_tokens(
     tile_id: TileId,
     position: TilePosition,
+    covered: Option<Hex>,
     piles: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     discards: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     rngs: &mut GameRngs,
@@ -488,6 +498,9 @@ fn rampaging_tokens(
         let Some(Feature::Rampaging(rampaging)) = space.feature else {
             continue;
         };
+        if covered == Some(hex) {
+            continue;
+        }
         let (drawn, token) = draw_enemy_token(rampaging.color(), piles, discards, rngs);
         events.extend(drawn);
         if let Some(token) = token {
@@ -638,41 +651,75 @@ pub(crate) fn is_city(state: &GameState, hex: Hex) -> bool {
     )
 }
 
-/// Le niveau que le scénario donne à la prochaine cité révélée, selon le nombre de cités déjà en
-/// jeu ; `None` si les cités sont fermées (MKUE p. 18, *City Levels* ; spec 062).
-pub(crate) fn next_city_level(state: &GameState) -> Option<u8> {
-    match state.scenario?.cities() {
-        CityRule::Closed => None,
-        CityRule::Levels(levels) => Some(levels.level(state.cities.len())),
-    }
+/// Les niveaux que le scénario donne à la prochaine cité révélée, selon le nombre de cités déjà en
+/// jeu ; `None` si les cités sont fermées (MKUE p. 18, *City Levels* ; spec 062). Spec #502 (MKUE
+/// p. 18, *Megapolis*) : la Mégapole partage le sien, arrondi au-dessus à gauche, puis à droite.
+fn next_city_levels(state: &GameState) -> Option<(u8, Option<u8>)> {
+    let scenario = state.scenario?;
+    let CityRule::Levels(levels) = scenario.cities() else {
+        return None;
+    };
+    let index = state.cities.len();
+    Some(
+        match scenario
+            .megapolis()
+            .filter(|_| scenario.is_megapolis(index))
+        {
+            Some(level) => (level.div_ceil(2), Some(level / 2)),
+            None => (levels.level(index), None),
+        },
+    )
 }
 
 /// La prochaine cité révélée.
 #[derive(Clone, Copy)]
 struct NextCity {
-    level: u8,
-    /// La carte de cité tirée, ou rien : la couleur imprimée sur la tuile.
-    drawn: Option<BasicColor>,
+    left: crate::CityHalf,
+    /// La moitié droite, d'une Mégapole (spec #502).
+    right: Option<crate::CityHalf>,
 }
 
-/// Le niveau et la carte de la cité qu'une tuile révèle, `None` si les cités sont fermées. Avec les
-/// cités au hasard, la carte est tirée parmi celles qui ne sont pas en jeu (MKUE p. 16, *Random
-/// Cities* ; spec #438).
-fn next_city(state: &GameState, rngs: &mut GameRngs) -> Option<NextCity> {
-    let level = next_city_level(state)?;
+/// La cité que cette tuile révèle, `None` sans cité ou si les cités sont fermées. Sa carte est celle
+/// de la couleur imprimée ; avec les cités au hasard, elle est tirée parmi celles qui ne sont pas en
+/// jeu (MKUE p. 16, *Random Cities* ; spec #438). Spec #502 : la moitié droite d'une Mégapole est
+/// toujours tirée ainsi, pour la case à l'est (MKUE p. 18, *Megapolis*).
+fn next_city(
+    state: &GameState,
+    tile_id: TileId,
+    position: TilePosition,
+    rngs: &mut GameRngs,
+) -> Option<NextCity> {
+    let (hex, printed) = tile_sites(tile_id, position)
+        .into_iter()
+        .find_map(|(hex, site)| match site {
+            Site::City(color) => Some((hex, color)),
+            _ => None,
+        })?;
+    let (level, right_level) = next_city_levels(state)?;
     let random = state
         .scenario
         .is_some_and(|scenario| scenario.random_cities());
-    let drawn = random
-        .then(|| {
-            let left: Vec<BasicColor> = BasicColor::ALL
-                .into_iter()
-                .filter(|color| state.cities.values().all(|city| city.color != *color))
-                .collect();
-            left.choose(rngs.rng(RngUsage::CityCard)).copied()
+    let mut free: Vec<BasicColor> = BasicColor::ALL
+        .into_iter()
+        .filter(|&color| {
+            let mut in_play = state.cities.values();
+            in_play.all(|city| !city.colors().contains(color))
         })
-        .flatten();
-    Some(NextCity { level, drawn })
+        .collect();
+    let mut draw = |free: &[BasicColor]| free.choose(rngs.rng(RngUsage::CityCard)).copied();
+    let color = if random { draw(&free) } else { None }.unwrap_or(printed);
+    free.retain(|&one| one != color);
+    let right = right_level.and_then(|level| {
+        Some(crate::CityHalf {
+            hex: position.hex_at(Direction::E),
+            color: draw(&free)?,
+            level,
+        })
+    });
+    Some(NextCity {
+        left: crate::CityHalf { hex, color, level },
+        right,
+    })
 }
 
 /// Vrai si un pas vers cette case est un assaut : forteresse ou tour de mage non conquise
@@ -795,7 +842,12 @@ fn reveals_next_to(state: &GameState, time: TimeOfDay, hex: Hex, pending: &[Even
         .iter()
         .map(|hex| (*hex, state.enemy_tokens_at(*hex).to_vec()))
         .collect();
-    let mut cities: Vec<Hex> = state.cities.keys().copied().collect();
+    // Spec #502 : les cases d'une même cité, ensemble ; à côté de l'une, tous sont retournés.
+    let mut cities: Vec<Vec<Hex>> = state
+        .cities
+        .iter()
+        .map(|(home, city)| city.hexes(*home).collect())
+        .collect();
     for event in pending {
         match event {
             Event::DefenderPlaced { token, hex } => {
@@ -804,15 +856,23 @@ fn reveals_next_to(state: &GameState, time: TimeOfDay, hex: Hex, pending: &[Even
             Event::EnemyTokenRevealed { hex, .. } => {
                 hidden.remove(hex);
             }
-            Event::CityPlaced { hex, .. } => cities.push(*hex),
+            Event::CityPlaced { hex, .. } => cities.push(vec![*hex]),
+            Event::MegapolisPlaced { city, hex, .. } => {
+                if let Some(hexes) = cities.iter_mut().find(|hexes| hexes.contains(city)) {
+                    hexes.push(*hex);
+                }
+            }
             _ => {}
         }
     }
     hidden
         .into_iter()
-        .filter(|(defender, _)| {
-            defender.is_adjacent(hex) && (time == TimeOfDay::Day || cities.contains(defender))
-        })
+        .filter(
+            |(defender, _)| match cities.iter().find(|hexes| hexes.contains(defender)) {
+                Some(hexes) => hexes.iter().any(|one| one.is_adjacent(hex)),
+                None => defender.is_adjacent(hex) && time == TimeOfDay::Day,
+            },
+        )
         .flat_map(|(hex, tokens)| {
             tokens
                 .into_iter()
