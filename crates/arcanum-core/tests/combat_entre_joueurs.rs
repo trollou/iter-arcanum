@@ -157,6 +157,30 @@ fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
     assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
 }
 
+// L15, spec #439 (L1) — MKUE p. 6, 3.b : entrer chez un autre héros obligerait à l'attaquer ; annoncée de là, la
+// fin de la manche laisserait deux figurines sur la même case. Ni pas, ni trajet.
+#[test]
+fn no_entry_onto_another_hero_when_end_of_round_must_be_announced() {
+    let joins = |state: &GameState, hex: Hex| {
+        legal(state).iter().any(|action| {
+            *action == Action::MoveHero { to: hex } || *action == Action::FollowRoute { to: hex }
+        })
+    };
+    let b_on = |hex| {
+        let state = placed(&start(Scenario::blitz_conquest()), B, hex);
+        move_points(&state, 8)
+    };
+    let (near, far) = (PLAIN, NEAR_KEEP);
+    for hex in [near, far] {
+        let state = b_on(hex);
+        assert!(joins(&state, hex));
+        let state = without_cards(state, A);
+        assert!(!joins(&state, hex));
+        let other = if hex == near { far } else { near };
+        assert!(joins(&state, other));
+    }
+}
+
 /// État posé : A sur la case de B, une Bannière de protection pour seule carte et des Paysans ; A
 /// assigne la bannière.
 fn last_card_assigned(state: GameState) -> GameState {
