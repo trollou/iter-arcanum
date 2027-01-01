@@ -364,16 +364,19 @@ fn quit_after_play_asks_confirmation() {
     assert_eq!(client.quit_window(&catalog), None);
     assert_eq!(client.take_window_requests(), []);
 
-    // « Quitter » (Entrée) : la fenêtre se ferme, rien n'est écrit.
+    // Entrée ne quitte pas (issue #512, B5) : la confirmation reste ouverte, sans touche sur
+    // « Quitter ».
+    assert_eq!(window.quit.shortcut, None);
     client.command(Command::Quit);
     client.shortcut(Shortcut::Confirm);
+    assert!(client.quit_window(&catalog).is_some());
+    assert_eq!(client.take_window_requests(), []);
+
+    // Le bouton « Quitter » : la fenêtre se ferme, rien n'est écrit.
+    client.command(window.quit.command);
     assert_eq!(client.take_window_requests(), [WindowRequest::Close]);
     assert_eq!(autosave_text(dir.path()), before);
     assert_eq!(files_in(dir.path()), files);
-    // Le bouton « Quitter » aussi.
-    client.command(Command::Quit);
-    client.command(window.quit.command);
-    assert_eq!(client.take_window_requests(), [WindowRequest::Close]);
 }
 
 // C16 — Q1
