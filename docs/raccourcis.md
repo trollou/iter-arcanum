@@ -66,7 +66,6 @@ Les touches n'agissent jamais quand un champ de saisie a le focus, sauf Entrée 
 | Entrée | « Suivant » : termine la pause de fin de tour de l'ordinateur ; Espace (« Accélérer ») ne la saute pas ; pendant la pause, seules les touches du Menu, O (Offres), D (sa défausse) et Échap (fenêtres de consultation) agissent | Partie, pause de fin de tour d'un ordinateur, hors bandeau de passage | [#313](specs/issue-313-tour-ia-lisible.md) |
 | Échap | Fermer la fenêtre de la défausse ou du tour précédent d'un autre joueur | Fenêtre ouverte depuis l'encart de ce joueur | [#313](specs/issue-313-tour-ia-lisible.md) |
 | Ctrl+Q | Quitter le jeu (confirmation si le tour a avancé depuis la sauvegarde automatique) | Toujours, lancement compris | [074](specs/074-barre-de-menu.md) |
-| Entrée | Quitter sans sauvegarder | Confirmation de Quitter ouverte | [074](specs/074-barre-de-menu.md) |
 | Échap | Annuler, rester dans la partie | Confirmation de Quitter ouverte | [074](specs/074-barre-de-menu.md) |
 | F11 | Passer en plein écran ou en sortir | Toujours, lancement compris | [074](specs/074-barre-de-menu.md) |
 | Ctrl+, | Ouvrir ou fermer la fenêtre des préférences | Toujours, lancement compris | [080](specs/080-preferences.md) |

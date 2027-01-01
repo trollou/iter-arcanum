@@ -342,7 +342,7 @@ fn quit_after_play_asks_confirmation() {
     );
     assert_eq!(
         (window.quit.label.as_str(), window.quit.shortcut.as_deref()),
-        ("Quitter", Some("Entrée"))
+        ("Quitter", None)
     );
     assert_eq!(
         (
@@ -364,16 +364,17 @@ fn quit_after_play_asks_confirmation() {
     assert_eq!(client.quit_window(&catalog), None);
     assert_eq!(client.take_window_requests(), []);
 
-    // « Quitter » (Entrée) : la fenêtre se ferme, rien n'est écrit.
+    // Entrée ne quitte pas (issue #512, B5) : la confirmation reste ouverte.
     client.command(Command::Quit);
     client.shortcut(Shortcut::Confirm);
+    assert!(client.quit_window(&catalog).is_some());
+    assert_eq!(client.take_window_requests(), []);
+
+    // Le bouton « Quitter » : la fenêtre se ferme, rien n'est écrit.
+    client.command(window.quit.command);
     assert_eq!(client.take_window_requests(), [WindowRequest::Close]);
     assert_eq!(autosave_text(dir.path()), before);
     assert_eq!(files_in(dir.path()), files);
-    // Le bouton « Quitter » aussi.
-    client.command(Command::Quit);
-    client.command(window.quit.command);
-    assert_eq!(client.take_window_requests(), [WindowRequest::Close]);
 }
 
 // C16 — Q1
@@ -442,6 +443,24 @@ fn quit_without_saves_dir_follows_the_same_rule() {
     client.command(Command::Quit);
     assert!(client.quit_window(&catalog).is_some());
     assert_eq!(client.take_window_requests(), []);
+}
+
+// L4, issue #512 : Entrée ne valide rien derrière la confirmation, ici la fin du tour.
+#[test]
+fn enter_does_not_reach_the_game_behind_quit_confirmation() {
+    let catalog = french();
+    let mut client = client(None);
+    play_sideways(&mut client, &catalog);
+    client.command(Command::OpenEndTurn);
+    client.command(Command::Quit);
+    let before = client.game().expect("une partie").view();
+
+    client.shortcut(Shortcut::Confirm);
+    client.run_frame();
+
+    assert!(client.game().expect("une partie").is_ending_turn());
+    assert_eq!(client.game().expect("une partie").view(), before);
+    assert!(client.quit_window(&catalog).is_some());
 }
 
 // L4 : la confirmation ouverte, les autres touches et boutons ne jouent pas.

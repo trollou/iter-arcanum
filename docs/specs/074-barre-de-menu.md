@@ -103,8 +103,8 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
 - **Quitter** (Q1) : ferme le jeu **sans rien écrire**, comme la croix de la fenêtre aujourd'hui ; « Continuer » (spec 065)
   repart de la sauvegarde automatique du début du tour. Si le tour a **avancé depuis la sauvegarde automatique** (le journal
   de la partie est plus long qu'à son écriture, `GameSession::autosaved_len`), une **confirmation** s'ouvre d'abord :
-  « Quitter sans sauvegarder ? Ce qui a été joué depuis le début du tour sera perdu. », boutons « Quitter » (Entrée) et
-  « Annuler » (Échap). Une sauvegarde Ctrl+S ne compte pas : seule la sauvegarde automatique est reprise par « Continuer ».
+  « Quitter sans sauvegarder ? Ce qui a été joué depuis le début du tour sera perdu. », boutons « Quitter » (sans touche de
+  raccourci, issue #512) et « Annuler » (Échap). Une sauvegarde Ctrl+S ne compte pas : seule la sauvegarde automatique est reprise par « Continuer ».
   La croix de la fenêtre fait la même chose : la fermeture demandée par le système est annulée
   (`ViewportCommand::CancelClose`) le temps de la confirmation.
 - **Au lancement** (fenêtre de nouvelle partie seule, spec 065) : pas de barre ; F11 et Ctrl+Q agissent quand même (Q5).
@@ -181,7 +181,8 @@ avec Arythea.
   la demande « fermer » est ajoutée (`quit_at_turn_start_closes_at_once`) — Q1.
 - **C14** — Quitter après une carte jouée de côté (n'importe quelle carte de la main hors Blessure, Mouvement 1 hors combat,
   MKUE p. 4, 3.e) : la confirmation s'ouvre, sans demande « fermer » ; « Annuler » (ou Échap) la ferme et la partie continue,
-  carte toujours jouée ; « Quitter » (ou Entrée) ajoute la demande « fermer » sans rien écrire : la sauvegarde automatique
+  carte toujours jouée ; Entrée n'agit pas (issue #512) ;
+  « Quitter » ajoute la demande « fermer » sans rien écrire : la sauvegarde automatique
   reste celle du début du tour (`quit_after_play_asks_confirmation`) — Q1.
 - **C15** — Quitter une partie terminée (fenêtre de fin, spec 063) : aucune confirmation, rien n'est écrit, la demande
   « fermer » est ajoutée (`quit_finished_game_closes_at_once`).
@@ -282,7 +283,6 @@ dessine egui (`menu_button`), pas un caractère du libellé.
 | Touche | Effet | Contexte |
 |---|---|---|
 | Ctrl+Q | Quitter le jeu (confirmation si le tour a avancé, Q1) | Toujours, lancement compris, hors champ de saisie |
-| Entrée | Quitter sans sauvegarder | Confirmation de Quitter ouverte |
 | Échap | Annuler, rester dans la partie | Confirmation de Quitter ouverte |
 | F11 | Passer en plein écran ou en sortir | Toujours, lancement compris, hors champ de saisie |
 
@@ -312,6 +312,9 @@ Ctrl+Z, Ctrl+S, Ctrl+O, Ctrl+N et Début : inchangés, désormais écrits en fac
 - **Q4. Touches** : Ctrl+Q pour Quitter, F11 pour le plein écran, Recentrer dans le Menu avec sa touche Début (proposition
   acceptée).
 - **Q5. Au lancement** : pas de barre sur l'écran de nouvelle partie ; F11 et Ctrl+Q y agissent (proposition acceptée).
+
+- **Entrée dans la confirmation** (issue #512, 2027-01-01) : Entrée n'y fait plus rien, contre le choix d'origine ; elle
+  fait avancer la partie partout ailleurs, et une pression de trop perdait le tour (B5 de `docs/ergonomie.md`).
 
 ## Questions ouvertes
 
