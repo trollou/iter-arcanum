@@ -354,9 +354,8 @@ fn propose_assault(
     }
     let memo = ChoiceMemo::default();
     let outcome = |city: Hex, shares: &[(PlayerId, u8)]| {
-        let color = view.cities.get(&city)?.color;
         let own = shares.iter().find(|(player, _)| *player == view.player)?.1;
-        let value = share_outcome(view, params, &memo, (city, color), usize::from(own))?;
+        let value = share_outcome(view, params, &memo, city, usize::from(own))?;
         (value > 0.0).then_some(value)
     };
     let spread = |shares: &[(PlayerId, u8)]| {
