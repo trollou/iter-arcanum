@@ -321,6 +321,32 @@ fn screen_names_the_megapolis() {
     }
 }
 
+// Règles, « la cité » vaut pour les deux cases — spec #355, C13 : pendant l'interaction, le menu dit déjà
+// tout, aucune des deux moitiés ne garde sa pastille.
+#[test]
+fn interaction_hides_the_recruit_marks_of_both_halves() {
+    for figure in HALVES {
+        let state = led_megapolis(TileId::Core(5), BasicColor::White, figure, Vec::new());
+        let marked = |state: &GameState| -> Vec<Hex> {
+            let places = screen_of(state, SOLO).recruit_places;
+            places.iter().map(|place| place.hex).collect()
+        };
+        let before = marked(&state);
+        assert!(HALVES.iter().all(|hex| before.contains(hex)));
+        // Les autres lieux gardent la leur.
+        let others: Vec<Hex> = before
+            .into_iter()
+            .filter(|hex| !HALVES.contains(hex))
+            .collect();
+        assert!(!others.is_empty());
+        assert_eq!(
+            marked(&done(&state, Action::Interact)),
+            others,
+            "{figure:?}"
+        );
+    }
+}
+
 // C32 — MKUE p. 13 : l'assaut coopératif : bouton, fenêtre, invitation et panneau.
 #[test]
 fn cooperative_assault_names_the_megapolis() {
