@@ -148,6 +148,8 @@ fn epic_version_adds_a_tile_of_each_kind() {
     for (players, tiles) in [(2, (8, 2, 2)), (3, (9, 3, 3)), (4, (11, 4, 4))] {
         let scenario = *set_up(epic(), players).scenario().expect("un scénario");
         assert!(scenario.epic_version());
+        // Cochée deux fois, une seule tuile de plus.
+        assert_eq!(scenario.with_epic_version(), scenario);
         assert_eq!(recipe(&scenario), tiles, "à {players}");
         assert_eq!(scenario.rounds(), 6);
         assert_eq!(scenario.cities(), levels(4));

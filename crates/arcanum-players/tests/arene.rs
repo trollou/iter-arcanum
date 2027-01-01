@@ -1843,25 +1843,20 @@ fn arena_plays_the_epic_version() {
             "{refused} : {error}"
         );
     }
-    let plain: serde_json::Value = serde_json::from_str(&result_line(
-        "one-to-return",
-        ["hard", "normal"],
-        1,
-        [true, false],
-        [30, 10],
-        [0, 0],
-    ))
-    .expect("JSON");
-    let mut epic = plain.clone();
-    epic["epic"] = true.into();
-    epic["seats"][0]["fame"] = 50.into();
-    let text = merge::merge(&[plain.to_string(), epic.to_string()], &[]);
+    let file = scratch("epic").join("results.jsonl");
+    for config in [without, with] {
+        arena::run(&ArenaConfig {
+            max_decisions: 20,
+            results: Some(file.clone()),
+            ..config
+        });
+    }
+    let lines = std::fs::read_to_string(&file).expect("résultats");
+    let lines: Vec<String> = lines.lines().map(str::to_string).collect();
+    let text = merge::merge(&lines, &[]);
+    assert!(text.contains("- one-to-return: 1 anomalies"), "{text}");
     assert!(
-        text.contains("| s | hard | 1 | 100 % ± 0 | 30.0 |"),
-        "{text}"
-    );
-    assert!(
-        text.contains("| s (epic) | hard | 1 | 100 % ± 0 | 50.0 |"),
+        text.contains("- one-to-return (epic): 1 anomalies"),
         "{text}"
     );
 }
