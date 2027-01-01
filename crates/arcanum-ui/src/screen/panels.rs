@@ -296,7 +296,7 @@ pub(super) fn bottom_buttons(
     buttons.push(match state.end_turn {
         Some(button) => PurchaseButton {
             // Issue #507 : l'action faite, c'est la prochaine chose à faire.
-            primary: crate::menu_bar::action_finished(view),
+            primary: crate::menu_bar::action_used(view),
             card: None,
             label: button.label.clone(),
             command: Some(button.command),

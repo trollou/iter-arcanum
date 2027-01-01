@@ -244,18 +244,11 @@ fn cities_tooltip(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     })
 }
 
-/// L'action du tour est commencée, pas finie : interaction ouverte jusqu'à la fin du tour (Q4),
-/// combat pas fini, ou ennemis qui l'attendent (défi, provocation).
-fn action_ongoing(view: &PlayerView) -> bool {
-    view.interaction.is_some()
-        || view.combat.as_ref().is_some_and(|combat| !combat.ended)
-        || (view.combat.is_none() && !view.enemies_to_fight.is_empty())
-}
-
-/// L'action du tour est faite : combat fini, ou offrande à l'autel. Lu aussi par « Finir le
-/// tour… », mis en avant à ce moment (issue #507).
-pub(crate) fn action_finished(view: &PlayerView) -> bool {
-    !action_ongoing(view) && (view.combat.is_some() || view.adventure.is_some())
+/// Vrai si un combat ou une offrande a pris l'action du tour : elle est faite, une fois le combat
+/// fini. Lu aussi par « Finir le tour… », mis en avant à ce moment et absent pendant un combat
+/// (issue #507).
+pub(crate) fn action_used(view: &PlayerView) -> bool {
+    view.combat.is_some() || view.adventure.is_some()
 }
 
 /// Spec #159 : l'avancement du tour, lu dans la vue seule ; rien hors d'un tour (C11).
@@ -263,8 +256,12 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
     if view.game_end.is_some() || !view.tactic_choice.is_empty() {
         return None;
     }
-    let ongoing = action_ongoing(view);
-    let finished = action_finished(view);
+    // Interaction ouverte jusqu'à la fin du tour (Q4), combat pas fini, ou ennemis qui l'attendent
+    // (défi, provocation).
+    let ongoing = view.interaction.is_some()
+        || view.combat.as_ref().is_some_and(|combat| !combat.ended)
+        || (view.combat.is_none() && !view.enemies_to_fight.is_empty());
+    let finished = action_used(view);
     let (action, action_key) = if ongoing {
         (TurnStepState::Current, "turn_progress.action_current")
     } else if finished {
