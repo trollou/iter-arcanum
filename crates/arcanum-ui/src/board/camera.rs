@@ -56,7 +56,11 @@ impl BoardFraming {
     }
 
     /// Recadre si la zone a changé de taille et que le joueur n'a pas la main.
-    pub fn follow(&mut self, _map: &Map, _area: Rect) {}
+    pub fn follow(&mut self, map: &Map, area: Rect) {
+        if self.followed.is_some_and(|size| size != area.size()) {
+            *self = BoardFraming::new(map, area);
+        }
+    }
 
     /// Le joueur déplace ou zoome : sa vue ne bouge plus d'elle-même.
     pub fn take_over(&mut self) {

@@ -9,7 +9,7 @@ use super::widgets::{card_color, shortcut_button};
 use super::window_cards::lone_card;
 use super::{CHOICE_STROKE, IterArcanumApp, PROVOKE_STROKE, TILE_STROKE, full_uv};
 use crate::{
-    BOARD_BACKGROUND, BOARD_TILT, BoardAction, BoardActionKind, BoardCamera, BoardDeparture,
+    BOARD_BACKGROUND, BOARD_TILT, BoardAction, BoardActionKind, BoardDeparture, BoardFraming,
     BoardInput, BoardMovement, BoardScreen, CameraBounds, Command, DEPARTURE_SECONDS, ExploreGhost,
     GameScreen, HeroWalk, HexDrawing, ImagePaint, MoveMark, Overlay, OverlayKind, RuinPip,
     RuinTokenMark, WALK_STEP_SECONDS, animation_repaint, animation_time, board_action_image,
@@ -103,9 +103,12 @@ impl IterArcanumApp {
         let shape = view
             .scenario
             .map_or(MapShape::Wedge, |scenario| scenario.shape());
-        let camera = self
+        // Issue #520 : à la première image, le panneau du bas n'a pas encore sa hauteur.
+        let framing = self
             .camera
-            .get_or_insert_with(|| BoardCamera::initial(map, area));
+            .get_or_insert_with(|| BoardFraming::new(map, area));
+        framing.follow(map, area);
+        let camera = &mut framing.camera;
 
         // Tuile nouvellement révélée : défilement minimal pour la voir en entier (issue #182).
         let tiles: Vec<_> = map.tiles().map(|(position, _)| position).collect();
@@ -132,18 +135,23 @@ impl IterArcanumApp {
         // Bornes de la caméra (spec 075, C5 à C7) : elles suivent le plateau et la zone.
         let bounds = CameraBounds::of(map, area);
         if self.recenter_requested || ui.input(|input| input.key_pressed(Key::Home)) {
-            camera.recenter(map, area);
+            framing.recenter(map, area);
             self.recenter_requested = false;
         }
+        // Reprise après le recadrage : il remplace tout le cadrage.
+        let mut taken_over = false;
+        let camera = &mut framing.camera;
         if response.dragged_by(PointerButton::Primary) || response.dragged_by(PointerButton::Middle)
         {
             camera.drag(response.drag_delta());
             camera.keep_within(&bounds);
+            taken_over = true;
         }
         if let Some(cursor) = response.hover_pos() {
             let steps = ui.input(|input| wheel_steps(&input.events));
             if steps != 0.0 {
                 camera.zoom_within(area, cursor, steps, &bounds);
+                taken_over = true;
             }
         }
         if !ui.ctx().egui_wants_keyboard_input() {
@@ -165,14 +173,21 @@ impl IterArcanumApp {
             });
             if key_steps != 0.0 {
                 camera.zoom_within(area, area.center(), key_steps, &bounds);
+                taken_over = true;
             }
             if direction != Vec2::ZERO {
                 camera.scroll(direction, seconds);
                 camera.keep_within(&bounds);
+                taken_over = true;
                 // Le défilement continue tant que la flèche reste enfoncée.
                 ui.ctx().request_repaint();
             }
         }
+
+        if taken_over {
+            framing.take_over();
+        }
+        let camera = &mut framing.camera;
 
         // Essai d'animation (spec 075, Q6) : le temps d'egui, et le début du dernier glissement.
         // Issue #50 : ralenti au besoin, pour capturer les animations sous Xvfb.
