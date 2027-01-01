@@ -3,14 +3,14 @@
 - Statut : validée (Mathieu, 2027-01-01)
 - Issue : #439 (milestone v0.8.0)
 - Dépend de : #193 (conquêtes compétitives), #194 (combat entre joueurs), #191 (moteur à plusieurs), #192 (écran partagé, fenêtre
-  de fin), #307 (détail du tableau des scores), #438 (réglage des cités), #201 et #303 (ordinateurs) ; bug #504
-  (corrigé, voir Modèle)
+  de fin), #307 (détail du tableau des scores), #438 (réglage des cités), #201 et #303 (ordinateurs), #502
+  (Mégapole) ; bug #504 (corrigé, voir Modèle)
 - Livret : MKUE p. 22, *One to Return* ; p. 7, 7.d, 8.d et 8.e ; p. 12, 1 ; p. 13 ; p. 14, *Map Shape*
 - Crates touchées : arcanum-core, arcanum-players (note, arène), arcanum-persistance (score inscrit, empreinte du format, parties
   préparées), arcanum-i18n (libellés), arcanum-audio (rien d'autre que l'issue transmise), arcanum-ui
 - Maquette : branche `maquette/439-un-seul-reviendra`
 - Sans objet : Raccourcis clavier (cases de la nouvelle partie, à la souris comme les autres options)
-- Implémentation en **deux fils** : moteur, ordinateurs et persistance (C1 à C25, A1 à A6), puis écran (C26 à C40)
+- Implémentation en **deux fils** : moteur, ordinateurs et persistance (C1 à C25, C41, A1 à A6), puis écran (C26 à C40)
 
 ## Objectif
 
@@ -107,6 +107,9 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 - **C3** — Une partie à un seul joueur est refusée (`one_to_return_needs_two_players`).
 - **C4** — Il suit les options existantes : niveau des cités +1 donne 4 (épique : 5), cités au hasard, assaut coopératif,
   compétences et sorts contre les autres joueurs, avec ou sans version épique (`one_to_return_keeps_the_other_options`).
+- **C41** — Mégapole permise avec trois cités au plus : de 2 à 4 joueurs, et en version épique à 2 et 3 ; à 4 en épique, quatre
+  cités, elle est refusée. À 2, la seule cité du plateau de jeu est alors la Mégapole
+  (`one_to_return_allows_a_megapolis_up_to_three_cities`) — MKUE p. 18, *Megapolis* ; spec #502.
 
 ### Portail et élimination
 
@@ -165,7 +168,7 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 - **C26** — Le scénario est proposé après les coopérations, sa fiche dit 2 à 4 joueurs, compétitif, 4 manches ; aucun libellé n'y
   manque en fr ni en en (`one_to_return_sheet_is_complete`).
 - **C27** — Étape Options : case « Version épique », décochée, pour ce scénario seulement ; pas de fantôme ; niveau des cités,
-  cités au hasard, assaut coopératif et interactions proposés. Cochée, « Niveaux : 3 » devient « Niveaux : 4 » à 2 joueurs
+  cités au hasard, Mégapole (sauf en épique à 4, comme #502, C28), assaut coopératif et interactions proposés. Cochée, « Niveaux : 3 » devient « Niveaux : 4 » à 2 joueurs
   (`epic_option_changes_the_levels`).
 - **C28** — Cochée puis un autre scénario choisi : la partie ne la porte pas ; en revenant, elle est encore cochée. « Nouvelle
   partie… » depuis une partie épique la reprend (`epic_option_survives_the_form`).
@@ -251,7 +254,7 @@ vues.
 | Temps de calcul | Distance au portail mémorisée pendant un choix, comme les autres trajets | A6 |
 | Combat entre joueurs | Le portail n'est plus à part | C16 à C18 |
 | Cités réglables (#438) | Le réglage part de 3, ou de 4 en épique | C4, C27 |
-| Mégapole (#502, pas encore validée) | Si elle est faite avant : proposée avec trois cités au plus, donc partout sauf en épique à 4 | à ajouter alors |
+| Mégapole (#502) | Proposée avec trois cités au plus, donc partout sauf en épique à 4 | C41, C27 |
 
 Non concernés : joueur fantôme, Hauts Faits.
 
@@ -305,7 +308,7 @@ calcule depuis la vue (scénario, manche, figurines).
 ## Interface
 
 - **Étape Options** (formulaire, C27, C28) : case « Version épique » au-dessus de « Niveau des cités », son aide à droite. Avec
-  l'assaut coopératif, les interactions et les cités, cinq options : doit tenir en 1366 × 768, vérification à l'œil.
+  l'assaut coopératif, les interactions, les cités et la Mégapole, six options : doit tenir en 1366 × 768, vérification à l'œil.
 - **Barre de menu** : l'indicateur du portail et son infobulle (C30, C31 ; scénario, manche, figurines ; `scenario.portal_*`).
 - **Bandeaux** : au même endroit que « Dernier tour de la partie », qui passe devant (C32, C33), et celui des éliminés de la
   manche 2 (C35).
