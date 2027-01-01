@@ -342,7 +342,7 @@ fn quit_after_play_asks_confirmation() {
     );
     assert_eq!(
         (window.quit.label.as_str(), window.quit.shortcut.as_deref()),
-        ("Quitter", Some("Entrée"))
+        ("Quitter", None)
     );
     assert_eq!(
         (
@@ -364,9 +364,7 @@ fn quit_after_play_asks_confirmation() {
     assert_eq!(client.quit_window(&catalog), None);
     assert_eq!(client.take_window_requests(), []);
 
-    // Entrée ne quitte pas (issue #512, B5) : la confirmation reste ouverte, sans touche sur
-    // « Quitter ».
-    assert_eq!(window.quit.shortcut, None);
+    // Entrée ne quitte pas (issue #512, B5) : la confirmation reste ouverte.
     client.command(Command::Quit);
     client.shortcut(Shortcut::Confirm);
     assert!(client.quit_window(&catalog).is_some());
