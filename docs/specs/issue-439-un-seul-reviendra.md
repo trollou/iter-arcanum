@@ -39,8 +39,7 @@ case. Une case à cocher donne la version épique, plus longue.
   campagne, 4 et 4 royaume, soit toutes les tuiles du jeu de base.
 - **Livret muet sur l'éliminé**. Interprétations : sa figurine quitte le plateau ; il ne joue plus ; ses Boucliers restent, sa
   forteresse se prend comme celle d'un joueur absent ; le nombre de dés et d'unités de l'offre ne change pas.
-- **Un seul survivant** : la partie continue jusqu'au bout, et il doit encore être sur le portail pour gagner (lecture littérale :
-  Q3).
+- **Un seul survivant** : la partie continue jusqu'au bout, et il doit encore être sur le portail pour gagner (lecture littérale, D2).
 
 ## Modèle
 
@@ -117,7 +116,7 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 - **C6** — Fin de la manche 1, A ailleurs et B sur le portail (3 joueurs, C ailleurs) : B est éliminé ; manche 2, seuls A et C
   choisissent une tactique et jouent (`hero_on_the_portal_at_end_of_day_one_is_eliminated`) — MKUE p. 22.
 - **C7** — B et C tous deux sur le portail : les deux sont éliminés, A continue seul jusqu'à la manche 4
-  (`last_survivor_keeps_playing`) — MKUE p. 22 ; Q3.
+  (`last_survivor_keeps_playing`) — MKUE p. 22 ; D2.
 - **C8** — Toutes les figurines sur le portail : la partie finit aussitôt, sans vainqueur, raison « tous éliminés »
   (`everyone_eliminated_ends_the_game`).
 - **C9** — Celui qui a annoncé la fin de la manche 1 est sur le portail : il est éliminé comme un autre, et la manche 2 commence
@@ -333,11 +332,11 @@ calcule depuis la vue (scénario, manche, figurines).
 
 ## Questions ouvertes
 
-- **Q1** — Nom français, introuvable dans le matériel français du projet. Proposé : **« Un seul reviendra »**. Autres : « Un seul
-  rentrera », « Un seul retour ».
-- **Q3** — Un seul survivant après le Jour 1. Proposé : la partie continue, il doit revenir sur le portail (lecture littérale du
-  livret). Autre choix : il gagne aussitôt.
+Aucune.
 
 ## Décisions
 
 - **D1** (Mathieu, 2027-01-01) — La version épique est comprise, par une case à cocher (ancienne Q2). Cas : C2, C4, C20, C27 à C29, C39.
+- **D2** (Mathieu, 2027-01-01) — Un seul survivant : la partie continue, et il doit être sur le portail à la fin (ancienne Q3). Cas : C7.
+- **D3** (Mathieu, 2027-01-01) — Nom français **provisoire** : « Un seul reviendra ». Le nom officiel reste à retrouver ; en changer ne
+  touche que les libellés, le glossaire et cette spec (ancienne Q1).

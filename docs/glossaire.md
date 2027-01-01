@@ -105,7 +105,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Line (on the Fame track) ; extra Fame for crossing it (Blitz) | Ligne de la piste de gloire ; Gloire de ligne | `Event::LineFameGained` (spec #193) |
 | Full Cooperation | Coopération totale | `ScenarioId::FullCooperation` (spec #198) |
 | Blitz Cooperation | Coopération éclair | `ScenarioId::BlitzCooperation` (spec #198) |
-| One to Return | Un seul reviendra (nom proposé, spec #439, Q1) | `ScenarioId::OneToReturn` (spec #439) |
+| One to Return | Un seul reviendra (nom provisoire : nom français officiel à retrouver, spec #439, D3) | `ScenarioId::OneToReturn` (spec #439) |
 | Epic version | Version épique | option d'Un seul reviendra (spec #439) |
 | Eliminated (from the game) | Éliminé | `Event::HeroEliminated` (spec #439) |
 | Team (all one team) ; ally, allied | Équipe ; allié | `Scenario::team` (spec #198) |
