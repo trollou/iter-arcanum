@@ -100,7 +100,9 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Solo Conquest | Conquête en solitaire | `ScenarioId::SoloConquest` (spec 064) |
 | Blitz Conquest | Conquête éclair (FAQ p1) | `ScenarioId::BlitzConquest` (spec #193) |
 | Full Conquest | Conquête totale | `ScenarioId::FullConquest` (spec #193) |
+| Mines Liberation | La libération des mines (nom provisoire, spec #440, Q1) | scénario de la spec #440 |
 | Greatest City Conqueror | Le Conquérant de cités (+5, +2 à égalité) | `PlayerStanding::city_title` (spec #193) |
+| Greatest Liberator | Le Libérateur (+5 ; égalité à trancher, spec #440) | points de mines (spec #440) |
 | City points (leader, contributor) | Points de cités (Seigneur, contributeur) | `CityPoints` (spec #193) |
 | Line (on the Fame track) ; extra Fame for crossing it (Blitz) | Ligne de la piste de gloire ; Gloire de ligne | `Event::LineFameGained` (spec #193) |
 | Full Cooperation | Coopération totale | `ScenarioId::FullCooperation` (spec #198) |
@@ -215,6 +217,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Spawning Grounds | Sombre Terrier | `SpawningGrounds` |
 | Ruins | Ruines | `Ruins` |
 | Mine (crystal mine) | Mine | `Site::Mine(BasicColor)` |
+| Mine held by enemies ; to liberate a mine | Mine occupée ; libérer une mine | La libération des mines (spec #440) |
 | Magical Glade | Clairière magique | `MagicalGlade` |
 | Portal | Portail | `Portal` |
 | Draconum | Draconien | `Draconum` |
@@ -325,6 +328,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | City figure (base circles) | Cercles de la figurine ; défenseurs de la cité | `cities.ron` (spec 062) |
 | Megapolis | Mégapole ; ses deux moitiés, gauche et droite | `CityState::second`, `CityHalf`, `Scenario::megapolis` (spec #502) |
 | Random Cities | Cités au hasard (couleur de la cité tirée à sa révélation) | `Scenario::random_cities` (spec #438) |
+| Friendly city | Cité amie (un Bouclier par joueur, ni Seigneur ni assaut) | règle de cité « amie » (spec #440) |
 | Day/Night board | Plateau Jour/Nuit | — (la donnée est `TimeOfDay`) |
 | Reveal (a tile) | Révéler | `TileRevealed` |
 | Tile removed from the game during Setup | Tuile écartée | `removed_tiles` |
