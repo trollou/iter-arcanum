@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 use arcanum_core::Hex;
 
-use super::screen::{BoardInput, walking_point};
+use super::animation::walking_point;
+use super::screen::BoardInput;
 use crate::{BoardActionButton, BoardActionKind, Command};
 
 /// Durée de l'appel des boutons de site (spec #101, Q1).

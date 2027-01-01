@@ -6,8 +6,9 @@ use std::collections::BTreeMap;
 
 use arcanum_core::{Hex, PlayerId};
 
+use super::animation::{HeroWalk, walk_to};
 use super::hero_pose::FLOURISH_PERIOD;
-use super::screen::{BoardInput, HeroWalk, walk_to};
+use super::screen::BoardInput;
 
 /// L'instant d'arrivée d'un joueur sur sa case : dans le futur pendant qu'il y marche.
 #[derive(Clone, Copy, Debug, PartialEq)]

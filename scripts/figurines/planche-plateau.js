@@ -17,7 +17,7 @@ const TILT = 0.8; // BOARD_TILT
 const SQRT3 = Math.sqrt(3);
 const veil = 'rgba(11,22,58,0.47)'; // night_veil
 
-// Tailles et pieds, en rayons de case (crates/arcanum-ui/src/board/screen.rs) ; décor : cadre 1,8 × 2,4,
+// Tailles et pieds, en rayons de case (crates/arcanum-ui/src/board/overlays.rs) ; décor : cadre 1,8 × 2,4,
 // centre de la case au point (0,5 ; 0,625) du cadre.
 const SITE = { foot: [0, 0.1], size: [1, 1] };
 const HERO = { foot: [0.4, 0.55], size: [0.6, 0.8] };

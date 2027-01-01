@@ -16,52 +16,18 @@ use crate::screen::{adventure_reward, enemy_groups_text, token_reward_text};
 use crate::{BoardActionButton, CastDestination, Command};
 use arcanum_i18n::Catalog;
 
+use super::animation::{BoardDeparture, HeroWalk};
 use super::camera::BoardCamera;
 use super::geometry::{hex_center, hex_corners, point_to_hex};
 use super::hero_arrivals::HeroArrival;
-use super::hero_pose::HeroMotion;
 use super::images::{
-    FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, enemy_color,
-    feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
-    megapolis_image, relief_image, terrain_color, terrain_image,
+    FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, terrain_color, terrain_image,
 };
+use super::overlays::{HERO, Overlay, standing_elements};
 use super::site_call::{call_progress, call_scale, is_site_button};
 
 /// Sous ce zoom, pictogrammes, jetons et figurine sont illisibles : on ne les dessine pas.
 pub const OVERLAY_MIN_ZOOM: f32 = 16.0;
-/// Éléments debout (spec 075) : pied, en unités du plateau depuis le centre de la case, et taille,
-/// en rayons de case. Les pieds sont rangés pour que le tri par profondeur donne, sur une case :
-/// site (ou ennemi à sa place), drapeau ou défenseur à sa gauche, héros devant.
-const SITE_FOOT: Vec2 = vec2(0.0, 0.1);
-/// Le site, agrandi de 1,3 par rapport à l'échelle des figurines pour les dominer (Mathieu).
-const SITE_SIZE: Vec2 = vec2(1.3, 1.3);
-/// Spec #502 (C40) : une moitié de Mégapole, à la même échelle dans un cadre de 240 unités au lieu de
-/// 200 ; le centre de la case est à 20 unités de son milieu, du côté de l'autre moitié
-/// (`assets/images/site/README.md`).
-const MEGAPOLIS_SIZE: Vec2 = vec2(1.56, 1.56);
-const MEGAPOLIS_DX: f32 = 0.13;
-/// Décor de relief : cadre de 1,8 × 2,4 rayons, le centre de la case à (0,5 ; 0,625) du cadre
-/// (`assets/images/relief/README.md`).
-const RELIEF_SIZE: Vec2 = vec2(1.8, 2.4);
-const RELIEF_FOOT: Vec2 = vec2(0.5, 0.625);
-/// Un ennemi debout : une figurine, plus haute que large (cadre 120 × 160).
-const ENEMY_SIZE: Vec2 = vec2(0.75, 1.0);
-/// Deux ennemis d'un Sombre Terrier, côte à côte et réduits (spec 044, C41).
-const PAIR_DX: f32 = 0.3;
-const PAIR_SIZE: Vec2 = vec2(0.5, 0.67);
-/// Le défenseur, plus petit, à gauche du site (spec 043, C35).
-const DEFENDER: (Vec2, Vec2) = (vec2(-0.5, 0.25), vec2(0.45, 0.6));
-/// Spec #28 : l'arc des défenseurs d'une cité, pieds de x = −0,6 à +0,6, y = 0,25 aux bouts et
-/// 0,45 au milieu ; à 4 et 5 défenseurs, des figurines réduites.
-const ARC_HALF_WIDTH: f32 = 0.6;
-const ARC_ENDS_Y: f32 = 0.25;
-const ARC_BULGE: f32 = 0.2;
-const DEFENDERS_REDUCED: Vec2 = vec2(0.38, 0.5);
-/// Le drapeau du héros, à gauche du site, à la place du défenseur qu'un site conquis n'a plus :
-/// à droite, la figurine restée sur le site le cachait (issue privée 292).
-const FLAG: (Vec2, Vec2) = (vec2(-0.5, 0.25), vec2(0.38, 0.38));
-/// La figurine du héros, devant le site et à droite de son centre.
-const HERO: (Vec2, Vec2) = (vec2(0.4, 0.55), vec2(0.6, 0.8));
 /// Rayon du jeton de ruines, à gauche du site comme un défenseur, en rayons de case (spec 045,
 /// C31).
 const RUIN_TOKEN_RADIUS: f32 = 0.27;
@@ -127,16 +93,12 @@ pub fn board_players(view: &arcanum_core::PlayerView, catalog: &Catalog) -> Vec<
 
 /// Spec #192 (C21) : le héros du propriétaire d'un drapeau ; un autre joueur s'il en est un,
 /// sinon le joueur de la vue.
-fn owner_hero(input: &BoardInput<'_>, owner: Option<PlayerId>) -> Option<Hero> {
+pub(super) fn owner_hero(input: &BoardInput<'_>, owner: Option<PlayerId>) -> Option<Hero> {
     owner
         .and_then(|owner| input.others.iter().find(|other| other.player == owner))
         .map(|other| other.hero)
         .or(input.hero)
 }
-
-/// Spec #192 (C21) : décalage vers la gauche de la `place`-ième figurine d'une case, pour que
-/// plusieurs figurines s'y tiennent côte à côte.
-const FIGURE_SPACING: f32 = 0.42;
 
 /// Ce dont l'écran du plateau a besoin, sans egui.
 pub struct BoardInput<'a> {
@@ -197,58 +159,6 @@ pub struct BoardInput<'a> {
     /// Spec #101 : début de l'appel des boutons de site, retenu par l'application (`SiteCall`).
     pub site_call: Option<f64>,
 }
-
-/// Le trajet que vient de jouer la figurine, de sa case de départ à sa case d'arrivée, et
-/// l'instant où il a commencé (spec 075, C35).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct HeroWalk<'a> {
-    pub path: &'a [Hex],
-    pub started: f64,
-    /// Spec #200 (C15) : le joueur dont la figurine glisse (l'ordinateur pendant son tour).
-    pub walker: PlayerId,
-    /// La durée d'une case : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
-    pub step_seconds: f64,
-}
-
-impl HeroWalk<'_> {
-    /// L'instant où la figurine arrive au bout du trajet.
-    pub(super) fn end(&self) -> f64 {
-        self.started + self.path.len().saturating_sub(1) as f64 * self.step_seconds
-    }
-}
-
-/// Un ennemi vaincu par le dernier combat, que le plateau efface à son retour (spec #5) : sa case,
-/// son jeton, et sa place parmi les `of` jetons que la case montrait avant le combat (paire réduite
-/// d'un site d'aventure).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct DepartingEnemy {
-    pub hex: Hex,
-    pub token: EnemyToken,
-    pub place: usize,
-    pub of: usize,
-}
-
-/// Les ennemis vaincus que le plateau efface, et l'instant où l'effacement a commencé (spec #5).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct BoardDeparture<'a> {
-    pub enemies: &'a [DepartingEnemy],
-    pub started: f64,
-    /// La durée de l'effacement : `DEPARTURE_SECONDS`, fois la vitesse de l'ordinateur pour son
-    /// combat (spec #200, C19).
-    pub seconds: f64,
-}
-
-/// Durée de l'effacement d'un ennemi vaincu (spec #5, Q1).
-pub const DEPARTURE_SECONDS: f64 = 0.8;
-
-/// Respiration de la figurine du héros : ± 2 % de sa hauteur, période 3 s (spec 075, C34).
-pub const BREATHING_AMPLITUDE: f32 = 0.02;
-pub const BREATHING_PERIOD: f64 = 3.0;
-/// Marche de la figurine, par case (spec 075, C35 ; 550 ms depuis la spec #523, D3).
-pub(crate) const WALK_STEP: std::time::Duration = std::time::Duration::from_millis(550);
-pub const WALK_STEP_SECONDS: f64 = WALK_STEP.as_secs_f64();
-/// Pas de la figurine par case (spec #523).
-const STEPS_PER_HEX: f64 = 2.0;
 
 /// Données de la vue joueur et actions légales qui servent au déplacement (spec 014).
 #[derive(Clone, Copy, Debug)]
@@ -338,84 +248,6 @@ pub struct TileOutline {
     pub tile: TileId,
     /// Arêtes du contour extérieur, à l'écran.
     pub segments: Vec<[Pos2; 2]>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum OverlayKind {
-    /// Décor de relief d'une forêt, de collines ou d'une montagne (spec 075, C12).
-    Relief,
-    Site,
-    Rampaging,
-    Figure,
-    /// Drapeau du héros sur un site conquis ou un monastère incendié (spec 043, C38b).
-    Flag,
-    /// Défenseur d'un site fortifié, face cachée (dos de jeton) ou retourné (spec 043, C35).
-    Defender,
-    /// Jeton d'ennemi resté sur un site d'aventure (spec 044, C41) : pas un ennemi errant.
-    SiteEnemy,
-    /// Ennemi vaincu qui s'efface au retour sur le plateau (spec #5).
-    Departing,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Overlay {
-    pub hex: Hex,
-    pub kind: OverlayKind,
-    pub rect: Rect,
-    /// Point posé sur la case, qui range l'élément de l'arrière vers l'avant (spec 075, C13) :
-    /// le milieu du bas du rectangle, sauf pour le décor de relief, posé par le centre de sa case.
-    pub foot: Pos2,
-    pub image: ImageId,
-    pub fallback: Color32,
-    /// Couleur qui multiplie l'image : blanc, sauf le brouillard, à la couleur de la pile du
-    /// défenseur face cachée (spec 075, C18).
-    pub tint: Color32,
-    /// Socle d'un ennemi, à la couleur de sa catégorie, peint à plat sous ses pieds (spec #14, C9
-    /// à C12) ; aucun pour les autres éléments.
-    pub base: Option<Color32>,
-    /// Part de la hauteur de l'image qui reste debout (spec #5) : 1, sauf un ennemi vaincu qui
-    /// s'affaisse ; l'image garde sa largeur et s'écrase dans `rect`.
-    pub sink: f32,
-    /// Spec #523 : ce que fait la figurine articulée d'un héros ; `None`, l'image entière.
-    pub motion: Option<(Hero, HeroMotion)>,
-}
-
-impl Overlay {
-    /// Un élément debout posé par le milieu du bas de son rectangle, sans teinte.
-    fn standing(
-        hex: Hex,
-        kind: OverlayKind,
-        rect: Rect,
-        image: ImageId,
-        fallback: Color32,
-    ) -> Overlay {
-        Overlay {
-            hex,
-            kind,
-            rect,
-            foot: rect.center_bottom(),
-            image,
-            fallback,
-            tint: Color32::WHITE,
-            base: None,
-            sink: 1.0,
-            motion: None,
-        }
-    }
-
-    /// Un ennemi debout : repli et socle à la couleur de sa pile (spec #14, C9 à C11).
-    fn enemy(
-        hex: Hex,
-        kind: OverlayKind,
-        rect: Rect,
-        image: ImageId,
-        color: EnemyColor,
-    ) -> Overlay {
-        Overlay {
-            base: Some(enemy_color(color)),
-            ..Overlay::standing(hex, kind, rect, image, enemy_color(color))
-        }
-    }
 }
 
 /// « ! » orange sur le jeton d'un ennemi qu'un pas voisin provoquerait, ou qui vient d'être
@@ -600,245 +432,11 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         }
     }
 
-    let mut overlays = vec![];
-    if camera.zoom >= OVERLAY_MIN_ZOOM {
-        // Spec 075 : chaque élément est debout, son pied posé sur la case (en unités du plateau,
-        // depuis le centre), sa taille en rayons de case, sans écrasement.
-        let standing = |hex: Hex, (foot, size): (Vec2, Vec2)| {
-            let foot = camera.to_screen(area, hex_center(hex) + foot);
-            Rect::from_min_size(
-                foot - vec2(size.x / 2.0, size.y) * camera.zoom,
-                size * camera.zoom,
-            )
-        };
-        for drawing in &hexes {
-            let hex = drawing.hex;
-            let first_on_hex = overlays.len();
-            let fortified = is_fortified_site(input, hex);
-            let site_tokens = adventure_tokens(input, hex);
-            if !site_tokens.is_empty() {
-                // Spec 044, C41 : les jetons restés sur un site d'aventure, à la place du symbole
-                // imprimé comme ceux des ennemis errants ; deux côte à côte, réduits.
-                let pair = site_tokens.len() > 1;
-                for (place, token) in site_tokens.iter().enumerate() {
-                    let rect = if pair {
-                        let dx = if place == 0 { -PAIR_DX } else { PAIR_DX };
-                        standing(hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
-                    } else {
-                        standing(hex, (SITE_FOOT, ENEMY_SIZE))
-                    };
-                    overlays.push(Overlay::enemy(
-                        hex,
-                        OverlayKind::SiteEnemy,
-                        rect,
-                        figure_image(token.enemy()),
-                        token.color(),
-                    ));
-                }
-            } else if let Some(token) =
-                first_token(input, hex).filter(|_| !holds_site_tokens(input, hex))
-            {
-                // Le jeton se pose sur le symbole imprimé et le cache (spec 030).
-                overlays.push(Overlay::enemy(
-                    hex,
-                    OverlayKind::Rampaging,
-                    standing(hex, (SITE_FOOT, ENEMY_SIZE)),
-                    figure_image(token.enemy()),
-                    token.color(),
-                ));
-            } else if let Some(feature) = map
-                .space(hex)
-                .and_then(|content| content.feature)
-                .filter(|feature| printed_feature_shown(*feature))
-            {
-                let half = megapolis_half(input, hex);
-                let (kind, size) = match feature {
-                    Feature::Site(_) if half.is_some() => (OverlayKind::Site, MEGAPOLIS_SIZE),
-                    Feature::Site(_) => (OverlayKind::Site, SITE_SIZE),
-                    Feature::Rampaging(_) => (OverlayKind::Rampaging, ENEMY_SIZE),
-                };
-                let (dx, image) = match half {
-                    Some((MegapolisSide::Left, color)) => {
-                        (MEGAPOLIS_DX, megapolis_image(MegapolisSide::Left, color))
-                    }
-                    Some((MegapolisSide::Right, color)) => {
-                        (-MEGAPOLIS_DX, megapolis_image(MegapolisSide::Right, color))
-                    }
-                    None => (0.0, feature_image(feature)),
-                };
-                overlays.push(Overlay::standing(
-                    hex,
-                    kind,
-                    standing(hex, (SITE_FOOT + vec2(dx, 0.0), size)),
-                    image,
-                    feature_color(feature),
-                ));
-            }
-            // Spec 043 : le défenseur, plus petit, à gauche du site, qui reste visible ; face
-            // cachée, un brouillard à la couleur de sa pile (spec 075, C18). Spec #28 : tous les
-            // défenseurs d'une cité, en arc devant le site.
-            let defenders = defenders_of(input, hex, fortified);
-            let count = defenders.len();
-            for (place, (image, color, tint)) in defenders.into_iter().enumerate() {
-                overlays.push(Overlay {
-                    tint,
-                    ..Overlay::enemy(
-                        hex,
-                        OverlayKind::Defender,
-                        standing(hex, defender_place(place, count)),
-                        image,
-                        color,
-                    )
-                });
-            }
-            // Spec 043, C38b : le drapeau du héros (en solo, le seul à poser des Boucliers),
-            // planté à gauche du site, hors de la figurine (issue privée 292).
-            // Spec 062 : une cité conquise aussi.
-            // Spec #192 (C21) : le drapeau du héros de son propriétaire.
-            let owner = input
-                .shields
-                .get(&hex)
-                .copied()
-                .or_else(|| city_at(input, hex).and_then(|city| city.leader));
-            if (input.shields.contains_key(&hex)
-                || city_at(input, hex).is_some_and(CityState::is_conquered))
-                && let Some(hero) = owner_hero(input, owner)
-            {
-                overlays.push(Overlay::standing(
-                    hex,
-                    OverlayKind::Flag,
-                    standing(hex, FLAG),
-                    flag_image(hero),
-                    hero_color(hero),
-                ));
-            }
-            // Spec 065 : la figurine est l'illustration du héros de la partie ; devant le site et
-            // un peu à droite, pour ne pas en cacher le centre (spec 075, C14).
-            if input.figure == Some(hex)
-                && let Some(hero) = input.hero
-            {
-                // Essai d'animation (Q6) : le glissement le long du trajet, puis la respiration.
-                let rect = match walking_point(input) {
-                    Some(point) => {
-                        let foot = camera.to_screen(area, point + HERO.0);
-                        Rect::from_min_size(
-                            foot - vec2(HERO.1.x / 2.0, HERO.1.y) * camera.zoom,
-                            HERO.1 * camera.zoom,
-                        )
-                    }
-                    None => standing(hex, HERO),
-                };
-                let breath = if input.animations {
-                    breathing(input.time)
-                } else {
-                    1.0
-                };
-                let height = rect.height() * breath;
-                let rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height), rect.max);
-                overlays.push(Overlay {
-                    motion: hero_motion(input, hero, input.viewer, input.figure),
-                    ..Overlay::standing(
-                        hex,
-                        OverlayKind::Figure,
-                        rect,
-                        hero_figure_image(hero),
-                        hero_color(hero),
-                    )
-                });
-            }
-            // Spec #192 (C21) : les figurines des autres joueurs, à gauche de celle du joueur.
-            let mine = usize::from(input.figure == Some(hex) && input.hero.is_some());
-            for (index, other) in input
-                .others
-                .iter()
-                .filter(|other| other.figure == Some(hex))
-                .enumerate()
-            {
-                let place = (mine + index) as f32;
-                let foot = HERO.0 - vec2(FIGURE_SPACING * place, 0.0);
-                // Spec #200 (C15) : la figurine de l'ordinateur suit son trajet.
-                let rect = match walking_point_of(input, other.player, other.figure) {
-                    Some(point) => {
-                        let foot = camera.to_screen(area, point + HERO.0);
-                        Rect::from_min_size(
-                            foot - vec2(HERO.1.x / 2.0, HERO.1.y) * camera.zoom,
-                            HERO.1 * camera.zoom,
-                        )
-                    }
-                    None => standing(hex, (foot, HERO.1)),
-                };
-                overlays.push(Overlay {
-                    motion: hero_motion(input, other.hero, other.player, other.figure),
-                    ..Overlay::standing(
-                        hex,
-                        OverlayKind::Figure,
-                        rect,
-                        hero_figure_image(other.hero),
-                        hero_color(other.hero),
-                    )
-                });
-            }
-            // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
-            let occupied = overlays.len() > first_on_hex || input.ruins.contains_key(&hex);
-            if let Some(content) = map.space(hex)
-                && let Some(image) = relief_image(content.terrain, occupied)
-            {
-                let foot = camera.to_screen(area, hex_center(hex));
-                let size = RELIEF_SIZE * camera.zoom;
-                overlays.push(Overlay {
-                    hex,
-                    kind: OverlayKind::Relief,
-                    rect: Rect::from_min_size(foot - size * RELIEF_FOOT, size),
-                    foot,
-                    image,
-                    fallback: terrain_color(content.terrain),
-                    tint: Color32::WHITE,
-                    base: None,
-                    sink: 1.0,
-                    motion: None,
-                });
-            }
-        }
-        // Spec #5 : les ennemis vaincus s'effacent là où le plateau les dessinait avant le combat.
-        for (enemy, remaining) in departing(input) {
-            let hex = enemy.hex;
-            if !hexes.iter().any(|drawing| drawing.hex == hex) {
-                continue;
-            }
-            let rect = if is_fortified_site(input, hex) {
-                standing(hex, defender_place(enemy.place, enemy.of))
-            } else if (adventure_site(input, hex).is_some() || is_ruins(input, hex)) && enemy.of > 1
-            {
-                let dx = if enemy.place == 0 { -PAIR_DX } else { PAIR_DX };
-                standing(hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
-            } else {
-                standing(hex, (SITE_FOOT, ENEMY_SIZE))
-            };
-            // Q1 : la figurine s'affaisse vers ses pieds en s'effaçant.
-            let height = rect.height() * remaining;
-            let rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height), rect.max);
-            let color = enemy_color(enemy.token.color()).gamma_multiply(remaining);
-            overlays.push(Overlay {
-                tint: Color32::WHITE.gamma_multiply(remaining),
-                fallback: color,
-                base: Some(color),
-                sink: remaining,
-                ..Overlay::enemy(
-                    hex,
-                    OverlayKind::Departing,
-                    rect,
-                    figure_image(enemy.token.enemy()),
-                    enemy.token.color(),
-                )
-            });
-        }
-        // De l'arrière vers l'avant (spec 075, C13) : par le pied, du haut de l'écran vers le bas,
-        // puis de gauche à droite. Tri stable : sur une même case, l'ordre d'ajout reste.
-        overlays.sort_by(|a, b| {
-            let (a, b) = (a.foot, b.foot);
-            a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x))
-        });
-    }
+    let overlays = if camera.zoom >= OVERLAY_MIN_ZOOM {
+        standing_elements(input, &hexes)
+    } else {
+        vec![]
+    };
 
     let ruin_tokens = if camera.zoom >= OVERLAY_MIN_ZOOM {
         ruin_marks(input, &hexes)
@@ -1006,119 +604,6 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         recruit_anchor: input.recruit_open.map(|hex| site_anchor(input, hex)),
         destination_marks,
     }
-}
-
-/// Délai avant la prochaine image de l'essai d'animation : au plus 30 par seconde, et seulement
-/// quand le plateau est affiché avec le héros et que la fenêtre a le focus (spec 075, L7).
-pub fn animation_repaint(animated: bool, focused: bool) -> Option<std::time::Duration> {
-    (animated && focused).then(|| std::time::Duration::from_millis(34))
-}
-
-/// Variable d'environnement qui ralentit les animations du plateau (issue #50) : un facteur, 1 par
-/// défaut ; 6 les rend six fois plus lentes, pour les capturer sous Xvfb.
-pub const ANIMATION_SCALE_ENV_VAR: &str = "ARCANUM_ANIMATION_SCALE";
-
-/// Facteur de ralenti lu dans `ARCANUM_ANIMATION_SCALE` : un nombre fini et positif, sinon 1.
-pub fn animation_scale(value: Option<&str>) -> f64 {
-    value
-        .and_then(|value| value.trim().parse::<f64>().ok())
-        .filter(|scale| scale.is_finite() && *scale > 0.0)
-        .unwrap_or(1.0)
-}
-
-/// Temps des animations du plateau : celui d'egui divisé par le facteur de ralenti.
-pub fn animation_time(time: f64, scale: f64) -> f64 {
-    time / scale
-}
-
-/// Le plateau s'anime : figurine du héros (respiration, glissement) ou effacement en cours
-/// (spec #5, C11), et animations permises (C14).
-pub fn board_animated(input: &BoardInput<'_>) -> bool {
-    input.animations
-        && ((input.hero.is_some() && input.figure.is_some())
-            || departing(input).next().is_some()
-            || call_progress(input).is_some())
-}
-
-/// Les ennemis en train de s'effacer, chacun avec la part de sa hauteur et de son opacité qui
-/// reste : de 1 à 0 en `DEPARTURE_SECONDS`, d'un mouvement qui ralentit à la fin (Q1).
-fn departing<'a>(input: &BoardInput<'a>) -> impl Iterator<Item = (&'a DepartingEnemy, f32)> {
-    let departure = input.departure.filter(|_| input.animations);
-    let progress = departure.map_or(1.0, |departure| {
-        ((input.time - departure.started) / departure.seconds).max(0.0)
-    });
-    departure
-        .filter(|_| progress < 1.0)
-        .into_iter()
-        .flat_map(|departure| departure.enemies)
-        .map(move |enemy| (enemy, ((1.0 - progress) * (1.0 - progress)) as f32))
-}
-
-/// Où est la figurine pendant son glissement, en unités du plateau (spec 075, C35) : entre deux
-/// cases du trajet ; `None` une fois arrivée, ou si le trajet ne mène pas à sa case (L6).
-pub(super) fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
-    walking_point_of(input, input.viewer, input.figure)
-}
-
-/// Le trajet qui a mené `player` sur `figure`, arrêté à cette case.
-pub(super) fn walk_to<'a>(
-    input: &BoardInput<'a>,
-    player: PlayerId,
-    figure: Hex,
-) -> Option<HeroWalk<'a>> {
-    // C14 : sans animations, la figurine est aussitôt sur sa case.
-    let walk = input
-        .walk
-        .filter(|walk| input.animations && walk.walker == player)?;
-    let arrival = walk.path.iter().rposition(|hex| *hex == figure)?;
-    let path = &walk.path[..=arrival];
-    Some(HeroWalk { path, ..walk })
-}
-
-/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
-/// de l'ordinateur aussi).
-fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
-    let walk = walk_to(input, player, figure?)?;
-    let path = walk.path;
-    let elapsed = (input.time - walk.started).max(0.0);
-    let step_seconds = walk.step_seconds;
-    let step = (elapsed / step_seconds) as usize;
-    if step + 1 >= path.len() {
-        return None;
-    }
-    let progress = ((elapsed - step as f64 * step_seconds) / step_seconds) as f32;
-    let (from, to) = (hex_center(path[step]), hex_center(path[step + 1]));
-    Some(from + (to - from) * progress)
-}
-
-/// Spec #523 : ce que fait la figurine de `hero` (C1, C6, C9) ; rien sans animations (C11).
-fn hero_motion(
-    input: &BoardInput<'_>,
-    hero: Hero,
-    player: PlayerId,
-    figure: Option<Hex>,
-) -> Option<(Hero, HeroMotion)> {
-    if !input.animations {
-        return None;
-    }
-    if let Some(walk) = input.walk
-        && walking_point_of(input, player, figure).is_some()
-    {
-        let hexes = (input.time - walk.started).max(0.0) / walk.step_seconds;
-        return Some((hero, HeroMotion::Walk((STEPS_PER_HEX * hexes) as f32)));
-    }
-    let arrival = input
-        .arrivals
-        .iter()
-        .find(|arrival| arrival.player == player);
-    let arrived = arrival.map_or(0.0, |arrival| arrival.at);
-    Some((hero, HeroMotion::idle(input.time - arrived)))
-}
-
-/// Respiration de la figurine (C34) : sa hauteur multipliée par ce facteur, pieds posés.
-fn breathing(time: f64) -> f32 {
-    let phase = std::f64::consts::TAU * time / BREATHING_PERIOD;
-    1.0 + BREATHING_AMPLITUDE * phase.sin() as f32
 }
 
 /// Place gardée au menu du site dans la zone du plateau, en points : il n'en sort pas.
@@ -1461,7 +946,7 @@ fn enemy_alerts(input: &BoardInput<'_>, marks: &[MoveMark]) -> Vec<EnemyAlert> {
 }
 
 /// Le premier jeton de cette case : l'ennemi errant ou le défenseur, seul sur sa case.
-fn first_token(input: &BoardInput<'_>, hex: Hex) -> Option<EnemyToken> {
+pub(super) fn first_token(input: &BoardInput<'_>, hex: Hex) -> Option<EnemyToken> {
     input
         .enemy_tokens
         .get(&hex)
@@ -1481,7 +966,7 @@ fn enemy_hexes(input: &BoardInput<'_>) -> Vec<Hex> {
 }
 
 /// Le site d'aventure de cette case (ruines à part, spec 045).
-fn adventure_site(input: &BoardInput<'_>, hex: Hex) -> Option<Site> {
+pub(super) fn adventure_site(input: &BoardInput<'_>, hex: Hex) -> Option<Site> {
     match input.map.space(hex).and_then(|space| space.feature) {
         Some(Feature::Site(
             site @ (Site::Dungeon | Site::Tomb | Site::MonsterDen | Site::SpawningGrounds),
@@ -1491,7 +976,7 @@ fn adventure_site(input: &BoardInput<'_>, hex: Hex) -> Option<Site> {
 }
 
 /// Les jetons restés sur le site d'aventure de cette case (spec 044).
-fn adventure_tokens(input: &BoardInput<'_>, hex: Hex) -> Vec<EnemyToken> {
+pub(super) fn adventure_tokens(input: &BoardInput<'_>, hex: Hex) -> Vec<EnemyToken> {
     if adventure_site(input, hex).is_none() && !is_ruins(input, hex) {
         return Vec::new();
     }
@@ -1499,7 +984,7 @@ fn adventure_tokens(input: &BoardInput<'_>, hex: Hex) -> Vec<EnemyToken> {
 }
 
 /// Une ruine, conquise ou non (spec 045).
-fn is_ruins(input: &BoardInput<'_>, hex: Hex) -> bool {
+pub(super) fn is_ruins(input: &BoardInput<'_>, hex: Hex) -> bool {
     input.map.space(hex).and_then(|space| space.feature) == Some(Feature::Site(Site::Ruins))
 }
 
@@ -1574,7 +1059,7 @@ fn ruin_lines(input: &BoardInput<'_>, hex: Hex, catalog: &Catalog) -> Vec<String
 
 /// Les jetons de cette case appartiennent à son site (défenseurs, ennemis d'un site d'aventure) :
 /// ce ne sont pas des ennemis errants (specs 043 et 044).
-fn holds_site_tokens(input: &BoardInput<'_>, hex: Hex) -> bool {
+pub(super) fn holds_site_tokens(input: &BoardInput<'_>, hex: Hex) -> bool {
     is_fortified_site(input, hex)
         || matches!(
             input.map.space(hex).and_then(|space| space.feature),
@@ -1583,12 +1068,15 @@ fn holds_site_tokens(input: &BoardInput<'_>, hex: Hex) -> bool {
 }
 
 /// La cité en jeu sur cette case, l'une ou l'autre moitié d'une Mégapole (spec #502).
-fn city_at<'a>(input: &BoardInput<'a>, hex: Hex) -> Option<&'a CityState> {
+pub(super) fn city_at<'a>(input: &BoardInput<'a>, hex: Hex) -> Option<&'a CityState> {
     city_of(input.cities, hex).map(|(_, city)| city)
 }
 
 /// Spec #502 : la moitié de Mégapole posée sur cette case, et sa couleur.
-fn megapolis_half(input: &BoardInput<'_>, hex: Hex) -> Option<(MegapolisSide, BasicColor)> {
+pub(super) fn megapolis_half(
+    input: &BoardInput<'_>,
+    hex: Hex,
+) -> Option<(MegapolisSide, BasicColor)> {
     let (home, city) = city_of(input.cities, hex)?;
     let second = city.second?;
     Some(if hex == home {
@@ -1615,7 +1103,7 @@ fn garrison<T: Copy>(input: &BoardInput<'_>, tokens: &BTreeMap<Hex, Vec<T>>, hex
 
 /// Forteresse ou tour de mage, conquise ou non (spec 043) ; une cité en jeu (spec 062). Une cité
 /// fermée (Première reconnaissance) n'est pas en jeu : elle reste une case fermée.
-fn is_fortified_site(input: &BoardInput<'_>, hex: Hex) -> bool {
+pub(super) fn is_fortified_site(input: &BoardInput<'_>, hex: Hex) -> bool {
     match input.map.space(hex).and_then(|space| space.feature) {
         Some(Feature::Site(Site::Keep | Site::MageTower)) => true,
         Some(Feature::Site(Site::City(_))) => city_at(input, hex).is_some(),
@@ -2205,7 +1693,7 @@ pub(crate) fn terrain_key(terrain: Terrain) -> &'static str {
 
 /// Un symbole d'ennemi errant sans jeton est celui d'un ennemi vaincu : sa case se dessine comme
 /// son terrain seul (spec 031, Q5). Un jeton est posé dès que la tuile est révélée (spec 030).
-fn printed_feature_shown(feature: Feature) -> bool {
+pub(super) fn printed_feature_shown(feature: Feature) -> bool {
     !matches!(feature, Feature::Rampaging(_))
 }
 
@@ -2255,51 +1743,6 @@ fn mana_key(color: BasicColor) -> &'static str {
         BasicColor::White => "mana.white",
         BasicColor::Green => "mana.green",
     }
-}
-
-/// Les défenseurs que le plateau dessine sur cette case, dans l'ordre de la vue : image, couleur
-/// de la pile et teinte. Face cachée, un brouillard par défenseur (spec 043, spec #28) ; retournés,
-/// la figurine de chacun, sur un site fortifié seulement.
-fn defenders_of(
-    input: &BoardInput<'_>,
-    hex: Hex,
-    fortified: bool,
-) -> Vec<(ImageId, EnemyColor, Color32)> {
-    match input.face_down_defenders.get(&hex) {
-        Some(colors) if !colors.is_empty() => colors
-            .iter()
-            .map(|&color| (FOG_IMAGE, color, enemy_color(color)))
-            .collect(),
-        _ if fortified => input
-            .enemy_tokens
-            .get(&hex)
-            .map(|tokens| {
-                tokens
-                    .iter()
-                    .map(|token| (figure_image(token.enemy()), token.color(), Color32::WHITE))
-                    .collect()
-            })
-            .unwrap_or_default(),
-        _ => Vec::new(),
-    }
-}
-
-/// La place du défenseur `place` parmi les `count` de sa case (spec #28) : seul, à gauche du site
-/// (`DEFENDER`) ; à plusieurs, en arc devant le site, de gauche à droite, le milieu plus en avant,
-/// réduits à partir de 4 pour tenir dans la case.
-fn defender_place(place: usize, count: usize) -> (Vec2, Vec2) {
-    if count <= 1 {
-        return DEFENDER;
-    }
-    let size = if count <= 3 {
-        DEFENDER.1
-    } else {
-        DEFENDERS_REDUCED
-    };
-    let t = place as f32 / (count - 1) as f32;
-    let x = -ARC_HALF_WIDTH + 2.0 * ARC_HALF_WIDTH * t;
-    let bulge = 1.0 - (x / ARC_HALF_WIDTH).powi(2);
-    (vec2(x, ARC_ENDS_Y + ARC_BULGE * bulge), size)
 }
 
 /// La couleur du premier défenseur face cachée de cette case (spec 043 ; une cité en a plusieurs,
