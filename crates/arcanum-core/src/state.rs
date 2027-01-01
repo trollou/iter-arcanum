@@ -1560,6 +1560,13 @@ impl GameState {
             .map_or_else(|| vec![hex], |(home, city)| city.hexes(home).collect())
     }
 
+    /// Spec #502 : il reste un défenseur au site de `hex`, sur l'une ou l'autre de ses cases.
+    pub(crate) fn is_defended(&self, hex: Hex) -> bool {
+        self.site_hexes(hex)
+            .into_iter()
+            .any(|hex| self.has_enemy_token(hex))
+    }
+
     /// Artefacts à garder parmi ceux tirés en attente du choix (spec 045).
     pub fn artifacts_to_keep(&self, player: PlayerId) -> u8 {
         self.player(player).map_or(0, |p| p.artifacts_to_keep)

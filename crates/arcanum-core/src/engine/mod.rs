@@ -757,15 +757,22 @@ pub(crate) fn is_adventure_site(state: &GameState, hex: Hex) -> bool {
 /// (spec 043).
 ///
 /// Spec #191 : et les forteresses des autres joueurs, qu'un trajet ne traverse pas non plus.
+///
+/// Spec #502 : et la moitié droite d'une Mégapole, que la tuile n'imprime pas.
 fn assault_targets(state: &GameState, player: PlayerId) -> Vec<Hex> {
-    state
+    let printed = state
         .map
         .tiles()
         .flat_map(|(position, tile)| tile_sites(tile, position))
-        .filter(|&(hex, _)| {
-            is_assault_target(state, hex) || state.others_keep(player, hex).is_some()
-        })
-        .map(|(hex, _)| hex)
+        .map(|(hex, _)| hex);
+    let right_halves = state
+        .cities
+        .values()
+        .filter_map(|city| city.second)
+        .map(|half| half.hex);
+    printed
+        .chain(right_halves)
+        .filter(|&hex| is_assault_for(state, player, hex))
         .collect()
 }
 
@@ -816,11 +823,11 @@ fn assault_events(
         Event::AssaultStarted { player, site, from },
         Event::ReputationChanged { player, change: -1 },
     ]);
-    if !garrison && !owner_present && !state.has_enemy_token(site) {
+    if !garrison && !owner_present && !state.is_defended(site) {
         // Spec 062 (L1) : une cité sans défenseur est conquise sans Bouclier.
-        events.push(if state.city(site).is_some() {
+        events.push(if let Some((home, _)) = state.city_of(site) {
             Event::CityConquered {
-                hex: site,
+                hex: home,
                 leader: player,
             }
         } else {

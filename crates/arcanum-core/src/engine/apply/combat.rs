@@ -6,7 +6,9 @@ use super::*;
 pub(super) fn combat_event(state: &mut GameState, event: &Event) {
     match event {
         Event::AssaultStarted { player, site, from } => {
-            let defended = state.has_enemy_token(*site);
+            // Spec #502 : les deux moitiés d'une Mégapole, la gauche d'abord.
+            let mut defended = state.site_hexes(*site);
+            defended.retain(|hex| state.has_enemy_token(*hex));
             if let Some(p) = state.player_mut(*player) {
                 // MKUE p. 6, 6.b et 6.e : l'action du tour commence, les points restants sont
                 // perdus ; le défenseur est à combattre (spec 043).
@@ -18,9 +20,7 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
                     site: *site,
                     from: *from,
                 });
-                if defended {
-                    p.enemies_to_fight.push(*site);
-                }
+                p.enemies_to_fight.extend(defended);
             }
         }
         Event::EnemiesProvoked { player, enemies } => {
@@ -45,11 +45,12 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
             }
         }
         Event::CombatStarted { player, enemies } => {
-            let state_city: std::collections::BTreeMap<Hex, crate::CityColors> = state
-                .cities
-                .iter()
-                .map(|(&hex, city)| (hex, city.color.into()))
-                .collect();
+            // Spec 062 : les défenseurs d'une cité ont son bonus ; spec #502 : ceux des deux
+            // moitiés d'une Mégapole, les bonus des deux.
+            let site = state.assault(*player).map(|assault| {
+                let colors = state.city(assault.site).map(crate::CityState::colors);
+                (state.site_hexes(assault.site), colors)
+            });
             if let Some(p) = state.player_mut(*player) {
                 let mut combat = Combat::new(enemies);
                 // Spec 043 : le défenseur de l'assaut est fortifié par son site.
@@ -58,13 +59,12 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
                     .modifiers
                     .iter()
                     .any(|modifier| modifier.kind == ModifierKind::IgnoreSiteFortifications);
-                if let Some(assault) = p.assault {
-                    // Spec 062 : les défenseurs d'une cité ont son bonus.
-                    let city = state_city.get(&assault.site).copied();
+                if let Some((hexes, colors)) = site {
                     for enemy in &mut combat.enemies {
-                        enemy.site_fortified = enemy.hex == assault.site && !ignored;
-                        if enemy.hex == assault.site {
-                            enemy.city = city;
+                        let defender = hexes.contains(&enemy.hex);
+                        enemy.site_fortified = defender && !ignored;
+                        if defender {
+                            enemy.city = colors;
                         }
                     }
                 }

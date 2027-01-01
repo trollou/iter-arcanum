@@ -21,6 +21,8 @@ pub(super) fn map_actions(
             let mut previous = from;
             let mut events = Vec::new();
             let assault = is_assault_for(state, player, route.to);
+            // Spec #502 : les défenseurs du site visé, sur les deux moitiés d'une Mégapole.
+            let target = state.site_hexes(route.to);
             let rules = state.move_rules(player);
             for &hex in &route.steps {
                 let space = state.map.space(hex).ok_or(ActionError::NotLegal)?;
@@ -50,7 +52,7 @@ pub(super) fn map_actions(
                 // s'arrête quand il retourne celui du site visé (Compendium, *Movement* S13).
                 let revealed = reveals_next_to(state, reveal_time(state, player), hex, &events);
                 let stop = revealed.iter().any(
-                    |event| matches!(event, Event::EnemyTokenRevealed { hex, .. } if *hex == route.to),
+                    |event| matches!(event, Event::EnemyTokenRevealed { hex, .. } if target.contains(hex)),
                 );
                 events.extend(revealed);
                 if stop {

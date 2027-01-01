@@ -113,7 +113,8 @@ fn decide_end_combat(
     }
     // Spec #197 : la fin du combat d'un participant de l'assaut coopératif.
     if let Some(assault) = state.assault(player)
-        && state.cooperative_participant(player) == Some(assault.site)
+        && let Some(city) = state.cooperative_participant(player)
+        && state.site_hexes(city).contains(&assault.site)
     {
         events.extend(cooperative_combat_end(state, player, assault));
     } else if let Some(assault) = state.assault(player)
@@ -173,14 +174,16 @@ fn cooperative_combat_end(
 
 /// La fin de l'assaut d'une cité (spec 062) : un Bouclier par défenseur vaincu, dans l'ordre où
 /// ils l'ont été (MKUE p. 10, 1.a), puis la conquête s'il n'en reste aucun (2.c, *City Assaults*
-/// 2), sinon la retraite (3.d). `shields` : les Boucliers déjà sur la cité.
+/// 2), sinon la retraite (3.d). `shields` : les Boucliers déjà sur la cité. Spec #502 : les deux
+/// moitiés d'une Mégapole à la fois ; ses Boucliers et sa conquête vont à sa moitié gauche.
 fn city_assault_outcome(
     state: &GameState,
     player: PlayerId,
     assault: crate::combat::Assault,
     shields: &[PlayerId],
 ) -> Vec<Event> {
-    let site = assault.site;
+    let hexes = state.site_hexes(assault.site);
+    let home = hexes.first().copied().unwrap_or(assault.site);
     let Some(combat) = state.combat(player) else {
         return Vec::new();
     };
@@ -188,27 +191,31 @@ fn city_assault_outcome(
         .defeat_order
         .iter()
         .copied()
-        .filter(|&token| combat.enemy(token).is_some_and(|enemy| enemy.hex == site))
+        .filter(|&token| {
+            combat
+                .enemy(token)
+                .is_some_and(|enemy| hexes.contains(&enemy.hex))
+        })
         .collect();
     let mut events: Vec<Event> = defeated
         .iter()
         .map(|&enemy| Event::CityShieldPlaced {
             player,
-            hex: site,
+            hex: home,
             enemy,
         })
         .collect();
-    if state.has_enemy_token(site) {
+    if state.is_defended(home) {
         events.push(Event::HeroWithdrew {
             player,
-            from: site,
+            from: assault.site,
             to: assault.from,
         });
     } else {
         let mut all = shields.to_vec();
         all.extend(defeated.iter().map(|_| player));
         events.push(Event::CityConquered {
-            hex: site,
+            hex: home,
             leader: crate::CityState::leader_of(&all).unwrap_or(player),
         });
     }

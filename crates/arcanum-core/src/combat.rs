@@ -192,26 +192,24 @@ impl CombatEnemy {
     fn attacker_has(&self, ability: EnemyAbility) -> bool {
         self.attacker()
             .is_some_and(|token| token.enemy().definition().abilities.contains(&ability))
-            || self.city_ability() == Some(ability)
+            || self.gains_from_city(ability)
     }
 
-    /// La capacité que la cité donne au jeton qui attaque, s'il ne l'a pas déjà : Brutal dans la
+    /// La cité donne cette capacité au jeton qui attaque, qui ne l'a pas déjà : Brutal dans la
     /// cité rouge, Toxique dans la verte, pour une attaque physique (MKUE p. 10, 1.c et 1.d ;
     /// Compendium, *Cities* S5, S6).
-    fn city_ability(&self) -> Option<EnemyAbility> {
-        let attacker = self.attacker()?;
-        let definition = attacker.enemy().definition();
-        if !matches!(definition.attack, EnemyAttack::Physical(_)) {
-            return None;
-        }
-        let ability = if self.city_has(BasicColor::Red) {
-            EnemyAbility::Brutal
-        } else if self.city_has(BasicColor::Green) {
-            EnemyAbility::Poison
-        } else {
-            return None;
+    fn gains_from_city(&self, ability: EnemyAbility) -> bool {
+        let given = match ability {
+            EnemyAbility::Brutal => self.city_has(BasicColor::Red),
+            EnemyAbility::Poison => self.city_has(BasicColor::Green),
+            _ => false,
         };
-        (!definition.abilities.contains(&ability)).then_some(ability)
+        given
+            && self.attacker().is_some_and(|attacker| {
+                let definition = attacker.enemy().definition();
+                matches!(definition.attack, EnemyAttack::Physical(_))
+                    && !definition.abilities.contains(&ability)
+            })
     }
 
     /// La parade à atteindre : le double de l'attaque contre un ennemi vif (MKUE p. 9, *Block
@@ -284,7 +282,10 @@ impl CombatEnemy {
     /// Les capacités gagnées de sa cité (Brutal de la cité rouge, Toxique de la verte), absentes du
     /// jeton qui attaque (spec 062).
     pub fn city_abilities(&self) -> Vec<EnemyAbility> {
-        self.city_ability().into_iter().collect()
+        [EnemyAbility::Brutal, EnemyAbility::Poison]
+            .into_iter()
+            .filter(|&ability| self.gains_from_city(ability))
+            .collect()
     }
 }
 
