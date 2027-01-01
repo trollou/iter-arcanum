@@ -134,8 +134,14 @@ fn homecoming(view: &PlayerView, params: &NoteParams, memo: &ChoiceMemo) -> f64 
         return 0.0;
     };
     let portal = Hex::ORIGIN;
+    let shared = |hex| {
+        view.opponents
+            .iter()
+            .any(|opponent| opponent.figure == Some(hex))
+    };
     if view.round <= 1 {
-        return if figure == portal {
+        // Sur la case d'un autre aussi : le combat ou la retraite ramènent souvent au portail.
+        return if figure == portal || shared(figure) {
             params.open_portal
         } else {
             0.0
@@ -150,11 +156,7 @@ fn homecoming(view: &PlayerView, params: &NoteParams, memo: &ChoiceMemo) -> f64 
     };
     let near = (1.0 - f64::from(cost) / params.homecoming_reach).max(0.0);
     // Un autre y est : la place reste à prendre.
-    let taken = view
-        .opponents
-        .iter()
-        .any(|other| other.figure == Some(portal));
-    let held = f64::from(u8::from(figure == portal && !taken));
+    let held = f64::from(u8::from(figure == portal && !shared(portal)));
     params.homecoming * (near + held) / 2.0
 }
 

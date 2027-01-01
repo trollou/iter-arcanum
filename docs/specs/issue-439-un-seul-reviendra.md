@@ -71,6 +71,10 @@ de moins sur le portail. Le faire agir dès l'avant-dernière manche ramène les
 8,5 et 13,1, pour un seul vainqueur de plus (16 sur 16). Décision la plus longue de Normal :
 0,46 s. À quatre, une figurine a fini le Jour 1 sur le portail : l'ordinateur y était revenu avant qu'un autre annonce la fin (C23, A3).
 
+Au code, un écart de plus : en manche 1, ces 10 points se perdent aussi sur la case d'un autre joueur. Sans cela, à quatre, Normal
+attaquait les voisins du portail, et la retraite l'y ramenait (graines 101 à 124 : 4 éliminés sur 96 et 23 vainqueurs sur 24
+avant, aucun et 24 après).
+
 La maquette apporte au code le scénario, le portail fermé, le vainqueur, ce terme et l'option `--scenario one-to-return` de
 l'arène. Ses poids lus dans `RETOUR_POIDS` passent dans les fichiers de réglage, ses traces `RETOUR` et `RETOUR_FIN` ne sont pas
 reprises. Commande :

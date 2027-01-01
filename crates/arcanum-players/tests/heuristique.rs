@@ -3665,6 +3665,8 @@ fn homecoming_is_only_for_one_to_return() {
     let (portal, near, far) = (Hex::ORIGIN, Hex::new(1, 0), Hex::new(0, -2));
     assert!(worth(1, portal, None) < 0.0);
     assert_eq!(worth(1, near, None), 0.0);
+    // Chez un autre, le combat ou la retraite l'y ramèneraient (A3).
+    assert_eq!(worth(1, near, Some(near)), worth(1, portal, None));
     assert_eq!(worth(2, portal, None), 0.0);
     assert_eq!(worth(3, near, None), 0.0);
     assert!(worth(4, near, None) > worth(4, far, None) && worth(4, far, None) > 0.0);
