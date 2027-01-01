@@ -11,6 +11,7 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::TileDeckFormed { .. }
         | Event::HeroFigurePlaced { .. }
         | Event::TileRevealed { .. }
+        | Event::TileRotated { .. }
         // Spec 030 : hasard de la mise en place, jeton révélé.
         | Event::EnemyPileShuffled { .. }
         | Event::EnemyTokenPlaced { .. }
@@ -51,6 +52,7 @@ pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
         Event::TilePlaced { .. }
         | Event::TileDeckFormed { .. }
         | Event::TileRevealed { .. }
+        | Event::TileRotated { .. }
         | Event::HeroFigurePlaced { .. }
         | Event::CityPlaced { .. }
         | Event::MegapolisPlaced { .. } => FrontierReason::Tile,
@@ -85,6 +87,10 @@ pub(super) fn filter(event: &Event, _viewer: PlayerId) -> PlayerEvent {
         Event::TileRevealed { tile, position } => PlayerEvent::TileRevealed {
             tile: *tile,
             position: *position,
+        },
+        Event::TileRotated { position, rotation } => PlayerEvent::TileRotated {
+            position: *position,
+            rotation: *rotation,
         },
         Event::HeroFigurePlaced { player, hex } => PlayerEvent::HeroFigurePlaced {
             player: *player,

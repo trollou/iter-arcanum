@@ -4,7 +4,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use thiserror::Error;
 
-use super::hex::{Direction, Hex};
+use super::hex::Hex;
 use super::position::TilePosition;
 use super::tile::{BasicColor, Feature, Site, SpaceContent, TileId, tile};
 
@@ -25,6 +25,9 @@ pub enum MapError {
 pub struct Map {
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
     tiles: BTreeMap<TilePosition, TileId>,
+    /// Spec #442 : les tuiles tournées, en sixièmes de tour.
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
+    rotations: BTreeMap<TilePosition, u8>,
     /// La couleur des cités en jeu : celle de leur carte, que la tuile imprime sauf avec les cités
     /// au hasard (MKUE p. 16, *Random Cities* ; spec #438).
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
@@ -69,13 +72,21 @@ impl Map {
     fn printed_space(&self, hex: Hex) -> Option<SpaceContent> {
         let position = TilePosition::containing(hex);
         let definition = tile(*self.tiles.get(&position)?)?;
-        if hex == position.center() {
-            return Some(definition.center);
-        }
-        Direction::ALL
+        position
+            .hexes()
             .into_iter()
-            .find(|direction| position.hex_at(*direction) == hex)
-            .map(|direction| definition.side(direction))
+            .zip(definition.spaces(self.rotation(position)))
+            .find_map(|(at, space)| (at == hex).then_some(space))
+    }
+
+    /// Spec #442 : tourne la tuile posée là.
+    pub fn rotate(&mut self, position: TilePosition, rotation: u8) {
+        self.rotations.insert(position, rotation % 6);
+    }
+
+    /// Spec #442 : de combien de sixièmes de tour est tournée la tuile posée là.
+    pub fn rotation(&self, position: TilePosition) -> u8 {
+        self.rotations.get(&position).copied().unwrap_or(0)
     }
 
     /// La cité de `hex` entre en jeu : sa case porte désormais la cité de cette couleur (spec #438).

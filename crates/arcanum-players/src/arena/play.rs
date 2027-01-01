@@ -145,6 +145,28 @@ pub fn game_config(config: &ArenaConfig, game: u64) -> GameConfig {
         .megapolis
         .and_then(|level| scenario.with_megapolis(level).ok())
         .unwrap_or(scenario);
+    // Maquette #442 : PLATEAU="forme:campagne:royaume:cités:orientation", ex. "open3:+1:0:0:1".
+    let scenario = match std::env::var("PLATEAU") {
+        Ok(text) => {
+            let parts: Vec<&str> = text.split(':').collect();
+            let number = |i: usize| parts[i].trim_start_matches('+').parse::<i8>().unwrap();
+            use arcanum_core::{Columns, MapShape};
+            let scenario = match parts[0] {
+                "wedge" => scenario.with_shape(MapShape::StandardWedge),
+                "open3" => scenario.with_shape(MapShape::Open(Columns::Three)),
+                "open4" => scenario.with_shape(MapShape::Open(Columns::Four)),
+                "open5" => scenario.with_shape(MapShape::Open(Columns::Five)),
+                _ => scenario,
+            };
+            let scenario = scenario.with_tile_changes([number(1), number(2), number(3)]);
+            if number(4) == 1 {
+                scenario.with_random_rotation()
+            } else {
+                scenario
+            }
+        }
+        Err(_) => scenario,
+    };
     GameConfig {
         heroes,
         seats,

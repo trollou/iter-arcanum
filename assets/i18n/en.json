@@ -1630,7 +1630,28 @@
     "ai_level": "Level",
     "one_human": "At least one human player is needed.",
     "recap_players_ai": "{scenario} · {count} players, {ai} computer(s)",
-    "recap_players_ai_cooperative": "{scenario} · {count} players, {ai} computer(s) · cooperative assault"
+    "recap_players_ai_cooperative": "{scenario} · {count} players, {ai} computer(s) · cooperative assault",
+    "step_board": "Map",
+    "board": {
+      "shape": "Map shape",
+      "wedge": "Wedge",
+      "open_3": "Open, 3 columns",
+      "open_4": "Open, 4 columns",
+      "open_5": "Open, 5 columns",
+      "planned_shape": "{shape} (default)",
+      "wedge_help": "x",
+      "open_3_help": "x",
+      "open_4_help": "x",
+      "open_5_help": "x",
+      "tiles": "Tiles",
+      "countryside": "Countryside",
+      "core": "Core",
+      "cities": "Cities",
+      "planned": "default: {count}",
+      "tiles_help": "x",
+      "rotation": "Random orientation",
+      "rotation_help": "x"
+    }
   },
   "panel": {
     "level": "Level {level}",

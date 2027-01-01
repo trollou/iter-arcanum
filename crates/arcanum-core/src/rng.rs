@@ -40,6 +40,8 @@ pub enum RngUsage {
     LostCrystal,
     /// Spec #438 : la carte de cité tirée à la révélation, avec les cités au hasard.
     CityCard,
+    /// Spec #442 : l'orientation d'une tuile révélée.
+    TileRotation,
 }
 
 /// Où en est le générateur de chaque usage déjà tiré : ce que la sauvegarde enregistre.
@@ -59,6 +61,7 @@ impl RngUsage {
             RngUsage::CooperativeAssault => 7,
             RngUsage::LostCrystal => 8,
             RngUsage::CityCard => 9,
+            RngUsage::TileRotation => 10,
             // 100 à 199 : usages par joueur.
             RngUsage::Deck(player) => 100 + u64::from(player.0),
             // 150 à 199 : tirages dans la défausse d'un joueur (spec 057).
@@ -128,6 +131,7 @@ impl fmt::Display for RngUsage {
             RngUsage::CooperativeAssault => f.write_str("cooperative_assault"),
             RngUsage::LostCrystal => f.write_str("lost_crystal"),
             RngUsage::CityCard => f.write_str("city_card"),
+            RngUsage::TileRotation => f.write_str("tile_rotation"),
             RngUsage::Deck(player) => write!(f, "deck/{}", player.0),
             RngUsage::DiscardPick(player) => write!(f, "discard_pick/{}", player.0),
             RngUsage::SkillPile(player) => write!(f, "skill_pile/{}", player.0),
@@ -156,6 +160,7 @@ impl FromStr for RngUsage {
             None if text == "cooperative_assault" => Ok(RngUsage::CooperativeAssault),
             None if text == "lost_crystal" => Ok(RngUsage::LostCrystal),
             None if text == "city_card" => Ok(RngUsage::CityCard),
+            None if text == "tile_rotation" => Ok(RngUsage::TileRotation),
             Some(("deck", player)) => player
                 .parse()
                 .map(|index| RngUsage::Deck(PlayerId(index)))

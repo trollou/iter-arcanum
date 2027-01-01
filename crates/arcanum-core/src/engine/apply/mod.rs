@@ -123,6 +123,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::TilePlaced { .. }
         | Event::TileDeckFormed { .. }
         | Event::TileRevealed { .. }
+        | Event::TileRotated { .. }
         | Event::HeroFigurePlaced { .. }
         | Event::HeroMoved { .. }
         | Event::Explored { .. }

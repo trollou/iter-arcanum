@@ -2,9 +2,9 @@
 //! avec la liste à gauche et la fiche à droite, calculé sans egui.
 
 use arcanum_core::{
-    AiLevel, AiSeat, BasicAction, BasicColor, CardId, CityRule, DeedCard, DummyHeroChoice,
-    DummyRule, GameConfig, Hero, MAX_MEGAPOLIS_LEVEL, MIN_MEGAPOLIS_LEVEL, PlayerCount, Scenario,
-    ScenarioId, Seat,
+    AiLevel, AiSeat, BasicAction, BasicColor, CardId, CityRule, Columns, DeedCard, DummyHeroChoice,
+    DummyRule, GameConfig, Hero, MAX_MEGAPOLIS_LEVEL, MIN_MEGAPOLIS_LEVEL, MapShape, PlayerCount,
+    Scenario, ScenarioId, Seat,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -30,15 +30,18 @@ pub enum NewGameStep {
     /// Spec #192 (D4) : le nombre de joueurs et leurs noms.
     Players,
     Hero,
+    /// Spec #442 : le plateau et les cités.
+    Board,
     /// Spec 061 : les options du scénario (le joueur fantôme).
     Options,
 }
 
 impl NewGameStep {
-    pub const ALL: [NewGameStep; 4] = [
+    pub const ALL: [NewGameStep; 5] = [
         NewGameStep::Scenario,
         NewGameStep::Players,
         NewGameStep::Hero,
+        NewGameStep::Board,
         NewGameStep::Options,
     ];
 }
@@ -237,6 +240,10 @@ pub struct NewGameForm {
     /// Spec #502 (C26) : le niveau choisi pour elle ; `None` tant qu'on n'y a pas touché, il suit
     /// alors celui de la dernière cité.
     pub megapolis_level: Option<u8>,
+    /// Spec #442 : la forme choisie, celle du scénario par défaut.
+    pub shape: Option<MapShape>,
+    pub tile_changes: [i8; 3],
+    pub random_rotation: bool,
 }
 
 impl NewGameForm {
@@ -349,6 +356,9 @@ impl Default for NewGameForm {
             random_cities: false,
             megapolis: false,
             megapolis_level: None,
+            shape: None,
+            tile_changes: [0; 3],
+            random_rotation: false,
         }
     }
 }
@@ -561,9 +571,35 @@ pub struct MegapolisLevel {
     pub raise: CityLevelButton,
 }
 
+/// Spec #442 : un compteur de tuiles, « Campagne [−] 8 [+] prévu : 7 ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TileCounter {
+    pub label: String,
+    pub value: String,
+    pub planned: Option<String>,
+    pub lower: CityLevelButton,
+    pub raise: CityLevelButton,
+}
+
+/// Spec #442 : le plateau de jeu, à l'étape Plateau.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BoardOption {
+    pub shape_label: String,
+    pub shape_help: String,
+    pub shape: MapShape,
+    pub shape_name: String,
+    pub shapes: Vec<(String, bool, Command)>,
+    pub tiles_label: String,
+    pub tiles_help: String,
+    pub tiles: Vec<TileCounter>,
+    pub rotation: CheckedOption,
+}
+
 /// L'étape Options (spec 061) : la case du fantôme et les options du scénario.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionsSheet {
+    /// Spec #442 : le plateau de jeu.
+    pub board: Option<Box<BoardOption>>,
     pub dummy: Option<DummyOption>,
     pub none: Option<String>,
     /// Spec #274 : la case de l'assaut coopératif, en Conquête à plusieurs.
@@ -809,6 +845,7 @@ pub fn new_game_screen(
             NewGameStep::Scenario => "new_game.scenarios",
             NewGameStep::Players => "new_game.step_players",
             NewGameStep::Hero => "new_game.heroes",
+            NewGameStep::Board => "new_game.step_board",
             NewGameStep::Options => "new_game.step_options",
         }),
         players: (form.step == NewGameStep::Players).then(|| players_step(form, catalog)),
@@ -824,7 +861,9 @@ pub fn new_game_screen(
                 NewGameSheet::Scenario(scenario_sheet_for(form.scenario, several(form), catalog))
             }
             NewGameStep::Hero => NewGameSheet::Hero(hero_sheet(shown_hero(form), catalog)),
-            NewGameStep::Options => NewGameSheet::Options(options_sheet(form, catalog)),
+            NewGameStep::Board | NewGameStep::Options => {
+                NewGameSheet::Options(options_sheet(form, catalog))
+            }
         },
         tutorial: (form.step == NewGameStep::Scenario
             && form.scenario == ScenarioId::FirstReconnaissance)
@@ -839,7 +878,7 @@ pub fn new_game_screen(
         next: match form.step {
             NewGameStep::Scenario => Some(("new_game.next_players", NewGameStep::Players)),
             NewGameStep::Players => Some(("new_game.next", NewGameStep::Hero)),
-            NewGameStep::Hero | NewGameStep::Options => None,
+            NewGameStep::Hero | NewGameStep::Board | NewGameStep::Options => None,
         }
         .map(|(key, step)| Button {
             label: catalog.text(key),
@@ -955,6 +994,7 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
                 NewGameStep::Scenario => "new_game.scenario",
                 NewGameStep::Players => "new_game.step_players",
                 NewGameStep::Hero => "new_game.hero",
+                NewGameStep::Board => "new_game.step_board",
                 NewGameStep::Options => "new_game.step_options",
             }),
             active: step == current,
@@ -1131,7 +1171,24 @@ fn interactions_offered(form: &NewGameForm) -> bool {
 
 /// Spec #438 : le scénario du formulaire, à sa taille, sans les options des cités.
 fn sized_scenario(form: &NewGameForm) -> Scenario {
-    Scenario::of(form.scenario).for_players(active_players(form).len())
+    let scenario = Scenario::of(form.scenario).for_players(active_players(form).len());
+    with_board(form, scenario)
+}
+
+fn with_board(form: &NewGameForm, scenario: Scenario) -> Scenario {
+    if form.scenario == ScenarioId::FirstReconnaissance {
+        return scenario;
+    }
+    let scenario = scenario.with_tile_changes(form.tile_changes);
+    let scenario = match form.shape {
+        Some(shape) => scenario.with_shape(shape),
+        None => scenario,
+    };
+    if form.random_rotation {
+        scenario.with_random_rotation()
+    } else {
+        scenario
+    }
 }
 
 /// Spec #438 (C12) : les options des cités, partout où elles sont ouvertes.
@@ -1223,6 +1280,94 @@ fn city_level_option(form: &NewGameForm, catalog: &Catalog) -> CityLevelOption {
     }
 }
 
+fn shape_key(shape: MapShape) -> &'static str {
+    match shape {
+        MapShape::Wedge | MapShape::StandardWedge => "new_game.board.wedge",
+        MapShape::Open(Columns::Three) => "new_game.board.open_3",
+        MapShape::Open(Columns::Four) => "new_game.board.open_4",
+        MapShape::Open(Columns::Five) => "new_game.board.open_5",
+    }
+}
+
+/// Spec #442 : l'étape Plateau.
+fn board_option(form: &NewGameForm, catalog: &Catalog) -> BoardOption {
+    let planned = Scenario::of(form.scenario).for_players(active_players(form).len());
+    let scenario = with_board(form, planned);
+    let wedge = match planned.shape() {
+        MapShape::Wedge => MapShape::Wedge,
+        _ => MapShape::StandardWedge,
+    };
+    let name = |shape: MapShape| {
+        let name = catalog.text(shape_key(shape));
+        if shape == planned.shape() {
+            catalog.format("new_game.board.planned_shape", &[("shape", &name)])
+        } else {
+            name
+        }
+    };
+    let counts = |s: Scenario| {
+        let deck = s.tile_deck();
+        [deck.countryside, deck.core_non_city, deck.core_city]
+    };
+    let (now, base) = (counts(scenario), counts(planned));
+    let tiles = ["countryside", "core", "cities"]
+        .into_iter()
+        .enumerate()
+        .map(|(i, key)| {
+            let bounds = planned.tile_bounds()[i].clone();
+            let button = |target: i16| {
+                let mut changes = form.tile_changes;
+                changes[i] = (target - i16::from(base[i])) as i8;
+                CityLevelButton {
+                    enabled: (i16::from(*bounds.start())..=i16::from(*bounds.end()))
+                        .contains(&target),
+                    command: Command::SetTileChanges(changes),
+                }
+            };
+            TileCounter {
+                label: catalog.text(&format!("new_game.board.{key}")),
+                value: now[i].to_string(),
+                planned: (now[i] != base[i]).then(|| {
+                    catalog.format("new_game.board.planned", &[("count", &base[i].to_string())])
+                }),
+                lower: button(i16::from(now[i]) - 1),
+                raise: button(i16::from(now[i]) + 1),
+            }
+        })
+        .collect();
+    BoardOption {
+        shape_label: catalog.text("new_game.board.shape"),
+        shape_help: catalog.text(&format!("{}_help", shape_key(scenario.shape()))),
+        shape: scenario.shape(),
+        shape_name: name(scenario.shape()),
+        shapes: [
+            wedge,
+            MapShape::Open(Columns::Three),
+            MapShape::Open(Columns::Four),
+            MapShape::Open(Columns::Five),
+        ]
+        .into_iter()
+        .map(|shape| {
+            let chosen = (shape != planned.shape()).then_some(shape);
+            (
+                name(shape),
+                shape == scenario.shape(),
+                Command::SetMapShape(chosen),
+            )
+        })
+        .collect(),
+        tiles_label: catalog.text("new_game.board.tiles"),
+        tiles_help: catalog.text("new_game.board.tiles_help"),
+        tiles,
+        rotation: CheckedOption {
+            label: catalog.text("new_game.board.rotation"),
+            help: catalog.text("new_game.board.rotation_help"),
+            checked: form.random_rotation,
+            command: Command::ToggleRandomRotation,
+        },
+    }
+}
+
 /// L'étape Options : le joueur fantôme ou les cases à plusieurs, puis les cités.
 fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
     let checked_option = |key: &str, checked, command| {
@@ -1233,21 +1378,26 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
             command,
         })
     };
-    let cities = city_options_offered(form);
+    let board = form.step == NewGameStep::Board;
+    let cities = board && city_options_offered(form);
+    let rules = !board;
     // Spec #192 (C11) : pas de joueur fantôme à plusieurs, sauf en coopération (spec #198, C34).
     let several_without_dummy = several(form) && !several_with_dummy(form);
     OptionsSheet {
-        dummy: (!several_without_dummy && has_dummy(form.scenario))
+        board: (board && form.scenario != ScenarioId::FirstReconnaissance)
+            .then(|| Box::new(board_option(form, catalog))),
+        dummy: (rules && !several_without_dummy && has_dummy(form.scenario))
             .then(|| dummy_option(form, catalog)),
-        none: several_without_dummy.then(|| catalog.text("new_game.options.no_dummy_several")),
-        cooperative_assault: cooperative_assault_offered(form).then(|| {
+        none: (rules && several_without_dummy)
+            .then(|| catalog.text("new_game.options.no_dummy_several")),
+        cooperative_assault: (rules && cooperative_assault_offered(form)).then(|| {
             checked_option(
                 "cooperative_assault",
                 form.cooperative_assault,
                 Command::ToggleCooperativeAssault,
             )
         }),
-        interactions: interactions_offered(form).then(|| {
+        interactions: (rules && interactions_offered(form)).then(|| {
             checked_option(
                 "interactions",
                 form.interactions,
@@ -1262,7 +1412,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                 Command::ToggleRandomCities,
             )
         }),
-        megapolis: megapolis_offered(form).then(|| {
+        megapolis: (board && megapolis_offered(form)).then(|| {
             let case = checked_option("megapolis", form.megapolis, Command::ToggleMegapolis);
             Box::new(megapolis_option(form, *case))
         }),
@@ -1352,7 +1502,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     } else {
         scenario
     };
-    let scenario = with_city_options(form, scenario);
+    let scenario = with_board(form, with_city_options(form, scenario));
     GameConfig {
         seed,
         scenario,

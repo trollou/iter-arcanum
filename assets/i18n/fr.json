@@ -1630,7 +1630,28 @@
     "ai_level": "Niveau",
     "one_human": "Il faut au moins un joueur humain.",
     "recap_players_ai": "{scenario} · {count} joueurs, dont {ai} ordinateur(s)",
-    "recap_players_ai_cooperative": "{scenario} · {count} joueurs, dont {ai} ordinateur(s) · assaut coopératif"
+    "recap_players_ai_cooperative": "{scenario} · {count} joueurs, dont {ai} ordinateur(s) · assaut coopératif",
+    "step_board": "Plateau",
+    "board": {
+      "shape": "Forme du plateau",
+      "wedge": "En coin",
+      "open_3": "Ouvert, 3 colonnes",
+      "open_4": "Ouvert, 4 colonnes",
+      "open_5": "Ouvert, 5 colonnes",
+      "planned_shape": "{shape} (prévu)",
+      "wedge_help": "Étroit au départ, puis de plus en plus large. Les tuiles royaume ne vont pas sur la côte. Convient à 2 ou 3 joueurs.",
+      "open_3_help": "Trois tuiles ouvertes au départ, puis un couloir de trois colonnes : les joueurs se croisent toute la partie. Convient à 2 ou 3 joueurs.",
+      "open_4_help": "Trois tuiles ouvertes au départ, puis quatre colonnes. Convient à 3 joueurs qui veulent de la place, ou à 4 qui veulent se croiser.",
+      "open_5_help": "Trois tuiles ouvertes au départ, puis cinq colonnes : le plus vaste. Convient à 4 joueurs.",
+      "tiles": "Tuiles",
+      "countryside": "Campagne",
+      "core": "Royaume",
+      "cities": "Cités",
+      "planned": "prévu : {count}",
+      "tiles_help": "Plus de tuiles : plus à explorer, et des cités plus loin. Les tuiles royaume comptées ici sont celles sans cité ; chaque cité a sa propre tuile. Le nombre de manches ne change pas.",
+      "rotation": "Orientation au hasard",
+      "rotation_help": "Chaque tuile révélée est tournée au hasard : les mêmes tuiles ne donnent plus les mêmes paysages."
+    }
   },
   "panel": {
     "level": "Niveau {level}",

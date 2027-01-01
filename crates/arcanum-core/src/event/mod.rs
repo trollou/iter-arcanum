@@ -231,6 +231,11 @@ pub enum Event {
         tile: TileId,
         position: TilePosition,
     },
+    /// Spec #442 : la tuile qui vient d'être révélée, tournée au hasard.
+    TileRotated {
+        position: TilePosition,
+        rotation: u8,
+    },
     HeroFigurePlaced {
         player: PlayerId,
         hex: Hex,
@@ -1217,6 +1222,7 @@ impl Event {
             | Event::TilePlaced { .. }
             | Event::TileDeckFormed { .. }
             | Event::TileRevealed { .. }
+            | Event::TileRotated { .. }
             | Event::HeroFigurePlaced { .. }
             | Event::HeroMoved { .. }
             | Event::Explored { .. }

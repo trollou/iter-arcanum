@@ -175,6 +175,11 @@ pub enum Command {
     SetMegapolisLevel(u8),
     /// Spec #438 : coche ou décoche les cités au hasard.
     ToggleRandomCities,
+    /// Spec #442 : la forme du plateau ; `None`, celle du scénario.
+    SetMapShape(Option<arcanum_core::MapShape>),
+    /// Spec #442 : ce qui s'ajoute aux tuiles : campagne, royaume sans cité, cités.
+    SetTileChanges([i8; 3]),
+    ToggleRandomRotation,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
     /// Spec #156 : « Suivant » d'une bulle, ou « Compris » sur la dernière.

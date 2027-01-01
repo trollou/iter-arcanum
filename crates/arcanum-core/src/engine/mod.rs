@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 
+use rand::RngExt;
 use rand::seq::{IndexedRandom, SliceRandom};
 
 use crate::combat::{
@@ -113,14 +114,15 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         },
     ];
     // Les premières tuiles viennent du dessus de la pioche (MKUE p. 14).
-    let revealed: Vec<(TileId, TilePosition)> = tile_order
+    let revealed: Vec<(TileId, TilePosition, u8)> = tile_order
         .into_iter()
         .zip(shape.first_positions())
+        .map(|(tile, position)| (tile, position, tile_rotation(scenario, rngs)))
         .collect();
     events.extend(
         revealed
             .iter()
-            .map(|&(tile, position)| Event::TileRevealed { tile, position }),
+            .flat_map(|&(tile, position, rotation)| revealed_tile(tile, position, rotation)),
     );
     for &(player, hero) in &players {
         let mut deck_order = hero.starting_deck();
@@ -173,12 +175,13 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
     // Aucune défausse à la mise en place : ces jetons ne remélangent rien.
     let mut discards = BTreeMap::new();
     let mut monasteries = 0;
-    for (tile, position) in
-        std::iter::once((shape.starting_tile(), TilePosition::ORIGIN)).chain(revealed)
+    for (tile, position, rotation) in
+        std::iter::once((shape.starting_tile(), TilePosition::ORIGIN, 0)).chain(revealed)
     {
         events.extend(rampaging_tokens(
             tile,
             position,
+            rotation,
             None,
             &mut piles,
             &mut discards,
@@ -187,13 +190,20 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
         events.extend(defenders(
             tile,
             position,
+            rotation,
             None,
             &mut piles,
             &mut discards,
             rngs,
         ));
-        events.extend(placed_ruins(tile, position, &mut ruin_pile, TimeOfDay::Day));
-        monasteries += tile_monasteries(tile, position).len();
+        events.extend(placed_ruins(
+            tile,
+            position,
+            rotation,
+            &mut ruin_pile,
+            TimeOfDay::Day,
+        ));
+        monasteries += tile_monasteries(tile, position, rotation).len();
     }
     events.extend(setup_offers(scenario, players.len(), monasteries, rngs));
     // Spec 051 : la pile de compétences du héros (MKUE p. 3), avec son propre générateur ; en solo,
@@ -263,13 +273,31 @@ fn dummy_setup(config: &GameConfig, rngs: &mut GameRngs) -> Option<Event> {
     })
 }
 
+/// Spec #442 : l'orientation tirée pour une tuile révélée, droite sans l'option.
+fn tile_rotation(scenario: Scenario, rngs: &mut GameRngs) -> u8 {
+    if scenario.random_rotation() {
+        rngs.rng(RngUsage::TileRotation).random_range(0..6)
+    } else {
+        0
+    }
+}
+
+/// Spec #442 : la tuile révélée, puis tournée.
+fn revealed_tile(tile: TileId, position: TilePosition, rotation: u8) -> Vec<Event> {
+    let mut events = vec![Event::TileRevealed { tile, position }];
+    if rotation != 0 {
+        events.push(Event::TileRotated { position, rotation });
+    }
+    events
+}
+
 /// Les cases des sites de cette tuile posée à cet emplacement, et leur site, case centrale
 /// d'abord puis les côtés dans l'ordre de `Direction::ALL`.
-fn tile_sites(tile_id: TileId, position: TilePosition) -> Vec<(Hex, Site)> {
+fn tile_sites(tile_id: TileId, position: TilePosition, rotation: u8) -> Vec<(Hex, Site)> {
     let Some(definition) = tile(tile_id) else {
         return Vec::new();
     };
-    let spaces = std::iter::once(definition.center).chain(definition.sides);
+    let spaces = definition.spaces(rotation);
     position
         .hexes()
         .into_iter()
@@ -282,8 +310,8 @@ fn tile_sites(tile_id: TileId, position: TilePosition) -> Vec<(Hex, Site)> {
 }
 
 /// Les cases des monastères de cette tuile posée à cet emplacement (spec 041).
-fn tile_monasteries(tile_id: TileId, position: TilePosition) -> Vec<Hex> {
-    tile_sites(tile_id, position)
+fn tile_monasteries(tile_id: TileId, position: TilePosition, rotation: u8) -> Vec<Hex> {
+    tile_sites(tile_id, position, rotation)
         .into_iter()
         .filter(|&(_, site)| site == Site::Monastery)
         .map(|(hex, _)| hex)
@@ -311,13 +339,14 @@ fn defender_color(site: Site) -> Option<EnemyColor> {
 fn defenders(
     tile_id: TileId,
     position: TilePosition,
+    rotation: u8,
     city: Option<NextCity>,
     piles: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     discards: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     rngs: &mut GameRngs,
 ) -> Vec<Event> {
     let mut events = Vec::new();
-    let sites = tile_sites(tile_id, position);
+    let sites = tile_sites(tile_id, position, rotation);
     let mut place = |events: &mut Vec<Event>, color: EnemyColor, hex: Hex| {
         let (drawn, token) = draw_enemy_token(color, piles, discards, rngs);
         events.extend(drawn);
@@ -358,11 +387,12 @@ fn defenders(
 fn placed_ruins(
     tile_id: TileId,
     position: TilePosition,
+    rotation: u8,
     pile: &mut Vec<RuinToken>,
     time: TimeOfDay,
 ) -> Vec<Event> {
     let mut events = Vec::new();
-    for (hex, site) in tile_sites(tile_id, position) {
+    for (hex, site) in tile_sites(tile_id, position, rotation) {
         if site != Site::Ruins || pile.is_empty() {
             continue;
         }
@@ -378,7 +408,7 @@ fn placed_ruins(
 /// Les cases des monastères du plateau de jeu, dans l'ordre des emplacements (spec 041).
 pub(crate) fn board_monasteries(map: &crate::Map) -> Vec<Hex> {
     map.tiles()
-        .flat_map(|(position, tile)| tile_monasteries(tile, position))
+        .flat_map(|(position, tile)| tile_monasteries(tile, position, map.rotation(position)))
         .collect()
 }
 
@@ -484,6 +514,7 @@ fn is_village_unit(card: CommonCard) -> bool {
 fn rampaging_tokens(
     tile_id: TileId,
     position: TilePosition,
+    rotation: u8,
     covered: Option<Hex>,
     piles: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     discards: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
@@ -492,7 +523,7 @@ fn rampaging_tokens(
     let Some(definition) = tile(tile_id) else {
         return Vec::new();
     };
-    let spaces = std::iter::once(definition.center).chain(definition.sides);
+    let spaces = definition.spaces(rotation);
     let mut events = Vec::new();
     for (hex, space) in position.hexes().into_iter().zip(spaces) {
         let Some(Feature::Rampaging(rampaging)) = space.feature else {
@@ -686,9 +717,10 @@ fn next_city(
     state: &GameState,
     tile_id: TileId,
     position: TilePosition,
+    rotation: u8,
     rngs: &mut GameRngs,
 ) -> Option<NextCity> {
-    let (hex, printed) = tile_sites(tile_id, position)
+    let (hex, printed) = tile_sites(tile_id, position, rotation)
         .into_iter()
         .find_map(|(hex, site)| match site {
             Site::City(color) => Some((hex, color)),
@@ -762,7 +794,7 @@ fn assault_targets(state: &GameState, player: PlayerId) -> Vec<Hex> {
     let printed = state
         .map
         .tiles()
-        .flat_map(|(position, tile)| tile_sites(tile, position))
+        .flat_map(|(position, tile)| tile_sites(tile, position, state.map.rotation(position)))
         .map(|(hex, _)| hex);
     let right_halves = state
         .cities

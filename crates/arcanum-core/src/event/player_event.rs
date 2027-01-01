@@ -174,6 +174,10 @@ pub enum PlayerEvent {
         tile: TileId,
         position: TilePosition,
     },
+    TileRotated {
+        position: TilePosition,
+        rotation: u8,
+    },
     HeroFigurePlaced {
         player: PlayerId,
         hex: Hex,

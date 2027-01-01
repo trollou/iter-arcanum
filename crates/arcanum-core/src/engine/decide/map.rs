@@ -130,20 +130,18 @@ fn decide_explore(
             .choose(rngs.rng(RngUsage::Tiles))
             .ok_or(ActionError::NotLegal)?,
     };
-    let mut events = vec![
-        Event::Explored {
-            player,
-            position: *position,
-            cost: EXPLORE_COST,
-        },
-        Event::TileRevealed {
-            tile,
-            position: *position,
-        },
-    ];
+    let mut events = vec![Event::Explored {
+        player,
+        position: *position,
+        cost: EXPLORE_COST,
+    }];
+    let rotation = state
+        .scenario
+        .map_or(0, |scenario| tile_rotation(scenario, rngs));
+    events.extend(revealed_tile(tile, *position, rotation));
     // Spec 062 : la cité de la tuile, au niveau du scénario ; spec #502 : une Mégapole recouvre la
     // case de sa moitié droite.
-    let city = next_city(state, tile, *position, rngs);
+    let city = next_city(state, tile, *position, rotation, rngs);
     let covered = city.and_then(|city| city.right).map(|right| right.hex);
     // MKUE p. 7, 5.f : les ennemis errants de la tuile (spec 030).
     let mut piles = state.enemy_piles.clone();
@@ -151,6 +149,7 @@ fn decide_explore(
     events.extend(rampaging_tokens(
         tile,
         *position,
+        rotation,
         covered,
         &mut piles,
         &mut discards,
@@ -159,7 +158,15 @@ fn decide_explore(
     // Spec 043 : puis les défenseurs face cachée des sites fortifiés, retournés aussitôt
     // de jour s'ils touchent la figurine (Q4).
     // Spec 062 : puis ceux de la cité.
-    let placed = defenders(tile, *position, city, &mut piles, &mut discards, rngs);
+    let placed = defenders(
+        tile,
+        *position,
+        rotation,
+        city,
+        &mut piles,
+        &mut discards,
+        rngs,
+    );
     let revealed = state
         .figure(player)
         .map(|figure| reveals_next_to(state, reveal_time(state, player), figure, &placed))
@@ -171,13 +178,14 @@ fn decide_explore(
     events.extend(placed_ruins(
         tile,
         *position,
+        rotation,
         &mut ruin_pile,
         reveal_time(state, player),
     ));
     // Spec 041 : une action avancée par monastère de la tuile (MKUE p. 7, 5.f).
     events.extend(monastery_cards(
         state.common_deck(CommonDeck::AdvancedActions),
-        tile_monasteries(tile, *position).len(),
+        tile_monasteries(tile, *position, rotation).len(),
     ));
     // MKUE p. 18, *First Reconnaissance* : gloire par tuile révélée, puis le dernier tour
     // annoncé par la première cité (spec 063).

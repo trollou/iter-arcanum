@@ -1368,6 +1368,9 @@ impl GameSession {
             | Command::ToggleMegapolis
             | Command::SetMegapolisLevel(_)
             | Command::ToggleRandomCities
+            | Command::SetMapShape(_)
+            | Command::SetTileChanges(_)
+            | Command::ToggleRandomRotation
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
             | Command::StartNewGame

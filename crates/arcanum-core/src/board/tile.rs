@@ -170,6 +170,21 @@ impl TileDefinition {
         self.sides[direction as usize]
     }
 
+    /// Spec #442 (MKUE p. 16, *Random Tiles Orientation*) : les sept cases de la tuile tournée de
+    /// `rotation` sixièmes de tour, dans l'ordre de `TilePosition::hexes`.
+    pub fn spaces(&self, rotation: u8) -> [SpaceContent; 7] {
+        let side = |index: usize| self.sides[(index + 6 - usize::from(rotation % 6)) % 6];
+        [
+            self.center,
+            side(0),
+            side(1),
+            side(2),
+            side(3),
+            side(4),
+            side(5),
+        ]
+    }
+
     /// Vrai si la case centrale porte une cité (MKUE p. 3).
     pub fn has_city(&self) -> bool {
         matches!(self.center.feature, Some(Feature::Site(Site::City(_))))

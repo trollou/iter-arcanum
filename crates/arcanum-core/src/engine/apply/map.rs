@@ -56,6 +56,7 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
                 state.tile_deck.remove(*tile);
             }
         }
+        Event::TileRotated { position, rotation } => state.map.rotate(*position, *rotation),
         Event::HeroFigurePlaced { player, hex } => {
             if let Some(p) = state.player_mut(*player) {
                 p.figure = Some(*hex);

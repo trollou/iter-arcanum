@@ -114,10 +114,12 @@ impl IterArcanumApp {
                                 NewGameSheet::Hero(sheet) => self.hero_sheet(ui, sheet),
                                 NewGameSheet::Options(sheet) => {
                                     options_help(ui, sheet);
-                                    ui.add_space(24.0);
-                                    ui.add_enabled_ui(enabled, |ui| {
-                                        self.seed_field(ui, screen, &mut clicked)
-                                    });
+                                    if screen.step == NewGameStep::Options {
+                                        ui.add_space(24.0);
+                                        ui.add_enabled_ui(enabled, |ui| {
+                                            self.seed_field(ui, screen, &mut clicked)
+                                        });
+                                    }
                                 }
                             });
                     });
@@ -172,7 +174,7 @@ impl IterArcanumApp {
                 return;
             }
             // Spec 061 : la case du fantôme et la liste de son héros.
-            NewGameStep::Options => {
+            NewGameStep::Board | NewGameStep::Options => {
                 if let NewGameSheet::Options(sheet) = &screen.sheet {
                     options_list(ui, sheet, clicked);
                 }
@@ -618,6 +620,9 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     for option in several_options(sheet) {
         checked_option_box(ui, option, clicked);
     }
+    if let Some(board) = &sheet.board {
+        board_option(ui, board, clicked);
+    }
     if let Some(dummy) = &sheet.dummy {
         dummy_option(ui, dummy, clicked);
     }
@@ -630,6 +635,89 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     }
     if let Some(megapolis) = &sheet.megapolis {
         megapolis_option(ui, megapolis, clicked);
+    }
+}
+
+/// Spec #442 : la forme, les compteurs de tuiles et l'orientation au hasard.
+fn board_option(ui: &mut egui::Ui, board: &crate::BoardOption, clicked: &mut Option<Command>) {
+    ui.label(RichText::new(&board.shape_label).size(14.0).color(CAPTION));
+    egui::ComboBox::from_id_salt("map_shape")
+        .selected_text(&board.shape_name)
+        .width(LIST_WIDTH - 32.0)
+        .show_ui(ui, |ui| {
+            for (name, selected, command) in &board.shapes {
+                if ui.selectable_label(*selected, name).clicked() {
+                    *clicked = Some(*command);
+                }
+            }
+        });
+    ui.add_space(12.0);
+    ui.label(RichText::new(&board.tiles_label).size(14.0).color(CAPTION));
+    for counter in &board.tiles {
+        ui.add_space(4.0);
+        stepper_row(ui, |ui| {
+            ui.allocate_ui_with_layout(
+                vec2(90.0, STEP_BUTTON),
+                egui::Layout::left_to_right(egui::Align::Center),
+                |ui| {
+                    ui.set_min_width(90.0);
+                    ui.label(
+                        RichText::new(&counter.label)
+                            .size(18.0)
+                            .strong()
+                            .color(STRONG),
+                    );
+                },
+            );
+            stepper(ui, &counter.value, &counter.lower, &counter.raise, clicked);
+            if let Some(planned) = &counter.planned {
+                ui.label(RichText::new(planned).size(15.0).color(MUTED));
+            }
+        });
+    }
+    checked_option_box(ui, &board.rotation, clicked);
+}
+
+/// Spec #442 : le schéma de la forme, la côte en bas : départ, tuiles de la mise en place,
+/// emplacements libres.
+fn shape_preview(ui: &mut egui::Ui, shape: arcanum_core::MapShape) {
+    use arcanum_core::TilePosition;
+    let (rect, _) = ui.allocate_exact_size(vec2(190.0, 150.0), Sense::hover());
+    let first = shape.first_positions();
+    let spots: Vec<(TilePosition, egui::Pos2)> = (-1..=5)
+        .flat_map(|i| (-3..=5).map(move |j| (i, j)))
+        .filter(|(i, j)| (0..=3).contains(&(i + j)) || (*i, *j) == (1, -1))
+        .map(|(i, j)| TilePosition::from_lattice(i, j))
+        .filter(|position| shape.allows(*position))
+        .map(|position| {
+            let center = position.center();
+            let (q, r) = (center.q as f32, center.r as f32);
+            (position, pos2(3f32.sqrt() * (q + r / 2.0), 1.5 * r))
+        })
+        .collect();
+    let bounds = egui::Rect::from_points(&spots.iter().map(|(_, p)| *p).collect::<Vec<_>>());
+    let scale =
+        ((rect.width() - 50.0) / bounds.width()).min((rect.height() - 50.0) / bounds.height());
+    for (position, point) in spots {
+        let center = rect.center() + (point - bounds.center()) * scale;
+        let fill = if position == TilePosition::ORIGIN {
+            GOLD
+        } else if first.contains(&position) {
+            Color32::from_rgb(0x6F, 0x8F, 0x5A)
+        } else {
+            BOX_STROKE
+        };
+        let radius = 2.45 * scale;
+        let points = (0..6)
+            .map(|k| {
+                center + Vec2::angled(std::f32::consts::TAU * (k as f32 / 6.0 + 0.03)) * radius
+            })
+            .collect();
+        ui.painter().add(egui::Shape::convex_polygon(
+            points,
+            fill,
+            Stroke::new(1.0, INACTIVE),
+        ));
     }
 }
 
@@ -820,8 +908,34 @@ fn option_checkbox(ui: &mut egui::Ui, option: &CheckedOption, clicked: &mut Opti
 
 /// L'étape Options à droite : l'aide de chaque option, dans l'ordre de la liste.
 fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
+    if let Some(board) = &sheet.board {
+        ui.horizontal_top(|ui| {
+            shape_preview(ui, board.shape);
+            ui.add_space(20.0);
+            ui.vertical(|ui| {
+                ui.label(
+                    RichText::new(&board.shape_name)
+                        .size(24.0)
+                        .strong()
+                        .color(TITLE),
+                );
+                ui.add_space(6.0);
+                ui.add(
+                    egui::Label::new(RichText::new(&board.shape_help).size(16.0).color(BODY))
+                        .wrap(),
+                );
+            });
+        });
+        ui.add_space(16.0);
+    }
     let helps = several_options(sheet)
         .map(|option| (&option.label, &option.help))
+        .chain(sheet.board.iter().flat_map(|board| {
+            [
+                (&board.tiles_label, &board.tiles_help),
+                (&board.rotation.label, &board.rotation.help),
+            ]
+        }))
         .chain(sheet.dummy.iter().map(|dummy| (&dummy.label, &dummy.help)))
         .chain(
             sheet

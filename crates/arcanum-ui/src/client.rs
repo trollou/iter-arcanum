@@ -765,6 +765,9 @@ impl ClientSession {
             Command::ToggleInteractions => form.interactions = !form.interactions,
             Command::SetCityLevelChange(change) => form.city_level_change = change,
             Command::ToggleRandomCities => form.random_cities = !form.random_cities,
+            Command::SetMapShape(shape) => form.shape = shape,
+            Command::SetTileChanges(changes) => form.tile_changes = changes,
+            Command::ToggleRandomRotation => form.random_rotation = !form.random_rotation,
             Command::ToggleMegapolis => form.megapolis = !form.megapolis,
             Command::SetMegapolisLevel(level) => form.megapolis_level = Some(level),
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
@@ -805,7 +808,7 @@ impl ClientSession {
                     choose_hero(form, hero);
                 }
             }
-            NewGameStep::Players | NewGameStep::Options => {}
+            NewGameStep::Players | NewGameStep::Board | NewGameStep::Options => {}
         }
     }
 
@@ -1016,7 +1019,8 @@ fn previous(step: NewGameStep) -> NewGameStep {
     match step {
         NewGameStep::Scenario | NewGameStep::Players => NewGameStep::Scenario,
         NewGameStep::Hero => NewGameStep::Players,
-        NewGameStep::Options => NewGameStep::Hero,
+        NewGameStep::Board => NewGameStep::Hero,
+        NewGameStep::Options => NewGameStep::Board,
     }
 }
 
@@ -1024,6 +1028,7 @@ fn next(step: NewGameStep) -> NewGameStep {
     match step {
         NewGameStep::Scenario => NewGameStep::Players,
         NewGameStep::Players => NewGameStep::Hero,
-        NewGameStep::Hero | NewGameStep::Options => NewGameStep::Options,
+        NewGameStep::Hero => NewGameStep::Board,
+        NewGameStep::Board | NewGameStep::Options => NewGameStep::Options,
     }
 }

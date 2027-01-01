@@ -440,6 +440,15 @@ pub struct Scenario {
     /// partie) ; absent d'une sauvegarde d'avant, aucune.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     megapolis: Option<u8>,
+    /// Spec #442 : la forme choisie à la place de celle du scénario.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    chosen_shape: Option<MapShape>,
+    /// Spec #442 : ce qui s'ajoute aux tuiles du scénario : campagne, royaume sans cité, cités.
+    #[serde(default)]
+    tile_changes: [i8; 3],
+    /// Spec #442 : chaque tuile révélée est tournée au hasard.
+    #[serde(default)]
+    random_rotation: bool,
 }
 
 fn yes() -> bool {
@@ -521,6 +530,9 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            chosen_shape: None,
+            tile_changes: [0; 3],
+            random_rotation: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -563,6 +575,9 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            chosen_shape: None,
+            tile_changes: [0; 3],
+            random_rotation: false,
         }
     }
 
@@ -635,6 +650,9 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            chosen_shape: None,
+            tile_changes: [0; 3],
+            random_rotation: false,
         }
     }
 
@@ -829,12 +847,66 @@ impl Scenario {
         self.rounds
     }
 
+    /// La forme du plateau : celle choisie (spec #442), sinon celle du scénario.
     pub fn shape(&self) -> MapShape {
-        self.shape
+        self.chosen_shape.unwrap_or(self.shape)
     }
 
+    /// La composition de la pioche, réglages de la spec #442 compris, chaque nombre ramené à ses
+    /// bornes (`tile_bounds`).
     pub fn tile_deck(&self) -> TileDeckRecipe {
-        self.tile_deck
+        let [countryside, core, cities] = self.tile_bounds();
+        let set = |base: u8, change: i8, bounds: RangeInclusive<u8>| {
+            if change == 0 {
+                base
+            } else {
+                base.saturating_add_signed(change)
+                    .clamp(*bounds.start(), *bounds.end())
+            }
+        };
+        TileDeckRecipe {
+            countryside: set(
+                self.tile_deck.countryside,
+                self.tile_changes[0],
+                countryside,
+            ),
+            core_non_city: set(self.tile_deck.core_non_city, self.tile_changes[1], core),
+            core_city: set(self.tile_deck.core_city, self.tile_changes[2], cities),
+            ..self.tile_deck
+        }
+    }
+
+    /// Spec #442 : les bornes de chaque sorte de tuile : campagne, royaume sans cité, cités.
+    pub fn tile_bounds(&self) -> [RangeInclusive<u8>; 3] {
+        [3..=11, 0..=4, 1..=4]
+    }
+
+    /// Spec #442 (MKUE p. 16) : le même scénario sur cette forme de plateau.
+    pub fn with_shape(self, shape: MapShape) -> Scenario {
+        Scenario {
+            chosen_shape: Some(shape),
+            ..self
+        }
+    }
+
+    /// Spec #442 (MKUE p. 16) : le même scénario avec ces tuiles en plus ou en moins.
+    pub fn with_tile_changes(self, tile_changes: [i8; 3]) -> Scenario {
+        Scenario {
+            tile_changes,
+            ..self
+        }
+    }
+
+    /// Spec #442 (MKUE p. 16, *Random Tiles Orientation*).
+    pub fn with_random_rotation(self) -> Scenario {
+        Scenario {
+            random_rotation: true,
+            ..self
+        }
+    }
+
+    pub fn random_rotation(&self) -> bool {
+        self.random_rotation
     }
 
     pub fn fame_per_tile(&self) -> u8 {
@@ -1034,7 +1106,7 @@ impl Scenario {
     pub fn city_levels(&self) -> Vec<u8> {
         match self.cities() {
             CityRule::Closed => Vec::new(),
-            CityRule::Levels(levels) => (0..usize::from(self.tile_deck.core_city))
+            CityRule::Levels(levels) => (0..usize::from(self.tile_deck().core_city))
                 .filter(|&index| !self.is_megapolis(index))
                 .map(|index| levels.level(index))
                 .collect(),
@@ -1044,7 +1116,7 @@ impl Scenario {
     /// Spec #502 : la `index`-ième cité révélée (0 pour la première) est la Mégapole, toujours la
     /// dernière (MKUE p. 18).
     pub(crate) fn is_megapolis(&self, index: usize) -> bool {
-        self.megapolis.is_some() && index + 1 == usize::from(self.tile_deck.core_city)
+        self.megapolis.is_some() && index + 1 == usize::from(self.tile_deck().core_city)
     }
 
     /// Spec #438 (MKUE p. 16, *Random Cities*) : le même scénario, la couleur de chaque cité tirée à
@@ -1076,7 +1148,7 @@ impl Scenario {
     /// Mégapole : cités ouvertes, trois au plus.
     pub fn allows_megapolis(&self) -> bool {
         self.cities != CityRule::Closed
-            && (1..=MAX_CITIES_WITH_MEGAPOLIS).contains(&self.tile_deck.core_city)
+            && (1..=MAX_CITIES_WITH_MEGAPOLIS).contains(&self.tile_deck().core_city)
     }
 
     /// Spec #502 (L1) : la Mégapole, s'il y en a une, est permise et d'un niveau possible.
@@ -1116,7 +1188,7 @@ impl Scenario {
     /// Ordre de la pioche de tuiles : tuiles royaume mélangées sous les tuiles de campagne
     /// (MKUE p. 3). L'ordre d'usage du générateur fait partie du contrat de la spec 012.
     pub(crate) fn form_tile_deck(&self, rng: &mut GameRng) -> Vec<TileId> {
-        let recipe = self.tile_deck;
+        let recipe = self.tile_deck();
         let mut countryside = countryside_tiles();
         if recipe.countryside_order == CountrysideOrder::Random {
             countryside.shuffle(rng);
