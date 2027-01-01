@@ -545,6 +545,7 @@ fn final_score_counts_achievements_without_titles() {
             // Spec 064 : pas de partie « conquête » hors de Conquête en solitaire.
             conquest: None,
             cities: None,
+            mines: None,
         }
     );
     let points: Vec<i64> = Achievement::ALL

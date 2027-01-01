@@ -33,7 +33,7 @@ impl Phase {
             return Phase::Normal;
         };
         let alone = view.opponents.is_empty() || scenario.team();
-        if scenario.cities() == CityRule::Closed {
+        if matches!(scenario.cities(), CityRule::Closed | CityRule::Friendly) {
             Phase::Normal
         } else if !alone {
             Phase::Duel

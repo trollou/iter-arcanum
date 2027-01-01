@@ -118,7 +118,12 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
         // Spec 062 : la cité entre en jeu, sans Bouclier ; spec #438 : la case prend sa couleur.
         Event::CityPlaced { hex, color, level } => {
             if let Entry::Vacant(free) = state.cities.entry(*hex) {
-                free.insert(crate::CityState::new(*color, *level));
+                let mut city = crate::CityState::new(*color, *level);
+                if *level == 0 {
+                    city.friendly = true;
+                    city.shields = state.turn_order.clone();
+                }
+                free.insert(city);
                 state.map.set_city(*hex, *color);
             }
         }

@@ -152,6 +152,9 @@ pub struct PlayerView {
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
     pub shields: BTreeMap<Hex, PlayerId>,
     pub burned_monasteries: Vec<Hex>,
+    /// Maquette #440.
+    pub unexplored_mines: Vec<Hex>,
+    pub occupied_mines: Vec<Hex>,
     pub burning: Option<Hex>,
     pub artifact_rewards: u8,
     pub drawn_artifacts: Vec<CardId>,
@@ -726,6 +729,16 @@ fn base_view(
         recruitable_units: crate::engine::recruitable_units(state, player),
         shields: state.shields().clone(),
         burned_monasteries: state.burned_monasteries(),
+        unexplored_mines: state.unexplored_mines(),
+        occupied_mines: if state.scenario().is_some_and(|s| s.occupied_mines()) {
+            state
+                .mines()
+                .into_iter()
+                .filter(|&hex| state.is_occupied_mine(hex))
+                .collect()
+        } else {
+            Vec::new()
+        },
         burning: state.burning(player),
         artifact_rewards: state.artifact_rewards(player),
         drawn_artifacts: state.drawn_artifacts(player).to_vec(),

@@ -25,6 +25,8 @@ pub enum ScenarioId {
     FullCooperation,
     /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
     BlitzCooperation,
+    /// Maquette #440 : *Mines Liberation* (MKUE p. 20).
+    MinesLiberation,
 }
 
 impl ScenarioId {
@@ -52,6 +54,7 @@ impl ScenarioId {
             ScenarioId::FullConquest => "scenario.full_conquest.name",
             ScenarioId::FullCooperation => "scenario.full_cooperation.name",
             ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
+            ScenarioId::MinesLiberation => "scenario.mines_liberation.name",
         }
     }
 }
@@ -145,6 +148,8 @@ pub enum ScenarioEnd {
     /// En plus, un dernier tour après la conquête de toutes les cités du scénario (MKUE p. 19,
     /// *Solo Conquest* ; spec 064).
     AllCitiesConquered,
+    /// Maquette #440 : toutes les tuiles révélées et toutes les mines libérées.
+    AllMinesLiberated,
 }
 
 /// Décompte final du scénario (spec 063), point d'extension.
@@ -168,6 +173,8 @@ pub enum FinalScoring {
     /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
     /// temps (MKUE p. 20, *Scoring* ; spec #198).
     Cooperative,
+    /// Maquette #440 : Hauts Faits avec titres et points des mines (MKUE p. 20).
+    Mines,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -371,6 +378,8 @@ pub enum CityRule {
     #[default]
     Closed,
     Levels(CityLevels),
+    /// Maquette #440 : amie, un Bouclier de chaque joueur, sans Seigneur (MKUE p. 20).
+    Friendly,
 }
 
 /// Un scénario cohérent : il n'existe que par [`Scenario::new`], qui le valide.
@@ -700,7 +709,31 @@ impl Scenario {
             ScenarioId::FullConquest => Scenario::full_conquest(),
             ScenarioId::FullCooperation => Scenario::full_cooperation(),
             ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
+            ScenarioId::MinesLiberation => Scenario::mines_liberation(),
         }
+    }
+
+    /// Maquette #440 : *Mines Liberation* (MKUE p. 20), à 2 joueurs.
+    pub fn mines_liberation() -> Scenario {
+        Scenario {
+            id: ScenarioId::MinesLiberation,
+            tile_deck: TileDeckRecipe {
+                countryside: 8,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 1,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Friendly,
+            end: ScenarioEnd::AllMinesLiberated,
+            scoring: FinalScoring::Mines,
+            ..Scenario::full_conquest()
+        }
+    }
+
+    /// Maquette #440 : les mines sont occupées.
+    pub fn occupied_mines(&self) -> bool {
+        self.scoring == FinalScoring::Mines
     }
 
     /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
@@ -869,7 +902,9 @@ impl Scenario {
     pub fn players(&self) -> PlayerCount {
         match self.id {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::MinesLiberation => {
+                PlayerCount::Several
+            }
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }
@@ -957,6 +992,20 @@ impl Scenario {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
+            ScenarioId::MinesLiberation => Scenario {
+                shape: if players >= 4 {
+                    MapShape::Open(Columns::Four)
+                } else {
+                    MapShape::StandardWedge
+                },
+                tile_deck: TileDeckRecipe {
+                    countryside: countryside(8, 9, 11),
+                    core_city: 1,
+                    core_non_city: countryside(1, 2, 3),
+                    ..self.tile_deck
+                },
+                ..self
+            },
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {
@@ -996,6 +1045,7 @@ impl Scenario {
     pub fn cities(&self) -> CityRule {
         match self.cities {
             CityRule::Closed => CityRule::Closed,
+            CityRule::Friendly => CityRule::Friendly,
             CityRule::Levels(levels) => CityRule::Levels(levels.adjusted(self.city_level_change)),
         }
     }
@@ -1033,7 +1083,7 @@ impl Scenario {
     /// la Mégapole, la dernière, dont `megapolis` donne le niveau.
     pub fn city_levels(&self) -> Vec<u8> {
         match self.cities() {
-            CityRule::Closed => Vec::new(),
+            CityRule::Closed | CityRule::Friendly => Vec::new(),
             CityRule::Levels(levels) => (0..usize::from(self.tile_deck.core_city))
                 .filter(|&index| !self.is_megapolis(index))
                 .map(|index| levels.level(index))
@@ -1075,7 +1125,7 @@ impl Scenario {
     /// Spec #502 (MKUE p. 18, *Megapolis*) : ce scénario, à la taille de la partie, permet une
     /// Mégapole : cités ouvertes, trois au plus.
     pub fn allows_megapolis(&self) -> bool {
-        self.cities != CityRule::Closed
+        matches!(self.cities, CityRule::Levels(_))
             && (1..=MAX_CITIES_WITH_MEGAPOLIS).contains(&self.tile_deck.core_city)
     }
 
@@ -1121,13 +1171,23 @@ impl Scenario {
         if recipe.countryside_order == CountrysideOrder::Random {
             countryside.shuffle(rng);
         }
+        // Maquette #440 : seules des tuiles sans mine sont retirées ; la cité est la rouge.
+        if self.occupied_mines() {
+            countryside.sort_by_key(|&id| !has_mine(id));
+        }
         countryside.truncate(usize::from(recipe.countryside));
 
         let mut city = core_tiles(true);
         city.shuffle(rng);
+        if self.occupied_mines() {
+            city.sort_by_key(|&id| !has_mine(id));
+        }
         city.truncate(usize::from(recipe.core_city));
         let mut non_city = core_tiles(false);
         non_city.shuffle(rng);
+        if self.occupied_mines() {
+            non_city.sort_by_key(|&id| !has_mine(id));
+        }
         non_city.truncate(usize::from(recipe.core_non_city));
 
         let mut core = city;
@@ -1161,4 +1221,18 @@ fn core_tiles(city: bool) -> Vec<TileId> {
         .collect();
     tiles.sort();
     tiles
+}
+
+/// Maquette #440 : la tuile porte une mine.
+fn has_mine(id: TileId) -> bool {
+    crate::board::tile(id).is_some_and(|definition| {
+        std::iter::once(definition.center)
+            .chain(definition.sides)
+            .any(|space| {
+                matches!(
+                    space.feature,
+                    Some(crate::Feature::Site(crate::Site::Mine(_)))
+                )
+            })
+    })
 }

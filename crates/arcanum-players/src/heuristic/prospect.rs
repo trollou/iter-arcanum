@@ -142,7 +142,13 @@ pub(super) fn spoils_won(view: &PlayerView, params: &AiParams) -> f64 {
     let spoils = spoils(view, params, combat, combat_site(view, combat));
     let defeated = combat.enemies.iter().filter(|enemy| enemy.defeated).count();
     let all = defeated > 0 && defeated == combat.enemies.len();
-    spoils.each * defeated as f64 + if all { spoils.all } else { 0.0 }
+    let mine = matches!(combat_site(view, combat), Some(Site::Mine(_)));
+    let part = if mine && defeated > 0 {
+        spoils.all * super::fight::partial_share()
+    } else {
+        0.0
+    };
+    spoils.each * defeated as f64 + if all { spoils.all } else { part }
 }
 
 /// Le site du combat ; un assaut peut aussi provoquer des ennemis errants.
@@ -164,10 +170,18 @@ fn spoils(view: &PlayerView, params: &AiParams, combat: &Combat, site: Option<Si
         },
         site => Spoils {
             each: 0.0,
-            all: site
-                .and_then(|site| params.goals.site_rewards.get(&site))
-                .copied()
-                .unwrap_or(0.0),
+            all: site.map_or(0.0, |site| {
+                combat
+                    .enemies
+                    .iter()
+                    .find(|enemy| {
+                        view.map.space(enemy.hex).and_then(|s| s.feature)
+                            == Some(Feature::Site(site))
+                    })
+                    .map_or(0.0, |enemy| {
+                        super::goals::site_reward(view, params, enemy.hex, site)
+                    })
+            }),
         },
     }
 }

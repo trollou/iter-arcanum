@@ -69,7 +69,7 @@ pub(super) fn goals(
 /// Spec #358 : le facteur de l'exploration, but et tuile révélée, tant qu'une cité connue reste à
 /// prendre ; 1 sinon, même si d'autres sont encore cachées (L4).
 pub(super) fn besieging(view: &PlayerView, params: &AiParams) -> f64 {
-    let standing = view.cities.values().any(|city| city.leader.is_none());
+    let standing = view.cities.values().any(|city| !city.is_conquered());
     if standing {
         params.goals.besieging
     } else {
@@ -104,6 +104,31 @@ fn enemies(tokens: Option<&Vec<EnemyToken>>) -> Vec<Enemy> {
         .collect()
 }
 
+/// La récompense d'un site ; maquette #440 : celle d'une mine, ses points, sa Réputation, ses
+/// cristaux à venir.
+pub(super) fn site_reward(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> f64 {
+    if matches!(site, Site::Mine(_)) {
+        let core = matches!(
+            view.map.tile_at(TilePosition::containing(hex)),
+            Some(arcanum_core::TileId::Core(_))
+        );
+        let (points, reputation) = if core { (7.0, 2.0) } else { (4.0, 1.0) };
+        static EXTRA: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+        let extra = *EXTRA.get_or_init(|| {
+            std::env::var("MINES_EXTRA")
+                .ok()
+                .and_then(|text| text.parse().ok())
+                .unwrap_or(0.0)
+        });
+        let rounds = view.scenario.map_or(0, |s| u32::from(s.rounds()));
+        let crystals = 1.0 + f64::from(rounds.saturating_sub(view.round));
+        return params.note.score * (points + extra)
+            + params.note.reputation * reputation
+            + params.note.crystals * crystals;
+    }
+    params.goals.site_rewards.get(&site).copied().unwrap_or(0.0)
+}
+
 /// Le combat d'un site, jetons visibles et jetons cachés ; aucun si rien n'y attend le héros.
 fn site_fight(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> Option<Fight> {
     let known = enemies(view.enemy_tokens.get(&hex));
@@ -113,6 +138,9 @@ fn site_fight(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> Opt
             .get(&hex)
             .cloned()
             .unwrap_or_default(),
+        Site::Mine(_) if view.occupied_mines.contains(&hex) => {
+            vec![EnemyColor::Brown; usize::from(view.unexplored_mines.contains(&hex))]
+        }
         _ if site.is_adventure() && !view.shields.contains_key(&hex) => {
             adventure_draws(view, hex, site, known.len())
         }
@@ -122,7 +150,7 @@ fn site_fight(view: &PlayerView, params: &AiParams, hex: Hex, site: Site) -> Opt
         known,
         hidden,
         rules: FightRules::at(Some(site), view.time_of_day),
-        reward: params.goals.site_rewards.get(&site).copied().unwrap_or(0.0),
+        reward: site_reward(view, params, hex, site),
     })
 }
 
@@ -197,10 +225,11 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
             let share = known.len() as f64 / garrison(view, known.len()) as f64;
             params.goals.city_reward * share
         }
-        site => site
-            .and_then(|site| params.goals.site_rewards.get(&site))
-            .copied()
-            .unwrap_or(0.0),
+        Some(site) => hexes
+            .iter()
+            .find(|&&hex| view.map.space(hex).and_then(|s| s.feature) == Some(Feature::Site(site)))
+            .map_or(0.0, |&hex| site_reward(view, params, hex, site)),
+        None => 0.0,
     };
     let city = hexes.iter().find_map(|&hex| view.city_of(hex));
     let rules = match city {
@@ -388,7 +417,7 @@ fn cities(
     let standing = view
         .cities
         .iter()
-        .filter(|(_, city)| city.leader.is_none())
+        .filter(|(_, city)| !city.is_conquered())
         .map(|(&home, city)| (home, city, city.hexes(home).collect::<Vec<Hex>>()))
         .filter(|(_, _, halves)| !halves.iter().any(|half| without.contains(half)));
     standing

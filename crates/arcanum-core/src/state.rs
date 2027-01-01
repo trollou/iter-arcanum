@@ -47,6 +47,8 @@ pub struct GameState {
     /// Cases des jetons d'`enemy_tokens` encore face cachée : les défenseurs pas encore retournés
     /// (spec 043). Le moteur connaît le jeton, pas le joueur.
     pub(crate) face_down: BTreeSet<Hex>,
+    /// Maquette #440 : mines où un héros est déjà entré (le jeton marron n'est plus caché).
+    pub(crate) entered_mines: BTreeSet<Hex>,
     /// Pile des jetons de ruines, le dessus en premier : ordre caché (spec 045).
     pub(crate) ruin_pile: Vec<RuinToken>,
     /// Défausse des jetons de ruines des ruines conquises (Compendium, *Miscellaneous* S6).
@@ -186,6 +188,8 @@ pub(crate) struct PlayerState {
     pub(crate) adventure: Option<Hex>,
     /// Vrai si ce site est un donjon ou un tombeau : son combat se livre seul et de nuit (spec 044).
     pub(crate) night_adventure: bool,
+    /// Maquette #440 : Règles de Nuit, mais les unités combattent (mine).
+    pub(crate) units_underground: bool,
     /// Cristaux aléatoires à lancer à la fin du tour (antre, Sombre Terrier ; spec 044).
     pub(crate) crystal_rewards: u8,
     /// Dés de récompense or en attente du choix de la couleur du cristal (spec 044).
@@ -440,7 +444,7 @@ impl PlayerState {
     }
 
     pub(crate) fn units_sit_out(&self) -> bool {
-        self.burning.is_some() || self.night_adventure
+        self.burning.is_some() || (self.night_adventure && !self.units_underground)
     }
 }
 
@@ -1380,6 +1384,30 @@ impl GameState {
     /// Jetons Bouclier du plateau de jeu, par case ; publics (spec 041).
     pub fn shields(&self) -> &BTreeMap<Hex, PlayerId> {
         &self.shields
+    }
+
+    /// Maquette #440 : cette case porte une mine encore occupée (MKUE p. 20).
+    pub fn is_occupied_mine(&self, hex: Hex) -> bool {
+        self.scenario.is_some_and(|s| s.occupied_mines())
+            && crate::mine_color(&self.map, hex).is_some()
+            && !self.shields.contains_key(&hex)
+    }
+
+    /// Maquette #440 : les mines du plateau de jeu.
+    pub fn mines(&self) -> Vec<Hex> {
+        self.map
+            .tiles()
+            .flat_map(|(position, _)| position.hexes())
+            .filter(|&hex| crate::mine_color(&self.map, hex).is_some())
+            .collect()
+    }
+
+    /// Maquette #440 : les mines occupées dont le jeton marron est encore caché.
+    pub fn unexplored_mines(&self) -> Vec<Hex> {
+        self.mines()
+            .into_iter()
+            .filter(|&hex| self.is_occupied_mine(hex) && !self.entered_mines.contains(&hex))
+            .collect()
     }
 
     /// Les monastères incendiés : les cases de monastère qui portent un Bouclier (spec 041).

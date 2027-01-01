@@ -315,6 +315,7 @@ fn example_score() -> FinalScore {
             everyone_leader: None,
         }),
         cities: None,
+        mines: None,
     }
 }
 

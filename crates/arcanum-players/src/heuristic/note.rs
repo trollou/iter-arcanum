@@ -313,7 +313,7 @@ pub(crate) fn rampaging(view: &PlayerView) -> Vec<Hex> {
             !matches!(
                 view.map.space(hex).and_then(|space| space.feature),
                 Some(Feature::Site(site)) if site.is_fortified() || site.is_adventure()
-            )
+            ) && !view.occupied_mines.contains(&hex)
         })
         .collect()
 }

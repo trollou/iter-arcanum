@@ -62,6 +62,7 @@ fn determinize(state: &GameState, viewer: PlayerId, seed: u64) -> GameState {
         scenario,
         map,
         face_down,
+        entered_mines: _,
         cooperative_assault,
         known_common,
         // Public.
@@ -171,6 +172,7 @@ fn redraw_player(player: &mut PlayerState, own: bool, holds: Option<bool>, rng: 
         assault: _,
         adventure: _,
         night_adventure: _,
+        units_underground: _,
         crystal_rewards: _,
         crystal_choices: _,
         pouch_choices: _,

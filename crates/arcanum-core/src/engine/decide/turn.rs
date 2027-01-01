@@ -178,7 +178,10 @@ fn decide_end_turn(
     events.push(Event::TurnEnded { player });
     // MKUE p. 11, 4.b : bénéfice de la case, après le nettoyage (3) et avant la
     // pioche (7) ; rien si la couleur est déjà pleine.
-    if let Some(color) = p.figure.and_then(|hex| mine_color(&state.map, hex))
+    if let Some(color) = p
+        .figure
+        .filter(|&hex| !state.is_occupied_mine(hex))
+        .and_then(|hex| mine_color(&state.map, hex))
         && !inventory.is_full(color)
     {
         inventory.add(color);

@@ -213,6 +213,7 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         p.assault = None;
         p.adventure = None;
         p.night_adventure = false;
+        p.units_underground = false;
         p.reward_die = None;
         // Spec 043 : les récompenses sort deviennent des choix, sauf offre vide.
         p.spell_choices = if spells_offered { p.spell_rewards } else { 0 };

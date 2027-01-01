@@ -162,6 +162,7 @@ CityLevels:
 CityRule:
   - Closed
   - Levels: CityLevels
+  - Friendly
 Columns:
   - Three
   - Four
@@ -1024,6 +1025,7 @@ FinalScoring:
   - AchievementsWithTitles
   - CompetitiveConquest
   - Cooperative
+  - Mines
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -1035,6 +1037,7 @@ GameEndReason:
   - CityRevealed
   - LastRound
   - AllCitiesConquered
+  - AllMinesLiberated
 Hero:
   - Arythea
   - Goldyx
@@ -1162,6 +1165,7 @@ ScenarioEnd:
   - RoundLimit
   - CityRevealed
   - AllCitiesConquered
+  - AllMinesLiberated
 ScenarioId:
   - Sandbox
   - FirstReconnaissance
@@ -1170,6 +1174,7 @@ ScenarioId:
   - FullConquest
   - FullCooperation
   - BlitzCooperation
+  - MinesLiberation
 Seat:
   - Human
   - Ai: AiSeat

@@ -103,6 +103,7 @@ pub(in crate::engine) fn enterable_adventure_site(
             .ruins
             .get(&figure)
             .is_some_and(|placed| placed.face_up && !placed.token.is_altar()),
+        Some(Feature::Site(Site::Mine(_))) => state.is_occupied_mine(figure),
         _ => false,
     };
     (enterable && !turn_action_taken(p)).then_some(figure)
@@ -201,12 +202,13 @@ pub(in crate::engine) fn adventure_events(
             .map(|placed| placed.token.definition().enemies().to_vec())
             .unwrap_or_default(),
         Some(Feature::Site(Site::Ruins)) => Vec::new(),
+        Some(Feature::Site(Site::Mine(_))) if state.entered_mines.contains(&hex) => Vec::new(),
         _ => vec![EnemyColor::Brown],
     };
     let keeps = matches!(
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(
-            Site::MonsterDen | Site::SpawningGrounds | Site::Ruins
+            Site::MonsterDen | Site::SpawningGrounds | Site::Ruins | Site::Mine(_)
         ))
     );
     let staying: &[EnemyToken] = if keeps { staying } else { &[] };
@@ -270,6 +272,28 @@ pub(in crate::engine) fn adventure_outcome_events(
             player,
             color: roll_die(rngs.rng(RngUsage::RewardDice)),
         });
+    }
+    // Maquette #440 : la mine libérée.
+    if state.is_occupied_mine(hex) {
+        events.push(Event::ReputationChanged {
+            player,
+            change: if crate::game_end::core_mine(state, hex) {
+                2
+            } else {
+                1
+            },
+        });
+        let left = state
+            .mines()
+            .iter()
+            .filter(|&&mine| state.is_occupied_mine(mine))
+            .count();
+        if left == 1
+            && state.tile_deck.tiles().is_empty()
+            && state.last_turn == LastTurn::NotAnnounced
+        {
+            events.push(Event::LastTurnAnnounced { player });
+        }
     }
     events
 }

@@ -56,6 +56,9 @@ pub struct CityState {
     /// Spec #502 : la moitié droite d'une Mégapole.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub second: Option<CityHalf>,
+    /// Maquette #440 : amie, ouverte à tous, sans Seigneur.
+    #[serde(default)]
+    pub friendly: bool,
 }
 
 /// La cité de cette case, depuis l'une ou l'autre moitié d'une Mégapole (spec #502), et la case où elle
@@ -76,6 +79,7 @@ impl CityState {
             shields: Vec::new(),
             leader: None,
             second: None,
+            friendly: false,
         }
     }
 
@@ -96,7 +100,7 @@ impl CityState {
 
     /// Vrai une fois conquise.
     pub fn is_conquered(&self) -> bool {
-        self.leader.is_some()
+        self.leader.is_some() || self.friendly
     }
 
     /// Le Seigneur qu'auraient ces Boucliers : le joueur qui en a le plus, à égalité celui du

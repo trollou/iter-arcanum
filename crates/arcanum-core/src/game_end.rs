@@ -24,6 +24,8 @@ pub enum GameEndReason {
     /// Toutes les cités sont conquises et le dernier tour est joué (MKUE p. 19, *Solo Conquest* ;
     /// spec 064).
     AllCitiesConquered,
+    /// Maquette #440.
+    AllMinesLiberated,
 }
 
 /// La raison de la fin quand le dernier tour (ou la manche qui finit pendant lui) s'achève : la
@@ -31,6 +33,7 @@ pub enum GameEndReason {
 pub(crate) fn last_turn_reason(state: &GameState) -> GameEndReason {
     match state.scenario().map(|scenario| scenario.end()) {
         Some(ScenarioEnd::AllCitiesConquered) => GameEndReason::AllCitiesConquered,
+        Some(ScenarioEnd::AllMinesLiberated) => GameEndReason::AllMinesLiberated,
         _ => GameEndReason::CityRevealed,
     }
 }
@@ -127,6 +130,9 @@ pub struct FinalScore {
     /// score d'avant, aucun.
     #[serde(default)]
     pub cities: Option<CityPoints>,
+    /// Maquette #440 : mines de campagne et du royaume.
+    #[serde(default)]
+    pub mines: Option<(u32, u32)>,
 }
 
 /// Spec #193 (MKUE p. 19, *Scoring* ; carte de score, *Conquest Scenarios*) : les cités conquises
@@ -303,7 +309,37 @@ fn cities_and_time(state: &GameState) -> Option<ConquestScore> {
     })
 }
 
+/// Maquette #440 : la mine est sur une tuile royaume.
+pub(crate) fn core_mine(state: &GameState, hex: crate::Hex) -> bool {
+    matches!(
+        state.map().tile_at(crate::TilePosition::containing(hex)),
+        Some(crate::TileId::Core(_))
+    )
+}
+
+fn mine_counts(state: &GameState, player: PlayerId) -> Option<(u32, u32)> {
+    state.scenario()?.occupied_mines().then(|| {
+        let mut counts = (0, 0);
+        for hex in state.mines() {
+            if state.shields().get(&hex) == Some(&player) {
+                if core_mine(state, hex) {
+                    counts.1 += 1;
+                } else {
+                    counts.0 += 1;
+                }
+            }
+        }
+        counts
+    })
+}
+
 impl FinalScore {
+    pub fn mine_points(&self) -> i64 {
+        self.mines.map_or(0, |(country, core)| {
+            4 * i64::from(country) + 7 * i64::from(core)
+        })
+    }
+
     /// Points d'un Haut Fait, sans bonus de titre (MKUE p. 15 et p. 18, *Solo Variant*).
     pub fn points(&self, achievement: Achievement) -> i64 {
         match achievement {
@@ -324,6 +360,7 @@ impl FinalScore {
     pub fn total(&self) -> i64 {
         self.conquest.map_or(0, |conquest| conquest.total())
             + self.cities.map_or(0, |cities| cities.points())
+            + self.mine_points()
             + i64::from(self.fame)
             + Achievement::ALL
                 .into_iter()
@@ -397,6 +434,7 @@ pub fn final_score(state: &GameState, player: PlayerId) -> FinalScore {
         adventure_shields: shields_on(Site::is_adventure),
         conquest: conquest_score(state),
         cities: city_points(state, player),
+        mines: mine_counts(state, player),
     }
 }
 
@@ -573,6 +611,21 @@ pub fn final_standings(state: &GameState) -> Standings {
         let bonus = if holders == 1 { 5 } else { 2 };
         for standing in players.iter_mut().filter(|s| city(s) == best) {
             standing.city_title = Some(bonus);
+            standing.total += bonus;
+        }
+    }
+    let best = players
+        .iter()
+        .map(|s| s.score.mine_points())
+        .max()
+        .unwrap_or(0);
+    if best > 0 {
+        let holders = players
+            .iter()
+            .filter(|s| s.score.mine_points() == best)
+            .count();
+        let bonus = if holders == 1 { 5 } else { 2 };
+        for standing in players.iter_mut().filter(|s| s.score.mine_points() == best) {
             standing.total += bonus;
         }
     }

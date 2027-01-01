@@ -422,6 +422,7 @@ fn measure(
     runner: Option<&GameRunner>,
     timings: &[Vec<Measure>],
 ) -> GameReport {
+    trace_mines(seed, runner);
     let finished = outcome == GameOutcome::Finished;
     let state = runner.map(GameRunner::state);
     let standings = state.filter(|_| finished).map(final_standings);
@@ -512,6 +513,54 @@ fn max(measures: &[Measure], f: impl Fn(&Measure) -> u64) -> u64 {
     measures.iter().map(f).max().unwrap_or(0)
 }
 
+/// Maquette #440 : avec `MINES=1`, les mines libérées et leur manche, les entrées, l'état final.
+fn trace_mines(seed: u64, runner: Option<&GameRunner>) {
+    if std::env::var_os("MINES").is_none() {
+        return;
+    }
+    let Some(runner) = runner else { return };
+    let mut state = GameState::default();
+    let (mut entries, mut freed, mut city) = (0, Vec::new(), 0);
+    let mut seen = 0;
+    for entry in runner.log().entries() {
+        match &entry.event {
+            Event::AdventureSiteEntered { hex, .. } if state.is_occupied_mine(*hex) => entries += 1,
+            Event::SiteConquered { player, hex } if state.is_occupied_mine(*hex) => {
+                let core = matches!(
+                    state
+                        .map()
+                        .tile_at(arcanum_core::TilePosition::containing(*hex)),
+                    Some(arcanum_core::TileId::Core(_))
+                );
+                freed.push(format!(
+                    "{}{}@{}",
+                    if core { "R" } else { "C" },
+                    player.0,
+                    state.round()
+                ));
+            }
+            Event::InteractionStarted { player, .. }
+                if state
+                    .figure(*player)
+                    .is_some_and(|hex| state.city(hex).is_some()) =>
+            {
+                city += 1;
+            }
+            _ => {}
+        }
+        state = arcanum_core::apply(state, &entry.event);
+        seen = seen.max(state.mines().len());
+    }
+    println!(
+        "MINES {seed} vues {seen} libérées {} entrées {entries} cité {city} pioche {} manche {} fin {:?} | {}",
+        freed.len(),
+        state.tile_deck().tiles().len(),
+        state.round(),
+        state.game_end(),
+        freed.join(" ")
+    );
+}
+
 /// La victoire (sans objet si le scénario n'en a pas) et le score du joueur (MKUE p. 18 à 20).
 fn victory_and_score(
     scoring: FinalScoring,
@@ -535,9 +584,9 @@ fn victory_and_score(
         FinalScoring::None => (None, None),
         FinalScoring::AchievementsWithoutTitles => (None, score),
         FinalScoring::SoloConquest => (Some(solo.conquest.is_some_and(|c| c.all_conquered)), score),
-        FinalScoring::AchievementsWithTitles | FinalScoring::CompetitiveConquest => {
-            (Some(standings.winners.contains(&player)), score)
-        }
+        FinalScoring::AchievementsWithTitles
+        | FinalScoring::CompetitiveConquest
+        | FinalScoring::Mines => (Some(standings.winners.contains(&player)), score),
         FinalScoring::Cooperative => (
             Some(standings.team.as_ref().is_some_and(|team| team.success)),
             score,

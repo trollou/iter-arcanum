@@ -180,6 +180,7 @@ pub fn new_game(config: &GameConfig, rngs: &mut GameRngs) -> Vec<Event> {
             tile,
             position,
             None,
+            scenario.occupied_mines(),
             &mut piles,
             &mut discards,
             rngs,
@@ -485,6 +486,7 @@ fn rampaging_tokens(
     tile_id: TileId,
     position: TilePosition,
     covered: Option<Hex>,
+    mines: bool,
     piles: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     discards: &mut BTreeMap<EnemyColor, Vec<EnemyToken>>,
     rngs: &mut GameRngs,
@@ -495,13 +497,18 @@ fn rampaging_tokens(
     let spaces = std::iter::once(definition.center).chain(definition.sides);
     let mut events = Vec::new();
     for (hex, space) in position.hexes().into_iter().zip(spaces) {
-        let Some(Feature::Rampaging(rampaging)) = space.feature else {
-            continue;
+        let color = match space.feature {
+            Some(Feature::Rampaging(rampaging)) => rampaging.color(),
+            Some(Feature::Site(Site::Mine(_))) if mines => match tile_id {
+                TileId::Core(_) => EnemyColor::Red,
+                _ => EnemyColor::Green,
+            },
+            _ => continue,
         };
         if covered == Some(hex) {
             continue;
         }
-        let (drawn, token) = draw_enemy_token(rampaging.color(), piles, discards, rngs);
+        let (drawn, token) = draw_enemy_token(color, piles, discards, rngs);
         events.extend(drawn);
         if let Some(token) = token {
             events.push(Event::EnemyTokenPlaced { token, hex });
@@ -749,7 +756,7 @@ pub(crate) fn is_adventure_site(state: &GameState, hex: Hex) -> bool {
     matches!(
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(site)) if site.is_adventure()
-    )
+    ) || state.is_occupied_mine(hex)
 }
 
 /// Les forteresses et tours de mage du plateau de jeu, qu'un pas ou un trajet peut assaillir

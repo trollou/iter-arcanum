@@ -49,6 +49,8 @@ pub struct FightRules {
     /// La cité assaillie : ses défenseurs ont son bonus (MKUE p. 10, *City Assaults* 1) et tombent
     /// un à un, d'un assaut à l'autre (avenant 3).
     pub city: Option<CityColors>,
+    /// Maquette #440 : les ennemis vaincus le restent, les autres attendent (mine).
+    pub lasting: bool,
 }
 
 impl FightRules {
@@ -56,10 +58,12 @@ impl FightRules {
     /// tombeau : Règles de Nuit, sans unités (cartes de site).
     pub fn at(site: Option<Site>, time: TimeOfDay) -> FightRules {
         let underground = matches!(site, Some(Site::Dungeon | Site::Tomb));
+        let night = underground || matches!(site, Some(Site::Mine(_)));
         FightRules {
             fortified: site.is_some_and(Site::is_fortified),
             units: !underground,
-            time: if underground { TimeOfDay::Night } else { time },
+            time: if night { TimeOfDay::Night } else { time },
+            lasting: matches!(site, Some(Site::Mine(_))),
             city: match site {
                 Some(Site::City(color)) => Some(color.into()),
                 _ => None,
@@ -75,6 +79,7 @@ impl FightRules {
             units: true,
             time,
             city: Some(colors),
+            lasting: false,
         }
     }
 }
@@ -1051,6 +1056,19 @@ fn best_plan(sources: &[Source], foes: &[Foe], rules: FightRules, stakes: &Stake
                 paralyzed |= taken > 0.0 && foe.has(EnemyAbility::Paralyze);
             }
             let won = !paralyzed && attack + EPSILON >= armor;
+            if !won && rules.lasting && !paralyzed && foes.len() > 1 {
+                // Un seul vaincu : sa Gloire, et une part de la récompense.
+                let part = foes
+                    .iter()
+                    .filter(|foe| attack + EPSILON >= foe.armor)
+                    .map(|foe| foe.fame + stakes.reward * partial_share())
+                    .fold(0.0, f64::max);
+                return Some(Outlook {
+                    victory: 0.0,
+                    wounds,
+                    value: part - wounds * stakes.wound,
+                });
+            }
             Some(Outlook {
                 victory: if won { 1.0 } else { 0.0 },
                 wounds,
@@ -1059,6 +1077,17 @@ fn best_plan(sources: &[Source], foes: &[Foe], rules: FightRules, stakes: &Stake
         })
         .max_by(|a, b| a.value.total_cmp(&b.value))
         .unwrap_or_default()
+}
+
+/// Maquette #440 : `MINES_PART`, la part de la récompense pour un ennemi sur deux.
+pub(super) fn partial_share() -> f64 {
+    static SHARE: std::sync::OnceLock<f64> = std::sync::OnceLock::new();
+    *SHARE.get_or_init(|| {
+        std::env::var("MINES_PART")
+            .ok()
+            .and_then(|text| text.parse().ok())
+            .unwrap_or(0.3)
+    })
 }
 
 /// Les points de la phase d'attaque à distance : contre un fortifié, seulement de siège ; contre un

@@ -144,6 +144,18 @@ fn decide_explore(
     // Spec 062 : la cité de la tuile, au niveau du scénario ; spec #502 : une Mégapole recouvre la
     // case de sa moitié droite.
     let city = next_city(state, tile, *position, rngs);
+    // Maquette #440 : la cité amie, niveau 0, sans défenseur.
+    if state
+        .scenario
+        .is_some_and(|s| s.cities() == CityRule::Friendly)
+        && tile.is_city()
+    {
+        events.push(Event::CityPlaced {
+            hex: position.center(),
+            color: BasicColor::Red,
+            level: 0,
+        });
+    }
     let covered = city.and_then(|city| city.right).map(|right| right.hex);
     // MKUE p. 7, 5.f : les ennemis errants de la tuile (spec 030).
     let mut piles = state.enemy_piles.clone();
@@ -152,6 +164,7 @@ fn decide_explore(
         tile,
         *position,
         covered,
+        state.scenario.is_some_and(|s| s.occupied_mines()),
         &mut piles,
         &mut discards,
         rngs,

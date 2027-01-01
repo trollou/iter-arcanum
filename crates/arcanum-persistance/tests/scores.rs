@@ -40,6 +40,7 @@ fn record(id: &str) -> ScoreRecord {
             everyone_leader: None,
         }),
         cities: None,
+        mines: None,
     };
     ScoreRecord {
         game_id: GameId(id.to_owned()),

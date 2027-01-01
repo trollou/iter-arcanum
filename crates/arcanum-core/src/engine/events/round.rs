@@ -125,6 +125,21 @@ pub(in crate::engine) fn new_round_events(
         round: state.round + 1,
         time_of_day,
     });
+    // Maquette #440 : un cristal par mine libérée, perdu au-delà de trois.
+    if state.scenario.is_some_and(|s| s.occupied_mines()) {
+        for &id in &players {
+            let mut inventory = state.inventory(id);
+            for hex in state.mines() {
+                if state.shields.get(&hex) == Some(&id)
+                    && let Some(color) = mine_color(&state.map, hex)
+                    && !inventory.is_full(color)
+                {
+                    inventory.add(color);
+                    events.push(Event::CrystalGained { player: id, color });
+                }
+            }
+        }
+    }
     // Spec 043 (Compendium, *End of Round* S6) : une manche de Jour retourne les défenseurs
     // voisins de la figurine.
     for figure in players.iter().filter_map(|&id| state.player(id)?.figure) {

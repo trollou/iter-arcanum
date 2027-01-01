@@ -216,10 +216,15 @@ pub(super) fn site_event(state: &mut GameState, event: &Event) {
             }
             let night = matches!(
                 state.map.space(*hex).and_then(|space| space.feature),
-                Some(Feature::Site(Site::Dungeon | Site::Tomb))
+                Some(Feature::Site(Site::Dungeon | Site::Tomb | Site::Mine(_)))
             );
+            let mine = state.is_occupied_mine(*hex);
+            if mine {
+                state.entered_mines.insert(*hex);
+            }
             if let Some(p) = state.player_mut(*player) {
                 p.night_adventure = night;
+                p.units_underground = mine;
             }
         }
         // MKUE p. 8, 4.c : l'offre d'unités n'est pas complétée.

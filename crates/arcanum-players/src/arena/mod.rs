@@ -216,6 +216,7 @@ pub fn scenario_name(scenario: ScenarioId) -> &'static str {
         ScenarioId::FullConquest => "full-conquest",
         ScenarioId::BlitzCooperation => "blitz-cooperation",
         ScenarioId::FullCooperation => "full-cooperation",
+        ScenarioId::MinesLiberation => "mines-liberation",
     }
 }
 

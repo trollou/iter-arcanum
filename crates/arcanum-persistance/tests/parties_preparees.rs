@@ -5303,6 +5303,7 @@ fn demo_player(
             adventure_shields,
             conquest: None,
             cities: None,
+            mines: None,
         },
         player: Some(PlayerId(player)),
         ai,
@@ -5487,6 +5488,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 adventure_shields: i % 3,
                 conquest,
                 cities: None,
+                mines: None,
             };
             ScoreRecord {
                 game_id: GameId(format!("demo-{i:02}")),
