@@ -65,6 +65,7 @@ fn cooperation_needs_two_or_three_players() {
             "Conquête totale",
             "Coopération éclair",
             "Coopération totale",
+            "Un seul reviendra",
             "Bac à sable"
         ]
     );
