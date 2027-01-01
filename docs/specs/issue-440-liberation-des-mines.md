@@ -257,6 +257,8 @@ Arène, `--threads 1` pour les temps. Réglage : graines 1 à 24 et 101 à 124, 
   `arcanum-persistance/tests/scores.rs` et `parties_preparees.rs`, `arcanum-ui/tests/tableau_des_scores.rs` et
   `conquete_en_solitaire.rs`) : champ nouveau, vide.
 - Empreinte du format (`arcanum-persistance/tests/format/sauvegarde.yaml`) : régénérée.
+- Partie préparée `scripts/parties/scores/scores-remplis.json` (`demo_scores_file_matches_its_construction`) : régénérée, pour le même
+  champ.
 
 ## Cas limites et refus
 
