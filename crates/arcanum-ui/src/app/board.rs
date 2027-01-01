@@ -467,6 +467,11 @@ impl IterArcanumApp {
             } else {
                 overlay.rect
             };
+            if let Some(motion) = overlay.motion
+                && self.paint_hero(ui, &painter, standing, motion, tint, pixels_per_point)
+            {
+                continue;
+            }
             match self.paint_of(
                 ui,
                 overlay.image,
@@ -534,6 +539,44 @@ impl IterArcanumApp {
         for action in &screen.actions {
             self.paint_board_action(ui, &painter, action, pixels_per_point);
         }
+    }
+
+    /// Maquette : la figurine articulée, une pièce après l'autre ; `false` tant qu'une pièce n'est
+    /// pas chargée, et l'image fixe reste.
+    fn paint_hero(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        standing: Rect,
+        motion: crate::HeroMotion,
+        tint: Color32,
+        pixels_per_point: f32,
+    ) -> bool {
+        let (width, height) = crate::FIGURE_CANVAS;
+        let mut meshes = Vec::new();
+        for part in crate::arythea_parts(motion) {
+            let ImagePaint::Texture(texture) =
+                self.paint_of(ui, part.image, tint, standing, pixels_per_point)
+            else {
+                return false;
+            };
+            let mut mesh = egui::Mesh::with_texture(texture);
+            for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+                let at = part.transform.apply(x * width, y * height);
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: standing.min + vec2(at.x / width, at.y / height) * standing.size(),
+                    uv: pos2(x, y),
+                    color: tint.gamma_multiply(part.opacity),
+                });
+            }
+            mesh.add_triangle(0, 1, 2);
+            mesh.add_triangle(0, 2, 3);
+            meshes.push(mesh);
+        }
+        for mesh in meshes {
+            painter.add(mesh);
+        }
+        true
     }
 
     /// Spec #355 : une pastille de recrutement, icône d'unité puis nombre ; pâlie à zéro.

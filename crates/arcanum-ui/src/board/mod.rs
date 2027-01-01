@@ -3,6 +3,7 @@
 
 mod camera;
 mod geometry;
+mod hero_pose;
 mod images;
 mod screen;
 mod site_call;
@@ -12,6 +13,7 @@ pub use camera::{
     MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, STANDING_HEIGHT, ZOOM_STEP,
 };
 pub use geometry::{hex_center, hex_corners, point_to_hex};
+pub use hero_pose::{FIGURE_CANVAS, HeroMotion, HeroPart, arythea_parts};
 pub use images::{
     BOARD_ACTION_KINDS, BOARD_BACKGROUND, FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId,
     ImageLoad, ImagePaint, ImageWarnings, board_action_image, board_images, enemy_color,

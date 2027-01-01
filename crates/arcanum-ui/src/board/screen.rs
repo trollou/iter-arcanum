@@ -18,6 +18,7 @@ use arcanum_i18n::Catalog;
 
 use super::camera::BoardCamera;
 use super::geometry::{hex_center, hex_corners, point_to_hex};
+use super::hero_pose::HeroMotion;
 use super::images::{
     FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, enemy_color, feature_color,
     feature_image, figure_image, flag_image, hero_color, hero_figure_image, relief_image,
@@ -227,8 +228,8 @@ pub const DEPARTURE_SECONDS: f64 = 0.8;
 /// Respiration de la figurine du héros : ± 2 % de sa hauteur, période 3 s (spec 075, C34).
 pub const BREATHING_AMPLITUDE: f32 = 0.02;
 pub const BREATHING_PERIOD: f64 = 3.0;
-/// Glissement de la figurine : 150 ms par pas (C35).
-pub const WALK_STEP_SECONDS: f64 = 0.15;
+/// Glissement de la figurine, par case (C35). Maquette : 350 ms au lieu de 150, pour voir la marche.
+pub const WALK_STEP_SECONDS: f64 = 0.35;
 
 /// Données de la vue joueur et actions légales qui servent au déplacement (spec 014).
 #[derive(Clone, Copy, Debug)]
@@ -356,6 +357,8 @@ pub struct Overlay {
     /// Part de la hauteur de l'image qui reste debout (spec #5) : 1, sauf un ennemi vaincu qui
     /// s'affaisse ; l'image garde sa largeur et s'écrase dans `rect`.
     pub sink: f32,
+    /// Maquette : le mouvement d'une figurine articulée ; `None`, l'image fixe.
+    pub motion: Option<HeroMotion>,
 }
 
 impl Overlay {
@@ -377,6 +380,7 @@ impl Overlay {
             tint: Color32::WHITE,
             base: None,
             sink: 1.0,
+            motion: None,
         }
     }
 
@@ -704,13 +708,16 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 };
                 let height = rect.height() * breath;
                 let rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height), rect.max);
-                overlays.push(Overlay::standing(
-                    hex,
-                    OverlayKind::Figure,
-                    rect,
-                    hero_figure_image(hero),
-                    hero_color(hero),
-                ));
+                overlays.push(Overlay {
+                    motion: hero_motion(input, hero, input.viewer, input.figure),
+                    ..Overlay::standing(
+                        hex,
+                        OverlayKind::Figure,
+                        rect,
+                        hero_figure_image(hero),
+                        hero_color(hero),
+                    )
+                });
             }
             // Spec #192 (C21) : les figurines des autres joueurs, à gauche de celle du joueur.
             let mine = usize::from(input.figure == Some(hex) && input.hero.is_some());
@@ -733,13 +740,16 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     }
                     None => standing(hex, (foot, HERO.1)),
                 };
-                overlays.push(Overlay::standing(
-                    hex,
-                    OverlayKind::Figure,
-                    rect,
-                    hero_figure_image(other.hero),
-                    hero_color(other.hero),
-                ));
+                overlays.push(Overlay {
+                    motion: hero_motion(input, other.hero, other.player, other.figure),
+                    ..Overlay::standing(
+                        hex,
+                        OverlayKind::Figure,
+                        rect,
+                        hero_figure_image(other.hero),
+                        hero_color(other.hero),
+                    )
+                });
             }
             // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
             let occupied = overlays.len() > first_on_hex || input.ruins.contains_key(&hex);
@@ -758,6 +768,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     tint: Color32::WHITE,
                     base: None,
                     sink: 1.0,
+                    motion: None,
                 });
             }
         }
@@ -1041,6 +1052,30 @@ fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex
     let progress = ((elapsed - step as f64 * step_seconds) / step_seconds) as f32;
     let (from, to) = (hex_center(path[step]), hex_center(path[step + 1]));
     Some(from + (to - from) * progress)
+}
+
+/// Maquette : ce que fait la figurine d'Arythea, la seule articulée. En déplacement, deux pas par
+/// case ; posée, une séquence toutes les 15 s depuis son arrivée.
+fn hero_motion(
+    input: &BoardInput<'_>,
+    hero: Hero,
+    player: PlayerId,
+    figure: Option<Hex>,
+) -> Option<HeroMotion> {
+    if hero != Hero::Arythea || !input.animations {
+        return None;
+    }
+    let walk = input.walk.filter(|walk| walk.walker == player);
+    if let Some(walk) = walk
+        && walking_point_of(input, player, figure).is_some()
+    {
+        let hexes = (input.time - walk.started).max(0.0) / walk.step_seconds;
+        return Some(HeroMotion::Walk((2.0 * hexes) as f32));
+    }
+    let arrived = walk.map_or(0.0, |walk| {
+        walk.started + walk.path.len().saturating_sub(1) as f64 * walk.step_seconds
+    });
+    Some(HeroMotion::idle(input.time - arrived))
 }
 
 /// Respiration de la figurine (C34) : sa hauteur multipliée par ce facteur, pieds posés.
