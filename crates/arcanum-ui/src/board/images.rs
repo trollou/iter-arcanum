@@ -309,11 +309,13 @@ pub fn feature_color(feature: Feature) -> Color32 {
     }
 }
 
+/// Les hauteurs, en pixels, où les SVG sont convertis.
+pub const SVG_SIZES: [u32; 4] = [32, 64, 128, 256];
+
 /// Taille de conversion d'un SVG : la plus petite de la série qui couvre la taille affichée,
 /// pour ne pas reconvertir l'image à chaque cran de zoom.
 pub fn svg_size(pixels: f32) -> u32 {
-    const SERIES: [u32; 4] = [32, 64, 128, 256];
-    SERIES
+    SVG_SIZES
         .into_iter()
         .find(|size| *size as f32 >= pixels)
         .unwrap_or(256)

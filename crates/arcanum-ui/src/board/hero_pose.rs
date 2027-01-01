@@ -213,6 +213,91 @@ fn flail(drive: &Drive, body: Affine) -> Flail {
     }
 }
 
+/// Toutes les images d'un héros, à charger avant d'en peindre une : une pièce qui n'apparaît qu'au
+/// milieu de la séquence ferait sinon revenir l'image fixe le temps de son chargement.
+pub fn hero_piece_images(hero: Hero) -> impl Iterator<Item = ImageId> {
+    let (dir, stems): (&'static str, &'static [&'static str]) = match hero {
+        Hero::Arythea => (
+            "figure-arythea",
+            &[
+                "ball",
+                "cape",
+                "chain",
+                "forearm",
+                "glow",
+                "hand",
+                "handle",
+                "head",
+                "leg-left",
+                "leg-right",
+                "pauldron",
+                "shadow",
+                "shield",
+                "tabard",
+                "torso",
+            ],
+        ),
+        Hero::Tovak => (
+            "figure-tovak",
+            &[
+                "cape",
+                "fist-left",
+                "fist-right",
+                "forearm-left",
+                "forearm-right",
+                "head",
+                "leg-left",
+                "leg-right",
+                "pauldron-left",
+                "pauldron-right",
+                "shadow",
+                "sword",
+                "torso",
+                "trail",
+            ],
+        ),
+        Hero::Goldyx => (
+            "figure-goldyx",
+            &[
+                "arm-left",
+                "arm-right",
+                "foot-left",
+                "foot-right",
+                "glow-blue",
+                "glow-green",
+                "glow-white",
+                "head",
+                "orb-blue",
+                "orb-green",
+                "orb-white",
+                "robe",
+                "shadow",
+                "tail",
+                "torso",
+            ],
+        ),
+        Hero::Norowas => (
+            "figure-norowas",
+            &[
+                "arm-right",
+                "cape",
+                "glint",
+                "hair",
+                "hand",
+                "head",
+                "leg-left",
+                "leg-right",
+                "shadow",
+                "sleeve",
+                "sword",
+                "torso",
+                "trail",
+            ],
+        ),
+    };
+    stems.iter().map(move |stem| ImageId::new(dir, stem))
+}
+
 /// Les pièces d'un héros, de l'arrière vers l'avant.
 pub fn hero_parts(hero: Hero, motion: HeroMotion) -> Vec<HeroPart> {
     match hero {
@@ -580,53 +665,62 @@ const GOLDYX_GAIT: Gait = Gait {
     lift: 3.5,
 };
 
-/// L'orbe de Goldyx à un instant du « jongleur de mana » : sa place, sa part hors de la main et
-/// s'il passe derrière lui.
-fn goldyx_orb(time: f32) -> (Pos2, f32, bool) {
-    let out = keyed(time, &[(1.9, 0.0), (2.3, 1.0), (3.7, 1.0), (4.05, 0.0)]);
-    let (sin, cos) = (2.0 * TAU * ease(1.9, 4.0, time) - PI / 4.0).sin_cos();
-    let around = (60.0 + 64.0 * cos, 66.0 + 20.0 * sin - 8.0 * cos);
-    let at = pos2(
-        100.0 + (around.0 - 100.0) * out,
-        24.0 + (around.1 - 24.0) * out,
-    );
-    (at, out, out > 0.3 && sin < 0.0)
+/// L'orbe de Goldyx à un instant du « jongleur de mana » : sa place et s'il passe derrière lui.
+/// Son cercle incliné passe par la paume (100, 24), d'où il part et où il revient : entre les deux
+/// tours, il la traverse sans s'arrêter. Il monte derrière les cornes, toujours visible.
+fn goldyx_orb(time: f32) -> (Pos2, bool) {
+    let (width, height) = (53.67, 42.0);
+    let palm = (-28.0_f32 / height).asin();
+    let (sin, cos) = (palm + 2.0 * TAU * ease(1.9, 4.0, time)).sin_cos();
+    (pos2(60.0 + width * cos, 52.0 + height * sin), sin < 0.0)
 }
 
 /// Goldyx, « le jongleur de mana » : l'orbe fait deux tours autour de lui, vert, blanc, bleu.
 fn goldyx_parts(motion: HeroMotion) -> Vec<HeroPart> {
     let part = |stem, transform| piece(GOLDYX, stem, transform, 1.0);
     let (sway, time) = gait(motion);
-    let (orb, out, behind) = goldyx_orb(time);
+    let (orb, behind) = goldyx_orb(time);
+    let out = keyed(time, &[(1.9, 0.0), (2.3, 1.0), (3.7, 1.0), (4.05, 0.0)]);
     let flash = keyed(time, &[(3.95, 0.0), (4.1, 1.0), (4.6, 0.0)]);
     let body = GOLDYX_GAIT.body(sway, 0.0, -1.5 * flash, 1.0);
     let sweep = keyed(time, &[(1.8, 0.0), (2.1, 1.0), (3.9, 1.0), (4.4, 0.0)]);
     let tail = sway * 12.0 + 14.0 * sweep * (TAU * (time - 1.8) / 1.25).sin();
-    let green = keyed(time, &[(2.1, 0.0), (2.4, 1.0), (2.8, 1.0), (3.05, 0.0)]);
-    let white = keyed(time, &[(2.8, 0.0), (3.05, 1.0), (3.45, 1.0), (3.7, 0.0)]);
+    // Chaque couleur se pose sur la précédente, qui reste pleine dessous : l'orbe ne pâlit pas.
+    let green = ease(2.35, 2.6, time);
+    let white = ease(3.1, 3.35, time);
+    let blue = ease(3.6, 3.85, time);
     let colors = [
-        ("glow-blue", "orb-blue", (1.0 - green - white).max(0.0)),
-        ("glow-green", "orb-green", green),
-        ("glow-white", "orb-white", white),
+        ("glow-blue", "orb-blue", 1.0, 1.0 - green),
+        ("glow-green", "orb-green", green, green - white),
+        ("glow-white", "orb-white", white, white - blue),
+        ("glow-blue", "orb-blue", blue, blue),
     ];
 
-    let mut mana = Vec::new();
+    // Ce qui passe derrière lui, puis ce qui passe devant ; la traînée se partage entre les deux.
+    let (mut back, mut front) = (Vec::new(), Vec::new());
     let glow = |at: Pos2, scale: f32, opacity: f32, mana: &mut Vec<HeroPart>| {
-        for (glow, _, share) in colors.iter().filter(|(_, _, share)| *share > 0.02) {
+        for (glow, _, _, share) in colors.iter().filter(|color| color.3 > 0.02) {
             let place = Affine::place((100.0, 24.0), at, 0.0, scale, scale);
             mana.push(piece(GOLDYX, glow, place, share * opacity));
         }
     };
-    if out > 0.3 {
+    if out > 0.0 {
         for index in (1..=7_u8).rev() {
-            let back = f32::from(index);
-            let (at, ..) = goldyx_orb(time - 0.03 * back);
-            glow(at, 0.85 - 0.07 * back, 0.7 - 0.08 * back, &mut mana);
+            let age = f32::from(index);
+            let (at, behind) = goldyx_orb(time - 0.03 * age);
+            let mana = if behind { &mut back } else { &mut front };
+            glow(
+                body.apply(at.x, at.y),
+                0.85 - 0.07 * age,
+                (0.7 - 0.08 * age) * out,
+                mana,
+            );
         }
     }
     let at = body.apply(orb.x, orb.y);
-    glow(at, 1.0 + 0.25 * out + 0.9 * flash, 1.0, &mut mana);
-    for (_, orb, share) in colors.iter().filter(|(_, _, share)| *share > 0.02) {
+    let mana = if behind { &mut back } else { &mut front };
+    glow(at, 1.0 + 0.25 * out + 0.9 * flash, 1.0, mana);
+    for (_, orb, share, _) in colors.iter().filter(|color| color.2 > 0.02) {
         let place = Affine::shift(at.x - 100.0, at.y - 24.0);
         mana.push(piece(GOLDYX, orb, place, *share));
     }
@@ -642,9 +736,7 @@ fn goldyx_parts(motion: HeroMotion) -> Vec<HeroPart> {
         )
     };
     let mut parts = vec![part("shadow", Affine::IDENTITY)];
-    if behind {
-        parts.append(&mut mana);
-    }
+    parts.append(&mut back);
     parts.extend([
         part("tail", body.then(pivot((46.0, 136.0), tail, 1.0, 1.0))),
         part("foot-left", foot(45.0, 1.0)),
@@ -669,9 +761,6 @@ fn goldyx_parts(motion: HeroMotion) -> Vec<HeroPart> {
             )),
         ),
     ]);
-    if out <= 0.3 {
-        parts.append(&mut mana);
-    }
     parts.extend([
         part(
             "arm-right",
@@ -693,7 +782,7 @@ fn goldyx_parts(motion: HeroMotion) -> Vec<HeroPart> {
             )),
         ),
     ]);
-    parts.append(&mut mana);
+    parts.append(&mut front);
     parts
 }
 

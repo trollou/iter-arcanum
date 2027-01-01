@@ -55,13 +55,13 @@ pub use board::{
     FIT_ZOOM_OUT, FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, HeroMotion, HeroPart, HeroWalk,
     HexDrawing, Hovered, ImageId, ImageLoad, ImagePaint, ImageWarnings, MAX_SCROLL_SECONDS,
     MAX_ZOOM, MIN_ZOOM, MoveMark, OVERLAY_MIN_ZOOM, Overlay, OverlayKind, RecruitMark, RuinPip,
-    RuinTokenMark, SITE_CALL_SECONDS, SLAB_DEPTH, STANDING_HEIGHT, SiteCall, Slab, TileOutline,
-    WALK_STEP_SECONDS, ZOOM_STEP, animation_repaint, animation_scale, animation_time,
+    RuinTokenMark, SITE_CALL_SECONDS, SLAB_DEPTH, STANDING_HEIGHT, SVG_SIZES, SiteCall, Slab,
+    TileOutline, WALK_STEP_SECONDS, ZOOM_STEP, animation_repaint, animation_scale, animation_time,
     board_action_image, board_animated, board_images, board_players, board_screen, enemy_color,
     feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
-    hero_image, hero_parts, hex_center, hex_corners, illustration_paint, image_paint, image_uri,
-    night_veil, point_to_hex, relief_image, svg_size, terrain_color, terrain_image,
-    time_of_day_image,
+    hero_image, hero_parts, hero_piece_images, hex_center, hex_corners, illustration_paint,
+    image_paint, image_uri, night_veil, point_to_hex, relief_image, svg_size, terrain_color,
+    terrain_image, time_of_day_image,
 };
 pub use card_flight::{
     CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress, wound_flights,

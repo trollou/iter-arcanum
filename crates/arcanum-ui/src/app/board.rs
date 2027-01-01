@@ -552,6 +552,14 @@ impl IterArcanumApp {
         tint: Color32,
         pixels_per_point: f32,
     ) -> bool {
+        // Toutes les pièces, à toutes les tailles de la série : ni la séquence ni un zoom ne
+        // doivent attendre un chargement.
+        for image in crate::hero_piece_images(hero) {
+            for size in crate::SVG_SIZES {
+                let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(size as f32));
+                self.paint_of(ui, image, tint, rect, 1.0);
+            }
+        }
         let (width, height) = crate::FIGURE_CANVAS;
         let mut meshes = Vec::new();
         for part in crate::hero_parts(hero, motion) {
