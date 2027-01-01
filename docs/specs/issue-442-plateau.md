@@ -1,6 +1,6 @@
 # #442 — Plateau : forme, nombre et orientation des tuiles
 
-- Statut : à valider
+- Statut : validée (Mathieu, 2027-01-01)
 - Issue : #442 (milestone v0.8.0)
 - Dépend de : spec 012 (formes, pioche de tuiles), 015 (exploration), 038 (un générateur par usage du hasard), 061, 078 et #192
   (étapes de la nouvelle partie), #438 et #502 (options des cités, Mégapole), #307 (détail du tableau des scores) ; à coder
@@ -355,13 +355,18 @@ la souris, comme ceux des cités.
 - Forme dessinée par le joueur, nombre de manches au choix.
 - Choisir soi-même l'orientation d'une tuile : le livret ne le permet pas.
 - Réglage des ordinateurs pour d'autres plateaux que ceux du livret : #387.
-- Tailles prêtes (« petit », « grand ») : écartées au profit des compteurs, sauf avis contraire (Q1).
+- Tailles prêtes (« petit », « grand ») : écartées au profit des compteurs (D1).
 
 ## Questions ouvertes
 
-- **Q1** — Réglages libres ou tailles prêtes ? Proposé : **libres**, trois compteurs qui partent des nombres du scénario. Des
-  tailles prêtes ne laisseraient presque rien à choisir en Conquête totale à 4, déjà à 11 tuiles campagne sur 11, et le nombre
-  de cités demanderait quand même son compteur.
-- **Q2** — Le nombre de cités se règle-t-il ici ? Proposé : **oui**, avec les tuiles, et les options des cités (#438, #502)
-  rejoignent cette étape « Plateau ».
-- **Q3** — Première reconnaissance sans ces réglages ? Proposé : **oui**, comme pour les cités.
+Aucune.
+
+## Décisions
+
+- **D1** (Mathieu, 2027-01-01) — Réglages **libres** : trois compteurs qui partent des nombres du scénario, pas de tailles prêtes
+  (ancienne Q1). Cas : C3 à C5, C24, C25.
+- **D2** (Mathieu, 2027-01-01) — Le **nombre de cités** se règle ici, avec les tuiles, et les options des cités (#438, #502)
+  rejoignent l'étape « Plateau » (ancienne Q2). Cas : C20, C26.
+- **D3** (Mathieu, 2027-01-01) — **Première reconnaissance** n'a pas ces réglages (ancienne Q3). Cas : C21, L4.
+- **Schéma de la forme** : chaque tuile dessinée par ses sept cases droites, après la remarque de Mathieu sur les tuiles penchées
+  de la première maquette (2027-01-01). Cas : C31.
