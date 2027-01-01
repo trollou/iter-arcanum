@@ -58,7 +58,7 @@ Données nouvelles, en mots :
   `Player` qui mesure le temps passé dans `request` et `poll` jusqu'à la réponse) : c'est le temps de réflexion.
 - **Issue d'une partie** (`GameOutcome`) : `Finished` (fin normale), `DecisionCap` (plafond de décisions atteint :
   partie bloquée, comme la boucle du bug #305), `NoLegalAction` (une décision attend un joueur mais il n'a aucune
-  action légale), `EngineError` (`RunnerError` rendue par `step`), `Panic` (plantage attrapé par
+  action légale, ou la partie s'arrête sans `GameEnded`, issue #504), `EngineError` (`RunnerError` rendue par `step`), `Panic` (plantage attrapé par
   `std::panic::catch_unwind`, message gardé), `ReplayMismatch` (partie finie, mais `EventLog::replay()` ne redonne
   pas `GameRunner::state()`). Toute issue autre que `Finished` est une **anomalie** : elle est listée avec sa graine
   et la ligne de commande qui la rejoue seule.
@@ -184,7 +184,7 @@ a ses tests unitaires dans `src/bin/arena.rs` ou un module `arena::args`. Exempl
   provoquent pas sans casser le moteur : leur contrôle est vérifié par un test unitaire de la fonction de
   contrôle, sur une liste d'actions vide et sur deux états différents (`detects_missing_legal_action`,
   `detects_replay_mismatch`). Une partie arrêtée sans `GameEnded`, faute d'action pour quiconque, est aussi `NoLegalAction`
-  (issue #504, `detects_game_stopped_before_its_end`).
+  (issue #504, `detects_game_stopped_before_its_end`, `stopped_game_is_not_finished`).
 - **C10** — Une anomalie est rapportée avec sa partie k, sa graine et la commande qui la rejoue seule
   (`arena --scenario full-conquest --seats random,random,random,random --seed 5 --games 1`, héros fixés s'ils
   l'étaient) ; avec au moins une anomalie, le code de sortie est 1 (`anomaly_gives_replay_command`).

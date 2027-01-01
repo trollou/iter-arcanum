@@ -65,7 +65,8 @@ pub use legal::{
 pub(crate) use legal::{
     after_forced_withdrawal, combinations, cooperative_assault_offers, cooperative_by_spell,
     cooperative_candidates, forced_withdrawal_path, holds_a_deed, must_announce_end_of_round,
-    recruitable_units, skill_choice_cards, turn_action_taken, wings_of_night_castable,
+    out_of_cards, recruitable_units, skill_choice_cards, turn_action_taken,
+    wings_of_night_castable,
 };
 
 /// Quel joueur doit choisir, et quel type de choix.

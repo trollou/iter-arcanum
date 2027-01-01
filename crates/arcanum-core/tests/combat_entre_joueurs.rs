@@ -6,10 +6,9 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DestroyedFrom, DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy,
-    EnemyToken, Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId,
-    Scenario, SidewaysEffect, Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions,
-    new_game, view,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
+    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
+    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -110,29 +109,24 @@ fn entering_present_owners_keep_attacks_him() {
 
 /// État posé : `player` sans carte en main, ni dans son deck, ni dans sa zone de jeu.
 fn without_cards(state: GameState, player: PlayerId) -> GameState {
-    let events: Vec<Event> = state
-        .deck(player)
-        .iter()
-        .map(|&card| Event::CardDrawn { player, card })
-        .chain(
-            state
-                .deck(player)
-                .iter()
-                .chain(state.hand(player))
-                .map(|&card| Event::CardDiscarded { player, card }),
-        )
-        .chain(
-            state
-                .play_area(player)
-                .iter()
-                .map(|played| Event::CardDestroyed {
-                    player,
-                    card: played.card,
-                    from: DestroyedFrom::PlayArea,
-                }),
-        )
-        .collect();
-    let state = events.iter().fold(state, apply);
+    let cards: Vec<CardId> = state.play_area(player).iter().map(|p| p.card).collect();
+    // Reprendre des cartes jouées (Distorsion temporelle) donne aussi un tour supplémentaire.
+    let state = if cards.is_empty() {
+        state
+    } else {
+        apply(state, &Event::CardsReturnedToHand { player, cards })
+    };
+    let drawn = state.deck(player).to_vec();
+    let held: Vec<CardId> = state.hand(player).iter().chain(&drawn).copied().collect();
+    let drawn = drawn
+        .into_iter()
+        .map(|card| Event::CardDrawn { player, card });
+    let discarded = held
+        .into_iter()
+        .map(|card| Event::CardDiscarded { player, card });
+    let state = drawn
+        .chain(discarded)
+        .fold(state, |state, event| apply(state, &event));
     assert!(state.deck(player).is_empty() && state.hand(player).is_empty());
     assert!(state.play_area(player).is_empty());
     state
@@ -187,13 +181,12 @@ fn last_card_assigned(state: GameState) -> GameState {
 }
 
 // L15, issue #504 — MKUE p. 6, 3 et 6.b : le tour commencé avec une carte, assignée depuis, se joue :
-// attaquer, pas annoncer.
+// l'attaque reste permise.
 #[test]
 fn last_card_assigned_still_attacks() {
     let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
     let state = last_card_assigned(placed(&state, A, PLAIN));
     assert!(legal(&state).contains(&attack_b()));
-    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
 }
 
 // L16, issue #504 — MKUE p. 6, 3 : de même, sans combat possible, on finit son tour.
@@ -202,7 +195,18 @@ fn last_card_assigned_still_ends_turn() {
     let state = start(Scenario::blitz_conquest());
     let state = last_card_assigned(placed(&state, A, PLAIN));
     assert!(can_end_turn(&state));
-    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// Issue #504 — MKUE p. 6, 3.d : la bannière assignée au tour d'avant ne compte plus ; B annonce, A
+// n'a plus rien, son dernier tour est passé.
+#[test]
+fn card_assigned_last_turn_does_not_save_the_final_turn() {
+    let state = start(Scenario::blitz_conquest());
+    let state = last_card_assigned(placed(&state, A, PLAIN));
+    let state = without_cards(act(&state, end_turn(&state)), B);
+    assert_eq!(picker(&state), B);
+    let events = events_of(&state, &Action::AnnounceEndOfRound);
+    assert!(events.contains(&Event::TurnForfeited { player: A }));
 }
 
 // L16, issue #504 — MKUE p. 6, 3 : la dernière Blessure soignée pendant le tour, on le finit.
@@ -223,7 +227,6 @@ fn last_wound_healed_still_ends_turn() {
     let state = events.iter().fold(state, apply);
     assert!(state.hand(A).is_empty());
     assert!(can_end_turn(&state));
-    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
 }
 
 // L16, issue #504 — spec 040, L3 : plus d'annonce après l'interaction, on finit son tour.

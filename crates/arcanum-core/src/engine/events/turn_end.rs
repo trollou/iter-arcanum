@@ -237,7 +237,7 @@ pub(in crate::engine) fn with_glade_token(
     let Some(p) = after.player(player) else {
         return events;
     };
-    if on_glade(&after, p) && !must_announce_end_of_round(p) {
+    if on_glade(&after, p) && !out_of_cards(p) {
         let color = match after.time_of_day {
             TimeOfDay::Day => ManaColor::Gold,
             TimeOfDay::Night => ManaColor::Black,

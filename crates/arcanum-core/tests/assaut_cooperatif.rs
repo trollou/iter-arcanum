@@ -7,8 +7,8 @@
 //! Violet, Violet et White, face visible.
 
 use arcanum_core::{
-    Action, BasicColor, CardPlay, CooperativeAssaultOffer, DestroyedFrom, EnemyColor, Event,
-    GameState, Hex, PlayerId, Scenario, Tactic, apply, legal_actions, pending_decision, view,
+    Action, BasicColor, CardPlay, CooperativeAssaultOffer, EnemyColor, Event, GameState, Hex,
+    PlayerId, Scenario, Tactic, apply, legal_actions, pending_decision, view,
 };
 use arcanum_core::{RoundOrderFlip, opponent_flip};
 
@@ -770,21 +770,21 @@ fn two_player_assault_turn_order() {
 fn participant_out_of_cards_still_ends_turn() {
     let (_, state) = two_conquer();
     assert_eq!(picker(&state), LEA);
+    let played = state.play_area(LEA).iter().map(|played| played.card);
+    let returned = Event::CardsReturnedToHand {
+        player: LEA,
+        cards: played.collect(),
+    };
+    let state = apply(state, &returned);
     let drawn = state.deck(LEA).to_vec();
     let held: Vec<_> = state.hand(LEA).iter().chain(&drawn).copied().collect();
-    let played: Vec<_> = state.play_area(LEA).iter().map(|p| p.card).collect();
     let events = drawn
         .into_iter()
         .map(|card| Event::CardDrawn { player: LEA, card })
         .chain(
             held.into_iter()
                 .map(|card| Event::CardDiscarded { player: LEA, card }),
-        )
-        .chain(played.into_iter().map(|card| Event::CardDestroyed {
-            player: LEA,
-            card,
-            from: DestroyedFrom::PlayArea,
-        }));
+        );
     let state = events.fold(state, |state, event| apply(state, &event));
     assert!(state.hand(LEA).is_empty() && state.play_area(LEA).is_empty());
     assert_eq!(pending_decision(&state).map(|d| d.player), Some(LEA));

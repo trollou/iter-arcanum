@@ -43,15 +43,33 @@ pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> 
         && !state.round_end_announced()
         // Spec #194 (MKUE p. 12, 3 ; FAQ p2) : ni pendant ni après un combat entre joueurs.
         && !state.duel.as_ref().is_some_and(|duel| duel.involves(player))
-        && state
-            .player(player)
-            .is_some_and(|p| p.deck.cards().is_empty() && p.play_area.is_empty())
+        && state.player(player).is_some_and(|p| {
+            p.deck.cards().is_empty()
+                && p.play_area.is_empty()
+                // Issue #504 (spec 040, L3) : ni après l'interaction.
+                && p.interaction.is_none()
+        })
+}
+
+/// Main, deck et zone de jeu vides.
+pub(crate) fn out_of_cards(p: &PlayerState) -> bool {
+    p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
+}
+
+/// Issue #504 : une carte a quitté la main ce tour sans rester dans la zone de jeu (bannière
+/// assignée, artefact détruit, Blessure soignée) ; le tour a donc commencé avec une carte.
+fn card_left_hand(p: &PlayerState) -> bool {
+    p.played_elsewhere
+        || p.turn_facts
+            .iter()
+            .any(|fact| matches!(fact, crate::TurnFact::WoundsHealed { .. }))
 }
 
 /// MKUE p. 6, 3.b (issue privée 86) : main et deck vides au début du tour (zone de jeu vide), le héros
 /// doit annoncer la fin de la manche ; il ne peut ni finir son tour, ni défier, ni attaquer un joueur.
+/// Ne vaut que pendant le tour du joueur : au passage des tours, `out_of_cards`.
 pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
-    p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
+    out_of_cards(p) && !card_left_hand(p)
 }
 
 /// Les fins de tour légales (spec 016, 025, 034) : pour chaque sous-ensemble des cartes non-Blessure
@@ -62,9 +80,9 @@ pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
 /// `end_turn_allowed`. Chaque `discard` est dans l'ordre de la main.
 pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
     // Issue #504 : avant la retraite forcée, dont les Blessures rempliraient la main. Seulement si
-    // l'annonce est permise : après un combat entre joueurs, dans un assaut coopératif ou après
-    // l'annonce d'un autre, la dernière carte peut partir en cours de tour (Blessure soignée,
-    // bannière assignée), et il ne reste que la fin du tour.
+    // l'annonce est permise : après un combat entre joueurs (artefact volé dans la zone de jeu), dans
+    // une interaction, un assaut coopératif ou après l'annonce d'un autre, il ne reste que la fin du
+    // tour.
     if state.player(player).is_some_and(must_announce_end_of_round)
         && state.cooperative_assault.is_none()
         && can_announce_end_of_round(state, player)

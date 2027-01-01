@@ -615,6 +615,23 @@ mod tests {
     use super::*;
     use arcanum_core::{Enemy, EnemyToken, EventLog, Hex, ScenarioId, new_game};
 
+    // Spec #299, C9, issue #504 : plus de décision en attente, mais pas de fin de partie.
+    #[test]
+    fn stopped_game_is_not_finished() {
+        let random = SeatSpec::Level(arcanum_core::AiLevel::Random);
+        let config = ArenaConfig::new(ScenarioId::FirstReconnaissance, vec![random]);
+        let game = game_config(&config, 0);
+        let opening = new_game(&game, &mut game.rngs());
+        // Entre deux manches, sans la suivante : personne n'a d'action.
+        let mut log = EventLog::default();
+        for event in opening.into_iter().chain([Event::RoundEnded { round: 1 }]) {
+            log.push(0, event);
+        }
+        let mut runner = GameRunner::resume(log, Default::default(), Vec::new()).expect("reprise");
+        assert_eq!(pending_decision(runner.state()), None);
+        assert_eq!(play_out(&mut runner, 10), GameOutcome::NoLegalAction);
+    }
+
     // Spec #402, C14 : les combats de cité à plusieurs d'un siège vont dans son rapport, lus dans le
     // journal de la partie.
     #[test]
