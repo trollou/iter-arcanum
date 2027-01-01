@@ -702,7 +702,7 @@ fn next_city(
         .into_iter()
         .filter(|&color| {
             let mut in_play = state.cities.values();
-            in_play.all(|city| !city.colors().contains(color))
+            in_play.all(|city| city.color != color)
         })
         .collect();
     let mut draw = |free: &[BasicColor]| free.choose(rngs.rng(RngUsage::CityCard)).copied();

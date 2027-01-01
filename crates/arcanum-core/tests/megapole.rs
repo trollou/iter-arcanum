@@ -759,8 +759,27 @@ fn megapolis_keeps_shields_from_either_side() {
     }
     let state = done(&marching(&decor), move_to(RIGHT_HALF));
     assert!(!state.city(CITY).expect("la Mégapole").is_conquered());
+    assert_eq!(view(&state, SOLO).enemies_to_fight, [CITY]);
     let state = done(&state, Action::StartCombat);
     assert_eq!(fought(&state), decor.defenders);
+}
+
+// C13 — MKUE p. 10, 3.d : toute la moitié gauche vaincue, il en reste à droite : pas de conquête.
+#[test]
+fn megapolis_stands_while_either_half_is_defended() {
+    for (beaten, left) in [
+        (blue_defenders(), green_defenders()),
+        (green_defenders(), blue_defenders()),
+    ] {
+        let state = defeating(&assaulting(&standing(NEAR_BOTH), CITY), &beaten);
+        let events = events_of(&state, &Action::EndCombat);
+        let withdrawal = Event::HeroWithdrew {
+            player: SOLO,
+            from: CITY,
+            to: NEAR_BOTH,
+        };
+        assert_eq!(events.last(), Some(&withdrawal), "il reste {left:?}");
+    }
 }
 
 // C14 — MKUE p. 18 ; p. 10, *City Assaults* 2 : une seule conquête, des deux cases.
@@ -1053,12 +1072,14 @@ fn cooperative_participants_enter_their_own_side() {
 // C17 — MKUE p. 13, 6.d : voisin des deux moitiés, l'une ou l'autre, même celle où l'allié est entré.
 #[test]
 fn cooperative_participant_next_to_both_halves_may_choose() {
-    let state = accepted(&blitz_cooperation(NEAR_BOTH));
-    let (_, state) = coop_fight(&state, CITY, 3);
-    let steps: BTreeSet<Hex> = steps(&cooperatif::move_points(&state, 2), SAM)
-        .into_iter()
-        .collect();
-    assert_eq!(steps, BTreeSet::from([CITY, RIGHT_HALF]));
+    for (lea, half) in [(NEAR_CITY, CITY), (BELOW_RIGHT, RIGHT_HALF)] {
+        let beside = cooperatif::placed(&blitz_cooperation(NEAR_BOTH), LEA, lea);
+        let (_, state) = coop_fight(&accepted(&beside), half, 3);
+        let steps: BTreeSet<Hex> = steps(&cooperatif::move_points(&state, 2), SAM)
+            .into_iter()
+            .collect();
+        assert_eq!(steps, BTreeSet::from([CITY, RIGHT_HALF]), "{half:?}");
+    }
 }
 
 // C16 — Spec #273 (MKUE p. 13, 2.c, note) : de loin, Attaque souterraine mène à l'une ou l'autre moitié.
@@ -1073,6 +1094,7 @@ fn remote_initiator_reaches_either_half_underground() {
             level: 4,
         },
     );
+    let megapolis = state.clone();
     // Du côté droit, hors de portée d'un pas.
     let far = cooperatif::placed(&state, LEA, VILLAGE);
     assert!(view(&far, LEA).cooperative_assault_offers[0].by_spell);
@@ -1090,6 +1112,20 @@ fn remote_initiator_reaches_either_half_underground() {
         .1;
     let state = cooperatif::act(&state, flight);
     assert!(!view(&state, SAM).cooperative_by_spell);
+
+    // De la tuile à l'est, la gauche est trop loin : la droite suffit pour proposer.
+    let east = Event::TileRevealed {
+        tile: TileId::Countryside(3),
+        position: KEEP_POSITION,
+    };
+    let far = cooperatif::placed(&apply(megapolis, &east), LEA, Hex::new(6, -3));
+    let halves: BTreeSet<Hex> = cooperatif::flights(&far, LEA)
+        .into_iter()
+        .map(|(to, _)| to)
+        .filter(|to| [CITY, RIGHT_HALF].contains(to))
+        .collect();
+    assert_eq!(halves, BTreeSet::from([RIGHT_HALF]));
+    assert!(view(&far, LEA).cooperative_assault_offers[0].by_spell);
 }
 
 // --- Mégapole conquise ---

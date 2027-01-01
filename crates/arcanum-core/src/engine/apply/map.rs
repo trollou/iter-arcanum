@@ -129,9 +129,7 @@ pub(super) fn map_event(state: &mut GameState, event: &Event) {
             color,
             level,
         } => {
-            if let Some(city) = state.cities.get_mut(city)
-                && city.second.is_none()
-            {
+            if let Some(city) = state.cities.get_mut(city) {
                 city.second = Some(crate::CityHalf {
                     hex: *hex,
                     color: *color,

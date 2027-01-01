@@ -149,6 +149,10 @@ fn computer_sees_one_megapolis() {
         assert!(left > 0.0, "{left}");
         assert_eq!(goal(RIGHT, garrisons(), 0.0), left);
         assert_eq!(goal(BOTH, garrisons(), 1.0), left);
+        // Sur place, il vaut l'assaut, les deux bonus comptés.
+        if face_up {
+            assert_eq!(left, normal().goals.cities * both);
+        }
         // Il ne reste qu'un défenseur, sur une moitié ou l'autre : la même cité.
         let last = || vec![token(Enemy::Guardsmen, 1)];
         let on_the_right = goal(LEFT, [Vec::new(), last()], 0.0);
@@ -191,7 +195,7 @@ fn judge_sees_one_megapolis() {
 }
 
 /// Coopération éclair à deux : une Mégapole à deux défenseurs, Léa sur `lea`, deux Marches et des Rages en main.
-fn together(lea: Hex) -> GameState {
+fn together(lea: Hex, right: BasicColor) -> GameState {
     let scenario = Scenario::blitz_cooperation()
         .with_megapolis(9)
         .expect("deux cités");
@@ -220,7 +224,7 @@ fn together(lea: Hex) -> GameState {
         &Event::MegapolisPlaced {
             city: CITY,
             hex: RIGHT_HALF,
-            color: BasicColor::White,
+            color: right,
             level: 4,
         },
     );
@@ -237,8 +241,8 @@ fn together(lea: Hex) -> GameState {
 // fois dans la cité, par n'importe quelle moitié, la part n'est comptée qu'une fois.
 #[test]
 fn computer_values_its_share_of_a_megapolis_from_either_side() {
-    let entered = |lea: Hex, half: Hex| {
-        let proposed = together(lea);
+    let entered = |lea: Hex, half: Hex, color: BasicColor| {
+        let proposed = together(lea, color);
         let share = cooperatif::propose(&[(LEA, 1), (SAM, 1)]);
         let state = cooperatif::act(&proposed, share);
         let drawn = |state: &GameState| own_share_outcome(&view(state, LEA), &normal());
@@ -250,10 +254,34 @@ fn computer_values_its_share_of_a_megapolis_from_either_side() {
         let here = threshold_outcome(&view(&state, LEA), &normal());
         (before, taken, here.expect("au seuil"))
     };
-    let left = entered(LEFT, CITY);
-    assert_eq!(entered(RIGHT, RIGHT_HALF), left);
-    // L'entrée payée, la même issue avant et après le pas.
-    assert_eq!(left.1, left.2);
+    for color in [BasicColor::Green, BasicColor::Red, BasicColor::White] {
+        let left = entered(LEFT, CITY, color);
+        assert_eq!(entered(RIGHT, RIGHT_HALF, color), left);
+        // L'entrée payée, la même issue avant et après le pas.
+        assert_eq!(left.1, left.2, "{color:?}");
+    }
+}
+
+// C37 — MKUE p. 13, 2.d : un équipier au pied d'une moitié ou de l'autre attire autant vers la même cité.
+#[test]
+fn teammate_beside_either_half_attracts() {
+    let pull = |mate| {
+        let state = cooperatif::placed(&together(LEFT, BasicColor::White), SAM, mate);
+        let mut view = view(&state, LEA);
+        // Trop forts pour elle seule.
+        view.enemy_tokens.insert(
+            CITY,
+            (1..=2).map(|copy| token(Enemy::Golems, copy)).collect(),
+        );
+        cities_part(&view, 0.0)
+    };
+    let beside = pull(Hex::new(3, -5));
+    assert!(
+        beside > pull(cooperatif::FAR),
+        "{beside} {}",
+        pull(cooperatif::FAR)
+    );
+    assert_eq!(pull(Hex::new(6, -5)), beside);
 }
 
 // C37 — MKUE p. 7, 4.c : l'entrée par une moitié ne provoque que l'ennemi errant voisin d'elle aussi.
@@ -261,7 +289,7 @@ fn computer_values_its_share_of_a_megapolis_from_either_side() {
 #[test]
 fn share_of_a_megapolis_avoids_the_provoked_enemy() {
     let share = |rampaging: &[Hex]| {
-        let state = together(BOTH);
+        let state = together(BOTH, BasicColor::White);
         let state = cooperatif::placed(&state, SAM, LEFT);
         let proposal = cooperatif::propose(&[(LEA, 1), (SAM, 1)]);
         let state = cooperatif::act(&state, proposal);
