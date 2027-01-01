@@ -3,11 +3,12 @@
 use std::collections::BTreeSet;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CardPlay, CastTargets, CityHalf, CityRule,
-    CombatEnemy, CombatPhase, ConfigError, CooperativeAssaultOffer, DeedCard, Enemy, EnemyAbility,
-    EnemyColor, EnemyToken, Event, GameConfig, GameContent, GameRngs, GameState, Hero, Hex,
-    ManaColor, ManaPayment, PlayerId, RngUsage, Scenario, ScenarioError, Spell, Tactic, TileId,
-    TimeOfDay, apply, is_safe_space, legal_actions, view,
+    Action, AdvancedAction, Artifact, BasicAction, BasicColor, CardId, CardPlay, CastTargets,
+    CityHalf, CityRule, CombatEnemy, CombatPhase, CommonCard, CommonDeck, ConfigError,
+    CooperativeAssaultOffer, DeedCard, Enemy, EnemyAbility, EnemyColor, EnemyToken, Event,
+    GameConfig, GameContent, GameRngs, GameState, Hero, Hex, ManaColor, ManaPayment, Offer,
+    PlayerId, RngUsage, Scenario, ScenarioError, Spell, Tactic, TileId, TimeOfDay, Unit, UnitCard,
+    apply, final_score, is_safe_space, legal_actions, recruit_places, view,
 };
 
 use BasicAction::*;
@@ -129,6 +130,7 @@ fn conquered(tile: TileId, right: BasicColor, figure: Hex, hand: Vec<CardId>) ->
             level: 4,
             defenders: Vec::new(),
         }),
+        east: Some(TileId::Countryside(3)),
         ..City::default()
     }
     .events();
@@ -1088,4 +1090,306 @@ fn remote_initiator_reaches_either_half_underground() {
         .1;
     let state = cooperatif::act(&state, flight);
     assert!(!view(&state, SAM).cooperative_by_spell);
+}
+
+// --- Mégapole conquise ---
+
+/// Comme `conquered`, avec ces Boucliers du joueur, et `extra` posés après.
+fn led(tile: TileId, right: BasicColor, figure: Hex, extra: Vec<Event>) -> GameState {
+    let hand = City::default().hand;
+    let mut events = conquered(tile, right, figure, hand);
+    let conquest = events.pop().expect("la conquête");
+    events.extend([gargoyle(), minotaur(), guardsmen(), monks()].map(shield));
+    events.push(conquest);
+    events.extend(extra);
+    state_of(&events)
+}
+
+fn legal(state: &GameState) -> Vec<Action> {
+    legal_actions(state, SOLO)
+}
+
+// C18 — MKUE p. 18 : d'une moitié à l'autre, 2 points, sans assaut ; un trajet les traverse.
+#[test]
+fn moving_between_halves_costs_two() {
+    for (from, to) in [(CITY, RIGHT_HALF), (RIGHT_HALF, CITY)] {
+        let state = led(TileId::Core(6), BasicColor::Green, from, Vec::new());
+        let state = done(&state, basic(card(March, 1)));
+        assert_eq!(
+            events_of(&state, &move_to(to)),
+            [Event::HeroMoved {
+                player: SOLO,
+                from,
+                to,
+                cost: 2,
+            }]
+        );
+    }
+    let state = led(TileId::Core(6), BasicColor::Green, NEAR_RIGHT, Vec::new());
+    let state = done(&state, basic(card(March, 1)));
+    let state = done(&state, basic(card(March, 2)));
+    let steps: Vec<Hex> = events_of(&state, &Action::FollowRoute { to: CITY })
+        .iter()
+        .filter_map(|event| match event {
+            Event::HeroMoved { to, cost: 2, .. } => Some(*to),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(steps, [RIGHT_HALF, CITY]);
+}
+
+// C19 — MKUE p. 18 ; p. 7, 4 : on ne défie un ennemi errant que depuis la moitié voisine de lui.
+#[test]
+fn challenge_needs_the_adjacent_half() {
+    for (figure, allowed) in [(CITY, false), (RIGHT_HALF, true)] {
+        let state = City {
+            defenders: Vec::new(),
+            placed: vec![(prowlers(), BELOW_RIGHT)],
+            right: Some(RightHalf {
+                color: BasicColor::Green,
+                level: 4,
+                defenders: Vec::new(),
+            }),
+            ..standing(figure)
+        }
+        .state();
+        let state = apply(
+            state,
+            &Event::CityConquered {
+                hex: CITY,
+                leader: SOLO,
+            },
+        );
+        let state = done(&state, basic(card(March, 1)));
+        assert_eq!(
+            legal(&state).contains(&challenge(BELOW_RIGHT)),
+            allowed,
+            "{figure:?}"
+        );
+    }
+}
+
+fn spell(spell: Spell) -> CardId {
+    CardId::new(DeedCard::Spell(spell), 1)
+}
+
+// C20 — MKUE p. 18 ; p. 8, 3.a et 4.e : des deux cases, le bonus de tous les Boucliers et les achats
+// des deux couleurs.
+#[test]
+fn megapolis_sells_what_both_cities_sell() {
+    let artifacts: Vec<CardId> = Artifact::ALL.map(artifact).to_vec();
+    for figure in [CITY, RIGHT_HALF] {
+        let mut extra = spell_offer(&[spell(Spell::Fireball)]);
+        extra.extend(deal(CommonDeck::Artifacts, Offer::Spells, &artifacts, 0));
+        let state = led(TileId::Core(6), BasicColor::Red, figure, extra);
+        let state = done(&state, Action::Interact);
+        assert_eq!(state.influence_points(SOLO), 4, "{figure:?}");
+        let sells = |influence| {
+            let legal = legal(&with_influence(&state, influence));
+            let spells = legal
+                .iter()
+                .any(|action| matches!(action, Action::BuySpell { .. }));
+            (spells, legal.contains(&Action::BuyArtifact))
+        };
+        // 6, 7, 11 puis 12 Influence.
+        assert_eq!(sells(2), (false, false), "{figure:?}");
+        assert_eq!(sells(3), (true, false), "{figure:?}");
+        assert_eq!(sells(7), (true, false), "{figure:?}");
+        assert_eq!(sells(8), (true, true), "{figure:?}");
+    }
+}
+
+// C21 — MKUE p. 18 ; p. 8, 4.e : toutes les unités se recrutent des deux cases, avec les achats des
+// cités verte et blanche ; les lieux vus de loin (spec #355) le disent aussi.
+#[test]
+fn white_half_recruits_from_either_space() {
+    let unit = |unit| UnitCard::new(unit, 1);
+    let offered = [unit(Unit::Catapults), unit(Unit::Foresters)];
+    let actions = [
+        advanced(AdvancedAction::IceShield),
+        advanced(AdvancedAction::Agility),
+    ];
+    let mut extra = unit_events(&[], &offered);
+    extra.push(Event::CommonDeckShuffled {
+        deck: CommonDeck::EliteUnits,
+        order: vec![CommonCard::Unit(unit(Unit::AltemGuardians))],
+    });
+    extra.extend(deal(
+        CommonDeck::AdvancedActions,
+        Offer::AdvancedActions,
+        &actions,
+        1,
+    ));
+    for figure in [CITY, RIGHT_HALF] {
+        let state = led(TileId::Core(5), BasicColor::White, figure, extra.clone());
+        let places = recruit_places(&view(&state, SOLO));
+        for half in [CITY, RIGHT_HALF] {
+            assert_eq!(places.get(&half), Some(&offered.to_vec()), "{half:?}");
+        }
+        let state = with_influence(&done(&state, Action::Interact), 9);
+        let legal = legal(&state);
+        let recruits: Vec<UnitCard> = legal
+            .iter()
+            .filter_map(|action| match action {
+                Action::RecruitUnit { unit, .. } => Some(*unit),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(recruits, offered, "{figure:?}");
+        for purchase in [
+            Action::AddEliteUnit,
+            Action::BuyAdvancedAction { card: actions[0] },
+            Action::BuyAdvancedActionFromDeck,
+        ] {
+            assert!(legal.contains(&purchase), "{purchase:?} sur {figure:?}");
+        }
+        // L'offre d'actions avancées se complète, comme dans la cité verte.
+        let bought = events_of(&state, &Action::BuyAdvancedAction { card: actions[0] });
+        assert!(bought.contains(&Event::OfferCardDealt {
+            offer: Offer::AdvancedActions,
+            card: CommonCard::Deed(actions[1]),
+        }));
+    }
+}
+
+// C22 — MKUE p. 18 ; p. 11, 7.b : à côté de l'une ou l'autre moitié, +2 pour le Seigneur, une fois.
+#[test]
+fn megapolis_hand_bonus_counts_once() {
+    for (figure, bonus) in [
+        (BELOW_RIGHT, 2),
+        (NEAR_CITY, 2),
+        (NEAR_BOTH, 2),
+        (RIGHT_HALF, 2),
+        (EAST_VILLAGE, 0),
+    ] {
+        let state = led(TileId::Core(6), BasicColor::Green, figure, Vec::new());
+        assert_eq!(state.city_hand_bonus(SOLO), bonus, "{figure:?}");
+        // Une carte jouée sur cinq : la main revient à la limite, 5 et le bonus.
+        let state = done(&state, basic(card(March, 1)));
+        let drawn = events_of(
+            &state,
+            &Action::EndTurn {
+                discard: Vec::new(),
+                reclaim: None,
+                glade: None,
+                steady_tempo: false,
+            },
+        )
+        .iter()
+        .filter(|event| matches!(event, Event::CardDrawn { .. }))
+        .count();
+        assert_eq!(drawn, 1 + bonus, "{figure:?}");
+    }
+}
+
+// C23 — MKUE p. 18 ; p. 19, *Scoring* ; p. 10, *City Assaults* 2.a : un Seigneur et un décompte pour
+// les deux moitiés.
+#[test]
+fn megapolis_has_one_leader_and_scores_once() {
+    let scenario = Scenario::blitz_conquest()
+        .with_megapolis(8)
+        .expect("deux cités");
+    let mut state = cooperatif::start(scenario, 2);
+    for _ in 0..2 {
+        let tactic = match cooperatif::picker(&state) {
+            LEA => Tactic::EarlyBird,
+            _ => Tactic::GreatStart,
+        };
+        state = cooperatif::take(&state, cooperatif::picker(&state), tactic);
+    }
+    // Sam a posé le premier Bouclier ; il ne reste qu'un défenseur, à droite, que Léa vainc.
+    let state = with_megapolis(state);
+    let last = *state
+        .enemy_tokens_at(RIGHT_HALF)
+        .last()
+        .expect("un défenseur");
+    let state = whole_garrison(&state)
+        .into_iter()
+        .filter(|&token| token != last)
+        .zip([SAM, LEA, LEA, SAM, SAM])
+        .fold(state, |state, (enemy, player)| {
+            let hex = CITY;
+            let beaten = [
+                Event::EnemyTokenDiscarded {
+                    hex: if state.enemy_tokens_at(CITY).contains(&enemy) {
+                        CITY
+                    } else {
+                        RIGHT_HALF
+                    },
+                    token: enemy,
+                },
+                Event::CityShieldPlaced { player, hex, enemy },
+            ];
+            beaten.iter().fold(state, apply)
+        });
+    assert_eq!(whole_garrison(&state), [last]);
+    let state = cooperatif::placed(&state, LEA, NEAR_CITY);
+    let state = cooperatif::act(&cooperatif::move_points(&state, 2), move_to(CITY));
+    let state = cooperatif::act(&state, Action::StartCombat);
+    let state = [
+        Event::CombatPhaseStarted {
+            player: LEA,
+            phase: CombatPhase::Attack,
+        },
+        Event::EnemiesDefeated {
+            player: LEA,
+            enemies: vec![last],
+            fame: 0,
+        },
+    ]
+    .iter()
+    .fold(state, apply);
+    let events = cooperatif::events_of(&state, &Action::EndCombat);
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: SAM,
+    }));
+    let state = events.iter().fold(state, apply);
+    let points = |player| {
+        final_score(&state, player)
+            .cities
+            .map(|cities| cities.points())
+    };
+    assert_eq!((points(SAM), points(LEA)), (Some(7), Some(4)));
+}
+
+// C24 — MKUE p. 18 et 19 : la Mégapole est la seconde des deux cités ; prise, le dernier tour.
+#[test]
+fn megapolis_ends_the_conquest_as_one_city() {
+    let scenario = Scenario::solo_conquest()
+        .without_dummy()
+        .with_megapolis(8)
+        .expect("deux cités");
+    let elsewhere = Hex::new(30, -30);
+    let mut events = City {
+        scenario,
+        ..standing(NEAR_BOTH)
+    }
+    .events();
+    events.extend([
+        Event::CityPlaced {
+            hex: elsewhere,
+            color: BasicColor::Red,
+            level: 5,
+        },
+        Event::CityConquered {
+            hex: elsewhere,
+            leader: SOLO,
+        },
+    ]);
+    let progress = |state: &GameState| {
+        let conquest = view(state, SOLO).conquest.expect("une conquête");
+        (conquest.conquered, conquest.cities)
+    };
+    let state = state_of(&events);
+    assert_eq!(progress(&state), (1, 2));
+    let state = done(&done(&state, basic(card(March, 1))), move_to(RIGHT_HALF));
+    let state = done(&state, Action::StartCombat);
+    let state = defeating(&state, &both_garrisons());
+    let events = events_of(&state, &Action::EndCombat);
+    assert!(events.contains(&Event::LastTurnAnnounced { player: SOLO }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(progress(&state), (2, 2));
+    let conquest = final_score(&state, SOLO).conquest.expect("le décompte");
+    assert_eq!((conquest.conquered, conquest.cities), (2, 2));
 }
