@@ -221,12 +221,12 @@ fn arrow_keys_scroll_the_board() {
 fn recenter_restores_initial_camera() {
     let demo = demo_board();
     let initial = BoardCamera::initial(&demo.map, area());
-    let mut camera = initial;
-    camera.zoom_at(area(), pos2(10.0, 10.0), 3.0);
-    camera.drag(vec2(-250.0, 40.0));
-    camera.scroll(vec2(0.0, 1.0), 0.05);
-    camera.recenter(&demo.map, area());
-    assert_eq!(camera, initial);
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.camera.zoom_at(area(), pos2(10.0, 10.0), 3.0);
+    framing.camera.drag(vec2(-250.0, 40.0));
+    framing.camera.scroll(vec2(0.0, 1.0), 0.05);
+    framing.recenter(&demo.map, area());
+    assert_eq!(framing.camera, initial);
 }
 
 /// La zone plus basse d'une image suivante : le panneau du bas a pris sa hauteur.
@@ -244,6 +244,9 @@ fn untouched_camera_frames_the_whole_map_again_when_area_shrinks() {
         framing.camera,
         BoardCamera::initial(&demo.map, shorter_area())
     );
+    // Deux changements de suite : au chargement, puis à « Voir ma main ».
+    framing.follow(&demo.map, area());
+    assert_eq!(framing.camera, BoardCamera::initial(&demo.map, area()));
 }
 
 // Spec 075, C36 : sans changement de taille, un défilement automatique (tuile révélée) reste.
@@ -262,8 +265,9 @@ fn same_area_size_keeps_an_automatic_scroll() {
 fn camera_taken_over_by_the_player_ignores_area_changes() {
     let demo = demo_board();
     let mut framing = BoardFraming::new(&demo.map, area());
-    framing.take_over();
+    let before = framing.camera;
     framing.camera.drag(vec2(80.0, 0.0));
+    framing.after_gestures(before);
     let chosen = framing.camera;
     framing.follow(&demo.map, shorter_area());
     assert_eq!(framing.camera, chosen);
@@ -274,8 +278,26 @@ fn camera_taken_over_by_the_player_ignores_area_changes() {
 fn recenter_makes_the_camera_follow_the_area_again() {
     let demo = demo_board();
     let mut framing = BoardFraming::new(&demo.map, area());
-    framing.take_over();
+    let before = framing.camera;
+    framing.camera.drag(vec2(80.0, 0.0));
+    framing.after_gestures(before);
     framing.recenter(&demo.map, area());
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
+}
+
+// Spec 075, C37 : un clic long, ou la molette à la butée, ne changent pas la vue.
+#[test]
+fn gesture_that_leaves_the_view_unchanged_keeps_following_the_area() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    let before = framing.camera;
+    framing.camera.drag(vec2(0.0, 0.0));
+    framing.camera.zoom_at(area(), pos2(10.0, 10.0), 0.0);
+    framing.after_gestures(before);
     framing.follow(&demo.map, shorter_area());
     assert_eq!(
         framing.camera,

@@ -138,20 +138,17 @@ impl IterArcanumApp {
             framing.recenter(map, area);
             self.recenter_requested = false;
         }
-        // Reprise après le recadrage : il remplace tout le cadrage.
-        let mut taken_over = false;
         let camera = &mut framing.camera;
+        let before_gestures = *camera;
         if response.dragged_by(PointerButton::Primary) || response.dragged_by(PointerButton::Middle)
         {
             camera.drag(response.drag_delta());
             camera.keep_within(&bounds);
-            taken_over = true;
         }
         if let Some(cursor) = response.hover_pos() {
             let steps = ui.input(|input| wheel_steps(&input.events));
             if steps != 0.0 {
                 camera.zoom_within(area, cursor, steps, &bounds);
-                taken_over = true;
             }
         }
         if !ui.ctx().egui_wants_keyboard_input() {
@@ -173,20 +170,16 @@ impl IterArcanumApp {
             });
             if key_steps != 0.0 {
                 camera.zoom_within(area, area.center(), key_steps, &bounds);
-                taken_over = true;
             }
             if direction != Vec2::ZERO {
                 camera.scroll(direction, seconds);
                 camera.keep_within(&bounds);
-                taken_over = true;
                 // Le défilement continue tant que la flèche reste enfoncée.
                 ui.ctx().request_repaint();
             }
         }
 
-        if taken_over {
-            framing.take_over();
-        }
+        framing.after_gestures(before_gestures);
         let camera = &mut framing.camera;
 
         // Essai d'animation (spec 075, Q6) : le temps d'egui, et le début du dernier glissement.

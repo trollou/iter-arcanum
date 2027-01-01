@@ -62,8 +62,8 @@ impl BoardFraming {
         }
     }
 
-    /// Le joueur déplace ou zoome : sa vue ne bouge plus d'elle-même.
-    pub fn take_over(&mut self) {
+    /// Après les gestes du joueur, `before` étant la caméra d'avant eux.
+    pub fn after_gestures(&mut self, _before: BoardCamera) {
         self.followed = None;
     }
 
@@ -141,10 +141,6 @@ impl BoardCamera {
             center: pos2(center.x, center.y / BOARD_TILT),
             zoom: zoom.clamp(MIN_ZOOM, MAX_ZOOM),
         }
-    }
-
-    pub fn recenter(&mut self, map: &Map, area: Rect) {
-        *self = BoardCamera::initial(map, area);
     }
 
     /// Vue isométrique : la verticale est écrasée par l'inclinaison (spec 075).
