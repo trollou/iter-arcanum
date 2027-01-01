@@ -108,7 +108,7 @@ pub struct IterArcanumApp {
     /// Spec #523 : depuis quand chaque héros est posé sur sa case, et ceux dont les pièces sont
     /// déjà chargées.
     hero_arrivals: crate::HeroArrivals,
-    /// La partie que suivent ces horloges (`ClientSession::shown_game`).
+    /// La partie que suivent les horloges d'animation (`ClientSession::shown_game`).
     clocked_game: (u64, u64),
     preloaded_heroes: std::collections::BTreeSet<arcanum_core::Hero>,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
@@ -478,6 +478,20 @@ impl eframe::App for IterArcanumApp {
 }
 
 impl IterArcanumApp {
+    /// Une autre partie à l'écran : les horloges d'animation repartent, car elle a les siennes
+    /// (spec #523, L2 et C10) et ses numéros recommencent à 1 (issue #526).
+    fn follow_shown_game(&mut self) {
+        if self.client.shown_game() != self.clocked_game {
+            self.clocked_game = self.client.shown_game();
+            self.hero_arrivals = Default::default();
+            self.walk_start = None;
+            self.departure_start = None;
+            self.dummy_flip_start = None;
+            self.ai_move_start = None;
+            self.site_call = Default::default();
+        }
+    }
+
     /// L'écran d'une image : lancement, ou partie avec sa barre, ses panneaux et ses fenêtres.
     fn screen(&mut self, ui: &mut egui::Ui) {
         self.shortcuts(ui);
@@ -486,12 +500,7 @@ impl IterArcanumApp {
             self.framed_generation = self.client.generation();
             self.camera = None;
         }
-        // Spec #523 (L2, C10) : ses figurines ont leurs propres horloges, et ses trajets leurs numéros.
-        if self.client.shown_game() != self.clocked_game {
-            self.clocked_game = self.client.shown_game();
-            self.hero_arrivals = Default::default();
-            self.walk_start = None;
-        }
+        self.follow_shown_game();
         let ctx = ui.ctx().clone();
         // Au lancement : l'écran de nouvelle partie seul (spec 078), sans plateau ni panneau.
         if self.client.game().is_none() {
@@ -684,5 +693,56 @@ mod tests {
         // Aucune texture à envoyer : pas de rendu dans ce test.
         output.textures_delta.clear();
         assert_eq!(ctx.theme(), egui::Theme::Dark);
+    }
+
+    fn french() -> Catalog {
+        Catalog::load(
+            &crate::repository_assets_dir().join("i18n"),
+            &arcanum_i18n::Language("fr".into()),
+        )
+        .expect("fr.json du dépôt")
+    }
+
+    // Issue #526 : les numéros d'animation repartent de 1 à chaque partie, nouvelle ou chargée ; une
+    // heure gardée de la précédente ferait passer la première animation pour finie.
+    #[test]
+    fn animation_clocks_restart_with_each_shown_game() {
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let client = ClientSession::launch(Some(dir.path().to_path_buf()));
+        let mut app = IterArcanumApp::new(client, french(), None);
+        let set_clocks = |app: &mut IterArcanumApp| {
+            app.walk_start = Some((1, 2.0));
+            app.departure_start = Some((1, 2.0));
+            app.dummy_flip_start = Some((1, 2.0));
+            app.ai_move_start = Some((1, 2.0));
+            app.site_call = crate::SiteCall::called_at(2.0);
+        };
+        let assert_restarted = |app: &IterArcanumApp| {
+            assert_eq!(app.walk_start, None, "marche");
+            assert_eq!(app.departure_start, None, "ennemis vaincus");
+            assert_eq!(app.dummy_flip_start, None, "joueur fantôme");
+            assert_eq!(app.ai_move_start, None, "coup de l'ordinateur");
+            assert_eq!(app.site_call, crate::SiteCall::default(), "appel des sites");
+        };
+        let run = |app: &mut IterArcanumApp, command| {
+            app.client.command(command);
+            app.client.run_frame();
+        };
+
+        set_clocks(&mut app);
+        run(&mut app, crate::Command::StartNewGame);
+        app.follow_shown_game();
+        assert_restarted(&app);
+
+        // Tant que la même partie reste à l'écran, les horloges avancent.
+        set_clocks(&mut app);
+        app.follow_shown_game();
+        assert_eq!(app.departure_start, Some((1, 2.0)), "même partie");
+
+        // Charger par-dessus la partie en cours.
+        run(&mut app, crate::Command::OpenLoad);
+        run(&mut app, crate::Command::Load(0));
+        app.follow_shown_game();
+        assert_restarted(&app);
     }
 }

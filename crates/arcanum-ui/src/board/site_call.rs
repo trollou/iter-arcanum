@@ -21,6 +21,15 @@ pub struct SiteCall {
 }
 
 impl SiteCall {
+    /// Un appel passé à `started`, pour les tests qui veulent une horloge à effacer.
+    #[cfg(test)]
+    pub(crate) fn called_at(started: f64) -> Self {
+        Self {
+            started: Some(started),
+            ..Self::default()
+        }
+    }
+
     /// Le début de l'appel à passer au plateau pour cette image (`BoardInput::site_call`).
     pub fn update(&mut self, input: &BoardInput<'_>) -> Option<f64> {
         // C7 : rien ne change tant que la figurine glisse vers sa case.
