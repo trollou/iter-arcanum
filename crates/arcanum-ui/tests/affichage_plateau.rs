@@ -10,11 +10,11 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ARROW_SCROLL_SPEED, BOARD_ACTION_KINDS, BOARD_BACKGROUND, BoardCamera, BoardInput, BoardScreen,
-    DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM, OverlayKind, ZOOM_STEP,
-    board_action_image, board_images, board_screen, feature_image, figure_image, hero_figure_image,
-    hex_center, hex_corners, point_to_hex, relief_image, repository_assets_dir, svg_size,
-    terrain_color, terrain_image,
+    ARROW_SCROLL_SPEED, BOARD_ACTION_KINDS, BOARD_BACKGROUND, BoardCamera, BoardFraming,
+    BoardInput, BoardScreen, DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM, OverlayKind,
+    ZOOM_STEP, board_action_image, board_images, board_screen, feature_image, figure_image,
+    hero_figure_image, hex_center, hex_corners, point_to_hex, relief_image, repository_assets_dir,
+    svg_size, terrain_color, terrain_image,
 };
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -227,6 +227,60 @@ fn recenter_restores_initial_camera() {
     camera.scroll(vec2(0.0, 1.0), 0.05);
     camera.recenter(&demo.map, area());
     assert_eq!(camera, initial);
+}
+
+/// La zone plus basse d'une image suivante : le panneau du bas a pris sa hauteur.
+fn shorter_area() -> Rect {
+    Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 480.0))
+}
+
+// Spec 075, C36 (issue #520).
+#[test]
+fn untouched_camera_frames_the_whole_map_again_when_area_shrinks() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
+}
+
+// Spec 075, C36 : sans changement de taille, un défilement automatique (tuile révélée) reste.
+#[test]
+fn same_area_size_keeps_an_automatic_scroll() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.camera.drag(vec2(80.0, 0.0));
+    let scrolled = framing.camera;
+    framing.follow(&demo.map, area().translate(vec2(0.0, 30.0)));
+    assert_eq!(framing.camera, scrolled);
+}
+
+// Spec 075, C37.
+#[test]
+fn camera_taken_over_by_the_player_ignores_area_changes() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.take_over();
+    framing.camera.drag(vec2(80.0, 0.0));
+    let chosen = framing.camera;
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(framing.camera, chosen);
+}
+
+// Spec 075, C38.
+#[test]
+fn recenter_makes_the_camera_follow_the_area_again() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.take_over();
+    framing.recenter(&demo.map, area());
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
 }
 
 // --- Plateau de démonstration ---

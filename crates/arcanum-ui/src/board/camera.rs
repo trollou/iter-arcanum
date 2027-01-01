@@ -38,6 +38,37 @@ pub struct BoardCamera {
     pub zoom: f32,
 }
 
+/// La caméra du plateau de jeu et qui la tient : tant que le joueur n'y a pas touché, elle suit la
+/// taille de la zone, qui change après la première image (issue #520).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoardFraming {
+    pub camera: BoardCamera,
+    /// Taille de la zone du dernier cadrage ; aucune une fois que le joueur a la main.
+    followed: Option<Vec2>,
+}
+
+impl BoardFraming {
+    pub fn new(map: &Map, area: Rect) -> BoardFraming {
+        BoardFraming {
+            camera: BoardCamera::initial(map, area),
+            followed: Some(area.size()),
+        }
+    }
+
+    /// Recadre si la zone a changé de taille et que le joueur n'a pas la main.
+    pub fn follow(&mut self, _map: &Map, _area: Rect) {}
+
+    /// Le joueur déplace ou zoome : sa vue ne bouge plus d'elle-même.
+    pub fn take_over(&mut self) {
+        self.followed = None;
+    }
+
+    /// Recentrer : tout le plateau, qui suit de nouveau la zone.
+    pub fn recenter(&mut self, map: &Map, area: Rect) {
+        *self = BoardFraming::new(map, area);
+    }
+}
+
 /// Bornes de la caméra pour un plateau et une zone : zoom minimal et rectangle où reste le centre
 /// (spec 075, C5 à C7).
 #[derive(Clone, Copy, Debug, PartialEq)]
