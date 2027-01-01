@@ -28,6 +28,8 @@ pub const FIT_ZOOM_OUT: f32 = 0.5;
 pub const STANDING_HEIGHT: f32 = 1.2;
 /// Marge laissée autour d'une tuile révélée, en points (issue #182).
 const REVEAL_MARGIN: f32 = 12.0;
+/// Écart, en points à l'écran ou en part du zoom, sous lequel la vue n'a pas bougé.
+const UNMOVED: f32 = 1e-3;
 /// Marge du cadrage initial, de chaque côté.
 const FIT_MARGIN: f32 = 0.05;
 
@@ -63,8 +65,13 @@ impl BoardFraming {
     }
 
     /// Après les gestes du joueur, `before` étant la caméra d'avant eux.
-    pub fn after_gestures(&mut self, _before: BoardCamera) {
-        self.followed = None;
+    pub fn after_gestures(&mut self, before: BoardCamera) {
+        // Un clic long ou la molette à la butée ne changent rien, à l'arrondi près.
+        let zoomed = (self.camera.zoom - before.zoom).abs() > UNMOVED * before.zoom;
+        let moved = (self.camera.center - before.center).length() * before.zoom > UNMOVED;
+        if zoomed || moved {
+            self.followed = None;
+        }
     }
 
     /// Recentrer : tout le plateau, qui suit de nouveau la zone.
