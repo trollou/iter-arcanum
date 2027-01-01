@@ -161,7 +161,7 @@
         "HeroFigurePlaced": {
           "player": 0,
           "hex": {
-            "q": 2,
+            "q": 4,
             "r": -3
           }
         }
@@ -682,6 +682,24 @@
             "GreenGreen",
             "BrownViolet"
           ]
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "CrystalGained": {
+          "player": 0,
+          "color": "Blue"
+        }
+      }
+    },
+    {
+      "decision": 0,
+      "event": {
+        "TurnStarted": {
+          "player": 0,
+          "turn": 1
         }
       }
     }

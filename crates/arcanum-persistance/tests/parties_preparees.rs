@@ -532,17 +532,24 @@ fn random_city_in_view() -> Vec<Event> {
 }
 
 /// Spec #502 : bac à sable, Mégapole de niveau 9, la tuile royaume 5 (cité verte) prochaine de la
-/// pioche ; au village, de quoi explorer l'emplacement (1, 1) puis s'approcher.
+/// pioche ; sur la clairière de la campagne 2, de quoi explorer l'emplacement (1, 1) puis s'approcher par
+/// le marais, sans provoquer les orques de la tuile.
 fn megapolis_in_view() -> Vec<Event> {
-    Sandbox {
+    let mut events = Sandbox {
         scenario: sandbox_megapolis(9),
-        figure: Some(VILLAGE),
+        figure: Some(NEXT_TO_SWAMP),
         hand: conquest_hand(),
         next: vec![TileId::Core(5), TileId::Countryside(3), TileId::Core(2)],
         ..Sandbox::default()
     }
-    .events()
+    .events();
+    events.extend(crystals(&[BasicColor::Blue]));
+    turn_start(events)
 }
+
+/// La clairière de la campagne 2, et le marais de la tuile royaume 5, voisin des deux moitiés.
+const NEXT_TO_SWAMP: Hex = Hex::new(4, -3);
+const SWAMP: Hex = Hex::new(4, -4);
 
 /// Spec #502 : Mégapole rouge et blanche de niveau 22, ses dix défenseurs retournés, la figurine
 /// voisine des deux moitiés. Le rouge rend brutal et le blanc ajoute une armure : deux bonus à lire.
@@ -4146,15 +4153,27 @@ fn prepared() -> Vec<Prepared> {
                     position: TilePosition::from_lattice(1, 1),
                 };
                 let mut state = runner.state().clone();
+                let play = |state: GameState, action, rngs: &mut GameRngs| {
+                    let events = decide(&state, SOLO, &action, rngs).expect("légale");
+                    events.iter().fold(state, apply)
+                };
                 for action in [basic(card(March, 1)), explore] {
-                    let events = decide(&state, SOLO, &action, &mut rngs).expect("légale");
-                    state = events.iter().fold(state, apply);
+                    state = play(state, action, &mut rngs);
                 }
                 let city = state.city(RIGHT_HALF).expect("la Mégapole").clone();
                 assert_eq!((city.color, city.level), (BasicColor::Green, 5));
                 assert_eq!(city.second.map(|half| half.level), Some(4));
                 let hidden = view(&state, SOLO).face_down_defenders;
                 assert_eq!([CITY, RIGHT_HALF].map(|hex| hidden[&hex].len()), [3, 3]);
+                // S'approcher d'une case retourne les deux moitiés.
+                for action in [
+                    strong_crystal(card(Stamina, 1), 0),
+                    basic(card(Swiftness, 1)),
+                    Action::MoveHero { to: SWAMP },
+                ] {
+                    state = play(state, action, &mut rngs);
+                }
+                assert!(!state.is_face_down(CITY) && !state.is_face_down(RIGHT_HALF));
             },
         },
         Prepared {
