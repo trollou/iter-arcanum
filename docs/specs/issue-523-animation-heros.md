@@ -1,6 +1,6 @@
 # #523 — Animer les figurines des héros
 
-- Statut : implémentée (validée par Mathieu le 2027-01-01, décisions D1 à D7)
+- Statut : implémentée (validée par Mathieu le 2027-01-01, décisions D1 à D7 ; D8 après la fusion)
 - Issue : #523 (milestone v0.8.0) ; reprend la partie « héros » de #4, qui garde les monstres
 - Dépend de : spec 075 (essai d'animation : respiration C34, glissement C35, L6, L7), spec #5 (préférence « Animations »),
   spec #200 (coups animés de l'ordinateur), spec #192 (figurines des autres joueurs), spec 081 (bruits de pas) ; toutes implémentées
@@ -32,8 +32,8 @@ Aucune règle du livret : les animations ne changent rien à la partie. Ce que l
 | Norowas | « L'escrimeur » : l'épée fait deux tours, pointe vers le ciel avec un reflet, puis il salue, lame devant le visage. |
 
 - **Rythme** : une séquence de 4,9 s à la fin de chaque période de 15 s, comptée depuis l'arrivée du héros sur sa case.
-- **Marche** : deux pas par case, 550 ms par case au lieu de 150 (D3), pour tous les héros. La vitesse de l'ordinateur la
-  multiplie comme ses autres animations (spec #200, C19) : 1,1 s, 0,55 s ou 0,275 s par case.
+- **Marche** : deux pas par case, 300 ms par case au lieu de 150 (D8), pour tous les héros. La vitesse de l'ordinateur la
+  multiplie comme ses autres animations (spec #200, C19) : 0,6 s, 0,3 s ou 0,15 s par case.
 - **Animations coupées** : l'image fixe d'aujourd'hui, posée aussitôt sur sa case.
 
 ## Modèle
@@ -73,7 +73,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Déplacement
 
-- **C6** — Après un pas vers une voisine, la figurine est en marche, à mi-chemin à 275 ms, et sur sa case au repos à 550 ms ; sur
+- **C6** — Après un pas vers une voisine, la figurine est en marche, à mi-chemin à 150 ms, et sur sa case au repos à 300 ms ; sur
   un trajet de trois cases, elle en suit les cases dans l'ordre (`figure_slides_along_its_route`, adapté ;
   `moving_hero_walks_two_steps_per_space`).
 - **C7** — Un déplacement pendant une séquence l'interrompt : la figurine marche aussitôt, et la séquence suivante se compte
@@ -91,7 +91,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Bruits de pas
 
-- **C13** — Un déplacement de trois cases fait entendre six pas, deux par case, un à chaque pied posé : délais 0 ; 0,275 s ; 0,55 s…
+- **C13** — Un déplacement de trois cases fait entendre six pas, deux par case, un à chaque pied posé : délais 0 ; 0,15 s ; 0,3 s…
   (`footsteps_follow_the_walk`, adapté) (D6). Le bruit reste celui du trajet : aucun pendant une séquence.
 
 ### Animations coupées, images
@@ -131,8 +131,8 @@ La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s »
 | Point | Question | Cas |
 |---|---|---|
 | Nombre de joueurs | Jusqu'à quatre héros animés | C9, C10, L1 |
-| Ordinateur | Ses tours s'allongent de 0,4 s par case à vitesse normale ; « Accélérer » les coupe toujours | C8 |
-| Boutons de site | Leur appel attend l'arrivée de la figurine, donc 0,4 s de plus par case ; les boutons, eux, répondent aussitôt | `call_waits_for_the_walk`, inchangé |
+| Ordinateur | Ses tours s'allongent de 0,15 s par case à vitesse normale ; « Accélérer » les coupe toujours | C8 |
+| Boutons de site | Leur appel attend l'arrivée de la figurine, donc 0,15 s de plus par case ; les boutons, eux, répondent aussitôt | `call_waits_for_the_walk`, inchangé |
 | Bruits de pas | Deux par case, calés sur `WALK_STEP_SECONDS` | C13 |
 | Temps de calcul | Une quinzaine de pièces par héros, 30 images par seconde au plus ; chargement d'avance une seule fois par héros | vérification à l'œil |
 
@@ -148,8 +148,8 @@ Non concernés : sauvegarde, tutoriel (aucune étape n'attend la fin d'un trajet
 
 **Ergonomie** (`docs/ergonomie.md`) : G9 (les animations se coupent et n'empêchent jamais de consulter ni de jouer), M2 (rien n'est
 dit par la seule animation). **Exception à M1** (« moins d'une seconde ») : la séquence dure 4,9 s et ne montre aucun changement.
-C'est un mouvement d'ambiance demandé par Mathieu, qui ne bloque rien et reste absent 10 s sur 15. Un long trajet dépasse aussi
-la seconde (D3).
+C'est un mouvement d'ambiance demandé par Mathieu, qui ne bloque rien et reste absent 10 s sur 15. Un trajet de quatre
+  cases ou plus dépasse aussi la seconde (D8).
 
 **Parties préparées** : aucune nouvelle. `monastere` (Arythea), `competences` (Tovak), `competences-goldyx`,
 `competences-norowas` : attendre une séquence, puis jouer un déplacement de deux cases. Une partie à plusieurs pour C9 et C10.
@@ -170,9 +170,11 @@ Aucune.
   moulinet) pour Arythea, T2 pour Tovak, G1 pour Goldyx, N1 pour Norowas. Cas C3.
 - **D2** (Mathieu, 2027-01-01) — Marche sur place, sans pas de côté : les cases sont trop chargées. Jugée « parfaite », son rythme ne
   change pas.
-- **D3** (Mathieu, 2027-01-01) — 550 ms par case ; 350 ms étaient trop rapides pour voir la marche. Cas C6, C8.
+- **D3** (Mathieu, 2027-01-01) — 550 ms par case ; 350 ms étaient trop rapides pour voir la marche. Cas C6, C8. Remplacée par D8.
 - **D4** (Mathieu, 2027-01-01) — La même marche sert aux déplacements. Cas C6.
 - **D5** (Mathieu, 2027-01-01) — Maquette des quatre héros validée, après correction de la rupture de Goldyx. Cas C4, C5.
 - **D6** (Mathieu, 2027-01-01) — Deux bruits de pas par case, un à chaque pied posé. Cas C13. La spec 081 (C14 : un bruit par case)
   est corrigée dans la même PR.
 - **D7** (Mathieu, 2027-01-01) — À plusieurs, tous les héros jouent leur séquence, décalées au départ. Cas C9, C10.
+- **D8** (Mathieu, 2027-01-01, après la fusion) — 300 ms par case : en jeu, 550 ms sont trop lents. La marche garde deux pas
+  et deux bruits par case ; les séquences ne changent pas. Cas C6, C8, C13.

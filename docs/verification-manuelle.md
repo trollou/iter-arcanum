@@ -244,8 +244,8 @@ pouvait pas gagner le combat, la fenêtre des cristaux n'a été vue que par les
 - Les actions du lieu (interagir, piller, incendier, entrer, offrande, défier, engager le combat) sont des boutons ronds posés
   au-dessus de leur case (spec 075) : les repérer sur une capture, comme les cases.
 - **Capturer une animation** (issue #50) : une capture prend environ 0,6 s, plus que l'effacement d'un ennemi vaincu (0,8 s)
-  ou une case de la marche de la figurine (550 ms, spec #523) : à vitesse normale, on ne voit que l'arrivée. Lancer le jeu
-  ralenti, par exemple `ARCANUM_VERIF_RALENTI=10 scripts/verif-manuelle.sh demarrer` (8 s d'effacement, 5,5 s par case), puis
+  ou une case de la marche de la figurine (300 ms, spec #523) : à vitesse normale, on ne voit que l'arrivée. Lancer le jeu
+  ralenti, par exemple `ARCANUM_VERIF_RALENTI=10 scripts/verif-manuelle.sh demarrer` (8 s d'effacement, 3 s par case), puis
   enchaîner les captures. Toutes les animations du plateau ralentissent (respiration du héros comprise), pas le son des pas,
   ni le défilement au clavier. Le jeu lit la variable `ARCANUM_ANIMATION_SCALE` (nombre positif, sinon 1) : on peut aussi
   la poser hors du script. La fluidité se juge sur un poste avec écran. La séquence d'un héros (spec #523) commence 10,1 s

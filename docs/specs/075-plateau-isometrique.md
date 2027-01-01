@@ -171,7 +171,7 @@ sur la figurine du héros de la partie seulement :
 | Animation | Mouvement |
 |---|---|
 | Respiration | hauteur de la figurine ± 2 %, période 3 s |
-| Déplacement | la figurine glisse d'une case à la suivante, 550 ms par case (150 avant la spec #523), le long du trajet joué |
+| Déplacement | la figurine glisse d'une case à la suivante, 300 ms par case (150 avant la spec #523), le long du trajet joué |
 
 - Calculées à partir d'un temps injecté (`BoardInput::time`, en secondes) : l'écran reste une fonction pure.
 - Le plateau se redessine au plus **30 fois par seconde** pour l'essai, et seulement quand il est affiché et que la fenêtre
@@ -294,8 +294,8 @@ Tests dans `crates/arcanum-ui/tests/plateau_isometrique.rs`, sauf mention. Les c
 
 - **C34** — La hauteur de la figurine du héros varie de ± 2 % et revient à sa valeur après 3 s ; les autres éléments
   debout sont identiques à tout instant (`hero_breathing_is_periodic_and_alone`).
-- **C35** — Après un pas vers une voisine, la figurine est à mi-chemin à 275 ms et sur sa case à 550 ms (spec
-  #523, D3 ; 75 et 150 ms avant elle) ; pour un trajet de trois cases, elle suit les cases du trajet dans l'ordre (`figure_slides_along_its_route`).
+- **C35** — Après un pas vers une voisine, la figurine est à mi-chemin à 150 ms et sur sa case à 300 ms (spec
+  #523, D8 ; 75 et 150 ms avant elle) ; pour un trajet de trois cases, elle suit les cases du trajet dans l'ordre (`figure_slides_along_its_route`).
 
 ### Tests existants modifiés
 

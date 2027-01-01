@@ -290,18 +290,18 @@ fn same_cue_once_per_frame() {
 #[test]
 fn footsteps_follow_the_walk() {
     // Spec #523, C13 : deux bruits par case, un à chaque pied posé par la figurine.
-    let mut director = AudioDirector::new(Duration::from_millis(550));
+    let mut director = AudioDirector::new(Duration::from_millis(300));
     director.update(EXPLORATION, &[]);
     let events = [moved(SOLO), moved(SOLO), moved(SOLO)];
     assert_eq!(
         cues(&director.update(EXPLORATION, &events)),
         vec![
             (Cue::Footstep, 0, Duration::ZERO),
-            (Cue::Footstep, 1, Duration::from_millis(275)),
-            (Cue::Footstep, 2, Duration::from_millis(550)),
-            (Cue::Footstep, 3, Duration::from_millis(825)),
-            (Cue::Footstep, 4, Duration::from_millis(1100)),
-            (Cue::Footstep, 5, Duration::from_millis(1375)),
+            (Cue::Footstep, 1, Duration::from_millis(150)),
+            (Cue::Footstep, 2, Duration::from_millis(300)),
+            (Cue::Footstep, 3, Duration::from_millis(450)),
+            (Cue::Footstep, 4, Duration::from_millis(600)),
+            (Cue::Footstep, 5, Duration::from_millis(750)),
         ]
     );
 }

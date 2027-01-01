@@ -56,8 +56,8 @@ pub const DEPARTURE_SECONDS: f64 = 0.8;
 pub const BREATHING_AMPLITUDE: f32 = 0.02;
 pub const BREATHING_PERIOD: f64 = 3.0;
 
-/// Marche de la figurine, par case (spec 075, C35 ; 550 ms depuis la spec #523, D3).
-pub(crate) const WALK_STEP: std::time::Duration = std::time::Duration::from_millis(550);
+/// Marche de la figurine, par case (spec 075, C35 ; 300 ms depuis la spec #523, D8).
+pub(crate) const WALK_STEP: std::time::Duration = std::time::Duration::from_millis(300);
 pub const WALK_STEP_SECONDS: f64 = WALK_STEP.as_secs_f64();
 
 /// Pas de la figurine par case (spec #523).
