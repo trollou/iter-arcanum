@@ -682,7 +682,7 @@ fn board_option(ui: &mut egui::Ui, board: &crate::BoardOption, clicked: &mut Opt
 /// emplacements libres.
 fn shape_preview(ui: &mut egui::Ui, shape: arcanum_core::MapShape) {
     use arcanum_core::TilePosition;
-    let (rect, _) = ui.allocate_exact_size(vec2(190.0, 150.0), Sense::hover());
+    let (rect, _) = ui.allocate_exact_size(vec2(210.0, 190.0), Sense::hover());
     let first = shape.first_positions();
     let spots: Vec<(TilePosition, egui::Pos2)> = (-1..=5)
         .flat_map(|i| (-3..=5).map(move |j| (i, j)))
@@ -695,9 +695,14 @@ fn shape_preview(ui: &mut egui::Ui, shape: arcanum_core::MapShape) {
             (position, pos2(3f32.sqrt() * (q + r / 2.0), 1.5 * r))
         })
         .collect();
-    let bounds = egui::Rect::from_points(&spots.iter().map(|(_, p)| *p).collect::<Vec<_>>());
-    let scale =
-        ((rect.width() - 50.0) / bounds.width()).min((rect.height() - 50.0) / bounds.height());
+    // Chaque tuile par ses sept cases, droites comme sur le plateau de jeu.
+    let side = 3f32.sqrt();
+    let cells: Vec<Vec2> = std::iter::once(Vec2::ZERO)
+        .chain((0..6).map(|k| Vec2::angled(std::f32::consts::TAU * k as f32 / 6.0) * side))
+        .collect();
+    let bounds = egui::Rect::from_points(&spots.iter().map(|(_, p)| *p).collect::<Vec<_>>())
+        .expand2(vec2(1.5 * side, 2.5));
+    let scale = (rect.width() / bounds.width()).min(rect.height() / bounds.height());
     for (position, point) in spots {
         let center = rect.center() + (point - bounds.center()) * scale;
         let fill = if position == TilePosition::ORIGIN {
@@ -707,17 +712,25 @@ fn shape_preview(ui: &mut egui::Ui, shape: arcanum_core::MapShape) {
         } else {
             BOX_STROKE
         };
-        let radius = 2.45 * scale;
-        let points = (0..6)
-            .map(|k| {
-                center + Vec2::angled(std::f32::consts::TAU * (k as f32 / 6.0 + 0.03)) * radius
-            })
-            .collect();
-        ui.painter().add(egui::Shape::convex_polygon(
-            points,
-            fill,
-            Stroke::new(1.0, INACTIVE),
-        ));
+        let hexagon = |center: egui::Pos2, radius: f32| -> Vec<egui::Pos2> {
+            (0..6)
+                .map(|k| {
+                    center + Vec2::angled(std::f32::consts::TAU * (k as f32 + 0.5) / 6.0) * radius
+                })
+                .collect()
+        };
+        // Le contour d'abord, puis les cases par-dessus : seul le bord de la tuile se voit.
+        for (radius, color) in [(1.0, INACTIVE), (0.88, fill)] {
+            for cell in &cells {
+                // Resserrées vers le centre, pour que les cases d'une tuile se touchent.
+                let offset = *cell * scale * if radius < 1.0 { 0.9 } else { 1.0 };
+                ui.painter().add(egui::Shape::convex_polygon(
+                    hexagon(center + offset, radius * scale),
+                    color,
+                    Stroke::NONE,
+                ));
+            }
+        }
     }
 }
 
