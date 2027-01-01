@@ -3,8 +3,8 @@
 - Statut : à valider
 - Issue : #439 (milestone v0.8.0)
 - Dépend de : #193 (conquêtes compétitives), #194 (combat entre joueurs), #191 (moteur à plusieurs), #192 (écran partagé, fenêtre
-  de fin), #307 (détail du tableau des scores), #438 (réglage des cités), #201 et #303 (ordinateurs) ; bug #504 corrigé d'abord
-  (voir Modèle)
+  de fin), #307 (détail du tableau des scores), #438 (réglage des cités), #201 et #303 (ordinateurs) ; bug #504
+  (corrigé, voir Modèle)
 - Livret : MKUE p. 22, *One to Return* ; p. 7, 7.d, 8.d et 8.e ; p. 12, 1 ; p. 13 ; p. 14, *Map Shape*
 - Crates touchées : arcanum-core, arcanum-players (note, arène), arcanum-persistance (score inscrit, empreinte du format, parties
   préparées), arcanum-i18n (libellés), arcanum-audio (rien d'autre que l'issue transmise), arcanum-ui
@@ -52,9 +52,8 @@ to Return*, **Un seul reviendra** ; *Epic version*, **Version épique** ; *Elimi
 - **Joueur** : **éliminé** ou non. Un joueur éliminé garde son numéro, son héros, ses cartes et sa Gloire (affichage), mais sort
   de l'ordre du tour et n'a plus de figurine.
 - **Portail fermé** : pas de donnée nouvelle, il se déduit du scénario et de la manche (2 et plus).
-- **Préalable, bug #504** : un joueur qui commence sans carte en main ni dans son deck et attaque un autre joueur bloque la
-  partie. Il existe déjà en Conquête éclair, mais ici on se bat bien plus : 3 parties d'ordinateurs sur 50 de l'essai. À corriger
-  avant le premier fil de code.
+- **Préalable, bug #504** : un joueur qui commençait sans carte en main ni dans son deck et attaquait un autre joueur bloquait la
+  partie (3 parties d'ordinateurs sur 50 de l'essai). Corrigé dans `main` par la PR #506.
 
 **Essai de faisabilité** (arène, ordinateurs, maquette ; sans l'élimination, sans la version épique) :
 
