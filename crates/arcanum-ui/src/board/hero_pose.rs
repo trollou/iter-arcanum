@@ -1,4 +1,4 @@
-//! Maquette : les figurines articulées des héros, calculées sans egui hors géométrie. Leurs pièces
+//! Spec #523 : les figurines articulées des héros, calculées sans egui hors géométrie. Leurs pièces
 //! (`figure-<héros>/*.svg`) partagent le gabarit 120 × 160 de la figurine ; chacune a sa
 //! transformation à un instant donné.
 
@@ -12,7 +12,7 @@ use super::ImageId;
 
 /// Gabarit des figurines.
 pub const FIGURE_CANVAS: (f32, f32) = (120.0, 160.0);
-/// Une séquence toutes les 15 s, comptées depuis le dernier déplacement.
+/// Une séquence toutes les 15 s, comptées depuis l'arrivée sur la case (C1).
 pub const FLOURISH_PERIOD: f64 = 15.0;
 
 /// Marche sur place, bras qui monte, moulinet, arme brandie, retour à la pose.
@@ -38,7 +38,8 @@ impl HeroMotion {
     /// La figurine posée depuis `idle` secondes : la séquence finit chaque période de 15 s.
     pub fn idle(idle: f64) -> HeroMotion {
         let start = FLOURISH_PERIOD - f64::from(FLOURISH_SECONDS);
-        let phase = idle.max(0.0) % FLOURISH_PERIOD;
+        // Avant l'arrivée, `idle` est négatif : au repos aussi.
+        let phase = idle % FLOURISH_PERIOD;
         if phase < start {
             HeroMotion::Rest
         } else {

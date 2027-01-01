@@ -105,6 +105,10 @@ pub struct IterArcanumApp {
     /// Essai d'animation (spec 075, C35) : le déplacement en cours de glissement, par son numéro,
     /// et l'instant où il a commencé.
     walk_start: Option<(u64, f64)>,
+    /// Spec #523 : depuis quand chaque héros est posé sur sa case, et ceux dont les pièces sont
+    /// déjà chargées.
+    hero_arrivals: crate::HeroArrivals,
+    preloaded_heroes: std::collections::BTreeSet<arcanum_core::Hero>,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
     departure_start: Option<(u64, f64)>,
     /// Spec #101 : les boutons de site vus à l'image d'avant et le début de leur appel.
@@ -168,6 +172,8 @@ impl IterArcanumApp {
             image_warnings: ImageWarnings::default(),
             illustrations,
             walk_start: None,
+            hero_arrivals: Default::default(),
+            preloaded_heroes: Default::default(),
             departure_start: None,
             site_call: crate::SiteCall::default(),
             dummy_flip_start: None,
@@ -476,6 +482,7 @@ impl IterArcanumApp {
         if self.client.generation() != self.framed_generation {
             self.framed_generation = self.client.generation();
             self.camera = None;
+            self.hero_arrivals = Default::default();
         }
         let ctx = ui.ctx().clone();
         // Au lancement : l'écran de nouvelle partie seul (spec 078), sans plateau ni panneau.

@@ -31,5 +31,5 @@ pub use screen::{
     SLAB_DEPTH, Slab, TileOutline, WALK_STEP_SECONDS, animation_repaint, animation_scale,
     animation_time, board_animated, board_players, board_screen,
 };
-pub(crate) use screen::{feature_key, terrain_key};
+pub(crate) use screen::{WALK_STEP, feature_key, terrain_key};
 pub use site_call::{SITE_CALL_SECONDS, SiteCall};

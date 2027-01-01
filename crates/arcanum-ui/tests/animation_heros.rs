@@ -245,7 +245,15 @@ fn moving_hero_walks_two_steps_per_space() {
         };
         motion(&mut HeroArrivals::default(), input, Hero::Arythea)
     };
-    for (elapsed, steps) in [(0.0, 0.0), (0.275, 1.0), (0.55, 2.0), (0.825, 3.0)] {
+    // Avant le départ (les cartes de l'ordinateur volent d'abord), la figurine attend, immobile.
+    let walked = [
+        (-0.4, 0.0),
+        (0.0, 0.0),
+        (0.275, 1.0),
+        (0.55, 2.0),
+        (0.825, 3.0),
+    ];
+    for (elapsed, steps) in walked {
         let HeroMotion::Walk(walked) = at(elapsed) else {
             panic!("en marche à {elapsed} : {:?}", at(elapsed));
         };

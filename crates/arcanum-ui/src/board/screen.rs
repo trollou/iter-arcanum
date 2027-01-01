@@ -210,6 +210,13 @@ pub struct HeroWalk<'a> {
     pub step_seconds: f64,
 }
 
+impl HeroWalk<'_> {
+    /// L'instant où la figurine arrive au bout du trajet.
+    pub(super) fn end(&self) -> f64 {
+        self.started + self.path.len().saturating_sub(1) as f64 * self.step_seconds
+    }
+}
+
 /// Un ennemi vaincu par le dernier combat, que le plateau efface à son retour (spec #5) : sa case,
 /// son jeton, et sa place parmi les `of` jetons que la case montrait avant le combat (paire réduite
 /// d'un site d'aventure).
@@ -237,8 +244,11 @@ pub const DEPARTURE_SECONDS: f64 = 0.8;
 /// Respiration de la figurine du héros : ± 2 % de sa hauteur, période 3 s (spec 075, C34).
 pub const BREATHING_AMPLITUDE: f32 = 0.02;
 pub const BREATHING_PERIOD: f64 = 3.0;
-/// Glissement de la figurine, par case (C35). Maquette : 550 ms au lieu de 150, pour voir la marche.
-pub const WALK_STEP_SECONDS: f64 = 0.55;
+/// Marche de la figurine, par case (spec 075, C35 ; 550 ms depuis la spec #523, D3).
+pub(crate) const WALK_STEP: std::time::Duration = std::time::Duration::from_millis(550);
+pub const WALK_STEP_SECONDS: f64 = WALK_STEP.as_secs_f64();
+/// Pas de la figurine par case (spec #523).
+const STEPS_PER_HEX: f64 = 2.0;
 
 /// Données de la vue joueur et actions légales qui servent au déplacement (spec 014).
 #[derive(Clone, Copy, Debug)]
@@ -1050,16 +1060,26 @@ pub(super) fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
     walking_point_of(input, input.viewer, input.figure)
 }
 
-/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
-/// de l'ordinateur aussi).
-fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
+/// Le trajet qui a mené `player` sur `figure`, arrêté à cette case.
+pub(super) fn walk_to<'a>(
+    input: &BoardInput<'a>,
+    player: PlayerId,
+    figure: Hex,
+) -> Option<HeroWalk<'a>> {
     // C14 : sans animations, la figurine est aussitôt sur sa case.
     let walk = input
         .walk
         .filter(|walk| input.animations && walk.walker == player)?;
-    let figure = figure?;
     let arrival = walk.path.iter().rposition(|hex| *hex == figure)?;
     let path = &walk.path[..=arrival];
+    Some(HeroWalk { path, ..walk })
+}
+
+/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
+/// de l'ordinateur aussi).
+fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
+    let walk = walk_to(input, player, figure?)?;
+    let path = walk.path;
     let elapsed = (input.time - walk.started).max(0.0);
     let step_seconds = walk.step_seconds;
     let step = (elapsed / step_seconds) as usize;
@@ -1071,7 +1091,7 @@ fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex
     Some(from + (to - from) * progress)
 }
 
-/// Maquette : ce que fait la figurine d'un héros. En déplacement, deux pas par case ; posée, une séquence toutes les 15 s depuis son arrivée.
+/// Spec #523 : ce que fait la figurine de `hero` (C1, C6, C9) ; rien sans animations (C11).
 fn hero_motion(
     input: &BoardInput<'_>,
     hero: Hero,
@@ -1081,16 +1101,17 @@ fn hero_motion(
     if !input.animations {
         return None;
     }
-    let walk = input.walk.filter(|walk| walk.walker == player);
-    if let Some(walk) = walk
+    if let Some(walk) = input.walk
         && walking_point_of(input, player, figure).is_some()
     {
         let hexes = (input.time - walk.started).max(0.0) / walk.step_seconds;
-        return Some((hero, HeroMotion::Walk((2.0 * hexes) as f32)));
+        return Some((hero, HeroMotion::Walk((STEPS_PER_HEX * hexes) as f32)));
     }
-    let arrived = walk.map_or(0.0, |walk| {
-        walk.started + walk.path.len().saturating_sub(1) as f64 * walk.step_seconds
-    });
+    let arrival = input
+        .arrivals
+        .iter()
+        .find(|arrival| arrival.player == player);
+    let arrived = arrival.map_or(0.0, |arrival| arrival.at);
     Some((hero, HeroMotion::idle(input.time - arrived)))
 }
 

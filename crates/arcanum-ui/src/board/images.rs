@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use super::hero_pose::hero_piece_images;
 use crate::BoardActionKind;
 use arcanum_core::{
     BasicColor, Enemy, EnemyColor, Feature, Hero, Rampaging, Site, Terrain, TimeOfDay,
@@ -235,6 +236,7 @@ pub fn board_images() -> Vec<ImageId> {
         .chain(Hero::ALL.map(hero_image))
         .chain(Hero::ALL.map(flag_image))
         .chain(Hero::ALL.map(hero_figure_image))
+        .chain(Hero::ALL.into_iter().flat_map(hero_piece_images))
         .chain(Enemy::ALL.map(figure_image))
         .chain([FOG_IMAGE])
         .chain(reliefs)

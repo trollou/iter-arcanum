@@ -310,6 +310,7 @@ impl IterArcanumApp {
             destinations: &game_screen.cast_destinations,
             site_call: None,
         };
+        input.arrivals = self.hero_arrivals.update(&input);
         // Spec #101 : l'appel commence quand des boutons de site apparaissent, figurine arrivée.
         input.site_call = self.site_call.update(&input);
         let mut screen = board_screen(&input, &self.catalog);
@@ -550,8 +551,8 @@ impl IterArcanumApp {
         }
     }
 
-    /// Maquette : la figurine articulée, une pièce après l'autre ; `false` tant qu'une pièce n'est
-    /// pas chargée, et l'image fixe reste.
+    /// Spec #523 : la figurine articulée, une pièce après l'autre ; `false` tant qu'une pièce n'est
+    /// pas chargée ou si elle manque (L5), et l'image entière reste.
     fn paint_hero(
         &mut self,
         ui: &egui::Ui,
@@ -561,13 +562,8 @@ impl IterArcanumApp {
         tint: Color32,
         pixels_per_point: f32,
     ) -> bool {
-        // Toutes les pièces, à toutes les tailles de la série : ni la séquence ni un zoom ne
-        // doivent attendre un chargement.
-        for image in crate::hero_piece_images(hero) {
-            for size in crate::SVG_SIZES {
-                let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(size as f32));
-                self.paint_of(ui, image, tint, rect, 1.0);
-            }
+        if !self.preload_hero(ui, hero) {
+            return false;
         }
         let (width, height) = crate::FIGURE_CANVAS;
         let mut meshes = Vec::new();
@@ -594,6 +590,27 @@ impl IterArcanumApp {
             painter.add(mesh);
         }
         true
+    }
+
+    /// Spec #523, C5 : demande, une seule fois par héros, toutes ses pièces à toutes les tailles de
+    /// la série, pour que ni la séquence ni un zoom n'attendent un chargement ; `false` tant qu'il
+    /// en manque.
+    fn preload_hero(&mut self, ui: &egui::Ui, hero: arcanum_core::Hero) -> bool {
+        if self.preloaded_heroes.contains(&hero) {
+            return true;
+        }
+        let mut pending = false;
+        for image in crate::hero_piece_images(hero) {
+            for size in crate::SVG_SIZES {
+                let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(size as f32));
+                let paint = self.paint_of(ui, image, Color32::WHITE, rect, 1.0);
+                pending |= matches!(paint, ImagePaint::Pending(_));
+            }
+        }
+        if !pending {
+            self.preloaded_heroes.insert(hero);
+        }
+        !pending
     }
 
     /// Spec #355 : une pastille de recrutement, icône d'unité puis nombre ; pâlie à zéro.
