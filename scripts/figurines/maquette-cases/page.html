@@ -25,7 +25,8 @@ button.or{background:#f3d27a;color:#17120c;font-weight:700}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:34px 28px;margin-top:22px}#g0{grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr))}
 article{display:grid;gap:9px;align-content:start}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}article svg{width:100%;height:auto;background:#0f231c;border-radius:10px;display:block}
-figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f231c;border-radius:10px}figcaption{margin-top:8px;font-weight:700}
+.paires{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:20px 16px;margin-top:22px}.pile{position:relative}.pile #sols{position:absolute;inset:0;will-change:transform}.pile #board{position:relative;background:none}
+figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f231c;border-radius:10px}figcaption{margin-top:6px}
 .out{background:#f3d27a;color:#17120c}
 .out pre{white-space:pre-wrap;font:inherit;margin:14px 0}
 .out button{background:#17120c;color:#fff}
@@ -37,9 +38,11 @@ figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f23
 <p>Le plateau ci-dessous bouge au rythme prévu dans le jeu et suit vos choix. Chaque fiche montre ensuite une case en grand, avec des pauses raccourcies.</p></header>
 <div id="plateau"><div class="bar">
 <fieldset class="seg" aria-label="Heure"><label><input type="radio" name="nuit" value="0" checked>Jour</label><label><input type="radio" name="nuit" value="1">Nuit</label></fieldset>
+<fieldset class="seg" aria-label="Jonctions"><label><input type="radio" name="jonction" value="1" checked>Avec jonctions</label><label><input type="radio" name="jonction" value="0">Sans</label></fieldset>
+<fieldset class="seg" aria-label="Traits entre les cases"><label><input type="radio" name="trait" value="0">Sans trait</label><label><input type="radio" name="trait" value="1" checked>Trait léger</label><label><input type="radio" name="trait" value="2">Trait d'aujourd'hui</label></fieldset>
 <fieldset class="seg" aria-label="Dessins"><label><input type="radio" name="dessin" value="neuf" checked>Dessins retouchés</label><label><input type="radio" name="dessin" value="ancien">Dessins d'aujourd'hui</label></fieldset>
-<button id="pause">Pause</button></div><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div>
-<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Un essai sur trois cases : prairie, désert et lac. La rupture nette d'aujourd'hui d'abord, la lisière ensuite.</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))"><!--JONCTIONS--></div></section>
+<button id="pause">Pause</button></div><div class="pile"><svg id="sols" aria-hidden="true"></svg><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div></div>
+<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Les 28 rencontres possibles entre les huit terrains. Chaque terrain apporte sa moitié de jonction, sans savoir qui est son voisin.</p><div class="paires" id="paires"></div></section>
 <section><h2>Dessins retouchés</h2><p style="margin-top:8px">Le dessin d'aujourd'hui d'abord, la proposition ensuite. Votre choix s'applique aussi au plateau et aux fiches.</p><div class="g" id="g0"></div></section>
 <section><h2>Vos demandes</h2><div class="g" id="g1"></div></section>
 <section><h2>Les autres cases</h2><div class="g" id="g2"></div></section>
@@ -53,6 +56,7 @@ figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f23
 <script>
 {
 /*DATA*/
+/*JONCTIONS*/
 const {sin,cos,PI,floor,max,min,abs}=Math,TAU=2*PI;
 const H=n=>{const x=sin(n*127.1+311.7)*43758.5453;return x-floor(x)};
 const ease=x=>{x=max(0,min(1,x));return x*x*(3-2*x)};
@@ -154,7 +158,7 @@ const C=[
 ['desolees','Terres désolées vides','wasteland',0,[['A · Virevoltant','virevoltant','Une boule d\'herbes sèches roule et rebondit, poussée par le vent.']]]
 ];
 const by=Object.fromEntries(C.map(c=>[c[0],c]));
-let pick={},ui={nuit:'0',dessin:'neuf'};
+let pick={},ui={nuit:'0',dessin:'neuf',jonction:'1',trait:'1'};
 try{const o=JSON.parse(localStorage.getItem('cases')||'{}');pick=o.pick||{};Object.assign(ui,o.ui)}catch{}
 const chosen=id=>pick[id]===undefined?by[id][4][0][1]:pick[id];
 const save=()=>{try{localStorage.setItem('cases',JSON.stringify({pick,ui}))}catch{}};
@@ -181,7 +185,7 @@ const tiles=[];let n=0;
 function make(id,terrain,stem,seed,opt={}){return{i:n++,id,seed,terrain,stem,...opt}}
 const sols=t=>sol(t.terrain,t.force);
 const debout=t=>(['forest','hills','mountain'].includes(t.terrain)?`<g transform="translate(-180 -300)">${img('relief/'+t.terrain+(t.stem||t.hero?'_clear':''),t.force)}</g>`:'')+(t.stem?`<g transform="translate(-130 -244) scale(1.3)">${img('site/'+t.stem,t.force)}</g>`:'<g data-d="z"></g>')+(t.fog?`<g data-d="f" transform="translate(${t.stem?-145:-75} ${t.stem?-80:-184}) scale(${t.stem?.75:1.25})"></g>`:'')+(t.hero?`<g transform="translate(20 -72)">${A['figure/'+t.hero]}</g>`:'');
-const paint=t=>{t.gr.innerHTML=sols(t);t.el.innerHTML=debout(t);t.d=[...t.el.querySelectorAll('[data-d]')]};
+const paint=t=>{if(!t.board)t.gr.innerHTML=sols(t);t.el.innerHTML=debout(t);t.d=[...t.el.querySelectorAll('[data-d]')]};
 const coque=t=>`<g data-g="${t.i}"></g><g data-i="${t.i}"></g>`;
 const R=document.getElementById('board');
 const L=[
@@ -191,7 +195,7 @@ const L=[
 [0,3,'incendie'],[1,3,'collines'],[2,3,'marais'],[3,3,'foret'],[4,3,'desert'],[5,3,'montagne'],[6,3,'lac']];
 const bt=L.map(([q,r,id,hero],i)=>{const c=by[id],t=make(id,c[2],c[3],i+1,{hero,board:1,fog:{forteresse:'#6b6b70',tour:'#5b3a7a'}[id]});t.x=(q+(r%2)/2)*346.4;t.y=r*240;return t});
 R.setAttribute('viewBox','-200 -270 2640 1180');
-R.innerHTML='<g class="lum">'+bt.map(t=>`<g transform="translate(${t.x} ${t.y})"><g data-g="${t.i}"></g></g>`).join('')+bt.map(t=>`<g transform="translate(${t.x} ${t.y})"><g data-i="${t.i}"></g></g>`).join('')+'</g>';
+R.innerHTML='<g class="lum">'+'<g data-vide></g>'+bt.map(t=>`<g transform="translate(${t.x} ${t.y})"><g data-i="${t.i}"></g></g>`).join('')+'</g>';
 bt.forEach(t=>{t.svg=R;tiles.push(t)});
 C.forEach((c,i)=>{const t=make(c[0],c[2],c[3],i+40,{fog:c[5]}),e=document.createElement('article');
  e.innerHTML=`<svg viewBox="-260 -270 520 450" role="img" aria-label="${c[1]}"><g class="lum">${coque(t)}</g></svg><h3>${c[1]}</h3><fieldset class="seg" aria-label="${c[1]}">${[...c[4],['Rien','','']].map(v=>`<label><input type="radio" id="${c[0]}-${v[1]||'rien'}" name="${c[0]}" value="${v[1]}" ${chosen(c[0])===v[1]?'checked':''}>${v[0]}</label>`).join('')}</fieldset><p></p>`;
@@ -199,12 +203,25 @@ C.forEach((c,i)=>{const t=make(c[0],c[2],c[3],i+40,{fog:c[5]}),e=document.create
 ART.forEach((a,i)=>{const e=document.createElement('article'),opts=a[6]||[['neuf','Retoucher']],p=['ancien',...opts.map(o=>o[0])].map(force=>make(a[0],a[2],a[3],i+80,{force,fixe:1}));
  e.innerHTML=`<div class="duo">${p.map((t,i)=>`<svg viewBox="-190 -270 380 450" role="img" aria-label="${a[1]}, ${i?opts[i-1][1]:'aujourd\'hui'}"><g class="lum">${coque(t)}</g></svg>`).join('')}</div><h3>${a[1]}</h3><fieldset class="seg" aria-label="${a[1]}">${[...opts,['ancien','Garder l\'actuel']].map(([v,l])=>`<label><input type="radio" id="art-${a[0]}-${v}" name="art-${a[0]}" value="${v}" ${(art[a[0]]||opts[0][0])===v?'checked':''}>${l}</label>`).join('')}</fieldset><p>${a[5]}</p>`;
  document.getElementById('g0').append(e);p.forEach((t,i)=>{t.svg=e.querySelectorAll('svg')[i];tiles.push(t)})});
-tiles.forEach(t=>{t.gr=t.svg.querySelector(`[data-g="${t.i}"]`);t.el=t.svg.querySelector(`[data-i="${t.i}"]`);paint(t)});
+const NOM={plains:'prairie',forest:'forêt',hills:'collines',desert:'désert',wasteland:'terres désolées',swamp:'marais',mountain:'montagne',lake:'lac'};
+const SV=document.getElementById('sols');SV.setAttribute('viewBox',R.getAttribute('viewBox'));
+const DS=document.createElementNS('http://www.w3.org/2000/svg','svg');DS.setAttribute('width',0);DS.setAttribute('height',0);DS.style.position='absolute';document.body.prepend(DS);
+const pose=cs=>cs.map(c=>`<polygon points="${jonctions.PTS}" transform="translate(${c.x} ${c.y})" stroke="${jonctions.teinte(c.t)}" stroke-width="1.6" stroke-linejoin="round"/>`).join('')+cs.map(c=>`<use href="#sol-${c.t}" transform="translate(${c.x} ${c.y})"/>`).join('')+(ui.jonction==='0'?'':jonctions.poser(cs));
+// traits du jeu : 1 pixel autour de chaque case, 2,5 autour d'une tuile (deux tuiles ici, pour juger)
+const traits=()=>{if(ui.trait==='0')return'';const P=jonctions.PTS.split(' ').map(p=>p.split(',').map(Number)),k=(x,y)=>Math.round(x)+','+Math.round(y),seg=(t,i)=>{const a=P[i],b=P[(i+1)%6],x=t.x/2,y=t.y/1.6;return[[a[0]+x,a[1]+y],[b[0]+x,b[1]+y]]};
+ const l=(s,w,o,c='#000')=>`<path d="${s.map(([a,b])=>`M${a}L${b}`).join('')}" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" fill="none" vector-effect="non-scaling-stroke"/>`;let h=l(bt.flatMap(t=>P.map((_,i)=>seg(t,i))),1,ui.trait==='1'?.07:.27);
+ for(const T of[[[2,1],[1,1],[3,1],[2,0],[3,0],[2,2],[3,2]],[[5,2],[4,2],[6,2],[4,1],[5,1],[4,3],[5,3]]]){const n={},S=T.flatMap(([q,r])=>{const t=bt[r*7+q];return P.map((_,i)=>seg(t,i))}),c=([a,b])=>k((a[0]+b[0])/2,(a[1]+b[1])/2);S.forEach(s=>n[c(s)]=(n[c(s)]||0)+1);h+=l(S.filter(s=>n[c(s)]===1),2.5,ui.trait==='1'?.35:1,'#2b221a')}return h};
+function sous(){DS.innerHTML='<defs>'+jonctions.NOMS.map(n=>`<g id="sol-${n}">${img('terrain/'+n)}</g>`).join('')+jonctions.symboles()+'</defs>';
+ SV.innerHTML='<g class="lum"><g transform="scale(2 1.6) translate(-86.6 -100)">'+pose(bt.map(t=>({t:t.terrain,x:t.x/2,y:t.y/1.6})))+traits()+'</g></g>';
+ const N=jonctions.NOMS;let h='';for(let a=0;a<8;a++)for(let b=a+1;b<8;b++)h+=`<figure><svg viewBox="40 24 266 113" role="img" aria-label="${NOM[N[a]]} et ${NOM[N[b]]}"><g class="lum" transform="scale(1 .8)">${pose([{t:N[a],x:0,y:0},{t:N[b],x:173.205,y:0}])}</g></svg><figcaption>${NOM[N[a]]} et ${NOM[N[b]]}</figcaption></figure>`;
+ document.getElementById('paires').innerHTML=h}
+sous();
+tiles.forEach(t=>{t.gr=t.svg.querySelector(`[data-g="${t.i}"]`)||document.createElementNS('http://www.w3.org/2000/svg','g');t.el=t.svg.querySelector(`[data-i="${t.i}"]`);paint(t)});
 function texts(){for(const t of tiles)if(t.p){const v=by[t.id][4].find(v=>v[1]===chosen(t.id));t.p.textContent=v?v[2]:'Image fixe, comme aujourd\'hui.'}
  document.getElementById('txt').textContent=C.map(c=>{const v=c[4].find(v=>v[1]===chosen(c[0]));return c[1]+' : '+(v?v[0]:'rien')}).join('\n')+'\n\nDessins retouchés : '+(ART.filter(a=>art[a[0]]!=='ancien').map(a=>a[1]+(a[6]?' ('+(a[6].find(o=>o[0]===art[a[0]])||a[6][0])[1]+')':'')).join(', ')||'aucun')+'\nDessins gardés : '+(ART.filter(a=>art[a[0]]==='ancien').map(a=>a[1]).join(', ')||'aucun')+'\nRythme des bestioles : '+'une créature à la fois pour deux tuiles';
  document.body.classList.toggle('night',ui.nuit==='1')}
-document.querySelectorAll('[name=nuit],[name=dessin]').forEach(e=>e.checked=e.value===ui[e.name]);
-document.addEventListener('change',e=>{const{name,value}=e.target;if(name in ui)ui[name]=value;else if(by[name])pick[name]=value;else if(name.startsWith('art-')){art[name.slice(4)]=value;try{localStorage.setItem('cases-art',JSON.stringify(art))}catch{}}else return;if(name==='dessin'||name.startsWith('art-'))tiles.forEach(t=>t.force||paint(t));save();texts();draw()});
+document.querySelectorAll('[name=nuit],[name=dessin],[name=jonction],[name=trait]').forEach(e=>e.checked=e.value===ui[e.name]);
+document.addEventListener('change',e=>{const{name,value}=e.target;if(name in ui)ui[name]=value;else if(by[name])pick[name]=value;else if(name.startsWith('art-')){art[name.slice(4)]=value;try{localStorage.setItem('cases-art',JSON.stringify(art))}catch{}}else return;if(name==='dessin'||name.startsWith('art-'))tiles.forEach(t=>t.force||paint(t));if(name==='jonction'||name==='trait'||name==='dessin'||name.startsWith('art-'))sous();save();texts();draw()});
 const SLOT=5;
 function draw(){const t=T;const bb=bt.filter(b=>bete[chosen(b.id)]&&!b.hero);// une file par paire de tuiles, décalées entre elles ; jamais deux fois de suite la même case
  const files=[0,1].map(l=>{const c=bb.filter(b=>(b.x>1250)==!!l),z=t+l*SLOT/2+SLOT,k=floor(z/SLOT),h=k=>floor(H(k*1.7+l*31)*c.length);let p=h(k);if(c.length>1&&p===h(k-1))p=(p+1)%c.length;return{x:c[p],k,u:z-k*SLOT}});
