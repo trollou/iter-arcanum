@@ -108,7 +108,7 @@ pub struct IterArcanumApp {
     /// Spec #523 : depuis quand chaque héros est posé sur sa case, et ceux dont les pièces sont
     /// déjà chargées.
     hero_arrivals: crate::HeroArrivals,
-    /// La partie que suivent ces horloges (`ClientSession::shown_game`).
+    /// La partie que suivent les horloges d'animation (`ClientSession::shown_game`).
     clocked_game: (u64, u64),
     preloaded_heroes: std::collections::BTreeSet<arcanum_core::Hero>,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
@@ -479,12 +479,16 @@ impl eframe::App for IterArcanumApp {
 
 impl IterArcanumApp {
     /// Une autre partie à l'écran : les horloges d'animation repartent, car elle a les siennes
-    /// (spec #523, L2 et C10).
+    /// (spec #523, L2 et C10) et ses numéros recommencent à 1 (issue #526).
     fn follow_shown_game(&mut self) {
         if self.client.shown_game() != self.clocked_game {
             self.clocked_game = self.client.shown_game();
             self.hero_arrivals = Default::default();
             self.walk_start = None;
+            self.departure_start = None;
+            self.dummy_flip_start = None;
+            self.ai_move_start = None;
+            self.site_call = Default::default();
         }
     }
 
