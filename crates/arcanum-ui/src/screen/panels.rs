@@ -236,7 +236,8 @@ pub(super) fn bottom_buttons(
                 shortcut: shortcut_label(Shortcut::Cancel, catalog),
             },
             PurchaseButton {
-                primary: false,
+                // Issue #507 : doré dès que la sélection permet de finir.
+                primary: prompt.confirm_enabled,
                 card: None,
                 label: prompt.confirm.label.clone(),
                 command: prompt.confirm_enabled.then_some(prompt.confirm.command),
@@ -267,7 +268,8 @@ pub(super) fn bottom_buttons(
         && let Some(button) = prompt.buttons.first()
     {
         buttons.push(PurchaseButton {
-            primary: false,
+            // Issue #507 (MKUE p. 6, 3.b) : l'annonce obligatoire, ni fin de tour ni attaque possible.
+            primary: state.end_turn.is_none() && state.attack_player.is_none(),
             card: None,
             label: catalog.text("round.announce.button_short"),
             command: Some(button.command),
@@ -293,7 +295,8 @@ pub(super) fn bottom_buttons(
     }
     buttons.push(match state.end_turn {
         Some(button) => PurchaseButton {
-            primary: false,
+            // Issue #507 : l'action faite, c'est la prochaine chose à faire.
+            primary: crate::menu_bar::action_used(view),
             card: None,
             label: button.label.clone(),
             command: Some(button.command),
