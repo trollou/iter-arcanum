@@ -4,15 +4,19 @@ use std::collections::BTreeSet;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, CardPlay, CastTargets, CityHalf, CityRule,
-    CombatEnemy, ConfigError, DeedCard, Enemy, EnemyAbility, EnemyColor, EnemyToken, Event,
-    GameConfig, GameContent, GameRngs, GameState, Hero, Hex, ManaColor, ManaPayment, RngUsage,
-    Scenario, ScenarioError, Spell, TileId, TimeOfDay, apply, is_safe_space, legal_actions, view,
+    CombatEnemy, CombatPhase, ConfigError, CooperativeAssaultOffer, DeedCard, Enemy, EnemyAbility,
+    EnemyColor, EnemyToken, Event, GameConfig, GameContent, GameRngs, GameState, Hero, Hex,
+    ManaColor, ManaPayment, PlayerId, RngUsage, Scenario, ScenarioError, Spell, Tactic, TileId,
+    TimeOfDay, apply, is_safe_space, legal_actions, view,
 };
 
 use BasicAction::*;
 
 mod arene;
+mod cooperatif;
+
 use arene::*;
+use cooperatif::{LEA, SAM};
 
 // --- Outils ---
 
@@ -829,4 +833,259 @@ fn underground_attack_reaches_either_half() {
         assert!(combat.enemies.iter().all(|enemy| !enemy.site_fortified));
         assert!(combat.enemies.iter().all(|enemy| enemy.city.is_some()));
     }
+}
+
+// --- Assaut coopératif ---
+
+/// Une Mégapole bleue et verte (4 + 4) ajoutée à l'état : sa garnison, face visible, `Grey, Violet,
+/// White` à gauche et `Grey, Brown, White` à droite, avec une tuile de plus à l'est.
+fn with_megapolis(mut state: GameState) -> GameState {
+    let east = (3..=11)
+        .map(TileId::Countryside)
+        .find(|&free| state.map().tiles().all(|(_, tile)| tile != free))
+        .expect("une tuile de campagne libre");
+    let decor = [
+        Event::TileRevealed {
+            tile: east,
+            position: KEEP_POSITION,
+        },
+        Event::TileRevealed {
+            tile: TileId::Core(6),
+            position: CITY_POSITION,
+        },
+        Event::CityPlaced {
+            hex: CITY,
+            color: BasicColor::Blue,
+            level: 4,
+        },
+        Event::MegapolisPlaced {
+            city: CITY,
+            hex: RIGHT_HALF,
+            color: BasicColor::Green,
+            level: 4,
+        },
+    ];
+    state = decor.iter().fold(state, apply);
+    for (hex, color) in [(CITY, BasicColor::Blue), (RIGHT_HALF, BasicColor::Green)] {
+        for &pile in GameContent::embedded().city_garrison(color, 4) {
+            let token = state.enemy_pile(pile)[0];
+            state = apply(state, &Event::DefenderPlaced { token, hex });
+        }
+        for token in state.enemy_tokens_at(hex).to_vec() {
+            state = apply(state, &Event::EnemyTokenRevealed { hex, token });
+        }
+    }
+    state
+}
+
+/// Coopération éclair à deux, au tour de Léa, voisine de la seule moitié gauche ; Sam sur `sam`.
+fn blitz_cooperation(sam: Hex) -> GameState {
+    let scenario = Scenario::blitz_cooperation()
+        .with_megapolis(8)
+        .expect("deux cités");
+    let state = apply(
+        cooperatif::start(scenario, 2),
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = cooperatif::take(&state, SAM, Tactic::GreatStart);
+    let state = cooperatif::take(&state, LEA, Tactic::EarlyBird);
+    let state = with_megapolis(state);
+    cooperatif::placed(&cooperatif::placed(&state, LEA, NEAR_CITY), SAM, sam)
+}
+
+fn whole_garrison(state: &GameState) -> Vec<EnemyToken> {
+    [CITY, RIGHT_HALF]
+        .iter()
+        .flat_map(|&hex| state.enemy_tokens_at(hex).to_vec())
+        .collect()
+}
+
+/// Léa propose trois ennemis chacun, Sam accepte : à Léa d'entrer.
+fn accepted(state: &GameState) -> GameState {
+    let state = cooperatif::act(state, cooperatif::propose(&[(LEA, 3), (SAM, 3)]));
+    cooperatif::act(&state, cooperatif::ACCEPT)
+}
+
+/// Les cases où `player`, avec ses points de mouvement, peut entrer par un pas.
+fn steps(state: &GameState, player: PlayerId) -> Vec<Hex> {
+    legal_actions(state, player)
+        .into_iter()
+        .filter_map(|action| match action {
+            Action::MoveHero { to } => Some(to),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Le participant en cours entre dans `half`, combat, vainc les `beaten` premiers de ses ennemis et
+/// finit le combat.
+fn coop_fight(state: &GameState, half: Hex, beaten: usize) -> (Vec<Event>, GameState) {
+    let player = cooperatif::picker(state);
+    let state = cooperatif::act(&cooperatif::move_points(state, 2), move_to(half));
+    let state = cooperatif::act(&state, Action::StartCombat);
+    let share = cooperatif::share_of(&state, player);
+    let combat = state.combat(player).expect("combat");
+    let mut fighting: Vec<EnemyToken> = combat.enemies.iter().map(|enemy| enemy.token).collect();
+    let mut expected = share.clone();
+    fighting.sort();
+    expected.sort();
+    assert_eq!(fighting, expected, "sa part, sur les deux moitiés");
+    let phase = Event::CombatPhaseStarted {
+        player,
+        phase: CombatPhase::Attack,
+    };
+    let state = share[..beaten]
+        .iter()
+        .map(|&token| Event::EnemiesDefeated {
+            player,
+            enemies: vec![token],
+            fame: 0,
+        })
+        .fold(apply(state, &phase), |state, event| apply(state, &event));
+    let events = cooperatif::events_of(&state, &Action::EndCombat);
+    let state = events.iter().fold(state, apply);
+    (events, state)
+}
+
+// C16 — MKUE p. 18 ; p. 13, 2.d et 5 : chacun à côté d'une moitié, une seule proposition ; les parts
+// sont tirées sur toute la garnison.
+#[test]
+fn cooperative_assault_from_both_sides() {
+    let state = blitz_cooperation(BELOW_RIGHT);
+    assert_eq!(
+        cooperatif::proposals(&state, LEA),
+        (1..=5)
+            .map(|count| cooperatif::propose(&[(LEA, count), (SAM, 6 - count)]))
+            .collect::<Vec<_>>()
+    );
+    assert_eq!(
+        view(&state, LEA).cooperative_assault_offers,
+        [CooperativeAssaultOffer {
+            city: CITY,
+            color: BasicColor::Blue,
+            level: 8,
+            defenders: 6,
+            partners: vec![SAM],
+            by_spell: false,
+        }]
+    );
+    let garrison: BTreeSet<EnemyToken> = whole_garrison(&state).into_iter().collect();
+    let state = accepted(&state);
+    let (lea, sam) = (
+        cooperatif::share_of(&state, LEA),
+        cooperatif::share_of(&state, SAM),
+    );
+    assert_eq!((lea.len(), sam.len()), (3, 3));
+    assert_eq!(
+        lea.into_iter().chain(sam).collect::<BTreeSet<_>>(),
+        garrison
+    );
+    // Voisin de la seule moitié droite, on propose aussi.
+    let from_right = cooperatif::placed(
+        &cooperatif::placed(&blitz_cooperation(NEAR_CITY), LEA, FAR_AWAY),
+        LEA,
+        BELOW_RIGHT,
+    );
+    assert_eq!(cooperatif::proposals(&from_right, LEA).len(), 5);
+}
+
+/// Le portail, loin de tout.
+const FAR_AWAY: Hex = Hex::ORIGIN;
+
+// C17 — MKUE p. 13, 6 et 7 : chacun par sa moitié ; il reste des défenseurs, chacun revient à sa case.
+#[test]
+fn cooperative_participants_enter_their_own_side() {
+    let state = accepted(&blitz_cooperation(BELOW_RIGHT));
+    assert_eq!(steps(&cooperatif::move_points(&state, 2), LEA), [CITY]);
+    let (_, state) = coop_fight(&state, CITY, 2);
+    assert_eq!(cooperatif::picker(&state), SAM);
+    assert_eq!(
+        steps(&cooperatif::move_points(&state, 2), SAM),
+        [RIGHT_HALF]
+    );
+    let (events, state) = coop_fight(&state, RIGHT_HALF, 3);
+    let withdrawals: Vec<&Event> = events
+        .iter()
+        .filter(|event| matches!(event, Event::HeroWithdrew { .. }))
+        .collect();
+    assert_eq!(
+        withdrawals,
+        [
+            &Event::HeroWithdrew {
+                player: LEA,
+                from: CITY,
+                to: NEAR_CITY,
+            },
+            &Event::HeroWithdrew {
+                player: SAM,
+                from: RIGHT_HALF,
+                to: BELOW_RIGHT,
+            },
+        ]
+    );
+    assert_eq!(state.figure(LEA), Some(NEAR_CITY));
+    assert_eq!(state.figure(SAM), Some(BELOW_RIGHT));
+    let city = state.city(RIGHT_HALF).expect("la Mégapole");
+    assert_eq!((city.shields_of(LEA), city.shields_of(SAM)), (2, 3));
+
+    // Tous vaincus : une conquête, chacun dans sa moitié.
+    let (_, state) = coop_fight(&accepted(&blitz_cooperation(BELOW_RIGHT)), CITY, 3);
+    let (events, state) = coop_fight(&state, RIGHT_HALF, 3);
+    let conquered: Vec<&Event> = events
+        .iter()
+        .filter(|event| matches!(event, Event::CityConquered { .. }))
+        .collect();
+    assert_eq!(
+        conquered,
+        [&Event::CityConquered {
+            hex: CITY,
+            leader: LEA,
+        }]
+    );
+    assert_eq!(state.figure(LEA), Some(CITY));
+    assert_eq!(state.figure(SAM), Some(RIGHT_HALF));
+}
+
+// C17 — MKUE p. 13, 6.d : voisin des deux moitiés, l'une ou l'autre, même celle où l'allié est entré.
+#[test]
+fn cooperative_participant_next_to_both_halves_may_choose() {
+    let state = accepted(&blitz_cooperation(NEAR_BOTH));
+    let (_, state) = coop_fight(&state, CITY, 3);
+    let steps: BTreeSet<Hex> = steps(&cooperatif::move_points(&state, 2), SAM)
+        .into_iter()
+        .collect();
+    assert_eq!(steps, BTreeSet::from([CITY, RIGHT_HALF]));
+}
+
+// C16 — Spec #273 (MKUE p. 13, 2.c, note) : de loin, Attaque souterraine mène à l'une ou l'autre moitié.
+#[test]
+fn remote_initiator_reaches_either_half_underground() {
+    let state = apply(
+        cooperatif::remote(),
+        &Event::MegapolisPlaced {
+            city: CITY,
+            hex: RIGHT_HALF,
+            color: BasicColor::Green,
+            level: 4,
+        },
+    );
+    // Du côté droit, hors de portée d'un pas.
+    let far = cooperatif::placed(&state, LEA, VILLAGE);
+    assert!(view(&far, LEA).cooperative_assault_offers[0].by_spell);
+    let state = cooperatif::act(&far, cooperatif::propose(&[(LEA, 2), (SAM, 1)]));
+    let state = cooperatif::act(&state, cooperatif::ACCEPT);
+    let arrivals: BTreeSet<Hex> = cooperatif::flights(&state, LEA)
+        .into_iter()
+        .map(|(to, _)| to)
+        .collect();
+    assert_eq!(arrivals, BTreeSet::from([CITY, RIGHT_HALF]));
+    let flight = cooperatif::flights(&state, LEA)
+        .into_iter()
+        .find(|(to, _)| *to == RIGHT_HALF)
+        .expect("vers la droite")
+        .1;
+    let state = cooperatif::act(&state, flight);
+    assert!(!view(&state, SAM).cooperative_by_spell);
 }
