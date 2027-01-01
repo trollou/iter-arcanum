@@ -1,6 +1,6 @@
 # #440 — La libération des mines (Mines Liberation)
 
-- Statut : à valider
+- Statut : validée
 - Issue : #440 (milestone v0.8.0)
 - Dépend de : #193 (conquêtes compétitives), #194 (combat entre joueurs), #191 (moteur à plusieurs), #192 (écran partagé, fenêtre
   de fin), 044 et 045 (sites d'aventure, ruines), 062 (cités), #307 (détail du tableau des scores), #201 et #303 (ordinateurs) ; à
@@ -383,3 +383,4 @@ Aucune.
   changer ne touche que les libellés, le glossaire et cette spec (ancienne Q1).
 - **D2** (Mathieu, 2027-01-01) — Égalité pour Le Libérateur : +2 à chacun, comme pour Le Conquérant de cités (ancienne Q2). Cas :
   C24.
+- **D3** (Mathieu, 2027-01-01) — Spec validée telle quelle, D1 et D2 comprises.
