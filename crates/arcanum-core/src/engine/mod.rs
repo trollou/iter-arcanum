@@ -302,9 +302,9 @@ fn defender_color(site: Site) -> Option<EnemyColor> {
 /// jetons, pile de secours comprise (cartes de site, *When Revealed* ; specs 031, 033 et 043).
 /// Plus aucun jeton nulle part : le site reste sans défenseur (L4).
 ///
-/// Spec 062 : puis, avec `city` (`None` pour des cités fermées), la cité de la tuile entre en jeu avec un défenseur par cercle de sa
-/// figurine (MKUE p. 7, 5.g ; carte City, *When Revealed*) ; plus aucun jeton, moins de défenseurs
-/// (L1).
+/// Spec 062 : puis, avec `city` (`None` pour des cités fermées), la cité de la tuile entre en jeu
+/// avec un défenseur par cercle de sa figurine (MKUE p. 7, 5.g ; carte City, *When Revealed*) ; plus
+/// aucun jeton, moins de défenseurs (L1).
 fn defenders(
     tile_id: TileId,
     position: TilePosition,

@@ -205,7 +205,7 @@ Clé réutilisée : `new_game.recap_choice` (« {scenario} · {hero} »), dont l
 - **Barre de menu** : infobulle sur « Cités conquises » (C19, `PlayerView::scenario` et `PlayerView::conquest`).
 - **Plateau de jeu** : image, nom et infobulle de la cité tirée, sans changement de code attendu (C8, `PlayerView::map` et
   `PlayerView::cities`) ; vérification à l'œil.
-- **Tableau des scores** : les deux lignes sous le tableau du détail, comme celle du joueur fantôme (C20, `ScoreRecord`).
+- **Tableau des scores** : les deux lignes au-dessus du tableau du détail, comme celle du joueur fantôme (C20, `ScoreRecord`).
 
 **Parties préparées** :
 
