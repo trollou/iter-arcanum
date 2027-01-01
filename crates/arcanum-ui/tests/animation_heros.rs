@@ -3,16 +3,20 @@
 
 mod support;
 
-use arcanum_core::{Direction, Hero, Hex, PlayerId};
+use arcanum_core::{Action, Direction, Hero, Hex, PlayerId};
 use arcanum_i18n::{Catalog, Language};
+use arcanum_persistance::{SaveGame, save_auto};
 use arcanum_ui::{
-    BoardCamera, BoardInput, BoardPlayer, FIGURE_CANVAS, HeroArrival, HeroArrivals, HeroMotion,
-    HeroPart, HeroWalk, WALK_STEP_SECONDS, board_screen, hero_parts, hero_piece_images,
-    repository_assets_dir,
+    BoardCamera, BoardInput, BoardPlayer, ClientSession, Command, FIGURE_CANVAS, HeroArrival,
+    HeroArrivals, HeroMotion, HeroPart, HeroWalk, WALK_STEP_SECONDS, board_screen, hero_parts,
+    hero_piece_images, repository_assets_dir,
 };
 use eframe::egui::{Pos2, Rect, pos2, vec2};
 
-use support::{DemoBoard, demo_board, map_input};
+use support::{
+    DemoBoard, demo_board, first_reconnaissance_config, map_input, past_tactic_choice,
+    started_session,
+};
 
 const LEA: PlayerId = PlayerId(0);
 const SAM: PlayerId = PlayerId(1);
@@ -300,6 +304,43 @@ fn undone_move_restarts_the_sequence_clock() {
     flourish(at(a, 11.0));
     assert_eq!(at(b, 12.0), HeroMotion::Rest);
     flourish(at(b, 12.0 + SEQUENCE_START + 0.1));
+}
+
+// L2, C10 : une partie nouvelle ou chargée par-dessus une autre a ses propres horloges ; le retour en
+// arrière garde celles des autres joueurs.
+#[test]
+fn every_shown_game_has_its_own_clocks() {
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let mut saved = started_session(first_reconnaissance_config(3));
+    past_tactic_choice(&mut saved);
+    let save = SaveGame::from_runner(saved.runner(), "2027-01-01 20:00").expect("sauvegarde");
+    save_auto(dir.path(), &save).expect("écriture");
+
+    let mut client = ClientSession::launch(Some(dir.path().to_path_buf())).with_seed_source(|| 7);
+    client.command(Command::ContinueGame);
+    client.run_frame();
+    let resumed = client.shown_game();
+    client.command(Command::OpenLoad);
+    client.command(Command::Load(0));
+    client.run_frame();
+    let loaded = client.shown_game();
+    assert_ne!(loaded, resumed);
+
+    let epoch = |client: &ClientSession| client.game().expect("partie").log_epoch();
+    let before = epoch(&client);
+    let card = client
+        .game()
+        .expect("partie")
+        .legal_actions()
+        .iter()
+        .position(|action| matches!(action, Action::PlayCard { .. }))
+        .expect("une carte");
+    client.command(Command::Play(card));
+    client.run_frame();
+    client.command(Command::Undo);
+    client.run_frame();
+    assert_ne!(epoch(&client), before, "retour en arrière fait");
+    assert_eq!(client.shown_game(), loaded);
 }
 
 // --- Plusieurs héros ---

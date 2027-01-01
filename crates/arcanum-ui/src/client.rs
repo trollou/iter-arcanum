@@ -380,6 +380,12 @@ impl ClientSession {
         self.generation
     }
 
+    /// Change à chaque partie mise à l'écran, nouvelle, reprise ou chargée par-dessus une autre, mais
+    /// pas au retour en arrière : les horloges des figurines repartent alors (spec #523, L2).
+    pub fn shown_game(&self) -> (u64, u64) {
+        (self.generation, 0)
+    }
+
     /// Texte du champ de la graine, fenêtre ouverte.
     pub fn seed_text(&self) -> Option<&str> {
         self.form.as_ref().map(|form| form.seed.as_str())
