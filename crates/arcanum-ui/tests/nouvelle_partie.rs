@@ -1048,6 +1048,9 @@ fn every_new_game_key_exists_in_french() {
         "new_game.options.random_cities_help",
         "new_game.recap_city_level",
         "new_game.recap_random_cities",
+        "new_game.options.megapolis",
+        "new_game.options.megapolis_help",
+        "scenario.megapolis_level",
     ];
     for language in ["fr", "en"] {
         let catalog = catalog(language);

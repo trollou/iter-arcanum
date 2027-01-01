@@ -158,7 +158,7 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
     }
 }
 
-/// Spec #438 (C20, D3) : ce que les options des cités ont changé au livret.
+/// Spec #438 (C20, D3) ; spec #502 (C35) : ce que les options des cités ont changé au livret.
 fn city_options(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
     let level = game.city_level.as_ref().map(|level| {
         catalog.format(
@@ -172,7 +172,10 @@ fn city_options(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
     let random = game
         .random_cities
         .then(|| catalog.text("scores.random_cities"));
-    level.into_iter().chain(random).collect()
+    let megapolis = game
+        .megapolis
+        .map(|level| catalog.format("scores.megapolis", &[("level", &level.to_string())]));
+    level.into_iter().chain(random).chain(megapolis).collect()
 }
 
 fn columns(

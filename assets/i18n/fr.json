@@ -204,6 +204,8 @@
       "white": "Mine blanche",
       "green": "Mine verte"
     },
+    "megapolis": "Mégapole",
+    "megapolis_halves": "Mégapole ({first} + {second})",
     "city": {
       "red": "Cité rouge",
       "blue": "Cité bleue",
@@ -445,6 +447,7 @@
     },
     "cities_progress": "Cités conquises : {conquered}/{total}",
     "city_levels": "Niveaux des cités, dans l'ordre de révélation : {levels}",
+    "megapolis_level": "Mégapole {level}",
     "random_cities": "Couleur des cités tirée au hasard",
     "last_turn_next_conquest": "Toutes les cités sont conquises : après ce tour, encore un dernier tour."
   },
@@ -1372,6 +1375,7 @@
     "dummy": "Joueur fantôme : {hero}",
     "city_level": "Niveau des cités {change} : {levels}",
     "random_cities": "Cités au hasard",
+    "megapolis": "Mégapole de niveau {level}",
     "no_winner": "—",
     "title_bonus": "titre {bonus}",
     "hero_level": "{hero} · niveau {level}",
@@ -1597,7 +1601,9 @@
       "city_level_result": "Niveaux : {levels}",
       "city_level_help": "S'ajoute au niveau de toutes les cités du scénario, entre 1 et 11 : plus le niveau est haut, plus les défenseurs sont redoutables. Le score n'en tient pas compte.",
       "random_cities": "Cités au hasard",
-      "random_cities_help": "La couleur de chaque cité est tirée quand sa tuile est révélée, au lieu d'être celle de la tuile. Ses défenseurs, leur bonus et ce qu'on y achète suivent la couleur tirée."
+      "random_cities_help": "La couleur de chaque cité est tirée quand sa tuile est révélée, au lieu d'être celle de la tuile. Ses défenseurs, leur bonus et ce qu'on y achète suivent la couleur tirée.",
+      "megapolis": "Mégapole",
+      "megapolis_help": "La dernière cité révélée devient une Mégapole : deux cités voisines qui n'en font qu'une, avec les défenseurs et les bonus des deux. Son niveau se partage entre elles. Au score, elle compte pour une seule cité."
     },
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",

@@ -3,11 +3,28 @@
 
 use arcanum_core::{
     BasicColor, CITY_ADVANCED_ACTION_COST, CITY_ARTIFACT_COST, CITY_ELITE_UNIT_COST, CommonCard,
-    Interaction, MONASTERY_ADVANCED_ACTION_COST, MONASTERY_HEALING_COST, Offer, SPELL_COST, Site,
-    VILLAGE_HEALING_COST,
+    Feature, Interaction, MONASTERY_ADVANCED_ACTION_COST, MONASTERY_HEALING_COST, Offer,
+    SPELL_COST, Site, VILLAGE_HEALING_COST,
 };
 
 use super::*;
+
+/// Le nom du site, ou « Mégapole » sur l'une de ses deux cases (spec #502, C32).
+pub(super) fn feature_name(
+    view: &PlayerView,
+    hex: Hex,
+    feature: Feature,
+    catalog: &Catalog,
+) -> String {
+    if view
+        .city_of(hex)
+        .is_some_and(|(_, city)| city.second.is_some())
+    {
+        catalog.text("site.megapolis")
+    } else {
+        catalog.text(crate::board::feature_key(feature))
+    }
+}
 
 /// Le bouton d'une action légale, s'il y en a une.
 fn legal_button(legal_actions: &[Action], wanted: &Action, label: String) -> Option<Button> {
@@ -48,13 +65,22 @@ pub(super) fn purchase_buttons(
             ..
         }) => MONASTERY_HEALING_COST,
         Some(Interaction {
-            site: Site::MageTower | Site::City(BasicColor::Blue),
+            site: Site::MageTower,
             ..
         }) => return spell_purchases(view, legal_actions, catalog),
+        // Spec #502, C33 : des deux couleurs d'une Mégapole, la gauche d'abord.
         Some(Interaction {
-            site: Site::City(color),
+            site: Site::City(_),
             ..
-        }) => return city_purchases(view, color, legal_actions, catalog),
+        }) => {
+            return view
+                .figure
+                .and_then(|figure| view.city_of(figure))
+                .into_iter()
+                .flat_map(|(_, city)| city.colors().iter())
+                .flat_map(|color| city_purchases(view, color, legal_actions, catalog))
+                .collect();
+        }
         _ => return Vec::new(),
     };
     let command = |wanted: Action| {

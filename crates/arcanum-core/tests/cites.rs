@@ -1223,7 +1223,7 @@ fn view_shows_cities() {
         .as_ref()
         .and_then(|combat| combat.enemy(guardsmen()))
         .expect("Gardes en combat");
-    assert_eq!(guards.city, Some(BasicColor::White));
+    assert_eq!(guards.city, Some(BasicColor::White.into()));
     assert_eq!(guards.effective_armor(), 8);
 }
 

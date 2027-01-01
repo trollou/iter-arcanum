@@ -765,6 +765,8 @@ impl ClientSession {
             Command::ToggleInteractions => form.interactions = !form.interactions,
             Command::SetCityLevelChange(change) => form.city_level_change = change,
             Command::ToggleRandomCities => form.random_cities = !form.random_cities,
+            Command::ToggleMegapolis => form.megapolis = !form.megapolis,
+            Command::SetMegapolisLevel(level) => form.megapolis_level = Some(level),
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,

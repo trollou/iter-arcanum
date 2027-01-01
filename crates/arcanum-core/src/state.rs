@@ -1161,15 +1161,19 @@ impl GameState {
     }
 
     /// Bonus de limite de main d'une cité conquise (carte de cité ; Compendium, *Cities* S20 ;
-    /// spec 062) : +1 avec un Bouclier dessus, +2 pour le Seigneur, sur la cité ou à côté.
+    /// spec 062) : +1 avec un Bouclier dessus, +2 pour le Seigneur, sur la cité ou à côté, de l'une ou
+    /// l'autre moitié d'une Mégapole (MKUE p. 18 ; spec #502).
     pub fn city_hand_bonus(&self, player: PlayerId) -> usize {
         let Some(figure) = self.player(player).and_then(|p| p.figure) else {
             return 0;
         };
         self.cities
             .iter()
-            .filter(|&(&hex, city)| {
-                city.is_conquered() && (hex == figure || hex.neighbors().contains(&figure))
+            .filter(|&(&home, city)| {
+                city.is_conquered()
+                    && city
+                        .hexes(home)
+                        .any(|hex| hex == figure || hex.is_adjacent(figure))
             })
             .map(|(_, city)| {
                 if city.leader == Some(player) {
@@ -1281,12 +1285,13 @@ impl GameState {
     ) -> bool {
         self.cooperative_assault.as_ref().is_none_or(|assault| {
             assault.stage == crate::CooperativeStage::Proposal
-                || assault.city != hex
+                || !self.site_hexes(assault.city).contains(&hex)
                 || assault.enemies_of(player).contains(&token)
         })
     }
 
-    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours.
+    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours ; la
+    /// moitié gauche d'une Mégapole (spec #502).
     pub(crate) fn cooperative_participant(&self, player: PlayerId) -> Option<Hex> {
         self.cooperative_assault
             .as_ref()
@@ -1396,7 +1401,7 @@ impl GameState {
     }
 
     /// Les sites fortifiés conquis : forteresses et tours de mage qui portent un Bouclier
-    /// (spec 043), puis les cités conquises (spec 062).
+    /// (spec 043), puis les cités conquises (spec 062), les deux moitiés d'une Mégapole (spec #502).
     pub fn conquered_sites(&self) -> Vec<Hex> {
         let mut sites: Vec<Hex> = self
             .shields
@@ -1413,7 +1418,7 @@ impl GameState {
             self.cities
                 .iter()
                 .filter(|(_, city)| city.is_conquered())
-                .map(|(&hex, _)| hex),
+                .flat_map(|(&home, city)| city.hexes(home)),
         );
         sites
     }
@@ -1544,7 +1549,27 @@ impl GameState {
 
     /// La cité révélée de cette case (spec 062).
     pub fn city(&self, hex: Hex) -> Option<&crate::CityState> {
-        self.cities.get(&hex)
+        self.city_of(hex).map(|(_, city)| city)
+    }
+
+    /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
+    /// est rangée, sa moitié gauche.
+    pub fn city_of(&self, hex: Hex) -> Option<(Hex, &crate::CityState)> {
+        crate::city::city_of(&self.cities, hex)
+    }
+
+    /// Spec #502 : les cases du site de `hex` : celles des deux moitiés d'une Mégapole, sinon elle
+    /// seule.
+    pub fn site_hexes(&self, hex: Hex) -> Vec<Hex> {
+        self.city_of(hex)
+            .map_or_else(|| vec![hex], |(home, city)| city.hexes(home).collect())
+    }
+
+    /// Spec #502 : il reste un défenseur au site de `hex`, sur l'une ou l'autre de ses cases.
+    pub(crate) fn is_defended(&self, hex: Hex) -> bool {
+        self.site_hexes(hex)
+            .into_iter()
+            .any(|hex| self.has_enemy_token(hex))
     }
 
     /// Artefacts à garder parmi ceux tirés en attente du choix (spec 045).

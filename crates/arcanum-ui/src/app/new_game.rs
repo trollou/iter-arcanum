@@ -10,8 +10,9 @@ use super::IterArcanumApp;
 use super::widgets::{card_color, styled_rich_text};
 use crate::{
     Button, CheckedOption, CityLevelButton, CityLevelOption, Command, DummyOption, HeroSheet,
-    NAME_MAX_CHARS, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, PlayerChip,
-    PlayersStep, SEED_MAX_CHARS, ScenarioSheet, SheetSection, TutorialOption, hover_text,
+    MegapolisOption, NAME_MAX_CHARS, NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet,
+    PlayerChip, PlayersStep, SEED_MAX_CHARS, ScenarioSheet, SheetSection, TutorialOption,
+    hover_text,
 };
 use arcanum_i18n::Catalog;
 
@@ -627,41 +628,67 @@ fn options_list(ui: &mut egui::Ui, sheet: &OptionsSheet, clicked: &mut Option<Co
     if let Some(random) = &sheet.random_cities {
         checked_option_box(ui, random, clicked);
     }
+    if let Some(megapolis) = &sheet.megapolis {
+        megapolis_option(ui, megapolis, clicked);
+    }
+}
+
+/// Spec #502 : « [x] Mégapole [−] 9 [+] », le compteur seulement une fois la case cochée.
+fn megapolis_option(ui: &mut egui::Ui, option: &MegapolisOption, clicked: &mut Option<Command>) {
+    let Some(level) = &option.level else {
+        checked_option_box(ui, &option.case, clicked);
+        return;
+    };
+    ui.add_space(12.0);
+    stepper_row(ui, |ui| {
+        option_checkbox(ui, &option.case, clicked);
+        stepper(ui, &level.value, &level.lower, &level.raise, clicked);
+    });
+}
+
+/// Une ligne dont le libellé se centre sur la hauteur des boutons « − » et « + ».
+fn stepper_row(ui: &mut egui::Ui, content: impl FnOnce(&mut egui::Ui)) {
+    ui.scope(|ui| {
+        ui.spacing_mut().interact_size.y = STEP_BUTTON;
+        ui.horizontal(content);
+    });
+}
+
+/// « [−] +2 [+] », un bouton grisé à sa borne.
+fn stepper(
+    ui: &mut egui::Ui,
+    value: &str,
+    lower: &CityLevelButton,
+    raise: &CityLevelButton,
+    clicked: &mut Option<Command>,
+) {
+    ui.add_space(12.0);
+    let mut button = |ui: &mut egui::Ui, sign: &str, button: &CityLevelButton| {
+        let widget = egui::Button::new(RichText::new(sign).size(18.0).strong())
+            .min_size(Vec2::splat(STEP_BUTTON));
+        if ui.add_enabled(button.enabled, widget).clicked() {
+            *clicked = Some(button.command);
+        }
+    };
+    button(ui, "\u{2212}", lower);
+    // Largeur fixe : « + » ne bouge pas sous la souris quand le nombre change.
+    ui.add_sized(
+        Vec2::splat(STEP_BUTTON),
+        egui::Label::new(RichText::new(value).size(18.0).strong().color(STRONG)),
+    );
+    button(ui, "+", raise);
 }
 
 /// Spec #438 : « Niveau des cités [−] +2 [+] », et dessous les niveaux obtenus.
 fn city_level_option(ui: &mut egui::Ui, option: &CityLevelOption, clicked: &mut Option<Command>) {
-    // Le libellé se centre sur la hauteur des boutons.
-    ui.scope(|ui| {
-        ui.spacing_mut().interact_size.y = STEP_BUTTON;
-        ui.horizontal(|ui| {
-            ui.label(
-                RichText::new(&option.label)
-                    .size(18.0)
-                    .strong()
-                    .color(STRONG),
-            );
-            ui.add_space(12.0);
-            let mut button = |ui: &mut egui::Ui, sign: &str, button: &CityLevelButton| {
-                let widget = egui::Button::new(RichText::new(sign).size(18.0).strong())
-                    .min_size(Vec2::splat(STEP_BUTTON));
-                if ui.add_enabled(button.enabled, widget).clicked() {
-                    *clicked = Some(button.command);
-                }
-            };
-            button(ui, "\u{2212}", &option.lower);
-            // Largeur fixe : « + » ne bouge pas sous la souris quand le nombre change.
-            ui.add_sized(
-                Vec2::splat(STEP_BUTTON),
-                egui::Label::new(
-                    RichText::new(&option.change)
-                        .size(18.0)
-                        .strong()
-                        .color(STRONG),
-                ),
-            );
-            button(ui, "+", &option.raise);
-        });
+    stepper_row(ui, |ui| {
+        ui.label(
+            RichText::new(&option.label)
+                .size(18.0)
+                .strong()
+                .color(STRONG),
+        );
+        stepper(ui, &option.change, &option.lower, &option.raise, clicked);
     });
     ui.label(RichText::new(&option.result).size(15.0).color(MUTED));
 }
@@ -772,6 +799,10 @@ fn several_options(sheet: &OptionsSheet) -> impl Iterator<Item = &CheckedOption>
 /// Une de ces cases (son aide est à droite, comme celle du fantôme).
 fn checked_option_box(ui: &mut egui::Ui, option: &CheckedOption, clicked: &mut Option<Command>) {
     ui.add_space(12.0);
+    option_checkbox(ui, option, clicked);
+}
+
+fn option_checkbox(ui: &mut egui::Ui, option: &CheckedOption, clicked: &mut Option<Command>) {
     let mut checked = option.checked;
     if ui
         .add(egui::Checkbox::new(
@@ -803,6 +834,12 @@ fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
                 .random_cities
                 .iter()
                 .map(|random| (&random.label, &random.help)),
+        )
+        .chain(
+            sheet
+                .megapolis
+                .iter()
+                .map(|megapolis| (&megapolis.case.label, &megapolis.case.help)),
         );
     // Quatre aides et la graine tiennent en 1366 × 768 (spec #438).
     for (index, (label, help)) in helps.enumerate() {

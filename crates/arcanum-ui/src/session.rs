@@ -1365,6 +1365,8 @@ impl GameSession {
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
             | Command::SetCityLevelChange(_)
+            | Command::ToggleMegapolis
+            | Command::SetMegapolisLevel(_)
             | Command::ToggleRandomCities
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
@@ -1787,6 +1789,7 @@ fn score_record(
         levels: played.city_levels(),
     });
     let random_cities = played.random_cities();
+    let megapolis = played.megapolis();
     if let Some(standings) = &view.final_scores {
         // Spec #198 (C32) : en coopération, chacun à la place 1 avec le score d'équipe, l'issue
         // de la mission et le héros du fantôme.
@@ -1812,6 +1815,7 @@ fn score_record(
             team: team.cloned(),
             city_level,
             random_cities,
+            megapolis,
             players,
         });
     }
@@ -1829,6 +1833,7 @@ fn score_record(
         team: None,
         city_level,
         random_cities,
+        megapolis,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,

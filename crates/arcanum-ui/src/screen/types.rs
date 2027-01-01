@@ -170,6 +170,9 @@ pub enum Command {
     ToggleInteractions,
     /// Spec #438 : ce qui s'ajoute au niveau de toutes les cités (étape Options).
     SetCityLevelChange(i8),
+    /// Spec #502 : la case « Mégapole », et le niveau choisi pour elle.
+    ToggleMegapolis,
+    SetMegapolisLevel(u8),
     /// Spec #438 : coche ou décoche les cités au hasard.
     ToggleRandomCities,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
@@ -1205,7 +1208,8 @@ pub struct PurchaseButton {
     pub card: Option<super::OfferCardView>,
     /// « E » pour l'offrande à l'autel (spec 071, C21) ; `None` sans touche.
     pub shortcut: Option<String>,
-    /// Spec #252 (C39) : mis en avant, comme le bouton principal d'une fenêtre.
+    /// Spec #252 (C39), issue #507 : mis en avant, comme le bouton principal d'une fenêtre ; la
+    /// prochaine action attendue, un seul à la fois.
     pub primary: bool,
 }
 

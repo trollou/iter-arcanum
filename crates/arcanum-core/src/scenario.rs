@@ -280,6 +280,11 @@ pub enum ScenarioError {
     DummyWithoutTactics,
     #[error("niveaux de cité invalides : une liste de 1 à {max} niveaux, chacun de 1 à 11")]
     InvalidCityLevels { max: usize },
+    /// Spec #502 (L1).
+    #[error("une Mégapole a un niveau de {min} à {max}")]
+    InvalidMegapolisLevel { min: u8, max: u8 },
+    #[error("une Mégapole suppose des cités ouvertes, trois au plus")]
+    MegapolisNotAllowed,
     #[error("une fin par conquête suppose des cités ouvertes et des tuiles royaume de cité")]
     ConquestWithoutCities,
 }
@@ -290,6 +295,14 @@ pub const MAX_CITIES: usize = 4;
 /// Les niveaux que montre la figurine d'une cité (MKUE p. 18, *City Levels*).
 const MIN_CITY_LEVEL: u8 = 1;
 const MAX_CITY_LEVEL: u8 = 11;
+
+/// Les niveaux d'une Mégapole : ceux de ses deux moitiés ajoutés (MKUE p. 18, *Megapolis* ; spec #502,
+/// D3).
+pub const MIN_MEGAPOLIS_LEVEL: u8 = 2 * MIN_CITY_LEVEL;
+pub const MAX_MEGAPOLIS_LEVEL: u8 = 2 * MAX_CITY_LEVEL;
+
+/// Le plus de cités d'un scénario qui permet une Mégapole (MKUE p. 18, *Megapolis*).
+const MAX_CITIES_WITH_MEGAPOLIS: u8 = 3;
 
 /// Les niveaux des cités d'un scénario, dans l'ordre de révélation (MKUE p. 18, *City Levels* ;
 /// spec 062). Un tableau borné plutôt qu'un `Vec`, pour que `Scenario` reste `Copy`.
@@ -423,6 +436,10 @@ pub struct Scenario {
     /// absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     random_cities: bool,
+    /// Spec #502 : la dernière cité révélée est une Mégapole de ce niveau (option de la nouvelle
+    /// partie) ; absent d'une sauvegarde d'avant, aucune.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    megapolis: Option<u8>,
 }
 
 fn yes() -> bool {
@@ -503,6 +520,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -544,6 +562,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         }
     }
 
@@ -615,6 +634,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         }
     }
 
@@ -1009,14 +1029,22 @@ impl Scenario {
     }
 
     /// Spec #438 : le niveau de chaque cité de la partie, dans l'ordre de révélation ; aucun quand
-    /// elles sont fermées. Le scénario est à la taille de la partie (`for_players`).
+    /// elles sont fermées. Le scénario est à la taille de la partie (`for_players`). Spec #502 : sans
+    /// la Mégapole, la dernière, dont `megapolis` donne le niveau.
     pub fn city_levels(&self) -> Vec<u8> {
         match self.cities() {
             CityRule::Closed => Vec::new(),
             CityRule::Levels(levels) => (0..usize::from(self.tile_deck.core_city))
+                .filter(|&index| !self.is_megapolis(index))
                 .map(|index| levels.level(index))
                 .collect(),
         }
+    }
+
+    /// Spec #502 : la `index`-ième cité révélée (0 pour la première) est la Mégapole, toujours la
+    /// dernière (MKUE p. 18).
+    pub(crate) fn is_megapolis(&self, index: usize) -> bool {
+        self.megapolis.is_some() && index + 1 == usize::from(self.tile_deck.core_city)
     }
 
     /// Spec #438 (MKUE p. 16, *Random Cities*) : le même scénario, la couleur de chaque cité tirée à
@@ -1031,6 +1059,44 @@ impl Scenario {
     /// Spec #438 : la couleur d'une cité est tirée à sa révélation.
     pub fn random_cities(&self) -> bool {
         self.random_cities
+    }
+
+    /// Spec #502 (MKUE p. 18, *Megapolis*) : le même scénario, sa dernière cité révélée devenue une
+    /// Mégapole de ce niveau.
+    pub fn with_megapolis(self, level: u8) -> Result<Scenario, ScenarioError> {
+        let scenario = Scenario {
+            megapolis: Some(level),
+            ..self
+        };
+        scenario.check_megapolis()?;
+        Ok(scenario)
+    }
+
+    /// Spec #502 (MKUE p. 18, *Megapolis*) : ce scénario, à la taille de la partie, permet une
+    /// Mégapole : cités ouvertes, trois au plus.
+    pub fn allows_megapolis(&self) -> bool {
+        self.cities != CityRule::Closed
+            && (1..=MAX_CITIES_WITH_MEGAPOLIS).contains(&self.tile_deck.core_city)
+    }
+
+    /// Spec #502 (L1) : la Mégapole, s'il y en a une, est permise et d'un niveau possible.
+    pub(crate) fn check_megapolis(&self) -> Result<(), ScenarioError> {
+        let Some(level) = self.megapolis else {
+            return Ok(());
+        };
+        let (min, max) = (MIN_MEGAPOLIS_LEVEL, MAX_MEGAPOLIS_LEVEL);
+        if !(min..=max).contains(&level) {
+            return Err(ScenarioError::InvalidMegapolisLevel { min, max });
+        }
+        if !self.allows_megapolis() {
+            return Err(ScenarioError::MegapolisNotAllowed);
+        }
+        Ok(())
+    }
+
+    /// Spec #502 : le niveau de la Mégapole, s'il y en a une.
+    pub fn megapolis(&self) -> Option<u8> {
+        self.megapolis
     }
 
     /// Spec 062 : le même scénario avec cette règle des cités (scénarios de test).

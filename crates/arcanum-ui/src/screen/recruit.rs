@@ -7,7 +7,7 @@ use arcanum_i18n::Catalog;
 
 use super::{
     Button, Command, RecruitLine, RecruitPlace, ScreenMode, Shortcut, offers::unit_card,
-    shortcut_label, skills::choosing_skill_space, spells::choosing_cast_space,
+    shortcut_label, sites::feature_name, skills::choosing_skill_space, spells::choosing_cast_space,
 };
 use crate::{Icon, IconValue};
 
@@ -31,6 +31,10 @@ pub(crate) fn marked_places(
         && let Some(here) = view.figure
     {
         places.remove(&here);
+        // Spec #502 : les deux cases d'une Mégapole.
+        if let Some((home, city)) = view.city_of(here) {
+            places.retain(|&hex, _| !city.hexes(home).any(|half| half == hex));
+        }
     }
     places
 }
@@ -48,7 +52,7 @@ pub(super) fn recruit_places(
             let feature = view.map.space(hex)?.feature?;
             Some(recruit_place(
                 hex,
-                &catalog.text(crate::board::feature_key(feature)),
+                &feature_name(view, hex, feature, catalog),
                 units,
                 catalog,
             ))

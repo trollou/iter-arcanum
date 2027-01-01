@@ -1,8 +1,8 @@
 //! Scénario de la spec 062 (Cités) côté sauvegarde.
 
 use arcanum_core::{
-    Action, BasicAction, CityRule, Event, EventLog, GameRunner, GameState, Hex, RngPositions,
-    Scenario, TileId, TilePosition,
+    Action, BasicAction, BasicColor, CityRule, Event, EventLog, GameRunner, GameState, Hex,
+    RngPositions, Scenario, TileId, TilePosition,
 };
 use arcanum_persistance::{SaveGame, load, save};
 
@@ -130,4 +130,78 @@ fn random_cities_save_round_trip() {
     fields.remove("random_cities").expect("option");
     let old: Scenario = serde_json::from_value(old).expect("ancien scénario lu");
     assert_eq!(old, Scenario::sandbox());
+}
+
+// Spec #502, C36 — MKUE p. 18, *Megapolis* : la partie rechargée avant la révélation tire la même moitié
+// droite ; entre deux assauts, puis conquise, elle a le même état.
+#[test]
+fn megapolis_save_round_trip() {
+    let scenario = Scenario::sandbox().with_megapolis(9).expect("une cité");
+    let march = card(BasicAction::March, 1);
+    let (mut original, puppet) = runner(
+        Sandbox {
+            scenario,
+            figure: Some(VILLAGE),
+            hand: vec![march],
+            next: vec![TileId::Core(6)],
+            ..Sandbox::default()
+        }
+        .events(),
+    );
+    play(&mut original, &puppet, basic(march));
+    let (mut copy, copy_puppet) = reloaded(&original);
+    let explore = Action::Explore {
+        position: CITY_POSITION,
+    };
+    play(&mut copy, &copy_puppet, explore.clone());
+    play(&mut original, &puppet, explore);
+    assert_eq!(copy.state(), original.state());
+    assert_eq!(copy.rng_positions(), original.rng_positions());
+    assert_eq!(copy.state().scenario(), Some(&scenario));
+    let city = original.state().city(RIGHT_HALF).expect("la Mégapole");
+    assert_eq!(city.total_level(), 9);
+    let (copy, _) = reloaded(&original);
+    assert_eq!(copy.state(), original.state());
+
+    // Entre deux assauts : un Bouclier, les autres défenseurs sur les deux cases.
+    let mut events = City {
+        scenario,
+        figure: NEAR_CITY,
+        face_up: true,
+        right: Some(RightHalf {
+            color: BasicColor::Green,
+            level: 4,
+            defenders: vec![guardsmen()],
+        }),
+        ..City::default()
+    }
+    .events();
+    let beaten = blue_defenders()[0];
+    events.push(Event::EnemyTokenDiscarded {
+        hex: CITY,
+        token: beaten,
+    });
+    events.push(Event::CityShieldPlaced {
+        player: SOLO,
+        hex: CITY,
+        enemy: beaten,
+    });
+    let (before, after) = round_trip(events.clone(), "megapole-assaut");
+    assert_eq!(after, before);
+    assert_eq!(after.enemy_tokens_at(RIGHT_HALF), [guardsmen()]);
+    let city = after.city(RIGHT_HALF).expect("la Mégapole");
+    assert_eq!((city.shields.len(), city.is_conquered()), (1, false));
+
+    events.push(Event::CityConquered {
+        hex: CITY,
+        leader: SOLO,
+    });
+    let (before, after) = round_trip(events, "megapole-conquise");
+    assert_eq!(after, before);
+    let city = after.city(RIGHT_HALF).expect("la Mégapole");
+    assert_eq!(city.leader, Some(SOLO));
+
+    // Une sauvegarde d'avant : sans le champ.
+    let old = serde_json::to_value(Scenario::sandbox()).expect("scénario en JSON");
+    assert!(old.get("megapolis").is_none());
 }

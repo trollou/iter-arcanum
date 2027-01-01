@@ -5,7 +5,10 @@ use arcanum_core::{
     Scenario, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
-use arcanum_ui::{TurnProgress, TurnStepState, repository_assets_dir};
+use arcanum_ui::{
+    EndTurnChoice, ScreenMode, ScreenPhase, TurnProgress, TurnStepState, game_screen,
+    repository_assets_dir,
+};
 
 // L'arène des tests d'arcanum-core, partagée plutôt que recopiée.
 #[path = "../../arcanum-core/tests/arene/mod.rs"]
@@ -128,6 +131,61 @@ fn finished_combat_marks_action_taken() {
     assert_eq!(states(&state), (Done, Done));
 }
 
+/// Les boutons dorés du bas du panneau, dans ce mode.
+fn golden_in(state: &GameState, mode: &ScreenMode) -> Vec<String> {
+    let legal = legal_actions(state, SOLO);
+    let screen = game_screen(
+        &view(state, SOLO),
+        ScreenPhase::Playing {
+            legal_actions: &legal,
+        },
+        mode,
+        &catalog("fr"),
+    );
+    screen
+        .bottom_buttons
+        .into_iter()
+        .filter(|button| button.primary)
+        .map(|button| button.label)
+        .collect()
+}
+
+fn golden(state: &GameState) -> Vec<String> {
+    golden_in(state, &ScreenMode::Normal)
+}
+
+// Issue #507 — MKUE p. 6, 6.c : le combat fini, il ne reste qu'à finir le tour.
+#[test]
+fn end_turn_is_golden_once_combat_is_over() {
+    let fighting = to_attack_phase(&done(&challenged(), Action::StartCombat));
+    assert!(golden(&fighting).is_empty(), "combat en cours");
+    let state = done(&fighting, Action::EndCombat);
+    assert_eq!(golden(&state), ["Finir le tour…"]);
+}
+
+// Issue #507 : rien de doré tant que l'action est à faire, ni pendant une interaction, où l'on peut
+// encore acheter, ni quand l'action est impossible.
+#[test]
+fn end_turn_is_plain_while_action_is_open() {
+    assert!(golden(&on_village()).is_empty(), "début du tour");
+    let interacting = done(&on_village(), Action::Interact);
+    assert!(golden(&interacting).is_empty(), "interaction");
+    let wounded = arena(VILLAGE, &[wound(1), wound(2), wound(3)], &[]);
+    assert!(golden(&wounded).is_empty(), "main de Blessures");
+}
+
+// Issue #507 : dans le bandeau de défausse, « Finir le tour » est doré dès qu'il est actif.
+#[test]
+fn end_turn_confirmation_is_golden_when_enabled() {
+    let nothing_played = ScreenMode::EndingTurn(EndTurnChoice::default());
+    assert!(golden_in(&on_village(), &nothing_played).is_empty());
+    let discarding = ScreenMode::EndingTurn(EndTurnChoice {
+        discard: vec![card(March, 1)],
+        ..EndTurnChoice::default()
+    });
+    assert_eq!(golden_in(&on_village(), &discarding), ["Finir le tour"]);
+}
+
 // C7 — MKUE p. 6, 6.c : l'offrande à l'autel est l'action du tour.
 #[test]
 fn altar_tribute_marks_action_taken() {
@@ -150,6 +208,8 @@ fn altar_tribute_marks_action_taken() {
         .expect("offrande payable");
     let state = done(&state, tribute);
     assert_eq!(states(&state), (Done, Done));
+    // Issue #507 : il ne reste qu'à finir le tour.
+    assert_eq!(golden(&state), ["Finir le tour…"]);
 }
 
 // C8 — MKUE p. 6, 6.b : provoquer les Rôdeurs termine le mouvement, l'action est en cours.

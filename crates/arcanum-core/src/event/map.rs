@@ -18,6 +18,7 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         | Event::DefenderPlaced { .. }
         // Spec 062 : la cité arrive avec sa tuile.
         | Event::CityPlaced { .. }
+        | Event::MegapolisPlaced { .. }
         | Event::EnemyTokenRevealed { .. }
         // Spec 031 : hasard du remélange d'une pile.
         | Event::EnemyPileReshuffled { .. }
@@ -51,7 +52,8 @@ pub(super) fn frontier_reason(event: &Event) -> FrontierReason {
         | Event::TileDeckFormed { .. }
         | Event::TileRevealed { .. }
         | Event::HeroFigurePlaced { .. }
-        | Event::CityPlaced { .. } => FrontierReason::Tile,
+        | Event::CityPlaced { .. }
+        | Event::MegapolisPlaced { .. } => FrontierReason::Tile,
         Event::EnemyPileShuffled { color, .. } | Event::EnemyPileReshuffled { color, .. } => {
             FrontierReason::Enemies {
                 colors: vec![*color],
@@ -125,6 +127,17 @@ pub(super) fn filter(event: &Event, _viewer: PlayerId) -> PlayerEvent {
             hex: *hex,
         },
         Event::CityPlaced { hex, color, level } => PlayerEvent::CityPlaced {
+            hex: *hex,
+            color: *color,
+            level: *level,
+        },
+        Event::MegapolisPlaced {
+            city,
+            hex,
+            color,
+            level,
+        } => PlayerEvent::MegapolisPlaced {
+            city: *city,
             hex: *hex,
             color: *color,
             level: *level,

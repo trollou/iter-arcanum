@@ -115,6 +115,9 @@ pub enum ConfigError {
     /// Spec #200 (C2) : autant de sièges que de héros, ou aucun.
     #[error("autant de sièges que de joueurs")]
     SeatCount,
+    /// Spec #502 (L1) : une Mégapole que le scénario, à ce nombre de joueurs, ne permet pas.
+    #[error(transparent)]
+    Megapolis(crate::ScenarioError),
 }
 
 impl GameConfig {
@@ -175,6 +178,11 @@ impl GameConfig {
         {
             return Err(ConfigError::CooperativePlayerCount);
         }
+        // Spec #502 (L1) : trois cités au plus, à ce nombre de joueurs.
+        self.scenario
+            .for_players(self.heroes.len())
+            .check_megapolis()
+            .map_err(ConfigError::Megapolis)?;
         if self.heroes.len() == 1 && !self.scenario.players().allows_solo() {
             return Err(ConfigError::NeedsSeveralPlayers);
         }

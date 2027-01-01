@@ -26,6 +26,17 @@ mine celle de ses cristaux.
 - Le site est centré : le héros se tient devant lui à droite, un défenseur à gauche (spec 075, C14) ; rien d'important ne
   se cache donc dans le coin bas droit.
 
+## Les moitiés d'une Mégapole (spec #502)
+
+`megapolis_left_<couleur>` et `megapolis_right_<couleur>` : huit images pour deux cases voisines, qui se rejoignent sur leur bord commun, au
+milieu d'une grande porte. Toute moitié gauche va avec toute moitié droite. La lumière vient de la gauche dans les deux : la droite n'est
+pas le reflet de la gauche.
+
+- `viewBox="0 0 240 240"`, à la même échelle que les autres sites : 200 unités pour 1,3 rayon, soit 1,56 rayon affiché.
+- Centre de la case en x = 100 à gauche, 140 à droite ; bord commun à 133,2 unités du centre (√3 / 2 rayon) ; le bâti repose sur y = 226, 14
+  unités au-dessus du bas comme ailleurs.
+- Un `clipPath` coupe l'image au bord commun ; la gauche le dépasse de 1,5 unité pour qu'aucun filet ne reste entre les deux.
+
 ## Parties
 
 Un groupe `<g id="…">` par partie, de l'arrière vers l'avant, trait posé sur le groupe : le gabarit des figurines

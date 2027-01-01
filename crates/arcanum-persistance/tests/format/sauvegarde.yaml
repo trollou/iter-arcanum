@@ -596,6 +596,11 @@ Event:
       hex: Hex
       color: BasicColor
       level: u8
+  - MegapolisPlaced:
+      city: Hex
+      hex: Hex
+      color: BasicColor
+      level: u8
   - EnemyTokenRevealed:
       hex: Hex
       token: EnemyToken
@@ -1152,6 +1157,7 @@ Scenario:
   interactions: bool
   city_level_change: i8
   random_cities: bool
+  megapolis: Option<u8>
 ScenarioEnd:
   - RoundLimit
   - CityRevealed

@@ -1758,3 +1758,48 @@ fn merge_leaves_anomalies_out_and_separates_interactions() {
         "{text}"
     );
 }
+
+// Spec #502, A1 et A2 — L'arène joue avec une Mégapole sur demande ; la commande de rejeu et les résultats
+// le disent, et le bilan ne mélange pas ces parties aux autres.
+#[test]
+fn arena_plays_with_a_megapolis() {
+    let parse = |line: &str| {
+        let args: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+        arena::args::parse(&args)
+    };
+    let line = "--scenario solo-conquest --seats random";
+    let config = |line: &str| match parse(line) {
+        Ok(arena::args::Command::Run { mut configs, .. }) => configs.remove(0),
+        other => panic!("{line} : {other:?}"),
+    };
+    let without = config(line);
+    let with = config(&format!("{line} --megapolis 22"));
+    let scenario = |config: &ArenaConfig| game_config(config, 1).scenario.megapolis();
+    assert_eq!((scenario(&without), scenario(&with)), (None, Some(22)));
+    assert!(!replay_command(&without, 0).contains("--megapolis"));
+    assert!(replay_command(&with, 0).contains(" --megapolis 22"));
+    for refused in [
+        "--scenario solo-conquest --seats random --megapolis 23",
+        "--scenario solo-conquest --seats random --megapolis many",
+        "--scenario first-reconnaissance --seats random --megapolis 9",
+        "--scenario all --megapolis 9",
+        "--series absent.txt --megapolis 9",
+    ] {
+        let error = parse(refused).expect_err(refused);
+        assert!(error.contains("--megapolis"), "{refused} : {error}");
+    }
+
+    let file = scratch("megapolis").join("results.jsonl");
+    for config in [without, with] {
+        let report = arena::run(&ArenaConfig {
+            max_decisions: 20,
+            results: Some(file.clone()),
+            ..config
+        });
+        assert_eq!(report.games.len(), 1);
+    }
+    let lines = std::fs::read_to_string(&file).expect("résultats");
+    let lines: Vec<String> = lines.lines().map(str::to_string).collect();
+    let text = merge::merge(&lines, &[]);
+    assert!(text.contains("solo-conquest (megapolis 22)"), "{text}");
+}

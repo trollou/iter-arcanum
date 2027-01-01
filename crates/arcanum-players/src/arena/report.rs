@@ -130,6 +130,8 @@ pub struct ConfigSummary {
     pub search_threads: usize,
     /// Spec #206 : avec les compétences et sorts contre les autres joueurs.
     pub interactions: bool,
+    /// Spec #502 : le niveau de la Mégapole.
+    pub megapolis: Option<u8>,
 }
 
 /// Le rapport d'une série.
@@ -328,6 +330,7 @@ pub(super) fn build_report(
             seed: config.seed,
             max_decisions: config.max_decisions,
             interactions: config.interactions,
+            megapolis: config.megapolis,
             search_threads: config.search_threads,
             params: (0..config.seats.len())
                 .map(|index| {
@@ -368,6 +371,9 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
     }
     if config.interactions {
         command += " --interactions";
+    }
+    if let Some(level) = config.megapolis {
+        command += &format!(" --megapolis {level}");
     }
     command + &format!(" --seed {} --games 1", config.seed.wrapping_add(game))
 }

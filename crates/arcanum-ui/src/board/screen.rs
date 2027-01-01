@@ -6,7 +6,7 @@ use arcanum_core::{
     Action, BasicColor, CityState, Direction, EXPLORE_COST, EnemyAbility, EnemyColor, EnemyToken,
     Feature, Hero, Hex, Inventory, Map, MapShape, MoveCost, MoveRules, NextTile, Placement,
     PlayerId, Rampaging, Route, RuinToken, Site, SpaceContent, Terrain, TileId, TilePosition,
-    free_positions_touching, is_safe_space, mine_color, move_cost, placement, provoked,
+    city_of, free_positions_touching, is_safe_space, mine_color, move_cost, placement, provoked,
     routes_ending_in, steps,
 };
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
@@ -19,9 +19,9 @@ use arcanum_i18n::Catalog;
 use super::camera::BoardCamera;
 use super::geometry::{hex_center, hex_corners, point_to_hex};
 use super::images::{
-    FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, enemy_color, feature_color,
-    feature_image, figure_image, flag_image, hero_color, hero_figure_image, relief_image,
-    terrain_color, terrain_image,
+    FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, enemy_color,
+    feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
+    megapolis_image, relief_image, terrain_color, terrain_image,
 };
 use super::site_call::{call_progress, call_scale, is_site_button};
 
@@ -33,6 +33,11 @@ pub const OVERLAY_MIN_ZOOM: f32 = 16.0;
 const SITE_FOOT: Vec2 = vec2(0.0, 0.1);
 /// Le site, agrandi de 1,3 par rapport à l'échelle des figurines pour les dominer (Mathieu).
 const SITE_SIZE: Vec2 = vec2(1.3, 1.3);
+/// Spec #502 (C40) : une moitié de Mégapole, à la même échelle dans un cadre de 240 unités au lieu de
+/// 200 ; le centre de la case est à 20 unités de son milieu, du côté de l'autre moitié
+/// (`assets/images/site/README.md`).
+const MEGAPOLIS_SIZE: Vec2 = vec2(1.56, 1.56);
+const MEGAPOLIS_DX: f32 = 0.13;
 /// Décor de relief : cadre de 1,8 × 2,4 rayons, le centre de la case à (0,5 ; 0,625) du cadre
 /// (`assets/images/relief/README.md`).
 const RELIEF_SIZE: Vec2 = vec2(1.8, 2.4);
@@ -628,15 +633,26 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 .and_then(|content| content.feature)
                 .filter(|feature| printed_feature_shown(*feature))
             {
+                let half = megapolis_half(input, hex);
                 let (kind, size) = match feature {
+                    Feature::Site(_) if half.is_some() => (OverlayKind::Site, MEGAPOLIS_SIZE),
                     Feature::Site(_) => (OverlayKind::Site, SITE_SIZE),
                     Feature::Rampaging(_) => (OverlayKind::Rampaging, ENEMY_SIZE),
+                };
+                let (dx, image) = match half {
+                    Some((MegapolisSide::Left, color)) => {
+                        (MEGAPOLIS_DX, megapolis_image(MegapolisSide::Left, color))
+                    }
+                    Some((MegapolisSide::Right, color)) => {
+                        (-MEGAPOLIS_DX, megapolis_image(MegapolisSide::Right, color))
+                    }
+                    None => (0.0, feature_image(feature)),
                 };
                 overlays.push(Overlay::standing(
                     hex,
                     kind,
-                    standing(hex, (SITE_FOOT, size)),
-                    feature_image(feature),
+                    standing(hex, (SITE_FOOT + vec2(dx, 0.0), size)),
+                    image,
                     feature_color(feature),
                 ));
             }
@@ -665,12 +681,9 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 .shields
                 .get(&hex)
                 .copied()
-                .or_else(|| input.cities.get(&hex).and_then(|city| city.leader));
+                .or_else(|| city_at(input, hex).and_then(|city| city.leader));
             if (input.shields.contains_key(&hex)
-                || input
-                    .cities
-                    .get(&hex)
-                    .is_some_and(|city| city.is_conquered()))
+                || city_at(input, hex).is_some_and(CityState::is_conquered))
                 && let Some(hero) = owner_hero(input, owner)
             {
                 overlays.push(Overlay::standing(
@@ -1327,18 +1340,24 @@ fn reachable_routes(input: &BoardInput<'_>) -> Vec<Route> {
         )
         .into_iter()
         // Issue #450 : avant d'entrer dans la cité, aucun autre trajet.
-        .filter(|route| !entry_elsewhere(movement, figure, route.to))
+        .filter(|route| !entry_elsewhere(input, movement, figure, route.to))
         .collect(),
         _ => vec![],
     }
 }
 
-/// Vrai si un assaut coopératif attend le joueur dans sa cité et que `hex` n'est pas cette cité,
-/// atteinte d'un pas (Distorsion spatiale comprise, spec #273) : venu de loin, il n'entre que par
+/// Vrai si un assaut coopératif attend le joueur dans sa cité et que `hex` n'est pas une case de cette
+/// cité (les deux d'une Mégapole, spec #502), atteinte d'un pas (Distorsion spatiale comprise, spec #273) : venu de loin, il n'entre que par
 /// un sort.
-fn entry_elsewhere(movement: BoardMovement<'_>, figure: Hex, hex: Hex) -> bool {
+fn entry_elsewhere(
+    input: &BoardInput<'_>,
+    movement: BoardMovement<'_>,
+    figure: Hex,
+    hex: Hex,
+) -> bool {
     movement.entry_city.is_some_and(|city| {
-        hex != city || !steps(figure, movement.move_rules.space_bending).contains(&city)
+        city_of(input.cities, hex).is_none_or(|(home, _)| home != city)
+            || !steps(figure, movement.move_rules.space_bending).contains(&hex)
     })
 }
 
@@ -1504,12 +1523,43 @@ fn holds_site_tokens(input: &BoardInput<'_>, hex: Hex) -> bool {
         )
 }
 
+/// La cité en jeu sur cette case, l'une ou l'autre moitié d'une Mégapole (spec #502).
+fn city_at<'a>(input: &BoardInput<'a>, hex: Hex) -> Option<&'a CityState> {
+    city_of(input.cities, hex).map(|(_, city)| city)
+}
+
+/// Spec #502 : la moitié de Mégapole posée sur cette case, et sa couleur.
+fn megapolis_half(input: &BoardInput<'_>, hex: Hex) -> Option<(MegapolisSide, BasicColor)> {
+    let (home, city) = city_of(input.cities, hex)?;
+    let second = city.second?;
+    Some(if hex == home {
+        (MegapolisSide::Left, city.color)
+    } else {
+        (MegapolisSide::Right, second.color)
+    })
+}
+
+/// Les jetons de cette case ; de la cité entière pour une moitié de Mégapole (MKUE p. 18 ; spec #502),
+/// la gauche d'abord.
+fn garrison<T: Copy>(input: &BoardInput<'_>, tokens: &BTreeMap<Hex, Vec<T>>, hex: Hex) -> Vec<T> {
+    let hexes: Vec<Hex> = match city_of(input.cities, hex) {
+        Some((home, city)) => city.hexes(home).collect(),
+        None => vec![hex],
+    };
+    hexes
+        .iter()
+        .filter_map(|hex| tokens.get(hex))
+        .flatten()
+        .copied()
+        .collect()
+}
+
 /// Forteresse ou tour de mage, conquise ou non (spec 043) ; une cité en jeu (spec 062). Une cité
 /// fermée (Première reconnaissance) n'est pas en jeu : elle reste une case fermée.
 fn is_fortified_site(input: &BoardInput<'_>, hex: Hex) -> bool {
     match input.map.space(hex).and_then(|space| space.feature) {
         Some(Feature::Site(Site::Keep | Site::MageTower)) => true,
-        Some(Feature::Site(Site::City(_))) => input.cities.contains_key(&hex),
+        Some(Feature::Site(Site::City(_))) => city_at(input, hex).is_some(),
         _ => false,
     }
 }
@@ -1517,7 +1567,7 @@ fn is_fortified_site(input: &BoardInput<'_>, hex: Hex) -> bool {
 /// Forteresse ou tour de mage non conquise, ou cité en jeu non conquise : y entrer est un assaut
 /// (specs 043 et 062).
 fn is_assault_target(input: &BoardInput<'_>, hex: Hex) -> bool {
-    match input.cities.get(&hex) {
+    match city_at(input, hex) {
         Some(city) => !city.is_conquered(),
         None => is_fortified_site(input, hex) && !input.shields.contains_key(&hex),
     }
@@ -1525,7 +1575,7 @@ fn is_assault_target(input: &BoardInput<'_>, hex: Hex) -> bool {
 
 /// Site conquis : un Bouclier sur une forteresse ou une tour de mage, ou une cité conquise.
 fn is_conquered_site(input: &BoardInput<'_>, hex: Hex) -> bool {
-    match input.cities.get(&hex) {
+    match city_at(input, hex) {
         Some(city) => city.is_conquered(),
         None => is_fortified_site(input, hex) && input.shields.contains_key(&hex),
     }
@@ -1544,8 +1594,13 @@ fn conquered_sites(input: &BoardInput<'_>) -> Vec<Hex> {
     input
         .shields
         .keys()
-        .chain(input.cities.keys())
         .copied()
+        .chain(
+            input
+                .cities
+                .iter()
+                .flat_map(|(&home, city)| city.hexes(home)),
+        )
         .filter(|&hex| is_conquered_site(input, hex))
         .collect()
 }
@@ -1646,7 +1701,7 @@ fn move_marks(
         }
     };
     let neighbors = figure.neighbors().into_iter().filter_map(|hex| {
-        if entry_elsewhere(movement, figure, hex) {
+        if entry_elsewhere(input, movement, figure, hex) {
             return None;
         }
         // Case occupée par un ennemi errant : jamais de marque (spec 030, C25).
@@ -1741,7 +1796,7 @@ fn hover_lines(
         lines.extend(token_lines(token, catalog));
         // Issue #158 : on n'y entre pas ; il se provoque ou se défie depuis une voisine.
         lines.push(catalog.text("board.hover.rampaging"));
-    } else if let Some(city) = input.cities.get(&hex) {
+    } else if let Some(city) = city_at(input, hex) {
         // Spec 062, Q3 : tout ce qui concerne une cité se lit dans son infobulle (C37).
         lines.extend(city_tooltip_lines(
             input,
@@ -1841,39 +1896,35 @@ fn city_tooltip_lines(
     terrain: Terrain,
     catalog: &Catalog,
 ) -> Vec<String> {
-    let color = city.color;
-    let name = catalog.text(feature_key(Feature::Site(Site::City(color))));
     let mut lines = vec![catalog.format(
         "board.hover.city.level",
         &[
-            ("city", &site_on_terrain(&name, terrain, catalog)),
-            ("level", &city.level.to_string()),
+            ("city", &city_title(city, terrain, catalog)),
+            ("level", &city.total_level().to_string()),
         ],
     )];
-    let face_down = input
-        .face_down_defenders
-        .get(&hex)
-        .cloned()
-        .unwrap_or_default();
+    let face_down = garrison(input, input.face_down_defenders, hex);
     if !face_down.is_empty() {
         lines.push(catalog.format(
             "board.hover.city.face_down",
             &[("groups", &enemy_groups_text(&face_down, catalog))],
         ));
     }
-    let defenders = input.enemy_tokens.get(&hex).cloned().unwrap_or_default();
+    let defenders = garrison(input, input.enemy_tokens, hex);
     if !defenders.is_empty() {
         lines.push(catalog.format(
             "board.hover.city.defenders",
-            &[("enemies", &token_names(defenders.iter().copied(), catalog))],
+            &[("enemies", &token_names(defenders, catalog))],
         ));
     }
     if !city.is_conquered() {
-        lines.push(catalog.text(match color {
-            BasicColor::White => "board.hover.city.bonus_white",
-            BasicColor::Blue => "board.hover.city.bonus_blue",
-            BasicColor::Red => "board.hover.city.bonus_red",
-            BasicColor::Green => "board.hover.city.bonus_green",
+        lines.extend(city.colors().iter().map(|color| {
+            catalog.text(match color {
+                BasicColor::White => "board.hover.city.bonus_white",
+                BasicColor::Blue => "board.hover.city.bonus_blue",
+                BasicColor::Red => "board.hover.city.bonus_red",
+                BasicColor::Green => "board.hover.city.bonus_green",
+            })
         }));
     }
     // Les Boucliers du joueur de l'écran seulement ; le Seigneur est nommé quand ce n'est pas lui.
@@ -1898,14 +1949,32 @@ fn city_tooltip_lines(
         }
         None => {}
     }
-    lines.push(catalog.text(match color {
-        BasicColor::White => "board.hover.city.offer_white",
-        BasicColor::Blue => "board.hover.city.offer_blue",
-        BasicColor::Red => "board.hover.city.offer_red",
-        BasicColor::Green => "board.hover.city.offer_green",
+    lines.extend(city.colors().iter().map(|color| {
+        catalog.text(match color {
+            BasicColor::White => "board.hover.city.offer_white",
+            BasicColor::Blue => "board.hover.city.offer_blue",
+            BasicColor::Red => "board.hover.city.offer_red",
+            BasicColor::Green => "board.hover.city.offer_green",
+        })
     }));
     lines.push(catalog.text("board.hover.city.hand_limit"));
     lines
+}
+
+/// « Cité bleue en plaine » ; « Mégapole (Cité bleue + Cité verte) », le même titre sur ses deux cases
+/// (spec #502, C31).
+fn city_title(city: &CityState, terrain: Terrain, catalog: &Catalog) -> String {
+    let name = |color| catalog.text(feature_key(Feature::Site(Site::City(color))));
+    match city.second {
+        None => site_on_terrain(&name(city.color), terrain, catalog),
+        Some(second) => catalog.format(
+            "site.megapolis_halves",
+            &[
+                ("first", &name(city.color)),
+                ("second", &name(second.color)),
+            ],
+        ),
+    }
 }
 
 /// Un site d'aventure (spec 044, C43) : les ennemis qui y attendent, puis ce qu'y entrer
@@ -1952,7 +2021,7 @@ fn move_lines(
     // Issue #450 : avant d'entrer dans la cité d'un assaut coopératif, rien sur les autres cases.
     let elsewhere = input
         .figure
-        .is_some_and(|figure| entry_elsewhere(movement, figure, hex));
+        .is_some_and(|figure| entry_elsewhere(input, movement, figure, hex));
     // Spec 043, C36 : l'assaut d'abord, puis la fortification du défenseur s'il en a un.
     if is_assault_target(input, hex)
         && !movement.movement_ended
@@ -1961,11 +2030,8 @@ fn move_lines(
     {
         lines.push(catalog.text("board.hover.assault"));
         // Spec 062 : une cité a plusieurs défenseurs ; chaque sorte de fortification a sa ligne.
-        let tokens = input.enemy_tokens.get(&hex).map_or(&[][..], Vec::as_slice);
-        let face_down = input
-            .face_down_defenders
-            .get(&hex)
-            .map_or(&[][..], Vec::as_slice);
+        let tokens = garrison(input, input.enemy_tokens, hex);
+        let face_down = garrison(input, input.face_down_defenders, hex);
         let printed = |token: &EnemyToken| {
             token
                 .enemy()

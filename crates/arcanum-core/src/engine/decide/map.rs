@@ -21,6 +21,8 @@ pub(super) fn map_actions(
             let mut previous = from;
             let mut events = Vec::new();
             let assault = is_assault_for(state, player, route.to);
+            // Spec #502 : les défenseurs du site visé, sur les deux moitiés d'une Mégapole.
+            let target = state.site_hexes(route.to);
             let rules = state.move_rules(player);
             for &hex in &route.steps {
                 let space = state.map.space(hex).ok_or(ActionError::NotLegal)?;
@@ -50,7 +52,7 @@ pub(super) fn map_actions(
                 // s'arrête quand il retourne celui du site visé (Compendium, *Movement* S13).
                 let revealed = reveals_next_to(state, reveal_time(state, player), hex, &events);
                 let stop = revealed.iter().any(
-                    |event| matches!(event, Event::EnemyTokenRevealed { hex, .. } if *hex == route.to),
+                    |event| matches!(event, Event::EnemyTokenRevealed { hex, .. } if target.contains(hex)),
                 );
                 events.extend(revealed);
                 if stop {
@@ -139,20 +141,24 @@ fn decide_explore(
             position: *position,
         },
     ];
+    // Spec 062 : la cité de la tuile, au niveau du scénario ; spec #502 : une Mégapole recouvre la
+    // case de sa moitié droite.
+    let city = next_city(state, tile, *position, rngs);
+    let covered = city.and_then(|city| city.right).map(|right| right.hex);
     // MKUE p. 7, 5.f : les ennemis errants de la tuile (spec 030).
     let mut piles = state.enemy_piles.clone();
     let mut discards = state.enemy_discards.clone();
     events.extend(rampaging_tokens(
         tile,
         *position,
+        covered,
         &mut piles,
         &mut discards,
         rngs,
     ));
     // Spec 043 : puis les défenseurs face cachée des sites fortifiés, retournés aussitôt
     // de jour s'ils touchent la figurine (Q4).
-    // Spec 062 : la cité de la tuile et ses défenseurs, au niveau du scénario.
-    let city = tile.is_city().then(|| next_city(state, rngs)).flatten();
+    // Spec 062 : puis ceux de la cité.
     let placed = defenders(tile, *position, city, &mut piles, &mut discards, rngs);
     let revealed = state
         .figure(player)

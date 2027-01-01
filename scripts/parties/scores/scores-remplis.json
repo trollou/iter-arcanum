@@ -304,13 +304,13 @@
       "city_level": {
         "change": 2,
         "levels": [
-          7,
-          10
+          7
         ]
       },
       "dummy_hero": null,
       "ended_at": "2026-07-10T15:39:00+01:00",
       "game_id": "demo-09",
+      "megapolis": 10,
       "outcome": "Accomplished",
       "played_seconds": 13650,
       "players": [

@@ -299,7 +299,7 @@ fn passable_sites(view: &PlayerView) -> Vec<Hex> {
         .cities
         .iter()
         .filter(|(_, city)| city.is_conquered())
-        .map(|(&hex, _)| hex);
+        .flat_map(|(&home, city)| city.hexes(home));
     shielded.chain(cities).collect()
 }
 

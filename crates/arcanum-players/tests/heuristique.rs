@@ -1142,6 +1142,42 @@ fn exploration_ignores_the_random_city() {
     assert!(choices.iter().all(|choice| *choice == choices[0]));
 }
 
+// Spec #502, C38 — MKUE p. 18, *Megapolis* : la couleur de la moitié droite, tirée à la révélation, ne
+// change ni la valeur d'explorer ni le choix de Normal.
+#[test]
+fn exploration_ignores_the_megapolis_color() {
+    let mut params = normal();
+    params.planner.max_nodes = 400;
+    let scenario = Scenario::sandbox().with_megapolis(9).expect("une cité");
+    let explored = |seed: u64| {
+        let hand = [card(BasicAction::March, 1), card(BasicAction::Rage, 1)];
+        let mut events = arena_events(VILLAGE, &hand, &[], &[TileId::Core(6)]);
+        for event in &mut events {
+            if let Event::GameStarted { config } = event {
+                config.seed = seed;
+                config.scenario = scenario;
+            }
+        }
+        let state = done(&state_of(&events), basic(card(BasicAction::March, 1)));
+        let explore = Action::Explore {
+            position: CITY_POSITION,
+        };
+        let drawn = decide(&state, SOLO, &explore, &mut GameRngs::new(seed))
+            .expect("exploration légale")
+            .into_iter()
+            .find_map(|event| match event {
+                Event::MegapolisPlaced { color, .. } => Some(color),
+                _ => None,
+            })
+            .expect("Mégapole révélée");
+        let worth = frontier_worth(&state, &explore, &params);
+        (drawn, (worth, planned(&state, &params, 1)))
+    };
+    let (colors, choices): (Vec<_>, Vec<_>) = (0..6).map(explored).unzip();
+    assert!(colors.iter().any(|color| *color != colors[0]), "{colors:?}");
+    assert!(choices.iter().all(|choice| *choice == choices[0]));
+}
+
 /// La part du but « explorer » seul, figurine sur `figure`, `next` dans la pioche ; `revealed` : les
 /// tuiles du dessus déjà posées.
 fn exploration_part(

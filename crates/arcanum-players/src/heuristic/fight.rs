@@ -9,8 +9,8 @@ use std::collections::{BTreeMap, HashMap};
 use std::rc::Rc;
 
 use arcanum_core::{
-    AttackKind, BasicColor, BasicEffect, Cost, DeedCard, Effect, Efficiency, Element, Enemy,
-    EnemyAbility, EnemyAttack, EnemyColor, ManaColor, PlayerView, Resistance, Site, Skill,
+    AttackKind, BasicColor, BasicEffect, CityColors, Cost, DeedCard, Effect, Efficiency, Element,
+    Enemy, EnemyAbility, EnemyAttack, EnemyColor, ManaColor, PlayerView, Resistance, Site, Skill,
     SkillEffect, SkillState, TimeOfDay, UnitCard, attack_efficiency, block_efficiency,
 };
 
@@ -48,7 +48,7 @@ pub struct FightRules {
     pub time: TimeOfDay,
     /// La cité assaillie : ses défenseurs ont son bonus (MKUE p. 10, *City Assaults* 1) et tombent
     /// un à un, d'un assaut à l'autre (avenant 3).
-    pub city: Option<BasicColor>,
+    pub city: Option<CityColors>,
 }
 
 impl FightRules {
@@ -61,9 +61,20 @@ impl FightRules {
             units: !underground,
             time: if underground { TimeOfDay::Night } else { time },
             city: match site {
-                Some(Site::City(color)) => Some(color),
+                Some(Site::City(color)) => Some(color.into()),
                 _ => None,
             },
+        }
+    }
+
+    /// Les règles d'un assaut contre une cité de ces couleurs, celles des deux moitiés d'une Mégapole
+    /// (spec #502).
+    pub fn in_city(colors: CityColors, time: TimeOfDay) -> FightRules {
+        FightRules {
+            fortified: true,
+            units: true,
+            time,
+            city: Some(colors),
         }
     }
 }
@@ -634,7 +645,7 @@ fn typical_cards(view: &PlayerView) -> Vec<DeedCard> {
 
 impl Foe {
     /// Un ennemi ; s'il invoque, il attaque de `summoned`.
-    pub(super) fn new(enemy: Enemy, summoned: f64) -> Foe {
+    pub fn new(enemy: Enemy, summoned: f64) -> Foe {
         let definition = enemy.definition();
         Foe {
             armor: f64::from(definition.armor),
@@ -936,7 +947,9 @@ impl Encounter {
                 assaults: Vec::new(),
             };
         };
-        foes.iter_mut().for_each(|foe| foe.join_city(city));
+        for color in city.iter() {
+            foes.iter_mut().for_each(|foe| foe.join_city(color));
+        }
         Encounter {
             assaults: assault_plans(&foes, stakes),
             foes,
