@@ -304,6 +304,7 @@ impl IterArcanumApp {
             recruit_open: game_screen.recruit_open,
             time,
             walk,
+            arrivals: &[],
             departure,
             animations,
             destinations: &game_screen.cast_destinations,

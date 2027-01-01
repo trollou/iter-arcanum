@@ -464,9 +464,12 @@ fn no_board_animation_when_disabled() {
     };
     // Au repos, longtemps après : la place de la figurine sur sa case.
     let resting = hero(&board(STARTED + 100.0, false));
-    for time in [STARTED, STARTED + 0.05, STARTED + 0.4, STARTED + 0.75] {
+    // Le dernier instant tombe dans une séquence (spec #523).
+    for time in [STARTED, STARTED + 0.05, STARTED + 0.4, STARTED + 0.75, 12.0] {
         let screen = board(time, false);
         assert_eq!(hero(&screen).rect, resting.rect, "à {time}");
+        // Spec #523, C11 : ni marche ni séquence, l'image entière.
+        assert_eq!(hero(&screen).motion, None, "à {time}");
         assert!(of_kind(&screen, OverlayKind::Departing).is_empty());
         let input = BoardInput {
             time,
@@ -481,7 +484,9 @@ fn no_board_animation_when_disabled() {
         assert!(!board_animated(&input));
     }
     // Avec les animations, la même figurine bouge.
-    assert_ne!(hero(&board(STARTED + 0.05, true)).rect, resting.rect);
+    let moving = hero(&board(STARTED + 0.05, true));
+    assert_ne!(moving.rect, resting.rect);
+    assert!(moving.motion.is_some());
 }
 
 // Issue #50 — Sans variable, les animations gardent leur vitesse.

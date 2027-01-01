@@ -18,6 +18,8 @@ use arcanum_i18n::Catalog;
 
 use super::camera::BoardCamera;
 use super::geometry::{hex_center, hex_corners, point_to_hex};
+use super::hero_arrivals::HeroArrival;
+use super::hero_pose::HeroMotion;
 use super::images::{
     FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, enemy_color,
     feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
@@ -181,6 +183,9 @@ pub struct BoardInput<'a> {
     pub time: f64,
     /// Dernier déplacement de la figurine, qu'elle suit en glissant (C35).
     pub walk: Option<HeroWalk<'a>>,
+    /// Spec #523 : depuis quand chaque héros est posé sur sa case, retenu par l'application
+    /// (`HeroArrivals`).
+    pub arrivals: &'a [HeroArrival],
     /// Spec #5 : les ennemis vaincus par le dernier combat, que le plateau efface.
     pub departure: Option<BoardDeparture<'a>>,
     /// Spec #5 : la préférence « Animations » ; fausse, ni respiration, ni glissement, ni
@@ -361,6 +366,8 @@ pub struct Overlay {
     /// Part de la hauteur de l'image qui reste debout (spec #5) : 1, sauf un ennemi vaincu qui
     /// s'affaisse ; l'image garde sa largeur et s'écrase dans `rect`.
     pub sink: f32,
+    /// Spec #523 : ce que fait la figurine articulée d'un héros ; `None`, l'image entière.
+    pub motion: Option<(Hero, HeroMotion)>,
 }
 
 impl Overlay {
@@ -382,6 +389,7 @@ impl Overlay {
             tint: Color32::WHITE,
             base: None,
             sink: 1.0,
+            motion: None,
         }
     }
 
@@ -771,6 +779,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     tint: Color32::WHITE,
                     base: None,
                     sink: 1.0,
+                    motion: None,
                 });
             }
         }

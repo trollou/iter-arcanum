@@ -5,13 +5,16 @@
 use super::*;
 
 use arcanum_core::{
-    BasicColor, OpponentView, OwnedSkill, OwnedUnit, Skill, SkillState, TurnFact, Unit, UnitCard,
+    BasicColor, Direction, Hex, OpponentView, OwnedSkill, OwnedUnit, Skill, SkillState, TurnFact,
+    Unit, UnitCard,
 };
 use arcanum_persistance::preferences::AiSpeed;
 use arcanum_ui::{
     AI_CARD_FLIGHT, AI_DEPARTURE, AI_PULSE, AI_WALK_STEP, AI_WOUND_STAGGER, AiAnimation,
-    AiAnimationKind, AiPace, GainTarget, ai_animations_end, ai_move_animations,
+    AiAnimationKind, AiPace, BoardCamera, BoardInput, GainTarget, HeroMotion, HeroWalk,
+    WALK_STEP_SECONDS, ai_animations_end, ai_move_animations, board_screen,
 };
+use eframe::egui::{Rect, pos2, vec2};
 
 const NORMAL: AiPace = AiPace {
     animations: true,
@@ -155,6 +158,48 @@ fn ai_walk_follows_its_cards() {
         "{record:?}"
     );
     assert_eq!(session.ai_hold(), ai_animations_end(&record.animations));
+}
+
+// Spec #523, C8 : à chaque vitesse, le coup suivant attend la fin de la marche, ni plus ni moins.
+#[test]
+fn ai_walk_lasts_as_long_as_the_figure_walks() {
+    let side = quiet_side();
+    let demo = support::demo_board();
+    let first = Hex::ORIGIN;
+    let path = [first, first.neighbor(Direction::E), Hex::new(2, 0)];
+    let camera = BoardCamera::initial(&demo.map, board_area());
+    for speed in [AiSpeed::Slow, AiSpeed::Normal, AiSpeed::Fast] {
+        let pace = AiPace { speed, ..NORMAL };
+        let end = ai_animations_end(&ai_move_animations(&side, &side, 2, 0, pace)).as_secs_f64();
+        let motion = |time: f64| {
+            let input = BoardInput {
+                figure: path.last().copied(),
+                hero: Some(Hero::Tovak),
+                viewer: AI,
+                time,
+                walk: Some(HeroWalk {
+                    path: &path,
+                    started: 0.0,
+                    walker: AI,
+                    step_seconds: WALK_STEP_SECONDS * pace.factor(),
+                }),
+                ..support::map_input(&demo.map, camera, board_area(), None)
+            };
+            let board = board_screen(&input, &french());
+            let mut motions = board.overlays.iter().filter_map(|overlay| overlay.motion);
+            motions.next().map(|(_, motion)| motion)
+        };
+        let before = motion(end - 0.01);
+        assert!(
+            matches!(before, Some(HeroMotion::Walk(_))),
+            "{speed:?} : {before:?}"
+        );
+        assert_eq!(motion(end + 0.001), Some(HeroMotion::Rest), "{speed:?}");
+    }
+}
+
+fn board_area() -> Rect {
+    Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0))
 }
 
 // Spec #200, C16 : une unité activée (prête puis épuisée) pulse brièvement.
