@@ -335,10 +335,9 @@ calcule depuis la vue (scénario, manche, figurines).
 
 - **Q1** — Nom français, introuvable dans le matériel français du projet. Proposé : **« Un seul reviendra »**. Autres : « Un seul
   rentrera », « Un seul retour ».
-- **Q2** — Version épique comprise ? Proposé : oui, une case à cocher ; elle coûte peu une fois le scénario fait.
 - **Q3** — Un seul survivant après le Jour 1. Proposé : la partie continue, il doit revenir sur le portail (lecture littérale du
   livret). Autre choix : il gagne aussitôt.
 
 ## Décisions
 
-Aucune encore.
+- **D1** (Mathieu, 2027-01-01) — La version épique est comprise, par une case à cocher (ancienne Q2). Cas : C2, C4, C20, C27 à C29, C39.
