@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use arcanum_core::{AiLevel, Hero, ScenarioId};
+use arcanum_core::{AiLevel, Hero, MAX_MEGAPOLIS_LEVEL, MIN_MEGAPOLIS_LEVEL, Scenario, ScenarioId};
 
 use crate::heuristic::AiParams;
 use crate::search::SearchParams;
@@ -60,6 +60,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --games <n>              games (per configuration with all; default 1)
   --seed <g>               seed of game 0; game k uses g + k (default 1)
   --interactions           skills and spells against other players (competitive scenarios)
+  --megapolis <level>      the last city is a Megapolis of this level, 2 to 22 (with --scenario)
   --max-decisions <n>      decisions after which a game is stuck (default 10000)
   --threads <n>            games played in parallel (default: number of cores)
   --search-threads <n>     threads of one search of a hard or expert seat (default 1)
@@ -194,6 +195,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if !params.is_empty() {
             return Err("--params is not allowed with --scenario all.".to_string());
         }
+        if values.contains_key("--megapolis") {
+            return Err("--megapolis is not allowed with --scenario all.".to_string());
+        }
         let level = values
             .get("--level")
             .map_or(Ok(AiLevel::Random), |l| level(l))?;
@@ -225,7 +229,12 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             None => None,
         };
         let (params, search_params) = seat_params(&params, &seats)?;
+        let megapolis = match values.get("--megapolis") {
+            Some(level) => Some(megapolis(level, id, seats.len())?),
+            None => None,
+        };
         vec![ArenaConfig {
+            megapolis,
             scenario: id,
             seats,
             heroes,
@@ -238,7 +247,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
 }
 
 /// Arguments suivis d'une valeur.
-const VALUED: [&str; 14] = [
+const VALUED: [&str; 15] = [
     "--scenario",
     "--seats",
     "--level",
@@ -253,10 +262,11 @@ const VALUED: [&str; 14] = [
     "--results",
     "--series",
     "--batch",
+    "--megapolis",
 ];
 
 /// Ce qu'un fichier de séries dit lui-même, ou ne permet pas.
-const SERIES_REFUSES: [&str; 8] = [
+const SERIES_REFUSES: [&str; 9] = [
     "--scenario",
     "--seats",
     "--level",
@@ -265,6 +275,7 @@ const SERIES_REFUSES: [&str; 8] = [
     "--seed",
     "--traces",
     "--trace-games",
+    "--megapolis",
 ];
 
 /// Les configurations d'un fichier de séries : toutes, ou celles d'un lot (`i/n`).
@@ -304,6 +315,24 @@ fn positive(values: &BTreeMap<&str, &str>, name: &str, default: u64) -> Result<u
             .filter(|&n| n > 0)
             .ok_or_else(|| format!("{name} must be a positive integer: {value}")),
     }
+}
+
+/// Spec #502 : le niveau d'une Mégapole que ce scénario permet à ce nombre de joueurs.
+fn megapolis(level: &str, id: ScenarioId, players: usize) -> Result<u8, String> {
+    let scenario = Scenario::of(id).for_players(players);
+    if !scenario.allows_megapolis() {
+        return Err(format!(
+            "--megapolis is not allowed with {}.",
+            scenario_name(id)
+        ));
+    }
+    level
+        .parse::<u8>()
+        .ok()
+        .filter(|&level| scenario.with_megapolis(level).is_ok())
+        .ok_or_else(|| {
+            format!("--megapolis needs a level from {MIN_MEGAPOLIS_LEVEL} to {MAX_MEGAPOLIS_LEVEL}: {level}")
+        })
 }
 
 fn level(name: &str) -> Result<AiLevel, String> {

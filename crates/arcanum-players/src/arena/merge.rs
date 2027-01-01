@@ -10,13 +10,17 @@ use super::metrics::TeamCityFights;
 use super::report::percentile_99;
 use super::series::Series;
 
-/// Le nom d'une série au bilan : avec et sans `--interactions`, ce ne sont pas les mêmes parties.
-fn label(series: &str, interactions: bool) -> String {
+/// Le nom d'une série au bilan : avec et sans `--interactions` ou `--megapolis`, ce ne sont pas les mêmes
+/// parties.
+fn label(series: &str, interactions: bool, megapolis: Option<u8>) -> String {
+    let mut label = series.to_string();
     if interactions {
-        format!("{series} (interactions)")
-    } else {
-        series.to_string()
+        label += " (interactions)";
     }
+    if let Some(level) = megapolis {
+        label += &format!(" (megapolis {level})");
+    }
+    label
 }
 
 /// Une ligne de résultats, réduite à ce que le bilan lit.
@@ -28,6 +32,8 @@ pub(super) struct Line {
     pub(super) players: Vec<String>,
     #[serde(default)]
     interactions: bool,
+    #[serde(default)]
+    megapolis: Option<u8>,
     seed: u64,
     outcome: serde_json::Value,
     pub(super) seats: Vec<Seat>,
@@ -62,7 +68,7 @@ pub(super) fn read(lines: &[String]) -> (BTreeMap<Key, Line>, usize) {
             Ok(line) => {
                 // Sans fichier de séries, le scénario en tient lieu.
                 let series = line.series.clone().unwrap_or_else(|| line.scenario.clone());
-                let series = label(&series, line.interactions);
+                let series = label(&series, line.interactions, line.megapolis);
                 let key = (
                     series,
                     line.scenario.clone(),
@@ -123,7 +129,11 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
     text.push(String::new());
     let mut wanted: BTreeMap<String, u64> = BTreeMap::new();
     for series in expected {
-        let name = label(&series.name, series.config.interactions);
+        let name = label(
+            &series.name,
+            series.config.interactions,
+            series.config.megapolis,
+        );
         *wanted.entry(name).or_default() += series.config.games;
     }
     for (series, wanted) in wanted {
