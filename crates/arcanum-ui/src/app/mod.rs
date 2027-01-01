@@ -478,6 +478,16 @@ impl eframe::App for IterArcanumApp {
 }
 
 impl IterArcanumApp {
+    /// Une autre partie à l'écran : les horloges d'animation repartent, car elle a les siennes
+    /// (spec #523, L2 et C10).
+    fn follow_shown_game(&mut self) {
+        if self.client.shown_game() != self.clocked_game {
+            self.clocked_game = self.client.shown_game();
+            self.hero_arrivals = Default::default();
+            self.walk_start = None;
+        }
+    }
+
     /// L'écran d'une image : lancement, ou partie avec sa barre, ses panneaux et ses fenêtres.
     fn screen(&mut self, ui: &mut egui::Ui) {
         self.shortcuts(ui);
@@ -486,12 +496,7 @@ impl IterArcanumApp {
             self.framed_generation = self.client.generation();
             self.camera = None;
         }
-        // Spec #523 (L2, C10) : ses figurines ont leurs propres horloges, et ses trajets leurs numéros.
-        if self.client.shown_game() != self.clocked_game {
-            self.clocked_game = self.client.shown_game();
-            self.hero_arrivals = Default::default();
-            self.walk_start = None;
-        }
+        self.follow_shown_game();
         let ctx = ui.ctx().clone();
         // Au lancement : l'écran de nouvelle partie seul (spec 078), sans plateau ni panneau.
         if self.client.game().is_none() {
@@ -684,5 +689,39 @@ mod tests {
         // Aucune texture à envoyer : pas de rendu dans ce test.
         output.textures_delta.clear();
         assert_eq!(ctx.theme(), egui::Theme::Dark);
+    }
+
+    fn french() -> Catalog {
+        Catalog::load(
+            &crate::repository_assets_dir().join("i18n"),
+            &arcanum_i18n::Language("fr".into()),
+        )
+        .expect("fr.json du dépôt")
+    }
+
+    // Issue #526 : les numéros d'animation repartent de 1 à chaque partie ; une heure gardée de la
+    // précédente ferait passer la première animation pour finie.
+    #[test]
+    fn animation_clocks_restart_with_each_shown_game() {
+        let client = ClientSession::launch(None);
+        let mut app = IterArcanumApp::new(client, french(), None);
+        app.departure_start = Some((1, 2.0));
+        app.dummy_flip_start = Some((1, 2.0));
+        app.ai_move_start = Some((1, 2.0));
+        app.site_call = crate::SiteCall::called_at(2.0);
+        app.client.command(crate::Command::StartNewGame);
+        app.client.run_frame();
+        assert!(app.client.game().is_some(), "partie commencée");
+
+        app.follow_shown_game();
+
+        assert_eq!(app.departure_start, None, "ennemis vaincus");
+        assert_eq!(app.dummy_flip_start, None, "joueur fantôme");
+        assert_eq!(app.ai_move_start, None, "coup de l'ordinateur");
+        assert_eq!(
+            app.site_call,
+            crate::SiteCall::default(),
+            "appel des boutons de site"
+        );
     }
 }
