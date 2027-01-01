@@ -1,6 +1,6 @@
 # #502 — Mégapole : deux cités voisines qui n'en font qu'une
 
-- Statut : validée (Mathieu, 2027-01-01)
+- Statut : implémentée (validée par Mathieu le 2027-01-01)
 - Issue : #502 (milestone v0.8.0), détachée de #438 (spec #438, D2)
 - Dépend de : spec #438, fusionnée (niveaux réglables, tirage d'une carte de cité, ligne « Niveau des cités ») ;
   spec 062 (cités), #28 (défenseurs sur le plateau), #197, #273 et #274 (assaut coopératif), 064, #193 et #198 (scénarios à cités),
@@ -229,6 +229,10 @@ La **force** des ordinateurs contre une Mégapole n'est ni mesurée ni promise, 
 - `scenario_mise_en_place.rs` (`arcanum-core/tests`) : un bras de plus pour `MegapolisPlaced` dans un filtre d'événements.
 - `cites_reglables.rs` (`arcanum-core/tests`) : ses aides d'exploration passent dans `arene/mod.rs`, inchangées.
 - `a_combat_tells_what_changes_an_enemy` (`arcanum-cli/tests/screen.rs`) : la couleur du bonus devient un `CityColors`, même texte attendu.
+- `parties_preparees.rs` (`arcanum-persistance/tests`) : la partie de démonstration à cités au hasard des scores gagne une Mégapole de niveau 10
+  (`scripts/parties/scores/scores-remplis.json` régénéré).
+- `megapole.rs` et `assaut_cooperatif.rs` (`arcanum-core/tests`) : leurs décors de Mégapole passent dans `arene/mod.rs` et `cooperatif/mod.rs`, inchangés,
+  pour servir aussi aux tests de l'écran.
 
 ## Cas limites et refus
 
@@ -302,7 +306,7 @@ ligne par couleur ; `new_game.options.city_level_result`, `scenario.city_levels`
 | Nom | Départ | À vérifier |
 |---|---|---|
 | `megapole` | Bac à sable, Mégapole 9, Arythea, jour, début du tour ; figurine à côté de l'emplacement libre, tuile royaume 5 (cité verte) sur la pioche | Explorer : les deux moitiés et leur porte commune, six défenseurs, pas d'orque à l'est, infobulle commune ; s'approcher : tous retournés. « Nouvelle partie… » : l'option reprise |
-| `megapole-assaut` | Bac à sable, Mégapole 22 (cinq défenseurs par moitié), défenseurs retournés, figurine voisine des deux moitiés, de quoi entrer | Choisir sa moitié ; écran de combat à dix ennemis, les deux bonus sur chacun |
+| `megapole-assaut` | Bac à sable, Mégapole rouge et blanche de niveau 22 (cinq défenseurs par moitié), défenseurs retournés, figurine voisine des deux moitiés, de quoi entrer | Choisir sa moitié ; écran de combat à dix ennemis, les deux bonus sur chacun |
 | `megapole-conquise` | Bac à sable, Mégapole bleue et blanche conquise par le joueur, figurine dans la moitié gauche, de l'Influence et un mana | Achats des deux couleurs, passage d'une moitié à l'autre, drapeaux, limite de main |
 
 Le détail du score se vérifie avec une partie de démonstration existante, qui gagne une Mégapole.

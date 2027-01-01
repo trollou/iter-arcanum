@@ -53,3 +53,13 @@ Fait : C1 à C24, C36 à C39, A1 à A3, L1, L2, et de C35 le seul champ `ScoreRe
 **Mesures**, 4 cœurs, recherches sur un fil : voir la spec, Critères mesurés. Deux lenteurs trouvées par A3 et corrigées, sans effet sur
 les choix : l'ouverture implicite (spec #277) énumérait les 1 023 groupes de cibles à chaque coup simulé, et les plans gardés pendant un
 choix se cherchaient un à un parmi des milliers.
+
+### Fil 2 : écran, ligne de commande, parties préparées (étapes 8 à 10)
+
+Fait : C25 à C35, C40, les trois parties préparées, la vérification à l'œil en 1366 × 768.
+
+- `board/screen.rs` passe par deux petites fonctions : `city_at` (la cité d'une case, à droite comme à gauche) et `garrison` (les jetons des deux
+  moitiés, pour l'infobulle et le coût d'entrée). Le nom affiché d'un site passe par `screen/sites.rs`, `feature_name`.
+- `megapole-assaut` est rouge et blanche, pas bleue et verte comme le décor d'A3 : le bonus rouge (Brutal) et le blanc (armure) se lisent
+  ensemble sur un même ennemi.
+- `megapole` part de la clairière (4, −3) et non du village : de là, le marais (4, −4) touche la Mégapole sans passer à côté d'un orque.

@@ -199,8 +199,8 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (90), sans doublon : terrains, sites, moitiés de Mégapole, portraits et drapeaux
-/// des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
+/// Toutes les images du plateau de jeu (90), sans doublon : terrains, sites, moitiés de Mégapole, portraits
+/// et drapeaux des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
         Site::Portal,

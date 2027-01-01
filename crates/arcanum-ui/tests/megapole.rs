@@ -8,9 +8,10 @@ use arcanum_core::{
     apply, legal_actions, view,
 };
 use arcanum_ui::{
-    BoardCamera, BoardScreen, CombatChoice, GameScreen, MegapolisSide, Overlay, OverlayKind,
-    ScreenMode, ScreenPhase, board_screen, combat_screen, cooperative_entry_city, feature_image,
-    game_screen, hex_center, megapolis_image, proposing_cooperative_assault,
+    BoardCamera, BoardInput, BoardScreen, CombatChoice, GameScreen, MegapolisSide, Overlay,
+    OverlayKind, ScreenMode, ScreenPhase, board_players, board_screen, combat_screen,
+    cooperative_entry_city, feature_image, flag_image, game_screen, hex_center, megapolis_image,
+    proposing_cooperative_assault,
 };
 use eframe::egui::{Rect, pos2, vec2};
 
@@ -145,6 +146,47 @@ fn each_half_shows_its_defenders_then_the_flag() {
     }
 }
 
+// Interface, Plateau de jeu : à plusieurs, le drapeau de chaque moitié est celui du Seigneur de la cité.
+#[test]
+fn both_halves_fly_the_flag_of_their_leader() {
+    let state = apply(
+        cooperatif::megapolis_cooperation(BELOW_RIGHT),
+        &Event::CityConquered {
+            hex: CITY,
+            leader: SAM,
+        },
+    );
+    let (seen, legal) = (view(&state, LEA), legal_actions(&state, LEA));
+    let others = board_players(&seen, &french());
+    let hero = others
+        .iter()
+        .find(|other| other.player == SAM)
+        .expect("Sam")
+        .hero;
+    assert_ne!(Some(hero), seen.hero);
+    let area = Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 700.0));
+    let camera = BoardCamera {
+        center: hex_center(CITY),
+        zoom: 40.0,
+    };
+    let screen = board_screen(
+        &BoardInput {
+            others: &others,
+            ..support::board_input(&seen, &legal, camera, area, None)
+        },
+        &french(),
+    );
+    for hex in HALVES {
+        let flags: Vec<_> = screen
+            .overlays
+            .iter()
+            .filter(|overlay| overlay.hex == hex && overlay.kind == OverlayKind::Flag)
+            .map(|overlay| overlay.image)
+            .collect();
+        assert_eq!(flags, [flag_image(hero)], "{hex:?}");
+    }
+}
+
 // C10, C18 : les deux moitiés sont des cibles d'assaut ; conquises, des cases ordinaires traversées.
 #[test]
 fn both_halves_are_assaulted_then_crossed() {
@@ -211,7 +253,7 @@ fn megapolis_tooltip_is_the_same_on_both_spaces() {
     let lines = tooltip(&revealed.state());
     assert_lines(&lines, &common);
     let garrison: Vec<EnemyToken> = [blue_defenders(), green_defenders()].concat();
-    let names = arcanum_ui::token_names(garrison.into_iter(), &catalog);
+    let names = arcanum_ui::token_names(garrison, &catalog);
     assert_lines(&lines, &[&format!("Défenseurs : {names}")]);
 
     // L'assaut par l'une ou l'autre moitié : la fortification de toute la garnison.
