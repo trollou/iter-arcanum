@@ -57,3 +57,44 @@ exports.ruche=ombre(88)+g(
  trou(100,160,17)+trou(78,112,10)+trou(119,108,11)+trou(100,68,9)+trou(38,160,8)+trou(162,152,9)+
  `<path d="M92,126 C92,134 90,140 93,142 C97,140 95,134 96,126Z M132,126 C132,136 130,144 134,147 C138,144 136,134 137,125Z M66,128 C66,133 65,137 67,139 C70,137 69,132 70,128Z" fill="#f0a83a" stroke-width="1.5"/>`)+d('a')+g(
  `<path d="M26,190 C26,178 42,176 46,190Z M150,191 C150,176 172,176 174,191Z" fill="#e8d6c8" stroke-width="1.8"/><path d="M31,184 q3,-3 6,-3 M157,184 q4,-4 8,-3" stroke="#fff" stroke-width="1.6" fill="none"/>`);
+
+// Village autour de sa place ; maison : façade à pignon en (x, y), côté fuyant vers la droite (s = -1 : vers la gauche)
+const maison=(x,y,w,h,rh,dx,dy,toit,s=1,extra='')=>{const X=v=>s>0?x+v:x-v,P=(a,b)=>`${+X(a).toFixed(1)},${+b.toFixed(1)}`,px=w/2,py=y-h-rh,[t,tc,mur]=toit;
+ return `<path d="M${P(w,y)} L${P(w+dx,y-dy)} L${P(w+dx,y-dy-h)} L${P(w,y-h)}Z" fill="${s>0?'url(#n_ombre)':'#e9dcbb'}"/><path d="M${P(0,y)} L${P(w,y)} L${P(w,y-h)} L${P(px,py)} L${P(0,y-h)}Z" fill="${mur||'url(#n_mur)'}"/>`+
+ `<path d="M${P(px,py-4)} L${P(w+4,y-h+3)} L${P(w+dx+4,y-dy-h+3)} L${P(px+dx,py-dy-4)}Z" fill="url(#n_${s>0?tc:t})"/><path d="M${P(-4,y-h+3)} L${P(px,py-4)} L${P(w+4,y-h+3)} L${P(w,y-h+5)} L${P(px,py+2)} L${P(0,y-h+5)}Z" fill="url(#n_${s>0?t:tc})"/>`+
+ `<path d="M${P(1,y-h+1)} L${P(w-1,y-h+1)} M${P(w*.22,y-h)} V${y} M${P(w*.78,y-h)} V${y}" stroke="#6a4426" stroke-width="1.8" fill="none"/>`+
+ `<path d="M${P(w*.36,y)} V${y-h*.62} Q${P(px,y-h*.85)} ${P(w*.64,y-h*.62)} V${y}Z" fill="#553419" stroke-width="1.6"/><rect x="${(X(px)-2.8).toFixed(1)}" y="${(y-h-rh*.5).toFixed(1)}" width="5.600" height="5.600" fill="#ffd94a" stroke-width="1.4"/><path d="M${P(w+dx*.32,y-dy*.32-h*.3)} L${P(w+dx*.72,y-dy*.72-h*.3)} L${P(w+dx*.72,y-dy*.72-h*.75)} L${P(w+dx*.32,y-dy*.32-h*.75)}Z" fill="#ffd94a" stroke-width="1.4"/>`+extra};
+const TUILE=['toit','toits'],CHAUME=['chaume','chaumes'],ARD=['ardoise','ardoises'];
+exports.defs+=lg('chaume','#ecca74','#b88c3c')+lg('chaumes','#ab7f34','#6c4e1e')+lg('ardoise','#8fa3b8','#566a80')+lg('ardoises','#5c7086','#34434f')+lg('suie','#8f877a','#5c544a','#3a332c')+lg('suies','#5a5147','#2a241e');
+const chem=(x,y,h)=>`<path d="M${x},${y} V${y-h} H${x+9} V${y+3}Z" fill="url(#n_pierre)" stroke-width="1.8"/><path d="M${x-2},${y-h} h13" stroke-width="3.400"/>`;
+const pave=(x,y)=>`<ellipse cx="${x}" cy="${y}" rx="5" ry="1.800" fill="#d9ccab" stroke="#9c8a62" stroke-width="1"/>`;
+exports.village=ombre(94)+g(
+ `<path d="M6,176 C6,148 50,136 100,136 C150,136 194,148 194,176 C194,194 150,197 100,197 C50,197 6,194 6,176Z" fill="#b59a62"/>`+
+ maison(40,150,28,20,18,16,9,CHAUME)+chem(74,122,15)+maison(132,150,28,20,18,16,9,TUILE)+chem(150,122,15)+
+ maison(82,146,32,25,22,17,9,ARD))+d('a')+g(
+ `<path d="M44,176 C44,160 70,152 100,152 C130,152 156,160 156,176 C156,190 130,194 100,194 C70,194 44,190 44,176Z" fill="#c9b88e" stroke-width="1.6"/>`)+
+ [[62,168],[78,160],[100,157],[122,160],[138,168],[70,180],[56,176],[130,180],[144,176],[84,188],[100,191],[116,188]].map(p=>pave(...p)).join('')+g(
+ maison(8,182,28,22,19,15,8,TUILE)+maison(192,182,28,22,19,15,8,CHAUME,-1)+
+ // le puits, au milieu de la place
+ `<ellipse cx="100" cy="184" rx="19" ry="5" fill="#000" opacity=".25" stroke="none"/><path d="M84,170 V182 C84,189 116,189 116,182 V170Z" fill="url(#n_pierre)"/><path d="M84,177 C90,181 110,181 116,177 M92,174 v6 M108,174 v6 M100,181 v5 M88,180 v5 M112,180 v5" stroke-width="1.2" stroke-opacity=".55" fill="none"/><ellipse cx="100" cy="170" rx="16" ry="5" fill="#dcd5c6"/><ellipse cx="100" cy="170.500" rx="11.500" ry="3.200" fill="#24506a"/>`+
+ `<path d="M87,169 V146 M113,169 V146" stroke="#17120c" stroke-width="5.400"/><path d="M87,169 V146 M113,169 V146" stroke="#8a5a34" stroke-width="2.600"/><path d="M87,154 H113" stroke-width="3.400"/><path d="M100,154 V161" stroke-width="1.400"/><path d="M96,161 h8 l-1.200,7 h-5.600Z" fill="#8a5a34" stroke-width="1.600"/><path d="M80,149 L100,134 L120,149Z" fill="url(#n_toit)"/><path d="M87,144.500 h26 M93,139.500 h14" stroke-width="1" stroke-opacity=".5"/>`+
+ // tonneau, caisse et buissons
+ `<path d="M54,190 v-9 q5,-3 10,0 v9 q-5,3 -10,0Z" fill="#8a5a34" stroke-width="1.800"/><path d="M54,184 q5,2.500 10,0" stroke-width="1.300" fill="none"/><path d="M137,191 v-8 h11 v8Z M137,183 l3,-3 h11 l-3,3Z M148,191 l3,-3 v-8" fill="#a8794a" stroke-width="1.600"/><circle cx="140.500" cy="181" r="2.200" fill="#d8452e" stroke-width="1"/><circle cx="145" cy="180.500" r="2.200" fill="#e8b03a" stroke-width="1"/>`);
+
+// Monastère incendié : toit effondré, clocher sans flèche, cloche tombée dans la cour
+const trou2=(x,y,w=8,h=19)=>`<path d="M${x-w/2},${y} v${-(h-w*.8)} q0,${-w*.5} ${w/2},${-w} q${w/2},${w*.5} ${w/2},${w} v${h-w*.8}Z" fill="#17120c" stroke-width="1.6"/><path d="M${x-w/2-1},${y-h} q${w/2+1},-15 ${w*.7},-20 q${w*.5},10 ${w*.5},20Z" fill="#17120c" stroke="none" opacity=".4"/>`;
+const mort=(x,y,h)=>`<path d="M${x},${y} V${y-h} M${x},${y-h*.35} l-6,-9 M${x},${y-h*.55} l6,-9 M${x},${y-h*.75} l-4,-7" stroke="#2a211a" stroke-width="3" stroke-linecap="round" fill="none"/>`;
+exports.incendie=ombre(92)+g(
+ `<path d="M12,182 C14,162 44,154 100,154 C158,154 186,162 188,182 C186,193 14,193 12,182Z" fill="#8f836a"/><path d="M30,184 C50,176 70,184 92,186 C120,182 150,188 172,180 C160,192 40,193 30,184Z" fill="#3f382f" stroke="none" opacity=".55"/>`+mort(178,166,44)+
+ // intérieur, puis murs éventrés
+ `<path d="M90,122 L146,104 L170,112 L170,140 L118,160 L90,150Z" fill="#241c16"/>`)+d('b')+g(
+ `<path d="M100,126 L146,92 M112,130 L160,98 M126,126 L112,92 M146,119 L134,84" stroke="#17120c" stroke-width="6" stroke-linecap="round"/><path d="M100,126 L146,92 M112,130 L160,98 M126,126 L112,92 M146,119 L134,84" stroke="#4a382a" stroke-width="2.800" stroke-linecap="round"/>`+
+ `<path d="M118,170 L170,154 L170,124 L164,119 L158,128 L150,121 L144,131 L136,126 L130,137 L118,130Z" fill="url(#n_suies)"/>`+trou2(135,153)+trou2(155,146.5)+
+ `<path d="M143,163 L147,161.700 L147,134 L143,136Z M163,156.800 L167,155.500 L167,128 L163,130Z" fill="url(#n_suie)" stroke-width="1.500"/>`+
+ `<path d="M60,174 L118,174 L118,130 L112,122 L107,126 L100,106 L94,110 L89,98 L82,104 L78,118 L70,114 L60,128Z" fill="url(#n_suie)"/><path d="M79,119 a10.500,10.500 0 1 0 20,0 l-5,3 l-4,-5 l-5,4Z" fill="#17120c"/>`+
+ `<path d="M75,174 V154 C75,140 103,140 103,154 V174Z" fill="#6f6656"/><path d="M79,174 V155 C79,144 99,144 99,155 V174Z" fill="#17120c"/><path d="M79,160 L92,174 M80,151 L99,168" stroke="#4a382a" stroke-width="3"/><path d="M68,140 q3,-14 8,-18 M104,138 q4,-10 2,-18 M64,160 h6 M108,162 h6" stroke="#17120c" stroke-width="3" stroke-opacity=".35" fill="none" stroke-linecap="round"/>`+
+ // clocher décapité
+ `<path d="M56,178 L66,172 L66,84 L61,78 L56,86Z" fill="url(#n_suies)"/><path d="M26,178 V80 L31,68 L37,76 L43,62 L49,74 L56,70 V178Z" fill="url(#n_suie)"/><path d="M31,106 V90 C31,79 51,79 51,90 V106Z" fill="#17120c"/><path d="M22,178 L26,170 H56 L60,178Z" fill="#6f6656"/><path d="M23,110 H56 L66,104" stroke-width="3.400" fill="none"/>`+trou2(41,138,7,17)+`<path d="M32,80 q4,-10 3,-16 M48,122 h7 M29,154 h6" stroke-width="1.500" stroke-opacity=".5" fill="none"/>`+mort(16,182,34)+
+ // gravats, poutre et cloche
+ `<path d="M116,188 L122,177 L131,181 L138,174 L148,180 L158,176 L168,183 L176,181 L182,188Z" fill="url(#n_suie)"/><path d="M128,186 L170,172" stroke="#17120c" stroke-width="6.400" stroke-linecap="round"/><path d="M128,186 L170,172" stroke="#4a382a" stroke-width="3" stroke-linecap="round"/>`+
+ `<g transform="rotate(64 66 184)"><path d="M56,191 C60,186 59,174 66,174 C73,174 72,186 76,191Z" fill="#a8853c"/><path d="M58,188 h16" stroke-width="1.200" fill="none"/></g>`)+d('a');
