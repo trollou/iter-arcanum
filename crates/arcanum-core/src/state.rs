@@ -319,6 +319,9 @@ pub(crate) struct PlayerState {
     pub(crate) exploited: Vec<(PlayerId, ManaColor)>,
     /// Spec #206 : les lanceurs dont la Malédiction de mana l'a déjà blessé ce tour.
     pub(crate) cursed: Vec<PlayerId>,
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : sur le portail quand il s'est fermé ; il n'est plus
+    /// dans l'ordre du tour et n'a plus de figurine.
+    pub(crate) eliminated: bool,
 }
 
 /// Le choix en attente de Méditation (spec 057) : `pick` cartes parmi `cards` (toutes, si elles
@@ -789,6 +792,11 @@ impl GameState {
     /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
     pub(crate) fn is_team(&self) -> bool {
         self.scenario.is_some_and(|scenario| scenario.team())
+    }
+
+    /// Spec #439 : le joueur a été éliminé à la fermeture du portail ; public.
+    pub fn is_eliminated(&self, player: PlayerId) -> bool {
+        self.player(player).is_some_and(|p| p.eliminated)
     }
 
     /// Spec #191 : plus d'un joueur réel.

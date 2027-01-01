@@ -12,7 +12,7 @@ use arcanum_core::{
 };
 use arcanum_core::{BasicAction, Columns, GameContent, Reputation};
 use arcanum_core::{
-    BasicColor, CityState, CombatPhase, EnemyColor, EnemyToken, GameEndReason, Hex,
+    BasicColor, CityState, CombatPhase, EnemyColor, EnemyToken, GameEndReason, Hex, LastTurn,
 };
 
 mod arene;
@@ -501,7 +501,27 @@ fn city_game(
     conquered: bool,
     others_conquered: usize,
 ) -> GameState {
-    let (_, state) = start(Scenario::full_conquest(), players);
+    let scenario = Scenario::full_conquest();
+    city_game_of(
+        scenario,
+        players,
+        defenders,
+        shields,
+        conquered,
+        others_conquered,
+    )
+}
+
+/// `city_game` dans un autre scénario.
+fn city_game_of(
+    scenario: Scenario,
+    players: usize,
+    defenders: &[EnemyColor],
+    shields: &[PlayerId],
+    conquered: bool,
+    others_conquered: usize,
+) -> GameState {
+    let (_, state) = start(scenario, players);
     let state = choose_tactics(&state);
     let mut events = vec![
         Event::TileRevealed {
@@ -783,6 +803,24 @@ fn last_city_gives_everyone_one_last_turn() {
     assert_eq!(last_turns.len(), 3);
     assert_eq!(last_turns.last(), Some(&first));
     assert_eq!(state.game_end(), Some(GameEndReason::AllCitiesConquered));
+}
+
+// Spec #439, C22 — MKUE p. 22, *The Winner* : *One to Return* ne finit qu'avec sa dernière manche.
+#[test]
+fn conquering_every_city_does_not_end_the_game() {
+    let scenario = Scenario::one_to_return();
+    let state = city_game_of(scenario, 2, &BLUE_GARRISON[2..], &[], false, 0);
+    let (events, mut state) = assault_all(&state);
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Event::CityConquered { .. }))
+    );
+    assert_eq!(state.last_turn(), LastTurn::NotAnnounced);
+    for _ in 0..4 {
+        state = end_turn(&state);
+        assert_eq!(state.game_end(), None);
+    }
 }
 
 // C18 — MKUE p. 19 : la manche finit pendant ces derniers tours, la partie avec elle.

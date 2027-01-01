@@ -5,8 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use arcanum_core::{
-    Action, AiLevel, Event, GameRunner, GameState, Hero, Player, PlayerId, PlayerView, ScenarioId,
-    Seat, StepOutcome, final_score, final_standings,
+    Action, AiLevel, Event, GameRunner, GameState, Hero, Player, PlayerId, PlayerView, Scenario,
+    ScenarioId, Seat, StepOutcome, final_score, final_standings,
 };
 use arcanum_players::arena::{
     self, ArenaConfig, ArenaReport, GameOutcome, SearchSeatParams, SeatSpec, TraceConfig,
@@ -634,9 +634,9 @@ fn replay_is_checked_after_each_game() {
 }
 
 // Spec #299, C12 (D5) : la série courte, une partie par configuration retenue, sans anomalie, en
-// moins de 10 s (remplace la C8 de la spec #200). Dix configurations sur seize : chaque scénario et
+// moins de 10 s (remplace la C8 de la spec #200). Onze configurations sur dix-neuf : chaque scénario et
 // chaque nombre de joueurs, sans les plus longues (la limite échouait sur la CI, issue #315).
-const SHORT_SERIES: [(ScenarioId, usize); 10] = [
+const SHORT_SERIES: [(ScenarioId, usize); 11] = [
     (ScenarioId::Sandbox, 1),
     (ScenarioId::FirstReconnaissance, 1),
     (ScenarioId::FirstReconnaissance, 4),
@@ -647,6 +647,7 @@ const SHORT_SERIES: [(ScenarioId, usize); 10] = [
     (ScenarioId::BlitzCooperation, 2),
     (ScenarioId::BlitzCooperation, 3),
     (ScenarioId::FullCooperation, 2),
+    (ScenarioId::OneToReturn, 2),
 ];
 
 /// Limite de temps d'une série, sans objet sous `cargo llvm-cov` : le code instrumenté est deux
@@ -1802,4 +1803,64 @@ fn arena_plays_with_a_megapolis() {
     let lines: Vec<String> = lines.lines().map(str::to_string).collect();
     let text = merge::merge(&lines, &[]);
     assert!(text.contains("solo-conquest (megapolis 22)"), "{text}");
+}
+
+// Spec #439, A4 — L'arène joue la version épique sur demande ; la commande de rejeu et les résultats le
+// disent, et le bilan ne mélange pas ces parties aux autres.
+#[test]
+fn arena_plays_the_epic_version() {
+    let parse = |line: &str| {
+        let args: Vec<String> = line.split_whitespace().map(str::to_string).collect();
+        arena::args::parse(&args)
+    };
+    let config = |line: &str| match parse(line) {
+        Ok(arena::args::Command::Run { mut configs, .. }) => configs.remove(0),
+        other => panic!("{line} : {other:?}"),
+    };
+    let line = "--scenario one-to-return --seats random,random";
+    let without = config(line);
+    let with = config(&format!("{line} --epic"));
+    assert_eq!(game_config(&without, 0).scenario, Scenario::one_to_return());
+    assert_eq!(
+        game_config(&with, 0).scenario,
+        Scenario::one_to_return().with_epic_version()
+    );
+    assert!(!replay_command(&without, 0).contains("--epic"));
+    assert!(replay_command(&with, 0).contains(" --epic"));
+    // La Mégapole d'une partie épique à 4 aurait quatre cités à jouer : refusée (C41).
+    let four = "--scenario one-to-return --seats random,random,random,random --megapolis 9";
+    assert_eq!(config(four).megapolis, Some(9));
+    for refused in [
+        format!("{four} --epic"),
+        "--scenario blitz-conquest --seats random,random --epic".to_string(),
+        "--scenario all --epic".to_string(),
+        "--series absent.txt --epic".to_string(),
+    ] {
+        let error = parse(&refused).expect_err(&refused);
+        assert!(
+            error.contains("--epic") || error.contains("--megapolis"),
+            "{refused} : {error}"
+        );
+    }
+    let plain: serde_json::Value = serde_json::from_str(&result_line(
+        "one-to-return",
+        ["hard", "normal"],
+        1,
+        [true, false],
+        [30, 10],
+        [0, 0],
+    ))
+    .expect("JSON");
+    let mut epic = plain.clone();
+    epic["epic"] = true.into();
+    epic["seats"][0]["fame"] = 50.into();
+    let text = merge::merge(&[plain.to_string(), epic.to_string()], &[]);
+    assert!(
+        text.contains("| s | hard | 1 | 100 % ± 0 | 30.0 |"),
+        "{text}"
+    );
+    assert!(
+        text.contains("| s (epic) | hard | 1 | 100 % ± 0 | 50.0 |"),
+        "{text}"
+    );
 }

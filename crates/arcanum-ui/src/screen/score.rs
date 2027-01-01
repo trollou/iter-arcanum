@@ -103,6 +103,7 @@ pub(super) fn conquest_lines(conquest: &ConquestScore, catalog: &Catalog) -> Vec
 pub(super) fn end_message(reason: GameEndReason, catalog: &Catalog) -> String {
     match reason {
         GameEndReason::LastRound => catalog.text("game.last_round"),
+        GameEndReason::EveryoneEliminated => catalog.text("game.everyone_eliminated"),
         GameEndReason::CityRevealed | GameEndReason::AllCitiesConquered => {
             catalog.text("game.finished")
         }
@@ -410,6 +411,7 @@ fn solo_window(score: FinalScore, reason: GameEndReason, catalog: &Catalog) -> S
         reason: catalog.text(match reason {
             GameEndReason::CityRevealed => "score.reason.city_revealed",
             GameEndReason::LastRound => "score.reason.last_round",
+            GameEndReason::EveryoneEliminated => "score.reason.everyone_eliminated",
             GameEndReason::AllCitiesConquered => "score.reason.all_cities_conquered",
         }),
         outcome: score

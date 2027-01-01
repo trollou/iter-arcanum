@@ -24,6 +24,8 @@ pub enum GameEndReason {
     /// Toutes les cités sont conquises et le dernier tour est joué (MKUE p. 19, *Solo Conquest* ;
     /// spec 064).
     AllCitiesConquered,
+    /// Tous les héros étaient sur le portail quand il s'est fermé (MKUE p. 22 ; spec #439, C8).
+    EveryoneEliminated,
 }
 
 /// La raison de la fin quand le dernier tour (ou la manche qui finit pendant lui) s'achève : la

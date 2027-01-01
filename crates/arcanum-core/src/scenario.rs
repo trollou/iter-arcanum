@@ -25,6 +25,8 @@ pub enum ScenarioId {
     FullCooperation,
     /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
     BlitzCooperation,
+    /// « Un seul reviendra », de 2 à 4 joueurs (MKUE p. 22, *One to Return* ; spec #439).
+    OneToReturn,
 }
 
 impl ScenarioId {
@@ -52,6 +54,7 @@ impl ScenarioId {
             ScenarioId::FullConquest => "scenario.full_conquest.name",
             ScenarioId::FullCooperation => "scenario.full_cooperation.name",
             ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
+            ScenarioId::OneToReturn => "scenario.one_to_return.name",
         }
     }
 }
@@ -168,6 +171,9 @@ pub enum FinalScoring {
     /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
     /// temps (MKUE p. 20, *Scoring* ; spec #198).
     Cooperative,
+    /// Sans points : gagne qui est sur le portail, sinon personne (MKUE p. 22, *The Winner* ;
+    /// spec #439).
+    OnPortal,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -440,6 +446,10 @@ pub struct Scenario {
     /// partie) ; absent d'une sauvegarde d'avant, aucune.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     megapolis: Option<u8>,
+    /// Spec #439 : la version épique de *One to Return* (option de la nouvelle partie) ; absente d'une
+    /// sauvegarde d'avant, non.
+    #[serde(default)]
+    epic: bool,
 }
 
 fn yes() -> bool {
@@ -521,6 +531,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -563,6 +574,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         }
     }
 
@@ -635,6 +647,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         }
     }
 
@@ -700,7 +713,33 @@ impl Scenario {
             ScenarioId::FullConquest => Scenario::full_conquest(),
             ScenarioId::FullCooperation => Scenario::full_cooperation(),
             ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
+            ScenarioId::OneToReturn => Scenario::one_to_return(),
         }
+    }
+
+    /// « Un seul reviendra » (MKUE p. 22, *One to Return* ; spec #439), tel qu'à 2 joueurs ;
+    /// `for_players` le met à la taille de la partie.
+    pub fn one_to_return() -> Scenario {
+        Scenario {
+            id: ScenarioId::OneToReturn,
+            ..Scenario::full_conquest()
+        }
+    }
+
+    /// Spec #439 (MKUE p. 22, *Variants*) : le même scénario en version épique ; sans effet sur un
+    /// autre que *One to Return*.
+    pub fn with_epic_version(self) -> Scenario {
+        self
+    }
+
+    /// Spec #439 : la version épique.
+    pub fn epic_version(&self) -> bool {
+        self.epic
+    }
+
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : le portail se ferme à la fin du premier Jour.
+    pub fn portal_closes(&self) -> bool {
+        false
     }
 
     /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
@@ -869,7 +908,9 @@ impl Scenario {
     pub fn players(&self) -> PlayerCount {
         match self.id {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::OneToReturn => {
+                PlayerCount::Several
+            }
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }

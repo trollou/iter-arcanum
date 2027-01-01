@@ -260,6 +260,8 @@ pub struct PlayerView {
     pub opponents: Vec<OpponentView>,
     pub turn_order: Vec<PlayerId>,
     pub current_player: Option<PlayerId>,
+    /// Spec #439, public : le joueur a été éliminé à la fermeture du portail.
+    pub eliminated: bool,
     /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
     /// et les vainqueurs.
     pub final_scores: Option<crate::Standings>,
@@ -406,6 +408,8 @@ pub struct OpponentView {
     pub city_hand_bonus: usize,
     pub draw_bonus: usize,
     pub bonds_unit: Option<crate::UnitCard>,
+    /// Spec #439 : éliminé à la fermeture du portail ; il n'est plus dans `turn_order`.
+    pub eliminated: bool,
     /// Spec #313 : son dernier tour terminé, cartes jouées et faits ; `None` avant son premier
     /// tour fini (issue #321).
     pub previous_turn: Option<crate::TurnRecord>,
@@ -807,6 +811,7 @@ fn base_view(
         opponents: opponents(state, player),
         turn_order: state.turn_order().to_vec(),
         current_player: decision.map(|decision| decision.player),
+        eliminated: state.is_eliminated(player),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         seats: state.seats().iter().map(crate::Seat::kind).collect(),
@@ -947,6 +952,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             city_hand_bonus: state.city_hand_bonus(other),
             draw_bonus: state.player(other).map_or(0, |p| p.draw_bonus()),
             bonds_unit: state.bonds_unit(other),
+            eliminated: state.is_eliminated(other),
         })
         .collect()
 }

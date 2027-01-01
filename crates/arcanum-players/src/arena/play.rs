@@ -535,9 +535,9 @@ fn victory_and_score(
         FinalScoring::None => (None, None),
         FinalScoring::AchievementsWithoutTitles => (None, score),
         FinalScoring::SoloConquest => (Some(solo.conquest.is_some_and(|c| c.all_conquered)), score),
-        FinalScoring::AchievementsWithTitles | FinalScoring::CompetitiveConquest => {
-            (Some(standings.winners.contains(&player)), score)
-        }
+        FinalScoring::AchievementsWithTitles
+        | FinalScoring::CompetitiveConquest
+        | FinalScoring::OnPortal => (Some(standings.winners.contains(&player)), score),
         FinalScoring::Cooperative => (
             Some(standings.team.as_ref().is_some_and(|team| team.success)),
             score,

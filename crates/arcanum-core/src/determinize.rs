@@ -221,6 +221,7 @@ fn redraw_player(player: &mut PlayerState, own: bool, holds: Option<bool>, rng: 
         suffered: _,
         exploited: _,
         cursed: _,
+        eliminated: _,
     } = player;
     let is_deed = |card: &CardId| !card.card().is_wound();
     let known_deed = hand

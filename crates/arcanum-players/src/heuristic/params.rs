@@ -74,6 +74,16 @@ pub struct NoteParams {
     /// Spec #358 : en moins, chaque tuile encore dans la pioche d'un scénario de cités à prendre.
     #[serde(default)]
     pub tiles: f64,
+    /// Spec #439 : être de retour sur le portail fermé, pendant la dernière manche d'Un seul reviendra : la
+    /// moitié pour la proximité, la moitié dessus, seul.
+    #[serde(default)]
+    pub homecoming: f64,
+    /// Spec #439 : portée de cette proximité, en points de déplacement : au-delà, 0.
+    #[serde(default)]
+    pub homecoming_reach: f64,
+    /// Spec #439 : sur le portail ouvert, qui élimine à la fin du premier Jour.
+    #[serde(default)]
+    pub open_portal: f64,
 }
 
 /// Le terme « buts » (avenant 1) : le poids de chaque sorte de but, la part du deuxième but, la
@@ -247,7 +257,7 @@ impl AiParams {
     }
 
     /// Chaque poids simple (hors des tables), nommé comme dans le fichier.
-    fn named_weights(&mut self) -> [(&'static str, &mut f64); 44] {
+    fn named_weights(&mut self) -> [(&'static str, &mut f64); 47] {
         let note = &mut self.note;
         let values = &mut note.card_values;
         let frontier = &mut self.frontier;
@@ -295,6 +305,9 @@ impl AiParams {
             ("note.duel_reference_hand", &mut note.duel_reference_hand),
             ("note.defenders", &mut note.defenders),
             ("note.tiles", &mut note.tiles),
+            ("note.homecoming", &mut note.homecoming),
+            ("note.homecoming_reach", &mut note.homecoming_reach),
+            ("note.open_portal", &mut note.open_portal),
             ("frontier.tile", &mut frontier.tile),
             ("frontier.cards", &mut frontier.cards),
             ("frontier.random", &mut frontier.random),
