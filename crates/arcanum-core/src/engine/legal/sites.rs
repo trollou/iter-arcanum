@@ -368,14 +368,15 @@ pub(in crate::engine) fn free_recruit(p: &PlayerState) -> bool {
 }
 
 /// Le lieu de recrutement d'un site d'interaction : `None` hors lieu de recrutement, `Some(None)`
-/// pour toutes les unités (cité blanche, MKUE p. 8, 4.e ; spec 062).
-fn recruit_site(site: Site) -> Option<Option<RecruitSite>> {
+/// pour toutes les unités (cité blanche, MKUE p. 8, 4.e ; spec 062 ; Mégapole dont une moitié l'est,
+/// p. 18 ; spec #502).
+fn recruit_site(site: Site, city: Option<&crate::CityState>) -> Option<Option<RecruitSite>> {
     match site {
         Site::Village => Some(Some(RecruitSite::Village)),
         Site::Monastery => Some(Some(RecruitSite::Monastery)),
         Site::Keep => Some(Some(RecruitSite::Keep)),
         Site::MageTower => Some(Some(RecruitSite::MageTower)),
-        Site::City(BasicColor::White) => Some(None),
+        Site::City(color) if city_colors(color, city).contains(BasicColor::White) => Some(None),
         Site::City(_) => Some(Some(RecruitSite::City)),
         _ => None,
     }
@@ -386,13 +387,23 @@ fn recruit_site(site: Site) -> Option<Option<RecruitSite>> {
 /// chères.
 pub(crate) fn recruitable_units(state: &GameState, player: PlayerId) -> Vec<UnitCard> {
     let Some(site) = state
-        .player(player)
-        .and_then(|p| p.interaction)
-        .and_then(|interaction| recruit_site(interaction.site))
+        .interaction(player)
+        .and_then(|interaction| recruit_site(interaction.site, city_visited(state, player)))
     else {
         return Vec::new();
     };
     offered_units(state, site)
+}
+
+/// Les couleurs de la cité `city`, dont la case visitée a la couleur `color` : les deux d'une
+/// Mégapole (spec #502).
+fn city_colors(color: BasicColor, city: Option<&crate::CityState>) -> crate::CityColors {
+    city.map_or(color.into(), crate::CityState::colors)
+}
+
+/// La cité où se tient le héros, l'une ou l'autre moitié d'une Mégapole (spec #502).
+fn city_visited(state: &GameState, player: PlayerId) -> Option<&crate::CityState> {
+    state.city(state.figure(player)?)
 }
 
 /// Ce qui se recrute dans le `site` de la case `hex` pour ce joueur, sans y être (MKUE p. 8, 1
@@ -403,19 +414,17 @@ pub fn recruit_place(
     hex: Hex,
     site: Site,
 ) -> Option<Option<RecruitSite>> {
+    let city = view.city_of(hex).map(|(_, city)| city);
     let open = match site {
         Site::Monastery => !view.burned_monasteries.contains(&hex),
         Site::Keep => view.shields.get(&hex).is_some_and(|owner| {
             *owner == view.player || view.scenario.is_some_and(|scenario| scenario.team())
         }),
         Site::MageTower => view.shields.contains_key(&hex),
-        Site::City(_) => view
-            .cities
-            .get(&hex)
-            .is_some_and(|city| city.is_conquered()),
+        Site::City(_) => city.is_some_and(|city| city.is_conquered()),
         _ => true,
     };
-    open.then(|| recruit_site(site)).flatten()
+    open.then(|| recruit_site(site, city)).flatten()
 }
 
 /// Spec #355 : les lieux du plateau où ce joueur peut recruter, sans y être, et les unités de
@@ -515,8 +524,31 @@ pub const CITY_ADVANCED_ACTION_COST: u8 = 6;
 /// Coût d'une unité d'élite ajoutée à l'offre dans la cité blanche (MKUE p. 8, 4.e ; spec 062).
 pub const CITY_ELITE_UNIT_COST: u8 = 2;
 
-/// Les achats de la cité verte, rouge ou blanche (MKUE p. 8, 4.e ; spec 062) : dans la verte,
-/// chaque action avancée de l'offre d'actions avancées puis la carte du dessus de leur pioche ;
+/// Chaque sort de l'offre de sorts, par moyen de paiement de sa couleur (MKUE p. 8, 4.d ; spec 043).
+fn spell_purchases(state: &GameState, p: &PlayerState) -> Vec<Action> {
+    if p.purchase_influence() < i32::from(SPELL_COST) {
+        return Vec::new();
+    }
+    let mut actions = Vec::new();
+    for card in state
+        .offer(Offer::Spells)
+        .iter()
+        .filter_map(|card| card.deed())
+    {
+        let Some(color) = card.card().definition().map(|definition| definition.color) else {
+            continue;
+        };
+        actions.extend(
+            mana_payments(state, p, color)
+                .into_iter()
+                .map(|mana| Action::BuySpell { card, mana }),
+        );
+    }
+    actions
+}
+
+/// Les achats d'une cité de cette couleur (MKUE p. 8, 4.e ; spec 062) : dans la bleue, les sorts de
+/// l'offre ; dans la verte, chaque action avancée de l'offre puis la carte du dessus de leur pioche ;
 /// dans la rouge, un artefact si la pioche en garde assez pour le tirage de fin de tour (L7) ;
 /// dans la blanche, la carte du dessus des unités d'élite.
 fn city_purchase_actions(state: &GameState, p: &PlayerState, color: BasicColor) -> Vec<Action> {
@@ -549,6 +581,7 @@ fn city_purchase_actions(state: &GameState, p: &PlayerState, color: BasicColor) 
         {
             actions.push(Action::AddEliteUnit);
         }
+        BasicColor::Blue => actions.extend(spell_purchases(state, p)),
         _ => {}
     }
     actions
@@ -577,30 +610,16 @@ pub(super) fn purchase_actions(state: &GameState, player: PlayerId) -> Vec<Actio
     let site = p.interaction.map(|interaction| interaction.site);
     let affordable = |cost: u8| p.purchase_influence() >= i32::from(cost);
     let mut actions = Vec::new();
-    // Spec 062 : les achats des cités, selon leur couleur ; jamais de soin.
-    if let Some(Site::City(color)) = site
-        && color != BasicColor::Blue
-    {
-        return city_purchase_actions(state, p, color);
-    }
-    if matches!(site, Some(Site::MageTower | Site::City(BasicColor::Blue)))
-        && affordable(SPELL_COST)
-    {
-        for card in state
-            .offer(Offer::Spells)
+    // Spec 062 : les achats des cités, selon leur couleur ; jamais de soin. Spec #502 : ceux des deux
+    // moitiés d'une Mégapole (MKUE p. 18).
+    if let Some(Site::City(color)) = site {
+        return city_colors(color, city_visited(state, player))
             .iter()
-            .filter_map(|card| card.deed())
-        {
-            let Some(color) = card.card().definition().map(|definition| definition.color) else {
-                continue;
-            };
-            actions.extend(
-                mana_payments(state, p, color)
-                    .into_iter()
-                    .map(|mana| Action::BuySpell { card, mana }),
-            );
-        }
-        return actions;
+            .flat_map(|color| city_purchase_actions(state, p, color))
+            .collect();
+    }
+    if site == Some(Site::MageTower) {
+        return spell_purchases(state, p);
     }
     let healing_cost = match site {
         Some(Site::Village) => VILLAGE_HEALING_COST,

@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 160" width="120" height="160"><defs><linearGradient id="cloak" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#7a1c26"/><stop offset=".55" stop-color="#4e0f18"/><stop offset="1" stop-color="#2a060c"/></linearGradient></defs><g id="cape">
+    <path d="M38,54 C22,74 14,112 18,142 L34,135 L45,146 L60,134 L75,146 L86,135 L102,142 C106,112 98,74 82,54 Z" fill="url(#cloak)" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round"/>
+    <path d="M30,84 C26,104 26,122 29,136 M90,84 C94,104 94,122 91,136" stroke="#17120c" stroke-opacity=".5" stroke-width="1.6" fill="none"/>
+  </g></svg>

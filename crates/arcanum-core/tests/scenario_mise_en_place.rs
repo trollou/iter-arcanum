@@ -324,6 +324,7 @@ fn setup_events_come_in_order() {
                 Event::EnemyTokenPlaced { .. } => "EnemyTokenPlaced",
                 Event::DefenderPlaced { .. } => "DefenderPlaced",
                 Event::CityPlaced { .. } => "CityPlaced",
+                Event::MegapolisPlaced { .. } => "MegapolisPlaced",
                 Event::CityShieldPlaced { .. } => "CityShieldPlaced",
                 Event::CityConquered { .. } => "CityConquered",
                 Event::AdvancedActionDrawnBlind { .. } => "AdvancedActionDrawnBlind",

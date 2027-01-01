@@ -103,12 +103,12 @@ const FEATURES: [Feature; 41] = [
     ("defeated_defenders", |p| p.city_shields(|_| true)),
     ("city_distance", |p| p.city_distance(p.figure)),
     ("weakest_city", |p| {
-        let levels = p.open_cities.iter().map(|(_, city)| city.level);
+        let levels = p.open_cities.iter().map(|(_, city)| city.total_level());
         levels.min().map_or(NO_CITY, f64::from)
     }),
     ("open_city_levels", |p| {
-        let levels = p.open_cities.iter().map(|(_, city)| f64::from(city.level));
-        levels.sum()
+        let levels = p.open_cities.iter().map(|(_, city)| city.total_level());
+        levels.map(f64::from).sum()
     }),
     ("hidden_city_levels", |p| p.hidden_levels),
 ];
@@ -191,10 +191,17 @@ fn time_left(view: &PlayerView) -> f64 {
 
 impl<'a> Position<'a> {
     fn new(view: &'a PlayerView) -> Position<'a> {
-        let levels = match view.scenario.map(|scenario| scenario.cities()) {
-            Some(CityRule::Levels(levels)) => levels.as_slice().to_vec(),
+        let levels = match view.scenario.map(|scenario| (scenario, scenario.cities())) {
+            // La Mégapole est la dernière cité révélée (MKUE p. 18).
+            Some((scenario, _)) if scenario.megapolis().is_some() => {
+                let others = scenario.city_levels().into_iter();
+                others.chain(scenario.megapolis()).collect()
+            }
+            Some((_, CityRule::Levels(levels))) => levels.as_slice().to_vec(),
             _ => Vec::new(),
         };
+        // La garnison d'une Mégapole est une seule, rangée à sa moitié gauche.
+        let home = |hex: &Hex| view.city_of(*hex).is_none_or(|(home, _)| home == *hex);
         let open = view.cities.iter().filter(|(_, city)| !city.is_conquered());
         Position {
             view,
@@ -202,7 +209,12 @@ impl<'a> Position<'a> {
             time_left: time_left(view),
             cards: owned_cards(view).map(|card| card.card()).collect(),
             rampaging: rampaging(view),
-            face_down: view.face_down_defenders.keys().copied().collect(),
+            face_down: view
+                .face_down_defenders
+                .keys()
+                .copied()
+                .filter(home)
+                .collect(),
             open_cities: open.map(|(&hex, city)| (hex, city)).collect(),
             hidden_levels: levels
                 .iter()
@@ -225,8 +237,9 @@ impl<'a> Position<'a> {
     /// La distance à la cité à prendre la plus proche.
     fn city_distance(&self, from: Option<Hex>) -> f64 {
         let nearest = |from| {
-            let distances = self.open_cities.iter().map(|&(hex, _)| distance(from, hex));
-            distances.min()
+            let cities = self.open_cities.iter();
+            let halves = cities.flat_map(|&(home, city)| city.hexes(home));
+            halves.map(|half| distance(from, half)).min()
         };
         from.and_then(nearest).map_or(FAR, f64::from)
     }

@@ -205,6 +205,11 @@ De haut en bas :
 - **Annonce de la fin de la manche** (spec 023) : quand elle est légale, un troisième bouton « Finir la manche… » se place
   entre les deux, et le texte du bandeau d'aujourd'hui passe dans son infobulle (« Votre deck est vide : … »). Le clic ouvre la
   confirmation d'aujourd'hui, dans le bandeau du choix ; main vide, il annonce directement (spec 023, Q2).
+- **Mise en avant** (issue #507, Mathieu, 2027-01-01) : un bouton du bas prend le fond or des boutons principaux, à la même
+  place et à la même taille, quand c'est la prochaine chose à faire : « Finir le tour… » une fois l'action faite (combat fini,
+  offrande à l'autel ; pas pendant une interaction, où l'on peut encore acheter), « Finir le tour » du mode fin du tour dès
+  qu'il est actif, « Finir la manche… » quand l'annonce est obligatoire (MKUE p. 6, 3.b). Un seul bouton du bas doré à la
+  fois, jamais sur un choix facultatif.
 - **« Offres… »** est toujours là. Grisé pendant un choix (mode de l'écran, confirmation) ou un combat, comme la touche O
   aujourd'hui, avec la raison en infobulle ; la fenêtre Offres ne change pas (spec 050).
 

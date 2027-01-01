@@ -7,10 +7,12 @@ use std::time::Duration;
 use arcanum_core::{BasicColor, CardId, OpponentView, Skill, SkillState, TurnFact};
 use arcanum_persistance::preferences::AiSpeed;
 
+use crate::board::WALK_STEP;
+
 /// Vol d'une carte à vitesse Normale (spec #98).
 pub const AI_CARD_FLIGHT: Duration = Duration::from_millis(350);
-/// Pas de la figurine (spec 075).
-pub const AI_WALK_STEP: Duration = Duration::from_millis(150);
+/// Marche de la figurine, par case : celle du joueur (spec #523, C8).
+pub const AI_WALK_STEP: Duration = WALK_STEP;
 /// Pulsation d'une unité ou d'une compétence (C16).
 pub const AI_PULSE: Duration = Duration::from_millis(400);
 /// Écart entre deux Blessures qui volent vers la main (spec #277, C31).

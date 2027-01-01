@@ -4,8 +4,8 @@ use std::path::Path;
 
 use arcanum_cli::screen::{event, map, situation};
 use arcanum_core::{
-    BasicColor, CardId, CombatPhase, DeedCard, EnemyModifier, EnemyModifierKind, Hex, ManaColor,
-    ModifierSource, PlayerEvent, PlayerId, PlayerView, view,
+    BasicColor, CardId, CityHalf, CombatPhase, DeedCard, EnemyModifier, EnemyModifierKind, Hex,
+    ManaColor, ModifierSource, PlayerEvent, PlayerId, PlayerView, view,
 };
 use arcanum_persistance::load;
 
@@ -69,7 +69,7 @@ fn a_combat_tells_what_changes_an_enemy() {
         kind: EnemyModifierKind::DoesNotAttack,
         source: ModifierSource::Card(CardId::new(DeedCard::Wound, 0)),
     }];
-    enemy.city = Some(BasicColor::Blue);
+    enemy.city = Some(BasicColor::Blue.into());
     let lines = situation(&view);
     let foe = line(&lines, "  Prowlers");
     assert!(foe.contains("bonus of the Blue city"), "{foe}");
@@ -108,6 +108,33 @@ fn the_map_lists_ruins_and_cities() {
     let lines = map(&city);
     let text = line(&lines, &format!("  {},{} city", hex.q, hex.r));
     assert!(text.contains(&format!("level={}", state.level)), "{text}");
+}
+
+// Spec #502, Ligne de commande : une Mégapole se lit sur une ligne, ses deux cases et ses deux couleurs.
+#[test]
+fn the_map_lists_both_halves_of_a_megapolis() {
+    let mut view = prepared("cite-blanche-conquise");
+    let (home, city) = view.cities.first_key_value().unwrap();
+    let (home, mut city) = (*home, city.clone());
+    let right = Hex::new(home.q + 1, home.r);
+    city.second = Some(CityHalf {
+        hex: right,
+        color: BasicColor::Green,
+        level: city.level - 1,
+    });
+    let level = city.total_level();
+    view.cities.insert(home, city);
+    let lines = map(&view);
+    let text = line(
+        &lines,
+        &format!(
+            "  {},{} + {},{} Megapolis",
+            home.q, home.r, right.q, right.r
+        ),
+    );
+    assert!(text.contains("White + Green"), "{text}");
+    assert!(text.contains(&format!("level={level}")), "{text}");
+    assert!(text.contains("leader="), "{text}");
 }
 
 #[test]

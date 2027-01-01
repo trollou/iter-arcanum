@@ -2,6 +2,8 @@
 //! restent. Un ennemi paré n'attaque plus, les points déjà joués comptent.
 
 use std::cell::RefCell;
+use std::collections::HashMap;
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::rc::Rc;
 
 use arcanum_core::{
@@ -30,9 +32,27 @@ struct Planned {
     plans: Rc<Vec<AssaultPlan>>,
 }
 
-/// Les plans déjà calculés pendant un choix (A6) : ils ne dépendent pas de la main.
+/// Les plans déjà calculés pendant un choix (A6) : ils ne dépendent pas de la main. Rangés par empreinte :
+/// contre dix défenseurs (spec #502), un choix en garde des milliers.
 #[derive(Default)]
-pub(super) struct PlanMemo(RefCell<Vec<Planned>>);
+pub(super) struct PlanMemo(RefCell<HashMap<u64, Vec<Planned>>>);
+
+/// Ce qui distingue le plus souvent deux combats ; l'égalité complète tranche ensuite.
+fn fingerprint(foes: &[Foe], options: &[Vec<Fate>], stakes: &Stakes) -> u64 {
+    let mut hasher = DefaultHasher::new();
+    for (foe, fates) in foes.iter().zip(options) {
+        let points = (foe.armor.to_bits(), foe.attack.to_bits());
+        (
+            points,
+            foe.abilities.len(),
+            foe.resistances.len(),
+            fates.len(),
+        )
+            .hash(&mut hasher);
+    }
+    (stakes.armor.to_bits(), stakes.knockout.to_bits()).hash(&mut hasher);
+    hasher.finish()
+}
 
 impl PlanMemo {
     fn plans(
@@ -43,6 +63,7 @@ impl PlanMemo {
         stakes: &Stakes,
     ) -> Rc<Vec<AssaultPlan>> {
         let mut known = self.0.borrow_mut();
+        let known = known.entry(fingerprint(foes, options, stakes)).or_default();
         let same = |one: &&Planned| {
             one.foes == foes
                 && one.options == options
@@ -176,8 +197,8 @@ impl Standing {
         // La créature invoquée attaque à la place de l'Invocateur.
         let attacker = enemy.attacker().unwrap_or(enemy.token);
         let mut foe = Foe::new(attacker.enemy(), summoned);
-        if let Some(city) = enemy.city {
-            foe.join_city(city);
+        for color in enemy.city.iter().flat_map(|city| city.iter()) {
+            foe.join_city(color);
         }
         foe.armor = f64::from(enemy.effective_armor());
         foe.resistances = enemy.effective_resistances();

@@ -6,7 +6,8 @@ use std::collections::BTreeSet;
 
 use arcanum_core::Hex;
 
-use super::screen::{BoardInput, walking_point};
+use super::animation::walking_point;
+use super::screen::BoardInput;
 use crate::{BoardActionButton, BoardActionKind, Command};
 
 /// Durée de l'appel des boutons de site (spec #101, Q1).
@@ -21,6 +22,15 @@ pub struct SiteCall {
 }
 
 impl SiteCall {
+    /// Un appel passé à `started`, pour les tests qui veulent une horloge à effacer.
+    #[cfg(test)]
+    pub(crate) fn called_at(started: f64) -> Self {
+        Self {
+            started: Some(started),
+            ..Self::default()
+        }
+    }
+
     /// Le début de l'appel à passer au plateau pour cette image (`BoardInput::site_call`).
     pub fn update(&mut self, input: &BoardInput<'_>) -> Option<f64> {
         // C7 : rien ne change tant que la figurine glisse vers sa case.

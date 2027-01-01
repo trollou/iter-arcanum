@@ -7,6 +7,8 @@ vérification à l'œil, avec des captures jointes à la PR ou déposées dans l
 Le script est pour Linux seulement. Sur un poste avec écran (Windows, Linux, macOS), lancer `cargo run -p arcanum-ui` et regarder,
 au besoin depuis une partie préparée (`--load`, voir plus bas).
 
+Quoi regarder sur les captures : la liste « En vérifiant à l'œil » d'[`ergonomie.md`](ergonomie.md).
+
 ## En bref
 
 ```sh
@@ -98,6 +100,9 @@ coordonnée à relever (issue privée 294). Les sauvegardes faites ensuite (Ctrl
 | `cite-verte-conquise` | Comme `cite-blanche-conquise`, cité verte (royaume 5). Acheter une action avancée de l'offre (6 ; la carte au survol), puis la carte du dessus de la pioche (6, plus de retour en arrière, cachée : pas de carte au survol) (spec 062, spec #20). |
 | `cite-en-vue` | **Première reconnaissance**, Arythea, jour, début du tour. Figurine sur le village (2, −3) ; la tuile de cité (royaume 5) est la prochaine de la pioche. Main : Marche ×2, Endurance, Rage, Promesse : explorer l'emplacement (1, 1) donne 1 gloire et annonce le dernier tour ; finir ce tour puis le dernier ouvre la fenêtre de fin (spec 063). |
 | `cites-au-hasard` | **Conquête en solitaire** sans fantôme, **niveaux des cités +2 et cités au hasard** (spec #438), Arythea, jour, début du tour. Figurine sur le village (2, −3) ; la tuile royaume 6 (cité bleue imprimée) est la prochaine de la pioche, la graine fait sortir la cité rouge. Infobulle de « Cités conquises » : « 7, 10 » et le tirage. Marche, puis explorer l'emplacement (1, 1) : cité rouge niveau 7 (image, nom, défenseurs, bonus Brutal). « Nouvelle partie… » : étape Options, +2 et la case cochée sont repris. |
+| `megapole` | Bac à sable, **Mégapole de niveau 9** (spec #502), Arythea, jour, début du tour. Figurine en (4, −3) ; la tuile royaume 5 (cité verte) est la prochaine de la pioche. Main : Marche, Détermination, Rage, Célérité, Endurance ; un cristal bleu. Marche, puis explorer l'emplacement (1, 1) : deux moitiés qui se rejoignent au milieu d'une porte, trois brouillards sur chacune, pas d'orque sur la case de droite (5, −5), la même infobulle sur les deux ; Endurance au cristal bleu et Célérité, puis avancer dans le marais (4, −4) retourne les six défenseurs. « Nouvelle partie… » : étape Options, la case « Mégapole » et le niveau 9 sont repris. |
+| `megapole-assaut` | Bac à sable, **Mégapole rouge et blanche de niveau 22**, ses dix défenseurs retournés, Arythea, jour, début du tour. Figurine en (5, −6), voisine des deux moitiés (4, −5) et (5, −5). Même main que `megapole` ; un cristal bleu et un rouge. Marche, puis entrer dans l'une ou l'autre : écran de combat à dix ennemis, « Brutal (cité) » et l'armure augmentée sur chacun des ennemis à attaque physique (spec #502). |
+| `megapole-conquise` | Comme `cite-blanche-conquise`, mais une **Mégapole bleue et blanche** de niveau 9 (4 Boucliers, Seigneur), figurine dans la moitié gauche (4, −5) ; un cristal de chaque couleur. Interagir : Influence +4, les sorts de l'offre et « Ajouter une unité d'élite à l'offre (2) », toutes les unités recrutables ; ou Marche pour passer dans l'autre moitié (5, −5) ; un drapeau sur chacune ; « Limite de main : 7 » (spec #502). |
 | `fin-de-partie` | **Première reconnaissance** terminée : `cite-en-vue` jouée jusqu'au bout (Marche, exploration de (1, 1), fin du tour, Endurance, fin du dernier tour). La fenêtre de fin s'ouvre dès le chargement, avec le décompte et le bouton « Nouvelle partie… » (specs 063 et 065). |
 | `conquete-cote` | **Conquête en solitaire** (sans fantôme), Arythea, jour, début du tour. Tuiles de campagne 3 à 7 posées en (1, 1), (0, 2), (1, 2), (0, 3), (1, 3) ; prochaine tuile : royaume 2. Figurine sur la colline (5, −5), voisine de (2, 0), sur la côte, et de (2, 1), à l'intérieur. Main : Marche, Détermination, Rage, Célérité, Endurance. Marche, puis survoler les deux emplacements : « Pas de tuile royaume sur la côte… » sur (2, 0), « Cliquez pour révéler une tuile royaume » sur (2, 1) ; explorer (2, 1) (spec 064, C32). |
 | `conquete-derniere-cite` | **Conquête en solitaire**, Arythea, jour, manche 3, Lève-tôt prise, fantôme Goldyx. Cité bleue conquise en (2, 1) (3 Boucliers) ; cité rouge niveau 8 (royaume 8) en A + B (4, −5), défendue par le seul Minotaure, face visible, 3 Boucliers du joueur dessus ; figurine voisine (3, −4). Main : Marche, Détermination, Rage, Célérité, Endurance ; un cristal bleu et un rouge. Barre du haut « Cités conquises : 1/2 » ; Marche, assaut ; parer 5 (Détermination renforcée, cristal bleu) ; attaquer 5 (Rage renforcée, cristal rouge, et Célérité de côté) ; finir le combat : bandeau « Toutes les cités sont conquises… », « 2/2 » ; fin du tour sans tour du fantôme ; fin du dernier tour : fenêtre de fin, « Mission accomplie ! » et les douze lignes (spec 064, C28 à C30). |
@@ -239,10 +244,11 @@ pouvait pas gagner le combat, la fenêtre des cristaux n'a été vue que par les
 - Les actions du lieu (interagir, piller, incendier, entrer, offrande, défier, engager le combat) sont des boutons ronds posés
   au-dessus de leur case (spec 075) : les repérer sur une capture, comme les cases.
 - **Capturer une animation** (issue #50) : une capture prend environ 0,6 s, plus que l'effacement d'un ennemi vaincu (0,8 s)
-  ou un pas du glissement de la figurine (150 ms, spec 075) : à vitesse normale, on ne voit que l'arrivée. Lancer le jeu
-  ralenti, par exemple `ARCANUM_VERIF_RALENTI=10 scripts/verif-manuelle.sh demarrer` (8 s d'effacement, 1,5 s par pas), puis
+  ou une case de la marche de la figurine (550 ms, spec #523) : à vitesse normale, on ne voit que l'arrivée. Lancer le jeu
+  ralenti, par exemple `ARCANUM_VERIF_RALENTI=10 scripts/verif-manuelle.sh demarrer` (8 s d'effacement, 5,5 s par case), puis
   enchaîner les captures. Toutes les animations du plateau ralentissent (respiration du héros comprise), pas le son des pas,
   ni le défilement au clavier. Le jeu lit la variable `ARCANUM_ANIMATION_SCALE` (nombre positif, sinon 1) : on peut aussi
-  la poser hors du script. La fluidité se juge sur un poste avec écran.
+  la poser hors du script. La fluidité se juge sur un poste avec écran. La séquence d'un héros (spec #523) commence 10,1 s
+  après son arrivée ou le chargement, fois le ralenti, et se capture à vitesse normale.
 - Un réglage au clavier qui « ne marche pas » vient souvent du focus, pas du jeu : Tab avait le focus sur l'écran du fond, ou le
   clic n'en donne pas (curseurs egui). Voir « Focus clavier » ci-dessus (issue privée 364).

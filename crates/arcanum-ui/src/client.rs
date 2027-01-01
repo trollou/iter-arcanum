@@ -56,7 +56,7 @@ pub enum WindowRequest {
 pub struct QuitWindow {
     pub title: String,
     pub text: String,
-    /// « Quitter » (Entrée).
+    /// « Quitter » : au clic seulement, la perte est sans retour (issue #512).
     pub quit: Button,
     /// « Annuler » (Échap).
     pub cancel: Button,
@@ -380,6 +380,12 @@ impl ClientSession {
         self.generation
     }
 
+    /// Change à chaque partie mise à l'écran, nouvelle, reprise ou chargée par-dessus une autre, mais
+    /// pas au retour en arrière : les horloges des figurines repartent alors (spec #523, L2).
+    pub fn shown_game(&self) -> (u64, u64) {
+        (self.generation, self.game().map_or(0, GameSession::loads))
+    }
+
     /// Texte du champ de la graine, fenêtre ouverte.
     pub fn seed_text(&self) -> Option<&str> {
         self.form.as_ref().map(|form| form.seed.as_str())
@@ -446,7 +452,7 @@ impl ClientSession {
             quit: Button {
                 label: catalog.text("quit.confirm.quit"),
                 command: Command::ConfirmQuit,
-                shortcut: shortcut_label(Shortcut::Confirm, catalog),
+                shortcut: None,
             },
             cancel: Button {
                 label: catalog.text("quit.confirm.cancel"),
@@ -667,10 +673,9 @@ impl ClientSession {
     }
 
     pub fn shortcut(&mut self, shortcut: Shortcut) {
-        // Ctrl+Q et F11 agissent partout, lancement compris (Q5) ; Entrée et Échap répondent à
-        // la confirmation de Quitter, qui retient les autres touches (L4).
+        // Ctrl+Q et F11 agissent partout, lancement compris (Q5) ; la confirmation de Quitter
+        // retient les touches (L4) et seul Échap y répond : Entrée ne doit rien perdre.
         let window = match (self.quit_confirm, shortcut) {
-            (true, Shortcut::Confirm) => Some(Command::ConfirmQuit),
             (true, Shortcut::Cancel) => Some(Command::CancelQuit),
             (true, _) => return,
             (false, Shortcut::Quit) => Some(Command::Quit),
@@ -766,6 +771,8 @@ impl ClientSession {
             Command::ToggleInteractions => form.interactions = !form.interactions,
             Command::SetCityLevelChange(change) => form.city_level_change = change,
             Command::ToggleRandomCities => form.random_cities = !form.random_cities,
+            Command::ToggleMegapolis => form.megapolis = !form.megapolis,
+            Command::SetMegapolisLevel(level) => form.megapolis_level = Some(level),
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,

@@ -8,9 +8,10 @@
 use arcanum_core::{
     Action, ActionError, BasicAction, BasicColor, CardId, CardPlay, CombatPhase, CommonCard,
     CommonDeck, DeedCard, Effect, Enemy, EnemyColor, EnemyToken, Event, EventLog, GameConfig,
-    GameContent, GameRunner, GameState, Hero, Hex, ManaColor, ManaPayment, Offer, Player, PlayerId,
-    PlayerView, RngPositions, RuinToken, Scenario, SidewaysEffect, StepOutcome, Tactic, TacticRule,
-    TileId, TilePosition, TimeOfDay, UnitCard, UnitRank, apply, decide, legal_actions,
+    GameContent, GameRngs, GameRunner, GameState, Hero, Hex, ManaColor, ManaPayment, Offer, Player,
+    PlayerId, PlayerView, RngPositions, RuinToken, Scenario, SidewaysEffect, StepOutcome, Tactic,
+    TacticRule, TileId, TilePosition, TimeOfDay, UnitCard, UnitRank, apply, decide, legal_actions,
+    pending_decision,
 };
 
 pub const SOLO: PlayerId = PlayerId::SOLO;
@@ -1455,6 +1456,9 @@ pub const CITY_POSITION: TilePosition = TilePosition::from_lattice(1, 1);
 /// La cité, au centre de la tuile royaume posée en A + B.
 pub const CITY: Hex = Hex::new(4, -5);
 
+/// La moitié droite d'une Mégapole, à l'est de la cité (spec #502).
+pub const RIGHT_HALF: Hex = Hex::new(5, -5);
+
 /// Le côté S-O de la tuile de cité, voisin de la cité et du village (collines sur la royaume 6).
 pub const NEAR_CITY: Hex = Hex::new(3, -4);
 
@@ -1481,6 +1485,18 @@ pub struct City {
     pub placed: Vec<(EnemyToken, Hex)>,
     /// Niveau de la cité, que dit son infobulle (spec #28 : 10 pour la cité à cinq défenseurs).
     pub level: u8,
+    /// La moitié droite, d'une Mégapole (spec #502).
+    pub right: Option<RightHalf>,
+    /// Une tuile de plus, posée en 2A, à l'est de la tuile de cité.
+    pub east: Option<TileId>,
+}
+
+/// La moitié droite d'une Mégapole, sur `RIGHT_HALF` (spec #502).
+#[derive(Clone, Debug)]
+pub struct RightHalf {
+    pub color: BasicColor,
+    pub level: u8,
+    pub defenders: Vec<EnemyToken>,
 }
 
 impl Default for City {
@@ -1501,6 +1517,8 @@ impl Default for City {
             face_up: false,
             placed: Vec::new(),
             level: 5,
+            right: None,
+            east: None,
         }
     }
 }
@@ -1508,13 +1526,18 @@ impl Default for City {
 impl City {
     pub fn events(&self) -> Vec<Event> {
         let mut placed = self.placed.clone();
-        placed.extend(self.defenders.iter().map(|&token| (token, CITY)));
+        let mut defenders: Vec<(EnemyToken, Hex)> =
+            self.defenders.iter().map(|&token| (token, CITY)).collect();
+        if let Some(right) = &self.right {
+            defenders.extend(right.defenders.iter().map(|&token| (token, RIGHT_HALF)));
+        }
+        placed.extend(&defenders);
         let mut events: Vec<Event> = Sandbox {
             scenario: self.scenario,
             figure: Some(self.figure),
             hand: self.hand.clone(),
             placed,
-            next: vec![self.tile],
+            next: self.east.into_iter().chain([self.tile]).collect(),
             time: self.time,
             ..Sandbox::default()
         }
@@ -1522,9 +1545,13 @@ impl City {
         .into_iter()
         .filter(|event| {
             !matches!(event, Event::EnemyTokenPlaced { token, hex }
-                if *hex == CITY && self.defenders.contains(token))
+                if defenders.contains(&(*token, *hex)))
         })
         .collect();
+        events.extend(self.east.map(|tile| Event::TileRevealed {
+            tile,
+            position: KEEP_POSITION,
+        }));
         events.push(Event::TileRevealed {
             tile: self.tile,
             position: CITY_POSITION,
@@ -1534,16 +1561,22 @@ impl City {
             color: city_color(self.tile),
             level: self.level,
         });
+        events.extend(self.right.as_ref().map(|right| Event::MegapolisPlaced {
+            city: CITY,
+            hex: RIGHT_HALF,
+            color: right.color,
+            level: right.level,
+        }));
         events.extend(
-            self.defenders
+            defenders
                 .iter()
-                .map(|&token| Event::DefenderPlaced { token, hex: CITY }),
+                .map(|&(token, hex)| Event::DefenderPlaced { token, hex }),
         );
         if self.face_up {
             events.extend(
-                self.defenders
+                defenders
                     .iter()
-                    .map(|&token| Event::EnemyTokenRevealed { hex: CITY, token }),
+                    .map(|&(token, hex)| Event::EnemyTokenRevealed { hex, token }),
             );
         }
         events
@@ -1671,4 +1704,172 @@ pub fn deck_with(state: &GameState, player: PlayerId, advanced: usize, wounds: u
     );
     order.extend((1..=wounds).map(|copy| CardId::new(DeedCard::Wound, copy)));
     Event::DeckShuffled { player, order }
+}
+
+// --- Exploration (specs #438 et #502) ---
+
+/// Le bac à sable de l'arène dans `scenario`, `tiles` sur le dessus de la pioche.
+pub fn arena_in(scenario: Scenario, tiles: &[TileId]) -> GameState {
+    Sandbox {
+        scenario,
+        figure: Some(VILLAGE),
+        hand: vec![card(BasicAction::March, 1), card(BasicAction::March, 2)],
+        next: tiles.to_vec(),
+        ..Sandbox::default()
+    }
+    .state()
+}
+
+/// `count` tuiles de campagne posées autour des autres : de quoi poser ensuite des tuiles royaume, qui
+/// touchent deux tuiles et évitent la côte (MKUE p. 7, 5.e ; p. 14).
+pub fn more_countryside(mut state: GameState, count: usize) -> GameState {
+    let shape = state.scenario().expect("scénario").shape();
+    for _ in 0..count {
+        let placed: Vec<TileId> = state.map().tiles().map(|(_, tile)| tile).collect();
+        let tile = (1..=11)
+            .map(TileId::Countryside)
+            .find(|tile| !placed.contains(tile))
+            .expect("une tuile de campagne libre");
+        let position = state
+            .map()
+            .free_neighbor_positions()
+            .into_iter()
+            .find(|&position| shape.allows(position))
+            .expect("un emplacement libre");
+        state = apply(state, &Event::TileRevealed { tile, position });
+    }
+    state
+}
+
+/// La figurine posée sur une case d'où elle peut explorer, avec le mouvement qu'il faut, puis la
+/// tuile du dessus révélée.
+pub fn explore_somewhere(state: &GameState, rngs: &mut GameRngs) -> Vec<Event> {
+    let player = pending_decision(state).expect("une décision").player;
+    let hexes: Vec<Hex> = state
+        .map()
+        .tiles()
+        .flat_map(|(position, _)| position.hexes())
+        .collect();
+    for to in hexes {
+        let posed = [
+            Event::HeroMoved {
+                player,
+                from: state.figure(player).expect("figurine"),
+                to,
+                cost: 0,
+            },
+            Event::CardPlayed {
+                player,
+                card: state.hand(player)[0],
+                play: CardPlay::Sideways(SidewaysEffect::Move),
+                effect: Effect::Move(2),
+            },
+        ];
+        let ready = posed.iter().fold(state.clone(), apply);
+        let explore = legal_actions(&ready, player)
+            .into_iter()
+            .find(|action| matches!(action, Action::Explore { .. }));
+        if let Some(explore) = explore {
+            let mut events = posed.to_vec();
+            events.extend(decide(&ready, player, &explore, rngs).expect("exploration légale"));
+            return events;
+        }
+    }
+    panic!(
+        "aucune case d'où explorer : {:?}",
+        state.map().tiles().collect::<Vec<_>>()
+    );
+}
+
+// --- Mégapole (spec #502) ---
+
+/// La case de la tuile à l'est, voisine de la seule moitié droite (clairière ou plaine).
+pub const NEAR_RIGHT: Hex = Hex::new(6, -5);
+
+/// Voisine des deux moitiés (plaine ou colline N-E de la tuile de cité).
+pub const NEAR_BOTH: Hex = Hex::new(5, -6);
+
+/// Plaine O de la tuile posée en 2A, voisine de la seule moitié droite.
+pub const BELOW_RIGHT: Hex = Hex::new(5, -4);
+
+/// Le village S-O de la tuile posée en 2A, à un pas de `BELOW_RIGHT`.
+pub const EAST_VILLAGE: Hex = Hex::new(5, -3);
+
+pub fn sandbox_megapolis(level: u8) -> Scenario {
+    Scenario::sandbox()
+        .with_megapolis(level)
+        .expect("Mégapole permise au bac à sable")
+}
+
+/// Les défenseurs de la moitié droite verte, de niveau 4.
+pub fn green_defenders() -> Vec<EnemyToken> {
+    vec![
+        guardsmen(),
+        token(Enemy::Minotaur, 1),
+        token(Enemy::Gunners, 1),
+    ]
+}
+
+/// Une Mégapole bleue et verte (5 + 4), défenseurs visibles, la figurine voisine des deux moitiés.
+pub fn standing_megapolis(figure: Hex) -> City {
+    City {
+        scenario: sandbox_megapolis(9),
+        figure,
+        face_up: true,
+        right: Some(RightHalf {
+            color: BasicColor::Green,
+            level: 4,
+            defenders: green_defenders(),
+        }),
+        east: Some(TileId::Countryside(3)),
+        ..City::default()
+    }
+}
+
+/// Une Mégapole conquise par le joueur seul, sans défenseur ni Bouclier, la figurine sur `figure`.
+pub fn conquered_megapolis(
+    tile: TileId,
+    right: BasicColor,
+    figure: Hex,
+    hand: Vec<CardId>,
+) -> Vec<Event> {
+    let mut events = City {
+        scenario: sandbox_megapolis(9),
+        tile,
+        figure,
+        hand,
+        defenders: Vec::new(),
+        right: Some(RightHalf {
+            color: right,
+            level: 4,
+            defenders: Vec::new(),
+        }),
+        east: Some(TileId::Countryside(3)),
+        ..City::default()
+    }
+    .events();
+    events.push(Event::CityConquered {
+        hex: CITY,
+        leader: SOLO,
+    });
+    events
+}
+
+pub fn city_shield(enemy: EnemyToken) -> Event {
+    Event::CityShieldPlaced {
+        player: SOLO,
+        hex: CITY,
+        enemy,
+    }
+}
+
+/// Comme `conquered_megapolis`, avec ces Boucliers du joueur, et `extra` posés après.
+pub fn led_megapolis(tile: TileId, right: BasicColor, figure: Hex, extra: Vec<Event>) -> GameState {
+    let hand = City::default().hand;
+    let mut events = conquered_megapolis(tile, right, figure, hand);
+    let conquest = events.pop().expect("la conquête");
+    events.extend([gargoyle(), minotaur(), guardsmen(), monks()].map(city_shield));
+    events.push(conquest);
+    events.extend(extra);
+    state_of(&events)
 }

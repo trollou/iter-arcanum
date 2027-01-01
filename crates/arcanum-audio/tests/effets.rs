@@ -273,7 +273,9 @@ fn table() -> Vec<(PlayerEvent, Option<Cue>)> {
 fn events_map_to_cues() {
     // C12
     for (event, expected) in table() {
-        let heard = cue_names(EXPLORATION, std::slice::from_ref(&event));
+        let mut heard = cue_names(EXPLORATION, std::slice::from_ref(&event));
+        // Un pas s'entend deux fois par case (spec #523, C13).
+        heard.dedup();
         assert_eq!(heard, expected.into_iter().collect::<Vec<_>>(), "{event:?}");
     }
 }
@@ -287,15 +289,19 @@ fn same_cue_once_per_frame() {
 
 #[test]
 fn footsteps_follow_the_walk() {
-    // C14 : un pas par case, espacés comme l'animation du trajet (spec 075).
-    let mut director = director();
+    // Spec #523, C13 : deux bruits par case, un à chaque pied posé par la figurine.
+    let mut director = AudioDirector::new(Duration::from_millis(550));
+    director.update(EXPLORATION, &[]);
     let events = [moved(SOLO), moved(SOLO), moved(SOLO)];
     assert_eq!(
         cues(&director.update(EXPLORATION, &events)),
         vec![
             (Cue::Footstep, 0, Duration::ZERO),
-            (Cue::Footstep, 1, Duration::from_millis(150)),
-            (Cue::Footstep, 2, Duration::from_millis(300)),
+            (Cue::Footstep, 1, Duration::from_millis(275)),
+            (Cue::Footstep, 2, Duration::from_millis(550)),
+            (Cue::Footstep, 3, Duration::from_millis(825)),
+            (Cue::Footstep, 4, Duration::from_millis(1100)),
+            (Cue::Footstep, 5, Duration::from_millis(1375)),
         ]
     );
 }
@@ -319,7 +325,13 @@ fn at_most_four_cues_per_frame() {
     ];
     assert_eq!(
         cue_names(EXPLORATION, &events),
-        vec![Cue::Rooster, Cue::Footstep, Cue::Miss, Cue::Wound]
+        vec![
+            Cue::Rooster,
+            Cue::Footstep,
+            Cue::Footstep,
+            Cue::Miss,
+            Cue::Wound
+        ]
     );
 }
 

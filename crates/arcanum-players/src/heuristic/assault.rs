@@ -15,6 +15,9 @@ use super::fight::{
 /// Défenseurs d'une cité jusqu'auxquels tous les plans d'assaut sont comparés.
 pub(super) const MAX_FULL_ASSAULT: usize = 4;
 
+/// Plans comparés au plus : ceux de cinq défenseurs, à quatre sorts chacun.
+const MAX_PLANS: usize = 1024;
+
 /// Au-dessus des tolérances (`EPSILON`) cumulées d'un plan : le tri rapide n'en écarte aucun que la main
 /// peut mener.
 const MARGIN: f64 = 1e-6;
@@ -299,6 +302,23 @@ pub(super) fn assault_plans(foes: &[Foe], stakes: &Stakes) -> Vec<AssaultPlan> {
     plans
 }
 
+/// Ces `options`, où les ennemis les plus durs à vaincre sont laissés, un à un, tant qu'elles donnent plus
+/// de `MAX_PLANS` plans : une Mégapole a jusqu'à dix défenseurs (spec #502).
+fn bounded(foes: &[Foe], options: &[Vec<Fate>]) -> Vec<Vec<Fate>> {
+    let mut options = options.to_vec();
+    let mut hardest: Vec<usize> = (0..foes.len()).collect();
+    hardest.sort_by(|&a, &b| foes[b].armor.total_cmp(&foes[a].armor));
+    for index in hardest {
+        if options.iter().map(Vec::len).product::<usize>() <= MAX_PLANS {
+            break;
+        }
+        if options[index].contains(&Fate::Left) {
+            options[index] = vec![Fate::Left];
+        }
+    }
+    options
+}
+
 /// Les plans de valeur supérieure à `floor` qui donnent à chaque ennemi un sort de ses `options`, de
 /// la meilleure valeur à la pire.
 pub(super) fn ranked_plans(
@@ -310,10 +330,11 @@ pub(super) fn ranked_plans(
 ) -> Vec<AssaultPlan> {
     let harms: Vec<Harm> = foes.iter().map(|foe| Harm::of(foe, stakes.armor)).collect();
     let mut chosen = vec![Fate::Left; foes.len()];
+    let options = bounded(foes, options);
     let count: usize = options.iter().map(Vec::len).product();
     let mut plans: Vec<AssaultPlan> = (0..count)
         .filter_map(|mut code| {
-            for (fate, options) in chosen.iter_mut().zip(options) {
+            for (fate, options) in chosen.iter_mut().zip(&options) {
                 *fate = options[code % options.len()];
                 code /= options.len();
             }
@@ -378,5 +399,50 @@ mod tests {
             }
         }
         assert!(feasible > 100 && rejected > 100, "{feasible} {rejected}");
+    }
+
+    // Spec #502, C39 — MKUE p. 18 : une Mégapole a jusqu'à dix défenseurs. Jusqu'à cinq, un plan par sort
+    // de chacun ; au-delà, pas plus que pour cinq, et vaincre un seul défenseur reste proposé.
+    #[test]
+    fn large_garrison_keeps_the_plans_bounded() {
+        let stakes = Stakes {
+            reward: 10.0,
+            wound: 1.0,
+            armor: 2.0,
+            knockout: f64::INFINITY,
+        };
+        let garrison = |count: u8| -> Vec<Foe> {
+            (0..count)
+                .map(|rank| Foe {
+                    armor: 3.0 + f64::from(rank),
+                    attack: 1.0,
+                    element: Element::Physical,
+                    abilities: Vec::new(),
+                    resistances: Vec::new(),
+                    fame: 2.0,
+                })
+                .collect()
+        };
+        let plans = |foes: &[Foe]| {
+            let options = vec![Fate::BRIEF.to_vec(); foes.len()];
+            let none = f64::NEG_INFINITY;
+            ranked_plans(foes, &options, Spoils::default(), &stakes, none)
+        };
+        for count in 1..=5 {
+            assert_eq!(plans(&garrison(count)).len(), 4_usize.pow(count.into()));
+        }
+        // La main vainc l'un des plus faibles (armure 3 et 4), pas deux.
+        let hand = [Source {
+            attack: 4.0,
+            ..Source::default()
+        }];
+        for count in 6..=10 {
+            let foes = garrison(count);
+            let plans = plans(&foes);
+            assert!(plans.len() <= 1024, "{count} défenseurs : {}", plans.len());
+            let best = plans.iter().find(|plan| plan.is_carried_by(&hand, &foes));
+            let best = best.expect("tout laisser est toujours possible");
+            assert!(best.melee > 0.0, "{count} défenseurs : {best:?}");
+        }
     }
 }

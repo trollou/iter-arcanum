@@ -241,6 +241,49 @@ fn announce_banner_when_it_is_mandatory() {
     assert_eq!(button.command, Some(Command::Play(announce_index(&state))));
 }
 
+// Issue #507 — MKUE p. 6, 3.a et 3.b : « Finir la manche… » est doré quand l'annonce est la seule
+// suite, pas quand on peut aussi jouer ou finir le tour.
+#[test]
+fn announce_is_golden_only_when_mandatory() {
+    let catalog = french();
+    let golden = |state: &GameState, legal: &[Action]| -> Vec<String> {
+        let phase = ScreenPhase::Playing {
+            legal_actions: legal,
+        };
+        game_screen(&view(state, SOLO), phase, &ScreenMode::Normal, &catalog)
+            .bottom_buttons
+            .into_iter()
+            .filter(|button| button.primary)
+            .map(|button| button.label)
+            .collect()
+    };
+    let mandatory = exhausted_with(0);
+    let legal = legal_actions(&mandatory, SOLO);
+    assert_eq!(golden(&mandatory, &legal), ["Finir la manche…"]);
+    let optional = exhausted_with(2);
+    assert!(golden(&optional, &legal_actions(&optional, SOLO)).is_empty());
+    // Main vide mais une carte déjà jouée ailleurs (issue #504) : finir le tour reste permis.
+    let both = [
+        Action::EndTurn {
+            discard: Vec::new(),
+            reclaim: None,
+            glade: None,
+            steady_tempo: false,
+        },
+        Action::AnnounceEndOfRound,
+    ];
+    assert!(golden(&mandatory, &both).is_empty());
+    // Sur la case d'un autre joueur, l'attaquer remplace la fin du tour : l'annonce est facultative,
+    // même main vide, et seul « Attaquer … » est doré (spec #252, C39).
+    let rival = [
+        Action::AttackPlayer { defender: SOLO },
+        Action::AnnounceEndOfRound,
+    ];
+    for state in [&mandatory, &optional] {
+        assert_eq!(golden(state, &rival), ["Attaquer Joueur 1"]);
+    }
+}
+
 // Spec 023 C23
 #[test]
 fn announcing_with_cards_asks_confirmation() {

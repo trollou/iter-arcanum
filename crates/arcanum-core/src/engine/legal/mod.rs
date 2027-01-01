@@ -133,21 +133,17 @@ fn implicit_opening(combat: &Combat, player: PlayerId) -> Option<Event> {
     if combat.in_progress.is_some() || combat.duel.is_some() || combat.ended {
         return None;
     }
-    let declarations = target_actions(combat);
-    let only = |attack: bool| {
-        let mut found = declarations.iter().filter(|action| match action {
-            Action::DeclareAttack { .. } => attack,
-            Action::DeclareBlock { .. } => !attack,
-            _ => false,
-        });
-        match (found.next(), found.next()) {
-            (Some(action), None) => Some(action.clone()),
-            _ => None,
-        }
-    };
-    match only(true).or_else(|| only(false))? {
-        Action::DeclareAttack { targets } => Some(Event::AttackDeclared { player, targets }),
-        Action::DeclareBlock { target } => Some(Event::BlockDeclared { player, target }),
+    // Une cible : une seule déclaration ; deux, trois. Les compter évite d'énumérer les 1 023 groupes de dix
+    // défenseurs à chaque coup simulé (spec #502).
+    match (
+        attack_targets(combat).as_slice(),
+        block_targets(combat).as_slice(),
+    ) {
+        (&[target], _) => Some(Event::AttackDeclared {
+            player,
+            targets: vec![target],
+        }),
+        (_, &[target]) => Some(Event::BlockDeclared { player, target }),
         _ => None,
     }
 }

@@ -4,8 +4,9 @@
 use std::collections::HashSet;
 
 use arcanum_core::{
-    BasicColor, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature, Hex,
-    Offer, Placement, PlayerView, Site, TilePosition, Unit, placement, provoked, recruit_place,
+    CityColors, CityState, Combat, CombatPhase, CommonCard, Enemy, EnemyColor, EnemyToken, Feature,
+    Hex, Offer, Placement, PlayerView, Site, TilePosition, Unit, placement, provoked,
+    recruit_place,
 };
 
 use super::estimate::round_influence;
@@ -201,25 +202,36 @@ fn threshold_fight(view: &PlayerView, params: &AiParams) -> Option<(Fight, Vec<H
             .copied()
             .unwrap_or(0.0),
     };
+    let city = hexes.iter().find_map(|&hex| view.city_of(hex));
+    let rules = match city {
+        Some((_, city)) => FightRules::in_city(city.colors(), view.time_of_day),
+        None => FightRules::at(site, view.time_of_day),
+    };
     let fight = Fight {
         known,
         hidden: Vec::new(),
-        rules: FightRules::at(site, view.time_of_day),
+        rules,
         reward,
     };
     Some((fight, hexes))
 }
 
-/// Les ennemis de cette case que le héros combat : dans un assaut coopératif, sa part (MKUE p. 13, 6).
+/// Les ennemis de cette case que le héros combat : dans un assaut coopératif, ceux de sa part (MKUE
+/// p. 13, 6), tirée des deux moitiés d'une Mégapole.
 fn to_fight(view: &PlayerView, hex: Hex) -> Vec<Enemy> {
+    let here = view.enemy_tokens.get(&hex);
     let assault = view.cooperative_assault.as_ref();
-    match assault.filter(|assault| assault.city == hex) {
-        Some(assault) => assault
-            .enemies_of(view.player)
-            .iter()
-            .map(|token| token.enemy())
-            .collect(),
-        None => enemies(view.enemy_tokens.get(&hex)),
+    let attacked = |city: Hex| view.city_of(hex).is_some_and(|(home, _)| home == city);
+    match assault.filter(|assault| attacked(assault.city)) {
+        Some(assault) => {
+            let share = assault.enemies_of(view.player);
+            here.into_iter()
+                .flatten()
+                .filter(|token| share.contains(token))
+                .map(|token| token.enemy())
+                .collect()
+        }
+        None => enemies(here),
     }
 }
 
@@ -376,23 +388,25 @@ fn cities(
     let standing = view
         .cities
         .iter()
-        .filter(|(hex, city)| city.leader.is_none() && !without.contains(hex));
+        .filter(|(_, city)| city.leader.is_none())
+        .map(|(&home, city)| (home, city, city.hexes(home).collect::<Vec<Hex>>()))
+        .filter(|(_, _, halves)| !halves.iter().any(|half| without.contains(half)));
     standing
-        .filter_map(|(&hex, city)| {
-            let cost = cheapest(travel, |to| to.is_adjacent(hex))?;
+        .filter_map(|(home, city, halves)| {
+            let cost = cheapest(travel, |to| halves.iter().any(|&half| to.is_adjacent(half)))?;
             // Trop loin pour valoir quelque chose : son issue n'est pas estimée (A6).
             let near = nearness(cost, reach);
             if near <= 0.0 {
                 return None;
             }
-            let garrison = Garrison::of(view, hex, city.color);
+            let garrison = Garrison::of(view, home, city);
             let outcome = |share| {
                 let fights = garrison.shares(view, params, share);
                 let fights: Vec<&Fight> = fights.iter().collect();
                 mean(&memo.outlooks.typical(view, &fights, params))
             };
             let alone = outcome(garrison.count());
-            let best = match rally(view, params, hex) {
+            let best = match rally(view, params, &halves) {
                 Some(rally) if garrison.count() >= 2 => {
                     let part = garrison.count().div_ceil(1 + view.opponents.len());
                     alone.max(rally * outcome(part))
@@ -406,7 +420,7 @@ fn cities(
 
 /// L'attirance vers un équipier proche de cette cité (`goals.rally`) ; `None` si l'assaut coopératif
 /// n'est pas permis (MKUE p. 13, *Cooperative City Assault* 1).
-fn rally(view: &PlayerView, params: &AiParams, city: Hex) -> Option<f64> {
+fn rally(view: &PlayerView, params: &AiParams, city: &[Hex]) -> Option<f64> {
     if !view
         .scenario
         .is_some_and(|scenario| scenario.cooperative_assault_allowed())
@@ -417,7 +431,8 @@ fn rally(view: &PlayerView, params: &AiParams, city: Hex) -> Option<f64> {
     let nearest = view
         .opponents
         .iter()
-        .filter_map(|mate| Some(distance(mate.figure?, city)))
+        .filter_map(|mate| mate.figure)
+        .flat_map(|mate| city.iter().map(move |&half| distance(mate, half)))
         .min()?;
     let beyond = f64::from((nearest - 1).max(0));
     Some((rally.beside - rally.per_hex * beyond).max(rally.far))
@@ -427,16 +442,17 @@ fn rally(view: &PlayerView, params: &AiParams, city: Hex) -> Option<f64> {
 const CITY_COST: u32 = 2;
 
 /// L'issue moyenne, avec la main réelle une fois payée l'entrée, d'une part de `share` défenseurs de
-/// cette cité ; `None` si la main ne permet pas d'entrer.
+/// la cité rangée à `home` ; `None` si la main ne permet pas d'entrer.
 pub(super) fn share_outcome(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
-    (hex, color): (Hex, BasicColor),
+    home: Hex,
     share: usize,
 ) -> Option<f64> {
-    let fights = Garrison::of(view, hex, color).shares(view, params, share);
-    entry_outcome(view, params, memo, hex, fights)
+    let city = view.cities.get(&home)?;
+    let fights = Garrison::of(view, home, city).shares(view, params, share);
+    entry_outcome(view, params, memo, (home, city), &fights)
 }
 
 /// Spec #402 : l'issue de sa part de l'assaut coopératif en cours, avec la main réelle une fois payée
@@ -444,42 +460,57 @@ pub(super) fn share_outcome(
 /// part, ou si la main ne permet pas d'entrer.
 pub fn own_share_outcome(view: &PlayerView, params: &AiParams) -> Option<f64> {
     let assault = view.cooperative_assault.as_ref()?;
-    let (city, player) = (assault.city, view.player);
-    let color = view.cities.get(&city)?.color;
+    let (home, player) = (assault.city, view.player);
+    let city = view.cities.get(&home)?;
     let own = assault.shares.iter().find(|share| share.player == player)?;
     let memo = ChoiceMemo::default();
     if own.enemies.is_empty() {
         let count = usize::from(own.count);
-        return share_outcome(view, params, &memo, (city, color), count);
+        return share_outcome(view, params, &memo, home, count);
     }
     let known: Vec<Enemy> = own.enemies.iter().map(|token| token.enemy()).collect();
     let part = known.len() as f64 / garrison(view, known.len()) as f64;
     let fight = Fight {
         known,
         hidden: Vec::new(),
-        rules: FightRules::at(Some(Site::City(color)), view.time_of_day),
+        rules: FightRules::in_city(city.colors(), view.time_of_day),
         reward: params.goals.city_reward * part,
     };
-    entry_outcome(view, params, &memo, city, vec![fight])
+    entry_outcome(view, params, &memo, (home, city), &[fight])
 }
 
 /// L'issue moyenne de ces combats dans `city`, avec ceux que l'entrée provoque, une fois celle-ci payée
-/// de la meilleure façon ; `None` si la main ne permet pas d'entrer.
+/// de la meilleure façon ; `None` si la main ne permet pas d'entrer. Voisin des deux moitiés d'une
+/// Mégapole, le héros entre par la meilleure.
 fn entry_outcome(
     view: &PlayerView,
     params: &AiParams,
     memo: &ChoiceMemo,
-    city: Hex,
-    mut fights: Vec<Fight>,
+    (home, city): (Hex, &CityState),
+    fights: &[Fight],
 ) -> Option<f64> {
-    let provoked = provoked_by_entry(view, city);
-    for fight in &mut fights {
-        fight.known.extend(&provoked);
+    let near = |half: &Hex| view.figure.is_some_and(|figure| figure.is_adjacent(*half));
+    let mut entries: Vec<Hex> = city.hexes(home).filter(near).collect();
+    // De plus loin (Attaque souterraine, Distorsion spatiale), rien ne dépend de la case.
+    if entries.is_empty() {
+        entries.push(home);
     }
+    let sides: Vec<Vec<Fight>> = entries
+        .into_iter()
+        .map(|half| {
+            let provoked = provoked_by_entry(view, half);
+            let mut fights = fights.to_vec();
+            for fight in &mut fights {
+                fight.known.extend(&provoked);
+            }
+            fights
+        })
+        .collect();
     let missing = CITY_COST.saturating_sub(view.move_points);
     Resources::after_moving(view, missing)
         .iter()
-        .map(|resources| {
+        .flat_map(|resources| sides.iter().map(move |fights| (resources, fights)))
+        .map(|(resources, fights)| {
             let outcomes = fights
                 .iter()
                 .map(|fight| memo.outlooks.value(view, fight, params, resources));
@@ -488,7 +519,7 @@ fn entry_outcome(
         .reduce(f64::max)
 }
 
-/// Les ennemis errants que provoque l'entrée dans cette cité (MKUE p. 13, 6.c), sauf ceux qu'un participant
+/// Les ennemis errants que provoque l'entrée sur cette case d'une cité (MKUE p. 13, 6.c), sauf ceux qu'un participant
 /// précédent a déjà engagés (Compendium, *Cities* S12) ; aucun avec Distorsion spatiale.
 fn provoked_by_entry(view: &PlayerView, city: Hex) -> Vec<Enemy> {
     let Some(figure) = view.figure.filter(|_| !view.move_rules.space_bending) else {
@@ -509,20 +540,28 @@ fn mean(values: &[f64]) -> f64 {
     values.iter().sum::<f64>() / values.len().max(1) as f64
 }
 
-/// Les défenseurs d'une cité, visibles puis cachés.
+/// Les défenseurs d'une cité, des deux moitiés d'une Mégapole, visibles puis cachés.
 struct Garrison {
-    color: BasicColor,
+    colors: CityColors,
     known: Vec<Enemy>,
     hidden: Vec<EnemyColor>,
 }
 
 impl Garrison {
-    fn of(view: &PlayerView, hex: Hex, color: BasicColor) -> Garrison {
-        let hidden = view.face_down_defenders.get(&hex);
+    fn of(view: &PlayerView, home: Hex, city: &CityState) -> Garrison {
+        let hidden = |hex| view.face_down_defenders.get(&hex);
         Garrison {
-            color,
-            known: enemies(view.enemy_tokens.get(&hex)),
-            hidden: hidden.cloned().unwrap_or_default(),
+            colors: city.colors(),
+            known: city
+                .hexes(home)
+                .flat_map(|hex| enemies(view.enemy_tokens.get(&hex)))
+                .collect(),
+            hidden: city
+                .hexes(home)
+                .filter_map(hidden)
+                .flatten()
+                .copied()
+                .collect(),
         }
     }
 
@@ -550,7 +589,7 @@ impl Garrison {
                         .filter(|&(index, _)| taken(self.known.len() + index))
                         .map(|(_, &color)| color)
                         .collect(),
-                    rules: FightRules::at(Some(Site::City(self.color)), view.time_of_day),
+                    rules: FightRules::in_city(self.colors, view.time_of_day),
                     reward,
                 }
             })
@@ -579,7 +618,8 @@ pub(super) fn exploration_cost(view: &PlayerView, travel: &[(Hex, u32)]) -> Opti
     })
 }
 
-/// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure.
+/// Recruter (MKUE p. 8, 4.a) : un but par site où se recrute une unité de l'offre, la meilleure ; un seul
+/// pour une Mégapole, à sa moitié la plus proche.
 /// Valeur : niveau × `units` × part des manches restantes, moins celle de l'unité renvoyée faute
 /// de jeton de commandement libre (MKUE p. 5, 4.a) ; faisabilité : Influence estimée / coût.
 fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> Vec<f64> {
@@ -644,7 +684,12 @@ fn recruitment(view: &PlayerView, params: &AiParams, travel: &[(Hex, u32)]) -> V
                     gain.max(0.0) * feasibility
                 })
                 .fold(0.0, f64::max);
-            let cost = cheapest(travel, |to| to == hex)?;
+            let halves = match view.city_of(hex) {
+                Some((home, _)) if home != hex => return None,
+                Some((home, city)) => city.hexes(home).collect(),
+                None => vec![hex],
+            };
+            let cost = cheapest(travel, |to| halves.contains(&to))?;
             Some(best * nearness(cost, params.goals.reach))
         })
         .collect()
@@ -658,4 +703,43 @@ fn owner_inside(view: &PlayerView, hex: Hex) -> bool {
             .iter()
             .any(|other| other.player == owner && other.figure == Some(hex))
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{
+        AiLevel, BasicColor, CityHalf, GameConfig, Hero, PlayerId, Scenario, apply, new_game, view,
+    };
+
+    // Spec #502, C37 — MKUE p. 18 : il ne reste de défenseur qu'à droite, la seule case à combattre. Son
+    // issue remplace le but de la Mégapole, comme celui d'une cité.
+    #[test]
+    fn fight_in_the_right_half_replaces_the_goal_of_the_megapolis() {
+        let config = GameConfig::solo(3, Scenario::sandbox(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(Default::default(), apply);
+        let mut view = view(&state, PlayerId::SOLO);
+        let (left, right) = (Hex::new(0, 1), Hex::new(0, -1));
+        let mut city = CityState::new(BasicColor::Green, 1);
+        city.second = Some(CityHalf {
+            hex: right,
+            color: BasicColor::White,
+            level: 1,
+        });
+        view.cities.insert(left, city);
+        view.enemy_tokens
+            .insert(right, vec![EnemyToken::new(Enemy::Prowlers, 1)]);
+        view.hand_limit = 10;
+        let mut params = AiParams::embedded(AiLevel::Normal).expect("paramètres de Normal");
+        params.goals.exploration = 0.0;
+        params.goals.combat = 0.0;
+        params.goals.recruitment = 0.0;
+        let memo = ChoiceMemo::default();
+        let goal = |without: &[Hex]| goals(&view, &params, &memo, without, 1.0);
+        assert!(goal(&[]) > 0.0);
+        assert_eq!(goal(&[right]), 0.0);
+        assert_eq!(goal(&[left]), 0.0);
+    }
 }

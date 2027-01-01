@@ -33,14 +33,17 @@ use crate::{
 };
 use ai::{AiGate, SeatHandle};
 use hand_over::hand_over_screen;
+use persistence::resume;
 
 mod ai;
 mod consultation;
 mod duel_result;
 mod hand_over;
+mod persistence;
 mod recruit;
 mod screen;
 mod shortcuts;
+mod walk;
 
 use consultation::Moment;
 
@@ -189,6 +192,8 @@ pub struct GameSession {
     /// Change quand le journal est réécrit (retour en arrière, partie chargée) : le son ne
     /// rejoue pas les événements d'avant (spec 081, C7, C8).
     log_epoch: u64,
+    /// Spec #523 (L2) : les parties chargées par-dessus celle-ci.
+    loads: u64,
     /// Spec #74 : l'identifiant de la partie, écrit dans ses sauvegardes.
     game_id: GameId,
     /// Spec #74 : le temps passé dans la partie, fenêtre active, jusqu'à sa fin.
@@ -282,6 +287,7 @@ impl GameSession {
             departure: DepartureTracker::from_log_len(runner_len),
             dummy_turn: DummyTurnTracker::from_log_len(runner_len),
             log_epoch: 0,
+            loads: 0,
             game_id,
             played: Duration::ZERO,
             scores_dir: None,
@@ -591,6 +597,11 @@ impl GameSession {
         self.log_epoch
     }
 
+    /// Nombre de parties chargées par-dessus celle-ci (spec #523, L2).
+    pub fn loads(&self) -> u64 {
+        self.loads
+    }
+
     /// La boucle de la partie, en lecture : sauvegardes et tests.
     pub fn runner(&self) -> &GameRunner {
         &self.runner
@@ -626,17 +637,6 @@ impl GameSession {
     /// Message du panneau, posé par l'écran de nouvelle partie (`new_game.previous_saved`).
     pub fn set_notice(&mut self, notice: Notice) {
         self.notice = Some(notice);
-    }
-
-    /// Écrit une sauvegarde ordinaire, comme Ctrl+S, sans message : son nom, ou l'erreur.
-    pub fn save_copy(&self) -> Result<String, SaveError> {
-        let dir = self
-            .saves_dir
-            .clone()
-            .ok_or_else(|| SaveError::Io("aucun dossier des sauvegardes".to_string()))?;
-        let stem = save_stem(&(self.clock)());
-        self.write(&dir, |dir, game| save(dir, &stem, game))
-            .map(|path| file_stem(&path))
     }
 
     /// Avance pendant une image ; `true` s'il faut redemander une image.
@@ -736,148 +736,6 @@ impl GameSession {
                     path.display()
                 );
                 self.notice = Some(Notice::ScoreNotRecorded);
-            }
-        }
-    }
-
-    /// Relève les pas de la figurine joués depuis le dernier `Play` (spec 075, C35).
-    fn record_walk(&mut self, walker: PlayerId) {
-        let Some(from) = self.walk_log_from else {
-            return;
-        };
-        let entries = self.runner.log().entries();
-        if entries.len() <= from {
-            return;
-        }
-        self.walk_log_from = None;
-        let mut path: Vec<Hex> = Vec::new();
-        for entry in &entries[from..] {
-            if let Event::HeroMoved {
-                player, from, to, ..
-            } = entry.event
-                && player == walker
-            {
-                if path.is_empty() {
-                    path.push(from);
-                }
-                path.push(to);
-            }
-        }
-        if !path.is_empty() {
-            self.walk_count += 1;
-            self.walk = Some((self.walk_count, path));
-        }
-    }
-
-    /// Sauvegarde automatique au début de chaque tour (spec 024, Q5) : le dernier point de
-    /// non-retour a fermé le tour et rien n'a été joué depuis.
-    fn autosave(&mut self) {
-        if self.runner.undo_status() != UndoStatus::NothingSinceTurnStart {
-            return;
-        }
-        let len = self.runner.log().len();
-        if self.autosaved_len == Some(len) {
-            return;
-        }
-        self.autosaved_len = Some(len);
-        let Some(dir) = self.saves_dir.clone() else {
-            return;
-        };
-        match self.write(&dir, save_auto) {
-            Ok(_) => {
-                if self.notice == Some(Notice::AutosaveFailed) {
-                    self.notice = None;
-                }
-            }
-            Err(error) => {
-                log::error!("sauvegarde automatique impossible : {error}");
-                self.notice = Some(Notice::AutosaveFailed);
-            }
-        }
-    }
-
-    /// Crée le dossier s'il manque, puis écrit la partie avec `writer`.
-    fn write(
-        &self,
-        dir: &Path,
-        writer: impl Fn(&Path, &SaveGame) -> Result<PathBuf, SaveError>,
-    ) -> Result<PathBuf, SaveError> {
-        fs::create_dir_all(dir).map_err(|error| SaveError::Io(error.to_string()))?;
-        let game = SaveGame::from_runner(&self.runner, &saved_at(&(self.clock)()))?
-            .with_game(self.game_id.clone(), self.played_seconds())
-            .with_tutorial(self.tutorial().map(|step| step.id.to_string()))
-            .with_explained(
-                self.explanations
-                    .as_ref()
-                    .map(|seen| seen.iter().map(|id| id.to_string()).collect()),
-            );
-        writer(dir, &game)
-    }
-
-    fn save_game(&mut self) {
-        self.notice = Some(match self.save_copy() {
-            Ok(name) => Notice::Saved(name),
-            Err(error) => {
-                log::error!("sauvegarde impossible : {error}");
-                Notice::SaveFailed
-            }
-        });
-    }
-
-    fn load_game(&mut self, index: usize) {
-        let Some(entry) = self
-            .load_entries
-            .take()
-            .and_then(|entries| entries.into_iter().nth(index))
-        else {
-            return;
-        };
-        match resume(&entry.path) {
-            Ok(resumed) => {
-                log::info!("partie chargée : {}", entry.path.display());
-                self.autosaved_len = Some(resumed.runner.log().len());
-                self.runner = resumed.runner;
-                self.log_epoch += 1;
-                self.seats = resumed.seats;
-                self.ai_gate = resumed.gate;
-                self.ai_hold = Duration::ZERO;
-                self.hurried = None;
-                // Spec #313 (C13) : la partie chargée reprend sans pause.
-                self.ai_pause = None;
-                self.ai_pause_scanned = self.runner.log().len();
-                self.ai_before = None;
-                self.ai_move = None;
-                self.revealed = None;
-                self.game_id = resumed.game_id;
-                self.played = Duration::from_secs(resumed.played_seconds);
-                // Spec #156, L2 : le tutoriel suit sa partie.
-                self.tutorial = resumed.tutorial;
-                self.tutorial_played = false;
-                self.stop_explanations();
-                self.score_recorded = false;
-                self.phase = Phase::Playing;
-                self.mode = ScreenMode::Normal;
-                self.notice = None;
-                self.score_closed = false;
-                self.offers_open = false;
-                self.recruit_open = None;
-                self.walk = None;
-                self.walk_log_from = None;
-                self.departure = DepartureTracker::from_log_len(self.runner.log().len());
-                self.dummy_turn = DummyTurnTracker::from_log_len(self.runner.log().len());
-                self.last_human = PlayerId::SOLO;
-                self.note_screen_human();
-                self.resume_duel_results();
-                if let Some(seen) = resumed.explained {
-                    self.start_explanations(seen);
-                }
-            }
-            Err(error) => {
-                log::error!(
-                    "chargement impossible de {} : {error}",
-                    entry.path.display()
-                );
-                self.notice = Some(Notice::LoadFailed);
             }
         }
     }
@@ -1365,6 +1223,8 @@ impl GameSession {
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
             | Command::SetCityLevelChange(_)
+            | Command::ToggleMegapolis
+            | Command::SetMegapolisLevel(_)
             | Command::ToggleRandomCities
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)
@@ -1739,13 +1599,6 @@ impl GameSession {
         matches!(self.mode, ScreenMode::ConfirmingEndOfRound)
     }
 
-    /// Le dernier déplacement de la figurine, que le plateau anime (spec 075, C35) : un numéro qui
-    /// change à chaque déplacement, et les cases du trajet, de départ à arrivée. Absent après un
-    /// retour en arrière ou un chargement (L6).
-    pub fn last_walk(&self) -> Option<(u64, &[Hex])> {
-        self.walk.as_ref().map(|(id, path)| (*id, path.as_slice()))
-    }
-
     /// La dernière disparition (spec #5) : un numéro qui change à chaque combat, et les ennemis
     /// vaincus que le plateau montrait avant ce combat. Absente sans vaincu, après un retour en
     /// arrière, un chargement ou une nouvelle partie (C5, C7).
@@ -1787,6 +1640,7 @@ fn score_record(
         levels: played.city_levels(),
     });
     let random_cities = played.random_cities();
+    let megapolis = played.megapolis();
     if let Some(standings) = &view.final_scores {
         // Spec #198 (C32) : en coopération, chacun à la place 1 avec le score d'équipe, l'issue
         // de la mission et le héros du fantôme.
@@ -1812,6 +1666,7 @@ fn score_record(
             team: team.cloned(),
             city_level,
             random_cities,
+            megapolis,
             players,
         });
     }
@@ -1829,6 +1684,7 @@ fn score_record(
         team: None,
         city_level,
         random_cities,
+        megapolis,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,
@@ -1882,55 +1738,6 @@ fn standing_lines(
         .collect()
 }
 
-/// Une partie reprise d'une sauvegarde, avec son identifiant et son temps de jeu (spec #74).
-struct Resumed {
-    runner: GameRunner,
-    seats: Vec<SeatHandle>,
-    gate: std::rc::Rc<AiGate>,
-    game_id: GameId,
-    played_seconds: u64,
-    tutorial: Option<usize>,
-    /// Spec #157 : les explications comprises, identifiants inconnus écartés (C13).
-    explained: Option<Vec<&'static str>>,
-}
-
-fn resume(path: &Path) -> Result<Resumed, LoadError> {
-    let game = load(path)?;
-    // Spec #192, #200 : un joueur par héros de la partie sauvegardée, humain ou ordinateur ;
-    // l'ordinateur reprend graine par la taille du journal (C6).
-    let config = game.events.first().and_then(|saved| match &saved.event {
-        Event::GameStarted { config } => Some(config.clone()),
-        _ => None,
-    });
-    let (players, seats, gate) = ai::seats_for(config.as_ref(), game.events.len() as u64);
-    let game_id = game.game_id();
-    let played_seconds = game.played_seconds;
-    let tutorial = game
-        .tutorial_step
-        .as_ref()
-        .and_then(|id| TUTORIAL_SCRIPT.iter().position(|step| step.id == id));
-    // Spec #472 : un tutoriel dont l'étape n'existe plus continue en partie libre, expliquée.
-    let was_tutorial = game.tutorial.is_some() || game.tutorial_step.is_some();
-    let explained = match &game.explained {
-        Some(ids) => Some(
-            ids.iter()
-                .filter_map(|id| crate::explanation::explanation(id).map(|known| known.id))
-                .collect(),
-        ),
-        None => (was_tutorial && tutorial.is_none()).then(Vec::new),
-    };
-    let runner = game.resume(players)?;
-    Ok(Resumed {
-        runner,
-        seats,
-        gate,
-        game_id,
-        played_seconds,
-        tutorial,
-        explained,
-    })
-}
-
 /// « Quitter le tutoriel » de la bulle (specs #156 et #157).
 fn quit_button(catalog: &Catalog) -> Button {
     Button {
@@ -1960,12 +1767,6 @@ fn fresh_game_id(runner: &GameRunner) -> GameId {
         .map_or(0, |elapsed| elapsed.as_nanos());
     let seed = started_config(runner).map_or(0, |config| config.seed);
     GameId::fresh(nanos, seed, COUNTER.fetch_add(1, Ordering::Relaxed))
-}
-
-fn file_stem(path: &Path) -> String {
-    path.file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default()
 }
 
 /// `picks` avec `item` ajouté, ou retiré s'il y était (issue privée 258).

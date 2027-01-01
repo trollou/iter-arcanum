@@ -4,7 +4,7 @@
 use arcanum_core::{Attendance, PlayerView, TimeOfDay};
 use arcanum_i18n::Catalog;
 
-use crate::screen::city_levels_text;
+use crate::screen::scenario_levels_text;
 use crate::{Clock, Command, ControlButton, Controls, Icon, IconValue, Shortcut, shortcut_label};
 
 /// Ce que la session sait en plus de la partie : fenêtre de nouvelle partie ouverte (L1) et
@@ -235,13 +235,20 @@ fn cities_tooltip(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     let scenario = view.conquest.and(view.scenario)?;
     let levels = catalog.format(
         "scenario.city_levels",
-        &[("levels", &city_levels_text(&scenario.city_levels()))],
+        &[("levels", &scenario_levels_text(&scenario, catalog))],
     );
     Some(if scenario.random_cities() {
         format!("{levels}\n{}", catalog.text("scenario.random_cities"))
     } else {
         levels
     })
+}
+
+/// Vrai si un combat ou une offrande a pris l'action du tour : elle est faite, une fois le combat
+/// fini. Lu aussi par « Finir le tour… », mis en avant à ce moment et absent pendant un combat
+/// (issue #507).
+pub(crate) fn action_used(view: &PlayerView) -> bool {
+    view.combat.is_some() || view.adventure.is_some()
 }
 
 /// Spec #159 : l'avancement du tour, lu dans la vue seule ; rien hors d'un tour (C11).
@@ -254,7 +261,7 @@ fn turn_progress(view: &PlayerView, catalog: &Catalog) -> Option<TurnProgress> {
     let ongoing = view.interaction.is_some()
         || view.combat.as_ref().is_some_and(|combat| !combat.ended)
         || (view.combat.is_none() && !view.enemies_to_fight.is_empty());
-    let finished = view.combat.is_some() || view.adventure.is_some();
+    let finished = action_used(view);
     let (action, action_key) = if ongoing {
         (TurnStepState::Current, "turn_progress.action_current")
     } else if finished {

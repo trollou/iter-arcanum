@@ -33,6 +33,9 @@ enum Preview {
     Cue,
 }
 
+/// Bruits de pas par case, un à chaque pied posé (spec #523, D6).
+const FOOTSTEPS_PER_HEX: usize = 2;
+
 /// Garde la musique et l'ambiance en cours, et ne rend un ordre que sur un changement.
 #[derive(Clone, Debug)]
 pub struct AudioDirector {
@@ -58,7 +61,7 @@ pub struct AudioDirector {
 }
 
 impl AudioDirector {
-    /// `step_interval` : durée d'un pas de l'animation du trajet (spec 075), pour espacer les pas.
+    /// `step_interval` : durée d'une case de l'animation du trajet (spec 075), pour espacer les pas.
     pub fn new(step_interval: Duration) -> Self {
         Self {
             step_interval,
@@ -177,7 +180,7 @@ impl AudioDirector {
         self.clicked = true;
     }
 
-    /// Les effets d'une image : chacun une fois (les pas, un par case), quatre au plus dans
+    /// Les effets d'une image : chacun une fois (les pas, deux par case), quatre au plus dans
     /// l'ordre de la table (C13 à C15).
     fn cues(&mut self, situation: SoundSituation, events: &[PlayerEvent]) -> Vec<AudioCommand> {
         let mut heard: BTreeMap<Cue, usize> = BTreeMap::new();
@@ -221,7 +224,10 @@ impl AudioDirector {
         for (cue, count) in heard.into_iter().take(MAX_CUES_PER_FRAME) {
             // Les pas suivent le trajet ; les glissements, les cartes du fantôme (spec #21, C13).
             let (repeats, interval) = match cue {
-                Cue::Footstep => (count, self.step_interval),
+                Cue::Footstep => (
+                    count * FOOTSTEPS_PER_HEX,
+                    self.step_interval / FOOTSTEPS_PER_HEX as u32,
+                ),
                 Cue::CardSlide => (count, CARD_SLIDE_INTERVAL),
                 Cue::Hit => (count, HIT_INTERVAL),
                 _ => (1, Duration::ZERO),

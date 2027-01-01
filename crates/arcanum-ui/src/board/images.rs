@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use super::hero_pose::hero_piece_images;
 use crate::BoardActionKind;
 use arcanum_core::{
     BasicColor, Enemy, EnemyColor, Feature, Hero, Rampaging, Site, Terrain, TimeOfDay,
@@ -75,6 +76,28 @@ pub fn feature_image(feature: Feature) -> ImageId {
         // 031, Q5). Un ennemi inconnu de cette couleur, à défaut : le brouillard (spec 075).
         Feature::Rampaging(_) => FOG_IMAGE,
     }
+}
+
+/// Spec #502 : la moitié d'une Mégapole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MegapolisSide {
+    Left,
+    Right,
+}
+
+/// Spec #502 (C40) : l'image d'une moitié de Mégapole, de sa couleur.
+pub fn megapolis_image(side: MegapolisSide, color: BasicColor) -> ImageId {
+    let stem = match (side, color) {
+        (MegapolisSide::Left, BasicColor::Red) => "megapolis_left_red",
+        (MegapolisSide::Left, BasicColor::Blue) => "megapolis_left_blue",
+        (MegapolisSide::Left, BasicColor::White) => "megapolis_left_white",
+        (MegapolisSide::Left, BasicColor::Green) => "megapolis_left_green",
+        (MegapolisSide::Right, BasicColor::Red) => "megapolis_right_red",
+        (MegapolisSide::Right, BasicColor::Blue) => "megapolis_right_blue",
+        (MegapolisSide::Right, BasicColor::White) => "megapolis_right_white",
+        (MegapolisSide::Right, BasicColor::Green) => "megapolis_right_green",
+    };
+    ImageId::new("site", stem)
 }
 
 /// Décor de relief d'un terrain (spec 075, C12) : `relief/<terrain>.svg`, ou sa variante
@@ -177,8 +200,8 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (76), sans doublon : terrains, sites, portraits et drapeaux
-/// des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
+/// Toutes les images du plateau de jeu (90), sans doublon : terrains, sites, moitiés de Mégapole, portraits
+/// et drapeaux des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
         Site::Portal,
@@ -205,9 +228,15 @@ pub fn board_images() -> Vec<ImageId> {
         .map(terrain_image)
         .into_iter()
         .chain(sites.map(feature_image))
+        .chain(
+            [MegapolisSide::Left, MegapolisSide::Right]
+                .into_iter()
+                .flat_map(|side| COLORS.map(|color| megapolis_image(side, color))),
+        )
         .chain(Hero::ALL.map(hero_image))
         .chain(Hero::ALL.map(flag_image))
         .chain(Hero::ALL.map(hero_figure_image))
+        .chain(Hero::ALL.into_iter().flat_map(hero_piece_images))
         .chain(Enemy::ALL.map(figure_image))
         .chain([FOG_IMAGE])
         .chain(reliefs)
@@ -309,11 +338,13 @@ pub fn feature_color(feature: Feature) -> Color32 {
     }
 }
 
+/// Les hauteurs, en pixels, où les SVG sont convertis.
+pub const SVG_SIZES: [u32; 4] = [32, 64, 128, 256];
+
 /// Taille de conversion d'un SVG : la plus petite de la série qui couvre la taille affichée,
 /// pour ne pas reconvertir l'image à chaque cran de zoom.
 pub fn svg_size(pixels: f32) -> u32 {
-    const SERIES: [u32; 4] = [32, 64, 128, 256];
-    SERIES
+    SVG_SIZES
         .into_iter()
         .find(|size| *size as f32 >= pixels)
         .unwrap_or(256)
