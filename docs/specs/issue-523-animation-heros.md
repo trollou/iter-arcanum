@@ -1,15 +1,15 @@
 # #523 — Animer les figurines des héros
 
-- Statut : à valider (séquences et rythmes déjà choisis par Mathieu sur la maquette, D1 à D5 ; restent Q1 et Q2)
+- Statut : validée le 2027-01-01 (décisions D1 à D7)
 - Issue : #523 (milestone v0.8.0) ; reprend la partie « héros » de #4, qui garde les monstres
 - Dépend de : spec 075 (essai d'animation : respiration C34, glissement C35, L6, L7), spec #5 (préférence « Animations »),
   spec #200 (coups animés de l'ordinateur), spec #192 (figurines des autres joueurs), spec 081 (bruits de pas) ; toutes implémentées
 - Livret : aucune règle de jeu
-- Crates touchées : arcanum-ui (plateau, application, animations de l'ordinateur), `assets/images/` ; arcanum-audio seulement
-  si Q1 est retenue. Rien dans arcanum-core ni arcanum-persistance
+- Crates touchées : arcanum-ui (plateau, application, animations de l'ordinateur), `assets/images/`,
+  arcanum-audio (bruits de pas). Rien dans arcanum-core ni arcanum-persistance
 - Maquette : branche `maquette/animation-heros`, essayée et validée par Mathieu le 2027-01-01. Elle apporte les 57 images des
   pièces, les poses réglées des quatre héros (`board/hero_pose.rs`) et leur dessin (`paint_hero` d'`app/board.rs`). Il y manque
-  C6, C9, C10, L1 et tous les tests
+  C8, C10, C13, L1 et tous les tests
 - Sans objet : Actions et événements, Information cachée, Libellés, Raccourcis clavier
 
 ## Objectif
@@ -87,7 +87,12 @@ Données nouvelles, toutes dans arcanum-ui :
 - **C9** — Chaque figurine de héros du plateau joue la séquence de son héros, celles des autres joueurs aussi
   (`other_players_heroes_play_their_sequence`).
 - **C10** — Au départ, avant tout déplacement, les séquences sont décalées d'un joueur à l'autre de 15 s divisées par le nombre
-  de joueurs : 3,75 s à quatre (Q2) (`sequences_are_staggered`).
+  de joueurs : 3,75 s à quatre (D7) (`sequences_are_staggered`).
+
+### Bruits de pas
+
+- **C13** — Un déplacement de trois cases fait entendre six pas, deux par case, un à chaque pied posé : délais 0 ; 0,275 s ; 0,55 s…
+  (`footsteps_follow_the_walk`, adapté) (D6). Le bruit reste celui du trajet : aucun pendant une séquence.
 
 ### Animations coupées, images
 
@@ -103,7 +108,7 @@ Données nouvelles, toutes dans arcanum-ui :
 | `animations_ia/mod.rs` : `ai_walk_follows_its_cards` | suit `AI_WALK_STEP`, qui prend la valeur de `WALK_STEP_SECONDS` |
 | `affichage_plateau.rs` : `every_board_image_exists` | compte : 90 images, plus les pièces |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de mouvement |
-| `arcanum-audio`, `effets.rs` : `footsteps_follow_the_walk` | seulement si Q1 est retenue |
+| `arcanum-audio`, `effets.rs` : `footsteps_follow_the_walk` | deux bruits par case au lieu d'un (C13) ; les autres tests qui comptent des `Footstep` (`directeur.rs`, `echantillons.rs`, `ecran_partage.rs`) sont à relire |
 
 La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s ») sont corrigées dans la même PR.
 
@@ -125,7 +130,7 @@ La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s »
 | Nombre de joueurs | Jusqu'à quatre héros animés | C9, C10, L1 |
 | Ordinateur | Ses tours s'allongent de 0,4 s par case à vitesse normale ; « Accélérer » les coupe toujours | C8 |
 | Boutons de site | Leur appel attend l'arrivée de la figurine, donc 0,4 s de plus par case ; les boutons, eux, répondent aussitôt | `call_waits_for_the_walk`, inchangé |
-| Bruits de pas | Suivent `WALK_STEP_SECONDS` | Q1 |
+| Bruits de pas | Deux par case, calés sur `WALK_STEP_SECONDS` | C13 |
 | Temps de calcul | Une quinzaine de pièces par héros, 30 images par seconde au plus ; chargement d'avance une seule fois par héros | vérification à l'œil |
 
 Non concernés : sauvegarde, tutoriel (aucune étape n'attend la fin d'un trajet), retour en arrière au-delà de L2.
@@ -154,10 +159,7 @@ la seconde (D3).
 
 ## Questions ouvertes
 
-- **Q1. Bruits de pas** : aujourd'hui, un bruit par case. Le héros fait maintenant deux pas visibles par case. *Proposition* :
-  deux bruits par case, un à chaque pied posé (275 ms). Sinon : un seul, comme aujourd'hui.
-- **Q2. Plusieurs héros** : sur la maquette, tous joueraient leur séquence au même instant. *Proposition* : les décaler (C10), pour
-  qu'un seul bouge à la fois ou presque. Sinon : seul le héros du joueur à l'écran joue sa séquence.
+Aucune.
 
 ## Décisions
 
@@ -168,3 +170,6 @@ la seconde (D3).
 - **D3** (Mathieu, 2027-01-01) — 550 ms par case ; 350 ms étaient trop rapides pour voir la marche. Cas C6, C8.
 - **D4** (Mathieu, 2027-01-01) — La même marche sert aux déplacements. Cas C6.
 - **D5** (Mathieu, 2027-01-01) — Maquette des quatre héros validée, après correction de la rupture de Goldyx. Cas C4, C5.
+- **D6** (Mathieu, 2027-01-01) — Deux bruits de pas par case, un à chaque pied posé. Cas C13. La spec 081 (C14 : un bruit par case)
+  est corrigée dans la même PR.
+- **D7** (Mathieu, 2027-01-01) — À plusieurs, tous les héros jouent leur séquence, décalées au départ. Cas C9, C10.
