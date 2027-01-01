@@ -53,14 +53,14 @@ pub use board::{
     BoardDeparture, BoardInput, BoardMovement, BoardPlayer, BoardScreen, CameraBounds,
     DEFAULT_ZOOM, DEPARTURE_SECONDS, DepartingEnemy, EnemyAlert, ExploreGhost, FIT_ZOOM_OUT,
     FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, HeroWalk, HexDrawing, Hovered, ImageId, ImageLoad,
-    ImagePaint, ImageWarnings, MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, MoveMark, OVERLAY_MIN_ZOOM,
-    Overlay, OverlayKind, RecruitMark, RuinPip, RuinTokenMark, SITE_CALL_SECONDS, SLAB_DEPTH,
-    STANDING_HEIGHT, SiteCall, Slab, TileOutline, WALK_STEP_SECONDS, ZOOM_STEP, animation_repaint,
-    animation_scale, animation_time, board_action_image, board_animated, board_images,
-    board_players, board_screen, enemy_color, feature_color, feature_image, figure_image,
-    flag_image, hero_color, hero_figure_image, hero_image, hex_center, hex_corners,
-    illustration_paint, image_paint, image_uri, night_veil, point_to_hex, relief_image, svg_size,
-    terrain_color, terrain_image, time_of_day_image,
+    ImagePaint, ImageWarnings, MAX_SCROLL_SECONDS, MAX_ZOOM, MIN_ZOOM, MegapolisSide, MoveMark,
+    OVERLAY_MIN_ZOOM, Overlay, OverlayKind, RecruitMark, RuinPip, RuinTokenMark, SITE_CALL_SECONDS,
+    SLAB_DEPTH, STANDING_HEIGHT, SiteCall, Slab, TileOutline, WALK_STEP_SECONDS, ZOOM_STEP,
+    animation_repaint, animation_scale, animation_time, board_action_image, board_animated,
+    board_images, board_players, board_screen, enemy_color, feature_color, feature_image,
+    figure_image, flag_image, hero_color, hero_figure_image, hero_image, hex_center, hex_corners,
+    illustration_paint, image_paint, image_uri, megapolis_image, night_veil, point_to_hex,
+    relief_image, svg_size, terrain_color, terrain_image, time_of_day_image,
 };
 pub use card_flight::{
     CARD_FLIGHT_SECONDS, CardFlight, card_flight, flight_progress, wound_flights,
@@ -119,13 +119,13 @@ pub use menu_bar::{
 };
 pub use new_game::{
     AiLevelOption, CheckedOption, CityLevelButton, CityLevelOption, DummyHeroItem, DummyOption,
-    HeroChoice, HeroSheet, InvalidSeed, MAX_PLAYERS, NAME_MAX_CHARS, NewGameContext, NewGameForm,
-    NewGameScreen, NewGameSheet, NewGameStep, OptionsSheet, OwnCardSheet, PlayerChip,
-    PlayerCountButton, PlayerEntry, PlayerRow, PlayersStep, SEED_MAX_CHARS, ScenarioChoice,
-    ScenarioSheet, SeatButtons, SeatChoice, SeatToggle, SheetFact, SheetSection, StartButton,
-    StepTab, TutorialOption, dummy_hero, form_config, form_of, hero_sheet, name_ai_seats,
-    new_game_screen, parse_seed, scenario_sheet, sheet_keys_of_hero, sheet_keys_of_scenario,
-    sheet_keys_of_scenario_several, tutorial_applies,
+    HeroChoice, HeroSheet, InvalidSeed, MAX_PLAYERS, MegapolisLevel, MegapolisOption,
+    NAME_MAX_CHARS, NewGameContext, NewGameForm, NewGameScreen, NewGameSheet, NewGameStep,
+    OptionsSheet, OwnCardSheet, PlayerChip, PlayerCountButton, PlayerEntry, PlayerRow, PlayersStep,
+    SEED_MAX_CHARS, ScenarioChoice, ScenarioSheet, SeatButtons, SeatChoice, SeatToggle, SheetFact,
+    SheetSection, StartButton, StepTab, TutorialOption, dummy_hero, form_config, form_of,
+    hero_sheet, name_ai_seats, new_game_screen, parse_seed, scenario_sheet, sheet_keys_of_hero,
+    sheet_keys_of_scenario, sheet_keys_of_scenario_several, tutorial_applies,
 };
 pub use preferences::{
     AiSpeedOption, CONFIG_DIR_ENV_VAR, LanguageChoices, LanguageOption, PreferencesWindow,

@@ -3,8 +3,8 @@
 use std::fmt::Debug;
 
 use arcanum_core::{
-    BasicColor, Combat, EnemyToken, Feature, Hex, OwnedUnit, PlayerEvent, PlayerView, Site,
-    SpaceContent, Terrain,
+    BasicColor, CityState, Combat, EnemyToken, Feature, Hex, OwnedUnit, PlayerEvent, PlayerView,
+    Site, SpaceContent, Terrain,
 };
 use serde_json::Value;
 
@@ -168,8 +168,8 @@ fn fight(combat: &Combat) -> Vec<String> {
                 line += &format!(" {word}");
             }
         }
-        if let Some(color) = &foe.city {
-            line += &format!(" bonus of the {} city", compact(color));
+        for color in foe.city.iter().flat_map(|city| city.iter()) {
+            line += &format!(" bonus of the {} city", compact(&color));
         }
         if !foe.modifiers.is_empty() {
             line += &format!(" changed by {}", joined(&foe.modifiers, ", "));
@@ -215,9 +215,30 @@ pub fn map(view: &PlayerView) -> Vec<String> {
         lines.push(format!("  {} ruins {ruin}", compact(hex)));
     }
     for (hex, city) in &view.cities {
-        lines.push(format!("  {} city {}", compact(hex), compact(city)));
+        lines.push(city_line(*hex, city));
     }
     lines
+}
+
+/// La cité rangée à `home` ; une Mégapole sur une ligne, ses deux cases, ses deux couleurs et son niveau
+/// entier (spec #502).
+fn city_line(home: Hex, city: &CityState) -> String {
+    let Some(second) = city.second else {
+        return format!("  {} city {}", compact(&home), compact(city));
+    };
+    let mut line = format!(
+        "  {} + {} Megapolis {} + {} level={} shields={}",
+        compact(&home),
+        compact(&second.hex),
+        compact(&city.color),
+        compact(&second.color),
+        city.total_level(),
+        compact(&city.shields)
+    );
+    if let Some(leader) = city.leader {
+        line += &format!(" leader={}", compact(&leader));
+    }
+    line
 }
 
 /// Largeur d'une demi-case : deux cases voisines d'une même ligne sont à deux colonnes.

@@ -130,12 +130,9 @@ fn turn_fact_line(fact: &TurnFact, view: &PlayerView, catalog: &Catalog) -> Stri
                 Some(Feature::Site(Site::Keep)) => catalog.text("site.conquered.keep"),
                 Some(Feature::Site(Site::MageTower)) => catalog.text("site.conquered.mage_tower"),
                 // Spec 062 : « Cité bleue conquise ».
-                Some(Feature::Site(site @ Site::City(_))) => catalog.format(
+                Some(feature @ Feature::Site(Site::City(_))) => catalog.format(
                     "site.conquered.city",
-                    &[(
-                        "site",
-                        &catalog.text(crate::board::feature_key(Feature::Site(site))),
-                    )],
+                    &[("site", &feature_name(view, *hex, feature, catalog))],
                 ),
                 Some(feature) => catalog.format(
                     "site.conquered.adventure",

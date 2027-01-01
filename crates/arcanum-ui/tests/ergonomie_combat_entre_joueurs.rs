@@ -6,8 +6,8 @@ mod support;
 
 use arcanum_audio::SoundSituation;
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardPlay, DuelTarget, GameRunner, GameState, PlayerId,
-    Scenario, SidewaysEffect, Unit, UnitCard, legal_actions, view,
+    Action, BasicAction, BasicColor, CardPlay, DuelTarget, Event, GameRunner, GameState, Hex,
+    PlayerId, Scenario, SidewaysEffect, Unit, UnitCard, apply, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
@@ -507,6 +507,33 @@ fn target_row_labels() {
         row_labels(&duel_of(&b_hits_a(false), B)),
         ["Léa (héros) : 1 Blessure · 2"]
     );
+}
+
+// Spec #502, C32 — repoussé dans une moitié d'une Mégapole conquise : c'est elle qui est nommée.
+#[test]
+fn pushed_back_to_a_megapolis() {
+    let state = [
+        Event::CityPlaced {
+            hex: Hex::new(30, -30),
+            color: BasicColor::Blue,
+            level: 4,
+        },
+        Event::MegapolisPlaced {
+            city: Hex::new(30, -30),
+            hex: PORTAL,
+            color: BasicColor::Red,
+            level: 4,
+        },
+        Event::CityConquered {
+            hex: Hex::new(30, -30),
+            leader: B,
+        },
+    ]
+    .iter()
+    .fold(golems_state(), apply);
+    let duel = duel_of(&state, A);
+    let rows = row_labels(&duel);
+    assert!(rows.contains(&"Repousser : Mégapole · 2"), "{rows:?}");
 }
 
 // C14, C15 — MKUE p. 13, 2 et *Combat Outcome* 1 : l'effet de chaque ligne ; la carte de

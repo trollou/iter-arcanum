@@ -131,6 +131,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::EnemyTokenPlaced { .. }
         | Event::DefenderPlaced { .. }
         | Event::CityPlaced { .. }
+        | Event::MegapolisPlaced { .. }
         | Event::EnemyTokenRevealed { .. }
         | Event::LastTurnAnnounced { .. }
         | Event::GameEnded { .. }

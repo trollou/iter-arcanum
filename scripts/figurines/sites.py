@@ -1,7 +1,7 @@
 # Génère les sites debout (spec 075, D2). Cadre 200 x 200, sol y = 186, pied (100, 190).
 import os
 IMAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "images")
-import os, sys
+import os, re, sys
 OUT = os.path.join(IMAGES, "site", "")
 INK = "#17120c"
 SW = 'stroke="#17120c" stroke-width="2.2" stroke-linejoin="round"'
@@ -196,6 +196,92 @@ MINE = {
     "white": ("#ffffff", "#a8b4c0"),
 }
 
+def megapolis(color, side):
+    """Une moitié de Mégapole (spec #502). Cadre 240 x 240 : centre de la case en x = 100 (gauche) ou 140
+    (droite), bord commun aux deux cases à 133,2 du centre. Les deux images se rejoignent sur ce bord, au
+    milieu de la grande porte ; la lumière vient de la gauche dans les deux."""
+    light, mid, dark = CITY[color]
+    defs = [STONE, STONE_SIDE, grad("tp", "#e6e0d4", "#b9b1a3"), grad("rf", light, mid, dark),
+            grad("rfs", mid, dark, x2=1, y2=0), grad("gd", "#f6dc8c", "#8a6524")]
+    s = 1 if side == "left" else -1
+    cx = 100 if side == "left" else 140
+    edge = cx + s * 133.2
+    X = lambda dx: round(cx + s * dx, 1)  # dx > 0 : vers l'autre moitié
+    st, sts, tp, rf = "url(#st)", "url(#sts)", "url(#tp)", "url(#rf)"
+    G = 226
+
+    def roofed(x, y, r, h, rh):
+        return tower_round(x, y, r, h, st, rf, rh)
+
+    def home(x, y, w=13, h=17):
+        return [f'<rect x="{x-w}" y="{y-h}" width="{2*w}" height="{h}" fill="#efe6d0"/>',
+                f'<path d="M{x-w-3},{y-h} L{x},{y-h-w*1.3:.1f} L{x+w+3},{y-h} Z" fill="{rf}"/>',
+                f'<rect x="{x-3}" y="{y-h+4}" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>']
+
+    # Le palais, plus haut que celui d'une cité, et sa flèche.
+    palace = []
+    palace += roofed(X(62), G - 32, 9, 104, 30)
+    palace += block(X(8), G - 30, 32, 104, 14, 9, st, sts, tp, cren=False)
+    px = X(8)
+    palace += [f'<path d="M{px-37},{G-134} C{px-37},{G-172} {px+37},{G-172} {px+37},{G-134} Z" fill="{rf}"/>']
+    palace += tower_round(px, G - 160, 8, 16, st, rf, 24, window=False)
+    palace += [f'<path d="M{px},{G-200} L{px},{G-212}" stroke-width="2.6"/>',
+               f'<circle cx="{px}" cy="{G-214}" r="4" fill="url(#gd)"/>',
+               f'<path d="M{px-22},{G-92} v-16 a6,6 0 0 1 12,0 v16 z M{px-6},{G-92} v-16 a6,6 0 0 1 12,0 v16 z '
+               f'M{px+10},{G-92} v-16 a6,6 0 0 1 12,0 v16 z" fill="#ffd94a" stroke-width="1.6"/>']
+    palace += roofed(X(-38), G - 30, 11, 112, 34) + pennant(X(-38), G - 176, 20, mid)
+    palace += roofed(X(44), G - 26, 10, 82, 28)
+
+    # Les toits des quartiers, jusqu'au bord commun.
+    town = []
+    for dx, up in [(100, 46), (76, 50), (122, 52), (-62, 44), (-18, 48), (24, 50)]:
+        town += home(X(dx), G - up)
+    for dx, up in [(-42, 36), (2, 38), (46, 36), (88, 34), (112, 36)]:
+        town += home(X(dx), G - up)
+
+    # Le rempart court d'une case à l'autre, de la tour d'angle à la grande porte.
+    a, b = sorted((X(-68), edge))
+    n = 12
+    step = (b - a) / (2 * n - 1)
+    teeth = "".join(f"M{a+i*2*step:.1f},{G-36} v-7 h{step:.1f} v7 Z " for i in range(n))
+    walls = [f'<path d="M{a},{G-36} L{a+14},{G-45} L{b+(0 if s > 0 else 14)},{G-45} L{b},{G-36} Z" fill="{tp}"/>',
+             f'<path d="M{b},{G-2} L{a},{G-2} L{a},{G-36} L{b},{G-36} Z" fill="{st}"/>',
+             f'<path d="{teeth}" fill="{st}"/>',
+             f'<path d="M{X(-40)-7},{G-16} L{X(-40)+6},{G-18} M{X(30)-7},{G-12} L{X(30)+6},{G-14} '
+             f'M{X(66)-6},{G-22} L{X(66)+6},{G-23}" stroke-width="1.4" stroke-opacity=".5" fill="none"/>']
+    for dx in (-6, 52):
+        x = X(dx)
+        walls += [f'<path d="M{x-9},{G-34} h18 v20 l-9,7 l-9,-7 Z" fill="{rf}"/>',
+                  f'<circle cx="{x}" cy="{G-22}" r="3.6" fill="url(#gd)" stroke-width="1.4"/>']
+    corner = roofed(X(-72), G + 2, 13, 54, 30)
+
+    # La moitié de la grande porte : une tour, et la demi-arche coupée au bord commun.
+    top, inner = G - 74, X(133.2 - 22)
+    arch = [f'<path d="M{inner},{G} L{inner},{top} L{edge},{top} L{edge},{G} Z" fill="{st}" stroke="none"/>',
+            f'<path d="M{inner},{top} L{edge},{top}" fill="none"/>',
+            f'<path d="M{X(133.2-15)},{G} L{X(133.2-15)},{G-30} C{X(133.2-15)},{G-44} {X(133.2-8)},{G-50} {edge},{G-50} '
+            f'L{edge},{G} Z" fill="#2b1a0c" stroke="none"/>',
+            f'<path d="M{X(133.2-15)},{G} L{X(133.2-15)},{G-30} C{X(133.2-15)},{G-44} {X(133.2-8)},{G-50} {edge},{G-50}" fill="none"/>',
+            f'<path d="M{inner},{G} L{edge},{G}" fill="none"/>',
+            f'<path d="M{X(133.2-7.5)},{G} V{G-45} M{X(133.2-15)},{G-14} H{edge} M{X(133.2-15)},{G-28} H{edge}" '
+            'stroke="#8c8476" stroke-width="1.8" fill="none"/>',
+            f'<path d="M{X(133.2-12)},{G-70} L{edge},{G-70} L{edge},{G-52} L{X(133.2-12)},{G-58} Z" fill="{rf}" stroke="none"/>',
+            f'<path d="M{edge},{G-70} L{X(133.2-12)},{G-70} L{X(133.2-12)},{G-58} L{edge},{G-52}" fill="none"/>']
+    for i in (4, 16):
+        x0, x1 = sorted((X(133.2 - i), X(133.2 - i - 6)))
+        arch.append(f'<path d="M{x0},{top} v-8 h{x1-x0:.1f} v8" fill="{st}"/>')
+    gate = arch + roofed(X(133.2 - 33), G + 1, 13, 92, 34) + pennant(X(133.2 - 33), G - 124, 16, mid)
+
+    body = (g("palais", *palace) + g("ville", *town) + g("remparts", *walls) + g("porte", *gate) + g("tours", *corner))
+    body = re.sub(r"\d+\.\d{2,}", lambda n: f"{float(n.group()):.1f}", body)
+    # Un peu plus que le bord, à gauche, pour qu'aucun filet ne reste entre les deux images.
+    clip = f'<clipPath id="bord"><rect x="0" y="0" width="{edge+1.5 if s > 0 else 240}" height="240"/></clipPath>'
+    if s < 0:
+        clip = f'<clipPath id="bord"><rect x="{edge}" y="0" width="{240-edge:.1f}" height="240"/></clipPath>'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">\n'
+            f'  <defs>\n    ' + "\n    ".join(defs + [SHADOW, clip]) + '\n  </defs>\n  <g clip-path="url(#bord)">\n'
+            f'  <ellipse id="ombre" cx="{X(30)}" cy="{G}" rx="122" ry="8" fill="url(#sh)"/>\n' + body.replace('    <', '<') + '  </g>\n</svg>\n')
+
 def mine(color):
     light, dark = MINE[color]
     defs = [grad("rk", "#b0a08a", "#7a6a58", "#4f4338"), grad("cl", light, dark), grad("cd", dark, "#17120c"), WOOD,
@@ -350,6 +436,8 @@ SITES = {
 }
 for c in CITY:
     SITES[f"city_{c}"] = (lambda c=c: city(c))
+    for side in ("left", "right"):
+        SITES[f"megapolis_{side}_{c}"] = (lambda c=c, side=side: megapolis(c, side))
     SITES[f"mine_{c}"] = (lambda c=c: mine(c))
 
 only = sys.argv[1:]

@@ -57,7 +57,7 @@ pub use card::{
     SkillMana,
 };
 pub use cards::{AdvancedAction, Artifact, Spell};
-pub use city::CityState;
+pub use city::{CityColors, CityHalf, CityState, city_of};
 pub use combat::{
     Assault, Combat, CombatEnemy, CombatPhase, CombatRecord, DamagePreview, DuelPart, Efficiency,
     ElementPoints, HeroDamagePreview, InProgress, UndamageableReason, UndamageableUnit,
@@ -117,8 +117,9 @@ pub use rng::{GameRngs, RngPositions, RngUsage, UnknownRngUsage};
 pub use ruin::{PlacedRuin, RuinKind, RuinReward, RuinToken, RuinTokenDefinition};
 pub use runner::{GameRunner, ResumeError, RunnerError, StepOutcome, UndoError, UndoStatus};
 pub use scenario::{
-    BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES, MapShape,
-    PlayerCount, Scenario, ScenarioEnd, ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
+    BlitzRule, CityLevels, CityRule, Columns, CountrysideOrder, FinalScoring, MAX_CITIES,
+    MAX_MEGAPOLIS_LEVEL, MIN_MEGAPOLIS_LEVEL, MapShape, PlayerCount, Scenario, ScenarioEnd,
+    ScenarioError, ScenarioId, SpellSet, TileDeckRecipe,
 };
 pub use simulator::{FrontierReason, Interrupt, SimNode, SimStep, Simulator};
 pub use skill::{

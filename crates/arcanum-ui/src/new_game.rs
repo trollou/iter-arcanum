@@ -3,7 +3,8 @@
 
 use arcanum_core::{
     AiLevel, AiSeat, BasicAction, BasicColor, CardId, CityRule, DeedCard, DummyHeroChoice,
-    DummyRule, GameConfig, Hero, PlayerCount, Scenario, ScenarioId, Seat,
+    DummyRule, GameConfig, Hero, MAX_MEGAPOLIS_LEVEL, MIN_MEGAPOLIS_LEVEL, PlayerCount, Scenario,
+    ScenarioId, Seat,
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::SaveSummary;
@@ -11,7 +12,9 @@ use arcanum_players::ai_seed;
 use eframe::egui::Color32;
 
 use crate::controls::summary_without_date;
-use crate::screen::{card_effect_texts, card_strong_text, city_levels_text, signed};
+use crate::screen::{
+    card_effect_texts, card_strong_text, megapolis_level_text, scenario_levels_text, signed,
+};
 use crate::{
     Button, Command, Illustration, ImageId, Shortcut, hero_color, hero_illustration, hero_image,
     shortcut_label,
@@ -229,6 +232,11 @@ pub struct NewGameForm {
     pub city_level_change: i8,
     /// Spec #438 (D4) : cités au hasard, décochée par défaut.
     pub random_cities: bool,
+    /// Spec #502 : la dernière cité révélée devient une Mégapole, décochée par défaut.
+    pub megapolis: bool,
+    /// Spec #502 (C26) : le niveau choisi pour elle ; `None` tant qu'on n'y a pas touché, il suit
+    /// alors celui de la dernière cité.
+    pub megapolis_level: Option<u8>,
 }
 
 impl NewGameForm {
@@ -339,6 +347,8 @@ impl Default for NewGameForm {
             interactions: true,
             city_level_change: 0,
             random_cities: false,
+            megapolis: false,
+            megapolis_level: None,
         }
     }
 }
@@ -536,6 +546,21 @@ pub struct CityLevelOption {
     pub raise: CityLevelButton,
 }
 
+/// Spec #502 : la case « Mégapole » de l'étape Options, et son compteur une fois cochée (C25 à C28).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MegapolisOption {
+    pub case: CheckedOption,
+    pub level: Option<MegapolisLevel>,
+}
+
+/// Spec #502 : le niveau de la Mégapole, entre « − » et « + ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MegapolisLevel {
+    pub value: String,
+    pub lower: CityLevelButton,
+    pub raise: CityLevelButton,
+}
+
 /// L'étape Options (spec 061) : la case du fantôme et les options du scénario.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionsSheet {
@@ -549,6 +574,8 @@ pub struct OptionsSheet {
     pub city_level: Option<Box<CityLevelOption>>,
     /// Spec #438 : les cités au hasard, quand elles sont ouvertes.
     pub random_cities: Option<Box<CheckedOption>>,
+    /// Spec #502 : la Mégapole, dans les parties qui la permettent.
+    pub megapolis: Option<Box<MegapolisOption>>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -938,7 +965,8 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
-/// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard ».
+/// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard » ;
+/// spec #502 (C29) : puis « · Mégapole 9 ».
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
     city_recap(form, catalog)
         .into_iter()
@@ -970,7 +998,8 @@ fn city_recap(form: &NewGameForm, catalog: &Catalog) -> Vec<String> {
     let random = form
         .random_cities
         .then(|| catalog.text("new_game.recap_random_cities"));
-    level.into_iter().chain(random).collect()
+    let megapolis = megapolis_level(form).map(|level| megapolis_level_text(level, catalog));
+    level.into_iter().chain(random).chain(megapolis).collect()
 }
 
 /// Le scénario, le héros ou les joueurs, et leurs options.
@@ -1118,6 +1147,57 @@ fn city_level_change(form: &NewGameForm) -> i8 {
         .clamp(*changes.start(), *changes.end())
 }
 
+/// Spec #502 (C28) : la case « Mégapole », à trois cités ouvertes au plus (MKUE p. 18).
+fn megapolis_offered(form: &NewGameForm) -> bool {
+    sized_scenario(form).allows_megapolis()
+}
+
+/// Spec #502 (C26, D1) : le niveau de la Mégapole de la partie, s'il y en a une : celui choisi, sinon
+/// celui de la dernière cité, réglage global compris.
+fn megapolis_level(form: &NewGameForm) -> Option<u8> {
+    if !form.megapolis || !megapolis_offered(form) {
+        return None;
+    }
+    let scenario = sized_scenario(form).with_city_level_change(city_level_change(form));
+    form.megapolis_level
+        .or_else(|| scenario.city_levels().last().copied())
+        .map(|level| level.clamp(MIN_MEGAPOLIS_LEVEL, MAX_MEGAPOLIS_LEVEL))
+}
+
+/// Spec #438 (C15, C16) et spec #502 : `scenario` avec les options des cités du formulaire, seulement
+/// si elles sont ouvertes.
+fn with_city_options(form: &NewGameForm, scenario: Scenario) -> Scenario {
+    if !city_options_offered(form) {
+        return scenario;
+    }
+    let scenario = scenario.with_city_level_change(city_level_change(form));
+    let scenario = if form.random_cities {
+        scenario.with_random_cities()
+    } else {
+        scenario
+    };
+    // Le niveau est ramené aux bornes et le scénario la permet : elle n'est jamais refusée.
+    megapolis_level(form)
+        .and_then(|level| scenario.with_megapolis(level).ok())
+        .unwrap_or(scenario)
+}
+
+/// Spec #502 (C25 à C27) : la case « Mégapole », et son compteur une fois cochée.
+fn megapolis_option(form: &NewGameForm, case: CheckedOption) -> MegapolisOption {
+    let button = |target: u8| CityLevelButton {
+        enabled: (MIN_MEGAPOLIS_LEVEL..=MAX_MEGAPOLIS_LEVEL).contains(&target),
+        command: Command::SetMegapolisLevel(target),
+    };
+    MegapolisOption {
+        case,
+        level: megapolis_level(form).map(|level| MegapolisLevel {
+            value: level.to_string(),
+            lower: button(level.saturating_sub(1)),
+            raise: button(level.saturating_add(1)),
+        }),
+    }
+}
+
 /// Spec #438 (C11 à C14) : la ligne « Niveau des cités ».
 fn city_level_option(form: &NewGameForm, catalog: &Catalog) -> CityLevelOption {
     let scenario = sized_scenario(form);
@@ -1135,7 +1215,7 @@ fn city_level_option(form: &NewGameForm, catalog: &Catalog) -> CityLevelOption {
             "new_game.options.city_level_result",
             &[(
                 "levels",
-                &city_levels_text(&scenario.with_city_level_change(change).city_levels()),
+                &scenario_levels_text(&with_city_options(form, scenario), catalog),
             )],
         ),
         lower: button(change.saturating_sub(1)),
@@ -1181,6 +1261,10 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                 form.random_cities,
                 Command::ToggleRandomCities,
             )
+        }),
+        megapolis: megapolis_offered(form).then(|| {
+            let case = checked_option("megapolis", form.megapolis, Command::ToggleMegapolis);
+            Box::new(megapolis_option(form, *case))
         }),
     }
 }
@@ -1268,17 +1352,7 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     } else {
         scenario
     };
-    // Spec #438 (C15, C16) : les options des cités, seulement si elles sont ouvertes.
-    let scenario = if city_options_offered(form) {
-        let scenario = scenario.with_city_level_change(city_level_change(form));
-        if form.random_cities {
-            scenario.with_random_cities()
-        } else {
-            scenario
-        }
-    } else {
-        scenario
-    };
+    let scenario = with_city_options(form, scenario);
     GameConfig {
         seed,
         scenario,
@@ -1359,6 +1433,9 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
         // Spec #438 (C18) : « Nouvelle partie… » reprend les options des cités.
         city_level_change: config.scenario.city_level_change(),
         random_cities: config.scenario.random_cities(),
+        // Spec #502 (C30) : et la Mégapole, son niveau compté comme choisi.
+        megapolis: config.scenario.megapolis().is_some(),
+        megapolis_level: config.scenario.megapolis(),
         ..defaults
     }
 }

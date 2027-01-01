@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <linearGradient id="st" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#d8d2c6"/><stop offset=".5" stop-color="#a39a8c"/><stop offset="1" stop-color="#6f665b"/></linearGradient>
+    <linearGradient id="sts" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#8c8476"/><stop offset="1" stop-color="#5a534a"/></linearGradient>
+    <linearGradient id="tp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e6e0d4"/><stop offset="1" stop-color="#b9b1a3"/></linearGradient>
+    <linearGradient id="rf" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7fd08a"/><stop offset=".5" stop-color="#2f8a44"/><stop offset="1" stop-color="#1d5a2c"/></linearGradient>
+    <linearGradient id="rfs" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f8a44"/><stop offset="1" stop-color="#1d5a2c"/></linearGradient>
+    <linearGradient id="gd" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6dc8c"/><stop offset="1" stop-color="#8a6524"/></linearGradient>
+    <radialGradient id="sh"><stop offset="0" stop-color="#000" stop-opacity=".55"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+    <clipPath id="bord"><rect x="0" y="0" width="234.7" height="240"/></clipPath>
+  </defs>
+  <g clip-path="url(#bord)">
+  <ellipse id="ombre" cx="130" cy="226" rx="122" ry="8" fill="url(#sh)"/>
+  <g id="palais" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M153,194 L153,90 L171,90 L171,194 C171,197.2 153,197.2 153,194 Z" fill="url(#st)"/>
+<path d="M149,90 L162,60 L175,90 C175,93.6 149,93.6 149,90 Z" fill="url(#rf)"/>
+<path d="M159,147.2 v-8 a3,3 0 0 1 6,0 v8 z" fill="#2b1a0c" stroke-width="1.4"/>
+<path d="M140,196 L154,187 L154,83 L140,92 Z" fill="url(#sts)"/>
+<path d="M76,92 L90,83 L154,83 L140,92 Z" fill="url(#tp)"/>
+<rect x="76" y="92" width="64" height="104" fill="url(#st)"/>
+<path d="M71,92 C71,54 145,54 145,92 Z" fill="url(#rf)"/>
+<path d="M100,66 L100,50 L116,50 L116,66 C116,68.8 100,68.8 100,66 Z" fill="url(#st)"/>
+<path d="M96,50 L108,26 L120,50 C120,53.2 96,53.2 96,50 Z" fill="url(#rf)"/>
+<path d="M108,26 L108,14" stroke-width="2.6"/>
+<circle cx="108" cy="12" r="4" fill="url(#gd)"/>
+<path d="M86,134 v-16 a6,6 0 0 1 12,0 v16 z M102,134 v-16 a6,6 0 0 1 12,0 v16 z M118,134 v-16 a6,6 0 0 1 12,0 v16 z" fill="#ffd94a" stroke-width="1.6"/>
+<path d="M51,196 L51,84 L73,84 L73,196 C73,199.8 51,199.8 51,196 Z" fill="url(#st)"/>
+<path d="M47,84 L62,50 L77,84 C77,88.4 47,88.4 47,84 Z" fill="url(#rf)"/>
+<path d="M59,145.6 v-8 a3,3 0 0 1 6,0 v8 z" fill="#2b1a0c" stroke-width="1.4"/>
+<path d="M62,50 L62,30" stroke-width="2.6"/>
+<path d="M62,30 L82,35 L74,38 L82,42 L62,44 Z" fill="#2f8a44"/>
+<path d="M134,200 L134,118 L154,118 L154,200 C154,203.5 134,203.5 134,200 Z" fill="url(#st)"/>
+<path d="M130,118 L144,90 L158,118 C158,122.0 130,122.0 130,118 Z" fill="url(#rf)"/>
+<path d="M141,163.1 v-8 a3,3 0 0 1 6,0 v8 z" fill="#2b1a0c" stroke-width="1.4"/>
+  </g>
+  <g id="ville" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<rect x="187" y="163" width="26" height="17" fill="#efe6d0"/>
+<path d="M184,163 L200,146.1 L216,163 Z" fill="url(#rf)"/>
+<rect x="197" y="167" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="163" y="159" width="26" height="17" fill="#efe6d0"/>
+<path d="M160,159 L176,142.1 L192,159 Z" fill="url(#rf)"/>
+<rect x="173" y="163" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="209" y="157" width="26" height="17" fill="#efe6d0"/>
+<path d="M206,157 L222,140.1 L238,157 Z" fill="url(#rf)"/>
+<rect x="219" y="161" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="25" y="165" width="26" height="17" fill="#efe6d0"/>
+<path d="M22,165 L38,148.1 L54,165 Z" fill="url(#rf)"/>
+<rect x="35" y="169" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="69" y="161" width="26" height="17" fill="#efe6d0"/>
+<path d="M66,161 L82,144.1 L98,161 Z" fill="url(#rf)"/>
+<rect x="79" y="165" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="111" y="159" width="26" height="17" fill="#efe6d0"/>
+<path d="M108,159 L124,142.1 L140,159 Z" fill="url(#rf)"/>
+<rect x="121" y="163" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="45" y="173" width="26" height="17" fill="#efe6d0"/>
+<path d="M42,173 L58,156.1 L74,173 Z" fill="url(#rf)"/>
+<rect x="55" y="177" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="89" y="171" width="26" height="17" fill="#efe6d0"/>
+<path d="M86,171 L102,154.1 L118,171 Z" fill="url(#rf)"/>
+<rect x="99" y="175" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="133" y="173" width="26" height="17" fill="#efe6d0"/>
+<path d="M130,173 L146,156.1 L162,173 Z" fill="url(#rf)"/>
+<rect x="143" y="177" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="175" y="175" width="26" height="17" fill="#efe6d0"/>
+<path d="M172,175 L188,158.1 L204,175 Z" fill="url(#rf)"/>
+<rect x="185" y="179" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+<rect x="199" y="173" width="26" height="17" fill="#efe6d0"/>
+<path d="M196,173 L212,156.1 L228,173 Z" fill="url(#rf)"/>
+<rect x="209" y="177" width="6" height="7" fill="#ffd94a" stroke-width="1.4"/>
+  </g>
+  <g id="remparts" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M32,190 L46,181 L233.2,181 L233.2,190 Z" fill="url(#tp)"/>
+<path d="M233.2,224 L32,224 L32,190 L233.2,190 Z" fill="url(#st)"/>
+<path d="M32.0,190 v-7 h8.7 v7 Z M49.5,190 v-7 h8.7 v7 Z M67.0,190 v-7 h8.7 v7 Z M84.5,190 v-7 h8.7 v7 Z M102.0,190 v-7 h8.7 v7 Z M119.5,190 v-7 h8.7 v7 Z M137.0,190 v-7 h8.7 v7 Z M154.5,190 v-7 h8.7 v7 Z M172.0,190 v-7 h8.7 v7 Z M189.5,190 v-7 h8.7 v7 Z M207.0,190 v-7 h8.7 v7 Z M224.5,190 v-7 h8.7 v7 Z " fill="url(#st)"/>
+<path d="M53,210 L66,208 M123,214 L136,212 M160,204 L172,203" stroke-width="1.4" stroke-opacity=".5" fill="none"/>
+<path d="M85,192 h18 v20 l-9,7 l-9,-7 Z" fill="url(#rf)"/>
+<circle cx="94" cy="204" r="3.6" fill="url(#gd)" stroke-width="1.4"/>
+<path d="M143,192 h18 v20 l-9,7 l-9,-7 Z" fill="url(#rf)"/>
+<circle cx="152" cy="204" r="3.6" fill="url(#gd)" stroke-width="1.4"/>
+  </g>
+  <g id="porte" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M211.2,226 L211.2,152 L233.2,152 L233.2,226 Z" fill="url(#st)" stroke="none"/>
+<path d="M211.2,152 L233.2,152" fill="none"/>
+<path d="M218.2,226 L218.2,196 C218.2,182 225.2,176 233.2,176 L233.2,226 Z" fill="#2b1a0c" stroke="none"/>
+<path d="M218.2,226 L218.2,196 C218.2,182 225.2,176 233.2,176" fill="none"/>
+<path d="M211.2,226 L233.2,226" fill="none"/>
+<path d="M225.7,226 V181 M218.2,212 H233.2 M218.2,198 H233.2" stroke="#8c8476" stroke-width="1.8" fill="none"/>
+<path d="M221.2,156 L233.2,156 L233.2,174 L221.2,168 Z" fill="url(#rf)" stroke="none"/>
+<path d="M233.2,156 L221.2,156 L221.2,168 L233.2,174" fill="none"/>
+<path d="M223.2,152 v-8 h6.0 v8" fill="url(#st)"/>
+<path d="M211.2,152 v-8 h6.0 v8" fill="url(#st)"/>
+<path d="M187.2,227 L187.2,135 L213.2,135 L213.2,227 C213.2,231.6 187.2,231.6 187.2,227 Z" fill="url(#st)"/>
+<path d="M183.2,135 L200.2,101 L217.2,135 C217.2,140.2 183.2,140.2 183.2,135 Z" fill="url(#rf)"/>
+<path d="M197.2,185.6 v-8 a3,3 0 0 1 6,0 v8 z" fill="#2b1a0c" stroke-width="1.4"/>
+<path d="M200.2,102 L200.2,86" stroke-width="2.6"/>
+<path d="M200.2,86 L220.2,91 L212.2,94 L220.2,98 L200.2,100 Z" fill="#2f8a44"/>
+  </g>
+  <g id="tours" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M15,228 L15,174 L41,174 L41,228 C41,232.6 15,232.6 15,228 Z" fill="url(#st)"/>
+<path d="M11,174 L28,144 L45,174 C45,179.2 11,179.2 11,174 Z" fill="url(#rf)"/>
+<path d="M25,203.7 v-8 a3,3 0 0 1 6,0 v8 z" fill="#2b1a0c" stroke-width="1.4"/>
+  </g>
+  </g>
+</svg>

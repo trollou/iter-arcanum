@@ -4,7 +4,7 @@
 
 use super::*;
 use arcanum_core::{
-    BasicColor, CooperativeAssault, CooperativeAssaultOffer, CooperativeStage, PlayerId,
+    CooperativeAssault, CooperativeAssaultOffer, CooperativeStage, Feature, PlayerId, Site,
 };
 
 /// Le bandeau d'action de l'assaut coopératif : ses lignes et ses boutons.
@@ -127,21 +127,19 @@ pub struct CooperativePanel {
     pub lines: Vec<String>,
 }
 
-/// « Cité bleue », et son niveau, de la cité de l'assaut.
-fn city_name(view: &PlayerView, hex: arcanum_core::Hex, catalog: &Catalog) -> (String, u8) {
-    view.cities.get(&hex).map_or_else(
+/// « Cité bleue », et son niveau, de la cité de l'assaut ; « Mégapole », et le niveau de ses deux
+/// moitiés (spec #502, C32).
+fn city_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> (String, u8) {
+    view.city_of(hex).map_or_else(
         || (String::new(), 0),
-        |city| (catalog.text(city_key(city.color)), city.level),
+        |(_, city)| {
+            let feature = Feature::Site(Site::City(city.color));
+            (
+                feature_name(view, hex, feature, catalog),
+                city.total_level(),
+            )
+        },
     )
-}
-
-fn city_key(color: BasicColor) -> &'static str {
-    match color {
-        BasicColor::Red => "site.city.red",
-        BasicColor::Blue => "site.city.blue",
-        BasicColor::White => "site.city.white",
-        BasicColor::Green => "site.city.green",
-    }
 }
 
 /// Spec #273 : « Attaque souterraine », le sort qui fait entrer de loin dans la cité.
@@ -194,7 +192,7 @@ pub(super) fn cooperative_banner(
         .map(|offer| {
             // Spec #273 (C20) : la cité est nommée quand il y a le choix.
             let label = if view.cooperative_assault_offers.len() > 1 {
-                let city = catalog.text(city_key(offer.color));
+                let (city, _) = city_name(view, offer.city, catalog);
                 catalog.format("cooperative.propose_city", &[("city", &city)])
             } else {
                 catalog.text("cooperative.propose")
@@ -284,11 +282,15 @@ fn assault_banner(
 }
 
 /// Issue #450 : la cité où le joueur doit entrer avant tout autre déplacement (assaut
-/// coopératif accepté, spec #197).
+/// coopératif accepté, spec #197) ; la moitié gauche d'une Mégapole, où il entre par l'une ou l'autre
+/// (spec #502).
 pub fn cooperative_entry_city(view: &PlayerView) -> Option<Hex> {
     let assault = view.cooperative_assault.as_ref()?;
     let entering = assault.current_participant() == Some(view.player)
-        && view.figure != Some(assault.city)
+        && view
+            .figure
+            .and_then(|figure| view.city_of(figure))
+            .is_none_or(|(home, _)| home != assault.city)
         && view.combat.is_none();
     entering.then_some(assault.city)
 }

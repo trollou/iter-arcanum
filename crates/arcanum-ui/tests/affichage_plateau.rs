@@ -427,8 +427,8 @@ fn every_board_image_exists() {
     // (image de terrain) remplace les hachures de la zone interdite ; puis 76 : 9 terrains,
     // 19 sites, 4 portraits, 4 drapeaux, 4 figurines de héros, 29 d'ennemis, le brouillard et
     // 6 décors de relief, sans les jetons ronds ; puis 82 : 6 icônes des boutons d'action du
-    // plateau (fil C).
-    assert_eq!(images.len(), 82);
+    // plateau (fil C) ; spec #502 : 90, les huit moitiés de Mégapole.
+    assert_eq!(images.len(), 90);
     // Toutes les figurines d'ennemis sont dessinées depuis le fil D5 de la spec 075.
     for image in &images {
         let path = image.path(&images_dir);

@@ -55,13 +55,12 @@ impl Map {
     }
 
     /// Contenu de la case, ou rien si aucune tuile n'y est posée. Une cité en jeu y a la couleur de
-    /// sa carte.
+    /// sa carte, et y remplace ce que la tuile imprime, moitié droite d'une Mégapole comprise (MKUE
+    /// p. 18, *Megapolis* ; spec #502).
     pub fn space(&self, hex: Hex) -> Option<SpaceContent> {
         let mut space = self.printed_space(hex)?;
-        if let Some(Feature::Site(Site::City(color))) = &mut space.feature
-            && let Some(drawn) = self.cities.get(&hex)
-        {
-            *color = *drawn;
+        if let Some(color) = self.cities.get(&hex) {
+            space.feature = Some(Feature::Site(Site::City(*color)));
         }
         Some(space)
     }

@@ -841,12 +841,12 @@ fn target_label(
 
 /// Le site ou le terrain d'une case.
 fn place_name(view: &PlayerView, hex: Hex, catalog: &Catalog) -> String {
-    view.map.space(hex).map_or_else(String::new, |space| {
-        catalog.text(match space.feature {
-            Some(feature) => crate::board::feature_key(feature),
-            None => crate::board::terrain_key(space.terrain),
+    view.map
+        .space(hex)
+        .map_or_else(String::new, |space| match space.feature {
+            Some(feature) => feature_name(view, hex, feature, catalog),
+            None => catalog.text(crate::board::terrain_key(space.terrain)),
         })
-    })
 }
 
 /// Spec #252 (C20) : les sections de l'historique, dans l'ordre du combat.

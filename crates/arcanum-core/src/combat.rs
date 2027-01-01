@@ -55,9 +55,10 @@ pub struct CombatEnemy {
     pub destroyed: bool,
     /// La phase où il a été vaincu ou détruit (Déluge de flammes, spec 054, Q4).
     pub defeated_in: Option<CombatPhase>,
-    /// Le défenseur d'une cité, de sa couleur : il a le bonus de la cité jusqu'à la fin du
-    /// combat, sa créature invoquée aussi (MKUE p. 10, *City Assaults* 1 ; spec 062).
-    pub city: Option<BasicColor>,
+    /// Le défenseur d'une cité, de ses couleurs : il a les bonus de la cité jusqu'à la fin du
+    /// combat, sa créature invoquée aussi (MKUE p. 10, *City Assaults* 1 ; spec 062) ; d'une
+    /// Mégapole, ceux des deux moitiés (MKUE p. 18 ; spec #502).
+    pub city: Option<crate::CityColors>,
 }
 
 impl CombatEnemy {
@@ -66,7 +67,7 @@ impl CombatEnemy {
     ///
     /// Spec 062 : la cité blanche ajoute 1, avant toute réduction (Compendium, *Cities* S7).
     pub fn effective_armor(&self) -> u8 {
-        let city = u8::from(self.city == Some(BasicColor::White));
+        let city = u8::from(self.city_has(BasicColor::White));
         self.modifiers.iter().fold(
             self.token.enemy().definition().armor + city,
             |armor, modifier| match modifier.kind {
@@ -76,6 +77,11 @@ impl CombatEnemy {
                 _ => armor,
             },
         )
+    }
+
+    /// Le défenseur d'une cité de cette couleur, ou d'une Mégapole dont c'est une moitié.
+    fn city_has(&self, color: BasicColor) -> bool {
+        self.city.is_some_and(|colors| colors.contains(color))
     }
 
     /// Les résistances qui comptent : celles du jeton, moins celles perdues (spec 054).
@@ -168,9 +174,9 @@ impl CombatEnemy {
     fn attack_value(&self) -> Option<u8> {
         let attacker = self.attacker()?;
         let value = attack_value(attacker)?;
-        let bonus = match (self.city, attacker.enemy().definition().attack) {
-            (Some(BasicColor::Blue), EnemyAttack::Fire(_) | EnemyAttack::Ice(_)) => 2,
-            (Some(BasicColor::Blue), EnemyAttack::ColdFire(_)) => 1,
+        let bonus = match attacker.enemy().definition().attack {
+            EnemyAttack::Fire(_) | EnemyAttack::Ice(_) if self.city_has(BasicColor::Blue) => 2,
+            EnemyAttack::ColdFire(_) if self.city_has(BasicColor::Blue) => 1,
             _ => 0,
         };
         Some(value + bonus)
@@ -186,24 +192,24 @@ impl CombatEnemy {
     fn attacker_has(&self, ability: EnemyAbility) -> bool {
         self.attacker()
             .is_some_and(|token| token.enemy().definition().abilities.contains(&ability))
-            || self.city_ability() == Some(ability)
+            || self.gains_from_city(ability)
     }
 
-    /// La capacité que la cité donne au jeton qui attaque, s'il ne l'a pas déjà : Brutal dans la
+    /// La cité donne cette capacité au jeton qui attaque, qui ne l'a pas déjà : Brutal dans la
     /// cité rouge, Toxique dans la verte, pour une attaque physique (MKUE p. 10, 1.c et 1.d ;
     /// Compendium, *Cities* S5, S6).
-    fn city_ability(&self) -> Option<EnemyAbility> {
-        let attacker = self.attacker()?;
-        let definition = attacker.enemy().definition();
-        if !matches!(definition.attack, EnemyAttack::Physical(_)) {
-            return None;
-        }
-        let ability = match self.city? {
-            BasicColor::Red => EnemyAbility::Brutal,
-            BasicColor::Green => EnemyAbility::Poison,
-            _ => return None,
+    fn gains_from_city(&self, ability: EnemyAbility) -> bool {
+        let given = match ability {
+            EnemyAbility::Brutal => self.city_has(BasicColor::Red),
+            EnemyAbility::Poison => self.city_has(BasicColor::Green),
+            _ => false,
         };
-        (!definition.abilities.contains(&ability)).then_some(ability)
+        given
+            && self.attacker().is_some_and(|attacker| {
+                let definition = attacker.enemy().definition();
+                matches!(definition.attack, EnemyAttack::Physical(_))
+                    && !definition.abilities.contains(&ability)
+            })
     }
 
     /// La parade à atteindre : le double de l'attaque contre un ennemi vif (MKUE p. 9, *Block
@@ -276,7 +282,10 @@ impl CombatEnemy {
     /// Les capacités gagnées de sa cité (Brutal de la cité rouge, Toxique de la verte), absentes du
     /// jeton qui attaque (spec 062).
     pub fn city_abilities(&self) -> Vec<EnemyAbility> {
-        self.city_ability().into_iter().collect()
+        [EnemyAbility::Brutal, EnemyAbility::Poison]
+            .into_iter()
+            .filter(|&ability| self.gains_from_city(ability))
+            .collect()
     }
 }
 
@@ -1891,7 +1900,7 @@ pub(crate) fn engaging_actions(state: &GameState, player: PlayerId) -> Vec<Actio
 /// pas déjà visés dans cette phase (Q10). Un fortifié aussi en phase d'attaque à distance : son
 /// attaque n'acceptera que du siège (spec 032, Q1 et Q2). Aucune attaque pendant la parade ni
 /// l'assignation des dégâts.
-fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
+pub(crate) fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
     if !matches!(
         combat.phase,
         CombatPhase::RangedAndSiege | CombatPhase::Attack
@@ -1912,7 +1921,7 @@ fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
 /// Les ennemis qu'une parade peut viser, dans l'ordre du combat : en jeu, pas déjà parés ni visés
 /// par une parade ratée (Q10), et qui attaquent (un Invocateur par sa créature, spec 033). Seulement
 /// dans la phase de parade (MKUE p. 9, *Block Phase* 1 et 3).
-fn block_targets(combat: &Combat) -> Vec<EnemyToken> {
+pub(crate) fn block_targets(combat: &Combat) -> Vec<EnemyToken> {
     if combat.phase != CombatPhase::Block {
         return Vec::new();
     }

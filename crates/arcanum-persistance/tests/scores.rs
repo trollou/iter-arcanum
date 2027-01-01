@@ -51,6 +51,7 @@ fn record(id: &str) -> ScoreRecord {
         team: None,
         city_level: None,
         random_cities: false,
+        megapolis: None,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero: Hero::Tovak,
@@ -113,6 +114,23 @@ fn city_options_are_kept_in_the_file() {
 }
 
 #[test]
+fn megapolis_level_is_kept_in_the_file() {
+    // Spec #502 C35 : écrit seulement quand la partie en a une.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(SCORES_FILE);
+    append(&path, &record("a")).expect("sans Mégapole");
+    let text = fs::read_to_string(&path).expect("fichier");
+    assert!(!text.contains("megapolis"));
+    let megapolis = ScoreRecord {
+        megapolis: Some(9),
+        ..record("b")
+    };
+    append(&path, &megapolis).expect("avec Mégapole");
+    let games = load(&path).expect("lecture").games;
+    assert_eq!(games, vec![record("a"), megapolis]);
+}
+
+#[test]
 fn same_game_is_recorded_once() {
     // Spec #74 C2
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -151,6 +169,7 @@ fn scores_file_is_read_tolerantly() {
             team: None,
             city_level: None,
             random_cities: false,
+            megapolis: None,
             players: Vec::new(),
         }]
     );

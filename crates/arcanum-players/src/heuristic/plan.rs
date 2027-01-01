@@ -543,10 +543,14 @@ fn engaged(view: &PlayerView) -> bool {
 /// Attendu dans une cité : son assaut coopératif est accepté, il n'y est pas encore entré (MKUE p. 13,
 /// 6.b). Une suite arrêtée là ne vaut rien : ce serait renoncer.
 pub(super) fn awaited(view: &PlayerView) -> bool {
+    let inside = |city: Hex| {
+        let here = view.figure.and_then(|figure| view.city_of(figure));
+        here.is_some_and(|(home, _)| home == city)
+    };
     view.cooperative_assault.as_ref().is_some_and(|assault| {
         assault.current_participant() == Some(view.player)
             && !assault.given_up.contains(&view.player)
-            && view.figure != Some(assault.city)
+            && !inside(assault.city)
     })
 }
 
@@ -795,5 +799,40 @@ fn known_gain(view: &PlayerView, action: &Action, params: &AiParams) -> f64 {
             rival_spell_gain(view, *card, play, params)
         }
         _ => 0.0,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use arcanum_core::{
+        BasicColor, CityHalf, CityState, CooperativeAssault, CooperativeStage, GameConfig, Hero,
+        PlayerId, Scenario, apply, new_game, view,
+    };
+
+    // Spec #502, C37 — MKUE p. 13, 6.b : il entre dans la Mégapole par l'une ou l'autre moitié, et n'y est
+    // alors plus attendu.
+    #[test]
+    fn entering_either_half_of_a_megapolis_is_arriving() {
+        let config = GameConfig::solo(3, Scenario::sandbox(), Hero::Tovak);
+        let state = new_game(&config, &mut config.rngs())
+            .iter()
+            .fold(Default::default(), apply);
+        let mut view = view(&state, PlayerId::SOLO);
+        let (left, right) = (Hex::new(0, 1), Hex::new(0, -1));
+        let mut city = CityState::new(BasicColor::Green, 1);
+        city.second = Some(CityHalf {
+            hex: right,
+            color: BasicColor::White,
+            level: 1,
+        });
+        view.cities.insert(left, city);
+        let mut assault = CooperativeAssault::proposed(view.player, left, &[(view.player, 1)]);
+        assault.stage = CooperativeStage::Assaults;
+        view.cooperative_assault = Some(assault);
+        for (figure, expected) in [(Hex::ORIGIN, true), (left, false), (right, false)] {
+            view.figure = Some(figure);
+            assert_eq!(awaited(&view), expected, "{figure:?}");
+        }
     }
 }

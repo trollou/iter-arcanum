@@ -368,6 +368,14 @@ pub enum Event {
         color: crate::BasicColor,
         level: u8,
     },
+    /// Spec #502 (MKUE p. 18, *Megapolis*) : la cité de la case `city` est la moitié gauche d'une
+    /// Mégapole ; `hex` en devient la moitié droite, de cette couleur et de ce niveau.
+    MegapolisPlaced {
+        city: Hex,
+        hex: Hex,
+        color: crate::BasicColor,
+        level: u8,
+    },
     /// Le défenseur face cachée de `hex` est retourné : c'est `token` (cartes de site ; spec 043).
     EnemyTokenRevealed {
         hex: Hex,
@@ -1217,6 +1225,7 @@ impl Event {
             | Event::EnemyTokenPlaced { .. }
             | Event::DefenderPlaced { .. }
             | Event::CityPlaced { .. }
+            | Event::MegapolisPlaced { .. }
             | Event::EnemyTokenRevealed { .. }
             | Event::LastTurnAnnounced { .. }
             | Event::GameEnded { .. }
