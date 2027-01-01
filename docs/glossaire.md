@@ -275,6 +275,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Competitive Spell | Sort compétitif : l'un des quatre sorts qui visent les autres joueurs (17/20 à 20/20) | sorts du scénario (spec 064) |
 | Tile deck | Pioche de tuiles | `TileDeck` |
 | City tile / non-city tile (core) | Tuile royaume de cité / sans cité | `TileId::is_city()` |
+| Random Tiles Orientation | Orientation au hasard (provisoire, sans source française) : chaque tuile révélée est tournée au hasard (MKUE p. 16) | `Scenario::random_orientation` (spec #442, à coder) |
 | Deed card | Carte | `DeedCard` |
 | Basic Action card | Carte d'action de base | `BasicAction` |
 | Hand | Main | `hand` |
