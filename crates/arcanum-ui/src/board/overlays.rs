@@ -151,7 +151,6 @@ pub(super) fn standing_elements(input: &BoardInput<'_>, hexes: &[HexDrawing]) ->
         push_defenders(input, hex, &mut overlays);
         push_flag(input, hex, &mut overlays);
         push_figures(input, hex, &mut overlays);
-        // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
         let occupied = overlays.len() > first_on_hex || input.ruins.contains_key(&hex);
         push_relief(input, hex, occupied, &mut overlays);
     }
@@ -179,7 +178,6 @@ fn stand(input: &BoardInput<'_>, hex: Hex, (foot, size): (Vec2, Vec2)) -> Rect {
 /// Les jetons restés sur le site, le jeton errant, ou le symbole imprimé.
 fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
     let map = input.map;
-    let standing = |hex: Hex, place: (Vec2, Vec2)| stand(input, hex, place);
     let site_tokens = adventure_tokens(input, hex);
     if !site_tokens.is_empty() {
         // Spec 044, C41 : les jetons restés sur un site d'aventure, à la place du symbole
@@ -188,9 +186,9 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
         for (place, token) in site_tokens.iter().enumerate() {
             let rect = if pair {
                 let dx = if place == 0 { -PAIR_DX } else { PAIR_DX };
-                standing(hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
+                stand(input, hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
             } else {
-                standing(hex, (SITE_FOOT, ENEMY_SIZE))
+                stand(input, hex, (SITE_FOOT, ENEMY_SIZE))
             };
             overlays.push(Overlay::enemy(
                 hex,
@@ -205,7 +203,7 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
         overlays.push(Overlay::enemy(
             hex,
             OverlayKind::Rampaging,
-            standing(hex, (SITE_FOOT, ENEMY_SIZE)),
+            stand(input, hex, (SITE_FOOT, ENEMY_SIZE)),
             figure_image(token.enemy()),
             token.color(),
         ));
@@ -232,7 +230,7 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
         overlays.push(Overlay::standing(
             hex,
             kind,
-            standing(hex, (SITE_FOOT + vec2(dx, 0.0), size)),
+            stand(input, hex, (SITE_FOOT + vec2(dx, 0.0), size)),
             image,
             feature_color(feature),
         ));
@@ -241,7 +239,6 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
 
 /// Les défenseurs d'un site fortifié ou d'une cité.
 fn push_defenders(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
-    let standing = |hex: Hex, place: (Vec2, Vec2)| stand(input, hex, place);
     // Spec 043 : le défenseur, plus petit, à gauche du site, qui reste visible ; face
     // cachée, un brouillard à la couleur de sa pile (spec 075, C18). Spec #28 : tous les
     // défenseurs d'une cité, en arc devant le site.
@@ -254,7 +251,7 @@ fn push_defenders(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>)
             ..Overlay::enemy(
                 hex,
                 OverlayKind::Defender,
-                standing(hex, defender_place(place, count)),
+                stand(input, hex, defender_place(place, count)),
                 image,
                 color,
             )
@@ -264,7 +261,6 @@ fn push_defenders(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>)
 
 /// Le drapeau du héros sur un site conquis.
 fn push_flag(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
-    let standing = |hex: Hex, place: (Vec2, Vec2)| stand(input, hex, place);
     // Spec 043, C38b : le drapeau du héros (en solo, le seul à poser des Boucliers),
     // planté à gauche du site, hors de la figurine (issue privée 292).
     // Spec 062 : une cité conquise aussi.
@@ -281,7 +277,7 @@ fn push_flag(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
         overlays.push(Overlay::standing(
             hex,
             OverlayKind::Flag,
-            standing(hex, FLAG),
+            stand(input, hex, FLAG),
             flag_image(hero),
             hero_color(hero),
         ));
@@ -291,7 +287,6 @@ fn push_flag(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
 /// La figurine du joueur, puis celles des autres.
 fn push_figures(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
     let BoardInput { camera, area, .. } = *input;
-    let standing = |hex: Hex, place: (Vec2, Vec2)| stand(input, hex, place);
     // Spec 065 : la figurine est l'illustration du héros de la partie ; devant le site et
     // un peu à droite, pour ne pas en cacher le centre (spec 075, C14).
     if input.figure == Some(hex)
@@ -306,7 +301,7 @@ fn push_figures(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
                     HERO.1 * camera.zoom,
                 )
             }
-            None => standing(hex, HERO),
+            None => stand(input, hex, HERO),
         };
         let breath = if input.animations {
             breathing(input.time)
@@ -345,7 +340,7 @@ fn push_figures(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
                     HERO.1 * camera.zoom,
                 )
             }
-            None => standing(hex, (foot, HERO.1)),
+            None => stand(input, hex, (foot, HERO.1)),
         };
         overlays.push(Overlay {
             motion: hero_motion(input, other.hero, other.player, other.figure),
@@ -388,7 +383,6 @@ fn push_relief(input: &BoardInput<'_>, hex: Hex, occupied: bool, overlays: &mut 
 
 /// Les ennemis vaincus qui s'effacent.
 fn push_departing(input: &BoardInput<'_>, hexes: &[HexDrawing], overlays: &mut Vec<Overlay>) {
-    let standing = |hex: Hex, place: (Vec2, Vec2)| stand(input, hex, place);
     // Spec #5 : les ennemis vaincus s'effacent là où le plateau les dessinait avant le combat.
     for (enemy, remaining) in departing(input) {
         let hex = enemy.hex;
@@ -396,12 +390,12 @@ fn push_departing(input: &BoardInput<'_>, hexes: &[HexDrawing], overlays: &mut V
             continue;
         }
         let rect = if is_fortified_site(input, hex) {
-            standing(hex, defender_place(enemy.place, enemy.of))
+            stand(input, hex, defender_place(enemy.place, enemy.of))
         } else if (adventure_site(input, hex).is_some() || is_ruins(input, hex)) && enemy.of > 1 {
             let dx = if enemy.place == 0 { -PAIR_DX } else { PAIR_DX };
-            standing(hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
+            stand(input, hex, (vec2(dx, SITE_FOOT.y), PAIR_SIZE))
         } else {
-            standing(hex, (SITE_FOOT, ENEMY_SIZE))
+            stand(input, hex, (SITE_FOOT, ENEMY_SIZE))
         };
         // Q1 : la figurine s'affaisse vers ses pieds en s'effaçant.
         let height = rect.height() * remaining;
