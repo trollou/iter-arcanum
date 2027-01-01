@@ -288,6 +288,7 @@ fn setup_events_come_in_order() {
                 Event::GameStarted { .. } => "GameStarted",
                 Event::TilePlaced { .. } => "TilePlaced",
                 Event::TileDeckFormed { .. } => "TileDeckFormed",
+                Event::TileRotated { .. } => "TileRotated",
                 Event::TileRevealed { .. } => "TileRevealed",
                 Event::HeroFigurePlaced { .. } => "HeroFigurePlaced",
                 Event::DeckShuffled { .. } => "DeckShuffled",

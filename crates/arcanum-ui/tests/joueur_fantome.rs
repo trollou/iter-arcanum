@@ -728,10 +728,11 @@ fn options_step_toggles_dummy() {
             (1, "Scénario".to_owned()),
             (2, "Joueurs".to_owned()),
             (3, "Héros".to_owned()),
-            (4, "Options".to_owned())
+            (4, "Plateau".to_owned()),
+            (5, "Options".to_owned())
         ]
     );
-    client.command(Command::ChooseStep(NewGameStep::Hero));
+    client.command(Command::ChooseStep(NewGameStep::Board));
     client.shortcut(Shortcut::NextStep);
     let screen = screen_at(&client, &catalog);
     assert_eq!(screen.step, NewGameStep::Options);
@@ -755,7 +756,7 @@ fn options_step_toggles_dummy() {
         "Première reconnaissance · Arythea · sans joueur fantôme"
     );
     client.shortcut(Shortcut::PreviousStep);
-    assert_eq!(screen_at(&client, &catalog).step, NewGameStep::Hero);
+    assert_eq!(screen_at(&client, &catalog).step, NewGameStep::Board);
 
     start(&mut client);
     let config = started_config(&client);

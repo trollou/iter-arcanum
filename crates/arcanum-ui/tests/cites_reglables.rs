@@ -24,19 +24,19 @@ use arene::*;
 
 // --- Étape Options ---
 
-/// Nouvelle partie dans `scenario`, à `count` joueurs, à l'étape Options.
+/// Nouvelle partie dans `scenario`, à `count` joueurs, à l'étape Plateau (spec #442).
 fn options_client(scenario: ScenarioId, count: usize) -> ClientSession {
     let mut client = launch();
     client.command(Command::ChooseScenario(scenario));
     client.command(Command::SetPlayerCount(count));
-    client.command(Command::ChooseStep(NewGameStep::Options));
+    client.command(Command::ChooseStep(NewGameStep::Board));
     client
 }
 
 fn options(client: &ClientSession) -> OptionsSheet {
     match form_screen(client, &french()).sheet {
         NewGameSheet::Options(options) => options,
-        _ => panic!("étape Options attendue"),
+        _ => panic!("étape Plateau attendue"),
     }
 }
 
@@ -84,7 +84,7 @@ fn options_offer_a_global_city_level() {
     assert!(!case.checked);
     assert_eq!(case.command, Command::ToggleRandomCities);
     assert!(case.help.starts_with("La couleur de chaque cité est tirée"));
-    assert!(options(&client).dummy.is_some());
+    assert!(options(&client).dummy.is_none());
 }
 
 // C12 — MKUE p. 18 à 20 : un niveau par cité, selon le scénario et les joueurs ; rien en Première

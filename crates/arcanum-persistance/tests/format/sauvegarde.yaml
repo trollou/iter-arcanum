@@ -515,6 +515,9 @@ Event:
   - TileRevealed:
       tile: TileId
       position: TilePosition
+  - TileRotated:
+      position: TilePosition
+      rotation: u8
   - HeroFigurePlaced:
       player: PlayerId
       hex: Hex
@@ -1158,6 +1161,9 @@ Scenario:
   city_level_change: i8
   random_cities: bool
   megapolis: Option<u8>
+  chosen_shape: Option<MapShape>
+  tile_changes: Array<i8, 3>
+  random_rotation: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed

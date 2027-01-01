@@ -173,7 +173,8 @@ fn new_game_opens_on_scenario_step() {
             (1, "Scénario", true),
             (2, "Joueurs", false),
             (3, "Héros", false),
-            (4, "Options", false)
+            (4, "Plateau", false),
+            (5, "Options", false)
         ]
     );
     assert_eq!(
@@ -186,6 +187,7 @@ fn new_game_opens_on_scenario_step() {
             Command::ChooseStep(NewGameStep::Scenario),
             Command::ChooseStep(NewGameStep::Players),
             Command::ChooseStep(NewGameStep::Hero),
+            Command::ChooseStep(NewGameStep::Board),
             Command::ChooseStep(NewGameStep::Options)
         ]
     );
@@ -1188,7 +1190,7 @@ fn step_bar_switches_steps() {
     let screen = client.new_game_screen(&catalog).expect("écran");
     assert_eq!(screen.step, NewGameStep::Scenario);
     let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
-    assert_eq!(active, [true, false, false, false]);
+    assert_eq!(active, [true, false, false, false, false]);
     assert_eq!(screen.recap, "Bac à sable · Norowas");
     assert_eq!(client.seed_text(), Some("7"));
     // L1 : un autre scénario ne change pas le héros.
@@ -1345,6 +1347,7 @@ fn arrows_choose_and_switch_steps() {
         client.new_game_screen(&catalog).expect("écran").step,
         NewGameStep::Options
     );
+    client.shortcut(Shortcut::PreviousStep);
     client.shortcut(Shortcut::PreviousStep);
     assert_eq!(
         client.new_game_screen(&catalog).expect("écran").step,

@@ -471,7 +471,10 @@ fn steps_include_players() {
     let mut client = launch();
     let screen = form_screen(&client, &catalog);
     let labels: Vec<&str> = screen.steps.iter().map(|tab| tab.label.as_str()).collect();
-    assert_eq!(labels, ["Scénario", "Joueurs", "Héros", "Options"]);
+    assert_eq!(
+        labels,
+        ["Scénario", "Joueurs", "Héros", "Plateau", "Options"]
+    );
     let next = screen.next.expect("Suivant");
     assert_eq!(next.label, "Suivant : les joueurs");
     assert_eq!(next.command, Command::ChooseStep(NewGameStep::Players));
@@ -480,7 +483,7 @@ fn steps_include_players() {
     assert_eq!(screen.step, NewGameStep::Players);
     assert_eq!(screen.list_title, "Joueurs");
     let active: Vec<bool> = screen.steps.iter().map(|tab| tab.active).collect();
-    assert_eq!(active, [false, true, false, false]);
+    assert_eq!(active, [false, true, false, false, false]);
     let next = screen.next.expect("Suivant");
     assert_eq!(next.label, "Suivant : choisir le héros");
     assert_eq!(next.command, Command::ChooseStep(NewGameStep::Hero));
@@ -489,8 +492,9 @@ fn steps_include_players() {
         assert_eq!(form_screen(&client, &catalog).next, None, "{step:?}");
     }
     // ← / → passent par l'étape Joueurs.
-    client.shortcut(Shortcut::PreviousStep);
-    client.shortcut(Shortcut::PreviousStep);
+    for _ in 0..3 {
+        client.shortcut(Shortcut::PreviousStep);
+    }
     assert_eq!(form_screen(&client, &catalog).step, NewGameStep::Players);
     client.shortcut(Shortcut::NextStep);
     assert_eq!(form_screen(&client, &catalog).step, NewGameStep::Hero);
