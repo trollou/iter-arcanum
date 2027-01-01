@@ -1,6 +1,6 @@
 # #523 — Animer les figurines des héros
 
-- Statut : implémentée (validée par Mathieu le 2027-01-01, décisions D1 à D7)
+- Statut : implémentée (validée par Mathieu le 2027-01-01, décisions D1 à D7 ; D8 après la fusion)
 - Issue : #523 (milestone v0.8.0) ; reprend la partie « héros » de #4, qui garde les monstres
 - Dépend de : spec 075 (essai d'animation : respiration C34, glissement C35, L6, L7), spec #5 (préférence « Animations »),
   spec #200 (coups animés de l'ordinateur), spec #192 (figurines des autres joueurs), spec 081 (bruits de pas) ; toutes implémentées
@@ -148,8 +148,8 @@ Non concernés : sauvegarde, tutoriel (aucune étape n'attend la fin d'un trajet
 
 **Ergonomie** (`docs/ergonomie.md`) : G9 (les animations se coupent et n'empêchent jamais de consulter ni de jouer), M2 (rien n'est
 dit par la seule animation). **Exception à M1** (« moins d'une seconde ») : la séquence dure 4,9 s et ne montre aucun changement.
-C'est un mouvement d'ambiance demandé par Mathieu, qui ne bloque rien et reste absent 10 s sur 15. Un long trajet dépasse aussi
-la seconde (D3).
+C'est un mouvement d'ambiance demandé par Mathieu, qui ne bloque rien et reste absent 10 s sur 15. Un trajet de quatre
+  cases ou plus dépasse aussi la seconde (D8).
 
 **Parties préparées** : aucune nouvelle. `monastere` (Arythea), `competences` (Tovak), `competences-goldyx`,
 `competences-norowas` : attendre une séquence, puis jouer un déplacement de deux cases. Une partie à plusieurs pour C9 et C10.
@@ -176,5 +176,5 @@ Aucune.
 - **D6** (Mathieu, 2027-01-01) — Deux bruits de pas par case, un à chaque pied posé. Cas C13. La spec 081 (C14 : un bruit par case)
   est corrigée dans la même PR.
 - **D7** (Mathieu, 2027-01-01) — À plusieurs, tous les héros jouent leur séquence, décalées au départ. Cas C9, C10.
-- **D8** (Mathieu, 2027-01-01, après la fusion) — 300 ms par case, à l'essai : en jeu, 550 ms sont trop lents. La marche garde deux pas
+- **D8** (Mathieu, 2027-01-01, après la fusion) — 300 ms par case : en jeu, 550 ms sont trop lents. La marche garde deux pas
   et deux bruits par case ; les séquences ne changent pas. Cas C6, C8, C13.
