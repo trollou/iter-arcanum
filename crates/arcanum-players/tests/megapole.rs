@@ -288,6 +288,23 @@ fn computer_values_its_share_of_a_megapolis_from_either_side() {
         // L'entrée payée, la même issue avant et après le pas.
         assert_eq!(left.1, left.2, "{rages} Rages");
     }
+
+    // La part tirée garde les deux bonus : rouge, des Épéistes Brutaux.
+    let state = cooperatif::act(
+        &together(LEFT, RAGES),
+        cooperatif::propose(&[(LEA, 1), (SAM, 1)]),
+    );
+    let mut seen = view(&cooperatif::act(&state, cooperatif::ACCEPT), LEA);
+    seen.hand = cards(BasicAction::March, 3);
+    seen.hand.extend(cards(BasicAction::Rage, 3));
+    let assault = seen.cooperative_assault.as_mut().expect("assaut accepté");
+    assault.shares[0].enemies = vec![token(Enemy::Swordsmen, 1)];
+    let mut worth = |color: BasicColor| {
+        let city = seen.cities.get_mut(&CITY).expect("la Mégapole");
+        city.second.as_mut().expect("moitié droite").color = color;
+        own_share_outcome(&seen, &normal()).expect("Léa peut entrer")
+    };
+    assert!(worth(BasicColor::Red) < worth(BasicColor::Blue));
 }
 
 // C37 — MKUE p. 13, 2.d : un équipier au pied d'une moitié ou de l'autre attire autant vers la même cité.
