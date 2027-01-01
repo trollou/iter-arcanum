@@ -150,7 +150,7 @@ let pick={},ui={nuit:'0',dessin:'neuf'};
 try{const o=JSON.parse(localStorage.getItem('cases')||'{}');pick=o.pick||{};Object.assign(ui,o.ui)}catch{}
 const chosen=id=>pick[id]===undefined?by[id][4][0][1]:pick[id];
 const save=()=>{try{localStorage.setItem('cases',JSON.stringify({pick,ui}))}catch{}};
-const ART=[['terrier','Sombre Terrier','wasteland','spawning_grounds',['site/spawning_grounds'],'Des galeries sous les racines d\'un arbre mort, des yeux dans chacune.',[['racines','Racines']]],
+const ART=[['terrier','Sombre Terrier','wasteland','spawning_grounds',['site/spawning_grounds'],'Un arbre mort, des galeries entre ses racines, des yeux dans chacune et dans le tronc.',[['racines','Arbre mort']]],
 ['monastere','Monastère','plains','monastery',['site/monastery'],'Un vrai clocher de pierre et sa flèche, une rosace, des vitraux et des contreforts, une cour dallée, un muret fleuri et des cyprès. La cloche se balance toujours.'],
 ['plaine','Prairie','plains',0,['terrain/plains'],'De vraies touffes aux brins courbes, des fleurs, des nuances de vert.'],
 ['desert','Désert','desert',0,['terrain/desert'],'Des dunes avec une face éclairée et une face à l\'ombre, des rides de vent, quelques pierres.'],
