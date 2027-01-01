@@ -9,12 +9,12 @@
 #![allow(dead_code)]
 
 use arcanum_core::{
-    Action, BasicColor, CardPlay, EnemyColor, Event, GameConfig, GameRngs, GameState, Hero, Hex,
-    PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply, decide, legal_actions, new_game,
-    pending_decision,
+    Action, BasicColor, CardPlay, EnemyColor, Event, GameConfig, GameContent, GameRngs, GameState,
+    Hero, Hex, PlayerId, Scenario, SidewaysEffect, Tactic, TileId, apply, decide, legal_actions,
+    new_game, pending_decision,
 };
 
-use crate::arene::{CITY, CITY_POSITION, NEAR_CITY, wound};
+use crate::arene::{CITY, CITY_POSITION, KEEP_POSITION, NEAR_CITY, RIGHT_HALF, wound};
 
 pub const LEA: PlayerId = PlayerId(0);
 
@@ -599,4 +599,62 @@ pub fn two_cities() -> GameState {
         state = apply(state, &Event::DefenderPlaced { token, hex });
     }
     placed(&state, MAX, Hex::new(2, -5))
+}
+
+/// Une Mégapole bleue et verte (4 + 4) ajoutée à l'état : sa garnison, face visible, `Grey, Violet,
+/// White` à gauche et `Grey, Brown, White` à droite, avec une tuile de plus à l'est.
+pub fn with_megapolis(mut state: GameState) -> GameState {
+    let east = (3..=11)
+        .map(TileId::Countryside)
+        .find(|&free| state.map().tiles().all(|(_, tile)| tile != free))
+        .expect("une tuile de campagne libre");
+    let decor = [
+        Event::TileRevealed {
+            tile: east,
+            position: KEEP_POSITION,
+        },
+        Event::TileRevealed {
+            tile: TileId::Core(6),
+            position: CITY_POSITION,
+        },
+        Event::CityPlaced {
+            hex: CITY,
+            color: BasicColor::Blue,
+            level: 4,
+        },
+        Event::MegapolisPlaced {
+            city: CITY,
+            hex: RIGHT_HALF,
+            color: BasicColor::Green,
+            level: 4,
+        },
+    ];
+    state = decor.iter().fold(state, apply);
+    for (hex, color) in [(CITY, BasicColor::Blue), (RIGHT_HALF, BasicColor::Green)] {
+        for &pile in GameContent::embedded().city_garrison(color, 4) {
+            let token = state.enemy_pile(pile)[0];
+            state = apply(state, &Event::DefenderPlaced { token, hex });
+        }
+        for token in state.enemy_tokens_at(hex).to_vec() {
+            state = apply(state, &Event::EnemyTokenRevealed { hex, token });
+        }
+    }
+    state
+}
+
+/// Coopération éclair à deux, au tour de Léa, voisine de la seule moitié gauche ; Sam sur `sam`.
+pub fn megapolis_cooperation(sam: Hex) -> GameState {
+    let scenario = Scenario::blitz_cooperation()
+        .with_megapolis(8)
+        .expect("deux cités");
+    let state = apply(
+        start(scenario, 2),
+        &Event::DummyTacticDrawn {
+            tactic: Tactic::Planning,
+        },
+    );
+    let state = take(&state, SAM, Tactic::GreatStart);
+    let state = take(&state, LEA, Tactic::EarlyBird);
+    let state = with_megapolis(state);
+    placed(&placed(&state, LEA, NEAR_CITY), SAM, sam)
 }

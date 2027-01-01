@@ -24,15 +24,6 @@ use cooperatif::{LEA, SAM};
 /// Les graines essayées pour un tirage.
 const SEEDS: std::ops::Range<u64> = 0..20;
 
-/// La case de la tuile à l'est, voisine de la seule moitié droite (clairière ou plaine).
-const NEAR_RIGHT: Hex = Hex::new(6, -5);
-
-fn sandbox_megapolis(level: u8) -> Scenario {
-    Scenario::sandbox()
-        .with_megapolis(level)
-        .expect("Mégapole permise au bac à sable")
-}
-
 /// Une cité révélée par l'exploration : ses moitiés (case, couleur, niveau) et ses défenseurs.
 #[derive(Clone, Debug, Default)]
 struct Revealed {
@@ -115,30 +106,6 @@ fn explored(level: u8, tile: TileId, right: BasicColor) -> (Vec<Event>, GameStat
             (events, after)
         })
         .unwrap_or_else(|| panic!("aucune graine ne tire une moitié droite {right:?}"))
-}
-
-/// Une Mégapole conquise par le joueur seul : `shields` Boucliers, la figurine sur `figure`.
-fn conquered(tile: TileId, right: BasicColor, figure: Hex, hand: Vec<CardId>) -> Vec<Event> {
-    let mut events = City {
-        scenario: sandbox_megapolis(9),
-        tile,
-        figure,
-        hand,
-        defenders: Vec::new(),
-        right: Some(RightHalf {
-            color: right,
-            level: 4,
-            defenders: Vec::new(),
-        }),
-        east: Some(TileId::Countryside(3)),
-        ..City::default()
-    }
-    .events();
-    events.push(Event::CityConquered {
-        hex: CITY,
-        leader: SOLO,
-    });
-    events
 }
 
 // --- Révélation ---
@@ -309,7 +276,7 @@ fn megapolis_next_to_the_explorer_is_revealed() {
 #[test]
 fn megapolis_right_half_ignores_its_terrain() {
     for time in [TimeOfDay::Day, TimeOfDay::Night] {
-        let mut events = conquered(
+        let mut events = conquered_megapolis(
             TileId::Core(6),
             BasicColor::Green,
             CITY,
@@ -337,7 +304,7 @@ fn megapolis_right_half_ignores_its_terrain() {
 #[test]
 fn megapolis_right_half_is_no_forest() {
     let restoration = CardId::new(DeedCard::Spell(Spell::Restoration), 1);
-    let state = state_of(&conquered(
+    let state = state_of(&conquered_megapolis(
         TileId::Core(7),
         BasicColor::Green,
         RIGHT_HALF,
@@ -445,40 +412,6 @@ fn megapolis_garrison_borrows_from_other_piles() {
 
 // --- Assaut ---
 
-/// Voisine des deux moitiés (plaine ou colline N-E de la tuile de cité).
-const NEAR_BOTH: Hex = Hex::new(5, -6);
-
-/// Plaine O de la tuile posée en 2A, voisine de la seule moitié droite.
-const BELOW_RIGHT: Hex = Hex::new(5, -4);
-
-/// Le village S-O de la tuile posée en 2A, à un pas de `BELOW_RIGHT`.
-const EAST_VILLAGE: Hex = Hex::new(5, -3);
-
-/// Les défenseurs de la moitié droite verte, de niveau 4.
-fn green_defenders() -> Vec<EnemyToken> {
-    vec![
-        guardsmen(),
-        token(Enemy::Minotaur, 1),
-        token(Enemy::Gunners, 1),
-    ]
-}
-
-/// Une Mégapole bleue et verte (5 + 4), défenseurs visibles, la figurine voisine des deux moitiés.
-fn standing(figure: Hex) -> City {
-    City {
-        scenario: sandbox_megapolis(9),
-        figure,
-        face_up: true,
-        right: Some(RightHalf {
-            color: BasicColor::Green,
-            level: 4,
-            defenders: green_defenders(),
-        }),
-        east: Some(TileId::Countryside(3)),
-        ..City::default()
-    }
-}
-
 fn both_garrisons() -> Vec<EnemyToken> {
     [blue_defenders(), green_defenders()].concat()
 }
@@ -527,14 +460,6 @@ fn defeating(state: &GameState, defeated: &[EnemyToken]) -> GameState {
         })
 }
 
-fn shield(enemy: EnemyToken) -> Event {
-    Event::CityShieldPlaced {
-        player: SOLO,
-        hex: CITY,
-        enemy,
-    }
-}
-
 fn revealed_tokens(events: &[Event]) -> Vec<EnemyToken> {
     events
         .iter()
@@ -553,7 +478,7 @@ fn stepping_next_to_either_half_reveals_all() {
             let decor = City {
                 face_up: false,
                 time,
-                ..standing(from)
+                ..standing_megapolis(from)
             };
             let events = events_of(&marching(&decor), &move_to(to));
             assert_eq!(
@@ -571,7 +496,7 @@ fn stepping_next_to_either_half_reveals_all() {
 fn route_to_a_half_stops_when_any_defender_is_revealed() {
     let mut decor = City {
         face_up: false,
-        ..standing(EAST_VILLAGE)
+        ..standing_megapolis(EAST_VILLAGE)
     };
     if let Some(right) = &mut decor.right {
         right.defenders.clear();
@@ -591,7 +516,7 @@ fn route_to_a_half_stops_when_any_defender_is_revealed() {
 fn megapolis_assault_faces_both_garrisons() {
     let decor = City {
         placed: vec![(prowlers(), BELOW_RIGHT)],
-        ..standing(NEAR_RIGHT)
+        ..standing_megapolis(NEAR_RIGHT)
     };
     let state = marching(&decor);
     let events = events_of(&state, &move_to(RIGHT_HALF));
@@ -636,14 +561,14 @@ fn megapolis_assault_faces_both_garrisons() {
 // aucune.
 #[test]
 fn either_half_can_be_entered() {
-    let decor = standing(NEAR_BOTH);
+    let decor = standing_megapolis(NEAR_BOTH);
     for half in [CITY, RIGHT_HALF] {
         let state = assaulting(&decor, half);
         assert_eq!(fought(&state), both_garrisons(), "{half:?}");
         assert_eq!(state.figure(SOLO), Some(half));
     }
     let routes = |figure| {
-        legal_actions(&marching(&standing(figure)), SOLO)
+        legal_actions(&marching(&standing_megapolis(figure)), SOLO)
             .into_iter()
             .filter_map(|action| match action {
                 Action::FollowRoute { to } => Some(to),
@@ -655,7 +580,7 @@ fn either_half_can_be_entered() {
     // Le trajet jusqu'à la moitié droite est un assaut.
     assert!(routes(EAST_VILLAGE).contains(&RIGHT_HALF));
     let events = events_of(
-        &marching(&standing(EAST_VILLAGE)),
+        &marching(&standing_megapolis(EAST_VILLAGE)),
         &Action::FollowRoute { to: RIGHT_HALF },
     );
     assert!(events.contains(&Event::AssaultStarted {
@@ -680,7 +605,7 @@ fn colored_assault(
             level: 4,
             defenders: right,
         }),
-        ..standing(NEAR_BOTH)
+        ..standing_megapolis(NEAR_BOTH)
     };
     assaulting(&decor, CITY)
 }
@@ -730,14 +655,17 @@ fn red_and_green_megapolis_adds_both_abilities() {
 #[test]
 fn megapolis_keeps_shields_from_either_side() {
     let beaten = [token(Enemy::FireMages, 1), guardsmen()];
-    let state = defeating(&assaulting(&standing(NEAR_BOTH), RIGHT_HALF), &beaten);
+    let state = defeating(
+        &assaulting(&standing_megapolis(NEAR_BOTH), RIGHT_HALF),
+        &beaten,
+    );
     let events = events_of(&state, &Action::EndCombat);
     assert_eq!(
         events,
         [
             Event::CombatEnded { player: SOLO },
-            shield(beaten[0]),
-            shield(beaten[1]),
+            city_shield(beaten[0]),
+            city_shield(beaten[1]),
             Event::HeroWithdrew {
                 player: SOLO,
                 from: RIGHT_HALF,
@@ -752,7 +680,7 @@ fn megapolis_keeps_shields_from_either_side() {
     assert!(!city.is_conquered());
 
     // Il n'en reste qu'à gauche : entrer à droite les combat tous.
-    let mut decor = standing(NEAR_RIGHT);
+    let mut decor = standing_megapolis(NEAR_RIGHT);
     decor.defenders = vec![token(Enemy::IceMages, 1), token(Enemy::Freezers, 1)];
     if let Some(right) = &mut decor.right {
         right.defenders.clear();
@@ -771,7 +699,7 @@ fn megapolis_stands_while_either_half_is_defended() {
         (blue_defenders(), green_defenders()),
         (green_defenders(), blue_defenders()),
     ] {
-        let state = defeating(&assaulting(&standing(NEAR_BOTH), CITY), &beaten);
+        let state = defeating(&assaulting(&standing_megapolis(NEAR_BOTH), CITY), &beaten);
         let events = events_of(&state, &Action::EndCombat);
         let withdrawal = Event::HeroWithdrew {
             player: SOLO,
@@ -786,12 +714,12 @@ fn megapolis_stands_while_either_half_is_defended() {
 #[test]
 fn megapolis_falls_as_one_city() {
     let state = defeating(
-        &assaulting(&standing(NEAR_BOTH), RIGHT_HALF),
+        &assaulting(&standing_megapolis(NEAR_BOTH), RIGHT_HALF),
         &both_garrisons(),
     );
     let events = events_of(&state, &Action::EndCombat);
     let mut expected = vec![Event::CombatEnded { player: SOLO }];
-    expected.extend(both_garrisons().into_iter().map(shield));
+    expected.extend(both_garrisons().into_iter().map(city_shield));
     expected.push(Event::CityConquered {
         hex: CITY,
         leader: SOLO,
@@ -809,7 +737,7 @@ fn megapolis_falls_as_one_city() {
     assert_eq!(after.cities().len(), 1);
 
     // Spec 062, L1 : sans aucun défenseur, conquise en entrant, par la droite aussi.
-    let mut empty = standing(NEAR_RIGHT);
+    let mut empty = standing_megapolis(NEAR_RIGHT);
     empty.defenders.clear();
     if let Some(right) = &mut empty.right {
         right.defenders.clear();
@@ -828,7 +756,7 @@ fn underground_attack_reaches_either_half() {
     let mut events = City {
         time: TimeOfDay::Night,
         hand: vec![underground],
-        ..standing(VILLAGE)
+        ..standing_megapolis(VILLAGE)
     }
     .events();
     events.push(Event::ManaTokenGained {
@@ -857,64 +785,6 @@ fn underground_attack_reaches_either_half() {
 }
 
 // --- Assaut coopératif ---
-
-/// Une Mégapole bleue et verte (4 + 4) ajoutée à l'état : sa garnison, face visible, `Grey, Violet,
-/// White` à gauche et `Grey, Brown, White` à droite, avec une tuile de plus à l'est.
-fn with_megapolis(mut state: GameState) -> GameState {
-    let east = (3..=11)
-        .map(TileId::Countryside)
-        .find(|&free| state.map().tiles().all(|(_, tile)| tile != free))
-        .expect("une tuile de campagne libre");
-    let decor = [
-        Event::TileRevealed {
-            tile: east,
-            position: KEEP_POSITION,
-        },
-        Event::TileRevealed {
-            tile: TileId::Core(6),
-            position: CITY_POSITION,
-        },
-        Event::CityPlaced {
-            hex: CITY,
-            color: BasicColor::Blue,
-            level: 4,
-        },
-        Event::MegapolisPlaced {
-            city: CITY,
-            hex: RIGHT_HALF,
-            color: BasicColor::Green,
-            level: 4,
-        },
-    ];
-    state = decor.iter().fold(state, apply);
-    for (hex, color) in [(CITY, BasicColor::Blue), (RIGHT_HALF, BasicColor::Green)] {
-        for &pile in GameContent::embedded().city_garrison(color, 4) {
-            let token = state.enemy_pile(pile)[0];
-            state = apply(state, &Event::DefenderPlaced { token, hex });
-        }
-        for token in state.enemy_tokens_at(hex).to_vec() {
-            state = apply(state, &Event::EnemyTokenRevealed { hex, token });
-        }
-    }
-    state
-}
-
-/// Coopération éclair à deux, au tour de Léa, voisine de la seule moitié gauche ; Sam sur `sam`.
-fn blitz_cooperation(sam: Hex) -> GameState {
-    let scenario = Scenario::blitz_cooperation()
-        .with_megapolis(8)
-        .expect("deux cités");
-    let state = apply(
-        cooperatif::start(scenario, 2),
-        &Event::DummyTacticDrawn {
-            tactic: Tactic::Planning,
-        },
-    );
-    let state = cooperatif::take(&state, SAM, Tactic::GreatStart);
-    let state = cooperatif::take(&state, LEA, Tactic::EarlyBird);
-    let state = with_megapolis(state);
-    cooperatif::placed(&cooperatif::placed(&state, LEA, NEAR_CITY), SAM, sam)
-}
 
 fn whole_garrison(state: &GameState) -> Vec<EnemyToken> {
     [CITY, RIGHT_HALF]
@@ -974,7 +844,7 @@ fn coop_fight(state: &GameState, half: Hex, beaten: usize) -> (Vec<Event>, GameS
 // sont tirées sur toute la garnison.
 #[test]
 fn cooperative_assault_from_both_sides() {
-    let state = blitz_cooperation(BELOW_RIGHT);
+    let state = cooperatif::megapolis_cooperation(BELOW_RIGHT);
     assert_eq!(
         cooperatif::proposals(&state, LEA),
         (1..=5)
@@ -1005,7 +875,7 @@ fn cooperative_assault_from_both_sides() {
     );
     // Voisin de la seule moitié droite, on propose aussi.
     let from_right = cooperatif::placed(
-        &cooperatif::placed(&blitz_cooperation(NEAR_CITY), LEA, FAR_AWAY),
+        &cooperatif::placed(&cooperatif::megapolis_cooperation(NEAR_CITY), LEA, FAR_AWAY),
         LEA,
         BELOW_RIGHT,
     );
@@ -1018,7 +888,7 @@ const FAR_AWAY: Hex = Hex::ORIGIN;
 // C17 — MKUE p. 13, 6 et 7 : chacun par sa moitié ; il reste des défenseurs, chacun revient à sa case.
 #[test]
 fn cooperative_participants_enter_their_own_side() {
-    let state = accepted(&blitz_cooperation(BELOW_RIGHT));
+    let state = accepted(&cooperatif::megapolis_cooperation(BELOW_RIGHT));
     assert_eq!(steps(&cooperatif::move_points(&state, 2), LEA), [CITY]);
     let (_, state) = coop_fight(&state, CITY, 2);
     assert_eq!(cooperatif::picker(&state), SAM);
@@ -1052,7 +922,11 @@ fn cooperative_participants_enter_their_own_side() {
     assert_eq!((city.shields_of(LEA), city.shields_of(SAM)), (2, 3));
 
     // Tous vaincus : une conquête, chacun dans sa moitié.
-    let (_, state) = coop_fight(&accepted(&blitz_cooperation(BELOW_RIGHT)), CITY, 3);
+    let (_, state) = coop_fight(
+        &accepted(&cooperatif::megapolis_cooperation(BELOW_RIGHT)),
+        CITY,
+        3,
+    );
     let (events, state) = coop_fight(&state, RIGHT_HALF, 3);
     let conquered: Vec<&Event> = events
         .iter()
@@ -1077,7 +951,7 @@ fn cooperative_participant_next_to_both_halves_may_choose() {
         (NEAR_CITY, CITY, Hex::new(4, -6)),
         (BELOW_RIGHT, RIGHT_HALF, Hex::new(6, -6)),
     ] {
-        let beside = cooperatif::placed(&blitz_cooperation(NEAR_BOTH), LEA, lea);
+        let beside = cooperatif::placed(&cooperatif::megapolis_cooperation(NEAR_BOTH), LEA, lea);
         let token = beside.enemy_pile(EnemyColor::Green)[0];
         let errant = Event::EnemyTokenPlaced {
             hex: rampaging,
@@ -1140,17 +1014,6 @@ fn remote_initiator_reaches_either_half_underground() {
 
 // --- Mégapole conquise ---
 
-/// Comme `conquered`, avec ces Boucliers du joueur, et `extra` posés après.
-fn led(tile: TileId, right: BasicColor, figure: Hex, extra: Vec<Event>) -> GameState {
-    let hand = City::default().hand;
-    let mut events = conquered(tile, right, figure, hand);
-    let conquest = events.pop().expect("la conquête");
-    events.extend([gargoyle(), minotaur(), guardsmen(), monks()].map(shield));
-    events.push(conquest);
-    events.extend(extra);
-    state_of(&events)
-}
-
 fn legal(state: &GameState) -> Vec<Action> {
     legal_actions(state, SOLO)
 }
@@ -1159,7 +1022,7 @@ fn legal(state: &GameState) -> Vec<Action> {
 #[test]
 fn moving_between_halves_costs_two() {
     for (from, to) in [(CITY, RIGHT_HALF), (RIGHT_HALF, CITY)] {
-        let state = led(TileId::Core(6), BasicColor::Green, from, Vec::new());
+        let state = led_megapolis(TileId::Core(6), BasicColor::Green, from, Vec::new());
         let state = done(&state, basic(card(March, 1)));
         assert_eq!(
             events_of(&state, &move_to(to)),
@@ -1171,7 +1034,7 @@ fn moving_between_halves_costs_two() {
             }]
         );
     }
-    let state = led(TileId::Core(6), BasicColor::Green, NEAR_RIGHT, Vec::new());
+    let state = led_megapolis(TileId::Core(6), BasicColor::Green, NEAR_RIGHT, Vec::new());
     let state = done(&state, basic(card(March, 1)));
     let state = done(&state, basic(card(March, 2)));
     let steps: Vec<Hex> = events_of(&state, &Action::FollowRoute { to: CITY })
@@ -1196,7 +1059,7 @@ fn challenge_needs_the_adjacent_half() {
                 level: 4,
                 defenders: Vec::new(),
             }),
-            ..standing(figure)
+            ..standing_megapolis(figure)
         }
         .state();
         let state = apply(
@@ -1227,7 +1090,7 @@ fn megapolis_sells_what_both_cities_sell() {
     for figure in [CITY, RIGHT_HALF] {
         let mut extra = spell_offer(&[spell(Spell::Fireball)]);
         extra.extend(deal(CommonDeck::Artifacts, Offer::Spells, &artifacts, 0));
-        let state = led(TileId::Core(6), BasicColor::Red, figure, extra);
+        let state = led_megapolis(TileId::Core(6), BasicColor::Red, figure, extra);
         let state = done(&state, Action::Interact);
         assert_eq!(state.influence_points(SOLO), 4, "{figure:?}");
         let sells = |influence| {
@@ -1267,7 +1130,7 @@ fn white_half_recruits_from_either_space() {
         1,
     ));
     for figure in [CITY, RIGHT_HALF] {
-        let state = led(TileId::Core(5), BasicColor::White, figure, extra.clone());
+        let state = led_megapolis(TileId::Core(5), BasicColor::White, figure, extra.clone());
         let places = recruit_places(&view(&state, SOLO));
         for half in [CITY, RIGHT_HALF] {
             assert_eq!(places.get(&half), Some(&offered.to_vec()), "{half:?}");
@@ -1308,7 +1171,7 @@ fn megapolis_hand_bonus_counts_once() {
         (RIGHT_HALF, 2),
         (EAST_VILLAGE, 0),
     ] {
-        let state = led(TileId::Core(6), BasicColor::Green, figure, Vec::new());
+        let state = led_megapolis(TileId::Core(6), BasicColor::Green, figure, Vec::new());
         assert_eq!(state.city_hand_bonus(SOLO), bonus, "{figure:?}");
         // Une carte jouée sur cinq : la main revient à la limite, 5 et le bonus.
         let state = done(&state, basic(card(March, 1)));
@@ -1344,7 +1207,7 @@ fn megapolis_has_one_leader_and_scores_once() {
         state = cooperatif::take(&state, cooperatif::picker(&state), tactic);
     }
     // Sam a posé le premier Bouclier ; il ne reste qu'un défenseur, à droite, que Léa vainc.
-    let state = with_megapolis(state);
+    let state = cooperatif::with_megapolis(state);
     let last = *state
         .enemy_tokens_at(RIGHT_HALF)
         .last()
@@ -1409,7 +1272,7 @@ fn megapolis_ends_the_conquest_as_one_city() {
     let elsewhere = Hex::new(30, -30);
     let mut events = City {
         scenario,
-        ..standing(NEAR_BOTH)
+        ..standing_megapolis(NEAR_BOTH)
     }
     .events();
     events.extend([

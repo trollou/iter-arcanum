@@ -1780,3 +1780,96 @@ pub fn explore_somewhere(state: &GameState, rngs: &mut GameRngs) -> Vec<Event> {
         state.map().tiles().collect::<Vec<_>>()
     );
 }
+
+// --- Mégapole (spec #502) ---
+
+/// La case de la tuile à l'est, voisine de la seule moitié droite (clairière ou plaine).
+pub const NEAR_RIGHT: Hex = Hex::new(6, -5);
+
+/// Voisine des deux moitiés (plaine ou colline N-E de la tuile de cité).
+pub const NEAR_BOTH: Hex = Hex::new(5, -6);
+
+/// Plaine O de la tuile posée en 2A, voisine de la seule moitié droite.
+pub const BELOW_RIGHT: Hex = Hex::new(5, -4);
+
+/// Le village S-O de la tuile posée en 2A, à un pas de `BELOW_RIGHT`.
+pub const EAST_VILLAGE: Hex = Hex::new(5, -3);
+
+pub fn sandbox_megapolis(level: u8) -> Scenario {
+    Scenario::sandbox()
+        .with_megapolis(level)
+        .expect("Mégapole permise au bac à sable")
+}
+
+/// Les défenseurs de la moitié droite verte, de niveau 4.
+pub fn green_defenders() -> Vec<EnemyToken> {
+    vec![
+        guardsmen(),
+        token(Enemy::Minotaur, 1),
+        token(Enemy::Gunners, 1),
+    ]
+}
+
+/// Une Mégapole bleue et verte (5 + 4), défenseurs visibles, la figurine voisine des deux moitiés.
+pub fn standing_megapolis(figure: Hex) -> City {
+    City {
+        scenario: sandbox_megapolis(9),
+        figure,
+        face_up: true,
+        right: Some(RightHalf {
+            color: BasicColor::Green,
+            level: 4,
+            defenders: green_defenders(),
+        }),
+        east: Some(TileId::Countryside(3)),
+        ..City::default()
+    }
+}
+
+/// Une Mégapole conquise par le joueur seul, sans défenseur ni Bouclier, la figurine sur `figure`.
+pub fn conquered_megapolis(
+    tile: TileId,
+    right: BasicColor,
+    figure: Hex,
+    hand: Vec<CardId>,
+) -> Vec<Event> {
+    let mut events = City {
+        scenario: sandbox_megapolis(9),
+        tile,
+        figure,
+        hand,
+        defenders: Vec::new(),
+        right: Some(RightHalf {
+            color: right,
+            level: 4,
+            defenders: Vec::new(),
+        }),
+        east: Some(TileId::Countryside(3)),
+        ..City::default()
+    }
+    .events();
+    events.push(Event::CityConquered {
+        hex: CITY,
+        leader: SOLO,
+    });
+    events
+}
+
+pub fn city_shield(enemy: EnemyToken) -> Event {
+    Event::CityShieldPlaced {
+        player: SOLO,
+        hex: CITY,
+        enemy,
+    }
+}
+
+/// Comme `conquered_megapolis`, avec ces Boucliers du joueur, et `extra` posés après.
+pub fn led_megapolis(tile: TileId, right: BasicColor, figure: Hex, extra: Vec<Event>) -> GameState {
+    let hand = City::default().hand;
+    let mut events = conquered_megapolis(tile, right, figure, hand);
+    let conquest = events.pop().expect("la conquête");
+    events.extend([gargoyle(), minotaur(), guardsmen(), monks()].map(city_shield));
+    events.push(conquest);
+    events.extend(extra);
+    state_of(&events)
+}
