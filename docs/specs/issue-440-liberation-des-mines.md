@@ -335,8 +335,8 @@ Champs ajoutés à la vue : les mines occupées, avec pour chacune si elle a dé
 « ⏎ » : saut de ligne, une puce par ligne. Clés réutilisées : `site.mine.*` (« Mine verte »), `board.hover.mine.gain`,
 `board.hover.adventure.enemies_waiting` (« Vous y attendent : {enemies} ») et `.fight` (« Entrer : combat, récompense :
 {reward} »), `adventure.enter` (« Entrer dans : {site} »), `adventure.confirm.fight_waiting`, `.fight_drawn` (« Combat contre 1 ennemi(s)
-tiré(s) au hasard (donjon). »), `.reward`, `.no_undo`, `board.hover.city.shields`, `.offer_red`, `score.outcome.success` («
-Mission accomplie ! »), `score.winner`, `score.title_bonus`, `score.reason.last_round`.
+tiré(s) au hasard (donjon). »), `.reward`, `.no_undo`, `board.hover.city.shields`, `.offer_red`, `score.outcome.success`
+(« Mission accomplie ! »), `score.winner`, `score.title_bonus`, `score.reason.last_round`.
 
 ## Interface
 
