@@ -327,8 +327,10 @@ Captures de la maquette (1366 × 768) dans les fichiers du projet, `captures/442
   ```
 
 - **À droite** : le schéma de la forme (C31), son nom et son aide, puis l'aide de chaque option ; la fin défile (E6). Le schéma
-  est dessiné par le code : tuile de départ en or, tuiles révélées d'avance en vert, emplacements permis en gris. Une ligne sous
-  lui nomme ces couleurs, ce que la maquette ne fait pas encore (K3, `new_game.board.legend`).
+  est dessiné par le code : chaque tuile par ses **sept cases, droites comme sur le plateau de jeu** (un seul hexagone par tuile
+  serait penché), séparée de ses voisines par un trait plus épais que celui des cases ; tuile de départ en or, tuiles révélées
+  d'avance en vert, emplacements permis en gris. Une ligne sous lui nomme ces couleurs, ce que la maquette ne fait pas encore
+  (K3, `new_game.board.legend`).
 - **Boutons grisés** : la raison en infobulle (C25, B4).
 - **Plateau de jeu** : rien de nouveau à dessiner, chaque case l'est déjà séparément (C10, `PlayerView::map`) ; vérification à
   l'œil.
