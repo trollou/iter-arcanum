@@ -181,6 +181,34 @@ fn no_entry_onto_another_hero_when_end_of_round_must_be_announced() {
     }
 }
 
+// L17, spec #439 (L1) — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
+// carte jouée, on l'attaque ou on subit la retraite forcée ; l'annonce laisserait deux figurines sur la même case.
+#[test]
+fn no_announcement_from_another_heros_space() {
+    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
+    // Deck vide, des cartes en main, et des Paysans pour le déplacement.
+    let state = state
+        .deck(A)
+        .to_vec()
+        .into_iter()
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDrawn { player: A, card })
+        });
+    let state = recruited(&state, A, UnitCard::new(Unit::Peasants, 1));
+    let announces = |state: &GameState| legal(state).contains(&Action::AnnounceEndOfRound);
+    assert!(announces(&state));
+    let walk = legal(&state)
+        .into_iter()
+        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
+        .find(|action| act(&state, action.clone()).move_points(A) == 2)
+        .expect("Déplacement 2 des Paysans");
+    let state = act(&act(&state, walk), Action::MoveHero { to: PLAIN });
+    assert!(!announces(&state) && legal(&state).contains(&attack_b()));
+    // Jeton de B retourné : pas d'attaque, mais la fin du tour, avec sa retraite.
+    let flipped = apply(state, &Event::RoundOrderTokenFlipped { player: B });
+    assert!(!announces(&flipped) && can_end_turn(&flipped));
+}
+
 /// État posé : A sur la case de B, une Bannière de protection pour seule carte et des Paysans ; A
 /// assigne la bannière.
 fn last_card_assigned(state: GameState) -> GameState {
