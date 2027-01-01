@@ -170,7 +170,7 @@ fn no_entry_onto_another_hero_when_end_of_round_must_be_announced() {
         let state = placed(&start(Scenario::blitz_conquest()), B, hex);
         move_points(&state, 8)
     };
-    let (near, far) = (PLAIN, NEAR_KEEP);
+    let (near, far) = (PLAIN, Hex::new(2, -1));
     for hex in [near, far] {
         let state = b_on(hex);
         assert!(joins(&state, hex));

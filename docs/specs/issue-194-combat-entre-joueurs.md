@@ -333,7 +333,8 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
 - **L15** (issue #504) — Attaquer, ou entrer dans la forteresse de l'autre, présent, sans carte en main ni dans le deck
   au début du tour : refusé ; il faut annoncer la fin de la manche (p. 6, 3.b ;
   `no_attack_when_end_of_round_must_be_announced`,
-  `no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le
+  `no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Spec #439 (L1) : entrer sur la case d'un
+  autre héros aussi, puisqu'il faudrait l'attaquer (`no_entry_onto_another_hero_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le
   tour (bannière assignée, Blessure soignée), l'attaque reste permise (`last_card_assigned_still_attacks`).
 - **L16** (issue #504) — Plus de carte en cours de tour : le joueur peut finir son tour
   (`last_card_assigned_still_ends_turn`, `last_wound_healed_still_ends_turn`), et aussi chaque fois que l'annonce n'est
