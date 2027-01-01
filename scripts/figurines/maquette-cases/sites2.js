@@ -98,3 +98,31 @@ exports.incendie=ombre(92)+g(
  // gravats, poutre et cloche
  `<path d="M116,188 L122,177 L131,181 L138,174 L148,180 L158,176 L168,183 L176,181 L182,188Z" fill="url(#n_suie)"/><path d="M128,186 L170,172" stroke="#17120c" stroke-width="6.400" stroke-linecap="round"/><path d="M128,186 L170,172" stroke="#4a382a" stroke-width="3" stroke-linecap="round"/>`+
  `<g transform="rotate(64 66 184)"><path d="M56,191 C60,186 59,174 66,174 C73,174 72,186 76,191Z" fill="#a8853c"/><path d="M58,188 h16" stroke-width="1.200" fill="none"/></g>`)+d('a');
+
+// Ruines : A, temple effondré ; B, tête de colosse à demi enterrée
+exports.defs+=lg('marbre','#f6efdc','#cfc3a6','#8f8468')+lg('marbres','#9c9076','#5f563f')+lg('mousse','#a3c667','#4c7a30')+'<linearGradient id="n_fut" x1="0" x2="1"><stop offset="0" stop-color="#f6efdc"/><stop offset=".45" stop-color="#d6cbb0"/><stop offset="1" stop-color="#857a5e"/></linearGradient>';
+// colonne : pied en (x, y), hauteur, entière (chapiteau) ou cassée
+const col=(x,y,h,ent,w=7)=>`<path d="M${x-w},${y} V${ent?y-h:y-h+5} ${ent?'':`L${x-w*.4},${y-h-3} L${x+w*.1},${y-h+4} L${x+w*.55},${y-h-1}`} L${x+w},${ent?y-h:y-h+7} V${y}Z" fill="url(#n_fut)"/><path d="M${x-w*.4},${y-3} V${y-h+8} M${x+w*.3},${y-3} V${y-h+8}" stroke-width="1.200" stroke-opacity=".45"/><path d="M${x-w-3},${y+1} v-5 h${2*w+6} v5Z" fill="url(#n_marbre)" stroke-width="1.800"/>`+(ent?`<path d="M${x-w-4},${y-h-6} h${2*w+8} l-3.500,7 h${-(2*w+1)}Z" fill="url(#n_marbre)" stroke-width="1.800"/>`:'');
+const lierre=(pts,r=4)=>pts.map(([x,y],i)=>`<path d="M${x},${y-r} q${r*1.3},0 ${r},${r} q-${r*.3},${r} -${r},${r*1.1} q-${r*1.2},-${r*.2} -${r},-${r} q0,-${r} ${r},-${r*1.1}Z" fill="${i%2?'#6f9c45':'#4f7d34'}" stroke-width="1.100"/>`).join('');
+const herbes=(x,y)=>`<path d="M${x-5},${y} q-1,-6 -4,-9 q5,2 6,7 q0,-7 2,-11 q2,5 1,11 q2,-5 6,-7 q-3,4 -4,9Z" fill="#7fa04a" stroke-width="1.100"/>`;
+exports.temple=ombre(94)+g(
+ // degrés
+ `<path d="M8,188 L18,178 H172 L192,188Z" fill="url(#n_marbres)"/><path d="M8,188 V194 H192 V188Z" fill="url(#n_marbre)"/><path d="M20,178 V184 H178 V178Z" fill="url(#n_marbre)"/><path d="M20,178 L34,164 H166 L178,178Z" fill="#ddd2b6"/><path d="M44,178 L54,164 M76,178 L82,164 M108,178 V164 M140,178 L134,164 M50,188 v6 M96,188 v6 M140,188 v6" stroke-width="1.200" stroke-opacity=".45"/>`+
+ // rang du fond et mur de la cella
+ `<path d="M66,166 V112 L74,104 L82,110 L92,98 L100,108 L110,104 L116,118 L124,122 V166Z" fill="url(#n_marbres)"/><path d="M68,124 h24 M100,120 h18 M70,138 h20 M98,136 h24 M72,152 h16 M102,152 h20 M82,112 v12 M108,120 v16 M78,138 v14" stroke-width="1.200" stroke-opacity=".5"/><path d="M84,166 V142 C84,128 106,128 106,142 V166Z" fill="#241f18"/>`+
+ col(150,168,38,false,6)+col(128,168,60,false,6)+
+ // rang de devant : deux colonnes portent encore un morceau de fronton
+ col(36,178,82,true)+col(70,178,82,true)+col(104,178,46,false)+col(162,178,26,false)+
+ `<path d="M22,91 V80 H84 L90,86 L84,91Z" fill="url(#n_marbre)"/><path d="M84,80 L98,71 L102,78 L90,86Z" fill="url(#n_marbres)"/><path d="M18,80 L56,52 L64,58 L68,55 L78,66 L74,72 L84,80Z" fill="url(#n_marbre)"/><path d="M30,77 L55,59 L62,65 L66,77Z" fill="url(#n_marbres)" stroke-width="1.600"/><circle cx="52" cy="70" r="4.500" fill="#e9dfc6" stroke-width="1.400"/><path d="M34,85.500 h42" stroke-width="1.200" stroke-opacity=".5"/>`+
+ // tambours tombés
+ `<path d="M118,190 C113,186 114,174 120,172 L146,176 C152,179 151,190 145,194Z" fill="url(#n_fut)"/><ellipse cx="120" cy="181" rx="6" ry="9.500" fill="#e9dfc6" transform="rotate(-8 120 181)"/><path d="M128,175 l-1,16 M138,176 l-1,16" stroke-width="1.200" stroke-opacity=".45"/><path d="M168,194 l4,-11 l11,-2 l7,8 l-3,6Z" fill="url(#n_marbre)"/><path d="M12,194 l3,-8 l9,1 l3,8Z" fill="url(#n_marbre)"/>`+
+ lierre([[76,100],[72,108],[77,116],[71,124],[75,133],[80,92],[88,90],[156,156],[164,160],[158,167],[114,138],[109,146],[24,84],[28,92]])+herbes(96,192)+herbes(56,193)+herbes(160,193))+d('a');
+exports.colosse=ombre(94)+g(
+ `<path d="M8,186 C14,172 50,164 100,164 C150,164 186,172 192,186 C186,195 14,195 8,186Z" fill="#8f8a62"/>`+
+ col(24,180,64,false,7)+col(46,172,92,true,6.500)+`<path d="M36,73 L40,62 L62,60 L68,68 L60,74Z" fill="url(#n_marbre)"/>`+
+ // tête penchée
+ `<g transform="rotate(9 110 130)"><path d="M70,188 C62,160 62,110 76,86 C88,64 132,60 148,84 C160,104 160,160 154,188Z" fill="url(#n_marbre)"/><path d="M128,70 C150,76 158,104 157,140 L154,188 L134,188 C142,150 142,100 128,70Z" fill="url(#n_marbres)" stroke="none"/><path d="M70,104 C72,70 96,56 116,58 C142,60 156,80 157,106 L150,98 L144,106 L136,95 L126,103 L116,93 L106,102 L96,94 L88,104 L80,97Z" fill="#b5a987"/><path d="M78,92 C86,76 100,70 112,70 M96,86 C104,76 120,74 130,80 M134,88 C140,86 146,90 150,96" stroke-width="1.400" stroke-opacity=".55" fill="none"/>`+
+ `<path d="M80,118 Q90,110 101,117 M115,117 Q126,110 137,118" stroke-width="3.400" fill="none"/><path d="M82,126 Q91,118 100,126 Q91,132 82,126Z M116,126 Q126,118 135,126 Q126,132 116,126Z" fill="#5f563f" stroke-width="1.600"/><path d="M104,118 L100,146 Q108,152 117,146 L112,118" fill="#e9dfc6" stroke-width="1.700"/><path d="M90,162 Q100,156 108,160 Q116,156 127,162 Q108,171 90,162Z" fill="#a89b78" stroke-width="1.700"/><path d="M92,162.500 Q108,165 125,162.500" stroke-width="1.200" fill="none"/><path d="M132,104 L124,124 L131,140 L123,158 M76,140 l8,7 l-3,9" stroke-width="1.700" fill="none"/></g>`+
+ // terre qui recouvre le menton, main de pierre
+ `<path d="M44,190 C56,176 74,180 88,183 C104,177 130,180 146,182 C158,178 168,184 176,191 C140,197 76,197 44,190Z" fill="#7d8450"/><path d="M158,190 C154,178 156,166 160,160 C162,156 166,158 166,163 L167,150 C168,145 173,146 173,151 L174,147 C175,142 180,143 180,149 L181,153 C183,149 187,151 187,156 L187,176 C187,184 186,188 184,191Z" fill="url(#n_marbre)"/><path d="M167,162 v9 M174,160 v10 M181,161 v9 M161,178 q12,4 25,0" stroke-width="1.300" stroke-opacity=".6" fill="none"/>`+
+ lierre([[78,94],[71,101],[76,110],[69,118],[74,128],[86,84],[68,137],[28,128],[22,136],[27,146],[184,172],[178,180],[52,104],[47,112]])+herbes(60,190)+herbes(112,189)+herbes(148,191)+`<path d="M16,192 l3,-9 l10,1 l4,9Z M118,194 l3,-7 l9,1 l3,7Z" fill="url(#n_marbre)" stroke-width="1.800"/>`)+d('a');
