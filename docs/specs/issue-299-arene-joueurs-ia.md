@@ -183,7 +183,8 @@ a ses tests unitaires dans `src/bin/arena.rs` ou un module `arena::args`. Exempl
   parties de la série continuent (`anomalies_are_classified`). `NoLegalAction` et `ReplayMismatch` ne se
   provoquent pas sans casser le moteur : leur contrôle est vérifié par un test unitaire de la fonction de
   contrôle, sur une liste d'actions vide et sur deux états différents (`detects_missing_legal_action`,
-  `detects_replay_mismatch`).
+  `detects_replay_mismatch`). Une partie arrêtée sans `GameEnded`, faute d'action pour quiconque, est aussi `NoLegalAction`
+  (issue #504, `detects_game_stopped_before_its_end`).
 - **C10** — Une anomalie est rapportée avec sa partie k, sa graine et la commande qui la rejoue seule
   (`arena --scenario full-conquest --seats random,random,random,random --seed 5 --games 1`, héros fixés s'ils
   l'étaient) ; avec au moins une anomalie, le code de sortie est 1 (`anomaly_gives_replay_command`).

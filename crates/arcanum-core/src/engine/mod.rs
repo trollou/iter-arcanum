@@ -594,6 +594,8 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
+        // Issue #504 (MKUE p. 6, 3.b) : sans carte au début du tour, il faut annoncer.
+        && !must_announce_end_of_round(p)
         && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
@@ -619,6 +621,8 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && !state.round_end_announced()
+        // Issue #504 : comme `attackable_player`.
+        && !state.player(player).is_some_and(must_announce_end_of_round)
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)

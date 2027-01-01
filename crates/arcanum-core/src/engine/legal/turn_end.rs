@@ -49,7 +49,7 @@ pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> 
 }
 
 /// MKUE p. 6, 3.b (issue privée 86) : main et deck vides au début du tour (zone de jeu vide), le héros
-/// doit annoncer la fin de la manche ; il ne peut ni finir son tour ni défier.
+/// doit annoncer la fin de la manche ; il ne peut ni finir son tour, ni défier, ni attaquer un joueur.
 pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
     p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
 }
@@ -61,14 +61,21 @@ pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
 /// main (une seule Blessure), chacune avec ses défausses. Seules restent celles que permet
 /// `end_turn_allowed`. Chaque `discard` est dans l'ordre de la main.
 pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
+    // Issue #504 : avant la retraite forcée, dont les Blessures rempliraient la main. Seulement si
+    // l'annonce est permise : après un combat entre joueurs, dans un assaut coopératif ou après
+    // l'annonce d'un autre, la dernière carte peut partir en cours de tour (Blessure soignée,
+    // bannière assignée), et il ne reste que la fin du tour.
+    if state.player(player).is_some_and(must_announce_end_of_round)
+        && state.cooperative_assault.is_none()
+        && can_announce_end_of_round(state, player)
+    {
+        return Vec::new();
+    }
     let after = after_forced_withdrawal(state, player);
     let state = after.as_ref();
     let Some(p) = state.player(player) else {
         return Vec::new();
     };
-    if must_announce_end_of_round(p) {
-        return Vec::new();
-    }
     let can_rest = !p.moved_or_fought;
     let allowed = |discard: &[CardId], reclaim: Option<CardId>| {
         end_turn_allowed(

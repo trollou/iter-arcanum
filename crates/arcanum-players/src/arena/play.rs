@@ -95,8 +95,11 @@ pub fn check_legal_actions(legal: &[Action]) -> Option<GameOutcome> {
 
 /// Issue #504 : `NoLegalAction` si la partie s'est arrêtée sans fin de partie (plus d'action légale
 /// pour personne, donc plus de décision en attente).
-pub fn check_ended(_state: &GameState) -> Option<GameOutcome> {
-    None
+pub fn check_ended(state: &GameState) -> Option<GameOutcome> {
+    state
+        .game_end()
+        .is_none()
+        .then_some(GameOutcome::NoLegalAction)
 }
 
 /// `ReplayMismatch` si l'état rejoué depuis le journal diffère de celui de la partie (C9, C11).
@@ -354,7 +357,9 @@ fn play_out(runner: &mut GameRunner, max_decisions: usize) -> GameOutcome {
                 return no_legal_action(runner)
                     .unwrap_or(GameOutcome::EngineError(error.to_string()));
             }
-            Ok(StepOutcome::Finished) => return GameOutcome::Finished,
+            Ok(StepOutcome::Finished) => {
+                return check_ended(runner.state()).unwrap_or(GameOutcome::Finished);
+            }
             Ok(StepOutcome::Advanced) => decisions += 1,
             Ok(StepOutcome::Waiting { .. }) => {
                 if let Some(outcome) = no_legal_action(runner) {

@@ -330,6 +330,14 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
 - **L12** — Valider une attaque à 0 point, ou passer avec des points d'attaque en cours : refusés.
 - **L13** — Voler ou repousser en phase à distance : refusés (p. 12, 5 ; p. 13, 2).
 - **L14** — Assigner plus que les dégâts restants ; blesser une unité déjà blessée : refusés (p. 12, 5.a et 5.c).
+- **L15** (issue #504) — Attaquer, ou entrer dans la forteresse de l'autre, présent, sans carte en main, ni dans le deck,
+  ni jouée : refusé ; il faut annoncer la fin de la manche (p. 6, 3.b ;
+  `no_attack_when_end_of_round_must_be_announced`,
+  `no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`).
+- **L16** (issue #504) — La dernière carte partie après l'attaque (Blessure soignée, bannière assignée) : l'annonce n'est
+  plus permise, le joueur finit son tour (`out_of_cards_after_duel_still_ends_turn`). De même dans le dernier tour d'une
+  manche déjà annoncée et à la fin d'un assaut coopératif (`out_of_cards_in_last_turn_of_round_still_ends_turn`,
+  `participant_out_of_cards_still_ends_turn`).
 
 ## Information cachée
 
