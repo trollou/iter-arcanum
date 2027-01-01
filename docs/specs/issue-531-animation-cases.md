@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : à valider
+- Statut : validée (par Mathieu le 2027-01-01, décisions D1 à D7)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -38,7 +38,7 @@ Aucune règle du livret. Ce que la spec fixe :
 | Monastère incendié | Les braises rougeoient ; des étincelles et une fumée sombre montent des ruines. | sans arrêt |
 | Clairière | Les lucioles dérivent et scintillent, une onde s'élargit sur la source. | sans arrêt |
 | Mine | Un éclat passe d'un cristal à l'autre. | toutes les 9 s |
-| Ruines | Un corbeau sur l'arche se retourne et bat des ailes. | toutes les 11 s |
+| Ruines | Un corbeau perché sur le fronton se retourne et bat des ailes. | toutes les 11 s |
 
 - **Drapeau du héros** sur un site conquis : il ondule comme ceux de la forteresse.
 - **Site conquis** : un antre ou un Sombre Terrier conquis n'a plus d'yeux, animations coupées ou non, puisqu'on n'y entre plus (spec 044,
@@ -74,10 +74,11 @@ tous les ennemis d'une même pile, teinté comme aujourd'hui (spec 075, C18).
 
 ### Dessins refaits
 
-Plaine, désert, marais, terres désolées, lac, collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (vraie
-brèche), village (cinq maisons autour d'une place pavée, le puits au centre : D6), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de fleurs : D4) et Sombre Terrier
-(un arbre mort, des galeries entre ses racines : D5). Un dessin nouveau : le monastère incendié (toit effondré, clocher sans flèche,
-cloche tombée). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
+Plaine, désert, marais, terres désolées, lac, collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (un
+temple effondré, deux colonnes sous un reste de fronton, le mur du fond percé d'une porte : D7), village (cinq maisons autour d'une place
+pavée, le puits au centre : D6), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de
+fleurs : D4) et Sombre Terrier (un arbre mort, des galeries entre ses racines : D5). Un dessin nouveau : le monastère incendié (toit
+effondré, clocher sans flèche, cloche tombée). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
 
 ## Modèle
 
@@ -221,3 +222,5 @@ Aucune.
 - **D4** (Mathieu, 2027-01-01) — Nouveau monastère, sans croix, avec deux vitraux sur la façade de droite et deux potées de fleurs.
 - **D5** (Mathieu, 2027-01-01) — Sombre Terrier : l'arbre mort (`racines` dans la maquette), parmi trois propositions (gouffre bordé de côtes géantes, ruche de cire).
 - **D6** (Mathieu, 2027-01-01) — Village redessiné autour d'une place, le puits au centre ; dessin propre au monastère incendié. Cas C5.
+- **D7** (Mathieu, 2027-01-01) — Ruines : le temple effondré (`temple` dans la maquette), plutôt que la tête de colosse ; les
+  premières ruines refaites juraient avec les autres bâtiments.
