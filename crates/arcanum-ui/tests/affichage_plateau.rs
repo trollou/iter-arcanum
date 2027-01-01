@@ -10,11 +10,11 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    ARROW_SCROLL_SPEED, BOARD_ACTION_KINDS, BOARD_BACKGROUND, BoardCamera, BoardInput, BoardScreen,
-    DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM, OverlayKind, ZOOM_STEP,
-    board_action_image, board_images, board_screen, feature_image, figure_image, hero_figure_image,
-    hex_center, hex_corners, point_to_hex, relief_image, repository_assets_dir, svg_size,
-    terrain_color, terrain_image,
+    ARROW_SCROLL_SPEED, BOARD_ACTION_KINDS, BOARD_BACKGROUND, BoardCamera, BoardFraming,
+    BoardInput, BoardScreen, DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM, OverlayKind,
+    ZOOM_STEP, board_action_image, board_images, board_screen, feature_image, figure_image,
+    hero_figure_image, hex_center, hex_corners, point_to_hex, relief_image, repository_assets_dir,
+    svg_size, terrain_color, terrain_image,
 };
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -221,12 +221,88 @@ fn arrow_keys_scroll_the_board() {
 fn recenter_restores_initial_camera() {
     let demo = demo_board();
     let initial = BoardCamera::initial(&demo.map, area());
-    let mut camera = initial;
-    camera.zoom_at(area(), pos2(10.0, 10.0), 3.0);
-    camera.drag(vec2(-250.0, 40.0));
-    camera.scroll(vec2(0.0, 1.0), 0.05);
-    camera.recenter(&demo.map, area());
-    assert_eq!(camera, initial);
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.camera.zoom_at(area(), pos2(10.0, 10.0), 3.0);
+    framing.camera.drag(vec2(-250.0, 40.0));
+    framing.camera.scroll(vec2(0.0, 1.0), 0.05);
+    framing.recenter(&demo.map, area());
+    assert_eq!(framing.camera, initial);
+}
+
+/// La zone plus basse d'une image suivante : le panneau du bas a pris sa hauteur.
+fn shorter_area() -> Rect {
+    Rect::from_min_size(pos2(0.0, 0.0), vec2(1000.0, 480.0))
+}
+
+// Spec 075, C36 (issue #520).
+#[test]
+fn untouched_camera_frames_the_whole_map_again_when_area_shrinks() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
+    // Deux changements de suite : au chargement, puis à « Voir ma main ».
+    framing.follow(&demo.map, area());
+    assert_eq!(framing.camera, BoardCamera::initial(&demo.map, area()));
+}
+
+// Spec 075, C36 : sans changement de taille, un défilement automatique (tuile révélée) reste.
+#[test]
+fn same_area_size_keeps_an_automatic_scroll() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    framing.camera.drag(vec2(80.0, 0.0));
+    let scrolled = framing.camera;
+    framing.follow(&demo.map, area().translate(vec2(0.0, 30.0)));
+    assert_eq!(framing.camera, scrolled);
+}
+
+// Spec 075, C37.
+#[test]
+fn camera_taken_over_by_the_player_ignores_area_changes() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    let before = framing.camera;
+    framing.camera.drag(vec2(80.0, 0.0));
+    framing.after_gestures(before);
+    let chosen = framing.camera;
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(framing.camera, chosen);
+}
+
+// Spec 075, C38.
+#[test]
+fn recenter_makes_the_camera_follow_the_area_again() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    let before = framing.camera;
+    framing.camera.drag(vec2(80.0, 0.0));
+    framing.after_gestures(before);
+    framing.recenter(&demo.map, area());
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
+}
+
+// Spec 075, C37 : un clic long, ou la molette à la butée, ne changent pas la vue.
+#[test]
+fn gesture_that_leaves_the_view_unchanged_keeps_following_the_area() {
+    let demo = demo_board();
+    let mut framing = BoardFraming::new(&demo.map, area());
+    let before = framing.camera;
+    framing.camera.drag(vec2(0.0, 0.0));
+    framing.camera.zoom_at(area(), pos2(10.0, 10.0), 0.0);
+    framing.after_gestures(before);
+    framing.follow(&demo.map, shorter_area());
+    assert_eq!(
+        framing.camera,
+        BoardCamera::initial(&demo.map, shorter_area())
+    );
 }
 
 // --- Plateau de démonstration ---

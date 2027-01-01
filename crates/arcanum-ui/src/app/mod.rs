@@ -13,7 +13,7 @@ use eframe::egui::{
 };
 
 use crate::{
-    BOARD_BACKGROUND, BoardCamera, ClientSession, DummyFlip, Illustration, IllustrationIndex,
+    BOARD_BACKGROUND, BoardFraming, ClientSession, DummyFlip, Illustration, IllustrationIndex,
     ImageId, ImageLoad, ImagePaint, ImageWarnings, KEY_BINDINGS, KeyModifier, SourceLine,
     WALK_STEP_SECONDS, WindowRequest, animation_repaint, animation_time, button_clicks,
     catalog_or_empty, dummy_flip_animated, dummy_flip_pending, dummy_section_at,
@@ -92,7 +92,7 @@ pub struct IterArcanumApp {
     banner_height: f32,
     catalog: Catalog,
     /// Calculé à la première image, quand la taille de la zone est connue.
-    camera: Option<BoardCamera>,
+    camera: Option<BoardFraming>,
     /// Spec #472 : l'étape du tutoriel dont la case a été amenée à l'écran.
     looked_at: Option<usize>,
     /// Tuiles déjà posées à la dernière image, pour cadrer la nouvelle (issue #182).

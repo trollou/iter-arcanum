@@ -28,6 +28,8 @@ pub const FIT_ZOOM_OUT: f32 = 0.5;
 pub const STANDING_HEIGHT: f32 = 1.2;
 /// Marge laissée autour d'une tuile révélée, en points (issue #182).
 const REVEAL_MARGIN: f32 = 12.0;
+/// Écart, en points à l'écran ou en part du zoom, sous lequel la vue n'a pas bougé.
+const UNMOVED: f32 = 1e-3;
 /// Marge du cadrage initial, de chaque côté.
 const FIT_MARGIN: f32 = 0.05;
 
@@ -36,6 +38,46 @@ const FIT_MARGIN: f32 = 0.05;
 pub struct BoardCamera {
     pub center: Pos2,
     pub zoom: f32,
+}
+
+/// La caméra du plateau de jeu et qui la tient : tant que le joueur n'y a pas touché, elle suit la
+/// taille de la zone, qui change après la première image (issue #520).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct BoardFraming {
+    pub camera: BoardCamera,
+    /// Taille de la zone du dernier cadrage ; aucune une fois que le joueur a la main.
+    followed: Option<Vec2>,
+}
+
+impl BoardFraming {
+    pub fn new(map: &Map, area: Rect) -> BoardFraming {
+        BoardFraming {
+            camera: BoardCamera::initial(map, area),
+            followed: Some(area.size()),
+        }
+    }
+
+    /// Recadre si la zone a changé de taille et que le joueur n'a pas la main.
+    pub fn follow(&mut self, map: &Map, area: Rect) {
+        if self.followed.is_some_and(|size| size != area.size()) {
+            *self = BoardFraming::new(map, area);
+        }
+    }
+
+    /// Après les gestes du joueur, `before` étant la caméra d'avant eux.
+    pub fn after_gestures(&mut self, before: BoardCamera) {
+        // Un clic long ou la molette à la butée ne changent rien, à l'arrondi près.
+        let zoomed = (self.camera.zoom - before.zoom).abs() > UNMOVED * before.zoom;
+        let moved = (self.camera.center - before.center).length() * before.zoom > UNMOVED;
+        if zoomed || moved {
+            self.followed = None;
+        }
+    }
+
+    /// Recentrer : tout le plateau, qui suit de nouveau la zone.
+    pub fn recenter(&mut self, map: &Map, area: Rect) {
+        *self = BoardFraming::new(map, area);
+    }
 }
 
 /// Bornes de la caméra pour un plateau et une zone : zoom minimal et rectangle où reste le centre
@@ -106,10 +148,6 @@ impl BoardCamera {
             center: pos2(center.x, center.y / BOARD_TILT),
             zoom: zoom.clamp(MIN_ZOOM, MAX_ZOOM),
         }
-    }
-
-    pub fn recenter(&mut self, map: &Map, area: Rect) {
-        *self = BoardCamera::initial(map, area);
     }
 
     /// Vue isométrique : la verticale est écrasée par l'inclinaison (spec 075).
