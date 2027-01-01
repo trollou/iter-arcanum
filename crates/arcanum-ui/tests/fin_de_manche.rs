@@ -273,8 +273,15 @@ fn announce_is_golden_only_when_mandatory() {
         Action::AnnounceEndOfRound,
     ];
     assert!(golden(&mandatory, &both).is_empty());
-    // Sur la case d'un autre joueur, la fin du tour manque mais il reste des cartes.
-    assert!(golden(&optional, &[Action::AnnounceEndOfRound]).is_empty());
+    // Sur la case d'un autre joueur, l'attaquer remplace la fin du tour : l'annonce est facultative,
+    // même main vide, et seul « Attaquer … » est doré (spec #252, C39).
+    let rival = [
+        Action::AttackPlayer { defender: SOLO },
+        Action::AnnounceEndOfRound,
+    ];
+    for state in [&mandatory, &optional] {
+        assert_eq!(golden(state, &rival), ["Attaquer Joueur 1"]);
+    }
 }
 
 // Spec 023 C23

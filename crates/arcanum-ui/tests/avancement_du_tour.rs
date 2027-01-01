@@ -208,6 +208,8 @@ fn altar_tribute_marks_action_taken() {
         .expect("offrande payable");
     let state = done(&state, tribute);
     assert_eq!(states(&state), (Done, Done));
+    // Issue #507 : il ne reste qu'à finir le tour.
+    assert_eq!(golden(&state), ["Finir le tour…"]);
 }
 
 // C8 — MKUE p. 6, 6.b : provoquer les Rôdeurs termine le mouvement, l'action est en cours.

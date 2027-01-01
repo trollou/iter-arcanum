@@ -268,8 +268,8 @@ pub(super) fn bottom_buttons(
         && let Some(button) = prompt.buttons.first()
     {
         buttons.push(PurchaseButton {
-            // Issue #507 (MKUE p. 6, 3.b) : l'annonce obligatoire, main vide et pas de fin de tour.
-            primary: view.hand.is_empty() && state.end_turn.is_none(),
+            // Issue #507 (MKUE p. 6, 3.b) : l'annonce obligatoire, ni fin de tour ni attaque possible.
+            primary: state.end_turn.is_none() && state.attack_player.is_none(),
             card: None,
             label: catalog.text("round.announce.button_short"),
             command: Some(button.command),
