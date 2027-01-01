@@ -1205,7 +1205,8 @@ pub struct PurchaseButton {
     pub card: Option<super::OfferCardView>,
     /// « E » pour l'offrande à l'autel (spec 071, C21) ; `None` sans touche.
     pub shortcut: Option<String>,
-    /// Spec #252 (C39) : mis en avant, comme le bouton principal d'une fenêtre.
+    /// Spec #252 (C39), issue #507 : mis en avant, comme le bouton principal d'une fenêtre ; la
+    /// prochaine action attendue, un seul à la fois.
     pub primary: bool,
 }
 
