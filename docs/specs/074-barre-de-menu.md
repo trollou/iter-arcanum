@@ -103,8 +103,8 @@ Les icônes des pioches sont provisoires dans la maquette (hexagones simples).
 - **Quitter** (Q1) : ferme le jeu **sans rien écrire**, comme la croix de la fenêtre aujourd'hui ; « Continuer » (spec 065)
   repart de la sauvegarde automatique du début du tour. Si le tour a **avancé depuis la sauvegarde automatique** (le journal
   de la partie est plus long qu'à son écriture, `GameSession::autosaved_len`), une **confirmation** s'ouvre d'abord :
-  « Quitter sans sauvegarder ? Ce qui a été joué depuis le début du tour sera perdu. », boutons « Quitter » (au clic
-  seulement, issue #512) et « Annuler » (Échap). Une sauvegarde Ctrl+S ne compte pas : seule la sauvegarde automatique est reprise par « Continuer ».
+  « Quitter sans sauvegarder ? Ce qui a été joué depuis le début du tour sera perdu. », boutons « Quitter » (sans touche de
+  raccourci, issue #512) et « Annuler » (Échap). Une sauvegarde Ctrl+S ne compte pas : seule la sauvegarde automatique est reprise par « Continuer ».
   La croix de la fenêtre fait la même chose : la fermeture demandée par le système est annulée
   (`ViewportCommand::CancelClose`) le temps de la confirmation.
 - **Au lancement** (fenêtre de nouvelle partie seule, spec 065) : pas de barre ; F11 et Ctrl+Q agissent quand même (Q5).
