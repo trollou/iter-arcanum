@@ -122,6 +122,40 @@ fn turn_end_with(view: &PlayerView, all: &AiParams, memo: &ChoiceMemo) -> f64 {
         + params.setbacks * setbacks(view) as f64
         + coming_turns(view, params)
         + campaign(view, params)
+        + homecoming(view, params, memo)
+}
+
+/// Spec #439 (MKUE p. 22) : quitter le portail le premier Jour, y être revenu à la fin de la dernière
+/// manche. Entre les deux, rien : Normal en part aussi loin qu'ailleurs.
+fn homecoming(view: &PlayerView, params: &NoteParams, memo: &ChoiceMemo) -> f64 {
+    let (Some(scenario), Some(figure)) =
+        (view.scenario.filter(Scenario::portal_closes), view.figure)
+    else {
+        return 0.0;
+    };
+    let portal = Hex::ORIGIN;
+    if view.round <= 1 {
+        return if figure == portal {
+            params.open_portal
+        } else {
+            0.0
+        };
+    }
+    if view.round < u32::from(scenario.rounds()) {
+        return 0.0;
+    }
+    let travel = memo.travel.travel(view, figure);
+    let Some(&(_, cost)) = travel.costs.iter().find(|&&(hex, _)| hex == portal) else {
+        return 0.0;
+    };
+    let near = (1.0 - f64::from(cost) / params.homecoming_reach).max(0.0);
+    // Un autre y est : la place reste à prendre.
+    let taken = view
+        .opponents
+        .iter()
+        .any(|other| other.figure == Some(portal));
+    let held = f64::from(u8::from(figure == portal && !taken));
+    params.homecoming * (near + held) / 2.0
 }
 
 /// Spec #358 : ce qui est acquis vers la prise des cités, défenseurs vaincus et tuiles révélées.

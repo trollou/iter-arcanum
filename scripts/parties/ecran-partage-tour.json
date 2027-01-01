@@ -72,7 +72,8 @@
               "cooperative_assault": false,
               "interactions": false,
               "city_level_change": 0,
-              "random_cities": false
+              "random_cities": false,
+              "epic": false
             },
             "heroes": [
               "Arythea",

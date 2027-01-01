@@ -16,7 +16,7 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
                     Tactic::Rethink | Tactic::ManaSteal | Tactic::Preparation
                 );
             }
-            state.tactic_choice = state.players.iter().any(|p| p.tactic.is_none());
+            state.tactic_choice = state.awaits_tactic();
         }
         Event::DieStolen { player, die } => {
             if let Some(tactic) = state.player_mut(*player).and_then(|p| p.tactic.as_mut()) {
@@ -117,6 +117,15 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
             state.team_removal.clear();
         }
         Event::RoundEnded { .. } => apply_round_ended(state),
+        // Spec #439 (MKUE p. 22, *Special Rules*) : il ne joue plus, et n'est plus sur le plateau de jeu.
+        Event::HeroEliminated { player } => {
+            if let Some(p) = state.player_mut(*player) {
+                p.eliminated = true;
+                p.figure = None;
+                p.banner_reclaim = false;
+            }
+            state.turn_order.retain(|id| id != player);
+        }
         Event::RoundStarted { round, time_of_day } => {
             apply_round_started(state, *round, *time_of_day)
         }
@@ -304,7 +313,8 @@ fn apply_round_ended(state: &mut GameState) {
             .retain(|modifier| modifier.duration != ModifierDuration::Round);
         p.kept_die = None;
         // Spec 055 (Q2) : le choix des bannières à reprendre attend.
-        p.banner_reclaim = p.units.iter().any(|owned| owned.banner.is_some());
+        // Spec #439 : pas à un joueur éliminé.
+        p.banner_reclaim = !p.eliminated && p.units.iter().any(|owned| owned.banner.is_some());
         // Spec 060 (MKUE p. 4, 2.f) : les tactiques sont reprises.
         // Spec 060 (MKUE p. 4, 2.g) : les cartes sous Provisions rejoignent les autres.
         if let Some(tactic) = p.tactic.as_mut() {

@@ -35,7 +35,8 @@
   },
   "game": {
     "finished": "Partie terminée",
-    "last_round": "Partie terminée : la dernière manche est jouée."
+    "last_round": "Partie terminée : la dernière manche est jouée.",
+    "everyone_eliminated": "Partie terminée : tous les héros ont été éliminés."
   },
   "error": {
     "game_stopped": "La partie s'est arrêtée sur une erreur."
@@ -433,6 +434,18 @@
       "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
+    "one_to_return": {
+      "name": "Un seul reviendra",
+      "tagline": "Un portail, une place",
+      "flavor": "Le portail se referme derrière vous. À la dernière aube, il ne laissera passer qu'un héros : soyez celui qui se tient dessus.",
+      "length": "4 manches (2 jours et 2 nuits) ; 6 en version épique",
+      "players": "2 à 4",
+      "kind": "Compétitif",
+      "objective": "Être sur le portail à la fin de la dernière nuit.",
+      "special_rules": "Plateau en coin ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.\nLe portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.\nEnsuite, il ne tient qu'une figurine, et on peut s'y battre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer.",
+      "game_end": "La partie s'arrête à la fin de la dernière manche.\nUne fois la fin de la manche annoncée, on ne peut plus attaquer un joueur : qui tient le portail le garde.",
+      "scoring": "Pas de décompte : le héros sur le portail gagne.\nPersonne dessus : pas de vainqueur."
+    },
     "full_cooperation": {
       "name": "Coopération totale",
       "tagline": "Toutes les cités, ensemble",
@@ -456,6 +469,7 @@
     "reason": {
       "city_revealed": "Une cité a été révélée et le dernier tour est joué.",
       "last_round": "La dernière manche est jouée.",
+      "everyone_eliminated": "Tous les héros ont été éliminés.",
       "all_cities_conquered": "Toutes les cités sont conquises et le dernier tour est joué."
     },
     "fame": "Gloire : {fame}",

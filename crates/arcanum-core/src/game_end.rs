@@ -513,12 +513,12 @@ fn team_score(state: &GameState, scores: &[(PlayerId, FinalScore)]) -> Option<Te
 /// Titres (p. 15, *Standard Achievements Scoring*) : +3 au seul meilleur d'un Haut Fait, +1 à
 /// chacun des ex æquo, rien si le meilleur est à 0 ; La Victime, −3 au seul qui a le plus de
 /// Blessures, −1 aux ex æquo, rien sans Blessure. Vainqueurs : le plus grand total, ex æquo
-/// compris.
+/// compris. Spec #439 : les joueurs éliminés à la fin de la liste.
 pub fn final_standings(state: &GameState) -> Standings {
     let scores: Vec<(PlayerId, FinalScore)> = state
-        .turn_order()
-        .iter()
-        .map(|&player| (player, final_score(state, player)))
+        .seated_order()
+        .into_iter()
+        .map(|player| (player, final_score(state, player)))
         .collect();
     let mut players: Vec<PlayerStanding> = scores
         .iter()
@@ -530,6 +530,23 @@ pub fn final_standings(state: &GameState) -> Standings {
             total: score.total(),
         })
         .collect();
+    // Spec #439 (MKUE p. 22, *The Winner*) : sans points ni titres, gagne qui est sur le portail, sinon
+    // personne.
+    if state
+        .scenario()
+        .is_some_and(|scenario| scenario.scoring() == FinalScoring::OnPortal)
+    {
+        return Standings {
+            winners: players
+                .iter()
+                .map(|standing| standing.player)
+                .filter(|&player| state.figure(player) == Some(crate::Hex::ORIGIN))
+                .collect(),
+            players,
+            all_cities_conquered: None,
+            team: None,
+        };
+    }
     // Spec #198 (MKUE p. 20) : pas de titres en coopération.
     let cooperative = state
         .scenario()

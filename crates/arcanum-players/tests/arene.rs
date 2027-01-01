@@ -1835,6 +1835,7 @@ fn arena_plays_the_epic_version() {
         "--scenario blitz-conquest --seats random,random --epic".to_string(),
         "--scenario all --epic".to_string(),
         "--series absent.txt --epic".to_string(),
+        "--merge absent.jsonl --epic".to_string(),
     ] {
         let error = parse(&refused).expect_err(&refused);
         assert!(

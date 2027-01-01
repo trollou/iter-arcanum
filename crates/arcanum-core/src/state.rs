@@ -794,9 +794,36 @@ impl GameState {
         self.scenario.is_some_and(|scenario| scenario.team())
     }
 
+    /// Spec #191 (MKUE p. 4, 3.a) : un joueur de l'ordre du tour n'a pas encore sa tactique.
+    pub(crate) fn awaits_tactic(&self) -> bool {
+        self.turn_order
+            .iter()
+            .filter_map(|&id| self.player(id))
+            .any(|p| p.tactic.is_none())
+    }
+
+    /// Spec #439 : tous les joueurs, dans l'ordre du tour, puis les éliminés, qui n'y sont plus.
+    pub(crate) fn seated_order(&self) -> Vec<PlayerId> {
+        let eliminated = (0u8..)
+            .map(PlayerId)
+            .zip(&self.players)
+            .filter(|(_, p)| p.eliminated)
+            .map(|(id, _)| id);
+        self.turn_order.iter().copied().chain(eliminated).collect()
+    }
+
     /// Spec #439 : le joueur a été éliminé à la fermeture du portail ; public.
     pub fn is_eliminated(&self, player: PlayerId) -> bool {
         self.player(player).is_some_and(|p| p.eliminated)
+    }
+
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : le portail s'est fermé à la fin du premier Jour ; il compte
+    /// comme une plaine.
+    pub fn portal_closed(&self) -> bool {
+        self.round > 1
+            && self
+                .scenario
+                .is_some_and(|scenario| scenario.portal_closes())
     }
 
     /// Spec #191 : plus d'un joueur réel.
@@ -949,12 +976,12 @@ impl GameState {
         })
     }
 
-    /// Les autres joueurs, dans l'ordre des numéros.
+    /// Les autres joueurs, dans l'ordre des numéros ; spec #439 : sans les éliminés.
     fn rivals_of(&self, player: PlayerId) -> impl Iterator<Item = (PlayerId, &PlayerState)> {
         (0u8..)
             .map(PlayerId)
             .zip(&self.players)
-            .filter(move |&(id, _)| id != player)
+            .filter(move |&(id, rival)| id != player && !rival.eliminated)
     }
 
     /// Dés mis sur une couleur ce tour : leur position dans la Source ; publics (spec 025).

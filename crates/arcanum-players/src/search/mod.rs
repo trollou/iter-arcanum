@@ -180,6 +180,13 @@ impl SearchPlayer {
 
     /// Le juge entraîné qui note les simulations de cette partie ; `None` : la note des poids en cours.
     pub fn judge(&self, view: &PlayerView) -> Option<&Judge> {
+        // Spec #439 (C24) : sans points, l'écart de score que prédit le juge de duel ne dit rien.
+        if view
+            .scenario
+            .is_some_and(|scenario| scenario.portal_closes())
+        {
+            return None;
+        }
         if Phase::of(view) == Phase::Duel {
             return self.duel_judge.as_ref();
         }

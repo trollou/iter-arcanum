@@ -577,6 +577,8 @@ Event:
       color: BasicColor
   - RoundEnded:
       round: u32
+  - HeroEliminated:
+      player: PlayerId
   - RoundStarted:
       round: u32
       time_of_day: TimeOfDay
@@ -1024,6 +1026,7 @@ FinalScoring:
   - AchievementsWithTitles
   - CompetitiveConquest
   - Cooperative
+  - OnPortal
 GameConfig:
   seed: u64
   scenario: Scenario
@@ -1035,6 +1038,7 @@ GameEndReason:
   - CityRevealed
   - LastRound
   - AllCitiesConquered
+  - EveryoneEliminated
 Hero:
   - Arythea
   - Goldyx
@@ -1158,6 +1162,7 @@ Scenario:
   city_level_change: i8
   random_cities: bool
   megapolis: Option<u8>
+  epic: bool
 ScenarioEnd:
   - RoundLimit
   - CityRevealed
@@ -1170,6 +1175,7 @@ ScenarioId:
   - FullConquest
   - FullCooperation
   - BlitzCooperation
+  - OneToReturn
 Seat:
   - Human
   - Ai: AiSeat

@@ -35,7 +35,8 @@
   },
   "game": {
     "finished": "Game over",
-    "last_round": "Game over: the last round has been played."
+    "last_round": "Game over: the last round has been played.",
+    "everyone_eliminated": "Game over: every hero was eliminated."
   },
   "error": {
     "game_stopped": "The game stopped on an error."
@@ -433,6 +434,18 @@
       "game_end": "All cities conquered: every player except the dummy plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 4.",
       "scoring": "One score for the team: the lowest fame, plus your best player in each achievement (no titles).\n+10 per conquered city, +10 if each of you leads a city, +15 if all are conquered.\nMission accomplished: +30 per unplayed round, +1 per card in the dummy's deck, +5 if the end of the round was not announced."
     },
+    "one_to_return": {
+      "name": "One to Return",
+      "tagline": "One portal, one seat",
+      "flavor": "The portal shuts behind you. At the last dawn it will let a single hero through: be the one standing on it.",
+      "length": "4 rounds (2 days and 2 nights); 6 in the epic version",
+      "players": "2 to 4",
+      "kind": "Competitive",
+      "objective": "Stand on the portal when the last night ends.",
+      "special_rules": "Wedge map; no core tile on the coast. Cities of level 3, one fewer than players.\nThe portal closes at the end of the first day: anyone on it is eliminated.\nAfter that it holds a single figure, and can be fought over.\nTactics are chosen by lowest fame first; all return each round.\nEnding on another player's space, outside cities and the open portal, means attacking them.",
+      "game_end": "The game ends after the last round.\nOnce the end of the round is announced, players can no longer be attacked: whoever holds the portal keeps it.",
+      "scoring": "No scoring: the hero on the portal wins.\nNo one on it: no winner."
+    },
     "full_cooperation": {
       "name": "Full Cooperation",
       "tagline": "Every city, together",
@@ -456,6 +469,7 @@
     "reason": {
       "city_revealed": "A city has been revealed and the last turn is played.",
       "last_round": "The last round has been played.",
+      "everyone_eliminated": "Every hero was eliminated.",
       "all_cities_conquered": "All cities are conquered and the last turn is played."
     },
     "fame": "Fame: {fame}",

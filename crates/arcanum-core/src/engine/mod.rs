@@ -573,12 +573,12 @@ pub(crate) fn is_fortified_site(state: &GameState, hex: Hex) -> bool {
 }
 
 /// Spec #191 (MKUE p. 7, 8.a à 8.e) : la figurine d'un autre joueur que `player` est sur cette
-/// case, hors du portail, qui en accueille plusieurs (8.d).
+/// case, hors du portail, qui en accueille plusieurs (8.d) ; fermé, il est une plaine (spec #439).
 pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> bool {
     let portal = matches!(
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(Site::Portal))
-    );
+    ) && !state.portal_closed();
     // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
     let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
     // Spec #197 (MKUE p. 13, 6.d) : les participants de l'assaut coopératif s'y retrouvent.

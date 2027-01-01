@@ -919,13 +919,13 @@ fn duel_units(state: &GameState, duel: &crate::Duel) -> Vec<DuelUnitView> {
         .collect()
 }
 
-/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
+/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour ; spec #439 : puis les éliminés.
 fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
     state
-        .turn_order()
-        .iter()
-        .filter(|&&other| other != player)
-        .map(|&other| OpponentView {
+        .seated_order()
+        .into_iter()
+        .filter(|&other| other != player)
+        .map(|other| OpponentView {
             player: other,
             hero: state.hero(other),
             figure: state.figure(other),
@@ -961,7 +961,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
 /// scénario en a un.
 fn final_scores(state: &GameState) -> Option<crate::Standings> {
     let scored = state.game_end().is_some()
-        && state.turn_order().len() > 1
+        && state.is_multiplayer()
         && state
             .scenario()
             .is_some_and(|scenario| scenario.scoring() != FinalScoring::None);

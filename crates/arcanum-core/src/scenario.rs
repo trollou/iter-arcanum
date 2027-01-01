@@ -34,13 +34,14 @@ impl ScenarioId {
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
     /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
     /// Spec #198, D7 : les deux coopérations après elles.
-    pub const ALL: [ScenarioId; 7] = [
+    pub const ALL: [ScenarioId; 8] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
         ScenarioId::BlitzConquest,
         ScenarioId::FullConquest,
         ScenarioId::BlitzCooperation,
         ScenarioId::FullCooperation,
+        ScenarioId::OneToReturn,
         ScenarioId::Sandbox,
     ];
 
@@ -722,6 +723,21 @@ impl Scenario {
     pub fn one_to_return() -> Scenario {
         Scenario {
             id: ScenarioId::OneToReturn,
+            // MKUE p. 22, *Map* : une tuile royaume de chaque sorte par joueur, moins une.
+            tile_deck: TileDeckRecipe {
+                countryside: 7,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 1,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Levels(CityLevels {
+                levels: [3, 0, 0, 0],
+                count: 1,
+            }),
+            // MKUE p. 22, *Scenario End* : les cités conquises ne la finissent pas.
+            end: ScenarioEnd::RoundLimit,
+            scoring: FinalScoring::OnPortal,
             ..Scenario::full_conquest()
         }
     }
@@ -729,7 +745,25 @@ impl Scenario {
     /// Spec #439 (MKUE p. 22, *Variants*) : le même scénario en version épique ; sans effet sur un
     /// autre que *One to Return*.
     pub fn with_epic_version(self) -> Scenario {
-        self
+        if self.id != ScenarioId::OneToReturn || self.epic {
+            return self;
+        }
+
+        Scenario {
+            tile_deck: TileDeckRecipe {
+                countryside: self.tile_deck.countryside + 1,
+                core_city: self.tile_deck.core_city + 1,
+                core_non_city: self.tile_deck.core_non_city + 1,
+                ..self.tile_deck
+            },
+            rounds: 6,
+            cities: CityRule::Levels(CityLevels {
+                levels: [4, 0, 0, 0],
+                count: 1,
+            }),
+            epic: true,
+            ..self
+        }
     }
 
     /// Spec #439 : la version épique.
@@ -739,7 +773,7 @@ impl Scenario {
 
     /// Spec #439 (MKUE p. 22, *Special Rules*) : le portail se ferme à la fin du premier Jour.
     pub fn portal_closes(&self) -> bool {
-        false
+        self.scoring == FinalScoring::OnPortal
     }
 
     /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
@@ -998,6 +1032,22 @@ impl Scenario {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
+            // Spec #439 (MKUE p. 22, *Map*) : en coin à toute taille ; en version épique, une tuile de
+            // plus de chaque sorte.
+            ScenarioId::OneToReturn => {
+                let more = u8::from(self.epic);
+                // Invariant : de 2 à 4 joueurs.
+                let core = u8::try_from(players - 1).unwrap_or(3) + more;
+                Scenario {
+                    tile_deck: TileDeckRecipe {
+                        countryside: countryside(7, 8, 10) + more,
+                        core_city: core,
+                        core_non_city: core,
+                        ..self.tile_deck
+                    },
+                    ..self
+                }
+            }
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {
