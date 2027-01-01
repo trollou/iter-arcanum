@@ -105,6 +105,8 @@ pub struct ArenaConfig {
     /// Spec #206 (`--interactions`) : avec les compétences et sorts contre les autres joueurs, dans les
     /// scénarios compétitifs ; sans effet ailleurs.
     pub interactions: bool,
+    /// Spec #502 (`--megapolis`) : le niveau de la Mégapole, s'il y en a une.
+    pub megapolis: Option<u8>,
 }
 
 /// Spec #201 : les paramètres d'un siège lus d'un fichier, et ce fichier (rapport, rejeu).
@@ -139,6 +141,7 @@ impl ArenaConfig {
             results: None,
             series: None,
             interactions: false,
+            megapolis: None,
         }
     }
 }
