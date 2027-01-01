@@ -703,29 +703,46 @@ mod tests {
         .expect("fr.json du dépôt")
     }
 
-    // Issue #526 : les numéros d'animation repartent de 1 à chaque partie ; une heure gardée de la
-    // précédente ferait passer la première animation pour finie.
+    // Issue #526 : les numéros d'animation repartent de 1 à chaque partie, nouvelle ou chargée ; une
+    // heure gardée de la précédente ferait passer la première animation pour finie.
     #[test]
     fn animation_clocks_restart_with_each_shown_game() {
-        let client = ClientSession::launch(None);
+        let dir = tempfile::tempdir().expect("dossier temporaire");
+        let client = ClientSession::launch(Some(dir.path().to_path_buf()));
         let mut app = IterArcanumApp::new(client, french(), None);
-        app.departure_start = Some((1, 2.0));
-        app.dummy_flip_start = Some((1, 2.0));
-        app.ai_move_start = Some((1, 2.0));
-        app.site_call = crate::SiteCall::called_at(2.0);
-        app.client.command(crate::Command::StartNewGame);
-        app.client.run_frame();
-        assert!(app.client.game().is_some(), "partie commencée");
+        let set_clocks = |app: &mut IterArcanumApp| {
+            app.walk_start = Some((1, 2.0));
+            app.departure_start = Some((1, 2.0));
+            app.dummy_flip_start = Some((1, 2.0));
+            app.ai_move_start = Some((1, 2.0));
+            app.site_call = crate::SiteCall::called_at(2.0);
+        };
+        let assert_restarted = |app: &IterArcanumApp| {
+            assert_eq!(app.walk_start, None, "marche");
+            assert_eq!(app.departure_start, None, "ennemis vaincus");
+            assert_eq!(app.dummy_flip_start, None, "joueur fantôme");
+            assert_eq!(app.ai_move_start, None, "coup de l'ordinateur");
+            assert_eq!(app.site_call, crate::SiteCall::default(), "appel des sites");
+        };
+        let run = |app: &mut IterArcanumApp, command| {
+            app.client.command(command);
+            app.client.run_frame();
+        };
 
+        set_clocks(&mut app);
+        run(&mut app, crate::Command::StartNewGame);
         app.follow_shown_game();
+        assert_restarted(&app);
 
-        assert_eq!(app.departure_start, None, "ennemis vaincus");
-        assert_eq!(app.dummy_flip_start, None, "joueur fantôme");
-        assert_eq!(app.ai_move_start, None, "coup de l'ordinateur");
-        assert_eq!(
-            app.site_call,
-            crate::SiteCall::default(),
-            "appel des boutons de site"
-        );
+        // Tant que la même partie reste à l'écran, les horloges avancent.
+        set_clocks(&mut app);
+        app.follow_shown_game();
+        assert_eq!(app.departure_start, Some((1, 2.0)), "même partie");
+
+        // Charger par-dessus la partie en cours.
+        run(&mut app, crate::Command::OpenLoad);
+        run(&mut app, crate::Command::Load(0));
+        app.follow_shown_game();
+        assert_restarted(&app);
     }
 }
