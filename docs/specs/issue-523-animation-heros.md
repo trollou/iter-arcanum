@@ -1,6 +1,6 @@
 # #523 — Animer les figurines des héros
 
-- Statut : validée le 2027-01-01 (décisions D1 à D7)
+- Statut : implémentée (validée par Mathieu le 2027-01-01, décisions D1 à D7)
 - Issue : #523 (milestone v0.8.0) ; reprend la partie « héros » de #4, qui garde les monstres
 - Dépend de : spec 075 (essai d'animation : respiration C34, glissement C35, L6, L7), spec #5 (préférence « Animations »),
   spec #200 (coups animés de l'ordinateur), spec #192 (figurines des autres joueurs), spec 081 (bruits de pas) ; toutes implémentées
@@ -108,6 +108,7 @@ Données nouvelles, toutes dans arcanum-ui :
 | `animations_ia/mod.rs` : `ai_walk_follows_its_cards` | suit `AI_WALK_STEP`, qui prend la valeur de `WALK_STEP_SECONDS` |
 | `affichage_plateau.rs` : `every_board_image_exists` | compte : 90 images, plus les pièces |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de mouvement |
+| `arcanum-audio`, `effets.rs` : `events_map_to_cues`, `at_most_four_cues_per_frame` ; `ecran_partage.rs` : `cues_follow_screen_player` | attendaient un seul `Footstep` pour une case ; deux depuis C13 |
 | `arcanum-audio`, `effets.rs` : `footsteps_follow_the_walk` | deux bruits par case au lieu d'un (C13) ; les autres tests qui comptent des `Footstep` (`directeur.rs`, `echantillons.rs`, `ecran_partage.rs`) sont à relire |
 
 La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s ») sont corrigées dans la même PR.
@@ -117,7 +118,8 @@ La spec 075 (C35 : 150 ms par pas) et la spec #200 (« pas de figurine 0,15 s »
 - **L1** — Un autre joueur se déplace : la séquence d'un héros déjà posé continue sans saut, car son heure d'arrivée est gardée
   (`another_move_does_not_disturb_a_sequence`).
 - **L2** — Retour en arrière ou chargement pendant une marche : la figurine est aussitôt sur sa case (spec 075, L6 ;
-  `walk_is_dropped_on_undo`, inchangé).
+  `walk_is_dropped_on_undo`, inchangé). Sa séquence se compte alors de cet instant
+  (`undone_move_restarts_the_sequence_clock`).
 - **L3** — Fenêtre sans focus : aucune image redemandée (spec 075, L7 ; `animation_repaints_only_with_focus`, inchangé).
 - **L4** — Plateau masqué (combat, fenêtre) pendant une séquence : le temps continue, rien n'est rejoué au retour (comme la spec #5, L2).
 - **L5** — Pièce absente ou illisible : l'image entière du héros, puis le disque de couleur de la spec 075 (vérification à l'œil).

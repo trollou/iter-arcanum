@@ -129,7 +129,7 @@ arcanum-ui ──► arcanum-audio ──► arcanum-core
 |---|---|---|
 | `Rooster` (coq) | `RoundStarted` avec `TimeOfDay::Day`, ou `GameStarted` | Premier jour compris (partie neuve) : il n'a pas de `RoundStarted` dans le journal, son coq vient de `GameStarted` (relevé au codage). |
 | `Owl` (hibou) | `RoundStarted` avec `TimeOfDay::Night` | |
-| `Footstep` (pas) | `HeroMoved` | Un par case, espacés de `step_interval` (0,15 s) : un trajet de trois cases donne trois pas, comme l'animation. |
+| `Footstep` (pas) | `HeroMoved` | Deux par case, un à chaque pied posé (spec #523, D6), espacés de la moitié de `step_interval` (0,55 s par case) : un trajet de trois cases donne six pas, comme l'animation. |
 | `TileRevealed` (parchemin) | `TileRevealed` | Exploration d'une tuile. |
 | `CombatStart` (épées tirées) | `CombatStarted` | |
 | `Block` (bouclier) | `EnemyBlocked` | Parade réussie. |
@@ -161,7 +161,7 @@ Une partie chargée déjà finie ne rejoue pas le jingle (seuls les événements
 
 Règles de lecture des effets (C13 à C16) :
 
-- **Un même effet une fois par image** (sauf les pas, un par case) : trois `WoundsTaken` dans la même image donnent un
+- **Un même effet une fois par image** (sauf les pas, deux par case) : trois `WoundsTaken` dans la même image donnent un
   seul cri.
 - **Quatre effets au plus par image**, choisis dans l'ordre de la table (le coq passe avant les pas) ; les autres sont
   laissés, avec une ligne `debug` des logs.
@@ -326,7 +326,7 @@ tests du directeur (aucune partie à jouer) ; les tests de la session partent d'
   `CardPlayed` de Détermination (`BasicAction::Determination`) → aucun effet, etc.) (`events_map_to_cues`). Le fil d'implémentation reprend les
   identifiants exacts du contenu (gabarit, issue privée 158).
 - **C13** — Trois `WoundsTaken` dans la même image : un seul `Wound` (`same_cue_once_per_frame`).
-- **C14** — Trois `HeroMoved` dans la même image : trois `Footstep`, avec des délais 0 ; 0,15 s ; 0,30 s
+- **C14** — Trois `HeroMoved` dans la même image : six `Footstep`, avec des délais 0 ; 0,275 s ; 0,55 s… (spec #523, C13)
   (`footsteps_follow_the_walk`).
 - **C15** — Six effets différents dans la même image : les quatre premiers dans l'ordre de la table sont joués
   (`at_most_four_cues_per_frame`).

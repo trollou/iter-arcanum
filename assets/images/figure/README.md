@@ -47,7 +47,7 @@ les capacités de l'ennemi, ou d'après le portrait de référence du héros (`a
 ## Parties nommées
 
 Un groupe `<g id="…">` par partie, dans cet ordre de dessin (de l'arrière vers l'avant). Elles sont séparées pour pouvoir
-être animées plus tard (spec 075, essai d'animation) : rien d'une partie ne doit être dessiné dans le groupe d'une autre.
+être animées (spec 075, essai d'animation) : rien d'une partie ne doit être dessiné dans le groupe d'une autre.
 
 | id | Partie | Remarque |
 |---|---|---|
@@ -62,6 +62,13 @@ Un groupe `<g id="…">` par partie, dans cet ordre de dessin (de l'arrière ver
 
 Une créature sans jambes ou sans bras garde les ids qui ont un sens pour elle (`cape`, `torse`, `tete`) et en ajoute au
 besoin (`ailes`, `queue`, `monture`), en français, sans accent.
+
+## Pièces des héros animés (spec #523)
+
+Un dossier `figure-<héros>/` par héros, une image par pièce, toutes sur le même gabarit 120 × 160 et dessinées à la place
+qu'elles ont au repos. `board/hero_pose.rs` les pose et les fait tourner autour de points de ce gabarit : déplacer un dessin
+oblige à y revoir ses points. Une pièce nouvelle s'ajoute aussi à `hero_piece_images`, qui la charge d'avance. L'image
+entière `figure/<héros>.svg` reste : panneau de droite, animations coupées, pièce absente.
 
 ## Trait
 
