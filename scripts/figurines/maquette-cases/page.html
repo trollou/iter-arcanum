@@ -39,7 +39,7 @@ figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f23
 <fieldset class="seg" aria-label="Heure"><label><input type="radio" name="nuit" value="0" checked>Jour</label><label><input type="radio" name="nuit" value="1">Nuit</label></fieldset>
 <fieldset class="seg" aria-label="Dessins"><label><input type="radio" name="dessin" value="neuf" checked>Dessins retouchés</label><label><input type="radio" name="dessin" value="ancien">Dessins d'aujourd'hui</label></fieldset>
 <button id="pause">Pause</button></div><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div>
-<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Un essai sur trois cases : prairie, désert et lac. À gauche, la rupture nette d'aujourd'hui ; ensuite, deux façons de l'adoucir.</p><div class="g"><!--JONCTIONS--></div></section>
+<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Un essai sur trois cases : prairie, désert et lac. La rupture nette d'aujourd'hui d'abord, la lisière ensuite.</p><div class="g" style="grid-template-columns:repeat(auto-fit,minmax(min(100%,480px),1fr))"><!--JONCTIONS--></div></section>
 <section><h2>Dessins retouchés</h2><p style="margin-top:8px">Le dessin d'aujourd'hui d'abord, la proposition ensuite. Votre choix s'applique aussi au plateau et aux fiches.</p><div class="g" id="g0"></div></section>
 <section><h2>Vos demandes</h2><div class="g" id="g1"></div></section>
 <section><h2>Les autres cases</h2><div class="g" id="g2"></div></section>
