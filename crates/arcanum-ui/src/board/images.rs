@@ -3,6 +3,7 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
+use super::hero_pose::hero_piece_images;
 use crate::BoardActionKind;
 use arcanum_core::{
     BasicColor, Enemy, EnemyColor, Feature, Hero, Rampaging, Site, Terrain, TimeOfDay,
@@ -235,6 +236,7 @@ pub fn board_images() -> Vec<ImageId> {
         .chain(Hero::ALL.map(hero_image))
         .chain(Hero::ALL.map(flag_image))
         .chain(Hero::ALL.map(hero_figure_image))
+        .chain(Hero::ALL.into_iter().flat_map(hero_piece_images))
         .chain(Enemy::ALL.map(figure_image))
         .chain([FOG_IMAGE])
         .chain(reliefs)
@@ -336,11 +338,13 @@ pub fn feature_color(feature: Feature) -> Color32 {
     }
 }
 
+/// Les hauteurs, en pixels, où les SVG sont convertis.
+pub const SVG_SIZES: [u32; 4] = [32, 64, 128, 256];
+
 /// Taille de conversion d'un SVG : la plus petite de la série qui couvre la taille affichée,
 /// pour ne pas reconvertir l'image à chaque cran de zoom.
 pub fn svg_size(pixels: f32) -> u32 {
-    const SERIES: [u32; 4] = [32, 64, 128, 256];
-    SERIES
+    SVG_SIZES
         .into_iter()
         .find(|size| *size as f32 >= pixels)
         .unwrap_or(256)

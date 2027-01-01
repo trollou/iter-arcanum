@@ -18,6 +18,8 @@ use arcanum_i18n::Catalog;
 
 use super::camera::BoardCamera;
 use super::geometry::{hex_center, hex_corners, point_to_hex};
+use super::hero_arrivals::HeroArrival;
+use super::hero_pose::HeroMotion;
 use super::images::{
     FOG_IMAGE, FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, enemy_color,
     feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
@@ -181,6 +183,9 @@ pub struct BoardInput<'a> {
     pub time: f64,
     /// Dernier déplacement de la figurine, qu'elle suit en glissant (C35).
     pub walk: Option<HeroWalk<'a>>,
+    /// Spec #523 : depuis quand chaque héros est posé sur sa case, retenu par l'application
+    /// (`HeroArrivals`).
+    pub arrivals: &'a [HeroArrival],
     /// Spec #5 : les ennemis vaincus par le dernier combat, que le plateau efface.
     pub departure: Option<BoardDeparture<'a>>,
     /// Spec #5 : la préférence « Animations » ; fausse, ni respiration, ni glissement, ni
@@ -201,8 +206,15 @@ pub struct HeroWalk<'a> {
     pub started: f64,
     /// Spec #200 (C15) : le joueur dont la figurine glisse (l'ordinateur pendant son tour).
     pub walker: PlayerId,
-    /// La durée d'un pas : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
+    /// La durée d'une case : `WALK_STEP_SECONDS`, fois la vitesse de l'ordinateur (C19).
     pub step_seconds: f64,
+}
+
+impl HeroWalk<'_> {
+    /// L'instant où la figurine arrive au bout du trajet.
+    pub(super) fn end(&self) -> f64 {
+        self.started + self.path.len().saturating_sub(1) as f64 * self.step_seconds
+    }
 }
 
 /// Un ennemi vaincu par le dernier combat, que le plateau efface à son retour (spec #5) : sa case,
@@ -232,8 +244,11 @@ pub const DEPARTURE_SECONDS: f64 = 0.8;
 /// Respiration de la figurine du héros : ± 2 % de sa hauteur, période 3 s (spec 075, C34).
 pub const BREATHING_AMPLITUDE: f32 = 0.02;
 pub const BREATHING_PERIOD: f64 = 3.0;
-/// Glissement de la figurine : 150 ms par pas (C35).
-pub const WALK_STEP_SECONDS: f64 = 0.15;
+/// Marche de la figurine, par case (spec 075, C35 ; 550 ms depuis la spec #523, D3).
+pub(crate) const WALK_STEP: std::time::Duration = std::time::Duration::from_millis(550);
+pub const WALK_STEP_SECONDS: f64 = WALK_STEP.as_secs_f64();
+/// Pas de la figurine par case (spec #523).
+const STEPS_PER_HEX: f64 = 2.0;
 
 /// Données de la vue joueur et actions légales qui servent au déplacement (spec 014).
 #[derive(Clone, Copy, Debug)]
@@ -361,6 +376,8 @@ pub struct Overlay {
     /// Part de la hauteur de l'image qui reste debout (spec #5) : 1, sauf un ennemi vaincu qui
     /// s'affaisse ; l'image garde sa largeur et s'écrase dans `rect`.
     pub sink: f32,
+    /// Spec #523 : ce que fait la figurine articulée d'un héros ; `None`, l'image entière.
+    pub motion: Option<(Hero, HeroMotion)>,
 }
 
 impl Overlay {
@@ -382,6 +399,7 @@ impl Overlay {
             tint: Color32::WHITE,
             base: None,
             sink: 1.0,
+            motion: None,
         }
     }
 
@@ -717,13 +735,16 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                 };
                 let height = rect.height() * breath;
                 let rect = Rect::from_min_max(pos2(rect.left(), rect.bottom() - height), rect.max);
-                overlays.push(Overlay::standing(
-                    hex,
-                    OverlayKind::Figure,
-                    rect,
-                    hero_figure_image(hero),
-                    hero_color(hero),
-                ));
+                overlays.push(Overlay {
+                    motion: hero_motion(input, hero, input.viewer, input.figure),
+                    ..Overlay::standing(
+                        hex,
+                        OverlayKind::Figure,
+                        rect,
+                        hero_figure_image(hero),
+                        hero_color(hero),
+                    )
+                });
             }
             // Spec #192 (C21) : les figurines des autres joueurs, à gauche de celle du joueur.
             let mine = usize::from(input.figure == Some(hex) && input.hero.is_some());
@@ -746,13 +767,16 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     }
                     None => standing(hex, (foot, HERO.1)),
                 };
-                overlays.push(Overlay::standing(
-                    hex,
-                    OverlayKind::Figure,
-                    rect,
-                    hero_figure_image(other.hero),
-                    hero_color(other.hero),
-                ));
+                overlays.push(Overlay {
+                    motion: hero_motion(input, other.hero, other.player, other.figure),
+                    ..Overlay::standing(
+                        hex,
+                        OverlayKind::Figure,
+                        rect,
+                        hero_figure_image(other.hero),
+                        hero_color(other.hero),
+                    )
+                });
             }
             // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
             let occupied = overlays.len() > first_on_hex || input.ruins.contains_key(&hex);
@@ -771,6 +795,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
                     tint: Color32::WHITE,
                     base: None,
                     sink: 1.0,
+                    motion: None,
                 });
             }
         }
@@ -1035,16 +1060,26 @@ pub(super) fn walking_point(input: &BoardInput<'_>) -> Option<Pos2> {
     walking_point_of(input, input.viewer, input.figure)
 }
 
-/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
-/// de l'ordinateur aussi).
-fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
+/// Le trajet qui a mené `player` sur `figure`, arrêté à cette case.
+pub(super) fn walk_to<'a>(
+    input: &BoardInput<'a>,
+    player: PlayerId,
+    figure: Hex,
+) -> Option<HeroWalk<'a>> {
     // C14 : sans animations, la figurine est aussitôt sur sa case.
     let walk = input
         .walk
         .filter(|walk| input.animations && walk.walker == player)?;
-    let figure = figure?;
     let arrival = walk.path.iter().rposition(|hex| *hex == figure)?;
     let path = &walk.path[..=arrival];
+    Some(HeroWalk { path, ..walk })
+}
+
+/// Où est la figurine de `player`, sur `figure`, pendant son glissement (spec #200, C15 : celle
+/// de l'ordinateur aussi).
+fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex>) -> Option<Pos2> {
+    let walk = walk_to(input, player, figure?)?;
+    let path = walk.path;
     let elapsed = (input.time - walk.started).max(0.0);
     let step_seconds = walk.step_seconds;
     let step = (elapsed / step_seconds) as usize;
@@ -1054,6 +1089,30 @@ fn walking_point_of(input: &BoardInput<'_>, player: PlayerId, figure: Option<Hex
     let progress = ((elapsed - step as f64 * step_seconds) / step_seconds) as f32;
     let (from, to) = (hex_center(path[step]), hex_center(path[step + 1]));
     Some(from + (to - from) * progress)
+}
+
+/// Spec #523 : ce que fait la figurine de `hero` (C1, C6, C9) ; rien sans animations (C11).
+fn hero_motion(
+    input: &BoardInput<'_>,
+    hero: Hero,
+    player: PlayerId,
+    figure: Option<Hex>,
+) -> Option<(Hero, HeroMotion)> {
+    if !input.animations {
+        return None;
+    }
+    if let Some(walk) = input.walk
+        && walking_point_of(input, player, figure).is_some()
+    {
+        let hexes = (input.time - walk.started).max(0.0) / walk.step_seconds;
+        return Some((hero, HeroMotion::Walk((STEPS_PER_HEX * hexes) as f32)));
+    }
+    let arrival = input
+        .arrivals
+        .iter()
+        .find(|arrival| arrival.player == player);
+    let arrived = arrival.map_or(0.0, |arrival| arrival.at);
+    Some((hero, HeroMotion::idle(input.time - arrived)))
 }
 
 /// Respiration de la figurine (C34) : sa hauteur multipliée par ce facteur, pieds posés.

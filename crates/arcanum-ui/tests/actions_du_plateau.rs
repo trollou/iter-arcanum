@@ -587,7 +587,7 @@ fn figure_slides_along_its_route() {
     let d = c.neighbor(Direction::E);
     let resting = |hex: Hex| hero_of(&demo_at(&demo.map, hex, 0.0, None)).foot;
     let started = 10.0;
-    // Un pas : à mi-chemin à 75 ms, sur sa case à 150 ms.
+    // Un pas : à mi-chemin à 275 ms, sur sa case à 550 ms (spec #523, C6).
     let step = [a, b];
     let walk = Some(HeroWalk {
         path: &step,

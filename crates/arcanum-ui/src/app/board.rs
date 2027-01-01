@@ -304,11 +304,13 @@ impl IterArcanumApp {
             recruit_open: game_screen.recruit_open,
             time,
             walk,
+            arrivals: &[],
             departure,
             animations,
             destinations: &game_screen.cast_destinations,
             site_call: None,
         };
+        input.arrivals = self.hero_arrivals.update(&input);
         // Spec #101 : l'appel commence quand des boutons de site apparaissent, figurine arrivée.
         input.site_call = self.site_call.update(&input);
         let mut screen = board_screen(&input, &self.catalog);
@@ -475,6 +477,11 @@ impl IterArcanumApp {
             } else {
                 overlay.rect
             };
+            if let Some(motion) = overlay.motion
+                && self.paint_hero(ui, &painter, standing, motion, tint, pixels_per_point)
+            {
+                continue;
+            }
             match self.paint_of(
                 ui,
                 overlay.image,
@@ -542,6 +549,68 @@ impl IterArcanumApp {
         for action in &screen.actions {
             self.paint_board_action(ui, &painter, action, pixels_per_point);
         }
+    }
+
+    /// Spec #523 : la figurine articulée, une pièce après l'autre ; `false` tant qu'une pièce n'est
+    /// pas chargée ou si elle manque (L5), et l'image entière reste.
+    fn paint_hero(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        standing: Rect,
+        (hero, motion): (arcanum_core::Hero, crate::HeroMotion),
+        tint: Color32,
+        pixels_per_point: f32,
+    ) -> bool {
+        if !self.preload_hero(ui, hero) {
+            return false;
+        }
+        let (width, height) = crate::FIGURE_CANVAS;
+        let mut meshes = Vec::new();
+        for part in crate::hero_parts(hero, motion) {
+            let ImagePaint::Texture(texture) =
+                self.paint_of(ui, part.image, tint, standing, pixels_per_point)
+            else {
+                return false;
+            };
+            let mut mesh = egui::Mesh::with_texture(texture);
+            for (x, y) in [(0.0, 0.0), (1.0, 0.0), (1.0, 1.0), (0.0, 1.0)] {
+                let at = part.transform.apply(x * width, y * height);
+                mesh.vertices.push(egui::epaint::Vertex {
+                    pos: standing.min + vec2(at.x / width, at.y / height) * standing.size(),
+                    uv: pos2(x, y),
+                    color: tint.gamma_multiply(part.opacity),
+                });
+            }
+            mesh.add_triangle(0, 1, 2);
+            mesh.add_triangle(0, 2, 3);
+            meshes.push(mesh);
+        }
+        for mesh in meshes {
+            painter.add(mesh);
+        }
+        true
+    }
+
+    /// Spec #523, C5 : demande, une seule fois par héros, toutes ses pièces à toutes les tailles de
+    /// la série, pour que ni la séquence ni un zoom n'attendent un chargement ; `false` tant qu'il
+    /// en manque.
+    fn preload_hero(&mut self, ui: &egui::Ui, hero: arcanum_core::Hero) -> bool {
+        if self.preloaded_heroes.contains(&hero) {
+            return true;
+        }
+        let mut pending = false;
+        for image in crate::hero_piece_images(hero) {
+            for size in crate::SVG_SIZES {
+                let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(size as f32));
+                let paint = self.paint_of(ui, image, Color32::WHITE, rect, 1.0);
+                pending |= matches!(paint, ImagePaint::Pending(_));
+            }
+        }
+        if !pending {
+            self.preloaded_heroes.insert(hero);
+        }
+        !pending
     }
 
     /// Spec #355 : une pastille de recrutement, icône d'unité puis nombre ; pâlie à zéro.

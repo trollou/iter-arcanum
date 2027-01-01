@@ -189,6 +189,8 @@ pub struct GameSession {
     /// Change quand le journal est réécrit (retour en arrière, partie chargée) : le son ne
     /// rejoue pas les événements d'avant (spec 081, C7, C8).
     log_epoch: u64,
+    /// Spec #523 (L2) : les parties chargées par-dessus celle-ci.
+    loads: u64,
     /// Spec #74 : l'identifiant de la partie, écrit dans ses sauvegardes.
     game_id: GameId,
     /// Spec #74 : le temps passé dans la partie, fenêtre active, jusqu'à sa fin.
@@ -282,6 +284,7 @@ impl GameSession {
             departure: DepartureTracker::from_log_len(runner_len),
             dummy_turn: DummyTurnTracker::from_log_len(runner_len),
             log_epoch: 0,
+            loads: 0,
             game_id,
             played: Duration::ZERO,
             scores_dir: None,
@@ -591,6 +594,11 @@ impl GameSession {
         self.log_epoch
     }
 
+    /// Nombre de parties chargées par-dessus celle-ci (spec #523, L2).
+    pub fn loads(&self) -> u64 {
+        self.loads
+    }
+
     /// La boucle de la partie, en lecture : sauvegardes et tests.
     pub fn runner(&self) -> &GameRunner {
         &self.runner
@@ -838,6 +846,7 @@ impl GameSession {
                 self.autosaved_len = Some(resumed.runner.log().len());
                 self.runner = resumed.runner;
                 self.log_epoch += 1;
+                self.loads += 1;
                 self.seats = resumed.seats;
                 self.ai_gate = resumed.gate;
                 self.ai_hold = Duration::ZERO;

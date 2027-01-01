@@ -383,7 +383,8 @@ fn cues_follow_screen_player() {
     director.set_listener(SAM);
     assert_eq!(
         cues(&director.update(situation, &[moved(SAM)])),
-        [Cue::Footstep]
+        // Deux bruits de pas par case (spec #523, C13).
+        [Cue::Footstep, Cue::Footstep]
     );
     assert!(cues(&director.update(situation, &[moved(LEA)])).is_empty());
 }
