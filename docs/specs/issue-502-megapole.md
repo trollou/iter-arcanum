@@ -204,6 +204,17 @@ défenseurs qu'à 5 (54 s contre 28 s pour cinq assauts) et dépasse 80 s à 10 
 - **A3** — Combat engagé contre dix défenseurs (départ de la partie préparée `megapole-assaut`), joué par Normal puis par Difficile : mêmes seuils
   qu'en A1 pour chaque décision.
 
+**Mesuré** à l'implémentation (fil 1, mode release, 4 cœurs, quatre parties à la fois pour A1 et A2, pire décision) :
+
+| Critère | Normal | Difficile |
+|---|---|---|
+| A1, Mégapole 22 | 0,59 s (20 parties) | 2,82 s (6 parties) |
+| A2, Mégapole 8 | 0,43 s, aucune anomalie | 2,77 s, aucune anomalie |
+| A3, combat engagé contre dix défenseurs, trois graines | 0,54 s | 2,76 s |
+
+Hors critères, Coopération éclair à deux Normal, Mégapole 22, 10 parties : 1,15 s. A3 se rejoue avec le test
+`fight_against_ten_defenders_is_decided_in_time` (ignoré par défaut). Avant deux corrections de lenteur (voir le plan), A3 donnait 1,70 s et 9,91 s.
+
 La **force** des ordinateurs contre une Mégapole n'est ni mesurée ni promise, comme pour les niveaux réglés de #438.
 
 ### Tests existants modifiés
@@ -215,6 +226,9 @@ La **force** des ordinateurs contre une Mégapole n'est ni mesurée ni promise, 
   `arcanum-ui/tests/tableau_des_scores.rs`) : un champ de plus, vide.
 - `every_board_image_exists` (`arcanum-ui/tests/affichage_plateau.rs`) : 90 images au lieu de 82.
 - Empreinte du format (`arcanum-persistance/tests/format/sauvegarde.yaml`) : régénérée.
+- `scenario_mise_en_place.rs` (`arcanum-core/tests`) : un bras de plus pour `MegapolisPlaced` dans un filtre d'événements.
+- `cites_reglables.rs` (`arcanum-core/tests`) : ses aides d'exploration passent dans `arene/mod.rs`, inchangées.
+- `a_combat_tells_what_changes_an_enemy` (`arcanum-cli/tests/screen.rs`) : la couleur du bonus devient un `CityColors`, même texte attendu.
 
 ## Cas limites et refus
 
