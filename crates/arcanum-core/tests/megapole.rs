@@ -1072,8 +1072,18 @@ fn cooperative_participants_enter_their_own_side() {
 // C17 — MKUE p. 13, 6.d : voisin des deux moitiés, l'une ou l'autre, même celle où l'allié est entré.
 #[test]
 fn cooperative_participant_next_to_both_halves_may_choose() {
-    for (lea, half) in [(NEAR_CITY, CITY), (BELOW_RIGHT, RIGHT_HALF)] {
+    // Un ennemi errant voisin de Sam et de cette moitié : l'allié qui s'y trouve ne l'empêche pas d'entrer.
+    for (lea, half, rampaging) in [
+        (NEAR_CITY, CITY, Hex::new(4, -6)),
+        (BELOW_RIGHT, RIGHT_HALF, Hex::new(6, -6)),
+    ] {
         let beside = cooperatif::placed(&blitz_cooperation(NEAR_BOTH), LEA, lea);
+        let token = beside.enemy_pile(EnemyColor::Green)[0];
+        let errant = Event::EnemyTokenPlaced {
+            hex: rampaging,
+            token,
+        };
+        let beside = apply(beside, &errant);
         let (_, state) = coop_fight(&accepted(&beside), half, 3);
         let steps: BTreeSet<Hex> = steps(&cooperatif::move_points(&state, 2), SAM)
             .into_iter()

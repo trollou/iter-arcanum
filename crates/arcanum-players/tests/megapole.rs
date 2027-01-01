@@ -7,7 +7,7 @@ use arcanum_core::{
 };
 use arcanum_players::ai_player;
 use arcanum_players::heuristic::{
-    AiParams, FightRules, Foe, Resources, Stakes, note, outlook, own_share_outcome,
+    AiParams, FightRules, Foe, Resources, Stakes, note, outlook, own_share_outcome, prospect,
     threshold_outcome,
 };
 use arcanum_players::search::Target;
@@ -120,7 +120,7 @@ fn part(
     drop: impl Fn(&mut arcanum_players::heuristic::GoalParams),
 ) -> f64 {
     let mut view = view.clone();
-    view.hand = cards(BasicAction::Rage, RAGES);
+    view.hand = cards(BasicAction::Rage, RAGES + 1);
     view.hand_limit = view.hand.len();
     view.deck_cards.clear();
     let mut none = params.clone();
@@ -149,10 +149,10 @@ fn computer_sees_one_megapolis() {
         assert!(left > 0.0, "{left}");
         assert_eq!(goal(RIGHT, garrisons(), 0.0), left);
         assert_eq!(goal(BOTH, garrisons(), 1.0), left);
-        // Sur place, il vaut l'assaut, les deux bonus comptés.
-        if face_up {
-            assert_eq!(left, normal().goals.cities * both);
-        }
+        // La couleur de la moitié droite y compte.
+        let mut red = megapolis(LEFT, garrisons(), face_up);
+        red.right.as_mut().expect("moitié droite").color = BasicColor::Red;
+        assert_ne!(cities_part(&view(&red.state(), SOLO), 0.0), left);
         // Il ne reste qu'un défenseur, sur une moitié ou l'autre : la même cité.
         let last = || vec![token(Enemy::Guardsmen, 1)];
         let on_the_right = goal(LEFT, [Vec::new(), last()], 0.0);
@@ -195,7 +195,7 @@ fn judge_sees_one_megapolis() {
 }
 
 /// Coopération éclair à deux : une Mégapole à deux défenseurs, Léa sur `lea`, deux Marches et des Rages en main.
-fn together(lea: Hex, right: BasicColor) -> GameState {
+fn together(lea: Hex, rages: u16) -> GameState {
     let scenario = Scenario::blitz_cooperation()
         .with_megapolis(9)
         .expect("deux cités");
@@ -224,7 +224,7 @@ fn together(lea: Hex, right: BasicColor) -> GameState {
         &Event::MegapolisPlaced {
             city: CITY,
             hex: RIGHT_HALF,
-            color: right,
+            color: BasicColor::White,
             level: 4,
         },
     );
@@ -234,15 +234,42 @@ fn together(lea: Hex, right: BasicColor) -> GameState {
         state = apply(state, &Event::EnemyTokenRevealed { hex, token });
     }
     let state = cooperatif::placed(&cooperatif::placed(&state, LEA, lea), SAM, BOTH);
-    cooperatif::holding(state, LEA, &hand())
+    let hand = [
+        cards(BasicAction::March, 2),
+        cards(BasicAction::Rage, rages),
+    ]
+    .concat();
+    cooperatif::holding(state, LEA, &hand)
+}
+
+// C37 — Le combat engagé : chaque défenseur y garde le bonus des deux couleurs (vert : Toxique, attaque
+// physique).
+#[test]
+fn engaged_fight_counts_both_bonuses() {
+    let mut decor = megapolis(LEFT, garrisons(), true);
+    decor.right.as_mut().expect("moitié droite").color = BasicColor::Green;
+    decor.hand.truncate(3);
+    let mut state = decor.state();
+    for copy in 1..=2 {
+        state = done(&state, basic(card(BasicAction::March, copy)));
+    }
+    let state = done(&state, Action::MoveHero { to: CITY });
+    let both = view(&done(&state, Action::StartCombat), SOLO);
+    let mut blue = both.clone();
+    let combat = blue.combat.as_mut().expect("combat engagé");
+    for enemy in &mut combat.enemies {
+        enemy.city = Some(BasicColor::Blue.into());
+    }
+    let worth = |view: &PlayerView| prospect(view, &normal()).expect("combat engagé");
+    assert!(worth(&both) < worth(&blue));
 }
 
 // C37 — MKUE p. 13, 5 et 6 : en assaut coopératif, la part vaut autant d'un côté que de l'autre ; une
 // fois dans la cité, par n'importe quelle moitié, la part n'est comptée qu'une fois.
 #[test]
 fn computer_values_its_share_of_a_megapolis_from_either_side() {
-    let entered = |lea: Hex, half: Hex, color: BasicColor| {
-        let proposed = together(lea, color);
+    let entered = |lea: Hex, half: Hex, rages: u16| {
+        let proposed = together(lea, rages);
         let share = cooperatif::propose(&[(LEA, 1), (SAM, 1)]);
         let state = cooperatif::act(&proposed, share);
         let drawn = |state: &GameState| own_share_outcome(&view(state, LEA), &normal());
@@ -254,11 +281,12 @@ fn computer_values_its_share_of_a_megapolis_from_either_side() {
         let here = threshold_outcome(&view(&state, LEA), &normal());
         (before, taken, here.expect("au seuil"))
     };
-    for color in [BasicColor::Green, BasicColor::Red, BasicColor::White] {
-        let left = entered(LEFT, CITY, color);
-        assert_eq!(entered(RIGHT, RIGHT_HALF, color), left);
+    // Des mains qui suffisent tout juste, ou pas.
+    for rages in 1..=RAGES {
+        let left = entered(LEFT, CITY, rages);
+        assert_eq!(entered(RIGHT, RIGHT_HALF, rages), left);
         // L'entrée payée, la même issue avant et après le pas.
-        assert_eq!(left.1, left.2, "{color:?}");
+        assert_eq!(left.1, left.2, "{rages} Rages");
     }
 }
 
@@ -266,7 +294,7 @@ fn computer_values_its_share_of_a_megapolis_from_either_side() {
 #[test]
 fn teammate_beside_either_half_attracts() {
     let pull = |mate| {
-        let state = cooperatif::placed(&together(LEFT, BasicColor::White), SAM, mate);
+        let state = cooperatif::placed(&together(LEFT, RAGES), SAM, mate);
         let mut view = view(&state, LEA);
         // Trop forts pour elle seule.
         view.enemy_tokens.insert(
@@ -289,7 +317,7 @@ fn teammate_beside_either_half_attracts() {
 #[test]
 fn share_of_a_megapolis_avoids_the_provoked_enemy() {
     let share = |rampaging: &[Hex]| {
-        let state = together(BOTH, BasicColor::White);
+        let state = together(BOTH, RAGES);
         let state = cooperatif::placed(&state, SAM, LEFT);
         let proposal = cooperatif::propose(&[(LEA, 1), (SAM, 1)]);
         let state = cooperatif::act(&state, proposal);
