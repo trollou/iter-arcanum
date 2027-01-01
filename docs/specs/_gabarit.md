@@ -125,6 +125,8 @@ joueur), un cas vérifie que son choix et la valeur d'un coup n'en dépendent pa
 Ce que l'UI affiche et permet (minimal, visuels provisoires). **Chaque point cite son cas de test, le champ de la vue qui le nourrit et
 ses clés** ; un point purement visuel dit « vérification à l'œil » (ADR 0006).
 
+**Ergonomie** (`docs/ergonomie.md`) : citer les règles qui ont guidé un choix (`G4`, `B1`) et toute exception, avec sa raison.
+
 Exemple : `- **Dé de récompense** du donjon jusqu'à la fin du tour (C45, PlayerView::reward_die, reward.die).`
 
 **Parties préparées** (`docs/verification-manuelle.md`) : nom, situation de départ, ce qu'on y vérifie. Chaque situation s'atteint depuis le

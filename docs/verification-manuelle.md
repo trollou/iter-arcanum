@@ -7,6 +7,8 @@ vérification à l'œil, avec des captures jointes à la PR ou déposées dans l
 Le script est pour Linux seulement. Sur un poste avec écran (Windows, Linux, macOS), lancer `cargo run -p arcanum-ui` et regarder,
 au besoin depuis une partie préparée (`--load`, voir plus bas).
 
+Quoi regarder sur les captures : la liste « En vérifiant à l'œil » d'[`ergonomie.md`](ergonomie.md).
+
 ## En bref
 
 ```sh
