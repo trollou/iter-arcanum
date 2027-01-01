@@ -25,6 +25,7 @@ button.or{background:#f3d27a;color:#17120c;font-weight:700}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,350px),1fr));gap:34px 28px;margin-top:22px}#g0{grid-template-columns:repeat(auto-fill,minmax(min(100%,480px),1fr))}
 article{display:grid;gap:9px;align-content:start}
 .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}article svg{width:100%;height:auto;background:#0f231c;border-radius:10px;display:block}
+figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f231c;border-radius:10px}figcaption{margin-top:8px;font-weight:700}
 .out{background:#f3d27a;color:#17120c}
 .out pre{white-space:pre-wrap;font:inherit;margin:14px 0}
 .out button{background:#17120c;color:#fff}
@@ -38,6 +39,7 @@ article{display:grid;gap:9px;align-content:start}
 <fieldset class="seg" aria-label="Heure"><label><input type="radio" name="nuit" value="0" checked>Jour</label><label><input type="radio" name="nuit" value="1">Nuit</label></fieldset>
 <fieldset class="seg" aria-label="Dessins"><label><input type="radio" name="dessin" value="neuf" checked>Dessins retouchés</label><label><input type="radio" name="dessin" value="ancien">Dessins d'aujourd'hui</label></fieldset>
 <button id="pause">Pause</button></div><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div>
+<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Un essai sur trois cases : prairie, désert et lac. À gauche, la rupture nette d'aujourd'hui ; ensuite, deux façons de l'adoucir.</p><div class="g"><!--JONCTIONS--></div></section>
 <section><h2>Dessins retouchés</h2><p style="margin-top:8px">Le dessin d'aujourd'hui d'abord, la proposition ensuite. Votre choix s'applique aussi au plateau et aux fiches.</p><div class="g" id="g0"></div></section>
 <section><h2>Vos demandes</h2><div class="g" id="g1"></div></section>
 <section><h2>Les autres cases</h2><div class="g" id="g2"></div></section>
