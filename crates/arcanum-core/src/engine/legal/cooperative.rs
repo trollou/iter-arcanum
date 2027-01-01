@@ -64,7 +64,11 @@ fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
     cities
         .into_iter()
         .filter_map(|(by_spell, city)| {
-            let defenders = state.enemy_tokens_at(city).len();
+            let defenders = state
+                .site_hexes(city)
+                .into_iter()
+                .map(|hex| state.enemy_tokens_at(hex).len())
+                .sum();
             let partners: Vec<PlayerId> = state
                 .order_after(player)
                 .into_iter()
@@ -85,12 +89,16 @@ fn candidates(state: &GameState, player: PlayerId) -> Vec<Proposable> {
 }
 
 /// Spec #273 : la cité est voisine de la figurine, ou à deux cases avec Distorsion spatiale
-/// (Compendium, *Cities* S10).
+/// (Compendium, *Cities* S10). Spec #502 : l'une ou l'autre moitié d'une Mégapole, ici comme pour
+/// tout ce qui suit (MKUE p. 18).
 pub(crate) fn one_step_away(state: &GameState, player: PlayerId, city: Hex) -> bool {
     let bending = state.move_rules(player).space_bending;
-    state
-        .figure(player)
-        .is_some_and(|figure| crate::steps(figure, bending).contains(&city))
+    let hexes = state.site_hexes(city);
+    state.figure(player).is_some_and(|figure| {
+        crate::steps(figure, bending)
+            .iter()
+            .any(|to| hexes.contains(to))
+    })
 }
 
 /// Spec #273 (MKUE p. 13, 2.c, note) : Attaque souterraine se lance maintenant vers `city`, de la main
@@ -116,9 +124,10 @@ fn attacks_underground(state: &GameState, p: &PlayerState, city: Hex) -> bool {
         .filter(|(card, _)| card.card() == spell)
         .flat_map(|(card, from_offer)| cast_actions(state, p, card, definition, from_offer))
         .collect();
+    let hexes = state.site_hexes(city);
     legal_among(with_choices(state, p, casts))
         .iter()
-        .any(|action| arrival(action) == Some(city))
+        .any(|action| arrival(action).is_some_and(|to| hexes.contains(&to)))
 }
 
 /// La case où un sort ou une compétence emmène la figurine.
@@ -140,8 +149,10 @@ fn arrival(action: &Action) -> Option<Hex> {
 /// Public : proposer de loin le montre.
 pub(crate) fn cooperative_by_spell(state: &GameState) -> bool {
     state.cooperative_assault.as_ref().is_some_and(|assault| {
+        let hexes = state.site_hexes(assault.city);
+        let figure = state.figure(assault.initiator);
         assault.current == 0
-            && state.figure(assault.initiator) != Some(assault.city)
+            && !figure.is_some_and(|figure| hexes.contains(&figure))
             && !one_step_away(state, assault.initiator, assault.city)
     })
 }
@@ -149,8 +160,11 @@ pub(crate) fn cooperative_by_spell(state: &GameState) -> bool {
 /// MKUE p. 13, 2.d : voisin de la cité, jeton d'ordre du tour face visible ; avoir déjà joué ne
 /// compte pas (*Cities* S16).
 fn beside(state: &GameState, player: PlayerId, city: Hex) -> bool {
+    let hexes = state.site_hexes(city);
     state.player(player).is_some_and(|p| {
-        p.figure.is_some_and(|hex| hex.is_adjacent(city)) && !p.round_order_flipped
+        p.figure
+            .is_some_and(|figure| hexes.iter().any(|hex| hex.is_adjacent(figure)))
+            && !p.round_order_flipped
     })
 }
 
@@ -179,7 +193,7 @@ pub(crate) fn cooperative_assault_offers(
             Some(CooperativeAssaultOffer {
                 city: proposable.city,
                 color: city.color,
-                level: city.level,
+                level: city.total_level(),
                 defenders: u8::try_from(proposable.defenders).unwrap_or(u8::MAX),
                 partners: proposable.partners,
                 by_spell: proposable.by_spell,
@@ -312,12 +326,13 @@ fn before_entering(state: &GameState, player: PlayerId, p: &PlayerState, city: H
     let mut actions = card_actions(state, player);
     actions.extend(unit_actions(state, player));
     actions.extend(skill_actions(state, player));
-    actions.retain(|action| arrival(action).is_none_or(|to| to == city));
+    let hexes = state.site_hexes(city);
+    actions.retain(|action| arrival(action).is_none_or(|to| hexes.contains(&to)));
     actions.extend(healing_actions(state, player));
     actions.extend(
         affordable_moves(state, player)
             .into_iter()
-            .filter(|&(to, _)| to == city)
+            .filter(|(to, _)| hexes.contains(to))
             .map(|(to, _)| Action::MoveHero { to }),
     );
     actions.extend(keep_die_action(p));

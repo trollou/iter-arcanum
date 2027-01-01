@@ -1281,12 +1281,13 @@ impl GameState {
     ) -> bool {
         self.cooperative_assault.as_ref().is_none_or(|assault| {
             assault.stage == crate::CooperativeStage::Proposal
-                || assault.city != hex
+                || !self.site_hexes(assault.city).contains(&hex)
                 || assault.enemies_of(player).contains(&token)
         })
     }
 
-    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours.
+    /// Spec #197 : la cité de l'assaut coopératif dont `player` est le participant en cours ; la
+    /// moitié gauche d'une Mégapole (spec #502).
     pub(crate) fn cooperative_participant(&self, player: PlayerId) -> Option<Hex> {
         self.cooperative_assault
             .as_ref()

@@ -54,7 +54,12 @@ fn answer(
             .skip(1)
             .map(|player| Event::RoundOrderTokenFlipped { player }),
     );
-    let mut defenders = state.enemy_tokens_at(assault.city).to_vec();
+    // Spec #502 : toute la garnison d'une Mégapole, mélangée.
+    let mut defenders: Vec<EnemyToken> = state
+        .site_hexes(assault.city)
+        .into_iter()
+        .flat_map(|hex| state.enemy_tokens_at(hex).to_vec())
+        .collect();
     defenders.shuffle(rngs.rng(RngUsage::CooperativeAssault));
     let mut drawn = defenders.into_iter();
     let shares = assault
@@ -83,15 +88,16 @@ pub(super) fn cooperative_next(state: &GameState) -> Vec<Event> {
     }
     let city = assault.city;
     let mut events = Vec::new();
-    if state.has_enemy_token(city) {
+    if state.is_defended(city) {
+        let hexes = state.site_hexes(city);
         // MKUE p. 13, 7.a ; Compendium, *Cities* S1 : chacun revient sur sa case d'entrée.
         events.extend(assault.participants().filter_map(|player| {
             let entered = state
                 .assault(player)
-                .filter(|entered| entered.site == city)?;
+                .filter(|entered| hexes.contains(&entered.site))?;
             Some(Event::HeroWithdrew {
                 player,
-                from: city,
+                from: entered.site,
                 to: entered.from,
             })
         }));
