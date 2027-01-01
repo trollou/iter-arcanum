@@ -4,9 +4,9 @@ use std::collections::BTreeSet;
 
 use arcanum_core::{
     Action, BasicAction, BasicColor, CardId, CardPlay, CastTargets, CityHalf, CityRule,
-    ConfigError, DeedCard, Enemy, EnemyColor, EnemyToken, Event, GameConfig, GameContent, GameRngs,
-    GameState, Hero, Hex, ManaPayment, RngUsage, Scenario, ScenarioError, Spell, TileId, TimeOfDay,
-    apply, view,
+    CombatEnemy, ConfigError, DeedCard, Enemy, EnemyAbility, EnemyColor, EnemyToken, Event,
+    GameConfig, GameContent, GameRngs, GameState, Hero, Hex, ManaColor, ManaPayment, RngUsage,
+    Scenario, ScenarioError, Spell, TileId, TimeOfDay, apply, is_safe_space, legal_actions, view,
 };
 
 use BasicAction::*;
@@ -435,4 +435,398 @@ fn megapolis_garrison_borrows_from_other_piles() {
         .filter(|(c, _)| *c == EnemyColor::White)
         .count();
     assert_eq!((city.defenders.len(), white), (10, 1));
+}
+
+// --- Assaut ---
+
+/// Voisine des deux moitiés (plaine ou colline N-E de la tuile de cité).
+const NEAR_BOTH: Hex = Hex::new(5, -6);
+
+/// Plaine O de la tuile posée en 2A, voisine de la seule moitié droite.
+const BELOW_RIGHT: Hex = Hex::new(5, -4);
+
+/// Le village S-O de la tuile posée en 2A, à un pas de `BELOW_RIGHT`.
+const EAST_VILLAGE: Hex = Hex::new(5, -3);
+
+/// Les défenseurs de la moitié droite verte, de niveau 4.
+fn green_defenders() -> Vec<EnemyToken> {
+    vec![
+        guardsmen(),
+        token(Enemy::Minotaur, 1),
+        token(Enemy::Gunners, 1),
+    ]
+}
+
+/// Une Mégapole bleue et verte (5 + 4), défenseurs visibles, la figurine voisine des deux moitiés.
+fn standing(figure: Hex) -> City {
+    City {
+        scenario: sandbox_megapolis(9),
+        figure,
+        face_up: true,
+        right: Some(RightHalf {
+            color: BasicColor::Green,
+            level: 4,
+            defenders: green_defenders(),
+        }),
+        east: Some(TileId::Countryside(3)),
+        ..City::default()
+    }
+}
+
+fn both_garrisons() -> Vec<EnemyToken> {
+    [blue_defenders(), green_defenders()].concat()
+}
+
+/// Deux Marche jouées : 4 points de mouvement.
+fn marching(decor: &City) -> GameState {
+    let state = done(&decor.state(), basic(card(March, 1)));
+    done(&state, basic(card(March, 2)))
+}
+
+fn move_to(hex: Hex) -> Action {
+    Action::MoveHero { to: hex }
+}
+
+/// L'assaut par le pas vers `half`, le combat engagé.
+fn assaulting(decor: &City, half: Hex) -> GameState {
+    done(&done(&marching(decor), move_to(half)), Action::StartCombat)
+}
+
+fn fought(state: &GameState) -> Vec<EnemyToken> {
+    let combat = state.combat(SOLO).expect("combat de l'assaut");
+    combat.enemies.iter().map(|enemy| enemy.token).collect()
+}
+
+fn enemy(state: &GameState, token: EnemyToken) -> CombatEnemy {
+    state
+        .combat(SOLO)
+        .and_then(|combat| combat.enemy(token))
+        .cloned()
+        .unwrap_or_else(|| panic!("{token:?} hors du combat"))
+}
+
+/// Dans la phase d'attaque, ces ennemis vaincus dans l'ordre.
+fn defeating(state: &GameState, defeated: &[EnemyToken]) -> GameState {
+    defeated
+        .iter()
+        .fold(skip_to_attack_phase(state), |state, &token| {
+            apply(
+                state,
+                &Event::EnemiesDefeated {
+                    player: SOLO,
+                    enemies: vec![token],
+                    fame: 0,
+                },
+            )
+        })
+}
+
+fn shield(enemy: EnemyToken) -> Event {
+    Event::CityShieldPlaced {
+        player: SOLO,
+        hex: CITY,
+        enemy,
+    }
+}
+
+fn revealed_tokens(events: &[Event]) -> Vec<EnemyToken> {
+    events
+        .iter()
+        .filter_map(|event| match event {
+            Event::EnemyTokenRevealed { token, .. } => Some(*token),
+            _ => None,
+        })
+        .collect()
+}
+
+// C8 — MKUE p. 18 ; carte City (*even at Night*) : à côté de l'une, tous les défenseurs.
+#[test]
+fn stepping_next_to_either_half_reveals_all() {
+    for time in [TimeOfDay::Day, TimeOfDay::Night] {
+        for (from, to) in [(EAST_VILLAGE, BELOW_RIGHT), (VILLAGE, NEAR_CITY)] {
+            let decor = City {
+                face_up: false,
+                time,
+                ..standing(from)
+            };
+            let events = events_of(&marching(&decor), &move_to(to));
+            assert_eq!(
+                revealed_tokens(&events),
+                both_garrisons(),
+                "{to:?} {time:?}"
+            );
+        }
+    }
+}
+
+// C8 — Spec 043 ; Compendium, *Movement* S13 : le trajet vers une moitié s'arrête au pas qui retourne
+// les défenseurs, même s'ils sont tous sur l'autre.
+#[test]
+fn route_to_a_half_stops_when_any_defender_is_revealed() {
+    let mut decor = City {
+        face_up: false,
+        ..standing(EAST_VILLAGE)
+    };
+    if let Some(right) = &mut decor.right {
+        right.defenders.clear();
+    }
+    let events = events_of(&marching(&decor), &Action::FollowRoute { to: RIGHT_HALF });
+    assert_eq!(revealed_tokens(&events), blue_defenders());
+    let stop = events.iter().rev().find_map(|event| match event {
+        Event::HeroMoved { to, .. } => Some(*to),
+        _ => None,
+    });
+    assert_eq!(stop, Some(BELOW_RIGHT));
+}
+
+// C9 — MKUE p. 18 ; p. 10 : un seul assaut, contre les défenseurs des deux moitiés, fortifiés, et
+// l'ennemi errant que ce pas provoque.
+#[test]
+fn megapolis_assault_faces_both_garrisons() {
+    let decor = City {
+        placed: vec![(prowlers(), BELOW_RIGHT)],
+        ..standing(NEAR_RIGHT)
+    };
+    let state = marching(&decor);
+    let events = events_of(&state, &move_to(RIGHT_HALF));
+    assert_eq!(
+        events,
+        [
+            Event::HeroMoved {
+                player: SOLO,
+                from: NEAR_RIGHT,
+                to: RIGHT_HALF,
+                cost: 2,
+            },
+            Event::AssaultStarted {
+                player: SOLO,
+                site: RIGHT_HALF,
+                from: NEAR_RIGHT,
+            },
+            Event::ReputationChanged {
+                player: SOLO,
+                change: -1,
+            },
+            Event::EnemiesProvoked {
+                player: SOLO,
+                enemies: vec![BELOW_RIGHT],
+            },
+        ]
+    );
+    let state = done(&events.iter().fold(state, apply), Action::StartCombat);
+    let combat = state.combat(SOLO).expect("combat de l'assaut");
+    let fortified: Vec<EnemyToken> = combat
+        .enemies
+        .iter()
+        .filter(|enemy| enemy.site_fortified)
+        .map(|enemy| enemy.token)
+        .collect();
+    assert_eq!(fortified, both_garrisons());
+    assert_eq!(fought(&state).len(), 7);
+    assert_eq!(enemy(&state, prowlers()).city, None);
+}
+
+// C10 — MKUE p. 18 : entre les deux, la moitié au choix, la même garnison ; un trajet n'en traverse
+// aucune.
+#[test]
+fn either_half_can_be_entered() {
+    let decor = standing(NEAR_BOTH);
+    for half in [CITY, RIGHT_HALF] {
+        let state = assaulting(&decor, half);
+        assert_eq!(fought(&state), both_garrisons(), "{half:?}");
+        assert_eq!(state.figure(SOLO), Some(half));
+    }
+    let routes = |figure| {
+        legal_actions(&marching(&standing(figure)), SOLO)
+            .into_iter()
+            .filter_map(|action| match action {
+                Action::FollowRoute { to } => Some(to),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    };
+    assert!(!routes(NEAR_RIGHT).contains(&CITY));
+    // Le trajet jusqu'à la moitié droite est un assaut.
+    assert!(routes(EAST_VILLAGE).contains(&RIGHT_HALF));
+    let events = events_of(
+        &marching(&standing(EAST_VILLAGE)),
+        &Action::FollowRoute { to: RIGHT_HALF },
+    );
+    assert!(events.contains(&Event::AssaultStarted {
+        player: SOLO,
+        site: RIGHT_HALF,
+        from: BELOW_RIGHT,
+    }));
+}
+
+/// L'assaut par la gauche d'une Mégapole de ces couleurs et de ces défenseurs.
+fn colored_assault(
+    tile: TileId,
+    left: Vec<EnemyToken>,
+    color: BasicColor,
+    right: Vec<EnemyToken>,
+) -> GameState {
+    let decor = City {
+        tile,
+        defenders: left,
+        right: Some(RightHalf {
+            color,
+            level: 4,
+            defenders: right,
+        }),
+        ..standing(NEAR_BOTH)
+    };
+    assaulting(&decor, CITY)
+}
+
+// C11 — MKUE p. 18 ; p. 10, *City Assaults* 1 : chaque défenseur a les bonus des deux couleurs.
+#[test]
+fn megapolis_defenders_have_both_bonuses() {
+    let (ice, altem) = (token(Enemy::IceMages, 1), token(Enemy::AltemMages, 1));
+    let state = colored_assault(TileId::Core(6), vec![ice], BasicColor::White, vec![altem]);
+    assert_eq!(enemy(&state, ice).effective_armor(), 7);
+    assert_eq!(enemy(&state, ice).effective_attack(), Some(7));
+    assert_eq!(enemy(&state, altem).effective_armor(), 9);
+    assert_eq!(enemy(&state, altem).effective_attack(), Some(5));
+}
+
+// C12 — MKUE p. 18 ; p. 10, 1.c et 1.d ; Compendium, *Cities* S4 : Brutal et Toxique ensemble, pour
+// la créature invoquée aussi.
+#[test]
+fn red_and_green_megapolis_adds_both_abilities() {
+    use EnemyAbility::{Brutal, Poison};
+    let gargoyle = token(Enemy::Gargoyle, 1);
+    let illusionists = token(Enemy::Illusionists, 1);
+    // Les Minotaures et la première Gargouille sont sur la cité : la seconde est en tête de pile.
+    let left = vec![
+        gargoyle,
+        token(Enemy::Minotaur, 1),
+        token(Enemy::Minotaur, 2),
+    ];
+    let state = colored_assault(TileId::Core(8), left, BasicColor::Green, vec![illusionists]);
+    let foe = enemy(&state, gargoyle);
+    assert_eq!(foe.city_abilities(), [Brutal, Poison]);
+    assert_eq!(foe.damage(), Some(10));
+    assert!(foe.has_ability(Poison));
+    // Déjà brutal : il ne gagne que l'autre.
+    assert_eq!(
+        enemy(&state, token(Enemy::Minotaur, 1)).city_abilities(),
+        [Poison]
+    );
+    let summoner = enemy(&to_block_phase(&state), illusionists);
+    assert_eq!(summoner.attacker(), Some(token(Enemy::Gargoyle, 2)));
+    assert_eq!(summoner.city_abilities(), [Brutal, Poison]);
+    assert_eq!(summoner.damage(), Some(10));
+}
+
+// C13 — MKUE p. 10, 1.a et 3.d ; Compendium, *Cities* S23 : les Boucliers restent, la figurine
+// revient ; un nouvel assaut, par l'autre moitié, ne combat que les restants.
+#[test]
+fn megapolis_keeps_shields_from_either_side() {
+    let beaten = [token(Enemy::FireMages, 1), guardsmen()];
+    let state = defeating(&assaulting(&standing(NEAR_BOTH), RIGHT_HALF), &beaten);
+    let events = events_of(&state, &Action::EndCombat);
+    assert_eq!(
+        events,
+        [
+            Event::CombatEnded { player: SOLO },
+            shield(beaten[0]),
+            shield(beaten[1]),
+            Event::HeroWithdrew {
+                player: SOLO,
+                from: RIGHT_HALF,
+                to: NEAR_BOTH,
+            },
+        ]
+    );
+    let after = events.iter().fold(state, apply);
+    assert_eq!(after.figure(SOLO), Some(NEAR_BOTH));
+    let city = after.city(RIGHT_HALF).expect("la Mégapole");
+    assert_eq!(city.shields, [SOLO, SOLO]);
+    assert!(!city.is_conquered());
+
+    // Il n'en reste qu'à gauche : entrer à droite les combat tous.
+    let mut decor = standing(NEAR_RIGHT);
+    decor.defenders = vec![token(Enemy::IceMages, 1), token(Enemy::Freezers, 1)];
+    if let Some(right) = &mut decor.right {
+        right.defenders.clear();
+    }
+    let state = done(&marching(&decor), move_to(RIGHT_HALF));
+    assert!(!state.city(CITY).expect("la Mégapole").is_conquered());
+    let state = done(&state, Action::StartCombat);
+    assert_eq!(fought(&state), decor.defenders);
+}
+
+// C14 — MKUE p. 18 ; p. 10, *City Assaults* 2 : une seule conquête, des deux cases.
+#[test]
+fn megapolis_falls_as_one_city() {
+    let state = defeating(
+        &assaulting(&standing(NEAR_BOTH), RIGHT_HALF),
+        &both_garrisons(),
+    );
+    let events = events_of(&state, &Action::EndCombat);
+    let mut expected = vec![Event::CombatEnded { player: SOLO }];
+    expected.extend(both_garrisons().into_iter().map(shield));
+    expected.push(Event::CityConquered {
+        hex: CITY,
+        leader: SOLO,
+    });
+    assert_eq!(events, expected);
+    let after = events.iter().fold(state, apply);
+    assert_eq!(after.figure(SOLO), Some(RIGHT_HALF));
+    let conquered = after.conquered_sites();
+    for half in [CITY, RIGHT_HALF] {
+        assert!(after.is_conquered(half));
+        assert!(is_safe_space(after.map(), half, &conquered), "{half:?}");
+        let city = after.city(half).expect("la Mégapole");
+        assert_eq!((city.shields.len(), city.leader), (6, Some(SOLO)));
+    }
+    assert_eq!(after.cities().len(), 1);
+
+    // Spec 062, L1 : sans aucun défenseur, conquise en entrant, par la droite aussi.
+    let mut empty = standing(NEAR_RIGHT);
+    empty.defenders.clear();
+    if let Some(right) = &mut empty.right {
+        right.defenders.clear();
+    }
+    let events = events_of(&marching(&empty), &move_to(RIGHT_HALF));
+    assert!(events.contains(&Event::CityConquered {
+        hex: CITY,
+        leader: SOLO,
+    }));
+}
+
+// C15 — Spec 062, C18 ; carte *Underground Travel* : l'une ou l'autre moitié, toute la garnison.
+#[test]
+fn underground_attack_reaches_either_half() {
+    let underground = CardId::new(DeedCard::Spell(Spell::UndergroundTravel), 1);
+    let mut events = City {
+        time: TimeOfDay::Night,
+        hand: vec![underground],
+        ..standing(VILLAGE)
+    }
+    .events();
+    events.push(Event::ManaTokenGained {
+        player: SOLO,
+        color: ManaColor::Black,
+    });
+    let state = state_of(&events);
+    for half in [CITY, RIGHT_HALF] {
+        let cast = legal_actions(&state, SOLO)
+            .into_iter()
+            .find(|action| {
+                matches!(action, Action::PlayCard {
+                    play: CardPlay::Cast { black: Some(_), targets, .. }, ..
+                } if targets.destination == Some(half))
+            })
+            .unwrap_or_else(|| panic!("Attaque souterraine vers {half:?}"));
+        let state = done(&state, cast);
+        assert_eq!(state.figure(SOLO), Some(half));
+        let state = done(&state, Action::StartCombat);
+        assert_eq!(fought(&state), both_garrisons());
+        // Le site est ignoré, pas les bonus de la Mégapole.
+        let combat = state.combat(SOLO).expect("combat de l'assaut");
+        assert!(combat.enemies.iter().all(|enemy| !enemy.site_fortified));
+        assert!(combat.enemies.iter().all(|enemy| enemy.city.is_some()));
+    }
 }

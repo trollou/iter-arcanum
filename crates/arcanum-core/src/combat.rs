@@ -55,9 +55,10 @@ pub struct CombatEnemy {
     pub destroyed: bool,
     /// La phase où il a été vaincu ou détruit (Déluge de flammes, spec 054, Q4).
     pub defeated_in: Option<CombatPhase>,
-    /// Le défenseur d'une cité, de sa couleur : il a le bonus de la cité jusqu'à la fin du
-    /// combat, sa créature invoquée aussi (MKUE p. 10, *City Assaults* 1 ; spec 062).
-    pub city: Option<BasicColor>,
+    /// Le défenseur d'une cité, de ses couleurs : il a les bonus de la cité jusqu'à la fin du
+    /// combat, sa créature invoquée aussi (MKUE p. 10, *City Assaults* 1 ; spec 062) ; d'une
+    /// Mégapole, ceux des deux moitiés (MKUE p. 18 ; spec #502).
+    pub city: Option<crate::CityColors>,
 }
 
 impl CombatEnemy {
@@ -66,7 +67,7 @@ impl CombatEnemy {
     ///
     /// Spec 062 : la cité blanche ajoute 1, avant toute réduction (Compendium, *Cities* S7).
     pub fn effective_armor(&self) -> u8 {
-        let city = u8::from(self.city == Some(BasicColor::White));
+        let city = u8::from(self.city_has(BasicColor::White));
         self.modifiers.iter().fold(
             self.token.enemy().definition().armor + city,
             |armor, modifier| match modifier.kind {
@@ -76,6 +77,11 @@ impl CombatEnemy {
                 _ => armor,
             },
         )
+    }
+
+    /// Le défenseur d'une cité de cette couleur, ou d'une Mégapole dont c'est une moitié.
+    fn city_has(&self, color: BasicColor) -> bool {
+        self.city.is_some_and(|colors| colors.contains(color))
     }
 
     /// Les résistances qui comptent : celles du jeton, moins celles perdues (spec 054).
@@ -168,9 +174,9 @@ impl CombatEnemy {
     fn attack_value(&self) -> Option<u8> {
         let attacker = self.attacker()?;
         let value = attack_value(attacker)?;
-        let bonus = match (self.city, attacker.enemy().definition().attack) {
-            (Some(BasicColor::Blue), EnemyAttack::Fire(_) | EnemyAttack::Ice(_)) => 2,
-            (Some(BasicColor::Blue), EnemyAttack::ColdFire(_)) => 1,
+        let bonus = match attacker.enemy().definition().attack {
+            EnemyAttack::Fire(_) | EnemyAttack::Ice(_) if self.city_has(BasicColor::Blue) => 2,
+            EnemyAttack::ColdFire(_) if self.city_has(BasicColor::Blue) => 1,
             _ => 0,
         };
         Some(value + bonus)
@@ -198,10 +204,12 @@ impl CombatEnemy {
         if !matches!(definition.attack, EnemyAttack::Physical(_)) {
             return None;
         }
-        let ability = match self.city? {
-            BasicColor::Red => EnemyAbility::Brutal,
-            BasicColor::Green => EnemyAbility::Poison,
-            _ => return None,
+        let ability = if self.city_has(BasicColor::Red) {
+            EnemyAbility::Brutal
+        } else if self.city_has(BasicColor::Green) {
+            EnemyAbility::Poison
+        } else {
+            return None;
         };
         (!definition.abilities.contains(&ability)).then_some(ability)
     }

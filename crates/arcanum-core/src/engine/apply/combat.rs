@@ -45,10 +45,10 @@ pub(super) fn combat_event(state: &mut GameState, event: &Event) {
             }
         }
         Event::CombatStarted { player, enemies } => {
-            let state_city: std::collections::BTreeMap<Hex, crate::BasicColor> = state
+            let state_city: std::collections::BTreeMap<Hex, crate::CityColors> = state
                 .cities
                 .iter()
-                .map(|(&hex, city)| (hex, city.color))
+                .map(|(&hex, city)| (hex, city.color.into()))
                 .collect();
             if let Some(p) = state.player_mut(*player) {
                 let mut combat = Combat::new(enemies);
