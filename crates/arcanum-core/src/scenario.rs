@@ -280,6 +280,11 @@ pub enum ScenarioError {
     DummyWithoutTactics,
     #[error("niveaux de cité invalides : une liste de 1 à {max} niveaux, chacun de 1 à 11")]
     InvalidCityLevels { max: usize },
+    /// Spec #502 (L1).
+    #[error("une Mégapole a un niveau de {min} à {max}")]
+    InvalidMegapolisLevel { min: u8, max: u8 },
+    #[error("une Mégapole suppose des cités ouvertes, trois au plus")]
+    MegapolisNotAllowed,
     #[error("une fin par conquête suppose des cités ouvertes et des tuiles royaume de cité")]
     ConquestWithoutCities,
 }
@@ -423,6 +428,10 @@ pub struct Scenario {
     /// absent d'une sauvegarde d'avant, non.
     #[serde(default)]
     random_cities: bool,
+    /// Spec #502 : la dernière cité révélée est une Mégapole de ce niveau (option de la nouvelle
+    /// partie) ; absent d'une sauvegarde d'avant, aucune.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    megapolis: Option<u8>,
 }
 
 fn yes() -> bool {
@@ -503,6 +512,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -544,6 +554,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         }
     }
 
@@ -615,6 +626,7 @@ impl Scenario {
             interactions: false,
             city_level_change: 0,
             random_cities: false,
+            megapolis: None,
         }
     }
 
@@ -1031,6 +1043,20 @@ impl Scenario {
     /// Spec #438 : la couleur d'une cité est tirée à sa révélation.
     pub fn random_cities(&self) -> bool {
         self.random_cities
+    }
+
+    /// Spec #502 (MKUE p. 18, *Megapolis*) : le même scénario, sa dernière cité révélée devenue une
+    /// Mégapole de ce niveau.
+    pub fn with_megapolis(self, level: u8) -> Result<Scenario, ScenarioError> {
+        Ok(Scenario {
+            megapolis: Some(level),
+            ..self
+        })
+    }
+
+    /// Spec #502 : le niveau de la Mégapole, s'il y en a une.
+    pub fn megapolis(&self) -> Option<u8> {
+        self.megapolis
     }
 
     /// Spec 062 : le même scénario avec cette règle des cités (scénarios de test).

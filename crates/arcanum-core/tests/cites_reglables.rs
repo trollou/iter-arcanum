@@ -3,10 +3,10 @@
 use std::collections::BTreeSet;
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardPlay, CityLevels, CityRule, Effect, Enemy, EnemyAbility,
-    EnemyColor, Event, Feature, GameConfig, GameContent, GameRngs, GameState, Hero, Hex, MoveCost,
-    Scenario, SidewaysEffect, Site, Tactic, Terrain, TileId, TimeOfDay, apply, decide,
-    legal_actions, move_cost, new_game, pending_decision, view,
+    Action, BasicAction, BasicColor, CityLevels, CityRule, Enemy, EnemyAbility, EnemyColor, Event,
+    Feature, GameConfig, GameContent, GameRngs, GameState, Hero, Hex, MoveCost, Scenario, Site,
+    Tactic, Terrain, TileId, TimeOfDay, apply, decide, legal_actions, move_cost, new_game,
+    pending_decision, view,
 };
 
 use BasicAction::*;
@@ -33,79 +33,6 @@ struct Revealed {
     color: BasicColor,
     level: u8,
     defenders: Vec<EnemyColor>,
-}
-
-/// Le bac à sable de l'arène dans `scenario`, `tiles` sur le dessus de la pioche.
-fn arena_in(scenario: Scenario, tiles: &[TileId]) -> GameState {
-    Sandbox {
-        scenario,
-        figure: Some(VILLAGE),
-        hand: vec![card(March, 1), card(March, 2)],
-        next: tiles.to_vec(),
-        ..Sandbox::default()
-    }
-    .state()
-}
-
-/// `count` tuiles de campagne posées autour des autres : de quoi poser ensuite des tuiles royaume, qui
-/// touchent deux tuiles et évitent la côte (MKUE p. 7, 5.e ; p. 14).
-fn more_countryside(mut state: GameState, count: usize) -> GameState {
-    let shape = state.scenario().expect("scénario").shape();
-    for _ in 0..count {
-        let placed: Vec<TileId> = state.map().tiles().map(|(_, tile)| tile).collect();
-        let tile = (1..=11)
-            .map(TileId::Countryside)
-            .find(|tile| !placed.contains(tile))
-            .expect("une tuile de campagne libre");
-        let position = state
-            .map()
-            .free_neighbor_positions()
-            .into_iter()
-            .find(|&position| shape.allows(position))
-            .expect("un emplacement libre");
-        state = apply(state, &Event::TileRevealed { tile, position });
-    }
-    state
-}
-
-/// La figurine posée sur une case d'où elle peut explorer, avec le mouvement qu'il faut, puis la
-/// tuile du dessus révélée.
-fn explore_somewhere(state: &GameState, rngs: &mut GameRngs) -> Vec<Event> {
-    let player = pending_decision(state).expect("une décision").player;
-    let hexes: Vec<Hex> = state
-        .map()
-        .tiles()
-        .flat_map(|(position, _)| position.hexes())
-        .collect();
-    for to in hexes {
-        let posed = [
-            Event::HeroMoved {
-                player,
-                from: state.figure(player).expect("figurine"),
-                to,
-                cost: 0,
-            },
-            Event::CardPlayed {
-                player,
-                card: state.hand(player)[0],
-                play: CardPlay::Sideways(SidewaysEffect::Move),
-                effect: Effect::Move(2),
-            },
-        ];
-        let ready = posed.iter().fold(state.clone(), apply);
-        let explore = legal_actions(&ready, player)
-            .into_iter()
-            .find(|action| matches!(action, Action::Explore { .. }));
-        if let Some(explore) = explore {
-            let mut events = posed.to_vec();
-            events.extend(decide(&ready, player, &explore, rngs).expect("exploration légale"));
-            return events;
-        }
-    }
-    panic!(
-        "aucune case d'où explorer : {:?}",
-        state.map().tiles().collect::<Vec<_>>()
-    );
 }
 
 /// Les `count` prochaines tuiles révélées une à une : l'état, et les cités dans l'ordre.

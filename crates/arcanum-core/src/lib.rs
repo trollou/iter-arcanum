@@ -57,7 +57,7 @@ pub use card::{
     SkillMana,
 };
 pub use cards::{AdvancedAction, Artifact, Spell};
-pub use city::CityState;
+pub use city::{CityColors, CityHalf, CityState};
 pub use combat::{
     Assault, Combat, CombatEnemy, CombatPhase, CombatRecord, DamagePreview, DuelPart, Efficiency,
     ElementPoints, HeroDamagePreview, InProgress, UndamageableReason, UndamageableUnit,

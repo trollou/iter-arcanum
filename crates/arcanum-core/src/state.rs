@@ -1544,7 +1544,20 @@ impl GameState {
 
     /// La cité révélée de cette case (spec 062).
     pub fn city(&self, hex: Hex) -> Option<&crate::CityState> {
-        self.cities.get(&hex)
+        self.city_of(hex).map(|(_, city)| city)
+    }
+
+    /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
+    /// est rangée, sa moitié gauche.
+    pub fn city_of(&self, hex: Hex) -> Option<(Hex, &crate::CityState)> {
+        crate::city::city_of(&self.cities, hex)
+    }
+
+    /// Spec #502 : les cases du site de `hex` : celles des deux moitiés d'une Mégapole, sinon elle
+    /// seule.
+    pub fn site_hexes(&self, hex: Hex) -> Vec<Hex> {
+        self.city_of(hex)
+            .map_or_else(|| vec![hex], |(home, city)| city.hexes(home).collect())
     }
 
     /// Artefacts à garder parmi ceux tirés en attente du choix (spec 045).

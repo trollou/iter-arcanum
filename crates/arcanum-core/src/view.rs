@@ -477,6 +477,12 @@ pub struct ForcedWithdrawalPreview {
 }
 
 impl PlayerView {
+    /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
+    /// est rangée dans `cities`, sa moitié gauche.
+    pub fn city_of(&self, hex: Hex) -> Option<(Hex, &crate::CityState)> {
+        crate::city::city_of(&self.cities, hex)
+    }
+
     /// Issue #419 : une conversion (spec 052 : Agilité, Diplomatie) deviendrait-elle possible en
     /// faisant cette déclaration d'attaque ou de parade ? Faux pour toute autre action, ou hors
     /// d'un combat.

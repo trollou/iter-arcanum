@@ -115,6 +115,9 @@ pub enum ConfigError {
     /// Spec #200 (C2) : autant de sièges que de héros, ou aucun.
     #[error("autant de sièges que de joueurs")]
     SeatCount,
+    /// Spec #502 (L1) : une Mégapole que le scénario, à ce nombre de joueurs, ne permet pas.
+    #[error(transparent)]
+    Megapolis(crate::ScenarioError),
 }
 
 impl GameConfig {

@@ -296,6 +296,12 @@ pub enum PlayerEvent {
         color: crate::BasicColor,
         level: u8,
     },
+    MegapolisPlaced {
+        city: Hex,
+        hex: Hex,
+        color: crate::BasicColor,
+        level: u8,
+    },
     EnemyTokenRevealed {
         hex: Hex,
         token: EnemyToken,
