@@ -47,7 +47,7 @@ ouverte à tous. Le plus de Gloire gagne.
 - **Fin** (p. 20, *Scenario End*) : toutes les tuiles révélées et toutes les mines libérées, chacun joue un dernier tour, le
   libérateur compris ; la manche qui finit pendant ce tour finit la partie. Sinon, la partie finit avec la manche 4.
 - **Décompte** (p. 20, *Scoring*) : Hauts Faits avec leurs titres, 4 points par mine de campagne libérée, 7 par mine du royaume,
-  +5 au joueur qui en marque le plus ainsi. **Livret muet sur l'égalité** : question Q2. Les mines ne comptent ni pour Le
+  +5 au joueur qui en marque le plus ainsi. Livret muet sur l'égalité : +2 à chacun (D2). Les mines ne comptent ni pour Le
   Conquérant ni pour L'Aventurier (p. 15 liste leurs sites). Toutes libérées : la mission est accomplie, sans effet sur le
   vainqueur.
 - **Tuiles écartées** (Compendium, Map Revealing S4, déjà en place) : la pioche vide, on peut encore en explorer. Une mine révélée
@@ -178,7 +178,7 @@ de départ sont posés comme dans les tests des ruines et de `multijoueur.rs`.
 - **C23** — Une mine du royaume et deux de campagne à A, une de campagne à B : 15 et 4 points, +5 à A, en plus de la Gloire et des
   Hauts Faits ; aucune ne compte pour Le Conquérant ni L'Aventurier (`mine_points_and_greatest_liberator`) — MKUE p. 20,
   *Scoring* ; p. 15.
-- **C24** — A et B à égalité de points de mines : +2 chacun (**Q2**) ; personne n'a de mine : aucun bonus
+- **C24** — A et B à égalité de points de mines : +2 chacun (D2) ; personne n'a de mine : aucun bonus
   (`tied_liberators_share_a_smaller_bonus`).
 
 ### Ordinateurs et sauvegarde
@@ -375,10 +375,11 @@ tiré(s) au hasard (donjon). »), `.reward`, `.no_undo`, `board.hover.city.shiel
 
 ## Questions ouvertes
 
-- **Q2** — Égalité pour Le Libérateur : le livret ne dit rien. Proposition : +2 à chacun, comme pour Le Conquérant de cités. Cas :
-  C24.
+Aucune.
 
 ## Décisions
 
 - **D1** (Mathieu, 2027-01-01) — Nom français **provisoire** : « La libération des mines ». Le nom officiel reste à retrouver ; en
   changer ne touche que les libellés, le glossaire et cette spec (ancienne Q1).
+- **D2** (Mathieu, 2027-01-01) — Égalité pour Le Libérateur : +2 à chacun, comme pour Le Conquérant de cités (ancienne Q2). Cas :
+  C24.
