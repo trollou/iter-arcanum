@@ -228,8 +228,8 @@ pub const DEPARTURE_SECONDS: f64 = 0.8;
 /// Respiration de la figurine du héros : ± 2 % de sa hauteur, période 3 s (spec 075, C34).
 pub const BREATHING_AMPLITUDE: f32 = 0.02;
 pub const BREATHING_PERIOD: f64 = 3.0;
-/// Glissement de la figurine, par case (C35). Maquette : 350 ms au lieu de 150, pour voir la marche.
-pub const WALK_STEP_SECONDS: f64 = 0.35;
+/// Glissement de la figurine, par case (C35). Maquette : 550 ms au lieu de 150, pour voir la marche.
+pub const WALK_STEP_SECONDS: f64 = 0.55;
 
 /// Données de la vue joueur et actions légales qui servent au déplacement (spec 014).
 #[derive(Clone, Copy, Debug)]
