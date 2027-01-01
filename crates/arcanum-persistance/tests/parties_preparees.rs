@@ -250,13 +250,7 @@ fn conquered_city(tile: TileId) -> Vec<Event> {
     let mut events = City {
         tile,
         figure: CITY,
-        hand: vec![
-            card(Promise, 1),
-            card(Threaten, 1),
-            card(March, 1),
-            card(Rage, 1),
-            card(Determination, 1),
-        ],
+        hand: conquered_city_hand(),
         defenders: Vec::new(),
         ..City::default()
     }
@@ -270,15 +264,29 @@ fn conquered_city(tile: TileId) -> Vec<Event> {
         hex: CITY,
         leader: SOLO,
     });
-    events.extend(city_offers(
+    events.extend(conquered_city_offers());
+    events.extend(crystals(&[BasicColor::White, BasicColor::Red]));
+    turn_start(events)
+}
+
+fn conquered_city_hand() -> Vec<CardId> {
+    vec![
+        card(Promise, 1),
+        card(Threaten, 1),
+        card(March, 1),
+        card(Rage, 1),
+        card(Determination, 1),
+    ]
+}
+
+fn conquered_city_offers() -> Vec<Event> {
+    city_offers(
         &[],
         &[
             UnitCard::new(Unit::Foresters, 1),
             UnitCard::new(Unit::Catapults, 1),
         ],
-    ));
-    events.extend(crystals(&[BasicColor::White, BasicColor::Red]));
-    turn_start(events)
+    )
 }
 
 fn conquered_city_check(runner: &GameRunner) {
@@ -521,6 +529,68 @@ fn random_city_in_view() -> Vec<Event> {
     }
     .events();
     with_seed(events, RANDOM_CITY_SEED)
+}
+
+/// Spec #502 : bac à sable, Mégapole de niveau 9, la tuile royaume 5 (cité verte) prochaine de la
+/// pioche ; au village, de quoi explorer l'emplacement (1, 1) puis s'approcher.
+fn megapolis_in_view() -> Vec<Event> {
+    Sandbox {
+        scenario: sandbox_megapolis(9),
+        figure: Some(VILLAGE),
+        hand: conquest_hand(),
+        next: vec![TileId::Core(5), TileId::Countryside(3), TileId::Core(2)],
+        ..Sandbox::default()
+    }
+    .events()
+}
+
+/// Spec #502 : Mégapole rouge et blanche de niveau 22, ses dix défenseurs retournés, la figurine
+/// voisine des deux moitiés. Le rouge rend brutal et le blanc ajoute une armure : deux bonus à lire.
+fn megapolis_assault() -> Vec<Event> {
+    use arcanum_core::Enemy::*;
+    let mut events = City {
+        scenario: sandbox_megapolis(22),
+        tile: TileId::Core(8),
+        figure: NEAR_BOTH,
+        hand: conquest_hand(),
+        level: 11,
+        defenders: [Gargoyle, Monks, AltemGuardsmen, Gunners, Freezers]
+            .map(|enemy| token(enemy, 1))
+            .to_vec(),
+        right: Some(RightHalf {
+            color: BasicColor::White,
+            level: 11,
+            defenders: vec![
+                token(Swordsmen, 1),
+                token(AltemGuardsmen, 2),
+                token(Gunners, 2),
+                token(Freezers, 2),
+                token(AltemMages, 1),
+            ],
+        }),
+        face_up: true,
+        ..City::default()
+    }
+    .events();
+    events.extend(crystals(&[BasicColor::Blue, BasicColor::Red]));
+    turn_start(events)
+}
+
+/// Spec #502 : Mégapole bleue et blanche conquise (4 Boucliers, le joueur Seigneur), la figurine dans la
+/// moitié gauche ; les offres et la main de `conquered_city`, un cristal par couleur d'un sort de l'offre.
+fn megapolis_taken() -> Vec<Event> {
+    let mut events = conquered_megapolis(
+        TileId::Core(6),
+        BasicColor::White,
+        CITY,
+        conquered_city_hand(),
+    );
+    let conquest = events.pop().expect("la conquête");
+    events.extend([gargoyle(), minotaur(), guardsmen(), monks()].map(city_shield));
+    events.push(conquest);
+    events.extend(conquered_city_offers());
+    events.extend(crystals(&BasicColor::ALL));
+    turn_start(events)
 }
 
 /// Spec 051 : Tovak dans Première reconnaissance, sur le village voisin des Rôdeurs, niveau 3 avec
@@ -4066,6 +4136,57 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Spec #502 : explorer montre les deux moitiés, sans orque sur la case de droite.
+            name: "megapole",
+            rngs: None,
+            events: megapolis_in_view(),
+            check: |runner| {
+                let mut rngs = GameRngs::resume(0, &runner.rng_positions());
+                let explore = Action::Explore {
+                    position: TilePosition::from_lattice(1, 1),
+                };
+                let mut state = runner.state().clone();
+                for action in [basic(card(March, 1)), explore] {
+                    let events = decide(&state, SOLO, &action, &mut rngs).expect("légale");
+                    state = events.iter().fold(state, apply);
+                }
+                let city = state.city(RIGHT_HALF).expect("la Mégapole").clone();
+                assert_eq!((city.color, city.level), (BasicColor::Green, 5));
+                assert_eq!(city.second.map(|half| half.level), Some(4));
+                let hidden = view(&state, SOLO).face_down_defenders;
+                assert_eq!([CITY, RIGHT_HALF].map(|hex| hidden[&hex].len()), [3, 3]);
+            },
+        },
+        Prepared {
+            // Spec #502 : l'assaut des deux moitiés, dix ennemis en combat.
+            name: "megapole-assaut",
+            rngs: None,
+            events: megapolis_assault(),
+            check: |runner| {
+                let state = done(runner.state(), basic(card(March, 1)));
+                for to in [CITY, RIGHT_HALF] {
+                    let assault = done(&state, Action::MoveHero { to });
+                    let combat = done(&assault, Action::StartCombat);
+                    let enemies = &combat.combat(SOLO).expect("combat").enemies;
+                    assert_eq!(enemies.len(), 10);
+                }
+            },
+        },
+        Prepared {
+            // Spec #502 : les achats des deux couleurs, et le passage d'une moitié à l'autre.
+            name: "megapole-conquise",
+            rngs: None,
+            events: megapolis_taken(),
+            check: |runner| {
+                let state = runner.state();
+                assert_eq!(state.figure(SOLO), Some(CITY));
+                assert!(legal_actions(state, SOLO).contains(&Action::Interact));
+                let marched = done(state, basic(card(March, 1)));
+                let across = Action::MoveHero { to: RIGHT_HALF };
+                assert!(legal_actions(&marched, SOLO).contains(&across));
+            },
+        },
+        Prepared {
             // Spec 063 et 065 : partie terminée, la fenêtre de fin s'ouvre dès le chargement.
             name: "fin-de-partie",
             rngs: None,
@@ -5372,13 +5493,14 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     Outcome::Failed
                 }),
                 team: None,
-                // Spec #438 : la dernière Conquête accomplie, contre des cités renforcées.
+                // Spec #438 : la dernière Conquête accomplie, contre des cités renforcées ; spec #502 :
+                // la seconde est une Mégapole.
                 city_level: (i == 9).then(|| CityLevelRecord {
                     change: 2,
-                    levels: vec![7, 10],
+                    levels: vec![7],
                 }),
                 random_cities: i == 9,
-                megapolis: None,
+                megapolis: (i == 9).then_some(10),
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,

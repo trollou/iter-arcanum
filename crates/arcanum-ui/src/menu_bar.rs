@@ -4,7 +4,7 @@
 use arcanum_core::{Attendance, PlayerView, TimeOfDay};
 use arcanum_i18n::Catalog;
 
-use crate::screen::city_levels_text;
+use crate::screen::scenario_levels_text;
 use crate::{Clock, Command, ControlButton, Controls, Icon, IconValue, Shortcut, shortcut_label};
 
 /// Ce que la session sait en plus de la partie : fenêtre de nouvelle partie ouverte (L1) et
@@ -235,7 +235,7 @@ fn cities_tooltip(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     let scenario = view.conquest.and(view.scenario)?;
     let levels = catalog.format(
         "scenario.city_levels",
-        &[("levels", &city_levels_text(&scenario.city_levels()))],
+        &[("levels", &scenario_levels_text(&scenario, catalog))],
     );
     Some(if scenario.random_cities() {
         format!("{levels}\n{}", catalog.text("scenario.random_cities"))

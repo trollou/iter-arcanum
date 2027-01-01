@@ -199,7 +199,7 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (76), sans doublon : terrains, sites, portraits et drapeaux
+/// Toutes les images du plateau de jeu (90), sans doublon : terrains, sites, moitiés de Mégapole, portraits et drapeaux
 /// des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
@@ -227,6 +227,11 @@ pub fn board_images() -> Vec<ImageId> {
         .map(terrain_image)
         .into_iter()
         .chain(sites.map(feature_image))
+        .chain(
+            [MegapolisSide::Left, MegapolisSide::Right]
+                .into_iter()
+                .flat_map(|side| COLORS.map(|color| megapolis_image(side, color))),
+        )
         .chain(Hero::ALL.map(hero_image))
         .chain(Hero::ALL.map(flag_image))
         .chain(Hero::ALL.map(hero_figure_image))

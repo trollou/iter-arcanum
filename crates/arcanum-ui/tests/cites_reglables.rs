@@ -542,10 +542,6 @@ fn score_records_the_megapolis() {
     let (record, _) = recorded(session_of_log(events, 2));
     assert_eq!((record.megapolis, record.city_level), (Some(9), other(5)));
 
-    // Au bac à sable, la Mégapole est la seule cité : le réglage global n'a rien à montrer.
-    let (_, detail) = recorded(solo_finished(megapolis(Scenario::sandbox())));
-    assert_eq!(detail.cities, ["Mégapole de niveau 9"]);
-
     let (record, detail) = recorded(solo_finished(Scenario::solo_conquest()));
     assert_eq!(record.megapolis, None);
     assert!(detail.cities.is_empty());

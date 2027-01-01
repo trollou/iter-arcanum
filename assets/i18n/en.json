@@ -204,6 +204,8 @@
       "white": "White Mine",
       "green": "Green Mine"
     },
+    "megapolis": "Megapolis",
+    "megapolis_halves": "Megapolis ({first} + {second})",
     "city": {
       "red": "Red City",
       "blue": "Blue City",
@@ -445,6 +447,7 @@
     },
     "cities_progress": "Cities conquered: {conquered}/{total}",
     "city_levels": "City levels, in reveal order: {levels}",
+    "megapolis_level": "Megapolis {level}",
     "random_cities": "City colors drawn at random",
     "last_turn_next_conquest": "All cities are conquered: one last turn after this one."
   },
@@ -1372,6 +1375,7 @@
     "dummy": "Dummy player: {hero}",
     "city_level": "City level {change}: {levels}",
     "random_cities": "Random cities",
+    "megapolis": "Level {level} Megapolis",
     "no_winner": "—",
     "title_bonus": "title {bonus}",
     "hero_level": "{hero} · {level} level",
@@ -1597,7 +1601,9 @@
       "city_level_result": "Levels: {levels}",
       "city_level_help": "Added to the level of every city in the scenario, between 1 and 11: the higher the level, the tougher the defenders. Scoring does not take it into account.",
       "random_cities": "Random cities",
-      "random_cities_help": "Each city's color is drawn when its tile is revealed, instead of being the one on the tile. Its defenders, their bonus and what you can buy there follow the drawn color."
+      "random_cities_help": "Each city's color is drawn when its tile is revealed, instead of being the one on the tile. Its defenders, their bonus and what you can buy there follow the drawn color.",
+      "megapolis": "Megapolis",
+      "megapolis_help": "The last city revealed becomes a Megapolis: two neighboring cities that act as one, with the defenders and bonuses of both. Its level is split between them. It scores as a single city."
     },
     "recap_no_dummy": "without Dummy player",
     "recap_dummy_hero": "Dummy player: {hero}",
