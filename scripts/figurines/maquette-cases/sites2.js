@@ -14,18 +14,18 @@ exports.monastere=ombre(92)+g(
  cypres(178,166,50)+
  // abside et nef, vues de trois quarts
  `<path d="M118,170 L170,154 L170,112 L118,126Z" fill="url(#n_ombre)"/><path d="M90,84 L122,128 L176,110 L146,70Z" fill="url(#n_toits)"/><path d="${tuiles(90,84,146,70,32,44)}" stroke-width="1.1" stroke-opacity=".5" fill="none"/>`+
- fen(132,154,7,18)+fen(147,149,7,18)+fen(162,144,7,18)+
- `<path d="M123,169 L127,168 L127,136 L123,134Z M138,164.500 L142,163 L142,131 L138,129Z M153,160 L157,158.500 L157,127 L153,125Z" fill="url(#n_mur)" stroke-width="1.5"/>`+
+ fen(135,153,8,19)+fen(155,146.5,8,19)+
+ `<path d="M123,169 L127,168 L127,136 L123,134Z M143,163 L147,161.700 L147,129.500 L143,127.500Z M163,156.800 L167,155.500 L167,123 L163,121Z" fill="url(#n_mur)" stroke-width="1.5"/>`+
  // façade
- `<path d="M60,174 L118,174 L118,124 L89,88 L60,124Z" fill="url(#n_mur)"/><path d="M54,126 L89,80 L124,126 L118,130 L89,92 L60,130Z" fill="url(#n_toit)"/><path d="M89,80 V66 M83.500,71 H94.500" stroke="#17120c" stroke-width="5"/><path d="M89,80 V66 M83.500,71 H94.500" stroke="#f0cf6a" stroke-width="2.2"/>`+
+ `<path d="M60,174 L118,174 L118,124 L89,88 L60,124Z" fill="url(#n_mur)"/><path d="M54,126 L89,80 L124,126 L118,130 L89,92 L60,130Z" fill="url(#n_toit)"/>`+
  `<circle cx="89" cy="119" r="10.500" fill="url(#n_pierre)"/><circle cx="89" cy="119" r="7.800" fill="url(#n_rose)" stroke-width="1.5"/><path d="M89,111.200 V126.800 M81.200,119 H96.800 M83.500,113.500 L94.500,124.500 M94.500,113.500 L83.500,124.500" stroke-width="1"/>`+
  `<path d="M75,174 V154 C75,140 103,140 103,154 V174Z" fill="url(#n_pierre)"/><path d="M79,174 V155 C79,144 99,144 99,155 V174Z" fill="#6a3f20"/><path d="M89,174 V147 M79,160 H99" stroke-width="1.3"/><path d="M71,178 L75,174 H103 L107,178Z" fill="#e6e0d4" stroke-width="1.6"/><path d="M62,140 h6 M110,136 h6 M64,158 h7 M108,162 h7" stroke-width="1.3" stroke-opacity=".4"/>`+
  // clocher
  `<path d="M56,178 L66,172 L66,70 L56,76Z" fill="url(#n_ombre)"/><rect x="26" y="76" width="30" height="102" fill="url(#n_mur)"/><path d="M22,178 L26,170 H56 L60,178Z" fill="url(#n_pierre)"/><path d="M23,78 H57 L68,71 L68,65 L57,71 H23Z" fill="url(#n_pierre)"/><path d="M23,110 H56 L66,104" stroke-width="3.6" fill="none"/>`+
- `<path d="M18,72 L41,22 L62,72Z" fill="url(#n_toit)"/><path d="M41,22 L62,72 L72,65Z" fill="url(#n_toits)"/><path d="M29,60 h23 M34,48 h14" stroke-width="1.1" stroke-opacity=".5"/><path d="M41,24 V8 M35.500,13.500 H46.500" stroke="#17120c" stroke-width="5"/><path d="M41,24 V8 M35.500,13.500 H46.500" stroke="#f0cf6a" stroke-width="2.2"/>`+
+ `<path d="M18,72 L41,22 L62,72Z" fill="url(#n_toit)"/><path d="M41,22 L62,72 L72,65Z" fill="url(#n_toits)"/><path d="M29,60 h23 M34,48 h14" stroke-width="1.1" stroke-opacity=".5"/><path d="M41,23 V14" stroke-width="2.6"/><circle cx="41" cy="12" r="4.200" fill="#f0cf6a" stroke-width="1.8"/>`+
  `<path d="M31,106 V90 C31,79 51,79 51,90 V106Z" fill="#2b1a0c"/>`)+d('a')+g(`<path d="M30,106 H52" stroke="#d6cbb0" stroke-width="3"/>`+fen(41,138,7,17)+`<path d="M29,122 h6 M46,152 h7 M29,160 h6" stroke-width="1.3" stroke-opacity=".4"/>`+
  // jardin et muret
- cypres(16,182,40)+`<path d="M128,186 V174 H184 V182 L180,188 H128Z" fill="url(#n_pierre)"/><path d="M125,174 H187 V170 H125Z" fill="#e6e0d4"/><path d="M142,174 v13 M156,174 v6 M170,174 v13" stroke-width="1.2" stroke-opacity=".5"/><circle cx="134" cy="167" r="5" fill="#5f9a44"/><circle cx="143" cy="166" r="6" fill="#74b050"/><circle cx="152" cy="167" r="5" fill="#5f9a44"/>`)+`<circle cx="141" cy="164" r="1.600" fill="#ff9ab8"/><circle cx="133" cy="166" r="1.600" fill="#fff"/><circle cx="151" cy="165" r="1.600" fill="#ff9ab8"/><circle cx="146" cy="168" r="1.400" fill="#fff"/>`;
+ cypres(16,182,40)+`<path d="M128,186 V174 H184 V182 L180,188 H128Z" fill="url(#n_pierre)"/><path d="M125,174 H187 V170 H125Z" fill="#e6e0d4"/><path d="M142,174 v13 M156,174 v6 M170,174 v13" stroke-width="1.2" stroke-opacity=".5"/><circle cx="137" cy="166" r="6" fill="#5f9a44"/><circle cx="151" cy="166" r="6" fill="#74b050"/>`)+`<circle cx="135" cy="164" r="1.700" fill="#ff9ab8"/><circle cx="139" cy="167" r="1.700" fill="#fff"/><circle cx="149" cy="167" r="1.700" fill="#ff9ab8"/><circle cx="153" cy="164" r="1.700" fill="#fff"/>`;
 
 // A : galeries sous les racines d'un arbre mort
 exports.racines=ombre(94)+g(
