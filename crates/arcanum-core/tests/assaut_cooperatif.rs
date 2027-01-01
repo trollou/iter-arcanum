@@ -7,8 +7,8 @@
 //! Violet, Violet et White, face visible.
 
 use arcanum_core::{
-    Action, BasicColor, CardPlay, CooperativeAssaultOffer, EnemyColor, Event, GameState, Hex,
-    PlayerId, Scenario, Tactic, apply, legal_actions, pending_decision, view,
+    Action, BasicColor, CardPlay, CooperativeAssaultOffer, DestroyedFrom, EnemyColor, Event,
+    GameState, Hex, PlayerId, Scenario, Tactic, apply, legal_actions, pending_decision, view,
 };
 use arcanum_core::{RoundOrderFlip, opponent_flip};
 
@@ -762,6 +762,33 @@ fn two_player_assault_turn_order() {
     });
     assert!(flipped < lea);
     assert_eq!(picker(&state), LEA);
+}
+
+// Issue #504 — MKUE p. 13, 8 : la dernière carte partie pendant l'assaut, pas d'annonce possible ;
+// Léa finit son tour, puis la main passe à Sam.
+#[test]
+fn participant_out_of_cards_still_ends_turn() {
+    let (_, state) = two_conquer();
+    assert_eq!(picker(&state), LEA);
+    let drawn = state.deck(LEA).to_vec();
+    let held: Vec<_> = state.hand(LEA).iter().chain(&drawn).copied().collect();
+    let played: Vec<_> = state.play_area(LEA).iter().map(|p| p.card).collect();
+    let events = drawn
+        .into_iter()
+        .map(|card| Event::CardDrawn { player: LEA, card })
+        .chain(
+            held.into_iter()
+                .map(|card| Event::CardDiscarded { player: LEA, card }),
+        )
+        .chain(played.into_iter().map(|card| Event::CardDestroyed {
+            player: LEA,
+            card,
+            from: DestroyedFrom::PlayArea,
+        }));
+    let state = events.fold(state, |state, event| apply(state, &event));
+    assert!(state.hand(LEA).is_empty() && state.play_area(LEA).is_empty());
+    assert_eq!(pending_decision(&state).map(|d| d.player), Some(LEA));
+    assert_eq!(picker(&end_turn(&state)), SAM);
 }
 
 // C25 — MKUE p. 11 : le niveau de l'invité, avec ses choix, à sa fin de tour, avant celle du

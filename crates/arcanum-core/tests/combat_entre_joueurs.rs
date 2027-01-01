@@ -6,9 +6,10 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
-    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
-    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
+    DestroyedFrom, DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy,
+    EnemyToken, Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId,
+    Scenario, SidewaysEffect, Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions,
+    new_game, view,
 };
 use duel::*;
 
@@ -105,6 +106,90 @@ fn entering_present_owners_keep_attacks_him() {
             .iter()
             .any(|action| matches!(action, Action::MoveHero { .. }))
     );
+}
+
+/// État posé : `player` sans carte en main, ni dans son deck, ni dans sa zone de jeu.
+fn without_cards(state: GameState, player: PlayerId) -> GameState {
+    let events: Vec<Event> = state
+        .deck(player)
+        .iter()
+        .map(|&card| Event::CardDrawn { player, card })
+        .chain(
+            state
+                .deck(player)
+                .iter()
+                .chain(state.hand(player))
+                .map(|&card| Event::CardDiscarded { player, card }),
+        )
+        .chain(
+            state
+                .play_area(player)
+                .iter()
+                .map(|played| Event::CardDestroyed {
+                    player,
+                    card: played.card,
+                    from: DestroyedFrom::PlayArea,
+                }),
+        )
+        .collect();
+    let state = events.iter().fold(state, apply);
+    assert!(state.deck(player).is_empty() && state.hand(player).is_empty());
+    assert!(state.play_area(player).is_empty());
+    state
+}
+
+// L15, issue #504 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer, pas attaquer.
+#[test]
+fn no_attack_when_end_of_round_must_be_announced() {
+    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
+    let state = without_cards(placed(&state, A, PLAIN), A);
+    assert!(!legal(&state).contains(&attack_b()));
+    assert!(!can_end_turn(&state));
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(picker(&state), B);
+}
+
+// L15, issue #504 — MKUE p. 6, 3.b ; p. 7, 8.b : entrer chez l'autre, présent, serait l'attaquer.
+#[test]
+fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
+    let state = move_points(&keep_of_b(), 3);
+    assert!(legal(&state).contains(&Action::MoveHero { to: KEEP }));
+    let state = without_cards(state, A);
+    assert!(
+        legal(&state)
+            .iter()
+            .any(|action| matches!(action, Action::MoveHero { .. }))
+    );
+    assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
+}
+
+// L16, issue #504 — MKUE p. 12, 3 : la dernière carte partie (Blessure soignée, bannière) après
+// l'attaque, l'annonce n'est plus permise ; chacun finit son tour.
+#[test]
+fn out_of_cards_after_duel_still_ends_turn() {
+    let state = duel_on(PLAIN, true);
+    let state = draw(state.clone()).iter().fold(state, apply);
+    let state = without_cards(state, B);
+    assert_eq!(picker(&state), B);
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), A);
+    let state = without_cards(state, A);
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+    // Le tour de B est passé (défense complète) ; A doit alors annoncer.
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), A);
+    assert!(legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// L16, issue #504 — MKUE p. 6, 3 : dans le dernier tour de la manche déjà annoncée, la dernière
+// Blessure soignée n'empêche pas de finir le tour.
+#[test]
+fn out_of_cards_in_last_turn_of_round_still_ends_turn() {
+    let state = start(Scenario::blitz_conquest());
+    let state = apply(state, &Event::EndOfRoundAnnounced { player: B });
+    let state = without_cards(state, A);
+    assert!(can_end_turn(&state));
 }
 
 // --- Défense ---

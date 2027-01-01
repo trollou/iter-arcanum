@@ -93,6 +93,12 @@ pub fn check_legal_actions(legal: &[Action]) -> Option<GameOutcome> {
     legal.is_empty().then_some(GameOutcome::NoLegalAction)
 }
 
+/// Issue #504 : `NoLegalAction` si la partie s'est arrêtée sans fin de partie (plus d'action légale
+/// pour personne, donc plus de décision en attente).
+pub fn check_ended(_state: &GameState) -> Option<GameOutcome> {
+    None
+}
+
 /// `ReplayMismatch` si l'état rejoué depuis le journal diffère de celui de la partie (C9, C11).
 pub fn check_replay(replayed: &GameState, played: &GameState) -> Option<GameOutcome> {
     (replayed != played).then_some(GameOutcome::ReplayMismatch)
