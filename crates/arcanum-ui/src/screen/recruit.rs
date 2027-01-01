@@ -31,6 +31,10 @@ pub(crate) fn marked_places(
         && let Some(here) = view.figure
     {
         places.remove(&here);
+        // Spec #502 : les deux cases d'une Mégapole.
+        if let Some((home, city)) = view.city_of(here) {
+            places.retain(|&hex, _| !city.hexes(home).any(|half| half == hex));
+        }
     }
     places
 }
