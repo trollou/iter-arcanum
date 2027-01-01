@@ -764,6 +764,8 @@ impl ClientSession {
                 form.cooperative_assault = !form.cooperative_assault;
             }
             Command::ToggleInteractions => form.interactions = !form.interactions,
+            Command::SetCityLevelChange(change) => form.city_level_change = change,
+            Command::ToggleRandomCities => form.random_cities = !form.random_cities,
             Command::ChooseDummyHero(choice) => form.dummy_hero = choice,
             Command::ChooseScenario(scenario) => choose_scenario(form, scenario),
             Command::ChooseStep(step) => form.step = step,

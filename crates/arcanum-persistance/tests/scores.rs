@@ -9,7 +9,8 @@ use arcanum_core::{
 };
 use arcanum_persistance::GameId;
 use arcanum_persistance::scores::{
-    Appended, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, ScoresError, append, load,
+    Appended, CityLevelRecord, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, ScoresError,
+    append, load,
 };
 use log::Level;
 
@@ -48,6 +49,8 @@ fn record(id: &str) -> ScoreRecord {
         dummy_hero: Some(Hero::Goldyx),
         outcome: Some(Outcome::Accomplished),
         team: None,
+        city_level: None,
+        random_cities: false,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero: Hero::Tovak,
@@ -89,6 +92,27 @@ fn appending_to_missing_file_creates_it() {
 }
 
 #[test]
+fn city_options_are_kept_in_the_file() {
+    // Spec #438 C20, C21 : écrits seulement quand la partie les a.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(SCORES_FILE);
+    append(&path, &record("a")).expect("sans option");
+    let text = fs::read_to_string(&path).expect("fichier");
+    assert!(!text.contains("city_level") && !text.contains("random_cities"));
+    let adjusted = ScoreRecord {
+        city_level: Some(CityLevelRecord {
+            change: 2,
+            levels: vec![7, 10],
+        }),
+        random_cities: true,
+        ..record("b")
+    };
+    append(&path, &adjusted).expect("avec options");
+    let games = load(&path).expect("lecture").games;
+    assert_eq!(games, vec![record("a"), adjusted]);
+}
+
+#[test]
 fn same_game_is_recorded_once() {
     // Spec #74 C2
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -125,6 +149,8 @@ fn scores_file_is_read_tolerantly() {
             dummy_hero: None,
             outcome: None,
             team: None,
+            city_level: None,
+            random_cities: false,
             players: Vec::new(),
         }]
     );

@@ -3,10 +3,11 @@
 
 use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, BasicColor, CardId, CardPlay, DeedCard,
-    Event, EventLog, FrontierReason, GameConfig, GameRunner, GameState, Hero, Hex, Interrupt,
-    ManaColor, Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario, Seat, SimStep,
-    Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic, TileId, TilePosition, TimeOfDay,
-    Unit, UnitCard, WoundPile, apply, decide, legal_actions, new_game, pending_decision, view,
+    Event, EventLog, FrontierReason, GameConfig, GameRngs, GameRunner, GameState, Hero, Hex,
+    Interrupt, ManaColor, Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario,
+    Seat, SimStep, Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic, TileId,
+    TilePosition, TimeOfDay, Unit, UnitCard, WoundPile, apply, decide, legal_actions, new_game,
+    pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -1104,6 +1105,41 @@ fn exploration_ignores_the_hidden_tile() {
     let countryside = explored(TileId::Countryside(3));
     assert_eq!(explored(TileId::Core(1)), countryside);
     assert_eq!(explored(TileId::Core(6)), countryside);
+}
+
+// Spec #438, C23 — MKUE p. 16, *Random Cities* : la couleur d'une cité au hasard dépend de la graine de
+// la partie, que l'ordinateur ne lit pas ; ni la valeur d'explorer ni son choix n'en dépendent.
+#[test]
+fn exploration_ignores_the_random_city() {
+    let mut params = normal();
+    params.planner.max_nodes = 400;
+    let explored = |seed: u64| {
+        let hand = [card(BasicAction::March, 1), card(BasicAction::Rage, 1)];
+        let mut events = arena_events(VILLAGE, &hand, &[], &[TileId::Core(6)]);
+        for event in &mut events {
+            if let Event::GameStarted { config } = event {
+                config.seed = seed;
+                config.scenario = config.scenario.with_random_cities();
+            }
+        }
+        let state = done(&state_of(&events), basic(card(BasicAction::March, 1)));
+        let explore = Action::Explore {
+            position: CITY_POSITION,
+        };
+        let drawn = decide(&state, SOLO, &explore, &mut GameRngs::new(seed))
+            .expect("exploration légale")
+            .into_iter()
+            .find_map(|event| match event {
+                Event::CityPlaced { color, .. } => Some(color),
+                _ => None,
+            })
+            .expect("cité révélée");
+        let worth = frontier_worth(&state, &explore, &params);
+        (drawn, (worth, planned(&state, &params, 1)))
+    };
+    let (colors, choices): (Vec<_>, Vec<_>) = (0..6).map(explored).unzip();
+    assert!(colors.iter().any(|color| *color != colors[0]), "{colors:?}");
+    assert!(choices.iter().all(|choice| *choice == choices[0]));
 }
 
 /// La part du but « explorer » seul, figurine sur `figure`, `next` dans la pioche ; `revealed` : les

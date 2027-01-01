@@ -168,6 +168,10 @@ pub enum Command {
     ToggleCooperativeAssault,
     /// Spec #206 (C57) : la case des compétences et sorts contre les autres joueurs.
     ToggleInteractions,
+    /// Spec #438 : ce qui s'ajoute au niveau de toutes les cités (étape Options).
+    SetCityLevelChange(i8),
+    /// Spec #438 : coche ou décoche les cités au hasard.
+    ToggleRandomCities,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,
     /// Spec #156 : « Suivant » d'une bulle, ou « Compris » sur la dernière.

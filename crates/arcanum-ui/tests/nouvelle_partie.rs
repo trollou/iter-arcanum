@@ -1041,6 +1041,13 @@ fn every_new_game_key_exists_in_french() {
         "new_game.load",
         "new_game.abandon_warning",
         "new_game.previous_saved",
+        "new_game.options.city_level",
+        "new_game.options.city_level_result",
+        "new_game.options.city_level_help",
+        "new_game.options.random_cities",
+        "new_game.options.random_cities_help",
+        "new_game.recap_city_level",
+        "new_game.recap_random_cities",
     ];
     for language in ["fr", "en"] {
         let catalog = catalog(language);

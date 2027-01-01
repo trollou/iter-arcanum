@@ -6,7 +6,7 @@ use thiserror::Error;
 
 use super::hex::{Direction, Hex};
 use super::position::TilePosition;
-use super::tile::{SpaceContent, TileId, tile};
+use super::tile::{BasicColor, Feature, Site, SpaceContent, TileId, tile};
 
 /// Refus de poser une tuile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Error)]
@@ -25,6 +25,10 @@ pub enum MapError {
 pub struct Map {
     #[serde(serialize_with = "crate::serde_pairs::serialize")]
     tiles: BTreeMap<TilePosition, TileId>,
+    /// La couleur des cités en jeu : celle de leur carte, que la tuile imprime sauf avec les cités
+    /// au hasard (MKUE p. 16, *Random Cities* ; spec #438).
+    #[serde(serialize_with = "crate::serde_pairs::serialize")]
+    cities: BTreeMap<Hex, BasicColor>,
 }
 
 impl Map {
@@ -50,8 +54,20 @@ impl Map {
         Ok(())
     }
 
-    /// Contenu de la case, ou rien si aucune tuile n'y est posée.
+    /// Contenu de la case, ou rien si aucune tuile n'y est posée. Une cité en jeu y a la couleur de
+    /// sa carte.
     pub fn space(&self, hex: Hex) -> Option<SpaceContent> {
+        let mut space = self.printed_space(hex)?;
+        if let Some(Feature::Site(Site::City(color))) = &mut space.feature
+            && let Some(drawn) = self.cities.get(&hex)
+        {
+            *color = *drawn;
+        }
+        Some(space)
+    }
+
+    /// Ce que la tuile imprime sur la case.
+    fn printed_space(&self, hex: Hex) -> Option<SpaceContent> {
         let position = TilePosition::containing(hex);
         let definition = tile(*self.tiles.get(&position)?)?;
         if hex == position.center() {
@@ -61,6 +77,11 @@ impl Map {
             .into_iter()
             .find(|direction| position.hex_at(*direction) == hex)
             .map(|direction| definition.side(direction))
+    }
+
+    /// La cité de `hex` entre en jeu : sa case porte désormais la cité de cette couleur (spec #438).
+    pub(crate) fn set_city(&mut self, hex: Hex, color: BasicColor) {
+        self.cities.insert(hex, color);
     }
 
     /// La tuile posée à cet emplacement, s'il y en a une.

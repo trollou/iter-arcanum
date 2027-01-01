@@ -444,6 +444,8 @@
       "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
     "cities_progress": "Cités conquises : {conquered}/{total}",
+    "city_levels": "Niveaux des cités, dans l'ordre de révélation : {levels}",
+    "random_cities": "Couleur des cités tirée au hasard",
     "last_turn_next_conquest": "Toutes les cités sont conquises : après ce tour, encore un dernier tour."
   },
   "score": {
@@ -1368,6 +1370,8 @@
     "not_recorded": "Score non enregistré (voir les logs).",
     "ai_player": "{name} ({hero}, niveau {level})",
     "dummy": "Joueur fantôme : {hero}",
+    "city_level": "Niveau des cités {change} : {levels}",
+    "random_cities": "Cités au hasard",
     "no_winner": "—",
     "title_bonus": "titre {bonus}",
     "hero_level": "{hero} · niveau {level}",
@@ -1581,7 +1585,6 @@
     "options": {
       "dummy": "Joueur fantôme",
       "dummy_help": "Il donne le tempo de la manche. Sans lui, vous jouez à votre rythme.",
-      "none": "Pas d'option pour ce scénario.",
       "dummy_hero": "Héros du joueur fantôme",
       "dummy_hero_random": "Au hasard",
       "dummy_required": "Ce scénario se joue avec le joueur fantôme.",
@@ -1589,10 +1592,17 @@
       "cooperative_assault": "Assaut coopératif de cité",
       "cooperative_assault_help": "Les joueurs voisins d'une cité peuvent l'attaquer ensemble : chacun combat sa part des défenseurs, garde ses Boucliers et sa Gloire. Les invités qui acceptent jouent leur prochain tour d'avance.",
       "interactions": "Compétences et sorts contre les autres joueurs",
-      "interactions_help": "Chaque héros a une compétence de plus, dirigée contre les autres, et quatre sorts peuvent leur nuire. Décochez pour une partie plus amicale."
+      "interactions_help": "Chaque héros a une compétence de plus, dirigée contre les autres, et quatre sorts peuvent leur nuire. Décochez pour une partie plus amicale.",
+      "city_level": "Niveau des cités",
+      "city_level_result": "Niveaux : {levels}",
+      "city_level_help": "S'ajoute au niveau de toutes les cités du scénario, entre 1 et 11 : plus le niveau est haut, plus les défenseurs sont redoutables. Le score n'en tient pas compte.",
+      "random_cities": "Cités au hasard",
+      "random_cities_help": "La couleur de chaque cité est tirée quand sa tuile est révélée, au lieu d'être celle de la tuile. Ses défenseurs, leur bonus et ce qu'on y achète suivent la couleur tirée."
     },
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",
+    "recap_city_level": "niveau des cités {change}",
+    "recap_random_cities": "cités au hasard",
     "tutorial": "Tutoriel",
     "tutorial_help": "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours.",
     "tutorial_hero": "Le tutoriel se joue avec Tovak.",

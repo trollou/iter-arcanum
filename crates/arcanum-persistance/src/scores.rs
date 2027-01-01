@@ -36,9 +36,22 @@ pub struct ScoreRecord {
     /// Spec #307 : le score d'équipe d'une coopération.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub team: Option<TeamScore>,
+    /// Spec #438 : les niveaux de cité, seulement s'ils ont été réglés.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub city_level: Option<CityLevelRecord>,
+    /// Spec #438 : la couleur des cités était tirée au hasard.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub random_cities: bool,
     /// Les joueurs de la partie, humains et ordinateurs (specs #192, #200).
     #[serde(default)]
     pub players: Vec<ScoreRecordPlayer>,
+}
+
+/// Spec #438 (D3) : le réglage des niveaux de cité et les niveaux obtenus, un par cité.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CityLevelRecord {
+    pub change: i8,
+    pub levels: Vec<u8>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

@@ -98,6 +98,7 @@ pub use fame_bar::{FameBar, LevelRow};
 use gain::*;
 use hand::*;
 use interaction::*;
+pub(crate) use interaction::{city_levels_text, signed};
 use level::*;
 use mana::*;
 use maximal::*;

@@ -30,6 +30,8 @@ fn usages() -> Vec<RngUsage> {
         RngUsage::Source,
         RngUsage::Deck(SOLO),
         RngUsage::Deck(PlayerId(1)),
+        // Spec #438 : la carte d'une cité au hasard.
+        RngUsage::CityCard,
     ];
     usages.extend(EnemyColor::ALL.map(RngUsage::EnemyPile));
     usages
@@ -87,6 +89,7 @@ fn usage_streams_are_frozen() {
     let expected = [
         (RngUsage::Tiles, 1),
         (RngUsage::Source, 2),
+        (RngUsage::CityCard, 9),
         (RngUsage::Deck(SOLO), 100),
         (RngUsage::Deck(PlayerId(1)), 101),
         (RngUsage::EnemyPile(EnemyColor::Green), 200),

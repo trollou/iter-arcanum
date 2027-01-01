@@ -70,7 +70,9 @@
               "player_combat": false,
               "team": false,
               "cooperative_assault": false,
-              "interactions": false
+              "interactions": false,
+              "city_level_change": 0,
+              "random_cities": false
             },
             "heroes": [
               "Norowas"
