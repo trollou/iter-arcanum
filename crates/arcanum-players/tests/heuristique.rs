@@ -3560,7 +3560,7 @@ fn homecoming(round: u32, figure: Hex) -> GameState {
         Event::RoundEnded { round: round - 1 },
         Event::RoundStarted {
             round,
-            time_of_day: if round % 2 == 0 {
+            time_of_day: if round.is_multiple_of(2) {
                 TimeOfDay::Night
             } else {
                 TimeOfDay::Day

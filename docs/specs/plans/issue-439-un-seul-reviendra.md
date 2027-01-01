@@ -6,7 +6,7 @@
 
 ## Découpage en PR et en fils
 
-Une seule PR (505), deux fils successifs sur la même branche : étapes 1 à 5 (moteur, ordinateurs, persistance), puis 6 à 10.
+Une seule PR (505), deux fils successifs sur la même branche : étapes 1 à 5 (moteur, ordinateurs, persistance), puis 6 à 9.
 
 ## Étapes
 
@@ -20,8 +20,7 @@ Une seule PR (505), deux fils successifs sur la même branche : étapes 1 à 5 (
 | 6 | Nouvelle partie | C26 à C29 | `arcanum-i18n`, `arcanum-ui` |
 | 7 | Barre, bandeaux, portail fermé, éliminés | C30 à C36 | `arcanum-ui`, image |
 | 8 | Fenêtre de fin, tableau des scores, son | C37 à C40 | `arcanum-persistance` (scores), `arcanum-ui` |
-| 9 | Ligne de commande | spec, Crates touchées | `arcanum-cli` |
-| 10 | Parties préparées, vérification à l'œil | — | `arcanum-persistance/tests/parties_preparees.rs` |
+| 9 | Parties préparées, vérification à l'œil | — | `arcanum-persistance/tests/parties_preparees.rs` |
 
 ## Notes de fils et mesures intermédiaires
 
@@ -57,6 +56,6 @@ Fait : C1 à C25, C41, L1 à L4, A1 à A6. La maquette est fusionnée dans la br
   hors de cette spec, signalé à Mathieu.
 - À quatre, la manche 1 éliminait des ordinateurs qui attaquaient les voisins du portail : voir « Essai de faisabilité » de la spec.
 
-### Fil 2 : écran (étapes 6 à 10)
+### Fil 2 : écran (étapes 6 à 9)
 
 À faire.
