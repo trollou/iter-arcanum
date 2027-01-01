@@ -1900,7 +1900,7 @@ pub(crate) fn engaging_actions(state: &GameState, player: PlayerId) -> Vec<Actio
 /// pas déjà visés dans cette phase (Q10). Un fortifié aussi en phase d'attaque à distance : son
 /// attaque n'acceptera que du siège (spec 032, Q1 et Q2). Aucune attaque pendant la parade ni
 /// l'assignation des dégâts.
-fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
+pub(crate) fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
     if !matches!(
         combat.phase,
         CombatPhase::RangedAndSiege | CombatPhase::Attack
@@ -1921,7 +1921,7 @@ fn attack_targets(combat: &Combat) -> Vec<EnemyToken> {
 /// Les ennemis qu'une parade peut viser, dans l'ordre du combat : en jeu, pas déjà parés ni visés
 /// par une parade ratée (Q10), et qui attaquent (un Invocateur par sa créature, spec 033). Seulement
 /// dans la phase de parade (MKUE p. 9, *Block Phase* 1 et 3).
-fn block_targets(combat: &Combat) -> Vec<EnemyToken> {
+pub(crate) fn block_targets(combat: &Combat) -> Vec<EnemyToken> {
     if combat.phase != CombatPhase::Block {
         return Vec::new();
     }

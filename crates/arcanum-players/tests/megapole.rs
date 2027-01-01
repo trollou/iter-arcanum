@@ -1,10 +1,11 @@
 //! Spec #502 : les ordinateurs et la Mégapole, deux cités sur une tuile.
 
 use arcanum_core::{
-    Action, BasicAction, BasicColor, CardId, CityColors, CommonCard, Enemy, EnemyColor, EnemyToken,
-    Event, GameState, Hex, Offer, PlayerId, PlayerView, Scenario, TileId, Unit, UnitCard, apply,
-    view,
+    Action, AiSeat, BasicAction, BasicColor, CardId, CityColors, CommonCard, Enemy, EnemyColor,
+    EnemyToken, Event, GameState, Hex, Offer, PlayerId, PlayerView, Scenario, Simulator, TileId,
+    Unit, UnitCard, apply, legal_actions, pending_decision, view,
 };
+use arcanum_players::ai_player;
 use arcanum_players::heuristic::{
     AiParams, FightRules, Foe, Resources, Stakes, note, outlook, own_share_outcome,
     threshold_outcome,
@@ -335,4 +336,80 @@ fn travel_crosses_the_right_half_of_a_conquered_megapolis() {
         there > 0.0 && (beside - expected).abs() < 1e-9,
         "{beside} ≠ {expected}"
     );
+}
+
+// Spec #502, A3 — Un combat engagé contre dix défenseurs, joué jusqu'à la fin du tour : aucune décision de
+// plus de 2 s pour Normal, de 5 s pour Difficile. À lancer en mode release :
+// `cargo test --release -p arcanum-players --test megapole -- --ignored --nocapture`.
+#[test]
+#[ignore = "mesure de temps, en mode release"]
+fn fight_against_ten_defenders_is_decided_in_time() {
+    use Enemy::*;
+    use arcanum_core::AiLevel::{Hard, Normal};
+    let decor = City {
+        defenders: vec![
+            token(FireMages, 1),
+            token(IceMages, 1),
+            token(Freezers, 1),
+            token(Golems, 1),
+            token(AltemMages, 1),
+        ],
+        right: Some(RightHalf {
+            color: BasicColor::Green,
+            level: 11,
+            defenders: vec![
+                token(Monks, 1),
+                token(Illusionists, 1),
+                token(Gunners, 1),
+                token(AltemGuardsmen, 1),
+                token(Swordsmen, 1),
+            ],
+        }),
+        hand: [
+            BasicAction::March,
+            BasicAction::Stamina,
+            BasicAction::Rage,
+            BasicAction::Determination,
+            BasicAction::Concentration,
+            BasicAction::Crystallize,
+            BasicAction::Improvisation,
+            BasicAction::Tranquility,
+        ]
+        .map(|action| card(action, 1))
+        .to_vec(),
+        ..megapolis(BOTH, garrisons(), true)
+    };
+    let mut state = decor.state();
+    for level in 2..=7 {
+        let player = SOLO;
+        state = apply(state, &Event::LevelGained { player, level });
+    }
+    let state = done(&state, basic(card(BasicAction::March, 1)));
+    let state = done(&state, Action::MoveHero { to: CITY });
+    let engaged = done(&state, Action::StartCombat);
+    assert_eq!(engaged.combat(SOLO).expect("combat").enemies.len(), 10);
+    for (level, limit) in [(Normal, 2.0), (Hard, 5.0)] {
+        for seed in 1..=3 {
+            let mut player = ai_player(&AiSeat { level, seed }, 0);
+            let mut state = engaged.clone();
+            let turn = view(&state, SOLO).turn;
+            let mut times = Vec::new();
+            while view(&state, SOLO).turn == turn && pending_decision(&state).is_some() {
+                let legal = legal_actions(&state, SOLO);
+                let simulator = Simulator::new(&state).expect("une décision attend");
+                let started = std::time::Instant::now();
+                player.request_with_simulator(&view(&state, SOLO), &legal, simulator);
+                let action = legal[player.poll().expect("réponse immédiate")].clone();
+                times.push(started.elapsed().as_secs_f64());
+                state = done(&state, action);
+            }
+            let worst = times.iter().copied().fold(0.0, f64::max);
+            let fame = state.fame(SOLO) - engaged.fame(SOLO);
+            println!(
+                "{level:?}, graine {seed} : {} décisions, au pire {worst:.2} s, {fame} de Gloire",
+                times.len()
+            );
+            assert!(worst <= limit, "{level:?}, graine {seed} : {worst:.2} s");
+        }
+    }
 }
