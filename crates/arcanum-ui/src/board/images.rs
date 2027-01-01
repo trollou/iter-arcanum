@@ -77,6 +77,28 @@ pub fn feature_image(feature: Feature) -> ImageId {
     }
 }
 
+/// Spec #502 : la moitié d'une Mégapole.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MegapolisSide {
+    Left,
+    Right,
+}
+
+/// Spec #502 (C40) : l'image d'une moitié de Mégapole, de sa couleur.
+pub fn megapolis_image(side: MegapolisSide, color: BasicColor) -> ImageId {
+    let stem = match (side, color) {
+        (MegapolisSide::Left, BasicColor::Red) => "megapolis_left_red",
+        (MegapolisSide::Left, BasicColor::Blue) => "megapolis_left_blue",
+        (MegapolisSide::Left, BasicColor::White) => "megapolis_left_white",
+        (MegapolisSide::Left, BasicColor::Green) => "megapolis_left_green",
+        (MegapolisSide::Right, BasicColor::Red) => "megapolis_right_red",
+        (MegapolisSide::Right, BasicColor::Blue) => "megapolis_right_blue",
+        (MegapolisSide::Right, BasicColor::White) => "megapolis_right_white",
+        (MegapolisSide::Right, BasicColor::Green) => "megapolis_right_green",
+    };
+    ImageId::new("site", stem)
+}
+
 /// Décor de relief d'un terrain (spec 075, C12) : `relief/<terrain>.svg`, ou sa variante
 /// dégagée `relief/<terrain>_clear.svg` quand la case porte un site, un jeton ou une figurine ;
 /// aucun pour un terrain plat.

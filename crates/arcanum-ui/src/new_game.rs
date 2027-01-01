@@ -229,6 +229,11 @@ pub struct NewGameForm {
     pub city_level_change: i8,
     /// Spec #438 (D4) : cités au hasard, décochée par défaut.
     pub random_cities: bool,
+    /// Spec #502 : la dernière cité révélée devient une Mégapole, décochée par défaut.
+    pub megapolis: bool,
+    /// Spec #502 (C26) : le niveau choisi pour elle ; `None` tant qu'on n'y a pas touché, il suit
+    /// alors celui de la dernière cité.
+    pub megapolis_level: Option<u8>,
 }
 
 impl NewGameForm {
@@ -339,6 +344,8 @@ impl Default for NewGameForm {
             interactions: true,
             city_level_change: 0,
             random_cities: false,
+            megapolis: false,
+            megapolis_level: None,
         }
     }
 }
@@ -536,6 +543,21 @@ pub struct CityLevelOption {
     pub raise: CityLevelButton,
 }
 
+/// Spec #502 : la case « Mégapole » de l'étape Options, et son compteur une fois cochée (C25 à C28).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MegapolisOption {
+    pub case: CheckedOption,
+    pub level: Option<MegapolisLevel>,
+}
+
+/// Spec #502 : le niveau de la Mégapole, entre « − » et « + ».
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MegapolisLevel {
+    pub value: String,
+    pub lower: CityLevelButton,
+    pub raise: CityLevelButton,
+}
+
 /// L'étape Options (spec 061) : la case du fantôme et les options du scénario.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OptionsSheet {
@@ -549,6 +571,8 @@ pub struct OptionsSheet {
     pub city_level: Option<Box<CityLevelOption>>,
     /// Spec #438 : les cités au hasard, quand elles sont ouvertes.
     pub random_cities: Option<Box<CheckedOption>>,
+    /// Spec #502 : la Mégapole, dans les parties qui la permettent.
+    pub megapolis: Option<Box<MegapolisOption>>,
 }
 
 /// La fiche de droite, selon l'étape.
@@ -1182,6 +1206,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                 Command::ToggleRandomCities,
             )
         }),
+        megapolis: None,
     }
 }
 

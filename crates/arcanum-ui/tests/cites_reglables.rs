@@ -1,5 +1,6 @@
 //! Scénarios de la spec #438 côté affichage, sans fenêtre : niveau des cités et cités au hasard à
-//! l'étape Options, pendant la partie et dans le tableau des scores.
+//! l'étape Options, pendant la partie et dans le tableau des scores ; ceux de la Mégapole (spec #502,
+//! C25 à C30, C34 et C35).
 
 use arcanum_core::{
     BasicColor, Event, GameConfig, GameEndReason, GameState, Hero, Hex, Scenario, ScenarioId,
@@ -7,8 +8,9 @@ use arcanum_core::{
 };
 use arcanum_persistance::scores::{CityLevelRecord, SCORES_FILE, ScoreRecord, load};
 use arcanum_ui::{
-    CheckedOption, CityLevelOption, ClientSession, Command, GameSession, NewGameForm, NewGameSheet,
-    NewGameStep, OptionsSheet, ScoreDetail, form_config, form_of,
+    CheckedOption, CityLevelOption, ClientSession, Command, GameSession, MegapolisLevel,
+    MegapolisOption, NewGameForm, NewGameSheet, NewGameStep, OptionsSheet, ScoreDetail,
+    form_config, form_of,
 };
 
 mod support;
@@ -219,6 +221,180 @@ fn new_game_keeps_the_city_options() {
     assert_eq!(form_config(&form, 7), config);
 }
 
+// --- Étape Options : la Mégapole (spec #502) ---
+
+fn megapolis(client: &ClientSession) -> MegapolisOption {
+    *options(client).megapolis.expect("la case de la Mégapole")
+}
+
+fn megapolis_level(client: &ClientSession) -> MegapolisLevel {
+    megapolis(client).level.expect("la case est cochée")
+}
+
+/// L'étape Options de `scenario` à `count` joueurs, la case « Mégapole » cochée.
+fn megapolis_client(scenario: ScenarioId, count: usize) -> ClientSession {
+    let mut client = options_client(scenario, count);
+    client.command(megapolis(&client).case.command);
+    client
+}
+
+/// « + » du compteur de la Mégapole cliqué `times` fois, « − » si négatif.
+fn click_megapolis(client: &mut ClientSession, times: i32) {
+    for _ in 0..times.abs() {
+        let level = megapolis_level(client);
+        let button = if times > 0 { level.raise } else { level.lower };
+        assert!(button.enabled, "bouton grisé à {}", level.value);
+        client.command(button.command);
+    }
+}
+
+// Spec #502, C25 — MKUE p. 18, *Megapolis* : la case décochée, puis son compteur et les niveaux.
+#[test]
+fn options_offer_a_megapolis() {
+    let mut client = options_client(ScenarioId::SoloConquest, 1);
+    let option = megapolis(&client);
+    assert_eq!(option.case.label, "Mégapole");
+    assert!(
+        option
+            .case
+            .help
+            .starts_with("La dernière cité révélée devient une Mégapole")
+    );
+    assert!(!option.case.checked);
+    assert_eq!(option.level, None);
+    assert_eq!(city_level(&client).result, "Niveaux : 5, 8");
+
+    client.command(option.case.command);
+    assert!(megapolis(&client).case.checked);
+    assert_eq!(megapolis_level(&client).value, "8");
+    assert_eq!(city_level(&client).result, "Niveaux : 5, Mégapole 8");
+    client.command(option.case.command);
+    assert!(!megapolis(&client).case.checked);
+}
+
+// Spec #502, C26 (D1) : le niveau de la dernière cité, jusqu'à ce qu'on y touche.
+#[test]
+fn megapolis_level_follows_the_last_city_until_changed() {
+    for (scenario, count, change, expected) in [
+        (ScenarioId::SoloConquest, 1, 0, "8"),
+        (ScenarioId::SoloConquest, 1, 2, "10"),
+        (ScenarioId::BlitzConquest, 2, 0, "3"),
+        (ScenarioId::BlitzCooperation, 3, 0, "11"),
+        (ScenarioId::Sandbox, 1, 0, "5"),
+        // 2 au moins.
+        (ScenarioId::BlitzConquest, 2, -2, "2"),
+    ] {
+        let mut client = megapolis_client(scenario, count);
+        click(&mut client, change);
+        assert_eq!(
+            megapolis_level(&client).value,
+            expected,
+            "{scenario:?} {change}"
+        );
+        let config = form_config(form(&client), 7);
+        assert_eq!(
+            config.scenario.megapolis().map(|level| level.to_string()),
+            Some(expected.to_string())
+        );
+    }
+
+    let mut client = megapolis_client(ScenarioId::SoloConquest, 1);
+    click_megapolis(&mut client, 1);
+    click(&mut client, 2);
+    assert_eq!(megapolis_level(&client).value, "9");
+    assert_eq!(city_level(&client).result, "Niveaux : 7, Mégapole 9");
+    // L3 : les bornes du réglage global sont celles de #438.
+    assert_eq!(
+        form_config(form(&client), 7).scenario,
+        Scenario::solo_conquest()
+            .with_city_level_change(2)
+            .with_megapolis(9)
+            .expect("deux cités")
+    );
+    // Au bac à sable, sa seule cité.
+    let client = megapolis_client(ScenarioId::Sandbox, 1);
+    assert_eq!(city_level(&client).result, "Niveaux : Mégapole 5");
+}
+
+// Spec #502, C27 (D3) — MKUE p. 18 : de 2 à 22, 11 par moitié.
+#[test]
+fn megapolis_level_stops_at_the_bounds() {
+    let mut client = megapolis_client(ScenarioId::SoloConquest, 1);
+    click_megapolis(&mut client, 14);
+    let top = megapolis_level(&client);
+    assert_eq!(top.value, "22");
+    assert!(top.lower.enabled && !top.raise.enabled);
+    click_megapolis(&mut client, -20);
+    let bottom = megapolis_level(&client);
+    assert_eq!(bottom.value, "2");
+    assert!(!bottom.lower.enabled && bottom.raise.enabled);
+}
+
+// Spec #502, C28 — MKUE p. 18 : trois cités au plus ; le formulaire se souvient de la case.
+#[test]
+fn megapolis_needs_three_cities_or_less() {
+    let mut client = megapolis_client(ScenarioId::BlitzConquest, 3);
+    click_megapolis(&mut client, 4);
+    client.command(Command::SetPlayerCount(4));
+    for scenario in [ScenarioId::BlitzConquest, ScenarioId::FirstReconnaissance] {
+        client.command(Command::ChooseScenario(scenario));
+        assert_eq!(options(&client).megapolis, None, "{scenario:?}");
+        assert!(!recap(&client).contains("Mégapole"), "{scenario:?}");
+        let config = form_config(form(&client), 7);
+        assert_eq!(config.scenario.megapolis(), None, "{scenario:?}");
+    }
+    client.command(Command::ChooseScenario(ScenarioId::BlitzConquest));
+    assert!(!city_level(&client).result.contains("Mégapole"));
+    client.command(Command::SetPlayerCount(3));
+    assert_eq!(megapolis_level(&client).value, "7");
+    for (scenario, count) in [
+        (ScenarioId::FullConquest, 4),
+        (ScenarioId::FullCooperation, 3),
+    ] {
+        assert_eq!(options(&options_client(scenario, count)).megapolis, None);
+    }
+    for (scenario, count) in [
+        (ScenarioId::FullConquest, 3),
+        (ScenarioId::FullCooperation, 2),
+    ] {
+        assert!(
+            options(&options_client(scenario, count))
+                .megapolis
+                .is_some()
+        );
+    }
+}
+
+// Spec #502, C29 — le récapitulatif dit la Mégapole ; la case décochée ne change rien à la partie.
+#[test]
+fn recap_tells_the_megapolis() {
+    let mut client = megapolis_client(ScenarioId::SoloConquest, 1);
+    click_megapolis(&mut client, 1);
+    click(&mut client, 2);
+    let base = "Conquête en solitaire · Arythea · niveau des cités +2";
+    assert_eq!(recap(&client), format!("{base} · Mégapole 9"));
+    client.command(Command::ToggleMegapolis);
+    assert_eq!(recap(&client), base);
+    assert_eq!(
+        form_config(form(&client), 7).scenario,
+        Scenario::solo_conquest().with_city_level_change(2)
+    );
+}
+
+// Spec #502, C30 — « Nouvelle partie… » reprend la case et le niveau.
+#[test]
+fn new_game_keeps_the_megapolis() {
+    let scenario = Scenario::solo_conquest()
+        .with_megapolis(13)
+        .expect("deux cités");
+    let config = GameConfig::solo(7, scenario, Hero::Arythea);
+    let form = form_of(&config);
+    assert_eq!((form.megapolis, form.megapolis_level), (true, Some(13)));
+    assert_eq!(form_config(&form, 7), config);
+    let plain = GameConfig::solo(7, Scenario::solo_conquest(), Hero::Arythea);
+    assert!(!form_of(&plain).megapolis);
+}
+
 // --- Pendant la partie ---
 
 /// L'état après la vraie mise en place de `scenario` à `players` joueurs.
@@ -252,6 +428,18 @@ fn cities_progress_tooltip_lists_levels() {
     );
     // Pas de compteur, pas d'infobulle.
     assert_eq!(tooltip(Scenario::sandbox(), 1), None);
+}
+
+// Spec #502, C34 — MKUE p. 18 : la Mégapole, la dernière, avec son niveau.
+#[test]
+fn cities_progress_tooltip_tells_the_megapolis() {
+    let scenario = Scenario::solo_conquest()
+        .with_megapolis(8)
+        .expect("deux cités");
+    assert_eq!(
+        bar_of(&view(&started(scenario, 1), SOLO), &french()).cities_tooltip,
+        Some("Niveaux des cités, dans l'ordre de révélation : 5, Mégapole 8".to_string())
+    );
 }
 
 // --- Tableau des scores ---
@@ -336,8 +524,12 @@ fn score_records_the_megapolis() {
             levels: vec![level],
         })
     };
-    let (record, _) = recorded(solo_finished(megapolis(Scenario::solo_conquest())));
+    let (record, detail) = recorded(solo_finished(megapolis(Scenario::solo_conquest())));
     assert_eq!((record.megapolis, record.city_level), (Some(9), other(7)));
+    assert_eq!(
+        detail.cities,
+        ["Niveau des cités +2 : 7", "Mégapole de niveau 9"]
+    );
 
     let config = GameConfig {
         heroes: Hero::ALL[..2].to_vec(),
@@ -350,8 +542,13 @@ fn score_records_the_megapolis() {
     let (record, _) = recorded(session_of_log(events, 2));
     assert_eq!((record.megapolis, record.city_level), (Some(9), other(5)));
 
-    let (record, _) = recorded(solo_finished(Scenario::solo_conquest()));
+    // Au bac à sable, la Mégapole est la seule cité : le réglage global n'a rien à montrer.
+    let (_, detail) = recorded(solo_finished(megapolis(Scenario::sandbox())));
+    assert_eq!(detail.cities, ["Mégapole de niveau 9"]);
+
+    let (record, detail) = recorded(solo_finished(Scenario::solo_conquest()));
     assert_eq!(record.megapolis, None);
+    assert!(detail.cities.is_empty());
 }
 
 // C21 — sans option, ou inscrite avant la spec : aucune ligne.

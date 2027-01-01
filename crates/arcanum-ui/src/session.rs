@@ -1365,6 +1365,8 @@ impl GameSession {
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
             | Command::SetCityLevelChange(_)
+            | Command::ToggleMegapolis
+            | Command::SetMegapolisLevel(_)
             | Command::ToggleRandomCities
             | Command::ToggleTutorial
             | Command::ChooseDummyHero(_)

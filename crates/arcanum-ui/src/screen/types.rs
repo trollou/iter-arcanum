@@ -170,6 +170,9 @@ pub enum Command {
     ToggleInteractions,
     /// Spec #438 : ce qui s'ajoute au niveau de toutes les cités (étape Options).
     SetCityLevelChange(i8),
+    /// Spec #502 : la case « Mégapole », et le niveau choisi pour elle.
+    ToggleMegapolis,
+    SetMegapolisLevel(u8),
     /// Spec #438 : coche ou décoche les cités au hasard.
     ToggleRandomCities,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
