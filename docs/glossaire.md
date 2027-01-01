@@ -573,6 +573,8 @@ Pas de terme correspondant dans le livret. Introduits par la spec 000.
 | Disparition | `DepartingEnemy`, `BoardDeparture` (UI) | Les figurines des ennemis vaincus par le dernier combat, que le plateau efface à son retour (spec #5). Pas un terme du livret. |
 | Séquence (d'un héros) | `HeroMotion::Flourish` (UI) | Le geste animé que joue un héros posé sur sa case, toutes les 15 s (spec #523). Pas un terme du livret. |
 | Pièce (d'une figurine) | `HeroPart` (UI) | Une partie mobile de la figurine d'un héros (tête, bras, arme…), une image à part posée par le code (spec #523). Pas un terme du livret. |
+| Scène (d'une case) | `HexScene` (UI) | Ce qui bouge sur une case : animation de son site, brouillard ou créature (spec #531). Pas un terme du livret. |
+| Créature (d'ambiance) | `Critter` (UI) | Petite bête d'une case vide, sans effet sur la partie ; jamais un ennemi (spec #531). Pas un terme du livret. |
 | Brouillard | `FOG_IMAGE` (UI) | Silhouette d'un ennemi face cachée, teintée à la couleur de sa pile. |
 | Bouton d'action du plateau | `BoardAction` (UI) | Bouton rond à icône posé sur la case concernée : défier, engager le combat, interagir, piller, incendier, entrer, offrande. |
 | Menu du site | (UI) | Options d'une interaction en cours (recruter, acheter), ouvertes à côté de la case du site. |

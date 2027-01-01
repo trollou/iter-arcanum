@@ -1,0 +1,214 @@
+# #531 — Animer les cases du plateau et refaire les dessins rudimentaires
+
+- Statut : à valider
+- Issue : #531 (milestone v0.8.0)
+- Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
+  (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
+  (Mégapole) ; toutes implémentées
+- Livret : aucune règle de jeu
+- Crates touchées : arcanum-ui (plateau, application), `assets/images/`, `scripts/figurines/`. Rien dans arcanum-core ni
+  arcanum-persistance
+- Maquette : branche `maquette/531-animation-cases`, dossier `scripts/figurines/maquette-cases/`. Ce n'est pas du Rust mais une page web :
+  `node scripts/figurines/maquette-cases/build.js <sortie.html>`. Elle apporte les dessins refaits (`art.js`, `sites2.js`, au cadre des SVG du
+  jeu) et les gestes, écrits comme des fonctions du temps (`site`, `bete` et `brume` de `page.html`), à traduire en Rust
+- Sans objet : Actions et événements, Information cachée (le brouillard ne dépend que de la couleur de la pile, déjà visible), Libellés,
+  Raccourcis clavier
+
+## Objectif
+
+Le plateau prend vie : les sites s'animent, de petites créatures sortent sur les cases vides, le brouillard des monstres cachés ondule.
+Les dessins les plus rudimentaires sont refaits. Rien ne change dans la partie.
+
+## Règles
+
+Aucune règle du livret. Ce que la spec fixe :
+
+### Sites
+
+| Site | Animation | Rythme |
+|---|---|---|
+| Portail | La spirale tourne, son cœur blanc respire. | un tour en 6 s, sans arrêt |
+| Village | Des bouffées de fumée montent d'une petite cheminée (ajoutée au dessin), grossissent et s'effacent. | sans arrêt, 5 s par bouffée |
+| Forteresse, cité, Mégapole | Les drapeaux ondulent. | sans arrêt |
+| Antre, Sombre Terrier | Des yeux clignent, parfois deux fois ; de temps en temps, ils disparaissent une seconde. | toutes les 3 à 6 s |
+| Tour de mage | La lumière du sommet enfle et retombe, des éclats scintillent. | 3 s |
+| Donjon | Les torches vacillent ; les yeux clignent comme ceux de l'antre. | sans arrêt |
+| Tombeau | De petites flammes vertes montent entre les tombes, la gemme du fronton luit. | 6 s par flamme |
+| Monastère | La cloche se balance 4 s. | toutes les 20 s |
+| Clairière | Les lucioles dérivent et scintillent, une onde s'élargit sur la source. | sans arrêt |
+| Mine | Un éclat passe d'un cristal à l'autre. | toutes les 9 s |
+| Ruines | Un corbeau sur l'arche se retourne et bat des ailes. | toutes les 11 s |
+
+- **Drapeau du héros** sur un site conquis : il ondule comme ceux de la forteresse.
+- **Site conquis** : un antre ou un Sombre Terrier conquis n'a plus d'yeux, animations coupées ou non, puisqu'on n'y entre plus (spec 044,
+  C19). Le donjon garde les siens : on y entre encore. La cloche d'un monastère incendié ne bouge plus.
+- **Décalage** : deux sites semblables ne bougent pas ensemble ; leur décalage vient de leur case.
+
+### Créatures des cases vides
+
+| Terrain | Créature | Durée |
+|---|---|---|
+| Forêt | Un oiseau sort d'un arbre, vole jusqu'à un autre et disparaît dans le feuillage. | 4,4 s |
+| Désert | Un scorpion sort du sable, claque des pinces, balance le dard et replonge. | 4,2 s |
+| Marais | Un œil sur tige sort d'une mare, regarde autour de lui, cligne et s'enfonce dans les bulles. | 4,8 s |
+| Plaine | Un papillon orange, blanc ou bleu traverse la case en zigzag. | 5 s |
+| Collines | Un lapin traverse un bout de la case en quatre bonds. | 4,2 s |
+| Montagne | Un aigle tourne autour des sommets, son ombre sous lui. | 5 s |
+| Lac | Un poisson saute, des ronds s'élargissent où il sort et où il retombe. | 2,8 s |
+| Terres désolées | Une boule d'herbes sèches roule et rebondit. | 5 s |
+
+- **Case vide** : une case de ces huit terrains sans site, ennemi, figurine, drapeau ni jeton de ruines. C'est la condition qui donne déjà au
+  relief son décor plein (`push_relief`, `occupied`).
+- **Une créature à la fois pour deux tuiles** (D2) : les tuiles posées vont par paires, dans l'ordre de la carte ; la dernière reste seule si
+  leur nombre est impair. Chaque paire fait sortir une créature toutes les 5 s, sur une de ses cases vides tirée au hasard, jamais deux fois
+  de suite la même s'il y en a une autre. Les paires sont décalées entre elles.
+- **Hasard** : case, endroit, sens et couleur se calculent à partir de l'heure et de la case. Le générateur de la partie n'est pas touché.
+
+### Brouillard
+
+Les volutes dérivent, la silhouette s'efface à moitié et revient, les yeux regardent à gauche et à droite et clignent. Même brouillard pour
+tous les ennemis d'une même pile, teinté comme aujourd'hui (spec 075, C18).
+
+### Dessins refaits
+
+Plaine, désert, marais, terres désolées, lac, collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (vraie
+brèche), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de fleurs : D4) et Sombre Terrier
+(un arbre mort, des galeries entre ses racines : D5). Mêmes cadres et mêmes couleurs de fond qu'aujourd'hui.
+
+## Modèle
+
+Termes nouveaux du glossaire (section du code), ajoutés par cette PR :
+
+| Terme | Code | Sens |
+|---|---|---|
+| Scène (d'une case) | `HexScene` (UI) | Ce qui bouge sur une case : animation de son site, brouillard ou créature. Pas un terme du livret. |
+| Créature (d'ambiance) | `Critter` (UI) | Petite bête d'une case vide, sans effet sur la partie ; jamais un ennemi. Pas un terme du livret. |
+
+Données nouvelles, toutes dans arcanum-ui :
+
+- **Images** : l'image entière d'un site reste `site/<site>.svg` (animations coupées, fiche d'une unité). Un site animé a en plus
+  `site-anime/<site>/fond.svg`, sans ses parties mobiles, et une image par pièce. Le fond sert aussi à l'antre et au Sombre Terrier conquis.
+  Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
+- **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
+  sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
+  déforme.
+- **Application** : rien à retenir d'une image à l'autre ; tout se déduit de l'heure.
+
+## Comportements attendus
+
+### Sites
+
+- **C1** — Chaque site du tableau a une scène ; à 3 s d'écart, au moins une de ses pièces a changé de place, de taille ou d'opacité, sauf la
+  cloche, l'éclat et le corbeau, vérifiés pendant leur mouvement (`every_site_moves`).
+- **C2** — La spirale du portail fait un tour en 6 s, autour de son centre (`portal_spiral_turns_once_in_six_seconds`).
+- **C3** — Les yeux de l'antre sont ouverts la plupart du temps, fermés 0,16 s à chaque clignement ; l'intervalle entre deux clignements
+  reste entre 3 et 6 s (`den_eyes_blink_now_and_then`).
+- **C4** — Antre et Sombre Terrier conquis : image sans yeux, aucune pièce, animations permises ou non (`conquered_den_has_no_eyes`).
+  Donjon conquis : ses yeux restent (`conquered_dungeon_keeps_its_eyes`).
+- **C5** — La cloche du monastère se balance 4 s sur 20 ; incendié, jamais (`burned_monastery_bell_is_still`).
+- **C6** — Deux villages n'ont pas leurs bouffées au même endroit au même instant (`similar_sites_are_out_of_step`).
+- **C7** — Le drapeau d'un héros sur un site conquis ondule : sa hampe ne bouge pas, son bord libre si (`hero_flag_waves_from_its_pole`).
+- **C8** — Un site d'aventure dont les ennemis sont restés montre ces ennemis à la place du site (spec 044, C41) : aucune scène
+  (`no_scene_under_site_enemies`).
+
+### Créatures
+
+- **C9** — À tout instant, au plus une créature par paire de tuiles : une pour deux tuiles, deux pour trois ou quatre
+  (`one_critter_for_two_tiles`).
+- **C10** — Une créature ne sort que sur une case vide de son terrain, jamais sur la mer (`critters_keep_to_empty_spaces`).
+- **C11** — En une minute, chaque paire fait sortir douze créatures, jamais deux de suite sur la même case s'il y en a une autre
+  (`critters_move_from_space_to_space`).
+- **C12** — Toutes les pièces d'une créature restent dans sa case et le haut de son décor ; au premier et au dernier instant, elle est
+  cachée ou transparente (`critters_come_and_go_without_a_jump`).
+- **C13** — Pendant qu'elle sort du sable ou de l'eau, rien n'est dessiné sous sa ligne de sol (`emerging_critters_are_cut_at_the_ground`).
+
+### Brouillard
+
+- **C14** — Les pièces du brouillard sont les mêmes pour deux ennemis différents d'une même pile, sur la même case et au même instant
+  (`fog_says_nothing_of_the_enemy`).
+- **C15** — Chaque brouillard d'une cité bouge à son rythme (`city_fogs_are_out_of_step`).
+
+### Animations coupées, images
+
+- **C16** — Case « Animations » décochée : aucune scène, images entières (sauf C4), aucune image redemandée
+  (`no_board_animation_when_disabled`, étendu).
+- **C17** — Chaque image du plateau, pièces comprises, a son fichier SVG (`every_board_image_exists`, étendu).
+- **C18** — Toute pièce dessinée, à n'importe quel instant, fait partie des images chargées d'avance (`every_scene_part_is_preloaded`).
+  Origine : spec #523, C5.
+
+### Tests existants modifiés
+
+| Test | Pourquoi |
+|---|---|
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds et les pièces |
+| `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
+
+Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
+porte toujours l'image entière, la scène s'y ajoute. Seul un antre ou un Sombre Terrier conquis change d'image (C4).
+
+## Cas limites et refus
+
+- **L1** — Un héros entre sur la case d'une créature : elle disparaît aussitôt (`critter_leaves_when_a_hero_arrives`).
+- **L2** — Une tuile explorée change les paires : une créature en cours peut disparaître, le nombre de C9 tient toujours
+  (`exploring_keeps_one_critter_for_two_tiles`).
+- **L3** — Une paire sans case vide : aucune créature, pas d'erreur (`pair_without_empty_space_has_no_critter`).
+- **L4** — Fenêtre sans focus : aucune image redemandée (`animation_repaints_only_with_focus`, inchangé).
+- **L5** — Une pièce absente ou pas encore chargée : l'image entière du site ou du brouillard ; une créature n'est pas dessinée (vérification
+  à l'œil).
+- **L6** — La nuit, les pièces prennent la teinte du voile comme le reste du plateau (vérification à l'œil).
+
+## Interactions avec l'existant
+
+| Point | Question | Cas |
+|---|---|---|
+| Boutons et pastilles | Ils restent au-dessus des scènes ; une créature ne se survole pas et ne se clique pas | vérification à l'œil |
+| Décor de relief | Une créature passe devant le décor de sa case, derrière ce qui se tient sur les cases plus au sud | vérification à l'œil |
+| Fiche d'une unité | Ses petites icônes de site prennent les dessins refaits | vérification à l'œil |
+| Temps de calcul | Le plateau est déjà redessiné 30 fois par seconde au plus (spec 075, L7) ; les pièces s'y ajoutent | A1 |
+
+Non concernés : nombre de joueurs, ordinateur, retour en arrière, sauvegarde, tutoriel.
+
+### Critères mesurés
+
+- **A1** — Plateau de Conquête entièrement révélé, en `--release` : préparer et peindre une image prend au plus 2 ms de plus qu'avec les
+  animations coupées, moyenne sur 300 images.
+
+## Interface
+
+- **Scènes des sites** (C1 à C8 ; carte et Boucliers de `PlayerView`), **créatures** (C9 à C13 ; carte, figurines et jetons de
+  `PlayerView`), **brouillard** (C14, C15 ; `BoardInput::face_down_defenders`).
+- **Dessins refaits** : vérification à l'œil, d'après la maquette, aux zooms 22, 40, 60 et 90.
+
+**Ergonomie** (`docs/ergonomie.md`) : G8 (le brouillard ne trahit rien), G9 (les animations se coupent et n'empêchent rien), M2 (rien n'est
+dit par la seule animation : un site conquis porte aussi son drapeau). **Exception à M1** (« moins d'une seconde ») : ces mouvements ne
+montrent aucun changement ; ils restent discrets, et D2 limite le nombre de créatures.
+
+**Parties préparées** : aucune nouvelle. `vitrine-plateau` (grand plateau, cité), `forteresse` (brouillard), `monastere`, `donjon`,
+`sombre-terrier`, `clairiere`, `cite-cinq-defenseurs` (cinq brouillards), `megapole` (drapeaux des deux moitiés).
+
+## Découpage
+
+Deux fils d'implémentation (`docs/methode.md`) :
+
+1. Les dessins refaits, et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
+   des dossiers d'images à jour.
+2. Les scènes, les créatures et le brouillard.
+
+## Hors périmètre
+
+- La mer : elle borde tout le plateau, et la faire bouger attirerait l'œil hors du jeu.
+- Les monstres (issue #4), l'écran de combat, la page web.
+- Le son.
+
+## Questions ouvertes
+
+Aucune.
+
+## Décisions
+
+- **D1** (Mathieu, 2027-01-01) — Variantes A de l'aperçu partout, et dessins refaits acceptés. Cas C1 à C15.
+- **D2** (Mathieu, 2027-01-01) — Une créature à la fois pour deux tuiles : plus de vie qu'une seule pour tout le plateau, sans trop distraire.
+  Cas C9, C11.
+- **D3** (Mathieu, 2027-01-01) — Le brouillard des monstres cachés s'anime aussi. Cas C14, C15.
+- **D4** (Mathieu, 2027-01-01) — Nouveau monastère, sans croix, avec deux vitraux sur la façade de droite et deux potées de fleurs.
+- **D5** (Mathieu, 2027-01-01) — Sombre Terrier : l'arbre mort (`racines` dans la maquette), parmi trois propositions (gouffre bordé de côtes géantes, ruche de cire).
