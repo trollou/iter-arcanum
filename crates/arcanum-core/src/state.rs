@@ -1161,15 +1161,19 @@ impl GameState {
     }
 
     /// Bonus de limite de main d'une cité conquise (carte de cité ; Compendium, *Cities* S20 ;
-    /// spec 062) : +1 avec un Bouclier dessus, +2 pour le Seigneur, sur la cité ou à côté.
+    /// spec 062) : +1 avec un Bouclier dessus, +2 pour le Seigneur, sur la cité ou à côté, de l'une ou
+    /// l'autre moitié d'une Mégapole (MKUE p. 18 ; spec #502).
     pub fn city_hand_bonus(&self, player: PlayerId) -> usize {
         let Some(figure) = self.player(player).and_then(|p| p.figure) else {
             return 0;
         };
         self.cities
             .iter()
-            .filter(|&(&hex, city)| {
-                city.is_conquered() && (hex == figure || hex.neighbors().contains(&figure))
+            .filter(|&(&home, city)| {
+                city.is_conquered()
+                    && city
+                        .hexes(home)
+                        .any(|hex| hex == figure || hex.is_adjacent(figure))
             })
             .map(|(_, city)| {
                 if city.leader == Some(player) {
