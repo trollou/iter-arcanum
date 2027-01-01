@@ -375,11 +375,10 @@ tiré(s) au hasard (donjon). »), `.reward`, `.no_undo`, `board.hover.city.shiel
 
 ## Questions ouvertes
 
-- **Q1** — Nom français. Proposition, provisoire tant que l'édition française n'est pas retrouvée : « La libération des mines ».
-  En changer ne touche que les libellés, le glossaire et cette spec.
 - **Q2** — Égalité pour Le Libérateur : le livret ne dit rien. Proposition : +2 à chacun, comme pour Le Conquérant de cités. Cas :
   C24.
 
 ## Décisions
 
-Aucune pour l'instant.
+- **D1** (Mathieu, 2027-01-01) — Nom français **provisoire** : « La libération des mines ». Le nom officiel reste à retrouver ; en
+  changer ne touche que les libellés, le glossaire et cette spec (ancienne Q1).

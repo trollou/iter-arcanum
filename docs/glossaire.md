@@ -100,7 +100,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Solo Conquest | Conquête en solitaire | `ScenarioId::SoloConquest` (spec 064) |
 | Blitz Conquest | Conquête éclair (FAQ p1) | `ScenarioId::BlitzConquest` (spec #193) |
 | Full Conquest | Conquête totale | `ScenarioId::FullConquest` (spec #193) |
-| Mines Liberation | La libération des mines (nom provisoire, spec #440, Q1) | scénario de la spec #440 |
+| Mines Liberation | La libération des mines (nom provisoire : nom français officiel à retrouver, spec #440, D1) | scénario de la spec #440 |
 | Greatest City Conqueror | Le Conquérant de cités (+5, +2 à égalité) | `PlayerStanding::city_title` (spec #193) |
 | Greatest Liberator | Le Libérateur (+5 ; égalité à trancher, spec #440) | points de mines (spec #440) |
 | City points (leader, contributor) | Points de cités (Seigneur, contributeur) | `CityPoints` (spec #193) |
