@@ -198,7 +198,8 @@ de B (complet) puis de A → P8 tour de B passé.
 ### Défense
 
 - **C6** — Après `DuelStarted`, c'est à B de décider ; il peut piller le village où il est, puis choisir
-  (`defender_may_plunder_before_choosing`) — p. 12, 3.
+  (`defender_may_plunder_before_choosing`) — p. 12, 3. Ce qu'il a fait à son tour précédent n'y change rien
+  (issue #540, `defender_may_plunder_whatever_his_previous_turn`).
 - **C7** — Défense complète : jeton retourné, un dé de la Source permis, ses compétences utilisables
   (`full_defense_flips_token_and_allows_die_and_skills`) — p. 12, 3.a.
 - **C8** — Défense complète sur une clairière magique : jeton de mana du début du tour (or de jour)
@@ -270,7 +271,14 @@ de B (complet) puis de A → P8 tour de B passé.
   jetons de mana et les effets « jusqu'à la fin du tour » sont perdus (`announcement_clears_the_partial_defense`,
   `partial_defender_without_cards_forfeits_his_last_turn`). Sans les étapes de fin du tour (Compendium, *End of Round*
   S1) : un dé mis sur une couleur pendant la défense reste pris jusqu'à la nouvelle Source
-  (`die_set_in_partial_defense_waits_for_the_new_source`) — issue #536.
+  (`die_set_in_partial_defense_waits_for_the_new_source`) — issue #536. Aucune règle du tour suivant ne les compte
+  (issue #540) : ni le tour minimum (p. 6, 5.a ; `cards_played_in_partial_defense_do_not_fill_the_minimum_turn`), ni les
+  options d'avant le tour, pillage et Méditation nocturne, toujours permises même si la défense a dépensé du mana
+  (Compendium, *Turn Start* S1 ; `partial_defender_may_plunder_before_his_next_turn`,
+  `partial_defender_may_meditate_before_his_next_turn`), ni la main de Blessures, qui ne permet que le repos
+  (Compendium, *Resting* S4 ; `partial_defender_with_only_wounds_can_only_rest`), ni une seconde attaque subie avant ce
+  tour (`second_attack_ignores_cards_of_the_first_defense`). Seule Euphorie cristalline se reprend encore depuis la zone
+  de jeu. À l'écran : `turn_after_partial_defense_starts_afresh_on_screen`.
 - **C31** — Au tour de B, jeton retourné : `RoundOrderTokenFlippedBack`, aucune action, le tour passe au suivant ;
   pas d'annonce de fin de manche même deck vide (`flipped_token_skips_next_turn`) — p. 6, 2.
 - **C32** — Jeton retourné : B ne peut pas être attaqué ; A qui finit sur lui fait une retraite forcée

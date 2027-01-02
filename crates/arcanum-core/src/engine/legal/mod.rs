@@ -696,13 +696,13 @@ fn mana_search_actions(state: &GameState, p: &PlayerState) -> Vec<Action> {
         .collect()
 }
 
-/// Méditation nocturne (spec 060, C28, C29) : avant le tour, rien de fait encore (Compendium,
-/// *Turn Start* S1) ; 1 à 5 cartes de la main.
+/// Méditation nocturne (spec 060, C28, C29) : avant de commencer son tour (Compendium, *Turn Start* S1 ;
+/// issue #540 : même après un pillage) ; 1 à 5 cartes de la main.
 fn meditation_actions(p: &PlayerState) -> Vec<Action> {
     let usable = p.tactic.as_ref().is_some_and(|tactic| {
         tactic.tactic == crate::Tactic::MidnightMeditation && !tactic.flipped
     });
-    if !usable || !turn_untouched(p) {
+    if !usable || turn_begun(p) {
         return Vec::new();
     }
     hand_choices(&p.hand, 1, 5)
@@ -749,20 +749,4 @@ pub(crate) fn skill_choice_cards(
             _ => None,
         })
         .collect()
-}
-
-/// Rien de fait depuis le début du tour : ni carte, ni déplacement, ni dé, ni jeton, ni cristal,
-/// ni unité, ni interaction, ni combat, ni fait du tour (spec 060, « avant un tour »).
-fn turn_untouched(p: &PlayerState) -> bool {
-    p.play_area.is_empty()
-        && !p.played_elsewhere
-        && !p.moved_or_fought
-        && p.turn_path.len() <= 1
-        && p.dice_taken.is_empty()
-        && p.spent_mana_tokens.is_empty()
-        && p.crystals_spent.is_empty()
-        && !p.unit_activated
-        && p.interaction.is_none()
-        && p.combat.is_none()
-        && p.turn_facts.is_empty()
 }

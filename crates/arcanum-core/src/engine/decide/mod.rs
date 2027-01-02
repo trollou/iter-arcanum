@@ -227,7 +227,7 @@ fn validate(state: &GameState, player: PlayerId, action: &Action) -> Result<(), 
                 && end_turn_allowed(
                     &p.hand,
                     &p.play_area,
-                    p.played_elsewhere,
+                    card_played(p),
                     !p.moved_or_fought,
                     discard,
                     *reclaim,

@@ -353,6 +353,24 @@ fn banner_assigned_to_any_unit() {
     assert!(legal_actions(&state, SOLO).contains(&end_turn()));
 }
 
+// Issue #540 — Compendium, *Resting* S4, *Minimum Turn* S2 et *Turn Start* S1 : une bannière assignée est
+// une carte jouée, même avec une main de Blessures : le village ne se pille plus, on peut interagir.
+#[test]
+fn banner_assigned_starts_the_turn() {
+    let glory = artifact(BannerOfGlory);
+    let state = Decor {
+        figure: VILLAGE,
+        hand: vec![glory, wound(1)],
+        owned: vec![peasants()],
+        ..Decor::default()
+    }
+    .state();
+    assert!(legal_actions(&state, SOLO).contains(&Action::PlunderVillage));
+    let state = done(&state, assign_banner(glory, peasants()));
+    assert!(!legal_actions(&state, SOLO).contains(&Action::PlunderVillage));
+    assert!(legal_actions(&state, SOLO).contains(&Action::Interact));
+}
+
 // Spec 055 C7 — MKUE p. 5, 8.a : une seconde bannière défausse la première.
 #[test]
 fn second_banner_discards_the_first() {

@@ -1859,10 +1859,7 @@ pub(crate) fn challengeable(state: &GameState, player: PlayerId) -> Vec<Hex> {
     }
     // Spec 034 (Compendium, *Resting* S4) : une main de Blessures sans carte jouée ne peut que
     // se reposer ; défier rendrait la fin du tour impossible après le combat.
-    if p.play_area.is_empty()
-        && !p.hand.is_empty()
-        && p.hand.iter().all(|card| card.card().is_wound())
-    {
+    if crate::engine::must_rest(p) {
         return Vec::new();
     }
     // Spec 043 : un défenseur ne se défie pas.

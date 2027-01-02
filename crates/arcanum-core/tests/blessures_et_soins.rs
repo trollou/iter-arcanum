@@ -524,6 +524,8 @@ fn empty_hand_ends_turn_without_discard() {
     let state = arena(VILLAGE, &[], &[(prowlers(), ORCS_2)]);
     assert!(legal_actions(&state, SOLO).contains(&end_turn(&[])));
     accepted(&state, end_turn(&[]));
+    // Issue #540 : sans Blessure en main, rien n'oblige à se reposer.
+    assert!(legal_actions(&state, SOLO).contains(&challenge(ORCS_2)));
 }
 
 // Spec 034 C18c (issue privée 86) — MKUE p. 6, 3.b : main et deck vides, le héros doit annoncer la fin

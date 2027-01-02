@@ -274,7 +274,7 @@ pub(super) fn on_glade(view: &PlayerView) -> bool {
 
 /// « Clairière magique : +1 jeton de mana or », au début du tour, tant que rien n'a été décidé.
 pub(super) fn glade_token(view: &PlayerView, playing: bool, catalog: &Catalog) -> Option<String> {
-    let untouched = view.play_area.is_empty() && view.dice_taken.is_empty() && view.can_rest;
+    let untouched = !view.card_played && view.dice_taken.is_empty() && view.can_rest;
     let color = glade_color(view);
     (playing && untouched && on_glade(view) && view.mana_tokens.contains(&color))
         .then(|| catalog.format("glade.token", &[("color", &mana_name(color, catalog))]))

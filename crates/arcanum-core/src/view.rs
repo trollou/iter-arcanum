@@ -100,9 +100,9 @@ pub struct PlayerView {
     pub enemy_discards: BTreeMap<EnemyColor, Vec<EnemyToken>>,
     /// Le héros peut encore se reposer ce tour (spec 034).
     pub can_rest: bool,
-    /// Spec 055 : une carte jouée ce tour a quitté la zone de jeu (artefact détruit, bannière
-    /// assignée) ; elle compte pour le tour minimal.
-    pub played_elsewhere: bool,
+    /// Issue #540 : une carte a été jouée ce tour, même sortie de la zone de jeu (artefact détruit,
+    /// bannière assignée : spec 055), sans celles d'une défense partielle ; pour le tour minimum.
+    pub card_played: bool,
     /// Spec 055 (Q2) : la manche finie, le choix des bannières à reprendre attend.
     pub banner_reclaim: bool,
     /// L'action du tour n'est plus possible, ou pas encore (interagir, entrer, faire une offrande) ;
@@ -724,7 +724,7 @@ fn base_view(
             .map(|color| (color, state.enemy_discard(color).to_vec()))
             .collect(),
         can_rest: state.can_rest(player),
-        played_elsewhere: state.player(player).is_some_and(|p| p.played_elsewhere),
+        card_played: state.player(player).is_some_and(crate::engine::card_played),
         banner_reclaim: state.player(player).is_some_and(|p| p.banner_reclaim),
         turn_action_taken: state.turn_action_taken(player),
         level: state.level(player),

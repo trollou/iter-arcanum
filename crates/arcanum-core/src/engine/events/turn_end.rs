@@ -525,6 +525,15 @@ pub(in crate::engine) fn time_bending_events(p: &PlayerState, player: PlayerId) 
     events
 }
 
+/// Issues #533 et #540 (MKUE p. 12, 3.b) : ce qu'un défenseur partiel a joué ou utilisé au tour d'un
+/// autre ne commence pas le sien, ni la défense suivante.
+pub(in crate::engine) fn forget_partial_defense(p: &mut PlayerState) {
+    p.turn_cards.clear();
+    p.played_elsewhere = false;
+    p.unit_activated = false;
+    p.ability_used = false;
+}
+
 /// Les remises à zéro d'un nouveau tour, supplémentaire compris (spec 057).
 pub(in crate::engine) fn start_turn(p: &mut PlayerState) {
     // Spec 060 : le choix qui suit la prise de la tactique est fait.
@@ -540,12 +549,7 @@ pub(in crate::engine) fn start_turn(p: &mut PlayerState) {
     }
     // Spec 073 : les faits du tour précédent restent visibles jusqu'ici.
     p.turn_facts.clear();
-    p.turn_cards.clear();
-    p.played_elsewhere = false;
-    // Issue #533 (MKUE p. 12, 3.b) : ce qu'un défenseur partiel a utilisé au tour d'un autre ne commence
-    // pas le sien.
-    p.unit_activated = false;
-    p.ability_used = false;
+    forget_partial_defense(p);
     p.spells_cast.clear();
     p.units_fought.clear();
     p.wounds_received_hand = 0;
