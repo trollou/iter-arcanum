@@ -223,11 +223,28 @@ vues.
 - **A6** — Normal sur A1 : 99 % des décisions sous 0,3 s, la plus longue sous 1 s ; Gloire moyenne d'au moins 11 par joueur, pour
   qu'un retour trop précoce se voie (maquette : 13,5 et 17,5).
 
+**Résultats** (2027-01-01, 4 cœurs, graines à partir de 439 000). Jouées une première fois, une partie d'Expert finissait à
+deux vainqueurs (L1) ; rejouées sur le code corrigé, sans autre réglage, jamais plus d'un vainqueur :
+
+| Critère | Résultat |
+|---|---|
+| A1 | 93 vainqueurs sur 100 |
+| A2 | 48 sur 50 |
+| A3 | aucune figurine éliminée sur 400 |
+| A4 | aucune partie bloquée ni anomalie ; 20 parties épiques à trois : 17 vainqueurs, Gloire moyenne 27,6 |
+| A5 | Difficile : 29 vainqueurs sur 30 ; Expert : 10 vainqueurs sur 10, sans anomalie |
+| A6 | 99 % des décisions sous 0,22 s, la plus longue 0,59 s ; Gloire moyenne 13,7. À quatre (hors critère) : 0,28 s et 1,19 s |
+
 ### Tests existants modifiés
 
 - `playable_scenarios_in_screen_order` (`arcanum-core/tests/nouvelle_partie.rs`) : un scénario de plus.
 - `game_over_tells_victory_or_defeat` (`arcanum-ui/tests/audio.rs`) : `game_outcome` reçoit aussi si un humain a gagné ; les cas
   existants gardent leur résultat.
+- Listes de tous les scénarios, un de plus : `new_game_lists_solo_conquest`, `conquest_scenarios_need_two_players`,
+  `cooperation_needs_two_or_three_players`, et `scenario_list_shows_taglines`, `choosing_a_scenario_updates_sheet_and_recap`,
+  `new_game_window_prefills_current_choice`, `arrows_choose_and_switch_steps` (`arcanum-ui/tests/`) ; configurations de l'arène,
+  19 au lieu de 16 (`arcanum-players/src/arena/args.rs`).
+- `setup_events_come_in_order` (`arcanum-core/tests/scenario_mise_en_place.rs`) : une variante d'événement de plus à nommer.
 - `SHORT_SERIES` (`arcanum-players/tests/arene.rs`) : une configuration à 2 joueurs s'ajoute, si la limite de 10 s tient ; son
   commentaire compte les configurations.
 - `every_new_game_key_exists_in_french` (`arcanum-ui/tests/nouvelle_partie.rs`) : clés ajoutées.
@@ -241,7 +258,8 @@ vues.
   l'attaquer (C16) ou subit la retraite forcée (C18), et un effet qui déplace suit la même règle.
   Sans carte en main ni dans le deck, il ne peut qu'annoncer la fin de la manche (MKUE p. 6, 3.b), pas attaquer : il n'entre
   donc pas sur la case d'un autre (`no_entry_onto_another_hero_when_end_of_round_must_be_announced`, trouvé en arène : deux
-  vainqueurs). Vaut pour tous les scénarios (spec #194, L15).
+  vainqueurs). Avec des cartes, arrivé là par une unité ou une compétence, il ne peut plus annoncer
+  (`no_announcement_from_another_heros_space`). Les deux valent pour tous les scénarios (spec #194, L15 et L17).
 - **L2** — Retraite forcée hors du portail fermé : il compte comme case sécurisée s'il est libre, pas s'il est occupé (MKUE p. 7,
   7.d et 8.e).
 - **L3** — Un joueur éliminé n'est la cible d'aucun sort ni compétence, et n'est pas invité à un assaut coopératif : les listes
