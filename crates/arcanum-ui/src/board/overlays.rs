@@ -7,9 +7,9 @@ use super::animation::{breathing, departing, hero_motion, walking_point, walking
 use super::geometry::hex_center;
 use super::hero_pose::HeroMotion;
 use super::images::{
-    FOG_IMAGE, ImageId, MegapolisSide, PORTAL_CLOSED_IMAGE, enemy_color, feature_color,
-    feature_image, figure_image, flag_image, hero_color, hero_figure_image, megapolis_image,
-    relief_image, terrain_color,
+    FOG_IMAGE, ImageId, MONASTERY_BURNED_IMAGE, MegapolisSide, PORTAL_CLOSED_IMAGE, enemy_color,
+    feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
+    megapolis_image, relief_image, terrain_color,
 };
 use super::screen::{
     BoardInput, HexDrawing, adventure_site, adventure_tokens, city_at, first_token,
@@ -229,6 +229,12 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
             // Spec #439 (C34) : le portail fermé, éteint.
             None if input.portal_closed && feature == Feature::Site(arcanum_core::Site::Portal) => {
                 (0.0, PORTAL_CLOSED_IMAGE)
+            }
+            // Spec #531 (C5) : un Bouclier sur un monastère dit qu'il est incendié (spec 041).
+            None if input.shields.contains_key(&hex)
+                && feature == Feature::Site(arcanum_core::Site::Monastery) =>
+            {
+                (0.0, MONASTERY_BURNED_IMAGE)
             }
             None => (0.0, feature_image(feature)),
         };

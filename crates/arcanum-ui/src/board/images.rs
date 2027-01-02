@@ -206,7 +206,7 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (148), sans doublon : terrains, sites, moitiés de Mégapole, portraits
+/// Toutes les images du plateau de jeu (149), sans doublon : terrains, sites, moitiés de Mégapole, portraits
 /// et drapeaux des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
@@ -244,7 +244,7 @@ pub fn board_images() -> Vec<ImageId> {
         .chain(Hero::ALL.map(hero_figure_image))
         .chain(Hero::ALL.into_iter().flat_map(hero_piece_images))
         .chain(Enemy::ALL.map(figure_image))
-        .chain([FOG_IMAGE, PORTAL_CLOSED_IMAGE])
+        .chain([FOG_IMAGE, PORTAL_CLOSED_IMAGE, MONASTERY_BURNED_IMAGE])
         .chain(reliefs)
         .chain(BOARD_ACTION_KINDS.map(board_action_image))
         .collect();
