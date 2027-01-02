@@ -83,7 +83,7 @@ pub(super) fn critters_out(
         .filter_map(|(pair, tiles)| {
             // Les paires sont décalées entre elles, par pas du nombre d'or : jamais deux ensemble.
             let shift = (pair as f64 * 0.618_034).fract();
-            let clock = time.max(0.0) / CRITTER_PERIOD + shift;
+            let clock = time / CRITTER_PERIOD + shift;
             let outing = clock.floor();
             let spaces: Vec<Hex> = tiles
                 .iter()
@@ -103,39 +103,38 @@ pub(super) fn critters_out(
 /// La case de la sortie numéro `outing`, jamais celle de la précédente s'il y en a une autre (C11).
 /// Chaque case tire son rang : une case de moins ou de plus ne change que les sorties où elle compte.
 fn chosen_space(spaces: &[Hex], outing: u64) -> Option<Hex> {
-    if let [] | [_] | [_, _] = spaces {
+    // À deux cases, chacune son tour : remonter aux sorties d'avant ne s'arrêterait qu'à la première.
+    if spaces.len() <= 2 {
         return spaces.get(outing as usize % spaces.len().max(1)).copied();
     }
-    let best_two = |outing: u64| {
+    let best = |outing: u64, except: Option<Hex>| {
         let rank = |hex: &Hex| chance(hex_seed(*hex), outing);
-        let mut best = [spaces[0], spaces[1]];
-        if rank(&best[0]) < rank(&best[1]) {
-            best.swap(0, 1);
-        }
-        for hex in &spaces[2..] {
-            if rank(hex) > rank(&best[0]) {
-                best = [*hex, best[0]];
-            } else if rank(hex) > rank(&best[1]) {
-                best[1] = *hex;
-            }
-        }
-        best
+        let others = spaces.iter().copied().filter(|hex| Some(*hex) != except);
+        others.max_by(|a, b| rank(a).total_cmp(&rank(b)))
     };
-    let [first, second] = best_two(outing);
+    let first = best(outing, None);
+    let second = |outing| best(outing, best(outing, None));
     let Some(before) = outing.checked_sub(1) else {
-        return Some(first);
+        return first;
     };
-    // Remonter aux sorties d'avant ne sert que si la précédente a pu prendre la même case.
-    let taken = best_two(before).contains(&first) && chosen_space(spaces, before) == Some(first);
-    Some(if taken { second } else { first })
+    // Remonter ne sert que si la sortie précédente a pu prendre la même case.
+    let maybe_taken = best(before, None) == first || second(before) == first;
+    if maybe_taken && chosen_space(spaces, before) == first {
+        second(outing)
+    } else {
+        first
+    }
 }
+
+/// Les pièces d'une créature, tant de secondes après sa sortie.
+type Gesture = fn(f64, Luck) -> Vec<ScenePart>;
 
 /// La créature de ce terrain, `seconds` secondes après sa sortie numéro `outing`.
 pub fn critter_scene(terrain: Terrain, hex: Hex, outing: u64, seconds: f64) -> Option<HexScene> {
     let luck = Luck {
         seed: hex_seed(hex).wrapping_add(outing << 16),
     };
-    let (lasts, critter): (f64, fn(f64, Luck) -> Vec<ScenePart>) = match terrain {
+    let (lasts, critter): (f64, Gesture) = match terrain {
         Terrain::Forest => (4.4, bird),
         Terrain::Desert => (4.2, scorpion),
         Terrain::Swamp => (4.8, swamp_eye),

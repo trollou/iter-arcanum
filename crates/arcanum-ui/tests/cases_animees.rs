@@ -71,11 +71,8 @@ fn site_overlay(input: &BoardInput<'_>, hex: Hex) -> Overlay {
     let mut near = at(input, input.time);
     near.camera.center = hex_center(hex);
     near.area = Rect::from_min_size(Pos2::ZERO, vec2(40.0, 40.0));
-    let sites = overlays(&near, OverlayKind::Site).into_iter();
-    sites
-        .filter(|overlay| overlay.hex == hex)
-        .next_back()
-        .expect("le site")
+    let mut sites = overlays(&near, OverlayKind::Site).into_iter();
+    sites.rfind(|overlay| overlay.hex == hex).expect("le site")
 }
 
 fn site_parts(input: &BoardInput<'_>, hex: Hex, time: f64) -> Vec<ScenePart> {
@@ -146,6 +143,11 @@ fn every_site_moves() {
         };
         seen.insert(format!("{site:?}"));
         let first = site_parts(&input, hex, 7.3);
+        for tenth in 0..40 {
+            for part in site_parts(&input, hex, f64::from(tenth) * 0.5) {
+                assert!(part.opacity <= 1.0, "{site:?} : {part:?}");
+            }
+        }
         // Yeux, cloche, éclat et corbeau attendent leur moment : dans les 20 s.
         let waits = matches!(
             site,
@@ -237,6 +239,8 @@ fn den_eyes_blink_now_and_then() {
         }
     }
     assert!(blinks.len() > 9);
+    // Certains clignements sont doubles.
+    assert!(blinks.len() < starts.len(), "{starts:?}");
     for pair in blinks.windows(2) {
         assert!((2.9..6.1).contains(&(pair[1] - pair[0])), "{pair:?}");
     }
@@ -365,6 +369,12 @@ fn hero_flag_waves_from_its_pole() {
     assert!((before[0] - after[0]).length() < 0.2);
     assert!((before[1] - after[1]).length() < 0.2);
     assert!((before[17] - after[17]).length() > 2.0);
+    // C16
+    let cut = BoardInput {
+        animations: false,
+        ..at(&input, 0.0)
+    };
+    assert!(overlays(&cut, OverlayKind::Flag)[0].scene.is_none());
 }
 
 // C8 ; un jeton errant ou un portail fermé non plus n'ont pas de scène.
@@ -500,8 +510,8 @@ fn outings(input: &BoardInput<'_>, from: f64, seconds: f64) -> Vec<Vec<Hex>> {
         tile.expect("une tuile") / 2
     };
     let mut found = vec![vec![]; tiles.len().div_ceil(2)];
-    for index in 0..(seconds * 4.0) as u32 {
-        for critter in critters(input, from + f64::from(index) / 4.0) {
+    for index in 0..seconds as u32 {
+        for critter in critters(input, from + f64::from(index)) {
             let own: &mut Vec<Hex> = &mut found[pair_of(critter.hex)];
             if own.last() != Some(&critter.hex) {
                 own.push(critter.hex);
@@ -516,9 +526,9 @@ fn outings(input: &BoardInput<'_>, from: f64, seconds: f64) -> Vec<Vec<Hex>> {
 fn critters_move_from_space_to_space() {
     let map = first_tiles(4);
     let input = input(&map);
-    for (pair, hexes) in outings(&input, 30.0, 60.0).into_iter().enumerate() {
-        // La première et la dernière sortie peuvent être entamées.
-        assert!((12..=13).contains(&hexes.len()), "paire {pair} : {hexes:?}");
+    for (pair, hexes) in outings(&input, 30.0, 300.0).into_iter().enumerate() {
+        // La première et la dernière sortie peuvent être entamées ; aucune ne manque, même près de la mer.
+        assert!((60..=61).contains(&hexes.len()), "paire {pair} : {hexes:?}");
         let places: BTreeSet<&Hex> = hexes.iter().collect();
         assert!(places.len() > 3, "paire {pair} : {hexes:?}");
     }
@@ -597,6 +607,7 @@ fn critters_come_and_go_without_a_jump() {
                 );
             }
             for part in shown.iter().flat_map(|scene| &scene.parts) {
+                assert!(part.opacity <= 1.0, "{name} : {part:?}");
                 for point in &part.points {
                     let decor = relief.contains(&terrain)
                         && point.at.x.abs() <= 180.0
@@ -674,6 +685,29 @@ fn fog_says_nothing_of_the_enemy() {
         assert_eq!(fog, fog_of(Enemy::Golems, time));
     }
     assert_ne!(fog_of(Enemy::Golems, 0.0), fog_of(Enemy::Golems, 1.0));
+}
+
+// C14, C16 — Ni brouillard animé sur un défenseur retourné, ni animation quand elles sont coupées.
+#[test]
+fn only_a_hidden_enemy_has_a_moving_fog() {
+    let board = demo_board();
+    let keep = hex_with(&board.map, Site::Keep);
+    let hidden = BTreeMap::from([(keep, vec![EnemyColor::Grey])]);
+    let tokens = BTreeMap::from([(keep, vec![EnemyToken::new(Enemy::Golems, 1)])]);
+    let revealed = BoardInput {
+        enemy_tokens: &tokens,
+        ..input(&board.map)
+    };
+    let cut = BoardInput {
+        face_down_defenders: &hidden,
+        animations: false,
+        ..input(&board.map)
+    };
+    for input in [revealed, cut] {
+        let defenders = overlays(&input, OverlayKind::Defender);
+        assert_eq!(defenders.len(), 1);
+        assert!(defenders[0].scene.is_none());
+    }
 }
 
 // C15
@@ -826,17 +860,20 @@ fn pair_without_empty_space_has_no_critter() {
         ruins: &but_one,
         ..input(&map)
     };
-    let two: BTreeSet<Hex> = spaces.iter().copied().take(2).collect();
-    let mut but_two = ruins.clone();
-    but_two.retain(|hex, _| !two.contains(hex));
-    let couple = BoardInput {
-        ruins: &but_two,
-        ..input(&map)
-    };
     assert_eq!(outings(&full, 0.0, 30.0), [vec![]]);
     assert_eq!(outings(&lonely, 0.0, 30.0), [vec![only]]);
-    // À deux cases, chacune son tour.
-    assert!(outings(&couple, 0.0, 30.0)[0].len() >= 6);
+    // À peu de cases, jamais deux fois de suite la même.
+    for free in [2, 3, 4] {
+        let few: BTreeSet<Hex> = spaces.iter().copied().take(free).collect();
+        let mut others = ruins.clone();
+        others.retain(|hex, _| !few.contains(hex));
+        let input = BoardInput {
+            ruins: &others,
+            ..input(&map)
+        };
+        let count = outings(&input, 0.0, 300.0)[0].len();
+        assert!((60..=61).contains(&count), "{free} cases : {count} sorties");
+    }
 }
 
 // Un joueur sans figurine (éliminé, spec #439) voit encore le plateau bouger.

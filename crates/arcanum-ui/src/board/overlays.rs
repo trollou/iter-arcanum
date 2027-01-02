@@ -187,15 +187,9 @@ fn push_critters(input: &BoardInput<'_>, hexes: &[HexDrawing], overlays: &mut Ve
         return;
     }
     let is_empty = |hex: Hex| {
-        let site = |feature| matches!(feature, Feature::Site(_));
-        let feature = input.map.space(hex).and_then(|space| space.feature);
-        // Une case de site n'est jamais vide : inutile d'en calculer la scène.
-        if feature.is_some_and(site) || input.ruins.contains_key(&hex) {
-            return false;
-        }
         let mut occupants = vec![];
         push_occupants(input, hex, &mut occupants);
-        occupants.is_empty()
+        occupants.is_empty() && !input.ruins.contains_key(&hex)
     };
     for (hex, outing, seconds) in critters_out(input.map, input.time, is_empty) {
         if !hexes.iter().any(|drawing| drawing.hex == hex) {

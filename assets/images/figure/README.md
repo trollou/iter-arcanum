@@ -13,7 +13,7 @@ les capacités de l'ennemi, ou d'après le portrait de référence du héros (`a
 |---|---|
 | `<héros>.svg` | `arythea`, `goldyx`, `norowas`, `tovak` |
 | `<ennemi>.svg` | un par ennemi de `enemies.ron`, nom en `snake_case` (`prowlers`, `orc_summoners`…) ; tous dessinés : la pile verte et la pile rouge (fil D3), la grise et la violette (fil D4), la marron et la blanche (fil D5) |
-| `fog.svg` | brouillard d'un ennemi face cachée, teinté par le code |
+| `fog.svg` | brouillard d'un ennemi face cachée, teinté par le code ; animé, il prend ses pièces dans `../figure-fog/` (spec #531) |
 
 ## Cadre
 

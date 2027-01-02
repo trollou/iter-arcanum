@@ -112,7 +112,7 @@ impl ScenePart {
 
     pub(super) fn faded(self, opacity: f64) -> ScenePart {
         ScenePart {
-            opacity: self.opacity * opacity.clamp(0.0, 1.0) as f32,
+            opacity: self.opacity * opacity as f32,
             ..self
         }
     }
@@ -136,14 +136,6 @@ impl ScenePart {
         self
     }
 
-    /// Il reste quelque chose à peindre.
-    fn is_visible(&self) -> bool {
-        self.opacity > 0.0 && self.points.len() > 2 && {
-            let bounds = Rect::from_points(&self.points.iter().map(|p| p.at).collect::<Vec<_>>());
-            bounds.width() > 0.01 && bounds.height() > 0.01
-        }
-    }
-
     /// Les triangles de la pièce, par indices de ses sommets.
     pub fn triangles(&self) -> Vec<[u32; 3]> {
         let count = self.points.len() as u32;
@@ -161,7 +153,7 @@ impl ScenePart {
 
 impl HexScene {
     pub(super) fn new(canvas: Rect, base: Option<ImageId>, mut parts: Vec<ScenePart>) -> HexScene {
-        parts.retain(ScenePart::is_visible);
+        parts.retain(|part| part.opacity > 0.0);
         HexScene {
             canvas,
             base,
@@ -262,5 +254,5 @@ pub fn scene_images() -> Vec<ImageId> {
 
 /// Des scènes ou des créatures bougent sur ce plateau, même sans figurine.
 pub fn scenes_animated(input: &BoardInput<'_>) -> bool {
-    input.animations && input.camera.zoom >= OVERLAY_MIN_ZOOM && input.map.tiles().next().is_some()
+    input.animations && input.camera.zoom >= OVERLAY_MIN_ZOOM
 }

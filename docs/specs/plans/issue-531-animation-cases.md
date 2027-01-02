@@ -15,7 +15,7 @@ relecture par un fil neuf.
 |---|---|---|---|---|
 | 1 | Dessins refaits et générateurs | C5 (l'image), C17 (son compte) | `assets/images/`, `scripts/figurines/`, `board/images.rs`, `board/overlays.rs` | faite |
 | 2 | Jonctions, rives, trait léger | C19 à C25, L7 à L9, A2 | `board/seams.rs`, `board/screen.rs`, `app/board.rs`, `assets/images/shore/`, `scripts/figurines/rives.js` | faite |
-| 3 | Scènes, créatures, brouillard | C1 à C18, L1 à L6, A1 | `arcanum-ui`, `assets/images/site-anime/`, `critter/` | à faire |
+| 3 | Scènes, créatures, brouillard | C1 à C18, L1 à L6, A1 | `board/scene.rs`, `site_scenes.rs`, `fog.rs`, `critters.rs`, `app/board.rs`, `assets/images/site-anime/`, `critter/`, `figure-fog/`, `scripts/figurines/pieces.js` | faite |
 
 ## Notes de fils et mesures intermédiaires
 
@@ -80,3 +80,33 @@ test provisoire, non gardé.
 
 Rouge vu : 15 failed (les 13 tests de `jonctions.rs`, `slab_sides_on_open_edges`, `every_board_image_exists`), puis deux tests des fondus gardés
 écrits avec leur code (`kept_blends_follow_the_map`, `kept_blends_follow_the_shape`), éprouvés en retirant leur condition.
+
+### Fil 3 : scènes, créatures, brouillard (étape 3)
+
+Fait : C1 à C18, L1 à L6, A1. Les fonds et les pièces (79 images) viennent de `scripts/figurines/pieces.js`, à relancer après
+`batiments.js` ou `sites.py`. `board_images` compte 294 images. Les gestes sont ceux de la maquette, sauf :
+
+- **Scorpion et œil du marais** : ils sortent de plus profond, pour être entièrement cachés au début et à la fin (C12).
+- **Lapin** : ses deux chemins de côté sont rapprochés de quelques unités, pour que son ombre reste dans la case.
+- **Boule d'herbes** : sa traînée n'apparaît qu'une fois le bord passé.
+- **Papillon et aigle** : un peu plus vifs (1,1 et 1,3 fois), pour tenir dans leurs 5 s, comme sur le petit plateau de la maquette.
+- **Yeux du brouillard** : teintés à la couleur de la pile comme aujourd'hui (spec 075, C18) ; la maquette les laissait blancs.
+
+Choix faits en codant :
+
+- **Tirage des créatures** : chaque case tire un rang par sortie. Un héros qui bouge ne change donc que les sorties de la case qu'il prend ou
+  libère ; s'il entre sur la case d'une créature, elle disparaît et une autre peut apparaître ailleurs au milieu de son geste.
+- **C1** précisée dans la spec : les yeux, souvent ouverts aux deux instants, se vérifient pendant un clignement, comme la cloche.
+- **`scenes_animated`** s'ajoute à `board_animated`, qui ne change pas (L4) : le plateau vit aussi sans figurine, par exemple pour un héros
+  éliminé (spec #439).
+- **Chargement** (C18) : les fichiers sont lus une fois pour toutes ; une pièce qui apparaît est ensuite convertie dans l'image même.
+
+**A1** : carte de vingt tuiles, fenêtre de 1600 x 900, `--release`, sans carte graphique (préparer, peindre, découper en triangles), séries de
+100 images en alternance, après la première : 6,93 ms avec animations, 6,57 ms sans, soit + 0,36 ms pour 2 ms permises. La première série
+après l'ouverture porte le chargement des images (deux images de 80 à 130 ms, une seule fois). Test provisoire, non gardé.
+
+**Test ancien modifié** : `hero_breathing_is_periodic_and_alone` (spec 075, C34) supposait que seul le héros bouge. Il vérifie toujours que les
+autres éléments debout restent à leur place, mais sans comparer les créatures ni les scènes, que cette spec anime.
+
+Rouge vu : 25 failed. Deux tests complétés en éprouvant les conditions : `only_a_hidden_enemy_has_a_moving_fog` (ajouté) et
+`pair_without_empty_space_has_no_critter` (trois et quatre cases vides).

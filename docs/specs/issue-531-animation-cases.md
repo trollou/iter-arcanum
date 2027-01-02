@@ -131,8 +131,8 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Sites
 
-- **C1** — Chaque site du tableau a une scène ; à 3 s d'écart, au moins une de ses pièces a changé de place, de taille ou d'opacité, sauf la
-  cloche, l'éclat et le corbeau, vérifiés pendant leur mouvement (`every_site_moves`).
+- **C1** — Chaque site du tableau a une scène ; à 3 s d'écart, au moins une de ses pièces a changé de place, de taille ou d'opacité, sauf les
+  yeux, la cloche, l'éclat et le corbeau, souvent au repos, vérifiés pendant leur mouvement (`every_site_moves`).
 - **C2** — La spirale du portail fait un tour en 6 s, autour de son centre (`portal_spiral_turns_once_in_six_seconds`).
 - **C3** — Les yeux de l'antre sont ouverts la plupart du temps, fermés 0,16 s à chaque clignement ; l'intervalle entre deux clignements
   reste entre 3 et 6 s (`den_eyes_blink_now_and_then`).

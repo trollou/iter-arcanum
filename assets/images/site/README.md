@@ -51,6 +51,12 @@ Un groupe `<g id="…">` par partie, de l'arrière vers l'avant, trait posé sur
 Les dessins de `batiments.js` n'ont pas ces noms de groupes : ce qui bougera (cloche, yeux, corbeau, fumée, braises) y est à part, dans
 `PIECES`, et l'image du site le montre au repos.
 
+## Sites animés (spec #531)
+
+Ces images entières servent quand les animations sont coupées et hors du plateau. Animés, les sites prennent leur fond et leurs pièces dans
+`../site-anime/`, tirés de ces images par `scripts/figurines/pieces.js` : le relancer après tout changement d'un site, et y reporter un
+changement de drapeau, de torche ou de lumière.
+
 ## Ce que le SVG peut contenir
 
 Comme les figurines : `path`, `ellipse`, `circle`, `rect`, `g`, `linearGradient`, `radialGradient`, sans `filter`, `mask`,
@@ -61,6 +67,7 @@ Comme les figurines : `path`, `ellipse`, `circle`, `rect`, `g`, `linearGradient`
 ```sh
 python3 scripts/figurines/sites.py [nom…]                 # régénère ses sites, ou seulement ceux-là
 node scripts/figurines/batiments.js [nom…]                # de même
+node scripts/figurines/pieces.js                          # fonds et pièces des sites animés, à lancer après les deux autres
 node scripts/figurines/planche.js sortie.png village keep  # en grand et aux tailles du plateau
 node scripts/figurines/planche-plateau.js sortie.png       # sur un petit plateau incliné, avec décor et héros
 ```
