@@ -82,7 +82,12 @@ impl IterArcanumApp {
                 bottom: 24,
             }))
             .show(ui, |ui| {
-                ui.add_enabled_ui(enabled, |ui| self.list(ui, screen, &mut clicked));
+                // Ergonomie E6 : une liste plus haute que la page défile, le pied reste en place.
+                egui::ScrollArea::vertical()
+                    .auto_shrink([false, false])
+                    .show(ui, |ui| {
+                        ui.add_enabled_ui(enabled, |ui| self.list(ui, screen, &mut clicked));
+                    });
             });
         egui::CentralPanel::default()
             .frame(page.inner_margin(Margin {
@@ -179,11 +184,16 @@ impl IterArcanumApp {
                 return;
             }
         };
+        // Spec #439 : huit scénarios tiennent en 1366 × 768.
+        let (row_margin, row_gap) = match screen.step {
+            NewGameStep::Scenario => (9, 4.0),
+            _ => (12, 6.0),
+        };
         for row in rows {
             let frame = Frame::NONE
                 .fill(if row.selected { ROW_SELECTED } else { PAGE })
                 .corner_radius(CornerRadius::same(10))
-                .inner_margin(Margin::symmetric(16, 12));
+                .inner_margin(Margin::symmetric(16, row_margin));
             let response = frame
                 .show(ui, |ui| {
                     ui.set_width(LIST_WIDTH - 32.0);
@@ -220,7 +230,7 @@ impl IterArcanumApp {
                 }
                 response.on_hover_cursor(egui::CursorIcon::PointingHand);
             }
-            ui.add_space(6.0);
+            ui.add_space(row_gap);
         }
         // Spec #156, C4 : « Le tutoriel se joue avec Tovak. » sous les héros.
         if screen.step == NewGameStep::Hero
@@ -789,9 +799,9 @@ fn tutorial_option(ui: &mut egui::Ui, option: &TutorialOption, clicked: &mut Opt
 }
 
 /// Les cases d'une partie à plusieurs, de haut en bas : l'assaut coopératif (spec #274), les
-/// interactions (spec #206).
+/// interactions (spec #206), la version épique (spec #439).
 fn several_options(sheet: &OptionsSheet) -> impl Iterator<Item = &CheckedOption> {
-    [&sheet.cooperative_assault, &sheet.interactions]
+    [&sheet.cooperative_assault, &sheet.interactions, &sheet.epic]
         .into_iter()
         .filter_map(|option| option.as_deref())
 }
@@ -820,7 +830,7 @@ fn option_checkbox(ui: &mut egui::Ui, option: &CheckedOption, clicked: &mut Opti
 
 /// L'étape Options à droite : l'aide de chaque option, dans l'ordre de la liste.
 fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
-    let helps = several_options(sheet)
+    let helps: Vec<_> = several_options(sheet)
         .map(|option| (&option.label, &option.help))
         .chain(sheet.dummy.iter().map(|dummy| (&dummy.label, &dummy.help)))
         .chain(
@@ -840,15 +850,22 @@ fn options_help(ui: &mut egui::Ui, sheet: &OptionsSheet) {
                 .megapolis
                 .iter()
                 .map(|megapolis| (&megapolis.case.label, &megapolis.case.help)),
-        );
-    // Quatre aides et la graine tiennent en 1366 × 768 (spec #438).
-    for (index, (label, help)) in helps.enumerate() {
+        )
+        .collect();
+    // Quatre aides et la graine tiennent en 1366 × 768 (spec #438) ; au-delà, les six d'Un seul
+    // reviendra se serrent (spec #439).
+    let (title, body, gap, title_gap) = if helps.len() > 4 {
+        (18.0, 15.0, 9.0, 2.0)
+    } else {
+        (24.0, 17.0, 16.0, 6.0)
+    };
+    for (index, (label, help)) in helps.into_iter().enumerate() {
         if index > 0 {
-            ui.add_space(16.0);
+            ui.add_space(gap);
         }
-        ui.label(RichText::new(label).size(24.0).strong().color(TITLE));
-        ui.add_space(6.0);
-        ui.add(egui::Label::new(RichText::new(help).size(17.0).color(BODY)).wrap());
+        ui.label(RichText::new(label).size(title).strong().color(TITLE));
+        ui.add_space(title_gap);
+        ui.add(egui::Label::new(RichText::new(help).size(body).color(BODY)).wrap());
     }
 }
 

@@ -598,6 +598,7 @@ pub(super) fn affordable_moves(state: &GameState, player: PlayerId) -> Vec<(Hex,
         .filter(|&to| {
             !owner_in_keep(state, player, to) || attackable_owner_in_keep(state, player, to)
         })
+        .filter(|&to| !barred_by_another(state, player, to))
         .filter_map(|to| {
             let space = state.map.space(to)?;
             match move_cost(space, &rules) {
@@ -644,7 +645,15 @@ pub(super) fn affordable_routes(state: &GameState, player: PlayerId) -> Vec<Rout
     .into_iter()
     .filter(|route| route.steps.len() >= 2)
     .filter(|route| !owner_in_keep(state, player, route.to))
+    .filter(|route| !barred_by_another(state, player, route.to))
     .collect()
+}
+
+/// Spec #439 (L1 ; MKUE p. 6, 3.b et 6.b) : la case d'un autre, quand il faut annoncer la fin de la manche :
+/// y finir son déplacement oblige à l'attaquer, ce que ce tour ne permet pas.
+fn barred_by_another(state: &GameState, player: PlayerId, to: Hex) -> bool {
+    state.player(player).is_some_and(must_announce_end_of_round)
+        && other_player_on(state, player, to)
 }
 
 /// Au bon moment (spec 060, C20, C22) : pendant le tour, avant la fin engagée, une fois.

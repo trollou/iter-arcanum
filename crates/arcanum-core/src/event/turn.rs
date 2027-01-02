@@ -9,6 +9,8 @@ pub(super) fn blocks_undo(event: &Event) -> bool {
         Event::TurnEnded { .. }
         | Event::TurnStarted { .. }
         | Event::RoundEnded { .. }
+        // Spec #439 : il suit `RoundEnded`.
+        | Event::HeroEliminated { .. }
         | Event::RoundStarted { .. } => true,
         // Spec 056 : publics, aucun hasard (la fin du tour est déjà un point de non-retour).
         Event::ExtraTurnStarted { .. } => false,
@@ -60,6 +62,7 @@ pub(super) fn filter(event: &Event, viewer: PlayerId) -> PlayerEvent {
             turn: *turn,
         },
         Event::RoundEnded { round } => PlayerEvent::RoundEnded { round: *round },
+        Event::HeroEliminated { player } => PlayerEvent::HeroEliminated { player: *player },
         Event::RoundStarted { round, time_of_day } => PlayerEvent::RoundStarted {
             round: *round,
             time_of_day: *time_of_day,

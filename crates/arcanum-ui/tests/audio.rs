@@ -290,12 +290,15 @@ fn game_over_tells_victory_or_defeat() {
         (ScenarioId::FirstReconnaissance, LastRound, Defeat),
         (ScenarioId::Sandbox, LastRound, Victory),
     ];
+    // Spec #439 (C40) : ces scénarios ne regardent pas si un humain a gagné.
     for (scenario, reason, expected) in cases {
-        assert_eq!(
-            game_outcome(Some(scenario), reason),
-            expected,
-            "{scenario:?}, {reason:?}"
-        );
+        for human_won in [false, true] {
+            assert_eq!(
+                game_outcome(Some(scenario), reason, human_won),
+                expected,
+                "{scenario:?}, {reason:?}"
+            );
+        }
     }
     // La vue porte le scénario : Première reconnaissance perdue.
     let mut events = Sandbox {

@@ -10,12 +10,15 @@ use super::metrics::TeamCityFights;
 use super::report::percentile_99;
 use super::series::Series;
 
-/// Le nom d'une série au bilan : avec et sans `--interactions` ou `--megapolis`, ce ne sont pas les mêmes
-/// parties.
-fn label(series: &str, interactions: bool, megapolis: Option<u8>) -> String {
+/// Le nom d'une série au bilan : avec et sans `--interactions`, `--epic` ou `--megapolis`, ce ne sont pas
+/// les mêmes parties.
+fn label(series: &str, interactions: bool, epic: bool, megapolis: Option<u8>) -> String {
     let mut label = series.to_string();
     if interactions {
         label += " (interactions)";
+    }
+    if epic {
+        label += " (epic)";
     }
     if let Some(level) = megapolis {
         label += &format!(" (megapolis {level})");
@@ -32,6 +35,8 @@ pub(super) struct Line {
     pub(super) players: Vec<String>,
     #[serde(default)]
     interactions: bool,
+    #[serde(default)]
+    epic: bool,
     #[serde(default)]
     megapolis: Option<u8>,
     seed: u64,
@@ -68,7 +73,7 @@ pub(super) fn read(lines: &[String]) -> (BTreeMap<Key, Line>, usize) {
             Ok(line) => {
                 // Sans fichier de séries, le scénario en tient lieu.
                 let series = line.series.clone().unwrap_or_else(|| line.scenario.clone());
-                let series = label(&series, line.interactions, line.megapolis);
+                let series = label(&series, line.interactions, line.epic, line.megapolis);
                 let key = (
                     series,
                     line.scenario.clone(),
@@ -132,6 +137,7 @@ pub fn merge(lines: &[String], expected: &[Series]) -> String {
         let name = label(
             &series.name,
             series.config.interactions,
+            series.config.epic,
             series.config.megapolis,
         );
         *wanted.entry(name).or_default() += series.config.games;

@@ -19,7 +19,13 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool, duel: bool) -> Sound
     let landscape = space.and_then(|space| Landscape::of(space.terrain));
     if let Some(reason) = view.game_end {
         let scenario = view.scenario.as_ref().map(|scenario| scenario.id());
-        SoundSituation::GameOver(time, game_outcome(scenario, reason))
+        let human_won = view.final_scores.as_ref().is_some_and(|standings| {
+            standings
+                .winners
+                .iter()
+                .any(|&player| crate::screen::ai_level(view, player).is_none())
+        });
+        SoundSituation::GameOver(time, game_outcome(scenario, reason, human_won))
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
     // Spec #252 (C32) : l'écran du combat entre joueurs, jusqu'à « Continuer ».
@@ -75,8 +81,13 @@ pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
         .count()
 }
 
-/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28).
-pub fn game_outcome(scenario: Option<ScenarioId>, reason: GameEndReason) -> Outcome {
+/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28) ; `human_won` : un
+/// humain est parmi les vainqueurs, ce que seul Un seul reviendra regarde.
+pub fn game_outcome(
+    scenario: Option<ScenarioId>,
+    reason: GameEndReason,
+    human_won: bool,
+) -> Outcome {
     match (scenario, reason) {
         // Q11 : le bac à sable n'a pas d'objectif, rien à perdre.
         (Some(ScenarioId::Sandbox) | None, _) => Outcome::Victory,
@@ -84,6 +95,8 @@ pub fn game_outcome(scenario: Option<ScenarioId>, reason: GameEndReason) -> Outc
         (Some(ScenarioId::SoloConquest), GameEndReason::AllCitiesConquered) => Outcome::Victory,
         // La cité trouvée est la mission (MKUE p. 18, *your task is to locate its Capital*).
         (Some(ScenarioId::FirstReconnaissance), GameEndReason::CityRevealed) => Outcome::Victory,
+        // Spec #439 (C40) : un humain sur le portail.
+        (Some(ScenarioId::OneToReturn), _) if human_won => Outcome::Victory,
         _ => Outcome::Defeat,
     }
 }

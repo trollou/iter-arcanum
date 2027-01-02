@@ -130,6 +130,8 @@ pub struct BoardInput<'a> {
     pub face_down_defenders: &'a BTreeMap<Hex, Vec<EnemyColor>>,
     /// Cités en jeu : couleur, niveau, Boucliers, Seigneur (spec 062) ; une cité fermée n'y est pas.
     pub cities: &'a BTreeMap<Hex, CityState>,
+    /// Spec #439 (C34) : le portail s'est fermé ; il se dessine éteint.
+    pub portal_closed: bool,
     /// Ruines non conquises : leur jeton face visible, ou `None` face cachée (spec 045).
     pub ruins: &'a BTreeMap<Hex, Option<RuinToken>>,
     /// Boutons d'action à poser sur leur case (spec 075, C24) ; vides hors partie et en mode fin
@@ -1370,6 +1372,10 @@ fn hover_lines(
             Feature::Site(Site::Monastery) if marked => catalog.text("site.monastery.burned"),
             Feature::Site(Site::Keep) if marked => catalog.text("site.conquered.keep"),
             Feature::Site(Site::MageTower) if marked => catalog.text("site.conquered.mage_tower"),
+            // Spec #439 (C34).
+            Feature::Site(Site::Portal) if input.portal_closed => {
+                catalog.text("site.portal_closed.name")
+            }
             _ => catalog.text(feature_key(feature)),
         };
         lines.push(site_on_terrain(&site, content.terrain, catalog));

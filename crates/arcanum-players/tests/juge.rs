@@ -409,6 +409,8 @@ fn each_level_uses_its_judges() {
         (Scenario::first_reconnaissance(), 2, None, None),
         // L3.
         (Scenario::sandbox(), 1, None, None),
+        // Spec #439, C24 : sans score, l'écart de score ne dit rien.
+        (Scenario::one_to_return(), 2, None, None),
     ];
     for (scenario, players, hard, expert) in cases {
         for (level, expected) in [(AiLevel::Hard, hard), (AiLevel::Expert, expert)] {

@@ -1333,6 +1333,7 @@ fn shared_tactic(events: &mut Vec<Event>, rngs: &mut GameRngs, tactic: arcanum_c
 
 const LEA: PlayerId = PlayerId(0);
 const SAM: PlayerId = PlayerId(1);
+const ZOE: PlayerId = PlayerId(2);
 
 /// Spec #192 : Léa (Arythea), Sam (Tovak), Max (Goldyx).
 fn three_players() -> (Vec<Event>, GameRngs) {
@@ -2100,6 +2101,107 @@ fn duel_setup_with(
         shared_tactic(&mut events, &mut rngs, tactic);
     }
     (events, rngs)
+}
+
+/// Spec #439 : Un seul reviendra, la manche `round` posée, la même main de déplacement et d'attaque à
+/// Léa et Sam, chaque figurine sur sa case de `figures` ; `tactics[i]` au joueur `i`.
+fn portal_game(
+    round: u32,
+    figures: &[(PlayerId, Hex)],
+    tactics: &[arcanum_core::Tactic],
+) -> (Vec<Event>, GameRngs) {
+    use arcanum_core::Hero::*;
+    let players = figures.len();
+    let (mut events, mut rngs) = shared_setup(
+        Scenario::one_to_return(),
+        &["Léa", "Sam", "Zoé"][..players],
+        &[Arythea, Tovak, Norowas][..players],
+    );
+    let hand = [
+        card(March, 1),
+        card(Rage, 1),
+        card(Rage, 2),
+        card(Determination, 1),
+        card(Stamina, 1),
+    ];
+    with_hand(&mut events, LEA, &hand);
+    with_hand(&mut events, SAM, &hand);
+    if round > 1 {
+        shared_at_round(&mut events, round, arcanum_core::TimeOfDay::Night);
+    }
+    for event in &mut events {
+        if let Event::HeroFigurePlaced { player, hex } = event
+            && let Some((_, wanted)) = figures.iter().find(|(other, _)| other == player)
+        {
+            *hex = *wanted;
+        }
+    }
+    for _ in tactics {
+        let state = events.iter().fold(GameState::default(), apply);
+        let picker = view(&state, LEA).current_player.expect("un joueur choisit");
+        shared_tactic(&mut events, &mut rngs, tactics[usize::from(picker.0)]);
+    }
+    (events, rngs)
+}
+
+/// `player`, qui joue, vide son deck, puis annonce la fin de la manche.
+fn portal_announced(events: &mut Vec<Event>, rngs: &mut GameRngs, player: PlayerId) {
+    let state = events.iter().fold(GameState::default(), apply);
+    events.extend(
+        state
+            .deck(player)
+            .iter()
+            .map(|&card| Event::CardDrawn { player, card }),
+    );
+    shared_play(events, rngs, |action| *action == Action::AnnounceEndOfRound);
+}
+
+/// `portail-qui-se-ferme` : manche 1 ; Zoé, hors du portail, annonce la fin ; Sam y reste ; dernier
+/// tour de Léa, sur le portail aussi.
+fn portal_closing() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::{EarlyBird, GreatStart, Planning};
+    let (mut events, mut rngs) = portal_game(
+        1,
+        &[(LEA, Hex::ORIGIN), (SAM, Hex::ORIGIN), (ZOE, DUEL_PLAIN)],
+        &[GreatStart, Planning, EarlyBird],
+    );
+    portal_announced(&mut events, &mut rngs, ZOE);
+    shared_play(&mut events, &mut rngs, |action| {
+        matches!(
+            action,
+            Action::PlayCard {
+                play: arcanum_core::CardPlay::Sideways(_),
+                ..
+            }
+        )
+    });
+    shared_play(&mut events, &mut rngs, |action| {
+        matches!(action, Action::EndTurn { .. })
+    });
+    (events, rngs.positions())
+}
+
+/// `portail-dispute` : manche 4, la dernière ; Sam tient le portail, Léa, voisine, joue la première.
+fn portal_contested() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::{FromTheDusk, LongNight};
+    let (events, rngs) = portal_game(
+        4,
+        &[(LEA, DUEL_PLAIN), (SAM, Hex::ORIGIN)],
+        &[FromTheDusk, LongNight],
+    );
+    (events, rngs.positions())
+}
+
+/// `portail-vide` : manche 4, Sam loin du portail a annoncé la fin ; dernier tour de Léa, à une case.
+fn portal_empty() -> (Vec<Event>, RngPositions) {
+    use arcanum_core::Tactic::{FromTheDusk, LongNight};
+    let (mut events, mut rngs) = portal_game(
+        4,
+        &[(LEA, DUEL_PLAIN), (SAM, Hex::new(2, -2))],
+        &[LongNight, FromTheDusk],
+    );
+    portal_announced(&mut events, &mut rngs, SAM);
+    (events, rngs.positions())
 }
 
 /// Spec #228 : les unités de `player` recrutées depuis l'offre, une à une (paquet mélangé pour
@@ -4714,6 +4816,56 @@ fn prepared() -> Vec<Prepared> {
             },
         },
         Prepared {
+            // Spec #439 (C32, C34, C35) : dernier tour de Léa avant la fermeture, sur le portail.
+            name: "portail-qui-se-ferme",
+            rngs: Some(portal_closing().1),
+            events: portal_closing().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!((lea.current_player, lea.round), (Some(LEA), 1));
+                assert_eq!(lea.round_announced_by, Some(ZOE));
+                assert_eq!(lea.portal(), Some(arcanum_core::PortalState::Open));
+                assert_eq!(state.figure(LEA), Some(Hex::ORIGIN));
+                assert_eq!(state.figure(SAM), Some(Hex::ORIGIN));
+                assert_eq!(state.figure(ZOE), Some(DUEL_PLAIN));
+            },
+        },
+        Prepared {
+            // Spec #439 (C30, C33, C37) : dernière Nuit, Léa peut attaquer Sam sur le portail.
+            name: "portail-dispute",
+            rngs: Some(portal_contested().1),
+            events: portal_contested().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!((lea.current_player, lea.round), (Some(LEA), 4));
+                assert_eq!(lea.round_announced_by, None);
+                assert_eq!(lea.portal(), Some(arcanum_core::PortalState::Held(SAM)));
+                let marched = decide(state, LEA, &basic(card(March, 1)), &mut GameRngs::new(0))
+                    .expect("Marche jouable")
+                    .iter()
+                    .fold(state.clone(), apply);
+                assert!(
+                    legal_actions(&marched, LEA).contains(&Action::MoveHero { to: Hex::ORIGIN })
+                );
+            },
+        },
+        Prepared {
+            // Spec #439 (C37, C38) : dernier tour de Léa, à une case du portail libre.
+            name: "portail-vide",
+            rngs: Some(portal_empty().1),
+            events: portal_empty().0,
+            check: |runner| {
+                let state = runner.state();
+                let lea = view(state, LEA);
+                assert_eq!((lea.current_player, lea.round), (Some(LEA), 4));
+                assert_eq!(lea.round_announced_by, Some(SAM));
+                assert_eq!(lea.portal(), Some(arcanum_core::PortalState::Free));
+                assert_eq!(state.figure(LEA), Some(DUEL_PLAIN));
+            },
+        },
+        Prepared {
             // Spec #194 (C35) : « Attaquer Sam » une fois Léa sur sa case.
             name: "duel-attaque",
             rngs: Some(duel_attack().1),
@@ -5308,6 +5460,7 @@ fn demo_player(
         ai,
         titles: Vec::new(),
         city_title: None,
+        portal: None,
     }
 }
 
@@ -5328,6 +5481,7 @@ fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
         city_level: None,
         random_cities: false,
         megapolis: None,
+        epic_version: false,
         players,
     };
     let lea = ("Léa", Arythea, None);
@@ -5520,6 +5674,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 }),
                 random_cities: i == 9,
                 megapolis: (i == 9).then_some(10),
+                epic_version: false,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,
@@ -5530,6 +5685,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     ai: None,
                     titles: Vec::new(),
                     city_title: None,
+                    portal: None,
                 }],
             }
         })

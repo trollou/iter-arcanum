@@ -51,7 +51,8 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --check                  with --merge and --before: exit with code 3 if a player got weaker (a drop
                            of more than 2.5 errors) or a new anomaly appeared
   --scenario <name>        sandbox, first-reconnaissance, solo-conquest, blitz-conquest,
-                           full-conquest, blitz-cooperation, full-cooperation, or all
+                           full-conquest, blitz-cooperation, full-cooperation, one-to-return,
+                           or all
   --seats <level>,...      one level per seat (easy, normal, hard, expert, random); required unless
                            --scenario all
   --level <level>          with all: the level of every seat (default random)
@@ -60,6 +61,7 @@ Usage: arena --scenario <name> [--seats <level>,...] [options]
   --games <n>              games (per configuration with all; default 1)
   --seed <g>               seed of game 0; game k uses g + k (default 1)
   --interactions           skills and spells against other players (competitive scenarios)
+  --epic                   epic version (with --scenario one-to-return)
   --megapolis <level>      the last city is a Megapolis of this level, 2 to 22 (with --scenario)
   --max-decisions <n>      decisions after which a game is stuck (default 10000)
   --threads <n>            games played in parallel (default: number of cores)
@@ -78,6 +80,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
     let mut values: BTreeMap<&str, &str> = BTreeMap::new();
     let mut json = false;
     let mut interactions = false;
+    let mut epic = false;
     let (mut ranking, mut check) = (false, false);
     let mut params: Vec<&str> = Vec::new();
     let mut merge: Vec<PathBuf> = Vec::new();
@@ -88,6 +91,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             "--help" | "-h" => return Ok(Command::Help),
             "--json" => json = true,
             "--interactions" => interactions = true,
+            "--epic" => epic = true,
             "--ranking" => ranking = true,
             "--check" => check = true,
             "--params" => params.push(iter.next().ok_or("--params needs a value.")?),
@@ -108,7 +112,8 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             .copied()
             .find(|&name| name != "--series")
             .or((!params.is_empty()).then_some("--params"))
-            .or(json.then_some("--json"));
+            .or(json.then_some("--json"))
+            .or(epic.then_some("--epic"));
         if let Some(name) = other {
             return Err(format!("{name} is not allowed with --merge."));
         }
@@ -152,6 +157,7 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if let Some(name) = refused
             .copied()
             .or((!params.is_empty()).then_some("--params"))
+            .or(epic.then_some("--epic"))
         {
             return Err(format!("{name} is not allowed with --series."));
         }
@@ -195,6 +201,9 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
         if !params.is_empty() {
             return Err("--params is not allowed with --scenario all.".to_string());
         }
+        if epic {
+            return Err("--epic is not allowed with --scenario all.".to_string());
+        }
         if values.contains_key("--megapolis") {
             return Err("--megapolis is not allowed with --scenario all.".to_string());
         }
@@ -229,11 +238,15 @@ pub fn parse(args: &[String]) -> Result<Command, String> {
             None => None,
         };
         let (params, search_params) = seat_params(&params, &seats)?;
+        if epic && id != ScenarioId::OneToReturn {
+            return Err(format!("--epic is not allowed with {scenario}."));
+        }
         let megapolis = match values.get("--megapolis") {
-            Some(level) => Some(megapolis(level, id, seats.len())?),
+            Some(level) => Some(megapolis(level, id, epic, seats.len())?),
             None => None,
         };
         vec![ArenaConfig {
+            epic,
             megapolis,
             scenario: id,
             seats,
@@ -318,8 +331,13 @@ fn positive(values: &BTreeMap<&str, &str>, name: &str, default: u64) -> Result<u
 }
 
 /// Spec #502 : le niveau d'une Mégapole que ce scénario permet à ce nombre de joueurs.
-fn megapolis(level: &str, id: ScenarioId, players: usize) -> Result<u8, String> {
+fn megapolis(level: &str, id: ScenarioId, epic: bool, players: usize) -> Result<u8, String> {
     let scenario = Scenario::of(id).for_players(players);
+    let scenario = if epic {
+        scenario.with_epic_version()
+    } else {
+        scenario
+    };
     if !scenario.allows_megapolis() {
         return Err(format!(
             "--megapolis is not allowed with {}.",
@@ -516,17 +534,17 @@ mod tests {
         assert!(matches!(parse(&args("--help")), Ok(Command::Help)));
     }
 
-    // Spec #299 : `all` donne les 16 configurations, `--level` en fixe le niveau.
+    // Spec #299 : `all` donne les 19 configurations, `--level` en fixe le niveau.
     #[test]
     fn scenario_all_gives_every_configuration() {
         let (configs, _) = run("--scenario all --games 20 --trace-games 2 --traces t");
-        assert_eq!(configs.len(), 16);
+        assert_eq!(configs.len(), 19);
         assert!(configs.iter().all(|config| config.games == 20));
         assert_eq!(
             configs[0].traces.as_ref().map(|t| t.games),
             Some(TraceGames::First(2))
         );
-        assert_eq!(run("--scenario all --level random").0.len(), 16);
+        assert_eq!(run("--scenario all --level random").0.len(), 19);
     }
 
     // Spec #299, L1 : chaque refus nomme l'argument fautif.
@@ -617,7 +635,7 @@ mod tests {
         assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Easy)));
         assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Normal)));
         assert!(configs[0].params.iter().all(Option::is_none));
-        assert_eq!(run("--scenario all --level normal").0.len(), 16);
+        assert_eq!(run("--scenario all --level normal").0.len(), 19);
 
         let dir = scratch("params");
         let file = params_file(&dir, "one.ron", Some(1));
@@ -642,7 +660,7 @@ mod tests {
         let seats = &configs[0].seats;
         assert!(matches!(seats[0], SeatSpec::Level(AiLevel::Hard)));
         assert!(matches!(seats[1], SeatSpec::Level(AiLevel::Expert)));
-        assert_eq!(run("--scenario all --level hard").0.len(), 16);
+        assert_eq!(run("--scenario all --level hard").0.len(), 19);
     }
 
     // Issue #371 : `--params` accepte aussi un siège Difficile ou Expert (remplace le refus de la

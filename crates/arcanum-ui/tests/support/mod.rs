@@ -13,7 +13,7 @@ use std::collections::BTreeMap;
 
 use arcanum_core::{
     Action, BasicAction, CardId, CardPlay, DeedCard, EnemyColor, EnemyToken, Event, EventLog,
-    GameConfig, GameRunner, GameState, Hero, Hex, Map, MapShape, PlayerId, PlayerView,
+    GameConfig, GameRunner, GameState, Hero, Hex, Map, MapShape, PlayerId, PlayerView, PortalState,
     RngPositions, RuinToken, Scenario, SidewaysEffect, Tactic, TileId, TilePosition, apply, decide,
     legal_actions,
 };
@@ -151,6 +151,10 @@ pub fn board_input<'a>(
         face_down_defenders: &view.face_down_defenders,
         cities: &view.cities,
         ruins: &view.ruins,
+        portal_closed: matches!(
+            view.portal(),
+            Some(PortalState::Free | PortalState::Held(_))
+        ),
         actions: &[],
         site_anchor: None,
         recruit_places: &[],
@@ -202,6 +206,7 @@ pub fn map_input(
         face_down_defenders: &NO_DEFENDER,
         cities: &NO_CITY,
         ruins: &NO_RUIN,
+        portal_closed: false,
         actions: &[],
         site_anchor: None,
         recruit_places: &[],

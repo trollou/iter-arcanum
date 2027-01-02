@@ -260,6 +260,11 @@ pub struct PlayerView {
     pub opponents: Vec<OpponentView>,
     pub turn_order: Vec<PlayerId>,
     pub current_player: Option<PlayerId>,
+    /// Spec #439, public : le joueur a été éliminé à la fermeture du portail.
+    pub eliminated: bool,
+    /// Spec #439 : le héros sur la case du portail ; s'ils sont deux, celui que l'autre a rejoint. Ouvert
+    /// ou fermé : voir `portal()`.
+    pub portal_holder: Option<PlayerId>,
     /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
     /// et les vainqueurs.
     pub final_scores: Option<crate::Standings>,
@@ -406,6 +411,8 @@ pub struct OpponentView {
     pub city_hand_bonus: usize,
     pub draw_bonus: usize,
     pub bonds_unit: Option<crate::UnitCard>,
+    /// Spec #439 : éliminé à la fermeture du portail ; il n'est plus dans `turn_order`.
+    pub eliminated: bool,
     /// Spec #313 : son dernier tour terminé, cartes jouées et faits ; `None` avant son premier
     /// tour fini (issue #321).
     pub previous_turn: Option<crate::TurnRecord>,
@@ -476,7 +483,41 @@ pub struct ForcedWithdrawalPreview {
     pub wounds: usize,
 }
 
+/// Spec #439 : le portail d'un scénario où il se ferme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortalState {
+    /// La première manche : plusieurs figurines, et personne à y attaquer.
+    Open,
+    /// Fermé, personne dessus.
+    Free,
+    /// Fermé, tenu par ce joueur.
+    Held(PlayerId),
+}
+
+/// Le héros dont c'est le tour vient d'entrer : tant qu'un autre est là, il ne tient rien (C18).
+fn portal_holder(state: &GameState) -> Option<PlayerId> {
+    let on_portal = |&player: &PlayerId| state.figure(player) == Some(Hex::ORIGIN);
+    state
+        .turn_order()
+        .iter()
+        .copied()
+        .filter(on_portal)
+        .min_by_key(|&player| player == state.active)
+}
+
 impl PlayerView {
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : l'état du portail, s'il se ferme dans ce scénario.
+    pub fn portal(&self) -> Option<PortalState> {
+        self.scenario.filter(Scenario::portal_closes)?;
+        if self.round <= 1 {
+            return Some(PortalState::Open);
+        }
+        Some(
+            self.portal_holder
+                .map_or(PortalState::Free, PortalState::Held),
+        )
+    }
+
     /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
     /// est rangée dans `cities`, sa moitié gauche.
     pub fn city_of(&self, hex: Hex) -> Option<(Hex, &crate::CityState)> {
@@ -807,6 +848,8 @@ fn base_view(
         opponents: opponents(state, player),
         turn_order: state.turn_order().to_vec(),
         current_player: decision.map(|decision| decision.player),
+        eliminated: state.is_eliminated(player),
+        portal_holder: portal_holder(state),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         seats: state.seats().iter().map(crate::Seat::kind).collect(),
@@ -914,13 +957,13 @@ fn duel_units(state: &GameState, duel: &crate::Duel) -> Vec<DuelUnitView> {
         .collect()
 }
 
-/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour.
+/// Spec #191 (C23) : les autres joueurs, dans l'ordre du tour ; spec #439 : puis les éliminés.
 fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
     state
-        .turn_order()
-        .iter()
-        .filter(|&&other| other != player)
-        .map(|&other| OpponentView {
+        .seated_order()
+        .into_iter()
+        .filter(|&other| other != player)
+        .map(|other| OpponentView {
             player: other,
             hero: state.hero(other),
             figure: state.figure(other),
@@ -947,6 +990,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
             city_hand_bonus: state.city_hand_bonus(other),
             draw_bonus: state.player(other).map_or(0, |p| p.draw_bonus()),
             bonds_unit: state.bonds_unit(other),
+            eliminated: state.is_eliminated(other),
         })
         .collect()
 }
@@ -955,7 +999,7 @@ fn opponents(state: &GameState, player: PlayerId) -> Vec<OpponentView> {
 /// scénario en a un.
 fn final_scores(state: &GameState) -> Option<crate::Standings> {
     let scored = state.game_end().is_some()
-        && state.turn_order().len() > 1
+        && state.is_multiplayer()
         && state
             .scenario()
             .is_some_and(|scenario| scenario.scoring() != FinalScoring::None);

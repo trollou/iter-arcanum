@@ -39,6 +39,9 @@
         skill_overrides: {},
         wounded_unit_factor: 0.5,
         duel_reference_hand: 5.0,
+        homecoming: 60.0,
+        homecoming_reach: 40.0,
+        open_portal: -10.0,
     ),
     goals: (
         cities: 1.0,

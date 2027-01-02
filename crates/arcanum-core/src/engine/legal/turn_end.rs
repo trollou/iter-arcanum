@@ -48,6 +48,12 @@ pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> 
                 && p.play_area.is_empty()
                 // Issue #504 (spec 040, L3) : ni après l'interaction.
                 && p.interaction.is_none()
+                // Spec #439 (L1 ; MKUE p. 6, 6.b) : ni depuis la case d'un autre, où une unité ou une
+                // compétence l'a mené : il l'attaque ou finit son tour. Sans carte, il n'a que l'annonce.
+                && (must_announce_end_of_round(p)
+                    || !p
+                        .figure
+                        .is_some_and(|hex| other_player_on(state, player, hex)))
         })
 }
 

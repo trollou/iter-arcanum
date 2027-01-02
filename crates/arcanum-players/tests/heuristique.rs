@@ -5,9 +5,9 @@ use arcanum_core::{
     Action, AdvancedAction, AiLevel, AiSeat, BasicAction, BasicColor, CardId, CardPlay, DeedCard,
     Event, EventLog, FrontierReason, GameConfig, GameRngs, GameRunner, GameState, Hero, Hex,
     Interrupt, ManaColor, Offer, OwnedUnit, Player, PlayerId, PlayerView, Reputation, Scenario,
-    Seat, SimStep, Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic, TileId,
-    TilePosition, TimeOfDay, Unit, UnitCard, WoundPile, apply, decide, legal_actions, new_game,
-    pending_decision, view,
+    ScenarioId, Seat, SimStep, Simulator, Skill, SkillState, SkillView, StepOutcome, Tactic,
+    TileId, TilePosition, TimeOfDay, Unit, UnitCard, WoundPile, apply, decide, legal_actions,
+    new_game, pending_decision, view,
 };
 use arcanum_players::ai_player;
 use arcanum_players::grouping::group_actions;
@@ -3543,4 +3543,134 @@ fn simulated_player_does_not_ready_twins_forever() {
         assert!(readied <= 1, "{level:?} : {readied} redressements");
         assert_ne!(view(&state, SOLO).turn, turn, "{level:?} : le tour finit");
     }
+}
+
+// --- Un seul reviendra (spec #439) ---
+
+/// Un seul reviendra à deux, manche `round` : au tour de A, sur `figure`, B deux cases plus loin.
+fn homecoming(round: u32, figure: Hex) -> GameState {
+    let config = GameConfig {
+        heroes: vec![Hero::Arythea, Hero::Tovak],
+        ..GameConfig::solo(3, Scenario::one_to_return(), Hero::Arythea)
+    };
+    let mut state = new_game(&config, &mut config.rngs())
+        .iter()
+        .fold(GameState::default(), apply);
+    let started = [
+        Event::RoundEnded { round: round - 1 },
+        Event::RoundStarted {
+            round,
+            time_of_day: if round.is_multiple_of(2) {
+                TimeOfDay::Night
+            } else {
+                TimeOfDay::Day
+            },
+        },
+    ];
+    if round > 1 {
+        state = started.iter().fold(state, apply);
+    }
+    let (me, rival) = (PlayerId(0), PlayerId(1));
+    for (player, to) in [(me, figure), (rival, Hex::new(0, -2))] {
+        state = apply(
+            state,
+            &Event::HeroMoved {
+                player,
+                from: Hex::ORIGIN,
+                to,
+                cost: 0,
+            },
+        );
+    }
+    // Les tactiques offertes, la première pour A.
+    while let Some(tactics) = pending_decision(&state)
+        .map(|decision| legal_actions(&state, decision.player))
+        .filter(|legal| matches!(legal[0], Action::ChooseTactic { .. }))
+    {
+        let first = pending_decision(&state).expect("un choix").player == me;
+        let tactic = if first {
+            &tactics[0]
+        } else {
+            &tactics[tactics.len() - 1]
+        };
+        state = played_by_engine(&state, tactic).1;
+    }
+    assert_eq!(pending_decision(&state).expect("un tour").player, me);
+    state
+}
+
+/// La case de A quand son tour finit, joué par Normal.
+fn figure_after_the_turn(mut state: GameState) -> Option<Hex> {
+    let me = PlayerId(0);
+    for _ in 0..40 {
+        if pending_decision(&state).map(|decision| decision.player) != Some(me) {
+            break;
+        }
+        let action = planned(&state, &normal(), 1);
+        state = played_by_engine(&state, &action).1;
+    }
+    state.figure(me)
+}
+
+// C23 (spec #439) — MKUE p. 22, *Special Rules* et *The Winner*.
+#[test]
+fn normal_leaves_then_returns_to_the_portal() {
+    let portal = Hex::ORIGIN;
+    assert_ne!(figure_after_the_turn(homecoming(1, portal)), Some(portal));
+    for figure in [Hex::new(1, 0), Hex::new(1, -1), portal] {
+        assert_eq!(
+            figure_after_the_turn(homecoming(4, figure)),
+            Some(portal),
+            "depuis {figure:?}"
+        );
+    }
+}
+
+// C24 (spec #439) : hors d'Un seul reviendra, le retour au portail ne compte pour rien.
+#[test]
+fn homecoming_is_only_for_one_to_return() {
+    let none = normal()
+        .with_weights(
+            &[
+                ("note.homecoming".into(), 0.0),
+                ("note.open_portal".into(), 0.0),
+            ]
+            .into_iter()
+            .collect(),
+        )
+        .expect("poids valides");
+    let others = ScenarioId::ALL
+        .into_iter()
+        .filter(|&id| id != ScenarioId::OneToReturn);
+    for scenario in others.map(Scenario::of) {
+        let players = if scenario.players().allows_several() {
+            2
+        } else {
+            1
+        };
+        for round in 1..=u32::from(scenario.rounds()) {
+            let mut seen = real_view(scenario, players);
+            seen.round = round;
+            assert_eq!(note(&seen, &normal()), note(&seen, &none));
+        }
+    }
+    // Un seul reviendra : pas sur le portail ouvert le premier Jour, vers lui la dernière Nuit.
+    let worth = |round: u32, hex: Hex, rival: Option<Hex>| {
+        let mut seen = real_view(Scenario::one_to_return(), 2);
+        seen.round = round;
+        seen.figure = Some(hex);
+        seen.opponents[0].figure = rival;
+        note(&seen, &normal()) - note(&seen, &none)
+    };
+    let (portal, near, far) = (Hex::ORIGIN, Hex::new(1, 0), Hex::new(0, -2));
+    assert!(worth(1, portal, None) < 0.0);
+    assert_eq!(worth(1, near, None), 0.0);
+    // Chez un autre, le combat ou la retraite l'y ramèneraient (A3).
+    assert_eq!(worth(1, near, Some(near)), worth(1, portal, None));
+    assert_eq!(worth(2, portal, None), 0.0);
+    assert_eq!(worth(3, near, None), 0.0);
+    assert!(worth(4, near, None) > worth(4, far, None) && worth(4, far, None) > 0.0);
+    assert!(worth(4, portal, None) > worth(4, near, None) + 20.0);
+    // Occupé par un autre, il reste à prendre.
+    assert!(worth(4, portal, Some(portal)) < worth(4, portal, None) - 20.0);
 }

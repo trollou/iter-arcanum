@@ -140,6 +140,11 @@ pub fn game_config(config: &ArenaConfig, game: u64) -> GameConfig {
     } else {
         scenario
     };
+    let scenario = if config.epic {
+        scenario.with_epic_version()
+    } else {
+        scenario
+    };
     // Une Mégapole que le scénario refuse est ignorée ; la ligne de commande ne la laisse pas passer.
     let scenario = config
         .megapolis
@@ -333,6 +338,7 @@ fn write_result(path: &std::path::Path, config: &ArenaConfig, report: &GameRepor
         line.insert("scenario".into(), scenario_name(config.scenario).into());
         line.insert("players".into(), config.player_names().into());
         line.insert("interactions".into(), config.interactions.into());
+        line.insert("epic".into(), config.epic.into());
         line.insert("megapolis".into(), serde_json::json!(config.megapolis));
         // Issue #457 : chaque attente, pour la moyenne et le centile du bilan.
         if let Some(seats) = line.get_mut("seats").and_then(|seats| seats.as_array_mut()) {
@@ -535,9 +541,9 @@ fn victory_and_score(
         FinalScoring::None => (None, None),
         FinalScoring::AchievementsWithoutTitles => (None, score),
         FinalScoring::SoloConquest => (Some(solo.conquest.is_some_and(|c| c.all_conquered)), score),
-        FinalScoring::AchievementsWithTitles | FinalScoring::CompetitiveConquest => {
-            (Some(standings.winners.contains(&player)), score)
-        }
+        FinalScoring::AchievementsWithTitles
+        | FinalScoring::CompetitiveConquest
+        | FinalScoring::OnPortal => (Some(standings.winners.contains(&player)), score),
         FinalScoring::Cooperative => (
             Some(standings.team.as_ref().is_some_and(|team| team.success)),
             score,

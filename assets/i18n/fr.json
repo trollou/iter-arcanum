@@ -35,7 +35,8 @@
   },
   "game": {
     "finished": "Partie terminée",
-    "last_round": "Partie terminée : la dernière manche est jouée."
+    "last_round": "Partie terminée : la dernière manche est jouée.",
+    "everyone_eliminated": "Partie terminée : tous les héros ont été éliminés."
   },
   "error": {
     "game_stopped": "La partie s'est arrêtée sur une erreur."
@@ -197,6 +198,9 @@
     },
     "portal": {
       "name": "Portail"
+    },
+    "portal_closed": {
+      "name": "Portail fermé"
     },
     "mine": {
       "red": "Mine rouge",
@@ -385,6 +389,15 @@
     },
     "last_turn": "Dernier tour de la partie",
     "last_turn_next": "Cité révélée : après ce tour, encore un dernier tour.",
+    "portal_open": "Portail ouvert",
+    "portal_free": "Portail : libre",
+    "portal_held": "Portail : {player}",
+    "portal_open_help": "Il se ferme à la fin du premier jour : qui s'y trouve est éliminé.",
+    "portal_closed_help": "Le héros sur le portail à la fin de la dernière nuit gagne.",
+    "portal_warning": "Le portail se ferme à la fin du Jour : quittez-le, ou vous êtes éliminé.",
+    "portal_goal": "Dernière Nuit : soyez sur le portail à la fin pour gagner.",
+    "portal_keep": "Vous tenez le portail : gardez-le jusqu'à la fin de la Nuit.",
+    "portal_out": "Portail fermé. Hors jeu : {players}.",
     "solo_conquest": {
       "name": "Conquête en solitaire",
       "tagline": "Le scénario solo de référence",
@@ -433,6 +446,18 @@
       "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
+    "one_to_return": {
+      "name": "Un seul reviendra",
+      "tagline": "Un portail, une place",
+      "flavor": "Le portail se referme derrière vous. À la dernière aube, il ne laissera passer qu'un héros : soyez celui qui se tient dessus.",
+      "length": "4 manches (2 jours et 2 nuits) ; 6 en version épique",
+      "players": "2 à 4",
+      "kind": "Compétitif",
+      "objective": "Être sur le portail à la fin de la dernière nuit.",
+      "special_rules": "Plateau en coin ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.\nLe portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.\nEnsuite, il ne tient qu'une figurine, et on peut s'y battre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer.",
+      "game_end": "La partie s'arrête à la fin de la dernière manche.\nUne fois la fin de la manche annoncée, on ne peut plus attaquer un joueur : qui tient le portail le garde.",
+      "scoring": "Pas de décompte : le héros sur le portail gagne.\nPersonne dessus : pas de vainqueur."
+    },
     "full_cooperation": {
       "name": "Coopération totale",
       "tagline": "Toutes les cités, ensemble",
@@ -456,6 +481,7 @@
     "reason": {
       "city_revealed": "Une cité a été révélée et le dernier tour est joué.",
       "last_round": "La dernière manche est jouée.",
+      "everyone_eliminated": "Tous les héros ont été éliminés.",
       "all_cities_conquered": "Toutes les cités sont conquises et le dernier tour est joué."
     },
     "fame": "Gloire : {fame}",
@@ -482,6 +508,10 @@
     "no_titles_solo": "Solo : pas de bonus de titre.",
     "winner": "Victoire de {player}",
     "shared_victory": "Victoire partagée : {players}",
+    "no_portal_winner": "Personne sur le portail : pas de vainqueur.",
+    "on_portal": "{player} : sur le portail",
+    "off_portal": "{player} : loin du portail",
+    "eliminated": "{player} : éliminé à la fin du premier Jour",
     "title_bonus": "{points} (titre {bonus})",
     "city_points": "Cités (Seigneur de {leader}, contributeur de {contributor}) : {points}",
     "city_conqueror": "Le Conquérant de cités",
@@ -1188,6 +1218,7 @@
     "announced": "{name} a annoncé la fin de la manche : c'est votre dernier tour.",
     "flipped": "Défense complète : passe son prochain tour",
     "flipped_assault": "Assaut coopératif : passe son prochain tour",
+    "eliminated": "Éliminé",
     "ai": "Ordinateur, niveau {level}",
     "previous_turn": "Tour précédent",
     "previous_turn_title": "Tour précédent de {name}"
@@ -1376,6 +1407,7 @@
     "city_level": "Niveau des cités {change} : {levels}",
     "random_cities": "Cités au hasard",
     "megapolis": "Mégapole de niveau {level}",
+    "epic": "Version épique",
     "no_winner": "—",
     "title_bonus": "titre {bonus}",
     "hero_level": "{hero} · niveau {level}",
@@ -1597,6 +1629,8 @@
       "cooperative_assault_help": "Les joueurs voisins d'une cité peuvent l'attaquer ensemble : chacun combat sa part des défenseurs, garde ses Boucliers et sa Gloire. Les invités qui acceptent jouent leur prochain tour d'avance.",
       "interactions": "Compétences et sorts contre les autres joueurs",
       "interactions_help": "Chaque héros a une compétence de plus, dirigée contre les autres, et quatre sorts peuvent leur nuire. Décochez pour une partie plus amicale.",
+      "epic": "Version épique",
+      "epic_help": "Trois jours et trois nuits, une tuile de plus de chaque sorte, et des cités de niveau 4.",
       "city_level": "Niveau des cités",
       "city_level_result": "Niveaux : {levels}",
       "city_level_help": "S'ajoute au niveau de toutes les cités du scénario, entre 1 et 11 : plus le niveau est haut, plus les défenseurs sont redoutables. Le score n'en tient pas compte.",
@@ -1609,6 +1643,7 @@
     "recap_dummy_hero": "joueur fantôme : {hero}",
     "recap_city_level": "niveau des cités {change}",
     "recap_random_cities": "cités au hasard",
+    "recap_epic": "version épique",
     "tutorial": "Tutoriel",
     "tutorial_help": "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours.",
     "tutorial_hero": "Le tutoriel se joue avec Tovak.",

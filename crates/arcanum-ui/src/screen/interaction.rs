@@ -30,6 +30,19 @@ pub(crate) fn scenario_levels_text(scenario: &Scenario, catalog: &Catalog) -> St
     parts.chain(megapolis).collect::<Vec<_>>().join(", ")
 }
 
+/// Spec #438 (C19) : un niveau par cité, dans l'ordre où elles se révèlent, puis le tirage de leur couleur.
+pub(crate) fn scenario_cities_text(scenario: &Scenario, catalog: &Catalog) -> String {
+    let levels = catalog.format(
+        "scenario.city_levels",
+        &[("levels", &scenario_levels_text(scenario, catalog))],
+    );
+    if scenario.random_cities() {
+        format!("{levels}\n{}", catalog.text("scenario.random_cities"))
+    } else {
+        levels
+    }
+}
+
 /// « Mégapole 9 » (spec #502).
 pub(crate) fn megapolis_level_text(level: u8, catalog: &Catalog) -> String {
     catalog.format("scenario.megapolis_level", &[("level", &level.to_string())])
