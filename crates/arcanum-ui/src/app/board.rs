@@ -11,9 +11,10 @@ use super::{CHOICE_STROKE, IterArcanumApp, PROVOKE_STROKE, TILE_STROKE, full_uv}
 use crate::{
     BOARD_BACKGROUND, BOARD_TILT, BlendMesh, BoardAction, BoardActionKind, BoardDeparture,
     BoardFraming, BoardInput, BoardMovement, BoardScreen, CameraBounds, Command, DEPARTURE_SECONDS,
-    ExploreGhost, GameScreen, HeroWalk, HexDrawing, ImagePaint, MoveMark, Overlay, OverlayKind,
-    RuinPip, RuinTokenMark, SeamKind, TerrainSeam, WALK_STEP_SECONDS, animation_repaint,
-    animation_time, board_action_image, board_animated, board_screen, enemy_color, night_veil,
+    ExploreGhost, GameScreen, HeroWalk, HexDrawing, HexScene, ImageId, ImagePaint, MoveMark,
+    Overlay, OverlayKind, RuinPip, RuinTokenMark, SeamKind, TerrainSeam, WALK_STEP_SECONDS,
+    animation_repaint, animation_time, board_action_image, board_animated, board_screen,
+    enemy_color, night_veil, scene_images, scenes_animated, svg_size,
 };
 use arcanum_core::{EXPLORE_COST, MapShape};
 
@@ -51,6 +52,9 @@ const ACTION_FILL: Color32 = Color32::from_rgb(0x2A, 0x2C, 0x33);
 const ACTION_FIGHT_FILL: Color32 = Color32::from_rgb(0x9E, 0x1B, 0x1B);
 /// Voile d'un fantôme explorable, plus léger que celui d'une case jouable (spec 015).
 const GHOST_FILL: Color32 = Color32::from_rgba_premultiplied(0x29, 0x28, 0x20, 0x29);
+
+/// Les textures des scènes déjà demandées pour l'image en cours ; `None`, image absente.
+type SceneTextures = std::collections::HashMap<(ImageId, u32), Option<egui::TextureId>>;
 
 impl IterArcanumApp {
     /// Infobulle de survol à côté du curseur (spec 037) : sans délai, même quand la souris bouge,
@@ -330,7 +334,7 @@ impl IterArcanumApp {
         }
         // L7 : au plus 30 images par seconde, et seulement avec le focus ; rien sans animations
         // (spec #5, C14).
-        let animated = board_animated(&input);
+        let animated = board_animated(&input) || scenes_animated(&input);
         self.blends.update(map, shape, &screen.seams);
         self.paint(ui, area, &screen, night_veil(view.time_of_day));
         // Un clic simple, jamais un glissement, sur une case mise en évidence (spec 014) ou sur
@@ -468,6 +472,9 @@ impl IterArcanumApp {
         for mark in &screen.ruin_tokens {
             paint_ruin_token(&painter, mark);
         }
+        let mut textures = SceneTextures::new();
+        let scenes_ready =
+            screen.overlays.iter().any(|one| one.scene.is_some()) && self.preload_scenes(ui);
         // Éléments debout, déjà rangés de l'arrière vers l'avant (spec 075, C13).
         let tint = veil.map_or(Color32::WHITE, veil_tint);
         for overlay in &screen.overlays {
@@ -491,6 +498,16 @@ impl IterArcanumApp {
             if let Some(motion) = overlay.motion
                 && self.paint_hero(ui, &painter, standing, motion, tint, pixels_per_point)
             {
+                continue;
+            }
+            if let Some(scene) = overlay.scene.as_ref().filter(|_| scenes_ready) {
+                let tint = tint * overlay.tint;
+                if self.paint_scene(ui, &painter, standing, scene, tint, &mut textures) {
+                    continue;
+                }
+            }
+            // L5 : sans ses pièces, une créature n'est pas dessinée.
+            if overlay.kind == OverlayKind::Critter {
                 continue;
             }
             match self.paint_of(
@@ -588,6 +605,74 @@ impl IterArcanumApp {
                 painter.image(texture, seam.rect, full_uv(), Color32::WHITE);
             }
         }
+    }
+
+    /// Spec #531 : une scène, son fond puis ses pièces ; `false` s'il manque une image (L5), et l'image
+    /// entière reste.
+    fn paint_scene(
+        &mut self,
+        ui: &egui::Ui,
+        painter: &egui::Painter,
+        standing: Rect,
+        scene: &HexScene,
+        tint: Color32,
+        textures: &mut SceneTextures,
+    ) -> bool {
+        let pixels_per_point = ui.ctx().pixels_per_point();
+        // Une même pièce sert à plusieurs cases : une seule demande par image et par taille.
+        let mut texture = |image: ImageId, height: f32| {
+            *textures
+                .entry((image, svg_size(height * pixels_per_point)))
+                .or_insert_with(|| {
+                    let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(height));
+                    match self.paint_of(ui, image, tint, rect, pixels_per_point) {
+                        ImagePaint::Texture(texture) => Some(texture),
+                        _ => None,
+                    }
+                })
+        };
+        let mut meshes = Vec::with_capacity(scene.parts.len() + 1);
+        if let Some(base) = scene.base {
+            let Some(base) = texture(base, standing.height()) else {
+                return false;
+            };
+            let mut mesh = egui::Mesh::with_texture(base);
+            mesh.add_rect_with_uv(standing, full_uv(), tint);
+            meshes.push(mesh);
+        }
+        let scale = standing.height() / scene.canvas.height();
+        for part in &scene.parts {
+            let [.., height] = part.sprite.frame;
+            let Some(image) = texture(part.sprite.image, height * scale) else {
+                return false;
+            };
+            let color = (tint * part.tint).gamma_multiply(part.opacity);
+            let mut mesh = egui::Mesh::with_texture(image);
+            mesh.vertices
+                .extend(part.points.iter().map(|point| egui::epaint::Vertex {
+                    pos: scene.to_screen(standing, point.at),
+                    uv: point.uv,
+                    color,
+                }));
+            mesh.indices.extend(part.triangles().into_iter().flatten());
+            meshes.push(mesh);
+        }
+        painter.extend(meshes.into_iter().map(Shape::from));
+        true
+    }
+
+    /// Spec #531, C18 : lit une fois pour toutes les fichiers des scènes ; ensuite, une pièce qui
+    /// apparaît est convertie dans l'image même, sans attente. `false` tant qu'il en manque.
+    fn preload_scenes(&mut self, ui: &egui::Ui) -> bool {
+        if !self.scenes_ready {
+            let smallest = Rect::from_min_size(Pos2::ZERO, Vec2::splat(1.0));
+            let pending = scene_images().into_iter().filter(|image| {
+                let paint = self.paint_of(ui, *image, Color32::WHITE, smallest, 1.0);
+                matches!(paint, ImagePaint::Pending(_))
+            });
+            self.scenes_ready = pending.count() == 0;
+        }
+        self.scenes_ready
     }
 
     /// Spec #523 : la figurine articulée, une pièce après l'autre ; `false` tant qu'une pièce n'est

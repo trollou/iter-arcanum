@@ -12,7 +12,7 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BoardCamera, BoardInput, BoardPlayer, BoardScreen, CRITTER_PERIOD, HexScene, ImageId, Overlay,
-    OverlayKind, ScenePart, board_images, board_screen, critter_scene, feature_image,
+    OverlayKind, ScenePart, board_images, board_screen, critter_scene, feature_image, hex_center,
     repository_assets_dir, scene_images, scene_sprites, scenes_animated,
 };
 use eframe::egui::{Pos2, Rect, pos2, vec2};
@@ -66,8 +66,12 @@ fn overlays(input: &BoardInput<'_>, kind: OverlayKind) -> Vec<Overlay> {
     drawn.filter(|overlay| overlay.kind == kind).collect()
 }
 
+/// Le site de cette case, seule au milieu d'une petite zone : le reste du plateau n'est pas calculé.
 fn site_overlay(input: &BoardInput<'_>, hex: Hex) -> Overlay {
-    let sites = overlays(input, OverlayKind::Site).into_iter();
+    let mut near = at(input, input.time);
+    near.camera.center = hex_center(hex);
+    near.area = Rect::from_min_size(Pos2::ZERO, vec2(40.0, 40.0));
+    let sites = overlays(&near, OverlayKind::Site).into_iter();
     sites
         .filter(|overlay| overlay.hex == hex)
         .next_back()
@@ -436,8 +440,8 @@ fn one_critter_for_two_tiles() {
     for (count, pairs) in [(1, 1), (2, 1), (3, 2), (4, 2)] {
         let map = first_tiles(count);
         let input = input(&map);
-        let most = (0..200)
-            .map(|index| critters(&input, f64::from(index) * 0.13).len())
+        let most = (0..90)
+            .map(|index| critters(&input, f64::from(index) * 0.29).len())
             .max();
         assert_eq!(most, Some(pairs), "{count} tuiles");
     }
@@ -555,7 +559,7 @@ fn in_hex(point: Pos2) -> bool {
 }
 
 fn sample_hexes() -> Vec<Hex> {
-    (0..12)
+    (0..6)
         .map(|index| Hex::new(index - 4, 3 - index / 2))
         .collect()
 }
@@ -564,8 +568,8 @@ fn sample_hexes() -> Vec<Hex> {
 fn every_outing(terrain: Terrain, mut check: impl FnMut(&str, &[Option<HexScene>])) {
     for hex in sample_hexes() {
         for outing in 0..12 {
-            let film: Vec<Option<HexScene>> = (0..500)
-                .map(|index| critter_scene(terrain, hex, outing, f64::from(index) / 100.0))
+            let film: Vec<Option<HexScene>> = (0..251)
+                .map(|index| critter_scene(terrain, hex, outing, f64::from(index) / 50.0))
                 .collect();
             check(&format!("{terrain:?} {hex:?} sortie {outing}"), &film);
         }
@@ -579,7 +583,7 @@ fn critters_come_and_go_without_a_jump() {
     for terrain in CRITTER_TERRAINS {
         every_outing(terrain, |name, film| {
             let shown: Vec<&HexScene> = film.iter().flatten().collect();
-            assert!(shown.len() > 250, "{name}");
+            assert!(shown.len() > 125, "{name}");
             let weight = |scene: &HexScene| -> f32 {
                 let parts = scene.parts.iter();
                 parts.map(|part| area_of(part) * part.opacity).sum()

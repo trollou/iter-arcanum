@@ -4,6 +4,7 @@
 mod animation;
 mod camera;
 mod critters;
+mod fog;
 mod geometry;
 mod hero_arrivals;
 mod hero_pose;
@@ -13,6 +14,7 @@ mod scene;
 mod screen;
 mod seams;
 mod site_call;
+mod site_scenes;
 
 pub(crate) use animation::WALK_STEP;
 pub use animation::{

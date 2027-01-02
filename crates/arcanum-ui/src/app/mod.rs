@@ -113,6 +113,8 @@ pub struct IterArcanumApp {
     preloaded_heroes: std::collections::BTreeSet<arcanum_core::Hero>,
     /// Spec #531 : les fondus entre terrains, calculés une fois par carte.
     blends: crate::TerrainBlends,
+    /// Spec #531 (C18) : les images des scènes sont lues ; d'ici là, les images entières.
+    scenes_ready: bool,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
     departure_start: Option<(u64, f64)>,
     /// Spec #101 : les boutons de site vus à l'image d'avant et le début de leur appel.
@@ -180,6 +182,7 @@ impl IterArcanumApp {
             clocked_game: Default::default(),
             preloaded_heroes: Default::default(),
             blends: Default::default(),
+            scenes_ready: false,
             departure_start: None,
             site_call: crate::SiteCall::default(),
             dummy_flip_start: None,

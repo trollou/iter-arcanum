@@ -312,9 +312,11 @@ const svg = (corps) => {
     .filter((d) => corps.includes(`url(#${d.match(/id="(\w+)"/)[1]})`));
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">\n<defs>\n${utiles.join('\n')}\n</defs>\n${corps.replace(/></g, '>\n<')}\n</svg>\n`;
 };
+// pieces.js y reprend les mêmes dessins, sans leurs pièces.
+module.exports = { dessins, PIECES, svg };
 const seuls = process.argv.slice(2);
-for (const [nom, dessin] of Object.entries(dessins)) {
+for (const [nom, dessin] of Object.entries(require.main === module ? dessins : {})) {
   if (seuls.length && !seuls.includes(nom)) continue;
   fs.writeFileSync(path.join(images, 'site', `${nom}.svg`), svg(dessin(PIECES[nom])));
 }
-console.log('ok', Object.keys(dessins).length);
+if (require.main === module) console.log('ok', Object.keys(dessins).length);

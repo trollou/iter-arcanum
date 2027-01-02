@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" width="200" height="200">
+<defs>
+<linearGradient id="mur" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fdf8ea"/><stop offset="0.5" stop-color="#e6dabd"/><stop offset="1" stop-color="#c9ba97"/></linearGradient>
+<linearGradient id="flanc" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#b9ab88"/><stop offset="1" stop-color="#857757"/></linearGradient>
+<linearGradient id="toit" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#e08a4c"/><stop offset="1" stop-color="#b5552c"/></linearGradient>
+<linearGradient id="toits" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9a4526"/><stop offset="1" stop-color="#642614"/></linearGradient>
+<linearGradient id="pierre" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#dcd5c6"/><stop offset="0.5" stop-color="#a59b89"/><stop offset="1" stop-color="#6f6656"/></linearGradient>
+<linearGradient id="cypres" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fa556"/><stop offset="1" stop-color="#2c5a2c"/></linearGradient>
+<radialGradient id="sh"><stop offset="0" stop-color="#000" stop-opacity=".5"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
+<radialGradient id="rose" cx=".5" cy=".5"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".45" stop-color="#e08a4c"/><stop offset="1" stop-color="#3f7fb8"/></radialGradient>
+</defs>
+<ellipse id="ombre" cx="100" cy="185" rx="92" ry="9" fill="url(#sh)"/>
+<g stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M12,182 C14,162 44,154 100,154 C158,154 186,162 188,182 C186,193 14,193 12,182Z" fill="#cdbf9c"/>
+<path d="M84,192 C86,184 92,180 92,174 L112,174 C112,180 118,184 122,192Z" fill="#e6dcc4" stroke-width="1.4"/>
+<path d="M178,166 v-6" stroke="#553419" stroke-width="3.4"/>
+<path d="M178,116 C187,138.5 186,160 178,162 C170,160 169,138.5 178,116Z" fill="url(#cypres)"/>
+<path d="M118,170 L170,154 L170,112 L118,126Z" fill="url(#flanc)"/>
+<path d="M90,84 L122,128 L176,110 L146,70Z" fill="url(#toits)"/>
+<path d="M100.56,98.52 L156.56,84.52 M111.12,113.04 L167.12,99.04" stroke-width="1.1" stroke-opacity=".5" fill="none"/>
+<path d="M131,153 v-12.6 q0,-4 4,-8 q4,4 4,8 v12.6Z" fill="#7fc0e8" stroke-width="1.6"/>
+<path d="M135,153 v-19" stroke-width=".9"/>
+<path d="M151,146.5 v-12.6 q0,-4 4,-8 q4,4 4,8 v12.6Z" fill="#7fc0e8" stroke-width="1.6"/>
+<path d="M155,146.5 v-19" stroke-width=".9"/>
+<path d="M123,169 L127,168 L127,136 L123,134Z M143,163 L147,161.700 L147,129.500 L143,127.500Z M163,156.800 L167,155.500 L167,123 L163,121Z" fill="url(#mur)" stroke-width="1.5"/>
+<path d="M60,174 L118,174 L118,124 L89,88 L60,124Z" fill="url(#mur)"/>
+<path d="M54,126 L89,80 L124,126 L118,130 L89,92 L60,130Z" fill="url(#toit)"/>
+<circle cx="89" cy="119" r="10.500" fill="url(#pierre)"/>
+<circle cx="89" cy="119" r="7.800" fill="url(#rose)" stroke-width="1.5"/>
+<path d="M89,111.200 V126.800 M81.200,119 H96.800 M83.500,113.500 L94.500,124.500 M94.500,113.500 L83.500,124.500" stroke-width="1"/>
+<path d="M75,174 V154 C75,140 103,140 103,154 V174Z" fill="url(#pierre)"/>
+<path d="M79,174 V155 C79,144 99,144 99,155 V174Z" fill="#6a3f20"/>
+<path d="M89,174 V147 M79,160 H99" stroke-width="1.3"/>
+<path d="M71,178 L75,174 H103 L107,178Z" fill="#e6e0d4" stroke-width="1.6"/>
+<path d="M62,140 h6 M110,136 h6 M64,158 h7 M108,162 h7" stroke-width="1.3" stroke-opacity=".4"/>
+<path d="M56,178 L66,172 L66,70 L56,76Z" fill="url(#flanc)"/>
+<rect x="26" y="76" width="30" height="102" fill="url(#mur)"/>
+<path d="M22,178 L26,170 H56 L60,178Z" fill="url(#pierre)"/>
+<path d="M23,78 H57 L68,71 L68,65 L57,71 H23Z" fill="url(#pierre)"/>
+<path d="M23,110 H56 L66,104" stroke-width="3.6" fill="none"/>
+<path d="M18,72 L41,22 L62,72Z" fill="url(#toit)"/>
+<path d="M41,22 L62,72 L72,65Z" fill="url(#toits)"/>
+<path d="M29,60 h23 M34,48 h14" stroke-width="1.1" stroke-opacity=".5"/>
+<path d="M41,23 V14" stroke-width="2.6"/>
+<circle cx="41" cy="12" r="4.200" fill="#f0cf6a" stroke-width="1.8"/>
+<path d="M31,106 V90 C31,79 51,79 51,90 V106Z" fill="#2b1a0c"/>
+</g>
+<g stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
+<path d="M30,106 H52" stroke="#d6cbb0" stroke-width="3"/>
+<path d="M37.5,138 v-11.399999999999999 q0,-3.5 3.5,-7 q3.5,3.5 3.5,7 v11.399999999999999Z" fill="#7fc0e8" stroke-width="1.6"/>
+<path d="M41,138 v-17" stroke-width=".9"/>
+<path d="M29,122 h6 M46,152 h7 M29,160 h6" stroke-width="1.3" stroke-opacity=".4"/>
+<path d="M16,182 v-6" stroke="#553419" stroke-width="3.4"/>
+<path d="M16,142 C25,160 24,176 16,178 C8,176 7,160 16,142Z" fill="url(#cypres)"/>
+<path d="M128,186 V174 H184 V182 L180,188 H128Z" fill="url(#pierre)"/>
+<path d="M125,174 H187 V170 H125Z" fill="#e6e0d4"/>
+<path d="M142,174 v13 M156,174 v6 M170,174 v13" stroke-width="1.2" stroke-opacity=".5"/>
+<circle cx="137" cy="166" r="6" fill="#5f9a44"/>
+<circle cx="151" cy="166" r="6" fill="#74b050"/>
+</g>
+<circle cx="135" cy="164" r="1.700" fill="#ff9ab8"/>
+<circle cx="139" cy="167" r="1.700" fill="#fff"/>
+<circle cx="149" cy="167" r="1.700" fill="#ff9ab8"/>
+<circle cx="153" cy="164" r="1.700" fill="#fff"/>
+</svg>

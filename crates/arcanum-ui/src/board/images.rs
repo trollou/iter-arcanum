@@ -4,6 +4,7 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::hero_pose::hero_piece_images;
+use super::scene::scene_images;
 use super::seams::shore_images;
 use crate::BoardActionKind;
 use arcanum_core::{
@@ -209,7 +210,8 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (215), sans doublon : terrains, rives, sites, moitiés de Mégapole, portraits
+/// Toutes les images du plateau de jeu (294), sans doublon : terrains, rives, sites et leurs
+/// scènes (spec #531), moitiés de Mégapole, portraits
 /// et drapeaux des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
@@ -237,6 +239,7 @@ pub fn board_images() -> Vec<ImageId> {
         .map(terrain_image)
         .into_iter()
         .chain(shore_images())
+        .chain(scene_images())
         .chain(sites.map(feature_image))
         .chain(
             [MegapolisSide::Left, MegapolisSide::Right]
