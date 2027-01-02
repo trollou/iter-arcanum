@@ -118,9 +118,11 @@ Le moment de la journée existe déjà (spec 014) ; il change maintenant. Le num
 qu'une carte est jouée, même sortie de la zone de jeu (bannière assignée, artefact détruit), une Blessure soignée, une unité activée, une
 bannière, une compétence ou l'avantage d'une compétence du centre utilisé, Au bon moment ou Appel du mana utilisé, et après un
 déplacement, une exploration, un combat ou une interaction. Ce qui se fait avant le tour ne le commence pas : piller un village,
-Motivation, Méditation nocturne, Provisions, Longue Nuit (Compendium, *Turn Start* S1). L'unité ou la bannière qu'un défenseur partiel
-utilise au tour d'un autre ne commence pas non plus le sien (spec #194 ; MKUE p. 12, 3.b ;
-`partial_defender_may_announce_on_his_next_turn`). Une spec qui ajoute une action sans carte complète ce critère (`turn_begun`).
+Motivation, Méditation nocturne, Provisions, Longue Nuit (Compendium, *Turn Start* S1). Ce qu'un défenseur partiel utilise au tour d'un
+autre ne commence pas non plus le sien (spec #194 ; MKUE p. 12, 3.b) : unité ou bannière
+(`partial_defender_may_announce_on_his_next_turn`), carte encore dans sa zone de jeu
+(issue #536, `cards_played_in_partial_defense_still_allow_the_announcement`). Une spec qui ajoute une action sans carte complète
+ce critère (`turn_begun`).
 
 **Sans carte** (issue #533 ; MKUE p. 6, 3.b et 4). Main et deck vides au début du tour, `AnnounceEndOfRound` est la seule action légale,
 à deux exceptions près : Longue Nuit, utilisable à tout moment, qui remplit le deck et rend le tour jouable ; le cristal de Source gelée
