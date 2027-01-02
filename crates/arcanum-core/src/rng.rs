@@ -38,7 +38,7 @@ pub enum RngUsage {
     CooperativeAssault,
     /// Spec #206 : le cristal perdu par Fuite de mana.
     LostCrystal,
-    /// Spec #438 : la carte de cité tirée à la révélation, avec les cités au hasard.
+    /// Spec #438 : la carte de cité tirée à la révélation, avec les cités aléatoires.
     CityCard,
 }
 

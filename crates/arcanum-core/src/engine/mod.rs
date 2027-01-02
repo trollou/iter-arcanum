@@ -674,7 +674,7 @@ struct NextCity {
 }
 
 /// La cité que cette tuile révèle, `None` sans cité ou si les cités sont fermées. Sa carte est celle
-/// de la couleur imprimée ; avec les cités au hasard, elle est tirée parmi celles qui ne sont pas en
+/// de la couleur imprimée ; avec les cités aléatoires, elle est tirée parmi celles qui ne sont pas en
 /// jeu (MKUE p. 16, *Random Cities* ; spec #438). Spec #502 : la moitié droite d'une Mégapole est
 /// toujours tirée ainsi, pour la case à l'est (MKUE p. 18, *Megapolis*).
 fn next_city(

@@ -105,7 +105,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Line (on the Fame track) ; extra Fame for crossing it (Blitz) | Ligne de la piste de gloire ; Gloire de ligne | `Event::LineFameGained` (spec #193) |
 | Full Cooperation | Coopération totale | `ScenarioId::FullCooperation` (spec #198) |
 | Blitz Cooperation | Coopération éclair | `ScenarioId::BlitzCooperation` (spec #198) |
-| One to Return | Un seul reviendra (nom provisoire : nom français officiel à retrouver, spec #439, D3) | `ScenarioId::OneToReturn` (spec #439) |
+| One to Return | Un seul reviendra | `ScenarioId::OneToReturn` (spec #439) |
 | Epic version | Version épique | option d'Un seul reviendra (spec #439) |
 | Eliminated (from the game) | Éliminé | `Event::HeroEliminated` (spec #439) |
 | Team (all one team) ; ally, allied | Équipe ; allié | `Scenario::team` (spec #198) |
@@ -270,11 +270,11 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Arythea / Goldyx / Norowas / Tovak | (noms propres, inchangés) | `Hero::Arythea` / `Goldyx` / `Norowas` / `Tovak` |
 | Setup | Mise en place | `setup` |
 | Map shape | Forme du plateau de jeu | `MapShape` |
-| Wedge (map) | En coin | `MapShape::Wedge` |
-| (Fully) Open map, limited to n columns | Ouverte (n colonnes) | `MapShape::Open(Columns)` |
+| Wedge (map) | Plateau en pyramide | `MapShape::Wedge` |
+| (Fully) Open map, limited to n columns | Plateau ouvert (5 colonnes, sans le préciser) ; Plateau ouvert limité à 4 ou 3 colonnes | `MapShape::Open(Columns)` |
 | Column (of tiles) | Colonne | `Columns::Three` / `Four` / `Five` |
 | Coastline | Côte | — (limite définie par la forme ; ne pas confondre avec le Littoral, `Terrain::Sea`) |
-| Wedge map (standard) | En coin standard : en coin, sans tuile royaume sur la côte (MKUE p. 14) | `MapShape::StandardWedge` (spec 064) |
+| Wedge map (standard) | En pyramide standard : plateau en pyramide, sans tuile royaume sur la côte (MKUE p. 14) | `MapShape::StandardWedge` (spec 064) |
 | Competitive Spell | Sort compétitif : l'un des quatre sorts qui visent les autres joueurs (17/20 à 20/20) | sorts du scénario (spec 064) |
 | Tile deck | Pioche de tuiles | `TileDeck` |
 | City tile / non-city tile (core) | Tuile royaume de cité / sans cité | `TileId::is_city()` |
@@ -327,7 +327,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | City leader | Seigneur de la cité (carte FR) | `CityState::leader` (spec 062) |
 | City figure (base circles) | Cercles de la figurine ; défenseurs de la cité | `cities.ron` (spec 062) |
 | Megapolis | Mégapole ; ses deux moitiés, gauche et droite | `CityState::second`, `CityHalf`, `Scenario::megapolis` (spec #502) |
-| Random Cities | Cités au hasard (couleur de la cité tirée à sa révélation) | `Scenario::random_cities` (spec #438) |
+| Random Cities | Cités aléatoires (couleur de la cité tirée à sa révélation) | `Scenario::random_cities` (spec #438) |
 | Day/Night board | Plateau Jour/Nuit | — (la donnée est `TimeOfDay`) |
 | Reveal (a tile) | Révéler | `TileRevealed` |
 | Tile removed from the game during Setup | Tuile écartée | `removed_tiles` |

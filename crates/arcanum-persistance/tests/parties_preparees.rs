@@ -514,7 +514,7 @@ fn city_in_view() -> Vec<Event> {
 /// La graine de `cites-au-hasard`, qui tire la cité rouge.
 const RANDOM_CITY_SEED: u64 = 3;
 
-/// Spec #438 : Conquête en solitaire, niveaux +2 et cités au hasard, la tuile royaume 6 (cité bleue
+/// Spec #438 : Conquête en solitaire, niveaux +2 et cités aléatoires, la tuile royaume 6 (cité bleue
 /// imprimée) prochaine de la pioche ; au village, une Marche pour explorer l'emplacement (1, 1).
 fn random_city_in_view() -> Vec<Event> {
     let events = Sandbox {

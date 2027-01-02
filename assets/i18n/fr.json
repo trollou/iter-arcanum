@@ -418,7 +418,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 3 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
+      "special_rules": "Plateau en pyramide à 2 ou 3 joueurs ; à 4, plateau ouvert limité à 4 colonnes. Pas de tuile royaume sur la côte de la pyramide.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
@@ -430,7 +430,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Trouver et conquérir toutes les cités, de niveau 4 (une par joueur).\nLe plus de gloire gagne.",
-      "special_rules": "Plateau en coin à 2 ou 3 joueurs, ouvert sur 5 colonnes à 4 ; pas de tuile royaume sur la côte en coin.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
+      "special_rules": "Plateau en pyramide à 2 ou 3 joueurs ; à 4, plateau ouvert. Pas de tuile royaume sur la côte de la pyramide.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail, oblige à l'attaquer.",
       "game_end": "Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée."
     },
@@ -442,7 +442,7 @@
       "players": "2 ou 3",
       "kind": "Coopératif",
       "objective": "Trouver et conquérir toutes les cités (une par joueur), de niveau 5 puis 8 (puis 11 à 3 joueurs), dans l'ordre de révélation.\nToutes conquises, l'équipe gagne.",
-      "special_rules": "Plateau ouvert sur 5 colonnes.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.",
+      "special_rules": "Plateau ouvert.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.",
       "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche.",
       "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
@@ -454,7 +454,7 @@
       "players": "2 à 4",
       "kind": "Compétitif",
       "objective": "Être sur le portail à la fin de la dernière nuit.",
-      "special_rules": "Plateau en coin ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.\nLe portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.\nEnsuite, il ne tient qu'une figurine, et on peut s'y battre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer.",
+      "special_rules": "Plateau en pyramide ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.\nLe portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.\nEnsuite, il ne tient qu'une figurine, et on peut s'y battre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nFinir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer.",
       "game_end": "La partie s'arrête à la fin de la dernière manche.\nUne fois la fin de la manche annoncée, on ne peut plus attaquer un joueur : qui tient le portail le garde.",
       "scoring": "Pas de décompte : le héros sur le portail gagne.\nPersonne dessus : pas de vainqueur."
     },
@@ -466,7 +466,7 @@
       "players": "2 ou 3",
       "kind": "Coopératif",
       "objective": "Trouver et conquérir toutes les cités (une de plus que de joueurs), de niveau 5 sauf la dernière révélée : 8 à 2 joueurs, 11 à 3.\nToutes conquises, l'équipe gagne.",
-      "special_rules": "Plateau ouvert sur 5 colonnes.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.",
+      "special_rules": "Plateau ouvert.\nUn joueur fantôme donne le tempo : il tire sa tactique en premier, puis vous choisissez les vôtres par gloire croissante.\nÀ la fin de chaque manche, sauf les deux dernières, l'équipe retire de la partie une des tactiques prises par les joueurs.\nVous formez une équipe : pas de combat entre vous, vous pouvez entrer dans la forteresse vide d'un allié et y recruter.\nLes quatre sorts qui visent les autres joueurs sont retirés.",
       "game_end": "Toutes les cités conquises : tous les joueurs, sauf le joueur fantôme, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 6e manche.",
       "scoring": "Un seul score pour l'équipe : la plus faible gloire, plus, pour chaque Haut Fait, le meilleur d'entre vous (pas de titres).\n+10 par cité conquise, +10 si chacun est Seigneur d'une cité, +15 si toutes le sont.\nMission accomplie : +30 par manche non jouée, +1 par carte du deck du joueur fantôme, +5 si la fin de la manche n'était pas annoncée."
     },
@@ -1405,7 +1405,7 @@
     "ai_player": "{name} ({hero}, niveau {level})",
     "dummy": "Joueur fantôme : {hero}",
     "city_level": "Niveau des cités {change} : {levels}",
-    "random_cities": "Cités au hasard",
+    "random_cities": "Cités aléatoires",
     "megapolis": "Mégapole de niveau {level}",
     "epic": "Version épique",
     "no_winner": "—",
@@ -1634,7 +1634,7 @@
       "city_level": "Niveau des cités",
       "city_level_result": "Niveaux : {levels}",
       "city_level_help": "S'ajoute au niveau de toutes les cités du scénario, entre 1 et 11 : plus le niveau est haut, plus les défenseurs sont redoutables. Le score n'en tient pas compte.",
-      "random_cities": "Cités au hasard",
+      "random_cities": "Cités aléatoires",
       "random_cities_help": "La couleur de chaque cité est tirée quand sa tuile est révélée, au lieu d'être celle de la tuile. Ses défenseurs, leur bonus et ce qu'on y achète suivent la couleur tirée.",
       "megapolis": "Mégapole",
       "megapolis_help": "La dernière cité révélée devient une Mégapole : deux cités voisines qui n'en font qu'une, avec les défenseurs et les bonus des deux. Son niveau se partage entre elles. Au score, elle compte pour une seule cité."
@@ -1642,7 +1642,7 @@
     "recap_no_dummy": "sans joueur fantôme",
     "recap_dummy_hero": "joueur fantôme : {hero}",
     "recap_city_level": "niveau des cités {change}",
-    "recap_random_cities": "cités au hasard",
+    "recap_random_cities": "cités aléatoires",
     "recap_epic": "version épique",
     "tutorial": "Tutoriel",
     "tutorial_help": "Une partie guidée pour apprendre le jeu, pendant les trois premiers tours.",

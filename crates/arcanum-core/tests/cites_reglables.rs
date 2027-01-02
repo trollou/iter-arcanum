@@ -189,7 +189,7 @@ fn adjusted_levels_stay_between_1_and_11() {
     assert_eq!(closed.cities(), CityRule::Closed);
 }
 
-// --- Cités au hasard ---
+// --- Cités aléatoires ---
 
 // C5 — MKUE p. 16, *Random Cities* : la carte de cité est tirée à la révélation, couleur imprimée
 // comprise ; les défenseurs sont ceux de la couleur tirée.

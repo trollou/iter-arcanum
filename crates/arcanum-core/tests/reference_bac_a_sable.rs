@@ -16,7 +16,7 @@ const BEGIN: &str =
     "<!-- Généré par crates/arcanum-core/tests/reference_bac_a_sable.rs : début -->";
 const END: &str = "<!-- Généré : fin -->";
 
-/// Emplacements décrits : la forme en coin jusqu'à trois pas de la tuile de départ.
+/// Emplacements décrits : la forme en pyramide jusqu'à trois pas de la tuile de départ.
 const MAX_STEPS: i32 = 3;
 
 fn docs_dir() -> PathBuf {
@@ -163,7 +163,7 @@ fn hex_of(position: TilePosition, direction: Option<Direction>) -> Hex {
 
 fn generated_markdown(state: &GameState) -> String {
     let mut out = String::new();
-    out.push_str("### Emplacements de la forme en coin\n\n");
+    out.push_str("### Emplacements de la forme en pyramide\n\n");
     out.push_str("Cases de chaque emplacement `(i, j)` = `i A + j B`, jusqu'à trois pas de la tuile de départ.\n\n");
     out.push_str("| Emplacement | `(i, j)` | Centre | E | N-E | N-O | O | S-O | S-E |\n");
     out.push_str("|---|---|---|---|---|---|---|---|---|\n");
