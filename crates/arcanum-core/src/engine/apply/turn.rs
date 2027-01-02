@@ -133,6 +133,9 @@ pub(super) fn turn_event(state: &mut GameState, event: &Event) {
         Event::TurnForfeited { player } => {
             state.round_turns_due.retain(|id| id != player);
             state.last_turns_due.retain(|id| id != player);
+            if let Some(p) = state.player_mut(*player) {
+                clear_partial_defense(p);
+            }
         }
         Event::RoundOrderSet { order } => {
             state.turn_order = order.clone();
@@ -181,14 +184,8 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         p.cursed.clear();
         // Spec #313 : le tour précédent, avant que la zone de jeu soit défaussée.
         record_previous_turn(p);
-        // MKUE p. 11, 3.b : dans l'ordre où les cartes ont été jouées.
-        p.discard_pile
-            .extend(p.play_area.drain(..).map(|played| played.card));
-        // Spec #6 : les Effets maximum du tour, avec la zone de jeu.
-        p.maximal_effects.clear();
-        p.move_points = 0;
-        p.influence_points = 0;
-        p.interaction_influence = 0;
+        discard_play_area(p);
+        clear_turn_points(p);
         p.source_dice_forbidden = false;
         // Spec 058 (Q1) : l'avantage posé ce tour servira au tour suivant.
         let calming = p
@@ -201,17 +198,7 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         p.opening_die = None;
         p.opening_die_kept = false;
         p.opening_die_due = false;
-        // MKUE p. 11, 3.d : les points de soin non dépensés sont perdus.
-        p.healing = 0;
-        // MKUE p. 11, 3.a : les jetons retournent à la réserve.
-        p.mana_tokens.clear();
-        p.spent_mana_tokens.clear();
-        // Spec 056 : Maîtrise du cristal ne vaut que pour les cristaux du tour.
-        p.crystals_spent.clear();
-        // Les dés de plus ne valaient que pour ce tour (spec 025).
-        p.extra_dice = 0;
-        p.black_any_dice = 0;
-        p.any_color_dice = false;
+        clear_turn_mana(p);
         // Le combat du tour est fini (spec 031) : ses ennemis non vaincus restent.
         p.movement_ended = false;
         p.enemies_to_fight.clear();
@@ -248,9 +235,7 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
             }
         }
         p.motivation_block = p.motivation_block.saturating_sub(1);
-        // MKUE p. 5, *Effects* 1.b ; ADR 0008 : les effets du tour finissent avec lui.
-        p.modifiers
-            .retain(|modifier| modifier.duration != ModifierDuration::Turn);
+        clear_turn_modifiers(p);
         // Spec 058 (Q2) : l'avantage de Temps calme, d'office pour le tour suivant.
         if calming {
             p.modifiers.push(calm_weather(CALM_ADVANTAGE));
@@ -371,7 +356,54 @@ fn apply_round_announced(state: &mut GameState, player: &PlayerId) {
         // Spec #206 : ce qu'il a subi est lu, comme à la fin d'un tour.
         p.suffered.clear();
         record_previous_turn(p);
+        clear_partial_defense(p);
     }
+}
+
+/// Issue #536 (MKUE p. 6, 4 ; p. 12, 3.b) : un tour échangé contre l'annonce, ou passé, finit sans
+/// `TurnEnded`. Ce qu'un défenseur partiel gardait jusqu'à la fin de ce tour part avec lui : ses
+/// cartes dans la défausse, pour le mélange de la manche suivante ; ses points, son mana et ses effets
+/// perdus. Un dé mis sur une couleur attend la nouvelle Source : pas d'étapes de fin du tour
+/// (Compendium, *End of Round* S1).
+fn clear_partial_defense(p: &mut crate::state::PlayerState) {
+    discard_play_area(p);
+    clear_turn_points(p);
+    clear_turn_mana(p);
+    clear_turn_modifiers(p);
+}
+
+/// MKUE p. 11, 3.b : la zone de jeu dans la défausse, dans l'ordre où les cartes ont été jouées.
+fn discard_play_area(p: &mut crate::state::PlayerState) {
+    p.discard_pile
+        .extend(p.play_area.drain(..).map(|played| played.card));
+    // Spec #6 : les Effets maximum du tour, avec la zone de jeu.
+    p.maximal_effects.clear();
+}
+
+/// MKUE p. 11, 3.d : les points non dépensés sont perdus, soin compris.
+fn clear_turn_points(p: &mut crate::state::PlayerState) {
+    p.move_points = 0;
+    p.influence_points = 0;
+    p.interaction_influence = 0;
+    p.healing = 0;
+}
+
+/// MKUE p. 11, 3.a : les jetons retournent à la réserve.
+fn clear_turn_mana(p: &mut crate::state::PlayerState) {
+    p.mana_tokens.clear();
+    p.spent_mana_tokens.clear();
+    // Spec 056 : Maîtrise du cristal ne vaut que pour les cristaux du tour.
+    p.crystals_spent.clear();
+    // Les dés de plus ne valaient que pour ce tour (spec 025).
+    p.extra_dice = 0;
+    p.black_any_dice = 0;
+    p.any_color_dice = false;
+}
+
+/// MKUE p. 5, *Effects* 1.b ; ADR 0008 : les effets du tour finissent avec lui.
+fn clear_turn_modifiers(p: &mut crate::state::PlayerState) {
+    p.modifiers
+        .retain(|modifier| modifier.duration != ModifierDuration::Turn);
 }
 
 /// Spec #313 : le tour qui finit devient le tour précédent ; les faits qui suivent jusqu'au tour

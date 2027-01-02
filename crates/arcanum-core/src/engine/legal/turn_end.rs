@@ -47,16 +47,18 @@ pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> 
             .is_some_and(|p| p.deck.cards().is_empty() && !turn_begun(p))
 }
 
-/// Main, deck et zone de jeu vides.
+/// Main et deck vides (MKUE p. 6, 3.b et 3.d). Issue #536 : la zone de jeu ne compte pas, un
+/// défenseur partiel y garde ses cartes jusqu'à la fin de son prochain tour (MKUE p. 12, 3.b).
 pub(crate) fn out_of_cards(p: &PlayerState) -> bool {
-    p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
+    p.hand.is_empty() && p.deck.cards().is_empty()
 }
 
 /// Issue #533 (MKUE p. 6, 3 ; Compendium, *Turn Start* S1) : le joueur a commencé son tour, il ne peut
 /// plus l'échanger contre l'annonce. Ce qui se fait avant le tour ne compte pas : pillage,
 /// Motivation, Méditation nocturne, Provisions, Longue Nuit.
 fn turn_begun(p: &PlayerState) -> bool {
-    !p.play_area.is_empty()
+    // Issue #536 : les cartes de ce tour, pas celles d'une défense partielle restées en jeu.
+    !p.turn_cards.is_empty()
         || card_left_hand(p)
         // Interaction et combat compris.
         || p.moved_or_fought

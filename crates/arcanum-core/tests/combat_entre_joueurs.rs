@@ -6,9 +6,9 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
-    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
-    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, Effect, ElementPoints, Enemy, EnemyToken,
+    Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario,
+    SidewaysEffect, Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -1052,6 +1052,163 @@ fn partial_defender_may_announce_on_his_next_turn() {
         );
         assert_eq!(legal(&state).len() > 1, cards);
     }
+}
+
+/// B, deck vide, se défend partiellement avec Célérité renforcée et Intimidation, `held` cartes
+/// gardées en main et un jeton rouge non dépensé ; le combat est nul, c'est encore le tour de A.
+fn partial_defense_played(held: usize) -> GameState {
+    let state = token(&duel_on(PLAIN, false), B, BasicColor::White);
+    let state = token(&state, B, BasicColor::Red);
+    let deck = state.deck(B).to_vec();
+    let state = deck.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDrawn { player: B, card })
+    });
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let others = state.hand(B).to_vec();
+    let state = others
+        .into_iter()
+        .filter(|&card| card != swiftness)
+        .skip(held)
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDiscarded { player: B, card })
+        });
+    let state = played(&state, swiftness, true, 0);
+    // Effets « ce tour » posés par leurs événements : Influence et réputation de fin du tour
+    // (Intimidation), Mouvement (Marche).
+    let card = CardId::new(DeedCard::Advanced(AdvancedAction::Intimidate), 1);
+    let BasicEffect::Options { options, .. } = card.card().definition().expect("définition").basic
+    else {
+        panic!("effet à options");
+    };
+    let march = CardId::new(DeedCard::Basic(BasicAction::March), 9);
+    let state = [(card, options[0]), (march, Effect::Move(2))]
+        .into_iter()
+        .fold(state, |state, (card, effect)| {
+            let state = apply(state, &Event::CardDrawn { player: B, card });
+            let play = CardPlay::Basic {
+                option: 0,
+                discard: None,
+                mana: None,
+                with: None,
+                gain: None,
+                die: None,
+            };
+            apply(
+                state,
+                &Event::CardPlayed {
+                    player: B,
+                    card,
+                    play,
+                    effect,
+                },
+            )
+        });
+    let state = apply(state, &Event::DuelEnded { winner: None });
+    assert_eq!(picker(&state), A);
+    assert_eq!(state.play_area(B).len(), 3);
+    assert_eq!(state.hand(B).len(), held);
+    assert!(state.deck(B).is_empty());
+    assert!(state.move_points(B) > 0 && state.influence_points(B) != 0);
+    assert!(!state.mana_tokens(B).is_empty());
+    state
+}
+
+/// B a encore du mana en jeton, des points ou un effet « ce tour ».
+fn has_turn_effects(state: &GameState) -> bool {
+    !state.mana_tokens(B).is_empty()
+        || state.move_points(B) > 0
+        || state.influence_points(B) != 0
+        || state
+            .modifiers(B)
+            .iter()
+            .any(|modifier| modifier.duration == ModifierDuration::Turn)
+}
+
+/// Toutes les cartes de B, où qu'elles soient.
+fn cards_of_b(state: &GameState) -> usize {
+    state.hand(B).len()
+        + state.deck(B).len()
+        + state.discard_pile(B).len()
+        + state.play_area(B).len()
+}
+
+// Issue #536 — MKUE p. 6, 3 à 3.c ; p. 12, 3.b : les cartes jouées en défense partielle ne commencent
+// pas le tour suivant du défenseur, qui doit annoncer sans carte en main, et peut sinon.
+#[test]
+fn cards_played_in_partial_defense_still_allow_the_announcement() {
+    let state = partial_defense_played(0);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+
+    let state = partial_defense_played(1);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert!(legal(&state).contains(&Action::AnnounceEndOfRound));
+    // Une carte jouée à son tour, elle, le commence.
+    let card = state.hand(B)[0];
+    let state = act(
+        &state,
+        Action::PlayCard {
+            card,
+            play: CardPlay::Sideways(SidewaysEffect::Move),
+        },
+    );
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// Issue #536 — MKUE p. 6, 3 et 4 ; Compendium, *End of Round* S1 et S4 : l'annonce tient lieu de tour ;
+// les cartes de la défense sont remélangées à la manche suivante, le mana et les effets « ce tour »
+// perdus, sans la réputation de fin du tour.
+#[test]
+fn announcement_clears_the_partial_defense() {
+    let state = partial_defense_played(1);
+    let state = act(&state, end_turn(&state));
+    let total = cards_of_b(&state);
+    let reputation = state.reputation(B);
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(picker(&state), A);
+    assert!(state.play_area(B).is_empty());
+    assert!(!has_turn_effects(&state));
+    assert_eq!(state.reputation(B), reputation);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
+}
+
+// Issue #536 — MKUE p. 6, 4 ; Compendium, *End of Round* S1 : l'annonce ne fait pas les étapes de fin du
+// tour, le dé mis sur une couleur pendant la défense revient avec la Source de la manche suivante.
+#[test]
+fn die_set_in_partial_defense_waits_for_the_new_source() {
+    let state = apply(
+        partial_defense_played(1),
+        &Event::DieSet {
+            player: B,
+            die: 0,
+            color: BasicColor::Red,
+        },
+    );
+    let state = act(&state, end_turn(&state));
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(state.dice_set(B), [0]);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert!(state.dice_set(B).is_empty());
+}
+
+// Issue #536 — MKUE p. 6, 3.d et 4 : la manche annoncée par un autre, le défenseur sans carte en main
+// ni dans le deck passe son dernier tour, et ses cartes de la défense sont remélangées.
+#[test]
+fn partial_defender_without_cards_forfeits_his_last_turn() {
+    let state = partial_defense_played(0);
+    let state = apply(state, &Event::EndOfRoundAnnounced { player: A });
+    let total = cards_of_b(&state);
+    let events = events_of(&state, &end_turn(&state));
+    assert!(events.contains(&Event::TurnForfeited { player: B }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.round(), 2);
+    assert!(!has_turn_effects(&state));
+    assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
 }
 
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux

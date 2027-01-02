@@ -263,7 +263,14 @@ de B (complet) puis de A → P8 tour de B passé.
   (`full_defender_ends_turn_then_aggressor`) — p. 12, 3.a.
 - **C30** — Défense partielle : le combat fini, la main revient aussitôt à A ; B garde ses cartes jouées dans sa
   zone de jeu et ne pioche pas ; à son prochain tour, il les a encore, et la fin de ce tour les défausse
-  (`partial_defender_keeps_play_area_until_next_turn`) — p. 12, 3.b.
+  (`partial_defender_keeps_play_area_until_next_turn`) — p. 12, 3.b. Ces cartes ne commencent pas ce tour : deck vide,
+  B peut annoncer la fin de la manche, et le doit sans carte en main
+  (`cards_played_in_partial_defense_still_allow_the_announcement`). Le tour échangé contre l'annonce (p. 6, 3 et 4), ou
+  passé parce qu'un autre a annoncé (p. 6, 3.d), finit aussitôt : les cartes vont dans la défausse ; les points, les
+  jetons de mana et les effets « jusqu'à la fin du tour » sont perdus (`announcement_clears_the_partial_defense`,
+  `partial_defender_without_cards_forfeits_his_last_turn`). Sans les étapes de fin du tour (Compendium, *End of Round*
+  S1) : un dé mis sur une couleur pendant la défense reste pris jusqu'à la nouvelle Source
+  (`die_set_in_partial_defense_waits_for_the_new_source`) — issue #536.
 - **C31** — Au tour de B, jeton retourné : `RoundOrderTokenFlippedBack`, aucune action, le tour passe au suivant ;
   pas d'annonce de fin de manche même deck vide (`flipped_token_skips_next_turn`) — p. 6, 2.
 - **C32** — Jeton retourné : B ne peut pas être attaqué ; A qui finit sur lui fait une retraite forcée
