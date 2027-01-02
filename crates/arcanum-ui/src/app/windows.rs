@@ -355,6 +355,11 @@ pub(super) fn score_window(
                 ui.add_space(6.0);
                 score_table(ui, table, true);
             } else {
+                // Spec #439 (C37) : le vainqueur seul, puis où chacun a fini.
+                if let Some(winner) = &window.winner {
+                    ui.heading(winner);
+                    ui.add_space(6.0);
+                }
                 // Spec #198 (C38) : en coopération, le tableau puis le score d'équipe.
                 if let Some(table) = &window.table {
                     score_table(ui, table, false);
@@ -363,8 +368,10 @@ pub(super) fn score_window(
                 for line in &window.lines {
                     ui.label(line);
                 }
-                ui.strong(&window.total);
-                ui.small(&window.no_titles);
+                if !window.total.is_empty() {
+                    ui.strong(&window.total);
+                    ui.small(&window.no_titles);
+                }
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Min), |ui| {
                 if shortcut_button(

@@ -836,7 +836,12 @@ fn announcement(ui: &mut egui::Ui, line: &str) {
 
 /// « Dernier tour joué » et le jeton retourné (spec #192, C12 ; spec #194, C42).
 fn card_notes(ui: &mut egui::Ui, card: &TurnOrderCard) {
-    for note in card.last_turn_played.iter().chain(&card.flipped) {
+    for note in card
+        .eliminated
+        .iter()
+        .chain(&card.last_turn_played)
+        .chain(&card.flipped)
+    {
         ui.add(egui::Label::new(egui::RichText::new(note).color(ANNOUNCEMENT)).wrap());
     }
 }
@@ -845,14 +850,15 @@ fn card_notes(ui: &mut egui::Ui, card: &TurnOrderCard) {
 /// nom court ; son nom complet et sa tactique en infobulle.
 fn ribbon(ui: &mut egui::Ui, section: &TurnOrderSection) {
     let gap = 4.0;
-    let count = section.cards.len().max(1) as f32;
+    let cards = section.ribbon();
+    let count = cards.len().max(1) as f32;
     let (row, _) = ui.allocate_exact_size(
         Vec2::new(ui.available_width(), RIBBON_HEIGHT),
         Sense::hover(),
     );
     let width = (row.width() - gap * (count - 1.0)) / count;
     let font = egui::TextStyle::Body.resolve(ui.style());
-    for (index, card) in section.cards.iter().enumerate() {
+    for (index, card) in cards.into_iter().enumerate() {
         let left = row.left() + index as f32 * (width + gap);
         let rect =
             Rect::from_min_size(egui::pos2(left, row.top()), Vec2::new(width, RIBBON_HEIGHT));

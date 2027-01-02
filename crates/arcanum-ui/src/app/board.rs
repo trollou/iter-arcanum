@@ -293,7 +293,7 @@ impl IterArcanumApp {
             face_down_defenders: &view.face_down_defenders,
             cities: &view.cities,
             ruins: &view.ruins,
-            portal_closed: false,
+            portal_closed: crate::screen::portal_closed(&view),
             // Mode fin du tour : ni bouton d'action (C33).
             actions: if with_actions && shows_moves {
                 &game_screen.board_actions

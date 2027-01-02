@@ -971,10 +971,11 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
 /// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard » ;
-/// spec #502 (C29) : puis « · Mégapole 9 ».
+/// spec #502 (C29) : puis « · Mégapole 9 » ; spec #439 (C29) : avant elles, « · version épique ».
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
-    city_recap(form, catalog)
-        .into_iter()
+    let epic = (epic_offered(form) && form.epic).then(|| catalog.text("new_game.recap_epic"));
+    epic.into_iter()
+        .chain(city_recap(form, catalog))
         .fold(game_recap(form, catalog), |recap, extra| {
             appended(&recap, &extra, catalog)
         })
@@ -1081,14 +1082,28 @@ fn game_recap(form: &NewGameForm, catalog: &Catalog) -> String {
     }
 }
 
-/// Spec #274 (C12, C14) : la case de l'assaut coopératif se montre en Conquête éclair ou totale,
-/// à plusieurs ; ni en Première reconnaissance, ni en coopération (toujours permis), ni en solo.
+/// Spec #274 (C12, C14) : la case de l'assaut coopératif se montre en Conquête éclair ou totale et,
+/// spec #439, dans Un seul reviendra, à plusieurs ; ni en Première reconnaissance, ni en coopération (toujours permis), ni en solo.
 fn cooperative_assault_offered(form: &NewGameForm) -> bool {
     several(form)
         && matches!(
             form.scenario,
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::OneToReturn
         )
+}
+
+/// Spec #439 (C27) : la case « Version épique », pour Un seul reviendra seulement.
+fn epic_offered(form: &NewGameForm) -> bool {
+    form.scenario == ScenarioId::OneToReturn
+}
+
+/// Spec #439 (C27, C28) : `scenario` en version épique, si sa case est offerte et cochée.
+fn with_epic_option(form: &NewGameForm, scenario: Scenario) -> Scenario {
+    if epic_offered(form) && form.epic {
+        scenario.with_epic_version()
+    } else {
+        scenario
+    }
 }
 
 /// Le scénario a un joueur fantôme, que l'étape Options peut retirer (spec 061, Q1).
@@ -1125,7 +1140,10 @@ pub fn dummy_hero(form: &NewGameForm) -> DummyHeroChoice {
 fn competitive(scenario: ScenarioId) -> bool {
     matches!(
         scenario,
-        ScenarioId::FirstReconnaissance | ScenarioId::BlitzConquest | ScenarioId::FullConquest
+        ScenarioId::FirstReconnaissance
+            | ScenarioId::BlitzConquest
+            | ScenarioId::FullConquest
+            | ScenarioId::OneToReturn
     )
 }
 
@@ -1134,9 +1152,10 @@ fn interactions_offered(form: &NewGameForm) -> bool {
     several(form) && competitive(form.scenario)
 }
 
-/// Spec #438 : le scénario du formulaire, à sa taille, sans les options des cités.
+/// Spec #438 : le scénario du formulaire, à sa taille et dans sa version (spec #439), sans les options
+/// des cités.
 fn sized_scenario(form: &NewGameForm) -> Scenario {
-    Scenario::of(form.scenario).for_players(active_players(form).len())
+    with_epic_option(form, Scenario::of(form.scenario)).for_players(active_players(form).len())
 }
 
 /// Spec #438 (C12) : les options des cités, partout où elles sont ouvertes.
@@ -1259,7 +1278,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                 Command::ToggleInteractions,
             )
         }),
-        epic: None,
+        epic: epic_offered(form).then(|| checked_option("epic", form.epic, Command::ToggleEpic)),
         city_level: cities.then(|| Box::new(city_level_option(form, catalog))),
         random_cities: cities.then(|| {
             checked_option(
@@ -1358,7 +1377,8 @@ pub fn form_config(form: &NewGameForm, seed: u64) -> GameConfig {
     } else {
         scenario
     };
-    let scenario = with_city_options(form, scenario);
+    // Spec #439 : avant les cités, dont elle change le nombre et le niveau.
+    let scenario = with_city_options(form, with_epic_option(form, scenario));
     GameConfig {
         seed,
         scenario,
@@ -1425,7 +1445,7 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
         scenario: config.scenario.id(),
         // Spec #274 (D2) : la Conquête garde son option ; ailleurs, le défaut (coché).
         cooperative_assault: match config.scenario.id() {
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest => {
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::OneToReturn => {
                 config.scenario.cooperative_assault_allowed()
             }
             _ => defaults.cooperative_assault,
@@ -1442,6 +1462,8 @@ pub fn form_of(config: &GameConfig) -> NewGameForm {
         // Spec #502 (C30) : et la Mégapole, son niveau compté comme choisi.
         megapolis: config.scenario.megapolis().is_some(),
         megapolis_level: config.scenario.megapolis(),
+        // Spec #439 (C28).
+        epic: config.scenario.epic_version(),
         ..defaults
     }
 }

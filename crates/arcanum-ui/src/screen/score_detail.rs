@@ -7,6 +7,7 @@ use arcanum_core::{
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{Outcome, ScoreRecord, ScoreRecordPlayer};
 
+use super::portal::place_line;
 use super::score::{conquest_lines, row_label, score_lines, signed};
 use super::scores::result_text;
 use crate::new_game::ai_level_key;
@@ -16,7 +17,8 @@ use crate::new_game::ai_level_key;
 pub struct ScoreDetail {
     /// « Joueur fantôme : Goldyx ».
     pub dummy: Option<String>,
-    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard ».
+    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard » ; d'abord « Version
+    /// épique » (spec #439, C39).
     pub cities: Vec<String>,
     /// Spec #439 (C39) : « Léa (Arythea) : sur le portail », une ligne par joueur à la place du
     /// décompte ; vide ailleurs.
@@ -76,6 +78,34 @@ fn is_cooperative(game: &ScoreRecord) -> bool {
     game.team.is_some() || Scenario::of(game.scenario).scoring() == FinalScoring::Cooperative
 }
 
+/// Spec #439 (C39) : Un seul reviendra n'a pas de décompte.
+pub(super) fn has_points(game: &ScoreRecord) -> bool {
+    Scenario::of(game.scenario).scoring() != FinalScoring::OnPortal
+}
+
+/// Spec #439 (C39) : les lignes de la fenêtre de fin, relues du fichier.
+fn places(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
+    let mut players: Vec<_> = game
+        .players
+        .iter()
+        .filter_map(|player| Some((player.portal?, player)))
+        .collect();
+    players.sort_by_key(|(place, _)| *place);
+    players
+        .into_iter()
+        .map(|(place, player)| {
+            let hero = catalog.text(player.hero.label_key());
+            let name = match shown_name(game, player, catalog) {
+                Some(name) => {
+                    catalog.format("player.name_with_hero", &[("name", &name), ("hero", &hero)])
+                }
+                None => hero,
+            };
+            place_line(&name, place, catalog)
+        })
+        .collect()
+}
+
 fn is_solo(game: &ScoreRecord) -> bool {
     game.players.len() == 1 && !is_cooperative(game)
 }
@@ -131,6 +161,13 @@ pub(super) fn shown_name(
 /// Le détail d'une partie, avec les valeurs de sa fenêtre de fin (C10 à C12).
 pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
     let players = by_rank(game);
+    if !has_points(game) {
+        return ScoreDetail {
+            cities: city_options(game, catalog),
+            places: places(game, catalog),
+            ..ScoreDetail::default()
+        };
+    }
     let team = game.team.as_ref();
     let conquest = match (team, players.as_slice()) {
         (Some(team), _) => Some(team.conquest),
@@ -162,7 +199,7 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
     }
 }
 
-/// Spec #438 (C20, D3) ; spec #502 (C35) : ce que les options des cités ont changé au livret.
+/// Spec #438 (C20, D3) ; spec #502 (C35) ; spec #439 (C39) pour la version épique : ce que les options des cités ont changé au livret.
 fn city_options(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
     let level = game.city_level.as_ref().map(|level| {
         catalog.format(
@@ -179,7 +216,12 @@ fn city_options(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
     let megapolis = game
         .megapolis
         .map(|level| catalog.format("scores.megapolis", &[("level", &level.to_string())]));
-    level.into_iter().chain(random).chain(megapolis).collect()
+    let epic = game.epic_version.then(|| catalog.text("scores.epic"));
+    epic.into_iter()
+        .chain(level)
+        .chain(random)
+        .chain(megapolis)
+        .collect()
 }
 
 fn columns(

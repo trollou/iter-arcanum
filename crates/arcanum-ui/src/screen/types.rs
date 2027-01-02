@@ -992,7 +992,7 @@ pub struct HandOver {
 pub struct TurnOrderSection {
     /// « Ordre du tour ».
     pub title: String,
-    /// Une carte par joueur (et le fantôme), dans l'ordre du tour.
+    /// Une carte par joueur (et le fantôme), dans l'ordre du tour ; les éliminés à la fin (spec #439).
     pub cards: Vec<TurnOrderCard>,
     /// « Sam a annoncé la fin de la manche : c'est votre dernier tour. », pour les autres.
     pub announced: Option<String>,
@@ -1003,7 +1003,10 @@ pub struct TurnOrderSection {
 impl TurnOrderSection {
     /// Les cases du ruban : les joueurs encore en jeu et le fantôme (spec #439, C35).
     pub fn ribbon(&self) -> Vec<&TurnOrderCard> {
-        self.cards.iter().collect()
+        self.cards
+            .iter()
+            .filter(|card| card.eliminated.is_none())
+            .collect()
     }
 
     /// Issue #468 : les autres joueurs dans l'ordre des sièges, le même à chaque manche.

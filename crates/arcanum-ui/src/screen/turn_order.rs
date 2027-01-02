@@ -46,6 +46,7 @@ struct Shown {
     reputation: i8,
     hand: usize,
     deck: usize,
+    eliminated: bool,
     last_turn_played: bool,
     flipped: Option<arcanum_core::RoundOrderFlip>,
 }
@@ -60,6 +61,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
             reputation: view.reputation.value(),
             hand: view.hand.len(),
             deck: view.deck_size,
+            eliminated: view.eliminated,
             last_turn_played: false,
             flipped: view.round_order_flipped.then_some(
                 view.round_order_flip
@@ -79,6 +81,7 @@ fn shown(view: &PlayerView, player: PlayerId) -> Option<Shown> {
         reputation: other.reputation.value(),
         hand: other.hand_size,
         deck: other.deck_size,
+        eliminated: other.eliminated,
         last_turn_played: other.last_turn_played,
         flipped: other.round_order_flipped.then_some(
             other
@@ -121,7 +124,9 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
                 &[("level", &catalog.text(crate::new_game::ai_level_key(level)))],
             )
         }),
-        eliminated: None,
+        eliminated: shown
+            .eliminated
+            .then(|| catalog.text("turn_order.eliminated")),
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
@@ -138,7 +143,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
             .filter(|&decider| ai_level(view, decider).is_some())
         {
             Some(ai) => player == ai,
-            None => player == view.player,
+            None => player == view.player && !view.eliminated,
         },
         discard,
         previous_turn,
@@ -241,6 +246,8 @@ pub(super) fn turn_order_section(view: &PlayerView, catalog: &Catalog) -> Option
                 TurnSeat::Player(player) => player_card(view, *player, catalog),
                 TurnSeat::Dummy => dummy_card(view, catalog),
             })
+            // Spec #439 (C35) : un éliminé n'a plus de place dans l'ordre du tour, il garde son encart.
+            .chain(eliminated_players(view).filter_map(|player| player_card(view, player, catalog)))
             .collect()
     } else {
         let dummy = dummy_card(view, catalog)?;

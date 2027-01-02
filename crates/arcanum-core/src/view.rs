@@ -494,7 +494,19 @@ pub enum PortalState {
 impl PlayerView {
     /// Spec #439 (MKUE p. 22, *Special Rules*) : l'état du portail, s'il se ferme dans ce scénario.
     pub fn portal(&self) -> Option<PortalState> {
-        None
+        self.scenario.filter(Scenario::portal_closes)?;
+        if self.round <= 1 {
+            return Some(PortalState::Open);
+        }
+        let holder = if self.figure == Some(Hex::ORIGIN) {
+            Some(self.player)
+        } else {
+            self.opponents
+                .iter()
+                .find(|other| other.figure == Some(Hex::ORIGIN))
+                .map(|other| other.player)
+        };
+        Some(holder.map_or(PortalState::Free, PortalState::Held))
     }
 
     /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle

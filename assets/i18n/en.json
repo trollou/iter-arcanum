@@ -199,6 +199,9 @@
     "portal": {
       "name": "Portal"
     },
+    "portal_closed": {
+      "name": "Closed portal"
+    },
     "mine": {
       "red": "Red Mine",
       "blue": "Blue Mine",
@@ -386,6 +389,15 @@
     },
     "last_turn": "Last turn of the game",
     "last_turn_next": "City revealed: one last turn after this one.",
+    "portal_open": "Portal open",
+    "portal_free": "Portal: free",
+    "portal_held": "Portal: {player}",
+    "portal_open_help": "It closes at the end of the first day: anyone on it is eliminated.",
+    "portal_closed_help": "The hero on the portal when the last night ends wins.",
+    "portal_warning": "The portal closes at the end of the Day: leave it or be eliminated.",
+    "portal_goal": "Last Night: be on the portal at the end to win.",
+    "portal_keep": "You hold the portal: keep it until the end of the Night.",
+    "portal_out": "Portal closed. Out of the game: {players}.",
     "solo_conquest": {
       "name": "Solo Conquest",
       "tagline": "The reference solo scenario",
@@ -496,6 +508,10 @@
     "no_titles_solo": "Solo: no title bonuses.",
     "winner": "{player} wins",
     "shared_victory": "Shared victory: {players}",
+    "no_portal_winner": "No one on the portal: no winner.",
+    "on_portal": "{player}: on the portal",
+    "off_portal": "{player}: away from the portal",
+    "eliminated": "{player}: eliminated at the end of the first Day",
     "title_bonus": "{points} (title {bonus})",
     "city_points": "Cities (leader of {leader}, contributor to {contributor}): {points}",
     "city_conqueror": "Greatest City Conqueror",
@@ -1202,6 +1218,7 @@
     "announced": "{name} announced the end of the round: this is your last turn.",
     "flipped": "Full defense: skips their next turn",
     "flipped_assault": "Cooperative assault: skips their next turn",
+    "eliminated": "Eliminated",
     "ai": "Computer, {level} level",
     "previous_turn": "Previous turn",
     "previous_turn_title": "{name}'s previous turn"
@@ -1390,6 +1407,7 @@
     "city_level": "City level {change}: {levels}",
     "random_cities": "Random cities",
     "megapolis": "Level {level} Megapolis",
+    "epic": "Epic version",
     "no_winner": "—",
     "title_bonus": "title {bonus}",
     "hero_level": "{hero} · {level} level",
@@ -1611,6 +1629,8 @@
       "cooperative_assault_help": "Players next to a city may attack it together: each one fights a share of the defenders and keeps their own Shields and Fame. Invitees who accept play their next turn in advance.",
       "interactions": "Skills and spells against other players",
       "interactions_help": "Each hero has one more skill, aimed at the others, and four spells can harm them. Uncheck for a friendlier game.",
+      "epic": "Epic version",
+      "epic_help": "Three days and three nights, one more tile of each kind, and level 4 cities.",
       "city_level": "City level",
       "city_level_result": "Levels: {levels}",
       "city_level_help": "Added to the level of every city in the scenario, between 1 and 11: the higher the level, the tougher the defenders. Scoring does not take it into account.",
@@ -1623,6 +1643,7 @@
     "recap_dummy_hero": "Dummy player: {hero}",
     "recap_city_level": "city level {change}",
     "recap_random_cities": "random cities",
+    "recap_epic": "epic version",
     "tutorial": "Tutorial",
     "tutorial_help": "A guided game to learn how to play, over the first three turns.",
     "tutorial_hero": "The tutorial is played with Tovak.",

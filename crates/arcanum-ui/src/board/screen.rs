@@ -1372,6 +1372,10 @@ fn hover_lines(
             Feature::Site(Site::Monastery) if marked => catalog.text("site.monastery.burned"),
             Feature::Site(Site::Keep) if marked => catalog.text("site.conquered.keep"),
             Feature::Site(Site::MageTower) if marked => catalog.text("site.conquered.mage_tower"),
+            // Spec #439 (C34).
+            Feature::Site(Site::Portal) if input.portal_closed => {
+                catalog.text("site.portal_closed.name")
+            }
             _ => catalog.text(feature_key(feature)),
         };
         lines.push(site_on_terrain(&site, content.terrain, catalog));

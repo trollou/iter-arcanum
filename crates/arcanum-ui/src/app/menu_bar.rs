@@ -69,6 +69,9 @@ impl IterArcanumApp {
                 .notice
                 .as_ref()
                 .map_or(0.0, |notice| text_width(ui, notice));
+            // L'objectif du scénario : les cités conquises, ou le portail (spec #439, C30).
+            let goal = bar.cities_progress.as_ref().or(bar.portal.as_ref());
+            let goal_tooltip = bar.cities_tooltip.as_ref().or(bar.portal_tooltip.as_ref());
             if let Some(scenario) = &bar.scenario {
                 let source = source.map_or(0.0, |source| source_width(ui, source, &self.catalog));
                 let progress = if bar.turn_progress.is_some() {
@@ -77,7 +80,7 @@ impl IterArcanumApp {
                     0.0
                 };
                 // Le trait qui suit les cités, et ses deux espaces.
-                let cities = bar.cities_progress.as_ref().map_or(0.0, |cities| {
+                let cities = goal.map_or(0.0, |cities| {
                     text_width(ui, cities) + 6.0 + 2.0 * ui.spacing().item_spacing.x
                 });
                 let right = notice_width + 260.0 + source + progress + cities;
@@ -91,10 +94,10 @@ impl IterArcanumApp {
                 ui.separator();
             }
             // Issue #464 : l'objectif du scénario, à côté de son nom.
-            if let Some(cities) = &bar.cities_progress {
+            if let Some(cities) = goal {
                 let label = ui.label(cities);
-                // Spec #438 (C19) : les niveaux des cités.
-                if let Some(tooltip) = &bar.cities_tooltip {
+                // Spec #438 (C19) : les niveaux des cités ; spec #439 (C31).
+                if let Some(tooltip) = goal_tooltip {
                     label.on_hover_text(tooltip);
                 }
                 ui.separator();

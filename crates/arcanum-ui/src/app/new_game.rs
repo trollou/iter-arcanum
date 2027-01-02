@@ -789,9 +789,9 @@ fn tutorial_option(ui: &mut egui::Ui, option: &TutorialOption, clicked: &mut Opt
 }
 
 /// Les cases d'une partie à plusieurs, de haut en bas : l'assaut coopératif (spec #274), les
-/// interactions (spec #206).
+/// interactions (spec #206), la version épique (spec #439).
 fn several_options(sheet: &OptionsSheet) -> impl Iterator<Item = &CheckedOption> {
-    [&sheet.cooperative_assault, &sheet.interactions]
+    [&sheet.cooperative_assault, &sheet.interactions, &sheet.epic]
         .into_iter()
         .filter_map(|option| option.as_deref())
 }

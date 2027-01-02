@@ -7,7 +7,7 @@ use arcanum_core::{
 };
 use arcanum_i18n::Catalog;
 
-use super::{Button, Command};
+use super::{Button, Command, portal::place_lines};
 
 /// Fenêtre de fin : la raison, les sept lignes du décompte, le total, déjà traduits.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -16,11 +16,13 @@ pub struct ScoreWindow {
     pub reason: String,
     /// « Mission accomplie ! » ou « Mission échouée… », en gras sous la raison (spec 064).
     pub outcome: Option<String>,
-    /// Gloire, puis les six Hauts Faits dans l'ordre de la carte de score, même à 0 (Q3).
+    /// Gloire, puis les six Hauts Faits dans l'ordre de la carte de score, même à 0 (Q3) ; où chaque
+    /// joueur a fini Un seul reviendra (spec #439, C37), sans total ni phrase sur les titres.
     pub lines: Vec<String>,
     pub total: String,
     pub no_titles: String,
-    /// Spec #192 (C23) : « Victoire de Léa (Arythea) » ou « Victoire partagée : … », à plusieurs.
+    /// Spec #192 (C23) : « Victoire de Léa (Arythea) » ou « Victoire partagée : … », à plusieurs ;
+    /// « Personne sur le portail… » (spec #439, C38).
     pub winner: Option<String>,
     /// Spec #192 (C23) : le tableau du décompte, une colonne par joueur, à plusieurs.
     pub table: Option<ScoreTable>,
@@ -158,6 +160,23 @@ pub(super) fn score_window(view: &PlayerView, catalog: &Catalog) -> Option<Score
             reason,
             catalog,
         ));
+    }
+    // Spec #439 (C37) : pas de points, où chacun a fini.
+    if view.portal().is_some()
+        && let (Some(standings), Some(reason)) = (&view.final_scores, view.game_end)
+        && let Some(first) = standings.players.first()
+    {
+        return Some(ScoreWindow {
+            winner: Some(if standings.winners.is_empty() {
+                catalog.text("score.no_portal_winner")
+            } else {
+                winner_line(view, standings, catalog)
+            }),
+            lines: place_lines(view, standings, catalog),
+            total: String::new(),
+            no_titles: String::new(),
+            ..solo_window(first.score, reason, catalog)
+        });
     }
     // Spec #192 (C23) : à plusieurs, le vainqueur et le tableau de chacun.
     if super::several(view)

@@ -39,6 +39,7 @@ mod offers;
 mod panels;
 mod play_area;
 mod players;
+mod portal;
 pub(crate) mod recruit;
 mod ritual;
 mod rivals;
@@ -98,7 +99,9 @@ pub use fame_bar::{FameBar, LevelRow};
 use gain::*;
 use hand::*;
 use interaction::*;
-pub(crate) use interaction::{megapolis_level_text, scenario_levels_text, signed};
+pub(crate) use interaction::{
+    megapolis_level_text, scenario_cities_text, scenario_levels_text, signed,
+};
 use level::*;
 use mana::*;
 use maximal::*;
@@ -109,8 +112,11 @@ use panels::*;
 pub use panels::{discard_window, player_discard_window};
 use play_area::*;
 pub(crate) use players::{
-    ai_level, display_name, hero_of, name_and_hero, name_with_hero, player_name, several,
+    ai_level, display_name, eliminated_players, hero_of, is_eliminated, name_and_hero,
+    name_with_hero, player_name, several,
 };
+use portal::portal_note;
+pub(crate) use portal::{portal_closed, portal_indicator, portal_place};
 use ritual::*;
 use rivals::*;
 pub use rivals::{RivalEffectLine, RivalEffects, RivalWindow, ShownHandView, SufferedNote};
@@ -788,7 +794,7 @@ pub fn game_screen(
         last_turn_next: last_turn_next(view, catalog),
         last_turn: game_last_turn(view, catalog),
         round_last_turn: round_last_turn(view, catalog),
-        portal_note: None,
+        portal_note: portal_note(view, catalog),
         source: SourceLine {
             keep: keep_die_button(legal_actions, catalog),
             ..source_line(view, &picks, &checked_dice, catalog)

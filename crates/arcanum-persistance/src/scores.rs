@@ -94,8 +94,9 @@ pub struct ScoreRecordPlayer {
     pub portal: Option<PortalPlace>,
 }
 
-/// Spec #439 : la fin d'un joueur dans Un seul reviendra, à la place d'un score.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+/// Spec #439 : la fin d'un joueur dans Un seul reviendra, à la place d'un score ; de la meilleure à la
+/// pire.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum PortalPlace {
     OnPortal,
     Away,
