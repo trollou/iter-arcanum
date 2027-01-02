@@ -315,7 +315,10 @@ tests du directeur (aucune partie à jouer) ; les tests de la session partent d'
   (`situation_in_combat_and_after_game_end`).
 - **C28** — Victoire ou défaite de la situation `GameOver`, une ligne par case du tableau : Conquête en solitaire finie par
   `AllCitiesConquered` → victoire, par `LastRound` → défaite ; Première reconnaissance par `CityRevealed` → victoire, par
-  `LastRound` → défaite ; bac à sable → victoire (`game_over_tells_victory_or_defeat`).
+  `LastRound` → défaite ; bac à sable → victoire ; Conquête éclair ou totale, Coopération éclair ou totale (issue #534)
+  et Un seul reviendra (spec #439) → victoire si un humain est parmi les vainqueurs, même à égalité, défaite sinon ; en
+  coopération, l'équipe entière est parmi les vainqueurs quand la mission est accomplie, personne sinon
+  (`game_over_tells_victory_or_defeat`, `team_result_is_heard`).
 - **C29** — Le directeur, à `GameEnded` : `Victory` si la situation dit victoire, `Defeat` sinon
   (`game_ended_plays_victory_or_defeat`).
 
