@@ -8,7 +8,7 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    BoardCamera, BoardScreen, CombatChoice, Command, GameScreen, MONASTERY_BURNED_IMAGE,
+    BoardCamera, BoardScreen, CombatChoice, Command, GameScreen, ImageId, MONASTERY_BURNED_IMAGE,
     OverlayKind, ScreenMode, ScreenPhase, Shortcut, board_screen, combat_screen, feature_image,
     game_screen, hex_center, offers_window, repository_assets_dir,
 };
@@ -434,6 +434,22 @@ fn burned_monastery_lies_in_ruins() {
     seen.shields.insert(VILLAGE, SOLO);
     assert_eq!(site_image(&seen, VILLAGE), drawn(Site::Village));
     assert_eq!(site_image(&seen, MONASTERY), Some(MONASTERY_BURNED_IMAGE));
+    // Animations coupées aussi ; permises, ses braises au lieu de la cloche.
+    let mut still = board_input(&seen, &[], camera(), area(), None);
+    still.animations = false;
+    let image = |input| {
+        let screen = board_screen(&input, &catalog);
+        let mut sites = screen.overlays.into_iter();
+        sites
+            .find(|overlay| overlay.kind == OverlayKind::Site && overlay.hex == MONASTERY)
+            .expect("le monastère")
+    };
+    assert_eq!(image(still).image, MONASTERY_BURNED_IMAGE);
+    let ruined = image(board_input(&seen, &[], camera(), area(), None));
+    let parts = ruined.scene.expect("une scène").parts;
+    let stems: Vec<ImageId> = parts.iter().map(|part| part.sprite.image).collect();
+    assert!(stems.contains(&ImageId::new("site-anime/common", "halo")));
+    assert!(!stems.contains(&ImageId::new("site-anime/monastery", "bell")));
 }
 
 // --- Récompense ---

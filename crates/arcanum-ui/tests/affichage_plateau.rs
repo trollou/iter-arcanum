@@ -506,8 +506,9 @@ fn every_board_image_exists() {
     // 6 décors de relief, sans les jetons ronds ; puis 82 : 6 icônes des boutons d'action du
     // plateau (fil C) ; spec #502 : 90, les huit moitiés de Mégapole ; spec #523 (C12) : 147, les
     // 57 pièces des figurines des héros ; spec #439 (C34) : 148, le portail fermé ; spec #531 (C5) :
-    // 149, le monastère incendié, puis 215 : les 66 images de rives.
-    assert_eq!(images.len(), 215);
+    // 149, le monastère incendié, puis 215 : les 66 images de rives ; puis 294 : 26 fonds et devants de
+    // sites, 53 pièces.
+    assert_eq!(images.len(), 294);
     assert_eq!(shore_images().len(), 66);
     for image in shore_images() {
         assert!(images.contains(&image), "{image:?}");

@@ -11,6 +11,7 @@ use super::images::{
     feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
     megapolis_image, relief_image, terrain_color,
 };
+use super::scene::HexScene;
 use super::screen::{
     BoardInput, HexDrawing, adventure_site, adventure_tokens, city_at, first_token,
     holds_site_tokens, is_fortified_site, is_ruins, megapolis_half, owner_hero,
@@ -79,6 +80,8 @@ pub enum OverlayKind {
     SiteEnemy,
     /// Ennemi vaincu qui s'efface au retour sur le plateau (spec #5).
     Departing,
+    /// Petite créature d'une case vide (spec #531) : ni survol, ni clic.
+    Critter,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +105,8 @@ pub struct Overlay {
     pub sink: f32,
     /// Spec #523 : ce que fait la figurine articulée d'un héros ; `None`, l'image entière.
     pub motion: Option<(Hero, HeroMotion)>,
+    /// Spec #531 : ce qui bouge à sa place ; `None`, l'image entière.
+    pub scene: Option<HexScene>,
 }
 
 impl Overlay {
@@ -124,6 +129,7 @@ impl Overlay {
             base: None,
             sink: 1.0,
             motion: None,
+            scene: None,
         }
     }
 
@@ -388,6 +394,7 @@ fn push_relief(input: &BoardInput<'_>, hex: Hex, occupied: bool, overlays: &mut 
             base: None,
             sink: 1.0,
             motion: None,
+            scene: None,
         });
     }
 }
