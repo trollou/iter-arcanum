@@ -973,7 +973,9 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 /// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard » ;
 /// spec #502 (C29) : puis « · Mégapole 9 » ; spec #439 (C29) : avant elles, « · version épique ».
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
-    let epic = (epic_offered(form) && form.epic).then(|| catalog.text("new_game.recap_epic"));
+    let epic = sized_scenario(form)
+        .epic_version()
+        .then(|| catalog.text("new_game.recap_epic"));
     epic.into_iter()
         .chain(city_recap(form, catalog))
         .fold(game_recap(form, catalog), |recap, extra| {
@@ -1097,9 +1099,10 @@ fn epic_offered(form: &NewGameForm) -> bool {
     form.scenario == ScenarioId::OneToReturn
 }
 
-/// Spec #439 (C27, C28) : `scenario` en version épique, si sa case est offerte et cochée.
+/// Spec #439 (C27, C28) : `scenario` en version épique, si sa case est cochée ; sans effet sur un autre
+/// qu'Un seul reviendra.
 fn with_epic_option(form: &NewGameForm, scenario: Scenario) -> Scenario {
-    if epic_offered(form) && form.epic {
+    if form.epic {
         scenario.with_epic_version()
     } else {
         scenario

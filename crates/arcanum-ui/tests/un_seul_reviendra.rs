@@ -187,6 +187,9 @@ fn recap_tells_the_epic_version() {
         recap(&client),
         format!("{base} · version épique · cités au hasard")
     );
+    // Cochée, elle ne se dit pas d'un autre scénario.
+    client.command(Command::ChooseScenario(ScenarioId::FullConquest));
+    assert!(!recap(&client).contains("version épique"));
 }
 
 // --- Partie posée ---
@@ -544,7 +547,7 @@ fn finished(scenario: Scenario, lea: Hex, out: &[PlayerId]) -> GameSession {
     // Sam a le plus de points : ils ne comptent pas.
     events.push(Event::FameGained {
         player: SAM,
-        fame: 20,
+        fame: 120,
     });
     let mut events = rounds(events, scenario.rounds().into(), out);
     events.extend([
@@ -621,6 +624,9 @@ fn end_window_without_a_winner() {
     assert_eq!(window.winner.as_deref(), no_winner);
     assert_eq!(window.reason, "Tous les héros ont été éliminés.");
     assert_eq!(window.lines.len(), 2);
+    // C35 : l'encart de l'éliminé qui regarde n'a pas le liseré du joueur en cours.
+    let session = everyone_out();
+    assert!(!card_of(&session, LEA).current && !card_of(&session, SAM).current);
 }
 
 /// La partie finie `session`, inscrite au fichier des scores.
@@ -729,8 +735,19 @@ fn scores_without_points_sort_last() {
         assert_ne!(cells[0], "—");
         assert_eq!(cells[1], "—");
     }
+    // Les autres colonnes la trient comme les autres : par scénario, elle passe d'un bout à l'autre.
+    let mut firsts = Vec::new();
+    for _ in 0..2 {
+        client.command(Command::SortScores(ScoreColumn::Scenario));
+        firsts.push(cells(&client)[0] == "—");
+    }
+    firsts.sort_unstable();
+    assert_eq!(firsts, [false, true]);
+    // Sam a plus de 100 points dans les deux parties.
     client.command(Command::FilterScores(ScoreColumn::Score, Some(0)));
-    assert!(!cells(&client).contains(&"—".to_string()));
+    let cells = cells(&client);
+    assert_eq!(cells.len(), 1);
+    assert_ne!(cells[0], "—");
 }
 
 // C40 — spec 081, C28.
