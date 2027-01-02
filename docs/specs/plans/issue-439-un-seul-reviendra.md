@@ -59,4 +59,11 @@ Fait : C1 à C25, C41, L1 à L4, A1 à A6. La maquette est fusionnée dans la br
 
 ### Fil 2 : écran (étapes 6 à 9)
 
-À faire.
+- **Source unique** : `PlayerView::portal()` ; l'écran ne recompare ni manche ni figurine.
+- **Étape Options** : six options ; au-delà de quatre, les aides passent en 18 et 15 px pour tenir avec la graine en 1366 × 768.
+- **Étape Scénario** : le huitième scénario débordait en 1366 × 768 ; lignes resserrées, et la liste défile désormais (E6).
+- **Seuil de score** : la spec dit « 50 et plus », le filtre du jeu commence à « 100 et plus » ; le cas vaut pour tout seuil.
+- **Attaque sur le portail** : tant que l'attaquant et le défenseur y sont tous deux, chacun lit « Portail : » avec son propre nom.
+  C'est la lettre de C30 et C33 (« dessus »), le temps d'un combat.
+- **Conditions éprouvées** : 23 retirées une à une ; deux assertions ajoutées (seuil, tri des autres colonnes), deux conditions
+  simplifiées, `with_epic_version()` étant déjà sans effet ailleurs.

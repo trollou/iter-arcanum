@@ -1,6 +1,6 @@
 # #439 — Un seul reviendra (One to Return)
 
-- Statut : validée (Mathieu, 2027-01-01)
+- Statut : implémentée (validée par Mathieu le 2027-01-01, D1 à D3)
 - Issue : #439 (milestone v0.8.0)
 - Dépend de : #193 (conquêtes compétitives), #194 (combat entre joueurs), #191 (moteur à plusieurs), #192 (écran partagé, fenêtre
   de fin), #307 (détail du tableau des scores), #438 (réglage des cités), #201 et #303 (ordinateurs), #502
