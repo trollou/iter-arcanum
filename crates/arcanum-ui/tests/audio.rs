@@ -300,6 +300,27 @@ fn game_over_tells_victory_or_defeat() {
             );
         }
     }
+    // Issue #534 : à plusieurs, victoire si un humain est parmi les vainqueurs ; en coopération,
+    // les vainqueurs sont toute l'équipe ou personne (MKUE p. 20, *Scoring*).
+    for scenario in [
+        ScenarioId::BlitzConquest,
+        ScenarioId::FullConquest,
+        ScenarioId::BlitzCooperation,
+        ScenarioId::FullCooperation,
+    ] {
+        for reason in [AllCitiesConquered, LastRound] {
+            assert_eq!(
+                game_outcome(Some(scenario), reason, true),
+                Victory,
+                "{scenario:?}, {reason:?}"
+            );
+            assert_eq!(
+                game_outcome(Some(scenario), reason, false),
+                Defeat,
+                "{scenario:?}, {reason:?}"
+            );
+        }
+    }
     // La vue porte le scénario : Première reconnaissance perdue.
     let mut events = Sandbox {
         scenario: Scenario::first_reconnaissance().without_dummy(),

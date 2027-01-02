@@ -15,6 +15,7 @@ use support::scenarios::{
     session_of_log,
 };
 
+use arcanum_audio::{Outcome as Heard, SoundSituation};
 use arcanum_core::Action;
 use arcanum_core::{
     DummyHeroChoice, DummyRule, Event, GameConfig, GameEndReason, GameRngs, GameState, Hero, Hex,
@@ -429,6 +430,25 @@ fn team_game(leaders: &[PlayerId], reason: GameEndReason) -> GameSession {
 
 fn accomplished() -> GameSession {
     team_game(&[LEA, LEA, SAM], GameEndReason::AllCitiesConquered)
+}
+
+// Issue #534 — MKUE p. 20, *Scoring* : la mission accomplie fait sonner la victoire, l'échec la
+// défaite.
+#[test]
+fn team_result_is_heard() {
+    for (session, expected) in [
+        (accomplished(), Heard::Victory),
+        (
+            team_game(&[LEA, SAM], GameEndReason::LastRound),
+            Heard::Defeat,
+        ),
+    ] {
+        let client = ClientSession::launch(None).with_game(session);
+        let SoundSituation::GameOver(_, outcome) = client.sound_situation() else {
+            panic!("partie finie");
+        };
+        assert_eq!(outcome, expected);
+    }
 }
 
 // C38 — MKUE p. 20, *Scoring* ; carte de score : le tableau par joueur et la colonne Équipe, les

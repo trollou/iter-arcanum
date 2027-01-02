@@ -81,22 +81,36 @@ pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
         .count()
 }
 
-/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28) ; `human_won` : un
-/// humain est parmi les vainqueurs, ce que seul Un seul reviendra regarde.
+/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec 081, C28) ; `human_won` :
+/// un humain est parmi les vainqueurs.
 pub fn game_outcome(
     scenario: Option<ScenarioId>,
     reason: GameEndReason,
     human_won: bool,
 ) -> Outcome {
-    match (scenario, reason) {
+    // Pas de cas par défaut sur le scénario (issue #534) : le compilateur réclame un choix à chaque
+    // nouveau.
+    let won = match scenario {
         // Q11 : le bac à sable n'a pas d'objectif, rien à perdre.
-        (Some(ScenarioId::Sandbox) | None, _) => Outcome::Victory,
+        Some(ScenarioId::Sandbox) | None => true,
         // Mission accomplie (MKUE p. 19, *Scoring*).
-        (Some(ScenarioId::SoloConquest), GameEndReason::AllCitiesConquered) => Outcome::Victory,
+        Some(ScenarioId::SoloConquest) => reason == GameEndReason::AllCitiesConquered,
         // La cité trouvée est la mission (MKUE p. 18, *your task is to locate its Capital*).
-        (Some(ScenarioId::FirstReconnaissance), GameEndReason::CityRevealed) => Outcome::Victory,
-        // Spec #439 (C40) : un humain sur le portail.
-        (Some(ScenarioId::OneToReturn), _) if human_won => Outcome::Victory,
-        _ => Outcome::Defeat,
+        Some(ScenarioId::FirstReconnaissance) => reason == GameEndReason::CityRevealed,
+        // À plusieurs, les vainqueurs du décompte ; en coopération, toute l'équipe si la mission
+        // est accomplie, personne sinon (MKUE p. 20, *Scoring*) ; Un seul reviendra, qui est sur
+        // le portail (spec #439, C40).
+        Some(
+            ScenarioId::BlitzConquest
+            | ScenarioId::FullConquest
+            | ScenarioId::BlitzCooperation
+            | ScenarioId::FullCooperation
+            | ScenarioId::OneToReturn,
+        ) => human_won,
+    };
+    if won {
+        Outcome::Victory
+    } else {
+        Outcome::Defeat
     }
 }

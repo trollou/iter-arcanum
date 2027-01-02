@@ -148,14 +148,17 @@ arcanum-ui ──► arcanum-audio ──► arcanum-core
 | `Defeat` (jingle de défaite) | `GameEnded`, partie perdue | Idem. |
 | `Preview` (son d'essai) | aucun événement : fenêtre des préférences | Échantillon des effets et du volume général, répété tant qu'on glisse leur curseur (C21). |
 
-**Victoire ou défaite** (demande de Mathieu, 2026-11-20), lue par `sound_situation` dans la vue (`PlayerView::scenario`, son `ScenarioId`
-et `game_end`), et portée par la situation `GameOver` ; le directeur choisit le jingle à l'événement `GameEnded` :
+**Victoire ou défaite** (demande de Mathieu, 2026-11-20), lue par `sound_situation` dans la vue (`PlayerView::scenario`, son `ScenarioId`,
+`game_end` et, à plusieurs, les vainqueurs de `final_scores` et le siège de chacun), et portée par la situation `GameOver` ; le directeur choisit le jingle à l'événement `GameEnded` :
 
 | Scénario | Victoire | Défaite |
 |---|---|---|
 | Conquête en solitaire | `GameEndReason::AllCitiesConquered` (mission accomplie, spec 064 ; MKUE p. 19, *Scoring*) | `LastRound` (mission échouée) |
 | Première reconnaissance | `CityRevealed` : la cité est trouvée, ce qui est la mission (*your task is to locate its Capital*, MKUE p. 18) | `LastRound` : la cité n'est pas trouvée à temps |
 | Bac à sable (sans objectif) | toujours `Victory` : la partie est menée à son terme, il n'y a rien à perdre (Q11) | — |
+| Conquête éclair et totale (issue #534) | un humain est parmi les vainqueurs, même à égalité (MKUE p. 19, *Scoring*) | les vainqueurs sont tous des ordinateurs |
+| Coopération éclair et totale (issue #534) | mission accomplie : toute l'équipe gagne (MKUE p. 20, *Scoring*) | mission échouée |
+| Un seul reviendra (spec #439) | un humain finit sur le portail (MKUE p. 22, *The Winner*) | aucun humain sur le portail |
 
 Une partie chargée déjà finie ne rejoue pas le jingle (seuls les événements nouveaux sonnent).
 
@@ -315,7 +318,10 @@ tests du directeur (aucune partie à jouer) ; les tests de la session partent d'
   (`situation_in_combat_and_after_game_end`).
 - **C28** — Victoire ou défaite de la situation `GameOver`, une ligne par case du tableau : Conquête en solitaire finie par
   `AllCitiesConquered` → victoire, par `LastRound` → défaite ; Première reconnaissance par `CityRevealed` → victoire, par
-  `LastRound` → défaite ; bac à sable → victoire (`game_over_tells_victory_or_defeat`).
+  `LastRound` → défaite ; bac à sable → victoire ; Conquête éclair ou totale, Coopération éclair ou totale (issue #534)
+  et Un seul reviendra (spec #439) → victoire si un humain est parmi les vainqueurs, même à égalité, défaite sinon ; en
+  coopération, l'équipe entière est parmi les vainqueurs quand la mission est accomplie, personne sinon
+  (`game_over_tells_victory_or_defeat`, `team_result_is_heard`).
 - **C29** — Le directeur, à `GameEnded` : `Victory` si la situation dit victoire, `Defeat` sinon
   (`game_ended_plays_victory_or_defeat`).
 
