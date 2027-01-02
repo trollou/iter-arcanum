@@ -751,18 +751,8 @@ pub(crate) fn skill_choice_cards(
         .collect()
 }
 
-/// Rien de fait depuis le début du tour : ni carte, ni déplacement, ni dé, ni jeton, ni cristal,
-/// ni unité, ni interaction, ni combat, ni fait du tour (spec 060, « avant un tour »).
+/// Rien de fait depuis le début du tour, fait du tour compris (spec 060, « avant un tour »). Issue #540 :
+/// le mana dépensé par une défense partielle n'y compte pas.
 fn turn_untouched(p: &PlayerState) -> bool {
-    p.play_area.is_empty()
-        && !p.played_elsewhere
-        && !p.moved_or_fought
-        && p.turn_path.len() <= 1
-        && p.dice_taken.is_empty()
-        && p.spent_mana_tokens.is_empty()
-        && p.crystals_spent.is_empty()
-        && !p.unit_activated
-        && p.interaction.is_none()
-        && p.combat.is_none()
-        && p.turn_facts.is_empty()
+    !turn_begun(p) && p.turn_facts.is_empty()
 }

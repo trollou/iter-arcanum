@@ -130,6 +130,9 @@ fn started(state: &mut GameState, aggressor: PlayerId, defender: PlayerId, hex: 
         p.influence_points = 0;
         p.moved_or_fought = true;
     }
+    if let Some(p) = state.player_mut(defender) {
+        forget_partial_defense(p);
+    }
 }
 
 fn attended(state: &mut GameState, player: PlayerId, full: bool) {
