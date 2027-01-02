@@ -185,9 +185,7 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         // Spec #313 : le tour précédent, avant que la zone de jeu soit défaussée.
         record_previous_turn(p);
         discard_play_area(p);
-        p.move_points = 0;
-        p.influence_points = 0;
-        p.interaction_influence = 0;
+        clear_turn_points(p);
         p.source_dice_forbidden = false;
         // Spec 058 (Q1) : l'avantage posé ce tour servira au tour suivant.
         let calming = p
@@ -200,8 +198,6 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         p.opening_die = None;
         p.opening_die_kept = false;
         p.opening_die_due = false;
-        // MKUE p. 11, 3.d : les points de soin non dépensés sont perdus.
-        p.healing = 0;
         clear_turn_mana(p);
         // Le combat du tour est fini (spec 031) : ses ennemis non vaincus restent.
         p.movement_ended = false;
@@ -366,9 +362,12 @@ fn apply_round_announced(state: &mut GameState, player: &PlayerId) {
 
 /// Issue #536 (MKUE p. 6, 4 ; p. 12, 3.b) : un tour échangé contre l'annonce, ou passé, finit sans
 /// `TurnEnded`. Ce qu'un défenseur partiel gardait jusqu'à la fin de ce tour part avec lui : ses
-/// cartes dans la défausse, pour le mélange de la manche suivante, son mana et ses effets perdus.
+/// cartes dans la défausse, pour le mélange de la manche suivante ; ses points, son mana et ses effets
+/// perdus. Un dé mis sur une couleur attend la nouvelle Source : pas d'étapes de fin du tour
+/// (Compendium, *End of Round* S1).
 fn clear_partial_defense(p: &mut crate::state::PlayerState) {
     discard_play_area(p);
+    clear_turn_points(p);
     clear_turn_mana(p);
     clear_turn_modifiers(p);
 }
@@ -379,6 +378,14 @@ fn discard_play_area(p: &mut crate::state::PlayerState) {
         .extend(p.play_area.drain(..).map(|played| played.card));
     // Spec #6 : les Effets maximum du tour, avec la zone de jeu.
     p.maximal_effects.clear();
+}
+
+/// MKUE p. 11, 3.d : les points non dépensés sont perdus, soin compris.
+fn clear_turn_points(p: &mut crate::state::PlayerState) {
+    p.move_points = 0;
+    p.influence_points = 0;
+    p.interaction_influence = 0;
+    p.healing = 0;
 }
 
 /// MKUE p. 11, 3.a : les jetons retournent à la réserve.

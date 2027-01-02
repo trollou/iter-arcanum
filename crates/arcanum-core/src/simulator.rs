@@ -242,7 +242,8 @@ fn sorted_tokens(tokens: &[ManaColor]) -> Vec<ManaColor> {
 /// L'état, zones de jeu et jetons de mana triés : leur ordre ne change aucune règle (avenant 1 ;
 /// un jeton se dépense par sa couleur, une carte se retrouve par son identifiant). Les cartes
 /// jouées du tour (`turn_cards`, spec #313) et les jetons dépensés (spec 073) suivent les deux
-/// premières listes ; les règles n'en lisent que la présence, jamais l'ordre. Les places connues (spec #302) ne servent qu'au tirage.
+/// premières listes ; les règles n'en lisent que la présence, jamais l'ordre. Les places connues
+/// (spec #302) ne servent qu'au tirage.
 fn normalized(state: &GameState) -> GameState {
     let mut state = state.clone();
     state.known_common.clear();

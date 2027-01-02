@@ -1176,6 +1176,26 @@ fn announcement_clears_the_partial_defense() {
     assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
 }
 
+// Issue #536 — MKUE p. 6, 4 ; Compendium, *End of Round* S1 : l'annonce ne fait pas les étapes de fin du
+// tour, le dé mis sur une couleur pendant la défense revient avec la Source de la manche suivante.
+#[test]
+fn die_set_in_partial_defense_waits_for_the_new_source() {
+    let state = apply(
+        partial_defense_played(1),
+        &Event::DieSet {
+            player: B,
+            die: 0,
+            color: BasicColor::Red,
+        },
+    );
+    let state = act(&state, end_turn(&state));
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(state.dice_set(B), [0]);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert!(state.dice_set(B).is_empty());
+}
+
 // Issue #536 — MKUE p. 6, 3.d et 4 : la manche annoncée par un autre, le défenseur sans carte en main
 // ni dans le deck passe son dernier tour, et ses cartes de la défense sont remélangées.
 #[test]
