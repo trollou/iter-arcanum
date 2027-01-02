@@ -542,6 +542,10 @@ pub(in crate::engine) fn start_turn(p: &mut PlayerState) {
     p.turn_facts.clear();
     p.turn_cards.clear();
     p.played_elsewhere = false;
+    // Issue #533 (MKUE p. 12, 3.b) : ce qu'un défenseur partiel a utilisé au tour d'un autre ne commence
+    // pas le sien.
+    p.unit_activated = false;
+    p.ability_used = false;
     p.spells_cast.clear();
     p.units_fought.clear();
     p.wounds_received_hand = 0;

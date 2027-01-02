@@ -825,6 +825,15 @@ fn round_end_window_reclaims_banners() {
             unit: guardsmen,
         },
     );
+    // L'annonce remplace le tour suivant (issue #533).
+    let next = [
+        Event::TurnEnded { player: SOLO },
+        Event::TurnStarted {
+            player: SOLO,
+            turn: 2,
+        },
+    ];
+    let state = next.iter().fold(state, apply);
     let state = done(&state, Action::AnnounceEndOfRound);
     let window = screen_of(&state, &catalog)
         .banner_reclaim

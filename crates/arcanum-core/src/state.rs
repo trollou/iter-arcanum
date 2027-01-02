@@ -174,6 +174,9 @@ pub(crate) struct PlayerState {
     /// Une unité activée ce tour : le tour est commencé, plus de pillage (spec 041) ; vidé par la
     /// fin du tour.
     pub(crate) unit_activated: bool,
+    /// Une compétence autre que Motivation, un avantage du centre ou une bannière a servi ce tour : le
+    /// tour est commencé, plus d'annonce de fin de manche (issue #533) ; vidé au début du tour.
+    pub(crate) ability_used: bool,
     /// Le village pillé ce tour (spec 041) ; vidé par la fin du tour.
     pub(crate) plundered: bool,
     /// Unités recrutées ce tour, renvoyées ensuite comprises (Récit héroïque, spec 053) ; vidé par

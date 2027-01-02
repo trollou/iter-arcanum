@@ -35,31 +35,36 @@ pub(in crate::engine) fn unit_reward_actions(state: &GameState, p: &PlayerState)
     actions
 }
 
-/// MKUE p. 6, 3 et 3.a : au début du tour, deck vide. Tout ce qu'on fait pendant un tour
-/// commence par jouer une carte, donc « zone de jeu vide » dit que le tour n'est pas commencé.
+/// MKUE p. 6, 3 et 3.a : au début du tour, deck vide.
 pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> bool {
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
         && !state.round_end_announced()
         // Spec #194 (MKUE p. 12, 3 ; FAQ p2) : ni pendant ni après un combat entre joueurs.
         && !state.duel.as_ref().is_some_and(|duel| duel.involves(player))
-        && state.player(player).is_some_and(|p| {
-            p.deck.cards().is_empty()
-                && p.play_area.is_empty()
-                // Issue #504 (spec 040, L3) : ni après l'interaction.
-                && p.interaction.is_none()
-                // Spec #439 (L1 ; MKUE p. 6, 6.b) : ni depuis la case d'un autre, où une unité ou une
-                // compétence l'a mené : il l'attaque ou finit son tour. Sans carte, il n'a que l'annonce.
-                && (must_announce_end_of_round(p)
-                    || !p
-                        .figure
-                        .is_some_and(|hex| other_player_on(state, player, hex)))
-        })
+        && state
+            .player(player)
+            .is_some_and(|p| p.deck.cards().is_empty() && !turn_begun(p))
 }
 
 /// Main, deck et zone de jeu vides.
 pub(crate) fn out_of_cards(p: &PlayerState) -> bool {
     p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
+}
+
+/// Issue #533 (MKUE p. 6, 3 ; Compendium, *Turn Start* S1) : le joueur a commencé son tour, il ne peut
+/// plus l'échanger contre l'annonce. Ce qui se fait avant le tour ne compte pas : pillage,
+/// Motivation, Méditation nocturne, Provisions, Longue Nuit.
+fn turn_begun(p: &PlayerState) -> bool {
+    !p.play_area.is_empty()
+        || card_left_hand(p)
+        // Interaction et combat compris.
+        || p.moved_or_fought
+        || p.unit_activated
+        || p.ability_used
+        || p.tactic
+            .as_ref()
+            .is_some_and(|tactic| tactic.right_moment || tactic.mana_search_used)
 }
 
 /// Issue #504 : une carte a quitté la main ce tour sans rester dans la zone de jeu (bannière
@@ -71,11 +76,10 @@ fn card_left_hand(p: &PlayerState) -> bool {
             .any(|fact| matches!(fact, crate::TurnFact::WoundsHealed { .. }))
 }
 
-/// MKUE p. 6, 3.b (issue privée 86) : main et deck vides au début du tour (zone de jeu vide), le héros
-/// doit annoncer la fin de la manche ; il ne peut ni finir son tour, ni défier, ni attaquer un joueur.
-/// Ne vaut que pendant le tour du joueur : au passage des tours, `out_of_cards`.
-pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
-    out_of_cards(p) && !card_left_hand(p)
+/// MKUE p. 6, 3.b et 3.d : main et deck vides au début du tour. Ne vaut que pendant le tour du
+/// joueur : au passage des tours, `out_of_cards`.
+pub(super) fn nothing_to_play(p: &PlayerState) -> bool {
+    out_of_cards(p) && !turn_begun(p)
 }
 
 /// Les fins de tour légales (spec 016, 025, 034) : pour chaque sous-ensemble des cartes non-Blessure
@@ -85,16 +89,6 @@ pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
 /// main (une seule Blessure), chacune avec ses défausses. Seules restent celles que permet
 /// `end_turn_allowed`. Chaque `discard` est dans l'ordre de la main.
 pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
-    // Issue #504 : avant la retraite forcée, dont les Blessures rempliraient la main. Seulement si
-    // l'annonce est permise : après un combat entre joueurs (artefact volé dans la zone de jeu), dans
-    // une interaction, un assaut coopératif ou après l'annonce d'un autre, il ne reste que la fin du
-    // tour.
-    if state.player(player).is_some_and(must_announce_end_of_round)
-        && state.cooperative_assault.is_none()
-        && can_announce_end_of_round(state, player)
-    {
-        return Vec::new();
-    }
     let after = after_forced_withdrawal(state, player);
     let state = after.as_ref();
     let Some(p) = state.player(player) else {

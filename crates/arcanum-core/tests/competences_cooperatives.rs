@@ -412,6 +412,32 @@ fn ally_gets_calming_the_weather() {
     );
 }
 
+// Issue #533 — MKUE p. 6, 3 : la compétence d'un allié rendue, le tour est commencé : plus d'annonce.
+#[test]
+fn returning_an_allys_skill_begins_the_turn() {
+    let state = centered(
+        end_turn(&three_at_lea()),
+        LEA,
+        Skill::CalmingTheWeather,
+        None,
+    );
+    assert_eq!(picker(&state), MAX);
+    // Sa figurine est posée là depuis son tour d'avant.
+    let state = apply(state, &Event::TurnEnded { player: MAX });
+    let state = state
+        .deck(MAX)
+        .to_vec()
+        .into_iter()
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDrawn { player: MAX, card })
+        });
+    let announces =
+        |state: &GameState| legal_actions(state, MAX).contains(&Action::AnnounceEndOfRound);
+    assert!(announces(&state));
+    let uses = skill_uses(&state, MAX, Skill::CalmingTheWeather);
+    assert!(!announces(&act(&state, uses[0].clone())));
+}
+
 // C9 — MKUE p. 5, 4.b ; Compendium, *Skill Tokens* S5 : au tour suivant du propriétaire, plus rien.
 #[test]
 fn owner_takes_skill_back_without_advantage() {

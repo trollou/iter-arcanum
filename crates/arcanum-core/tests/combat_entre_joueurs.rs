@@ -132,56 +132,49 @@ fn without_cards(state: GameState, player: PlayerId) -> GameState {
     state
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer, pas attaquer.
+/// A, des Paysans avec lui, sans carte ou non, à côté de B posé sur `hex`.
+fn beside_b(state: &GameState, hex: Hex, cards: bool) -> GameState {
+    let state = recruited(&placed(state, B, hex), A, UnitCard::new(Unit::Peasants, 1));
+    if cards {
+        state
+    } else {
+        without_cards(state, A)
+    }
+}
+
+// L15, issue #533 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer et rien d'autre, donc
+// pas de Déplacement des Paysans pour attaquer B.
 #[test]
 fn no_attack_when_end_of_round_must_be_announced() {
-    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
-    let state = without_cards(placed(&state, A, PLAIN), A);
-    assert!(!legal(&state).contains(&attack_b()));
-    assert!(!can_end_turn(&state));
+    let start = start(Scenario::blitz_conquest());
+    let state = beside_b(&start, PLAIN, false);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+    assert!(peasants_walk(&beside_b(&start, PLAIN, true)).is_some());
     let state = act(&state, Action::AnnounceEndOfRound);
     assert_eq!(picker(&state), B);
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b ; p. 7, 8.b : entrer chez l'autre, présent, serait l'attaquer.
+// L15, issue #533 — MKUE p. 6, 3.b ; p. 7, 8.b : ni pour entrer chez l'autre, présent, ni sur sa case.
 #[test]
 fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
-    let state = move_points(&keep_of_b(), 3);
-    assert!(legal(&state).contains(&Action::MoveHero { to: KEEP }));
-    let state = without_cards(state, A);
-    assert!(
-        legal(&state)
-            .iter()
-            .any(|action| matches!(action, Action::MoveHero { .. }))
+    // A a fini son tour d'avant devant la forteresse.
+    let state = apply(keep_of_b(), &Event::TurnEnded { player: A });
+    assert_eq!(
+        legal(&beside_b(&state, KEEP, false)),
+        [Action::AnnounceEndOfRound]
     );
-    assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
+    assert!(peasants_walk(&beside_b(&state, KEEP, true)).is_some());
 }
 
-// L15, spec #439 (L1) — MKUE p. 6, 3.b : entrer chez un autre héros obligerait à l'attaquer ; annoncée de là, la
-// fin de la manche laisserait deux figurines sur la même case. Ni pas, ni trajet.
-#[test]
-fn no_entry_onto_another_hero_when_end_of_round_must_be_announced() {
-    let joins = |state: &GameState, hex: Hex| {
-        legal(state).iter().any(|action| {
-            *action == Action::MoveHero { to: hex } || *action == Action::FollowRoute { to: hex }
-        })
-    };
-    let b_on = |hex| {
-        let state = placed(&start(Scenario::blitz_conquest()), B, hex);
-        move_points(&state, 8)
-    };
-    let (near, far) = (PLAIN, Hex::new(2, -1));
-    for hex in [near, far] {
-        let state = b_on(hex);
-        assert!(joins(&state, hex));
-        let state = without_cards(state, A);
-        assert!(!joins(&state, hex));
-        let other = if hex == near { far } else { near };
-        assert!(joins(&state, other));
-    }
+/// L'activation des Paysans qui donne Déplacement 2.
+fn peasants_walk(state: &GameState) -> Option<Action> {
+    legal(state)
+        .into_iter()
+        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
+        .find(|action| act(state, action.clone()).move_points(A) == 2)
 }
 
-// L17, spec #439 (L1) — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
+// L17, issue #533 — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
 // carte jouée, on l'attaque ou on subit la retraite forcée ; l'annonce laisserait deux figurines sur la même case.
 #[test]
 fn no_announcement_from_another_heros_space() {
@@ -197,11 +190,7 @@ fn no_announcement_from_another_heros_space() {
     let state = recruited(&state, A, UnitCard::new(Unit::Peasants, 1));
     let announces = |state: &GameState| legal(state).contains(&Action::AnnounceEndOfRound);
     assert!(announces(&state));
-    let walk = legal(&state)
-        .into_iter()
-        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
-        .find(|action| act(&state, action.clone()).move_points(A) == 2)
-        .expect("Déplacement 2 des Paysans");
+    let walk = peasants_walk(&state).expect("Déplacement 2 des Paysans");
     let state = act(&act(&state, walk), Action::MoveHero { to: PLAIN });
     assert!(!announces(&state) && legal(&state).contains(&attack_b()));
     // Jeton de B retourné : pas d'attaque, mais la fin du tour, avec sa retraite.
@@ -345,6 +334,13 @@ fn defender_may_plunder_before_choosing() {
     assert!(legal(&state).contains(&attend(true)));
     let state = act(&state, attend(false));
     assert!(!legal_actions(&state, B).contains(&Action::PlunderVillage));
+}
+
+// C6, issue #533 : sans carte en main ni dans le deck, le défenseur ne pille pas, il n'y a rien à piocher.
+#[test]
+fn defender_without_cards_does_not_plunder() {
+    let legal_now = legal(&without_cards(attacked_on(VILLAGE), B));
+    assert_eq!(legal_now, [attend(false)]);
 }
 
 // C7 — MKUE p. 12, 3.a : défense complète.
@@ -1017,6 +1013,45 @@ fn partial_defender_keeps_play_area_until_next_turn() {
     let state = act(&state, end_turn(&state));
     assert!(!in_play(&state));
     assert!(state.discard_pile(B).contains(&swiftness));
+}
+
+// Issue #533 — MKUE p. 12, 3.b ; p. 6, 3 ; Compendium, *End of Round* S5 : l'unité activée en défense
+// partielle ne commence pas le tour suivant du défenseur, qui peut, ou doit, annoncer.
+#[test]
+fn partial_defender_may_announce_on_his_next_turn() {
+    for cards in [true, false] {
+        let peasants = UnitCard::new(Unit::Peasants, 1);
+        let state = recruited(&duel_on(PLAIN, false), B, peasants);
+        let drawn = state.deck(B).to_vec();
+        let state = if cards {
+            drawn.into_iter().fold(state, |state, card| {
+                apply(state, &Event::CardDrawn { player: B, card })
+            })
+        } else {
+            without_cards(state, B)
+        };
+        // B passe, A passe ; la mêlée, A passe : B attaque avec ses Paysans.
+        let state = (0..3).fold(state, |state, _| act(&state, Action::PassDuelAttack));
+        assert_eq!(picker(&state), B);
+        let activate = legal(&state)
+            .into_iter()
+            .find(|action| matches!(action, Action::ActivateUnit { .. }))
+            .expect("les Paysans servent en défense partielle");
+        let state = act(&state, activate);
+        let state = [
+            Event::DuelEnded { winner: None },
+            Event::TurnEnded { player: A },
+        ]
+        .iter()
+        .fold(state, apply);
+        let turn = state.turn() + 1;
+        let state = apply(state, &Event::TurnStarted { player: B, turn });
+        assert!(
+            legal(&state).contains(&Action::AnnounceEndOfRound),
+            "{cards}"
+        );
+        assert_eq!(legal(&state).len() > 1, cards);
+    }
 }
 
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux

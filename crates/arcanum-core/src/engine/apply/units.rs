@@ -32,6 +32,7 @@ pub(super) fn unit_event(state: &mut GameState, event: &Event) {
             if let Some(p) = state.player_mut(*player)
                 && let Some(owned) = p.units.iter_mut().find(|owned| owned.card == *unit)
             {
+                p.ability_used = true;
                 match enemy {
                     Some(enemy) => {
                         owned.ready = false;

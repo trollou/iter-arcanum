@@ -794,7 +794,9 @@ fn units_are_readied_at_the_new_round() {
     .state();
     let state = spent(spent(state, peasants()), guardsmen());
     let state = wounded(state, guardsmen(), 1);
-    // Deck vide au début du tour : la fin de manche s'annonce.
+    // Deck vide au début du tour suivant (issue #533) : la fin de manche s'annonce.
+    let ended = Event::TurnEnded { player: SOLO };
+    let state = apply(state, &ended);
     let deck = state.deck(SOLO).to_vec();
     let state = deck.into_iter().fold(state, |state, card| {
         apply(state, &Event::CardDrawn { player: SOLO, card })

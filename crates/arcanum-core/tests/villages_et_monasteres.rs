@@ -1413,3 +1413,19 @@ fn plundering_only_before_the_turn() {
         1
     );
 }
+
+// Issue #533 — Compendium, *Turn Start* S1, I ; *Miscellaneous* S5 : piller se fait avant le tour, qui
+// n'est pas commencé ; deck vide, l'annonce de la fin de la manche reste permise.
+#[test]
+fn plundering_still_allows_the_announcement() {
+    let state = at_village();
+    let state = state
+        .deck(SOLO)
+        .to_vec()
+        .into_iter()
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDrawn { player: SOLO, card })
+        });
+    let state = done(&state, Action::PlunderVillage);
+    assert!(legal(&state).contains(&Action::AnnounceEndOfRound));
+}

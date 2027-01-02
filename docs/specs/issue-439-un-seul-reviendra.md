@@ -258,9 +258,9 @@ deux vainqueurs (L1) ; rejouées sur le code corrigé, sans autre réglage, jama
 
 - **L1** — Deux figurines sur le portail fermé à la fin : impossible. Un joueur qui finit son tour sur la case d'un autre doit
   l'attaquer (C16) ou subit la retraite forcée (C18), et un effet qui déplace suit la même règle.
-  Sans carte en main ni dans le deck, il ne peut qu'annoncer la fin de la manche (MKUE p. 6, 3.b), pas attaquer : il n'entre
-  donc pas sur la case d'un autre (`no_entry_onto_another_hero_when_end_of_round_must_be_announced`, trouvé en arène : deux
-  vainqueurs). Avec des cartes, arrivé là par une unité ou une compétence, il ne peut plus annoncer
+  Sans carte en main ni dans le deck, il ne peut qu'annoncer la fin de la manche (MKUE p. 6, 3.b), sans se déplacer
+  (`no_attack_when_end_of_round_must_be_announced` ; trouvé en arène : deux vainqueurs). Avec des cartes, arrivé là par une
+  unité ou une compétence, son tour est commencé (issue #533), il ne peut plus annoncer
   (`no_announcement_from_another_heros_space`). Les deux valent pour tous les scénarios (spec #194, L15 et L17).
 - **L2** — Retraite forcée hors du portail fermé : il compte comme case sécurisée s'il est libre, pas s'il est occupé (MKUE p. 7,
   7.d et 8.e).

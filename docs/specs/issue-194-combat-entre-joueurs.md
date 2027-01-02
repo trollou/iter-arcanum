@@ -330,20 +330,20 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
 - **L12** — Valider une attaque à 0 point, ou passer avec des points d'attaque en cours : refusés.
 - **L13** — Voler ou repousser en phase à distance : refusés (p. 12, 5 ; p. 13, 2).
 - **L14** — Assigner plus que les dégâts restants ; blesser une unité déjà blessée : refusés (p. 12, 5.a et 5.c).
-- **L15** (issue #504) — Attaquer, ou entrer dans la forteresse de l'autre, présent, sans carte en main ni dans le deck
-  au début du tour : refusé ; il faut annoncer la fin de la manche (p. 6, 3.b ;
-  `no_attack_when_end_of_round_must_be_announced`,
-  `no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Spec #439 (L1) : entrer sur la case d'un
-  autre héros aussi, puisqu'il faudrait l'attaquer (`no_entry_onto_another_hero_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le
-  tour (bannière assignée, Blessure soignée), l'attaque reste permise (`last_card_assigned_still_attacks`).
+- **L15** (issues #504 et #533) — Sans carte en main ni dans le deck au début du tour, le joueur ne peut qu'annoncer la fin de la
+  manche (p. 6, 3.b et 4 ; spec 023, *Tour commencé*) : ni attaque (`no_attack_when_end_of_round_must_be_announced`), ni
+  entrée dans la forteresse de l'autre ou sur sa case
+  (`no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le tour
+  (bannière assignée, Blessure soignée), l'attaque reste permise (`last_card_assigned_still_attacks`).
 - **L16** (issue #504) — Plus de carte en cours de tour : le joueur peut finir son tour
   (`last_card_assigned_still_ends_turn`, `last_wound_healed_still_ends_turn`), et aussi chaque fois que l'annonce n'est
   plus permise : après un combat entre joueurs (`out_of_cards_after_duel_still_ends_turn`), après une interaction
   (`out_of_cards_during_interaction_still_ends_turn`), à la fin d'un assaut coopératif
   (`participant_out_of_cards_still_ends_turn`) et dans le dernier tour d'une manche déjà annoncée
   (`out_of_cards_in_last_turn_of_round_still_ends_turn`).
-- **L17** (spec #439, L1) — Arrivé sur la case d'un autre héros par une unité ou une compétence, sans carte jouée : il ne peut
-  plus annoncer la fin de la manche, il l'attaque ou finit son tour (p. 6, 6.b ; `no_announcement_from_another_heros_space`).
+- **L17** (issue #533) — Arrivé sur la case d'un autre héros par une unité ou une compétence, sans carte jouée : son tour est
+  commencé, il ne peut plus annoncer la fin de la manche (spec 023) ; il l'attaque ou finit son tour (p. 6, 6.b ;
+  `no_announcement_from_another_heros_space`).
 
 ## Information cachée
 
