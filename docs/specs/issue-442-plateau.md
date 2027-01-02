@@ -21,11 +21,11 @@ comprises, et peut demander que chaque tuile révélée soit **tournée au hasar
 
 - **Forme et nombre de tuiles** (MKUE p. 16, *Map Shape and Number of Tiles*) : ceux du scénario sont une recommandation, tout
   autre choix est permis, nombre de cités compris. Le livret ne donne pas de bornes ; celles-ci sont les nôtres.
-- **Formes proposées** (p. 14) : en coin, ouvert sur 3, 4 ou 5 colonnes. « En coin » refuse les tuiles royaume sur la côte ;
+- **Formes proposées** (p. 14) : plateau en pyramide, plateau ouvert (5 colonnes), plateau ouvert limité à 4 ou 3 colonnes. Le plateau en pyramide refuse les tuiles royaume sur la côte ;
   seul le bac à sable garde son propre coin, sans cette règle. La forme donne la tuile de départ et les 2 ou 3 tuiles révélées
   d'avance : elle n'ajoute pas de tuiles, celles-ci sont comptées dans la campagne (Compendium, *Setup* S1).
 - **Bornes** : campagne de **5 à 11**, royaume sans cité de **0 à 4**, cités de **1 à 4**. Le haut est tout ce que le jeu de
-  base contient. En coin, à 3 tuiles campagne, les tuiles royaume ne trouvent souvent plus de place ; à 5, cela n'arrive presque
+  base contient. En pyramide, à 3 tuiles campagne, les tuiles royaume ne trouvent souvent plus de place ; à 5, cela n'arrive presque
   jamais (voir Essai de faisabilité).
 - **Cités en plus ou en moins** : leurs niveaux suivent la liste du scénario, le dernier valant pour les suivantes (spec 062).
   Conquête en solitaire : 5 avec une cité ; 5, 8, 8 avec trois. « Toutes les cités » (fin de partie, décompte) compte celles de
@@ -42,9 +42,8 @@ comprises, et peut demander que chaque tuile révélée soit **tournée au hasar
 
 ## Modèle
 
-Termes du glossaire : Forme du plateau de jeu, En coin, Ouverte, Colonne, Côte, Pioche de tuiles, Tuile royaume de cité / sans
-cité, Emplacement de tuile. Nouveau, ajouté par cette PR : *Random Tiles Orientation*, **Orientation au hasard** (provisoire,
-sans source française).
+Termes du glossaire : Forme du plateau de jeu, Plateau en pyramide, Plateau ouvert, Colonne, Côte, Pioche de tuiles, Tuile royaume de cité / sans
+cité, Emplacement de tuile. Nouveau, ajouté par cette PR : *Random Tiles Orientation*, **Orientation au hasard**.
 
 - **Scénario** : la **forme choisie** (aucune par défaut : celle du scénario), un **écart** pour chacune des trois sortes de
   tuiles (0 par défaut) et l'**orientation au hasard** (non par défaut). Des écarts, comme pour le niveau des cités :
@@ -62,20 +61,20 @@ sans source française).
 - **Score inscrit** (`ScoreRecord`) : la forme si elle diffère de celle du scénario, les nombres de tuiles s'ils en diffèrent,
   l'orientation au hasard. Absents d'une partie d'avant.
 
-**Essai de faisabilité** (`cargo run --release -p arcanum-core --example plateau -- 1500 "en coin"`, maquette) : on révèle toute
-la pioche en choisissant chaque emplacement au hasard parmi ceux qu'un héros peut atteindre à pied. 1500 graines en coin, 300
+**Essai de faisabilité** (`cargo run --release -p arcanum-core --example plateau -- 1500 "en pyramide"`, maquette) : on révèle toute
+la pioche en choisissant chaque emplacement au hasard parmi ceux qu'un héros peut atteindre à pied. 1500 graines en pyramide, 300
 pour les autres formes.
 
 | Plateau | Pioche bloquée, tuiles droites / tournées |
 |---|---|
-| En coin, 3 campagne (sous la borne, 300 graines) | 37 % / 38 % |
-| En coin, 5 campagne | 0 % / 0,1 à 0,2 % |
-| En coin, 6 campagne | 0 % / 0 à 0,1 % |
-| En coin, 7 et 11 campagne | 0 % / 0 % |
+| En pyramide, 3 campagne (sous la borne, 300 graines) | 37 % / 38 % |
+| En pyramide, 5 campagne | 0 % / 0,1 à 0,2 % |
+| En pyramide, 6 campagne | 0 % / 0 à 0,1 % |
+| En pyramide, 7 et 11 campagne | 0 % / 0 % |
 | Ouvert sur 3, 4 ou 5 colonnes, de 5 à 11 campagne | 0 % / 0 % |
 
 Une cité entourée de lacs et de montagnes, hors d'atteinte sans carte, reste rare et ne vient pas de l'orientation : de 1,4 à
-3,2 % des plateaux en coin avec les tuiles droites, de 0,5 à 1,6 % avec les tuiles tournées. Aucune correction n'est prévue, le
+3,2 % des plateaux en pyramide avec les tuiles droites, de 0,5 à 1,6 % avec les tuiles tournées. Aucune correction n'est prévue, le
 livret n'en donne pas.
 
 **Ordinateurs** : 15 parties d'essai (Conquête en solitaire petite, grande et tournée ; Conquête éclair à quatre cités) avec le
@@ -104,13 +103,13 @@ Un événement à part, plutôt qu'un champ de `TileRevealed` : les sauvegardes 
 
 ## Comportements attendus
 
-Sauf mention : Conquête en solitaire (en coin ; 7 tuiles campagne, 2 royaume sans cité, 2 cités).
+Sauf mention : Conquête en solitaire (en pyramide ; 7 tuiles campagne, 2 royaume sans cité, 2 cités).
 
 ### Forme et tuiles (moteur)
 
-- **C1** — Forme « ouvert, 3 colonnes » : tuile de départ B, trois tuiles campagne révélées, 4 encore dans la pioche ; la côte
+- **C1** — Forme « Plateau ouvert limité à 3 colonnes » : tuile de départ B, trois tuiles campagne révélées, 4 encore dans la pioche ; la côte
   est celle des trois colonnes (`chosen_shape_replaces_the_scenario_one`) — MKUE p. 14 ; p. 16.
-- **C2** — Conquête totale à 4 joueurs (5 colonnes), forme « en coin » : tuile de départ A, deux tuiles révélées, et une tuile
+- **C2** — Conquête totale à 4 joueurs (5 colonnes), forme « Plateau en pyramide » : tuile de départ A, deux tuiles révélées, et une tuile
   royaume est refusée sur la côte (`chosen_wedge_keeps_core_tiles_off_the_coast`) — MKUE p. 14, *Wedge Map*.
 - **C3** — Écarts +2 campagne, −1 royaume, +1 cité : la pioche et les tuiles révélées ont 9 tuiles campagne, 1 royaume sans cité
   et 3 cités, les campagnes au-dessus (`tile_changes_resize_the_deck`) — MKUE p. 3.
@@ -158,15 +157,15 @@ Sauf mention : Conquête en solitaire (en coin ; 7 tuiles campagne, 2 royaume sa
 
 - **C19** — Les étapes sont Scénario, Joueurs, Héros, **Plateau**, Options ; ← et → les parcourent dans cet ordre
   (`board_step_comes_before_options`).
-- **C20** — L'étape Plateau montre la forme, les tuiles, l'orientation, puis le niveau des cités, les cités au hasard et la
+- **C20** — L'étape Plateau montre la forme, les tuiles, l'orientation, puis le niveau des cités, les cités aléatoires et la
   Mégapole. L'étape Options n'a plus ces trois-là ; elle garde le fantôme, l'assaut coopératif, les interactions et la graine
   (`city_options_move_to_the_board_step`).
 - **C21** — Première reconnaissance : « Ce scénario se joue sur son propre plateau. » à l'étape Plateau, et rien d'autre,
   tutoriel ou non, à tout nombre de joueurs (`first_reconnaissance_has_no_board_setting`).
 - **C22** — Bac à sable, étape Options : « Pas d'option pour ce scénario. » (`sandbox_options_step_says_it_is_empty`) —
   `ergonomie.md`, E7.
-- **C23** — Liste des formes : les quatre, celle du scénario suivie de « (prévu) ». Conquête totale : « En coin (prévu) » à 2
-  joueurs, « Ouvert, 5 colonnes (prévu) » à 4. Choisir la forme prévue revient à ne rien régler
+- **C23** — Liste des formes : les quatre, celle du scénario suivie de « (prévu) ». Conquête totale : « Plateau en pyramide (prévu) » à 2
+  joueurs, « Plateau ouvert (prévu) » à 4. Choisir la forme prévue revient à ne rien régler
   (`shape_list_marks_the_planned_one`).
 - **C24** — Compteurs : Conquête totale à 2 joueurs montre 8, 1 et 2. « + » deux fois sur Campagne : « 10 » et « prévu : 8 » à
   côté ; revenu à 8, la mention disparaît (`tile_counters_show_what_was_planned`).
@@ -192,7 +191,7 @@ Sauf mention : Conquête en solitaire (en coin ; 7 tuiles campagne, 2 royaume sa
 - **C33** — Infobulle d'un emplacement à explorer, coût, côte et tuiles interdites : ceux de la forme choisie (tests existants,
   avec `Scenario::shape`) ; vérification à l'œil sur chaque forme.
 - **C34** — Score inscrit d'une Conquête en solitaire à 3 colonnes, 9 tuiles campagne, 2 royaume, 3 cités, tuiles tournées ; son
-  détail dans le tableau des scores montre « Forme du plateau : Ouvert, 3 colonnes », « Tuiles : 9 campagne, 2 royaume, 3
+  détail dans le tableau des scores montre « Forme du plateau : Plateau ouvert limité à 3 colonnes », « Tuiles : 9 campagne, 2 royaume, 3
   cité(s) » et « Orientation au hasard » (`score_records_the_board_settings`).
 - **C35** — Partie sans réglage, ou inscrite avant cette spec : aucune de ces lignes ; un fichier des scores de la v0.7.0 se lit
   sans perte (`score_without_board_settings_shows_nothing`).
@@ -201,7 +200,7 @@ Sauf mention : Conquête en solitaire (en coin ; 7 tuiles campagne, 2 royaume sa
 
 Arène, niveau Normal, graines à partir de 442 000, jamais vues.
 
-- **A1** — Aucune partie bloquée ni anomalie sur 60 parties : Conquête en solitaire au plus petit (5, 0, 1, en coin, tournée) et
+- **A1** — Aucune partie bloquée ni anomalie sur 60 parties : Conquête en solitaire au plus petit (5, 0, 1, en pyramide, tournée) et
   au plus grand (11, 4, 4, 3 colonnes, tournée), Conquête éclair à 2 (5 colonnes, 4 cités, tournée), 20 chacune.
 - **A2** — Sur ces parties, 99 % des décisions sous 0,6 s, la plus longue sous 1,5 s (essai : 0,45 s et 0,62 s).
 - **A3** — Expert, Conquête en solitaire à quatre cités, 4 parties : sans anomalie. Son juge a appris sur les plateaux du
@@ -229,11 +228,11 @@ règle testée ne change : seuls changent la place des réglages et les fichiers
 
 ## Cas limites et refus
 
-- **L1** — Pioche bloquée en coin avec très peu de tuiles (au pire 2 plateaux sur 1000 dans l'essai) : rien de particulier, la
+- **L1** — Pioche bloquée en pyramide avec très peu de tuiles (au pire 2 plateaux sur 1000 dans l'essai) : rien de particulier, la
   partie va jusqu'à sa dernière manche.
 - **L2** — Onze tuiles campagne dans la pioche : il n'y a plus de tuile de campagne écartée à révéler ensuite, seulement des
   tuiles royaume sans cité, ou rien si les quatre sont prises. Règle et infobulle existantes (`NextTile`).
-- **L3** — Quatre cités et cités au hasard : chaque couleur sert une fois (#438, C6).
+- **L3** — Quatre cités et cités aléatoires : chaque couleur sert une fois (#438, C6).
 - **L4** — Réglages faits, puis Première reconnaissance choisie : la partie ne les porte pas ; en revenant à un autre scénario,
   ils sont encore là.
 - **L5** — Bac à sable : ses tuiles campagne sortent par numéro, de 1 au nombre choisi.
@@ -269,11 +268,11 @@ ordinateur ne peut pas la lire (C17). Aucun champ ajouté à la vue.
 | `new_game.board.none` | Ce scénario se joue sur son propre plateau. | This scenario is played on its own map. | |
 | `new_game.options.none` | Pas d'option pour ce scénario. | No option for this scenario. | |
 | `new_game.board.shape` | Forme du plateau | Map shape | |
-| `new_game.board.wedge` | En coin | Wedge | |
-| `new_game.board.open_3` | Ouvert, 3 colonnes | Open, 3 columns | |
-| `new_game.board.open_4` | Ouvert, 4 colonnes | Open, 4 columns | |
-| `new_game.board.open_5` | Ouvert, 5 colonnes | Open, 5 columns | |
-| `new_game.board.planned_shape` | {shape} (prévu) | {shape} (default) | « En coin » |
+| `new_game.board.wedge` | Plateau en pyramide | Wedge | |
+| `new_game.board.open_3` | Plateau ouvert limité à 3 colonnes | Open, 3 columns | |
+| `new_game.board.open_4` | Plateau ouvert limité à 4 colonnes | Open, 4 columns | |
+| `new_game.board.open_5` | Plateau ouvert | Open, 5 columns | |
+| `new_game.board.planned_shape` | {shape} (prévu) | {shape} (default) | « Plateau en pyramide » |
 | `new_game.board.wedge_help` | Étroit au départ, puis de plus en plus large. Les tuiles royaume ne vont pas sur la côte. Convient à 2 ou 3 joueurs. | Narrow at first, then wider and wider. Core tiles cannot go on the coast. Suits 2 or 3 players. | |
 | `new_game.board.open_3_help` | Trois tuiles ouvertes au départ, puis un couloir de trois colonnes : les joueurs se croisent toute la partie. Convient à 2 ou 3 joueurs. | Three tiles open at the start, then a three-column corridor: players meet all game long. Suits 2 or 3 players. | |
 | `new_game.board.open_4_help` | Trois tuiles ouvertes au départ, puis quatre colonnes. Convient à 3 joueurs qui veulent de la place, ou à 4 qui veulent se croiser. | Three tiles open at the start, then four columns. Suits 3 players who want room, or 4 who want to meet. | |
@@ -289,16 +288,20 @@ ordinateur ne peut pas la lire (C17). Aucun champ ajouté à la vue.
 | `new_game.board.rotation` | Orientation au hasard | Random orientation | |
 | `new_game.board.rotation_help` | Chaque tuile révélée est tournée au hasard : les mêmes tuiles ne donnent plus les mêmes paysages. | Each revealed tile is turned at random: the same tiles no longer make the same landscapes. | |
 | `new_game.board.legend` | Or : départ. Vert : tuiles déjà révélées. Gris : à explorer. | Gold: start. Green: tiles already revealed. Grey: to explore. | |
-| `new_game.recap_wedge` | plateau en coin | wedge map | |
+| `new_game.recap_wedge` | plateau en pyramide | wedge map | |
 | `new_game.recap_open` | plateau ouvert, {columns} colonnes | open map, {columns} columns | « 3 » |
 | `new_game.recap_countryside` | {count} tuile(s) campagne | {count} countryside tile(s) | « 10 » |
 | `new_game.recap_core` | {count} tuile(s) royaume sans cité | {count} core tile(s) without a city | « 1 » |
 | `new_game.recap_cities` | {count} cité(s) | {count} city tile(s) | « 3 » |
 | `new_game.recap_rotation` | orientation au hasard | random orientation | |
 | `menu.tiles.rotation` | Chaque tuile révélée est tournée au hasard | Each revealed tile is turned at random | |
-| `scores.shape` | Forme du plateau : {shape} | Map shape: {shape} | « Ouvert, 3 colonnes » |
+| `scores.shape` | Forme du plateau : {shape} | Map shape: {shape} | « Plateau ouvert limité à 3 colonnes » |
 | `scores.tiles` | Tuiles : {countryside} campagne, {core} royaume, {cities} cité(s) | Tiles: {countryside} countryside, {core} core, {cities} city | « 9 », « 2 », « 3 » |
 | `scores.rotation` | Orientation au hasard | Random orientation | |
+
+Les noms des formes sont ceux du livret de scénarios français (D4). Formes courtes : le récapitulatif garde « plateau ouvert,
+{columns} colonnes ». Si un nom entier ne tient pas dans la liste ou dans le détail d'un score à 1366 × 768, on y écrit « Pyramide »,
+« Ouvert », « Ouvert limité à 4 (ou 3) colonnes », et cette spec le note.
 
 Clé réutilisée : `new_game.recap_choice`, dont le « · » sépare les ajouts du récapitulatif.
 
@@ -313,7 +316,7 @@ Captures de la maquette (1366 × 768) dans les fichiers du projet, `captures/442
 
   ```
   Forme du plateau
-  [ Ouvert, 3 colonnes           ▾ ]
+  [ Plateau ouvert limité à 3 colonnes ▾ ]
   Tuiles
   Campagne   [−] 10 [+]  prévu : 8
   Royaume    [−]  1 [+]
@@ -322,7 +325,7 @@ Captures de la maquette (1366 × 768) dans les fichiers du projet, `captures/442
 
   Niveau des cités   [−]  0  [+]
     Niveaux : 4, 4, 4
-  [ ] Cités au hasard
+  [ ] Cités aléatoires
   [ ] Mégapole
   ```
 
@@ -370,3 +373,5 @@ Aucune.
 - **D3** (Mathieu, 2027-01-01) — **Première reconnaissance** n'a pas ces réglages (ancienne Q3). Cas : C21, L4.
 - **Schéma de la forme** : chaque tuile dessinée par ses sept cases droites, après la remarque de Mathieu sur les tuiles penchées
   de la première maquette (2027-01-01). Cas : C31.
+- **D4** (Mathieu, 2027-01-02) — Noms français du livret de scénarios : « Plateau en pyramide », « Plateau ouvert » (5 colonnes),
+  « Plateau ouvert limité à 4 ou 3 colonnes ».
