@@ -4,6 +4,7 @@
 
 mod support;
 
+use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
 use arcanum_audio::{Outcome as SoundOutcome, SoundSituation};
@@ -353,6 +354,35 @@ fn last_night_reminds_the_goal() {
     assert_eq!(note(&finished(one_to_return(), PLAIN, &[])), None);
 }
 
+// C30, C33 : entrée sur le portail que Sam occupe, Léa ne le tient pas.
+#[test]
+fn portal_still_held_by_the_other_hero() {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../scripts/parties/portail-dispute.json");
+    let prepared = GameSession::from_save(&path).expect("partie préparée");
+    let mut events: Vec<Event> = prepared
+        .runner()
+        .log()
+        .entries()
+        .iter()
+        .map(|entry| entry.event.clone())
+        .collect();
+    events.push(Event::HeroMoved {
+        player: LEA,
+        from: PLAIN,
+        to: PORTAL,
+        cost: 0,
+    });
+    let session = session_of_log(events, 2);
+    assert_eq!(session.view().player, LEA);
+    assert_eq!(
+        note(&session).as_deref(),
+        Some("Dernière Nuit : soyez sur le portail à la fin pour gagner.")
+    );
+    let bar = bar_of(&session.view(), &french());
+    assert_eq!(bar.portal.as_deref(), Some("Portail : Sam"));
+}
+
 /// Le plateau d'une session, la souris sur le portail.
 fn hovered_portal(session: &GameSession) -> BoardScreen {
     let catalog = french();
@@ -439,6 +469,20 @@ fn eliminated_player_card() {
     // La manche 2 seulement, et seulement s'il y a un éliminé.
     assert_eq!(note(&three_at(3, PLAIN)), None);
     assert_eq!(note(&two_at(one_to_return(), 2, PLAIN, FOREST)), None);
+}
+
+// C35 : il n'a pas de dernier tour à jouer.
+#[test]
+fn eliminated_card_has_no_last_turn() {
+    let mut events = setup(one_to_return(), 3);
+    events.extend([to(LEA, PLAIN), to(SAM, FOREST)]);
+    let mut events = rounds(events, 2, &[ZOE]);
+    events.push(Event::EndOfRoundAnnounced { player: SAM });
+    let session = session_of_log(events, 3);
+    assert_eq!(session.view().round_announced_by, Some(SAM));
+    let card = card_of(&session, ZOE);
+    assert_eq!(card.eliminated.as_deref(), Some("Éliminé"));
+    assert_eq!(card.last_turn_played, None);
 }
 
 // C35, D2 : le seul survivant voit toujours les autres, et leurs noms.
@@ -539,6 +583,15 @@ fn eliminated_human_watches_the_computers() {
 
 /// La dernière manche finie à trois : Léa sur `lea`, Sam ailleurs, `out` éliminés.
 fn finished(scenario: Scenario, lea: Hex, out: &[PlayerId]) -> GameSession {
+    finished_by(scenario, (LEA, PLAIN, lea), out)
+}
+
+/// De même, `player` allant à la fin de `from` à `hex`.
+fn finished_by(
+    scenario: Scenario,
+    (player, from, hex): (PlayerId, Hex, Hex),
+    out: &[PlayerId],
+) -> GameSession {
     let mut events = setup(scenario, 3);
     events.extend([to(SAM, FOREST), to(LEA, PLAIN)]);
     if !out.contains(&ZOE) {
@@ -552,9 +605,9 @@ fn finished(scenario: Scenario, lea: Hex, out: &[PlayerId]) -> GameSession {
     let mut events = rounds(events, scenario.rounds().into(), out);
     events.extend([
         Event::HeroMoved {
-            player: LEA,
-            from: PLAIN,
-            to: lea,
+            player,
+            from,
+            to: hex,
             cost: 0,
         },
         Event::RoundEnded {
@@ -605,6 +658,20 @@ fn one_to_return_end_window() {
     );
     assert!(window.table.is_none() && window.outcome.is_none());
     assert_eq!((window.total.as_str(), window.no_titles.as_str()), ("", ""));
+}
+
+// C37, C39 : le vainqueur d'abord, l'éliminé à la fin, quel que soit l'ordre des joueurs.
+#[test]
+fn places_list_the_winner_first() {
+    let session = finished_by(one_to_return(), (ZOE, Hex::new(0, -1), PORTAL), &[LEA]);
+    let (end, row) = end_window_and_score_row(session, &french());
+    let places = [
+        "Zoé (Norowas) : sur le portail",
+        "Sam (Tovak) : loin du portail",
+        "Léa (Arythea) : éliminé à la fin du premier Jour",
+    ];
+    assert_eq!(end.lines, places);
+    assert_eq!(row.detail.expect("ligne dépliée").places, places);
 }
 
 // C38

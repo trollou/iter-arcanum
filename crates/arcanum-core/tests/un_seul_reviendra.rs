@@ -8,8 +8,9 @@ mod rivaux;
 use arcanum_core::{
     Action, CityLevels, CityRule, CommonCard, ConfigError, DuelTarget, DummyRule, Event,
     FinalScoring, GameEndReason, GameState, Hex, ManaColor, MapShape, Offer, PlayerCount, PlayerId,
-    Scenario, ScenarioEnd, ScenarioError, ScenarioId, Skill, TacticOrder, TacticRemoval,
-    TacticRule, TileDeckRecipe, TimeOfDay, Unit, UnitCard, apply, final_standings, view,
+    PortalState, Scenario, ScenarioEnd, ScenarioError, ScenarioId, Skill, TacticOrder,
+    TacticRemoval, TacticRule, TileDeckRecipe, TimeOfDay, Unit, UnitCard, apply, final_standings,
+    view,
 };
 use duel::{KEEP, NEAR_KEEP, PLAIN, PORTAL, attack_b, move_points};
 use rivaux::*;
@@ -525,6 +526,36 @@ fn last_turn_onto_the_portal(b: Hex) -> GameState {
     let state = move_points(&announce(&state).1, 2);
     assert_eq!(picker(&state), A);
     act(&state, Action::MoveHero { to: PORTAL })
+}
+
+// C30, C33 — MKUE p. 22, *Note* : le héros qui rejoint l'occupant ne tient pas encore le portail.
+#[test]
+fn portal_is_held_by_its_occupant_until_it_leaves() {
+    let holder = |state: &GameState| {
+        let seen = [A, B].map(|player| view(state, player).portal());
+        assert_eq!(seen[0], seen[1]);
+        seen[0]
+    };
+    let state = move_points(&two_at(4, PLAIN, PORTAL), 2);
+    assert_eq!(holder(&state), Some(PortalState::Held(B)));
+    let state = act(&state, Action::MoveHero { to: PORTAL });
+    assert_eq!(holder(&state), Some(PortalState::Held(B)));
+    // Pendant le combat, que le défenseur décide ou non.
+    let state = act(&state, attack_b());
+    assert_eq!(holder(&state), Some(PortalState::Held(B)));
+    let state = act(&state, duel::attend(true));
+    assert_eq!(holder(&state), Some(PortalState::Held(B)));
+    // Après l'annonce, l'arrivant se retirera.
+    assert_eq!(
+        holder(&last_turn_onto_the_portal(PORTAL)),
+        Some(PortalState::Held(B))
+    );
+    // L'occupant repoussé, puis l'arrivant seul.
+    let state = act(
+        &beaten_on(PORTAL),
+        duel::assign(DuelTarget::PushBack(PLAIN)),
+    );
+    assert_eq!(holder(&state), Some(PortalState::Held(A)));
 }
 
 // C18 — MKUE p. 22, *Note* ; p. 12, 1.b ; p. 7, 8.e.
