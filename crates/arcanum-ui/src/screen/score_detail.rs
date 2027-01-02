@@ -17,7 +17,7 @@ use crate::new_game::ai_level_key;
 pub struct ScoreDetail {
     /// « Joueur fantôme : Goldyx ».
     pub dummy: Option<String>,
-    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard » ; d'abord « Version
+    /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités aléatoires » ; d'abord « Version
     /// épique » (spec #439, C39).
     pub cities: Vec<String>,
     /// Spec #439 (C39) : « Léa (Arythea) : sur le portail », une ligne par joueur à la place du

@@ -81,7 +81,7 @@ fn reloaded(runner: &GameRunner) -> (GameRunner, Puppet) {
 }
 
 // Spec #438, C22 — MKUE p. 16, *Random Cities* : la partie rechargée, avant ou après la révélation d'une
-// cité au hasard, a le même état et tire la même cité ensuite.
+// cité aléatoire, a le même état et tire la même cité ensuite.
 #[test]
 fn random_cities_save_round_trip() {
     let scenario = Scenario::sandbox()
@@ -123,7 +123,7 @@ fn random_cities_save_round_trip() {
     assert_eq!((cities.len(), colors.len()), (2, 2));
     assert!(cities.values().all(|city| city.level == 7));
 
-    // Une sauvegarde d'avant : ni réglage, ni cités au hasard.
+    // Une sauvegarde d'avant : ni réglage, ni cités aléatoires.
     let mut old = serde_json::to_value(scenario).expect("scénario en JSON");
     let fields = old.as_object_mut().expect("objet");
     fields.remove("city_level_change").expect("réglage");

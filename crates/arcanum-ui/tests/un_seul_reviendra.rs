@@ -110,7 +110,7 @@ fn epic_option_changes_the_levels() {
     for (case, name) in [
         (sheet.cooperative_assault, "assaut coopératif"),
         (sheet.interactions, "interactions"),
-        (sheet.random_cities, "cités au hasard"),
+        (sheet.random_cities, "cités aléatoires"),
         (
             sheet.megapolis.map(|option| Box::new(option.case)),
             "Mégapole",
@@ -174,7 +174,7 @@ fn epic_option_survives_the_form() {
     assert_eq!(form_config(&form, 7), config);
 }
 
-// C29 — comme les cités au hasard (spec #438, C17).
+// C29 — comme les cités aléatoires (spec #438, C17).
 #[test]
 fn recap_tells_the_epic_version() {
     let mut client = options_client(ScenarioId::OneToReturn, 2);
@@ -186,7 +186,7 @@ fn recap_tells_the_epic_version() {
     client.command(Command::ToggleRandomCities);
     assert_eq!(
         recap(&client),
-        format!("{base} · version épique · cités au hasard")
+        format!("{base} · version épique · cités aléatoires")
     );
     // Cochée, elle ne se dit pas d'un autre scénario.
     client.command(Command::ChooseScenario(ScenarioId::FullConquest));

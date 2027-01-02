@@ -109,7 +109,7 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 - **C2** — Version épique, à 2, 3 et 4 : 8, 9, 11 campagne ; 2, 3, 4 et 2, 3, 4 royaume ; 6 manches ; cités de niveau 4
   (`epic_version_adds_a_tile_of_each_kind`) — MKUE p. 22, *Variants*.
 - **C3** — Une partie à un seul joueur est refusée (`one_to_return_needs_two_players`).
-- **C4** — Il suit les options existantes : niveau des cités +1 donne 4 (épique : 5), cités au hasard, assaut coopératif,
+- **C4** — Il suit les options existantes : niveau des cités +1 donne 4 (épique : 5), cités aléatoires, assaut coopératif,
   compétences et sorts contre les autres joueurs, avec ou sans version épique (`one_to_return_keeps_the_other_options`).
 - **C41** — Mégapole permise avec trois cités au plus : de 2 à 4 joueurs, et en version épique à 2 et 3 ; à 4 en épique, quatre
   cités, elle est refusée. À 2, la seule cité du plateau de jeu est alors la Mégapole
@@ -172,11 +172,11 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 - **C26** — Le scénario est proposé après les coopérations, sa fiche dit 2 à 4 joueurs, compétitif, 4 manches ; aucun libellé n'y
   manque en fr ni en en (`one_to_return_sheet_is_complete`).
 - **C27** — Étape Options : case « Version épique », décochée, pour ce scénario seulement ; pas de fantôme ; niveau des cités,
-  cités au hasard, Mégapole (sauf en épique à 4, comme #502, C28), assaut coopératif et interactions proposés. Cochée, « Niveaux : 3 » devient « Niveaux : 4 » à 2 joueurs
+  cités aléatoires, Mégapole (sauf en épique à 4, comme #502, C28), assaut coopératif et interactions proposés. Cochée, « Niveaux : 3 » devient « Niveaux : 4 » à 2 joueurs
   (`epic_option_changes_the_levels`).
 - **C28** — Cochée puis un autre scénario choisi : la partie ne la porte pas ; en revenant, elle est encore cochée. « Nouvelle
   partie… » depuis une partie épique la reprend (`epic_option_survives_the_form`).
-- **C29** — Récapitulatif : « version épique » s'ajoute, comme les cités au hasard (`recap_tells_the_epic_version`).
+- **C29** — Récapitulatif : « version épique » s'ajoute, comme les cités aléatoires (`recap_tells_the_epic_version`).
 
 ### Pendant la partie
 
@@ -304,7 +304,7 @@ calcule depuis la vue (scénario, manche, figurines).
 | `….players` | 2 à 4 | 2 to 4 | |
 | `….kind` | Compétitif | Competitive | |
 | `….objective` | Être sur le portail à la fin de la dernière nuit. | Stand on the portal when the last night ends. | |
-| `….special_rules` | Plateau en coin ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.⏎Le portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.⏎Ensuite, il ne tient qu'une figurine, et on peut s'y battre.⏎Tactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.⏎Finir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer. | Wedge map; no core tile on the coast. Cities of level 3, one fewer than players.⏎The portal closes at the end of the first day: anyone on it is eliminated.⏎After that it holds a single figure, and can be fought over.⏎Tactics are chosen by lowest fame first; all return each round.⏎Ending on another player's space, outside cities and the open portal, means attacking them. | |
+| `….special_rules` | Plateau en pyramide ; pas de tuile royaume sur la côte. Cités de niveau 3, une de moins que de joueurs.⏎Le portail se ferme à la fin du premier jour : qui s'y trouve est éliminé.⏎Ensuite, il ne tient qu'une figurine, et on peut s'y battre.⏎Tactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.⏎Finir sur la case d'un autre, hors cité et portail ouvert, oblige à l'attaquer. | Wedge map; no core tile on the coast. Cities of level 3, one fewer than players.⏎The portal closes at the end of the first day: anyone on it is eliminated.⏎After that it holds a single figure, and can be fought over.⏎Tactics are chosen by lowest fame first; all return each round.⏎Ending on another player's space, outside cities and the open portal, means attacking them. | |
 | `….game_end` | La partie s'arrête à la fin de la dernière manche.⏎Une fois la fin de la manche annoncée, on ne peut plus attaquer un joueur : qui tient le portail le garde. | The game ends after the last round.⏎Once the end of the round is announced, players can no longer be attacked: whoever holds the portal keeps it. | |
 | `….scoring` | Pas de décompte : le héros sur le portail gagne.⏎Personne dessus : pas de vainqueur. | No scoring: the hero on the portal wins.⏎No one on it: no winner. | |
 | `new_game.options.epic` | Version épique | Epic version | |
@@ -367,5 +367,4 @@ Aucune.
 
 - **D1** (Mathieu, 2027-01-01) — La version épique est comprise, par une case à cocher (ancienne Q2). Cas : C2, C4, C20, C27 à C29, C39.
 - **D2** (Mathieu, 2027-01-01) — Un seul survivant : la partie continue, et il doit être sur le portail à la fin (ancienne Q3). Cas : C7.
-- **D3** (Mathieu, 2027-01-01) — Nom français **provisoire** : « Un seul reviendra ». Le nom officiel reste à retrouver ; en changer ne
-  touche que les libellés, le glossaire et cette spec (ancienne Q1).
+- **D3** (Mathieu, 2027-01-01, confirmé le 2027-01-02) — Nom français : « Un seul reviendra », celui du livret français (ancienne Q1).

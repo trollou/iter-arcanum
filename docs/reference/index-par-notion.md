@@ -85,7 +85,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Formes du plateau de jeu (en coin, ouverte, n colonnes), côte | p. 14 *Map Shape* (image `livret/images/p14-formes-de-carte.jpg`) | 012, [075](../specs/075-plateau-isometrique.md) (mer au-delà de la côte, implémentée) |
+| Formes du plateau de jeu (en pyramide, ouverte, n colonnes), côte | p. 14 *Map Shape* (image `livret/images/p14-formes-de-carte.jpg`) | 012, [075](../specs/075-plateau-isometrique.md) (mer au-delà de la côte, implémentée) |
 | Pioche de tuiles : campagne au-dessus, royaume dessous, cités | p. 3 *Tile deck* | 012, [074](../specs/074-barre-de-menu.md) (nombres dans la barre de menu) |
 | Contenu des tuiles (terrains, sites imprimés) | `tuiles.md` (hors livret), `content/tiles.ron` | 010, 029 |
 | Coordonnées des cases et emplacements du bac à sable (portail, villages, Lac, mines, forteresse…) | `bac-a-sable.md` (hors livret, généré et vérifié par un test) | 012, 015 |
@@ -157,7 +157,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Réputation perdue (assaut, monastère brûlé) ou gagnée (ennemis errants) | p. 8 *Combat with Enemies*, 1.a et 1.c ; p. 10 *Combat Outcomes*, 2.a | [040](../specs/040-interaction-et-reputation.md) (ennemis errants, Menace, Nobles manières), [041](../specs/041-villages-et-monasteres.md) (monastère incendié), [043](../specs/043-sites-fortifies.md) (assaut) |
 | Offres d'actions avancées et de sorts : renouvellement | p. 4, 2.d et 2.e ; p. 5 *"Gain" Effects*, 3 | [050](../specs/050-offres-et-cartes-gagnees.md) |
 | Sites (règles détaillées de chaque site) | Cartes de description, hors livret : `cartes/sites-et-cites.md` | [041](../specs/041-villages-et-monasteres.md) (village, monastère), [043](../specs/043-sites-fortifies.md) à [045](../specs/045-ruines.md) |
-| Cités (niveaux, cartes de cité, cités au hasard, Mégapole) | p. 18 *City Levels*, *Megapolis* ; p. 16 *Random Cities* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md), [#28](../specs/issue-28-monstres-multiples.md) (tous les défenseurs sur le plateau), [#438](../specs/issue-438-cites-reglables.md) (niveaux réglables, cités au hasard), [#502](../specs/issue-502-megapole.md) (Mégapole) |
+| Cités (niveaux, cartes de cité, cités aléatoires, Mégapole) | p. 18 *City Levels*, *Megapolis* ; p. 16 *Random Cities* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md), [#28](../specs/issue-28-monstres-multiples.md) (tous les défenseurs sur le plateau), [#438](../specs/issue-438-cites-reglables.md) (niveaux réglables, cités aléatoires), [#502](../specs/issue-502-megapole.md) (Mégapole) |
 
 ## Solo et scénarios
 

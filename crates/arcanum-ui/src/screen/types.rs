@@ -175,7 +175,7 @@ pub enum Command {
     /// Spec #502 : la case « Mégapole », et le niveau choisi pour elle.
     ToggleMegapolis,
     SetMegapolisLevel(u8),
-    /// Spec #438 : coche ou décoche les cités au hasard.
+    /// Spec #438 : coche ou décoche les cités aléatoires.
     ToggleRandomCities,
     /// Spec #156 : cocher ou décocher « Tutoriel » (étape Scénario).
     ToggleTutorial,

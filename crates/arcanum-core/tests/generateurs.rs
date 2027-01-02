@@ -30,7 +30,7 @@ fn usages() -> Vec<RngUsage> {
         RngUsage::Source,
         RngUsage::Deck(SOLO),
         RngUsage::Deck(PlayerId(1)),
-        // Spec #438 : la carte d'une cité au hasard.
+        // Spec #438 : la carte d'une cité aléatoire.
         RngUsage::CityCard,
     ];
     usages.extend(EnemyColor::ALL.map(RngUsage::EnemyPile));

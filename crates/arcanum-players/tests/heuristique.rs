@@ -1107,7 +1107,7 @@ fn exploration_ignores_the_hidden_tile() {
     assert_eq!(explored(TileId::Core(6)), countryside);
 }
 
-// Spec #438, C23 — MKUE p. 16, *Random Cities* : la couleur d'une cité au hasard dépend de la graine de
+// Spec #438, C23 — MKUE p. 16, *Random Cities* : la couleur d'une cité aléatoire dépend de la graine de
 // la partie, que l'ordinateur ne lit pas ; ni la valeur d'explorer ni son choix n'en dépendent.
 #[test]
 fn exploration_ignores_the_random_city() {
@@ -1221,7 +1221,7 @@ fn exploration_goal_needs_enough_neighbor_tiles() {
 }
 
 // Issue #412 — MKUE p. 14, *Wedge Map* : le seul emplacement qui touche deux tuiles est sur la côte ;
-// en coin standard, une tuile royaume ne s'y pose pas et explorer n'attire plus.
+// en pyramide standard, une tuile royaume ne s'y pose pas et explorer n'attire plus.
 #[test]
 fn exploration_goal_skips_the_coastline_for_a_core_tile() {
     let edge = Hex::new(4, -2);

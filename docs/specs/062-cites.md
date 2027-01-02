@@ -530,7 +530,7 @@ pas (spec 043).
 - Scénario Conquête en solitaire (niveaux 5 puis 8, fin quand toutes les cités sont conquises, décompte des cités : +10 par
   cité, +15 pour toutes, MKUE p. 19) : spec 064.
 - Décompte des cités des scénarios compétitifs (7 et 4 gloire, Le plus grand conquérant de cités) : multijoueur.
-- Mégapole (MKUE p. 18), cités au hasard (MKUE p. 16, *Random Cities*) : variantes, pas prévues.
+- Mégapole (MKUE p. 18), cités aléatoires (MKUE p. 16, *Random Cities*) : variantes, pas prévues.
 - Assaut coopératif (MKUE p. 13), plusieurs joueurs dans une cité, combat entre joueurs : hors du solo.
 - Tuile de cité posée à la mise en place : aucun scénario n'en a.
 

@@ -230,7 +230,7 @@ pub struct NewGameForm {
     /// Spec #438 (D1) : ce qui s'ajoute au niveau de toutes les cités, tel que choisi ; borné selon
     /// le scénario et les joueurs par `city_level_change`.
     pub city_level_change: i8,
-    /// Spec #438 (D4) : cités au hasard, décochée par défaut.
+    /// Spec #438 (D4) : cités aléatoires, décochée par défaut.
     pub random_cities: bool,
     /// Spec #502 : la dernière cité révélée devient une Mégapole, décochée par défaut.
     pub megapolis: bool,
@@ -577,7 +577,7 @@ pub struct OptionsSheet {
     pub epic: Option<Box<CheckedOption>>,
     /// Spec #438 : le niveau des cités, quand elles sont ouvertes.
     pub city_level: Option<Box<CityLevelOption>>,
-    /// Spec #438 : les cités au hasard, quand elles sont ouvertes.
+    /// Spec #438 : les cités aléatoires, quand elles sont ouvertes.
     pub random_cities: Option<Box<CheckedOption>>,
     /// Spec #502 : la Mégapole, dans les parties qui la permettent.
     pub megapolis: Option<Box<MegapolisOption>>,
@@ -970,7 +970,7 @@ fn step_tabs(current: NewGameStep, catalog: &Catalog) -> Vec<StepTab> {
 
 /// « Première reconnaissance · Tovak », suivi au besoin de « · sans joueur fantôme » ou de
 /// « · joueur fantôme : Goldyx » (spec 061, Libellés).
-/// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités au hasard » ;
+/// Spec #438 (C17) : puis « · niveau des cités +2 » et « · cités aléatoires » ;
 /// spec #502 (C29) : puis « · Mégapole 9 » ; spec #439 (C29) : avant elles, « · version épique ».
 fn recap(form: &NewGameForm, catalog: &Catalog) -> String {
     let epic = sized_scenario(form)

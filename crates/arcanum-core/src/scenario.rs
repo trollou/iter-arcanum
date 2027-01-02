@@ -966,7 +966,7 @@ impl Scenario {
     /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
     ///
     /// Spec #193 (MKUE p. 19, *Map*) : les conquêtes à plusieurs, une tuile royaume de cité par
-    /// joueur, une sans cité de moins ; en coin standard à 2 et 3, ouvert à 4.
+    /// joueur, une sans cité de moins ; en pyramide standard à 2 et 3, ouvert à 4.
     ///
     /// Spec #206 : les interactions, et les sorts qui vont avec, seulement en compétition ; le solo
     /// et les coopérations gardent leurs sorts.
@@ -1032,7 +1032,7 @@ impl Scenario {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
-            // Spec #439 (MKUE p. 22, *Map*) : en coin à toute taille ; en version épique, une tuile de
+            // Spec #439 (MKUE p. 22, *Map*) : en pyramide à toute taille ; en version épique, une tuile de
             // plus de chaque sorte.
             ScenarioId::OneToReturn => {
                 let more = u8::from(self.epic);

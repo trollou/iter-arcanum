@@ -319,7 +319,7 @@ fn sea_covers_the_forbidden_zone() {
 fn free_positions_stay_dark() {
     let view = sandbox_view();
     let screen = sandbox_screen(&view);
-    // Emplacement 2A, centre (6, -4) : libre et permis par la forme en coin.
+    // Emplacement 2A, centre (6, -4) : libre et permis par la forme en pyramide.
     let free = TilePosition::from_lattice(2, 0);
     assert!(
         view.map
