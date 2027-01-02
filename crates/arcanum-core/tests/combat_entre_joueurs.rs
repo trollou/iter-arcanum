@@ -6,9 +6,9 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
-    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
-    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, Effect, ElementPoints, Enemy, EnemyToken,
+    Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario,
+    SidewaysEffect, Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -1073,41 +1073,51 @@ fn partial_defense_played(held: usize) -> GameState {
             apply(state, &Event::CardDiscarded { player: B, card })
         });
     let state = played(&state, swiftness, true, 0);
-    // Un effet « ce tour » (réputation de fin du tour), posé par ses événements.
+    // Effets « ce tour » posés par leurs événements : Influence et réputation de fin du tour
+    // (Intimidation), Mouvement (Marche).
     let card = CardId::new(DeedCard::Advanced(AdvancedAction::Intimidate), 1);
     let BasicEffect::Options { options, .. } = card.card().definition().expect("définition").basic
     else {
         panic!("effet à options");
     };
-    let state = apply(state, &Event::CardDrawn { player: B, card });
-    let state = apply(
-        state,
-        &Event::CardPlayed {
-            player: B,
-            card,
-            play: CardPlay::Basic {
+    let march = CardId::new(DeedCard::Basic(BasicAction::March), 9);
+    let state = [(card, options[0]), (march, Effect::Move(2))]
+        .into_iter()
+        .fold(state, |state, (card, effect)| {
+            let state = apply(state, &Event::CardDrawn { player: B, card });
+            let play = CardPlay::Basic {
                 option: 0,
                 discard: None,
                 mana: None,
                 with: None,
                 gain: None,
                 die: None,
-            },
-            effect: options[0],
-        },
-    );
+            };
+            apply(
+                state,
+                &Event::CardPlayed {
+                    player: B,
+                    card,
+                    play,
+                    effect,
+                },
+            )
+        });
     let state = apply(state, &Event::DuelEnded { winner: None });
     assert_eq!(picker(&state), A);
-    assert_eq!(state.play_area(B).len(), 2);
+    assert_eq!(state.play_area(B).len(), 3);
     assert_eq!(state.hand(B).len(), held);
     assert!(state.deck(B).is_empty());
-    assert!(has_turn_effects(&state));
+    assert!(state.move_points(B) > 0 && state.influence_points(B) != 0);
+    assert!(!state.mana_tokens(B).is_empty());
     state
 }
 
-/// B a encore du mana en jeton ou un effet « ce tour ».
+/// B a encore du mana en jeton, des points ou un effet « ce tour ».
 fn has_turn_effects(state: &GameState) -> bool {
     !state.mana_tokens(B).is_empty()
+        || state.move_points(B) > 0
+        || state.influence_points(B) != 0
         || state
             .modifiers(B)
             .iter()
