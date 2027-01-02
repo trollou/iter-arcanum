@@ -148,14 +148,17 @@ arcanum-ui ──► arcanum-audio ──► arcanum-core
 | `Defeat` (jingle de défaite) | `GameEnded`, partie perdue | Idem. |
 | `Preview` (son d'essai) | aucun événement : fenêtre des préférences | Échantillon des effets et du volume général, répété tant qu'on glisse leur curseur (C21). |
 
-**Victoire ou défaite** (demande de Mathieu, 2026-11-20), lue par `sound_situation` dans la vue (`PlayerView::scenario`, son `ScenarioId`
-et `game_end`), et portée par la situation `GameOver` ; le directeur choisit le jingle à l'événement `GameEnded` :
+**Victoire ou défaite** (demande de Mathieu, 2026-11-20), lue par `sound_situation` dans la vue (`PlayerView::scenario`, son `ScenarioId`,
+`game_end` et, à plusieurs, les vainqueurs de `final_scores` et le siège de chacun), et portée par la situation `GameOver` ; le directeur choisit le jingle à l'événement `GameEnded` :
 
 | Scénario | Victoire | Défaite |
 |---|---|---|
 | Conquête en solitaire | `GameEndReason::AllCitiesConquered` (mission accomplie, spec 064 ; MKUE p. 19, *Scoring*) | `LastRound` (mission échouée) |
 | Première reconnaissance | `CityRevealed` : la cité est trouvée, ce qui est la mission (*your task is to locate its Capital*, MKUE p. 18) | `LastRound` : la cité n'est pas trouvée à temps |
 | Bac à sable (sans objectif) | toujours `Victory` : la partie est menée à son terme, il n'y a rien à perdre (Q11) | — |
+| Conquête éclair et totale (issue #534) | un humain est parmi les vainqueurs, même à égalité (MKUE p. 19, *Scoring*) | les vainqueurs sont tous des ordinateurs |
+| Coopération éclair et totale (issue #534) | mission accomplie : toute l'équipe gagne (MKUE p. 20, *Scoring*) | mission échouée |
+| Un seul reviendra (spec #439) | un humain finit sur le portail (MKUE p. 22, *The Winner*) | aucun humain sur le portail |
 
 Une partie chargée déjà finie ne rejoue pas le jingle (seuls les événements nouveaux sonnent).
 
