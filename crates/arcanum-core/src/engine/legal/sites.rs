@@ -60,7 +60,14 @@ pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
         .and_then(|hex| state.map.space(hex))
         .map(|space| space.feature)
         == Some(Some(Feature::Site(Site::Village)));
-    on_village && !p.plundered && !turn_begun(p) && p.combat.is_none() && !out_of_cards(p)
+    // Spec #194 (C6) : attaqué, avant de choisir sa défense, il est entre deux tours ; `turn_begun` lirait
+    // encore son tour précédent (Blessure soignée, Appel du mana).
+    let between_turns = state
+        .duel
+        .as_ref()
+        .is_some_and(|duel| duel.step == crate::DuelStep::Attendance && duel.defender == player);
+    let before_turn = between_turns || (!turn_begun(p) && p.combat.is_none());
+    on_village && !p.plundered && before_turn && !out_of_cards(p)
 }
 
 /// Le monastère que le héros peut incendier maintenant (spec 041) : sous la figurine, non incendié,

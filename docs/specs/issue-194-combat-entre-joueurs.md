@@ -198,7 +198,8 @@ de B (complet) puis de A → P8 tour de B passé.
 ### Défense
 
 - **C6** — Après `DuelStarted`, c'est à B de décider ; il peut piller le village où il est, puis choisir
-  (`defender_may_plunder_before_choosing`) — p. 12, 3.
+  (`defender_may_plunder_before_choosing`) — p. 12, 3. Ce qu'il a fait à son tour précédent n'y change rien
+  (issue #540, `defender_may_plunder_whatever_his_previous_turn`).
 - **C7** — Défense complète : jeton retourné, un dé de la Source permis, ses compétences utilisables
   (`full_defense_flips_token_and_allows_die_and_skills`) — p. 12, 3.a.
 - **C8** — Défense complète sur une clairière magique : jeton de mana du début du tour (or de jour)
