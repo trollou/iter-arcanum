@@ -49,8 +49,8 @@ pub(crate) fn turn_action_taken(p: &PlayerState) -> bool {
 
 /// Vrai si le héros peut piller le village de sa figurine (carte du village ; Compendium, *Turn
 /// Start* S1 et *Miscellaneous* S5 ; spec 041, Q1) : avant de commencer son tour (`turn_begun`),
-/// une fois ; réputation X comprise (*Influence* S5). Pas sans carte
-/// en main ni dans le deck (défenseur compris) : il n'y a rien à piocher.
+/// une fois ; réputation X comprise (*Influence* S5). Pas sans carte en main ni dans le deck
+/// (défenseur compris) : il n'y a rien à piocher.
 pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
     let Some(p) = state.player(player) else {
         return false;

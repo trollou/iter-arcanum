@@ -1359,6 +1359,27 @@ fn second_attack_ignores_cards_of_the_first_defense() {
     assert_eq!(picker(&state), B);
     assert!(can_end_turn(&state));
     assert!(!legal(&state).contains(&end_discarding(&[])));
+    // Son tour est entamé par le combat : trop tard pour piller.
+    assert!(!legal(&state).contains(&Action::PlunderVillage));
+}
+
+// Issue #540 — Compendium, *Turn Start* S1 : piller et Méditation nocturne se font avant le tour, dans
+// l'ordre voulu.
+#[test]
+fn plundering_still_allows_midnight_meditation() {
+    let state = apply(
+        turn_after_partial_defense(VILLAGE),
+        &Event::TacticChosen {
+            player: B,
+            tactic: Tactic::MidnightMeditation,
+        },
+    );
+    let state = act(&state, Action::PlunderVillage);
+    assert!(
+        legal(&state)
+            .iter()
+            .any(|action| matches!(action, Action::MidnightMeditation { .. }))
+    );
 }
 
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux

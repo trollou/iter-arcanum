@@ -105,7 +105,7 @@ fin du tour. Le décompte final compte enfin les artefacts (Le Collectionneur) e
   qu'en solo il n'y a pas de tour d'un autre joueur ; le compendium en fait pourtant une option **avant son propre tour**, permise
   en solo, même au premier tour d'une manche (S5). Décision (Q1) : la coder ici, comme une décision offerte **au début du tour,
   avant toute autre action** (avant la première carte, le premier pas ou l'annonce de fin de manche), sur un village, une fois par
-  tour. Pioche sans remélange si le deck s'épuise (MKUE p. 11, 7.d) ; sur la case X aussi (*Influence* S5).
+  tour. Issue #540 : « avant » se lit avec le critère *Tour commencé* de la spec 023. Pioche sans remélange si le deck s'épuise (MKUE p. 11, 7.d) ; sur la case X aussi (*Influence* S5).
 
 ### Exemple : un tour au monastère, puis un incendie
 
