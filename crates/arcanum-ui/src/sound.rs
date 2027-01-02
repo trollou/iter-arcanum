@@ -19,7 +19,13 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool, duel: bool) -> Sound
     let landscape = space.and_then(|space| Landscape::of(space.terrain));
     if let Some(reason) = view.game_end {
         let scenario = view.scenario.as_ref().map(|scenario| scenario.id());
-        SoundSituation::GameOver(time, game_outcome(scenario, reason))
+        let human_won = view.final_scores.as_ref().is_some_and(|standings| {
+            standings
+                .winners
+                .iter()
+                .any(|&player| crate::screen::ai_level(view, player).is_none())
+        });
+        SoundSituation::GameOver(time, game_outcome(scenario, reason, human_won))
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
     // Spec #252 (C32) : l'écran du combat entre joueurs, jusqu'à « Continuer ».
@@ -75,15 +81,36 @@ pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
         .count()
 }
 
-/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28).
-pub fn game_outcome(scenario: Option<ScenarioId>, reason: GameEndReason) -> Outcome {
-    match (scenario, reason) {
+/// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec 081, C28) ; `human_won` :
+/// un humain est parmi les vainqueurs.
+pub fn game_outcome(
+    scenario: Option<ScenarioId>,
+    reason: GameEndReason,
+    human_won: bool,
+) -> Outcome {
+    // Pas de cas par défaut sur le scénario (issue #534) : le compilateur réclame un choix à chaque
+    // nouveau.
+    let won = match scenario {
         // Q11 : le bac à sable n'a pas d'objectif, rien à perdre.
-        (Some(ScenarioId::Sandbox) | None, _) => Outcome::Victory,
+        Some(ScenarioId::Sandbox) | None => true,
         // Mission accomplie (MKUE p. 19, *Scoring*).
-        (Some(ScenarioId::SoloConquest), GameEndReason::AllCitiesConquered) => Outcome::Victory,
+        Some(ScenarioId::SoloConquest) => reason == GameEndReason::AllCitiesConquered,
         // La cité trouvée est la mission (MKUE p. 18, *your task is to locate its Capital*).
-        (Some(ScenarioId::FirstReconnaissance), GameEndReason::CityRevealed) => Outcome::Victory,
-        _ => Outcome::Defeat,
+        Some(ScenarioId::FirstReconnaissance) => reason == GameEndReason::CityRevealed,
+        // À plusieurs, les vainqueurs du décompte ; en coopération, toute l'équipe si la mission
+        // est accomplie, personne sinon (MKUE p. 20, *Scoring*) ; Un seul reviendra, qui est sur
+        // le portail (spec #439, C40).
+        Some(
+            ScenarioId::BlitzConquest
+            | ScenarioId::FullConquest
+            | ScenarioId::BlitzCooperation
+            | ScenarioId::FullCooperation
+            | ScenarioId::OneToReturn,
+        ) => human_won,
+    };
+    if won {
+        Outcome::Victory
+    } else {
+        Outcome::Defeat
     }
 }

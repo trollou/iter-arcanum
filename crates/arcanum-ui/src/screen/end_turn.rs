@@ -115,7 +115,7 @@ pub(super) fn end_turn_prompt(
         && !end_turn_allowed(
             &view.hand,
             &view.play_area,
-            view.played_elsewhere,
+            view.card_played,
             view.can_rest,
             &[],
             None,
@@ -157,7 +157,7 @@ pub(super) fn end_turn_prompt(
             && end_turn_allowed(
                 &view.hand,
                 &view.play_area,
-                view.played_elsewhere,
+                view.card_played,
                 view.can_rest,
                 discard,
                 reclaim,

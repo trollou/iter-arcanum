@@ -266,6 +266,10 @@ pub enum PlayerEvent {
     RoundEnded {
         round: u32,
     },
+    /// Spec #439 : `player` était sur le portail quand il s'est fermé ; il ne joue plus.
+    HeroEliminated {
+        player: PlayerId,
+    },
     /// Début de la manche `round` : le plateau Jour/Nuit a été retourné, `time_of_day` est
     /// déjà calculé (spec 023).
     RoundStarted {

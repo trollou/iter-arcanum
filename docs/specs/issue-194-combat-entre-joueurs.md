@@ -198,7 +198,8 @@ de B (complet) puis de A → P8 tour de B passé.
 ### Défense
 
 - **C6** — Après `DuelStarted`, c'est à B de décider ; il peut piller le village où il est, puis choisir
-  (`defender_may_plunder_before_choosing`) — p. 12, 3.
+  (`defender_may_plunder_before_choosing`) — p. 12, 3. Ce qu'il a fait à son tour précédent n'y change rien
+  (issue #540, `defender_may_plunder_whatever_his_previous_turn`).
 - **C7** — Défense complète : jeton retourné, un dé de la Source permis, ses compétences utilisables
   (`full_defense_flips_token_and_allows_die_and_skills`) — p. 12, 3.a.
 - **C8** — Défense complète sur une clairière magique : jeton de mana du début du tour (or de jour)
@@ -263,7 +264,21 @@ de B (complet) puis de A → P8 tour de B passé.
   (`full_defender_ends_turn_then_aggressor`) — p. 12, 3.a.
 - **C30** — Défense partielle : le combat fini, la main revient aussitôt à A ; B garde ses cartes jouées dans sa
   zone de jeu et ne pioche pas ; à son prochain tour, il les a encore, et la fin de ce tour les défausse
-  (`partial_defender_keeps_play_area_until_next_turn`) — p. 12, 3.b.
+  (`partial_defender_keeps_play_area_until_next_turn`) — p. 12, 3.b. Ces cartes ne commencent pas ce tour : deck vide,
+  B peut annoncer la fin de la manche, et le doit sans carte en main
+  (`cards_played_in_partial_defense_still_allow_the_announcement`). Le tour échangé contre l'annonce (p. 6, 3 et 4), ou
+  passé parce qu'un autre a annoncé (p. 6, 3.d), finit aussitôt : les cartes vont dans la défausse ; les points, les
+  jetons de mana et les effets « jusqu'à la fin du tour » sont perdus (`announcement_clears_the_partial_defense`,
+  `partial_defender_without_cards_forfeits_his_last_turn`). Sans les étapes de fin du tour (Compendium, *End of Round*
+  S1) : un dé mis sur une couleur pendant la défense reste pris jusqu'à la nouvelle Source
+  (`die_set_in_partial_defense_waits_for_the_new_source`) — issue #536. Aucune règle du tour suivant ne les compte
+  (issue #540) : ni le tour minimum (p. 6, 5.a ; `cards_played_in_partial_defense_do_not_fill_the_minimum_turn`), ni les
+  options d'avant le tour, pillage et Méditation nocturne, toujours permises même si la défense a dépensé du mana
+  (Compendium, *Turn Start* S1 ; `partial_defender_may_plunder_before_his_next_turn`,
+  `partial_defender_may_meditate_before_his_next_turn`), ni la main de Blessures, qui ne permet que le repos
+  (Compendium, *Resting* S4 ; `partial_defender_with_only_wounds_can_only_rest`), ni une seconde attaque subie avant ce
+  tour (`second_attack_ignores_cards_of_the_first_defense`). Seule Euphorie cristalline se reprend encore depuis la zone
+  de jeu. À l'écran : `turn_after_partial_defense_starts_afresh_on_screen`.
 - **C31** — Au tour de B, jeton retourné : `RoundOrderTokenFlippedBack`, aucune action, le tour passe au suivant ;
   pas d'annonce de fin de manche même deck vide (`flipped_token_skips_next_turn`) — p. 6, 2.
 - **C32** — Jeton retourné : B ne peut pas être attaqué ; A qui finit sur lui fait une retraite forcée
@@ -330,17 +345,20 @@ Cherchés à la rédaction (`grep` sur `other_player_on`, `EndTurn` sur la case 
 - **L12** — Valider une attaque à 0 point, ou passer avec des points d'attaque en cours : refusés.
 - **L13** — Voler ou repousser en phase à distance : refusés (p. 12, 5 ; p. 13, 2).
 - **L14** — Assigner plus que les dégâts restants ; blesser une unité déjà blessée : refusés (p. 12, 5.a et 5.c).
-- **L15** (issue #504) — Attaquer, ou entrer dans la forteresse de l'autre, présent, sans carte en main ni dans le deck
-  au début du tour : refusé ; il faut annoncer la fin de la manche (p. 6, 3.b ;
-  `no_attack_when_end_of_round_must_be_announced`,
-  `no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le
-  tour (bannière assignée, Blessure soignée), l'attaque reste permise (`last_card_assigned_still_attacks`).
+- **L15** (issues #504 et #533) — Sans carte en main ni dans le deck au début du tour, le joueur ne peut qu'annoncer la fin de la
+  manche (p. 6, 3.b et 4 ; spec 023, *Tour commencé*) : ni attaque (`no_attack_when_end_of_round_must_be_announced`), ni
+  entrée dans la forteresse de l'autre ou sur sa case
+  (`no_entry_into_present_owners_keep_when_end_of_round_must_be_announced`). Si la dernière carte est partie pendant le tour
+  (bannière assignée, Blessure soignée), l'attaque reste permise (`last_card_assigned_still_attacks`).
 - **L16** (issue #504) — Plus de carte en cours de tour : le joueur peut finir son tour
   (`last_card_assigned_still_ends_turn`, `last_wound_healed_still_ends_turn`), et aussi chaque fois que l'annonce n'est
   plus permise : après un combat entre joueurs (`out_of_cards_after_duel_still_ends_turn`), après une interaction
   (`out_of_cards_during_interaction_still_ends_turn`), à la fin d'un assaut coopératif
   (`participant_out_of_cards_still_ends_turn`) et dans le dernier tour d'une manche déjà annoncée
   (`out_of_cards_in_last_turn_of_round_still_ends_turn`).
+- **L17** (issue #533) — Arrivé sur la case d'un autre héros par une unité ou une compétence, sans carte jouée : son tour est
+  commencé, il ne peut plus annoncer la fin de la manche (spec 023) ; il l'attaque ou finit son tour (p. 6, 6.b ;
+  `no_announcement_from_another_heros_space`).
 
 ## Information cachée
 

@@ -29,7 +29,7 @@ est exactement celle de la spec #438.
 - **Une seule Mégapole** (D2) : la dernière cité du scénario (*always the last city revealed*). Les autres restent ordinaires.
 - **Niveau** (D1) : un réglage à elle, de **2 à 22**. Le livret dit 24, mais chaque moitié est une cité, et les figurines et cartes de cité
   s'arrêtent au niveau 11 : 11 + 11 = 22 (D3). Partage : la moitié arrondie au-dessus à gauche, l'autre à droite (9 = 5 + 4).
-- **Révélation** : la **moitié gauche** est la cité de la tuile (ou la couleur tirée, avec les cités au hasard de #438). La **moitié droite**
+- **Révélation** : la **moitié gauche** est la cité de la tuile (ou la couleur tirée, avec les cités aléatoires de #438). La **moitié droite**
   est tirée parmi les cartes de cité pas encore en jeu, moitié gauche comprise, et posée sur la case à l'**est** du centre. Le terrain de cette case ne
   compte plus. L'ennemi errant imprimé non plus : sur la tuile de la cité verte (royaume 5), aucun orque n'y est posé.
 - **Garnison** : les défenseurs des deux moitiés, chacun selon sa couleur et son niveau (`cities.ron`), n'en font qu'une.
@@ -47,14 +47,14 @@ est exactement celle de la spec #438.
 
 ## Modèle
 
-Termes du glossaire : Mégapole, Cité, Niveau de la cité, Carte de cité, Défenseur, Seigneur de la cité, Cités au hasard. Nouveau terme, ajouté
+Termes du glossaire : Mégapole, Cité, Niveau de la cité, Carte de cité, Défenseur, Seigneur de la cité, Cités aléatoires. Nouveau terme, ajouté
 au glossaire par cette PR : **moitié** (gauche, droite) d'une Mégapole.
 
 - **Scénario** : le niveau de la Mégapole, absent par défaut. `Scenario::for_players` le garde. Un niveau hors de 2 à 22, des cités fermées ou
   plus de trois cités : configuration refusée (erreur typée, L1).
 - **Cité** : une Mégapole est **une** cité de l'état et de la vue, avec une seconde moitié (case, couleur, niveau). Les Boucliers, le
   Seigneur et le compte des cités n'existent qu'une fois. Demander « la cité de cette case » donne la même cité depuis les deux cases.
-- **Plateau de jeu** : chaque case porte la cité de sa couleur, par le moyen de #438 pour une cité au hasard. La case de droite est donc
+- **Plateau de jeu** : chaque case porte la cité de sa couleur, par le moyen de #438 pour une cité aléatoire. La case de droite est donc
   accessible (coût 2) même là où la tuile imprime un Lac.
 - **Défenseurs** : chaque jeton est posé sur la moitié pour laquelle il a été tiré, pour le dessin seulement ; toute règle les prend ensemble.
 - **Combat** : un défenseur porte les couleurs des deux moitiés, au lieu d'une.
@@ -96,7 +96,7 @@ ou état posé). « Gauche » est le centre de la tuile, « droite » la case à
   d'habitude (`megapolis_covers_the_printed_enemy`) — MKUE p. 18.
 - **C4** — Conquête en solitaire, Mégapole 8 : la première cité révélée est ordinaire, de niveau 5 ; la seconde est la Mégapole, 4 + 4. Sur une
   vingtaine de graines, sa moitié droite n'a jamais la couleur d'une cité déjà en jeu, et sort de plusieurs couleurs ; de même avec les
-  cités au hasard (`last_city_becomes_the_megapolis`) — MKUE p. 18.
+  cités aléatoires (`last_city_becomes_the_megapolis`) — MKUE p. 18.
 - **C5** — La figurine explore l'emplacement (1, 1) depuis la case (6, −5) de la tuile (2, 0), de nuit : elle est voisine de la moitié droite
   (5, −5), donc tous les défenseurs, des deux moitiés, sont retournés aussitôt (`megapolis_next_to_the_explorer_is_revealed`) — MKUE p. 18.
 - **C6** — Tuile royaume 6 : la case à l'est imprime un Lac ; une fois la Mégapole conquise, y entrer coûte 2, de jour comme de nuit
@@ -150,7 +150,7 @@ ou état posé). « Gauche » est le centre de la tuile, « droite » la case à
 
 ### Nouvelle partie
 
-- **C25** — Étape Options, Conquête en solitaire : case « Mégapole » décochée, sous « Cités au hasard ». Cochée : un compteur à 8 et « Niveaux : 5,
+- **C25** — Étape Options, Conquête en solitaire : case « Mégapole » décochée, sous « Cités aléatoires ». Cochée : un compteur à 8 et « Niveaux : 5,
   Mégapole 8 » (`options_offer_a_megapolis`).
 - **C26** — Tant qu'on ne touche pas au compteur, il suit le niveau de la dernière cité, réglage global compris, 2 au moins : 8 en solitaire, 10 avec
   +2, 3 en Conquête éclair, 11 en Coopération éclair à 3, 5 au bac à sable. Une fois touché, il ne bouge plus tout seul, et le réglage global ne change que les
@@ -229,7 +229,7 @@ La **force** des ordinateurs contre une Mégapole n'est ni mesurée ni promise, 
 - `scenario_mise_en_place.rs` (`arcanum-core/tests`) : un bras de plus pour `MegapolisPlaced` dans un filtre d'événements.
 - `cites_reglables.rs` (`arcanum-core/tests`) : ses aides d'exploration passent dans `arene/mod.rs`, inchangées.
 - `a_combat_tells_what_changes_an_enemy` (`arcanum-cli/tests/screen.rs`) : la couleur du bonus devient un `CityColors`, même texte attendu.
-- `parties_preparees.rs` (`arcanum-persistance/tests`) : la partie de démonstration à cités au hasard des scores gagne une Mégapole de niveau 10
+- `parties_preparees.rs` (`arcanum-persistance/tests`) : la partie de démonstration à cités aléatoires des scores gagne une Mégapole de niveau 10
   (`scripts/parties/scores/scores-remplis.json` régénéré).
 - `megapole.rs` et `assaut_cooperatif.rs` (`arcanum-core/tests`) : leurs décors de Mégapole passent dans `arene/mod.rs` et `cooperatif/mod.rs`, inchangés,
   pour servir aussi aux tests de l'écran.
@@ -286,7 +286,7 @@ ligne par couleur ; `new_game.options.city_level_result`, `scenario.city_levels`
   ```
   Niveau des cités       [−]  +2  [+]
     Niveaux : 7, Mégapole 9
-  [ ] Cités au hasard
+  [ ] Cités aléatoires
   [x] Mégapole           [−]  9  [+]
   ```
 

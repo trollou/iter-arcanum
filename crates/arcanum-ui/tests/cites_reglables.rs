@@ -1,4 +1,4 @@
-//! Scénarios de la spec #438 côté affichage, sans fenêtre : niveau des cités et cités au hasard à
+//! Scénarios de la spec #438 côté affichage, sans fenêtre : niveau des cités et cités aléatoires à
 //! l'étape Options, pendant la partie et dans le tableau des scores ; ceux de la Mégapole (spec #502,
 //! C25 à C30, C34 et C35).
 
@@ -80,7 +80,7 @@ fn options_offer_a_global_city_level() {
     assert_eq!(option.result, "Niveaux : 5, 8");
     assert!(option.help.starts_with("S'ajoute au niveau de toutes"));
     let case = random_cities(&client);
-    assert_eq!(case.label, "Cités au hasard");
+    assert_eq!(case.label, "Cités aléatoires");
     assert!(!case.checked);
     assert_eq!(case.command, Command::ToggleRandomCities);
     assert!(case.help.starts_with("La couleur de chaque cité est tirée"));
@@ -199,7 +199,7 @@ fn recap_tells_city_options() {
     client.command(Command::ToggleRandomCities);
     assert_eq!(
         recap(&client),
-        "Conquête en solitaire · Arythea · niveau des cités +2 · cités au hasard"
+        "Conquête en solitaire · Arythea · niveau des cités +2 · cités aléatoires"
     );
     let mut client = options_client(ScenarioId::BlitzConquest, 2);
     click(&mut client, -1);
@@ -494,7 +494,7 @@ fn score_records_city_options() {
     assert!(record.random_cities);
     assert_eq!(
         detail.cities,
-        ["Niveau des cités +2 : 7, 10", "Cités au hasard"]
+        ["Niveau des cités +2 : 7, 10", "Cités aléatoires"]
     );
 
     let config = GameConfig {

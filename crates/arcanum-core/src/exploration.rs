@@ -33,7 +33,7 @@ pub enum Placement {
     NothingToReveal,
     /// Contrainte du dos non respectée (MKUE p. 7, 5.e).
     TooFewNeighbors,
-    /// Tuile royaume sur la côte de la forme en coin standard (MKUE p. 14, *Wedge Map* ; spec 064).
+    /// Tuile royaume sur la côte de la forme en pyramide standard (MKUE p. 14, *Wedge Map* ; spec 064).
     CoreOnCoastline,
 }
 
@@ -117,7 +117,7 @@ pub fn placement(map: &Map, shape: MapShape, position: TilePosition, next: NextT
     if next == NextTile::None {
         return Placement::NothingToReveal;
     }
-    // MKUE p. 14, *Wedge Map* : en coin standard, ni tuile royaume ni tuile royaume écartée sur
+    // MKUE p. 14, *Wedge Map* : en pyramide standard, ni tuile royaume ni tuile royaume écartée sur
     // les deux files du bord (spec 064).
     let (i, j) = position.lattice();
     if shape == MapShape::StandardWedge

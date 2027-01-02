@@ -174,6 +174,9 @@ pub(crate) struct PlayerState {
     /// Une unité activée ce tour : le tour est commencé, plus de pillage (spec 041) ; vidé par la
     /// fin du tour.
     pub(crate) unit_activated: bool,
+    /// Une compétence autre que Motivation, un avantage du centre ou une bannière a servi ce tour : le
+    /// tour est commencé, plus d'annonce de fin de manche (issue #533) ; vidé au début du tour.
+    pub(crate) ability_used: bool,
     /// Le village pillé ce tour (spec 041) ; vidé par la fin du tour.
     pub(crate) plundered: bool,
     /// Unités recrutées ce tour, renvoyées ensuite comprises (Récit héroïque, spec 053) ; vidé par
@@ -319,6 +322,9 @@ pub(crate) struct PlayerState {
     pub(crate) exploited: Vec<(PlayerId, ManaColor)>,
     /// Spec #206 : les lanceurs dont la Malédiction de mana l'a déjà blessé ce tour.
     pub(crate) cursed: Vec<PlayerId>,
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : sur le portail quand il s'est fermé ; il n'est plus
+    /// dans l'ordre du tour et n'a plus de figurine.
+    pub(crate) eliminated: bool,
 }
 
 /// Le choix en attente de Méditation (spec 057) : `pick` cartes parmi `cards` (toutes, si elles
@@ -743,7 +749,8 @@ impl GameState {
     /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
     /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
     pub fn last_turn_played(&self, player: PlayerId) -> bool {
-        if !self.round_end_announced() {
+        // Spec #439 : un éliminé n'avait pas de tour à jouer.
+        if !self.round_end_announced() || self.is_eliminated(player) {
             return false;
         }
         self.round_announced == Some(player)
@@ -789,6 +796,38 @@ impl GameState {
     /// Spec #198 : les joueurs forment une équipe (MKUE p. 15, *Team Rules*).
     pub(crate) fn is_team(&self) -> bool {
         self.scenario.is_some_and(|scenario| scenario.team())
+    }
+
+    /// Spec #191 (MKUE p. 4, 3.a) : un joueur de l'ordre du tour n'a pas encore sa tactique.
+    pub(crate) fn awaits_tactic(&self) -> bool {
+        self.turn_order
+            .iter()
+            .filter_map(|&id| self.player(id))
+            .any(|p| p.tactic.is_none())
+    }
+
+    /// Spec #439 : tous les joueurs, dans l'ordre du tour, puis les éliminés, qui n'y sont plus.
+    pub(crate) fn seated_order(&self) -> Vec<PlayerId> {
+        let eliminated = (0u8..)
+            .map(PlayerId)
+            .zip(&self.players)
+            .filter(|(_, p)| p.eliminated)
+            .map(|(id, _)| id);
+        self.turn_order.iter().copied().chain(eliminated).collect()
+    }
+
+    /// Spec #439 : le joueur a été éliminé à la fermeture du portail ; public.
+    pub fn is_eliminated(&self, player: PlayerId) -> bool {
+        self.player(player).is_some_and(|p| p.eliminated)
+    }
+
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : le portail s'est fermé à la fin du premier Jour ; il compte
+    /// comme une plaine.
+    pub fn portal_closed(&self) -> bool {
+        self.round > 1
+            && self
+                .scenario
+                .is_some_and(|scenario| scenario.portal_closes())
     }
 
     /// Spec #191 : plus d'un joueur réel.
@@ -941,12 +980,12 @@ impl GameState {
         })
     }
 
-    /// Les autres joueurs, dans l'ordre des numéros.
+    /// Les autres joueurs, dans l'ordre des numéros ; spec #439 : sans les éliminés.
     fn rivals_of(&self, player: PlayerId) -> impl Iterator<Item = (PlayerId, &PlayerState)> {
         (0u8..)
             .map(PlayerId)
             .zip(&self.players)
-            .filter(move |&(id, _)| id != player)
+            .filter(move |&(id, rival)| id != player && !rival.eliminated)
     }
 
     /// Dés mis sur une couleur ce tour : leur position dans la Source ; publics (spec 025).

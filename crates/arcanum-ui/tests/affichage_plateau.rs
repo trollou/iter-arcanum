@@ -504,8 +504,8 @@ fn every_board_image_exists() {
     // 19 sites, 4 portraits, 4 drapeaux, 4 figurines de héros, 29 d'ennemis, le brouillard et
     // 6 décors de relief, sans les jetons ronds ; puis 82 : 6 icônes des boutons d'action du
     // plateau (fil C) ; spec #502 : 90, les huit moitiés de Mégapole ; spec #523 (C12) : 147, les
-    // 57 pièces des figurines des héros.
-    assert_eq!(images.len(), 147);
+    // 57 pièces des figurines des héros ; spec #439 (C34) : 148, le portail fermé.
+    assert_eq!(images.len(), 148);
     for image in Hero::ALL.into_iter().flat_map(hero_piece_images) {
         assert!(images.contains(&image), "{image:?}");
     }

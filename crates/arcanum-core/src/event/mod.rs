@@ -333,6 +333,11 @@ pub enum Event {
     RoundEnded {
         round: u32,
     },
+    /// La figurine de `player` était sur le portail quand il s'est fermé, à la fin du premier Jour
+    /// (MKUE p. 22, *Special Rules* ; spec #439) : il ne joue plus.
+    HeroEliminated {
+        player: PlayerId,
+    },
     /// Début de la manche `round` : le plateau Jour/Nuit a été retourné, `time_of_day` est
     /// déjà calculé (spec 023).
     RoundStarted {
@@ -1289,6 +1294,7 @@ impl Event {
             | Event::TacticsRemoved { .. }
             | Event::TacticRemovedByTeam { .. }
             | Event::RoundEnded { .. }
+            | Event::HeroEliminated { .. }
             | Event::RoundStarted { .. }
             | Event::ExtraTurnStarted { .. } => Theme::Turn,
             Event::DummySetUp { .. }

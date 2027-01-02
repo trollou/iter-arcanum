@@ -4,7 +4,7 @@
 use arcanum_core::{Attendance, PlayerView, TimeOfDay};
 use arcanum_i18n::Catalog;
 
-use crate::screen::scenario_levels_text;
+use crate::screen::{portal_indicator, scenario_cities_text};
 use crate::{Clock, Command, ControlButton, Controls, Icon, IconValue, Shortcut, shortcut_label};
 
 /// Ce que la session sait en plus de la partie : fenêtre de nouvelle partie ouverte (L1) et
@@ -48,6 +48,10 @@ pub struct MenuBar {
     pub cities_progress: Option<String>,
     /// Son infobulle : les niveaux des cités, et leur couleur tirée au hasard (spec #438, C19).
     pub cities_tooltip: Option<String>,
+    /// Spec #439 (C30) : « Portail : Léa », à la place des cités conquises.
+    pub portal: Option<String>,
+    /// Son infobulle (C31) : ce qui va se passer, puis les niveaux des cités.
+    pub portal_tooltip: Option<String>,
     /// Soleil ou lune (C5).
     pub clock: Clock,
     /// « Manche 1/4 (tour 3) ».
@@ -163,6 +167,7 @@ pub fn menu_bar(
     let round_limit = view
         .scenario
         .map_or(view.round, |scenario| u32::from(scenario.rounds()));
+    let (portal, portal_tooltip) = portal_indicator(view, catalog).unzip();
     MenuBar {
         title: catalog.text("menu.title"),
         items,
@@ -171,6 +176,8 @@ pub fn menu_bar(
             .map(|scenario| catalog.text(scenario.id().label_key())),
         cities_progress: cities_progress(view, catalog),
         cities_tooltip: cities_tooltip(view, catalog),
+        portal,
+        portal_tooltip,
         clock: Clock {
             time_of_day: view.time_of_day,
             tooltip: catalog.text(match view.time_of_day {
@@ -229,19 +236,10 @@ fn cities_progress(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     })
 }
 
-/// Spec #438 (C19) : un niveau par cité, dans l'ordre où elles se révèlent, puis le tirage de leur
-/// couleur.
+/// Spec #438 (C19) : les niveaux et la couleur des cités.
 fn cities_tooltip(view: &PlayerView, catalog: &Catalog) -> Option<String> {
     let scenario = view.conquest.and(view.scenario)?;
-    let levels = catalog.format(
-        "scenario.city_levels",
-        &[("levels", &scenario_levels_text(&scenario, catalog))],
-    );
-    Some(if scenario.random_cities() {
-        format!("{levels}\n{}", catalog.text("scenario.random_cities"))
-    } else {
-        levels
-    })
+    Some(scenario_cities_text(&scenario, catalog))
 }
 
 /// Vrai si un combat ou une offrande a pris l'action du tour : elle est faite, une fois le combat

@@ -85,7 +85,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 
 | Notion | Où | Spec |
 |---|---|---|
-| Formes du plateau de jeu (en coin, ouverte, n colonnes), côte | p. 14 *Map Shape* (image `livret/images/p14-formes-de-carte.jpg`) | 012, [075](../specs/075-plateau-isometrique.md) (mer au-delà de la côte, implémentée) |
+| Formes du plateau de jeu (en pyramide, ouverte, n colonnes), côte | p. 14 *Map Shape* (image `livret/images/p14-formes-de-carte.jpg`) | 012, [075](../specs/075-plateau-isometrique.md) (mer au-delà de la côte, implémentée) |
 | Pioche de tuiles : campagne au-dessus, royaume dessous, cités | p. 3 *Tile deck* | 012, [074](../specs/074-barre-de-menu.md) (nombres dans la barre de menu) |
 | Contenu des tuiles (terrains, sites imprimés) | `tuiles.md` (hors livret), `content/tiles.ron` | 010, 029 |
 | Coordonnées des cases et emplacements du bac à sable (portail, villages, Lac, mines, forteresse…) | `bac-a-sable.md` (hors livret, généré et vérifié par un test) | 012, 015 |
@@ -99,7 +99,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Effets qui modifient le déplacement (réduction de coût, téléportation) | p. 7, 7.a à 7.c | [052](../specs/052-moteur-d-effets.md), [057](../specs/057-sorts-deplacement-unites-mana.md) (déplacement par un effet, cases à 2 comme voisines) |
 | Case sécurisée (safe space) | p. 7, 7.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
 | Retraite forcée (Forced Withdrawal) | p. 11 *End of the Turn*, 2 ; p. 7, 8.e ; p. 10 *Combat Outcomes*, 3.d | [052](../specs/052-moteur-d-effets.md) (specs 034 et 043, hors périmètre) |
-| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs) ; [#194](../specs/issue-194-combat-entre-joueurs.md) (combat entre joueurs) ; [#193](../specs/issue-193-conquetes-competitives.md) (cité conquise à plusieurs) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) |
+| Autres joueurs sur le plateau, portail, cité conquise | p. 7, 8 ; p. 16 *No Player versus Player Combat* ; Compendium, *Combat* S32 | [#191](../specs/issue-191-moteur-multijoueur.md) (sans combat entre joueurs) ; [#194](../specs/issue-194-combat-entre-joueurs.md) (combat entre joueurs) ; [#193](../specs/issue-193-conquetes-competitives.md) (cité conquise à plusieurs) ; [#192](../specs/issue-192-ecran-partage.md) (figurines, drapeaux, infobulle) ; [#439](../specs/issue-439-un-seul-reviendra.md) (portail fermé) |
 | Gloire en révélant une tuile (Première reconnaissance) | p. 18 *First Reconnaissance*, Special Rules ; Walkthrough p. 9 | [063](../specs/063-premiere-reconnaissance.md) |
 
 ## Combat contre les ennemis
@@ -157,7 +157,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Réputation perdue (assaut, monastère brûlé) ou gagnée (ennemis errants) | p. 8 *Combat with Enemies*, 1.a et 1.c ; p. 10 *Combat Outcomes*, 2.a | [040](../specs/040-interaction-et-reputation.md) (ennemis errants, Menace, Nobles manières), [041](../specs/041-villages-et-monasteres.md) (monastère incendié), [043](../specs/043-sites-fortifies.md) (assaut) |
 | Offres d'actions avancées et de sorts : renouvellement | p. 4, 2.d et 2.e ; p. 5 *"Gain" Effects*, 3 | [050](../specs/050-offres-et-cartes-gagnees.md) |
 | Sites (règles détaillées de chaque site) | Cartes de description, hors livret : `cartes/sites-et-cites.md` | [041](../specs/041-villages-et-monasteres.md) (village, monastère), [043](../specs/043-sites-fortifies.md) à [045](../specs/045-ruines.md) |
-| Cités (niveaux, cartes de cité, cités au hasard, Mégapole) | p. 18 *City Levels*, *Megapolis* ; p. 16 *Random Cities* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md), [#28](../specs/issue-28-monstres-multiples.md) (tous les défenseurs sur le plateau), [#438](../specs/issue-438-cites-reglables.md) (niveaux réglables, cités au hasard), [#502](../specs/issue-502-megapole.md) (Mégapole) |
+| Cités (niveaux, cartes de cité, cités aléatoires, Mégapole) | p. 18 *City Levels*, *Megapolis* ; p. 16 *Random Cities* ; défenseurs par niveau : `cartes/sites-et-cites.md` | [062](../specs/062-cites.md), [#28](../specs/issue-28-monstres-multiples.md) (tous les défenseurs sur le plateau), [#438](../specs/issue-438-cites-reglables.md) (niveaux réglables, cités aléatoires), [#502](../specs/issue-502-megapole.md) (Mégapole) |
 
 ## Solo et scénarios
 
@@ -168,6 +168,7 @@ chercher (`grep -rn "Forced Withdrawal" ../mage-knight/docs/regles/livret/`).
 | Première reconnaissance et sa variante solo | p. 18 *First Reconnaissance* ; déroulé commenté : `walkthrough/` (p. 1-2, 13, 16, 18-19) | [063](../specs/063-premiere-reconnaissance.md) (sans joueur fantôme), [061](../specs/061-joueur-fantome.md), [#191](../specs/issue-191-moteur-multijoueur.md) (2 à 4 joueurs) |
 | Conquête en solitaire (scénario solo de référence, tactiques du joueur fantôme) | p. 19 *Solo Conquest* ; p. 14 *Wedge Map* (pas de tuile royaume sur la côte) ; Compendium, *Scenarios* O30, O31 ; *Final Scoring* S3 | [064](../specs/064-conquete-en-solitaire.md) |
 | Tableau des scores (parties terminées, temps de jeu) | aucune règle du livret ; décompte : p. 15 et p. 19, comme la fenêtre de fin | [#74](../specs/issue-74-tableau-des-scores.md), [#307](../specs/issue-307-tableau-par-partie.md) (une ligne par partie) |
+| Un seul reviendra (*One to Return* : portail qui se ferme, élimination, version épique) | p. 22 *One to Return* ; p. 7, 7.d, 8.d et 8.e ; p. 12, 1 ; p. 14 *Map Shape* | [#439](../specs/issue-439-un-seul-reviendra.md) |
 | Autres scénarios | p. 19 à 22 | hors périmètre |
 | Variantes (enchères, plateau, Jour et Nuit, partie amicale, Rampage, combat interactif, deckbuilding) | p. 16 et 17 | hors périmètre, sauf *No Interactive Skills* et *No Interactive Spells* : [#206](../specs/issue-206-competition-multijoueur.md) |
 | Conquête éclair, Conquête totale (scénarios compétitifs, Gloire de ligne, points de cités) | p. 19 *Full Conquest*, *Blitz Conquest* ; p. 14 *Map Shape* ; carte de score, *Conquest Scenarios* : `cartes/sites-et-cites.md` ; FAQ p1 ; Compendium, *Cities* S19 à S23, *Final Scoring* S2, S3, *Scenarios* O30 | [#193](../specs/issue-193-conquetes-competitives.md) |

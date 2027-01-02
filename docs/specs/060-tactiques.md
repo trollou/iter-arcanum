@@ -110,7 +110,9 @@ prise ; « manche » : elle sert pendant la manche, puis est retournée face cac
 - **Méditation nocturne (4)** (carte ; Compendium, *Midnight Meditation* S2, *Turn Start* S1) : une fois dans cette Nuit,
   **avant un de ses tours**, mélanger de 1 à 5 cartes de la main (Blessures comprises, choisies par le joueur) dans le deck, puis
   piocher autant de cartes ; la tactique est retournée. En solo, « avant un tour » se lit : au début du tour, avant toute autre
-  action (aucune carte jouée, aucun déplacement, rien de fait), y compris le tour 1 qui suit le choix de la tactique.
+  action (aucune carte jouée, aucun déplacement, rien de fait), y compris le tour 1 qui suit le choix de la tactique. Issue
+  #540 : « rien de fait » est le critère *Tour commencé* de la spec 023 ; piller un village d'abord reste permis
+  (`plundering_still_allows_midnight_meditation`).
 - **Préparation (5)** (carte ; Compendium, *Preparation* S1, S2) : chercher une carte au choix dans le deck (une Blessure est
   permise), la prendre en main, puis mélanger le deck. Une seule fois, au choix de la tactique.
 - **Provisions (6)** (carte ; Compendium, *Sparing Power* S1, S2) : **avant chacun de ses tours**, tant que la tactique est face

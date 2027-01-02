@@ -105,6 +105,8 @@ pub struct ArenaConfig {
     /// Spec #206 (`--interactions`) : avec les compétences et sorts contre les autres joueurs, dans les
     /// scénarios compétitifs ; sans effet ailleurs.
     pub interactions: bool,
+    /// Spec #439 (`--epic`) : la version épique de *One to Return*.
+    pub epic: bool,
     /// Spec #502 (`--megapolis`) : le niveau de la Mégapole, s'il y en a une.
     pub megapolis: Option<u8>,
 }
@@ -141,6 +143,7 @@ impl ArenaConfig {
             results: None,
             series: None,
             interactions: false,
+            epic: false,
             megapolis: None,
         }
     }
@@ -216,6 +219,7 @@ pub fn scenario_name(scenario: ScenarioId) -> &'static str {
         ScenarioId::FullConquest => "full-conquest",
         ScenarioId::BlitzCooperation => "blitz-cooperation",
         ScenarioId::FullCooperation => "full-cooperation",
+        ScenarioId::OneToReturn => "one-to-return",
     }
 }
 

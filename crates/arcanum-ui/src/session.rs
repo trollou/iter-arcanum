@@ -9,7 +9,8 @@ use arcanum_core::{
 };
 use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{
-    Appended, CityLevelRecord, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, append,
+    Appended, CityLevelRecord, Outcome, PortalPlace, SCORES_FILE, ScoreRecord, ScoreRecordPlayer,
+    append,
 };
 use arcanum_persistance::{
     GameId, LoadError, SaveEntry, SaveError, SaveGame, list, load, save, save_auto,
@@ -1222,6 +1223,7 @@ impl GameSession {
             | Command::ToggleDummy
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
+            | Command::ToggleEpic
             | Command::SetCityLevelChange(_)
             | Command::ToggleMegapolis
             | Command::SetMegapolisLevel(_)
@@ -1641,6 +1643,7 @@ fn score_record(
     });
     let random_cities = played.random_cities();
     let megapolis = played.megapolis();
+    let epic_version = played.epic_version();
     if let Some(standings) = &view.final_scores {
         // Spec #198 (C32) : en coopération, chacun à la place 1 avec le score d'équipe, l'issue
         // de la mission et le héros du fantôme.
@@ -1667,6 +1670,7 @@ fn score_record(
             city_level,
             random_cities,
             megapolis,
+            epic_version,
             players,
         });
     }
@@ -1685,6 +1689,7 @@ fn score_record(
         city_level,
         random_cities,
         megapolis,
+        epic_version,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,
@@ -1695,6 +1700,7 @@ fn score_record(
             ai: None,
             titles: Vec::new(),
             city_title: None,
+            portal: None,
         }],
     })
 }
@@ -1723,16 +1729,25 @@ fn standing_lines(
                 .iter()
                 .filter(|other| other.total > standing.total)
                 .count();
+            // Spec #439 (C39) : pas de points, la première place au héros sur le portail.
+            let portal = view
+                .portal()
+                .map(|_| crate::screen::portal_place(view, standings, standing.player));
             Some(ScoreRecordPlayer {
                 name: player_name(view, standing.player).to_string(),
                 hero,
-                rank: u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
+                rank: match portal {
+                    Some(PortalPlace::OnPortal) => 1,
+                    Some(_) => 2,
+                    None => u32::try_from(ahead).map_or(u32::MAX, |ahead| ahead + 1),
+                },
                 total: standing.total,
                 score: standing.score,
                 player: Some(standing.player),
                 ai: crate::screen::ai_level(view, standing.player),
                 titles: standing.titles.clone(),
                 city_title: standing.city_title,
+                portal,
             })
         })
         .collect()

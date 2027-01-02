@@ -463,7 +463,7 @@ fn removed_core_tile_not_on_coastline() {
 }
 
 // C9 — MKUE p. 14 (*similar to the one in the starting scenario, with one extra rule*) : la
-// forme en coin de Première reconnaissance garde la tuile de cité sur la côte.
+// forme en pyramide de Première reconnaissance garde la tuile de cité sur la côte.
 #[test]
 fn first_reconnaissance_allows_core_on_coastline() {
     let state = coast_map(&[(TileId::Countryside(3), pos(1, 1))], &[TileId::Core(5)]);

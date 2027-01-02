@@ -63,8 +63,8 @@ pub use legal::{
     recruit_place, recruit_places, wings_of_night_cost,
 };
 pub(crate) use legal::{
-    after_forced_withdrawal, combinations, cooperative_assault_offers, cooperative_by_spell,
-    cooperative_candidates, forced_withdrawal_path, holds_a_deed, must_announce_end_of_round,
+    after_forced_withdrawal, card_played, combinations, cooperative_assault_offers,
+    cooperative_by_spell, cooperative_candidates, forced_withdrawal_path, holds_a_deed, must_rest,
     out_of_cards, recruitable_units, skill_choice_cards, turn_action_taken,
     wings_of_night_castable,
 };
@@ -573,12 +573,12 @@ pub(crate) fn is_fortified_site(state: &GameState, hex: Hex) -> bool {
 }
 
 /// Spec #191 (MKUE p. 7, 8.a à 8.e) : la figurine d'un autre joueur que `player` est sur cette
-/// case, hors du portail, qui en accueille plusieurs (8.d).
+/// case, hors du portail, qui en accueille plusieurs (8.d) ; fermé, il est une plaine (spec #439).
 pub(crate) fn other_player_on(state: &GameState, player: PlayerId, hex: Hex) -> bool {
     let portal = matches!(
         state.map.space(hex).and_then(|space| space.feature),
         Some(Feature::Site(Site::Portal))
-    );
+    ) && !state.portal_closed();
     // Spec #193 (MKUE p. 7, 8.d) : une cité conquise accueille plusieurs figurines.
     let conquered_city = state.city(hex).is_some_and(|city| city.is_conquered());
     // Spec #197 (MKUE p. 13, 6.d) : les participants de l'assaut coopératif s'y retrouvent.
@@ -607,8 +607,6 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
-        // Issue #504 (MKUE p. 6, 3.b) : sans carte au début du tour, il faut annoncer.
-        && !must_announce_end_of_round(p)
         && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
@@ -634,8 +632,6 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && !state.round_end_announced()
-        // Issue #504 : comme `attackable_player`.
-        && !state.player(player).is_some_and(must_announce_end_of_round)
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)
@@ -679,7 +675,7 @@ struct NextCity {
 }
 
 /// La cité que cette tuile révèle, `None` sans cité ou si les cités sont fermées. Sa carte est celle
-/// de la couleur imprimée ; avec les cités au hasard, elle est tirée parmi celles qui ne sont pas en
+/// de la couleur imprimée ; avec les cités aléatoires, elle est tirée parmi celles qui ne sont pas en
 /// jeu (MKUE p. 16, *Random Cities* ; spec #438). Spec #502 : la moitié droite d'une Mégapole est
 /// toujours tirée ainsi, pour la case à l'est (MKUE p. 18, *Megapolis*).
 fn next_city(

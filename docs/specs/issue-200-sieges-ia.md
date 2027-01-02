@@ -116,7 +116,7 @@ profil release, plafond de 20 000 décisions.
 - Sans l'écart, les parties durent deux à quatre fois moins de décisions (Première reconnaissance seule : 52 en
   moyenne), le joueur finissant son tour dès que c'est permis.
 - Rythme : 3 à 6 décisions par tour, dont 25 à 46 % forcées (une seule action légale). À vitesse Normale, un vol de
-  carte dure 0,35 s (spec #98) et une case de la figurine 0,15 s (spec 075 ; 0,55 s depuis la spec #523) : un tour de l'ordinateur dure de l'ordre de
+  carte dure 0,35 s (spec #98) et une case de la figurine 0,15 s (spec 075 ; 0,3 s depuis la spec #523) : un tour de l'ordinateur dure de l'ordre de
   1 à 4 s, selon ses cartes et son trajet.
 
 ### Tests existants touchés
@@ -197,7 +197,7 @@ noms « Léa », « Sam ».
 **Écran de la partie : les coups animés**
 
 Les animations ci-dessous suivent la préférence « Animations » (spec #5) et la vitesse de l'ordinateur ; leurs durées
-reprennent celles des animations du joueur (vol de carte 0,35 s, spec #98 ; case de la figurine 0,55 s, spec #523 ; départ
+reprennent celles des animations du joueur (vol de carte 0,35 s, spec #98 ; case de la figurine 0,3 s, spec #523 ; départ
 des ennemis 0,8 s, spec #5).
 
 - **C14** — **Cadence** : un coup de l'ordinateur n'est appliqué qu'une fois finies les animations du coup d'avant ;

@@ -484,6 +484,8 @@ fn setup_events_come_in_order() {
                 Event::CooperativeAssaultTurn { .. } => "CooperativeAssaultTurn",
                 Event::CooperativeAssaultGivenUp { .. } => "CooperativeAssaultGivenUp",
                 Event::CooperativeAssaultCombatsEnded => "CooperativeAssaultCombatsEnded",
+                // Spec #439 : personne n'est éliminé à la mise en place.
+                Event::HeroEliminated { .. } => "HeroEliminated",
             })
             .collect::<Vec<_>>()
     };

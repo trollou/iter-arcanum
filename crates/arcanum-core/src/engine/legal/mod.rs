@@ -365,6 +365,21 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
     // p. 6, 6.d).
     // Spec #206 : le cristal de Source gelée se prend avant la fin du tour ou l'annonce.
     let frozen = frozen_crystal_actions(state, player);
+    // Issue #533 (MKUE p. 6, 3.b, 3.d et 4) : sans carte au début du tour, l'annonce et rien d'autre ; déjà
+    // annoncée, ou interdite par un combat entre joueurs, la fin du tour. Longue Nuit sert à tout
+    // moment (Compendium, *Long Night* Q1).
+    if nothing_to_play(p) {
+        if !frozen.is_empty() {
+            return frozen;
+        }
+        let mut actions: Vec<Action> = long_night_action(p).into_iter().collect();
+        if can_announce_end_of_round(state, player) {
+            actions.push(Action::AnnounceEndOfRound);
+        } else {
+            actions.extend(end_turn_actions(state, player));
+        }
+        return actions;
+    }
     if p.interaction.is_some() {
         let mut actions = card_actions(state, player);
         actions.extend(unit_actions(state, player));
@@ -466,8 +481,7 @@ fn actions_of(state: &GameState, player: PlayerId, implicit: bool) -> Vec<Action
 /// Le site où le héros peut interagir avec les habitants maintenant (spec 040) : un village ou un
 /// monastère sous la figurine (MKUE p. 8, 1), réputation hors de X (2.a), ni interaction, ni
 /// combat, ni ennemi provoqué ou défié ce tour (MKUE p. 6, 6.b à 6.d). Comme pour un défi : pas
-/// avec une main de Blessures sans carte jouée (Compendium, *Resting* S4), ni quand l'annonce de
-/// fin de manche est obligatoire (MKUE p. 6, 3.b).
+/// avec une main de Blessures sans carte jouée (Compendium, *Resting* S4).
 /// L'attaque différée du Bouclier ardent en attente (spec 054), la première posée.
 pub(super) fn deferred_attack(p: &PlayerState) -> Option<(u8, Element)> {
     p.modifiers.iter().find_map(|modifier| match modifier.kind {
@@ -682,13 +696,13 @@ fn mana_search_actions(state: &GameState, p: &PlayerState) -> Vec<Action> {
         .collect()
 }
 
-/// Méditation nocturne (spec 060, C28, C29) : avant le tour, rien de fait encore (Compendium,
-/// *Turn Start* S1) ; 1 à 5 cartes de la main.
+/// Méditation nocturne (spec 060, C28, C29) : avant de commencer son tour (Compendium, *Turn Start* S1 ;
+/// issue #540 : même après un pillage) ; 1 à 5 cartes de la main.
 fn meditation_actions(p: &PlayerState) -> Vec<Action> {
     let usable = p.tactic.as_ref().is_some_and(|tactic| {
         tactic.tactic == crate::Tactic::MidnightMeditation && !tactic.flipped
     });
-    if !usable || !turn_untouched(p) {
+    if !usable || turn_begun(p) {
         return Vec::new();
     }
     hand_choices(&p.hand, 1, 5)
@@ -735,20 +749,4 @@ pub(crate) fn skill_choice_cards(
             _ => None,
         })
         .collect()
-}
-
-/// Rien de fait depuis le début du tour : ni carte, ni déplacement, ni dé, ni jeton, ni cristal,
-/// ni unité, ni interaction, ni combat, ni fait du tour (spec 060, « avant un tour »).
-fn turn_untouched(p: &PlayerState) -> bool {
-    p.play_area.is_empty()
-        && !p.played_elsewhere
-        && !p.moved_or_fought
-        && p.turn_path.len() <= 1
-        && p.dice_taken.is_empty()
-        && p.spent_mana_tokens.is_empty()
-        && p.crystals_spent.is_empty()
-        && !p.unit_activated
-        && p.interaction.is_none()
-        && p.combat.is_none()
-        && p.turn_facts.is_empty()
 }

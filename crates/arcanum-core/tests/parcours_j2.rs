@@ -21,7 +21,7 @@ const SEED: u64 = 13;
 const VILLAGE: Hex = Hex::new(2, -3);
 /// La mine verte de la tuile de campagne 2 (S-O de son centre).
 const GREEN_MINE: Hex = Hex::new(2, -1);
-/// Emplacement explorable depuis le village, dans la forme en coin.
+/// Emplacement explorable depuis le village, dans la forme en pyramide.
 const EXPLORED: TilePosition = TilePosition::from_lattice(1, 1);
 
 fn config(seed: u64) -> GameConfig {

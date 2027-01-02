@@ -36,23 +36,21 @@ pub(in crate::engine) fn interaction_site(state: &GameState, player: PlayerId) -
 
 /// Vrai si l'action du tour n'est plus possible, ou ne l'est pas encore (interagir, incendier) :
 /// interaction, combat, ennemi provoqué ou défié ce tour (MKUE p. 6, 6.b à 6.d) ; une main de
-/// Blessures sans carte jouée (Compendium, *Resting* S4) ; l'annonce de fin de manche obligatoire
-/// (MKUE p. 6, 3.b).
+/// Blessures sans carte jouée (Compendium, *Resting* S4) ; un tour sans carte, que l'annonce de fin
+/// de manche remplace (MKUE p. 6, 3.b), pour la vue.
 pub(crate) fn turn_action_taken(p: &PlayerState) -> bool {
     p.interaction.is_some()
         || p.combat.is_some()
         || p.adventure.is_some()
         || !p.enemies_to_fight.is_empty()
-        || must_announce_end_of_round(p)
-        || (p.play_area.is_empty()
-            && !p.hand.is_empty()
-            && p.hand.iter().all(|card| card.card().is_wound()))
+        || nothing_to_play(p)
+        || must_rest(p)
 }
 
 /// Vrai si le héros peut piller le village de sa figurine (carte du village ; Compendium, *Turn
-/// Start* S1 et *Miscellaneous* S5 ; spec 041, Q1) : au début du tour, avant toute carte jouée,
-/// unité activée, pas ou action, une fois ; réputation X comprise (*Influence* S5). Pas quand
-/// l'annonce de fin de manche est obligatoire (MKUE p. 6, 3.b) : il n'y a rien à piocher.
+/// Start* S1 et *Miscellaneous* S5 ; spec 041, Q1) : avant de commencer son tour (`turn_begun`),
+/// une fois ; réputation X comprise (*Influence* S5). Pas sans carte en main ni dans le deck
+/// (défenseur compris) : il n'y a rien à piocher.
 pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
     let Some(p) = state.player(player) else {
         return false;
@@ -62,15 +60,14 @@ pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
         .and_then(|hex| state.map.space(hex))
         .map(|space| space.feature)
         == Some(Some(Feature::Site(Site::Village)));
-    on_village
-        && !p.plundered
-        && p.play_area.is_empty()
-        && !p.unit_activated
-        && !p.moved_or_fought
-        && p.interaction.is_none()
-        && p.combat.is_none()
-        && p.enemies_to_fight.is_empty()
-        && !must_announce_end_of_round(p)
+    // Spec #194 (C6) : attaqué, avant de choisir sa défense, il est entre deux tours ; `turn_begun` lirait
+    // encore son tour précédent (Blessure soignée, Appel du mana).
+    let between_turns = state
+        .duel
+        .as_ref()
+        .is_some_and(|duel| duel.step == crate::DuelStep::Attendance && duel.defender == player);
+    let before_turn = between_turns || (!turn_begun(p) && p.combat.is_none());
+    on_village && !p.plundered && before_turn && !out_of_cards(p)
 }
 
 /// Le monastère que le héros peut incendier maintenant (spec 041) : sous la figurine, non incendié,

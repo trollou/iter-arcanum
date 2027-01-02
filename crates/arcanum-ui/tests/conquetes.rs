@@ -57,6 +57,7 @@ fn conquest_scenarios_need_two_players() {
             // Spec #198 (D7) : les deux coopérations.
             "Coopération éclair",
             "Coopération totale",
+            "Un seul reviendra",
             "Bac à sable"
         ]
     );

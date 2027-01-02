@@ -26,6 +26,15 @@ pub(in crate::engine) fn end_of_round(
         events.push(Event::GameEnded { reason });
         return events;
     }
+    // Spec #439 (MKUE p. 22, *Special Rules*) : le portail se ferme, et élimine qui s'y trouve.
+    events.extend(eliminations(state));
+    let closed = events.iter().fold(state.clone(), apply);
+    if closed.turn_order.is_empty() {
+        events.push(Event::GameEnded {
+            reason: GameEndReason::EveryoneEliminated,
+        });
+        return events;
+    }
     // Spec 060 : le retrait ne compte que pour les manches suivantes.
     events.extend(removed_tactics(state));
     // Spec #198 : le retrait par l'équipe se choisit d'abord (`RemoveTactic`).
@@ -39,11 +48,7 @@ pub(in crate::engine) fn end_of_round(
     }
     // Spec 055 (Q2) : avec des bannières assignées, leur reprise se choisit avant le mélange ;
     // spec #191 : celles de chaque joueur.
-    if state
-        .players
-        .iter()
-        .any(|p| p.units.iter().any(|owned| owned.banner.is_some()))
-    {
+    if closed.players.iter().any(|p| p.banner_reclaim) {
         return events;
     }
     // La nouvelle manche se prépare sur l'état d'après le retrait des tactiques, comme après la
@@ -51,6 +56,20 @@ pub(in crate::engine) fn end_of_round(
     let after = events.iter().fold(state.clone(), apply);
     events.extend(new_round_events(&after, player, rngs, &[]));
     events
+}
+
+/// Spec #439 : les héros sur le portail à la fin du premier Jour, dans l'ordre du tour.
+fn eliminations(state: &GameState) -> impl Iterator<Item = Event> {
+    let closes = state.round == 1
+        && state
+            .scenario
+            .is_some_and(|scenario| scenario.portal_closes());
+    state
+        .turn_order
+        .iter()
+        .copied()
+        .filter(move |&player| closes && state.figure(player) == Some(Hex::ORIGIN))
+        .map(|player| Event::HeroEliminated { player })
 }
 
 /// Spec 060 : les tactiques retirées de la partie à la fin de la manche, selon la règle du

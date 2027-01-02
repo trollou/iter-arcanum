@@ -112,12 +112,22 @@ Le moment de la journée existe déjà (spec 014) ; il change maintenant. Le num
 
 | Action | Validation (refusée si…) | Événements produits |
 |---|---|---|
-| `AnnounceEndOfRound` | le deck n'est pas vide ; le tour est commencé (zone de jeu non vide) ; la manche est finie | `RoundEnded`, puis, si le nombre de manches n'est pas atteint : `RoundStarted`, `SourceRolled`, `DeckShuffled`, un `CardDrawn` par carte piochée, `TurnStarted { turn: 1 }` |
+| `AnnounceEndOfRound` | le deck n'est pas vide ; le tour est commencé (voir ci-dessous) ; la manche est finie | `RoundEnded`, puis, si le nombre de manches n'est pas atteint : `RoundStarted`, `SourceRolled`, `DeckShuffled`, un `CardDrawn` par carte piochée, `TurnStarted { turn: 1 }` |
 
-**Tour commencé.** On ne peut annoncer qu'« au début du tour » (MKUE p. 6, 3). Aujourd'hui, tout ce qu'on fait pendant un tour commence
-par jouer une carte : se déplacer et explorer demandent des points, prendre un dé ou utiliser un cristal se fait en jouant une carte
-(spec 022), défausser pour Improvisation aussi. « Zone de jeu non vide » suffit donc à dire que le tour est commencé. Une spec qui
-ajoutera une action sans carte (compétences, soins, spec 034 ou 051) devra revoir ce critère.
+**Tour commencé** (critère revu par l'issue #533). On ne peut annoncer qu'« au début du tour » (MKUE p. 6, 3). Le tour est commencé dès
+qu'une carte est jouée, même sortie de la zone de jeu (bannière assignée, artefact détruit), une Blessure soignée, une unité activée, une
+bannière, une compétence ou l'avantage d'une compétence du centre utilisé, Au bon moment ou Appel du mana utilisé, et après un
+déplacement, une exploration, un combat ou une interaction. Ce qui se fait avant le tour ne le commence pas : piller un village,
+Motivation, Méditation nocturne, Provisions, Longue Nuit (Compendium, *Turn Start* S1). Ce qu'un défenseur partiel utilise au tour d'un
+autre ne commence pas non plus le sien (spec #194 ; MKUE p. 12, 3.b) : unité ou bannière
+(`partial_defender_may_announce_on_his_next_turn`), carte encore dans sa zone de jeu
+(issue #536, `cards_played_in_partial_defense_still_allow_the_announcement`). Une spec qui ajoute une action sans carte complète
+ce critère (`turn_begun`).
+
+**Sans carte** (issue #533 ; MKUE p. 6, 3.b et 4). Main et deck vides au début du tour, `AnnounceEndOfRound` est la seule action légale,
+à deux exceptions près : Longue Nuit, utilisable à tout moment, qui remplit le deck et rend le tour jouable ; le cristal de Source gelée
+(spec #206), à prendre d'abord, car la compétence revient avant l'annonce (Compendium, *Turn Start* S1, II). Si la manche est déjà
+annoncée (tour supplémentaire d'Au bon moment), il ne reste que la fin du tour.
 
 | Événement | Effet de `apply` | Révèle une information ? |
 |---|---|---|
@@ -219,6 +229,11 @@ Vérification manuelle : `cargo run -p arcanum-ui` sous Linux, jouer tout le dec
 ## Cas limites et refus
 
 - **L1** — `AnnounceEndOfRound` deck non vide, tour commencé, ou manche finie : `ActionError::NotLegal`, aucun événement (C3, C4, C14).
+  Issue #533 : tour commencé sans carte jouée (`no_announcement_once_the_turn_is_begun`, `no_announcement_after_using_a_banner`,
+  `no_announcement_after_a_tactic_used_during_the_turn`, `returning_an_allys_skill_begins_the_turn`) ; options d'avant le tour
+  (`motivation_still_allows_the_announcement`, `plundering_still_allows_the_announcement`) ; sans carte
+  (`without_cards_only_the_announcement_is_offered`, `without_cards_long_night_replaces_the_announcement`,
+  `without_cards_the_frozen_crystal_comes_before_the_announcement`).
 - **L2** — Deck vide en fin de tour, main non vide : rien ne change par rapport à la spec 016 (L4) ; l'annonce n'est possible qu'au
   début du tour suivant (MKUE p. 6, 3.a).
 - **L3** — Un dé pris ne peut pas rester pris à l'annonce : on n'a rien joué. `SourceRolled` libère quand même tous les dés pris, pour

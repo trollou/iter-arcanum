@@ -22,7 +22,7 @@ les marqueurs.
 
 <!-- Généré par crates/arcanum-core/tests/reference_bac_a_sable.rs : début -->
 
-### Emplacements de la forme en coin
+### Emplacements de la forme en pyramide
 
 Cases de chaque emplacement `(i, j)` = `i A + j B`, jusqu'à trois pas de la tuile de départ.
 

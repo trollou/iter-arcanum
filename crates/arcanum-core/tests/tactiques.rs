@@ -232,6 +232,12 @@ fn tactic_choice_follows_banner_reclaim() {
         card: banner,
         unit: peasants(),
     });
+    // L'annonce remplace le tour suivant (issue #533).
+    events.push(Event::TurnEnded { player: SOLO });
+    events.push(Event::TurnStarted {
+        player: SOLO,
+        turn: 2,
+    });
     let state = apply_all(GameState::default(), &events);
     let state = done(&state, Action::AnnounceEndOfRound);
     assert!(
@@ -1030,6 +1036,61 @@ fn long_night_returns_three_cards() {
     assert!(!legal_actions(&state, SOLO).contains(&Action::UseLongNight));
 }
 
+// Issue #533 — MKUE p. 6, 3.b ; Compendium, *Long Night* Q1 : sans carte, l'annonce ou Longue Nuit, rien
+// d'autre ; ses 3 cartes dans le deck, le tour se joue.
+#[test]
+fn without_cards_long_night_replaces_the_announcement() {
+    let motivation = Event::SkillGained {
+        player: SOLO,
+        skill: Skill::MotivationTovak,
+    };
+    let state = apply(long_night(&[], &[], &six_cards()), &motivation);
+    assert_eq!(
+        legal_actions(&state, SOLO),
+        vec![Action::UseLongNight, Action::AnnounceEndOfRound]
+    );
+    let legal = legal_actions(&done(&state, Action::UseLongNight), SOLO);
+    assert!(!legal.contains(&Action::AnnounceEndOfRound));
+    for playable in [
+        |action: &Action| matches!(action, Action::UseSkill { .. }),
+        |action: &Action| matches!(action, Action::EndTurn { .. }),
+    ] {
+        assert!(legal.iter().any(playable), "{legal:?}");
+    }
+}
+
+// Issue #533 — MKUE p. 6, 3 ; cartes : Au bon moment et Appel du mana servent pendant le tour ; il
+// est commencé, plus d'annonce. Au tour suivant, elle est de nouveau permise.
+#[test]
+fn no_announcement_after_a_tactic_used_during_the_turn() {
+    let announces =
+        |state: &GameState| legal_actions(state, SOLO).contains(&Action::AnnounceEndOfRound);
+    let searching = done(
+        &decor(TimeOfDay::Night, &tactic_hand(), Some(&[])),
+        choose(Tactic::ManaSearch),
+    );
+    let search = legal_actions(&searching, SOLO)
+        .into_iter()
+        .find(|action| matches!(action, Action::ManaSearch { .. }))
+        .expect("Appel du mana");
+    for (state, action) in [
+        (
+            deck_drawn(&right_moment_taken()),
+            Action::AnnounceRightMoment,
+        ),
+        (searching, search),
+    ] {
+        assert!(announces(&state), "{action:?}");
+        let state = done(&state, action);
+        assert!(!announces(&state));
+        let turn = Event::TurnStarted {
+            player: SOLO,
+            turn: 2,
+        };
+        assert!(announces(&apply(state, &turn)));
+    }
+}
+
 // Spec 060 C24 — MKUE p. 11, 7.d, note ; Compendium, *Long Night* Q1 : la pioche de fin de tour
 // s'arrête quand le deck s'épuise, et demande.
 #[test]
@@ -1524,6 +1585,14 @@ fn replaying_log_rebuilds_tactics() {
     // Manche 3, Jour : Au bon moment annoncé.
     game.act(choose(Tactic::TheRightMoment));
     game.act(Action::AnnounceRightMoment);
+    // L'annonce remplace le tour suivant (issue #533).
+    game.posed(&[
+        Event::TurnEnded { player: SOLO },
+        Event::TurnStarted {
+            player: SOLO,
+            turn: 2,
+        },
+    ]);
     game.end_round();
     // Manche 4, Nuit : Longue Nuit, deck vide, une carte en défausse (état posé).
     game.act(choose(Tactic::LongNight));

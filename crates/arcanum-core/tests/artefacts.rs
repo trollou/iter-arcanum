@@ -353,6 +353,24 @@ fn banner_assigned_to_any_unit() {
     assert!(legal_actions(&state, SOLO).contains(&end_turn()));
 }
 
+// Issue #540 — Compendium, *Resting* S4, *Minimum Turn* S2 et *Turn Start* S1 : une bannière assignée est
+// une carte jouée, même avec une main de Blessures : le village ne se pille plus, on peut interagir.
+#[test]
+fn banner_assigned_starts_the_turn() {
+    let glory = artifact(BannerOfGlory);
+    let state = Decor {
+        figure: VILLAGE,
+        hand: vec![glory, wound(1)],
+        owned: vec![peasants()],
+        ..Decor::default()
+    }
+    .state();
+    assert!(legal_actions(&state, SOLO).contains(&Action::PlunderVillage));
+    let state = done(&state, assign_banner(glory, peasants()));
+    assert!(!legal_actions(&state, SOLO).contains(&Action::PlunderVillage));
+    assert!(legal_actions(&state, SOLO).contains(&Action::Interact));
+}
+
 // Spec 055 C7 — MKUE p. 5, 8.a : une seconde bannière défausse la première.
 #[test]
 fn second_banner_discards_the_first() {
@@ -516,6 +534,16 @@ fn banner_strong_only_from_hand() {
     assert!(plays_of(&state, courage).is_empty());
 }
 
+/// Le début du tour suivant, sans pioche (état posé).
+fn next_turn(state: GameState) -> GameState {
+    let ended = Event::TurnEnded { player: SOLO };
+    let started = Event::TurnStarted {
+        player: SOLO,
+        turn: 2,
+    };
+    [ended, started].iter().fold(state, apply)
+}
+
 /// Le décor d'une fin de manche : le deck vide (la fin de manche s'annonce), Marche et `banners` en
 /// main, Paysans et Gardes d'Utem recrutés.
 fn round_end_decor(banners: &[CardId]) -> GameState {
@@ -553,7 +581,8 @@ fn round_end_reclaims_chosen_banners() {
     let state = round_end_decor(&[glory, courage]);
     refused(&state, reclaim(&[]));
     let state = done(&state, assign_banner(glory, peasants()));
-    let state = done(&state, assign_banner(courage, guardsmen()));
+    // L'annonce remplace le tour suivant (issue #533).
+    let state = next_turn(done(&state, assign_banner(courage, guardsmen())));
     let events = events_of(&state, &Action::AnnounceEndOfRound);
     assert_eq!(events, vec![Event::RoundEnded { round: 1 }]);
     let state = events.iter().fold(state, apply);
@@ -2042,7 +2071,7 @@ fn view_shows_banners_and_artifact_states() {
         },
     );
     assert_eq!(arcanum_core::view(&gold, SOLO).crystal_choices, 1);
-    let state = done(&state, Action::AnnounceEndOfRound);
+    let state = done(&next_turn(state), Action::AnnounceEndOfRound);
     assert!(arcanum_core::view(&state, SOLO).banner_reclaim);
 }
 

@@ -25,6 +25,8 @@ pub enum ScenarioId {
     FullCooperation,
     /// « Coopération éclair », à 2 ou 3 joueurs (MKUE p. 20, *Blitz Cooperation* ; spec #198, D7).
     BlitzCooperation,
+    /// « Un seul reviendra », de 2 à 4 joueurs (MKUE p. 22, *One to Return* ; spec #439).
+    OneToReturn,
 }
 
 impl ScenarioId {
@@ -32,13 +34,14 @@ impl ScenarioId {
     /// Spec 064, Q4 : l'ordre de la liste de l'écran de nouvelle partie.
     /// Spec #193, C26 : les deux conquêtes à plusieurs avant le bac à sable.
     /// Spec #198, D7 : les deux coopérations après elles.
-    pub const ALL: [ScenarioId; 7] = [
+    pub const ALL: [ScenarioId; 8] = [
         ScenarioId::FirstReconnaissance,
         ScenarioId::SoloConquest,
         ScenarioId::BlitzConquest,
         ScenarioId::FullConquest,
         ScenarioId::BlitzCooperation,
         ScenarioId::FullCooperation,
+        ScenarioId::OneToReturn,
         ScenarioId::Sandbox,
     ];
 
@@ -52,6 +55,7 @@ impl ScenarioId {
             ScenarioId::FullConquest => "scenario.full_conquest.name",
             ScenarioId::FullCooperation => "scenario.full_cooperation.name",
             ScenarioId::BlitzCooperation => "scenario.blitz_cooperation.name",
+            ScenarioId::OneToReturn => "scenario.one_to_return.name",
         }
     }
 }
@@ -67,9 +71,9 @@ pub enum Columns {
 /// Forme du plateau de jeu (MKUE p. 14) : où une tuile peut être posée.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MapShape {
-    /// En coin : tuile de départ A, ouverture de 60° entre `A` et `B`.
+    /// En pyramide : tuile de départ A, ouverture de 60° entre `A` et `B`.
     Wedge,
-    /// En coin standard (MKUE p. 14, *Wedge Map* ; spec 064) : comme `Wedge`, plus le refus des
+    /// En pyramide standard (MKUE p. 14, *Wedge Map* ; spec 064) : comme `Wedge`, plus le refus des
     /// tuiles royaume sur la côte, les emplacements `i = 0` ou `j = 0`.
     StandardWedge,
     /// Ouverte : tuile de départ B, ouverture de 120°, colonnes limitées.
@@ -168,6 +172,9 @@ pub enum FinalScoring {
     /// Un score d'équipe : la plus faible Gloire, le meilleur de chaque Haut Fait, les cités et le
     /// temps (MKUE p. 20, *Scoring* ; spec #198).
     Cooperative,
+    /// Sans points : gagne qui est sur le portail, sinon personne (MKUE p. 22, *The Winner* ;
+    /// spec #439).
+    OnPortal,
 }
 
 /// Spec #193 : le nombre de joueurs qu'un scénario accepte (remplace `multiplayer()`).
@@ -440,6 +447,10 @@ pub struct Scenario {
     /// partie) ; absent d'une sauvegarde d'avant, aucune.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     megapolis: Option<u8>,
+    /// Spec #439 : la version épique de *One to Return* (option de la nouvelle partie) ; absente d'une
+    /// sauvegarde d'avant, non.
+    #[serde(default)]
+    epic: bool,
 }
 
 fn yes() -> bool {
@@ -521,6 +532,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         };
         scenario.check_conquest()?;
         Ok(scenario)
@@ -563,6 +575,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         }
     }
 
@@ -635,6 +648,7 @@ impl Scenario {
             city_level_change: 0,
             random_cities: false,
             megapolis: None,
+            epic: false,
         }
     }
 
@@ -700,7 +714,66 @@ impl Scenario {
             ScenarioId::FullConquest => Scenario::full_conquest(),
             ScenarioId::FullCooperation => Scenario::full_cooperation(),
             ScenarioId::BlitzCooperation => Scenario::blitz_cooperation(),
+            ScenarioId::OneToReturn => Scenario::one_to_return(),
         }
+    }
+
+    /// « Un seul reviendra » (MKUE p. 22, *One to Return* ; spec #439), tel qu'à 2 joueurs ;
+    /// `for_players` le met à la taille de la partie.
+    pub fn one_to_return() -> Scenario {
+        Scenario {
+            id: ScenarioId::OneToReturn,
+            // MKUE p. 22, *Map* : une tuile royaume de chaque sorte par joueur, moins une.
+            tile_deck: TileDeckRecipe {
+                countryside: 7,
+                countryside_order: CountrysideOrder::Random,
+                core_city: 1,
+                core_non_city: 1,
+            },
+            rounds: 4,
+            cities: CityRule::Levels(CityLevels {
+                levels: [3, 0, 0, 0],
+                count: 1,
+            }),
+            // MKUE p. 22, *Scenario End* : les cités conquises ne la finissent pas.
+            end: ScenarioEnd::RoundLimit,
+            scoring: FinalScoring::OnPortal,
+            ..Scenario::full_conquest()
+        }
+    }
+
+    /// Spec #439 (MKUE p. 22, *Variants*) : le même scénario en version épique ; sans effet sur un
+    /// autre que *One to Return*.
+    pub fn with_epic_version(self) -> Scenario {
+        if self.id != ScenarioId::OneToReturn || self.epic {
+            return self;
+        }
+
+        Scenario {
+            tile_deck: TileDeckRecipe {
+                countryside: self.tile_deck.countryside + 1,
+                core_city: self.tile_deck.core_city + 1,
+                core_non_city: self.tile_deck.core_non_city + 1,
+                ..self.tile_deck
+            },
+            rounds: 6,
+            cities: CityRule::Levels(CityLevels {
+                levels: [4, 0, 0, 0],
+                count: 1,
+            }),
+            epic: true,
+            ..self
+        }
+    }
+
+    /// Spec #439 : la version épique.
+    pub fn epic_version(&self) -> bool {
+        self.epic
+    }
+
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : le portail se ferme à la fin du premier Jour.
+    pub fn portal_closes(&self) -> bool {
+        self.scoring == FinalScoring::OnPortal
     }
 
     /// « Coopération totale » (MKUE p. 20 ; spec #198), telle qu'à 2 joueurs ; `for_players` la
@@ -869,7 +942,9 @@ impl Scenario {
     pub fn players(&self) -> PlayerCount {
         match self.id {
             ScenarioId::FirstReconnaissance => PlayerCount::SoloOrSeveral,
-            ScenarioId::BlitzConquest | ScenarioId::FullConquest => PlayerCount::Several,
+            ScenarioId::BlitzConquest | ScenarioId::FullConquest | ScenarioId::OneToReturn => {
+                PlayerCount::Several
+            }
             ScenarioId::SoloConquest | ScenarioId::Sandbox => PlayerCount::Solo,
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => PlayerCount::Cooperative,
         }
@@ -891,7 +966,7 @@ impl Scenario {
     /// (MKUE p. 4, 2.f et 3) ; Hauts Faits avec titres. À un joueur, inchangé.
     ///
     /// Spec #193 (MKUE p. 19, *Map*) : les conquêtes à plusieurs, une tuile royaume de cité par
-    /// joueur, une sans cité de moins ; en coin standard à 2 et 3, ouvert à 4.
+    /// joueur, une sans cité de moins ; en pyramide standard à 2 et 3, ouvert à 4.
     ///
     /// Spec #206 : les interactions, et les sorts qui vont avec, seulement en compétition ; le solo
     /// et les coopérations gardent leurs sorts.
@@ -957,6 +1032,22 @@ impl Scenario {
             ScenarioId::FullCooperation if players == 3 => cooperation(10, 4, 3, &[5, 5, 5, 11]),
             ScenarioId::BlitzCooperation if players == 3 => cooperation(8, 3, 2, &[5, 8, 11]),
             ScenarioId::FullCooperation | ScenarioId::BlitzCooperation => self,
+            // Spec #439 (MKUE p. 22, *Map*) : en pyramide à toute taille ; en version épique, une tuile de
+            // plus de chaque sorte.
+            ScenarioId::OneToReturn => {
+                let more = u8::from(self.epic);
+                // Invariant : de 2 à 4 joueurs.
+                let core = u8::try_from(players - 1).unwrap_or(3) + more;
+                Scenario {
+                    tile_deck: TileDeckRecipe {
+                        countryside: countryside(7, 8, 10) + more,
+                        core_city: core,
+                        core_non_city: core,
+                        ..self.tile_deck
+                    },
+                    ..self
+                }
+            }
             ScenarioId::BlitzConquest => conquest(countryside(6, 7, 9), Columns::Four),
             ScenarioId::FullConquest => conquest(countryside(8, 9, 11), Columns::Five),
             _ => Scenario {

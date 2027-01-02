@@ -64,10 +64,12 @@ Cartes concernées (`cartes/actions-de-base.md`) :
 - **Les Blessures défaussées vont dans la défausse** (MKUE p. 11, *Wounds and Healing* 1.b) : ce n'est pas un soin, elles reviendront
   à la manche suivante (spec 023).
 - **Tour minimum** (MKUE p. 6, 5.a ; Compendium, *Minimum Turn* S1) : inchangé. Le repos défausse toujours au moins une carte, sauf
-  la main vide après des cartes jouées.
+  la main vide après des cartes jouées. Comptent les cartes jouées ce tour, pas celles d'une défense partielle encore en jeu
+  (issue #540 ; spec #194, C30).
 - **Main de Blessures, rien de joué** (Compendium, *Resting* S4) : on ne peut jouer aucune carte, donc le tour est forcément un repos
   prolongé. Défier un ennemi n'est pas permis (sans cela, la fin du tour serait impossible après le combat). Se déplacer et explorer
-  demandent des points, donc des cartes jouées : rien à interdire de plus.
+  demandent des points, donc des cartes jouées : rien à interdire de plus. Une bannière assignée ou un artefact détruit sont des
+  cartes jouées (*Minimum Turn* S2 ; issue #540, `banner_assigned_starts_the_turn`).
 
 ### Assommé
 

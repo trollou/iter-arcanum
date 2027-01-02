@@ -43,12 +43,22 @@ const MUTED: Color32 = Color32::from_rgb(0x97, 0x95, 0x90);
 
 /// Hauteur du détail, marges comprises : elle ne dépend que du nombre de lignes.
 pub(super) fn height(detail: &ScoreDetail) -> f32 {
-    8.0 + 2.0 * PADDING + top_height(detail) + HEAD + rows_height(detail) + TOTAL_LINE
+    let table = if detail.columns.is_empty() {
+        0.0
+    } else {
+        HEAD + rows_height(detail) + TOTAL_LINE
+    };
+    8.0 + 2.0 * PADDING + top_height(detail) + table
 }
 
-/// Le joueur fantôme (spec #307), puis les options des cités (spec #438).
+/// Le joueur fantôme (spec #307), puis les options des cités (spec #438) ; ou, sans tableau, où chaque
+/// joueur a fini (spec #439).
 fn top_lines(detail: &ScoreDetail) -> impl Iterator<Item = &String> {
-    detail.dummy.iter().chain(&detail.cities)
+    detail
+        .places
+        .iter()
+        .chain(&detail.dummy)
+        .chain(&detail.cities)
 }
 
 fn top_height(detail: &ScoreDetail) -> f32 {
@@ -128,7 +138,15 @@ impl Sheet<'_> {
     fn paint(&self, portraits: &Portraits) {
         for (index, line) in top_lines(self.detail).enumerate() {
             let at = self.area.left_top() + vec2(0.0, index as f32 * TOP_LINE);
-            self.text(at, Align2::LEFT_TOP, line, 12.5, MUTED);
+            let (size, ink) = if index < self.detail.places.len() {
+                (13.5, BODY)
+            } else {
+                (12.5, MUTED)
+            };
+            self.text(at, Align2::LEFT_TOP, line, size, ink);
+        }
+        if self.detail.columns.is_empty() {
+            return;
         }
         for (index, column) in self.detail.columns.iter().enumerate() {
             if column.winner {

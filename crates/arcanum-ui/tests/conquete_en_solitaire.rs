@@ -82,6 +82,7 @@ fn new_game_lists_solo_conquest() {
             // Spec #198 (D7) : les deux coopérations.
             "Coopération éclair",
             "Coopération totale",
+            "Un seul reviendra",
             "Bac à sable"
         ]
     );

@@ -130,6 +130,8 @@ pub struct ConfigSummary {
     pub search_threads: usize,
     /// Spec #206 : avec les compétences et sorts contre les autres joueurs.
     pub interactions: bool,
+    /// Spec #439 : en version épique.
+    pub epic: bool,
     /// Spec #502 : le niveau de la Mégapole.
     pub megapolis: Option<u8>,
 }
@@ -330,6 +332,7 @@ pub(super) fn build_report(
             seed: config.seed,
             max_decisions: config.max_decisions,
             interactions: config.interactions,
+            epic: config.epic,
             megapolis: config.megapolis,
             search_threads: config.search_threads,
             params: (0..config.seats.len())
@@ -371,6 +374,9 @@ pub fn replay_command(config: &ArenaConfig, game: u64) -> String {
     }
     if config.interactions {
         command += " --interactions";
+    }
+    if config.epic {
+        command += " --epic";
     }
     if let Some(level) = config.megapolis {
         command += &format!(" --megapolis {level}");

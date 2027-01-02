@@ -195,6 +195,7 @@ fn apply_event(mut state: GameState, event: &Event) -> GameState {
         | Event::CardSearched { .. }
         | Event::TacticsRemoved { .. }
         | Event::RoundEnded { .. }
+        | Event::HeroEliminated { .. }
         | Event::RoundStarted { .. }
         | Event::ExtraTurnStarted { .. } => turn_event(&mut state, event),
         Event::DummySetUp { .. }

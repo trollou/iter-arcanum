@@ -223,6 +223,8 @@ fn scenario_list_shows_taglines() {
             // Spec #198 (D7) : les deux coopérations ensuite.
             ("Coopération éclair", "La coopération en 4 manches"),
             ("Coopération totale", "Toutes les cités, ensemble"),
+            // Spec #439.
+            ("Un seul reviendra", "Un portail, une place"),
             ("Bac à sable", "Essai libre, sans score"),
         ]
     );
@@ -299,8 +301,11 @@ fn choosing_a_scenario_updates_sheet_and_recap() {
     client.command(Command::ChooseScenario(ScenarioId::Sandbox));
     let screen = client.new_game_screen(&catalog).expect("écran");
     let selected: Vec<bool> = screen.scenarios.iter().map(|s| s.selected).collect();
-    // Spec 064, Q4 : le bac à sable en dernier ; spec #198 (D7) : sept scénarios.
-    assert_eq!(selected, [false, false, false, false, false, false, true]);
+    // Spec 064, Q4 : le bac à sable en dernier ; spec #439 : huit scénarios.
+    assert_eq!(
+        selected,
+        [false, false, false, false, false, false, false, true]
+    );
     assert_eq!(scenario_sheet_of(&screen).name, "Bac à sable");
     assert_eq!(screen.recap, "Bac à sable · Arythea");
     assert_eq!(screen.step, NewGameStep::Scenario);
@@ -706,8 +711,8 @@ fn new_game_window_prefills_current_choice() {
     client.shortcut(Shortcut::NewGame);
     let screen = client.new_game_screen(&catalog).expect("fenêtre ouverte");
     assert!(screen.heroes[2].selected);
-    // Spec 064, Q4 : le bac à sable est le dernier (spec #198, D7 : septième).
-    assert!(screen.scenarios[6].selected);
+    // Spec 064, Q4 : le bac à sable est le dernier (spec #439 : huitième).
+    assert!(screen.scenarios[7].selected);
     assert_eq!(client.seed_text(), Some(""));
     // Spec 078, C15 : étape Scénario, même après une visite de l'étape Héros.
     assert_eq!(screen.step, NewGameStep::Scenario);
@@ -1048,6 +1053,9 @@ fn every_new_game_key_exists_in_french() {
         "new_game.options.random_cities_help",
         "new_game.recap_city_level",
         "new_game.recap_random_cities",
+        "new_game.options.epic",
+        "new_game.options.epic_help",
+        "new_game.recap_epic",
         "new_game.options.megapolis",
         "new_game.options.megapolis_help",
         "scenario.megapolis_level",
@@ -1302,6 +1310,8 @@ fn arrows_choose_and_switch_steps() {
         // Spec #198 (D7) : les deux coopérations, à deux joueurs.
         "Coopération éclair · 2 joueurs",
         "Coopération totale · 2 joueurs",
+        // Spec #439 : à plusieurs seulement.
+        "Un seul reviendra · 2 joueurs · assaut coopératif",
         "Bac à sable · Arythea",
         "Bac à sable · Arythea",
     ];
@@ -1310,6 +1320,7 @@ fn arrows_choose_and_switch_steps() {
         assert_eq!(recap(&client), expected);
     }
     let up = [
+        "Un seul reviendra · 2 joueurs · assaut coopératif",
         "Coopération totale · 2 joueurs",
         "Coopération éclair · 2 joueurs",
         "Conquête totale · 2 joueurs · assaut coopératif",

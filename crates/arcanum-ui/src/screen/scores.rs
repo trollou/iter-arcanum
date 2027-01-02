@@ -8,7 +8,9 @@ use arcanum_i18n::Catalog;
 use arcanum_persistance::scores::{Outcome, ScoreRecord, ScoreRecordPlayer, ScoreTable, load};
 use jiff::{SignedDuration, Timestamp, ZonedDateTime};
 
-use super::score_detail::{ScoreDetail, by_rank, detail, shown_name, team_won, winners};
+use super::score_detail::{
+    ScoreDetail, by_rank, detail, has_points, shown_name, team_won, winners,
+};
 use super::{Button, Command};
 use crate::display_date;
 use crate::new_game::ai_level_key;
@@ -276,6 +278,10 @@ impl ScoresBrowser {
         lines.sort_by_key(|(_, game, _)| std::cmp::Reverse(ended_at(game)));
         let column = self.sort.index();
         lines.sort_by(|(_, a, ca), (_, b, cb)| {
+            // Spec #439 (C39) : sans score, après les autres dans les deux sens.
+            if self.sort == ScoreColumn::Score && has_points(a) != has_points(b) {
+                return has_points(b).cmp(&has_points(a));
+            }
             let order = match self.sort {
                 ScoreColumn::Date => ended_at(a).cmp(&ended_at(b)),
                 ScoreColumn::Score => shown_score(a).cmp(&shown_score(b)),
@@ -387,7 +393,7 @@ impl FilterKey {
                 })
             }),
             (ScoreColumn::Score, FilterKey::AtLeast(score)) => {
-                shown_score(game) >= i64::try_from(score).unwrap_or(i64::MAX)
+                has_points(game) && shown_score(game) >= i64::try_from(score).unwrap_or(i64::MAX)
             }
             (ScoreColumn::Duration, FilterKey::AtLeast(hours)) => {
                 game.played_seconds >= hours * 3600
@@ -451,7 +457,11 @@ fn cells(game: &ScoreRecord, catalog: &Catalog) -> Vec<String> {
         players.join(", "),
         result_text(game.outcome, catalog),
         winner_text(game, catalog),
-        shown_score(game).to_string(),
+        if has_points(game) {
+            shown_score(game).to_string()
+        } else {
+            catalog.text("scores.no_winner")
+        },
         duration_text(game.played_seconds, catalog),
     ]
 }

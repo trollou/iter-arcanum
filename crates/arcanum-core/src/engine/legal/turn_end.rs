@@ -35,41 +35,62 @@ pub(in crate::engine) fn unit_reward_actions(state: &GameState, p: &PlayerState)
     actions
 }
 
-/// MKUE p. 6, 3 et 3.a : au début du tour, deck vide. Tout ce qu'on fait pendant un tour
-/// commence par jouer une carte, donc « zone de jeu vide » dit que le tour n'est pas commencé.
+/// MKUE p. 6, 3 et 3.a : au début du tour, deck vide.
 pub(super) fn can_announce_end_of_round(state: &GameState, player: PlayerId) -> bool {
     // Spec 061 (MKUE p. 6, 3 : *if the End of the Round has not been announced yet*).
     !state.dummy.as_ref().is_some_and(|dummy| dummy.announced)
         && !state.round_end_announced()
         // Spec #194 (MKUE p. 12, 3 ; FAQ p2) : ni pendant ni après un combat entre joueurs.
         && !state.duel.as_ref().is_some_and(|duel| duel.involves(player))
-        && state.player(player).is_some_and(|p| {
-            p.deck.cards().is_empty()
-                && p.play_area.is_empty()
-                // Issue #504 (spec 040, L3) : ni après l'interaction.
-                && p.interaction.is_none()
-        })
+        && state
+            .player(player)
+            .is_some_and(|p| p.deck.cards().is_empty() && !turn_begun(p))
 }
 
-/// Main, deck et zone de jeu vides.
+/// Main et deck vides (MKUE p. 6, 3.b et 3.d). Issue #536 : la zone de jeu ne compte pas, un
+/// défenseur partiel y garde ses cartes jusqu'à la fin de son prochain tour (MKUE p. 12, 3.b).
 pub(crate) fn out_of_cards(p: &PlayerState) -> bool {
-    p.play_area.is_empty() && p.hand.is_empty() && p.deck.cards().is_empty()
+    p.hand.is_empty() && p.deck.cards().is_empty()
 }
 
-/// Issue #504 : une carte a quitté la main ce tour sans rester dans la zone de jeu (bannière
-/// assignée, artefact détruit, Blessure soignée) ; le tour a donc commencé avec une carte.
+/// Issue #533 (MKUE p. 6, 3 ; Compendium, *Turn Start* S1) : le joueur a commencé son tour, il ne peut
+/// plus l'échanger contre l'annonce. Ce qui se fait avant le tour ne compte pas : pillage,
+/// Motivation, Méditation nocturne, Provisions, Longue Nuit.
+pub(super) fn turn_begun(p: &PlayerState) -> bool {
+    card_played(p)
+        || card_left_hand(p)
+        // Interaction et combat compris.
+        || p.moved_or_fought
+        || p.unit_activated
+        || p.ability_used
+        || p.tactic
+            .as_ref()
+            .is_some_and(|tactic| tactic.right_moment || tactic.mana_search_used)
+}
+
+/// Issue #540 : le joueur a joué une carte ce tour, bannière assignée et artefact détruit compris
+/// (Compendium, *Minimum Turn* S2). À lire au lieu de la zone de jeu, où un défenseur partiel garde
+/// les cartes de sa défense (MKUE p. 12, 3.b).
+pub(crate) fn card_played(p: &PlayerState) -> bool {
+    !p.turn_cards.is_empty() || p.played_elsewhere
+}
+
+/// Compendium, *Resting* S4 : une main de Blessures, sans carte jouée ce tour, ne fait que se reposer.
+pub(crate) fn must_rest(p: &PlayerState) -> bool {
+    !card_played(p) && !p.hand.is_empty() && p.hand.iter().all(|card| card.card().is_wound())
+}
+
+/// Issue #504 : une Blessure soignée ce tour a quitté la main ; le tour a donc commencé avec une carte.
 fn card_left_hand(p: &PlayerState) -> bool {
-    p.played_elsewhere
-        || p.turn_facts
-            .iter()
-            .any(|fact| matches!(fact, crate::TurnFact::WoundsHealed { .. }))
+    p.turn_facts
+        .iter()
+        .any(|fact| matches!(fact, crate::TurnFact::WoundsHealed { .. }))
 }
 
-/// MKUE p. 6, 3.b (issue privée 86) : main et deck vides au début du tour (zone de jeu vide), le héros
-/// doit annoncer la fin de la manche ; il ne peut ni finir son tour, ni défier, ni attaquer un joueur.
-/// Ne vaut que pendant le tour du joueur : au passage des tours, `out_of_cards`.
-pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
-    out_of_cards(p) && !card_left_hand(p)
+/// MKUE p. 6, 3.b et 3.d : main et deck vides au début du tour. Ne vaut que pendant le tour du
+/// joueur : au passage des tours, `out_of_cards`.
+pub(super) fn nothing_to_play(p: &PlayerState) -> bool {
+    out_of_cards(p) && !turn_begun(p)
 }
 
 /// Les fins de tour légales (spec 016, 025, 034) : pour chaque sous-ensemble des cartes non-Blessure
@@ -79,16 +100,6 @@ pub(crate) fn must_announce_end_of_round(p: &PlayerState) -> bool {
 /// main (une seule Blessure), chacune avec ses défausses. Seules restent celles que permet
 /// `end_turn_allowed`. Chaque `discard` est dans l'ordre de la main.
 pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Action> {
-    // Issue #504 : avant la retraite forcée, dont les Blessures rempliraient la main. Seulement si
-    // l'annonce est permise : après un combat entre joueurs (artefact volé dans la zone de jeu), dans
-    // une interaction, un assaut coopératif ou après l'annonce d'un autre, il ne reste que la fin du
-    // tour.
-    if state.player(player).is_some_and(must_announce_end_of_round)
-        && state.cooperative_assault.is_none()
-        && can_announce_end_of_round(state, player)
-    {
-        return Vec::new();
-    }
     let after = after_forced_withdrawal(state, player);
     let state = after.as_ref();
     let Some(p) = state.player(player) else {
@@ -99,7 +110,7 @@ pub(super) fn end_turn_actions(state: &GameState, player: PlayerId) -> Vec<Actio
         end_turn_allowed(
             &p.hand,
             &p.play_area,
-            p.played_elsewhere,
+            card_played(p),
             can_rest,
             discard,
             reclaim,
@@ -339,8 +350,9 @@ pub fn glade_wound_available(
 
 /// Vrai si finir le tour en défaussant `discard` et en reprenant Euphorie cristalline avec
 /// `reclaim` respecte les règles de la défausse de fin de tour, pour une main `hand`, une zone de
-/// jeu `play_area`, et un héros qui peut (`can_rest`) ou non se reposer. Sert au moteur et à
-/// l'écran (spec 034) ; ne dit pas si c'est le moment de finir le tour.
+/// jeu `play_area` (où Euphorie cristalline se reprend), une carte jouée ce tour ou non
+/// (`card_played`, issue #540), et un héros qui peut (`can_rest`) ou non se reposer. Sert au moteur
+/// et à l'écran (spec 034) ; ne dit pas si c'est le moment de finir le tour.
 ///
 /// - Sans Blessure : au moins une carte défaussée si aucune n'a été jouée, sauf main vide
 ///   (MKUE p. 6, 5.a).
@@ -354,7 +366,7 @@ pub fn glade_wound_available(
 pub fn end_turn_allowed(
     hand: &[CardId],
     play_area: &[PlayedCard],
-    played_elsewhere: bool,
+    card_played: bool,
     can_rest: bool,
     discard: &[CardId],
     reclaim: Option<CardId>,
@@ -401,13 +413,7 @@ pub fn end_turn_allowed(
         // Issue privée 85 : une main de Blessures après un combat sans carte jouée vient d'Assommé ou de
         // Paralysant, dont les cartes défaussées comptent pour le tour minimum (ou d'une main vide
         // au début du tour).
-        return others > 0
-            || !play_area.is_empty()
-            // Spec 055 : un artefact détruit ou une bannière assignée sont des cartes jouées
-            // (Compendium, *Minimum Turn* S2).
-            || played_elsewhere
-            || hand.is_empty()
-            || (only_wounds && !can_rest);
+        return others > 0 || card_played || hand.is_empty() || (only_wounds && !can_rest);
     }
     if only_wounds {
         return wounds == 1 && can_rest;

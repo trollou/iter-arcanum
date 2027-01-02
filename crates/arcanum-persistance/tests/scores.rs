@@ -9,8 +9,8 @@ use arcanum_core::{
 };
 use arcanum_persistance::GameId;
 use arcanum_persistance::scores::{
-    Appended, CityLevelRecord, Outcome, SCORES_FILE, ScoreRecord, ScoreRecordPlayer, ScoresError,
-    append, load,
+    Appended, CityLevelRecord, Outcome, PortalPlace, SCORES_FILE, ScoreRecord, ScoreRecordPlayer,
+    ScoresError, append, load,
 };
 use log::Level;
 
@@ -52,6 +52,7 @@ fn record(id: &str) -> ScoreRecord {
         city_level: None,
         random_cities: false,
         megapolis: None,
+        epic_version: false,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero: Hero::Tovak,
@@ -62,6 +63,7 @@ fn record(id: &str) -> ScoreRecord {
             ai: None,
             titles: Vec::new(),
             city_title: None,
+            portal: None,
         }],
     }
 }
@@ -131,6 +133,24 @@ fn megapolis_level_is_kept_in_the_file() {
 }
 
 #[test]
+fn portal_places_are_kept_in_the_file() {
+    // Spec #439 C39 : écrits seulement pour Un seul reviendra ; une partie d'avant se lit sans eux.
+    let dir = tempfile::tempdir().expect("dossier temporaire");
+    let path = dir.path().join(SCORES_FILE);
+    append(&path, &record("a")).expect("autre scénario");
+    let text = fs::read_to_string(&path).expect("fichier");
+    assert!(!text.contains("epic_version") && !text.contains("portal"));
+    let mut one_to_return = ScoreRecord {
+        epic_version: true,
+        ..record("b")
+    };
+    one_to_return.players[0].portal = Some(PortalPlace::Eliminated);
+    append(&path, &one_to_return).expect("Un seul reviendra");
+    let games = load(&path).expect("lecture").games;
+    assert_eq!(games, vec![record("a"), one_to_return]);
+}
+
+#[test]
 fn same_game_is_recorded_once() {
     // Spec #74 C2
     let dir = tempfile::tempdir().expect("dossier temporaire");
@@ -170,6 +190,7 @@ fn scores_file_is_read_tolerantly() {
             city_level: None,
             random_cities: false,
             megapolis: None,
+            epic_version: false,
             players: Vec::new(),
         }]
     );

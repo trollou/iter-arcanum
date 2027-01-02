@@ -178,7 +178,7 @@ fn handed_over(state: &GameState, player: PlayerId, turn: u32) -> Vec<Event> {
     // Seule la prise d'une tactique (ou le choix qui la suit) ouvre un tour 1 ; la fin d'un tour
     // ouvre le tour suivant de la manche.
     if turn == 1 {
-        if state.players.iter().any(|p| p.tactic.is_none()) {
+        if state.awaits_tactic() {
             let follow_up = state.player(player).is_some_and(|p| p.tactic_follow_up);
             return follow_up
                 .then_some(Event::TacticFollowUpDone { player })

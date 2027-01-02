@@ -6,9 +6,10 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DuelPhase, DuelStep, DuelTarget, DuelTargetView, ElementPoints, Enemy, EnemyToken, Event,
-    GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario, SidewaysEffect,
-    Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, Effect, ElementPoints, Enemy, EnemyColor,
+    EnemyToken, Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId,
+    Scenario, SidewaysEffect, Skill, Spell, Tactic, TimeOfDay, Unit, UnitCard, apply,
+    legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -132,29 +133,70 @@ fn without_cards(state: GameState, player: PlayerId) -> GameState {
     state
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer, pas attaquer.
+/// A, des Paysans avec lui, sans carte ou non, à côté de B posé sur `hex`.
+fn beside_b(state: &GameState, hex: Hex, cards: bool) -> GameState {
+    let state = recruited(&placed(state, B, hex), A, UnitCard::new(Unit::Peasants, 1));
+    if cards {
+        state
+    } else {
+        without_cards(state, A)
+    }
+}
+
+// L15, issue #533 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer et rien d'autre, donc
+// pas de Déplacement des Paysans pour attaquer B.
 #[test]
 fn no_attack_when_end_of_round_must_be_announced() {
-    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
-    let state = without_cards(placed(&state, A, PLAIN), A);
-    assert!(!legal(&state).contains(&attack_b()));
-    assert!(!can_end_turn(&state));
+    let start = start(Scenario::blitz_conquest());
+    let state = beside_b(&start, PLAIN, false);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+    assert!(peasants_walk(&beside_b(&start, PLAIN, true)).is_some());
     let state = act(&state, Action::AnnounceEndOfRound);
     assert_eq!(picker(&state), B);
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b ; p. 7, 8.b : entrer chez l'autre, présent, serait l'attaquer.
+// L15, issue #533 — MKUE p. 6, 3.b ; p. 7, 8.b : ni pour entrer chez l'autre, présent, ni sur sa case.
 #[test]
 fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
-    let state = move_points(&keep_of_b(), 3);
-    assert!(legal(&state).contains(&Action::MoveHero { to: KEEP }));
-    let state = without_cards(state, A);
-    assert!(
-        legal(&state)
-            .iter()
-            .any(|action| matches!(action, Action::MoveHero { .. }))
+    // A a fini son tour d'avant devant la forteresse.
+    let state = apply(keep_of_b(), &Event::TurnEnded { player: A });
+    assert_eq!(
+        legal(&beside_b(&state, KEEP, false)),
+        [Action::AnnounceEndOfRound]
     );
-    assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
+    assert!(peasants_walk(&beside_b(&state, KEEP, true)).is_some());
+}
+
+/// L'activation des Paysans qui donne Déplacement 2.
+fn peasants_walk(state: &GameState) -> Option<Action> {
+    legal(state)
+        .into_iter()
+        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
+        .find(|action| act(state, action.clone()).move_points(A) == 2)
+}
+
+// L17, issue #533 — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
+// carte jouée, on l'attaque ou on subit la retraite forcée ; l'annonce laisserait deux figurines sur la même case.
+#[test]
+fn no_announcement_from_another_heros_space() {
+    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
+    // Deck vide, des cartes en main, et des Paysans pour le déplacement.
+    let state = state
+        .deck(A)
+        .to_vec()
+        .into_iter()
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDrawn { player: A, card })
+        });
+    let state = recruited(&state, A, UnitCard::new(Unit::Peasants, 1));
+    let announces = |state: &GameState| legal(state).contains(&Action::AnnounceEndOfRound);
+    assert!(announces(&state));
+    let walk = peasants_walk(&state).expect("Déplacement 2 des Paysans");
+    let state = act(&act(&state, walk), Action::MoveHero { to: PLAIN });
+    assert!(!announces(&state) && legal(&state).contains(&attack_b()));
+    // Jeton de B retourné : pas d'attaque, mais la fin du tour, avec sa retraite.
+    let flipped = apply(state, &Event::RoundOrderTokenFlipped { player: B });
+    assert!(!announces(&flipped) && can_end_turn(&flipped));
 }
 
 /// État posé : A sur la case de B, une Bannière de protection pour seule carte et des Paysans ; A
@@ -293,6 +335,43 @@ fn defender_may_plunder_before_choosing() {
     assert!(legal(&state).contains(&attend(true)));
     let state = act(&state, attend(false));
     assert!(!legal_actions(&state, B).contains(&Action::PlunderVillage));
+}
+
+// C6, issue #540 — MKUE p. 12, 3 ; Compendium, *Turn Start* S1 : entre deux tours, ce que le défenseur a
+// fait à son tour précédent (Blessure soignée, Appel du mana) ne l'empêche pas de piller.
+#[test]
+fn defender_may_plunder_whatever_his_previous_turn() {
+    let wounds = vec![CardId::new(DeedCard::Wound, 1)];
+    let healed = vec![
+        Event::WoundsTaken {
+            player: B,
+            enemy: EnemyToken::new(Enemy::Prowlers, 1),
+            wounds: wounds.clone(),
+        },
+        Event::WoundsHealed { player: B, wounds },
+    ];
+    let searched = vec![
+        Event::TacticChosen {
+            player: B,
+            tactic: Tactic::ManaSearch,
+        },
+        Event::ManaSearchUsed { player: B },
+    ];
+    for events in [healed, searched] {
+        let state = events.iter().fold(keep_of_b(), apply);
+        let state = attacked_on_from(state, VILLAGE);
+        assert!(
+            legal(&state).contains(&Action::PlunderVillage),
+            "{events:?}"
+        );
+    }
+}
+
+// C6, issue #533 : sans carte en main ni dans le deck, le défenseur ne pille pas, il n'y a rien à piocher.
+#[test]
+fn defender_without_cards_does_not_plunder() {
+    let legal_now = legal(&without_cards(attacked_on(VILLAGE), B));
+    assert_eq!(legal_now, [attend(false)]);
 }
 
 // C7 — MKUE p. 12, 3.a : défense complète.
@@ -965,6 +1044,372 @@ fn partial_defender_keeps_play_area_until_next_turn() {
     let state = act(&state, end_turn(&state));
     assert!(!in_play(&state));
     assert!(state.discard_pile(B).contains(&swiftness));
+}
+
+// Issue #533 — MKUE p. 12, 3.b ; p. 6, 3 ; Compendium, *End of Round* S5 : l'unité activée en défense
+// partielle ne commence pas le tour suivant du défenseur, qui peut, ou doit, annoncer.
+#[test]
+fn partial_defender_may_announce_on_his_next_turn() {
+    for cards in [true, false] {
+        let peasants = UnitCard::new(Unit::Peasants, 1);
+        let state = recruited(&duel_on(PLAIN, false), B, peasants);
+        let drawn = state.deck(B).to_vec();
+        let state = if cards {
+            drawn.into_iter().fold(state, |state, card| {
+                apply(state, &Event::CardDrawn { player: B, card })
+            })
+        } else {
+            without_cards(state, B)
+        };
+        // B passe, A passe ; la mêlée, A passe : B attaque avec ses Paysans.
+        let state = (0..3).fold(state, |state, _| act(&state, Action::PassDuelAttack));
+        assert_eq!(picker(&state), B);
+        let activate = legal(&state)
+            .into_iter()
+            .find(|action| matches!(action, Action::ActivateUnit { .. }))
+            .expect("les Paysans servent en défense partielle");
+        let state = act(&state, activate);
+        let state = [
+            Event::DuelEnded { winner: None },
+            Event::TurnEnded { player: A },
+        ]
+        .iter()
+        .fold(state, apply);
+        let turn = state.turn() + 1;
+        let state = apply(state, &Event::TurnStarted { player: B, turn });
+        assert!(
+            legal(&state).contains(&Action::AnnounceEndOfRound),
+            "{cards}"
+        );
+        assert_eq!(legal(&state).len() > 1, cards);
+    }
+}
+
+/// B, deck vide, se défend partiellement avec Célérité renforcée et Intimidation, `held` cartes
+/// gardées en main et un jeton rouge non dépensé ; le combat est nul, c'est encore le tour de A.
+fn partial_defense_played(held: usize) -> GameState {
+    let state = token(&duel_on(PLAIN, false), B, BasicColor::White);
+    let state = token(&state, B, BasicColor::Red);
+    let deck = state.deck(B).to_vec();
+    let state = deck.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDrawn { player: B, card })
+    });
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let others = state.hand(B).to_vec();
+    let state = others
+        .into_iter()
+        .filter(|&card| card != swiftness)
+        .skip(held)
+        .fold(state, |state, card| {
+            apply(state, &Event::CardDiscarded { player: B, card })
+        });
+    let state = played(&state, swiftness, true, 0);
+    // Effets « ce tour » posés par leurs événements : Influence et réputation de fin du tour
+    // (Intimidation), Mouvement (Marche).
+    let card = CardId::new(DeedCard::Advanced(AdvancedAction::Intimidate), 1);
+    let BasicEffect::Options { options, .. } = card.card().definition().expect("définition").basic
+    else {
+        panic!("effet à options");
+    };
+    let march = CardId::new(DeedCard::Basic(BasicAction::March), 9);
+    let state = [(card, options[0]), (march, Effect::Move(2))]
+        .into_iter()
+        .fold(state, |state, (card, effect)| {
+            let state = apply(state, &Event::CardDrawn { player: B, card });
+            let play = CardPlay::Basic {
+                option: 0,
+                discard: None,
+                mana: None,
+                with: None,
+                gain: None,
+                die: None,
+            };
+            apply(
+                state,
+                &Event::CardPlayed {
+                    player: B,
+                    card,
+                    play,
+                    effect,
+                },
+            )
+        });
+    let state = apply(state, &Event::DuelEnded { winner: None });
+    assert_eq!(picker(&state), A);
+    assert_eq!(state.play_area(B).len(), 3);
+    assert_eq!(state.hand(B).len(), held);
+    assert!(state.deck(B).is_empty());
+    assert!(state.move_points(B) > 0 && state.influence_points(B) != 0);
+    assert!(!state.mana_tokens(B).is_empty());
+    state
+}
+
+/// B a encore du mana en jeton, des points ou un effet « ce tour ».
+fn has_turn_effects(state: &GameState) -> bool {
+    !state.mana_tokens(B).is_empty()
+        || state.move_points(B) > 0
+        || state.influence_points(B) != 0
+        || state
+            .modifiers(B)
+            .iter()
+            .any(|modifier| modifier.duration == ModifierDuration::Turn)
+}
+
+/// Toutes les cartes de B, où qu'elles soient.
+fn cards_of_b(state: &GameState) -> usize {
+    state.hand(B).len()
+        + state.deck(B).len()
+        + state.discard_pile(B).len()
+        + state.play_area(B).len()
+}
+
+// Issue #536 — MKUE p. 6, 3 à 3.c ; p. 12, 3.b : les cartes jouées en défense partielle ne commencent
+// pas le tour suivant du défenseur, qui doit annoncer sans carte en main, et peut sinon.
+#[test]
+fn cards_played_in_partial_defense_still_allow_the_announcement() {
+    let state = partial_defense_played(0);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+
+    let state = partial_defense_played(1);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert!(legal(&state).contains(&Action::AnnounceEndOfRound));
+    // Une carte jouée à son tour, elle, le commence.
+    let card = state.hand(B)[0];
+    let state = act(
+        &state,
+        Action::PlayCard {
+            card,
+            play: CardPlay::Sideways(SidewaysEffect::Move),
+        },
+    );
+    assert!(!legal(&state).contains(&Action::AnnounceEndOfRound));
+}
+
+// Issue #536 — MKUE p. 6, 3 et 4 ; Compendium, *End of Round* S1 et S4 : l'annonce tient lieu de tour ;
+// les cartes de la défense sont remélangées à la manche suivante, le mana et les effets « ce tour »
+// perdus, sans la réputation de fin du tour.
+#[test]
+fn announcement_clears_the_partial_defense() {
+    let state = partial_defense_played(1);
+    let state = act(&state, end_turn(&state));
+    let total = cards_of_b(&state);
+    let reputation = state.reputation(B);
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(picker(&state), A);
+    assert!(state.play_area(B).is_empty());
+    assert!(!has_turn_effects(&state));
+    assert_eq!(state.reputation(B), reputation);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
+}
+
+// Issue #536 — MKUE p. 6, 4 ; Compendium, *End of Round* S1 : l'annonce ne fait pas les étapes de fin du
+// tour, le dé mis sur une couleur pendant la défense revient avec la Source de la manche suivante.
+#[test]
+fn die_set_in_partial_defense_waits_for_the_new_source() {
+    let state = apply(
+        partial_defense_played(1),
+        &Event::DieSet {
+            player: B,
+            die: 0,
+            color: BasicColor::Red,
+        },
+    );
+    let state = act(&state, end_turn(&state));
+    let state = act(&state, Action::AnnounceEndOfRound);
+    assert_eq!(state.dice_set(B), [0]);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(state.round(), 2);
+    assert!(state.dice_set(B).is_empty());
+}
+
+// Issue #536 — MKUE p. 6, 3.d et 4 : la manche annoncée par un autre, le défenseur sans carte en main
+// ni dans le deck passe son dernier tour, et ses cartes de la défense sont remélangées.
+#[test]
+fn partial_defender_without_cards_forfeits_his_last_turn() {
+    let state = partial_defense_played(0);
+    let state = apply(state, &Event::EndOfRoundAnnounced { player: A });
+    let total = cards_of_b(&state);
+    let events = events_of(&state, &end_turn(&state));
+    assert!(events.contains(&Event::TurnForfeited { player: B }));
+    let state = events.iter().fold(state, apply);
+    assert_eq!(state.round(), 2);
+    assert!(!has_turn_effects(&state));
+    assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
+}
+
+/// B, attaqué sur `hex`, se défend partiellement avec Célérité renforcée payée d'un jeton, sans points
+/// restants ; le combat est nul, c'est encore le tour de A.
+fn defended_partially(hex: Hex) -> GameState {
+    let state = token(&duel_on(hex, false), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    // A repart : sur une case partagée, le site ne sert pas.
+    let state = apply(state, &Event::DuelEnded { winner: None });
+    let state = placed(&state, A, NEAR_KEEP);
+    assert_eq!(picker(&state), A);
+    assert_eq!(state.play_area(B).len(), 1);
+    state
+}
+
+/// Le tour de B qui suit `defended_partially`.
+fn turn_after_partial_defense(hex: Hex) -> GameState {
+    let state = defended_partially(hex);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert_eq!(state.play_area(B).len(), 1);
+    state
+}
+
+/// La main de B remplacée par deux Blessures.
+fn only_wounds(state: GameState) -> GameState {
+    let hand = state.hand(B).to_vec();
+    let state = hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player: B, card })
+    });
+    apply(
+        state,
+        &Event::WoundsTaken {
+            player: B,
+            enemy: EnemyToken::new(Enemy::Prowlers, 1),
+            wounds: (1..=2)
+                .map(|copy| CardId::new(DeedCard::Wound, copy))
+                .collect(),
+        },
+    )
+}
+
+fn end_discarding(discard: &[CardId]) -> Action {
+    Action::EndTurn {
+        discard: discard.to_vec(),
+        reclaim: None,
+        glade: None,
+        steady_tempo: false,
+    }
+}
+
+fn sideways_move(card: CardId) -> Action {
+    Action::PlayCard {
+        card,
+        play: CardPlay::Sideways(SidewaysEffect::Move),
+    }
+}
+
+// Issue #540 — MKUE p. 6, 5.a ; p. 12, 3.b ; Compendium, *Minimum Turn* S1 : les cartes de la défense
+// partielle ne remplissent pas le tour minimum du tour suivant.
+#[test]
+fn cards_played_in_partial_defense_do_not_fill_the_minimum_turn() {
+    let state = turn_after_partial_defense(PLAIN);
+    let card = state.hand(B)[0];
+    assert!(!legal(&state).contains(&end_discarding(&[])));
+    refused(&state, end_discarding(&[]));
+    assert!(legal(&state).contains(&end_discarding(&[card])));
+    // Une carte jouée à ce tour, elle, le remplit.
+    let state = act(&state, sideways_move(card));
+    assert!(legal(&state).contains(&end_discarding(&[])));
+}
+
+// Issue #540 — MKUE p. 12, 3.b ; Compendium, *Turn Start* S1 : le tour qui suit une défense partielle
+// n'a pas commencé, le village se pille encore.
+#[test]
+fn partial_defender_may_plunder_before_his_next_turn() {
+    let state = turn_after_partial_defense(VILLAGE);
+    assert!(legal(&state).contains(&Action::PlunderVillage));
+    let state = act(&state, sideways_move(state.hand(B)[0]));
+    assert!(!legal(&state).contains(&Action::PlunderVillage));
+}
+
+// Issue #540 — MKUE p. 12, 3.b ; Compendium, *Turn Start* S1 : Méditation nocturne aussi, même si la
+// défense a dépensé du mana.
+#[test]
+fn partial_defender_may_meditate_before_his_next_turn() {
+    let meditates = |state: &GameState| {
+        legal(state)
+            .iter()
+            .any(|action| matches!(action, Action::MidnightMeditation { .. }))
+    };
+    let state = apply(
+        turn_after_partial_defense(PLAIN),
+        &Event::TacticChosen {
+            player: B,
+            tactic: Tactic::MidnightMeditation,
+        },
+    );
+    assert!(!state.spent_mana_tokens(B).is_empty());
+    assert!(meditates(&state));
+    let state = act(&state, sideways_move(state.hand(B)[0]));
+    assert!(!meditates(&state));
+}
+
+// Issue #540 — Compendium, *Resting* S4 : une main de Blessures, sans carte jouée ce tour, ne fait que
+// se reposer, malgré les cartes de la défense.
+#[test]
+fn partial_defender_with_only_wounds_can_only_rest() {
+    let state = turn_after_partial_defense(VILLAGE);
+    let neighbor = VILLAGE.neighbors()[0];
+    let token = state.enemy_pile(EnemyColor::Green)[0];
+    let placed = Event::EnemyTokenPlaced {
+        hex: neighbor,
+        token,
+    };
+    let state = apply(state, &placed);
+    let challenge = Action::Challenge { enemy: neighbor };
+    assert!(legal(&state).contains(&challenge));
+    assert!(legal(&state).contains(&Action::Interact));
+    let state = only_wounds(state);
+    assert!(!legal(&state).contains(&challenge));
+    assert!(!legal(&state).contains(&Action::Interact));
+    assert!(legal(&state).contains(&end_discarding(&state.hand(B)[..1])));
+    assert!(!legal(&state).contains(&end_discarding(&[])));
+}
+
+// Issue #540 — MKUE p. 12, 3, 3.a et 3.b : attaqué de nouveau avant son tour (à trois joueurs ou plus),
+// le défenseur partiel peut encore piller, et sa défense complète est un tour neuf.
+#[test]
+fn second_attack_ignores_cards_of_the_first_defense() {
+    let state = defended_partially(VILLAGE);
+    let from = state.figure(A).expect("figurine");
+    let state = apply(
+        state,
+        &Event::DuelStarted {
+            aggressor: A,
+            defender: B,
+            hex: VILLAGE,
+            from,
+        },
+    );
+    assert_eq!(picker(&state), B);
+    assert!(legal(&state).contains(&Action::PlunderVillage));
+    let state = act(&state, attend(true));
+    let state = draw_from_melee(draw_from_melee(state));
+    assert_eq!(picker(&state), B);
+    assert!(can_end_turn(&state));
+    assert!(!legal(&state).contains(&end_discarding(&[])));
+    // Son tour est entamé par le combat : trop tard pour piller.
+    assert!(!legal(&state).contains(&Action::PlunderVillage));
+}
+
+// Issue #540 — Compendium, *Turn Start* S1 : piller et Méditation nocturne se font avant le tour, dans
+// l'ordre voulu.
+#[test]
+fn plundering_still_allows_midnight_meditation() {
+    let state = apply(
+        turn_after_partial_defense(VILLAGE),
+        &Event::TacticChosen {
+            player: B,
+            tactic: Tactic::MidnightMeditation,
+        },
+    );
+    let state = act(&state, Action::PlunderVillage);
+    assert!(
+        legal(&state)
+            .iter()
+            .any(|action| matches!(action, Action::MidnightMeditation { .. }))
+    );
 }
 
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux
