@@ -6,9 +6,10 @@ mod duel;
 
 use arcanum_core::{
     Action, AdvancedAction, BasicAction, BasicColor, BasicEffect, CardId, CardPlay, DeedCard,
-    DuelPhase, DuelStep, DuelTarget, DuelTargetView, Effect, ElementPoints, Enemy, EnemyToken,
-    Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId, Scenario,
-    SidewaysEffect, Skill, Spell, TimeOfDay, Unit, UnitCard, apply, legal_actions, new_game, view,
+    DuelPhase, DuelStep, DuelTarget, DuelTargetView, Effect, ElementPoints, Enemy, EnemyColor,
+    EnemyToken, Event, GameState, Hex, ManaColor, ManaPayment, ModifierDuration, PlayerId,
+    Scenario, SidewaysEffect, Skill, Spell, Tactic, TimeOfDay, Unit, UnitCard, apply,
+    legal_actions, new_game, view,
 };
 use duel::*;
 
@@ -1209,6 +1210,155 @@ fn partial_defender_without_cards_forfeits_his_last_turn() {
     assert_eq!(state.round(), 2);
     assert!(!has_turn_effects(&state));
     assert_eq!(state.hand(B).len() + state.deck(B).len(), total);
+}
+
+/// B, attaqué sur `hex`, se défend partiellement avec Célérité renforcée payée d'un jeton, sans points
+/// restants ; le combat est nul, c'est encore le tour de A.
+fn defended_partially(hex: Hex) -> GameState {
+    let state = token(&duel_on(hex, false), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    // A repart : sur une case partagée, le site ne sert pas.
+    let state = apply(state, &Event::DuelEnded { winner: None });
+    let state = placed(&state, A, NEAR_KEEP);
+    assert_eq!(picker(&state), A);
+    assert_eq!(state.play_area(B).len(), 1);
+    state
+}
+
+/// Le tour de B qui suit `defended_partially`.
+fn turn_after_partial_defense(hex: Hex) -> GameState {
+    let state = defended_partially(hex);
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert_eq!(state.play_area(B).len(), 1);
+    state
+}
+
+/// La main de B remplacée par deux Blessures.
+fn only_wounds(state: GameState) -> GameState {
+    let hand = state.hand(B).to_vec();
+    let state = hand.into_iter().fold(state, |state, card| {
+        apply(state, &Event::CardDiscarded { player: B, card })
+    });
+    apply(
+        state,
+        &Event::WoundsTaken {
+            player: B,
+            enemy: EnemyToken::new(Enemy::Prowlers, 1),
+            wounds: (1..=2)
+                .map(|copy| CardId::new(DeedCard::Wound, copy))
+                .collect(),
+        },
+    )
+}
+
+fn end_discarding(discard: &[CardId]) -> Action {
+    Action::EndTurn {
+        discard: discard.to_vec(),
+        reclaim: None,
+        glade: None,
+        steady_tempo: false,
+    }
+}
+
+fn sideways_move(card: CardId) -> Action {
+    Action::PlayCard {
+        card,
+        play: CardPlay::Sideways(SidewaysEffect::Move),
+    }
+}
+
+// Issue #540 — MKUE p. 6, 5.a ; p. 12, 3.b ; Compendium, *Minimum Turn* S1 : les cartes de la défense
+// partielle ne remplissent pas le tour minimum du tour suivant.
+#[test]
+fn cards_played_in_partial_defense_do_not_fill_the_minimum_turn() {
+    let state = turn_after_partial_defense(PLAIN);
+    let card = state.hand(B)[0];
+    assert!(!legal(&state).contains(&end_discarding(&[])));
+    refused(&state, end_discarding(&[]));
+    assert!(legal(&state).contains(&end_discarding(&[card])));
+    // Une carte jouée à ce tour, elle, le remplit.
+    let state = act(&state, sideways_move(card));
+    assert!(legal(&state).contains(&end_discarding(&[])));
+}
+
+// Issue #540 — MKUE p. 12, 3.b ; Compendium, *Turn Start* S1 : le tour qui suit une défense partielle
+// n'a pas commencé, le village se pille encore.
+#[test]
+fn partial_defender_may_plunder_before_his_next_turn() {
+    let state = turn_after_partial_defense(VILLAGE);
+    assert!(legal(&state).contains(&Action::PlunderVillage));
+    let state = act(&state, sideways_move(state.hand(B)[0]));
+    assert!(!legal(&state).contains(&Action::PlunderVillage));
+}
+
+// Issue #540 — MKUE p. 12, 3.b ; Compendium, *Turn Start* S1 : Méditation nocturne aussi, même si la
+// défense a dépensé du mana.
+#[test]
+fn partial_defender_may_meditate_before_his_next_turn() {
+    let meditates = |state: &GameState| {
+        legal(state)
+            .iter()
+            .any(|action| matches!(action, Action::MidnightMeditation { .. }))
+    };
+    let state = apply(
+        turn_after_partial_defense(PLAIN),
+        &Event::TacticChosen {
+            player: B,
+            tactic: Tactic::MidnightMeditation,
+        },
+    );
+    assert!(!state.spent_mana_tokens(B).is_empty());
+    assert!(meditates(&state));
+    let state = act(&state, sideways_move(state.hand(B)[0]));
+    assert!(!meditates(&state));
+}
+
+// Issue #540 — Compendium, *Resting* S4 : une main de Blessures, sans carte jouée ce tour, ne fait que
+// se reposer, malgré les cartes de la défense.
+#[test]
+fn partial_defender_with_only_wounds_can_only_rest() {
+    let state = turn_after_partial_defense(VILLAGE);
+    let neighbor = VILLAGE.neighbors()[0];
+    let token = state.enemy_pile(EnemyColor::Green)[0];
+    let placed = Event::EnemyTokenPlaced {
+        hex: neighbor,
+        token,
+    };
+    let state = apply(state, &placed);
+    let challenge = Action::Challenge { enemy: neighbor };
+    assert!(legal(&state).contains(&challenge));
+    assert!(legal(&state).contains(&Action::Interact));
+    let state = only_wounds(state);
+    assert!(!legal(&state).contains(&challenge));
+    assert!(!legal(&state).contains(&Action::Interact));
+    assert!(legal(&state).contains(&end_discarding(&state.hand(B)[..1])));
+    assert!(!legal(&state).contains(&end_discarding(&[])));
+}
+
+// Issue #540 — MKUE p. 12, 3, 3.a et 3.b : attaqué de nouveau avant son tour (à trois joueurs ou plus),
+// le défenseur partiel peut encore piller, et sa défense complète est un tour neuf.
+#[test]
+fn second_attack_ignores_cards_of_the_first_defense() {
+    let state = defended_partially(VILLAGE);
+    let from = state.figure(A).expect("figurine");
+    let state = apply(
+        state,
+        &Event::DuelStarted {
+            aggressor: A,
+            defender: B,
+            hex: VILLAGE,
+            from,
+        },
+    );
+    assert_eq!(picker(&state), B);
+    assert!(legal(&state).contains(&Action::PlunderVillage));
+    let state = act(&state, attend(true));
+    let state = draw_from_melee(draw_from_melee(state));
+    assert_eq!(picker(&state), B);
+    assert!(can_end_turn(&state));
+    assert!(!legal(&state).contains(&end_discarding(&[])));
 }
 
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux

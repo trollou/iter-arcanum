@@ -11,8 +11,9 @@ use arcanum_core::{
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    Command, DuelAction, DuelResult, DuelScreen, GameScreen, GameSession, ScreenMode, ScreenPhase,
-    Shortcut, StepState, game_screen, human_player, repository_assets_dir, situation_of,
+    Command, DuelAction, DuelResult, DuelScreen, EndTurnChoice, GameScreen, GameSession,
+    ScreenMode, ScreenPhase, Shortcut, StepState, game_screen, human_player, repository_assets_dir,
+    situation_of,
 };
 
 // L'état posé des tests d'arcanum-core, partagé plutôt que recopié.
@@ -1531,4 +1532,45 @@ fn attack_player_button_is_primary() {
     assert_eq!(primary, vec!["Attaquer Sam"]);
     let others = screen_of(&start(Scenario::blitz_conquest()), A).bottom_buttons;
     assert!(others.iter().all(|button| !button.primary));
+}
+
+// Issue #540 — MKUE p. 6, 5.a ; p. 12, 3.b : au tour qui suit une défense partielle, rien n'est encore
+// joué : l'écran annonce le jeton de la clairière et demande une carte à défausser.
+#[test]
+fn turn_after_partial_defense_starts_afresh_on_screen() {
+    let state = token(&duel_on(GLADE, false), B, BasicColor::White);
+    let (state, swiftness) = given(&state, B, BasicAction::Swiftness);
+    let state = played(&state, swiftness, true, 0);
+    let state = apply(state, &Event::DuelEnded { winner: None });
+    let state = act(&state, end_turn(&state));
+    assert_eq!(picker(&state), B);
+    assert!(!state.play_area(B).is_empty());
+    assert!(screen_of(&state, B).glade_token.is_some());
+
+    let prompt = |state: &GameState| {
+        game_screen(
+            &view(state, B),
+            ScreenPhase::Playing {
+                legal_actions: &legal(state),
+            },
+            &ScreenMode::EndingTurn(EndTurnChoice::default()),
+            &french(),
+        )
+        .end_turn_prompt
+        .expect("bandeau de fin du tour")
+    };
+    assert!(prompt(&state).must_discard.is_some());
+    assert!(!prompt(&state).confirm_enabled);
+
+    let card = state.hand(B)[0];
+    let state = act(
+        &state,
+        Action::PlayCard {
+            card,
+            play: CardPlay::Sideways(SidewaysEffect::Move),
+        },
+    );
+    assert!(screen_of(&state, B).glade_token.is_none());
+    assert!(prompt(&state).must_discard.is_none());
+    assert!(prompt(&state).confirm_enabled);
 }
