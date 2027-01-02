@@ -24,6 +24,7 @@ use super::images::{
     FORBIDDEN_COLOR, FORBIDDEN_IMAGE, ImageId, MegapolisSide, terrain_color, terrain_image,
 };
 use super::overlays::{HERO, Overlay, standing_elements};
+use super::seams::{TerrainSeam, terrain_seams};
 use super::site_call::{call_progress, call_scale, is_site_button};
 
 /// Sous ce zoom, pictogrammes, jetons et figurine sont illisibles : on ne les dessine pas.
@@ -296,6 +297,11 @@ pub struct BoardScreen {
     pub forbidden: Vec<HexDrawing>,
     /// Tranches du plateau, sous les cases de tuile du bord sud (spec 075).
     pub slabs: Vec<Slab>,
+    /// Jonctions entre terrains (spec #531), dans l'ordre où les peindre.
+    pub seams: Vec<TerrainSeam>,
+    /// Arêtes des cases de tuile, une seule fois chacune : le trait léger y passerait deux fois entre
+    /// deux cases (spec #531, D12).
+    pub edges: Vec<[Pos2; 2]>,
     pub tile_outlines: Vec<TileOutline>,
     pub overlays: Vec<Overlay>,
     /// Jetons de ruines, dessinés après les pictogrammes (spec 045, C31).
@@ -446,7 +452,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         vec![]
     };
 
-    let forbidden = visible_hexes(camera, area)
+    let forbidden: Vec<HexDrawing> = visible_hexes(camera, area)
         .into_iter()
         .filter(|hex| is_forbidden(input, *hex))
         .filter_map(|hex| {
@@ -526,6 +532,12 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
     });
 
     let slabs = slabs(input, &hexes);
+    let seams = if camera.zoom >= OVERLAY_MIN_ZOOM {
+        terrain_seams(input, &hexes, &forbidden)
+    } else {
+        vec![]
+    };
+    let edges = vec![];
     // Spec 075, C27 : un bouton d'action passe avant la case qu'il recouvre, clic et infobulle.
     let actions = place_actions(input);
     let recruit_marks = recruit_marks(input);
@@ -585,6 +597,8 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
         hexes,
         forbidden,
         slabs,
+        seams,
+        edges,
         tile_outlines,
         overlays,
         ruin_tokens,

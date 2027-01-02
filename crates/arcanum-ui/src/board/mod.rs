@@ -9,6 +9,7 @@ mod hero_pose;
 mod images;
 mod overlays;
 mod screen;
+mod seams;
 mod site_call;
 
 pub(crate) use animation::WALK_STEP;
@@ -39,4 +40,7 @@ pub use screen::{
     RuinPip, RuinTokenMark, SLAB_DEPTH, Slab, TileOutline, board_players, board_screen,
 };
 pub(crate) use screen::{feature_key, terrain_key};
+pub use seams::{
+    BlendMesh, SeamGround, SeamKind, TerrainSeam, blend_mesh, seam_shares, shore_images,
+};
 pub use site_call::{SITE_CALL_SECONDS, SiteCall};
