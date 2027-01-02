@@ -344,8 +344,13 @@ fn free_positions_stay_dark() {
 // Spec 075, C11 ; spec #531, C25 : une rive, et pas de tranche, au bord de la mer interdite.
 #[test]
 fn slab_sides_on_open_edges() {
-    let view = sandbox_view();
-    let screen = sandbox_screen(&view);
+    // Une campagne posée au nord du départ : son sud-est donne sur un emplacement libre.
+    let mut map = Map::new();
+    map.place(TileId::StartingA, TilePosition::ORIGIN)
+        .expect("plateau vide");
+    map.place(TileId::Countryside(2), TilePosition::from_lattice(0, 1))
+        .expect("emplacement libre");
+    let screen = board_screen(&map_input(&map, wide_camera(), area(), None), &french());
     let sides: BTreeSet<(Hex, Direction)> = screen
         .slabs
         .iter()
@@ -355,7 +360,7 @@ fn slab_sides_on_open_edges() {
     for drawing in &screen.hexes {
         for side in [Direction::SE, Direction::SW] {
             let neighbor = drawing.hex.neighbor(side);
-            let open = view.map.space(neighbor).is_none() && !sea.contains(&neighbor);
+            let open = map.space(neighbor).is_none() && !sea.contains(&neighbor);
             assert_eq!(
                 sides.contains(&(drawing.hex, side)),
                 open,

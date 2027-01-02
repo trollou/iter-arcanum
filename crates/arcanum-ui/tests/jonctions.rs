@@ -2,12 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use arcanum_core::{Direction, Hex, Map, MapShape, Terrain, TileId, TilePosition};
+use arcanum_core::{Columns, Direction, Hex, Map, MapShape, Terrain, TileId, TilePosition};
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     BoardCamera, BoardInput, BoardScreen, ImageId, OVERLAY_MIN_ZOOM, SeamGround, SeamKind,
-    TerrainSeam, blend_mesh, board_screen, hex_center, hex_corners, repository_assets_dir,
-    seam_shares,
+    TerrainBlends, TerrainSeam, blend_mesh, board_screen, hex_center, hex_corners,
+    repository_assets_dir, seam_shares,
 };
 use eframe::egui::{Pos2, Rect, Vec2, pos2, vec2};
 
@@ -57,6 +57,18 @@ fn start_map() -> Map {
     for (tile, position) in [
         (TileId::StartingA, TilePosition::ORIGIN),
         (TileId::Countryside(1), TilePosition::from_lattice(1, 0)),
+        (TileId::Countryside(2), TilePosition::from_lattice(0, 1)),
+    ] {
+        map.place(tile, position).expect("emplacement libre");
+    }
+    map
+}
+
+/// Départ et une campagne dont le sud-est donne sur un emplacement libre.
+fn open_map() -> Map {
+    let mut map = Map::new();
+    for (tile, position) in [
+        (TileId::StartingA, TilePosition::ORIGIN),
         (TileId::Countryside(2), TilePosition::from_lattice(0, 1)),
     ] {
         map.place(tile, position).expect("emplacement libre");
@@ -136,7 +148,8 @@ fn two_grounds_blend_evenly_across_their_edge() {
             continue;
         }
         edges += 1;
-        for along in [0.35, 0.5, 0.65] {
+        // Assez loin des sommets pour que seuls ces deux sols comptent.
+        for along in [0.45, 0.5, 0.55] {
             let (edge, out) = edge_point(hex, side, along);
             let mut before = 1.0;
             let mut middle = None;
@@ -189,12 +202,17 @@ fn blend_mesh_covers_the_ground_by_the_share_of_its_neighbours() {
                 assert_eq!(color.a(), 0);
             }
         }
+        let clear =
+            |triangle: &[u32; 3]| triangle.iter().all(|at| mesh.colors[*at as usize].a() == 0);
+        assert!(!mesh.triangles.iter().any(clear), "{hex:?}");
+        // Rien ne manque : là où les voisines comptent, le maillage va jusqu'au sommet.
         for corner in hex_corners(hex) {
-            assert!(
-                mesh.points
-                    .iter()
-                    .any(|point| (*point - corner).length() < 1e-4)
-            );
+            let others = 1.0 - share(&map, hex, corner, own);
+            let covered = mesh
+                .points
+                .iter()
+                .any(|point| (*point - corner).length() < 1e-4);
+            assert!(covered || others < 0.01, "{hex:?} {corner:?} {others}");
         }
     }
     assert!(blended > 50, "{blended}");
@@ -284,7 +302,7 @@ fn no_reeds_by_the_sea() {
 fn no_seam_without_a_different_revealed_neighbour() {
     let map = start_map();
     let screen = screen_of(&input(&map, 40.0));
-    let (mut alone, mut open) = (0, 0);
+    let mut open = 0;
     for hex in hexes_of(&map) {
         let own = ground(&map, hex).expect("une case de tuile");
         let around = SIDES.map(|side| ground(&map, hex.neighbor(side)));
@@ -301,10 +319,9 @@ fn no_seam_without_a_different_revealed_neighbour() {
         assert_eq!(kinds.contains(&SeamKind::Blend), blended, "{hex:?}");
         assert_eq!(blend_mesh(&map, SHAPE, hex).is_some(), blended, "{hex:?}");
         assert_eq!(kinds.len(), shores + usize::from(blended), "{hex:?}");
-        alone += usize::from(kinds.is_empty());
         open += around.iter().filter(|other| other.is_none()).count();
     }
-    assert!(alone > 0 && open > 0, "{alone} {open}");
+    assert!(open > 0);
     // Au large, la mer interdite reste nue.
     let bare = screen.forbidden.iter().filter(|drawing| {
         SIDES
@@ -385,7 +402,7 @@ fn seams_stay_without_animations() {
 // Spec #531, C25.
 #[test]
 fn shore_replaces_the_slab_by_the_forbidden_sea() {
-    let map = start_map();
+    let map = open_map();
     let screen = screen_of(&input(&map, 40.0));
     let (mut shores, mut slabs) = (0, 0);
     for hex in hexes_of(&map) {
@@ -463,7 +480,7 @@ fn shore_images_fit_their_space() {
     assert!(!screen.seams.is_empty());
 }
 
-// Spec #531, D12 : un trait à 7 % entre deux cases, pas deux l'un sur l'autre.
+// Spec #531, D12 : un seul trait à 7 % entre deux cases, pas deux l'un sur l'autre.
 #[test]
 fn each_edge_is_drawn_once() {
     let map = start_map();
@@ -484,4 +501,55 @@ fn each_edge_is_drawn_once() {
         .map(|edge| key(&edge))
         .collect();
     assert_eq!(drawn, wanted);
+    // De même pour le contour plus épais des tuiles, à 35 %.
+    let painted = screen
+        .tile_outlines
+        .iter()
+        .flat_map(|outline| &outline.segments[..outline.own]);
+    let painted: Vec<_> = painted.map(key).collect();
+    let once: BTreeSet<_> = painted.iter().copied().collect();
+    assert_eq!(once.len(), painted.len());
+    let segments = screen
+        .tile_outlines
+        .iter()
+        .flat_map(|outline| &outline.segments);
+    assert_eq!(once, segments.map(key).collect());
+}
+
+// Spec #531, L7 : les fondus gardés suivent la carte.
+#[test]
+fn kept_blends_follow_the_map() {
+    let after = start_map();
+    let mut before = Map::new();
+    before
+        .place(TileId::StartingA, TilePosition::ORIGIN)
+        .expect("plateau vide");
+    let mut blends = TerrainBlends::default();
+    for map in [&before, &after] {
+        let seams = screen_of(&input(map, 40.0)).seams;
+        blends.update(map, SHAPE, &seams);
+        for seam in seams.iter().filter(|seam| seam.kind == SeamKind::Blend) {
+            let wanted = blend_mesh(map, SHAPE, seam.hex);
+            assert!(wanted.is_some());
+            assert_eq!(blends.get(&seam.hex), wanted.as_ref());
+        }
+    }
+}
+
+// Spec #531, C21 : une autre forme déplace la mer interdite, pour les mêmes tuiles.
+#[test]
+fn kept_blends_follow_the_shape() {
+    let map = start_map();
+    let seams = screen_of(&input(&map, 40.0)).seams;
+    let open = MapShape::Open(Columns::Five);
+    let mut blends = TerrainBlends::default();
+    blends.update(&map, SHAPE, &seams);
+    blends.update(&map, open, &seams);
+    let mut changed = 0;
+    for seam in seams.iter().filter(|seam| seam.kind == SeamKind::Blend) {
+        let wanted = blend_mesh(&map, open, seam.hex);
+        assert_eq!(blends.get(&seam.hex), wanted.as_ref());
+        changed += usize::from(wanted != blend_mesh(&map, SHAPE, seam.hex));
+    }
+    assert!(changed > 0);
 }

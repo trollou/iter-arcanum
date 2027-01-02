@@ -249,8 +249,10 @@ pub struct Slab {
 #[derive(Clone, Debug, PartialEq)]
 pub struct TileOutline {
     pub tile: TileId,
-    /// Arêtes du contour extérieur, à l'écran.
+    /// Arêtes du contour extérieur, à l'écran ; les `own` premières sont à peindre, les autres le
+    /// sont par la tuile voisine.
     pub segments: Vec<[Pos2; 2]>,
+    pub own: usize,
 }
 
 /// « ! » orange sur le jeton d'un ennemi qu'un pas voisin provoquerait, ou qui vient d'être
@@ -392,7 +394,7 @@ pub struct BoardAction {
 }
 
 /// Direction de la voisine de l'autre côté de l'arête `k` (du sommet `k` au sommet `k + 1`).
-const EDGE_DIRECTIONS: [Direction; 6] = [
+pub(super) const EDGE_DIRECTIONS: [Direction; 6] = [
     Direction::NE,
     Direction::E,
     Direction::SE,
@@ -433,9 +435,15 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
             });
         }
         if any_drawn {
+            let (shared, mut segments): (Vec<_>, Vec<_>) = outline(&tile_hexes, &on_screen)
+                .into_iter()
+                .partition(|(hex, edge, _)| left_to_neighbor(map, *hex, *edge));
+            let own = segments.len();
+            segments.extend(shared);
             tile_outlines.push(TileOutline {
                 tile,
-                segments: outline(&tile_hexes, &on_screen),
+                segments: segments.into_iter().map(|(_, _, ends)| ends).collect(),
+                own,
             });
         }
     }
@@ -537,7 +545,7 @@ pub fn board_screen(input: &BoardInput<'_>, catalog: &Catalog) -> BoardScreen {
     } else {
         vec![]
     };
-    let edges = vec![];
+    let edges = tile_edges(map, &hexes);
     // Spec 075, C27 : un bouton d'action passe avant la case qu'il recouvre, clic et infobulle.
     let actions = place_actions(input);
     let recruit_marks = recruit_marks(input);
@@ -734,8 +742,26 @@ fn place_actions(input: &BoardInput<'_>) -> Vec<BoardAction> {
         .collect()
 }
 
+/// Vrai si l'arête `edge` de la case revient à la voisine, qui la peint aussi : deux traits
+/// transparents l'un sur l'autre seraient plus sombres (spec #531, D12).
+fn left_to_neighbor(map: &Map, hex: Hex, edge: usize) -> bool {
+    edge < 3 && map.space(hex.neighbor(EDGE_DIRECTIONS[edge])).is_some()
+}
+
+/// Les arêtes des cases de tuile affichées, une seule fois chacune.
+fn tile_edges(map: &Map, hexes: &[HexDrawing]) -> Vec<[Pos2; 2]> {
+    hexes
+        .iter()
+        .flat_map(|drawing| {
+            (0..6)
+                .filter(|edge| !left_to_neighbor(map, drawing.hex, *edge))
+                .map(|edge| [drawing.corners[edge], drawing.corners[(edge + 1) % 6]])
+        })
+        .collect()
+}
+
 /// Tranches des cases de tuile dont la voisine sud-est ou sud-ouest n'a pas de tuile (spec 075,
-/// C11) : sous l'arête de ce côté, la profondeur sans écrasement.
+/// C11), sauf au bord de la mer interdite, qui a une rive (spec #531, C25) : sous l'arête de ce côté, la profondeur sans écrasement.
 fn slabs(input: &BoardInput<'_>, hexes: &[HexDrawing]) -> Vec<Slab> {
     let depth = vec2(0.0, SLAB_DEPTH * input.camera.zoom);
     hexes
@@ -743,7 +769,10 @@ fn slabs(input: &BoardInput<'_>, hexes: &[HexDrawing]) -> Vec<Slab> {
         .flat_map(|drawing| {
             [(Direction::SE, 2), (Direction::SW, 3)]
                 .into_iter()
-                .filter(|(side, _)| input.map.space(drawing.hex.neighbor(*side)).is_none())
+                .filter(|(side, _)| {
+                    let neighbor = drawing.hex.neighbor(*side);
+                    input.map.space(neighbor).is_none() && !is_forbidden(input, neighbor)
+                })
                 .map(|(side, first)| {
                     let (a, b) = (drawing.corners[first], drawing.corners[first + 1]);
                     Slab {
@@ -797,7 +826,10 @@ fn explore_ghosts(
                 position,
                 reachable: explore_index(input, position).is_some(),
                 hexes: tile_hexes.iter().map(|hex| on_screen(*hex)).collect(),
-                segments: outline(&tile_hexes, on_screen),
+                segments: outline(&tile_hexes, on_screen)
+                    .into_iter()
+                    .map(|(_, _, ends)| ends)
+                    .collect(),
                 center,
                 badge: (camera.zoom >= OVERLAY_MIN_ZOOM).then(|| {
                     (
@@ -1326,14 +1358,17 @@ fn visible_hexes(camera: BoardCamera, area: Rect) -> Vec<Hex> {
     hexes
 }
 
-/// Arêtes des sept cases qui ne bordent pas une autre case de la tuile.
-fn outline(tile_hexes: &[Hex; 7], on_screen: &impl Fn(Hex) -> [Pos2; 6]) -> Vec<[Pos2; 2]> {
+/// Arêtes des sept cases qui ne bordent pas une autre case de la tuile : case, numéro, sommets.
+fn outline(
+    tile_hexes: &[Hex; 7],
+    on_screen: &impl Fn(Hex) -> [Pos2; 6],
+) -> Vec<(Hex, usize, [Pos2; 2])> {
     let mut segments = vec![];
     for hex in tile_hexes {
         let corners = on_screen(*hex);
         for (edge, direction) in EDGE_DIRECTIONS.into_iter().enumerate() {
             if !tile_hexes.contains(&hex.neighbor(direction)) {
-                segments.push([corners[edge], corners[(edge + 1) % 6]]);
+                segments.push((*hex, edge, [corners[edge], corners[(edge + 1) % 6]]));
             }
         }
     }

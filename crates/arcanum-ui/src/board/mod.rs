@@ -41,6 +41,7 @@ pub use screen::{
 };
 pub(crate) use screen::{feature_key, terrain_key};
 pub use seams::{
-    BlendMesh, SeamGround, SeamKind, TerrainSeam, blend_mesh, seam_shares, shore_images,
+    BlendMesh, SeamGround, SeamKind, TerrainBlends, TerrainSeam, blend_mesh, seam_shares,
+    shore_images,
 };
 pub use site_call::{SITE_CALL_SECONDS, SiteCall};

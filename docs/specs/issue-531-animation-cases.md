@@ -189,7 +189,7 @@ Données nouvelles, toutes dans arcanum-ui :
 | Test | Pourquoi |
 |---|---|
 | `affichage_plateau.rs` : `every_board_image_exists` | compte : 149 images (portail fermé et monastère incendié compris), plus les fonds, les pièces et les 66 images de rives |
-| `plateau_isometrique.rs` : `slab_sides_on_open_edges` | la tranche disparaît au bord de la mer interdite (C25) |
+| `plateau_isometrique.rs` : `slab_sides_on_open_edges` | la tranche disparaît au bord de la mer interdite (C25) ; autre carte, qui a un bord sud-est sur un emplacement libre |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout

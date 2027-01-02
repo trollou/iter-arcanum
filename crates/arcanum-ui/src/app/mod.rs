@@ -111,6 +111,8 @@ pub struct IterArcanumApp {
     /// La partie que suivent les horloges d'animation (`ClientSession::shown_game`).
     clocked_game: (u64, u64),
     preloaded_heroes: std::collections::BTreeSet<arcanum_core::Hero>,
+    /// Spec #531 : les fondus entre terrains, calculés une fois par carte.
+    blends: crate::TerrainBlends,
     /// Spec #5 : la dernière disparition vue et l'instant où son effacement a commencé.
     departure_start: Option<(u64, f64)>,
     /// Spec #101 : les boutons de site vus à l'image d'avant et le début de leur appel.
@@ -177,6 +179,7 @@ impl IterArcanumApp {
             hero_arrivals: Default::default(),
             clocked_game: Default::default(),
             preloaded_heroes: Default::default(),
+            blends: Default::default(),
             departure_start: None,
             site_call: crate::SiteCall::default(),
             dummy_flip_start: None,

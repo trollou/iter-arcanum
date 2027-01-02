@@ -14,7 +14,7 @@ relecture par un fil neuf.
 | # | Étape | Cas | Fichiers | État |
 |---|---|---|---|---|
 | 1 | Dessins refaits et générateurs | C5 (l'image), C17 (son compte) | `assets/images/`, `scripts/figurines/`, `board/images.rs`, `board/overlays.rs` | faite |
-| 2 | Jonctions, rives, trait léger | C19 à C25, L7 à L9, A2 | `arcanum-ui`, `assets/images/shore/`, `scripts/figurines/` | à faire |
+| 2 | Jonctions, rives, trait léger | C19 à C25, L7 à L9, A2 | `board/seams.rs`, `board/screen.rs`, `app/board.rs`, `assets/images/shore/`, `scripts/figurines/rives.js` | faite |
 | 3 | Scènes, créatures, brouillard | C1 à C18, L1 à L6, A1 | `arcanum-ui`, `assets/images/site-anime/`, `critter/` | à faire |
 
 ## Notes de fils et mesures intermédiaires
@@ -45,3 +45,38 @@ sites, dont la tour de mage et le portail), `relief.py` (forêt et montagne).
 - Compte de `every_board_image_exists` : 149 (147 au moment de la spec, plus le portail fermé et le monastère incendié).
 
 Rouge vu : 2 failed (`burned_monastery_lies_in_ruins`, `every_board_image_exists`).
+
+### Fil 2 : jonctions, rives, trait léger (étape 2)
+
+Fait : C19 à C25, L7 à L9, A2. Le fondu, calculé, est dans `board/seams.rs` ; les 66 rives viennent de `scripts/figurines/rives.js`,
+comparées à la maquette image par image (aucun pixel différent). À relancer après un changement de `sols.js` ou de `relief.py` : une rive
+reprend le dessin de son sol.
+
+Choix faits en codant, sans changer le rendu de la maquette :
+
+- **Un trait par bord** : chaque bord n'est tracé qu'une fois (`BoardScreen::edges`, `TileOutline::own`). Deux traits à 7 % l'un sur
+  l'autre en feraient 13 %, et deux contours de tuile à 35 %, 58 %. La maquette doublait le contour entre deux tuiles ; le jeu s'en tient aux
+  35 % de D12.
+- **Aplat sous les sols** (`ground_mesh`) : sans le trait foncé, le fond gris se voyait entre deux images aux bords lissés.
+- **Ondulation** ramenée à 8 unités au plus dans toutes les directions, comme le dit la spec ; la formule de la maquette allait jusqu'à 11.
+- **Mer interdite** : sa teinte sombre se fond dans la mer des tuiles ; son eau peu profonde garde la couleur de celle des tuiles, pour que le
+  rivage ne change pas de ton le long de la côte.
+- `terrain_color` de la forêt est maintenant celle de son image (`#2F6A30`), que le fondu reprend.
+- La tranche garde son trait de 27 % : elle n'entoure pas une case.
+
+**A2** : vingt tuiles, zone de 1500 x 800, `--release`, 300 images avec et 300 sans jonctions, sans fenêtre ni carte graphique (préparer,
+peindre, découper en triangles) : + 0,70 ms au zoom 32, + 0,77 ms au zoom 40, + 0,53 ms au zoom 60, pour 1 ms permise. Mesure faite par un
+test provisoire, non gardé.
+
+**Ce que le fil 3 doit savoir**
+
+- `ImageId` accepte un sous-dossier (`ImageId::new("shore/plains", "ne")`) : utile pour `site-anime/<site>/`.
+- `board_images` compte 215 images, rives comprises.
+- Ordre de peinture du sol dans `paint` : aplat, mer interdite, tranches, sols, jonctions, traits, voile de nuit. Les scènes viennent après,
+  avec les éléments debout.
+- Pour mesurer A1, alterner par séries de 100 images avec et sans animations : une image sur deux, une mesure est montée à 13 ms. Cause
+  non cherchée ; peut-être egui qui recharge les images SVG qu'une image affichée n'a pas demandées.
+- La maquette reste à garder pour les gestes (`page.html`).
+
+Rouge vu : 15 failed (les 13 tests de `jonctions.rs`, `slab_sides_on_open_edges`, `every_board_image_exists`), puis deux tests des fondus gardés
+écrits avec leur code (`kept_blends_follow_the_map`, `kept_blends_follow_the_shape`), éprouvés en retirant leur condition.
