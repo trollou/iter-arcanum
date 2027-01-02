@@ -5308,6 +5308,7 @@ fn demo_player(
         ai,
         titles: Vec::new(),
         city_title: None,
+        portal: None,
     }
 }
 
@@ -5328,6 +5329,7 @@ fn demo_multiplayer_scores() -> Vec<ScoreRecord> {
         city_level: None,
         random_cities: false,
         megapolis: None,
+        epic_version: false,
         players,
     };
     let lea = ("Léa", Arythea, None);
@@ -5520,6 +5522,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                 }),
                 random_cities: i == 9,
                 megapolis: (i == 9).then_some(10),
+                epic_version: false,
                 players: vec![ScoreRecordPlayer {
                     name: String::new(),
                     hero,
@@ -5530,6 +5533,7 @@ fn demo_scores() -> Vec<ScoreRecord> {
                     ai: None,
                     titles: Vec::new(),
                     city_title: None,
+                    portal: None,
                 }],
             }
         })

@@ -19,7 +19,7 @@ pub fn situation_of(view: Option<&PlayerView>, title: bool, duel: bool) -> Sound
     let landscape = space.and_then(|space| Landscape::of(space.terrain));
     if let Some(reason) = view.game_end {
         let scenario = view.scenario.as_ref().map(|scenario| scenario.id());
-        SoundSituation::GameOver(time, game_outcome(scenario, reason))
+        SoundSituation::GameOver(time, game_outcome(scenario, reason, false))
     // Un combat fini reste dans la vue jusqu'à la fin du tour (spec 031), l'écran est déjà
     // revenu au plateau (issue #18).
     // Spec #252 (C32) : l'écran du combat entre joueurs, jusqu'à « Continuer ».
@@ -76,7 +76,11 @@ pub fn button_clicks(events: &[egui::output::OutputEvent]) -> usize {
 }
 
 /// Victoire ou défaite d'une partie finie, selon son scénario (table de la spec, C28).
-pub fn game_outcome(scenario: Option<ScenarioId>, reason: GameEndReason) -> Outcome {
+pub fn game_outcome(
+    scenario: Option<ScenarioId>,
+    reason: GameEndReason,
+    _human_won: bool,
+) -> Outcome {
     match (scenario, reason) {
         // Q11 : le bac à sable n'a pas d'objectif, rien à perdre.
         (Some(ScenarioId::Sandbox) | None, _) => Outcome::Victory,

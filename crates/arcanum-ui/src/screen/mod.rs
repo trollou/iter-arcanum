@@ -152,6 +152,9 @@ pub struct GameScreen {
     pub last_turn: Option<String>,
     /// Bandeau du dernier tour de la manche du joueur de l'écran, avec qui l'a annoncé (spec #369).
     pub round_last_turn: Option<String>,
+    /// Spec #439 (C32, C33, C35) : ce que le portail demande au joueur, ou qui n'en est pas sorti ;
+    /// au même endroit que `last_turn`, qui passe devant.
+    pub portal_note: Option<String>,
     /// Source : ses dés de mana (spec 020).
     pub source: SourceLine,
     /// Inventaire : les cristaux (spec 021).
@@ -785,6 +788,7 @@ pub fn game_screen(
         last_turn_next: last_turn_next(view, catalog),
         last_turn: game_last_turn(view, catalog),
         round_last_turn: round_last_turn(view, catalog),
+        portal_note: None,
         source: SourceLine {
             keep: keep_die_button(legal_actions, catalog),
             ..source_line(view, &picks, &checked_dice, catalog)

@@ -1222,6 +1222,7 @@ impl GameSession {
             | Command::ToggleDummy
             | Command::ToggleCooperativeAssault
             | Command::ToggleInteractions
+            | Command::ToggleEpic
             | Command::SetCityLevelChange(_)
             | Command::ToggleMegapolis
             | Command::SetMegapolisLevel(_)
@@ -1667,6 +1668,7 @@ fn score_record(
             city_level,
             random_cities,
             megapolis,
+            epic_version: false,
             players,
         });
     }
@@ -1685,6 +1687,7 @@ fn score_record(
         city_level,
         random_cities,
         megapolis,
+        epic_version: false,
         players: vec![ScoreRecordPlayer {
             name: String::new(),
             hero,
@@ -1695,6 +1698,7 @@ fn score_record(
             ai: None,
             titles: Vec::new(),
             city_title: None,
+            portal: None,
         }],
     })
 }
@@ -1733,6 +1737,7 @@ fn standing_lines(
                 ai: crate::screen::ai_level(view, standing.player),
                 titles: standing.titles.clone(),
                 city_title: standing.city_title,
+                portal: None,
             })
         })
         .collect()

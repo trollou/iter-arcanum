@@ -237,6 +237,8 @@ pub struct NewGameForm {
     /// Spec #502 (C26) : le niveau choisi pour elle ; `None` tant qu'on n'y a pas touché, il suit
     /// alors celui de la dernière cité.
     pub megapolis_level: Option<u8>,
+    /// Spec #439 (D1) : la version épique d'Un seul reviendra, décochée par défaut.
+    pub epic: bool,
 }
 
 impl NewGameForm {
@@ -349,6 +351,7 @@ impl Default for NewGameForm {
             random_cities: false,
             megapolis: false,
             megapolis_level: None,
+            epic: false,
         }
     }
 }
@@ -570,6 +573,8 @@ pub struct OptionsSheet {
     pub cooperative_assault: Option<Box<CheckedOption>>,
     /// Spec #206 (C57) : les compétences et sorts contre les autres joueurs, en compétition.
     pub interactions: Option<Box<CheckedOption>>,
+    /// Spec #439 (C27) : la version épique d'Un seul reviendra.
+    pub epic: Option<Box<CheckedOption>>,
     /// Spec #438 : le niveau des cités, quand elles sont ouvertes.
     pub city_level: Option<Box<CityLevelOption>>,
     /// Spec #438 : les cités au hasard, quand elles sont ouvertes.
@@ -1254,6 +1259,7 @@ fn options_sheet(form: &NewGameForm, catalog: &Catalog) -> OptionsSheet {
                 Command::ToggleInteractions,
             )
         }),
+        epic: None,
         city_level: cities.then(|| Box::new(city_level_option(form, catalog))),
         random_cities: cities.then(|| {
             checked_option(

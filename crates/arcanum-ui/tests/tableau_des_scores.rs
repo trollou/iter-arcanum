@@ -249,6 +249,7 @@ fn finished_game_is_recorded() {
             city_level: None,
             random_cities: false,
             megapolis: None,
+            epic_version: false,
             players: vec![ScoreRecordPlayer {
                 name: String::new(),
                 hero: Hero::Arythea,
@@ -259,6 +260,7 @@ fn finished_game_is_recorded() {
                 ai: None,
                 titles: Vec::new(),
                 city_title: None,
+                portal: None,
             }],
         }]
     );
@@ -426,6 +428,7 @@ fn three_games() -> Vec<ScoreRecord> {
             city_level: None,
             random_cities: false,
             megapolis: None,
+            epic_version: false,
             players: vec![ScoreRecordPlayer {
                 name: String::new(),
                 hero,
@@ -436,6 +439,7 @@ fn three_games() -> Vec<ScoreRecord> {
                 ai: None,
                 titles: Vec::new(),
                 city_title: None,
+                portal: None,
             }],
         }
     };

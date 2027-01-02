@@ -18,6 +18,9 @@ pub struct ScoreDetail {
     pub dummy: Option<String>,
     /// Spec #438 (C20) : « Niveau des cités +2 : 7, 10 », « Cités au hasard ».
     pub cities: Vec<String>,
+    /// Spec #439 (C39) : « Léa (Arythea) : sur le portail », une ligne par joueur à la place du
+    /// décompte ; vide ailleurs.
+    pub places: Vec<String>,
     /// Une colonne par joueur dans l'ordre des places, puis l'équipe en coopération.
     pub columns: Vec<DetailColumn>,
     /// La Gloire, les six Hauts Faits, puis les cités d'une conquête compétitive.
@@ -140,6 +143,7 @@ pub(super) fn detail(game: &ScoreRecord, catalog: &Catalog) -> ScoreDetail {
             catalog.format("scores.dummy", &[("hero", &hero)])
         }),
         cities: city_options(game, catalog),
+        places: Vec::new(),
         columns: columns(game, &players, catalog),
         rows: rows(game, &players, catalog),
         total_label: catalog.text("scores.total"),

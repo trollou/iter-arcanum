@@ -168,6 +168,8 @@ pub enum Command {
     ToggleCooperativeAssault,
     /// Spec #206 (C57) : la case des compétences et sorts contre les autres joueurs.
     ToggleInteractions,
+    /// Spec #439 (C27) : la case « Version épique ».
+    ToggleEpic,
     /// Spec #438 : ce qui s'ajoute au niveau de toutes les cités (étape Options).
     SetCityLevelChange(i8),
     /// Spec #502 : la case « Mégapole », et le niveau choisi pour elle.
@@ -999,6 +1001,11 @@ pub struct TurnOrderSection {
 }
 
 impl TurnOrderSection {
+    /// Les cases du ruban : les joueurs encore en jeu et le fantôme (spec #439, C35).
+    pub fn ribbon(&self) -> Vec<&TurnOrderCard> {
+        self.cards.iter().collect()
+    }
+
     /// Issue #468 : les autres joueurs dans l'ordre des sièges, le même à chaque manche.
     pub fn others(&self) -> Vec<&TurnOrderCard> {
         let mut others: Vec<_> = self
@@ -1081,6 +1088,8 @@ pub struct TurnOrderCard {
     pub cards: Option<String>,
     /// Spec #200 (C25) : « Ordinateur, niveau Hasard », pour un ordinateur.
     pub seat: Option<String>,
+    /// Spec #439 (C35) : « Éliminé » ; son encart reste, sans case dans le ruban.
+    pub eliminated: Option<String>,
     /// « Dernier tour joué », pour un joueur qui l'a joué (fin de manche annoncée).
     pub last_turn_played: Option<String>,
     /// Spec #194 (C42), #252 (C40) : « Défense complète : passe son prochain tour ».

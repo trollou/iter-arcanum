@@ -45,6 +45,9 @@ pub struct ScoreRecord {
     /// Spec #502 : le niveau de la Mégapole, seulement si la partie en avait une.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub megapolis: Option<u8>,
+    /// Spec #439 : la version épique d'Un seul reviendra.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub epic_version: bool,
     /// Les joueurs de la partie, humains et ordinateurs (specs #192, #200).
     #[serde(default)]
     pub players: Vec<ScoreRecordPlayer>,
@@ -86,6 +89,17 @@ pub struct ScoreRecordPlayer {
     /// Spec #307 : le bonus du Conquérant de cités.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub city_title: Option<i64>,
+    /// Spec #439 : où le joueur a fini Un seul reviendra ; absent des autres scénarios.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub portal: Option<PortalPlace>,
+}
+
+/// Spec #439 : la fin d'un joueur dans Un seul reviendra, à la place d'un score.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum PortalPlace {
+    OnPortal,
+    Away,
+    Eliminated,
 }
 
 /// Le fichier lu : les parties lisibles, et les illisibles gardées telles quelles (C4).

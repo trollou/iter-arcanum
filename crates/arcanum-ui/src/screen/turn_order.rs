@@ -121,6 +121,7 @@ fn player_card(view: &PlayerView, player: PlayerId, catalog: &Catalog) -> Option
                 &[("level", &catalog.text(crate::new_game::ai_level_key(level)))],
             )
         }),
+        eliminated: None,
         last_turn_played: shown
             .last_turn_played
             .then(|| catalog.text("turn_order.last_turn_played")),
@@ -197,6 +198,7 @@ fn dummy_card(view: &PlayerView, catalog: &Catalog) -> Option<TurnOrderCard> {
         reputation: None,
         cards: None,
         seat: None,
+        eliminated: None,
         last_turn_played: None,
         flipped: None,
         current: false,

@@ -480,7 +480,23 @@ pub struct ForcedWithdrawalPreview {
     pub wounds: usize,
 }
 
+/// Spec #439 : le portail d'un scénario où il se ferme.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PortalState {
+    /// La première manche : plusieurs figurines, et personne à y attaquer.
+    Open,
+    /// Fermé, personne dessus.
+    Free,
+    /// Fermé, tenu par ce joueur.
+    Held(PlayerId),
+}
+
 impl PlayerView {
+    /// Spec #439 (MKUE p. 22, *Special Rules*) : l'état du portail, s'il se ferme dans ce scénario.
+    pub fn portal(&self) -> Option<PortalState> {
+        None
+    }
+
     /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
     /// est rangée dans `cities`, sa moitié gauche.
     pub fn city_of(&self, hex: Hex) -> Option<(Hex, &crate::CityState)> {

@@ -1053,6 +1053,9 @@ fn every_new_game_key_exists_in_french() {
         "new_game.options.random_cities_help",
         "new_game.recap_city_level",
         "new_game.recap_random_cities",
+        "new_game.options.epic",
+        "new_game.options.epic_help",
+        "new_game.recap_epic",
         "new_game.options.megapolis",
         "new_game.options.megapolis_help",
         "scenario.megapolis_level",
@@ -1308,7 +1311,7 @@ fn arrows_choose_and_switch_steps() {
         "Coopération éclair · 2 joueurs",
         "Coopération totale · 2 joueurs",
         // Spec #439 : à plusieurs seulement.
-        "Un seul reviendra · 2 joueurs",
+        "Un seul reviendra · 2 joueurs · assaut coopératif",
         "Bac à sable · Arythea",
         "Bac à sable · Arythea",
     ];
@@ -1317,7 +1320,7 @@ fn arrows_choose_and_switch_steps() {
         assert_eq!(recap(&client), expected);
     }
     let up = [
-        "Un seul reviendra · 2 joueurs",
+        "Un seul reviendra · 2 joueurs · assaut coopératif",
         "Coopération totale · 2 joueurs",
         "Coopération éclair · 2 joueurs",
         "Conquête totale · 2 joueurs · assaut coopératif",
