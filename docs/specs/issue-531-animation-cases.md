@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : à valider (décisions D1 à D9 prises ; reste Q1)
+- Statut : à valider (décisions D1 à D10 prises ; reste Q1)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -82,20 +82,19 @@ effondré, clocher sans flèche, cloche tombée). Mêmes cadres et mêmes couleu
 
 ### Jonctions entre terrains
 
-Entre deux cases voisines de terrains différents, la limite droite devient une lisière (D8) :
+Entre deux cases voisines de terrains différents, la limite droite disparaît (D8) :
 
-- **Deux sols** : un seul déborde, et s'efface peu à peu sur l'autre, sans retour (D9). Sa limite ondule de 4 à 16 unités au-delà du bord
-  (une case en fait 173 de large), avec quelques touffes ou pierres à lui. Le sol qui déborde est le dernier des deux dans cet ordre :
-  désert, terres désolées, montagne, collines, marais, plaine, forêt.
+- **Deux sols** : un fondu à cheval sur le bord (D10). Les deux couleurs se mélangent moitié-moitié sur le bord, et chacune reste seule à
+  26 unités environ de part et d'autre (une case en fait 173 de large). Le milieu du fondu ondule d'au plus 8 unités autour du bord.
 - **Un sol et le lac** : une rive en pente douce, à peine sinueuse, toujours du côté du lac. L'eau s'éclaircit vers le bord, avec un filet
   d'écume ; des pierres, des touffes ou des roseaux selon le sol (pas de roseaux pour le marais, qui en a déjà : D9).
 - **Deux cases du même terrain** : rien.
-- **Aucune combinaison** : une image ne dépend que de son terrain, de son côté (six) et de ce qu'il y a en face, sol ou lac. À chaque
-  sommet, la lisière déborde toujours de 10 unités et la rive recule toujours de 8 : elles se raccordent d'un bord au suivant, quel que
-  soit le troisième terrain.
+- **Aucune combinaison** : le fondu se calcule. En chaque point, la part d'un sol ne dépend que de la distance aux cases de ce sol ; deux ou
+  trois terrains se mélangent donc par la même formule. Une rive ne dépend que de son sol et de son côté (six), et recule toujours de
+  8 unités aux sommets, pour se raccorder à la suivante.
 - **Seulement entre cases visibles** : rien vers la mer, ni vers une tuile pas encore révélée.
 
-Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les lisières (Q1) : noir à 7 % au lieu de 27 % autour d'une
+Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les jonctions (Q1) : noir à 7 % au lieu de 27 % autour d'une
 case, opacité de 35 % au lieu de 100 % autour d'une tuile. L'épaisseur ne change pas.
 
 ## Modèle
@@ -106,7 +105,7 @@ Termes nouveaux du glossaire (section du code), ajoutés par cette PR :
 |---|---|---|
 | Scène (d'une case) | `HexScene` (UI) | Ce qui bouge sur une case : animation de son site, brouillard ou créature. Pas un terme du livret. |
 | Créature (d'ambiance) | `Critter` (UI) | Petite bête d'une case vide, sans effet sur la partie ; jamais un ennemi. Pas un terme du livret. |
-| Jonction (de terrains) | `TerrainSeam` (UI) | Lisière ou rive dessinée entre deux cases voisines de terrains différents. Pas un terme du livret. |
+| Jonction (de terrains) | `TerrainSeam` (UI) | Fondu ou rive entre deux cases voisines de terrains différents. Pas un terme du livret. |
 
 Données nouvelles, toutes dans arcanum-ui :
 
@@ -114,9 +113,9 @@ Données nouvelles, toutes dans arcanum-ui :
   `site-anime/<site>/fond.svg`, sans ses parties mobiles, et une image par pièce. Le fond sert aussi à l'antre et au Sombre Terrier conquis.
   Le monastère incendié est une image de site de plus, `site/monastery_burned.svg`.
   Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
-- **Jonctions** : `seam/<terrain>/…`, 84 images : six lisières pour chacun des six sols qui peuvent déborder (tous sauf le désert), six rives
-  pour chacun des sept sols, et l'eau peu profonde du lac de chaque côté. Un script les compose à partir des sols et d'une recette par
-  terrain. `BoardScreen` en donne la liste, dans l'ordre du dessin : l'eau d'abord, puis les sols dans l'ordre ci-dessus.
+- **Jonctions** : le fondu n'a pas d'image. Chaque case reçoit par-dessus son sol un maillage aux couleurs de ses voisins, plus ou moins
+  opaque (`fondu` de la maquette) ; il se calcule une fois par carte, dans le repère du plateau. Les rives ont 48 images,
+  `shore/<terrain>/…` : six par sol, et l'eau peu profonde du lac de chaque côté, composées par un script.
 - **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
   sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
   déforme.
@@ -159,13 +158,13 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Jonctions
 
-- **C19** — Deux cases voisines de sols différents : une seule lisière, celle du sol qui vient après dans l'ordre, du côté de l'autre
-  (`one_ground_spills_over_the_other`).
-- **C20** — Un sol et un lac voisins : l'eau peu profonde du lac et la rive du sol, pas de lisière (`lake_gets_a_shore`).
+- **C19** — Entre deux sols, chacun compte pour moitié le long du bord, à l'ondulation près, et la part de l'un baisse sans remonter quand on
+  va vers l'autre (`two_grounds_blend_evenly_across_their_edge`).
+- **C20** — Un sol et un lac voisins : l'eau peu profonde du lac et la rive du sol, pas de fondu (`lake_gets_a_shore`).
 - **C21** — Aucune jonction entre deux cases du même terrain, vers la mer, ni vers un emplacement sans tuile
   (`no_seam_without_a_different_revealed_neighbour`).
-- **C22** — Changer le troisième terrain d'un sommet ne change pas la jonction des deux autres (`seam_ignores_the_third_terrain`).
-- **C23** — L'eau peu profonde vient d'abord, puis les jonctions dans l'ordre des sols (`seams_are_drawn_in_terrain_order`).
+- **C22** — De part et d'autre d'un bord, le mélange est le même, aussi près d'un sommet à trois terrains (`blend_is_continuous_across_edges`).
+- **C23** — Sols et fondus d'abord, puis l'eau peu profonde, puis les rives (`shores_are_drawn_over_the_blended_grounds`).
 - **C24** — Les jonctions sont les mêmes, animations permises ou non (`seams_stay_without_animations`).
 
 ### Animations coupées, images
@@ -180,7 +179,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 | Test | Pourquoi |
 |---|---|
-| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 84 jonctions |
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 48 rives |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
@@ -198,7 +197,7 @@ monastère incendié (C5) changent d'image.
   à l'œil).
 - **L6** — La nuit, les pièces prennent la teinte du voile comme le reste du plateau (vérification à l'œil).
 - **L7** — Explorer une tuile fait apparaître les jonctions avec ses voisines en même temps qu'elle (`exploring_adds_seams_with_neighbours`).
-- **L8** — Une image de jonction absente ou pas encore chargée : le bord droit d'aujourd'hui (vérification à l'œil).
+- **L8** — Une image de rive absente ou pas encore chargée : le bord droit d'aujourd'hui (vérification à l'œil).
 - **L9** — Zoom trop petit pour les éléments debout (`OVERLAY_MIN_ZOOM`) : pas de jonctions non plus (`no_seam_when_zoomed_out`).
 
 ## Interactions avec l'existant
@@ -251,7 +250,7 @@ Deux fils d'implémentation (`docs/methode.md`) :
 
 ## Questions ouvertes
 
-- **Q1** — Les traits entre les cases recoupent les lisières. Trois choix sur la maquette : trait léger (proposé, décrit plus haut), trait
+- **Q1** — Les traits entre les cases recoupent les jonctions. Trois choix sur la maquette : trait léger (proposé, décrit plus haut), trait
   d'aujourd'hui, ou aucun trait.
 
 ## Décisions
@@ -265,7 +264,9 @@ Deux fils d'implémentation (`docs/methode.md`) :
 - **D6** (Mathieu, 2027-01-01) — Village redessiné autour d'une place, le puits au centre ; dessin propre au monastère incendié. Cas C5.
 - **D7** (Mathieu, 2027-01-01) — Ruines : le temple effondré (`temple` dans la maquette), plutôt que la tête de colosse ; les
   premières ruines refaites juraient avec les autres bâtiments.
-- **D8** (Mathieu, 2027-01-01) — Jonctions entre terrains en lisière plutôt qu'en fondu, peu sinueuses et en pente douce au bord du lac,
+- **D8** (Mathieu, 2027-01-01) — Jonctions entre terrains plutôt qu'une rupture nette, peu sinueuses et en pente douce au bord du lac,
   étendues aux huit terrains. Elles ne dépendent que de leurs deux terrains, pour éviter la combinatoire. Cas C19 à C24.
 - **D9** (Mathieu, 2027-01-02) — Entre deux sols, une transition à sens unique : quand chacun débordait sur l'autre, on voyait dans l'ordre le
   terrain de droite, celui de gauche, puis de nouveau celui de droite. Pas de roseaux entre le marais et le lac. Cas C19.
+- **D10** (Mathieu, 2027-01-02) — Le fondu est centré sur le bord et plus large : un sol qui déborde seul semblait empiéter sur la case
+  voisine. Cas C19, C22.
