@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : à valider (décisions D1 à D10 prises ; reste Q1)
+- Statut : à valider (décisions D1 à D10 prises ; restent D11, à confirmer sur la maquette, et Q1)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -74,7 +74,7 @@ tous les ennemis d'une même pile, teinté comme aujourd'hui (spec 075, C18).
 
 ### Dessins refaits
 
-Plaine, désert, marais, terres désolées, lac, collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (un
+Plaine, désert, marais, terres désolées, lac, mer (les vagues du lac, en eaux profondes), collines (sol et buttes), tour de mage (socle rond), portail (gemme sertie), ruines (un
 temple effondré, deux colonnes sous un reste de fronton, le mur du fond percé d'une porte : D7), village (cinq maisons autour d'une place
 pavée, le puits au centre : D6), monastère (clocher, rosace, contreforts, cour ; sans croix, deux vitraux à droite, deux potées de
 fleurs : D4) et Sombre Terrier (un arbre mort, des galeries entre ses racines : D5). Un dessin nouveau : le monastère incendié (toit
@@ -86,13 +86,17 @@ Entre deux cases voisines de terrains différents, la limite droite disparaît (
 
 - **Deux sols** : un fondu à cheval sur le bord (D10). Les deux couleurs se mélangent moitié-moitié sur le bord, et chacune reste seule à
   26 unités environ de part et d'autre (une case en fait 173 de large). Le milieu du fondu ondule d'au plus 8 unités autour du bord.
-- **Un sol et le lac** : une rive en pente douce, à peine sinueuse, toujours du côté du lac. L'eau s'éclaircit vers le bord, avec un filet
-  d'écume ; des pierres, des touffes ou des roseaux selon le sol (pas de roseaux pour le marais, qui en a déjà : D9).
+- **Un sol et de l'eau** (lac ou mer) : une rive en pente douce, à peine sinueuse, toujours du côté de l'eau. L'eau s'éclaircit vers le
+  bord, avec un filet d'écume ; des pierres, des touffes ou des roseaux selon le sol. Pas de roseaux pour le marais, qui en a déjà (D9), ni
+  au bord de la mer.
+- **Le lac et la mer** : le même fondu qu'entre deux sols.
+- **La mer interdite** par la forme du plateau compte comme de la mer, rivage compris. Elle reste plus sombre, et se fond dans la mer des
+  tuiles. Le sol qui la touche a une rive au lieu de sa tranche.
 - **Deux cases du même terrain** : rien.
 - **Aucune combinaison** : le fondu se calcule. En chaque point, la part d'un sol ne dépend que de la distance aux cases de ce sol ; deux ou
   trois terrains se mélangent donc par la même formule. Une rive ne dépend que de son sol et de son côté (six), et recule toujours de
   8 unités aux sommets, pour se raccorder à la suivante.
-- **Seulement entre cases visibles** : rien vers la mer, ni vers une tuile pas encore révélée.
+- **Rien vers le vide** : ni vers un emplacement où une tuile peut encore venir, ni au bord de l'écran ; la tranche du plateau y reste.
 
 Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les jonctions (Q1) : noir à 7 % au lieu de 27 % autour d'une
 case, opacité de 35 % au lieu de 100 % autour d'une tuile. L'épaisseur ne change pas.
@@ -114,8 +118,9 @@ Données nouvelles, toutes dans arcanum-ui :
   Le monastère incendié est une image de site de plus, `site/monastery_burned.svg`.
   Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
 - **Jonctions** : le fondu n'a pas d'image. Chaque case reçoit par-dessus son sol un maillage aux couleurs de ses voisins, plus ou moins
-  opaque (`fondu` de la maquette) ; il se calcule une fois par carte, dans le repère du plateau. Les rives ont 48 images,
-  `shore/<terrain>/…` : six par sol, et l'eau peu profonde du lac de chaque côté, composées par un script.
+  opaque (`fondu` de la maquette) ; il se calcule une fois par carte, dans le repère du plateau. Les rives ont 66 images,
+  `shore/<terrain>/…` : six par sol, six de plus sans roseaux pour la plaine et la forêt au bord de la mer, et l'eau peu profonde du lac et
+  de la mer de chaque côté, composées par un script.
 - **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
   sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
   déforme.
@@ -160,12 +165,15 @@ Données nouvelles, toutes dans arcanum-ui :
 
 - **C19** — Entre deux sols, chacun compte pour moitié le long du bord, à l'ondulation près, et la part de l'un baisse sans remonter quand on
   va vers l'autre (`two_grounds_blend_evenly_across_their_edge`).
-- **C20** — Un sol et un lac voisins : l'eau peu profonde du lac et la rive du sol, pas de fondu (`lake_gets_a_shore`).
-- **C21** — Aucune jonction entre deux cases du même terrain, vers la mer, ni vers un emplacement sans tuile
+- **C20** — Un sol et un lac ou une mer voisins : l'eau peu profonde et la rive du sol, pas de fondu (`water_gets_a_shore`) ; pas de roseaux
+  au bord de la mer (`no_reeds_by_the_sea`).
+- **C21** — Aucune jonction entre deux cases du même terrain, ni vers un emplacement où une tuile peut encore venir
   (`no_seam_without_a_different_revealed_neighbour`).
 - **C22** — De part et d'autre d'un bord, le mélange est le même, aussi près d'un sommet à trois terrains (`blend_is_continuous_across_edges`).
 - **C23** — Sols et fondus d'abord, puis l'eau peu profonde, puis les rives (`shores_are_drawn_over_the_blended_grounds`).
 - **C24** — Les jonctions sont les mêmes, animations permises ou non (`seams_stay_without_animations`).
+- **C25** — Un sol au bord de la mer interdite : une rive, pas de tranche ; au bord du vide : la tranche, pas de rive
+  (`shore_replaces_the_slab_by_the_forbidden_sea`).
 
 ### Animations coupées, images
 
@@ -179,7 +187,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 | Test | Pourquoi |
 |---|---|
-| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 48 rives |
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 66 images de rives |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
@@ -222,7 +230,7 @@ Non concernés : nombre de joueurs, ordinateur, retour en arrière, sauvegarde, 
 
 - **Scènes des sites** (C1 à C8 ; carte et Boucliers de `PlayerView`), **créatures** (C9 à C13 ; carte, figurines et jetons de
   `PlayerView`), **brouillard** (C14, C15 ; `BoardInput::face_down_defenders`).
-- **Jonctions** (C19 à C24 ; carte de `PlayerView`) : peintes avec le sol, sous le voile de nuit et sous les éléments debout.
+- **Jonctions** (C19 à C25 ; carte de `PlayerView`) : peintes avec le sol, sous le voile de nuit et sous les éléments debout.
 - **Dessins refaits et jonctions** : vérification à l'œil, d'après la maquette, aux zooms 22, 40, 60 et 90.
 
 **Ergonomie** (`docs/ergonomie.md`) : G8 (le brouillard ne trahit rien), G9 (les animations se coupent et n'empêchent rien), M2 (rien n'est
@@ -238,13 +246,13 @@ incendie), `donjon`,
 
 Deux fils d'implémentation (`docs/methode.md`) :
 
-1. Les dessins refaits, les jonctions (C19 à C24, L7 à L9, A2), et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
+1. Les dessins refaits, les jonctions (C19 à C25, L7 à L9, A2), et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
    des dossiers d'images à jour.
 2. Les scènes, les créatures et le brouillard.
 
 ## Hors périmètre
 
-- La mer : elle borde tout le plateau, et la faire bouger attirerait l'œil hors du jeu. Elle garde aussi son bord droit.
+- La mer : elle borde tout le plateau, et la faire bouger attirerait l'œil hors du jeu. Seuls son dessin et son rivage changent.
 - Les monstres (issue #4), l'écran de combat, la page web.
 - Le son.
 
@@ -270,3 +278,4 @@ Deux fils d'implémentation (`docs/methode.md`) :
   terrain de droite, celui de gauche, puis de nouveau celui de droite. Pas de roseaux entre le marais et le lac. Cas C19.
 - **D10** (Mathieu, 2027-01-02) — Le fondu est centré sur le bord et plus large : un sol qui déborde seul semblait empiéter sur la case
   voisine. Cas C19, C22.
+- **D11** (Mathieu, 2027-01-02) — Un rivage aussi au bord de la mer. Cas C20, C25.
