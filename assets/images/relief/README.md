@@ -2,7 +2,8 @@
 
 Ce qui se dresse sur une case de forêt, de collines ou de montagne : arbres, buttes, pics. Le sol de ces cases est un sol
 nu (`terrain/<terrain>.svg`), écrasé comme les autres ; le décor est **un élément debout** posé par-dessus, sans
-écrasement. Écrits par le code : `scripts/figurines/relief.py` les régénère, sols nus compris.
+écrasement. Écrits par le code : `scripts/figurines/relief.py` régénère la forêt et la montagne, sols nus compris ;
+`scripts/figurines/sols.js`, les collines et tous les autres sols (`../terrain/`), la mer étant le lac en eaux profondes (spec #531).
 
 ## Fichiers
 
@@ -38,5 +39,6 @@ dégradé radial à chaque pied. Sols nus : aplats sans contour, comme les autre
 
 ```sh
 python3 scripts/figurines/relief.py
+node scripts/figurines/sols.js
 node scripts/figurines/planche-plateau.js sortie.png
 ```

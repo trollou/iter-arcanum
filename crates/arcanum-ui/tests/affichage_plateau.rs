@@ -11,10 +11,11 @@ use arcanum_core::{
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
     ARROW_SCROLL_SPEED, BOARD_ACTION_KINDS, BOARD_BACKGROUND, BoardCamera, BoardFraming,
-    BoardInput, BoardScreen, DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM, OverlayKind,
-    ZOOM_STEP, board_action_image, board_images, board_screen, feature_image, figure_image,
-    hero_figure_image, hero_piece_images, hex_center, hex_corners, point_to_hex, relief_image,
-    repository_assets_dir, svg_size, terrain_color, terrain_image,
+    BoardInput, BoardScreen, DEFAULT_ZOOM, FOG_IMAGE, ImageId, MAX_ZOOM, MIN_ZOOM,
+    MONASTERY_BURNED_IMAGE, OverlayKind, ZOOM_STEP, board_action_image, board_images, board_screen,
+    feature_image, figure_image, hero_figure_image, hero_piece_images, hex_center, hex_corners,
+    point_to_hex, relief_image, repository_assets_dir, shore_images, svg_size, terrain_color,
+    terrain_image,
 };
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
@@ -504,8 +505,15 @@ fn every_board_image_exists() {
     // 19 sites, 4 portraits, 4 drapeaux, 4 figurines de héros, 29 d'ennemis, le brouillard et
     // 6 décors de relief, sans les jetons ronds ; puis 82 : 6 icônes des boutons d'action du
     // plateau (fil C) ; spec #502 : 90, les huit moitiés de Mégapole ; spec #523 (C12) : 147, les
-    // 57 pièces des figurines des héros ; spec #439 (C34) : 148, le portail fermé.
-    assert_eq!(images.len(), 148);
+    // 57 pièces des figurines des héros ; spec #439 (C34) : 148, le portail fermé ; spec #531 (C5) :
+    // 149, le monastère incendié, puis 215 : les 66 images de rives ; puis 294 : 26 fonds et devants de
+    // sites, 53 pièces.
+    assert_eq!(images.len(), 294);
+    assert_eq!(shore_images().len(), 66);
+    for image in shore_images() {
+        assert!(images.contains(&image), "{image:?}");
+    }
+    assert!(images.contains(&MONASTERY_BURNED_IMAGE));
     for image in Hero::ALL.into_iter().flat_map(hero_piece_images) {
         assert!(images.contains(&image), "{image:?}");
     }

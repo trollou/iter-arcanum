@@ -1,21 +1,25 @@
 //! Les éléments debout du plateau : décor, sites, jetons, drapeaux et figurines (spec 075).
 
-use arcanum_core::{CityState, EnemyColor, Feature, Hero, Hex};
+use arcanum_core::{CityState, EnemyColor, Feature, Hero, Hex, Site};
 use eframe::egui::{Color32, Pos2, Rect, Vec2, pos2, vec2};
 
 use super::animation::{breathing, departing, hero_motion, walking_point, walking_point_of};
+use super::critters::{critter_scene, critters_out};
+use super::fog::fog_scene;
 use super::geometry::hex_center;
 use super::hero_pose::HeroMotion;
 use super::images::{
-    FOG_IMAGE, ImageId, MegapolisSide, PORTAL_CLOSED_IMAGE, enemy_color, feature_color,
-    feature_image, figure_image, flag_image, hero_color, hero_figure_image, megapolis_image,
-    relief_image, terrain_color,
+    FOG_IMAGE, ImageId, MONASTERY_BURNED_IMAGE, MegapolisSide, PORTAL_CLOSED_IMAGE, enemy_color,
+    feature_color, feature_image, figure_image, flag_image, hero_color, hero_figure_image,
+    megapolis_image, relief_image, terrain_color,
 };
+use super::scene::HexScene;
 use super::screen::{
     BoardInput, HexDrawing, adventure_site, adventure_tokens, city_at, first_token,
     holds_site_tokens, is_fortified_site, is_ruins, megapolis_half, owner_hero,
     printed_feature_shown,
 };
+use super::site_scenes::{SiteLook, hero_flag_scene, site_ground, site_scene};
 
 /// Éléments debout (spec 075) : pied, en unités du plateau depuis le centre de la case, et taille,
 /// en rayons de case. Les pieds sont rangés pour que le tri par profondeur donne, sur une case :
@@ -79,6 +83,8 @@ pub enum OverlayKind {
     SiteEnemy,
     /// Ennemi vaincu qui s'efface au retour sur le plateau (spec #5).
     Departing,
+    /// Petite créature d'une case vide (spec #531) : ni survol, ni clic.
+    Critter,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +108,8 @@ pub struct Overlay {
     pub sink: f32,
     /// Spec #523 : ce que fait la figurine articulée d'un héros ; `None`, l'image entière.
     pub motion: Option<(Hero, HeroMotion)>,
+    /// Spec #531 : ce qui bouge à sa place ; `None`, l'image entière.
+    pub scene: Option<HexScene>,
 }
 
 impl Overlay {
@@ -124,6 +132,7 @@ impl Overlay {
             base: None,
             sink: 1.0,
             motion: None,
+            scene: None,
         }
     }
 
@@ -148,13 +157,11 @@ pub(super) fn standing_elements(input: &BoardInput<'_>, hexes: &[HexDrawing]) ->
     for drawing in hexes {
         let hex = drawing.hex;
         let first_on_hex = overlays.len();
-        push_site(input, hex, &mut overlays);
-        push_defenders(input, hex, &mut overlays);
-        push_flag(input, hex, &mut overlays);
-        push_figures(input, hex, &mut overlays);
+        push_occupants(input, hex, &mut overlays);
         let occupied = overlays.len() > first_on_hex || input.ruins.contains_key(&hex);
         push_relief(input, hex, occupied, &mut overlays);
     }
+    push_critters(input, hexes, &mut overlays);
     push_departing(input, hexes, &mut overlays);
     // De l'arrière vers l'avant (spec 075, C13) : par le pied, du haut de l'écran vers le bas,
     // puis de gauche à droite. Tri stable : sur une même case, l'ordre d'ajout reste.
@@ -163,6 +170,43 @@ pub(super) fn standing_elements(input: &BoardInput<'_>, hexes: &[HexDrawing]) ->
         a.y.total_cmp(&b.y).then(a.x.total_cmp(&b.x))
     });
     overlays
+}
+
+/// Ce qui se tient sur la case, décor de relief à part.
+fn push_occupants(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
+    push_site(input, hex, overlays);
+    push_defenders(input, hex, overlays);
+    push_flag(input, hex, overlays);
+    push_figures(input, hex, overlays);
+}
+
+/// Spec #531 : les créatures des cases vides, posées comme le décor de relief, dont elles suivent le
+/// cadre, et peintes après lui.
+fn push_critters(input: &BoardInput<'_>, hexes: &[HexDrawing], overlays: &mut Vec<Overlay>) {
+    if !input.animations {
+        return;
+    }
+    let is_empty = |hex: Hex| {
+        let mut occupants = vec![];
+        push_occupants(input, hex, &mut occupants);
+        occupants.is_empty() && !input.ruins.contains_key(&hex)
+    };
+    for (hex, outing, seconds) in critters_out(input.map, input.time, is_empty) {
+        if !hexes.iter().any(|drawing| drawing.hex == hex) {
+            continue;
+        }
+        if let Some(space) = input.map.space(hex)
+            && let Some(scene) = critter_scene(space.terrain, hex, outing, seconds)
+            && let Some(image) = scene.parts.first().map(|part| part.sprite.image)
+        {
+            let (rect, foot) = relief_place(input, hex);
+            overlays.push(Overlay {
+                foot,
+                scene: Some(scene),
+                ..Overlay::standing(hex, OverlayKind::Critter, rect, image, Color32::TRANSPARENT)
+            });
+        }
+    }
 }
 
 /// Spec 075 : chaque élément est debout, son pied posé sur la case (en unités du plateau, depuis le
@@ -219,26 +263,53 @@ fn push_site(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
             Feature::Site(_) => (OverlayKind::Site, SITE_SIZE),
             Feature::Rampaging(_) => (OverlayKind::Rampaging, ENEMY_SIZE),
         };
+        let mut look = match feature {
+            Feature::Site(site) => Some(SiteLook::Printed(site)),
+            Feature::Rampaging(_) => None,
+        };
         let (dx, image) = match half {
-            Some((MegapolisSide::Left, color)) => {
-                (MEGAPOLIS_DX, megapolis_image(MegapolisSide::Left, color))
-            }
-            Some((MegapolisSide::Right, color)) => {
-                (-MEGAPOLIS_DX, megapolis_image(MegapolisSide::Right, color))
+            Some((side, color)) => {
+                look = Some(SiteLook::Megapolis(side, color));
+                let dx = match side {
+                    MegapolisSide::Left => MEGAPOLIS_DX,
+                    MegapolisSide::Right => -MEGAPOLIS_DX,
+                };
+                (dx, megapolis_image(side, color))
             }
             // Spec #439 (C34) : le portail fermé, éteint.
-            None if input.portal_closed && feature == Feature::Site(arcanum_core::Site::Portal) => {
+            None if input.portal_closed && feature == Feature::Site(Site::Portal) => {
+                look = None;
                 (0.0, PORTAL_CLOSED_IMAGE)
+            }
+            // Spec #531 (C5) : un Bouclier sur un monastère dit qu'il est incendié (spec 041).
+            None if input.shields.contains_key(&hex)
+                && feature == Feature::Site(Site::Monastery) =>
+            {
+                look = Some(SiteLook::BurnedMonastery);
+                (0.0, MONASTERY_BURNED_IMAGE)
+            }
+            // Spec #531 (C4) : on n'entre plus dans un antre ou un Sombre Terrier conquis ; plus d'yeux.
+            None if input.shields.contains_key(&hex)
+                && let Some(den @ SiteLook::Printed(Site::MonsterDen | Site::SpawningGrounds)) =
+                    look =>
+            {
+                look = None;
+                (0.0, site_ground(den))
             }
             None => (0.0, feature_image(feature)),
         };
-        overlays.push(Overlay::standing(
-            hex,
-            kind,
-            stand(input, hex, (SITE_FOOT + vec2(dx, 0.0), size)),
-            image,
-            feature_color(feature),
-        ));
+        overlays.push(Overlay {
+            scene: look
+                .filter(|_| input.animations)
+                .map(|look| site_scene(look, hex, input.time)),
+            ..Overlay::standing(
+                hex,
+                kind,
+                stand(input, hex, (SITE_FOOT + vec2(dx, 0.0), size)),
+                image,
+                feature_color(feature),
+            )
+        });
     }
 }
 
@@ -253,6 +324,8 @@ fn push_defenders(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>)
     for (place, (image, color, tint)) in defenders.into_iter().enumerate() {
         overlays.push(Overlay {
             tint,
+            scene: (input.animations && image == FOG_IMAGE)
+                .then(|| fog_scene(hex, place, input.time)),
             ..Overlay::enemy(
                 hex,
                 OverlayKind::Defender,
@@ -279,13 +352,18 @@ fn push_flag(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
         || city_at(input, hex).is_some_and(CityState::is_conquered))
         && let Some(hero) = owner_hero(input, owner)
     {
-        overlays.push(Overlay::standing(
-            hex,
-            OverlayKind::Flag,
-            stand(input, hex, FLAG),
-            flag_image(hero),
-            hero_color(hero),
-        ));
+        overlays.push(Overlay {
+            scene: input
+                .animations
+                .then(|| hero_flag_scene(hero, hex, input.time)),
+            ..Overlay::standing(
+                hex,
+                OverlayKind::Flag,
+                stand(input, hex, FLAG),
+                flag_image(hero),
+                hero_color(hero),
+            )
+        });
     }
 }
 
@@ -362,28 +440,26 @@ fn push_figures(input: &BoardInput<'_>, hex: Hex, overlays: &mut Vec<Overlay>) {
 
 /// Le décor de relief du terrain.
 fn push_relief(input: &BoardInput<'_>, hex: Hex, occupied: bool, overlays: &mut Vec<Overlay>) {
-    let BoardInput {
-        map, camera, area, ..
-    } = *input;
+    let map = input.map;
     // Spec 075, C12 : le décor de relief, dégagé si la case porte autre chose.
     if let Some(content) = map.space(hex)
         && let Some(image) = relief_image(content.terrain, occupied)
     {
-        let foot = camera.to_screen(area, hex_center(hex));
-        let size = RELIEF_SIZE * camera.zoom;
+        let (rect, foot) = relief_place(input, hex);
+        let fallback = terrain_color(content.terrain);
         overlays.push(Overlay {
-            hex,
-            kind: OverlayKind::Relief,
-            rect: Rect::from_min_size(foot - size * RELIEF_FOOT, size),
             foot,
-            image,
-            fallback: terrain_color(content.terrain),
-            tint: Color32::WHITE,
-            base: None,
-            sink: 1.0,
-            motion: None,
+            ..Overlay::standing(hex, OverlayKind::Relief, rect, image, fallback)
         });
     }
+}
+
+/// Le cadre du décor de relief d'une case, et son pied : le centre de la case.
+fn relief_place(input: &BoardInput<'_>, hex: Hex) -> (Rect, Pos2) {
+    let BoardInput { camera, area, .. } = *input;
+    let foot = camera.to_screen(area, hex_center(hex));
+    let size = RELIEF_SIZE * camera.zoom;
+    (Rect::from_min_size(foot - size * RELIEF_FOOT, size), foot)
 }
 
 /// Les ennemis vaincus qui s'effacent.

@@ -78,10 +78,10 @@ const corner = [
   { q: 2, r: 1, terrain: 'desert', site: 'mage_tower' },
 ];
 
-// Les 19 sites, chacun sur une plaine, en rangées.
+// Les sites, moitiés de Mégapole à part (autre cadre), chacun sur une plaine, en rangées.
 const sites = fs
   .readdirSync(path.join(images, 'site'))
-  .filter((f) => f.endsWith('.svg'))
+  .filter((f) => f.endsWith('.svg') && !f.startsWith('megapolis'))
   .map((f) => path.basename(f, '.svg'));
 const siteRows = (zoom, night) => {
   const perRow = zoom > 50 ? 7 : 10;
@@ -119,7 +119,7 @@ h2{font-size:18px;font-weight:normal;margin:24px 0 8px}
 </style>
 <h2>Coin de campagne, zoom 90, de jour</h2>${board(corner, 90, false)}
 <h2>Zooms 60 et 40, de nuit ; dézoom maximal (22)</h2><div class="ligne">${board(corner, 60, true)}${board(corner, 40, false)}${board(corner, 22, false)}</div>
-<h2>Les 19 sites, zoom 60</h2>${siteRows(60, false)}
+<h2>Les sites, zoom 60</h2>${siteRows(60, false)}
 <h2>Zoom 40, de nuit</h2>${siteRows(40, true)}
 <h2>Boutons d'action (36 points, puis 72 pour le détail)</h2><div class="ligne">${buttons(36)}${buttons(72)}</div>
 </body></html>`;

@@ -8,7 +8,7 @@ use arcanum_core::{
 use arcanum_ui::{
     BoardCamera, BoardDeparture, BoardInput, BoardScreen, Command, DEPARTURE_SECONDS,
     DepartingEnemy, GameSession, HeroWalk, Overlay, OverlayKind, animation_repaint,
-    animation_scale, animation_time, board_animated, board_screen, hex_center,
+    animation_scale, animation_time, board_animated, board_screen, hex_center, scenes_animated,
 };
 use eframe::egui::{Rect, pos2, vec2};
 
@@ -471,6 +471,14 @@ fn no_board_animation_when_disabled() {
         // Spec #523, C11 : ni marche ni séquence, l'image entière.
         assert_eq!(hero(&screen).motion, None, "à {time}");
         assert!(of_kind(&screen, OverlayKind::Departing).is_empty());
+        // Spec #531, C16 : ni scène, ni créature.
+        assert!(
+            screen
+                .overlays
+                .iter()
+                .all(|overlay| overlay.scene.is_none())
+        );
+        assert!(of_kind(&screen, OverlayKind::Critter).is_empty());
         let input = BoardInput {
             time,
             departure: Some(BoardDeparture {
@@ -482,7 +490,15 @@ fn no_board_animation_when_disabled() {
             ..board_input(&view, &[], camera(), area(), None)
         };
         assert!(!board_animated(&input));
+        assert!(!scenes_animated(&input));
     }
+    let lively = board(STARTED, true);
+    assert!(
+        lively
+            .overlays
+            .iter()
+            .any(|overlay| overlay.scene.is_some())
+    );
     // Avec les animations, la même figurine bouge.
     let moving = hero(&board(STARTED + 0.05, true));
     assert_ne!(moving.rect, resting.rect);

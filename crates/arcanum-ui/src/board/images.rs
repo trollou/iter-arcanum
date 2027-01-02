@@ -4,6 +4,8 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use super::hero_pose::hero_piece_images;
+use super::scene::scene_images;
+use super::seams::shore_images;
 use crate::BoardActionKind;
 use arcanum_core::{
     BasicColor, Enemy, EnemyColor, Feature, Hero, Rampaging, Site, Terrain, TimeOfDay,
@@ -17,7 +19,8 @@ pub const BOARD_BACKGROUND: Color32 = Color32::from_rgb(0x20, 0x21, 0x24);
 pub const FORBIDDEN_IMAGE: ImageId = ImageId::new("terrain", "sea");
 pub const FORBIDDEN_COLOR: Color32 = Color32::from_rgb(0x16, 0x38, 0x66);
 
-/// Une image du dossier `assets/images` : son sous-dossier et son nom sans extension.
+/// Une image du dossier `assets/images` : son sous-dossier (`shore/plains` : dossier et sous-dossier) et
+/// son nom sans extension.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct ImageId {
     dir: &'static str,
@@ -31,7 +34,8 @@ impl ImageId {
 
     /// Chemin du fichier, construit composant par composant (ADR 0004).
     pub fn path(&self, images_dir: &Path) -> PathBuf {
-        images_dir.join(self.dir).join(format!("{}.svg", self.stem))
+        let dir: PathBuf = self.dir.split('/').collect();
+        images_dir.join(dir).join(format!("{}.svg", self.stem))
     }
 }
 
@@ -80,6 +84,9 @@ pub fn feature_image(feature: Feature) -> ImageId {
 
 /// Spec #439 (C34) : le portail fermé, éteint.
 pub const PORTAL_CLOSED_IMAGE: ImageId = ImageId::new("site", "portal_closed");
+
+/// Spec #531 (C5) : le monastère incendié, en ruine.
+pub const MONASTERY_BURNED_IMAGE: ImageId = ImageId::new("site", "monastery_burned");
 
 /// Spec #502 : la moitié d'une Mégapole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -203,7 +210,8 @@ pub fn night_veil(time: TimeOfDay) -> Option<Color32> {
     }
 }
 
-/// Toutes les images du plateau de jeu (148), sans doublon : terrains, sites, moitiés de Mégapole, portraits
+/// Toutes les images du plateau de jeu (294), sans doublon : terrains, rives, sites et leurs
+/// scènes (spec #531), moitiés de Mégapole, portraits
 /// et drapeaux des héros, figurines (héros, ennemis, brouillard) et décors de relief (spec 075, C20).
 pub fn board_images() -> Vec<ImageId> {
     let sites = [
@@ -230,6 +238,8 @@ pub fn board_images() -> Vec<ImageId> {
     let images: BTreeSet<ImageId> = TERRAINS
         .map(terrain_image)
         .into_iter()
+        .chain(shore_images())
+        .chain(scene_images())
         .chain(sites.map(feature_image))
         .chain(
             [MegapolisSide::Left, MegapolisSide::Right]
@@ -241,7 +251,7 @@ pub fn board_images() -> Vec<ImageId> {
         .chain(Hero::ALL.map(hero_figure_image))
         .chain(Hero::ALL.into_iter().flat_map(hero_piece_images))
         .chain(Enemy::ALL.map(figure_image))
-        .chain([FOG_IMAGE, PORTAL_CLOSED_IMAGE])
+        .chain([FOG_IMAGE, PORTAL_CLOSED_IMAGE, MONASTERY_BURNED_IMAGE])
         .chain(reliefs)
         .chain(BOARD_ACTION_KINDS.map(board_action_image))
         .collect();
@@ -312,7 +322,7 @@ pub fn terrain_color(terrain: Terrain) -> Color32 {
     match terrain {
         Terrain::Plains => Color32::from_rgb(0xA5, 0xD3, 0x6A),
         Terrain::Hills => Color32::from_rgb(0xC9, 0xA1, 0x5E),
-        Terrain::Forest => Color32::from_rgb(0x2F, 0x7A, 0x36),
+        Terrain::Forest => Color32::from_rgb(0x2F, 0x6A, 0x30),
         Terrain::Wasteland => Color32::from_rgb(0x9A, 0x95, 0x80),
         Terrain::Desert => Color32::from_rgb(0xEA, 0xD5, 0x8A),
         Terrain::Swamp => Color32::from_rgb(0x5E, 0x7D, 0x6B),

@@ -20,7 +20,7 @@
   </g>
   <g id="arche" stroke="#17120c" stroke-width="2.2" stroke-linejoin="round">
     <path d="M44,164 V96 C44,30 156,30 156,96 V164 L138,164 V100 C138,52 62,52 62,100 V164 Z" fill="url(#st)"/>
-    <path d="M92,34 L100,22 L108,34 Z" fill="#5b5668"/>
+    <path d="M91,47 L100,34 L109,47 L100,59 Z" fill="#5b5668"/>
     <path d="M48,120 h10 M48,140 h10 M142,120 h10 M142,140 h10 M52,76 l8,4 M148,76 l-8,4" stroke="#5b5668" stroke-width="2.6" fill="none"/>
     <path d="M120,48 l-5,9 l7,5 l-4,9" stroke-width="1.8" fill="none"/>
   </g>

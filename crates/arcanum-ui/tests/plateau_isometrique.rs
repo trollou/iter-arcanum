@@ -341,19 +341,26 @@ fn free_positions_stay_dark() {
     }
 }
 
-// Spec 075, C11.
+// Spec 075, C11 ; spec #531, C25 : une rive, et pas de tranche, au bord de la mer interdite.
 #[test]
 fn slab_sides_on_open_edges() {
-    let view = sandbox_view();
-    let screen = sandbox_screen(&view);
+    // Une campagne posée au nord du départ : son sud-est donne sur un emplacement libre.
+    let mut map = Map::new();
+    map.place(TileId::StartingA, TilePosition::ORIGIN)
+        .expect("plateau vide");
+    map.place(TileId::Countryside(2), TilePosition::from_lattice(0, 1))
+        .expect("emplacement libre");
+    let screen = board_screen(&map_input(&map, wide_camera(), area(), None), &french());
     let sides: BTreeSet<(Hex, Direction)> = screen
         .slabs
         .iter()
         .map(|slab| (slab.hex, slab.side))
         .collect();
+    let sea: BTreeSet<Hex> = screen.forbidden.iter().map(|drawing| drawing.hex).collect();
     for drawing in &screen.hexes {
         for side in [Direction::SE, Direction::SW] {
-            let open = view.map.space(drawing.hex.neighbor(side)).is_none();
+            let neighbor = drawing.hex.neighbor(side);
+            let open = map.space(neighbor).is_none() && !sea.contains(&neighbor);
             assert_eq!(
                 sides.contains(&(drawing.hex, side)),
                 open,
@@ -364,14 +371,7 @@ fn slab_sides_on_open_edges() {
     }
     // Le portail (0, 0), entouré de tuiles : aucune tranche.
     assert!(!sides.iter().any(|(hex, _)| *hex == Hex::ORIGIN));
-    // Une case du bord bordée par la mer au-delà de la côte en porte une.
-    let sea: BTreeSet<Hex> = screen.forbidden.iter().map(|drawing| drawing.hex).collect();
-    assert!(
-        sides
-            .iter()
-            .any(|(hex, side)| sea.contains(&hex.neighbor(*side))),
-        "{sides:?}"
-    );
+    assert!(!sides.is_empty());
     // La tranche pend sous l'arête, sans écrasement.
     let camera = wide_camera();
     for slab in &screen.slabs {

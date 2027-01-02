@@ -53,14 +53,14 @@ impl HeroMotion {
 pub struct Affine([f32; 6]);
 
 impl Affine {
-    const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
+    pub(super) const IDENTITY: Affine = Affine([1.0, 0.0, 0.0, 1.0, 0.0, 0.0]);
 
-    fn shift(x: f32, y: f32) -> Affine {
+    pub(super) fn shift(x: f32, y: f32) -> Affine {
         Affine([1.0, 0.0, 0.0, 1.0, x, y])
     }
 
     /// Rotation en degrés et étirement, sans pivot.
-    fn turn(degrees: f32, sx: f32, sy: f32) -> Affine {
+    pub(super) fn turn(degrees: f32, sx: f32, sy: f32) -> Affine {
         let (sin, cos) = degrees.to_radians().sin_cos();
         Affine([cos * sx, sin * sx, -sin * sy, cos * sy, 0.0, 0.0])
     }
@@ -72,8 +72,13 @@ impl Affine {
             .then(Affine::shift(-from.0, -from.1))
     }
 
+    /// Inclinaison : chaque point glisse de `slope` fois sa hauteur `y`.
+    pub(super) fn shear(slope: f32) -> Affine {
+        Affine([1.0, 0.0, slope, 1.0, 0.0, 0.0])
+    }
+
     /// `self` appliquée après `inner`.
-    fn then(self, inner: Affine) -> Affine {
+    pub(super) fn then(self, inner: Affine) -> Affine {
         let (m, n) = (self.0, inner.0);
         Affine([
             m[0] * n[0] + m[2] * n[1],

@@ -544,12 +544,16 @@ fn hero_of(screen: &BoardScreen) -> Overlay {
         .expect("figurine du héros")
 }
 
+/// Les éléments debout sans la figurine, ni ce que la spec #531 anime : créatures et scènes.
 fn others(screen: &BoardScreen) -> Vec<Overlay> {
     screen
         .overlays
         .iter()
-        .filter(|overlay| overlay.kind != OverlayKind::Figure)
-        .cloned()
+        .filter(|overlay| !matches!(overlay.kind, OverlayKind::Figure | OverlayKind::Critter))
+        .map(|overlay| Overlay {
+            scene: None,
+            ..overlay.clone()
+        })
         .collect()
 }
 
@@ -573,7 +577,7 @@ fn hero_breathing_is_periodic_and_alone() {
     assert!((high.rect.bottom() - rest.rect.bottom()).abs() < 1e-3);
     let back = hero_of(&at(BREATHING_PERIOD));
     assert!((back.rect.height() - height).abs() < 1e-3);
-    // Les autres éléments debout ne bougent pas.
+    // Les autres éléments debout restent à leur place ; seules leurs scènes bougent (spec #531).
     assert_eq!(others(&at(quarter)), others(&at(0.0)));
 }
 

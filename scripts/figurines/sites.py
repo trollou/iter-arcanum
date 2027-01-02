@@ -1,7 +1,7 @@
-# Génère les sites debout (spec 075, D2). Cadre 200 x 200, sol y = 186, pied (100, 190).
+# Génère les sites debout (spec 075, D2), sauf ceux de batiments.js (spec #531). Cadre 200 x 200, sol y = 186, pied (100, 190).
 import os
 IMAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "images")
-import os, re, sys
+import math, os, re, sys
 OUT = os.path.join(IMAGES, "site", "")
 INK = "#17120c"
 SW = 'stroke="#17120c" stroke-width="2.2" stroke-linejoin="round"'
@@ -27,25 +27,6 @@ def g(id_, *items):
     return f'  <g id="{id_}" {SW}>\n' + "".join(f"    {i}\n" for i in items) + '  </g>\n'
 
 # ---------- briques ----------
-def house(x, y, w, h, dx, dy, wall, wall_side, roof, roof_side, door=True, win=True, timber=False):
-    """Maison en trois quarts : façade à pignon, flanc droit qui fuit vers l'arrière."""
-    rh = w * 0.95
-    it = []
-    it.append(f'<path d="M{x+w},{y} L{x+w+dx},{y-dy} L{x+w+dx},{y-dy-h} L{x+w},{y-h} Z" fill="{wall_side}"/>')
-    it.append(f'<path d="M{x-w},{y} L{x+w},{y} L{x+w},{y-h} L{x},{y-h-rh} L{x-w},{y-h} Z" fill="{wall}"/>')
-    # toit : pan droit qui part vers l'arrière, et bord du pignon
-    it.append(f'<path d="M{x-2},{y-h-rh-3} L{x+w+4},{y-h+2} L{x+w+4+dx},{y-h+2-dy} L{x-2+dx},{y-h-rh-3-dy} Z" fill="{roof_side}"/>')
-    it.append(f'<path d="M{x-w-4},{y-h+2} L{x-2},{y-h-rh-3} L{x+3},{y-h-rh-3} L{x-w+3},{y-h+3} Z" fill="{roof}"/>')
-    if timber:
-        it.append(f'<path d="M{x-w+1},{y-h} L{x+w-1},{y-h} M{x-w*0.5},{y-h} L{x-w*0.5},{y} M{x+w*0.5},{y-h} L{x+w*0.5},{y}" stroke-width="1.6" stroke-opacity=".7" fill="none"/>')
-    if door:
-        dw = w * 0.32
-        it.append(f'<path d="M{x-dw},{y} L{x-dw},{y-h*0.5} C{x-dw},{y-h*0.66} {x+dw},{y-h*0.66} {x+dw},{y-h*0.5} L{x+dw},{y} Z" fill="#553419"/>')
-    if win:
-        it.append(f'<rect x="{x+w+dx*0.3}" y="{y-h*0.72-dy*0.3}" width="{dx*0.4}" height="{h*0.32}" fill="#ffd94a"/>')
-        it.append(f'<rect x="{x-w*0.45-4}" y="{y-h-rh*0.55}" width="8" height="8" fill="#ffd94a" stroke-width="1.6"/>')
-    return it
-
 def tower_round(x, y, r, h, fill, roof, roof_h, cren=False, window=True):
     it = [f'<path d="M{x-r},{y} L{x-r},{y-h} L{x+r},{y-h} L{x+r},{y} C{x+r},{y+r*0.35} {x-r},{y+r*0.35} {x-r},{y} Z" fill="{fill}"/>']
     if roof:
@@ -87,45 +68,6 @@ STONE_SIDE = grad("sts", "#8c8476", "#5a534a", x2=1, y2=0)
 WOOD = grad("wd", "#8a5a34", "#553419")
 
 # ---------- sites ----------
-def village():
-    defs = [grad("wl", "#fbf1d8", "#d9c49a"), grad("wls", "#bfa77c", "#8f7650", x2=1, y2=0),
-            grad("rf", "#e07a45", "#a5442a"), grad("rfs", "#9a3c24", "#6a2414", x2=1, y2=0),
-            grad("th", "#e8c46a", "#b58a3a"), grad("ths", "#a77c32", "#6f5020", x2=1, y2=0), WOOD]
-    back = house(64, 150, 22, 26, 22, 14, "url(#wl)", "url(#wls)", "url(#th)", "url(#ths)", timber=True)
-    back2 = house(136, 154, 20, 24, 20, 12, "url(#wl)", "url(#wls)", "url(#rf)", "url(#rfs)")
-    front = house(100, 176, 28, 34, 22, 14, "url(#wl)", "url(#wls)", "url(#rf)", "url(#rfs)", timber=True)
-    # puits et clôture
-    well = [f'<path d="M34,182 L34,166 L52,166 L52,182 C52,186 34,186 34,182 Z" fill="url(#st)"/>',
-            '<ellipse cx="43" cy="166" rx="9" ry="3" fill="#2b1a0c"/>',
-            '<path d="M35,166 L35,148 M51,166 L51,148" stroke-width="2.6"/>',
-            '<path d="M31,150 L43,141 L55,150 Z" fill="url(#rf)"/>',
-            '<path d="M150,184 L150,170 M160,180 L160,166 M170,176 L170,162 M146,176 L174,166" stroke-width="2.6" stroke="#553419"/>']
-    # la cour : un sol de terre battue sur lequel tout repose
-    yard = ['<path d="M14,180 C14,150 52,138 100,138 C150,138 188,150 188,180 C188,194 14,194 14,180 Z" fill="url(#yd)"/>',
-            '<path d="M84,190 C90,184 104,184 112,190" stroke="#8a6a3a" stroke-width="5" stroke-linecap="round" fill="none" stroke-opacity=".6"/>',
-            '<path d="M30,160 l-3,-6 M30,160 l1,-7 M30,160 l4,-6 M172,162 l-3,-6 M172,162 l1,-7 M172,162 l4,-6" stroke="#5a7a2a" stroke-width="2" fill="none" stroke-linecap="round"/>']
-    smoke = ['<path d="M56,114 C50,106 62,102 56,94 C52,88 60,82 58,76" stroke="#fff" stroke-opacity=".55" stroke-width="3.2" fill="none" stroke-linecap="round"/>']
-    body = g("cour", *yard) + g("arriere", *back, *back2) + g("devant", *front) + g("abords", *well) + g("fumee", *smoke)
-    return svg(defs + [STONE, grad("yd", "#c8b078", "#a08850", "#7a6438")], body, rx=92)
-
-def monastery():
-    defs = [grad("wl", "#fbf6e6", "#ddd2b8"), grad("wls", "#c4b898", "#94876a", x2=1, y2=0),
-            grad("rf", "#e09a4a", "#a8602a"), grad("rfs", "#9a5524", "#663414", x2=1, y2=0),
-            grad("bell", "#f6dc8c", "#8a6524")]
-    nave = house(84, 180, 36, 40, 34, 20, "url(#wl)", "url(#wls)", "url(#rf)", "url(#rfs)", door=True, win=False)
-    rose = ['<circle cx="84" cy="122" r="7" fill="#7fb8e0" stroke-width="1.8"/>',
-            '<path d="M84,115 V129 M77,122 H91" stroke-width="1.2" fill="none"/>',
-            '<path d="M129,152 v-10 a4,4 0 0 1 8,0 v10 z M143,144 v-10 a4,4 0 0 1 8,0 v10 z" fill="#7fb8e0" stroke-width="1.6"/>']
-    # clocher carré à gauche
-    tower = block(40, 182, 14, 92, 10, 6, "url(#wl)", "url(#wls)", "#ddd2b8", cren=False)
-    tower += [f'<path d="M24,90 L44,48 L64,90 Z" fill="url(#rf)"/>',
-              f'<path d="M44,48 L64,90 L66,84 Z" fill="url(#rfs)"/>',
-              '<path d="M34,120 v-14 a6,6 0 0 1 12,0 v14 z" fill="#2b1a0c"/>',
-              '<path d="M35,118 C35,108 45,108 45,118 Z" fill="url(#bell)" stroke-width="1.6"/>',
-              '<path d="M44,48 L44,38" stroke-width="2.6"/>',
-              '<circle cx="44" cy="35" r="4.4" fill="url(#bell)" stroke-width="1.6"/>']
-    return svg(defs, g("eglise", *nave, *rose) + g("clocher", *tower), shadow=False)
-
 def keep():
     defs = [STONE, STONE_SIDE, grad("tp", "#e6e0d4", "#b9b1a3"), WOOD]
     walls = block(100, 184, 58, 40, 18, 12, "url(#st)", "url(#sts)", "url(#tp)")
@@ -143,18 +85,27 @@ def keep():
 def mage_tower():
     defs = [grad("tw", "#e4dcf2", "#a093bd", "#5e5180", y2=0), grad("rf", "#9b6be0", "#3d2370"),
             '<radialGradient id="orb"><stop offset="0" stop-color="#fff"/><stop offset=".35" stop-color="#ffe37a"/><stop offset="1" stop-color="#ffe37a" stop-opacity="0"/></radialGradient>',
-            STONE, STONE_SIDE]
-    base = block(100, 186, 34, 16, 12, 8, "url(#st)", "url(#sts)", "#cfc6b6", cren=False)
-    tower = [f'<path d="M80,174 L84,64 L116,64 L120,174 C120,182 80,182 80,174 Z" fill="url(#tw)"/>',
+            grad("rd", "#d8d2c6", "#a39a8c", "#6a6156", y2=0)]
+    def step(y, rx, ry, h):
+        """Une marche ronde du socle, joints de pierre compris (spec #531)."""
+        joints = " ".join(f"M{100+u*rx:.1f},{y+ry*math.sqrt(1-u*u):.1f} v{h}" for u in (-.8, -.5, -.18, .18, .5, .8))
+        return [f'<path d="M{100-rx},{y} V{y+h} A{rx},{ry} 0 0 0 {100+rx},{y+h} V{y}Z" fill="url(#rd)"/>',
+                f'<ellipse cx="100" cy="{y}" rx="{rx}" ry="{ry}" fill="#d8d0c0"/>',
+                f'<path d="{joints}" stroke-width="1.3" stroke-opacity=".6"/>']
+    base = step(181, 46, 9, 6) + step(173, 34, 7, 6)
+    tower = ['<path d="M75,173 C81,164 82,150 84,64 L116,64 C118,150 119,164 125,173 C125,181 75,181 75,173 Z" fill="url(#tw)"/>',
              '<path d="M78,66 L76,58 L124,58 L122,66 Z" fill="url(#tw)"/>',
              '<path d="M72,60 L100,4 L128,60 C128,68 72,68 72,60 Z" fill="url(#rf)"/>',
              '<path d="M100,4 L112,58" stroke-width="1.4" stroke-opacity=".5" fill="none"/>',
              '<path d="M94,104 v-12 a6,6 0 0 1 12,0 v12 z M94,146 v-12 a6,6 0 0 1 12,0 v12 z" fill="#ffd94a" stroke-width="1.8"/>',
              '<path d="M84,120 C95,116 105,116 116,120" stroke-width="1.4" stroke-opacity=".5" fill="none"/>',
-             '<path d="M92,174 V160 a8,8 0 0 1 16,0 V174 Z" fill="#2b1a0c"/>']
+             '<path d="M91,179 V161 a9,9 0 0 1 18,0 V179 Z" fill="#553419"/><path d="M97,178 V154 M103,178 V154" stroke-width="1.2"/>',
+             '<circle cx="105.5" cy="167" r="1.3" fill="#ffd94a" stroke="none"/>',
+             '<path d="M83,140 q6,2 11,2 M106,126 q6,0 10,-2 M84,88 q5,2 9,2 M106,78 q5,0 9,-1" stroke-width="1.3" stroke-opacity=".45" fill="none"/>']
+    porch = ['<path d="M88,186 L90,181 H110 L112,186Z" fill="#cfc6b6"/>', '<path d="M85,192 L88,186 H112 L115,192Z" fill="#e6e0d4"/>']
     orb = ['<circle cx="100" cy="6" r="16" fill="url(#orb)" stroke="none"/>',
            '<path d="M70,40 l3,-6 l3,6 l-3,6 z M128,30 l3,-6 l3,6 l-3,6 z" fill="#ffe37a" stroke-width="1.2"/>']
-    return svg(defs, g("socle", *base) + g("tour", *tower) + g("eclat", *orb), rx=60)
+    return svg(defs, g("socle", *base) + g("tour", *tower) + g("perron", *porch) + g("eclat", *orb), rx=60)
 
 CITY = {
     "blue": ("#6fa8f0", "#2f5fae", "#203f78"),
@@ -378,43 +329,6 @@ def monster_den():
              '<circle cx="153" cy="181" r="2.2" fill="#17120c" stroke="none"/><circle cx="161" cy="181" r="2.2" fill="#17120c" stroke="none"/>']
     return svg(defs, g("colline", *hill) + g("antre", *cave) + g("os", *bones), rx=90)
 
-def spawning_grounds():
-    defs = [grad("mud", "#7a5a34", "#4a3018", "#2b1a0c"), grad("egg", "#f4f0c8", "#a8b060", "#5a6a2a"),
-            grad("slm", "#c8e070", "#5a8a2a"),
-            '<radialGradient id="gl"><stop offset="0" stop-color="#c8e070" stop-opacity=".6"/><stop offset="1" stop-color="#c8e070" stop-opacity="0"/></radialGradient>']
-    nest = ['<ellipse cx="100" cy="150" rx="88" ry="50" fill="url(#gl)" stroke="none"/>',
-            '<path d="M14,186 C14,160 40,148 100,146 C160,148 186,160 186,186 Z" fill="url(#mud)"/>',
-            '<path d="M24,170 C40,162 52,166 64,160 M136,160 C150,164 164,162 176,170" stroke-width="1.6" stroke-opacity=".5" fill="none"/>']
-    def egg(x, y, rx, ry, cracked=False):
-        it = [f'<path d="M{x-rx},{y} C{x-rx},{y-ry*1.6} {x-rx*0.5},{y-ry*2} {x},{y-ry*2} C{x+rx*0.5},{y-ry*2} {x+rx},{y-ry*1.6} {x+rx},{y} C{x+rx},{y+ry*0.3} {x-rx},{y+ry*0.3} {x-rx},{y} Z" fill="url(#egg)"/>',
-              f'<path d="M{x-rx*0.5},{y-ry*1.4} C{x-rx*0.4},{y-ry*1.7} {x-rx*0.1},{y-ry*1.85} {x+rx*0.1},{y-ry*1.85}" stroke="#fff" stroke-opacity=".8" stroke-width="2" fill="none"/>']
-        if cracked:
-            it.append(f'<path d="M{x-rx*0.8},{y-ry*1.1} L{x-rx*0.4},{y-ry*0.8} L{x-rx*0.1},{y-ry*1.2} L{x+rx*0.3},{y-ry*0.8} L{x+rx*0.8},{y-ry*1.1}" stroke-width="2" fill="none"/>')
-            it.append(f'<circle cx="{x-rx*0.15}" cy="{y-ry*0.95}" r="2.4" fill="#ffd94a" stroke="none"/><circle cx="{x+rx*0.2}" cy="{y-ry*0.95}" r="2.4" fill="#ffd94a" stroke="none"/>')
-        return it
-    eggs = egg(70, 166, 20, 24) + egg(130, 164, 18, 22, cracked=True) + egg(100, 182, 26, 34) + egg(46, 184, 12, 14) + egg(158, 186, 13, 15)
-    slime = ['<path d="M78,186 C80,178 86,180 88,186 Z M112,186 C114,176 122,178 122,186 Z" fill="url(#slm)"/>',
-             '<path d="M30,150 C26,132 36,120 32,104 M170,152 C176,134 166,124 172,108" stroke="#4a3018" stroke-width="4.4" fill="none" stroke-linecap="round"/>',
-             '<path d="M30,150 C26,132 36,120 32,104 M170,152 C176,134 166,124 172,108" stroke="#8a6a3a" stroke-width="2" fill="none" stroke-linecap="round"/>']
-    return svg(defs, g("nid", *nest) + g("oeufs", *eggs) + g("bave", *slime), rx=92)
-
-def ruins():
-    defs = [grad("st", "#ece4d0", "#b8ab8c", "#7a6e58"), grad("sts", "#8f846c", "#5a5040", x2=1, y2=0),
-            grad("mo", "#7fb050", "#3f6a28")]
-    base = ['<path d="M24,186 L30,172 L170,172 L178,186 Z" fill="url(#sts)"/>',
-            '<path d="M30,172 L40,164 L164,164 L170,172 Z" fill="url(#st)"/>']
-    arch = ['<path d="M56,164 V96 L72,96 V164 Z M128,164 V96 L144,96 V164 Z" fill="url(#st)"/>',
-            '<path d="M52,98 C52,62 148,62 148,98 L132,98 C132,78 68,78 68,98 Z" fill="url(#st)"/>',
-            '<path d="M118,72 L126,62 L134,70" fill="#22242a" stroke="none"/>',
-            '<path d="M60,120 L68,122 M132,140 L140,142 M62,146 L70,144" stroke-width="1.4" stroke-opacity=".5" fill="none"/>']
-    broken = ['<path d="M150,164 V124 L156,118 L162,126 L166,120 V164 Z" fill="url(#st)"/>',
-              '<path d="M30,164 V136 L36,130 L42,138 V164 Z" fill="url(#st)"/>',
-              '<path d="M84,186 C84,176 108,174 116,182 L116,188 Z" fill="url(#st)"/>',
-              '<path d="M146,192 L170,182 L176,188 L152,196 Z" fill="url(#st)"/>']
-    moss = ['<path d="M56,112 C60,106 66,108 72,104 L72,114 C66,116 60,116 56,118 Z M128,152 C134,148 140,150 144,146 L144,158 L128,158 Z" fill="url(#mo)" stroke-width="1.4"/>',
-            '<path d="M86,164 C86,156 104,154 108,160 L108,166 Z" fill="url(#st)"/>']
-    return svg(defs, g("socle", *base) + g("arche", *arch) + g("debris", *broken) + g("mousse", *moss), rx=88)
-
 def portal():
     defs = [grad("st", "#d8d2c6", "#a39a8c", "#6f665b"),
             '<radialGradient id="vx"><stop offset="0" stop-color="#ffffff"/><stop offset=".3" stop-color="#b494ff"/><stop offset=".75" stop-color="#6b3fd6"/><stop offset="1" stop-color="#2f1a70"/></radialGradient>',
@@ -425,14 +339,14 @@ def portal():
     vortex = ['<path d="M62,164 V100 C62,52 138,52 138,100 V164 Z" fill="url(#vx)"/>',
               '<path d="M100,112 C112,112 114,128 100,130 C84,132 80,110 96,102 C116,92 128,116 120,134 C110,154 76,146 74,118 C72,90 104,76 124,92" stroke="#fff" stroke-opacity=".75" stroke-width="2.4" fill="none" stroke-linecap="round"/>']
     arch = ['<path d="M44,164 V96 C44,30 156,30 156,96 V164 L138,164 V100 C138,52 62,52 62,100 V164 Z" fill="url(#st)"/>',
-            '<path d="M92,34 L100,22 L108,34 Z" fill="#b494ff"/>',
+            '<path d="M91,47 L100,34 L109,47 L100,59 Z" fill="#b494ff"/>',
             '<path d="M48,120 h10 M48,140 h10 M142,120 h10 M142,140 h10 M52,76 l8,4 M148,76 l-8,4" stroke="#b494ff" stroke-width="2.6" fill="none"/>']
     return svg(defs, g("lueur", *glow) + g("socle", *base) + g("vortex", *vortex) + g("arche", *arch), rx=80)
 
 SITES = {
-    "village": village, "monastery": monastery, "keep": keep, "mage_tower": mage_tower,
+    "keep": keep, "mage_tower": mage_tower,
     "magical_glade": magical_glade, "dungeon": dungeon, "tomb": tomb, "monster_den": monster_den,
-    "spawning_grounds": spawning_grounds, "ruins": ruins, "portal": portal,
+    "portal": portal,
 }
 for c in CITY:
     SITES[f"city_{c}"] = (lambda c=c: city(c))
