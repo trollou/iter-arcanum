@@ -1,4 +1,4 @@
-# Décor de relief (forêt, collines, montagne) et sols nus. Spec 075, D2.
+# Décor de relief et sols nus de la forêt et de la montagne (spec 075, D2). Collines et autres sols : sols.js.
 import os
 IMAGES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "assets", "images")
 import math, random, os
@@ -41,14 +41,6 @@ def leafy(x, y, s):
           f'<path d="M{f(x-r*0.6)},{f(y-66*s)} C{f(x-r*0.5)},{f(y-78*s)} {f(x-r*0.2)},{f(y-84*s)} {f(x+r*0.1)},{f(y-84*s)}" stroke="#c8f0a0" stroke-opacity=".7" stroke-width="2.4" fill="none"/>']
     return it
 
-def mound(x, y, w, h):
-    it = [f'<ellipse cx="{f(x+w*0.12)}" cy="{f(y+2)}" rx="{f(w*1.1)}" ry="{f(w*0.22)}" fill="url(#sh)" stroke="none"/>',
-          f'<path d="M{f(x-w)},{f(y)} C{f(x-w*0.85)},{f(y-h*0.75)} {f(x-w*0.45)},{f(y-h)} {f(x)},{f(y-h)} C{f(x+w*0.45)},{f(y-h)} {f(x+w*0.85)},{f(y-h*0.75)} {f(x+w)},{f(y)} Z" fill="url(#hl)"/>',
-          f'<path d="M{f(x+w*0.25)},{f(y-h*0.92)} C{f(x+w*0.6)},{f(y-h*0.7)} {f(x+w*0.75)},{f(y-h*0.4)} {f(x+w*0.7)},{f(y)} L{f(x+w)},{f(y)} C{f(x+w*0.85)},{f(y-h*0.75)} {f(x+w*0.6)},{f(y-h*0.95)} {f(x+w*0.25)},{f(y-h*0.92)} Z" fill="#8a6a3a" fill-opacity=".45" stroke="none"/>',
-          f'<path d="M{f(x-w*0.7)},{f(y-h*0.5)} C{f(x-w*0.55)},{f(y-h*0.8)} {f(x-w*0.3)},{f(y-h*0.92)} {f(x-w*0.05)},{f(y-h*0.93)}" stroke="#f6e0a8" stroke-opacity=".9" stroke-width="2.6" fill="none" stroke-linecap="round"/>',
-          f'<path d="M{f(x-w*0.2)},{f(y-h*0.98)} l-3,-7 M{f(x-w*0.2)},{f(y-h*0.98)} l1,-8 M{f(x-w*0.2)},{f(y-h*0.98)} l5,-6 M{f(x+w*0.45)},{f(y-h*0.35)} l-2,-6 M{f(x+w*0.45)},{f(y-h*0.35)} l3,-6" stroke="#6a8a3a" stroke-width="2.2" fill="none" stroke-linecap="round"/>']
-    return it
-
 def peak(x, y, w, h, snow=True):
     it = [f'<ellipse cx="{f(x+w*0.15)}" cy="{f(y)}" rx="{f(w*1.15)}" ry="{f(w*0.3)}" fill="url(#sh)" stroke="none"/>',
           f'<path d="M{f(x-w)},{f(y)} L{f(x-w*0.35)},{f(y-h*0.6)} L{f(x)},{f(y-h)} L{f(x+w*0.45)},{f(y-h*0.5)} L{f(x+w)},{f(y)} C{f(x+w*0.4)},{f(y+w*0.12)} {f(x-w*0.4)},{f(y+w*0.12)} {f(x-w)},{f(y)} Z" fill="url(#rk)"/>',
@@ -88,10 +80,6 @@ FOREST = [(-0.5, -0.55, "c", 0.95), (0.0, -0.68, "l", 1.0), (0.48, -0.52, "c", 1
 def forest_item(x, y, kind, s):
     return conifer(x, y, s) if kind == "c" else leafy(x, y, s)
 
-HILL_DEFS = [grad("hl", "#e8c47c", "#c49a58", "#8a6a3a", x2=1, y2=0)]
-HILLS = [(-0.4, -0.5, 66, 50), (0.4, -0.52, 60, 44), (-0.64, -0.02, 42, 32), (0.64, 0.02, 44, 34),
-         (0.0, -0.05, 78, 60), (-0.38, 0.45, 56, 40), (0.4, 0.46, 58, 42)]
-
 MOUNT_DEFS = [grad("rk", "#b8aca4", "#857470", "#5a4c46"), grad("rks", "#5f524c", "#3e3430", x2=1, y2=0), grad("sn", "#ffffff", "#dfe6ee")]
 MOUNTS = [(-0.42, -0.5, 78, 150), (0.38, -0.58, 70, 130), (-0.66, -0.05, 44, 84), (0.66, -0.02, 46, 90),
           (0.0, 0.0, 90, 170), (-0.45, 0.45, 60, 100), (0.48, 0.48, 58, 96)]
@@ -102,7 +90,6 @@ def write(name, defs, id_, spots, draw):
         open(REL + fn, "w").write(doc(defs, id_, compose(spots, draw, clear)))
 
 write("forest", FOREST_DEFS, "arbres", FOREST, forest_item)
-write("hills", HILL_DEFS, "buttes", HILLS, mound)
 write("mountain", MOUNT_DEFS, "pics", MOUNTS, peak)
 
 # ---------- sols nus (même cadre que terrain/*.svg) ----------
@@ -124,15 +111,13 @@ forest_ground = ground("#2F6A30",
     scatter(14, lambda x, y: f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rnd.uniform(8,16))}" ry="{f(rnd.uniform(5,9))}" fill="#3E8040"/>')
     + scatter(18, lambda x, y: f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="3" ry="2" fill="{rnd.choice(["#7A9A3A","#A8792E","#5BAE5F"])}"/>')
     + scatter(8, lambda x, y: f'<path d="M{f(x)},{f(y)} l-4,-7 M{f(x)},{f(y)} l0,-8 M{f(x)},{f(y)} l4,-7" stroke="#5BAE5F" stroke-width="2" stroke-linecap="round"/>'))
-hills_ground = ground("#C9A15E",
-    scatter(12, lambda x, y: f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rnd.uniform(10,20))}" ry="{f(rnd.uniform(6,10))}" fill="#BE9454"/>')
-    + scatter(14, lambda x, y: f'<path d="M{f(x)},{f(y)} l-3,-6 M{f(x)},{f(y)} l0,-7 M{f(x)},{f(y)} l3,-6" stroke="#7E8F3E" stroke-width="2" stroke-linecap="round"/>')
-    + scatter(6, lambda x, y: f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="3.5" ry="2.5" fill="#8C6B3E"/>'))
+# Les 88 tirages de l'ancien sol des collines (spec #531 : sols.js) : sans eux, celui de la montagne changerait.
+for _ in range(88):
+    rnd.random()
 mountain_ground = ground("#6E5E58",
     scatter(12, lambda x, y: f'<ellipse cx="{f(x)}" cy="{f(y)}" rx="{f(rnd.uniform(10,18))}" ry="{f(rnd.uniform(6,10))}" fill="#62534D"/>')
     + scatter(16, lambda x, y: f'<path d="M{f(x-5)},{f(y)} L{f(x-2)},{f(y-5)} L{f(x+4)},{f(y-4)} L{f(x+6)},{f(y)} Z" fill="#857470"/>')
     + scatter(8, lambda x, y: f'<path d="M{f(x)},{f(y)} l8,4 l6,-2" stroke="#4F423E" stroke-width="1.5" fill="none"/>'))
 open(TER + "forest.svg", "w").write(forest_ground)
-open(TER + "hills.svg", "w").write(hills_ground)
 open(TER + "mountain.svg", "w").write(mountain_ground)
 print("ok")
