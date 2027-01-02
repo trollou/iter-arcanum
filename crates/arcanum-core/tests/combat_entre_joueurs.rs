@@ -132,11 +132,6 @@ fn without_cards(state: GameState, player: PlayerId) -> GameState {
     state
 }
 
-/// État posé : la figurine de `player` sur `to` depuis le début de son tour, sans déplacement.
-fn standing(state: &GameState, player: PlayerId, to: Hex) -> GameState {
-    apply(state.clone(), &Event::HeroFigurePlaced { player, hex: to })
-}
-
 /// A, des Paysans avec lui, sans carte ou non, à côté de B posé sur `hex`.
 fn beside_b(state: &GameState, hex: Hex, cards: bool) -> GameState {
     let state = recruited(&placed(state, B, hex), A, UnitCard::new(Unit::Peasants, 1));
@@ -162,7 +157,8 @@ fn no_attack_when_end_of_round_must_be_announced() {
 // L15, issue #533 — MKUE p. 6, 3.b ; p. 7, 8.b : ni pour entrer chez l'autre, présent, ni sur sa case.
 #[test]
 fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
-    let state = standing(&keep_of_b(), A, NEAR_KEEP);
+    // A a fini son tour d'avant devant la forteresse.
+    let state = apply(keep_of_b(), &Event::TurnEnded { player: A });
     assert_eq!(
         legal(&beside_b(&state, KEEP, false)),
         [Action::AnnounceEndOfRound]
@@ -338,6 +334,13 @@ fn defender_may_plunder_before_choosing() {
     assert!(legal(&state).contains(&attend(true)));
     let state = act(&state, attend(false));
     assert!(!legal_actions(&state, B).contains(&Action::PlunderVillage));
+}
+
+// C6, issue #533 : sans carte en main ni dans le deck, le défenseur ne pille pas, il n'y a rien à piocher.
+#[test]
+fn defender_without_cards_does_not_plunder() {
+    let legal_now = legal(&without_cards(attacked_on(VILLAGE), B));
+    assert_eq!(legal_now, [attend(false)]);
 }
 
 // C7 — MKUE p. 12, 3.a : défense complète.

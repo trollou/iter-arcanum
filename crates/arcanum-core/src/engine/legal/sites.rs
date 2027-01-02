@@ -36,14 +36,14 @@ pub(in crate::engine) fn interaction_site(state: &GameState, player: PlayerId) -
 
 /// Vrai si l'action du tour n'est plus possible, ou ne l'est pas encore (interagir, incendier) :
 /// interaction, combat, ennemi provoqué ou défié ce tour (MKUE p. 6, 6.b à 6.d) ; une main de
-/// Blessures sans carte jouée (Compendium, *Resting* S4) ; l'annonce de fin de manche obligatoire
-/// (MKUE p. 6, 3.b).
+/// Blessures sans carte jouée (Compendium, *Resting* S4) ; un tour sans carte, que l'annonce de fin
+/// de manche remplace (MKUE p. 6, 3.b), pour la vue.
 pub(crate) fn turn_action_taken(p: &PlayerState) -> bool {
     p.interaction.is_some()
         || p.combat.is_some()
         || p.adventure.is_some()
         || !p.enemies_to_fight.is_empty()
-        || must_announce_end_of_round(p)
+        || nothing_to_play(p)
         || (p.play_area.is_empty()
             && !p.hand.is_empty()
             && p.hand.iter().all(|card| card.card().is_wound()))
@@ -51,8 +51,8 @@ pub(crate) fn turn_action_taken(p: &PlayerState) -> bool {
 
 /// Vrai si le héros peut piller le village de sa figurine (carte du village ; Compendium, *Turn
 /// Start* S1 et *Miscellaneous* S5 ; spec 041, Q1) : au début du tour, avant toute carte jouée,
-/// unité activée, pas ou action, une fois ; réputation X comprise (*Influence* S5). Pas quand
-/// l'annonce de fin de manche est obligatoire (MKUE p. 6, 3.b) : il n'y a rien à piocher.
+/// unité activée, pas ou action, une fois ; réputation X comprise (*Influence* S5). Pas sans carte
+/// en main ni dans le deck (défenseur compris) : il n'y a rien à piocher.
 pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
     let Some(p) = state.player(player) else {
         return false;
@@ -70,7 +70,7 @@ pub(super) fn can_plunder(state: &GameState, player: PlayerId) -> bool {
         && p.interaction.is_none()
         && p.combat.is_none()
         && p.enemies_to_fight.is_empty()
-        && !must_announce_end_of_round(p)
+        && !nothing_to_play(p)
 }
 
 /// Le monastère que le héros peut incendier maintenant (spec 041) : sous la figurine, non incendié,

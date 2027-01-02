@@ -348,7 +348,7 @@ fn without_cards_the_frozen_crystal_comes_before_the_announcement() {
     let crystal = Action::TakeFrozenCrystal {
         color: BasicColor::Blue,
     };
-    assert_eq!(legal(&state), [crystal.clone()]);
+    assert_eq!(legal(&state), std::slice::from_ref(&crystal));
     let state = act(&state, crystal);
     assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
 }

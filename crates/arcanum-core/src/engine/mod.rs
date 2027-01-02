@@ -64,9 +64,8 @@ pub use legal::{
 };
 pub(crate) use legal::{
     after_forced_withdrawal, combinations, cooperative_assault_offers, cooperative_by_spell,
-    cooperative_candidates, forced_withdrawal_path, holds_a_deed, must_announce_end_of_round,
-    out_of_cards, recruitable_units, skill_choice_cards, turn_action_taken,
-    wings_of_night_castable,
+    cooperative_candidates, forced_withdrawal_path, holds_a_deed, out_of_cards, recruitable_units,
+    skill_choice_cards, turn_action_taken, wings_of_night_castable,
 };
 
 /// Quel joueur doit choisir, et quel type de choix.
@@ -607,8 +606,6 @@ pub(crate) fn attackable_player(state: &GameState, player: PlayerId) -> Option<P
         .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && p.combat.is_none()
-        // Issue #504 (MKUE p. 6, 3.b) : sans carte au début du tour, il faut annoncer.
-        && !must_announce_end_of_round(p)
         && !state.round_end_announced()
         && state.last_turn == LastTurn::NotAnnounced
         && other_player_on(state, player, hex);
@@ -634,8 +631,6 @@ pub(crate) fn attackable_owner_in_keep(state: &GameState, player: PlayerId, hex:
             .is_some_and(|scenario| scenario.player_combat())
         && state.duel.is_none()
         && !state.round_end_announced()
-        // Issue #504 : comme `attackable_player`.
-        && !state.player(player).is_some_and(must_announce_end_of_round)
         && state.last_turn == LastTurn::NotAnnounced
         && state
             .others_keep(player, hex)

@@ -238,6 +238,7 @@ fn apply_turn_ended(state: &mut GameState, player: &PlayerId) {
         p.plundered = false;
         p.units_recruited = 0;
         p.unit_activated = false;
+        p.ability_used = false;
         // Spec 035 : les niveaux gagnés ne valent que pour le tour qui suit.
         p.levels_gained.clear();
         // Spec 051 : les compétences « une fois par tour » de nouveau prêtes (MKUE p. 5,

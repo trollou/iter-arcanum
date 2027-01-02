@@ -105,6 +105,7 @@ pub(super) fn progression_event(state: &mut GameState, event: &Event) {
                 advantage.used = true;
             }
             if let Some(p) = state.player_mut(*player) {
+                p.ability_used = true;
                 // Compendium, *SOURCE Opening* S4 : un dé de plus, qui ne prend pas celui du tour.
                 if *skill == Skill::SourceOpening {
                     p.extra_dice += 1;
@@ -163,8 +164,11 @@ fn apply_skill_used(
             SkillUsage::Turn | SkillUsage::Permanent => SkillState::UsedThisTurn,
         };
         // Texte de Motivation : pas d'autre jusqu'à la fin du tour suivant.
+        // Issue #533 (Compendium, *Turn Start* S1, I) : elle sert avant le tour, sans le commencer.
         if skill.is_motivation() {
             p.motivation_block = 2;
+        } else {
+            p.ability_used = true;
         }
         // Compendium, *Who Needs Magic* Q1 : après +3, plus de dé de la Source ce tour.
         if *skill == Skill::WhoNeedsMagic && *option == 1 {

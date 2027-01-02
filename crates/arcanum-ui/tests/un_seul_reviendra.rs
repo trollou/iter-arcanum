@@ -544,9 +544,10 @@ fn eliminated_human_watches_the_computers() {
         if let Some(decision) = pending_decision(session.runner().state()) {
             assert_ne!(decision.player, LEA);
         }
-        // Une image sur vingt suffit : l'écran se calcule sans figurine ni action.
+        // Une image sur vingt suffit : l'écran se calcule sans figurine ni action. Pas la dernière, qui
+        // montre le tableau des scores.
         steps += 1;
-        if steps % 20 == 0 {
+        if steps % 20 == 0 && !session.is_finished() {
             let screen = session.screen(&catalog);
             assert!(screen.tactic_choice.is_none() && screen.score_window.is_none());
             assert!(

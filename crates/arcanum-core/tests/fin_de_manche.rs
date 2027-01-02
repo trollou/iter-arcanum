@@ -277,6 +277,8 @@ fn without_cards_only_the_announcement_is_offered() {
         legal_actions(&state, SOLO),
         vec![Action::AnnounceEndOfRound]
     );
+    // La vue : pas d'action du tour à faire.
+    assert!(view(&state, SOLO).turn_action_taken);
     let with_cards = equipped(exhausted(2), &skills);
     let actions = legal_actions(&with_cards, SOLO);
     assert!(actions.iter().any(uses_unit) && actions.iter().any(uses_skill));

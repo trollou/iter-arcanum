@@ -166,6 +166,7 @@ fn redraw_player(player: &mut PlayerState, own: bool, holds: Option<bool>, rng: 
         spell_rewards: _,
         spell_choices: _,
         unit_activated: _,
+        ability_used: _,
         plundered: _,
         units_recruited: _,
         assault: _,

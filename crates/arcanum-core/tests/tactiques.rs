@@ -232,6 +232,12 @@ fn tactic_choice_follows_banner_reclaim() {
         card: banner,
         unit: peasants(),
     });
+    // L'annonce remplace le tour suivant (issue #533).
+    events.push(Event::TurnEnded { player: SOLO });
+    events.push(Event::TurnStarted {
+        player: SOLO,
+        turn: 2,
+    });
     let state = apply_all(GameState::default(), &events);
     let state = done(&state, Action::AnnounceEndOfRound);
     assert!(
@@ -1579,6 +1585,14 @@ fn replaying_log_rebuilds_tactics() {
     // Manche 3, Jour : Au bon moment annoncé.
     game.act(choose(Tactic::TheRightMoment));
     game.act(Action::AnnounceRightMoment);
+    // L'annonce remplace le tour suivant (issue #533).
+    game.posed(&[
+        Event::TurnEnded { player: SOLO },
+        Event::TurnStarted {
+            player: SOLO,
+            turn: 2,
+        },
+    ]);
     game.end_round();
     // Manche 4, Nuit : Longue Nuit, deck vide, une carte en défausse (état posé).
     game.act(choose(Tactic::LongNight));

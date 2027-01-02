@@ -52,11 +52,13 @@ fn two_at(round: u32, a: Hex, b: Hex) -> GameState {
     placed(&placed(&state, A, a), B, b)
 }
 
-/// Le joueur dont c'est le tour, deck vidé dans sa main, annonce la fin de la manche.
+/// Le joueur dont c'est le tour, deck vidé dans sa main, annonce la fin de la manche au début d'un
+/// tour : il a fini le précédent sur la case où il est posé (issue #533).
 fn announce(state: &GameState) -> (Vec<Event>, GameState) {
     let player = picker(state);
     let deck = state.deck(player).to_vec();
-    let state = deck.into_iter().fold(state.clone(), |state, card| {
+    let state = apply(state.clone(), &Event::TurnEnded { player });
+    let state = deck.into_iter().fold(state, |state, card| {
         apply(state, &Event::CardDrawn { player, card })
     });
     let events = events_of(&state, &Action::AnnounceEndOfRound);
@@ -353,6 +355,7 @@ fn announcing_player_can_be_eliminated() {
 }
 
 /// La Bannière de protection de `player`, assignée à ses Paysans.
+/// Assignée avant ce tour, qui commence (issue #533 : l'assigner empêcherait d'annoncer).
 fn with_banner(state: &GameState, player: PlayerId) -> GameState {
     let peasants = UnitCard::new(Unit::Peasants, 1);
     let card = duel::banner();
@@ -364,6 +367,10 @@ fn with_banner(state: &GameState, player: PlayerId) -> GameState {
                 player,
                 card,
                 unit: peasants,
+            },
+            Event::TurnStarted {
+                player: picker(state),
+                turn: state.turn(),
             },
         ],
     )

@@ -1865,9 +1865,6 @@ pub(crate) fn challengeable(state: &GameState, player: PlayerId) -> Vec<Hex> {
     {
         return Vec::new();
     }
-    if crate::engine::must_announce_end_of_round(p) {
-        return Vec::new();
-    }
     // Spec 043 : un défenseur ne se défie pas.
     // Spec #197 (Compendium, *Cities* S12) : sauf ceux déjà engagés dans l'assaut coopératif.
     let rampaging: Vec<Hex> = crate::engine::rampaging_enemies(state)
