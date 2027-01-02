@@ -25,13 +25,13 @@ Hauts Faits avec titres et ses points de cités, et la plus grande Gloire l'empo
 
   | | 2 joueurs | 3 joueurs | 4 joueurs |
   |---|---|---|---|
-  | Forme, Conquête éclair | en coin standard | en coin standard | ouverte, 4 colonnes |
-  | Forme, Conquête totale | en coin standard | en coin standard | ouverte, 5 colonnes |
+  | Forme, Conquête éclair | en pyramide standard | en pyramide standard | ouvert limité à 4 colonnes |
+  | Forme, Conquête totale | en pyramide standard | en pyramide standard | ouvert (5 colonnes) |
   | Tuiles de campagne, éclair / totale | 6 / 8 | 7 / 9 | 9 / 11 |
   | Tuiles royaume de cité | 2 | 3 | 4 |
   | Tuiles royaume sans cité | 1 | 2 | 3 |
 
-  « En coin » est la forme *Wedge Map* de la p. 14 : pas de tuile royaume sur la côte
+  « En pyramide » est la forme *Wedge Map* de la p. 14 : pas de tuile royaume sur la côte
   (`MapShape::StandardWedge`, spec 064). La forme ouverte part de la tuile B et révèle trois tuiles à la
   mise en place (`MapShape::Open`, spec 012, déjà testée : `scenario_mise_en_place.rs`). Tuiles de campagne
   mélangées. Le jeu de base a 11 tuiles de campagne, 4 de cité et 4 sans cité : le plus grand cas (totale à 4)
@@ -86,7 +86,7 @@ Hauts Faits avec titres et ses points de cités, et la plus grande Gloire l'empo
 
 ## Modèle
 
-Termes du glossaire : Seigneur de la cité, Bouclier, forme du plateau de jeu (en coin, ouverte), Titre,
+Termes du glossaire : Seigneur de la cité, Bouclier, forme du plateau de jeu (en pyramide, ouverte), Titre,
 Vainqueur. **Termes nouveaux**, ajoutés au glossaire par cette PR :
 
 | Livret EN | Français | Code |
@@ -135,10 +135,10 @@ mise en place sur une graine fixe.
   cité, 4 manches, cités de niveau 3, élites et 28 actions avancées, sans sorts compétitifs, tactiques par
   Gloire croissante toutes reprises, pas de joueur fantôme, décompte `CompetitiveConquest`, fin
   `AllCitiesConquered` (`blitz_conquest_for_two_players`) — MKUE p. 19.
-- **C2** — Conquête éclair à 3 puis à 4 : 7 / 3 / 2 en coin standard ; 9 / 4 / 3 en ouverte à 4 colonnes,
+- **C2** — Conquête éclair à 3 puis à 4 : 7 / 3 / 2 en pyramide standard ; 9 / 4 / 3 en ouvert limité à 4 colonnes,
   tuile B et trois tuiles révélées (`blitz_conquest_map_by_player_count`) — MKUE p. 19 ; p. 14.
 - **C3** — Conquête totale à 2, 3 et 4 : 8, 9, 11 tuiles de campagne ; cités = joueurs, sans cité = joueurs − 1 ;
-  6 manches ; cités de niveau 4 ; coin standard à 2 et 3, ouverte à 5 colonnes à 4
+  6 manches ; cités de niveau 4 ; coin standard à 2 et 3, ouvert à 5 colonnes à 4
   (`full_conquest_map_by_player_count`) — MKUE p. 19.
 - **C4** — Conquête éclair à 3 : 6 dés dans la Source et 6 unités dans l'offre à la mise en place, puis encore
   6 et 6 à la nouvelle manche (`blitz_adds_a_die_and_a_unit`) ; Conquête totale à 3 : 5 et 5 comme aujourd'hui
@@ -275,10 +275,10 @@ Clés nouvelles (fr / en) :
 | `scenario.blitz_conquest.players` | 2 à 4 | 2 to 4 |
 | `scenario.blitz_conquest.kind` | Compétitif | Competitive |
 | `scenario.blitz_conquest.objective` | Trouver et conquérir toutes les cités, de niveau 3 (une par joueur).\nLe plus de gloire gagne. | Find and conquer every city, all level 3 (one per player).\nMost fame wins. |
-| `scenario.blitz_conquest.special_rules` | Plateau en pyramide à 2 ou 3 joueurs, ouvert limité à 4 colonnes à 4 ; pas de tuile royaume sur la côte en pyramide.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer. | Wedge map for 2 or 3 players, open map with 4 columns for 4; no core tile on the coast of a wedge.\nEveryone starts with 1 fame and reputation +2.\nEach line crossed on the fame track gives 1 extra fame.\nOne more die in the Source and one more unit in the offer.\nTactics are chosen by lowest fame first; all return each round.\nNo combat between players yet: ending on another player's space forces a withdrawal. |
+| `scenario.blitz_conquest.special_rules` | Plateau en pyramide à 2 ou 3 joueurs ; à 4, plateau ouvert limité à 4 colonnes. Pas de tuile royaume sur la côte de la pyramide.\nChacun commence avec 1 gloire et la réputation +2.\nChaque ligne franchie sur la piste de gloire rapporte 1 gloire de plus.\nUn dé de plus dans la Source et une unité de plus dans l'offre.\nTactiques choisies par gloire croissante ; toutes sont reprises à chaque manche.\nPas de combat entre joueurs pour l'instant : finir sur la case d'un autre oblige à se retirer. | Wedge map for 2 or 3 players, open map with 4 columns for 4; no core tile on the coast of a wedge.\nEveryone starts with 1 fame and reputation +2.\nEach line crossed on the fame track gives 1 extra fame.\nOne more die in the Source and one more unit in the offer.\nTactics are chosen by lowest fame first; all return each round.\nNo combat between players yet: ending on another player's space forces a withdrawal. |
 | `scenario.blitz_conquest.game_end` | Toutes les cités conquises : tous les joueurs, le conquérant compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.\nSinon, la partie s'arrête à la fin de la 4e manche. | All cities conquered: every player, the conqueror included, plays one last turn. If the round ends during it, the game ends at once.\nOtherwise, the game ends after round 4. |
 | `scenario.blitz_conquest.scoring` | Gloire et Hauts Faits, avec les titres.\nPar cité conquise : 7 à son Seigneur, 4 à chaque autre joueur qui y a un Bouclier ; +5 au plus de points de cités (+2 chacun à égalité).\nLe plus de gloire gagne ; en cas d'égalité, la victoire est partagée. | Fame and achievements, with titles.\nFor each conquered city: 7 to its leader, 4 to each other player with a shield on it; +5 to the most city points (+2 each if tied).\nMost fame wins; a tie shares the victory. |
-| `scenario.full_conquest.*` | mêmes rubriques ; `length` « 6 manches (3 jours et 3 nuits) », `tagline` « La conquête complète, à plusieurs », `objective` niveau 4, `special_rules` sans les trois lignes éclair et « ouvert sur 5 colonnes à 4 », `game_end` « 6e manche » | same fields; « 6 rounds (3 days and 3 nights) », « The full conquest for 2 to 4 », level 4, no Blitz lines, « open map with 5 columns for 4 », « after round 6 » |
+| `scenario.full_conquest.*` | mêmes rubriques ; `length` « 6 manches (3 jours et 3 nuits) », `tagline` « La conquête complète, à plusieurs », `objective` niveau 4, `special_rules` sans les trois lignes éclair et « à 4, plateau ouvert », `game_end` « 6e manche » | same fields; « 6 rounds (3 days and 3 nights) », « The full conquest for 2 to 4 », level 4, no Blitz lines, « open map with 5 columns for 4 », « after round 6 » |
 | `new_game.several_only` | Ce scénario se joue de 2 à 4 joueurs. | This scenario is for 2 to 4 players. |
 | `score.city_points` | Cités (Seigneur de {leader}, contributeur de {contributor}) : {points} | Cities (leader of {leader}, contributor to {contributor}): {points} |
 | `score.city_conqueror` | Le Conquérant de cités | Greatest City Conqueror |

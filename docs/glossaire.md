@@ -271,7 +271,7 @@ Les traductions françaises sont une **proposition à valider par Mathieu** : en
 | Setup | Mise en place | `setup` |
 | Map shape | Forme du plateau de jeu | `MapShape` |
 | Wedge (map) | Plateau en pyramide | `MapShape::Wedge` |
-| (Fully) Open map, limited to n columns | Plateau ouvert (5 colonnes) ; Plateau ouvert limité à 4 ou 3 colonnes | `MapShape::Open(Columns)` |
+| (Fully) Open map, limited to n columns | Plateau ouvert (5 colonnes, sans le préciser) ; Plateau ouvert limité à 4 ou 3 colonnes | `MapShape::Open(Columns)` |
 | Column (of tiles) | Colonne | `Columns::Three` / `Four` / `Five` |
 | Coastline | Côte | — (limite définie par la forme ; ne pas confondre avec le Littoral, `Terrain::Sea`) |
 | Wedge map (standard) | En pyramide standard : plateau en pyramide, sans tuile royaume sur la côte (MKUE p. 14) | `MapShape::StandardWedge` (spec 064) |

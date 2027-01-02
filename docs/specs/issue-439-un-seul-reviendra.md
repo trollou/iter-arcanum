@@ -20,7 +20,7 @@ case. Une case à cocher donne la version épique, plus longue.
 
 ## Règles
 
-- **Mise en place** (MKUE p. 22, *Map* ; p. 14) : plateau **en coin** de 2 à 4 joueurs (pas de tuile royaume sur la côte) ; tuiles
+- **Mise en place** (MKUE p. 22, *Map* ; p. 14) : plateau **en pyramide** de 2 à 4 joueurs (pas de tuile royaume sur la côte) ; tuiles
   campagne 7, 8, 10 ; tuiles royaume avec cité 1, 2, 3 ; sans cité 1, 2, 3. Cités de niveau 3. 4 manches.
 - **Tactiques, Gloire, niveaux, offres, Source** : règles générales à plusieurs, comme en Conquête totale. Rien des avantages de
   départ de la Conquête éclair.
@@ -103,7 +103,7 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 
 ### Scénario
 
-- **C1** — À 2, 3 et 4 joueurs : en coin ; 7, 8, 10 tuiles campagne ; 1, 2, 3 royaume avec cité ; 1, 2, 3 sans ; 4 manches ; cités
+- **C1** — À 2, 3 et 4 joueurs : en pyramide ; 7, 8, 10 tuiles campagne ; 1, 2, 3 royaume avec cité ; 1, 2, 3 sans ; 4 manches ; cités
   de niveau 3 ; pas de fantôme ; tactiques par Gloire croissante, toutes reprises (`one_to_return_setup_by_player_count`) — MKUE
   p. 22 ; p. 4, 2.f et 3.
 - **C2** — Version épique, à 2, 3 et 4 : 8, 9, 11 campagne ; 2, 3, 4 et 2, 3, 4 royaume ; 6 manches ; cités de niveau 4

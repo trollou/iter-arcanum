@@ -71,9 +71,9 @@ pub enum Columns {
 /// Forme du plateau de jeu (MKUE p. 14) : où une tuile peut être posée.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum MapShape {
-    /// En coin : tuile de départ A, ouverture de 60° entre `A` et `B`.
+    /// En pyramide : tuile de départ A, ouverture de 60° entre `A` et `B`.
     Wedge,
-    /// En coin standard (MKUE p. 14, *Wedge Map* ; spec 064) : comme `Wedge`, plus le refus des
+    /// En pyramide standard (MKUE p. 14, *Wedge Map* ; spec 064) : comme `Wedge`, plus le refus des
     /// tuiles royaume sur la côte, les emplacements `i = 0` ou `j = 0`.
     StandardWedge,
     /// Ouverte : tuile de départ B, ouverture de 120°, colonnes limitées.
