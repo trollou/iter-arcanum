@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : à valider (décisions D1 à D8 prises ; reste Q1)
+- Statut : à valider (décisions D1 à D9 prises ; reste Q1)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -84,14 +84,15 @@ effondré, clocher sans flèche, cloche tombée). Mêmes cadres et mêmes couleu
 
 Entre deux cases voisines de terrains différents, la limite droite devient une lisière (D8) :
 
-- **Deux sols** : la limite serpente autour du bord, à 14 unités au plus (une case en fait 173 de large). Les deux couleurs se fondent ;
-  touffes, pierres et petits îlots de chaque terrain passent chez l'autre.
+- **Deux sols** : un seul déborde, et s'efface peu à peu sur l'autre, sans retour (D9). Sa limite ondule de 4 à 16 unités au-delà du bord
+  (une case en fait 173 de large), avec quelques touffes ou pierres à lui. Le sol qui déborde est le dernier des deux dans cet ordre :
+  désert, terres désolées, montagne, collines, marais, plaine, forêt.
 - **Un sol et le lac** : une rive en pente douce, à peine sinueuse, toujours du côté du lac. L'eau s'éclaircit vers le bord, avec un filet
-  d'écume ; des roseaux ou des pierres selon le sol.
+  d'écume ; des pierres, des touffes ou des roseaux selon le sol (pas de roseaux pour le marais, qui en a déjà : D9).
 - **Deux cases du même terrain** : rien.
-- **Aucune combinaison** : une image ne dépend que de son terrain, de son côté (six) et de ce qu'il y a en face, sol ou lac. Les deux
-  terrains d'un bord suivent la même courbe, propre à ce côté, et chacun apporte sa moitié. Aux sommets, la courbe entre deux sols revient
-  sur le bord et la rive recule de 8 unités : trois cases se rejoignent quels que soient leurs terrains.
+- **Aucune combinaison** : une image ne dépend que de son terrain, de son côté (six) et de ce qu'il y a en face, sol ou lac. À chaque
+  sommet, la lisière déborde toujours de 10 unités et la rive recule toujours de 8 : elles se raccordent d'un bord au suivant, quel que
+  soit le troisième terrain.
 - **Seulement entre cases visibles** : rien vers la mer, ni vers une tuile pas encore révélée.
 
 Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les lisières (Q1) : noir à 7 % au lieu de 27 % autour d'une
@@ -113,9 +114,9 @@ Données nouvelles, toutes dans arcanum-ui :
   `site-anime/<site>/fond.svg`, sans ses parties mobiles, et une image par pièce. Le fond sert aussi à l'antre et au Sombre Terrier conquis.
   Le monastère incendié est une image de site de plus, `site/monastery_burned.svg`.
   Créatures : `critter/<créature>/…`. Brouillard : les volutes et la silhouette de `figure/fog.svg`, une image par pièce.
-- **Jonctions** : `seam/<terrain>/…`, 132 images : pour chacun des sept sols et chacun des six côtés, le débord, la lisière posée dessus et la
-  rive ; pour le lac, l'eau peu profonde de chaque côté. Un script les compose à partir des sols et d'une recette par terrain.
-  `BoardScreen` en donne la liste, dans l'ordre du dessin : eau peu profonde, débords, puis lisières et rives.
+- **Jonctions** : `seam/<terrain>/…`, 84 images : six lisières pour chacun des six sols qui peuvent déborder (tous sauf le désert), six rives
+  pour chacun des sept sols, et l'eau peu profonde du lac de chaque côté. Un script les compose à partir des sols et d'une recette par
+  terrain. `BoardScreen` en donne la liste, dans l'ordre du dessin : l'eau d'abord, puis les sols dans l'ordre ci-dessus.
 - **Pièces** : image, place, rotation, échelle, opacité et part visible. La part visible cache ce qui est sous le sable ou sous l'eau. Ce
   sont des fonctions pures du temps et de la case, comme `hero_parts` (spec #523). Un drapeau est une bande découpée en huit, que le code
   déforme.
@@ -158,14 +159,13 @@ Données nouvelles, toutes dans arcanum-ui :
 
 ### Jonctions
 
-- **C19** — Deux cases voisines de sols différents : un débord et une lisière pour chacune, du côté de l'autre
-  (`two_grounds_meet_in_a_seam`).
+- **C19** — Deux cases voisines de sols différents : une seule lisière, celle du sol qui vient après dans l'ordre, du côté de l'autre
+  (`one_ground_spills_over_the_other`).
 - **C20** — Un sol et un lac voisins : l'eau peu profonde du lac et la rive du sol, pas de lisière (`lake_gets_a_shore`).
 - **C21** — Aucune jonction entre deux cases du même terrain, vers la mer, ni vers un emplacement sans tuile
   (`no_seam_without_a_different_revealed_neighbour`).
-- **C22** — Remplacer un sol par un autre chez le voisin ne change pas les images du terrain d'en face
-  (`seam_depends_only_on_its_own_terrain`).
-- **C23** — L'eau peu profonde vient avant les débords, et les débords avant les lisières et les rives (`seams_are_drawn_in_layers`).
+- **C22** — Changer le troisième terrain d'un sommet ne change pas la jonction des deux autres (`seam_ignores_the_third_terrain`).
+- **C23** — L'eau peu profonde vient d'abord, puis les jonctions dans l'ordre des sols (`seams_are_drawn_in_terrain_order`).
 - **C24** — Les jonctions sont les mêmes, animations permises ou non (`seams_stay_without_animations`).
 
 ### Animations coupées, images
@@ -180,7 +180,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 | Test | Pourquoi |
 |---|---|
-| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 132 jonctions |
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 84 jonctions |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
@@ -267,3 +267,5 @@ Deux fils d'implémentation (`docs/methode.md`) :
   premières ruines refaites juraient avec les autres bâtiments.
 - **D8** (Mathieu, 2027-01-01) — Jonctions entre terrains en lisière plutôt qu'en fondu, peu sinueuses et en pente douce au bord du lac,
   étendues aux huit terrains. Elles ne dépendent que de leurs deux terrains, pour éviter la combinatoire. Cas C19 à C24.
+- **D9** (Mathieu, 2027-01-02) — Entre deux sols, une transition à sens unique : quand chacun débordait sur l'autre, on voyait dans l'ordre le
+  terrain de droite, celui de gauche, puis de nouveau celui de droite. Pas de roseaux entre le marais et le lac. Cas C19.
