@@ -57,4 +57,6 @@ B['site/mage_tower']=(t.slice(0,a)+`<g stroke="#17120c" stroke-width="2.2" strok
 // ruines : vraie brèche dans l'arche, au lieu d'un triangle sombre posé dessus
 B['site/ruins']=S['site/ruins'].replace(/<path d="M52,98[^>]*>/,'<path d="M52,98 C52,76 82,69 110,71.5 L106,76 L113,79 L109,84 C90,82 68,86 68,98 Z M148,98 C148,88 142,81 133,77 L130,83 L124,81 L127,88 C131,91 132,94 132,98 Z" fill="url(#site_ruins_st)"/>').replace(/<path d="M118,72[^>]*>/,'');
 B['site/portal']=S['site/portal'].replace('M92,34 L100,22 L108,34 Z','M91,47 L100,34 L109,47 L100,59 Z');if(B['site/portal']===S['site/portal'])throw Error('portail');
+// la mer : le dessin du lac, en eaux profondes
+B['terrain/sea']=Object.entries({'#5AA0E0':'#1E4A86','#4a8dd0':'#1a4179','#4488cc':'#1b437c','#66abe8':'#27589a','#d8eeff':'#86b0dc','#8cc2f0':'#4a7dbd','#3f80c0':'#163a6c'}).reduce((s,[a,b])=>s.replaceAll(a,b),B['terrain/lake']);
 return B};

@@ -10,7 +10,7 @@ function load(rel,reps=[]){const k=rel.replace(/\W/g,'_');let s=fs.readFileSync(
  S[rel]=s.replace(/<defs>[\s\S]*?<\/defs>/,'').replace(/<\/?svg[^>]*>/g,'').replace(/\n\s*/g,'').trim()}
 const src=(rel,start)=>{const s=fs.readFileSync(I+rel+'.svg','utf8');const i=s.indexOf(start);if(i<0)throw Error(rel+start);return s.slice(i,s.indexOf('\n',i))};
 const d=n=>`<g data-d="${n}"></g>`;
-for(const t of['plains','hills','forest','mountain','swamp','desert','lake','wasteland'])load('terrain/'+t);
+for(const t of['plains','hills','forest','mountain','swamp','desert','lake','wasteland','sea'])load('terrain/'+t);
 for(const r of['forest','hills','mountain']){load('relief/'+r);load('relief/'+r+'_clear')}
 load('site/portal',[[src('site/portal','<path d="M100,112'),d('a')]]);
 load('site/village',[[src('site/village','<path d="M56,114'),d('a')]]);

@@ -39,6 +39,7 @@ figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f23
 <div id="plateau"><div class="bar">
 <fieldset class="seg" aria-label="Heure"><label><input type="radio" name="nuit" value="0" checked>Jour</label><label><input type="radio" name="nuit" value="1">Nuit</label></fieldset>
 <fieldset class="seg" aria-label="Jonctions"><label><input type="radio" name="jonction" value="1" checked>Avec jonctions</label><label><input type="radio" name="jonction" value="0">Sans</label></fieldset>
+<fieldset class="seg" aria-label="Mer"><label><input type="radio" name="mer" value="1" checked>Avec la mer</label><label><input type="radio" name="mer" value="0">Sans</label></fieldset>
 <fieldset class="seg" aria-label="Traits entre les cases"><label><input type="radio" name="trait" value="0">Sans trait</label><label><input type="radio" name="trait" value="1" checked>Trait léger</label><label><input type="radio" name="trait" value="2">Trait d'aujourd'hui</label></fieldset>
 <fieldset class="seg" aria-label="Dessins"><label><input type="radio" name="dessin" value="neuf" checked>Dessins retouchés</label><label><input type="radio" name="dessin" value="ancien">Dessins d'aujourd'hui</label></fieldset>
 <button id="pause">Pause</button></div><div class="pile"><svg id="sols" aria-hidden="true"></svg><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div></div>
@@ -158,7 +159,7 @@ const C=[
 ['desolees','Terres désolées vides','wasteland',0,[['A · Virevoltant','virevoltant','Une boule d\'herbes sèches roule et rebondit, poussée par le vent.']]]
 ];
 const by=Object.fromEntries(C.map(c=>[c[0],c]));
-let pick={},ui={nuit:'0',dessin:'neuf',jonction:'1',trait:'1'};
+let pick={},ui={nuit:'0',dessin:'neuf',jonction:'1',trait:'1',mer:'1'};
 try{const o=JSON.parse(localStorage.getItem('cases')||'{}');pick=o.pick||{};Object.assign(ui,o.ui)}catch{}
 const chosen=id=>pick[id]===undefined?by[id][4][0][1]:pick[id];
 const save=()=>{try{localStorage.setItem('cases',JSON.stringify({pick,ui}))}catch{}};
@@ -173,6 +174,7 @@ const ART=[['ruines','Ruines','wasteland','ruins',['site/ruins'],'A : un temple 
 ['marais','Marais','swamp',0,['terrain/swamp'],'Des mares avec berge et reflets, des nénuphars, des roseaux.'],
 ['desolees','Terres désolées','wasteland',0,['terrain/wasteland'],'Une terre craquelée, des rochers, un arbre mort, au lieu des gribouillis.'],
 ['collines','Collines','hills',0,['terrain/hills','relief/hills','relief/hills_clear'],'Des buttes irrégulières coiffées d\'herbe, au lieu des dômes lisses.'],
+['mer','Mer','sea',0,['terrain/sea'],'Le même dessin que le lac, en eaux profondes, au lieu de petites vagues éparses.'],
 ['lac','Lac','lake',0,['terrain/lake'],'Des vagues pleines et des profondeurs, sans l\'hexagone plus sombre qui dessinait une grille entre deux lacs.'],
 ['portail','Portail','plains','portal',['site/portal'],'La pointe violette qui flottait au-dessus devient une gemme sertie dans l\'arche.']];
 const artOf={};ART.forEach(a=>a[4].forEach(k=>artOf[k]=a[0]));
@@ -203,16 +205,18 @@ C.forEach((c,i)=>{const t=make(c[0],c[2],c[3],i+40,{fog:c[5]}),e=document.create
 ART.forEach((a,i)=>{const e=document.createElement('article'),opts=a[6]||[['neuf','Retoucher']],p=['ancien',...opts.map(o=>o[0])].map(force=>make(a[0],a[2],a[3],i+80,{force,fixe:1}));
  e.innerHTML=`<div class="duo">${p.map((t,i)=>`<svg viewBox="-190 -270 380 450" role="img" aria-label="${a[1]}, ${i?opts[i-1][1]:'aujourd\'hui'}"><g class="lum">${coque(t)}</g></svg>`).join('')}</div><h3>${a[1]}</h3><fieldset class="seg" aria-label="${a[1]}">${[...opts,['ancien','Garder l\'actuel']].map(([v,l])=>`<label><input type="radio" id="art-${a[0]}-${v}" name="art-${a[0]}" value="${v}" ${(art[a[0]]||opts[0][0])===v?'checked':''}>${l}</label>`).join('')}</fieldset><p>${a[5]}</p>`;
  document.getElementById('g0').append(e);p.forEach((t,i)=>{t.svg=e.querySelectorAll('svg')[i];tiles.push(t)})});
-const NOM={plains:'prairie',forest:'forêt',hills:'collines',desert:'désert',wasteland:'terres désolées',swamp:'marais',mountain:'montagne',lake:'lac'};
+const NOM={plains:'prairie',forest:'forêt',hills:'collines',desert:'désert',wasteland:'terres désolées',swamp:'marais',mountain:'montagne',lake:'lac',sea:'mer'};
 const SV=document.getElementById('sols');SV.setAttribute('viewBox',R.getAttribute('viewBox'));
 const DS=document.createElementNS('http://www.w3.org/2000/svg','svg');DS.setAttribute('width',0);DS.setAttribute('height',0);DS.style.position='absolute';document.body.prepend(DS);
+// la mer tout autour du petit plateau : deux rangs de cases, coupés par le cadre
+const mer=[];for(let r=-2;r<6;r++)for(let q=-2;q<9;q++)if(!(r>=0&&r<4&&q>=0&&q<7))mer.push({t:'sea',x:(q+(Math.abs(r)%2)/2)*173.2,y:r*150});
 const pose=cs=>jonctions.poser(cs,ui.jonction!=='0');
 // traits du jeu : 1 pixel autour de chaque case, 2,5 autour d'une tuile (deux tuiles ici, pour juger)
 const traits=()=>{if(ui.trait==='0')return'';const P=jonctions.PTS.split(' ').map(p=>p.split(',').map(Number)),k=(x,y)=>Math.round(x)+','+Math.round(y),seg=(t,i)=>{const a=P[i],b=P[(i+1)%6],x=t.x/2,y=t.y/1.6;return[[a[0]+x,a[1]+y],[b[0]+x,b[1]+y]]};
  const l=(s,w,o,c='#000')=>`<path d="${s.map(([a,b])=>`M${a}L${b}`).join('')}" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" fill="none" vector-effect="non-scaling-stroke"/>`;let h=l(bt.flatMap(t=>P.map((_,i)=>seg(t,i))),1,ui.trait==='1'?.07:.27);
  for(const T of[[[2,1],[1,1],[3,1],[2,0],[3,0],[2,2],[3,2]],[[5,2],[4,2],[6,2],[4,1],[5,1],[4,3],[5,3]]]){const n={},S=T.flatMap(([q,r])=>{const t=bt[r*7+q];return P.map((_,i)=>seg(t,i))}),c=([a,b])=>k((a[0]+b[0])/2,(a[1]+b[1])/2);S.forEach(s=>n[c(s)]=(n[c(s)]||0)+1);h+=l(S.filter(s=>n[c(s)]===1),2.5,ui.trait==='1'?.35:1,'#2b221a')}return h};
 function sous(){DS.innerHTML='<defs>'+jonctions.NOMS.map(n=>`<g id="sol-${n}">${img('terrain/'+n)}</g>`).join('')+jonctions.symboles()+'</defs>';
- SV.innerHTML='<g class="lum"><g transform="scale(2 1.6) translate(-86.6 -100)">'+pose(bt.map(t=>({t:t.terrain,x:t.x/2,y:t.y/1.6})))+traits()+'</g></g>';
+ SV.innerHTML='<g class="lum"><g transform="scale(2 1.6) translate(-86.6 -100)">'+pose([...(ui.mer==='0'?[]:mer),...bt.map(t=>({t:t.terrain,x:t.x/2,y:t.y/1.6}))])+traits()+'</g></g>';
  const N=jonctions.NOMS;let h='';for(let a=0;a<8;a++)for(let b=a+1;b<8;b++)h+=`<figure><svg viewBox="40 24 266 113" role="img" aria-label="${NOM[N[a]]} et ${NOM[N[b]]}"><g class="lum" transform="scale(1 .8)">${pose([{t:N[a],x:0,y:0},{t:N[b],x:173.205,y:0}])}</g></svg><figcaption>${NOM[N[a]]} et ${NOM[N[b]]}</figcaption></figure>`;
  document.getElementById('paires').innerHTML=h}
 sous();
@@ -220,8 +224,8 @@ tiles.forEach(t=>{t.gr=t.svg.querySelector(`[data-g="${t.i}"]`)||document.create
 function texts(){for(const t of tiles)if(t.p){const v=by[t.id][4].find(v=>v[1]===chosen(t.id));t.p.textContent=v?v[2]:'Image fixe, comme aujourd\'hui.'}
  document.getElementById('txt').textContent=C.map(c=>{const v=c[4].find(v=>v[1]===chosen(c[0]));return c[1]+' : '+(v?v[0]:'rien')}).join('\n')+'\n\nDessins retouchés : '+(ART.filter(a=>art[a[0]]!=='ancien').map(a=>a[1]+(a[6]?' ('+(a[6].find(o=>o[0]===art[a[0]])||a[6][0])[1]+')':'')).join(', ')||'aucun')+'\nDessins gardés : '+(ART.filter(a=>art[a[0]]==='ancien').map(a=>a[1]).join(', ')||'aucun')+'\nRythme des bestioles : '+'une créature à la fois pour deux tuiles';
  document.body.classList.toggle('night',ui.nuit==='1')}
-document.querySelectorAll('[name=nuit],[name=dessin],[name=jonction],[name=trait]').forEach(e=>e.checked=e.value===ui[e.name]);
-document.addEventListener('change',e=>{const{name,value}=e.target;if(name in ui)ui[name]=value;else if(by[name])pick[name]=value;else if(name.startsWith('art-')){art[name.slice(4)]=value;try{localStorage.setItem('cases-art',JSON.stringify(art))}catch{}}else return;if(name==='dessin'||name.startsWith('art-'))tiles.forEach(t=>t.force||paint(t));if(name==='jonction'||name==='trait'||name==='dessin'||name.startsWith('art-'))sous();save();texts();draw()});
+document.querySelectorAll('[name=nuit],[name=dessin],[name=jonction],[name=trait],[name=mer]').forEach(e=>e.checked=e.value===ui[e.name]);
+document.addEventListener('change',e=>{const{name,value}=e.target;if(name in ui)ui[name]=value;else if(by[name])pick[name]=value;else if(name.startsWith('art-')){art[name.slice(4)]=value;try{localStorage.setItem('cases-art',JSON.stringify(art))}catch{}}else return;if(name==='dessin'||name.startsWith('art-'))tiles.forEach(t=>t.force||paint(t));if(name==='jonction'||name==='trait'||name==='mer'||name==='dessin'||name.startsWith('art-'))sous();save();texts();draw()});
 const SLOT=5;
 function draw(){const t=T;const bb=bt.filter(b=>bete[chosen(b.id)]&&!b.hero);// une file par paire de tuiles, décalées entre elles ; jamais deux fois de suite la même case
  const files=[0,1].map(l=>{const c=bb.filter(b=>(b.x>1250)==!!l),z=t+l*SLOT/2+SLOT,k=floor(z/SLOT),h=k=>floor(H(k*1.7+l*31)*c.length);let p=h(k);if(c.length>1&&p===h(k-1))p=(p+1)%c.length;return{x:c[p],k,u:z-k*SLOT}});

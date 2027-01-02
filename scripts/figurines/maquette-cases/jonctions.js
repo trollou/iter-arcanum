@@ -1,4 +1,4 @@
-// Jonctions entre terrains (#531). Entre deux sols : un fondu calculé. Vers le lac : une rive par sol et par côté, et l'eau peu profonde.
+// Jonctions entre terrains (#531). Entre deux sols : un fondu calculé. Vers l'eau (lac ou mer) : une rive par sol et par côté, et l'eau peu profonde.
 // Repère du sol : 173,2 x 200. Côtés : 0 nord-est, 1 est, 2 sud-est, 3 sud-ouest, 4 ouest, 5 nord-ouest.
 const jonctions=(()=>{
 let sd=1;const rnd=()=>{sd=(sd*16807)%2147483647;return sd/2147483647},R=(a,b)=>a+(b-a)*rnd(),f=n=>+n.toFixed(1),pick=a=>a[Math.floor(rnd()*a.length)];
@@ -30,15 +30,17 @@ const T={
 const NOMS=Object.keys(T);
 const defs=()=>V.map((_,k)=>{const{pt}=bord(k),z=(w,a,b)=>`${ligne(pt,w,()=>0,a,b)} L${pt(b,-1.6).map(f)} L${pt(a,-1.6).map(f)}Z`;
  return `<clipPath id="jv${k}"><polygon points="${PTS}" transform="translate(${PAS[k].map((v,i)=>f(v-[1.73,2][i]))}) scale(1.02)"/></clipPath><clipPath id="jr${k}"><path d="${z(rive(k),-.12,1.12)}"/></clipPath>`}).join('')+`<clipPath id="jg"><polygon points="${PTS}" transform="translate(-.5 -.6) scale(1.006)"/></clipPath><clipPath id="jh"><polygon points="${PTS}"/></clipPath>`;
-// rive d'un sol sur le lac voisin, côté k
-const berge=(nom,k)=>{const t=T[nom],{pt,mir}=bord(k),w=rive(k);sd=103+NOMS.indexOf(nom)*17+k*5;for(let i=0;i<5;i++)rnd();
+// rive d'un sol sur l'eau voisine, côté k ; pas de roseaux au bord de la mer
+const berge=(nom,k,mer)=>{const t=T[nom],{pt,mir}=bord(k),w=rive(k);sd=103+NOMS.indexOf(nom)*17+k*5;for(let i=0;i<5;i++)rnd();
  let b=`<g clip-path="url(#jv${k})"><g clip-path="url(#jr${k})"><polygon points="${PTS}" transform="${mir}" fill="none" stroke="${t.c}" stroke-width="4"/><use href="#sol-${nom}" transform="${mir}"/></g></g><g clip-path="url(#jv${k})">`+[[-5,11,.35],[-3,7,.5],[-.8,4,.85]].map(([v,l,o])=>trait(ligne(pt,w,()=>v,-.12,1.12),t.r,l,o)).join('')+'</g>',d=[];
- for(const[q,n,a,z]of t.eau)for(let i=0;i<n;i++){const u=.06+.88*(i+R(.1,.9))/n,[x,y]=pt(u,w(u)+(q===jonc?R(0,3):R(-7,-1)));d.push([y,q(x,y,R(a,z))])}
+ for(const[q,n,a,z]of t.eau)if(!mer||q!==jonc)for(let i=0;i<n;i++){const u=.06+.88*(i+R(.1,.9))/n,[x,y]=pt(u,w(u)+(q===jonc?R(0,3):R(-7,-1)));d.push([y,q(x,y,R(a,z))])}
  return b+d.sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')};
-// eau peu profonde et écume du lac, côté k, le long de la rive du voisin
-const eau=k=>{const{pt}=bord(k),r=rive((k+3)%6),w=t=>r(1-t),l=v=>ligne(pt,w,()=>v,-.12,1.12,-1);
- return `<g clip-path="url(#jh)">`+[[17,16,'#74b4e6',.22],[12,14,'#86c2ec',.3],[8,11,'#9ed0ee',.4],[4,8,'#b9dfee',.5]].map(([v,e,c,o])=>trait(l(v),c,e,o)).join('')+`<path d="${l(4.500)}" fill="none" stroke="#f2fbff" stroke-width="1.400" stroke-linecap="round" stroke-dasharray="15 11 8 17 20 13" opacity=".75"/><path d="${l(12)}" fill="none" stroke="#d8eeff" stroke-width="1.200" stroke-linecap="round" stroke-dasharray="9 26 13 31" opacity=".5"/></g>`};
-const symboles=()=>defs()+NOMS.flatMap(n=>V.map((_,k)=>`<g id="j-${n}-${k}">${berge(n,k)}</g>`)).join('')+V.map((_,k)=>`<g id="j-lake-${k}">${eau(k)}</g>`).join('');
+// deux eaux, le lac et la mer : la mer est plus sombre, même rive
+const EAU={lake:{c:'#5aa0e0',f:['#74b4e6','#86c2ec','#9ed0ee','#b9dfee']},sea:{c:'#1e4a86',f:['#2c62a3','#3d7abb','#5c9bd2','#93c6e8']}};
+// eau peu profonde et écume, côté k, le long de la rive du voisin
+const eau=(nom,k)=>{const F=EAU[nom].f;const{pt}=bord(k),r=rive((k+3)%6),w=t=>r(1-t),l=v=>ligne(pt,w,()=>v,-.12,1.12,-1);
+ return `<g clip-path="url(#jh)">`+[[17,16,F[0],.22],[12,14,F[1],.3],[8,11,F[2],.4],[4,8,F[3],.5]].map(([v,e,c,o])=>trait(l(v),c,e,o)).join('')+`<path d="${l(4.500)}" fill="none" stroke="#f2fbff" stroke-width="1.400" stroke-linecap="round" stroke-dasharray="15 11 8 17 20 13" opacity=".75"/><path d="${l(12)}" fill="none" stroke="#d8eeff" stroke-width="1.200" stroke-linecap="round" stroke-dasharray="9 26 13 31" opacity=".5"/></g>`};
+const symboles=()=>defs()+NOMS.flatMap(n=>V.map((_,k)=>`<g id="j-${n}-${k}">${berge(n,k)}</g><g id="j-${n}-${k}-mer">${berge(n,k,1)}</g>`)).join('')+Object.keys(EAU).flatMap(n=>V.map((_,k)=>`<g id="j-${n}-${k}">${eau(n,k)}</g>`)).join('');
 // cases : [{t: terrain, x, y}] ; les sols et leur fondu, puis l'eau peu profonde, puis les rives
 // Mélange des sols : à chaque point, la part de chaque sol ne dépend que de la distance aux cases voisines. Au bord, moitié-moitié ;
 // à LARG de part et d'autre, un seul sol. Le point est d'abord déplacé par une ondulation douce : la limite serpente autour du bord.
@@ -46,8 +48,8 @@ const symboles=()=>defs()+NOMS.flatMap(n=>V.map((_,k)=>`<g id="j-${n}-${k}">${be
 const LARG=26,OND=8,N6=[[.5,-.866],[1,0],[.5,.866],[-.5,.866],[-1,0],[-.5,-.866]],lis=x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)};
 const onde=(x,y)=>[OND*(.65*Math.sin(x*.071+y*.043+1.3)+.35*Math.sin(x*-.06+y*.148+.4)),OND*(.65*Math.sin(x*.052-y*.083+4.1)+.35*Math.sin(x*.151+y*.049+2.2))];
 const part=(c,x,y)=>{const u=x-c.x-86.603,v=y-c.y-100;let d=-99;for(const n of N6)d=Math.max(d,u*n[0]+v*n[1]-86.603);return lis(.5-d/(2*LARG))};
-const rgb=t=>[1,3,5].map(i=>parseInt(T[t].c.slice(i,i+2),16)),PX=3,NX=60,NY=68;
-const fondu=(c,vs)=>{const l=[c,...vs.filter(v=>v&&v.t!=='lake')];if(l.every(v=>v.t===c.t))return'';
+const rgb=t=>[1,3,5].map(i=>parseInt((T[t]||EAU[t]).c.slice(i,i+2),16)),PX=3,NX=60,NY=68;
+const fondu=(c,vs)=>{const l=[c,...vs.filter(v=>v&&!EAU[v.t]===!EAU[c.t])];if(l.every(v=>v.t===c.t))return'';
  const cv=document.createElement('canvas');cv.width=NX;cv.height=NY;const g=cv.getContext('2d'),im=g.createImageData(NX,NY);
  for(let j=0;j<NY;j++)for(let i=0;i<NX;i++){const X=c.x-3.4+(i+.5)*PX,Y=c.y-2+(j+.5)*PX,[a,b]=onde(X,Y);let som=0,moi=0,q=[0,0,0];
   for(const v of l){const p=part(v,X+a,Y+b);som+=p;if(v.t===c.t)moi+=p;else rgb(v.t).forEach((k,n)=>q[n]+=k*p)}
@@ -55,7 +57,7 @@ const fondu=(c,vs)=>{const l=[c,...vs.filter(v=>v&&v.t!=='lake')];if(l.every(v=>
  g.putImageData(im,0,0);return `<image href="${cv.toDataURL()}" x="-3.4" y="-2" width="${NX*PX}" height="${NY*PX}" preserveAspectRatio="none"/>`};
 // chaque case, sol et fondu ensemble, recouvre d'un cheveu la précédente : pas de filet entre deux cases
 const poser=(cases,avec)=>{const cle=(x,y)=>Math.round(x)+','+Math.round(y),par={};cases.forEach(c=>par[cle(c.x,c.y)]=c);const vois=c=>PAS.map(p=>par[cle(c.x+p[0],c.y+p[1])]);
- const a=[],g=(c,k)=>a.push([c.t==='lake'?0:1,`<use href="#j-${c.t}-${k}" transform="translate(${f(c.x)} ${f(c.y)})"/>`]);
- for(const c of cases)vois(c).forEach((v,k)=>{if(v&&v.t!==c.t&&(c.t==='lake'||v.t==='lake'))g(c,k)});
- return cases.map(c=>`<g transform="translate(${f(c.x)} ${f(c.y)})"><g clip-path="url(#jg)"><polygon points="${PTS}" fill="none" stroke="${c.t==='lake'?'#5aa0e0':T[c.t].c}" stroke-width="2"/><use href="#sol-${c.t}"/>${avec&&c.t!=='lake'?fondu(c,vois(c)):''}</g></g>`).join('')+(!avec?[]:a).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')};
-return{symboles,poser,NOMS:[...NOMS,'lake'],PTS}})();
+ const a=[],g=(c,k,v)=>a.push([EAU[c.t]?0:1,`<use href="#j-${c.t}-${k}${v.t==='sea'?'-mer':''}" transform="translate(${f(c.x)} ${f(c.y)})"/>`]);
+ for(const c of cases)vois(c).forEach((v,k)=>{if(v&&!EAU[v.t]!==!EAU[c.t])g(c,k,v)});
+ return cases.map(c=>`<g transform="translate(${f(c.x)} ${f(c.y)})"><g clip-path="url(#jg)"><polygon points="${PTS}" fill="none" stroke="${(T[c.t]||EAU[c.t]).c}" stroke-width="2"/><use href="#sol-${c.t}"/>${avec?fondu(c,vois(c)):''}</g></g>`).join('')+(!avec?[]:a).sort((a,b)=>a[0]-b[0]).map(x=>x[1]).join('')};
+return{symboles,poser,NOMS:[...NOMS,...Object.keys(EAU)],PTS}})();
