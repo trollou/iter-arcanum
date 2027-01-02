@@ -81,6 +81,9 @@ pub fn feature_image(feature: Feature) -> ImageId {
 /// Spec #439 (C34) : le portail fermé, éteint.
 pub const PORTAL_CLOSED_IMAGE: ImageId = ImageId::new("site", "portal_closed");
 
+/// Spec #531 (C5) : le monastère incendié, en ruine.
+pub const MONASTERY_BURNED_IMAGE: ImageId = ImageId::new("site", "monastery_burned");
+
 /// Spec #502 : la moitié d'une Mégapole.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum MegapolisSide {

@@ -3,14 +3,14 @@
 use arcanum_core::UndoStatus;
 use arcanum_core::{
     Action, AdvancedAction, Artifact, BasicAction, BasicColor, CardId, CardPlay, Effect, Event,
-    GameEndReason, GameState, SidewaysEffect, Site, Unit, UnitCard, apply, final_score,
-    legal_actions, view,
+    Feature, GameEndReason, GameState, Hex, PlayerView, SidewaysEffect, Site, Unit, UnitCard,
+    apply, final_score, legal_actions, view,
 };
 use arcanum_i18n::{Catalog, Language};
 use arcanum_ui::{
-    BoardCamera, BoardScreen, CombatChoice, Command, GameScreen, OverlayKind, ScreenMode,
-    ScreenPhase, Shortcut, board_screen, combat_screen, game_screen, hex_center, offers_window,
-    repository_assets_dir,
+    BoardCamera, BoardScreen, CombatChoice, Command, GameScreen, MONASTERY_BURNED_IMAGE,
+    OverlayKind, ScreenMode, ScreenPhase, Shortcut, board_screen, combat_screen, feature_image,
+    game_screen, hex_center, offers_window, repository_assets_dir,
 };
 use eframe::egui::{Pos2, Rect, pos2, vec2};
 
@@ -410,6 +410,30 @@ fn board_shows_burned_monastery() {
             .iter()
             .any(|line| line == "Monastère en plaine")
     );
+}
+
+// Spec #531, C5 : le monastère incendié prend son dessin en ruine ; intact, il garde le sien, comme un
+// autre site marqué d'un Bouclier.
+#[test]
+fn burned_monastery_lies_in_ruins() {
+    let catalog = french();
+    let site_image = |seen: &PlayerView, hex: Hex| {
+        board_screen(&board_input(seen, &[], camera(), area(), None), &catalog)
+            .overlays
+            .iter()
+            .find(|overlay| overlay.kind == OverlayKind::Site && overlay.hex == hex)
+            .map(|overlay| overlay.image)
+    };
+    let drawn = |site: Site| Some(feature_image(Feature::Site(site)));
+    let intact = at_monastery();
+    assert_eq!(
+        site_image(&view(&intact, SOLO), MONASTERY),
+        drawn(Site::Monastery)
+    );
+    let mut seen = view(&burned(intact), SOLO);
+    seen.shields.insert(VILLAGE, SOLO);
+    assert_eq!(site_image(&seen, VILLAGE), drawn(Site::Village));
+    assert_eq!(site_image(&seen, MONASTERY), Some(MONASTERY_BURNED_IMAGE));
 }
 
 // --- Récompense ---
