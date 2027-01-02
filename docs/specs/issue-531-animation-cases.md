@@ -1,6 +1,6 @@
 # #531 — Animer les cases du plateau et refaire les dessins rudimentaires
 
-- Statut : à valider (décisions D1 à D10 prises ; restent D11, à confirmer sur la maquette, et Q1)
+- Statut : validée (par Mathieu le 2027-01-02, décisions D1 à D12)
 - Issue : #531 (milestone v0.8.0)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
@@ -98,7 +98,7 @@ Entre deux cases voisines de terrains différents, la limite droite disparaît (
   8 unités aux sommets, pour se raccorder à la suivante.
 - **Rien vers le vide** : ni vers un emplacement où une tuile peut encore venir, ni au bord de l'écran ; la tranche du plateau y reste.
 
-Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les jonctions (Q1) : noir à 7 % au lieu de 27 % autour d'une
+Les traits qui entourent les cases et les tuiles sont allégés pour ne pas recouper les jonctions (D12) : noir à 7 % au lieu de 27 % autour d'une
 case, opacité de 35 % au lieu de 100 % autour d'une tuile. L'épaisseur ne change pas.
 
 ## Modèle
@@ -188,6 +188,7 @@ Données nouvelles, toutes dans arcanum-ui :
 | Test | Pourquoi |
 |---|---|
 | `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 66 images de rives |
+| `plateau_isometrique.rs` : `slab_sides_on_open_edges` | la tranche disparaît au bord de la mer interdite (C25) |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
 Les tests qui lisent l'image d'un site (`affichage_plateau.rs`, `plateau_isometrique.rs`, `megapole.rs`) gardent leur sens : l'élément debout
@@ -244,11 +245,12 @@ incendie), `donjon`,
 
 ## Découpage
 
-Deux fils d'implémentation (`docs/methode.md`) :
+Trois fils d'implémentation (`docs/methode.md`), les jonctions s'étant ajoutées aux deux prévus :
 
-1. Les dessins refaits, les jonctions (C19 à C25, L7 à L9, A2), et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
+1. Les dessins refaits et le générateur : les scripts de la maquette deviennent ceux de ces images dans `scripts/figurines/`, avec les README
    des dossiers d'images à jour.
-2. Les scènes, les créatures et le brouillard.
+2. Les jonctions, les rives et le trait léger (C19 à C25, L7 à L9, A2).
+3. Les scènes, les créatures et le brouillard (le reste).
 
 ## Hors périmètre
 
@@ -258,8 +260,7 @@ Deux fils d'implémentation (`docs/methode.md`) :
 
 ## Questions ouvertes
 
-- **Q1** — Les traits entre les cases recoupent les jonctions. Trois choix sur la maquette : trait léger (proposé, décrit plus haut), trait
-  d'aujourd'hui, ou aucun trait.
+Aucune.
 
 ## Décisions
 
@@ -279,3 +280,5 @@ Deux fils d'implémentation (`docs/methode.md`) :
 - **D10** (Mathieu, 2027-01-02) — Le fondu est centré sur le bord et plus large : un sol qui déborde seul semblait empiéter sur la case
   voisine. Cas C19, C22.
 - **D11** (Mathieu, 2027-01-02) — Un rivage aussi au bord de la mer. Cas C20, C25.
+- **D12** (Mathieu, 2027-01-02) — Trait léger autour des cases et des tuiles, parmi trois propositions (trait d'aujourd'hui, aucun trait) : il
+  ne coupe pas les fondus et laisse compter les cases.
