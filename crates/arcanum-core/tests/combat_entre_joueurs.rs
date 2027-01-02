@@ -337,6 +337,36 @@ fn defender_may_plunder_before_choosing() {
     assert!(!legal_actions(&state, B).contains(&Action::PlunderVillage));
 }
 
+// C6, issue #540 — MKUE p. 12, 3 ; Compendium, *Turn Start* S1 : entre deux tours, ce que le défenseur a
+// fait à son tour précédent (Blessure soignée, Appel du mana) ne l'empêche pas de piller.
+#[test]
+fn defender_may_plunder_whatever_his_previous_turn() {
+    let wounds = vec![CardId::new(DeedCard::Wound, 1)];
+    let healed = vec![
+        Event::WoundsTaken {
+            player: B,
+            enemy: EnemyToken::new(Enemy::Prowlers, 1),
+            wounds: wounds.clone(),
+        },
+        Event::WoundsHealed { player: B, wounds },
+    ];
+    let searched = vec![
+        Event::TacticChosen {
+            player: B,
+            tactic: Tactic::ManaSearch,
+        },
+        Event::ManaSearchUsed { player: B },
+    ];
+    for events in [healed, searched] {
+        let state = events.iter().fold(keep_of_b(), apply);
+        let state = attacked_on_from(state, VILLAGE);
+        assert!(
+            legal(&state).contains(&Action::PlunderVillage),
+            "{events:?}"
+        );
+    }
+}
+
 // C6, issue #533 : sans carte en main ni dans le deck, le défenseur ne pille pas, il n'y a rien à piocher.
 #[test]
 fn defender_without_cards_does_not_plunder() {
