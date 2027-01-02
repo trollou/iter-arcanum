@@ -42,7 +42,7 @@ figure{margin:0}figure svg{display:block;width:100%;height:auto;background:#0f23
 <fieldset class="seg" aria-label="Traits entre les cases"><label><input type="radio" name="trait" value="0">Sans trait</label><label><input type="radio" name="trait" value="1" checked>Trait léger</label><label><input type="radio" name="trait" value="2">Trait d'aujourd'hui</label></fieldset>
 <fieldset class="seg" aria-label="Dessins"><label><input type="radio" name="dessin" value="neuf" checked>Dessins retouchés</label><label><input type="radio" name="dessin" value="ancien">Dessins d'aujourd'hui</label></fieldset>
 <button id="pause">Pause</button></div><div class="pile"><svg id="sols" aria-hidden="true"></svg><svg id="board" role="img" aria-label="Petit plateau animé"></svg></div></div>
-<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Les 28 rencontres possibles entre les huit terrains. Entre deux sols, un seul déborde et s'efface peu à peu sur l'autre ; le lac a toujours une rive.</p><div class="paires" id="paires"></div></section>
+<section id="jonctions"><h2>Jonctions entre terrains</h2><p style="margin-top:8px">Les 28 rencontres possibles entre les huit terrains. Entre deux sols, les couleurs se mélangent de part et d'autre du bord, moitié-moitié au milieu ; le lac a toujours une rive.</p><div class="paires" id="paires"></div></section>
 <section><h2>Dessins retouchés</h2><p style="margin-top:8px">Le dessin d'aujourd'hui d'abord, la proposition ensuite. Votre choix s'applique aussi au plateau et aux fiches.</p><div class="g" id="g0"></div></section>
 <section><h2>Vos demandes</h2><div class="g" id="g1"></div></section>
 <section><h2>Les autres cases</h2><div class="g" id="g2"></div></section>
@@ -206,7 +206,7 @@ ART.forEach((a,i)=>{const e=document.createElement('article'),opts=a[6]||[['neuf
 const NOM={plains:'prairie',forest:'forêt',hills:'collines',desert:'désert',wasteland:'terres désolées',swamp:'marais',mountain:'montagne',lake:'lac'};
 const SV=document.getElementById('sols');SV.setAttribute('viewBox',R.getAttribute('viewBox'));
 const DS=document.createElementNS('http://www.w3.org/2000/svg','svg');DS.setAttribute('width',0);DS.setAttribute('height',0);DS.style.position='absolute';document.body.prepend(DS);
-const pose=cs=>cs.map(c=>`<polygon points="${jonctions.PTS}" transform="translate(${c.x} ${c.y})" stroke="${jonctions.teinte(c.t)}" stroke-width="1.6" stroke-linejoin="round"/>`).join('')+cs.map(c=>`<use href="#sol-${c.t}" transform="translate(${c.x} ${c.y})"/>`).join('')+(ui.jonction==='0'?'':jonctions.poser(cs));
+const pose=cs=>jonctions.poser(cs,ui.jonction!=='0');
 // traits du jeu : 1 pixel autour de chaque case, 2,5 autour d'une tuile (deux tuiles ici, pour juger)
 const traits=()=>{if(ui.trait==='0')return'';const P=jonctions.PTS.split(' ').map(p=>p.split(',').map(Number)),k=(x,y)=>Math.round(x)+','+Math.round(y),seg=(t,i)=>{const a=P[i],b=P[(i+1)%6],x=t.x/2,y=t.y/1.6;return[[a[0]+x,a[1]+y],[b[0]+x,b[1]+y]]};
  const l=(s,w,o,c='#000')=>`<path d="${s.map(([a,b])=>`M${a}L${b}`).join('')}" stroke="${c}" stroke-width="${w}" stroke-opacity="${o}" fill="none" vector-effect="non-scaling-stroke"/>`;let h=l(bt.flatMap(t=>P.map((_,i)=>seg(t,i))),1,ui.trait==='1'?.07:.27);
