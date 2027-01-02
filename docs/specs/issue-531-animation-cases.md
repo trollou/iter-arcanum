@@ -2,6 +2,7 @@
 
 - Statut : validée (par Mathieu le 2027-01-02, décisions D1 à D12)
 - Issue : #531 (milestone v0.8.0)
+- Plan : [`plans/issue-531-animation-cases.md`](plans/issue-531-animation-cases.md)
 - Dépend de : spec 075 (éléments debout, décor de relief, brouillard C18, L6, L7), spec #5 (préférence « Animations »), spec #523
   (pièces d'une figurine, chargement d'avance), spec 043 et 044 (sites conquis, drapeau), spec #28 (défenseurs d'une cité), spec #502
   (Mégapole) ; toutes implémentées
@@ -187,7 +188,7 @@ Données nouvelles, toutes dans arcanum-ui :
 
 | Test | Pourquoi |
 |---|---|
-| `affichage_plateau.rs` : `every_board_image_exists` | compte : 147 images, plus les fonds, les pièces et les 66 images de rives |
+| `affichage_plateau.rs` : `every_board_image_exists` | compte : 149 images (portail fermé et monastère incendié compris), plus les fonds, les pièces et les 66 images de rives |
 | `plateau_isometrique.rs` : `slab_sides_on_open_edges` | la tranche disparaît au bord de la mer interdite (C25) |
 | `disparition.rs` : `no_board_animation_when_disabled` | vérifie aussi l'absence de scène |
 
