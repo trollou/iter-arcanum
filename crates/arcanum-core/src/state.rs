@@ -746,7 +746,8 @@ impl GameState {
     /// Spec #191 (MKUE p. 6, 3) : la fin de la manche annoncée, `player` a joué son dernier tour de
     /// la manche : il l'a annoncée, ou son dernier tour est fini ou passé. Public.
     pub fn last_turn_played(&self, player: PlayerId) -> bool {
-        if !self.round_end_announced() {
+        // Spec #439 : un éliminé n'avait pas de tour à jouer.
+        if !self.round_end_announced() || self.is_eliminated(player) {
             return false;
         }
         self.round_announced == Some(player)

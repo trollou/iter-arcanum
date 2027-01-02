@@ -181,14 +181,16 @@ Ordre à la fin de la manche 1 : `RoundEnded`, un `HeroEliminated` par figurine 
 ### Pendant la partie
 
 - **C30** — Barre de menu, à la place de « Cités conquises » : manche 1, « Portail ouvert » ; ensuite « Portail : libre » ou «
-  Portail : Léa » (`menu_bar_shows_the_portal`).
+  Portail : Léa » (`menu_bar_shows_the_portal`). Deux héros dessus : celui qui y était le tient, tant que l'arrivant ne l'en a pas
+  délogé (`portal_is_held_by_its_occupant_until_it_leaves`).
 - **C31** — Son infobulle : ce qui va se passer (`scenario.portal_open_help` en manche 1, `scenario.portal_closed_help` ensuite),
   puis les niveaux des cités et leur tirage au hasard, comme l'infobulle de « Cités conquises »
   (`portal_tooltip_lists_city_levels`).
 - **C32** — Manche 1, sa figurine sur le portail : bandeau « Le portail se ferme à la fin du Jour : quittez-le, ou vous êtes
   éliminé. ». Il disparaît dès que la figurine en sort (`portal_warning_while_standing_on_it`).
-- **C33** — Dernière manche : bandeau « Dernière Nuit : soyez sur le portail à la fin pour gagner. », ou, dessus, « Vous tenez le
-  portail : gardez-le jusqu'à la fin de la Nuit. » (`last_night_reminds_the_goal`).
+- **C33** — Dernière manche : bandeau « Dernière Nuit : soyez sur le portail à la fin pour gagner. », ou, pour qui le tient (C30),
+  « Vous tenez le portail : gardez-le jusqu'à la fin de la Nuit. » (`last_night_reminds_the_goal`,
+  `portal_still_held_by_the_other_hero`).
 - **C34** — Survol du portail à partir de la manche 2 : « Portail fermé en plaine », et l'image du portail éteint ; manche 1 et
   autres scénarios inchangés (`closed_portal_hover_and_image`).
 - **C35** — Un joueur éliminé garde son encart, avec « Éliminé », sans case dans le ruban de l'ordre du tour ; sa figurine n'est

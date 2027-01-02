@@ -262,6 +262,9 @@ pub struct PlayerView {
     pub current_player: Option<PlayerId>,
     /// Spec #439, public : le joueur a été éliminé à la fermeture du portail.
     pub eliminated: bool,
+    /// Spec #439 : le héros sur la case du portail ; s'ils sont deux, celui que l'autre a rejoint. Ouvert
+    /// ou fermé : voir `portal()`.
+    pub portal_holder: Option<PlayerId>,
     /// Spec #191 (C25, C26), public : à plusieurs, la partie finie, le décompte de chaque joueur
     /// et les vainqueurs.
     pub final_scores: Option<crate::Standings>,
@@ -491,6 +494,17 @@ pub enum PortalState {
     Held(PlayerId),
 }
 
+/// Le héros dont c'est le tour vient d'entrer : tant qu'un autre est là, il ne tient rien (C18).
+fn portal_holder(state: &GameState) -> Option<PlayerId> {
+    let on_portal = |&player: &PlayerId| state.figure(player) == Some(Hex::ORIGIN);
+    state
+        .turn_order()
+        .iter()
+        .copied()
+        .filter(on_portal)
+        .min_by_key(|&player| player == state.active)
+}
+
 impl PlayerView {
     /// Spec #439 (MKUE p. 22, *Special Rules*) : l'état du portail, s'il se ferme dans ce scénario.
     pub fn portal(&self) -> Option<PortalState> {
@@ -498,15 +512,10 @@ impl PlayerView {
         if self.round <= 1 {
             return Some(PortalState::Open);
         }
-        let holder = if self.figure == Some(Hex::ORIGIN) {
-            Some(self.player)
-        } else {
-            self.opponents
-                .iter()
-                .find(|other| other.figure == Some(Hex::ORIGIN))
-                .map(|other| other.player)
-        };
-        Some(holder.map_or(PortalState::Free, PortalState::Held))
+        Some(
+            self.portal_holder
+                .map_or(PortalState::Free, PortalState::Held),
+        )
     }
 
     /// Spec #502 : la cité de cette case, l'une ou l'autre moitié d'une Mégapole, et la case où elle
@@ -840,6 +849,7 @@ fn base_view(
         turn_order: state.turn_order().to_vec(),
         current_player: decision.map(|decision| decision.player),
         eliminated: state.is_eliminated(player),
+        portal_holder: portal_holder(state),
         final_scores: final_scores(state),
         player_names: state.player_names().to_vec(),
         seats: state.seats().iter().map(crate::Seat::kind).collect(),
