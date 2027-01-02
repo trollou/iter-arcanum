@@ -1,12 +1,12 @@
 //! Scénarios de la spec 023 (fin de manche).
 
 use arcanum_core::{
-    Action, ActionError, BasicColor, CardId, CardPlay, CountrysideOrder, Event, Feature,
-    FinalScoring, GameConfig, GameRngs, GameRunner, GameState, Hero, Hex, ManaColor, MapShape,
-    PlayerEvent, PlayerId, RngUsage, Scenario, ScenarioEnd, ScenarioError, ScenarioId,
-    SidewaysEffect, Site, StepOutcome, TileDeckRecipe, TileId, TilePosition, TimeOfDay, apply,
-    basic_dice_needed, decide, filter_event, legal_actions, pending_decision, roll_source,
-    source_size, view,
+    Action, ActionError, Artifact, BasicColor, CardId, CardPlay, CommonCard, CountrysideOrder,
+    DeedCard, Event, Feature, FinalScoring, GameConfig, GameRngs, GameRunner, GameState, Hero, Hex,
+    ManaColor, MapShape, Offer, PlayerEvent, PlayerId, RngUsage, Scenario, ScenarioEnd,
+    ScenarioError, ScenarioId, SidewaysEffect, Site, Skill, StepOutcome, TileDeckRecipe, TileId,
+    TilePosition, TimeOfDay, Unit, UnitCard, apply, basic_dice_needed, decide, filter_event,
+    legal_actions, pending_decision, roll_source, source_size, view,
 };
 
 mod premier_choix;
@@ -217,6 +217,142 @@ fn announcing_needs_an_empty_deck() {
     assert!(!state.deck(SOLO).is_empty());
     assert!(!can_announce(&state));
     refused(&state, Action::AnnounceEndOfRound);
+}
+
+/// `state`, avec des Paysans et les compétences `skills` de Tovak.
+fn equipped(state: GameState, skills: &[Skill]) -> GameState {
+    let unit = UnitCard::new(Unit::Peasants, 1);
+    let card = CommonCard::Unit(unit);
+    let mut events = vec![
+        Event::CommonDeckShuffled {
+            deck: card.deck(),
+            order: vec![card],
+        },
+        Event::OfferCardDealt {
+            offer: Offer::Units,
+            card,
+        },
+        Event::UnitRecruited {
+            player: SOLO,
+            unit,
+            cost: 0,
+        },
+    ];
+    events.extend(skills.iter().map(|&skill| Event::SkillGained {
+        player: SOLO,
+        skill,
+    }));
+    events.iter().fold(state, apply)
+}
+
+/// La première action légale de ce genre.
+fn first(state: &GameState, wanted: fn(&Action) -> bool) -> Action {
+    legal_actions(state, SOLO)
+        .into_iter()
+        .find(wanted)
+        .expect("action légale")
+}
+
+fn uses_unit(action: &Action) -> bool {
+    matches!(action, Action::ActivateUnit { .. })
+}
+
+fn uses_skill(action: &Action) -> bool {
+    matches!(action, Action::UseSkill { .. })
+}
+
+fn can_end_turn(state: &GameState) -> bool {
+    legal_actions(state, SOLO)
+        .iter()
+        .any(|action| matches!(action, Action::EndTurn { .. }))
+}
+
+// Issue #533 — MKUE p. 6, 3.b et 4 ; Compendium, *Turn Start* S1 : sans carte au début du tour,
+// rien d'autre que l'annonce, ni unité ni compétence.
+#[test]
+fn without_cards_only_the_announcement_is_offered() {
+    let skills = [Skill::DoubleTime, Skill::MotivationTovak];
+    let state = equipped(exhausted(0), &skills);
+    assert_eq!(
+        legal_actions(&state, SOLO),
+        vec![Action::AnnounceEndOfRound]
+    );
+    let with_cards = equipped(exhausted(2), &skills);
+    let actions = legal_actions(&with_cards, SOLO);
+    assert!(actions.iter().any(uses_unit) && actions.iter().any(uses_skill));
+}
+
+// Issue #533 — MKUE p. 6, 3 et 3.c : annoncer ou jouer son tour, au début du tour seulement.
+#[test]
+fn no_announcement_once_the_turn_is_begun() {
+    let start = equipped(exhausted(2), &[Skill::DoubleTime]);
+    assert!(can_announce(&start));
+    let moved = apply(
+        start.clone(),
+        &Event::HeroMoved {
+            player: SOLO,
+            from: Hex::ORIGIN,
+            to: Hex::new(1, 0),
+            cost: 0,
+        },
+    );
+    let begun = [
+        done(&start, first(&start, uses_unit)),
+        done(&start, first(&start, uses_skill)),
+        moved,
+    ];
+    for (index, state) in begun.iter().enumerate() {
+        assert!(!can_announce(state), "cas {index}");
+        assert!(can_end_turn(state), "cas {index}");
+    }
+}
+
+// Issue #533 — MKUE p. 6, 3 : la Bannière de courage sert pendant le tour ; il est commencé.
+#[test]
+fn no_announcement_after_using_a_banner() {
+    let unit = UnitCard::new(Unit::Peasants, 1);
+    let banner = CardId::new(DeedCard::Artifact(Artifact::BannerOfCourage), 1);
+    let card = Event::CardDrawn {
+        player: SOLO,
+        card: banner,
+    };
+    let state = apply(equipped(exhausted(2), &[]), &card);
+    let state = done(&state, Action::AssignBanner { card: banner, unit });
+    let state = done(&state, first(&state, uses_unit));
+    // Le tour suivant, l'unité encore épuisée.
+    let state = apply(state, &Event::TurnEnded { player: SOLO });
+    let state = apply(
+        state,
+        &Event::TurnStarted {
+            player: SOLO,
+            turn: 2,
+        },
+    );
+    assert!(can_announce(&state));
+    let state = done(&state, Action::UseBanner { unit, enemy: None });
+    assert!(!can_announce(&state) && can_end_turn(&state));
+}
+
+// Issue #533 — Compendium, *Turn Start* S1, I : Motivation sert avant le tour, qui n'est pas commencé.
+#[test]
+fn motivation_still_allows_the_announcement() {
+    let state = equipped(exhausted(2), &[Skill::MotivationTovak]);
+    let state = done(&state, first(&state, uses_skill));
+    assert!(can_announce(&state));
+}
+
+// Issue #533 — MKUE p. 6, 3.b : la dernière carte, une Blessure, défaussée par une compétence : le
+// tour a commencé avec elle, il se finit.
+#[test]
+fn last_wound_discarded_by_a_skill_still_ends_turn() {
+    let wound = Event::CardDrawn {
+        player: SOLO,
+        card: CardId::new(DeedCard::Wound, 1),
+    };
+    let state = apply(equipped(exhausted(0), &[Skill::IFeelNoPain]), &wound);
+    let state = done(&state, first(&state, uses_skill));
+    assert!(state.hand(SOLO).is_empty());
+    assert!(!can_announce(&state) && can_end_turn(&state));
 }
 
 // Spec 023 C5

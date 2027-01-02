@@ -334,6 +334,25 @@ fn thawing(dice: &[ManaColor]) -> GameState {
     source(&state, dice)
 }
 
+// Issue #533 — Compendium, *Turn Start* S1, II, et *End of Round* S1 : la compétence revient avant
+// l'annonce ; sans carte, le cristal d'abord, puis l'annonce, rien d'autre.
+#[test]
+fn without_cards_the_frozen_crystal_comes_before_the_announcement() {
+    let state = with_hand(&thawing(&[BLUE, GOLD, BLACK, GOLD, GOLD]), A, &[]);
+    let deck = state.deck(A).to_vec();
+    let state = deck.into_iter().fold(state, |state, card| {
+        let drawn = apply(state, &Event::CardDrawn { player: A, card });
+        apply(drawn, &Event::CardDiscarded { player: A, card })
+    });
+    let state = owning(&state, A, Skill::MotivationArythea);
+    let crystal = Action::TakeFrozenCrystal {
+        color: BasicColor::Blue,
+    };
+    assert_eq!(legal(&state), [crystal.clone()]);
+    let state = act(&state, crystal);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+}
+
 // C11 — Compendium, *Source Freeze* : l'or et le noir ne comptent pas.
 #[test]
 fn source_freeze_gives_a_crystal_shown_in_the_source() {

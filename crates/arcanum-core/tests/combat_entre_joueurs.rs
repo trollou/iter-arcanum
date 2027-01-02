@@ -132,56 +132,53 @@ fn without_cards(state: GameState, player: PlayerId) -> GameState {
     state
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer, pas attaquer.
+/// État posé : la figurine de `player` sur `to` depuis le début de son tour, sans déplacement.
+fn standing(state: &GameState, player: PlayerId, to: Hex) -> GameState {
+    apply(state.clone(), &Event::HeroFigurePlaced { player, hex: to })
+}
+
+/// A, des Paysans avec lui, sans carte ou non, à côté de B posé sur `hex`.
+fn beside_b(state: &GameState, hex: Hex, cards: bool) -> GameState {
+    let state = recruited(&placed(state, B, hex), A, UnitCard::new(Unit::Peasants, 1));
+    if cards {
+        state
+    } else {
+        without_cards(state, A)
+    }
+}
+
+// L15, issue #533 — MKUE p. 6, 3.b et 4 : sans carte au début du tour, annoncer et rien d'autre, donc
+// pas de Déplacement des Paysans pour attaquer B.
 #[test]
 fn no_attack_when_end_of_round_must_be_announced() {
-    let state = placed(&start(Scenario::blitz_conquest()), B, PLAIN);
-    let state = without_cards(placed(&state, A, PLAIN), A);
-    assert!(!legal(&state).contains(&attack_b()));
-    assert!(!can_end_turn(&state));
+    let start = start(Scenario::blitz_conquest());
+    let state = beside_b(&start, PLAIN, false);
+    assert_eq!(legal(&state), [Action::AnnounceEndOfRound]);
+    assert!(peasants_walk(&beside_b(&start, PLAIN, true)).is_some());
     let state = act(&state, Action::AnnounceEndOfRound);
     assert_eq!(picker(&state), B);
 }
 
-// L15, issue #504 — MKUE p. 6, 3.b ; p. 7, 8.b : entrer chez l'autre, présent, serait l'attaquer.
+// L15, issue #533 — MKUE p. 6, 3.b ; p. 7, 8.b : ni pour entrer chez l'autre, présent, ni sur sa case.
 #[test]
 fn no_entry_into_present_owners_keep_when_end_of_round_must_be_announced() {
-    let state = move_points(&keep_of_b(), 3);
-    assert!(legal(&state).contains(&Action::MoveHero { to: KEEP }));
-    let state = without_cards(state, A);
-    assert!(
-        legal(&state)
-            .iter()
-            .any(|action| matches!(action, Action::MoveHero { .. }))
+    let state = standing(&keep_of_b(), A, NEAR_KEEP);
+    assert_eq!(
+        legal(&beside_b(&state, KEEP, false)),
+        [Action::AnnounceEndOfRound]
     );
-    assert!(!legal(&state).contains(&Action::MoveHero { to: KEEP }));
+    assert!(peasants_walk(&beside_b(&state, KEEP, true)).is_some());
 }
 
-// L15, spec #439 (L1) — MKUE p. 6, 3.b : entrer chez un autre héros obligerait à l'attaquer ; annoncée de là, la
-// fin de la manche laisserait deux figurines sur la même case. Ni pas, ni trajet.
-#[test]
-fn no_entry_onto_another_hero_when_end_of_round_must_be_announced() {
-    let joins = |state: &GameState, hex: Hex| {
-        legal(state).iter().any(|action| {
-            *action == Action::MoveHero { to: hex } || *action == Action::FollowRoute { to: hex }
-        })
-    };
-    let b_on = |hex| {
-        let state = placed(&start(Scenario::blitz_conquest()), B, hex);
-        move_points(&state, 8)
-    };
-    let (near, far) = (PLAIN, Hex::new(2, -1));
-    for hex in [near, far] {
-        let state = b_on(hex);
-        assert!(joins(&state, hex));
-        let state = without_cards(state, A);
-        assert!(!joins(&state, hex));
-        let other = if hex == near { far } else { near };
-        assert!(joins(&state, other));
-    }
+/// L'activation des Paysans qui donne Déplacement 2.
+fn peasants_walk(state: &GameState) -> Option<Action> {
+    legal(state)
+        .into_iter()
+        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
+        .find(|action| act(state, action.clone()).move_points(A) == 2)
 }
 
-// L17, spec #439 (L1) — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
+// L17, issue #533 — MKUE p. 6, 3 et 6.b : arrivé chez un autre héros par une unité ou une compétence, sans
 // carte jouée, on l'attaque ou on subit la retraite forcée ; l'annonce laisserait deux figurines sur la même case.
 #[test]
 fn no_announcement_from_another_heros_space() {
@@ -197,11 +194,7 @@ fn no_announcement_from_another_heros_space() {
     let state = recruited(&state, A, UnitCard::new(Unit::Peasants, 1));
     let announces = |state: &GameState| legal(state).contains(&Action::AnnounceEndOfRound);
     assert!(announces(&state));
-    let walk = legal(&state)
-        .into_iter()
-        .filter(|action| matches!(action, Action::ActivateUnit { .. }))
-        .find(|action| act(&state, action.clone()).move_points(A) == 2)
-        .expect("Déplacement 2 des Paysans");
+    let walk = peasants_walk(&state).expect("Déplacement 2 des Paysans");
     let state = act(&act(&state, walk), Action::MoveHero { to: PLAIN });
     assert!(!announces(&state) && legal(&state).contains(&attack_b()));
     // Jeton de B retourné : pas d'attaque, mais la fin du tour, avec sa retraite.
