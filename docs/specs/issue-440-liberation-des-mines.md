@@ -1,4 +1,4 @@
-# #440 — La libération des mines (Mines Liberation)
+# #440 — Libération des mines (Mines Liberation)
 
 - Statut : validée
 - Issue : #440 (milestone v0.8.0)
@@ -16,18 +16,18 @@
 ## Objectif
 
 Un scénario de plus, de 2 à 4 joueurs, humains ou ordinateurs, en 4 manches. Des ennemis tiennent toutes les mines du royaume :
-les vaincre libère la mine, qui rapporte des points, de la Réputation et un cristal à chaque nouvelle manche. La cité, amie, est
+les vaincre libère la mine, qui rapporte des points, de la Réputation et un cristal à chaque nouvelle manche. La cité, amicale, est
 ouverte à tous. Le plus de Gloire gagne.
 
 ## Règles
 
-- **Mise en place** (MKUE p. 20, *Map* ; p. 14) : en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4. Tuiles campagne 8, 9, 11,
+- **Mise en place** (MKUE p. 20, *Map* ; p. 14) : en pyramide à 2 ou 3 joueurs, ouvert limité à 4 colonnes à 4. Tuiles campagne 8, 9, 11,
   en n'écartant que des tuiles sans mine ; une tuile royaume de cité, la rouge ; tuiles royaume sans cité 1, 2, 3, celle sans mine
   toujours écartée. 4 manches. Avec le jeu de base, cela fait **6, 7 ou 8 mines** : les 4 de campagne (tuiles 2, 3, 5, 6), celle
   de la tuile de la cité rouge (royaume 8) et 1, 2 ou 3 autres du royaume (tuiles 2, 3, 4).
 - **Tactiques, Gloire, niveaux, offres, Source, combat entre joueurs** : règles générales à plusieurs, comme en Conquête totale.
   Rien des avantages de départ de la Conquête éclair.
-- **Cité amie** (p. 20, *Cities*) : un Bouclier de chaque joueur, pas de Seigneur. Elle se comporte comme une cité conquise :
+- **Cité amicale** (p. 20, *Cities*) : un Bouclier de chaque joueur, pas de Seigneur. Elle se comporte comme une cité conquise :
   entrer coûte 2, sans assaut ni perte de Réputation, plusieurs figurines y tiennent ; Influence +1 par son Bouclier (p. 8, 3.a) ;
   limite de main +1 dedans ou à côté (p. 11) ; on y recrute et on y achète des artefacts.
 - **Mine occupée** (p. 20, *Special Rules*) : à sa révélation, un ennemi vert (campagne) ou rouge (royaume) visible, et un marron
@@ -57,16 +57,16 @@ ouverte à tous. Le plus de Gloire gagne.
 ## Modèle
 
 Termes du glossaire : Mine, Cité, Bouclier, Manche, Site d'aventure, Règles de Nuit, Tuile royaume. Nouveaux, ajoutés par cette
-PR : *Mines Liberation*, **La libération des mines** ; *Friendly city*, **Cité amie** ; **Mine occupée** et **Libérer (une mine)** ;
-*Greatest Liberator*, **Le Libérateur**.
+PR : *Mines Liberation*, **Libération des mines** ; *Friendly city*, **Cité amicale** ; **Mine occupée** et **Libérer (une mine)** ;
+*Greatest Liberator*, **Le Libérateur du Royaume**.
 
-- **Scénario** : un nouvel identifiant, placé après One to Return s'il est là, avant le bac à sable ; une règle de cité « amie » ;
+- **Scénario** : un nouvel identifiant, placé après One to Return s'il est là, avant le bac à sable ; une règle de cité « amicale » ;
   une fin « toutes les mines libérées » ; un décompte « mines ». La pioche garde d'abord les tuiles qui portent une mine, d'après
   leur contenu (`tiles.ron`), sans liste de numéros.
 - **Mines** : les mines déjà entrées (une fois au moins) forment un ensemble public de cases. Une mine est **occupée** tant
   qu'aucun Bouclier n'y est. Une mine occupée jamais entrée cache un ennemi marron. Ses jetons visibles vont dans la table des
   jetons d'ennemis, le Bouclier du libérateur dans celle des Boucliers.
-- **Cité** : amie ou non. Une cité amie n'a ni niveau ni défenseur, et compte partout comme conquise.
+- **Cité** : amicale ou non. Une cité amicale n'a ni niveau ni défenseur, et compte partout comme conquise.
 - **Combat** : Règles de Nuit et unités permises à la fois, ce qu'aucun site ne demande aujourd'hui (donjon et tombeau : sans
   unités).
 - **Décompte** : mines de campagne et du royaume d'un joueur, et le bonus du Libérateur.
@@ -89,7 +89,7 @@ seulement des mines de campagne, n'utilisent presque jamais la cité, et aucune 
 mines. Un supplément de 8 points au lieu de 4 ne fait pas mieux (2,6 libérées, 3,6 révélées). Décision la plus longue de Normal :
 0,54 s à 2, 0,82 s à 3 ; de Difficile, 6,9 s.
 
-La maquette apporte au code le scénario, les mines, la cité amie, le décompte, ces buts et l'option `--scenario mines-liberation`
+La maquette apporte au code le scénario, les mines, la cité amicale, le décompte, ces buts et l'option `--scenario mines-liberation`
 de l'arène. Ses réglages lus dans `MINES_EXTRA` et `MINES_PART` passent dans les fichiers de `content/ai/`, sa trace `MINES` n'est
 pas reprise telle quelle (A1 demande les mines libérées dans le rapport de l'arène), et sa cité « de niveau 0 » est remplacée par
 l'événement ci-dessous. Commande :
@@ -106,7 +106,7 @@ du tour pas prise). Une mine occupée n'offre rien d'autre ; une mine libérée 
 
 | Événement | Effet de `apply` | Révèle une information ? | Point de non-retour ? |
 |---|---|---|---|
-| `FriendlyCityPlaced { hex, color }` (nouveau), après la révélation de la tuile | la cité est en jeu, amie, un Bouclier de chaque joueur | non (public) | oui (suit la tuile révélée) |
+| `FriendlyCityPlaced { hex, color }` (nouveau), après la révélation de la tuile | la cité est en jeu, amicale, un Bouclier de chaque joueur | non (public) | oui (suit la tuile révélée) |
 | `EnemyTokenPlaced` | inchangé ; posé aussi sur une mine révélée (vert ou rouge), et à sa première entrée (marron) | oui, à tous | oui (inchangé) |
 | `AdventureSiteEntered` | sur une mine : combat aux Règles de Nuit, avec unités ; la mine devient « déjà entrée » | non | non (inchangé) : à la première entrée, c'est le jeton marron tiré juste après qui l'est |
 | `SiteConquered` | inchangé ; sur une mine, elle est libérée | non | inchangé |
@@ -121,14 +121,14 @@ de départ sont posés comme dans les tests des ruines et de `multijoueur.rs`.
 
 ### Scénario
 
-- **C1** — À 2, 3 et 4 joueurs : en coin, en coin, ouvert sur 4 colonnes ; 8, 9, 11 tuiles campagne ; 1 royaume de cité ; 1, 2, 3
+- **C1** — À 2, 3 et 4 joueurs : en pyramide, en pyramide, ouvert limité à 4 colonnes ; 8, 9, 11 tuiles campagne ; 1 royaume de cité ; 1, 2, 3
   sans cité ; 4 manches ; pas de fantôme ; tactiques par Gloire croissante, toutes reprises (`mines_setup_by_player_count`) — MKUE
   p. 20.
 - **C2** — Sur vingt graines et chaque taille : la pioche et les tuiles de départ portent toutes les tuiles campagne à mine, la
   tuile royaume 8, jamais la royaume 1 ; 6, 7 ou 8 mines (`mine_tiles_are_never_removed`) — MKUE p. 20, *Map*.
 - **C3** — Une partie à un seul joueur est refusée (`mines_need_two_players`).
 
-### Cité amie
+### Cité amicale
 
 - **C4** — La tuile royaume 8 révélée à 3 joueurs : la cité porte trois Boucliers, pas de Seigneur ni de défenseur
   (`friendly_city_has_a_shield_per_player`) — MKUE p. 20, *Cities*.
@@ -194,7 +194,7 @@ de départ sont posés comme dans les tests des ruines et de `multijoueur.rs`.
 
 - **C28** — La fiche du scénario dit 2 à 4 joueurs, compétitif, 4 manches ; aucun libellé n'y manque en fr ni en en
   (`mines_sheet_is_complete`).
-- **C29** — Étape Options : les interactions entre joueurs sont proposées ; niveau des cités, cités au hasard, Mégapole, assaut
+- **C29** — Étape Options : les interactions entre joueurs sont proposées ; niveau des cités, cités aléatoires, Mégapole, assaut
   coopératif et joueur fantôme ne le sont pas (`mines_options_have_no_city_setting`).
 
 ### Pendant la partie
@@ -213,12 +213,12 @@ de départ sont posés comme dans les tests des ruines et de `multijoueur.rs`.
   « Règles de Nuit ; vos unités peuvent combattre. », la récompense, « Pas de retour en arrière. ». Ensuite : les ennemis restés,
   sans cette dernière ligne (`mine_confirm_text`).
 - **C36** — Faits du tour : « Mine verte libérée », à côté de « Réputation +1 » (`liberation_is_a_turn_fact`).
-- **C37** — Survol de la cité amie : « Cité rouge », sans niveau ; « Cité amie : ouverte à tous, sans assaut ni Seigneur » ; un
+- **C37** — Survol de la cité amicale : « Cité rouge », sans niveau ; « Cité amicale : ouverte à tous, sans assaut ni Seigneur » ; un
   Bouclier ; l'achat d'artefacts ; limite de main +1 (`friendly_city_hover`).
 - **C38** — Dernier tour annoncé pendant le tour de A : « Toutes les mines sont libérées : après ce tour, encore un dernier
   tour. » (`last_turn_line_names_the_mines`).
 - **C39** — Explications : la première fois qu'une mine occupée est à côté du héros, une explication dit ce qu'elle est ; celle de
-  la cité révélée, qui parle de reconnaissance et de conquête, ne s'affiche pas pour une cité amie
+  la cité révélée, qui parle de reconnaissance et de conquête, ne s'affiche pas pour une cité amicale
   (`occupied_mine_is_explained_once`).
 
 ### Après la partie
@@ -305,14 +305,14 @@ Champs ajoutés à la vue : les mines occupées, avec pour chacune si elle a dé
 
 | Clé | fr | en | Paramètres |
 |---|---|---|---|
-| `scenario.mines_liberation.name` | La libération des mines | Mines Liberation | |
+| `scenario.mines_liberation.name` | Libération des mines | Mines Liberation | |
 | `….tagline` | On se bat dans les galeries | Fight in the tunnels | |
 | `….flavor` | Sans cristaux, plus de magie, et l'ennemi tient toutes les mines de ce royaume ami. Descendez les lui reprendre. | No crystals, no magic, and the enemy holds every mine of this friendly realm. Go down and take them back. | |
 | `….length` | 4 manches (2 jours et 2 nuits) | 4 rounds (2 days and 2 nights) | |
 | `….players` | 2 à 4 | 2 to 4 | |
 | `….kind` | Compétitif | Competitive | |
 | `….objective` | Libérer les mines du royaume.⏎Le plus de gloire gagne. | Liberate the mines of the realm.⏎Most fame wins. | |
-| `….special_rules` | Plateau en coin à 2 ou 3 joueurs, ouvert sur 4 colonnes à 4.⏎Chaque mine est tenue par deux ennemis, dont un caché. Entrer est l'action du tour : règles de Nuit, avec vos unités. Les ennemis non vaincus restent.⏎Vaincre le dernier libère la mine : réputation +1, ou +2 au royaume.⏎Une mine occupée ne donne pas de cristal ; une mine libérée en donne un de plus à son libérateur au début de chaque manche.⏎La cité rouge est amie : ouverte à tous, sans assaut ni Seigneur.⏎Finir sur la case d'un autre, hors cité et portail, oblige à l'attaquer. | Wedge map for 2 or 3 players, open map with 4 columns for 4.⏎Each mine is held by two enemies, one of them hidden. Entering is your action: Night rules, with your Units. Undefeated enemies stay.⏎Defeating the last one liberates the mine: reputation +1, or +2 on a core tile.⏎An occupied mine gives no crystal; a liberated one gives its liberator an extra crystal at the start of each round.⏎The red city is friendly: open to all, no assault, no leader.⏎Ending on another player's space, outside cities and the portal, means attacking them. | |
+| `….special_rules` | Plateau en pyramide à 2 ou 3 joueurs, ouvert limité à 4 colonnes à 4.⏎Chaque mine est tenue par deux ennemis, dont un caché. Entrer est l'action du tour : règles de Nuit, avec vos unités. Les ennemis non vaincus restent.⏎Vaincre le dernier libère la mine : réputation +1, ou +2 au royaume.⏎Une mine occupée ne donne pas de cristal ; une mine libérée en donne un de plus à son libérateur au début de chaque manche.⏎La cité rouge est amie : ouverte à tous, sans assaut ni Seigneur.⏎Finir sur la case d'un autre, hors cité et portail, oblige à l'attaquer. | Wedge map for 2 or 3 players, open map with 4 columns for 4.⏎Each mine is held by two enemies, one of them hidden. Entering is your action: Night rules, with your Units. Undefeated enemies stay.⏎Defeating the last one liberates the mine: reputation +1, or +2 on a core tile.⏎An occupied mine gives no crystal; a liberated one gives its liberator an extra crystal at the start of each round.⏎The red city is friendly: open to all, no assault, no leader.⏎Ending on another player's space, outside cities and the portal, means attacking them. | |
 | `….game_end` | Toutes les tuiles révélées et toutes les mines libérées : tous les joueurs, le libérateur compris, jouent un dernier tour. Si la manche se termine pendant ce tour, la partie s'arrête aussitôt.⏎Sinon, la partie s'arrête à la fin de la 4e manche. | All tiles revealed and all mines liberated: every player, the liberator included, plays one last turn. If the round ends during it, the game ends at once.⏎Otherwise, the game ends after round 4. | |
 | `….scoring` | Gloire et Hauts Faits, avec les titres.⏎Par mine libérée : 4 en campagne, 7 au royaume ; +5 au plus de points de mines (+2 chacun à égalité).⏎Le plus de gloire gagne ; en cas d'égalité, la victoire est partagée. | Fame and achievements, with titles.⏎For each liberated mine: 4 on a countryside tile, 7 on a core tile; +5 to the most mine points (+2 each if tied).⏎Most fame wins; a tie shares the victory. | |
 | `scenario.mines_progress` | Mines libérées : {liberated}/{total} | Mines liberated: {liberated}/{total} | « 3/6 » |
@@ -321,7 +321,7 @@ Champs ajoutés à la vue : les mines occupées, avec pour chacune si elle a dé
 | `board.hover.mine.occupied` | Occupée : pas de cristal avant sa libération | Occupied: no crystal until it is liberated | |
 | `board.hover.mine.hidden_enemy` | et un ennemi caché ({group}) | and a hidden enemy ({group}) | « donjon » |
 | `board.hover.mine.liberated_by` | Libérée par {player} : un cristal au début de chaque manche | Liberated by {player}: a crystal at the start of each round | |
-| `board.hover.city.friendly` | Cité amie : ouverte à tous, sans assaut ni Seigneur | Friendly city: open to all, no assault, no Leader | |
+| `board.hover.city.friendly` | Cité amicale : ouverte à tous, sans assaut ni Seigneur | Friendly city: open to all, no assault, no Leader | |
 | `board.hover.city.hand_limit_friendly` | Finir le tour ici ou à côté : limite de main +1 | End your turn here or next to it: Hand limit +1 | |
 | `adventure.confirm.night_with_units` | Règles de Nuit ; vos unités peuvent combattre. | Night rules; your Units can fight. | |
 | `adventure.reward.mine` | la mine ({points} points et ses cristaux), Réputation +{reputation} | the mine ({points} points and its crystals), Reputation +{reputation} | « 4 », « 1 » |
@@ -330,7 +330,7 @@ Champs ajoutés à la vue : les mines occupées, avec pour chacune si elle a dé
 | `score.reason.all_mines_liberated` | Toutes les mines sont libérées et le dernier tour est joué. | All mines are liberated and the last turn is played. | |
 | `score.outcome.failure_mines` | Mission échouée : des mines restent occupées. | Mission failed: some mines remain occupied. | |
 | `score.mine_points` | Mines ({countryside} campagne, {core} royaume) : {points} | Mines ({countryside} countryside, {core} core): {points} | |
-| `score.liberator` | Le Libérateur | Greatest Liberator | |
+| `score.liberator` | Le Libérateur du Royaume | Greatest Liberator | |
 | `scores.mines` | Mines | Mines | |
 | `scores.mines_note` | campagne {countryside} · royaume {core} | countryside {countryside} · core {core} | |
 
@@ -369,7 +369,7 @@ tiré(s) au hasard (donjon). »), `.reward`, `.no_undo`, `board.hover.city.shiel
 
 - Version solo (Mathieu, 2026-12-29).
 - Jeu en équipes : #449. Autre forme de plateau : #442.
-- Des ordinateurs qui visent les mines du royaume ou se servent de la cité amie mieux qu'aujourd'hui : à dire au bilan, d'après A1
+- Des ordinateurs qui visent les mines du royaume ou se servent de la cité amicale mieux qu'aujourd'hui : à dire au bilan, d'après A1
   à A4.
 - Le son de fin des conquêtes compétitives, aujourd'hui toujours celui de la défaite : même remarque que dans la spec #439.
 
@@ -379,8 +379,8 @@ Aucune.
 
 ## Décisions
 
-- **D1** (Mathieu, 2027-01-01) — Nom français **provisoire** : « La libération des mines ». Le nom officiel reste à retrouver ; en
-  changer ne touche que les libellés, le glossaire et cette spec (ancienne Q1).
+- **D1** (Mathieu, 2027-01-01, remplacée le 2027-01-02) — Noms français du livret de scénarios : « Libération des mines »,
+  « Cité amicale », « Le Libérateur du Royaume » ; « Le Libérateur » là où la place manque à l'écran (ancienne Q1).
 - **D2** (Mathieu, 2027-01-01) — Égalité pour Le Libérateur : +2 à chacun, comme pour Le Conquérant de cités (ancienne Q2). Cas :
   C24.
 - **D3** (Mathieu, 2027-01-01) — Spec validée telle quelle, D1 et D2 comprises.
