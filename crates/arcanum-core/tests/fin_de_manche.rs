@@ -319,7 +319,10 @@ fn no_announcement_after_using_a_banner() {
         card: banner,
     };
     let state = apply(equipped(exhausted(2), &[]), &card);
+    assert!(can_announce(&state));
+    // L'assigner est déjà jouer une carte, qui quitte la main sans passer par la zone de jeu.
     let state = done(&state, Action::AssignBanner { card: banner, unit });
+    assert!(!can_announce(&state) && can_end_turn(&state));
     let state = done(&state, first(&state, uses_unit));
     // Le tour suivant, l'unité encore épuisée.
     let state = apply(state, &Event::TurnEnded { player: SOLO });

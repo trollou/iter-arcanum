@@ -1015,6 +1015,45 @@ fn partial_defender_keeps_play_area_until_next_turn() {
     assert!(state.discard_pile(B).contains(&swiftness));
 }
 
+// Issue #533 — MKUE p. 12, 3.b ; p. 6, 3 ; Compendium, *End of Round* S5 : l'unité activée en défense
+// partielle ne commence pas le tour suivant du défenseur, qui peut, ou doit, annoncer.
+#[test]
+fn partial_defender_may_announce_on_his_next_turn() {
+    for cards in [true, false] {
+        let peasants = UnitCard::new(Unit::Peasants, 1);
+        let state = recruited(&duel_on(PLAIN, false), B, peasants);
+        let drawn = state.deck(B).to_vec();
+        let state = if cards {
+            drawn.into_iter().fold(state, |state, card| {
+                apply(state, &Event::CardDrawn { player: B, card })
+            })
+        } else {
+            without_cards(state, B)
+        };
+        // B passe, A passe ; la mêlée, A passe : B attaque avec ses Paysans.
+        let state = (0..3).fold(state, |state, _| act(&state, Action::PassDuelAttack));
+        assert_eq!(picker(&state), B);
+        let activate = legal(&state)
+            .into_iter()
+            .find(|action| matches!(action, Action::ActivateUnit { .. }))
+            .expect("les Paysans servent en défense partielle");
+        let state = act(&state, activate);
+        let state = [
+            Event::DuelEnded { winner: None },
+            Event::TurnEnded { player: A },
+        ]
+        .iter()
+        .fold(state, apply);
+        let turn = state.turn() + 1;
+        let state = apply(state, &Event::TurnStarted { player: B, turn });
+        assert!(
+            legal(&state).contains(&Action::AnnounceEndOfRound),
+            "{cards}"
+        );
+        assert_eq!(legal(&state).len() > 1, cards);
+    }
+}
+
 // Bilan #229 — MKUE p. 12, 3.b : la fin du combat retire les effets « pendant ce combat » des deux
 // participants, y compris du défenseur partiel dont le combat est fermé.
 #[test]
